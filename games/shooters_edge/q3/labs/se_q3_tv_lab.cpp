@@ -4,14 +4,17 @@
 // takes that broadcast, holds it back again, and a client of the game's own protocol joins the
 // node's face, rides along with one player and presses fire halfway to change to the next. Every
 // snapshot the viewer gets is held to the match: is the player it shows where the server had that
-// player at that time, and how far behind the match is the viewer? Then the finished match's file
-// is played round and round to a second viewer.
+// player at that time, and how far behind the match is the viewer? Our own game window joins the
+// node's engine wire beside it (q3_tv_wire.hpp, client/tv_live.hpp), reads the match as the first
+// player's eye and asks for the next player's at the half, held to the match the same way. Then
+// the finished match's file is played round and round to a second viewer.
 //
 //   --basedir=<install> --map=<name>   one of the game's own maps out of the player's packs
 //                                      instead of the fixture's hall
 //
 // ge:summary The se-q3-tv lab: a Quake III Arena match through our TV node to the game's client
 // ge:keywords lab q3 tv relay face delay viewer follow stock-client recording round-and-round
+// ge:keywords wire own-window live-eye se-tv demo_track
 // ge:skill net replay labs
 #include <algorithm>
 #include <array>
@@ -31,6 +34,10 @@
 #include "server/record.hpp"
 #include "server/server.hpp"
 #include "server/spectators.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/tv_live.hpp"
+#include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
@@ -38,11 +45,13 @@
 #include "shooters_edge/q3/net/q3_tv_relay.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
+#include "tv/net_link.hpp"
 
 namespace {
 
 namespace gl = ge::lab;
 namespace cn = shooters_edge::net;
+namespace cl = shooters_edge::client;
 namespace gc = ge::classic;
 namespace gn = ge::net;
 namespace gs = ge::server;
@@ -139,12 +148,14 @@ void run(gl::Lab& lab) {
   c.seed = uint32_t(lab.arg_num("seed"));
   c.tv_delay_s = server_delay_s;
   gn::SimNetwork net = gn::make_sim_network(c.seed, {});
-  gn::Transport port, tv_port, up_port, face_port, file_port;
+  gn::Transport port, tv_port, up_port, face_port, file_port, wire_port, window_port;
   gn::open_sim_transport(port, net, gn::sim_address(0, cn::kPortQ3));
   gn::open_sim_transport(tv_port, net, gn::sim_address(0, 27970));
   gn::open_sim_transport(up_port, net, gn::sim_address(20, 27971));
   gn::open_sim_transport(face_port, net, gn::sim_address(20, 27961));
   gn::open_sim_transport(file_port, net, gn::sim_address(21, 27961));
+  gn::open_sim_transport(wire_port, net, gn::sim_address(20, 27962));
+  gn::open_sim_transport(window_port, net, gn::sim_address(32, 27900));
   gs::Server server;
   const gs::ServerGame& game = cn::q3_dedicated_game();
   if (!gs::server_open(server, game, c, &port, nullptr, error) || server.state == nullptr) {
@@ -185,6 +196,14 @@ void run(gl::Lab& lab) {
   cn::q3_tv_relay_open(relay, up_port, face_port, tv_port.local, rc, server.now_us);
   Viewer viewer;
   viewer.start(net, 30, face_port.local, server.now_us);
+  // Our own window on the node's engine wire: the match as one player's eye, as it comes.
+  cn::q3_tv_relay_serve_wire(relay, wire_port, 4);
+  ge::tv::TvClient window;
+  ge::tv::tv_client_init(window, window_port, wire_port.local, "window", false, 5, server.now_us);
+  cl::TvLive live;
+  cl::Timedemo watched;
+  std::vector<Viewer::Seen> window_seen;
+  std::string window_failed;
 
   // The match as the server had it: each player at each step of the rules (as that step left
   // them), and the clock then.
@@ -224,6 +243,22 @@ void run(gl::Lab& lab) {
     // Fire pressed for a moment at the half: the next player's eyes.
     viewer.fire = server.now_us > until / 2 && server.now_us < until / 2 + 300'000;
     viewer.frame(server.now_us);
+    ge::tv::tv_client_update(window, server.now_us);
+    std::string line;
+    if (cl::tv_live_take(live, window.watch, watched, line, error) == cl::TvLiveTake::failed)
+      window_failed = line.append(" ").append(error);
+    if (!live.open) continue;
+    if (server.now_us > until / 2 && watched.demo.track < 0)  // the window asks for the next eye
+      watched.demo.track = live.eye != nullptr ? (live.eye->following() + 1) % players : 1;
+    while (cl::next_frame(watched.demo, error) == cl::DemoRead::frame) {
+      const cn::Q3ServerStream* stream = cl::q3_demo_stream(watched.demo);
+      if (stream == nullptr) break;
+      const cn::Q3Snapshot& s = stream->newest;
+      window_seen.push_back({server.now_us,
+                             s.server_time,
+                             s.player.client,
+                             {s.player.origin[0], s.player.origin[1], s.player.origin[2]}});
+    }
   }
   const std::string live_status = cn::q3_tv_relay_status(relay);
   const int64_t switches = relay.face.switches;
@@ -252,6 +287,21 @@ void run(gl::Lab& lab) {
   if (checked == 0) least_ms = 0;
   int eyes_used = 0;
   for (const int n : seen_of) eyes_used += n > 0 ? 1 : 0;
+  // Every frame our window read against the match the same way.
+  int window_checked = 0, window_wrong = 0;
+  int32_t window_least = 1 << 30;
+  std::vector<int> window_of(size_t(players), 0);
+  for (const Viewer::Seen& s : window_seen) {
+    const auto told = match.find(s.time_ms);
+    if (told == match.end() || s.client < 0 || s.client >= players) continue;
+    window_checked++;
+    window_wrong += told->second.at[size_t(s.client)] != s.at ? 1 : 0;
+    window_least = std::min(window_least, int32_t((s.now_us - told->second.now_us) / 1000));
+    window_of[size_t(s.client)]++;
+  }
+  if (window_checked == 0) window_least = 0;
+  int window_eyes = 0;
+  for (const int n : window_of) window_eyes += n > 0 ? 1 : 0;
   const std::vector<std::string>& strings = viewer.join->end.stream.game.strings;
   const std::string viewer_map =
       strings.empty() ? std::string() : cn::q3_info_value(strings[cn::kQ3CsServerInfo], "mapname");
@@ -299,6 +349,12 @@ void run(gl::Lab& lab) {
        {"the server's name the viewer was told", viewer_host},
        {"the broadcast's bytes a second",
         to_fixed(seconds > 0 ? double(rec.bytes.size()) / seconds : 0, 0)},
+       {"our window's frames (the match as one player's eye, on our wire)",
+        std::to_string(window_seen.size())},
+       {"of them held to the match, wrong",
+        std::to_string(window_checked) + ", " + std::to_string(window_wrong)},
+       {"our window behind the match, least (s)", to_fixed(double(window_least) / 1000.0, 2)},
+       {"players whose eyes our window had", std::to_string(window_eyes)},
        {"the node says", live_status},
        {"the file played: rounds begun", std::to_string(file_relay.rounds + (file_open ? 1 : 0))},
        {"the file played: levels the second viewer loaded", std::to_string(second.levels)},
@@ -307,7 +363,10 @@ void run(gl::Lab& lab) {
   lab.table(table);
   lab.metric("snapshots", double(viewer.seen.size()), "count");
   lab.metric("checked", double(checked), "count");
-  lab.metric("wrong", double(wrong + file_wrong), "count");
+  lab.metric("wrong", double(wrong + file_wrong + window_wrong), "count");
+  lab.metric("window-frames", double(window_seen.size()), "count");
+  lab.metric("window-checked", double(window_checked), "count");
+  lab.metric("window-eyes", double(window_eyes), "count");
   lab.metric("behind-least", double(least_ms), "ms");
   lab.metric("behind-most", double(most_ms), "ms");
   lab.metric("eyes", double(eyes_used), "count");
@@ -332,6 +391,15 @@ void run(gl::Lab& lab) {
   else if (eyes_used < 2 || switches < 1)
     lab.fail("se-q3-tv: fire did not change the player the viewer rides with",
              "next: read games/shooters_edge/q3/net/q3_tv_face.cpp's `q3_tv_face_frame`; "
+             "skill: net");
+  else if (!window_failed.empty() || window_checked < 40 || window_wrong != 0 || window_eyes < 2 ||
+           double(window_least) < wanted_ms)
+    lab.fail("se-q3-tv: our own window on the node's wire did not get the match as it was (" +
+                 std::to_string(window_wrong) + " of " + std::to_string(window_checked) +
+                 " frames wrong, " + std::to_string(window_eyes) + " eyes" +
+                 (window_failed.empty() ? "" : ": " + window_failed) + ")",
+             "next: run make test T=shooters_edge_q3_tv_relay, then read "
+             "games/shooters_edge/q3/net/q3_tv_wire.cpp and q3_demo_convert.cpp's `Q3LiveEye`; "
              "skill: net");
   else if (!file_open || file_relay.rounds < 1 || second.levels < 2 || file_checked < 40 ||
            file_wrong != 0)
@@ -399,10 +467,11 @@ const gl::LabSpec kSpec{
     gl::LabKind::sim,
     "game:shooters_edge",
     "games/shooters_edge/q3/net/q3_tv_relay (Quake III Arena's TV node): a server's broadcast "
-    "held back and shown to the game's own client through a player's eyes, a file played round",
+    "held back and shown to the game's own client and to our own window on our wire through a "
+    "player's eyes, a file played round",
     "net",
-    "Does one of the game's own clients, joined to our TV node, get the match as the server had "
-    "it, behind by the two delays, through the eyes of the player it chooses?",
+    "Do one of the game's own clients and our own window, joined to our TV node, get the match "
+    "as the server had it, behind by the two delays, through the eyes of the player each chooses?",
     {
         {"seed", "1", "the server's and the network's seed"},
         {"players", "4", "scripted players in the match (2 to 8)"},

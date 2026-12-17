@@ -4,10 +4,13 @@
 // q2_net_server_moves.cpp and q2_net_server_frames.cpp.
 //
 // ge:summary Quake II's net server's steps: challenges, connects, the frame and its calls
-// ge:keywords q2-server q2_net_frame net-start oob status loss
+// ge:keywords q2-server q2_net_frame net-start oob status loss forget_written_events
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include "shooters_edge/q2/net/q2_net_server.hpp"
+
+#include <algorithm>
+#include <cstddef>
 
 #include "shooters_edge/q2/net/q2_net_server_internal.hpp"
 
@@ -168,6 +171,22 @@ bool q2_net_start(Q2NetServer& s, const sv::RulesRunner& rules, gn::Transport& t
 
 namespace detail::q2_net_server {}  // namespace detail::q2_net_server
 
+// The rules keep their events across frames (each reader marks how far it took them): once the
+// frame is out, the ones every client's wire and the multiview recorder have written go, so the
+// sink holds a frame or so. Events made between frames (a connect, a command) wait for the next.
+void forget_written_events(Q2NetServer& s) {
+  if (!*s.rules) return;
+  sv::MessageSink& out = (*s.rules)->out;
+  int64_t done = out.events_total;
+  for (const Q2NetClient& c : s.clients)
+    if (q2_held(c)) done = std::min(done, c.wire.events_done);
+  if (s.mvd.cfg.enable > 0 && s.mvd.have_level) done = std::min(done, s.mvd.live.events_done);
+  const int64_t first = out.events_total - static_cast<int64_t>(out.events.size());
+  const int64_t gone =
+      std::clamp<int64_t>(done - first, 0, static_cast<int64_t>(out.events.size()));
+  out.events.erase(out.events.begin(), out.events.begin() + static_cast<std::ptrdiff_t>(gone));
+}
+
 void q2_net_frame(Q2NetServer& s, int64_t now_us) {
   if (s.cfg.native && !s.tunnel && s.cfg.join_key != nullptr) {
     bool opened = false;
@@ -281,6 +300,7 @@ void frame_body(Q2NetServer& s, int64_t now_us) {
     if (c.stage == Q2Slot::zombie && s.now - c.heard > s.cfg.zombie_time) c = Q2NetClient{};
   }
   if (s.killed) return;   // `killserver`: no game runs until the next map
+  if (s.resting) return;  // only bots on: the match stands
   if (s.game != nullptr)  // what the rules check a switch to or from watching against
     s.game->gate = {s.cfg.password, s.cfg.spectator_password,
                     s.cfg.max_spectators > 0 ? s.cfg.max_spectators : sh::kMaxClients};
@@ -306,6 +326,7 @@ void frame_body(Q2NetServer& s, int64_t now_us) {
     }
   send_frames(s);
   record_multiview(s);
+  forget_written_events(s);           // after the window took its own (`local_tap`) and every wire
   for (Q2NetClient& c : s.clients) {  // the voices relayed this tick: a frame late is lost
     if (c.voice_out.empty()) continue;
     if (c.stage == Q2Slot::active) transmit(s, c, c.voice_out.data(), c.voice_out.size());

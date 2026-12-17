@@ -42,6 +42,7 @@ struct Q3DemoReader {
   size_t message_bytes = 0;  // and its length
   int32_t blocks = 0;        // messages read so far
   bool cut = false;          // the file stopped inside a block
+  bool marked = false;       // the recording's end mark was read (not just the bytes run out)
 };
 
 enum class Q3DemoRead : uint8_t { message, end, error };

@@ -424,6 +424,9 @@ const gs::ServerGame& make() {
     s.frame_seconds = frame_seconds;
     s.frame = frame;
     s.seated = seated;
+    s.people = people;
+    s.rest = rest;
+    s.game_speed = true;  // the core's `timescale` and `fixedtime` pace the frames
     s.hash = hash;
     s.fill_status = fill_status;
     s.variant = variant;

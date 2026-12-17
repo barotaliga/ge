@@ -458,6 +458,9 @@ struct QwServer {
   double now = 0;                            // the network's time, s
   double last_ping_update = 0;
   bool match_on = false;  // a match counts down or plays (the game's lobby): no `minping` then
+  // Only bots on (the core's `sv_bots_rest`): the datagrams are still read, so the next person
+  // can connect, but the rules run no frame and the level's clock stands.
+  bool resting = false;
   int64_t frames = 0;
   std::vector<sh::Packet> packets;
   std::vector<std::string> log;  // connects, rejects and drops, in order (the lab, the tests)

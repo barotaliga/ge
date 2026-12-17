@@ -126,6 +126,7 @@ constexpr TeName kTeNames[] = {
     {"te_splash_slime", 10, TeBody::splash, 4},
     {"te_splash_lava", 10, TeBody::splash, 5},
     {"te_splash_blood", 10, TeBody::splash, 6},
+    {"te_bubbletrail", 11, TeBody::line, 0},
     {"te_screen_sparks", 12, TeBody::point_dir, 0},
     {"te_shield_sparks", 13, TeBody::point_dir, 0},
     {"te_bullet_sparks", 14, TeBody::point_dir, 0},

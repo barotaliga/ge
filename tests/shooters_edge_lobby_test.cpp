@@ -285,9 +285,15 @@ TEST(addbot_in_the_window_seats_the_bot_while_its_nav_builds_on_another_thread) 
   CHECK(shooters_edge::bots::bot_seats_nav_ready(l.room->seats));
   CHECK(l.room->seats.bots[1]->made);
   CHECK(l.room->seats.gone.empty());
+  // It moves once it is made. How far the match has run when the nav lands depends on how fast the
+  // machine built it (a sanitizer's build is several times slower), so the bot may first stand a
+  // while (a spawn's wait, a fight's pause): frames run until it moves, up to a minute of play.
   const sh::Vec3f bot_at = l.server->sv.edicts[2].origin;
-  for (int f = 0; f < 600; f++) cl::listen_frame(l, idle);
-  const sh::Vec3f bot_now = l.server->sv.edicts[2].origin;
+  sh::Vec3f bot_now = bot_at;
+  for (int f = 0; f < 7200 && bot_now.x == bot_at.x && bot_now.y == bot_at.y; f++) {
+    cl::listen_frame(l, idle);
+    bot_now = l.server->sv.edicts[2].origin;
+  }
   CHECK(bot_now.x != bot_at.x || bot_now.y != bot_at.y);
 }
 

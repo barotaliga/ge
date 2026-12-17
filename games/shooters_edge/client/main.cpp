@@ -357,15 +357,22 @@ int run_main(int argc, char** argv) {
   ge::capture::add_screenshot_command(console, shots, "<game folder>/screenshots/");
   // The map's picture for the menus (`levelshots/<map>`), asked by a game's own rules too (Quake
   // III Arena's server sends `clientLevelShot`: q3/client/q3_game_screen.cpp).
-  console.add_command("levelshot",
-                      "levelshot <map>: Saves the next frame as the map's picture in the menus.",
-                      [&shots](ge::console::Console& c, const ge::console::Args& a) {
-                        std::string why;
-                        if (a.size() < 2)
-                          c.print("Say which map the picture is of: levelshot <map>.");
-                        else if (!shots.request_levelshot(a[1], &why))
-                          c.print(why);
-                      });
+  // With no name, the picture is of the map being played (`$cl_mapname`, client/team_chat.cpp).
+  console.add_command(
+      "levelshot",
+      "levelshot [map]: Saves the next frame as the picture in the menus of the map being played, "
+      "or of the map named.",
+      [&shots](ge::console::Console& c, const ge::console::Args& a) {
+        std::string map = a.size() >= 2 ? a[1] : std::string();
+        const auto& macros = c.macros();
+        if (const auto at = macros.find("cl_mapname"); map.empty() && at != macros.end())
+          map = at->second();
+        std::string why;
+        if (map.empty())
+          c.print("No map is being played: name the one the picture is of (levelshot e1m1).");
+        else if (!shots.request_levelshot(map, &why))
+          c.print(why);
+      });
   console.set_related("levelshot", "screenshot");
   ge::platform::add_reveal_command(console);  // the screenshots page's SHOW IN FINDER
   game_menu.set_screenshots(shots.dir());     // OPTIONS > SCREENSHOTS looks through them

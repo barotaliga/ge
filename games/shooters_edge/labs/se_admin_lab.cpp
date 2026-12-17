@@ -80,6 +80,7 @@ Session run_session(gl::Lab& lab) {
   c.root = lab.arg("root").empty() ? "." : lab.arg("root");
   c.maxclients = 8;
   c.bots = static_cast<int32_t>(lab.arg_num("bots"));
+  c.bots_rest = 0;  // the match plays from the first frame, before anyone joins
   c.seed = seed;
   c.rcon_password = lab.arg("password");
   gs::Server s;

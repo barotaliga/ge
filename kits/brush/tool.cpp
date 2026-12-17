@@ -1,7 +1,7 @@
 // The brush tool (tool.hpp): info, ents and check as JSON.
 //
 // ge:summary The brush tool's commands: counts, entities near a point, liquids, a slice, check
-// ge:keywords brush bsp tool info ents check json search-path near liquids slice deepest
+// ge:keywords brush bsp tool info ents check json search-path near liquids slice deepest map-pack
 // ge:skill brush agent-interface
 // ge:test tests/brush_tool_test.cpp
 #include "brush/tool.hpp"
@@ -15,6 +15,7 @@
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,7 @@
 #include "brush/read.hpp"
 #include "brush/survey.hpp"
 #include "brush/trace.hpp"
+#include "vfs/map_pack.hpp"
 #include "vfs/search.hpp"
 
 namespace ge::brush {
@@ -213,19 +215,46 @@ bool mount(const Args& a, vfs::SearchPath* sp, std::string* error) {
   return true;
 }
 
-// The map's bytes: a name on the search path when --root is given, else a file.
+// The map `map_file` ("maps/2forts5.bsp") read out of its MAP PACK (engine/vfs/map_pack.hpp):
+// the archive beside where the map would be (`maps/2forts5.pak`, `.pk3`, every ending a pack may
+// have, the first first), a loose file or an archive's entry on the search path. `*pack` names the
+// pack read. False when no such pack holds the map.
+bool from_map_pack(const vfs::SearchPath& sp, const std::string& map_file,
+                   std::vector<uint8_t>* bytes, std::string* pack) {
+  for (const std::string_view ending : vfs::kMapPackEndings) {
+    const std::string name = vfs::map_pack_name(map_file, ending);
+    const vfs::FileRef* f = name.empty() ? nullptr : vfs::find(sp, name);
+    std::vector<uint8_t> held;
+    std::string why;
+    if (f == nullptr || !vfs::read(sp, *f, &held, &why)) continue;
+    vfs::SearchPath inside;
+    if (!vfs::open_map_pack(name, std::move(held), map_file, &inside, &why)) continue;
+    const vfs::FileRef* m = vfs::find(inside, map_file);
+    if (m == nullptr || !vfs::read(inside, *m, bytes, &why)) continue;
+    *pack = name;
+    return true;
+  }
+  return false;
+}
+
+// The map's bytes: a name on the search path when --root is given (out of its map pack when no
+// mounted file holds it), else a file.
 bool load(const Args& a, const std::string& name, std::vector<uint8_t>* bytes, std::string* error) {
   if (!a.root.empty()) {
     vfs::SearchPath sp;
     if (!mount(a, &sp, error)) return false;
     const vfs::FileRef* f = vfs::find(sp, name);
     // A bare name is a map under maps/: `dm4` is maps/dm4.bsp.
-    if (!f && name.find('/') == std::string::npos) f = vfs::find(sp, "maps/" + name + ".bsp");
-    if (!f) {
-      *error = name + " is not on the search path; next: `check` lists the maps it holds";
-      return false;
-    }
-    return vfs::read(sp, *f, bytes, error);
+    const std::string map_file =
+        name.find('/') == std::string::npos ? "maps/" + name + ".bsp" : name;
+    if (!f && map_file != name) f = vfs::find(sp, map_file);
+    if (f) return vfs::read(sp, *f, bytes, error);
+    std::string folded = map_file;
+    for (char& c : folded) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+    std::string pack;
+    if (from_map_pack(sp, folded, bytes, &pack)) return true;
+    *error = name + " is not on the search path; next: `check` lists the maps it holds";
+    return false;
   }
   std::ifstream in(name, std::ios::binary);
   if (!in) {
@@ -402,13 +431,32 @@ int check(const Args& a, std::ostream& out) {
   if (!mount(a, &sp, &error)) return fail(out, 1, error);
   size_t read = 0, refused = 0;
   std::string maps;
+  std::set<std::string> packed;  // maps read out of their packs, each once
   for (const vfs::Listed& l : vfs::list(sp)) {
     const std::string name(l.name);
-    if (name.size() < 4 || name.compare(name.size() - 4, 4, ".bsp") != 0) continue;
     std::vector<uint8_t> bytes;
+    std::string pack;
+    bool ok = false;
+    std::string map = name;
+    if (name.size() >= 4 && name.compare(name.size() - 4, 4, ".bsp") == 0) {
+      ok = vfs::read(sp, l.ref, &bytes, &error);
+    } else {
+      // A map pack in the maps folder whose map nothing mounted holds: its map, read out of it.
+      std::string stem(vfs::map_pack_stem(name));
+      for (char& c : stem) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+      if (!stem.starts_with("maps/") || stem.find('/', 5) != std::string::npos) continue;
+      map = stem + ".bsp";
+      if (vfs::find(sp, map) != nullptr || !packed.insert(map).second) continue;
+      if (!from_map_pack(sp, map, &bytes, &pack)) {
+        packed.erase(map);
+        continue;  // an archive that holds no such map is no map pack
+      }
+      ok = true;
+    }
     Map m;
-    const bool ok = vfs::read(sp, l.ref, &bytes, &error) && read_bsp(bytes, &m, &error);
-    maps += std::string(maps.empty() ? "" : ",") + "{\"map\":" + esc(name) +
+    ok = ok && read_bsp(bytes, &m, &error);
+    maps += std::string(maps.empty() ? "" : ",") + "{\"map\":" + esc(map) +
+            (pack.empty() ? "" : ",\"pack\":" + esc(pack)) +
             (ok ? "," + counts(m) : ",\"error\":" + esc(error)) + "}";
     ok ? ++read : ++refused;
   }

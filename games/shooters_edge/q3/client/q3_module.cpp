@@ -47,6 +47,7 @@ const ClientModule q3_client_module{
     .demo_begin = &demo_begin,
     .demo_next = &next_q3,
     .demo_follow = &q3_demo_follow,
+    .live_eye = &q3_live_eye_open,
     .effects_frame = &q3_effects_frame,
     .adapter = &q3_adapter,
     .frame_things = &frame_things,

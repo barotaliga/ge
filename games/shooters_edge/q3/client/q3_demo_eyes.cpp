@@ -4,12 +4,14 @@
 //
 // ge:summary Quake III Arena: a server's replay file opened as one player's eye, and followed
 // ge:keywords q3 demo ged replay-file eye pov follow demo_unwrap demo_follow demo_track eyes_source
+// ge:keywords live-eye q3_live_eye_open
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_q3_demo_convert_test.cpp
 #include <memory>
 #include <utility>
 
 #include "replay/stream.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 
@@ -17,10 +19,15 @@ namespace shooters_edge::client {
 
 namespace {
 Q3ReplayEye g_make = nullptr;
+Q3LiveEyeMake g_live = nullptr;
 }  // namespace
 
 void q3_set_replay_eye(Q3ReplayEye make) { g_make = make; }
 Q3ReplayEye q3_replay_eye() { return g_make; }
+void q3_set_live_eye(Q3LiveEyeMake make) { g_live = make; }
+std::unique_ptr<LiveEye> q3_live_eye_open(std::span<const uint8_t> stream) {
+  return g_live != nullptr ? g_live(stream) : nullptr;
+}
 
 int q3_demo_unwrap(std::vector<uint8_t>& bytes, Demo& out, std::string& error) {
   if (g_make == nullptr || !ge::replay::is_stream(bytes)) return 0;

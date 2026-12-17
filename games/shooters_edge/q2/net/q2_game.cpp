@@ -120,6 +120,20 @@ int seated(const void* g) {
   return (game.net ? q2_net_clients(*game.net) : 0) + bots;
 }
 
+// The people on the server: every client connecting or in, players and spectators (the bots and
+// the multiview recorder's own spectator hold no connection), and the window's own player on a
+// match it hosts.
+int people(const void* g) {
+  const Game& game = *static_cast<const Game*>(g);
+  return (game.host != nullptr ? 1 : 0) + (game.net ? q2_net_clients(*game.net) : 0);
+}
+
+// ONLY BOTS LEFT (the core's `sv_bots_rest`): the match stands until a person connects.
+void rest(void* g, bool resting) {
+  Game& game = *static_cast<Game*>(g);
+  if (game.net) game.net->resting = resting;
+}
+
 uint64_t hash(const void* g) {
   const sv::RulesRunner& rules = static_cast<const Game*>(g)->rules;
   if (const sv::NativeQ2* ns = sv::native_q2_of(rules)) return sv::native_q2_hash(*ns);
@@ -256,8 +270,10 @@ void net_frame(void* g, int64_t now_us) {
     return;
   }
   game.net->local_moves.clear();
-  bot_moves(game, game.net->local_moves);
-  take_host_moves(game, game.net->local_moves);
+  if (!game.net->resting) {  // resting, the bots think nothing either
+    bot_moves(game, game.net->local_moves);
+    take_host_moves(game, game.net->local_moves);
+  }
   q2_net_frame(*game.net, now_us);
   gs::web_files_frame(game.web, game.now_s);
   if (!game.relay.conns.empty()) q2_relay_frame(game.relay, now_us);

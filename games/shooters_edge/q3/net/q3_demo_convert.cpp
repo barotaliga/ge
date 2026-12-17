@@ -1,7 +1,7 @@
 // Quake III Arena's recordings converted (q3_demo_convert.hpp).
 //
 // ge:summary Quake III Arena's client recording to and from the server's replay file: the bodies
-// ge:keywords q3 demo-convert dm_68 ged replay-file pov game-state snapshot-delta
+// ge:keywords q3 demo-convert dm_68 ged replay-file pov game-state snapshot-delta live-eye
 // ge:skill net replay
 #include "shooters_edge/q3/net/q3_demo_convert.hpp"
 
@@ -13,6 +13,7 @@
 
 #include "replay/stream.hpp"
 #include "server/record.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
@@ -485,6 +486,90 @@ bool q3_replay_to_demo(std::span<const uint8_t> replay, int player, std::vector<
   notes.player = player;
   client::q3_demo_end(out);
   return true;
+}
+
+namespace {
+
+// A broadcast read as it grows, one eye written (q3_live_eye).
+class Q3LiveEye final : public client::LiveEye {
+ public:
+  bool more(std::span<const uint8_t> stream, std::vector<uint8_t>& out,
+            std::string& error) override {
+    error.clear();
+    if (!opened_) {
+      if (!rp::read_stream_header(stream, reader_, error)) return false;
+      opened_ = true;
+    }
+    reader_.bytes = stream;
+    o_.file = &out;
+    for (;;) {
+      rp::BlockPeek peek;
+      const int whole = rp::peek_block(stream, reader_.at, peek, error);
+      if (whole == 0) return true;  // the next block is still coming
+      if (whole < 0) return false;
+      rp::Block block;
+      if (!rp::next_block(reader_, block, error)) return false;
+      blocks_++;
+      if (!keyed_ && !block.keyframe) continue;  // joined late: from a keyframe on
+      // A block's keyframe is the match at its start: before its frames.
+      for (const bool keyframe : {true, false})
+        for (const rp::Chunk& c : block.chunks) {
+          if (c.track != (keyframe ? gs::kRecordKeyframeTrack : gs::kRecordFramesTrack)) continue;
+          std::string why;
+          if (!q3_tv_read(state_, c.bytes, why)) {
+            error = not_ours(why);
+            return false;
+          }
+          if (keyframe) {
+            keyed_ = true;
+            continue;
+          }
+          // The match gone back in time (a recording played round again): a new level.
+          if (o_.have_last && state_.server_time < o_.last_time) o_.have_level = false;
+          if (!take(error)) return false;
+        }
+    }
+  }
+  int64_t blocks() const override { return blocks_; }
+  void follow(int slot) override { wanted_ = slot; }
+  int following() const override { return player_; }
+
+ private:
+  bool in(int slot) const {
+    return slot >= 0 && size_t(slot) < state_.players.size() &&
+           state_.players[size_t(slot)].present;
+  }
+  // One frame as the eye's next message: the player asked for when he is in, else the one
+  // ridden, else the lowest in.
+  bool take(std::string& error) {
+    if (in(wanted_)) player_ = wanted_;
+    if (!in(player_)) {
+      player_ = -1;
+      for (size_t p = 0; p < state_.players.size() && player_ < 0; p++)
+        if (state_.players[p].present) player_ = int(p);
+    }
+    if (player_ < 0) return true;
+    return write_frame(o_, state_, player_, notes_, error);
+  }
+
+  rp::StreamReader reader_;
+  bool opened_ = false, keyed_ = false;
+  int64_t blocks_ = 0;
+  Q3TvState state_;
+  Out o_;
+  Q3ConvertNotes notes_;
+  int player_ = -1, wanted_ = -1;
+};
+
+}  // namespace
+
+std::unique_ptr<client::LiveEye> q3_live_eye(std::span<const uint8_t> stream) {
+  rp::StreamReader reader;
+  std::string error;
+  if (!rp::read_stream_header(stream, reader, error)) return nullptr;
+  for (const auto& [key, value] : reader.header.meta)
+    if (key == "variant" && value == "q3") return std::make_unique<Q3LiveEye>();
+  return nullptr;
 }
 
 }  // namespace shooters_edge::net

@@ -48,6 +48,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/defs/q2_look.hpp"
@@ -277,7 +278,7 @@ void run(gl::Lab& lab) {
     cl::baseline_progs(p, why);
     return p;
   }();
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 0"};  // the single-player game: its monsters stand
   opt.files = &files;              // the game folder: a mission pack's plays its rules
   cl::Listen l;

@@ -108,6 +108,21 @@ struct FrameThings {
   std::string_view material_swaps;  // the map materials the rules swap now (46 maps)
 };
 
+// A BROADCAST WATCHED THROUGH ONE PLAYER'S EYE (`ClientModule::live_eye`): the growing stream
+// (a replay file, tv/node.hpp's `Watch::stream`) turned into the game's own recording of the
+// followed player, block by block, so the demo reader plays it as it grows.
+struct LiveEye {
+  virtual ~LiveEye() = default;
+  // The whole blocks of `stream` not read yet, the eye's recording appended to `out`. False with
+  // the reason when a block does not read.
+  virtual bool more(std::span<const uint8_t> stream, std::vector<uint8_t>& out,
+                    std::string& error) = 0;
+  virtual int64_t blocks() const = 0;  // the stream's blocks read so far
+  // From the next frame it writes, the eye of `slot` (a slot nobody is in: the eye stays).
+  virtual void follow(int slot) = 0;
+  virtual int following() const = 0;  // the slot whose eye it writes (-1: none yet)
+};
+
 struct ClientModule {
   const char* id;  // "q2": the game module's id (server/game_module.hpp)
   // The cases a gun's flash value throws (`monster`: a monster's flash), null for none.
@@ -137,6 +152,10 @@ struct ClientModule {
   CaptionGlyphsFn caption_glyphs = nullptr;
   // A multiview recording's view moved to the player in `slot`; false with the reason.
   bool (*demo_follow)(Demo& d, int slot, std::string& error) = nullptr;
+  // A LIVE BROADCAST OF ITS SERVERS' that is no recording (Quake III Arena's match of every
+  // player, tv_live.hpp) read as one player's eye: a reader of `stream` (its header whole so
+  // far), null when the stream is not its game's.
+  std::unique_ptr<LiveEye> (*live_eye)(std::span<const uint8_t> stream) = nullptr;
   // What an entity of a recording it began flies as, by its effect bits; false: no missile.
   bool (*effects_missile)(int effects, Missile& m) = nullptr;
   // A game whose frame comes sorted in its own scene (not in the shared entities and temporary

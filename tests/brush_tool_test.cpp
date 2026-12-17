@@ -2,11 +2,12 @@
 // blocks (or one class's, or those near a point), `liquids` and `slice` survey it, `check` reads
 // every map on a search path and names a damaged one, `trace` answers a file of sweeps and point
 // queries by the map's rules or the rules named, `picture` gives each picture file's size and
-// hash or why it will not read, and a usage mistake exits 2 with what to do.
+// hash or why it will not read, a map kept inside its map pack answers like a loose one, and a
+// usage mistake exits 2 with what to do.
 //
 // ge:summary Test: the brush tool's info, ents and check answers, a refusal named, usage errors
 // ge:keywords test brush tool info ents check search-path json usage near liquids slice trace rules
-// ge:keywords picture jpeg hash
+// ge:keywords picture jpeg hash map-pack
 // ge:skill brush testing
 #include <algorithm>
 #include <cstdio>
@@ -24,6 +25,7 @@
 #include "golden.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
+#include "vfs/zip.hpp"
 
 namespace br = ge::brush;
 namespace fs = std::filesystem;
@@ -79,6 +81,22 @@ TEST(info_and_ents_answer_for_a_file_and_a_search_path) {
   CHECK(has(out, "\"entities\":[]"));
   CHECK(run({"check", "--root=" + root.string(), "--game=base"}, &out) == 0);
   CHECK(has(out, "\"read\":1") && has(out, "\"refused\":0"));
+}
+
+TEST(a_map_inside_its_map_pack_answers_info_ents_and_check) {
+  const fs::path root = fs::temp_directory_path() / "ge_brush_tool_test_pack";
+  ge::test::clear_dir(root);
+  // maps/two.pk3 beside where maps/two.bsp would be, holding the map; nothing else mounts it.
+  put(root / "base" / "maps" / "two.pk3",
+      ge::vfs::write_stored_zip({{"maps/two.bsp", fixture_map()}}));
+  const std::string at = "--root=" + root.string();
+  std::string out;
+  CHECK_MSG(run({"info", "two", at, "--game=base"}, &out) == 0 && has(out, "\"ok\":true"), out);
+  CHECK(run({"ents", "maps/Two.bsp", at, "--game=base"}, &out) == 0);
+  CHECK(has(out, "\"classname\":\"worldspawn\""));
+  CHECK(run({"check", at, "--game=base"}, &out) == 0);
+  CHECK_MSG(has(out, "\"read\":1") && has(out, "\"pack\":\"maps/two.pk3\""), out);
+  ge::test::clear_dir(root);
 }
 
 TEST(check_names_a_damaged_map_and_usage_mistakes_exit_2) {

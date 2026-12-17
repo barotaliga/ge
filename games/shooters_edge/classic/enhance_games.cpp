@@ -25,9 +25,9 @@ constexpr GameReach kReach[] = {
     {"scr_upscale", "WWWP",
      "q3: its HUD and menus draw their own pictures, only some from the cache"},
     {"r_rebake", "WWWW", ""},
-    {"r_flicker", "WWUN",
-     "q2: its light styles run the same path as Quake's; no wavering light on the spots "
-     "checked; q3: no light styles, its torches' light is baked"},
+    {"r_flicker", "WWWN",
+     "q2: its light styles glide between steps as Quake's (base1's flickering lamps); q3: no "
+     "light styles, its torches' light is baked"},
     {"r_shadows_live", "WWWW", ""},  // q2: its lamp panels cast (brush/lights.hpp)
     {"r_ao", "WWWW", ""},
     {"r_decals", "WWWW",
@@ -38,7 +38,7 @@ constexpr GameReach kReach[] = {
     {"r_slime", "WWNW", "q2: no slime in its maps"},
     {"r_heathaze", "WWWW", "q2: over mine1's lava; q3: over the lava its brushes hold"},
     {"r_fumes", "WWWW", "q2: over mine1's lava; q3: over the lava its brushes hold"},
-    {"r_wade", "WWUW", "q2: not seen in a picture yet; q3: the liquid read off its brushes"},
+    {"r_wade", "WWWW", "q2: mine1's lava; q3: the liquid read off its brushes"},
     {"r_teleports", "WWWW", "q2: its misc_teleporter pads (base3)"},
     {"r_teleports_lit", "WWWW", "q2: its pads (base3)"},
     {"r_teleports_view", "WWWW",
@@ -49,8 +49,9 @@ constexpr GameReach kReach[] = {
      "burn as the shared fire"},
     {"r_bonfires", "WWNW",
      "q2: no braziers in its maps; q3: a brazier's flame faces are a large flame"},
-    {"r_muzzleflash_smoke", "WWUW",
-     "q2: its held weapon is the shared hand's, not drawn in a demo's picture"},
+    {"r_muzzleflash_smoke", "WWWW",
+     "q2: its powder guns' fire and smoke at the held weapon's muzzle (the blaster, hyperblaster, "
+     "railgun and BFG throw none)"},
     {"r_explosions", "WWWW", "q2: its blasts (demo1)"},
     {"r_trails", "WWWW", ""},
     {"r_hits", "WWWW", ""},
@@ -60,9 +61,9 @@ constexpr GameReach kReach[] = {
     {"r_flares", "WWNW",
      "q2: no light sprites in its maps; q3: its maps' own flares (the compiler's billboards at "
      "its lights)"},
-    {"r_bubbles", "WWUW",
-     "q2: no water in the demo's fights; q3: its shots' and missiles' bubbles under water, "
-     "each sent as its line"},
+    {"r_bubbles", "WWWW",
+     "q2: its bullets' and pellets' trails through water, as its rules send them; q3: its shots' "
+     "and missiles' bubbles under water, each sent as its line"},
     {"r_beams", "WWWW", "q3: the lightning gun's bolt, sent as its line"},
     {"r_warps", "WWWW",
      "q2: its spawn rings (demo1); q3: the dust, the view's warp and its figures dissolving "
@@ -71,13 +72,14 @@ constexpr GameReach kReach[] = {
      "q2: its items' holograms (the se-q2-models lab); q3: clocked from each pickup seen by "
      "the game's own times (a map's wait or spread is not known to a client)"},
     {"r_missiles", "WNWN", "q2: its monsters' bolts (demo1); qw: no monsters; q3: no monsters"},
-    {"r_burning", "WWUW",
-     "q2: not seen in a picture yet; q3: its players smoke, catch fire and fume, and their "
+    {"r_burning", "WWWW",
+     "q2: its figures and gibs, read off its map's leaves as Quake's (mine1's lava); q3: its "
+     "players smoke, catch fire and fume, and their "
      "skins char"},
     {"r_fog", "WWNW",
      "q2: its maps set no fog; q3: over its figures, marks and sky too; its fog brushes are "
      "r_fog_areas's"},
-    {"r_fog_areas", "WWUW", "q2: not checked yet; q3: its fog brushes, in place of its own fog"},
+    {"r_fog_areas", "WWWW", "q2: mine1's lava; q3: its fog brushes, in place of its own fog"},
     {"r_clouds", "WWWN", "q3: its skies are its own materials, with their own cloud layers"},
     {"r_wind", "WWWW",
      "q2: smoke under its open sky (demo1); q3: its fires under an open sky sway, as Quake's "
@@ -95,7 +97,7 @@ constexpr GameReach kReach[] = {
     {"r_viewmodel_light", "WWWW",
      "q1/qw/q2: lit only by the lamps its grip sees (a wall shades it); q3: its light grid"},
     {"s_upscale", "WWUW", "q2: not checked yet; q3: its steps and borrowed voices by their files"},
-    {"s_acoustics", "WWUW", "q2: not checked yet"},
+    {"s_acoustics", "WWWW", "q2: base1's rooms ring 1.5 to 2.8 s by their size"},
 };
 
 }  // namespace
