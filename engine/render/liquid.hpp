@@ -38,9 +38,6 @@
 //   body, its far faces, one fragment a pixel, in closed form (no march): lava's heat SHIMMER
 //   (`LavaLook::shimmer`) bends what is seen across it, the GAS (`FumeLook`: lava's soot, a slime's
 //   acid vapour) is laid over that premultiplied, and a body STIRS a plume of both (`LiquidStir`).
-//   The air stands only where the surface lies open under it (`LiquidCover`): a body whose box
-//   holds walkways, pillars or banks between its tops (a pool round a path) has no gas or heat
-//   over them, so none shows standing on a floor above the level.
 // - THE CRUST BROKEN (`break_liquid_crust`): a hole of open melt where something fell in, opening
 //   at once and skinning over from its edge, the plates round it cracked and glowing, a crest
 //   running out in the first second; carried by the flow.
