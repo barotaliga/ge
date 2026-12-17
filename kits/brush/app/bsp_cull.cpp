@@ -36,14 +36,16 @@ void turned_box(const std::array<float, 4>& q, float lo[3], float hi[3]) {
   for (int k = 0; k < 3; ++k) lo[k] = nlo[k], hi[k] = nhi[k];
 }
 
-// A face's one side: when the run `first`..`first + count` of `scene`'s indices lies in one plane
+// A face's one side: when the run `first`..`first + count` of `ids` (into `scene`'s vertices) lies
+// in one plane
 // and every triangle winds the same way round it (clockwise seen from the front, as the renderer
 // winds them), that plane in `plane` (its front's normal, minus the distance) and true; false for
 // a curved or folded run.
-bool one_side(const Scene& scene, uint32_t first, uint32_t count, float plane[4]) {
+bool one_side(const Scene& scene, std::span<const uint32_t> ids, uint32_t first, uint32_t count,
+              float plane[4]) {
   if (count < 3) return false;
   double n[3] = {0, 0, 0};
-  const auto pos = [&](uint32_t i) { return scene.vertices[scene.indices[i]].pos; };
+  const auto pos = [&](uint32_t i) { return scene.vertices[ids[i]].pos; };
   for (uint32_t i = first; i + 2 < first + count; i += 3) {
     const float *a = pos(i), *b = pos(i + 1), *c = pos(i + 2);
     const double u[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
@@ -83,6 +85,7 @@ bool one_side(const Scene& scene, uint32_t first, uint32_t count, float plane[4]
 
 void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& c,
                      const Scene& scene, const std::vector<std::array<uint32_t, 4>>& chunk_of,
+                     std::span<const uint32_t> sorted, std::span<const std::array<float, 4>> cones,
                      const wgpu::Buffer& src, const wgpu::BindGroupLayout& frame) {
   // Which surfaces are the world's own (model 0): the rest are the brush models'.
   const Map& m = scene.map;
@@ -108,12 +111,12 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
   c.world.clear();
   c.model.clear();
   c.total = 0;
-  for (const auto& [first, count, kind, surface] : chunk_of) {
+  for (size_t at = 0; at < chunk_of.size(); ++at) {
+    const auto& [first, count, kind, surface] = chunk_of[at];
     GpuChunk g{};
     for (int k = 0; k < 3; ++k) g.lo[k] = 1e30f, g.hi[k] = -1e30f;
-    const auto& run = scene.face_runs[surface];
-    for (uint32_t i = run[0]; i < run[0] + run[1]; ++i) {
-      const DrawVertex& v = scene.vertices[scene.indices[i]];
+    for (uint32_t i = first; i < first + count && i < sorted.size(); ++i) {
+      const DrawVertex& v = scene.vertices[sorted[i]];
       for (int k = 0; k < 3; ++k) {
         g.lo[k] = std::min(g.lo[k], v.pos[k]);
         g.hi[k] = std::max(g.hi[k], v.pos[k]);
@@ -125,7 +128,12 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
     // Only the world's solid faces: a model's turn moves its planes, a liquid is seen from both
     // sides, and a sky or a see-through face is drawn as its map's own rules say.
     const bool world = surface < own.size() && own[surface];
-    if (world && kind == kSolid && one_side(scene, run[0], run[1], g.plane)) g.info[1] = 1;
+    if (world && kind == kSolid && one_side(scene, sorted, first, count, g.plane)) {
+      g.info[1] = 1;
+    } else if (world && kind == kSolid && at < cones.size() && cones[at][3] < 1.0f) {
+      for (int k = 0; k < 4; ++k) g.plane[k] = cones[at][k];
+      g.info[1] = 2;
+    }
     chunks.push_back(g);
     c.surface.push_back(surface);
     c.world.push_back(surface < own.size() ? own[surface] : 0);
