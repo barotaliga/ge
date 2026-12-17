@@ -10,6 +10,7 @@
 #include "shooters_edge/q2/net/q2_net_server.hpp"
 
 #include <algorithm>
+#include <cstddef>
 
 #include "shooters_edge/q2/net/q2_net_server_internal.hpp"
 
@@ -183,7 +184,7 @@ void forget_written_events(Q2NetServer& s) {
   const int64_t first = out.events_total - static_cast<int64_t>(out.events.size());
   const int64_t gone =
       std::clamp<int64_t>(done - first, 0, static_cast<int64_t>(out.events.size()));
-  out.events.erase(out.events.begin(), out.events.begin() + gone);
+  out.events.erase(out.events.begin(), out.events.begin() + static_cast<std::ptrdiff_t>(gone));
 }
 
 void q2_net_frame(Q2NetServer& s, int64_t now_us) {
