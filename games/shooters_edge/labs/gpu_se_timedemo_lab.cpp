@@ -477,6 +477,22 @@ std::vector<double> ms_of(const std::vector<double>& frame_s) {
   return ms;
 }
 
+// A run's world passes (every pass named "bsp" or "bsp.*"), each its mean over the run's spans,
+// as "bsp 1.80, bsp.shadows 0.27": a priced row says which of them its switch made cheaper.
+std::string world_passes(const Played& p) {
+  std::string line;
+  const double spans = static_cast<double>(p.bench.passes.span_ms.size());
+  if (spans == 0) return line;
+  for (const auto& [pass, ms] : p.bench.passes.pass_ms) {
+    if (pass != "bsp" && pass.rfind("bsp.", 0) != 0) continue;
+    double sum = 0;
+    for (const double m : ms) sum += m;
+    if (sum / spans < 0.01) continue;
+    line += (line.empty() ? "" : ", ") + pass + " " + fixed(sum / spans, 3);
+  }
+  return line;
+}
+
 cl::PriceRun price_run(const std::string& name, const Played& p) {
   const std::vector<double> ms = ms_of(p.bench.frame_s);
   return {name, cl::median_of(ms),
@@ -700,6 +716,8 @@ void run(gl::Lab& lab) {
       lab.note("price: " + label + (stops ? "" : " off") + ", median frame " +
                fixed(off.back().frame_p50_ms, 2) + " ms, everything on after it " +
                fixed(bases.back().frame_p50_ms, 2) + " ms");
+      lab.note("price: " + label + " world passes " + world_passes(p) + "; everything on " +
+               world_passes(again));
       return true;
     };
     // THE STOPS (--price-stops=1): each ladder row lowered alone from the top to each stop under

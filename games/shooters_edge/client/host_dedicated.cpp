@@ -22,6 +22,8 @@ namespace shooters_edge::client {
 
 namespace gs = ge::server;
 
+bool bots_by_sebot(const DedicatedHost& host) { return host.sebot_bots && host.game_id != "q3"; }
+
 gs::SpawnAsk dedicated_ask(const DedicatedHost& host, const std::string& map,
                            const std::vector<std::pair<std::string, std::string>>& settings) {
   gs::SpawnAsk ask;
@@ -41,7 +43,7 @@ gs::SpawnAsk dedicated_ask(const DedicatedHost& host, const std::string& map,
     } else if (name == "sv_password") {
       ask.password = value;
     } else if (name == "sv_bots") {
-      ask.bots = std::atoi(value.c_str());
+      if (!bots_by_sebot(host)) ask.bots = std::atoi(value.c_str());
     } else {
       // `set`, not the bare name: a rule may be the game's own, made only once its rules load,
       // after the cfg has run.
@@ -124,7 +126,8 @@ void add_window_dedicated(
     ge::console::Console& con, const std::string& prefs, const std::string* root,
     const profiles::GameProfile* const* game, const std::string* folder,
     std::function<const ge::server::ServerGame*(std::string_view id)> own_server,
-    std::function<int(std::string_view id)> game_port) {
+    std::function<int(std::string_view id)> game_port,
+    std::function<void(const std::string& server, int bots)> sebot_bots) {
   if (prefs.empty() || root == nullptr || game == nullptr) return;
   DedicatedHost host;
   host.program = gs::program_path(gs::self_dir(nullptr), "sesv");
@@ -132,6 +135,7 @@ void add_window_dedicated(
   host.logs = (std::filesystem::path(prefs) / "logs").string();
   host.own_server = std::move(own_server);
   host.game_port = std::move(game_port);
+  host.sebot_bots = std::move(sebot_bots);
   host.now = [root, game, folder](DedicatedHost& h) {
     h.root = *root;
     const profiles::GameProfile& loaded = *game != nullptr ? **game : profiles::q1_game();
@@ -289,6 +293,10 @@ void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::co
     return;
   }
   window_started().push_back({host.state, h});
+  if (bots_by_sebot(at))
+    for (const auto& [name, value] : rules)
+      if (name == "sv_bots" && std::atoi(value.c_str()) > 0)
+        at.sebot_bots("127.0.0.1:" + std::to_string(at.port), std::atoi(value.c_str()));
   c.print("Started your server on port " + std::to_string(at.port) +
           ". It stops when you quit or switch games; friends join this machine on that port.");
   c.insert("connect 127.0.0.1:" + std::to_string(at.port) + "\n");

@@ -145,6 +145,10 @@ void Q3MeshList::warp(size_t first, size_t count, const ge::render::MorphWarp& w
   }
 }
 
+void Q3MeshList::burn(size_t first, size_t count, const ge::render::MorphBurn& burn) {
+  for (size_t i = first; i < first + count && i < meshes_.size(); ++i) meshes_[i].burn = burn;
+}
+
 ba::MeshRoom Q3MeshList::room() const {
   return {uint32_t(meshes_.size()), uint32_t(vertices_.size()), uint32_t(indices_.size())};
 }

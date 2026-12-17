@@ -148,6 +148,7 @@ struct WorldMaterials {
   ba::MaterialDraw draw;  // the classic picture
   ba::MaterialShow show;
   const ge::classic::look::Picture* picture = nullptr;  // the player's, for the game's things
+  const Burning* burning = nullptr;                     // who burns, for the game's figures
   std::unique_ptr<ba::BspPortal> portal;                // the modern frame's view through a portal
   bool made_over = false;
   bool looks_through = false;
@@ -368,8 +369,10 @@ void size_materials(ge::gpu::Device& device, WorldMaterials& w, const ba::BspDra
   ba::set_over_window(r.over, w.portal->view.colour_view);
 }
 
-void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture) {
+void materials_picture(WorldMaterials& w, const ge::classic::look::Picture* picture,
+                       const Burning* burning) {
   w.picture = picture;
+  w.burning = burning;
 }
 
 void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* images,
@@ -568,6 +571,7 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   frame.map = &map;
   frame.look = &r.look;
   frame.picture = w.picture;
+  frame.burning = w.burning;
   frame.classic = materials_classic(w);
   frame.eye = &from;
   frame.through = w.looks_through ? &w.through.eye : nullptr;
@@ -653,6 +657,7 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
     frame.map = &map;
     frame.look = &r.look;
     frame.picture = w.picture;
+    frame.burning = w.burning;
     frame.classic = materials_classic(w);
     frame.eye = &eye;
     frame.through = looks ? &through.eye : nullptr;

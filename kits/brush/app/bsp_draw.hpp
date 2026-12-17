@@ -36,7 +36,10 @@
 //
 // The passes, in a frame's order: "bsp.shadows" (v2 with lights: the stale maps, timed
 // as one), "bsp.ids" (the software look's face numbers, when it picks a mip a face), then with
-// r_cull "bsp.cull", "bsp", "hiz", "bsp.cull.late" and "bsp.late", else "bsp"; then "bsp.liquids"
+// r_cull "bsp.cull", "bsp", "hiz", "bsp.cull.late" and "bsp.late", else "bsp" (the modern look
+// with the figures' shadows over the lightmaps: "bsp.figures.at" in "bsp"'s place and
+// "bsp.figures.at.late" in "bsp.late"'s, then "bsp.figures", then "bsp" and "bsp.late" over their
+// depth: BspDraw::figure_at); then "bsp.liquids"
 // (only with a see-through liquid: `Options::liquid_alpha`); then "bsp.sky" (v2); then the caller's
 // sky, clouds, water and liquids over the frame's targets. A game that draws models or flames
 // moves "bsp.liquids" after them (`encode_bsp_over`), so they are seen through it, not over it.
@@ -603,6 +606,10 @@ inline bool occlusion_culled(const Options& o) { return o.mode != Mode::classic;
 struct BspDraw;
 // The face numbers' target: whole numbers held exactly in a float.
 inline constexpr wgpu::TextureFormat kFaceIdFormat = wgpu::TextureFormat::R32Float;
+// The figures' own pass (BspDraw::figure_at): each pixel's point and packed normal, and the light
+// the figures hide there.
+inline constexpr wgpu::TextureFormat kFigureAtFormat = wgpu::TextureFormat::RGBA32Float;
+inline constexpr wgpu::TextureFormat kFigureHiddenFormat = wgpu::TextureFormat::R32Float;
 // Each pixel's face number and where its face's run on the row starts (bsp_runs.wgsl).
 inline constexpr wgpu::TextureFormat kFaceRunFormat = wgpu::TextureFormat::RG32Float;
 std::array<uint32_t, 2> soft_face_mips(BspDraw& d, const render::FrameView& view, const Options& o,
@@ -675,6 +682,18 @@ struct BspDraw {
   // The software look's faces drawn over the face numbers' depth, tested equal and kept, so each
   // pixel is shaded once (bsp_draw.cpp takes it when no fragment of the pass can be left out).
   uint32_t p_soft_equal = 0;
+  // THE FIGURES' SHADOWS IN THEIR OWN PASS (the modern look with Options::lightmap_shadows): the
+  // faces' depth and each pixel's point first ("bsp.figures.at", `p_figure_at` through
+  // `ids_group`, into `figure_at`), the light the figures hide at each ("bsp.figures",
+  // `p_figures` through `figure_group`, into `figure_hidden`), then the faces over that depth,
+  // tested equal (`p_figure_draw`), reading it: each pixel's shadow worked out once, and the
+  // faces' shader lighter by the whole of it (bsp.wgsl's `fs_modern_figures`). kNone without the
+  // set.
+  wgpu::Texture figure_at, figure_hidden;
+  wgpu::TextureView figure_at_view, figure_hidden_view;
+  wgpu::BindGroup figure_group;
+  uint32_t p_figure_at = gpu::PipelineSet::kNone, p_figures = gpu::PipelineSet::kNone,
+           p_figure_draw = gpu::PipelineSet::kNone;
   // The software look's see-through faces in the layers they are blended in, the farthest first
   // (bsp_draw.cpp's over_layers, each frame): runs of `indices` (first, count).
   std::vector<std::vector<std::array<uint32_t, 2>>> over_layers;
