@@ -7,6 +7,7 @@
 // ge:skill shooter render testing
 
 #include "check.hpp"
+#include "shooters_edge/classic/app/look.hpp"
 #include "shooters_edge/client/demo_fx.hpp"
 #include "shooters_edge/client/demo_video.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -86,13 +87,24 @@ TEST(a_bullets_hit_on_a_wall_is_a_hit_for_the_shared_effects_once) {
   cl::Q3Scene scene;
   scene.time_ms = 2000;
   scene.effects = {blast_of(gc::kQ3Machinegun, 1990, false),
-                   blast_of(gc::kQ3PlasmaGun, 1990, false)};
+                   blast_of(gc::kQ3PlasmaGun, 1990, false), blast_of(gc::kQ3Nailgun, 1995, false)};
   cl::DemoFx fx;
   cl::q3_scene_fx(scene, fx);
-  CHECK(fx.effects.size() == 1 && fx.explosions.empty());
-  CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].at.x == 1990.0f);
+  CHECK(fx.effects.size() == 2 && fx.explosions.empty());  // a nail's hit is a bullet's too
+  if (fx.effects.size() == 2) {
+    CHECK(fx.effects[0].kind == cl::EffectKind::impact && fx.effects[0].at.x == 1990.0f);
+    CHECK(fx.effects[1].kind == cl::EffectKind::impact && fx.effects[1].at.x == 1995.0f);
+  }
   cl::q3_scene_fx(scene, fx);
-  CHECK(fx.effects.size() == 1);
+  CHECK(fx.effects.size() == 2);
+}
+
+TEST(the_shared_beam_burns_the_lightning_guns_mark_only_with_r_decals) {
+  ge::classic::look::Picture p;
+  CHECK(cl::q3_shared_fx(&p, false).beams && cl::q3_shared_fx(&p, false).burns);
+  p.ce.decals = false;
+  CHECK(cl::q3_shared_fx(&p, false).beams && !cl::q3_shared_fx(&p, false).burns);
+  CHECK(!cl::q3_shared_fx(&p, true).beams);  // a world read for the classic look: its own
 }
 
 TEST(a_body_struck_is_blood_for_the_shared_effects_once) {
