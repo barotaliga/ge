@@ -3,7 +3,8 @@
 // program under the same names, the password never shown on the screen.
 //
 // ge:summary Tests NEW GAME's hosting rows: bots, lobby, name and password set by START
-// ge:keywords test menu host-page new-game sebot sv_bots sv_lobby sv_hostname sv_password hostdedicated
+// ge:keywords test menu host-page new-game sebot sv_bots sv_lobby sv_hostname sv_password
+// ge:keywords hostdedicated
 // ge:skill ui testing
 #include <string>
 #include <string_view>
