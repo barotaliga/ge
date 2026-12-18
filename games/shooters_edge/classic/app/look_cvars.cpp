@@ -462,11 +462,11 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
            {.name = "r_raytrace_half",
             .flags = gc::kArchive,
             .help = "Whether the traced shadows of the moving lights (a blast, a shot, a fireball) "
-                    "are worked out at half the screen's size and smoothed over the frames, which "
-                    "costs a quarter as much; off, every pixel traces its own, sharper and dearer.",
+                    "are worked out at half the screen's size and smoothed over the frames; off, "
+                    "every pixel traces its own, which measured a little faster and as sharp.",
             .min = 0,
             .max = 1,
-            .values = "0: every pixel; 1: half size, smoothed (the default)",
+            .values = "0: every pixel (the default); 1: half size, smoothed",
             .related = "r_raytrace r_raytrace_rays"},
            &picture.raytrace_half));
   ge::classic::classic_mode(
