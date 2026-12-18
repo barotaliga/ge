@@ -28,7 +28,7 @@ companions, and saves.
 | Shell | `games/shooters_edge/server/rules_runner.hpp` | THE RUNNER: `RunnerCalls`, a table a program form fills, and `RulesCommon` every runner keeps; C++ mods laid over any runner |
 | Shell | `games/shooters_edge/q1/server/qc_server.hpp`, `catalogue.hpp`, `builtins.hpp`, `rules_world.hpp` | The QC runner: the full builtin catalogue, `checkextension`, the rules' world filled |
 | Shell | `games/shooters_edge/q1/server/qvm_server.hpp` | The compiled-module runner |
-| Shell | `games/shooters_edge/q1/rules/` (`arena.hpp`, `campaign.hpp`) | OUR OWN RULES in C++ as native programs: the arena's deathmatch and the campaign, over the classic server's calls typed for C++ (`server/rules_calls.hpp`) |
+| Shell | `games/shooters_edge/q1/server/` (`arena.hpp`, `campaign.hpp`) | OUR OWN RULES in C++ as native programs: the arena's deathmatch and the campaign, over the classic server's calls typed for C++ (`server/rules_calls.hpp`) |
 | Shell | `games/shooters_edge/q1/server/campaign.hpp`, `campaign_episodes.hpp`, `campaign_save.hpp`, `q1_save.hpp` | The campaign host: maps in a chain, episodes, saves on `engine/save`, the classic text save |
 | Shell | `games/shooters_edge/sim/mod_api.hpp`, `mod_host.hpp` | A C++ mod's hooks and services over the program seam |
 | Shell | `games/shooters_edge/profiles/arsenal.hpp`, `items.hpp`, `words.hpp` | A game's weapons and armour, items and server words as data rows |
@@ -97,7 +97,7 @@ Quake and QuakeWorld as a whole: `porting/shooters-edge/q1-ledger-*.md` (four ha
 setting, builtin, message, menu page, entity, item, weapon and deathmatch rule of the stock
 releases, marked done, missing or not taken, and is THE gap list (its missing count only goes
 down). Quake's deathmatch without a mod of its own plays the arena's rules in C++ with Quake's
-own on top (`q1/rules/common_quake.cpp`), switched on by the local info `rules q1` that the game's
+own on top (`q1/server/rules_common_quake.cpp`), switched on by the local info `rules q1` that the game's
 profile writes (`GameProfile::arena_rules`): the body's pain, firing and death frames, the cries,
 gibs and the four corpses kept, the spawn drawn at random with its flash, the kill command, the
 damage order and the teamplay modes, each mode's respawn times and weapon stay, the weapons'

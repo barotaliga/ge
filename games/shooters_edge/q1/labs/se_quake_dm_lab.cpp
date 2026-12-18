@@ -1,12 +1,12 @@
 // LAB `se-quake-dm`: DOES THE ARENA PLAY QUAKE'S OWN DEATHMATCH WHEN THE GAME ASKS FOR IT? The
-// arena's rules in C++ (games/shooters_edge/q1/rules) on the mod server, played by bots on the test
-// arena twice from the same seed: once by the arena's own rules and once with the local info
-// `rules q1` that Quake's packs write (q1/rules/common_quake.cpp). Every server frame is read: each
-// bot's model frame and health, every sound the rules start, every print. Tables: the frags and
-// deaths, the sounds by sample side by side (pain and death cries, gibs, landings, spawn sounds,
-// the arc gun's), the obituaries, and the frames each bot showed by sequence (run, stand, pain,
-// firing, death). Pictures: one bot's model frame against the clock with the sequences as bands,
-// its health under it, and the frags against the clock with the intermission marked. The lab
+// arena's rules in C++ (games/shooters_edge/q1/server) on the mod server, played by bots on the
+// test arena twice from the same seed: once by the arena's own rules and once with the local info
+// `rules q1` that Quake's packs write (q1/server/rules_common_quake.cpp). Every server frame is
+// read: each bot's model frame and health, every sound the rules start, every print. Tables: the
+// frags and deaths, the sounds by sample side by side (pain and death cries, gibs, landings, spawn
+// sounds, the arc gun's), the obituaries, and the frames each bot showed by sequence (run, stand,
+// pain, firing, death). Pictures: one bot's model frame against the clock with the sequences as
+// bands, its health under it, and the frags against the clock with the intermission marked. The lab
 // fails on a fault, when nobody is fragged, or when Quake's rules play no pain or death frame.
 //
 // ge:summary Lab: Quake's deathmatch rules on the arena against its own: frames, sounds, frags
@@ -21,8 +21,8 @@
 
 #include "core/num_text.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
-#include "shooters_edge/q1/rules/arena.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
+#include "shooters_edge/q1/server/rules_arena.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
 namespace {
@@ -209,7 +209,7 @@ void run(gl::Lab& lab) {
              "next: run tests/shooters_edge_quake_rules_test.cpp");
   if (pain == 0 || death == 0)
     lab.fail("se-quake-dm: Quake's rules showed no pain or no death frames",
-             "next: read q1/rules/common_quake.cpp's quake_pain and quake_die");
+             "next: read q1/server/rules_common_quake.cpp's quake_pain and quake_die");
 
   draw_frames(lab, quake, in);
   draw_frags(lab, quake, in);
@@ -219,7 +219,8 @@ const gl::LabSpec kSpec{
     "se-quake-dm",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/q1/rules/common_quake.cpp (Quake's own deathmatch rules on the arena, "
+    "games/shooters_edge/q1/server/rules_common_quake.cpp (Quake's own deathmatch rules on the "
+    "arena, "
     "`rules q1`) against the arena's own, played by bots on the test arena",
     "progs",
     "Does the arena play Quake's deathmatch when the game asks: the body's frames, the cries, "

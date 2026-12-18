@@ -502,7 +502,8 @@ const gl::LabSpec kSpec{
     "se-deaths",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "the campaign's monsters' deaths (games/shooters_edge/q1/rules/campaign_ai.cpp, monster_die) "
+    "the campaign's monsters' deaths (games/shooters_edge/q1/server/rules_campaign_ai.cpp, "
+    "monster_die) "
     "and "
     "their gibs and blood as the window draws them (client/world_fx.hpp, world_models.hpp)",
     "shooter",

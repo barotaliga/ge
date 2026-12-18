@@ -10,9 +10,9 @@ words; no reference file, routine or variable is named.
 
 How to read the "ours" column:
 
-- `rules/` is games/shooters_edge/q1/rules/ and `profiles/` is games/shooters_edge/profiles/.
+- `rules/` is games/shooters_edge/q1/server/ and `profiles/` is games/shooters_edge/profiles/.
 - Quake's own deathmatch rules run on the arena behind the local info `rules q1`, which Quake's
-  packs write (q1/rules/common_quake.cpp); the rows they fill name that file.
+  packs write (q1/server/rules_common_quake.cpp); the rows they fill name that file.
 - "match mod" marks a row where our Quake words or rules deliberately follow the modern match mod
   (porting/shooters-edge/messages.md, deathmatch4.md) instead of the stock program; qw-dm-rules.md
   says those notes win, so such a row is not-taken.
@@ -22,29 +22,29 @@ How to read the "ours" column:
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| G1 | Spawn spot choice | a random deathmatch spot with no live player within 84 u, else any spot at random; the end spots of the list half as likely | done | q1/rules/common_quake.cpp (quake_spawn_spot) | - |
+| G1 | Spawn spot choice | a random deathmatch spot with no live player within 84 u, else any spot at random; the end spots of the list half as likely | done | q1/server/rules_common_quake.cpp (quake_spawn_spot) | - |
 | G2 | `testplayerstart` | a test spot that always wins; in practice freed at load, so never found | done | no such class in the arena; freed, as the original in practice | - |
 | G3 | No deathmatch spot | the player appears at the world origin | not-taken | rules/arena_glue.cpp falls back to `info_player_start`, which is better and no stock DM map lacks spots | - |
 | G4 | Spawn placement | 1 u above the spot, its angles snapped, velocity zero, view 22 u, health and max 100, air 12 s | done | rules/common_player.cpp | - |
-| G5 | Spawn flash and sound | a teleport flash 20 u in front of the spot, then one of five `misc/r_tele` sounds 0.2 s later | done | q1/rules/common_quake.cpp (quake_flash, tele_sound) | - |
+| G5 | Spawn flash and sound | a teleport flash 20 u in front of the spot, then one of five `misc/r_tele` sounds 0.2 s later | done | q1/server/rules_common_quake.cpp (quake_flash, tele_sound) | - |
 | G6 | Telefrag at spawn | a box 1 u bigger than the player at the spot for 0.2 s kills anything with health in it for 50000 | done | rules/common_combat.cpp kills a live player within 48 u at the moment of spawning (same effect on players) | - |
 | G7 | Default load-out | axe and shotgun in hand, 25 shells, no armour, 100 health | done | rules/arena_glue.cpp | - |
-| G8 | Load-out carried over a map change | a player alive at the change keeps weapons, ammo and armour; health clamped 50 to 100, shells at least 25; keys and powers dropped; dead or new players start fresh | done | q1/rules/common_quake.cpp (quake_change_parms, quake_carried_kit) | - |
+| G8 | Load-out carried over a map change | a player alive at the change keeps weapons, ammo and armour; health clamped 50 to 100, shells at least 25; keys and powers dropped; dead or new players start fresh | done | q1/server/rules_common_quake.cpp (quake_change_parms, quake_carried_kit) | - |
 | G9 | `start` map with episode progress | forces the default load-out | not-taken | the arena has no episodes; the campaign runs the pack's own program | - |
-| G10 | Health clamp at death | health is held at no lower than -99 | done | q1/rules/common_quake.cpp | - |
-| G11 | Gibbing | below -40: a bouncing head (`progs/h_player.mdl`) and three gibs thrown by how far below zero the health went, gibs gone after 10 to 20 s | done | q1/rules/common_quake.cpp (become_head, throw_piece) | - |
-| G12 | Death toss | the body becomes non-solid, the view drops to 8 u below the origin, a slow body gets 0 to 300 u/s up | done | q1/rules/common_quake.cpp (quake_die) | - |
-| G13 | Death animations | the axe's own death, else one of five (the fifth twice as likely), 0.1 s a frame, the last frame held | done | q1/rules/common_quake.cpp (quake_die, quake_dead_frame) | - |
+| G10 | Health clamp at death | health is held at no lower than -99 | done | q1/server/rules_common_quake.cpp | - |
+| G11 | Gibbing | below -40: a bouncing head (`progs/h_player.mdl`) and three gibs thrown by how far below zero the health went, gibs gone after 10 to 20 s | done | q1/server/rules_common_quake.cpp (become_head, throw_piece) | - |
+| G12 | Death toss | the body becomes non-solid, the view drops to 8 u below the origin, a slow body gets 0 to 300 u/s up | done | q1/server/rules_common_quake.cpp (quake_die) | - |
+| G13 | Death animations | the axe's own death, else one of five (the fifth twice as likely), 0.1 s a frame, the last frame held | done | q1/server/rules_common_quake.cpp (quake_die, quake_dead_frame) | - |
 | G14 | Run and stand cycles | rockrun or axrun while moving across the plan, stand or axstnd when still, 0.1 s a frame, a change restarts at the first frame | done | rules/common_player.cpp | - |
-| G15 | Pain frames | pain1 to pain6 or axpain1 to axpain6, 0.6 s, refused while firing or under the Ring, restarted by a new hit | done | q1/rules/common_quake.cpp (quake_pain) | - |
-| G16 | Firing frames | the axe's four swings, shotatt, rockatt, nailatt and light frames with their view-model frames, the muzzle flash on each | done | q1/rules/common_quake.cpp (quake_fire_frames) | - |
-| G17 | Respawn rule | once the death frames end, all of attack, jump and use released, then any pressed; no automatic respawn | done | q1/rules/common_quake.cpp (quake_dead_frame) | - |
-| G18 | Dead body slowing | a dead body on the ground loses 20 u/s each command | done | q1/rules/common_quake.cpp (quake_dead_frame); tests/shooters_edge_arena_quake_test.cpp | 3 |
-| G19 | Corpse queue | the last four bodies stay in the map, posed as they lay, taking no damage; a gibbed player leaves the head | done | q1/rules/common_quake.cpp (quake_corpse) | - |
+| G15 | Pain frames | pain1 to pain6 or axpain1 to axpain6, 0.6 s, refused while firing or under the Ring, restarted by a new hit | done | q1/server/rules_common_quake.cpp (quake_pain) | - |
+| G16 | Firing frames | the axe's four swings, shotatt, rockatt, nailatt and light frames with their view-model frames, the muzzle flash on each | done | q1/server/rules_common_quake.cpp (quake_fire_frames) | - |
+| G17 | Respawn rule | once the death frames end, all of attack, jump and use released, then any pressed; no automatic respawn | done | q1/server/rules_common_quake.cpp (quake_dead_frame) | - |
+| G18 | Dead body slowing | a dead body on the ground loses 20 u/s each command | done | q1/server/rules_common_quake.cpp (quake_dead_frame); tests/shooters_edge_arena_quake_test.cpp | 3 |
+| G19 | Corpse queue | the last four bodies stay in the map, posed as they lay, taking no damage; a gibbed player leaves the head | done | q1/server/rules_common_quake.cpp (quake_corpse) | - |
 | G20 | Backpack drop | dropped on death by damage when any ammo is carried; holds the four ammo counts and the weapon in hand; removed after 120 s | done | rules/common_items.cpp (it leaves out the axe and shotgun, which no taker lacks) | - |
 | G21 | Backpack throw | from 24 u below the origin at 300 u/s up and -100 to +100 u/s each way across | done | rules/common_items.cpp (backpack_drop) | - |
-| G22 | No pack on `kill` or disconnect | neither goes through death, so no backpack | done | q1/rules/common_quake.cpp (quake_kill) | - |
-| G23 | Falling | landing faster than 300 u/s down: `player/land.wav`; faster than 650: 5 damage and `player/land2.wav`; in water `player/h2ojump.wav` and no damage | done | q1/rules/common_quake.cpp (quake_land) | - |
+| G22 | No pack on `kill` or disconnect | neither goes through death, so no backpack | done | q1/server/rules_common_quake.cpp (quake_kill) | - |
+| G23 | Falling | landing faster than 300 u/s down: `player/land.wav`; faster than 650: 5 damage and `player/land2.wav`; in water `player/h2ojump.wav` and no damage | done | q1/server/rules_common_quake.cpp (quake_land) | - |
 | G24 | Jump sound | `player/plyrjmp8.wav` on the body on each jump from the ground | done | rules/arena_glue.cpp | - |
 | G25 | Swim sound | `misc/water1.wav` or `water2.wav` at most once a second while jump is held at level 2 or more | done | rules/arena_glue.cpp, rules/common_player.cpp | - |
 | G26 | Liquid entry and exit sounds | `player/inh2o.wav`, `inlava.wav` or `slimbrn2.wav` going in, `misc/outwater.wav` coming out; none dead or noclipping | done | rules/common_player.cpp (player_water) | - |
@@ -52,11 +52,11 @@ How to read the "ours" column:
 | G28 | Liquid clock restart | entering restarts the damage clock, so a second tick follows the first at once | done | rules/common_player.cpp | - |
 | G29 | Drowning | 12 s of air; then once a second 4, 6, 8, 10, 12, 14, then 10, 12, 14 again; resets when the eyes come up | done | rules/common_player.cpp, genres/shooter/liquid_harm.hpp | - |
 | G30 | Gasps | `player/gasp2.wav` after air ran out, `gasp1.wav` after more than 3 s under | done | rules/common_player.cpp | - |
-| G31 | Burn pain sounds | every damage in slime or lava plays `player/lburn1.wav` or `lburn2.wav`, not held by the pain clock | done | q1/rules/common_quake.cpp (quake_pain) | - |
-| G32 | Drown pain sounds | any damage under water plays `player/drown1.wav` or `drown2.wav` with one bubble | done | q1/rules/common_quake.cpp (quake_pain) | - |
-| G33 | Ordinary pain sounds | `player/pain1.wav` to `pain6.wav` (ends half as likely), `player/axhit1.wav` when hit by an axe, at most every 0.5 s; none while firing or under the Ring | done | q1/rules/common_quake.cpp (quake_pain) | - |
-| G34 | Death sounds | `player/death1.wav` to `death5.wav` (ends half as likely), map-wide; under water `player/h2odeath.wav` and five bubbles | done | q1/rules/common_quake.cpp (quake_die) | - |
-| G35 | Gib sounds | `player/gib.wav` or `player/udeath.wav`, map-wide; `player/teledth1.wav` for a telefrag | done | q1/rules/common_quake.cpp (quake_die) | - |
+| G31 | Burn pain sounds | every damage in slime or lava plays `player/lburn1.wav` or `lburn2.wav`, not held by the pain clock | done | q1/server/rules_common_quake.cpp (quake_pain) | - |
+| G32 | Drown pain sounds | any damage under water plays `player/drown1.wav` or `drown2.wav` with one bubble | done | q1/server/rules_common_quake.cpp (quake_pain) | - |
+| G33 | Ordinary pain sounds | `player/pain1.wav` to `pain6.wav` (ends half as likely), `player/axhit1.wav` when hit by an axe, at most every 0.5 s; none while firing or under the Ring | done | q1/server/rules_common_quake.cpp (quake_pain) | - |
+| G34 | Death sounds | `player/death1.wav` to `death5.wav` (ends half as likely), map-wide; under water `player/h2odeath.wav` and five bubbles | done | q1/server/rules_common_quake.cpp (quake_die) | - |
+| G35 | Gib sounds | `player/gib.wav` or `player/udeath.wav`, map-wide; `player/teledth1.wav` for a telefrag | done | q1/server/rules_common_quake.cpp (quake_die) | - |
 
 ## 2. Obituaries and frags
 
@@ -97,7 +97,7 @@ All at medium level. V the victim, K the killer.
 | G66 | "V ate a lavaball" | a fireball | done | rules/arena_glue.cpp, rules/common_set_pieces.cpp | - |
 | G67 | "V tried to leave" | an exit that kills under `samelevel` 2 or 3 | done | rules/arena_world.cpp (changelevel_touch) | - |
 | G68 | "V died" | any other world death | done | rules/arena_glue.cpp | - |
-| G69 | "V suicides" | the `kill` command; V -2 | done | q1/rules/common_quake.cpp (quake_kill) | - |
+| G69 | "V suicides" | the `kill` command; V -2 | done | q1/server/rules_common_quake.cpp (quake_kill) | - |
 | G70 | Frag log | every frag change writes a line to the server's frag log | done | rules/arena_glue.cpp | - |
 
 ## 3. Join, leave, spectators
@@ -106,8 +106,8 @@ All at medium level. V the victim, K the killer.
 | --- | --- | --- | --- | --- | --- |
 | G71 | "P entered the game" | high level, on connect | done | rules/common_player.cpp | - |
 | G72 | "P left the game with N frags" | high level, with `player/tornoff2.wav` map-wide on the body | done | rules/common_player.cpp | - |
-| G73 | "Spectator P entered the game" | medium level | done | games/shooters_edge/q1/rules/arena_world.cpp (SpectatorConnect under `rules q1`) |  |
-| G74 | "Spectator P left the game" | medium level | done | games/shooters_edge/q1/rules/arena_world.cpp (SpectatorDisconnect under `rules q1`) |  |
+| G73 | "Spectator P entered the game" | medium level | done | games/shooters_edge/q1/server/rules_arena_world.cpp (SpectatorConnect under `rules q1`) |  |
+| G74 | "Spectator P left the game" | medium level | done | games/shooters_edge/q1/server/rules_arena_world.cpp (SpectatorDisconnect under `rules q1`) |  |
 | G75 | Spectator impulse 1 | jumps to the next deathmatch spot in turn, facing its angles | done | rules/arena_world.cpp (SpectatorThink); tests/shooters_edge_arena_quake_test.cpp | 3 |
 
 ## 4. Items
@@ -119,13 +119,13 @@ All at medium level. V the victim, K the killer.
 | G78 | Only live players take items | | done | rules/common_items.cpp | - |
 | G79 | Health box | 25 (spawnflag 1: 15), refused at 100 or more, capped at 100; "You receive 25 health"; `items/health1.wav` or `items/r_item1.wav` | done | rules/common_items.cpp | - |
 | G80 | Megahealth | +100 up to 250, refused at 250; after 5 s -1 a second above 100; back 20 s after the rot ends; `items/r_item2.wav` | done | rules/common_items.cpp | - |
-| G81 | Health and armour respawn | 20 s in deathmatch 0, 1, 3, 4, 5; never in 2 | done | q1/rules/common_quake.cpp (quake_item_respawn) | - |
+| G81 | Health and armour respawn | 20 s in deathmatch 0, 1, 3, 4, 5; never in 2 | done | q1/server/rules_common_quake.cpp (quake_item_respawn) | - |
 | G82 | Armour values | green 0.3 and 100, yellow 0.6 and 150, red 0.8 and 200 | done | profiles/arsenal.hpp, rules/common_items.cpp | - |
 | G83 | Armour pick-up rule | taken only when absorption times value is below the new one's; replaces outright | done | rules/common_items.cpp | - |
 | G84 | Armour absorption | saved = ceil(absorption times damage), capped by the value (then lost); health loses the rest rounded up | done | rules/common_combat.cpp | - |
 | G85 | "You got armor" | armour pickup line, `items/armor1.wav` | not-taken | match mod: profiles/items.hpp names the colours, so ours says "You got the Green Armor" | - |
 | G86 | Ammo caps and boxes | caps 100/200/100/100; shells 20 (40), nails 25 (50), rockets 5 (10), cells 6 (12); refused at the cap | done | rules/common_items.cpp | - |
-| G87 | Ammo respawn | 30 s (deathmatch 3 and 5: 15 s; 2: never) | done | q1/rules/common_quake.cpp (quake_item_respawn) | - |
+| G87 | Ammo respawn | 30 s (deathmatch 3 and 5: 15 s; 2: never) | done | q1/server/rules_common_quake.cpp (quake_item_respawn) | - |
 | G88 | Ammo pickup lines | "You got the shells" / "nails" / "rockets" / "cells", `weapons/lock4.wav` | done | rules/common_items.cpp, profiles/items.hpp | - |
 | G89 | Switch after an ammo pickup | holding the best weapon before, the player switches to the new best | done | rules/common_items.cpp (ammo_touch); tests/shooters_edge_arena_quake_test.cpp | 3 |
 | G90 | Weapon pickups | super shotgun 5 shells, nailguns 30 nails, launchers 5 rockets, lightning gun 15 cells; `weapons/pkup.wav` | done | rules/common_items.cpp, profiles/arsenal.hpp | - |
@@ -135,16 +135,16 @@ All at medium level. V the victim, K the killer.
 | G94 | `item_weapon` | an old ammo box picked by spawnflags | done | spawnflags 1 shells, 4 nails, 2 rockets (the last set wins), 8 big; lies in deathmatch 4 too; with no kind gives nothing and says 'You got the ' (rules/common_items.cpp; tests/shooters_edge_arena_quake_test.cpp) | 3 |
 | G95 | Powerup durations | all four 30 s | done | rules/common_items.cpp | - |
 | G96 | Quad and biosuit respawn | 60 s | done | rules/common_items.cpp | - |
-| G97 | Pentagram and Ring respawn | 300 s | done | q1/rules/common_quake.cpp (quake_item_respawn) | - |
+| G97 | Pentagram and Ring respawn | 300 s | done | q1/server/rules_common_quake.cpp (quake_item_respawn) | - |
 | G98 | Powerup pickup lines and sounds | "You got the Quad Damage" / "Pentagram of Protection" / "Ring of Shadows" / "Biosuit"; `items/damage.wav`, `protect.wav`, `inv1.wav`, `suit.wav` | done | rules/common_items.cpp, profiles/items.hpp | - |
 | G99 | Powerup warnings | 3 s before the end: "Quad Damage is wearing off", "Protection is almost burned out", "Ring of Shadows magic is fading", "Air supply in Biosuit expiring" with `items/damage2.wav`, `protect2.wav`, `inv2.wav`, `suit2.wav` | done | rules/common_items.cpp, profiles/words.hpp | - |
-| G100 | Warning flashes | a screen flash every second until the power ends | done | q1/rules/common_quake.cpp (quake_power_frame) | - |
+| G100 | Warning flashes | a screen flash every second until the power ends | done | q1/server/rules_common_quake.cpp (quake_power_frame) | - |
 | G101 | Quad | damage times 4 for every hit the holder deals, own included, not a door's crush; blue glow | done | rules/common_combat.cpp, rules/common_items.cpp | - |
-| G102 | Quad firing sound | `items/damage3.wav` on the body at most once a second | done | q1/rules/common_quake.cpp (quake_quad_heard) | - |
+| G102 | Quad firing sound | `items/damage3.wav` on the body at most once a second | done | q1/server/rules_common_quake.cpp (quake_quad_heard) | - |
 | G103 | Pentagram order | knockback and armour wear still happen; only health is spared; red glow | done | rules/common_combat.cpp (quake_damage) | - |
 | G104 | Pentagram hit sound | `items/protect3.wav` at most every 2 s | done | rules/common_combat.cpp (quake_damage) | - |
 | G105 | Ring | the player is the eyes model, frame 0; no pain frames or sounds | done | rules/common_items.cpp (the pain half with G33) | - |
-| G106 | Ring breath | `items/inv3.wav` at half volume, idle attenuation, every 1 to 4 s | done | q1/rules/common_quake.cpp (quake_power_frame) | - |
+| G106 | Ring breath | `items/inv3.wav` at half volume, idle attenuation, every 1 to 4 s | done | q1/server/rules_common_quake.cpp (quake_power_frame) | - |
 | G107 | Biosuit | air refreshed every command, no slime damage, lava once a second | done | rules/common_items.cpp, rules/common_player.cpp | - |
 | G108 | Quad and Ring drop (`dq`, `dr`) | with the server or local info key set, a dead holder drops it with the time left; it vanishes when the time runs out | done | rules/arena_glue.cpp (drop_on_death reads `dq` and `dr`); tests/shooters_edge_arena_quake_test.cpp | 3 |
 | G109 | Drop and recover lines | "V lost a quad with N seconds remaining", "V lost a ring with N seconds remaining", "P recovered a Quad with N seconds remaining!", "P recovered a Ring with N seconds remaining!" (deathmatch 4: OctaPower forms) | done | rules/common_items.cpp (power_drop, dropped_power_touch); tests/shooters_edge_arena_quake_test.cpp | 3 |
@@ -170,17 +170,17 @@ All at medium level. V the victim, K the killer.
 | G124 | Rocket direct hit | 100 + 20 times random (100 to 120) | done | rules/common_weapons.cpp (rocket_touch) | - |
 | G125 | Explosion sound | the program starts none; the client plays `weapons/r_exp3.wav` with the explosion effect | done | rules/common_set_pieces.cpp (no second sound under Quake's rules) | 3 |
 | G126 | Splash | damage less half the distance to the box centre, within damage + 40 u, halved for the attacker | done | rules/common_combat.cpp | - |
-| G127 | Splash line of sight | the blast must reach the origin or one of four points 15 u off it, past players | done | q1/rules/common_quake.cpp (quake_sees), rules/common_combat.cpp | - |
+| G127 | Splash line of sight | the blast must reach the origin or one of four points 15 u off it, past players | done | q1/server/rules_common_quake.cpp (quake_sees), rules/common_combat.cpp | - |
 | G128 | Lightning gun beam | 30 a hit, 600 u, a cell every 0.1 s, beam from 16 u above the origin, three damage lines from the origin, no entity hit twice | done | rules/common_weapons.cpp (one line from the eye; the side lines are near-useless, see qw-dm-rules.md round 2, 17) | - |
 | G129 | Lightning gun sounds | `weapons/lstart.wav` on the auto channel at the press, `weapons/lhit.wav` at most every 0.6 s | done | rules/common_weapons.cpp (quake_weapon_frame) | - |
 | G130 | Discharge | at level 2 or more all cells go as splash of 35 per cell from the firer, the firer half | done | rules/common_weapons.cpp | - |
 | G131 | Discharge self-kill chance | deathmatch 4 and 5: half the time the firer alone takes 4000 | done | rules/common_weapons.cpp (mode 4; mode 5 with G155) | - |
 | G132 | Knockback | velocity gains the unit vector from the inflictor's centre times damage times 8, before armour | done | rules/common_combat.cpp | - |
-| G133 | Rocket jump key `rj` | own damage gets an extra push of damage times `rj` when above 1; read at every spawn | done | q1/rules/common_quake.cpp (quake_read), rules/common_combat.cpp | - |
+| G133 | Rocket jump key `rj` | own damage gets an extra push of damage times `rj` when above 1; read at every spawn | done | q1/server/rules_common_quake.cpp (quake_read), rules/common_combat.cpp | - |
 | G134 | Out of ammo | each command past the fire time, an empty weapon (not the axe) switches to the best; pressing fire empty switches | done | rules/common_weapons.cpp | - |
-| G135 | Best weapon order | lightning gun (1+ cell, level 0 or 1), super nailgun (2+), super shotgun (2+), nailgun, shotgun, axe; never a launcher | done | q1/rules/common_quake.cpp (quake_best_weapon) | - |
-| G136 | Pickup switch `w_switch` | a new weapon is taken in hand when its number is within the user info key `w_switch` (0 or missing: 8) and it ranks above the held one (LG, RL, SNG, GL, SSG, NG, rest); never the LG in liquid | done | q1/rules/common_quake.cpp (quake_takes_in_hand), rules/common_items.cpp | - |
-| G137 | Backpack switch `b_switch` | the same for a pack's weapon with the key `b_switch` | done | q1/rules/common_quake.cpp (quake_takes_in_hand), rules/common_items.cpp | - |
+| G135 | Best weapon order | lightning gun (1+ cell, level 0 or 1), super nailgun (2+), super shotgun (2+), nailgun, shotgun, axe; never a launcher | done | q1/server/rules_common_quake.cpp (quake_best_weapon) | - |
+| G136 | Pickup switch `w_switch` | a new weapon is taken in hand when its number is within the user info key `w_switch` (0 or missing: 8) and it ranks above the held one (LG, RL, SNG, GL, SSG, NG, rest); never the LG in liquid | done | q1/server/rules_common_quake.cpp (quake_takes_in_hand), rules/common_items.cpp | - |
+| G137 | Backpack switch `b_switch` | the same for a pack's weapon with the key `b_switch` | done | q1/server/rules_common_quake.cpp (quake_takes_in_hand), rules/common_items.cpp | - |
 | G138 | Impulses 1 to 8 | select that weapon; "no weapon." or "not enough ammo." to the player | done | rules/common_weapons.cpp (the lines lack the full stop) | - |
 | G139 | Impulse 10 | next owned weapon with enough ammo, wrapping | done | rules/common_weapons.cpp | - |
 | G140 | Impulse 12 | the same backwards | done | rules/common_weapons.cpp (weapon_impulse) | - |
@@ -193,8 +193,8 @@ All at medium level. V the victim, K the killer.
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
 | G144 | `deathmatch`, `teamplay`, `fraglimit`, `timelimit` | read as cvars every server frame | done | rules/arena_world.cpp | - |
-| G145 | deathmatch 2 | weapons stay; health, megahealth, armour and ammo never return; powerups do | done | q1/rules/common_quake.cpp (quake_respawn) | - |
-| G146 | deathmatch 3 | weapons stay; ammo back in 15 s; the pack rocket floor | done | q1/rules/common_quake.cpp (quake_respawn), rules/common_items.cpp | - |
+| G145 | deathmatch 2 | weapons stay; health, megahealth, armour and ammo never return; powerups do | done | q1/server/rules_common_quake.cpp (quake_respawn) | - |
+| G146 | deathmatch 3 | weapons stay; ammo back in 15 s; the pack rocket floor | done | q1/server/rules_common_quake.cpp (quake_respawn), rules/common_items.cpp | - |
 | G147 | deathmatch 4 spawn kit | 250 health, red 200, the pentagram for 3 s, 255 of every ammo, every weapon but the grenade launcher; the `axe` key leaves axe and shotgun only | not-taken | match mod: rules/common_dmm4.cpp gives every weapon, a 2 s shield by `dmm4_invinc_time` and `k_disallow_weapons` | - |
 | G148 | deathmatch 4 map and ammo | no weapons or ammo on the map, no ammo used, no megahealth | done | rules/common_items.cpp, rules/common_weapons.cpp | - |
 | G149 | deathmatch 4 grenades | fire time 1.1 s and 10 damage to the firer each shot | done | rules/common_weapons.cpp (quake_weapon_frame) | - |
@@ -228,7 +228,7 @@ All at medium level. V the victim, K the killer.
 | G172 | Dead at the end | the dead stay down; they can press to move on; the default load-out next map | done | rules/arena_world.cpp (no respawn after the end) | - |
 | G173 | `trigger_changelevel` in deathmatch | "P exited the level" and the map ends for everyone to its map | done | rules/arena_world.cpp (changelevel_touch) | - |
 | G174 | `samelevel` 2 and 3 | any exit kills the toucher instead (3: except on `start`) | done | rules/arena_world.cpp (changelevel_touch) | - |
-| G175 | `kill` command | refused to the dead ("Can't suicide -- allready dead!"), else "V suicides", -2, respawn at once with the default kit | done | q1/rules/common_quake.cpp (quake_kill) | - |
+| G175 | `kill` command | refused to the dead ("Can't suicide -- allready dead!"), else "V suicides", -2, respawn at once with the default kit | done | q1/server/rules_common_quake.cpp (quake_kill) | - |
 | G176 | `god`, `give`, `noclip` | server commands refused without `-cheats` | not-taken | the server's, in the SERVER section | - |
 
 ## 8. Map entities the program spawns
@@ -247,7 +247,7 @@ All at medium level. V the victim, K the killer.
 | G186 | `item_shells`, `item_spikes`, `item_rockets`, `item_cells` | G86 | done | rules/common_items.cpp | - |
 | G187 | The six `weapon_*` pickups | G90 | done | rules/common_items.cpp | - |
 | G188 | The four `item_artifact_*` | G95 to G107 | done | rules/common_items.cpp | - |
-| G189 | `item_key1`, `item_key2` | keys by world type (silver and gold key, runekey, keycard; `misc/medkey.wav`, `runekey.wav`, `basekey.wav`), never respawn, refused when held, lost at death and map change, taken by the door | done | q1/rules/common_quake.cpp (quake_key_start, quake_key_touch) | - |
+| G189 | `item_key1`, `item_key2` | keys by world type (silver and gold key, runekey, keycard; `misc/medkey.wav`, `runekey.wav`, `basekey.wav`), never respawn, refused when held, lost at death and map change, taken by the door | done | q1/server/rules_common_quake.cpp (quake_key_start, quake_key_touch) | - |
 | G190 | Key doors | spawnflag 16 silver, 8 gold; "You need the silver key" (runekey, keycard) with `doors/medtry.wav`, `runetry.wav` or `basetry.wav` every 2 s; opening plays the use sound and the door stays open | done | rules/common_map.cpp (door_trigger_touch, func_door) | - |
 | G191 | `item_sigil` | a rune: "You got the rune!", `misc/runekey.wav`, adds to the episode flags, fires targets | done | rules/arena_world.cpp (item_sigil under Quake's rules) | 3 |
 | G192 | `func_door` | speed 100, wait 3, lip 8, dmg 2, sounds 0 to 4, linked doors, trigger field, shot open, message every 2 s, toggle, start open | done | rules/common_map.cpp | - |

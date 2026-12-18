@@ -2,7 +2,7 @@
 
 **A WORKING NOTE** (README.md's rules). A reader session (2026-11-21, the `clean-room` skill) read
 the stock multiplayer game program's GPL release and answered our questions in its own words, with
-no code. Built from it: the arena's Quake rules (`games/shooters_edge/q1/rules`, `rules q1`, M18x),
+no code. Built from it: the arena's Quake rules (`games/shooters_edge/q1/server`, `rules q1`, M18x),
 the gap list `q1-qw-gaps.md`. The modern match mod (`messages.md`, `deathmatch4.md`) changes some
 of these behind its own settings; where it does, its notes win.
 

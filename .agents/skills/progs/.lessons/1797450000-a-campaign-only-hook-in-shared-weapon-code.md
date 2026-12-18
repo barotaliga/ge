@@ -1,7 +1,7 @@
 ---
 title: Mark a shot's landing for the campaign inside the shared weapons, behind its build flag
 date: 2026-11-27
-scope: games/shooters_edge/q1/rules/common_weapons.cpp, games/shooters_edge/q1/rules/common_q2_arms.cpp, games/shooters_edge/q1/rules/campaign_q2_kinds.cpp
+scope: games/shooters_edge/q1/server/rules_common_weapons.cpp, games/shooters_edge/q1/server/rules_common_q2_arms.cpp, games/shooters_edge/q1/server/rules_campaign_q2_kinds.cpp
 concepts: [remix, hearing, impact, campaign, arena, build-flag]
 ---
 

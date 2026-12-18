@@ -1,7 +1,7 @@
 ---
 title: A power's box reaches 24 units below its origin; set it lower and the game removes it silently
 date: 2026-11-14
-scope: games/shooters_edge/content/maps/keeps.plan, games/shooters_edge/q1/rules/common_items.cpp
+scope: games/shooters_edge/content/maps/keeps.plan, games/shooters_edge/q1/server/rules_common_items.cpp
 concepts: [map-plan, entity, item, quad, droptofloor, se-team, item-reach]
 ---
 
