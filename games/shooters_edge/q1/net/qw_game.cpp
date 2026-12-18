@@ -261,6 +261,8 @@ void net_frame(void* g, int64_t now_us) {
 // The rules' console lines since the last call (a new map's from its first).
 void console_lines(void* g, std::vector<std::string>& out) {
   Game& game = *static_cast<Game*>(g);
+  for (std::string& line : game.repo_said) out.push_back(std::move(line));
+  game.repo_said.clear();
   if (game.coop || !game.rules) return;
   const sv::RulesCommon& now = *game.rules;
   if (&now != game.told_rules || game.told > now.console.size()) {

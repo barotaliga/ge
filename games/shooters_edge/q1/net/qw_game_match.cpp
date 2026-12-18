@@ -117,8 +117,9 @@ void change_if_asked(Game& g) {
   }
   g.repo_over = match_over;
   QwServer* to = g.qw.get();
-  const auto say = [to](const std::string& line) {
+  const auto say = [to, &g](const std::string& line) {
     if (to != nullptr) qw_print_all(*to, line + "\n");
+    g.repo_said.push_back(line);
   };
   if (repo_holds(g.repo, g.files(), name, g.now_s, say, g.failed)) return;
   std::string error;
