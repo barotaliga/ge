@@ -43,6 +43,7 @@
 
 #include <cstdint>
 
+#include "shooter/body_boxes.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooter/pmove.hpp"
@@ -178,6 +179,9 @@ struct Q2Move {
   // The collision set the body runs over (shooter/collision.hpp); null: the game's own, with
   // `air_step` its switch. Another game's set takes that set's own switches.
   const ge::shooter::CollisionSet* collision = nullptr;
+  // The boxes the body stands, ducks and lies dead in (shooter/body_boxes.hpp); null: the
+  // game's own.
+  const ge::shooter::BodyBoxes* body = nullptr;
   // Out.
   int touch[kSqMaxTouch] = {};
   int touches = 0;
@@ -202,6 +206,9 @@ struct Q2Feel {
   // The collision set the body runs over, by its number (shooter/collision_sets.hpp): 0 the
   // game's own under `air_step`; 1 Quake's, 3 Quake III Arena's, each under its own switches.
   uint8_t collision = 0;
+  // The boxes the body takes, by number (shooter/body_boxes.hpp): 0 the game's own; 1 Quake's,
+  // 3 Quake III Arena's.
+  uint8_t body = 0;
 };
 
 // The collision set a feel names, Quake II's own when it names none: the set whose trace rules a
@@ -231,6 +238,7 @@ inline void q2_feel(Q2Move& pm, const Q2Feel& f) {
   pm.air_step = f.air_step;
   pm.surface_lift = f.surface_lift;
   pm.collision = ge::shooter::collision_by_number(f.collision);
+  pm.body = ge::shooter::body_by_number(f.body);
 }
 
 // One command (above). `pm.s` is the new state.

@@ -684,6 +684,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
         q.predict.fixed_msec = std::atoi(q3_info_value(system, "pmove_msec").c_str());
       q.predict.worn = nullptr;
       q.predict.worn_items = nullptr;
+      q.predict.body = ge::shooter::body_boxes(q3_info_value(system, "sv_body"));
       if (const auto* wear = shooters_edge::server::q3_wear(q3_info_value(system, "sv_wear"))) {
         q.predict.worn = &wear->clock;
         q.predict.worn_items = wear->items;

@@ -530,6 +530,7 @@ inline constexpr int kQ3Strings = 0;
   X(w_g_key_mdl, "progs/w_g_key.mdl")                                                              \
   X(sv_friendlyfire, "sv_friendlyfire")                                                            \
   X(sv_friendlyfire_push, "sv_friendlyfire_push")                                                  \
+  X(sv_body, "sv_body")                                                                            \
   X(sv_dropquad, "sv_dropquad")                                                                    \
   X(sv_dropring, "sv_dropring")                                                                    \
   X(sv_droppack, "sv_droppack")                                                                    \

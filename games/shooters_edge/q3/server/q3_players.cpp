@@ -39,7 +39,18 @@ namespace shooters_edge::server {
 
 namespace {
 
-constexpr sh::Vec3f kPlayerMins{-15, -15, -24}, kPlayerMaxs{15, 15, 32};
+// The standing box of the players' body: the game's own, or another game's (`sv_body`).
+const sh::BodyBoxes& body_of(const Q3Game& g) {
+  return g.set.body != nullptr ? *g.set.body : sh::kQ3Body;
+}
+sh::Vec3f body_mins(const Q3Game& g) {
+  const sh::BodyBoxes& b = body_of(g);
+  return {-b.half, -b.half, b.bottom};
+}
+sh::Vec3f body_maxs(const Q3Game& g) {
+  const sh::BodyBoxes& b = body_of(g);
+  return {b.half, b.half, b.stand_top};
+}
 constexpr int kMaxPath = 64;
 constexpr int32_t kBodyRestsMs = 5000, kBodyGoneMs = 6500;  // a corpse lies, then has sunk away
 constexpr int32_t kLungsMs = 12000;
@@ -50,7 +61,7 @@ constexpr uint32_t kRealWeapons = (1u << static_cast<uint32_t>(gc::kQ3TeamArenaW
 bool would_telefrag(Q3Game& g, const Q3Ent& spot) {
   const sh::Vec3f at = gc::q3_vec(spot.s.origin);
   int32_t touch[gc::kQ3MaxEntities];
-  const int count = q3_entities_in_box(g.space, g.ents, at + kPlayerMins, at + kPlayerMaxs, touch,
+  const int count = q3_entities_in_box(g.space, g.ents, at + body_mins(g), at + body_maxs(g), touch,
                                        gc::kQ3MaxEntities);
   for (int i = 0; i < count; ++i)
     if (g.ents[touch[i]].is_client) return true;
@@ -210,7 +221,7 @@ void begin_life(Q3Game& g, int32_t n) {
 }
 
 // The entity of a player alive.
-void become_player(Q3Ent& e) {
+void become_player(const Q3Game& g, Q3Ent& e) {
   e.class_name = "player";
   e.flags = 0;
   e.water_type = e.water_level = 0;
@@ -218,8 +229,8 @@ void become_player(Q3Ent& e) {
   e.die = Q3Die::player;
   e.clip_mask = gc::kQ3MaskPlayerSolid;
   e.r.contents = gc::kQ3Body;
-  e.r.maxs = kPlayerMaxs;
-  e.r.mins = kPlayerMins;
+  e.r.maxs = body_maxs(g);
+  e.r.mins = body_mins(g);
   e.s.flags &= ~gc::kQ3EfKamikaze;
   e.s.ground_entity = gc::kQ3EntityNone;
 }
@@ -534,7 +545,7 @@ void q3_client_spawn(Q3Game& g, Q3Ent& e) {
   const Start start = choose_start(g, c, q3_is_bot(e));
   c.pers.team_notes.state = 1;
   begin_life(g, n);
-  become_player(e);
+  become_player(g, e);
 
   gc::Q3PlayerState& ps = c.ps;
   const int32_t now = g.level.time;

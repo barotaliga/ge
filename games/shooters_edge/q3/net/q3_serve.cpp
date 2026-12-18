@@ -92,6 +92,8 @@ void write_own_strings(Q3Serve& s, bool tell) {
   system += "\\pmove_msec\\" + std::to_string(set.pmove_msec);
   // Another game's weapons in the slots: a client runs their clocks in its own prediction.
   if (set.wear != nullptr) system += "\\sv_wear\\" + std::string(set.wear->id);
+  // Another game's boxes for the body: a client predicts its own move in them.
+  if (set.body != nullptr) system += "\\sv_body\\" + std::string(set.body->id);
   char speed[32];
   std::snprintf(speed, sizeof speed, "%g", s.timescale);
   system += "\\timescale\\" + std::string(speed);

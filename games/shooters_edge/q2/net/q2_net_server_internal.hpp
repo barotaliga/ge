@@ -76,7 +76,8 @@ constexpr int kRateSlots = 60;    // the most: a second at `sv_fps` 60
 // The move's feel as svc 122 carries it: a count of 32-bit floats (little-endian) and the floats
 // (the top speed, the friction, the air acceleration, the swimmer's share, the water's friction,
 // the water jump's speed), then a byte of flags (1 the landing pause, 2 the step climbed in the
-// air, 4 no surfacing lift; 8 and 16 the collision set's number, 0 Quake II's own). A knob added
+// air, 4 no surfacing lift; 8 and 16 the collision set's number, 0 Quake II's own; 32 and 64
+// the body's boxes by number, 0 Quake II's own). A knob added
 // later goes after the floats so far (and the count grows) or in a spare flag: a client reads the
 // floats it knows and passes over the rest.
 inline std::vector<uint8_t> q2_feel_message(const ge::classic::Q2Feel& f) {
@@ -90,7 +91,8 @@ inline std::vector<uint8_t> q2_feel_message(const ge::classic::Q2Feel& f) {
     for (int k = 0; k < 4; k++) b.push_back(static_cast<uint8_t>(u >> (8 * k)));
   }
   b.push_back(static_cast<uint8_t>((f.land_pause ? 1 : 0) | (f.air_step ? 2 : 0) |
-                                   (f.surface_lift ? 0 : 4) | ((f.collision & 3) << 3)));
+                                   (f.surface_lift ? 0 : 4) | ((f.collision & 3) << 3) |
+                                   ((f.body & 3) << 5)));
   return b;
 }
 

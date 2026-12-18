@@ -101,6 +101,15 @@ void register_cvars(Q2Server& s) {
                .kind = con::CvarKind::text,
                .values = "\"\": the game's own (the default); q1: Quake's; q3: Quake III Arena's "
                          "weapons"});
+  s.cvars.add({.name = "sv_body",
+               .fallback = "",
+               .flags = con::kServer,
+               .help = "Whose boxes the players stand, duck and lie dead in, so they fit through "
+                       "the gaps and under the ceilings that game's players would, from the next "
+                       "map (classic remix).",
+               .kind = con::CvarKind::text,
+               .values = "\"\": the game's own (the default); q1: Quake's, which never ducks; q3: "
+                         "Quake III Arena's"});
   s.cvars.add({.name = "sv_physics",
                .fallback = "",
                .flags = con::kServer,
@@ -348,8 +357,9 @@ void spawn_player(Q2Server& s, int slot, bool respawn) {
   p.body.health = static_cast<int>(p.health);
   p.mega = -1;
   p.taken.clear();
-  p.mins = {-16, -16, -24};
-  p.maxs = {16, 16, 32};
+  const float half = s.body != nullptr ? s.body->half : 16;
+  p.mins = {-half, -half, -24};
+  p.maxs = {half, half, 32};
   p.view_height = 22;
   p.water_level = 0;
   p.on_ground = false;

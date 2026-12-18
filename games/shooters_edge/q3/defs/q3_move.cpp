@@ -67,27 +67,29 @@ void check_duck(Q3Step& s) {
   }
   ps.move_flags &= ~kQ3MfInvulExpand;
 
-  m.mins = {-15, -15, static_cast<float>(kQ3BoxMinZ)};
-  m.maxs.x = 15;
-  m.maxs.y = 15;
+  // The body's boxes: the game's own, or another game's (the server's `sv_body`).
+  const ge::shooter::BodyBoxes& body = m.body != nullptr ? *m.body : ge::shooter::kQ3Body;
+  m.mins = {-body.half, -body.half, body.bottom};
+  m.maxs.x = body.half;
+  m.maxs.y = body.half;
   if (ps.move_type == kQ3MoveDead) {
-    m.maxs.z = -8;
+    m.maxs.z = body.dead_top;
     ps.view_height = kQ3ViewDead;
     return;
   }
-  if (m.cmd.up_move < 0) {
+  if (m.cmd.up_move < 0 && body.crouches) {
     ps.move_flags |= kQ3MfDucked;
   } else if (ps.move_flags & kQ3MfDucked) {
-    m.maxs.z = 32;  // stand where the standing box fits
+    m.maxs.z = body.stand_top;  // stand where the standing box fits
     const Vec3f org = q3_vec(ps.origin);
     const Q3Trace tr = s.trace(org, org);
     if (!tr.all_solid) ps.move_flags &= ~kQ3MfDucked;
   }
   if (ps.move_flags & kQ3MfDucked) {
-    m.maxs.z = 16;
+    m.maxs.z = body.crouch_top;
     ps.view_height = kQ3ViewDucked;
   } else {
-    m.maxs.z = 32;
+    m.maxs.z = body.stand_top;
     ps.view_height = kQ3ViewStand;
   }
 }

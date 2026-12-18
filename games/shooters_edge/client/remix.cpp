@@ -45,6 +45,12 @@ constexpr std::string_view kEveryGameValues =
 constexpr std::string_view kPhysicsValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III Arena's";
 
+// cr_player_collision names a game by its boxes alone, so a game with no content loaded may be
+// named too; Quake's body never crouches.
+constexpr std::string_view kBodyValues =
+    "\"\": the played game's own (the default); q1: Quake's, which never crouches; q2: Quake "
+    "II's; q3: Quake III Arena's";
+
 // A crosshair is a picture alone, so any game's may be drawn in any other.
 constexpr std::string_view kCrosshairValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
@@ -85,8 +91,18 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
                       "map.",
               .kind = ge::console::CvarKind::text,
               .values = kEveryGameValues,
-              .related = "cr_items cr_sounds"},
+              .related = "cr_items cr_sounds cr_player_collision"},
              &out->player);
+  cvars.bind({.name = "cr_player_collision",
+              .fallback = "",
+              .flags = kServerSetting,
+              .help = "Whose boxes the players stand, crouch and lie dead in under classic remix, "
+                      "so they fit through the gaps and under the ceilings that game's players "
+                      "would, from the next map.",
+              .kind = ge::console::CvarKind::text,
+              .values = kBodyValues,
+              .related = "cr_player cr_physics"},
+             &out->collision);
   cvars.bind({.name = "cr_physics",
               .fallback = "",
               .flags = kServerSetting,
@@ -326,6 +342,14 @@ const profiles::RemixPhysics* worn_physics(const RemixSettings& s, const RemixSt
   return profiles::remix_physics(played, s.physics);
 }
 
+std::string_view worn_body(const RemixSettings& s, const RemixState& state, std::string_view played,
+                           bool mod_rules) {
+  // A mod's own rules size their own players; a body needs none of its game's content.
+  if (!state.on || mod_rules || s.collision == played) return {};
+  const ge::shooter::BodyBoxes* body = ge::shooter::body_boxes(s.collision);
+  return body != nullptr ? body->id : std::string_view();
+}
+
 std::string_view heard_game(const RemixSettings& s, const RemixState& state,
                             std::string_view played) {
   if (!state.on) return {};
@@ -369,11 +393,13 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   const std::string_view voice = voice_game(s.announcer, r.state, played);
   const std::string_view awards = voice_game(s.awards, r.state, played);
   const std::string_view bots = voice_game(s.bots, r.state, played);
+  const std::string_view body = worn_body(s, r.state, played, r.mod_rules);
   if (worn == r.worn && looks == r.looks && arms == r.arms && figure == r.figure &&
       physics == r.physics && heard == r.heard && monsters == r.monsters && menu == r.menu &&
       charset == r.charset && crosshair == r.crosshair && voice == r.voice && awards == r.awards &&
-      bots == r.bots)
+      bots == r.bots && body == r.body)
     return false;
+  r.body = body;
   r.bots = bots;
   r.voice = voice;
   r.awards = awards;
@@ -398,6 +424,7 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
   if (r.arms != nullptr) lines.push_back("set sv_wear \"" + std::string(r.arms->items) + "\"");
   if (r.physics != nullptr)
     for (const std::string_view line : r.physics->lines) lines.emplace_back(line);
+  if (!r.body.empty()) lines.push_back("set sv_body \"" + std::string(r.body) + "\"");
   // Quake II's sounds on rules of another game: its footsteps too, at each stride of a run.
   if (r.heard == "q2" && r.played != "q2") lines.emplace_back("set g_footsteps 1");
   return lines;
@@ -417,6 +444,7 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r) {
                                         : std::string_view());
   tell("cr_player", r.figure != nullptr ? r.figure->player : std::string_view());
   tell("cr_physics", r.physics != nullptr ? r.physics->physics : std::string_view());
+  tell("cr_player_collision", r.body);
   tell("cr_sounds", r.heard);
   tell("cr_monsters", r.monsters);
   tell("cr_announcer", r.voice);
@@ -432,6 +460,7 @@ RemixSettings remix_told(std::span<const std::pair<std::string, std::string>> in
     if (k == "cr_items") s.items = v;
     if (k == "cr_player") s.player = v;
     if (k == "cr_physics") s.physics = v;
+    if (k == "cr_player_collision") s.collision = v;
     if (k == "cr_sounds") s.sounds = v;
     if (k == "cr_monsters") s.monsters = v;
     if (k == "cr_announcer") s.announcer = v;

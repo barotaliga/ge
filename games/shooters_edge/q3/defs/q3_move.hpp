@@ -54,6 +54,7 @@
 
 #include <cstdint>
 
+#include "shooter/body_boxes.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
@@ -165,6 +166,9 @@ struct Q3Move {
   int32_t fixed_msec = 0;     // above 0: steps of this length, not of up to 66 ms
   // The collision set the body runs over (shooter/collision.hpp); null: the game's own.
   const ge::shooter::CollisionSet* collision = nullptr;
+  // The boxes the body stands, crouches and lies dead in (shooter/body_boxes.hpp); null: the
+  // game's own.
+  const ge::shooter::BodyBoxes* body = nullptr;
   Q3Feel feel{};
   const Q3WornClock* worn = nullptr;  // another game's weapons in the slots; null: the game's own
   // Out, of the last step run.

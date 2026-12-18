@@ -200,6 +200,23 @@ TEST(ducking_caps_the_run_at_100_and_lowers_the_view) {
   CHECK(!(r.pm.s.flags & ge::classic::kSqDucked) && r.pm.view_height == 22);
 }
 
+// Quake III Arena's body in Quake II's move (classic remix's `cr_player_collision`): 30 across,
+// ducked to 16, the dead to -8; Quake's never ducks.
+TEST(another_games_body_ducks_by_its_own_boxes) {
+  World w;
+  Run r(w, at(-200, 0, 24.125f));
+  r.pm.body = &ge::shooter::kQ3Body;
+  r.step(cmd(400, 0, -400), 60);
+  CHECK(r.pm.s.flags & ge::classic::kSqDucked);
+  CHECK(r.pm.maxs.z == 16 && r.pm.maxs.x == 15 && r.pm.view_height == -2);
+  r.step(cmd(), 2);
+  CHECK(!(r.pm.s.flags & ge::classic::kSqDucked) && r.pm.maxs.z == 32);
+  Run q1(w, at(-200, 0, 24.125f));
+  q1.pm.body = &ge::shooter::kQ1Body;
+  q1.step(cmd(400, 0, -400), 60);
+  CHECK(!(q1.pm.s.flags & ge::classic::kSqDucked) && q1.pm.maxs.z == 32);
+}
+
 // A landing faster than 200 down pauses the jump (25 × 8 ms past 400 down, 18 past 200). The
 // pause starts when a command begins within 0.25 of the floor still falling; a command whose
 // slide reaches the floor clips the fall away first.

@@ -168,6 +168,7 @@ bool q3_predict_step(Q3Predict& p, const Q3ClientEnd& end, double dt, Vec3f& dra
         move.fixed_msec = p.fixed_msec;
         move.no_footsteps = p.no_footsteps;
         move.worn = p.worn;
+        move.body = p.body;
         gc::q3_move(ps, move, p.world);
         if (p.items) touch_items(p, end.stream, snap, ps, move.cmd.server_time);
         touch_pads(p, end.stream, snap, ps, move.mins, move.maxs);

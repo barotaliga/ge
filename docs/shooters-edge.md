@@ -1232,6 +1232,11 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   Quake's, `q2` Quake II's) draws every player as that game's figure from the next map, its frames
   played from the played game's by kind (Quake II's marine with its weapon in hand on the
   classic game's players; the classic figure, its weapon in its own mesh, on Quake II's).
+  So are the players' boxes: `cr_player_collision` (`q1`, `q2` or `q3`; no content needed) gives
+  the rules that game's standing, crouched and dead boxes from the next map (the server setting
+  `sv_body`, told to Quake II's clients in the move's feel and to Quake III Arena's in the system
+  info so their prediction runs the same box); Quake's body never crouches, and on Quake's own maps,
+  traced by their clip hulls, a narrower box runs in the hull cut for Quake's.
   So is the body's physics: `cr_physics` (`q1`, `q2` or `q3`; a body needs none of the named
   game's content) gives the played game's move another game's running
   speed, friction, air, landing pause, swimming, harm from a fall and collision from the next map
