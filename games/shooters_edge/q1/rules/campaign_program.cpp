@@ -7,15 +7,15 @@
 // ge:keywords campaign native-campaign native_campaign declaration native-program
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_campaign_rules_test.cpp
-#include "shooters_edge/rules/campaign.hpp"
+#include "shooters_edge/q1/rules/campaign.hpp"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
 
-#include "shooters_edge/rules/campaign_decl.hpp"
-#include "shooters_edge/rules/campaign_q2.hpp"
+#include "shooters_edge/q1/rules/campaign_decl.hpp"
+#include "shooters_edge/q1/rules/campaign_q2.hpp"
 
 namespace shooters_edge::server {
 

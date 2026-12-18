@@ -1,7 +1,7 @@
 ---
 title: Rules two programs share compile once per declaration; a side effect in a condition is hoisted
 date: 2026-11-13
-scope: games/shooters_edge/rules/, tests/shooters_edge_campaign_rules_test.cpp, tests/shooters_edge_campaign_fixture.hpp
+scope: games/shooters_edge/q1/rules/, tests/shooters_edge_campaign_rules_test.cpp, tests/shooters_edge_campaign_fixture.hpp
 concepts: [native-campaign, variant, shared-rules, parity, side-by-side, short-circuit, th-check]
 ---
 

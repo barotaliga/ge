@@ -18,7 +18,7 @@
 #include <cstdint>
 
 #include "shooters_edge/q1/defs/q1_monster_mind.hpp"
-#include "shooters_edge/rules/campaign_decl.hpp"
+#include "shooters_edge/q1/rules/campaign_decl.hpp"
 
 namespace shooters_edge::server::rules::campaign {
 

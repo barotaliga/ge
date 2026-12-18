@@ -18,7 +18,7 @@
 // ge:keywords monster_soldier monster_gunner monster_tank monster_gladiator
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_campaign_rules_test.cpp
-#include "shooters_edge/rules/campaign_q2_kinds_internal.hpp"
+#include "shooters_edge/q1/rules/campaign_q2_kinds_internal.hpp"
 
 namespace shooters_edge::server::rules::campaign {
 

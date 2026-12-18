@@ -296,10 +296,11 @@ void run(gl::Lab& lab) {
   lab.metric("effects.explosions", static_cast<double>(fx_state.explosions_seen), "count");
   lab.metric("hand.shots", held.shots, "count");
   if (peak - ground < 100)
-    lab.fail("the rocket jump rose only " + std::to_string(peak - ground) + " units",
-             "Read the push and the rocket's blast (games/shooters_edge/rules/common_combat.cpp). "
-             "Skill: "
-             "shooter.");
+    lab.fail(
+        "the rocket jump rose only " + std::to_string(peak - ground) + " units",
+        "Read the push and the rocket's blast (games/shooters_edge/q1/rules/common_combat.cpp). "
+        "Skill: "
+        "shooter.");
   // With no adapter the same two metrics are written as zero, so the digest is one on every row.
   if (device)
     ls::checked(lab, static_cast<int>(device->errors.load()),

@@ -8,8 +8,8 @@
 
 #include "shooters_edge/profiles/built_games.hpp"
 #if SE_BUILT_Q1
-#include "shooters_edge/rules/arena.hpp"
-#include "shooters_edge/rules/campaign.hpp"
+#include "shooters_edge/q1/rules/arena.hpp"
+#include "shooters_edge/q1/rules/campaign.hpp"
 #include "shooters_edge/server/rules_package.hpp"
 #endif
 
@@ -21,13 +21,13 @@ namespace shooters_edge::server {
 
 bool baseline_mod(ge::progs::Progs& out, std::string& error) {
   if (rules_progs(arena_rules(), out, error)) return true;
-  error = "the baseline mod: " + error + "; the game is built wrong (games/shooters_edge/rules)";
+  error = "the baseline mod: " + error + "; the game is built wrong (games/shooters_edge/q1/rules)";
   return false;
 }
 
 bool campaign_mod(ge::progs::Progs& out, std::string& error) {
   if (rules_progs(campaign_rules(), out, error)) return true;
-  error = "the campaign: " + error + "; the game is built wrong (games/shooters_edge/rules)";
+  error = "the campaign: " + error + "; the game is built wrong (games/shooters_edge/q1/rules)";
   return false;
 }
 

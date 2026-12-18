@@ -10,7 +10,7 @@
 
 #include <cstdint>
 
-#include "shooters_edge/rules/variant.hpp"
+#include "shooters_edge/q1/rules/variant.hpp"
 
 namespace shooters_edge::server::rules::SE_RULES_NS {
 namespace detail::common_map {

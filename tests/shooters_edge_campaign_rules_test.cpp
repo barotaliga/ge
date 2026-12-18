@@ -1,4 +1,4 @@
-// Tests: the campaign in C++ (games/shooters_edge/rules/campaign*.cpp) plays the co-op runs the
+// Tests: the campaign in C++ (games/shooters_edge/q1/rules/campaign*.cpp) plays the co-op runs the
 // compiled QC campaign played before it was deleted: the coop hall (its door, button, items and
 // monsters) with companions fighting beside a scripted leader. The numbers were the QC's, taken
 // while the two ran side by side and agreed frame by frame (every frame's digest of the loop's

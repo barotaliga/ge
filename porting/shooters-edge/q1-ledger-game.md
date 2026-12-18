@@ -10,7 +10,7 @@ words; no reference file, routine or variable is named.
 
 How to read the "ours" column:
 
-- `rules/` is games/shooters_edge/rules/ and `profiles/` is games/shooters_edge/profiles/.
+- `rules/` is games/shooters_edge/q1/rules/ and `profiles/` is games/shooters_edge/profiles/.
 - Quake's own deathmatch rules run on the arena behind the local info `rules q1`, which Quake's
   packs write (q1/rules/common_quake.cpp); the rows they fill name that file.
 - "match mod" marks a row where our Quake words or rules deliberately follow the modern match mod
@@ -106,8 +106,8 @@ All at medium level. V the victim, K the killer.
 | --- | --- | --- | --- | --- | --- |
 | G71 | "P entered the game" | high level, on connect | done | rules/common_player.cpp | - |
 | G72 | "P left the game with N frags" | high level, with `player/tornoff2.wav` map-wide on the body | done | rules/common_player.cpp | - |
-| G73 | "Spectator P entered the game" | medium level | done | games/shooters_edge/rules/arena_world.cpp (SpectatorConnect under `rules q1`) |  |
-| G74 | "Spectator P left the game" | medium level | done | games/shooters_edge/rules/arena_world.cpp (SpectatorDisconnect under `rules q1`) |  |
+| G73 | "Spectator P entered the game" | medium level | done | games/shooters_edge/q1/rules/arena_world.cpp (SpectatorConnect under `rules q1`) |  |
+| G74 | "Spectator P left the game" | medium level | done | games/shooters_edge/q1/rules/arena_world.cpp (SpectatorDisconnect under `rules q1`) |  |
 | G75 | Spectator impulse 1 | jumps to the next deathmatch spot in turn, facing its angles | done | rules/arena_world.cpp (SpectatorThink); tests/shooters_edge_arena_quake_test.cpp | 3 |
 
 ## 4. Items

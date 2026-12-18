@@ -15,7 +15,7 @@
 #include <string_view>
 
 #include "shooters_edge/q1/defs/q1_monster_kinds.hpp"
-#include "shooters_edge/rules/common_decl.hpp"
+#include "shooters_edge/q1/rules/common_decl.hpp"
 
 namespace shooters_edge::server::rules::campaign {
 
@@ -340,7 +340,7 @@ struct A : Own<Gl, Fd, St, Fn> {
   void add_to(int g, float n) { set_gf(g, gf(g) + n); }
 };
 
-#include "shooters_edge/rules/common_rules.inc"
+#include "shooters_edge/q1/rules/common_rules.inc"
 
 // THE CAMPAIGN'S CONSTANTS.
 constexpr float kMovetypeStep = 4, kMovetypeFly = 5;

@@ -12,8 +12,8 @@
 #include <cstdint>
 #include <string_view>
 
-#include "shooters_edge/rules/campaign_decl.hpp"
-#include "shooters_edge/rules/campaign_q2.hpp"
+#include "shooters_edge/q1/rules/campaign_decl.hpp"
+#include "shooters_edge/q1/rules/campaign_q2.hpp"
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_monster_mind.hpp"
 #include "shooters_edge/q2/defs/q2_monster_poses.hpp"

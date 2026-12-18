@@ -9,7 +9,7 @@
 // ge:test tests/shooters_edge_campaign_rules_test.cpp
 #include <cstdint>
 
-#include "shooters_edge/rules/campaign_decl.hpp"
+#include "shooters_edge/q1/rules/campaign_decl.hpp"
 
 namespace shooters_edge::server::rules::campaign {
 

@@ -26,7 +26,7 @@
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_body.hpp"
 #endif
-#include "shooters_edge/rules/variant.hpp"
+#include "shooters_edge/q1/rules/variant.hpp"
 
 namespace shooters_edge::server::rules::SE_RULES_NS {
 

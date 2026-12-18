@@ -108,7 +108,7 @@ porting ends, and nothing outside it may depend on it except `make golden`.
   runtime exception is Shooter's Edge's QC VM and compiled-module VM (`kits/progs`,
   `docs/shooters-edge.md`), which execute existing mods' bytecode (a `.dat` or a `.qvm`) for
   compatibility ONLY: **no QC of our own.** Our own game rules are C++ (`engine/mod` packages,
-  `docs/mods.md`; Shooter's Edge's arena and campaign in `games/shooters_edge/rules/`, M52h);
+  `docs/mods.md`; Shooter's Edge's arena and campaign in `games/shooters_edge/q1/rules/`, M52h);
   the only QC left is the VMs' own test fixtures, built inside their tests.
   Nothing about the reference sources' architecture (their layers, module split, file layout,
   state shape, names or data formats) is assumed to carry over: each design decision is made
@@ -467,7 +467,7 @@ characters.
 | `games/shooters_edge/labs/` | Shooter's Edge's labs | `labs`, `ui` |
 | `games/shooters_edge/cli/` | Shooter's Edge's player CLI (`secli`): its Spec over engine/gamecli (places, the classic protocol, launch words, settings), classic enhance's group, its demos | `agent-interface`, `shooter` |
 | `games/shooters_edge/server/` | Shooter's Edge's server: the host, its slots and input log, the dedicated binary; the mod server (QC builtins and extensions, hooks, the test and baseline mods, a progs from a path) | `shooter`, `progs` |
-| `games/shooters_edge/rules/` | Shooter's Edge's own rules in C++ as native programs (M52h): the classic server's calls typed for them; the arena and the campaign on the rules they share | `progs`, `shooter` |
+| `games/shooters_edge/q1/rules/` | Quake's rules in C++ as native programs (M52h): the deathmatch (the arena) and the campaign on the rules they share, over the server's calls typed in `server/rules_calls.hpp` | `progs`, `shooter` |
 | `games/shooters_edge/livemap/` | Shooter's Edge's live map (`shooters_edge_livemap`, M62): a match from above on TV and in demos, the map alive; the window's keys and layouts | `map-design`, `replay` |
 | `games/shooters_edge/q1/` | The Quake and QuakeWorld module (M73): `net/` the QuakeWorld protocol, the single-player netgame and the TV, `server/`, `client/`, `rules/`; left out by `SE_GAMES` like the others | `shooter`, `net` |
 | `games/shooters_edge/q2/` | Shooter's Edge's Quake II module (M60l): its own files beside the shared tree's layout (`net/`, `server/`, `client/`, `hud/`, `menu/`, `bots/`, `rules/`) | `shooter`, `net` |
@@ -575,7 +575,7 @@ and the directories agree.
 | `morph` | `kits/morph`: classic vertex-animated models and sprites read into one view (skins and groups, the seam split, frames as morph targets), refusing damage; the fixture writers; per-frame smooth normals; the `morph` lab |
 | `gen3` | `kits/gen3`: the third engine generation's technology every game on it shares, moved out of Quake III Arena's module (M114): text, console lines, the script tokenizer, info lists, key names; moving a part in |
 | `rooms` | `kits/rooms`: the engine's own level format (rooms, openings, solids, materials with a texture reference and a relief), its bytes (.gelv) and text form, growing rooms from their seeds (rock, crag, stones, ashlar, tiles, planks, corrugated, dents; caves by surface nets), the `rooms` lab |
-| `progs` | `kits/progs`: the QC VM (`call_function`, every opcode on 32-bit floats, the call convention and its guards, faults with QC stack traces, the profile), the progs loader and checker, the classic engine-side layout, strings, the builtin table and the extension registry, the assembler and the sample program, the QC compiler (`compile_qc`, `ge qc build`), `ge qc` and the `qc` lab; the standard builtins, the entity text and the mod server (`games/shooters_edge/server`: the catalogue, the hooks, a progs from a path, the `se-mod` lab); the baseline mod and the campaign in C++ (`games/shooters_edge/rules`, the `se-baseline` lab); the M18c, M18d and M18p rows |
+| `progs` | `kits/progs`: the QC VM (`call_function`, every opcode on 32-bit floats, the call convention and its guards, faults with QC stack traces, the profile), the progs loader and checker, the classic engine-side layout, strings, the builtin table and the extension registry, the assembler and the sample program, the QC compiler (`compile_qc`, `ge qc build`), `ge qc` and the `qc` lab; the standard builtins, the entity text and the mod server (`games/shooters_edge/server`: the catalogue, the hooks, a progs from a path, the `se-mod` lab); the baseline mod and the campaign in C++ (`games/shooters_edge/q1/rules`, the `se-baseline` lab); the M18c, M18d and M18p rows |
 | `shooter` | `genres/shooter`: the classic player move in 32-bit floats (`player_move`, `run_command`, every move type and server setting), clip hulls and the line trace, hulls from brushes, the move's solids, the recorded scenarios and the `pmove` lab; the M18o rows |
 | `shooterbots` | `kits/shooterbots`: the bots any shooter links (the pilot, the nav, senses, aim, dodge, temper and traits, features, team talk, the command source, recipes read off people); the `bots` skill beside it |
 | `classic` | `games/shooters_edge/classic` and each game's `defs/`: what the classic games share below their modules: the content layer (search path, load orders, open calls) and the classic protocol family (channel, info strings, wire) |

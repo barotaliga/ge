@@ -30,13 +30,13 @@
 #include "core/num.hpp"
 #include "shooter/hit_rules.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
-#include "shooters_edge/rules/variant.hpp"
+#include "shooters_edge/q1/rules/variant.hpp"
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_arm_strings.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/defs/q2_view.hpp"
 #if defined(SE_RULES_CAMPAIGN)
-#include "shooters_edge/rules/campaign_q2.hpp"
+#include "shooters_edge/q1/rules/campaign_q2.hpp"
 #endif
 #endif
 

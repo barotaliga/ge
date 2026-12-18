@@ -195,7 +195,7 @@ function(se_module_table layer table type out)
 endfunction()
 se_module_table(server game_module GameModule se_game_modules_cpp)
 list(APPEND SHOOTERS_EDGE_SERVER_SOURCES ${se_game_modules_cpp})
-# Our own rules (rules/ below) are Quake's deathmatch and campaign: built only in a build with
+# Our own rules (q1/rules/ below) are Quake's deathmatch and campaign: built only in a build with
 # Quake, or while SE_GAMES_STRICT is off (M93g); the server's programs answer "no Quake" without.
 set(se_rules_built ON)
 if(SE_GAMES_STRICT AND NOT q1 IN_LIST se_module_ids)
@@ -210,18 +210,17 @@ target_link_libraries(shooters_edge_server PUBLIC shooters_edge_sim ${se_rules_l
                       ${se_netclients})
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_server)
 
-# Its own rules in C++ (rules/, M52h): native programs on the mod server (progs/native.hpp), the
+# Quake's rules in C++ (q1/rules/, M52h): native programs on the mod server (progs/native.hpp), the
 # arena's deathmatch and the campaign, as a library the server links (skills: progs, shooter). The
-# shared rules (rules/common_*.cpp) are compiled twice: once for the arena with the rest, and once
-# for the campaign (SE_RULES_CAMPAIGN, rules/variant.hpp), each against its own declaration.
-file(GLOB SHOOTERS_EDGE_RULES_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/rules/*.cpp
-     ${CMAKE_CURRENT_SOURCE_DIR}/q1/rules/*.cpp)
+# shared rules (q1/rules/common_*.cpp) are compiled twice: once for the arena with the rest, and once
+# for the campaign (SE_RULES_CAMPAIGN, q1/rules/variant.hpp), each against its own declaration.
+file(GLOB SHOOTERS_EDGE_RULES_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/q1/rules/*.cpp)
 list(FILTER SHOOTERS_EDGE_RULES_SOURCES EXCLUDE REGEX "/package_[a-z]+\\.cpp$")
-file(GLOB SHOOTERS_EDGE_RULES_COMMON CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/rules/common_*.cpp
+file(GLOB SHOOTERS_EDGE_RULES_COMMON CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/q1/rules/common_*.cpp)
-file(GLOB SHOOTERS_EDGE_RULES_ARENA CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/rules/arena_*.cpp)
+file(GLOB SHOOTERS_EDGE_RULES_ARENA CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/q1/rules/arena_*.cpp)
 file(GLOB SHOOTERS_EDGE_RULES_CAMPAIGN CONFIGURE_DEPENDS
-     ${CMAKE_CURRENT_SOURCE_DIR}/rules/campaign_*.cpp)
+     ${CMAKE_CURRENT_SOURCE_DIR}/q1/rules/campaign_*.cpp)
 # The rules evaluate both sides of `&` and `|` on purpose, as the programs they carry did (a call in
 # the right side still runs), so Clang's warning that a `&&` was meant is off for them alone.
 set_source_files_properties(${SHOOTERS_EDGE_RULES_SOURCES} PROPERTIES COMPILE_OPTIONS
@@ -430,12 +429,12 @@ ge_add_mod(shooters_edge_mod_vampire NAME vampire VERSION 1.0.0 GAME shooters_ed
 if(se_rules_built)
 ge_add_mod(shooters_edge_rules_arena NAME arena VERSION 1.0.0 GAME shooters_edge_rules GAME_API 1
   SOURCES ${SHOOTERS_EDGE_RULES_ARENA} ${SHOOTERS_EDGE_RULES_COMMON}
-          ${CMAKE_CURRENT_SOURCE_DIR}/rules/package_arena.cpp
+          ${CMAKE_CURRENT_SOURCE_DIR}/q1/rules/package_arena.cpp
   INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres ${PROJECT_SOURCE_DIR}/kits)
 ge_add_mod(shooters_edge_rules_campaign_package NAME campaign VERSION 1.0.0
   GAME shooters_edge_rules GAME_API 1
   SOURCES ${SHOOTERS_EDGE_RULES_CAMPAIGN} ${SHOOTERS_EDGE_RULES_COMMON}
-          ${CMAKE_CURRENT_SOURCE_DIR}/rules/package_campaign.cpp
+          ${CMAKE_CURRENT_SOURCE_DIR}/q1/rules/package_campaign.cpp
   INCLUDE_DIRS ${PROJECT_SOURCE_DIR}/games ${PROJECT_SOURCE_DIR}/genres ${PROJECT_SOURCE_DIR}/kits)
 target_compile_definitions(shooters_edge_rules_campaign_package PRIVATE SE_RULES_CAMPAIGN=1)
 # The packages read the built games' defs as the built-in copy does: ge_classic's SE_BUILT_<ID>.

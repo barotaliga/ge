@@ -529,7 +529,7 @@ program the classic server runs in place of a compiled one
   bytecode's fault does, and every later access in it answers 0. The server's calls are the
   classic builtins by their numbers, so a rule reaches exactly the code a compiled program
   reaches.
-- **The game's own.** The arena and the campaign (`games/shooters_edge/rules/`) are written
+- **The game's own.** The arena and the campaign (`games/shooters_edge/q1/rules/`) are written
   against this table. The game builds the same table in (`baseline_mod.hpp`'s `baseline_mod`,
   `campaign_mod`), so a build that loads no libraries (the web's) still has its rules, and the
   build makes them as the `arena` and `campaign` packages too (`build/<preset>/mods/`);

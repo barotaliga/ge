@@ -29,9 +29,9 @@
 
 #include "shooter/hit_rules.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/rules/variant.hpp"
+#include "shooters_edge/q1/rules/variant.hpp"
 #if defined(SE_RULES_CAMPAIGN)
-#include "shooters_edge/rules/campaign_q2.hpp"
+#include "shooters_edge/q1/rules/campaign_q2.hpp"
 #endif
 #if SE_BUILT_Q3
 #include "shooters_edge/q3/defs/q3_arm_strings.hpp"
