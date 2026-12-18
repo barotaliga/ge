@@ -13,6 +13,7 @@
 #include <array>
 #include <memory>
 #include <utility>
+#include <variant>
 
 #include "core/num_text.hpp"
 
@@ -90,9 +91,10 @@ int Layout::add(const ElementSpec& spec) {
   e.spec.parent = e.parent;
   e.under = spec.under.empty() ? -1 : find(spec.under);
   e.spec.under = {};
-  e.place = {
+  e.game = {
       spec.show, std::string(anchor_name(spec.anchor)), spec.x, spec.y, spec.scale, spec.alpha,
       e.parent,  std::string(anchor_name(spec.attach))};
+  e.place = e.game;
   return static_cast<int>(elements_.size() - 1);
 }
 
@@ -408,85 +410,45 @@ std::string Layout::set_place(int i, Prop p, std::string_view value) {
   return {};
 }
 
+namespace {
+
+// Each property's field of a place, in `Prop` order: one table for reading, writing back and
+// copying, whatever the field's type.
+using Field =
+    std::variant<bool ElementPlace::*, double ElementPlace::*, std::string ElementPlace::*>;
+const std::array<Field, kProps> kFields = {
+    &ElementPlace::show,  &ElementPlace::anchor, &ElementPlace::x,      &ElementPlace::y,
+    &ElementPlace::scale, &ElementPlace::alpha,  &ElementPlace::parent, &ElementPlace::attach};
+
+std::string words_of(bool v) { return v ? "1" : "0"; }
+std::string words_of(double v) { return number_words(v); }
+std::string words_of(const std::string& v) { return v; }
+
+std::string field_words(const ElementPlace& place, Prop p) {
+  return std::visit([&place](auto member) { return words_of(place.*member); },
+                    kFields[static_cast<size_t>(p)]);
+}
+
+}  // namespace
+
 std::string Layout::place_text(int i, Prop p) const {
-  const ElementPlace& pl = elements_[static_cast<size_t>(i)].place;
-  switch (p) {
-    case Prop::show:
-      return pl.show ? "1" : "0";
-    case Prop::anchor:
-      return pl.anchor;
-    case Prop::x:
-      return number_words(pl.x);
-    case Prop::y:
-      return number_words(pl.y);
-    case Prop::scale:
-      return number_words(pl.scale);
-    case Prop::alpha:
-      return number_words(pl.alpha);
-    case Prop::parent:
-      return pl.parent;
-    case Prop::attach:
-      return pl.attach;
-  }
-  return {};
+  return field_words(elements_[static_cast<size_t>(i)].place, p);
 }
 
 std::string Layout::default_text(int i, Prop p) const {
-  const Element& e = elements_[static_cast<size_t>(i)];
-  switch (p) {
-    case Prop::show:
-      return e.spec.show ? "1" : "0";
-    case Prop::anchor:
-      return std::string(anchor_name(e.spec.anchor));
-    case Prop::x:
-      return number_words(e.spec.x);
-    case Prop::y:
-      return number_words(e.spec.y);
-    case Prop::scale:
-      return number_words(e.spec.scale);
-    case Prop::alpha:
-      return number_words(e.spec.alpha);
-    case Prop::parent:
-      return e.parent;
-    case Prop::attach:
-      return std::string(anchor_name(e.spec.attach));
-  }
-  return {};
+  return field_words(elements_[static_cast<size_t>(i)].game, p);
 }
 
 void Layout::reset_place(int i) {
-  for (int p = 0; p < kProps; ++p) reset_place(i, static_cast<Prop>(p));
+  Element& e = elements_[static_cast<size_t>(i)];
+  e.place = e.game;
+  e.player = 0;
 }
 
 void Layout::reset_place(int i, Prop p) {
   Element& e = elements_[static_cast<size_t>(i)];
-  ElementPlace& pl = e.place;
-  switch (p) {
-    case Prop::show:
-      pl.show = e.spec.show;
-      break;
-    case Prop::anchor:
-      pl.anchor = std::string(anchor_name(e.spec.anchor));
-      break;
-    case Prop::x:
-      pl.x = e.spec.x;
-      break;
-    case Prop::y:
-      pl.y = e.spec.y;
-      break;
-    case Prop::scale:
-      pl.scale = e.spec.scale;
-      break;
-    case Prop::alpha:
-      pl.alpha = e.spec.alpha;
-      break;
-    case Prop::parent:
-      pl.parent = e.parent;
-      break;
-    case Prop::attach:
-      pl.attach = std::string(anchor_name(e.spec.attach));
-      break;
-  }
+  std::visit([&e](auto member) { e.place.*member = e.game.*member; },
+             kFields[static_cast<size_t>(p)]);
   e.player = static_cast<uint8_t>(e.player & ~(1u << static_cast<unsigned>(p)));
 }
 

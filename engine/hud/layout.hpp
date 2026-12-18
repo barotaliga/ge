@@ -188,6 +188,7 @@ struct Element {
   ElementSpec spec;  // its `id`, `help` and `parent` views point at the strings above; `under`
                      // is cleared
   ElementPlace place;
+  ElementPlace game;  // the game's place, from the spec: what a reset puts back
   Content content;
   int under = -1;      // the index of `spec.under`, or -1
   uint8_t player = 0;  // the properties the player set (bit 1 << Prop): what the config keeps
