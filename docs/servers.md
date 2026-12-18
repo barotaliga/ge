@@ -598,7 +598,7 @@ Any player may ask everyone on the server to change a setting until the map chan
   floor kills him and scores 1, 2, 4 or 8 by how far he was above where the shooter fired, and the
   match's end tells each player's midairs. The rules are one C++ file every game's rules call
   (`genres/shooter/midair.hpp`); Quake II's rules and Quake's arena
-  (`games/shooters_edge/q1/rules/common_midair.cpp`) play it. A vote on `k_midair` restarts the map into or out of the mode; on rules that do not
+  (`games/shooters_edge/q1/server/rules_common_midair.cpp`) play it. A vote on `k_midair` restarts the map into or out of the mode; on rules that do not
   play it the vote is refused.
 
 ## The settings sheet: the server's settings browsed in the menu

@@ -162,7 +162,8 @@ constexpr ModSetting kModSettings[] = {
      "0: the default; N: as the program reads it", con::CvarKind::number, false, true},
     {"saved4", "0", "A Quake program's setting kept in the config.",
      "0: the default; N: as the program reads it", con::CvarKind::number, false, true},
-    // Midair (games/shooters_edge/q1/rules/common_midair.cpp; a loaded mod may read its own).
+    // Midair (games/shooters_edge/q1/server/rules_common_midair.cpp; a loaded mod may read its
+    // own).
     {"k_midair", "0", "Whether rockets count only on a player in the air, in deathmatch.",
      "0: every hit counts (the default); 1: midair only", con::CvarKind::number, false},
     {"k_midair_minheight", "1", "The least height a midair hit counts at.",

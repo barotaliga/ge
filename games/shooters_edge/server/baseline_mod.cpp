@@ -11,7 +11,7 @@
 
 namespace shooters_edge::server {
 
-// Our own programs are Quake's deathmatch and campaign (q1/rules): Quake's module builds them
+// Our own programs are Quake's deathmatch and campaign (q1/server): Quake's module builds them
 // (q1/server/q1_programs.cpp). A build without Quake answers that it has none.
 #if !SE_BUILT_Q1
 bool baseline_mod(ge::progs::Progs&, std::string& error) {

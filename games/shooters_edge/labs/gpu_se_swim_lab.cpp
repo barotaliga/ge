@@ -552,7 +552,8 @@ const gl::LabSpec kSpec{
     "se-swim",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "the baseline mod's body cycles (games/shooters_edge/q1/rules/common_player.cpp, player_body) "
+    "the baseline mod's body cycles (games/shooters_edge/q1/server/rules_common_player.cpp, "
+    "player_body) "
     "on "
     "the "
     "listen server (client/listen.hpp), drawn by client/world_models.hpp",

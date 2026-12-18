@@ -1,5 +1,5 @@
 // QUAKE'S OWN PROGRAMS: the deathmatch (the arena) and the campaign, Quake's rules in C++
-// (q1/rules), laid out as native programs (q1/server/rules_package.hpp) so they run on the mod
+// (q1/server), laid out as native programs (q1/server/rules_package.hpp) so they run on the mod
 // server exactly where a compiled progs would. The shared server declares them
 // (server/baseline_mod.hpp) and a build without Quake answers that it has none.
 //
@@ -9,8 +9,8 @@
 // ge:test tests/shooters_edge_baseline_mod_test.cpp
 #include <string>
 
-#include "shooters_edge/q1/rules/arena.hpp"
-#include "shooters_edge/q1/rules/campaign.hpp"
+#include "shooters_edge/q1/server/rules_arena.hpp"
+#include "shooters_edge/q1/server/rules_campaign.hpp"
 #include "shooters_edge/q1/server/rules_package.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
@@ -18,13 +18,14 @@ namespace shooters_edge::server {
 
 bool baseline_mod(ge::progs::Progs& out, std::string& error) {
   if (rules_progs(arena_rules(), out, error)) return true;
-  error = "the baseline mod: " + error + "; the game is built wrong (games/shooters_edge/q1/rules)";
+  error =
+      "the baseline mod: " + error + "; the game is built wrong (games/shooters_edge/q1/server)";
   return false;
 }
 
 bool campaign_mod(ge::progs::Progs& out, std::string& error) {
   if (rules_progs(campaign_rules(), out, error)) return true;
-  error = "the campaign: " + error + "; the game is built wrong (games/shooters_edge/q1/rules)";
+  error = "the campaign: " + error + "; the game is built wrong (games/shooters_edge/q1/server)";
   return false;
 }
 

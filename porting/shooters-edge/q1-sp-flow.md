@@ -500,7 +500,7 @@ Original [read]: the host frame is the real time since the last, at most 72 a se
 
 ## The final boss's death and the game's ending (clean-room answers, 2026-11-26)
 
-Ours follows this since the PR that rebuilt the ending (`games/shooters_edge/q1/rules/campaign_bosses.cpp`), keeping our own closing words and falling back to the start when a map has no intermission spot or no teleport ball instead of stopping. Marks as below: [read], [derived], [engine], [open].
+Ours follows this since the PR that rebuilt the ending (`games/shooters_edge/q1/server/rules_campaign_bosses.cpp`), keeping our own closing words and falling back to the start when a map has no intermission spot or no teleport ball instead of stopping. Marks as below: [read], [derived], [engine], [open].
 
 Time origin: t = 0 is the server frame in which the telefrag blow lands. A monster's animation
 frame lasts 0.1 s [read].

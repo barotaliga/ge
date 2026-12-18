@@ -315,7 +315,7 @@ row names a difference.
 Every monster's moves, attacks, pain, deaths, sounds and boxes were audited in q2-sp-monsters.md
 (68 rows) and q2-monsters*.md, all landed (q2-sp-gaps.md). Ours: q2_monster_kinds.hpp (the
 kinds), q2_monsters.cpp (AI), q2_monster_steps.cpp, q2_monster_pain.cpp, q2_monster_poses.hpp,
-q2_gibs.cpp; the C++ rules' campaign in games/shooters_edge/q1/rules/campaign_*. Monsters print
+q2_gibs.cpp; the C++ rules' campaign in games/shooters_edge/q1/server/rules_campaign_*. Monsters print
 nothing; a death a monster causes reads `<name> died.` (R2 landed). Kills give a co-op player 1
 point each: rule.coop-score (R19).
 

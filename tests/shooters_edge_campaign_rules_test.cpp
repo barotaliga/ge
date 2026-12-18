@@ -1,8 +1,8 @@
-// Tests: the campaign in C++ (games/shooters_edge/q1/rules/campaign*.cpp) plays the co-op runs the
-// compiled QC campaign played before it was deleted: the coop hall (its door, button, items and
-// monsters) with companions fighting beside a scripted leader. The numbers were the QC's, taken
-// while the two ran side by side and agreed frame by frame (every frame's digest of the loop's
-// state, every player's origin, view and health; the kills and who made them, the door, the
+// Tests: the campaign in C++ (games/shooters_edge/q1/server/rules_campaign*.cpp) plays the co-op
+// runs the compiled QC campaign played before it was deleted: the coop hall (its door, button,
+// items and monsters) with companions fighting beside a scripted leader. The numbers were the QC's,
+// taken while the two ran side by side and agreed frame by frame (every frame's digest of the
+// loop's state, every player's origin, view and health; the kills and who made them, the door, the
 // button, the exit); a change that moves one is a change to the rules.
 //
 // ge:summary Tests: the campaign's rules in C++ play the QC campaign's co-op runs to the bit,

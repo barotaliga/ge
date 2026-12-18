@@ -121,8 +121,9 @@ struct GameProfile {
   // The sound played in place of one its packs lack, by name in the sound folder ("" none:
   // silence).
   std::string_view default_sound = {};
-  // Its own deathmatch rules on our arena (q1/rules/common_quake.cpp), named to the arena by the
-  // local info `rules` (`rules_line`) when the baseline mod plays its packs; "" the arena's own.
+  // Its own deathmatch rules on our arena (q1/server/rules_common_quake.cpp), named to the arena by
+  // the local info `rules` (`rules_line`) when the baseline mod plays its packs; "" the arena's
+  // own.
   std::string_view arena_rules;
   // How far a place name reaches by default, units (client/place_names.hpp's `loc_dist`): a point
   // farther from the player than this is no place they are in (500 in every classic game); 0, no

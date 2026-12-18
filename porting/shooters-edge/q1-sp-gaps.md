@@ -15,7 +15,7 @@ it. Two clean-room audits list them, ranked 1 (noticed at once on the stock camp
 
 Rows are named `A<n>` and `B<n>` by audit and row. Work goes rank 1 first, many rows to a PR
 (Niclas, 2026-11-20: as much as possible in each). Our own C++ campaign rules
-(`games/shooters_edge/q1/rules/campaign*`) run only without a pack program and are not audited here.
+(`games/shooters_edge/q1/server/rules_campaign*`) run only without a pack program and are not audited here.
 
 ## Landed
 

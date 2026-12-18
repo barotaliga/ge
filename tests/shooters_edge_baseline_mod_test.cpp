@@ -1,4 +1,4 @@
-// Tests: the baseline mod (the arena's rules in C++, games/shooters_edge/q1/rules/) played by four
+// Tests: the baseline mod (the arena's rules in C++, games/shooters_edge/q1/server/) played by four
 // bots on the arena with its door and plat. It compiles with the engine-side layout (crc and
 // offsets, so the loader's layout check takes it), spawns every entity of its entity text (nothing
 // inhibited, no unknown key or classname), and plays a deathmatch: pickups, hits and frags with
