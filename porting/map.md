@@ -157,8 +157,8 @@ the row when the file moves.
 | `games/shooters_edge/server/commands.cpp` | `porting/shooters-edge/builtins.md` (clean room) | UserCmd GE_ClientCommand ChatMessage UserInfo_Changed localinfo_changed ConsoleCmd GE_PausedTic GE_ShouldPause (§ The hooks) |
 | `games/shooters_edge/server/messages.cpp` | `porting/shooters-edge/builtins.md` (clean room) | MSG_BROADCAST MSG_ONE MSG_ALL MSG_INIT MSG_MULTICAST multicast MULTICAST_* (§ The standard numbers) |
 | `games/shooters_edge/server/qc_server.cpp` | `porting/shooters-edge/builtins.md` (clean room), `progs.md`, `gameloop.md` | the hooks around the loop, SetNewParms SetChangeParms ClientConnect ClientDisconnect the spectator hooks, the extension fields (§ The hooks, § The extension fields) |
-| `games/shooters_edge/server/qvm_calls.cpp` | `porting/shooters-edge/qvm.md` (clean room), `builtins.md` | every system call 0..93 and the bound extension calls (§ 4) |
-| `games/shooters_edge/server/qvm_server.cpp` | `porting/shooters-edge/qvm.md` (clean room), `gameloop.md` | the map's start in the module's order, clients, client commands, the console, the runner (§ 3, § 6) |
+| `games/shooters_edge/q1/server/qvm_calls.cpp` | `porting/shooters-edge/qvm.md` (clean room), `builtins.md` | every system call 0..93 and the bound extension calls (§ 4) |
+| `games/shooters_edge/q1/server/qvm_server.cpp` | `porting/shooters-edge/qvm.md` (clean room), `gameloop.md` | the map's start in the module's order, clients, client commands, the console, the runner (§ 3, § 6) |
 | `games/shooters_edge/sim/qvm_program.cpp` | `porting/shooters-edge/qvm.md` (clean room) | the game data block, reference mode, the exports, the records mirrored to the loop (§ 3, § 5) |
 | `genres/racing/records.hpp` | `oss-game-framework/src/racing/records.ts` | splitGap noteRecord |
 | `genres/racing/standings.hpp` | `oss-game-framework/src/racing/standings.ts` | legProgress fieldOrder placeAmong |

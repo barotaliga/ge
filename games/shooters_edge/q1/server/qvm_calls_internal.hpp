@@ -18,7 +18,7 @@
 #include "progs/layout.hpp"
 #include "shooter/trace.hpp"
 #include "shooters_edge/server/builtins.hpp"
-#include "shooters_edge/server/qvm_server.hpp"
+#include "shooters_edge/q1/server/qvm_server.hpp"
 #include "shooters_edge/server/shot_help.hpp"
 
 namespace shooters_edge::server {

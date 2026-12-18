@@ -13,7 +13,7 @@
 
 #include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/server/qc_server.hpp"
-#include "shooters_edge/server/qvm_server.hpp"
+#include "shooters_edge/q1/server/qvm_server.hpp"
 
 namespace shooters_edge::server {
 

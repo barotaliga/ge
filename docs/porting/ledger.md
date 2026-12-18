@@ -98,7 +98,7 @@ unchanged; PART: a piece exists; NONE: nothing yet.
 | Movement | NONE: its facts first | NONE |
 | Network | NONE: its protocol | NONE: lockstep exists in `engine/net` |
 | Server | READY: the core and every shared rule | READY: the core |
-| Rules and mods | PART: its mods' compiled kits run (`kits/progs/qvm.hpp`, `server/qvm_server.hpp`); our rules NONE | NONE |
+| Rules and mods | PART: its mods' compiled kits run (`kits/progs/qvm.hpp`, `q1/server/qvm_server.hpp`); our rules NONE | NONE |
 | Client | PART: the adapter's column is written (`docs/shooters-edge.md` § The game adapter) | NONE |
 | Settings | PART: one name's meaning settled (`cg_shadows`); no census | NONE |
 | Demos and TV | READY: the shared transport, TV, replay file v2; its format NONE | as the third |
