@@ -1,4 +1,4 @@
-// Tests: the arena in C++ (games/shooters_edge/rules/arena*.cpp) plays the matches the compiled
+// Tests: the arena in C++ (games/shooters_edge/q1/rules/arena*.cpp) plays the matches the compiled
 // QC arena played before it was deleted: the frames, the end, the frag lines, the prints and the
 // loop's digest every frame, folded into one number per match. The numbers were the QC's, taken
 // while the two ran side by side and agreed frame by frame (every path, mover, print, frag line,
@@ -20,7 +20,7 @@
 #include "check.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/words.hpp"
-#include "shooters_edge/rules/arena.hpp"
+#include "shooters_edge/q1/rules/arena.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 

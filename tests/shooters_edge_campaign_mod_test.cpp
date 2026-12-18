@@ -1,4 +1,4 @@
-// Tests: our campaign (games/shooters_edge/rules/campaign*.cpp, in C++) played on the campaign
+// Tests: our campaign (games/shooters_edge/q1/rules/campaign*.cpp, in C++) played on the campaign
 // host. It builds to the single-player form's layout; a new game starts the
 // player on the map's start with a new game's inventory; a secret counts at spawn and is found
 // once by touching it; an exit holds the player at the intermission and a button after its wait

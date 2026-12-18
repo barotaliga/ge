@@ -16,7 +16,7 @@
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/rules/campaign.hpp"
+#include "shooters_edge/q1/rules/campaign.hpp"
 #include "shooters_edge/server/dedicated.hpp"
 
 namespace pf = shooters_edge::profiles;
@@ -92,7 +92,7 @@ TEST(the_arsenal_rows_become_server_lines_our_programs_read) {
             lines[0]);
   CHECK_MSG(lines[8] == "set arsenal_armour1 \"0.3 100 0 progs/armor.mdl items/armor1.wav\"",
             lines[8]);
-  // Our programs' rows are strings of their declaration (games/shooters_edge/rules/).
+  // Our programs' rows are strings of their declaration (games/shooters_edge/q1/rules/).
   const auto holds = [](const std::string& t) {
     const se_rules_v1& r = shooters_edge::server::campaign_rules();
     for (uint32_t k = 0; k < r.string_count; k++)

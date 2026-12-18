@@ -1113,6 +1113,7 @@ void run(gl::Lab& lab) {
     const int share = std::clamp(
         lab.arg("viewsize").empty() ? 100 : std::atoi(lab.arg("viewsize").c_str()), 30, 100);
     picture.view_size = share;
+    picture.all_figures = lab.arg("remix-figures");  // classic remix's cr_models
     // `--cvars="r_quality 5"`: the modern look's picture as the console sets it.
     ge::console::Console con;
     if (l == &kLooks[1]) {
@@ -1396,6 +1397,9 @@ const gl::LabSpec kSpec{
      {"remix-game", "",
       "with --remix: the other game (q1, q2), whose weapons the staged figures and shots fire "
       "from the slots, drawn as their own"},
+     {"remix-figures", "",
+      "with --remix: the other game's figure every player is drawn as (cr_models): q1 Quake's, "
+      "male Quake II's"},
      {"orig", "", "a folder of the game's own frames: <name>.png and <name>.json a view"},
      {"views", "2", "without --orig: how many of the map's player starts are drawn from"},
      {"look", "both", "classic, modern or both"},

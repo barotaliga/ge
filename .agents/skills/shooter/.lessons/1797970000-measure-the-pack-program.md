@@ -1,7 +1,7 @@
 ---
 title: The pack's own program on our host is the record; measure it before porting a rule
 date: 2026-11-21
-scope: games/shooters_edge/rules
+scope: games/shooters_edge/q1/rules
 concepts: [black-box, pack-program, campaign, liquids, sounds, lab, clean-room]
 ---
 

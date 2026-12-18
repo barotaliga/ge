@@ -41,6 +41,7 @@
 #include "shooters_edge/q3/client/q3_team_arena_looks.hpp"
 #include "shooters_edge/q3/client/q3_team_bases.hpp"
 #include "shooters_edge/q3/client/q3_thing_read.hpp"
+#include "shooters_edge/q3/client/q3_worn_figure.hpp"
 #include "shooters_edge/q3/client/q3_worn_things.hpp"
 #include "shooters_edge/q3/client/q3_wounds.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -165,6 +166,7 @@ struct Arm {
 
 struct Remembered {
   gc::Q3FigureMemory figure;
+  Q3WornClock worn;  // its clock on another game's figure (cr_models)
   Q3BarrelSpin barrel;
   int32_t seen_ms = 0;
   bool known = false;
@@ -191,6 +193,9 @@ class Q3Things final : public WorldThings {
   void light(const Vec3f& at, float reach, float r, float g, float b);
   void collect_lights(const Q3Scene& scene, std::span<const size_t> order);
   void add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig);
+  // `fig` drawn as another game's figure (cr_models), its frame picked by its clips.
+  void add_worn_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
+                       const Q3WornFigure& body, Remembered& memory);
   void begin_limp(const ThingsFrame& f, const Q3Scene& scene);
   bool limp_pose(const Q3Scene& scene, const Q3SceneFigure& fig, const Figure& look,
                  const gc::Q3FigurePose& pose, const Remembered& memory);
@@ -240,6 +245,7 @@ class Q3Things final : public WorldThings {
   // Another game's weapons in the slots (q3_worn_things.hpp): every wear the files can draw, and
   // the one the frame's scene wears (null: the slots' own).
   std::vector<Q3WornSet> worn_;
+  std::vector<Q3WornFigure> worn_figures_;  // the others' figures the players may wear
   const server::Q3Wear* wear_ = nullptr;
   const Q3WornArm* worn_arm(int32_t weapon) const { return q3_worn_arm(worn_, wear_, weapon); }
   Thing blue_mine_;  // a mine the blue side laid

@@ -15,7 +15,7 @@
 #include "check.hpp"
 #include "mod/loader.hpp"
 #include "shooters_edge/bots/coop_run.hpp"
-#include "shooters_edge/rules/arena.hpp"
+#include "shooters_edge/q1/rules/arena.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/rules_package.hpp"

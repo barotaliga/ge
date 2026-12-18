@@ -1,5 +1,5 @@
 // THE BASELINE MOD AS THE SERVER SEES IT: the deathmatch's rules written in C++
-// (games/shooters_edge/rules/arena*.cpp: weapons, ammunition, armour, items, deaths, respawn,
+// (games/shooters_edge/q1/rules/arena*.cpp: weapons, ammunition, armour, items, deaths, respawn,
 // frags, doors, plats, triggers) laid out as a native program (kits/progs/native.hpp), so it
 // runs on the mod server exactly where a compiled progs would; and the test arena's entity text
 // for it: spawn points, every weapon, ammunition of each kind,
@@ -26,7 +26,7 @@ extern const char* const kBaselineArenaEntities;
 // `error` only when the program's declaration is wrong, which is the game built wrong.
 bool baseline_mod(ge::progs::Progs& out, std::string& error);
 
-// The campaign (the single-player game's rules in C++, games/shooters_edge/rules/campaign*.cpp)
+// The campaign (the single-player game's rules in C++, games/shooters_edge/q1/rules/campaign*.cpp)
 // built as a progs on the single-player form, the same way.
 bool campaign_mod(ge::progs::Progs& out, std::string& error);
 

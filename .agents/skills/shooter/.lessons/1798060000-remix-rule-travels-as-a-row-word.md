@@ -1,7 +1,7 @@
 ---
 title: A remixed item's own rule travels as one more word in the arsenal row
 date: 2026-11-26
-scope: games/shooters_edge/rules
+scope: games/shooters_edge/q1/rules
 concepts: [remix, cr-items, armour, health, ammo, arsenal-row, q2-body, q1-body, edicts]
 ---
 

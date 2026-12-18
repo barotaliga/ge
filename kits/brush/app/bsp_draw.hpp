@@ -256,7 +256,7 @@ struct Options {
   int raytrace_rays = 2;
   // The moving lights' traced shadows at half the screen's size, smoothed over the frames
   // (BspDraw::rays), or traced where each pixel is shaded (false).
-  bool raytrace_half = true;
+  bool raytrace_half = false;
   // LIGHT ACROSS WATER (render/wgsl/through_water.wgsl; the lit looks): the pools whose surface
   // bends the real-time lights' paths, kShadowPools at most: a light over one lights its floor
   // along the bent path (the figures' shadows there where the bent rays put them, wobbling with the

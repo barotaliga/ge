@@ -866,9 +866,9 @@ The mod server (`games/shooters_edge/server`, M18p) runs a multiplayer `progs` a
 wrote it, and a NATIVE program (`kits/progs/native.hpp`) in the same place: a progs whose
 functions are C++. The game's own deathmatch, the **baseline mod** (M18d: weapons, ammunition,
 armour, health, deaths and respawns, frags, doors, plats, buttons and triggers), is one: the
-arena's rules in C++ (`games/shooters_edge/rules/arena*.cpp`, M52h), which the `se-baseline` lab
+arena's rules in C++ (`games/shooters_edge/q1/rules/arena*.cpp`, M52h), which the `se-baseline` lab
 plays against bots. The campaign is another (M18s7, carried to C++ in M52h):
-`games/shooters_edge/rules/campaign*.cpp`, the classic maps' single-player game on the
+`games/shooters_edge/q1/rules/campaign*.cpp`, the classic maps' single-player game on the
 single-player program form, on the rules both share (`rules/common_*.cpp`, compiled once for each
 variant), run by the campaign host and played on a pack's maps by `se-campaign --progs=campaign`.
 No QC of our own is left; the tree's QC compiler (`kits/progs/qc_compile.hpp`, `ge qc build`)
