@@ -1,6 +1,6 @@
 // The game module table: a build with every game holds Quake II's row, found by its id and by a
 // map that carries brushes, and its rules made from the server's numbers; a map of family 46 goes
-// to Quake III Arena's row first.
+// to Quake III Arena's row first; Quake's row makes a program's rules from a program.
 //
 // ge:summary Tests for the game module table: the rows, the lookups, a module's rules
 // ge:keywords game-module module-table game_module module_for_map make_rules test
@@ -12,6 +12,7 @@
 #include "brush/map.hpp"
 #include "check.hpp"
 #include "net/address.hpp"
+#include "progs/file.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo_archive.hpp"
 #include "shooters_edge/client/game_screen.hpp"
@@ -23,6 +24,7 @@
 #include "shooters_edge/q2/client/q2_game_screen.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/server/game_module.hpp"
+#include "shooters_edge/server/qc_server.hpp"
 
 namespace sv = shooters_edge::server;
 
@@ -70,6 +72,30 @@ TEST(quake_iii_arenas_rules_say_their_match_s_phase) {
   CHECK(phase != ge::server::LobbyPhase::intermission);
   const sv::RulesRunner other = sv::game_module("q2")->make_rules({});
   CHECK(!q3->match_phase(other, phase));  // not its rules
+}
+
+// Quake's rules are a program's: its row takes no map (the program server plays what no other row
+// takes), makes nothing without a program, and makes the program server from one, whose rules
+// are its own.
+TEST(quakes_row_makes_a_programs_rules) {
+  const sv::GameModule* q1 = sv::game_module("q1");
+  CHECK(q1 != nullptr);
+  if (q1 == nullptr) return;
+  sv::MapSpec hulls;
+  CHECK(!q1->takes_map(hulls));
+  CHECK(!q1->make_rules({}));
+  ge::progs::Progs progs;
+  std::string error;
+  CHECK_MSG(shooters_edge::client::baseline_progs(progs, error), error);
+  sv::ModuleRules opt;
+  opt.program = &progs;
+  opt.max_clients = 12;
+  opt.max_entities = 900;
+  const sv::RulesRunner r = q1->make_rules(opt);
+  CHECK(static_cast<bool>(r) && sv::qc_of(r) != nullptr);
+  CHECK(sv::qc_of(r)->opt.loop.maxclients == 12 && sv::qc_of(r)->opt.loop.max_edicts == 900);
+  CHECK(sv::rules_module(r) == q1);
+  CHECK(sv::rules_module(sv::game_module("q2")->make_rules({})) != q1);
 }
 
 TEST(a_modules_rules_take_the_servers_numbers) {
