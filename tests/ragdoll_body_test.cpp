@@ -201,6 +201,51 @@ TEST(a_blow_from_behind_throws_it_forward_and_from_the_front_back) {
   CHECK(gr::centre_of(back).z < gr::centre_of(still).z - 20);
 }
 
+// How far bone `child` has turned about its own length (at death `axis`) against bone `parent`
+// since death, in degrees.
+double twist_deg(const gr::Body& b, int32_t parent, int32_t child, const Vec3& axis) {
+  const ge::core::Quat& p = b.turn[parent];
+  ge::core::Quat r = ge::core::multiply(ge::core::Quat{-p.x, -p.y, -p.z, p.w}, b.turn[child]);
+  if (r.w < 0) r = {-r.x, -r.y, -r.z, -r.w};
+  const double along = r.x * axis.x + r.y * axis.y + r.z * axis.z;
+  return 2 * std::atan2(along, r.w) * 180 / 3.14159265358979323846;
+}
+
+TEST(a_head_wrenched_round_turns_no_more_than_ninety_degrees) {
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  gr::Settings set = quake_like();
+  set.gravity = {0, 0, 0};
+  for (const double way : {-1.0, 1.0}) {
+    gr::Body b = dead_biped({0, 0, 0}, set);
+    const gr::BonePoints& head = b.bone[1];
+    const Vec3 axis = [&] {
+      const Vec3 d{b.at[head.b].x - b.at[head.a].x, b.at[head.b].y - b.at[head.a].y,
+                   b.at[head.b].z - b.at[head.a].z};
+      const double l = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+      return Vec3{d.x / l, d.y / l, d.z / l};
+    }();
+    double most = 0;
+    for (int i = 0; i < 2 * 120; ++i) {
+      // Wrenched round every step for half a second: the front fin pushed round the head's line.
+      if (i < 60) {
+        const Vec3 f{b.at[head.front].x - b.at[head.a].x, b.at[head.front].y - b.at[head.a].y,
+                     b.at[head.front].z - b.at[head.a].z};
+        const Vec3 l{b.at[head.b].x - b.at[head.a].x, b.at[head.b].y - b.at[head.a].y,
+                     b.at[head.b].z - b.at[head.a].z};
+        const Vec3 round{l.y * f.z - l.z * f.y, l.z * f.x - l.x * f.z, l.x * f.y - l.y * f.x};
+        const double n = std::sqrt(round.x * round.x + round.y * round.y + round.z * round.z);
+        const double k = way * 40 / n;
+        gr::strike(b, b.at[head.front], {round.x * k, round.y * k, round.z * k});
+      }
+      gr::step_body(b, world);
+      most = std::fmax(most, std::fabs(twist_deg(b, 0, 1, axis)));
+    }
+    CHECK_MSG(most > 60, "the wrench turns the head");
+    CHECK_MSG(most < 92, "a head turns no more than a quarter turn each way");
+  }
+}
+
 TEST(knees_never_bend_the_wrong_way) {
   gr::BoxWorld w;
   const gr::World world = gr::world_of(w);

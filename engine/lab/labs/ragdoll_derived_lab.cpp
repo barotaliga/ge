@@ -9,7 +9,8 @@
 // at rest, an edge stretched past 1.5 times its length at death red, and a chart draws both deaths'
 // worst edge stretch over time, measured on the mesh's own triangles. The lab fails if the figure
 // does not split into its ten limbs, the blob splits, or the derived skin stretches more than the
-// generic one.
+// generic one. Last, the figure's derived body is laid over a ledge's brink face up and face down,
+// and the left knee's fold, the thigh's and the shin's drop are measured.
 //
 // ge:summary Lab: ragdoll rigs derived from animation frames, parts and joints, vs the generic fit
 // ge:keywords lab ragdoll derive rig parts joints stretch generic biped figure hinge blob skin
@@ -21,6 +22,7 @@
 #include <string>
 #include <vector>
 
+#include "core/libm/libm.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
@@ -170,6 +172,80 @@ Death die(const gr::SampleModel& fig, const gr::Rig& rig, int32_t f, bool derive
   return out;
 }
 
+// The figure laid on its back (`face_up`) or its front on a ledge 40 units high, its legs past
+// the brink from the hips down, and let go: 4 s later, the knee's bend from straight (the derived
+// body's own joint; negative when the shin leans the wrong way), how far the thigh's middle hangs
+// under the ledge's top and how far the shin's middle hangs under the thigh's.
+struct Hang {
+  double knee = 0, thigh_drop = 0, shin_drop = 0;
+  std::vector<Vec3> bound, posed;
+};
+
+Hang hang(const gr::SampleModel& fig, const gr::Rig& rig, bool face_up) {
+  constexpr double kTop = 40;
+  Hang out;
+  // Lying along z: face up the front (+z) turns to +y and the feet to +z; face down the front to
+  // -y and the feet to -z. The hips (24 units up) at the brink, z = 0.
+  const double s = face_up ? 1 : -1;
+  out.bound.resize(fig.verts);
+  for (int32_t v = 0; v < fig.verts; ++v) {
+    const Vec3& p = fig.frame[v];
+    out.bound[v] = {p.x, kTop + 3.5 + s * p.z, s * (24 - p.y)};
+  }
+  gr::BoxWorld w;
+  w.boxes = 1;
+  w.box[0] =
+      face_up ? gr::Box{{-60, -1, -100}, {60, kTop, 0}} : gr::Box{{-60, -1, 0}, {60, kTop, 100}};
+  gr::Frame f;
+  f.up = {0, 0, -s};
+  f.forward = {0, s, 0};
+  gr::Settings set;
+  set.gravity = {0, -800, 0};
+  const gr::RigFit fit = gr::fit_rig(rig, out.bound, f);
+  gr::Body b = gr::make_body(rig.shape, fit.fit, {0, 0, 0}, set);
+  const gr::Skin skin = gr::bind_rig(b, fit, out.bound, {}, fig.triangles);
+  const gr::World world = gr::world_of(w);
+  for (int i = 0; i < 4 * 120; ++i) gr::step_body(b, world);
+  out.posed.assign(fig.verts, Vec3{0, 0, 0});
+  gr::pose_skin(b, skin, out.posed, {});
+  // The left leg: limbs 2 (thigh) and 3 (shin) of the made-up figure.
+  double ty = 0, sy = 0;
+  int32_t tn = 0, sn = 0;
+  std::vector<int32_t> votes(rig.parts, 0);
+  for (int32_t v = 0; v < fig.verts; ++v) {
+    if (fig.limb[v] == 2) ty += out.posed[v].y, ++tn;
+    if (fig.limb[v] == 3) sy += out.posed[v].y, ++sn, ++votes[rig.part[v]];
+  }
+  out.thigh_drop = kTop - ty / tn;
+  out.shin_drop = ty / tn - sy / sn;
+  int32_t shin = 0;
+  for (int32_t p = 1; p < rig.parts; ++p) shin = votes[p] > votes[shin] ? p : shin;
+  // The knee: the angle between the thigh's bone and the shin's, 0 straight, below 0 where the shin
+  // leans toward the thigh's front fin (the side a derived knee does not fold to).
+  for (int32_t k = 0; k < rig.shape.limits; ++k) {
+    const gr::LimitDef& l = rig.shape.limit[k];
+    if (rig.part_of[l.child] != shin) continue;
+    const gr::BonePoints& pb = b.bone[l.parent];
+    const gr::BonePoints& cb = b.bone[l.child];
+    const Vec3 u{b.at[pb.b].x - b.at[pb.a].x, b.at[pb.b].y - b.at[pb.a].y,
+                 b.at[pb.b].z - b.at[pb.a].z};
+    const Vec3 v{b.at[cb.b].x - b.at[cb.a].x, b.at[cb.b].y - b.at[cb.a].y,
+                 b.at[cb.b].z - b.at[cb.a].z};
+    const Vec3 fin{b.at[pb.front].x - b.at[pb.b].x, b.at[pb.front].y - b.at[pb.b].y,
+                   b.at[pb.front].z - b.at[pb.b].z};
+    const double toward_fin = fin.x * v.x + fin.y * v.y + fin.z * v.z -
+                              (fin.x * u.x + fin.y * u.y + fin.z * u.z) *
+                                  (u.x * v.x + u.y * v.y + u.z * v.z) /
+                                  (u.x * u.x + u.y * u.y + u.z * u.z);
+    const double c =
+        (u.x * v.x + u.y * v.y + u.z * v.z) /
+        std::sqrt((u.x * u.x + u.y * u.y + u.z * u.z) * (v.x * v.x + v.y * v.y + v.z * v.z));
+    out.knee = ge::core::libm::acos(c < -1 ? -1 : c > 1 ? 1 : c) * 180 / 3.14159265358979323846;
+    if (toward_fin > 0) out.knee = -out.knee;
+  }
+  return out;
+}
+
 void run(gl::Lab& lab) {
   const gr::SampleModel models[] = {gr::sample_hinge(), gr::sample_limb(), gr::sample_figure(),
                                     gr::sample_blob()};
@@ -296,6 +372,36 @@ void run(gl::Lab& lab) {
             "one climbs past it as the body lands",
             {{"gravity", "800"}}},
            gl::to_picture(c.plot));
+  // Over a ledge's brink, face up and face down: the knee folds only back, so face up the shin
+  // hangs from a bent knee and face down the leg stays out straight.
+  std::vector<std::vector<std::string>> hangs;
+  gl::Picture ledges = gl::create_picture(2 * kCell, kCell, {24, 26, 30});
+  for (const bool up : {true, false}) {
+    const Hang h = hang(fig, figure_rig, up);
+    const std::string key = up ? "ledge.face_up" : "ledge.face_down";
+    lab.metric(key + ".knee", h.knee, "deg");
+    lab.metric(key + ".thigh_drop", h.thigh_drop, "units");
+    lab.metric(key + ".shin_drop", h.shin_drop, "units");
+    hangs.push_back(
+        {up ? "face up" : "face down", num(h.knee, 1), num(h.thigh_drop, 1), num(h.shin_drop, 1)});
+    const int x0 = up ? 0 : kCell;
+    draw_skin(ledges, x0, 0, kCell, kCell, fig, h.bound, h.posed, 3.2);
+    gl::draw_text(ledges, x0 + 6, 6, up ? "face up" : "face down", {230, 230, 230}, 2);
+    gl::draw_text(ledges, x0 + 6, kCell - 16, "knee " + num(h.knee, 0) + " deg", {230, 230, 230},
+                  1);
+  }
+  lab.table(
+      {"the figure over a ledge's brink", {"lying", "knee-deg", "thigh-drop", "shin-drop"}, hangs});
+  lab.shot(
+      {"ledge",
+       "THE FIGURE OVER A LEDGE'S BRINK, FACE UP AND FACE DOWN",
+       "The walking figure's derived body laid on a ledge 40 units high with its legs past the "
+       "brink from the hips down, let go, 4 s later, from the side (z across, y up), 3.2 px a "
+       "unit; an edge longer than 1.5 times its length at death red.",
+       "face up the knees fold back and the shins hang down past the brink; face down the legs "
+       "stay out near straight (knee within a few degrees of 0), nothing folding forward",
+       {{"gravity", "800"}}},
+      ledges);
   if (dworst > gworst)
     lab.fail("figure: the derived skin stretched " + num(dworst, 2) + "x, the generic " +
                  num(gworst, 2) + "x",
