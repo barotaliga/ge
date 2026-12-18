@@ -191,6 +191,10 @@ inline constexpr int kQ3Strings = 0;
   X(arsenal_health2, "arsenal_health2")                                                            \
   X(arsenal_health3, "arsenal_health3")                                                            \
   X(arsenal_pickup, "arsenal_pickup")                                                              \
+  X(arsenal_power1, "arsenal_power1")                                                              \
+  X(arsenal_power2, "arsenal_power2")                                                              \
+  X(arsenal_power3, "arsenal_power3")                                                              \
+  X(arsenal_power4, "arsenal_power4")                                                              \
   X(arsenal_weapon1, "arsenal_weapon1")                                                            \
   X(arsenal_weapon2, "arsenal_weapon2")                                                            \
   X(arsenal_weapon3, "arsenal_weapon3")                                                            \
