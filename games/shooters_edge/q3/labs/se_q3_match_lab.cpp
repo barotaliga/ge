@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "core/num_text.hpp"
+#include "gen3/text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
@@ -36,7 +37,6 @@
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace {
 
@@ -127,7 +127,7 @@ void read_line(std::vector<Match>& matches, std::string_view line) {
     const size_t n = text.find("n\\", at);
     if (n != std::string_view::npos) {
       const std::string_view rest = text.substr(n + 2);
-      m.names[client] = sv::q3_clean_text(rest.substr(0, rest.find('\\')));
+      m.names[client] = ge::gen3::clean_text(rest.substr(0, rest.find('\\')));
     }
   } else if (text.rfind("Kill:", 0) == 0 && m.ended_s < 0) {
     size_t at = 5;
@@ -157,7 +157,7 @@ void read_line(std::vector<Match>& matches, std::string_view line) {
     if (client == std::string_view::npos) return;
     size_t name_at = client + 7;
     number_at(text, name_at);
-    m.scores.emplace_back(score, sv::q3_clean_text(text.substr(name_at + 1)));
+    m.scores.emplace_back(score, ge::gen3::clean_text(text.substr(name_at + 1)));
   }
 }
 

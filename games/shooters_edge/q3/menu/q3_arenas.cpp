@@ -9,13 +9,12 @@
 #include <algorithm>
 #include <cstdlib>
 
-#include "shooters_edge/q3/defs/q3_info_lists.hpp"
+#include "gen3/info_lists.hpp"
 
 namespace shooters_edge::menu {
 
 namespace {
 
-namespace gc = ge::classic;
 namespace vfs = ge::vfs;
 
 // The words a list names each game by, by the game's number.
@@ -34,17 +33,17 @@ bool has_word(std::string_view words, std::string_view word) {
 
 std::vector<Q3Arena> parse_q3_arenas(std::string_view text) {
   std::vector<Q3Arena> out;
-  for (const gc::Q3InfoBlock& block : gc::q3_info_lists(text)) {
+  for (const ge::gen3::InfoBlock& block : ge::gen3::read_info_lists(text)) {
     Q3Arena arena;
     for (const auto& [key, value] : block.pairs) {
-      if (key == "map") arena.map = gc::q3_small(value);
+      if (key == "map") arena.map = ge::gen3::small_text(value);
       if (key == "longname") arena.longname = value;
-      if (key == "bots") arena.bots = gc::q3_small(value);
-      if (key == "type") arena.made_for = gc::q3_small(value);
+      if (key == "bots") arena.bots = ge::gen3::small_text(value);
+      if (key == "type") arena.made_for = ge::gen3::small_text(value);
       if (key == "fraglimit") arena.fraglimit = std::atoi(value.c_str());
       if (key == "special") {
         arena.special = true;
-        arena.kind = gc::q3_small(value);
+        arena.kind = ge::gen3::small_text(value);
       }
     }
     if (!arena.map.empty()) out.push_back(std::move(arena));

@@ -378,7 +378,7 @@ void say_status(Game& g) {
     cell(row, std::to_string(n), 3, true);
     cell(row, std::to_string(s.game->clients[n].ps.persistant[gc::kQ3PersScore]), 5, true);
     cell(row, "0", 4, true);
-    cell(row, sv::q3_info_get(s.game->user_info[n], "name"), 15, false);
+    cell(row, ge::gen3::info_get(s.game->user_info[n], "name"), 15, false);
     cell(row, "0", 7, true);
     cell(row, "bot", 21, false);
     cell(row, "0", 5, true);

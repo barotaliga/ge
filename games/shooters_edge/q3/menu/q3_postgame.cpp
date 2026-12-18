@@ -11,14 +11,13 @@
 #include <optional>
 #include <utility>
 
-#include "shooters_edge/q3/server/q3_text.hpp"
+#include "gen3/text.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::menu {
 namespace {
 
 namespace ui = ge::ui;
-namespace sv = shooters_edge::server;
 
 // Each medal's picture, sound (in the sound folder) and name, by Q3Medal.
 struct MedalLook {
@@ -61,8 +60,8 @@ std::string medal_key(Q3Medal m) { return "a" + std::to_string(medal_index(m)); 
 void count_medal(std::string& tally, Q3Medal m, int by) {
   if (by == 0) return;
   const std::string key = medal_key(m);
-  const int had = sv::q3_read_int(sv::q3_info_get(tally, key));
-  sv::q3_info_set(tally, key, std::to_string(had + by));
+  const int had = ge::gen3::read_int(ge::gen3::info_get(tally, key));
+  ge::gen3::info_set(tally, key, std::to_string(had + by));
 }
 
 // The buttons along the bottom, each its pictures' stem and its box.
@@ -124,22 +123,22 @@ int Q3Report::place() const {
 }
 
 bool q3_report_read(std::string_view words, Q3Report& out) {
-  const std::vector<std::string_view> w = sv::q3_split_words(words);
+  const std::vector<std::string_view> w = ge::gen3::split_words(words);
   constexpr size_t kFirstPlacing = 9;
   if (w.size() < kFirstPlacing || w[0] != "postgame") return false;
-  const int32_t listed = std::max(sv::q3_read_int(w[1]), 0);
+  const int32_t listed = std::max(ge::gen3::read_int(w[1]), 0);
   const size_t names_at = kFirstPlacing + 3 * size_t(listed) + 1;
   if (w.size() < names_at) return false;
   out = {};
-  out.you = sv::q3_read_int(w[2]);
-  for (size_t k = 0; k < kQ3MedalKinds; k++) out.counts[k] = sv::q3_read_int(w[3 + k]);
+  out.you = ge::gen3::read_int(w[2]);
+  for (size_t k = 0; k < kQ3MedalKinds; k++) out.counts[k] = ge::gen3::read_int(w[3 + k]);
   out.map = std::string(w[names_at - 1]);
   for (size_t k = 0; k < size_t(listed) && k < kQ3MostPlacings; k++) {
     const size_t at = kFirstPlacing + 3 * k;
     Q3Placing p;
-    p.client = sv::q3_read_int(w[at]);
-    p.rank = sv::q3_read_int(w[at + 1]);
-    p.score = sv::q3_read_int(w[at + 2]);
+    p.client = ge::gen3::read_int(w[at]);
+    p.rank = ge::gen3::read_int(w[at + 1]);
+    p.score = ge::gen3::read_int(w[at + 2]);
     if (names_at + k < w.size()) p.name = std::string(w[names_at + k]);
     out.placings.push_back(std::move(p));
   }
@@ -159,7 +158,7 @@ std::vector<Q3Award> q3_report_awards(const Q3Report& r, std::string& tally) {
       out.push_back({m, n});
     }
   const auto hundreds = [&tally] {
-    return sv::q3_read_int(sv::q3_info_get(tally, medal_key(Q3Medal::frags))) / kFragsStep;
+    return ge::gen3::read_int(ge::gen3::info_get(tally, medal_key(Q3Medal::frags))) / kFragsStep;
   };
   const int before = hundreds();
   count_medal(tally, Q3Medal::frags, count(Q3Medal::frags));
@@ -174,16 +173,16 @@ std::vector<Q3Award> q3_report_awards(const Q3Report& r, std::string& tally) {
 bool q3_keep_place(std::string& scores, int level, int place) {
   if (place < 1 || place > static_cast<int>(kQ3MostPlacings) || level < 0) return false;
   const std::string key = "l" + std::to_string(level);
-  const int had = sv::q3_read_int(sv::q3_info_get(scores, key));
+  const int had = ge::gen3::read_int(ge::gen3::info_get(scores, key));
   if (had != 0 && had <= place) return false;
-  return sv::q3_info_set(scores, key, std::to_string(place));
+  return ge::gen3::info_set(scores, key, std::to_string(place));
 }
 
 int q3_best_place(std::span<const std::string> scores, int level) {
   int best = 0;
   const std::string key = "l" + std::to_string(level);
   for (const std::string& one : scores) {
-    const int place = sv::q3_read_int(sv::q3_info_get(one, key));
+    const int place = ge::gen3::read_int(ge::gen3::info_get(one, key));
     if (place >= 1 && place <= static_cast<int>(kQ3MostPlacings) && (best == 0 || place < best))
       best = place;
   }
@@ -193,14 +192,15 @@ int q3_best_place(std::span<const std::string> scores, int level) {
 int q3_won_at(std::span<const std::string> scores, int level) {
   int skill = 0;
   for (size_t k = 0; k < scores.size(); ++k)
-    if (sv::q3_read_int(sv::q3_info_get(scores[k], "l" + std::to_string(level))) == 1)
+    if (ge::gen3::read_int(ge::gen3::info_get(scores[k], "l" + std::to_string(level))) == 1)
       skill = static_cast<int>(k) + 1;
   return skill;
 }
 
 int Q3Ladder::level_of(std::string_view map) const {
   for (size_t n = 0; n < levels.size(); n++)
-    if (levels[n] != nullptr && sv::q3_same_text(levels[n]->map, map)) return static_cast<int>(n);
+    if (levels[n] != nullptr && ge::gen3::same_text(levels[n]->map, map))
+      return static_cast<int>(n);
   return -1;
 }
 
@@ -249,7 +249,7 @@ int q3_tier_of(const Q3Ladder& ladder, int level) {
 
 int q3_selected_level(const Q3Ladder& ladder, std::string_view selection) {
   if (selection.empty()) return -1;
-  const int n = sv::q3_read_int(selection);
+  const int n = ge::gen3::read_int(selection);
   const int set = n < 0 ? -1 : n / kQ3TierSize;
   if (set < 0) return ladder.training;
   if (set >= ladder.tiers) return set == ladder.tiers ? ladder.final : -1;
@@ -263,14 +263,14 @@ bool q3_ladder_command(std::string_view word, Q3Record& record, int levels) {
   }
   if (word == "iamacheater") {
     for (int n = 0; n < levels; n++)
-      sv::q3_info_set(record.scores[0], "l" + std::to_string(n), "1");
+      ge::gen3::info_set(record.scores[0], "l" + std::to_string(n), "1");
     for (int tier = 1; tier <= kQ3Films; tier++)  // every tier's film seen
-      sv::q3_info_set(record.videos, "tier" + std::to_string(tier), "1");
+      ge::gen3::info_set(record.videos, "tier" + std::to_string(tier), "1");
     return true;
   }
   if (word == "iamamonkey") {
     for (size_t m = 0; m < kQ3MedalKinds; m++)
-      sv::q3_info_set(record.awards, "a" + std::to_string(m), "100");
+      ge::gen3::info_set(record.awards, "a" + std::to_string(m), "100");
     return true;
   }
   return false;
@@ -290,8 +290,8 @@ int q3_next_level(const Q3Ladder& ladder, int level, int won, std::span<const st
 std::vector<std::string> q3_tier_film(const Q3Ladder& ladder, int won, std::string& videos) {
   if (won < 0) return {};
   const std::string key = "tier" + std::to_string(won + 1);
-  if (sv::q3_read_int(sv::q3_info_get(videos, key)) != 0) return {};
-  sv::q3_info_set(videos, key, "1");
+  if (ge::gen3::read_int(ge::gen3::info_get(videos, key)) != 0) return {};
+  ge::gen3::info_set(videos, key, "1");
   const int last = ladder.tiers + (ladder.final >= 0 ? 1 : 0);
   if (won == last) return {"disconnect", "cinematic end.roq"};
   return {"disconnect", "set ui_spSelection " + std::to_string(won * kQ3TierSize), "levelselect",
@@ -517,7 +517,7 @@ bool ladder_word(const OwnScreenOpen& o) {
       c.print("No arena is picked on CHOOSE LEVEL.");
       return true;
     }
-    const int skill = std::clamp(sv::q3_read_int(setting(c, "g_spSkill")), 1, kQ3Skills);
+    const int skill = std::clamp(ge::gen3::read_int(setting(c, "g_spSkill")), 1, kQ3Skills);
     c.execute("hostspmap " + ladder.levels[static_cast<size_t>(level)]->map +
               " g_gametype 2 g_dowarmup 0 g_spSkill " + std::to_string(skill));
     return true;
@@ -555,7 +555,7 @@ std::shared_ptr<void> open_up(const OwnScreenOpen& o) {
                                           : std::vector<Q3Arena>{};
   const Q3Ladder ladder = q3_ladder(arenas);
   const int level = ladder.level_of(report.map);
-  const int skill = sv::q3_read_int(setting(c, "g_spSkill"));
+  const int skill = ge::gen3::read_int(setting(c, "g_spSkill"));
   if (level >= 0 && skill >= 1 && skill <= kQ3Skills &&
       q3_keep_place(scores[size_t(skill - 1)], level, report.place()))
     c.cvars().set("g_spScores" + std::to_string(skill), scores[size_t(skill - 1)],

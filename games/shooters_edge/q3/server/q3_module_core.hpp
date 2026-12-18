@@ -11,7 +11,7 @@
 //   path that stays inside it, a folder's names listed by the host's lister; handles from 1.
 // - **The words** the module was handed (a console line, a server command), by index.
 // - **Script sources**: a mod's menu files and HUD scripts read a token at a time through the
-//   game's preprocessor (q3_script_reader.hpp), with defines added for every source.
+//   game's preprocessor (gen3/script_reader.hpp), with defines added for every source.
 // - **The map's entity text** a token at a time; **the date** as the module's broken-down record.
 // - **Memory and arithmetic**: fill, copy, a text into a buffer, the trigonometry, roots, floor
 //   and ceiling, on the VM's 32-bit floats.
@@ -33,9 +33,9 @@
 #include <string_view>
 #include <vector>
 
+#include "gen3/script_reader.hpp"
 #include "progs/qvm.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/q3/server/q3_script_reader.hpp"
 
 namespace ge::console {
 class Cvars;
@@ -92,7 +92,7 @@ struct Q3ModuleCore {
   size_t entity_at = 0;
   // Script files read a token at a time (a mod's menu files and HUD scripts), by handle from 1
   // (null once let go), and the defines every one opened after them starts with.
-  std::vector<std::shared_ptr<Q3ScriptReader>> sources;
+  std::vector<std::shared_ptr<ge::gen3::ScriptReader>> sources;
   std::vector<std::string> global_defines;
 };
 
@@ -138,7 +138,7 @@ int32_t list_files(Q3ModuleCore& m, std::string_view dir, std::string_view ext, 
 std::string word(const Q3ModuleCore& m, int32_t i);
 std::string words_after_first(const Q3ModuleCore& m);
 
-// SCRIPT SOURCES: a file of the game read through its preprocessor (q3_script_reader.hpp), one
+// SCRIPT SOURCES: a file of the game read through its preprocessor (gen3/script_reader.hpp), one
 // token a call into the module's token record (its kind, its subkind, the number as a whole and
 // as a float, its text without quotes, 1024 bytes). A define added for all is defined in every
 // source opened after it.

@@ -20,12 +20,12 @@ constexpr size_t kMostWeights = 128, kMostFiles = 128;
 // A weight file's text read into `w`.
 class WeightText {
  public:
-  WeightText(Q3ScriptReader& r, Q3BotWeights& w) : r_(r), w_(w) {}
+  WeightText(ge::gen3::ScriptReader& r, Q3BotWeights& w) : r_(r), w_(w) {}
 
   bool all() {
-    Q3ScriptToken t;
+    ge::gen3::ScriptToken t;
     while (r_.next(t)) {
-      if (t.kind != Q3ScriptKind::name || t.text != "weight")
+      if (t.kind != ge::gen3::ScriptKind::name || t.text != "weight")
         return r_.fail("only weights belong in a weight file, found " + t.text);
       if (w_.weights.size() >= kMostWeights) {
         warnings_.push_back(r_.where() + ": more than " + std::to_string(kMostWeights) +
@@ -33,7 +33,8 @@ class WeightText {
         return true;
       }
       Q3BotWeight weight;
-      if (!r_.next(t) || t.kind != Q3ScriptKind::text) return r_.fail("a weight wants its name");
+      if (!r_.next(t) || t.kind != ge::gen3::ScriptKind::text)
+        return r_.fail("a weight wants its name");
       weight.name = t.text;
       const bool braced = r_.take("{");
       if (r_.take("switch")) {
@@ -61,21 +62,22 @@ class WeightText {
   }
 
   bool whole(int32_t& out) {
-    Q3ScriptToken t;
-    if (!r_.next(t) || t.kind != Q3ScriptKind::number || t.fraction)
+    ge::gen3::ScriptToken t;
+    if (!r_.next(t) || t.kind != ge::gen3::ScriptKind::number || t.fraction)
       return r_.fail("a whole number is wanted");
     out = static_cast<int32_t>(t.whole);
     return true;
   }
 
   bool value(float& out) {
-    Q3ScriptToken t;
+    ge::gen3::ScriptToken t;
     if (!r_.next(t)) return r_.fail("a value is wanted");
-    if (t.kind == Q3ScriptKind::mark && t.text == "-") {
+    if (t.kind == ge::gen3::ScriptKind::mark && t.text == "-") {
       warnings_.push_back(r_.where() + ": a negative value is read as its size");
       if (!r_.next(t)) return r_.fail("a value is wanted after -");
     }
-    if (t.kind != Q3ScriptKind::number) return r_.fail("a value is wanted, found " + t.text);
+    if (t.kind != ge::gen3::ScriptKind::number)
+      return r_.fail("a value is wanted, found " + t.text);
     out = static_cast<float>(t.value);
     return true;
   }
@@ -103,12 +105,12 @@ class WeightText {
     Q3BotWeightSwitch s;
     if (!r_.expect("(") || !whole(s.slot) || !r_.expect(")") || !r_.expect("{")) return -1;
     bool fallback = false;
-    Q3ScriptToken t;
+    ge::gen3::ScriptToken t;
     for (;;) {
       if (!r_.next(t)) return fault("a switch without its }");
-      if (t.kind == Q3ScriptKind::mark && t.text == "}") break;
-      const bool is_default = t.kind == Q3ScriptKind::name && t.text == "default";
-      if (!is_default && (t.kind != Q3ScriptKind::name || t.text != "case"))
+      if (t.kind == ge::gen3::ScriptKind::mark && t.text == "}") break;
+      const bool is_default = t.kind == ge::gen3::ScriptKind::name && t.text == "default";
+      if (!is_default && (t.kind != ge::gen3::ScriptKind::name || t.text != "case"))
         return fault("a switch holds cases, found " + t.text);
       Q3BotWeightCase c;
       if (is_default && fallback) return fault("a switch with two defaults");
@@ -139,7 +141,7 @@ class WeightText {
   std::vector<std::string> warnings_;
 
  private:
-  Q3ScriptReader& r_;
+  ge::gen3::ScriptReader& r_;
   Q3BotWeights& w_;
 };
 
@@ -199,7 +201,7 @@ std::shared_ptr<Q3BotWeights> q3_bot_read_weights(Q3BotWeightBook& book, const s
       return nullptr;
     }
   }
-  Q3ScriptReader r(book.open);
+  ge::gen3::ScriptReader r(book.open);
   if (!r.start(file)) {
     book.notes.push_back("can't open the weights " + file);
     return nullptr;

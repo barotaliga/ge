@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <array>
 
-#include "shooters_edge/q3/server/q3_text.hpp"
+#include "gen3/text.hpp"
 
 namespace shooters_edge::client {
 
@@ -36,12 +36,12 @@ std::string_view first_word(std::string_view command) {
 template <size_t N>
 bool one_of(std::string_view word, const std::array<std::string_view, N>& words) {
   for (const std::string_view w : words)
-    if (server::q3_same_text(word, w)) return true;
+    if (ge::gen3::same_text(word, w)) return true;
   return false;
 }
 
 bool starts_with_any(std::string_view name, std::string_view prefix) {
-  return name.size() > prefix.size() && server::q3_same_text(name.substr(0, prefix.size()), prefix);
+  return name.size() > prefix.size() && ge::gen3::same_text(name.substr(0, prefix.size()), prefix);
 }
 
 }  // namespace
@@ -70,7 +70,7 @@ std::string q3_menu_match_text(std::string_view text,
   bool after_map = false;
   for (const std::string_view c : commands) {
     const std::string_view word = first_word(c);
-    if (server::q3_same_text(word, "wait")) continue;
+    if (ge::gen3::same_text(word, "wait")) continue;
     if (one_of(word, kMapWords)) {
       const std::string_view map = trimmed(c.substr(word.size()));
       out.append("hostdedicated ").append(map.substr(0, map.find_first_of(" \t")));

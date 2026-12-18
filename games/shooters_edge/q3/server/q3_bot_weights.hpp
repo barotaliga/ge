@@ -31,7 +31,7 @@
 #include <vector>
 
 #include "core/prng.hpp"
-#include "shooters_edge/q3/server/q3_script_reader.hpp"
+#include "gen3/script_reader.hpp"
 
 namespace shooters_edge::server {
 
@@ -58,7 +58,7 @@ struct Q3BotWeights {
 };
 
 struct Q3BotWeightBook {
-  Q3ScriptOpen open;
+  ge::gen3::ScriptOpen open;
   bool read_again = false;
   std::vector<std::shared_ptr<Q3BotWeights>> kept;
   std::vector<std::string> notes;

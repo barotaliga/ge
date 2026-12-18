@@ -41,9 +41,9 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "gen3/script_reader.hpp"
 #include "shooters_edge/q3/server/q3_bot_move.hpp"
 #include "shooters_edge/q3/server/q3_bot_weights.hpp"
-#include "shooters_edge/q3/server/q3_script_reader.hpp"
 
 namespace shooters_edge::server {
 
@@ -98,7 +98,7 @@ struct Q3BotItems {
 };
 
 // The item kinds of `file` (at most `most`), read through `open`; false with a note on a fault.
-bool q3_bot_read_item_kinds(const Q3ScriptOpen& open, const std::string& file,
+bool q3_bot_read_item_kinds(const ge::gen3::ScriptOpen& open, const std::string& file,
                             std::vector<Q3BotItemKind>& out, std::vector<std::string>& notes,
                             int32_t most = 256);
 

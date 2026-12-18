@@ -20,6 +20,7 @@
 #include "bot/q3/squad_q3.hpp"
 #include "bot/squad/team.hpp"
 #include "core/num_text.hpp"
+#include "gen3/text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
@@ -29,7 +30,6 @@
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace {
 
@@ -164,7 +164,7 @@ void run(gl::Lab& lab) {
     const bool q3bot = ((serve.host.end.bots >> slot) & 1u) != 0;
     joined += q3bot ? 0 : 1;
     table.rows.push_back(
-        {sv::q3_clean_text(sv::q3_info_get(serve.game->user_info[slot], "name")),
+        {ge::gen3::clean_text(ge::gen3::info_get(serve.game->user_info[slot], "name")),
          q3bot ? "Quake III Arena's bot" : "sebot",
          std::to_string(serve.game->clients[slot].ps.persistant[gc::kQ3PersScore])});
   }

@@ -17,9 +17,9 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "core/libm/libm.hpp"
+#include "gen3/text.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::server {
 namespace detail::q3_scenarios {

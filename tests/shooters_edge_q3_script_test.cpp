@@ -1,4 +1,4 @@
-// Quake III Arena's script files read as tokens (q3/server/q3_script_reader.hpp): every kind of
+// Quake III Arena's script files read as tokens (gen3/script_reader.hpp): every kind of
 // token with its value; texts that follow one another joined; defines with and without
 // parameters, quoted and joined; an include read where it stands; branches taken and left; the
 // `$` sums with a branch inside them and a minus mark before a negative one; faults named with the
@@ -12,34 +12,35 @@
 #include <vector>
 
 #include "check.hpp"
+#include "gen3/script_reader.hpp"
 #include "shooters_edge/q3/server/q3_bot_character.hpp"
 #include "shooters_edge/q3/server/q3_bot_chat.hpp"
 #include "shooters_edge/q3/server/q3_bot_weapons.hpp"
 #include "shooters_edge/q3/server/q3_bot_weights.hpp"
-#include "shooters_edge/q3/server/q3_script_reader.hpp"
 
 namespace {
 
 namespace sv = shooters_edge::server;
-using Kind = sv::Q3ScriptKind;
+using Kind = ge::gen3::ScriptKind;
 
 // A reader over a few files held in memory.
-sv::Q3ScriptReader reader(std::map<std::string, std::string> files) {
-  return sv::Q3ScriptReader([files = std::move(files)](const std::string& path, std::string& text) {
-    const auto f = files.find(path);
-    if (f == files.end()) return false;
-    text = f->second;
-    return true;
-  });
+ge::gen3::ScriptReader reader(std::map<std::string, std::string> files) {
+  return ge::gen3::ScriptReader(
+      [files = std::move(files)](const std::string& path, std::string& text) {
+        const auto f = files.find(path);
+        if (f == files.end()) return false;
+        text = f->second;
+        return true;
+      });
 }
 
 // Every token of `main` (from `files`), written back one a line as kind:text.
 std::string tokens(std::map<std::string, std::string> files, std::string* fault = nullptr) {
-  sv::Q3ScriptReader r = reader(std::move(files));
+  ge::gen3::ScriptReader r = reader(std::move(files));
   CHECK(r.start("main"));
   std::string out;
   static constexpr const char* kKinds[] = {"name", "number", "text", "letter", "mark"};
-  for (sv::Q3ScriptToken t; r.next(t);)
+  for (ge::gen3::ScriptToken t; r.next(t);)
     out += std::string(kKinds[static_cast<int>(t.kind)]) + ":" + t.text + "\n";
   if (fault != nullptr) *fault = r.fault();
   CHECK_MSG(fault != nullptr || r.fault().empty(), r.fault());
@@ -49,10 +50,10 @@ std::string tokens(std::map<std::string, std::string> files, std::string* fault 
 }  // namespace
 
 TEST(every_kind_of_token_reads_with_its_value) {
-  sv::Q3ScriptReader r =
+  ge::gen3::ScriptReader r =
       reader({{"main", "name_1 12 0.25 010 0x1F 0b101 7L \"a\\tb\\65\" 'c' >>= ."}});
   CHECK(r.start("main"));
-  sv::Q3ScriptToken t;
+  ge::gen3::ScriptToken t;
   CHECK(r.next(t) && t.kind == Kind::name && t.text == "name_1");
   CHECK(r.next(t) && t.kind == Kind::number && t.whole == 12 && !t.fraction);
   CHECK(r.next(t) && t.fraction && t.value == 0.25 && t.whole == 0);
@@ -68,9 +69,9 @@ TEST(every_kind_of_token_reads_with_its_value) {
 }
 
 TEST(comments_lines_and_joined_texts) {
-  sv::Q3ScriptReader r = reader({{"main", "a // one\n/* two\nthree */ b \"x\" \"y\"\n\"z\";"}});
+  ge::gen3::ScriptReader r = reader({{"main", "a // one\n/* two\nthree */ b \"x\" \"y\"\n\"z\";"}});
   CHECK(r.start("main"));
-  sv::Q3ScriptToken t;
+  ge::gen3::ScriptToken t;
   CHECK(r.next(t) && t.text == "a" && t.line == 1);
   CHECK(r.next(t) && t.text == "b" && t.line == 3 && t.lines_before == 2 && t.spaced);
   CHECK(r.next(t) && t.kind == Kind::text && t.text == "xyz");
@@ -116,14 +117,14 @@ TEST(branches_taken_and_left) {
 }
 
 TEST(dollar_sums_work_out_into_numbers) {
-  sv::Q3ScriptReader r = reader({{"main",
-                                  "#define MZ(value) (value) < 0 ? 0 : (value)\n"
-                                  "#define FS 2\n"
-                                  "#define BR 30\n"
-                                  "$evalfloat(MZ(FS*10-BR)) $evalfloat(MZ(FS*10+BR)) "
-                                  "$evalint(1|4) $evalint(3-10) $evalfloat(1/3)"}});
+  ge::gen3::ScriptReader r = reader({{"main",
+                                      "#define MZ(value) (value) < 0 ? 0 : (value)\n"
+                                      "#define FS 2\n"
+                                      "#define BR 30\n"
+                                      "$evalfloat(MZ(FS*10-BR)) $evalfloat(MZ(FS*10+BR)) "
+                                      "$evalint(1|4) $evalint(3-10) $evalfloat(1/3)"}});
   CHECK(r.start("main"));
-  sv::Q3ScriptToken t;
+  ge::gen3::ScriptToken t;
   CHECK(r.next(t) && t.kind == Kind::number && t.value == 0.0 && t.fraction);
   CHECK(r.next(t) && t.value == 50.0 && t.text == "50.00");
   CHECK(r.next(t) && t.whole == 5 && !t.fraction);
@@ -143,17 +144,17 @@ TEST(faults_name_the_file_and_line) {
   CHECK_MSG(fault.find("#endif") != std::string::npos, fault);
   tokens({{"main", "$evalfloat(3 % 2)"}}, &fault);
   CHECK_MSG(fault.find("fractions") != std::string::npos, fault);
-  sv::Q3ScriptReader r = reader({{"main", "skill 1 {"}});
+  ge::gen3::ScriptReader r = reader({{"main", "skill 1 {"}});
   CHECK(r.start("main") && r.expect("skill"));
   CHECK(!r.expect("{") && r.fault().find("expected {") != std::string::npos);
 }
 
 TEST(a_define_from_the_game_before_reading) {
-  sv::Q3ScriptReader r = reader({{"main", "#ifdef TEAM\nX\n#endif\nY"}});
+  ge::gen3::ScriptReader r = reader({{"main", "#ifdef TEAM\nX\n#endif\nY"}});
   CHECK(r.define("TEAM 1"));
   CHECK(r.define("Y 2"));
   CHECK(r.start("main"));
-  sv::Q3ScriptToken t;
+  ge::gen3::ScriptToken t;
   CHECK(r.next(t) && t.text == "X");
   CHECK(r.next(t) && t.whole == 2);
 }
@@ -291,7 +292,7 @@ TEST(the_weapon_list_reads_and_the_heaviest_weapon_for_what_is_held_is_chosen) {
        "weight \"Rocket\" switch(2) { case 1: return 0; default: return 50; }\n"},
       {"nofire.c", "weaponinfo { name \"Odd\" number 1 projectile \"none\" }\n"},
       {"far.c", "weaponinfo { name \"Odd\" number 40 projectile \"none\" }\n"}};
-  const sv::Q3ScriptOpen open = [files](const std::string& p, std::string& t) {
+  const ge::gen3::ScriptOpen open = [files](const std::string& p, std::string& t) {
     const auto f = files.find(p);
     if (f == files.end()) return false;
     t = f->second;
@@ -342,7 +343,7 @@ TEST(a_bot_chats_from_its_files_answers_by_keys_and_matches_lines) {
        "chat \"sarge\" { type \"game_enter\" { GREET, \", \", 0, \"~!\"; }\n"
        "  type \"item\" { \"get the rl\"; } }\n"},
       {"bad_t.c", "chat \"sarge\" { type \"x\" { \"a\", 2.5; } }\n"}};
-  const sv::Q3ScriptOpen open = [files](const std::string& p, std::string& t) {
+  const ge::gen3::ScriptOpen open = [files](const std::string& p, std::string& t) {
     const auto f = files.find(p);
     if (f == files.end()) return false;
     t = f->second;

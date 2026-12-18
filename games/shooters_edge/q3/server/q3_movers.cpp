@@ -36,11 +36,11 @@
 #include <algorithm>
 #include <span>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::server {
 
@@ -437,7 +437,7 @@ void glow(Q3Game& g, Q3Ent& e) {
   const bool lit = q3_spawn_float(g, "light", "100", light);
   const bool tinted = q3_spawn_text(g, "color", "1 1 1", colour_text);
   if (!lit && !tinted) return;
-  q3_scan_floats(colour_text, colour);
+  ge::gen3::scan_floats(colour_text, colour);
   uint32_t packed = 0;
   int shift = 0;
   for (const float part : {colour[0] * 255, colour[1] * 255, colour[2] * 255, light / 4}) {
