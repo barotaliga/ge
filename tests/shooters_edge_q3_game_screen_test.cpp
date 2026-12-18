@@ -33,6 +33,7 @@
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_view.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
+#include "shooters_edge/view/hand.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
 
@@ -794,6 +795,25 @@ TEST(the_games_lens_and_its_zoom_set_ours) {
   CHECK(zoom == 40);
   c.execute("cg_zoomfov 500\n");  // held to the game's widest
   CHECK(zoom == 160);
+}
+
+// The game's own weapon switch and the cheats that move it set ours, in the same units: its
+// forward, left and up are our forward, the right turned round, and up.
+TEST(the_games_own_weapon_settings_are_ours) {
+  ge::console::Console c;
+  ge::console::Cvars& v = c.cvars();
+  shooters_edge::view::ViewSettings held;
+  shooters_edge::view::add_view_cvars(v, held);
+  v.set_layer("game:q3");
+  client::add_q3_config_names(c);
+  c.execute("seta cg_drawGun 0\n");
+  CHECK(!held.draw);
+  c.execute("cg_drawGun 1\n");
+  CHECK(held.draw);
+  c.execute("cg_gunX 3; cg_gunY 4; cg_gunZ 5\n");  // cheats: refused while they are off
+  CHECK(held.gun_units[0] == 0 && held.gun_units[1] == 0 && held.gun_units[2] == 0);
+  c.execute("sv_cheats 1; cg_gunX 3; cg_gunY 4; cg_gunZ 5\n");
+  CHECK(held.gun_units[0] == -4 && held.gun_units[1] == 5 && held.gun_units[2] == 3);
 }
 
 TEST(the_games_weapon_command_takes_one_number_into_the_next_move) {

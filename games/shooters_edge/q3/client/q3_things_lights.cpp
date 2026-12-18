@@ -383,13 +383,11 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
       fig.weapon >= gc::kQ3TeamArenaWeaponCount) {
     return;
   }
-  const ge::classic::Q3FxSwitches on =
-      f.picture != nullptr ? f.picture->q3fx : ge::classic::Q3FxSwitches{};
   const ge::shooter::ViewAxes view =
       ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll});
   const Vec3f at_eye{f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]};
   const view::ViewSettings* gun_set = f.fx->held;  // the player's r_viewmodel_* (null: as made)
-  if (!on.draw_gun || (gun_set != nullptr && !gun_set->draw)) {
+  if (gun_set != nullptr && !gun_set->draw) {
     // The weapon hidden: a bolt starts a little under the eye instead.
     const Vec3f under = at_eye - view.up * kHiddenBoltDrop;
     effects_.muzzle(fig.client, {under.x, under.y, under.z});
@@ -414,10 +412,10 @@ void Q3Things::add_own_weapon(const ThingsFrame& f, const Q3Scene& scene, const 
     for (size_t k = 0; k < 3; ++k)
       sway[k] = float(stride[k] * gun_set->sway + (sway[k] - stride[k]) * gun_set->idle);
   }
-  // Moved where the player moved it: the cheats' cg_gunX/Y/Z, and r_viewmodel_x/y/z (the shift
-  // his own shots start from, with_own_shots).
-  const Vec3f eye = at_eye + view.forward * on.gun_ahead - view.right * on.gun_left + gun_shift_ +
-                    view.up * (on.gun_up + gc::q3_held_drop(f.eye->fov_x) +
+  // Moved where the player moved it: r_viewmodel_x/y/z (the game's cheats cg_gunX/Y/Z spell
+  // them), the shift his own shots start from (with_own_shots).
+  const Vec3f eye = at_eye + gun_shift_ +
+                    view.up * (gc::q3_held_drop(f.eye->fov_x) +
                                gc::kQ3HeldLandShare *
                                    gc::q3_land_dip(fig.land_dip, scene.time_ms - fig.landed_ms));
   const mo::TagPose held =

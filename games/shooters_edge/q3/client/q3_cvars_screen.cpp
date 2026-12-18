@@ -322,19 +322,6 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .help = "Whether the console tells each figure set afresh where it faces.",
           .related = "cg_debugAnim"},
          &on.debug_position);
-  v.bind({.name = "cg_drawGun",
-          .fallback = "1",
-          .flags = con::kArchive,
-          .help = "Whether your own weapon is drawn in front of you; 0 hides it."},
-         &on.draw_gun);
-  const auto gun_offset = [&](const char* name, const char* way, float* field) {
-    v.bind(
-        {.name = name, .fallback = "0", .flags = con::kCheat, .help = way, .related = "cg_drawGun"},
-        field);
-  };
-  gun_offset("cg_gunX", "Moves your own weapon forward, in units (a cheat).", &on.gun_ahead);
-  gun_offset("cg_gunY", "Moves your own weapon to the left, in units (a cheat).", &on.gun_left);
-  gun_offset("cg_gunZ", "Moves your own weapon up, in units (a cheat).", &on.gun_up);
   // Its maps' flames are pictures played in turn, not the fires our own looks grow: the setting
   // is this game's own here, read when a map is loaded.
   v.bind({.name = "r_fire_speed",

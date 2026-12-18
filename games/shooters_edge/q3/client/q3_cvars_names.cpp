@@ -9,6 +9,9 @@
 #include "shooters_edge/q3/client/q3_cvars_internal.hpp"
 #include "shooters_edge/q3/hud/q3_roster.hpp"
 
+#include <string_view>
+#include <tuple>
+
 namespace shooters_edge::client {
 
 using namespace detail::q3_cvars;
@@ -93,6 +96,16 @@ void add_q3_config_names(con::Console& c) {
   spelled(
       "cg_thirdpersonangle", "cam_chase_angle",
       [&v] { v.add_scaled_synonym("cg_thirdpersonangle", "cam_chase_angle", -1, true); }, true);
+  // Its own weapon's switch and the cheats that move it are ours, in the same game units: its
+  // forward, left and up are our r_viewmodel_z, the right turned round, and r_viewmodel_y.
+  spelled("cg_drawGun", "r_viewmodel", [&v] { v.add_synonym("cg_drawGun", "r_viewmodel"); });
+  for (const auto& [theirs, ours, scale] : {std::tuple<std::string_view, std::string_view, double>{
+                                                "cg_gunX", "r_viewmodel_z", 1},
+                                            {"cg_gunY", "r_viewmodel_x", -1},
+                                            {"cg_gunZ", "r_viewmodel_y", 1}})
+    spelled(
+        theirs, ours, [&v, theirs, ours, scale] { v.add_scaled_synonym(theirs, ours, scale, true); },
+        true);
   // The mouse starts at the game's own speed.
   if (v.find("sensitivity") != nullptr)
     v.add({.name = "sensitivity",
