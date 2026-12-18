@@ -25,9 +25,9 @@
 #include "lab/raster.hpp"
 #include "nav_top.hpp"
 #include "shooterbots/knowledge.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/bots/fight_run.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
+#include "shooters_edge/q1/bots/q1_fight_run.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
 
 namespace {

@@ -41,7 +41,7 @@
 #include "shooterbots/temper.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooterbots/view_book.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/labs/chase_read.hpp"
 #include "shooters_edge/profiles/items.hpp"

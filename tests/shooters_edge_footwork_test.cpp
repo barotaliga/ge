@@ -20,7 +20,7 @@
 #include "shooterbots/footwork.hpp"
 #include "shooterbots/keyboard.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 
 namespace sh = ge::shooter;
 

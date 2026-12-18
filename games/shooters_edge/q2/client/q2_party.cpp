@@ -13,9 +13,8 @@
 #include "shooterbots/companion.hpp"
 #include "shooterbots/features.hpp"
 #include "shooterbots/traits.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
-#include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/q2/bots/q2_arsenal.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
@@ -35,7 +34,7 @@ bool build_nav(Q2Party& p, const sv::RulesCommon& s, const sv::MapSpec& map, std
   auto nav = std::make_unique<bots::MapNav>();
   // Quake II's move, its air with no air acceleration (a single-player or co-op game's).
   nav->move = bots::q2_nav_move(0);
-  if (!bots::build_map_nav(s, map, bots::quake_maps(), "info_player_start", *nav, error,
+  if (!bots::build_map_nav(s, map, bots::built_map_book(), "info_player_start", *nav, error,
                            bots::q2_campaign_nav_settings())) {
     error = "Companions can't find their way on " + map.name + ".";
     return false;

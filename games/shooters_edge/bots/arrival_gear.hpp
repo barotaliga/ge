@@ -14,37 +14,25 @@
 // Health is full on arrival. Quake's keys stay behind (its level change takes them); Quake II's
 // carry on, less those an earlier map's locks took, as a single player's do.
 //
-// QUAKE (`q1_take_map_gear`): run on the campaign host's map with the player in it; the pickups
-// are touched by the program's own touch functions (so a mission pack's weapons and ammunition
-// come in by its own rules), the ammunition fields scaled, and the next map entered by the
-// program's own level change (SetChangeParms and the parms), as a real arrival is.
-// QUAKE II: its module's (q2/bots/q2_arrival_gear.hpp), each earlier map started on a scratch
-// server, on the rule and the share here.
+// QUAKE: its module's (q1/bots/q1_arrival_gear.hpp), on the campaign host. QUAKE II: its module's
+// (q2/bots/q2_arrival_gear.hpp), each earlier map started on a scratch server. Both on the rule and
+// the share here.
 //
-// ge:summary Gear on arrival: the earlier maps' pickups and keys taken,
-// ge:summary less the ammo their monsters cost
+// ge:summary Gear on arrival: the rule every game's walk keeps, the kept share and a map's leg
 // ge:keywords arrival-gear realistic-gear starting-gear loadout carried-gear campaign each-map
-// ge:keywords ammo-spent monster-health kept-share earlier-maps spawn-parms q1 q2 mission-pack
+// ge:keywords ammo-spent monster-health kept-share earlier-maps gear_kept_share gear-leg
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_arrival_gear_test.cpp
 #pragma once
 
 #include <span>
 #include <string>
-#include <vector>
-
-#include "shooters_edge/q1/server/campaign.hpp"
 
 namespace shooters_edge::bots {
 
 // The share of what was held spent besides the monsters' cost: the shots that miss.
 constexpr double kGearMargin = 0.2;
 
-// Quake's four ammunition kinds' damage a unit (shells, nails, rockets, cells): a shell's pellets,
-// a nail, a rocket's hit and blast, a cell's bolt.
-inline constexpr double kQ1Damage[4] = {24, 9, 100, 30};
-// Dissolution of Eternity's three more kinds (lava nails, multi rockets, plasma), after the four.
-inline constexpr double kQ1PackDamage[3] = {15, 100, 60};
 // The share of each kind kept: 1 less the monsters' `health` over the damage `have` holds (each
 // kind's count by its `damage` a unit), less `kGearMargin`; 0 at least. With no damage held and
 // monsters to kill, nothing is kept.
@@ -59,13 +47,5 @@ struct GearLeg {
   double kept = 1;            // the share of each kind kept
   std::string after;          // the gear after it (`q1_gear_text`, `q2_gear_text`)
 };
-
-// QUAKE: on the campaign's map now, the player in `slot` takes every pickup the map placed (its
-// program's touch, with him as `other`), then pays for the map's monsters (their health) and the
-// margin out of each ammunition kind. Health is set full. Call it before the level change that
-// carries the gear on.
-GearLeg q1_take_map_gear(server::Campaign& c, int slot);
-// The gear the player in `slot` holds now: his weapons by name, his ammunition, his armour.
-std::string q1_gear_text(const server::Campaign& c, int slot);
 
 }  // namespace shooters_edge::bots

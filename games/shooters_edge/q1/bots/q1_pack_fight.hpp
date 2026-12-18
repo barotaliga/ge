@@ -23,7 +23,7 @@
 #include <string>
 #include <vector>
 
-#include "shooters_edge/bots/fight_run.hpp"
+#include "shooters_edge/q1/bots/q1_fight_run.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
 
 namespace shooters_edge::bots {

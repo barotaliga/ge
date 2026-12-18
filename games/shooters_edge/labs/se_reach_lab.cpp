@@ -55,12 +55,12 @@
 #include "shooterbots/map_nav.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooterbots/nav_field.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
-#include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/nav_top.hpp"
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/q1/bots/q1_maps.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
@@ -234,7 +234,7 @@ void walk_runs(const bt::MapNav& nav, const Probe& pr, const std::string& name,
 }
 
 // --rockets=fly: each rocket trick (a link of `NavKind::rocket`: the maps' tricks people fly,
-// bots/quake_maps.hpp) run up to by an expert fighter's pilot with the launcher in hand, from
+// q1/bots/q1_maps.hpp) run up to by an expert fighter's pilot with the launcher in hand, from
 // the floor's node nearest each point `kGapBack` behind its takeoff, walking in at 180, through an
 // expert's keyboard under `keys`: planned through the link, fired, the speed at the shot, landed
 // on its node, or SHORT (the run after the shot sank 48 under both ends: into a pit). A trick
@@ -1056,7 +1056,7 @@ void run(gl::Lab& lab) {
                     {"map", "item", "at (x y z)", "node off", "why"},
                     {}};
   gl::LabTable tk{
-      "each map's rocket-jump tricks (people's, bots/quake_maps.hpp) as the nav proved "
+      "each map's rocket-jump tricks (people's, q1/bots/q1_maps.hpp) as the nav proved "
       "them: the link's landing, its flight and the way there on foot, s",
       {"map", "#", "people's from", "people's to", "kind", "level", "jumps", "proof",
        "lands (x y z)", "jump s", "on foot s", "grenade jump s"},
@@ -1107,7 +1107,7 @@ void run(gl::Lab& lab) {
   lab.table(gaps);
   if (!tk.rows.empty()) lab.table(tk);
   gl::LabTable gt{
-      "each map's gap tricks (people's speed jumps over a pit, bots/quake_maps.hpp) as the nav "
+      "each map's gap tricks (people's speed jumps over a pit, q1/bots/q1_maps.hpp) as the nav "
       "proved "
       "them: the link's landing and speed, its flight and the way there on foot, s; why none was "
       "kept (the nearest a proof came down to people's landing, across, and where)",
@@ -1126,7 +1126,7 @@ void run(gl::Lab& lab) {
   if (!gt.rows.empty()) lab.table(gt);
   lab.table(mv);
   gl::LabTable st{
-      "each map's scripted routes to key items (bots/quake_maps.hpp) as the move "
+      "each map's scripted routes to key items (q1/bots/q1_maps.hpp) as the move "
       "proved them: from the entry's node to the end's (feet), the time, the mover "
       "crossed",
       {"map", "route", "proof", "from", "to", "s", "mover"},

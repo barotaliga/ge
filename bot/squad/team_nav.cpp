@@ -11,8 +11,7 @@
 #include "shooterbots/floor_trap.hpp"
 #include "shooterbots/knowledge.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -80,7 +79,7 @@ void team_fighter_setup(TeamNav& tn, bt::Fighter& f, const sb::BotView& seen, in
     if (map.rfind("maps/", 0) == 0) map.erase(0, 5);
     if (map.size() > 4 && map.ends_with(".bsp")) map.resize(map.size() - 4);
     tn.goals =
-        bt::map_goals(tn.plan, f.items, map, tn.book != nullptr ? *tn.book : bt::quake_maps());
+        bt::map_goals(tn.plan, f.items, map, tn.book != nullptr ? *tn.book : bt::built_map_book());
     tn.plan_items.clear();
     for (const bt::ItemSpot& it : f.items) tn.plan_items.push_back(it.label);
     tn.plan_made = true;

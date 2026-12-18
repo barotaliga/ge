@@ -15,7 +15,7 @@
 
 #include "shooter/usercmd.hpp"
 #include "shooterbots/keyboard.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/sim/arena.hpp"
 
 namespace sb = ge::shooterbots;

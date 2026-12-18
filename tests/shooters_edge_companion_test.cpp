@@ -20,8 +20,8 @@
 #include "check.hpp"
 #include "golden.hpp"
 #include "shooterbots/idle.hpp"
-#include "shooters_edge/bots/coop_episode.hpp"
-#include "shooters_edge/bots/coop_run.hpp"
+#include "shooters_edge/q1/bots/q1_coop_episode.hpp"
+#include "shooters_edge/q1/bots/q1_coop_run.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
 
 namespace sh = ge::shooter;
@@ -213,7 +213,8 @@ TEST(a_coop_run_replays_to_the_bit_and_matches_its_golden) {
   CHECK_MSG(a.final_digest == b.final_digest, "two coop runs on one seed differ");
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# games/shooters_edge/bots/coop_run.hpp: the leader's tour of the coop hall with an "
+    out << "# games/shooters_edge/q1/bots/q1_coop_run.hpp: the leader's tour of the coop hall with "
+           "an "
            "expert companion, seed 1, 60 s: the last frame's digest "
            "(tests/shooters_edge_companion_test.cpp)\n";
     char line[32];
@@ -263,7 +264,8 @@ TEST(a_coop_episode_replays_to_the_bit_and_matches_its_golden) {
   CHECK_MSG(a.digest == b.digest, "two coop episodes on one seed differ");
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kEpisodeGolden));
-    out << "# games/shooters_edge/bots/coop_episode.hpp: the coop hall with an exit, twice, a "
+    out << "# games/shooters_edge/q1/bots/q1_coop_episode.hpp: the coop hall with an exit, twice, "
+           "a "
            "leader "
            "and an expert companion, seed 1: the run's digest "
            "(tests/shooters_edge_companion_test.cpp)\n";

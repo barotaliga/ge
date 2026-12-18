@@ -18,7 +18,7 @@
 #include "shooter/trace.hpp"
 #include "shooter/world.hpp"
 #include "shooterbots/knowledge.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 
 namespace shooters_edge::labs::se_team {

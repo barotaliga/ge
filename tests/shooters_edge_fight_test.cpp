@@ -22,7 +22,7 @@
 #include "check.hpp"
 #include "core/parallel.hpp"
 #include "golden.hpp"
-#include "shooters_edge/bots/fight_run.hpp"
+#include "shooters_edge/q1/bots/q1_fight_run.hpp"
 
 namespace sh = ge::shooter;
 
@@ -201,7 +201,7 @@ TEST(a_fighters_match_replays_to_the_bit_and_matches_its_golden) {
   CHECK_MSG(a == b, "two fighters' matches on one seed differ");
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# games/shooters_edge/bots/fight_run.hpp: four fighters (expert, novice, expert, "
+    out << "# games/shooters_edge/q1/bots/q1_fight_run.hpp: four fighters (expert, novice, expert, "
            "novice) on the baseline mod, seed 3, 3000 frames: the last frame's digest "
            "(tests/shooters_edge_fight_test.cpp)\n";
     char line[32];

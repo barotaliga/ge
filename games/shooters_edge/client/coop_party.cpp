@@ -5,9 +5,10 @@
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_campaign_view_test.cpp
 #include "shooters_edge/client/coop_party.hpp"
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
 
 #include <array>
-#include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/q1/bots/q1_maps.hpp"
 
 namespace sb = ge::shooterbots;
 

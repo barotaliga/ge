@@ -1,12 +1,12 @@
 // LAB `se-coop`: does a co-op companion play beside a person rather than for him? Our campaign in
-// coop on the coop hall (games/shooters_edge/bots/coop_run.hpp): a scripted leader walks his tour
-// (waits, walks to a shut door and waits by it, walks into the monsters' room and stands there,
-// walks back and waits) and one companion a skill in `--skills` plays beside him. Pictured: the
-// hall from above with both trails, the monsters, where each fell and the button; each companion's
-// distance from the leader against time with the tour's waits shaded and the button, the door and
-// the kills marked; and a ribbon of what each companion was doing (its mode, and while bored its
-// idle act) against the leader's legs. The table: how near it kept, how fast it pressed the button,
-// what it killed, the shots it held for him, the acts it fidgeted through.
+// coop on the coop hall (games/shooters_edge/q1/bots/q1_coop_run.hpp): a scripted leader walks his
+// tour (waits, walks to a shut door and waits by it, walks into the monsters' room and stands
+// there, walks back and waits) and one companion a skill in `--skills` plays beside him. Pictured:
+// the hall from above with both trails, the monsters, where each fell and the button; each
+// companion's distance from the leader against time with the tour's waits shaded and the button,
+// the door and the kills marked; and a ribbon of what each companion was doing (its mode, and while
+// bored its idle act) against the leader's legs. The table: how near it kept, how fast it pressed
+// the button, what it killed, the shots it held for him, the acts it fidgeted through.
 //
 // ge:summary Lab: co-op companions beside a scripted leader: follow chart, trails, mode ribbon
 // ge:keywords lab se-coop coop co-op companion follow defend button bored idle leader tour
@@ -27,7 +27,7 @@
 #include "lab/raster.hpp"
 #include "nav_top.hpp"
 #include "shooterbots/idle.hpp"
-#include "shooters_edge/bots/coop_run.hpp"
+#include "shooters_edge/q1/bots/q1_coop_run.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
 
 namespace {

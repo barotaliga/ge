@@ -22,9 +22,8 @@
 #include "shooterbots/features.hpp"
 #include "shooterbots/map_nav.hpp"
 #include "shooterbots/traits.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
-#include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/q2/bots/q2_arsenal.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -101,7 +100,7 @@ bool enter(OnMap& m, const sv::RulesRunner& r, const sv::MapSpec& map, const Uni
   const sv::RulesCommon& s = *r;
   m.nav = std::make_unique<MapNav>();
   m.nav->move = q2_nav_move(0);
-  if (!build_map_nav(s, map, quake_maps(), "info_player_start", *m.nav, error,
+  if (!build_map_nav(s, map, built_map_book(), "info_player_start", *m.nav, error,
                      q2_campaign_nav_settings()))
     return false;
   MapNav& nav = *m.nav;

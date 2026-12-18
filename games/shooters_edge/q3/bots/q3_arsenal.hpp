@@ -9,7 +9,7 @@
 // ge:test tests/shooters_edge_q3_bots_test.cpp
 #pragma once
 
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 
 namespace shooters_edge::bots {
 

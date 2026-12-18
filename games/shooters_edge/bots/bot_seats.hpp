@@ -43,8 +43,8 @@
 #include "shooterbots/fighter.hpp"
 #include "shooterbots/map_nav.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/bot_module.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::bots {
