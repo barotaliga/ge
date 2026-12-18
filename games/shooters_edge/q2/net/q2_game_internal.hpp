@@ -157,6 +157,7 @@ struct Game {
   // waits on it; `repo_failed` says why the last one did not come.
   ge::shooter::MapRepoHost repo;
   std::string repo_failed;
+  ge::shooter::MapRepoIndex repo_index;  // the maps the repositories offer, for the map list
 };
 
 // The bots' moves for the next frame, one rules step long.

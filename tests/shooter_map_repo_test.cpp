@@ -20,6 +20,7 @@
 #include "net/file_server.hpp"
 #include "shooter/map_pack_slot.hpp"
 #include "shooter/map_repo.hpp"
+#include "shooter/map_repo_index.hpp"
 #include "temp_dir.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/pak.hpp"
@@ -339,4 +340,40 @@ TEST(the_maps_kept_from_repositories_are_trimmed_least_recently_played_first) {
   CHECK(book.size() == 2 && book[0].file == "maps/b.bsp" && book[1].file == "maps/a.pak");
   CHECK(book[1].played == 400);
   ge::test::clear_dir(dir);
+}
+
+TEST(a_repositorys_index_lists_its_maps_and_one_without_adds_none) {
+  size_t passed = 0;
+  CHECK(sh::read_map_repo_index("dm6 The Dark Zone\n\n  # a note\nE1M1\ndm6\nbad/one  \n..x\n",
+                                &passed) == (std::vector<std::string>{"dm6", "e1m1"}));
+  CHECK(passed == 2);
+
+  Served s;
+  if (!open(s)) return;
+  s.files["a/id1/maps/index.txt"] = text("ztndm3\ndm6 # kept here\n");
+  s.files["b/maps/index.txt"] = text("aerowalk\nDM6\n");
+  sh::MapRepoIndex x;
+  double now = 0;
+  sh::map_repo_index_start(x, {repo_at(s, "a"), repo_at(s, "none"), repo_at(s, "b")}, "id1", {},
+                           now);
+  bool over = false;
+  for (int i = 0; i < 400000 && !over; ++i) {
+    now += 0.001;
+    gn::file_server_step(s.server, now);
+    over = sh::map_repo_index_step(x, now);
+  }
+  CHECK(over && x.state == sh::MapRepoState::done);
+  // The third repository's maps lie under `id1` too: its index was not found there.
+  CHECK(x.names == (std::vector<std::string>{"dm6", "ztndm3"}));
+  CHECK_MSG(x.said.size() == 2, std::to_string(x.said.size()) + " lines said");
+
+  // The folder `.`: the indexes at the repositories' tops.
+  sh::map_repo_index_start(x, {repo_at(s, "b")}, ".", {}, now);
+  over = false;
+  for (int i = 0; i < 400000 && !over; ++i) {
+    now += 0.001;
+    gn::file_server_step(s.server, now);
+    over = sh::map_repo_index_step(x, now);
+  }
+  CHECK(x.names == (std::vector<std::string>{"aerowalk", "dm6"}));
 }

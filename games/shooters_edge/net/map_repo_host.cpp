@@ -6,9 +6,12 @@
 // ge:test tests/shooters_edge_qw_map_repo_test.cpp
 #include "shooters_edge/net/map_repo_host.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
+#include <set>
 #include <vector>
 
 namespace shooters_edge::net {
@@ -89,6 +92,29 @@ bool repo_holds(sh::MapRepoHost& repo, const cl::SearchPath& files, const std::s
   if (hold == sh::MapRepoHold::failed) failed = kept;
   if (hold == sh::MapRepoHold::kept) cl::refresh_map_pack(files, file);
   return hold != sh::MapRepoHold::kept;
+}
+
+void step_map_repo_index(sh::MapRepoIndex& index, const sh::MapRepoHost& repo, double now_s) {
+  if (repo.repos.empty()) return;
+  if (index.state == sh::MapRepoState::idle) {
+    sh::map_repo_index_start(index, repo.repos, repo.folder, repo.options.http, now_s);
+  }
+  sh::map_repo_index_step(index, now_s);
+}
+
+std::vector<std::string> with_repo_maps(std::vector<std::string> local,
+                                        const sh::MapRepoIndex& index) {
+  const auto folded = [](std::string s) {
+    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+  };
+  std::set<std::string> have;
+  for (const std::string& m : local) have.insert(folded(m));
+  for (const std::string& m : index.names)
+    if (have.insert(m).second) local.push_back(m);
+  std::sort(local.begin(), local.end(),
+            [&](const std::string& a, const std::string& b) { return folded(a) < folded(b); });
+  return local;
 }
 
 }  // namespace shooters_edge::net
