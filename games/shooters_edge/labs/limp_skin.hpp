@@ -47,7 +47,7 @@ inline LimpSkin limp_skin(const client::Ragdolls& r) {
     int past = 0;
     for (size_t i = 0; i + 2 < tri.size(); i += 3)
       for (size_t e = 0; e < 3; e++) {
-        const uint32_t u = tri[i + e], v = tri[i + (e + 1) % 3];
+        const size_t u = tri[i + e], v = tri[i + (e + 1) % 3];
         if (u > v) continue;  // a shared edge once
         const double rx = rest[u * 3] - rest[v * 3], ry = rest[u * 3 + 1] - rest[v * 3 + 1],
                      rz = rest[u * 3 + 2] - rest[v * 3 + 2];

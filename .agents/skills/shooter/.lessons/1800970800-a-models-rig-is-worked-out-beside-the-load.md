@@ -2,7 +2,7 @@
 title: Anything worked out per model that costs over a few milliseconds runs beside the map's load, and a lab that films it waits for it
 date: 2026-12-18
 scope: games/shooters_edge/client/ragdoll_rigs.cpp, games/shooters_edge/client/world_models_read.cpp, games/shooters_edge/labs
-concepts: [map-load, ragdoll-rig, derive_rig, std-async, model-memo, lab-determinism]
+concepts: [map-load, ragdoll-rig, derive-rig, std-async, model-memo, lab-determinism]
 ---
 
 `derive_rig` costs 70-150 ms a Quake figure at -O2 (e1m2's five figures 0.56 s), against a map
