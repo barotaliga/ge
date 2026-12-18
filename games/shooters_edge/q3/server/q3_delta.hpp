@@ -2,6 +2,8 @@
 // client's command (games/shooters_edge/q3/defs/q3_state.hpp), each as what changed since a record
 // both ends hold.
 //
+// The codec is the kit's (gen3/delta.hpp); this file holds Quake III Arena's tables and records.
+//
 // A RECORD'S FIELDS go by a fixed table (`q3_entity_fields`, `q3_player_fields`), ordered by how
 // often a field changes: a byte says how many of the table's leading fields the delta covers (up
 // to the last one that changed), then one bit a field, set when it changed, and the new value
@@ -35,30 +37,19 @@
 // ge:summary Quake III Arena's deltas: entity, player state and command against a known record
 // ge:keywords q3 delta entity-state player-state usercmd field-table netfield q3_entity_fields
 // ge:keywords q3_player_fields q3_write_entity q3_read_entity q3_write_player q3_read_player
-// ge:keywords q3_write_command q3_read_command keyed small-float snapshot q3_same_bits protocol-68
+// ge:keywords q3_write_command q3_read_command keyed small-float snapshot protocol-68
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_delta_test.cpp
 #pragma once
 
-#include <array>
 #include <cstdint>
-#include <cstring>
 #include <span>
 
 #include "gen3/bits.hpp"
+#include "gen3/delta.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
 
 namespace shooters_edge::net {
-
-// True when two records hold the same bits: how a record read is held to the record written
-// (the wire's fields are whole 32-bit words, and a float is equal only as its bits).
-template <class Record>
-bool q3_same_bits(const Record& a, const Record& b) {
-  std::array<unsigned char, sizeof(Record)> x{}, y{};
-  std::memcpy(x.data(), &a, sizeof(Record));
-  std::memcpy(y.data(), &b, sizeof(Record));
-  return x == y;
-}
 
 using ge::classic::kQ3EntityBits;
 using ge::classic::kQ3EntityNone;
@@ -68,15 +59,8 @@ using ge::classic::Q3Command;
 using ge::classic::Q3EntityState;
 using ge::classic::Q3PlayerState;
 
-// One field of a record's table: its name for a trace, its 32-bit word in the record, and its
-// bits on the wire (0: a float; negative: signed).
-struct Q3Field {
-  const char* name;
-  uint16_t word;
-  int8_t bits;
-};
-std::span<const Q3Field> q3_entity_fields();  // 51: every word but the number
-std::span<const Q3Field> q3_player_fields();  // 48
+std::span<const ge::gen3::Field> q3_entity_fields();  // 51: every word but the number
+std::span<const ge::gen3::Field> q3_player_fields();  // 48
 
 // `to` against `from`, its number first; null `to`: `from` removed. Nothing is written for an
 // entity that did not change unless `force` (then its number and two 0 bits).

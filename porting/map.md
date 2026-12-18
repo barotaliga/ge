@@ -181,6 +181,7 @@ the row when the file moves.
 | `kits/gen3/adaptive.cpp` | `quake3/code/qcommon/huffman.c`; `porting/shooters-edge/q3-wire.md` | Huff_Compress Huff_Decompress Huff_addRef Huff_transmit Huff_Receive |
 | `kits/gen3/bits.cpp` | `quake3/code/qcommon/msg.c`, `huffman.c`; `porting/shooters-edge/q3-wire.md` | MSG_WriteBits MSG_ReadBits MSG_WriteString MSG_ReadBigString msg_hData Huff_offsetTransmit Huff_offsetReceive |
 | `kits/gen3/channel.cpp` | `quake3/code/qcommon/net_chan.c`, `client/cl_net_chan.c`, `server/sv_net_chan.c` | Netchan_Transmit Netchan_TransmitNextFragment Netchan_Process FRAGMENT_SIZE CL_Netchan_Encode SV_Netchan_Encode CL_Netchan_Decode SV_Netchan_Decode |
+| `kits/gen3/delta.cpp` | `quake3/code/qcommon/msg.c` | MSG_WriteDeltaEntity MSG_ReadDeltaEntity MSG_WriteDeltaKey MSG_ReadDeltaKey FLOAT_INT_BITS FLOAT_INT_BIAS |
 | `kits/gen3/oob.cpp` | `quake3/code/qcommon/net_chan.c`, `common.c`, `client/cl_main.c`, `server/sv_main.c`, `sv_client.c` | NET_OutOfBandPrint NET_OutOfBandData SV_ConnectionlessPacket getchallenge challengeResponse connect connectResponse Info_ValueForKey Info_SetValueForKey |
 | `kits/helicopter/heli.cpp` | `game5/engine/game/heli.ts`, `heli-rotor.ts` | stepHeli crashHeli heliDown heliWithin freshHeli thrustMost inducedFlow |
 | `kits/helicopter/heli.hpp` | `game5/engine/game/heli-state.ts`, `heli.ts` | HeliState HeliControls heliQuat discQuat heliPoint heliMass |

@@ -209,11 +209,11 @@ struct Table {
         server.slots[size_t(slot)].frames[size_t(snap.message & (cn::kQ3SnapshotBackup - 1))];
     if (sent.message != snap.message) return;
     seat.snapshots_checked++;
-    bool equal = cn::q3_same_bits(snap.player, sent.player) &&
+    bool equal = ge::gen3::same_bits(snap.player, sent.player) &&
                  snap.entity_count == int32_t(sent.entities.size()) &&
                  snap.area_bytes == sent.area_bytes;
     for (int i = 0; equal && i < snap.entity_count; i++)
-      equal = cn::q3_same_bits(seat.end.stream.entity(snap, i), sent.entities[size_t(i)]);
+      equal = ge::gen3::same_bits(seat.end.stream.entity(snap, i), sent.entities[size_t(i)]);
     if (!equal) seat.snapshots_unequal++;
   }
 

@@ -164,19 +164,19 @@ bool read_demo(std::span<const uint8_t> file, Read& out, std::string& error) {
 }
 
 bool same(const Shot& a, const Shot& b) {
-  if (a.time != b.time || !q3_same_bits(a.player, b.player)) return false;
+  if (a.time != b.time || !ge::gen3::same_bits(a.player, b.player)) return false;
   if (a.entities.size() != b.entities.size()) return false;
   for (size_t i = 0; i < a.entities.size(); i++)
-    if (!q3_same_bits(a.entities[i], b.entities[i])) return false;
+    if (!ge::gen3::same_bits(a.entities[i], b.entities[i])) return false;
   return true;
 }
 
 // `a`'s time and player are `b`'s and each of `a`'s entities is in `b`.
 bool within(const Shot& a, const Shot& b) {
-  if (a.time != b.time || !q3_same_bits(a.player, b.player)) return false;
+  if (a.time != b.time || !ge::gen3::same_bits(a.player, b.player)) return false;
   for (const Q3EntityState& e : a.entities) {
     bool found = false;
-    for (const Q3EntityState& other : b.entities) found = found || q3_same_bits(e, other);
+    for (const Q3EntityState& other : b.entities) found = found || ge::gen3::same_bits(e, other);
     if (!found) return false;
   }
   return true;

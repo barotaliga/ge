@@ -403,12 +403,12 @@ Q3TrialReport run_q3_trial(const Q3TrialOptions& options) {
                   server.slots[size_t(slot)].frames[size_t(snap.message & (kQ3SnapshotBackup - 1))];
               if (sent.message != snap.message || (snap.flags & kQ3SnapNotActive)) break;
               report.snapshots_checked++;
-              bool equal = q3_same_bits(snap.player, sent.player) &&
+              bool equal = ge::gen3::same_bits(snap.player, sent.player) &&
                            snap.entity_count == int32_t(sent.entities.size()) &&
                            snap.area_bytes == sent.area_bytes &&
                            std::memcmp(snap.areas, sent.areas, sent.area_bytes) == 0;
               for (int i = 0; equal && i < snap.entity_count; i++)
-                equal = q3_same_bits(end.stream.entity(snap, i), sent.entities[size_t(i)]);
+                equal = ge::gen3::same_bits(end.stream.entity(snap, i), sent.entities[size_t(i)]);
               if (!equal)
                 fault(report.snapshots_unequal,
                       "client " + std::to_string(c) + "'s snapshot of message " +
