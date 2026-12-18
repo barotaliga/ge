@@ -28,7 +28,7 @@
 #include "server/main.hpp"
 #include "server/process.hpp"
 #include "shooters_edge/net/net_module.hpp"
-#include "shooters_edge/q1/server/rules_manual.hpp"
+#include "shooters_edge/server/rules_manual.hpp"
 
 // The value `+set <name> <value>` (or `+<name> <value>`) gives on the command line, or "".
 std::string plus_value(int argc, char** argv, std::string_view name) {

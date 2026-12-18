@@ -861,7 +861,7 @@ programs' own registrations, never kept by hand, so it cannot fall behind the co
    know them; a word the game takes but does not declare still runs, unlisted. The RULES' own
    settings (`deathmatch`, `coop`, `skill`: the game's rules' cvars, made with each map and set
    through the same hook) join a pass through `ManualInfo::more`: Shooter's Edge makes each
-   game's rules with no map (`q1/server/rules_manual.hpp`) and describes them in the game's layer.
+   game's rules with no map (`server/rules_manual.hpp`) and describes them in the game's layer.
    The SCRIPT'S WORDS join every pass too: each game value (a `$` macro: `add_macro`'s `help`),
    each function an expression calls (the expressions' own, `Console::builtin_func_docs`, and
    the game's, `add_game_func`'s `args` and `help`), each marked `team` when it reads the player's
