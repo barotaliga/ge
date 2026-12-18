@@ -138,7 +138,8 @@ TEST(a_players_cfg_moves_the_element_it_names_and_reset_brings_it_back) {
     return ge::ui::Rect{-1, -1, 0, 0};
   };
   const auto game = boxes();
-  console.execute("seta hud_seed_x 0.2; seta hud_speedo_anchor bottom_right; seta hud_news_show 0");
+  console.execute(
+      "hud_element seed x 0.2; hud_element speedo anchor bottom_right; hud_element news show 0");
   const auto mine = boxes();
   CHECK(at(mine, "seed").x > at(game, "seed").x);
   CHECK(at(mine, "seed").y == at(game, "seed").y);
@@ -173,7 +174,8 @@ TEST(the_speedometer_is_a_dial_until_the_player_asks_for_the_number) {
   };
   CHECK(shown("speedo") && !shown("speed"));
   CHECK(shown("wind") && !shown("compass"));
-  console.execute("set hud_speedo_style number; set hud_compass_show 1; set hud_speedo_max 200");
+  console.execute(
+      "set hud_speedo_style number; hud_element compass show 1; set hud_speedo_max 200");
   CHECK(shown("speed") && !shown("speedo"));
   CHECK(shown("compass"));
   CHECK(h.layout[static_cast<size_t>(h.speedo)].spec.dial.max == 200);

@@ -183,13 +183,16 @@ TEST(a_child_hangs_on_its_parents_point_in_its_units_and_follows_a_player_cvar) 
   CHECK(near(ri.y, rb.y));
   CHECK(near(ri.w, 72));
   con::Console console;
-  add_hud_cvars(console, l);
-  console.execute("hud_icon_x 0; hud_icon_anchor top_right; hud_icon_attach bottom_right");
+  add_hud_console(console, l);
+  console.execute(
+      "hud_element icon x 0; hud_element icon anchor top_right; hud_element icon attach "
+      "bottom_right");
   dl.begin(1280, 720);
   placed = l.draw(dl, f, st);
   CHECK(near(box_of(placed, "icon").right(), rb.right()));
   CHECK(near(box_of(placed, "icon").bottom(), rb.y));
-  console.execute("hud_icon_parent \"\"; hud_icon_anchor top_left");  // stands alone
+  console.execute(
+      "hud_element icon parent \"\"; hud_element icon anchor top_left");  // stands alone
   dl.begin(1280, 720);
   placed = l.draw(dl, f, st);
   CHECK(near(box_of(placed, "icon").x, f.safe.x));

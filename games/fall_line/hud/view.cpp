@@ -269,7 +269,7 @@ void fill_hud(HudLayout& h, const gh::Style& st, const HudSnapshot& s, const Hud
 }
 
 void add_hud_cvars(ge::console::Console& con, HudLayout& h) {
-  gh::add_hud_cvars(con, h.layout);
+  gh::add_hud_console(con, h.layout);
   ge::console::Cvars& cv = con.cvars();
   cv.bind({.name = "hud_speedo_style",
            .fallback = "dial",

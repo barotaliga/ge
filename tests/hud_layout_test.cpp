@@ -1,20 +1,26 @@
 // engine/hud/layout: the HUD as data. Elements stack at their anchors in table order; a hidden
-// one closes its gap; an offset, an anchor or a scale set through the element's cvars moves that
-// element alone; the corners' rule and the `under` rule keep the centre clear; a fade reaches
-// every command an element drew; `seta` archives a place and `hud_reset` puts it back; a
-// mirrored layout swaps left and right but for a fixed-side element, and a flush one sits on the
-// screen's edge.
+// one closes its gap; an offset, an anchor or a scale set by `hud_element` moves that element
+// alone and a value it does not take is refused; the corners' rule and the `under` rule keep the
+// centre clear; a fade reaches every command an element drew; the player's places are saved as
+// `hud_element` lines and come back in a fresh start, a line for another HUD's element is kept,
+// `hud_save` and `hud_load` carry a layout file, and `hud_reset` puts a place back; the older
+// per-element cvars still work while a game binds them; a mirrored layout swaps left and right but
+// for a fixed-side element, and a flush one sits on the screen's edge.
 //
-// ge:summary Tests the HUD layout: stacking, hiding, the hud_ cvars, clearance, fade, hud_reset
-// ge:keywords test hud layout element cvars hud_reset seta archive anchor offset scale alpha
+// ge:summary Tests the HUD layout: stacking, hiding, hud_element, clearance, fade, saves, hud_reset
+// ge:keywords test hud layout element hud_element hud_reset hud_save hud_load archive anchor
+// ge:keywords offset scale alpha save-part kept-lines layout-file cvars seta
 // ge:keywords under-corners stack hide
 // ge:skill ui testing
 #include <cmath>
+#include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "console/words.hpp"
 #include "hud/layout.hpp"
 
 using namespace ge::hud;
@@ -108,12 +114,12 @@ TEST(a_mirrored_layout_swaps_left_and_right_but_keeps_a_fixed_side_and_a_flush_r
   CHECK(near(mb.x, pb.x) && near(mb.y, pb.y));
 }
 
-TEST(a_cvar_moves_only_the_element_it_names) {
+TEST(hud_element_moves_only_the_element_it_names) {
   Three t;
   con::Console console;
-  add_hud_cvars(console, t.l);
+  add_hud_console(console, t.l);
   const auto before = draw(t);
-  console.execute("hud_b_x 0.1; hud_right_anchor bottom_right");
+  console.execute("hud_element b x 0.1; hud_element right anchor bottom_right");
   const auto after = draw(t);
   const Frame f = t.l.frame(1280, 720, Style{});
   CHECK(near(box_of(after, "b").x, box_of(before, "b").x + 0.1f * f.safe.w));
@@ -123,11 +129,38 @@ TEST(a_cvar_moves_only_the_element_it_names) {
     CHECK(near(box_of(after, id).x, box_of(before, id).x));
     CHECK(near(box_of(after, id).y, box_of(before, id).y));
   }
-  console.execute("hud_c_show 0");
+  console.execute("hud_element c show 0");
   CHECK(box_of(draw(t), "c").w == 0);
 }
 
-TEST(an_unknown_anchor_word_keeps_the_games_anchor) {
+TEST(hud_elements_values_read_as_the_values_grammar) {
+  Three t;
+  con::Console console;
+  add_hud_console(console, t.l);
+  std::vector<con::ValueEntry> values;
+  CHECK(con::parse_values(console.commands().at("hud_element").values, values));
+  CHECK(values.size() == 8);
+}
+
+TEST(a_value_hud_element_does_not_take_is_refused_and_the_place_kept) {
+  Three t;
+  con::Console console;
+  add_hud_console(console, t.l);
+  const auto before = draw(t);
+  for (const char* line :
+       {"hud_element a anchor somewhere", "hud_element a x 2", "hud_element a scale big",
+        "hud_element a show 5", "hud_element a parent right", "hud_element a size 2",
+        "hud_element nothing"}) {
+    console.clear_problems();
+    console.execute(line);
+    CHECK(!console.problems().empty());
+  }
+  const auto after = draw(t);
+  CHECK(near(box_of(after, "a").x, box_of(before, "a").x));
+  CHECK(t.l[static_cast<size_t>(t.a)].player == 0);
+}
+
+TEST(an_unknown_anchor_cvar_word_keeps_the_games_anchor) {
   Three t;
   con::Console console;
   add_hud_cvars(console, t.l);
@@ -140,13 +173,13 @@ TEST(an_unknown_anchor_word_keeps_the_games_anchor) {
 TEST(a_scale_sizes_the_element_and_the_whole_hud_scales_every_one) {
   Three t;
   con::Console console;
-  add_hud_cvars(console, t.l);
+  add_hud_console(console, t.l);
   const ui::Rect a0 = box_of(draw(t), "a"), r0 = box_of(draw(t), "right");
-  console.execute("hud_a_scale 2");
+  console.execute("hud_element a scale 2");
   const auto one = draw(t);
   CHECK(near(box_of(one, "a").w, a0.w * 2, 0.5f));
   CHECK(near(box_of(one, "right").w, r0.w));
-  console.execute("hud_a_scale 1; hud_scale 1.5");
+  console.execute("hud_element a scale 1; hud_scale 1.5");
   const auto all = draw(t);
   CHECK(near(box_of(all, "a").w, a0.w * 1.5f, 0.5f));
   CHECK(near(box_of(all, "right").w, r0.w * 1.5f, 0.5f));
@@ -178,8 +211,8 @@ TEST(an_element_stays_under_the_one_it_names) {
   b.value = "STUCK";
   b.caption = "PRESS R";
   con::Console console;
-  add_hud_cvars(console, t.l);
-  console.execute("hud_banner_y -0.5");  // up into the top centre
+  add_hud_console(console, t.l);
+  console.execute("hud_element banner y -0.5");  // up into the top centre
   const auto placed = draw(t);
   CHECK(box_of(placed, "banner").y >= box_of(placed, "mid").bottom());
   t.l.content(t.mid).on = false;
@@ -190,8 +223,8 @@ TEST(an_element_stays_under_the_one_it_names) {
 TEST(an_alpha_fades_every_command_the_element_drew) {
   Three t;
   con::Console console;
-  add_hud_cvars(console, t.l);
-  console.execute("hud_a_alpha 0.5");
+  add_hud_console(console, t.l);
+  console.execute("hud_element a alpha 0.5");
   for (const int i : {t.b, t.c, t.right}) t.l.content(i).on = false;
   const Style st;
   ui::DrawList dl;
@@ -202,37 +235,106 @@ TEST(an_alpha_fades_every_command_the_element_drew) {
     if (c.kind == ui::CmdKind::text) CHECK(c.text.color.a <= 0.5f);
 }
 
-TEST(seta_archives_a_place_and_hud_reset_puts_it_back) {
+TEST(the_players_places_are_saved_as_lines_and_hud_reset_puts_them_back) {
   Three t;
   con::Console console;
-  add_hud_cvars(console, t.l);
-  CHECK(console.save_text().find("hud_a_x") == std::string::npos);
-  console.execute("seta hud_a_x 0.25; seta hud_b_y 0.1");
-  CHECK(console.save_text().find("seta hud_a_x \"0.25\"") != std::string::npos);
-  CHECK(t.l[static_cast<size_t>(t.a)].place.x == 0.25);
-  console.execute("hud_reset a");
+  add_hud_console(console, t.l);
+  CHECK(console.save_text().find("hud_element") == std::string::npos);
+  t.l.set_place(t.c, Prop::x, "0.3");  // the game's own move: never saved
+  console.execute("hud_element a x 0.25; hud_element b y 0.1");
+  const std::string saved = console.save_text();
+  CHECK(saved.find("hud_element a x \"0.25\"") != std::string::npos);
+  CHECK(saved.find("hud_element b y \"0.1\"") != std::string::npos);
+  CHECK(saved.find("hud_element c") == std::string::npos);
+  CHECK(saved.find("hud_a_x") == std::string::npos);
+  console.execute("hud_reset a x");
   CHECK(t.l[static_cast<size_t>(t.a)].place.x == 0);
-  CHECK(console.save_text().find("hud_a_x") == std::string::npos);
-  CHECK(t.l[static_cast<size_t>(t.b)].place.y == 0.1);
+  CHECK(console.save_text().find("hud_element a") == std::string::npos);
   console.execute("hud_reset");
   CHECK(t.l[static_cast<size_t>(t.b)].place.y == 0);
+  CHECK(console.save_text().find("hud_element") == std::string::npos);
   console.clear_problems();
   console.execute("hud_reset nothing");
   CHECK(!console.problems().empty());
+  // The save part is a part a scope may leave out.
+  console.execute("hud_element a x 0.25");
+  CHECK(console.save_text({.parts = [](std::string_view) { return false; }}).find("hud_element") ==
+        std::string::npos);
+}
+
+TEST(a_line_for_another_huds_element_is_kept_and_applied_when_one_has_it) {
+  Three t;
+  con::Console console;
+  add_hud_console(console, t.l);
+  console.clear_problems();
+  console.execute("hud_element compass show 1");
+  CHECK(console.problems().empty());
+  CHECK(console.save_text().find("hud_element compass show \"1\"") != std::string::npos);
+  Layout other;
+  other.add({.id = "compass", .kind = Kind::readout, .show = false});
+  add_hud_console(console, other);
+  CHECK(other[0].place.show);
+  CHECK(other[0].player != 0);
+  CHECK(console.save_text().find("hud_element compass show \"1\"") != std::string::npos);
+  // Both layouts answer the one command.
+  console.execute("hud_element compass x 0.2; hud_element a y 0.1");
+  CHECK(other[0].place.x == 0.2 && t.l[static_cast<size_t>(t.a)].place.y == 0.1);
+}
+
+TEST(hud_save_writes_the_layout_and_hud_load_brings_it_back_over_the_games) {
+  Three t;
+  con::Console console;
+  std::map<std::string, std::string, std::less<>> files;
+  console.set_files(
+      [&files](std::string_view name, std::string& text) {
+        const auto it = files.find(name);
+        if (it == files.end()) return false;
+        text = it->second;
+        return true;
+      },
+      [&files](std::string_view name, std::string_view text) {
+        files[std::string(name)] = std::string(text);
+        return true;
+      });
+  add_hud_console(console, t.l);
+  console.execute("hud_element a x 0.25; hud_element c show 0; hud_save mine");
+  CHECK(files.count("huds/mine.cfg") == 1);
+  console.execute("hud_reset; hud_element b scale 2");
+  console.execute("hud_load mine");
+  CHECK(t.l[static_cast<size_t>(t.a)].place.x == 0.25);
+  CHECK(!t.l[static_cast<size_t>(t.c)].place.show);
+  CHECK(t.l[static_cast<size_t>(t.b)].place.scale == 1);  // the file starts from the game's
+  console.clear_problems();
+  console.execute("hud_load ../away; hud_load missing");
+  CHECK(console.problems().size() == 2);
+}
+
+TEST(the_older_cvars_still_set_and_save_a_place_while_a_game_binds_them) {
+  Three t;
+  con::Console console;
+  add_hud_cvars(console, t.l);
+  console.execute("seta hud_a_x 0.25; hud_element b y 0.1");
+  const std::string saved = console.save_text();
+  CHECK(saved.find("seta hud_a_x \"0.25\"") != std::string::npos);
+  CHECK(saved.find("hud_b_y \"0.1\"") != std::string::npos);
+  CHECK(saved.find("hud_element") == std::string::npos);
+  console.execute("hud_reset");
+  CHECK(t.l[static_cast<size_t>(t.b)].place.y == 0);
+  CHECK(console.save_text().find("hud_b_y") == std::string::npos);
 }
 
 TEST(a_saved_layout_comes_back_the_same_in_a_fresh_start) {
   Three t;
   con::Console console;
-  add_hud_cvars(console, t.l);
+  add_hud_console(console, t.l);
   console.execute(
-      "seta hud_b_x 0.1; seta hud_right_anchor bottom; seta hud_a_scale 1.5; seta hud_c_show 0; "
-      "seta hud_alpha 0.8");
+      "hud_element b x 0.1; hud_element right anchor bottom; hud_element a scale 1.5; "
+      "hud_element c show 0; seta hud_alpha 0.8");
   const auto before = draw(t);
   const std::string saved = console.save_text();
   Three fresh;
   con::Console again;
-  add_hud_cvars(again, fresh.l);
+  add_hud_console(again, fresh.l);
   again.execute(saved);
   const auto after = draw(fresh);
   CHECK(before.size() == after.size());

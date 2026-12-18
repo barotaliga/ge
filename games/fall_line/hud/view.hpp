@@ -13,13 +13,13 @@
 //   bottom left   the SPEEDOMETER, a dial in km/h (`hud_speedo_style number` prints the figure
 //                 instead; on a machine its speed is always printed, captioned with its name),
 //                 with the EDGE bar over it, centred: left edges fill left, right edges right
-//   top centre    a COMPASS strip, hidden unless the player shows it (`hud_compass_show 1`)
+//   top centre    a COMPASS strip, hidden unless the player shows it (`hud_element compass show 1`)
 //   bottom right  the NEWS: a landing's air and load, a wipeout, a tree brushed, onto a run,
 //                 the top of a lift, the hunt's turns
 //
 // The HUD is DATA (engine/hud/layout.hpp): `hud_layout` declares every element above with its
 // place, `fill_hud` writes their content from the snapshot once a frame, and the player moves,
-// resizes, hides and fades any of them through its `hud_<id>_` cvars (`add_hud_cvars`). The ids:
+// resizes, hides and fades any of them with `hud_element <id> ...` (`add_hud_console`). The ids:
 // seed run best_air stars search timer wind compass air lift speed speedo edge height news
 // prompt; and the game's own two, `hud_speedo_style` (dial or number) and `hud_speedo_max`
 // (km/h at the dial's end), bound by this file's `add_hud_cvars`.

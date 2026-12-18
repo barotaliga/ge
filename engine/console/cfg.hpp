@@ -32,13 +32,14 @@
 // later change to the shipped defaults reaches every setting they never touched): each bind they
 // changed or unbound (mode, then key), each alias they made or changed (by name, the temporary
 // ones never), each archived cvar whose value is not its default (by name) and every created
-// user-info key (`setinfo`). `SaveScope{.bind_changes = false, .setting_changes = false}` is the
-// whole snapshot instead: `unbindall`, every bind, every archived cvar. `cfg_reset` deletes
-// config.cfg, so the defaults rule until the next save. Values are quoted; a `$` is written `$$` so
-// it reads back as written. A setting the code archives is written as its name and value (`r_bloom
-// "0.2"`), so a name no game has any more (renamed or taken away) is an unknown line when the file
-// is read and is gone from the next save; what only a `seta` made (a player's own variable) or
-// archived is written with `seta`, which makes it again.
+// user-info key (`setinfo`), then each SAVE PART a subsystem added (`Console::add_save_part`: the
+// HUD's `hud_element` lines), by its name. `SaveScope{.bind_changes = false, .setting_changes =
+// false}` is the whole snapshot instead: `unbindall`, every bind, every archived cvar. `cfg_reset`
+// deletes config.cfg, so the defaults rule until the next save. Values are quoted; a `$` is written
+// `$$` so it reads back as written. A setting the code archives is written as its name and value
+// (`r_bloom "0.2"`), so a name no game has any more (renamed or taken away) is an unknown line when
+// the file is read and is gone from the next save; what only a `seta` made (a player's own
+// variable) or archived is written with `seta`, which makes it again.
 //
 // SAVING ONE PART (`save_text(SaveScope)`): the binds or not, and only the settings of the layers
 // `layers` accepts (console/cvar.hpp § LAYERS), each with the value it has THERE: a definition a

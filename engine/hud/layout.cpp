@@ -1,9 +1,10 @@
 // The HUD as data, defined: the anchors' words, the table, the frame, the stacks and the two
-// clearance rules, each kind's draw, the fade, and the cvars bound into the places.
+// clearance rules, each kind's draw, the fade, and a place's properties set from words and reset.
+// The console's side (hud_element, the cvars, the layout file) is layout_console.cpp's.
 //
-// ge:summary The HUD layout defined: elements placed and drawn, their cvars and hud_reset
-// ge:keywords hud layout draw stack under-corners fade anchor-name anchor-from add_hud_cvars
-// ge:keywords hud_reset cvars bind
+// ge:summary The HUD layout defined: elements placed and drawn, a place set from words and reset
+// ge:keywords hud layout draw stack under-corners fade anchor-name anchor-from set_place
+// ge:keywords reset_place place_text prop
 // ge:skill ui console
 // ge:test tests/hud_layout_test.cpp
 #include "hud/layout.hpp"
@@ -342,162 +343,151 @@ std::vector<Placed> Layout::draw(ui::DrawList& dl, const Frame& f, const Style& 
   return placed;
 }
 
-// What each anchor name means, for an element's anchor and attach.
-constexpr const char* kAnchorValues =
-    "top_left: the top left corner; top: the top edge's middle; top_right: the top right corner; "
-    "left: the left edge's middle; center: the middle; right: the right edge's middle; "
-    "bottom_left: the bottom left corner; bottom: the bottom edge's middle; bottom_right: the "
-    "bottom right corner";
+namespace {
 
-void add_hud_cvars(console::Console& con, Layout& layout) {
-  using console::CvarKind;
-  console::Cvars& cv = con.cvars();
-  const auto text = [](double v) { return core::num::to_string(v); };
-  // Each element's cvars by its id, then the whole HUD's under "": what hud_reset puts back.
-  auto owned = std::make_shared<std::vector<std::pair<std::string, std::string>>>();
-  for (size_t i = 0; i < layout.size(); ++i) {
-    Element& e = layout[i];
-    const std::string p = "hud_" + e.id + "_";
-    const std::string what = e.help.empty() ? e.id : e.help;
-    const std::string names[8] = {p + "show",  p + "anchor", p + "x",      p + "y",
-                                  p + "scale", p + "alpha",  p + "parent", p + "attach"};
-    const bool child = !e.parent.empty();
-    const std::string helps[8] = {
-        "Whether " + what + " is shown.",
-        "Where " + what + " hangs on the screen, or on its parent.",
-        child ? "How far " + what + " sits across from where it hangs, in its parent's units."
-              : "How far " + what +
-                    " sits across from where it hangs, a share of the safe "
-                    "area's width.",
-        child ? "How far " + what + " sits down from where it hangs, in its parent's units."
-              : "How far " + what +
-                    " sits down from where it hangs, a share of the safe "
-                    "area's height.",
-        "The size of " + what + ", times the HUD's.",
-        "How opaque " + what + " is.",
-        "The element " + what + " hangs from, one declared before it.",
-        "The point of " + what + "'s own box set on its parent's anchor point."};
-    const std::string across = child ? "-4096..4096: that many units, positive to the right"
-                                     : "-1..1: that share of the width, positive to the right";
-    const std::string down = child ? "-4096..4096: that many units, positive downwards"
-                                   : "-1..1: that share of the height, positive downwards";
-    const std::string values[8] = {"0: hidden; 1: shown",
-                                   kAnchorValues,
-                                   across,
-                                   down,
-                                   "0.25..4: that many times the HUD's size",
-                                   "0: unseen; 0..1: that opacity; 1: solid",
-                                   "\"\": none, it hangs on the screen; TEXT: that element's id",
-                                   kAnchorValues};
-    const std::string fallbacks[8] = {e.spec.show ? "1" : "0",
-                                      std::string(anchor_name(e.spec.anchor)),
-                                      text(e.spec.x),
-                                      text(e.spec.y),
-                                      text(e.spec.scale),
-                                      text(e.spec.alpha),
-                                      e.parent,
-                                      std::string(anchor_name(e.spec.attach))};
-    // A child's offsets are in its parent's units (picture px), a top-level one's shares.
-    const double reach = child ? 4096 : 1;
-    cv.bind({.name = names[0],
-             .fallback = fallbacks[0],
-             .help = helps[0],
-             .kind = CvarKind::boolean,
-             .values = values[0]},
-            &e.place.show);
-    cv.bind({.name = names[1],
-             .fallback = fallbacks[1],
-             .help = helps[1],
-             .kind = CvarKind::text,
-             .values = values[1]},
-            &e.place.anchor);
-    cv.bind({.name = names[2],
-             .fallback = fallbacks[2],
-             .help = helps[2],
-             .min = -reach,
-             .max = reach,
-             .values = values[2]},
-            &e.place.x);
-    cv.bind({.name = names[3],
-             .fallback = fallbacks[3],
-             .help = helps[3],
-             .min = -reach,
-             .max = reach,
-             .values = values[3]},
-            &e.place.y);
-    cv.bind({.name = names[4],
-             .fallback = fallbacks[4],
-             .help = helps[4],
-             .min = 0.25,
-             .max = 4,
-             .values = values[4]},
-            &e.place.scale);
-    cv.bind({.name = names[5],
-             .fallback = fallbacks[5],
-             .help = helps[5],
-             .min = 0,
-             .max = 1,
-             .values = values[5]},
-            &e.place.alpha);
-    cv.bind({.name = names[6],
-             .fallback = fallbacks[6],
-             .help = helps[6],
-             .kind = CvarKind::text,
-             .values = values[6]},
-            &e.place.parent);
-    cv.bind({.name = names[7],
-             .fallback = fallbacks[7],
-             .help = helps[7],
-             .kind = CvarKind::text,
-             .values = values[7]},
-            &e.place.attach);
-    for (const std::string& n : names) owned->emplace_back(e.id, n);
+constexpr std::array<std::string_view, kProps> kPropNames = {"show",  "anchor", "x",      "y",
+                                                             "scale", "alpha",  "parent", "attach"};
+
+std::string number_words(double v) { return core::num::to_string(v); }
+
+// `value` as a number in [lo, hi], or what is wrong with it.
+std::string read_number(std::string_view value, double lo, double hi, double& out) {
+  double v = 0;
+  if (!console::parse_number(value, v)) return "\"" + std::string(value) + "\" is not a number";
+  if (v < lo || v > hi)
+    return std::string(value) + " is outside " + number_words(lo) + ".." + number_words(hi);
+  out = v;
+  return {};
+}
+
+}  // namespace
+
+std::string_view prop_name(Prop p) { return kPropNames[static_cast<size_t>(p)]; }
+
+std::optional<Prop> prop_from(std::string_view word) {
+  for (size_t i = 0; i < kPropNames.size(); ++i)
+    if (kPropNames[i] == word) return static_cast<Prop>(i);
+  return std::nullopt;
+}
+
+std::string Layout::set_place(int i, Prop p, std::string_view value) {
+  Element& e = elements_[static_cast<size_t>(i)];
+  ElementPlace& pl = e.place;
+  // A child's offsets are in its parent's units (picture px), a top-level one's shares.
+  const double reach = pl.parent.empty() ? 1 : 4096;
+  switch (p) {
+    case Prop::show: {
+      if (value != "0" && value != "1") return "\"" + std::string(value) + "\" is neither 0 nor 1";
+      pl.show = value == "1";
+      return {};
+    }
+    case Prop::anchor:
+    case Prop::attach: {
+      if (!anchor_from(value)) return "\"" + std::string(value) + "\" is none of the nine anchors";
+      (p == Prop::anchor ? pl.anchor : pl.attach) = std::string(value);
+      return {};
+    }
+    case Prop::x:
+      return read_number(value, -reach, reach, pl.x);
+    case Prop::y:
+      return read_number(value, -reach, reach, pl.y);
+    case Prop::scale:
+      return read_number(value, 0.25, 4, pl.scale);
+    case Prop::alpha:
+      return read_number(value, 0, 1, pl.alpha);
+    case Prop::parent: {
+      if (!value.empty() && value != "none") {
+        const int up = find(value);
+        if (up < 0 || up >= i)
+          return "\"" + std::string(value) + "\" is no element declared before " + e.id;
+      }
+      pl.parent = value == "none" ? std::string() : std::string(value);
+      return {};
+    }
   }
-  cv.bind({.name = "hud_scale",
-           .fallback = "1",
-           .help = "The whole HUD's size, times the frame's.",
-           .min = 0.25,
-           .max = 4,
-           .values = "0.25..4: that many times the frame's size (1 the default)",
-           .related = "hud_alpha hud_margin hud_scores_scale"},
-          &layout.scale);
-  cv.bind({.name = "hud_alpha",
-           .fallback = "1",
-           .help = "How opaque the whole HUD is.",
-           .min = 0,
-           .max = 1,
-           .values = "0: unseen; 0..1: that opacity; 1: solid (the default)",
-           .related = "hud_scale hud_style"},
-          &layout.alpha);
-  const std::string margin = text(layout.margin);
-  cv.bind({.name = "hud_margin",
-           .fallback = margin,
-           .help = "The pixels at the reference size between the screen's safe edge and the HUD.",
-           .min = 0,
-           .max = 200,
-           .values = "0..200: that many pixels",
-           .related = "hud_scale"},
-          &layout.margin);
-  for (const char* n : {"hud_scale", "hud_alpha", "hud_margin"}) owned->emplace_back("", n);
-  con.add_command(
-      "hud_reset",
-      "hud_reset [<id>]: Puts one HUD element, or the whole HUD, back in the game's place.",
-      [&layout, owned](console::Console& c, const console::Args& a) {
-        const bool one = a.size() > 1;
-        if (one && layout.find(a[1]) < 0) {
-          c.error("hud_reset: no HUD element \"" + a[1] + "\"",
-                  "type cvarlist hud_ to see the elements' cvars");
-          return;
-        }
-        for (const auto& [id, name] : *owned) {
-          if (one && id != a[1]) continue;
-          console::Cvar* v = c.cvars().find(name);
-          if (v == nullptr) continue;
-          v->flags &= ~uint32_t{console::kArchive};
-          c.cvars().reset(*v, console::Source::code);
-        }
-      });
-  con.set_command_related("hud_reset", "hud_style");
+  return {};
+}
+
+std::string Layout::place_text(int i, Prop p) const {
+  const ElementPlace& pl = elements_[static_cast<size_t>(i)].place;
+  switch (p) {
+    case Prop::show:
+      return pl.show ? "1" : "0";
+    case Prop::anchor:
+      return pl.anchor;
+    case Prop::x:
+      return number_words(pl.x);
+    case Prop::y:
+      return number_words(pl.y);
+    case Prop::scale:
+      return number_words(pl.scale);
+    case Prop::alpha:
+      return number_words(pl.alpha);
+    case Prop::parent:
+      return pl.parent;
+    case Prop::attach:
+      return pl.attach;
+  }
+  return {};
+}
+
+std::string Layout::default_text(int i, Prop p) const {
+  const Element& e = elements_[static_cast<size_t>(i)];
+  switch (p) {
+    case Prop::show:
+      return e.spec.show ? "1" : "0";
+    case Prop::anchor:
+      return std::string(anchor_name(e.spec.anchor));
+    case Prop::x:
+      return number_words(e.spec.x);
+    case Prop::y:
+      return number_words(e.spec.y);
+    case Prop::scale:
+      return number_words(e.spec.scale);
+    case Prop::alpha:
+      return number_words(e.spec.alpha);
+    case Prop::parent:
+      return e.parent;
+    case Prop::attach:
+      return std::string(anchor_name(e.spec.attach));
+  }
+  return {};
+}
+
+void Layout::reset_place(int i) {
+  for (int p = 0; p < kProps; ++p) reset_place(i, static_cast<Prop>(p));
+}
+
+void Layout::reset_place(int i, Prop p) {
+  Element& e = elements_[static_cast<size_t>(i)];
+  ElementPlace& pl = e.place;
+  switch (p) {
+    case Prop::show:
+      pl.show = e.spec.show;
+      break;
+    case Prop::anchor:
+      pl.anchor = std::string(anchor_name(e.spec.anchor));
+      break;
+    case Prop::x:
+      pl.x = e.spec.x;
+      break;
+    case Prop::y:
+      pl.y = e.spec.y;
+      break;
+    case Prop::scale:
+      pl.scale = e.spec.scale;
+      break;
+    case Prop::alpha:
+      pl.alpha = e.spec.alpha;
+      break;
+    case Prop::parent:
+      pl.parent = e.parent;
+      break;
+    case Prop::attach:
+      pl.attach = std::string(anchor_name(e.spec.attach));
+      break;
+  }
+  e.player = static_cast<uint8_t>(e.player & ~(1u << static_cast<unsigned>(p)));
 }
 
 }  // namespace ge::hud

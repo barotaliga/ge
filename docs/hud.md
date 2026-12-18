@@ -54,34 +54,51 @@ numbers of their own from the content: a dial's `number` (its `value` is the fig
 the `heading` a wind meter and a compass turn by, the felt and the weather's winds, and a compass's
 `marks`. The minimap (M10g) will add a pose.
 
-### The layout is cvars
+### The layout is one command
 
-Every element's place is a set of HUD cvars (`hud_` is the HUD's prefix, `docs/console.md`),
-each bound to a field of the element (`console::Cvars::bind`, registered by `add_hud_cvars`). A
-set writes the field directly, so the draw reads its own struct and never asks the console.
+Every element's place is eight properties, set by one command, `hud_element <id> <property>
+<value>` (registered by `add_hud_console`, `engine/hud/layout_console.cpp`). A set writes the
+element's place directly, so the draw reads its own struct and never asks the console.
 
-| Cvar | Meaning |
+| Property | Meaning |
 | --- | --- |
-| `hud_<id>_show` | 0 hides it. |
-| `hud_<id>_anchor` | `top_left` … `bottom_right`: which of the nine points it hangs from. A word that is none of the nine keeps the game's anchor. |
-| `hud_<id>_x`, `hud_<id>_y` | Its offset from that point, as a share of the safe area's width and height (-1..1, y down), so a layout survives a change of resolution or aspect. |
-| `hud_<id>_scale` | Its size, times the HUD's (0.25..4). |
-| `hud_<id>_alpha` | Its opacity (0..1): every command it drew, faded. |
-| `hud_<id>_parent`, `hud_<id>_attach` | The element it hangs from (empty: it stands alone) and which of its points meets the parent's. On a parent, `x` and `y` are in the parent's drawn units, not shares of the safe area (±4096). |
-| `hud_<id>_skin` | Its skin (below; M10e). |
-| `hud_<id>_…` | A game's own settings beside its elements: Fall Line's `hud_speedo_style` (`dial`/`number`) and `hud_speedo_max` (km/h at the dial's end, M10f); `hud_map_span` (metres across) and `hud_map_shape` (`round`/`square`) with M10g. |
-| `hud_scale`, `hud_alpha`, `hud_margin` | The whole HUD: its scale over the frame's, its opacity, and the margin (reference px) from the screen's safe edge. `hud_face` (its type) comes with the skins. |
-| `hud_reset [<id>]` | A command: one element (or the whole HUD) back to the game's place. |
+| `show` | 0 hides it. |
+| `anchor` | `top_left` … `bottom_right`: which of the nine points it hangs from. A word that is none of the nine is refused. |
+| `x`, `y` | Its offset from that point, as a share of the safe area's width and height (-1..1, y down), so a layout survives a change of resolution or aspect. |
+| `scale` | Its size, times the HUD's (0.25..4). |
+| `alpha` | Its opacity (0..1): every command it drew, faded. |
+| `parent`, `attach` | The element it hangs from (empty: it stands alone; one declared before it) and which of its points meets the parent's. On a parent, `x` and `y` are in the parent's drawn units, not shares of the safe area (±4096). |
+
+| Command or cvar | Meaning |
+| --- | --- |
+| `hud_element` | Alone: lists the elements. `hud_element <id>`: prints its place, each property beside the game's where they differ. `hud_element <id> <property>`: prints one. |
+| `hud_reset [<id> [<property>]]` | One property, one element, or the whole HUD back to the game's place. |
+| `hud_save <name>`, `hud_load <name>` | THE HUD LAYOUT FILE: the player's layout alone in `huds/<name>.cfg` (a `hud_reset` line, then the `hud_element` lines), to keep several or to share one. `hud_load` runs it; `exec huds/<name>.cfg` does the same. |
+| `hud_scale`, `hud_alpha`, `hud_margin` | The whole HUD: its scale over the frame's, its opacity, and the margin (reference px) from the screen's safe edge. |
+| `hud_<id>_…` | A game's own settings beside its elements: Fall Line's `hud_speedo_style` (`dial`/`number`) and `hud_speedo_max` (km/h at the dial's end, M10f). |
 | `hud_edit` | 1 opens the edit mode (M10h). |
 
-**Who sets what.** The game's defaults are its element table: they are the cvars' defaults, so
-`reset` and `hud_reset` return to them. A game that wants a different layout for a mode (or a
-shipped variant) runs its own lines with plain `set`, which never reaches the player's config.
-The HUD's cvars carry no archive flag until a player's own `seta` gives one, so `cfg_save` keeps
-exactly what the player set and a later `exec` restores it. `hud_reset` also drops the archive
-flag, so a reset place is not saved. No HUD cvar is a server setting. A competitive server may
-one day want to forbid one (a minimap in a mode that should not have it). That would be a later
-row, using the console's server tier, and it is not planned here.
+**Who sets what.** The game's defaults are its element table, so `hud_reset` returns to them. A
+game that wants a different layout for a mode (or a shipped variant) calls `Layout::set_place`
+from its code, which never reaches the player's config. What the player sets with `hud_element`,
+typed or from a cfg, is THE PLAYER'S LAYOUT: `cfg_save` writes it into the config as
+`hud_element` lines after the settings (a save part, `Console::add_save_part`; a game saving
+one config in parts picks it with `SaveScope::parts`), so a later `exec` restores exactly what
+the player set and nothing the game did. `hud_reset` takes a place out of the player's layout.
+
+**One config for a series.** A line for an element no HUD on the console has (another game's
+compass, read from the series' shared config) is kept as written: it is saved back, and applied
+when a HUD that has the element is registered. A typed one says it was kept; a file's line is
+quiet. Several layouts may share one console (a game's HUD and a second panel): `hud_element`
+reaches every element of that id.
+
+**The older form.** Before the command, each property was a cvar of its own (`hud_<id>_x` and
+so on, `add_hud_cvars`). A game still on it keeps them until it moves to `add_hud_console`; there,
+`hud_element` sets the cvar (archived, as `seta` would) and the config keeps the cvar's line.
+
+No HUD place is a server setting. A competitive server may one day want to forbid one (a minimap
+in a mode that should not have it). That would be a later row, using the console's server tier,
+and it is not planned here.
 
 ### Pictures and parents
 
@@ -256,7 +273,7 @@ game.
 - **`compass`: a strip of headings across the top.** The current heading is centred under a
   notch, ticks hang from the top and the cardinal points are lettered under them. A game can add
   its own marks (an objective, a teammate); a mark off the strip waits at its edge. Fall Line's
-  is hidden until the player shows it (`hud_compass_show 1`).
+  is hidden until the player shows it (`hud_element compass show 1`).
 - **`minimap`**: below.
 
 Drawing these needs four primitives the 2D layer lacks today: **lines** of a width (with round
@@ -309,15 +326,15 @@ labelled with its id:
 - **Resize** it by dragging a corner handle (or pinching on touch, or the shoulder buttons on
   a pad). This writes its scale.
 - **Hide** it, **reset** it, or step through its **skins** from an inspector that shows its
-  cvars as they change.
+  place as it changes.
 - **Live check**: the layout check (`layout_problems`) runs as the player drags. An overlap or
   an element off the screen is outlined in red but not refused. The player owns his own
   layout.
 - **Leave**: Escape (or the pad's back button) keeps the changes, and `hud_edit 0` from the
   console does the same.
 
-Every change is an ordinary cvar set, so the console sees it, `cfg_save` keeps it, and the
-same edit made by typing `hud_map_x 0.1` gives the same pixels. The edit mode is engine code
+Every change is an ordinary `hud_element` line, so the console sees it, `cfg_save` keeps it, and
+the same edit made by typing `hud_element map x 0.1` gives the same pixels. The edit mode is engine code
 over the input layer's pointer, touch and pad events. A game only supplies a stand-in snapshot,
 so that every element is visible while it is being edited.
 
