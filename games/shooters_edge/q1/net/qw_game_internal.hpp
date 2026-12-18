@@ -111,6 +111,7 @@ struct Game {
   // sv_map_repo (genres/shooter/map_repo.hpp): a map the server lacks fetched before the change,
   // which waits on it; `repo_over` (below): whether that change ends the match.
   ge::shooter::MapRepoHost repo;
+  ge::shooter::MapRepoIndex repo_index;  // the maps the repositories offer, for the map list
   // The lobby and the bots (sv_lobby, the server's bot seats; null: neither); without sv_lobby, one
   // long match.
   std::unique_ptr<cl::Room> room;

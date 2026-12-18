@@ -85,12 +85,12 @@ so another community's tools can too.
 
 | Path | Answer |
 | --- | --- |
-| `/v1/servers?mode=&min_clients=&type=` | The status records, sorted by interest |
+| `/v1/servers?mode=&min_clients=&type=` | The status records, sorted by interest; each names the game's own relays broadcasting its match (`relays`: address, stream id, title, viewers, and `watch`, the hub's `/relay/<server>` page when it starts relays). Every string is valid UTF-8: a classic server's byte with the high bit set is written as its letter |
 | `/v1/servers/{address}` | One record; 404 when unknown |
 | `/v1/servers/{address}/events` | Server-sent events: the record and its meta changes as they come |
 | `/v1/streams` | Every live broadcast: node, stream, server, delay, viewers |
 | `/v1/masters`, `/v1/masters/{address}` | The masters and each one's list |
-| `/v1/demos?mode=&map=&player=&team=&tag=&server=&days=&page=&per=` | Demo rows, newest first, 15 a page (`per` up to 500 for a program reading the whole archive), with a total |
+| `/v1/demos?mode=&map=&player=&team=&tag=&server=&days=&page=&per=` | Demo rows, newest first, 15 a page (`per` up to 500 for a program reading the whole archive), with a total; on the first page also the relays' recordings matching the same search (`relay_demos`: relay, name, mode, map, sides, time, `watch` the `/relay-demo` page, `file` the relay's own link), with `relay_total` and `relays_read` |
 | `/v1/demos/{sha256}` | One demo's summary: the header, the final scores, the durations, the game's stats |
 | `/d/{first 3 hex}/{sha256}.{ext}` | The file itself and its summary as JSON; immutable, cached a year |
 
@@ -289,8 +289,12 @@ record (its `source`: the server's address) lays the broadcast on the server's c
 the reader on to the Watch page, which plays it like any other. The node is kept while anyone
 watches through it and stopped after `hub_relay_idle` seconds (120) with no viewer and no ask; one
 that ends, or does not answer within 30 s, is stopped and its reason stays on the server's page
-with a Try again, which is the only ask that starts it again. The pool's turn and page are tested
-with no process at all (`tests/hub_relays_test.cpp`).
+with a Try again, which is the only ask that starts it again. Each start, refusal and stop is one
+line of the hub's log (`Relays::said`), and so is each map fetch begun, in or failed
+(`map_fetch_lines`). The Watch page of a match on a map the packs beside the viewer lack fetches it
+first (MAPS THE HUB LACKS); a map in a folder beside the packs (a fetched one) is handed to the
+viewer as its own content pack after every pack, since the viewer mounts only what the page names.
+The pool's turn and page are tested with no process at all (`tests/hub_relays_test.cpp`).
 
 ANOTHER RELAY'S RECORDINGS (`engine/hub/relay_demos.hpp`). The same relays record the matches they
 carry and list the files over plain HTTP on their stream port. The hub reads each relay named in

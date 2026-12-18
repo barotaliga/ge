@@ -117,8 +117,11 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
                            ("relay-" + std::to_string(port) + ".log"))
                               .string();
   long pid = 0;
+  const std::string from = gn::to_string(ask.relay.at) + " stream " + ask.relay.id;
   if (!r.spawn(argv, log, pid, error)) {
     error = "the relay's TV node did not start: " + error;
+    r.said.push_back("relay for " + gn::to_string(at) + " from " + from +
+                     " did not start: " + error);
     set_failed(r, at, error);
     return nullptr;
   }
@@ -134,9 +137,13 @@ const RelayRun* relays_want(Relays& r, Poller& p, const HubNode& server, int64_t
   if (!poller_pin(p, run.node, now_us)) {
     r.stop(pid);
     error = "the hub lists as many nodes as it may, so it cannot ask the relay's TV node";
+    r.said.push_back("relay for " + gn::to_string(at) + " stopped at once: " + error);
     set_failed(r, at, error);
     return nullptr;
   }
+  r.said.push_back("relay for " + gn::to_string(at) + " started: TV node on port " +
+                   std::to_string(port) + " (pid " + std::to_string(pid) + ") carrying " + from +
+                   ", log " + log);
   r.runs.push_back(run);
   r.stats.started++;
   std::erase_if(r.failed, [&](const auto& f) { return f.first == at; });
@@ -167,6 +174,10 @@ void relays_update(Relays& r, Poller& p, int64_t now_us) {
     }
     r.stop(x.pid);
     poller_unpin(p, x.node);
+    r.said.push_back(
+        "relay for " + gn::to_string(x.server) + " on port " + std::to_string(x.port) +
+        " stopped: " +
+        (why.empty() ? "no viewer for " + std::to_string(r.config.idle_us / 1000000) + " s" : why));
     if (!why.empty()) set_failed(r, x.server, why);
     return true;
   });
@@ -176,6 +187,8 @@ void relays_stop_all(Relays& r, Poller& p) {
   for (const RelayRun& x : r.runs) {
     r.stop(x.pid);
     poller_unpin(p, x.node);
+    r.said.push_back("relay for " + gn::to_string(x.server) + " on port " + std::to_string(x.port) +
+                     " stopped: the hub is ending");
   }
   r.runs.clear();
 }

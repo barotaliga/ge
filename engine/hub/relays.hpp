@@ -25,7 +25,7 @@
 // ge:summary The hub's own relays: a TV node started on another relay's broadcast when asked
 // ge:keywords hub relays relay qtv watch browse foreign-stream tv-node spawn idle stop pool
 // ge:keywords relays_want relays_update relay_answer relay-page hub_relays hub_relay_port
-// ge:keywords hub_relay_idle
+// ge:keywords hub_relay_idle relay-log said
 // ge:skill net
 // ge:test tests/hub_relays_test.cpp
 #pragma once
@@ -85,6 +85,10 @@ struct Relays {
   // The last reason a server's relay could not run (by the server's address), for its page.
   std::vector<std::pair<net::Address, std::string>> failed;
   RelayStats stats;
+  // What happened since the caller last took them, one line each for the hub's log: a TV node
+  // started (the server, the relay, its port and pid), one that could not start, one stopped and
+  // why. The caller prints and clears them.
+  std::vector<std::string> said;
   // The game's arguments for one relay (HubSpec::relay_args), argv[0] not among them.
   std::function<std::vector<std::string>(const RelayAsk&)> args;
   // The process calls: started detached with its output in `log` (true with the pid, false with
