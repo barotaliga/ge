@@ -43,6 +43,7 @@ struct EarNews {
   int32_t taken = -1;  // an item it heard taken this frame (-1 none)
   int32_t heard = 0;   // sounds taken in this frame
   int32_t spawns = 0;  // and of them, players heard spawning (or out of a teleporter)
+  int32_t blows = 0;   // hits from afar taken in as the enemy heard where they came from
 };
 
 // This frame's sounds as the fighter (entity `me`, its ear at `ear`) takes them in at time `t`;

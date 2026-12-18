@@ -639,6 +639,17 @@ void send_frames(QwServer& s) {
           cp::lag_turn_sent(c.lag, kind, seq, c.ch.incoming_sequence, c.last_yaw, c.turn_to.y,
                             nullptr);
       }
+      // The blow he took this frame (client_data.hpp), with his own data as every classic server
+      // sends it: the armour and the health it cost and where it came from (his view's kick and
+      // flash, a bot's turn to it).
+      if (auto& blow = s.game->clients[j].blow; blow.hit) {
+        blow.hit = false;
+        SvcMsg hit;
+        hit.id = svc::damage;
+        hit.ints = {blow.armor, blow.blood};
+        hit.floats = {blow.from.x, blow.from.y, blow.from.z};
+        write_svc(w, hit, ctx_of(c));
+      }
       // His moves through the node: the newest this frame has run, which his prediction starts
       // after (qw_native_ents.hpp); its low 16 bits, widened by the client below its newest sent.
       if (c.native_moves) {

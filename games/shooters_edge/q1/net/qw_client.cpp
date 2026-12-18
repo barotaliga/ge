@@ -318,6 +318,7 @@ void tick_body(QwClientEnd& c, int64_t now_us) {
   c.now = static_cast<double>(now_us) / 1e6;
   c.tick++;
   c.heard.clear();
+  c.hurt.clear();
   gn::transport_pump(*c.transport, now_us);
   uint8_t buf[gn::kMaxDatagram];
   gn::Address from;

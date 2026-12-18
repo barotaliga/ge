@@ -27,6 +27,7 @@ using sb::SoundClass;
 
 constexpr float kSnapMin = 200;     // a guess is put on a spot this near it at the least, units
 constexpr float kSnapSlack = 1.5f;  // and up to this many times the ear's error further
+constexpr float kBlowNear = 160;  // a hit from nearer than this is a blast at its feet: no bearing
 
 float dist(sh::Vec3f a, sh::Vec3f b) {
   const sh::Vec3f d = a - b;
@@ -126,6 +127,37 @@ EarNews fighter_hear(Fighter& f, const ge::shooterbots::BotView& s, int me, sh::
       sb::sense_heard(f.bot.senses, h.ent, me, place, t, f.why);
     }
   }
+  // A BLOW FROM AFAR: a hit whose origin lies past kBlowNear is the enemy heard there (a person
+  // shot from behind turns to it): the one believed nearest it, else any player not of its team.
+  for (const sh::Vec3f& from : f.hurt_from) {
+    if (dist(from, ear) < kBlowNear) continue;
+    int who = -1;
+    float best = 0;
+    for (const sb::Contact& k : f.bot.senses.contacts) {
+      if (k.ent < 1 || k.ent > players || k.ent == me) continue;
+      const bool by_sight =
+          ge::ai::known(k.seen) && (!ge::ai::known(k.heard) || k.seen.at >= k.heard.at);
+      const ge::ai::Memory& mem = by_sight ? k.seen : k.heard;
+      if (!ge::ai::known(mem)) continue;
+      const sh::Vec3f p{static_cast<float>(mem.x), static_cast<float>(mem.y),
+                        static_cast<float>(mem.z)};
+      const float d = dist(p, from);
+      if (who < 0 || d < best) {
+        who = k.ent;
+        best = d;
+      }
+    }
+    for (int e = 1; who < 0 && e <= players; e++) {
+      const sh::ClientSlot& cl = s.sv.clients[static_cast<size_t>(e - 1)];
+      if (e != me && cl.active && !cl.spectator && (f.bot.senses.friends >> (e - 1) & 1u) == 0)
+        who = e;
+    }
+    if (who < 0) continue;
+    news.blows++;
+    f.stats.blows_heard++;
+    sb::sense_heard(f.bot.senses, who, me, from, t, f.why);
+  }
+  f.hurt_from.clear();
   return news;
 }
 

@@ -130,6 +130,13 @@ struct ClientSound {
   sh::Vec3f origin;
 };
 
+// A hit the server told this client of (its damage message): the armour and the health it took,
+// and where the blow came from (the attacker, or the blast that hit).
+struct ClientHurt {
+  int armour = 0, blood = 0;
+  sh::Vec3f from;
+};
+
 struct ClientFrame {
   uint32_t sequence = 0;
   bool valid = false;
@@ -244,6 +251,7 @@ struct QwClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   bool localid_refused = false;  // a wrong id cleared `localid` (the caller clears its setting)
   std::vector<std::string> local_commands;
   std::vector<ClientSound> heard;  // the sounds read this tick (cleared as the tick starts)
+  std::vector<ClientHurt> hurt;    // the hits read this tick (cleared as the tick starts)
   float set_angles[3] = {};        // the server's last turn of the player (setangle), degrees
   // The last turn's kind under the high-lag teleport (shooters_edge/classic/protocol/lag_turn.hpp;
   // -1 without it) and, for a teleport, how far it turned the view (degrees): the commands in

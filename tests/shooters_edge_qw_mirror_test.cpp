@@ -3,7 +3,8 @@
 // halls for a minute with `client_fed`: both teams score, no player is fragged by a teammate, every
 // fighter played on its mirror with its own place predicted, that place within a few units of the
 // server's on average, and the mod never faults. The classic items' boxes are the ones the mirror
-// gives an item off its model's name. A mod's bot drawn as an entity is a player.
+// gives an item off its model's name. A mod's bot drawn as an entity is a player; a hit's origin
+// reaches the fighter.
 //
 // ge:summary Tests: fighters fed only their clients' packets play a 4on4; the mirror's own place
 // ge:keywords test client-mirror client_fed only-what-is-sent item_box prediction mod-bots
@@ -105,6 +106,14 @@ TEST(a_mods_bot_drawn_as_an_entity_is_a_player) {
   c.now = 1.3;
   m.update();
   CHECK(sv.sound_count == 1 && sv.sounds[0].ent == 24);
+  // A hit the server told of: where it came from, for the fighter; gone the tick after.
+  c.heard.clear();
+  c.hurt = {{0, 8, {300, 40, 24}}};
+  m.update();
+  CHECK(m.hurt_from.size() == 1 && m.hurt_from[0].x == 300 && m.hurt_from[0].y == 40);
+  c.hurt.clear();
+  m.update();
+  CHECK(m.hurt_from.empty());
 }
 
 TEST(fighters_fed_only_their_clients_play_a_team_game) {

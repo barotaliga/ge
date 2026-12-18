@@ -105,6 +105,10 @@ void apply(QwClientEnd& c, const SvcMsg& m) {
                            static_cast<float>(m.ints[3]) / 64.f,
                            {m.floats[0], m.floats[1], m.floats[2]}});
       break;
+    case svc::damage:
+      if (m.ints.size() >= 2 && m.floats.size() >= 3)
+        c.hurt.push_back({m.ints[0], m.ints[1], {m.floats[0], m.floats[1], m.floats[2]}});
+      break;
     case svc::centerprint:
       c.centerprints.push_back(m.strings[0]);
       break;

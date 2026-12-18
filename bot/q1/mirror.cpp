@@ -362,6 +362,9 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
       sv.num_edicts = h.ent + 1;
   }
   m.sounds_sent = sv.sound_count;
+  // The hits the server told of: where each blow came from.
+  m.hurt_from.clear();
+  for (const ClientHurt& h : c.hurt) m.hurt_from.push_back(h.from);
 
   m.s.world.entity_count = sv.num_edicts;
   for (int e = 0; e < sv.num_edicts; e++)
