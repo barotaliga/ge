@@ -32,6 +32,8 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   s.map = map.brushes;
   s.tracer = std::make_unique<ge::brush::BrushTracer>(*s.map);
   s.worn_feel = profiles::q2_feel_as(s.cvars.find("sv_physics")->value);
+  s.body = ge::shooter::body_boxes(s.cvars.find("sv_body")->value);
+  if (s.body == &ge::shooter::kQ2Body) s.body = nullptr;  // the game's own
   // The trace's rules go with the collision the match plays, whatever family the map is.
   s.tracer->set_rules(
       ge::classic::q2_collision_of(s.worn_feel != nullptr ? *s.worn_feel : profiles::MoveFeel{})
@@ -551,11 +553,15 @@ float q2_air_accelerate(const Q2Server& s) {
 }
 
 profiles::MoveFeel q2_move_feel(const Q2Server& s) {
-  if (s.worn_feel != nullptr) return *s.worn_feel;  // another game's ground, air and collision
   profiles::MoveFeel f;
-  f.air_accelerate = q2_air_accelerate(s);
-  f.land_pause = s.cvars.find("sv_landjump")->integer() == 0;
-  f.surface_lift = s.cvars.find("sv_waterjump")->integer() == 0;
+  if (s.worn_feel != nullptr) {
+    f = *s.worn_feel;  // another game's ground, air and collision
+  } else {
+    f.air_accelerate = q2_air_accelerate(s);
+    f.land_pause = s.cvars.find("sv_landjump")->integer() == 0;
+    f.surface_lift = s.cvars.find("sv_waterjump")->integer() == 0;
+  }
+  f.body = static_cast<uint8_t>(ge::shooter::body_number(s.body));  // and another game's boxes
   return f;
 }
 

@@ -424,6 +424,15 @@ void add_settings(Q3Server& s) {
                  "map (classic remix).",
          .kind = con::CvarKind::text,
          .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's"});
+  c.add({.name = "sv_body",
+         .fallback = "",
+         .flags = con::kServer,
+         .help = "Whose boxes the players stand, crouch and lie dead in, so they fit through the "
+                 "gaps and under the ceilings that game's players would, from the next map "
+                 "(classic remix).",
+         .kind = con::CvarKind::text,
+         .values = "\"\": the game's own (the default); q1: Quake's, which never crouches; q2: "
+                   "Quake II's"});
 }
 
 // The physics the players take from this map on (`sv_physics`), and the trace's rules that go
@@ -435,6 +444,8 @@ void wear_physics(Q3Server& s) {
   set.worn_speed = worn != nullptr ? static_cast<float>(worn->speed) : 0;
   set.collision = worn != nullptr ? sh::collision_by_number(worn->collision) : nullptr;
   s.tracer->set_rules((set.collision != nullptr ? *set.collision : sh::q3_collision()).trace_rules);
+  set.body = sh::body_boxes(s.cvars.find("sv_body")->value);
+  if (set.body == &sh::kQ3Body) set.body = nullptr;  // the game's own
 }
 
 // THE PLAYERS' INFO: the pairs the host keeps, as the one text the rules read.

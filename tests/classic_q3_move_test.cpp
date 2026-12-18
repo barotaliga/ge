@@ -64,6 +64,7 @@ struct Run {
   Q3Move m{};
   Q3Feel
       feel{};  // the ground, air and water the move runs on: the game's own unless a test sets it
+  const ge::shooter::BodyBoxes* body = nullptr;  // the boxes: the game's own unless a test sets it
   int32_t time;
   int msec = 8;
 
@@ -75,6 +76,7 @@ struct Run {
       m = {};
       m.cmd = c;
       m.feel = feel;
+      m.body = body;
       q3_move(ps, m, world);
     }
   }
@@ -210,6 +212,28 @@ TEST(a_ducked_player_is_lower_and_a_quarter_as_fast) {
   CHECK(t.ps.origin[0] > 1300 && t.ps.origin[0] < 1500);
   t.step(cmd(), 40);
   CHECK(t.ps.move_flags & kQ3MfDucked);
+}
+
+// Another game's body (classic remix's `cr_player_collision`): Quake II's ducks to 4 and is 32
+// across, Quake's never ducks, and the dead lie in the body's dead box.
+TEST(another_games_body_ducks_by_its_own_boxes) {
+  Run q2(q3_flat_world(), {0, 0, kRest});
+  q2.body = &ge::shooter::kQ2Body;
+  q2.step(cmd(127, 0, -127), 50);
+  CHECK(q2.ps.move_flags & kQ3MfDucked);
+  CHECK(q2.m.maxs.z == 4 && q2.m.maxs.x == 16 && q2.m.mins.x == -16);
+  q2.step(cmd(127), 50);
+  CHECK(!(q2.ps.move_flags & kQ3MfDucked) && q2.m.maxs.z == 32);
+  Run q1(q3_flat_world(), {0, 0, kRest});
+  q1.body = &ge::shooter::kQ1Body;
+  q1.step(cmd(127, 0, -127), 50);
+  CHECK(!(q1.ps.move_flags & kQ3MfDucked) && q1.m.maxs.z == 32);
+  q1.ps.move_type = kQ3MoveDead;
+  q1.step(cmd(), 1);
+  CHECK(q1.m.maxs.z == 32);
+  q2.ps.move_type = kQ3MoveDead;
+  q2.step(cmd(), 1);
+  CHECK(q2.m.maxs.z == -8);
 }
 
 TEST(a_slick_floor_barely_grips) {

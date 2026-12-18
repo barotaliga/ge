@@ -533,6 +533,31 @@ TEST(cr_player_names_the_figure_every_player_is_drawn_as) {
   CHECK(cl::worn_news(r, said).find("the players are the game's own") != std::string::npos);
 }
 
+// The players' boxes (M118): `cr_player_collision` names the game whose standing, crouched and
+// dead boxes the rules give every player, as the server line `sv_body` and the server's info.
+TEST(cr_player_collision_names_the_boxes_the_rules_give_the_players) {
+  ge::console::Cvars cvars;
+  cl::RemixSettings s;
+  cl::bind_remix(cvars, &s);
+  cl::RemixState state;
+  state.on = true;
+  CHECK(cl::worn_body(s, state, "q2", false).empty());
+  cvars.set("cr_player_collision", "q3", ge::console::Source::local);
+  CHECK(cl::worn_body(s, state, "q2", false) == "q3");
+  CHECK(cl::worn_body(s, state, "q3", false).empty());  // its own
+  CHECK(cl::worn_body(s, state, "q2", true).empty());   // a mod sizes its own players
+  cl::RemixFiles r;
+  r.state = state;
+  CHECK(cl::remix_dress(r, s, "q2") && r.body == "q3");
+  const std::vector<std::string> lines = cl::worn_lines(r, {});
+  CHECK(std::find(lines.begin(), lines.end(), "set sv_body \"q3\"") != lines.end());
+  const std::vector<std::string> told = cl::remix_info_lines(r);
+  CHECK(std::find(told.begin(), told.end(), "serverinfo cr_player_collision q3") != told.end());
+  const std::pair<std::string, std::string> info[] = {{"cr_enabled", "1"},
+                                                      {"cr_player_collision", "q3"}};
+  CHECK(cl::remix_told(info).collision == "q3");
+}
+
 // `cr_sounds`: each multiplayer sound is heard as the chosen game's by its row, a sound that
 // game does not make is silent, and a name no row knows is heard as it is.
 TEST(cr_sounds_pairs_each_games_multiplayer_sounds) {

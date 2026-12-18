@@ -602,14 +602,14 @@ constexpr const RemixPhysics* remix_physics(std::string_view played, std::string
 #if SE_BUILT_Q2
 using MoveFeel = ge::classic::Q2Feel;
 #if SE_REMIX_Q1_Q2
-inline constexpr MoveFeel kQ1Feel{320, 4, 10, false, 0.7f, 4, 310, false, true, 1};
+inline constexpr MoveFeel kQ1Feel{320, 4, 10, false, 0.7f, 4, 310, false, true, 1, 0};
 #endif
 // Quake III Arena's as Quake II's move takes them (`sv_physics q3`): a run of 320 on the same
 // friction, the air steered at 1 by the whole wish (the body's own rule with no air acceleration
 // set), no landing pause and no fixed lift for a held jump under water; and Quake III Arena's
 // collision set under the body (number 3).
 #if SE_REMIX_Q2_Q3
-inline constexpr MoveFeel kQ3FeelOnQ2{320, 6, 0, false, 0.5f, 1, 350, true, false, 3};
+inline constexpr MoveFeel kQ3FeelOnQ2{320, 6, 0, false, 0.5f, 1, 350, true, false, 3, 0};
 #endif
 
 // The feel Quake II's move takes for `physics` (its `sv_physics`), or null: its own.

@@ -54,6 +54,7 @@
 #include <vector>
 
 #include "console/cvar.hpp"
+#include "shooter/body_boxes.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/profiles/remix.hpp"
@@ -76,6 +77,7 @@ struct RemixSettings {
   std::string items;       // cr_items: "" the played game's; a game's id (q1, q2) that game's
   std::string player;      // cr_player: the same for the players' figure
   std::string physics;     // cr_physics: the same for the players' bodies' physics
+  std::string collision;   // cr_player_collision: the same for the players' boxes
   std::string sounds;      // cr_sounds: the same for the sounds heard
   bool over_mods = false;  // cr_over_mods: the swaps above set over a mod's own too
   std::string monsters;    // cr_monsters: the same for a campaign map's monsters
@@ -90,12 +92,13 @@ struct RemixSettings {
 };
 
 // The parts the remix swaps, as the window compares them: cr_items, cr_player, cr_physics,
-// cr_sounds, cr_over_mods, cr_monsters, cr_menu, cr_crosshair, cr_announcer, cr_awards, cr_bots.
-using RemixParts = std::array<std::string, 11>;
+// cr_sounds, cr_over_mods, cr_monsters, cr_menu, cr_crosshair, cr_announcer, cr_awards, cr_bots,
+// cr_player_collision.
+using RemixParts = std::array<std::string, 12>;
 inline RemixParts remix_parts(const RemixSettings& s) {
-  return {s.items,    s.player, s.physics,   s.sounds,    s.over_mods ? "1" : "0",
-          s.monsters, s.menu,   s.crosshair, s.announcer, s.awards,
-          s.bots};
+  return {s.items,    s.player,   s.physics,   s.sounds,    s.over_mods ? "1" : "0",
+          s.monsters, s.menu,     s.crosshair, s.announcer, s.awards,
+          s.bots,     s.collision};
 }
 
 // A remix setting changed while a map is played waits for the next map: the HUD and the held
@@ -103,9 +106,9 @@ inline RemixParts remix_parts(const RemixSettings& s) {
 // asked for this frame, the change is taken at once.
 inline bool remix_waits(bool map_in_play, bool map_asked) { return map_in_play && !map_asked; }
 
-// `cr_enabled`, `cr_items`, `cr_player`, `cr_physics`, `cr_sounds`, `cr_announcer`, `cr_awards`,
-// `cr_over_mods`, `cr_monsters`, `cr_menu`, `cr_crosshair`, `cr_expansions` and the balance's,
-// writing `out`.
+// `cr_enabled`, `cr_items`, `cr_player`, `cr_player_collision`, `cr_physics`, `cr_sounds`,
+// `cr_announcer`, `cr_awards`, `cr_over_mods`, `cr_monsters`, `cr_menu`, `cr_crosshair`,
+// `cr_expansions` and the balance's, writing `out`.
 void bind_remix(ge::console::Cvars& cvars, RemixSettings* out);
 
 // A classic game the window knows: its content profile id, its install and its edition.
@@ -195,6 +198,9 @@ struct RemixFiles {
   const profiles::RemixFigure* figure = nullptr;
   // How the players move (`cr_physics`): the server lines that set the other game's, or null.
   const profiles::RemixPhysics* physics = nullptr;
+  // The game whose boxes the players stand, crouch and lie dead in (`cr_player_collision`, the
+  // server line `sv_body`): "" while off or the played game's own.
+  std::string_view body;
   // The game every sound is heard as (`cr_sounds`, `heard_game`): "" while off.
   std::string_view heard;
   // The game whose monsters a map is played with (`cr_monsters`, `heard_game`'s rule): "" while
@@ -235,7 +241,7 @@ struct RemixFiles {
     return heard_from_files() ? files : own;
   }
   void undress() {
-    worn = nullptr, looks = nullptr, figure = nullptr, physics = nullptr, heard = {};
+    worn = nullptr, looks = nullptr, figure = nullptr, physics = nullptr, heard = {}, body = {};
     menu = {}, charset = {}, voice = {}, awards = {};
   }
   // True while a base game's campaign needs the engine's own campaign rules: they wear the other
@@ -267,7 +273,8 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
 bool rules_keep_own(const GameContent& content, const RemixFiles& r, const ListenOptions& next);
 
 // The server's lines while `r` wears the other game's things: the worn arsenal's, or the game's
-// `own` with `sv_wear` naming the game worn; then the lines of the physics taken (`cr_physics`).
+// `own` with `sv_wear` naming the game worn; then the lines of the physics taken (`cr_physics`)
+// and `sv_body` naming the boxes (`cr_player_collision`).
 std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::string>& own);
 
 // What the window's match tells everyone who joins (`remix_info_lines`) and whose bots play its
@@ -276,16 +283,17 @@ void tell_remix(ListenOptions& opt, const RemixFiles& r, const BaseGame& base,
                 std::string_view played, const std::string& basedir);
 
 // The window's server lines while `r` is dressed: `opt.arsenal` (`worn_lines`) and, while a mod's
-// own rules play and `cr_over_mods` is on, `opt.over_mod`: the physics taken (`cr_physics`).
+// own rules play and `cr_over_mods` is on, `opt.over_mod`: the physics taken (`cr_physics`) and
+// the boxes (`cr_player_collision`).
 void wear_lines(ListenOptions& opt, const RemixFiles& r, const std::vector<std::string>& own);
 
 // THE SERVER'S REMIX (M18u13c): the cr_ settings are the server's. A match the window hosts tells
 // every client the remix it plays in its server info (`remix_info_lines`: `cr_enabled 1` and each
-// part that names another game: `cr_items`, `cr_player`, `cr_physics`, `cr_sounds`, `cr_monsters`,
-// `cr_announcer`, `cr_awards`);
-// our client, joining it or playing a demo of it, reads them back (`remix_told`) and plays the
-// level as the server does: the other game's files opened, its map, figures and sounds read from
-// them, whatever the player's own cr_ settings say. A server that tells none is played as itself.
+// part that names another game: `cr_items`, `cr_player`, `cr_player_collision`, `cr_physics`,
+// `cr_sounds`, `cr_monsters`, `cr_announcer`, `cr_awards`); our client, joining it or playing a
+// demo of it, reads them back (`remix_told`) and plays the level as the server does: the other
+// game's files opened, its map, figures and sounds read from them, whatever the player's own cr_
+// settings say. A server that tells none is played as itself.
 std::vector<std::string> remix_info_lines(const RemixFiles& r);
 // The remix a server's info tells (`key`, `value` pairs as a demo's state keeps them): off when it
 // names none.
@@ -341,6 +349,11 @@ const profiles::RemixLooks* worn_looks(const RemixSettings& s, const RemixState&
 // the played game's own, or no row for the pair).
 const profiles::RemixFigure* worn_figure(const RemixSettings& s, const RemixState& state,
                                          std::string_view played);
+
+// The game whose boxes the players take while `state` is on: `cr_player_collision`'s id, or ""
+// (off, the played game's own, a mod's own rules, or no such game).
+std::string_view worn_body(const RemixSettings& s, const RemixState& state, std::string_view played,
+                           bool mod_rules);
 
 // The physics the players take while `state` is on: `cr_physics`'s game's, or null (off, the played
 // game's own, or no row for the pair).

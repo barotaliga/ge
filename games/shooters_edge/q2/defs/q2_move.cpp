@@ -416,6 +416,7 @@ struct Move {
   }
 
   void box() {
+    if (pm.body != nullptr && pm.s.type != Q2Type::gib) return worn_box(*pm.body);
     pm.mins = {-16, -16, -24};
     pm.maxs = {16, 16, 32};
     if (pm.s.type == Q2Type::gib) {
@@ -436,6 +437,22 @@ struct Move {
       pm.maxs.z = 32;
       pm.view_height = kSqViewStand;
     }
+  }
+
+  // Another game's boxes (the server's `sv_body`): its width, its crouch where it has one, and
+  // the dead lying in its dead box at the ducked view.
+  void worn_box(const ge::shooter::BodyBoxes& b) {
+    pm.mins = {-b.half, -b.half, b.bottom};
+    pm.maxs = {b.half, b.half, b.stand_top};
+    const bool dead = pm.s.type == Q2Type::dead;
+    if (dead || (b.crouches && pm.cmd.up < 0 && (pm.s.flags & kSqOnGround))) {
+      pm.s.flags |= kSqDucked;
+    } else if (pm.s.flags & kSqDucked) {  // stand up where the standing box fits
+      if (!trace(origin, origin).all_solid) pm.s.flags &= uint16_t(~kSqDucked);
+    }
+    const bool ducked = (pm.s.flags & kSqDucked) != 0;
+    pm.maxs.z = b.top(dead, ducked);
+    pm.view_height = ducked ? kSqViewDucked : kSqViewStand;
   }
 
   // The view's axes for a set of angles.

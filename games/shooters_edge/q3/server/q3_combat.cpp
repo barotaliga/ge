@@ -172,7 +172,7 @@ void lay_out(const Death& d, bool may_burst) {
   gc::Q3EntityState& s = self.s;
   s.loop_sound = s.powerups = 0;
   s.weapon = gc::kQ3WeaponNone;
-  self.r.maxs.z = kCorpseTop;
+  self.r.maxs.z = g.set.body != nullptr ? g.set.body->dead_top : kCorpseTop;
   self.r.contents = gc::kQ3Corpse;
   self.take_damage = true;
 

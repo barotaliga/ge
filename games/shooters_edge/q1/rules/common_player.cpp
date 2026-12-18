@@ -9,6 +9,7 @@
 // ge:test tests/shooters_edge_arena_rules_test.cpp
 #include <cstdint>
 
+#include "shooter/body_boxes.hpp"
 #include "shooter/liquid_harm.hpp"
 #include "shooters_edge/q1/rules/variant.hpp"
 
@@ -191,7 +192,12 @@ void PutClientInServer(A& q) {
   q.set_v(s, q.L.f.velocity, {0, 0, 0});
   q.set_v(s, q.L.f.view_ofs, {0, 0, 22});
   q.setmodel(s, q.s(s_player_mdl));
-  q.setsize(q.self(), {-16, -16, -24}, {16, 16, 32});
+  // The standing box: Quake's, or another game's width (the server's `sv_body`); Quake's move
+  // never crouches, and the dead lie as no solid at all.
+  const ge::shooter::BodyBoxes* body =
+      ge::shooter::body_boxes(q.text(q.cvar_string(q.s(s_sv_body))));
+  const float half = body != nullptr ? body->half : 16;
+  q.setsize(q.self(), {-half, -half, -24}, {half, half, 32});
   q.setorigin(q.self(), q.v(q.self(), q.L.f.origin));
   if (quake_rules(q)) {
     // Quake's: a flash 20 ahead of the spot with its sound after it, and the spot taken.

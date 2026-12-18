@@ -719,6 +719,9 @@ struct Q2Server : RulesCommon {
   // (`worn_feel`, null the game's own), and under Quake's (`&profiles::kQ1Feel`) no harm from a
   // fall. Read as a map starts.
   const profiles::MoveFeel* worn_feel = nullptr;
+  // The boxes the players stand, duck and lie dead in (`sv_body`, classic remix's
+  // `cr_player_collision`, shooter/body_boxes.hpp): null Quake II's own. Read as a map starts.
+  const ge::shooter::BodyBoxes* body = nullptr;
   // Quake's weapons fired whole (classic remix's `cr_items q1`, the `sv_wear q1` the rules wear,
   // q2_quake_arms.hpp): Quake's eight held in place of these rules' own. Read as a map starts.
   SqArsenal worn_arms = SqArsenal::own;

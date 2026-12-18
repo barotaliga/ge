@@ -317,6 +317,7 @@ void run(Turn& t) {
   m.cmd = t.cmd;
   m.feel = g.set.feel;
   m.collision = g.set.collision;
+  m.body = g.set.body;
   m.fixed_msec = t.step;
   m.no_footsteps = (g.set.dm_flags & kQ3DfNoFootsteps) != 0;
   m.trace_mask = ps.move_type == gc::kQ3MoveDead ? gc::kQ3MaskPlayerSolid & ~gc::kQ3Body
