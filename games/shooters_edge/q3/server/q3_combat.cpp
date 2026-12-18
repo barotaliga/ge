@@ -236,6 +236,7 @@ int32_t strike_player(Q3Game& g, Q3Ent& target, Q3Ent& by, const Q3Strike& hit) 
       .no_knockback = (target.flags & kQ3FlNoKnockback) != 0,
       .shielded = (target.flags & kQ3FlGodMode) ||
                   (mate && !own && !g.set.friendly_fire && !wide) || q3_mine_spares(g, target, hit),
+      .worn = g.set.worn_items,
   };
   const gc::Q3Hurt hurt = gc::q3_hurt(c.ps, blow, shield, push_scale);
   // The caller's direction comes back at unit length (scaled once, as the push was), unless the

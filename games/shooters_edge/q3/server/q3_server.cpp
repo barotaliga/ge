@@ -262,6 +262,7 @@ void q3_bind_settings(ge::console::Cvars& cvars, Q3Settings& set) {
 void q3_read_item_settings(const ge::console::Cvars& cvars, Q3Settings& set) {
   const con::Cvar* wear = cvars.find("sv_wear");
   set.wear = wear != nullptr ? q3_wear(wear->value) : nullptr;
+  set.worn_items = set.wear != nullptr ? set.wear->items : nullptr;
   constexpr std::string_view kWord = "disable_";
   set.disabled_items.clear();
   for (const con::Cvar* held : cvars.sorted()) {

@@ -9,10 +9,12 @@
 //
 //   const std::vector<Q3WornSet> sets = q3_read_worn(read);   // every wear the files can draw
 //   const Q3WornArm* arm = q3_worn_arm(sets, scene.wear, fig.weapon);
+//   const Q3WornLook* look = q3_worn_look(sets, scene.wear, item.item);  // an item's place
 //
-// ge:summary Another game's weapons' models (view, held, missile) read and found by the slot
+// ge:summary Another game's weapons' models (view, held, missile) and items' models, read and found
 // ge:keywords q3 remix cr_items sv_wear worn-arms worn-things view-model mdl md2 first-family
-// ge:keywords second-family one-surface q3_read_worn q3_worn_arm q3_read_any_thing
+// ge:keywords second-family one-surface q3_read_worn q3_worn_arm q3_read_any_thing q3_worn_look
+// ge:keywords worn-items item-looks
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #pragma once
@@ -34,16 +36,25 @@ struct Q3WornArm {
   bool has_view = false, has_held = false, has_missile = false;
 };
 
-// One wear's weapons by Quake III Arena's weapon number.
+// An item place's worn look: the model and how far over Quake III Arena's place it stands.
+struct Q3WornLook {
+  Q3Thing thing;
+  int32_t lift = 0;
+  bool has = false;
+};
+
+// One wear's weapons by Quake III Arena's weapon number, and its items' looks by the item table's
+// row (q3/defs/q3_worn_items.hpp).
 struct Q3WornSet {
   const server::Q3Wear* wear = nullptr;
   std::array<Q3WornArm, ge::classic::kQ3WeaponCount> arms{};
+  std::vector<Q3WornLook> items;
 };
 
 // `name` read with its material joined to the read's scene: a third-family model as
-// `q3_read_thing` reads it, one of the first two families as one surface drawn with its first
-// picture. False: no such file, or nothing to draw it with.
-bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out);
+// `q3_read_thing` reads it, one of the first two families as one surface drawn with its picture
+// `skin` (the first when it has fewer). False: no such file, or nothing to draw it with.
+bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out, int skin = 0);
 
 // Every wear this build knows whose models the read's files hold (another game's install is in
 // them while the remix is on), each slot read as far as they go.
@@ -52,5 +63,10 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r);
 // The arm `wear` puts in `weapon`'s slot, as read; null: the slot draws its own.
 const Q3WornArm* q3_worn_arm(const std::vector<Q3WornSet>& sets, const server::Q3Wear* wear,
                              int32_t weapon);
+
+// The look `wear` gives the item of table row `row`, as read; null: the item draws its own. A
+// weapon lying on the map is drawn as its slot's worn weapon.
+const Q3WornLook* q3_worn_look(const std::vector<Q3WornSet>& sets, const server::Q3Wear* wear,
+                               int32_t row);
 
 }  // namespace shooters_edge::client

@@ -682,8 +682,12 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       q.synchronous = std::atoi(q3_info_value(system, "g_synchronousClients").c_str()) != 0;
       if (std::atoi(q3_info_value(system, "pmove_fixed").c_str()) != 0)
         q.predict.fixed_msec = std::atoi(q3_info_value(system, "pmove_msec").c_str());
-      if (const auto* wear = shooters_edge::server::q3_wear(q3_info_value(system, "sv_wear")))
+      q.predict.worn = nullptr;
+      q.predict.worn_items = nullptr;
+      if (const auto* wear = shooters_edge::server::q3_wear(q3_info_value(system, "sv_wear"))) {
         q.predict.worn = &wear->clock;
+        q.predict.worn_items = wear->items;
+      }
       q.predict.no_footsteps =
           (std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "dmflags").c_str()) &
            kNoFootsteps) != 0;

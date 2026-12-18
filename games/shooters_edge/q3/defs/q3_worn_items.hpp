@@ -1,0 +1,168 @@
+// ANOTHER GAME'S ITEMS IN QUAKE III ARENA'S PLACES (classic remix's `cr_items`, the server's
+// `sv_wear`): what each of Quake III Arena's armours, health items, ammunition boxes and power-ups
+// gives and how it looks when the rules wear Quake's or Quake II's things, so the rules, the
+// client's prediction of a pickup and the window all read one table.
+//
+// - **Armour** takes the worn game's own rule (`Q3ArmourRule`). The armour a player wears is kept
+//   by its tier in the player state's `kQ3StatArmourTier` (1 the weakest; 0: Quake III Arena's
+//   own pooled armour, or none), so a blow takes that tier's share and the client can tell what a
+//   pickup would do. Quake's: the yellow (150, 60%) in the combat armour's place and the red (200,
+//   80%) in the heavy armour's; a better armour replaces the worn one outright, and a shard (Quake
+//   has none, so it keeps its own look) adds its 5 at the worn armour's share up to that armour's
+//   value. Quake II's: the combat armour and the body armour in their places and its shard in the
+//   shard's, joined by Quake II's take rule (q2/defs/q2_body.hpp). Neither drains over time.
+// - **Health** and **ammunition**: the worn game's points and rounds for the item in that place
+//   (a box goes to the slot it fills, whatever weapon the slot now holds); `over` lets it pass the
+//   player's most, as the small and mega health do.
+// - **Power-ups** and **weapons** keep their seconds and rounds; only their looks change.
+//
+// A place with no row keeps Quake III Arena's own item. `model` "-" keeps the item's own look.
+//
+// ge:summary Another game's armour, health, ammunition and looks in Quake III Arena's item places
+// ge:keywords q3 remix cr_items sv_wear worn-items armour-tier armour-rule quake-armour
+// ge:keywords quake2-armour health-amount ammo-amount item-looks q3_worn_item
+// ge:skill classic shooter
+// ge:test tests/shooters_edge_q3_worn_items_test.cpp
+#pragma once
+
+#include "shooters_edge/q3/defs/q3_built.hpp"
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+#if defined(SE_BUILT_Q1) && SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_body.hpp"
+#endif
+#if defined(SE_BUILT_Q2) && SE_BUILT_Q2
+#include "shooters_edge/q2/defs/q2_body.hpp"
+#endif
+
+namespace ge::classic {
+
+enum class Q3ArmourRule : uint8_t { quake, quake2 };
+
+// One of Quake III Arena's item places as another game fills it.
+struct Q3WornItem {
+  std::string_view class_name;  // the place: the map entity's class
+  int32_t amount = 0;           // points or rounds (0: the item's own)
+  int32_t tier = -1;            // an armour's tier (0: a shard); -1 not an armour
+  bool over = false;            // health past the player's most
+  std::string_view model = "-";
+  int32_t skin = 0;  // the model's picture
+  int32_t lift = 0;  // how far its origin stands from where Quake III Arena's would, units
+};
+
+struct Q3WornItems {
+  std::string_view id;  // the game whose things these are
+  Q3ArmourRule armour = Q3ArmourRule::quake;
+  std::span<const Q3WornItem> items;
+  int32_t weapon_lift = 0;  // a weapon lying on the map, as a row's `lift`
+};
+
+// The row filling `class_name`'s place, or null (the item's own).
+constexpr const Q3WornItem* q3_worn_item(const Q3WornItems* worn, std::string_view class_name) {
+  if (worn == nullptr) return nullptr;
+  for (const Q3WornItem& it : worn->items)
+    if (it.class_name == class_name) return &it;
+  return nullptr;
+}
+
+// The share of a blow armour of `tier` takes under `worn`'s rule.
+constexpr float q3_worn_armour_share(const Q3WornItems& worn, int32_t tier) {
+  if (tier < 1 || tier > 3) return 0;
+#if defined(SE_BUILT_Q2) && SE_BUILT_Q2
+  if (worn.armour == Q3ArmourRule::quake2) return kQ2Armours[tier].normal;
+#endif
+#if defined(SE_BUILT_Q1) && SE_BUILT_Q1
+  if (worn.armour == Q3ArmourRule::quake) return kQ1Armours[tier].share;
+#endif
+  return 0;
+}
+
+// The armour worn after `it` (an armour row) is picked up over `tier` holding `count`.
+struct Q3WornArmour {
+  int32_t tier = 0, count = 0;
+  bool taken = false;
+};
+constexpr Q3WornArmour q3_worn_armour_take(const Q3WornItems& worn, int32_t tier, int32_t count,
+                                           const Q3WornItem& it) {
+#if defined(SE_BUILT_Q2) && SE_BUILT_Q2
+  if (worn.armour == Q3ArmourRule::quake2) {
+    const Q2Armour now = q2_take_armour(tier, count, it.tier);
+    return {now.tier, now.count, now.taken};
+  }
+#endif
+#if defined(SE_BUILT_Q1) && SE_BUILT_Q1
+  if (worn.armour == Q3ArmourRule::quake) {
+    if (it.tier == 0) {  // a shard: onto the worn armour, green's when none
+      const int32_t at = tier > 0 ? tier : 1;
+      if (count >= kQ1Armours[at].value) return {tier, count, false};
+      const int32_t sum = count + it.amount;
+      return {at, sum < kQ1Armours[at].value ? sum : kQ1Armours[at].value, true};
+    }
+    if (!q1_takes_armour(tier, count, it.tier)) return {tier, count, false};
+    return {it.tier, kQ1Armours[it.tier].value, true};
+  }
+#endif
+  (void)worn, (void)it;
+  return {tier, count, false};
+}
+
+#if defined(SE_BUILT_Q1) && SE_BUILT_Q1
+// Quake's things: its health boxes and ammunition boxes are brush models, its armour one model
+// with a picture a tier; they stand on the floor where Quake III Arena's float 15 over it, and the
+// artifacts 24 over it.
+inline constexpr int32_t kQ3AsQuakeLift = -15, kQ3AsQuakePowerLift = 9;
+inline constexpr Q3WornItem kQ3WornQuakeItems[] = {
+    {"item_armor_shard", 5, 0},
+    {"item_armor_combat", 150, 2, false, "progs/armor.mdl", 1, kQ3AsQuakeLift},
+    {"item_armor_body", 200, 3, false, "progs/armor.mdl", 2, kQ3AsQuakeLift},
+    {"item_health_small", kQ1HealthSmall, -1, false, "maps/b_bh10.bsp", 0, kQ3AsQuakeLift},
+    {"item_health", kQ1HealthPlain, -1, false, "maps/b_bh25.bsp", 0, kQ3AsQuakeLift},
+    {"item_health_large", kQ1HealthPlain, -1, false, "maps/b_bh25.bsp", 0, kQ3AsQuakeLift},
+    {"item_health_mega", kQ1HealthMega, -1, true, "maps/b_bh100.bsp", 0, kQ3AsQuakeLift},
+    // By the slot each box fills: the shotgun's and the super shotgun's shells, the grenade and
+    // rocket launchers' rockets, the lightning gun's cells, the nailguns' nails.
+    {"ammo_bullets", 20, -1, false, "maps/b_shell0.bsp", 0, kQ3AsQuakeLift},
+    {"ammo_shells", 20, -1, false, "maps/b_shell0.bsp", 0, kQ3AsQuakeLift},
+    {"ammo_grenades", 5, -1, false, "maps/b_rock0.bsp", 0, kQ3AsQuakeLift},
+    {"ammo_rockets", 5, -1, false, "maps/b_rock0.bsp", 0, kQ3AsQuakeLift},
+    {"ammo_lightning", 6, -1, false, "maps/b_batt0.bsp", 0, kQ3AsQuakeLift},
+    {"ammo_slugs", 25, -1, false, "maps/b_nail0.bsp", 0, kQ3AsQuakeLift},
+    {"ammo_cells", 25, -1, false, "maps/b_nail0.bsp", 0, kQ3AsQuakeLift},
+    {"item_quad", 0, -1, false, "progs/quaddama.mdl", 0, kQ3AsQuakePowerLift},
+    {"item_enviro", 0, -1, false, "progs/suit.mdl", 0, kQ3AsQuakePowerLift},
+    {"item_invis", 0, -1, false, "progs/invisibl.mdl", 0, kQ3AsQuakePowerLift},
+};
+inline constexpr Q3WornItems kQ3WornQuake{"q1", Q3ArmourRule::quake, kQ3WornQuakeItems,
+                                          kQ3AsQuakeLift};
+#endif
+
+#if defined(SE_BUILT_Q2) && SE_BUILT_Q2
+// Quake II's things stand as Quake III Arena's do, 15 over the floor.
+inline constexpr Q3WornItem kQ3WornQuake2Items[] = {
+    {"item_armor_shard", kQ2ArmourShard, 0, false, "models/items/armor/shard/tris.md2"},
+    {"item_armor_combat", 50, 2, false, "models/items/armor/combat/tris.md2"},
+    {"item_armor_body", 100, 3, false, "models/items/armor/body/tris.md2"},
+    {"item_health_small", kQ2HealthStim, -1, true, "models/items/healing/stimpack/tris.md2"},
+    {"item_health", kQ2HealthMedium, -1, false, "models/items/healing/medium/tris.md2"},
+    {"item_health_large", kQ2HealthLarge, -1, false, "models/items/healing/large/tris.md2"},
+    {"item_health_mega", kQ2HealthMega, -1, true, "models/items/mega_h/tris.md2"},
+    // By the slot each box fills: the machinegun's and the chaingun's bullets, the super
+    // shotgun's shells, the hyperblaster's cells; the BFG keeps the arena's box (its shot costs
+    // one).
+    {"ammo_bullets", kQ2AmmoBullets, -1, false, "models/items/ammo/bullets/medium/tris.md2"},
+    {"ammo_shells", kQ2AmmoShells, -1, false, "models/items/ammo/shells/medium/tris.md2"},
+    {"ammo_grenades", kQ2AmmoGrenades, -1, false, "models/items/ammo/grenades/medium/tris.md2"},
+    {"ammo_rockets", kQ2AmmoRockets, -1, false, "models/items/ammo/rockets/medium/tris.md2"},
+    {"ammo_lightning", kQ2AmmoBullets, -1, false, "models/items/ammo/bullets/medium/tris.md2"},
+    {"ammo_slugs", kQ2AmmoSlugs, -1, false, "models/items/ammo/slugs/medium/tris.md2"},
+    {"ammo_cells", kQ2AmmoCells, -1, false, "models/items/ammo/cells/medium/tris.md2"},
+    {"item_quad", 0, -1, false, "models/items/quaddama/tris.md2"},
+    {"item_enviro", 0, -1, false, "models/items/enviro/tris.md2"},
+};
+inline constexpr Q3WornItems kQ3WornQuake2{"q2", Q3ArmourRule::quake2, kQ3WornQuake2Items, 0};
+#endif
+
+}  // namespace ge::classic

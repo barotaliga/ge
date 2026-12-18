@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -19,6 +20,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/q3/client/q3_model_meshes.hpp"
+#include "shooters_edge/q3/defs/q3_items.hpp"
 
 namespace shooters_edge::client {
 namespace {
@@ -26,12 +28,14 @@ namespace {
 namespace cc = ge::classic::content;
 namespace mo = ge::morph;
 
-// The model's first picture: inside it through the game's palette, or the file it names.
-bool first_picture(const ThingsRead& r, const mo::Model& m, ge::assets::Image& out) {
+// The model's picture `which` (its first when it has fewer): inside it through the game's palette,
+// or the file it names.
+bool picture_of(const ThingsRead& r, const mo::Model& m, int which, ge::assets::Image& out) {
   if (!m.skins.empty()) {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> palette = cc::game_palette(*r.files, store, cc::q1_profile());
-    const mo::Skin& skin = m.skins[0];
+    const mo::Skin& skin =
+        m.skins[which >= 0 && size_t(which) < m.skins.size() ? size_t(which) : 0];
     if (palette.size() < 768 || skin.width <= 0 || skin.height <= 0 ||
         skin.indices.size() < size_t(skin.width) * size_t(skin.height))
       return false;
@@ -47,7 +51,8 @@ bool first_picture(const ThingsRead& r, const mo::Model& m, ge::assets::Image& o
     return true;
   }
   if (m.skin_paths.empty()) return false;
-  std::optional<ge::assets::Image> img = cc::open_picture(*r.files, m.skin_paths[0]);
+  const size_t at = which >= 0 && size_t(which) < m.skin_paths.size() ? size_t(which) : 0;
+  std::optional<ge::assets::Image> img = cc::open_picture(*r.files, m.skin_paths[at]);
   if (!img) return false;
   out = std::move(*img);
   return true;
@@ -55,7 +60,7 @@ bool first_picture(const ThingsRead& r, const mo::Model& m, ge::assets::Image& o
 
 }  // namespace
 
-bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out) {
+bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out, int skin) {
   if (name.empty() || name == "-") return false;
   if (name.ends_with(".md3")) return q3_read_thing(r, name, out);
   std::vector<uint8_t> store;
@@ -66,10 +71,12 @@ bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& ou
   if (!mo::read_model(bytes, name, &m, &why) || m.frames.empty() || m.vertex_count() == 0)
     return false;
   ge::assets::Image picture;
-  if (!first_picture(r, m, picture)) return false;
-  // One surface over the whole model, its material named for the model alone (a material's name
-  // ends at its first dot), lit by each frame's smooth normals packed as the third family's.
-  const std::string material = name.substr(0, name.rfind('.')) + "_skin";
+  if (!picture_of(r, m, skin, picture)) return false;
+  // One surface over the whole model, its material named for the model and its picture alone (a
+  // material's name ends at its first dot), lit by each frame's smooth normals packed as the third
+  // family's.
+  const std::string material =
+      name.substr(0, name.rfind('.')) + "_skin" + (skin > 0 ? std::to_string(skin) : "");
   mo::Surface whole;
   whole.name = "skin";
   whole.materials = {material};
@@ -113,6 +120,28 @@ std::vector<Q3WornSet> q3_read_worn(const ThingsRead& r) {
       arm.has_missile = q3_read_any_thing(r, std::string(row->missile), arm.missile);
       any = any || arm.has_view || arm.has_held || arm.has_missile;
     }
+    if (wear->items != nullptr) {
+      const std::span<const ge::classic::Q3Item> table = ge::classic::q3_items(true);
+      set.items.resize(table.size());
+      for (size_t row = 1; row < table.size(); ++row) {
+        const ge::classic::Q3Item& own = table[row];
+        Q3WornLook& look = set.items[row];
+        // A weapon lies on the map as its slot's worn weapon does.
+        if (own.kind == ge::classic::kQ3ItemWeapon && own.tag > 0 &&
+            own.tag < ge::classic::kQ3WeaponCount && wear->arm[size_t(own.tag)] != nullptr) {
+          look.has =
+              q3_read_any_thing(r, std::string(wear->arm[size_t(own.tag)]->pickup), look.thing);
+          look.lift = wear->items->weapon_lift;
+          any = any || look.has;
+          continue;
+        }
+        const ge::classic::Q3WornItem* it = ge::classic::q3_worn_item(wear->items, own.class_name);
+        if (it == nullptr) continue;
+        look.has = q3_read_any_thing(r, std::string(it->model), look.thing, it->skin);
+        look.lift = it->lift;
+        any = any || look.has;
+      }
+    }
     if (any) sets.push_back(std::move(set));
   }
   return sets;
@@ -125,6 +154,16 @@ const Q3WornArm* q3_worn_arm(const std::vector<Q3WornSet>& sets, const server::Q
     return nullptr;
   for (const Q3WornSet& s : sets)
     if (s.wear == wear) return &s.arms[size_t(weapon)];
+  return nullptr;
+}
+
+const Q3WornLook* q3_worn_look(const std::vector<Q3WornSet>& sets, const server::Q3Wear* wear,
+                               int32_t row) {
+  if (wear == nullptr || row <= 0) return nullptr;
+  for (const Q3WornSet& s : sets)
+    if (s.wear == wear)
+      return size_t(row) < s.items.size() && s.items[size_t(row)].has ? &s.items[size_t(row)]
+                                                                      : nullptr;
   return nullptr;
 }
 
