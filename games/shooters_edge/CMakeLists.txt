@@ -204,6 +204,10 @@ endif()
 set(se_rules_lib)
 if(se_rules_built)
   set(se_rules_lib shooters_edge_rules)
+  # Quake's programs made from those rules (q1/server/q1_programs.cpp) go wherever the rules go, so a
+  # build that leaves Quake's module out but keeps its rules (SE_GAMES_STRICT off) still has them.
+  list(APPEND SHOOTERS_EDGE_SERVER_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/q1/server/q1_programs.cpp)
+  list(REMOVE_DUPLICATES SHOOTERS_EDGE_SERVER_SOURCES)
 endif()
 add_library(shooters_edge_server STATIC ${SHOOTERS_EDGE_SERVER_SOURCES})
 target_link_libraries(shooters_edge_server PUBLIC shooters_edge_sim ${se_rules_lib} ge_save ge_server
