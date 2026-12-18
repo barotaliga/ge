@@ -7,6 +7,8 @@
 #include "shooter/map_repo.hpp"
 
 #include <algorithm>
+#include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <system_error>
@@ -539,7 +541,87 @@ MapRepoHold map_repo_hold(MapRepoHost& h, const std::string& game, const std::st
     return MapRepoHold::failed;
   }
   say(map + " is here. Get it yourself at " + map_repo_page(done));
+  std::vector<MapRepoKept> book = read_map_repo_book(dir);
+  std::erase_if(book, [file](const MapRepoKept& k) { return k.file == *file; });
+  book.push_back({static_cast<int64_t>(std::time(nullptr)), *file});
+  std::string why;
+  std::vector<std::string> removed;
+  if (!write_map_repo_book(dir, book, &why) ||
+      !map_repo_trim(dir, h.keep_bytes, *file, &removed, &why))
+    say("The map repository's book of kept maps could not be written: " + why + ".");
+  for (const std::string& gone : removed)
+    say(gone + " was removed: the maps from repositories are past sv_map_repo_keep.");
   return MapRepoHold::kept;
+}
+
+std::vector<MapRepoKept> read_map_repo_book(const std::string& dir) {
+  std::vector<MapRepoKept> out;
+  std::ifstream in(fs::path(dir) / kMapRepoBook);
+  std::string line;
+  while (std::getline(in, line)) {
+    const size_t space = line.find(' ');
+    if (space == std::string::npos || space == 0 || space + 1 >= line.size()) continue;
+    MapRepoKept k;
+    k.played = std::strtoll(line.substr(0, space).c_str(), nullptr, 10);
+    k.file = line.substr(space + 1);
+    if (!k.file.empty() && k.file.back() == '\r') k.file.pop_back();
+    // Only the files a fetch keeps: under maps/, plain names (the book is never a way out).
+    if (!starts(k.file, "maps/") || k.file.find("..") != std::string::npos ||
+        k.file.find('/', 5) != std::string::npos)
+      continue;
+    out.push_back(std::move(k));
+  }
+  return out;
+}
+
+bool write_map_repo_book(const std::string& dir, const std::vector<MapRepoKept>& book,
+                         std::string* error) {
+  std::string text;
+  for (const MapRepoKept& k : book) text += std::to_string(k.played) + " " + k.file + "\n";
+  return write_file(fs::path(dir) / kMapRepoBook, std::vector<uint8_t>(text.begin(), text.end()),
+                    error);
+}
+
+void map_repo_played(const std::string& dir, const std::string& map, int64_t unix_s) {
+  std::vector<MapRepoKept> book = read_map_repo_book(dir);
+  bool found = false;
+  for (MapRepoKept& k : book) {
+    const std::string stem = fs::path(k.file).stem().string();
+    if (stem == map) {
+      k.played = unix_s;
+      found = true;
+    }
+  }
+  std::string why;
+  if (found) write_map_repo_book(dir, book, &why);
+}
+
+bool map_repo_trim(const std::string& dir, uint64_t keep_bytes, const std::string& spare,
+                   std::vector<std::string>* removed, std::string* error) {
+  std::vector<MapRepoKept> book = read_map_repo_book(dir);
+  std::error_code ec;
+  std::vector<std::pair<MapRepoKept, uint64_t>> held;
+  uint64_t total = 0;
+  for (MapRepoKept& k : book) {
+    const uint64_t size = fs::file_size(fs::path(dir) / k.file, ec);
+    if (ec) continue;  // gone from the disk: drops out of the book
+    total += size;
+    held.emplace_back(std::move(k), size);
+  }
+  std::stable_sort(held.begin(), held.end(),
+                   [](const auto& a, const auto& b) { return a.first.played < b.first.played; });
+  std::vector<MapRepoKept> left;
+  for (auto& [k, size] : held) {
+    if (keep_bytes > 0 && total > keep_bytes && k.file != spare &&
+        fs::remove(fs::path(dir) / k.file, ec)) {
+      total -= size;
+      removed->push_back(k.file);
+      continue;
+    }
+    left.push_back(std::move(k));
+  }
+  if (left.size() == book.size() && removed->empty()) return true;
+  return write_map_repo_book(dir, left, error);
 }
 
 std::string map_repo_told(const MapRepoHost& h, const std::string& game) {

@@ -226,8 +226,13 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
                      d.staged.faces[0] < 0.5f;
   // THE FIGURES' SHADOWS IN THEIR OWN PASS (BspDraw::figure_at): the modern look with the
   // figures' shadows over the lightmaps, in the frame's own view.
-  const bool figures = !equal && world_look(d) == WorldLook::modern && d.staged.detail[3] > 0.5f &&
-                       d.figure_group && d.p_figure_draw != gpu::PipelineSet::kNone;
+  const bool own_ready = !equal && world_look(d) == WorldLook::modern && d.figure_group &&
+                         d.p_figure_draw != gpu::PipelineSet::kNone;
+  const bool figures = own_ready && d.staged.detail[3] > 0.5f;
+  // R_RAYTRACE'S SHADOWS AT HALF RESOLUTION (BspDraw::rays): over the same points, before the
+  // faces.
+  const bool rays = own_ready && d.rays_now;
+  const bool own = figures || rays;
   const auto draw_pass = [&](std::string_view name, int phase) {
     wgpu::RenderPassColorAttachment colours[3]{};
     colours[0].view = targets.hdr_view;
@@ -242,7 +247,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     unread_targets(d, colours);
     wgpu::RenderPassDepthStencilAttachment depth{};
     depth.view = targets.depth_view;
-    depth.depthLoadOp = equal || figures ? wgpu::LoadOp::Load : load;
+    depth.depthLoadOp = equal || own ? wgpu::LoadOp::Load : load;
     depth.depthStoreOp = wgpu::StoreOp::Store;
     depth.depthClearValue = 0.0f;
     wgpu::RenderPassDescriptor desc{};
@@ -250,9 +255,9 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     desc.colorAttachments = colours;
     desc.depthStencilAttachment = &depth;
     wgpu::RenderPassEncoder pass = rec.render(encoder, desc, name);
-    pass.SetPipeline(pipelines.render(equal     ? d.p_soft_equal
-                                      : figures ? d.p_figure_draw
-                                                : d.p_draw[size_t(world_look(d))]));
+    pass.SetPipeline(pipelines.render(equal ? d.p_soft_equal
+                                      : own ? d.p_figure_draw
+                                            : d.p_draw[size_t(world_look(d))]));
     pass.SetBindGroup(0, frame.ground);
     pass.SetBindGroup(1, d.trace.group);
     pass.SetBindGroup(2, d.group);
@@ -323,7 +328,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     pass.End();
     encode_runs(d, pipelines, rec, encoder);
   }
-  if (figures) {
+  if (own) {
     // The faces' depth and points a cull phase at a time (the late phase's pyramid built from the
     // early one's depth, as the faces' own passes would build it), the figures' light over them,
     // then the faces of both phases over that depth.
@@ -384,15 +389,45 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     wgpu::RenderPassDescriptor desc{};
     desc.colorAttachmentCount = 1;
     desc.colorAttachments = &hidden;
+    // With the rays alone the figures' light is cleared (none hidden): the faces read it all the
+    // same.
     wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.figures");
-    pass.SetPipeline(pipelines.render(d.p_figures));
-    pass.SetBindGroup(0, frame.ground);
-    pass.SetBindGroup(1, d.trace.group);
-    pass.SetBindGroup(2, d.figure_group);
-    if (d.pages) pass.SetBindGroup(3, d.pages->group());
-    pass.Draw(3);
-    ++rec.current().draws;
+    if (figures) {
+      pass.SetPipeline(pipelines.render(d.p_figures));
+      pass.SetBindGroup(0, frame.ground);
+      pass.SetBindGroup(1, d.trace.group);
+      pass.SetBindGroup(2, d.figure_group);
+      if (d.pages) pass.SetBindGroup(3, d.pages->group());
+      pass.Draw(3);
+      ++rec.current().draws;
+    }
     pass.End();
+    if (rays) {
+      wgpu::RenderPassColorAttachment out{};
+      out.view = d.rays_out_view;
+      out.loadOp = wgpu::LoadOp::Clear;
+      out.storeOp = wgpu::StoreOp::Store;
+      out.clearValue = {0, 0, 0, 0};
+      wgpu::RenderPassDescriptor rd{};
+      rd.colorAttachmentCount = 1;
+      rd.colorAttachments = &out;
+      wgpu::RenderPassEncoder rp = rec.render(encoder, rd, "bsp.rays");
+      rp.SetPipeline(pipelines.render(d.p_rays));
+      rp.SetBindGroup(0, frame.ground);
+      rp.SetBindGroup(1, d.trace.group);
+      rp.SetBindGroup(2, d.rays_group);
+      if (d.pages) rp.SetBindGroup(3, d.pages->group());
+      rp.Draw(3);
+      ++rec.current().draws;
+      rp.End();
+      // Next frame's history: the faces below read `rays_out`, never the copy.
+      wgpu::TexelCopyTextureInfo from{};
+      from.texture = d.rays_out;
+      wgpu::TexelCopyTextureInfo to{};
+      to.texture = d.rays_history;
+      const wgpu::Extent3D size{d.rays_out.GetWidth(), d.rays_out.GetHeight(), 1};
+      encoder.CopyTextureToTexture(&from, &to, &size);
+    }
     draw_pass("bsp", 0);
     if (culled && !one_phase) draw_pass("bsp.late", 1);
   } else if (culled && !one_phase) {

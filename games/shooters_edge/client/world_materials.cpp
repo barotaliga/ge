@@ -221,6 +221,8 @@ ba::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on) {
 
 const std::vector<br::MapPicture>& materials_pictures(const MaterialsRead& r) { return r.pictures; }
 
+const br::MaterialBook& materials_book(const MaterialsRead& r) { return r.set.book; }
+
 void materials_area_fogs(MaterialsRead& r, bool on) { r.area_fogs = on; }
 
 std::span<const ge::render::FogVolume> materials_brush_fogs(const WorldMaterials& w) {

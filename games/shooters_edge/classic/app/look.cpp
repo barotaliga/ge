@@ -342,6 +342,7 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
                     : picture.raytrace > 0.5 ? 1
                                              : 0;
     base.raytrace_rays = std::clamp(int(picture.raytrace_rays), 1, 8);
+    base.raytrace_half = picture.raytrace_half > 0.5;
   }
   return base;
 }

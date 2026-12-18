@@ -216,7 +216,9 @@ struct ServerConfig {
   // game folder, then each repository), so ours fetch a map they lack from there themselves.
   // sv_map_repo_folder: the folder inside each repository the maps lie under, in place of the
   // game folder's name ("": that name).
+  // sv_map_repo_keep: the room in bytes the fetched maps may take (0: no cap).
   std::string map_repo, map_repo_folder, map_repo_told;
+  uint64_t map_repo_keep = 0;
   // The server's own web files (engine/server/web_files.hpp, sv_http_*): their settings, and once
   // they are served the address told (`*dlserver` when sv_download_server is not set; `{server}`
   // for the host the client joined) and their certificate's digest (`*dlpin`, "": none).

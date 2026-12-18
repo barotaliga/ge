@@ -254,6 +254,9 @@ struct Options {
   // light's disc, so a big source's edge is soft.
   int raytrace = 0;
   int raytrace_rays = 2;
+  // The moving lights' traced shadows at half the screen's size, smoothed over the frames
+  // (BspDraw::rays), or traced where each pixel is shaded (false).
+  bool raytrace_half = true;
   // LIGHT ACROSS WATER (render/wgsl/through_water.wgsl; the lit looks): the pools whose surface
   // bends the real-time lights' paths, kShadowPools at most: a light over one lights its floor
   // along the bent path (the figures' shadows there where the bent rays put them, wobbling with the
@@ -571,6 +574,9 @@ struct GpuBsp {
   // z0, x1, z1) and its level, extinction and ripples' slope (render/wgsl/through_water.wgsl).
   float pool_info[4];
   float pools[kShadowPools * 2][4];
+  // r_raytrace's shadows at half resolution (BspDraw::rays): each slot's history kept (1) or not
+  // (three a row, xyz), [0][3] the slots filled, [1][3] 1 when "bsp.rays" ran this frame.
+  float rays_keep[2][4];
 };
 
 struct BspDraw;
@@ -628,6 +634,11 @@ inline constexpr wgpu::TextureFormat kFaceIdFormat = wgpu::TextureFormat::R32Flo
 // the figures hide there.
 inline constexpr wgpu::TextureFormat kFigureAtFormat = wgpu::TextureFormat::RGBA32Float;
 inline constexpr wgpu::TextureFormat kFigureHiddenFormat = wgpu::TextureFormat::R32Float;
+// "bsp.rays" (BspDraw::rays): a texel for each 2 x 2 of the screen, two floats of three shares, the
+// view depth, 1 for a face (bsp.wgsl's rays_pack).
+inline constexpr wgpu::TextureFormat kRaysFormat = wgpu::TextureFormat::RGBA32Float;
+// The traced moving lights whose shadows the half-resolution pass holds (bsp.wgsl's kRaySlots).
+inline constexpr int kRaySlots = 6;
 // Each pixel's face number and where its face's run on the row starts (bsp_runs.wgsl).
 inline constexpr wgpu::TextureFormat kFaceRunFormat = wgpu::TextureFormat::RG32Float;
 std::array<uint32_t, 2> soft_face_mips(BspDraw& d, const render::FrameView& view, const Options& o,
@@ -712,6 +723,21 @@ struct BspDraw {
   wgpu::BindGroup figure_group;
   uint32_t p_figure_at = gpu::PipelineSet::kNone, p_figures = gpu::PipelineSet::kNone,
            p_figure_draw = gpu::PipelineSet::kNone;
+  // R_RAYTRACE'S SHADOWS AT HALF RESOLUTION (bsp.wgsl's fs_rays, rays_read): with r_raytrace on
+  // and a moving light to trace, the figures' own pass runs (its points in `figure_at`), then
+  // "bsp.rays" (`p_rays` through `rays_group`) traces the first kRaySlots such lights' shadows
+  // once for each 2 x 2 of the screen into `rays_out`, blended with `rays_history` (last frame's,
+  // copied after the pass), and the faces read it (the world's group, binding 25). `rays_at` are
+  // the slots' lights' places this frame, `rays_were` how many, `rays_ran` whether the pass ran:
+  // a slot keeps its history only when it holds the same light where it stood (prepare_bsp).
+  wgpu::Texture rays_out, rays_history;
+  wgpu::TextureView rays_out_view, rays_history_view;
+  wgpu::BindGroup rays_group;
+  uint32_t p_rays = gpu::PipelineSet::kNone;
+  std::array<std::array<float, 3>, kRaySlots> rays_at{};
+  int rays_were = 0;
+  bool rays_ran = false;
+  bool rays_now = false;  // "bsp.rays" runs this frame (prepare_bsp)
   // The software look's see-through faces in the layers they are blended in, the farthest first
   // (bsp_draw.cpp's over_layers, each frame): runs of `indices` (first, count).
   std::vector<std::vector<std::array<uint32_t, 2>>> over_layers;
@@ -748,6 +774,10 @@ struct BspDraw {
   // r_raytrace walk (group 1 of the world's pass; set_bsp_trace, before create_bsp).
   render::TraceScene trace;
   bake::Bvh ray_world;  // the same tree on the CPU, for r_raytrace 3's bounce rays
+  // Each of its triangles' texture (world_rays.hpp's world_textures), and their colours in linear
+  // light (draw_data.hpp's texture_means), filled on the first frame that bounces.
+  std::vector<uint32_t> ray_textures;
+  std::vector<std::array<float, 3>> ray_albedo;
   wgpu::BindGroupLayout layout, fix_layout, shadow_layout;
   wgpu::BindGroup group, fix_group, shadow_group;
   // The room round the eye the shiny faces fall back to (render/room_probe.hpp; set_bsp_probe),
