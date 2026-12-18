@@ -1,0 +1,38 @@
+// QUAKE'S OWN PROGRAMS: the deathmatch (the arena) and the campaign, Quake's rules in C++
+// (q1/rules), laid out as native programs (server/rules_package.hpp) so they run on the mod
+// server exactly where a compiled progs would. The shared server declares them
+// (server/baseline_mod.hpp) and a build without Quake answers that it has none.
+//
+// ge:summary Quake's deathmatch and campaign rules built as native programs for the mod server
+// ge:keywords baseline-mod baseline_mod campaign_mod own_mod native-arena native-campaign
+// ge:skill progs shooter
+// ge:test tests/shooters_edge_baseline_mod_test.cpp
+#include <string>
+
+#include "shooters_edge/q1/rules/arena.hpp"
+#include "shooters_edge/q1/rules/campaign.hpp"
+#include "shooters_edge/server/baseline_mod.hpp"
+#include "shooters_edge/server/rules_package.hpp"
+
+namespace shooters_edge::server {
+
+bool baseline_mod(ge::progs::Progs& out, std::string& error) {
+  if (rules_progs(arena_rules(), out, error)) return true;
+  error = "the baseline mod: " + error + "; the game is built wrong (games/shooters_edge/q1/rules)";
+  return false;
+}
+
+bool campaign_mod(ge::progs::Progs& out, std::string& error) {
+  if (rules_progs(campaign_rules(), out, error)) return true;
+  error = "the campaign: " + error + "; the game is built wrong (games/shooters_edge/q1/rules)";
+  return false;
+}
+
+bool own_mod(const std::string& name, ge::progs::Progs& out, std::string& error) {
+  if (name == "arena") return baseline_mod(out, error);
+  if (name == "campaign") return campaign_mod(out, error);
+  error = "no program of ours is named \"" + name + "\"; the programs are arena and campaign";
+  return false;
+}
+
+}  // namespace shooters_edge::server
