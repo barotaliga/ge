@@ -270,19 +270,21 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .fallback = "0.3",
           .flags = con::kCheat,
           .help = "How fast a figure's torso and legs turn after where it looks, in degrees a "
-                  "millisecond."},
+                  "millisecond.",
+          .values = "0.3: the default; more: they follow faster"},
          &on.swing_rate);
   v.bind({.name = "cg_animspeed",
           .fallback = "1",
           .flags = con::kCheat,
-          .help = "Whether the figures play their animations; 0 holds every one on its first "
-                  "frame.",
+          .help = "Whether the figures play their animations.",
+          .values = "1: they play (the default); 0: every one held on its first frame",
           .related = "cg_noplayeranims"},
          &on.anim_speed);
   v.bind({.name = "cg_noplayeranims",
           .fallback = "0",
           .flags = con::kCheat,
           .help = "Whether every figure is held on its first frame.",
+          .values = "0: they move (the default); 1: held still",
           .related = "cg_animspeed"},
          &on.no_player_anims);
   // Read by the run ahead as it lays the player's own lightning (q3_scene_true_bolt).
@@ -316,12 +318,14 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .fallback = "0",
           .flags = con::kCheat,
           .help = "Whether the console tells each animation a figure starts.",
+          .values = "0: no (the default); 1: a line for each",
           .related = "cg_debugPosition"},
          &on.debug_anim);
   v.bind({.name = "cg_debugPosition",
           .fallback = "0",
           .flags = con::kCheat,
           .help = "Whether the console tells each figure set afresh where it faces.",
+          .values = "0: no (the default); 1: a line for each",
           .related = "cg_debugAnim"},
          &on.debug_position);
   // Its maps' flames are pictures played in turn, not the fires our own looks grow: the setting
@@ -413,12 +417,14 @@ void add_q3_view_cvars(con::Cvars& v) {
           .fallback = "100",
           .flags = con::kCheat,
           .help = "How long a bullet's streak is, in units.",
+          .values = "100: the default; N: that many units",
           .related = "cg_tracerChance"},
          &play.tracer_length);
   v.bind({.name = "cg_tracerWidth",
           .fallback = "1",
           .flags = con::kCheat,
           .help = "How wide a bullet's streak is to each side of its line, in units.",
+          .values = "1: the default; N: that many units",
           .related = "cg_tracerChance"},
          &play.tracer_width);
   v.bind({.name = "cg_debugevents",

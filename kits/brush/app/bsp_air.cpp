@@ -26,7 +26,7 @@ void add_air_cvars(con::Cvars& cvars, AirCvars& out) {
     double* field;
   };
   const Number numbers[] = {
-      {"sv_wind", out.wind, 0, 60, "The mean wind, in m/s.", "0..60: that speed (4 the default)",
+      {"sv_wind", out.wind, 0, 60, "How fast the wind blows on average, in metres a second.", "0..60: that speed (4 the default)",
        &out.wind},
       {"sv_wind_dir", out.wind_from, 0, 360,
        "The bearing the wind blows from, in degrees clockwise from the map's +z.",

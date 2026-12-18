@@ -156,23 +156,35 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                  .kind = con::CvarKind::text});
   // GAME SERVER's limits kept for each game type, shown again when that type is picked.
   struct Kept {
-    const char *name, *fallback, *help;
+    const char *name, *fallback, *help, *values;
   };
+  constexpr const char* kFrags = "0: none; N: that many frags ends the match";
+  constexpr const char* kMinutes = "0: none; N: that many minutes ends the match";
+  constexpr const char* kFriendly = "0: team mates are not hurt by your shots; 1: they are";
   constexpr Kept kKept[] = {
-      {"ui_ffa_fraglimit", "20", "The frag limit GAME SERVER offers for a free for all."},
-      {"ui_ffa_timelimit", "0", "The time limit GAME SERVER offers for a free for all."},
-      {"ui_tourney_fraglimit", "0", "The frag limit GAME SERVER offers for a tournament."},
-      {"ui_tourney_timelimit", "15", "The time limit GAME SERVER offers for a tournament."},
-      {"ui_team_fraglimit", "0", "The frag limit GAME SERVER offers for team deathmatch."},
-      {"ui_team_timelimit", "20", "The time limit GAME SERVER offers for team deathmatch."},
-      {"ui_team_friendly", "1", "Whether GAME SERVER offers team deathmatch with friendly fire."},
-      {"ui_ctf_capturelimit", "8", "The capture limit GAME SERVER offers for capture the flag."},
-      {"ui_ctf_timelimit", "30", "The time limit GAME SERVER offers for capture the flag."},
-      {"ui_ctf_friendly", "0", "Whether GAME SERVER offers capture the flag with friendly fire."}};
+      {"ui_ffa_fraglimit", "20", "The frag limit GAME SERVER offers for a free for all.", kFrags},
+      {"ui_ffa_timelimit", "0", "The time limit GAME SERVER offers for a free for all.", kMinutes},
+      {"ui_tourney_fraglimit", "0", "The frag limit GAME SERVER offers for a tournament.", kFrags},
+      {"ui_tourney_timelimit", "15", "The time limit GAME SERVER offers for a tournament.",
+       kMinutes},
+      {"ui_team_fraglimit", "0", "The frag limit GAME SERVER offers for team deathmatch.", kFrags},
+      {"ui_team_timelimit", "20", "The time limit GAME SERVER offers for team deathmatch.",
+       kMinutes},
+      {"ui_team_friendly", "1", "Whether GAME SERVER offers team deathmatch with friendly fire.",
+       kFriendly},
+      {"ui_ctf_capturelimit", "8", "The capture limit GAME SERVER offers for capture the flag.",
+       "0: none; N: that many captures ends the match"},
+      {"ui_ctf_timelimit", "30", "The time limit GAME SERVER offers for capture the flag.",
+       kMinutes},
+      {"ui_ctf_friendly", "0", "Whether GAME SERVER offers capture the flag with friendly fire.",
+       kFriendly}};
   for (const Kept& k : kKept)
     if (c.cvars().find(k.name) == nullptr)
-      c.cvars().add(
-          {.name = k.name, .fallback = k.fallback, .flags = con::kArchive, .help = k.help});
+      c.cvars().add({.name = k.name,
+                     .fallback = k.fallback,
+                     .flags = con::kArchive,
+                     .help = k.help,
+                     .values = std::string(k.values) + " (" + k.fallback + " the default)"});
   c.cvars().add({.name = "ui_spSelection",
                  .fallback = "",
                  .help = "The arena CHOOSE LEVEL opens on: its tier times four and its place in "
