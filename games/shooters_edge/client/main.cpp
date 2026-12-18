@@ -170,8 +170,6 @@
 #include "shooters_edge/net/remote_rulesets.hpp"
 #include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/words.hpp"
 #include "shooters_edge/view/weapons.hpp"
 #include "ui/console.hpp"

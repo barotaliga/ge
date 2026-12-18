@@ -26,7 +26,6 @@
 #include "core/num_text.hpp"
 #include "core/output.hpp"
 #include "shooters_edge/classic/game_configs.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
 #include "ui/console_keys.hpp"
 
 namespace shooters_edge::client {

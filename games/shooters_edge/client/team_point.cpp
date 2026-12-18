@@ -13,7 +13,6 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/team_chat.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 
 namespace shooters_edge::client {
 
@@ -254,7 +253,7 @@ PointScene point_scene(const Listen& l) {
                                : std::string();
   // A program's entities carry the classic effect bits; rules of our own carry their own, so
   // their glows are not read.
-  const bool qc = l.rules != nullptr && sv::qc_of(*l.rules) != nullptr;
+  const bool qc = program_vm(l) != nullptr;
   const int models = int(rc.models.size());
   for (int e = 1; e < rc.sv.num_edicts; e++) {
     const sh::Edict& ed = rc.sv.edicts[size_t(e)];

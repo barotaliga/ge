@@ -29,10 +29,6 @@
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/q1/server/campaign_save.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
-#include "shooters_edge/q1/server/qc_world.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -67,9 +63,9 @@ PlayerState player_state(const Listen& l) {
   }
   if (const sv::RunnerCalls* rc = runner_calls(l); rc != nullptr && rc->clock != nullptr)
     rc->clock(l.rules->rules, 0, p.rules_frame, p.rules_age, p.pushed);
-  const sv::QcServer* q = program(l);
-  if (q == nullptr) return p;
-  const pg::Vm& vm = q->q.vm;
+  const pg::Vm* program = program_vm(l);
+  if (program == nullptr) return p;
+  const pg::Vm& vm = *program;
   const uint32_t* view_ofs = pg::entity_field(vm, 1, pg::vm_layout(vm).f.view_ofs);
   p.view_ofs = {pg::as_float(view_ofs[0]), pg::as_float(view_ofs[1]), pg::as_float(view_ofs[2])};
   p.punch = me.punchangle;
@@ -133,56 +129,61 @@ void missiles_of(const Listen& l, std::vector<Missile>& out) {
   }
 }
 
+pg::Vm* program_vm(const Listen& l) {
+  if (l.rules == nullptr || !*l.rules || l.rules->calls->program == nullptr) return nullptr;
+  return l.rules->calls->program(l.rules->rules);
+}
+
 bool model_shown(const Listen& l, int entity) {
-  const sv::QcServer* q = program(l);
-  if (q != nullptr) return sv::model_shown(*q, entity);
+  if (l.rules != nullptr && *l.rules && l.rules->calls->shown != nullptr)
+    return l.rules->calls->shown(l.rules->rules, entity);
   return l.server != nullptr && l.server->sv.edicts[static_cast<size_t>(entity)].modelindex > 0;
 }
 
 float field_named(const Listen& l, int entity, const char* name) {
   const pg::Def* d = pg::find_field(*l.progs, name);
   if (d == nullptr) return 0;
-  const sv::QcServer* q = program(l);
-  if (q == nullptr) return 0;
-  return pg::as_float(*pg::entity_field(q->q.vm, entity, d->offset));
+  const pg::Vm* vm = program_vm(l);
+  if (vm == nullptr) return 0;
+  return pg::as_float(*pg::entity_field(*vm, entity, d->offset));
 }
 
 std::string_view string_field_named(const Listen& l, int entity, const char* name) {
   const pg::Def* d = pg::find_field(*l.progs, name);
   if (d == nullptr) return {};
-  const sv::QcServer* q = program(l);
-  if (q == nullptr) return {};
+  const pg::Vm* vm = program_vm(l);
+  if (vm == nullptr) return {};
   const char* text =
-      pg::vm_string(q->q.vm, std::bit_cast<int32_t>(*pg::entity_field(q->q.vm, entity, d->offset)));
+      pg::vm_string(*vm, std::bit_cast<int32_t>(*pg::entity_field(*vm, entity, d->offset)));
   return text != nullptr ? std::string_view(text) : std::string_view{};
 }
 
 bool vector_field_named(const Listen& l, int entity, const char* name, float out[3]) {
   const pg::Def* d = pg::find_field(*l.progs, name);
   if (d == nullptr) return false;
-  const sv::QcServer* q = program(l);
-  if (q == nullptr) return false;
-  const uint32_t* v = pg::entity_field(q->q.vm, entity, d->offset);
+  const pg::Vm* vm = program_vm(l);
+  if (vm == nullptr) return false;
+  const uint32_t* v = pg::entity_field(*vm, entity, d->offset);
   for (int k = 0; k < 3; k++) out[k] = pg::as_float(v[k]);
   return true;
 }
 
 void set_field_named(Listen& l, int entity, const char* name, float value) {
   const pg::Def* d = pg::find_field(*l.progs, name);
-  if (d == nullptr || l.rules == nullptr) return;
-  sv::QcServer* q = sv::qc_of(*l.rules);
-  if (q == nullptr) return;
-  *pg::entity_field(q->q.vm, entity, d->offset) = std::bit_cast<uint32_t>(value);
+  if (d == nullptr) return;
+  pg::Vm* vm = program_vm(l);
+  if (vm == nullptr) return;
+  *pg::entity_field(*vm, entity, d->offset) = std::bit_cast<uint32_t>(value);
 }
 
 float global_named(const Listen& l, const char* name, bool* found) {
   if (found != nullptr) *found = false;
-  const sv::QcServer* q = program(l);
-  if (q == nullptr || l.progs == nullptr) return 0;
+  const pg::Vm* vm = program_vm(l);
+  if (vm == nullptr || l.progs == nullptr) return 0;
   const pg::Def* d = pg::find_global(*l.progs, name);
   if (d == nullptr) return 0;
   if (found != nullptr) *found = true;
-  return pg::global_float(q->q.vm, d->offset);
+  return pg::global_float(*vm, d->offset);
 }
 
 }  // namespace shooters_edge::client

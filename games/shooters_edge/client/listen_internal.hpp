@@ -72,10 +72,6 @@ bool arena_effect(std::span<const uint8_t> b, Effect& e);
 // are; an explosion into `explosions`), any other by its name, for the files' effect of it.
 void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look = false);
 
-// The program's own state behind the rules (the reads the rules' world does not carry yet: a
-// field by name, the program's statistics); null for another program form.
-const sv::QcServer* program(const Listen& l);
-
 // A sound name's place on the server's sound list (0: not on it).
 int sound_index(const sv::RulesCommon& s, const std::string& name);
 

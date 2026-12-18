@@ -705,6 +705,10 @@ void listen_area_bits(const Listen& l, std::vector<uint8_t>& out);
 // emptying its text; server::model_shown). Without a QC program: a model index alone.
 bool model_shown(const Listen& l, int entity);
 
+// The progs machine behind the rules (the reads the rules' world does not carry yet: a field by
+// name), through the rules' row; null for rules that keep no program.
+ge::progs::Vm* program_vm(const Listen& l);
+
 // A float field of an entity by its name in the progs (0 when the progs has no such field).
 float field_named(const Listen& l, int entity, const char* name);
 // The string field `name` of `entity` (empty when the program has none).
