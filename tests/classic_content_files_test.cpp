@@ -315,6 +315,30 @@ TEST(a_mission_pack_keys_its_cache_laid_over_the_base_game) {
   ge::test::clear_dir(root);
 }
 
+// Team Arena's folder over Quake III Arena's: its `pak<n>.pk3` zips follow the base's first zip in
+// the key, so the pack's textures get a cache of their own.
+TEST(team_arenas_zips_key_its_cache_laid_over_quake_iii_arenas) {
+  namespace cc = ge::classic::content;
+  const cc::Profile& q3 = *cc::find_profile("q3");
+  const fs::path root = fs::temp_directory_path() / "ge_se_files_ta_test";
+  ge::test::clear_dir(root);
+  const fs::path base = root / std::string(q3.base_dir);
+  write(base / "pak0.pk3", ge::vfs::write_stored_zip({{"maps/q3dm1.bsp", bytes_of("M")}}));
+  write(root / "missionpack" / "pak0.pk3",
+        ge::vfs::write_stored_zip({{"maps/mpteam1.bsp", bytes_of("T")}}));
+  write(root / "missionpack" / "PAK1.PK3", ge::vfs::write_stored_zip({{"x.txt", bytes_of("1")}}));
+  write(root / "missionpack" / "extra.pk3", ge::vfs::write_stored_zip({{"y.txt", bytes_of("2")}}));
+  cc::SearchPath sp;
+  std::string error;
+  CHECK_MSG(cc::open_game_dir(root.string(), "missionpack", sp, error, q3), error);
+  CHECK(cl::content_packs(sp).size() == 1);
+  CHECK(cl::content_packs_with_mission(sp).size() == 3);  // not a zip of another name
+  cc::SearchPath alone;
+  CHECK_MSG(cc::open_game_dir(root.string(), std::string(q3.base_dir), alone, error, q3), error);
+  CHECK(cl::content_packs_with_mission(alone).size() == 1);
+  ge::test::clear_dir(root);
+}
+
 TEST(a_content_zip_standing_in_for_the_first_pack_keys_the_cache) {
   const fs::path root = make_tree();
   const fs::path base = root / std::string(ge::classic::content::q1_profile().base_dir);
@@ -525,6 +549,7 @@ TEST(a_held_folder_listing_finds_what_the_disk_walk_finds) {
   const std::vector<std::string> names = {"locs/dm2.loc",  "Locs/DM2.LOC", "maps/E1M1.BSP",
                                           "maps/none.bsp", "none/x.tga",   "locs/./dm2.loc"};
   std::vector<fs::path> walked;
+  walked.reserve(names.size());
   for (const std::string& n : names) walked.push_back(cc::on_disk_any_case(root, n));
   CHECK(!walked[0].empty() && walked[3].empty() && walked[4].empty());
   {

@@ -305,24 +305,45 @@ bool open_full_colour(const fs::path& root, Source* out, std::string* error, boo
   *found = false;
   for (const classic::content::Profile& p : classic::content::kProfiles) {
     if (reads(p)) continue;
-    const fs::path base = child_any_case(root, lower(std::string(p.base_dir)));
-    if (base.empty()) continue;
+    // A mission pack's own folder (Team Arena's `missionpack/`) with the base folder beside it:
+    // opened as the game mounts it, the pack over the base.
+    fs::path install = root;
+    std::string game;
+    const classic::content::MissionPack* mission =
+        classic::content::find_pack(p, root.filename().string());
+    if (mission != nullptr) {
+      install = root.parent_path();
+      game = root.filename().string();
+    }
+    const fs::path base = child_any_case(install, lower(std::string(p.base_dir)));
+    if (base.empty()) {
+      if (mission != nullptr) {
+        *found = true;
+        *error = std::string(mission->name) +
+                 " is a mission pack: it needs its base game beside it (" +
+                 std::string(p.base_dir) + " next to " + game +
+                 "); pass the mission pack's folder in an install that has both";
+        return false;
+      }
+      continue;
+    }
     const fs::path first = child_any_case(base, lower(classic::content::pack_name(p, 0)));
     if (first.empty()) continue;
     *found = true;
     auto files = std::make_shared<classic::content::SearchPath>();
     std::string why;
-    if (!classic::content::open_game_dir(root.string(), "", *files, why, p)) {
-      *error = std::string(p.what) + "'s install at '" + root.string() + "' does not open: " + why;
+    if (!classic::content::open_game_dir(install.string(), game, *files, why, p)) {
+      *error =
+          std::string(p.what) + "'s install at '" + install.string() + "' does not open: " + why;
       return false;
     }
     // Keyed as the game finds its cache (cached.hpp's `content_cache`): the base folder's
-    // numbered packs the search path holds, each by its SHA-256.
+    // numbered packs the search path holds, then a mission pack's, each by its SHA-256.
     std::vector<std::string> digests;
-    for (const std::span<const uint8_t> pack : classic::content::content_packs(*files))
+    for (const std::span<const uint8_t> pack : classic::content::content_packs_with_mission(*files))
       digests.push_back(assets::sha256_hex(pack));
     if (digests.empty()) {
-      *error = std::string(p.what) + "'s install at '" + root.string() + "' has no pack to read";
+      *error = std::string(p.what) + "'s install at '" + install.string() + "' has no pack to read";
       return false;
     }
     out->pack_sha256 = digests.front();
@@ -330,6 +351,7 @@ bool open_full_colour(const fs::path& root, Source* out, std::string* error, boo
     out->route = Route::folder;
     out->path = first.string();
     out->files = std::move(files);
+    out->mission = mission;
     out->set_sha256 = classic::set_key(digests);
     return true;
   }

@@ -237,7 +237,8 @@ std::string search_path_text(const SearchPath& path, bool totals = false);
 // what classic-enhance keys its cache by (shooters_edge/classic/enhance/cached.hpp's `find_cache`).
 std::vector<std::span<const uint8_t>> content_packs(const SearchPath& path);
 // The same, then each mission pack's folder mounted over the base (profile.hpp's
-// `find_pack`, Quake's and Quake II's) with its numbered packs in order: the key of the cache made
+// `find_pack`: Quake's, Quake II's and Quake III Arena's Team Arena) with its numbered packs in
+// order (`pak<n>.pak`, or `pak<n>.pk3` for a full-colour game's): the key of the cache made
 // from the mission pack laid over the base game (`classicenhance run <the pack's folder>`).
 // Equal to `content_packs` with no mission pack mounted.
 std::vector<std::span<const uint8_t>> content_packs_with_mission(const SearchPath& path);
