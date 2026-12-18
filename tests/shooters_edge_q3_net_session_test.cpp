@@ -203,9 +203,9 @@ struct Table {
     const cn::Q3Snapshot& snap = seat.end.stream.newest;
     seat.flags_seen |= snap.flags;
     const int slot = slot_of(seat);
-    if (slot < 0 || (snap.flags & cn::kQ3SnapNotActive)) return;
+    if (slot < 0 || (snap.flags & ge::gen3::kSnapNotActive)) return;
     const cn::Q3SentFrame& sent =
-        server.slots[size_t(slot)].frames[size_t(snap.message & (cn::kQ3SnapshotBackup - 1))];
+        server.slots[size_t(slot)].frames[size_t(snap.message & (ge::gen3::kSnapshotBackup - 1))];
     if (sent.message != snap.message) return;
     seat.snapshots_checked++;
     bool equal = ge::gen3::same_bits(snap.player, sent.player) &&
@@ -298,7 +298,7 @@ TEST(commands_never_acknowledged_overflow_and_break_the_link) {
   Seat& ann = t.sit();
   t.run(500);
   t.lose = [](bool, const Mail&) { return true; };
-  for (int i = 0; i <= cn::kQ3ReliableCommands && ann.end.stage != cn::Q3ClientStage::idle; i++)
+  for (int i = 0; i <= ge::gen3::kReliableCommands && ann.end.stage != cn::Q3ClientStage::idle; i++)
     cn::q3_client_command(ann.end, "say hi");
   t.run(20);
   const cn::Q3ClientEvent* dropped = first(ann, CK::dropped);
@@ -335,7 +335,7 @@ TEST(a_new_level_sends_every_client_its_game_state) {
   Seat& ann = t.sit();
   Seat& bob = t.sit("\\name\\Bob\\rate\\25000");
   t.run(1000);
-  CHECK((ann.flags_seen & cn::kQ3SnapServerCount) != 0);
+  CHECK((ann.flags_seen & ge::gen3::kSnapServerCount) != 0);
   ann.flags_seen = 0;
   t.level(6, "q3other");
   CHECK(t.server.slots[0].state == cn::Q3SlotState::connected);
@@ -349,7 +349,7 @@ TEST(a_new_level_sends_every_client_its_game_state) {
   }
   CHECK(count(t.heard, SK::began) == 4 && t.server.connects == 2);
   // The flag that flips at each level tells old snapshots from new ones.
-  CHECK((ann.flags_seen & cn::kQ3SnapServerCount) == 0);
+  CHECK((ann.flags_seen & ge::gen3::kSnapServerCount) == 0);
 }
 
 TEST(a_restart_keeps_clients_in) {
@@ -408,7 +408,7 @@ TEST(a_clients_rate_paces_its_snapshots) {
   // 1000 bytes a second, each datagram counted with 48 more: fewer than the 20 a second asked.
   CHECK(slot.bytes_out - bytes <= 4000);
   CHECK(slot.snapshots_whole + slot.snapshots_delta - snapshots < 60);
-  CHECK(slot.rate_delayed && (slow.flags_seen & cn::kQ3SnapRateDelayed) != 0);
+  CHECK(slot.rate_delayed && (slow.flags_seen & ge::gen3::kSnapRateDelayed) != 0);
   CHECK(slow.snapshots_unequal == 0 && slow.end.stage == cn::Q3ClientStage::active);
 }
 

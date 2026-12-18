@@ -334,7 +334,7 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   view->server_time = stream.newest.server_time;
   view->snapshot_message = stream.newest.message;
   view->server_commands = stream.command_sequence;
-  view->held_back = (stream.newest.flags & net::kQ3SnapRateDelayed) != 0;
+  view->held_back = (stream.newest.flags & ge::gen3::kSnapRateDelayed) != 0;
   view->game_type = ge::gen3::packet_number(info_get(info, "g_gametype"));
   view->frag_limit = ge::gen3::packet_number(info_get(info, "fraglimit"));
   view->capture_limit = ge::gen3::packet_number(info_get(info, "capturelimit"));

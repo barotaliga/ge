@@ -3,7 +3,7 @@
 // writes one of what it plays (q3/net/q3_net_client.hpp § A RECORDING OF WHAT THE END PLAYS).
 //
 // THE FILE is blocks: an i32 message sequence, an i32 length, and that many bytes of one server
-// message (q3/server/q3_server_message.hpp) from its acknowledged-command word on. A length of -1
+// message (gen3/server_message.hpp) from its acknowledged-command word on. A length of -1
 // ends it (the sequence before it -1 too); so does the file's end at a block's edge. A file that
 // stops inside a block was CUT (a crash while recording): everything before the cut plays, and the
 // reader says so. The first block holds the game state as the recording client knew it; the

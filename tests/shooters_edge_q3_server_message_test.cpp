@@ -1,11 +1,11 @@
-// Quake III Arena's server messages (q3/server/q3_server_message.hpp): a game state written and
-// read back; server commands with their repeats dropped; snapshots as deltas (an entity carried
-// over, changed, new off its baseline, removed); a snapshot whose base the client never got read
-// and thrown away with the stream kept in step; and every kind of damage refused with words.
+// Quake III Arena's server messages (q3/server/q3_server_message.hpp): the shared stream over its
+// records. A game state written and read back; snapshots as deltas (an entity carried over,
+// changed, new off its baseline, removed); a snapshot whose base the client never got read and
+// thrown away with the stream kept in step; a snapshot cut inside its entities refused. The
+// record-free parts are held by tests/gen3_server_message_test.cpp.
 //
 // ge:summary Test: Quake III Arena's game state, server commands and snapshots written and read
-// ge:keywords test q3 server-message gamestate snapshot delta-base valid baseline server-command
-// ge:keywords download damage
+// ge:keywords test q3 server-message gamestate snapshot delta-base valid baseline q3records
 // ge:skill net shooter testing
 #include <cstdint>
 #include <cstring>
@@ -30,7 +30,7 @@ struct Message {
   ge::gen3::BitWriter w{buffer};
   explicit Message(int32_t acknowledged = 0) { w.write_long(acknowledged); }
   std::span<const uint8_t> done() {
-    w.write_byte(cn::kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     return {buffer.data(), w.size()};
   }
 };
@@ -63,7 +63,9 @@ struct World {
   cn::Q3PlayerState player = {};
   std::vector<cn::Q3EntityState> entities;
   uint8_t areas[3] = {1, 2, 3};
-  cn::Q3SnapshotOut out() const { return {time, cn::kQ3SnapServerCount, areas, &player, entities}; }
+  cn::Q3SnapshotOut out() const {
+    return {time, ge::gen3::kSnapServerCount, areas, &player, entities};
+  }
 };
 
 // One snapshot message from `from` (null: whole) read into the stream.
@@ -102,32 +104,10 @@ TEST(a_game_state_reads_back) {
   CHECK(s.command_acknowledged == 77);
   CHECK(s.game.command_sequence == 12 && s.command_sequence == 12);
   CHECK(s.game.client == 5 && s.game.checksum_feed == 0x1234ABCD);
-  for (int i = 0; i < cn::kQ3ConfigStrings; i++)
+  for (int i = 0; i < ge::gen3::kConfigStrings; i++)
     CHECK(s.game.strings[size_t(i)] == game.strings[size_t(i)]);
   for (int i = 0; i < cn::kQ3MaxEntities; i++)
     CHECK(same(s.game.baselines[size_t(i)], game.baselines[size_t(i)]));
-}
-
-TEST(server_commands_come_once) {
-  cn::Q3ServerStream s;
-  cn::Q3MessageNews news;
-  std::string error;
-  Message a;
-  cn::q3_write_server_command(a.w, 1, "print \"one\"");
-  cn::q3_write_server_command(a.w, 2, "cs 3 \"two\"");
-  CHECK(cn::q3_read_server_message(s, 1, a.done(), news, error));
-  CHECK(news.first_command == 1 && news.last_command == 2);
-  CHECK(s.command(1) == "print \"one\"" && s.command(2) == "cs 3 \"two\"");
-  // The server repeats what was not acknowledged yet, with one more.
-  Message b;
-  cn::q3_write_server_command(b.w, 2, "cs 3 \"two\"");
-  cn::q3_write_server_command(b.w, 3, "print \"three\"");
-  CHECK(cn::q3_read_server_message(s, 2, b.done(), news, error));
-  CHECK(news.first_command == 3 && news.last_command == 3 && s.command_sequence == 3);
-  Message c;
-  cn::q3_write_server_command(c.w, 3, "print \"three\"");
-  CHECK(cn::q3_read_server_message(s, 3, c.done(), news, error));
-  CHECK(news.last_command < news.first_command);  // nothing new
 }
 
 TEST(snapshots_delta_from_the_one_before) {
@@ -142,7 +122,7 @@ TEST(snapshots_delta_from_the_one_before) {
   CHECK(send(s, s.game, 10, a, nullptr, 0, news));
   CHECK(news.snapshot && news.snapshot_valid && s.newest.delta_message == -1);
   CHECK(holds(s, a));
-  CHECK(s.newest.flags == cn::kQ3SnapServerCount);
+  CHECK(s.newest.flags == ge::gen3::kSnapServerCount);
 
   // 2 carried over, 40 changed, 41 removed, 1000 new off its baseline, 900 carried over.
   World b = a;
@@ -209,77 +189,19 @@ TEST(a_base_too_old_to_hold_is_no_base) {
   CHECK(!news.snapshot_valid);
 }
 
-TEST(a_download_block_is_handed_over) {
+TEST(a_snapshot_cut_inside_its_entities_is_refused) {
+  cn::Q3ServerStream s;
+  cn::Q3MessageNews news;
+  std::string error;
+  cn::Q3GameState game = small_game();
   Message m;
-  m.w.write_byte(cn::kQ3SvcDownload);
-  m.w.write_short(0);
-  m.w.write_long(5000);
-  m.w.write_short(4);
-  const uint8_t bytes[4] = {9, 8, 7, 6};
-  m.w.write_data(bytes);
-  m.w.write_byte(cn::kQ3SvcDownload);
-  m.w.write_short(0);
-  m.w.write_long(-1);
-  m.w.write_string("no such file");
-  cn::Q3ServerStream s;
-  cn::Q3MessageNews news;
-  std::string error;
-  CHECK(cn::q3_read_server_message(s, 1, m.done(), news, error));
-  CHECK(news.downloads.size() == 2);
-  if (news.downloads.size() == 2) {
-    CHECK(news.downloads[0].file_size == 5000 && news.downloads[0].bytes.size() == 4);
-    CHECK(news.downloads[0].bytes[3] == 6);
-    CHECK(news.downloads[1].file_size == -1 && news.downloads[1].refusal == "no such file");
-  }
-}
-
-TEST(damage_is_refused_with_words) {
-  cn::Q3ServerStream s;
-  cn::Q3MessageNews news;
-  std::string error;
-  {  // an operation the protocol does not have
-    Message m;
-    m.w.write_byte(42);
-    CHECK(!cn::q3_read_server_message(s, 1, m.done(), news, error));
-    CHECK(error.find("operation 42") != std::string::npos);
-  }
-  {  // no end
-    Message m;
-    m.w.write_byte(cn::kQ3SvcNop);
-    CHECK(!cn::q3_read_server_message(s, 1, {m.buffer.data(), m.w.size()}, news, error));
-    CHECK(error.find("cut short") != std::string::npos);
-  }
-  {  // a config string past the table
-    Message m;
-    m.w.write_byte(cn::kQ3SvcGameState);
-    m.w.write_long(0);
-    m.w.write_byte(cn::kQ3SvcConfigString);
-    m.w.write_short(2000);
-    m.w.write_string("x");
-    CHECK(!cn::q3_read_server_message(s, 1, m.done(), news, error));
-    CHECK(error.find("index 2000") != std::string::npos);
-  }
-  {  // an area list longer than there are areas
-    Message m;
-    m.w.write_byte(cn::kQ3SvcSnapshot);
-    m.w.write_long(1);
-    m.w.write_byte(0);
-    m.w.write_byte(0);
-    m.w.write_byte(33);
-    CHECK(!cn::q3_read_server_message(s, 1, m.done(), news, error));
-    CHECK(error.find("area list") != std::string::npos);
-  }
-  {  // a snapshot cut inside its entities
-    cn::Q3GameState game = small_game();
-    Message m;
-    World a;
-    a.entities = {entity(7, 1.0f), entity(9, 2.0f)};
-    const cn::Q3SnapshotOut out = a.out();
-    cn::q3_write_snapshot(m.w, out, nullptr, 0, game.baselines);
-    const std::span<const uint8_t> whole = m.done();
-    CHECK(!cn::q3_read_server_message(s, 1, whole.first(whole.size() - 6), news, error));
-    CHECK(!error.empty());
-  }
+  World a;
+  a.entities = {entity(7, 1.0f), entity(9, 2.0f)};
+  const cn::Q3SnapshotOut out = a.out();
+  cn::q3_write_snapshot(m.w, out, nullptr, 0, game.baselines);
+  const std::span<const uint8_t> whole = m.done();
+  CHECK(!cn::q3_read_server_message(s, 1, whole.first(whole.size() - 6), news, error));
+  CHECK(!error.empty());
 }
 
 }  // namespace

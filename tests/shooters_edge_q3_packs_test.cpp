@@ -181,11 +181,11 @@ TEST(a_file_goes_down_in_blocks_inside_a_window_and_again_after_a_second) {
     std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
     ge::gen3::BitWriter w{buffer};
     q3_send_write(w, s, most, now);
-    w.write_byte(kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     CHECK(!w.overflowed);
     ge::gen3::BitReader r{{buffer.data(), w.size()}};
     int blocks = 0;
-    while (r.read_byte() == kQ3SvcDownload) {
+    while (r.read_byte() == ge::gen3::kSvcDownload) {
       const int block = r.read_short() & 0xFFFF;
       if (block == 0) told_size = r.read_long();
       std::vector<uint8_t> bytes(size_t(r.read_short()));
@@ -219,7 +219,7 @@ TEST(a_file_goes_down_in_blocks_inside_a_window_and_again_after_a_second) {
   ge::gen3::BitWriter w{buffer};
   q3_send_write(w, s, 1, 0);
   ge::gen3::BitReader r{{buffer.data(), w.size()}};
-  CHECK(r.read_byte() == kQ3SvcDownload && r.read_short() == 0 && r.read_long() == -1);
+  CHECK(r.read_byte() == ge::gen3::kSvcDownload && r.read_short() == 0 && r.read_long() == -1);
   CHECK(r.read_string() == "Not here." && s.name.empty());
 }
 

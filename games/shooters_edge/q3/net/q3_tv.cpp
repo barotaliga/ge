@@ -43,12 +43,12 @@ bool same_state(const Q3TvState& last, const Q3TvState& now) {
 // `last` of nothing).
 void write_body(ge::gen3::BitWriter& w, const Q3TvState& last, const Q3TvState& now) {
   w.write_long(now.server_time);
-  for (int i = 0; i < kQ3ConfigStrings; i++) {
+  for (int i = 0; i < ge::gen3::kConfigStrings; i++) {
     if (now.strings[size_t(i)] == last.strings[size_t(i)]) continue;
     w.write_short(i);
     w.write_string(now.strings[size_t(i)], ge::gen3::kBigString);
   }
-  w.write_short(kQ3ConfigStrings);
+  w.write_short(ge::gen3::kConfigStrings);
   for (const Q3TvLine& line : now.lines) {
     w.write_bits(1, 1);
     w.write_bits(line.client < 0 ? gc::kQ3MaxClients : line.client, kClientBits + 1);
@@ -137,8 +137,8 @@ bool q3_tv_read(Q3TvState& state, std::span<const uint8_t> bytes, std::string& e
   state.server_time = r.read_long();
   for (;;) {
     const int index = r.read_short();
-    if (index == kQ3ConfigStrings) break;
-    if (index < 0 || index > kQ3ConfigStrings || r.run_out()) {
+    if (index == ge::gen3::kConfigStrings) break;
+    if (index < 0 || index > ge::gen3::kConfigStrings || r.run_out()) {
       error = "a string's number is out of range";
       return false;
     }

@@ -206,9 +206,9 @@ struct Table {
     const cn::Q3Snapshot& snap = seat.end.stream.newest;
     seat.flags_seen |= snap.flags;
     const int slot = slot_of(seat);
-    if (slot < 0 || (snap.flags & cn::kQ3SnapNotActive)) return;
+    if (slot < 0 || (snap.flags & ge::gen3::kSnapNotActive)) return;
     const cn::Q3SentFrame& sent =
-        server.slots[size_t(slot)].frames[size_t(snap.message & (cn::kQ3SnapshotBackup - 1))];
+        server.slots[size_t(slot)].frames[size_t(snap.message & (ge::gen3::kSnapshotBackup - 1))];
     if (sent.message != snap.message) return;
     seat.snapshots_checked++;
     bool equal = ge::gen3::same_bits(snap.player, sent.player) &&
