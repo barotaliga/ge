@@ -356,9 +356,7 @@ constexpr gs::SettingName kSettingNames[] = {
     {"com_completion_mode", "con_completion_mode"},
     {"com_completion_treshold", "con_completion_threshold"},
     {"logfile", "con_logfile"},
-    {"logfile_flush", "con_logfile_flush"},
     {"logfile_name", "con_logfile_name"},
-    {"logfile_prefix", "con_logfile_prefix"},
     {"net_log_enable", "net_log"},
 };
 

@@ -127,19 +127,15 @@ struct ServerConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one,
   std::string public_addr;         // sv_publicaddr: the "host:port" a browser should show
   std::string maprotation;         // sv_maprotation: the maps after the first, space-separated
   std::string mapcmd;              // sv_mapcmd: a console line run after each map loads
-  std::string console_prefix;      // con_prefix: before each terminal line (macros.hpp)
   int32_t con_history = 128;       // con_history: typed lines kept and saved (terminal.hpp)
   int32_t con_tab_mode = 1;        // con_completion_mode: how Tab lists matches (tab_list.hpp)
   int32_t con_tab_threshold = 50;  // con_completion_threshold: matches listed before asking
   int32_t con_logfile = 0;         // con_logfile: the console log (console_log.hpp) 0 off, 1, 2
-  int32_t con_logfile_flush = 0;   // con_logfile_flush: 0 buffered, 1 each line, 2 unbuffered
-  std::string con_logfile_name = "console";              // con_logfile_name: logs/<name>.log
-  std::string con_logfile_prefix = "[%Y-%m-%d %H:%M] ";  // con_logfile_prefix: before each line
-  int32_t fs_autoexec = 1;    // fs_autoexec: a mod switch runs the configs again
-  int32_t fatal_errors = 0;   // sv_fatalerror: a game's recoverable error ends the process
-  int32_t bots_rest = 1;      // sv_bots_rest: the match rests while only bots are on
-  int32_t net_log = 0;        // net_log: the packet log (net/packet_log.hpp) 0 off, 1, 2
-  int32_t net_log_flush = 0;  // net_log_flush: 0 buffered, 1 each entry, 2 unbuffered
+  std::string con_logfile_name = "console";  // con_logfile_name: logs/<name>.log
+  int32_t fs_autoexec = 1;                   // fs_autoexec: a mod switch runs the configs again
+  int32_t fatal_errors = 0;  // sv_fatalerror: a game's recoverable error ends the process
+  int32_t bots_rest = 1;     // sv_bots_rest: the match rests while only bots are on
+  int32_t net_log = 0;       // net_log: the packet log (net/packet_log.hpp) 0 off, 1, 2
   std::string net_log_name = "network";  // net_log_name: logs/<name>.log
   int32_t max_spectators = 0;            // sv_maxspectators: spectators beside the players
   int32_t vote = 1;                // sv_vote: 1 lets players vote on settings for a map (vote.hpp)

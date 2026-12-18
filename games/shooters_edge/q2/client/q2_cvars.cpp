@@ -301,7 +301,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
         // the screen's graphs scr_, the console's con_, the window's vid_, the mouse's m_
         std::pair{"timegraph", "scr_timegraph"}, std::pair{"debuggraph", "scr_debuggraph"},
         std::pair{"r_netgraph", "scr_netgraph"}, std::pair{"com_date_format", "con_dateformat"},
-        std::pair{"com_time_format", "con_timeformat"}, std::pair{"console_prefix", "con_prefix"},
+        std::pair{"com_time_format", "con_timeformat"},
         std::pair{"con_notifylines", "con_notify_lines"},
         std::pair{"con_notifytime", "con_notify_time"},
         std::pair{"win_alwaysontop", "vid_alwaysontop"}, std::pair{"win_noborder", "vid_noborder"},
@@ -409,8 +409,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
             .help = "The picture behind the console, one of the game's under pics/.",
             .kind = con::CvarKind::text,
             .values = "conback: the game's own (the default); NAME: that picture, the game's own "
-                      "when it is not there",
-            .related = "con_bgimage"},
+                      "when it is not there"},
            &b.console->back_name);
   }
   if (b.menu != nullptr) {

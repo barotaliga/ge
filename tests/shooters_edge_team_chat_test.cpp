@@ -352,10 +352,10 @@ TEST(a_made_up_name_and_flood_protection) {
   f.con.execute("cl_fakename Ace; say_team hi; say hi");
   expect(f.sent[0], "say_team \"\rAce: hi\"");
   expect(f.sent[1], "say \"hi\"");
-  f.con.execute("cl_floodprot 1; cl_floodprot_messages 3; cl_floodprot_persecond 10");
+  f.con.execute("cl_floodprot 1");
   f.con.clear_output();
   f.con.execute("say a; say b; say c");
-  CHECK_MSG(f.sent.size() == 3, "the third line in ten seconds is held back");
+  CHECK_MSG(f.sent.size() == 4, "the fifth line in four seconds is held back");
   CHECK(!f.con.output().empty() && f.con.output().back() == "Flood Protection");
 }
 

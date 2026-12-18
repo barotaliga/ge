@@ -3,7 +3,7 @@
 //
 // ge:summary Tests the drop-down console: slide, / commands, chat, editing, history, completion
 // ge:keywords test console view submit chat say whisper history completion scroll notify
-// ge:keywords autocomplete suggestion condump con_clock game_chat team
+// ge:keywords autocomplete suggestion condump game_chat team
 // ge:skill console testing
 #include <filesystem>
 #include <fstream>
@@ -173,10 +173,6 @@ TEST(condump_writes_the_lines_to_a_text_file) {
   std::string all((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
   CHECK(all.find("first line\n") != std::string::npos);
   CHECK(v.lines().back().text.starts_with("Dumped console text to "));
-  CHECK(c.cvars().find("con_clock") != nullptr && !v.clock_shown());
-  c.execute("con_clock 1");
-  c.run();
-  CHECK(v.clock_shown());
   ge::test::clear_dir(dir);
 }
 
@@ -236,20 +232,14 @@ TEST(a_held_key_is_a_button) {
   CHECK(!talk.down());
 }
 
-// The panel's background: a flat colour by default, a gradient and an image from cfg lines.
+// The panel's background: a flat colour, at con_bgalpha.
 TEST(background_from_cvars) {
   Console c;
   ConsoleView v(c);
   Background b = v.background();
-  CHECK(b.top == b.bottom && b.image.empty());
-  c.execute("con_bgtop #203048; con_bgbottom 0a0c10; con_bgalpha 0.6; con_bgimage gfx/conback.png");
-  b = v.background();
-  CHECK(b.top == (Rgb{0x20, 0x30, 0x48}) && b.bottom == (Rgb{0x0a, 0x0c, 0x10}));
-  CHECK(b.alpha == 0.6 && b.image == "gfx/conback.png");
-  c.execute("con_bgbottom blue");  // not a colour: the default
-  CHECK(v.background().bottom == (Rgb{0x10, 0x14, 0x1c}));
-  Rgb x;
-  CHECK(!parse_rgb("12345", x) && !parse_rgb("gg0000", x) && parse_rgb("#FFffFF", x));
+  CHECK(b.top == b.bottom && b.top == (Rgb{0x10, 0x14, 0x1c}));
+  c.execute("con_bgalpha 0.6");
+  CHECK(v.background().alpha == 0.6);
 }
 
 TEST(editing_and_history) {

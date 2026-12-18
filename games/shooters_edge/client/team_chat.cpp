@@ -263,15 +263,16 @@ constexpr const char* kCanned[] = {"report",  "lost",  "enemypwr", "quaddead", "
                                    "help",    "yesok", "nocancel", "itemsoon", "waiting", "slipped",
                                    "replace", "trick", "coming"};
 
-// cl_floodprot: false when the line may go, else true (and nothing is kept). At most
-// cl_floodprot_messages lines (10 at most) in any cl_floodprot_persecond seconds, a little slack on
-// the window.
+// cl_floodprot: false when the line may go, else true (and nothing is kept). At most kFloodLines
+// lines in any kFloodSeconds seconds, a little slack on the window (what servers allow).
+constexpr int kFloodLines = 4;
+constexpr double kFloodSeconds = 4;
 bool flooding(const con::Console& c, TeamChat& chat) {
   const double now =
       std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-  const int most = std::min(static_cast<int>(number(c, "cl_floodprot_messages")), 10);
-  const double window = number(c, "cl_floodprot_persecond");
-  if (number(c, "cl_floodprot") > 0 && most > 0 && window > 0) {
+  const int most = kFloodLines;
+  const double window = kFloodSeconds;
+  if (number(c, "cl_floodprot") > 0) {
     const double nth = chat.sent_at[static_cast<size_t>((chat.sent_next + 10 - most) % 10)];
     if (now - nth < 1.02 * window) return true;
   }
@@ -384,23 +385,7 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
          .help = "Whether you are kept from sending more chat than a server allows.",
          .kind = con::CvarKind::number,
          .min = 0,
-         .values = "0: no check (the default); 1..N: held to cl_floodprot_messages lines in "
-                   "cl_floodprot_persecond seconds"});
-  v.add({.name = "cl_floodprot_messages",
-         .fallback = "4",
-         .flags = con::kArchive,
-         .help = "How many chat lines you may send in cl_floodprot_persecond seconds while "
-                 "cl_floodprot is on.",
-         .kind = con::CvarKind::number,
-         .min = 0,
-         .values = "0..N: that many lines, at most 10 counted (4 the default)"});
-  v.add({.name = "cl_floodprot_persecond",
-         .fallback = "4",
-         .flags = con::kArchive,
-         .help = "The seconds cl_floodprot_messages counts over.",
-         .kind = con::CvarKind::number,
-         .min = 0,
-         .values = "0..N: that many seconds (4 the default)"});
+         .values = "0: no check (the default); 1..N: held to 4 lines in 4 seconds"});
   v.add({.name = "tp_forceTriggers",
          .fallback = "0",
          .flags = con::kArchive,

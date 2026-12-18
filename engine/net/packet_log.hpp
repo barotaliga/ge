@@ -1,20 +1,21 @@
 // THE PACKET LOG: every datagram a transport sends or takes in, written as text to a file while
-// an operator watches a live server's traffic (Quake II's `net_log_enable`, `net_log_name` and
-// `net_log_flush` are its settings' spellings). Each entry is a header line, the time in
+// an operator watches a live server's traffic (Quake II's `net_log_enable` and `net_log_name` are
+// its settings' spellings). Each entry is a header line, the time in
 // milliseconds since the process started, the kind (`UDP` or `TCP` and `recv` or `send`), the
 // peer's address and the length ("123 : UDP recv : 1.2.3.4:27910 : 42 bytes"), then the bytes 16
 // to a row: a 4-digit offset, the bytes in hex, and the printable ones as letters (the rest as
 // `.`), then an empty line. A send is logged once it went; a failed send is not.
 //
 // The file is `logs/<name>.log` (`.log` added unless it ends so) under a folder the caller gives:
-// mode 1 writes it new, 2 or more adds to its end; flush 0 buffers, 1 flushes each entry, 2 or
-// more writes unbuffered. A change of any of them closes and opens it again ("Closing network
-// log.", "Logging network packets to logs/<name>.log"); one that cannot be opened says so
+// mode 1 writes it new, 2 or more adds to its end; flush 0 buffers (the
+// server's), 1 flushes each entry, 2 or more writes unbuffered. A change of any of them closes and
+// opens it again ("Closing network log.", "Logging network packets to logs/<name>.log"); one that
+// cannot be opened says so
 // ("Couldn't open logs/<name>.log: <reason>") and the caller sets the mode back to 0.
 // Point a transport's `log` at one (transport.hpp), as with a capture.
 //
 // ge:summary The packet log: every datagram in and out as a text hex dump in logs/<name>.log
-// ge:keywords net packet-log net_log net_log_enable net_log_name net_log_flush hex-dump traffic
+// ge:keywords net packet-log net_log net_log_enable net_log_name hex-dump traffic
 // ge:skill net
 // ge:test tests/net_packet_log_test.cpp
 #pragma once

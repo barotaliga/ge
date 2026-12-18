@@ -15,7 +15,7 @@
 //
 // ge:summary The drop-down console as a draw list: panel, background, lines, input, hint, list
 // ge:keywords ui console draw drop-down panel notify suggestion hint cursor scrollback chat-line
-// ge:keywords con_bgtop con_bgbottom con_bgalpha con_bgimage centre-print centerprint
+// ge:keywords con_bgalpha centre-print centerprint
 // ge:skill ui console
 // ge:test tests/ui_console_test.cpp
 #pragma once
@@ -78,8 +78,8 @@ std::optional<console::TextSpot> console_spot(const console::ConsoleView& view,
 void select_with_pointer(console::ConsoleView& view, const ConsoleStyle& style, int width,
                          int height, float x, float y, bool down, bool& held);
 
-// The console as it stands, into `list` (begun at the target's size). `image` is con_bgimage's
-// picture, loaded by the caller (null: the gradient alone). `time_s` blinks the cursor.
+// The console as it stands, into `list` (begun at the target's size). `image` is the game's
+// console picture, loaded by the caller (null: the gradient alone). `time_s` blinks the cursor.
 void draw_console(DrawList& list, const console::ConsoleView& view, const ConsoleStyle& style = {},
                   const Image* image = nullptr, double time_s = 0);
 

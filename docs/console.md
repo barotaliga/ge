@@ -780,13 +780,9 @@ Its cvars:
 | `con_notify_lines` | 4 | the newest lines shown at the top while it is closed (0: none) |
 | `con_notify_time` | 4 | how long a notify line stays, s |
 | `con_chat` | 0 | a line typed without a `/`: 0 a command, 1 said to everyone, 2 a command when its first word is known, else said, 3 said to the team |
-| `con_clock` | 0 | 1: the local time in the panel's lower right corner |
 | `con_scale` | 0 | the text's size against the console's own (0: 1) |
 | `con_suggest` | 8 | the suggestions listed under the input line (0: none) |
-| `con_bgtop` | 10141c | the panel's colour at its top, `rrggbb` |
-| `con_bgbottom` | 10141c | the panel's colour at its bottom (the same as the top: a flat fill) |
 | `con_bgalpha` | 0.85 | how much of the game the panel hides, 0 to 1 |
-| `con_bgimage` | (none) | a picture drawn over the gradient, a path in the game's files |
 | `con_font` | mono | the charset the console writes in (`docs/charsets.md`: `terminal`, `mono`, ...); empty for the UI font, and a name no charset has draws in the UI font too |
 
 The view (`engine/console/view.hpp`) is a model that holds no pixels. `ui::draw_console`

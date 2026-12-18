@@ -33,12 +33,11 @@
 // con_lines (the scrollback kept), con_notify (0: no notify lines), con_notify_lines,
 // con_notify_time, con_clearnotify (1: opening or closing the console lets the notify lines so
 // far go), con_chat, con_suggest (how
-// many suggestions the list under the input line holds), and what the panel
-// is drawn on: con_bgtop and con_bgbottom (a gradient's colours, "rrggbb"), con_bgalpha and
-// con_bgimage (a picture over the gradient); and con_font, the charset its text is written in
-// (docs/charsets.md: terminal, mono, ...; "" the 2D layer's own UI font); con_clock (1: the
-// local time in the panel's lower right corner); con_history (typed lines kept, in .conhistory);
-// con_scroll (scrolled back, 1 a new line and 2 a key typed bring the newest lines back).
+// many suggestions the list under the input line holds), con_bgalpha (how much of the game the
+// panel hides); and con_font, the charset its text is written in
+// (docs/charsets.md: terminal, mono, ...; "" the 2D layer's own UI font); con_history (typed lines
+// kept, in .conhistory); con_scroll (scrolled back, 1 a new line and 2 a key typed bring the newest
+// lines back).
 //
 // `clearnotify` lets the notify lines so far go. `remotemode [address [password]]` sends each line
 // typed without a slash to the game's `rcon` command, the prompt `#` (the address and password set
@@ -53,8 +52,8 @@
 // ge:keywords chat say say_team say_near proximity whisper message server event notify
 // ge:keywords chat-line messagemode chat-prompt typing value-suggestions synonym-note autocomplete
 // ge:keywords completion tab con_height con_chat con_speed con_lines slash-command loading full
-// ge:keywords background gradient colour con_bgtop con_bgbottom con_bgalpha con_bgimage con_font
-// ge:keywords suggestion suggestions hint con_suggest condump con_clock game_chat
+// ge:keywords background gradient colour con_bgalpha con_font
+// ge:keywords suggestion suggestions hint con_suggest condump game_chat
 // ge:keywords con_history con_scroll scroll-back overstrike insert paste ctrl-l ctrl-c wheel
 // ge:keywords clearnotify remotemode rcon con_scale foot loading download-bar
 // ge:skill console
@@ -123,17 +122,11 @@ struct Rgb {
   bool operator==(const Rgb&) const = default;
 };
 
-// "rrggbb" or "#rrggbb" (case free) as a colour; false when it is not one.
-bool parse_rgb(std::string_view text, Rgb& out);
-
-// What the panel is drawn on: a vertical gradient from `top` to `bottom` (the same colour: a flat
-// fill) at `alpha`, under `image` when one is named (a file the game's assets hold; the gradient
-// shows where it is transparent and while it loads). From con_bgtop, con_bgbottom, con_bgalpha
-// and con_bgimage; a colour cvar that is not a colour draws its default.
+// What the panel is drawn on: a vertical gradient from `top` to `bottom` (today one colour: a flat
+// fill) at `alpha` (con_bgalpha), under the game's own picture when it hands one to the drawing.
 struct Background {
   Rgb top{16, 20, 28}, bottom{16, 20, 28};
   double alpha = 0.85;
-  std::string image;
 };
 
 // One match for what is being typed, as the list under the input line shows it.
@@ -283,7 +276,7 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   int selected() const { return selected_; }
   std::string hint() const;
 
-  // What the panel is drawn on (the con_bg* cvars).
+  // What the panel is drawn on (its colour, at con_bgalpha).
   Background background() const;
   // con_font: the charset the text is written in ("": the 2D layer's UI font).
   const std::string& font() const { return font_; }
@@ -311,8 +304,6 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   void set_dump_folder(std::string folder) { dump_folder_ = std::move(folder); }
   // The scrollback written to `<folder>/<name>.txt`; false with the reason in `why`.
   bool dump(std::string_view name, std::string& why) const;
-  // con_clock: the local time drawn in the panel's corner.
-  bool clock_shown() const { return clock_on_; }
   // con_scale: the text's size against the console's own (0, the default: 1).
   double text_scale() const { return scale_ > 0 ? scale_ : 1; }
   // THE FOOT: a line the game shows under the scrollback while it joins a game (the file coming
@@ -400,7 +391,6 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   uint64_t notify_from_ = 0;                     // the first line the notify area may show
   double notify_time_ = 4;
   int chat_default_ = 0;   // con_chat
-  bool clock_on_ = false;  // con_clock
   int history_max_ = 128;  // con_history: the typed lines kept, the oldest dropped first
   int scroll_back_ = 0;    // con_scroll: 1 a new line, 2 a key typed, brings the newest lines back
   bool remote_ = false;    // remotemode
@@ -408,7 +398,6 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   std::string foot_;
   double foot_progress_ = -1;
   std::string dump_folder_;
-  std::string bg_top_ = "10141c", bg_bottom_ = "10141c", bg_image_;
   std::string font_ = "mono";
   double bg_alpha_ = 0.85;
   ChatSender chat_;
