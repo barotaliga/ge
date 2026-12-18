@@ -39,10 +39,11 @@ bool sq_start(void* r, const MapSpec& map, std::string& error) {
   s.light = std::make_unique<ge::brush::LightProbe>(ge::brush::make_light_probe(*s.map));
   s.map_name = map.name;
   s.looks = {};
-  if (const profiles::RemixLooks* worn =
-          profiles::remix_looks("q2", s.cvars.find("sv_wear")->value);
-      worn != nullptr)
+  const std::string& wear = s.cvars.find("sv_wear")->value;
+  if (const profiles::RemixLooks* worn = profiles::remix_looks("q2", wear); worn != nullptr)
     s.looks = worn->looks;
+  else if (const profiles::RemixArms* arms = profiles::remix_arms("q2", wear); arms != nullptr)
+    s.looks = arms->looks;  // the weapons whole, the other things renamed
   s.worn_arms = quake_arms_worn(s)   ? SqArsenal::quake
                 : arena_arms_worn(s) ? SqArsenal::arena
                                      : SqArsenal::own;
