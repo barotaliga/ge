@@ -2943,7 +2943,8 @@ fn fs_rays(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   }
   // The face's own point, as the faces' pass traces from it (`figure_at` lifts it off the face: a
   // ray from there toward a blast's light at the floor's face meets that face).
-  let p = at.xyz - figure_normal_unpack(at.w) * 0.03;
+  let n = figure_normal_unpack(at.w);
+  let p = at.xyz - n * 0.03;
   let z = rays_depth(p);
   // Where the point stood on the last frame's screen, and what the texel there held.
   let prev = frame.prev_view_proj * vec4f(p - frame.eye.xyz + frame.eye_delta.xyz, 1.0);
@@ -2964,6 +2965,12 @@ fn fs_rays(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   for (var i = 0u; i < count && slot < kRaySlots; i++) {
     let l = lights[i];
     if (!rays_light(l)) {
+      continue;
+    }
+    // Past the light's reach or turned from it: the faces' pass never reads the share, so no ray.
+    let q = p - l.pos.xyz;
+    if (dot(q, q) >= l.pos.w * l.pos.w || dot(n, q) >= 0.0) {
+      slot += 1u;
       continue;
     }
     let now = traced_shadow(p, l, spin).y;
