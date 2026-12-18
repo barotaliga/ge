@@ -56,7 +56,9 @@ constexpr Switch kSwitches[] = {
 };
 
 // A whole number and a measure: the same with the range a value is held to. The crosshair's
-// place is held to the field's half width and height; its picture to the game's ten.
+// picture is held to the game's ten (its size and place are the shared crosshair_size,
+// crosshair_x and crosshair_y, which the game spells cg_crosshairSize, cg_crosshairX and
+// cg_crosshairY: q3_cvars_names.cpp).
 struct Whole {
   const char* name;
   const char* fallback;
@@ -69,14 +71,6 @@ constexpr Whole kWholes[] = {
     {"cg_drawcrosshair", "4", "The crosshair: one of the game's own ten pictures.",
      "0: none; 1..10: one of the game's ten crosshairs (4 the default)", 0, 10,
      &hud::Q3HudSwitches::crosshair},
-    {"cg_crosshairx", "0",
-     "How far right of the middle the crosshair is drawn, in units of the field.",
-     "0: the middle (the default); a number: that far right, left when negative",
-     -kQ3FieldWidth / 2, kQ3FieldWidth / 2, &hud::Q3HudSwitches::crosshair_x},
-    {"cg_crosshairy", "0",
-     "How far below the middle the crosshair is drawn, in units of the field.",
-     "0: the middle (the default); a number: that far down, up when negative", -kQ3FieldHeight / 2,
-     kQ3FieldHeight / 2, &hud::Q3HudSwitches::crosshair_y},
     {"cg_teamchattime", "3000", "How long a line stays in the team chat box, in milliseconds.",
      "3000: the default; a number: that long; 0: no box", 0, 600000,
      &hud::Q3HudSwitches::team_chat_ms},
@@ -97,9 +91,6 @@ struct Measure {
   float hud::Q3HudSwitches::*field;
 };
 constexpr Measure kMeasures[] = {
-    {"cg_crosshairsize", "24", "The crosshair's side on the game's 640 by 480 field.",
-     "24: the default; a number: that many units a side", 1, kQ3FieldHeight,
-     &hud::Q3HudSwitches::crosshair_size},
     {"cg_centertime", "3", "How long a centred message stays, in seconds.",
      "3: the default; a number: that long, fading at the end", 0, 60,
      &hud::Q3HudSwitches::centre_seconds},

@@ -18,6 +18,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
+#include "hud/crosshair.hpp"
 #include "hud/net_graph.hpp"
 #include "shooter/controls.hpp"
 #include "shooter/demo_transport.hpp"
@@ -828,6 +829,18 @@ TEST(the_games_2d_switch_is_ours) {
   CHECK(shared.draw2d == 0);
   c.execute("cg_draw2D 1\n");
   CHECK(shared.draw2d == 2);
+}
+
+// Its crosshair's size and place are ours: its side of 24 is our 1, its place the same units.
+TEST(the_games_crosshair_size_and_place_are_ours) {
+  ge::console::Console c;
+  ge::console::Cvars& v = c.cvars();
+  ge::hud::CrosshairSettings shared;
+  ge::hud::add_crosshair_cvars(v, shared);
+  v.set_layer("game:q3");
+  client::add_q3_config_names(c);
+  c.execute("seta cg_crosshairSize 48; seta cg_crosshairX 10; seta cg_crosshairY -5\n");
+  CHECK(shared.size == 2 && shared.offset[0] == 10 && shared.offset[1] == -5);
 }
 
 TEST(the_games_weapon_command_takes_one_number_into_the_next_move) {
