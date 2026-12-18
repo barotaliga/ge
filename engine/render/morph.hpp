@@ -44,6 +44,18 @@
 // - THE BLOOD (`MorphBlood`): wounds as soaked patches with blood run down from them, fixed to the
 //   model's rest frame (frame 0), darkening as they dry. No wound: the shader skips it.
 // - THE SHADOW (`MorphDraw::flat`): a copy squashed flat onto the floor, black, see-through.
+// - ITS OWN SHADOW (`MorphDraw::self_shadow`): its parts shadow each other from the way its shade
+//   comes (`shade_dir`: the lamp a game finds lights it), an arm on the chest, a weapon on the
+//   body. The nearest `kMaxSelfShadows` drawn solid that ask take a TILE of `kSelfShadowTile`
+//   texels a side in one depth atlas, a view of the figure alone along `shade_dir` round its
+//   bounding sphere (the model's over every frame, `Morph::bounds`), drawn each frame by
+//   `encode_morph_shadows` before the draws (encode_morph runs it; a game that opens its own pass
+//   for `draw_morph` calls it first). The tile keeps the faces turned AWAY from the light, so a
+//   face toward it never shadows itself; a fragment behind a nearer part loses `self_shadow` of
+//   the shade's lit share (never the ambient: the room's bounce stays), four taps blended for a
+//   soft edge. The sun and the lamps (`local_lights`) are not shadowed by it. 0 (the default): no
+//   tile, no pass, nothing read: the classic looks are untouched. `deal_self_shadows` is the CPU
+//   twin of the deal.
 // - THE PASS: after the opaque world, depth tested and written, back faces culled, one draw each.
 // - THE CPU TWINS (`pose_morph`, `morph_texel`, `pack_morph_atlas`, `warp_vertex`, `warp_cut`,
 //   `wound_cover`) do what the shader does, for the tests and the CPU pictures.
@@ -54,6 +66,7 @@
 // ge:keywords team-colours player-colours ramp glow fullbright sharp smooth nearest mark-hole warp
 // ge:keywords morph-warp dissolve materialize dematerialize spawn teleport fade-in fade-out
 // ge:keywords warp_vertex warp_field warp_cut pack_warp ash dust crumble burning-edge shimmer
+// ge:keywords self-shadow self_shadow part-on-part own-shadow deal_self_shadows encode_morph_shadows
 // ge:keywords pinch create_morph prepare_morph encode_morph pose_morph morph_texel lazy-skin
 // ge:keywords pack_morph_atlas skin-slots set_morph_slot slot_texels worn-skin blob-shadow
 // ge:skill render
@@ -80,6 +93,11 @@ inline constexpr uint32_t kMorphAtlasSize = 4096;
 // is worn), each kMorphSlotSize square in a layer of their own, stretched over the coordinates of
 // the model that wears it (`MorphDraw::slot`).
 inline constexpr uint32_t kMorphSlotSize = 512;
+// ITS OWN SHADOW's atlas (`MorphDraw::self_shadow`): tiles of kSelfShadowTile texels a side,
+// kSelfShadowAcross a row, so kMaxSelfShadows figures a frame (a figure is 2 m: 1.6 cm a texel).
+inline constexpr uint32_t kSelfShadowTile = 128;
+inline constexpr uint32_t kSelfShadowAcross = 8;
+inline constexpr uint32_t kMaxSelfShadows = kSelfShadowAcross * kSelfShadowAcross;
 
 // A skin texel's mark.
 inline constexpr uint8_t kMarkPlain = 0;
@@ -213,6 +231,9 @@ struct MorphDraw {
   // beside it keeps its head unless its own draw says too.
   bool cut = false;
   float cut_y = 0;
+  // ITS OWN SHADOW (0..1, render/morph.hpp's header): the share of the shade's lit side a part
+  // loses where another part of the same figure stands between it and `shade_dir`. 0: none.
+  float self_shadow = 0;
 };
 
 // Where each model's skin sits in the atlas, texels.
@@ -267,6 +288,12 @@ enum class MorphSeeThrough : uint8_t {
 // `dither` blends nothing (1 for any draw that is drawn).
 float morph_blend_alpha(MorphSeeThrough mode, float alpha);
 
+// The deal of the self-shadow tiles (prepare_morph's): of `draws`, those that ask (`self_shadow`
+// over 0, some `shade`, drawn solid under `mode`: a blended draw, a shell or a shadow asks for
+// none), nearest the eye first, the first kMaxSelfShadows; `tiles[i]` is draw i's tile, or -1.
+void deal_self_shadows(std::span<const MorphDraw> draws, const double eye[3], MorphSeeThrough mode,
+                       std::vector<int32_t>& tiles);
+
 struct Morph {
   // How this frame's see-through draws are drawn (the game sets it by its look before
   // `prepare_morph`).
@@ -281,6 +308,17 @@ struct Morph {
   std::vector<uint8_t> staged;         // kMaxMorphDraws GpuDraws
   std::vector<uint32_t> staged_models;
   std::vector<uint64_t> blended;  // this frame's blended draws: distance's bits << 32 | index
+  // ITS OWN SHADOW: the depth atlas, the pass's group (the buffers alone: the atlas is the pass's
+  // target), its pipeline, every model's bounding sphere over all its frames (centre xyz, radius,
+  // the model's frame), and this frame's tiles: the staged draw each tile draws.
+  wgpu::Texture self_atlas;
+  wgpu::TextureView self_view;
+  wgpu::BindGroupLayout self_layout;
+  wgpu::BindGroup self_group;
+  uint32_t p_self = 0;
+  std::vector<float> bounds;
+  std::vector<int32_t> self_dealt;   // this frame's deal, a draw handed in each
+  std::vector<uint32_t> self_tiles;  // this frame's: the staged draw tile k draws
   uint32_t drawn = 0;
   uint32_t solid = 0;    // of `drawn`, the first ones, drawn solid; the rest blended
   uint32_t dropped = 0;  // past kMaxMorphDraws this frame
@@ -301,12 +339,18 @@ std::vector<uint8_t> slot_texels(const MorphSkin& skin);
 // This frame's draws, relative to `view`'s eye.
 void prepare_morph(gpu::Device& device, Morph& morph, std::span<const MorphDraw> draws,
                    const FrameView& view);
-// The draws over the targets (after the opaque world, before the sky).
+// The self-shadow tiles of this frame's draws (MorphDraw::self_shadow), before the draws that read
+// them: one depth pass, "morph.shadows", none when no draw asks.
+void encode_morph_shadows(const Morph& morph, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                          wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame);
+// The draws over the targets (after the opaque world, before the sky), their self-shadow tiles
+// drawn first (encode_morph_shadows).
 void encode_morph(const Morph& morph, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                   const wgpu::BindGroup& frame);
 // The same draws into a pass the game opened over the frame's targets (open_over_pass, depth
-// written), shared with other kinds' draws; nothing when there is nothing to draw.
+// written), shared with other kinds' draws; nothing when there is nothing to draw. Their
+// self-shadow tiles are drawn before that pass opens (encode_morph_shadows).
 void draw_morph(const Morph& morph, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                 wgpu::RenderPassEncoder& pass, const wgpu::BindGroup& frame);
 

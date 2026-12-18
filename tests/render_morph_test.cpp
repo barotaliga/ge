@@ -56,6 +56,40 @@ TEST(a_slot_holds_its_skin_stretched_by_the_nearest_texel_with_the_marks) {
   CHECK(slot_texels(MorphSkin{})[0] == 0);  // an empty skin: a clear slot
 }
 
+TEST(the_self_shadow_tiles_go_to_the_nearest_that_ask) {
+  const auto asking = [](double z) {
+    MorphDraw d;
+    d.now.position[2] = z;
+    d.shade[0] = 1;
+    d.self_shadow = 1;
+    return d;
+  };
+  std::vector<MorphDraw> draws = {asking(5), asking(2), asking(9), MorphDraw{}};
+  draws[3].now.position[2] = 1;  // nearest, but asks for none
+  const double eye[3] = {0, 0, 0};
+  std::vector<int32_t> tiles;
+  deal_self_shadows(draws, eye, MorphSeeThrough::dither, tiles);
+  CHECK(tiles.size() == 4 && tiles[1] == 0 && tiles[0] == 1 && tiles[2] == 2 && tiles[3] == -1);
+  // No shade, a shadow, a shell, a blended draw and a gone one ask for none.
+  std::vector<MorphDraw> none(5, asking(3));
+  none[0].shade[0] = 0;
+  none[1].flat = true;
+  none[2].shell_push = 0.01f;
+  none[3].alpha = 0.5f;
+  none[4].alpha = 0;
+  deal_self_shadows(none, eye, MorphSeeThrough::blend, tiles);
+  CHECK(std::all_of(tiles.begin(), tiles.end(), [](int32_t t) { return t == -1; }));
+  // A dithered see-through draw is drawn solid: it asks.
+  deal_self_shadows(std::span(none).subspan(3, 1), eye, MorphSeeThrough::dither, tiles);
+  CHECK(tiles[0] == 0);
+  // Past kMaxSelfShadows the farthest go without.
+  std::vector<MorphDraw> crowd;
+  for (uint32_t i = 0; i < kMaxSelfShadows + 6; ++i) crowd.push_back(asking(100.0 - i));
+  deal_self_shadows(crowd, eye, MorphSeeThrough::dither, tiles);
+  for (uint32_t i = 0; i < 6; ++i) CHECK(tiles[i] == -1);
+  CHECK(tiles[kMaxSelfShadows + 5] == 0 && tiles[6] == static_cast<int32_t>(kMaxSelfShadows) - 1);
+}
+
 TEST(two_frames_blend_and_the_normals_stay_unit) {
   const MorphModel m = two_frames();
   std::vector<float> p, n;
