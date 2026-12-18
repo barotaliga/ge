@@ -31,14 +31,35 @@
 // ge:test tests/classic_held_parts_test.cpp
 #pragma once
 
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "brush/material.hpp"
+#include "morph/skin_file.hpp"
+#include "morph/tags.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 
 namespace ge::classic {
+
+// One part of a joined model: its model, the pictures its surfaces wear (null: each surface's own
+// first material), and at each joined frame its own frame and where it stands (the last of each
+// holds for the frames past it).
+struct JoinedPart {
+  const morph::Model* model = nullptr;
+  const morph::SkinFile* skin = nullptr;
+  std::vector<int> frames;
+  std::vector<morph::TagPose> places;
+};
+
+// `parts` joined into one model of `names.size()` frames named so (form morph, `skins[0]` the
+// one picture, each surface's picture in a band of its own as above). False when no surface is
+// drawn.
+bool join_parts(const content::SearchPath& files, std::span<const JoinedPart> parts,
+                std::span<const std::string> names, content::OpenedModel& out, std::string& error,
+                const brush::MaterialBook* book = nullptr);
 
 // Whether `name` is a weapon this joins (a third-family model, `.md3`).
 bool joins_parts(std::string_view name);

@@ -10,8 +10,11 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <span>
+#include <string>
 #include <vector>
 
+#include "morph/skin_file.hpp"
 #include "morph/tags.hpp"
 
 namespace ge::classic {
@@ -111,6 +114,21 @@ bool held_parts(const content::SearchPath& files, std::string_view name, content
       parts.push_back(std::move(barrel));
     }
   }
+  std::vector<JoinedPart> joined;
+  joined.reserve(parts.size());
+  for (const Part& part : parts) joined.push_back({&part.opened.morph, nullptr, {0}, {part.place}});
+  if (!join_parts(files, joined, std::vector<std::string>{"joined"}, out, error, book)) {
+    if (error.empty()) error = std::string(name) + " has no surfaces";
+    return false;
+  }
+  return true;
+}
+
+bool join_parts(const content::SearchPath& files, std::span<const JoinedPart> parts,
+                std::span<const std::string> names, content::OpenedModel& out, std::string& error,
+                const brush::MaterialBook* book) {
+  out = {};
+  error.clear();
   // Each surface's picture, and the bands they are laid in: a surface whose coordinates run past
   // its picture's edge (a pattern repeated along it) gets the picture as many times over as they
   // run, so its band holds every repeat.
@@ -125,12 +143,16 @@ bool held_parts(const content::SearchPath& files, std::string_view name, content
   std::vector<std::vector<Band>> bands(parts.size());
   int width = 1, height = 0;
   for (size_t p = 0; p < parts.size(); ++p) {
-    const mo::Model& m = parts[p].opened.morph;
+    const mo::Model& m = *parts[p].model;
     for (const mo::Surface& s : m.surfaces) {
       Band b;
       std::optional<assets::Image> img;
-      if (!s.materials.empty() && !s.materials[0].empty()) {
-        const std::string pic = surface_picture(book, s.materials[0]);
+      const std::string material(parts[p].skin != nullptr
+                                     ? mo::surface_material(s, parts[p].skin, 0)
+                                 : s.materials.empty() ? std::string_view()
+                                                       : std::string_view(s.materials[0]));
+      if (!material.empty()) {
+        const std::string pic = surface_picture(book, material);
         b.drawn = !pic.empty();
         if (b.drawn) img = content::open_picture(files, pic);
       }
@@ -164,16 +186,14 @@ bool held_parts(const content::SearchPath& files, std::string_view name, content
       bands[p].push_back(std::move(b));
     }
   }
-  if (height == 0) {
-    error = std::string(name) + " has no surfaces";
-    return false;
-  }
+  if (height == 0 || names.empty()) return false;
   mo::Model& joined = out.morph;
-  joined.frames.resize(1);
-  mo::Frame& frame = joined.frames[0];
-  frame.name = "joined";
-  frame.min = {1e30f, 1e30f, 1e30f};
-  frame.max = {-1e30f, -1e30f, -1e30f};
+  joined.frames.resize(names.size());
+  for (size_t f = 0; f < names.size(); ++f) {
+    joined.frames[f].name = names[f];
+    joined.frames[f].min = {1e30f, 1e30f, 1e30f};
+    joined.frames[f].max = {-1e30f, -1e30f, -1e30f};
+  }
   joined.skin_width = width;
   joined.skin_height = height;
   assets::Image atlas;
@@ -181,23 +201,31 @@ bool held_parts(const content::SearchPath& files, std::string_view name, content
   atlas.height = height;
   atlas.rgba.assign(size_t(width) * size_t(height) * 4, 0);
   for (size_t p = 0; p < parts.size(); ++p) {
-    const mo::Model& m = parts[p].opened.morph;
-    const mo::TagPose& at = parts[p].place;
-    const mo::Frame& f0 = m.frames[0];
+    const mo::Model& m = *parts[p].model;
     for (size_t si = 0; si < m.surfaces.size(); ++si) {
       const mo::Surface& s = m.surfaces[si];
       const Band& b = bands[p][si];
       if (!b.drawn) continue;
       const uint32_t base = joined.vertex_count();
-      for (uint32_t v = s.first_vertex; v < s.first_vertex + s.vertex_count; ++v) {
-        const float* q = &f0.positions[size_t(v) * 3];
-        for (size_t k = 0; k < 3; ++k) {
-          const float x =
-              at.origin[k] + at.axis[0][k] * q[0] + at.axis[1][k] * q[1] + at.axis[2][k] * q[2];
-          frame.positions.push_back(x);
-          frame.min[k] = std::min(frame.min[k], x);
-          frame.max[k] = std::max(frame.max[k], x);
+      // Every joined frame: the part's own frame there, moved to where the part then stands.
+      for (size_t f = 0; f < names.size(); ++f) {
+        const size_t at_f = std::min(f, parts[p].frames.size() - 1);
+        const int own = std::clamp(parts[p].frames[at_f], 0, int(m.frames.size()) - 1);
+        const mo::Frame& from = m.frames[size_t(own)];
+        const mo::TagPose& at = parts[p].places[std::min(f, parts[p].places.size() - 1)];
+        mo::Frame& frame = joined.frames[f];
+        for (uint32_t v = s.first_vertex; v < s.first_vertex + s.vertex_count; ++v) {
+          const float* q = &from.positions[size_t(v) * 3];
+          for (size_t k = 0; k < 3; ++k) {
+            const float x =
+                at.origin[k] + at.axis[0][k] * q[0] + at.axis[1][k] * q[1] + at.axis[2][k] * q[2];
+            frame.positions.push_back(x);
+            frame.min[k] = std::min(frame.min[k], x);
+            frame.max[k] = std::max(frame.max[k], x);
+          }
         }
+      }
+      for (uint32_t v = s.first_vertex; v < s.first_vertex + s.vertex_count; ++v) {
         joined.source_vertex.push_back(int(joined.source_vertex.size()));  // smoothed apart
         // Into the surface's band, past its first repeat's corner; held to the band.
         const float u = std::clamp(m.st[size_t(v) * 2] - b.from[0], 0.0f, float(b.over[0]));
