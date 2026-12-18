@@ -1,13 +1,11 @@
 // The lobby's match rules on the QuakeWorld server (qw_match_rules.hpp states them).
 //
-// ge:summary The QuakeWorld server's overtime frame, the rotation's next map, map repositories
+// ge:summary The QuakeWorld server's overtime frame, the rotation's next map
 // ge:keywords overtime_frame tally_score sv_overtime timelimit next_map sv_maprotation rotation
-// ge:keywords repo_holds repo_game sv_map_repo map-repository
 // ge:skill net shooter
 // ge:test tests/shooters_edge_qw_game_test.cpp
 #include "shooters_edge/q1/net/qw_match_rules.hpp"
 
-#include <filesystem>
 
 namespace shooters_edge::net {
 
@@ -51,30 +49,6 @@ std::string next_map(const gs::ServerConfig& c, const std::string& current,
   for (size_t i = 0; i < rotation.size(); i++)
     if (rotation[i] == current) return rotation[(i + 1) % rotation.size()];
   return rotation.front();
-}
-
-std::string repo_game(const ge::classic::content::SearchPath& files) {
-  return std::filesystem::path(files.folder).filename().string();
-}
-
-bool repo_holds(ge::shooter::MapRepoHost& repo, const ge::classic::content::SearchPath& files,
-                QwServer* to, const std::string& name, double now_s, std::string& failed) {
-  namespace cl = ge::classic::content;
-  namespace sh = ge::shooter;
-  std::vector<uint8_t> store;
-  const std::string file = "maps/" + name + ".bsp";
-  if (repo.repos.empty() || files.folder.empty() || name == "arena" ||
-      (repo.map.empty() && !cl::find_file(files, file, store).empty()))
-    return false;
-  const auto say = [to](const std::string& line) {
-    if (to != nullptr) qw_print_all(*to, line + "\n");
-  };
-  std::string kept;
-  const sh::MapRepoHold hold =
-      sh::map_repo_hold(repo, repo.folder, name, files.folder, now_s, say, &kept);
-  if (hold == sh::MapRepoHold::failed) failed = kept;
-  if (hold == sh::MapRepoHold::kept) cl::refresh_map_pack(files, file);
-  return hold != sh::MapRepoHold::kept;
 }
 
 }  // namespace shooters_edge::net

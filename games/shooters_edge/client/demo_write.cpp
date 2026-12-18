@@ -490,8 +490,11 @@ std::vector<uint8_t> write_multiview_match(const MatchScript& s) {
     lists.u8(40);  // updateuserinfo
     lists.u8(static_cast<int>(k));
     lists.i32(static_cast<int32_t>(k + 1));
-    lists.str("\\name\\" + s.players[k].name + "\\team\\" + s.players[k].team + "\\topcolor\\" +
-              std::to_string(k + 2) + "\\bottomcolor\\" + std::to_string(k + 3));
+    const MatchPlayer& p = s.players[k];
+    lists.str(p.name.empty() ? std::string()
+                             : "\\name\\" + p.name + "\\team\\" + p.team + "\\topcolor\\" +
+                                   std::to_string(k + 2) + "\\bottomcolor\\" +
+                                   std::to_string(k + 3) + (p.watcher ? "\\*spectator\\1" : ""));
   }
   for (const auto& [key, value] : s.serverinfo) {
     lists.u8(52);  // serverinfo

@@ -147,6 +147,9 @@ struct MultiviewToClient final : ConvertStream {
   std::vector<std::vector<uint8_t>> appended;  // statics, static sounds, infos since
   std::map<int, ConvEnt> baselines, list;      // by number
   std::array<Player, kSlots> players{};
+  // A slot whose user info the recording gave as empty: nobody holds it, though a multiview
+  // recording may still carry a state for it.
+  std::array<bool, kSlots> told_empty{};
   // The view.
   int pov = -1, written_level = -1;
   ConvMessages events;  // the frame's messages the view saw
@@ -196,6 +199,7 @@ struct MultiviewToClient final : ConvertStream {
     baselines.clear();
     list.clear();
     players = {};
+    told_empty = {};
     level_timed = false;
     level_base = levels > 1 ? clock + 0.1 : clock;
     have_last = false;
@@ -364,8 +368,10 @@ struct MultiviewToClient final : ConvertStream {
       case 37:
       case 53:
       case 40:
-        if (id == 40 && m.size() > 6 && m[1] < kSlots && m[6] == 0)
-          players[m[1]].present = false;  // the slot emptied
+        if (id == 40 && m.size() > 6 && m[1] < kSlots) {
+          told_empty[m[1]] = m[6] == 0;
+          if (m[6] == 0) players[m[1]].present = false;  // the slot emptied
+        }
         pass(m);
         if (!in_signon && m.size() > 1) keyed[id << 8 | m[1]].assign(m.begin(), m.end());
         return true;
@@ -454,7 +460,10 @@ struct MultiviewToClient final : ConvertStream {
     f.time = clock;
     for (size_t s = 0; s < players.size(); s++) {
       const Player& p = players[s];
-      if (!p.present) continue;
+      // A player's own program is sent the players in the game: a watcher is not one, nor an
+      // empty slot a multiview recording keeps a state for (32 players would overrun the
+      // solids the oldest client predicts against).
+      if (!p.present || d.state.spectator[s] || told_empty[s]) continue;
       ClientPlayer& o = f.players[s];
       o.present = true;
       o.origin = p.origin;

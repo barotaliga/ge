@@ -30,7 +30,7 @@
 #include "server/homemap.hpp"
 #include "server/overtime.hpp"
 #include "server/web_files.hpp"
-#include "shooter/map_repo.hpp"
+#include "shooters_edge/net/map_repo_host.hpp"
 #include "shooter/midair.hpp"
 #include "shooter/settings.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"

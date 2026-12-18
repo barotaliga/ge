@@ -37,6 +37,8 @@ for game in quake quake2; do
   fi
   echo "setup.sh: building $dir"
   make -s -C "$dir" >/dev/null
+  # The QuakeWorld client, for client recordings (.qwd) played by the original program.
+  if [[ "$game" == quake ]] && grep -q '^qwcl:' "$dir/Makefile"; then make -s -C "$dir" qwcl >/dev/null; fi
 done
 
 copy_paks() {  # <from> <to>

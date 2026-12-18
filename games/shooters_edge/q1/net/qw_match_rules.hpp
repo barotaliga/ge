@@ -35,7 +35,6 @@
 #include <vector>
 
 #include "server/overtime.hpp"
-#include "shooter/map_repo.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
@@ -62,13 +61,5 @@ void overtime_frame(OvertimeRun& run, const shooters_edge::server::RulesRunner& 
 // after its last; a map not in it goes to its first), else the one the mod asked for.
 std::string next_map(const ge::server::ServerConfig& c, const std::string& current,
                      const std::string& asked);
-
-// MAP REPOSITORIES (sv_map_repo, genres/shooter/map_repo.hpp). `repo_game`: the game folder's own
-// name, which a repository files this game's maps under. `repo_holds`: a map the server lacks
-// (`files`) fetched from `repo` and kept in the game folder, the players of `to` told; true while
-// the change to it waits, and when no repository gave it (the map stays, `failed` says why).
-std::string repo_game(const ge::classic::content::SearchPath& files);
-bool repo_holds(ge::shooter::MapRepoHost& repo, const ge::classic::content::SearchPath& files,
-                QwServer* to, const std::string& name, double now_s, std::string& failed);
 
 }  // namespace shooters_edge::net

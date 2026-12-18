@@ -116,7 +116,11 @@ std::string precache_text(const Q2NetServer& s, const Q2NetClient& c, const std:
                          ? s.cfg.map_pack()
                          : std::string();
   if (pack.find_first_of(" \"\n;") != std::string::npos) pack.clear();
-  return (pack.empty() ? std::string() : "mappack " + pack + "\n") + "precache " + count + "\n";
+  const std::string repo = c.told_map_pack && !s.cfg.map_repo_told.empty()
+                               ? "maprepo " + s.cfg.map_repo_told + "\n"
+                               : std::string();
+  return repo + (pack.empty() ? std::string() : "mappack " + pack + "\n") + "precache " + count +
+         "\n";
 }
 
 // A later protocol's signon after the server data, all at once and in order: on the newer

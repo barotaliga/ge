@@ -34,6 +34,7 @@
 // ge:keywords map-repo map-repository github repository raw-files tree-listing package-folder
 // ge:keywords map_repo_start map_repo_step map_repo_keep read_map_repo sv_map_repo lfs-pointer
 // ge:keywords appended-zip map-pack download server-library flat-mirror bsp-zip
+// ge:keywords sv_map_repo_keep map_repo_trim map_repo_played least-recently-played kept-book
 // ge:skill shooter net
 // ge:test tests/shooter_map_repo_test.cpp
 #pragma once
@@ -148,10 +149,35 @@ struct MapRepoHost {
   MapRepoFetch fetch;
   std::string map;  // the map being fetched ("": none)
   double said_s = 0;
+  // sv_map_repo_keep: the bytes the maps fetched from repositories may take in the game folder
+  // together (0: no cap). Past it, the least recently played of them are removed, never the map
+  // just fetched (map_repo_trim).
+  uint64_t keep_bytes = 0;
 };
+
+// THE KEPT MAPS' BOOK: `kMapRepoBook` in the game folder lists each file a repository gave, one
+// line each, `<unix seconds last played> <file from the game folder>`. A fetch adds its file; a
+// change to a map whose file is listed (`map_repo_played`) renews its time; `map_repo_trim`
+// removes the least recently played past a cap. A file listed but gone from the disk drops out.
+inline constexpr std::string_view kMapRepoBook = "maps/map-repo-kept.txt";
+struct MapRepoKept {
+  int64_t played = 0;
+  std::string file;
+};
+std::vector<MapRepoKept> read_map_repo_book(const std::string& dir);
+bool write_map_repo_book(const std::string& dir, const std::vector<MapRepoKept>& book,
+                         std::string* error);
+// The map `map` (no folder, no ending) played at `unix_s`: its file's time renewed when the book
+// lists it; nothing when it does not (a map the server always had).
+void map_repo_played(const std::string& dir, const std::string& map, int64_t unix_s);
+// The book's files past `keep_bytes` together removed from `dir`, least recently played first,
+// `spare` (a file from the game folder) never; their names in `*removed`. False when the book could
+// not be written back (`*error`).
+bool map_repo_trim(const std::string& dir, uint64_t keep_bytes, const std::string& spare,
+                   std::vector<std::string>* removed, std::string* error);
 enum class MapRepoHold : uint8_t { waiting, kept, failed };
-// One step of fetching `map` for the game folder `game`, kept in `dir` on disk; called each frame
-// until it is not `waiting`. `say` takes each line for the players. `kept`: `*file` is what was
+// One step of fetching `map` for the game folder `game`, kept in `dir` on disk (listed in the book
+// and the others trimmed to `keep_bytes`); called each frame until it is not `waiting`. `say` takes each line for the players. `kept`: `*file` is what was
 // written, from the game folder; `failed`: `*file` is why (no repository holds it, or the disk).
 MapRepoHold map_repo_hold(MapRepoHost& h, const std::string& game, const std::string& map,
                           const std::string& dir, double now_s,

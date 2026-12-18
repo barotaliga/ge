@@ -19,7 +19,7 @@
 #include "server/skew.hpp"
 #include "server/status.hpp"
 #include "server/web_files.hpp"
-#include "shooter/map_repo.hpp"
+#include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/bots/bot_net.hpp"
 #include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/net/native.hpp"
@@ -102,17 +102,6 @@ constexpr gs::GameRule kEndpointRules[] = {
      nullptr, "4194304: 4 MB (the default); 65536..67108864: that many", false, "snap snapall"},
     {"sv_download_server", "A web address clients may fetch the server's files from instead.",
      nullptr, "\"\": none (the default); TEXT: a URL ending in /, or github:<owner>/<repo>"},
-    {"sv_map_repo",
-     "Map repositories the server fetches a map it lacks from, and names to its players.", nullptr,
-     "\"\": none (the default); TEXT: one or more of github:<owner>/<repo>[@<ref>][/<folder>] or "
-     "a URL, spaces between, each holding <game>/maps/<map>.bsp or .pak, or "
-     "<game>/package/<map>/",
-     false, "map"},
-    {"sv_map_repo_folder", "The folder inside each map repository this server's maps lie under.",
-     nullptr,
-     "\"\": the game folder's own name, id1 or the mod's (the default); TEXT: that folder "
-     "instead, as quake/fortress; .: the repository's top",
-     false, "sv_map_repo"},
     {"sv_loadentfiles",
      "Whether a map's entities come from an entity file when the server has one for it.", "1",
      "1: maps/<sv_loadentfiles_dir>/<map>.ent, else maps/<map>.ent, else the map's own (the "
@@ -209,6 +198,7 @@ std::span<const gs::GameRule> endpoint_rules() {
           std::span<const gs::GameRule>(gs::kLrconRules),
           std::span<const gs::GameRule>(gs::kWebFilesRules),
           std::span<const gs::GameRule>(kEndpointRules),
+          std::span<const gs::GameRule>(kMapRepoRules),
           std::span<const gs::GameRule>(shooters_edge::client::kHotRules),
           std::span<const gs::GameRule>(shooters_edge::bots::kBotNetRules)})
       for (const gs::GameRule& r : t) out.push_back(r);
@@ -413,16 +403,11 @@ bool endpoint_settings(const gs::ServerConfig& c, ServerConfig& cfg, std::string
   cfg.reconnect_wait_s = reconnect_wait;
   if (const auto it = c.rules.find("sv_download_server"); it != c.rules.end())
     cfg.download_server = it->second;
-  if (const auto it = c.rules.find("sv_map_repo"); it != c.rules.end()) cfg.map_repo = it->second;
-  if (const auto it = c.rules.find("sv_map_repo_folder"); it != c.rules.end()) {
-    if (!it->second.empty() && !ge::shooter::map_repo_folder_ok(it->second)) {
-      error = "sv_map_repo_folder \"" + it->second +
-              "\" is not a folder in a repository: plain names with / between, or . for its top "
-              "(--explain=sv_map_repo_folder shows where it was set)";
-      return false;
-    }
-    cfg.map_repo_folder = it->second;
-  }
+  MapRepoSettings repo;
+  if (!read_map_repo_settings(c, repo, error)) return false;
+  cfg.map_repo = repo.repos;
+  cfg.map_repo_folder = repo.folder;
+  cfg.map_repo_keep = repo.keep;
   if (!gs::web_files_config(c, cfg.web, error)) return false;
   cfg.locked = locked != 0;
   if (const auto it = c.rules.find("lrcon_password"); it != c.rules.end())

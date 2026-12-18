@@ -87,6 +87,7 @@ Q2ClientConfig q2_config(Remote& r, const JoinConfig& cfg) {
   s.ask_looks = true;     // Quake's looks of Quake's weapons (classic remix)
   s.ask_sheet = true;     // the settings sheet, the server settings page's
   s.ask_map_pack = true;  // the map's pack fetched whole from our server
+  s.fetch_map_repo = q2_remote(r).join.map_repo;  // the server's map repositories first
   s.ask_arsenal = true;   // the weapons held and the ammunition, a weapon change predicted
   s.ask_scores = true;    // every player's frags: the announcer's lead (remix_voice.hpp)
   s.ask_match = true;     // the match's phase: a match recorded on its own (match_auto_record)
@@ -483,6 +484,7 @@ void q2_remote_settings(Remote& r,
   j.downloads.pics = kind("allow_download_pics", "1");
   j.downloads.others = kind("allow_download_others", "0");
   j.nodelta = cvar("cl_nodelta", "0") != "0";
+  j.map_repo = cvar("cl_map_repo", "1") != "0";
   j.protocol = std::atoi(cvar("cl_protocol", "0").c_str());
   j.msglen = std::atoi(cvar("net_maxmsglen", "1390").c_str());
   j.chantype = std::atoi(cvar("net_chantype", "1").c_str());

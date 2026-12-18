@@ -414,6 +414,33 @@ TEST(a_multiview_recording_converts_to_one_players_view_for_the_oldest_clients) 
   CHECK(multiview_to_client(mvd, -1, mvd.size(), -1, again) == rec);
 }
 
+TEST(a_players_view_leaves_out_watchers_and_empty_slots_a_multiview_recording_keeps) {
+  // A multiview recording may keep a state for every slot; the player's own program was sent
+  // the players alone, and the oldest client predicts against at most 32 solids.
+  cl::MatchScript m = cl::highlight_match();
+  cl::MatchPlayer empty, watcher;
+  empty.origins = {{0, 0, 0}};
+  watcher.name = "watcher";
+  watcher.watcher = true;
+  watcher.origins = {{64, 64, 0}};
+  m.players.push_back(empty);
+  m.players.push_back(watcher);
+  const std::vector<uint8_t> mvd = cl::write_multiview_match(m);
+  cl::ConvertNotes notes;
+  const std::vector<uint8_t> rec = multiview_to_client(mvd, 0, mvd.size(), 0, notes);
+  cl::Demo d;
+  std::string error;
+  CHECK_MSG(cl::open_demo(rec, d, error), error);
+  std::array<bool, 6> seen{};
+  cl::DemoRead end;
+  while ((end = cl::next_frame(d, error)) == cl::DemoRead::frame)
+    for (size_t k = 0; k < seen.size() && k < d.state.players.size(); k++)
+      if (d.state.players[k].model != 0) seen[k] = true;
+  CHECK_MSG(end == cl::DemoRead::end, error);
+  CHECK(seen[1] && seen[2] && seen[3]);  // the other players
+  CHECK(!seen[4] && !seen[5]);           // the empty slot and the watcher
+}
+
 TEST(a_view_chosen_partway_starts_with_a_whole_signon_and_a_view_switched_starts_again) {
   const cl::MatchScript m = cl::highlight_match();
   const std::vector<uint8_t> mvd = cl::write_multiview_match(m);
