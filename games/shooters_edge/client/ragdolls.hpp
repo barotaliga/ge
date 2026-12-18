@@ -43,6 +43,7 @@
 
 #include "gpu/device.hpp"
 #include "ragdoll/body.hpp"
+#include "ragdoll/derive.hpp"
 #include "ragdoll/shapes.hpp"
 #include "ragdoll/skin.hpp"
 #include "render/morph.hpp"
@@ -115,6 +116,9 @@ struct RagdollIn {
   // A body first seen more than two steps past it dies as the game animates it.
   uint8_t start = 1;
   const ge::ragdoll::Shape* shape = nullptr;
+  // Its bones derived from its frames (ragdoll_rigs.hpp), or null: `shape` the table's. When set,
+  // `shape` is the rig's own.
+  const ge::ragdoll::Rig* rig = nullptr;
   // The CPU copy of the morph model's frames (what shadows and wounds read): its spare frame is
   // written with the GPU's.
   ge::render::MorphModel* mesh = nullptr;

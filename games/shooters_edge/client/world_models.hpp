@@ -67,6 +67,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/model_filters.hpp"
 #include "shooters_edge/client/own_body.hpp"
+#include "shooters_edge/client/ragdoll_rigs.hpp"
 #include "shooters_edge/client/ragdolls.hpp"
 
 namespace shooters_edge::effects {
@@ -262,6 +263,8 @@ struct ModelMemo {
   std::unordered_map<std::string, ge::render::MorphModel>
       morphs;                               // name#skin, as made from the file
   std::unordered_set<std::string> missing;  // names the files do not hold (or that did not read)
+  // A figure's ragdoll rig derived from its frames, by its file (ragdoll_rigs.hpp).
+  std::unordered_map<std::string, RigLater> rigs;
 };
 
 struct ModelLoad {
@@ -345,6 +348,8 @@ struct ModelKind {
   // death animation), each frame's step in a run of death frames and that run's length, and the
   // first of the kRagdollFrames spare frames each of its morph models carries after its own.
   const ge::ragdoll::Shape* ragdoll = nullptr;
+  // Its bones derived from its own frames (ragdoll_rigs.hpp; null or not `derived`: `ragdoll`).
+  RigLater rig;
   std::vector<uint8_t> death_step, death_length;
   uint32_t spare = kNone;
 };

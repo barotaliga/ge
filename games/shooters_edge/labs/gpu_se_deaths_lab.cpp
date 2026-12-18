@@ -54,6 +54,8 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/labs/limp_skin.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "vfs/pak.hpp"
@@ -171,6 +173,10 @@ struct Shot {
   std::vector<Row> rows;
   std::vector<gl::Picture> film;
   bool found = false;
+  // v_ragdoll: the limp body's skin on the last frame filmed (limp_skin.hpp), and what each
+  // falling model's frames gave.
+  shooters_edge::labs::LimpSkin limp;
+  std::vector<std::string> rigs;
 };
 
 struct Setup {
@@ -279,6 +285,7 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   }
   // The models drawn: what the pieces' trails read their model files' flags from.
   if (drawn) fx_state.models = &cl::world_models(*drawn);
+  if (drawn) shooters_edge::labs::wait_for_rigs(cl::world_models(*drawn));  // the bodies' bones
   const sh::Vec3f body = at;
   double next_draw = t;
   const int steps = static_cast<int>(s.seconds / tic);
@@ -315,7 +322,9 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
     cl::draw_world(*s.device, *drawn, view, fx, nullptr, 1.0 / 30, {}, out.view);
     const ge::gpu::Image img = ge::gpu::read_now(*s.device, out);
     shot.film.push_back(gl::Picture{int(img.width), int(img.height), img.rgba});
+    shot.limp = shooters_edge::labs::limp_skin(cl::world_models(*drawn).ragdolls);
   }
+  if (drawn) shot.rigs = shooters_edge::labs::rig_notes(cl::world_models(*drawn));
 }
 
 void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
@@ -343,6 +352,7 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
   lab.metric(id + ".piece-top", top, "units");
   lab.metric(id + ".piece-far", far, "units");
   lab.metric(id + ".blood-specks", specks, "count");
+  shooters_edge::labs::report_limp(lab, id, shot.limp, shot.rigs);
   lab.metric(id + ".specks", all_specks, "count");
   gl::LabTable table{id + ": every tenth of a second after the shot",
                      {"t (s)", "frame", "model", "pieces", "top (u)", "far (u)", "red specks"},

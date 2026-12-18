@@ -14,7 +14,9 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "ragdoll/samples.hpp"
 #include "shooters_edge/client/ragdoll_gore.hpp"
+#include "shooters_edge/client/ragdoll_rigs.hpp"
 #include "shooters_edge/client/ragdolls.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 
@@ -125,7 +127,78 @@ Run fall(std::vector<cl::LimpBlow> blows, double seconds, br::BrushTracer* brush
   return out;
 }
 
+// One of the engine's made-up animated models as a classic model's morph model: its frames (units
+// to metres), then the spare frames.
+gr::MorphModel sample_mesh(const ge::ragdoll::SampleModel& sm) {
+  gr::MorphModel m;
+  for (int32_t f = 0; f < sm.frames; f++) {
+    std::vector<float> at;
+    for (int32_t v = 0; v < sm.verts; v++) {
+      const ge::core::Vec3& p = sm.frame[size_t(f) * size_t(sm.verts) + size_t(v)];
+      at.insert(at.end(), {float(p.x * 0.025), float(p.y * 0.025), float(p.z * 0.025)});
+    }
+    m.positions.push_back(at);
+  }
+  m.indices = sm.triangles;
+  m.positions.insert(m.positions.end(), cl::kRagdollFrames, m.positions[0]);
+  m.normals.assign(m.positions.size(), std::vector<float>(m.positions[0].size(), 0));
+  return m;
+}
+
 }  // namespace
+
+TEST(a_models_own_frames_give_its_bones_and_a_body_falls_on_them) {
+  // M94i: a figure whose frames move its limbs apart falls on the bones they show (its shape the
+  // rig's), and lies on the floor; one whose frames only pulse keeps the table's shape.
+  const ge::ragdoll::SampleModel walker = ge::ragdoll::sample_figure();
+  gr::MorphModel mesh = sample_mesh(walker);
+  const auto rig = cl::ragdoll_rig_of(mesh, uint32_t(walker.frames));
+  CHECK_MSG(rig->derived, std::string("the walking figure gave no rig: ") + rig->why);
+  CHECK(rig->parts >= 6);
+  CHECK(cl::rig_fits(rig.get(), 1, mesh.vertex_count()));
+  CHECK(!cl::rig_fits(rig.get(), 1.5f, mesh.vertex_count()));
+  CHECK(!cl::rig_fits(rig.get(), 1, mesh.vertex_count() + 1));
+  const ge::ragdoll::SampleModel blob = ge::ragdoll::sample_blob();
+  const gr::MorphModel blob_mesh = sample_mesh(blob);
+  CHECK(!cl::ragdoll_rig_of(blob_mesh, uint32_t(blob.frames))->derived);
+
+  const sh::BoxHull floor = sh::make_box_hull({-4000, -4000, -400}, {4000, 4000, 0});
+  const sh::Hull hull = floor.hull();
+  cl::Ragdolls r;
+  cl::RagdollWorld world;
+  world.hull = &hull;
+  gr::MorphPose standing;
+  double low = 1e9, top = -1e9;
+  for (int n = 0; n <= 240; n++) {
+    const double t = n / 60.0;
+    cl::begin_ragdolls(r, t);
+    cl::RagdollIn in;
+    in.entity = 5;
+    in.modelindex = 3;
+    in.spare = uint32_t(walker.frames);
+    in.step = 1;
+    in.rig = rig.get();
+    in.shape = &rig->shape;
+    in.mesh = &mesh;
+    in.pose = &standing;
+    gr::MorphPose pose;
+    CHECK(cl::ragdoll_pose(nullptr, nullptr, r, world, in, t, pose));
+    const std::vector<float>& f = mesh.positions[pose.frame_a];
+    low = 1e9, top = -1e9;
+    for (size_t i = 1; i < f.size(); i += 3) {
+      low = std::min(low, double(pose.position[1] + f[i]));
+      top = std::max(top, double(pose.position[1] + f[i]));
+    }
+  }
+  CHECK(r.bodies.size() == 1);
+  CHECK(r.bodies[0].shape == &rig->shape);
+  CHECK(r.bodies[0].body.bones == rig->shape.bones);
+  CHECK_MSG(top < 0.8, "the body still stands: its top " + std::to_string(top));
+  // Its skin may lie a little into the floor: the derived fit's end balls are smaller than the
+  // limbs' tubes (7.4 cm on this figure at M94i, against the table's biped's 3.1 cm; M94j's limits
+  // and the fit's reach are the engine's).
+  CHECK_MSG(low > -0.09, "the body went through the floor: its lowest " + std::to_string(low));
+}
 
 TEST(a_run_of_death_frames_breaks_where_the_numbers_jump) {
   // A hundred a death: 101..103 one death, 201..202 the next; 9 then 10 counts on.
