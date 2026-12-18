@@ -14,7 +14,7 @@
 #include <iterator>
 
 #include "shooter/entity.hpp"
-#include "shooters_edge/rules/calls.hpp"
+#include "shooters_edge/server/rules_calls.hpp"
 
 namespace shooters_edge::server {
 
