@@ -255,6 +255,81 @@ TEST(map_gate_reads_every_lacking_map) {
   CHECK(map_gate(spec(nullptr), "q1", {"a"}).state == MapWant::none);
 }
 
+// A live broadcast of a match on a map the packs lack: the Watch page waits while it is fetched,
+// then hands the viewer every pack and the map's own pack after them (the viewer finds a map in a
+// folder beside the packs only so).
+TEST(a_live_matchs_fetched_map_reaches_the_watch_page) {
+  Fixture f("ge-hub-map-backends-watch");
+  Game g;
+  HubSpec s = spec(&g);
+  s.game_of = [](const ge::net::Status&) { return std::string("q1"); };
+  map_fetch_log_reset();
+  Poller p;
+  HubNode tv;
+  tv.address = ge::net::sim_address(1, 27970);
+  tv.kind = ge::net::NodeKind::tv;
+  tv.have = true;
+  tv.status.keys = {{"web", "27971"}, {"viewers", "0"}, {"delay_s", "2"}};
+  HubNode server;
+  server.address = ge::net::sim_address(2, 28501);
+  server.kind = ge::net::NodeKind::game;
+  server.have = true;
+  server.status.name = "Dallas";
+  server.status.map = "aerowalk";
+  ge::net::StatusStream st;
+  st.node = tv.address;
+  st.stream = 1;
+  server.status.streams.push_back(st);
+  p.nodes = {tv, server};
+  const std::string path = "/watch/sim:1:27970/1";
+  g.next = {MapWant::fetching, 4096, "maps.example", ""};
+  Answer a;
+  CHECK(watch_answer(p, s, path, 0, f.site, a));
+  CHECK(has(a.body, "Fetching the map <b>aerowalk</b> from maps.example: 4 kB so far"));
+  CHECK(has(a.body, "http-equiv=\"refresh\" content=\"1\"") && !has(a.body, "<canvas"));
+  CHECK(g.asked.back() == "q1:aerowalk");
+  write(fetched_dir(f.site.viewer_dir, "q1") + "/maps/aerowalk.bsp", bytes("the aerowalk map"));
+  g.next = {MapWant::ready, 0, "", ""};
+  CHECK(watch_answer(p, s, path, 0, f.site, a));
+  CHECK(!has(a.body, "Fetching") && !has(a.body, "does not have the map"));
+  ContentPack pack;
+  std::string error;
+  CHECK(map_content(f.site, s, "aerowalk", pack, error));
+  const size_t packs = a.body.find("--pack=/viewer/pak0.pak");
+  const size_t own = a.body.find("--pack=/" + content_path(pack.sha));
+  CHECK(packs != std::string::npos && own != std::string::npos && packs < own);
+  CHECK(has(a.body, "--tv=ws://"));
+  // The log: the fetch begun, then in.
+  const std::vector<std::string> lines = map_fetch_lines(s, 0);
+  CHECK(lines.size() == 2);
+  CHECK(lines[0] == "fetching the map aerowalk of q1 from maps.example");
+  CHECK(lines[1] == "the map aerowalk of q1 fetched from maps.example: 4 kB");
+  // A map the packs hold: the viewer gets the packs alone, as before.
+  p.nodes[1].status.map = "near";
+  CHECK(watch_answer(p, s, path, 0, f.site, a));
+  CHECK(has(a.body, "--pack=/viewer/pak0.pak") && !has(a.body, "--pack=/content/"));
+}
+
+// The log follows a fetch that ends with no page asked: `map_fetch_lines` asks the game again.
+TEST(the_map_fetch_log_follows_a_fetch_to_its_end) {
+  Game g;
+  const HubSpec s = spec(&g);
+  map_fetch_log_reset();
+  g.next = {MapWant::fetching, 100, "maps.example", ""};
+  CHECK(map_gate(s, "q1", {"dm9"}).state == MapWant::fetching);
+  CHECK(map_gate(s, "q1", {"dm9"}).state == MapWant::fetching);  // one line, not two
+  CHECK(map_fetch_lines(s, 0) ==
+        std::vector<std::string>{"fetching the map dm9 of q1 from maps.example"});
+  g.next = {MapWant::failed, 0, "", "no source has it"};
+  CHECK(map_fetch_lines(s, 500000).empty());  // asked again at most once a second
+  CHECK(map_fetch_lines(s, 1000000) ==
+        std::vector<std::string>{"the map dm9 of q1 could not be fetched: no source has it"});
+  CHECK(map_fetch_lines(s, 3000000).empty());
+  g.next = {};  // a map no source is asked for says nothing
+  map_gate(s, "q1", {"dm10"});
+  CHECK(map_fetch_lines(s, 4000000).empty());
+}
+
 TEST(a_browse_word_that_does_not_resolve_is_left_out) {
   std::vector<ge::net::Address> out;
   const std::vector<std::string> lines =

@@ -32,6 +32,7 @@
 // ge:keywords hub content pack demo files minimal download zstd pak viewer cache content-address
 // ge:keywords demo_content content_answer demo_files file_needs map_content map_files viewer_maps
 // ge:keywords play-page map-pack content-file file-list by-hash content_list_path
+// ge:keywords viewer_folders_hold_map fetched-map
 // ge:skill net
 // ge:test tests/hub_content_test.cpp
 #pragma once
@@ -76,6 +77,10 @@ bool map_name_ok(std::string_view map);
 // The maps (`maps/<name>.bsp`) the packs and folders beside the viewer hold, by name; read again
 // only when a pack or a folder's `maps/` changes.
 std::vector<std::string> viewer_maps(const Site& site);
+// Whether a folder beside the viewer's packs (a game's fetched maps among them) holds `map`, as
+// `maps/<map>.bsp` or its own pack `maps/<map>.pak` / `.pk3`: the viewer, handed only the packs,
+// would not find it there (a Watch page hands it the map's pack as well).
+bool viewer_folders_hold_map(const Site& site, std::string_view map);
 // The archive's paths of a pack's file list and of one file by its hash (web/file_list.hpp).
 std::string content_list_path(std::string_view sha);
 std::string content_file_path(std::string_view sha);

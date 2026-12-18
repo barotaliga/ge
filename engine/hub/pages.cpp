@@ -62,7 +62,9 @@ std::string head(const HubSpec& spec, const std::string& title, bool refresh, in
       "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">";
   if (every_s > 0) h += "<meta http-equiv=\"refresh\" content=\"" + std::to_string(every_s) + "\">";
   h += "<title>" + html_escape(title) + " · " + html_escape(spec.game) + "</title>";
-  h += "<link rel=\"stylesheet\" href=\"/style.css\"></head>\n<body>";
+  // No icon of its own: an empty one, so no browser asks for /favicon.ico and logs a 404.
+  h += "<link rel=\"icon\" href=\"data:,\"><link rel=\"stylesheet\" "
+       "href=\"/style.css\"></head>\n<body>";
   return h;
 }
 
@@ -493,11 +495,20 @@ std::string demos_page(const Site& site, const HubSpec& spec, std::string_view t
 
 Answer hub_answer(const Poller& p, const HubSpec& spec, std::string_view target, int64_t now_us,
                   const Site& site) {
-  if (Answer a; archive_answer(site.archive, target, site.unix_s, a)) return a;
+  if (Answer a; archive_answer(site.archive, target, site.unix_s, a)) {
+    std::string path = target_path(target);
+    while (path.size() > 1 && path.back() == '/') path.pop_back();
+    if (site.relay_demos != nullptr && path == "/v1/demos") {
+      relay_demos_api(*site.relay_demos, target, a);
+      a.max_age_s = std::min(a.max_age_s, 30);
+    }
+    return a;
+  }
   if (Answer a; radar_answer(site.archive, spec, target, a)) return a;
   if (Answer a; watch_answer(p, spec, target, now_us, site, a)) return a;
   std::string path = target_path(target);
-  if (path == "/v1" || path.rfind("/v1/", 0) == 0) return api_answer(p, spec, target, now_us);
+  if (path == "/v1" || path.rfind("/v1/", 0) == 0)
+    return api_answer(p, spec, target, now_us, site.relays);
   while (path.size() > 1 && path.back() == '/') path.pop_back();
   if (path == "/demos") return html(200, demos_page(site, spec, target), 30);
   if (path == "/" || path.empty()) {
