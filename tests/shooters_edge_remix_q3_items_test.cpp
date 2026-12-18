@@ -4,7 +4,8 @@
 // to 200, at the one share of 0.66); on Quake II's rules, which fire Quake III Arena's weapons
 // whole, the rest of what lies on a map is renamed to Quake III Arena's model of the same role.
 //
-// ge:summary Tests Quake III Arena's armour, health, ammo and power-ups in Quake's and Quake II's rules
+// ge:summary Tests Quake III Arena's armour, health, ammo and power-ups in Quake's and Quake
+// ge:summary II's rules
 // ge:keywords test remix cr_items q3 armour health ammo power-up pooled-armour item-look rename
 // ge:skill shooter testing
 #include <memory>
