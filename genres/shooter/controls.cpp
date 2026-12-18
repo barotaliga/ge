@@ -264,8 +264,8 @@ void add_control_cvars(console::Console& con, Controls& c) {
                       "+attack: Fires your weapon while held. With cl_quickweapon 1 it fires the "
                       "best weapon of cl_quickweapon_prio you carry, then switches back.");
   b.attack2 = &con.add_button("attack2",
-                              "+attack2: Fires the best weapon of cl_quickweapon_prio2 you carry "
-                              "while held, then switches back.");
+                              "+attack2: Fires the best hitscan weapon you carry while held, then "
+                              "switches back.");
   b.use = &con.add_button("use", "+use: the use button while held (a server's game may act on it)");
   b.moveup = &con.add_button("moveup", "+moveup: Swims up while held.");
   b.movedown = &con.add_button(

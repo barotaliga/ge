@@ -154,9 +154,9 @@ struct JoinConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): groupe
   // THE PACKET RATE (`cl_c2spps`): packets a second (0: one a move; else held to 10..72). A move
   // over the rate is held back, its sequence spent, and rides in the next packet as a backup:
   // never more than two in a row, never one when a move it would carry has an impulse
-  // (`cl_c2sImpulseBackup`: 1 the new move, 2 the one before too, 3 the one before that; 0 none).
+  // (the new move and the two before it are checked).
   int c2spps = 0;
-  int c2s_impulse_backup = 3;
+  int c2s_impulse_backup = 3;  // the moves checked for an impulse; tests set fewer
   // What the join asks the server for, by the player's settings; each game's row reads the ones its
   // protocol has (Quake's: its extension bits).
   bool vweps = true;             // cl_novweps 0: the visible weapons

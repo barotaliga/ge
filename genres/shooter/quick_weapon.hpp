@@ -35,8 +35,8 @@
 // ge:summary Quick weapon for any shooter: a fire key fires the best weapon carried, then
 // ge:summary switches back
 // ge:keywords quick-weapon quickfire weapon-priority best-weapon switch-back attack2 fire-key
-// ge:keywords cl_quickweapon cl_quickweapon_prio cl_quickweapon_prio2 cl_quickweapon_default
-// ge:keywords cl_quickweapon_hide cl_quickweapon_preview ghost-weapon weapon-preview quick_step
+// ge:keywords cl_quickweapon cl_quickweapon_prio cl_quickweapon_default
+// ge:keywords cl_quickweapon_hide ghost-weapon weapon-preview quick_step
 // ge:skill shooter input
 // ge:test tests/shooter_quick_weapon_test.cpp
 #pragma once

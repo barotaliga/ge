@@ -51,17 +51,9 @@ void step_list(WeaponChoice& w, const hud::Status& s, int dir) {
   w.list[0] = found;
 }
 
-// A choice made (not one only shown): the list forgotten down to it with cl_weaponforgetorder.
+// A choice made (not one only shown): remembered for `weapon 10` and `weapon 12`.
 int chosen(WeaponChoice& w, int n) {
   if (n >= 1 && n <= kMaxWeapon) w.last = n;
-  if (w.forget && n != 0) {
-    w.list.fill(0);
-    w.list[0] = n;
-    if (n == 2 || w.hide_axe)
-      w.list[1] = 1;
-    else
-      w.list[1] = 2, w.list[2] = 1;
-  }
   return n;
 }
 
@@ -89,7 +81,7 @@ void add_choice_cvars(con::Console& c, WeaponChoice& w) {
           .max = 4,
           .values = "0: the weapon at once (the default); 1: on the next attack; 2: as 1, but at "
                     "once while attacking; 3, 4: as 1 and 2 in deathmatch mode 1 only",
-          .related = "cl_weaponforgetorder weapon"},
+          .related = "weapon"},
          &w.preselect);
   v.bind({.name = "cl_weaponhide",
           .fallback = "0",
@@ -100,22 +92,6 @@ void add_choice_cvars(con::Console& c, WeaponChoice& w) {
           .max = 2,
           .values = "0: never (the default); 1: always; 2: in deathmatch mode 1 only"},
          &w.hide);
-  v.bind({.name = "cl_weaponhide_axe",
-          .fallback = "0",
-          .flags = con::kArchive,
-          .help = "Whether the weapon put away for is the axe rather than the shotgun.",
-          .kind = con::CvarKind::boolean,
-          .values = "0: the shotgun (the default); 1: the axe"},
-         &w.hide_axe);
-  v.bind({.name = "cl_weaponforgetorder",
-          .fallback = "0",
-          .flags = con::kArchive,
-          .help = "Whether a weapon key forgets its list once it has chosen.",
-          .kind = con::CvarKind::boolean,
-          .values = "0: the list stays the order to choose from (the default); 1: the weapon "
-                    "chosen, then the shotgun and the axe",
-          .related = "cl_weaponpreselect weapon"},
-         &w.forget);
   c.add_command("weapon",
                 "weapon <n> [n ...]: Switches to the first weapon of the list you can fire; 10 is "
                 "the next up, 12 the next down.",
@@ -156,7 +132,7 @@ void choice_moves(WeaponChoice& w, const hud::Status& s, ge::shooter::Moves& m) 
   }
   if (released && hide_now(w)) {
     const bool shotgun = s.has(hud::Weapon::shotgun) && s.ammo_for(hud::Weapon::shotgun) >= 1;
-    m.impulse = !w.hide_axe && shotgun ? 2 : 1;
+    m.impulse = shotgun ? 2 : 1;
   }
 }
 

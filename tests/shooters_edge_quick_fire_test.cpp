@@ -95,11 +95,11 @@ TEST(the_cvars_set_the_lists_and_switches) {
   CHECK(d.preview && !d.hide);
   con.execute(
       "cl_quickweapon 1; cl_quickweapon_prio \"6 7\"; cl_quickweapon_default 1; "
-      "cl_quickweapon_preview 0; cl_quickweapon_hide 1");
+      "cl_quickweapon_hide 1");
   const sh::QuickSettings& s = cl::quick_settings(c.quick);
   CHECK(s.on[0] && s.prio[0] == (std::vector<int>{6, 7}) && s.fallback == std::vector<int>{1});
   CHECK(!s.preview && s.hide);
-  CHECK(con.cvars().find("cl_quickweapon_prio2") != nullptr);
+  CHECK(con.cvars().find("cl_quickweapon_prio2") == nullptr);  // +attack2's list is fixed
 }
 
 TEST(the_status_reads_as_weapons_ready_with_a_shots_ammunition) {
