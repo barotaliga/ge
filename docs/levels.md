@@ -898,6 +898,12 @@ the repository's page for a person to get it himself. The file is kept in the ga
 change happens. A map no repository holds leaves the server where it is, said. Nothing is fetched
 for a map the server has.
 
+**The map list** (`genres/shooter/map_repo_index.hpp`). A repository may list the maps it offers in
+`<game>/maps/index.txt`: one map a line, its name first, anything after it on the line passed
+over, `#` a note. The server asks each repository's index once it runs and adds the maps it lacks
+to its map list (`$com_maplist`, Quake II's `listmaps`), so a player sees what may be asked
+before anything is fetched. A repository without an index adds nothing.
+
 **What the server keeps** (`sv_map_repo_keep`, in megabytes; 0, the default, no limit). Every file
 a repository gave is listed in the game folder's `maps/map-repo-kept.txt` with the time it was
 last played, renewed at each change to it. Once those files together pass the limit, the least

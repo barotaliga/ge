@@ -67,6 +67,8 @@ TEST(a_q2_server_and_its_client_fetch_a_map_they_lack_from_the_repository) {
   const std::vector<uint8_t> map = hall();
   std::map<std::string, std::vector<uint8_t>> served;
   served["repo/baseq2/maps/far.bsp"] = map;
+  const std::string index = "far  The Far Hall\n# a note\nHALL\nbad/name\n";
+  served["repo/baseq2/maps/index.txt"] = {index.begin(), index.end()};
   std::string error;
   gn::FileServer web;
   const bool up = gn::file_server_open(
@@ -131,6 +133,14 @@ TEST(a_q2_server_and_its_client_fetch_a_map_they_lack_from_the_repository) {
   };
   CHECK_MSG(frames(300, [&] { return client.stage == cn::ClientStage::active; }), client.refused);
 
+  // The map list: the server's own maps and those the repository's index offers, each once.
+  std::vector<std::string> listed;
+  CHECK(frames(20000, [&] {
+    g.maps(s.state, listed);
+    return listed.size() == 2;
+  }));
+  CHECK(listed == (std::vector<std::string>{"far", "hall"}));
+
   // A map nobody holds: no repository gives it, the server stays.
   CHECK(g.console(s.state, "map nowhere"));
   CHECK(frames(20000, [&] { return printed(client, "The map stays"); }));
@@ -150,8 +160,8 @@ TEST(a_q2_server_and_its_client_fetch_a_map_they_lack_from_the_repository) {
   for (const std::string& line : client.http.said)
     told = told || line == "[REPO] maps/far.bsp came from " + repo + "/";
   CHECK(told);
-  // Served twice: once to the server, once to the client.
-  CHECK_MSG(web.stats.served == 2, "served " + std::to_string(web.stats.served) + " times");
+  // Served three times: the index, then the map to the server and to the client.
+  CHECK_MSG(web.stats.served == 3, "served " + std::to_string(web.stats.served) + " times");
   // The book of kept maps lists it.
   std::ifstream book(root / "baseq2" / "maps" / "map-repo-kept.txt");
   std::string line;
