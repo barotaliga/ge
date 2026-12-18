@@ -339,15 +339,20 @@ void relay_demos_api(const RelayDemos& r, std::string_view target, Answer& demos
   if (q.page == 1) {
     for (const RelayDemoRow* row : relay_demos_find(r, q, static_cast<size_t>(q.per))) {
       std::vector<std::string> sides;
+      sides.reserve(row->sides.size());
       for (const std::string& side : row->sides) sides.push_back(json_str(plain_text(side)));
-      const std::string at = gn::url_escape(row->relay), name = gn::url_escape(row->name);
+      const std::string name = gn::url_escape(row->name);
+      std::string watch = "/relay-demo?at=";
+      watch += gn::url_escape(row->relay);
+      watch += "&name=";
+      watch += name;
       rows.push_back(json_obj({{"relay", json_str(row->relay)},
                                {"name", json_str(plain_text(row->name))},
                                {"mode", json_str(plain_text(row->mode))},
                                {"map", json_str(plain_text(row->map))},
                                {"sides", json_arr(sides)},
                                {"time", json_num(row->time_s)},
-                               {"watch", json_str("/relay-demo?at=" + at + "&name=" + name)},
+                               {"watch", json_str(watch)},
                                {"file", json_str("http://" + row->relay + "/demos/" + name)}}));
     }
   }
