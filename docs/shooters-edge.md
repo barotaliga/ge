@@ -915,7 +915,7 @@ stays for community mods' sources.
   number per statement, the sidecar `ge qc` reads: `parse_lines` in `kits/progs/file.hpp`). Without it a fault names the function and the
   statement.
 - **What the server offers**: every standard builtin (1–82), and the extensions in
-  `server/catalogue.hpp`, each answered by `checkextension` (the maths, `tokenize`, `tracebox`,
+  `q1/server/catalogue.hpp`, each answered by `checkextension` (the maths, `tokenize`, `tracebox`,
   `randomvec`, `registercvar`, `min`/`max`/`bound`, `cvar_string`, the string extensions and
   `strzone`, `calltimeofday`, pausing, visible weapons, the console's `set`, client commands,
   `items2`, the extra move types, `etos`, `findfloat`, `findchain`, `findchainfloat`, `copyentity`, `vectorvectors`, the inverse
@@ -1069,7 +1069,7 @@ remix, a feature of classic-enhance (M18u), shown only when two full games are l
 
 The adapter answers what a game's FILES hold. What its RULES do is the other half: the listen
 server, the dedicated server, the campaign, the bots and the recorder all hold the QC server
-(`server/qc_server.hpp`) itself today. A second program form (Quake II's native rules, a
+(`q1/server/qc_server.hpp`) itself today. A second program form (Quake II's native rules, a
 sandboxed bytecode, the engine's C++ mod as the whole game) needs them to hold a **runner**
 instead, of which the QC server is the first implementation. Steps 1 to 4 below have landed
 (`server/rules_world.hpp`, `server/rules_runner.hpp`). Step 5, Quake II's runner (M18t4), is
@@ -1277,7 +1277,7 @@ path wins) and hands it to the server (`QcServerOptions::localized`), which puts
 level's name, so no client sees a key. The program's own builtins (the prints that take a key and
 arguments, the finale's end, a local sound, debug drawing, the player's weapon-switch flags, path
 walking, bots' moves) are installed by number in its first form and bound by name in its later one
-(`server/catalogue.hpp` § The re-release's program); all but the prints do nothing and return 0,
+(`q1/server/catalogue.hpp` § The re-release's program); all but the prints do nothing and return 0,
 the classic behaviour each falls back to. Its achievement message (52, one string) is stepped over.
 
 ### Single player and multiplayer as variants of our mod

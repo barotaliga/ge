@@ -84,9 +84,9 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
 #include "shooters_edge/net/voice_out.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "shooters_edge/server/campaign.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 
 namespace shooters_edge::server {
 struct GameModule;

@@ -17,7 +17,7 @@
 
 #include "progs/localized.hpp"
 #include "progs/stdlib.hpp"
-#include "shooters_edge/server/builtins.hpp"
+#include "shooters_edge/q1/server/builtins.hpp"
 
 namespace shooters_edge::server {
 

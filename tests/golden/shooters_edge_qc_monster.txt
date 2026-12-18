@@ -1,4 +1,4 @@
-# games/shooters_edge/server/bi_monster.cpp's own record: call, origin x y z and ideal_yaw as float bits after it (tests/shooters_edge_qc_monster_test.cpp)
+# games/shooters_edge/q1/server/bi_monster.cpp's own record: call, origin x y z and ideal_yaw as float bits after it (tests/shooters_edge_qc_monster_test.cpp)
 18 c312dce0 c33adce0 41c04000 42340000
 31 c0ae204d c235c3fe 41c04000 42340000
 4a 42d76429 42d76430 41c04000 42b40000

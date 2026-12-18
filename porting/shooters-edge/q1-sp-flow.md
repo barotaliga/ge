@@ -204,7 +204,7 @@ config. Separately, a game with one player stops while the menu, console or chat
 game with more than one never stops for them.
 
 Ours [read]: in a campaign the window has no `pause` command (the server's own `pause` exists
-only on the match's command path, `server/commands.cpp`, which the window's console does not
+only on the match's command path, `q1/server/commands.cpp`, which the window's console does not
 reach for a campaign), so the key does nothing and there is no picture. `client/main.cpp` stops
 the campaign whenever the console or menu is open, in coop too, including a networked coop whose
 joiners then freeze with it. Whether our chat line pauses a single-player game (the original's
@@ -495,7 +495,7 @@ Original [read]: the host frame is the real time since the last, at most 72 a se
   - `skill <n>` on the server: sets the setting, which takes effect at the next map start (and at once wherever the program reads the setting).
 - **Ours** [read]:
   - `bf` is dropped (row 3). It is the only stuffed command this program sends [derived from its strings].
-  - `restart` and `skill` reach our server's console through `localcmd` (`server/commands.cpp`), so those match.
+  - `restart` and `skill` reach our server's console through `localcmd` (`q1/server/commands.cpp`), so those match.
   - `menu_loadgame` is the re-release's program, not this one.
 
 ## The final boss's death and the game's ending (clean-room answers, 2026-11-26)

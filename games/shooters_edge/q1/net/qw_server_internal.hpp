@@ -33,7 +33,7 @@
 #include "shooters_edge/q1/net/qw_pov_record.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_talk.hpp"
-#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
 
 namespace shooters_edge::net {
 namespace pg = ge::progs;

@@ -24,10 +24,10 @@
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/defs/q1_body.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/q2/defs/q2_body.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 #include "shooters_edge/q2/server/q2_quake_arms.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;

@@ -10,8 +10,8 @@
 // ge:test tests/shooters_edge_rules_runner_test.cpp
 #include "shooters_edge/server/rules_runner.hpp"
 
-#include "shooters_edge/server/commands.hpp"
-#include "shooters_edge/server/qc_server.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 
 namespace shooters_edge::server {
 

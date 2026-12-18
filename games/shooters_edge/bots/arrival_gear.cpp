@@ -14,7 +14,7 @@
 #include "core/num_text.hpp"
 #include "progs/file.hpp"
 #include "progs/vm.hpp"
-#include "shooters_edge/server/qc_server.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 
 namespace shooters_edge::bots {
 

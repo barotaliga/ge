@@ -11,8 +11,8 @@
 #include <cstring>
 
 #include "progs/stdlib.hpp"
-#include "shooters_edge/server/builtins.hpp"
-#include "shooters_edge/server/catalogue.hpp"
+#include "shooters_edge/q1/server/builtins.hpp"
+#include "shooters_edge/q1/server/catalogue.hpp"
 
 namespace shooters_edge::server {
 

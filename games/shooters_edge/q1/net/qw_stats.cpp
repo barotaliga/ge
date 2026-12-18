@@ -15,7 +15,7 @@
 #include "progs/vm.hpp"
 #include "shooter/trace.hpp"
 #include "shooters_edge/q1/net/qw_missiles.hpp"
-#include "shooters_edge/server/qc_server.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 
 namespace shooters_edge::net {
 

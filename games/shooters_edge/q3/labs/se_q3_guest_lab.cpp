@@ -34,7 +34,6 @@
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "shooters_edge/server/game_module.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 
 namespace {
 
@@ -57,31 +56,32 @@ struct Watch {
   sh::Vec3f last;
 };
 
-// The host's rules for `game`: Quake's program from its packs, or a module's own rules.
+// The host's rules for `game`: Quake's program from its packs, or a module's own rules; each made
+// by that game's row.
 sv::RulesRunner host_rules(const std::string& game,
                            const std::function<bool(std::string_view, std::string&)>& read,
                            pg::Progs& progs, std::string& error) {
-  if (game != "q1") {
-    const sv::GameModule* m = sv::game_module(game);
-    if (m == nullptr) {
-      error = "this build holds no " + game;
+  const sv::GameModule* m = sv::game_module(game);
+  if (m == nullptr) {
+    error = "this build holds no " + game;
+    return {};
+  }
+  sv::ModuleRules opt;
+  if (game == "q1") {
+    std::string bytes;
+    if (!read("progs.dat", bytes)) {
+      error = "the host's packs hold no progs.dat";
       return {};
     }
-    return m->make_rules(sv::ModuleRules{});
+    if (!pg::load_progs(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size(), progs, error,
+                        pg::every_form()))
+      return {};
+    opt.program = &progs;
+    opt.max_entities = 1024;
   }
-  std::string bytes;
-  if (!read("progs.dat", bytes)) {
-    error = "the host's packs hold no progs.dat";
-    return {};
-  }
-  if (!pg::load_progs(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size(), progs, error,
-                      pg::every_form()))
-    return {};
-  sv::QcServerOptions so;
-  so.loop.max_edicts = 1024;
-  std::unique_ptr<sv::QcServer> qc = sv::make_qc_server(progs, so, error);
-  if (!qc) return {};
-  return sv::qc_runner(std::move(qc));
+  sv::RulesRunner r = m->make_rules(opt);
+  if (!r && error.empty()) error = "the program server refused the host's progs.dat";
+  return r;
 }
 
 void run(gl::Lab& lab) {

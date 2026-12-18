@@ -25,8 +25,8 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 
 namespace {
 

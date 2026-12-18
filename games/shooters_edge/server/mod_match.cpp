@@ -16,7 +16,7 @@
 #include "core/prng.hpp"
 #include "progs/text.hpp"
 #include "shooter/client.hpp"
-#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
 #include "shooters_edge/server/rules_package.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 #include "shooters_edge/sim/arena.hpp"

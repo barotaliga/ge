@@ -47,9 +47,9 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/wire_view.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
-#include "shooters_edge/server/commands.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 
 namespace {
 

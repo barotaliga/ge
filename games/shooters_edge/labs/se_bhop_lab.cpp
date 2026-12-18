@@ -63,10 +63,10 @@
 #include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/hop_course.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
-#include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/messages.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 
 namespace {
 

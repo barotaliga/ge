@@ -26,10 +26,10 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/q3/defs/q3_arm_strings.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
-#include "shooters_edge/server/commands.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 
 namespace cl = shooters_edge::client;
 namespace pf = shooters_edge::profiles;

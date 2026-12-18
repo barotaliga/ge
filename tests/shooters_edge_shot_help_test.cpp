@@ -14,9 +14,9 @@
 #include "check.hpp"
 #include "shooter/server.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 #include "shooters_edge/server/shot_help.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 

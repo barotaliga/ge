@@ -9,8 +9,8 @@
 #include <string>
 
 #include "progs/vm.hpp"
-#include "shooters_edge/server/commands.hpp"
-#include "shooters_edge/server/qc_server.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 
 namespace shooters_edge::server {
 

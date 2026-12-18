@@ -21,10 +21,10 @@
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/q2/client/q2_game_screen.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/server/game_module.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 
 namespace sv = shooters_edge::server;
 

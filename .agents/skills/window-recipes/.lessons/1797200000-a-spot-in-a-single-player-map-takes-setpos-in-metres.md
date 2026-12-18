@@ -1,7 +1,7 @@
 ---
 title: A spot on a single-player map is reached by setpos in metres, and the base folder holds id1
 date: 2026-12-13
-scope: games/shooters_edge/server/commands.cpp, .agents/skills/window-recipes/scripts/run.sh
+scope: games/shooters_edge/q1/server/commands.cpp, .agents/skills/window-recipes/scripts/run.sh
 concepts: [recipe, setpos, metres, basedir, centre-print, screenshot]
 ---
 

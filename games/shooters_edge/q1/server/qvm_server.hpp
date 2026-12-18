@@ -43,7 +43,7 @@
 #include <vector>
 
 #include "progs/text.hpp"
-#include "shooters_edge/server/qc_server.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 #include "shooters_edge/sim/qvm_program.hpp"
 

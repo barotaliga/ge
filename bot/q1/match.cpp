@@ -48,7 +48,7 @@
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/q1/net/qw_wire.hpp"
-#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
 
 namespace sb = ge::shooterbots;
 

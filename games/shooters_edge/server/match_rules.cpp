@@ -10,7 +10,7 @@
 
 #include "core/num_text.hpp"
 #include "shooter/pmove.hpp"
-#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
 
 namespace shooters_edge::server {
 

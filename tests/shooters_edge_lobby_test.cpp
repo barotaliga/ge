@@ -29,8 +29,8 @@
 #include "shooters_edge/menu/lobby_screen.hpp"
 #include "shooters_edge/q1/menu/q1_menu_art.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/lobby.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 
 namespace {
 

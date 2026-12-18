@@ -26,9 +26,9 @@
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/q2/defs/q2_arm_strings.hpp"
 #include "shooters_edge/q2/defs/q2_arms.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 #include "vfs/pak.hpp"
 
 namespace cl = shooters_edge::client;

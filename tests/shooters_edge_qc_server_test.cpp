@@ -19,7 +19,7 @@
 #include "check.hpp"
 #include "progs/assembler.hpp"
 #include "shooter/client.hpp"
-#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
 #include "shooters_edge_qc_fixture.hpp"
 
 using qcfix::ent;

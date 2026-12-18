@@ -1,4 +1,4 @@
-// Tests: the mod server's hooks and their order (games/shooters_edge/server/commands.hpp and
+// Tests: the mod server's hooks and their order (games/shooters_edge/q1/server/commands.hpp and
 // qc_server.hpp). An assembled mod logs every hook it has with dprint: connecting (SetNewParms,
 // ClientConnect, PutClientInServer; a spectator's SpectatorConnect), a frame (each player's
 // pre-think and post-think as its packet is read, then StartFrame; a spectator's think),

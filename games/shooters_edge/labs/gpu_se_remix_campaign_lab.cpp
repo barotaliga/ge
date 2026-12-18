@@ -50,9 +50,9 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/campaign.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 
 namespace {
 
