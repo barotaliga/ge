@@ -23,7 +23,8 @@
 //
 // ge:summary Regular-expression triggers: a player's alias run on a game line matching a pattern
 // ge:keywords re_trigger re_trigger_options re_trigger_delete re_trigger_enable re_trigger_disable
-// ge:keywords re_trigger_match re_trigger_match_0 match-macros regex trigger message-trigger mask final remove
+// ge:keywords re_trigger_match re_trigger_match_0 match-macros regex trigger message-trigger
+// ge:keywords mask final remove
 // ge:skill console
 // ge:test tests/console_re_triggers_test.cpp
 #pragma once

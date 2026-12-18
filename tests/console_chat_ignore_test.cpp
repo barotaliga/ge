@@ -48,7 +48,7 @@ TEST(a_player_is_ignored_by_name_or_number_until_the_place_changes_hands) {
   CHECK(m.drops(con::ChatKind::everyone, 1));
   CHECK(!m.drops(con::ChatKind::everyone, 2));
   CHECK(!m.drops(con::ChatKind::team, 1));  // team chat stays
-  m.run("ignore 3");  // the third place's player
+  m.run("ignore 3");                        // the third place's player
   CHECK(m.drops(con::ChatKind::everyone, 2));
   m.r.names[2] = "robert";  // a rename keeps it
   CHECK(m.drops(con::ChatKind::everyone, 2));

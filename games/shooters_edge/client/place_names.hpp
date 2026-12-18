@@ -73,10 +73,10 @@ inline constexpr std::string_view kSomeplace = "someplace";
 
 struct PlaceNames {
   ge::classic::Locs locs;
-  std::string map;                               // the map the points were read for ("": none yet)
-  std::filesystem::path game_dir;                // the game folder on disk a file is saved under
-  const ge::console::Cvar* load = nullptr;       // tp_loadlocs (null: on)
-  const ge::console::Cvar* range = nullptr;      // loc_dist (null: no limit)
+  std::string map;                           // the map the points were read for ("": none yet)
+  std::filesystem::path game_dir;            // the game folder on disk a file is saved under
+  const ge::console::Cvar* load = nullptr;   // tp_loadlocs (null: on)
+  const ge::console::Cvar* range = nullptr;  // loc_dist (null: no limit)
   // Where the player's view stops: the line along it from where the player stands, 8,192 units
   // or to the first solid (`$loc_there`); false (or null) when no game is playing.
   std::function<bool(ge::shooter::Vec3f&)> looked_at;

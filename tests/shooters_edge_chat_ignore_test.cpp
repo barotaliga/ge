@@ -195,7 +195,8 @@ TEST(quake2s_chat_settings_clean_follow_trigger_and_feed) {
   CHECK(g.chat.feed.lines().empty());
 }
 
-// The team's extras on a kept line: fakes shown plain, the sound trigger, the queries and msg_trigger.
+// The team's extras on a kept line: fakes shown plain, the sound trigger, the queries and
+// msg_trigger.
 TEST(the_teams_extras_on_a_kept_line) {
   con::Console c;
   cl::QwIgnore g;

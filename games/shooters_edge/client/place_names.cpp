@@ -346,8 +346,7 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
         if (sub.empty()) {
           if (!in_game(c, at)) return;
           const std::string name = ge::classic::loc_name_at(p.locs, at, range_of(p), sight_of(p));
-          c.print(name.empty() ? std::string(kSomeplace)
-                               : name);
+          c.print(name.empty() ? std::string(kSomeplace) : name);
         } else if (sub == "add") {
           add(c, shifted("addloc", true));
         } else if (sub == "del") {

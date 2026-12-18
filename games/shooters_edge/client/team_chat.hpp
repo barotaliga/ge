@@ -1,15 +1,17 @@
 // TEAM CHAT AND THE GAME'S EVENTS IN A PLAYER'S CONFIG (docs/shooters-edge.md § Configs).
 // - **say and say_team** (`add_team_chat`): the line's PERCENT CODES are filled in from the
 //   player's own state, then its FUN CHARACTERS become the classic font's glyphs, then it is quoted
-//   and sent. `cl_parseSay 0` sends the line as written. `cl_floodprot 1` keeps back a line past four in any four seconds, saying
-//   "Flood Protection".
+//   and sent. `cl_parseSay 0` sends the line as written. `cl_floodprot 1` keeps back a line past
+//   four in any four seconds, saying "Flood Protection".
 // - **The percent codes** (`fill_team_codes`): `%h` health, `%a` armour, `%A` its class word, `%c`
 //   cells, `%w` the weapon in hand and its ammunition (`rl:23`), `%b` the best weapon owned (best
-//   first: rockets, lightning, grenades, nails, shotguns) and its ammunition (Quake II's by its own words, `rg`, `bfg`, best first),
-//   `%p` `%P` the powerups, `%R` the rune, `%u` what the player needs (team_chat_codes.cpp's fixed limits), `%l` the place
-//   the player is in, `%d` where they last died this map, `%L` that place for five seconds after a
-//   death and the place now after, `%r` the last place named, `%S` the skin. `%[a]`, `%[h]`, `%[p]`
-//   add gold brackets when low (armour under 30, health under 50, a powerup held). `%%` is a `%`;
+//   first: rockets, lightning, grenades, nails, shotguns) and its ammunition (Quake II's by its own
+//   words, `rg`, `bfg`, best first),
+//   `%p` `%P` the powerups, `%R` the rune, `%u` what the player needs (team_chat_codes.cpp's fixed
+//   limits), `%l` the place the player is in, `%d` where they last died this map, `%L` that place
+//   for five seconds after a death and the place now after, `%r` the last place named, `%S` the
+//   skin. `%[a]`, `%[h]`, `%[p]` add gold brackets when low (armour under 30, health under 50, a
+//   powerup held). `%%` is a `%`;
 //   `%<width>X` with `l`, `r` or `c` before the `>` pads or cuts
 //   (`%<5r>h`). `%i` the last pickup and where (`ra at quad`), `%X` the pickup, `%Y` its place, all
 //   for 15 seconds; `%k` and `%m` the same for five. What the player points at
@@ -29,11 +31,11 @@
 //   recording watched also `f_mapend` (the level's end), `f_countdownstart` (the server's `status`
 //   turned to countdown), `f_countdownbreak` (back to standby from it) and `f_flagdeath` in
 //   `f_death`'s place when the player died carrying a flag (`carries_flag`). The deaths,
-//   `f_respawn` and `f_took` are a team's, run only with a teammate in the game. What fires outside a match has no gate (`hook_event`):
-//   `f_demostart`, `f_demoend`, `f_demomatchstart`, `f_focusgained`, the server list's
-//   `f_sbrefreshdone` and the spectator's camera `f_trackspectate` and `f_freeflyspectate`;
-//   `cfg_load` runs `f_cfgload` after the config it read; `f_start` and `f_exit` are the
-//   engine's (console/cfg.hpp).
+//   `f_respawn` and `f_took` are a team's, run only with a teammate in the game. What fires outside
+//   a match has no gate (`hook_event`): `f_demostart`, `f_demoend`, `f_demomatchstart`,
+//   `f_focusgained`, the server list's `f_sbrefreshdone` and the spectator's camera
+//   `f_trackspectate` and `f_freeflyspectate`; `cfg_load` runs `f_cfgload` after the config it
+//   read; `f_start` and `f_exit` are the engine's (console/cfg.hpp).
 // - **The canned messages** (`team_message`, the `tp_msg*` commands): `tp_msgreport`, `lost`,
 //   `need`, `safe`, `killme`, `help`, `utake`, `enemypwr`, `quaddead`, `getquad`, `getpent` and the
 //   one-line set (`yesok`, `nocancel`, `itemsoon`, `waiting`, `slipped`, `replace`, `trick`,
@@ -156,8 +158,9 @@ std::string hand_weapon_word(const ge::console::Console& con, const hud::Status&
 // first.
 void demo_event(ge::console::Console& con, TeamChat& chat, bool start, bool ran_out = false);
 
-// The player's `alias` queued whenever it exists, with no teammate needed: a recording's start, end and match start, the window's focus coming back, the
-// spectator's camera locked on a player (`f_trackspectate`) or let go of one (`f_freeflyspectate`).
+// The player's `alias` queued whenever it exists, with no teammate needed: a recording's start, end
+// and match start, the window's focus coming back, the spectator's camera locked on a player
+// (`f_trackspectate`) or let go of one (`f_freeflyspectate`).
 void hook_event(ge::console::Console& con, std::string_view alias);
 
 // Whether the player `state` is of carries a flag: a capture-the-flag flag's glow on him (Quake

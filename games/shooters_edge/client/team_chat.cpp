@@ -201,26 +201,26 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
          .min = 0,
          .values = "0: no check (the default); 1..N: held to 4 lines in 4 seconds"});
   for (const char* cmd : {"say", "say_team"})
-    c.add_command(
-        cmd,
-        std::string(cmd) + " <words>: " +
-            (std::string_view(cmd) == "say"
-                 ? "Says the words to everyone, filling in the % codes."
-                 : "Says the words to your team, filling in the % codes."),
-        [&chat](con::Console& con, const con::Args& a) {
-          std::string text = a.rest(0);
-          if (text.size() >= 2 && text.front() == '"' && text.back() == '"')
-            text = text.substr(1, text.size() - 2);
-          if (text.empty()) return;
-          if (on(con, "cl_parseSay")) text = fill_team_codes(con, chat, text);
-          text = fun_characters(text, true);
-          if (flooding(con, chat)) {
-            con.print("Flood Protection");
-            return;
-          }
-          const std::string line = a[0] + " \"" + text + "\"";
-          if (!chat.send || !chat.send(line)) con.print("You need to be in a game to talk.");
-        });
+    c.add_command(cmd,
+                  std::string(cmd) + " <words>: " +
+                      (std::string_view(cmd) == "say"
+                           ? "Says the words to everyone, filling in the % codes."
+                           : "Says the words to your team, filling in the % codes."),
+                  [&chat](con::Console& con, const con::Args& a) {
+                    std::string text = a.rest(0);
+                    if (text.size() >= 2 && text.front() == '"' && text.back() == '"')
+                      text = text.substr(1, text.size() - 2);
+                    if (text.empty()) return;
+                    if (on(con, "cl_parseSay")) text = fill_team_codes(con, chat, text);
+                    text = fun_characters(text, true);
+                    if (flooding(con, chat)) {
+                      con.print("Flood Protection");
+                      return;
+                    }
+                    const std::string line = a[0] + " \"" + text + "\"";
+                    if (!chat.send || !chat.send(line))
+                      con.print("You need to be in a game to talk.");
+                  });
   // What each canned message says, for its help.
   static constexpr std::pair<const char*, const char*> kCannedHelp[] = {
       {"report", "Reports to your team what you have and where you are."},
@@ -359,14 +359,10 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
     chat.game = base->value;
   // A strict ruleset's match keeps the events that would script a reaction quiet (triggers_quiet).
   const bool quiet = c.triggers_quiet();
-  if (bonuses > chat.bonuses && !quiet)
-    run_alias(c, "f_bonusflash");  // whether it flashes or not
+  if (bonuses > chat.bonuses && !quiet) run_alias(c, "f_bonusflash");  // whether it flashes or not
   chat.bonuses = bonuses;
   // A team's event: asked only when one happens, since finding a teammate reads the board.
-  const auto team = [&] {
-    return !quiet &&
-           (chat.teammates && chat.teammates());
-  };
+  const auto team = [&] { return !quiet && (chat.teammates && chat.teammates()); };
   if (map.empty()) return;
   if (map != chat.map) {  // a new map: what was remembered goes, f_newmap then its first frame
     chat.map = std::string(map);
@@ -388,8 +384,7 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
     for (char& ch : now) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     if (now != chat.match_status) {
       if (now == "countdown") run_alias(c, "f_countdownstart");
-      if (now == "standby" && chat.match_status == "countdown")
-        run_alias(c, "f_countdownbreak");
+      if (now == "standby" && chat.match_status == "countdown") run_alias(c, "f_countdownbreak");
       chat.match_status = now;
     }
     // $team1 and $team2: the players' distinct teams (their names with teamplay off), in order

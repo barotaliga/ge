@@ -152,8 +152,7 @@ void add_team_macros(con::Console& con, TeamChat& chat) {
       "colored_short_powerups", [ch] { return power_letters(ch->status); },
       "The powerups you have as letters: q, r, p.");
   team(
-      "tp_powerups",
-      [&con, ch] { return power_words(con, ch->status, ""); },
+      "tp_powerups", [&con, ch] { return power_words(con, ch->status, ""); },
       "The powerups you have, as words.");
   team("need", code("%u"),
        "What you need, in the team's words (health, armour, the ammunition of your weapons).");
