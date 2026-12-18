@@ -100,7 +100,7 @@ struct Game {
   std::string masters[5];                 // sv_master1..5: "host[:port]" each, "" none
   std::string masters_read;               // the five as last resolved
   std::vector<std::string> master_names;  // each resolved one's name, beside `beats.masters`
-  Q3Beats beats;
+  ge::gen3::Beats beats;
   int32_t max_rate = 0;     // sv_maxrate
   bool pure = true;         // sv_pure, from the next map
   bool listed = true;       // sv_public: the masters told it is up

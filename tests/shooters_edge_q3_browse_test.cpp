@@ -1,8 +1,8 @@
-// Quake III Arena's server answers a browser (q3/net/q3_browse.hpp): the info and status
-// answers' texts and their reading, the answers' bucket, the heartbeats' rounds, and the
-// dedicated server answering asks on its port and beating to a master.
+// Quake III Arena's server answers a browser (q3/net/q3_browse.hpp over gen3/browse.hpp): its
+// heartbeat word, the dedicated server answering asks on its port and beating to a master, and
+// the server lists that read its answers.
 //
-// ge:summary Tests of Quake III Arena's browser answers, the answers' bucket and heartbeats
+// ge:summary Tests: Quake III Arena's dedicated server answering browsers and its masters
 // ge:keywords q3 browse getinfo getstatus heartbeat bucket master dedicated test
 // ge:skill net shooter
 #include <filesystem>
@@ -29,8 +29,8 @@ namespace fs = std::filesystem;
 namespace gn = ge::net;
 namespace gs = ge::server;
 
-Q3BrowseFacts facts() {
-  Q3BrowseFacts f;
+ge::gen3::BrowseFacts facts() {
+  ge::gen3::BrowseFacts f;
   f.server_info = "\\sv_hostname\\Arena Night\\mapname\\q3dm6\\g_gametype\\0\\fraglimit\\20";
   f.host_name = "Arena Night";
   f.map = "q3dm6";
@@ -40,78 +40,8 @@ Q3BrowseFacts facts() {
 }
 }  // namespace
 
-TEST(an_info_answer_is_short_and_carries_the_askers_word_back) {
-  const std::string text = q3_info_answer(facts(), "xyz");
-  CHECK(text ==
-        "infoResponse\n\\challenge\\xyz\\protocol\\68\\hostname\\Arena Night\\mapname\\q3dm6"
-        "\\clients\\2\\sv_maxclients\\8\\gametype\\0\\pure\\0");
-  std::string info;
-  CHECK(q3_read_info_answer(text, info));
-  CHECK(ge::gen3::packet_info_value(info, "challenge") == "xyz" &&
-        ge::gen3::packet_info_value(info, "clients") == "2");
-  // A word an info string cannot carry is left out, never written into it.
-  const std::string bad = q3_info_answer(facts(), "a\\pure\\1");
-  CHECK(bad.find("challenge") == std::string::npos);
-  CHECK(!q3_read_info_answer("statusResponse\n\\a\\b", info));
-  Q3BrowseFacts mod = facts();
-  mod.game_folder = "arena";
-  CHECK(q3_info_answer(mod, "").find("\\game\\arena") != std::string::npos);
-  // The join's ping limits are told only when set.
-  CHECK(q3_info_answer(mod, "").find("Ping") == std::string::npos);
-  mod.min_ping = 40;
-  mod.max_ping = 250;
-  const std::string limited = q3_info_answer(mod, "");
-  CHECK_MSG(limited.find("\\minPing\\40\\maxPing\\250") != std::string::npos, limited);
-}
-
-TEST(a_status_answer_is_the_server_info_and_a_line_a_client) {
-  const std::string text = q3_status_answer(facts(), "77");
-  std::string info;
-  std::vector<Q3BrowsePlayer> players;
-  CHECK(q3_read_status_answer(text, info, players));
-  CHECK(ge::gen3::packet_info_value(info, "challenge") == "77" &&
-        ge::gen3::packet_info_value(info, "fraglimit") == "20");
-  CHECK(ge::gen3::packet_info_value(info, "sv_hostname") == "Arena Night");
-  CHECK(players.size() == 2);
-  if (players.size() != 2) return;
-  CHECK(players[0].score == 12 && players[0].ping == 48 && players[0].name == "Walker");
-  CHECK(players[1].score == -1 && players[1].ping == 999 && players[1].name == "Late Comer");
-  // More clients than a datagram holds: whole lines, and no more.
-  Q3BrowseFacts crowd = facts();
-  crowd.players.assign(64, {5, 50, std::string(30, 'n')});
-  const std::string full = q3_status_answer(crowd, "");
-  CHECK(full.size() <= kQ3BrowseBytes && full.back() == '\n');
-  CHECK(q3_read_status_answer(full, info, players));
-  CHECK(players.size() > 20 && players.size() < 64 && players.back().name.size() == 30);
-}
-
-TEST(a_flood_of_asks_draws_ten_answers_and_ten_more_a_second) {
-  Q3BrowseBucket b;
-  int got = 0;
-  for (int i = 0; i < 50; i++) got += q3_browse_draw(b, 1000) ? 1 : 0;
-  CHECK(got == 10 && b.unanswered == 40);
-  CHECK(!q3_browse_draw(b, 1099));
-  CHECK(q3_browse_draw(b, 1100) && !q3_browse_draw(b, 1100));
-  got = 0;
-  for (int i = 0; i < 50; i++) got += q3_browse_draw(b, 9000) ? 1 : 0;
-  CHECK(got == 10);
-}
-
-TEST(a_heartbeat_goes_each_five_minutes_and_when_the_server_fills_or_empties) {
-  Q3Beats beats;
-  CHECK(q3_beats_due(beats, 0, 0, 8).empty());  // no master named
-  beats.masters = {gn::sim_address(2, kQ3MasterPort)};
-  CHECK(q3_beats_due(beats, 1000, 0, 8).size() == 1);
-  CHECK(q3_beats_due(beats, 2000, 0, 8).empty());
-  CHECK(q3_beats_due(beats, 3000, 1, 8).size() == 1);  // empty to not
-  CHECK(q3_beats_due(beats, 4000, 2, 8).empty());
-  CHECK(q3_beats_due(beats, 5000, 8, 8).size() == 1);  // full
-  CHECK(q3_beats_due(beats, 6000, 7, 8).size() == 1);
-  CHECK(q3_beats_due(beats, 6000 + 299'000, 7, 8).empty());
-  CHECK(q3_beats_due(beats, 6000 + 300'000, 7, 8).size() == 1);
-  CHECK(q3_beats_due(beats, 6000 + 300'001, 7, 8, true).size() == 1);
-  CHECK(beats.sent == 6);
-  CHECK(q3_heartbeat_text() == "heartbeat QuakeArena-1\n");
+TEST(the_heartbeat_names_the_game_by_its_word) {
+  CHECK(ge::gen3::heartbeat_text(kQ3HeartbeatWord) == "heartbeat QuakeArena-1\n");
 }
 
 TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master) {
@@ -188,7 +118,7 @@ TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master)
   CHECK(answers.size() == 1);
   std::string info;
   if (answers.size() == 1) {
-    CHECK(q3_read_info_answer(answers[0], info));
+    CHECK(ge::gen3::read_info_answer(answers[0], info));
     CHECK(ge::gen3::packet_info_value(info, "challenge") == "abc" &&
           ge::gen3::packet_info_value(info, "hostname") == "Browsed");
     CHECK(ge::gen3::packet_info_value(info, "mapname") == "hall" &&
@@ -204,10 +134,10 @@ TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master)
   answers.clear();
   ask("getstatus 9");
   run(0.2, true);
-  std::vector<Q3BrowsePlayer> players;
+  std::vector<ge::gen3::BrowsePlayer> players;
   CHECK(answers.size() == 1);
   if (answers.size() == 1) {
-    CHECK(q3_read_status_answer(answers[0], info, players));
+    CHECK(ge::gen3::read_status_answer(answers[0], info, players));
     CHECK(ge::gen3::packet_info_value(info, "challenge") == "9" &&
           ge::gen3::packet_info_value(info, "mapname") == "hall");
     CHECK(players.size() == 1);
@@ -234,7 +164,7 @@ TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master)
   run(0.2, true);
   CHECK(answers.size() == 1);
   if (answers.size() == 1) {
-    CHECK(q3_read_info_answer(answers[0], info));
+    CHECK(ge::gen3::read_info_answer(answers[0], info));
     CHECK(ge::gen3::packet_info_value(info, "challenge") == "back" &&
           ge::gen3::packet_info_value(info, "gametype") == "0");
   }
@@ -255,16 +185,16 @@ TEST(the_server_list_reads_a_status_answer_and_a_masters_list) {
   CHECK(std::string(reinterpret_cast<const char*>(ask) + 4, n - 4) == "getservers 68 empty full");
   CHECK(q3_status_query(ask, 5) == 0);
 
-  Q3BrowseFacts f = facts();
+  ge::gen3::BrowseFacts f = facts();
   f.server_info += "\\sv_maxclients\\8\\g_needpass\\1\\game\\osp";
   f.server_info.replace(f.server_info.find("g_gametype\\0"), 12, "g_gametype\\3");
-  const std::string answer = "\xff\xff\xff\xff" + q3_status_answer(f, "");
+  const std::string answer = "\xff\xff\xff\xff" + ge::gen3::status_answer(f, "");
   gn::ServerInfo info;
   const auto* bytes = reinterpret_cast<const uint8_t*>(answer.data());
   CHECK(q3_read_status(bytes, answer.size(), info));
   CHECK(info.name == "Arena Night" && info.map == "q3dm6" && info.mode == "team");
   f.server_info.replace(f.server_info.find("g_gametype\\3"), 12, "g_gametype\\6");
-  const std::string overload = "\xff\xff\xff\xff" + q3_status_answer(f, "");
+  const std::string overload = "\xff\xff\xff\xff" + ge::gen3::status_answer(f, "");
   gn::ServerInfo team_arena;
   CHECK(q3_read_status(reinterpret_cast<const uint8_t*>(overload.data()), overload.size(),
                        team_arena) &&

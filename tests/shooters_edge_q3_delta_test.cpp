@@ -36,7 +36,7 @@ std::vector<uint8_t> hex(const char* text) {
 
 template <class Record>
 bool same(const Record& a, const Record& b) {
-  return cn::q3_same_bits(a, b);
+  return ge::gen3::same_bits(a, b);
 }
 
 TEST(the_tables_cover_the_records) {
@@ -44,7 +44,7 @@ TEST(the_tables_cover_the_records) {
   CHECK(cn::q3_player_fields().size() == 48);
   // Each word of an entity's record but its number is in the table once.
   bool seen[52] = {};
-  for (const cn::Q3Field& f : cn::q3_entity_fields()) {
+  for (const ge::gen3::Field& f : cn::q3_entity_fields()) {
     CHECK(f.word >= 1 && f.word < 52 && !seen[f.word]);
     seen[f.word] = true;
   }

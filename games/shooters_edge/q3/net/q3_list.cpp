@@ -50,8 +50,8 @@ size_t q3_status_query(uint8_t* out, size_t cap) { return ask("getstatus", out, 
 bool q3_read_status(const uint8_t* data, size_t size, gn::ServerInfo& out) {
   std::string_view text;
   std::string info;
-  std::vector<Q3BrowsePlayer> players;
-  if (!marked(data, size, text) || !q3_read_status_answer(text, info, players)) return false;
+  std::vector<ge::gen3::BrowsePlayer> players;
+  if (!marked(data, size, text) || !ge::gen3::read_status_answer(text, info, players)) return false;
   if (info.empty() || info[0] != '\\') return false;
   out = gn::ServerInfo{};
   // Every pair, in the server's order.
@@ -71,7 +71,7 @@ bool q3_read_status(const uint8_t* data, size_t size, gn::ServerInfo& out) {
   out.mode = mode_of(ge::gen3::read_int(ge::gen3::packet_info_value(info, "g_gametype")));
   out.max_players = ge::gen3::read_int(ge::gen3::packet_info_value(info, "sv_maxclients"));
   out.locked = ge::gen3::packet_info_value(info, "g_needpass") == "1";
-  for (Q3BrowsePlayer& p : players) {
+  for (ge::gen3::BrowsePlayer& p : players) {
     gn::ServerPlayer one;
     one.name = std::move(p.name);
     one.frags = p.score;

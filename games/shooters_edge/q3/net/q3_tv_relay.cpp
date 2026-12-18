@@ -326,10 +326,11 @@ namespace {
 void beat(Q3TvRelay& relay, int64_t now_us, bool force) {
   if (relay.config.masters.empty() || relay.face_port == nullptr) return;
   relay.beats.masters = relay.config.masters;
-  const std::vector<uint8_t> packet = ge::gen3::oob_text(q3_heartbeat_text());
+  const std::vector<uint8_t> packet =
+      ge::gen3::oob_text(ge::gen3::heartbeat_text(kQ3HeartbeatWord));
   for (const gn::Address& to :
-       q3_beats_due(relay.beats, now_us / 1000, q3_tv_face_viewers(relay.face),
-                    relay.config.face.max_viewers, force))
+       ge::gen3::beats_due(relay.beats, now_us / 1000, q3_tv_face_viewers(relay.face),
+                           relay.config.face.max_viewers, force))
     gn::transport_send(*relay.face_port, to, packet.data(), packet.size(), now_us);
 }
 

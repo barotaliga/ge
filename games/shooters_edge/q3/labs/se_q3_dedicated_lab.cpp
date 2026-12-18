@@ -199,11 +199,11 @@ void run(gl::Lab& lab) {
     for (int n;
          (n = gn::transport_receive(list, buffer, sizeof buffer, from, server.now_us)) > 4;) {
       std::string info, players;
-      std::vector<cn::Q3BrowsePlayer> in;
-      if (!cn::q3_read_status_answer({reinterpret_cast<const char*>(buffer) + 4, size_t(n) - 4},
-                                     info, in))
+      std::vector<ge::gen3::BrowsePlayer> in;
+      if (!ge::gen3::read_status_answer({reinterpret_cast<const char*>(buffer) + 4, size_t(n) - 4},
+                                        info, in))
         continue;
-      for (const cn::Q3BrowsePlayer& p : in)
+      for (const ge::gen3::BrowsePlayer& p : in)
         players += (players.empty() ? "" : ", ") + std::to_string(p.score) + " " +
                    std::to_string(p.ping) + " " + p.name;
       browsed.rows.push_back({to_fixed(now_s, 1), ge::gen3::packet_info_value(info, "mapname"),

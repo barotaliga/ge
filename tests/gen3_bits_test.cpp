@@ -1,4 +1,4 @@
-// Quake III Arena's bit stream (q3/server/q3_bits.hpp): the code table held by its digest and by
+// Quake III Arena's bit stream (gen3/bits.hpp): the code table held by its digest and by
 // its shape (a full prefix code with the one spare leaf), a message of mixed values written to the
 // bytes the game's own program writes for them (measured) and read back, a message's length and
 // where a reader runs out, the writer's room, strings, and the code that is no value.
