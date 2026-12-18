@@ -18,6 +18,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "forward/forward.hpp"
+#include "gen3/text.hpp"
 #include "hud/net_graph.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
@@ -37,7 +38,6 @@
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_server_sheet.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "temp_dir.hpp"
 
@@ -395,10 +395,9 @@ TEST(the_window_joins_plays_talks_and_leaves) {
   CHECK(q3_remote_user_info(s.remote));
   CHECK(!q3_remote_user_info(s.remote));
   s.run(1);
-  CHECK_MSG(shooters_edge::server::q3_info_get(serve.game->user_info[0], "name") == "Windowed",
+  CHECK_MSG(ge::gen3::info_get(serve.game->user_info[0], "name") == "Windowed",
             serve.game->user_info[0]);
-  CHECK(shooters_edge::server::q3_info_get(serve.game->user_info[0], "snaps") ==
-        "40");  // the rest as it was
+  CHECK(ge::gen3::info_get(serve.game->user_info[0], "snaps") == "40");  // the rest as it was
   // A head of its own, the team figure and the pickups left to the server reach it too; the
   // server stops leaving the player's own pickups to the window.
   std::map<std::string, std::string> mine = {{"model", "visor"},       {"headmodel", "keel"},
@@ -416,9 +415,8 @@ TEST(the_window_joins_plays_talks_and_leaves) {
   CHECK(q3_remote_user_info(s.remote));
   s.run(1);
   const std::string& told = serve.game->user_info[0];
-  for (const auto& [key, value] : mine)
-    CHECK_MSG(shooters_edge::server::q3_info_get(told, key) == value, key);
-  CHECK_MSG(shooters_edge::server::q3_info_get(told, "cg_mymod") == "7", told);
+  for (const auto& [key, value] : mine) CHECK_MSG(ge::gen3::info_get(told, key) == value, key);
+  CHECK_MSG(ge::gen3::info_get(told, "cg_mymod") == "7", told);
   CHECK(!serve.game->clients[0].pers.predict_item_pickup);
   s.remote.setting = nullptr;
   s.remote.made_user_info = nullptr;

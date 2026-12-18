@@ -7,13 +7,13 @@
 #include <memory>
 #include <utility>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/server/q3_bot_roster.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -108,11 +108,11 @@ bool q3_serve_bots_drop(Q3ServeBots& b, Q3Serve& serve, int slot) {
 }
 
 int q3_serve_bots_named(const Q3ServeBots& b, const Q3Serve& serve, std::string_view name) {
-  const std::string wanted = sv::q3_clean_text(name);
+  const std::string wanted = ge::gen3::clean_text(name);
   for (int slot = 1; slot < sh::kMaxClients; slot++) {
     if (!b.seats.bots[size_t(slot)]) continue;
-    const std::string held = sv::q3_info_get(serve.game->user_info[slot], "name");
-    if (q3_same_word(sv::q3_clean_text(held), wanted)) return slot;
+    const std::string held = ge::gen3::info_get(serve.game->user_info[slot], "name");
+    if (q3_same_word(ge::gen3::clean_text(held), wanted)) return slot;
   }
   return -1;
 }

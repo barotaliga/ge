@@ -28,7 +28,7 @@
 #include <string>
 #include <vector>
 
-#include "shooters_edge/q3/server/q3_script_reader.hpp"
+#include "gen3/script_reader.hpp"
 
 namespace shooters_edge::server {
 
@@ -51,14 +51,14 @@ struct Q3BotCharacter {
 };
 
 struct Q3BotCharacters {
-  Q3ScriptOpen open;                                 // reads a bot file
+  ge::gen3::ScriptOpen open;                         // reads a bot file
   bool read_again = false;                           // a fresh read each time, freeing allowed
   std::vector<std::optional<Q3BotCharacter>> slots;  // [0] unused
   std::vector<std::string> notes;                    // what reading said, in order
 };
 
 // The characters read through `open`, none yet.
-Q3BotCharacters q3_bot_characters(Q3ScriptOpen open);
+Q3BotCharacters q3_bot_characters(ge::gen3::ScriptOpen open);
 // The character of `file` at `skill`: its slot, 0 when none could be read.
 int32_t q3_bot_load_character(Q3BotCharacters& c, const std::string& file, float skill);
 // Frees slot `n` (only when characters are read again each time).

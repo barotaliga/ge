@@ -28,12 +28,12 @@
 #include <bit>
 #include <utility>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::server {
 
@@ -106,7 +106,7 @@ std::string clean_name(std::string_view in) {
 constexpr int32_t kFullHealth = 100;
 
 int32_t handicap_of(std::string_view info) {
-  const int32_t most = q3_read_int(q3_info_get(info, "handicap"));
+  const int32_t most = ge::gen3::read_int(ge::gen3::info_get(info, "handicap"));
   return most < 1 || most > kFullHealth ? kFullHealth : most;
 }
 
@@ -125,7 +125,8 @@ void init_session(Q3Game& g, int32_t n, std::string_view info) {
     } else {
       sess.team = gc::kQ3TeamSpectator;
     }
-  } else if (const std::string team = q3_info_get(info, "team"); !team.empty() && team[0] == 's') {
+  } else if (const std::string team = ge::gen3::info_get(info, "team");
+             !team.empty() && team[0] == 's') {
     sess.team = gc::kQ3TeamSpectator;
   } else if (g.set.game_type == gc::kQ3GameTournament) {
     sess.team = g.level.non_spectator_clients >= 2 ? gc::kQ3TeamSpectator : gc::kQ3TeamFree;
@@ -413,11 +414,11 @@ void q3_client_userinfo_changed(Q3Game& g, int32_t n) {
   if (info.find('"') != std::string::npos || info.find(';') != std::string::npos)
     info = "\\name\\badinfo";
 
-  if (q3_info_get(info, "ip") == "localhost") c.pers.local_client = true;
-  c.pers.predict_item_pickup = q3_read_int(q3_info_get(info, "cg_predictItems")) != 0;
+  if (ge::gen3::info_get(info, "ip") == "localhost") c.pers.local_client = true;
+  c.pers.predict_item_pickup = ge::gen3::read_int(ge::gen3::info_get(info, "cg_predictItems")) != 0;
 
   const std::string old_name = c.pers.name;
-  c.pers.name = clean_name(q3_info_get(info, "name"));
+  c.pers.name = clean_name(ge::gen3::info_get(info, "name"));
   if (c.sess.team == gc::kQ3TeamSpectator && c.sess.spectator == Q3Spectator::scoreboard)
     c.pers.name = "scoreboard";
   if (c.pers.connected == Q3Connected::yes && old_name != c.pers.name)
@@ -429,35 +430,35 @@ void q3_client_userinfo_changed(Q3Game& g, int32_t n) {
 
   const bool team_game = g.set.game_type >= gc::kQ3GameTeam;
   const std::string model =
-      cut(q3_info_get(info, team_game ? "team_model" : "model"), kMaxPath - 1);
+      cut(ge::gen3::info_get(info, team_game ? "team_model" : "model"), kMaxPath - 1);
   const std::string head =
-      cut(q3_info_get(info, team_game ? "team_headmodel" : "headmodel"), kMaxPath - 1);
+      cut(ge::gen3::info_get(info, team_game ? "team_headmodel" : "headmodel"), kMaxPath - 1);
   const bool bot = (e.r.sv_flags & kQ3SvBot) != 0;
   int32_t team = c.sess.team;
   if (team_game && bot) {
-    const std::string wish = q3_info_get(info, "team");
-    if (q3_same_text(wish, "red") || q3_same_text(wish, "r"))
+    const std::string wish = ge::gen3::info_get(info, "team");
+    if (ge::gen3::same_text(wish, "red") || ge::gen3::same_text(wish, "r"))
       team = gc::kQ3TeamRed;
-    else if (q3_same_text(wish, "blue") || q3_same_text(wish, "b"))
+    else if (ge::gen3::same_text(wish, "blue") || ge::gen3::same_text(wish, "b"))
       team = gc::kQ3TeamBlue;
     else
       team = q3_pick_team(g, n);
   }
 
-  const std::string overlay = q3_info_get(info, "teamoverlay");
-  c.pers.team_info = overlay.empty() || q3_read_int(overlay) != 0;
+  const std::string overlay = ge::gen3::info_get(info, "teamoverlay");
+  c.pers.team_info = overlay.empty() || ge::gen3::read_int(overlay) != 0;
 
   // What every client is told of this player.
-  const int32_t task = q3_read_int(q3_info_get(info, "teamtask"));
+  const int32_t task = ge::gen3::read_int(ge::gen3::info_get(info, "teamtask"));
   std::string told = "n\\" + c.pers.name + "\\t\\" + std::to_string(team) + "\\model\\" + model +
                      "\\hmodel\\" + head;
   if (!bot)
-    told += "\\g_redteam\\" + q3_info_get(info, "g_redteam") + "\\g_blueteam\\" +
-            q3_info_get(info, "g_blueteam");
-  told += "\\c1\\" + q3_info_get(info, "color1") + "\\c2\\" + q3_info_get(info, "color2") +
-          "\\hc\\" + std::to_string(c.pers.max_health) + "\\w\\" + std::to_string(c.sess.wins) +
-          "\\l\\" + std::to_string(c.sess.losses);
-  if (bot) told += "\\skill\\" + q3_info_get(info, "skill");
+    told += "\\g_redteam\\" + ge::gen3::info_get(info, "g_redteam") + "\\g_blueteam\\" +
+            ge::gen3::info_get(info, "g_blueteam");
+  told += "\\c1\\" + ge::gen3::info_get(info, "color1") + "\\c2\\" +
+          ge::gen3::info_get(info, "color2") + "\\hc\\" + std::to_string(c.pers.max_health) +
+          "\\w\\" + std::to_string(c.sess.wins) + "\\l\\" + std::to_string(c.sess.losses);
+  if (bot) told += "\\skill\\" + ge::gen3::info_get(info, "skill");
   told += "\\tt\\" + std::to_string(task) + "\\tl\\" + std::to_string(c.sess.team_leader ? 1 : 0);
   q3_log(g, "ClientUserinfoChanged: " + std::to_string(n) + " " + told);
   q3_set_config(g, kQ3CsPlayers + n, std::move(told));
@@ -467,12 +468,12 @@ std::string q3_client_connect(Q3Game& g, int32_t n, bool first_time, bool is_bot
   if (g.module) return q3_mod_connect(g, n, first_time, is_bot);
   Q3Ent& e = g.ents[n];
   const std::string& info = g.user_info[n];
-  const std::string ip = q3_info_get(info, "ip");
+  const std::string ip = ge::gen3::info_get(info, "ip");
   if (q3_address_banned(g, ip)) return "You are banned from this server.";
   if (!(e.r.sv_flags & kQ3SvBot) && ip != "localhost") {
     const std::string& password = g.set.password;
-    if (!password.empty() && !q3_same_text(password, "none") &&
-        password != q3_info_get(info, "password"))
+    if (!password.empty() && !ge::gen3::same_text(password, "none") &&
+        password != ge::gen3::info_get(info, "password"))
       return "Invalid password";
   }
 

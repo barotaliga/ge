@@ -27,6 +27,7 @@
 #include "brush/read.hpp"
 #include "console/cvar.hpp"
 #include "core/num_text.hpp"
+#include "gen3/text.hpp"
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "gpu/target.hpp"
@@ -49,7 +50,6 @@
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace {
 
@@ -113,8 +113,8 @@ Stand stand_of(const sv::Q3Game& g) {
     f.yaw = e.s.apos.base[1];
     f.weapon = e.s.weapon;
     f.torso = e.s.torso_anim & ~gc::kQ3AnimToggle;
-    f.model = sv::q3_info_get(g.user_info[f.client], "model");
-    f.name = sv::q3_clean_text(sv::q3_info_get(g.user_info[f.client], "name"));
+    f.model = ge::gen3::info_get(g.user_info[f.client], "model");
+    f.name = ge::gen3::clean_text(ge::gen3::info_get(g.user_info[f.client], "name"));
     out.figures.push_back(f);
   }
   out.eye = {level.intermission_origin.x, level.intermission_origin.y, level.intermission_origin.z};
@@ -373,10 +373,10 @@ void run(gl::Lab& lab) {
     for (int slot = 0; slot < kSlots; ++slot) {
       const bool in = s.game.clients[slot].pers.connected == sv::Q3Connected::yes;
       const std::string name =
-          in ? sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name")) : "";
+          in ? ge::gen3::clean_text(ge::gen3::info_get(s.game.user_info[slot], "name")) : "";
       if (name != names[slot] && !name.empty()) {
         joins.rows.push_back({fixed(t, 2), std::to_string(slot), name,
-                              std::string(sv::q3_info_get(s.game.user_info[slot], "skill"))});
+                              std::string(ge::gen3::info_get(s.game.user_info[slot], "skill"))});
         scores[size_t(slot)].label = name;
       }
       names[slot] = name;

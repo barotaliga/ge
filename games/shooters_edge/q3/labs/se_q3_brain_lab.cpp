@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "core/num_text.hpp"
+#include "gen3/text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
@@ -29,7 +30,6 @@
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace {
 
@@ -136,7 +136,7 @@ void run(gl::Lab& lab) {
     for (const sv::Q3ClientText& text : s.sent) {
       if (text.text.rfind("chat ", 0) != 0 && text.text.rfind("tchat ", 0) != 0) continue;
       const std::string line = fixed(s.time_ms * 0.001, 1) + " s  " +
-                               sv::q3_clean_text(sv::q3_split_words(text.text).back());
+                               ge::gen3::clean_text(ge::gen3::split_words(text.text).back());
       if (std::find(said.begin() + static_cast<std::ptrdiff_t>(before), said.end(), line) ==
           said.end())
         said.push_back(line);
@@ -176,7 +176,7 @@ void run(gl::Lab& lab) {
         if (s.brains && s.brains->minds[static_cast<size_t>(slot)])
           for (const MoodRow& row : kMoods)
             if (s.brains->minds[static_cast<size_t>(slot)]->mood == row.mood) mood = row.name;
-        died.push_back({sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name")),
+        died.push_back({ge::gen3::clean_text(ge::gen3::info_get(s.game.user_info[slot], "name")),
                         fixed(s.time_ms * 0.001, 1),
                         fixed(at.x, 0) + " " + fixed(at.y, 0) + " " + fixed(at.z, 0), mood, w.way});
       }
@@ -237,7 +237,8 @@ void run(gl::Lab& lab) {
   std::array<double, kMoods.size()> share{};
   for (const int slot : seated) {
     const Watch& w = watch[static_cast<size_t>(slot)];
-    const std::string name = sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name"));
+    const std::string name =
+        ge::gen3::clean_text(ge::gen3::info_get(s.game.user_info[slot], "name"));
     const int points = s.game.clients[slot].ps.persistant[gc::kQ3PersScore];
     minds += seats.bots[static_cast<size_t>(slot)]->brain ? 1 : 0;
     score += points;
@@ -259,7 +260,7 @@ void run(gl::Lab& lab) {
       sv::Q3Mind& m = *s.brains->minds[static_cast<size_t>(slot)];
       std::string word;
       sv::q3_brain_task_line(*s.brains, m, task, word);
-      if (!word.empty()) task += " " + sv::q3_clean_text(word);
+      if (!word.empty()) task += " " + ge::gen3::clean_text(word);
       if (teams && m.leader == sv::q3_brain_shown_name(*s.brains, slot)) task += " (leads)";
     }
     row.push_back(task);
@@ -282,7 +283,7 @@ void run(gl::Lab& lab) {
       int all = 0;
       for (const auto& [kind, n] : w.tasks) all += n;
       std::vector<std::string> row{
-          sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name"))};
+          ge::gen3::clean_text(ge::gen3::info_get(s.game.user_info[slot], "name"))};
       for (const auto& [kind, n] : kinds) {
         const auto it = w.tasks.find(kind);
         row.push_back(fixed(all > 0 && it != w.tasks.end() ? 100.0 * it->second / all : 0, 0) +
@@ -316,7 +317,7 @@ void run(gl::Lab& lab) {
     if (line.find(" Item: ") != std::string_view::npos) pickups++;
     const size_t at = line.find(" Kill: ");
     if (at == std::string_view::npos) continue;
-    const std::vector<std::string_view> words = sv::q3_split_words(line.substr(at + 7));
+    const std::vector<std::string_view> words = ge::gen3::split_words(line.substr(at + 7));
     if (words.size() < 2) continue;
     const int killer = std::atoi(std::string(words[0]).c_str());
     const int victim = std::atoi(std::string(words[1]).c_str());
@@ -414,7 +415,8 @@ void run(gl::Lab& lab) {
     for (const sh::Vec3f d : w.deaths_at)
       gl::draw_ring(plan.picture, plan.px(d.x), plan.py(d.y), 5, colour);
     gl::draw_text(plan.picture, 8 + static_cast<int>(i) * 90, 6,
-                  sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name")), colour, 2);
+                  ge::gen3::clean_text(ge::gen3::info_get(s.game.user_info[slot], "name")), colour,
+                  2);
   }
   lab.shot({"paths",
             std::to_string(seated.size()) + " OF QUAKE III ARENA'S OWN BOTS ON " + spec.name,

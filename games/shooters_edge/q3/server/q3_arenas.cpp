@@ -9,11 +9,9 @@
 #include <cstdio>
 #include <cstdlib>
 
-#include "shooters_edge/q3/defs/q3_info_lists.hpp"
+#include "gen3/info_lists.hpp"
 
 namespace shooters_edge::server {
-
-namespace gc = ge::classic;
 
 namespace {
 
@@ -23,15 +21,15 @@ constexpr int kLadderFrags = 10;
 void read_list(const Q3FileRead& read, std::string_view path, std::vector<Q3Arena>& out) {
   std::string text;
   if (!read(path, text)) return;
-  for (const gc::Q3InfoBlock& b : gc::q3_info_lists(text)) {
+  for (const ge::gen3::InfoBlock& b : ge::gen3::read_info_lists(text)) {
     Q3Arena a;
-    a.map = gc::q3_info_value(b, "map");
-    a.longname = gc::q3_info_value(b, "longname");
-    a.fraglimit = gc::q3_info_value(b, "fraglimit");
-    a.timelimit = gc::q3_info_value(b, "timelimit");
-    a.bots = gc::q3_info_value(b, "bots");
-    a.special = gc::q3_info_value(b, "special");
-    a.type = gc::q3_info_value(b, "type");
+    a.map = ge::gen3::info_value(b, "map");
+    a.longname = ge::gen3::info_value(b, "longname");
+    a.fraglimit = ge::gen3::info_value(b, "fraglimit");
+    a.timelimit = ge::gen3::info_value(b, "timelimit");
+    a.bots = ge::gen3::info_value(b, "bots");
+    a.special = ge::gen3::info_value(b, "special");
+    a.type = ge::gen3::info_value(b, "type");
     out.push_back(std::move(a));
   }
 }
@@ -66,9 +64,9 @@ std::vector<std::string> q3_lists_said(const Q3FileRead& read, const Q3FileList&
 }
 
 const Q3Arena* q3_arena_of(const std::vector<Q3Arena>& arenas, std::string_view map) {
-  const std::string wanted = gc::q3_small(map);
+  const std::string wanted = ge::gen3::small_text(map);
   for (const Q3Arena& a : arenas)
-    if (gc::q3_small(a.map) == wanted) return &a;
+    if (ge::gen3::small_text(a.map) == wanted) return &a;
   return nullptr;
 }
 
@@ -86,7 +84,8 @@ float q3_ladder_skill(float sp_skill) {
 
 std::vector<Q3ArenaBot> q3_arena_bots(const Q3Arena& arena, float skill) {
   std::vector<Q3ArenaBot> out;
-  int32_t at = kFirstJoinMs + (gc::q3_small(arena.special) == "training" ? kTrainingWaitMs : 0);
+  int32_t at =
+      kFirstJoinMs + (ge::gen3::small_text(arena.special) == "training" ? kTrainingWaitMs : 0);
   char shown[32];
   std::snprintf(shown, sizeof shown, "%f", static_cast<double>(skill));
   size_t from = 0;

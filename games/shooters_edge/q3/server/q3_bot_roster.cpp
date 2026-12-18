@@ -8,11 +8,9 @@
 
 #include <cstdio>
 
-#include "shooters_edge/q3/defs/q3_info_lists.hpp"
+#include "gen3/info_lists.hpp"
 
 namespace shooters_edge::server {
-
-namespace gc = ge::classic;
 
 namespace {
 
@@ -33,16 +31,16 @@ namespace {
 void read_list(const Q3FileRead& read, std::string_view path, std::vector<Q3BotInfo>& out) {
   std::string text;
   if (!read(path, text)) return;
-  for (const gc::Q3InfoBlock& b : gc::q3_info_lists(text)) {
+  for (const ge::gen3::InfoBlock& b : ge::gen3::read_info_lists(text)) {
     Q3BotInfo bot;
-    bot.name = gc::q3_info_value(b, "name");
-    bot.funname = gc::q3_info_value(b, "funname");
-    bot.model = gc::q3_info_value(b, "model");
-    bot.headmodel = gc::q3_info_value(b, "headmodel");
-    bot.gender = gc::q3_info_value(b, "gender");
-    bot.color1 = gc::q3_info_value(b, "color1");
-    bot.color2 = gc::q3_info_value(b, "color2");
-    bot.aifile = gc::q3_info_value(b, "aifile");
+    bot.name = ge::gen3::info_value(b, "name");
+    bot.funname = ge::gen3::info_value(b, "funname");
+    bot.model = ge::gen3::info_value(b, "model");
+    bot.headmodel = ge::gen3::info_value(b, "headmodel");
+    bot.gender = ge::gen3::info_value(b, "gender");
+    bot.color1 = ge::gen3::info_value(b, "color1");
+    bot.color2 = ge::gen3::info_value(b, "color2");
+    bot.aifile = ge::gen3::info_value(b, "aifile");
     out.push_back(std::move(bot));
   }
 }
@@ -60,9 +58,9 @@ std::vector<Q3BotInfo> q3_bot_roster(const Q3FileRead& read, std::string_view bo
 }
 
 const Q3BotInfo* q3_bot_named(const std::vector<Q3BotInfo>& roster, std::string_view name) {
-  const std::string wanted = gc::q3_small(name);
+  const std::string wanted = ge::gen3::small_text(name);
   for (const Q3BotInfo& bot : roster)
-    if (gc::q3_small(bot.name) == wanted) return &bot;
+    if (ge::gen3::small_text(bot.name) == wanted) return &bot;
   return nullptr;
 }
 

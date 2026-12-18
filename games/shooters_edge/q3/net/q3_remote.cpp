@@ -5,7 +5,7 @@
 // ge:skill net shooter
 #include "shooters_edge/q3/net/q3_remote.hpp"
 
-#include "shooters_edge/q3/server/q3_text.hpp"
+#include "gen3/text.hpp"
 
 #include "hud/net_graph.hpp"
 
@@ -178,17 +178,17 @@ std::string q3_report_line(std::string_view report, std::string_view map,
   // A word put in quotes on a console line: no quote and no line break of its own in it.
   const auto quoted = [](std::string_view text) {
     std::string out = " \"";
-    for (const char c : server::q3_clean_text(text))
+    for (const char c : ge::gen3::clean_text(text))
       if (c != '"' && c != ';') out += c;
     return out + '"';
   };
-  const std::vector<std::string_view> words = server::q3_split_words(report);
+  const std::vector<std::string_view> words = ge::gen3::split_words(report);
   std::string line = "menu_own";
   for (const std::string_view w : words) line += " " + std::string(w);
   line += quoted(map);
-  const int32_t listed = words.size() > 1 ? server::q3_read_int(words[1]) : 0;
+  const int32_t listed = words.size() > 1 ? ge::gen3::read_int(words[1]) : 0;
   for (int32_t k = 0; k < listed && 9 + 3 * size_t(k) < words.size(); k++)
-    line += quoted(name_of(server::q3_read_int(words[9 + 3 * size_t(k)])));
+    line += quoted(name_of(ge::gen3::read_int(words[9 + 3 * size_t(k)])));
   return line;
 }
 
@@ -198,7 +198,7 @@ bool q3_remote_user_info(Remote& r) {
   std::string info = q.join->end.config.info;
   bool moved = false;
   const auto tell = [&](const char* key, const std::string& value) {
-    if (value.empty() || server::q3_info_get(info, key) == value) return;
+    if (value.empty() || ge::gen3::info_get(info, key) == value) return;
     moved = q3_info_set(info, key, value) || moved;
   };
   tell("name", r.setting("name"));

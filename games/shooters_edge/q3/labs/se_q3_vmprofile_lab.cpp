@@ -20,13 +20,13 @@
 #include <vector>
 
 #include "core/num_text.hpp"
+#include "gen3/text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "progs/qvm.hpp"
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 #include "shooters_edge/q3/server/q3_vm_words.hpp"
 #include "vfs/zip.hpp"
 
@@ -219,7 +219,8 @@ void run(gl::Lab& lab) {
       gl::draw_line(plan.picture, plan.px(a.x), plan.py(a.y), plan.px(b.x), plan.py(b.y), colour);
     }
     gl::draw_text(plan.picture, 8 + bots * 90, 6,
-                  sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name")), colour, 2);
+                  ge::gen3::clean_text(ge::gen3::info_get(s.game.user_info[slot], "name")), colour,
+                  2);
     bots++;
   }
   lab.shot({"paths",

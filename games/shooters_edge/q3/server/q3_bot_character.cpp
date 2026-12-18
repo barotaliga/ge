@@ -19,37 +19,37 @@ using Kind = Q3BotTrait::Kind;
 void note(Q3BotCharacters& c, std::string line) { c.notes.push_back(std::move(line)); }
 
 // Skips a block whose { was read, to its closing }.
-bool skip_block(Q3ScriptReader& r) {
-  Q3ScriptToken t;
+bool skip_block(ge::gen3::ScriptReader& r) {
+  ge::gen3::ScriptToken t;
   for (int depth = 1; depth > 0;) {
     if (!r.next(t)) return r.fail("a skill block without its }");
-    if (t.kind == Q3ScriptKind::mark) depth += t.text == "{" ? 1 : t.text == "}" ? -1 : 0;
+    if (t.kind == ge::gen3::ScriptKind::mark) depth += t.text == "{" ? 1 : t.text == "}" ? -1 : 0;
   }
   return true;
 }
 
 // Reads one trait's index and value inside a skill block; false at its } or on a fault.
-bool read_trait(Q3ScriptReader& r, Q3BotCharacter& out, bool& done) {
-  Q3ScriptToken t;
+bool read_trait(ge::gen3::ScriptReader& r, Q3BotCharacter& out, bool& done) {
+  ge::gen3::ScriptToken t;
   if (!r.next(t)) return r.fail("a skill block without its }");
-  if (t.kind == Q3ScriptKind::mark && t.text == "}") {
+  if (t.kind == ge::gen3::ScriptKind::mark && t.text == "}") {
     done = true;
     return true;
   }
-  if (t.kind != Q3ScriptKind::number || t.fraction)
+  if (t.kind != ge::gen3::ScriptKind::number || t.fraction)
     return r.fail("a trait's number is wanted, found " + t.text);
   if (t.whole < 0 || t.whole >= kQ3BotTraits)
     return r.fail("trait " + t.text + " is past the last, " + std::to_string(kQ3BotTraits - 1));
   Q3BotTrait& trait = out.traits[static_cast<size_t>(t.whole)];
   if (trait.kind != Kind::none) return r.fail("trait " + t.text + " is set twice");
   if (!r.next(t)) return r.fail("trait without a value");
-  if (t.kind == Q3ScriptKind::number && t.fraction) {
+  if (t.kind == ge::gen3::ScriptKind::number && t.fraction) {
     trait.kind = Kind::fraction;
     trait.fraction = static_cast<float>(t.value);
-  } else if (t.kind == Q3ScriptKind::number) {
+  } else if (t.kind == ge::gen3::ScriptKind::number) {
     trait.kind = Kind::whole;
     trait.whole = static_cast<int32_t>(t.whole);
-  } else if (t.kind == Q3ScriptKind::text) {
+  } else if (t.kind == ge::gen3::ScriptKind::text) {
     trait.kind = Kind::text;
     trait.text = t.text;
   } else {
@@ -61,18 +61,18 @@ bool read_trait(Q3ScriptReader& r, Q3BotCharacter& out, bool& done) {
 // The block of skill `want` of `file` (the first block when `want` is negative).
 std::optional<Q3BotCharacter> read_block(Q3BotCharacters& c, const std::string& file,
                                          int32_t want) {
-  Q3ScriptReader r(c.open);
+  ge::gen3::ScriptReader r(c.open);
   if (!r.start(file)) {
     note(c, "can't open the character " + file);
     return std::nullopt;
   }
-  Q3ScriptToken t;
+  ge::gen3::ScriptToken t;
   while (r.next(t)) {
-    if (t.kind != Q3ScriptKind::name || t.text != "skill") {
+    if (t.kind != ge::gen3::ScriptKind::name || t.text != "skill") {
       r.fail("only skill blocks belong in a character, found " + t.text);
       break;
     }
-    if (!r.next(t) || t.kind != Q3ScriptKind::number) {
+    if (!r.next(t) || t.kind != ge::gen3::ScriptKind::number) {
       r.fail("skill wants a number");
       break;
     }
@@ -198,7 +198,7 @@ const Q3BotTrait* trait(Q3BotCharacters& c, int32_t n, int32_t index) {
 
 }  // namespace
 
-Q3BotCharacters q3_bot_characters(Q3ScriptOpen open) {
+Q3BotCharacters q3_bot_characters(ge::gen3::ScriptOpen open) {
   Q3BotCharacters c;
   c.open = std::move(open);
   c.slots.resize(kQ3BotCharacterSlots + 1);
