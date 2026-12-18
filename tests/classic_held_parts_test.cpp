@@ -2,7 +2,7 @@
 // held_parts.hpp): the weapon hung on its hands' tag_weapon and the barrel on the weapon's
 // tag_barrel, every vertex moved where it then stands; each surface's picture in a band of the one
 // skin; a weapon whose hands the files lack refused with the file named, one the files lack
-// refused with no reason.
+// refused with no reason; a figure of three parts baked into one model's runs.
 //
 // ge:summary Tests a third-family weapon joined from its weapon, hands and barrel files
 // ge:keywords test held_parts md3 tag_weapon tag_barrel hands atlas joined-model
@@ -18,7 +18,9 @@
 #include "morph/write.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/figure_parts.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
+#include "shooters_edge/q3/defs/q3_figure_fixture.hpp"
 #include "vfs/zip.hpp"
 
 namespace ct = ge::classic::content;
@@ -122,4 +124,25 @@ TEST(a_weapon_whose_hands_are_missing_is_refused_with_the_file) {
   CHECK_MSG(error.find("models/w/w_hand.md3") != std::string::npos, error);
   // A weapon the files lack: no reason, as open_model says it.
   CHECK(!ge::classic::held_parts(files(true, true), "models/x/x.md3", m, error) && error.empty());
+}
+
+TEST(a_figure_of_three_parts_is_baked_into_one_models_runs) {
+  ct::SearchPath f;
+  std::string error;
+  CHECK_MSG(ct::add_archive(f, "pak0.pk3",
+                            ge::vfs::write_stored_zip(ct::q3_figure_fixture("sarge")), error),
+            error);
+  ct::OpenedModel m;
+  CHECK_MSG(ge::classic::figure_parts(f, "sarge", m, error), error);
+  CHECK(m.form == ct::ModelForm::morph && m.skins.size() == 1);
+  // Seven runs of the fixture's two-frame clips, each named for its kind.
+  CHECK(m.morph.frames.size() == 7 * std::size_t(ct::kFixtureClipFrames));
+  CHECK(m.morph.frames[0].name == "stand1" && m.morph.frames[2].name == "run1");
+  CHECK(m.morph.frames[4].name == "attack1" && m.morph.frames[13].name == "deathc2");
+  // Every frame holds every vertex of the three parts; the legs bob, so two frames differ.
+  const std::size_t n = m.morph.vertex_count();
+  for (const mo::Frame& fr : m.morph.frames) CHECK(fr.positions.size() == n * 3);
+  CHECK(m.morph.frames[0].positions != m.morph.frames[1].positions);
+  // A figure the files lack: no reason.
+  CHECK(!ge::classic::figure_parts(f, "nobody", m, error));
 }

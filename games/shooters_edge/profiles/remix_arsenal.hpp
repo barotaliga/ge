@@ -509,10 +509,10 @@ struct RemixFigure {
 };
 
 // Quake III Arena's players wear the others' one-piece figures (its window draws them,
-// q3/client/q3_worn_figure.hpp); the others wearing its figure of three parts waits for their
-// windows to draw one.
-inline constexpr std::array<RemixFigure, remix_rows(2, SE_REMIX_Q1_Q2, false, false) +
-                                             remix_rows(1, false, SE_REMIX_Q1_Q3, SE_REMIX_Q2_Q3)>
+// q3/client/q3_worn_figure.hpp); the others wear its default figure, its three parts joined into
+// one (a `file` ending in a slash names the figure's folder: classic/figure_parts.hpp).
+inline constexpr std::array<RemixFigure,
+                            remix_rows(2, SE_REMIX_Q1_Q2, SE_REMIX_Q1_Q3, SE_REMIX_Q2_Q3)>
     kRemixFigures{
 #if SE_REMIX_Q1_Q2
         RemixFigure{"q1", "q2", "male", "", ""},
@@ -520,9 +520,11 @@ inline constexpr std::array<RemixFigure, remix_rows(2, SE_REMIX_Q1_Q2, false, fa
 #endif
 #if SE_REMIX_Q1_Q3
         RemixFigure{"q3", "q1", "q1", "progs/player.mdl", ""},
+        RemixFigure{"q1", "q3", "sarge", "models/players/sarge/", ""},
 #endif
 #if SE_REMIX_Q2_Q3
         RemixFigure{"q3", "q2", "male", "", "grunt"},
+        RemixFigure{"q2", "q3", "sarge", "models/players/sarge/", ""},
 #endif
     };
 

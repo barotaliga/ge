@@ -36,8 +36,8 @@ namespace pf = shooters_edge::profiles;
 constexpr std::string_view kWhoseValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's";
 
-// Every game's weapons and items are drawn and played in every other's.
-constexpr std::string_view kItemsValues =
+// Every game's weapons, items and figures are drawn and played in every other's.
+constexpr std::string_view kEveryGameValues =
     "\"\": the played game's own (the default); q1: Quake's; q2: Quake II's; q3: Quake III "
     "Arena's";
 
@@ -75,7 +75,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .help = "Whose items a map is played with under classic remix; the HUD follows "
                       "them.",
               .kind = ge::console::CvarKind::text,
-              .values = kItemsValues,
+              .values = kEveryGameValues,
               .related = "cr_monsters cr_models cr_sounds"},
              &out->items);
   cvars.bind({.name = "cr_models",
@@ -84,7 +84,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .help = "Whose figure the players are drawn as under classic remix, from the next "
                       "map.",
               .kind = ge::console::CvarKind::text,
-              .values = kWhoseValues,
+              .values = kEveryGameValues,
               .related = "cr_items cr_sounds"},
              &out->models);
   cvars.bind({.name = "cr_physics",
