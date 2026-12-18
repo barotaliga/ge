@@ -245,6 +245,9 @@ struct Host {
   // The server settings pages' sheet (net/remote_sheet.hpp; null: none): what OPTIONS ▸
   // SERVER SETTINGS shows (server_page.hpp).
   const ge::server::SettingsSheet* sheet = nullptr;
+  // The maps the joined server's map repositories offer (net/remote_sheet.hpp's `repo_maps`;
+  // null: none): its map row offers them beside `maps`.
+  const std::vector<std::string>* server_maps = nullptr;
 };
 
 // The command a key row binds: a CUSTOMIZE CONTROLS row's move or an entry's `bind`; "" none.

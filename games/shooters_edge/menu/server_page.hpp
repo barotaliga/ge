@@ -20,6 +20,8 @@
 //   lets it go when the player leaves the last of its pages (`serversheet close`). The lines that
 //   change a setting go to the server as the player's own (`cmd <line>`).
 //
+// - THE MAP row offers the maps the player has, then the maps the server's map repositories offer
+//   (`server_page_maps`), so a map neither holds yet can be voted for.
 // - ADD TO FAVORITES, on the first page while on a server, keeps it among the servers JOIN A GAME
 //   always asks (`sb_favourite`, net/game_commands.hpp) and closes the page.
 //
@@ -27,7 +29,7 @@
 //
 // ge:summary OPTIONS > SERVER SETTINGS: the server's settings, votes marked, a vote asked on leave
 // ge:keywords server-settings menu server-page vote-question call-a-vote asterisk serversheet
-// ge:keywords settings-sheet player-help votable browse-settings
+// ge:keywords settings-sheet player-help votable browse-settings server_page_maps repo-maps
 // ge:skill ui net
 // ge:test tests/shooters_edge_server_page_test.cpp
 #pragma once
@@ -47,6 +49,12 @@ namespace shooters_edge::menu {
 inline constexpr std::string_view kServerPage = "server";
 inline constexpr std::string_view kVotePage = "server/vote";
 inline constexpr std::string_view kFavouriteRow = "favourite";  // ADD TO FAVORITES
+
+// The maps the map row offers: the player's own (`own`, in their order) then those the server's
+// map repositories offer (`repos`, null none) that the player lacks, by name ignoring case. A map
+// voted from the repositories is fetched by the server, and by the player's game as it joins.
+std::vector<std::string> server_page_maps(const std::vector<std::string>& own,
+                                          const std::vector<std::string>* repos);
 
 class ServerPage {
  public:

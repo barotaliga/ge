@@ -335,6 +335,7 @@ RemoteStep q2_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   const double now_s = static_cast<double>(r.now_us) * 1e-6 + r.owed_s;
   // The ignore lists, the team tags and the regex triggers (chat_ignore.hpp).
   r.ignore.chat.relay = false;                  // a game joined: Quake II's message triggers run
+  r.sheet.map_repo_told = c.map_repo_named;     // its map repositories, for the map row
   remote_sheet_step(r, d.state.prints, now_s);  // `info` asked for the settings page
   remote_fair_step(r, d.state.prints, now_s);   // f_ruleset answered (remote_rulesets.hpp)
   client::drop_ignored(r.ignore, d.state, d.state.prints, now_s, &d.state.centre);

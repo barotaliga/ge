@@ -224,7 +224,9 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
   if (host.console != nullptr) {
     server_page_.after(main_, page_before, item_before, *host.console);
     server_page_.tick(dt, *host.console);
-    if (server_page_.open() && host.sheet != nullptr && host.sheet->revision != sheet_seen_)
+    const size_t repo_maps = host.server_maps != nullptr ? host.server_maps->size() : 0;
+    if (server_page_.open() && host.sheet != nullptr &&
+        (host.sheet->revision != sheet_seen_ || repo_maps != server_maps_seen_))
       fill_server(host);
   }
 }

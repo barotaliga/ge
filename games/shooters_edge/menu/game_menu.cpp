@@ -223,7 +223,9 @@ void GameMenu::fill_server(const Host& host) {
   const ge::console::Cvar* pw =
       host.console != nullptr ? host.console->cvars().find("rcon_password") : nullptr;
   server_page_.owner(pw != nullptr && !pw->value.empty());
-  server_page_.fill(main_, host.sheet, host.maps, game_table(*table_).lower_words, classic());
+  server_maps_seen_ = host.server_maps != nullptr ? host.server_maps->size() : 0;
+  server_page_.fill(main_, host.sheet, server_page_maps(host.maps, host.server_maps),
+                    game_table(*table_).lower_words, classic());
 }
 
 void GameMenu::open_own_screen() {

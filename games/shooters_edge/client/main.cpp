@@ -586,7 +586,8 @@ int run_main(int argc, char** argv) {
   shooters_edge::menu::Host menu_host{.console = &console,
                                       .maps = adapter.list_maps(adapter, files),
                                       .files = &files.vfs,
-                                      .sheet = &remote.sheet.sheet};  // SERVER SETTINGS
+                                      .sheet = &remote.sheet.sheet,  // SERVER SETTINGS
+                                      .server_maps = &remote.sheet.repo_maps};
   main_window::wire_menu_to_game(early, late,
                                  {adapter, args, base, con_view, device, h, menu_host, opened, w});
   const auto load_pictures = [&](bool say) { return main_window::load_pictures(*stages, say); };

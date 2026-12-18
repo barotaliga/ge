@@ -584,7 +584,9 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   d.state.stopped = std::move(stopped);
   d.state.voice = std::move(voice);
   r.ignore.chat.relay = false;
-  // A listing asked for the settings page (remote_sheet.hpp), on the tick clock its asks keep.
+  // A listing asked for the settings page (remote_sheet.hpp), on the tick clock its asks keep; the
+  // map repositories the server names, for its map row.
+  r.sheet.map_repo_told = info_get(qj.end.serverinfo, "*maprepo");
   remote_sheet_step(r, prints, static_cast<double>(r.now_us) * 1e-6 + r.owed_s);
   remote_fair_step(r, prints, wall_s);  // f_ruleset answered (remote_rulesets.hpp)
   for (std::string& line : std::exchange(qj.follow.said, {}))

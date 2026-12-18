@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "server/sheet.hpp"
+#include "shooter/map_repo_index.hpp"
 #include "shooters_edge/classic/server_sheet.hpp"
 #include "shooters_edge/client/demo.hpp"
 
@@ -60,6 +61,14 @@ struct RemoteSheet {
   std::function<std::string()> info;
   void (*from_info)(ge::server::SettingsSheet& sheet, const std::string& info) = nullptr;
   std::string info_seen;  // the server info the sheet was last read from (SheetSource::info)
+  // The joined server's MAP REPOSITORIES (genres/shooter/map_repo.hpp's told text; "" none), set
+  // by its game's join each step. While the page is up their indexes are asked once a server
+  // (`repo_asked` the text they were asked for), and `repo_maps` is what they offer: the map row
+  // offers those beside the player's own, since the server fetches a map voted from them.
+  std::string map_repo_told;
+  std::string repo_asked;
+  ge::shooter::MapRepoIndex repo_index;
+  std::vector<std::string> repo_maps;
 };
 
 // `serversheet <open|refresh|changed|close>` on the window's `r` at `now_s`.
@@ -67,6 +76,9 @@ void remote_sheet_command(Remote& r, const std::string& word, double now_s);
 // One window step: our server's sheet copied, a stock QuakeWorld server's info read again, the
 // listings asked again when due, and the listing lines taken out of `prints`.
 void remote_sheet_step(Remote& r, std::vector<client::DemoPrint>& prints, double now_s);
+// The repositories' indexes asked and stepped (remote_sheet_step calls it; a game whose join does
+// not step the sheet calls it itself).
+void remote_sheet_repo_step(RemoteSheet& s, double now_s);
 // A print's lines the sheet takes (true) or leaves (false), per line; `keep` is what is left.
 bool remote_sheet_take_print(RemoteSheet& s, bool q2, const std::string& text, std::string& keep);
 

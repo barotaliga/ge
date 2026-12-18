@@ -750,6 +750,10 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   if (q.repo.state == ge::shooter::MapRepoState::running && q3_repo_step(r, q, said) && !gone)
     ask_packs(end.stream.game.strings[size_t(kQ3CsSystemInfo)]);
   tell_fetch(r, q);
+  // The map repositories the server names, for the settings page's map row (remote_sheet.hpp).
+  r.sheet.map_repo_told =
+      q3_info_value(end.stream.game.strings[size_t(kQ3CsSystemInfo)], "sv_mapRepo");
+  remote_sheet_repo_step(r.sheet, double(r.now_us) * 1e-6);
   if (gone && end.stage != Q3ClientStage::idle) {
     q3_client_disconnect(end, now_ms);
     q3_join_flush(*q.join, r.now_us);

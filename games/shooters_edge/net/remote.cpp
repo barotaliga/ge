@@ -570,7 +570,8 @@ void remote_disconnect(Remote& r) {
     r.joined->remote_stop(r);  // its goodbye, sent at once
     r.joined = nullptr;
   }
-  if (r.login) {  // friends told the player left, the login's sockets closed
+  r.sheet.map_repo_told.clear();  // its map repositories, forgotten at the page's next step
+  if (r.login) {                  // friends told the player left, the login's sockets closed
     login_close(*r.login);
     presence_close(*r.login);
   }

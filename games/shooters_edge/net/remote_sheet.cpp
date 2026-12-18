@@ -2,6 +2,7 @@
 //
 // ge:summary The server settings page's sheet kept from a listen, our server or a stock one
 // ge:keywords remote_sheet_command remote_sheet_step remote_sheet_take_print serversheet
+// ge:keywords remote_sheet_repo_step repo-maps
 // ge:skill net shooter
 // ge:test tests/shooters_edge_sheet_test.cpp
 #include "shooters_edge/net/remote_sheet.hpp"
@@ -68,6 +69,8 @@ void read_qw_info(Remote& r) {
 
 void remote_sheet_command(Remote& r, const std::string& word, double now_s) {
   RemoteSheet& s = r.sheet;
+  if (!r.active) s.map_repo_told.clear();
+  remote_sheet_repo_step(s, now_s);  // a server left: its repositories' maps forgotten
   if (word == "close") {
     if (s.open && s.source == gc::SheetSource::ours && ours(r)) say(r, "ge_sheet stop");
     s.open = false;
@@ -152,8 +155,34 @@ bool remote_sheet_take_print(RemoteSheet& s, bool q2, const std::string& text, s
   return took;
 }
 
+void remote_sheet_repo_step(RemoteSheet& s, double now_s) {
+  namespace sh = ge::shooter;
+  if (s.map_repo_told != s.repo_asked) {  // another server, or none: the last one's forgotten
+    s.repo_index = {};
+    s.repo_asked.clear();
+    if (!s.repo_maps.empty()) {
+      s.repo_maps.clear();
+      s.sheet.revision++;
+    }
+  }
+  if (!s.open || s.map_repo_told.empty()) return;
+  if (s.repo_asked.empty()) {
+    s.repo_asked = s.map_repo_told;  // asked once, whatever comes of it
+    std::string folder;
+    std::vector<sh::MapRepo> repos;
+    if (!sh::read_map_repo_told(s.map_repo_told, &folder, &repos)) return;
+    sh::map_repo_index_start(s.repo_index, std::move(repos), std::move(folder), {}, now_s);
+  }
+  if (s.repo_index.state == sh::MapRepoState::running &&
+      sh::map_repo_index_step(s.repo_index, now_s) && !s.repo_index.names.empty()) {
+    s.repo_maps = s.repo_index.names;
+    s.sheet.revision++;  // the page is filled again with them
+  }
+}
+
 void remote_sheet_step(Remote& r, std::vector<client::DemoPrint>& prints, double now_s) {
   RemoteSheet& s = r.sheet;
+  remote_sheet_repo_step(s, now_s);
   if (!s.open) return;
   // The sheet as asked: a whole one, never the empty one offered before the window asked.
   const gs::SettingsSheet* sent = ours_sent(r);
