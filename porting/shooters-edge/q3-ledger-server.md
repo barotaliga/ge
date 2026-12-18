@@ -263,13 +263,13 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| `clc.bad` | operation 0 (bad) | Never sent | done | games/shooters_edge/q3/server/q3_client_message.cpp |
-| `clc.nop` | operation 1 (no operation) | Skipped | done | games/shooters_edge/q3/server/q3_client_message.cpp |
-| `clc.move` | operation 2 (moves, deltas wanted) | A count (1 to 32) and that many keyed commands; the next snapshot may be a delta from the message acknowledged | done | games/shooters_edge/q3/server/q3_client_message.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
-| `clc.movenodelta` | operation 3 (moves, no delta) | The same; the next snapshot is to be whole | done | games/shooters_edge/q3/server/q3_client_message.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
-| `clc.clientcommand` | operation 4 (client command) | A sequence (32) and a string; repeated until acknowledged | done | games/shooters_edge/q3/server/q3_client_message.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
-| `clc.eof` | operation 5 (end) | Ends a message; any other byte prints `WARNING: bad command byte for client <n>` | done | games/shooters_edge/q3/server/q3_client_message.cpp |
-| `clc.head` | every message's first 96 bits | The server id the client knows, the newest server message it has, the newest server command it has | done | games/shooters_edge/q3/server/q3_client_message.cpp |
+| `clc.bad` | operation 0 (bad) | Never sent | done | kits/gen3/client_message.cpp |
+| `clc.nop` | operation 1 (no operation) | Skipped | done | kits/gen3/client_message.cpp |
+| `clc.move` | operation 2 (moves, deltas wanted) | A count (1 to 32) and that many keyed commands; the next snapshot may be a delta from the message acknowledged | done | kits/gen3/client_message.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
+| `clc.movenodelta` | operation 3 (moves, no delta) | The same; the next snapshot is to be whole | done | kits/gen3/client_message.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
+| `clc.clientcommand` | operation 4 (client command) | A sequence (32) and a string; repeated until acknowledged | done | kits/gen3/client_message.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
+| `clc.eof` | operation 5 (end) | Ends a message; any other byte prints `WARNING: bad command byte for client <n>` | done | kits/gen3/client_message.cpp |
+| `clc.head` | every message's first 96 bits | The server id the client knows, the newest server message it has, the newest server command it has | done | kits/gen3/client_message.cpp |
 | `clcmd.userinfo` | `userinfo "<info>"` | The client's new user info; the server reads name, rate, snaps, handicap and keeps `ip`, then tells the game | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `clcmd.disconnect` | `disconnect` | The client leaves: dropped with `disconnected` | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `clcmd.cp` | `cp <server id> <client game sum> <menu sum> @ <sums...> <coded count>` | The proof of the packs on a pure server | done | games/shooters_edge/q3/net/q3_net_server.cpp, games/shooters_edge/q3/net/q3_packs.cpp |
@@ -304,7 +304,7 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 | `delta.usercmd.time` | a command's time | A 1 bit and 8 bits when under 256 ms past the one before, else a 0 bit and 32 bits | done | games/shooters_edge/q3/server/q3_delta.cpp |
 | `delta.usercmd.fields` | a command's fields | Three angles (16 bits), forward, right, up (8), buttons (16), weapon (8), each behind a changed bit | done | games/shooters_edge/q3/server/q3_delta.cpp |
 | `delta.usercmd.keyed` | keyed commands | A client's moves: one bit for any change, each value XORed with a key that starts from the command's time | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.usercmd.key` | the key | The level's checksum feed, XOR the server message acknowledged, XOR a hash of the server command acknowledged | done | games/shooters_edge/q3/server/q3_client_message.cpp |
+| `delta.usercmd.key` | the key | The level's checksum feed, XOR the server message acknowledged, XOR a hash of the server command acknowledged | done | kits/gen3/client_message.cpp |
 | `delta.changevectors` | field statistics | The count of sends per player-state field `changeVectors` prints | not-taken | our design: the reference counts nothing for it |
 
 ## Info string keys
