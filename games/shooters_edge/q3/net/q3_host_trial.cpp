@@ -10,10 +10,10 @@
 #include <memory>
 #include <string_view>
 
+#include "gen3/oob.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::net {
 
@@ -43,7 +43,7 @@ struct Fold {
 // The number after `prefix` in `text`, or -1 when `text` does not begin with it.
 int32_t numbered(std::string_view text, std::string_view prefix) {
   if (text.substr(0, prefix.size()) != prefix) return -1;
-  return q3_number(text.substr(prefix.size()));
+  return ge::gen3::packet_number(text.substr(prefix.size()));
 }
 
 }  // namespace

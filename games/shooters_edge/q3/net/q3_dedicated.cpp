@@ -65,7 +65,7 @@ void beat(Game& g, int64_t now_us, bool force) {
   }
   if (g.serve.host.socket == &g.idle || !g.listed) return;
   const std::string_view text = q3_heartbeat_text();
-  const std::vector<uint8_t> packet = q3_oob_text(text);
+  const std::vector<uint8_t> packet = ge::gen3::oob_text(text);
   for (const ge::net::Address& to : q3_beats_due(g.beats, now_us / 1000, seats_taken(g),
                                                  g.config.host.server.max_clients, force)) {
     for (size_t i = 0; i < g.beats.masters.size(); i++)
@@ -84,7 +84,7 @@ void run_rcons(Game& g) {
   for (const Q3RconAsk& ask : std::exchange(end.rcon_asked, {})) {
     const size_t before = g.said.size();
     std::vector<std::string> words;
-    q3_words(ask.line, words);
+    ge::gen3::line_words(ask.line, words);
     if (!words.empty() && !console_line(&g, ask.line) && g.said.size() == before)
       g.said.push_back("Unknown command \"" + words[0] + "\"");
     std::string answer;
@@ -394,14 +394,14 @@ void say_status(Game& g) {
 bool console_line(void* game, const std::string& line) {
   Game& g = of(game);
   if (!g.open) return false;
-  if (std::vector<std::string> words; q3_words(line, words), !words.empty()) {
-    if (q3_same_word(words[0], "status")) {
+  if (std::vector<std::string> words; ge::gen3::line_words(line, words), !words.empty()) {
+    if (ge::gen3::same_word(words[0], "status")) {
       say_status(g);
       return true;
     }
   }
-  if (std::vector<std::string> words; q3_words(line, words), words.size() > 1) {
-    if (q3_same_word(words[0], "vstr")) {  // a setting's text run: its commands, one by one
+  if (std::vector<std::string> words; ge::gen3::line_words(line, words), words.size() > 1) {
+    if (ge::gen3::same_word(words[0], "vstr")) {  // a setting's text run: its commands, one by one
       run_line(g, line, [&g](std::string_view one) {
         if (g.serve.running) q3_serve_console(g.serve, std::string(one));
       });

@@ -41,18 +41,18 @@ bool same_state(const Q3TvState& last, const Q3TvState& now) {
 
 // The strings, players and entities of `now` that differ from `last` (everything set, for a
 // `last` of nothing).
-void write_body(Q3BitWriter& w, const Q3TvState& last, const Q3TvState& now) {
+void write_body(ge::gen3::BitWriter& w, const Q3TvState& last, const Q3TvState& now) {
   w.write_long(now.server_time);
   for (int i = 0; i < kQ3ConfigStrings; i++) {
     if (now.strings[size_t(i)] == last.strings[size_t(i)]) continue;
     w.write_short(i);
-    w.write_string(now.strings[size_t(i)], kQ3BigString);
+    w.write_string(now.strings[size_t(i)], ge::gen3::kBigString);
   }
   w.write_short(kQ3ConfigStrings);
   for (const Q3TvLine& line : now.lines) {
     w.write_bits(1, 1);
     w.write_bits(line.client < 0 ? gc::kQ3MaxClients : line.client, kClientBits + 1);
-    w.write_string(line.text, kQ3BigString);
+    w.write_string(line.text, ge::gen3::kBigString);
   }
   w.write_bits(0, 1);
   for (size_t i = 0; i < now.players.size(); i++) {
@@ -95,7 +95,7 @@ void give_back(std::vector<uint8_t>& room, size_t used) {
 
 void write(int kind, const Q3TvState& last, const Q3TvState& now, std::vector<uint8_t>& out) {
   std::vector<uint8_t>& room = scratch();
-  Q3BitWriter w{room};
+  ge::gen3::BitWriter w{room};
   w.write_byte(kind);
   write_body(w, last, now);
   out.insert(out.end(), room.begin(), room.begin() + std::ptrdiff_t(w.size()));
@@ -125,7 +125,7 @@ bool q3_tv_read(Q3TvState& state, std::span<const uint8_t> bytes, std::string& e
     state.lines.clear();
     return true;
   }
-  Q3BitReader r{bytes};
+  ge::gen3::BitReader r{bytes};
   const int kind = r.read_byte();
   if (kind != kKeyframe && kind != kFrame) {
     error = "the bytes are neither a keyframe nor a frame of the game's broadcast";
@@ -199,7 +199,7 @@ void q3_tv_view(const Q3TvState& state, int player, std::vector<uint8_t>& out) {
   if (player < 0 || player >= int(state.players.size()) || !state.players[size_t(player)].present)
     return;
   std::vector<uint8_t>& room = scratch();
-  Q3BitWriter w{room};
+  ge::gen3::BitWriter w{room};
   w.write_long(state.server_time);
   q3_write_player(w, nullptr, state.players[size_t(player)].state);
   static const Q3EntityState kNothing = {};

@@ -218,7 +218,7 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 | --- | --- | --- | --- | --- |
 | `oob.getchallenge` | `getchallenge` (client to server) | Asks for a challenge number for this address; ignored in single player | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `oob.challengeresponse` | `challengeResponse <number>` (server to client) | The challenge the connect must carry | done | games/shooters_edge/q3/net/q3_net_server.cpp (ours may add `native` after it to offer the native link, games/shooters_edge/q3/net/q3_host.cpp) |
-| `oob.connect` | `connect "<user info>"` (client to server) | Asks for a slot; the text after the word is packed with the adaptive code; the info carries protocol, challenge, qport | done | games/shooters_edge/q3/server/q3_oob.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
+| `oob.connect` | `connect "<user info>"` (client to server) | Asks for a slot; the text after the word is packed with the adaptive code; the info carries protocol, challenge, qport | done | kits/gen3/oob.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
 | `oob.connectresponse` | `connectResponse` (server to client) | The slot is taken; the channel is open | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `oob.print` | `print\n<text>` (server to client) | A refusal's words, or a remote console's output | done | games/shooters_edge/q3/net/q3_net_server.cpp (refusals); remote console output: see `oob.rcon` |
 | `oob.disconnect` | `disconnect` (server to client) | Sent to an address whose channel datagram matches no client; a `disconnect` sent TO a server is ignored | done | games/shooters_edge/q3/net/q3_net_server.cpp |
@@ -285,10 +285,10 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| `delta.bits` | the bit stream | Values low bits first; the odd low bits plain, whole bytes through a fixed prefix code | done | games/shooters_edge/q3/server/q3_bits.cpp |
-| `delta.oob-plain` | connectionless text | Plain bytes, no prefix code | done | games/shooters_edge/q3/server/q3_oob.cpp |
-| `delta.connect-packed` | the connect packet | From byte 12 on packed with the adaptive code, unpacked by the server before it reads the line | done | games/shooters_edge/q3/server/q3_adaptive.cpp |
-| `delta.string` | strings | Up to 1024 characters with the end (8192 for a big string); a byte above 127 and a percent sign become a full stop | done | games/shooters_edge/q3/server/q3_bits.cpp |
+| `delta.bits` | the bit stream | Values low bits first; the odd low bits plain, whole bytes through a fixed prefix code | done | kits/gen3/bits.cpp |
+| `delta.oob-plain` | connectionless text | Plain bytes, no prefix code | done | kits/gen3/oob.cpp |
+| `delta.connect-packed` | the connect packet | From byte 12 on packed with the adaptive code, unpacked by the server before it reads the line | done | kits/gen3/adaptive.cpp |
+| `delta.string` | strings | Up to 1024 characters with the end (8192 for a big string); a byte above 127 and a percent sign become a full stop | done | kits/gen3/bits.cpp |
 | `delta.entity.count` | entity state: 51 fields | A fixed table ordered by how often a field changes; widths 0 (float), 8, 10, 16, 19, 24, 32 bits | done | games/shooters_edge/q3/server/q3_delta.cpp |
 | `delta.entity.number` | entity number | 10 bits before the delta; 1023 ends a snapshot's list | done | games/shooters_edge/q3/server/q3_delta.cpp, games/shooters_edge/q3/server/q3_server_message.cpp |
 | `delta.entity.remove` | the remove bit | A 1 bit after the number removes the entity | done | games/shooters_edge/q3/server/q3_delta.cpp |
@@ -652,13 +652,13 @@ The call names as the module's public list gives them, in the server's order. A 
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| `rule.chan.header` | a channel datagram | A 32-bit sequence; from a client a 16-bit qport after it | done | games/shooters_edge/q3/server/q3_channel.cpp |
-| `rule.chan.pieces` | fragments | A message of 1300 bytes or more goes in pieces of 1300 that share a sequence with its top bit set, each with its start and length; a piece shorter than 1300 ends it | done | games/shooters_edge/q3/server/q3_channel.cpp |
+| `rule.chan.header` | a channel datagram | A 32-bit sequence; from a client a 16-bit qport after it | done | kits/gen3/channel.cpp |
+| `rule.chan.pieces` | fragments | A message of 1300 bytes or more goes in pieces of 1300 that share a sequence with its top bit set, each with its start and length; a piece shorter than 1300 ends it | done | kits/gen3/channel.cpp |
 | `rule.chan.pace` | one piece a turn | After the first, each piece goes when the client's rate allows, in place of a snapshot | done | games/shooters_edge/q3/net/q3_net_server.cpp |
-| `rule.chan.order` | old and repeated datagrams | A sequence not newer than the last is dropped; a gap is counted as lost | done | games/shooters_edge/q3/server/q3_channel.cpp |
-| `rule.chan.mask` | the mask | Each message's bytes past its plain start are XORed with a key from the challenge, a sequence both ends know and the last command the other end holds | done | games/shooters_edge/q3/server/q3_channel.cpp |
+| `rule.chan.order` | old and repeated datagrams | A sequence not newer than the last is dropped; a gap is counted as lost | done | kits/gen3/channel.cpp |
+| `rule.chan.mask` | the mask | Each message's bytes past its plain start are XORed with a key from the challenge, a sequence both ends know and the last command the other end holds | done | kits/gen3/channel.cpp |
 | `rule.chan.qport` | a router that changes the port | A client is found by address and qport; its port is updated (`SV_PacketEvent: fixing up a translated port`) | done | games/shooters_edge/q3/net/q3_net_server.cpp |
-| `rule.chan.size` | sizes | A datagram 1400 bytes at most, a message 16384 | done | games/shooters_edge/q3/server/q3_channel.cpp, games/shooters_edge/q3/server/q3_bits.cpp |
+| `rule.chan.size` | sizes | A datagram 1400 bytes at most, a message 16384 | done | kits/gen3/channel.cpp, kits/gen3/bits.cpp |
 | `rule.chan.stranger` | a channel datagram from nobody | Answered with a connectionless `disconnect` | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `rule.chan.zombie` | a dropped client's datagrams | Its channel is kept in step so its last message can be sent again; nothing it says is read | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `rule.sv.challenge` | challenges | One a waiting address, 1024 remembered, the oldest replaced; a connect must carry its address's | done | games/shooters_edge/q3/net/q3_net_server.cpp |

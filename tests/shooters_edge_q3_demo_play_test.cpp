@@ -83,7 +83,7 @@ uint64_t play_out(cl::Demo& d, int64_t* frames = nullptr) {
 std::vector<uint8_t> commanded(const std::vector<std::vector<std::string>>& said,
                                const std::function<void(cn::Q3PlayerState&, size_t)>& each = {}) {
   std::vector<uint8_t> file;
-  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
   cn::Q3GameState game;
   game.strings[cn::kQ3CsServerInfo] = "\\mapname\\q3dm7\\g_gametype\\3";
   game.strings[cn::kQ3CsSystemInfo] = "\\sv_serverid\\5";
@@ -91,7 +91,7 @@ std::vector<uint8_t> commanded(const std::vector<std::vector<std::string>>& said
   game.client = 2;
   int32_t sequence = 4;
   {
-    cn::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     cn::q3_write_game_state(w, game);
     w.write_byte(cn::kQ3SvcEnd);
@@ -102,7 +102,7 @@ std::vector<uint8_t> commanded(const std::vector<std::vector<std::string>>& said
   me.stats[gc::kQ3StatHealth] = 100;
   int32_t command = 0;
   for (size_t k = 0; k < said.size(); k++, sequence++) {
-    cn::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     for (const std::string& line : said[k]) cn::q3_write_server_command(w, ++command, line);
     if (each) each(me, k);

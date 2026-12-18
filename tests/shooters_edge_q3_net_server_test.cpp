@@ -17,14 +17,14 @@
 #include <string>
 #include <vector>
 #include "check.hpp"
+#include "gen3/adaptive.hpp"
+#include "gen3/oob.hpp"
 #include "net/address.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/net/q3_net_client.hpp"
 #include "shooters_edge/q3/net/q3_net_server.hpp"
 #include "shooters_edge/q3/net/q3_trial.hpp"
-#include "shooters_edge/q3/server/q3_adaptive.hpp"
 #include "shooters_edge/q3/server/q3_client_message.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace {
 
@@ -219,8 +219,8 @@ struct Table {
 
   // The words of the server's last connectionless answer to nobody at the table.
   std::string last_stray() const {
-    cn::Q3OobPacket packet;
-    if (strays.empty() || !cn::q3_read_oob(strays.back().bytes, packet, false)) return "(none)";
+    ge::gen3::OobPacket packet;
+    if (strays.empty() || !ge::gen3::read_oob(strays.back().bytes, packet, false)) return "(none)";
     return packet.line + "|" + packet.rest;
   }
 };
@@ -252,7 +252,7 @@ std::vector<std::string> commands_heard(const Seat& seat, std::string_view prefi
   return out;
 }
 
-bool in_band(const Mail& mail) { return !cn::q3_is_out_of_band(mail.bytes); }
+bool in_band(const Mail& mail) { return !ge::gen3::is_out_of_band(mail.bytes); }
 
 using SK = cn::Q3ServerEvent::Kind;
 
@@ -322,23 +322,23 @@ TEST(the_remote_console_is_refused_slowed_and_hands_a_line_on_as_written) {
   const gn::Address from = gn::ipv4(10, 0, 0, 9, 27960);
   {
     Table none;  // no password set: nobody runs a line
-    cn::q3_server_receive(none.server, from, cn::q3_oob_text("rcon secret status"), 1000);
+    cn::q3_server_receive(none.server, from, ge::gen3::oob_text("rcon secret status"), 1000);
     CHECK_MSG(none.last_stray() == "print|No rconpassword set on the server.\n", none.last_stray());
     CHECK(none.server.rcon_asked.empty() && none.server.rcon_refused == 1);
   }
   cn::Q3ServerConfig config;
   config.rcon_password = "secret";
   Table t(config);
-  cn::q3_server_receive(t.server, from, cn::q3_oob_text("rcon guess map q3dm1"), 1000);
+  cn::q3_server_receive(t.server, from, ge::gen3::oob_text("rcon guess map q3dm1"), 1000);
   CHECK_MSG(t.last_stray() == "print|Bad rconpassword.\n", t.last_stray());
   CHECK(t.server.rcon_asked.empty());
   CHECK(t.server.rcon_notes.size() == 1 &&
         t.server.rcon_notes[0] == "Bad rcon from 10.0.0.9:27960: map q3dm1");
   // Half a second passes between two, whoever sends them and whatever they hold.
-  cn::q3_server_receive(t.server, from, cn::q3_oob_text("rcon secret status"), 1400);
+  cn::q3_server_receive(t.server, from, ge::gen3::oob_text("rcon secret status"), 1400);
   CHECK(t.strays.size() == 1 && t.server.rcon_asked.empty());
-  cn::q3_server_receive(t.server, from, cn::q3_oob_text("rcon \"secret\"  say \"two  words\" ok"),
-                        1500);
+  cn::q3_server_receive(t.server, from,
+                        ge::gen3::oob_text("rcon \"secret\"  say \"two  words\" ok"), 1500);
   CHECK(t.strays.size() == 1 && t.server.rcon_runs == 1);
   CHECK(t.server.rcon_asked.size() == 1 && t.server.rcon_asked[0].from == from);
   if (!t.server.rcon_asked.empty())
@@ -356,8 +356,8 @@ TEST(a_remote_consoles_answer_goes_back_in_packets_of_whole_lines) {
   cn::q3_server_rcon_answer(t.server, to, text);
   std::string back;
   for (const Mail& mail : t.strays) {
-    cn::Q3OobPacket packet;
-    CHECK(cn::q3_read_oob(mail.bytes, packet, false) && packet.line == "print");
+    ge::gen3::OobPacket packet;
+    CHECK(ge::gen3::read_oob(mail.bytes, packet, false) && packet.line == "print");
     CHECK(packet.rest.size() <= cn::kQ3RconPacket && !packet.rest.empty());
     back += packet.rest;
   }
@@ -423,15 +423,15 @@ TEST(a_servers_echo_is_answered_with_its_word_and_a_strangers_is_not) {
   t.run(300);
   std::vector<std::string> said;
   t.lose = [&](bool up, const Mail& mail) {
-    cn::Q3OobPacket packet;
-    if (up && cn::q3_is_out_of_band(mail.bytes) && cn::q3_read_oob(mail.bytes, packet, false))
+    ge::gen3::OobPacket packet;
+    if (up && ge::gen3::is_out_of_band(mail.bytes) && ge::gen3::read_oob(mail.bytes, packet, false))
       said.push_back(packet.line);
     return false;
   };
-  ann.inbox.push_back({gn::sim_address(9, 27960), cn::q3_oob_text("echo intruder")});
+  ann.inbox.push_back({gn::sim_address(9, 27960), ge::gen3::oob_text("echo intruder")});
   t.run(50);
   CHECK(said.empty());
-  ann.inbox.push_back({t.server_address, cn::q3_oob_text("echo marco polo")});
+  ann.inbox.push_back({t.server_address, ge::gen3::oob_text("echo marco polo")});
   t.run(50);
   CHECK_MSG(said.size() == 1 && said[0] == "marco", said.empty() ? "(none)" : said[0]);
 }
@@ -474,17 +474,17 @@ TEST(a_connect_is_refused_in_words) {
   config.max_clients = 1;
   Table t(config);
   const gn::Address from = gn::ipv4(10, 0, 0, 9, 27960);
-  cn::q3_server_receive(t.server, from, cn::q3_oob_text("getchallenge"), 10);
-  cn::Q3OobPacket answer;
-  CHECK(t.strays.size() == 1 && cn::q3_read_oob(t.strays[0].bytes, answer, false));
+  cn::q3_server_receive(t.server, from, ge::gen3::oob_text("getchallenge"), 10);
+  ge::gen3::OobPacket answer;
+  CHECK(t.strays.size() == 1 && ge::gen3::read_oob(t.strays[0].bytes, answer, false));
   CHECK(answer.command() == "challengeResponse");
   const std::string challenge(answer.word(1));
   // Asked again before it connects, an address is told the same number.
-  cn::q3_server_receive(t.server, from, cn::q3_oob_text("getchallenge"), 500);
-  CHECK(cn::q3_read_oob(t.strays.back().bytes, answer, false) && answer.word(1) == challenge);
+  cn::q3_server_receive(t.server, from, ge::gen3::oob_text("getchallenge"), 500);
+  CHECK(ge::gen3::read_oob(t.strays.back().bytes, answer, false) && answer.word(1) == challenge);
 
   const auto connect = [&](const std::string& info, int32_t now) {
-    cn::q3_server_receive(t.server, from, cn::q3_oob_connect(info), now);
+    cn::q3_server_receive(t.server, from, ge::gen3::oob_connect(info), now);
     return t.last_stray();
   };
   CHECK(connect("\\challenge\\" + challenge + "\\qport\\7\\protocol\\67\\name\\Old", 600) ==
@@ -493,8 +493,8 @@ TEST(a_connect_is_refused_in_words) {
         "print|No or bad challenge for address.\n");
   // The game's own refusal, in its words.
   t.server.admit = [](int, const std::string& info) {
-    return cn::q3_info_value(info, "name") == "Banned" ? std::string("You are banned.")
-                                                       : std::string();
+    return ge::gen3::packet_info_value(info, "name") == "Banned" ? std::string("You are banned.")
+                                                                 : std::string();
   };
   CHECK(connect("\\challenge\\" + challenge + "\\qport\\7\\protocol\\68\\name\\Banned", 800) ==
         "print|You are banned.\n");

@@ -272,16 +272,17 @@ std::string rest_of(const std::vector<std::string>& words, size_t from) {
 // it is none of them.
 bool run_own(Game& g, std::string_view line) {
   std::vector<std::string> words;
-  q3_words(line, words);
+  ge::gen3::line_words(line, words);
   if (words.empty()) return true;
   const std::string& word = words[0];
-  const bool single = q3_same_word(word, "spmap") || q3_same_word(word, "spdevmap");
-  if (single || q3_same_word(word, "map") || q3_same_word(word, "devmap")) {
+  const bool single = ge::gen3::same_word(word, "spmap") || ge::gen3::same_word(word, "spdevmap");
+  if (single || ge::gen3::same_word(word, "map") || ge::gen3::same_word(word, "devmap")) {
     if (words.size() < 2) {
       g.said.push_back("The map is " + g.level->name + ". Name another after the word.");
       return true;
     }
-    if (g.closing && q3_same_word(words[1], g.level->name)) return true;  // the same: no reload
+    if (g.closing && ge::gen3::same_word(words[1], g.level->name))
+      return true;  // the same: no reload
     // A map the server lacks: fetched from its map repositories first, the line run again then.
     if (repo_waits(g, words[1], [again = std::string(line)](Game& in) { run_own(in, again); }))
       return true;
@@ -301,29 +302,32 @@ bool run_own(Game& g, std::string_view line) {
     }
     // A new game: the single-player words and `devmap` let every bot go first, so an arena seats
     // only its own (a bot that sat through an earlier match would play it twice); `map` keeps them.
-    if (single || q3_same_word(word, "devmap"))
+    if (single || ge::gen3::same_word(word, "devmap"))
       for (int n = 0; n < 64; n++) drop_bot(g, n, "a new game");
     if (change_map(g, words[1]) && g.serve.game != nullptr) {
-      g.serve.game->set.cheats = q3_same_word(word, "devmap");  // told with the level's settings
-      g.map_start_due = !single;  // a ladder's arena seats its own bots
+      g.serve.game->set.cheats =
+          ge::gen3::same_word(word, "devmap");  // told with the level's settings
+      g.map_start_due = !single;                // a ladder's arena seats its own bots
     }
     return true;
   }
-  if (q3_same_word(word, "heartbeat")) {
+  if (ge::gen3::same_word(word, "heartbeat")) {
     g.beat_asked = true;
     return true;
   }
-  if (q3_same_word(word,
-                   "say")) {  // a chat line to everyone from the console; none said, none sent
+  if (ge::gen3::same_word(
+          word,
+          "say")) {  // a chat line to everyone from the console; none said, none sent
     if (words.size() > 1)
       q3_server_command(g.serve.host.end, -1, "chat \"console: " + rest_of(words, 1) + "\n\"");
     return true;
   }
-  if (q3_same_word(word, "path")) {  // the search path, the source searched first at the top
+  if (ge::gen3::same_word(word, "path")) {  // the search path, the source searched first at the top
     say_lines(g, gc::content::search_path_text(g.files));
     return true;
   }
-  if (q3_same_word(word, "dir") || q3_same_word(word, "fdir") || q3_same_word(word, "whereis")) {
+  if (ge::gen3::same_word(word, "dir") || ge::gen3::same_word(word, "fdir") ||
+      ge::gen3::same_word(word, "whereis")) {
     std::vector<std::string> asked = words;  // the words answer in any case
     for (char& c : asked[0]) c = char(c | 0x20);
     std::string out;
@@ -331,25 +335,28 @@ bool run_own(Game& g, std::string_view line) {
     say_lines(g, out);
     return true;
   }
-  if (q3_same_word(word, "vminfo") || q3_same_word(word, "vmprofile")) {  // q3_vm_words.hpp
+  if (ge::gen3::same_word(word, "vminfo") ||
+      ge::gen3::same_word(word, "vmprofile")) {  // q3_vm_words.hpp
     sv::Q3ModuleCore* module = g.serve.game ? sv::q3_mod_core(*g.serve.game) : nullptr;
-    for (std::string& row : q3_same_word(word, "vminfo") ? sv::q3_vm_info("qagame", module)
-                                                         : sv::q3_vm_profile("qagame", module))
+    for (std::string& row : ge::gen3::same_word(word, "vminfo")
+                                ? sv::q3_vm_info("qagame", module)
+                                : sv::q3_vm_profile("qagame", module))
       g.said.push_back(std::move(row));
     return true;
   }
-  if (q3_same_word(word, "killserver")) {
+  if (ge::gen3::same_word(word, "killserver")) {
     empty_server(g, "killserver");
     g.cvars.set("ui_singleplayeractive", "0", con::Source::code);  // the server is shut down
     return true;
   }
-  const bool whole_info = q3_same_word(word, "systeminfo") || q3_same_word(word, "serverinfo");
-  if (whole_info || q3_same_word(word, "dumpuser")) {
+  const bool whole_info =
+      ge::gen3::same_word(word, "systeminfo") || ge::gen3::same_word(word, "serverinfo");
+  if (whole_info || ge::gen3::same_word(word, "dumpuser")) {
     // An info string a key a line: the level's server or system settings, or one player's own.
     const Q3ServerEnd& end = g.serve.host.end;
     std::string_view info;
     if (whole_info) {
-      const bool system = q3_same_word(word, "systeminfo");
+      const bool system = ge::gen3::same_word(word, "systeminfo");
       info = end.game.strings[size_t(system ? kQ3CsSystemInfo : kQ3CsServerInfo)];
       g.said.push_back(system ? "System info settings:" : "Server info settings:");
     } else if (words.size() < 2) {
@@ -359,7 +366,7 @@ bool run_own(Game& g, std::string_view line) {
       const std::string wanted = ge::gen3::clean_text(rest_of(words, 1));
       for (const Q3ServerSlot& slot : end.slots)
         if (slot.state >= Q3SlotState::connected &&
-            q3_same_word(ge::gen3::clean_text(slot.name), wanted))
+            ge::gen3::same_word(ge::gen3::clean_text(slot.name), wanted))
           info = slot.info;
       if (info.empty()) {
         g.said.push_back("No player here is named " + wanted + ".");
@@ -380,19 +387,19 @@ bool run_own(Game& g, std::string_view line) {
     }
     return true;
   }
-  if (q3_same_word(word, "kick")) {  // by name, as a vote asks it; `all` empties the server
+  if (ge::gen3::same_word(word, "kick")) {  // by name, as a vote asks it; `all` empties the server
     if (words.size() < 2) {
       g.said.push_back("kick drops a player by name; clientkick drops one by slot number.");
       return true;
     }
     Q3ServerEnd& end = g.serve.host.end;
-    const bool all = q3_same_word(words[1], "all");
+    const bool all = ge::gen3::same_word(words[1], "all");
     const std::string wanted = ge::gen3::clean_text(rest_of(words, 1));
     int dropped = 0;
     for (size_t n = 0; n < end.slots.size(); n++) {
       const Q3ServerSlot& slot = end.slots[n];
       if (slot.state < Q3SlotState::connected) continue;
-      if (!all && !q3_same_word(ge::gen3::clean_text(slot.name), wanted)) continue;
+      if (!all && !ge::gen3::same_word(ge::gen3::clean_text(slot.name), wanted)) continue;
       if (host_player(slot, all, g)) {
         dropped++;
         continue;
@@ -400,11 +407,11 @@ bool run_own(Game& g, std::string_view line) {
       q3_server_drop(end, int(n), "was kicked");
       dropped++;
     }
-    const bool all_bots = q3_same_word(words[1], "allbots");
+    const bool all_bots = ge::gen3::same_word(words[1], "allbots");
     for (int n = 0; n < 64; n++) {
       if (!bot_in(g, n)) continue;
       const std::string held = ge::gen3::info_get(g.serve.game->user_info[n], "name");
-      if (!all && !all_bots && !q3_same_word(ge::gen3::clean_text(held), wanted)) continue;
+      if (!all && !all_bots && !ge::gen3::same_word(ge::gen3::clean_text(held), wanted)) continue;
       drop_bot(g, n);
       dropped++;
     }
@@ -412,7 +419,7 @@ bool run_own(Game& g, std::string_view line) {
       g.said.push_back("No player here is named " + wanted + ".");
     return true;
   }
-  if (g.own_bots && q3_same_word(word, "addbot")) {
+  if (g.own_bots && ge::gen3::same_word(word, "addbot")) {
     // No name: a bot of the list no one plays yet, at the skill a bot is given when none is
     // named (a skill alone picks one: q3/bots/q3_module.cpp).
     std::string why;
@@ -420,11 +427,11 @@ bool run_own(Game& g, std::string_view line) {
       say_lines(g, why);  // a line each; nothing with bot_enable 0
     return true;
   }
-  if (g.own_bots && q3_same_word(word, "botlist")) {
+  if (g.own_bots && ge::gen3::same_word(word, "botlist")) {
     for (std::string& row : q3_serve_bots_list(g.bots)) g.said.push_back(std::move(row));
     return true;
   }
-  if (q3_same_word(word, "map_restart")) {
+  if (ge::gen3::same_word(word, "map_restart")) {
     // A restart in place cannot seat more players or play another game: with either waiting for
     // a map, the map is started again from its file. Otherwise the line is the match's own.
     bool waits = false;
@@ -435,7 +442,7 @@ bool run_own(Game& g, std::string_view line) {
     same_map(g);
     return true;
   }
-  if (q3_same_word(word, "clientkick") && words.size() > 1) {
+  if (ge::gen3::same_word(word, "clientkick") && words.size() > 1) {
     const int n = int(ge::gen3::read_int(words[1]));
     Q3ServerEnd& end = g.serve.host.end;
     const bool client = n >= 0 && size_t(n) < end.slots.size() &&
@@ -447,8 +454,8 @@ bool run_own(Game& g, std::string_view line) {
       g.said.push_back("No client sits in slot " + words[1] + ".");
     return true;
   }
-  const bool sets =
-      q3_same_word(word, "set") || q3_same_word(word, "seta") || q3_same_word(word, "sets");
+  const bool sets = ge::gen3::same_word(word, "set") || ge::gen3::same_word(word, "seta") ||
+                    ge::gen3::same_word(word, "sets");
   if (sets && words.size() > 1) {
     const con::Cvar* setting = g.cvars.find(words[1]);
     if (words.size() > 2 && (setting == nullptr || words.size() > 3)) {

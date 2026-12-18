@@ -22,6 +22,7 @@
 #include "core/num_text.hpp"
 #include "forward/fixed.hpp"
 #include "forward/forward.hpp"
+#include "gen3/oob.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/conditions.hpp"
@@ -31,7 +32,6 @@
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace {
 

@@ -12,6 +12,7 @@
 #include <functional>
 
 #include "check.hpp"
+#include "gen3/oob.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -23,7 +24,6 @@
 #include "shooters_edge/q3/net/q3_serve_bots.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "temp_dir.hpp"
 
@@ -141,8 +141,8 @@ TEST(addbot_seats_a_bot_in_the_served_match_beside_a_client) {
   CHECK_MSG(t.printed.find("Gull") != std::string::npos, t.printed);
   CHECK(t.in_match(1));
   CHECK((t.serve().host.end.bots & 2u) != 0);
-  CHECK_MSG(q3_info_value(t.told_player(1), "n") == "Rook", t.told_player(1));
-  CHECK_MSG(q3_info_value(t.told_player(1), "skill") == "5.00", t.told_player(1));
+  CHECK_MSG(ge::gen3::packet_info_value(t.told_player(1), "n") == "Rook", t.told_player(1));
+  CHECK_MSG(ge::gen3::packet_info_value(t.told_player(1), "skill") == "5.00", t.told_player(1));
 
   // Unknown names are refused in a player's words.
   t.printed.clear();
@@ -185,7 +185,7 @@ TEST(addbot_seats_a_bot_in_the_served_match_beside_a_client) {
   t.run(3);
   CHECK(t.join->end.stage == Q3ClientStage::active);
   CHECK(t.in_match(1));
-  CHECK(q3_info_value(t.told_player(1), "n") == "Rook");
+  CHECK(ge::gen3::packet_info_value(t.told_player(1), "n") == "Rook");
 
   // A kick by name lets him go, and the slot is free again.
   CHECK(t.type("kick rook"));

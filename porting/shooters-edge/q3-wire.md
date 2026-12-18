@@ -23,7 +23,7 @@ The original's `msg.c` and `huffman.c` were compiled in the session's scratch fo
 driver (never committed) that printed: the code and length of every byte value (the table in
 `q3_bits.cpp`), the bytes of a list of values through `MSG_WriteBits`, and the bytes of entity,
 player and command deltas for records the tests then build themselves
-(`tests/shooters_edge_q3_bits_test.cpp`, `shooters_edge_q3_delta_test.cpp` hold them as hex).
+(`tests/gen3_bits_test.cpp`, `shooters_edge_q3_delta_test.cpp` hold them as hex).
 
 The game's own recording (`demos/four.dm_68` in the point release's `pak8.pk3`; the same bytes as
 `four.dm_66` in `pak6.pk3`) read by the `se-q3-demo` lab: q3dm6, 1262 messages, 1261 snapshots
@@ -92,7 +92,7 @@ Scratch drivers again (never committed), linked with the original's `msg.c`, `hu
 `net_chan.c`, `cl_net_chan.c` and `sv_net_chan.c`:
 
 - A `connect` packet: `Huff_Compress` over `connect "<info>"` from byte 12, for the user info in
-  `tests/shooters_edge_q3_adaptive_test.cpp` (222 packed bytes, held by digest).
+  `tests/gen3_adaptive_test.cpp` (222 packed bytes, held by digest).
 - A client's message (level id 1234567, message 88 and command 9 acknowledged, command 3
   `say hello`, three moves under the key `0x51C0FFEE ^ 88 ^ hash("print \"hello\"")`): 49 bytes in
   `tests/shooters_edge_q3_client_message_test.cpp`.

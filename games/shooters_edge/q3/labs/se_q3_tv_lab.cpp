@@ -28,6 +28,7 @@
 
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
+#include "gen3/oob.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
@@ -44,7 +45,6 @@
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/net/q3_tv_relay.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "tv/net_link.hpp"
 
 namespace {
@@ -304,10 +304,11 @@ void run(gl::Lab& lab) {
   for (const int n : window_of) window_eyes += n > 0 ? 1 : 0;
   const std::vector<std::string>& strings = viewer.join->end.stream.game.strings;
   const std::string viewer_map =
-      strings.empty() ? std::string() : cn::q3_info_value(strings[cn::kQ3CsServerInfo], "mapname");
+      strings.empty() ? std::string()
+                      : ge::gen3::packet_info_value(strings[cn::kQ3CsServerInfo], "mapname");
   const std::string viewer_host =
       strings.empty() ? std::string()
-                      : cn::q3_info_value(strings[cn::kQ3CsServerInfo], "sv_hostname");
+                      : ge::gen3::packet_info_value(strings[cn::kQ3CsServerInfo], "sv_hostname");
 
   // The finished match's file, played round and round to a second viewer.
   gs::record_finish(rec, server);

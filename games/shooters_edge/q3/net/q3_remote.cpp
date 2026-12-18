@@ -19,6 +19,7 @@
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
 #include "core/num_text.hpp"
+#include "gen3/oob.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
@@ -31,7 +32,6 @@
 #include "shooters_edge/q3/net/q3_server_sheet.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "vfs/search.hpp"
 
@@ -154,22 +154,22 @@ const Q3Remote& q3_remote(const Remote& r) { return q3_remote(const_cast<Remote&
 std::string q3_user_info(const JoinConfig& cfg) {
   std::string info;
   const std::string figure = cfg.model.empty() ? std::string("sarge") : cfg.model;
-  q3_info_set(info, "name", cfg.name);
-  q3_info_set(info, "rate", std::to_string(std::max(cfg.rate, 1000)));
-  q3_info_set(info, "snaps", "40");
-  q3_info_set(info, "model", figure);
-  q3_info_set(info, "headmodel", figure);
-  q3_info_set(info, "team_model", "james");
-  q3_info_set(info, "team_headmodel", "*james");
-  q3_info_set(info, "handicap", "100");
-  q3_info_set(info, "color1", "4");
-  q3_info_set(info, "color2", "5");
-  q3_info_set(info, "cg_predictItems", "1");
-  q3_info_set(info, "teamtask", "0");
-  q3_info_set(info, "sex", "male");
-  if (!cfg.team.empty()) q3_info_set(info, "team", cfg.team);
-  if (cfg.spectator) q3_info_set(info, "team", "spectator");
-  if (!cfg.password.empty()) q3_info_set(info, "password", cfg.password);
+  ge::gen3::packet_info_set(info, "name", cfg.name);
+  ge::gen3::packet_info_set(info, "rate", std::to_string(std::max(cfg.rate, 1000)));
+  ge::gen3::packet_info_set(info, "snaps", "40");
+  ge::gen3::packet_info_set(info, "model", figure);
+  ge::gen3::packet_info_set(info, "headmodel", figure);
+  ge::gen3::packet_info_set(info, "team_model", "james");
+  ge::gen3::packet_info_set(info, "team_headmodel", "*james");
+  ge::gen3::packet_info_set(info, "handicap", "100");
+  ge::gen3::packet_info_set(info, "color1", "4");
+  ge::gen3::packet_info_set(info, "color2", "5");
+  ge::gen3::packet_info_set(info, "cg_predictItems", "1");
+  ge::gen3::packet_info_set(info, "teamtask", "0");
+  ge::gen3::packet_info_set(info, "sex", "male");
+  if (!cfg.team.empty()) ge::gen3::packet_info_set(info, "team", cfg.team);
+  if (cfg.spectator) ge::gen3::packet_info_set(info, "team", "spectator");
+  if (!cfg.password.empty()) ge::gen3::packet_info_set(info, "password", cfg.password);
   return info;
 }
 
@@ -199,7 +199,7 @@ bool q3_remote_user_info(Remote& r) {
   bool moved = false;
   const auto tell = [&](const char* key, const std::string& value) {
     if (value.empty() || ge::gen3::info_get(info, key) == value) return;
-    moved = q3_info_set(info, key, value) || moved;
+    moved = ge::gen3::packet_info_set(info, key, value) || moved;
   };
   tell("name", r.setting("name"));
   if (const int rate = std::atoi(r.setting("rate").c_str()); rate > 0)
@@ -320,7 +320,7 @@ void q3_remote_start(Remote& r, const JoinConfig& cfg) {
   if (r.setting)
     for (const char* key : {"snaps", "handicap", "color1", "color2", "cl_anonymous"})
       if (const std::string value = r.setting(key); !value.empty())
-        q3_info_set(cc.info, key, value);
+        ge::gen3::packet_info_set(cc.info, key, value);
   if (r.packs_from != nullptr) {
     cc.packs.packs = q3_packs_mounted(*r.packs_from);
     q3_packs_want(cc.packs.packs, *r.packs_from, "");
@@ -429,7 +429,7 @@ int q3_people_in(const Q3ClientEnd& end) {
   int people = 0;
   for (int k = 0; k < gc::kQ3MaxClients; k++) {
     const std::string& info = end.stream.game.strings[size_t(client::kQ3CsPlayers) + size_t(k)];
-    if (!info.empty() && q3_info_value(info, "skill").empty()) people++;
+    if (!info.empty() && ge::gen3::packet_info_value(info, "skill").empty()) people++;
   }
   return people;
 }
@@ -655,7 +655,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     }
     if (e.kind == Q3ClientEvent::Kind::game_state) {
       const auto& strings = end.stream.game.strings;
-      q.loading = q3_info_value(strings[size_t(kQ3CsServerInfo)], "mapname");
+      q.loading = ge::gen3::packet_info_value(strings[size_t(kQ3CsServerInfo)], "mapname");
       // What the loading picture says of the level: the server's, unless it is the window's own.
       client::q3_loading_told() = {.map = q.loading,
                                    .server_info = strings[size_t(kQ3CsServerInfo)],
@@ -670,30 +670,35 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       q.predict = Q3Predict{};
       const std::string& system = strings[size_t(kQ3CsSystemInfo)];
       // A server that checks packs: the window's loose files are passed over but for its kinds.
-      if (r.pure_files != nullptr) *r.pure_files = q3_info_value(system, "sv_pure") == "1";
+      if (r.pure_files != nullptr)
+        *r.pure_files = ge::gen3::packet_info_value(system, "sv_pure") == "1";
       // The server's cheat switch is the window's while joined: off holds every cheat setting
       // at its default (let go when the join ends), on lets them move as on a level of one's own.
       if (r.ignore.con != nullptr) {
         ge::console::Cvars& cvars = r.ignore.con->cvars();
-        const bool cheats = std::atoi(q3_info_value(system, "sv_cheats").c_str()) != 0;
+        const bool cheats =
+            std::atoi(ge::gen3::packet_info_value(system, "sv_cheats").c_str()) != 0;
         cvars.hold_cheats(!cheats);
         if (cheats) cvars.set("sv_cheats", "1", ge::console::Source::local);
       }
-      q.synchronous = std::atoi(q3_info_value(system, "g_synchronousClients").c_str()) != 0;
-      if (std::atoi(q3_info_value(system, "pmove_fixed").c_str()) != 0)
-        q.predict.fixed_msec = std::atoi(q3_info_value(system, "pmove_msec").c_str());
+      q.synchronous =
+          std::atoi(ge::gen3::packet_info_value(system, "g_synchronousClients").c_str()) != 0;
+      if (std::atoi(ge::gen3::packet_info_value(system, "pmove_fixed").c_str()) != 0)
+        q.predict.fixed_msec = std::atoi(ge::gen3::packet_info_value(system, "pmove_msec").c_str());
       q.predict.worn = nullptr;
       q.predict.worn_items = nullptr;
-      q.predict.body = ge::shooter::body_boxes(q3_info_value(system, "sv_body"));
-      if (const auto* wear = shooters_edge::server::q3_wear(q3_info_value(system, "sv_wear"))) {
+      q.predict.body = ge::shooter::body_boxes(ge::gen3::packet_info_value(system, "sv_body"));
+      if (const auto* wear =
+              shooters_edge::server::q3_wear(ge::gen3::packet_info_value(system, "sv_wear"))) {
         q.predict.worn = &wear->clock;
         q.predict.worn_items = wear->items;
       }
       q.predict.no_footsteps =
-          (std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "dmflags").c_str()) &
+          (std::atoi(
+               ge::gen3::packet_info_value(strings[size_t(kQ3CsServerInfo)], "dmflags").c_str()) &
            kNoFootsteps) != 0;
-      q.predict.game_type =
-          std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "g_gametype").c_str());
+      q.predict.game_type = std::atoi(
+          ge::gen3::packet_info_value(strings[size_t(kQ3CsServerInfo)], "g_gametype").c_str());
       q.move_time = 0;
       q.in_level = false;
       // The map from the server's map repositories first, when it names them and the window
@@ -757,7 +762,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   tell_fetch(r, q);
   // The map repositories the server names, for the settings page's map row (remote_sheet.hpp).
   r.sheet.map_repo_told =
-      q3_info_value(end.stream.game.strings[size_t(kQ3CsSystemInfo)], "sv_mapRepo");
+      ge::gen3::packet_info_value(end.stream.game.strings[size_t(kQ3CsSystemInfo)], "sv_mapRepo");
   remote_sheet_repo_step(r.sheet, double(r.now_us) * 1e-6);
   if (gone && end.stage != Q3ClientStage::idle) {
     q3_client_disconnect(end, now_ms);

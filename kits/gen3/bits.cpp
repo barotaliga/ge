@@ -8,17 +8,17 @@
 //
 // ge:summary Quake III Arena's bit stream: the code table, the writer, the table-driven reader
 // ge:keywords q3 bit-stream huffman code-table decode-table kq3codes write_bits read_bits
-// ge:skill net shooter
-// ge:test tests/shooters_edge_q3_bits_test.cpp
-#include "shooters_edge/q3/server/q3_bits.hpp"
+// ge:skill gen3 net
+// ge:test tests/gen3_bits_test.cpp
+#include "gen3/bits.hpp"
 
 #include <array>
 #include <bit>
 #include <cstring>
 
-namespace shooters_edge::net {
+namespace ge::gen3 {
 
-constexpr Q3Code kQ3Codes[256] = {
+constexpr PrefixCode kPrefixCodes[256] = {
     {2, 2},    {27, 5},   {72, 7},   {108, 7},  {161, 8},  {17, 8},    {16, 7},    {63, 6},
     {21, 5},   {52, 7},   {105, 7},  {11, 7},   {19, 7},   {45, 6},    {57, 8},    {172, 9},
     {37, 7},   {88, 9},   {496, 9},  {504, 9},  {477, 10}, {1011, 10}, {555, 10},  {803, 10},
@@ -56,21 +56,21 @@ constexpr Q3Code kQ3Codes[256] = {
 namespace {
 
 // The one code that stands for no byte value.
-constexpr Q3Code kNoValue = {256, 11};
+constexpr PrefixCode kNoValue = {256, 11};
 constexpr uint16_t kNoValueRow = 0xFFFF;
 
-// Every pattern of the next kQ3LongestCode bits to the byte value its leading code stands for
+// Every pattern of the next kLongestCode bits to the byte value its leading code stands for
 // (bits 4 up) and that code's length (bits 0 to 3); kNoValueRow for the one that is none.
-constexpr std::array<uint16_t, 1 << kQ3LongestCode> decode_rows() {
-  std::array<uint16_t, 1 << kQ3LongestCode> rows{};
+constexpr std::array<uint16_t, 1 << kLongestCode> decode_rows() {
+  std::array<uint16_t, 1 << kLongestCode> rows{};
   for (int v = 0; v <= 256; v++) {
-    const Q3Code c = v < 256 ? kQ3Codes[v] : kNoValue;
-    for (uint32_t high = 0; high < (1u << (kQ3LongestCode - c.length)); high++)
+    const PrefixCode c = v < 256 ? kPrefixCodes[v] : kNoValue;
+    for (uint32_t high = 0; high < (1u << (kLongestCode - c.length)); high++)
       rows[c.bits | (high << c.length)] = v < 256 ? uint16_t((v << 4) | c.length) : kNoValueRow;
   }
   return rows;
 }
-constexpr std::array<uint16_t, 1 << kQ3LongestCode> kDecode = decode_rows();
+constexpr std::array<uint16_t, 1 << kLongestCode> kDecode = decode_rows();
 
 // `count` bits (at most 16) of `bits` put at `bit`, each byte cleared as its first bit lands.
 inline void put(uint8_t* out, size_t& bit, uint32_t bits, int count) {
@@ -97,7 +97,7 @@ inline uint32_t peek(std::span<const uint8_t> in, size_t bit, int count) {
 
 }  // namespace
 
-void Q3BitWriter::write_bits(int32_t value, int bits) {
+void BitWriter::write_bits(int32_t value, int bits) {
   if (bits < 0) bits = -bits;
   if (bits == 0 || bits > 32) {
     overflowed = true;
@@ -117,7 +117,7 @@ void Q3BitWriter::write_bits(int32_t value, int bits) {
     bits -= loose;
   }
   for (; bits > 0; bits -= 8, v >>= 8) {
-    const Q3Code c = kQ3Codes[v & 0xFF];
+    const PrefixCode c = kPrefixCodes[v & 0xFF];
     put(out.data(), bit, c.bits, c.length);
   }
   // The byte the next bit lands in belongs to the message: cleared now, so a message that ends on
@@ -125,19 +125,19 @@ void Q3BitWriter::write_bits(int32_t value, int bits) {
   if ((bit & 7) == 0 && (bit >> 3) < out.size()) out[bit >> 3] = 0;
 }
 
-void Q3BitWriter::write_float(float f) { write_bits(std::bit_cast<int32_t>(f), 32); }
+void BitWriter::write_float(float f) { write_bits(std::bit_cast<int32_t>(f), 32); }
 
-void Q3BitWriter::write_data(std::span<const uint8_t> bytes) {
+void BitWriter::write_data(std::span<const uint8_t> bytes) {
   for (uint8_t b : bytes) write_bits(b, 8);
 }
 
-void Q3BitWriter::write_string(std::string_view s, size_t room) {
+void BitWriter::write_string(std::string_view s, size_t room) {
   if (s.size() >= room) s = {};
   for (char ch : s) write_bits(uint8_t(ch) > 127 ? '.' : ch, 8);
   write_bits(0, 8);
 }
 
-int32_t Q3BitReader::read_bits(int bits) {
+int32_t BitReader::read_bits(int bits) {
   const bool widen = bits < 0;
   if (widen) bits = -bits;
   if (bits == 0 || bits > 32) return 0;
@@ -151,7 +151,7 @@ int32_t Q3BitReader::read_bits(int bits) {
     bits -= loose;
   }
   for (; bits > 0; bits -= 8, shift += 8) {
-    const uint16_t row = kDecode[peek(in, bit, kQ3LongestCode)];
+    const uint16_t row = kDecode[peek(in, bit, kLongestCode)];
     if (row == kNoValueRow) {
       damaged = true;
       bit += kNoValue.length;
@@ -164,33 +164,33 @@ int32_t Q3BitReader::read_bits(int bits) {
   return int32_t(v);
 }
 
-int Q3BitReader::read_byte() {
+int BitReader::read_byte() {
   const int v = read_bits(8);
   return run_out() ? -1 : v;
 }
 
-int Q3BitReader::read_short() {
+int BitReader::read_short() {
   const int v = read_bits(-16);
   return run_out() ? -1 : v;
 }
 
-int32_t Q3BitReader::read_long() {
+int32_t BitReader::read_long() {
   const int32_t v = read_bits(32);
   return run_out() ? -1 : v;
 }
 
-float Q3BitReader::read_float() {
+float BitReader::read_float() {
   const int32_t v = read_bits(32);
   return run_out() ? -1.0f : std::bit_cast<float>(v);
 }
 
-void Q3BitReader::read_data(std::span<uint8_t> into) {
+void BitReader::read_data(std::span<uint8_t> into) {
   for (uint8_t& b : into) b = uint8_t(read_byte());
 }
 
 namespace {
 
-std::string read_text(Q3BitReader& r, size_t room, bool plain, bool line) {
+std::string read_text(BitReader& r, size_t room, bool plain, bool line) {
   std::string s;
   while (s.size() < room - 1) {
     int ch = r.read_byte();
@@ -203,8 +203,8 @@ std::string read_text(Q3BitReader& r, size_t room, bool plain, bool line) {
 
 }  // namespace
 
-std::string Q3BitReader::read_string() { return read_text(*this, kQ3MaxString, true, false); }
-std::string Q3BitReader::read_big_string() { return read_text(*this, kQ3BigString, false, false); }
-std::string Q3BitReader::read_string_line() { return read_text(*this, kQ3MaxString, false, true); }
+std::string BitReader::read_string() { return read_text(*this, kMaxString, true, false); }
+std::string BitReader::read_big_string() { return read_text(*this, kBigString, false, false); }
+std::string BitReader::read_string_line() { return read_text(*this, kMaxString, false, true); }
 
-}  // namespace shooters_edge::net
+}  // namespace ge::gen3

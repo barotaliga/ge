@@ -13,6 +13,7 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "gen3/oob.hpp"
 #include "net/sim_network.hpp"
 #include "replay/merge.hpp"
 #include "server/playback.hpp"
@@ -30,7 +31,6 @@
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/net/q3_tv.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
@@ -147,7 +147,7 @@ bool read_demo(std::span<const uint8_t> file, Read& out, std::string& error) {
     if (d.news.game_state) {
       out.game_states++;
       out.client = d.stream.game.client;
-      out.map = q3_info_value(d.stream.game.strings[kQ3CsServerInfo], "mapname");
+      out.map = ge::gen3::packet_info_value(d.stream.game.strings[kQ3CsServerInfo], "mapname");
     }
     for (int32_t c = d.news.first_command; c <= d.news.last_command; c++) {
       const std::string& text = d.stream.command(c);

@@ -1,5 +1,5 @@
 // QUAKE III ARENA'S CHANNEL: what every in-band datagram of protocol 68 carries round a message,
-// on either side. No socket here: `q3_channel_transmit` fills a datagram and `q3_channel_process`
+// on either side. No socket here: `channel_transmit` fills a datagram and `channel_process`
 // reads one, so the endpoints own the sending.
 //
 // THE HEADER, plain little-endian bytes: a u32 sequence (bit 31 set on a PIECE of a message too
@@ -9,10 +9,10 @@
 // must arrive (commands either way) rides inside the messages, repeated until the other end says
 // it has it.
 //
-// PIECES: a message of kQ3PieceBytes or more goes as pieces that share one sequence, each
-// kQ3PieceBytes long but the last, which is shorter (empty, when the message is an exact
+// PIECES: a message of kPieceBytes or more goes as pieces that share one sequence, each
+// kPieceBytes long but the last, which is shorter (empty, when the message is an exact
 // multiple: the short piece is the end mark). The first goes at once, one more at each
-// `q3_channel_next_piece`; the sequence moves on after the last. The receiver joins pieces in
+// `channel_next_piece`; the sequence moves on after the last. The receiver joins pieces in
 // order: one that does not start where the last ended is dropped (what was joined is kept, in
 // case it comes again), and a new sequence starts a new message. A message whose piece was lost
 // is lost whole.
@@ -32,10 +32,10 @@
 //
 // ge:summary Quake III Arena's channel: the sequence, qport, a long message in pieces, the mask
 // ge:keywords q3 channel netchan sequence qport fragment piece fragment-bit out-of-band dropped
-// ge:keywords q3_channel_transmit q3_channel_process q3_channel_next_piece mask xor challenge
-// ge:keywords q3_mask_server_message q3_mask_client_message protocol-68
-// ge:skill net shooter
-// ge:test tests/shooters_edge_q3_channel_test.cpp
+// ge:keywords channel_transmit channel_process channel_next_piece mask xor challenge
+// ge:keywords mask_server_message mask_client_message protocol-68
+// ge:skill gen3 net
+// ge:test tests/gen3_channel_test.cpp
 #pragma once
 
 #include <array>
@@ -46,16 +46,16 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/q3/server/q3_bits.hpp"
+#include "gen3/bits.hpp"
 
-namespace shooters_edge::net {
+namespace ge::gen3 {
 
-constexpr size_t kQ3MaxPacket = 1400;   // a datagram, at most
-constexpr size_t kQ3PieceBytes = 1300;  // a piece's message bytes
-constexpr uint32_t kQ3PieceBit = 1u << 31;
-constexpr size_t kQ3ServerPlain = 4, kQ3ClientPlain = 12;  // a message's unmasked start
+constexpr size_t kMaxPacket = 1400;   // a datagram, at most
+constexpr size_t kPieceBytes = 1300;  // a piece's message bytes
+constexpr uint32_t kPieceBit = 1u << 31;
+constexpr size_t kServerPlain = 4, kClientPlain = 12;  // a message's unmasked start
 
-struct Q3Channel {
+struct Channel {
   bool client = false;  // a client's channel writes its qport; a server's reads it
   uint16_t qport = 0;
   int32_t outgoing_sequence = 1;  // the next message's
@@ -73,13 +73,13 @@ struct Q3Channel {
            refused = 0;
 };
 
-// One message into a datagram (`out`: kQ3MaxPacket bytes), its length returned. A long message's
-// first piece: `c.sending_pieces` then stays set until `q3_channel_next_piece` has sent the last,
-// and a caller sends nothing else on the channel meanwhile. 0 for a message past kQ3MaxMessage.
-size_t q3_channel_transmit(Q3Channel& c, std::span<const uint8_t> message, uint8_t* out);
-size_t q3_channel_next_piece(Q3Channel& c, uint8_t* out);
+// One message into a datagram (`out`: kMaxPacket bytes), its length returned. A long message's
+// first piece: `c.sending_pieces` then stays set until `channel_next_piece` has sent the last,
+// and a caller sends nothing else on the channel meanwhile. 0 for a message past kMaxMessage.
+size_t channel_transmit(Channel& c, std::span<const uint8_t> message, uint8_t* out);
+size_t channel_next_piece(Channel& c, uint8_t* out);
 
-enum class Q3ChannelRead : uint8_t {
+enum class ChannelRead : uint8_t {
   message,  // `message` is one, whole
   piece,    // a piece was joined; more are to come
   stale,    // old, a duplicate, or a piece out of its place
@@ -87,24 +87,24 @@ enum class Q3ChannelRead : uint8_t {
 };
 // One datagram read. `message` points into `datagram` or into `c.joined` and holds until the next
 // call.
-Q3ChannelRead q3_channel_process(Q3Channel& c, std::span<const uint8_t> datagram,
-                                 std::span<const uint8_t>& message);
+ChannelRead channel_process(Channel& c, std::span<const uint8_t> datagram,
+                            std::span<const uint8_t>& message);
 
 // True when a datagram is out of band (its first word 0xFFFFFFFF).
-bool q3_is_out_of_band(std::span<const uint8_t> datagram);
+bool is_out_of_band(std::span<const uint8_t> datagram);
 // The qport a client's datagram carries (after the sequence); false when too short.
-bool q3_peek_qport(std::span<const uint8_t> datagram, uint16_t& qport);
+bool peek_qport(std::span<const uint8_t> datagram, uint16_t& qport);
 
 // THE MASK (above). A server's message, by either end: `sequence` the channel's for it,
 // `client_command` the last command the client sent that the message acknowledges (a client
-// looks it up by the message's first word, `q3_peek_acknowledged`).
-void q3_mask_server_message(std::span<uint8_t> message, int32_t challenge, int32_t sequence,
-                            std::string_view client_command);
+// looks it up by the message's first word, `peek_acknowledged`).
+void mask_server_message(std::span<uint8_t> message, int32_t challenge, int32_t sequence,
+                         std::string_view client_command);
 // A client's message, by either end: `server_commands` the server commands held by sequence
 // (q3_server_message.hpp's ring, or a server's own of what it sent).
-void q3_mask_client_message(std::span<uint8_t> message, int32_t challenge,
-                            const std::array<std::string, 64>& server_commands);
+void mask_client_message(std::span<uint8_t> message, int32_t challenge,
+                         const std::array<std::string, 64>& server_commands);
 // The first word of a message: the command sequence it acknowledges.
-int32_t q3_peek_acknowledged(std::span<const uint8_t> message);
+int32_t peek_acknowledged(std::span<const uint8_t> message);
 
-}  // namespace shooters_edge::net
+}  // namespace ge::gen3

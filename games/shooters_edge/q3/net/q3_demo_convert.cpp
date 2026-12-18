@@ -11,6 +11,7 @@
 #include <string>
 #include <utility>
 
+#include "gen3/oob.hpp"
 #include "replay/stream.hpp"
 #include "server/record.hpp"
 #include "shooters_edge/client/client_module.hpp"
@@ -19,7 +20,6 @@
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_tv.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::net {
 
@@ -40,7 +40,7 @@ bool string_line(std::string_view line) {
 }
 
 std::string server_id(const Q3TvState& s) {
-  return q3_info_value(s.strings[kQ3CsSystemInfo], "sv_serverid");
+  return ge::gen3::packet_info_value(s.strings[kQ3CsSystemInfo], "sv_serverid");
 }
 
 // THE CLIENT RECORDING BEING WRITTEN: messages of our own making, numbered from 1.
@@ -60,7 +60,7 @@ struct Out {
   std::vector<Q3EntityState> last_entities;
 };
 
-void put(Out& o, const Q3BitWriter& w, std::span<const uint8_t> buffer) {
+void put(Out& o, const ge::gen3::BitWriter& w, std::span<const uint8_t> buffer) {
   client::q3_demo_append(*o.file, ++o.message, buffer.first(w.size()));
 }
 
@@ -69,8 +69,8 @@ bool write_level(Out& o, const Q3TvState& s, int player, std::string& error) {
   game.command_sequence = o.command;
   game.strings = s.strings;
   game.client = player;
-  std::vector<uint8_t> buffer(kQ3MaxMessage);
-  Q3BitWriter w{buffer};
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
+  ge::gen3::BitWriter w{buffer};
   w.write_long(0);
   q3_write_game_state(w, game);
   w.write_byte(kQ3SvcEnd);
@@ -138,8 +138,8 @@ bool write_frame(Out& o, const Q3TvState& s, int player, Q3ConvertNotes& notes,
     if (!write_level(o, s, player, error)) return false;
     notes.levels++;
   }
-  std::vector<uint8_t> buffer(kQ3MaxMessage);
-  Q3BitWriter w{buffer};
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
+  ge::gen3::BitWriter w{buffer};
   w.write_long(0);
   const int32_t commands_before = o.command;
   for (size_t i = 0; i < s.strings.size(); i++) {
@@ -290,11 +290,12 @@ bool q3_demo_to_replay(std::span<const uint8_t> recording, std::vector<uint8_t>&
       const gs::ServerGame& game = q3_dedicated_game();
       h.game = game.binary;
       h.game_version = int32_t(game.version);
-      h.meta = {{"map", q3_info_value(now.strings[kQ3CsServerInfo], "mapname")},
-                {"server", q3_info_value(now.strings[kQ3CsServerInfo], "sv_hostname")},
-                {"frame_us", "50000"},
-                {"start_frame", "0"},
-                {"view", std::to_string(player)}};
+      h.meta = {
+          {"map", ge::gen3::packet_info_value(now.strings[kQ3CsServerInfo], "mapname")},
+          {"server", ge::gen3::packet_info_value(now.strings[kQ3CsServerInfo], "sv_hostname")},
+          {"frame_us", "50000"},
+          {"start_frame", "0"},
+          {"view", std::to_string(player)}};
       h.tracks = {
           {gs::kRecordKeyframeTrack, rp::TrackKind::keyframe, rp::TrackCodec::zstd, "state"},
           {gs::kRecordFramesTrack, rp::TrackKind::state, rp::TrackCodec::zstd, "frames"}};
@@ -375,13 +376,13 @@ namespace {
 std::string piece_name(const Q3TvState& s, int player) {
   std::string who;
   for (const char c :
-       q3_info_value(s.strings[size_t(server::kQ3CsPlayers) + size_t(player)], "n")) {
+       ge::gen3::packet_info_value(s.strings[size_t(server::kQ3CsPlayers) + size_t(player)], "n")) {
     const bool plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
     if (c == '^') continue;  // a colour's mark
     who += plain ? c : '_';
   }
-  return q3_info_value(s.strings[kQ3CsServerInfo], "mapname") + "_p" + std::to_string(player) +
-         (who.empty() ? std::string() : "_" + who) + ".dm_68";
+  return ge::gen3::packet_info_value(s.strings[kQ3CsServerInfo], "mapname") + "_p" +
+         std::to_string(player) + (who.empty() ? std::string() : "_" + who) + ".dm_68";
 }
 
 struct Piece {
@@ -417,10 +418,10 @@ bool q3_replay_export(std::span<const uint8_t> replay, int player, std::vector<Q
         Piece& fresh = pieces.emplace_back();
         fresh.made.level = level;
         fresh.made.player = int(p);
-        fresh.made.map = q3_info_value(state.strings[kQ3CsServerInfo], "mapname");
+        fresh.made.map = ge::gen3::packet_info_value(state.strings[kQ3CsServerInfo], "mapname");
         fresh.made.name = piece_name(state, int(p));
         const std::string said =
-            q3_info_value(state.strings[size_t(server::kQ3CsPlayers) + p], "n");
+            ge::gen3::packet_info_value(state.strings[size_t(server::kQ3CsPlayers) + p], "n");
         for (size_t k = 0; k < said.size(); k++) {
           if (said[k] == '^' && k + 1 < said.size())
             k++;  // a colour's mark and its digit

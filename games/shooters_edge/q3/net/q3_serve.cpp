@@ -9,10 +9,10 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "gen3/oob.hpp"
 #include "net/address.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "shooters_edge/server/match_rules.hpp"
@@ -172,10 +172,10 @@ void run_console(Q3Serve& s) {
   s.game->console.clear();
   for (std::string& line : lines) {
     std::vector<std::string> words;
-    q3_words(line, words);
-    if (!words.empty() && q3_same_word(words[0], "map_restart")) {
+    ge::gen3::line_words(line, words);
+    if (!words.empty() && ge::gen3::same_word(words[0], "map_restart")) {
       if (s.running) ask_restart(s, words);
-    } else if (!words.empty() && q3_same_word(words[0], "postgame")) {
+    } else if (!words.empty() && ge::gen3::same_word(words[0], "postgame")) {
       tell_report(s, line, words);
     } else {
       s.asked.push_back(std::move(line));
@@ -194,7 +194,8 @@ std::string ask_in(Q3Serve& s, int slot, const std::string& info, bool first_tim
     s.forget_drop[size_t(slot)]++;
   }
   std::string with_address = info;
-  q3_info_set(with_address, "ip", ge::net::to_string(s.host.end.slots[size_t(slot)].address));
+  ge::gen3::packet_info_set(with_address, "ip",
+                            ge::net::to_string(s.host.end.slots[size_t(slot)].address));
   g.user_info[slot] = std::move(with_address);
   return sv::q3_client_connect(g, slot, first_time, false);
 }
@@ -217,7 +218,8 @@ void take_events(Q3Serve& s) {
         break;  // put to the rules when it came (the end's `admit`)
       case Q3ServerEvent::Kind::info_changed:
         if (!known) break;
-        q3_info_set(e.text, "ip", ge::net::to_string(s.host.end.slots[size_t(n)].address));
+        ge::gen3::packet_info_set(e.text, "ip",
+                                  ge::net::to_string(s.host.end.slots[size_t(n)].address));
         g.user_info[n] = std::move(e.text);
         sv::q3_client_userinfo_changed(g, n);
         break;
@@ -233,7 +235,7 @@ void take_events(Q3Serve& s) {
       case Q3ServerEvent::Kind::command: {
         if (!known) break;
         std::vector<std::string> owned;
-        q3_words(e.text, owned);
+        ge::gen3::line_words(e.text, owned);
         if (!owned.empty() && owned[0] == "menupause") {  // the window's own word, never the rules'
           if (q3_this_machine(s.host.end.slots[size_t(n)].address))
             s.held_by = owned.size() > 1 && owned[1] != "0" ? n : (s.held_by == n ? -1 : s.held_by);
@@ -451,9 +453,9 @@ void q3_serve_settings_told(Q3Serve& serve) {
 
 void q3_serve_console(Q3Serve& serve, std::string_view line) {
   std::vector<std::string> owned;
-  q3_words(line, owned);
+  ge::gen3::line_words(line, owned);
   if (owned.empty()) return;
-  if (q3_same_word(owned[0], "map_restart")) {
+  if (ge::gen3::same_word(owned[0], "map_restart")) {
     if (serve.running) ask_restart(serve, owned);
     return;
   }
@@ -467,7 +469,7 @@ void q3_serve_console(Q3Serve& serve, std::string_view line) {
 bool q3_serve_rules_take(Q3Serve& serve, std::string_view line) {
   if (!serve.running || !serve.game->module) return false;
   std::vector<std::string> owned;
-  q3_words(line, owned);
+  ge::gen3::line_words(line, owned);
   if (owned.empty() || !sv::q3_mod_console(*serve.game, words_of(owned))) return false;
   carry_asks(serve);
   run_console(serve);

@@ -23,6 +23,7 @@
 
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
+#include "gen3/oob.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
@@ -36,7 +37,6 @@
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/net/q3_tv.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace {
 
@@ -272,8 +272,8 @@ void run(gl::Lab& lab) {
     const gc::Q3PlayerState& ps = state.players[size_t(p)].state;
     board.rows.push_back(
         {std::to_string(p),
-         cn::q3_info_value(state.strings[size_t(shooters_edge::server::kQ3CsPlayers) + size_t(p)],
-                           "n"),
+         ge::gen3::packet_info_value(
+             state.strings[size_t(shooters_edge::server::kQ3CsPlayers) + size_t(p)], "n"),
          std::to_string(ps.persistant[gc::kQ3PersScore]),
          std::to_string(ps.persistant[gc::kQ3PersKilled]),
          std::to_string(ps.stats[gc::kQ3StatHealth]),

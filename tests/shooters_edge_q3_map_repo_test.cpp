@@ -20,6 +20,7 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "gen3/oob.hpp"
 #include "net/address.hpp"
 #include "net/file_server.hpp"
 #include "net/sim_network.hpp"
@@ -33,7 +34,6 @@
 #include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
@@ -147,11 +147,14 @@ TEST(a_q3_server_fetches_a_map_it_lacks_from_its_map_repository) {
     return until();
   };
   const auto strings = [&] { return join->end.stream.game.strings; };
-  const auto map_told = [&] { return q3_info_value(strings()[kQ3CsServerInfo], "mapname"); };
+  const auto map_told = [&] {
+    return ge::gen3::packet_info_value(strings()[kQ3CsServerInfo], "mapname");
+  };
   CHECK(frames(2000, [&] { return join->end.stage == Q3ClientStage::active; }));
   // The clients are told the folder and the repository.
-  CHECK_MSG(q3_info_value(strings()[kQ3CsSystemInfo], "sv_mapRepo") == "baseq3 " + repo,
-            strings()[kQ3CsSystemInfo]);
+  CHECK_MSG(
+      ge::gen3::packet_info_value(strings()[kQ3CsSystemInfo], "sv_mapRepo") == "baseq3 " + repo,
+      strings()[kQ3CsSystemInfo]);
 
   // The map list: the server's own map and the one the repository's index offers.
   std::vector<std::string> listed;

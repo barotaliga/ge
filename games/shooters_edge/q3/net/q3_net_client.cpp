@@ -10,8 +10,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include "gen3/oob.hpp"
 #include "shooters_edge/q3/server/q3_client_message.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::net {
 
@@ -80,8 +80,8 @@ void over(Q3ClientEnd& end, std::string why, bool broken = false) {
 
 // One message out (§ A MESSAGE OUT).
 void write_message(Q3ClientEnd& end, int32_t now_ms) {
-  uint8_t buffer[kQ3MaxMessage];
-  Q3BitWriter w{buffer};
+  uint8_t buffer[ge::gen3::kMaxMessage];
+  ge::gen3::BitWriter w{buffer};
   const Q3ServerStream& s = end.stream;
   q3_write_client_head(w, {end.server_id, end.server_message, s.command_sequence});
   for (int32_t c = s.command_acknowledged + 1; c <= end.command_sequence; c++) {
@@ -115,13 +115,13 @@ void write_message(Q3ClientEnd& end, int32_t now_ms) {
   end.last_send_ms = now_ms;
   end.messages_out++;
 
-  q3_mask_client_message({buffer, w.size()}, end.challenge, s.commands);
-  uint8_t out[kQ3MaxPacket];
-  size_t n = q3_channel_transmit(end.channel, {buffer, w.size()}, out);
+  ge::gen3::mask_client_message({buffer, w.size()}, end.challenge, s.commands);
+  uint8_t out[ge::gen3::kMaxPacket];
+  size_t n = ge::gen3::channel_transmit(end.channel, {buffer, w.size()}, out);
   if (n) put(end, {out, n});
   // A client's message rarely needs pieces; when it does they all go at once.
   while (end.channel.sending_pieces) {
-    n = q3_channel_next_piece(end.channel, out);
+    n = ge::gen3::channel_next_piece(end.channel, out);
     if (n) put(end, {out, n});
   }
 }
@@ -130,7 +130,8 @@ void set_string(Q3ClientEnd& end, int index, std::string value) {
   if (index < 0 || index >= kQ3ConfigStrings) return;
   end.stream.game.strings[size_t(index)] = std::move(value);
   if (index == kSystemInfo)
-    end.server_id = q3_number(q3_info_value(end.stream.game.strings[size_t(index)], "sv_serverid"));
+    end.server_id = ge::gen3::packet_number(
+        ge::gen3::packet_info_value(end.stream.game.strings[size_t(index)], "sv_serverid"));
 }
 
 // One new server command acted on and told.
@@ -150,7 +151,7 @@ int32_t round_trip(const Q3ClientEnd& end, int32_t now_ms) {
 void take_command(Q3ClientEnd& end, int32_t sequence, int32_t now_ms) {
   std::string text = end.stream.command(sequence);
   std::vector<std::string> words;
-  q3_words(text, words);
+  ge::gen3::line_words(text, words);
   const auto word = [&words](size_t i) { return i < words.size() ? words[i] : std::string(); };
   if (word(0) == "disconnect") {
     const std::string why = words.size() > 1 ? word(1) : "Server disconnected";
@@ -190,13 +191,13 @@ bool recorded(Q3ClientEnd& end, const Q3MessageNews& news) {
 }
 
 void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t now_ms) {
-  uint8_t plain[kQ3MaxMessage];
+  uint8_t plain[ge::gen3::kMaxMessage];
   if (message.size() > sizeof plain) return;
   std::memcpy(plain, message.data(), message.size());
   const int32_t sequence = end.channel.incoming_sequence;
-  q3_mask_server_message(
+  ge::gen3::mask_server_message(
       {plain, message.size()}, end.challenge, sequence,
-      end.commands[size_t(q3_peek_acknowledged(message) & (kQ3ReliableCommands - 1))]);
+      end.commands[size_t(ge::gen3::peek_acknowledged(message) & (kQ3ReliableCommands - 1))]);
   end.server_message = sequence;
   end.last_packet_ms = now_ms;
   end.messages_in++;
@@ -220,7 +221,7 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
     set_string(end, kSystemInfo, end.stream.game.strings[size_t(kSystemInfo)]);
     end.stage = Q3ClientStage::primed;
     // A server that checks packs lets nobody in before this.
-    if (q3_info_value(end.stream.game.strings[size_t(kSystemInfo)], "sv_pure") == "1")
+    if (ge::gen3::packet_info_value(end.stream.game.strings[size_t(kSystemInfo)], "sv_pure") == "1")
       q3_client_command(
           end, q3_pure_claim(end.config.packs, end.stream.game.checksum_feed, end.server_id));
     event(end, Q3ClientEvent::Kind::game_state);
@@ -266,27 +267,27 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
 
 void take_out_of_band(Q3ClientEnd& end, const Address& from, std::span<const uint8_t> datagram,
                       int32_t now_ms) {
-  Q3OobPacket packet;
-  if (!q3_read_oob(datagram, packet, false)) return;
+  ge::gen3::OobPacket packet;
+  if (!ge::gen3::read_oob(datagram, packet, false)) return;
   const std::string_view command = packet.command();
   if (!ge::net::same_host(from, end.server)) {
-    if (q3_same_word(command, "connectResponse"))
+    if (ge::gen3::same_word(command, "connectResponse"))
       note(end, "A connect answer came from " + ge::net::to_string(from) + ", not from " +
                     ge::net::to_string(end.server) + ". Ignored.");
     return;
   }
-  if (q3_same_word(command, "challengeResponse")) {
+  if (ge::gen3::same_word(command, "challengeResponse")) {
     if (end.stage != Q3ClientStage::asking) {
       note(end, "A challenge nobody asked for came. Ignored.");
       return;
     }
-    end.challenge = q3_number(packet.word(1));
+    end.challenge = ge::gen3::packet_number(packet.word(1));
     end.offered = std::string(packet.word(2));
     end.stage = Q3ClientStage::connecting;
     end.server = from;
     end.tries = 0;
     end.step_ms = kLongAgo;
-  } else if (q3_same_word(command, "connectResponse")) {
+  } else if (ge::gen3::same_word(command, "connectResponse")) {
     if (end.stage != Q3ClientStage::connecting) {
       note(end, end.stage > Q3ClientStage::connecting
                     ? "A second connect answer came. Ignored."
@@ -294,20 +295,20 @@ void take_out_of_band(Q3ClientEnd& end, const Address& from, std::span<const uin
       return;
     }
     end.server = from;
-    end.channel = Q3Channel{};
+    end.channel = ge::gen3::Channel{};
     end.channel.client = true;
     end.channel.qport = end.config.qport;
     end.stage = Q3ClientStage::connected;
     end.last_packet_ms = now_ms;
     end.last_send_ms = kLongAgo;
-  } else if (q3_same_word(command, "print")) {
+  } else if (ge::gen3::same_word(command, "print")) {
     if (end.stage == Q3ClientStage::asking || end.stage == Q3ClientStage::connecting)
       event(end, Q3ClientEvent::Kind::refused, packet.rest);
     else if (end.stage >= Q3ClientStage::connected)
       event(end, Q3ClientEvent::Kind::printed, packet.rest);
-  } else if (q3_same_word(command, "echo")) {
-    put(end, q3_oob_text(packet.word(1)));  // a server's echo: its first word, back to it
-  } else if (q3_same_word(command, "disconnect")) {
+  } else if (ge::gen3::same_word(command, "echo")) {
+    put(end, ge::gen3::oob_text(packet.word(1)));  // a server's echo: its first word, back to it
+  } else if (ge::gen3::same_word(command, "disconnect")) {
     if (end.stage >= Q3ClientStage::connected && from == end.server &&
         now_ms - end.last_packet_ms >= kDeafMs)
       over(end, "Server disconnected for unknown reason");
@@ -349,8 +350,8 @@ void q3_client_record(Q3ClientEnd& end) {
   }
   // The game state as it stands now, in a message of our own making: the commands the end has
   // already taken are behind it, so the file's later ones follow on.
-  std::vector<uint8_t> buffer(kQ3MaxMessage);
-  Q3BitWriter w{buffer};
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
+  ge::gen3::BitWriter w{buffer};
   w.write_long(end.command_sequence);
   Q3GameState now = end.stream.game;
   now.command_sequence = end.stream.command_sequence;
@@ -392,7 +393,7 @@ void q3_client_connect(Q3ClientEnd& end, const Address& server, int32_t now_ms) 
 void q3_client_receive(Q3ClientEnd& end, const Address& from, std::span<const uint8_t> datagram,
                        int32_t now_ms) {
   if (end.stage == Q3ClientStage::idle) return;
-  if (q3_is_out_of_band(datagram)) {
+  if (ge::gen3::is_out_of_band(datagram)) {
     take_out_of_band(end, from, datagram, now_ms);
     return;
   }
@@ -402,7 +403,8 @@ void q3_client_receive(Q3ClientEnd& end, const Address& from, std::span<const ui
     return;
   }
   std::span<const uint8_t> message;
-  if (q3_channel_process(end.channel, datagram, message) != Q3ChannelRead::message) return;
+  if (ge::gen3::channel_process(end.channel, datagram, message) != ge::gen3::ChannelRead::message)
+    return;
   end.bytes_in += datagram.size();
   take_message(end, message, now_ms);
 }
@@ -417,15 +419,15 @@ void q3_client_frame(Q3ClientEnd& end, int32_t now_ms) {
       end.step_ms = now_ms;
       end.tries++;
       if (end.stage == Q3ClientStage::asking) {
-        put(end, q3_oob_text(end.config.ask.empty() ? std::string("getchallenge")
-                                                    : "getchallenge " + end.config.ask));
+        put(end, ge::gen3::oob_text(end.config.ask.empty() ? std::string("getchallenge")
+                                                           : "getchallenge " + end.config.ask));
         return;
       }
-      std::string info = end.config.info.substr(0, kQ3InfoChars - 1);
-      q3_info_set(info, "protocol", std::to_string(kQ3Protocol));
-      q3_info_set(info, "qport", std::to_string(end.config.qport));
-      q3_info_set(info, "challenge", std::to_string(end.challenge));
-      put(end, q3_oob_connect(info));
+      std::string info = end.config.info.substr(0, ge::gen3::kInfoChars - 1);
+      ge::gen3::packet_info_set(info, "protocol", std::to_string(kQ3Protocol));
+      ge::gen3::packet_info_set(info, "qport", std::to_string(end.config.qport));
+      ge::gen3::packet_info_set(info, "challenge", std::to_string(end.challenge));
+      put(end, ge::gen3::oob_connect(info));
       return;
     }
     default:

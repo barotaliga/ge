@@ -45,8 +45,8 @@
 #include <cstring>
 #include <span>
 
+#include "gen3/bits.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
-#include "shooters_edge/q3/server/q3_bits.hpp"
 
 namespace shooters_edge::net {
 
@@ -80,20 +80,22 @@ std::span<const Q3Field> q3_player_fields();  // 48
 
 // `to` against `from`, its number first; null `to`: `from` removed. Nothing is written for an
 // entity that did not change unless `force` (then its number and two 0 bits).
-void q3_write_entity(Q3BitWriter& w, const Q3EntityState& from, const Q3EntityState* to,
+void q3_write_entity(ge::gen3::BitWriter& w, const Q3EntityState& from, const Q3EntityState* to,
                      bool force);
 // The delta after an entity's `number` read into `to`; false when it removes the entity (`to` is
 // then zeros with the number kQ3EntityNone).
-bool q3_read_entity(Q3BitReader& r, const Q3EntityState& from, Q3EntityState& to, int number);
+bool q3_read_entity(ge::gen3::BitReader& r, const Q3EntityState& from, Q3EntityState& to,
+                    int number);
 
 // Null `from`: against a record of zeros.
-void q3_write_player(Q3BitWriter& w, const Q3PlayerState* from, const Q3PlayerState& to);
-void q3_read_player(Q3BitReader& r, const Q3PlayerState* from, Q3PlayerState& to);
+void q3_write_player(ge::gen3::BitWriter& w, const Q3PlayerState* from, const Q3PlayerState& to);
+void q3_read_player(ge::gen3::BitReader& r, const Q3PlayerState* from, Q3PlayerState& to);
 
-void q3_write_command(Q3BitWriter& w, const Q3Command& from, const Q3Command& to);
-void q3_read_command(Q3BitReader& r, const Q3Command& from, Q3Command& to);
-void q3_write_command_keyed(Q3BitWriter& w, uint32_t key, const Q3Command& from,
+void q3_write_command(ge::gen3::BitWriter& w, const Q3Command& from, const Q3Command& to);
+void q3_read_command(ge::gen3::BitReader& r, const Q3Command& from, Q3Command& to);
+void q3_write_command_keyed(ge::gen3::BitWriter& w, uint32_t key, const Q3Command& from,
                             const Q3Command& to);
-void q3_read_command_keyed(Q3BitReader& r, uint32_t key, const Q3Command& from, Q3Command& to);
+void q3_read_command_keyed(ge::gen3::BitReader& r, uint32_t key, const Q3Command& from,
+                           Q3Command& to);
 
 }  // namespace shooters_edge::net

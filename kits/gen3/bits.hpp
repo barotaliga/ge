@@ -23,8 +23,8 @@
 // ge:summary Quake III Arena's bit stream: values low bits first, whole bytes as fixed prefix codes
 // ge:keywords q3 bit-stream bitstream huffman prefix-code q3bitwriter q3bitreader write_bits
 // ge:keywords read_bits run_out overflowed damaged message-length dm_68 protocol-68
-// ge:skill net shooter
-// ge:test tests/shooters_edge_q3_bits_test.cpp
+// ge:skill gen3 net
+// ge:test tests/gen3_bits_test.cpp
 #pragma once
 
 #include <cstddef>
@@ -33,23 +33,23 @@
 #include <string>
 #include <string_view>
 
-namespace shooters_edge::net {
+namespace ge::gen3 {
 
-constexpr size_t kQ3MaxMessage = 16384;  // the largest message, in bytes
-constexpr size_t kQ3MaxString = 1024;    // a string's room, its end in
-constexpr size_t kQ3BigString = 8192;    // a big string's (a config string's)
+constexpr size_t kMaxMessage = 16384;  // the largest message, in bytes
+constexpr size_t kMaxString = 1024;    // a string's room, its end in
+constexpr size_t kBigString = 8192;    // a big string's (a config string's)
 
 // A byte value's prefix code: `length` bits of `bits`, bit 0 first.
-struct Q3Code {
+struct PrefixCode {
   uint16_t bits;
   uint8_t length;
 };
 // The code of each byte value (256 rows), and the longest one's length.
-extern const Q3Code kQ3Codes[256];
-constexpr int kQ3LongestCode = 11;
+extern const PrefixCode kPrefixCodes[256];
+constexpr int kLongestCode = 11;
 
 // A message being written into the caller's buffer.
-struct Q3BitWriter {
+struct BitWriter {
   std::span<uint8_t> out;
   size_t bit = 0;           // the next bit's place
   bool overflowed = false;  // a value did not fit and was left out
@@ -65,12 +65,12 @@ struct Q3BitWriter {
   void write_float(float f);
   void write_data(std::span<const uint8_t> bytes);
   // A string and its end; every character above 127 goes as '.'. One of `room` characters or
-  // more goes as the empty string (`room`: kQ3MaxString, or kQ3BigString for a big one).
-  void write_string(std::string_view s, size_t room = kQ3MaxString);
+  // more goes as the empty string (`room`: kMaxString, or kBigString for a big one).
+  void write_string(std::string_view s, size_t room = kMaxString);
 };
 
 // A message being read.
-struct Q3BitReader {
+struct BitReader {
   std::span<const uint8_t> in;
   size_t bit = 0;
   bool damaged = false;  // a code that is no byte value was read
@@ -96,4 +96,4 @@ struct Q3BitReader {
   std::string read_string_line();
 };
 
-}  // namespace shooters_edge::net
+}  // namespace ge::gen3

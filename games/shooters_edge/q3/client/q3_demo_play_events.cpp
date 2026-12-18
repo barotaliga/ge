@@ -133,7 +133,7 @@ void take_event(DemoState& s, Play& p, const Happened& h, int32_t time) {
     ask.red_flag = me.powerups[gc::kQ3PowerRedFlag] != 0;
     ask.blue_flag = me.powerups[gc::kQ3PowerBlueFlag] != 0;
     ask.neutral_flag = me.powerups[gc::kQ3PowerNeutralFlag] != 0;
-    ask.flags = net::q3_number(info_get(info, "g_gametype")) == gc::kQ3GameCaptureTheFlag;
+    ask.flags = ge::gen3::packet_number(info_get(info, "g_gametype")) == gc::kQ3GameCaptureTheFlag;
     std::vector<Q3SoundCue> said, now;
     q3_team_call(ask, said);
     q3_speak(p.line, std::move(said), time, now);
@@ -255,17 +255,17 @@ void announce(DemoState& s, Play& p, const gc::Q3PlayerState& me, int32_t time) 
   p.stood_for = me.client;
   const std::vector<std::string>& words = p.reader.stream.game.strings;
   std::vector<Q3SoundCue> cues;
-  q3_count_down(net::q3_number(words[size_t(kQ3CsWarmUp)]), time, p.count_down, cues);
+  q3_count_down(ge::gen3::packet_number(words[size_t(kQ3CsWarmUp)]), time, p.count_down, cues);
   const std::string& info = words[size_t(net::kQ3CsServerInfo)];
-  const int32_t game_type = net::q3_number(info_get(info, "g_gametype"));
+  const int32_t game_type = ge::gen3::packet_number(info_get(info, "g_gametype"));
   ask.teams = game_type >= gc::kQ3GameTeam;
   ask.flags = game_type >= gc::kQ3GameCaptureTheFlag;
-  ask.warm_up = net::q3_number(words[size_t(kQ3CsWarmUp)]) != 0;
+  ask.warm_up = ge::gen3::packet_number(words[size_t(kQ3CsWarmUp)]) != 0;
   ask.ending = s.intermission;
-  ask.played_ms = time - net::q3_number(words[size_t(kQ3CsLevelStart)]);
-  ask.time_limit = net::q3_number(info_get(info, "timelimit"));
-  ask.frag_limit = net::q3_number(info_get(info, "fraglimit"));
-  ask.top_score = net::q3_number(words[size_t(kQ3CsScores1)]);
+  ask.played_ms = time - ge::gen3::packet_number(words[size_t(kQ3CsLevelStart)]);
+  ask.time_limit = ge::gen3::packet_number(info_get(info, "timelimit"));
+  ask.frag_limit = ge::gen3::packet_number(info_get(info, "fraglimit"));
+  ask.top_score = ge::gen3::packet_number(words[size_t(kQ3CsScores1)]);
   if (known) q3_announce(ask, p.announced, cues);
   std::vector<Q3SoundCue> fresh = std::move(cues);
   cues.clear();
@@ -327,7 +327,7 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   view->mates = p.mates;
   view->killed_at = p.killed_at;
   const std::vector<std::string>& words = stream.game.strings;
-  const auto number = [&](int index) { return net::q3_number(words[size_t(index)]); };
+  const auto number = [&](int index) { return ge::gen3::packet_number(words[size_t(index)]); };
   const std::string& info = words[size_t(net::kQ3CsServerInfo)];
   view->stream = &stream;
   view->player = stream.newest.player;
@@ -335,9 +335,9 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
   view->snapshot_message = stream.newest.message;
   view->server_commands = stream.command_sequence;
   view->held_back = (stream.newest.flags & net::kQ3SnapRateDelayed) != 0;
-  view->game_type = net::q3_number(info_get(info, "g_gametype"));
-  view->frag_limit = net::q3_number(info_get(info, "fraglimit"));
-  view->capture_limit = net::q3_number(info_get(info, "capturelimit"));
+  view->game_type = ge::gen3::packet_number(info_get(info, "g_gametype"));
+  view->frag_limit = ge::gen3::packet_number(info_get(info, "fraglimit"));
+  view->capture_limit = ge::gen3::packet_number(info_get(info, "capturelimit"));
   if (!words[size_t(kQ3CsScores1)].empty()) view->leader = number(kQ3CsScores1);
   if (!words[size_t(kQ3CsScores2)].empty()) view->runner_up = number(kQ3CsScores2);
   view->level_start = number(kQ3CsLevelStart);
@@ -369,11 +369,11 @@ std::shared_ptr<Q3DemoView> own_view(const Play& p) {
     const std::string& who = words[size_t(kQ3CsPlayers) + c];
     if (who.empty()) continue;
     Q3PlayerCard& card = view->cards[c];
-    card.team = net::q3_number(info_get(who, "t"));
-    card.bot_skill = net::q3_number(info_get(who, "skill"));
-    card.handicap = net::q3_number(info_get(who, "hc"));
-    card.wins = net::q3_number(info_get(who, "w"));
-    card.losses = net::q3_number(info_get(who, "l"));
+    card.team = ge::gen3::packet_number(info_get(who, "t"));
+    card.bot_skill = ge::gen3::packet_number(info_get(who, "skill"));
+    card.handicap = ge::gen3::packet_number(info_get(who, "hc"));
+    card.wins = ge::gen3::packet_number(info_get(who, "w"));
+    card.losses = ge::gen3::packet_number(info_get(who, "l"));
   }
   return view;
 }

@@ -163,8 +163,8 @@ bool small_float(float f, int& whole) {
 
 // The first `count` fields of `to` against `from`, each behind its changed bit; `zero_bit`: a
 // changed field first says whether it is zero (an entity's).
-void write_fields(Q3BitWriter& w, std::span<const Q3Field> fields, int count, const int32_t* from,
-                  const int32_t* to, bool zero_bit) {
+void write_fields(ge::gen3::BitWriter& w, std::span<const Q3Field> fields, int count,
+                  const int32_t* from, const int32_t* to, bool zero_bit) {
   for (int i = 0; i < count; i++) {
     const Q3Field& f = fields[size_t(i)];
     const int32_t value = to[f.word];
@@ -198,8 +198,8 @@ void write_fields(Q3BitWriter& w, std::span<const Q3Field> fields, int count, co
 }
 
 // The reverse: the first `count` fields read into `to`, the rest of the table copied from `from`.
-void read_fields(Q3BitReader& r, std::span<const Q3Field> fields, int count, const int32_t* from,
-                 int32_t* to, bool zero_bit) {
+void read_fields(ge::gen3::BitReader& r, std::span<const Q3Field> fields, int count,
+                 const int32_t* from, int32_t* to, bool zero_bit) {
   for (size_t i = 0; i < fields.size(); i++) {
     const Q3Field& f = fields[i];
     const int32_t was = from[f.word];
@@ -221,7 +221,7 @@ void read_fields(Q3BitReader& r, std::span<const Q3Field> fields, int count, con
 }
 
 // One of the player's four lists against the old one: a bit, then a mask and the changed entries.
-void write_list(Q3BitWriter& w, const int32_t* from, const int32_t* to, int entry_bits) {
+void write_list(ge::gen3::BitWriter& w, const int32_t* from, const int32_t* to, int entry_bits) {
   int mask = 0;
   for (int i = 0; i < 16; i++)
     if (to[i] != from[i]) mask |= 1 << i;
@@ -232,7 +232,7 @@ void write_list(Q3BitWriter& w, const int32_t* from, const int32_t* to, int entr
     if (mask & (1 << i)) w.write_bits(to[i], entry_bits);
 }
 
-void read_list(Q3BitReader& r, int32_t* to, bool wide) {
+void read_list(ge::gen3::BitReader& r, int32_t* to, bool wide) {
   if (!r.read_bits(1)) return;
   const int mask = r.read_short();
   for (int i = 0; i < 16; i++) {
@@ -251,7 +251,7 @@ bool lists_differ(const Q3PlayerState& a, const Q3PlayerState& b) {
 }
 
 // A command's time, and whether anything else of it changed.
-void write_command_time(Q3BitWriter& w, const Q3Command& from, const Q3Command& to) {
+void write_command_time(ge::gen3::BitWriter& w, const Q3Command& from, const Q3Command& to) {
   // The difference is taken as a wrapping 32-bit one, as the times are.
   const int32_t ahead = int32_t(uint32_t(to.server_time) - uint32_t(from.server_time));
   if (ahead < 256) {
@@ -263,7 +263,7 @@ void write_command_time(Q3BitWriter& w, const Q3Command& from, const Q3Command& 
   }
 }
 
-void read_command_time(Q3BitReader& r, const Q3Command& from, Q3Command& to) {
+void read_command_time(ge::gen3::BitReader& r, const Q3Command& from, Q3Command& to) {
   if (r.read_bits(1))
     to.server_time = int32_t(uint32_t(from.server_time) + uint32_t(r.read_bits(8)));
   else
@@ -271,7 +271,7 @@ void read_command_time(Q3BitReader& r, const Q3Command& from, Q3Command& to) {
 }
 
 // One value of a command behind its changed bit, XORed with `key` (0: plain).
-void write_keyed(Q3BitWriter& w, uint32_t key, int32_t from, int32_t to, int bits) {
+void write_keyed(ge::gen3::BitWriter& w, uint32_t key, int32_t from, int32_t to, int bits) {
   if (from == to) {
     w.write_bits(0, 1);
     return;
@@ -280,7 +280,7 @@ void write_keyed(Q3BitWriter& w, uint32_t key, int32_t from, int32_t to, int bit
   w.write_bits(int32_t(uint32_t(to) ^ key), bits);
 }
 
-int32_t read_keyed(Q3BitReader& r, uint32_t key, int32_t from, int bits) {
+int32_t read_keyed(ge::gen3::BitReader& r, uint32_t key, int32_t from, int bits) {
   if (!r.read_bits(1)) return from;
   return int32_t((uint32_t(r.read_bits(bits)) ^ key) & ((1u << bits) - 1));
 }
@@ -317,13 +317,14 @@ bool same_but_time(const Q3Command& a, const Q3Command& b) {
       kCommandValues, [&](const CommandValue& value) { return value.get(a) == value.get(b); });
 }
 
-void write_command_body(Q3BitWriter& w, uint32_t key, const Q3Command& from, const Q3Command& to) {
+void write_command_body(ge::gen3::BitWriter& w, uint32_t key, const Q3Command& from,
+                        const Q3Command& to) {
   for (const CommandValue& value : kCommandValues)
     write_keyed(w, key, value.get(from), value.get(to), value.bits);
 }
 
 // A value that did not change is taken as it is; one read is its sent bits.
-void read_command_body(Q3BitReader& r, uint32_t key, const Q3Command& from, Q3Command& to) {
+void read_command_body(ge::gen3::BitReader& r, uint32_t key, const Q3Command& from, Q3Command& to) {
   for (const CommandValue& value : kCommandValues)
     value.set(to, read_keyed(r, key, value.get(from), value.bits));
 }
@@ -333,7 +334,7 @@ void read_command_body(Q3BitReader& r, uint32_t key, const Q3Command& from, Q3Co
 std::span<const Q3Field> q3_entity_fields() { return kEntityFields; }
 std::span<const Q3Field> q3_player_fields() { return kPlayerFields; }
 
-void q3_write_entity(Q3BitWriter& w, const Q3EntityState& from, const Q3EntityState* to,
+void q3_write_entity(ge::gen3::BitWriter& w, const Q3EntityState& from, const Q3EntityState* to,
                      bool force) {
   if (!to) {
     w.write_bits(from.number, kQ3EntityBits);
@@ -350,7 +351,8 @@ void q3_write_entity(Q3BitWriter& w, const Q3EntityState& from, const Q3EntitySt
   write_fields(w, kEntityFields, count, words(from), words(*to), true);
 }
 
-bool q3_read_entity(Q3BitReader& r, const Q3EntityState& from, Q3EntityState& to, int number) {
+bool q3_read_entity(ge::gen3::BitReader& r, const Q3EntityState& from, Q3EntityState& to,
+                    int number) {
   if (r.read_bits(1)) {
     to = {};
     to.number = kQ3EntityNone;
@@ -374,7 +376,7 @@ bool q3_read_entity(Q3BitReader& r, const Q3EntityState& from, Q3EntityState& to
   return true;
 }
 
-void q3_write_player(Q3BitWriter& w, const Q3PlayerState* from, const Q3PlayerState& to) {
+void q3_write_player(ge::gen3::BitWriter& w, const Q3PlayerState* from, const Q3PlayerState& to) {
   static const Q3PlayerState kZero = {};
   const Q3PlayerState& old = from ? *from : kZero;
   const int count = covered(kPlayerFields, words(old), words(to));
@@ -391,7 +393,7 @@ void q3_write_player(Q3BitWriter& w, const Q3PlayerState* from, const Q3PlayerSt
   write_list(w, old.powerups, to.powerups, 32);
 }
 
-void q3_read_player(Q3BitReader& r, const Q3PlayerState* from, Q3PlayerState& to) {
+void q3_read_player(ge::gen3::BitReader& r, const Q3PlayerState* from, Q3PlayerState& to) {
   static const Q3PlayerState kZero = {};
   const Q3PlayerState old = from ? *from : kZero;
   to = old;
@@ -408,17 +410,17 @@ void q3_read_player(Q3BitReader& r, const Q3PlayerState* from, Q3PlayerState& to
   read_list(r, to.powerups, true);
 }
 
-void q3_write_command(Q3BitWriter& w, const Q3Command& from, const Q3Command& to) {
+void q3_write_command(ge::gen3::BitWriter& w, const Q3Command& from, const Q3Command& to) {
   write_command_time(w, from, to);
   write_command_body(w, 0, from, to);
 }
 
-void q3_read_command(Q3BitReader& r, const Q3Command& from, Q3Command& to) {
+void q3_read_command(ge::gen3::BitReader& r, const Q3Command& from, Q3Command& to) {
   read_command_time(r, from, to);
   read_command_body(r, 0, from, to);
 }
 
-void q3_write_command_keyed(Q3BitWriter& w, uint32_t key, const Q3Command& from,
+void q3_write_command_keyed(ge::gen3::BitWriter& w, uint32_t key, const Q3Command& from,
                             const Q3Command& to) {
   write_command_time(w, from, to);
   if (same_but_time(from, to)) {
@@ -429,7 +431,8 @@ void q3_write_command_keyed(Q3BitWriter& w, uint32_t key, const Q3Command& from,
   write_command_body(w, key ^ uint32_t(to.server_time), from, to);
 }
 
-void q3_read_command_keyed(Q3BitReader& r, uint32_t key, const Q3Command& from, Q3Command& to) {
+void q3_read_command_keyed(ge::gen3::BitReader& r, uint32_t key, const Q3Command& from,
+                           Q3Command& to) {
   const Q3Command old = from;
   read_command_time(r, old, to);
   if (r.read_bits(1)) {

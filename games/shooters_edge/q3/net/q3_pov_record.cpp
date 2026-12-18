@@ -9,8 +9,8 @@
 #include <cstdlib>
 #include <utility>
 
+#include "gen3/oob.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::net {
 
@@ -35,10 +35,11 @@ void end_seat(Q3PovRecorder& r, int slot) {
     const std::vector<std::string>& cs = r.end->game.strings;
     // Team play from the team modes on (g_gametype 3 and up); a player's team is his `t`.
     f.teams =
-        std::atoi(q3_info_value(cs[size_t(server::kQ3CsServerInfo)], "g_gametype").c_str()) >= 3;
+        std::atoi(ge::gen3::packet_info_value(cs[size_t(server::kQ3CsServerInfo)], "g_gametype")
+                      .c_str()) >= 3;
     const auto team_of = [&cs](size_t n) -> std::string {
       if (size_t(server::kQ3CsPlayers) + n >= cs.size()) return {};
-      const std::string t = q3_info_value(cs[size_t(server::kQ3CsPlayers) + n], "t");
+      const std::string t = ge::gen3::packet_info_value(cs[size_t(server::kQ3CsPlayers) + n], "t");
       return t == "1" ? "red" : t == "2" ? "blue" : "";
     };
     client::pov_add_side(f, seat.player, team_of(size_t(slot)));  // the seat itself first
@@ -46,7 +47,7 @@ void end_seat(Q3PovRecorder& r, int slot) {
       const Q3ServerSlot& s = r.end->slots[n];
       if (int(n) == slot || s.state < Q3SlotState::connected || s.name.empty()) continue;
       if (size_t(server::kQ3CsPlayers) + n < cs.size() &&
-          q3_info_value(cs[size_t(server::kQ3CsPlayers) + n], "t") == "3")
+          ge::gen3::packet_info_value(cs[size_t(server::kQ3CsPlayers) + n], "t") == "3")
         continue;  // a spectator: on no side
       client::pov_add_side(f, client::pov_plain(s.name), team_of(n));
     }

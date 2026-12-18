@@ -20,7 +20,7 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/q3/server/q3_bits.hpp"
+#include "gen3/bits.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::net {
@@ -128,7 +128,7 @@ struct Q3Sending {
 int32_t q3_send_blocks(size_t bytes);
 // Up to `most` blocks of `s` appended to a message. A full window waits `kQ3SendAgainMs`,
 // then goes out again from the first block not acknowledged.
-void q3_send_write(Q3BitWriter& w, Q3Sending& s, int most, int32_t now_ms);
+void q3_send_write(ge::gen3::BitWriter& w, Q3Sending& s, int most, int32_t now_ms);
 enum class Q3SendAck : uint8_t { more, done, broken };
 // The client acknowledged `block`: it must be the one awaited.
 Q3SendAck q3_send_ack(Q3Sending& s, int32_t block, int32_t now_ms);

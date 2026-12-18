@@ -11,6 +11,7 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "gen3/oob.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/classic/content/files.hpp"
@@ -21,7 +22,6 @@
 #include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
 #include "temp_dir.hpp"
 #include "vfs/zip.hpp"
@@ -89,7 +89,7 @@ Q3PackList three_packs() {
 
 std::vector<std::string> words_of(const std::string& line) {
   std::vector<std::string> words;
-  q3_words(line, words);
+  ge::gen3::line_words(line, words);
   return words;
 }
 }  // namespace
@@ -110,15 +110,16 @@ TEST(the_system_info_names_every_pack_when_pure_and_the_wanted_ones_always) {
   Q3PackList list = three_packs();
   std::string info;
   q3_packs_tell(list, info);
-  CHECK(q3_info_value(info, "sv_pure") == "1");
-  CHECK(q3_info_value(info, "sv_pakNames") == "arena pak1 pak0");
-  CHECK(words_of(q3_info_value(info, "sv_paks")).size() == 3);
-  CHECK(q3_info_value(info, "sv_referencedPakNames") == "baseq3/arena baseq3/pak0");
+  CHECK(ge::gen3::packet_info_value(info, "sv_pure") == "1");
+  CHECK(ge::gen3::packet_info_value(info, "sv_pakNames") == "arena pak1 pak0");
+  CHECK(words_of(ge::gen3::packet_info_value(info, "sv_paks")).size() == 3);
+  CHECK(ge::gen3::packet_info_value(info, "sv_referencedPakNames") == "baseq3/arena baseq3/pak0");
   list.pure = false;
   info.clear();
   q3_packs_tell(list, info);
-  CHECK(q3_info_value(info, "sv_pure") == "0" && q3_info_value(info, "sv_paks").empty());
-  CHECK(words_of(q3_info_value(info, "sv_referencedPaks")).size() == 2);
+  CHECK(ge::gen3::packet_info_value(info, "sv_pure") == "0" &&
+        ge::gen3::packet_info_value(info, "sv_paks").empty());
+  CHECK(words_of(ge::gen3::packet_info_value(info, "sv_referencedPaks")).size() == 2);
 
   // A client with the game's own packs lacks the one that is not.
   const std::vector<Q3Pack> mine = {list.packs[1], list.packs[2]};
@@ -177,12 +178,12 @@ TEST(a_file_goes_down_in_blocks_inside_a_window_and_again_after_a_second) {
   int32_t told_size = -1, now = 0, empty_blocks = 0, awaited = 0;
   // What one message carried, read as a client reads it; acknowledged when `ack`.
   const auto round = [&](int most, bool ack) {
-    std::vector<uint8_t> buffer(kQ3MaxMessage);
-    Q3BitWriter w{buffer};
+    std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
+    ge::gen3::BitWriter w{buffer};
     q3_send_write(w, s, most, now);
     w.write_byte(kQ3SvcEnd);
     CHECK(!w.overflowed);
-    Q3BitReader r{{buffer.data(), w.size()}};
+    ge::gen3::BitReader r{{buffer.data(), w.size()}};
     int blocks = 0;
     while (r.read_byte() == kQ3SvcDownload) {
       const int block = r.read_short() & 0xFFFF;
@@ -215,9 +216,9 @@ TEST(a_file_goes_down_in_blocks_inside_a_window_and_again_after_a_second) {
   CHECK(q3_send_ack(s, 3, 0) == Q3SendAck::broken);
   s.refusal = "Not here.";
   std::vector<uint8_t> buffer(256);
-  Q3BitWriter w{buffer};
+  ge::gen3::BitWriter w{buffer};
   q3_send_write(w, s, 1, 0);
-  Q3BitReader r{{buffer.data(), w.size()}};
+  ge::gen3::BitReader r{{buffer.data(), w.size()}};
   CHECK(r.read_byte() == kQ3SvcDownload && r.read_short() == 0 && r.read_long() == -1);
   CHECK(r.read_string() == "Not here." && s.name.empty());
 }
@@ -399,7 +400,7 @@ TEST(a_map_pack_is_told_under_an_alias_and_kept_beside_its_map) {
   list.map_pack = "maps/q3ctfx.pk3";
   std::string info;
   q3_packs_tell(list, info);
-  CHECK(q3_info_value(info, "sv_mapPack") == "maps/q3ctfx.pk3");
+  CHECK(ge::gen3::packet_info_value(info, "sv_mapPack") == "maps/q3ctfx.pk3");
   // Fetched under its alias, ours keeps it beside the map; any other pack as it was asked for.
   CHECK(q3_kept_pack_name(info, "Q3CTFx", "baseq3/maps-q3ctfx.pk3") == "baseq3/maps/q3ctfx.pk3");
   CHECK(q3_kept_pack_name(info, "q3dm1", "baseq3/maps-q3ctfx.pk3") == "baseq3/maps-q3ctfx.pk3");
@@ -479,7 +480,7 @@ TEST(the_dedicated_server_plays_a_map_out_of_its_pack_and_sends_it_whole) {
   };
   run(2);
   const std::string& system = join.end.stream.game.strings[kQ3CsSystemInfo];
-  CHECK(q3_info_value(system, "sv_mapPack") == "maps/hall.pk3");
+  CHECK(ge::gen3::packet_info_value(system, "sv_mapPack") == "maps/hall.pk3");
   const std::vector<std::string> missing = q3_packs_missing(system, lacking.packs);
   CHECK(missing.size() == 1 && !missing.empty() && missing[0] == "baseq3/maps-hall.pk3");
   if (missing.empty()) return;

@@ -8,7 +8,7 @@
 
 #include <cstring>
 
-#include "shooters_edge/q3/server/q3_oob.hpp"
+#include "gen3/oob.hpp"
 
 namespace shooters_edge::net {
 
@@ -21,7 +21,7 @@ bool fail(std::string& error, std::string what) {
   return false;
 }
 
-bool read_game_state(Q3ServerStream& s, Q3BitReader& r, std::string& error) {
+bool read_game_state(Q3ServerStream& s, ge::gen3::BitReader& r, std::string& error) {
   // Everything of the level before is gone: the snapshots, their entities, the commands' place.
   s.game = {};
   s.snapshots = {};
@@ -61,7 +61,7 @@ bool read_game_state(Q3ServerStream& s, Q3BitReader& r, std::string& error) {
   return true;
 }
 
-void read_command(Q3ServerStream& s, Q3BitReader& r, Q3MessageNews& news) {
+void read_command(Q3ServerStream& s, ge::gen3::BitReader& r, Q3MessageNews& news) {
   const int32_t sequence = r.read_long();
   std::string text = r.read_string();
   if (news.last_sent < news.first_sent) news.first_sent = sequence;
@@ -89,7 +89,7 @@ struct OldWalk {
 
 // One entity of the new snapshot put in the ring: `base` as it is (`unchanged`) or with the
 // message's delta; a removal adds nothing.
-void add_entity(Q3ServerStream& s, Q3BitReader& r, Q3Snapshot& snap, int number,
+void add_entity(Q3ServerStream& s, ge::gen3::BitReader& r, Q3Snapshot& snap, int number,
                 const Q3EntityState& base, bool unchanged) {
   Q3EntityState& slot = s.entities[size_t(s.entities_read & (kQ3StreamEntities - 1))];
   if (unchanged) {
@@ -104,8 +104,8 @@ void add_entity(Q3ServerStream& s, Q3BitReader& r, Q3Snapshot& snap, int number,
   snap.entity_count++;
 }
 
-bool read_entities(Q3ServerStream& s, Q3BitReader& r, const Q3Snapshot* old, Q3Snapshot& snap,
-                   std::string& error) {
+bool read_entities(Q3ServerStream& s, ge::gen3::BitReader& r, const Q3Snapshot* old,
+                   Q3Snapshot& snap, std::string& error) {
   snap.first_entity = s.entities_read;
   snap.entity_count = 0;
   OldWalk walk{s, old};
@@ -133,7 +133,7 @@ bool read_entities(Q3ServerStream& s, Q3BitReader& r, const Q3Snapshot* old, Q3S
   return true;
 }
 
-bool read_snapshot(Q3ServerStream& s, Q3BitReader& r, int32_t sequence, Q3MessageNews& news,
+bool read_snapshot(Q3ServerStream& s, ge::gen3::BitReader& r, int32_t sequence, Q3MessageNews& news,
                    std::string& error) {
   Q3Snapshot snap;
   snap.command_sequence = s.command_sequence;
@@ -183,7 +183,7 @@ bool read_snapshot(Q3ServerStream& s, Q3BitReader& r, int32_t sequence, Q3Messag
   return true;
 }
 
-bool read_download(Q3BitReader& r, Q3MessageNews& news, std::string& error) {
+bool read_download(ge::gen3::BitReader& r, Q3MessageNews& news, std::string& error) {
   Q3DownloadBlock d;
   d.block = r.read_short() & 0xFFFF;
   if (d.block == 0) {
@@ -195,7 +195,7 @@ bool read_download(Q3BitReader& r, Q3MessageNews& news, std::string& error) {
     }
   }
   const int size = r.read_short();
-  if (size < 0 || size_t(size) > kQ3MaxMessage)
+  if (size < 0 || size_t(size) > ge::gen3::kMaxMessage)
     return fail(error, "a download block's length is " + std::to_string(size));
   d.bytes.resize(size_t(size));
   r.read_data(d.bytes);
@@ -209,7 +209,7 @@ bool q3_read_server_message(Q3ServerStream& stream, int32_t sequence,
                             std::span<const uint8_t> message, Q3MessageNews& news,
                             std::string& error) {
   news = {};
-  Q3BitReader r{message};
+  ge::gen3::BitReader r{message};
   stream.command_acknowledged = r.read_long();
   for (;;) {
     const int op = r.run_out() ? -1 : r.read_byte();
@@ -240,14 +240,14 @@ bool q3_read_server_message(Q3ServerStream& stream, int32_t sequence,
   }
 }
 
-void q3_write_game_state(Q3BitWriter& w, const Q3GameState& game) {
+void q3_write_game_state(ge::gen3::BitWriter& w, const Q3GameState& game) {
   w.write_byte(kQ3SvcGameState);
   w.write_long(game.command_sequence);
   for (int i = 0; i < kQ3ConfigStrings; i++) {
     if (game.strings[size_t(i)].empty()) continue;
     w.write_byte(kQ3SvcConfigString);
     w.write_short(i);
-    w.write_string(game.strings[size_t(i)], kQ3BigString);
+    w.write_string(game.strings[size_t(i)], ge::gen3::kBigString);
   }
   static const Q3EntityState kZero = {};
   for (const Q3EntityState& base : game.baselines) {
@@ -260,13 +260,13 @@ void q3_write_game_state(Q3BitWriter& w, const Q3GameState& game) {
   w.write_long(game.checksum_feed);
 }
 
-void q3_write_server_command(Q3BitWriter& w, int32_t sequence, std::string_view text) {
+void q3_write_server_command(ge::gen3::BitWriter& w, int32_t sequence, std::string_view text) {
   w.write_byte(kQ3SvcServerCommand);
   w.write_long(sequence);
   w.write_string(text);
 }
 
-void q3_write_snapshot(Q3BitWriter& w, const Q3SnapshotOut& to, const Q3SnapshotOut* from,
+void q3_write_snapshot(ge::gen3::BitWriter& w, const Q3SnapshotOut& to, const Q3SnapshotOut* from,
                        int frames_back, std::span<const Q3EntityState> baselines) {
   w.write_byte(kQ3SvcSnapshot);
   w.write_long(to.server_time);
@@ -296,7 +296,8 @@ void q3_write_snapshot(Q3BitWriter& w, const Q3SnapshotOut& to, const Q3Snapshot
   w.write_bits(kQ3EntityNone, kQ3EntityBits);
 }
 
-bool q3_rewrite_server_message(const Q3ServerStream& s, const Q3MessageNews& news, Q3BitWriter& w) {
+bool q3_rewrite_server_message(const Q3ServerStream& s, const Q3MessageNews& news,
+                               ge::gen3::BitWriter& w) {
   if (!news.downloads.empty() || (news.snapshot && !news.snapshot_valid)) return false;
   if (news.game_state && news.snapshot) return false;
   w.write_long(s.command_acknowledged);
@@ -330,7 +331,7 @@ bool q3_rewrite_server_message(const Q3ServerStream& s, const Q3MessageNews& new
 
 int q3_take_string_command(Q3GameState& game, std::string& pieces, std::string& text) {
   std::vector<std::string> words;
-  q3_words(text, words);
+  ge::gen3::line_words(text, words);
   const auto word = [&words](size_t i) { return i < words.size() ? words[i] : std::string(); };
   if (word(0) == "bcs0") {
     pieces = "cs " + word(1) + " \"" + word(2);
@@ -344,10 +345,10 @@ int q3_take_string_command(Q3GameState& game, std::string& pieces, std::string& 
     text = pieces + word(2) + "\"";
     pieces.clear();
     words.clear();
-    q3_words(text, words);
+    ge::gen3::line_words(text, words);
   }
   if (word(0) != "cs") return -1;
-  const int index = q3_number(word(1));
+  const int index = ge::gen3::packet_number(word(1));
   if (index < 0 || index >= kQ3ConfigStrings) return -1;
   std::string value;
   for (size_t i = 2; i < words.size(); i++) {

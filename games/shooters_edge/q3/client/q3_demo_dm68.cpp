@@ -33,7 +33,7 @@ Block next_block(std::span<const uint8_t> file, size_t& at, int32_t& sequence,
   sequence = read_i32(file, at);
   length = read_i32(file, at + 4);
   if (length == -1) return Block::mark;
-  if (length < 0 || size_t(length) > net::kQ3MaxMessage) return Block::bad;
+  if (length < 0 || size_t(length) > ge::gen3::kMaxMessage) return Block::bad;
   if (file.size() - at - 8 < size_t(length)) return Block::cut;
   message = file.subspan(at + 8, size_t(length));
   at += 8 + size_t(length);
@@ -45,10 +45,10 @@ Block next_block(std::span<const uint8_t> file, size_t& at, int32_t& sequence,
 bool is_q3_demo(std::span<const uint8_t> bytes) {
   if (bytes.size() < 8) return false;
   const int32_t length = read_i32(bytes, 4);
-  if (length < 5 || size_t(length) > net::kQ3MaxMessage) return false;
+  if (length < 5 || size_t(length) > ge::gen3::kMaxMessage) return false;
   // The message's start: the acknowledged command, then server commands, if any, up to the game
   // state. Its end need not have come yet.
-  net::Q3BitReader r{bytes.subspan(8, std::min(size_t(length), bytes.size() - 8))};
+  ge::gen3::BitReader r{bytes.subspan(8, std::min(size_t(length), bytes.size() - 8))};
   r.read_long();
   for (;;) {
     const int op = r.read_byte();
@@ -77,7 +77,7 @@ Q3DemoRead q3_demo_next(Q3DemoReader& d, std::string& error) {
     case Block::bad:
       error = "the recording's block " + std::to_string(d.blocks) + " at byte " +
               std::to_string(start) + " says it is " + std::to_string(length) +
-              " bytes long, which no message is (at most " + std::to_string(net::kQ3MaxMessage) +
+              " bytes long, which no message is (at most " + std::to_string(ge::gen3::kMaxMessage) +
               "). The file is not a Quake III Arena recording, or is damaged from there";
       return Q3DemoRead::error;
     case Block::message:

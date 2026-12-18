@@ -56,7 +56,7 @@ TEST(entities_match_the_measured_bytes_and_read_back) {
           "9f 7c bc 29 f8 00 00 60 92 24 c9 49 32 9a dd 09 10 9c 5a 12 ff d1 88 76 "
           "12");
   uint8_t buf[512] = {};
-  cn::Q3BitWriter w{buf};
+  ge::gen3::BitWriter w{buf};
   cn::Q3EntityState a{}, b{};
   b.number = 37;
   b.type = 3;
@@ -93,7 +93,7 @@ TEST(entities_match_the_measured_bytes_and_read_back) {
   CHECK(w.size() == want.size());
   CHECK(std::memcmp(buf, want.data(), want.size()) == 0);
 
-  cn::Q3BitReader r{{buf, w.size()}};
+  ge::gen3::BitReader r{{buf, w.size()}};
   cn::Q3EntityState got{}, zero{};
   CHECK(r.read_bits(cn::kQ3EntityBits) == 37);
   CHECK(cn::q3_read_entity(r, zero, got, 37));
@@ -120,7 +120,7 @@ TEST(the_player_state_matches_the_measured_bytes_and_reads_back) {
           "49 bc d9 9f 37 57 01 90 14 b9 40 f2 cd 76 9a 97 24 c9 48 7f 17 ef bb 24 "
           "19 e9 7c 7c 56 0e 8d 89 5f f7 39 3e 1f 00 00 80 05 bc c5 16 02");
   uint8_t buf[512] = {};
-  cn::Q3BitWriter w{buf};
+  ge::gen3::BitWriter w{buf};
   cn::Q3PlayerState b{};
   b.command_time = 5000;
   b.origin[0] = 100.0f;
@@ -161,7 +161,7 @@ TEST(the_player_state_matches_the_measured_bytes_and_reads_back) {
   CHECK(w.size() == want.size());
   CHECK(std::memcmp(buf, want.data(), want.size()) == 0);
 
-  cn::Q3BitReader r{{buf, w.size()}};
+  ge::gen3::BitReader r{{buf, w.size()}};
   cn::Q3PlayerState got{};
   cn::q3_read_player(r, nullptr, got);
   cn::Q3PlayerState first_read = first;
@@ -182,7 +182,7 @@ TEST(commands_match_the_measured_bytes_and_read_back) {
       hex("28 06 6c 4f 5e 9f 57 b2 3c e5 ae 7f 14 03 b6 af dc 6b 43 d5 30 cf 6f 51 "
           "2b bd 7e b5 4d 54 07 b8 26 5b 6e d9 21 00");
   uint8_t buf[256] = {};
-  cn::Q3BitWriter w{buf};
+  ge::gen3::BitWriter w{buf};
   cn::Q3Command a{}, b{};
   b.server_time = 100000;
   b.angles[0] = -500;
@@ -213,7 +213,7 @@ TEST(commands_match_the_measured_bytes_and_read_back) {
     for (int32_t& angle : c.angles) angle &= 0xFFFF;
     return c;
   };
-  cn::Q3BitReader r{{buf, w.size()}};
+  ge::gen3::BitReader r{{buf, w.size()}};
   cn::Q3Command zero{}, got{};
   cn::q3_read_command(r, zero, got);
   CHECK(same(got, sent(c1)));
@@ -244,7 +244,7 @@ TEST(a_seeded_run_of_entity_deltas_holds_its_measured_digest) {
   cn::Q3EntityState a{};
   for (int k = 0; k < 200; k++) {
     uint8_t buf[512] = {};
-    cn::Q3BitWriter w{buf};
+    ge::gen3::BitWriter w{buf};
     cn::Q3EntityState b = a;
     b.number = int32_t(next() % 1023);
     const int changes = 1 + int(next() % 12);
@@ -274,15 +274,15 @@ TEST(a_seeded_run_of_entity_deltas_holds_its_measured_digest) {
     for (size_t i = 0; i < w.size(); i++) digest = (digest ^ buf[i]) * 16777619u;
 
     // And back: integer fields cross as their table's bits, so compare a second write.
-    cn::Q3BitReader r{{buf, w.size()}};
+    ge::gen3::BitReader r{{buf, w.size()}};
     cn::Q3EntityState got{};
     CHECK(r.read_bits(cn::kQ3EntityBits) == b.number);
     CHECK(cn::q3_read_entity(r, a, got, b.number));
     CHECK(!r.damaged && !r.run_out());
     uint8_t buf2[512] = {};
-    cn::Q3BitWriter w2{buf2};
+    ge::gen3::BitWriter w2{buf2};
     cn::q3_write_entity(w2, a, &got, true);
-    cn::Q3BitReader r2{{buf2, w2.size()}};
+    ge::gen3::BitReader r2{{buf2, w2.size()}};
     cn::Q3EntityState got2{};
     r2.read_bits(cn::kQ3EntityBits);
     cn::q3_read_entity(r2, a, got2, b.number);
@@ -294,19 +294,19 @@ TEST(a_seeded_run_of_entity_deltas_holds_its_measured_digest) {
 
 TEST(a_field_count_past_the_table_is_damage) {
   uint8_t buf[64] = {};
-  cn::Q3BitWriter w{buf};
+  ge::gen3::BitWriter w{buf};
   w.write_bits(0, 1);  // not removed
   w.write_bits(1, 1);  // fields follow
   w.write_byte(52);
-  cn::Q3BitReader r{{buf, w.size()}};
+  ge::gen3::BitReader r{{buf, w.size()}};
   cn::Q3EntityState from{}, to{};
   from.weapon = 3;
   CHECK(cn::q3_read_entity(r, from, to, 9));
   CHECK(r.damaged && to.weapon == 3 && to.number == 9);
 
-  cn::Q3BitWriter pw{buf};
+  ge::gen3::BitWriter pw{buf};
   pw.write_byte(49);
-  cn::Q3BitReader pr{{buf, pw.size()}};
+  ge::gen3::BitReader pr{{buf, pw.size()}};
   cn::Q3PlayerState ps{};
   cn::q3_read_player(pr, nullptr, ps);
   CHECK(pr.damaged);

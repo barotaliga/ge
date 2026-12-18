@@ -6,8 +6,8 @@
 
 #include <algorithm>
 
+#include "gen3/oob.hpp"
 #include "gen3/text.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -15,7 +15,8 @@ namespace {
 constexpr int32_t kBucketMost = 10, kBucketEveryMs = 100;
 constexpr int64_t kBeatEveryMs = 300000;
 
-// Whether an info string can carry `value` (q3_oob.hpp's `q3_info_set` refuses the same).
+// Whether an info string can carry `value` (q3_oob.hpp's `ge::gen3::packet_info_set` refuses the
+// same).
 bool carried(std::string_view value) { return value.find_first_of("\\;\"") == value.npos; }
 
 void pair(std::string& info, std::string_view key, std::string_view value) {
@@ -55,7 +56,7 @@ std::string q3_info_answer(const Q3BrowseFacts& facts, std::string_view challeng
 
 std::string q3_status_answer(const Q3BrowseFacts& facts, std::string_view challenge) {
   std::string info = facts.server_info;
-  if (!challenge.empty()) q3_info_set(info, "challenge", challenge);
+  if (!challenge.empty()) ge::gen3::packet_info_set(info, "challenge", challenge);
   std::string text = "statusResponse\n" + info + "\n";
   for (const Q3BrowsePlayer& p : facts.players) {
     std::string name;
@@ -87,7 +88,7 @@ bool q3_read_status_answer(std::string_view text, std::string& info,
   while (!rest.empty()) {
     const size_t stop = std::min(rest.find('\n'), rest.size());
     std::vector<std::string> words;
-    q3_words(rest.substr(0, stop), words);
+    ge::gen3::line_words(rest.substr(0, stop), words);
     if (words.size() >= 3)
       players.push_back({ge::gen3::read_int(words[0]), ge::gen3::read_int(words[1]), words[2]});
     rest = stop >= rest.size() ? std::string_view() : rest.substr(stop + 1);

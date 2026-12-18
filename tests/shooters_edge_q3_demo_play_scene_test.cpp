@@ -49,7 +49,7 @@ namespace gc = ge::classic;
 // event, the lines a server sends, a name changed by a long string in pieces.
 std::vector<uint8_t> written() {
   std::vector<uint8_t> file;
-  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
   cn::Q3GameState game;
   game.strings[cn::kQ3CsServerInfo] = "\\mapname\\q3dm6\\g_gametype\\3";
   game.strings[cn::kQ3CsSystemInfo] = "\\sv_serverid\\77";
@@ -59,7 +59,7 @@ std::vector<uint8_t> written() {
   game.strings[size_t(cl::kQ3CsPlayers) + 5] = "n\\Watcher\\t\\3\\model\\doom";
   int32_t sequence = 20;
   {
-    cn::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     cn::q3_write_game_state(w, game);
     w.write_byte(cn::kQ3SvcEnd);
@@ -86,7 +86,7 @@ std::vector<uint8_t> written() {
   bell.pos.base[0] = 12.0f;
   const std::string long_name(1500, 'x');
   for (int k = 0; k < 4; k++, sequence++) {
-    cn::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     int32_t command = k * 4;
     if (k == 1) {
@@ -117,7 +117,7 @@ std::vector<uint8_t> written() {
 // `armour`: an armour lies beside them and comes back for taking on the third frame.
 std::vector<uint8_t> fought(bool armour = false, bool flying = false, bool speakers = false) {
   std::vector<uint8_t> file;
-  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
   cn::Q3GameState game;
   game.strings[cn::kQ3CsServerInfo] = "\\mapname\\q3dm6";
   game.strings[cn::kQ3CsSystemInfo] = "\\sv_serverid\\77";
@@ -126,7 +126,7 @@ std::vector<uint8_t> fought(bool armour = false, bool flying = false, bool speak
   game.strings[size_t(cl::kQ3CsSounds) + 9] = "world/bell.wav";
   int32_t sequence = 20;
   {
-    cn::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     cn::q3_write_game_state(w, game);
     w.write_byte(cn::kQ3SvcEnd);
@@ -161,7 +161,7 @@ std::vector<uint8_t> fought(bool armour = false, bool flying = false, bool speak
       bo.powerups |= 1 << gc::kQ3PowerFlight;
       me.powerups[gc::kQ3PowerFlight] = 60000;  // when it runs out, ms
     }
-    cn::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     std::vector<cn::Q3EntityState> entities = {bo};
     if (armour) {
@@ -196,13 +196,13 @@ std::vector<uint8_t> fought(bool armour = false, bool flying = false, bool speak
 // from where the recording cannot see; Cy falls in the lava.
 std::vector<uint8_t> killed() {
   std::vector<uint8_t> file;
-  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
   cn::Q3GameState game;
   game.strings[cn::kQ3CsServerInfo] = "\\mapname\\q3dm6";
   game.strings[cn::kQ3CsSystemInfo] = "\\sv_serverid\\78";
   int32_t sequence = 20;
   {
-    cn::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     cn::q3_write_game_state(w, game);
     w.write_byte(cn::kQ3SvcEnd);
@@ -241,7 +241,7 @@ std::vector<uint8_t> killed() {
       notice.pos.base[0] = t.x;
       entities.push_back(notice);
     }
-    cn::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     cn::Q3SnapshotOut to{5000 + k * 200, 0, {}, &me, entities};
     cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
@@ -256,13 +256,13 @@ std::vector<uint8_t> killed() {
 // fired, facing him, and kills Cy, who is out of sight.
 std::vector<uint8_t> own_fight() {
   std::vector<uint8_t> file;
-  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
   cn::Q3GameState game;
   game.strings[cn::kQ3CsServerInfo] = "\\mapname\\q3dm6";
   game.strings[cn::kQ3CsSystemInfo] = "\\sv_serverid\\79";
   int32_t sequence = 20;
   {
-    cn::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     cn::q3_write_game_state(w, game);
     w.write_byte(cn::kQ3SvcEnd);
@@ -292,7 +292,7 @@ std::vector<uint8_t> own_fight() {
       notice.pos.base[0] = 700.0f;
       entities.push_back(notice);
     }
-    cn::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     cn::Q3SnapshotOut to{5000 + k * 200, 0, {}, &me, entities};
     cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);

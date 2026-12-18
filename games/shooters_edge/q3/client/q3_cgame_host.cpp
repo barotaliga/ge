@@ -12,10 +12,10 @@
 #include <cstring>
 #include <utility>
 
+#include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "progs/qvm.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::client {
 
@@ -147,7 +147,7 @@ int32_t take_command(Q3CgameVm& m, int32_t number) {
   if (number <= st.command_sequence - net::kQ3ReliableCommands) return 0;  // gone by
   std::string text = st.command(number);
   std::vector<std::string> words;
-  net::q3_words(text, words);
+  ge::gen3::line_words(text, words);
   const std::string first = words.empty() ? std::string() : words[0];
   if (first == "disconnect") {
     m.cg->disconnect = words.size() > 1 ? words[1] : std::string("Server disconnected");
@@ -158,7 +158,7 @@ int32_t take_command(Q3CgameVm& m, int32_t number) {
     const int index = net::q3_take_string_command(m.game, m.long_text, text);
     if (index < 0) return 0;  // a piece before the last
     words.clear();
-    net::q3_words(text, words);
+    ge::gen3::line_words(text, words);
   }
   m.words = std::move(words);
   return 1;

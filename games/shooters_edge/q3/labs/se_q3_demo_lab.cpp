@@ -90,9 +90,9 @@ bool walk(const Recording& rec, Walk& out, std::string& error) {
   if (!cl::q3_demo_facts(rec.bytes, out.facts, error)) return false;
   cl::Q3DemoReader d;
   d.file = rec.bytes;
-  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
   for (size_t at = d.at; cl::q3_demo_next(d, error) == cl::Q3DemoRead::message; at = d.at) {
-    cn::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     if (cn::q3_rewrite_server_message(d.stream, d.news, w)) {
       out.rewritten++;
       const std::span<const uint8_t> file =

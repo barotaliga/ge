@@ -7,11 +7,11 @@
 #include <memory>
 #include <utility>
 
+#include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/server/q3_bot_roster.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 
@@ -112,7 +112,7 @@ int q3_serve_bots_named(const Q3ServeBots& b, const Q3Serve& serve, std::string_
   for (int slot = 1; slot < sh::kMaxClients; slot++) {
     if (!b.seats.bots[size_t(slot)]) continue;
     const std::string held = ge::gen3::info_get(serve.game->user_info[slot], "name");
-    if (q3_same_word(ge::gen3::clean_text(held), wanted)) return slot;
+    if (ge::gen3::same_word(ge::gen3::clean_text(held), wanted)) return slot;
   }
   return -1;
 }

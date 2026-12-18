@@ -17,6 +17,7 @@
 #include "camera/pose.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
+#include "gen3/oob.hpp"
 #include "shooters_edge/client/classic_pictures.hpp"
 #include "shooters_edge/client/listen_record.hpp"
 #include "shooters_edge/client/map_line.hpp"
@@ -28,7 +29,6 @@
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_view.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 #include "shooters_edge/client/client_module.hpp"
 
@@ -268,7 +268,7 @@ bool Q3GameScreen::draw_hosted(ge::ui::DrawList& dl, const Q3DemoView& view, int
     host.core.cvars = console_ != nullptr ? &console_->cvars() : &hosted_cvars_;
     host.core.read = ge::classic::content::file_reader(*art.files);
     host.width = told_w, host.height = height;
-    level_named(net::q3_info_value(stream.game.strings[0], "mapname"));
+    level_named(ge::gen3::packet_info_value(stream.game.strings[0], "mapname"));
     if (hosted_level_->tracer) {
       host.map = &hosted_level_->collide;
       host.inline_models = static_cast<int32_t>(hosted_level_->map.models.size());
@@ -345,11 +345,12 @@ bool Q3GameScreen::demo_fov_y(const DemoState& ds, double own, bool recording, i
   constexpr double kHeldLensDeg = 90, kDeg = 3.14159265358979323846 / 180;
   const std::string& info = view->stream->game.strings[size_t(net::kQ3CsServerInfo)];
   // The eye in a liquid: the lens breathes over whatever the rest makes it.
-  const server::Q3MapLevel& level = level_named(net::q3_info_value(info, "mapname"));
+  const server::Q3MapLevel& level = level_named(ge::gen3::packet_info_value(info, "mapname"));
   const float eye[3] = {ds.eye.x, ds.eye.y, ds.eye.z};
   const bool wet = level.tracer && (level.tracer->contents(eye) & ge::classic::kQ3MaskWater) != 0;
   const double breath = wet ? ge::classic::q3_wet_lens(ds.time) * kDeg : 0;
-  const bool fixed = (net::q3_number(net::q3_info_value(info, "dmflags")) & kFixedLens) != 0;
+  const bool fixed =
+      (ge::gen3::packet_number(ge::gen3::packet_info_value(info, "dmflags")) & kFixedLens) != 0;
   if (fixed || ds.intermission) {
     out = ge::camera::fov_y_of(kHeldLensDeg * kDeg, 4.0 / 3.0) - breath;
     return true;

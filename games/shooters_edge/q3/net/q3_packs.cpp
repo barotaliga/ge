@@ -7,8 +7,8 @@
 #include <algorithm>
 #include <cctype>
 
+#include "gen3/oob.hpp"
 #include "gen3/text.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
 #include "shooters_edge/server/md4.hpp"
 
@@ -207,8 +207,8 @@ void q3_packs_tell(const Q3PackList& list, std::string& info) {
 std::vector<std::string> q3_packs_missing(std::string_view system_info,
                                           std::span<const Q3Pack> mine) {
   std::vector<std::string> ids, names, missing;
-  q3_words(q3_info_value(system_info, "sv_referencedPaks"), ids);
-  q3_words(q3_info_value(system_info, "sv_referencedPakNames"), names);
+  ge::gen3::line_words(ge::gen3::packet_info_value(system_info, "sv_referencedPaks"), ids);
+  ge::gen3::line_words(ge::gen3::packet_info_value(system_info, "sv_referencedPakNames"), names);
   for (size_t i = 0; i < ids.size() && i < names.size(); i++) {
     if (q3_stock_pack(names[i])) continue;
     const uint32_t id = uint32_t(ge::gen3::read_int(ids[i]));
@@ -285,7 +285,7 @@ int q3_send_budget(int32_t rate, int32_t snapshot_ms) {
   return int(std::clamp<int64_t>(bytes / int64_t(kQ3SendBlock) + 1, 1, 4));
 }
 
-void q3_send_write(Q3BitWriter& w, Q3Sending& s, int most, int32_t now_ms) {
+void q3_send_write(ge::gen3::BitWriter& w, Q3Sending& s, int most, int32_t now_ms) {
   if (s.name.empty()) return;
   if (!s.refusal.empty()) {
     // Block 0 with a size no file has, and the words.

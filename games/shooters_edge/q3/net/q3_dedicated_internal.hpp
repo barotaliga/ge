@@ -29,6 +29,7 @@
 
 #include "console/cvar.hpp"
 #include "gen3/lines.hpp"
+#include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "net/address.hpp"
 #include "net/transport.hpp"
@@ -45,7 +46,6 @@
 #include "shooters_edge/q3/net/q3_serve_bots.hpp"
 #include "shooters_edge/q3/net/q3_serve_level.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_vm_words.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -197,8 +197,9 @@ void maps(const void* game, std::vector<std::string>& out);
 template <class Other>
 void run_line(Game& g, std::string_view line, Other&& other) {
   std::vector<std::string> words;
-  q3_words(line, words);
-  if (words.size() == 2 && q3_same_word(words[0], "vstr") && q3_same_word(words[1], "nextmap")) {
+  ge::gen3::line_words(line, words);
+  if (words.size() == 2 && ge::gen3::same_word(words[0], "vstr") &&
+      ge::gen3::same_word(words[1], "nextmap")) {
     next_map(g);
     return;
   }

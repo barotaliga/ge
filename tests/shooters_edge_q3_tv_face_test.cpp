@@ -13,12 +13,12 @@
 #include <vector>
 
 #include "check.hpp"
+#include "gen3/oob.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_tv_face.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 using namespace shooters_edge::net;
 
@@ -140,12 +140,13 @@ TEST(a_viewer_is_given_the_level_and_sees_the_match_through_the_first_players_ey
   t.run(2);
   CHECK(t.join->end.stage == Q3ClientStage::active);
   const std::vector<std::string>& strings = t.join->end.stream.game.strings;
-  CHECK(q3_info_value(strings[kQ3CsServerInfo], "mapname") == "hall");
-  CHECK(q3_info_value(strings[kQ3CsServerInfo], "sv_hostname") == "Shooter's Edge TV");
-  CHECK(q3_info_value(strings[kQ3CsSystemInfo], "sv_pure") == "0");
-  CHECK(q3_info_value(strings[kQ3CsSystemInfo], "sv_serverid") ==
+  CHECK(ge::gen3::packet_info_value(strings[kQ3CsServerInfo], "mapname") == "hall");
+  CHECK(ge::gen3::packet_info_value(strings[kQ3CsServerInfo], "sv_hostname") ==
+        "Shooter's Edge TV");
+  CHECK(ge::gen3::packet_info_value(strings[kQ3CsSystemInfo], "sv_pure") == "0");
+  CHECK(ge::gen3::packet_info_value(strings[kQ3CsSystemInfo], "sv_serverid") ==
         std::to_string(t.face.end.server_id));
-  CHECK(q3_info_value(strings[kQ3CsSystemInfo], "sv_serverid") != "7");
+  CHECK(ge::gen3::packet_info_value(strings[kQ3CsSystemInfo], "sv_serverid") != "7");
   CHECK(strings[40] == "models/rocket.md3");
   const Q3PlayerState& ps = t.newest().player;
   CHECK(t.newest().valid && ps.client == 0 && (ps.move_flags & gc::kQ3MfFollow) != 0);
@@ -222,7 +223,8 @@ TEST(a_new_level_of_the_match_is_given_to_the_viewer_as_a_new_level) {
   t.run(2);
   CHECK(t.face.levels == 2 && t.face.end.server_id != before);
   CHECK(t.join->end.game_states == 2 && t.join->end.stage == Q3ClientStage::active);
-  CHECK(q3_info_value(t.join->end.stream.game.strings[kQ3CsServerInfo], "mapname") == "yard");
+  CHECK(ge::gen3::packet_info_value(t.join->end.stream.game.strings[kQ3CsServerInfo], "mapname") ==
+        "yard");
   CHECK(t.newest().player.client == 0 && t.newest().server_time > 200);
 }
 

@@ -22,6 +22,10 @@ record), never included.
 | `gen3/script_reader.hpp/.cpp` | Script files read as tokens through their preprocessor (`ScriptReader`) |
 | `gen3/info_lists.hpp/.cpp` | Brace blocks of key and value (`read_info_lists`, `info_value`) |
 | `gen3/keys.hpp/.cpp` | Key numbers and their names both ways (`key_name`, `key_number`) |
+| `gen3/bits.hpp/.cpp` | The bit stream every in-band message is written in: values low bits first, whole bytes as fixed prefix codes (`BitWriter`, `BitReader`) |
+| `gen3/adaptive.hpp/.cpp` | The adaptive code a connect packet's info is packed with (`adaptive_pack`, `adaptive_unpack`) |
+| `gen3/channel.hpp/.cpp` | The channel: sequences, a client's qport, long messages in pieces, the mask (`Channel`, `channel_transmit`, `channel_process`) |
+| `gen3/oob.hpp/.cpp` | Connectionless packets: the handshake, words of a line, the packet's info strings (`read_oob`, `OobPacket`, `packet_info_value`) |
 
 ## Moving a part in
 

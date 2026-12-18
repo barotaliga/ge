@@ -18,8 +18,8 @@
 // ge:summary Quake III Arena's adaptive byte packing of the connect packet: pack and unpack
 // ge:keywords q3 adaptive huffman pack unpack connect not-yet-sent tree rank block-leader
 // ge:keywords protocol-68 compress decompress
-// ge:skill net shooter
-// ge:test tests/shooters_edge_q3_adaptive_test.cpp
+// ge:skill gen3 net
+// ge:test tests/gen3_adaptive_test.cpp
 #pragma once
 
 #include <cstddef>
@@ -27,16 +27,16 @@
 #include <span>
 #include <vector>
 
-namespace shooters_edge::net {
+namespace ge::gen3 {
 
-constexpr size_t kQ3AdaptiveMost = 65535;  // the longest plain run the length's two bytes say
+constexpr size_t kAdaptiveMost = 65535;  // the longest plain run the length's two bytes say
 
 // `plain` packed (§ THE PACKED FORM). Nothing for an empty run or one longer than
-// kQ3AdaptiveMost.
-std::vector<uint8_t> q3_adaptive_pack(std::span<const uint8_t> plain);
+// kAdaptiveMost.
+std::vector<uint8_t> adaptive_pack(std::span<const uint8_t> plain);
 
 // What `packed` holds, at most `room` bytes of it (§ UNPACKING). Nothing, and `cut`, for fewer
 // than the length's two bytes.
-std::vector<uint8_t> q3_adaptive_unpack(std::span<const uint8_t> packed, size_t room, bool& cut);
+std::vector<uint8_t> adaptive_unpack(std::span<const uint8_t> packed, size_t room, bool& cut);
 
-}  // namespace shooters_edge::net
+}  // namespace ge::gen3
