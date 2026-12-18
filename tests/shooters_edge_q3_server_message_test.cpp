@@ -26,8 +26,8 @@ bool same(const Record& a, const Record& b) {
 
 // A message being written: the acknowledged command, then what the test adds, then the end.
 struct Message {
-  std::vector<uint8_t> buffer = std::vector<uint8_t>(cn::kQ3MaxMessage);
-  cn::Q3BitWriter w{buffer};
+  std::vector<uint8_t> buffer = std::vector<uint8_t>(ge::gen3::kMaxMessage);
+  ge::gen3::BitWriter w{buffer};
   explicit Message(int32_t acknowledged = 0) { w.write_long(acknowledged); }
   std::span<const uint8_t> done() {
     w.write_byte(cn::kQ3SvcEnd);

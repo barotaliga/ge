@@ -13,11 +13,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/server/q3_bits.hpp"
+#include "gen3/bits.hpp"
 
 namespace {
-
-namespace cn = shooters_edge::net;
 
 std::vector<uint8_t> hex(const char* text) {
   std::vector<uint8_t> out;
@@ -37,23 +35,23 @@ std::vector<uint8_t> hex(const char* text) {
 TEST(the_code_table_is_a_full_prefix_code_and_holds_its_digest) {
   // Every code with the spare 11-bit leaf fills the code space exactly (Kraft's sum is 1), and
   // no code begins another.
-  uint32_t space = 1u << (cn::kQ3LongestCode - 11);  // the spare leaf
+  uint32_t space = 1u << (ge::gen3::kLongestCode - 11);  // the spare leaf
   uint32_t digest = 2166136261u;
   for (int v = 0; v < 256; v++) {
-    const cn::Q3Code c = cn::kQ3Codes[v];
-    CHECK(c.length >= 2 && c.length <= cn::kQ3LongestCode);
+    const ge::gen3::PrefixCode c = ge::gen3::kPrefixCodes[v];
+    CHECK(c.length >= 2 && c.length <= ge::gen3::kLongestCode);
     CHECK(c.bits < (1u << c.length));
-    space += 1u << (cn::kQ3LongestCode - c.length);
+    space += 1u << (ge::gen3::kLongestCode - c.length);
     for (int o = 0; o < v; o++) {
-      const cn::Q3Code d = cn::kQ3Codes[o];
+      const ge::gen3::PrefixCode d = ge::gen3::kPrefixCodes[o];
       const int shared = c.length < d.length ? c.length : d.length;
       CHECK((c.bits & ((1u << shared) - 1)) != (d.bits & ((1u << shared) - 1)));
     }
     for (uint32_t b : {uint32_t(c.bits & 0xFF), uint32_t(c.bits >> 8), uint32_t(c.length)})
       digest = (digest ^ b) * 16777619u;
   }
-  CHECK(space == (1u << cn::kQ3LongestCode));
-  CHECK(cn::kQ3Codes[0].length == 2);  // zero, the commonest byte, has the shortest code
+  CHECK(space == (1u << ge::gen3::kLongestCode));
+  CHECK(ge::gen3::kPrefixCodes[0].length == 2);  // zero, the commonest byte, has the shortest code
   CHECK_MSG(digest == 0x462b0b26u, "the code table's digest moved: " + std::to_string(digest));
 }
 
@@ -64,7 +62,7 @@ TEST(mixed_values_match_the_measured_bytes_and_read_back) {
           "a4 9f 36 17");
   uint8_t buf[256];
   std::memset(buf, 0xAA, sizeof(buf));
-  cn::Q3BitWriter w{buf};
+  ge::gen3::BitWriter w{buf};
   w.write_bits(1, 1);
   w.write_bits(5, 3);
   w.write_byte(0);
@@ -80,7 +78,7 @@ TEST(mixed_values_match_the_measured_bytes_and_read_back) {
   CHECK(w.size() == want.size());
   CHECK(std::memcmp(buf, want.data(), want.size()) == 0);
 
-  cn::Q3BitReader r{{buf, w.size()}};
+  ge::gen3::BitReader r{{buf, w.size()}};
   CHECK(r.read_bits(1) == 1);
   CHECK(r.read_bits(3) == 5);
   CHECK(r.read_byte() == 0);
@@ -98,16 +96,16 @@ TEST(mixed_values_match_the_measured_bytes_and_read_back) {
 TEST(a_message_keeps_a_byte_past_a_value_that_ends_on_an_edge) {
   uint8_t buf[16];
   std::memset(buf, 0xAA, sizeof(buf));
-  cn::Q3BitWriter w{buf};
+  ge::gen3::BitWriter w{buf};
   w.write_bits(0, 8);  // zero's code is 2 bits
   w.write_bits(0x3F, 6);
   CHECK(w.bit == 8 && w.size() == 2 && buf[1] == 0);
 
   // A reader of exactly the written bytes reads the values and has not run out; one of a byte
   // fewer has, on its last value.
-  cn::Q3BitReader whole{{buf, 2}};
+  ge::gen3::BitReader whole{{buf, 2}};
   CHECK(whole.read_byte() == 0 && whole.read_bits(6) == 0x3F && !whole.run_out());
-  cn::Q3BitReader cut{{buf, 1}};
+  ge::gen3::BitReader cut{{buf, 1}};
   CHECK(cut.read_byte() == 0 && !cut.run_out());
   cut.read_bits(6);
   CHECK(cut.run_out());
@@ -117,7 +115,7 @@ TEST(a_message_keeps_a_byte_past_a_value_that_ends_on_an_edge) {
 
 TEST(a_writer_takes_nothing_with_fewer_than_four_bytes_free) {
   uint8_t buf[8];
-  cn::Q3BitWriter w{buf};
+  ge::gen3::BitWriter w{buf};
   int taken = 0;
   while (!w.overflowed && taken < 100) {
     w.write_byte(0xF7);  // an 11-bit code
@@ -126,22 +124,22 @@ TEST(a_writer_takes_nothing_with_fewer_than_four_bytes_free) {
   // 11 bits a value: the message is 2, 3, 5 bytes long after the first three, and the fourth is
   // refused with 3 bytes free.
   CHECK(taken == 3 && w.size() == 5);
-  cn::Q3BitReader r{{buf, w.size()}};
+  ge::gen3::BitReader r{{buf, w.size()}};
   for (int i = 0; i < taken; i++) CHECK(r.read_byte() == 0xF7);
 }
 
 TEST(strings_keep_their_rules) {
   uint8_t buf[4096];
-  cn::Q3BitWriter w{buf};
+  ge::gen3::BitWriter w{buf};
   w.write_string("100% \xff ok");
-  w.write_string(std::string(cn::kQ3MaxString, 'x'));  // too long: goes as empty
-  w.write_string(std::string(cn::kQ3MaxString, 'y'), cn::kQ3BigString);
+  w.write_string(std::string(ge::gen3::kMaxString, 'x'));  // too long: goes as empty
+  w.write_string(std::string(ge::gen3::kMaxString, 'y'), ge::gen3::kBigString);
   w.write_string("one\ntwo");
   w.write_string("after");
-  cn::Q3BitReader r{{buf, w.size()}};
+  ge::gen3::BitReader r{{buf, w.size()}};
   CHECK(r.read_string() == "100. . ok");
   CHECK(r.read_string().empty());
-  CHECK(r.read_big_string() == std::string(cn::kQ3MaxString, 'y'));
+  CHECK(r.read_big_string() == std::string(ge::gen3::kMaxString, 'y'));
   CHECK(r.read_string_line() == "one");
   CHECK(r.read_string() == "two");
   CHECK(r.read_string() == "after");
@@ -151,7 +149,7 @@ TEST(strings_keep_their_rules) {
 TEST(the_spare_code_marks_a_stream_damaged) {
   // 11 bits: 0b00100000000 low bit first is the one code no byte value has.
   const uint8_t bytes[4] = {0x00, 0x01, 0x00, 0x00};
-  cn::Q3BitReader r{bytes};
+  ge::gen3::BitReader r{bytes};
   CHECK(r.read_byte() == 0 && r.damaged && r.bit == 11);
 }
 

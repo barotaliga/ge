@@ -18,6 +18,7 @@
 
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
+#include "gen3/oob.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
@@ -27,7 +28,6 @@
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace {
 
@@ -159,14 +159,14 @@ void run(gl::Lab& lab) {
       {}};
   int beats = 0;
   const auto row = [&] {
-    const std::vector<uint8_t> ask = cn::q3_oob_text("getstatus");
+    const std::vector<uint8_t> ask = ge::gen3::oob_text("getstatus");
     gn::transport_send(list, gn::sim_address(0, cn::kPortQ3), ask.data(), ask.size(),
                        server.now_us);
     const std::string& info = join->end.stream.game.strings[cn::kQ3CsServerInfo];
     timeline.rows.push_back(
-        {to_fixed(doing_at, 0), doing, cn::q3_info_value(info, "mapname"),
+        {to_fixed(doing_at, 0), doing, ge::gen3::packet_info_value(info, "mapname"),
          cn::q3_client_stage_name(join->end.stage), std::to_string(join->end.game_states),
-         cn::q3_info_value(info, "fraglimit"), std::to_string(game.seated(server.state)),
+         ge::gen3::packet_info_value(info, "fraglimit"), std::to_string(game.seated(server.state)),
          to_fixed(serve.time / 1000.0, 1)});
   };
   while (double(server.now_us) / 1e6 < seconds) {
@@ -206,9 +206,9 @@ void run(gl::Lab& lab) {
       for (const cn::Q3BrowsePlayer& p : in)
         players += (players.empty() ? "" : ", ") + std::to_string(p.score) + " " +
                    std::to_string(p.ping) + " " + p.name;
-      browsed.rows.push_back({to_fixed(now_s, 1), cn::q3_info_value(info, "mapname"),
-                              cn::q3_info_value(info, "fraglimit"),
-                              cn::q3_info_value(info, "sv_maxclients"),
+      browsed.rows.push_back({to_fixed(now_s, 1), ge::gen3::packet_info_value(info, "mapname"),
+                              ge::gen3::packet_info_value(info, "fraglimit"),
+                              ge::gen3::packet_info_value(info, "sv_maxclients"),
                               players.empty() ? "nobody" : players});
     }
     while (gn::transport_receive(master, buffer, sizeof buffer, from, server.now_us) > 0) beats++;

@@ -49,8 +49,8 @@
 #include <string_view>
 #include <vector>
 
+#include "gen3/bits.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
-#include "shooters_edge/q3/server/q3_bits.hpp"
 #include "shooters_edge/q3/server/q3_delta.hpp"
 
 namespace shooters_edge::net {
@@ -137,8 +137,8 @@ struct Q3MessageNews {
   int32_t first_command = 0, last_command = -1;  // new server commands, by sequence (none: empty)
   int32_t first_sent = 0, last_sent = -1;        // every command it carried, the repeats too
   std::vector<Q3DownloadBlock> downloads;
-  // Fields its deltas sent as changed that read as what they were (Q3BitReader): a message with
-  // any cannot be written again to the same bytes from what was read.
+  // Fields its deltas sent as changed that read as what they were (ge::gen3::BitReader): a message
+  // with any cannot be written again to the same bytes from what was read.
   uint32_t unchanged_sends = 0;
 };
 
@@ -160,8 +160,8 @@ int q3_take_string_command(Q3GameState& game, std::string& pieces, std::string& 
 // WRITING, a server's side and a fixture's. Each writes its operation byte first.
 // A game state: every non-empty config string and every baseline whose number is not 0, in
 // index order.
-void q3_write_game_state(Q3BitWriter& w, const Q3GameState& game);
-void q3_write_server_command(Q3BitWriter& w, int32_t sequence, std::string_view text);
+void q3_write_game_state(ge::gen3::BitWriter& w, const Q3GameState& game);
+void q3_write_server_command(ge::gen3::BitWriter& w, int32_t sequence, std::string_view text);
 
 // A snapshot to write: `entities` in rising number order; `from` its base (null: from nothing),
 // sent `frames_back` messages ago.
@@ -172,7 +172,7 @@ struct Q3SnapshotOut {
   const Q3PlayerState* player = nullptr;
   std::span<const Q3EntityState> entities;
 };
-void q3_write_snapshot(Q3BitWriter& w, const Q3SnapshotOut& to, const Q3SnapshotOut* from,
+void q3_write_snapshot(ge::gen3::BitWriter& w, const Q3SnapshotOut& to, const Q3SnapshotOut* from,
                        int frames_back, std::span<const Q3EntityState> baselines);
 
 // THE MESSAGE LAST READ, WRITTEN AGAIN by the writers above from what the stream holds after it:
@@ -181,6 +181,6 @@ void q3_write_snapshot(Q3BitWriter& w, const Q3SnapshotOut& to, const Q3Snapshot
 // that our writer and that program's agree. False for what cannot be written again: a snapshot
 // that was thrown away (its base is not held), a download.
 bool q3_rewrite_server_message(const Q3ServerStream& stream, const Q3MessageNews& news,
-                               Q3BitWriter& w);
+                               ge::gen3::BitWriter& w);
 
 }  // namespace shooters_edge::net

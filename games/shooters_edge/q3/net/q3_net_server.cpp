@@ -12,10 +12,10 @@
 #include <algorithm>
 #include <cstring>
 
+#include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/server/q3_client_message.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::net {
 
@@ -26,8 +26,9 @@ using ge::net::Address;
 constexpr int32_t kIdleSnapshotMs = 1000;  // between the empty snapshots of a client not active
 constexpr size_t kRateHeaderBytes = 48;    // what a datagram costs a rate beside its bytes
 constexpr size_t kRateMostBytes = 1500;
-constexpr size_t kStringPiece = kQ3MaxString - 24;  // a long config string's piece, its end in
-constexpr int32_t kCommandGapMs = 1000;             // flood protection's pace
+constexpr size_t kStringPiece =
+    ge::gen3::kMaxString - 24;           // a long config string's piece, its end in
+constexpr int32_t kCommandGapMs = 1000;  // flood protection's pace
 // A client still naming the old level this long after its game state went out is sent it again.
 constexpr int32_t kGameStateAgainMs = 2000;
 
@@ -94,7 +95,7 @@ void put(Q3ServerEnd& end, Q3ServerSlot& slot, std::span<const uint8_t> datagram
 }
 
 void put_text(Q3ServerEnd& end, const Address& to, std::string_view text) {
-  const std::vector<uint8_t> packet = q3_oob_text(text);
+  const std::vector<uint8_t> packet = ge::gen3::oob_text(text);
   end.send(to, packet);
 }
 
@@ -106,16 +107,16 @@ int32_t next_sequence(const Q3ServerSlot& slot) {
 
 // A message masked for the sequence it gets and put on the channel.
 void transmit_now(Q3ServerEnd& end, Q3ServerSlot& slot, std::vector<uint8_t>& message) {
-  q3_mask_server_message(message, slot.challenge, slot.channel.outgoing_sequence,
-                         slot.client_command_text);
-  uint8_t out[kQ3MaxPacket];
-  const size_t n = q3_channel_transmit(slot.channel, message, out);
+  ge::gen3::mask_server_message(message, slot.challenge, slot.channel.outgoing_sequence,
+                                slot.client_command_text);
+  uint8_t out[ge::gen3::kMaxPacket];
+  const size_t n = ge::gen3::channel_transmit(slot.channel, message, out);
   if (n) put(end, slot, {out, n});
 }
 
 void next_piece(Q3ServerEnd& end, Q3ServerSlot& slot) {
-  uint8_t out[kQ3MaxPacket];
-  const size_t n = q3_channel_next_piece(slot.channel, out);
+  uint8_t out[ge::gen3::kMaxPacket];
+  const size_t n = ge::gen3::channel_next_piece(slot.channel, out);
   if (n) put(end, slot, {out, n});
   if (!slot.channel.sending_pieces && !slot.waiting.empty()) {
     std::vector<uint8_t> message = std::move(slot.waiting.front());
@@ -156,7 +157,7 @@ void transmit(Q3ServerEnd& end, Q3ServerSlot& slot, std::span<const uint8_t> mes
 }
 
 // What every message starts with: the last client command taken, the commands still owed.
-void begin_message(Q3BitWriter& w, Q3ServerSlot& slot) {
+void begin_message(ge::gen3::BitWriter& w, Q3ServerSlot& slot) {
   w.write_long(slot.client_command);
   for (int32_t c = slot.command_acknowledged + 1; c <= slot.command_sequence; c++) {
     q3_write_server_command(w, c, slot.commands[size_t(c & (kQ3ReliableCommands - 1))]);
@@ -181,8 +182,8 @@ void send_game_state(Q3ServerEnd& end, int index, int32_t now_ms) {
   slot.pure_claimed = slot.pure_proved = false;
   slot.game_state_message = next_sequence(slot);
   slot.game_state_ms = now_ms;
-  std::vector<uint8_t> buffer(kQ3MaxMessage);
-  Q3BitWriter w{buffer};
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
+  ge::gen3::BitWriter w{buffer};
   begin_message(w, slot);
   end.game.command_sequence = slot.command_sequence;
   end.game.client = index;
@@ -248,10 +249,10 @@ void send_snapshot(Q3ServerEnd& end, int index, const Q3SnapshotOut* snap, int32
 
   // The whole message; without its snapshot when that does not fit; bare when even the commands
   // owed do not (they then stay owed).
-  uint8_t buffer[kQ3MaxMessage];
-  Q3BitWriter w{buffer};
+  uint8_t buffer[ge::gen3::kMaxMessage];
+  ge::gen3::BitWriter w{buffer};
   for (int attempt = 0; attempt < 3; attempt++) {
-    w = Q3BitWriter{buffer};
+    w = ge::gen3::BitWriter{buffer};
     if (attempt < 2)
       begin_message(w, slot);
     else
@@ -275,23 +276,24 @@ void send_snapshot(Q3ServerEnd& end, int index, const Q3SnapshotOut* snap, int32
 // A number a client's info names under `key`, held to [low, high]; `unset` when it names none.
 int32_t info_number(const std::string& info, std::string_view key, int32_t unset, int32_t low,
                     int32_t high) {
-  const std::string text = q3_info_value(info, key);
-  return text.empty() ? unset : std::clamp(q3_number(text), low, high);
+  const std::string text = ge::gen3::packet_info_value(info, key);
+  return text.empty() ? unset : std::clamp(ge::gen3::packet_number(text), low, high);
 }
 
 // What the end itself reads of a client's info, and the two keys it keeps honest: where the
 // client is, and a handicap that is a percentage.
 void apply_info(Q3ServerSlot& slot) {
   std::string& info = slot.info;
-  if (q3_info_value(info, "ip").empty()) q3_info_set(info, "ip", ge::net::to_string(slot.address));
-  if (const std::string given = q3_info_value(info, "handicap"); !given.empty()) {
+  if (ge::gen3::packet_info_value(info, "ip").empty())
+    ge::gen3::packet_info_set(info, "ip", ge::net::to_string(slot.address));
+  if (const std::string given = ge::gen3::packet_info_value(info, "handicap"); !given.empty()) {
     const bool a_percentage = given.size() <= 4 && info_number(info, "handicap", 0, 0, 101) >= 1 &&
                               info_number(info, "handicap", 0, 0, 101) <= 100;
-    if (!a_percentage) q3_info_set(info, "handicap", "100");
+    if (!a_percentage) ge::gen3::packet_info_set(info, "handicap", "100");
   }
   slot.snapshot_ms = 1000 / info_number(info, "snaps", 20, 1, 30);
   slot.rate = info_number(info, "rate", 3000, 1000, 90000);
-  slot.name = q3_info_value(info, "name");
+  slot.name = ge::gen3::packet_info_value(info, "name");
 }
 
 void event(Q3ServerEnd& end, Q3ServerEvent::Kind kind, int slot, std::string text = {},
@@ -344,13 +346,14 @@ void refuse(Q3ServerEnd& end, const Address& from, std::string_view why) {
 
 void answer_connect(Q3ServerEnd& end, const Address& from, std::string_view sent_info,
                     int32_t now_ms) {
-  std::string info(sent_info.substr(0, kQ3InfoChars - 1));
-  if (q3_number(q3_info_value(info, "protocol")) != kQ3Protocol) {
+  std::string info(sent_info.substr(0, ge::gen3::kInfoChars - 1));
+  if (ge::gen3::packet_number(ge::gen3::packet_info_value(info, "protocol")) != kQ3Protocol) {
     refuse(end, from, "Server uses protocol version " + std::to_string(kQ3Protocol) + ".");
     return;
   }
-  const int32_t challenge = q3_number(q3_info_value(info, "challenge"));
-  const uint16_t qport = uint16_t(q3_number(q3_info_value(info, "qport")));
+  const int32_t challenge = ge::gen3::packet_number(ge::gen3::packet_info_value(info, "challenge"));
+  const uint16_t qport =
+      uint16_t(ge::gen3::packet_number(ge::gen3::packet_info_value(info, "qport")));
   int index = -1;
   for (size_t i = 0; i < end.slots.size() && index < 0; i++)
     if (same_client(end.slots[i], from, qport)) index = int(i);
@@ -387,12 +390,12 @@ void answer_connect(Q3ServerEnd& end, const Address& from, std::string_view sent
       return;
     }
   }
-  q3_info_set(info, "ip", ge::net::to_string(from));
+  ge::gen3::packet_info_set(info, "ip", ge::net::to_string(from));
   held->connected = true;
 
   // The reserved slots come first, and only the private password is seated in them.
   const bool invited = !end.config.private_password.empty() &&
-                       q3_info_value(info, "password") == end.config.private_password;
+                       ge::gen3::packet_info_value(info, "password") == end.config.private_password;
   const size_t first = invited ? 0 : size_t(std::clamp(end.config.private_clients, 0, 64));
   for (size_t i = first; i < end.slots.size() && index < 0; i++)
     if (end.slots[i].state == Q3SlotState::free && ((end.bots >> i) & 1u) == 0) index = int(i);
@@ -487,7 +490,7 @@ void start_sending(Q3ServerEnd& end, Q3ServerSlot& slot, const std::string& name
                         : who + " asked for \"" + name + "\": " + slot.sending.refusal);
 }
 
-bool take_command(Q3ServerEnd& end, int index, Q3BitReader& r, int32_t now_ms) {
+bool take_command(Q3ServerEnd& end, int index, ge::gen3::BitReader& r, int32_t now_ms) {
   Q3ServerSlot& slot = end.slots[size_t(index)];
   int32_t sequence = 0;
   std::string text;
@@ -502,10 +505,10 @@ bool take_command(Q3ServerEnd& end, int index, Q3BitReader& r, int32_t now_ms) {
   slot.next_command_ms = now_ms + kCommandGapMs;
 
   std::vector<std::string> words;
-  q3_words(text, words);
+  ge::gen3::line_words(text, words);
   const std::string_view word = words.empty() ? std::string_view() : words[0];
   if (word == "userinfo") {
-    slot.info = words.size() > 1 ? words[1].substr(0, kQ3InfoChars - 1) : std::string();
+    slot.info = words.size() > 1 ? words[1].substr(0, ge::gen3::kInfoChars - 1) : std::string();
     apply_info(slot);
     event(end, Q3ServerEvent::Kind::info_changed, index, slot.info);
   } else if (word == "disconnect") {
@@ -537,7 +540,7 @@ bool take_command(Q3ServerEnd& end, int index, Q3BitReader& r, int32_t now_ms) {
   return true;
 }
 
-void take_moves(Q3ServerEnd& end, int index, Q3BitReader& r, bool delta, int32_t now_ms) {
+void take_moves(Q3ServerEnd& end, int index, ge::gen3::BitReader& r, bool delta, int32_t now_ms) {
   Q3ServerSlot& slot = end.slots[size_t(index)];
   slot.delta_message = delta ? slot.message_acknowledged : -1;
   Q3Command moves[kQ3MovesAMessage];
@@ -585,7 +588,7 @@ void take_moves(Q3ServerEnd& end, int index, Q3BitReader& r, bool delta, int32_t
 void take_message(Q3ServerEnd& end, int index, std::span<const uint8_t> message, int32_t now_ms) {
   Q3ServerSlot& slot = end.slots[size_t(index)];
   slot.messages_in++;
-  Q3BitReader r{message};
+  ge::gen3::BitReader r{message};
   Q3ClientHead head;
   q3_read_client_head(r, head);
   slot.message_acknowledged = head.message_acknowledged;
@@ -682,10 +685,11 @@ void q3_server_restart(Q3ServerEnd& end, int32_t server_id) {
 Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
   Q3BrowseFacts facts;
   facts.server_info = end.game.strings[kQ3CsServerInfo];
-  facts.host_name = q3_info_value(facts.server_info, "sv_hostname");
-  facts.map = q3_info_value(facts.server_info, "mapname");
+  facts.host_name = ge::gen3::packet_info_value(facts.server_info, "sv_hostname");
+  facts.map = ge::gen3::packet_info_value(facts.server_info, "mapname");
   facts.max_clients = std::max(end.config.max_clients - std::max(end.config.private_clients, 0), 0);
-  facts.game_type = ge::gen3::read_int(q3_info_value(facts.server_info, "g_gametype"));
+  facts.game_type =
+      ge::gen3::read_int(ge::gen3::packet_info_value(facts.server_info, "g_gametype"));
   facts.pure = end.pure;
   facts.game_folder = end.game_folder;
   facts.min_ping = end.config.min_ping;
@@ -720,7 +724,8 @@ std::string_view rcon_line(std::string_view text) {
   return text;
 }
 
-void take_rcon(Q3ServerEnd& end, const Address& from, const Q3OobPacket& packet, int32_t now_ms) {
+void take_rcon(Q3ServerEnd& end, const Address& from, const ge::gen3::OobPacket& packet,
+               int32_t now_ms) {
   if (end.rcon_read && now_ms - end.rcon_ms < end.config.rcon_gap_ms) return;  // guesses, slowed
   end.rcon_read = true;
   end.rcon_ms = now_ms;
@@ -772,35 +777,35 @@ bool q3_this_machine(const Address& a) {
 
 void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const uint8_t> datagram,
                        int32_t now_ms) {
-  if (q3_is_out_of_band(datagram)) {
-    Q3OobPacket packet;
-    if (!q3_read_oob(datagram, packet)) return;
+  if (ge::gen3::is_out_of_band(datagram)) {
+    ge::gen3::OobPacket packet;
+    if (!ge::gen3::read_oob(datagram, packet)) return;
     // SINGLE PLAYER: a server running the single-player game is nobody else's to find or join;
     // the person on this machine, who started it, plays it.
     const bool single =
-        ge::gen3::read_int(q3_info_value(end.game.strings[kQ3CsServerInfo], "g_gametype")) ==
-        ge::classic::kQ3GameSinglePlayer;
+        ge::gen3::read_int(ge::gen3::packet_info_value(
+            end.game.strings[kQ3CsServerInfo], "g_gametype")) == ge::classic::kQ3GameSinglePlayer;
     const bool hidden = single || end.config.single_player_active;
-    if (q3_same_word(packet.command(), "getchallenge")) {
+    if (ge::gen3::same_word(packet.command(), "getchallenge")) {
       if (hidden && !q3_this_machine(from)) return;
       std::string asked(packet.word(1));
       if (!packet.word(2).empty()) asked += " " + std::string(packet.word(2));
       answer_challenge(end, from, asked, now_ms);
-    } else if (q3_same_word(packet.command(), "connect")) {
+    } else if (ge::gen3::same_word(packet.command(), "connect")) {
       answer_connect(end, from, packet.word(1), now_ms);
-    } else if (q3_same_word(packet.command(), "getinfo")) {
+    } else if (ge::gen3::same_word(packet.command(), "getinfo")) {
       if (!hidden && q3_browse_draw(end.browse, now_ms))
         put_text(end, from, q3_info_answer(q3_server_browse_facts(end), packet.word(1)));
-    } else if (q3_same_word(packet.command(), "getstatus")) {
+    } else if (ge::gen3::same_word(packet.command(), "getstatus")) {
       if (!single && q3_browse_draw(end.browse, now_ms))
         put_text(end, from, q3_status_answer(q3_server_browse_facts(end), packet.word(1)));
-    } else if (q3_same_word(packet.command(), "rcon")) {
+    } else if (ge::gen3::same_word(packet.command(), "rcon")) {
       take_rcon(end, from, packet, now_ms);
     }
     return;
   }
   uint16_t qport = 0;
-  if (!q3_peek_qport(datagram, qport)) return;
+  if (!ge::gen3::peek_qport(datagram, qport)) return;
   for (size_t i = 0; i < end.slots.size(); i++) {
     Q3ServerSlot& slot = end.slots[i];
     // By its qport, not its port: a router may move a client to another port mid-game.
@@ -809,29 +814,29 @@ void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const ui
       continue;
     slot.address.port = from.port;
     std::span<const uint8_t> message;
-    const Q3ChannelRead read = q3_channel_process(slot.channel, datagram, message);
+    const ge::gen3::ChannelRead read = ge::gen3::channel_process(slot.channel, datagram, message);
     if (end.config.show_packets)
       note(end, slot,
            "in: " + std::to_string(datagram.size()) + " bytes, message " +
                std::to_string(slot.channel.incoming_sequence) +
-               (read == Q3ChannelRead::piece ? ", a piece" : ""));
-    if (end.config.show_drop && read == Q3ChannelRead::stale)
+               (read == ge::gen3::ChannelRead::piece ? ", a piece" : ""));
+    if (end.config.show_drop && read == ge::gen3::ChannelRead::stale)
       note(end, slot,
            "sent a message out of its order, after " +
                std::to_string(slot.channel.incoming_sequence) + ": dropped");
-    if (end.config.show_drop && read == Q3ChannelRead::message && slot.channel.dropped > 0)
+    if (end.config.show_drop && read == ge::gen3::ChannelRead::message && slot.channel.dropped > 0)
       note(end, slot,
            "lost " + std::to_string(slot.channel.dropped) + " before message " +
                std::to_string(slot.channel.incoming_sequence));
-    if (read != Q3ChannelRead::message) return;
+    if (read != ge::gen3::ChannelRead::message) return;
     slot.bytes_in += datagram.size();
     // A zombie's channel is kept in step; what it says is not read.
     if (slot.state == Q3SlotState::zombie) return;
     slot.last_packet_ms = now_ms;
-    uint8_t plain[kQ3MaxMessage];
+    uint8_t plain[ge::gen3::kMaxMessage];
     if (message.size() > sizeof plain) return;
     std::memcpy(plain, message.data(), message.size());
-    q3_mask_client_message({plain, message.size()}, slot.challenge, slot.commands);
+    ge::gen3::mask_client_message({plain, message.size()}, slot.challenge, slot.commands);
     take_message(end, int(i), {plain, message.size()}, now_ms);
     return;
   }

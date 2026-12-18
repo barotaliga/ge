@@ -65,10 +65,10 @@
 #include <vector>
 
 #include "core/prng.hpp"
+#include "gen3/channel.hpp"
 #include "net/address.hpp"
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
-#include "shooters_edge/q3/server/q3_channel.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
 
 namespace shooters_edge::net {
@@ -148,7 +148,7 @@ struct Q3SentFrame {
 struct Q3ServerSlot {
   Q3SlotState state = Q3SlotState::free;
   ge::net::Address address;
-  Q3Channel channel;
+  ge::gen3::Channel channel;
   int32_t challenge = 0;
   std::string info;  // the client's info string
   std::string name;

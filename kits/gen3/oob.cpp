@@ -3,16 +3,16 @@
 //
 // ge:summary Quake III Arena's connectionless packets: writers, the reader's words, info keys
 // ge:keywords q3 oob out-of-band connectionless connect tokenize words info-string
-// ge:skill net shooter
-// ge:test tests/shooters_edge_q3_oob_test.cpp
-#include "shooters_edge/q3/server/q3_oob.hpp"
+// ge:skill gen3 net
+// ge:test tests/gen3_oob_test.cpp
+#include "gen3/oob.hpp"
 
 #include <cstring>
 
-#include "shooters_edge/q3/server/q3_adaptive.hpp"
-#include "shooters_edge/q3/server/q3_bits.hpp"
+#include "gen3/adaptive.hpp"
+#include "gen3/bits.hpp"
 
-namespace shooters_edge::net {
+namespace ge::gen3 {
 
 namespace {
 
@@ -36,7 +36,7 @@ bool find_pair(std::string_view info, std::string_view key, bool any_case, size_
     if (value_end == std::string_view::npos) value_end = info.size();
     value = info.substr(key_end + 1, value_end - key_end - 1);
     to = value_end;
-    if (any_case ? q3_same_word(found, key) : found == key) return true;
+    if (any_case ? same_word(found, key) : found == key) return true;
     at = value_end;
   }
   return false;
@@ -45,13 +45,13 @@ bool find_pair(std::string_view info, std::string_view key, bool any_case, size_
 }  // namespace
 
 // A byte above 127 parts words as a blank does.
-void q3_words(std::string_view text, std::vector<std::string>& words) {
+void line_words(std::string_view text, std::vector<std::string>& words) {
   size_t at = 0;
   const auto here = [&](size_t i) { return i < text.size() ? text[i] : '\0'; };
   const auto opens_comment = [&](size_t i) {
     return here(i) == '/' && (here(i + 1) == '/' || here(i + 1) == '*');
   };
-  while (words.size() < kQ3OobWords) {
+  while (words.size() < kOobWords) {
     for (;;) {
       while (at < text.size() && int8_t(text[at]) <= ' ') at++;
       if (at >= text.size()) return;
@@ -76,26 +76,26 @@ void q3_words(std::string_view text, std::vector<std::string>& words) {
   }
 }
 
-std::vector<uint8_t> q3_oob_text(std::string_view text) {
+std::vector<uint8_t> oob_text(std::string_view text) {
   std::vector<uint8_t> out(kMarker, 0xFF);
   out.insert(out.end(), text.begin(), text.end());
   return out;
 }
 
-std::vector<uint8_t> q3_oob_connect(std::string_view info) {
-  std::vector<uint8_t> out = q3_oob_text("connect ");
+std::vector<uint8_t> oob_connect(std::string_view info) {
+  std::vector<uint8_t> out = oob_text("connect ");
   std::string quoted;
   quoted.reserve(info.size() + 2);
   quoted += '"';
   quoted += info;
   quoted += '"';
   const std::vector<uint8_t> packed =
-      q3_adaptive_pack({reinterpret_cast<const uint8_t*>(quoted.data()), quoted.size()});
+      adaptive_pack({reinterpret_cast<const uint8_t*>(quoted.data()), quoted.size()});
   out.insert(out.end(), packed.begin(), packed.end());
   return out;
 }
 
-bool q3_read_oob(std::span<const uint8_t> datagram, Q3OobPacket& out, bool by_server) {
+bool read_oob(std::span<const uint8_t> datagram, OobPacket& out, bool by_server) {
   out = {};
   if (datagram.size() < kMarker) return false;
   for (size_t i = 0; i < kMarker; i++)
@@ -109,12 +109,12 @@ bool q3_read_oob(std::span<const uint8_t> datagram, Q3OobPacket& out, bool by_se
     bool cut = false;
     plain.assign(text.begin(), text.begin() + (kPackedFrom - kMarker));
     const std::vector<uint8_t> info =
-        q3_adaptive_unpack(datagram.subspan(kPackedFrom), kQ3MaxMessage - kPackedFrom, cut);
+        adaptive_unpack(datagram.subspan(kPackedFrom), kMaxMessage - kPackedFrom, cut);
     plain.insert(plain.end(), info.begin(), info.end());
     text = plain;
   }
   size_t at = 0;
-  for (; at < text.size() && out.line.size() < kQ3MaxString - 1; at++) {
+  for (; at < text.size() && out.line.size() < kMaxString - 1; at++) {
     const uint8_t c = text[at];
     if (c == 0 || c == '\n') {
       at++;
@@ -122,8 +122,8 @@ bool q3_read_oob(std::span<const uint8_t> datagram, Q3OobPacket& out, bool by_se
     }
     out.line += c == '%' ? '.' : char(c);
   }
-  q3_words(out.line, out.words);
-  for (; at < text.size() && out.rest.size() < kQ3MaxString - 1; at++) {
+  line_words(out.line, out.words);
+  for (; at < text.size() && out.rest.size() < kMaxString - 1; at++) {
     const uint8_t c = text[at];
     if (c == 0) break;
     out.rest += c == '%' || c > 127 ? '.' : char(c);
@@ -131,20 +131,20 @@ bool q3_read_oob(std::span<const uint8_t> datagram, Q3OobPacket& out, bool by_se
   return true;
 }
 
-bool q3_same_word(std::string_view a, std::string_view b) {
+bool same_word(std::string_view a, std::string_view b) {
   if (a.size() != b.size()) return false;
   for (size_t i = 0; i < a.size(); i++)
     if (lower(a[i]) != lower(b[i])) return false;
   return true;
 }
 
-std::string q3_info_value(std::string_view info, std::string_view key) {
+std::string packet_info_value(std::string_view info, std::string_view key) {
   size_t from = 0, to = 0;
   std::string_view value;
   return find_pair(info, key, true, from, to, value) ? std::string(value) : std::string();
 }
 
-bool q3_info_set(std::string& info, std::string_view key, std::string_view value) {
+bool packet_info_set(std::string& info, std::string_view key, std::string_view value) {
   constexpr std::string_view kNever = "\\;\"";
   if (key.find_first_of(kNever) != std::string_view::npos ||
       value.find_first_of(kNever) != std::string_view::npos)
@@ -153,7 +153,7 @@ bool q3_info_set(std::string& info, std::string_view key, std::string_view value
   std::string_view old;
   if (find_pair(info, key, false, from, to, old)) info.erase(from, to - from);
   if (value.empty()) return true;
-  if (key.size() + value.size() + 2 + info.size() > kQ3InfoChars) return false;
+  if (key.size() + value.size() + 2 + info.size() > kInfoChars) return false;
   std::string pair;
   pair.reserve(key.size() + value.size() + 2 + info.size());
   pair += '\\';
@@ -164,7 +164,7 @@ bool q3_info_set(std::string& info, std::string_view key, std::string_view value
   return true;
 }
 
-int32_t q3_number(std::string_view text) {
+int32_t packet_number(std::string_view text) {
   size_t at = 0;
   while (at < text.size() && (text[at] == ' ' || (text[at] >= '\t' && text[at] <= '\r'))) at++;
   bool negative = false;
@@ -175,4 +175,4 @@ int32_t q3_number(std::string_view text) {
   return int32_t(negative ? 0u - n : n);
 }
 
-}  // namespace shooters_edge::net
+}  // namespace ge::gen3

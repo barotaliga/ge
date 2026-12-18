@@ -10,8 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "gen3/oob.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::net {
 
@@ -41,7 +41,7 @@ int next_player(const Q3TvState& s, int from) {
 std::string system_info(const Q3TvFace& face, const std::string& theirs) {
   std::string out = "\\sv_serverid\\" + std::to_string(face.end.server_id) + "\\sv_pure\\0";
   for (const char* key : kCarried)
-    if (const std::string value = q3_info_value(theirs, key); !value.empty())
+    if (const std::string value = ge::gen3::packet_info_value(theirs, key); !value.empty())
       out += std::string("\\") + key + "\\" + value;
   return out;
 }
@@ -51,7 +51,7 @@ std::string string_for(const Q3TvFace& face, const Q3TvState& state, int index) 
   if (index == kQ3CsSystemInfo) return system_info(face, theirs);
   if (index != kQ3CsServerInfo) return theirs;
   std::string info = theirs;
-  q3_info_set(info, "sv_hostname", face.config.name);
+  ge::gen3::packet_info_set(info, "sv_hostname", face.config.name);
   return info;
 }
 
@@ -108,15 +108,15 @@ void take_events(Q3TvFace& face) {
       }
       case Q3ServerEvent::Kind::command: {
         std::vector<std::string> words;
-        q3_words(e.text, words);
-        if (words.size() >= 2 && q3_same_word(words[0], "follow")) {
+        ge::gen3::line_words(e.text, words);
+        if (words.size() >= 2 && ge::gen3::same_word(words[0], "follow")) {
           const int n = std::atoi(words[1].c_str());
           if (in_match(face.shown, n)) {
             v.follow = n;
             v.shown_ms = -1;
             face.switches++;
           }
-        } else if (words.size() >= 2 && q3_same_word(words[0], "say")) {
+        } else if (words.size() >= 2 && ge::gen3::same_word(words[0], "say")) {
           const std::string& name = face.end.slots[size_t(e.slot)].name;
           std::string line = "chat \"[TV] " + name + "^7:";
           for (size_t w = 1; w < words.size(); w++) line.append(" ").append(words[w]);
@@ -173,7 +173,8 @@ void q3_tv_face_start(Q3TvFace& face, const Q3TvFaceConfig& config, Q3Send send)
   q3_server_start(face.end, c, std::move(send));
   Q3TvFace* f = &face;
   face.end.admit = [f](int, const std::string& info) -> std::string {
-    if (f->config.password.empty() || q3_info_value(info, "password") == f->config.password)
+    if (f->config.password.empty() ||
+        ge::gen3::packet_info_value(info, "password") == f->config.password)
       return {};
     return "This TV asks for a password. Set it with password, then connect again.";
   };
@@ -185,7 +186,7 @@ void q3_tv_face_receive(Q3TvFace& face, const ge::net::Address& from,
 }
 
 void q3_tv_face_show(Q3TvFace& face, const Q3TvState& state) {
-  const std::string id = q3_info_value(state.strings[kQ3CsSystemInfo], "sv_serverid");
+  const std::string id = ge::gen3::packet_info_value(state.strings[kQ3CsSystemInfo], "sv_serverid");
   if (!face.have || id != face.source_id) {
     face.source_id = id;
     new_level(face, state);

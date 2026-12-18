@@ -7,8 +7,8 @@
 
 #include <utility>
 
+#include "gen3/oob.hpp"
 #include "server/record.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::net {
 
@@ -28,7 +28,7 @@ void close_block(Q3TvWire& w) {
 void begin(Q3TvWire& w, const Q3TvState& state, int64_t now_ms) {
   rp::StreamHeader h;
   h.game = "sesv";  // a server's broadcast, as the server core writes one
-  h.meta = {{"map", q3_info_value(state.strings[kQ3CsServerInfo], "mapname")},
+  h.meta = {{"map", ge::gen3::packet_info_value(state.strings[kQ3CsServerInfo], "mapname")},
             {"server", w.server},
             {"variant", "q3"}};
   h.tracks = {{gs::kRecordKeyframeTrack, rp::TrackKind::keyframe, rp::TrackCodec::zstd, "state"},

@@ -8,12 +8,12 @@
 #include <string>
 #include <string_view>
 
+#include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "net/packet.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q3/net/q3_browse.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -62,15 +62,15 @@ bool q3_read_status(const uint8_t* data, size_t size, gn::ServerInfo& out) {
     out.keys.emplace_back(info.substr(at, mid - at), info.substr(mid + 1, end - mid - 1));
     at = end + 1;
   }
-  out.name = q3_info_value(info, "sv_hostname");
-  out.map = q3_info_value(info, "mapname");
-  out.game = q3_info_value(info, "game");
+  out.name = ge::gen3::packet_info_value(info, "sv_hostname");
+  out.map = ge::gen3::packet_info_value(info, "mapname");
+  out.game = ge::gen3::packet_info_value(info, "game");
   // A mod names itself in `gamename` when its server does not say the folder.
-  if (out.game.empty()) out.game = q3_info_value(info, "gamename");
+  if (out.game.empty()) out.game = ge::gen3::packet_info_value(info, "gamename");
   if (out.game == "baseq3") out.game.clear();
-  out.mode = mode_of(ge::gen3::read_int(q3_info_value(info, "g_gametype")));
-  out.max_players = ge::gen3::read_int(q3_info_value(info, "sv_maxclients"));
-  out.locked = q3_info_value(info, "g_needpass") == "1";
+  out.mode = mode_of(ge::gen3::read_int(ge::gen3::packet_info_value(info, "g_gametype")));
+  out.max_players = ge::gen3::read_int(ge::gen3::packet_info_value(info, "sv_maxclients"));
+  out.locked = ge::gen3::packet_info_value(info, "g_needpass") == "1";
   for (Q3BrowsePlayer& p : players) {
     gn::ServerPlayer one;
     one.name = std::move(p.name);

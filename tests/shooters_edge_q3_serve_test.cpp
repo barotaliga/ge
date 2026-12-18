@@ -7,6 +7,7 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "gen3/oob.hpp"
 #include "net/address.hpp"
 #include "net/sim_network.hpp"
 #include "net/transport.hpp"
@@ -15,7 +16,6 @@
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/net/q3_sight.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 
 using namespace shooters_edge::net;
@@ -455,7 +455,7 @@ TEST(the_server_info_says_the_match_s_phase_as_it_moves) {
   CHECK(q3_serve_level(*serve, "hall", sv::q3_scenario_entities(),
                        sv::q3_brush_collide(*hall->tracer), &hall->map));
   const auto status = [&serve] {
-    return q3_info_value(serve->host.end.game.strings[kQ3CsServerInfo], "status");
+    return ge::gen3::packet_info_value(serve->host.end.game.strings[kQ3CsServerInfo], "status");
   };
   int64_t now_us = 0;
   const auto run = [&](int frames) {

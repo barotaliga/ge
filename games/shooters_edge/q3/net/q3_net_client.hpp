@@ -43,9 +43,9 @@
 #include <string_view>
 #include <vector>
 
+#include "gen3/channel.hpp"
 #include "net/address.hpp"
 #include "shooters_edge/q3/net/q3_net_server.hpp"
-#include "shooters_edge/q3/server/q3_channel.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
 
 namespace shooters_edge::net {
@@ -123,7 +123,7 @@ struct Q3ClientEnd {
   std::string offered;  // the word after the challenge's number ("": none came)
   int32_t step_ms = 0;  // when the handshake's step was last sent
   int tries = 0;
-  Q3Channel channel;
+  ge::gen3::Channel channel;
 
   Q3ServerStream stream;       // what the server sent
   int32_t server_id = 0;       // the level's id, off its system info

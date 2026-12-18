@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "console/cvar.hpp"
+#include "gen3/oob.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
@@ -24,7 +25,6 @@
 #include "shooters_edge/q3/client/q3_cgame_host.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/net/q3_serve_level.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "ui/raster.hpp"
 
 namespace {
@@ -165,7 +165,7 @@ void run(gl::Lab& lab) {
   }
   const net::Q3ServerStream& st = reader.stream;
   // The map the module traces through (the names over the crosshair, its own marks).
-  const std::string map_name = net::q3_info_value(st.game.strings[0], "mapname");
+  const std::string map_name = ge::gen3::packet_info_value(st.game.strings[0], "mapname");
   net::Q3ServeLevel level;
   std::vector<uint8_t> map_store;
   const std::span<const uint8_t> map_bytes =

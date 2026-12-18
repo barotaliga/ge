@@ -15,6 +15,7 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "gen3/oob.hpp"
 #include "net/sim_network.hpp"
 #include "replay/stream.hpp"
 #include "server/record.hpp"
@@ -31,7 +32,6 @@
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/net/q3_tv_relay.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "temp_dir.hpp"
 #include "tv/net_link.hpp"
 
@@ -197,7 +197,7 @@ TEST(a_servers_tv_port_is_relayed_to_a_stock_client_behind_both_delays_as_the_ma
   CHECK(relay.started && relay.shows > 100);
   CHECK(viewer.join->end.stage == Q3ClientStage::active);
   const std::vector<std::string>& strings = viewer.join->end.stream.game.strings;
-  CHECK(q3_info_value(strings[kQ3CsServerInfo], "mapname") == "hall");
+  CHECK(ge::gen3::packet_info_value(strings[kQ3CsServerInfo], "mapname") == "hall");
   CHECK_MSG(viewer.snapshots > 100, std::to_string(viewer.snapshots));
   // The server holds its TV back two seconds, the relay one more; a block is a second long.
   CHECK_MSG(least_behind >= 3000, std::to_string(least_behind));
@@ -238,7 +238,7 @@ TEST(a_finished_recording_is_played_round_and_round_and_another_games_bytes_are_
       if (text == q3_heartbeat_text()) {
         CHECK(from == face.local);
         if (beats++ == 0) {
-          const std::vector<uint8_t> ask = q3_oob_text("getinfo listed");
+          const std::vector<uint8_t> ask = ge::gen3::oob_text("getinfo listed");
           gn::transport_send(master, from, ask.data(), ask.size(), now_us);
         }
       } else {

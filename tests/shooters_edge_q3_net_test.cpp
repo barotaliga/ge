@@ -17,14 +17,14 @@
 #include <string>
 #include <vector>
 #include "check.hpp"
+#include "gen3/adaptive.hpp"
+#include "gen3/oob.hpp"
 #include "net/address.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/net/q3_net_client.hpp"
 #include "shooters_edge/q3/net/q3_net_server.hpp"
 #include "shooters_edge/q3/net/q3_trial.hpp"
-#include "shooters_edge/q3/server/q3_adaptive.hpp"
 #include "shooters_edge/q3/server/q3_client_message.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace {
 
@@ -221,8 +221,8 @@ struct Table {
 
   // The words of the server's last connectionless answer to nobody at the table.
   std::string last_stray() const {
-    cn::Q3OobPacket packet;
-    if (strays.empty() || !cn::q3_read_oob(strays.back().bytes, packet, false)) return "(none)";
+    ge::gen3::OobPacket packet;
+    if (strays.empty() || !ge::gen3::read_oob(strays.back().bytes, packet, false)) return "(none)";
     return packet.line + "|" + packet.rest;
   }
 };
@@ -276,8 +276,8 @@ TEST(a_client_gets_in_and_its_snapshots_are_the_servers) {
   CHECK(t.server.slots[0].snapshot_ms == 50);
   // The game heard it connect, begin, then move, in that order.
   CHECK(t.heard.size() > 3 && t.heard[0].kind == SK::connected && t.heard[1].kind == SK::began);
-  CHECK(cn::q3_info_value(t.heard[0].text, "name") == "Ann");
-  CHECK(!cn::q3_info_value(t.heard[0].text, "ip").empty());
+  CHECK(ge::gen3::packet_info_value(t.heard[0].text, "name") == "Ann");
+  CHECK(!ge::gen3::packet_info_value(t.heard[0].text, "ip").empty());
   CHECK(count(t.heard, SK::began) == 1 && count(t.heard, SK::move) > 150);
   // A snapshot each server frame: the first whole, the rest deltas, every one what was built.
   CHECK(t.server.slots[0].snapshots_whole == 1 && t.server.slots[0].snapshots_delta > 30);
@@ -398,7 +398,7 @@ TEST(the_original_programs_connect_packet_and_message_are_taken) {
   const gn::Address from = gn::ipv4(10, 0, 0, 7, 27961);
   // The server handed this address the challenge the packet answers.
   t.server.challenges[0] = {from, -1403256822, 0, false};
-  const std::vector<uint8_t> packet = cn::q3_oob_connect(kMeasuredInfo);
+  const std::vector<uint8_t> packet = ge::gen3::oob_connect(kMeasuredInfo);
   CHECK(std::memcmp(packet.data(),
                     "\xff\xff\xff\xff"
                     "connect ",
@@ -411,8 +411,8 @@ TEST(the_original_programs_connect_packet_and_message_are_taken) {
   CHECK(slot.state == cn::Q3SlotState::connected && slot.channel.qport == 48879);
   CHECK(slot.name == "UnnamedPlayer" && slot.rate == 25000 && slot.snapshot_ms == 50);
   CHECK(slot.challenge == -1403256822);
-  CHECK(cn::q3_info_value(slot.info, "cl_guid") == "0123456789ABCDEF0123456789ABCDEF");
-  CHECK(cn::q3_info_value(slot.info, "ip") == gn::to_string(from));
+  CHECK(ge::gen3::packet_info_value(slot.info, "cl_guid") == "0123456789ABCDEF0123456789ABCDEF");
+  CHECK(ge::gen3::packet_info_value(slot.info, "ip") == gn::to_string(from));
 
   // The client message of the client message's test, as the original program wrote it: put where
   // its numbers fit (the level's id, the message and the command it acknowledges, the command
@@ -429,12 +429,12 @@ TEST(the_original_programs_connect_packet_and_message_are_taken) {
   slot.command_sequence = 9;
   slot.commands[9] = "print \"hello\"";
   slot.client_command = 2;
-  cn::q3_mask_client_message(message, slot.challenge, slot.commands);
-  cn::Q3Channel channel;
+  ge::gen3::mask_client_message(message, slot.challenge, slot.commands);
+  ge::gen3::Channel channel;
   channel.client = true;
   channel.qport = 48879;
-  uint8_t datagram[cn::kQ3MaxPacket];
-  const size_t n = cn::q3_channel_transmit(channel, message, datagram);
+  uint8_t datagram[ge::gen3::kMaxPacket];
+  const size_t n = ge::gen3::channel_transmit(channel, message, datagram);
   cn::q3_server_receive(t.server, from, {datagram, n}, 200);
   t.hear();
   CHECK(slot.state == cn::Q3SlotState::active && slot.client_command == 3);
@@ -483,7 +483,7 @@ TEST(the_original_programs_datagrams_are_read_by_both_ends) {
   Table t;
   const gn::Address from = gn::ipv4(10, 0, 0, 7, 27961);
   t.server.challenges[0] = {from, -1403256822, 0, false};
-  cn::q3_server_receive(t.server, from, cn::q3_oob_connect(kMeasuredInfo), 100);
+  cn::q3_server_receive(t.server, from, ge::gen3::oob_connect(kMeasuredInfo), 100);
   cn::Q3ServerSlot& slot = t.server.slots[0];
   t.server.server_id = t.server.restarted_server_id = 1234567;
   t.server.game.checksum_feed = 0x51C0FFEE;

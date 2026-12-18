@@ -38,7 +38,7 @@
 #include <string>
 #include <string_view>
 
-#include "shooters_edge/q3/server/q3_bits.hpp"
+#include "gen3/bits.hpp"
 #include "shooters_edge/q3/server/q3_delta.hpp"
 
 namespace shooters_edge::net {
@@ -66,20 +66,20 @@ struct Q3ClientHead {
 };
 
 // WRITING, in the message's order; `q3_write_client_end` closes it.
-void q3_write_client_head(Q3BitWriter& w, const Q3ClientHead& head);
-void q3_write_client_command(Q3BitWriter& w, int32_t sequence, std::string_view text);
+void q3_write_client_head(ge::gen3::BitWriter& w, const Q3ClientHead& head);
+void q3_write_client_command(ge::gen3::BitWriter& w, int32_t sequence, std::string_view text);
 // `moves` oldest first (1 to kQ3MovesAMessage of them; nothing is written for none).
-void q3_write_client_moves(Q3BitWriter& w, bool delta, uint32_t key,
+void q3_write_client_moves(ge::gen3::BitWriter& w, bool delta, uint32_t key,
                            std::span<const Q3Command> moves);
-void q3_write_client_end(Q3BitWriter& w);
+void q3_write_client_end(ge::gen3::BitWriter& w);
 
 // READING, a server's side, step by step: what it does next depends on what each step read.
-void q3_read_client_head(Q3BitReader& r, Q3ClientHead& head);
+void q3_read_client_head(ge::gen3::BitReader& r, Q3ClientHead& head);
 // The next operation's byte, or -1 past the message's end.
-int q3_read_client_op(Q3BitReader& r);
-void q3_read_client_command(Q3BitReader& r, int32_t& sequence, std::string& text);
+int q3_read_client_op(ge::gen3::BitReader& r);
+void q3_read_client_command(ge::gen3::BitReader& r, int32_t& sequence, std::string& text);
 // The moves after a move byte into `moves` (room for kQ3MovesAMessage), oldest first. The count,
 // or 0 for a count the protocol does not allow (the message's rest is then not to be read).
-int q3_read_client_moves(Q3BitReader& r, uint32_t key, std::span<Q3Command> moves);
+int q3_read_client_moves(ge::gen3::BitReader& r, uint32_t key, std::span<Q3Command> moves);
 
 }  // namespace shooters_edge::net

@@ -75,7 +75,7 @@ std::string figure_key(const DemoState& s, size_t slot, std::string_view body,
   };
   split(body, ask.model, ask.skin);
   split(head, ask.head_model, ask.head_skin);
-  if (net::q3_number(stated(s, "g_gametype")) >= gc::kQ3GameTeam) {
+  if (ge::gen3::packet_number(stated(s, "g_gametype")) >= gc::kQ3GameTeam) {
     const bool blue = s.teams[slot] == "blue";
     ask.side = blue ? cc::Q3Side::blue : cc::Q3Side::red;
     ask.team = stated(s, blue ? "g_blueteam" : "g_redteam");
@@ -85,7 +85,7 @@ std::string figure_key(const DemoState& s, size_t slot, std::string_view body,
 
 void read_player(DemoState& s, size_t slot, const std::string& info) {
   s.names[slot] = info_get(info, "n");
-  const int team = net::q3_number(info_get(info, "t"));
+  const int team = ge::gen3::packet_number(info_get(info, "t"));
   s.teams[slot] = team_name(team);
   s.spectator[slot] = !info.empty() && team == gc::kQ3TeamSpectator;
   const std::string look = info_get(info, "model");
@@ -94,8 +94,8 @@ void read_player(DemoState& s, size_t slot, const std::string& info) {
   s.skins[slot] = slash == std::string::npos ? std::string() : look.substr(slash + 1);
   s.figure_keys[slot] =
       info.empty() ? std::string() : figure_key(s, slot, look, info_get(info, "hmodel"));
-  s.top[slot] = net::q3_number(info_get(info, "c1"));
-  s.bottom[slot] = net::q3_number(info_get(info, "c2"));
+  s.top[slot] = ge::gen3::packet_number(info_get(info, "c1"));
+  s.bottom[slot] = ge::gen3::packet_number(info_get(info, "c2"));
 }
 
 // `cg_forceModel`: every player worn as one figure, so no other figure need be read. In a team
@@ -109,8 +109,8 @@ void wear_figures(DemoState& s, Play& p) {
   const auto look_of = [&told](size_t slot, const char* key = "model") {
     return info_get(told[size_t(kQ3CsPlayers) + slot], key);
   };
-  const bool teams =
-      net::q3_number(info_get(told[size_t(net::kQ3CsServerInfo)], "g_gametype")) >= gc::kQ3GameTeam;
+  const bool teams = ge::gen3::packet_number(info_get(told[size_t(net::kQ3CsServerInfo)],
+                                                      "g_gametype")) >= gc::kQ3GameTeam;
   const size_t own = size_t(p.reader.stream.game.client);
   const std::string own_look = own < kSlots ? look_of(own) : std::string();
   const std::string own_head = own < kSlots ? look_of(own, "hmodel") : std::string();
@@ -207,8 +207,10 @@ void new_level(Demo& d, Play& p) {
 // The scores a server sends when asked: a count, the two teams' scores, then fourteen numbers a
 // player, the first three his slot, score and ping.
 void read_scores(DemoState& s, Play& p, const std::vector<std::string>& words) {
-  const int count = words.size() > 1 ? net::q3_number(words[1]) : 0;
-  const auto word = [&](size_t at) { return at < words.size() ? net::q3_number(words[at]) : 0; };
+  const int count = words.size() > 1 ? ge::gen3::packet_number(words[1]) : 0;
+  const auto word = [&](size_t at) {
+    return at < words.size() ? ge::gen3::packet_number(words[at]) : 0;
+  };
   p.team_scores[0] = word(2);
   p.team_scores[1] = word(3);
   p.scores.clear();
@@ -228,7 +230,7 @@ void read_scores(DemoState& s, Play& p, const std::vector<std::string>& words) {
 // mates it holds whole.
 void read_mates(Play& p, const std::vector<std::string>& words) {
   const auto number = [&words](size_t i) {
-    return i < words.size() ? int32_t(net::q3_number(words[i])) : 0;
+    return i < words.size() ? int32_t(ge::gen3::packet_number(words[i])) : 0;
   };
   const size_t told = size_t(std::clamp(number(1), 0, int32_t(kQ3TeamMatesMost)));
   p.mates.clear();
@@ -247,7 +249,7 @@ void restart(DemoState& s, Play& p) {
   p.effects.clear();
   p.announced = {};
   const net::Q3GameState& g = p.reader.stream.game;
-  if (net::q3_number(g.strings[size_t(kQ3CsWarmUp)]) != 0) return;
+  if (ge::gen3::packet_number(g.strings[size_t(kQ3CsWarmUp)]) != 0) return;
   ++p.fights;
   if (p.hosted) return;  // the mod's client game calls it itself
   DemoSound fight;
@@ -264,7 +266,7 @@ void restart(DemoState& s, Play& p) {
 int own_vote_side(const net::Q3GameState& g) {
   if (g.client < 0 || g.client >= 64) return -1;  // the players' strings
   const int team =
-      net::q3_number(info_get(g.strings[size_t(kQ3CsPlayers) + size_t(g.client)], "t"));
+      ge::gen3::packet_number(info_get(g.strings[size_t(kQ3CsPlayers) + size_t(g.client)], "t"));
   return team == gc::kQ3TeamRed ? 0 : team == gc::kQ3TeamBlue ? 1 : -1;
 }
 
@@ -277,7 +279,7 @@ bool vote_beeps(const net::Q3GameState& g, int index) {
   else if (const int side = own_vote_side(g); side >= 0)
     for (const int first : {kQ3CsTeamVoteTime, kQ3CsTeamVoteYes, kQ3CsTeamVoteNo})
       if (index == first + side) since = kQ3CsTeamVoteTime + side;
-  return since >= 0 && net::q3_number(g.strings[size_t(since)]) != 0;
+  return since >= 0 && ge::gen3::packet_number(g.strings[size_t(since)]) != 0;
 }
 
 // The words a server sends the client game, its own and the connection's (a long string's pieces
@@ -317,7 +319,7 @@ void take_command(Demo& d, Play& p, std::string text) {
     return;
   }
   std::vector<std::string> words;
-  net::q3_words(text, words);
+  ge::gen3::line_words(text, words);
   if (words.empty()) return;
   const std::string rest = words.size() > 1 ? words[1] : std::string();
   if (words[0] == "print")
@@ -384,8 +386,8 @@ void tell_death(DemoState& s, const Play& p, const gc::Q3PlayerState& me,
               "\n"});
   if (!by_player || killer != me.client || killer == victim) return;
   const std::vector<std::string>& told = p.reader.stream.game.strings;
-  const bool teams =
-      net::q3_number(info_get(told[size_t(net::kQ3CsServerInfo)], "g_gametype")) >= gc::kQ3GameTeam;
+  const bool teams = ge::gen3::packet_number(info_get(told[size_t(net::kQ3CsServerInfo)],
+                                                      "g_gametype")) >= gc::kQ3GameTeam;
   constexpr int kTied = 0x4000;  // the place's bit that says it is shared
   s.centre = q3_fragged_line(name, teams, me.persistant[gc::kQ3PersRank] & ~kTied,
                              (me.persistant[gc::kQ3PersRank] & kTied) != 0,

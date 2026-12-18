@@ -22,6 +22,7 @@
 #include <utility>
 #include <vector>
 
+#include "gen3/oob.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q3/client/q3_announcer.hpp"
@@ -39,7 +40,6 @@
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
 #include "shooters_edge/q3/defs/q3_view.hpp"
 #include "shooters_edge/q3/hud/q3_hud_feed.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 namespace shooters_edge::client {

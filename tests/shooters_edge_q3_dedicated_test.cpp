@@ -11,6 +11,7 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "gen3/oob.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/net_module.hpp"
@@ -19,7 +20,6 @@
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
@@ -110,7 +110,7 @@ struct Table {
   bool type(const std::string& line) { return q3_dedicated_game().console(server.state, line); }
   Q3Serve& serve() { return q3_dedicated_serve(server.state); }
   std::string told_map() {
-    return q3_info_value(join->end.stream.game.strings[kQ3CsServerInfo], "mapname");
+    return ge::gen3::packet_info_value(join->end.stream.game.strings[kQ3CsServerInfo], "mapname");
   }
 };
 
@@ -138,7 +138,8 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   t.run(3);
   CHECK(t.join->end.stage == Q3ClientStage::active);
   CHECK(t.told_map() == "hall");
-  CHECK(q3_info_value(t.join->end.stream.game.strings[kQ3CsServerInfo], "sv_hostname") == "Tested");
+  CHECK(ge::gen3::packet_info_value(t.join->end.stream.game.strings[kQ3CsServerInfo],
+                                    "sv_hostname") == "Tested");
   CHECK(game.seated(t.server.state) == 1);
   CHECK_MSG(t.printed.find("Serving the map hall.") != std::string::npos, t.printed);
 
@@ -154,7 +155,8 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
             t.printed);
   CHECK(t.serve().game->set.frag_limit == 7 && t.serve().game->set.speed == 400);
   CHECK(t.serve().game->set.game_type == 0);
-  CHECK(q3_info_value(t.join->end.stream.game.strings[kQ3CsServerInfo], "fraglimit") == "7");
+  CHECK(ge::gen3::packet_info_value(t.join->end.stream.game.strings[kQ3CsServerInfo],
+                                    "fraglimit") == "7");
 
   // The status: the map, and him by name.
   CHECK(t.type("status"));
@@ -210,11 +212,11 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   CHECK(t.serve().host.end.config.max_ping == 250 && !t.serve().host.end.config.flood_protect);
   // A browser, and the level's own server info, are told them.
   const std::string& told = t.join->end.stream.game.strings[kQ3CsServerInfo];
-  CHECK_MSG(
-      q3_info_value(told, "sv_maxPing") == "250" && q3_info_value(told, "sv_floodProtect") == "0",
-      told);
-  CHECK(q3_info_value(told, "sv_privateClients") == "0" &&
-        q3_info_value(told, "sv_maxRate") == "0");
+  CHECK_MSG(ge::gen3::packet_info_value(told, "sv_maxPing") == "250" &&
+                ge::gen3::packet_info_value(told, "sv_floodProtect") == "0",
+            told);
+  CHECK(ge::gen3::packet_info_value(told, "sv_privateClients") == "0" &&
+        ge::gen3::packet_info_value(told, "sv_maxRate") == "0");
   CHECK(t.type("sv_timeout 200") && t.type("sv_maxping 0") && t.type("sv_floodprotect 1"));
 
   // What the level tells every client, and what one player told the server, a key a line.
@@ -239,8 +241,8 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
             t.printed);
   {
     const std::string& now = t.join->end.stream.game.strings[kQ3CsServerInfo];
-    CHECK_MSG(q3_info_value(now, "sv_keywords") == "duellate", now);
-    CHECK(q3_info_value(now, "version").find("ShootersEdge") == 0);
+    CHECK_MSG(ge::gen3::packet_info_value(now, "sv_keywords") == "duellate", now);
+    CHECK(ge::gen3::packet_info_value(now, "version").find("ShootersEdge") == 0);
   }
   // The channel watched on the console.
   t.printed.clear();
@@ -385,7 +387,7 @@ TEST(a_mod_folder_is_served_over_the_base_game_and_told_to_clients_and_browsers)
   t.run(3);
   CHECK(t.join->end.stage == Q3ClientStage::active && t.told_map() == "pit");
   const std::string& system = t.join->end.stream.game.strings[kQ3CsSystemInfo];
-  CHECK_MSG(q3_info_value(system, "fs_game") == "arena", system);
+  CHECK_MSG(ge::gen3::packet_info_value(system, "fs_game") == "arena", system);
   CHECK(q3_server_browse_facts(t.serve().host.end).game_folder == "arena");
   CHECK(t.type("map hall"));  // the base game's maps are under it still
   t.run(4);
@@ -399,7 +401,8 @@ TEST(a_mod_folder_is_served_over_the_base_game_and_told_to_clients_and_browsers)
   c.mod = "";
   Table plain;
   if (!plain.open(c)) return;
-  CHECK(q3_info_value(plain.serve().host.end.game.strings[kQ3CsSystemInfo], "fs_game").empty());
+  CHECK(ge::gen3::packet_info_value(plain.serve().host.end.game.strings[kQ3CsSystemInfo], "fs_game")
+            .empty());
   gs::server_close(plain.server);
   ge::test::clear_dir(root);
 }
@@ -452,7 +455,8 @@ TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off)
   CHECK(t.type("devmap hall"));
   t.run(3);
   CHECK(t.told_map() == "hall" && t.serve().game->set.cheats);
-  CHECK(q3_info_value(t.join->end.stream.game.strings[kQ3CsSystemInfo], "sv_cheats") == "1");
+  CHECK(ge::gen3::packet_info_value(t.join->end.stream.game.strings[kQ3CsSystemInfo],
+                                    "sv_cheats") == "1");
   CHECK(t.type("map yard"));
   t.run(3);
   CHECK(t.told_map() == "yard" && !t.serve().game->set.cheats);
@@ -481,7 +485,8 @@ TEST(settings_after_the_map_s_name_hold_from_its_start) {
   CHECK_MSG(t.printed.find("Gametype changed", before) != std::string::npos, t.printed);
   CHECK(t.serve().map_name == "hall");
   CHECK_MSG(t.serve().game->set.game_type == 3, std::to_string(t.serve().game->set.game_type));
-  CHECK(q3_info_value(t.serve().host.end.game.strings[kQ3CsServerInfo], "fraglimit") == "7");
+  CHECK(ge::gen3::packet_info_value(t.serve().host.end.game.strings[kQ3CsServerInfo],
+                                    "fraglimit") == "7");
   gs::server_close(t.server);
   ge::test::clear_dir(root);
 }
@@ -507,7 +512,8 @@ TEST(the_single_player_words_serve_the_ladders_game_and_a_plain_map_leaves_it) {
     CHECK_MSG(t.serve().map_name == "hall", word);
     CHECK_MSG(set.game_type == ge::classic::kQ3GameSinglePlayer && !set.cheats, word);
     CHECK_MSG(!set.do_warmup, word);
-    CHECK(q3_info_value(t.serve().host.end.game.strings[kQ3CsServerInfo], "g_gametype") == "2");
+    CHECK(ge::gen3::packet_info_value(t.serve().host.end.game.strings[kQ3CsServerInfo],
+                                      "g_gametype") == "2");
     CHECK(t.type("map yard"));  // back to free for all
     t.run(3);
     CHECK_MSG(t.serve().game->set.game_type == 0, word);
@@ -541,7 +547,7 @@ TEST(a_server_nobody_named_is_noname_and_its_seats_change_while_it_runs) {
   t.run(3);
   CHECK(t.join->end.stage == Q3ClientStage::active);
   const auto told = [&](const char* key) {
-    return q3_info_value(t.join->end.stream.game.strings[kQ3CsServerInfo], key);
+    return ge::gen3::packet_info_value(t.join->end.stream.game.strings[kQ3CsServerInfo], key);
   };
   CHECK_MSG(told("sv_hostname") == "noname", told("sv_hostname"));
   CHECK(told("sv_maxclients") == "4");
@@ -600,7 +606,8 @@ TEST(only_bots_on_the_server_rest_the_match_until_a_player_connects) {
   CHECK(q3_dedicated_game().seated(t.server.state) == 2);
   // The game speed is told in the system info, and again when it moves.
   const auto told_speed = [&t] {
-    return q3_info_value(t.join->end.stream.game.strings[kQ3CsSystemInfo], "timescale");
+    return ge::gen3::packet_info_value(t.join->end.stream.game.strings[kQ3CsSystemInfo],
+                                       "timescale");
   };
   CHECK_MSG(told_speed() == "1", told_speed());
   q3_dedicated_game().speed(t.server.state, ge::loop::GameSpeed{.timescale = 0.5});
@@ -635,7 +642,7 @@ TEST(a_remote_console_line_runs_on_the_dedicated_server_and_its_words_come_back)
   gn::open_sim_transport(admin, t.net, gn::sim_address(2, 30000));
   std::vector<std::string> answers;
   const auto ask = [&](std::string_view text) {
-    const std::vector<uint8_t> packet = q3_oob_text(text);
+    const std::vector<uint8_t> packet = ge::gen3::oob_text(text);
     gn::transport_send(admin, gn::sim_address(0, kPortQ3), packet.data(), packet.size(),
                        t.server.now_us);
     t.stall(0.6);
@@ -986,8 +993,8 @@ TEST(the_match_log_is_kept_as_a_file_and_fixed_steps_are_told) {
   CHECK(first.find("ClientBegin: 0") != std::string::npos);
   CHECK(first.find("  0:0") == 0 || first.find("\n  0:0") != std::string::npos);  // the clock
   const std::string system = t.join->end.stream.game.strings[kQ3CsSystemInfo];
-  CHECK_MSG(q3_info_value(system, "pmove_fixed") == "1", system);
-  CHECK(q3_info_value(system, "pmove_msec") == "12");
+  CHECK_MSG(ge::gen3::packet_info_value(system, "pmove_fixed") == "1", system);
+  CHECK(ge::gen3::packet_info_value(system, "pmove_msec") == "12");
   // Another name: the lines from here on go there, the first file as it was.
   CHECK(t.type("g_log other.log"));
   CHECK(t.type("map yard"));

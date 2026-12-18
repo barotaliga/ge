@@ -74,10 +74,10 @@ TEST(every_message_is_written_again_to_its_own_bytes) {
   cl::Q3DemoReader d;
   d.file = file;
   std::string error;
-  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
   int same = 0, all = 0;
   for (size_t at = 0; cl::q3_demo_next(d, error) == cl::Q3DemoRead::message; at = d.at, all++) {
-    cn::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     CHECK(cn::q3_rewrite_server_message(d.stream, d.news, w));
     CHECK(d.news.unchanged_sends == 0);
     if (w.size() == d.message_bytes &&
@@ -134,8 +134,8 @@ TEST(what_opens_as_a_recording) {
   std::vector<uint8_t> text(256, 'a');
   CHECK(!cl::is_q3_demo(text));
   // A first block that holds a snapshot and no game state is not one.
-  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
-  cn::Q3BitWriter w{buffer};
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
+  ge::gen3::BitWriter w{buffer};
   w.write_long(0);
   w.write_byte(cn::kQ3SvcNop);
   w.write_byte(cn::kQ3SvcEnd);

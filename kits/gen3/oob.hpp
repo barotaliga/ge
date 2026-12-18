@@ -31,9 +31,9 @@
 // ge:summary packet's packed info, info string keys
 // ge:keywords q3 oob out-of-band connectionless getchallenge challengeresponse connect
 // ge:keywords connectresponse print disconnect handshake qport challenge info-string userinfo
-// ge:keywords q3_oob_text q3_oob_connect q3_read_oob q3_info_value q3_info_set tokenize q3_words
-// ge:skill net shooter
-// ge:test tests/shooters_edge_q3_oob_test.cpp
+// ge:keywords oob_text oob_connect read_oob packet_info_value packet_info_set tokenize line_words
+// ge:skill gen3 net
+// ge:test tests/gen3_oob_test.cpp
 #pragma once
 
 #include <cstdint>
@@ -42,17 +42,17 @@
 #include <string_view>
 #include <vector>
 
-namespace shooters_edge::net {
+namespace ge::gen3 {
 
-constexpr size_t kQ3InfoChars = 1024;  // an info string's room, its end in
-constexpr size_t kQ3OobWords = 1024;   // the most words a line is cut into
+constexpr size_t kInfoChars = 1024;  // an info string's room, its end in
+constexpr size_t kOobWords = 1024;   // the most words a line is cut into
 
 // A packet of `text` as it is: the marker and the text's bytes.
-std::vector<uint8_t> q3_oob_text(std::string_view text);
+std::vector<uint8_t> oob_text(std::string_view text);
 // A client's connect packet for `info` (§ CONNECT).
-std::vector<uint8_t> q3_oob_connect(std::string_view info);
+std::vector<uint8_t> oob_connect(std::string_view info);
 
-struct Q3OobPacket {
+struct OobPacket {
   std::string line;                // the text up to its first newline
   std::vector<std::string> words;  // the line's words; [0] is the command
   std::string rest;                // what follows the newline
@@ -64,25 +64,25 @@ struct Q3OobPacket {
 
 // One connectionless datagram read; false when it does not start with the marker. `by_server`:
 // the reader is a server's (§ CONNECT).
-bool q3_read_oob(std::span<const uint8_t> datagram, Q3OobPacket& out, bool by_server = true);
+bool read_oob(std::span<const uint8_t> datagram, OobPacket& out, bool by_server = true);
 
-// A line cut into words (§ READING), added to `words` up to kQ3OobWords of them: a
+// A line cut into words (§ READING), added to `words` up to kOobWords of them: a
 // connectionless packet's line, and a command a client or a server sends in band.
-void q3_words(std::string_view line, std::vector<std::string>& words);
+void line_words(std::string_view line, std::vector<std::string>& words);
 
 // True when `a` and `b` are the same letters, case set aside (how a command word is matched).
-bool q3_same_word(std::string_view a, std::string_view b);
+bool same_word(std::string_view a, std::string_view b);
 
 // `key`'s value in an info string, or nothing.
-std::string q3_info_value(std::string_view info, std::string_view key);
+std::string packet_info_value(std::string_view info, std::string_view key);
 // `key` set to `value`: the pair goes to the FRONT, the key's old pair (found by its exact case)
 // taken out first; an empty value only takes it out. False, the info unchanged, when the key or
 // the value holds `\`, `;` or `"`; false with the old pair gone when the result would pass
-// kQ3InfoChars.
-bool q3_info_set(std::string& info, std::string_view key, std::string_view value);
+// kInfoChars.
+bool packet_info_set(std::string& info, std::string_view key, std::string_view value);
 
 // A whole number at the start of `text` as a C library reads one (blanks, a sign, digits; 0 for
 // none), held to 32 bits.
-int32_t q3_number(std::string_view text);
+int32_t packet_number(std::string_view text);
 
-}  // namespace shooters_edge::net
+}  // namespace ge::gen3

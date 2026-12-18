@@ -5,22 +5,22 @@
 // sorted; then it moves into the next block or starts one, and its parent is counted in turn.
 // The order of every step is the protocol: two ends that differ in one trade disagree on every
 // path after it. It is held by packed bytes the original program wrote
-// (tests/shooters_edge_q3_adaptive_test.cpp).
+// (tests/gen3_adaptive_test.cpp).
 //
 // The counting procedure follows the adaptive coder of Quake III Arena's source release step for
 // step: Copyright (C) 1999-2005 Id Software, Inc., GPL-2.0-or-later.
 //
 // ge:summary Quake III Arena's adaptive byte packing: the tree, its counting, pack and unpack
 // ge:keywords q3 adaptive huffman tree block leader count trade pack unpack connect
-// ge:skill net shooter
-// ge:test tests/shooters_edge_q3_adaptive_test.cpp
-#include "shooters_edge/q3/server/q3_adaptive.hpp"
+// ge:skill gen3 net
+// ge:test tests/gen3_adaptive_test.cpp
+#include "gen3/adaptive.hpp"
 
 #include <algorithm>
 #include <array>
 #include <utility>
 
-namespace shooters_edge::net {
+namespace ge::gen3 {
 
 namespace {
 
@@ -184,9 +184,9 @@ void put_path(Tree& t, int16_t n, BitsOut& w) {
 
 }  // namespace
 
-std::vector<uint8_t> q3_adaptive_pack(std::span<const uint8_t> plain) {
+std::vector<uint8_t> adaptive_pack(std::span<const uint8_t> plain) {
   std::vector<uint8_t> out;
-  if (plain.empty() || plain.size() > kQ3AdaptiveMost) return out;
+  if (plain.empty() || plain.size() > kAdaptiveMost) return out;
   out.reserve(plain.size() + 3);
   out.push_back(uint8_t(plain.size() >> 8));
   out.push_back(uint8_t(plain.size()));
@@ -205,7 +205,7 @@ std::vector<uint8_t> q3_adaptive_pack(std::span<const uint8_t> plain) {
   return out;
 }
 
-std::vector<uint8_t> q3_adaptive_unpack(std::span<const uint8_t> packed, size_t room, bool& cut) {
+std::vector<uint8_t> adaptive_unpack(std::span<const uint8_t> packed, size_t room, bool& cut) {
   cut = packed.size() < 2;
   if (cut) return {};
   std::vector<uint8_t> out(std::min(size_t(packed[0]) * 256 + packed[1], room), 0);
@@ -231,4 +231,4 @@ std::vector<uint8_t> q3_adaptive_unpack(std::span<const uint8_t> packed, size_t 
   return out;
 }
 
-}  // namespace shooters_edge::net
+}  // namespace ge::gen3

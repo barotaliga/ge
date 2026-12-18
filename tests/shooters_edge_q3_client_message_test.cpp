@@ -61,8 +61,8 @@ TEST(the_key_hashes_a_commands_first_characters) {
 }
 
 TEST(a_message_is_the_original_programs_bytes) {
-  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
-  cn::Q3BitWriter w{buffer};
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
+  ge::gen3::BitWriter w{buffer};
   cn::q3_write_client_head(w, {1234567, 88, 9});
   cn::q3_write_client_command(w, 3, "say hello");
   const std::vector<cn::Q3Command> moves = measured_moves();
@@ -73,7 +73,7 @@ TEST(a_message_is_the_original_programs_bytes) {
 }
 
 TEST(a_message_reads_back_step_by_step) {
-  cn::Q3BitReader r{kMeasured};
+  ge::gen3::BitReader r{kMeasured};
   cn::Q3ClientHead head;
   cn::q3_read_client_head(r, head);
   CHECK(head.server_id == 1234567 && head.message_acknowledged == 88);
@@ -101,7 +101,7 @@ TEST(a_message_reads_back_step_by_step) {
 }
 
 TEST(another_key_reads_other_moves) {
-  cn::Q3BitReader r{kMeasured};
+  ge::gen3::BitReader r{kMeasured};
   cn::Q3ClientHead head;
   cn::q3_read_client_head(r, head);
   int32_t sequence = 0;
@@ -118,25 +118,25 @@ TEST(another_key_reads_other_moves) {
 }
 
 TEST(counts_the_protocol_does_not_allow_are_refused) {
-  std::vector<uint8_t> buffer(cn::kQ3MaxMessage);
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
   cn::Q3Command got[cn::kQ3MovesAMessage];
   for (const int count : {0, 33, 255}) {
-    cn::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     w.write_byte(count);
     w.write_long(0);
-    cn::Q3BitReader r{std::span<const uint8_t>(buffer.data(), w.size())};
+    ge::gen3::BitReader r{std::span<const uint8_t>(buffer.data(), w.size())};
     CHECK(cn::q3_read_client_moves(r, 7, got) == 0);
   }
   // Nothing is written for no moves; more than a message carries keeps the newest.
-  cn::Q3BitWriter none{buffer};
+  ge::gen3::BitWriter none{buffer};
   cn::q3_write_client_moves(none, true, 7, {});
   CHECK(none.bit == 0);
   std::vector<cn::Q3Command> many(40);
   for (size_t i = 0; i < many.size(); i++) many[i].server_time = int32_t(1000 + 8 * i);
-  cn::Q3BitWriter w{buffer};
+  ge::gen3::BitWriter w{buffer};
   cn::q3_write_client_moves(w, false, 7, many);
   cn::q3_write_client_end(w);
-  cn::Q3BitReader r{std::span<const uint8_t>(buffer.data(), w.size())};
+  ge::gen3::BitReader r{std::span<const uint8_t>(buffer.data(), w.size())};
   CHECK(cn::q3_read_client_op(r) == cn::kQ3ClcMoveNoDelta);
   CHECK(cn::q3_read_client_moves(r, 7, got) == 32);
   CHECK(got[0].server_time == 1000 + 8 * 8 && got[31].server_time == 1000 + 8 * 39);
@@ -145,7 +145,7 @@ TEST(counts_the_protocol_does_not_allow_are_refused) {
 
 TEST(a_message_cut_short_ends) {
   const std::span<const uint8_t> cut(kMeasured.data(), 6);
-  cn::Q3BitReader r{cut};
+  ge::gen3::BitReader r{cut};
   cn::Q3ClientHead head;
   cn::q3_read_client_head(r, head);
   CHECK(head.server_id == 1234567 && head.command_acknowledged == -1 && r.run_out());

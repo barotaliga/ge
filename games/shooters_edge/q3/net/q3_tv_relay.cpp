@@ -8,11 +8,11 @@
 #include <algorithm>
 #include <utility>
 
+#include "gen3/oob.hpp"
 #include "replay/stream.hpp"
 #include "server/record.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/net/q3_demo_convert.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::net {
 
@@ -326,7 +326,7 @@ namespace {
 void beat(Q3TvRelay& relay, int64_t now_us, bool force) {
   if (relay.config.masters.empty() || relay.face_port == nullptr) return;
   relay.beats.masters = relay.config.masters;
-  const std::vector<uint8_t> packet = q3_oob_text(q3_heartbeat_text());
+  const std::vector<uint8_t> packet = ge::gen3::oob_text(q3_heartbeat_text());
   for (const gn::Address& to :
        q3_beats_due(relay.beats, now_us / 1000, q3_tv_face_viewers(relay.face),
                     relay.config.face.max_viewers, force))
@@ -381,7 +381,8 @@ void q3_tv_relay_close(Q3TvRelay& relay, int64_t now_us) {
 }
 
 std::string q3_tv_relay_status(const Q3TvRelay& relay) {
-  const std::string map = q3_info_value(relay.state.strings[kQ3CsServerInfo], "mapname");
+  const std::string map =
+      ge::gen3::packet_info_value(relay.state.strings[kQ3CsServerInfo], "mapname");
   std::string out =
       relay.file.empty()
           ? (relay.watch != nullptr ? "a spectator on " : "watching ") + gn::to_string(relay.server)

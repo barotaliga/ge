@@ -37,6 +37,7 @@
 #include <vector>
 
 #include "core/num_text.hpp"
+#include "gen3/oob.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/address.hpp"
@@ -44,7 +45,6 @@
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/net/q3_net_client.hpp"
 #include "shooters_edge/q3/net/q3_net_server.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace {
 
@@ -157,7 +157,7 @@ void join(gl::Lab& lab, const std::string& server) {
   double fetch_asked_at = 0, fetched_at = -1;
   std::vector<uint8_t> fetched_bytes;
   std::string unfetched;
-  uint8_t buffer[sn::kQ3MaxPacket + 64];
+  uint8_t buffer[ge::gen3::kMaxPacket + 64];
   int64_t now_us = 0;
   while (now_us < int64_t(seconds * 1e6) && dropped.empty()) {
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -276,9 +276,9 @@ void join(gl::Lab& lab, const std::string& server) {
                 std::streamsize(fetched_bytes.size()));
     }
   }
-  facts.rows.push_back({"level", sn::q3_info_value(g.strings[sn::kQ3CsServerInfo], "mapname") +
-                                     ", id " + std::to_string(c.server_id) + ", our number " +
-                                     std::to_string(g.client)});
+  facts.rows.push_back(
+      {"level", ge::gen3::packet_info_value(g.strings[sn::kQ3CsServerInfo], "mapname") + ", id " +
+                    std::to_string(c.server_id) + ", our number " + std::to_string(g.client)});
   facts.rows.push_back({"config strings / baselines / game states",
                         std::to_string(strings) + " / " + std::to_string(baselines) + " / " +
                             std::to_string(c.game_states)});
@@ -421,10 +421,11 @@ void serve(gl::Lab& lab, int port) {
   const int32_t server_id = 4242;
   server.game = demo.stream.game;
   std::string& system = server.game.strings[sn::kQ3CsSystemInfo];
-  sn::q3_info_set(system, "sv_serverid", std::to_string(server_id));
-  sn::q3_info_set(system, "sv_pure", "0");
+  ge::gen3::packet_info_set(system, "sv_serverid", std::to_string(server_id));
+  ge::gen3::packet_info_set(system, "sv_pure", "0");
   sn::q3_server_level(server, server_id);
-  const std::string map = sn::q3_info_value(server.game.strings[sn::kQ3CsServerInfo], "mapname");
+  const std::string map =
+      ge::gen3::packet_info_value(server.game.strings[sn::kQ3CsServerInfo], "mapname");
 
   // What goes out: the recording's newest snapshot at the playback's clock.
   sn::Q3PlayerState player = demo.stream.newest.player;
@@ -458,7 +459,7 @@ void serve(gl::Lab& lab, int port) {
   int32_t print_at_ms = 0, prints = 0, recorded_commands = 0, snapshots_played = 1;
   bool ended = false, anyone = false, over = false;
   int64_t empty_since_us = -1;
-  uint8_t buffer[sn::kQ3MaxPacket + 64];
+  uint8_t buffer[ge::gen3::kMaxPacket + 64];
   while (now_us < int64_t(seconds * 1e6) && !over) {
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
     now_us = micros_since(start);
@@ -473,7 +474,7 @@ void serve(gl::Lab& lab, int port) {
       switch (e.kind) {
         case sn::Q3ServerEvent::Kind::connected:
           who = Seen{};
-          who.name = sn::q3_info_value(e.text, "name");
+          who.name = ge::gen3::packet_info_value(e.text, "name");
           who.connected_s = now_s;
           anyone = true;
           break;
@@ -493,7 +494,7 @@ void serve(gl::Lab& lab, int port) {
           who.why = e.text;
           break;
         case sn::Q3ServerEvent::Kind::info_changed:
-          who.name = sn::q3_info_value(e.text, "name");
+          who.name = ge::gen3::packet_info_value(e.text, "name");
           break;
       }
     }
@@ -516,13 +517,13 @@ void serve(gl::Lab& lab, int port) {
         // What the recording's server said to its client is said to ours: a config string's
         // change is kept for the game state too; its own goodbye is not ours to say.
         std::vector<std::string> words;
-        sn::q3_words(text, words);
+        ge::gen3::line_words(text, words);
         if (words.empty() || words[0] == "disconnect") continue;
         recorded_commands++;
-        if (words[0] == "cs" && words.size() >= 3 && sn::q3_number(words[1]) > 1) {
+        if (words[0] == "cs" && words.size() >= 3 && ge::gen3::packet_number(words[1]) > 1) {
           std::string value = words[2];
           for (size_t i = 3; i < words.size(); i++) value += " " + words[i];
-          sn::q3_server_set_string(server, sn::q3_number(words[1]), value);
+          sn::q3_server_set_string(server, ge::gen3::packet_number(words[1]), value);
         } else {
           sn::q3_server_command(server, -1, text);
         }

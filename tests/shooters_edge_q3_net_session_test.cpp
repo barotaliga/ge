@@ -16,14 +16,14 @@
 #include <string>
 #include <vector>
 #include "check.hpp"
+#include "gen3/adaptive.hpp"
+#include "gen3/oob.hpp"
 #include "net/address.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/net/q3_net_client.hpp"
 #include "shooters_edge/q3/net/q3_net_server.hpp"
 #include "shooters_edge/q3/net/q3_trial.hpp"
-#include "shooters_edge/q3/server/q3_adaptive.hpp"
 #include "shooters_edge/q3/server/q3_client_message.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace {
 
@@ -218,8 +218,8 @@ struct Table {
 
   // The words of the server's last connectionless answer to nobody at the table.
   std::string last_stray() const {
-    cn::Q3OobPacket packet;
-    if (strays.empty() || !cn::q3_read_oob(strays.back().bytes, packet, false)) return "(none)";
+    ge::gen3::OobPacket packet;
+    if (strays.empty() || !ge::gen3::read_oob(strays.back().bytes, packet, false)) return "(none)";
     return packet.line + "|" + packet.rest;
   }
 };
@@ -251,7 +251,7 @@ std::vector<std::string> commands_heard(const Seat& seat, std::string_view prefi
   return out;
 }
 
-bool in_band(const Mail& mail) { return !cn::q3_is_out_of_band(mail.bytes); }
+bool in_band(const Mail& mail) { return !ge::gen3::is_out_of_band(mail.bytes); }
 
 using SK = cn::Q3ServerEvent::Kind;
 
@@ -445,7 +445,7 @@ TEST(a_strangers_word_is_not_taken) {
   CHECK(t.server.slots[0].state == cn::Q3SlotState::active);
 
   // A `disconnect` to the client from elsewhere, or from the server while it still talks.
-  const std::vector<uint8_t> bye = cn::q3_oob_text("disconnect");
+  const std::vector<uint8_t> bye = ge::gen3::oob_text("disconnect");
   cn::q3_client_receive(ann.end, stranger, bye, t.now);
   cn::q3_client_receive(ann.end, t.server_address, bye, t.now);
   CHECK(ann.end.stage == cn::Q3ClientStage::active);
@@ -473,12 +473,13 @@ TEST(packets_out_of_turn_are_named_on_the_console_and_ignored) {
     return false;
   };
   const gn::Address stranger = gn::ipv4(10, 9, 9, 9, 27960);
-  const std::vector<uint8_t> answer = cn::q3_oob_text("connectResponse");
+  const std::vector<uint8_t> answer = ge::gen3::oob_text("connectResponse");
   cn::q3_client_receive(ann.end, stranger, answer, t.now);
   CHECK(heard("A connect answer came from 10.9.9.9:27960"));
   cn::q3_client_receive(ann.end, t.server_address, answer, t.now);
   CHECK(heard("A second connect answer came"));
-  cn::q3_client_receive(ann.end, t.server_address, cn::q3_oob_text("challengeResponse 7"), t.now);
+  cn::q3_client_receive(ann.end, t.server_address, ge::gen3::oob_text("challengeResponse 7"),
+                        t.now);
   CHECK(heard("A challenge nobody asked for"));
   const uint8_t runt[] = {1, 0, 0};
   cn::q3_client_receive(ann.end, t.server_address, runt, t.now);

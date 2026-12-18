@@ -13,11 +13,11 @@
 #include <memory>
 
 #include "core/libm/libm.hpp"
+#include "gen3/oob.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "shooters_edge/q3/net/q3_net_client.hpp"
 #include "shooters_edge/q3/net/q3_net_server.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 
 namespace shooters_edge::net {
 
@@ -127,7 +127,7 @@ void write_level(Q3ServerEnd& server, const World& world, int32_t server_id) {
 // A numbered command's number, or -1 when `text` is not one of `prefix`'s.
 int32_t numbered(std::string_view text, std::string_view prefix) {
   if (text.substr(0, prefix.size()) != prefix) return -1;
-  return q3_number(text.substr(prefix.size()));
+  return ge::gen3::packet_number(text.substr(prefix.size()));
 }
 
 struct Peer {
@@ -292,7 +292,7 @@ Q3TrialReport run_q3_trial(const Q3TrialOptions& options) {
         case Q3ServerEvent::Kind::connected:
           slots[size_t(e.slot)] = {};
           q3_server_set_string(server, kPlayerStrings + e.slot,
-                               "n\\" + q3_info_value(e.text, "name") + "\\t\\0");
+                               "n\\" + ge::gen3::packet_info_value(e.text, "name") + "\\t\\0");
           break;
         case Q3ServerEvent::Kind::began:
           world.spawn(e.slot);

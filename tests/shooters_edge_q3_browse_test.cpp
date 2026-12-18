@@ -10,6 +10,7 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "gen3/oob.hpp"
 #include "net/server_list.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
@@ -19,7 +20,6 @@
 #include "shooters_edge/q3/net/q3_list.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "temp_dir.hpp"
 
 using namespace shooters_edge::net;
@@ -47,7 +47,8 @@ TEST(an_info_answer_is_short_and_carries_the_askers_word_back) {
         "\\clients\\2\\sv_maxclients\\8\\gametype\\0\\pure\\0");
   std::string info;
   CHECK(q3_read_info_answer(text, info));
-  CHECK(q3_info_value(info, "challenge") == "xyz" && q3_info_value(info, "clients") == "2");
+  CHECK(ge::gen3::packet_info_value(info, "challenge") == "xyz" &&
+        ge::gen3::packet_info_value(info, "clients") == "2");
   // A word an info string cannot carry is left out, never written into it.
   const std::string bad = q3_info_answer(facts(), "a\\pure\\1");
   CHECK(bad.find("challenge") == std::string::npos);
@@ -68,8 +69,9 @@ TEST(a_status_answer_is_the_server_info_and_a_line_a_client) {
   std::string info;
   std::vector<Q3BrowsePlayer> players;
   CHECK(q3_read_status_answer(text, info, players));
-  CHECK(q3_info_value(info, "challenge") == "77" && q3_info_value(info, "fraglimit") == "20");
-  CHECK(q3_info_value(info, "sv_hostname") == "Arena Night");
+  CHECK(ge::gen3::packet_info_value(info, "challenge") == "77" &&
+        ge::gen3::packet_info_value(info, "fraglimit") == "20");
+  CHECK(ge::gen3::packet_info_value(info, "sv_hostname") == "Arena Night");
   CHECK(players.size() == 2);
   if (players.size() != 2) return;
   CHECK(players[0].score == 12 && players[0].ping == 48 && players[0].name == "Walker");
@@ -149,7 +151,7 @@ TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master)
   int32_t next_move = 0;
   std::vector<std::string> answers, beats;
   const auto ask = [&](std::string_view text) {
-    const std::vector<uint8_t> packet = q3_oob_text(text);
+    const std::vector<uint8_t> packet = ge::gen3::oob_text(text);
     gn::transport_send(list, gn::sim_address(0, kPortQ3), packet.data(), packet.size(),
                        server.now_us);
   };
@@ -187,10 +189,12 @@ TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master)
   std::string info;
   if (answers.size() == 1) {
     CHECK(q3_read_info_answer(answers[0], info));
-    CHECK(q3_info_value(info, "challenge") == "abc" &&
-          q3_info_value(info, "hostname") == "Browsed");
-    CHECK(q3_info_value(info, "mapname") == "hall" && q3_info_value(info, "clients") == "0");
-    CHECK(q3_info_value(info, "sv_maxclients") == "4" && q3_info_value(info, "protocol") == "68");
+    CHECK(ge::gen3::packet_info_value(info, "challenge") == "abc" &&
+          ge::gen3::packet_info_value(info, "hostname") == "Browsed");
+    CHECK(ge::gen3::packet_info_value(info, "mapname") == "hall" &&
+          ge::gen3::packet_info_value(info, "clients") == "0");
+    CHECK(ge::gen3::packet_info_value(info, "sv_maxclients") == "4" &&
+          ge::gen3::packet_info_value(info, "protocol") == "68");
   }
   // A client in the game: the master hears the server is no longer empty, a status lists him.
   q3_join_start(*join, mine, cc, gn::sim_address(0, kPortQ3), false, 7, server.now_us);
@@ -204,7 +208,8 @@ TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master)
   CHECK(answers.size() == 1);
   if (answers.size() == 1) {
     CHECK(q3_read_status_answer(answers[0], info, players));
-    CHECK(q3_info_value(info, "challenge") == "9" && q3_info_value(info, "mapname") == "hall");
+    CHECK(ge::gen3::packet_info_value(info, "challenge") == "9" &&
+          ge::gen3::packet_info_value(info, "mapname") == "hall");
     CHECK(players.size() == 1);
     if (players.size() == 1)
       CHECK(players[0].name == "Walker" && players[0].ping < 100 && players[0].score == 0);
@@ -230,7 +235,8 @@ TEST(the_dedicated_server_answers_a_browser_on_its_port_and_beats_to_its_master)
   CHECK(answers.size() == 1);
   if (answers.size() == 1) {
     CHECK(q3_read_info_answer(answers[0], info));
-    CHECK(q3_info_value(info, "challenge") == "back" && q3_info_value(info, "gametype") == "0");
+    CHECK(ge::gen3::packet_info_value(info, "challenge") == "back" &&
+          ge::gen3::packet_info_value(info, "gametype") == "0");
   }
   // Going down, the masters hear once more.
   const size_t beaten = beats.size();

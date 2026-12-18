@@ -145,7 +145,7 @@ void read_snapshot(Demo& d, Play& p) {
   scene.runs_on = q3_play_switches().smooth_clients;
   {
     const std::string& info = p.reader.stream.game.strings[size_t(net::kQ3CsServerInfo)];
-    scene.game_type = net::q3_number(info_get(info, "g_gametype"));
+    scene.game_type = ge::gen3::packet_number(info_get(info, "g_gametype"));
     // Another game's weapons in the slots: drawn and heard as their own.
     p.wear = server::q3_wear(
         info_get(p.reader.stream.game.strings[size_t(net::kQ3CsSystemInfo)], "sv_wear"));
@@ -153,7 +153,7 @@ void read_snapshot(Demo& d, Play& p) {
     // Our rules' spelling, or the one a hosted module of the pack's sends.
     for (const char* key : {"g_obeliskrespawndelay", "g_obeliskRespawnDelay"})
       if (const std::string down = info_get(info, key); !down.empty())
-        scene.obelisk_down_s = net::q3_number(down);
+        scene.obelisk_down_s = ge::gen3::packet_number(down);
   }
   // A slot another game's weapon fills hums with nothing of the slot's own.
   const auto worn_slot = [&p](int32_t weapon) {
@@ -345,13 +345,13 @@ void read_snapshot(Demo& d, Play& p) {
   {
     // Who is on the viewer's team, where the game has teams.
     const std::vector<std::string>& told = p.reader.stream.game.strings;
-    const bool teams = net::q3_number(info_get(told[size_t(net::kQ3CsServerInfo)], "g_gametype")) >=
-                       gc::kQ3GameTeam;
+    const bool teams = ge::gen3::packet_number(info_get(told[size_t(net::kQ3CsServerInfo)],
+                                                        "g_gametype")) >= gc::kQ3GameTeam;
     const int32_t mine = me.persistant[gc::kQ3PersTeam];
     for (Q3SceneFigure& fig : scene.figures) {
       if (!teams || fig.client < 0 || size_t(fig.client) >= kSlots) continue;
       const std::string& who = told[size_t(kQ3CsPlayers) + size_t(fig.client)];
-      const int32_t team = who.empty() ? -1 : net::q3_number(info_get(who, "t"));
+      const int32_t team = who.empty() ? -1 : ge::gen3::packet_number(info_get(who, "t"));
       fig.friend_of_viewer = team >= 0 && team == mine;
       fig.red_team = team == gc::kQ3TeamRed;
     }

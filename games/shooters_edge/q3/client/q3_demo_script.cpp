@@ -116,7 +116,7 @@ Frame frame_at(const Q3DemoScript& s, int k) {
 
 std::vector<uint8_t> write_q3_demo(const Q3DemoScript& s) {
   std::vector<uint8_t> file;
-  std::vector<uint8_t> buffer(net::kQ3MaxMessage);
+  std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
 
   net::Q3GameState game;
   game.command_sequence = 3;
@@ -131,7 +131,7 @@ std::vector<uint8_t> write_q3_demo(const Q3DemoScript& s) {
 
   int32_t sequence = s.first_message;
   {
-    net::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     net::q3_write_game_state(w, game);
     w.write_byte(net::kQ3SvcEnd);
@@ -151,7 +151,7 @@ std::vector<uint8_t> write_q3_demo(const Q3DemoScript& s) {
     for (int b = 2; b <= 6 && !whole && !base; b++)
       if (received.count(sequence - b)) base = &received[sequence - b], back = b;
 
-    net::Q3BitWriter w{buffer};
+    ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     if (k % 40 == 10)
       net::q3_write_server_command(w, ++command,

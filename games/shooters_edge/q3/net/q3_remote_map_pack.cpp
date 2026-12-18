@@ -17,11 +17,11 @@
 #include <utility>
 #include <vector>
 
+#include "gen3/oob.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
-#include "shooters_edge/q3/server/q3_oob.hpp"
 #include "vfs/search.hpp"
 #include "vfs/zip.hpp"
 
@@ -45,7 +45,7 @@ std::vector<Q3Pack> q3_window_packs(const Remote& r, std::string_view system_inf
   if (r.packs_from == nullptr) return packs;
   const ge::vfs::SearchPath& files = *r.packs_from;
   packs = q3_packs_mounted(files);
-  if (map.empty() || q3_info_value(system_info, "sv_mapPack").empty()) return packs;
+  if (map.empty() || ge::gen3::packet_info_value(system_info, "sv_mapPack").empty()) return packs;
   const std::string file = "maps/" + lower(map) + ".bsp";
   if (ge::vfs::find(files, file) != nullptr) return packs;  // a mounted pack's map
   // The map's pack beside it: one the mount listed, else one written since in a game folder
@@ -83,7 +83,7 @@ std::vector<Q3Pack> q3_window_packs(const Remote& r, std::string_view system_inf
 
 std::string q3_kept_pack_name(std::string_view system_info, std::string_view map,
                               const std::string& fetched) {
-  if (q3_info_value(system_info, "sv_mapPack").empty() || map.empty()) return fetched;
+  if (ge::gen3::packet_info_value(system_info, "sv_mapPack").empty() || map.empty()) return fetched;
   const std::string_view of = q3_map_pack_of_alias(fetched);
   if (of.empty() || lower(of) != lower(map)) return fetched;
   const size_t slash = fetched.find('/');
@@ -95,8 +95,8 @@ bool q3_repo_start(Remote& r, Q3Remote& q, std::string_view system_info,
                    std::vector<std::string>& said) {
   ge::shooter::map_repo_cancel(q.repo);
   q.repo = {};
-  q.repo_game = q3_info_value(system_info, "fs_game");
-  const std::string told = q3_info_value(system_info, "sv_mapRepo");
+  q.repo_game = ge::gen3::packet_info_value(system_info, "fs_game");
+  const std::string told = ge::gen3::packet_info_value(system_info, "sv_mapRepo");
   if (told.empty() || q.loading.empty() || !r.keep_file || r.packs_from == nullptr) return false;
   if (r.setting && r.setting("cl_map_repo") == "0") return false;
   // Held already: the map in a mounted pack or loose, or its pack beside it.
