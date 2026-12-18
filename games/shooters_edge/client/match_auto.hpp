@@ -57,12 +57,12 @@ struct MatchCalls {
 };
 
 struct MatchAuto {
-  bool standby = false;      // standby at the last frame
-  bool running = false;      // a match followed now
-  bool recording = false;    // its recording is being written
-  bool waiting = false;      // a finished recording waits in the temporary file for match_save
-  int mode = 0;              // match_auto_record when it began
-  int level = -1;            // the level it watches
+  bool standby = false;    // standby at the last frame
+  bool running = false;    // a match followed now
+  bool recording = false;  // its recording is being written
+  bool waiting = false;    // a finished recording waits in the temporary file for match_save
+  int mode = 0;            // match_auto_record when it began
+  int level = -1;          // the level it watches
   double began_s = 0, end_at_s = -1;
   std::string name;           // the match's name, taken at its start
   std::filesystem::path dir;  // the game folder it began in

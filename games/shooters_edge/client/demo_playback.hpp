@@ -20,7 +20,7 @@
 // | | `demo_bar 0|1|2` | the bar: hidden, shown a while after the pointer moves or a key (1),
 // always |
 // | | `demo_clock 0|1|2` | a clock: none, the time since the demo began, the recording's own
-// clock (`demo_clock_x`, `demo_clock_y` place it) |
+// clock |
 // | | `demo_keys 0|1` | the watched player's held keys and the pointer's path, from a recording
 // that keeps its players' input (demo_keys.hpp) |
 // | | `demo_wait 0|1` | at the end the demo ends, or holds paused on its last frame |
@@ -54,8 +54,8 @@
 // ge:keywords add_demo_commands timedemo playdemo demo_lerp demo_clock demo-clock demo_wait
 // ge:keywords demo_startup startup-demo cam_thirdperson cam_dist demo_jump_end cam_autotrack
 // ge:keywords autotrack cam_hightrack top-fragger demo_jump_skip_messages cam_lockpos
-// ge:keywords cam_zoomaccel cam_zoomspeed third-person-zoom demo_info demo_playlist_track_name
-// ge:keywords demo_benchmarkdumps demo_status demo_keys keys-overlay
+// ge:keywords cam_zoomaccel cam_zoomspeed third-person-zoom demo_info
+// ge:keywords demo_status demo_keys keys-overlay
 // ge:skill shooter replay ui
 // ge:test tests/shooters_edge_demo_highlights_test.cpp
 #pragma once
@@ -113,9 +113,9 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   float bar_bottom_px = 0;               // the bar sits this far up, over the HUD (`hud_inset`)
   bool list_ask = false;
   // The demo clock (`demo_clock`): 0 none, 1 the time since the demo began, 2 the recording's
-  // own clock; at `demo_clock_x` cells from the left (from the right when negative) and
-  // `demo_clock_y` from the top (up from the HUD's top when negative), a cell a line's height.
-  int clock = 0, clock_x = 0, clock_y = -2;
+  // own clock; at the left edge two lines above the HUD's top, a cell a line's height.
+  int clock = 0;
+  static constexpr int clock_x = 0, clock_y = -2;
   int hold_end = 0;      // `demo_wait`: at the end, paused on the last frame rather than ended
   std::string startup;   // `demo_startup`: played once at start-up when nothing else is asked
   int third_person = 0;  // `cam_thirdperson`: the watched player seen from behind
@@ -127,18 +127,16 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   float zoom_speed = 0;                     // the zoom's speed now, units/s
   ge::console::Cvar* dist_cvar = nullptr;   // `cam_dist`, written when a zoom ends
   ge::console::Cvars* cvars = nullptr;
-  // The table of every player (demo_info.hpp): `demo_info`, `demo_info_setup`, its header and
-  // place.
+  // The table of every player (demo_info.hpp): `demo_info`, `demo_info_setup`, its header; at the
+  // top left, in the clock's cells.
   int info = 0, info_header = 0;
   std::string info_setup;
-  float info_x = 0, info_y = 0;
-  int status = 0;  // `demo_status`: the watched player's record (demo_record.hpp)
-  float status_x = 0, status_y = 0;
+  static constexpr float info_x = 0, info_y = 0;
+  int status = 0;  // `demo_status`: the watched player's record (demo_record.hpp), at the top left
+  static constexpr float status_x = 0, status_y = 0;
   // Gathered as the demo plays, by the game whose recording it is (null: none keeps one yet).
   std::shared_ptr<DemoRecord> watched;
-  std::string track_name;  // `demo_playlist_track_name`: picked at a multiview demo's start
-  bool track_name_done = false;
-  int bench_dumps = 1;  // `demo_benchmarkdumps`: each timedemo's result kept in timedemo.log
+  static constexpr int bench_dumps = 1;           // each timedemo's result kept in timedemo.log
   const PlaceNames* places = nullptr;             // the table's `%l` (null: someplace)
   const ge::console::Console* console = nullptr;  // the table's words
   // The keys over the demo (`demo_keys`, demo_keys.hpp): the watched player's held keys and the

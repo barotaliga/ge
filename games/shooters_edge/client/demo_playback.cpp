@@ -83,15 +83,8 @@ double step_speed(double now, int dir) {
 // Autotrack and the top fragger: the slot the view rides now, into `t`.
 void follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say);
 
-// The player asked for by name, then autotrack and the top fragger: the slot the view rides.
+// Autotrack and the top fragger: the slot the view rides.
 void watch_choices(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
-  if (!p.track_name_done && !t.demo.state.map.empty()) {
-    p.track_name_done = true;
-    const int slot = t.demo.state.format == DemoFormat::multiview
-                         ? name_track_slot(t.demo.state, p.track_name)
-                         : -1;
-    if (slot >= 0) t.demo.track = slot;
-  }
   follow(p, t, say);
   if (p.keys != 0 && p.keys_state == 0) {  // the keys read off the recording, once
     std::shared_ptr<const DemoKeys> keys = t.start.keys;
@@ -202,27 +195,6 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                           .values = "0: none (the default); 1: the time since the demo began; 2: "
                                     "the recording's own clock"},
                          &p.clock);
-    console.cvars().bind({.name = "demo_clock_x",
-                          .fallback = "0",
-                          .flags = ge::console::kArchive,
-                          .help = "Where the demo clock sits across the screen, in characters.",
-                          .kind = ge::console::CvarKind::integer,
-                          .min = -100,
-                          .max = 100,
-                          .values = "0: at the left edge (the default); a number: that many "
-                                    "characters in from the left, or from the right when below 0"},
-                         &p.clock_x);
-    console.cvars().bind({.name = "demo_clock_y",
-                          .fallback = "-2",
-                          .flags = ge::console::kArchive,
-                          .help = "Where the demo clock sits up and down, in lines.",
-                          .kind = ge::console::CvarKind::integer,
-                          .min = -100,
-                          .max = 100,
-                          .values = "-2: two lines above the status bar (the default); a number: "
-                                    "that many lines down from the top, or up from the status bar "
-                                    "when below 0"},
-                         &p.clock_y);
     console.cvars().bind({.name = "demo_startup",
                           .fallback = "",
                           .flags = ge::console::kArchive,
@@ -297,24 +269,6 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                           .kind = ge::console::CvarKind::boolean,
                           .values = "0: none (the default); 1: a header naming each column"},
                          &p.info_header);
-    console.cvars().bind({.name = "demo_info_x",
-                          .fallback = "0",
-                          .flags = ge::console::kArchive,
-                          .help = "Where the players' table sits across, in cells from the left "
-                                  "(from the right when negative).",
-                          .min = -200,
-                          .max = 200,
-                          .values = "0: at the left (the default); -200..200: that many cells"},
-                         &p.info_x);
-    console.cvars().bind({.name = "demo_info_y",
-                          .fallback = "0",
-                          .flags = ge::console::kArchive,
-                          .help = "Where the players' table sits down, in cells from the top "
-                                  "(up from the status bar when negative).",
-                          .min = -200,
-                          .max = 200,
-                          .values = "0: at the top (the default); -200..200: that many cells"},
-                         &p.info_y);
     console.cvars().bind({.name = "demo_status",
                           .fallback = "0",
                           .flags = ge::console::kArchive,
@@ -324,42 +278,6 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                           .kind = ge::console::CvarKind::boolean,
                           .values = "0: hidden (the default); 1: shown"},
                          &p.status);
-    console.cvars().bind({.name = "demo_status_x",
-                          .fallback = "0",
-                          .flags = ge::console::kArchive,
-                          .help = "Where the watched player's record sits across, in cells from "
-                                  "the left (from the right when negative).",
-                          .min = -200,
-                          .max = 200,
-                          .values = "0: at the left (the default); -200..200: that many cells"},
-                         &p.status_x);
-    console.cvars().bind({.name = "demo_status_y",
-                          .fallback = "0",
-                          .flags = ge::console::kArchive,
-                          .help = "Where the watched player's record sits down, in cells from the "
-                                  "top (up from the status bar when negative).",
-                          .min = -200,
-                          .max = 200,
-                          .values = "0: at the top (the default); -200..200: that many cells"},
-                         &p.status_y);
-    console.cvars().bind({.name = "demo_playlist_track_name",
-                          .fallback = "",
-                          .flags = ge::console::kArchive,
-                          .help = "A player to watch when a multiview demo starts: part of his "
-                                  "name, in lower case.",
-                          .kind = ge::console::CvarKind::text,
-                          .values = "a name or part of one; empty: none (the default)",
-                          .related = "demo_track"},
-                         &p.track_name);
-    console.cvars().bind({.name = "demo_benchmarkdumps",
-                          .fallback = "1",
-                          .flags = ge::console::kArchive,
-                          .help = "Whether each timedemo's result is added to timedemo.log in "
-                                  "the game folder.",
-                          .kind = ge::console::CvarKind::boolean,
-                          .values = "1: added (the default); 0: not kept",
-                          .related = "timedemo"},
-                         &p.bench_dumps);
     p.cvars = &console.cvars();
     console.cvars().bind({.name = "cam_lockpos",
                           .fallback = "0",
@@ -458,7 +376,6 @@ bool playback_begin(DemoPlayback& p, const Timedemo& t, std::string& error) {
   p.share_skip_ask = 0;
   p.plan = {};
   p.plan_state = 0;
-  p.track_name_done = false;
   p.match_starts = 0;
   p.watched = nullptr;
   p.keys_state = 0;
