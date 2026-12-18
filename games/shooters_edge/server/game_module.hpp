@@ -11,6 +11,9 @@
 //   pack's first map by its folder (`pack_start_map`), a save asked of its rules (`ask_load`).
 // - **Its game libraries**: a mod folder's library (`find_library`) hosted as rules
 //   (`library_rules`); which runners are its own (`runs`) and whether they keep a campaign.
+// - **A program's rules**: Quake's row takes no map (`takes_map` false): its rules are a program
+//   on the program server, which plays every map no other row takes; its `make_rules` makes that
+//   server from `ModuleRules::program`, and its `runs` answers for every program's rules.
 // - **Not built**: `game_module` answers null, so the shared code says the game is not in this
 //   build instead of running another's rules.
 //
@@ -35,6 +38,10 @@
 #include "server/match.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
+namespace ge::progs {
+struct Progs;
+}
+
 namespace shooters_edge::server {
 
 // `sv_packrules`: whether a mission pack that ships its own compiled rules (Team Arena's game
@@ -57,6 +64,11 @@ struct ModuleRules {
   // `read` (false: no such file) and written under `folder`.
   std::span<const uint8_t> module;
   std::function<bool(std::string_view path, std::string& bytes)> read;
+  // The program a game whose rules are a program's runs (Quake's: the packs' `progs.dat`, a mod's,
+  // or our own rules as a native program); null: no rules are made. Its entity slots' limit (0:
+  // the program server's own default).
+  const ge::progs::Progs* program = nullptr;
+  int max_entities = 0;
 };
 
 // What a server hosts a module's game library with (`GameModule::library_rules`).
@@ -121,7 +133,8 @@ const GameModule* module_for_map(const MapSpec& map);
 // The module whose game library the game folder `folder` itself holds (a mod's own), the library
 // into `lib`; null when it holds none.
 const GameModule* folder_library(const std::string& folder, std::filesystem::path& lib);
-// The module whose rules `rules` are (`runs`), or null when a program's rules play.
+// The module whose rules `rules` are (`runs`: Quake's for a program's rules), or null when the
+// build holds no row that runs them.
 const GameModule* rules_module(const RulesRunner& rules);
 
 }  // namespace shooters_edge::server

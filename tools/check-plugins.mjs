@@ -269,7 +269,6 @@ const KNOWN_GAPS = {
   q1: {
     "bots/": "M100 (the standalone bot program takes Quake's bots)",
     "bots rows": "M100 (the standalone bot program takes Quake's bots)",
-    "server rows": "M93d (Quake's rules still in the shared rules/)",
   },
 };
 const games = ls(SE).filter((id) => ls(`${SE}/${id}/defs`).length > 0).sort();
