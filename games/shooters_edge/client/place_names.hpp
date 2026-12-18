@@ -17,7 +17,7 @@
 //   forgets every point, `locations_savefile <name>` (`saveloc`) writes them to
 //   `<game folder>/locs/<name>.loc` (`.loc` added when the name has none; `saveloc $mapname`), and
 //   `locations_loadfile <name>` (`loadloc`) reads a file in their place. `loc` says where the
-//   player is: the nearest point's name, or `tp_name_someplace` ("someplace") with none.
+//   player is: the nearest point's name, or "someplace" with none.
 // - **Quake II's spelling**: `loc add <name>` (the rest of the line), `loc del`, `loc set
 //   <name>` (renames the nearest point in place), `loc list` and `loc save [name]` (the map's name
 //   by default) do the same, so a player used to Quake II's client finds them.
@@ -44,7 +44,7 @@
 // ge:summary The window's place names: read at map start, added, removed and saved in the game
 // ge:keywords place-names loc locations loc-editing locations_add locations_remove addloc
 // ge:keywords removeloc locations_savefile saveloc locations_loadfile loadloc locations_clearall
-// ge:keywords clearlocs tp_loadlocs loc_dist place-range tp_name_someplace map_started where-am-i
+// ge:keywords clearlocs tp_loadlocs loc_dist place-range someplace map_started where-am-i
 // ge:keywords loc-add loc-set loc-list loc-save loc_here loc_there place-macros
 // ge:keywords fill_place_codes percent-l chat-location say say_team loc_trace clear_line
 // ge:keywords mapgroup skygroup map-group
@@ -68,12 +68,14 @@ namespace shooters_edge::client {
 // Where the player stands (the middle of the player's box), false when no game is playing.
 using WhereAmI = std::function<bool(ge::shooter::Vec3f&)>;
 
+// The word for where a player is when the map names no place near.
+inline constexpr std::string_view kSomeplace = "someplace";
+
 struct PlaceNames {
   ge::classic::Locs locs;
   std::string map;                               // the map the points were read for ("": none yet)
   std::filesystem::path game_dir;                // the game folder on disk a file is saved under
   const ge::console::Cvar* load = nullptr;       // tp_loadlocs (null: on)
-  const ge::console::Cvar* someplace = nullptr;  // tp_name_someplace
   const ge::console::Cvar* range = nullptr;      // loc_dist (null: no limit)
   // Where the player's view stops: the line along it from where the player stands, 8,192 units
   // or to the first solid (`$loc_there`); false (or null) when no game is playing.
@@ -107,11 +109,11 @@ struct PlaceMarker {
 };
 bool place_markers(const PlaceNames& p, double t, std::vector<PlaceMarker>& out);
 
-// The place `at` is in, as `loc` names it (`tp_name_someplace` with none).
+// The place `at` is in, as `loc` names it ("someplace" with none).
 std::string place_at(const PlaceNames& p, ge::shooter::Vec3f at);
 
 // A chat line with its place codes filled in before it is sent, so the others read the place:
-// `%l` is the place the player is in (as `loc` says it: `tp_name_someplace` with none).
+// `%l` is the place the player is in (as `loc` says it: `someplace` with none).
 std::string fill_place_codes(const PlaceNames& p, std::string_view text);
 
 }  // namespace shooters_edge::client

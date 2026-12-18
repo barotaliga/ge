@@ -215,13 +215,6 @@ void filter_command(Console& c, std::vector<ChatIgnore::Filter>& list, const Arg
 }
 
 void add_settings(Cvars& v, ChatIgnore& g) {
-  v.bind({.name = "ignore_mode",
-          .fallback = "0",
-          .flags = kArchive,
-          .help = "Whether an ignored player's team chat is dropped too.",
-          .kind = CvarKind::boolean,
-          .values = "0: their team chat still shows (the default); 1: it goes too"},
-         &g.team_too);
   v.bind({.name = "ignore_opponents",
           .fallback = "0",
           .flags = kArchive,
@@ -240,23 +233,6 @@ void add_settings(Cvars& v, ChatIgnore& g) {
           .max = 2,
           .values = "0: never (the default); 1: while you play; 2: always"},
          &g.spec);
-  v.bind({.name = "ignore_flood",
-          .fallback = "0",
-          .flags = kArchive,
-          .help = "Whether a chat line said again soon after is dropped.",
-          .kind = CvarKind::integer,
-          .min = 0,
-          .max = 2,
-          .values = "0: never (the default); 1: chat to everyone; 2: team chat too"},
-         &g.flood);
-  v.bind({.name = "ignore_flood_duration",
-          .fallback = "4",
-          .flags = kArchive,
-          .help = "How long a chat line counts as said again, in seconds.",
-          .min = 0,
-          .max = 10,
-          .values = "0..10: that many seconds (4 the default)"},
-         &g.flood_s);
   v.bind({.name = "ignore_tv",
           .fallback = "0",
           .flags = kArchive,
@@ -378,7 +354,7 @@ bool chat_text_matches(std::string_view match, std::string_view text) {
   return core::wildcard_match(match, text, {.escapes = true});
 }
 
-bool chat_ignored(ChatIgnore& g, const ChatRoster& r, const ChatLine& line, double now_s) {
+bool chat_ignored(ChatIgnore& g, const ChatRoster& r, const ChatLine& line) {
   forget_new_players(g, r);
   if ((line.chat || line.kind != ChatKind::none) && !(g.texts.empty() && g.nicks.empty())) {
     const std::string seen = cleaned(line.text);
@@ -397,9 +373,8 @@ bool chat_ignored(ChatIgnore& g, const ChatRoster& r, const ChatLine& line, doub
   if (line.kind == ChatKind::none || line.place < 0 || line.place >= kChatPlaces) return false;
   const int k = line.place;
   const bool me = k == r.me;
-  const bool team_line = line.kind == ChatKind::team;
-  // The player and team lists (team chat only with ignore_mode 1).
-  if (!team_line || g.team_too) {
+  // The player and team lists (chat to the team still shows).
+  if (line.kind != ChatKind::team) {
     if (g.ignored[static_cast<size_t>(k)]) return true;
     if (r.teams_play && !r.spectator[static_cast<size_t>(k)] && !me &&
         std::find(g.teams.begin(), g.teams.end(), at(r.teams, k)) != g.teams.end())
@@ -411,23 +386,12 @@ bool chat_ignored(ChatIgnore& g, const ChatRoster& r, const ChatLine& line, doub
   if (line.kind == ChatKind::everyone && g.opponents != 0 && !watching(r) && !me &&
       (!r.teams_play || !my_team(r, k)) && (g.opponents == 1 || r.match_running))
     return true;
-  // The flood: the same line again soon after one kept.
-  const bool to_all = line.kind == ChatKind::everyone || line.kind == ChatKind::spectator;
-  if (g.flood == 0 || me || !(to_all || g.flood == 2)) return false;
-  for (int i = 0; i < kChatFloodKept; ++i)
-    if (g.kept[static_cast<size_t>(i)] == line.text &&
-        now_s - g.kept_at[static_cast<size_t>(i)] < g.flood_s)
-      return true;
-  g.kept[static_cast<size_t>(g.next)] = line.text;
-  g.kept_at[static_cast<size_t>(g.next)] = now_s;
-  g.next = (g.next + 1) % kChatFloodKept;
   return false;
 }
 
 void chat_new_level(ChatIgnore& g) {
   g.ignored.fill(false);
   g.seen.fill({});
-  g.kept.fill({});
 }
 
 }  // namespace ge::console

@@ -195,7 +195,7 @@ TEST(quake2s_chat_settings_clean_follow_trigger_and_feed) {
   CHECK(g.chat.feed.lines().empty());
 }
 
-// The team's extras on a kept line: cl_nofake, tp_soundtrigger, the queries and msg_trigger.
+// The team's extras on a kept line: fakes shown plain, the sound trigger, the queries and msg_trigger.
 TEST(the_teams_extras_on_a_kept_line) {
   con::Console c;
   cl::QwIgnore g;
@@ -212,7 +212,7 @@ TEST(the_teams_extras_on_a_kept_line) {
   c.clear_output();
   cl::drop_ignored(g, s, prints, 100);
   CHECK(prints.size() == 4);
-  CHECK(prints[0].text == "bob: fake me: x\n");  // cl_nofake 2: another's line shown plain
+  CHECK(prints[0].text == "bob: fake me: x\n");  // another's fake shown plain
   CHECK(prints[1].text == "(bob): quad up \n");  // the sound word taken off
   bool gong = false;
   for (const cl::DemoSound& d : s.started)

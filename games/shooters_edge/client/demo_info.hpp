@@ -5,7 +5,7 @@
 //   with `demo_info_header` a header row above them in the warning colour.
 // - THE ROW'S TEXT is `demo_info_setup` (default `%p%n [%l] %h/%a %w`, the brackets the font's gold
 //   ones) with its codes filled in: `%n` the name, `%h` health, `%a` armour, `%f` frags, `%l` the
-//   place he is in (`loc`'s names; `tp_name_someplace` with none), `%w` the weapon in hand and its
+//   place he is in (`loc`'s names; `someplace` with none), `%w` the weapon in hand and its
 //   ammunition (`rl:23`, the `tp_name_*` words), `%W` the best weapon owned and its ammunition,
 //   `%v` his autotrack rating's kit part (demo_autotrack.hpp), six decimals; `%P` (ping) and `%p`
 //   (powerups) print nothing (a recording keeps neither for every player). A width between `%`

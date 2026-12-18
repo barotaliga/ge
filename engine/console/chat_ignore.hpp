@@ -15,14 +15,10 @@
 //                              until quit
 //   unignore_team, unignoreall, unignoreall_team
 // THE SETTINGS:
-//   ignore_mode 0|1            1: an ignored player's (or team's) team chat goes too
 //   ignore_opponents 0..2      chat to everyone from players not on your team (every other player
 //                              outside a team game) while you play: 1 always, 2 while a match runs
 //   ignore_spec 0..2           spectators' chat to everyone: 1 while you play, 2 always (and their
 //                              own chat among themselves)
-//   ignore_flood 0..2          a line the same as one kept less than ignore_flood_duration (4) s
-//                              ago among the last 10: 1 chat to everyone, 2 team chat too; never
-//                              your own
 //   ignore_tv 0|1              chat from TV viewers
 // THE FILTERS (kept until quit, any server):
 //   ignoretext <words>         a chat line that is wholly these words is dropped; `*` stands for
@@ -41,8 +37,8 @@
 // `chat_new_level` clears the players' flags and the flood's memory (a new map, a new server).
 //
 // ge:summary Chat ignore lists any multiplayer game reads its chat lines through
-// ge:keywords chat-ignore ignore unignore ignorelist ignore_team ignore_mode ignore_opponents
-// ge:keywords ignore_spec ignore_flood ignore_flood_duration ignore_tv mute-chat chat_ignored
+// ge:keywords chat-ignore ignore unignore ignorelist ignore_team ignore_opponents
+// ge:keywords ignore_spec ignore_tv mute-chat chat_ignored
 // ge:keywords ignoretext unignoretext ignorenick unignorenick chat-filter wildcard filter
 // ge:keywords team-tags chat_tag_hidden
 // ge:skill console net
@@ -62,7 +58,6 @@ namespace ge::console {
 
 inline constexpr int kChatPlaces = 32;
 inline constexpr int kChatIgnoreTeams = 8;
-inline constexpr int kChatFloodKept = 10;
 inline constexpr int kChatTags = 8;
 
 // The players as the game knows them now: by place, "" an empty place.
@@ -87,15 +82,13 @@ enum class ChatKind : uint8_t {
 struct ChatLine {
   ChatKind kind = ChatKind::none;
   int place = -1;     // the speaker (none for tv)
-  std::string text;   // the whole line, for the flood
+  std::string text;   // the whole line, for the filters
   bool chat = false;  // a chat line at all (the filters read it, a speaker known or not)
 };
 
 struct ChatIgnore {
   // The settings.
-  bool team_too = false;  // ignore_mode
-  int opponents = 0, spec = 0, flood = 0;
-  double flood_s = 4;
+  int opponents = 0, spec = 0;
   bool tv = false;
   // The lists.
   std::array<bool, kChatPlaces> ignored{};
@@ -108,10 +101,6 @@ struct ChatIgnore {
   };
   std::vector<Filter> texts, nicks;
   std::vector<std::string> tags;  // `filter`'s, lower case, without the `#`
-  // The flood's memory: the last lines kept, with when.
-  std::array<std::string, kChatFloodKept> kept;
-  std::array<double, kChatFloodKept> kept_at{};
-  int next = 0;
   // The players now, for the commands (the game's; null: nobody).
   std::function<ChatRoster()> roster;
 };
@@ -120,13 +109,12 @@ struct ChatIgnore {
 void add_chat_ignore(Console& con, ChatIgnore& g);
 // Whether `text` matches the filter pattern `match` (`*`, `?`, `\`), wholly, case counting.
 bool chat_text_matches(std::string_view match, std::string_view text);
-// Whether `line` is dropped at `now_s` (any clock in seconds); a kept line is remembered for the
-// flood. A place newly taken since the last call drops its flag first.
-bool chat_ignored(ChatIgnore& g, const ChatRoster& r, const ChatLine& line, double now_s);
+// Whether `line` is dropped. A place newly taken since the last call drops its flag first.
+bool chat_ignored(ChatIgnore& g, const ChatRoster& r, const ChatLine& line);
 // The team tags' rule on a team line `text` (its newline, if any, at the end): true when it is
 // hidden; else the tag it ends with, if one of `g.tags`, is taken off `text`.
 bool chat_tag_hidden(const ChatIgnore& g, std::string& text);
-// A new map or server: the players' flags and the flood's memory cleared (the teams stay).
+// A new map or server: the players' flags cleared (the teams stay).
 void chat_new_level(ChatIgnore& g);
 
 }  // namespace ge::console

@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "shooters_edge/client/team_chat.hpp"
+
 namespace shooters_edge::client {
 
 namespace {
@@ -47,8 +49,7 @@ std::string padded(int v, int width) {
 }
 
 std::string word(const ge::console::Console& con, const char* name) {
-  const ge::console::Cvar* v = con.cvars().find(name);
-  return v != nullptr ? v->value : std::string();
+  return shooters_edge::client::team_word(con, name);  // the team's built-in words
 }
 
 void run_rows(std::vector<DemoStatusLine>& out, const std::vector<MvdLife>& runs, double now,

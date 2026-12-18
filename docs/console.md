@@ -271,8 +271,8 @@ A game reads, in order:
 6. The player's START HOOK, the alias `f_start`, when they made one (nothing is said otherwise):
    `alias f_start "cfg_load empezar"` in `autoexec.cfg` loads their own config at every start.
    Every order ends with it, a classic game's too. Its pair, `f_exit`, runs when the program quits,
-   before its own save (`run_exit_hook`): `alias f_exit "cfg_save empezar"`. Both run whatever
-   `tp_triggers` says; that setting gates only what fires inside a match.
+   before its own save (`run_exit_hook`): `alias f_exit "cfg_save empezar"`. Both run with
+   no gate; only a team's events wait for a teammate.
 
 **The default config and named ones.** What a program saves on its own (on quit, when a menu
 closes) goes to `config.cfg`, and a game's own part to `config.<game>.cfg`. A named config is
@@ -476,7 +476,7 @@ start and again when another game is loaded.
 | `set_alias_str <cvar> <alias>` / `set_bind_str <cvar> <key>` | A cvar set to an alias's text or a key's bind. |
 | `hash <text>` | The text's hash, a whole number (letters in either case alike). |
 | `msg_trigger_remove <alias>` | Stops a trigger. |
-| `re_trigger <name> <pattern>` | A game line a regular expression finds runs the alias `<name>` at once; `re_trigger_options`, `_delete`, `_enable`, `_disable`, `_match` and `re_trigger_match_0..9` (`console/re_triggers.hpp`). |
+| `re_trigger <name> <pattern>` | A game line a regular expression finds runs the alias `<name>` at once; `re_trigger_options`, `_delete`, `_enable`, `_disable`, `_match` and the macros `$re_trigger_match_0..9` (`console/re_triggers.hpp`). |
 
 **Clock macros** (`engine/console/clock_macros.hpp`, a game adds them with its clock):
 `$com_date` and `$com_time` by `con_dateformat` (`%Y-%m-%d`) and `con_timeformat` (`%H:%M`),
@@ -619,8 +619,8 @@ the player bound nothing.
 
 `console/chat_ignore.hpp` (`add_chat_ignore`): `ignore <name or number>`, `ignore_id`, `unignore`,
 `unignore_id`, `ignorelist`, `ignore_team`, `unignore_team`, `unignoreall`, `unignoreall_team`, and
-the settings `ignore_mode` (an ignored player's team chat too), `ignore_opponents` (0..2),
-`ignore_spec` (0..2), `ignore_flood` (0..2) with `ignore_flood_duration`, and `ignore_tv`. The game
+the settings `ignore_opponents` (0..2), `ignore_spec` (0..2) and `ignore_tv`; an ignored
+player's team chat still shows. The game
 reads each incoming chat line into a `ChatLine` (who said it and how) and keeps a `ChatRoster` of the
 players; `chat_ignored` says whether the line goes, and `chat_new_level` clears the players' flags
 on a new map. A dropped line reaches nothing: not the console, the chat sound or a trigger.

@@ -117,7 +117,7 @@ bool place_markers(const PlaceNames& p, double t, std::vector<PlaceMarker>& out)
 
 std::string place_at(const PlaceNames& p, sh::Vec3f at) {
   std::string name = ge::classic::loc_name_at(p.locs, at, range_of(p), sight_of(p));
-  if (name.empty()) name = p.someplace != nullptr ? p.someplace->value : "someplace";
+  if (name.empty()) name = std::string(kSomeplace);
   return name;
 }
 
@@ -135,7 +135,7 @@ std::string fill_place_codes(const PlaceNames& p, std::string_view text) {
       known = true;
       sh::Vec3f at;
       if (p.where && p.where(at)) here = place_at(p, at);
-      if (here.empty()) here = p.someplace != nullptr ? p.someplace->value : "someplace";
+      if (here.empty()) here = std::string(kSomeplace);
     }
     out += here;
     ++i;
@@ -154,13 +154,6 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
                    .kind = con::CvarKind::boolean,
                    .values = "0: not read; 1: read (the default)",
                    .related = "locations_loadfile"});
-  p.someplace = &v.add({.name = "tp_name_someplace",
-                        .fallback = "someplace",
-                        .flags = con::kArchive,
-                        .help = "The word for where you are in a team message when the map has no "
-                                "place names.",
-                        .kind = con::CvarKind::text,
-                        .values = "TEXT: that word (someplace the default)"});
   p.range = &v.add({.name = "loc_dist",
                     .fallback = adapter.game != nullptr ? adapter.game->place_range : "500",
                     .flags = con::kArchive,
@@ -353,7 +346,7 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
         if (sub.empty()) {
           if (!in_game(c, at)) return;
           const std::string name = ge::classic::loc_name_at(p.locs, at, range_of(p), sight_of(p));
-          c.print(name.empty() ? (p.someplace != nullptr ? p.someplace->value : "someplace")
+          c.print(name.empty() ? std::string(kSomeplace)
                                : name);
         } else if (sub == "add") {
           add(c, shifted("addloc", true));
