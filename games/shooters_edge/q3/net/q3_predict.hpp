@@ -44,6 +44,7 @@
 
 #include "shooter/predict.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
+#include "shooters_edge/q3/defs/q3_worn_items.hpp"
 #include "shooters_edge/q3/net/q3_net_client.hpp"
 #include "shooters_edge/q3/net/q3_predict_solids.hpp"
 
@@ -66,6 +67,9 @@ struct Q3Predict {
   // The clocks of another game's weapons in the slots (the server's `sv_wear`, its system info;
   // q3/server/q3_worn_arms.hpp), null: the game's own.
   const ge::classic::Q3WornClock* worn = nullptr;
+  // Another game's armour, health and ammunition in the items' places, so a pickup runs ahead by
+  // its rule (q3/defs/q3_worn_items.hpp); null: the game's own.
+  const ge::classic::Q3WornItems* worn_items = nullptr;
   // A miss is glided away over `error_decay_ms` of drawing (the game's own setting; 0: none, the
   // answer drawn at once): the error drawn shrinks in a straight line from all of it at the miss
   // to none, and a miss inside the glide adds to what is left of the last. `smooth.correction`

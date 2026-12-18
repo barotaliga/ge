@@ -47,6 +47,7 @@
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
+#include "shooters_edge/q3/defs/q3_worn_items.hpp"
 
 namespace ge::classic {
 
@@ -78,9 +79,10 @@ struct Q3Blow {
 
 // What the rules know of the one hurt beyond its player state.
 struct Q3Target {
-  bool noclip = false;        // nothing reaches it, not even the push
-  bool no_knockback = false;  // it is not pushed (a corpse)
-  bool shielded = false;      // god mode, or a team mate with friendly fire off
+  bool noclip = false;                // nothing reaches it, not even the push
+  bool no_knockback = false;          // it is not pushed (a corpse)
+  bool shielded = false;              // god mode, or a team mate with friendly fire off
+  const Q3WornItems* worn = nullptr;  // another game's things worn (classic remix): its armour
 };
 
 struct Q3Hurt {
@@ -138,9 +140,15 @@ inline Q3Hurt q3_hurt(Q3PlayerState& ps, const Q3Blow& blow, Q3Target target = {
 
   int32_t save = 0;
   if (!(flags & kQ3BlowPastArmour)) {
-    save = static_cast<int32_t>(std::ceil(static_cast<float>(damage) * kQ3ArmourTakes));
+    // Another game's armour takes its tier's share; it is gone once its count is.
+    const int32_t tier = ps.stats[kQ3StatArmourTier];
+    const float share = tier > 0 && target.worn != nullptr
+                            ? q3_worn_armour_share(*target.worn, tier)
+                            : kQ3ArmourTakes;
+    save = static_cast<int32_t>(std::ceil(static_cast<float>(damage) * share));
     if (save >= ps.stats[kQ3StatArmor]) save = ps.stats[kQ3StatArmor];
     ps.stats[kQ3StatArmor] -= save;
+    if (ps.stats[kQ3StatArmor] <= 0) ps.stats[kQ3StatArmourTier] = 0;
   }
   out.armour = save;
   out.take = damage - save;
@@ -200,13 +208,16 @@ inline bool q3_touches_item(const Q3PlayerState& ps, ge::shooter::Vec3f item) {
 inline constexpr int32_t kQ3ForRedOnly = 2, kQ3ForBlueOnly = 4;
 
 // Whether the player may pick the item of row `item_index` up; `dropped` tells a flag lying
-// where it fell from one at its base; `sides` a persistent power's kQ3For bits. The server's rule
-// and the client's prediction of it.
+// where it fell from one at its base; `sides` a persistent power's kQ3For bits; `worn` another
+// game's things in the items' places (classic remix, q3_worn_items.hpp). The server's rule and the
+// client's prediction of it.
 inline bool q3_can_grab(int32_t game_type, int32_t item_index, bool dropped,
-                        const Q3PlayerState& ps, int32_t sides = 0) {
+                        const Q3PlayerState& ps, int32_t sides = 0,
+                        const Q3WornItems* worn = nullptr) {
   const auto items = q3_items(true);  // every base row at its own number, the pack's after
   if (item_index < 1 || item_index >= static_cast<int32_t>(items.size())) return false;
   const Q3Item& item = items[static_cast<size_t>(item_index)];
+  const Q3WornItem* as = q3_worn_item(worn, item.class_name);
   const int32_t most = ps.stats[kQ3StatMaxHealth];
   const int32_t held = q3_persistent_of(ps.stats[kQ3StatPersistent]);
   switch (item.kind) {
@@ -217,9 +228,13 @@ inline bool q3_can_grab(int32_t game_type, int32_t item_index, bool dropped,
       return ps.ammo[item.tag] < kQ3AmmoMost;
     case kQ3ItemArmor:
       if (held == kQ3PowerScout) return false;
+      if (as != nullptr && as->tier >= 0)
+        return q3_worn_armour_take(*worn, ps.stats[kQ3StatArmourTier], ps.stats[kQ3StatArmor], *as)
+            .taken;
       return ps.stats[kQ3StatArmor] < (held == kQ3PowerGuard ? most : most * 2);
     case kQ3ItemHealth:
-      if (held != kQ3PowerGuard && (item.quantity == 5 || item.quantity == 100))
+      if (held != kQ3PowerGuard &&
+          (as != nullptr ? as->over : (item.quantity == 5 || item.quantity == 100)))
         return ps.stats[kQ3StatHealth] < most * 2;
       return ps.stats[kQ3StatHealth] < most;
     case kQ3ItemPersistantPowerup: {
@@ -263,6 +278,7 @@ struct Q3Pickup {
   int32_t game_type = kQ3GameFreeForAll;
   int32_t now_ms = 0;  // the level's time
   int32_t weapon_return = kQ3ReturnWeapon, weapon_team_return = kQ3ReturnWeaponTeam;
+  const Q3WornItems* worn = nullptr;  // another game's things in the items' places
 };
 
 inline void q3_add_ammo(Q3PlayerState& ps, int32_t weapon, int32_t count) {
@@ -299,7 +315,10 @@ inline int32_t q3_pick_up(Q3PlayerState& ps, int32_t& health, int32_t item_index
   const auto items = q3_items(true);  // every base row at its own number, the pack's after
   if (item_index < 1 || item_index >= static_cast<int32_t>(items.size())) return 0;
   const Q3Item& item = items[static_cast<size_t>(item_index)];
-  const int32_t amount = how.count ? how.count : item.quantity;
+  const Q3WornItem* as = q3_worn_item(how.worn, item.class_name);
+  const int32_t amount = how.count                         ? how.count
+                         : as != nullptr && as->amount > 0 ? as->amount
+                                                           : item.quantity;
   switch (item.kind) {
     case kQ3ItemWeapon: {
       int32_t rounds = 0;
@@ -319,6 +338,13 @@ inline int32_t q3_pick_up(Q3PlayerState& ps, int32_t& health, int32_t item_index
       q3_add_ammo(ps, item.tag, amount);
       return q3_return_seconds(item, how);
     case kQ3ItemArmor: {
+      if (as != nullptr && as->tier >= 0) {
+        const Q3WornArmour now = q3_worn_armour_take(*how.worn, ps.stats[kQ3StatArmourTier],
+                                                     ps.stats[kQ3StatArmor], *as);
+        ps.stats[kQ3StatArmourTier] = now.tier;
+        ps.stats[kQ3StatArmor] = now.count;
+        return q3_return_seconds(item, how);
+      }
       const bool guard = q3_persistent_of(ps.stats[kQ3StatPersistent]) == kQ3PowerGuard;
       const int32_t most = ps.stats[kQ3StatMaxHealth] * (guard ? 1 : 2);
       ps.stats[kQ3StatArmor] += item.quantity;
@@ -327,7 +353,8 @@ inline int32_t q3_pick_up(Q3PlayerState& ps, int32_t& health, int32_t item_index
     }
     case kQ3ItemHealth: {
       const bool guard = q3_persistent_of(ps.stats[kQ3StatPersistent]) == kQ3PowerGuard;
-      const bool over = !guard && (item.quantity == 5 || item.quantity == 100);
+      const bool over =
+          !guard && (as != nullptr ? as->over : (item.quantity == 5 || item.quantity == 100));
       const int32_t most = over ? ps.stats[kQ3StatMaxHealth] * 2 : ps.stats[kQ3StatMaxHealth];
       health += amount;
       if (health > most) health = most;
@@ -374,7 +401,8 @@ inline bool q3_second(Q3PlayerState& ps, int32_t& health) {
   } else if (health > most) {
     --health;
   }
-  if (ps.stats[kQ3StatArmor] > most) --ps.stats[kQ3StatArmor];
+  // Another game's armour never drains.
+  if (ps.stats[kQ3StatArmor] > most && ps.stats[kQ3StatArmourTier] == 0) --ps.stats[kQ3StatArmor];
   return regen;
 }
 

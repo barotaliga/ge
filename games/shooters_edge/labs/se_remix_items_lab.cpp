@@ -100,6 +100,8 @@ void run(gl::Lab& lab) {
   for (const pf::ItemLook& l : worn->arsenal.looks) {
     const std::string setting(l.setting);
     const char last = setting.back();
+    if (!setting.starts_with("arsenal_health") && !setting.starts_with("arsenal_ammo"))
+      continue;  // an artifact's look gives nothing
     if (setting.starts_with("arsenal_health"))
       rows.push_back({std::string(kHealthNames[last - '1']), "Quake",
                       std::to_string(quake_points[last - '1']), std::to_string(l.amount)});

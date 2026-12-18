@@ -148,6 +148,7 @@ int32_t taken(Q3Game& g, Q3Ent& e, Q3Ent& other, bool& predicted) {
   how.weapon_return = g.set.weapon_respawn;
   how.dropped = (e.flags & kQ3FlDroppedItem) != 0;
   how.count = e.count;
+  how.worn = g.set.worn_items;
   const int32_t back = gc::q3_pick_up(c.ps, other.health, e.item, how);
   if (kind == gc::kQ3ItemPowerup) {
     deny_others(g, e, c);
@@ -314,7 +315,9 @@ void q3_think_item_respawn(Q3Game& g, Q3Ent& first) {
 void q3_touch_item(Q3Game& g, Q3Ent& e, Q3Ent& other) {
   if (!other.is_client || other.health < 1) return;
   Q3Client& c = g.client_of(other);
-  if (!gc::q3_can_grab(g.set.game_type, e.s.model, e.s.model2 != 0, c.ps, e.s.generic1)) return;
+  const gc::Q3WornItems* worn = g.set.worn_items;
+  if (!gc::q3_can_grab(g.set.game_type, e.s.model, e.s.model2 != 0, c.ps, e.s.generic1, worn))
+    return;
   q3_log(g, "Item: " + std::to_string(other.s.number) + " " + std::string(e.class_name));
   bool predicted = c.pers.predict_item_pickup;
   const int32_t back = taken(g, e, other, predicted);

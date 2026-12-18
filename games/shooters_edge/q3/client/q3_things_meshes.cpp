@@ -236,9 +236,12 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
                         int32_t material) {
   if (item.item <= 0 || size_t(item.item) >= items_.size()) return;
   const size_t row = size_t(item.item);
-  if (!item_read_[row][0]) return;
-  Size need = q3_size_of(items_[row][0].model);
-  need += q3_size_of(items_[row][1].model);
+  // Another game's look in this place (classic remix, q3_worn_things.hpp): its one model alone.
+  const Q3WornLook* worn = q3_worn_look(worn_, wear_, item.item);
+  if (!item_read_[row][0] && worn == nullptr) return;
+  const Thing& drawn = worn != nullptr ? worn->thing : items_[row][0];
+  Size need = q3_size_of(drawn.model);
+  if (worn == nullptr) need += q3_size_of(items_[row][1].model);
   if (!fits(need.times(eyes_.through != nullptr ? 2 : 1))) return;
   const gc::Q3Item& kind = gc::q3_items(true)[row];
   // Under cg_simpleItems, all but a flag is its icon facing the eye where it rests: no bob, no
@@ -263,7 +266,10 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
                           ? float(item.back_ms) / kItemGrowMs
                           : 1.0f;
   float scale = grown;
-  if (kind.kind == gc::kQ3ItemWeapon && kind.tag > 0 && kind.tag < gc::kQ3TeamArenaWeaponCount) {
+  if (worn != nullptr) {
+    at.z += float(worn->lift);
+  } else if (kind.kind == gc::kQ3ItemWeapon && kind.tag > 0 &&
+             kind.tag < gc::kQ3TeamArenaWeaponCount) {
     // A weapon's model is made about its grip: it turns about its middle here.
     const std::array<float, 3>& middle = arms_[size_t(kind.tag)].middle;
     at = at - turned.forward * middle[0] + turned.right * middle[1] - turned.up * middle[2];
@@ -271,8 +277,8 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
     scale = grown * kWeaponItemScale;
   }
   ca::Q3ModelOnFrame on;
-  on.model = &items_[row][0].model;
-  on.look = &items_[row][0].look;
+  on.model = &drawn.model;
+  on.look = &drawn.look;
   on.place = place_of(at, turned, scale);
   on.lit_at = on.place.origin;
   on.material = material;
@@ -285,7 +291,7 @@ void Q3Things::add_item(const ThingsFrame& f, const Q3Scene& scene, const Q3Scen
 
   // What goes with it: a health's sphere standing still, a power-up's ring turning the other way.
   const bool power = kind.kind == gc::kQ3ItemPowerup;
-  if (!item_read_[row][1] || (!health && !power)) return;
+  if (worn != nullptr || !item_read_[row][1] || (!health && !power)) return;
   if (power) at.z += kRingLift;
   ca::Q3ModelOnFrame with;
   with.model = &items_[row][1].model;

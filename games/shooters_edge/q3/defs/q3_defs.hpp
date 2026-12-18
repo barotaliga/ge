@@ -132,6 +132,7 @@ enum Q3Stat : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's
   kQ3StatClientsReady,
   kQ3StatMaxHealth,
   kQ3StatPersistent,  // Team Arena's persistent power held: its row's index in the item table
+  kQ3StatArmourTier,  // another game's armour worn (classic remix): its tier; 0 the game's own
 };
 
 // The slots of a player state's `persistant`, kept through a death.

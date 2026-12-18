@@ -46,6 +46,7 @@
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
+#include "shooters_edge/q3/defs/q3_worn_items.hpp"
 #include "shooters_edge/q3/server/q3_entity.hpp"
 #include "shooters_edge/q3/server/q3_space.hpp"
 
@@ -109,6 +110,9 @@ struct Q3Settings {
   // Another game's weapons in the slots (the server's `sv_wear`, read as a map starts;
   // q3_worn_arms.hpp); null: the game's own.
   const Q3Wear* wear = nullptr;
+  // Its armour, health and ammunition in the items' places (q3/defs/q3_worn_items.hpp; the wear's
+  // own); null: the game's own.
+  const gc::Q3WornItems* worn_items = nullptr;
   int32_t weapon_respawn = 5, weapon_team_respawn = 30;
   int32_t force_respawn = 20;
   // The single-player winners' stand: how far in front of the intermission's view and how far

@@ -45,7 +45,7 @@ void touch_items(Q3Predict& p, const Q3ServerStream& stream, const Q3Snapshot& s
     if (e.model < 1 || size_t(e.model) >= items.size()) continue;
     if (std::find(p.taken.begin(), p.taken.end(), e.number) != p.taken.end()) continue;
     if (!gc::q3_touches_item(ps, gc::q3_at(e.pos, at_ms))) continue;
-    if (!gc::q3_can_grab(p.game_type, e.model, e.model2 != 0, ps)) continue;
+    if (!gc::q3_can_grab(p.game_type, e.model, e.model2 != 0, ps, 0, p.worn_items)) continue;
     const gc::Q3Item& item = items[size_t(e.model)];
     const int32_t team = ps.persistant[gc::kQ3PersTeam];
     const bool own_flag = p.game_type == gc::kQ3GameCaptureTheFlag &&
