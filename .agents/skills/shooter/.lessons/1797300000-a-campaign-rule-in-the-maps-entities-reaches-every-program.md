@@ -1,7 +1,7 @@
 ---
 title: A campaign rule written into the map's entities reaches the packs' own program too
 date: 2026-11-10
-scope: games/shooters_edge/server/campaign_episodes.cpp, games/shooters_edge/server/campaign.cpp
+scope: games/shooters_edge/q1/server/campaign_episodes.cpp, games/shooters_edge/q1/server/campaign.cpp
 concepts: [episodes, start-map, bars, entity-text, serverflags, brush-model-size, door-link]
 ---
 

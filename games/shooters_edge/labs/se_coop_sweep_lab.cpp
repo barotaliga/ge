@@ -37,9 +37,9 @@
 #include "progs/vm.hpp"
 #include "shooters_edge/bots/coop_run.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
-#include "shooters_edge/server/campaign.hpp"
 #include "shooters_edge/sim/qc_program.hpp"
 #include "vfs/pak.hpp"
 
@@ -551,7 +551,7 @@ const gl::LabSpec kSpec{
     "se-coop-sweep",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/server/campaign.hpp in coop: joins, a death, a leave and the exit on "
+    "games/shooters_edge/q1/server/campaign.hpp in coop: joins, a death, a leave and the exit on "
     "every map",
     "shooter",
     "Does co-op hold together on every map: both players in, a death and the respawn, a leave and "

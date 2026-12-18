@@ -14,9 +14,9 @@
 
 #include "check.hpp"
 #include "shooters_edge/q1/server/commands.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/test_mod.hpp"
+#include "shooters_edge/q1/server/test_mod.hpp"
 
 namespace qcfix {
 

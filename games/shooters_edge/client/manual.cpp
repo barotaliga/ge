@@ -9,7 +9,7 @@
 #include "core/output.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/args.hpp"
-#include "shooters_edge/server/rules_manual.hpp"
+#include "shooters_edge/q1/server/rules_manual.hpp"
 
 namespace shooters_edge::client {
 

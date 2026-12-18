@@ -21,8 +21,8 @@
 #include "shooterbots/map_nav.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
-#include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 
 namespace sb = ge::shooterbots;

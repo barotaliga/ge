@@ -6,7 +6,7 @@
 // ge:keywords w_firerocket missile_touch t_damage startframe usercmd chatmessage
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_mod_match_test.cpp
-#include "shooters_edge/server/test_mod.hpp"
+#include "shooters_edge/q1/server/test_mod.hpp"
 
 #include <initializer_list>
 #include <utility>

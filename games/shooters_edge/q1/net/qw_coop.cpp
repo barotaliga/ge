@@ -11,7 +11,7 @@
 
 #include "shooters_edge/q1/net/qw_login.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/server/campaign.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 
 namespace shooters_edge::net {
 

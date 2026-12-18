@@ -1,7 +1,7 @@
 ---
 title: Put the rules' one view (Q) over the ABI's services, and the built-in copy and the package are one source
 date: 2026-11-14
-scope: games/shooters_edge/server/rules_calls.hpp, games/shooters_edge/sim/rules_api.hpp, games/shooters_edge/server/rules_package.cpp
+scope: games/shooters_edge/server/rules_calls.hpp, games/shooters_edge/sim/rules_api.hpp, games/shooters_edge/q1/server/rules_package.cpp
 concepts: [rules-package, native-program, services, side-by-side, abi]
 ---
 

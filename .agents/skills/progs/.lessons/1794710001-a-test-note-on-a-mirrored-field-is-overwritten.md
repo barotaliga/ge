@@ -1,7 +1,7 @@
 ---
 title: A test's note on a field the loop mirrors is overwritten
 date: 2026-10-30
-scope: games/shooters_edge/sim/qc_program.cpp, games/shooters_edge/server/test_mod.cpp
+scope: games/shooters_edge/sim/qc_program.cpp, games/shooters_edge/q1/server/test_mod.cpp
 concepts: [mirror, fields, test-program, worldspawn, campaign]
 ---
 

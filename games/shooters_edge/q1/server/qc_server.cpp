@@ -23,9 +23,9 @@
 #include "shooters_edge/classic/coop.hpp"
 #include "shooters_edge/q1/server/builtins.hpp"
 #include "shooters_edge/q1/server/catalogue.hpp"
+#include "shooters_edge/q1/server/client_data.hpp"
 #include "shooters_edge/q1/server/commands.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
-#include "shooters_edge/server/client_data.hpp"
 #include "shooters_edge/server/rjump_rules.hpp"
 #include "shooters_edge/server/shot_help.hpp"
 

@@ -533,7 +533,7 @@ program the classic server runs in place of a compiled one
   against this table. The game builds the same table in (`baseline_mod.hpp`'s `baseline_mod`,
   `campaign_mod`), so a build that loads no libraries (the web's) still has its rules, and the
   build makes them as the `arena` and `campaign` packages too (`build/<preset>/mods/`);
-  `server/rules_package.hpp`'s `load_rules_package` loads one and keeps it open for the process.
+  `q1/server/rules_package.hpp`'s `load_rules_package` loads one and keeps it open for the process.
   A rules package offered where a mod is asked for is refused by the loader, its game named.
 
 `tests/shooters_edge_rules_package_test.cpp` holds it: each package plays the built-in copy's

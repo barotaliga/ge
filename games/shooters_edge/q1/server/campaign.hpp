@@ -38,8 +38,8 @@
 #include <string>
 #include <vector>
 
+#include "shooters_edge/q1/server/campaign_episodes.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/server/campaign_episodes.hpp"
 
 namespace shooters_edge::server {
 

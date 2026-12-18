@@ -1,4 +1,4 @@
-// Tests: the campaign saved and loaded (games/shooters_edge/server/campaign_save.hpp): a game
+// Tests: the campaign saved and loaded (games/shooters_edge/q1/server/campaign_save.hpp): a game
 // saved mid-map, loaded and run on, has at every later frame the digest of the game never saved;
 // the program's strings (the engine's, the zone's) and the carried parms come back; the save is
 // refused when it cannot be made (a dead player, coop, a match's program) and a file damaged, of
@@ -16,9 +16,9 @@
 #include "progs/vm.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/server/campaign_save.hpp"
-#include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/test_mod.hpp"
+#include "shooters_edge/q1/server/campaign_save.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
+#include "shooters_edge/q1/server/test_mod.hpp"
 
 namespace {
 

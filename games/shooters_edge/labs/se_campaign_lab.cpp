@@ -39,16 +39,16 @@
 #include "progs/layout.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/client/campaign_view.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
+#include "shooters_edge/q1/server/campaign_save.hpp"
 #include "shooters_edge/q1/server/catalogue.hpp"
 #include "shooters_edge/q1/server/commands.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/q1/server/q1_save.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
+#include "shooters_edge/q1/server/test_mod.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
-#include "shooters_edge/server/campaign.hpp"
-#include "shooters_edge/server/campaign_save.hpp"
-#include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/test_mod.hpp"
 #include "shooters_edge/sim/arena.hpp"
 #include "vfs/pak.hpp"
 
@@ -341,7 +341,7 @@ void autoaim(gl::Lab& lab, const Inputs& in) {
             in);
 }
 
-// THE SAVE CHECKED (server/campaign_save.hpp): the game saved now, the save loaded into a second
+// THE SAVE CHECKED (q1/server/campaign_save.hpp): the game saved now, the save loaded into a second
 // campaign (`load` and `load_ctx` its own maps), and both run on `frames` frames with the same
 // packets (`packet(i)`, null for none): the frame their digests part at, -1 when they never do.
 struct SaveCheck {

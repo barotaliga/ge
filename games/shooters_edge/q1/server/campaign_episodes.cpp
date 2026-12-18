@@ -4,7 +4,7 @@
 // ge:keywords episodes_open shut_episode_bars episode_bars_message entity-text rewrite
 // ge:skill shooter progs
 // ge:test tests/shooters_edge_campaign_episodes_test.cpp
-#include "shooters_edge/server/campaign_episodes.hpp"
+#include "shooters_edge/q1/server/campaign_episodes.hpp"
 
 #include <cstdlib>
 

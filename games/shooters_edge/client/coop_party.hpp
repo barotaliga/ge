@@ -2,9 +2,9 @@
 // in coop beside the player, in his own process. The listen (listen.hpp) owns one in a campaign:
 //
 // - `addbot [novice|average|expert] [escort|helper]` (or `coopgame <n>`'s bots) seats a companion
-//   in the lowest free slot: it joins the campaign (server/campaign.hpp's `campaign_join`), so the
-//   host carries it from map to map like any player, its inventory in its spawn parms; `removebot`
-//   lets the highest one go;
+//   in the lowest free slot: it joins the campaign (q1/server/campaign.hpp's `campaign_join`), so
+//   the host carries it from map to map like any player, its inventory in its spawn parms;
+//   `removebot` lets the highest one go;
 // - every map entered (a level change, a restart, a new game) builds the companions' NAV off the
 //   map (shooterbots/map_nav.hpp: its doors, plats, teleporters and water) and makes each companion
 //   afresh on it, the player (slot 0) its leader;
@@ -37,7 +37,7 @@
 #include "shooterbots/nav.hpp"
 #include "shooterbots/party.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/server/campaign.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 
 namespace shooters_edge::client {
 

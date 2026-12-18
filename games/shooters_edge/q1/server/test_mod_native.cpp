@@ -7,7 +7,7 @@
 // ge:keywords missile_touch w_firerocket startframe native_test_mod
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_native_rules_test.cpp
-#include "shooters_edge/server/test_mod.hpp"
+#include "shooters_edge/q1/server/test_mod.hpp"
 
 #include <bit>
 #include <cstdint>

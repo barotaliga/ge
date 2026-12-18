@@ -15,8 +15,8 @@
 #include "console/console.hpp"
 #include "shooters_edge/client/coop_mode.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/test_mod.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
+#include "shooters_edge/q1/server/test_mod.hpp"
 
 namespace {
 

@@ -1,7 +1,7 @@
 ---
 title: Save the whole server and check it by playing on beside the game never saved
 date: 2026-10-31
-scope: games/shooters_edge/server/campaign_save.cpp, games/shooters_edge/labs/se_campaign_lab.cpp
+scope: games/shooters_edge/q1/server/campaign_save.cpp, games/shooters_edge/labs/se_campaign_lab.cpp
 concepts: [save, load, campaign, digest, area-links, strings, static-assert, continuation]
 ---
 

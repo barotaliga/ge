@@ -1,5 +1,5 @@
 // THE DEDICATED COOP SERVER: `sesv` with `sv_coop 1` runs the campaign in coop
-// (server/campaign.hpp) in place of a match, with nobody's window behind it, and serves it over
+// (q1/server/campaign.hpp) in place of a match, with nobody's window behind it, and serves it over
 // the QuakeWorld protocol through the coop door (qw_coop.hpp) as the window's coop game is
 // served. Clients who connect enter the campaign on a free coop start and are carried from map
 // to map; `sv_coop_bots` companions (client/coop_party.hpp: 0 to 7) play beside them from the

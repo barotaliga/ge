@@ -50,7 +50,7 @@
 #include "shooterbots/way_through.hpp"
 #include "shooters_edge/bots/arrival_gear.hpp"
 #include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/server/campaign.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 
 namespace shooters_edge::bots {
 

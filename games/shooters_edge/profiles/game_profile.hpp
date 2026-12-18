@@ -103,7 +103,7 @@ struct GameProfile {
   Arsenal arsenal;  // its weapons and armour as data, which our programs read (arsenal.hpp)
   std::span<const WordRow> words;  // what its server prints (words.hpp)
   // Each episode's first map, in order: the start map opens them one at a time, each once the
-  // one before is done (server/campaign_episodes.hpp).
+  // one before is done (q1/server/campaign_episodes.hpp).
   std::span<const std::string_view> episode_maps;
   // The number keys' weapon groups with cl_weapongroups 1 (client/weapon_groups.hpp): key 1's
   // first, each the game's weapon keys best first ("7 6").

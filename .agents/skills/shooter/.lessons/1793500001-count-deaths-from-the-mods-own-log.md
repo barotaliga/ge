@@ -1,7 +1,7 @@
 ---
 title: Count a mod's deaths from its frag log, not from the hooks the server calls
 date: 2026-10-29
-scope: games/shooters_edge/server/mod_match.cpp, games/shooters_edge/labs/se_mod_lab.cpp
+scope: games/shooters_edge/q1/server/mod_match.cpp, games/shooters_edge/labs/se_mod_lab.cpp
 concepts: [hooks, respawn, frag-log, logfrag, mod-match, report]
 ---
 

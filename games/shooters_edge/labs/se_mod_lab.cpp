@@ -1,6 +1,6 @@
 // LAB `se-mod`: does a multiplayer mod run under the mod server as its hooks and builtins say?
 // A mod (the assembled test mod, or a progs from `--progs`) plays a match on the test arena with
-// bots until its time limit changes the level (games/shooters_edge/server/mod_match.hpp): tables
+// bots until its time limit changes the level (games/shooters_edge/q1/server/mod_match.hpp): tables
 // of the hooks called and how often, every builtin called by number and how often, and the frags
 // and deaths; the arena from above with every player's path and every missile; the frags against
 // the clock; a timeline of the hooks; the match's digest, which `make labs-smoke` holds.
@@ -17,7 +17,7 @@
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/server/mod_match.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/sim/arena.hpp"
 
 namespace {
@@ -236,8 +236,9 @@ void run(gl::Lab& lab) {
         "next: read the fault's QC stack and the builtin it names in "
         "games/shooters_edge/q1/server/catalogue.hpp");
   if (opt.progs.empty() && !r.ended)
-    lab.fail("se-mod: the test mod's time limit never ended the match",
-             "next: raise --frames or read StartFrame in games/shooters_edge/server/test_mod.cpp");
+    lab.fail(
+        "se-mod: the test mod's time limit never ended the match",
+        "next: raise --frames or read StartFrame in games/shooters_edge/q1/server/test_mod.cpp");
   if (opt.progs.empty() && r.frag_log.empty())
     lab.fail("se-mod: nobody was fragged",
              "next: run tests/shooters_edge_mod_match_test.cpp (rockets_frag_and_the_logs_follow)");

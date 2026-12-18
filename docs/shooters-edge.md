@@ -315,7 +315,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   air's (`sv_wind`, `sv_hour`) and `quit`. No weather falls on a classic level.
 - **The campaign** (M18s4): ESCAPE ▸ SINGLE PLAYER ▸ NEW GAME (or `newgame` in the console)
   plays the packs' own single-player program from the map `start`, on the campaign host
-  (`server/campaign.hpp`): the maps in a chain, the next one read when the program changes level,
+  (`q1/server/campaign.hpp`): the maps in a chain, the next one read when the program changes level,
   the parms and runes carried, the game paused while the menu or the console is up. Lit when
   the packs carry a `progs.dat` of the single-player form (or `-progs` names one). `map <name>`
   plays it from that map until a match's rules are set, as the classic games' `deathmatch 0` at
@@ -333,7 +333,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   name, spectators last, a team column and the teams' board first with teamplay; the teams'
   board shows by itself while the player is dead. The HUD shows the keys, the runes, the cloak and the suit, each
   read by the program's own item constants. Each frame the server hands the player his own data
-  (`server/client_data.hpp`): a blow he took kicks the view away from where it came from and
+  (`q1/server/client_data.hpp`): a blow he took kicks the view away from where it came from and
   flashes the screen (the blood red, what the armour took a duller amber); the weapon's punch
   kicks the view (never the aim) and springs back as the server decays it; and with
   LOOKSPRING on (`lookspring 1`) the pitch drifts, while he walks with the mouse still, to the
@@ -341,7 +341,7 @@ build/release/se +set fs_basegame q1 +set fs_basedir_q1 ~/games/classic +map dm6
   temporary entities (gunshots and spikes sparking off the walls, explosions, teleports, lava,
   the beams' ends) and its blood bursts are drawn by the game's effects. `save <name>` in the
   console keeps the game as it is in `<game folder>/saves/<name>.save` and `load <name>` brings
-  it back (`server/campaign_save.hpp`): the whole running game on `engine/save`, the map started
+  it back (`q1/server/campaign_save.hpp`): the whole running game on `engine/save`, the map started
   again and the save read over it, so a loaded game plays on exactly as the one never saved did.
   Only a single-player game saves, and not at the level's end or with the player dead.
   `save <name>.sav` writes the classic text save instead, `<game folder>/<name>.sav`, where the
@@ -1296,7 +1296,7 @@ program. Both of ours are C++ (`campaign_mod`, `baseline_mod` in `server/baselin
 
 ### Co-op and its companions
 
-A campaign in coop is the campaign host (`server/campaign.hpp`) with more than one player and
+A campaign in coop is the campaign host (`q1/server/campaign.hpp`) with more than one player and
 `coop 1`: every player starts at the map's coop starts, is carried from map to map in his own
 spawn parms, takes keys the others still find, and comes back on a coop start with a fresh
 inventory when he dies, the map going on, on a coop start no one stands on. Teammates are spared:
@@ -1306,7 +1306,7 @@ harm); his own blast still harms himself. Monsters choose among the players. On 
 episodes open one at a time, alone or in coop: the first always, each next once the one before
 is done, and a done one shuts (`sv_episodes_done`, a rune's bit each, recorded by the campaign
 host when an episode is left with its rune and archived by the window from game to game; the
-host keeps the bars of an episode not yet open shut, `server/campaign_episodes.hpp`).
+host keeps the bars of an episode not yet open shut, `q1/server/campaign_episodes.hpp`).
 
 A COMPANION (`shooterbots/companion.hpp`) is a fighter that plays beside the player rather than for
 him, an enabler: it keeps at his shoulder, steps out of his way, kills only what has come for him
@@ -1339,7 +1339,7 @@ once, with `sv_coop_bots` companions (1 by default, at most seven: eight players
 monsters' for everyone. `coopgame [bots] [novice|average|expert] [map]` starts one by hand, and
 `addbot` and `removebot` change the party during it (`client/coop_party.hpp`). `addbot` in a
 single-player game seats a companion too, at any time: the game turns cooperative there and then
-(`server/campaign.hpp`'s `campaign_set_coop`: a death respawns at a coop start instead of
+(`q1/server/campaign.hpp`'s `campaign_set_coop`: a death respawns at a coop start instead of
 restarting the map, and a weapon stays for the others: `coop_pickup_weapons`) and turns back to single player when the last
 companion leaves; the game saves again once it has gone. With `sv_port`
 set, others join the coop game over the classic protocol as they would a server

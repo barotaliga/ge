@@ -47,7 +47,7 @@ episode hall stands open from the first visit, any episode can be played first, 
 on the HUD are only those taken in this game. The start map's own bars that need `registered`
 are the only gate [read: the engine sets nothing else].
 
-Ours [read]: `server/campaign_episodes.hpp` and `campaign.cpp` (`keep_episodes`,
+Ours [read]: `q1/server/campaign_episodes.hpp` and `campaign.cpp` (`keep_episodes`,
 `shut_episode_bars`): `sv_episodes_done`, archived by the window (`client/coop_mode.cpp`), is
 added to the start map's `serverflags` on every start, including a new game, and the start map's
 registered-only triggers in front of episodes not yet open are rewritten into message triggers.

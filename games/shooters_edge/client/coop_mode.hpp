@@ -12,7 +12,7 @@
 //   order below on.
 // - `sv_episodes_done` (a bit an episode, as its rune's) is what the player has finished, alone or
 //   in coop: the start map opens each next episode once the one before is done and shuts a done
-//   one (server/campaign_episodes.hpp), the host sets the bit when an episode is left with its
+//   one (q1/server/campaign_episodes.hpp), the host sets the bit when an episode is left with its
 //   rune, and the window keeps it from game to game (and new game to new game). A new single-
 //   player game starts with it too.
 //

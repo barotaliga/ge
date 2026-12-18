@@ -173,13 +173,13 @@ Read by a clean-room reader (2026-11-10) from the GPL single-player engine and p
   approach: both wait for the trigger. Episode 4's bars are one named door (model 26). `measured`
   Our engine sizes an inline model at the record's bounds, unwidened (`bi_setmodel`), so there
   the two halves do not join and the unnamed one opens on approach; the campaign host names it
-  while its episode is shut (`server/campaign_episodes.hpp`). Widening moves our campaign's set
+  while its episode is shut (`q1/server/campaign_episodes.hpp`). Widening moves our campaign's set
   pieces and the coop goldens, so it is its own change. `measured`
 - **The full-game-only trigger** (`trigger_onlyregistered`): players only, a 2 s cooldown; with
   the full game it clears its message, fires its targets once and removes itself; on the
   shareware packs it centre-prints its message with `misc/talk.wav`. `read`
 - **No order**: the classic program opens episodes 2 to 4 together with the full game; nothing
-  makes them follow one another (that is our host's rule, `server/campaign_episodes.hpp`).
+  makes them follow one another (that is our host's rule, `q1/server/campaign_episodes.hpp`).
   `serverflags` is the only record of a done episode: a new game (`map`) zeroes it, a level
   change keeps it, a death restart returns it to what the map was entered with, and only a save
   file keeps it across runs. `read`

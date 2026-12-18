@@ -5,7 +5,7 @@
 // ge:keywords rules-package rules_progs load_rules_package dispatch services native-program
 // ge:skill mod progs shooter
 // ge:test tests/shooters_edge_rules_package_test.cpp
-#include "shooters_edge/server/rules_package.hpp"
+#include "shooters_edge/q1/server/rules_package.hpp"
 
 #include <cstdio>
 #include <memory>
