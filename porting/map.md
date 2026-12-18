@@ -180,6 +180,7 @@ the row when the file moves.
 | `kits/brush/trace_q3.cpp` | Quake III Arena `code/qcommon/cm_trace.c`, `cm_test.c`, `cm_load.c` | CM_Trace CM_TraceThroughTree CM_TraceThroughLeaf CM_TraceThroughBrush CM_PositionTest CM_TestInLeaf CM_TestBoxInBrush CM_BoxLeafnums CM_PointContents CMod_LoadBrushes CM_BoundBrush SURFACE_CLIP_EPSILON |
 | `kits/gen3/adaptive.cpp` | `quake3/code/qcommon/huffman.c`; `porting/shooters-edge/q3-wire.md` | Huff_Compress Huff_Decompress Huff_addRef Huff_transmit Huff_Receive |
 | `kits/gen3/bits.cpp` | `quake3/code/qcommon/msg.c`, `huffman.c`; `porting/shooters-edge/q3-wire.md` | MSG_WriteBits MSG_ReadBits MSG_WriteString MSG_ReadBigString msg_hData Huff_offsetTransmit Huff_offsetReceive |
+| `kits/gen3/browse.cpp` | `quake3/code/server/sv_main.c` | SVC_Info SVC_Status SV_MasterHeartbeat HEARTBEAT_GAME |
 | `kits/gen3/channel.cpp` | `quake3/code/qcommon/net_chan.c`, `client/cl_net_chan.c`, `server/sv_net_chan.c` | Netchan_Transmit Netchan_TransmitNextFragment Netchan_Process FRAGMENT_SIZE CL_Netchan_Encode SV_Netchan_Encode CL_Netchan_Decode SV_Netchan_Decode |
 | `kits/gen3/delta.cpp` | `quake3/code/qcommon/msg.c` | MSG_WriteDeltaEntity MSG_ReadDeltaEntity MSG_WriteDeltaKey MSG_ReadDeltaKey FLOAT_INT_BITS FLOAT_INT_BIAS |
 | `kits/gen3/oob.cpp` | `quake3/code/qcommon/net_chan.c`, `common.c`, `client/cl_main.c`, `server/sv_main.c`, `sv_client.c` | NET_OutOfBandPrint NET_OutOfBandData SV_ConnectionlessPacket getchallenge challengeResponse connect connectResponse Info_ValueForKey Info_SetValueForKey |

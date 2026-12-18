@@ -1,21 +1,21 @@
-// ge:summary Quake III Arena's browser answers and master heartbeats: the texts, the bucket
-// ge:keywords q3 browse getinfo getstatus heartbeat bucket info-string status-lines
-// ge:skill net shooter
-// ge:test tests/shooters_edge_q3_browse_test.cpp
-#include "shooters_edge/q3/net/q3_browse.hpp"
+// ge:summary Browser answers and master heartbeats: the texts, the bucket
+// ge:keywords browse getinfo getstatus heartbeat bucket info-string status-lines
+// ge:skill gen3 net
+// ge:test tests/gen3_browse_test.cpp
+#include "gen3/browse.hpp"
 
 #include <algorithm>
 
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 
-namespace shooters_edge::net {
+namespace ge::gen3 {
 namespace {
 
 constexpr int32_t kBucketMost = 10, kBucketEveryMs = 100;
 constexpr int64_t kBeatEveryMs = 300000;
 
-// Whether an info string can carry `value` (q3_oob.hpp's `ge::gen3::packet_info_set` refuses the
+// Whether an info string can carry `value` (oob.hpp's `packet_info_set` refuses the
 // same).
 bool carried(std::string_view value) { return value.find_first_of("\\;\"") == value.npos; }
 
@@ -38,7 +38,7 @@ bool after_word(std::string_view text, std::string_view word, std::string_view& 
 
 }  // namespace
 
-std::string q3_info_answer(const Q3BrowseFacts& facts, std::string_view challenge) {
+std::string info_answer(const BrowseFacts& facts, std::string_view challenge) {
   std::string info;
   pair(info, "challenge", challenge);
   pair(info, "protocol", std::to_string(facts.protocol));
@@ -54,31 +54,31 @@ std::string q3_info_answer(const Q3BrowseFacts& facts, std::string_view challeng
   return "infoResponse\n" + info;
 }
 
-std::string q3_status_answer(const Q3BrowseFacts& facts, std::string_view challenge) {
+std::string status_answer(const BrowseFacts& facts, std::string_view challenge) {
   std::string info = facts.server_info;
-  if (!challenge.empty()) ge::gen3::packet_info_set(info, "challenge", challenge);
+  if (!challenge.empty()) packet_info_set(info, "challenge", challenge);
   std::string text = "statusResponse\n" + info + "\n";
-  for (const Q3BrowsePlayer& p : facts.players) {
+  for (const BrowsePlayer& p : facts.players) {
     std::string name;
     for (const char c : p.name)
       if (c != '"' && c != '\n') name += c;
     const std::string row =
         std::to_string(p.score) + " " + std::to_string(p.ping) + " \"" + name + "\"\n";
-    if (text.size() + row.size() > kQ3BrowseBytes) break;
+    if (text.size() + row.size() > kBrowseBytes) break;
     text += row;
   }
   return text;
 }
 
-bool q3_read_info_answer(std::string_view text, std::string& info) {
+bool read_info_answer(std::string_view text, std::string& info) {
   std::string_view rest;
   if (!after_word(text, "infoResponse", rest)) return false;
   info = std::string(rest.substr(0, rest.find('\n')));
   return true;
 }
 
-bool q3_read_status_answer(std::string_view text, std::string& info,
-                           std::vector<Q3BrowsePlayer>& players) {
+bool read_status_answer(std::string_view text, std::string& info,
+                        std::vector<BrowsePlayer>& players) {
   std::string_view rest;
   if (!after_word(text, "statusResponse", rest)) return false;
   const size_t end = rest.find('\n');
@@ -88,15 +88,14 @@ bool q3_read_status_answer(std::string_view text, std::string& info,
   while (!rest.empty()) {
     const size_t stop = std::min(rest.find('\n'), rest.size());
     std::vector<std::string> words;
-    ge::gen3::line_words(rest.substr(0, stop), words);
-    if (words.size() >= 3)
-      players.push_back({ge::gen3::read_int(words[0]), ge::gen3::read_int(words[1]), words[2]});
+    line_words(rest.substr(0, stop), words);
+    if (words.size() >= 3) players.push_back({read_int(words[0]), read_int(words[1]), words[2]});
     rest = stop >= rest.size() ? std::string_view() : rest.substr(stop + 1);
   }
   return true;
 }
 
-bool q3_browse_draw(Q3BrowseBucket& bucket, int32_t now_ms) {
+bool browse_draw(BrowseBucket& bucket, int32_t now_ms) {
   const int32_t passed = now_ms - bucket.filled_ms;
   if (passed < 0) bucket.filled_ms = now_ms;  // a clock set back
   if (passed >= kBucketEveryMs) {
@@ -113,10 +112,12 @@ bool q3_browse_draw(Q3BrowseBucket& bucket, int32_t now_ms) {
   return true;
 }
 
-std::string_view q3_heartbeat_text() { return "heartbeat QuakeArena-1\n"; }
+std::string heartbeat_text(std::string_view game_word) {
+  return "heartbeat " + std::string(game_word) + "\n";
+}
 
-std::vector<ge::net::Address> q3_beats_due(Q3Beats& beats, int64_t now_ms, int clients,
-                                           int max_clients, bool force) {
+std::vector<ge::net::Address> beats_due(Beats& beats, int64_t now_ms, int clients, int max_clients,
+                                        bool force) {
   const int fill = clients <= 0 ? 0 : clients >= max_clients ? 2 : 1;
   const bool moved = beats.fill >= 0 && fill != beats.fill;
   beats.fill = fill;
@@ -126,4 +127,4 @@ std::vector<ge::net::Address> q3_beats_due(Q3Beats& beats, int64_t now_ms, int c
   return beats.masters;
 }
 
-}  // namespace shooters_edge::net
+}  // namespace ge::gen3
