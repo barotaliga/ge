@@ -160,7 +160,7 @@ TEST(canned_messages_say_the_players_state) {
   expect(msg("took"), "");
   expect(msg("point"), "");
   f.con.execute("set nick cap");
-  expect(msg("help"), "\rcap: {&c03Fq&cfff} {&cff0help&cfff} {&cff0[&cfff}{%l}{&cff0]&cfff} {%e}");
+  expect(msg("help"), "\rcap: quad {&cff0help&cfff} {&cff0[&cfff}{%l}{&cff0]&cfff} {%e}");
   hud::Status dead = rocketeer();
   dead.health = 0;
   cl::team_frame(f.con, f.chat, dead, "dm6");
@@ -248,8 +248,8 @@ TEST(set_ex_fills_in_and_set_tp_takes_only_teamplay_settings) {
   CHECK(f.con.cvars().find("said")->value == "34 \x10ok\x11");
   CHECK(f.con.cvars().find("said2")->value == "34 $[ok$]");
   f.con.clear_problems();
-  f.con.execute("set_tp tp_loadlocs 0; set_tp cl_parseSay 0");
-  CHECK(f.con.cvars().find("tp_loadlocs")->value == "0");
+  f.con.execute("set tp_custom far; set_tp tp_custom near; set_tp cl_parseSay 0");
+  CHECK(f.con.cvars().find("tp_custom")->value == "near");
   CHECK(f.con.cvars().find("cl_parseSay")->value == "1" && !f.con.problems().empty());
   f.con.add_macro("health", [] { return std::string("34"); });
   f.con.clear_output();
@@ -267,7 +267,7 @@ TEST(the_team_macros_name_the_players_state) {
   expect(x("$weapon $weaponnum [$weapons] $bestweapon:$bestammo"), "rl 7 [rl/sg/axe] rl:23");
   expect(x("$powerups|$colored_powerups|$colored_short_powerups|$tp_powerups"), "quad|quad|q|quad");
   expect(x("$tp_powerups $need $location $took $point"),
-         "q armor/health someplace nothing nothing");
+         "quad armor/health someplace nothing nothing");
   expect(x("$ledstatus $ledpoint $matchstatus $team1"), "$R $B disconnected team1");
   hud::Status s = rocketeer();
   s.keyed.set = true;  // Quake II: its own weapons by their words
@@ -346,7 +346,7 @@ TEST(a_made_up_name_and_flood_protection) {
   cl::team_frame(f.con, f.chat, rocketeer(), "dm6");
   f.con.execute("cl_floodprot 1");
   f.con.clear_output();
-  f.con.execute("say a; say b; say c");
+  f.con.execute("say a; say b; say c; say d; say e");
   CHECK_MSG(f.sent.size() == 4, "the fifth line in four seconds is held back");
   CHECK(!f.con.output().empty() && f.con.output().back() == "Flood Protection");
 }

@@ -51,7 +51,6 @@ std::string power_words(const con::Console& c, const hud::Status& s, const std::
 }  // namespace
 
 void add_team_macros(con::Console& con, TeamChat& chat) {
-  con::Cvars& v = con.cvars();
   con.set_macro_widths("tp_length_", "tp_align_");  // `set tp_length_health 3`: a fixed column
   // Every one tells what the player holds or where they are: a team macro (console.hpp), which a
   // strict ruleset keeps scripts from acting on.
