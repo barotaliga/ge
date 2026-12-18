@@ -22,6 +22,9 @@ using namespace detail::bsp_draw;
 // screen (their boxes there meet): it goes in the layer after the last such one. Faces off the
 // screen are left out. Past kOverLayers layers the rest share the last.
 constexpr size_t kOverLayers = 24;
+// A traced moving light that moved less than this since the last frame keeps its slot's history
+// (BspDraw::rays), m: a blast stands still, a shot in flight starts afresh every frame.
+constexpr float kRaysStillM = 0.02f;
 void over_layers(BspDraw& d, const Scene& s, const r::FrameView& view) {
   d.over_layers.clear();
   if (d.staged.soft[3] < 0.5f) return;
@@ -463,10 +466,43 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   const int bodies = o.raytrace > 0 ? ray_bodies(d.caster_boxes, view.eye, d.staged.ray_bodies) : 0;
   set4(d.staged.glow, std::max(o.glow, 0.0), std::clamp(o.raytrace, 0, 3),
        std::clamp(o.raytrace_rays, 1, 16), bodies);
+  // r_raytrace's shadows at half resolution (BspDraw::rays): the traced moving lights that cast,
+  // a slot each in the order of the lights (bsp.wgsl's rays_light), and whether each slot holds
+  // the light it held last frame where it stood (its history kept).
+  {
+    int slots = 0;
+    float keep[kRaySlots] = {};
+    if (o.raytrace > 0) {
+      for (const GpuLight& g : d.frame_lights) {
+        if (slots >= kRaySlots) break;
+        if (g.info[2] < 0.5f || (g.info[0] < 0 && g.more[0] < 0) || g.colour[3] > 0.5f) continue;
+        const auto& was = d.rays_at[size_t(slots)];
+        const float dx = g.pos[0] - was[0], dy = g.pos[1] - was[1], dz = g.pos[2] - was[2];
+        keep[slots] = d.rays_ran && slots < d.rays_were &&
+                              dx * dx + dy * dy + dz * dz < kRaysStillM * kRaysStillM
+                          ? 1.0f
+                          : 0.0f;
+        d.rays_at[size_t(slots)] = {g.pos[0], g.pos[1], g.pos[2]};
+        ++slots;
+      }
+    }
+    d.rays_now = slots > 0 && o.raytrace_half && world_look(d) == WorldLook::modern &&
+                 d.rays_group && d.p_rays != gpu::PipelineSet::kNone;
+    set4(d.staged.rays_keep[0], keep[0], keep[1], keep[2], slots);
+    set4(d.staged.rays_keep[1], keep[3], keep[4], keep[5], d.rays_now ? 1 : 0);
+    d.rays_were = slots;
+    d.rays_ran = d.rays_now;
+  }
   // r_raytrace 3: the moving lights' bounce off the walls they strike (world_rays.hpp).
-  const int bounced =
-      o.raytrace > 2 ? bounce_points(d.ray_world, d.dynamic, o.dynamic_strength, d.staged.bounce)
-                     : 0;
+  if (o.raytrace > 2 && d.ray_albedo.size() != d.ray_textures.size()) {
+    const std::vector<std::array<float, 3>> means = texture_means(s);
+    d.ray_albedo.assign(d.ray_textures.size(), {0.35f, 0.35f, 0.35f});
+    for (size_t i = 0; i < d.ray_textures.size(); ++i)
+      if (d.ray_textures[i] < means.size()) d.ray_albedo[i] = means[d.ray_textures[i]];
+  }
+  const int bounced = o.raytrace > 2 ? bounce_points(d.ray_world, d.dynamic, o.dynamic_strength,
+                                                     d.staged.bounce, d.ray_albedo)
+                                     : 0;
   // y: the map's own light is coloured in its lightmaps (a 46 map's are), so the rebake lends it
   // only its direction, never its colour (bsp.wgsl's `rebaked`).
   set4(d.staged.bounce_info, bounced, s.map.family == ge::brush::Family::v46 ? 1 : 0,

@@ -372,7 +372,7 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
        Slot::texture,      Slot::texture,      Slot::texture,      Slot::storage_read,
        Slot::depth_array,  Slot::texture,      Slot::cube,         Slot::texture,
        Slot::texture,      Slot::storage_read, Slot::texture_raw,  Slot::texture_raw,
-       Slot::texture_raw},
+       Slot::texture_raw,  Slot::texture_raw},
       both);
   d.face_ids_blank = r::make_texture(device, "bsp.ids.blank", 1, 1, 1, kFaceIdFormat,
                                      wgpu::TextureUsage::TextureBinding);
@@ -587,6 +587,8 @@ void create_bsp_targets(gpu::Device& device, BspDraw& d, const r::FrameTargets& 
   // The figures' own pass's two pictures (bsp.wgsl's figure_at, figure_hidden): the modern look's.
   d.figure_at_view = {};
   d.figure_hidden_view = {};
+  d.rays_out_view = {};
+  d.rays_history_view = {};
   if (d.options.mode == Mode::v2) {
     const auto use = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
     d.figure_at = r::make_texture(device, "bsp.figures.at", targets.width, targets.height, 1,
@@ -595,7 +597,17 @@ void create_bsp_targets(gpu::Device& device, BspDraw& d, const r::FrameTargets& 
     d.figure_hidden = r::make_texture(device, "bsp.figures", targets.width, targets.height, 1,
                                       kFigureHiddenFormat, use);
     d.figure_hidden_view = d.figure_hidden.CreateView();
+    // "bsp.rays" (BspDraw::rays): half the size, rounded up; the history a copy of it.
+    const uint32_t hw = (targets.width + 1) / 2, hh = (targets.height + 1) / 2;
+    d.rays_out = r::make_texture(device, "bsp.rays", hw, hh, 1, kRaysFormat,
+                                 use | wgpu::TextureUsage::CopySrc);
+    d.rays_out_view = d.rays_out.CreateView();
+    d.rays_history =
+        r::make_texture(device, "bsp.rays.history", hw, hh, 1, kRaysFormat,
+                        wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst);
+    d.rays_history_view = d.rays_history.CreateView();
   }
+  d.rays_ran = false;
   make_bsp_group(device, d);
   create_bsp_cull_targets(device, d.cull, targets);
   d.culled_frames = 0;  // the new pyramid holds no frame yet

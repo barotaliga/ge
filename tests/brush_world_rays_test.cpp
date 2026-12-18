@@ -6,6 +6,8 @@
 // ge:summary Tests for r_raytrace's world: the map's faces and the casters' capsules
 // ge:keywords test brush raytrace r_raytrace world-trace trace-bodies capsule
 // ge:skill brush testing
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -170,6 +172,101 @@ TEST(moving_light_bounces_off_the_floor) {
   // A light of its wall's (a share of the lightmap) bounces nothing.
   light.of_wall = true;
   CHECK(ba::bounce_points(world, {&light, 1}, 1.0, rows) == 0);
+}
+
+// One wide floor (map units), its texture 0.
+b::Map floor_map(float half) {
+  b::Map m;
+  m.textures.resize(1);
+  const uint32_t base = uint32_t(m.vertices.size());
+  const float corners[4][2] = {{-half, -half}, {half, -half}, {half, half}, {-half, half}};
+  for (const auto& c : corners) {
+    b::Vertex v;
+    v.pos[0] = c[0];
+    v.pos[1] = c[1];
+    v.nrm[2] = 1;
+    m.vertices.push_back(v);
+  }
+  b::Surface s;
+  s.kind = b::SurfaceKind::planar;
+  for (uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) m.indices.push_back(base + i);
+  s.count = 6;
+  m.surfaces.push_back(s);
+  m.models.resize(1);
+  m.models[0].surface_count = 1;
+  return m;
+}
+
+// world_rays.cpp's (and bsp.wgsl's modern_dynamic_light's) falloff, before the facing.
+double falloff(double d, double reach) {
+  if (d >= reach) return 0;
+  const double x = d / reach, x2 = x * x;
+  const double edge = std::clamp(1.0 - x2 * x2, 0.0, 1.0);
+  const double at_match = std::max(1.0 - 3.0 / reach, 0.0);
+  return at_match * (9.0 + 0.36) / (d * d + 0.36) * edge * edge;
+}
+
+TEST(bounce_takes_the_walls_colour) {
+  const ge::render::TracePack pack = ba::world_trace(floor_map(400));
+  CHECK(ba::world_textures(pack) == std::vector<uint32_t>(pack.tri_count, 0));
+  const ge::bake::Bvh world = ba::world_bvh(pack);
+  ba::DynamicLight light;
+  light.pos[1] = 1.0;
+  light.radius = 8;
+  const std::vector<std::array<float, 3>> red(pack.tri_count, {0.6f, 0.1f, 0.05f});
+  float rows[ba::kBouncePoints * 3][4] = {};
+  const int n = ba::bounce_points(world, {&light, 1}, 1.0, rows, red);
+  CHECK(n > 0);
+  for (ptrdiff_t i = 0; i < ptrdiff_t{n}; ++i) {
+    const float* c = rows[(i * 3) + 2];
+    CHECK(std::fabs(c[0] / c[1] - 6.0f) < 1e-3f && std::fabs(c[0] / c[2] - 12.0f) < 1e-3f);
+  }
+}
+
+// THE BOUNCE'S STRENGTH (M104e): the points bounce_points makes, summed as bsp.wgsl's bounce_light
+// sums them, light a point over a lit floor as the floor's one bounce does, worked out by many
+// rays from the point (each meeting the floor where the light lit it, given back by its albedo).
+TEST(bounce_matches_one_bounce_of_the_floor) {
+  const ge::render::TracePack pack = ba::world_trace(floor_map(1200));
+  const ge::bake::Bvh world = ba::world_bvh(pack);
+  constexpr double kAlbedo = 0.2;
+  const std::vector<std::array<float, 3>> grey(pack.tri_count, {0.2f, 0.2f, 0.2f});
+  ba::DynamicLight light;
+  light.pos[1] = 1.0;
+  light.radius = 8;
+  float rows[ba::kBouncePoints * 3][4] = {};
+  const int n = ba::bounce_points(world, {&light, 1}, 1.0, rows, grey);
+  CHECK(n > 0);
+  // A point 2 m up and 1.5 m aside, looking down at the floor.
+  const double p[3] = {1.5, 2.0, 0.0}, nrm[3] = {0, -1, 0};
+  double vpl = 0;
+  for (ptrdiff_t i = 0; i < ptrdiff_t{n}; ++i) {
+    const float* a = rows[i * 3];
+    const float* an = rows[(i * 3) + 1];
+    const double to[3] = {a[0] - p[0], a[1] - p[1], a[2] - p[2]};
+    const double d2 = std::max(to[0] * to[0] + to[1] * to[1] + to[2] * to[2], 0.25);
+    const double len = std::sqrt(d2);
+    const double cx = std::max(-(an[0] * to[0] + an[1] * to[1] + an[2] * to[2]) / len, 0.0);
+    const double cy = std::max((nrm[0] * to[0] + nrm[1] * to[1] + nrm[2] * to[2]) / len, 0.0);
+    vpl += rows[(i * 3) + 2][0] * a[3] * cx * cy / d2;
+  }
+  // The reference: cosine-weighted rays from p down to the floor (y 0), each the floor's light
+  // there times its albedo (the irradiance is the mean of rho E under cosine sampling).
+  double ref = 0;
+  const int kSide = 400;
+  for (int u = 0; u < kSide; ++u)
+    for (int v = 0; v < kSide; ++v) {
+      const double r = std::sqrt((u + 0.5) / kSide), a = 6.283185307179586 * (v + 0.5) / kSide;
+      const double dx = r * std::cos(a), dz = r * std::sin(a), dy = -std::sqrt(1 - r * r);
+      const double t = p[1] / -dy;
+      const double q[3] = {p[0] + dx * t, 0.0, p[2] + dz * t};
+      const double l[3] = {light.pos[0] - q[0], light.pos[1] - q[1], light.pos[2] - q[2]};
+      const double dl = std::sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]);
+      ref += kAlbedo * falloff(dl, light.radius) * (l[1] / dl);
+    }
+  ref /= double(kSide) * kSide;
+  CHECK(ref > 0);
+  CHECK(std::fabs(vpl / ref - 1.0) < 0.25);
 }
 
 }  // namespace

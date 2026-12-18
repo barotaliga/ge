@@ -35,6 +35,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -56,6 +57,11 @@ struct ReadOptions {
   // Whether a 46 map's flames are marked as such (Texture::fire), to be burnt as gas (r_flames in
   // the modern look); off, they stay faces drawn by their materials.
   bool flame_fires = false;
+  // How strongly a 46 map's texture of this name lights the room when the map is compiled (its
+  // material's `q3map_surfacelight`; 0 none), set as its Texture::lamp: its faces are then a
+  // lamp's, a real source the lights are sorted by (light_sources.hpp) and a panel's light.
+  // Unset: no 46 texture is a lamp.
+  std::function<int32_t(std::string_view name)> lamp_of;
 };
 
 // The map in `bytes`; false with the reason in `*error` (`*out` is then unspecified).
