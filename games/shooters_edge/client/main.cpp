@@ -511,10 +511,10 @@ int run_main(int argc, char** argv) {
   // The pointer comes in the window's logical units; the menu is laid out in pixels.
   const float px_per_unit =
       args.width > 0 ? static_cast<float>(w) / static_cast<float>(args.width) : 1;
-  // The frames the GPU may queue (vid_framelatency): waited on before each frame reads its input.
+  // The frames the GPU may queue (the frame latency): waited on before each frame reads its input.
   ge::gpu::FrameGate gate;
   // The GPU vendor's low-latency mode (Anti-Lag 2 or Reflex), asked just before each frame's
-  // input while one frame is in flight (vid_framelatency 1, or vid_lowlatency); else the gate's
+  // input while one frame is in flight (vid_lowlatency); else the gate's
   // wait alone.
   ge::gpu::VendorLatency vendor;
   if (std::string why; vendor.open(*device, &why))
@@ -684,7 +684,7 @@ int run_main(int argc, char** argv) {
     synth.bus_gain(au::kBusAmbience, g.ambience * master);
   };
   // The surface at the window's size, its present mode the player's vid_vsync (a timedemo's
-  // unlocked one aside), its swap chain's images by vid_framelatency.
+  // unlocked one aside), its swap chain's images by the frame latency.
   const auto configure_surface = [&] {
     vsync_applied = pacing.in_force().vsync;
     latency_applied = pacing.in_force().latency;

@@ -5,7 +5,7 @@
 // `s_ambientvolume` the faders under it, audio/faders.hpp) and when it is heard
 // (`s_autofocus`: 0 always, 1 not while the window is minimised, 2 only while it has the focus),
 // the window's border and title bar, its place above the others and its edges (`vid_noborder`,
-// `vid_notitle`, `vid_alwaysontop`, `vid_noresize`) and its size and place (`vid_geometry`,
+// `vid_alwaysontop`, `vid_noresize`) and its size and place (`vid_geometry`,
 // `WxH+X+Y`; `follow_window_cvars` applies them all), and the sound device (`s_device`, `s_devices`
 // lists them; `follow_sound_device`). A game binds them once before its config runs, follows
 // `fullscreen` each frame and reads `display` when it goes fullscreen; a setting only one game has
@@ -14,7 +14,7 @@
 // ge:summary The window's settings for any game: vid_fullscreen, vid_display, volume, s_autofocus
 // ge:keywords vid_fullscreen vid_display vid_displays fullscreen display window cvars volume
 // ge:keywords window-cvars add_window_cvars s_autofocus heard_volume minimised unfocused
-// ge:keywords alt-enter alt_enter vid_noborder vid_notitle vid_alwaysontop vid_noresize
+// ge:keywords alt-enter alt_enter vid_noborder vid_alwaysontop vid_noresize
 // ge:keywords follow_window_cvars window_style borderless always-on-top vid_geometry
 // ge:keywords window_place_of window-size window-position geometry s_device s_devices
 // ge:keywords sound-device follow_sound_device al_device s_enable no-sound
@@ -55,9 +55,9 @@ struct WindowCvars {
   double effects = 1, ambience = 1;
   int sound = 1;       // s_enable: 0 no sound at all, 1 and 2 the sound on
   int auto_focus = 0;  // s_autofocus
-  // vid_noborder, vid_notitle (either drops the border and title bar), vid_alwaysontop,
+  // vid_noborder (drops the border and title bar), vid_alwaysontop,
   // vid_noresize: the window's style (`window_style`), followed each frame.
-  bool no_border = false, no_title = false, on_top = false, no_resize = false;
+  bool no_border = false, on_top = false, no_resize = false;
   // vid_geometry: the window's size and place, `WxH+X+Y` ("" as the game opened it).
   std::string geometry;
   // s_device: the sound device by name ("" the system's default; "?" lists them), and the one

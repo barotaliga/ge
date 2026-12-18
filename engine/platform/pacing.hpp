@@ -20,13 +20,14 @@
 // - `cl_maxfps 0`: a cap in frames a second; 0 none.
 // - `cl_maxfps_hz 0`: the cap as a multiple of the display's refresh (1 the refresh, 2 twice);
 //   it wins over cl_maxfps while the platform knows the refresh; 0 off.
-// - `vid_framelatency 2`: GPU frames queued when a frame reads its input, 1..3; the swap chain
-//   holds two images (three at 3) where the platform takes it (`swap_images`).
+// - The frames queued (`PaceSettings::latency`, 2, no setting): GPU frames queued when a frame
+//   reads its input; the swap chain holds two images (three at 3) where the platform takes it
+//   (`swap_images`); `vid_lowlatency` brings it to one.
 // - `vid_steady 1`: at vsync the game's frame time in whole refreshes (loop::SteadyClock): read it
 //   through `game_dt`.
 // - `vid_vsync_lagfix 0`: 1 starts each vsynced frame just in time for its refresh
-//   (loop::VsyncPhase): the least lag vsync can give, for frames well under a refresh.
-//   `vid_vsync_lagfix_spare 1` is the spare time it leaves, ms: raise it if the graph shows misses.
+//   (loop::VsyncPhase): the least lag vsync can give, for frames well under a refresh, leaving
+//   1 ms spare.
 // - `vid_lowlatency 0`: the low-latency mode over the settings above (loop::in_force): 1 one frame
 //   in flight and the just-in-time start; 2 that with vsync off under a cap just below the refresh.
 //   What a frame reads is `loop::in_force(settings)`: the surface's vsync, the gate's latency.
@@ -36,8 +37,8 @@
 //
 // ge:summary The window's frame pacing: the pacing cvars, the cap waited, the frames recorded
 // ge:keywords pacing frame-pacing add_pacing_cvars vid_vsync cl_maxfps cl_maxfps_hz
-// ge:keywords vid_framelatency scr_showfps framestats frame-cap refresh-multiple pace
-// ge:keywords vid_steady game_dt vid_vsync_lagfix vid_vsync_lagfix_spare late-start acquired
+// ge:keywords frame-latency scr_showfps framestats frame-cap refresh-multiple pace
+// ge:keywords vid_steady game_dt vid_vsync_lagfix late-start acquired
 // ge:keywords vid_lowlatency low-latency in_force
 // ge:keywords frame_cost vsync-lag frame-cost gpu-span three-drawables swap-images
 // ge:skill platform perf
@@ -105,7 +106,7 @@ void frame_cost(Pacing& p, uint64_t cpu_ns, uint64_t gpu_span_ns);
 // on and the refresh is known (loop::SteadyClock), else `dt`.
 double game_dt(Pacing& p, double dt);
 
-// The swap chain's images the settings ask for: 2, or 3 at vid_framelatency 3 (a display of
+// The swap chain's images the settings ask for: 2, or 3 at a latency of 3 (a display of
 // kThreeImagesHz or more gets 3 whatever this says: set_swap_images, platform/window.hpp).
 inline int swap_images(const loop::PaceSettings& s) {
   return loop::in_force(s).latency >= 3 ? 3 : 2;

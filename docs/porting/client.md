@@ -50,7 +50,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Download switches | the server's `sv_download_*` | `allow_download` and its kinds gate what joining fetches (`q2/net/q2_downloads.hpp`), `cl_nodelta` | its own | its own |
 | See-through weapon | none | `r_viewmodel_alpha` (`view/hand.hpp`'s `alpha`) | its own | its own |
 | Network trouble words | the turtle (`showturtle`) and the net picture in the view's corner (`client/trouble_icons.hpp`) | `scr_showturtle` (`q2/client/q2_bar.cpp`'s `add_q2_turtle`) | its own | its own |
-| The window's style | always a usual window | `vid_noborder`, `vid_notitle`, `vid_alwaysontop`, `vid_noresize` (`platform/window_cvars.hpp`) | the engine's | the engine's |
+| The window's style | always a usual window | `vid_noborder`, `vid_alwaysontop`, `vid_noresize` (`platform/window_cvars.hpp`) | the engine's | the engine's |
 | The window's size and place | as the game opens it | `vid_geometry`, `WxH+X+Y` (`platform/window_cvars.hpp`) | the engine's | the engine's |
 | Console scroll-back | stays where scrolled | `con_scroll` (`console/view.hpp`, every game) | the engine's | the engine's |
 | Packets sent shown | `showpackets` | `cl_showpackets` over the channel's trace (`shooters_edge/classic/protocol/channel.hpp`) | its own | its own |

@@ -48,10 +48,7 @@ void add_q3_config_names(con::Console& c) {
       {"con_notifytime", "con_notify_time"},
       // the graph along the bottom of the screen (client/screen_2d.hpp)
       {"timegraph", "scr_timegraph"},
-      {"debuggraph", "scr_debuggraph"},
-      {"graphheight", "scr_debuggraph_height"},
-      {"graphscale", "scr_debuggraph_scale"},
-      {"graphshift", "scr_debuggraph_shift"}};
+      {"debuggraph", "scr_debuggraph"}};
   for (const auto& p : kSpellings)
     spelled(p.first, p.second, [&v, &p] { v.add_synonym(p.first, p.second); });
   // The game's brightness runs the other way to ours: higher is brighter, 1 over our gamma.

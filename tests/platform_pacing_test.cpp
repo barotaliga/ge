@@ -13,12 +13,12 @@ TEST(the_pacing_cvars_write_the_settings) {
   ge::console::Console con;
   ge::platform::Pacing p;
   ge::platform::add_pacing_cvars(con, p);
-  con.execute("vid_vsync 0; cl_maxfps 250; cl_maxfps_hz 2; vid_framelatency 9; scr_showfps 2");
+  con.execute("vid_vsync 0; cl_maxfps 250; cl_maxfps_hz 2; scr_showfps 2");
   CHECK(!p.settings.vsync);
   CHECK(p.settings.max_fps == 250);
   CHECK(p.settings.hz_mult == 2);
-  CHECK(p.settings.latency == ge::loop::kMaxLatency);  // clamped
-  CHECK(ge::platform::swap_images(p.settings) == 3);
+  CHECK(p.settings.latency == 2);  // the frames queued: two, no setting
+  CHECK(ge::platform::swap_images(p.settings) == 2);
   CHECK(p.show == 2);
   p.times.add(0.008);
   p.refresh = 120;
@@ -33,10 +33,11 @@ TEST(the_low_latency_mode_overrides_what_a_frame_reads_and_keeps_the_players_set
   ge::console::Console con;
   ge::platform::Pacing p;
   ge::platform::add_pacing_cvars(con, p);
-  con.execute("vid_framelatency 3; vid_vsync 1; vid_lowlatency 1");
+  p.settings.latency = 3;
+  con.execute("vid_vsync 1; vid_lowlatency 1");
   ge::loop::PaceSettings s = ge::loop::in_force(p.settings);
   CHECK(s.latency == 1 && s.late_start && s.vsync);
-  CHECK(p.settings.latency == 3);                     // the player's own, kept
+  CHECK(p.settings.latency == 3);                     // the settings' own, kept
   CHECK(ge::platform::swap_images(p.settings) == 2);  // one in flight needs no third image
   p.refresh = 60;
   CHECK(ge::platform::late_start_on(p));

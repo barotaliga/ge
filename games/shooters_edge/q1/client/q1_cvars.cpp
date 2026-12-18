@@ -162,12 +162,11 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
     c.add_command_synonym("+voip", "+voice");
     c.add_command_synonym("-voip", "-voice");
   }
-  if (b.noskins != nullptr) *b.noskins = 0;              // its figures are its own (choose_figure)
-  c.cvars().add_synonym("_snd_mixahead", "s_mixahead");  // its spelling (client/room_ear.hpp)
-  c.cvars().add_synonym("ignore_qtv", "ignore_tv");      // its spelling of the TV viewers' chat
-  c.cvars().add_synonym("cl_chatmode", "con_chat");      // what a typed line is: command or chat
-  c.cvars().add_synonym("sshot_format", "scr_format");   // its spellings of the screenshot's
-  c.cvars().add_synonym("sshot_dir", "scr_folder");      // format, folder and JPEG quality
+  if (b.noskins != nullptr) *b.noskins = 0;             // its figures are its own (choose_figure)
+  c.cvars().add_synonym("ignore_qtv", "ignore_tv");     // its spelling of the TV viewers' chat
+  c.cvars().add_synonym("cl_chatmode", "con_chat");     // what a typed line is: command or chat
+  c.cvars().add_synonym("sshot_format", "scr_format");  // its spellings of the screenshot's
+  c.cvars().add_synonym("sshot_dir", "scr_folder");     // format, folder and JPEG quality
   c.cvars().add_synonym("image_jpeg_quality_level", "scr_quality");
   c.add_command_synonym("cvar_reset", "reset");  // its spellings of a setting's default and an
   c.add_command_synonym("viewalias", "alias");   // alias printed (`alias <name>` with no body)
@@ -235,19 +234,13 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
         std::pair{"mvd_status", "demo_status"},
         // the screen's overlays scr_, the console's con_, the window's vid_, the mouse's m_,
         // the chat's sounds under s_chat
-        std::pair{"timegraph", "scr_timegraph"}, std::pair{"graphheight", "scr_debuggraph_height"},
-        std::pair{"r_netgraph", "scr_netgraph"}, std::pair{"showpause", "scr_showpause"},
-        std::pair{"show_speed", "scr_showspeed"}, std::pair{"con_notifylines", "con_notify_lines"},
+        std::pair{"timegraph", "scr_timegraph"}, std::pair{"r_netgraph", "scr_netgraph"},
+        std::pair{"showpause", "scr_showpause"}, std::pair{"show_speed", "scr_showspeed"},
+        std::pair{"con_notifylines", "con_notify_lines"},
         std::pair{"con_notifytime", "con_notify_time"},
         std::pair{"vid_minimize_on_focus_loss", "vid_minimize"},
-        std::pair{"vid_vsync_lag_fix", "vid_vsync_lagfix"},
-        std::pair{"vid_vsync_lag_tweak", "vid_vsync_lagfix_spare"}, std::pair{"in_raw", "m_raw"},
-        std::pair{"s_chat_custom", "s_chat"}, std::pair{"s_mm1_file", "s_chat_all"},
-        std::pair{"s_mm1_volume", "s_chat_all_volume"}, std::pair{"s_mm2_file", "s_chat_team"},
-        std::pair{"s_mm2_volume", "s_chat_team_volume"},
-        std::pair{"s_otherchat_file", "s_chat_other"},
-        std::pair{"s_otherchat_volume", "s_chat_other_volume"},
-        std::pair{"s_spec_file", "s_chat_spec"}, std::pair{"s_spec_volume", "s_chat_spec_volume"}})
+        std::pair{"vid_vsync_lag_fix", "vid_vsync_lagfix"}, std::pair{"in_raw", "m_raw"},
+        std::pair{"s_chat_custom", "s_chat"}})
     if (c.cvars().find(ours) != nullptr) c.cvars().add_synonym(name, ours);
   // Its weapon's place, "right down forward" in game units, over our three (its second word ours
   // turned over).

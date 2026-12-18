@@ -149,8 +149,6 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
   } style[] = {
       {"vid_noborder", "Whether the window has no border or title bar.",
        "0: a border (the default); 1: none", &w.no_border},
-      {"vid_notitle", "Whether the window has no title bar (and so no border).",
-       "0: a title bar (the default); 1: none", &w.no_title},
       {"vid_alwaysontop", "Whether the window stays above every other window.",
        "0: as any window (the default); 1: always on top", &w.on_top},
       {"vid_noresize", "Whether the window's edges no longer resize it.",
@@ -204,11 +202,9 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                               std::to_string(d.width_px) + "x" + std::to_string(d.height_px));
                   });
   // What a player reads next after each of these (the Related line in their help).
-  constexpr std::pair<const char*, const char*> kRelated[] = {
-      {"vid_alwaysontop", "vid_noborder"},
-      {"vid_noborder", "vid_notitle vid_geometry"},
-      {"vid_noresize", "vid_geometry"},
-      {"vid_notitle", "vid_noborder"}};
+  constexpr std::pair<const char*, const char*> kRelated[] = {{"vid_alwaysontop", "vid_noborder"},
+                                                              {"vid_noborder", "vid_geometry"},
+                                                              {"vid_noresize", "vid_geometry"}};
   for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
 
@@ -320,7 +316,7 @@ std::string default_modelist() {
 }
 
 WindowStyle window_style(const WindowCvars& w) {
-  return {.border = !w.no_border && !w.no_title, .on_top = w.on_top, .resizable = !w.no_resize};
+  return {.border = !w.no_border, .on_top = w.on_top, .resizable = !w.no_resize};
 }
 
 void follow_sound_device(AudioOut* out, WindowCvars& w, console::Console& con) {

@@ -282,7 +282,7 @@ struct MainEarly {
   shooters_edge::client::UserInfo
       user_info;    // SETUP's colours (and the console's `name`), sent as they change
   WindowCvars win;  // vid_fullscreen (followed each frame), vid_display, volume, ...
-  // vid_vsync, cl_maxfps, cl_maxfps_hz, vid_framelatency, scr_showfps and `framestats`.
+  // vid_vsync, cl_maxfps, cl_maxfps_hz, vid_lowlatency, scr_showfps and `framestats`.
   ge::platform::Pacing pacing;
   std::string bench_ask;  // a demo the console asked to benchmark (`timedemo`) or play
   bool play_ask = false;  // the demo asked for is played at its own pace (`playdemo`)

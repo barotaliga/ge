@@ -73,35 +73,6 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
           .max = 2,
           .values = "0: none; 1: every chat line (the default); 2: team lines only"},
          &x.sound);
-  const char* kinds[kChatKinds] = {"s_chat_all", "s_chat_team", "s_chat_spec", "s_chat_other"};
-  const char* whose[kChatKinds] = {"a line to everyone", "a team line", "a spectator's line",
-                                   "any other chat line"};
-  const char* olds[kChatKinds] = {"mm1", "mm2", "spec", "other"};
-  for (int k = 0; k < kChatKinds; ++k) {
-    const std::string file = kinds[k];
-    const std::string volume = std::string(kinds[k]) + "_volume";
-    const std::string file_help = std::string("The sound ") + whose[k] +
-                                  " plays, under the game's sound folder (yours only while you "
-                                  "watch: a player hears the game's own).";
-    const std::string volume_help = std::string("How loud ") + whose[k] + "'s sound is.";
-    v.bind({.name = file,
-            .fallback = kTalk,
-            .flags = con::kArchive,
-            .help = file_help,
-            .kind = con::CvarKind::text,
-            .values = "a file: a sound under the game's sound folder"},
-           &x.file[static_cast<size_t>(k)]);
-    v.bind({.name = volume,
-            .fallback = "1",
-            .flags = con::kArchive,
-            .help = volume_help,
-            .min = 0,
-            .max = 1,
-            .values = "1: full (the default); 0..1: that share; 0: silent"},
-           &x.volume[static_cast<size_t>(k)]);
-    v.add_synonym(std::string("con_sound_") + olds[k] + "_file", file);
-    v.add_synonym(std::string("con_sound_") + olds[k] + "_volume", volume);
-  }
   v.add_synonym("cl_chatsound", "s_chat");
   v.bind({.name = "msg_filter",
           .fallback = "0",
@@ -422,15 +393,10 @@ bool chat_line_extras(ChatExtras& x, DemoState& s, const con::ChatLine& line, De
     return true;
   }
   if (x.sound == 0 || (x.sound == 2 && kind != kChatTeam)) return true;
-  const float volume = x.volume[static_cast<size_t>(kind)];
-  if (!(volume > 0)) return true;
-  const std::string& file = x.file[static_cast<size_t>(kind)];
-  const bool own =
-      (watching || kind == kChatOther) && !file.empty() && file.find("..") == std::string::npos;
   DemoSound d;
   d.entity = s.player + 1;
-  d.name = own ? file.c_str() : kTalk;
-  d.volume = volume > 1 ? 1 : volume;
+  d.name = kTalk;
+  d.volume = 1;
   d.attenuation = 0;  // heard everywhere
   s.started.push_back(d);
   return true;

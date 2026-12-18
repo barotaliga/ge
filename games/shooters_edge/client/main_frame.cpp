@@ -250,7 +250,7 @@ FrameEnd main_frame(MainRun& r) {
   if (!first_pictures.valid() && picture.ce.pictures != pictures_enhanced)
     pictures_enhanced = load_pictures(false);
   // The frame's pacing BEFORE its input is read, so the input is as fresh as the waits allow:
-  // the GPU's queue down to vid_framelatency, then the cap (a timedemo runs unpaced).
+  // the GPU's queue down to the frame latency, then the cap (a timedemo runs unpaced).
   if (vsync) {
     GE_ZONE("frame.wait");  // the GPU's queue and the cap: time waited, not spent
     if (pacing.in_force().vsync != vsync_applied || pacing.in_force().latency != latency_applied)
