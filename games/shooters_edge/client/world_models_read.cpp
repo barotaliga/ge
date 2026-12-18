@@ -36,6 +36,7 @@
 #include "shooters_edge/classic/enhance/models.hpp"
 #include "shooters_edge/classic/enhance/replace.hpp"
 #include "shooters_edge/classic/enhance/shells.hpp"
+#include "shooters_edge/classic/figure_parts.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/shot_glow.hpp"
 #include "shooters_edge/classic/vweps.hpp"
@@ -328,21 +329,32 @@ void read_figures(const SearchPath& files, std::span<const uint8_t> palette, Mod
     m.figures.emplace(folder, body);
     for (auto& [key, at] : carried_here) m.figure_carried.emplace(key, at);
   }
-  // Quake's figure, which stands alone (classic remix's `cr_models`,
-  // profiles/remix_arsenal.hpp's `kRemixFigures`): read as its row's folder in Quake II's
-  // window when the files hold it, in its own pictures, its frames mapped from Quake II's.
+  // A figure that stands apart from players/ (classic remix's `cr_models`,
+  // profiles/remix_arsenal.hpp's `kRemixFigures`), read as its row's folder when the files hold
+  // it, in its own pictures, its frames mapped from the game's figure's: Quake's in Quake II's
+  // window, and Quake III Arena's three parts in either, joined into one
+  // (classic/figure_parts.hpp).
+  const std::vector<std::string>& game_frames =
+      !m.player_frames.empty() ? m.player_frames : own_frames;
   for (const profiles::RemixFigure& f : profiles::kRemixFigures) {
     const std::string folder(f.folder), path(f.file);
-    if (path.empty() || own_frames.empty() || !m.player_frames.empty() ||
-        m.figures.contains(folder))
-      continue;
+    const bool parts = path.ends_with('/');  // a third-family figure's folder
+    if (path.empty() || game_frames.empty() || m.figures.contains(folder)) continue;
+    if (!parts && !m.player_frames.empty()) continue;  // Quake's figure is Quake's own
     OpenedModel opened;
     std::string error;
-    std::vector<uint8_t> store;
-    if (find_file(files, path, store).empty()) continue;
-    if (!game.open_model(game, files, path, opened, error) || opened.form != ModelForm::morph) {
-      if (!error.empty()) not_drawn("model", path, error);
-      continue;
+    if (parts) {
+      if (!ge::classic::figure_parts(files, f.folder, opened, error)) {
+        if (!error.empty()) not_drawn("model", path, error);
+        continue;
+      }
+    } else {
+      std::vector<uint8_t> store;
+      if (find_file(files, path, store).empty()) continue;
+      if (!game.open_model(game, files, path, opened, error) || opened.form != ModelForm::morph) {
+        if (!error.empty()) not_drawn("model", path, error);
+        continue;
+      }
     }
     const size_t morphs_before = m.morphs.size(), kinds_before = m.figure_kinds.size();
     ModelKind k;
@@ -351,7 +363,7 @@ void read_figures(const SearchPath& files, std::span<const uint8_t> palette, Mod
     std::vector<std::string> names;
     names.reserve(opened.morph.frames.size());
     for (const mo::Frame& fr : opened.morph.frames) names.push_back(fr.name);
-    k.frame_map = models::figure_frames(own_frames, names);
+    k.frame_map = models::figure_frames(game_frames, names);
     m.figure_kinds.push_back(std::move(k));
     if (!gr::pack_morph_atlas(m.morphs, rects)) {
       m.morphs.resize(morphs_before);
