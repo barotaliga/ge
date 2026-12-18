@@ -2,7 +2,7 @@
 // (q3_worn_figure.hpp).
 //
 // ge:summary Another game's one-piece figure in Quake III Arena's window: runs, pose, reading
-// ge:keywords q3 remix cr_models worn-figure frame-runs stem axe crouch
+// ge:keywords q3 remix cr_player worn-figure frame-runs stem axe crouch
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp
 #include "shooters_edge/q3/client/q3_worn_figure.hpp"

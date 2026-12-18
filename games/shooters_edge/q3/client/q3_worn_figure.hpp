@@ -1,4 +1,4 @@
-// ANOTHER GAME'S FIGURE IN QUAKE III ARENA'S WINDOW (classic remix's `cr_models`, the picture's
+// ANOTHER GAME'S FIGURE IN QUAKE III ARENA'S WINDOW (classic remix's `cr_player`, the picture's
 // `all_figures`): every player drawn as Quake's or Quake II's one-piece figure, its frames picked
 // from the clips the server plays on Quake III Arena's figure of three parts.
 //
@@ -20,7 +20,7 @@
 //   clip that drives it starts again.
 //
 // ge:summary Another game's one-piece figure in Quake III Arena's window: runs, the frame picked
-// ge:keywords q3 remix cr_models all_figures worn-figure q3_worn_pose q3_figure_runs player-model
+// ge:keywords q3 remix cr_player all_figures worn-figure q3_worn_pose q3_figure_runs player-model
 // ge:keywords mdl md2 frame-kind q3_read_worn_figures
 // ge:skill render shooter classic
 // ge:test tests/shooters_edge_q3_things_test.cpp

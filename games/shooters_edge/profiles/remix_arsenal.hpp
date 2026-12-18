@@ -21,7 +21,7 @@
 // ge:summary Classic remix's arsenals: a game's rules with another game's weapons, armour, sounds
 // ge:keywords remix classic-remix cr_items remix-arsenal held-frames q2-weapons
 // ge:keywords view-model pickup-model fire-sound by-role remix_arsenal held_frames
-// ge:keywords cr_models remix_figure player-figure cr_physics remix_physics sv_physics
+// ge:keywords cr_player remix_figure player-figure cr_physics remix_physics sv_physics
 // ge:keywords movement-feel body-physics misc_explobox misc_deadsoldier dead-body set-piece
 // ge:keywords remix_hits hit-set hit-rules remix_arms weapons-alone
 // ge:skill shooter
@@ -494,14 +494,14 @@ constexpr const Look* look_of(std::span<const Look> looks, std::string_view name
   return nullptr;
 }
 
-// THE FIGURES (`cr_models`): the one figure every player is drawn as while the played game's
+// THE FIGURES (`cr_player`): the one figure every player is drawn as while the played game's
 // players wear another game's. The window reads it as the folder `folder` under players/; `file`
 // names where the worn game keeps it when that is not players/<folder>/ (Quake's own
 // figure, which stands alone), its frames mapped from the played game's figure's by kind
 // (app/figure_frames.hpp).
 struct RemixFigure {
   std::string_view played;  // the content profile id whose players are drawn
-  std::string_view models;  // the content profile id whose figure they wear
+  std::string_view player;  // the content profile id whose figure they wear
   std::string_view folder;
   std::string_view file;  // "": players/<folder>/tris.*
   // The picture it wears where its model names none (players/<folder>/<skin>.pcx; "": its own).
@@ -528,11 +528,11 @@ inline constexpr std::array<RemixFigure,
 #endif
     };
 
-// The figure `played`'s players wear as `models`'s, or null (the same game, or no row).
-constexpr const RemixFigure* remix_figure(std::string_view played, std::string_view models) {
-  if (played == models) return nullptr;
+// The figure `played`'s players wear as `player`'s, or null (the same game, or no row).
+constexpr const RemixFigure* remix_figure(std::string_view played, std::string_view player) {
+  if (played == player) return nullptr;
   for (const RemixFigure& f : kRemixFigures)
-    if (f.played == played && f.models == models) return &f;
+    if (f.played == played && f.player == player) return &f;
   return nullptr;
 }
 

@@ -1228,7 +1228,7 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   `classic`) renames every model and sound as the players are told it, stands each item where
   that game stands it, and the window colours the classic models through the classic palette
   and spreads Quake II hand's firing frames over the classic view models' own.
-  The players' figure is a part of its own: `cr_models` (empty each game's own, `q1`
+  The players' figure is a part of its own: `cr_player` (empty each game's own, `q1`
   Quake's, `q2` Quake II's) draws every player as that game's figure from the next map, its frames
   played from the played game's by kind (Quake II's marine with its weapon in hand on the
   classic game's players; the classic figure, its weapon in its own mesh, on Quake II's).

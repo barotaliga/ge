@@ -76,9 +76,9 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
                       "them.",
               .kind = ge::console::CvarKind::text,
               .values = kEveryGameValues,
-              .related = "cr_monsters cr_models cr_sounds"},
+              .related = "cr_monsters cr_player cr_sounds"},
              &out->items);
-  cvars.bind({.name = "cr_models",
+  cvars.bind({.name = "cr_player",
               .fallback = "",
               .flags = kServerSetting,
               .help = "Whose figure the players are drawn as under classic remix, from the next "
@@ -86,7 +86,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .kind = ge::console::CvarKind::text,
               .values = kEveryGameValues,
               .related = "cr_items cr_sounds"},
-             &out->models);
+             &out->player);
   cvars.bind({.name = "cr_physics",
               .fallback = "",
               .flags = kServerSetting,
@@ -105,7 +105,7 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
                       "played game's sounds unless this names another game.",
               .kind = ge::console::CvarKind::text,
               .values = kWhoseValues,
-              .related = "cr_items cr_models"},
+              .related = "cr_items cr_player"},
              &out->sounds);
   cvars.bind({.name = "cr_announcer",
               .fallback = "",
@@ -315,7 +315,7 @@ const profiles::RemixFigure* worn_figure(const RemixSettings& s, const RemixStat
                                          std::string_view played) {
   if (!state.on) return nullptr;
   RemixSettings of_models = s;
-  of_models.items = s.models;
+  of_models.items = s.player;
   return profiles::remix_figure(played, items_game(of_models, played));
 }
 
@@ -415,7 +415,7 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r) {
                    : r.looks != nullptr ? r.looks->items
                    : r.arms != nullptr  ? r.arms->items
                                         : std::string_view());
-  tell("cr_models", r.figure != nullptr ? r.figure->models : std::string_view());
+  tell("cr_player", r.figure != nullptr ? r.figure->player : std::string_view());
   tell("cr_physics", r.physics != nullptr ? r.physics->physics : std::string_view());
   tell("cr_sounds", r.heard);
   tell("cr_monsters", r.monsters);
@@ -430,7 +430,7 @@ RemixSettings remix_told(std::span<const std::pair<std::string, std::string>> in
   for (const auto& [k, v] : info) {
     if (k == "cr_enabled") s.enabled = v == "1";
     if (k == "cr_items") s.items = v;
-    if (k == "cr_models") s.models = v;
+    if (k == "cr_player") s.player = v;
     if (k == "cr_physics") s.physics = v;
     if (k == "cr_sounds") s.sounds = v;
     if (k == "cr_monsters") s.monsters = v;
@@ -479,7 +479,7 @@ std::string worn_line(const RemixFiles& r) {
   std::string line = items.empty() ? "From the next map the weapons and armour are the game's own"
                                    : "From the next map the weapons and armour are " + whose(items);
   line += r.figure == nullptr ? "; the players are the game's own"
-                              : "; the players are " + whose(r.figure->models);
+                              : "; the players are " + whose(r.figure->player);
   line += r.physics == nullptr ? " and move as its own."
                                : " and move as " + whose(r.physics->physics) + ".";
   if (!r.heard.empty() && r.heard != r.played) line += " The sounds are " + whose(r.heard) + ".";

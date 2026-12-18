@@ -330,7 +330,7 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // figure's own skin (still in their colours), 2 as 0 with nothing fetched from a server;
   // baseskin: the skin of a player who names none or one the files lack; the `allskins` command's
   // one skin on every player ("": each their own); all_figures: the folder of the one figure
-  // every player is drawn as (classic remix's `cr_models`, "": each their own).
+  // every player is drawn as (classic remix's `cr_player`, "": each their own).
   int noskins = 0;
   // Quake II's `cl_noskins`: 0 each their own figure, 1 every player the default figure, 2 the
   // default figure of each one's sex (a female figure's, else the male).

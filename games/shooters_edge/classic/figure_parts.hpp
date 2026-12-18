@@ -1,5 +1,5 @@
 // A FIGURE OF THREE PARTS JOINED INTO ONE, for a classic window that draws a player as one model
-// stepping through its frames (classic remix's `cr_models q3` in Quake's and Quake II's windows):
+// stepping through its frames (classic remix's `cr_player q3` in Quake's and Quake II's windows):
 // the third family's figure (legs, torso, head, each its own model, the torso hung on the legs'
 // `tag_torso`, the head on the torso's `tag_head`, the legs and the torso each playing a clip of
 // their own from the figure's animation table) baked into runs of whole-body frames.
@@ -19,7 +19,7 @@
 //   joined into one as classic/held_parts.hpp joins a weapon's.
 //
 // ge:summary A third-family figure (legs, torso, head) baked into one model of whole-body runs
-// ge:keywords figure_parts q3-figure joined-figure cr_models remix tag_torso tag_head runs bake
+// ge:keywords figure_parts q3-figure joined-figure cr_player remix tag_torso tag_head runs bake
 // ge:keywords stand run attack jump death md3 third-family
 // ge:skill classic morph
 // ge:test tests/classic_held_parts_test.cpp

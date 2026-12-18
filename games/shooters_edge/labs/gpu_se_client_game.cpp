@@ -338,8 +338,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       remix.arms = shooters_edge::profiles::remix_arms(played, state.other);  // weapons alone
       lo.arsenal = cl::worn_lines(remix, lo.arsenal);
     }
-    // `--remix-models=1` (`cr_models` naming the other game): every player its figure.
-    if (lab.arg("remix-models") == "1")
+    // `--remix-player=1` (`cr_player` naming the other game): every player its figure.
+    if (lab.arg("remix-player") == "1")
       remix.figure = shooters_edge::profiles::remix_figure(played, state.other);
     if (!map->from_game.empty() || remix.from_files()) {
       files = std::move(remix.files);

@@ -42,7 +42,7 @@
 // name one of its maps: its walls in its own textures, its items the played game's; with
 // `--remix-items=1` the played game's rules wear the other game's things (`cr_items`):
 // Quake's rules its rows, Quake II's renamed by `sv_wear`.
-// `--remix-models=1` draws every player as the other game's figure (`cr_models`).
+// `--remix-player=1` draws every player as the other game's figure (`cr_player`).
 // `--remix-monsters=1` swaps the map's monsters for the other game's (`cr_monsters`).
 //
 // `--game=fixture` is that path on our own data, so its pictures may go anywhere: the halls lit by
@@ -331,8 +331,8 @@ const gl::LabSpec kSpec{
       "with --game: another full game's install, classic remix on: --map may name its maps, "
       "played with this game's items"},
      {"remix-game", "q2", "with --remix: that install's game (a profile id: classic or Quake II)"},
-     {"remix-models", "0",
-      "with --remix: 1 draws every player as the other game's figure (cr_models)"},
+     {"remix-player", "0",
+      "with --remix: 1 draws every player as the other game's figure (cr_player)"},
      {"remix-crosshair", "0",
       "with --remix: 1 draws the other game's first crosshair as Quake's own (cr_crosshair)"},
      {"remix-monsters", "0",

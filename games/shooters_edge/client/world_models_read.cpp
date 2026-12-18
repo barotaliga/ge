@@ -329,7 +329,7 @@ void read_figures(const SearchPath& files, std::span<const uint8_t> palette, Mod
     m.figures.emplace(folder, body);
     for (auto& [key, at] : carried_here) m.figure_carried.emplace(key, at);
   }
-  // A figure that stands apart from players/ (classic remix's `cr_models`,
+  // A figure that stands apart from players/ (classic remix's `cr_player`,
   // profiles/remix_arsenal.hpp's `kRemixFigures`), read as its row's folder when the files hold
   // it, in its own pictures, its frames mapped from the game's figure's: Quake's in Quake II's
   // window, and Quake III Arena's three parts in either, joined into one
