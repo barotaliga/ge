@@ -28,7 +28,7 @@
 #include "shooter/vec.hpp"
 #include "shooterbots/fighter.hpp"
 #include "shooterbots/pilot.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/labs/why_log.hpp"
 
 namespace shooters_edge::labs::se_team {

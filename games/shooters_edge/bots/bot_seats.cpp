@@ -5,6 +5,7 @@
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q2_bots_server_test.cpp
 #include "shooters_edge/bots/bot_seats.hpp"
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
 
 #include <chrono>
 #include <future>
@@ -14,7 +15,6 @@
 #include "shooters_edge/bots/bot_module.hpp"
 #include "shooters_edge/bots/bot_net.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
-#include "shooters_edge/bots/quake_maps.hpp"
 
 namespace shooters_edge::bots {
 
@@ -94,7 +94,7 @@ bool brushes_nav(NavBuilt& b, const BotView& s, const sv::MapSpec& map,
                  const sh::MoveSettings* move, std::string& error) {
   auto nav = std::make_unique<MapNav>();
   if (move != nullptr) nav->move = *move;
-  if (!build_map_nav(s, map, quake_maps(), "info_player_deathmatch", *nav, error)) {
+  if (!build_map_nav(s, map, built_map_book(), "info_player_deathmatch", *nav, error)) {
     error = "Bots can't play on " + map.name + ": there is no floor they can walk on.";
     return false;
   }
@@ -145,7 +145,8 @@ void take_nav(BotSeats& b, NavBuilt& built, const std::string& name, const void*
   b.nav_from = from;
 }
 
-// The arsenal the match's players are read by: its game module's, else the programs' first.
+// The arsenal the match's players are read by: its game module's, else Quake's (a program's rules
+// in a build without Quake's module).
 const BotArsenal& match_arsenal(const sv::RulesRunner& rules) {
   const BotModule* bm = bot_module_of(rules);
   return bm != nullptr ? bm->arsenal(rules) : first_arsenal();
@@ -175,11 +176,12 @@ bool ensure_nav(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& ma
   forget_nav(b);
   const BotModule* bm = bot_module_of(rules);  // a game module's own rules: its arsenal, its move
   b.arsenal = &match_arsenal(rules);
+  const bool own_move = bm != nullptr && bm->nav_move != nullptr;
   sh::MoveSettings move;
-  if (bm != nullptr) move = bm->nav_move(rules);
+  if (own_move) move = bm->nav_move(rules);
   if (!b.background) {
     NavBuilt built;
-    if (!any_nav(built, *rules, map, bm != nullptr ? &move : nullptr, error)) return false;
+    if (!any_nav(built, *rules, map, own_move ? &move : nullptr, error)) return false;
     take_nav(b, built, map.name, from);
     return true;
   }
@@ -189,7 +191,7 @@ bool ensure_nav(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpec& ma
   job->spec = std::make_shared<sv::MapSpec>(map);
   const sv::RulesCommon& s = *rules;
   job->match = {s.sv, s.world, s.models, s.sounds, s.map_name};
-  job->own_move = bm != nullptr;
+  job->own_move = own_move;
   job->move = move;
   NavJob* j = job.get();
   job->done = std::async(std::launch::async, [j] {
@@ -386,7 +388,8 @@ void bot_seats_enter(BotSeats& b, const sv::RulesRunner& rules, const sv::MapSpe
 }
 
 bool bot_seats_walk(const sv::RulesRunner& rules, const sv::MapSpec& map) {
-  return map.brushes == nullptr || bot_module_of(rules) != nullptr;
+  const BotModule* bm = bot_module_of(rules);
+  return map.brushes == nullptr || (bm != nullptr && bm->nav_move != nullptr);
 }
 
 bool bot_seats_wanted(const sv::RulesRunner& rules) {
@@ -434,7 +437,8 @@ void bot_seats_packets(BotSeats& b, const sv::RulesRunner& rules, int msec,
     m.cmds[0] = m.cmds[1];
     m.cmds[1] = m.cmds[2];
     const sh::Vec3f view = s.sv.edicts[static_cast<size_t>(i) + 1].v_angle;
-    const SeatView v = bm != nullptr ? bm->seat_view(rules, i) : SeatView{};
+    const SeatView v =
+        bm != nullptr && bm->seat_view != nullptr ? bm->seat_view(rules, i) : SeatView{};
     if (m.brain) {  // its game's own mind: the whole view it wants, the rules' delta taken off
       m.cmds[2] = m.brain->think(rules, i, msec, v.forced ? &view : nullptr);
       if (!v.takes_view && v.delta != nullptr) {

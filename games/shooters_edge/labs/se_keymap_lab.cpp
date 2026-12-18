@@ -39,7 +39,7 @@
 #include "lab/raster.hpp"
 #include "shooter/entity.hpp"
 #include "shooterbots/fighter.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"

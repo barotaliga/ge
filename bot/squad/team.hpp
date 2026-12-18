@@ -72,7 +72,7 @@
 #include "shooterbots/fighter.hpp"
 #include "shooterbots/team.hpp"
 #include "shooterbots/traits.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 
 namespace shooters_edge::net {
 

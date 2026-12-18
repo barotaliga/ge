@@ -266,10 +266,21 @@ endif()  # se_rules_built
 # The bots' TABLES (`shooters_edge_bot_tables`): each arsenal, the team's words, the map book and its
 # tricks, routes and item rules. No server: `sebot` (bot/) links them alone, and so do the readers
 # of recordings (demo rows, said places).
-set(SHOOTERS_EDGE_BOT_TABLES)
-foreach(name arsenals gap_tricks item_routes rocket_tricks talk)
-  list(APPEND SHOOTERS_EDGE_BOT_TABLES ${CMAKE_CURRENT_SOURCE_DIR}/bots/${name}.cpp)
-endforeach()
+set(SHOOTERS_EDGE_BOT_TABLES ${CMAKE_CURRENT_SOURCE_DIR}/bots/talk.cpp
+                             ${CMAKE_CURRENT_SOURCE_DIR}/bots/bot_table.cpp)
+# Quake's arsenals and its maps' book (q1/bots/q1_arsenal, q1_maps) go wherever its program server
+# goes (se_rules_built above), as the tables its bots read; its row of the tables' table
+# (q1/bots/q1_tables.cpp) only with its module.
+if(se_rules_built)
+  foreach(name arsenal gap_tricks item_routes rocket_tricks)
+    list(APPEND SHOOTERS_EDGE_BOT_TABLES ${CMAKE_CURRENT_SOURCE_DIR}/q1/bots/q1_${name}.cpp)
+  endforeach()
+endif()
+se_module_table(bots bot_table BotTable se_bot_tables_cpp tables)
+list(APPEND SHOOTERS_EDGE_BOT_TABLES ${se_bot_tables_cpp})
+if(q1 IN_LIST se_module_ids)
+  list(APPEND SHOOTERS_EDGE_BOT_TABLES ${CMAKE_CURRENT_SOURCE_DIR}/q1/bots/q1_tables.cpp)
+endif()
 # Quake II's and Quake III Arena's arsenals are tables too: the standalone bots read them on those
 # games' servers.
 if(q2 IN_LIST se_module_ids)
@@ -285,6 +296,15 @@ file(GLOB SHOOTERS_EDGE_BOTS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DI
 se_module_sources(SHOOTERS_EDGE_BOTS_SOURCES bots)
 list(REMOVE_ITEM SHOOTERS_EDGE_BOTS_SOURCES ${SHOOTERS_EDGE_BOT_TABLES})
 se_drop_unbuilt(SHOOTERS_EDGE_BOTS_SOURCES)
+# Quake's bots' runs (q1/bots: the co-op, the fights, the arrival's gear) go wherever its program
+# server goes, as that does; only its rows stay with the module.
+if(se_rules_built)
+  file(GLOB se_q1_bots CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/q1/bots/*.cpp)
+  list(FILTER se_q1_bots EXCLUDE REGEX "_(module|tables)\\.cpp$")
+  list(APPEND SHOOTERS_EDGE_BOTS_SOURCES ${se_q1_bots})
+  list(REMOVE_ITEM SHOOTERS_EDGE_BOTS_SOURCES ${SHOOTERS_EDGE_BOT_TABLES})
+  list(REMOVE_DUPLICATES SHOOTERS_EDGE_BOTS_SOURCES)
+endif()
 se_module_table(bots bot_module BotModule se_bot_modules_cpp)
 list(APPEND SHOOTERS_EDGE_BOTS_SOURCES ${se_bot_modules_cpp})
 add_library(shooters_edge_bots STATIC ${SHOOTERS_EDGE_BOTS_SOURCES})

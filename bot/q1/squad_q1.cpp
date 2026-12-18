@@ -10,11 +10,11 @@
 #include <vector>
 
 #include "bot/q1/mirror.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/profiles/items.hpp"
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/q1/bots/q1_maps.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 
 namespace shooters_edge::net {

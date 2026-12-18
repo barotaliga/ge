@@ -29,7 +29,7 @@
 
 #include "progs/file.hpp"
 #include "shooterbots/fighter.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace shooters_edge::bots {

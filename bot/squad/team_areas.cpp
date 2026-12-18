@@ -11,7 +11,7 @@
 #include "shooter/hull.hpp"
 #include "shooter/world.hpp"
 #include "shooterbots/knowledge.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/net/protocol.hpp"
 

@@ -36,7 +36,7 @@
 #include "shooterbots/map_nav.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooterbots/party.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
 
 namespace shooters_edge::client {

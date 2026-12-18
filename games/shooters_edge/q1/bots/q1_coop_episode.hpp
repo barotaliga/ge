@@ -48,8 +48,8 @@
 #include "shooterbots/companion.hpp"
 #include "shooterbots/party.hpp"
 #include "shooterbots/way_through.hpp"
-#include "shooters_edge/bots/arrival_gear.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/q1/bots/q1_arrival_gear.hpp"
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
 
 namespace shooters_edge::bots {

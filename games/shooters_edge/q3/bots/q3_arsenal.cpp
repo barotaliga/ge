@@ -11,7 +11,6 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/profiles/items.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
@@ -155,8 +154,8 @@ Q3Arsenal make_q3() {
   a.read = q3_read;
   a.monster = no_monster;
   a.heard = &shooters_edge::profiles::kQ1Tables;
-  a.fire_sounds = first_fire_sounds();
-  a.maps = &quake_maps();
+  a.fire_sounds = built_fire_sounds();
+  a.maps = &built_map_book();
   a.talk = &team_words();
   return out;
 }

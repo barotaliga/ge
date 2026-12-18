@@ -12,7 +12,6 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/profiles/items.hpp"
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
@@ -229,8 +228,8 @@ Q2Arsenal make_q2(gc::Q2Pack pack) {
   a.read = q2_read;
   a.monster = q2_monster;
   a.heard = &shooters_edge::profiles::kQ1Tables;  // as before the seam; its own words next
-  a.fire_sounds = first_fire_sounds();
-  a.maps = &quake_maps();  // Quake's maps' rows, by name: none on Quake II's own
+  a.fire_sounds = built_fire_sounds();
+  a.maps = &built_map_book();  // other games' maps' rows, by name: none on Quake II's own
   a.talk = &team_words();
   return out;
 }

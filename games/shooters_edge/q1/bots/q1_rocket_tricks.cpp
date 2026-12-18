@@ -4,7 +4,7 @@
 // ge:keywords rocket-tricks tricks rocket_tricks
 // ge:skill bots
 // ge:test tests/shooters_edge_team_test.cpp
-#include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/q1/bots/q1_maps.hpp"
 
 namespace shooters_edge::bots {
 

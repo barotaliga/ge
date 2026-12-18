@@ -15,9 +15,9 @@
 #include "shooterbots/foe_ledger.hpp"
 #include "shooterbots/mind.hpp"
 #include "shooterbots/packs.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/classic/locs.hpp"
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
 namespace bt = shooters_edge::bots;

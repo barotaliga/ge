@@ -1,15 +1,15 @@
-// Shooter's Edge's arsenals as its bots read them (arsenals.hpp): Quake's, Scourge of Armagon's
+// Quake's arsenals as its bots read them (q1_arsenal.hpp): Quake's, Scourge of Armagon's
 // and Dissolution of Eternity's (Quake II's: q2/bots/q2_arsenal.cpp).
 //
 // ge:summary Quake's and its mission packs' arsenals as the bots read them
-// ge:keywords bot-arsenal first-arsenal make_weapon_row stats-reader arsenals hipnotic-arsenal
+// ge:keywords bot-arsenal first-arsenal stats-reader arsenals hipnotic-arsenal q1-arsenal
 // ge:keywords arsenal-for-mod laser-cannon mjolnir proximity-gun mission-pack rogue-arsenal
 // ge:keywords lava-nailgun multi-rockets plasma-gun
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_packs_test.cpp
-#include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
 #include "shooters_edge/bots/talk.hpp"
+#include "shooters_edge/q1/bots/q1_maps.hpp"
 
 #include <array>
 #include <iterator>
@@ -325,28 +325,6 @@ BotArsenal make_rogue() {
 }
 
 }  // namespace
-
-BotWeapon make_weapon_row(int32_t bit, int number, const char* name, int ammo, float cost,
-                          float shot_speed, float aim_dz, float width, float range, float refire_s,
-                          bool stream, bool blast, WeaponCurve curve, float worth, float arms) {
-  BotWeapon w;
-  w.bit = bit;
-  w.number = number;
-  w.name = name;
-  w.ammo = ammo;
-  w.cost = cost;
-  w.shot_speed = shot_speed;
-  w.aim_dz = aim_dz;
-  w.width = width;
-  w.range = range;
-  w.refire_s = refire_s;
-  w.stream = stream;
-  w.blast = blast;
-  w.curve = curve;
-  w.worth = worth;
-  w.arms = arms;
-  return w;
-}
 
 // Quake's fire sounds, by its weapon table, and the arc's start where a game plays one.
 std::span<const BotFireSound> first_fire_sounds() {

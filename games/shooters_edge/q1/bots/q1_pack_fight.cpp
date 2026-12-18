@@ -7,7 +7,8 @@
 // ge:keywords run_pack_fight deathmatch teamplay fighters map-nav items-taken intermission
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_fight_test.cpp
-#include "shooters_edge/bots/pack_fight.hpp"
+#include "shooters_edge/q1/bots/q1_pack_fight.hpp"
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
 
 #include <cstring>
 #include <memory>
@@ -15,7 +16,7 @@
 #include "progs/vm.hpp"
 #include "shooterbots/map_nav.hpp"
 #include "shooterbots/way_through.hpp"
-#include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/q1/bots/q1_maps.hpp"
 #include "shooters_edge/server/lobby.hpp"
 
 namespace shooters_edge::bots {

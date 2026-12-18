@@ -18,7 +18,7 @@
 #include "net/transport.hpp"
 #include "shooter/pmove.hpp"
 #include "shooterbots/map_nav.hpp"
-#include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/q3/bots/q3_arsenal.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
@@ -327,7 +327,7 @@ std::unique_ptr<SquadClient> join(const SeatJoin& j) {
 }
 
 const ge::shooterbots::BotArsenal& arsenal() { return bots::q3_arsenal(); }
-const ge::shooterbots::MapBook& book() { return bots::quake_maps(); }
+const ge::shooterbots::MapBook& book() { return bots::built_map_book(); }
 
 // The game's ground and air as the nav plans with it: Quake II's (its friction, a jump's flight
 // barely steered, its swim and water jump) at the game's own top speed and friction.

@@ -25,9 +25,8 @@
 #include "shooterbots/fighter.hpp"
 #include "shooterbots/map_nav.hpp"
 #include "shooterbots/traits.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
-#include "shooters_edge/bots/quake_maps.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -189,7 +188,7 @@ void run(gl::Lab& lab) {
   }
   auto nav = std::make_unique<bt::MapNav>();
   nav->move = bt::q2_nav_move(sv::q2_air_accelerate(*sv::q2_of(r)));
-  if (!bt::build_map_nav(*r, spec, bt::quake_maps(), "info_player_deathmatch", *nav, error)) {
+  if (!bt::build_map_nav(*r, spec, bt::built_map_book(), "info_player_deathmatch", *nav, error)) {
     lab.fail("the bots' nav did not build on " + name + ": " + error,
              "Read shooterbots/map_nav.cpp's build_map_nav. Skill: bots.");
     return;

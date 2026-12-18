@@ -82,7 +82,7 @@ struct NavSettings {
   int msec = 13;         // a proof's command length, ms
   // The stairs' treads between the grid's columns get nodes (`build_nav`). Off: on e1m2 they
   // found the yellow armour's south tread but cost frags elsewhere (many new standing jumps);
-  // a key item's last steps are a scripted route's (bots/item_routes) instead.
+  // a key item's last steps are a scripted route's (q1/bots/q1_item_routes) instead.
   bool treads = false;
   // Floors in a corridor narrower than the grid get nodes (`nav_add_squeezes`). Off by default:
   // the campaign's maps turn it on, where a way out missed seals a bot in its room.

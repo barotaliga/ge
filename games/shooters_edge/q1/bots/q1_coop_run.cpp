@@ -7,7 +7,8 @@
 // ge:keywords run_coop coop-hall tour leader companions digest kills button door
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_companion_test.cpp
-#include "shooters_edge/bots/coop_run.hpp"
+#include "shooters_edge/q1/bots/q1_coop_run.hpp"
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
 
 #include <cmath>
 #include <cstring>

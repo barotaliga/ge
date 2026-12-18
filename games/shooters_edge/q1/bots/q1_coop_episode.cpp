@@ -7,7 +7,7 @@
 // ge:keywords run_coop_episode episode intermission map-change leader companions kills digest
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_companion_test.cpp
-#include "shooters_edge/bots/coop_episode.hpp"
+#include "shooters_edge/q1/bots/q1_coop_episode.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -19,8 +19,8 @@
 
 #include "shooter/trace.hpp"
 #include "shooterbots/map_nav.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/q1/bots/q1_maps.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/rules_world.hpp"
