@@ -1,8 +1,9 @@
-// WHAT A CLIENT IS SENT OF ITS OWN PLAYER EACH FRAME on a single-player program's server
-// (porting/shooters-edge/campaign.md § The client data), beside the statistics: the blow it took
-// and the pitch its view drifts to. Run at the end of every frame (`qc_frame`), for every active
-// player, only on the single-player form (the one whose layout carries `idealpitch`): a
-// multiplayer program keeps its own damage fields and the server never touches them.
+// WHAT A CLIENT IS SENT OF ITS OWN PLAYER EACH FRAME (porting/shooters-edge/campaign.md § The
+// client data), beside the statistics: the blow it took and, on a single-player program's server,
+// the pitch its view drifts to. Run at the end of every frame (`qc_frame`), for every active
+// player. The blow is taken on both forms (the multiplayer server sends it as its damage message,
+// q1/net/qw_frame.cpp); the ideal pitch only on the single-player form (the one whose layout
+// carries `idealpitch`): a multiplayer program keeps that field its own.
 //
 // - THE BLOW: when the player's `dmg_take` or `dmg_save` is non-zero, the frame's record
 //   (`ClientInfo::blow`) is the two (the blood and the armour, each a byte: 0..255) and the source
@@ -21,7 +22,7 @@
 // The punch (`punchangle`, the view's recoil kick the program sets when firing) needs nothing
 // here: the loop decays it (framemove.hpp) and the client reads the field.
 //
-// ge:summary A single-player client's own data each frame: the blow taken and the ideal pitch
+// ge:summary A client's own data each frame: the blow taken, and a single-player one's ideal pitch
 // ge:keywords client-data damage dmg_take dmg_save dmg_inflictor blow idealpitch ideal-pitch
 // ge:keywords sv_idealpitchscale slope lookspring campaign take_client_data
 // ge:skill shooter progs

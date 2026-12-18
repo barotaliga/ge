@@ -1,8 +1,8 @@
 // Tests: a single-player client's own data each frame (games/shooters_edge/server/client_data.hpp)
 // and what the window does with it: the ideal pitch traced off the floor ahead on hand-built
 // worlds (level ground, a ramp down and up, a single step, the air, a drop with no floor); the
-// blow the program reported taken and cleared once, with its source, reaching the listen client;
-// a multiplayer program's damage fields left alone; the punch the program sets carried to the loop
+// blow the program reported taken and cleared once, with its source, reaching the listen client,
+// a multiplayer program's too; the punch the program sets carried to the loop
 // and decayed there; and lookspring drifting the pitch only while the player moves on the ground
 // with the mouse still.
 //
@@ -140,7 +140,7 @@ TEST(a_blow_is_taken_once_with_its_source_and_reaches_the_listen_client) {
   if ((s.sv.edicts[1].flags & sh::kFlagOnGround) != 0) CHECK(cl::player_state(l).ideal_pitch == 0);
 }
 
-TEST(a_multiplayer_programs_damage_fields_are_left_alone) {
+TEST(a_multiplayer_programs_blow_is_taken_too) {
   pg::Progs mod;
   std::string error;
   CHECK_MSG(sv::build_test_mod(mod, error), error);
@@ -153,8 +153,9 @@ TEST(a_multiplayer_programs_damage_fields_are_left_alone) {
   CHECK(s.q.layout->f.idealpitch < 0);
   set_f(s, 1, take, 9);
   cl::listen_frame(l, {});
-  CHECK(field_f(s, 1, take) == 9);
-  CHECK(l.blows.empty());
+  CHECK(field_f(s, 1, take) == 0);  // cleared once taken, as the damage message is sent
+  CHECK(l.blows.size() == 1);
+  CHECK(l.blows[0].blood == 9 && l.blows[0].armor == 0);
 }
 
 TEST(the_punch_reaches_the_program_and_decays_on_the_loop) {

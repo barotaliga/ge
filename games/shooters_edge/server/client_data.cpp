@@ -66,9 +66,12 @@ float ideal_pitch(const sh::Server& sv, int e, float current, float scale) {
 
 void take_client_data(QcServer& s) {
   const pg::LayoutFields& f = s.q.layout->f;
-  if (f.idealpitch < 0) return;  // the multiplayer form: its own fields, never touched
+  if (f.dmg_take < 0 || f.dmg_save < 0 || f.dmg_inflictor < 0) return;
   pg::Vm& vm = s.q.vm;
-  const auto scale = static_cast<float>(s.cvars.find("sv_idealpitchscale")->number);
+  // The ideal pitch is the single-player form's alone: the multiplayer form's own, never touched.
+  const bool pitch = f.idealpitch >= 0;
+  const auto scale =
+      pitch ? static_cast<float>(s.cvars.find("sv_idealpitchscale")->number) : 0.f;
   for (int i = 0; i < sh::kMaxClients; i++) {
     ClientInfo& c = s.clients[i];
     c.blow = ClientBlow{};
@@ -87,7 +90,7 @@ void take_client_data(QcServer& s) {
       vm_set_f(vm, e, f.dmg_take, 0);
       vm_set_f(vm, e, f.dmg_save, 0);
     }
-    if (s.clients[i].spectator) continue;
+    if (!pitch || s.clients[i].spectator) continue;
     vm_set_f(vm, e, f.idealpitch, ideal_pitch(s.sv, e, vm_f(vm, e, f.idealpitch), scale));
   }
 }

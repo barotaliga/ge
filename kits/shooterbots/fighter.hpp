@@ -321,6 +321,7 @@ struct FighterStats {
   int64_t held_fire = 0;      // shots held for a teammate in the line of fire
   int64_t heard_taken = 0;    // items heard taken (ears.hpp)
   int64_t heard_spawns = 0;   // players heard spawning on a point it knows
+  int64_t blows_heard = 0;    // hits from afar taken in as the enemy there (ears.hpp)
   int64_t spam_shots = 0;     // rockets fired at a spot enemies come in by
   int64_t pokes = 0;          // buttons a novice tried on a whim
   int64_t door_errands = 0;   // buttons pressed for a shut door on the way (`locked`)
@@ -518,6 +519,9 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   double held = 0;               // in the mode this long (worked out when it changes)
   double mode_at = 0;            // server time it entered the mode
   double heard_t = -1;           // the server time whose sounds were last taken in
+  // Where this command's hits came from, as a client is told (a damage message's origin); the
+  // ears take a blow from afar as the enemy heard there (ears.hpp). Empty on a server's seat.
+  std::vector<sh::Vec3f> hurt_from;
   double quad_glow_t = -1e9;     // (`quadseen`) when the quad's glow was last seen or called
   double spam_fired = -1e9;      // its last rocket at a spot
   double poke_until = -1e9;      // a novice on a button until then (buttons.hpp)
