@@ -891,7 +891,7 @@ stays for community mods' sources.
 - **Or ship it compiled** (M18p): a mod folder whose packs hold a `qwprogs.qvm` runs that
   module on the dedicated server (`sesv --root=<game> --mod=<folder>
   --map=<map>`) ahead of any `qwprogs.dat`, on the module server
-  (`server/qvm_server.hpp`, the system calls in `server/qvm_calls.cpp`, the adapter to the loop
+  (`q1/server/qvm_server.hpp`, the system calls in `q1/server/qvm_calls.cpp`, the adapter to the loop
   `sim/qvm_program.hpp`). The module starts the map itself (it reads the map's entity text token
   by token and spawns everything), answers a client's commands before the server's overridable
   ones, reads and writes the console, and reads its own config files through the mod's search

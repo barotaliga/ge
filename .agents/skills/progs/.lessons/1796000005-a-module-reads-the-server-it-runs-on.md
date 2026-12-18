@@ -1,7 +1,7 @@
 ---
 title: A module reads the server it runs on; a cvar it reads and the server lacks is a silent bug
 date: 2026-11-06
-scope: games/shooters_edge/server/qvm_server.cpp, games/shooters_edge/server/qvm_calls.cpp
+scope: games/shooters_edge/q1/server/qvm_server.cpp, games/shooters_edge/q1/server/qvm_calls.cpp
 concepts: [qvm, cvar, cvar-string, rate-cap, version, text-cvar, module-server, interop]
 ---
 
