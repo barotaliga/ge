@@ -385,6 +385,18 @@ std::vector<std::string> viewer_maps(const Site& site) {
   return maps;
 }
 
+bool viewer_folders_hold_map(const Site& site, std::string_view map) {
+  if (!map_name_ok(map)) return false;
+  const std::string m(map);
+  for (const fs::path& d : viewer_folders(site)) {
+    for (const char* ending : {".bsp", ".pak", ".pk3"}) {
+      std::error_code ec;
+      if (fs::is_regular_file(d / "maps" / (m + ending), ec)) return true;
+    }
+  }
+  return false;
+}
+
 bool content_answer(std::string_view path, const Site& site, Answer& out, const HubSpec* spec) {
   constexpr std::string_view kPrefix = "/content/", kExt = ".pak.zst", kList = ".files";
   constexpr std::string_view kFile = "f/", kFileExt = ".zst", kMap = "map/";

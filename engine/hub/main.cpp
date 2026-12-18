@@ -620,6 +620,15 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
               page_at(gn::to_string(http_at)).c_str());
   std::fflush(stdout);
   int64_t next_line = static_cast<int64_t>(o.status_line_s * 1e6);
+  // The relays started and stopped, and the maps fetched, each one line in the log.
+  const auto say_events = [&](int64_t now) {
+    std::vector<std::string> lines = map_fetch_lines(spec, now);
+    lines.insert(lines.begin(), relays.said.begin(), relays.said.end());
+    relays.said.clear();
+    for (const std::string& line : lines)
+      std::printf("%s_hub: %s\n", spec.id.c_str(), line.c_str());
+    if (!lines.empty()) std::fflush(stdout);
+  };
   std::unordered_set<std::string> packed;  // demos whose content pack is made or failed
   std::unordered_set<std::string> linked;  // demos joined to their match (matches_link_demo)
   for (;;) {
@@ -692,6 +701,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     }
     if (!relays.runs.empty()) relays_update(relays, p, now);
     http_update(http, p, site_spec, now);
+    say_events(now);
     if (now >= next_line) {
       std::printf(
           "%s_hub: %d servers, %d broadcasts, %zu nodes listed; %llu asks, %llu records, "
@@ -716,6 +726,7 @@ int hub_main(int argc, char** argv, const HubSpec& spec) {
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
   }
   relays_stop_all(relays, p);
+  say_events(now_us());
   close_accounts();
   http_close(http);
   close_rendezvous();
