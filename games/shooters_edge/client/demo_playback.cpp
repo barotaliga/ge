@@ -612,8 +612,7 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
                                                            : std::vector<DemoStatusLine>{}) {
       ge::hud::draw_shadowed(overlay, style.caption_face, size, x, top + size, line.text,
                              line.title ? style.accent : style.caption, style.shadow,
-                             frame.px(style.shadow_drop) * 0.5f,
-                             from_right ? gu::Align::right : gu::Align::left, 1);
+                             frame.px(style.shadow_drop) * 0.5f, gu::Align::left, 1);
       top += cell;
     }
   }
