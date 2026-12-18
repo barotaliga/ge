@@ -68,7 +68,7 @@ TEST(the_host_tells_the_parts_another_game_plays) {
   CHECK(r.worn != nullptr && r.figure != nullptr);
   const std::vector<std::string> lines = cl::remix_info_lines(r);
   const std::vector<std::string> want = {"serverinfo cr_enabled 1", "serverinfo cr_items q2",
-                                         "serverinfo cr_models q2", "serverinfo cr_sounds q2"};
+                                         "serverinfo cr_player q2", "serverinfo cr_sounds q2"};
   CHECK(lines == want);
   cl::RemixFiles off;
   off.played = "q1";
@@ -85,7 +85,7 @@ TEST(our_client_reads_the_server_s_remix_back) {
                                                                  {"cr_physics", "q2"}};
   const cl::RemixSettings s = cl::remix_told(info);
   CHECK(s.enabled && s.items == "q2" && s.sounds == "q2" && s.physics == "q2");
-  CHECK(s.models.empty() && s.monsters.empty());
+  CHECK(s.player.empty() && s.monsters.empty());
   CHECK(!cl::remix_told({}).enabled);
   // Read back and checked as the window checks its own: the same parts worn.
   cl::RemixState state;

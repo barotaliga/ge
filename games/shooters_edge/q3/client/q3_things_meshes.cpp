@@ -79,7 +79,7 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
       if (part->playing != was)
         q3_things_said().push_back(std::to_string(fig.entity) + " figure starts animation " +
                                    std::to_string(part->playing & ~gc::kQ3AnimToggle) + "\n");
-  // Every player in another game's figure (cr_models): its one piece, no ragdoll, no wounds.
+  // Every player in another game's figure (cr_player): its one piece, no ragdoll, no wounds.
   if (const Q3WornFigure* worn =
           f.picture != nullptr ? q3_worn_figure(worn_figures_, f.picture->all_figures) : nullptr) {
     if ((fig.powers & 1 << gc::kQ3PowerInvisibility) == 0)

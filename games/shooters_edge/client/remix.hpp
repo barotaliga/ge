@@ -20,7 +20,7 @@
 //   its weapons in the hand and on the floor, their missiles and sounds, its armour. Rules that
 //   name their things in code (Quake II's) wear the other game's by name instead
 //   (`worn_looks`): the server's `sv_wear` renames each model and sound as the players are told it.
-// - **The players** (`worn_figure`, `worn_physics`): `cr_models` draws every player as that game's
+// - **The players** (`worn_figure`, `worn_physics`): `cr_player` draws every player as that game's
 //   figure, read from the remix's files; `cr_physics` gives the played game's move that game's
 //   running speed, friction and air by server lines (profiles/remix_arsenal.hpp).
 // - **Over a mod** (`cr_over_mods`): a mod's own rules set their weapons and physics, so the remix
@@ -38,7 +38,7 @@
 //
 // ge:summary Classic remix: cr_enabled and cr_items, the two-full-games check, items swapped
 // ge:keywords remix classic-remix cr_enabled cr_items remix_check remix_entities items_game
-// ge:keywords cr_models cr_physics worn_figure worn_physics cr_sounds heard_game cr_over_mods
+// ge:keywords cr_player cr_physics worn_figure worn_physics cr_sounds heard_game cr_over_mods
 // ge:keywords cr_monsters remix_monsters cr_menu letters server-remix remix_told remix_info_lines
 // ge:keywords other-game-map item-swap full-game entity-text map-items
 // ge:skill shooter classicenhance
@@ -74,7 +74,7 @@ struct LoadedMap;
 struct RemixSettings {
   bool enabled = false;    // cr_enabled
   std::string items;       // cr_items: "" the played game's; a game's id (q1, q2) that game's
-  std::string models;      // cr_models: the same for the players' figure
+  std::string player;      // cr_player: the same for the players' figure
   std::string physics;     // cr_physics: the same for the players' bodies' physics
   std::string sounds;      // cr_sounds: the same for the sounds heard
   bool over_mods = false;  // cr_over_mods: the swaps above set over a mod's own too
@@ -89,11 +89,11 @@ struct RemixSettings {
   bool expansions = true;  // cr_expansions: the mission packs' maps and items taken too
 };
 
-// The parts the remix swaps, as the window compares them: cr_items, cr_models, cr_physics,
+// The parts the remix swaps, as the window compares them: cr_items, cr_player, cr_physics,
 // cr_sounds, cr_over_mods, cr_monsters, cr_menu, cr_crosshair, cr_announcer, cr_awards, cr_bots.
 using RemixParts = std::array<std::string, 11>;
 inline RemixParts remix_parts(const RemixSettings& s) {
-  return {s.items,    s.models, s.physics,   s.sounds,    s.over_mods ? "1" : "0",
+  return {s.items,    s.player, s.physics,   s.sounds,    s.over_mods ? "1" : "0",
           s.monsters, s.menu,   s.crosshair, s.announcer, s.awards,
           s.bots};
 }
@@ -103,7 +103,7 @@ inline RemixParts remix_parts(const RemixSettings& s) {
 // asked for this frame, the change is taken at once.
 inline bool remix_waits(bool map_in_play, bool map_asked) { return map_in_play && !map_asked; }
 
-// `cr_enabled`, `cr_items`, `cr_models`, `cr_physics`, `cr_sounds`, `cr_announcer`, `cr_awards`,
+// `cr_enabled`, `cr_items`, `cr_player`, `cr_physics`, `cr_sounds`, `cr_announcer`, `cr_awards`,
 // `cr_over_mods`, `cr_monsters`, `cr_menu`, `cr_crosshair`, `cr_expansions` and the balance's,
 // writing `out`.
 void bind_remix(ge::console::Cvars& cvars, RemixSettings* out);
@@ -191,7 +191,7 @@ struct RemixFiles {
   // The other game's weapons the played game's own rules fire with nothing renamed (`sv_wear`),
   // or null.
   const profiles::RemixArms* arms = nullptr;
-  // The figure every player is drawn as (`cr_models`), or null: each their own.
+  // The figure every player is drawn as (`cr_player`), or null: each their own.
   const profiles::RemixFigure* figure = nullptr;
   // How the players move (`cr_physics`): the server lines that set the other game's, or null.
   const profiles::RemixPhysics* physics = nullptr;
@@ -281,7 +281,7 @@ void wear_lines(ListenOptions& opt, const RemixFiles& r, const std::vector<std::
 
 // THE SERVER'S REMIX (M18u13c): the cr_ settings are the server's. A match the window hosts tells
 // every client the remix it plays in its server info (`remix_info_lines`: `cr_enabled 1` and each
-// part that names another game: `cr_items`, `cr_models`, `cr_physics`, `cr_sounds`, `cr_monsters`,
+// part that names another game: `cr_items`, `cr_player`, `cr_physics`, `cr_sounds`, `cr_monsters`,
 // `cr_announcer`, `cr_awards`);
 // our client, joining it or playing a demo of it, reads them back (`remix_told`) and plays the
 // level as the server does: the other game's files opened, its map, figures and sounds read from
@@ -337,7 +337,7 @@ const profiles::RemixArsenal* worn_arsenal(const RemixSettings& s, const RemixSt
 const profiles::RemixLooks* worn_looks(const RemixSettings& s, const RemixState& state,
                                        std::string_view played);
 
-// The figure every player is drawn as while `state` is on: `cr_models`'s game's, or null (off,
+// The figure every player is drawn as while `state` is on: `cr_player`'s game's, or null (off,
 // the played game's own, or no row for the pair).
 const profiles::RemixFigure* worn_figure(const RemixSettings& s, const RemixState& state,
                                          std::string_view played);

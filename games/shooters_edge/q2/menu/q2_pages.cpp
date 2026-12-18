@@ -541,7 +541,7 @@ constexpr Entry kQ2[] = {
     spin("remix", "cr_expansions", "mission packs", kRemixOnOff),
     spin("remix", "cr_items", "items", kRemixWhose),
     spin("remix", "cr_monsters", "monsters", kRemixWhose),
-    spin("remix", "cr_models", "player figures", kRemixWhose),
+    spin("remix", "cr_player", "player figures", kRemixWhose),
     spin("remix", "cr_physics", "movement", kRemixMoves),
     spin("remix", "cr_sounds", "sounds", kRemixWhose),
     spin("remix", "cr_announcer", "announcer", kRemixVoice),

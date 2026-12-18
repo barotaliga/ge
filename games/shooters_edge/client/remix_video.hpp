@@ -2,7 +2,7 @@
 // other game's sounds and models (a Quake II co-op with Quake's monsters, weapons and players), so
 // its video reads them from the other game's install as the window does while it plays the demo.
 //
-// - **The remix** is the one the recording's server told (`cr_enabled`, `cr_items`, `cr_models`,
+// - **The remix** is the one the recording's server told (`cr_enabled`, `cr_items`, `cr_player`,
 //   `cr_physics`, `cr_sounds`, `cr_monsters` in its server info), read off the file's meta: a
 //   replay file's (`.ged`) or a series' (`.geds`) header and first entry. A recording of another
 //   format, or one that names no remix, is exported with the played game's files alone.
@@ -33,7 +33,7 @@ RemixSettings demo_remix(std::span<const uint8_t> bytes);
 // The files `args`' demo (`-demovideo`) is turned into a video with: `files`, or, when it was
 // recorded under classic remix, the other game's opened into `r` beneath them from the installs
 // `base` knows (`r.files`), and `figure` set to the folder of the figure every player is drawn as
-// (`cr_models`; left as it is when none). The console's line about it goes to the status line.
+// (`cr_player`; left as it is when none). The console's line about it goes to the status line.
 const SearchPath& open_demo_remix(RemixFiles& r, const SearchPath& files, const Args& args,
                                   const BaseGame& base, std::string& figure);
 

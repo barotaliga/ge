@@ -204,7 +204,7 @@ const ModelKind& drawn_kind(const WorldModels& m, const Placed& p, Worn* worn) {
     if (at != m.player_skins.end()) worn->file = at->second;
     return k;
   }
-  // One figure every player is drawn as (classic remix's `cr_models`), when it was read.
+  // One figure every player is drawn as (classic remix's `cr_player`), when it was read.
   const std::string& all = m.skin_choice.figure;
   const bool forced = !all.empty() && m.figures.contains(all);
   if (k.player && p.entity > 0 && p.entity <= sh::kMaxClients) {

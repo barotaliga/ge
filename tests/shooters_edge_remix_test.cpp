@@ -1,11 +1,11 @@
 // Classic remix's item table and its map rewrite: a mission pack's own campaign keeps its
 // weapons; every game's items name a known game; the classic weapons take Quake II's by role; a
 // map rewritten keeps what is not an item; cr_monsters pairs monsters by role; small pickups and
-// health resized; strong weapons added and lowered; cr_expansions; cr_items and cr_models.
+// health resized; strong weapons added and lowered; cr_expansions; cr_items and cr_player.
 //
 // ge:summary Tests classic remix: the item table, the entity rewrite, the check, cr_items,
-// ge:summary cr_models
-// ge:keywords test remix cr_items cr_monsters cr_models cr_expansions item-table entity-rewrite
+// ge:summary cr_player
+// ge:keywords test remix cr_items cr_monsters cr_player cr_expansions item-table entity-rewrite
 // ge:keywords strong-weapon
 // ge:skill shooter testing
 
@@ -492,21 +492,21 @@ TEST(cr_items_names_whose_items_a_map_gets) {
   CHECK(s.enabled);
 }
 
-// The players' figure (M18u5): `cr_models` names the game whose figure every player is drawn as,
+// The players' figure (M18u5): `cr_player` names the game whose figure every player is drawn as,
 // read from the remix's files: Quake II's marine on Quake's players,
 // Quake's own figure (which stands alone, outside players/) on Quake II's.
-TEST(cr_models_names_the_figure_every_player_is_drawn_as) {
+TEST(cr_player_names_the_figure_every_player_is_drawn_as) {
   ge::console::Cvars cvars;
   cl::RemixSettings s;
   cl::bind_remix(cvars, &s);
   cl::RemixState state;
   state.on = true;
-  CHECK(s.models.empty() && cl::worn_figure(s, state, "q1") == nullptr);
-  cvars.set("cr_models", "q2", ge::console::Source::local);
+  CHECK(s.player.empty() && cl::worn_figure(s, state, "q1") == nullptr);
+  cvars.set("cr_player", "q2", ge::console::Source::local);
   const shooters_edge::profiles::RemixFigure* marine = cl::worn_figure(s, state, "q1");
   CHECK(marine != nullptr && marine->folder == "male" && marine->file.empty());
   CHECK(cl::worn_figure(s, state, "q2") == nullptr);  // its own figure
-  cvars.set("cr_models", "q1", ge::console::Source::local);
+  cvars.set("cr_player", "q1", ge::console::Source::local);
   const shooters_edge::profiles::RemixFigure* ranger = cl::worn_figure(s, state, "q2");
   CHECK(ranger != nullptr && ranger->file == "progs/player.mdl");
   state.on = false;
