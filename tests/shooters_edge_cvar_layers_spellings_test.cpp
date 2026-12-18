@@ -362,15 +362,13 @@ TEST(quakes_modern_sound_spellings_reach_our_sound_settings) {
 
 TEST(the_competitive_settings_are_every_classic_games) {
   // What a competition player tunes to see clearly, one setting each in every classic game: the
-  // flat walls, the plain sky, the liquids seen through, the team's and the enemy's skins, the
-  // flames and power glows, the crosshair's picture, the tints' strengths and the weapon's place.
+  // plain sky, the liquids seen through, the team's and the enemy's skins, the flames, the
+  // crosshair's picture, the tints' strengths and the weapon's place.
   const char* names[] = {
-      "r_drawflat",       "r_drawflat_wall",   "r_drawflat_floor", "r_fastsky",
-      "r_fastsky_color",  "r_skyname",         "r_skyfog",         "r_wateralpha",
-      "r_slimealpha",     "r_lavaalpha",       "r_telealpha",      "teamskin",
-      "enemyskin",        "r_fullbrightskins", "r_drawflame",      "r_powerupglow",
-      "crosshair_image",  "v_contentblend",    "v_damagecshift",   "v_quadcshift",
-      "v_pentcshift",     "v_suitcshift",      "v_ringcshift",     "v_cshiftpercent",
+      "r_fastsky",        "r_skyname",         "r_skyfog",          "r_wateralpha",
+      "teamskin",         "enemyskin",         "r_fullbrightskins", "r_drawflame",
+      "crosshair_image",  "v_contentblend",    "v_damagecshift",    "v_quadcshift",
+      "v_pentcshift",     "v_suitcshift",      "v_ringcshift",      "v_cshiftpercent",
       "r_viewmodel_size", "r_viewmodel_alpha", "v_bob_head"};
   for (const pr::GameProfile& g : pr::kGameProfiles) {
     Window w(g);

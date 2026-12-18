@@ -466,10 +466,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   prepare_area_fog(d, f, view, o.mode == ba::Mode::v2);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
   gr::prepare_sky(f.skypass, view);
-  // The moment's lights less the kinds the player puts out (r_rocketlight and its kin).
-  const std::span<const effects::Light> lights =
-      f.picture ? look::kept_lights(*f.picture, fx.lights, f.kept)
-                : std::span<const effects::Light>(fx.lights);
+  const std::span<const effects::Light> lights(fx.lights);
   // r_drawentities 0: no figure, item or missile drawn, nor its shadow; the doors stay. The gibs
   // and still bodies the player hides go too, and the flames under r_drawflame 0
   // (model_filters.hpp). The visible weapons are swapped in here too (r_drawvweps).

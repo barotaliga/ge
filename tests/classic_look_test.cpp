@@ -39,8 +39,6 @@ TEST(the_shared_defaults_are_the_modern_looks_tuning) {
   CHECK(look.fallback == "0" && !p.classic);
   CHECK(con::stated_default(look.values) == "0");
   CHECK(cvar(c, "r_fx_lights").fallback == "0.2");
-  CHECK(cvar(c, "r_rocketlight").fallback == "1");
-  CHECK(cvar(c, "r_drawflat_wall").fallback == "150 140 125");
   for (const con::Cvar* v : c.cvars().sorted())
     CHECK_MSG(con::words_fault(*v).empty(), v->name + ": " + con::words_fault(*v));
 }
@@ -50,7 +48,7 @@ TEST(a_game_keeps_its_own_defaults) {
   lk::Picture p;
   p.classic = true;  // a game whose picture starts classic, its effects at full strength
   p.fx_lights = 1;
-  p.rocket_light = false;
+  p.dynamic = false;
   p.base_skin = "";
   lk::add_cvars(c, p);
   const con::Cvar& look = cvar(c, "vid_classic");
@@ -59,7 +57,7 @@ TEST(a_game_keeps_its_own_defaults) {
   CHECK(look.values.find("the default") == std::string::npos);
   CHECK(con::stated_default(cvar(c, "r_fx_lights").values).empty());
   CHECK(cvar(c, "r_fx_lights").fallback == "1" && p.fx_lights == 1);
-  CHECK(cvar(c, "r_rocketlight").fallback == "0" && !p.rocket_light);
+  CHECK(cvar(c, "r_dynamic").fallback == "0" && !p.dynamic);
   CHECK(cvar(c, "baseskin").values.find("the default") == std::string::npos);
   for (const con::Cvar* v : c.cvars().sorted())
     CHECK_MSG(con::words_fault(*v).empty(), v->name + ": " + con::words_fault(*v));

@@ -15,8 +15,8 @@ prefix comes the thing in one word, abbreviated when it is long: `r_shadowsize`,
 
 1. **The prefix is the category, and holds only it** (the table below).
 2. **A sub-setting extends its parent's full name with `_`**, so Tab completes a family to its
-   parent and lists the rest: `r_particles` → `r_particles_scale`, `r_drawflat` →
-   `r_drawflat_wall`, `r_viewmodel` → `r_viewmodel_fov`.
+   parent and lists the rest: `r_particles` → `r_particles_scale`, `r_blood` →
+   `r_blood_amount`, `r_viewmodel` → `r_viewmodel_fov`.
 3. **A switch is named for what it turns on** (`cl_predict`, not `cl_nopred`).
 4. **One thing is one setting**: never two settings for the same job.
 5. **A classic game's spelling is that game's synonym** (§ Synonyms): when one of our names that

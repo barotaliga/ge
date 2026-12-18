@@ -105,22 +105,10 @@ constexpr double kNearSoft = 0.4;
 
 }  // namespace
 
-namespace {
-
-// A liquid cvar's text as a number, or `fallback` when it is empty or not one.
-double alpha_text(const std::string& text, double fallback) {
-  double v = 0;
-  return !text.empty() && console::parse_number(text, v) ? v : fallback;
-}
-
-}  // namespace
-
 void liquid_alphas(const Picture& picture, const double map[4], bool allowed, double out[4]) {
   const double water = map[0] >= 0 ? map[0] : picture.water_alpha;
   out[0] = water;
-  out[1] = map[1] >= 0 ? map[1] : alpha_text(picture.slime_alpha, water);
-  out[2] = map[2] >= 0 ? map[2] : alpha_text(picture.lava_alpha, water);
-  out[3] = map[3] >= 0 ? map[3] : alpha_text(picture.tele_alpha, water);
+  for (int i = 1; i < 4; ++i) out[i] = map[i] >= 0 ? map[i] : water;
   for (int i = 0; i < 4; ++i) out[i] = allowed ? std::clamp(out[i], 0.0, 1.0) : 1.0;
 }
 
@@ -173,30 +161,6 @@ bool mip_nearest(const Picture& picture) {
 
 }  // namespace
 
-bool rgb_words(std::string_view text, double out[3]) {
-  double v[3];
-  size_t n = 0, i = 0;
-  while (i < text.size()) {
-    while (i < text.size() && (text[i] == ' ' || text[i] == '\t')) ++i;
-    if (i == text.size()) break;
-    size_t end = i;
-    while (end < text.size() && text[end] != ' ' && text[end] != '\t') ++end;
-    if (n == 3) return false;
-    const std::string word(text.substr(i, end - i));
-    char* stop = nullptr;
-    const double x = std::strtod(word.c_str(), &stop);
-    if (stop == word.c_str() || *stop != '\0' || !(x >= 0)) return false;
-    v[n++] = std::min(x, 255.0) / 255.0;
-    i = end;
-  }
-  if (n == 1)
-    v[1] = v[2] = v[0];
-  else if (n != 3)
-    return false;
-  for (size_t k = 0; k < 3; ++k) out[k] = v[k];
-  return true;
-}
-
 bool parse_forced_colours(std::string_view top, std::string_view bottom, int* out_top,
                           int* out_bottom) {
   if (top == "off" && bottom.empty()) {
@@ -229,18 +193,17 @@ bool parse_forced_colours(std::string_view top, std::string_view bottom, int* ou
 // under the open day.
 constexpr double kDayWhite = 0.78;
 
+// r_fastsky's colour (0..255).
+constexpr double kFastSky[3] = {70, 90, 120};
+
 ba::Options world_options(Look look, ba::Options base, const Picture& picture) {
   return world_options(look, std::move(base), picture, custom_stops(picture));
 }
 
 ba::Options world_options(Look look, ba::Options base, const Picture& picture, const Stops& stops) {
-  // r_drawflat and r_fastsky, either look.
-  base.flat_walls = picture.draw_flat == 1 || picture.draw_flat == 2;
-  base.flat_floors = picture.draw_flat == 1 || picture.draw_flat == 3;
+  // r_fastsky, either look: the sky one plain blue-grey.
   base.fast_sky = picture.fast_sky;
-  rgb_words(picture.wall_colour, base.wall_colour);
-  rgb_words(picture.floor_colour, base.floor_colour);
-  rgb_words(picture.sky_colour, base.sky_colour);
+  for (int k = 0; k < 3; ++k) base.sky_colour[k] = kFastSky[k] / 255.0;
   // Quake II's own (shooters_edge/classic/app/q2_fx_switches.hpp; another game's defaults change
   // nothing): gl_drawsky 0 a black sky, gl_bilerp_skies 0 a sharp one, gl_saturation and gl_invert
   // on the walls' and floors' textures.

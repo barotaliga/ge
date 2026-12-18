@@ -199,13 +199,12 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
   c.cvars().add_synonym("scr_conalpha", "con_bgalpha");     // its backdrop's opacity
   c.cvars().add_synonym("gl_consolefont", "con_font");      // its charset
   c.cvars().add_synonym("r_drawparticles", "r_particles");  // the specks (its rulesets lock it)
-  // Its spellings of settings named on one pattern (M21g): the renderer's gl_ prefix, the flat
-  // walls' and fast sky's colours, and the held weapon's family under r_viewmodel.
+  // Its spellings of settings named on one pattern (M21g): the renderer's gl_ prefix and the held
+  // weapon's family under r_viewmodel.
   for (const auto& [name, ours] :
        {std::pair{"gl_anisotropy", "r_anisotropy"}, std::pair{"gl_modulate", "r_modulate"},
         std::pair{"gl_picmip", "r_picmip"}, std::pair{"gl_texturemode", "r_texturemode"},
-        std::pair{"r_wallcolor", "r_drawflat_wall"}, std::pair{"r_floorcolor", "r_drawflat_floor"},
-        std::pair{"r_skycolor", "r_fastsky_color"}, std::pair{"r_drawviewmodel", "r_viewmodel"},
+        std::pair{"r_drawviewmodel", "r_viewmodel"},
         std::pair{"r_viewmodelsize", "r_viewmodel_size"},
         std::pair{"r_viewmodellastfired", "r_viewmodel_lastfired"},
         std::pair{"cl_muzzleflash", "r_muzzleflash"},

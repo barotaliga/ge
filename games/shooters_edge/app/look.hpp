@@ -4,7 +4,7 @@
 // screen's tint as the player tones it.
 //
 // ge:summary Shooter's Edge's look: the plugin's picture settings joined to the game's effects
-// ge:keywords look r_rocketlight r_explosionlight r_powerupglow kept_lights toned_blend
+// ge:keywords look toned_blend
 // ge:keywords v_contentblend v_cshiftpercent v_blend toned_tints
 // ge:keywords v_damagecshift_frac damage-frame edge-blend add_picture_cvars se_classic_enhance
 // ge:keywords add_unenhanced_picture_cvars
@@ -47,11 +47,5 @@ struct Tints {
 };
 Tints toned_tints(const Picture& picture, const effects::Screen& s, bool rules,
                   const double whole[4], const double apart[4], const double damage[4]);
-// The moment's lights the player keeps: `lights` less each kind its setting puts out
-// (r_rocketlight, r_explosionlight, r_powerupglow), into `out` (cleared first); `lights` itself
-// when every kind is on, `out` otherwise.
-std::span<const effects::Light> kept_lights(const Picture& picture,
-                                            std::span<const effects::Light> lights,
-                                            std::vector<effects::Light>& out);
 
 }  // namespace shooters_edge::look
