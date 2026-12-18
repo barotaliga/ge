@@ -7,7 +7,7 @@
 // ge:keywords trigger_push trigger_hurt
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_arena_rules_test.cpp
-#include "shooters_edge/rules/common_map_internal.hpp"
+#include "shooters_edge/q1/rules/common_map_internal.hpp"
 
 namespace shooters_edge::server::rules::SE_RULES_NS {
 

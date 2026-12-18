@@ -11,9 +11,9 @@
 #pragma once
 
 #if defined(SE_RULES_CAMPAIGN)
-#include "shooters_edge/rules/campaign_decl.hpp"
+#include "shooters_edge/q1/rules/campaign_decl.hpp"
 #define SE_RULES_NS campaign
 #else
-#include "shooters_edge/rules/arena_decl.hpp"
+#include "shooters_edge/q1/rules/arena_decl.hpp"
 #define SE_RULES_NS arena
 #endif

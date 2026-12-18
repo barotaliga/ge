@@ -5,13 +5,13 @@
 // ge:keywords arena native-arena native_arena declaration native-program
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_arena_rules_test.cpp
-#include "shooters_edge/rules/arena.hpp"
+#include "shooters_edge/q1/rules/arena.hpp"
 
 #include <array>
 #include <cstddef>
 #include <iterator>
 
-#include "shooters_edge/rules/arena_decl.hpp"
+#include "shooters_edge/q1/rules/arena_decl.hpp"
 
 namespace shooters_edge::server {
 

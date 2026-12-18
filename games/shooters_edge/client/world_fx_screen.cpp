@@ -20,7 +20,8 @@ namespace fx = shooters_edge::effects;
 
 namespace {
 
-// The mod's contents codes for the liquids (games/shooters_edge/rules/common_decl.hpp's CONTENT_*).
+// The mod's contents codes for the liquids (games/shooters_edge/q1/rules/common_decl.hpp's
+// CONTENT_*).
 constexpr float kWater = -3, kSlime = -4, kLava = -5;
 constexpr float kEyesUnder = 3;  // waterlevel: the eyes under the surface
 constexpr int kContentsWater = -3, kContentsSlime = -4, kContentsLava = -5;

@@ -175,7 +175,7 @@ void run(gl::Lab& lab) {
     return;
   }
   gl::LabTable build{"the build", {"what", "value"}, {}};
-  build.rows = {{"source", "games/shooters_edge/rules (C++)"},
+  build.rows = {{"source", "games/shooters_edge/q1/rules (C++)"},
                 {"functions", std::to_string(progs.functions.size() - 1)},
                 {"global words", std::to_string(progs.globals.size())},
                 {"field defs", std::to_string(progs.fielddefs.size())},
@@ -254,7 +254,7 @@ void run(gl::Lab& lab) {
              "next: read the stack in the fault; it names the rule's function");
   for (const std::string& m : r.map_messages)
     lab.fail("se-baseline: the map said: " + m,
-             "next: declare the field in games/shooters_edge/rules/arena_decl.hpp, or fix the "
+             "next: declare the field in games/shooters_edge/q1/rules/arena_decl.hpp, or fix the "
              "entity text "
              "in games/shooters_edge/server/baseline_mod.cpp");
   if (r.frag_log.empty())
@@ -270,7 +270,7 @@ const gl::LabSpec kSpec{
     "se-baseline",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/rules (the baseline deathmatch mod, the arena's rules in C++) "
+    "games/shooters_edge/q1/rules (the baseline deathmatch mod, the arena's rules in C++) "
     "on games/shooters_edge/server's mod server, played by bots on the arena with its door and "
     "plat",
     "progs",

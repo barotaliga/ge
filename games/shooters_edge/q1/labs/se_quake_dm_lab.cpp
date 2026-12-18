@@ -1,5 +1,5 @@
 // LAB `se-quake-dm`: DOES THE ARENA PLAY QUAKE'S OWN DEATHMATCH WHEN THE GAME ASKS FOR IT? The
-// arena's rules in C++ (games/shooters_edge/rules) on the mod server, played by bots on the test
+// arena's rules in C++ (games/shooters_edge/q1/rules) on the mod server, played by bots on the test
 // arena twice from the same seed: once by the arena's own rules and once with the local info
 // `rules q1` that Quake's packs write (q1/rules/common_quake.cpp). Every server frame is read: each
 // bot's model frame and health, every sound the rules start, every print. Tables: the frags and
@@ -21,7 +21,7 @@
 
 #include "core/num_text.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
-#include "shooters_edge/rules/arena.hpp"
+#include "shooters_edge/q1/rules/arena.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/mod_match.hpp"
 

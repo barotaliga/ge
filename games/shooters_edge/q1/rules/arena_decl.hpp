@@ -10,7 +10,7 @@
 
 #include <cstdint>
 
-#include "shooters_edge/rules/common_decl.hpp"
+#include "shooters_edge/q1/rules/common_decl.hpp"
 
 namespace shooters_edge::server::rules::arena {
 
@@ -84,7 +84,7 @@ struct A : Own<Gl, Fd, St, Fn> {
   float deathmatch() const { return g(g_deathmatch); }
 };
 
-#include "shooters_edge/rules/common_rules.inc"
+#include "shooters_edge/q1/rules/common_rules.inc"
 
 // THE ARENA'S OWN GLUE.
 int32_t game_variant(A& q, int32_t stem, int32_t a, int32_t b, int32_t c, int32_t d);

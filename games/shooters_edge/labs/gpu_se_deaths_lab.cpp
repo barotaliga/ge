@@ -502,7 +502,8 @@ const gl::LabSpec kSpec{
     "se-deaths",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "the campaign's monsters' deaths (games/shooters_edge/rules/campaign_ai.cpp, monster_die) and "
+    "the campaign's monsters' deaths (games/shooters_edge/q1/rules/campaign_ai.cpp, monster_die) "
+    "and "
     "their gibs and blood as the window draws them (client/world_fx.hpp, world_models.hpp)",
     "shooter",
     "Do monsters die as Quake's do? Each kind shot dead (its death frames) and gibbed "

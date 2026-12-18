@@ -1,4 +1,4 @@
-// Tests: the set pieces of our campaign (games/shooters_edge/rules/campaign_set_pieces.cpp) and
+// Tests: the set pieces of our campaign (games/shooters_edge/q1/rules/campaign_set_pieces.cpp) and
 // the words at an episode's end (campaign_world.cpp), on the campaign host in the arena's west
 // room. A train rides its path of corners and back; a secret door shot moves back, then aside, and
 // closes again; an exploding box shot blows and hurts a player beside it, the shotgun hits it, and

@@ -6,7 +6,7 @@
 // ge:keywords campaign q2-monsters attack-loop roster duck dodge trail-marks spawn raise
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_campaign_rules_test.cpp
-#include "shooters_edge/rules/campaign_q2_kinds_internal.hpp"
+#include "shooters_edge/q1/rules/campaign_q2_kinds_internal.hpp"
 
 #if SE_BUILT_Q2  // the whole file: Quake II's monsters, in a build with Quake II
 
