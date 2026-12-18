@@ -119,6 +119,7 @@ std::vector<std::string_view> entries_of(uint32_t set) {
     out.emplace_back("vs_figures");
     out.emplace_back("fs_figures");
     out.emplace_back("fs_modern_figures");
+    out.emplace_back("fs_rays");
   }
   return out;
 }
@@ -239,7 +240,7 @@ TEST(each_entry_has_its_budget_line_and_stays_inside_it) {
   for (uint32_t set : {ba::kLooksModern, ba::kLooksGl, ba::kLooksSoft})
     for (std::string_view e : entries_of(set))
       if (std::find(entries.begin(), entries.end(), e) == entries.end()) entries.push_back(e);
-  CHECK(entries.size() == size_t(16));
+  CHECK(entries.size() == size_t(17));
   for (std::string_view entry : entries) {
     const auto& lines = world().declared.budgets;
     const bool own = std::any_of(lines.begin(), lines.end(),

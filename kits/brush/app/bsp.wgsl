@@ -64,6 +64,7 @@
 #budget vs_figures 300
 #budget fs_figures 17500
 #budget fs_modern_figures 62000
+#budget fs_rays 14000
 
 struct Bsp {
   // mode (0 classic, 1 v2), lighting (0 lightmaps, 1 lights, 2 rebaked), lights, ambient
@@ -160,6 +161,11 @@ struct Bsp {
   // pool's plan and level (render/wgsl/through_water.wgsl's Pool)
   pool_info: vec4f,
   pools: array<Pool, kPoolsMost>,
+  // r_raytrace's shadows at half resolution (bsp_draw.hpp's BspDraw::rays): for each of the
+  // kRaySlots slots (three a row, xyz), 1 when the light in it is the one the slot held last frame
+  // where it stood (its history kept), 0 when it is new or moved; [0].w the slots filled this
+  // frame, [1].w 1 when the pass ran this frame (traced_half holds it).
+  rays_keep: array<vec4f, 2>,
 };
 
 // A shadow map's camera: an origin, three axes (z the way it looks) and its reach: a point
@@ -246,6 +252,13 @@ struct Mover {
 // (`fs_modern_figures`). A 1 x 1 blank in the passes that write them.
 @group(2) @binding(23) var figure_hidden: texture_2d<f32>;
 @group(2) @binding(24) var figure_at: texture_2d<f32>;
+// R_RAYTRACE'S SHADOWS AT HALF RESOLUTION ("bsp.rays", `fs_rays`; bsp_draw.hpp's BspDraw::rays):
+// a texel for each 2 x 2 of the screen, the share of each of the first kRaySlots traced moving
+// lights' sources it sees (`rays_pack`: three bytes a float in x and y), its view depth in z, 1 in
+// w where it holds a face. The faces' pass reads it (`traced_half` at 25, `rays_read`); "bsp.rays"
+// reads the last frame's (`rays_history` at 22) and the faces' points (`figure_at`). A 1 x 1
+// blank elsewhere.
+@group(2) @binding(25) var traced_half: texture_2d<f32>;
 // bsp_draw.hpp's kGridX, kGridY, kGridZ and kGridCells
 const kGridDims = vec3f(32.0, 16.0, 32.0);
 const kGridCells = 16384u;
@@ -838,13 +851,24 @@ fn classic_reach(q: vec3f, n: vec3f) -> f32 {
 // too, soft by its source's size; one marked `info.w` adds a share of `own`, as the classic's does.
 const kDlightCoreM = 0.6;
 const kDlightMatchM = 3.0;
-fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f, spin: vec2f) -> vec3f {
+fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f, spin: vec2f, pixel: vec2f) -> vec3f {
   var e = vec3f();
   let count = u32(bsp.info.z);
+  // The traced slots' shadows from the half-resolution pass, where it ran (rays_taps).
+  let taps = rays_taps(p, pixel);
+  var slot = 0u;
   for (var i = 0u; i < count; i++) {
     let l = lights[i];
     if (l.info.z < 0.5) {
       continue;
+    }
+    // Its slot (counted before anything below skips it: "bsp.rays" counts every one).
+    var halved = false;
+    var mine = 0u;
+    if (rays_light(l)) {
+      mine = slot;
+      halved = taps.any && slot < kRaySlots;
+      slot += 1u;
     }
     let q = p - l.pos.xyz;
     let d = length(q);
@@ -866,7 +890,11 @@ fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f, spin: vec2f) -> vec3f {
     if ((l.info.x >= 0.0 || l.more.x >= 0.0) && f > 0.0) {
       // The walls' cube, and with a row of the moving casters' (more.x) the figures' shadows too
       // (a light with no walls' cube: theirs alone).
-      f *= shadow_across(p, max(l.info.y, 1e-3), l, spin, w, true).y;
+      if (halved) {
+        f *= rays_read(taps, mine);
+      } else {
+        f *= shadow_across(p, max(l.info.y, 1e-3), l, spin, w, true).y;
+      }
     }
     e += l.colour.rgb * f * select(vec3f(1.0), own, l.info.w > 0.5);
   }
@@ -1511,6 +1539,79 @@ fn traced_shadow(p: vec3f, l: Light, spin: vec2f) -> vec2f {
 
 fn traced() -> bool {
   return bsp.glow.y > 0.5;
+}
+
+// THE HALF-RESOLUTION RAYS (r_raytrace; bsp_draw.hpp's BspDraw::rays). The moving lights that
+// cast and are traced (`rays_light`) take a slot each in the order of `lights`, the first
+// kRaySlots of them; "bsp.rays" traces each slot's shadow once for each 2 x 2 of the screen and
+// smooths it over the frames, the faces' pass reads it back with the depths kept (`rays_read`). A
+// light past the slots, or a pixel no texel round it stands near, is traced where it is shaded.
+const kRaySlots = 6u;
+fn rays_light(l: Light) -> bool {
+  return l.info.z > 0.5 && (l.info.x >= 0.0 || l.more.x >= 0.0) && traced_light(l);
+}
+// Three shares a float, a byte each: an integer under 2^24, which a 32-bit float keeps exactly.
+fn rays_pack(a: f32, b: f32, c: f32) -> f32 {
+  let q = vec3f(round(clamp(vec3f(a, b, c), vec3f(0.0), vec3f(1.0)) * 255.0));
+  return q.x + q.y * 256.0 + q.z * 65536.0;
+}
+fn rays_unpack(v: f32, k: u32) -> f32 {
+  let n = u32(v);
+  return f32((n >> (8u * k)) & 255u) / 255.0;
+}
+fn rays_share(t: vec4f, slot: u32) -> f32 {
+  return rays_unpack(select(t.y, t.x, slot < 3u), slot % 3u);
+}
+// The view depth of world point `p` in this frame's camera (the clip's w: the jitter moves x and
+// y alone).
+fn rays_depth(p: vec3f) -> f32 {
+  return (frame.view_proj * vec4f(p - frame.eye.xyz, 1.0)).w;
+}
+// The half-resolution texels round world point `p` (on the screen at `pixel`), weighed by how near
+// the pixel each lies and how near its depth is to `p`'s: a texel of another face (a wall's edge
+// before the floor) counts for nothing, so a shadow keeps its edge on the larger picture.
+struct RaysTaps {
+  t: array<vec4f, 4>,
+  w: vec4f,
+  any: bool,
+};
+fn rays_taps(p: vec3f, pixel: vec2f) -> RaysTaps {
+  var out: RaysTaps;
+  out.any = false;
+  if (bsp.rays_keep[1].w < 0.5 || second_view()) {
+    return out;
+  }
+  let dims = vec2i(textureDimensions(traced_half));
+  if (dims.x < 2) {
+    return out;
+  }
+  let z = rays_depth(p);
+  let h = pixel * 0.5 - 0.5;
+  let base = vec2i(floor(h));
+  let f = h - floor(h);
+  let bi = vec4f((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+  var sum = 0.0;
+  for (var k = 0u; k < 4u; k++) {
+    let at = clamp(base + vec2i(i32(k & 1u), i32(k >> 1u)), vec2i(0), dims - 1);
+    let t = textureLoad(traced_half, at, 0);
+    out.t[k] = t;
+    let near = max(0.0, 1.0 - abs(t.z - z) / (0.02 * z + 0.02));
+    let w = select(0.0, (bi[k] + 1e-3) * near, t.w > 0.5);
+    out.w[k] = w;
+    sum += w;
+  }
+  if (sum > 1e-3) {
+    out.w /= sum;
+    out.any = true;
+  }
+  return out;
+}
+fn rays_read(taps: RaysTaps, slot: u32) -> f32 {
+  var v = 0.0;
+  for (var k = 0u; k < 4u; k++) {
+    v += taps.w[k] * rays_share(taps.t[k], slot);
+  }
+  return v;
 }
 // R_RAYTRACE 3: the light the moving lights threw on the walls, given back off them (the bounce
 // points world_rays.hpp's bounce_points traced on the CPU), each a small light that lights
@@ -2686,7 +2787,7 @@ fn rebaked(in: Frag, f: ModernFace, figures: bool) -> FsOut {
     e *= lightmap_shadow(in, f, ng, e, figures);
   }
   e = e * directional_scale(d, nd, ng0) +
-      modern_dynamic_light(in.world, nd, e, disc_spin(in.clip.xy));
+      modern_dynamic_light(in.world, nd, e, disc_spin(in.clip.xy), in.clip.xy);
   e = floor_light(e, bsp.info3.x);
   return compose_modern(in, f, e, f.albedo * white * f.glow);
 }
@@ -2705,7 +2806,7 @@ fn lightmapped(in: Frag, f: ModernFace, figures: bool) -> FsOut {
   if (bsp.detail.w > 0.5 && !second_view()) {
     lit *= lightmap_shadow(in, f, n, lit, figures);
   }
-  lit += modern_dynamic_light(in.world, n, own, disc_spin(in.clip.xy));
+  lit += modern_dynamic_light(in.world, n, own, disc_spin(in.clip.xy), in.clip.xy);
   lit = floor_light(lit, bsp.info3.x);
   lit = mix(lit, max(lit, vec3f(1.0)), f.glow);
   return compose_modern(in, f, lit, vec3f());
@@ -2810,6 +2911,70 @@ fn fs_figures(@builtin(position) clip: vec4f) -> @location(0) vec4f {
   }
   return vec4f(figures_hidden(at.xyz, figure_normal_unpack(at.w), disc_spin(clip.xy)), 0.0, 0.0,
                1.0);
+}
+
+// "bsp.rays" (BspDraw::rays): one triangle over the half-resolution target, each texel the traced
+// slots' shares at one pixel of its 2 x 2 (a different one each frame, so the frames between them
+// see all four), blended into what the same point held last frame: the last frame's texel where
+// the point stood then (`face_ids` at 22 holds the last frame's target in this pass), kept when
+// its depth there agrees and the slot's light is the one it held, where it stood (`rays_keep`).
+// A share that moved far from its history takes the new one nearly whole (a figure walking
+// through leaves no trail); one that differs a little blends in at kRaysBlend.
+const kRaysBlend = 0.35;
+@fragment
+fn fs_rays(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  let h = vec2i(clip.xy);
+  let full = vec2i(textureDimensions(figure_at));
+  let turn = u32(frame.time.y) % 4u;
+  var at = vec4f();
+  var px = vec2i();
+  for (var k = 0u; k < 4u; k++) {
+    let o = (turn + k) % 4u;
+    let q = min(h * 2 + vec2i(i32(o & 1u), i32(((o + 1u) >> 1u) & 1u)), full - 1);
+    let a = textureLoad(figure_at, q, 0);
+    if (a.w > 0.5) {
+      at = a;
+      px = q;
+      break;
+    }
+  }
+  if (at.w < 0.5) {
+    return vec4f();
+  }
+  // The face's own point, as the faces' pass traces from it (`figure_at` lifts it off the face: a
+  // ray from there toward a blast's light at the floor's face meets that face).
+  let p = at.xyz - figure_normal_unpack(at.w) * 0.03;
+  let z = rays_depth(p);
+  // Where the point stood on the last frame's screen, and what the texel there held.
+  let prev = frame.prev_view_proj * vec4f(p - frame.eye.xyz + frame.eye_delta.xyz, 1.0);
+  var hist = vec4f();
+  var have = false;
+  if (prev.w > 1e-4) {
+    let uv = vec2f(prev.x / prev.w * 0.5 + 0.5, 0.5 - prev.y / prev.w * 0.5);
+    let dims = vec2i(textureDimensions(face_ids));
+    if (all(uv >= vec2f(0.0)) && all(uv < vec2f(1.0)) && dims.x > 1) {
+      hist = textureLoad(face_ids, vec2i(uv * vec2f(dims)), 0);
+      have = hist.w > 0.5 && abs(hist.z - prev.w) < 0.03 * prev.w + 0.05;
+    }
+  }
+  let spin = disc_spin(vec2f(px));
+  var shares = array<f32, 6>(1.0, 1.0, 1.0, 1.0, 1.0, 1.0);
+  var slot = 0u;
+  let count = u32(bsp.info.z);
+  for (var i = 0u; i < count && slot < kRaySlots; i++) {
+    let l = lights[i];
+    if (!rays_light(l)) {
+      continue;
+    }
+    let now = traced_shadow(p, l, spin).y;
+    let keep = have && bsp.rays_keep[slot / 3u][slot % 3u] > 0.5;
+    let old = rays_share(hist, slot);
+    let a = select(1.0, mix(kRaysBlend, 1.0, min(abs(now - old) * 2.0, 1.0)), keep);
+    shares[slot] = mix(old, now, a);
+    slot += 1u;
+  }
+  return vec4f(rays_pack(shares[0], shares[1], shares[2]), rays_pack(shares[3], shares[4], shares[5]),
+               z, 1.0);
 }
 
 // The modern look's see-through faces: blended by the target, in linear light.
