@@ -101,14 +101,21 @@ void satisfy(Body& b, const Link& l, double stiffness) {
 
 // A fold's far end put back on its side of the parent's line, at most `kFoldSlack` of its length
 // past it: the far end and the joint pushed apart across the line by their masses.
-void hold_fold(Body& b, const Fold& f) {
+// The fold side of a hinge as its points lie now: off the parent's line, away from its front fin
+// (unit; zero where the fin lies on the line).
+Vec3 fold_side(const Body& b, const Fold& f) {
   const Vec3 j = b.at[f.joint];
   const Vec3 line = normalized(sub(j, b.at[f.root]));
   const Vec3 fin = sub(b.at[f.front], j);
-  Vec3 n = mad(fin, line, -dot(fin, line));
+  const Vec3 n = mad(fin, line, -dot(fin, line));
   const double nn = dot(n, n);
-  if (!(nn > 0)) return;
-  n = mul(n, -1 / std::sqrt(nn));
+  return nn > 0 ? mul(n, -1 / std::sqrt(nn)) : Vec3{0, 0, 0};
+}
+
+void hold_fold(Body& b, const Fold& f) {
+  const Vec3 j = b.at[f.joint];
+  const Vec3 n = fold_side(b, f);
+  if (n.x == 0 && n.y == 0 && n.z == 0) return;
   const Vec3 v = sub(b.at[f.far], j);
   const double lean = dot(v, n), bound = -kFoldSlack * length(v);
   if (lean >= bound) return;
@@ -388,12 +395,17 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
       b.twist[b.twists++] = {d.parent, d.child, normalized(sub(b.at[cf], b.at[j])),
                              d.twist_deg * 3.14159265358979323846 / 180};
     if (d.hinge != 0 && (d.fold.x != 0 || d.fold.y != 0 || d.fold.z != 0)) {
-      b.fold[b.folds++] = {static_cast<uint8_t>(pf),
-                           static_cast<uint8_t>(j),
-                           static_cast<uint8_t>(cf),
-                           p.front,
-                           c.front,
-                           c.side};
+      // A body that died folded against the side its animation showed (frames the derivation
+      // did not read, a pose between two frames) keeps the joint free: held, the limb would be
+      // thrown across at once and the skin round it torn (Quake II's gunner: 1.5x to 3.1x).
+      const Fold f{static_cast<uint8_t>(pf),
+                   static_cast<uint8_t>(j),
+                   static_cast<uint8_t>(cf),
+                   p.front,
+                   c.front,
+                   c.side};
+      const Vec3 v = sub(b.at[cf], b.at[j]);
+      if (dot(v, fold_side(b, f)) >= -kFoldSlack * length(v)) b.fold[b.folds++] = f;
     } else if (d.hinge != 0) {
       // Where the child's far end would be with the limb straight, and the front fin's distance
       // to it: a knee keeps its far end at least that far from the front, an elbow at most.

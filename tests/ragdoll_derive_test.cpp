@@ -260,6 +260,49 @@ TEST(a_derived_hinge_folds_only_the_way_its_animation_folds) {
   }
 }
 
+TEST(a_derived_hinge_that_died_folded_the_other_way_is_left_free) {
+  const gr::SampleModel m = gr::sample_hinge();
+  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  CHECK(rig.shape.limits == 1);
+  if (rig.shape.limits != 1) return;
+  const gr::LimitDef& l = rig.shape.limit[0];
+  const int32_t pp = rig.part_of[l.parent], cp = rig.part_of[l.child];
+  int32_t joint = -1;
+  for (int32_t j = 0; j < rig.shape.joints; ++j)
+    if (rig.joint_parts[j] == 2 && ((rig.joint_part[j][0] == pp && rig.joint_part[j][1] == cp) ||
+                                    (rig.joint_part[j][0] == cp && rig.joint_part[j][1] == pp)))
+      joint = j;
+  CHECK(joint >= 0);
+  if (joint < 0) return;
+  // The child part turned about the joint to lie as far against its fold as the rest lies along
+  // it, and a little more: a pose the animation never showed.
+  const Vec3 at = rig.joint_rest[joint], fold = l.fold;
+  std::vector<Vec3> pose = rig.rest;
+  for (size_t v = 0; v < pose.size(); ++v) {
+    if (rig.part[v] != cp) continue;
+    const double off = dot3(minus(pose[v], at), fold);
+    const Vec3 rel = minus(pose[v], at);
+    const double along = std::sqrt(std::fmax(0.0, dot3(rel, rel) - off * off));
+    const double push = -std::fmax(std::fabs(off), 0.4 * along) - off;
+    pose[v] = {pose[v].x + fold.x * push, pose[v].y + fold.y * push, pose[v].z + fold.z * push};
+  }
+  gr::Frame facing;
+  facing.forward = fold;
+  facing.up = std::fabs(fold.y) < 0.9 ? Vec3{0, 1, 0} : Vec3{1, 0, 0};
+  gr::Settings set;
+  set.gravity = {0, 0, 0};
+  gr::Body straight = gr::make_body(rig.shape, gr::fit_rig(rig, rig.rest, facing).fit, {}, set);
+  CHECK_MSG(straight.folds == 1, "a body that died as its animation stands is held to the fold");
+  gr::Body b = gr::make_body(rig.shape, gr::fit_rig(rig, pose, facing).fit, {0, 0, 0}, set);
+  CHECK_MSG(b.folds == 0, "a body that died folded against its fold keeps the joint free");
+  const double start = lean_toward(b, l);
+  CHECK(start < -0.1);
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  for (int s = 0; s < 60; ++s) gr::step_body(b, world);
+  CHECK_MSG(lean_toward(b, l) < start * 0.5, "nothing throws the limb across");
+}
+
 // The worst stretch of the mesh's own edges against their lengths in `bound`.
 double worst_stretch(const gr::SampleModel& m, std::span<const Vec3> bound,
                      const std::vector<Vec3>& posed) {
