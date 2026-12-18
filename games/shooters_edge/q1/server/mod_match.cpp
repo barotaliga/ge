@@ -5,7 +5,7 @@
 // ge:keywords run_mod_match load_mod arena_models bot-command bots digest missile-paths
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_mod_match_test.cpp
-#include "shooters_edge/server/mod_match.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
 
 #include <fstream>
 #include <iterator>
@@ -17,8 +17,8 @@
 #include "progs/text.hpp"
 #include "shooter/client.hpp"
 #include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/server/rules_package.hpp"
-#include "shooters_edge/server/test_mod.hpp"
+#include "shooters_edge/q1/server/rules_package.hpp"
+#include "shooters_edge/q1/server/test_mod.hpp"
 #include "shooters_edge/sim/arena.hpp"
 
 namespace shooters_edge::server {

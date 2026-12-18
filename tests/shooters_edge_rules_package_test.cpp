@@ -1,5 +1,5 @@
 // Tests: the game's own rules shipped as rules packages (sim/rules_api.hpp,
-// server/rules_package.hpp). The `arena` and `campaign` packages the build makes from the same
+// q1/server/rules_package.hpp). The `arena` and `campaign` packages the build makes from the same
 // sources as the copy built into the game load through the mod loader and play the same matches
 // to the bit: a deathmatch on the baseline arena to its time limit, and the campaign's coop hall.
 // A rules package is refused where a mod is asked for, and a table of another API is refused.
@@ -16,9 +16,9 @@
 #include "mod/loader.hpp"
 #include "shooters_edge/bots/coop_run.hpp"
 #include "shooters_edge/q1/rules/arena.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
+#include "shooters_edge/q1/server/rules_package.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
-#include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/rules_package.hpp"
 #include "shooters_edge/sim/mod_api.hpp"
 
 namespace sb = shooters_edge::bots;

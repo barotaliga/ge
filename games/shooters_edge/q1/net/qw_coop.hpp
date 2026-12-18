@@ -1,4 +1,4 @@
-// COOP OVER THE QUAKEWORLD PROTOCOL: the window's coop campaign (server/campaign.hpp) served to
+// COOP OVER THE QUAKEWORLD PROTOCOL: the window's coop campaign (q1/server/campaign.hpp) served to
 // others as a server, through the listen's door (client/listen.hpp's `CampaignDoor`). The classic
 // endpoint (qw_server.hpp) serves the campaign's map; the window's player and the companions
 // are its local seats; a client's `begin` enters the campaign (`campaign_join`, or nothing when

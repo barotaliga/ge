@@ -19,9 +19,9 @@
 // waits until a frame takes it.
 //
 // A CAMPAIGN (`listen_campaign`): a single-player program (its layout's form) played on the
-// campaign host (server/campaign.hpp) in place of one server: its maps in a chain, each read from
-// `ListenOptions::files` by name when the program changes level (`map_changed` says so, for the
-// window to draw the new map), the frames on the host's 1/72 s clock. The program's client
+// campaign host (q1/server/campaign.hpp) in place of one server: its maps in a chain, each read
+// from `ListenOptions::files` by name when the program changes level (`map_changed` says so, for
+// the window to draw the new map), the frames on the host's 1/72 s clock. The program's client
 // messages (the intermission, the finale, the statistics: campaign_view.hpp) are read off the
 // reliable streams after every frame into `campaign`. `map` in a campaign is a new game.
 //
@@ -84,9 +84,9 @@
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
 #include "shooters_edge/net/voice_out.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
-#include "shooters_edge/server/campaign.hpp"
 
 namespace shooters_edge::server {
 struct GameModule;
@@ -511,7 +511,7 @@ bool listen_campaign(Listen& l, const ge::progs::Progs& progs, std::unique_ptr<L
                      const ListenOptions& opt, std::string& error);
 // Why the game cannot be saved now ("" when it can): only a campaign saves, never at the level's
 // end (the intermission or a finale the program's messages started), and never what the campaign
-// host refuses (server/campaign_save.hpp).
+// host refuses (q1/server/campaign_save.hpp).
 std::string listen_save_problem(const Listen& l);
 // The game saved into `out` (`saved_unix` the caller's clock). False with `error` when it cannot
 // be.

@@ -1,5 +1,5 @@
 // QUAKE'S OWN PROGRAMS: the deathmatch (the arena) and the campaign, Quake's rules in C++
-// (q1/rules), laid out as native programs (server/rules_package.hpp) so they run on the mod
+// (q1/rules), laid out as native programs (q1/server/rules_package.hpp) so they run on the mod
 // server exactly where a compiled progs would. The shared server declares them
 // (server/baseline_mod.hpp) and a build without Quake answers that it has none.
 //
@@ -11,8 +11,8 @@
 
 #include "shooters_edge/q1/rules/arena.hpp"
 #include "shooters_edge/q1/rules/campaign.hpp"
+#include "shooters_edge/q1/server/rules_package.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
-#include "shooters_edge/server/rules_package.hpp"
 
 namespace shooters_edge::server {
 

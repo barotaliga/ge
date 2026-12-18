@@ -40,7 +40,7 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/server/campaign.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 
 namespace shooters_edge::server {
 

@@ -1,4 +1,4 @@
-// Tests: the campaign host (games/shooters_edge/server/campaign.hpp) on the campaign stub, a
+// Tests: the campaign host (games/shooters_edge/q1/server/campaign.hpp) on the campaign stub, a
 // single-player program compiled from QC (test_mod.hpp): a map's start (the rules written, the
 // settle, the clock), a new game's parms, a level change carrying the parms and serverflags, a
 // restart, a new game clearing both, and the single-player clock's one think a frame.
@@ -13,10 +13,10 @@
 #include "check.hpp"
 #include "progs/layout.hpp"
 #include "progs/vm.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/server/campaign.hpp"
-#include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/test_mod.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
+#include "shooters_edge/q1/server/test_mod.hpp"
 
 namespace sv = shooters_edge::server;
 namespace pg = ge::progs;

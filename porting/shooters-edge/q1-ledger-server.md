@@ -78,8 +78,8 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S47 | `tell <name> <text>` (q1) | a private line to one player, "<sender>: <text>" | done | q1/server/commands.cpp (quake_tell: whole name ignoring case, the first in slot order, cut to 62 bytes; the console's refusal) | 3 |
 | S48 | `color <shirt> [pants]` (q1) | sets the player's colours (0..13) | done | `topcolor` and `bottomcolor` in the user info (`q1/net/qw_client.cpp`) | |
 | S49 | `ping` (q1) | prints "Client ping times:" and each player's ping | done | `pings` (`q1/net/qw_signon.cpp`) feeds the scoreboard; the client shows them | |
-| S50 | `load <name>` (q1) | loads a saved game ("Loading game from ...", "Savegame is version N, not 5") | done | `client/game_folder.cpp`, `server/campaign_save.cpp` | |
-| S51 | `save <name>` (q1) | saves the game; refused in multiplayer, at intermission, with a dead player or with a path ("Can't save multiplayer games.") | done | `client/game_folder.cpp`, `server/campaign_save.cpp` | |
+| S50 | `load <name>` (q1) | loads a saved game ("Loading game from ...", "Savegame is version N, not 5") | done | `client/game_folder.cpp`, `q1/server/campaign_save.cpp` | |
+| S51 | `save <name>` (q1) | saves the game; refused in multiplayer, at intermission, with a dead player or with a path ("Can't save multiplayer games.") | done | `client/game_folder.cpp`, `q1/server/campaign_save.cpp` | |
 | S52 | `startdemos`, `demos`, `stopdemo` (q1) | the attract loop's demos (the client reader's rows) | done | `client/main.cpp` | |
 | S53 | `viewmodel`, `viewframe`, `viewnext`, `viewprev` (q1) | a model viewer on the map's viewthing entity | not-taken | developer tool: our models lab | |
 | S54 | `mcache` (q1) | prints the model cache | not-taken | developer tool | |

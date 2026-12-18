@@ -21,8 +21,8 @@
 #include "lab/lab.hpp"
 #include "progs/file.hpp"
 #include "progs/vm.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
-#include "shooters_edge/server/campaign.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 
 namespace shooters_edge::labs {

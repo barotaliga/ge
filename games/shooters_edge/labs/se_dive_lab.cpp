@@ -40,9 +40,9 @@
 #include "progs/vm.hpp"
 #include "shooter/liquid_harm.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
-#include "shooters_edge/server/campaign.hpp"
 #include "vfs/pak.hpp"
 #include "water/harm.hpp"
 

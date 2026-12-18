@@ -8,7 +8,7 @@
 // ge:keywords campaign_save campaign_load campaign_digest describe chunk edict area-links strings
 // ge:skill shooter save
 // ge:test tests/shooters_edge_campaign_save_test.cpp
-#include "shooters_edge/server/campaign_save.hpp"
+#include "shooters_edge/q1/server/campaign_save.hpp"
 
 #include <algorithm>
 #include <cstring>

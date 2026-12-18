@@ -20,8 +20,8 @@
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_forward.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
-#include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/test_mod.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
+#include "shooters_edge/q1/server/test_mod.hpp"
 
 namespace cn = shooters_edge::net;
 namespace gn = ge::net;

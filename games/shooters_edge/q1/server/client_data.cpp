@@ -4,7 +4,7 @@
 // ge:keywords take_client_data ideal_pitch dmg_take dmg_save dmg_inflictor slope trace
 // ge:skill shooter progs
 // ge:test tests/shooters_edge_client_data_test.cpp
-#include "shooters_edge/server/client_data.hpp"
+#include "shooters_edge/q1/server/client_data.hpp"
 
 #include <algorithm>
 

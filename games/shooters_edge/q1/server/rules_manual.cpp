@@ -5,7 +5,7 @@
 // ge:keywords rules-settings manual rules_manual add_mod_settings game_module
 // ge:skill console shooter
 // ge:test tests/shooters_edge_manual_test.cpp
-#include "shooters_edge/server/rules_manual.hpp"
+#include "shooters_edge/q1/server/rules_manual.hpp"
 
 #include <memory>
 #include <string>

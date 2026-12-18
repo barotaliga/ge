@@ -26,8 +26,8 @@
 #include "arena_chart.hpp"
 #include "core/num_text.hpp"
 #include "progs/entity_text.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
-#include "shooters_edge/server/mod_match.hpp"
 #include "shooters_edge/sim/arena.hpp"
 
 namespace {

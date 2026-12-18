@@ -1,10 +1,10 @@
-// Tests: a single-player client's own data each frame (games/shooters_edge/server/client_data.hpp)
-// and what the window does with it: the ideal pitch traced off the floor ahead on hand-built
-// worlds (level ground, a ramp down and up, a single step, the air, a drop with no floor); the
-// blow the program reported taken and cleared once, with its source, reaching the listen client,
-// a multiplayer program's too; the punch the program sets carried to the loop
-// and decayed there; and lookspring drifting the pitch only while the player moves on the ground
-// with the mouse still.
+// Tests: a single-player client's own data each frame
+// (games/shooters_edge/q1/server/client_data.hpp) and what the window does with it: the ideal pitch
+// traced off the floor ahead on hand-built worlds (level ground, a ramp down and up, a single step,
+// the air, a drop with no floor); the blow the program reported taken and cleared once, with its
+// source, reaching the listen client, a multiplayer program's too; the punch the program sets
+// carried to the loop and decayed there; and lookspring drifting the pitch only while the player
+// moves on the ground with the mouse still.
 //
 // ge:summary Tests: the ideal pitch, the blow taken and cleared, the punch, lookspring
 // ge:keywords test client-data ideal-pitch slope ramp dmg_take dmg_save dmg_inflictor blow
@@ -21,9 +21,9 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/server/client_data.hpp"
-#include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/test_mod.hpp"
+#include "shooters_edge/q1/server/client_data.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
+#include "shooters_edge/q1/server/test_mod.hpp"
 
 namespace {
 

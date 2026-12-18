@@ -1,9 +1,9 @@
-// A DEATHMATCH ON A GAME'S OWN MAP AND PROGRAM: the campaign's server (server/campaign.hpp) loads a
-// map from the player's packs under the packs' own program (a mission pack's progs, laid over the
-// base game's) with `deathmatch` and `teamplay` set as asked, and each client slot is a fighter
-// (fighter.hpp) on the map's nav (shooterbots/map_nav.hpp, built from the deathmatch starts),
-// sending one packet a server frame like any client. It ends when the program's time or frag limit
-// starts the intermission or the frame budget runs out.
+// A DEATHMATCH ON A GAME'S OWN MAP AND PROGRAM: the campaign's server (q1/server/campaign.hpp)
+// loads a map from the player's packs under the packs' own program (a mission pack's progs, laid
+// over the base game's) with `deathmatch` and `teamplay` set as asked, and each client slot is a
+// fighter (fighter.hpp) on the map's nav (shooterbots/map_nav.hpp, built from the deathmatch
+// starts), sending one packet a server frame like any client. It ends when the program's time or
+// frag limit starts the intermission or the frame budget runs out.
 //
 // WHAT IT IS FOR: a pack's deathmatch played by bots on its own rules, to show that the map and the
 // program run a match (frags, deaths, every item taken, no fault). It is the fight lab's runner
@@ -24,7 +24,7 @@
 #include <vector>
 
 #include "shooters_edge/bots/fight_run.hpp"
-#include "shooters_edge/server/campaign.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 
 namespace shooters_edge::bots {
 

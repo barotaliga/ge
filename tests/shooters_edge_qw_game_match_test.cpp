@@ -39,12 +39,12 @@
 #include "shooters_edge/q1/net/qw_endpoint_cfg.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
+#include "shooters_edge/q1/server/test_mod.hpp"
 #include "shooters_edge/q2/net/q2_game.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
 #include "shooters_edge/server/rjump_rules.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 #include "shooters_edge/server/shot_help.hpp"
-#include "shooters_edge/server/test_mod.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 

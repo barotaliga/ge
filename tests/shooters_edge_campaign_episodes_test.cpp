@@ -1,9 +1,9 @@
-// Tests: the episodes in order (games/shooters_edge/server/campaign_episodes.hpp): which episodes
-// are open for what is done; the start map's bars kept shut in front of an episode not open (the
-// full-game trigger made a message trigger, its targets gone, every entity kept in its place) and
-// left alone on the shareware packs, on another map and for an open or done episode; and the host
-// keeping what is done: a rune carried out of a map added to `sv_episodes_done`, and the start
-// map's `serverflags` given every done episode's bit, a new game too.
+// Tests: the episodes in order (games/shooters_edge/q1/server/campaign_episodes.hpp): which
+// episodes are open for what is done; the start map's bars kept shut in front of an episode not
+// open (the full-game trigger made a message trigger, its targets gone, every entity kept in its
+// place) and left alone on the shareware packs, on another map and for an open or done episode; and
+// the host keeping what is done: a rune carried out of a map added to `sv_episodes_done`, and the
+// start map's `serverflags` given every done episode's bit, a new game too.
 //
 // ge:summary Tests: episodes in order: open episodes, the start map's bars shut, done kept
 // ge:keywords test episodes episode-order sv_episodes_done start-map bars serverflags runes
@@ -15,10 +15,10 @@
 #include "check.hpp"
 #include "progs/layout.hpp"
 #include "progs/vm.hpp"
-#include "shooters_edge/server/campaign.hpp"
-#include "shooters_edge/server/campaign_episodes.hpp"
-#include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/test_mod.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
+#include "shooters_edge/q1/server/campaign_episodes.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
+#include "shooters_edge/q1/server/test_mod.hpp"
 
 namespace sv = shooters_edge::server;
 namespace pg = ge::progs;

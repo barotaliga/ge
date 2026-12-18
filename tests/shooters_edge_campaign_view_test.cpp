@@ -3,7 +3,7 @@
 // finale and the cutscene with their text, the sell screen, the music's track recorded, a kill and
 // a secret, the view turned), a message it does not know ending the read, the text typed out at
 // eight characters a second, the completed time; and the listen client running the campaign host
-// on the campaign stub (games/shooters_edge/server/test_mod.hpp): its clock, the statistics a
+// on the campaign stub (games/shooters_edge/q1/server/test_mod.hpp): its clock, the statistics a
 // joining client is sent, the messages read after a frame, the next map read ahead and entered
 // when the program changes level, and which game the server's lines ask for; in coop, the party
 // of companions seated, carried through the level change and let go.
@@ -29,8 +29,8 @@
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/server/mod_match.hpp"
-#include "shooters_edge/server/test_mod.hpp"
+#include "shooters_edge/q1/server/mod_match.hpp"
+#include "shooters_edge/q1/server/test_mod.hpp"
 
 namespace {
 

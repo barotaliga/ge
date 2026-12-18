@@ -5,7 +5,7 @@
 // ge:keywords start_level skill-round settle carried-parms
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_campaign_test.cpp
-#include "shooters_edge/server/campaign.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 
 #include <algorithm>
 #include <string_view>
@@ -13,8 +13,8 @@
 #include "core/num.hpp"
 #include "progs/vm.hpp"
 #include "shooter/frame.hpp"
+#include "shooters_edge/q1/server/campaign_episodes.hpp"
 #include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/server/campaign_episodes.hpp"
 
 namespace shooters_edge::server {
 

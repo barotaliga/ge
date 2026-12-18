@@ -1,5 +1,5 @@
 // A CO-OP RUN: our campaign (games/shooters_edge/rules/campaign*.cpp) on the campaign host
-// (server/campaign.hpp) with `coop 1` and `teamplay 1`, on the COOP HALL: the test arena with a
+// (q1/server/campaign.hpp) with `coop 1` and `teamplay 1`, on the COOP HALL: the test arena with a
 // button, coop starts, items and monsters, its door opened only by the button. Slot 0 is the
 // LEADER, a scripted player who walks a tour of legs and does nothing else (never shoots, never
 // presses a button): the person a companion plays beside. Every other slot is a COMPANION

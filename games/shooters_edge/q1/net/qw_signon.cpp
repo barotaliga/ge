@@ -28,8 +28,8 @@
 #include "shooters_edge/q1/net/qw_mapsum.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/q1/net/qw_talk.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/server/campaign.hpp"
 
 namespace shooters_edge::net {
 

@@ -1,6 +1,6 @@
 // QUAKE'S TEXT SAVE (porting/shooters-edge/campaign.md § Saves): the campaign written as, and
 // read from, the text save players bring from other engines (`<name>.sav`). It keeps less than
-// our own save (server/campaign_save.hpp): what the program knows of the game, not the loop's or
+// our own save (q1/server/campaign_save.hpp): what the program knows of the game, not the loop's or
 // the server's bookkeeping, so a game loaded from it plays on as the program's state says, not
 // bit for bit.
 //
@@ -39,7 +39,7 @@
 #include <string>
 #include <string_view>
 
-#include "shooters_edge/server/campaign.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 
 namespace shooters_edge::server {
 
