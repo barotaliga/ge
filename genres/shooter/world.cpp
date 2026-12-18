@@ -14,10 +14,10 @@ namespace ge::shooter {
 
 namespace {
 
-// A box solid's extent grown by the player's box, about the solid's origin.
-void grown_box(const Solid& s, Vec3f& mins, Vec3f& maxs) {
-  mins = s.mins - kPlayerMaxs;
-  maxs = s.maxs - kPlayerMins;
+// A box solid's extent grown by the player's box (`lo`..`hi`), about the solid's origin.
+void grown_box(const Solid& s, Vec3f lo, Vec3f hi, Vec3f& mins, Vec3f& maxs) {
+  mins = s.mins - hi;
+  maxs = s.maxs - lo;
 }
 
 // What a living player's box collides with in a brush map (38 and 46 name these bits alike), but
@@ -66,6 +66,10 @@ int solid_contents(const Solid& s, Vec3f p) {
 }  // namespace
 
 HullTrace player_trace(const MoveWorld& world, Vec3f start, Vec3f end) {
+  return player_trace(world, start, end, kPlayerMins, kPlayerMaxs);
+}
+
+HullTrace player_trace(const MoveWorld& world, Vec3f start, Vec3f end, Vec3f mins, Vec3f maxs) {
   HullTrace total;
   total.allsolid = false;
   total.fraction = 1;
@@ -81,7 +85,7 @@ HullTrace player_trace(const MoveWorld& world, Vec3f start, Vec3f end) {
   for (int i = 0; i < world.count; i++) {
     const Solid& s = world.solids[i];
     Vec3f gmins, gmaxs;
-    grown_box(s, gmins, gmaxs);
+    grown_box(s, mins, maxs, gmins, gmaxs);
     if (i > 0) {
       const Vec3f a = s.origin + gmins;
       const Vec3f b = s.origin + gmaxs;
@@ -93,8 +97,7 @@ HullTrace player_trace(const MoveWorld& world, Vec3f start, Vec3f end) {
       const BoxHull box = make_box_hull(gmins, gmaxs);
       tr = trace_hull(box.hull(), start - s.origin, end - s.origin);
     } else if (s.kind == SolidKind::brushes) {
-      tr = brushes_trace(s, start - s.origin, end - s.origin, kPlayerMins, kPlayerMaxs,
-                         kBrushesMask);
+      tr = brushes_trace(s, start - s.origin, end - s.origin, mins, maxs, kBrushesMask);
     } else {
       tr = trace_hull(s.clip_hull, start - s.origin, end - s.origin);
     }
@@ -110,17 +113,20 @@ HullTrace player_trace(const MoveWorld& world, Vec3f start, Vec3f end) {
 }
 
 bool box_free(const MoveWorld& world, Vec3f p) {
+  return box_free(world, p, kPlayerMins, kPlayerMaxs);
+}
+
+bool box_free(const MoveWorld& world, Vec3f p, Vec3f mins, Vec3f maxs) {
   for (int i = 0; i < world.count; i++) {
     const Solid& s = world.solids[i];
     int c;
     if (s.kind == SolidKind::box) {
       Vec3f gmins, gmaxs;
-      grown_box(s, gmins, gmaxs);
+      grown_box(s, mins, maxs, gmins, gmaxs);
       const BoxHull box = make_box_hull(gmins, gmaxs);
       c = point_contents(box.hull(), p - s.origin);
     } else if (s.kind == SolidKind::brushes) {
-      const HullTrace tr =
-          brushes_trace(s, p - s.origin, p - s.origin, kPlayerMins, kPlayerMaxs, kBrushesMask);
+      const HullTrace tr = brushes_trace(s, p - s.origin, p - s.origin, mins, maxs, kBrushesMask);
       c = tr.startsolid ? kContentsSolid : kContentsEmpty;
     } else {
       c = point_contents(s.clip_hull, p - s.origin);

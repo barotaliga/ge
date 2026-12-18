@@ -46,6 +46,7 @@
 
 namespace ge::shooter {
 
+struct BodyBoxes;
 struct CollisionSet;
 struct MoveState;
 struct MoveCmd;
@@ -135,6 +136,9 @@ struct MoveSettings {
   // players never feel a change to the steps here. Null: this move. It is not told on the wire: a
   // client names the same one by the game it plays.
   MoveStep step = nullptr;
+  // THE BODY the players move in (shooter/body_boxes.hpp: classic remix's `cr_player_collision`):
+  // another game's box and crouch. Null: the move's own box, no crouch.
+  const BodyBoxes* body = nullptr;
 };
 
 inline constexpr float kLandPauseSpeed = 200;
@@ -156,6 +160,9 @@ struct MoveState {
   float entgravity = 1;  // the entity's gravity factor
   float maxspeed = 320;  // the player's own cap (the game sets it, sv_maxspeed by default)
   float land_time = 0;   // seconds left of a landing pause (pm_landpause), 0 when none
+  // Crouched in the body's crouched box (`MoveSettings::body`): a body that crouches ducks while
+  // the command's up axis is below zero, and stands again once its standing box is free.
+  bool ducked = false;
 };
 
 // The solids a move touched, each once, in the order touched.

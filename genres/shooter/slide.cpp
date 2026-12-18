@@ -177,7 +177,8 @@ constexpr CollisionSet kSet{
 };
 
 CollideTrace box_trace(void* ctx, Vec3f start, Vec3f end) {
-  const HullTrace t = player_trace(static_cast<const Mover*>(ctx)->world, start, end);
+  const Mover& m = *static_cast<const Mover*>(ctx);
+  const HullTrace t = player_trace(m.world, start, end, m.mins, m.maxs);
   CollideTrace out;
   out.all_solid = t.allsolid;
   out.start_solid = t.startsolid;
