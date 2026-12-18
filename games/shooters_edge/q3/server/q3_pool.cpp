@@ -21,9 +21,9 @@
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include <span>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::server {
 
@@ -196,7 +196,7 @@ void q3_team_send(Q3Game& g, int32_t team, const std::string& text) {
 int32_t q3_find_target_name(const Q3Game& g, int32_t from, std::string_view match) {
   for (int32_t i = from + 1; i < g.level.entity_count; ++i) {
     const Q3Ent& e = g.ents[i];
-    if (e.in_use && q3_has(e.target_name) && q3_same_text(e.target_name, match)) return i;
+    if (e.in_use && q3_has(e.target_name) && ge::gen3::same_text(e.target_name, match)) return i;
   }
   return -1;
 }
@@ -204,7 +204,7 @@ int32_t q3_find_target_name(const Q3Game& g, int32_t from, std::string_view matc
 int32_t q3_find_class(const Q3Game& g, int32_t from, std::string_view match) {
   for (int32_t i = from + 1; i < g.level.entity_count; ++i) {
     const Q3Ent& e = g.ents[i];
-    if (e.in_use && q3_has(e.class_name) && q3_same_text(e.class_name, match)) return i;
+    if (e.in_use && q3_has(e.class_name) && ge::gen3::same_text(e.class_name, match)) return i;
   }
   return -1;
 }
@@ -239,7 +239,7 @@ std::string remap_text(const Q3Game& g) {
     out += '=';
     out += r.to;
     out += ':';
-    out += q3_write_float(r.offset, 5, 2);
+    out += ge::gen3::write_float(r.offset, 5, 2);
     out += '@';
   }
   return out;
@@ -248,7 +248,7 @@ std::string remap_text(const Q3Game& g) {
 void add_remap(Q3Game& g, std::string_view from, std::string_view to, float offset) {
   constexpr size_t kRemaps = 128;
   for (Q3Game::Remap& r : g.remaps)
-    if (q3_same_text(r.from, from)) {
+    if (ge::gen3::same_text(r.from, from)) {
       r.to = to;
       r.offset = offset;
       return;
@@ -308,7 +308,7 @@ void q3_wear_inline_model(Q3Game& g, Q3Ent& e) {
   if (e.model.empty() || e.model.front() != '*')
     return q3_fault(g, "a map entity of class " + std::string(e.class_name) +
                            " needs brushes of its own and has none: the map is damaged");
-  q3_set_brush_model(g.space, e, q3_read_int(e.model.substr(1)));
+  q3_set_brush_model(g.space, e, ge::gen3::read_int(e.model.substr(1)));
 }
 
 void q3_kill_box(Q3Game& g, Q3Ent& e) {

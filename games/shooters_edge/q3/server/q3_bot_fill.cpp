@@ -8,11 +8,11 @@
 
 #include <algorithm>
 
-#include "shooters_edge/q3/defs/q3_info_lists.hpp"
+#include "gen3/info_lists.hpp"
+#include "gen3/text.hpp"
 #include "shooters_edge/q3/server/q3_arenas.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::server {
 
@@ -34,7 +34,7 @@ std::string bare(std::string_view name) {
     }
     out += name[i];
   }
-  return gc::q3_small(out);
+  return ge::gen3::small_text(out);
 }
 
 int setting(const Q3Server& s, const char* name) {
@@ -85,7 +85,7 @@ std::string q3_bot_unseated(Q3Server& s, int side) {
   for (const Q3BotInfo& bot : q3_roster_of(s)) {
     if (bot.name.empty() || bot.aifile.empty()) continue;  // addbot would refuse it
     const bool taken = std::any_of(bots.begin(), bots.end(), [&](int i) {
-      const std::string now = bare(q3_info_get(s.game.user_info[i], "name"));
+      const std::string now = bare(ge::gen3::info_get(s.game.user_info[i], "name"));
       return now == bare(bot.name) || (!bot.funname.empty() && now == bare(bot.funname));
     });
     if (!taken) free.push_back(bot.name);

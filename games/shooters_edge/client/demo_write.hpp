@@ -62,7 +62,8 @@ std::vector<uint8_t> write_multiview_demo(const DemoScript& script);
 // under is written dead, and gibbed at -40 or under; stats and frags are written when they change,
 // the players and the entity list every frame (a full list).
 struct MatchPlayer {
-  std::string name;
+  std::string name;  // "": a slot nobody holds (its user info written empty, its state still sent)
+  bool watcher = false;  // a spectator's slot (`*spectator` in its user info)
   std::string team = "red";
   std::vector<ge::shooter::Vec3f> origins;
   std::vector<int> health, armour, weapon, frags;

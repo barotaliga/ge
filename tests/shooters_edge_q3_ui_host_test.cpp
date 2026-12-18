@@ -19,11 +19,11 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/cvar.hpp"
+#include "gen3/keys.hpp"
 #include "progs/qvm_asm.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/q3/client/q3_hosted_menus.hpp"
 #include "shooters_edge/q3/client/q3_ui_host.hpp"
-#include "shooters_edge/q3/defs/q3_keys.hpp"
 #include "ui/draw.hpp"
 #include "vfs/search.hpp"
 #include "vfs/zip.hpp"
@@ -124,7 +124,7 @@ client::Q3UiHost lend(ge::console::Cvars& cvars) {
   client::Q3UiHost host;
   host.core.cvars = &cvars;
   host.binding = [](int32_t key) {
-    return key == ge::classic::kQ3KeyUp ? std::string("+forward") : std::string();
+    return key == ge::gen3::kKeyyUp ? std::string("+forward") : std::string();
   };
   return host;
 }
@@ -159,11 +159,11 @@ TEST(the_menus_start_take_a_key_and_draw_what_they_were_told) {
   CHECK(client::q3screen::name_of(*client::q3_ui_module(u), client::Q3CgameName::picture, 1) ==
         "menu/art/test");
   frame.clear();
-  CHECK(client::q3_ui_key(u, ge::classic::kQ3KeyUp, true, frame));
+  CHECK(client::q3_ui_key(u, ge::gen3::kKeyyUp, true, frame));
   CHECK_MSG(client::q3_ui_refresh(u, 1500, frame), u.fault);
   CHECK(frame.pictures.size() == 1);
   const client::Q3CgamePicture& p = frame.pictures.at(0);
-  CHECK(bits(p.x) == ge::classic::kQ3KeyUp);
+  CHECK(bits(p.x) == ge::gen3::kKeyyUp);
   CHECK(bits(p.y) == 1);  // not connected
   CHECK(bits(p.w) == 640);
   CHECK(bits(p.h) == 1);

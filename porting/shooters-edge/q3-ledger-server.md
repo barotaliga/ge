@@ -176,7 +176,7 @@ Judged on the dedicated server's console (sesv on the Quake III module) and, whe
 | --- | --- | --- | --- | --- |
 | `cmd.cmdlist` | `cmdlist [match]` | Lists the commands, then `<n> commands` | done | engine/console/console_builtins.cpp |
 | `cmd.exec` | `exec <file>` | Runs a config file (`.cfg` added); `execing <file>` or `couldn't exec <file>` | done | engine/console/console_builtins.cpp |
-| `cmd.vstr` | `vstr <variable>` | Runs a setting's text as commands | done | `games/shooters_edge/q3/server/q3_lines.hpp`, run by `games/shooters_edge/q3/net/q3_dedicated.cpp` |
+| `cmd.vstr` | `vstr <variable>` | Runs a setting's text as commands | done | `kits/gen3/lines.hpp`, run by `games/shooters_edge/q3/net/q3_dedicated.cpp` |
 | `cmd.echo` | `echo <text>` | Prints its words | done | engine/console/console_builtins.cpp |
 | `cmd.wait` | `wait [frames]` | Holds the rest of the buffer for that many frames (1) | done | engine/console/console.hpp (`wait [frames]`, the server's console is the engine's) |
 | `cmd.toggle` | `toggle <variable>` | Turns a setting between 0 and 1 | done | engine/console/script.cpp |

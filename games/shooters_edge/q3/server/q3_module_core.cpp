@@ -18,7 +18,7 @@
 
 #include "console/cvar.hpp"
 #include "core/libm/libm.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
+#include "gen3/text.hpp"
 
 namespace shooters_edge::server::q3vm {
 
@@ -100,7 +100,7 @@ int32_t register_setting(Q3ModuleCore& m, int32_t record, std::string name,
   if (cvars_of(m).find(name) == nullptr) cvars_of(m).set(name, fallback, con::Source::code, true);
   int32_t handle = 0;
   while (handle < static_cast<int32_t>(m.settings.size()) &&
-         !q3_same_text(m.settings[static_cast<size_t>(handle)].name, name))
+         !ge::gen3::same_text(m.settings[static_cast<size_t>(handle)].name, name))
     ++handle;
   if (handle == static_cast<int32_t>(m.settings.size()))
     m.settings.push_back(Setting{std::move(name), {}, 1});
@@ -240,7 +240,7 @@ constexpr int32_t kNumberDecimal = 0x0008, kNumberFloat = 0x0800, kNumberWhole =
 constexpr int32_t kTokenChars = 1024;
 constexpr int32_t kTokenRecord = 16 + kTokenChars;
 
-Q3ScriptReader* source_of(Q3ModuleCore& m, int32_t handle) {
+ge::gen3::ScriptReader* source_of(Q3ModuleCore& m, int32_t handle) {
   if (handle < 1 || static_cast<size_t>(handle) > m.sources.size()) return nullptr;
   return m.sources[static_cast<size_t>(handle) - 1].get();
 }
@@ -248,16 +248,17 @@ Q3ScriptReader* source_of(Q3ModuleCore& m, int32_t handle) {
 }  // namespace
 
 int32_t add_global_define(Q3ModuleCore& m, std::string_view line) {
-  Q3ScriptReader check([](const std::string&, std::string&) { return false; });
+  ge::gen3::ScriptReader check([](const std::string&, std::string&) { return false; });
   if (!check.define(line)) return 0;
   m.global_defines.emplace_back(line);
   return 1;
 }
 
 int32_t load_source(Q3ModuleCore& m, const std::string& path) {
-  auto reader = std::make_shared<Q3ScriptReader>([&m](const std::string& p, std::string& text) {
-    return m.host.read && m.host.read(p, text);
-  });
+  auto reader =
+      std::make_shared<ge::gen3::ScriptReader>([&m](const std::string& p, std::string& text) {
+        return m.host.read && m.host.read(p, text);
+      });
   for (const std::string& d : m.global_defines) reader->define(d);
   if (!reader->start(path)) return 0;
   for (size_t i = 0; i < m.sources.size(); i++)
@@ -279,25 +280,25 @@ int32_t read_source_token(Q3ModuleCore& m, int32_t handle, int32_t record) {
   uint8_t* p = gp::qvm_ptr(m.vm, record, static_cast<uint32_t>(kTokenRecord), "a script token");
   if (p == nullptr) return 0;
   std::memset(p, 0, kTokenRecord);
-  Q3ScriptReader* r = source_of(m, handle);
-  Q3ScriptToken t;
+  ge::gen3::ScriptReader* r = source_of(m, handle);
+  ge::gen3::ScriptToken t;
   if (r == nullptr || !r->next(t)) return 0;
   int32_t kind = kTokenMark, sub = 0, whole = 0;
   float value = 0;
   switch (t.kind) {
-    case Q3ScriptKind::text:
+    case ge::gen3::ScriptKind::text:
       kind = kTokenText;
       break;
-    case Q3ScriptKind::letter:
+    case ge::gen3::ScriptKind::letter:
       kind = kTokenLetter;
       break;
-    case Q3ScriptKind::name:
+    case ge::gen3::ScriptKind::name:
       kind = kTokenName;
       break;
-    case Q3ScriptKind::mark:
+    case ge::gen3::ScriptKind::mark:
       kind = kTokenMark;
       break;
-    case Q3ScriptKind::number:
+    case ge::gen3::ScriptKind::number:
       kind = kTokenNumber;
       sub = kNumberDecimal | (t.fraction ? kNumberFloat : kNumberWhole);
       whole = static_cast<int32_t>(t.whole);
@@ -314,7 +315,7 @@ int32_t read_source_token(Q3ModuleCore& m, int32_t handle, int32_t record) {
 }
 
 int32_t source_file_and_line(Q3ModuleCore& m, int32_t handle, int32_t name_to, int32_t line_at) {
-  Q3ScriptReader* r = source_of(m, handle);
+  ge::gen3::ScriptReader* r = source_of(m, handle);
   if (r == nullptr) return 0;
   hand_text(m, name_to, 128, r->file());
   if (uint8_t* p = gp::qvm_ptr(m.vm, line_at, 4, "a script line")) put<int32_t>(p, r->line());

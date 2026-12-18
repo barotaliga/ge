@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/menu/config_pages.hpp"
 #include "shooters_edge/q3/defs/q3_video_modes.hpp"
 #include "shooters_edge/q3/hud/q3_roster.hpp"
@@ -31,7 +32,6 @@
 #include "shooters_edge/q3/menu/q3_model_page.hpp"
 #include "shooters_edge/q3/menu/q3_pages.hpp"
 #include "shooters_edge/q3/menu/q3_postgame.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::menu {
 namespace detail::q3_pages {

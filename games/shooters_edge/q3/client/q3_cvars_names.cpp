@@ -277,9 +277,9 @@ std::string q3_key_spelling(std::string_view part) {
     return n >= 1 && n <= static_cast<int>(std::size(kAux)) ? std::string(kAux[n - 1]) : "";
   // A key by its number in hex, as the game writes a key that has no name.
   if (part.size() != 4 || !part.starts_with("0x")) return {};
-  const int key = ge::classic::q3_key_number(part);
+  const int key = ge::gen3::key_number(part);
   if (key < 0) return {};
-  std::string name = ge::classic::q3_key_name(key);
+  std::string name = ge::gen3::key_name(key);
   if (name.empty() || name.starts_with("0x")) return {};
   for (char& ch : name)
     if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');

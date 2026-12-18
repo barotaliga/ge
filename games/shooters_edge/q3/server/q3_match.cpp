@@ -33,9 +33,9 @@
 #include <algorithm>
 #include <span>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/q3/server/q3_rank_sort.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::server {
 
@@ -376,9 +376,9 @@ void check_team_vote(Q3Game& g, const Side& side) {
     constexpr std::string_view kLeader = "leader";
     const std::string& asked = level.team_vote_string[i];
     if (asked.starts_with(kLeader))
-      q3_set_leader(
-          g, side.team,
-          q3_read_int(std::string_view(asked).substr(std::min(asked.size(), kLeader.size() + 1))));
+      q3_set_leader(g, side.team,
+                    ge::gen3::read_int(std::string_view(asked).substr(
+                        std::min(asked.size(), kLeader.size() + 1))));
     else
       ask_server(g, asked);
   }

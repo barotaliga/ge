@@ -446,7 +446,7 @@ std::string info_text(const ClientInfo& c) {
     text += '\\';
     text += value;
   }
-  if (c.spectator && q3_info_get(text, "team").empty()) text += "\\team\\s";
+  if (c.spectator && ge::gen3::info_get(text, "team").empty()) text += "\\team\\s";
   return text;
 }
 
@@ -469,7 +469,7 @@ bool playing(const Q3Server& s, int slot) {
 
 // His info's settings that are his hand's.
 void read_hand_settings(Q3Server& s, int slot) {
-  s.hands[slot].autoswitch = q3_info_get(s.game.user_info[slot], "cg_autoswitch") != "0";
+  s.hands[slot].autoswitch = ge::gen3::info_get(s.game.user_info[slot], "cg_autoswitch") != "0";
 }
 
 // A seated player asks the rules in and, let in, begins; refused, he is dropped with the reason.

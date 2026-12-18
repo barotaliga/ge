@@ -16,6 +16,8 @@
 
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
+#include "gen3/lines.hpp"
+#include "gen3/text.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
@@ -25,9 +27,7 @@
 #include "shooters_edge/q3/server/q3_bot_fill.hpp"
 #include "shooters_edge/q3/server/q3_brain.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
-#include "shooters_edge/q3/server/q3_lines.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 
@@ -81,7 +81,7 @@ template <typename Words>
 bool ask_restart(Q3Server& s, const Words& words) {
   constexpr int32_t kUsualWaitS = 5;
   if (s.restart_at != 0) return false;
-  const int32_t wait_s = words.size() > 1 ? std::max(0, q3_read_int(words[1])) : kUsualWaitS;
+  const int32_t wait_s = words.size() > 1 ? std::max(0, ge::gen3::read_int(words[1])) : kUsualWaitS;
   if (wait_s > 0 && !s.game.set.do_warmup) {
     s.restart_at = s.time_ms + wait_s * 1000;
     s.game.config[kQ3CsWarmup] = std::to_string(s.restart_at);

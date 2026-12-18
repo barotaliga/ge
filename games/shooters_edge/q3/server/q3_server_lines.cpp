@@ -78,11 +78,12 @@ void ask_map(Q3Server& s, std::string_view word, std::string_view name, MapChang
 // `kick <name>`: whoever plays under that name is dropped (letters' case and colours aside),
 // `all` everyone. False when nobody was.
 bool kick_named(Q3Server& s, std::string_view name) {
-  const std::string wanted = q3_clean_text(name);
+  const std::string wanted = ge::gen3::clean_text(name);
   bool any = false;
   for (int n = 0; n < sh::kMaxClients; ++n) {
     if (!seated(s, n)) continue;
-    if (wanted != "all" && !q3_same_text(q3_clean_text(s.game.clients[n].pers.name), wanted))
+    if (wanted != "all" &&
+        !ge::gen3::same_text(ge::gen3::clean_text(s.game.clients[n].pers.name), wanted))
       continue;
     any = true;
     if (s.clients[n].own_bot)  // a mod's bot leaves as the mod lets its bots go
@@ -96,7 +97,7 @@ bool kick_named(Q3Server& s, std::string_view name) {
 // One command the rules asked of the server's console. `closing`: it came of the line a match's
 // end runs, so a map it names follows this one as the next level. True when it changes the map.
 bool run_command(Q3Server& s, std::string_view line, bool closing) {
-  const std::vector<std::string_view> words = q3_split_words(line);
+  const std::vector<std::string_view> words = ge::gen3::split_words(line);
   if (words.empty()) return false;
   const bool sets = words[0] == "set" || words[0] == "seta" || words[0] == "sets";
   if (words[0] == "map_restart") return ask_restart(s, words);
@@ -107,7 +108,7 @@ bool run_command(Q3Server& s, std::string_view line, bool closing) {
   if (words[0] == "postgame") {  // the single-player report, for the menu that shows it
     s.postgame = std::string(line);
   } else if (words[0] == "clientkick" && words.size() > 1) {
-    if (const int32_t n = q3_read_int(words[1]); seated(s, n) && s.clients[n].own_bot)
+    if (const int32_t n = ge::gen3::read_int(words[1]); seated(s, n) && s.clients[n].own_bot)
       q3_mod_drop_bot(s.game, n, "was kicked");
     else if (seated(s, n))
       s.clients[n].drop = true;
@@ -124,14 +125,14 @@ bool run_command(Q3Server& s, std::string_view line, bool closing) {
   return false;
 }
 
-// One line the rules asked of the server's console (q3_lines.hpp: its commands, a setting's
+// One line the rules asked of the server's console (gen3/lines.hpp: its commands, a setting's
 // text run for `vstr`). The line a match's end runs always ends in a level: the same map again
 // when nothing it came to names one.
 void run_asked(Q3Server& s, std::string_view line) {
-  const std::vector<std::string_view> asked = q3_split_words(line);
+  const std::vector<std::string_view> asked = ge::gen3::split_words(line);
   const bool closing = asked.size() == 2 && asked[0] == "vstr" && asked[1] == "nextmap";
   bool changed = false;
-  const bool ended = q3_run_line(
+  const bool ended = ge::gen3::run_line(
       line, [&s](std::string_view name) { return setting_text(s, name); },
       [&](std::string_view one) { changed = run_command(s, one, closing) || changed; });
   if (!ended)

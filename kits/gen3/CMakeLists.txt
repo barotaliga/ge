@@ -1,0 +1,4 @@
+# The third engine generation's technology, shared by every game on it (skill: gen3): text and
+# info strings, console lines, the script tokenizer and its preprocessor, info lists, key names.
+# The parts still in Quake III Arena's module move here row by row (docs/goals/M114.md § Survey).
+ge_add_genre(gen3 ENGINE core)

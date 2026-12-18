@@ -23,12 +23,12 @@
 #include <vector>
 
 #include "core/num_text.hpp"
+#include "gen3/text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
@@ -200,7 +200,8 @@ void run(gl::Lab& lab) {
     if (!s.clients[slot].own_bot) continue;
     seated.push_back(slot);
     const Watch& w = watch[static_cast<size_t>(slot)];
-    const std::string name = sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name"));
+    const std::string name =
+        ge::gen3::clean_text(ge::gen3::info_get(s.game.user_info[slot], "name"));
     const int points = s.game.clients[slot].ps.persistant[gc::kQ3PersScore];
     bots++;
     score += points;
@@ -226,7 +227,7 @@ void run(gl::Lab& lab) {
       for (const auto& [kind, n] : w.tasks) all += n;
       if (all == 0) continue;
       std::vector<std::string> row{
-          sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name"))};
+          ge::gen3::clean_text(ge::gen3::info_get(s.game.user_info[slot], "name"))};
       for (const auto& [kind, n] : kinds) {
         const auto it = w.tasks.find(kind);
         row.push_back(fixed(it != w.tasks.end() ? 100.0 * it->second / all : 0, 0) + "%");
@@ -242,7 +243,7 @@ void run(gl::Lab& lab) {
   // A team game's scores, as the rules hand them to every client (empty in free for all).
   const std::string& red = s.game.config[sv::kQ3CsScores1];
   const std::string& blue = s.game.config[sv::kQ3CsScores2];
-  if (sv::q3_info_get(s.game.config[sv::kQ3CsServerInfo], "g_gametype") != "0") {
+  if (ge::gen3::info_get(s.game.config[sv::kQ3CsServerInfo], "g_gametype") != "0") {
     lab.metric("team.red", std::atoi(red.c_str()), "points");
     lab.metric("team.blue", std::atoi(blue.c_str()), "points");
   }
@@ -268,7 +269,8 @@ void run(gl::Lab& lab) {
     for (const sh::Vec3f d : w.deaths_at)
       gl::draw_ring(plan.picture, plan.px(d.x), plan.py(d.y), 5, colour);
     gl::draw_text(plan.picture, 8 + static_cast<int>(i) * 90, 6,
-                  sv::q3_clean_text(sv::q3_info_get(s.game.user_info[slot], "name")), colour, 2);
+                  ge::gen3::clean_text(ge::gen3::info_get(s.game.user_info[slot], "name")), colour,
+                  2);
   }
   lab.shot({"paths",
             std::to_string(bots) + " OF THE MOD'S BOTS ON " + spec.name + ", FROM ABOVE",

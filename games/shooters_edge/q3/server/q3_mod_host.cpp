@@ -22,11 +22,11 @@
 
 #include "console/cvar.hpp"
 #include "core/libm/libm.hpp"
+#include "gen3/text.hpp"
 #include "progs/qvm.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_mod_bots.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::server {
 
@@ -362,7 +362,7 @@ void let_bot_go(Q3ModVm& m, int32_t n) {
 // A bot the module drops leaves as any player does (the module told, everyone told why), then
 // its slot is given back.
 void drop_bot(Q3ModVm& m, int32_t n, const std::string& why) {
-  const std::string name = q3_info_get(m.g->user_info[n], "name");
+  const std::string name = ge::gen3::info_get(m.g->user_info[n], "name");
   m.g->out.push_back({-1, "print \"" + name + "^7 " + why + "\n\""});
   enter(m, kLeave, n);
   let_bot_go(m, n);
@@ -674,7 +674,7 @@ void lend_to_bots(Q3ModVm& m) {
   };
   b.command = [&m](int32_t client, const std::string& line) {
     const std::vector<std::string> held = std::exchange(m.words, {});
-    const std::vector<std::string_view> words = q3_split_words(line);
+    const std::vector<std::string_view> words = ge::gen3::split_words(line);
     hand_words(m, words);
     enter(m, kTyped, client);
     m.words = held;

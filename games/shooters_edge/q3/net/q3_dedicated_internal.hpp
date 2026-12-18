@@ -28,6 +28,8 @@
 #include <vector>
 
 #include "console/cvar.hpp"
+#include "gen3/lines.hpp"
+#include "gen3/text.hpp"
 #include "net/address.hpp"
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
@@ -41,11 +43,9 @@
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_bots.hpp"
 #include "shooters_edge/q3/net/q3_serve_level.hpp"
-#include "shooters_edge/q3/server/q3_lines.hpp"
 #include "shooters_edge/q3/server/q3_mod_host.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 #include "shooters_edge/q3/server/q3_vm_words.hpp"
 #include "shooters_edge/server/game_module.hpp"
 #include "shooters_edge/server/md4.hpp"
@@ -180,7 +180,7 @@ int seated(const void* game);
 void rest(void* game, bool resting);
 void maps(const void* game, std::vector<std::string>& out);
 
-// A line as the console runs one (q3_lines.hpp): each command the server's own to run is run,
+// A line as the console runs one (gen3/lines.hpp): each command the server's own to run is run,
 // each other one goes to `other`. The line a match's end runs is the next map's.
 template <class Other>
 void run_line(Game& g, std::string_view line, Other&& other) {
@@ -190,7 +190,7 @@ void run_line(Game& g, std::string_view line, Other&& other) {
     next_map(g);
     return;
   }
-  const bool ended = sv::q3_run_line(
+  const bool ended = ge::gen3::run_line(
       line, [&g](std::string_view name) { return text_of(g, name); },
       [&](std::string_view one) {
         if (!run_own(g, one)) other(one);

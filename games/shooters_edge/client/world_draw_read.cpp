@@ -272,6 +272,14 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // Its teleporters' fields drawn as the modern look's shimmering field (r_teleports).
   read.portal_fields = picture.ce.teleports && look::look_of(picture) != look::Look::classic;
   read.flame_fires = picture.ce.flames && look::look_of(picture) != look::Look::classic;
+  // Its lamps' faces (their materials' q3map_surfacelight) as a 38 map's light panels: the real
+  // sources r_light_sources sorts its lights by, in the modern look.
+  if (r->materials && look::look_of(picture) != look::Look::classic)
+    read.lamp_of = [&book = materials_book(*r->materials)](std::string_view name) {
+      const ge::brush::Material* m = book.find(name);
+      if (m == nullptr || m->refused() || m->sky || !(m->surface_light > 0)) return int32_t{0};
+      return int32_t(std::lround(std::min(m->surface_light, 1e6f)));
+    };
   if (!ba::load_scene(pack, pack.files[0].name, map_palette, &r->scene, &error, source, lit,
                       &lit_refused, read)) {
     error = "the map " + map.name + " cannot be drawn: " + error;

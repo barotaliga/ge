@@ -8,7 +8,7 @@
 // - **Starting** (`q3_ui_start`): the module reads its settings, the screen's size and its
 //   pictures; `q3_ui_open` then opens one of its menus (the main one, the one over a game).
 // - **Keys** (`q3_ui_key`, `q3_ui_char`, `q3_ui_mouse`): numbered as the game numbers them
-//   (q3/defs/q3_keys.hpp); a key's binding is the host's, read and written through it.
+//   (gen3/keys.hpp); a key's binding is the host's, read and written through it.
 // - **A refresh** (`q3_ui_refresh`): one frame of the open menu at a wall-clock time.
 // - **The client** it asks about: not connected unless the host lends the game state of a match
 //   being played, whose texts it then reads.

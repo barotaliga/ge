@@ -82,6 +82,8 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
 ge::brush::app::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on);
 // The map's textures, one picture each in the map's order, for the scene's own read.
 const std::vector<ge::brush::MapPicture>& materials_pictures(const MaterialsRead& r);
+// The materials read (their book), for what the map reader asks of a texture by name.
+const ge::brush::MaterialBook& materials_book(const MaterialsRead& r);
 // With the map read: the classic picture's scene, or what is played over the modern frame, and
 // the map's own sun stood in `sky` where its sky's material names one. False with the reason.
 // `make_things`: the loaded game's things, for either look (ClientModule::make_things;

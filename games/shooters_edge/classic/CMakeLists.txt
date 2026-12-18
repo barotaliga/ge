@@ -41,7 +41,7 @@ add_library(ge_classic STATIC ${se_classic_sources} ${se_defs_sources})
 target_include_directories(ge_classic PUBLIC ${PROJECT_SOURCE_DIR}/games)
 target_link_libraries(ge_classic PUBLIC ge_core ge_assets ge_audio ge_console ge_detail ge_lab ge_net
                       ge_overview ge_save ge_server ge_ui ge_vfs ge_viewmodel
-                      ge_shooter ge_shooterbots ge_brush ge_morph ge_progs)
+                      ge_shooter ge_shooterbots ge_brush ge_morph ge_progs ge_gen3)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS ge_classic)
 # SE_BUILT_<ID> for every game with a defs/: 1 when its defs are in this build, 0 when not, so a
 # defs header read in a build without its game stops the compile (<id>/defs/<id>_built.hpp) and a

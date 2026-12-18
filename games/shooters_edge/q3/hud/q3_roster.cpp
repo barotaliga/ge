@@ -6,7 +6,7 @@
 // ge:test tests/shooters_edge_q3_menu_test.cpp
 #include "shooters_edge/q3/hud/q3_roster.hpp"
 
-#include "shooters_edge/q3/server/q3_text.hpp"
+#include "gen3/text.hpp"
 
 namespace shooters_edge::hud {
 
@@ -50,7 +50,7 @@ void each_bot(const Q3Roster& roster, Each&& each) {
   for (const Q3RosterPlayer& p : roster.players) {
     if (p.bot_skill <= 0) continue;
     std::string label;
-    for (const char c : server::q3_clean_text(p.name))
+    for (const char c : ge::gen3::clean_text(p.name))
       if (c != ' ' && c != ';' && c != '"') label += c;
     if (label.empty()) label = "Bot";
     int same = 1;
@@ -104,7 +104,7 @@ std::string q3_order_line(const Q3Roster& roster, std::string_view who, std::str
   } else {
     const int slot = q3_roster_slot(roster, who);
     for (const Q3RosterPlayer& p : roster.players)
-      if (slot >= 0 && p.slot == slot) name = server::q3_clean_text(p.name);
+      if (slot >= 0 && p.slot == slot) name = ge::gen3::clean_text(p.name);
     if (name.empty()) return {};
   }
   for (const Order& o : kOrders) {

@@ -18,12 +18,12 @@
 #include <vector>
 
 #include "console/cvar.hpp"
+#include "gen3/keys.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_ui_host.hpp"
-#include "shooters_edge/q3/defs/q3_keys.hpp"
 #include "ui/raster.hpp"
 
 namespace {
@@ -111,7 +111,7 @@ void run(gl::Lab& lab) {
   art.materials = &materials.book;
 
   ge::console::Cvars cvars(false);
-  std::map<int32_t, std::string> binds = {{'w', "+forward"}, {cl::kQ3KeyMouse1, "+attack"}};
+  std::map<int32_t, std::string> binds = {{'w', "+forward"}, {ge::gen3::kKeyyMouse1, "+attack"}};
   client::Q3UiHost host;
   host.core.cvars = &cvars;
   host.core.read = cl::content::file_reader(files);
@@ -172,7 +172,7 @@ void run(gl::Lab& lab) {
       client::q3_ui_mouse(u, -4000, -4000, frame);  // to the corner first, where it stops
       client::q3_ui_mouse(u, std::atoi(xy[0].c_str()), std::atoi(xy[1].c_str()), frame);
     } else if (!key.empty()) {
-      const int32_t n = cl::q3_key_number(key);
+      const int32_t n = ge::gen3::key_number(key);
       if (n < 0) {
         lab.fail("se-q3-ui: no key is named " + key, "next: pass the game's key names");
         return;

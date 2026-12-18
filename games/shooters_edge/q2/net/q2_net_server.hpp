@@ -257,6 +257,11 @@ struct Q2NetConfig {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   // (`*ge_ext` bit 32768) in the stuffed line `mappack <path>` before `precache`; any other client
   // is told nothing and fetches the map and its files one by one out of the pack.
   std::function<std::string()> map_pack;
+  // The map repositories the server fetches a map it lacks from (sv_map_repo,
+  // net/map_repo_host.hpp), as `ge::shooter::map_repo_told` writes them: told to a client that
+  // agreed map packs (`*ge_ext` bit 32768) in the stuffed line `maprepo <told>` before `precache`,
+  // so ours fetches a map it lacks from there itself; "" none.
+  std::string map_repo_told;
   std::function<bool(const std::string& path, ge::vfs::ArchiveOrigin* out)> file_origin;
   // The file as the raw deflate stream it is stored as in a `.pkz`, false for any other: sent as
   // it lies (message 22) to a 36 client at minor 1021 or later that has zlib, from its start.

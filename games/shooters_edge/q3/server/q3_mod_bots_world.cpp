@@ -20,7 +20,7 @@ namespace detail::q3_mod_bots {
 
 int32_t set_up(Q3ModBots& b) {
   const bool again = setting(b, "bot_reloadcharacters", 0) != 0;
-  const Q3ScriptOpen open = bot_files(b);
+  const ge::gen3::ScriptOpen open = bot_files(b);
   b.characters = q3_bot_characters(open);
   b.characters.read_again = again;
   b.weights = Q3BotWeightBook{};

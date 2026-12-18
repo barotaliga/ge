@@ -149,6 +149,7 @@ bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const R
                                         : Liquid::none;
       t.portal = o.portal_fields && portal_field_name(t.name);
       t.fire = o.flame_fires && flame_fire_name(t.name);
+      if (o.lamp_of && !t.sky && t.liquid == Liquid::none) t.lamp = std::max(o.lamp_of(t.name), 0);
     }
   }
 

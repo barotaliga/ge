@@ -17,6 +17,7 @@
 
 #include "brush/map.hpp"
 #include "core/num_text.hpp"
+#include "gen3/text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/sim_network.hpp"
@@ -31,7 +32,6 @@
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace {
 
@@ -191,7 +191,8 @@ void run(gl::Lab& lab) {
       if (in && !bot) client_slot = slot;
       n += in ? 1 : 0;
       const std::string now =
-          bot ? sv::q3_clean_text(sv::q3_info_get(s.game->user_info[slot], "name")) : std::string();
+          bot ? ge::gen3::clean_text(ge::gen3::info_get(s.game->user_info[slot], "name"))
+              : std::string();
       if (now != names[slot]) {
         if (!names[slot].empty())
           table.rows.push_back({fixed(t, 1), std::to_string(slot), names[slot], "left"}), leaves++;
@@ -252,8 +253,8 @@ void run(gl::Lab& lab) {
                          ", fraglimit " + std::to_string(s.game->set.frag_limit) + "):";
     for (int slot = 0; slot < 8; slot++)
       if (s.game->clients[slot].pers.connected == sv::Q3Connected::yes)
-        scores += " " + sv::q3_clean_text(sv::q3_info_get(s.game->user_info[slot], "name")) + " " +
-                  std::to_string(s.game->clients[slot].ps.persistant[gc::kQ3PersScore]);
+        scores += " " + ge::gen3::clean_text(ge::gen3::info_get(s.game->user_info[slot], "name")) +
+                  " " + std::to_string(s.game->clients[slot].ps.persistant[gc::kQ3PersScore]);
     lab.note(scores);
     if (s.game->set.game_type >= gc::kQ3GameTeam) {  // a team game: its teams' points
       lab.metric("team.red", s.game->level.team_scores[gc::kQ3TeamRed], "points");
