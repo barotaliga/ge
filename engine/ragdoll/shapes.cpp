@@ -59,6 +59,7 @@ Shape limbed(const char* name, const std::array<JointDef, 15>& joints, bool hing
   };
   s.limits = 13;
   for (int32_t i = 0; i < 13; ++i) s.limit[i] = limits[i];
+  s.limit[0].twist_deg = 90;  // a head turns no more than a quarter turn each way
   return s;
 }
 

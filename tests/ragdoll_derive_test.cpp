@@ -200,6 +200,66 @@ TEST(the_rig_fitted_to_a_pose_puts_its_joints_where_the_pose_has_them) {
   CHECK(fit.bone.size() == static_cast<size_t>(m.verts));
 }
 
+Vec3 minus(const Vec3& a, const Vec3& b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+double dot3(const Vec3& a, const Vec3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+// How far the far end of limit `l`'s child leans off its parent's line, of its length, toward the
+// side away from the parent's front fin (where a derived hinge folds).
+double lean_toward(const gr::Body& b, const gr::LimitDef& l) {
+  const gr::BonePoints& p = b.bone[l.parent];
+  const gr::BonePoints& c = b.bone[l.child];
+  const int32_t j = (p.a == c.a || p.a == c.b) ? p.a : p.b;
+  const int32_t pf = j == p.a ? p.b : p.a, cf = j == c.a ? c.b : c.a;
+  Vec3 line = minus(b.at[j], b.at[pf]);
+  const double ll = std::sqrt(dot3(line, line));
+  line = {line.x / ll, line.y / ll, line.z / ll};
+  const Vec3 v = minus(b.at[cf], b.at[j]);
+  const double along = dot3(v, line);
+  const Vec3 off{v.x - line.x * along, v.y - line.y * along, v.z - line.z * along};
+  const Vec3 fin = minus(b.at[p.front], b.at[j]);
+  const double fa = dot3(fin, line);
+  Vec3 n{line.x * fa - fin.x, line.y * fa - fin.y, line.z * fa - fin.z};
+  const double nn = std::sqrt(dot3(n, n));
+  n = {n.x / nn, n.y / nn, n.z / nn};
+  return dot3(off, n) / std::sqrt(dot3(v, v));
+}
+
+TEST(a_derived_hinge_folds_only_the_way_its_animation_folds) {
+  const gr::SampleModel m = gr::sample_hinge();
+  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  CHECK(rig.shape.limits == 1);
+  if (rig.shape.limits != 1) return;
+  const gr::LimitDef& l = rig.shape.limit[0];
+  CHECK_MSG(l.hinge == 1, "a joint the frames fold one way only is a hinge");
+  const Vec3 fold = l.fold;
+  CHECK(std::fabs(dot3(fold, fold) - 1) < 1e-9);
+  for (const double way : {-1.0, 1.0}) {
+    // The creature faces the way the joint folds: the body's forward alone would make it a knee
+    // that folds the other way.
+    gr::Frame facing;
+    facing.forward = fold;
+    facing.up = std::fabs(fold.y) < 0.9 ? Vec3{0, 1, 0} : Vec3{1, 0, 0};
+    const gr::RigFit fit = gr::fit_rig(rig, rig.rest, facing);
+    gr::Settings set;
+    set.gravity = {0, 0, 0};
+    gr::Body b = gr::make_body(rig.shape, fit.fit, {0, 0, 0}, set);
+    const gr::BonePoints& c = b.bone[l.child];
+    const gr::BonePoints& p = b.bone[l.parent];
+    const int32_t tip = (c.a == p.a || c.a == p.b) ? c.b : c.a;
+    gr::strike(b, b.at[tip], {fold.x * way * 400, fold.y * way * 400, fold.z * way * 400});
+    double least = 1, most = -1;
+    gr::BoxWorld w;
+    const gr::World world = gr::world_of(w);
+    for (int s = 0; s < 120; ++s) {
+      gr::step_body(b, world);
+      const double lean = lean_toward(b, l);
+      least = std::fmin(least, lean), most = std::fmax(most, lean);
+    }
+    if (way < 0) CHECK_MSG(least > -0.1, "struck against its fold, it stops near straight");
+    if (way > 0) CHECK_MSG(most > 0.3, "struck along its fold, it folds");
+  }
+}
+
 // The worst stretch of the mesh's own edges against their lengths in `bound`.
 double worst_stretch(const gr::SampleModel& m, std::span<const Vec3> bound,
                      const std::vector<Vec3>& posed) {

@@ -43,6 +43,8 @@ constexpr double kFinOffset = 0.6;
 constexpr double kFinRadius = 0.4;
 // A hinge's bound is eased this far past straight, so a limb dead straight is not held against it.
 constexpr double kHingeSlack = 0.02;
+// A fold's far end may lean this share of its length (about 3 degrees) past straight the wrong way.
+constexpr double kFoldSlack = 0.05;
 // Passes over the links and bones after the second sweep has stopped a point.
 constexpr int32_t kSettlePasses = 4;
 // A bone's mass: this share on each end, the rest split between its two fins. A sixth on each end
@@ -95,6 +97,73 @@ void satisfy(Body& b, const Link& l, double stiffness) {
   const double k = stiffness * (len - target) / (len * w);
   p = mad(p, d, k * wa);
   q = mad(q, d, -k * wb);
+}
+
+// A fold's far end put back on its side of the parent's line, at most `kFoldSlack` of its length
+// past it: the far end and the joint pushed apart across the line by their masses.
+void hold_fold(Body& b, const Fold& f) {
+  const Vec3 j = b.at[f.joint];
+  const Vec3 line = normalized(sub(j, b.at[f.root]));
+  const Vec3 fin = sub(b.at[f.front], j);
+  Vec3 n = mad(fin, line, -dot(fin, line));
+  const double nn = dot(n, n);
+  if (!(nn > 0)) return;
+  n = mul(n, -1 / std::sqrt(nn));
+  const Vec3 v = sub(b.at[f.far], j);
+  const double lean = dot(v, n), bound = -kFoldSlack * length(v);
+  if (lean >= bound) return;
+  // The child turned about the joint: each of its points moved across the line by how far out
+  // along it it lies; the joint pushed back by the same momentum.
+  const double vv = dot(v, v);
+  const uint8_t pts[3] = {f.far, f.child_front, f.child_side};
+  double share[3], m_child = 0;
+  for (int32_t i = 0; i < 3; ++i) {
+    share[i] = dot(sub(b.at[pts[i]], j), v) / vv;
+    const double w = b.inv_mass[pts[i]];
+    if (w > 0) m_child += share[i] * share[i] / w;
+  }
+  const double wj = b.inv_mass[f.joint];
+  const double mj = wj > 0 ? 1 / wj : 0;
+  if (!(m_child > 0)) return;
+  // The far end goes `gap` across; the joint `back` the other way, so momentum is kept.
+  const double gap = bound - lean;
+  const double moved = mj > 0 ? gap * mj / (mj + m_child) : gap;
+  for (int32_t i = 0; i < 3; ++i) b.at[pts[i]] = mad(b.at[pts[i]], n, moved * share[i]);
+  if (mj > 0) b.at[f.joint] = mad(b.at[f.joint], n, -(gap - moved));
+}
+
+// A twist held: where the child has turned about its length against its parent more than its
+// bound, its fins turned back about its line through the joint. Its far end lies on that line, so
+// only the fins move; they lose the speed they had past the bound.
+bool hold_twist(Body& b, const Twist& t) {
+  core::Quat r = core::multiply(
+      core::Quat{-b.turn[t.parent].x, -b.turn[t.parent].y, -b.turn[t.parent].z, b.turn[t.parent].w},
+      b.turn[t.child]);
+  if (r.w < 0) r = {-r.x, -r.y, -r.z, -r.w};
+  const double along = r.x * t.axis.x + r.y * t.axis.y + r.z * t.axis.z;
+  const double tw = 2 * core::libm::atan2(along, r.w);
+  if (tw <= t.most_rad && tw >= -t.most_rad) return false;
+  const double back = tw > 0 ? t.most_rad - tw : -t.most_rad - tw;
+  const BonePoints& c = b.bone[t.child];
+  const Vec3 axis = normalized(sub(b.at[c.b], b.at[c.a]));
+  const core::Quat q = core::from_axis_angle(axis.x, axis.y, axis.z, back);
+  // The bone turned whole about its line: its turn, and its points placed from its shape round
+  // its centre carried the same way, so the next measure reads the bound exactly.
+  const uint8_t pts[4] = {c.a, c.b, c.front, c.side};
+  Vec3 centre{0, 0, 0};
+  double total = 0;
+  for (const uint8_t p : pts) {
+    const double m = 1 / b.inv_mass[p];
+    centre = mad(centre, b.at[p], m);
+    total += m;
+  }
+  centre = add(b.at[c.a], core::rotate(q, sub(mul(centre, 1 / total), b.at[c.a])));
+  core::Quat turn = core::multiply(q, b.turn[t.child]);
+  core::normalize(turn);
+  b.turn[t.child] = turn;
+  for (int32_t k = 0; k < 4; ++k)
+    b.at[pts[k]] = add(centre, core::rotate(turn, b.shape[t.child][k]));
+  return true;
 }
 
 // The three columns of `q` as a matrix.
@@ -158,6 +227,7 @@ void solve(Body& b, int32_t passes, double tone, std::array<double, kMaxPoints>*
         satisfy(b, l, 1);
       }
     }
+    for (int32_t k = 0; k < b.folds; ++k) hold_fold(b, b.fold[k]);
     for (int32_t i = 0; i < b.points; ++i) {
       const Vec3& n = b.touch_n[i];
       if (n.x == 0 && n.y == 0 && n.z == 0) continue;
@@ -171,6 +241,8 @@ void solve(Body& b, int32_t passes, double tone, std::array<double, kMaxPoints>*
       if (was < 0) b.last[i] = mad(b.last[i], n, -(was > into ? was : into));
     }
     for (int32_t i = 0; i < b.bones; ++i) match_bone(b, i);
+    // Twists from the turns just found.
+    for (int32_t k = 0; k < b.twists; ++k) hold_twist(b, b.twist[k]);
   }
 }
 
@@ -244,8 +316,12 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
     b.capsule[i] = pose.capsule[i] > 0 ? pose.capsule[i] : th;
     const Vec3 a = b.at[d.a], e = b.at[d.b];
     const Vec3 axis = normalized(sub(e, a));
-    // The front: the body's forward off the axis; for a bone lying along it, the body's up.
-    Vec3 front = mad(pose.forward, axis, -dot(pose.forward, axis));
+    // The front: the fit's own for this bone, or the body's forward off the axis; for a bone lying
+    // along it, the body's up.
+    const Vec3& own = pose.front[i];
+    const bool has_own = own.x != 0 || own.y != 0 || own.z != 0;
+    const Vec3 ahead = has_own ? own : pose.forward;
+    Vec3 front = mad(ahead, axis, -dot(ahead, axis));
     if (dot(front, front) < 0.09) front = mad(pose.up, axis, -dot(pose.up, axis));
     front = normalized(front);
     const Vec3 side = cross(axis, front);
@@ -308,7 +384,17 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
     add_link(b, pf, cf, kRange, lo, hi);
     add_link(b, pf, cf, kTone, 0, 0);
     add_link(b, p.front, cf, kTone, 0, 0);
-    if (d.hinge != 0) {
+    if (d.twist_deg > 0)
+      b.twist[b.twists++] = {d.parent, d.child, normalized(sub(b.at[cf], b.at[j])),
+                             d.twist_deg * 3.14159265358979323846 / 180};
+    if (d.hinge != 0 && (d.fold.x != 0 || d.fold.y != 0 || d.fold.z != 0)) {
+      b.fold[b.folds++] = {static_cast<uint8_t>(pf),
+                           static_cast<uint8_t>(j),
+                           static_cast<uint8_t>(cf),
+                           p.front,
+                           c.front,
+                           c.side};
+    } else if (d.hinge != 0) {
       // Where the child's far end would be with the limb straight, and the front fin's distance
       // to it: a knee keeps its far end at least that far from the front, an elbow at most.
       const Vec3 straight = mad(b.at[j], normalized(sub(b.at[j], b.at[pf])), lc);

@@ -111,6 +111,21 @@ struct Link {
   double rest = 0, lo = 0, hi = 0;
 };
 
+// A one-way joint whose side comes from the fit (a derived hinge): the child's far end `far` kept
+// on the side of the parent's line (`root` to `joint`) away from the parent's front fin `front`.
+struct Fold {
+  uint8_t root = 0, joint = 0, far = 0, front = 0;
+  uint8_t child_front = 0, child_side = 0;  // turned with the far end
+};
+
+// A joint whose turn about the child's own length is bounded: the child's length `axis` at death
+// (world), and how far its turn since death may differ from its parent's about it, each way.
+struct Twist {
+  uint8_t parent = 0, child = 0;
+  core::Vec3 axis{0, 1, 0};
+  double most_rad = 0;
+};
+
 // A bone's four points: its two ends, then its front and side fins.
 struct BonePoints {
   uint8_t a = 0, b = 0, front = 0, side = 0;
@@ -125,6 +140,9 @@ struct Body {
   std::array<double, kMaxPoints> radius{};
   std::array<Link, kMaxLinks> link{};
   std::array<BonePoints, kMaxBones> bone{};
+  int32_t folds = 0, twists = 0;
+  std::array<Fold, kMaxBones> fold{};
+  std::array<Twist, kMaxBones> twist{};
   // Each bone's four points (ends, front, side) about their centre by mass, as they were at death,
   // and the bone's turn since then.
   std::array<std::array<Vec3, 4>, kMaxBones> shape{};

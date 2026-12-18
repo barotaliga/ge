@@ -47,6 +47,12 @@ struct LimitDef {
   uint8_t parent, child;    // bones
   int8_t hinge;             // +1: the child's far end stays behind the parent's front fin (a knee);
                             // -1: ahead of it (an elbow); 0: either side
+  // A derived hinge: the side the child folds to, off the parent's line through the joint, in the
+  // rig's rest space (unit; zero for none). `fit_rig` turns the parent's front fin away from it.
+  core::Vec3 fold{0, 0, 0};
+  // How far the child may turn about its own length against the parent, from the pose it died
+  // in, each way (a head: 90); 0: free.
+  double twist_deg = 0;
 };
 
 struct Shape {
@@ -85,6 +91,9 @@ struct Fit {
   // is at least this big, so the skin bound there never lies through the floor the body rests on.
   std::array<double, kMaxBones> reach{};
   core::Vec3 up{0, 1, 0}, forward{0, 0, 1};
+  // A bone's front fin, where the fit knows better than the body's forward (a derived hinge's
+  // parent: away from the side it folds to); zero: off the body's forward.
+  std::array<core::Vec3, kMaxBones> front{};
   double height = 1;
 };
 
