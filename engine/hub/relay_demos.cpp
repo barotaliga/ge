@@ -12,6 +12,8 @@
 #include <optional>
 
 #include "core/inflate.hpp"
+#include "core/json_write.hpp"
+#include "hub/api.hpp"
 #include "hub/page_parts.hpp"
 #include "hub/pages.hpp"
 #include "hub/spec.hpp"
@@ -324,6 +326,42 @@ std::vector<const RelayDemoRow*> relay_demos_find(const RelayDemos& r, const Dem
     out.push_back(&row);
   }
   return out;
+}
+
+void relay_demos_api(const RelayDemos& r, std::string_view target, Answer& demos) {
+  using ge::core::json_arr;
+  using ge::core::json_num;
+  using ge::core::json_obj;
+  using ge::core::json_str;
+  if (!r.on || demos.code != 200 || demos.body.empty() || demos.body.back() != '}') return;
+  const DemoQuery q = demo_query(target);
+  std::vector<std::string> rows;
+  if (q.page == 1) {
+    for (const RelayDemoRow* row : relay_demos_find(r, q, static_cast<size_t>(q.per))) {
+      std::vector<std::string> sides;
+      sides.reserve(row->sides.size());
+      for (const std::string& side : row->sides) sides.push_back(json_str(plain_text(side)));
+      const std::string name = gn::url_escape(row->name);
+      std::string watch = "/relay-demo?at=";
+      watch += gn::url_escape(row->relay);
+      watch += "&name=";
+      watch += name;
+      rows.push_back(json_obj({{"relay", json_str(row->relay)},
+                               {"name", json_str(plain_text(row->name))},
+                               {"mode", json_str(plain_text(row->mode))},
+                               {"map", json_str(plain_text(row->map))},
+                               {"sides", json_arr(sides)},
+                               {"time", json_num(row->time_s)},
+                               {"watch", json_str(watch)},
+                               {"file", json_str("http://" + row->relay + "/demos/" + name)}}));
+    }
+  }
+  size_t read = 0;
+  for (const DemoRelay& d : r.relays) read += d.read ? 1 : 0;
+  demos.body.pop_back();
+  demos.body += ",\"relay_demos\":" + json_arr(rows) +
+                ",\"relay_total\":" + json_num(static_cast<long long>(r.rows.size())) +
+                ",\"relays_read\":" + json_num(static_cast<long long>(read)) + "}";
 }
 
 std::string relay_demos_html(const RelayDemos& r, const HubSpec& spec, const DemoQuery& q) {

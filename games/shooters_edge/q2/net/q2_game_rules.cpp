@@ -246,6 +246,7 @@ std::span<const gs::GameRule> all_rules() {
           std::span<const gs::GameRule>(gs::kStatusRules),
           std::span<const gs::GameRule>(gs::kLrconRules),
           std::span<const gs::GameRule>(gs::kWebFilesRules), std::span<const gs::GameRule>(kRules),
+          std::span<const gs::GameRule>(kMapRepoRules),
           std::span<const gs::GameRule>(cl::kHotRules), cl::remix_rules()})
       for (const gs::GameRule& r : t) out.push_back(r);
     return out;

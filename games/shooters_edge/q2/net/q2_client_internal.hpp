@@ -64,6 +64,9 @@ std::vector<uint8_t> held_file(const Q2ClientEnd& c, const std::string& path);
 void queue_next_stage(Q2ClientEnd& c);
 void queue_level(Q2ClientEnd& c);
 void take_map_pack(Q2ClientEnd& c, const std::string& name, const std::vector<uint8_t>& bytes);
+// The map come from the server's map repositories (or not), then the level's own fetch.
+void take_map_repo(Q2ClientEnd& c);
+void fetch_level(Q2ClientEnd& c);
 void next_fetch(Q2ClientEnd& c);
 void start_fetch(Q2ClientEnd& c, const std::string& begin);
 std::string files_left(const Q2ClientEnd& c);

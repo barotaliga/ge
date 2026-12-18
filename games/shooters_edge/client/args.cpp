@@ -107,7 +107,7 @@ static std::string retired(std::string_view arg) {
 }
 
 // What one argument was to `take_flag`.
-enum class Took { flag, word, refused };
+enum class Took : std::uint8_t { flag, word, refused };
 
 // The flag at argv[i] read into `a` (its value after it moves `i` on), or a console line's word,
 // or refused with `why`. The flags are read wherever they stand, a console line's words

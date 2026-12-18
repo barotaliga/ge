@@ -30,7 +30,6 @@
 #include "server/homemap.hpp"
 #include "server/overtime.hpp"
 #include "server/web_files.hpp"
-#include "shooter/map_repo.hpp"
 #include "shooter/midair.hpp"
 #include "shooter/settings.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
@@ -44,6 +43,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
 #include "shooters_edge/client/remix_dedicated.hpp"
+#include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/server_words.hpp"
 #include "shooters_edge/net/tally.hpp"
@@ -111,6 +111,7 @@ struct Game {
   // sv_map_repo (genres/shooter/map_repo.hpp): a map the server lacks fetched before the change,
   // which waits on it; `repo_over` (below): whether that change ends the match.
   ge::shooter::MapRepoHost repo;
+  ge::shooter::MapRepoIndex repo_index;  // the maps the repositories offer, for the map list
   // The lobby and the bots (sv_lobby, the server's bot seats; null: neither); without sv_lobby, one
   // long match.
   std::unique_ptr<cl::Room> room;

@@ -20,6 +20,7 @@
 #include "net/file_server.hpp"
 #include "shooter/map_pack_slot.hpp"
 #include "shooter/map_repo.hpp"
+#include "shooter/map_repo_index.hpp"
 #include "temp_dir.hpp"
 #include "vfs/map_pack.hpp"
 #include "vfs/pak.hpp"
@@ -300,4 +301,79 @@ TEST(a_map_with_its_files_appended_is_its_own_pack) {
   CHECK(sh::open_map_pack(slot).name == "maps/well.bsp" && sh::open_map_pack(slot).files == 2);
   const auto drip = sh::read_through_map_pack(slot, places, "sound/well/drip.wav", store, false);
   CHECK(std::string(drip.begin(), drip.end()) == "drip");
+}
+
+// sv_map_repo_keep: the book of kept maps lists what repositories gave; a map played renews its
+// time; past the cap the least recently played go, never the one spared, and a file gone from the
+// disk drops out of the book.
+TEST(the_maps_kept_from_repositories_are_trimmed_least_recently_played_first) {
+  const fs::path dir = fs::temp_directory_path() / "ge_shooter_map_repo_keep";
+  ge::test::clear_dir(dir);
+  const auto put = [&dir](const std::string& name, size_t size) {
+    fs::create_directories((dir / name).parent_path());
+    std::ofstream(dir / name, std::ios::binary) << std::string(size, 'm');
+  };
+  put("maps/a.pak", 1000);
+  put("maps/b.bsp", 1000);
+  put("maps/c.pak", 1000);
+  put("maps/own.bsp", 5000);  // the server's own: never in the book
+  std::string error;
+  CHECK_MSG(sh::write_map_repo_book(dir.string(),
+                                    {{100, "maps/a.pak"},
+                                     {200, "maps/b.bsp"},
+                                     {300, "maps/c.pak"},
+                                     {50, "maps/gone.pak"},
+                                     {10, "../outside.pak"}},
+                                    &error),
+            error);
+  sh::map_repo_played(dir.string(), "a", 400);  // a played last now: b is the oldest
+  std::vector<std::string> removed;
+  CHECK_MSG(sh::map_repo_trim(dir.string(), 0, "", &removed, &error), error);
+  CHECK(removed.empty());  // no cap: nothing removed, the gone file dropped from the book
+  std::vector<sh::MapRepoKept> book = sh::read_map_repo_book(dir.string());
+  CHECK(book.size() == 3);
+  CHECK_MSG(sh::map_repo_trim(dir.string(), 2000, "maps/b.bsp", &removed, &error), error);
+  CHECK(removed == std::vector<std::string>{"maps/c.pak"});  // b spared, c the oldest after it
+  CHECK(!fs::exists(dir / "maps/c.pak") && fs::exists(dir / "maps/b.bsp"));
+  CHECK(fs::exists(dir / "maps/own.bsp"));
+  book = sh::read_map_repo_book(dir.string());
+  CHECK(book.size() == 2 && book[0].file == "maps/b.bsp" && book[1].file == "maps/a.pak");
+  CHECK(book[1].played == 400);
+  ge::test::clear_dir(dir);
+}
+
+TEST(a_repositorys_index_lists_its_maps_and_one_without_adds_none) {
+  size_t passed = 0;
+  CHECK(sh::read_map_repo_index("dm6 The Dark Zone\n\n  # a note\nE1M1\ndm6\nbad/one  \n..x\n",
+                                &passed) == (std::vector<std::string>{"dm6", "e1m1"}));
+  CHECK(passed == 2);
+
+  Served s;
+  if (!open(s)) return;
+  s.files["a/id1/maps/index.txt"] = text("ztndm3\ndm6 # kept here\n");
+  s.files["b/maps/index.txt"] = text("aerowalk\nDM6\n");
+  sh::MapRepoIndex x;
+  double now = 0;
+  sh::map_repo_index_start(x, {repo_at(s, "a"), repo_at(s, "none"), repo_at(s, "b")}, "id1", {},
+                           now);
+  bool over = false;
+  for (int i = 0; i < 400000 && !over; ++i) {
+    now += 0.001;
+    gn::file_server_step(s.server, now);
+    over = sh::map_repo_index_step(x, now);
+  }
+  CHECK(over && x.state == sh::MapRepoState::done);
+  // The third repository's maps lie under `id1` too: its index was not found there.
+  CHECK(x.names == (std::vector<std::string>{"dm6", "ztndm3"}));
+  CHECK_MSG(x.said.size() == 2, std::to_string(x.said.size()) + " lines said");
+
+  // The folder `.`: the indexes at the repositories' tops.
+  sh::map_repo_index_start(x, {repo_at(s, "b")}, ".", {}, now);
+  over = false;
+  for (int i = 0; i < 400000 && !over; ++i) {
+    now += 0.001;
+    gn::file_server_step(s.server, now);
+    over = sh::map_repo_index_step(x, now);
+  }
+  CHECK(x.names == (std::vector<std::string>{"aerowalk", "dm6"}));
 }

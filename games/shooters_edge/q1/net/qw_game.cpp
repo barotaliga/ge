@@ -251,6 +251,7 @@ void net_frame(void* g, int64_t now_us) {
   timeout_turn(game);
   qw_referee_frame(game.referee, referee_game(game));
   lobby_turn(game);
+  step_map_repo_index(game.repo_index, game.repo, game.now_s);
   change_if_asked(game);
   lobby_words(game);
   sync_host(game);
@@ -508,6 +509,11 @@ gs::ServerGame make() {
   g.version = 1;
   g.serve = serve;
   g.net_frame = net_frame;
+  g.maps = [](const void* p, std::vector<std::string>& out) {  // `$com_maplist`
+    const Game& game = *static_cast<const Game*>(p);
+    out = with_repo_maps(cl::map_names(game.files(), ge::classic::content::q1_profile()),
+                         game.repo_index);
+  };
   g.native_node = [](void* p) { return native_node(static_cast<Game*>(p)->qw.get()); };
   g.listing = listing_protocol("qw");
   g.match_report = match_report;

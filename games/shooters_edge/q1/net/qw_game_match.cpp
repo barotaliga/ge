@@ -116,7 +116,11 @@ void change_if_asked(Game& g) {
     return;
   }
   g.repo_over = match_over;
-  if (repo_holds(g.repo, g.files(), g.qw.get(), name, g.now_s, g.failed)) return;
+  QwServer* to = g.qw.get();
+  const auto say = [to](const std::string& line) {
+    if (to != nullptr) qw_print_all(*to, line + "\n");
+  };
+  if (repo_holds(g.repo, g.files(), name, g.now_s, say, g.failed)) return;
   std::string error;
   move_to(g, name, match_over, error);
 }

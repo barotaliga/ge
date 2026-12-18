@@ -94,9 +94,11 @@ std::vector<std::string> viewer_packs(const Site& site) {
 }
 
 // The picture's place: the viewer started with `args`, or the reason there is none.
+// `content`: the only pack handed on (what a demo or a map needs, content.hpp); else every pack
+// beside the viewer, then `last` ("" none) over them all (a live match's map from a folder).
 std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector<std::string>& args,
                         const std::string& no_viewer, const std::string& content = "",
-                        bool play = false) {
+                        bool play = false, const std::string& last = "") {
   std::string h = "<div class=\"viewer\">";
   if (!no_viewer.empty()) return h + "<p class=\"none\">" + no_viewer + "</p></div>";
   const std::string name = play ? player_name(spec) : viewer_name(spec);
@@ -112,6 +114,7 @@ std::string viewer_slot(const Site& site, const HubSpec& spec, const std::vector
   } else {
     for (const std::string& pack : viewer_packs(site))
       list += "," + script_str("--pack=/viewer/" + pack);
+    if (!last.empty()) list += "," + script_str("--pack=/" + last);
   }
   // The wasm (the most of a first visit) fetched by the page itself, so the bar follows it; the
   // viewer's script then starts on those bytes. Its size is the file's, before any gzip: what
@@ -220,17 +223,41 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
   const std::string shelf = tv && tv->have ? status_key(tv->status, kPlaylistsKey) : std::string();
   const bool channel = !listed.empty() || !shelf.empty();
   const std::string title = source ? source->status.name : channel ? tv->status.name : "Broadcast";
-  std::string h = head(spec, title, false) + nav(spec, "") + "<main class=\"watch\">";
+  // The match's map: one the packs lack is fetched (map_backends.hpp) while the page waits; one in
+  // a folder beside them (a fetched map) is handed on as its own pack after every pack.
+  MapGate gate;
+  std::string map_pack;
+  if (source && no_viewer.empty() && spec.map_files && viewer_built(site, spec) &&
+      map_name_ok(source->status.map)) {
+    const std::string& map = source->status.map;
+    const std::vector<std::string> held = viewer_maps(site);
+    if (!std::binary_search(held.begin(), held.end(), map)) {
+      gate = map_gate(spec, spec.game_of ? spec.game_of(source->status) : std::string(), {map});
+      if (gate.state == MapWant::ready) gate = MapGate{};
+    }
+    ContentPack pack;
+    std::string why;
+    if (gate.state != MapWant::fetching && viewer_folders_hold_map(site, map) &&
+        map_content(site, spec, map, pack, why))
+      map_pack = content_path(pack.sha);
+  }
+  const std::string top = head(spec, title, false);
+  std::string h = top + nav(spec, "") + "<main class=\"watch\">";
   h += "<section class=\"stage\"><h2>" + html_escape(title) + "</h2>";
   if (source) {
     const gn::Status& s = source->status;
     h += "<p class=\"meta\"><b>" + html_escape(s.mode.empty() ? "-" : s.mode) + "</b> · " +
          html_escape(s.map) + "</p>";
   }
-  h += viewer_slot(
-      site, spec,
-      {"--tv=ws://" + host_of(node) + ":" + web + "/", "--stream=" + std::to_string(stream)},
-      no_viewer);
+  if (gate.state == MapWant::fetching) {
+    h += "<div class=\"viewer\">" + gate.html + "</div>";
+  } else {
+    h += gate.html;
+    h += viewer_slot(
+        site, spec,
+        {"--tv=ws://" + host_of(node) + ":" + web + "/", "--stream=" + std::to_string(stream)},
+        no_viewer, "", false, map_pack);
+  }
   h += "<p class=\"act\"><a class=\"btn watch\" href=\"" + scheme_of(spec) + "://tv/" +
        html_escape(gn::to_string(node)) + "/" + std::to_string(stream) + "\">Open in the game</a>";
   if (tv && tv->have && channel) {
@@ -267,6 +294,7 @@ Answer watch_page(const Poller& p, const HubSpec& spec, std::string_view rest, i
     h += "</ul>";
   }
   h += "</aside></main>" + foot();
+  if (gate.refresh_s > 0) return wait_page(spec, title, top, std::move(h), gate.refresh_s);
   return html(200, std::move(h), kPageRefreshS);
 }
 

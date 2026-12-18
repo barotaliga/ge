@@ -99,7 +99,7 @@ void rewrite(gp::Qvm& vm, int32_t addr, F f) {
 // SCRIPT SOURCES.
 
 int32_t load_source(Q3ModBots& b, const std::string& path) {
-  auto reader = std::make_unique<Q3ScriptReader>(
+  auto reader = std::make_unique<ge::gen3::ScriptReader>(
       [&b](const std::string& p, std::string& text) { return b.read && b.read(p, text); });
   for (const std::string& d : b.defines) reader->define(d);
   if (!reader->start(path)) return 0;
@@ -111,41 +111,41 @@ int32_t load_source(Q3ModBots& b, const std::string& path) {
   return 0;
 }
 
-Q3ScriptReader* source(Q3ModBots& b, int32_t n) {
+ge::gen3::ScriptReader* source(Q3ModBots& b, int32_t n) {
   if (n <= 0 || n >= static_cast<int32_t>(b.sources.size())) return nullptr;
   return b.sources[static_cast<size_t>(n)].get();
 }
 
 int32_t read_token(Q3ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr) {
-  Q3ScriptReader* r = source(b, n);
+  ge::gen3::ScriptReader* r = source(b, n);
   uint8_t* p = at(vm, addr, TokenAt::kSize, "a script token");
   if (r == nullptr || p == nullptr) return 0;
   std::memset(p, 0, TokenAt::kSize);
-  Q3ScriptToken t;
+  ge::gen3::ScriptToken t;
   if (!r->next(t)) {
     if (!r->fault().empty()) say(b, r->fault());
     return 0;
   }
   int32_t kind = kTokenMark, sub = 0;
   switch (t.kind) {
-    case Q3ScriptKind::text:
+    case ge::gen3::ScriptKind::text:
       kind = kTokenText;
       sub = static_cast<int32_t>(t.text.size());
       break;
-    case Q3ScriptKind::letter:
+    case ge::gen3::ScriptKind::letter:
       kind = kTokenLetter;
       break;
-    case Q3ScriptKind::number:
+    case ge::gen3::ScriptKind::number:
       kind = kTokenNumber;
       sub = kNumberDecimal | (t.fraction ? kNumberFraction : kNumberWhole);
       put(p + TokenAt::kWhole, static_cast<int32_t>(t.whole));
       put(p + TokenAt::kFraction, static_cast<float>(t.value));
       break;
-    case Q3ScriptKind::name:
+    case ge::gen3::ScriptKind::name:
       kind = kTokenName;
       sub = static_cast<int32_t>(t.text.size());
       break;
-    case Q3ScriptKind::mark:
+    case ge::gen3::ScriptKind::mark:
       break;
   }
   put(p + TokenAt::kKind, kind);
@@ -155,7 +155,7 @@ int32_t read_token(Q3ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr) {
 }
 
 int32_t source_place(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
-  Q3ScriptReader* r = source(b, a[1]);
+  ge::gen3::ScriptReader* r = source(b, a[1]);
   if (r == nullptr) return 0;
   const std::string where = r->where();  // "file:line"
   const size_t colon = where.rfind(':');

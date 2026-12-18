@@ -1,24 +1,24 @@
-// Quake III Arena's script files read as tokens (q3_script_reader.hpp): a scanner over a stack of
+// Quake III Arena's script files read as tokens (gen3/script_reader.hpp): a scanner over a stack of
 // open files, tokens waiting to be read again in front of it, the directives as a table of member
 // functions, and the `$` sums parsed by priority climbing.
 //
-// ge:summary Quake III Arena's script files read as tokens: scanner, directives, defines, sums
+// ge:summary A gen3 game's script files read as tokens: scanner, directives, defines, sums
 // ge:keywords q3 script-reader preprocessor directives define-expansion evalint evalfloat
 // ge:keywords priority-climbing botfiles
-// ge:skill bots shooter
+// ge:skill gen3 bots shooter
 // ge:test tests/shooters_edge_q3_script_test.cpp
-#include "shooters_edge/q3/server/q3_script_reader.hpp"
+#include "gen3/script_reader.hpp"
 
 #include <array>
 #include <cstddef>
 #include <cstdio>
 #include <utility>
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 namespace {
 
-using Kind = Q3ScriptKind;
-using Token = Q3ScriptToken;
+using Kind = ScriptKind;
+using Token = ScriptToken;
 
 // Every mark, the longest first so the first that fits is the longest.
 constexpr std::array<std::string_view, 53> kMarks{
@@ -204,19 +204,19 @@ class Sum {
 
 }  // namespace
 
-Q3ScriptReader::Q3ScriptReader(Q3ScriptOpen open) : open_(std::move(open)) {
+ScriptReader::ScriptReader(ScriptOpen open) : open_(std::move(open)) {
   defines_["__LINE__"].own = 1;
   defines_["__FILE__"].own = 2;
 }
 
-bool Q3ScriptReader::start(const std::string& path) {
+bool ScriptReader::start(const std::string& path) {
   std::string text;
   if (!open_ || !open_(path, text)) return false;
   start_text(path, std::move(text));
   return true;
 }
 
-void Q3ScriptReader::start_text(const std::string& name, std::string text) {
+void ScriptReader::start_text(const std::string& name, std::string text) {
   files_.clear();
   waiting_.clear();
   branches_.clear();
@@ -226,7 +226,7 @@ void Q3ScriptReader::start_text(const std::string& name, std::string text) {
   files_.push_back({name, std::move(text)});
 }
 
-bool Q3ScriptReader::define(std::string_view line) {
+bool ScriptReader::define(std::string_view line) {
   // The line read as a file of its own, whatever is being read set aside meanwhile.
   std::vector<File> files = std::exchange(files_, {});
   std::vector<Token> waiting = std::exchange(waiting_, {});
@@ -241,19 +241,19 @@ bool Q3ScriptReader::define(std::string_view line) {
   return done;
 }
 
-std::string Q3ScriptReader::where() const {
+std::string ScriptReader::where() const {
   if (files_.empty()) return "(nothing open)";
   return files_.back().name + ", line " + std::to_string(files_.back().line);
 }
 
-bool Q3ScriptReader::fail(const std::string& why) {
+bool ScriptReader::fail(const std::string& why) {
   if (fault_.empty()) fault_ = where() + ": " + why;
   return false;
 }
 
 // ---- the scanner ----
 
-bool Q3ScriptReader::scan(File& f, Token& t) {
+bool ScriptReader::scan(File& f, Token& t) {
   t = Token{};
   const int32_t line0 = f.line;
   const size_t at0 = f.at;
@@ -298,7 +298,7 @@ bool Q3ScriptReader::scan(File& f, Token& t) {
   return fail(std::string("can't read the character ") + c);
 }
 
-bool Q3ScriptReader::scan_text(File& f, Token& t, char quote) {
+bool ScriptReader::scan_text(File& f, Token& t, char quote) {
   t.kind = quote == '"' ? Kind::text : Kind::letter;
   const std::string& s = f.text;
   for (++f.at;;) {
@@ -332,7 +332,7 @@ bool Q3ScriptReader::scan_text(File& f, Token& t, char quote) {
   }
 }
 
-void Q3ScriptReader::scan_number(File& f, Token& t) {
+void ScriptReader::scan_number(File& f, Token& t) {
   t.kind = Kind::number;
   const std::string& s = f.text;
   const size_t from = f.at;
@@ -390,7 +390,7 @@ void Q3ScriptReader::scan_number(File& f, Token& t) {
 
 // ---- reading ----
 
-bool Q3ScriptReader::raw(Token& t) {
+bool ScriptReader::raw(Token& t) {
   if (!waiting_.empty()) {
     t = std::move(waiting_.back());
     waiting_.pop_back();
@@ -411,7 +411,7 @@ bool Q3ScriptReader::raw(Token& t) {
   return false;
 }
 
-bool Q3ScriptReader::on_line(Token& t) {
+bool ScriptReader::on_line(Token& t) {
   // A token on the line, or on the next one just after a \ that carries the line on.
   for (bool carried = false; raw(t);) {
     if (t.lines_before > (carried ? 1 : 0)) {
@@ -424,7 +424,7 @@ bool Q3ScriptReader::on_line(Token& t) {
   return false;
 }
 
-bool Q3ScriptReader::processed(Token& t) {
+bool ScriptReader::processed(Token& t) {
   for (;;) {
     if (!raw(t)) return false;
     if (is_mark(t, "#")) {
@@ -460,14 +460,14 @@ bool Q3ScriptReader::processed(Token& t) {
   }
 }
 
-bool Q3ScriptReader::next(Token& out) {
+bool ScriptReader::next(Token& out) {
   if (!fault_.empty()) return false;
   return processed(out);
 }
 
-void Q3ScriptReader::put_back(const Token& t) { waiting_.push_back(t); }
+void ScriptReader::put_back(const Token& t) { waiting_.push_back(t); }
 
-bool Q3ScriptReader::expect(std::string_view spelling) {
+bool ScriptReader::expect(std::string_view spelling) {
   Token t;
   if (!next(t)) return fail("expected " + std::string(spelling) + ", found the end");
   if (t.kind == Kind::text || t.kind == Kind::letter || t.text != spelling)
@@ -475,7 +475,7 @@ bool Q3ScriptReader::expect(std::string_view spelling) {
   return true;
 }
 
-bool Q3ScriptReader::take(std::string_view spelling) {
+bool ScriptReader::take(std::string_view spelling) {
   Token t;
   if (!next(t)) return false;
   if (t.kind != Kind::text && t.kind != Kind::letter && t.text == spelling) return true;
@@ -483,7 +483,7 @@ bool Q3ScriptReader::take(std::string_view spelling) {
   return false;
 }
 
-bool Q3ScriptReader::signed_number(Token& out) {
+bool ScriptReader::signed_number(Token& out) {
   if (!next(out)) return fail("expected a number, found the end");
   const bool minus = is_mark(out, "-");
   if (minus && !next(out)) return fail("expected a number after -, found the end");
@@ -497,7 +497,7 @@ bool Q3ScriptReader::signed_number(Token& out) {
 
 // ---- defines ----
 
-bool Q3ScriptReader::arguments(const Define& d, std::vector<std::vector<Token>>& args) {
+bool ScriptReader::arguments(const Define& d, std::vector<std::vector<Token>>& args) {
   Token t;
   if (!raw(t) || !is_mark(t, "(")) return fail("a define with parameters used without them");
   args.assign(1, {});
@@ -519,7 +519,7 @@ bool Q3ScriptReader::arguments(const Define& d, std::vector<std::vector<Token>>&
   return true;
 }
 
-bool Q3ScriptReader::expand(const Token& at, const Define& d) {
+bool ScriptReader::expand(const Token& at, const Define& d) {
   if (d.own != 0) {
     Token t = at;
     t.kind = d.own == 1 ? Kind::number : Kind::name;
@@ -580,22 +580,22 @@ bool Q3ScriptReader::expand(const Token& at, const Define& d) {
 
 // ---- directives ----
 
-bool Q3ScriptReader::hash() {
+bool ScriptReader::hash() {
   struct Row {
     std::string_view name;
     Directive run;
   };
-  static constexpr std::array<Row, 11> kDirectives{{{"define", &Q3ScriptReader::do_define},
-                                                    {"undef", &Q3ScriptReader::do_undef},
-                                                    {"include", &Q3ScriptReader::do_include},
-                                                    {"if", &Q3ScriptReader::do_if},
-                                                    {"ifdef", &Q3ScriptReader::do_ifdef},
-                                                    {"ifndef", &Q3ScriptReader::do_ifndef},
-                                                    {"elif", &Q3ScriptReader::do_elif},
-                                                    {"else", &Q3ScriptReader::do_else},
-                                                    {"endif", &Q3ScriptReader::do_endif},
-                                                    {"error", &Q3ScriptReader::do_error},
-                                                    {"pragma", &Q3ScriptReader::do_pragma}}};
+  static constexpr std::array<Row, 11> kDirectives{{{"define", &ScriptReader::do_define},
+                                                    {"undef", &ScriptReader::do_undef},
+                                                    {"include", &ScriptReader::do_include},
+                                                    {"if", &ScriptReader::do_if},
+                                                    {"ifdef", &ScriptReader::do_ifdef},
+                                                    {"ifndef", &ScriptReader::do_ifndef},
+                                                    {"elif", &ScriptReader::do_elif},
+                                                    {"else", &ScriptReader::do_else},
+                                                    {"endif", &ScriptReader::do_endif},
+                                                    {"error", &ScriptReader::do_error},
+                                                    {"pragma", &ScriptReader::do_pragma}}};
   Token name;
   if (!raw(name)) return fail("a # with nothing after it");
   if (name.lines_before > 0) return fail("a # at the end of its line");
@@ -604,7 +604,7 @@ bool Q3ScriptReader::hash() {
   return fail("an unknown directive #" + written(name));
 }
 
-bool Q3ScriptReader::dollar() {
+bool ScriptReader::dollar() {
   Token name;
   if (!raw(name)) return fail("a $ with nothing after it");
   if (name.lines_before > 0) return fail("a $ at the end of its line");
@@ -619,7 +619,7 @@ bool Q3ScriptReader::dollar() {
   return true;
 }
 
-bool Q3ScriptReader::collect_sum(bool to_line_end, std::vector<Token>& sum) {
+bool ScriptReader::collect_sum(bool to_line_end, std::vector<Token>& sum) {
   Token t;
   if (!to_line_end && !raw(t)) return fail("a $ sum without its (");
   const auto more = [&] { return to_line_end ? on_line(t) : raw(t); };
@@ -653,7 +653,7 @@ bool Q3ScriptReader::collect_sum(bool to_line_end, std::vector<Token>& sum) {
   return fault_.empty();
 }
 
-bool Q3ScriptReader::sum_value(const std::vector<Token>& sum, bool whole, int64_t& i, double& f) {
+bool ScriptReader::sum_value(const std::vector<Token>& sum, bool whole, int64_t& i, double& f) {
   std::string why;
   Sum::Value v;
   if (!Sum(sum, whole, why).all(v)) return fail(why);
@@ -662,7 +662,7 @@ bool Q3ScriptReader::sum_value(const std::vector<Token>& sum, bool whole, int64_
   return true;
 }
 
-void Q3ScriptReader::hand_number(bool whole, int64_t i, double f) {
+void ScriptReader::hand_number(bool whole, int64_t i, double f) {
   const bool minus = whole ? i < 0 : f < 0;
   Token n;
   n.kind = Kind::number;
@@ -689,12 +689,12 @@ void Q3ScriptReader::hand_number(bool whole, int64_t i, double f) {
   }
 }
 
-void Q3ScriptReader::open_branch(bool holds, bool last) {
+void ScriptReader::open_branch(bool holds, bool last) {
   branches_.push_back({files_.size() - 1, !holds, holds, last});
   skipping_ += holds ? 0 : 1;
 }
 
-bool Q3ScriptReader::close_branch(bool& was_last) {
+bool ScriptReader::close_branch(bool& was_last) {
   if (branches_.empty() || branches_.back().file != files_.size() - 1) return false;
   was_last = branches_.back().last;
   skipping_ -= branches_.back().skips ? 1 : 0;
@@ -702,7 +702,7 @@ bool Q3ScriptReader::close_branch(bool& was_last) {
   return true;
 }
 
-bool Q3ScriptReader::do_define() {
+bool ScriptReader::do_define() {
   if (skipping_ > 0) return true;
   Token name;
   if (!on_line(name)) return fail("#define without a name");
@@ -743,7 +743,7 @@ bool Q3ScriptReader::do_define() {
   return true;
 }
 
-bool Q3ScriptReader::do_undef() {
+bool ScriptReader::do_undef() {
   if (skipping_ > 0) return true;
   Token name;
   if (!on_line(name) || name.kind != Kind::name) return fail("#undef wants a name");
@@ -755,7 +755,7 @@ bool Q3ScriptReader::do_undef() {
   return true;
 }
 
-bool Q3ScriptReader::do_include() {
+bool ScriptReader::do_include() {
   if (skipping_ > 0) return true;
   Token t;
   if (!raw(t) || t.lines_before > 0) return fail("#include without a file");
@@ -787,7 +787,7 @@ bool Q3ScriptReader::do_include() {
   return true;
 }
 
-bool Q3ScriptReader::do_if() {
+bool ScriptReader::do_if() {
   std::vector<Token> sum;
   int64_t i = 0;
   double f = 0;
@@ -796,21 +796,21 @@ bool Q3ScriptReader::do_if() {
   return true;
 }
 
-bool Q3ScriptReader::do_ifdef() {
+bool ScriptReader::do_ifdef() {
   Token name;
   if (!on_line(name) || name.kind != Kind::name) return fail("#ifdef wants a name");
   open_branch(defines_.count(name.text) != 0, false);
   return true;
 }
 
-bool Q3ScriptReader::do_ifndef() {
+bool ScriptReader::do_ifndef() {
   Token name;
   if (!on_line(name) || name.kind != Kind::name) return fail("#ifndef wants a name");
   open_branch(defines_.count(name.text) == 0, false);
   return true;
 }
 
-bool Q3ScriptReader::do_elif() {
+bool ScriptReader::do_elif() {
   if (branches_.empty() || branches_.back().file != files_.size() - 1 || branches_.back().last)
     return fail("an #elif out of place");
   const bool taken = branches_.back().taken;
@@ -825,7 +825,7 @@ bool Q3ScriptReader::do_elif() {
   return true;
 }
 
-bool Q3ScriptReader::do_else() {
+bool ScriptReader::do_else() {
   if (branches_.empty() || branches_.back().file != files_.size() - 1 || branches_.back().last)
     return fail("an #else out of place");
   const bool taken = branches_.back().taken;
@@ -835,18 +835,18 @@ bool Q3ScriptReader::do_else() {
   return true;
 }
 
-bool Q3ScriptReader::do_endif() {
+bool ScriptReader::do_endif() {
   bool last = false;
   return close_branch(last) || fail("an #endif out of place");
 }
 
-bool Q3ScriptReader::do_error() {
+bool ScriptReader::do_error() {
   Token t;
   raw(t);
   return fail("#error " + written(t));
 }
 
-bool Q3ScriptReader::do_pragma() {
+bool ScriptReader::do_pragma() {
   warnings_.push_back(where() + ": #pragma is not read");
   Token t;
   while (on_line(t)) {
@@ -854,4 +854,4 @@ bool Q3ScriptReader::do_pragma() {
   return fault_.empty();
 }
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3

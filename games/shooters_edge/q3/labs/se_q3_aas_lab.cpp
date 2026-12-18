@@ -571,7 +571,7 @@ void run(gl::Lab& lab) {
   // A bot going for items: the pack's item list and Sarge's item weights, the map's items placed
   // and handed over as the game hands them, a bot from the first spawn point choosing the item it
   // wants most again and again, taking each it touches.
-  const sv::Q3ScriptOpen open = [&read](const std::string& p, std::string& t) {
+  const ge::gen3::ScriptOpen open = [&read](const std::string& p, std::string& t) {
     return read("botfiles/" + p, t);
   };
   sv::Q3BotItems items;
@@ -599,8 +599,8 @@ void run(gl::Lab& lab) {
   // The health slot, from the pack's own inventory names.
   int32_t health_slot = 0;
   {
-    sv::Q3ScriptReader names(open);
-    sv::Q3ScriptToken t;
+    ge::gen3::ScriptReader names(open);
+    ge::gen3::ScriptToken t;
     names.start_text("slots", "#include \"inv.h\"\nINVENTORY_HEALTH");
     if (names.next(t)) health_slot = static_cast<int32_t>(t.whole);
   }

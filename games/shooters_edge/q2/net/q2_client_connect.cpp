@@ -235,6 +235,35 @@ void queue_level(Q2ClientEnd& c) {
   for (const std::string& w : c.cfg.want) queue_fetch(c, w);
 }
 
+void take_map_repo(Q2ClientEnd& c) {
+  const ge::shooter::MapRepoFetch done = std::exchange(c.repo, {});
+  for (const std::string& line : done.said) c.http.said.push_back("[REPO] " + line);
+  const std::vector<std::string>& models = q2_demo(c).state.models;
+  std::string name, why;
+  std::vector<uint8_t> bytes;
+  if (models.size() > 1 && ge::shooter::map_repo_file(done, &name, &bytes, &why)) {
+    const std::string& world = models[1];
+    c.http.said.push_back("[REPO] " + world + " came from " + ge::shooter::map_repo_page(done));
+    if (c.cfg.keep_file) c.cfg.keep_file(name, bytes, nullptr);
+    if (done.shape != ge::shooter::MapRepoShape::map) {
+      take_map_pack(c, name, bytes);
+      c.downloaded[name] = std::move(bytes);
+    } else {
+      ge::vfs::SearchPath with;
+      if (ge::vfs::open_appended_map_pack(name, bytes, &with))
+        for (const ge::vfs::Listed& l : ge::vfs::list(with)) {
+          std::vector<uint8_t> file;
+          if (ge::vfs::read(with, l.ref, &file, &why))
+            c.downloaded[std::string(l.name)] = std::move(file);
+        }
+      c.downloaded[world] = std::move(bytes);
+    }
+  } else if (!done.error.empty()) {
+    c.http.said.push_back("[REPO] " + done.error + ": the server's own files instead");
+  }
+  if (!c.held_begin.empty()) fetch_level(c);
+}
+
 // A map pack fetched: every file of it held as fetched on this connection, so none of them is
 // asked for. A pack that does not read or holds no such map gives nothing.
 void take_map_pack(Q2ClientEnd& c, const std::string& name, const std::vector<uint8_t>& bytes) {
@@ -297,6 +326,29 @@ void start_fetch(Q2ClientEnd& c, const std::string& begin) {
   c.held_begin = begin;
   const std::vector<std::string>& models = q2_demo(c).state.models;
   if (c.cfg.map_begins && models.size() > 1) c.cfg.map_begins(models[1]);
+  // A map the game lacks whose server named its map repositories: asked of them first, the level's
+  // own fetch once they answer (take_map_repo).
+  ge::shooter::map_repo_cancel(c.repo);
+  c.repo = {};
+  std::string game;
+  std::vector<ge::shooter::MapRepo> repos;
+  const std::string told = std::exchange(c.map_repo, {});
+  if (c.cfg.fetch_map_repo && models.size() > 1 && models[1].starts_with("maps/") &&
+      models[1].ends_with(".bsp") && wanted(c, models[1]) &&
+      ge::shooter::read_map_repo_told(told, &game, &repos)) {
+    ge::shooter::MapRepoOptions o;
+    o.http.user_agent = c.cfg.http.user_agent;
+    ge::shooter::map_repo_start(c.repo, std::move(repos), std::move(game),
+                                models[1].substr(5, models[1].size() - 9), o, c.now);
+    if (c.repo.state == ge::shooter::MapRepoState::running) return;
+    c.repo = {};
+  }
+  fetch_level(c);
+}
+
+// The level's own fetch: the map's pack when the server named one, else the files lacked.
+void fetch_level(Q2ClientEnd& c) {
+  const std::vector<std::string>& models = q2_demo(c).state.models;
   // A map the game lacks whose server named its pack: the pack first, the rest after it.
   const std::string pack = std::exchange(c.map_pack, {});
   const std::string_view stem = ge::vfs::map_pack_stem(pack);

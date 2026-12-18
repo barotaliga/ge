@@ -332,18 +332,18 @@ bool choose(Q3BotGoalState& gs, const Q3BotItems& items, Q3BotLib& lib, sh::Vec3
 
 }  // namespace
 
-bool q3_bot_read_item_kinds(const Q3ScriptOpen& open, const std::string& file,
+bool q3_bot_read_item_kinds(const ge::gen3::ScriptOpen& open, const std::string& file,
                             std::vector<Q3BotItemKind>& out, std::vector<std::string>& notes,
                             int32_t most) {
-  Q3ScriptReader r(open);
+  ge::gen3::ScriptReader r(open);
   if (!r.start(file)) {
     notes.push_back("can't open the item list " + file);
     return false;
   }
   out.clear();
-  Q3ScriptToken t;
+  ge::gen3::ScriptToken t;
   while (r.next(t)) {
-    if (t.kind != Q3ScriptKind::name || t.text != "iteminfo") {
+    if (t.kind != ge::gen3::ScriptKind::name || t.text != "iteminfo") {
       r.fail("only iteminfo belongs in an item list, found " + t.text);
       break;
     }
@@ -352,7 +352,7 @@ bool q3_bot_read_item_kinds(const Q3ScriptOpen& open, const std::string& file,
       break;
     }
     Q3BotItemKind k;
-    if (!r.next(t) || t.kind != Q3ScriptKind::text) {
+    if (!r.next(t) || t.kind != ge::gen3::ScriptKind::text) {
       r.fail("an iteminfo wants its classname");
       break;
     }

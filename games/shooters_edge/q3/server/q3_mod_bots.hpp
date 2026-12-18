@@ -40,6 +40,7 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "gen3/script_reader.hpp"
 #include "progs/qvm.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_bot_character.hpp"
@@ -48,7 +49,6 @@
 #include "shooters_edge/q3/server/q3_bot_move.hpp"
 #include "shooters_edge/q3/server/q3_bot_weapons.hpp"
 #include "shooters_edge/q3/server/q3_bot_weights.hpp"
-#include "shooters_edge/q3/server/q3_script_reader.hpp"
 
 namespace shooters_edge::server {
 
@@ -90,8 +90,8 @@ struct Q3ModBots {
       std::vector<std::optional<Q3BotWeaponState>>(kQ3BotSlots + 1);
   std::vector<std::optional<Q3BotChatState>> chats =
       std::vector<std::optional<Q3BotChatState>>(kQ3BotSlots + 1);
-  std::vector<std::unique_ptr<Q3ScriptReader>> sources =
-      std::vector<std::unique_ptr<Q3ScriptReader>>(kQ3BotSlots + 1);
+  std::vector<std::unique_ptr<ge::gen3::ScriptReader>> sources =
+      std::vector<std::unique_ptr<ge::gen3::ScriptReader>>(kQ3BotSlots + 1);
 };
 
 // Whether call `n` is the library's (the server's own bot calls are the host's).

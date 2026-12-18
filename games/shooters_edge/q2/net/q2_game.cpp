@@ -49,7 +49,7 @@ void quit(void* g, const std::string& reason, bool restart) {
 void maps(const void* g, std::vector<std::string>& out) {
   const Game& game = *static_cast<const Game*>(g);
   const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
-  if (q2 != nullptr) out = cl::map_names(game.files, *q2);
+  if (q2 != nullptr) out = with_repo_maps(cl::map_names(game.files, *q2), game.repo_index);
 }
 
 // `showip`'s line for the multiview streams' TCP listener, while it is open.
@@ -288,6 +288,7 @@ void net_frame(void* g, int64_t now_us) {
     cp::masters_frame(game.masters, now_s, 0, q2_status_text(*game.net), true, out, game.net->log);
     masters_send(game, out);
   }
+  step_map_repo_index(game.repo_index, game.repo, now_s);
   q2_votes_frame(game.votes);
   q2_match_frame(game.match, game.map ? game.map->name : std::string(), now_s);
   change_level(game);
@@ -494,7 +495,8 @@ bool console_line(void* g, const std::string& line) {
   if (w[0] == "listmaps") {
     const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
     std::string list;
-    for (const std::string& m : cl::map_names(game.files, *q2)) list += m + "\n";
+    for (const std::string& m : with_repo_maps(cl::map_names(game.files, *q2), game.repo_index))
+      list += m + "\n";
     print_lines(game, list.empty() ? "No maps found.\n" : list);
     return true;
   }

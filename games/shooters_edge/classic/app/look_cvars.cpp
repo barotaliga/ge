@@ -459,6 +459,18 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
            &picture.raytrace_rays));
   ge::classic::classic_mode(
       bind(cv,
+           {.name = "r_raytrace_half",
+            .flags = gc::kArchive,
+            .help = "Whether the traced shadows of the moving lights (a blast, a shot, a fireball) "
+                    "are worked out at half the screen's size and smoothed over the frames, which "
+                    "costs a quarter as much; off, every pixel traces its own, sharper and dearer.",
+            .min = 0,
+            .max = 1,
+            .values = "0: every pixel; 1: half size, smoothed (the default)",
+            .related = "r_raytrace r_raytrace_rays"},
+           &picture.raytrace_half));
+  ge::classic::classic_mode(
+      bind(cv,
            {.name = "r_reflections_strength",
             .flags = gc::kArchive,
             .help = "How strongly shiny floors mirror the room, with r_reflections on.",

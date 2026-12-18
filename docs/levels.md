@@ -890,15 +890,29 @@ it). No ref: the default branch.
 names the folder the maps lie under in the repositories: `quake/fortress` for a repository that
 keeps several games' maps under `quake/`, or `.` when `maps/` lies at the repository's top.
 
-**On the server** (`sv_map_repo`, one or more addresses with spaces between; QuakeWorld's server
-today). A change to a map the server lacks (the console's `map`, the rotation, a passed `vote
+**On the server** (`sv_map_repo`, one or more addresses with spaces between; QuakeWorld's and
+Quake II's servers, through `games/shooters_edge/net/map_repo_host.hpp`). A change to a map the server lacks (the console's `map`, the rotation, a passed `vote
 map`, which is then taken for any plain name) starts the fetch; the match goes on meanwhile and
 the players are told as it starts, every five seconds as it comes, and when the map is here, with
 the repository's page for a person to get it himself. The file is kept in the game folder and the
 change happens. A map no repository holds leaves the server where it is, said. Nothing is fetched
 for a map the server has.
 
-**To the players.** The server info names the game folder and the repositories (`*maprepo`). Our
+**The map list** (`genres/shooter/map_repo_index.hpp`). A repository may list the maps it offers in
+`<game>/maps/index.txt`: one map a line, its name first, anything after it on the line passed
+over, `#` a note. The server asks each repository's index once it runs and adds the maps it lacks
+to its map list (`$com_maplist`, Quake II's `listmaps`), so a player sees what may be asked
+before anything is fetched. A repository without an index adds nothing.
+
+**What the server keeps** (`sv_map_repo_keep`, in megabytes; 0, the default, no limit). Every file
+a repository gave is listed in the game folder's `maps/map-repo-kept.txt` with the time it was
+last played, renewed at each change to it. Once those files together pass the limit, the least
+recently played are removed, never the one just fetched, and the players are told; the server's
+own maps are never listed, so never removed.
+
+**To the players.** QuakeWorld's server info names the game folder and the repositories
+(`*maprepo`); Quake II's server tells a client that agreed map packs (`*ge_ext` bit 32768) in the
+stuffed line `maprepo <game> <repositories>` before `precache`. Our
 client, joining a map it lacks, asks the repositories itself before it asks the server anything
 (`cl_map_repo`, on by default), keeps the one file and holds its files as fetched; with nothing
 come it falls back to the server's pack and then its files one by one, as any client that knows

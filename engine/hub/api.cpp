@@ -123,7 +123,49 @@ int kinds_of(const std::string& text, uint8_t fallback) {
 
 int cache_s(const Poller& p) { return static_cast<int>(p.config.busy_us / 1000000); }
 
+// The bytes of the UTF-8 sequence at `s[i]` (2 to 4), or 0 when none starts there.
+size_t utf8_run(std::string_view s, size_t i) {
+  const auto at = [&](size_t k) { return static_cast<unsigned char>(s[k]); };
+  const auto cont = [&](size_t k, unsigned lo, unsigned hi) {
+    return k < s.size() && at(k) >= lo && at(k) <= hi;
+  };
+  const unsigned c = at(i);
+  if (c >= 0xc2 && c <= 0xdf) return cont(i + 1, 0x80, 0xbf) ? 2 : 0;
+  if (c >= 0xe0 && c <= 0xef) {
+    const unsigned lo = c == 0xe0 ? 0xa0 : 0x80, hi = c == 0xed ? 0x9f : 0xbf;
+    return cont(i + 1, lo, hi) && cont(i + 2, 0x80, 0xbf) ? 3 : 0;
+  }
+  if (c >= 0xf0 && c <= 0xf4) {
+    const unsigned lo = c == 0xf0 ? 0x90 : 0x80, hi = c == 0xf4 ? 0x8f : 0xbf;
+    return cont(i + 1, lo, hi) && cont(i + 2, 0x80, 0xbf) && cont(i + 3, 0x80, 0xbf) ? 4 : 0;
+  }
+  return 0;
+}
+
+std::string text(std::string_view s) { return json_str(plain_text(s)); }
+
 }  // namespace
+
+std::string plain_text(std::string_view s) {
+  std::string out;
+  out.reserve(s.size());
+  for (size_t i = 0; i < s.size();) {
+    const auto c = static_cast<unsigned char>(s[i]);
+    if (c < 0x80) {
+      out += s[i++];
+      continue;
+    }
+    if (const size_t n = utf8_run(s, i); n > 0) {
+      out.append(s.substr(i, n));
+      i += n;
+      continue;
+    }
+    const unsigned low = c & 0x7fu;
+    if (low >= 0x20 && low < 0x7f) out += static_cast<char>(low);
+    i++;
+  }
+  return out;
+}
 
 std::string target_path(std::string_view target) {
   const size_t q = target.find('?');
@@ -147,7 +189,7 @@ std::string query_param(std::string_view target, std::string_view key) {
   return "";
 }
 
-std::string node_json(const HubSpec& spec, const HubNode& n, int64_t now_us) {
+std::string node_json(const HubSpec& spec, const HubNode& n, int64_t now_us, bool relay_watch) {
   Members m = {
       {"address", json_str(gn::to_string(n.address))},
       {"kind", json_str(gn::node_kind_name(n.kind))},
@@ -166,8 +208,8 @@ std::string node_json(const HubSpec& spec, const HubNode& n, int64_t now_us) {
     bots += (p.flags & gn::kPlayerBot) ? 1 : 0;
     spectators += (p.flags & gn::kPlayerSpectator) ? 1 : 0;
     viewers += (p.flags & gn::kPlayerViewer) ? 1 : 0;
-    players.push_back(json_obj({{"name", json_str(p.name)},
-                                {"team", json_str(p.team)},
+    players.push_back(json_obj({{"name", text(p.name)},
+                                {"team", text(p.team)},
                                 {spec.score, json_num(p.score)},
                                 {"ping_ms", json_num(p.ping_ms)},
                                 {"minutes", json_num(p.minutes)},
@@ -179,7 +221,7 @@ std::string node_json(const HubSpec& spec, const HubNode& n, int64_t now_us) {
   std::vector<std::string> teams;
   teams.reserve(s.teams.size());
   for (const gn::StatusTeam& t : s.teams) {
-    teams.push_back(json_obj({{"name", json_str(t.name)},
+    teams.push_back(json_obj({{"name", text(t.name)},
                               {spec.score, json_num(t.score)},
                               {"colour", json_str(colour(t.colour))}}));
   }
@@ -192,13 +234,24 @@ std::string node_json(const HubSpec& spec, const HubNode& n, int64_t now_us) {
                                 {"viewers", json_num(st.viewers)},
                                 {"locked", json_bool(st.flags & gn::kStreamLocked)}}));
   }
+  // The game's own relays broadcasting this match; `watch` the hub's page that carries one.
+  std::vector<std::string> relays;
+  relays.reserve(n.relays.size());
+  const std::string watch = relay_watch ? "/relay/" + gn::to_string(n.address) : std::string();
+  for (const gn::ServerRelay& r : n.relays) {
+    relays.push_back(json_obj({{"at", json_str(gn::to_string(r.at))},
+                               {"id", text(r.id)},
+                               {"title", text(r.title)},
+                               {"viewers", json_num(r.viewers)},
+                               {"watch", json_str(watch)}}));
+  }
   Members keys;
   keys.reserve(s.keys.size());
-  for (const auto& [k, v] : s.keys) keys.emplace_back(k, json_str(v));
+  for (const auto& [k, v] : s.keys) keys.emplace_back(plain_text(k), text(v));
   m.insert(m.end(), {
-                        {"name", json_str(s.name)},
-                        {"map", json_str(s.map)},
-                        {"mode", json_str(s.mode)},
+                        {"name", text(s.name)},
+                        {"map", text(s.map)},
+                        {"mode", text(s.mode)},
                         {"phase", json_str(gn::status_phase_name(s.phase))},
                         {"time_left_s", json_num(s.time_left_s)},
                         {"humans", json_num(humans(s))},
@@ -207,19 +260,21 @@ std::string node_json(const HubSpec& spec, const HubNode& n, int64_t now_us) {
                         {"viewers", json_num(viewers)},
                         {"max_players", json_num(s.max_players)},
                         {"max_spectators", json_num(s.max_spectators)},
-                        {"country", json_str(s.country)},
+                        {"country", text(s.country)},
                         {"locked", json_bool(s.locked)},
                         {"truncated", json_bool(s.truncated)},
                         {"interest", json_num(interest(spec, n, now_us))},
                         {"players", json_arr(players)},
                         {"teams", json_arr(teams)},
                         {"streams", json_arr(streams)},
+                        {"relays", json_arr(relays)},
                         {"keys", json_obj(keys)},
                     });
   return json_obj(m);
 }
 
-Answer api_answer(const Poller& p, const HubSpec& spec, std::string_view target, int64_t now_us) {
+Answer api_answer(const Poller& p, const HubSpec& spec, std::string_view target, int64_t now_us,
+                  bool relay_watch) {
   std::string path = target_path(target);
   while (path.size() > 1 && path.back() == '/') path.pop_back();
   const std::string game = json_str(spec.game);
@@ -277,7 +332,7 @@ Answer api_answer(const Poller& p, const HubSpec& spec, std::string_view target,
     });
     std::vector<std::string> v;
     v.reserve(rows.size());
-    for (const auto& r : rows) v.push_back(node_json(spec, *r.second, now_us));
+    for (const auto& r : rows) v.push_back(node_json(spec, *r.second, now_us, relay_watch));
     return json_answer(200,
                        json_obj({{"game", game},
                                  {"count", json_num(static_cast<long long>(v.size()))},
@@ -299,7 +354,7 @@ Answer api_answer(const Poller& p, const HubSpec& spec, std::string_view target,
     if (!gn::parse_address(rest, a)) return not_found("'" + rest + "' is not an address");
     const HubNode* n = poller_find(p, a);
     if (!n) return not_found("no node at " + rest + " is known to this hub");
-    Answer ans = json_answer(200, node_json(spec, *n, now_us), cache_s(p));
+    Answer ans = json_answer(200, node_json(spec, *n, now_us, relay_watch), cache_s(p));
     ans.events = events;
     ans.node = a;
     if (events) ans.type = "text/event-stream";
@@ -314,7 +369,7 @@ Answer api_answer(const Poller& p, const HubSpec& spec, std::string_view target,
         v.push_back(json_obj({{"node", json_str(gn::to_string(st.node))},
                               {"stream", json_num(st.stream)},
                               {"server", json_str(gn::to_string(n.address))},
-                              {"server_name", json_str(n.status.name)},
+                              {"server_name", text(n.status.name)},
                               {"delay_s", json_num(st.delay_s)},
                               {"viewers", json_num(st.viewers)},
                               {"locked", json_bool(st.flags & gn::kStreamLocked)}}));
@@ -338,7 +393,7 @@ Answer api_answer(const Poller& p, const HubSpec& spec, std::string_view target,
                             {"version", json_num(n.version)},
                             {"listed", json_bool(n.listed)},
                             {"answered", json_bool(n.have)},
-                            {"name", json_str(n.have ? n.status.name : "")},
+                            {"name", text(n.have ? n.status.name : "")},
                             {"age_s", json_num(age_s(now_us, n.heard_us))}}));
     }
     return json_answer(200,

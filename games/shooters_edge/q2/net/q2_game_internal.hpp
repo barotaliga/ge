@@ -51,6 +51,7 @@
 #include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix_dedicated.hpp"
+#include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/server_words.hpp"
 #include "shooters_edge/net/tally.hpp"
@@ -152,6 +153,11 @@ struct Game {
   std::vector<sh::Packet> host_moves;       // the window's player's moves for the next frame
   std::string host_asked;                   // the map last asked of the window, until it comes
   std::shared_ptr<cl::LoadedMap> supplied;  // the map the window read for the change under way
+  // sv_map_repo (net/map_repo_host.hpp): a map the server lacks fetched before the change, which
+  // waits on it; `repo_failed` says why the last one did not come.
+  ge::shooter::MapRepoHost repo;
+  std::string repo_failed;
+  ge::shooter::MapRepoIndex repo_index;  // the maps the repositories offer, for the map list
 };
 
 // The bots' moves for the next frame, one rules step long.

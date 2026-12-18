@@ -7,6 +7,8 @@
 // ge:test tests/shooters_edge_q2_net_test.cpp
 #include "shooters_edge/q2/net/q2_game_internal.hpp"
 
+#include <ctime>
+
 namespace shooters_edge::net {
 
 using namespace detail::q2_game;
@@ -425,6 +427,9 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   if (const auto it = c.rules.find("sv_download_server"); it != c.rules.end())
     g->cfg.download_server = it->second;
   if (!gs::web_files_config(c, g->cfg.web, error)) return nullptr;
+  MapRepoSettings repo;
+  if (!read_map_repo_settings(c, repo, error)) return nullptr;
+  g->cfg.map_repo_told = open_map_repo(g->repo, repo, g->files);
   Game* gp = g.get();
   g->cfg.read_file = [gp](const std::string& path, std::vector<uint8_t>* out) {
     std::vector<uint8_t> store;
@@ -632,6 +637,27 @@ void change_level(Game& g) {
     return;
   }
   g.host_asked.clear();
+  if (!next && g.host == nullptr && !g.repo.repos.empty() && g.repo.map.empty()) {
+    next = cl::load_remixed_map(g.files, asked, &g.remix, error);  // held already (or remixed)
+    if (next) mend(g, *next);
+    if (next)  // one a repository gave renewed in the book of kept maps (sv_map_repo_keep)
+      ge::shooter::map_repo_played(g.files.folder, asked, static_cast<int64_t>(std::time(nullptr)));
+  }
+  if (!next && g.host == nullptr) {  // a map the server lacks: from its map repositories first
+    Q2NetServer* to = g.net.get();
+    const auto say = [to](const std::string& line) {
+      if (to == nullptr) return;
+      for (int slot = 0; slot < sh::kMaxClients; slot++) q2_net_print(*to, slot, line + "\n");
+    };
+    g.repo_failed.clear();
+    if (repo_holds(g.repo, g.files, asked, g.now_s, say, g.repo_failed)) {
+      if (!g.repo_failed.empty()) {
+        if (g.net) g.net->log.push_back("the level stays on " + g.map->name + ": " + g.repo_failed);
+        s.pending_map.clear();
+      }
+      return;
+    }
+  }
   const bool carried = s.pending_change != sv::MapChange::new_game;  // the companions follow
   if (!next) {
     next = cl::load_remixed_map(g.files, asked, &g.remix, error);
