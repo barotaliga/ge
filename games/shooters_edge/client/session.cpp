@@ -132,11 +132,9 @@ void fps_warning(con::Console& c, Session& s) {
   s.fps_seen = v->revision;
   const int asked = std::clamp(v->integer(), 0, 125);
   const int got = fps_rounded(asked);
-  if (!s.warn_fps || asked < 10 || got == asked) return;
+  if (asked < 10 || got == asked) return;
   c.print("cl_maxfps value " + std::to_string(asked) + " is inexact and will be rounded to " +
           std::to_string(got) + ".");
-  if (!std::exchange(s.fps_told, true))
-    c.print("(Set cl_warn_on_fps_rounding to 0 to disable this warning.)");
 }
 
 double session_game_dt(const Session& s, double host_framerate, double wall) {

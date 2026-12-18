@@ -3,9 +3,9 @@
 // runner's own state behind it; the host, the campaign and the dedicated server call through the
 // table and read `RulesCommon`, the part every runner keeps alike: the loop the rules step, the
 // lists, the clients' info, the message sink the wire sends from, the console, the map change
-// asked for and the rules' world (rules_world.hpp). The QC server (qc_server.hpp) is the first
-// runner (`qc_runner`); a later program form is a new table over the same common part, so nothing
-// that holds a runner names QC.
+// asked for and the rules' world (rules_world.hpp). Quake's QC server (q1/server/qc_server.hpp,
+// `qc_runner`) was the first runner; each program form is a new table over the same common part, so
+// nothing that holds a runner names QC.
 //
 // A call through the table is one indirect call per entry point (a frame, a connect, a console
 // line), never per entity: the frame's path inside the runner is unchanged.
@@ -99,6 +99,9 @@ struct StaticEntity {
 
 // A map as a runner starts it: the shooter plugin's (shooter/map_spec.hpp).
 using sh::MapSpec;
+// A map by name: `out` filled. The loader owns whatever the spec's models point into, and keeps it
+// until its next call (a host drops the old map's server before asking for the next).
+using MapLoader = bool (*)(void* ctx, const std::string& name, MapSpec& out, std::string& error);
 
 // The C++ mods on top of the rules: the tables the host loaded (it keeps each library open while
 // the runner lives), lowest first, and this map's host of each (made at `start`).
@@ -115,6 +118,17 @@ struct RulesMods {
 
 // What every runner keeps alike: what the host, the wire and the bots read, and the hooks the
 // host sets.
+// A user info or server info value; "" when unset.
+std::string info_value(const std::vector<std::pair<std::string, std::string>>& info,
+                       const std::string& key);
+// Sets one; true when the value changed (the old one in `old`).
+bool set_info_value(std::vector<std::pair<std::string, std::string>>& info, const std::string& key,
+                    const std::string& value, std::string& old);
+
+// The slot a runner's `pause` is given for the server's own pause and unpause (a timeout in the
+// match, engine/server/timeout.hpp): every runner pauses and unpauses whoever is left.
+constexpr int kPauseByServer = -2;
+
 struct RulesCommon {
   sh::Server sv;
   ge::console::Cvars cvars{true};  // the settings the rules register and the console sets
@@ -339,15 +353,5 @@ struct RulesRunner {
   bool pause(int slot, bool on) const { return calls->pause(rules, slot, on); }
   void carry() const { calls->carry(rules); }
 };
-
-struct QcServer;
-
-// The QC server as a runner, owning it.
-RulesRunner qc_runner(std::unique_ptr<QcServer> s);
-// The QC server as a runner over a server the caller owns and keeps alive (a test's, a lab's).
-RulesRunner qc_runner_over(QcServer& s);
-// The QC server behind a runner, or null when the runner runs another form (the QC-only tools:
-// the hook log, the cvars, the profile).
-QcServer* qc_of(const RulesRunner& r);
 
 }  // namespace shooters_edge::server

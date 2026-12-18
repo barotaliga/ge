@@ -200,16 +200,13 @@ TEST(quake_twos_intensity_and_gl_modulate_light_its_maps) {
   Window w(*pr::find_game("q2"));
   con::Cvars& v = w.console.cvars();
   CHECK(v.find("intensity")->value == "2" && v.find("r_modulate")->value == "1");
-  CHECK(v.find("gl_brightness")->value == "0");
   v.set("intensity", "3", con::Source::local);
   v.set("r_modulate", "2", con::Source::local);
-  v.set("gl_brightness", "0.2", con::Source::local);
   CHECK(w.picture.light_intensity == 3 && w.picture.light_modulate == 2);
-  CHECK(std::fabs(w.picture.light_lift - 0.2) < 1e-12);
   CHECK(shooters_edge::look::light_scale(w.picture) == 3);  // 3 x 2 / 2
   namespace look = shooters_edge::look;
   const ge::brush::app::Options o = look::world_options(look::Look::classic, {}, w.picture);
-  CHECK(o.classic_light == 3 && std::fabs(o.classic_lift - 0.2) < 1e-12);
+  CHECK(o.classic_light == 3);
   const ge::brush::app::Options m = look::world_options(look::Look::modern, {}, w.picture);
   CHECK(m.painted_gain == 3);  // the modern look scales the light where the classic does
   v.set("intensity", "9", con::Source::local);  // held to 1..5
@@ -218,7 +215,7 @@ TEST(quake_twos_intensity_and_gl_modulate_light_its_maps) {
   cl::switch_game_cvars(
       w.console, w.game, pr::kGameProfiles[0],
       {.light_intensity = &w.picture.light_intensity, .light_lift = &w.picture.light_lift});
-  CHECK(v.find("intensity") == nullptr && v.find("gl_brightness") == nullptr);
+  CHECK(v.find("intensity") == nullptr);
   // r_modulate is every game's (the classic look's): the player's 2 kept.
   CHECK(v.find("r_modulate") != nullptr && v.find("r_modulate")->value == "2");
   CHECK(shooters_edge::look::light_scale(w.picture) == 2 && w.picture.light_lift == 0);
@@ -362,15 +359,13 @@ TEST(quakes_modern_sound_spellings_reach_our_sound_settings) {
 
 TEST(the_competitive_settings_are_every_classic_games) {
   // What a competition player tunes to see clearly, one setting each in every classic game: the
-  // flat walls, the plain sky, the liquids seen through, the team's and the enemy's skins, the
-  // flames and power glows, the crosshair's picture, the tints' strengths and the weapon's place.
+  // plain sky, the liquids seen through, the team's and the enemy's skins, the flames, the
+  // crosshair's picture, the tints' strengths and the weapon's place.
   const char* names[] = {
-      "r_drawflat",       "r_drawflat_wall",   "r_drawflat_floor", "r_fastsky",
-      "r_fastsky_color",  "r_skyname",         "r_skyfog",         "r_wateralpha",
-      "r_slimealpha",     "r_lavaalpha",       "r_telealpha",      "teamskin",
-      "enemyskin",        "r_fullbrightskins", "r_drawflame",      "r_powerupglow",
-      "crosshair_image",  "v_contentblend",    "v_damagecshift",   "v_quadcshift",
-      "v_pentcshift",     "v_suitcshift",      "v_ringcshift",     "v_cshiftpercent",
+      "r_fastsky",        "r_skyname",         "r_skyfog",          "r_wateralpha",
+      "teamskin",         "enemyskin",         "r_fullbrightskins", "r_drawflame",
+      "crosshair_image",  "v_contentblend",    "v_damagecshift",    "v_quadcshift",
+      "v_pentcshift",     "v_suitcshift",      "v_ringcshift",      "v_cshiftpercent",
       "r_viewmodel_size", "r_viewmodel_alpha", "v_bob_head"};
   for (const pr::GameProfile& g : pr::kGameProfiles) {
     Window w(g);
@@ -410,12 +405,12 @@ TEST(an_old_quake_configs_cl_name_and_cl_color_dress_you) {
   CHECK(!w.console.output().empty() && w.console.output()[0] == "\"_cl_color\" is \"77\"");
 }
 
-TEST(q2_chat_sound_and_auto_chat_are_its_own_and_go_with_it) {
+TEST(q2_chat_sound_and_typed_lines_are_its_own_and_go_with_it) {
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
   ge::console::ConsoleView con_view(w.console);  // its game_chat and stamps, as the window's
   CHECK(w.chat.named_sound.empty() && con_view.game_chat == -1);  // Quake: s_chat, con_chat
-  CHECK(v.find("cl_chat_sound") == nullptr && v.find("con_auto_chat") == nullptr);
+  CHECK(v.find("cl_chat_sound") == nullptr);
   CHECK(v.find("cl_chat_notify") != nullptr && v.find("scr_chathud") != nullptr);  // both games
   const pr::GameProfile* q2 = pr::find_game("q2");
   CHECK(q2 != nullptr);
@@ -428,15 +423,11 @@ TEST(q2_chat_sound_and_auto_chat_are_its_own_and_go_with_it) {
   // Its own con_timestamps: every console line stamped, the chat's own stamps set aside.
   CHECK(w.chat.timestamps == 0 && !con_view.stamps && v.find("con_timestamps")->value == "0");
   v.set("con_timestamps", "1", con::Source::local);
-  v.set("con_timestampsformat", "[%H]", con::Source::local);
-  v.set("con_timestampscolor", "red", con::Source::local);
-  CHECK(con_view.stamps && con_view.stamp_format == "[%H]" && con_view.stamp_colour == "red");
+  CHECK(con_view.stamps);
   con_view.add(ge::console::LineKind::output, "stamped");
-  CHECK(con_view.lines().back().stamp.size() == 4 && con_view.lines().back().text == "stamped");
+  CHECK(!con_view.lines().back().stamp.empty() && con_view.lines().back().text == "stamped");
   v.set("cl_chat_sound", "2", con::Source::local);
-  v.set("con_auto_chat", "2", con::Source::local);
   CHECK(std::string(cl::q2_chat_sound(w.chat.named_sound)) == "misc/talk1.wav");
-  CHECK(con_view.game_chat == 2);
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], b);
   CHECK(w.chat.named_sound.empty() && con_view.game_chat == -1);
   CHECK(!con_view.stamps && w.chat.timestamps == 2);  // Quake's chat stamps back
@@ -478,85 +469,40 @@ TEST(q2_spells_our_effect_switches_and_runs_its_own_session_settings) {
       .no_glow = &w.picture.no_glow, .q2fx = &w.picture.q2fx, .music = &w.music};
   cl::switch_game_cvars(w.console, w.game, *q2, gibs);
   v.set("cl_gibs", "0", con::Source::local);  // our cl_gibfilter the other way round
-  v.set("cl_noglow", "1", con::Source::local);
-  CHECK(w.picture.gib_filter && w.picture.no_glow);
-  v.set("cl_disable_particles", "24", con::Source::local);  // a rocket's trail, blood
-  v.set("cl_disable_explosions", "2", con::Source::local);
-  v.set("cl_dlight_hacks", "6", con::Source::local);
-  v.set("cl_muzzlelight_time", "32", con::Source::local);
+  CHECK(w.picture.gib_filter);
   v.set("cl_muzzleflashes", "0", con::Source::local);
   v.set("cl_footsteps", "0", con::Source::local);
   v.set("s_ambient", "3", con::Source::local);
   v.set("ogg_volume", "0.25", con::Source::local);  // our bgmvolume
   v.set("ogg_enable", "0", con::Source::local);     // the music's switch
-  v.set("ogg_shuffle", "1", con::Source::local);
-  v.set("ogg_menu_track", "7", con::Source::local);
-  CHECK(w.music.volume == 0.25 && !w.music.enabled && w.music.shuffle && w.music.menu_track == 7);
+  CHECK(w.music.volume == 0.25 && !w.music.enabled);
   v.set("cl_hit_markers", "1", con::Source::local);
   v.set("scr_hit_marker_time", "250", con::Source::local);
   CHECK(w.picture.q2fx.hit_markers == 1 && w.picture.q2fx.hit_marker_ms == 250);
-  v.set("cl_railtrail_type", "2", con::Source::local);
-  v.set("cl_railcore_color", "#0f0", con::Source::local);
-  CHECK(w.picture.q2fx.rail_type == 2 && w.picture.q2fx.core_colour == "#0f0");
-  float rgb[3] = {};
-  CHECK(ge::classic::q2_colour(w.picture.q2fx.core_colour, rgb) && rgb[1] == 1 && rgb[0] == 0);
-  CHECK(ge::classic::q2_colour("magenta", rgb) && rgb[0] == 1 && rgb[1] == 0 && rgb[2] == 1);
-  CHECK(ge::classic::q2_colour("#336699", rgb) && rgb[0] == 0.2f && rgb[2] == 0.6f);
-  CHECK(!ge::classic::q2_colour("purple", rgb) && !ge::classic::q2_colour("#12345z", rgb));
   v.set("scr_showpause", "0", con::Source::local);  // its spelling of our scr_showpause
   CHECK(!w.show_pause && w.picture.q2fx.footsteps == 0 && w.picture.q2fx.ambient == 3);
   const ge::classic::Q2FxSwitches& fx = w.picture.q2fx;
-  CHECK(fx.no_particles == 24 && fx.no_explosions == 2 && fx.light_hacks == 6);
-  CHECK(fx.muzzle_light_ms == 32 && !fx.muzzle_models);
-  CHECK(ge::classic::q2_no_blast_ball(fx, ge::classic::kQ2Rocket));
-  CHECK(!ge::classic::q2_no_blast_ball(fx, ge::classic::kQ2Grenade));
-  CHECK(!ge::classic::q2_no_blast_specks(fx, ge::classic::kQ2Rocket));  // 4 is not in 24
-  CHECK(ge::classic::q2_muzzle_age(fx, 0.02) == 0.01);  // twice as long: half as old
-  // The picture's switches, Quake II's defaults while it is loaded.
-  CHECK(fx.part_scale == 2 && fx.part_shape == 0 && !fx.additive_parts && !fx.round_beams);
-  CHECK(fx.draw_sky && fx.smooth_sky && fx.saturation == 1 && fx.fog);
+  CHECK(!fx.muzzle_models);
+  // The picture as Quake II draws it while it is loaded: specks grown with depth from round
+  // dots, the models lit twice, the other players' lean the game's own, the soft falloff.
+  CHECK(fx.part_scale == 2 && fx.part_shape == 0);
+  CHECK(fx.double_light && fx.roll_hack && fx.dlight_falloff == 1);
   CHECK(w.picture.anisotropy == 1);  // every game's, Quake II's 1 (none) while it is loaded
-  CHECK(!fx.water_warp && !fx.invert && (v.find("gl_drawsky")->flags & con::kArchive) == 0);
-  v.set("gl_partshape", "2", con::Source::local);
-  v.set("gl_partstyle", "1", con::Source::local);
-  v.set("gl_beamstyle", "1", con::Source::local);
-  v.set("gl_drawsky", "0", con::Source::local);
-  v.set("gl_saturation", "3", con::Source::local);  // held to 0..1
   v.set("r_anisotropy", "16", con::Source::local);
-  v.set("gl_waterwarp", "1", con::Source::local);
-  v.set("gl_fog", "0", con::Source::local);
-  CHECK(fx.part_shape == 2 && fx.additive_parts && fx.round_beams && !fx.draw_sky);
-  CHECK(fx.saturation == 1 && w.picture.anisotropy == 16 && fx.water_warp && !fx.fog);
-  // The light's switches, Quake II's defaults: the models lit twice, shaded, the other players'
-  // lean the game's own, the soft falloff.
-  CHECK(fx.double_light && fx.dot_shading && fx.roll_hack && fx.dlight_falloff == 1);
-  CHECK(fx.modulate_world == 1 && fx.modulate_entities == 1 && !fx.lerp_styles);
-  v.set("gl_coloredlightmaps", "0.25", con::Source::local);
-  v.set("cl_lerp_lightstyles", "1", con::Source::local);
-  CHECK(fx.lightmap_saturation == 0.25 && fx.lerp_styles);
-  // The explosions' steps.
-  CHECK(fx.smooth_explosions);
-  v.set("cl_smooth_explosions", "0", con::Source::local);
-  CHECK(!fx.smooth_explosions);
-  CHECK(ge::classic::q2_blast_age(fx, 0.27) == 0.2 && ge::classic::q2_blast_age(fx, 0.05) == 0);
+  CHECK(w.picture.anisotropy == 16);
   v.set("cl_beginmapcmd", "record", con::Source::local);
   v.set("cl_autopause", "0", con::Source::local);
   CHECK(w.game.session.begin_cmd == "record" && !w.game.session.autopause);
   CHECK(v.find("sv_running") != nullptr && v.find("cl_running")->value == "1");
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], gibs);
-  CHECK(w.picture.gib_filter && !w.picture.no_glow);  // one setting: the player's kept
-  CHECK(w.picture.q2fx.no_particles == 0 && w.picture.q2fx.muzzle_models);  // set aside
-  CHECK(v.find("cl_disable_particles") == nullptr && v.synonym("netgraph") == nullptr);
+  CHECK(w.picture.gib_filter);          // one setting: the player's kept
+  CHECK(w.picture.q2fx.muzzle_models);  // set aside
+  CHECK(v.find("cl_muzzleflashes") == nullptr && v.synonym("netgraph") == nullptr);
   CHECK(w.picture.q2fx.footsteps == 1 && w.picture.q2fx.ambient == 1 && w.music.enabled);
-  CHECK(!w.music.shuffle && w.music.menu_track == 0);
-  CHECK(w.picture.q2fx.rail_type == 0 && w.picture.q2fx.core_colour == "red");
   CHECK(w.picture.q2fx.part_scale == 0 && w.picture.q2fx.part_shape == -1);  // the engine's own
-  CHECK(w.picture.q2fx.draw_sky && w.picture.q2fx.fog);
   CHECK(w.picture.anisotropy == 16);  // r_anisotropy is every game's: the player's 16 kept
   CHECK(!w.picture.q2fx.double_light && !w.picture.q2fx.roll_hack);
-  CHECK(w.picture.q2fx.dlight_falloff == -1 && w.picture.q2fx.lightmap_saturation == 1);
-  CHECK(w.picture.q2fx.smooth_explosions);
-  CHECK(ge::classic::q2_blast_age(w.picture.q2fx, 0.27) == 0.27);  // as it is
+  CHECK(w.picture.q2fx.dlight_falloff == -1);
   CHECK(w.game.session.begin_cmd == "record" && w.game.session.autopause &&
         w.game.session.timescale == 1);
   CHECK(v.find("cl_beginmapcmd") != nullptr && v.find("sv_running") == nullptr);
@@ -603,18 +549,17 @@ TEST(quake_twos_m_side_is_quakes_sidestep_a_whole_unit_a_count) {
   CHECK(v.find("m_side")->value == "0.8" && w.controls.m_side == 0.8);
 }
 
-TEST(quake_twos_screenshots_are_numbered_quake000_up_and_packed_by_its_setting) {
+TEST(quake_twos_screenshots_are_numbered_quake000_up) {
   // scr_template is the engine's (capture/screenshot.hpp): named by the time unless a game names
-  // a template; Quake II's are quakeXXX, spelled gl_screenshot_template, and its
-  // gl_screenshot_compression is scr_compression.
+  // a template; Quake II's are quakeXXX, spelled gl_screenshot_template.
   Window w(pr::kGameProfiles[0]);
   con::Cvars& v = w.console.cvars();
   CHECK(v.find("scr_template")->value.empty() && w.shots.name_template.empty());
   const cl::GameBindings b{.view = &w.view};
   cl::switch_game_cvars(w.console, w.game, *pr::find_game("q2"), b);
   CHECK(w.shots.name_template == "quakeXXX");
-  w.console.execute("gl_screenshot_template shotXX; gl_screenshot_compression 0");
-  CHECK(w.shots.name_template == "shotXX" && w.shots.compression == 0);
+  w.console.execute("gl_screenshot_template shotXX");
+  CHECK(w.shots.name_template == "shotXX");
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], b);  // one setting: the player's
   CHECK(v.find("scr_template")->value == "shotXX" && w.shots.name_template == "shotXX");
 }

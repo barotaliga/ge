@@ -1,8 +1,8 @@
 // SCRIPTED WAYS: a short run of points a player takes in one go, where the proven graph has no
 // way a person would take (a stair whose treads the grid misses, hopped up in one flow as people
-// do; a key item's last steps). A game writes them per map (Shooter's Edge's `bots/item_routes`);
-// the nav adds each as one `NavKind::script` link from the node at its start to the node at its
-// end, so a route leads to the script and the script finishes it.
+// do; a key item's last steps). A game writes them per map (Shooter's Edge's
+// `q1/bots/q1_item_routes`); the nav adds each as one `NavKind::script` link from the node at its
+// start to the node at its end, so a route leads to the script and the script finishes it.
 //
 // THE KEYS (`script_keys`), the same for the proof and the pilot: the view on the step aimed at,
 // forward held to the full, and the jump pressed on the ground when that step is a HOP and stands

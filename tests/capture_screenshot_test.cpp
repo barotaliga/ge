@@ -8,7 +8,7 @@
 //
 // ge:summary Tests: screenshots named, requested once, written off-thread and read back the same
 // ge:keywords test screenshot png rgb packed name request due flush queue folder read-back
-// ge:keywords scr_format scr_quality scr_chroma settings cvars jpg default
+// ge:keywords scr_format scr_quality settings cvars jpg default
 // ge:keywords screenshot-silent levelshot
 // ge:skill replay testing
 // ge:test tests/capture_screenshot_test.cpp
@@ -61,7 +61,7 @@ std::vector<fs::path> pngs(const fs::path& dir, const char* ext = ".png") {
   return out;
 }
 
-const gc::ScreenshotSettings kPng{"png", 90, 444, "", "", 6};
+const gc::ScreenshotSettings kPng{"png", 90, "", ""};
 
 }  // namespace
 
@@ -135,8 +135,6 @@ TEST(the_defaults_write_a_jpeg_and_the_cvars_reach_the_writer) {
   CHECK(shots.write(64, 48, rgba));
   con.execute("scr_quality 300");  // clamped to 100
   CHECK(settings.quality == 100);
-  con.execute("scr_chroma 420");
-  CHECK(settings.chroma == 420);
   shots.flush();
   const std::vector<std::string> lines = shots.poll();
   CHECK(lines.size() == 3);
@@ -263,8 +261,8 @@ TEST(a_name_asked_between_two_copies_is_written_once_from_the_second) {
 }
 
 // A template (`scr_template`) names each screenshot by the first free number in its X's; one with
-// no X is a plain name; one leaving the folder is passed over for the time's name. Compression 0
-// stores a png's rows unpacked.
+// no X is a plain name; one leaving the folder is passed over for the time's name. The encoder
+// asked to store keeps a png's rows unpacked.
 TEST(a_template_numbers_its_xs_and_compression_zero_stores_the_rows) {
   CHECK(gc::screenshot_template_name("quakeXXX", 7) == "quake007");
   CHECK(gc::screenshot_template_name("aXXb", 42) == "a42b");
@@ -286,10 +284,7 @@ TEST(a_template_numbers_its_xs_and_compression_zero_stores_the_rows) {
   CHECK(fs::exists(dir / "quake000.png") && fs::exists(dir / "quake001.png"));
   CHECK(!fs::exists(dir.parent_path() / "out.png"));
   std::string note;
-  set.compression = 0;
-  CHECK(gc::still_options(set, note).stored);
-  set.compression = 6;
-  CHECK(!gc::still_options(set, note).stored);
+  CHECK(!gc::still_options(set, note).stored && !gc::still_options(set, note).subsample);
   gc::StillOptions o;
   o.format = gc::StillFormat::kPng;
   std::vector<uint8_t> packed, stored;

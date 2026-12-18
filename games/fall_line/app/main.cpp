@@ -289,7 +289,7 @@ static int run_main(int argc, char** argv) {
   // frame): the frame shown written to the per-user folder's screenshots/ off this thread.
   ge::capture::Screenshots shots(
       ge::platform::prefs_dir("gameengine2", "fall_line") + "screenshots", "fall_line",
-      &set.screenshot);  // scr_format, scr_quality, scr_chroma (cfg/cvars.hpp)
+      &set.screenshot);  // scr_format, scr_quality (cfg/cvars.hpp)
   ge::capture::add_screenshot_command(console, shots, "<the per-user folder>/screenshots/");
   int32_t speeds = 0;  // r_speeds: what the frames cost, once a second (render/debug_views.hpp)
   ge::render::SpeedsWatch speeds_watch;

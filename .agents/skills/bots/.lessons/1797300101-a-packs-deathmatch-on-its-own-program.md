@@ -1,7 +1,7 @@
 ---
 title: A pack's deathmatch runs on the campaign's server, the fighters on the map's nav
 date: 2026-11-24
-scope: games/shooters_edge/bots/pack_fight.cpp, games/shooters_edge/labs/se_pack_dm_lab.cpp
+scope: games/shooters_edge/q1/bots/q1_pack_fight.cpp, games/shooters_edge/labs/se_pack_dm_lab.cpp
 concepts: [pack-fight, deathmatch, mission-pack, map-nav, items-taken, spawned-as]
 ---
 

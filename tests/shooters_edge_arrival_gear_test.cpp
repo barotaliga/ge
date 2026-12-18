@@ -1,6 +1,7 @@
-// Gear on arrival (bots/arrival_gear.hpp): the share of ammunition a map's monsters leave, Quake
-// II's campaign order read off its level changes, Quake II's body after an earlier map, and Quake's
-// leader arriving on a map with the coop hall's pickups carried by the program's level change.
+// Gear on arrival (q1/bots/q1_arrival_gear.hpp): the share of ammunition a map's monsters leave,
+// Quake II's campaign order read off its level changes, Quake II's body after an earlier map, and
+// Quake's leader arriving on a map with the coop hall's pickups carried by the program's level
+// change.
 //
 // ge:summary Tests: gear on arrival: the kept share, Quake II's order and body, Quake's arrival
 // ge:keywords test arrival-gear gear_kept_share q2_campaign_order q2_arrival_body q1 parms
@@ -14,9 +15,9 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooters_edge/bots/arrival_gear.hpp"
-#include "shooters_edge/bots/coop_episode.hpp"
-#include "shooters_edge/bots/coop_run.hpp"
+#include "shooters_edge/q1/bots/q1_arrival_gear.hpp"
+#include "shooters_edge/q1/bots/q1_coop_episode.hpp"
+#include "shooters_edge/q1/bots/q1_coop_run.hpp"
 #include "shooters_edge/q2/bots/q2_arrival_gear.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 

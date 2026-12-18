@@ -235,17 +235,19 @@ QcServer& server_of(pg::Vm& vm);
 int client_slot_of(const QcServer& s, int entity);
 // Records a named hook's call (time, self) for the timeline and the counts.
 void note_hook(QcServer& s, HookId h, int self);
-// A user info or server info value; "" when unset.
-std::string info_value(const std::vector<std::pair<std::string, std::string>>& info,
-                       const std::string& key);
-// Sets one; true when the value changed (the old one in `old`).
-bool set_info_value(std::vector<std::pair<std::string, std::string>>& info, const std::string& key,
-                    const std::string& value, std::string& old);
 // The cvars' values the loop reads (sv_gravity, sv_maxspeed, ...) copied into its settings.
 void apply_settings(QcServer& s);
 // The game's kind the single-player form reads (`deathmatch`, `coop`, `teamplay`) written into the
 // program's globals from the cvars now, `serverflags` left as the program keeps it: what a game
 // that turns cooperative mid-map does (a companion seated in single player).
 void write_game_kind(QcServer& s);
+
+// The QC server as a runner, owning it.
+RulesRunner qc_runner(std::unique_ptr<QcServer> s);
+// The QC server as a runner over a server the caller owns and keeps alive (a test's, a lab's).
+RulesRunner qc_runner_over(QcServer& s);
+// The QC server behind a runner, or null when the runner runs another form (the QC-only tools:
+// the hook log, the cvars, the profile).
+QcServer* qc_of(const RulesRunner& r);
 
 }  // namespace shooters_edge::server

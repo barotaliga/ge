@@ -1,4 +1,4 @@
-// Quake III Arena's adaptive packing (q3/server/q3_adaptive.hpp): packed bytes the original
+// Quake III Arena's adaptive packing (gen3/adaptive.hpp): packed bytes the original
 // program wrote for the same plain bytes, short ones in full and long ones by digest; every one
 // unpacked again; the byte added when the bits end on an edge; and damage: a length beyond the
 // room, a packed form cut short, nothing at all.

@@ -35,6 +35,9 @@ namespace detail::team_chat {
 // Glyphs of the classic 16x16 font sheet (team-messages facts, porting/).
 constexpr char kGoldOpen = 0x10, kGoldClose = 0x11;
 
+// The weapons by their numbers, best first: rockets, lightning, grenades, nails, shotguns, axe.
+inline constexpr std::string_view kWeaponOrder = "78654321";
+
 std::string word(const con::Console& c, std::string_view name);
 
 double number(const con::Console& c, std::string_view name);
@@ -74,7 +77,7 @@ Needed needed(const con::Console& c, const hud::Status& s);
 
 std::string here(const con::Console& c, const TeamChat& chat);
 
-// A pickup remembered (`tp_tooktimeout`).
+// A pickup remembered (for 15 seconds).
 bool took_fresh(const con::Console& c, const TeamChat& chat);
 
 // What the player points at this frame, worked out on the frame's first look and kept as the

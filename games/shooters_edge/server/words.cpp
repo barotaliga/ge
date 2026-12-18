@@ -1,16 +1,12 @@
 // A game's own words, filled in: the rules in words.hpp's header.
 //
 // ge:summary Fills a game's word templates: gold digits, red text, padding, the local info lookup
-// ge:keywords fill_words red_text gold_digits words_of say_words words_fault bi_words
+// ge:keywords fill_words red_text gold_digits words_of say_words words_fault
 // ge:skill shooter progs
 // ge:test tests/shooters_edge_words_test.cpp
 #include "shooters_edge/server/words.hpp"
 
 #include <cstdint>
-
-#include "progs/stdlib.hpp"
-#include "progs/vm.hpp"
-#include "shooters_edge/q1/server/builtins.hpp"
 
 namespace shooters_edge::server {
 
@@ -135,18 +131,6 @@ std::string words_fault(std::string_view t) {
              "%[, %g1)";
   }
   return {};
-}
-
-// #640 words(key, a, b, c, d): the template under `key` in the server's local info filled with
-// the four arguments, or "" when the game names no such words.
-void bi_words(pg::Vm& vm) {
-  QcServer& s = server_of(vm);
-  const char* key = pg::arg_string(vm, 0);
-  std::string args[4];
-  for (int i = 0; i < 4; i++) args[i] = pg::arg_string(vm, i + 1);
-  if (vm.fault.set) return;
-  const std::string text = say_words(s.localinfo, key, args);
-  pg::return_int(vm, pg::builtin_temp_string(vm, text.c_str()));
 }
 
 }  // namespace shooters_edge::server

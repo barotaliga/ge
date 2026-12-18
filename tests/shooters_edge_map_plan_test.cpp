@@ -15,9 +15,9 @@
 #include "check.hpp"
 #include "shooterbots/goals.hpp"
 #include "shooterbots/map_plan.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
-#include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/q1/bots/q1_maps.hpp"
 
 namespace cn = shooters_edge::net;
 namespace cl = shooters_edge::client;

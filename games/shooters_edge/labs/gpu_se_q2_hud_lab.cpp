@@ -19,7 +19,7 @@
 //
 // ge:keywords cr_menu
 // ge:keywords lab se-q2-hud q2 status-bar stats layout pickup timer flash deathmatch
-// ge:keywords power-shield q2-hud screenshot scoreboard help-computer inventory scr_lag_draw
+// ge:keywords power-shield q2-hud screenshot scoreboard help-computer inventory
 // ge:skill ui labs
 // ge:test tests/shooters_edge_q2_bar_test.cpp
 #include <map>

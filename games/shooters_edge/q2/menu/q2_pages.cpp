@@ -64,12 +64,7 @@ constexpr Choice kSoundEngine[] = {{"no sound", "0"}, {"software", "1"}, {"OpenA
 constexpr Choice kAmbient[] = {{"no", "0"}, {"yes", "1"}, {"player's own", "2"}};
 constexpr Choice kChatBeep[] = {{"disabled", "0"}, {"default", "1"}, {"alternative", "2"}};
 constexpr Choice kDynamic[] = {{"no", "0"}, {"yes", "1"}, {"switchable", "2"}};
-constexpr Choice kCel[] = {{"no", "0"}, {"1x", "1"}, {"2x", "2"}, {"3x", "3"}};
 constexpr Choice kShadows[] = {{"no", "0"}, {"yes", "1"}, {"fade", "2"}};
-constexpr Choice kRailType[] = {{"default", "0"}, {"core only", "1"}, {"core+spiral", "2"}};
-constexpr Choice kColours[] = {{"black", "black"},     {"red", "red"},    {"green", "green"},
-                               {"yellow", "yellow"},   {"blue", "blue"},  {"cyan", "cyan"},
-                               {"magenta", "magenta"}, {"white", "white"}};
 constexpr Choice kDemoBar[] = {{"no", "0"}, {"yes", "1"}, {"verbose", "2"}};
 constexpr Choice kScale[] = {{"auto", "0"}, {"1x", "1"}, {"2x", "2"}, {"4x", "4"}};
 constexpr Choice kCrosshair[] = {{"none", "0"}, {"cross", "1"}, {"dot", "2"}, {"angle", "3"}};
@@ -421,10 +416,7 @@ constexpr Entry kQ2[] = {
     toggle("morevideo", "vid_hwgamma", "hardware gamma"),
     spin("morevideo", "r_texturemode", "texture filter", kFilter),
     spin("morevideo", "r_anisotropy", "anisotropic filter", kAniso),
-    slide("morevideo", "gl_saturation", "texture saturation", 0, 1, 0.1),
     spin("morevideo", "intensity", "texture intensity", kIntensity),
-    slide("morevideo", "gl_coloredlightmaps", "lightmap saturation", 0, 1, 0.1),
-    slide("morevideo", "gl_brightness", "lightmap brightness", 0, 0.3, 0.03),
     opens("morevideo", "weapon", "HELD WEAPON", "weapon", "r_viewmodel"),
     back("morevideo"),
 
@@ -433,7 +425,6 @@ constexpr Entry kQ2[] = {
     slide("sound", "s_volume", "sound volume", 0, 1, 0.1),
     slide("sound", "ogg_volume", "music volume", 0, 1, 0.1),
     toggle("sound", "ogg_enable", "enable music"),
-    toggle("sound", "ogg_shuffle", "shuffle tracks"),
     toggle("sound", "s_underwater", "underwater effect"),
     spin("sound", "s_ambient", "ambient sounds", kAmbient),
     spin("sound", "cl_chat_sound", "chat beep", kChatBeep),
@@ -441,43 +432,13 @@ constexpr Entry kQ2[] = {
 
     // effects setup.
     spin("effects", "gl_dynamic", "dynamic lighting", kDynamic),
-    spin("effects", "gl_celshading", "entity cel-shading", kCel),
-    toggle("effects", "cl_noglow", "entity glowing", true),
     spin("effects", "gl_shadows", "ground shadows", kShadows),
     toggle("effects", "v_blend", "screen blending"),
-    toggle("effects", "gl_waterwarp", "screen warping"),
-    {.page = "effects",
-     .id = "grenades",
-     .text = "grenade explosions",
-     .kind = ItemKind::toggle,
-     .needs = "cl_disable_explosions",
-     .target = Target::client,
-     .bit = 0,
-     .inverted = true},
-    {.page = "effects",
-     .id = "rockets",
-     .text = "rocket explosions",
-     .kind = ItemKind::toggle,
-     .needs = "cl_disable_explosions",
-     .target = Target::client,
-     .bit = 1,
-     .inverted = true},
-    opens("effects", "rail", "railgun trail setup...", "railtrail"),
     back("effects"),
-
-    spin("railtrail", "cl_railtrail_type", "rail trail type", kRailType),
-    slide("railtrail", "cl_railtrail_time", "rail trail duration", 0.1, 3, 0.1),
-    slide("railtrail", "cl_railcore_width", "core width", 1, 6, 1),
-    slide("railtrail", "cl_railspiral_radius", "spiral radius", 1, 6, 1),
-    spin("railtrail", "cl_railcore_color", "core color", kColours),
-    spin("railtrail", "cl_railspiral_color", "spiral color", kColours),
-    back("railtrail"),
 
     // screen setup.
     slide("screen", "viewsize", "screen size", 40, 100, 10),
-    toggle("screen", "scr_lag_draw", "ping graph"),
     spin("screen", "scr_demobar", "demo bar", kDemoBar),
-    slide("screen", "scr_alpha", "HUD opacity", 0, 1, 0.1),
     slide("screen", "con_alpha", "console opacity", 0, 1, 0.1),
     spin("screen", "scr_scale", "HUD scale", kScale),
     spin("screen", "con_scale", "console scale", kScale),

@@ -30,8 +30,8 @@
 #include "shooterbots/nav_field.hpp"
 #include "shooterbots/swim.hpp"
 #include "shooterbots/traits.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
 #include "shooters_edge/classic/locs.hpp"
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
 
 namespace shooters_edge::net {
 
@@ -49,7 +49,7 @@ struct TeamDive {
 
 struct TeamNav {
   bt::MapNav nav;
-  // The map book its goals are read off (its game's; null: Quake's, bots/quake_maps.hpp).
+  // The map book its goals are read off (its game's; null: every built game's, bots/bot_table.hpp).
   const sb::MapBook* book = nullptr;
   ge::classic::Locs given;  // the map's place names from a file (none: named off its items)
   ge::classic::Locs locs;   // every fighter's, set with the first

@@ -265,12 +265,7 @@ const SHAPE = [
 // THE KNOWN GAPS: each gap a game has today, with the row that closes it. A gap not listed here
 // fails the check (a game may not fall behind the shape); a listed gap that now passes fails too,
 // until its line is taken out (so the list only shrinks). Listed gaps print as warnings.
-const KNOWN_GAPS = {
-  q1: {
-    "bots/": "M100 (the standalone bot program takes Quake's bots)",
-    "bots rows": "M100 (the standalone bot program takes Quake's bots)",
-  },
-};
+const KNOWN_GAPS = {};
 const games = ls(SE).filter((id) => ls(`${SE}/${id}/defs`).length > 0).sort();
 const shape = games.map((id) => SHAPE.map(([, , ok]) => ok(id)));
 if (process.argv.includes("--shape-table")) {

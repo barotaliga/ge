@@ -6,7 +6,7 @@
 //
 // - **Its rules**: which runners are its own (`runs`).
 // - **Its arsenal**: the weapons, items and words its bots read (`arsenal`), and the move its maps'
-//   nav is walked with (`nav_move`).
+//   nav is walked with (`nav_move`; none for clip hulls, Quake's, walked with the programs' move).
 // - **Its view**: how its rules hold a seat's view (`seat_view`), so a bot's command turns with it.
 // - **Its bots by name** (both optional): the words after `addbot` read as the game's own call
 //   (`call`: Quake III Arena's roster name and skill 1 to 5), and a bot seated with the player info
@@ -97,10 +97,12 @@ struct BotModule {
   bool (*runs)(const server::RulesRunner& rules);
   // The arsenal its bots read on its rules.
   const ge::shooterbots::BotArsenal& (*arsenal)(const server::RulesRunner& rules);
-  // The move its maps' nav is walked with on `rules`.
-  ge::shooter::MoveSettings (*nav_move)(const server::RulesRunner& rules);
-  // How its rules hold `slot`'s view now.
-  SeatView (*seat_view)(const server::RulesRunner& rules, int slot);
+  // The move its maps' nav is walked with on `rules`, which also says its maps of brushes are
+  // walked (null: its maps are clip hulls, walked with the programs' own move; a map of brushes
+  // under its rules plays without bots).
+  ge::shooter::MoveSettings (*nav_move)(const server::RulesRunner& rules) = nullptr;
+  // How its rules hold `slot`'s view now (null: the client is handed its view).
+  SeatView (*seat_view)(const server::RulesRunner& rules, int slot) = nullptr;
   // The words after `addbot` read as a bot of its own (null: novice, average or expert); false
   // with `error` when they name none or its rules take no bots now.
   bool (*call)(const server::RulesRunner& rules, std::string_view words, BotCall& out,
@@ -128,7 +130,8 @@ struct BotModule {
 
 // Every module this build holds, in SE_GAMES's order.
 std::span<const BotModule* const> bot_modules();
-// The module whose rules `rules` are, or null when a program's rules play.
+// The module whose rules `rules` are, or null when none built claims them (a program's rules in a
+// build without Quake's module).
 const BotModule* bot_module_of(const server::RulesRunner& rules);
 
 }  // namespace shooters_edge::bots

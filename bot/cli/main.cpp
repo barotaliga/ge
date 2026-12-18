@@ -39,7 +39,7 @@
 #include "bot/squad/team_view.hpp"
 #include "lab/png.hpp"
 #include "shooterbots/handles.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 
 // The OS header last: windows.h defines `near` and `far` as empty macros, which would wipe the

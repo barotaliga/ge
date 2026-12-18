@@ -5,7 +5,7 @@
 // switch rules) and the operator's words list, pause, skip and end it. A relay dials our live
 // server's recorder over TCP (`mvdconnect`), says hello, starts the stream and lists its channel;
 // a wrong password destroys the connection in the server's words. A viewer's new name and leaving
-// are told to the channel, and `tv_filterversion` hides the version trigger in the players' chat.
+// are told to the channel, and the players' chat reaches the viewers as said.
 //
 // ge:summary Test: Quake II's multiview relay: mvdplay, mvdconnect, the Waiting Room, viewers
 // ge:keywords test mvd-relay mvdplay mvdconnect waiting-room channel viewer chat flood follow
@@ -293,11 +293,10 @@ TEST(a_recording_plays_on_a_channel_and_a_stock_client_watches_it) {
   ge::test::clear_dir(dir);
 }
 
-TEST(a_viewers_new_name_and_leaving_are_told_and_the_version_trigger_hidden) {
+TEST(a_viewers_new_name_and_leaving_are_told) {
   const std::filesystem::path dir = std::filesystem::temp_directory_path() / "ge_q2_relay_names";
   record(dir);
   auto r = rig({}, dir);
-  r->relay.cfg.filter_version = true;
   word(*r, "mvdplay -l 0 duel");
   cn::Q2ClientEnd& v = watch(*r, "watcher");
   cn::Q2ClientEnd& w = watch(*r, "second");
@@ -310,9 +309,8 @@ TEST(a_viewers_new_name_and_leaving_are_told_and_the_version_trigger_hidden) {
   cn::q2_client_stop(w);
   run(*r, 40, false);
   CHECK(printed(v, "[MVD] third disconnected"));
-  run(*r, 800, false);  // the recording's chat, its trigger made inert
-  CHECK(printed(v, "!versi0n please"));
-  CHECK(!printed(v, "!version please"));
+  run(*r, 800, false);  // the recording's chat, as said
+  CHECK(printed(v, "!version please"));
   cn::q2_relay_stop(r->relay);
   ge::test::clear_dir(dir);
 }

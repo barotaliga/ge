@@ -11,7 +11,7 @@
 #include "core/num_text.hpp"
 #include "shooterbots/knowledge.hpp"
 #include "shooterbots/pilot.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/net/protocol.hpp"
 

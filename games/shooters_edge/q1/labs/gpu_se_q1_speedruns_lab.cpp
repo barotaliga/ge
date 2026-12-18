@@ -391,10 +391,10 @@ void run(gl::Lab& lab) {
   lab.metric("runs.read", read, "count");
   lab.attach("routes.tsv", std::vector<uint8_t>(tsv.begin(), tsv.end()));
   // The 100% runs' blast jumps as the nav's trick rows
-  // (games/shooters_edge/bots/rocket_tricks.cpp): map, takeoff and landing origins, pitch, run, how
-  // many runs made it, flip, level (a flip at a run past 400 expert, any other run intermediate, a
-  // standing one amateur). One a map within 64 units of another's takeoff and landing is counted
-  // with it.
+  // (games/shooters_edge/q1/bots/q1_rocket_tricks.cpp): map, takeoff and landing origins, pitch,
+  // run, how many runs made it, flip, level (a flip at a run past 400 expert, any other run
+  // intermediate, a standing one amateur). One a map within 64 units of another's takeoff and
+  // landing is counted with it.
   struct Row {
     std::string map;
     P3 from, to;

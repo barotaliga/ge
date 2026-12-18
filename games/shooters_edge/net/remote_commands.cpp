@@ -103,11 +103,8 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
     cfg.fetch_map_repo = cvar("cl_map_repo", "1") != "0";
     cfg.web.downloads = cvar("cl_http", "1") != "0";
     cfg.web.filelists = cvar("cl_http_filelists", "1") != "0";
-    cfg.web.max_connections = std::atoi(cvar("cl_http_maxconnections", "2").c_str());
     cfg.web.proxy = cvar("cl_http_proxy", "");
     cfg.web.default_url = cvar("cl_http_url", "");
-    cfg.web.debug = cvar("cl_http_debug", "0") != "0";
-    cfg.web.insecure = cvar("cl_http_insecure", "0") != "0";
     cfg.web.max_rate_kb = std::atoll(cvar("cl_http_maxrate", "0").c_str());
     cfg.web.max_size_mb = std::atoll(cvar("cl_http_maxsize", "512").c_str());
     cfg.rate = std::atoi(cvar("rate", "25000").c_str());  // the loaded game's default (classic)

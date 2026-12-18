@@ -14,7 +14,7 @@
 #include "bot/q2/mirror.hpp"
 #include "shooter/pmove.hpp"
 #include "shooterbots/map_nav.hpp"
-#include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/q2/bots/q2_arsenal.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
@@ -165,7 +165,7 @@ std::unique_ptr<SquadClient> join(const SeatJoin& j) {
 }
 
 const ge::shooterbots::BotArsenal& arsenal() { return bots::q2_arsenal(); }
-const ge::shooterbots::MapBook& book() { return bots::quake_maps(); }
+const ge::shooterbots::MapBook& book() { return bots::built_map_book(); }
 
 bool nav_move(const SquadClient& c, sh::MoveSettings& out) {
   const auto* q = dynamic_cast<const Q2SquadClient*>(&c);

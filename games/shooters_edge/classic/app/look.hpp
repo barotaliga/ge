@@ -205,10 +205,6 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_dynamic: the moment's lights (a muzzle's flash, a rocket's glow, an explosion) light the
   // walls and the models; off, none do.
   bool dynamic = true;
-  // r_rocketlight, r_explosionlight, r_powerupglow: each kind of the moment's lights on its own (a
-  // rocket's glow in flight, an explosion's, a power's round its carrier); off, that kind lights
-  // nothing (`kept_lights`). Either look.
-  bool rocket_light = true, explosion_light = true, power_glow = true;
   // gl_flashblend (Quake's own, shooters_edge/classic/flash_blend.hpp): each of the moment's lights
   // drawn as a glowing disc turned to the eye, the walls, doors and lifts left unlit by it (the
   // figures still take it). Either look.
@@ -283,10 +279,6 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_fullbright (a cheat: set only while sv_cheats is 1, never saved): every wall and floor drawn
   // as its texture is painted, with no light or shade. Either look.
   bool fullbright = false;
-  // r_drawflat: the walls and floors in one colour each in place of their textures, under their
-  // light (0 off, 1 both, 2 the walls alone, 3 the floors alone); r_drawflat_wall and
-  // r_drawflat_floor their colours ("R G B", 0..255). Either look.
-  int draw_flat = 0;
   // r_picmip: the map's textures drawn at a half (1), a quarter (2), an eighth (3) or a
   // sixteenth (4) of their detail, nearest; 0 their own. Either look.
   int picmip = 0;
@@ -299,7 +291,6 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // palette (Options::gl_*). Any other word is soft.
   std::string vid_ref = "soft";
   bool software() const { return vid_ref != "gl"; }
-  std::string wall_colour = "150 140 125", floor_colour = "85 95 110", sky_colour = "70 90 120";
   // r_fullbrightskins: how far the players are lifted toward full light wherever they stand (0 lit
   // as the floor under them, 1 fully lit and unshaded).
   double fullbright_skins = 0;
@@ -320,12 +311,10 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // The `fog` command's words (density red green blue alpha bias) and how many times it was given:
   // drawn over the map's own fog when given since the world was made, so a new map is its own.
   std::string fog;
-  // r_wateralpha: how opaque water is (0..1; 1 the default, solid), and r_slimealpha,
-  // r_lavaalpha, r_telealpha the same for slime, lava and a teleporter's face ("": water's). A
-  // map's own `wateralpha` and kin hold for that map; a server that sets `watervis` 0 keeps them
-  // solid (`liquid_alphas`).
+  // r_wateralpha: how opaque water is (0..1; 1 the default, solid), slime, lava and a teleporter's
+  // face as well. A map's own `wateralpha` and kin hold for that map; a server that sets
+  // `watervis` 0 keeps them solid (`liquid_alphas`).
   double water_alpha = 1;
-  std::string slime_alpha, lava_alpha, tele_alpha;
   // noskins: 0 each player drawn in their own skin (`skins/<name>.pcx`), 1 every player in the
   // figure's own skin (still in their colours), 2 as 0 with nothing fetched from a server;
   // baseskin: the skin of a player who names none or one the files lack; the `allskins` command's
@@ -396,9 +385,6 @@ bool crisp_textures(const Picture& picture, Look look);
 // r_lightmap's faces: a middle grey (sRGB), so the light reads as it falls, neither burnt white
 // nor lost in the dark.
 inline constexpr double kLightmapGrey = 0.5;
-// A colour cvar's words ("R G B", each 0..255; one number a grey) into `out` (0..1 each); false,
-// and `out` kept, for anything else.
-bool rgb_words(std::string_view text, double out[3]);
 // The rows of the palette a player's colour can name (0..13).
 inline constexpr int kColourRows = 14;
 // A teamcolor or enemycolor command's words: "off" (-1, -1), one colour for both, or top and
@@ -448,13 +434,10 @@ double upscale_sharpen(const Picture& picture);
 // The maps' light's scale over the default (`light_intensity` x `light_modulate` / 2): 1 at the
 // defaults.
 double light_scale(const Picture& picture);
-// The walls' light's scale: `light_scale` times Quake II's gl_modulate_world (1 in every other
-// game).
-double world_light_scale(const Picture& picture);
 // The models' light over the brightness the world's options give them in `look`: Quake II's
-// r_modulate times gl_modulate_entities, laid on twice under gl_doublelight_entities; in the
-// modern look, whose models already take the world's brightness, over the world's modulate. 1 at
-// the defaults and in every other game.
+// r_modulate laid on twice (its models' light counted twice); in the modern look, whose models
+// already take the world's brightness, over the world's modulate. 1 at the defaults and in every
+// other game.
 double model_light(const Picture& picture, Look look);
 // The classic grade: every entry the nearest (in sRGB) of `palette`'s colours (768 bytes, RGB), in
 // render/post.hpp's `identity_grade` layout. An empty palette gives the identity.

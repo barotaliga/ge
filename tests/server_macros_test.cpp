@@ -39,7 +39,7 @@ TEST(com_maplist_sorts_ignoring_case_and_keeps_each_map_once) {
   CHECK(sv::server_map_list({}).empty());
 }
 
-TEST(console_prefix_stamps_a_line_with_its_level_and_the_time) {
+TEST(a_line_prefix_stamps_a_line_with_its_level_and_the_time) {
   std::tm now{};
   now.tm_year = 126;
   now.tm_mon = 10;

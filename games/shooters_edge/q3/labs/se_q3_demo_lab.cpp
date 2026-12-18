@@ -353,10 +353,10 @@ Converted convert(const Recording& rec) {
     }
     const Shots::Shot& a = first.shots[i];
     const Shots::Shot& b = second.shots[i];
-    bool same = a.time == b.time && cn::q3_same_bits(a.player, b.player) &&
+    bool same = a.time == b.time && ge::gen3::same_bits(a.player, b.player) &&
                 a.entities.size() == b.entities.size();
     for (size_t e = 0; same && e < a.entities.size(); e++)
-      same = cn::q3_same_bits(a.entities[e], b.entities[e]);
+      same = ge::gen3::same_bits(a.entities[e], b.entities[e]);
     out.differ += same ? 0 : 1;
   }
   for (size_t i = 0; i < std::max(first.lines.size(), second.lines.size()); i++)

@@ -15,7 +15,7 @@
 // when a router changes its port. A client repeats its last step until it is answered.
 //
 // CONNECT is the one packet whose text is packed: bytes 4 to 11 are `connect ` as they are, and
-// what follows is the quoted info through the adaptive code (q3_adaptive.hpp). A SERVER's reader
+// what follows is the quoted info through the adaptive code (adaptive.hpp). A SERVER's reader
 // unpacks any packet that starts with `connect`; a client's never does (the `connectResponse` it
 // is sent is plain).
 //

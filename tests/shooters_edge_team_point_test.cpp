@@ -103,8 +103,6 @@ TEST(players_are_named_by_side_and_glow) {
   expect(cl::point_at(con, s, {}).thing, "quaded enemy");
   s.things = {player("Ann", 300, 0, true)};
   expect(cl::point_at(con, s, {}).thing, "Ann");
-  con.execute("tp_name_teammate mate");
-  expect(cl::point_at(con, s, {}).thing, "mate");
   s.things[0].model = "progs/eyes.mdl";
   s.things[0].teammate = false;
   expect(cl::point_at(con, s, {}).thing, "eyes");
@@ -122,7 +120,7 @@ TEST(the_codes_and_tp_msgpoint_read_what_is_pointed_at) {
   f.frame(2);
   expect(fill("%t|%x|%y|%j"), "ya at someplace|ya|someplace|ya at someplace");
   expect(cl::team_message(f.con, f.chat, "point"), "\rSai: ya at $[{%y}$] {%E}");
-  // Remembered for %j after it is out of view, until tp_pointtimeout.
+  // Remembered for %j after it is out of view, for 15 seconds.
   f.now.things.clear();
   f.frame(10);
   expect(fill("%x|%j"), "nothing|ya at someplace");

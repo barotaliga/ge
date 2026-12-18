@@ -74,7 +74,7 @@ void ServersPage::write_caches() {
 }
 
 void ServersPage::tell_done() {
-  // f_sbrefreshdone: the player's alias run once a refresh's sweep is over, tp_triggers or not
+  // f_sbrefreshdone: the player's alias run once a refresh's sweep is over
   // (that gates only what fires inside a match).
   if (told_done_ || !gn::server_list_done(list_, now_us_)) return;
   told_done_ = true;

@@ -37,7 +37,7 @@
 #include "shooterbots/fighter.hpp"
 #include "shooterbots/map_nav.hpp"
 #include "shooterbots/party.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/client/companions.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 

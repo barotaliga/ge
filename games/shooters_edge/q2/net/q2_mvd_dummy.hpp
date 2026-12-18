@@ -3,8 +3,7 @@
 // (porting/shooters-edge/q2-mvd-dummy-facts.md § A).
 //
 // IT IS MADE when the recorder switches on (a relay's stream start, `mvdrecord`), and with
-// `sv_mvd_autorecord` at every level (the recorder switched on with it, its pause off), unless
-// `sv_mvd_spawn_dummy` is 0 or less (1: when the rules know it, which ours do; 2: always). It
+// `sv_mvd_autorecord` at every level (the recorder switched on with it, its pause off). It
 // takes the first free slot past the players' and spectators' seats, else the highest free one
 // (`No slot for dummy MVD client` and the recorder refused when none is free). It joins the
 // rules as a spectator named `[MVDSPEC]` with the skin `male/grunt`, and is seated again at
@@ -20,8 +19,8 @@
 // `sv_mvd_allow_stufftext` above 0) join its buffer. It leaves when the recorder switches off.
 //
 // ge:summary Quake II's recorder's dummy spectator: its slot, its commands, the scoreboard it holds
-// ge:keywords mvdspec dummy sv_mvd_spawn_dummy sv_mvd_begincmd sv_mvd_scorecmd mvdstuff
-// ge:keywords sv_mvd_autorecord sv_mvd_capture_flags sv_mvd_nomsgs
+// ge:keywords mvdspec dummy sv_mvd_begincmd sv_mvd_scorecmd mvdstuff
+// ge:keywords sv_mvd_autorecord sv_mvd_capture_flags
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q2_mvd_server_test.cpp
 #pragma once

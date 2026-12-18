@@ -8,7 +8,8 @@
 // ge:keywords run_fight fight-run deathmatch fighters packets digest deaths
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_fight_test.cpp
-#include "shooters_edge/bots/fight_run.hpp"
+#include "shooters_edge/q1/bots/q1_fight_run.hpp"
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
 
 #include <cstring>
 

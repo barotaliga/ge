@@ -71,9 +71,6 @@ void set_local_info(QcServer& s, const std::string& key, const std::string& valu
 // One console line; false when nothing took it ("Unknown command").
 bool server_command(QcServer& s, const std::string& line);
 
-// The slot `request_pause` is given for the server's own pause and unpause.
-constexpr int kPauseByServer = -2;
-
 // True when the pause changed.
 bool request_pause(QcServer& s, int slot, bool pause);
 // A player entering a paused multiplayer game: the pause sent and "Server is paused." told.

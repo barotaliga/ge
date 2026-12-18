@@ -14,10 +14,9 @@
 //   and said so, never queued without bound.
 // - THE SETTINGS are the player's cvars (`add_screenshot_cvars`, archived): `scr_format` png, jpg
 //   (the default: opens everywhere, a tenth of a PNG), avif or heic (jpeg is jpg; tga and pcx,
-//   formats no longer written, are png); `scr_quality` 1..100 (90) for the lossy ones;
-//   `scr_chroma` 444 (the default: a JPEG's colour at full size, so a HUD's coloured letters stay
-//   sharp) or 420 (halved each way, about a quarter smaller); `scr_folder` another folder: a name
-//   beside the game's screenshot folder ("" that one) or a whole path (`~/Desktop/quake`).
+//   formats no longer written, are png); `scr_quality` 1..100 (90) for the lossy ones (a JPEG's
+//   colour kept at full size, so a HUD's coloured letters stay sharp); `scr_folder` another folder:
+//   a name beside the game's screenshot folder ("" that one) or a whole path (`~/Desktop/quake`).
 // - A NAMED ONE (`screenshot <name>`, `request(name)`): `<name>.<ext>` in the folder instead of the
 //   time's name, never written over another.
 // - THE NAME: `<prefix>-YYYY-MM-DD-HHMMSS.<ext>` in local time (`screenshot_stem`), then `-2`, `-3`
@@ -33,9 +32,9 @@
 //
 // ge:summary Screenshots: the key's request, the settings, the frame packed and written off-thread
 // ge:keywords screenshot f12 print-screen png still picture frame worker no-stall request due
-// ge:keywords write poll flush screenshot_stem screenshots-folder scr_format scr_quality scr_chroma
+// ge:keywords write poll flush screenshot_stem screenshots-folder scr_format scr_quality
 // ge:keywords add_screenshot_cvars add_screenshot_command still_options jpeg-quality scr_folder
-// ge:keywords scr_template scr_compression screenshot_template_name name-template
+// ge:keywords scr_template screenshot_template_name name-template
 // ge:keywords named-screenshot screenshot-name grab take_grab remote-screenshot screenshotpng
 // ge:keywords screenshotjpg screenshottga screenshot-silent request_silent levelshot
 // ge:keywords request_levelshot add_levelshot_command map-picture levelshots-folder
@@ -68,13 +67,11 @@ namespace ge::capture {
 struct ScreenshotSettings {
   std::string format = "jpg";  // scr_format: png, jpg, avif, heic (jpeg is jpg; tga, pcx png)
   int32_t quality = 90;        // scr_quality: 1..100
-  int32_t chroma = 444;        // scr_chroma: 444 full, 420 halved (JPEG)
   std::string folder;          // scr_folder: "" the writer's own; a name beside it; a whole path
   std::string name_template;   // scr_template: "" by the time; X's numbered ("quakeXXX")
-  int32_t compression = 6;     // scr_compression: 0 a PNG's rows stored, 1..9 packed
 };
 
-// scr_format, scr_quality, scr_chroma, scr_folder, scr_template and scr_compression bound to `s`,
+// scr_format, scr_quality, scr_folder and scr_template bound to `s`,
 // archived (the player's to keep).
 void add_screenshot_cvars(console::Cvars& cvars, ScreenshotSettings& s);
 // The settings as the writer's options; an unknown format is JPEG, said in `note`.

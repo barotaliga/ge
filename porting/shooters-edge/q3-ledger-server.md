@@ -222,12 +222,12 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 | `oob.connectresponse` | `connectResponse` (server to client) | The slot is taken; the channel is open | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `oob.print` | `print\n<text>` (server to client) | A refusal's words, or a remote console's output | done | games/shooters_edge/q3/net/q3_net_server.cpp (refusals); remote console output: see `oob.rcon` |
 | `oob.disconnect` | `disconnect` (server to client) | Sent to an address whose channel datagram matches no client; a `disconnect` sent TO a server is ignored | done | games/shooters_edge/q3/net/q3_net_server.cpp |
-| `oob.getinfo` | `getinfo [challenge]` (browser to server) | Asks for the short info | done | games/shooters_edge/q3/net/q3_net_server.cpp, games/shooters_edge/q3/net/q3_browse.cpp |
-| `oob.inforesponse` | `infoResponse\n<info>` (server to browser) | The short info string | done | games/shooters_edge/q3/net/q3_browse.cpp |
-| `oob.getstatus` | `getstatus [challenge]` (browser to server) | Asks for the whole server info and the players | done | games/shooters_edge/q3/net/q3_net_server.cpp, games/shooters_edge/q3/net/q3_browse.cpp |
-| `oob.statusresponse` | `statusResponse\n<info>\n<players>` (server to browser) | The server info with the challenge, then `<score> <ping> "<name>"` a line | done | games/shooters_edge/q3/net/q3_browse.cpp |
+| `oob.getinfo` | `getinfo [challenge]` (browser to server) | Asks for the short info | done | games/shooters_edge/q3/net/q3_net_server.cpp, kits/gen3/browse.cpp |
+| `oob.inforesponse` | `infoResponse\n<info>` (server to browser) | The short info string | done | kits/gen3/browse.cpp |
+| `oob.getstatus` | `getstatus [challenge]` (browser to server) | Asks for the whole server info and the players | done | games/shooters_edge/q3/net/q3_net_server.cpp, kits/gen3/browse.cpp |
+| `oob.statusresponse` | `statusResponse\n<info>\n<players>` (server to browser) | The server info with the challenge, then `<score> <ping> "<name>"` a line | done | kits/gen3/browse.cpp |
 | `oob.rcon` | `rcon <password> <command>` (admin to server) | Runs a console line on the server, its prints sent back in `print` packets; at most one every 500 ms; `No rconpassword set on the server.`, `Bad rconpassword.` | done | games/shooters_edge/q3/net/q3_net_server.cpp (`take_rcon`, `q3_server_rcon_answer`), run by games/shooters_edge/q3/net/q3_dedicated.cpp |
-| `oob.heartbeat` | `heartbeat QuakeArena-1\n` (server to master) | Tells a master the server is up; the master then asks `getinfo` | done | games/shooters_edge/q3/net/q3_browse.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
+| `oob.heartbeat` | `heartbeat QuakeArena-1\n` (server to master) | Tells a master the server is up; the master then asks `getinfo` | done | kits/gen3/browse.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `oob.getipauthorize` | `getIpAuthorize <challenge> <ip> <game> 0 <strict>` (server to the CD key service) | Asks whether the client at that address holds a valid key | not-taken | our design: no CD key; accounts (docs/accounts.md) |
 | `oob.ipauthorize` | `ipAuthorize <challenge> <accept\|demo\|unknown\|deny> [reason]` (CD key service to server) | The answer: accept sends the challenge, the others a refusal | not-taken | our design: no CD key |
 | `oob.banuser` | `banUser <ip>` (server to the CD key service) | Reports an address as banned | not-taken | our design: no CD key service; our own ban list (engine/server/bans.hpp) |
@@ -339,20 +339,20 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `info.system.sv_referencedpaknames` | `sv_referencedPakNames` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
 | `info.system.timescale` | `timescale` | System info (config string 1): settings every client copies | done | the core's game speed told (`ServerGame::speed`) into the system info when it moves (games/shooters_edge/q3/net/q3_serve.cpp, q3_dedicated.cpp); the TV face carries it |
 | `info.system.fs_game` | `fs_game` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_serve.cpp; the game's own client switches to the folder and fetches its packs |
-| `info.getinfo.challenge` | `challenge` | `infoResponse`: The asker's word back | done | games/shooters_edge/q3/net/q3_browse.cpp |
-| `info.getinfo.protocol` | `protocol` | `infoResponse`: 68 | done | games/shooters_edge/q3/net/q3_browse.cpp |
-| `info.getinfo.hostname` | `hostname` | `infoResponse`: The server's name | done | games/shooters_edge/q3/net/q3_browse.cpp |
-| `info.getinfo.mapname` | `mapname` | `infoResponse`: The map | done | games/shooters_edge/q3/net/q3_browse.cpp |
-| `info.getinfo.clients` | `clients` | `infoResponse`: Clients in, the reserved slots' not counted | done | games/shooters_edge/q3/net/q3_browse.cpp (no reserved slots) |
-| `info.getinfo.sv_maxclients` | `sv_maxclients` | `infoResponse`: The seats without the reserved ones | done | games/shooters_edge/q3/net/q3_browse.cpp |
-| `info.getinfo.gametype` | `gametype` | `infoResponse`: The mode's number | done | games/shooters_edge/q3/net/q3_browse.cpp |
-| `info.getinfo.pure` | `pure` | `infoResponse`: Whether files are checked | done | games/shooters_edge/q3/net/q3_browse.cpp |
-| `info.getinfo.minping` | `minPing` | `infoResponse`: Only when set | done | games/shooters_edge/q3/net/q3_browse.cpp |
-| `info.getinfo.maxping` | `maxPing` | `infoResponse`: Only when set | done | games/shooters_edge/q3/net/q3_browse.cpp |
-| `info.getinfo.game` | `game` | `infoResponse`: The mod folder, when there is one | done | games/shooters_edge/q3/net/q3_browse.cpp |
-| `info.getstatus.challenge` | `challenge` | `statusResponse`: the asker's word added to the server info | done | games/shooters_edge/q3/net/q3_browse.cpp |
+| `info.getinfo.challenge` | `challenge` | `infoResponse`: The asker's word back | done | kits/gen3/browse.cpp |
+| `info.getinfo.protocol` | `protocol` | `infoResponse`: 68 | done | kits/gen3/browse.cpp |
+| `info.getinfo.hostname` | `hostname` | `infoResponse`: The server's name | done | kits/gen3/browse.cpp |
+| `info.getinfo.mapname` | `mapname` | `infoResponse`: The map | done | kits/gen3/browse.cpp |
+| `info.getinfo.clients` | `clients` | `infoResponse`: Clients in, the reserved slots' not counted | done | kits/gen3/browse.cpp (no reserved slots) |
+| `info.getinfo.sv_maxclients` | `sv_maxclients` | `infoResponse`: The seats without the reserved ones | done | kits/gen3/browse.cpp |
+| `info.getinfo.gametype` | `gametype` | `infoResponse`: The mode's number | done | kits/gen3/browse.cpp |
+| `info.getinfo.pure` | `pure` | `infoResponse`: Whether files are checked | done | kits/gen3/browse.cpp |
+| `info.getinfo.minping` | `minPing` | `infoResponse`: Only when set | done | kits/gen3/browse.cpp |
+| `info.getinfo.maxping` | `maxPing` | `infoResponse`: Only when set | done | kits/gen3/browse.cpp |
+| `info.getinfo.game` | `game` | `infoResponse`: The mod folder, when there is one | done | kits/gen3/browse.cpp |
+| `info.getstatus.challenge` | `challenge` | `statusResponse`: the asker's word added to the server info | done | kits/gen3/browse.cpp |
 | `info.getstatus.demo` | `sv_keywords` gains `demo` | `statusResponse` on a restricted install | not-taken | our design: no demo product |
-| `info.getstatus.players` | `<score> <ping> "<name>"` | `statusResponse`: a line a client connected, until the datagram is full | done | games/shooters_edge/q3/net/q3_browse.cpp |
+| `info.getstatus.players` | `<score> <ping> "<name>"` | `statusResponse`: a line a client connected, until the datagram is full | done | kits/gen3/browse.cpp |
 | `info.user.protocol` | `protocol` | User info, as the server reads it: Must be 68 at connect | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `info.user.challenge` | `challenge` | User info, as the server reads it: Must be the one this address was given | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `info.user.qport` | `qport` | User info, as the server reads it: Names the client's channel | done | games/shooters_edge/q3/net/q3_net_server.cpp |
@@ -668,7 +668,7 @@ The call names as the module's public list gives them, in the server's order. A 
 | `rule.sv.private` | reserved slots | The first sv_privateClients slots go only to a connect whose `password` is sv_privatePassword | done | `games/shooters_edge/q3/net/q3_net_server.cpp` (`private_clients`, `private_password`) |
 | `rule.sv.pinglimits` | ping limits | The time from challenge to connect is the client's ping for sv_minPing and sv_maxPing; LAN clients are never refused | done | a first connect is held to sv_minPing and sv_maxPing by the handshake's round trip, the server's own network never refused (games/shooters_edge/q3/net/q3_net_server.cpp) |
 | `rule.sv.veto` | the game's word | The game module may refuse a connect with words, sent back as a `print` | done | games/shooters_edge/q3/net/q3_net_server.cpp, games/shooters_edge/q3/net/q3_serve.cpp |
-| `rule.sv.beat-on-change` | beats on first and last | A heartbeat when the first client connects, when the server fills, and when the last leaves | done | games/shooters_edge/q3/net/q3_browse.cpp |
+| `rule.sv.beat-on-change` | beats on first and last | A heartbeat when the first client connects, when the server fills, and when the last leaves | done | kits/gen3/browse.cpp |
 | `rule.sv.states` | a client's states | Free, connected, primed (the game state sent), active (its first move came), zombie | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `rule.sv.gamestate` | the game state | Sent when a connected client's message names another server id, and again when the client acknowledges messages past it yet names the old id | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `rule.sv.gamestate.restart` | moves from before a restart | A message naming the id before a `map_restart` is ignored, not answered with a game state | done | games/shooters_edge/q3/net/q3_net_server.cpp |
@@ -704,8 +704,8 @@ The call names as the module's public list gives them, in the server's order. A 
 | `rule.sv.restart` | a restart in place | A new server id, the snapshot flag flipped, the game restarted, three frames, every client told `map_restart` and asked in again, one more frame; no new game state | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `rule.sv.nextmap` | a match's end | The game runs `vstr nextmap`; `nextmap` is `map_restart 0` unless a config set another line | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`next_map` runs what `nextmap` comes to; `sv_maprotation` wins when set) |
 | `rule.sv.final` | the last words | At shutdown every client is sent a `print` and `disconnect` at once, twice | done | games/shooters_edge/q3/net/q3_dedicated.cpp, games/shooters_edge/q3/net/q3_host.cpp |
-| `rule.sv.heartbeat` | heartbeats | Every 300 s to each of five masters (port 27950 unless named), only when `dedicated` is 2; two more at shutdown | done | games/shooters_edge/q3/net/q3_browse.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp (sent whenever a master is named) |
-| `rule.sv.status-flood` | browser asks | Every `getinfo` and `getstatus` is answered | done | games/shooters_edge/q3/net/q3_browse.cpp (ours answers ten at once and ten a second, by design: docs/goals/M65v.md) |
+| `rule.sv.heartbeat` | heartbeats | Every 300 s to each of five masters (port 27950 unless named), only when `dedicated` is 2; two more at shutdown | done | kits/gen3/browse.cpp, games/shooters_edge/q3/net/q3_dedicated.cpp (sent whenever a master is named) |
+| `rule.sv.status-flood` | browser asks | Every `getinfo` and `getstatus` is answered | done | kits/gen3/browse.cpp (ours answers ten at once and ten a second, by design: docs/goals/M65v.md) |
 | `rule.sv.rcon` | the remote console | One line every 500 ms from anyone; the output goes back in `print` packets of about 1000 bytes | done | games/shooters_edge/q3/net/q3_net_server.cpp (`rcon_gap_ms`, `kQ3RconPacket`) |
 | `rule.sv.pause` | pause | A local game with one client stops while that client pauses | done | games/shooters_edge/q3/net/q3_serve.cpp `hold_for_menu`: no rules' frame, bot or snapshot, the clock held, no timeout, while the asker is the only person in; the window holds its moves and clock (q3_remote.cpp) |
 | `rule.sv.bots` | bot clients | A bot takes a client slot with no channel; `map` keeps bots, `devmap` and the single-player words drop them | not-taken | our design (triage 2026-12-05): Our bots think on their own schedule and report through ge why; these knobs steer a library we do not host. |

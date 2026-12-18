@@ -682,8 +682,8 @@ void q3_server_restart(Q3ServerEnd& end, int32_t server_id) {
   end.snapshot_bit ^= kQ3SnapServerCount;
 }
 
-Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
-  Q3BrowseFacts facts;
+ge::gen3::BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
+  ge::gen3::BrowseFacts facts;
   facts.server_info = end.game.strings[kQ3CsServerInfo];
   facts.host_name = ge::gen3::packet_info_value(facts.server_info, "sv_hostname");
   facts.map = ge::gen3::packet_info_value(facts.server_info, "mapname");
@@ -794,11 +794,11 @@ void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const ui
     } else if (ge::gen3::same_word(packet.command(), "connect")) {
       answer_connect(end, from, packet.word(1), now_ms);
     } else if (ge::gen3::same_word(packet.command(), "getinfo")) {
-      if (!hidden && q3_browse_draw(end.browse, now_ms))
-        put_text(end, from, q3_info_answer(q3_server_browse_facts(end), packet.word(1)));
+      if (!hidden && ge::gen3::browse_draw(end.browse, now_ms))
+        put_text(end, from, ge::gen3::info_answer(q3_server_browse_facts(end), packet.word(1)));
     } else if (ge::gen3::same_word(packet.command(), "getstatus")) {
-      if (!single && q3_browse_draw(end.browse, now_ms))
-        put_text(end, from, q3_status_answer(q3_server_browse_facts(end), packet.word(1)));
+      if (!single && ge::gen3::browse_draw(end.browse, now_ms))
+        put_text(end, from, ge::gen3::status_answer(q3_server_browse_facts(end), packet.word(1)));
     } else if (ge::gen3::same_word(packet.command(), "rcon")) {
       take_rcon(end, from, packet, now_ms);
     }

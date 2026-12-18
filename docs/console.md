@@ -15,8 +15,8 @@ prefix comes the thing in one word, abbreviated when it is long: `r_shadowsize`,
 
 1. **The prefix is the category, and holds only it** (the table below).
 2. **A sub-setting extends its parent's full name with `_`**, so Tab completes a family to its
-   parent and lists the rest: `r_particles` → `r_particles_scale`, `r_drawflat` →
-   `r_drawflat_wall`, `r_viewmodel` → `r_viewmodel_fov`.
+   parent and lists the rest: `r_particles` → `r_particles_scale`, `r_blood` →
+   `r_blood_amount`, `r_viewmodel` → `r_viewmodel_fov`.
 3. **A switch is named for what it turns on** (`cl_predict`, not `cl_nopred`).
 4. **One thing is one setting**: never two settings for the same job.
 5. **A classic game's spelling is that game's synonym** (§ Synonyms): when one of our names that
@@ -271,8 +271,8 @@ A game reads, in order:
 6. The player's START HOOK, the alias `f_start`, when they made one (nothing is said otherwise):
    `alias f_start "cfg_load empezar"` in `autoexec.cfg` loads their own config at every start.
    Every order ends with it, a classic game's too. Its pair, `f_exit`, runs when the program quits,
-   before its own save (`run_exit_hook`): `alias f_exit "cfg_save empezar"`. Both run whatever
-   `tp_triggers` says; that setting gates only what fires inside a match.
+   before its own save (`run_exit_hook`): `alias f_exit "cfg_save empezar"`. Both run with
+   no gate; only a team's events wait for a teammate.
 
 **The default config and named ones.** What a program saves on its own (on quit, when a menu
 closes) goes to `config.cfg`, and a game's own part to `config.<game>.cfg`. A named config is
@@ -476,7 +476,7 @@ start and again when another game is loaded.
 | `set_alias_str <cvar> <alias>` / `set_bind_str <cvar> <key>` | A cvar set to an alias's text or a key's bind. |
 | `hash <text>` | The text's hash, a whole number (letters in either case alike). |
 | `msg_trigger_remove <alias>` | Stops a trigger. |
-| `re_trigger <name> <pattern>` | A game line a regular expression finds runs the alias `<name>` at once; `re_trigger_options`, `_delete`, `_enable`, `_disable`, `_match` and `re_trigger_match_0..9` (`console/re_triggers.hpp`). |
+| `re_trigger <name> <pattern>` | A game line a regular expression finds runs the alias `<name>` at once; `re_trigger_options`, `_delete`, `_enable`, `_disable`, `_match` and the macros `$re_trigger_match_0..9` (`console/re_triggers.hpp`). |
 
 **Clock macros** (`engine/console/clock_macros.hpp`, a game adds them with its clock):
 `$com_date` and `$com_time` by `con_dateformat` (`%Y-%m-%d`) and `con_timeformat` (`%H:%M`),
@@ -619,8 +619,8 @@ the player bound nothing.
 
 `console/chat_ignore.hpp` (`add_chat_ignore`): `ignore <name or number>`, `ignore_id`, `unignore`,
 `unignore_id`, `ignorelist`, `ignore_team`, `unignore_team`, `unignoreall`, `unignoreall_team`, and
-the settings `ignore_mode` (an ignored player's team chat too), `ignore_opponents` (0..2),
-`ignore_spec` (0..2), `ignore_flood` (0..2) with `ignore_flood_duration`, and `ignore_tv`. The game
+the settings `ignore_opponents` (0..2), `ignore_spec` (0..2) and `ignore_tv`; an ignored
+player's team chat still shows. The game
 reads each incoming chat line into a `ChatLine` (who said it and how) and keeps a `ChatRoster` of the
 players; `chat_ignored` says whether the line goes, and `chat_new_level` clears the players' flags
 on a new map. A dropped line reaches nothing: not the console, the chat sound or a trigger.
@@ -756,8 +756,8 @@ Enter submits the line:
 - any other line is a chat message to everyone while `con_chat` is 1 (a multiplayer game sets
   it), a command while it is 0 (single player has nobody to chat to), with 2 a command when
   its first word names a command, alias or cvar (in any case), else a chat message, and with 3
-  a message to the team. A game with its own setting for this (`ConsoleView::game_chat`, in its
-  order: 0 command, 1 everyone, 2 the team; Quake II's `con_auto_chat`) rules over `con_chat`.
+  a message to the team. A game with its own rule for this (`ConsoleView::game_chat`: 0 command,
+  1 everyone, 2 the team; Quake II's 0) rules over `con_chat`.
 
 `clearnotify` lets the notify lines so far go. `remotemode [address [password]]` sends every line
 typed without a slash to the game's `rcon` command (setting `rcon_address` and `rcon_password`
@@ -780,13 +780,9 @@ Its cvars:
 | `con_notify_lines` | 4 | the newest lines shown at the top while it is closed (0: none) |
 | `con_notify_time` | 4 | how long a notify line stays, s |
 | `con_chat` | 0 | a line typed without a `/`: 0 a command, 1 said to everyone, 2 a command when its first word is known, else said, 3 said to the team |
-| `con_clock` | 0 | 1: the local time in the panel's lower right corner |
 | `con_scale` | 0 | the text's size against the console's own (0: 1) |
 | `con_suggest` | 8 | the suggestions listed under the input line (0: none) |
-| `con_bgtop` | 10141c | the panel's colour at its top, `rrggbb` |
-| `con_bgbottom` | 10141c | the panel's colour at its bottom (the same as the top: a flat fill) |
 | `con_bgalpha` | 0.85 | how much of the game the panel hides, 0 to 1 |
-| `con_bgimage` | (none) | a picture drawn over the gradient, a path in the game's files |
 | `con_font` | mono | the charset the console writes in (`docs/charsets.md`: `terminal`, `mono`, ...); empty for the UI font, and a name no charset has draws in the UI font too |
 
 The view (`engine/console/view.hpp`) is a model that holds no pixels. `ui::draw_console`
@@ -861,7 +857,7 @@ programs' own registrations, never kept by hand, so it cannot fall behind the co
    know them; a word the game takes but does not declare still runs, unlisted. The RULES' own
    settings (`deathmatch`, `coop`, `skill`: the game's rules' cvars, made with each map and set
    through the same hook) join a pass through `ManualInfo::more`: Shooter's Edge makes each
-   game's rules with no map (`q1/server/rules_manual.hpp`) and describes them in the game's layer.
+   game's rules with no map (`server/rules_manual.hpp`) and describes them in the game's layer.
    The SCRIPT'S WORDS join every pass too: each game value (a `$` macro: `add_macro`'s `help`),
    each function an expression calls (the expressions' own, `Console::builtin_func_docs`, and
    the game's, `add_game_func`'s `args` and `help`), each marked `team` when it reads the player's

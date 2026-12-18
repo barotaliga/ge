@@ -16,7 +16,7 @@
 #include "shooterbots/features.hpp"
 #include "shooterbots/hop_start_book.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 
 namespace sh = ge::shooter;

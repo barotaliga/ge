@@ -4,7 +4,7 @@
 // ge:keywords gap-tricks gap_tricks
 // ge:skill bots
 // ge:test tests/shooterbots_nav_gaps_test.cpp
-#include "shooters_edge/bots/quake_maps.hpp"
+#include "shooters_edge/q1/bots/q1_maps.hpp"
 
 namespace shooters_edge::bots {
 

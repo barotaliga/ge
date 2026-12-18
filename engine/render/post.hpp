@@ -180,7 +180,7 @@ void set_post_warp(gpu::Device& device, const Post& post, const PostWarp& warp);
 // THE RIPPLE this frame: every point of the picture shifted across by `share` of the screen's
 // width times a sine of its height, and down by `share` of its height times a sine of its width,
 // `waves` waves over the screen, at `phase` (rad); a share of 0 (the start) leaves it still. A
-// game's view under a liquid (Quake II's gl_waterwarp: 0.25 %, five waves, a radian a second).
+// game's view under a liquid (0.25 %, five waves, a radian a second, for instance).
 struct PostRipple {
   double share = 0;
   double waves = 5;

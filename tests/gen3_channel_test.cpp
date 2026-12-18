@@ -1,4 +1,4 @@
-// Quake III Arena's channel (q3/server/q3_channel.hpp): a message through a datagram each way
+// Quake III Arena's channel (gen3/channel.hpp): a message through a datagram each way
 // with the header's bytes held; a long message cut into pieces and joined, the empty end piece of
 // an exact multiple; a lost piece losing its message and nothing after it; stale and duplicate
 // datagrams dropped and the lost counted; damage refused; and the mask undone by the other end.

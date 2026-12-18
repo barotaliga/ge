@@ -1,7 +1,7 @@
 // LAB `se-coop-episode`: can a co-op party play an episode through, start to finish? Our campaign
-// in coop on a chain of maps (games/shooters_edge/bots/coop_episode.hpp): a fighter leads, finding
-// each map's way out by its own entities (way_through.hpp), and the companions keep beside him.
-// With
+// in coop on a chain of maps (games/shooters_edge/q1/bots/q1_coop_episode.hpp): a fighter leads,
+// finding each map's way out by its own entities (way_through.hpp), and the companions keep beside
+// him. With
 // `--game` (the player's own release zip, pack or folder) the maps are the pack's, from `--first`
 // on; without it, the coop hall with an exit behind its button door, twice (the smoke run).
 // The table, a map a row: got out or not and in how long, the monsters and who they fell to, the
@@ -30,9 +30,9 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "progs/file.hpp"
-#include "shooters_edge/bots/coop_episode.hpp"
-#include "shooters_edge/bots/coop_run.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
+#include "shooters_edge/q1/bots/q1_coop_episode.hpp"
+#include "shooters_edge/q1/bots/q1_coop_run.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "vfs/pak.hpp"
 
@@ -289,7 +289,8 @@ const gl::LabSpec kSpec{
     "se-coop-episode",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/bots/coop_episode.hpp, way_through.hpp and companion.hpp: our campaign "
+    "games/shooters_edge/q1/bots/q1_coop_episode.hpp, way_through.hpp and companion.hpp: our "
+    "campaign "
     "in coop over a chain of maps",
     "bots",
     "Does a co-op party get through an episode, map after map, the companions beside the one who "

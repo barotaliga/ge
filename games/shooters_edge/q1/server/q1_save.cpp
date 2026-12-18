@@ -19,6 +19,7 @@
 #include "shooter/area.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/q1/server/campaign_save.hpp"
+#include "shooters_edge/q1/server/qc_world.hpp"
 #include "shooters_edge/sim/qc_program.hpp"
 
 namespace shooters_edge::server {

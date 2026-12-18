@@ -60,10 +60,10 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "progs/file.hpp"
-#include "shooters_edge/bots/coop_episode.hpp"
-#include "shooters_edge/bots/coop_run.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/livemap/route.hpp"
+#include "shooters_edge/q1/bots/q1_coop_episode.hpp"
+#include "shooters_edge/q1/bots/q1_coop_run.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "vfs/pak.hpp"
 
@@ -663,7 +663,8 @@ const gl::LabSpec kSpec{
     "se-q1-campaign",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/bots/coop_episode.hpp and way_through.hpp (`complete`): Quake's campaign "
+    "games/shooters_edge/q1/bots/q1_coop_episode.hpp and way_through.hpp (`complete`): Quake's "
+    "campaign "
     "at 100% by a bot alone",
     "bots",
     "Can a bot clear every map of Quake's campaign, every monster killed and every secret found, "

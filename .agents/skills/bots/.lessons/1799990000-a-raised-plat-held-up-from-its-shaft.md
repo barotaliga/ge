@@ -1,7 +1,7 @@
 ---
 title: A Quake plat stays raised while a bot stands in its shaft
 date: 2026-11-29
-scope: kits/shooterbots/pilot.cpp, kits/shooterbots/pilot_movers.cpp, games/shooters_edge/bots/coop_episode.cpp
+scope: kits/shooterbots/pilot.cpp, kits/shooterbots/pilot_movers.cpp, games/shooters_edge/q1/bots/q1_coop_episode.cpp
 concepts: [under-plat, ride-out-from-under, raised-plat, named-plat, plat-field]
 ---
 

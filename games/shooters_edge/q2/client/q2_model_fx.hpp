@@ -36,7 +36,6 @@
 // ge:keywords q2 temp-entity model-effect explosion-model r_explode smoke-puff flash-model
 // ge:keywords blaster-flare bfg-explosion s_bfg2 cable segment parasite medic grapple
 // ge:keywords q2_model_fx q2_model_fx_of q2_model_fx_pose explosion-skins
-// ge:keywords cl_smooth_explosions cl_disable_explosions cl_dlight_hacks
 // ge:skill shooter render
 // ge:test tests/shooters_edge_q2_model_fx_test.cpp
 #pragma once
@@ -44,8 +43,6 @@
 #include <cmath>
 #include <cstdint>
 #include <string_view>
-
-#include "shooters_edge/classic/app/q2_fx_switches.hpp"
 
 namespace shooters_edge::client {
 
@@ -142,7 +139,7 @@ inline Q2FxPose q2_model_fx_pose(const Q2ModelFx& m, double now_s, bool smooth) 
 // normal; the blaster's flare is turned to it), born at `t`, into `out` (up to two); `pick` any
 // number (the ball's start and its yaw). Returns how many.
 inline int q2_model_fx_of(int code, uint32_t pick, const float at[3], const float way[3], double t,
-                          const ge::classic::Q2FxSwitches& q, Q2ModelFx out[2]) {
+                          Q2ModelFx out[2]) {
   const auto at_point = [&](Q2ModelFx& m) {
     for (int k = 0; k < 3; ++k) m.at[k] = at[k];
     m.born_s = t;
@@ -244,11 +241,8 @@ inline int q2_model_fx_of(int code, uint32_t pick, const float at[3], const floa
       m.base = grenade ? 30 : (pick & 1) != 0 ? 15 : 0;
       m.angles[1] = static_cast<float>((pick >> 1) % 360);
       m.full_bright = true;
-      // The player's say reaches the rocket's and the grenade's, never explosion1's or 2's.
-      const bool own = code != 5 && code != 6 && code != 28;
-      const uint8_t kind = grenade ? ge::classic::kQ2Grenade : ge::classic::kQ2Rocket;
-      m.drawn = !own || (q.no_explosions & kind) == 0;
-      m.light = own && (q.light_hacks & 2) != 0 ? 200.0f : 350.0f;
+      m.drawn = true;
+      m.light = 350.0f;
       m.rgb[0] = 1;
       m.rgb[1] = m.rgb[2] = 0.5f;
       return 1;

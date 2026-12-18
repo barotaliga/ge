@@ -16,7 +16,7 @@
 
 #include "check.hpp"
 #include "progs/vm.hpp"
-#include "shooters_edge/bots/coop_run.hpp"
+#include "shooters_edge/q1/bots/q1_coop_run.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"

@@ -55,7 +55,7 @@
 #include "shooterbots/nav.hpp"
 #include "shooterbots/team.hpp"
 #include "shooterbots/where.hpp"
-#include "shooters_edge/bots/arsenals.hpp"
+#include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"

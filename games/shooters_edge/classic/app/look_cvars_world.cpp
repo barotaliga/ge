@@ -1,12 +1,11 @@
 // The classic look's settings of the world and the players (look.hpp, add_cvars's second half):
-// flats, liquids, flames and particles, the damage tints, the players' skins and colours, fog,
+// liquids, flames and particles, the damage tints, the players' skins and colours, fog,
 // the air, and what each setting's help names next.
 //
 // ge:summary The classic look's world and player settings: liquids, tints, skins, colours, fog, the
 // ge:summary air
 // ge:keywords look r_farland r_farland_warm far-land r_bubbles_share bubbles r_water_specks
 // ge:keywords v_damagecshift_frac damage-frame r_skyfog fog-command map-fog r_wateralpha
-// ge:keywords r_slimealpha r_lavaalpha r_telealpha
 // ge:keywords noskins baseskin allskins player-skins teamskin enemyskin teamcolor enemycolor
 // ge:keywords r_muzzleflash muzzle-flash r_drawflame r_powershells r_itempulse power-shells
 // ge:skill classic shooter render
@@ -44,16 +43,6 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
                   "map in its own grey light, and none fetched",
         .related = "r_modulate"},
        &picture.load_lit);
-  bind(cv,
-       {.name = "r_drawflat",
-        .flags = gc::kArchive,
-        .help = "Walls and floors drawn in one colour each instead of their textures.",
-        .kind = gc::CvarKind::integer,
-        .min = 0,
-        .max = 3,
-        .values = "0: textured (the default); 1: walls and floors flat; 2: the walls alone; "
-                  "3: the floors alone"},
-       &picture.draw_flat);
   bind(cv,
        {.name = "r_muzzleflash",
         .flags = gc::kArchive,
@@ -95,30 +84,13 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
                   "original 3D-card renderer drew it",
         .related = "vid_classic r_texturemode"},
        &picture.vid_ref);
-  const struct {
-    const char* name;
-    const char* help;
-    std::string* value;
-  } flats[] = {
-      {"r_drawflat_wall", "The walls' colour when r_drawflat is on.", &picture.wall_colour},
-      {"r_drawflat_floor", "The floors' colour when r_drawflat is on.", &picture.floor_colour},
-      {"r_fastsky_color", "The sky's colour when r_fastsky is on.", &picture.sky_colour},
-  };
-  for (const auto& f : flats)
-    bind(cv,
-         {.name = f.name,
-          .flags = gc::kArchive,
-          .help = f.help,
-          .kind = gc::CvarKind::text,
-          .values = "TEXT: red, green and blue, each 0 to 255 (one number: a grey)"},
-         f.value);
   bind(cv,
        {.name = "r_dynamic",
         .flags = gc::kArchive,
         .help = "Whether flashes, rockets and explosions light the walls and the models.",
         .kind = gc::CvarKind::boolean,
         .values = "1: they do (the default); 0: none do",
-        .related = "r_rocketlight r_explosionlight"},
+        .related = "r_explosions r_trails"},
        &picture.dynamic);
   struct Kind {
     const char* name;
@@ -127,13 +99,7 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
     bool* value;
   };
   for (const Kind& k :
-       {Kind{"r_rocketlight", "Whether a rocket lights the walls as it flies.",
-             "1: it does (the default); 0: it does not", &picture.rocket_light},
-        Kind{"r_explosionlight", "Whether an explosion lights the walls round it.",
-             "1: it does (the default); 0: it does not", &picture.explosion_light},
-        Kind{"r_powerupglow", "Whether a player with a power glows.",
-             "1: they do (the default); 0: they do not", &picture.power_glow},
-        Kind{"r_waterwarp", "Whether the picture wobbles while you are under water.",
+       {Kind{"r_waterwarp", "Whether the picture wobbles while you are under water.",
              "1: it does (the default); 0: it holds still", &picture.water_warp},
         Kind{"r_drawentities", "Whether players, monsters and items are drawn.",
              "1: they are (the default); 0: only the map is", &picture.draw_entities},
@@ -173,7 +139,7 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
         .max = 1,
         .values = "0: lit as the floor under them (the default); 0..1: lifted that far toward "
                   "full light; 1: fully lit, unshaded",
-        .related = "r_powerupglow"},
+        .related = "r_powershells"},
        &picture.fullbright_skins);
   const struct {
     const char* name;
@@ -277,23 +243,6 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
                   "can keep water solid, and a map not made to be seen through shows less)",
         .related = "r_waterwarp"},
        &picture.water_alpha);
-  const struct {
-    const char* name;
-    const char* help;
-    std::string* value;
-  } kinds[] = {
-      {"r_slimealpha", "How solid slime looks.", &picture.slime_alpha},
-      {"r_lavaalpha", "How solid lava looks.", &picture.lava_alpha},
-      {"r_telealpha", "How solid a teleporter's face looks.", &picture.tele_alpha},
-  };
-  for (const auto& k : kinds)
-    bind(cv,
-         {.name = k.name,
-          .flags = gc::kArchive,
-          .help = k.help,
-          .kind = gc::CvarKind::text,
-          .values = "\"\": as r_wateralpha (the default); 0..1: 1 solid, 0 not drawn"},
-         k.value);
   bind(cv,
        {.name = "noskins",
         .flags = gc::kArchive,
@@ -408,9 +357,6 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
       {"cl_deadbodyfilter", "cl_gibfilter"},
       {"enemycolor", "teamcolor enemyskin"},
       {"r_drawflame", "r_flames"},
-      {"r_explosionlight", "r_dynamic r_explosions"},
-      {"r_powerupglow", "r_powershells"},
-      {"r_rocketlight", "r_dynamic r_trails"},
       {"teamcolor", "enemycolor teamskin"},
       {"v_pentcshift", "v_quadcshift v_ringcshift v_suitcshift"},
       {"v_quadcshift", "v_pentcshift v_ringcshift v_suitcshift"},
@@ -420,7 +366,7 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
       {"r_itempulse", "r_respawns"},
       {"r_waterwarp", "r_wateralpha"},
       {"r_drawvweps", "cl_novweps"},
-      {"r_powershells", "r_powerupglow"},
+      {"r_powershells", "r_fullbrightskins"},
       {"v_contentblend", "v_quadcshift v_suitcshift"},
   };
   for (const auto& [word, related] : kRelated) con.set_related(word, related);

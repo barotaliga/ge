@@ -66,7 +66,7 @@ void add_screenshot_cvars(console::Cvars& cvars, ScreenshotSettings& s) {
        .values =
            "png: lossless, the largest; jpg: smaller, a little lost (the default); avif: the "
            "smallest, jpg without the encoders; heic: the platform's encoder, avif without it",
-       .related = "screenshot scr_quality scr_compression"},
+       .related = "screenshot scr_quality"},
       &s.format);
   cvars.bind({.name = "scr_quality",
               .fallback = "90",
@@ -76,19 +76,8 @@ void add_screenshot_cvars(console::Cvars& cvars, ScreenshotSettings& s) {
               .min = 1,
               .max = 100,
               .values = "1..100: 1 the smallest to 100 the best (90 the default)",
-              .related = "scr_format scr_chroma"},
+              .related = "scr_format"},
              &s.quality);
-  cvars.bind({.name = "scr_chroma",
-              .fallback = "444",
-              .flags = console::kArchive,
-              .help = "A jpg screenshot's colour detail, avif and heic always halving it.",
-              .kind = console::CvarKind::integer,
-              .min = 420,
-              .max = 444,
-              .values = "420: halved each way, about a quarter smaller; 444: full, sharp coloured "
-                        "text (the default)",
-              .related = "scr_quality scr_format"},
-             &s.chroma);
   cvars.bind({.name = "scr_folder",
               .fallback = "",
               .flags = console::kArchive,
@@ -109,17 +98,6 @@ void add_screenshot_cvars(console::Cvars& cvars, ScreenshotSettings& s) {
                         "...)",
               .related = "scr_folder"},
              &s.name_template);
-  cvars.bind({.name = "scr_compression",
-              .fallback = "6",
-              .flags = console::kArchive,
-              .help = "How hard a png screenshot is packed.",
-              .kind = console::CvarKind::integer,
-              .min = 0,
-              .max = 9,
-              .values = "0: stored, the largest and the fastest to write; 1..9: packed (6 the "
-                        "default)",
-              .related = "scr_format"},
-             &s.compression);
 }
 
 void add_screenshot_command(console::Console& console, Screenshots& writer,
@@ -198,7 +176,7 @@ void add_screenshot_format_commands(console::Console& console, Screenshots& writ
   // What a player reads next after each of these (the Related line in their help).
   constexpr std::pair<const char*, const char*> kRelated[] = {
       {"screenshotjpg", "screenshot scr_quality"},
-      {"screenshotpng", "screenshot scr_compression"},
+      {"screenshotpng", "screenshot"},
       {"screenshottga", "screenshot"}};
   for (const auto& [word, related] : kRelated) console.set_related(word, related);
 }
@@ -212,8 +190,6 @@ StillOptions still_options(const ScreenshotSettings& s, std::string& note) {
     o.format = StillFormat::kJpg;
   }
   o.quality = s.quality;
-  o.subsample = s.chroma != 444;
-  o.stored = s.compression <= 0;
   return o;
 }
 
