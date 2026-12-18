@@ -345,7 +345,8 @@ void send_user_info(Listen& l, const ge::console::Console& con, UserInfo& info) 
     const ge::console::Cvar* c = con.cvars().find(cvar);
     return c != nullptr && c->on();
   };
-  const std::string stride = std::to_string((on("v_stride") ? 1 : 0) | (on("v_stride_gun") ? 2 : 0));
+  const std::string stride =
+      std::to_string((on("v_stride") ? 1 : 0) | (on("v_stride_gun") ? 2 : 0));
   if (l.server == info.sent_to && name == info.name && info.top == info.sent_top &&
       info.bottom == info.sent_bottom && info.skin == info.sent_skin &&
       info.model == info.sent_model && fov == info.sent_fov && stride == info.sent_stride)

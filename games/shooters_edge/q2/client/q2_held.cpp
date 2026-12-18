@@ -74,8 +74,8 @@ view::HandFrame step_q2_held(const server::Q2Server& sq, const PlayerState& p, c
   // v_stride_gun: the rules left their stride's sway out (PlayerState::own_walk), the stride's
   // added in its place.
   if ((p.own_walk & 2) != 0) {
-    const std::array<float, 3> a = stride_gun_angles(v.stride, v.stride_clock, p.velocity, p.dead,
-                                                     t, v.motion);
+    const std::array<float, 3> a =
+        stride_gun_angles(v.stride, v.stride_clock, p.velocity, p.dead, t, v.motion);
     sway_angles = sway_angles + ge::shooter::Vec3f{a[0], a[1], a[2]};
   }
   q2_gun_sway(sway_angles, sway_offset, p.v_angle, in);
