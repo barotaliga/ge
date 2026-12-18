@@ -574,13 +574,17 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   }
   q.snapshot_age_ms = q.snapshots_seen > 0 ? now_ms - q.snapshot_ms : -1;
   const int32_t gap = end.stage == Q3ClientStage::active ? kQ3MoveGapMs : kLoadingMoveMs;
-  if (end.stage >= Q3ClientStage::primed && !r.standing && now_ms - q.move_ms >= gap) {
+  // While the window fetches the level's map itself it makes no move, so the server holds the
+  // player out of the level; it hears from the window all the same.
+  const bool fetching_map = q.repo.state == ge::shooter::MapRepoState::running;
+  if (end.stage >= Q3ClientStage::primed && !r.standing && !fetching_map &&
+      now_ms - q.move_ms >= gap) {
     q.move_ms = now_ms;
     const Q3Command move = hands_move(r, q, now_ms);
     q.move_time = move.server_time;
     q3_client_move(end, move, now_ms);
     r.taps = 0;
-  } else if (r.standing) {
+  } else if (r.standing || fetching_map) {
     q3_client_idle(end, now_ms);
   }
   q3_join_flush(*q.join, r.now_us);
@@ -598,6 +602,43 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   std::string refused, dropped;
   bool gone = false;
   bool banner = false;  // the game broke the link off itself: told between rows of stars
+  // Packs the level needs and the window lacks: fetched before anything of it is read.
+  const auto ask_packs = [&](const std::string& system) {
+    if (!r.keep_pack || r.packs_from == nullptr) return;
+    q.fetching = q3_packs_missing(system, q3_window_packs(r, system, q.loading));
+    for (const std::string& name : q.fetching)
+      if (std::find(q.fetched.begin(), q.fetched.end(), name) != q.fetched.end()) {
+        dropped = "The server's " + name + " is not the one it sent";
+        banner = true;
+        gone = true;
+      }
+    // One the server would not send is not asked for twice.
+    std::erase_if(q.fetching, [&](const std::string& name) {
+      return std::find(q.unsent.begin(), q.unsent.end(), name) != q.unsent.end();
+    });
+    // cl_allowdownload 0 (the game's default) fetches nothing: the level is played out of
+    // the window's own packs when it is in them, and the join ends in words when not.
+    if (!q.fetching.empty() && !gone && r.setting && r.setting("cl_allowdownload") == "0") {
+      const std::string level = "maps/" + q.loading + ".bsp";
+      if (ge::vfs::find(*r.packs_from, level) == nullptr) {
+        dropped = "The server plays " + q.loading + " out of " + q.fetching.front() +
+                  ", which this game does not have. Set cl_allowdownload to 1 to fetch it.";
+        banner = true;
+        gone = true;
+      } else {
+        std::string lacked;
+        for (const std::string& name : q.fetching) lacked += (lacked.empty() ? "" : ", ") + name;
+        said.push_back("The server reads packs this game does not have: " + lacked +
+                       ". The match may differ from the server's.");
+        said.push_back("Set cl_allowdownload to 1 to fetch them, or get them elsewhere.");
+      }
+      q.fetching.clear();
+    }
+    if (!q.fetching.empty() && !gone) {
+      q3_client_fetch(end, q.fetching.front());
+      said.push_back("Fetching " + q.fetching.front() + " from the server");
+    }
+  };
   for (Q3ClientEvent& e : end.events) {
     if (e.kind == Q3ClientEvent::Kind::refused) refused = e.text;
     if (e.kind == Q3ClientEvent::Kind::printed) {
@@ -650,43 +691,9 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
           std::atoi(q3_info_value(strings[size_t(kQ3CsServerInfo)], "g_gametype").c_str());
       q.move_time = 0;
       q.in_level = false;
-      // Packs the level needs and the window lacks: fetched before anything of it is read.
-      if (r.keep_pack && r.packs_from != nullptr) {
-        q.fetching = q3_packs_missing(system, q3_window_packs(r, system, q.loading));
-        for (const std::string& name : q.fetching)
-          if (std::find(q.fetched.begin(), q.fetched.end(), name) != q.fetched.end()) {
-            dropped = "The server's " + name + " is not the one it sent";
-            banner = true;
-            gone = true;
-          }
-        // One the server would not send is not asked for twice.
-        std::erase_if(q.fetching, [&](const std::string& name) {
-          return std::find(q.unsent.begin(), q.unsent.end(), name) != q.unsent.end();
-        });
-        // cl_allowdownload 0 (the game's default) fetches nothing: the level is played out of
-        // the window's own packs when it is in them, and the join ends in words when not.
-        if (!q.fetching.empty() && !gone && r.setting && r.setting("cl_allowdownload") == "0") {
-          const std::string level = "maps/" + q.loading + ".bsp";
-          if (ge::vfs::find(*r.packs_from, level) == nullptr) {
-            dropped = "The server plays " + q.loading + " out of " + q.fetching.front() +
-                      ", which this game does not have. Set cl_allowdownload to 1 to fetch it.";
-            banner = true;
-            gone = true;
-          } else {
-            std::string lacked;
-            for (const std::string& name : q.fetching)
-              lacked += (lacked.empty() ? "" : ", ") + name;
-            said.push_back("The server reads packs this game does not have: " + lacked +
-                           ". The match may differ from the server's.");
-            said.push_back("Set cl_allowdownload to 1 to fetch them, or get them elsewhere.");
-          }
-          q.fetching.clear();
-        }
-        if (!q.fetching.empty() && !gone) {
-          q3_client_fetch(end, q.fetching.front());
-          said.push_back("Fetching " + q.fetching.front() + " from the server");
-        }
-      }
+      // The map from the server's map repositories first, when it names them and the window
+      // lacks it; the packs are asked for once that is over (below).
+      if (!q3_repo_start(r, q, system, said)) ask_packs(system);
     }
     if (e.kind == Q3ClientEvent::Kind::unfetched && !q.fetching.empty()) {
       // A pack the server keeps to itself ends the join only when the level is in none of the
@@ -740,6 +747,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     }
   }
   end.events.clear();
+  if (q.repo.state == ge::shooter::MapRepoState::running && q3_repo_step(r, q, said) && !gone)
+    ask_packs(end.stream.game.strings[size_t(kQ3CsSystemInfo)]);
   tell_fetch(r, q);
   if (gone && end.stage != Q3ClientStage::idle) {
     q3_client_disconnect(end, now_ms);
@@ -791,7 +800,8 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   st.effects.clear();
   st.started.clear();
   st.stopped.clear();
-  if (!q.fetching.empty()) {  // the level waits for its packs: nothing of it is read yet
+  // The level waits for its map or its packs: nothing of it is read yet.
+  if (!q.fetching.empty() || q.repo.state == ge::shooter::MapRepoState::running) {
     end.recording.bytes.clear();
     end.recording.state_at = -1;
     return RemoteStep::waiting;

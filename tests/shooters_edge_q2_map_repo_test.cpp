@@ -1,8 +1,8 @@
 // A QUAKE II SERVER WITH A MAP REPOSITORY (sv_map_repo), the repository a file server on loopback:
-// a change to a map the server lacks waits on the fetch, the map kept in the game folder and the
-// players told; our client, told the repositories in the stuffed `maprepo` line, fetches the map
-// from there itself and keeps it as one file; a map no repository holds leaves the server where it
-// is. A machine with no loopback socket (a sandbox) skips.
+// a change to a map the server lacks (a vote takes one) waits on the fetch, the map kept in the
+// game folder and the players told; our client, told the repositories in the stuffed `maprepo`
+// line, fetches the map from there itself and keeps it as one file; a map no repository holds
+// leaves the server where it is. A machine with no loopback socket (a sandbox) skips.
 //
 // ge:summary Test: a Quake II server and client fetch a map they lack from a map repository
 // ge:keywords test sv_map_repo cl_map_repo map-repository maprepo q2-server changelevel loopback
@@ -147,8 +147,9 @@ TEST(a_q2_server_and_its_client_fetch_a_map_they_lack_from_the_repository) {
   CHECK(printed(client, "The server lacks nowhere: fetching it from a map repository."));
   CHECK_MSG(gs::server_map(s) == "hall", gs::server_map(s));
 
-  // The map the repository holds: fetched by the server, then by the client itself.
-  CHECK(g.console(s.state, "map far"));
+  // The map the repository holds, voted for: taken though the server lacks it, fetched by the
+  // server, then by the client itself.
+  cn::q2_client_command(client, "vote map far");
   CHECK(frames(40000, [&] {
     return gs::server_map(s) == "far" && client.stage == cn::ClientStage::active &&
            client.downloaded.count("maps/far.bsp") == 1;

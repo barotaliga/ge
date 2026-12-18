@@ -5,7 +5,7 @@
 // ge:summary Quake III Arena's dedicated server: map changes, the rotation and the server's own
 // ge:summary commands
 // ge:keywords q3 dedicated map-change nextmap maprotation devmap spmap clientkick kick say path
-// ge:keywords fdir whereis
+// ge:keywords fdir whereis sv_map_repo map-repository sv_maprepo repo_waits
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_dedicated_test.cpp
 #include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
@@ -118,6 +118,7 @@ void tell_packs(Game& g, const std::string& map) {
         "vm/ui.qvm), so clients' files are not checked. Set sv_pure 0 to say so yourself.");
   }
   tell_map_pack(g, list, map);
+  list.map_repo = g.repo_told;
   if (!g.serve.host.end.pack_bytes) {
     Game* game = &g;
     g.serve.host.end.pack_bytes = [game](std::string_view name) -> std::span<const uint8_t> {
@@ -146,6 +147,41 @@ bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
   g.maps_served++;
   if (started) g.said.push_back("Serving the map " + g.level->name + ".");
   return started;
+}
+
+// THE MAP REPOSITORIES (net/map_repo_host.hpp). One step of the fetch of `name`: false when the
+// change may go on now (the server holds the map, or it has just come); true while it waits, and
+// when no repository gave it, which is said and lets the change go.
+bool repo_holds_now(Game& g, const std::string& name) {
+  const auto say = [&g](const std::string& line) {
+    g.said.push_back(line);
+    q3_server_command(g.serve.host.end, -1, "print \"" + line + "\n\"");
+  };
+  std::string failed;
+  if (!repo_holds(g.repo, g.files, name, g.now_s, say, failed)) return false;
+  if (!failed.empty() || g.repo.map.empty()) g.repo_then = nullptr;  // over: the level stays
+  return true;
+}
+
+bool repo_waits(Game& g, const std::string& name, std::function<void(Game&)> then) {
+  if (g.repo.repos.empty() || name.empty() || name.find_first_of("/\\.") != std::string::npos)
+    return false;
+  if (!g.repo.map.empty() && g.repo.map != name) {  // another map asked: that fetch let go
+    ge::shooter::map_repo_cancel(g.repo.fetch);
+    g.repo.fetch = {};
+    g.repo.map.clear();
+  }
+  g.repo_then = std::move(then);
+  if (repo_holds_now(g, name)) return true;
+  g.repo_then = nullptr;
+  return false;
+}
+
+// Each pass: the fetch a change waits on moved on, the change run once its map is in.
+void repo_step(Game& g) {
+  if (!g.repo_then || g.repo.map.empty()) return;
+  if (repo_holds_now(g, std::string(g.repo.map))) return;  // a copy: the fetch clears it
+  std::exchange(g.repo_then, nullptr)(g);
 }
 
 bool change_map(Game& g, const std::string& name) {
@@ -185,6 +221,10 @@ void next_map(Game& g) {
   if (!g.rotation.empty()) {
     const std::string name = g.rotation[g.rotation_at % g.rotation.size()];
     g.rotation_at++;
+    const auto change = [name](Game& in) {
+      if (!change_map(in, name)) same_map(in);
+    };
+    if (repo_waits(g, name, change)) return;  // the change waits on its map
     if (change_map(g, name)) return;
   } else {
     const uint64_t before = g.maps_served;
@@ -195,7 +235,7 @@ void next_map(Game& g) {
         [&g](std::string_view one) { run_own(g, one); });
     g.closing = false;
     if (!ended) g.said.push_back("nextmap runs itself without end. The rest of it was dropped.");
-    if (g.maps_served != before) return;
+    if (g.maps_served != before || g.repo_then) return;  // changed, or waits on its map
   }
   same_map(g);
 }
@@ -242,6 +282,9 @@ bool run_own(Game& g, std::string_view line) {
       return true;
     }
     if (g.closing && q3_same_word(words[1], g.level->name)) return true;  // the same: no reload
+    // A map the server lacks: fetched from its map repositories first, the line run again then.
+    if (repo_waits(g, words[1], [again = std::string(line)](Game& in) { run_own(in, again); }))
+      return true;
     // Settings after the map's name, each with its value, are the match's and are set before it
     // starts: a launcher's one line, read whole however the lines before it reach the rules.
     for (size_t i = 2; i + 1 < words.size(); i += 2)

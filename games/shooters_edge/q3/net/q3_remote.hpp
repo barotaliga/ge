@@ -58,6 +58,7 @@
 #include <string_view>
 #include <vector>
 
+#include "shooter/map_repo.hpp"
 #include "shooters_edge/net/joined_end.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q3/defs/q3_hand.hpp"
@@ -116,6 +117,10 @@ struct Q3Remote {
   std::vector<std::string> fetching, fetched;
   // Packs the server would not send, played without: never asked for again on this server.
   std::vector<std::string> unsent;
+  // The level's map fetched from the server's map repositories (q3_repo_start), and the game
+  // folder the server names (its `fs_game`), which what came is kept under.
+  ge::shooter::MapRepoFetch repo;
+  std::string repo_game;
   // The file coming down the connection as the connecting screen times it: its name and the
   // join's clock when it was first seen coming.
   std::string fetch_seen;
@@ -210,5 +215,15 @@ std::vector<Q3Pack> q3_window_packs(const Remote& r, std::string_view system_inf
 // any other as it was asked for.
 std::string q3_kept_pack_name(std::string_view system_info, std::string_view map,
                               const std::string& fetched);
+
+// A LEVEL WHOSE MAP THE WINDOW LACKS on a server that names its map repositories (the system info's
+// `sv_mapRepo`, genres/shooter/map_repo.hpp): the window fetches the map from them itself
+// (`cl_map_repo`, on unless 0) before it asks the server for any pack, so the server's link is
+// spared the map. True when the fetch started.
+bool q3_repo_start(Remote& r, Q3Remote& q, std::string_view system_info,
+                   std::vector<std::string>& said);
+// One step of that fetch; true once it is over, what came kept in the game folder
+// (`Remote::keep_file`), or none and why said: the server's packs are asked for then.
+bool q3_repo_step(Remote& r, Q3Remote& q, std::vector<std::string>& said);
 
 }  // namespace shooters_edge::net

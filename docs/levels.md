@@ -901,8 +901,8 @@ for a map the server has.
 **The map list** (`genres/shooter/map_repo_index.hpp`). A repository may list the maps it offers in
 `<game>/maps/index.txt`: one map a line, its name first, anything after it on the line passed
 over, `#` a note. The server asks each repository's index once it runs and adds the maps it lacks
-to its map list (`$com_maplist`, Quake II's `listmaps`), so a player sees what may be asked
-before anything is fetched. A repository without an index adds nothing.
+to its map list (`$com_maplist`, Quake II's `listmaps`, Quake III Arena's map list), so a player
+sees what may be asked before anything is fetched. A repository without an index adds nothing.
 
 **What the server keeps** (`sv_map_repo_keep`, in megabytes; 0, the default, no limit). Every file
 a repository gave is listed in the game folder's `maps/map-repo-kept.txt` with the time it was
@@ -912,7 +912,9 @@ own maps are never listed, so never removed.
 
 **To the players.** QuakeWorld's server info names the game folder and the repositories
 (`*maprepo`); Quake II's server tells a client that agreed map packs (`*ge_ext` bit 32768) in the
-stuffed line `maprepo <game> <repositories>` before `precache`. Our
+stuffed line `maprepo <game> <repositories>` before `precache`; Quake III Arena's system info names
+them (`sv_mapRepo`), a key the original client sets as a setting and otherwise passes over. A Quake
+III Arena player waiting on a change hears it in the game's own prints. Our
 client, joining a map it lacks, asks the repositories itself before it asks the server anything
 (`cl_map_repo`, on by default), keeps the one file and holds its files as fetched; with nothing
 come it falls back to the server's pack and then its files one by one, as any client that knows

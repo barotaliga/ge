@@ -50,6 +50,10 @@ struct Q3PackList {
   // The level's map played out of its MAP PACK (engine/vfs/map_pack.hpp): the pack's own path in
   // the game ("maps/q3ctfx.pk3"), told in the system info as `sv_mapPack`; "" none.
   std::string map_pack;
+  // The server's MAP REPOSITORIES (genres/shooter/map_repo.hpp `map_repo_told`: the folder, then
+  // each repository), told in the system info as `sv_mapRepo`, so our client fetches a map it
+  // lacks from there itself; "" none.
+  std::string map_repo;
 };
 
 // A MAP PACK (`maps/<name>.pk3` beside where the map would be, M76) a server plays its level out

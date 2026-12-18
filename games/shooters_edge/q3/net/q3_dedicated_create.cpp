@@ -54,6 +54,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   if (!refused.empty())
     g->said.push_back("The mod folder's name may hold letters, digits, _ and - only.");
   if (!gc::content::open_game_dir(c.root, mod, g->files, error, *g->content)) return nullptr;
+  // The folder files are kept in (a map a repository gave): the mod's, else the base game's.
+  if (mod.empty()) g->files.folder = c.root + "/" + std::string(g->content->base_dir);
   g->mod = mod;
   // The rules' settings, bound to the match the port will serve.
   g->serve.game = std::make_unique<sv::Q3Game>();
@@ -382,6 +384,9 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     if (stop > at) g->rotation.push_back(c.maprotation.substr(at, stop - at));
     at = stop + 1;
   }
+  MapRepoSettings repo;
+  if (!read_map_repo_settings(c, repo, error)) return nullptr;
+  g->repo_told = open_map_repo(g->repo, repo, g->files);
   g->first_map = c.map.empty() ? std::string(kFirstMap) : c.map;
   std::string why;
   g->level = read_map(*g, g->first_map, why);

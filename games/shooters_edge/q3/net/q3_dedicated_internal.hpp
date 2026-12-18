@@ -38,6 +38,7 @@
 #include "shooters_edge/classic/content/fs_words.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/hot_append.hpp"
+#include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
@@ -141,6 +142,14 @@ struct Game {
   bool own_bots = false;
   Q3PovRecorder pov;              // sv_demo_pov: every player's own recording (q3_pov_record.hpp)
   std::vector<std::string> read;  // the files the rules read since the level began (its packs)
+  // THE MAP REPOSITORIES (sv_map_repo, net/map_repo_host.hpp): a map asked for that the server
+  // lacks is fetched first, the match going on; `repo_then` runs the change again once it is in.
+  // `repo_told` is what clients are told (the system info's `sv_mapRepo`); `now_s` the last pass's.
+  ge::shooter::MapRepoHost repo;
+  ge::shooter::MapRepoIndex repo_index;
+  std::string repo_told;
+  std::function<void(Game&)> repo_then;
+  double now_s = 0;
 };
 
 // The game's files as the rules and their bots read them, each name read kept for the level's
@@ -166,6 +175,9 @@ void say_lines(Game& g, std::string_view text);
 std::unique_ptr<Q3ServeLevel> read_map(const Game& g, const std::string& name, std::string& why);
 void tell_packs(Game& g, const std::string& map);
 bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh);
+bool repo_waits(Game& g, const std::string& name, std::function<void(Game&)> then);
+void repo_step(Game& g);
+std::span<const gs::GameRule> all_rules();
 std::string text_of(const Game& g, std::string_view name);
 void next_map(Game& g);
 void empty_server(Game& g, const std::string& told);
