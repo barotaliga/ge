@@ -10,6 +10,7 @@
 #include <algorithm>
 
 #include "core/num.hpp"
+#include "shooter/body_boxes.hpp"
 #include "shooter/framemove.hpp"
 #include "shooter/physics.hpp"
 
@@ -181,10 +182,17 @@ void run_piece(Server& sv, int slot, const MoveCmd& in) {
     run_think(sv, e, dt);
   }
 
-  // The move, from the fields.
+  // The move, from the fields. The rules' box sits about the move's own (the body's, when a body
+  // is set) and the move's origin follows it; a crouch is a lower top on the same floor.
   Edict& ed = ent(sv, e);
-  const Vec3f offset = ed.mins - kPlayerMins;
+  const BodyBoxes* body = sv.set.move.body;
+  const Vec3f own_mins =
+      body != nullptr ? Vec3f{-body->half, -body->half, body->bottom} : kPlayerMins;
+  const Vec3f offset = ed.mins - own_mins;
   MoveState ms;
+  const bool was_ducked =
+      body != nullptr && body->crouches && ed.health > 0 && ed.maxs.z < body->stand_top - 0.5f;
+  ms.ducked = was_ducked;
   ms.origin = ed.origin + offset;
   ms.velocity = ed.velocity;
   ms.angles = ed.v_angle;
@@ -242,6 +250,12 @@ void run_piece(Server& sv, int slot, const MoveCmd& in) {
   ed.velocity = ms.velocity;
   if (!ed.fixangle) ed.v_angle = ms.angles;
   c.last_cmd_time = sv.time;
+  // A crouch taken or left: the rules' box gets the body's top, the eye its drop.
+  if (body != nullptr && body->crouches && ed.health > 0 && ms.ducked != was_ducked) {
+    ed.view_ofs.z += ms.ducked ? -body->crouch_eye_drop : body->crouch_eye_drop;
+    ed.maxs.z = body->top(false, ms.ducked);
+    ed.size = ed.maxs - ed.mins;
+  }
 
   if (ed.solid == kSolidNot) return;
   link_edict(sv, e, true);

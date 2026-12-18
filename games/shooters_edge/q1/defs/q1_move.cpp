@@ -11,6 +11,7 @@
 // ge:test tests/classic_q1_move_test.cpp
 #include "shooters_edge/q1/defs/q1_move.hpp"
 
+#include "shooter/body_boxes.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/ladder.hpp"
 #include "shooter/slide.hpp"
@@ -32,22 +33,72 @@ constexpr float kLandingSpeed = 300;
 
 bool flying(const MoveState& s) { return s.type == MoveType::fly; }
 
+constexpr float kEyeHeight = 22;  // the eyes over the origin, standing
+
+// THE BODY (MoveSettings::body, shooter/body_boxes.hpp): another game's box, and its crouch.
+// The box the body stands or crouches in now.
+void body_box(Mover& m) {
+  const BodyBoxes* b = m.set.body;
+  if (b == nullptr) return;
+  m.mins = {-b->half, -b->half, b->bottom};
+  m.maxs = {b->half, b->half, b->top(false, m.s.ducked)};
+}
+
+// The eyes over the origin: a crouch drops them by the body's drop.
+float eye_height(const Mover& m) {
+  const BodyBoxes* b = m.set.body;
+  return m.s.ducked && b != nullptr ? kEyeHeight - b->crouch_eye_drop : kEyeHeight;
+}
+
+// THE CROUCH (a body that crouches): down on the up axis ducks (on the ground only, unless the
+// body ducks in the air too); otherwise a crouched player stands once the standing box is free
+// where he is. The dead and those who swim or fly never crouch.
+void duck(Mover& m, const MoveCmd& cmd) {
+  MoveState& s = m.s;
+  const BodyBoxes* b = m.set.body;
+  if (b == nullptr || !b->crouches || s.type != MoveType::normal || s.waterlevel >= 2) {
+    s.ducked = false;
+    body_box(m);
+    return;
+  }
+  if (cmd.up < 0 && (s.ground != -1 || b->crouch_in_air)) {
+    s.ducked = true;
+  } else if (s.ducked) {
+    const Vec3f stand = {b->half, b->half, b->stand_top};
+    if (box_free(m.world, s.origin, m.mins, stand)) s.ducked = false;
+  }
+  body_box(m);
+}
+
+// A crouched player's wish speed held to the body's crouch: its cap in units/s (in the air too
+// where the body says so) and its share of the player's top speed on the ground.
+float crouched_wish(const Mover& m, float wishspeed) {
+  const BodyBoxes* b = m.set.body;
+  if (!m.s.ducked || b == nullptr) return wishspeed;
+  const bool ground = m.s.ground != -1;
+  if (b->crouch_speed > 0 && (ground || b->crouch_speed_in_air) && wishspeed > b->crouch_speed)
+    wishspeed = b->crouch_speed;
+  const float share = b->crouch_share * m.s.maxspeed;
+  if (b->crouch_share > 0 && ground && wishspeed > share) wishspeed = share;
+  return wishspeed;
+}
+
 // How deep a player standing at `origin` is in water (0 dry .. 3 eyes under), and the water's
 // contents at the feet.
-int water_depth(const MoveWorld& world, Vec3f origin, int* watertype) {
+int water_depth(const Mover& m, Vec3f origin, int* watertype) {
   int level = 0;
   if (watertype) *watertype = kContentsEmpty;
-  Vec3f p = {origin.x, origin.y, origin.z + (kPlayerMins.z + 1)};
-  int c = water_contents(world, p);
+  Vec3f p = {origin.x, origin.y, origin.z + (m.mins.z + 1)};
+  int c = water_contents(m.world, p);
   if (c <= kContentsWater) {
     if (watertype) *watertype = c;
     level = 1;
-    p.z = origin.z + (kPlayerMins.z + kPlayerMaxs.z) * 0.5f;
-    c = water_contents(world, p);
+    p.z = origin.z + (m.mins.z + m.maxs.z) * 0.5f;
+    c = water_contents(m.world, p);
     if (c <= kContentsWater) {
       level = 2;
-      p.z = origin.z + 22;
-      c = water_contents(world, p);
+      p.z = origin.z + eye_height(m);
+      c = water_contents(m.world, p);
       if (c <= kContentsWater) level = 3;
     }
   }
@@ -59,7 +110,7 @@ int water_depth(const MoveWorld& world, Vec3f origin, int* watertype) {
 void categorize(Mover& m) {
   MoveState& s = m.s;
   // The water level: the feet + 1, the box's middle, the eyes.
-  s.waterlevel = water_depth(m.world, s.origin, &s.watertype);
+  s.waterlevel = water_depth(m, s.origin, &s.watertype);
 
   CollideBody& b = hand_over(m);
   collision_of(m).find_ground(b);
@@ -96,7 +147,7 @@ Vec3f grid_place(Vec3f at, int n) {
 
 // The body put at `p` if it is free there.
 bool settle(Mover& m, Vec3f p) {
-  if (!box_free(m.world, p)) return false;
+  if (!box_free(m.world, p, m.mins, m.maxs)) return false;
   m.s.origin = p;
   return true;
 }
@@ -191,9 +242,9 @@ void friction(Mover& m) {
   } else if (s.ground != -1) {
     float fric = m.set.friction;
     const Vec3f start = {s.origin.x + s.velocity.x / speed * kEdgeAhead,
-                         s.origin.y + s.velocity.y / speed * kEdgeAhead,
-                         s.origin.z + kPlayerMins.z};
-    const HullTrace tr = player_trace(m.world, start, {start.x, start.y, start.z - kEdgeDepth});
+                         s.origin.y + s.velocity.y / speed * kEdgeAhead, s.origin.z + m.mins.z};
+    const HullTrace tr =
+        player_trace(m.world, start, {start.x, start.y, start.z - kEdgeDepth}, m.mins, m.maxs);
     if (tr.fraction == 1) fric = fric * 2;
     const float control = speed < m.set.stopspeed ? m.set.stopspeed : speed;
     drop = control * fric * m.dt;
@@ -283,7 +334,8 @@ int walk_move(Mover& m, const MoveCmd& cmd, const ViewAxes& ax) {
   MoveState& s = m.s;
   if (m.ladder) return ladder_move(m, cmd, ax);
   Vec3f wishdir;
-  const float wishspeed = wish_of(wish_velocity(ax, cmd, true), s.maxspeed, wishdir);
+  float wishspeed = wish_of(wish_velocity(ax, cmd, true), s.maxspeed, wishdir);
+  wishspeed = crouched_wish(m, wishspeed);
   const float fall = s.entgravity * m.set.gravity * m.dt;
 
   if (s.ground != -1) {
@@ -364,6 +416,7 @@ MoveResult q1_player_move(MoveState& s, const MoveCmd& cmd, const MoveSettings& 
   MoveResult r;
   Mover m{s, set, world, r.touches};
   m.dt = static_cast<float>(cmd.msec * 0.001);
+  body_box(m);
   m.brush_world = world.count > 0 && world.solids[0].kind == SolidKind::brushes;
 
   if (s.type == MoveType::none || s.type == MoveType::lock) {
@@ -385,6 +438,7 @@ MoveResult q1_player_move(MoveState& s, const MoveCmd& cmd, const MoveSettings& 
   const bool was_airborne = s.ground == -1;
   categorize(m);
   land_pause(m, was_airborne, s.velocity.z);
+  duck(m, cmd);
 
   if (!set.program_jumps) {
     if (s.waterlevel == 2 && !flying(s)) check_water_jump(m, ax);
@@ -400,7 +454,8 @@ MoveResult q1_player_move(MoveState& s, const MoveCmd& cmd, const MoveSettings& 
   }
   // A version 38 map's ladder ahead (shooter/ladder.hpp); a hull map has none, so it is not traced.
   if (m.brush_world && s.type != MoveType::dead && s.waterjump_time <= 0) {
-    const HullTrace lt = player_trace(m.world, s.origin, ladder_probe_end(s.origin, ax.forward));
+    const HullTrace lt =
+        player_trace(m.world, s.origin, ladder_probe_end(s.origin, ax.forward), m.mins, m.maxs);
     m.ladder = ladder_ahead(lt.fraction, lt.brush_bits);
   }
   r.ladder = m.ladder;

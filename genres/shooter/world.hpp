@@ -66,6 +66,11 @@ struct MoveWorld {
 HullTrace player_trace(const MoveWorld& world, Vec3f start, Vec3f end);
 // Whether the player's box at `p` is outside every solid of the list.
 bool box_free(const MoveWorld& world, Vec3f p);
+// The same for a box of another size (another game's body, a crouch: shooter/body_boxes.hpp). A
+// clip hull is cut for the player's box alone, so a hull solid answers as for that box; boxes and
+// brush maps take the size asked.
+HullTrace player_trace(const MoveWorld& world, Vec3f start, Vec3f end, Vec3f mins, Vec3f maxs);
+bool box_free(const MoveWorld& world, Vec3f p, Vec3f mins, Vec3f maxs);
 // The world's point hull at `p` (the water level's three samples read it alone).
 int water_contents(const MoveWorld& world, Vec3f p);
 // Every brush model's point hull at `p`: solid if any is solid, else the first answer that is

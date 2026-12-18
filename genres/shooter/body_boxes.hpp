@@ -10,11 +10,15 @@
 // | Crouched | no crouch | -24 to 4 | -24 to 16 |
 // | Dead | -24 to 32 | -24 to -8 | -24 to -8 |
 //
-// The view's height stays the rules' own: only the box is the body's.
+// THE CROUCH goes with the box (a crouch is a smaller box): where the body may crouch (Quake II's
+// only on the ground, Quake III Arena's in the air too), how fast a crouched player may wish to
+// go (Quake II's at most 100 units/s, in the air too; Quake III Arena's a quarter of the player's
+// top speed, on the ground), and how far the eye drops (Quake II's 24, Quake III Arena's 14).
+// The standing view's height stays the rules' own.
 //
 // ge:summary The classic games' player boxes by id: standing, crouched and dead
 // ge:keywords body-boxes player-box crouch dead-box cr_player_collision sv_body remix q1 q2 q3
-// ge:keywords body_boxes q1_body q2_body q3_body hit-box
+// ge:keywords body_boxes q1_body q2_body q3_body hit-box duck crouch-speed eye-drop
 // ge:skill shooter move
 // ge:test tests/classic_collision_sets_test.cpp
 #pragma once
@@ -31,6 +35,14 @@ struct BodyBoxes {
   float crouch_top;  // the same as `stand_top` for a body that never crouches
   float dead_top;
   bool crouches;
+  // The crouch's rules (zero for a body that never crouches): ducking off the ground; the wish
+  // speed's cap in units/s (0 none) and as a share of the player's top speed (0 none); whether
+  // the cap holds in the air; the eye's drop.
+  bool crouch_in_air = false;
+  float crouch_speed = 0;
+  float crouch_share = 0;
+  bool crouch_speed_in_air = false;
+  float crouch_eye_drop = 0;
 
   constexpr float top(bool dead, bool crouched) const {
     return dead ? dead_top : crouched && crouches ? crouch_top : stand_top;
@@ -38,8 +50,8 @@ struct BodyBoxes {
 };
 
 inline constexpr BodyBoxes kQ1Body{"q1", 16, -24, 32, 32, 32, false};
-inline constexpr BodyBoxes kQ2Body{"q2", 16, -24, 32, 4, -8, true};
-inline constexpr BodyBoxes kQ3Body{"q3", 15, -24, 32, 16, -8, true};
+inline constexpr BodyBoxes kQ2Body{"q2", 16, -24, 32, 4, -8, true, false, 100, 0, true, 24};
+inline constexpr BodyBoxes kQ3Body{"q3", 15, -24, 32, 16, -8, true, true, 0, 0.25f, false, 14};
 
 // The body of the game `id` ("q1", "q2", "q3"), or null ("" and any other: the rules' own).
 constexpr const BodyBoxes* body_boxes(std::string_view id) {

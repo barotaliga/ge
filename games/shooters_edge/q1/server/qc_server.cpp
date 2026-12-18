@@ -17,6 +17,7 @@
 
 #include "prof/zones.hpp"
 #include "server/overtime.hpp"
+#include "shooter/body_boxes.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooter/frame.hpp"
 #include "shooter/settings.hpp"
@@ -509,6 +510,11 @@ bool load_map(QcServer& s, const MapSpec& map, std::string& error) {
                        ? sh::PlayerMove::original
                        : sh::PlayerMove::arena;
   settings_from_cvars(s, set, false);
+  // The players' body (classic remix's `cr_player_collision` writes `sv_body`): another game's
+  // box and crouch for the move, read at map start.
+  if (const con::Cvar* body = s.cvars.find("sv_body")) {
+    set.move.body = sh::body_boxes(body->value);
+  }
   // A program of Quake's or QuakeWorld's form moves its players by the games' own move (a build
   // without Quake has no program of its form).
 #if SE_BUILT_Q1
