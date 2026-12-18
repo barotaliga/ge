@@ -4,9 +4,9 @@
 // the header's words, unknown codes dropped, nothing for a one-player demo; names made plain and
 // searched; the record's shape.
 //
-// ge:summary Tests: demo_info's rows and header, demo_playlist_track_name's pick, the timedemo log
-// ge:keywords test demo_info demo_info_setup header padding demo_playlist_track_name
-// ge:keywords demo_benchmarkdumps timedemo-log
+// ge:summary Tests: demo_info's rows and header, the timedemo log
+// ge:keywords test demo_info demo_info_setup header padding
+// ge:keywords timedemo-log
 // ge:skill shooter replay testing
 #include <algorithm>
 #include <cstdio>
@@ -67,22 +67,6 @@ TEST(demo_info_lists_every_player_in_slot_order_with_the_codes_filled) {
   cl::Demo single = d;
   single.state.format = cl::DemoFormat::single;
   CHECK(cl::demo_info_lines(single, "%n", true, con, nullptr).empty());
-}
-
-TEST(demo_playlist_track_name_picks_the_earliest_match_and_never_a_spectator) {
-  CHECK(cl::plain_track_name(" My/Name; ") == "my_name");
-  CHECK(cl::plain_track_name("&cf00Red&rGuy") == "redguy");
-  CHECK(cl::plain_track_name(std::string("\xc1\xc2", 2)) == "ab");  // the red half made plain
-  cl::DemoState s;
-  s.names[0] = "xxbob";
-  s.names[2] = "Bobby";
-  s.names[4] = "bob";
-  s.spectator[4] = true;
-  CHECK(cl::name_track_slot(s, "bob") == 2);   // at 0 in "bobby", before 2 in "xxbob"
-  CHECK(cl::name_track_slot(s, "Bob") == -1);  // the wanted text is not lowered
-  CHECK(cl::name_track_slot(s, "") == -1 && cl::name_track_slot(s, "zed") == -1);
-  s.names[1] = "bob";
-  CHECK(cl::name_track_slot(s, "bob") == 1);  // a tie: the lower slot
 }
 
 TEST(a_timedemo_s_result_is_kept_as_a_small_xml_record) {

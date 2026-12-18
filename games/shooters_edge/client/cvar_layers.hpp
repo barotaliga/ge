@@ -119,9 +119,8 @@ struct GameBindings {
   // the game's own `conback` in every other game.
   shooters_edge::menu::ClassicConsole* console = nullptr;
   // The main menu: Quake II's `ui_scale`, the menus' size (classic_art.hpp's scale; 0, by the
-  // window, in every other game), and its browser's `ui_sortservers` and `ui_pingrate`
-  // (servers_page.hpp's game_sort and game_ping_rate; `sb_sortservers` and `sb_infospersec` in
-  // every other game).
+  // window, in every other game), and its browser's `ui_sortservers` (servers_page.hpp's
+  // game_sort; `sb_sortservers` in every other game).
   shooters_edge::menu::GameMenu* menu = nullptr;
 };
 

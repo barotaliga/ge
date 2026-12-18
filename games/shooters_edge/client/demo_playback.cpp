@@ -83,15 +83,8 @@ double step_speed(double now, int dir) {
 // Autotrack and the top fragger: the slot the view rides now, into `t`.
 void follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say);
 
-// The player asked for by name, then autotrack and the top fragger: the slot the view rides.
+// Autotrack and the top fragger: the slot the view rides.
 void watch_choices(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
-  if (!p.track_name_done && !t.demo.state.map.empty()) {
-    p.track_name_done = true;
-    const int slot = t.demo.state.format == DemoFormat::multiview
-                         ? name_track_slot(t.demo.state, p.track_name)
-                         : -1;
-    if (slot >= 0) t.demo.track = slot;
-  }
   follow(p, t, say);
   if (p.keys != 0 && p.keys_state == 0) {  // the keys read off the recording, once
     std::shared_ptr<const DemoKeys> keys = t.start.keys;
@@ -202,27 +195,6 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                           .values = "0: none (the default); 1: the time since the demo began; 2: "
                                     "the recording's own clock"},
                          &p.clock);
-    console.cvars().bind({.name = "demo_clock_x",
-                          .fallback = "0",
-                          .flags = ge::console::kArchive,
-                          .help = "Where the demo clock sits across the screen, in characters.",
-                          .kind = ge::console::CvarKind::integer,
-                          .min = -100,
-                          .max = 100,
-                          .values = "0: at the left edge (the default); a number: that many "
-                                    "characters in from the left, or from the right when below 0"},
-                         &p.clock_x);
-    console.cvars().bind({.name = "demo_clock_y",
-                          .fallback = "-2",
-                          .flags = ge::console::kArchive,
-                          .help = "Where the demo clock sits up and down, in lines.",
-                          .kind = ge::console::CvarKind::integer,
-                          .min = -100,
-                          .max = 100,
-                          .values = "-2: two lines above the status bar (the default); a number: "
-                                    "that many lines down from the top, or up from the status bar "
-                                    "when below 0"},
-                         &p.clock_y);
     console.cvars().bind({.name = "demo_startup",
                           .fallback = "",
                           .flags = ge::console::kArchive,
@@ -297,24 +269,6 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                           .kind = ge::console::CvarKind::boolean,
                           .values = "0: none (the default); 1: a header naming each column"},
                          &p.info_header);
-    console.cvars().bind({.name = "demo_info_x",
-                          .fallback = "0",
-                          .flags = ge::console::kArchive,
-                          .help = "Where the players' table sits across, in cells from the left "
-                                  "(from the right when negative).",
-                          .min = -200,
-                          .max = 200,
-                          .values = "0: at the left (the default); -200..200: that many cells"},
-                         &p.info_x);
-    console.cvars().bind({.name = "demo_info_y",
-                          .fallback = "0",
-                          .flags = ge::console::kArchive,
-                          .help = "Where the players' table sits down, in cells from the top "
-                                  "(up from the status bar when negative).",
-                          .min = -200,
-                          .max = 200,
-                          .values = "0: at the top (the default); -200..200: that many cells"},
-                         &p.info_y);
     console.cvars().bind({.name = "demo_status",
                           .fallback = "0",
                           .flags = ge::console::kArchive,
@@ -324,42 +278,6 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
                           .kind = ge::console::CvarKind::boolean,
                           .values = "0: hidden (the default); 1: shown"},
                          &p.status);
-    console.cvars().bind({.name = "demo_status_x",
-                          .fallback = "0",
-                          .flags = ge::console::kArchive,
-                          .help = "Where the watched player's record sits across, in cells from "
-                                  "the left (from the right when negative).",
-                          .min = -200,
-                          .max = 200,
-                          .values = "0: at the left (the default); -200..200: that many cells"},
-                         &p.status_x);
-    console.cvars().bind({.name = "demo_status_y",
-                          .fallback = "0",
-                          .flags = ge::console::kArchive,
-                          .help = "Where the watched player's record sits down, in cells from the "
-                                  "top (up from the status bar when negative).",
-                          .min = -200,
-                          .max = 200,
-                          .values = "0: at the top (the default); -200..200: that many cells"},
-                         &p.status_y);
-    console.cvars().bind({.name = "demo_playlist_track_name",
-                          .fallback = "",
-                          .flags = ge::console::kArchive,
-                          .help = "A player to watch when a multiview demo starts: part of his "
-                                  "name, in lower case.",
-                          .kind = ge::console::CvarKind::text,
-                          .values = "a name or part of one; empty: none (the default)",
-                          .related = "demo_track"},
-                         &p.track_name);
-    console.cvars().bind({.name = "demo_benchmarkdumps",
-                          .fallback = "1",
-                          .flags = ge::console::kArchive,
-                          .help = "Whether each timedemo's result is added to timedemo.log in "
-                                  "the game folder.",
-                          .kind = ge::console::CvarKind::boolean,
-                          .values = "1: added (the default); 0: not kept",
-                          .related = "timedemo"},
-                         &p.bench_dumps);
     p.cvars = &console.cvars();
     console.cvars().bind({.name = "cam_lockpos",
                           .fallback = "0",
@@ -458,7 +376,6 @@ bool playback_begin(DemoPlayback& p, const Timedemo& t, std::string& error) {
   p.share_skip_ask = 0;
   p.plan = {};
   p.plan_state = 0;
-  p.track_name_done = false;
   p.match_starts = 0;
   p.watched = nullptr;
   p.keys_state = 0;
@@ -654,15 +571,10 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
     const float size = frame.px(style.caption_size);
     const float cell = size * 1.3f;
     const std::string words = demo_clock_text(p.clock == 2 ? t.demo.state.time : t.timeline.t);
-    const float right = static_cast<float>(w) - frame.safe.x;
-    const float x = p.clock_x >= 0 ? frame.safe.x + static_cast<float>(p.clock_x) * cell
-                                   : right + static_cast<float>(p.clock_x) * cell;
-    const float hud_top = static_cast<float>(h) - p.bar_bottom_px;
-    const float top = p.clock_y >= 0 ? frame.safe.y + static_cast<float>(p.clock_y) * cell
-                                     : hud_top + static_cast<float>(p.clock_y) * cell;
+    const float x = frame.safe.x;  // the left edge, two lines above the HUD's top
+    const float top = static_cast<float>(h) - p.bar_bottom_px - 2 * cell;
     ge::hud::draw_shadowed(overlay, style.caption_face, size, x, top + size, words, style.ink,
-                           style.shadow, frame.px(style.shadow_drop) * 0.5f,
-                           p.clock_x >= 0 ? gu::Align::left : gu::Align::right, 1);
+                           style.shadow, frame.px(style.shadow_drop) * 0.5f, gu::Align::left, 1);
   }
   if (p.keys != 0 && p.keys_read != nullptr) {  // the watched player's keys (demo_keys.hpp)
     const ge::hud::Style style = hud::hud_style();
@@ -680,17 +592,12 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
     const ge::hud::Frame frame = ge::hud::frame_for(w, h, style);
     const float size = frame.px(style.caption_size);
     const float cell = size * 1.3f;
-    const float right = static_cast<float>(w) - frame.safe.x;
-    const float hud_top = static_cast<float>(h) - p.bar_bottom_px;
-    float top = (p.info_y >= 0 ? frame.safe.y + p.info_y * cell : hud_top + p.info_y * cell) + cell;
+    float top = frame.safe.y + cell;  // the top left
     for (const DemoInfoLine& line :
          demo_info_lines(t.demo, p.info_setup, p.info_header != 0, *p.console, p.places)) {
-      const bool from_right = p.info_x < 0;
-      const float x = from_right ? right + p.info_x * cell : frame.safe.x + p.info_x * cell;
-      ge::hud::draw_shadowed(overlay, style.caption_face, size, x, top + size, line.text,
+      ge::hud::draw_shadowed(overlay, style.caption_face, size, frame.safe.x, top + size, line.text,
                              line.header ? style.bad : style.ink, style.shadow,
-                             frame.px(style.shadow_drop) * 0.5f,
-                             from_right ? gu::Align::right : gu::Align::left, 1);
+                             frame.px(style.shadow_drop) * 0.5f, gu::Align::left, 1);
       top += cell;
     }
   }
@@ -699,17 +606,13 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
     const ge::hud::Frame frame = ge::hud::frame_for(w, h, style);
     const float size = frame.px(style.caption_size) * 0.8f;
     const float cell = size * 1.3f;
-    const float right = static_cast<float>(w) - frame.safe.x;
-    const float hud_top = static_cast<float>(h) - p.bar_bottom_px;
-    float top = p.status_y >= 0 ? frame.safe.y + p.status_y * cell : hud_top + p.status_y * cell;
-    const bool from_right = p.status_x < 0;
-    const float x = from_right ? right + p.status_x * cell : frame.safe.x + p.status_x * cell;
+    float top = frame.safe.y;  // the top left
+    const float x = frame.safe.x;
     for (const DemoStatusLine& line : p.watched != nullptr ? p.watched->lines(t.demo, *p.console)
                                                            : std::vector<DemoStatusLine>{}) {
       ge::hud::draw_shadowed(overlay, style.caption_face, size, x, top + size, line.text,
                              line.title ? style.accent : style.caption, style.shadow,
-                             frame.px(style.shadow_drop) * 0.5f,
-                             from_right ? gu::Align::right : gu::Align::left, 1);
+                             frame.px(style.shadow_drop) * 0.5f, gu::Align::left, 1);
       top += cell;
     }
   }

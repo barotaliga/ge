@@ -23,7 +23,7 @@
 // the list, the first listed; none listed, a blank name and zeroes.
 //
 // ge:summary QuakeWorld's took, lost and kills record of the watched player in a multiview demo
-// ge:keywords demo_status demo_status_x demo_status_y took lost kills teamkills lives quad-runs
+// ge:keywords demo_status took lost kills teamkills lives quad-runs
 // ge:keywords last-fired-weapon demo_status_frame demo_status_lines qw_demo_record
 // ge:skill shooter replay ui
 // ge:test tests/shooters_edge_q1_demo_status_test.cpp

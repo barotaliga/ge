@@ -353,9 +353,8 @@ TEST(the_games_mouse_sound_console_and_graph_names_set_ours) {
   CHECK(notify == 3);  // a line at the top stays its three seconds
   c.execute("seta cl_mouseAccel 0.25; seta s_initsound 0; seta con_notifytime 6\n");
   CHECK(controls.mouse.accel == 0.25 && sound == 0 && notify == 6);
-  c.execute("timegraph 1; debuggraph 1; graphheight 48; graphscale 2; graphshift -4\n");
-  CHECK(shared.time_graph && shared.debug_graph && shared.graph_height == 48);
-  CHECK(shared.graph_scale == 2 && shared.graph_shift == -4);
+  c.execute("timegraph 1; debuggraph 1\n");
+  CHECK(shared.time_graph && shared.debug_graph);
 }
 
 TEST(the_games_demo_freeze_holds_the_demo_playing) {

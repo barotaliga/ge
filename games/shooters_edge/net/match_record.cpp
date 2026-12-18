@@ -75,7 +75,6 @@ bool joined_match(const Remote& r) {
 }
 
 void close_file(Remote& r);
-client::MatchFacts facts_of(const Remote& r);
 
 // What the joined server tells the match this frame (client/match_auto.hpp).
 client::MatchSignals match_signals(const Remote& r) {
@@ -105,8 +104,6 @@ client::MatchCalls match_calls(Remote& r) {
     return r.joined_record.folder ? fs::path(r.joined_record.folder()) : fs::path();
   };
   k.name = r.joined_record.match_name;
-  k.facts = [&r] { return facts_of(r); };
-  k.screenshot = r.joined_record.screenshot;
   return k;
 }
 
@@ -126,8 +123,6 @@ void put(JoinedFile& f, const uint8_t* bytes, size_t n) {
   f.out.write(reinterpret_cast<const char*>(packed.data()),
               static_cast<std::streamsize>(packed.size()));
 }
-
-client::MatchFacts facts_of(const Remote& r) { return match_facts(r); }
 
 void close_file(Remote& r) {
   if (r.file.path.empty()) return;
@@ -295,11 +290,10 @@ void add_match_record_commands(con::Console& c, Remote& r) {
   j.bytes = [&r] { return r.file.bytes; };
   j.automatic = [&r] { return r.match.recording; };
   j.match_name = [&r, &c] {
-    return client::match_name(match_facts(r), client::match_words(c.cvars()),
-                              [&c](const std::string& name) {
-                                const con::Cvar* v = c.cvars().find(name);
-                                return v != nullptr ? v->value : std::string();
-                              });
+    return client::match_name(match_facts(r), [&c](const std::string& name) {
+      const con::Cvar* v = c.cvars().find(name);
+      return v != nullptr ? v->value : std::string();
+    });
   };
   // `rerecord <name>`: the recording stopped, the last server joined again and recorded from the
   // start of the join (`<game folder>/<name>`, .qwd added when it has no extension).

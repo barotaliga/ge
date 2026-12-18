@@ -357,19 +357,18 @@ picture) or misses its refresh (a repeated picture). The pacing is the engine's,
 Edge's `client/main.cpp`). The `pacing` lab runs every strategy against a model of a display and
 measures the lag and the judder each gives.
 
-A frame, in order: the GPU's queue waited down to `vid_framelatency` (the gate, before the input
+A frame, in order: the GPU's queue waited down to the frame latency (the gate, before the input
 is read: the time a frame waits is time its input does not age), the cap waited on its grid, the
 input read, the game stepped by the STEADY time, the frame drawn and presented, the gate told.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `vid_vsync` | 1 | Present at the refresh (FIFO); 0 presents as soon as drawn (immediate, else mailbox): a desktop's compositor shows the newest at each refresh, a fullscreen display tears |
-| `vid_framelatency` | 2 | GPU frames that may be queued when a frame reads its input. The swap chain keeps 2 images (3 at latency 3; Apple's Metal layer takes it through `platform::set_swap_images`, its own default being 3) |
+| (the frame latency) | 2 | GPU frames that may be queued when a frame reads its input; no setting, `vid_lowlatency` brings it to 1. The swap chain keeps 2 images (3 at latency 3; Apple's Metal layer takes it through `platform::set_swap_images`, its own default being 3) |
 | `vid_steady` | 1 | At vsync the game's frame time is whole refreshes (`loop::SteadyClock`), the difference from the wall clock repaid a twentieth a frame: the motion is even whenever the frame started |
 | `cl_maxfps` | 0 | A cap in frames a second on a fixed grid of deadlines (a late frame paid back by the next; a frame late by a whole interval restarts the grid) |
 | `cl_maxfps_hz` | 0 | The cap as a multiple of the display's refresh (`platform::refresh_hz`); wins over `cl_maxfps` |
-| `vid_vsync_lagfix` | 0 | With vsync, each frame starts just in time to finish before its refresh (`loop::VsyncPhase`): the refresh's phase from the acquires that block, the frame's cost the worst of the last 8 (start to the GPU's last work, less the acquire's wait), the start the next refresh less the cost and `vid_vsync_lagfix_spare`. The window waits for its GPU after each present to measure the cost, so a frame that takes more than a refresh runs as at `vid_framelatency 1` |
-| `vid_vsync_lagfix_spare` | 1 | The ms the lag fix leaves spare before the refresh: lower is less lag, too low misses refreshes |
+| `vid_vsync_lagfix` | 0 | With vsync, each frame starts just in time to finish before its refresh (`loop::VsyncPhase`): the refresh's phase from the acquires that block, the frame's cost the worst of the last 8 (start to the GPU's last work, less the acquire's wait), the start the next refresh less the cost and 1 ms spare. The window waits for its GPU after each present to measure the cost, so a frame that takes more than a refresh runs as at a latency of 1 |
 | `vid_lowlatency` | 0 | The low-latency mode over the settings above, which it leaves as the player set them (`loop::in_force`, M105c): 1 one GPU frame in flight and, at vsync, the just-in-time start (the least lag vsync gives, every platform); 2 that with vsync off and a cap at 0.97 of the refresh unless the player's own is lower (the least lag of all: whole on a display of variable refresh, tearing on another). The vendors' own modes (Reflex, Anti-Lag 2) wait on Dawn handing out its queue (M105k) |
 | `scr_showfps` | 0 | 1 the rate in the top-right corner; 2 with the last 120 frames' times as bars, the refresh's interval dashed, a missed refresh red |
 | `framestats` | | One line: the rate, the 1% low, the percentiles, the jitter, the hitches, the waits (the cap's, the GPU's queue's, and the swap chain's for a free image: a frame that waits there is held by the display, one that waits on the GPU is held by its own cost), the display's refresh, the cap, the present mode |

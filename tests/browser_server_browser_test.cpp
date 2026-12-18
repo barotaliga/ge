@@ -292,52 +292,6 @@ TEST(back_leaves_the_page) {
   CHECK(d.page.input(pressed(&BrowserInput::back)) == BrowserResult::leave);
 }
 
-// A cache folder of its own, emptied before and after.
-struct CacheDir {
-  std::filesystem::path path = std::filesystem::temp_directory_path() / "ge_browser_cache";
-  CacheDir() { std::filesystem::remove_all(path); }
-  ~CacheDir() { std::filesystem::remove_all(path); }
-  CacheDir(const CacheDir&) = delete;
-  CacheDir& operator=(const CacheDir&) = delete;
-};
-
-// One refresh with the list cache on, one server answering, into `dir`.
-void refresh_into(const CacheDir& dir, Seated& s) {
-  Lan lan;
-  lan.host(7, "kept|dm2|ffa|1|8", 20);
-  BrowserGame g = lan.game();
-  g.folder = dir.path.string();
-  s.set("sb_listcache", "1");
-  s.page.open(g);
-  lan.run(s.page, 3);
-}
-
-TEST(a_finished_refresh_writes_the_list_file) {
-  CacheDir dir;
-  Seated s;
-  refresh_into(dir, s);
-  const auto& lines = s.con.output();
-  CHECK(std::filesystem::exists(dir.path / "sb" / "servers.txt"));
-  CHECK(std::count(lines.begin(), lines.end(), "Wrote server list contents to disk") == 1);
-}
-
-TEST(a_kept_list_is_read_back_without_asking_again) {
-  CacheDir dir;
-  {
-    Seated first;
-    refresh_into(dir, first);
-  }
-  Seated later;
-  later.set("sb_autoupdate", "0");
-  later.set("sb_listcache", "1");
-  Lan quiet;
-  BrowserGame g = quiet.game();
-  g.folder = dir.path.string();
-  CHECK(later.page.open(g));
-  CHECK((names(later.page) == std::vector<std::string>{"kept"}));
-  CHECK(later.last_line() == "Successfully read 1 servers");
-}
-
 TEST(server_text_drops_controls_and_folds_high_digits) {
   const std::string raw = std::string("\x92\x93") + "ab\x01\x7f" + "c";
   CHECK(browser::printable(raw) == "01abc");

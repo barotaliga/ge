@@ -1,5 +1,5 @@
 // THE WATCHED PLAYER'S RECORD over a recording a game keeps (`demo_status`; demo_playback.hpp
-// draws it at `demo_status_x`, `demo_status_y`, in the demo clock's cells): what the game counts
+// draws it at the top left, in the demo clock's cells): what the game counts
 // of each player as its recording plays (a QuakeWorld multiview demo's took, lost, kills, lives and
 // quad runs: q1/client/qw_demo_status.hpp), drawn as a block of lines. A game keeps one by its
 // client row's `demo_record` hook; a recording no game keeps one for draws none.

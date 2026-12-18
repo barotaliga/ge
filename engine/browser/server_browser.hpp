@@ -79,11 +79,10 @@ struct LookButton {
   std::string door;
 };
 
-// A game's own knobs in place of sb_sortservers and sb_infospersec, bound to its own settings:
-// `column` 99 and `pace` -1 are off (the start).
+// A game's own knob in place of sb_sortservers, bound to its own setting: `column` 99 is off
+// (the start).
 struct OwnKnobs {
   int32_t column{99};
-  int32_t pace{-1};
 };
 
 class ServerBrowser {

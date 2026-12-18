@@ -684,9 +684,7 @@ the mode:
 - **Shooter's Edge's own recorders** (M91b). `easyrecord` with no name and each match recorded on
   its own (`match_auto_record`, on a server joined or a match hosted) fill `demo_name_pov` from the
   match: the teams with `teamplay` on (else each player a side), the match's kind as the mode word
-  (duel, 2on2, 3on3, 4on4, tdm, ffa, solo, coop), `match_name_nick` in place of the player's name.
-  A player who wants the per-kind patterns sets `match_format_<kind>` (empty by default), which
-  then names that kind of match with its %-codes; a taken name still becomes `_2`, `_3`...
+  (duel, 2on2, 3on3, 4on4, tdm, ffa, solo, coop); a taken name becomes `_2`, `_3`...
 
 ### The roster over a recording (M106h4b)
 

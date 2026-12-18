@@ -9,7 +9,7 @@
 //
 // THE ROWS: vsync with the swap chain's three images and nothing else (how the window ran before
 // the pacing settings: Metal's default), vsync with two images and one GPU frame in flight
-// (`vid_framelatency 1`), the same with the game's time in whole refreshes (`vid_steady 1`), two in
+// (a latency of 1), the same with the game's time in whole refreshes (`vid_steady 1`), two in
 // flight and steady (the new default), two in flight over three images (the gate alone does not
 // stop finished frames queueing for the display), vsync with a cap at the refresh (`cl_maxfps_hz
 // 1`, which a display's clock drifting from the CPU's undoes), vsync off uncapped (`vid_vsync 0`:

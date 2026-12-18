@@ -42,28 +42,6 @@ void add_screen_2d_cvars(con::Cvars& v, Screen2D& s) {
           .kind = con::CvarKind::boolean,
           .values = "0: only with scr_timegraph (the default); 1: always"},
          &s.debug_graph);
-  v.bind({.name = "scr_debuggraph_height",
-          .fallback = "32",
-          .help = "The graph's height along the bottom of the screen.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 1000,
-          .values = "0..1000: that many units of the screen (32 the default)"},
-         &s.graph_height);
-  v.bind({.name = "scr_debuggraph_scale",
-          .fallback = "1",
-          .help = "The graph's units a unit of value.",
-          .min = 0,
-          .max = 100,
-          .values = "0..100: 1 the default"},
-         &s.graph_scale);
-  v.bind({.name = "scr_debuggraph_shift",
-          .fallback = "0",
-          .help = "The units added to every column of the graph.",
-          .min = -1000,
-          .max = 1000,
-          .values = "-1000..1000: 0 the default"},
-         &s.graph_shift);
   v.add_synonym("r_timegraph", "scr_timegraph");  // Quake's spelling of the same graph
   // QuakeWorld's switch for the whole 2D: its 1 (the default) is everything, our 2.
   v.add_mapped_synonym("r_drawhud", "scr_draw2d", {{"0", "0"}, {"1", "2"}});

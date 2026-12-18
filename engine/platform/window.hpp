@@ -273,7 +273,7 @@ void set_layer_hdr(const Window& window, bool on);
 // a whole refresh, so frames came at 1 and 2 refreshes in turn (77-99 fps, hitches every second).
 // With three, the CPU builds a frame while the GPU draws the last: a steady 120 fps, no hitches
 // (M6a's Mac run, 2026-12-01). The frame gate (gpu/frame_gate.hpp) still bounds the GPU frames
-// queued when a frame reads its input at vid_framelatency.
+// queued when a frame reads its input at the frame latency.
 inline constexpr double kThreeImagesHz = 119;
 inline int swap_images_at(int images, double refresh_hz) {
   const int asked = images <= 2 ? 2 : 3;

@@ -1,8 +1,8 @@
 // THE 2D SWITCH AND THE GRAPH ALONG THE BOTTOM, EVERY CLASSIC GAME'S: what is drawn over the view
 // (`scr_draw2d`: 0 nothing, for screenshots; 1 all but the status bar; 2 everything; 3 all but the
 // scoreboard and the help computer) and the frame-time graph (`scr_timegraph`: each frame's time a
-// column along the bottom of the screen, a unit tall a millisecond times `scr_debuggraph_scale`
-// plus `scr_debuggraph_shift`, held to `scr_debuggraph_height`; `scr_debuggraph` the graph drawn
+// column along the bottom of the screen, a unit tall a millisecond, held to 32 units;
+// `scr_debuggraph` the graph drawn
 // though nothing feeds it). Registered once in the classic layer (client/cvar_layers.cpp), so a
 // value set in one game holds in the next; Quake's `r_timegraph` is a synonym of `scr_timegraph`,
 // QuakeWorld's `r_drawhud` of `scr_draw2d` with its values mapped (0 to 0, 1 to 2). Quake II's bar
@@ -10,7 +10,6 @@
 //
 // ge:summary The 2D switch and the frame-time graph every classic game shares, their cvars and draw
 // ge:keywords scr_draw2d r_drawhud scr_timegraph r_timegraph scr_debuggraph
-// ge:keywords scr_debuggraph_height scr_debuggraph_scale scr_debuggraph_shift
 // ge:keywords bottom-graph hud-switch screenshot frame-time viewsize view_rect
 // ge:keywords screen_scale scr_scale centre-print centerprint console-letters
 // ge:skill ui console
@@ -39,11 +38,10 @@ struct JoinedRecord;
 struct Screen2D {
   int draw2d = 2;  // scr_draw2d: 0 nothing, 1 all but the status bar, 2 all, 3 no scoreboard
   // scr_timegraph each frame's time in ms; scr_debuggraph the graph drawn though nothing feeds it;
-  // scr_debuggraph_height, scr_debuggraph_scale, scr_debuggraph_shift its height, units a
-  // millisecond and lift.
+  // its height, units a millisecond and lift are fixed.
   bool time_graph = false, debug_graph = false;
-  int graph_height = 32;
-  double graph_scale = 1, graph_shift = 0;
+  static constexpr int graph_height = 32;
+  static constexpr double graph_scale = 1, graph_shift = 0;
   // The world of the frame watched, kept up to date by the window (null: none read): a game's
   // screen asks it whether a line of sight is clear.
   const server::BspMap* world = nullptr;
@@ -52,9 +50,8 @@ struct Screen2D {
   const JoinedRecord* joined_record = nullptr;
 };
 
-// scr_draw2d, scr_timegraph, scr_debuggraph, scr_debuggraph_height, scr_debuggraph_scale and
-// scr_debuggraph_shift bound to `s` (which must outlive `v`), with Quake's spelling r_timegraph and
-// QuakeWorld's r_drawhud.
+// scr_draw2d, scr_timegraph and scr_debuggraph bound to `s` (which must outlive `v`), with Quake's
+// spelling r_timegraph and QuakeWorld's r_drawhud.
 void add_screen_2d_cvars(ge::console::Cvars& v, Screen2D& s);
 
 // The graph's samples and the time the last one was taken at (-1: none yet).

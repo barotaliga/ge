@@ -144,7 +144,7 @@ void ServersPage::add_cvars(ge::console::Console& con) {
                "server lists name.",
        .kind = ge::console::CvarKind::text,
        .values = "\"\": none of your own (the default); TEXT: host:port words with spaces between",
-       .related = "sb_servers sb_mastercache"},
+       .related = "sb_servers"},
       &masters_);
   con.cvars().bind(
       {.name = "sb_hubmasters",
@@ -280,16 +280,6 @@ void ServersPage::add_cvars(ge::console::Console& con) {
            "sort high to low (32, the default: by ping, then address)",
        .related = "sb_showping"},
       &sort_servers_);
-  number("sb_inforetries", "3", "How many times JOIN A GAME asks a server before giving it up.",
-         "3: the default; 1-10: that many queries", 1, 10, &info_retries_);
-  number("sb_infotimeout", "1000", "How long JOIN A GAME waits for a server before asking again.",
-         "1000: the default; 100-10000: that many milliseconds", 100, 10000, &info_timeout_);
-  number("sb_infospersec", "100", "How many servers JOIN A GAME asks a second.",
-         "100: the default; 10-1000: that many queries a second", 10, 1000, &infos_per_s_);
-  number("sb_masterretries", "3", "How many times JOIN A GAME asks a master for its servers.",
-         "3: the default; 1-10: that many asks", 1, 10, &master_retries_);
-  number("sb_mastertimeout", "1000", "How long JOIN A GAME waits for a master before asking again.",
-         "1000: the default; 100-10000: that many milliseconds", 100, 10000, &master_timeout_);
   con.cvars().bind({.name = "sb_liveupdate",
                     .fallback = "2",
                     .flags = ge::console::kArchive,
@@ -303,31 +293,9 @@ void ServersPage::add_cvars(ge::console::Console& con) {
                    &live_update_);
   number("sb_autohide", "1", "Whether joining a server from JOIN A GAME closes the menu.",
          "0: the menu stays open; 1: it closes (the default); 2: it closes too", 0, 2, &autohide_);
-  flag("sb_colorservers", "0",
-       "Whether JOIN A GAME colours each server: grey when locked, green when very near.",
-       "0: no (the default); 1: grey for a password or a cheat guard, green under 30 ms",
-       &colour_servers_);
   flag("sb_findroutes", "0",
        "Whether JOIN A GAME looks for faster routes to the servers through forwarders.",
        "0: no (the default); 1: yes, and joining goes the fastest way", &find_routes_);
-  number("sb_showproxies", "1", "Whether JOIN A GAME lists the forwarders among the servers.",
-         "0: hidden; 1: listed (the default); 2: only the forwarders", 0, 2, &show_proxies_);
-  con.cvars().bind({.name = "sb_ignore_proxy",
-                    .fallback = "",
-                    .flags = ge::console::kArchive,
-                    .help = "Forwarders JOIN A GAME leaves out of its routes.",
-                    .kind = CvarKind::text,
-                    .values = "\"\": none (the default); TEXT: addresses, or parts of them, with "
-                              "spaces between",
-                    .related = "sb_findroutes"},
-                   &ignore_proxy_);
-  number("sb_proxinfopersec", "10", "How many forwarders JOIN A GAME asks a second.",
-         "10: the default; 1-100: that many a second", 1, 100, &prox_per_s_);
-  number("sb_proxretries", "3", "How many times JOIN A GAME asks a forwarder for its servers.",
-         "3: the default; 1-10: that many asks", 1, 10, &prox_retries_);
-  number("sb_proxtimeout", "1000",
-         "How long JOIN A GAME waits for a forwarder before asking again.",
-         "1000: the default; 100-10000: that many milliseconds", 100, 10000, &prox_timeout_);
   con.add_command(
       "connectbr",
       "connectbr <host>[:port]: Joins a server by the fastest route the server browser found.",
@@ -348,30 +316,15 @@ void ServersPage::add_cvars(ge::console::Console& con) {
           connect_by_route(c, a[1], true);
       });
   con.set_command_related("observebr", "connectbr");
-  flag("sb_listcache", "0",
-       "Whether JOIN A GAME keeps its list between sessions, shown at once the next time.",
-       "0: no (the default); 1: yes, in sb/servers.txt in the game's folder", &list_cache_);
-  flag("sb_mastercache", "1",
-       "Whether each master's last list is kept, asked when the master is silent.",
-       "0: no; 1: yes (the default), in sb/cache in the game's folder", &master_cache_);
   flag("sb_autoupdate", "1", "Whether JOIN A GAME looks for servers again each time it opens.",
        "0: the last list stays until you press R; 1: yes (the default)", &autoupdate_);
   con_ = &con;
   // What a player reads next after each of these (the Related line in their help).
   constexpr std::pair<const char*, const char*> kRelated[] = {
       {"sb_autohide", "sb_autoupdate"},
-      {"sb_autoupdate", "sb_autohide sb_listcache"},
-      {"sb_findroutes", "cl_proxyaddr sb_ignore_proxy"},
+      {"sb_autoupdate", "sb_autohide"},
+      {"sb_findroutes", "cl_proxyaddr"},
       {"sb_hidedead", "sb_hideempty sb_hidefull"},
-      {"sb_inforetries", "sb_infotimeout sb_infospersec"},
-      {"sb_infotimeout", "sb_inforetries"},
-      {"sb_listcache", "sb_mastercache"},
-      {"sb_mastercache", "sb_listcache sb_masters"},
-      {"sb_masterretries", "sb_mastertimeout sb_masters"},
-      {"sb_mastertimeout", "sb_masterretries"},
-      {"sb_proxinfopersec", "sb_proxretries"},
-      {"sb_proxretries", "sb_proxtimeout"},
-      {"sb_proxtimeout", "sb_proxretries"},
       {"sb_showaddress", "sb_showmap sb_showping"},
       {"sb_showfraglimit", "sb_showtimelimit"},
       {"sb_showgamedir", "sb_showmap"},
@@ -379,12 +332,9 @@ void ServersPage::add_cvars(ge::console::Console& con) {
       {"sb_showping", "sb_maxping"},
       {"sb_showtimelimit", "sb_showfraglimit"},
       {"sb_status", "sb_liveupdate"},
-      {"sb_colorservers", "sb_maxping"},
-      {"sb_infospersec", "sb_inforetries"},
       {"sb_hidenotempty", "sb_hidedead sb_showplayers"},
-      {"sb_hubmasters", "sv_master sb_mastercache"},
+      {"sb_hubmasters", "sv_master"},
       {"sb_showplayers", "sb_hidenotempty sb_showping"},
-      {"sb_showproxies", "sb_findroutes"},
   };
   for (const auto& [word, related] : kRelated) con.set_related(word, related);
 }
@@ -406,15 +356,6 @@ std::vector<gn::ServerSortKey> game_sort_keys(int32_t v) {
 }
 
 }  // namespace
-
-// The servers asked a second: `sb_infospersec`, or Quake II's `ui_pingrate` while it is bound.
-int32_t ServersPage::ping_rate() const {
-  if (game_ping_rate < 0) return infos_per_s_;
-  if (game_ping_rate > 0) return std::min(game_ping_rate, 100);
-  const ge::console::Cvar* rate = con_ != nullptr ? con_->cvars().find("rate") : nullptr;
-  const int32_t bytes = rate != nullptr ? std::atoi(rate->value.c_str()) : 15000;
-  return std::clamp(bytes / 450, 1, 100);  // a reply's 450 bytes in the player's rate
-}
 
 void ServersPage::read_settings() {
   if (game_sort != game_sort_seen_) {
@@ -699,20 +640,17 @@ bool ServersPage::open(std::string* why) {
     if (adr == nullptr) break;
     for (const std::string& s : split_words(adr->value)) resolve(s, lan_first_, config_.servers);
   }
-  config_.tries = info_retries_;
-  config_.timeout_us = int64_t{info_timeout_} * 1000;
-  config_.gap_us = 1000000 / std::max(1, ping_rate());
-  config_.master_tries = master_retries_;
-  config_.master_timeout_us = int64_t{master_timeout_} * 1000;
+  config_.tries = kTries;
+  config_.timeout_us = kWaitUs;
+  config_.gap_us = 1000000 / kAsksPerSecond;
+  config_.master_tries = kTries;
+  config_.master_timeout_us = kWaitUs;
   const bool first = !inited_ || list_.transport != t;
   if (first) gn::server_list_init(list_, config_, query_, *t);
   list_.config = config_;
   inited_ = true;
   read_settings();
-  // sb_listcache: the first open of a session shows the kept list, asked again only when
-  // sb_autoupdate says so.
-  const bool from_cache = first && list_cache_ && read_list_cache();
-  if ((first && !from_cache) || autoupdate_ || sourced)
+  if (first || autoupdate_ || sourced)
     refresh();
   else
     build_rows();

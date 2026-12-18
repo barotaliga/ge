@@ -162,8 +162,6 @@ struct JoinedRecord {
   // the screen draws no RECORDING line (null: never).
   std::function<bool()> quiet;
   std::function<std::string()> folder;  // the game folder (add_record_commands sets it)
-  // A screenshot of the next frame named `name` (the window's screenshots); false with `why`.
-  std::function<bool(const std::string& name, std::string& why)> screenshot;
   // The joined server's match recorded on its own (null: none can be), and `match_forcestart` on
   // it (false: this server's game has no match of its own to start).
   MatchAuto* match = nullptr;

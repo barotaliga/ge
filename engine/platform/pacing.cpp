@@ -63,19 +63,6 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
            "0: off (the default); 0..16: that multiple, 1 the refresh, 2 twice it and 0.5 half"},
       &p.settings.hz_mult);
   con.cvars().bind(
-      {.name = "vid_framelatency",
-       .fallback = "2",
-       .flags = kArchive,
-       .help = "The frames the GPU may have queued when a frame reads its input.",
-       .kind = CvarKind::integer,
-       .min = loop::kMinLatency,
-       .max = loop::kMaxLatency,
-       .values =
-           "1: the least lag while CPU and GPU together fit a refresh; 2: no missed refresh until "
-           "either alone passes one (the default); 3: the swap chain's third image too",
-       .related = "vid_steady"},
-      &p.settings.latency);
-  con.cvars().bind(
       {.name = "vid_steady",
        .fallback = "1",
        .flags = kArchive,
@@ -83,7 +70,7 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
                "frame starts.",
        .kind = CvarKind::boolean,
        .values = "0: by the measured time between frames; 1: in whole refreshes (the default)",
-       .related = "vid_framelatency"},
+       .related = "vid_lowlatency"},
       &p.settings.steady);
   con.cvars().bind({.name = "vid_vsync_lagfix",
                     .fallback = "0",
@@ -95,17 +82,6 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
                               "for frames well under a refresh"},
                    &p.settings.late_start);
   con.cvars().bind(
-      {.name = "vid_vsync_lagfix_spare",
-       .fallback = "1",
-       .flags = kArchive,
-       .help = "The time vid_vsync_lagfix leaves spare before the refresh, in ms.",
-       .kind = CvarKind::number,
-       .min = 0,
-       .max = 10,
-       .values =
-           "0..10: that many ms, lower less lag and too low missing refreshes (1 the default)"},
-      &p.settings.late_margin_ms);
-  con.cvars().bind(
       {.name = "vid_lowlatency",
        .fallback = "0",
        .flags = kArchive,
@@ -116,7 +92,7 @@ void add_pacing_cvars(console::Console& con, Pacing& p) {
        .values = "0: the frame settings as they are (the default); 1: one frame in flight, each "
                  "started just in time for the refresh; 2: that with vsync off and the frame rate "
                  "held just under the refresh, best on a display of variable refresh",
-       .related = "vid_framelatency vid_vsync_lagfix vid_vsync"},
+       .related = "vid_vsync_lagfix vid_vsync"},
       &p.settings.low_latency);
   con.cvars().bind({.name = "scr_showfps",
                     .fallback = "0",

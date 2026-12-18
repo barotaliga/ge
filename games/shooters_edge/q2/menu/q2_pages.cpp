@@ -430,7 +430,6 @@ constexpr Entry kQ2[] = {
 
     // sound setup.
     spin("sound", "s_enable", "sound engine", kSoundEngine),
-    slide("sound", "s_mixahead", "sound latency", 0.05, 0.2, 0.015),
     slide("sound", "s_volume", "sound volume", 0, 1, 0.1),
     slide("sound", "ogg_volume", "music volume", 0, 1, 0.1),
     toggle("sound", "ogg_enable", "enable music"),

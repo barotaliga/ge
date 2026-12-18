@@ -697,7 +697,7 @@ bool bench_end_report(ge::console::Console& c, const Timedemo& bench, const std:
   if (why.empty() || !bench.frame_s.empty()) {
     const BenchStats stats = bench_stats(bench.frame_s);
     for (const std::string& line : bench_report(bench.name, setup, stats)) say(line);
-    std::string dump_error;  // demo_benchmarkdumps: the result kept in the game's timedemo.log
+    std::string dump_error;  // the result kept in the game's timedemo.log
     if (dumps != 0 &&
         !bench_dump(dump_log, bench_dump_record(bench.name, setup, stats, local_date_now()),
                     dump_error))

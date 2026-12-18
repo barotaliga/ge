@@ -50,7 +50,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Download switches | the server's `sv_download_*` | `allow_download` and its kinds gate what joining fetches (`q2/net/q2_downloads.hpp`), `cl_nodelta` | its own | its own |
 | See-through weapon | none | `r_viewmodel_alpha` (`view/hand.hpp`'s `alpha`) | its own | its own |
 | Network trouble words | the turtle (`showturtle`) and the net picture in the view's corner (`client/trouble_icons.hpp`) | `scr_showturtle` (`q2/client/q2_bar.cpp`'s `add_q2_turtle`) | its own | its own |
-| The window's style | always a usual window | `vid_noborder`, `vid_notitle`, `vid_alwaysontop`, `vid_noresize` (`platform/window_cvars.hpp`) | the engine's | the engine's |
+| The window's style | always a usual window | `vid_noborder`, `vid_alwaysontop`, `vid_noresize` (`platform/window_cvars.hpp`) | the engine's | the engine's |
 | The window's size and place | as the game opens it | `vid_geometry`, `WxH+X+Y` (`platform/window_cvars.hpp`) | the engine's | the engine's |
 | Console scroll-back | stays where scrolled | `con_scroll` (`console/view.hpp`, every game) | the engine's | the engine's |
 | Packets sent shown | `showpackets` | `cl_showpackets` over the channel's trace (`shooters_edge/classic/protocol/channel.hpp`) | its own | its own |
@@ -62,7 +62,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | The console's picture | the pack's `conback` | `con_background`, a picture under `pics/` (`menu/classic_console.hpp`) | its own | its own |
 | The console's stamps | `con_timestamps` on chat lines (`client/chat_lines.hpp`) | its own `con_timestamps` on every line, `con_timestampsformat`, `con_timestampscolor` (`console/view.hpp`'s stamps) | its own | its own |
 | Tab in the console | ours: the top suggestion | `com_completion_mode`, `com_completion_treshold`: the shared part, the matches listed (`console/view.hpp`'s `list_mode`) | its own | its own |
-| The server browser's sort and pace | `sb_sortservers` (codes), `sb_infospersec` | `ui_sortservers` (one column either way), `ui_pingrate` (from `rate`) in their place (`menu/servers_page.hpp`'s `game_sort`, `game_ping_rate`) | its own | its own |
+| The server browser's sort | `sb_sortservers` (codes) | `ui_sortservers` (one column either way) in its place (`menu/servers_page.hpp`'s `game_sort`) | its own | its own |
 | The menus' size | the largest whole number that fits | `ui_scale` 1..10 that many times (`menu/classic_art.hpp`'s `scale`) | its own | its own |
 | The sound device | `s_device`, `s_devices` lists them (`platform/window_cvars.hpp`, every game) | `al_device` its spelling | the engine's | the engine's |
 | No sound | `s_enable` 0 (`platform/window_cvars.hpp`, every game) | the same | the engine's | the engine's |

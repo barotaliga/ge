@@ -1,7 +1,7 @@
 // The demo watcher's table of every player and the player picked by name (demo_info.hpp).
 //
 // ge:summary The demo watcher's table of every player (demo_info) and the player picked by name
-// ge:keywords demo_info_lines plain_track_name name_track_slot
+// ge:keywords demo_info_lines
 // ge:skill shooter replay ui
 // ge:test tests/shooters_edge_demo_info_test.cpp
 #include "shooters_edge/client/demo_info.hpp"
@@ -124,44 +124,6 @@ std::vector<DemoInfoLine> demo_info_lines(const Demo& d, const std::string& setu
     out.push_back({fill_row(setup, fill), false});
   }
   return out;
-}
-
-std::string plain_track_name(std::string_view name) {
-  std::string out;
-  for (size_t i = 0; i < name.size(); i++) {
-    char c = static_cast<char>(static_cast<unsigned char>(name[i]) & 0x7f);  // red half: white
-    if (c == '&' && i + 1 < name.size() && name[i + 1] == 'c' && i + 4 < name.size()) {
-      i += 4;  // a colour: &c and three hex digits
-      continue;
-    }
-    if (c == '&' && i + 1 < name.size() && name[i + 1] == 'r') {
-      i += 1;
-      continue;
-    }
-    if (c == ' ' || c == '/' || c == '\\' || c == '"' || c == ';' || c == '\n' || c == '\r')
-      c = '_';
-    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-    out += c;
-  }
-  const size_t a = out.find_first_not_of('_');
-  if (a == std::string::npos) return {};
-  return out.substr(a, out.find_last_not_of('_') - a + 1);
-}
-
-int name_track_slot(const DemoState& s, std::string_view wanted) {
-  if (wanted.empty()) return -1;
-  int best = -1;
-  size_t best_at = std::string::npos;
-  for (int i = 0; i < kSlots; i++) {
-    const size_t k = static_cast<size_t>(i);
-    if (s.names[k].empty() || s.spectator[k]) continue;
-    const size_t at = plain_track_name(s.names[k]).find(wanted);
-    if (at != std::string::npos && (best < 0 || at < best_at)) {
-      best = i;
-      best_at = at;
-    }
-  }
-  return best;
 }
 
 }  // namespace shooters_edge::client

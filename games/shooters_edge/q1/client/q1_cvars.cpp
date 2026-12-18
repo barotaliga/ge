@@ -34,10 +34,9 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
   if (b.showpackets != nullptr) *b.showpackets = false;  // and cl_showpackets
   if (b.items_still != nullptr) *b.items_still = false;  // and cl_nobob
   if (b.model_shadows != nullptr) *b.model_shadows = 0;  // and gl_shadows
-  if (b.menu != nullptr) {  // and ui_scale, ui_sortservers, ui_pingrate: the menus by the window
+  if (b.menu != nullptr) {  // and ui_scale, ui_sortservers: the menus by the window
     b.menu->menu_scale() = 0;
     b.menu->servers().game_sort = shooters_edge::menu::ServersPage::kNoGameSort;
-    b.menu->servers().game_ping_rate = -1;
   }
   if (b.console != nullptr) {  // and con_background: the game's own picture
     b.console->back_name = "conback";
@@ -163,12 +162,11 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
     c.add_command_synonym("+voip", "+voice");
     c.add_command_synonym("-voip", "-voice");
   }
-  if (b.noskins != nullptr) *b.noskins = 0;              // its figures are its own (choose_figure)
-  c.cvars().add_synonym("_snd_mixahead", "s_mixahead");  // its spelling (client/room_ear.hpp)
-  c.cvars().add_synonym("ignore_qtv", "ignore_tv");      // its spelling of the TV viewers' chat
-  c.cvars().add_synonym("cl_chatmode", "con_chat");      // what a typed line is: command or chat
-  c.cvars().add_synonym("sshot_format", "scr_format");   // its spellings of the screenshot's
-  c.cvars().add_synonym("sshot_dir", "scr_folder");      // format, folder and JPEG quality
+  if (b.noskins != nullptr) *b.noskins = 0;             // its figures are its own (choose_figure)
+  c.cvars().add_synonym("ignore_qtv", "ignore_tv");     // its spelling of the TV viewers' chat
+  c.cvars().add_synonym("cl_chatmode", "con_chat");     // what a typed line is: command or chat
+  c.cvars().add_synonym("sshot_format", "scr_format");  // its spellings of the screenshot's
+  c.cvars().add_synonym("sshot_dir", "scr_folder");     // format, folder and JPEG quality
   c.cvars().add_synonym("image_jpeg_quality_level", "scr_quality");
   c.add_command_synonym("cvar_reset", "reset");  // its spellings of a setting's default and an
   c.add_command_synonym("viewalias", "alias");   // alias printed (`alias <name>` with no body)
@@ -230,28 +228,19 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
         std::pair{"cl_solid_players", "cl_predict_solid"},
         std::pair{"cl_fp_messages", "cl_floodprot_messages"},
         std::pair{"cl_fp_persecond", "cl_floodprot_persecond"},
-        std::pair{"cl_democlock", "demo_clock"}, std::pair{"cl_democlock_x", "demo_clock_x"},
-        std::pair{"cl_democlock_y", "demo_clock_y"}, std::pair{"cl_startupdemo", "demo_startup"},
+        std::pair{"cl_democlock", "demo_clock"}, std::pair{"cl_startupdemo", "demo_startup"},
         std::pair{"mvd_info", "demo_info"}, std::pair{"mvd_info_setup", "demo_info_setup"},
         std::pair{"mvd_info_show_header", "demo_info_header"},
-        std::pair{"mvd_info_x", "demo_info_x"}, std::pair{"mvd_info_y", "demo_info_y"},
-        std::pair{"mvd_status", "demo_status"}, std::pair{"mvd_status_x", "demo_status_x"},
-        std::pair{"mvd_status_y", "demo_status_y"},
+        std::pair{"mvd_status", "demo_status"},
         // the screen's overlays scr_, the console's con_, the window's vid_, the mouse's m_,
         // the chat's sounds under s_chat
-        std::pair{"timegraph", "scr_timegraph"}, std::pair{"graphheight", "scr_debuggraph_height"},
-        std::pair{"r_netgraph", "scr_netgraph"}, std::pair{"showpause", "scr_showpause"},
-        std::pair{"show_speed", "scr_showspeed"}, std::pair{"con_notifylines", "con_notify_lines"},
+        std::pair{"timegraph", "scr_timegraph"}, std::pair{"r_netgraph", "scr_netgraph"},
+        std::pair{"showpause", "scr_showpause"}, std::pair{"show_speed", "scr_showspeed"},
+        std::pair{"con_notifylines", "con_notify_lines"},
         std::pair{"con_notifytime", "con_notify_time"},
         std::pair{"vid_minimize_on_focus_loss", "vid_minimize"},
-        std::pair{"vid_vsync_lag_fix", "vid_vsync_lagfix"},
-        std::pair{"vid_vsync_lag_tweak", "vid_vsync_lagfix_spare"}, std::pair{"in_raw", "m_raw"},
-        std::pair{"s_chat_custom", "s_chat"}, std::pair{"s_mm1_file", "s_chat_all"},
-        std::pair{"s_mm1_volume", "s_chat_all_volume"}, std::pair{"s_mm2_file", "s_chat_team"},
-        std::pair{"s_mm2_volume", "s_chat_team_volume"},
-        std::pair{"s_otherchat_file", "s_chat_other"},
-        std::pair{"s_otherchat_volume", "s_chat_other_volume"},
-        std::pair{"s_spec_file", "s_chat_spec"}, std::pair{"s_spec_volume", "s_chat_spec_volume"}})
+        std::pair{"vid_vsync_lag_fix", "vid_vsync_lagfix"}, std::pair{"in_raw", "m_raw"},
+        std::pair{"s_chat_custom", "s_chat"}})
     if (c.cvars().find(ours) != nullptr) c.cvars().add_synonym(name, ours);
   // Its weapon's place, "right down forward" in game units, over our three (its second word ours
   // turned over).

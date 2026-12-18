@@ -40,7 +40,7 @@
 // ge:keywords frame-latency frames-in-flight frame-times percentile one-percent-low jitter hitch
 // ge:keywords stutter judder framestats pacesettings framepacer frametimes summarize
 // ge:keywords steady-clock steadyclock vid_steady snapped-frame-time display-time
-// ge:keywords vsync-lag late-start just-in-time vsyncphase vid_vsync_lagfix vid_vsync_lagfix_spare
+// ge:keywords vsync-lag late-start just-in-time vsyncphase vid_vsync_lagfix
 // ge:skill platform perf
 // ge:test tests/loop_pacing_test.cpp
 #pragma once
@@ -61,10 +61,10 @@ struct PaceSettings {
   bool vsync = true;          // vid_vsync
   double max_fps = 0;         // cl_maxfps: 0 no cap
   double hz_mult = 0;         // cl_maxfps_hz: the cap as a multiple of the display's refresh; 0 off
-  int32_t latency = 2;        // vid_framelatency: GPU frames queued when the next frame reads input
+  int32_t latency = 2;        // GPU frames queued when the next frame reads input
   bool steady = true;         // vid_steady: at vsync, the game's time in whole refreshes
   bool late_start = false;    // vid_vsync_lagfix: at vsync, start each frame just in time
-  double late_margin_ms = 1;  // vid_vsync_lagfix_spare: the spare time left before the refresh, ms
+  double late_margin_ms = 1;  // vid_vsync_lagfix: the spare time left before the refresh, ms
   int32_t low_latency = 0;    // vid_lowlatency: 0 the settings above; 1 and 2 (`in_force`)
 };
 
