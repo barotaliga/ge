@@ -17,6 +17,7 @@
 
 #include "prof/zones.hpp"
 #include "server/overtime.hpp"
+#include "shooter/body_boxes.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooter/frame.hpp"
 #include "shooter/settings.hpp"
@@ -162,7 +163,8 @@ constexpr ModSetting kModSettings[] = {
      "0: the default; N: as the program reads it", con::CvarKind::number, false, true},
     {"saved4", "0", "A Quake program's setting kept in the config.",
      "0: the default; N: as the program reads it", con::CvarKind::number, false, true},
-    // Midair (games/shooters_edge/q1/rules/common_midair.cpp; a loaded mod may read its own).
+    // Midair (games/shooters_edge/q1/server/rules_common_midair.cpp; a loaded mod may read its
+    // own).
     {"k_midair", "0", "Whether rockets count only on a player in the air, in deathmatch.",
      "0: every hit counts (the default); 1: midair only", con::CvarKind::number, false},
     {"k_midair_minheight", "1", "The least height a midair hit counts at.",
@@ -508,6 +510,11 @@ bool load_map(QcServer& s, const MapSpec& map, std::string& error) {
                        ? sh::PlayerMove::original
                        : sh::PlayerMove::arena;
   settings_from_cvars(s, set, false);
+  // The players' body (classic remix's `cr_player_collision` writes `sv_body`): another game's
+  // box and crouch for the move, read at map start.
+  if (const con::Cvar* body = s.cvars.find("sv_body")) {
+    set.move.body = sh::body_boxes(body->value);
+  }
   // A program of Quake's or QuakeWorld's form moves its players by the games' own move (a build
   // without Quake has no program of its form).
 #if SE_BUILT_Q1

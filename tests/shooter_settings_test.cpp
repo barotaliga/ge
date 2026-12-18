@@ -10,6 +10,7 @@
 #include <string>
 
 #include "check.hpp"
+#include "shooter/body_boxes.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooter/settings.hpp"
 
@@ -115,4 +116,19 @@ TEST(a_client_takes_the_told_settings_and_the_collision_set_back) {
   CHECK(sh::take_told(client, "pm_collision", "1") && client.move.collision == nullptr);
   CHECK_MSG(sh::set_setting(server, "pm_collision", "2", error), error);
   CHECK(server.move.collision == &sh::q2_collision());
+}
+
+TEST(the_body_travels_in_the_server_info_and_a_client_takes_it) {
+  sh::ServerSettings server;
+  for (const auto& [name, value] : sh::changed_info(server)) CHECK(name != sh::kBodyInfo);
+  server.move.body = &sh::kQ3Body;
+  sh::ServerSettings client;
+  bool told = false;
+  for (const auto& [name, value] : sh::changed_info(server)) {
+    if (name == sh::kBodyInfo) told = value == "q3";
+    CHECK(sh::take_told(client, name, value));
+  }
+  CHECK(told);
+  CHECK(client.move.body == &sh::kQ3Body);
+  CHECK(!sh::take_told(client, sh::kBodyInfo, "q9"));
 }

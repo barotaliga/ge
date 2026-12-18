@@ -39,6 +39,7 @@
 // ge:test tests/shooter_slide_test.cpp tests/shooter_pmove_test.cpp
 #pragma once
 
+#include "shooter/brush_hull.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/slide_legs.hpp"
@@ -58,6 +59,9 @@ struct Mover {
   bool ladder = false;       // on a version 38 map's ladder this command (shooter/ladder.hpp)
   bool brush_world = false;  // the world is a map of brushes (the slide's same-plane switch)
   CollideBody body{};        // the box as the collision set sees it
+  // The box traced (the body's standing or crouched one: shooter/body_boxes.hpp), the move's own
+  // unless a game's body says otherwise.
+  Vec3f mins = kPlayerMins, maxs = kPlayerMaxs;
 };
 
 // The set the move runs over: the one its settings name, or Quake's own.

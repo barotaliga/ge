@@ -11,6 +11,7 @@
 #include <iterator>
 
 #include "core/num_text.hpp"
+#include "shooter/body_boxes.hpp"
 #include "shooter/collision_sets.hpp"
 
 namespace ge::shooter {
@@ -204,6 +205,10 @@ void apply_live_settings(ServerSettings& to, const ServerSettings& from) {
 }
 
 bool take_told(ServerSettings& set, std::string_view name, std::string_view value) {
+  if (name == kBodyInfo) {
+    set.move.body = body_boxes(value);
+    return set.move.body != nullptr;
+  }
   const Setting* s = find_setting(name);
   if (s == nullptr || !s->info) return false;
   const std::string text(value);
@@ -221,6 +226,7 @@ std::vector<std::pair<std::string, std::string>> changed_info(const ServerSettin
   for (const Setting& s : kSettings)
     if (s.info && (s.always_info || s.get(set) != s.get(defaults)))
       out.emplace_back(s.name, setting_text(s, set));
+  if (set.move.body != nullptr) out.emplace_back(kBodyInfo, set.move.body->id);
   return out;
 }
 

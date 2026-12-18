@@ -26,6 +26,8 @@
 // (speedjump_assist.hpp) strafes at, 0 none; a server that says nothing gets the client's own.
 // A client reads them back pair by pair (`take_told`), so its prediction runs the server's move:
 // its air, its landing, its water, and the collision set the server named (`pm_collision`).
+// The players' body (`MoveSettings::body`, the server's `sv_body`, which classic remix's
+// `cr_player_collision` writes) is no number of the table: it is told as `sv_body` and its id.
 //
 // ge:summary The shooter's server settings by name: the move's and the loop's, ranges, server info
 // ge:keywords server-settings sv_mintic sv_maxtic sv_maxvelocity sv_speedcheck sv_minpitch
@@ -48,6 +50,9 @@
 #include "shooter/server.hpp"
 
 namespace ge::shooter {
+
+// The server info key that tells the players' body (shooter/body_boxes.hpp) by its id.
+inline constexpr std::string_view kBodyInfo = "sv_body";
 
 struct Setting {
   const char* name;    // the cvar's name: "sv_mintic"

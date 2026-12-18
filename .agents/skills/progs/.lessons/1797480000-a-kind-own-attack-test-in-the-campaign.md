@@ -1,7 +1,7 @@
 ---
 title: A kind's own attack test in the campaign is a th_check returning by ret_f, its mode a state
 date: 2026-11-27
-scope: games/shooters_edge/q1/rules/campaign_monsters.cpp, games/shooters_edge/q1/rules/campaign_ai.cpp, games/shooters_edge/q1/rules/campaign_decl.hpp
+scope: games/shooters_edge/q1/server/rules_campaign_monsters.cpp, games/shooters_edge/q1/server/rules_campaign_ai.cpp, games/shooters_edge/q1/server/rules_campaign_decl.hpp
 concepts: [campaign, scrag, attack-test, slide, th-check, anonymous-namespace, digests]
 ---
 

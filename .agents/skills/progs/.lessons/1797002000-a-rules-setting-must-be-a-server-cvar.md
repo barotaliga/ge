@@ -1,7 +1,7 @@
 ---
 title: A rules setting the arena reads must be a server cvar, and say_all takes six parts at most
 date: 2026-11-15
-scope: games/shooters_edge/q1/rules/common_midair.cpp, games/shooters_edge/q1/server/qc_server.cpp, games/shooters_edge/q1/rules/arena_glue.cpp
+scope: games/shooters_edge/q1/server/rules_common_midair.cpp, games/shooters_edge/q1/server/qc_server.cpp, games/shooters_edge/q1/server/rules_arena_glue.cpp
 concepts: [native-arena, k-midair, cvar, mod-settings, say-all, bprint, strcat, mod-match]
 ---
 

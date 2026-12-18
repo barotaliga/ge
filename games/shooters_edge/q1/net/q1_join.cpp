@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "shooter/body_boxes.hpp"
 #include "shooter/speedjump_assist.hpp"
 #include "shooters_edge/classic/teleporters.hpp"
 #include "shooters_edge/net/match_record.hpp"
@@ -649,7 +650,11 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     }
     if (static_cast<size_t>(me) < d.state.players.size())
       d.state.players[static_cast<size_t>(me)].origin = drawn;
-    if (!d.state.intermission) d.state.eye = {drawn.x, drawn.y, drawn.z + d.state.view_height};
+    // A crouch the prediction took (cr_player_collision's body) drops the eye by the body's drop.
+    float eye = d.state.view_height;
+    if (const sh::BodyBoxes* body = settings_of(qj.end).body; body != nullptr && r.ahead.ducked)
+      eye -= body->crouch_eye_drop;
+    if (!d.state.intermission) d.state.eye = {drawn.x, drawn.y, drawn.z + eye};
   }
   if (r.predicted) {
     std::string w_rank;

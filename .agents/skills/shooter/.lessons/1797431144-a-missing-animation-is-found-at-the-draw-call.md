@@ -1,7 +1,7 @@
 ---
 title: A figure that "never animates" is found at the draw call first, the source second
 date: 2026-12-16
-scope: games/shooters_edge/client/world_models.cpp, games/shooters_edge/client/ragdolls.cpp, games/shooters_edge/q1/rules/common_player.cpp
+scope: games/shooters_edge/client/world_models.cpp, games/shooters_edge/client/ragdolls.cpp, games/shooters_edge/q1/server/rules_common_player.cpp
 concepts: [player-frames, death-frames, attack-frames, ragdoll, v-ragdoll, entlist, bot-demos]
 ---
 

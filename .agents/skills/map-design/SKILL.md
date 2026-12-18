@@ -41,7 +41,7 @@ map: `dm2`, `dm3`, `e1m2`, `schloss`, the `cmt` maps):
 
 Each game has its own move and rules. Build for one; a map for both is two plans.
 
-**Quake** (the classic rules in `games/shooters_edge/q1/rules`, the move in
+**Quake** (the classic rules in `games/shooters_edge/q1/server`, the move in
 `genres/shooter/pmove.cpp`):
 
 | What | Number | Where it comes from |
