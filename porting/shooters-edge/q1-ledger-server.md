@@ -13,7 +13,7 @@ Statuses: `done`, `missing` (rank 1 noticed at once, 2 sometimes, 3 rare or cosm
 
 Where our server sits: network play (co-op and deathmatch alike) speaks the QuakeWorld protocol
 (`games/shooters_edge/q1/net/qw_server.cpp`, `qw_signon.cpp`, `qw_game.cpp`); the program runs on our
-QC VM (`games/shooters_edge/server/qc_server.cpp`, `commands.cpp`, the `bi_*.cpp` builtins put at
+QC VM (`games/shooters_edge/q1/server/qc_server.cpp`, `commands.cpp`, the `bi_*.cpp` builtins put at
 their numbers by `catalogue.cpp`); the operator's console and settings are the engine's server core
 (`engine/server/server.cpp`, `admin.cpp`, `bans.cpp`, `guards.cpp`, `main.cpp`). A console line the
 core does not know goes to the rules' console (`qw_game.cpp` hands it to `commands.cpp`, which takes
@@ -30,16 +30,16 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S4 | `snapall` (qw) | the same for every client | done | q1/net/qw_admin.cpp (`snapall`) | 3 |
 | S5 | `kick <userid>` (both) | drops the player; everyone reads "<name> was kicked", he reads "You were kicked from the game". q1: `kick <name>` or `kick # <n>` with an optional reason, the player reads "Kicked by <who>: <reason>" | done | `engine/server/admin.cpp` and `q1/net/qw_admin.cpp` (`kick <id or name>`) | |
 | S6 | `status` (both) | the operator's table: the server's address, CPU use, mean response time, packets a frame, then each client's frags, user id, address, name, rate, ping, loss and qport (a narrower layout over rcon, "(s)" for a spectator, CONNECTING or ZOMBIE). q1: the host name, version, map, players and each one's frags, time and address | done | `engine/server/admin.cpp`, `q1/net/qw_admin.cpp` (our own columns) | |
-| S7 | `map <name>` (both) | refuses a map whose file is missing ("Can't find maps/<name>.bsp"), else tells clients `changing`, loads it and tells them `reconnect`. q1: also ends a running game and resets the spawn parms | done | `server/commands.cpp` (the rules' console), reached from the operator console by `q1/net/qw_game.cpp` | |
+| S7 | `map <name>` (both) | refuses a map whose file is missing ("Can't find maps/<name>.bsp"), else tells clients `changing`, loads it and tells them `reconnect`. q1: also ends a running game and resets the spawn parms | done | `q1/server/commands.cpp` (the rules' console), reached from the operator console by `q1/net/qw_game.cpp` | |
 | S8 | `setmaster <address...>` or `none` (qw) | sets up to the master list (port 27000 when none given), pings each ("Master server at ...", "Sending a ping.") and sends a heartbeat at once; `none` turns it off | done | games/shooters_edge/classic/protocol/masters.cpp, games/shooters_edge/q1/net/qw_game.cpp (`setmaster`, `heartbeat`) |  |
-| S9 | `say <text>` (operator, both) | a chat line from the console, "console: <text>" to every player | done | `server/commands.cpp` (run_console_line: "console: " in a multiplayer game, "<hostname> " in a single-player one) | 3 |
+| S9 | `say <text>` (operator, both) | a chat line from the console, "console: <text>" to every player | done | `q1/server/commands.cpp` (run_console_line: "console: " in a multiplayer game, "<hostname> " in a single-player one) | 3 |
 | S10 | `heartbeat` (qw) | sends the heartbeat to the masters now | done | q1/net/qw_game.cpp (masters_line: `heartbeat` forces the next one) | 3 |
 | S11 | `quit` (both) | tells every client "server shutdown" and exits; a master is told the server is going | done | `engine/server/main.cpp` (`quit`), `q1/net/qw_game.cpp` (destroy: qw_shutdown, then the masters) | 3 |
-| S12 | `god <userid>` (qw, needs the `-cheats` start switch) | toggles one player's godmode, he reads "godmode ON" or "godmode OFF"; without the switch "You must run the server with -cheats to enable this command." (and `*cheats ON` in the server info) | done | `q1/net/qw_admin.cpp` god <id|name> under cheats ("You must run the server with -cheats to enable this command." without); the player reads "godmode ON"/"OFF" (server/commands.cpp run_cheat, sv_cheats set by cheats) | 3 |
-| S13 | `give <userid> <item> <n>` (qw, cheats) | gives a weapon (2..8), shells, nails, rockets, cells or health | done | `q1/net/qw_admin.cpp` give <id|name> <item> <count>: weapons 2..8, s n r c, h (server/commands.cpp run_cheat) | 3 |
-| S14 | `noclip <userid>` (qw, cheats) | toggles one player's noclip, "noclip ON" or "noclip OFF" | done | `server/commands.cpp` toggles noclip for the asking player with cheats on (the words only in the single-player form) | |
-| S15 | `serverinfo [<key> <value>]` (qw) | lists the server info, or sets a key (a star key refused: "Star variables cannot be changed."), a setting of that name too, and tells every client | done | `engine/console/console_builtins.cpp`, `server/commands.cpp` | |
-| S16 | `localinfo [<key> <value>]` (qw) | the server's private key list the program reads with `infokey(world, ...)` | done | `server/commands.cpp` (`set_local_info`, with the program's hook) | |
+| S12 | `god <userid>` (qw, needs the `-cheats` start switch) | toggles one player's godmode, he reads "godmode ON" or "godmode OFF"; without the switch "You must run the server with -cheats to enable this command." (and `*cheats ON` in the server info) | done | `q1/net/qw_admin.cpp` god <id|name> under cheats ("You must run the server with -cheats to enable this command." without); the player reads "godmode ON"/"OFF" (q1/server/commands.cpp run_cheat, sv_cheats set by cheats) | 3 |
+| S13 | `give <userid> <item> <n>` (qw, cheats) | gives a weapon (2..8), shells, nails, rockets, cells or health | done | `q1/net/qw_admin.cpp` give <id|name> <item> <count>: weapons 2..8, s n r c, h (q1/server/commands.cpp run_cheat) | 3 |
+| S14 | `noclip <userid>` (qw, cheats) | toggles one player's noclip, "noclip ON" or "noclip OFF" | done | `q1/server/commands.cpp` toggles noclip for the asking player with cheats on (the words only in the single-player form) | |
+| S15 | `serverinfo [<key> <value>]` (qw) | lists the server info, or sets a key (a star key refused: "Star variables cannot be changed."), a setting of that name too, and tells every client | done | `engine/console/console_builtins.cpp`, `q1/server/commands.cpp` | |
+| S16 | `localinfo [<key> <value>]` (qw) | the server's private key list the program reads with `infokey(world, ...)` | done | `q1/server/commands.cpp` (`set_local_info`, with the program's hook) | |
 | S17 | `user <userid>` (qw) | prints one player's user info | done | q1/net/qw_admin.cpp (`user <id|name>`: a key a line, padded to 20) | 3 |
 | S18 | `gamedir <dir>` (qw) | switches the game folder (a single name, no path: "Gamedir should be a single filename, not a path") and sets `*gamedir` | done | `sv_mod` (`engine/server/server.cpp`) and the `mod` command (`engine/server/main.cpp`) | |
 | S19 | `sv_gamedir <dir>` (qw) | changes only the `*gamedir` the server advertises | done | q1/net/qw_admin.cpp: shown, set (the server info's *gamedir and what serverdata names), a path refused | 3 |
@@ -67,15 +67,15 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| S39 | `notarget` (q1) | toggles the no-target flag, "notarget ON/OFF" (single player or co-op) | done | `server/commands.cpp` | |
-| S40 | `fly` (q1) | toggles fly mode, "flymode ON/OFF" | done | `server/commands.cpp` | |
-| S41 | `restart` (q1) | reloads the map with the parms it started with | done | `server/commands.cpp` | |
-| S42 | `changelevel <map>` (q1) | goes to the next map keeping the players' parms ("Only the server may changelevel" from a client) | done | `server/commands.cpp`, `bi_settings.cpp` | |
+| S39 | `notarget` (q1) | toggles the no-target flag, "notarget ON/OFF" (single player or co-op) | done | `q1/server/commands.cpp` | |
+| S40 | `fly` (q1) | toggles fly mode, "flymode ON/OFF" | done | `q1/server/commands.cpp` | |
+| S41 | `restart` (q1) | reloads the map with the parms it started with | done | `q1/server/commands.cpp` | |
+| S42 | `changelevel <map>` (q1) | goes to the next map keeping the players' parms ("Only the server may changelevel" from a client) | done | `q1/server/commands.cpp`, `bi_settings.cpp` | |
 | S43 | `connect <address>` (q1) | joins a server | done | client side: `net/remote.cpp` (the client reader's row) | |
 | S44 | `reconnect` (q1) | joins the server again after a level change | done | `net/remote.cpp`, `qw_client.cpp` | |
 | S45 | `name <text>` (q1) | sets the player's name; on a server everyone reads "<old> renamed to <new>" | done | the `name` key of the user info (`q1/net/qw_signon.cpp`, `engine/server/names.hpp`) | |
 | S46 | `version` (q1) | prints the build's version and date | done | engine/server/main.cpp (`version` prints the game's ServerGame::version_text) | 3 |
-| S47 | `tell <name> <text>` (q1) | a private line to one player, "<sender>: <text>" | done | server/commands.cpp (quake_tell: whole name ignoring case, the first in slot order, cut to 62 bytes; the console's refusal) | 3 |
+| S47 | `tell <name> <text>` (q1) | a private line to one player, "<sender>: <text>" | done | q1/server/commands.cpp (quake_tell: whole name ignoring case, the first in slot order, cut to 62 bytes; the console's refusal) | 3 |
 | S48 | `color <shirt> [pants]` (q1) | sets the player's colours (0..13) | done | `topcolor` and `bottomcolor` in the user info (`q1/net/qw_client.cpp`) | |
 | S49 | `ping` (q1) | prints "Client ping times:" and each player's ping | done | `pings` (`q1/net/qw_signon.cpp`) feeds the scoreboard; the client shows them | |
 | S50 | `load <name>` (q1) | loads a saved game ("Loading game from ...", "Savegame is version N, not 5") | done | `client/game_folder.cpp`, `server/campaign_save.cpp` | |
@@ -98,10 +98,10 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| S65 | `sv_aim` (both; q1 0.93, qw 2) | the autoaim cone's cosine; 2 in qw means no autoaim | done | `server/bi_world.cpp`: the single-player form aims by it, the multiplayer form returns the view straight (as qw's 2 does) | |
+| S65 | `sv_aim` (both; q1 0.93, qw 2) | the autoaim cone's cosine; 2 in qw means no autoaim | done | `q1/server/bi_world.cpp`: the single-player form aims by it, the multiplayer form returns the view straight (as qw's 2 does) | |
 | S66 | `sv_mintic` (qw, 0.03) | the shortest physics frame | done | `genres/shooter/settings.cpp` | |
 | S67 | `sv_maxtic` (qw, 0.1) | the longest physics frame | done | `genres/shooter/settings.cpp` | |
-| S68 | `developer` (both, 0) | extra console messages; q1's `dprint` only shows with it | done | server/qc_server.cpp developer: a Quake single-player program's dprint only with it on; a multiplayer program's always | 3 |
+| S68 | `developer` (both, 0) | extra console messages; q1's `dprint` only shows with it | done | q1/server/qc_server.cpp developer: a Quake single-player program's dprint only with it on; a multiplayer program's always | 3 |
 | S69 | `timeout` (qw, 65) | seconds without a packet before a client is dropped, everyone told "<name> timed out" | done | `sv_timeout` (synonym), `q1/net/qw_server.cpp` | |
 | S70 | `zombietime` (qw, 2) | seconds a dropped slot stays taken so the last reliable message is resent | done | a dropped slot is freed at once, as ours always was, but its address keeps a goodbye list for `zombietime` seconds (default 2; 0 none): packets from it are answered with the disconnect over its own channel, and `status` lists it as ZOMBIE; a timed-out drop keeps none (`q1/net/qw_server.cpp`, `q1/net/qw_admin.cpp`; tests/shooters_edge_qw_admin_test.cpp) | 3 |
 | S71 | `rcon_password` (qw) | the remote console's password; empty: no rcon | done | `engine/server/server.cpp`, `q1/net/qw_admin.cpp` | |
@@ -113,15 +113,15 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S77 | `allow_download_sounds` (qw, 1) | files under `sound/` | done | `sv_download_sounds` | |
 | S78 | `allow_download_maps` (qw, 1) | files under `maps/`, never from a pack | done | `sv_download_maps` | |
 | S79 | `sv_highchars` (qw, 1) | 0 strips characters outside plain printable ASCII from a joining player's user info | done | q1/net/qw_server.cpp (connect: plain printable bytes kept), q1/net/qw_signon.cpp (setinfo: high bit cleared, control bytes dropped); the game rule sv_highchars | 3 |
-| S80 | `sv_phs` (qw, 1) | sounds and multicasts limited to who can hear them | done | `server/bi_message.cpp`, `qc_server.cpp` | |
-| S81 | `pausable` (both, 1) | whether players may pause | done | `server/commands.cpp`, `qc_server.cpp` | |
-| S82 | `fraglimit` (both, server info) | frags that end the match, read by the program | done | `server/qc_server.cpp` (published in the server info) | |
-| S83 | `timelimit` (both, server info) | minutes of a match | done | `server/qc_server.cpp` | |
-| S84 | `teamplay` (both, server info) | the team rules the program reads | done | `server/qc_server.cpp`, `q1/net/qw_server.cpp` | |
-| S85 | `samelevel` (both; server info in qw) | stay on the same map | done | `server/qc_server.cpp` | |
+| S80 | `sv_phs` (qw, 1) | sounds and multicasts limited to who can hear them | done | `q1/server/bi_message.cpp`, `qc_server.cpp` | |
+| S81 | `pausable` (both, 1) | whether players may pause | done | `q1/server/commands.cpp`, `qc_server.cpp` | |
+| S82 | `fraglimit` (both, server info) | frags that end the match, read by the program | done | `q1/server/qc_server.cpp` (published in the server info) | |
+| S83 | `timelimit` (both, server info) | minutes of a match | done | `q1/server/qc_server.cpp` | |
+| S84 | `teamplay` (both, server info) | the team rules the program reads | done | `q1/server/qc_server.cpp`, `q1/net/qw_server.cpp` | |
+| S85 | `samelevel` (both; server info in qw) | stay on the same map | done | `q1/server/qc_server.cpp` | |
 | S86 | `maxclients` (qw, 8, server info) | the player slots (capped at 32) | done | `sv_maxclients` (synonym) | |
 | S87 | `maxspectators` (qw, 8, server info) | the spectator slots | done | `sv_maxspectators` (synonym); not published in the server info (see S202) | |
-| S88 | `deathmatch` (both; q1 0, qw 1) | the deathmatch mode the program reads | done | `server/qc_server.cpp` | |
+| S88 | `deathmatch` (both; q1 0, qw 1) | the deathmatch mode the program reads | done | `q1/server/qc_server.cpp` | |
 | S89 | `spawn` (qw, server info) | a published number nothing in the server or the stock program reads | not-taken | no reader | |
 | S90 | `watervis` (qw, server info) | tells clients they may see through water | done | `sv_watervis` (synonym), `q1/net/qw_game.cpp` | |
 | S91 | `hostname` (both) | the server's name | done | `sv_hostname` (synonym) | |
@@ -142,7 +142,7 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S106 | `sv_mapcheck` (qw, 1) | drops a client whose map checksum differs ("Map model file does not match ...") | done | `q1/net/qw_signon.cpp` map_check: the first prespawn's checksum against the server's file's two; a mismatch reads "Map model file does not match (maps/x.bsp), ..." and is dropped; 0 (no map read: a bot or a tool) is let in, where the original refuses it; `sv_mapcheck 0` lets everyone in (q1/net/qw_game.cpp) | 3 |
 | S107 | `sys_nostdout` (qw) | silences the terminal | not-taken | platform switch | |
 | S108 | `sys_extrasleep` (qw) | extra sleep a frame | not-taken | platform switch | |
-| S109 | `registered` (both) | 1 when the full game's pack is present; the program reads it | done | `server/qc_server.cpp` | |
+| S109 | `registered` (both) | 1 when the full game's pack is present; the program reads it | done | `q1/server/qc_server.cpp` | |
 | S110 | `showpackets` (qw) | prints every packet | not-taken | developer trace: `netstatus` and our captures | |
 | S111 | `showdrop` (qw) | prints dropped packets | not-taken | developer trace | |
 | S112 | `qport` (qw binary) | a client's port id, unused by the server's own sends | not-taken | the server reads each client's from its packets (`q1/net/qw_server.cpp`) | |
@@ -150,18 +150,18 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S114 | `host_speeds` (q1) | prints the frame's time split | not-taken | developer timing: our profiler | |
 | S115 | `sys_ticrate` (q1, 0.05) | the dedicated server's frame time | not-taken | `sv_mintic` sets our frame | |
 | S116 | `serverprofile` (q1) | prints the server's time a frame | not-taken | developer timing | |
-| S117 | `noexit` (q1, server rule) | the program reads it to block level exits in deathmatch | done | server/qc_server.cpp (registered for programs to read) | 3 |
-| S118 | `skill` (q1, 1) | the monsters' skill | done | `server/qc_server.cpp` | |
-| S119 | `coop` (q1, 0) | co-op | done | `server/qc_server.cpp` | |
-| S120 | `temp1` (q1) | a spare setting programs read | done | server/qc_server.cpp | 3 |
+| S117 | `noexit` (q1, server rule) | the program reads it to block level exits in deathmatch | done | q1/server/qc_server.cpp (registered for programs to read) | 3 |
+| S118 | `skill` (q1, 1) | the monsters' skill | done | `q1/server/qc_server.cpp` | |
+| S119 | `coop` (q1, 0) | co-op | done | `q1/server/qc_server.cpp` | |
+| S120 | `temp1` (q1) | a spare setting programs read | done | q1/server/qc_server.cpp | 3 |
 | S121 | `edgefriction` (q1, 2) | extra friction at a ledge | done | `genres/shooter/settings.cpp` | |
-| S122 | `sv_idealpitchscale` (q1, 0.8) | how far the view tilts on slopes | done | `server/qc_server.cpp`, `client_data.cpp` | |
+| S122 | `sv_idealpitchscale` (q1, 0.8) | how far the view tilts on slopes | done | `q1/server/qc_server.cpp`, `client_data.cpp` | |
 | S123 | `sv_nostep` (q1, 0) | turns off stepping up stairs | done | `genres/shooter/settings.cpp` | |
-| S124 | `nomonsters` (q1) | a setting programs may read | done | server/qc_server.cpp | 3 |
-| S125 | `gamecfg` (q1) | a setting programs may read | done | server/qc_server.cpp | 3 |
-| S126 | `scratch1`..`scratch4` (q1) | four spare settings for programs | done | server/qc_server.cpp (scratch1..scratch4) | 3 |
-| S127 | `savedgamecfg` (q1, archived) | a program's setting kept in the config | done | server/qc_server.cpp (kept in the window's config) | 3 |
-| S128 | `saved1`..`saved4` (q1, archived) | four program settings kept in the config | done | server/qc_server.cpp (saved1..saved4, kept in the window's config) | 3 |
+| S124 | `nomonsters` (q1) | a setting programs may read | done | q1/server/qc_server.cpp | 3 |
+| S125 | `gamecfg` (q1) | a setting programs may read | done | q1/server/qc_server.cpp | 3 |
+| S126 | `scratch1`..`scratch4` (q1) | four spare settings for programs | done | q1/server/qc_server.cpp (scratch1..scratch4) | 3 |
+| S127 | `savedgamecfg` (q1, archived) | a program's setting kept in the config | done | q1/server/qc_server.cpp (kept in the window's config) | 3 |
+| S128 | `saved1`..`saved4` (q1, archived) | four program settings kept in the config | done | q1/server/qc_server.cpp (saved1..saved4, kept in the window's config) | 3 |
 | S129 | `net_messagetimeout` (q1, 300) | seconds of silence before a connection is closed | done | `sv_timeout` (synonym `net_messagetimeout`, q1/net/qw_game.cpp) | |
 | S130 | `_config_com_port`, `_config_com_irq`, `_config_com_baud`, `_config_com_modem`, `_config_modem_dialtype`, `_config_modem_clear`, `_config_modem_init`, `_config_modem_hangup` (q1) | serial and modem play | not-taken | platform (serial links) | |
 | S131 | `idgods` (q1) | staff privilege | not-taken | staff-only | |
@@ -175,7 +175,7 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S134 | `clc_delta` (qw) | the frame a client holds, so entities come as a delta from it | done | `q1/net/qw_server.cpp`, `qw_delta.cpp` | |
 | S135 | `clc_move` (qw) | a checksum byte, the client's loss percent, then three commands (two older, one new) each a delta from the one before; one per packet (a second ends the packet), the checksum keyed by the sequence (a wrong one drops the rest), after a loss of fewer than 20 packets the lost commands are run first | done | `q1/net/qw_server.cpp` (`move_checksum`), `genres/shooter/client.hpp` | |
 | S136 | the command's length (qw) | a command over 50 ms runs as two halves, the second without its impulse; the frame time capped at 0.1 s; the buttons dropped from the repeat of a lost command | done | `genres/shooter/pmove.hpp`, `client.hpp` | |
-| S137 | `clc_stringcmd` (both) | a client command line (S-E) | done | `q1/net/qw_signon.cpp`, `server/commands.cpp` | |
+| S137 | `clc_stringcmd` (both) | a client command line (S-E) | done | `q1/net/qw_signon.cpp`, `q1/server/commands.cpp` | |
 | S138 | `clc_tmove` (qw) | a spectator moves himself to a point (refused to players) | done | `q1/net/qw_server.cpp` | |
 | S139 | `clc_upload` (qw) | a piece of an upload (a screenshot for `snap`): size, percent, bytes; the server answers `nextul` or, unasked, "Upload denied" and `stopul` | done | q1/net/qw_server.cpp, q1/net/qw_admin.cpp (a screenshot's blocks taken when asked; nextul and stopul) | 3 |
 | S140 | an unknown or unreadable message (both) | the client is dropped | done | `q1/net/qw_server.cpp` | |
@@ -192,12 +192,12 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S146 | `soundlist <count> <from>` | the same for sounds | done | `q1/net/qw_signon.cpp` | |
 | S147 | `prespawn <count> <n> [checksum]` | the signon pages; the first carries the map checksum (S106); the last asks the client for `spawn` | done | `q1/net/qw_signon.cpp` (the checksum compared under sv_mapcheck, S106) | |
 | S148 | `spawn <count> <from>` | every player's frags, ping, loss, time and info, the light styles, the entity cleared, gravity and maxspeed set, the level's totals, then `skins` | done | `q1/net/qw_signon.cpp` | |
-| S149 | `begin <count>` | the program's ClientConnect and PutClientInServer run (a spectator is put at the first player start and runs SpectatorConnect); a paused server tells him | done | `q1/net/qw_signon.cpp`, `server/qc_server.cpp` | |
+| S149 | `begin <count>` | the program's ClientConnect and PutClientInServer run (a spectator is put at the first player start and runs SpectatorConnect); a paused server tells him | done | `q1/net/qw_signon.cpp`, `q1/server/qc_server.cpp` | |
 | S150 | `drop` | the client leaves; everyone reads "<name> dropped" (not for a spectator) | done | `q1/net/qw_signon.cpp` (the program's own leaving line is printed, the server's "dropped" is not) | |
 | S151 | `pings` | every player's ping and loss, for the scoreboard | done | `q1/net/qw_signon.cpp` | |
-| S152 | `rate [<n>]` | sets or shows the rate (500..10000): "Net rate set to N", "Current rate is N" | done | `server/commands.cpp`, `q1/net/qw_signon.cpp` (bounds `sv_minrate`, `sv_maxrate`; no reply line) | |
-| S153 | `kill` | the program's ClientKill; a dead player reads "Can't suicide -- allready dead!" | done | `server/commands.cpp` (the words in the single-player form only) | |
-| S154 | `pause` | toggles the pause (S167) | done | `server/commands.cpp` | |
+| S152 | `rate [<n>]` | sets or shows the rate (500..10000): "Net rate set to N", "Current rate is N" | done | `q1/server/commands.cpp`, `q1/net/qw_signon.cpp` (bounds `sv_minrate`, `sv_maxrate`; no reply line) | |
+| S153 | `kill` | the program's ClientKill; a dead player reads "Can't suicide -- allready dead!" | done | `q1/server/commands.cpp` (the words in the single-player form only) | |
+| S154 | `pause` | toggles the pause (S167) | done | `q1/server/commands.cpp` | |
 | S155 | `msg [<level>]` | sets or shows the lowest print level the player gets ("Msg level set to N") | done | q1/net/qw_signon.cpp ("Current msg level is N", "Msg level set to N"; no range) | 3 |
 | S156 | `say <text>` | public chat, "<name>: <text>" (S179) | done | `q1/net/qw_signon.cpp`, `engine/server/chat.cpp` | |
 | S157 | `say_team <text>` | team chat, "(<name>): <text>" to the same `team` key | done | `engine/server/chat.cpp` | |
@@ -207,7 +207,7 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S161 | `nextdl` | the next piece, 768 bytes at most, with the percent | done | `q1/net/qw_signon.cpp` | |
 | S162 | `ptrack [<slot>]` | a spectator follows a player ("Invalid client to track"); alone, stops | done | `q1/net/qw_signon.cpp` | |
 | S163 | `snap` | the client refuses a screenshot asked of it: everyone reads "<name> refused remote screenshot" | done | q1/net/qw_signon.cpp ("<name> refused remote screenshot") | 3 |
-| S164 | an unknown command | "Bad user command: <word>" | done | `server/commands.cpp` | |
+| S164 | an unknown command | "Bad user command: <word>" | done | `q1/server/commands.cpp` | |
 
 ## S-F. Connectionless packets
 
@@ -252,7 +252,7 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| S194 | StartFrame, PlayerPreThink, PlayerPostThink, ClientKill, ClientConnect, PutClientInServer, ClientDisconnect, SetNewParms, SetChangeParms (both) | the program's hooks each frame and through a client's life | done | `kits/progs/layout.cpp`, `server/qc_server.cpp` | |
+| S194 | StartFrame, PlayerPreThink, PlayerPostThink, ClientKill, ClientConnect, PutClientInServer, ClientDisconnect, SetNewParms, SetChangeParms (both) | the program's hooks each frame and through a client's life | done | `kits/progs/layout.cpp`, `q1/server/qc_server.cpp` | |
 | S195 | SpectatorConnect, SpectatorThink, SpectatorDisconnect (qw) | a spectator's hooks, when the program has them | done | `kits/progs/layout.cpp`, `sim/qc_program.cpp` | |
 
 ## S-I. Info keys the server reads or writes
@@ -274,101 +274,101 @@ classic names of settings are synonyms of ours by `qw_game.cpp`'s table of setti
 | S208 | `team` (user info) | who team chat reaches | done | `engine/server/chat.cpp` | |
 | S209 | `skin`, `topcolor`, `bottomcolor` (user info) | reported in the status packet | done | `q1/net/qw_server.cpp` | |
 | S210 | `pmodel`, `emodel` (user info) | checksums of the player and eyes models; a mismatch is announced "<name> WARNING: non standard player/eyes model detected" | done | q1/net/qw_signon.cpp model_check: at begin, the player and eyes models' CRC-16 against the server's; the warning to everyone, the player kept | 3 |
-| S211 | `noaim` (user info) | above 0, no autoaim for that player | done | the multiplayer form never autoaims (`server/bi_world.cpp`) | |
+| S211 | `noaim` (user info) | above 0, no autoaim for that player | done | the multiplayer form never autoaims (`q1/server/bi_world.cpp`) | |
 | S212 | keys starting with `_` (user info) | kept from the other players | done | `q1/net/qw_signon.cpp` (`info_public`) | |
-| S213 | `ip`, `ping` (`infokey` on a player) | the address and ping, not keys of the info | done | `server/bi_settings.cpp` | |
+| S213 | `ip`, `ping` (`infokey` on a player) | the address and ping, not keys of the info | done | `q1/server/bi_settings.cpp` | |
 
 ## S-J. Builtins by number (q1 and qw)
 
 The numbers 0..78 are shared; q1's program and qw's differ in a few argument shapes, said in the row.
-Ours: `games/shooters_edge/server/catalogue.cpp` puts each at its number and reads the shape by the
+Ours: `games/shooters_edge/q1/server/catalogue.cpp` puts each at its number and reads the shape by the
 program's form.
 
 | id | item | what it does | status | ours (file) or why not | rank |
 | --- | --- | --- | --- | --- | --- |
-| S214 | #0 | unused: an error | done | `server/catalogue.cpp` | |
-| S215 | #1 `makevectors` | the three direction vectors from angles | done | `server/bi_world.cpp` | |
-| S216 | #2 `setorigin` | moves an entity and relinks it | done | `server/catalogue.cpp` | |
-| S217 | #3 `setmodel` | sets the model by its precache; a brush model sets the size | done | `server/bi_world.cpp` | |
-| S218 | #4 `setsize` | sets mins, maxs, size | done | `server/bi_world.cpp` | |
-| S219 | #5 | unused (an old size builtin): an error | done | `server/catalogue.cpp` | |
-| S220 | #6 `break` | a debugger stop | done | `server/bi_world.cpp` (an error) | |
-| S221 | #7 `random` | 0..1 | done | `server/catalogue.cpp` (our seeded generator) | |
-| S222 | #8 `sound` | starts a sound on an entity's channel; qw sends it only where it can be heard unless the channel's bit 8 or `sv_phs 0` | done | `server/bi_message.cpp` | |
-| S223 | #9 `normalize` | the unit vector | done | `server/catalogue.cpp` | |
-| S224 | #10 `error` | prints and stops the map | done | `server/bi_settings.cpp` | |
-| S225 | #11 `objerror` | prints, frees self, stops | done | `server/bi_settings.cpp` | |
-| S226 | #12 `vlen` | a vector's length | done | `server/catalogue.cpp` | |
-| S227 | #13 `vectoyaw` | the yaw of a vector | done | `server/catalogue.cpp` | |
-| S228 | #14 `spawn` | a new entity | done | `server/catalogue.cpp` | |
-| S229 | #15 `remove` | frees an entity | done | `server/catalogue.cpp` | |
-| S230 | #16 `traceline` | a line trace, the `trace_*` globals | done | `server/bi_world.cpp` | |
-| S231 | #17 `checkclient` | a client a monster may see, rotated every 0.1 s | done | `server/bi_world.cpp` | |
-| S232 | #18 `find` | the next entity whose string field matches | done | `server/bi_world.cpp` | |
-| S233 | #19 `precache_sound` | adds a sound while loading | done | `server/bi_settings.cpp` | |
-| S234 | #20 `precache_model` | adds a model while loading | done | `server/bi_settings.cpp` | |
-| S235 | #21 `stuffcmd` | text to one client's console; qw drops the client on exactly "disconnect" and a newline | done | `server/bi_message.cpp` | |
-| S236 | #22 `findradius` | the chain of entities within a radius | done | `server/bi_world.cpp` | |
-| S237 | #23 `bprint` | a print to everyone (qw: with a level first) | done | `server/bi_message.cpp` | |
-| S238 | #24 `sprint` | a print to one client (qw: with a level); a non-client prints "tried to sprint to a non-client" | done | `server/bi_message.cpp` | |
-| S239 | #25 `dprint` | a console print (q1: only with `developer`) | done | `server/bi_message.cpp` (always printed, S68) | |
-| S240 | #26 `ftos` | number to text | done | `server/catalogue.cpp` | |
-| S241 | #27 `vtos` | vector to text | done | `server/catalogue.cpp` | |
-| S242 | #28 `coredump` | prints every entity | done | `server/bi_world.cpp` | |
-| S243 | #29 `traceon` | statement tracing on | done | `server/bi_world.cpp` | |
-| S244 | #30 `traceoff` | tracing off | done | `server/bi_world.cpp` | |
-| S245 | #31 `eprint` | prints one entity | done | `server/bi_world.cpp` | |
-| S246 | #32 `walkmove` | a monster's step in a direction | done | `server/bi_monster.cpp` | |
-| S247 | #33 | unused: an error | done | `server/catalogue.cpp` | |
-| S248 | #34 `droptofloor` | drops self up to 256 units onto ground | done | `server/bi_world.cpp` | |
-| S249 | #35 `lightstyle` | sets a light style, sent to every client | done | `server/bi_message.cpp` | |
-| S250 | #36 `rint` | rounds | done | `server/catalogue.cpp` | |
-| S251 | #37 `floor` | floor | done | `server/catalogue.cpp` | |
-| S252 | #38 `ceil` | ceiling | done | `server/catalogue.cpp` | |
-| S253 | #39 | unused: an error | done | `server/catalogue.cpp` | |
-| S254 | #40 `checkbottom` | whether an entity stands on ground | done | `server/bi_monster.cpp` | |
-| S255 | #41 `pointcontents` | the contents at a point | done | `server/bi_world.cpp` | |
-| S256 | #42 | unused: an error | done | `server/catalogue.cpp` | |
-| S257 | #43 `fabs` | absolute value | done | `server/catalogue.cpp` | |
-| S258 | #44 `aim` | the autoaim direction by `sv_aim` (qw: skips players with `noaim`, and team-mates in teamplay) | done | `server/bi_world.cpp` | |
-| S259 | #45 `cvar` | a setting's value | done | `server/bi_settings.cpp` | |
-| S260 | #46 `localcmd` | text to the server's own console | done | `server/bi_settings.cpp` | |
-| S261 | #47 `nextent` | the next entity in use | done | `server/bi_world.cpp` | |
-| S262 | #48 `particle` (q1) / unused (qw) | a particle burst; in qw an error | done | `server/bi_message.cpp` | |
-| S263 | #49 `changeyaw` | turns toward the ideal yaw | done | `server/bi_monster.cpp` | |
-| S264 | #50 | unused: an error | done | `server/catalogue.cpp` | |
-| S265 | #51 `vectoangles` | angles of a vector | done | `server/catalogue.cpp` | |
-| S266 | #52 `WriteByte` | a byte to a message: the broadcast, one client, all reliably, the signon (only while loading), and in qw the multicast buffer | done | `server/bi_message.cpp` | |
-| S267 | #53 `WriteChar` | a signed byte | done | `server/bi_message.cpp` | |
-| S268 | #54 `WriteShort` | a short | done | `server/bi_message.cpp` | |
-| S269 | #55 `WriteLong` | a long | done | `server/bi_message.cpp` | |
-| S270 | #56 `WriteCoord` | a coordinate | done | `server/bi_message.cpp` | |
-| S271 | #57 `WriteAngle` | an angle | done | `server/bi_message.cpp` | |
-| S272 | #58 `WriteString` | a string | done | `server/bi_message.cpp` | |
-| S273 | #59 `WriteEntity` | an entity number | done | `server/bi_message.cpp` | |
-| S274 | #60 | unused in the stock tables: an error | done | ours `sin` there, an extension (`server/catalogue.cpp`) | |
+| S214 | #0 | unused: an error | done | `q1/server/catalogue.cpp` | |
+| S215 | #1 `makevectors` | the three direction vectors from angles | done | `q1/server/bi_world.cpp` | |
+| S216 | #2 `setorigin` | moves an entity and relinks it | done | `q1/server/catalogue.cpp` | |
+| S217 | #3 `setmodel` | sets the model by its precache; a brush model sets the size | done | `q1/server/bi_world.cpp` | |
+| S218 | #4 `setsize` | sets mins, maxs, size | done | `q1/server/bi_world.cpp` | |
+| S219 | #5 | unused (an old size builtin): an error | done | `q1/server/catalogue.cpp` | |
+| S220 | #6 `break` | a debugger stop | done | `q1/server/bi_world.cpp` (an error) | |
+| S221 | #7 `random` | 0..1 | done | `q1/server/catalogue.cpp` (our seeded generator) | |
+| S222 | #8 `sound` | starts a sound on an entity's channel; qw sends it only where it can be heard unless the channel's bit 8 or `sv_phs 0` | done | `q1/server/bi_message.cpp` | |
+| S223 | #9 `normalize` | the unit vector | done | `q1/server/catalogue.cpp` | |
+| S224 | #10 `error` | prints and stops the map | done | `q1/server/bi_settings.cpp` | |
+| S225 | #11 `objerror` | prints, frees self, stops | done | `q1/server/bi_settings.cpp` | |
+| S226 | #12 `vlen` | a vector's length | done | `q1/server/catalogue.cpp` | |
+| S227 | #13 `vectoyaw` | the yaw of a vector | done | `q1/server/catalogue.cpp` | |
+| S228 | #14 `spawn` | a new entity | done | `q1/server/catalogue.cpp` | |
+| S229 | #15 `remove` | frees an entity | done | `q1/server/catalogue.cpp` | |
+| S230 | #16 `traceline` | a line trace, the `trace_*` globals | done | `q1/server/bi_world.cpp` | |
+| S231 | #17 `checkclient` | a client a monster may see, rotated every 0.1 s | done | `q1/server/bi_world.cpp` | |
+| S232 | #18 `find` | the next entity whose string field matches | done | `q1/server/bi_world.cpp` | |
+| S233 | #19 `precache_sound` | adds a sound while loading | done | `q1/server/bi_settings.cpp` | |
+| S234 | #20 `precache_model` | adds a model while loading | done | `q1/server/bi_settings.cpp` | |
+| S235 | #21 `stuffcmd` | text to one client's console; qw drops the client on exactly "disconnect" and a newline | done | `q1/server/bi_message.cpp` | |
+| S236 | #22 `findradius` | the chain of entities within a radius | done | `q1/server/bi_world.cpp` | |
+| S237 | #23 `bprint` | a print to everyone (qw: with a level first) | done | `q1/server/bi_message.cpp` | |
+| S238 | #24 `sprint` | a print to one client (qw: with a level); a non-client prints "tried to sprint to a non-client" | done | `q1/server/bi_message.cpp` | |
+| S239 | #25 `dprint` | a console print (q1: only with `developer`) | done | `q1/server/bi_message.cpp` (always printed, S68) | |
+| S240 | #26 `ftos` | number to text | done | `q1/server/catalogue.cpp` | |
+| S241 | #27 `vtos` | vector to text | done | `q1/server/catalogue.cpp` | |
+| S242 | #28 `coredump` | prints every entity | done | `q1/server/bi_world.cpp` | |
+| S243 | #29 `traceon` | statement tracing on | done | `q1/server/bi_world.cpp` | |
+| S244 | #30 `traceoff` | tracing off | done | `q1/server/bi_world.cpp` | |
+| S245 | #31 `eprint` | prints one entity | done | `q1/server/bi_world.cpp` | |
+| S246 | #32 `walkmove` | a monster's step in a direction | done | `q1/server/bi_monster.cpp` | |
+| S247 | #33 | unused: an error | done | `q1/server/catalogue.cpp` | |
+| S248 | #34 `droptofloor` | drops self up to 256 units onto ground | done | `q1/server/bi_world.cpp` | |
+| S249 | #35 `lightstyle` | sets a light style, sent to every client | done | `q1/server/bi_message.cpp` | |
+| S250 | #36 `rint` | rounds | done | `q1/server/catalogue.cpp` | |
+| S251 | #37 `floor` | floor | done | `q1/server/catalogue.cpp` | |
+| S252 | #38 `ceil` | ceiling | done | `q1/server/catalogue.cpp` | |
+| S253 | #39 | unused: an error | done | `q1/server/catalogue.cpp` | |
+| S254 | #40 `checkbottom` | whether an entity stands on ground | done | `q1/server/bi_monster.cpp` | |
+| S255 | #41 `pointcontents` | the contents at a point | done | `q1/server/bi_world.cpp` | |
+| S256 | #42 | unused: an error | done | `q1/server/catalogue.cpp` | |
+| S257 | #43 `fabs` | absolute value | done | `q1/server/catalogue.cpp` | |
+| S258 | #44 `aim` | the autoaim direction by `sv_aim` (qw: skips players with `noaim`, and team-mates in teamplay) | done | `q1/server/bi_world.cpp` | |
+| S259 | #45 `cvar` | a setting's value | done | `q1/server/bi_settings.cpp` | |
+| S260 | #46 `localcmd` | text to the server's own console | done | `q1/server/bi_settings.cpp` | |
+| S261 | #47 `nextent` | the next entity in use | done | `q1/server/bi_world.cpp` | |
+| S262 | #48 `particle` (q1) / unused (qw) | a particle burst; in qw an error | done | `q1/server/bi_message.cpp` | |
+| S263 | #49 `changeyaw` | turns toward the ideal yaw | done | `q1/server/bi_monster.cpp` | |
+| S264 | #50 | unused: an error | done | `q1/server/catalogue.cpp` | |
+| S265 | #51 `vectoangles` | angles of a vector | done | `q1/server/catalogue.cpp` | |
+| S266 | #52 `WriteByte` | a byte to a message: the broadcast, one client, all reliably, the signon (only while loading), and in qw the multicast buffer | done | `q1/server/bi_message.cpp` | |
+| S267 | #53 `WriteChar` | a signed byte | done | `q1/server/bi_message.cpp` | |
+| S268 | #54 `WriteShort` | a short | done | `q1/server/bi_message.cpp` | |
+| S269 | #55 `WriteLong` | a long | done | `q1/server/bi_message.cpp` | |
+| S270 | #56 `WriteCoord` | a coordinate | done | `q1/server/bi_message.cpp` | |
+| S271 | #57 `WriteAngle` | an angle | done | `q1/server/bi_message.cpp` | |
+| S272 | #58 `WriteString` | a string | done | `q1/server/bi_message.cpp` | |
+| S273 | #59 `WriteEntity` | an entity number | done | `q1/server/bi_message.cpp` | |
+| S274 | #60 | unused in the stock tables: an error | done | ours `sin` there, an extension (`q1/server/catalogue.cpp`) | |
 | S275 | #61 | unused: an error | done | ours `cos`, an extension | |
 | S276 | #62 | unused: an error | done | ours `sqrt`, an extension | |
-| S277 | #63 | unused: an error | done | `server/catalogue.cpp` | |
-| S278 | #64 | unused: an error | done | `server/catalogue.cpp` | |
-| S279 | #65 | unused: an error | done | `server/catalogue.cpp` | |
-| S280 | #66 | unused: an error | done | `server/catalogue.cpp` | |
-| S281 | #67 `movetogoal` | a monster's chase step | done | `server/bi_monster.cpp` | |
-| S282 | #68 `precache_file` | nothing, returns its argument | done | `server/catalogue.cpp` | |
-| S283 | #69 `makestatic` | the entity becomes a static one and is freed | done | `server/bi_world.cpp` | |
-| S284 | #70 `changelevel` | queues the level change once per map | done | `server/bi_settings.cpp` | |
-| S285 | #71 | unused: an error | done | `server/catalogue.cpp` | |
-| S286 | #72 `cvar_set` | sets a setting | done | `server/bi_settings.cpp` | |
-| S287 | #73 `centerprint` | a centred print to one client | done | `server/bi_message.cpp` | |
-| S288 | #74 `ambientsound` | a looping sound in the signon | done | `server/bi_message.cpp` | |
-| S289 | #75 `precache_model2` | as #20 | done | `server/catalogue.cpp` | |
-| S290 | #76 `precache_sound2` | as #19 | done | `server/catalogue.cpp` | |
-| S291 | #77 `precache_file2` | as #68 | done | `server/catalogue.cpp` | |
-| S292 | #78 `setspawnparms` | a client's saved parms into `parm1..16` | done | `server/bi_world.cpp` | |
-| S293 | #79 `logfrag` (qw) | a frag line, backslash between killer and killed, to the frag log | done | `server/bi_settings.cpp` (the file and the `log` packet are S2, S168) | |
-| S294 | #80 `infokey` (qw) | the world's server info (or local info), a player's user info, `ip`, `ping` | done | `server/bi_settings.cpp` | |
-| S295 | #81 `stof` (qw) | text to number | done | `server/catalogue.cpp` | |
-| S296 | #82 `multicast` (qw) | sends the multicast buffer to all, those who can hear, those who can see, each also reliably | done | `server/bi_message.cpp` | |
+| S277 | #63 | unused: an error | done | `q1/server/catalogue.cpp` | |
+| S278 | #64 | unused: an error | done | `q1/server/catalogue.cpp` | |
+| S279 | #65 | unused: an error | done | `q1/server/catalogue.cpp` | |
+| S280 | #66 | unused: an error | done | `q1/server/catalogue.cpp` | |
+| S281 | #67 `movetogoal` | a monster's chase step | done | `q1/server/bi_monster.cpp` | |
+| S282 | #68 `precache_file` | nothing, returns its argument | done | `q1/server/catalogue.cpp` | |
+| S283 | #69 `makestatic` | the entity becomes a static one and is freed | done | `q1/server/bi_world.cpp` | |
+| S284 | #70 `changelevel` | queues the level change once per map | done | `q1/server/bi_settings.cpp` | |
+| S285 | #71 | unused: an error | done | `q1/server/catalogue.cpp` | |
+| S286 | #72 `cvar_set` | sets a setting | done | `q1/server/bi_settings.cpp` | |
+| S287 | #73 `centerprint` | a centred print to one client | done | `q1/server/bi_message.cpp` | |
+| S288 | #74 `ambientsound` | a looping sound in the signon | done | `q1/server/bi_message.cpp` | |
+| S289 | #75 `precache_model2` | as #20 | done | `q1/server/catalogue.cpp` | |
+| S290 | #76 `precache_sound2` | as #19 | done | `q1/server/catalogue.cpp` | |
+| S291 | #77 `precache_file2` | as #68 | done | `q1/server/catalogue.cpp` | |
+| S292 | #78 `setspawnparms` | a client's saved parms into `parm1..16` | done | `q1/server/bi_world.cpp` | |
+| S293 | #79 `logfrag` (qw) | a frag line, backslash between killer and killed, to the frag log | done | `q1/server/bi_settings.cpp` (the file and the `log` packet are S2, S168) | |
+| S294 | #80 `infokey` (qw) | the world's server info (or local info), a player's user info, `ip`, `ping` | done | `q1/server/bi_settings.cpp` | |
+| S295 | #81 `stof` (qw) | text to number | done | `q1/server/catalogue.cpp` | |
+| S296 | #82 `multicast` (qw) | sends the multicast buffer to all, those who can hear, those who can see, each also reliably | done | `q1/server/bi_message.cpp` | |
 
 ## S-K. The server's own words to players
 
@@ -378,14 +378,14 @@ program's form.
 | S298 | "server shutdown" (qw) | sent to every client on `quit` | done | `q1/net/qw_server.cpp` (qw_shutdown) | 3 |
 | S299 | "<name> timed out" (both) | everyone told after the silence of `timeout` | done | `q1/net/qw_server.cpp` | |
 | S300 | "<name> overflowed" (qw) | a client whose reliable stream overflowed is dropped and everyone told | done | `q1/net/qw_server.cpp` (qw_frame) | 3 |
-| S301 | "Pause not allowed.", "Spectators can not pause." (qw; q1 the first) | a refused pause | done | `server/commands.cpp` | |
-| S302 | "<name> paused the game", "<name> unpaused the game" (both) | everyone told who paused | done | `server/commands.cpp` (request_pause; a multiplayer game words it by the state before, as QuakeWorld does) | 3 |
-| S303 | "Server is paused." (qw) | a player who begins while paused | done | `server/commands.cpp` (tell_paused, from connect) | 3 |
-| S304 | "Pause released since no players are left." (qw) | the server unpauses when the last player leaves | done | `server/commands.cpp` (request_pause) | 3 |
+| S301 | "Pause not allowed.", "Spectators can not pause." (qw; q1 the first) | a refused pause | done | `q1/server/commands.cpp` | |
+| S302 | "<name> paused the game", "<name> unpaused the game" (both) | everyone told who paused | done | `q1/server/commands.cpp` (request_pause; a multiplayer game words it by the state before, as QuakeWorld does) | 3 |
+| S303 | "Server is paused." (qw) | a player who begins while paused | done | `q1/server/commands.cpp` (tell_paused, from connect) | 3 |
+| S304 | "Pause released since no players are left." (qw) | the server unpauses when the last player leaves | done | `q1/server/commands.cpp` (request_pause) | 3 |
 | S305 | chat lines (both) | "<name>: " public, "(<name>): " team, "[SPEC] <name>: " a spectator's (to spectators only with `sv_spectalk 0`, and always for his team chat), "console: " the operator's | done | `engine/server/chat.cpp` (the operator's is S9) | |
 | S306 | flood protection (qw) | after the rule's count of chat lines in its seconds: "FloodProt: You can't talk for N seconds." (or the custom line), then "You can't talk for N more seconds" until it lifts; paused time does not count | done | `engine/server/guards.cpp` | |
-| S307 | "Can't suicide -- allready dead!" (both) | `kill` while dead | done | `server/commands.cpp` (every game; spectators too) | 3 |
-| S308 | "godmode ON/OFF", "notarget ON/OFF", "noclip ON/OFF", "flymode ON/OFF" (both) | the cheats' answers | done | `server/commands.cpp` (single-player form; see S12) | |
+| S307 | "Can't suicide -- allready dead!" (both) | `kill` while dead | done | `q1/server/commands.cpp` (every game; spectators too) | 3 |
+| S308 | "godmode ON/OFF", "notarget ON/OFF", "noclip ON/OFF", "flymode ON/OFF" (both) | the cheats' answers | done | `q1/server/commands.cpp` (single-player form; see S12) | |
 | S309 | "Kicked by <who>: <reason>" (q1) | a kick with its reason | done | `engine/server/admin.cpp` (our wording) | |
 | S310 | "<name> entered the game" (q1, console) | the host's console notes a player's arrival | done | the server log (`q1/net/qw_server.cpp`) | |
 | S311 | "Spectator <name> connected", "Client <name> removed" (qw, console) | the operator's notes | done | the server log (`q1/net/qw_server.cpp`) | |
@@ -396,7 +396,7 @@ program's form.
 | --- | --- | --- | --- | --- | --- |
 | S312 | the download rule (qw) | refused (an answer of size -1) when the path has "..", starts with "." or "/", has no folder, its kind is switched off, it is missing, or it is a map from a pack; the name is lowercased; "Downloading <file> to <name>" on the console | done | `q1/net/qw_signon.cpp` (`download_allowed`, files read from the game folder) | |
 | S313 | the download's pieces (qw) | 768 bytes a piece on the reliable stream, each with its percent, the next on `nextdl` | done | `q1/net/qw_signon.cpp` (also the chunked form) | |
-| S314 | the frag log's form (qw) | one line a frag, backslashes around killer and killed | done | `server/bi_settings.cpp` (kept in memory: S2, S168) | |
+| S314 | the frag log's form (qw) | one line a frag, backslashes around killer and killed | done | `q1/server/bi_settings.cpp` (kept in memory: S2, S168) | |
 | S315 | the address filter's check (qw) | every packet from a filtered address is refused before anything else | done | `engine/server/admin.cpp` | |
 | S316 | the server's statistics (qw) | CPU use, response time and packets a frame, measured over a run of frames, shown by `status` | done | `engine/server/admin.cpp` (our own counters) | |
 

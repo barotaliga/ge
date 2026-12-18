@@ -6,7 +6,7 @@
 // ge:keywords save_change_parms apply_settings note_hook fixed_clock date_text inhibit
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_qc_server_test.cpp
-#include "shooters_edge/server/qc_server.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
 #if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_framemove.hpp"
@@ -21,11 +21,11 @@
 #include "shooter/frame.hpp"
 #include "shooter/settings.hpp"
 #include "shooters_edge/classic/coop.hpp"
-#include "shooters_edge/server/builtins.hpp"
-#include "shooters_edge/server/catalogue.hpp"
+#include "shooters_edge/q1/server/builtins.hpp"
+#include "shooters_edge/q1/server/catalogue.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
 #include "shooters_edge/server/client_data.hpp"
-#include "shooters_edge/server/commands.hpp"
 #include "shooters_edge/server/rjump_rules.hpp"
 #include "shooters_edge/server/shot_help.hpp"
 

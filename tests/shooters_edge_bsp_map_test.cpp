@@ -14,8 +14,8 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 #include "shooters_edge/server/test_mod.hpp"
 
 namespace {

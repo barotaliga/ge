@@ -7,13 +7,13 @@
 // ge:keywords kcatalogue install_catalogue offers_extension extension-registry
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_qc_builtins_test.cpp
-#include "shooters_edge/server/catalogue.hpp"
+#include "shooters_edge/q1/server/catalogue.hpp"
 
 #include <cstring>
 #include <string_view>
 
 #include "progs/stdlib.hpp"
-#include "shooters_edge/server/builtins.hpp"
+#include "shooters_edge/q1/server/builtins.hpp"
 
 namespace shooters_edge::server {
 

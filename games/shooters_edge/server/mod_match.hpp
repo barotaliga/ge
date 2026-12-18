@@ -43,7 +43,7 @@
 #include "progs/file.hpp"
 #include "progs/native.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/server/qc_server.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/sim/rules_api.hpp"
 
 namespace shooters_edge::server {

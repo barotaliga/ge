@@ -44,7 +44,7 @@
       "why": "struct: the records and the two tables of calls of Quake II's game library interface, laid out byte for byte as an existing, unmodified game library was compiled against (sizes and offsets measured, porting/shooters-edge/q2-game-library.md); a field cannot move or change type and still load a mod. Declarations only, under this tree's own names"
     },
     {
-      "file": "games/shooters_edge/server/catalogue.cpp",
+      "file": "games/shooters_edge/q1/server/catalogue.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "numbers: kCatalogue, each builtin's number beside its name and our function: the numbers are the interface every existing program's bytecode calls by, so a row cannot carry another number and still run a mod. A table of data in our own row type; the builtins themselves are our functions elsewhere"

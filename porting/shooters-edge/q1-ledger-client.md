@@ -101,17 +101,17 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C48 | `vid_describemodes` (both) | list every video mode | not-taken | platform video modes: the window, its size and its display are engine/platform (vid_fullscreen, vid_displays) |  |
 | C49 | `status` (q1) | the server's name, map and every player's frags, time and address | done | games/shooters_edge/q1/net/qw_admin.cpp (on a game you host) |  |
 | C50 | `quit` (both) | leave the game | done | games/shooters_edge/client/main.cpp |  |
-| C51 | `god` (q1) | cheat: take no damage | done | games/shooters_edge/client/listen.cpp (campaign), server/commands.cpp |  |
-| C52 | `notarget` (q1) | cheat: monsters do not see you | done | games/shooters_edge/client/listen.cpp, server/commands.cpp |  |
-| C53 | `fly` (q1) | cheat: fly | done | games/shooters_edge/client/listen.cpp, server/commands.cpp |  |
+| C51 | `god` (q1) | cheat: take no damage | done | games/shooters_edge/client/listen.cpp (campaign), q1/server/commands.cpp |  |
+| C52 | `notarget` (q1) | cheat: monsters do not see you | done | games/shooters_edge/client/listen.cpp, q1/server/commands.cpp |  |
+| C53 | `fly` (q1) | cheat: fly | done | games/shooters_edge/client/listen.cpp, q1/server/commands.cpp |  |
 | C54 | `map` (q1) | start a game on a map (the window becomes the server) | done | games/shooters_edge/client/main.cpp |  |
-| C55 | `restart` (q1) | start the map again | done | games/shooters_edge/client/listen.cpp (campaign), server/commands.cpp |  |
-| C56 | `changelevel` (q1) | go to another map keeping the players | done | games/shooters_edge/client/listen.cpp, server/commands.cpp |  |
+| C55 | `restart` (q1) | start the map again | done | games/shooters_edge/client/listen.cpp (campaign), q1/server/commands.cpp |  |
+| C56 | `changelevel` (q1) | go to another map keeping the players | done | games/shooters_edge/client/listen.cpp, q1/server/commands.cpp |  |
 | C57 | `changelevel2` (q1) | the mission pack's change of level that keeps the level's state | not-taken | not in the stock build (a build switch the stock release leaves off) |  |
 | C58 | `connect` (both) | join a server by address | done | games/shooters_edge/net/remote.cpp (QuakeWorld and Quake II servers) |  |
 | C59 | `reconnect` (both) | join the same server again (and the next signon after a map change) | done | games/shooters_edge/net/remote.cpp |  |
 | C60 | `name` (q1) | your name | done | engine/console/view.cpp (a setting; q1 has a command) |  |
-| C61 | `noclip` (q1) | cheat: pass through walls | done | games/shooters_edge/client/listen.cpp, server/commands.cpp |  |
+| C61 | `noclip` (q1) | cheat: pass through walls | done | games/shooters_edge/client/listen.cpp, q1/server/commands.cpp |  |
 | C62 | `version` (both) | print the build's version and date | done | net/remote.cpp (`version` prints "Version ShootersEdge 0.1"; no build date, so builds stay reproducible: docs/porting/client.md) | 3 |
 | C63 | `please` (q1) | id staff only: grant the god bits by address | not-taken | not in the stock build (built only with the staff switch) |  |
 | C64 | `say` (both) | chat to everyone | done | engine/console/talk.cpp |  |
@@ -127,7 +127,7 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C74 | `ping` (q1) | every player's ping on the server | done | q1/net/q1_remote.cpp, client/listen.cpp (forwarded as tell is) | 3 |
 | C75 | `load` (q1) | load a saved game (s0..s11) | done | games/shooters_edge/client/game_folder.cpp |  |
 | C76 | `save` (q1) | save the game to a slot | done | games/shooters_edge/client/game_folder.cpp |  |
-| C77 | `give` (q1) | cheat: weapons, ammo, health, armour or keys | done | games/shooters_edge/client/listen.cpp, server/commands.cpp |  |
+| C77 | `give` (q1) | cheat: weapons, ammo, health, armour or keys | done | games/shooters_edge/client/listen.cpp, q1/server/commands.cpp |  |
 | C78 | `startdemos` (q1) | the demos the title loop plays in turn | done | games/shooters_edge/client/main.cpp |  |
 | C79 | `demos` (q1) | go back to the title demo loop | done | games/shooters_edge/client/game_adapter.cpp (ours lists the recordings; kept by choice, q1-sp-gaps.md) |  |
 | C80 | `stopdemo` (q1) | stop the demo playing | done | games/shooters_edge/client/main.cpp |  |
@@ -227,7 +227,7 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C169 | `m_yaw` (both, 0.022) | mouse turn scale | done | genres/shooter/controls.cpp |  |
 | C170 | `m_forward` (both, 1) | mouse forward-back scale with mouse look off | done | genres/shooter/controls.cpp |  |
 | C171 | `m_side` (both, 0.8) | mouse sidestep scale with +strafe | done | genres/shooter/controls.cpp (the mouse's sideways counts times sensitivity times m_side, 0.8) | 3 |
-| C172 | `registered` (both, 0) | whether the full game's pack is loaded (the program reads it) | done | games/shooters_edge/client/installs.cpp, server/qc_server.cpp |  |
+| C172 | `registered` (both, 0) | whether the full game's pack is loaded (the program reads it) | done | games/shooters_edge/client/installs.cpp, q1/server/qc_server.cpp |  |
 | C173 | `cmdline` (q1, 0) | the command line, readable by the program | not-taken | nothing in play reads it |  |
 | C174 | `con_notifytime` (both, 3) | how long the notify lines stay | done | engine/console/view.cpp |  |
 | C175 | `d_subdiv16` (both, 1) | a renderer switch or diagnostic | not-taken | renderer internals: our renderer is its own (docs/rendering.md); nothing a player sets |  |
@@ -294,13 +294,13 @@ and from client-gaps.md and q1-sp-gaps.md where those notes already settled a ro
 | C236 | `timelimit` (q1, 0) | minutes that end the match | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_game.cpp, menu host page |  |
 | C237 | `teamplay` (q1, 0) | team rules | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_game.cpp, menu host page |  |
 | C238 | `samelevel` (q1, 0) | stay on the same map | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_game.cpp |  |
-| C239 | `noexit` (q1, 0) | the exit kills in deathmatch | done | server/qc_server.cpp's setting, the window's listen server's too | 3 |
-| C240 | `developer` (both, 0) | print developer messages (the program's dprint lines) | done | server/qc_server.cpp developer: a Quake single-player program's dprint lines only with it on (server/bi_message.cpp) | 3 |
+| C239 | `noexit` (q1, 0) | the exit kills in deathmatch | done | q1/server/qc_server.cpp's setting, the window's listen server's too | 3 |
+| C240 | `developer` (both, 0) | print developer messages (the program's dprint lines) | done | q1/server/qc_server.cpp developer: a Quake single-player program's dprint lines only with it on (q1/server/bi_message.cpp) | 3 |
 | C241 | `skill` (q1, 1) | the next map's skill | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_coop_game.cpp, menu SKILL |  |
 | C242 | `deathmatch` (q1, 0) | deathmatch rules | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_game.cpp, menu GAME TYPE |  |
 | C243 | `coop` (q1, 0) | cooperative rules | done | the window's own server (the SERVER section checks the meaning): client/coop_mode.cpp |  |
 | C244 | `pausable` (q1, 1) | whether pause works in a network game | done | the window's own server (the SERVER section checks the meaning): q1/net/qw_game.cpp |  |
-| C245 | `temp1` (q1, 0) | a spare setting some mods read | done | server/qc_server.cpp's setting, the window's listen server's too | 3 |
+| C245 | `temp1` (q1, 0) | a spare setting some mods read | done | q1/server/qc_server.cpp's setting, the window's listen server's too | 3 |
 | C246 | `joystick` (both, 0) | use the joystick | not-taken | the old joystick axis table: devices, axes and bindings are engine/input (gamepads, sticks, wheels) and stronger |  |
 | C247 | `joybuttons` (q1, 4) | DOS joystick buttons | not-taken | the old joystick axis table: devices, axes and bindings are engine/input (gamepads, sticks, wheels) and stronger |  |
 | C248 | `auxlook` (q1, 1) | DOS aux look | not-taken | the old joystick axis table: devices, axes and bindings are engine/input (gamepads, sticks, wheels) and stronger |  |
@@ -462,7 +462,7 @@ and the campaign on our own host hands the client the same events without the wi
 | C420 | clientdata (15) (q1) | your view height, ideal pitch, punch, velocity, items, ground and water bits, weapon frame and model, armour, health, ammo counts, active weapon | done | q1_convert_single.cpp |  |
 | C421 | stopsound (16) (both) | stop an entity's channel | done | q1/net/qw_svc.cpp |  |
 | C422 | updatecolors (17) (q1) | a player's shirt and pants | done | q1_convert_single.cpp |  |
-| C423 | particle (18) (q1) | a burst of particles of a colour with a direction | done | a recorded .dem keeps every colour: blood's two as before, any other a burst of the colour's row of 8 along its way, a count of 255 an explosion; the campaign's program asks the same (q1/client/q1_demo_single.cpp, app/effects.cpp `burst`, server/bi_message.cpp; tests/shooters_edge_demo_test.cpp, tests/shooters_edge_effects_test.cpp) | 3 |
+| C423 | particle (18) (q1) | a burst of particles of a colour with a direction | done | a recorded .dem keeps every colour: blood's two as before, any other a burst of the colour's row of 8 along its way, a count of 255 an explosion; the campaign's program asks the same (q1/client/q1_demo_single.cpp, app/effects.cpp `burst`, q1/server/bi_message.cpp; tests/shooters_edge_demo_test.cpp, tests/shooters_edge_effects_test.cpp) | 3 |
 | C424 | damage (19) (both) | armour and blood taken and where from (the hurt tint and kick) | done | q1/net/qw_svc.cpp, q1_convert_single.cpp |  |
 | C425 | spawnstatic (20) (both) | a fixed model with no number | done | q1/net/qw_svc.cpp |  |
 | C426 | spawnbaseline (22) (both) | an entity's first state | done | q1/net/qw_svc.cpp |  |

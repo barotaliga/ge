@@ -17,7 +17,7 @@
 #include "check.hpp"
 #include "progs/assembler.hpp"
 #include "progs/localized.hpp"
-#include "shooters_edge/server/catalogue.hpp"
+#include "shooters_edge/q1/server/catalogue.hpp"
 #include "shooters_edge/server/messages.hpp"
 #include "shooters_edge_qc_fixture.hpp"
 

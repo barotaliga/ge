@@ -1,7 +1,7 @@
 ---
 title: A view the runner fills is stale after any call that is not a frame
 date: 2026-11-04
-scope: games/shooters_edge/server/rules_world.cpp, games/shooters_edge/server/commands.cpp, games/shooters_edge/net/
+scope: games/shooters_edge/server/rules_world.cpp, games/shooters_edge/q1/server/commands.cpp, games/shooters_edge/net/
 concepts: [rules-world, fill-world, rules-runner, commands, connect, save-load, digests]
 ---
 

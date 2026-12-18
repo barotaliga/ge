@@ -383,7 +383,7 @@ are not heard from far away [derived].
 - `frame_move` links a noclipping player without touches [read].
 - A flying player goes through `physics_toss`, one straight push that stops at the first wall
   [read].
-- games/shooters_edge/server/commands.cpp accepts god and give but changes nothing, has no
+- games/shooters_edge/q1/server/commands.cpp accepts god and give but changes nothing, has no
   notarget, and needs cheats on [read].
 
 ## 20. host_framerate (rank 3)

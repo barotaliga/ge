@@ -1,7 +1,7 @@
 ---
 title: Put what every runner keeps in a base struct, so the QC code is untouched
 date: 2026-11-04
-scope: games/shooters_edge/server/rules_runner.hpp, games/shooters_edge/server/qc_server.hpp
+scope: games/shooters_edge/server/rules_runner.hpp, games/shooters_edge/q1/server/qc_server.hpp
 concepts: [rules-runner, rules-common, qc-runner, qc-of, hosts]
 ---
 

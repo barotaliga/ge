@@ -4,7 +4,7 @@
 // ge:keywords client_command server_command set_user_info set_local_info request_pause call_hook
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_qc_hooks_test.cpp
-#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -12,7 +12,7 @@
 
 #include "progs/text.hpp"
 #include "shooter/client.hpp"
-#include "shooters_edge/server/builtins.hpp"
+#include "shooters_edge/q1/server/builtins.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
 #include "shooters_edge/server/shot_help.hpp"
 

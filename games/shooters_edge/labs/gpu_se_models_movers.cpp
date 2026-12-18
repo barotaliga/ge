@@ -40,8 +40,8 @@
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/labs/warp_film.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
-#include "shooters_edge/server/qc_server.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 #include "vfs/pak.hpp"
 

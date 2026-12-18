@@ -234,7 +234,7 @@ void run(gl::Lab& lab) {
     lab.fail(
         "se-mod: the mod faulted " + std::to_string(r.faults) + " times; the last: " + r.last_fault,
         "next: read the fault's QC stack and the builtin it names in "
-        "games/shooters_edge/server/catalogue.hpp");
+        "games/shooters_edge/q1/server/catalogue.hpp");
   if (opt.progs.empty() && !r.ended)
     lab.fail("se-mod: the test mod's time limit never ended the match",
              "next: raise --frames or read StartFrame in games/shooters_edge/server/test_mod.cpp");

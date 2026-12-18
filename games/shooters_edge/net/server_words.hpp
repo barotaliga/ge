@@ -17,7 +17,7 @@
 
 namespace shooters_edge::net {
 
-// QuakeWorld's: the masters, then the rules' own (server/commands.cpp's console lines).
+// QuakeWorld's: the masters, then the rules' own (q1/server/commands.cpp's console lines).
 inline constexpr ge::server::GameWord kQwServerWords[] = {
     {"map", "map <name>: start a new match on that map"},
     {"changelevel", "changelevel <name>: Goes on to that map, keeping the players.", nullptr,

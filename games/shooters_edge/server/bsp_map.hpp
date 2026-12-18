@@ -26,7 +26,7 @@
 
 #include "brush/map.hpp"
 #include "shooter/bsp_world.hpp"
-#include "shooters_edge/server/qc_server.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 
 namespace shooters_edge::server {
 

@@ -13,8 +13,8 @@
 #include "core/num.hpp"
 #include "progs/vm.hpp"
 #include "shooter/frame.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
 #include "shooters_edge/server/campaign_episodes.hpp"
-#include "shooters_edge/server/commands.hpp"
 
 namespace shooters_edge::server {
 

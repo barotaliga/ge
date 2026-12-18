@@ -58,7 +58,7 @@
 // ge:test tests/shooters_edge_qc_builtins_test.cpp
 #pragma once
 
-#include "shooters_edge/server/qc_server.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 
 namespace shooters_edge::server {
 

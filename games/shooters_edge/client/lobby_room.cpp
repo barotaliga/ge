@@ -11,7 +11,7 @@
 #include "shooters_edge/bots/bot_guest.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix_dedicated.hpp"
-#include "shooters_edge/server/commands.hpp"
+#include "shooters_edge/q1/server/commands.hpp"
 
 namespace sb = ge::shooterbots;
 

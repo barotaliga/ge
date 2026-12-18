@@ -12,7 +12,7 @@
 
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
-#include "shooters_edge/server/qc_server.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 
 namespace shooters_edge::client {
 
