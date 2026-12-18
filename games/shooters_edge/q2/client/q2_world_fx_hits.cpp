@@ -170,7 +170,7 @@ bool trail(const FxHit& h, FxState& s, double t, FxFrame& out) {
 
 }  // namespace
 
-void q2_blast_says(const FxState& s, const FxScene& l, int code, BlastSays& out) {
+void q2_blast_says(const FxState& /*s*/, const FxScene& l, int code, BlastSays& out) {
   // With our weapons its code says what it was (a grenade's burns less than a rocket's).
   out.known = l.q2_arms;
   if (out.known) out.of = fx::q2_blast_of(code);

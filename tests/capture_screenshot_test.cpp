@@ -61,7 +61,7 @@ std::vector<fs::path> pngs(const fs::path& dir, const char* ext = ".png") {
   return out;
 }
 
-const gc::ScreenshotSettings kPng{"png", 90, 444, "", "", 6};
+const gc::ScreenshotSettings kPng{"png", 90, "", ""};
 
 }  // namespace
 
@@ -261,8 +261,8 @@ TEST(a_name_asked_between_two_copies_is_written_once_from_the_second) {
 }
 
 // A template (`scr_template`) names each screenshot by the first free number in its X's; one with
-// no X is a plain name; one leaving the folder is passed over for the time's name. Compression 0
-// stores a png's rows unpacked.
+// no X is a plain name; one leaving the folder is passed over for the time's name. The encoder
+// asked to store keeps a png's rows unpacked.
 TEST(a_template_numbers_its_xs_and_compression_zero_stores_the_rows) {
   CHECK(gc::screenshot_template_name("quakeXXX", 7) == "quake007");
   CHECK(gc::screenshot_template_name("aXXb", 42) == "a42b");

@@ -1,0 +1,6 @@
+---
+type: Removed
+title: Settings that only grew the code are gone (second batch)
+---
+
+The cvar round's second batch of drops. The classic look loses `r_drawflat` and its wall and floor colours, the fast sky's colour, the per-liquid alphas (`r_slimealpha`, `r_lavaalpha`, `r_telealpha` follow `r_wateralpha`) and the per-kind light switches (`r_rocketlight`, `r_explosionlight`, `r_powerupglow`). The console loses `con_bgtop`, `con_bgbottom`, `con_bgimage` and `con_clock`; a dedicated server loses `con_prefix`, `con_logfile_flush`, `con_logfile_prefix` and `net_log_flush` (the log stamps each line with the date and minute); team chat's flood guard is fixed at four lines in four seconds. Screenshots lose `scr_chroma` and `scr_compression`; Quake II's TV relay loses its `sv_mvd_no*`, `sv_mvd_spawn_dummy`, `tv_filterversion`, `tv_statshack` and `tv_freezehack` workarounds; downloads lose `cl_http_debug`, `cl_http_insecure` and `cl_http_maxconnections`. Quake II loses the modern clients' visual tweaks (its particle, light, rail trail, explosion, sky, texture, status bar picture, lag graph, font, console picture and stamp format settings, `ogg_shuffle`, `ogg_menu_track`, `ogg_remap_tracks`, `cl_warn_on_fps_rounding`), keeping its own look as it was.
