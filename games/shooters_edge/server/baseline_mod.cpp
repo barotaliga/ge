@@ -1,43 +1,19 @@
-// The baseline mod (the arena's rules in C++) as a progs, and the arena's entity text for it.
+// The test arena's entity text for the baseline mod, and the baseline programs' answer in a build
+// without Quake (Quake's module builds them: q1/server/q1_programs.cpp).
 //
-// ge:summary The baseline deathmatch mod built from the arena's rules in C++, and its entity text
+// ge:summary The test arena's entity text for the baseline mod; no baseline programs without Quake
 // ge:keywords baseline-mod baseline_mod entity-text native-arena
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_baseline_mod_test.cpp
 #include "shooters_edge/server/baseline_mod.hpp"
 
 #include "shooters_edge/profiles/built_games.hpp"
-#if SE_BUILT_Q1
-#include "shooters_edge/q1/rules/arena.hpp"
-#include "shooters_edge/q1/rules/campaign.hpp"
-#include "shooters_edge/server/rules_package.hpp"
-#endif
 
 namespace shooters_edge::server {
 
-// Our own rules (rules/) are Quake's deathmatch and campaign, built only in a build with Quake
-// (SE_BUILT_Q1); without it each program answers that this build has none.
-#if SE_BUILT_Q1
-
-bool baseline_mod(ge::progs::Progs& out, std::string& error) {
-  if (rules_progs(arena_rules(), out, error)) return true;
-  error = "the baseline mod: " + error + "; the game is built wrong (games/shooters_edge/q1/rules)";
-  return false;
-}
-
-bool campaign_mod(ge::progs::Progs& out, std::string& error) {
-  if (rules_progs(campaign_rules(), out, error)) return true;
-  error = "the campaign: " + error + "; the game is built wrong (games/shooters_edge/q1/rules)";
-  return false;
-}
-
-bool own_mod(const std::string& name, ge::progs::Progs& out, std::string& error) {
-  if (name == "arena") return baseline_mod(out, error);
-  if (name == "campaign") return campaign_mod(out, error);
-  error = "no program of ours is named \"" + name + "\"; the programs are arena and campaign";
-  return false;
-}
-#else
+// Our own programs are Quake's deathmatch and campaign (q1/rules): Quake's module builds them
+// (q1/server/q1_programs.cpp). A build without Quake answers that it has none.
+#if !SE_BUILT_Q1
 bool baseline_mod(ge::progs::Progs&, std::string& error) {
   error = "the baseline mod: this build has no Quake, whose rules it is (SE_GAMES)";
   return false;
