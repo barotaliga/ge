@@ -426,9 +426,9 @@ void run(ge::lab::Lab& lab) {
     tc.cvars().add({.name = "r_water", .fallback = "high", .kind = con::CvarKind::text});
     tc.cvars().add({.name = "r_bloom", .fallback = "1", .kind = con::CvarKind::boolean});
     con::add_preset_command(tc, kTable, "r_quality <level>: The picture's quality.");
-    for (const auto& [cvar, value] :
+    for (const auto& [cvar, setting] :
          {std::pair{"con_bgalpha", "0.88"}, std::pair{"con_height", "0.9"}})
-      tc.cvars().set(cvar, value, con::Source::code);
+      tc.cvars().set(cvar, setting, con::Source::code);
     tc.execute("alias racemode \"r_quality 1; echo race mode\"");
     tc.execute("r_quality 2");
     for (const char* entry : {"type r_quality", "type r_quality 3", "type racemode"}) {
