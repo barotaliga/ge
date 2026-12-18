@@ -79,6 +79,21 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
       if (part->playing != was)
         q3_things_said().push_back(std::to_string(fig.entity) + " figure starts animation " +
                                    std::to_string(part->playing & ~gc::kQ3AnimToggle) + "\n");
+  // Every player in another game's figure (cr_models): its one piece, no ragdoll, no wounds.
+  if (const Q3WornFigure* worn =
+          f.picture != nullptr ? q3_worn_figure(worn_figures_, f.picture->all_figures) : nullptr) {
+    if ((fig.powers & 1 << gc::kQ3PowerInvisibility) == 0)
+      effects_.stands(fig.origin, memory.figure.legs_yaw.angle);
+    add_carried_flags(f, fig);
+    add_mark(f, fig);
+    const float roll = q3_barrel_angle(memory.barrel, scene.time_ms, fig.firing);
+    if (fig.own && eyes_.through == nullptr) {
+      add_own_weapon(f, scene, fig, &look->files.table, pose, roll);
+      return;
+    }
+    add_worn_figure(f, scene, fig, *worn, memory);
+    return;
+  }
   const bool limp = limp_on_ && limp_pose(scene, fig, *look, pose, memory);
   if (!limp) note_alive(fig, *look, pose);
   // Whoever can be seen casts a shadow, the viewer's own figure too.
@@ -180,6 +195,50 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   add_held(f, fig, on, at.torso, look->files.torso, pose.torso_before, pose.torso_frame,
            pose.torso_back, memory, scene.time_ms);
   casts();
+}
+
+void Q3Things::add_worn_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
+                               const Q3WornFigure& body, Remembered& memory) {
+  const Q3WornPose pose =
+      q3_worn_pose(body.runs, fig.pose.legs_anim, fig.pose.torso_anim, memory.worn, scene.time_ms);
+  // A power's shell is the figure drawn again in its material, as over the game's own figure.
+  std::array<int32_t, 4> drawn_as{-1, -1, -1, -1};
+  size_t copies = 1;
+  if ((fig.powers & 1 << gc::kQ3PowerInvisibility) != 0) {
+    drawn_as[0] = shells_.unseen;
+  } else {
+    if ((fig.powers & 1 << gc::kQ3PowerQuad) != 0)
+      drawn_as[copies++] = fig.red_team && shells_.red_quad >= 0 ? shells_.red_quad : shells_.quad;
+    if ((fig.powers & 1 << gc::kQ3PowerRegeneration) != 0 &&
+        scene.time_ms / kRegenBlinkMs % 10 == 1)
+      drawn_as[copies++] = shells_.regen;
+    if ((fig.powers & 1 << gc::kQ3PowerBattleSuit) != 0) drawn_as[copies++] = shells_.suit;
+  }
+  Size need = q3_size_of(body.body.model);
+  if (body.has_weapon) need += q3_size_of(body.weapon.model);
+  if (!fits(need.times(uint32_t(copies) * (eyes_.through != nullptr ? 2 : 1)))) return;
+  // It faces the way its legs do; the view's pitch tips none of it.
+  const ge::shooter::ViewAxes turned =
+      ge::shooter::angle_vectors({0, memory.figure.legs_yaw.angle, 0});
+  const auto first = uint32_t(list_.size());
+  for (size_t copy = 0; copy < copies; ++copy) {
+    for (const Thing* part : {&body.body, body.has_weapon ? &body.weapon : nullptr}) {
+      if (part == nullptr) continue;
+      ca::Q3ModelOnFrame on;
+      on.model = &part->model;
+      on.look = &part->look;
+      on.before = pose.before, on.frame = pose.frame, on.back = pose.back;
+      on.place = place_of(fig.origin, turned);
+      on.lit_at = on.place.origin;
+      on.shown = fig.own ? 2 : 0;  // the viewer's own: seen in a mirror or through a portal alone
+      on.material = drawn_as[copy];
+      ca::add_q3_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
+    }
+  }
+  if ((fig.powers & 1 << gc::kQ3PowerInvisibility) != 0 || list_.size() <= first) return;
+  casters_.push_back({first, uint32_t(list_.size()) - first, fig.entity});
+  const int32_t anim = fig.pose.legs_anim & ~gc::kQ3AnimToggle;
+  cast_.push_back({fig.client, fig.entity, anim >= gc::kQ3AnimDeath1 && anim <= gc::kQ3AnimDead3});
 }
 
 // A flag carried: its own model behind the carrier's back, upright, side on to the way they

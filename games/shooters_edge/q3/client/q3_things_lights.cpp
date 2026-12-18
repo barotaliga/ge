@@ -75,6 +75,7 @@ bool Q3Things::read(const ThingsRead& r) {
   }
   // Another game's weapons in the slots, as far as the files hold their models.
   worn_ = q3_read_worn(r);
+  worn_figures_ = q3_read_worn_figures(r);
   for (const Q3WornSet& set : worn_) {
     for (const Q3WornArm& a : set.arms) {
       arm_size_ = arm_size_.larger(q3_size_of(a.view.model)).larger(q3_size_of(a.held.model));

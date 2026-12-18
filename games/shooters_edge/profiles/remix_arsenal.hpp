@@ -504,14 +504,27 @@ struct RemixFigure {
   std::string_view models;  // the content profile id whose figure they wear
   std::string_view folder;
   std::string_view file;  // "": players/<folder>/tris.*
+  // The picture it wears where its model names none (players/<folder>/<skin>.pcx; "": its own).
+  std::string_view skin;
 };
 
-inline constexpr std::array<RemixFigure, remix_rows(2, SE_REMIX_Q1_Q2, false, false)> kRemixFigures{
+// Quake III Arena's players wear the others' one-piece figures (its window draws them,
+// q3/client/q3_worn_figure.hpp); the others wearing its figure of three parts waits for their
+// windows to draw one.
+inline constexpr std::array<RemixFigure, remix_rows(2, SE_REMIX_Q1_Q2, false, false) +
+                                             remix_rows(1, false, SE_REMIX_Q1_Q3, SE_REMIX_Q2_Q3)>
+    kRemixFigures{
 #if SE_REMIX_Q1_Q2
-    RemixFigure{"q1", "q2", "male", ""},
-    RemixFigure{"q2", "q1", "q1", "progs/player.mdl"},
+        RemixFigure{"q1", "q2", "male", "", ""},
+        RemixFigure{"q2", "q1", "q1", "progs/player.mdl", ""},
 #endif
-};
+#if SE_REMIX_Q1_Q3
+        RemixFigure{"q3", "q1", "q1", "progs/player.mdl", ""},
+#endif
+#if SE_REMIX_Q2_Q3
+        RemixFigure{"q3", "q2", "male", "", "grunt"},
+#endif
+    };
 
 // The figure `played`'s players wear as `models`'s, or null (the same game, or no row).
 constexpr const RemixFigure* remix_figure(std::string_view played, std::string_view models) {

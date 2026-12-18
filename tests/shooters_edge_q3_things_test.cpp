@@ -28,6 +28,7 @@
 #include "shooters_edge/q3/client/q3_game_screen.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/client/q3_things.hpp"
+#include "shooters_edge/q3/client/q3_worn_figure.hpp"
 #include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -48,7 +49,58 @@ bool near(float a, float b, float within = 1e-3f) { return std::fabs(a - b) <= w
 using q3_stage::Stage;
 using q3_stage::standing;
 
+// A figure's frames as the first game names them, cut into runs by stem.
+std::vector<std::string> quake_like_names() {
+  std::vector<std::string> n;
+  const auto add = [&](const char* stem, int count) {
+    for (int i = 1; i <= count; ++i) n.push_back(std::string(stem) + std::to_string(i));
+  };
+  add("axrun", 6), add("rockrun", 6), add("stand", 5), add("axstnd", 12), add("deatha", 11),
+      add("deathb", 9), add("axatt", 6), add("shotatt", 6), add("crstnd", 4);
+  return n;
+}
+
 }  // namespace
+
+TEST(another_games_figure_is_cut_into_runs_by_its_frames_stems) {
+  using shooters_edge::models::FrameKind;
+  const std::vector<std::string> names = quake_like_names();
+  const std::vector<sc::Q3FigureRun> runs = sc::q3_figure_runs(names);
+  CHECK(runs.size() == 9);
+  CHECK(runs[1].stem == "rockrun" && runs[1].first == 6 && runs[1].count == 6);
+  CHECK(runs[1].kind == FrameKind::run && runs[3].kind == FrameKind::stand);
+  CHECK(runs[5].kind == FrameKind::death && runs[7].kind == FrameKind::attack);
+  CHECK(runs[8].kind == FrameKind::none);
+}
+
+TEST(a_worn_figure_plays_the_run_its_clips_name_axe_or_gun_and_holds_a_death) {
+  const std::vector<std::string> names = quake_like_names();
+  const std::vector<sc::Q3FigureRun> runs = sc::q3_figure_runs(names);
+  sc::Q3WornClock clock;
+  // Running with a gun: the gun's run, a frame a tenth of a second, looping.
+  sc::Q3WornPose p = sc::q3_worn_pose(runs, gc::kQ3LegsRun, gc::kQ3TorsoStand, clock, 1000);
+  CHECK(p.before == 6 && p.frame == 7 && near(p.back, 1));
+  p = sc::q3_worn_pose(runs, gc::kQ3LegsRun, gc::kQ3TorsoStand, clock, 1650);
+  CHECK(p.before == 12 - 6 && p.frame == 7 && near(p.back, 0.5f));
+  // The gauntlet out: the axe's run and stand.
+  p = sc::q3_worn_pose(runs, gc::kQ3LegsRun, gc::kQ3TorsoStand2, clock, 2000);
+  CHECK(p.before == 0);
+  p = sc::q3_worn_pose(runs, gc::kQ3LegsIdle, gc::kQ3TorsoStand2, clock, 2100);
+  CHECK(p.before == 17);
+  // Firing a gun: its attack, held at its last frame.
+  p = sc::q3_worn_pose(runs, gc::kQ3LegsIdle, gc::kQ3TorsoAttack, clock, 3000);
+  CHECK(p.before == 55);
+  p = sc::q3_worn_pose(runs, gc::kQ3LegsIdle, gc::kQ3TorsoAttack, clock, 9000);
+  CHECK(p.before == 60 && p.frame == 60);
+  // Crouched: the run named for it.
+  p = sc::q3_worn_pose(runs, gc::kQ3LegsIdleCrouched, gc::kQ3TorsoStand, clock, 9100);
+  CHECK(p.before == 61);
+  // The second death plays the second death run and lies on its last frame once dead.
+  p = sc::q3_worn_pose(runs, gc::kQ3AnimDeath2, gc::kQ3AnimDeath2, clock, 10000);
+  CHECK(p.before == 40 && p.frame == 41);
+  p = sc::q3_worn_pose(runs, gc::kQ3AnimDead2, gc::kQ3AnimDead2, clock, 10100);
+  CHECK(p.before == 48 && p.frame == 48);
+}
 
 TEST(a_railgun_glows_in_its_holders_first_colour_and_recharges_after_a_shot) {
   sc::Q3SceneFigure fig;

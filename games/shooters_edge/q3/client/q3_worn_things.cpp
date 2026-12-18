@@ -60,7 +60,8 @@ bool picture_of(const ThingsRead& r, const mo::Model& m, int which, ge::assets::
 
 }  // namespace
 
-bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out, int skin) {
+bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out, int skin,
+                       const std::string& picture_file) {
   if (name.empty() || name == "-") return false;
   if (name.ends_with(".md3")) return q3_read_thing(r, name, out);
   std::vector<uint8_t> store;
@@ -71,6 +72,8 @@ bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& ou
   if (!mo::read_model(bytes, name, &m, &why) || m.frames.empty() || m.vertex_count() == 0)
     return false;
   ge::assets::Image picture;
+  if (m.skins.empty() && m.skin_paths.empty() && !picture_file.empty())
+    m.skin_paths = {picture_file};
   if (!picture_of(r, m, skin, picture)) return false;
   // One surface over the whole model, its material named for the model and its picture alone (a
   // material's name ends at its first dot), lit by each frame's smooth normals packed as the third
