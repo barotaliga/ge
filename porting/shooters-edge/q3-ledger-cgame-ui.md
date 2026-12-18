@@ -42,10 +42,10 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_drawcrosshair | `cg_drawCrosshair 4` | the crosshair's picture, 0 none, then one of ten | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawcrosshairnames | `cg_drawCrosshairNames 1` | the name of the player under the crosshair | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_crosshair_name.cpp` |
 | cvar.cg_drawrewards | `cg_drawRewards 1` | a reward's medals above the middle | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_crosshairsize | `cg_crosshairSize 24` | the crosshair's side on the 640 by 480 field | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
+| cvar.cg_crosshairsize | `cg_crosshairSize 24` | the crosshair's side on the 640 by 480 field | done | the spelling of the shared `crosshair_size` at 24 a unit (`q3/client/q3_cvars_names.cpp`), drawn by `q3_game_screen.cpp` |
 | cvar.cg_crosshairhealth | `cg_crosshairHealth 1` | the crosshair coloured by health | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_crosshairx | `cg_crosshairX 0` | the crosshair moved right of the middle | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_crosshairy | `cg_crosshairY 0` | the crosshair moved below the middle | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
+| cvar.cg_crosshairx | `cg_crosshairX 0` | the crosshair moved right of the middle | done | the spelling of the shared `crosshair_x` (field units) |
+| cvar.cg_crosshairy | `cg_crosshairY 0` | the crosshair moved below the middle | done | the spelling of the shared `crosshair_y` (field units) |
 | cvar.cg_brasstime | `cg_brassTime 2500` | how long a spent shell lies, in milliseconds (0: none thrown) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp` |
 | cvar.cg_simpleitems | `cg_simpleItems 0` | items drawn as flat pictures in place of their models | done | `cg_simpleItems` in `q3_cvars.cpp` (`Q3FxSwitches::simple_items`): `q3_things.cpp` draws an item as its icon, 14 units to a side, facing the eye |
 | cvar.cg_marks | `cg_marks 1` | whether shots leave marks on walls | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`: off hides the marks made and the blob, and stamps none |
