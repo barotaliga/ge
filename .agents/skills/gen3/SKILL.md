@@ -26,6 +26,7 @@ record), never included.
 | `gen3/adaptive.hpp/.cpp` | The adaptive code a connect packet's info is packed with (`adaptive_pack`, `adaptive_unpack`) |
 | `gen3/browse.hpp/.cpp` | A server's answers to a browser and its heartbeats to masters, the game's word handed in (`info_answer`, `status_answer`, `BrowseBucket`, `beats_due`, `heartbeat_text`) |
 | `gen3/channel.hpp/.cpp` | The channel: sequences, a client's qport, long messages in pieces, the mask (`Channel`, `channel_transmit`, `channel_process`) |
+| `gen3/client_message.hpp/.cpp` | A client's message: the head, reliable commands, the moves' key; moves through the game's keyed command codec (`write_client_moves`, `read_client_moves`, `move_key`) |
 | `gen3/delta.hpp/.cpp` | The delta codec: a record as the fields that changed, by a table the game hands in; lists of 16, keyed values, times (`Field`, `write_fields`, `read_fields`, `same_bits`) |
 | `gen3/oob.hpp/.cpp` | Connectionless packets: the handshake, words of a line, the packet's info strings (`read_oob`, `OobPacket`, `packet_info_value`) |
 
