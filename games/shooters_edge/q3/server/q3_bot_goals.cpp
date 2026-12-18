@@ -91,7 +91,7 @@ bool open_to(const Q3BotItems& items, const Q3BotLevelItem& li) {
 // The areas a crouching body could touch inside `mins`..`maxs` (absolute).
 std::vector<int32_t> crouch_areas(const Q3Aas& aas, sh::Vec3f mins, sh::Vec3f maxs) {
   sh::Vec3f bmins, bmaxs;
-  q3_aas_presence_box(kQ3AasPresenceCrouch, bmins, bmaxs);
+  q3_aas_presence_box(aas, kQ3AasPresenceCrouch, bmins, bmaxs);
   return q3_aas_box_areas(aas, mins - bmaxs, maxs - bmins, 128);
 }
 

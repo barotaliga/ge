@@ -486,11 +486,12 @@ struct Corners {
   }
 };
 
-void store(const Work& k, int32_t map_checksum, Q3BotAreas& out) {
+void store(const Work& k, const std::vector<Q3BotBox>& boxes, int32_t map_checksum,
+           Q3BotAreas& out) {
   Q3Aas& a = out.aas;
   a = Q3Aas{};
   a.map_checksum = map_checksum;
-  for (const Q3BotBox& b : q3_bot_boxes()) {
+  for (const Q3BotBox& b : boxes) {
     a.boxes.push_back({b.presence,
                        b.presence == kQ3AasPresenceCrouch ? 1 : 0,
                        {static_cast<float>(b.mins[0]), static_cast<float>(b.mins[1]),
@@ -681,7 +682,7 @@ bool q3_botmap_areas(const Q3BotSpace& space, int32_t map_checksum, Q3BotAreas& 
   out.cuts = floor_cuts(k);
   out.joins = joins(k);
   out.face_joins = pane_joins(k);
-  store(k, map_checksum, out);
+  store(k, space.boxes, map_checksum, out);
   return true;
 }
 

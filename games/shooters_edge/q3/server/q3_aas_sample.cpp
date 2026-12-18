@@ -133,6 +133,17 @@ void q3_aas_presence_box(int32_t presence, sh::Vec3f& mins, sh::Vec3f& maxs) {
   maxs = {15, 15, presence == kQ3AasPresenceStand ? 32.0f : 8.0f};
 }
 
+void q3_aas_presence_box(const Q3Aas& aas, int32_t presence, sh::Vec3f& mins, sh::Vec3f& maxs) {
+  for (const Q3AasBox& b : aas.boxes) {
+    if (b.presence != presence) continue;
+    mins = b.mins;
+    maxs = b.maxs;
+    if (presence == kQ3AasPresenceCrouch) maxs.z += 4;
+    return;
+  }
+  q3_aas_presence_box(presence, mins, maxs);
+}
+
 void q3_aas_unlink(Q3AasLinks& links, int32_t entity) {
   if (entity < 0 || static_cast<size_t>(entity) >= links.of_entity.size()) return;
   for (const int32_t area : links.of_entity[static_cast<size_t>(entity)]) {
@@ -160,7 +171,7 @@ void q3_aas_link(const Q3Aas& aas, Q3AasLinks& links, int32_t entity, sh::Vec3f 
 void q3_aas_link_body(const Q3Aas& aas, Q3AasLinks& links, int32_t entity, sh::Vec3f mins,
                       sh::Vec3f maxs, int32_t presence) {
   sh::Vec3f lo, hi;
-  q3_aas_presence_box(presence, lo, hi);
+  q3_aas_presence_box(aas, presence, lo, hi);
   q3_aas_link(aas, links, entity, mins - hi, maxs - lo);
 }
 
@@ -202,7 +213,7 @@ Q3AasHit q3_aas_trace(const Q3Aas& aas, sh::Vec3f from, sh::Vec3f to, int32_t pr
     if (!links || !links->clip || pass < 0) return false;
     if (static_cast<size_t>(area) >= links->in_area.size()) return false;
     sh::Vec3f mins, maxs;
-    q3_aas_presence_box(presence, mins, maxs);
+    q3_aas_presence_box(aas, presence, mins, maxs);
     Q3AasEntityHit best;
     bool any = false;
     const auto& here = links->in_area[static_cast<size_t>(area)];

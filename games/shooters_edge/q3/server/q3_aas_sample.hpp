@@ -25,8 +25,12 @@
 
 namespace shooters_edge::server {
 
-// The box a body of `presence` (stand or crouch) fills around its origin.
+// The box a body of `presence` (stand or crouch) fills around its origin: the game's own body's.
 void q3_aas_presence_box(int32_t presence, sh::Vec3f& mins, sh::Vec3f& maxs);
+// The same for the body `aas` was built for (its boxes: another game's under the server's
+// `sv_body`), the ducked one 4 above the bot map's as the move's ducked box stands to it; the
+// game's own when the bot map has no box of that presence.
+void q3_aas_presence_box(const Q3Aas& aas, int32_t presence, sh::Vec3f& mins, sh::Vec3f& maxs);
 
 // A line through the world's solids, as the game answers it for one entity's model.
 struct Q3AasEntityHit {

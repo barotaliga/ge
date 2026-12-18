@@ -322,7 +322,10 @@ bool ready(Q3Brains& br, Q3Server& s) {
   }
   if (br.map_start == s.starts) return br.map_ok;
   const bool later = br.map_start != 0;
-  const bool same_map = later && br.lib.loaded && br.lib.lib &&
+  // The bot map is cut for the players' boxes (`sv_body`): other boxes load the map afresh.
+  const bool same_body = br.lib.settings.body == s.game.set.body;
+  br.lib.settings.body = s.game.set.body;
+  const bool same_map = later && same_body && br.lib.loaded && br.lib.lib &&
                         s.game.set.map_name == q3_bot_setting(br.lib.settings, "mapname");
   br.map_start = s.starts;
   q3_brain_wear(br);
