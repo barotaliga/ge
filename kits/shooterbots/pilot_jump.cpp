@@ -355,6 +355,23 @@ bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Wan
   if (plain && !off_line_onto && p.set.lip_jump && s.onground && !p.jump_pressed &&
       speed > kLipSpeed && s.world != nullptr && shot_view_ready(p) &&
       lip_ahead(*s.world, s.origin, s.velocity, msec)) {
+    // Over lava or slime, a run that came in off the jump's line (a route planned again at the
+    // lip, the run still carrying the last one's way) jumps only when its flight lands by T, and
+    // otherwise brakes at the lip: dm4's jump to the ledge over its lava, taken by every bot right
+    // after a new plan, heading 30 degrees off, fell short into the lava each time.
+    if (over_harm(*p.g, S, T) && !jump_flies(p, s, msec, T)) {
+      p.mode = PilotMode::run_up;
+      p.best = 1e30f;
+      if (speed > 1) {
+        const double rs =
+            static_cast<double>(heading(-s.velocity.x, -s.velocity.y) - p.yaw) * (core::kPi / 180);
+        w.forward = static_cast<float>(core::libm::cos(rs));
+        w.side = static_cast<float>(-core::libm::sin(rs));
+      }
+      w.jump = false;
+      because = "a jump's run at a lip over lava, off its line: brake";
+      return false;
+    }
     p.mode = PilotMode::jump;
     w.jump = true;
     w.forward = 1;
@@ -371,11 +388,11 @@ bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Wan
       !p.jump_pressed && along >= -kFlyFrom && along <= kPastStart && shot_view_ready(p)) {
     const bool strict = along >= -2 && lat_abs <= kOnLine && along_v >= kJumpAlong * v &&
                         along_v <= kJumpOver * v + 16 && cosv >= kJumpAim;
-    // Over lava or slime, where the air's keys carry the flight (`air_carries`), only on the
-    // proof's own line and speed: a flight guessed from off it (a knock, a fight's keys) that
-    // lands short ends in the pit (mintro's ledge over its lava).
-    flown =
-        !strict && (!air_carries(p.g->move) || !over_harm(*p.g, S, T)) && jump_flies(p, s, msec, T);
+    // Over lava or slime, only on the proof's own line and speed: a flight guessed from off it (a
+    // knock, a fight's keys, a route planned again at the lip) that lands short ends in the pit
+    // (mintro's ledge over its lava; dm4's ledge over its lava, where the guess flew into the
+    // ledge's side and fell in every time, under the capped air's keys as under the open one's).
+    flown = !strict && !over_harm(*p.g, S, T) && jump_flies(p, s, msec, T);
   }
   if (p.mode == PilotMode::jump && !flown) {
     // Off the line at the start (the run steers back onto it before), or past it without the
