@@ -275,7 +275,7 @@ void run(gl::Lab& lab) {
   }
   lab.table(sweep, gl::Det::measured);
 
-  // The writer itself at the defaults (scr_format jpg, scr_quality 90, scr_chroma 444), as the
+  // The writer itself at the defaults (scr_format jpg, scr_quality 90, full chroma), as the
   // key's frame goes: handed in, packed and written off-thread.
   const fs::path dir = fs::temp_directory_path() / "ge_screenshot_lab";
   std::error_code ec;

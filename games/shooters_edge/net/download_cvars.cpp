@@ -25,14 +25,6 @@ void add_download_cvars(ge::console::Console& con) {
        .help = "Whether a server's web lists of further files are fetched and followed.",
        .kind = ge::console::CvarKind::boolean,
        .values = "1: followed (the default); 0: not"});
-  con.cvars().add({.name = "cl_http_maxconnections",
-                   .fallback = "2",
-                   .flags = ge::console::kArchive,
-                   .help = "How many files are fetched from the web at once.",
-                   .kind = ge::console::CvarKind::integer,
-                   .min = 1,
-                   .max = 4,
-                   .values = "2: two at once (the default); 1 to 4: that many"});
   con.cvars().add({.name = "cl_http_proxy",
                    .fallback = "",
                    .flags = ge::console::kArchive,
@@ -45,12 +37,6 @@ void add_download_cvars(ge::console::Console& con) {
                    .help = "Your own web address files are fetched from when a server names none.",
                    .kind = ge::console::CvarKind::text,
                    .values = "\"\": none (the default); TEXT: an address such as http://host/q2/"});
-  con.cvars().add({.name = "cl_http_insecure",
-                   .fallback = "0",
-                   .flags = ge::console::kArchive,
-                   .help = "Whether a secure web address's certificate goes unchecked.",
-                   .kind = ge::console::CvarKind::boolean,
-                   .values = "0: checked (the default); 1: not"});
   con.cvars().add({.name = "cl_http_maxrate",
                    .fallback = "0",
                    .flags = ge::console::kArchive,
@@ -84,11 +70,6 @@ void add_download_cvars(ge::console::Console& con) {
                    .kind = ge::console::CvarKind::boolean,
                    .values = "1: from the repositories first (the default); 0: from the server "
                              "only"});
-  con.cvars().add({.name = "cl_http_debug",
-                   .fallback = "0",
-                   .help = "Whether each web download's address is said as it starts.",
-                   .kind = ge::console::CvarKind::boolean,
-                   .values = "0: not said (the default); 1: said"});
   con.cvars().add({.name = "cl_http_timeout",
                    .fallback = "15",
                    .flags = ge::console::kArchive,

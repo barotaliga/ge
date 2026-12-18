@@ -231,8 +231,7 @@ client's frame is written. `sv_features` offers what our server honours (proper 
 disconnect, enhanced saves, the extra user info, IPv6 addresses, the index lists' overflow); the
 client number, the recorder's dummy (the recorder records our rules only), a variable frame rate
 and the protocol extensions are not offered. A relay tells a channel a
-viewer's new name and leaving, and with `tv_filterversion` hides the version trigger in the
-players' chat.
+viewer's new name and leaving.
 
 What exists only in the reference's debug builds (`fs_stats`, `sv_debug`, `sv_pad_packets`,
 `mvd_shownet`, `com_debug_break`, the file fuzzing settings, the library's debug drawing) is not
@@ -256,8 +255,7 @@ lists. Its own spectator `[MVDSPEC]` (`q2/net/q2_mvd_dummy.hpp`) is a slot the e
 out of `status` and the browser's count; it runs a command buffer each 10 Hz frame before the
 recorder's block, and the capture (`q2/server/q2_mvd2_live.cpp`) names it the observer, keeps its
 layouts and prints alone and tells its scoreboard's state back. A relay (below) treats it as no one
-to chase, copies `tv_statshack`'s stats from it and takes it frozen as the intermission
-(`tv_freezehack`), through the converter's `touch_observer`.
+to chase and takes it frozen as the intermission.
 
 A movie or picture between maps (`.cin`, `.pcx` in a level string) is a level of its own on the
 network (`q2/net/q2_game.cpp`'s shows): the rules wait on the map that follows while the endpoint's
@@ -273,7 +271,7 @@ by its own TV face, so a new target is a fresh signon (the client reconnects, as
 change). The views are frozen moves with no prediction and the attract loop off, so viewers type
 their words. `tv_statsscore` chooses the frags a viewer's status bar shows (none, the channel's
 number, the followed player's). Not taken yet: free flight, the dummy's stats and intermission
-rewrites, `tv_filterversion`.
+rewrites.
 
 ## Labs and tests
 

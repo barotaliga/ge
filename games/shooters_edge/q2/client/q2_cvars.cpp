@@ -282,9 +282,8 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
         std::pair{"cl_lights", "r_dynamic"}, std::pair{"cl_blend", "v_blend"},
         std::pair{"gl_screenshot_format", "scr_format"},
         std::pair{"gl_screenshot_quality", "scr_quality"},
-        std::pair{"gl_screenshot_template", "scr_template"},
-        std::pair{"gl_screenshot_compression", "scr_compression"},
-        std::pair{"netgraph", "scr_netgraph"}, std::pair{"ogg_volume", "bgmvolume"},
+        std::pair{"gl_screenshot_template", "scr_template"}, std::pair{"netgraph", "scr_netgraph"},
+        std::pair{"ogg_volume", "bgmvolume"},
         // its renderer's prefix (M21g: the picture is r_)
         std::pair{"gl_anisotropy", "r_anisotropy"}, std::pair{"gl_modulate", "r_modulate"},
         std::pair{"gl_picmip", "r_picmip"}, std::pair{"gl_texturemode", "r_texturemode"},
@@ -295,9 +294,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
         // its downloads over HTTP under cl_http, its demos' pause under demo_
         std::pair{"cl_http_downloads", "cl_http"},
         std::pair{"cl_http_blocking_timeout", "cl_http_timeout"},
-        std::pair{"cl_http_default_url", "cl_http_url"},
-        std::pair{"cl_http_max_connections", "cl_http_maxconnections"},
-        std::pair{"cl_demowait", "demo_wait"},
+        std::pair{"cl_http_default_url", "cl_http_url"}, std::pair{"cl_demowait", "demo_wait"},
         // the screen's graphs scr_, the console's con_, the window's vid_, the mouse's m_
         std::pair{"timegraph", "scr_timegraph"}, std::pair{"debuggraph", "scr_debuggraph"},
         std::pair{"r_netgraph", "scr_netgraph"}, std::pair{"com_date_format", "con_dateformat"},

@@ -287,23 +287,18 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   if (g->cfg.net_maxmsglen > 0 && g->cfg.net_maxmsglen < 512) g->cfg.net_maxmsglen = 512;
   {  // the multiview recorder
     Q2MvdConfig& m = g->cfg.mvd;
-    int noblend = 0, nogun = 0, maxsize = 0, maxtime = 0, nomsgs = 1, autorecord = 0;
+    int maxsize = 0, maxtime = 0, autorecord = 0;
     if (!endpoint_number(c, "sv_mvd", 2, m.enable, error) ||
         !endpoint_number(c, "sv_mvd_maxclients", 256, m.maxclients, error) ||
         !endpoint_number(c, "sv_mvd_bufsize", 4, m.bufsize, error) ||
         !endpoint_number(c, "sv_mvd_maxsize", 2000000, maxsize, error) ||
         !endpoint_number(c, "sv_mvd_maxtime", 3456000, maxtime, error) ||
         !endpoint_number(c, "sv_mvd_maxmaps", 1000000, m.maxmaps, error) ||
-        !endpoint_number(c, "sv_mvd_noblend", 1, noblend, error) ||
-        !endpoint_number(c, "sv_mvd_nogun", 1, nogun, error) ||
         !endpoint_number(c, "sv_mvd_suspend_time", 34560, m.suspend_min, error) ||
         !endpoint_number(c, "sv_mvd_disconnect_time", 34560, m.disconnect_min, error) ||
-        !endpoint_number(c, "sv_mvd_spawn_dummy", 2, m.spawn_dummy, error) ||
         !endpoint_number(c, "sv_mvd_capture_flags", 7, m.capture_flags, error) ||
-        !endpoint_number(c, "sv_mvd_nomsgs", 1, nomsgs, error) ||
         !endpoint_number(c, "sv_mvd_autorecord", 1, autorecord, error))
       return nullptr;
-    m.nomsgs = nomsgs != 0;
     m.autorecord = autorecord != 0;
     if (const auto it = c.rules.find("sv_mvd_allow_stufftext"); it != c.rules.end())
       m.allow_stufftext = std::clamp(std::atoi(it->second.c_str()), -1, 1);
@@ -315,8 +310,6 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     m.bufsize = std::max(m.bufsize, 1);
     m.maxsize_kb = maxsize;
     m.maxtime_min = maxtime;
-    m.noblend = noblend != 0;
-    m.nogun = nogun != 0;
     if (const auto it = c.rules.find("tv_password"); it != c.rules.end()) m.password = it->second;
     m.demos = (std::filesystem::path(c.root) / base / "demos").string();
   }
@@ -344,12 +337,6 @@ void* create(const gs::ServerConfig& c, std::string& error) {
       rc.part_filter = std::atoi(it->second.c_str());
     if (const auto it = c.rules.find("tv_statsscore"); it != c.rules.end() && !it->second.empty())
       rc.stats_score = std::atoi(it->second.c_str());
-    if (const auto it = c.rules.find("tv_filterversion"); it != c.rules.end())
-      rc.filter_version = std::atoi(it->second.c_str()) != 0;
-    if (const auto it = c.rules.find("tv_statshack"); it != c.rules.end())
-      rc.stats_hack = static_cast<uint32_t>(std::strtoul(it->second.c_str(), nullptr, 0));
-    if (const auto it = c.rules.find("tv_freezehack"); it != c.rules.end())
-      rc.freeze_hack = std::atoi(it->second.c_str()) != 0;
     // The chat flood rule's settings, the rules' own names, read by the relay's chat too.
     if (const auto it = c.rules.find("flood_msgs"); it != c.rules.end() && !it->second.empty())
       rc.flood_msgs = std::atoi(it->second.c_str());

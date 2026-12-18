@@ -76,7 +76,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Development graph | none | `scr_timegraph`, `scr_debuggraph`, `scr_debuggraph_height`, `scr_debuggraph_scale`, `scr_debuggraph_shift` along the bottom (`q2/client/q2_bar.cpp` over `hud/bottom_graph.hpp`) | its own | its own |
 | Command packets | `localid`: a server browser on this machine sends commands that carry it (`q1/net/qw_client.cpp`) | none | its own | its own |
 | Setup figure | the player's model drawn live beside the rows (`menu/player_view.hpp`): its skin and colours, a colour picker of swatches, the WEAPON row's weapon (the carried one with `r_drawvweps`), a click fires it, a drag turns it; the CPU drawing is `overview/mesh_picture.hpp`'s `draw_turned`, the figure art `shooters_edge/classic/figure_art.hpp`; the pack's still figure only when the files lack the model | the same page under its model and skin rows (`q2/menu/q2_pages.cpp`), no colours | its own | its own |
-| Screenshot names | by the time | `gl_screenshot_template` (`quakeXXX`) and `gl_screenshot_compression` over `scr_template` and `scr_compression` (`capture/screenshot.hpp`) | by the time | the engine's |
+| Screenshot names | by the time | `gl_screenshot_template` (`quakeXXX`) over `scr_template` (`capture/screenshot.hpp`) | by the time | the engine's |
 
 ## Adding a game
 
