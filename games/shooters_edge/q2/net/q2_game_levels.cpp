@@ -218,6 +218,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   Game* game = g.get();
   g->votes.map = [game] { return game->map ? game->map->name : std::string(); };
   g->votes.has_map = [game](const std::string& wanted) {
+    // A plain name with map repositories set may be theirs: found, or refused, on the change.
+    if (!game->repo.repos.empty() && ge::shooter::map_repo_name_ok(wanted)) return true;
     std::string why;
     return cl::load_remixed_map(game->files, wanted, &game->remix, why) != nullptr;
   };

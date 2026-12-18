@@ -627,8 +627,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
         gone = true;
       } else {
         std::string lacked;
-        for (const std::string& name : q.fetching)
-          lacked += (lacked.empty() ? "" : ", ") + name;
+        for (const std::string& name : q.fetching) lacked += (lacked.empty() ? "" : ", ") + name;
         said.push_back("The server reads packs this game does not have: " + lacked +
                        ". The match may differ from the server's.");
         said.push_back("Set cl_allowdownload to 1 to fetch them, or get them elsewhere.");
