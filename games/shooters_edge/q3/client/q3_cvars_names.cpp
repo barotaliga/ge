@@ -96,6 +96,10 @@ void add_q3_config_names(con::Console& c) {
   spelled(
       "cg_thirdpersonangle", "cam_chase_angle",
       [&v] { v.add_scaled_synonym("cg_thirdpersonangle", "cam_chase_angle", -1, true); }, true);
+  // Its switch for everything over the view is ours for the whole 2D: its 1 is our 2.
+  spelled(
+      "cg_draw2D", "scr_draw2d",
+      [&v] { v.add_mapped_synonym("cg_draw2D", "scr_draw2d", {{"0", "0"}, {"1", "2"}}); }, true);
   // Its own weapon's switch and the cheats that move it are ours, in the same game units: its
   // forward, left and up are our r_viewmodel_z, the right turned round, and r_viewmodel_y.
   spelled("cg_drawGun", "r_viewmodel", [&v] { v.add_synonym("cg_drawGun", "r_viewmodel"); });

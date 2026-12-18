@@ -128,7 +128,7 @@ constexpr Entry kQ3[] = {
     tab("display", 2),
     tab("display", 3),
     row(Dial{"display", "r_gamma", "BRIGHTNESS", "How bright the picture is.", 0.5, 2, 0.1}),
-    row(Dial{"display", "cg_viewsize", "SCREEN SIZE", "How much of the screen the view fills.", 30,
+    row(Dial{"display", "viewsize", "SCREEN SIZE", "How much of the screen the view fills.", 30,
              100, 10}),
     leave("display"),
     tab("network", 0),

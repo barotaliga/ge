@@ -135,7 +135,7 @@ TEST(system_setup_is_four_pages_reached_by_tabs_in_place_of_each_other) {
         mode->choices[3] == "640x480" && mode->choices[11] == "856x480 wide screen");
   CHECK(item(m, "video", "r_picmip") != nullptr && item(m, "video", "r_texturemode") != nullptr);
   CHECK(item(m, "video", "r_quality") != nullptr);  // the shared picture page's rows after them
-  CHECK(item(m, "display", "r_gamma") != nullptr && item(m, "display", "cg_viewsize") != nullptr);
+  CHECK(item(m, "display", "r_gamma") != nullptr && item(m, "display", "viewsize") != nullptr);
   CHECK(item(m, "network", "rate")->choice == 4);  // LAN/CABLE/XDSL
   CHECK(item(m, "options", "sound") == nullptr);   // SOUND is one of SYSTEM's pages
   // A tab opens its page in place of the one up: BACK leaves the set.

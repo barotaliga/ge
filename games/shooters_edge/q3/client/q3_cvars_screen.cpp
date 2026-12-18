@@ -7,6 +7,8 @@
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include "shooters_edge/q3/client/q3_cvars_internal.hpp"
 
+#include <string>
+
 namespace shooters_edge::client {
 
 using namespace detail::q3_cvars;
@@ -22,8 +24,6 @@ struct Switch {
   bool hud::Q3HudSwitches::*field;
 };
 constexpr Switch kSwitches[] = {
-    {"cg_draw2d", "1", "Whether anything is drawn over the view.",
-     "1: the HUD (the default); 0: the bare view", &hud::Q3HudSwitches::draw_2d},
     {"cg_drawstatus", "1", "Whether the status bar is drawn.",
      "1: ammunition, health and armour along the bottom (the default); 0: none",
      &hud::Q3HudSwitches::status},
@@ -116,7 +116,9 @@ void add_q3_hud_cvars(con::Cvars& v, Q3GameScreen& screen) {
             .kind = con::CvarKind::boolean,
             .values = s.values},
            &(screen.on.*s.field));
-  v.bind({.name = "cg_viewsize",
+  // The view's share of the screen is this game's own `viewsize` (the other games' sizes their
+  // status bars), so the shared sizeup and sizedown step it; `cg_viewsize` is its spelling.
+  v.bind({.name = "viewsize",
           .fallback = "100",
           .flags = con::kArchive,
           .help = "How much of the screen the view of the arena fills, the border round it tiled.",
@@ -125,8 +127,17 @@ void add_q3_hud_cvars(con::Cvars& v, Q3GameScreen& screen) {
           .max = 100,
           .values = "30..100: that share of the screen's width and height, centred (100 the "
                     "default: all of it)",
-          .related = "viewsize"},
+          .overlap = con::Overlap::own,
+          .related = "sizeup sizedown"},
          &screen.view_share);
+  std::string kept;  // a config read before the game was loaded left its spelling loose
+  if (const con::Cvar* loose = v.find("cg_viewsize");
+      loose != nullptr && (loose->flags & con::kCreated) != 0) {
+    kept = loose->value;
+    v.remove_created("cg_viewsize");
+  }
+  v.add_synonym("cg_viewsize", "viewsize");
+  if (!kept.empty()) v.set("viewsize", kept, con::Source::local);
   v.bind({.name = "cg_drawfps",
           .fallback = "0",
           .flags = con::kArchive,
