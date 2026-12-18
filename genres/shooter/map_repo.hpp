@@ -177,8 +177,9 @@ bool map_repo_trim(const std::string& dir, uint64_t keep_bytes, const std::strin
                    std::vector<std::string>* removed, std::string* error);
 enum class MapRepoHold : uint8_t { waiting, kept, failed };
 // One step of fetching `map` for the game folder `game`, kept in `dir` on disk (listed in the book
-// and the others trimmed to `keep_bytes`); called each frame until it is not `waiting`. `say` takes each line for the players. `kept`: `*file` is what was
-// written, from the game folder; `failed`: `*file` is why (no repository holds it, or the disk).
+// and the others trimmed to `keep_bytes`); called each frame until it is not `waiting`. `say` takes
+// each line for the players. `kept`: `*file` is what was written, from the game folder; `failed`:
+// `*file` is why (no repository holds it, or the disk).
 MapRepoHold map_repo_hold(MapRepoHost& h, const std::string& game, const std::string& map,
                           const std::string& dir, double now_s,
                           const std::function<void(const std::string&)>& say, std::string* file);

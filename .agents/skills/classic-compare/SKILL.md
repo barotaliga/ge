@@ -44,7 +44,7 @@ their game folders, where they are git-ignored. Never commit a pack, anywhere. B
 headless in the GPU-less container: Quake with `SDL_VIDEODRIVER=dummy`, Quake II on its software
 renderer (its tool picks it when there is no display). Our side needs `make build` (the labs).
 
-The original QuakeWorld client is built beside Quake (`quake/Quake/QW/build-linux/qwcl`) for a
+The original QuakeWorld client (`make qwcl` in the Quake checkout: `Quake/QW/build-linux/qwcl`) plays a
 client recording (`.qwd`): put it in a `qw/` folder beside `id1/` and run
 `SDL_VIDEODRIVER=offscreen qwcl -basedir <dir> -nosound -nocdaudio +timedemo <name>` (through
 `stdbuf -oL`: it buffers its output, and stays at the console when the demo ends, so stop it once

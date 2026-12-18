@@ -499,7 +499,8 @@ void tick_body(Q2ClientEnd& c, int64_t now_us) {
     }
   }
   if (wd::web_busy(c.http)) step_http(c);
-  if (c.repo.state == ge::shooter::MapRepoState::running && ge::shooter::map_repo_step(c.repo, c.now))
+  if (c.repo.state == ge::shooter::MapRepoState::running &&
+      ge::shooter::map_repo_step(c.repo, c.now))
     take_map_repo(c);
   // A connected server that has gone quiet: given up, so the game can say so and leave.
   if ((c.stage == ClientStage::signon || c.stage == ClientStage::active) && c.cfg.timeout > 0 &&

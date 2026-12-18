@@ -6,7 +6,6 @@
 // ge:test tests/shooters_edge_qw_game_test.cpp
 #include "shooters_edge/q1/net/qw_match_rules.hpp"
 
-
 namespace shooters_edge::net {
 
 namespace gs = ge::server;

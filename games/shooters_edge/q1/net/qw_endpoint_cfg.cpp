@@ -19,9 +19,9 @@
 #include "server/skew.hpp"
 #include "server/status.hpp"
 #include "server/web_files.hpp"
-#include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/bots/bot_net.hpp"
 #include "shooters_edge/client/hot_append.hpp"
+#include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/net/native.hpp"
 
 namespace shooters_edge::net {

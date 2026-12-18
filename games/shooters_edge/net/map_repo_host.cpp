@@ -46,7 +46,8 @@ bool read_map_repo_settings(const ge::server::ServerConfig& c, MapRepoSettings& 
     }
     out.folder = it->second;
   }
-  if (const auto it = c.rules.find("sv_map_repo_keep"); it != c.rules.end() && !it->second.empty()) {
+  if (const auto it = c.rules.find("sv_map_repo_keep");
+      it != c.rules.end() && !it->second.empty()) {
     char* end = nullptr;
     const long long mb = std::strtoll(it->second.c_str(), &end, 10);
     if (end == nullptr || *end != '\0' || mb < 0 || mb > (1LL << 40)) {
