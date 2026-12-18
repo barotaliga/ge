@@ -1,7 +1,7 @@
 // A match's recording name (match_name.hpp).
 //
-// ge:summary The match name's kind, codes, cleaning, free number and settings, defined
-// ge:keywords match_type expand_match_name clean_match_text free_match_file add_match_cvars
+// ge:summary The match name's kind, facts, cleaning, free number and settings, defined
+// ge:keywords match_type demo_name_facts clean_match_text free_match_file add_match_cvars
 // ge:skill shooter replay
 // ge:test tests/shooters_edge_match_name_test.cpp
 #include "shooters_edge/client/match_name.hpp"
@@ -94,151 +94,6 @@ std::string match_type(const MatchFacts& f) {
   return "tdm";
 }
 
-std::string match_format_setting(std::string_view type) {
-  if (type.empty() || type == "unknown") return "";
-  if (type == "tfduel") return "match_format_tf_duel";
-  if (type == "tfclanwar") return "match_format_tf_clanwar";
-  return "match_format_" + std::string(type);
-}
-
-std::string expand_match_name(std::string_view pattern, const MatchFacts& f, const MatchWords& w) {
-  const std::vector<const NamedPlayer*> ps = playing(f);
-  const Teams t = teams_of(ps);
-  const NamedPlayer* me = me_of(f);
-  const bool watching = f.spectating || me == nullptr || me->spectator;
-  // Player 1 and 2; team 1 and 2.
-  const NamedPlayer* p1 = watching ? (ps.empty() ? nullptr : ps[0]) : me;
-  const NamedPlayer* p2 = nullptr;
-  if (watching) {
-    if (ps.size() > 1) p2 = ps[1];
-  } else {
-    for (const NamedPlayer* p : ps)
-      if (p->name != me->name) {
-        p2 = p;
-        break;
-      }
-  }
-  std::string t1 = watching ? (t.list.empty() ? "" : t.list[0].first) : me->team, t2;
-  for (const auto& [name, size] : t.list)
-    if (name != t1) {
-      t2 = name;
-      break;
-    }
-  const auto clean = [](std::string_view s) { return clean_match_text(s, false); };
-  const auto members = [&](const std::string& team) {
-    std::string out;
-    for (const NamedPlayer* p : ps)
-      if (p->team == team) out += (out.empty() ? "" : w.join) + clean(p->name);
-    return out;
-  };
-  const auto size_of = [&](const std::string& team) {
-    for (const auto& [name, size] : t.list)
-      if (name == team) return size;
-    return 0;
-  };
-  std::string out;
-  for (size_t i = 0; i < pattern.size(); i++) {
-    if (pattern[i] != '%' || i + 1 >= pattern.size()) {
-      out += pattern[i];
-      continue;
-    }
-    const char c = pattern[++i];
-    switch (c) {
-      case 'n': {
-        std::string mine = !w.nick.empty() ? w.nick : (me != nullptr ? me->name : "");
-        out += clean(mine);
-        if (watching) out += w.spec;
-        break;
-      }
-      case 'p':
-        out += p1 != nullptr ? clean(p1->name) : "";
-        break;
-      case 'e':
-        out += ps.size() == 2 ? (p2 != nullptr ? clean(p2->name) : "") : clean(t2);
-        break;
-      case 't':
-        out += clean(t1);
-        break;
-      case 'k':
-        out += members(t1);
-        break;
-      case 'l':
-        out += members(t2);
-        break;
-      case 'O':
-        out += std::to_string(f.teamplay != 0 ? size_of(t1) : 1);
-        break;
-      case 'E':
-        out += std::to_string(f.teamplay != 0 ? size_of(t2)
-                                              : std::max(0, static_cast<int>(ps.size()) - 1));
-        break;
-      case 'C':
-        out += std::to_string(ps.size());
-        break;
-      case 'a':
-      case 'b': {
-        std::string part;
-        for (const auto& [name, size] : t.list) {
-          if (!part.empty()) part += c == 'a' ? w.on : w.versus;
-          part += c == 'a' ? std::to_string(size) : clean(name);
-        }
-        out += part;
-        break;
-      }
-      case 'v':
-        out += w.versus;
-        break;
-      case 'T':
-        out += std::to_string(f.timelimit);
-        break;
-      case 'F':
-        out += std::to_string(f.fraglimit);
-        break;
-      case 'N':
-        out += std::to_string(f.teamplay);
-        break;
-      case 'D':
-        out += std::to_string(f.deathmatch);
-        break;
-      case 'M':
-        out += f.map;
-        break;
-      case 'G':
-        out += f.gamedir;
-        break;
-      case 'd':
-        out += two(f.day);
-        break;
-      case 'm':
-        out += two(f.month);
-        break;
-      case 'y':
-        out += two(f.year % 100);
-        break;
-      case 'Y':
-        out += two(f.year, 4);
-        break;
-      case 'H':
-        out += two(f.hour);
-        break;
-      case 'Q':
-        out += two(f.minute);
-        break;
-      case 'S':
-        out += two(f.second);
-        break;
-      case '%':
-        out += '%';
-        break;
-      default:
-        out += '%';
-        out += c;
-        break;
-    }
-  }
-  return out;
-}
-
 std::string clean_match_text(std::string_view text, bool path) {
   const std::string plain = path ? std::string(text) : plain_text(text);
   std::string out;
@@ -261,7 +116,7 @@ std::string clean_match_text(std::string_view text, bool path) {
   return out;
 }
 
-ge::replay::DemoNameFacts demo_name_facts(const MatchFacts& f, const MatchWords& w) {
+ge::replay::DemoNameFacts demo_name_facts(const MatchFacts& f) {
   ge::replay::DemoNameFacts d;
   // The local clock's fields as they are: an instant whose UTC reads them, at offset 0.
   const int64_t y = f.year - (f.month <= 2 ? 1 : 0);
@@ -275,7 +130,7 @@ ge::replay::DemoNameFacts demo_name_facts(const MatchFacts& f, const MatchWords&
   d.game = f.gamedir;
   d.mode = match_type(f);
   const NamedPlayer* me = me_of(f);
-  d.pov = plain_text(!w.nick.empty() ? w.nick : (me != nullptr ? me->name : ""));
+  d.pov = plain_text(me != nullptr ? me->name : "");
   const std::vector<const NamedPlayer*> ps = playing(f);
   d.teams = f.teamplay != 0 && teams_of(ps).biggest > 0;
   for (const NamedPlayer* p : ps) {
@@ -292,20 +147,11 @@ ge::replay::DemoNameFacts demo_name_facts(const MatchFacts& f, const MatchWords&
   return d;
 }
 
-std::string match_name(const MatchFacts& f, const MatchWords& w,
-                       const std::function<std::string(const std::string& setting)>& pattern_of) {
-  const std::string type = match_type(f);
-  std::string pattern;
-  if (type == "unknown")
-    pattern = "%n - [Unknown Game, gamedir - %G, %C players] - [%M]";
-  else if (!type.empty())
-    pattern = pattern_of(match_format_setting(type));
-  if (pattern.empty()) {  // the engine's template, the player's own when set
-    std::string tmpl = pattern_of("demo_name_pov");
-    if (tmpl.empty()) tmpl = ge::replay::kDemoNamePov;
-    return ge::replay::fill_demo_name(tmpl, demo_name_facts(f, w));
-  }
-  return clean_match_text(expand_match_name(pattern, f, w), true);
+std::string match_name(const MatchFacts& f,
+                       const std::function<std::string(const std::string& setting)>& setting_of) {
+  std::string tmpl = setting_of("demo_name_pov");  // the player's own template when set
+  if (tmpl.empty()) tmpl = ge::replay::kDemoNamePov;
+  return ge::replay::fill_demo_name(tmpl, demo_name_facts(f));
 }
 
 std::string free_match_file(const std::filesystem::path& folder, const std::string& name,
@@ -361,39 +207,6 @@ void add_match_cvars(con::Console& c) {
                      .kind = con::CvarKind::text,
                      .values = std::string(ge::replay::kDemoNameValues)});
   const con::CvarLayer layer(c.cvars(), "classic");
-  // Empty: the kind is named by `demo_name_pov`, like every other recording.
-  const char* const formats[] = {"solo",  "coop",    "race",      "duel", "ffa",
-                                 "2on2",  "3on3",    "4on4",      "tdm",  "multiteam",
-                                 "arena", "tf_duel", "tf_clanwar"};
-  for (const char* kind : formats) {
-    const std::string name = std::string("match_format_") + kind;
-    std::string kind_words = kind;
-    std::replace(kind_words.begin(), kind_words.end(), '_', ' ');
-    const std::string help = "How a recorded " + kind_words + " match's file is named.";
-    c.cvars().add({.name = name,
-                   .fallback = "",
-                   .flags = con::kArchive,
-                   .help = help,
-                   .kind = con::CvarKind::text,
-                   .values = "TEXT: the name, with %n you, %p and %e the players, %t the team, "
-                             "%M the map, %v the versus word and more; empty: demo_name_pov "
-                             "(the default)"});
-  }
-  const std::pair<const char*, const char*> words[][2] = {
-      {{"match_name_and", "_&_"}, {"Put between the players of a team in a match's name.", ""}},
-      {{"match_name_versus", "_vs_"}, {"Put between the sides in a match's name.", ""}},
-      {{"match_name_on", "on"}, {"Put between the teams' sizes in a match's name.", ""}},
-      {{"match_name_nick", ""}, {"Your name in a match's name, in place of the one you play.", ""}},
-      {{"match_name_spec", "(SPEC)"},
-       {"Put after your name in a match's name when you only watch.", ""}},
-  };
-  for (const auto& wd : words)
-    c.cvars().add({.name = wd[0].first,
-                   .fallback = wd[0].second,
-                   .flags = con::kArchive,
-                   .help = wd[1].first,
-                   .kind = con::CvarKind::text,
-                   .values = "TEXT: the words"});
   c.cvars().add({.name = "match_auto_record",
                  .fallback = "0",
                  .flags = con::kArchive,
@@ -418,36 +231,6 @@ void add_match_cvars(con::Console& c) {
                  .help = "Whether matches you only watch are recorded on their own too.",
                  .kind = con::CvarKind::boolean,
                  .values = "0: not recorded (the default); 1: recorded"});
-  c.cvars().add({.name = "match_auto_logconsole",
-                 .fallback = "1",
-                 .flags = con::kArchive,
-                 .help = "Whether the console's lines during each match you play on a server "
-                         "are kept as a log beside its recording.",
-                 .kind = con::CvarKind::integer,
-                 .min = 0,
-                 .max = 2,
-                 .values = "0: never; 1: kept when you type match_save (the default); 2: saved "
-                           "at the end"});
-  c.cvars().add({.name = "match_auto_sshot",
-                 .fallback = "0",
-                 .flags = con::kArchive,
-                 .help = "Whether a screenshot of the scores is taken when a match you play ends.",
-                 .kind = con::CvarKind::boolean,
-                 .values = "0: no (the default); 1: yes, named after the match"});
-}
-
-MatchWords match_words(const con::Cvars& cvars) {
-  const auto get = [&](const char* name, const char* fallback) {
-    const con::Cvar* v = cvars.find(name);
-    return v != nullptr ? v->value : std::string(fallback);
-  };
-  MatchWords w;
-  w.join = get("match_name_and", "_&_");
-  w.versus = get("match_name_versus", "_vs_");
-  w.on = get("match_name_on", "on");
-  w.nick = get("match_name_nick", "");
-  w.spec = get("match_name_spec", "(SPEC)");
-  return w;
 }
 
 }  // namespace shooters_edge::client

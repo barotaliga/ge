@@ -197,29 +197,20 @@ TEST(record_while_joined_keeps_the_level_from_its_start_and_a_match_records_itse
   CHECK_MSG(frames > 60 && d.state.map == "arena", error + " map " + d.state.map);
   // The match on its own: begun when the status leaves standby, saved 4 s into the intermission.
   con.cvars().set("match_auto_record", "2", ge::console::Source::local);
-  con.cvars().set("match_format_solo", "solo/%n - [%M]", ge::console::Source::local);
-  con.cvars().set("match_auto_logconsole", "2", ge::console::Source::local);
+  con.cvars().set("demo_name_pov", "{mode}_{player}_{map}", ge::console::Source::local);
   cn::info_set(shooters_edge::net::q1_join(r).end.serverinfo, "status", "Standby");
   cn::remote_match_frame(r, con, 1);
   CHECK(!r.match.running);
   cn::info_set(shooters_edge::net::q1_join(r).end.serverinfo, "status", "Countdown");
   cn::remote_match_frame(r, con, 2);
   CHECK(r.match.running && !r.file.path.empty());
-  con.print("window was telefragged");  // a line of the match, kept in its log
   for (int f = 0; f < 30; f++) rig.frame();
   r.demo.state.intermission = true;
   cn::remote_match_frame(r, con, 3);
   CHECK(r.match.running);  // the scores still to come
   cn::remote_match_frame(r, con, 7.5);
   CHECK(!r.match.running && r.file.path.empty());
-  CHECK(fs::exists(dir / "solo" / "window - [arena].qwd"));
-  {  // the console's lines of the match beside it, from its start to its end
-    std::ifstream log(dir / "solo" / "window - [arena].log");
-    const std::string text((std::istreambuf_iterator<char>(log)), {});
-    CHECK_MSG(text.find("window was telefragged\n") != std::string::npos, text);
-    CHECK_MSG(text.find("Logging the match") == std::string::npos, text);  // said before
-  }
-  con.cvars().set("match_auto_logconsole", "1", ge::console::Source::local);
+  CHECK(fs::exists(dir / "solo_window_arena.qwd"));
   // Cut short under the shortest length: not saved, kept for match_save.
   r.demo.state.intermission = false;
   cn::info_set(shooters_edge::net::q1_join(r).end.serverinfo, "status", "Standby");
@@ -230,22 +221,10 @@ TEST(record_while_joined_keeps_the_level_from_its_start_and_a_match_records_itse
   cn::info_set(shooters_edge::net::q1_join(r).end.serverinfo, "status", "Standby");
   cn::remote_match_frame(r, con, 12);
   CHECK(!r.match.running && r.match.waiting);
-  CHECK(!fs::exists(dir / "solo" / "window - [arena]_2.qwd"));
-  CHECK(!fs::exists(dir / "solo" / "window - [arena]_2.log"));
+  CHECK(!fs::exists(dir / "solo_window_arena_2.qwd"));
   for (const std::string& said : shooters_edge::client::match_auto_save(r.match))  // match_save
     con.print(said);
-  CHECK(fs::exists(dir / "solo" / "window - [arena]_2.qwd"));
-  CHECK(fs::exists(dir / "solo" / "window - [arena]_2.log"));  // with 1, kept for match_save
-  // match_auto_sshot: a match of one player (solo) takes no screenshot of its scores.
-  std::vector<std::string> shots;
-  r.joined_record.screenshot = [&shots](const std::string& n, std::string&) {
-    shots.push_back(n);
-    return true;
-  };
-  con.cvars().set("match_auto_sshot", "1", ge::console::Source::local);
-  r.demo.state.intermission = true;
-  for (int f = 0; f < 5; f++) cn::remote_match_frame(r, con, 13 + f * 0.01);
-  CHECK(shots.empty() && r.match.shot_frames == 0);
+  CHECK(fs::exists(dir / "solo_window_arena_2.qwd"));
   ge::test::clear_dir(dir);
 }
 

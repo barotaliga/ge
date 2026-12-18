@@ -602,18 +602,11 @@ void add_record_commands(ge::console::Console& console, ListenRecorder& r, const
   };
   r.match_calls.close = [&r] { (void)record_close(r); };
   r.match_calls.folder = [&files] { return fs::path(own_folder(files)); };
-  r.match_calls.facts = [&listen, &files] { return listen_match_facts(listen, files); };
   r.match_calls.name = [&listen, &files, &console] {
-    return match_name(listen_match_facts(listen, files), match_words(console.cvars()),
-                      [&console](const std::string& name) {
-                        const ge::console::Cvar* v = console.cvars().find(name);
-                        return v != nullptr ? v->value : std::string();
-                      });
-  };
-  r.match_calls.screenshot = [joined](const std::string& name, std::string& why) {
-    if (joined != nullptr && joined->screenshot) return joined->screenshot(name, why);
-    why = "No screenshot can be taken here.";
-    return false;
+    return match_name(listen_match_facts(listen, files), [&console](const std::string& name) {
+      const ge::console::Cvar* v = console.cvars().find(name);
+      return v != nullptr ? v->value : std::string();
+    });
   };
   console.add_command(
       "record",

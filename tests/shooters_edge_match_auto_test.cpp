@@ -62,7 +62,7 @@ struct Rig {
 
 TEST(a_hosted_match_records_itself_from_its_start_to_its_scores) {
   Rig r;
-  r.con.execute("match_auto_record 2; match_auto_logconsole 0");
+  r.con.execute("match_auto_record 2");
   r.frame(true, false, 0);  // the lobby's warmup
   CHECK(!r.m.running);
   r.frame(false, false, 1);  // the match begins
@@ -76,7 +76,7 @@ TEST(a_hosted_match_records_itself_from_its_start_to_its_scores) {
 
 TEST(a_hosted_match_cut_short_waits_for_match_save) {
   Rig r;
-  r.con.execute("match_auto_record 2; match_auto_logconsole 0");
+  r.con.execute("match_auto_record 2");
   r.frame(true, false, 0);
   r.frame(false, false, 1);
   r.frame(true, false, 5);  // back to the warmup after 4 s: under match_auto_minlength
@@ -89,7 +89,7 @@ TEST(a_hosted_match_cut_short_waits_for_match_save) {
 
 TEST(a_recording_by_hand_is_left_alone) {
   Rig r;
-  r.con.execute("match_auto_record 2; match_auto_logconsole 0");
+  r.con.execute("match_auto_record 2");
   r.frame(true, false, 0, true);
   r.frame(false, false, 1, true);
   CHECK(r.opened == 0 && !r.m.recording);

@@ -16,15 +16,9 @@
 //   the game) ends as one that ended when its hold was already running; else with 2 it is saved
 //   only when it ran longer than `match_auto_minlength` seconds. A recording waiting is written
 //   over by the next match.
-// - **The console log** (`match_auto_logconsole`, default 1): every line printed from the match's
-//   start to its end kept (the console's tap) and written as `<name>_NNN.log`, 2 at the end (a
-//   match cut short only past `match_auto_minlength`), 1 on `match_save`.
-// - **The scores' screenshot** (`match_auto_sshot`, default 0): when the intermission of a duel,
-//   ffa, 2on2, 3on3, 4on4, tdm, multiteam, arena or Team Fortress match begins with another player
-//   on, a screenshot named after the match three frames on (the scoreboard drawn).
 //
-// ge:summary A match recorded on its own in every mode: start, end, keep, the log, the screenshot
-// ge:keywords match_auto_record match_save match_auto_logconsole match_auto_sshot match-lifecycle
+// ge:summary A match recorded on its own in every mode: start, end, keep
+// ge:keywords match_auto_record match_save match-lifecycle
 // ge:keywords match_auto_minlength match_auto_spectating hosted-match auto-record
 // ge:skill net replay
 // ge:test tests/shooters_edge_match_auto_test.cpp
@@ -60,29 +54,20 @@ struct MatchCalls {
   std::function<void()> close;                    // the file ended, nothing said
   std::function<std::filesystem::path()> folder;  // the game folder ("" none)
   std::function<std::string()> name;              // the match's name now
-  std::function<MatchFacts()> facts;              // for the screenshot's kind
-  std::function<bool(const std::string& name, std::string& why)> screenshot;
 };
 
 struct MatchAuto {
   bool standby = false;      // standby at the last frame
-  bool running = false;      // a match followed now (recorded, logged or both)
+  bool running = false;      // a match followed now
   bool recording = false;    // its recording is being written
   bool waiting = false;      // a finished recording waits in the temporary file for match_save
   int mode = 0;              // match_auto_record when it began
-  int log_mode = 0;          // match_auto_logconsole when it began
-  bool logging = false;      // the console's lines are being kept
-  bool log_waiting = false;  // a finished log waits in `log` for match_save
-  std::string log;           // the lines kept, each ended by a newline
   int level = -1;            // the level it watches
   double began_s = 0, end_at_s = -1;
   std::string name;           // the match's name, taken at its start
   std::filesystem::path dir;  // the game folder it began in
   std::string extension;      // its recording's
   std::vector<std::string> taken;
-  bool intermission = false;  // at the last frame
-  int shot_frames = 0;        // frames left before the scores' screenshot (match_auto_sshot)
-  std::string shot_name;
 };
 
 // Each frame at `now_s` (any clock in seconds): the match's start and end found and acted on.
@@ -94,7 +79,7 @@ void match_auto_start(MatchAuto& m, ge::console::Console& con, const MatchSignal
 // The match ended as a match ends (`cut`: cut short, and saved by its length); nothing when none.
 void match_auto_end(MatchAuto& m, ge::console::Console& con, const MatchCalls& calls, double now_s,
                     bool cut);
-// `match_save`: the waiting recording and log written to their names; the lines said, none when
+// `match_save`: the waiting recording written to its name; the lines said, none when
 // nothing waits.
 std::vector<std::string> match_auto_save(MatchAuto& m);
 // The setting `name` as a whole number, `fallback` when it is not registered.
