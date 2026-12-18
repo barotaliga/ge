@@ -18,6 +18,7 @@
 
 #include "core/libm/libm.hpp"
 #include "core/output.hpp"
+#include "core/quat.hpp"
 #include "core/size.hpp"
 #include "render/morph.wgsl.hpp"
 
@@ -59,15 +60,6 @@ struct GpuDraw {
   float blood[kMorphWounds * 8];  // a wound two vec4: at, size; run, wet, seed, 0
 };
 static_assert(sizeof(GpuDraw) == 320 + kMorphWounds * 32, "match morph.wgsl's Draw");
-
-// `v` turned by the unit quaternion `q` (x, y, z, w): morph.wgsl's `rotate`.
-void rotate(const float q[4], const float v[3], float out[3]) {
-  const float t[3] = {2 * (q[1] * v[2] - q[2] * v[1]), 2 * (q[2] * v[0] - q[0] * v[2]),
-                      2 * (q[0] * v[1] - q[1] * v[0])};
-  out[0] = v[0] + q[3] * t[0] + (q[1] * t[2] - q[2] * t[1]);
-  out[1] = v[1] + q[3] * t[1] + (q[2] * t[0] - q[0] * t[2]);
-  out[2] = v[2] + q[3] * t[2] + (q[0] * t[1] - q[1] * t[0]);
-}
 
 // The sphere round every frame of `m` (the middle of their box, the farthest vertex), its frame.
 void bound_model(const MorphModel& m, float out[4]) {
@@ -680,10 +672,13 @@ void stage_draw(Morph& morph, const MorphDraw& d, const FrameView& view, float s
   g.self_tile[0] = -1;
   if (tile >= 0) {  // its own shadow: the sphere round it, from the eye, and its tile
     const float* b = &morph.bounds[size_t{d.model} * 4];
-    const float c[3] = {b[0] * d.now.scale, b[1] * d.now.scale, b[2] * d.now.scale};
-    float o[3];
-    rotate(d.now.rotation, c, o);
-    for (int k = 0; k < 3; ++k) g.self_box[k] = g.now_place[k] + o[k];
+    const float* q = d.now.rotation;
+    const core::Vec3 o =
+        core::rotate(core::Quat{q[0], q[1], q[2], q[3]},
+                     core::Vec3{b[0] * d.now.scale, b[1] * d.now.scale, b[2] * d.now.scale});
+    g.self_box[0] = g.now_place[0] + static_cast<float>(o.x);
+    g.self_box[1] = g.now_place[1] + static_cast<float>(o.y);
+    g.self_box[2] = g.now_place[2] + static_cast<float>(o.z);
     g.self_box[3] = b[3] * std::abs(d.now.scale);
     g.self_tile[0] = static_cast<float>(tile);
     g.self_tile[1] = d.self_shadow > 1 ? 1.0f : d.self_shadow;
