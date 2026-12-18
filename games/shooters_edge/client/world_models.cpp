@@ -23,6 +23,7 @@
 #include "assets/tga.hpp"
 #include "brush/light_probe.hpp"
 #include "brush/read.hpp"
+#include "brush/survey.hpp"
 #include "core/output.hpp"
 #include "morph/read.hpp"
 #include "render/sprite_shapes.hpp"
@@ -34,6 +35,7 @@
 #include "shooters_edge/classic/enhance/shells.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/classic/vweps.hpp"
+#include "shooters_edge/client/model_lamps.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/client/power_shells.hpp"
 #include "shooters_edge/client/ragdoll_rigs.hpp"
@@ -76,6 +78,10 @@ constexpr float kAmbientShare = 0.75f;  // of the floor's light, from every side
 constexpr float kShadeShare = 0.6f;  // and from above and ahead
 
 constexpr float kRelightUnits = 1;  // a move that takes the light again
+
+// How far from a lamp toward a model its line to the model starts (units): a torch's light stands
+// inside the wall it hangs on.
+constexpr double kLampOffWallUnits = 16;
 
 // Quake II's blaster bolt in the modern look (InPlace::full_lit_once): its painted colour at
 // this many times the eye's white, bright enough to bloom, low enough that the tone keeps its hue.
@@ -619,6 +625,34 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     for (int c = 0; c < 3; c++) sd[c] = (1 - share) * sd[c] / sd_len + share * toward[c];
     const double sl = std::sqrt(sd[0] * sd[0] + sd[1] * sd[1] + sd[2] * sd[2]) + 1e-9;
     for (int c = 0; c < 3; c++) g.shade_dir[c] = float(sd[c] / sl);
+    // The modern look: lit from the way the map's lamps that throw its shadow really are, so the
+    // side turned away from them keeps only the room's bounce (model_lamps.hpp).
+    if (way != nullptr && !way->lamps.empty() && !p.infra_red && !p.full_bright && !in_place.flat &&
+        !in_place.soft_light && fullbright == 0) {
+      // A torch's light stands in the wall it hangs on: the line starts kLampOffWallUnits out.
+      const auto clear = [&map](const double lamp[3], const double model[3]) {
+        double from[3] = {lamp[0] / br::kUnitM, lamp[2] / br::kUnitM, lamp[1] / br::kUnitM};
+        const double to[3] = {model[0] / br::kUnitM, model[2] / br::kUnitM, model[1] / br::kUnitM};
+        const double run[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+        const double span = std::sqrt(run[0] * run[0] + run[1] * run[1] + run[2] * run[2]);
+        const double off = std::min(kLampOffWallUnits, span / 2) / std::max(span, 1e-9);
+        for (int c = 0; c < 3; c++) from[c] += run[c] * off;
+        return br::line_clear(map, from, to);
+      };
+      const double floor_light = (lit.rgb[0] + lit.rgb[1] + lit.rgb[2]) / 3;
+      const LampsOnModel on = lamps_on_model(way->lamps, mid, floor_light, clear);
+      if (on.share > 0) {
+        const float share_a = q2 ? 1 : kAmbientShare, share_s = q2 ? 1 : kShadeShare;
+        float l[3];
+        for (int c = 0; c < 3; c++) l[c] = g.ambient[c] / share_a;
+        const ModelShade shade = shade_by_lamps(on, l, share_a, share_s, g.shade_dir);
+        for (int c = 0; c < 3; c++) {
+          g.ambient[c] = shade.ambient[c];
+          g.shade[c] = shade.shade[c];
+          g.shade_dir[c] = shade.dir[c];
+        }
+      }
+    }
     if (in_place.soft_light && !p.infra_red && fullbright == 0) {
       // The software renderers' model light, in their light levels (128 shows a texel as painted):
       // the floor's grey level as ambient and as shade, a dynamic light added to the ambient
