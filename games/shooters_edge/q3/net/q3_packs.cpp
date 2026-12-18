@@ -201,6 +201,7 @@ void q3_packs_tell(const Q3PackList& list, std::string& info) {
   pair(info, "sv_referencedPaks", wanted_ids);
   pair(info, "sv_referencedPakNames", wanted_names);
   if (!list.map_pack.empty()) pair(info, "sv_mapPack", list.map_pack);
+  if (!list.map_repo.empty()) pair(info, "sv_mapRepo", list.map_repo);
 }
 
 std::vector<std::string> q3_packs_missing(std::string_view system_info,

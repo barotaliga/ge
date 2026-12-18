@@ -1,15 +1,18 @@
 // The window joined to a server of Quake III Arena (q3_remote.hpp): a level played out of its
-// map pack, held or kept beside the map.
+// map pack, held or kept beside the map; a map the window lacks fetched from the server's map
+// repositories.
 //
-// ge:summary The window's packs for a Quake III level played out of its map pack, and where a
-// ge:summary fetched one is kept
+// ge:summary The window's packs for a Quake III level played out of its map pack, where a fetched
+// ge:summary one is kept, and the level's map fetched from the server's map repositories
 // ge:keywords q3 map-pack sv_mappack alias q3_window_packs q3_kept_pack_name keep beside-the-map
+// ge:keywords sv_maprepo cl_map_repo map-repository q3_repo_start
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_packs_test.cpp
 #include <array>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <utility>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -86,6 +89,47 @@ std::string q3_kept_pack_name(std::string_view system_info, std::string_view map
   const size_t slash = fetched.find('/');
   if (slash == std::string::npos) return fetched;
   return fetched.substr(0, slash) + "/maps/" + lower(map) + ".pk3";
+}
+
+bool q3_repo_start(Remote& r, Q3Remote& q, std::string_view system_info,
+                   std::vector<std::string>& said) {
+  ge::shooter::map_repo_cancel(q.repo);
+  q.repo = {};
+  q.repo_game = q3_info_value(system_info, "fs_game");
+  const std::string told = q3_info_value(system_info, "sv_mapRepo");
+  if (told.empty() || q.loading.empty() || !r.keep_file || r.packs_from == nullptr) return false;
+  if (r.setting && r.setting("cl_map_repo") == "0") return false;
+  // Held already: the map in a mounted pack or loose, or its pack beside it.
+  if (ge::vfs::find(*r.packs_from, "maps/" + lower(q.loading) + ".bsp") != nullptr ||
+      q3_window_packs(r, system_info, q.loading).size() > q3_packs_mounted(*r.packs_from).size())
+    return false;
+  std::string game;
+  std::vector<ge::shooter::MapRepo> repos;
+  if (!ge::shooter::read_map_repo_told(told, &game, &repos)) return false;
+  ge::shooter::map_repo_start(q.repo, std::move(repos), std::move(game), lower(q.loading), {},
+                              double(r.now_us) * 1e-6);
+  if (q.repo.state != ge::shooter::MapRepoState::running) {
+    q.repo = {};
+    return false;
+  }
+  said.push_back("Fetching " + q.loading + " from the server's map repository");
+  return true;
+}
+
+bool q3_repo_step(Remote& r, Q3Remote& q, std::vector<std::string>& said) {
+  if (!ge::shooter::map_repo_step(q.repo, double(r.now_us) * 1e-6)) return false;
+  const ge::shooter::MapRepoFetch done = std::exchange(q.repo, {});
+  for (const std::string& line : done.said) said.push_back(line);
+  std::string name, why;
+  std::vector<uint8_t> bytes;
+  if (ge::shooter::map_repo_file(done, &name, &bytes, &why)) {
+    r.keep_file(q.repo_game, name, bytes, nullptr);
+    said.push_back(q.loading + " came from " + ge::shooter::map_repo_page(done));
+  } else {
+    said.push_back("No map repository gave " + q.loading + " (" +
+                   (done.error.empty() ? why : done.error) + "): the server's own packs instead");
+  }
+  return true;
 }
 
 }  // namespace shooters_edge::net

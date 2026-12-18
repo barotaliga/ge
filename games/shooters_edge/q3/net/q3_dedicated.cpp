@@ -121,6 +121,7 @@ void keep_log(Game& g) {
 }
 
 void pass(Game& g, int64_t now_us) {
+  g.now_s = double(now_us) / 1e6;
   Q3ServerConfig& told = g.serve.host.end.config;  // the settings the end reads as they stand
   told.max_rate = g.max_rate;
   told.lan_force_rate = g.lan_unpaced;
@@ -155,6 +156,8 @@ void pass(Game& g, int64_t now_us) {
   g.bots.commands.clear();
   if (bots_think) q3_serve_bots_before(g.bots, g.serve, now_us);
   q3_serve_frame(g.serve, now_us);
+  repo_step(g);
+  step_map_repo_index(g.repo_index, g.repo, g.now_s);
   if (bots_think) {
     q3_serve_bots_after(g.bots, g.serve);
     for (std::string& line : std::exchange(g.bots.said, {})) g.said.push_back(std::move(line));
@@ -457,7 +460,17 @@ void quit(void* game, const std::string& reason, bool restart) {
 
 void maps(const void* game, std::vector<std::string>& out) {
   const Game& g = of(game);
-  out = gc::content::map_names(g.files, *g.content);
+  out = with_repo_maps(gc::content::map_names(g.files, *g.content), g.repo_index);
+}
+
+// The rules a server may set: the game's own, then the map repositories'.
+std::span<const gs::GameRule> all_rules() {
+  static const std::vector<gs::GameRule> rules = [] {
+    std::vector<gs::GameRule> out(std::begin(kRules), std::end(kRules));
+    for (const gs::GameRule& r : kMapRepoRules) out.push_back(r);
+    return out;
+  }();
+  return rules;
 }
 
 const gs::ServerGame& make() {
@@ -472,8 +485,8 @@ const gs::ServerGame& make() {
     s.default_map = kFirstMap;
     s.default_hostname = "noname";  // the game's own name for a server nobody named
     s.base_dir = "baseq3";
-    s.rules = kRules;
-    s.rule_count = int(std::size(kRules));
+    s.rules = all_rules().data();
+    s.rule_count = int(all_rules().size());
     static constexpr gs::SettingName kNames[] = {{"rconpassword", "rcon_password"}};
     s.names = kNames;
     s.name_count = int(std::size(kNames));
