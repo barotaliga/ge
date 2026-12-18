@@ -98,6 +98,12 @@ A vertex-animated model has no skeleton, but its frames show which vertices move
   `kRigSmooth` (0.22) of the height.
 - **Not split.** A model whose frames move it as one piece (a fish's sway, a breathing blob) gives
   no rig; the game keeps a generic shape.
+- **In Shooter's Edge** (`games/shooters_edge/client/ragdoll_rigs.hpp`): every figure of the
+  falling table (Quake's and Quake II's models) has its rig worked out from its first skin's
+  morph model when the model is first read, on a thread of its own (70-150 ms a Quake figure at
+  -O2, too long for a map's load), kept across maps by the model's file. A figure that dies before
+  its rig is ready, or drawn at another size than its file's, falls as the table's shape. Quake
+  III Arena's three-part figures keep the generic biped (their legs and torso animate apart).
 
 Measured on the lab's walking figure with a gun in the hand on its hip (three death poses), the
 skin's worst edge stretched 1.50-1.64 times against the generic biped's 1.72-1.87. Unblended, the

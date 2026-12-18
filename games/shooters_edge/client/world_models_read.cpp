@@ -10,6 +10,7 @@
 #include "prof/zones.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/ragdoll_gore.hpp"
+#include "shooters_edge/client/ragdoll_rigs.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -560,6 +561,15 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
         k.death_step = death_steps(frame_names);
         k.death_length = death_lengths(frame_names);
         k.spare = uint32_t(model.frames.size());
+        // Its bones from its own frames, once a model across maps (ragdoll_rigs.hpp).
+        RigLater* rig_kept = nullptr;
+        if (load.memo != nullptr) rig_kept = &load.memo->rigs[name];
+        if (rig_kept != nullptr && rig_kept->valid()) {
+          k.rig = *rig_kept;
+        } else {
+          k.rig = ragdoll_rig_later(morphs[k.first], k.spare);
+          if (rig_kept != nullptr) *rig_kept = k.rig;
+        }
         for (size_t s = k.first; s < morphs.size(); s++) {
           gr::MorphModel& mm = morphs[s];
           const std::vector<float> at = mm.positions[0], normal = mm.normals[0];
