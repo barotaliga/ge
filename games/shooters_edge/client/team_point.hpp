@@ -21,7 +21,7 @@
 //   `tp_name_quaded` and `tp_name_pented` in front. A spectator pointing reads players' names.
 //
 // ge:summary What the player points at for team chat: the scene, the choice, the team's word
-// ge:keywords point pointing tp_msgpoint percent-codes pointing-codes tp_pointtimeout
+// ge:keywords point pointing tp_msgpoint percent-codes pointing-codes
 // ge:keywords tp_name_enemy tp_name_teammate tp_name_eyes tp_name_quaded tp_name_pented
 // ge:keywords point_at point_scene line-of-sight team-chat
 // ge:skill shooter console

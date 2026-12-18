@@ -258,7 +258,8 @@ TEST(a_levels_track_and_its_kept_file) {
 }
 
 TEST(quake_iis_mission_packs_ask_the_digital_releases_track_numbers) {
-  // ogg_remap_tracks: rogue's 2..11 are 12..21, xatrix's a table of its own; anything else stays.
+  // The digital release's numbers: rogue's 2..11 are 12..21, xatrix's a table of its own; anything
+  // else stays.
   CHECK(content::q2_remap_track("rogue", 2) == 12 && content::q2_remap_track("rogue", 11) == 21);
   CHECK(content::q2_remap_track("xatrix", 2) == 9 && content::q2_remap_track("xatrix", 7) == 2);
   CHECK(content::q2_remap_track("xatrix", 11) == 18);

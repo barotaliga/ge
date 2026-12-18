@@ -78,7 +78,7 @@ void add_clock_macros(Console& con, Clock clock) {
                     .help = "How $com_time writes the time of day.",
                     .kind = CvarKind::text,
                     .values = "the time letters: %H hours, %M minutes, %S seconds, %p am/pm, ...",
-                    .related = "con_dateformat con_clock"},
+                    .related = "con_dateformat"},
                    time.get());
   const auto stamp = [c](const std::shared_ptr<std::string>& format) {
     return [c, format] {

@@ -351,7 +351,7 @@ int run_main(int argc, char** argv) {
   // The player's saves, recordings and F12's screenshots (engine/capture/screenshot.hpp): under the
   // game folder, or its install (installs.hpp); made before the + lines for `+screenshot`.
   const std::string own_files = base.own_files(args.profile, args.basedir, args.game);
-  ge::capture::ScreenshotSettings shot_settings;  // scr_format, scr_quality, scr_chroma
+  ge::capture::ScreenshotSettings shot_settings;  // scr_format, scr_quality
   ge::capture::Screenshots shots(own_files + "/screenshots", "shooters_edge", &shot_settings);
   ge::capture::add_screenshot_cvars(console.cvars(), shot_settings);
   ge::capture::add_screenshot_command(console, shots, "<game folder>/screenshots/");

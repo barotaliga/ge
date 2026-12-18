@@ -397,7 +397,6 @@ registers them in its cvar table, Shooter's Edge with its screenshot key):
 | --- | --- | --- | --- |
 | `scr_format` | `png`, `jpg`, `avif`, `heic` | `jpg` | the file's format; one this build or machine cannot write falls back (HEIC to AVIF to JPEG) and the console says so |
 | `scr_quality` | 1..100 | 90 | the lossy formats' quality |
-| `scr_chroma` | 444, 420 | 444 | a JPEG's colour detail: full, or halved each way (about a quarter smaller, a coloured edge bleeds); AVIF and HEIC are always 420 |
 
 The writers are the engine's own (`capture/still.hpp`): PNG by `lab/png.hpp`'s packed writer;
 JPEG by `capture/jpeg.hpp`, a baseline encoder on an integer DCT, so the same frame is the same

@@ -1,7 +1,7 @@
 // Quake II's view and 2D settings (q2_view.hpp).
 //
 // ge:summary Quake II's field of view as shown and its view and 2D cvars
-// ge:keywords q2 fov cl_adjustfov uf scr_scale scr_draw2d scr_alpha scr_lag_draw cl_kickangles
+// ge:keywords q2 fov cl_adjustfov uf scr_scale scr_draw2d cl_kickangles
 // ge:keywords scr_demobar
 // ge:skill shooter ui camera
 // ge:test tests/shooters_edge_q2_view_test.cpp
@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <tuple>
 
 #include "camera/first_person.hpp"
 #include "camera/pose.hpp"
@@ -46,6 +45,7 @@ double q2_demo_fov_y(const DemoState& ds, double own, bool recording, const Q2Sc
 }
 
 void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s, RulesView& view) {
+  s.bilerp_pics = 1;  // its large pictures smoothed when drawn larger, the icons and digits sharp
   v.bind(
       {.name = "scr_scale",
        .fallback = "0",
@@ -55,26 +55,8 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s, RulesView& view) {
        .min = 0,
        .max = 10,
        .values = "0: by the window's size (the default); 1..10: that many times",
-       .related = "scr_alpha ui_scale"},
+       .related = "ui_scale"},
       &s.scale);
-  v.bind({.name = "scr_alpha",
-          .fallback = "1",
-          .flags = con::kArchive,
-          .help = "How solid everything drawn over the view is, but the crosshair.",
-          .min = 0,
-          .max = 1,
-          .values = "0..1: 1 solid (the default); 0.5 half see-through",
-          .related = "scr_scale"},
-         &s.alpha);
-  v.bind({.name = "scr_lag_draw",
-          .fallback = "0",
-          .flags = con::kArchive,
-          .help = "A small graph of the server's last packets: how long each took, and the lost.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 2,
-          .values = "0: none (the default); 1: the graph; 2: the graph on a dark box"},
-         &s.lag_draw);
   v.bind({.name = "viewsize",
           .fallback = "100",
           .flags = con::kArchive,
@@ -88,48 +70,6 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s, RulesView& view) {
           .overlap = con::Overlap::own,
           .related = "sizeup sizedown"},
          &s.viewsize);
-  v.bind({.name = "scr_font",
-          .fallback = "conchars",
-          .help = "The picture of letters the status bar, the scoreboard and the inventory are "
-                  "written in.",
-          .kind = con::CvarKind::text,
-          .values = "NAME: pics/NAME.pcx, a sheet of 16 by 16 letters (conchars the default)",
-          .related = "gl_fontshadow"},
-         &s.font);
-  v.bind({.name = "gl_fontshadow",
-          .fallback = "0",
-          .flags = con::kArchive,
-          .help = "A black shadow under the screen's letters, this many units down and right.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 2,
-          .values = "0: none (the default); 1..2: that far",
-          .related = "scr_font"},
-         &s.font_shadow);
-  v.bind({.name = "gl_bilerp_chars",
-          .fallback = "0",
-          .flags = con::kArchive,
-          .help = "Whether the screen's letters are smoothed when drawn larger.",
-          .kind = con::CvarKind::boolean,
-          .values = "0: sharp pixels (the default); 1: smoothed"},
-         &s.bilerp_chars);
-  v.bind({.name = "gl_bilerp_pics",
-          .fallback = "1",
-          .help = "Whether the status bar's pictures are smoothed when drawn larger.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 2,
-          .values = "1: the large ones, the small icons and digits sharp (the default); 0: none, "
-                    "sharp pixels; 2: all of them"},
-         &s.bilerp_pics);
-  v.bind({.name = "gl_gamma_scale_pics",
-          .fallback = "0",
-          .help = "Whether the brightness setting brightens the status bar's pictures too.",
-          .kind = con::CvarKind::boolean,
-          .values = "0: they keep their own brightness (the default); 1: brightened with the "
-                    "world",
-          .related = "gamma"},
-         &s.gamma_pics);
   v.bind({.name = "scr_demobar",
           .fallback = "1",
           .flags = con::kArchive,
@@ -151,37 +91,6 @@ void add_q2_screen_cvars(con::Cvars& v, Q2Screen& s, RulesView& view) {
                     "0: none",
           .related = "showturtle"},
          &s.turtle);
-  for (const auto& [name, field, across] :
-       {std::tuple{"scr_lag_x", &s.lag_x, true}, std::tuple{"scr_lag_y", &s.lag_y, false}})
-    v.bind({.name = name,
-            .fallback = "-1",
-            .flags = con::kArchive,
-            .help = across ? "Where the lag graph stands across the screen."
-                           : "Where the lag graph stands down the screen.",
-            .kind = con::CvarKind::integer,
-            .min = -10000,
-            .max = 10000,
-            .values = across ? "-1: at the right edge (the default); 0 and up: from the left; "
-                               "below -1: further in from the right"
-                             : "-1: at the bottom (the default); 0 and up: from the top; below "
-                               "-1: further up from the bottom"},
-           field);
-  v.bind({.name = "scr_lag_min",
-          .fallback = "0",
-          .flags = con::kArchive,
-          .help = "The time a packet took at the bottom of the lag graph, in milliseconds.",
-          .min = 0,
-          .max = 10000,
-          .values = "0 and up: 0 the default"},
-         &s.lag_min);
-  v.bind({.name = "scr_lag_max",
-          .fallback = "200",
-          .flags = con::kArchive,
-          .help = "The time a packet took at the top of the lag graph, in milliseconds.",
-          .min = 1,
-          .max = 10000,
-          .values = "1 and up: 200 the default"},
-         &s.lag_max);
   v.bind({.name = "cl_adjustfov",
           .fallback = "1",
           .flags = con::kArchive,

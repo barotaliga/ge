@@ -2,7 +2,7 @@
 // of: a server may name a web address its files are fetched from (Quake II's ` dlserver=<url>` in
 // its answer to `connect`; our QuakeWorld server's `*dlserver` in its server info), and the client
 // then fetches the files it lacks from there rather than in pieces over the game's channel,
-// several at once (`cl_http_maxconnections`, 1 to 4), while the level waits.
+// two at once, while the level waits.
 //
 // - THE ADDRESS: the server's; none: `cl_http_url` (the player's own repository). Off
 //   with `cl_http 0`, `allow_download -1` or no address; an address not `http://`,
@@ -29,7 +29,7 @@
 //   its size, speed and the files left ("[HTTP] maps/q2dm1.bsp [1.2 MB, 340 kB/sec] [3 remaining
 //   files]"). A `404` from the server's address leaves that file lacking; any other status, a
 //   `404` from the player's own repository, an address that does not resolve or connect, or an
-//   untrusted certificate (`cl_http_insecure 1` leaves it unchecked) or failed TLS turns HTTP off
+//   untrusted certificate or failed TLS turns HTTP off
 //   until the next connect and hands every file not yet fetched back to the game's channel.
 // - THE SERVER'S OWN WEB FILES (engine/server/web_files.hpp): an address with `{server}` in it is
 //   read with the host of the server joined in its place, and a certificate digest the server told
@@ -49,8 +49,7 @@
 //
 // ge:summary A classic game's downloads from a web address or a GitHub repository, UDP behind
 // ge:keywords web-downloads http-download dlserver cl_http cl_http_filelists filelist
-// ge:keywords cl_http_maxconnections cl_http_proxy cl_http_url cl_http_insecure
-// ge:keywords cl_http_debug cl_http_timeout download-http web_size_text github
+// ge:keywords cl_http_proxy cl_http_url cl_http_timeout download-http web_size_text github
 // ge:keywords github-repository raw-githubusercontent web_base packed-download xz zstd gzip bzip2
 // ge:keywords content-encoding accept-encoding kwebpackings dlpin cl_http_maxrate
 // ge:keywords cl_http_maxsize web_progress resume repr-digest checksum-mismatch
@@ -80,11 +79,9 @@ struct WebConfig {
   // The kinds of file a file list may name (its packs aside), lower case.
   std::vector<std::string> kinds = {"bsp", "dm2", "ent", "jpg", "loc", "md2", "md3", "ogg",
                                     "pcx", "png", "sp2", "tga", "txt", "wal", "wav"};
-  int max_connections = 2;    // cl_http_maxconnections, held to 1..4
+  int max_connections = 2;    // fetched at once, held to 1..4
   bool downloads = true;      // cl_http
   bool filelists = true;      // cl_http_filelists
-  bool debug = false;         // cl_http_debug: each fetch's address said as it starts
-  bool insecure = false;      // cl_http_insecure: a secure address's certificate unchecked
   int64_t max_rate_kb = 0;    // cl_http_maxrate: kB a second for every fetch together (0: no cap)
   int64_t max_size_mb = 512;  // cl_http_maxsize: the largest file taken, MB
 };

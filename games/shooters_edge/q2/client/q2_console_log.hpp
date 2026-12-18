@@ -6,7 +6,8 @@
 // - `logfile_flush`: 0 the C library's buffering (the default); 1 each line written at once; 2 or
 //   more nothing held at all.
 // - `logfile_name` ("console") and `logfile_prefix` ("[%Y-%m-%d %H:%M] ", put before each line
-//   as `con_prefix` is: `<?>`, `@` and the local time's `%` patterns; "" none).
+//   as engine/server/macros.hpp's `terminal_prefix` reads it: `<?>`, `@` and the local time's `%`
+//   patterns; "" none).
 // The settings are checked as each line is printed: a change closes the file ("Closing console
 // log.") and opens it again ("Logging console to <path>"), those lines shown before the line.
 // Registered by Quake II's module (add_q2_console_log, from its add_cvars), so another game's

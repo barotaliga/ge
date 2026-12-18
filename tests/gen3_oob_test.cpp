@@ -1,4 +1,4 @@
-// Quake III Arena's connectionless packets (q3/server/q3_oob.hpp): a packet's bytes; a line cut
+// Quake III Arena's connectionless packets (gen3/oob.hpp): a packet's bytes; a line cut
 // into words with quotes and comments; a refusal's rest; the connect packet packed and read back,
 // and the original program's packed bytes read; info keys read whatever their case and set at
 // the front; numbers as the handshake reads them.

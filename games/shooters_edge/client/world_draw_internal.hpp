@@ -190,7 +190,6 @@ struct WorldDraw {
   gr::Xray xray;
   std::vector<float> xray_soup;
   std::vector<gr::XrayBody> xray_bodies;
-  std::vector<effects::Light> kept;        // this frame's lights less the kinds put out
   std::vector<effects::Light> lit;         // and with the lights the game's own things light
   std::vector<gr::BeamShape> beam_shapes;  // kMaxBeamDraws, built each frame
   std::vector<gr::BeamLook> beam_looks;    // a laser's own look, beside its shape

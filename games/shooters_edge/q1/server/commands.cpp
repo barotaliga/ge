@@ -13,6 +13,7 @@
 #include "progs/text.hpp"
 #include "shooter/client.hpp"
 #include "shooters_edge/q1/server/builtins.hpp"
+#include "shooters_edge/q1/server/qc_world.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
 #include "shooters_edge/server/shot_help.hpp"
 

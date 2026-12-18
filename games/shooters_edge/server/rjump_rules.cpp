@@ -8,8 +8,6 @@
 
 #include <utility>
 
-#include "shooters_edge/q1/server/qc_server.hpp"
-
 namespace shooters_edge::server {
 
 namespace con = ge::console;

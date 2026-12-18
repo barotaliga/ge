@@ -7,19 +7,18 @@
 // messages). A FRAME: the settings strings that changed, the players captured, every entity, the
 // frame's prints to everyone, what went to one captured player alone (a print, a centred print, a
 // layout; a stuffed line only when it plays a sound), the effects as protocol 34's messages to
-// everyone and the sounds by entity. With `no_blend` the players' screen blend is left out, with
-// `no_gun` the held weapon's model and frame. Nothing for one player of 2048 bytes or more goes in.
+// everyone and the sounds by entity. Nothing for one player of 2048 bytes or more goes in.
 //
 // WHO IS CAPTURED (`flags`, sv_mvd_capture_flags, 5 the default), in order: a slot not in the
 // game, no; with bit 1 a bot (a slot with no connection), no; a field of view of 0, no; the dummy,
 // yes; a spectator, no; a player drawn as nothing (no model, effects, sound or event) with bit 2,
 // no; one drawn with bit 4, yes; frozen or not predicted (chasing someone), no; else yes.
-// WITH A DUMMY a layout goes in only for it, and with `no_msgs` (sv_mvd_nomsgs) a print to one
-// player only for it; what the game stuffs to the dummy is kept for its commands when
+// WITH A DUMMY a layout goes in only for it, and with `no_msgs` (always, from our server) a print
+// to one player only for it; what the game stuffs to the dummy is kept for its commands when
 // `dummy_stuff` (sv_mvd_allow_stufftext above 0).
 //
 // ge:summary Quake II's multiview frames built from a live server's rules, each 10 Hz frame
-// ge:keywords mvd2 live-recorder multiview capture unicast multicast sv_mvd_noblend sv_mvd_nogun
+// ge:keywords mvd2 live-recorder multiview capture unicast multicast
 // ge:skill shooter replay net
 // ge:test tests/shooters_edge_q2_mvd_server_test.cpp
 #pragma once
@@ -35,10 +34,9 @@
 namespace shooters_edge::server {
 
 struct Mvd2Capture {
-  bool no_blend = false, no_gun = false;
   int flags = 5;             // sv_mvd_capture_flags
   int dummy = -1;            // the recorder's dummy spectator's slot (-1: none)
-  bool no_msgs = true;       // sv_mvd_nomsgs
+  bool no_msgs = true;       // only the dummy's own prints
   bool dummy_stuff = false;  // the game's stuffed lines to the dummy kept
   // The slots' move states (null: taken from the world's rows), by slot.
   const ge::classic::Q2State* moves[32] = {};

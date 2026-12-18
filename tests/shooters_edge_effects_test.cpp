@@ -426,7 +426,7 @@ TEST(a_dynamic_light_adds_to_a_model_in_a_straight_line_to_nothing_at_its_radius
   CHECK(toward[0] > 0);
 }
 
-TEST(see_through_liquids_take_the_maps_alpha_else_the_players_else_waters) {
+TEST(see_through_liquids_take_the_maps_alpha_else_the_players_water_alpha) {
   namespace lk = shooters_edge::look;
   lk::Picture p;
   const double none[4] = {-1, -1, -1, -1};
@@ -434,10 +434,8 @@ TEST(see_through_liquids_take_the_maps_alpha_else_the_players_else_waters) {
   lk::liquid_alphas(p, none, true, a);
   CHECK(a[0] == 1 && a[1] == 1 && a[2] == 1 && a[3] == 1);  // solid by default
   p.water_alpha = 0.4;
-  p.lava_alpha = "0.9";
-  p.tele_alpha = "word";  // not a number: water's
   lk::liquid_alphas(p, none, true, a);
-  CHECK(a[0] == 0.4 && a[1] == 0.4 && a[2] == 0.9 && a[3] == 0.4);
+  CHECK(a[0] == 0.4 && a[1] == 0.4 && a[2] == 0.4 && a[3] == 0.4);
   const double map[4] = {0.6, -1, 2, -1};  // the map's own wins, clamped to 1
   lk::liquid_alphas(p, map, true, a);
   CHECK(a[0] == 0.6 && a[1] == 0.6 && a[2] == 1 && a[3] == 0.6);
@@ -461,32 +459,19 @@ TEST(a_maps_liquid_keys_and_a_servers_watervis) {
   CHECK(!lk::watervis_allowed({{"watervis", "0"}}));  // the server keeps them solid
 }
 
-TEST(r_drawflat_and_r_fastsky_paint_walls_floors_and_sky_in_one_colour_each) {
+TEST(r_fastsky_paints_the_sky_one_colour) {
   namespace lk = shooters_edge::look;
   ge::console::Console con;
   lk::Picture pic;
   lk::add_picture_cvars(con, pic);
   auto o = lk::world_options(lk::Look::classic, {}, pic);
   CHECK(!o.flat_walls && !o.flat_floors && !o.fast_sky);  // textured, the map's sky, by default
-  con.execute("r_drawflat 1; r_drawflat_wall \"255 0 51\"; r_drawflat_floor 102; r_fastsky 1");
-  con.execute("r_fastsky_color \"0 0 255\"");
+  con.execute("r_fastsky 1");
   for (const auto look : {lk::Look::classic, lk::Look::modern}) {
     o = lk::world_options(look, {}, pic);
-    CHECK(o.flat_walls && o.flat_floors && o.fast_sky);
-    CHECK(o.wall_colour[0] == 1 && o.wall_colour[1] == 0 && o.wall_colour[2] == 0.2);
-    CHECK(o.floor_colour[0] == 0.4 && o.floor_colour[2] == 0.4);  // one number: a grey
-    CHECK(o.sky_colour[0] == 0 && o.sky_colour[2] == 1);
+    CHECK(!o.flat_walls && !o.flat_floors && o.fast_sky);
+    CHECK(o.sky_colour[2] > o.sky_colour[0]);  // a plain blue-grey
   }
-  con.execute("r_drawflat 2");
-  o = lk::world_options(lk::Look::modern, {}, pic);
-  CHECK(o.flat_walls && !o.flat_floors);
-  con.execute("r_drawflat 3");
-  o = lk::world_options(lk::Look::modern, {}, pic);
-  CHECK(!o.flat_walls && o.flat_floors);
-  double c[3] = {0.5, 0.5, 0.5};
-  CHECK(!lk::rgb_words("red", c) && !lk::rgb_words("1 2", c) && !lk::rgb_words("1 2 3 4", c));
-  CHECK(!lk::rgb_words("-1 0 0", c) && c[0] == 0.5);                                // refused: kept
-  CHECK(lk::rgb_words(" 510  0\t255 ", c) && c[0] == 1 && c[1] == 0 && c[2] == 1);  // clamped
 }
 
 TEST(r_dynamic_0_puts_out_the_moments_lights_in_either_look) {
@@ -619,38 +604,12 @@ TEST(r_lightmap_draws_every_solid_face_grey_under_its_light) {
   ge::console::Console con;
   lk::Picture pic;
   lk::add_picture_cvars(con, pic);
-  con.execute("r_drawflat 2; r_lightmap 1");
+  con.execute("r_lightmap 1");
   for (const auto look : {lk::Look::classic, lk::Look::modern}) {
     const auto o = lk::world_options(look, {}, pic);
     CHECK(o.flat_walls && o.flat_floors);
     CHECK(o.wall_colour[0] == lk::kLightmapGrey && o.floor_colour[2] == lk::kLightmapGrey);
   }
-}
-
-TEST(r_rocketlight_r_explosionlight_and_r_powerupglow_put_out_their_own_kind) {
-  namespace lk = shooters_edge::look;
-  namespace fx = shooters_edge::effects;
-  ge::console::Console con;
-  lk::Picture pic;
-  lk::add_picture_cvars(con, pic);
-  const double at[3] = {1, 2, 3};
-  fx::Light explosion, power;
-  CHECK(fx::explosion_light(at, 0.1, &explosion));
-  power.group = fx::kLightPower;
-  const std::vector<fx::Light> lights = {fx::muzzle_light(at), fx::rocket_light(at), explosion,
-                                         power};
-  CHECK(lights[0].group == fx::kLightOther && lights[1].group == fx::kLightRocket &&
-        lights[2].group == fx::kLightExplosion);
-  std::vector<fx::Light> kept;
-  // Every kind on: the frame's own lights, nothing copied.
-  CHECK(lk::kept_lights(pic, lights, kept).data() == lights.data());
-  con.execute("r_rocketlight 0; r_powerupglow 0");
-  auto left = lk::kept_lights(pic, lights, kept);
-  CHECK(left.size() == 2 && left[0].group == fx::kLightOther &&
-        left[1].group == fx::kLightExplosion);
-  con.execute("r_rocketlight 1; r_powerupglow 1; r_explosionlight 0");
-  left = lk::kept_lights(pic, lights, kept);
-  CHECK(left.size() == 3 && left[2].group == fx::kLightPower);
 }
 
 TEST(r_waterwarp_reaches_the_world_options_and_never_the_field_of_view) {

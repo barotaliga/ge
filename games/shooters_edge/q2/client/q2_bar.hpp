@@ -7,7 +7,7 @@
 // that is a small bar, so the window runs it on a smaller screen, a whole number of times smaller
 // (scr_scale; by the window's size, `q2_bar_scale`), and draws every pixel that many times over,
 // sharp. The crosshair (under the bar), the centre print (over it) and the lag graph are drawn the
-// same way. scr_draw2d leaves out the bar, the layouts or all of it; scr_alpha fades it.
+// same way. scr_draw2d leaves out the bar, the layouts or all of it.
 //
 // ENHANCED (`scr_upscale`, `cache` set): a picture is classic-enhance's upscaled copy from the
 // packs' cache (`pics/<name>`) where it has one, drawn filtered at the picture's own size from its
@@ -16,7 +16,7 @@
 // ge:summary Quake II's status bar drawn in the window from its program and the game's pictures
 // ge:keywords q2 status-bar layout pictures conchars pcx draw scale q2-hud crosshair
 // ge:keywords centre-print ch1 layout-message scoreboard help-computer inventory hotkey
-// ge:keywords scr_scale scr_draw2d scr_alpha scr_lag_draw lag-graph net-picture hud-scale
+// ge:keywords scr_scale scr_draw2d net-picture hud-scale
 // ge:keywords dumpstatusbar dumplayout dumpclients aashot aadump scoreshot item-completion
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_q2_screen_test.cpp
@@ -94,7 +94,7 @@ struct Q2Bar {
   // (null: none drawn), the recording's hits last seen and the real time of the last new one, s.
   const ge::classic::Q2FxSwitches* fx = nullptr;
   // The picture's brightness (`gamma`, below 1 brighter), laid on the pictures under
-  // gl_gamma_scale_pics (q2_view.hpp's Q2Screen::gamma_pics); null: 1. `pics_gamma` the one the
+  // Q2Screen::gamma_pics (q2_view.hpp); null: 1. `pics_gamma` the one the
   // loaded pictures carry: a change reads them again.
   const double* gamma = nullptr;
   double pics_gamma = 1;
@@ -102,8 +102,6 @@ struct Q2Bar {
   // a scope's picture follows them); none: their defaults. A copy, since the caller's settings may
   // not outlive the call.
   std::optional<ge::hud::CrosshairSettings> cross = std::nullopt;
-  // The console a missing scr_font is told on and set back in (null: neither).
-  ge::console::Console* console = nullptr;
   int64_t hits_seen = 0;
   double hit_at = -1e9;
   // The item names the last frame's world listed (Tab completes them after `use`, `drop` and
@@ -159,8 +157,8 @@ void run_q2_bar(Q2Bar& bar, const server::RulesWorld& world, int slot, int64_t f
 // letters; the first at 35% of the screen's height, or at 48 for more than 4 lines, 8 apart).
 void add_q2_screen(Q2Bar& bar, int crosshair, std::string_view centre, int width, int height);
 
-// The letters' picture the bar writes in (scr_font's, else conchars; null when the packs have
-// neither): what the chat lines on screen are written in too.
+// The letters' picture the bar writes in (the pack's conchars; null when the packs have none): what
+// the chat lines on screen are written in too.
 const ge::ui::Image* q2_font_image(Q2Bar& bar);
 
 // Draws the crosshair as the player sets it (hud/crosshair.hpp: `crosshair`, `crosshair_color`,
@@ -181,8 +179,8 @@ void draw_q2_hit_marker(ge::ui::DrawList& dl, Q2Bar& bar, int64_t hits, int widt
 void draw_q2_crosshair(ge::ui::DrawList& dl, Q2Bar& bar, const ge::hud::CrosshairSettings& s,
                        int width, int height, int health = 100);
 
-// Draws `bar.ops` on `dl`, `scale` px a bar pixel, at the screen's scr_alpha, and then the lag
-// graph (scr_lag_draw) or the `net` picture over it; true when the bar drew anything.
+// Draws `bar.ops` on `dl`, `scale` px a bar pixel, and then the `net` picture over it while moves
+// go unanswered; true when the bar drew anything.
 bool draw_q2_bar(ge::ui::DrawList& dl, Q2Bar& bar, int scale);
 
 // The world's string `index` as a Quake II client holds it: image names at 544 + n, item names at

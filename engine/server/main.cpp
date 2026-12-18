@@ -263,17 +263,8 @@ int ServerProcess::configure(const std::vector<std::string>& args, const ServerG
                     cn.print(server_macro_list(cn, a.size() > 1 ? a[1] : ""));
                   });
   con.set_command_related("macrolist", "draw");
-  // Each line the terminal prints, `con_prefix` before it (read at every line).
-  con.set_sink([&c = c](std::string_view line) {
-    const std::time_t t = std::time(nullptr);
-    std::tm now{};
-#if defined(_WIN32)
-    localtime_s(&now, &t);
-#else
-    localtime_r(&t, &now);
-#endif
-    terminal_print(terminal_prefix(c.console_prefix, LineLevel::normal, now), line);
-  });
+  // Each line the terminal prints, as it is.
+  con.set_sink([](std::string_view line) { terminal_print("", line); });
   if (game.serve == nullptr)
     features.list = admin_features(admin);
   else

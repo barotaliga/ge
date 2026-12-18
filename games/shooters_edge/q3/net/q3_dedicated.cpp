@@ -64,10 +64,10 @@ void beat(Game& g, int64_t now_us, bool force) {
     }
   }
   if (g.serve.host.socket == &g.idle || !g.listed) return;
-  const std::string_view text = q3_heartbeat_text();
+  const std::string text = ge::gen3::heartbeat_text(kQ3HeartbeatWord);
   const std::vector<uint8_t> packet = ge::gen3::oob_text(text);
-  for (const ge::net::Address& to : q3_beats_due(g.beats, now_us / 1000, seats_taken(g),
-                                                 g.config.host.server.max_clients, force)) {
+  for (const ge::net::Address& to : ge::gen3::beats_due(g.beats, now_us / 1000, seats_taken(g),
+                                                        g.config.host.server.max_clients, force)) {
     for (size_t i = 0; i < g.beats.masters.size(); i++)
       if (g.beats.masters[i] == to)
         g.said.push_back("Telling the master " + g.master_names[i] + " this server is up.");

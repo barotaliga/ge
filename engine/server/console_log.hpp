@@ -1,19 +1,18 @@
 // THE CONSOLE LOG: every line the dedicated server's terminal prints, also written to a file
-// (Quake II's `logfile`, `logfile_name`, `logfile_prefix` and `logfile_flush` are its spellings):
+// (Quake II's `logfile` and `logfile_name` are its spellings):
 // - `con_logfile`: 0 no log (the default); 1 a new file at each opening; 2 or more added to the
 // end.
 // - `con_logfile_name` ("console"): the file is `logs/<name>.log` in the game's folder.
-// - `con_logfile_prefix` ("[%Y-%m-%d %H:%M] "): put before each line as `con_prefix` is
-//   (macros.hpp: `<?>`, `@`, the local time's `%` patterns).
-// - `con_logfile_flush`: 0 the C library's buffering (the default); 1 each line written at once;
-//   2 or more nothing held at all.
+// - each line has the local date and time before it ("[%Y-%m-%d %H:%M] ", macros.hpp's patterns),
+//   written through the C library's buffer (a game's own spellings may still ask for another
+//   prefix or flushing: Quake II's window log).
 // A change to any of them while the log is open closes it ("Closing console log.") and opens it
 // again ("Logging console to <path>"); a file that cannot be opened says so and the log stays off.
 // main.cpp checks the settings each frame and its terminal's sink writes the lines.
 //
 // ge:summary The dedicated server's console log: every terminal line into logs/<name>.log
 // ge:keywords console-log logfile logfile_name logfile_prefix logfile_flush con_logfile
-// ge:keywords con_logfile_name con_logfile_prefix con_logfile_flush log-file buffering
+// ge:keywords con_logfile_name log-file buffering
 // ge:skill net console
 // ge:test tests/server_console_log_test.cpp
 #pragma once

@@ -235,14 +235,14 @@ TEST(a_finished_recording_is_played_round_and_round_and_another_games_bytes_are_
     for (int n; (n = gn::transport_receive(master, bytes, sizeof bytes, from, now_us)) > 0;) {
       if (n < 4) continue;
       const std::string text(reinterpret_cast<const char*>(bytes) + 4, size_t(n) - 4);
-      if (text == q3_heartbeat_text()) {
+      if (text == ge::gen3::heartbeat_text(kQ3HeartbeatWord)) {
         CHECK(from == face.local);
         if (beats++ == 0) {
           const std::vector<uint8_t> ask = ge::gen3::oob_text("getinfo listed");
           gn::transport_send(master, from, ask.data(), ask.size(), now_us);
         }
       } else {
-        (void)q3_read_info_answer(text, info);
+        (void)ge::gen3::read_info_answer(text, info);
       }
     }
   };

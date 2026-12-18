@@ -15,20 +15,21 @@
 // THE LINES (`re_trigger_line`), by kind, a trigger's `mask` the kinds it sees (default 31, the
 // server's): 1 the server's low prints (pickups), 2 medium (deaths), 4 high, 8 chat, 16 centre
 // messages (32, the `echo` command's output, is kept for a game that feeds it). The newest trigger
-// is tried first. A match counts, fills `re_trigger_match_0` (the whole match) to
-// `re_trigger_match_9` with the groups (later ones keep their values) and runs the alias of the
+// is tried first. A match counts, fills the macros `$re_trigger_match_0` (the whole match) to
+// `$re_trigger_match_9` with the groups (later ones keep their values) and runs the alias of the
 // trigger's name at once (`noaction`: none); `remove` hides the line, `nolog` keeps it out of the
 // log, `final` stops the triggers after it, and `interval` skips the trigger until that many
-// seconds have passed since it last fired. `ReTriggers::on` false turns them all off (a game binds
-// it: Shooter's Edge's `tp_msgtriggers`).
+// seconds have passed since it last fired. `ReTriggers::on` false turns them all off.
 //
 // ge:summary Regular-expression triggers: a player's alias run on a game line matching a pattern
 // ge:keywords re_trigger re_trigger_options re_trigger_delete re_trigger_enable re_trigger_disable
-// ge:keywords re_trigger_match re_trigger_match_0 regex trigger message-trigger mask final remove
+// ge:keywords re_trigger_match re_trigger_match_0 match-macros regex trigger message-trigger
+// ge:keywords mask final remove
 // ge:skill console
 // ge:test tests/console_re_triggers_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <regex>
@@ -59,6 +60,8 @@ struct ReTrigger {
 struct ReTriggers {
   std::vector<ReTrigger> list;  // the newest first
   bool on = true;
+  // The last match's parts, `$re_trigger_match_0` (the whole match) to `_9`.
+  std::array<std::string, kReMatches> matches;
   double now = 0;  // s, the clock `interval` reads, set by the game each frame
 };
 
@@ -67,7 +70,7 @@ struct ReLine {
   bool remove = false, nolog = false;
 };
 
-// The commands and `re_trigger_match_0..9` (read-only) over `t` (it must outlive `con`).
+// The commands and the macros `$re_trigger_match_0..9` over `t` (it must outlive `con`).
 void add_re_triggers(Console& con, ReTriggers& t);
 // `line` (its newline, if any, at the end) of kind `kind` (one mask bit) at `now_s` through the
 // triggers: each that matches counts, fills the match settings and runs its alias.

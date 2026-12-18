@@ -12,7 +12,7 @@
 //
 // ge:summary The console in a classic game's own letters over its own background picture
 // ge:keywords console classic conback conchars glyph-sheet console-background charset look
-// ge:keywords classic-console draw_console sheet_font con_background console-art
+// ge:keywords classic-console draw_console sheet_font console-art
 // ge:skill ui console classic
 // ge:test tests/shooters_edge_menu_test.cpp
 #pragma once

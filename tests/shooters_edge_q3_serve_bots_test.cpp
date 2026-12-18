@@ -164,7 +164,8 @@ TEST(addbot_seats_a_bot_in_the_served_match_beside_a_client) {
   CHECK_MSG(t.printed.find("Rook") != std::string::npos, t.printed);
   CHECK_MSG(t.printed.find(" bot ") != std::string::npos, t.printed);
   // A browser's status ask lists him beside the client, at a ping of 0.
-  const std::string answer = q3_status_answer(q3_server_browse_facts(t.serve().host.end), "");
+  const std::string answer =
+      ge::gen3::status_answer(q3_server_browse_facts(t.serve().host.end), "");
   CHECK_MSG(answer.find(" 0 \"Rook\"\n") != std::string::npos, answer);
   CHECK_MSG(answer.find("\"Walker\"") != std::string::npos, answer);
   // His commands are handed to the recordings beside the client's.

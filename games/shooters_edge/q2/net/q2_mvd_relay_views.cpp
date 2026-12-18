@@ -297,22 +297,6 @@ void touch(const Q2Relay& r, uint64_t key, int chan, uint8_t& type, uint16_t& fl
     stats[kStatFrags] = static_cast<int16_t>(chan);
 }
 
-// tv_statshack: the stats whose bits are set seen from the spectator's, by a chaser.
-void stats_hack(const Q2Relay& r, int pov, int observer, const sv::Q2PlayerState& seen,
-                sv::Q2PlayerState& p) {
-  if (pov == observer || r.cfg.stats_hack == 0) return;
-  for (int k = 0; k < 32; k++)
-    if ((r.cfg.stats_hack >> k) & 1u) p.stats[k] = seen.stats[k];
-}
-
-// tv_filterversion: each `!version` in a chat line from the recorded server made `!versi0n`.
-void filter_version(const Q2Relay& r, int level, std::string& text) {
-  if (!r.cfg.filter_version || level != kPrintChat) return;
-  for (size_t at = text.find("!version"); at != std::string::npos;
-       at = text.find("!version", at + 8))
-    text[at + 6] = '0';
-}
-
 // A view of `c` for the viewer `key`, following `target` (-1: the view's own choice).
 std::unique_ptr<Q2RelayView> view_of(Q2Relay& r, Q2Channel& c, uint64_t key, int target) {
   auto v = make_view(r, 1);
@@ -321,13 +305,6 @@ std::unique_ptr<Q2RelayView> view_of(Q2Relay& r, Q2Channel& c, uint64_t key, int
   v->conv.options.touch_player = [&r, key, id = c.id](int, uint8_t& type, uint16_t& flags,
                                                       int16_t* stats) {
     touch(r, key, id, type, flags, stats);
-  };
-  v->conv.options.touch_print = [&r](int level, std::string& text) {
-    filter_version(r, level, text);
-  };
-  v->conv.options.touch_observer = [&r](int pov, int observer, const sv::Q2PlayerState& seen,
-                                        sv::Q2PlayerState& p) {
-    stats_hack(r, pov, observer, seen, p);
   };
   client::convert_set_pov(v->conv, target);
   return v;

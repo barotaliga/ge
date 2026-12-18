@@ -455,8 +455,7 @@ void refresh_hook(ServerBrowser::State& st) {
   if (st.hook_ran || !net::server_list_done(st.list, st.now_us)) return;
   st.hook_ran = true;
   if (st.con == nullptr || st.con->aliases().count("f_sbrefreshdone") == 0) return;
-  const console::Cvar* triggers = st.other("tp_triggers");
-  if (triggers == nullptr || triggers->on()) st.con->append("f_sbrefreshdone");
+  st.con->append("f_sbrefreshdone");
 }
 }  // namespace
 

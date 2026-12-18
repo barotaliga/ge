@@ -1,11 +1,11 @@
 // The builtins over the server's settings, lists and flow (builtins.hpp; catalogue.hpp states each
 // rule): errors that stop the map, precaching, cvars, info keys, the console's command buffer, the
-// map change, the frag log, the extension query, the date, and pausing.
+// map change, the frag log, the extension query, the date, pausing, and a game's words.
 //
 // ge:summary Builtins over settings and flow: errors, precache, cvars, infokey, logfrag, pause
 // ge:keywords error objerror precache_sound precache_model precache_vwep_model cvar cvar_set
 // ge:keywords cvar_string registercvar localcmd changelevel logfrag infokey checkextension
-// ge:keywords calltimeofday timeofday setpause pr_checkextension frag-log long-frag-log
+// ge:keywords calltimeofday timeofday setpause pr_checkextension frag-log long-frag-log bi_words
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_qc_builtins_test.cpp
 #include <cstring>
@@ -13,6 +13,7 @@
 #include "progs/stdlib.hpp"
 #include "shooters_edge/q1/server/builtins.hpp"
 #include "shooters_edge/q1/server/catalogue.hpp"
+#include "shooters_edge/server/words.hpp"
 
 namespace shooters_edge::server {
 
@@ -265,6 +266,18 @@ void bi_precache_vwep_model(pg::Vm& vm) {
   }
   s.vwep.emplace_back(name);
   pg::return_float(vm, static_cast<float>(s.vwep.size() - 1));
+}
+
+// #640 words(key, a, b, c, d): the template under `key` in the server's local info filled with
+// the four arguments, or "" when the game names no such words.
+void bi_words(pg::Vm& vm) {
+  QcServer& s = server_of(vm);
+  const char* key = pg::arg_string(vm, 0);
+  std::string args[4];
+  for (int i = 0; i < 4; i++) args[i] = pg::arg_string(vm, i + 1);
+  if (vm.fault.set) return;
+  const std::string text = say_words(s.localinfo, key, args);
+  pg::return_int(vm, pg::builtin_temp_string(vm, text.c_str()));
 }
 
 }  // namespace shooters_edge::server

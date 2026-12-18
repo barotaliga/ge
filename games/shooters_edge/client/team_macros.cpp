@@ -6,6 +6,8 @@
 // ge:test tests/shooters_edge_team_chat_test.cpp
 #include "shooters_edge/client/team_macros.hpp"
 
+#include "shooters_edge/client/team_chat.hpp"
+
 #include <algorithm>
 #include <functional>
 #include <string>
@@ -18,32 +20,8 @@ namespace {
 namespace con = ge::console;
 
 std::string word(const con::Console& c, std::string_view name) {
-  const con::Cvar* v = c.cvars().find(name);
-  return v == nullptr ? std::string() : v->value;
+  return team_word(c, name);  // the built-in words first
 }
-
-struct Light {
-  const char* name;
-  const char* fallback;
-  const char* help;
-  const char* values;
-};
-
-constexpr Light kLights[] = {
-    {"tp_name_status_green", "$G", "The green light in a team message ($ledpoint, $ledstatus, %s).",
-     "TEXT: those letters ($G the default)"},
-    {"tp_name_status_yellow", "$Y",
-     "The yellow light in a team message ($ledpoint, $ledstatus, %s).",
-     "TEXT: those letters ($Y the default)"},
-    {"tp_name_status_red", "$R", "The red light in a team message ($ledpoint, $ledstatus, %s).",
-     "TEXT: those letters ($R the default)"},
-    {"tp_name_status_blue", "$B", "The blue light in a team message ($ledpoint).",
-     "TEXT: those letters ($B the default)"},
-    {"tp_name_status_white", "$W", "The white light in a team message.",
-     "TEXT: those letters ($W the default)"},
-    {"tp_name_flag", "flag", "The word for a flag in a team message.",
-     "TEXT: that word (flag the default)"},
-};
 
 // The powerups held by their letters: q, r, p in the order the older client wrote them.
 std::string power_letters(const hud::Status& s) {
@@ -73,7 +51,6 @@ std::string power_words(const con::Console& c, const hud::Status& s, const std::
 }  // namespace
 
 void add_team_macros(con::Console& con, TeamChat& chat) {
-  con::Cvars& v = con.cvars();
   con.set_macro_widths("tp_length_", "tp_align_");  // `set tp_length_health 3`: a fixed column
   // Every one tells what the player holds or where they are: a team macro (console.hpp), which a
   // strict ruleset keeps scripts from acting on.
@@ -81,14 +58,6 @@ void add_team_macros(con::Console& con, TeamChat& chat) {
                            std::string_view help) {
     con.add_macro(name, std::move(fn), con::MacroKind::team, help);
   };
-  for (const Light& l : kLights)
-    if (v.find(l.name) == nullptr)
-      v.add({.name = l.name,
-             .fallback = l.fallback,
-             .flags = con::kArchive,
-             .help = l.help,
-             .kind = con::CvarKind::text,
-             .values = l.values});
   const TeamChat* ch = &chat;
   const auto code = [&con, ch](const char* text) {
     return [&con, ch, text] { return fill_team_codes(con, *ch, text); };
@@ -160,7 +129,7 @@ void add_team_macros(con::Console& con, TeamChat& chat) {
         const std::string b = fill_team_codes(con, *ch, "%b");
         return b.substr(0, b.rfind(':'));
       },
-      "Your best weapon by tp_weapon_order.");
+      "Your best weapon: rockets, lightning, grenades, nails, then shotguns.");
   team(
       "bestammo",
       [&con, ch] {
@@ -183,13 +152,8 @@ void add_team_macros(con::Console& con, TeamChat& chat) {
       "colored_short_powerups", [ch] { return power_letters(ch->status); },
       "The powerups you have as letters: q, r, p.");
   team(
-      "tp_powerups",
-      [&con, ch] {
-        const con::Cvar* style = con.cvars().find("tp_poweruptextstyle");
-        return style != nullptr && style->number != 0 ? power_letters(ch->status)
-                                                      : power_words(con, ch->status, "");
-      },
-      "The powerups you have, as words or letters by tp_poweruptextstyle.");
+      "tp_powerups", [&con, ch] { return power_words(con, ch->status, ""); },
+      "The powerups you have, as words.");
   team("need", code("%u"),
        "What you need, in the team's words (health, armour, the ammunition of your weapons).");
   team("location", code("%l"), "The place you stand in, by the map's place names.");

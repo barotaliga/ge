@@ -33,162 +33,6 @@ using namespace detail::team_chat;
 
 namespace {
 
-struct Word {
-  const char* name;
-  const char* fallback;
-  const char* help;
-  const char* values;
-};
-
-constexpr Word kWords[] = {
-    {"tp_name_axe", "axe", "The word for the melee weapon in a team message.",
-     "TEXT: that word (axe the default)"},
-    {"tp_name_sg", "sg", "The word for the shotgun in a team message.",
-     "TEXT: that word (sg the default)"},
-    {"tp_name_ssg", "ssg", "The word for the double shotgun in a team message.",
-     "TEXT: that word (ssg the default)"},
-    {"tp_name_ng", "ng", "The word for the nailgun in a team message.",
-     "TEXT: that word (ng the default)"},
-    {"tp_name_sng", "sng", "The word for the heavy nailgun in a team message.",
-     "TEXT: that word (sng the default)"},
-    {"tp_name_gl", "gl", "The word for the grenade launcher in a team message.",
-     "TEXT: that word (gl the default)"},
-    {"tp_name_rl", "rl", "The word for the rocket launcher in a team message.",
-     "TEXT: that word (rl the default)"},
-    {"tp_name_lg", "lg", "The word for the beam gun in a team message.",
-     "TEXT: that word (lg the default)"},
-    {"tp_name_blaster", "blaster", "The word for Quake II's blaster in a team message.",
-     "TEXT: that word (blaster the default)"},
-    {"tp_name_mg", "mg", "The word for Quake II's machinegun in a team message.",
-     "TEXT: that word (mg the default)"},
-    {"tp_name_cg", "cg", "The word for Quake II's chaingun in a team message.",
-     "TEXT: that word (cg the default)"},
-    {"tp_name_hb", "hb", "The word for Quake II's hyperblaster in a team message.",
-     "TEXT: that word (hb the default)"},
-    {"tp_name_rg", "rg", "The word for Quake II's railgun in a team message.",
-     "TEXT: that word (rg the default)"},
-    {"tp_name_bfg", "bfg", "The word for Quake II's big gun in a team message.",
-     "TEXT: that word (bfg the default)"},
-    {"tp_name_hg", "hg", "The word for Quake II's hand grenades in a team message.",
-     "TEXT: that word (hg the default)"},
-    {"tp_name_armortype_ga", "g", "The letter for light armour in a team message (%A).",
-     "TEXT: that letter (g the default)"},
-    {"tp_name_armortype_ya", "y", "The letter for medium armour in a team message (%A).",
-     "TEXT: that letter (y the default)"},
-    {"tp_name_armortype_ra", "r", "The letter for heavy armour in a team message (%A).",
-     "TEXT: that letter (r the default)"},
-    {"tp_name_quad", "quad", "The word for the damage boost in a team message.",
-     "TEXT: that word (quad the default)"},
-    {"tp_name_pent", "pent", "The word for the shield in a team message.",
-     "TEXT: that word (pent the default)"},
-    {"tp_name_ring", "ring", "The word for the cloak in a team message.",
-     "TEXT: that word (ring the default)"},
-    {"tp_name_suit", "suit", "The word for the suit in a team message.",
-     "TEXT: that word (suit the default)"},
-    {"tp_name_ga", "ga", "The word for light armour you picked up, in a team message.",
-     "TEXT: that word (ga the default)"},
-    {"tp_name_ya", "ya", "The word for medium armour you picked up, in a team message.",
-     "TEXT: that word (ya the default)"},
-    {"tp_name_ra", "ra", "The word for heavy armour you picked up, in a team message.",
-     "TEXT: that word (ra the default)"},
-    {"tp_name_mh", "mega", "The word for the big health you picked up, in a team message.",
-     "TEXT: that word (mega the default)"},
-    {"tp_name_backpack", "pack", "The word for a backpack you picked up, in a team message.",
-     "TEXT: that word (pack the default)"},
-    {"tp_tooktimeout", "15",
-     "How long a pickup is remembered for %i, %Y and tp_msgtook, in seconds.",
-     "TEXT: that many seconds (15 the default)"},
-    {"tp_pointtimeout", "15", "How long what you pointed at is remembered for %j, in seconds.",
-     "TEXT: that many seconds (15 the default)"},
-    {"tp_name_rune1", "resistance", "The word for the first rune in a team message.",
-     "TEXT: that word (resistance the default)"},
-    {"tp_name_rune2", "strength", "The word for the second rune in a team message.",
-     "TEXT: that word (strength the default)"},
-    {"tp_name_rune3", "haste", "The word for the third rune in a team message.",
-     "TEXT: that word (haste the default)"},
-    {"tp_name_rune4", "regeneration", "The word for the fourth rune in a team message.",
-     "TEXT: that word (regeneration the default)"},
-    {"tp_name_shells", "shells", "The word for shells in a team message.",
-     "TEXT: that word (shells the default)"},
-    {"tp_name_nails", "nails", "The word for nails in a team message.",
-     "TEXT: that word (nails the default)"},
-    {"tp_name_rockets", "rox", "The word for rockets in a team message.",
-     "TEXT: that word (rox the default)"},
-    {"tp_name_cells", "cells", "The word for cells in a team message.",
-     "TEXT: that word (cells the default)"},
-    {"tp_name_armor", "armor", "The word for armour in a team message when you need it (%u).",
-     "TEXT: that word (armor the default)"},
-    {"tp_name_health", "health", "The word for health in a team message when you need it (%u).",
-     "TEXT: that word (health the default)"},
-    {"tp_name_weapon", "weapon", "The word for a weapon in a team message when you have none (%u).",
-     "TEXT: that word (weapon the default)"},
-    {"tp_name_nothing", "nothing", "The word in a team message when there is nothing to report.",
-     "TEXT: that word (nothing the default)"},
-    {"tp_name_at", "at", "The word between a thing and its place in a team message.",
-     "TEXT: that word (at the default)"},
-    {"tp_name_none", "", "The word for no armour, weapon or power-up in a team message.",
-     "\"\": nothing written (the default); TEXT: that word"},
-    {"tp_name_separator", "/", "What goes between the words of a list in a team message (%p, %u).",
-     "TEXT: those letters (/ the default)"},
-    {"tp_weapon_order", "78654321",
-     "The order of the weapons from best to worst, by their numbers, for %b.",
-     "TEXT: the numbers, best first (78654321 the default)"},
-    {"tp_name_rlg", "rlg",
-     "The word for the rocket launcher and the beam gun together, in tp_msgsafe.",
-     "TEXT: that word (rlg the default)"},
-    {"tp_name_enemy", "enemy", "The word for an enemy in a team message.",
-     "TEXT: that word (enemy the default)"},
-    {"tp_name_teammate", "", "The word for a teammate in a team message.",
-     "\"\": the teammate's name (the default); TEXT: that word"},
-    {"tp_name_eyes", "eyes", "The word for a cloaked player's eyes in a team message.",
-     "TEXT: that word (eyes the default)"},
-    {"tp_name_quaded", "quaded", "The word for a player with the damage boost in a team message.",
-     "TEXT: that word (quaded the default)"},
-    {"tp_name_pented", "pented", "The word for a player with the shield in a team message.",
-     "TEXT: that word (pented the default)"},
-    {"tp_poweruptextstyle", "0",
-     "Whether team messages name the power-ups you hold by their letters.",
-     "0: by their words (the default); 1: by their letters"},
-    {"cl_fakename_suffix", ": ", "What follows your short name in a team message.",
-     "TEXT: those letters (\": \" the default)"},
-    {"cl_fakename", "", "A name of your own written before every line you say to your team.",
-     "\"\": none, your short name as usual (the default); TEXT: that name"},
-};
-
-struct Need {
-  const char* name;
-  const char* fallback;
-  const char* help;
-  const char* values;
-};
-
-constexpr Need kNeeds[] = {
-    {"tp_need_ga", "60", "The armour below which a team message says you need light armour (%u).",
-     "0: never; 1..N: below that much (60 the default)"},
-    {"tp_need_ya", "80", "The armour below which a team message says you need medium armour (%u).",
-     "0: never; 1..N: below that much (80 the default)"},
-    {"tp_need_ra", "120", "The armour below which a team message says you need heavy armour (%u).",
-     "0: never; 1..N: below that much (120 the default)"},
-    {"tp_need_health", "50", "The health below which a team message says you need health (%u).",
-     "0: never; 1..N: below that much (50 the default)"},
-    {"tp_need_weapon", "87",
-     "The weapons a team message says you need when you have none of them, by their numbers (%u).",
-     "\"\": never; TEXT: those weapons' numbers (87 the default)"},
-    {"tp_need_rl", "1",
-     "Whether a team message says you need the rocket launcher while you have another weapon but "
-     "not it (%u).",
-     "0: never; 1..N: said (1 the default)"},
-    {"tp_need_shells", "0", "The shells below which a team message says you need shells (%u).",
-     "0: never (the default); 1..N: below that many"},
-    {"tp_need_nails", "0", "The nails below which a team message says you need nails (%u).",
-     "0: never (the default); 1..N: below that many"},
-    {"tp_need_rockets", "5", "The rockets below which a team message says you need rockets (%u).",
-     "0: never; 1..N: below that many (5 the default)"},
-    {"tp_need_cells", "13", "The cells below which a team message says you need cells (%u).",
-     "0: never; 1..N: below that many (13 the default)"},
-
-};
-
 // What a frame's state says was picked up since the last one: the word setting's name
 // ("tp_name_ra"), "" for nothing the team is told of. Read from the stats alone: a powerup's
 // time starting, armour at a box's value, a new weapon (the beam gun first), the big health, a
@@ -263,15 +107,16 @@ constexpr const char* kCanned[] = {"report",  "lost",  "enemypwr", "quaddead", "
                                    "help",    "yesok", "nocancel", "itemsoon", "waiting", "slipped",
                                    "replace", "trick", "coming"};
 
-// cl_floodprot: false when the line may go, else true (and nothing is kept). At most
-// cl_floodprot_messages lines (10 at most) in any cl_floodprot_persecond seconds, a little slack on
-// the window.
+// cl_floodprot: false when the line may go, else true (and nothing is kept). At most kFloodLines
+// lines in any kFloodSeconds seconds, a little slack on the window (what servers allow).
+constexpr int kFloodLines = 4;
+constexpr double kFloodSeconds = 4;
 bool flooding(const con::Console& c, TeamChat& chat) {
   const double now =
       std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-  const int most = std::min(static_cast<int>(number(c, "cl_floodprot_messages")), 10);
-  const double window = number(c, "cl_floodprot_persecond");
-  if (number(c, "cl_floodprot") > 0 && most > 0 && window > 0) {
+  const int most = kFloodLines;
+  const double window = kFloodSeconds;
+  if (number(c, "cl_floodprot") > 0) {
     const double nth = chat.sent_at[static_cast<size_t>((chat.sent_next + 10 - most) % 10)];
     if (now - nth < 1.02 * window) return true;
   }
@@ -342,99 +187,40 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
       },
       con::MacroKind::plain, "The level's time, as 4:05 (0:00 before a level).");
   auto& v = c.cvars();
-  for (const Word& w : kWords)
-    if (v.find(w.name) == nullptr)
-      v.add({.name = w.name,
-             .fallback = w.fallback,
-             .flags = con::kArchive,
-             .help = w.help,
-             .kind = con::CvarKind::text,
-             .values = w.values});
-  for (const Need& n : kNeeds)
-    if (v.find(n.name) == nullptr)
-      v.add({.name = n.name,
-             .fallback = n.fallback,
-             .flags = con::kArchive,
-             .help = n.help,
-             .kind = n.name == std::string_view("tp_need_weapon") ? con::CvarKind::text
-                                                                  : con::CvarKind::number,
-             .values = n.values});
   v.add({.name = "cl_parseSay",
          .fallback = "1",
          .flags = con::kArchive,
          .help = "Whether the % codes in what you say, such as %h for your health, are filled in.",
          .kind = con::CvarKind::boolean,
          .values = "0: left as typed; 1: filled in (the default)"});
-  v.add({.name = "cl_parseFunChars",
-         .fallback = "1",
-         .flags = con::kArchive,
-         .help = "Whether the $[ codes in what you say become the game's glyphs.",
-         .kind = con::CvarKind::boolean,
-         .values = "0: left as typed; 1: made into glyphs (the default)"});
-  v.add({.name = "tp_triggers",
-         .fallback = "1",
-         .flags = con::kArchive,
-         .help = "Whether the f_ aliases run when their events happen.",
-         .kind = con::CvarKind::boolean,
-         .values = "0: never; 1: they run (the default)",
-         .related = "tp_forcetriggers"});
   v.add({.name = "cl_floodprot",
          .fallback = "0",
          .flags = con::kArchive,
          .help = "Whether you are kept from sending more chat than a server allows.",
          .kind = con::CvarKind::number,
          .min = 0,
-         .values = "0: no check (the default); 1..N: held to cl_floodprot_messages lines in "
-                   "cl_floodprot_persecond seconds"});
-  v.add({.name = "cl_floodprot_messages",
-         .fallback = "4",
-         .flags = con::kArchive,
-         .help = "How many chat lines you may send in cl_floodprot_persecond seconds while "
-                 "cl_floodprot is on.",
-         .kind = con::CvarKind::number,
-         .min = 0,
-         .values = "0..N: that many lines, at most 10 counted (4 the default)"});
-  v.add({.name = "cl_floodprot_persecond",
-         .fallback = "4",
-         .flags = con::kArchive,
-         .help = "The seconds cl_floodprot_messages counts over.",
-         .kind = con::CvarKind::number,
-         .min = 0,
-         .values = "0..N: that many seconds (4 the default)"});
-  v.add({.name = "tp_forceTriggers",
-         .fallback = "0",
-         .flags = con::kArchive,
-         .help = "Whether f_death and f_respawn run when no teammate is in the game.",
-         .kind = con::CvarKind::boolean,
-         .values = "0: only with a teammate (the default); 1: always"});
+         .values = "0: no check (the default); 1..N: held to 4 lines in 4 seconds"});
   for (const char* cmd : {"say", "say_team"})
-    c.add_command(
-        cmd,
-        std::string(cmd) + " <words>: " +
-            (std::string_view(cmd) == "say"
-                 ? "Says the words to everyone, filling in the % codes."
-                 : "Says the words to your team, filling in the % codes."),
-        [&chat](con::Console& con, const con::Args& a) {
-          std::string text = a.rest(0);
-          if (text.size() >= 2 && text.front() == '"' && text.back() == '"')
-            text = text.substr(1, text.size() - 2);
-          if (text.empty()) return;
-          if (on(con, "cl_parseSay")) text = fill_team_codes(con, chat, text);
-          const std::string fake = word(con, "cl_fakename");
-          if (a[0] == "say_team" && !fake.empty() && text.find('\r') == std::string::npos) {
-            std::string head = "\r";  // drawn over the "(name): " the others' clients write
-            head += fake;
-            head += word(con, "cl_fakename_suffix");
-            text.insert(0, head);
-          }
-          if (on(con, "cl_parseFunChars")) text = fun_characters(text, true);
-          if (flooding(con, chat)) {
-            con.print("Flood Protection");
-            return;
-          }
-          const std::string line = a[0] + " \"" + text + "\"";
-          if (!chat.send || !chat.send(line)) con.print("You need to be in a game to talk.");
-        });
+    c.add_command(cmd,
+                  std::string(cmd) + " <words>: " +
+                      (std::string_view(cmd) == "say"
+                           ? "Says the words to everyone, filling in the % codes."
+                           : "Says the words to your team, filling in the % codes."),
+                  [&chat](con::Console& con, const con::Args& a) {
+                    std::string text = a.rest(0);
+                    if (text.size() >= 2 && text.front() == '"' && text.back() == '"')
+                      text = text.substr(1, text.size() - 2);
+                    if (text.empty()) return;
+                    if (on(con, "cl_parseSay")) text = fill_team_codes(con, chat, text);
+                    text = fun_characters(text, true);
+                    if (flooding(con, chat)) {
+                      con.print("Flood Protection");
+                      return;
+                    }
+                    const std::string line = a[0] + " \"" + text + "\"";
+                    if (!chat.send || !chat.send(line))
+                      con.print("You need to be in a game to talk.");
+                  });
   // What each canned message says, for its help.
   static constexpr std::pair<const char*, const char*> kCannedHelp[] = {
       {"report", "Reports to your team what you have and where you are."},
@@ -546,31 +332,25 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
       {"tp_msgitemsoon", "tp_msgtook"},
       {"tp_msgkillme", "tp_msgreplace"},
       {"tp_msglost", "tp_msgreport"},
-      {"tp_msgneed", "tp_need_health tp_need_ga"},
+      {"tp_msgneed", "tp_msgreport"},
       {"tp_msgnocancel", "tp_msgyesok"},
-      {"tp_msgpoint", "tp_point tp_pointtimeout"},
+      {"tp_msgpoint", "tp_point"},
       {"tp_msgquaddead", "tp_msggetquad"},
       {"tp_msgreplace", "tp_msgkillme"},
       {"tp_msgreport", "tp_msglost tp_msgsafe say_team"},
-      {"tp_msgsafe", "tp_msgreport tp_name_rlg"},
+      {"tp_msgsafe", "tp_msgreport"},
       {"tp_msgslipped", "tp_msgreport"},
-      {"tp_msgtook", "tp_took tp_tooktimeout"},
+      {"tp_msgtook", "tp_took"},
       {"tp_msgtrick", "tp_msgcoming"},
       {"tp_msgutake", "tp_msgtook"},
       {"tp_msgwaiting", "tp_msgcoming"},
       {"tp_msgyesok", "tp_msgnocancel"},
-      {"cl_parsefunchars", "cl_parsesay echo"},
-      {"cl_parsesay", "cl_parsefunchars say say_team"},
-      {"tp_forcetriggers", "tp_triggers"},
-      {"tp_pointtimeout", "tp_msgpoint tp_point"},
-      {"tp_weapon_order", "tp_need_weapon"},
-      {"tp_poweruptextstyle", "tp_name_quad tp_name_pent"}};
+      {"cl_parsesay", "say say_team"}};
   for (const auto& [word, related] : kRelated) c.set_related(word, related);
 }
 
 void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std::string_view map,
                 int64_t bonuses, const DemoState* state) {
-  const bool fire = on(c, "tp_triggers");
   chat.joined = state != nullptr;
   // The game, for scripts' `game`: the stream's own protocol, else the game loaded.
   if (state != nullptr)
@@ -579,14 +359,10 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
     chat.game = base->value;
   // A strict ruleset's match keeps the events that would script a reaction quiet (triggers_quiet).
   const bool quiet = c.triggers_quiet();
-  if (bonuses > chat.bonuses && fire && !quiet)
-    run_alias(c, "f_bonusflash");  // whether it flashes or not
+  if (bonuses > chat.bonuses && !quiet) run_alias(c, "f_bonusflash");  // whether it flashes or not
   chat.bonuses = bonuses;
   // A team's event: asked only when one happens, since finding a teammate reads the board.
-  const auto team = [&] {
-    return fire && !quiet &&
-           (number(c, "tp_forceTriggers") != 0 || (chat.teammates && chat.teammates()));
-  };
+  const auto team = [&] { return !quiet && (chat.teammates && chat.teammates()); };
   if (map.empty()) return;
   if (map != chat.map) {  // a new map: what was remembered goes, f_newmap then its first frame
     chat.map = std::string(map);
@@ -599,17 +375,16 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
     chat.reported.clear();
     chat.took.clear();
     chat.intermission = false;
-    if (fire) run_alias(c, "f_newmap");
+    run_alias(c, "f_newmap");
   }
   if (state != nullptr) {  // the match's events: the level's end, the countdown begun or broken
-    if (state->intermission && !chat.intermission && fire) run_alias(c, "f_mapend");
+    if (state->intermission && !chat.intermission) run_alias(c, "f_mapend");
     chat.intermission = state->intermission;
     std::string now = server_info(*state, "status");
     for (char& ch : now) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     if (now != chat.match_status) {
-      if (now == "countdown" && fire) run_alias(c, "f_countdownstart");
-      if (now == "standby" && chat.match_status == "countdown" && fire)
-        run_alias(c, "f_countdownbreak");
+      if (now == "countdown") run_alias(c, "f_countdownstart");
+      if (now == "standby" && chat.match_status == "countdown") run_alias(c, "f_countdownbreak");
       chat.match_status = now;
     }
     // $team1 and $team2: the players' distinct teams (their names with teamplay off), in order
@@ -669,7 +444,7 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
   chat.known = true;
   chat.last_health = status.health;
   if (first) {
-    if (fire) run_alias(c, "f_spawn");
+    run_alias(c, "f_spawn");
   } else if (was_health > 0 && status.health <= 0) {
     chat.died_at = here(c, chat);
     chat.died_t = status.t;
@@ -682,7 +457,7 @@ void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std:
   const int weapon = static_cast<int>(status.weapon);
   if (weapon != chat.last_weapon) {
     chat.last_weapon = weapon;
-    if (fire) run_alias(c, "f_weaponchange");
+    run_alias(c, "f_weaponchange");
   }
 }
 

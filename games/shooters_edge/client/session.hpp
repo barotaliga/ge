@@ -15,8 +15,7 @@
 //
 // THE MOVE RATE ROUNDED: moves go whole milliseconds apart, so a `cl_maxfps` that is not 1000 over
 // a whole number of them (120: 8 ms, so 125) is rounded up; set in a game, the player is told
-// ("cl_maxfps value 120 is inexact and will be rounded to 125.") unless `cl_warn_on_fps_rounding`
-// is 0, and the first time how to turn that off. 0 (the most) never warns.
+// ("cl_maxfps value 120 is inexact and will be rounded to 125."). 0 (the most) never warns.
 //
 // THE STATE, read-only where a game registers it: `cl_running`, `cl_paused`, `sv_running`,
 // `sv_paused` (`kSessionStateNames`).
@@ -31,7 +30,7 @@
 //
 // ge:summary The session round the game played: map commands, the clock, the state, the chase view
 // ge:keywords session cl_beginmapcmd cl_changemapcmd cl_disconnectcmd auto-record map-change
-// ge:keywords timescale cl_autopause cl_maxfps cl_warn_on_fps_rounding fps-rounding cl_running
+// ge:keywords timescale cl_autopause cl_maxfps fps-rounding cl_running
 // ge:keywords cl_paused sv_running sv_paused cam_chase cam_chase_angle cam_dist third-person m_grab
 // ge:keywords v_deathcam death-camera
 // ge:keywords net_clientport session_step takes_mouse
@@ -77,12 +76,10 @@ struct Session {
   // allows cheats, as cam_chase (one setting wherever the view rides a player).
   const ge::console::Cvar* watched_behind = nullptr;
   const ge::console::Cvars* cvars = nullptr;  // whether cheats are allowed
-  bool warn_fps = true;                       // cl_warn_on_fps_rounding
   uint32_t fps_seen = 0;                      // cl_maxfps's revision when it was last checked
-  bool fps_told = false;                      // how to turn the warning off said once
   int grab = 1;                               // m_grab: 0 never in a window, 1 and 2 as ours
   bool mouse = true;          // in_enable: 0 the mouse never taken, so it never looks
-  bool remap_tracks = false;  // ogg_remap_tracks (1 once Quake II registers it): take_in.hpp
+  bool remap_tracks = false;  // true while Quake II is loaded: take_in.hpp
   // What the last frame saw: in a game, its map ("" while it loads), the state cvars' values.
   bool joined = false;
   std::string map;

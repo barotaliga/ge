@@ -21,11 +21,11 @@ constexpr int kAudienceBits = 2, kClientBits = 6;
 
 bool same_entity(const Q3TvEntity& a, const Q3TvEntity& b) {
   return a.present == b.present && a.audience == b.audience && a.client == b.client &&
-         q3_same_bits(a.state, b.state);
+         ge::gen3::same_bits(a.state, b.state);
 }
 
 bool same_player(const Q3TvPlayer& a, const Q3TvPlayer& b) {
-  return a.present == b.present && (!a.present || q3_same_bits(a.state, b.state));
+  return a.present == b.present && (!a.present || ge::gen3::same_bits(a.state, b.state));
 }
 
 // Nothing to tell of `now` that `last` did not hold: most of the server's passes between two

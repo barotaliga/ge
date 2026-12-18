@@ -76,7 +76,7 @@ inline constexpr std::string_view kConfigFile = "config.cfg";
 inline constexpr std::string_view kAutoexecFile = "autoexec.cfg";
 inline constexpr std::string_view kServerFile = "server.cfg";
 // The player's START and EXIT HOOKS (STARTUP above): aliases the program runs when the player
-// defined them, whatever tp_triggers says (that gates only what fires inside a match).
+// defined them, with no gate (a team's events wait for a teammate; these never do).
 inline constexpr std::string_view kStartHook = "f_start";  // last in `start`, once
 inline constexpr std::string_view kExitHook = "f_exit";    // on quit, before the program's save
 // The first line cfg_save writes (SAVING above), and the one it wrote before settings were written

@@ -154,33 +154,6 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
           .max = 3600,
           .values = "0: until newer lines push it off (the default); SECONDS: that long"},
          &x.hud_time);
-  v.bind({.name = "cl_nofake",
-          .fallback = "2",
-          .flags = con::kArchive,
-          .help = "Whether a chat line may hide who said it behind a line break.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 2,
-          .values = "0: lines as sent; 1: line breaks shown as blanks in every chat line; 2: in "
-                    "every one but your own team's (the default)",
-          .related = "say"},
-         &x.nofake);
-  v.bind({.name = "tp_soundtrigger",
-          .fallback = "~",
-          .flags = con::kArchive,
-          .help = "The characters that start a sound's name at the end of a teammate's line.",
-          .kind = con::CvarKind::text,
-          .values = "\"\": off; CHARACTERS: any of them starts the name (~ the default)",
-          .related = "say_team"},
-         &x.sound_trigger);
-  v.bind({.name = "cl_queries",
-          .fallback = "1",
-          .flags = con::kArchive,
-          .help = "Whether you answer f_version, !version and f_server when someone asks in chat.",
-          .kind = con::CvarKind::boolean,
-          .values = "0: never; 1: answered (the default)",
-          .related = "f_ruleset"},
-         &x.queries);
   c.add_macro(
       "lastip", [&x] { return x.seen.empty() ? std::string() : x.seen.back(); },
       con::MacroKind::plain, "The last address a game line named.");

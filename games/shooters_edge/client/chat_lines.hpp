@@ -25,8 +25,7 @@
 //   left (the HUD's `chat` element, placed by its `hud_chat_*` settings), each fading over the
 //   last second of `scr_chathud_time` (0: never); `clearchathud` empties it.
 // - **Quake II's version reply**: there a chat line from another player that ENDS in `!version`
-//   is answered with the version 1 to 2 s later, at most once in two minutes (`cl_queries` 0:
-//   never).
+//   is answered with the version 1 to 2 s later, at most once in two minutes.
 // - **`followip [n]`**: the n-th last address a chat line named (1 the newest; 16 are kept)
 //   joined.
 // - **`trigger <command> <match>`**: the command run when a line that is not chat, or the centre
@@ -37,7 +36,7 @@
 // ge:keywords chat-sound s_chat
 // ge:keywords msg_filter con_timestamps con_highlight con_highlight_mark talk-wav
 // ge:keywords cl_chatsound chat_line_extras cl_chat_notify cl_chat_filter cl_chat_sound
-// ge:keywords followip trigger untrigger cl_nofake tp_soundtrigger cl_queries f_version f_server
+// ge:keywords followip trigger untrigger fake-lines sound-trigger queries f_version f_server
 // ge:keywords version-query msg_trigger lastip sound-trigger fake-name chat_line_teamplay
 // ge:keywords scr_chathud scr_chathud_lines scr_chathud_time clearchathud chat-hud
 // ge:keywords scr_chathud_x scr_chathud_y add_q2_chat_place
@@ -82,8 +81,9 @@ struct ChatExtras {
   std::vector<Trigger> triggers;        // trigger
   bool relay = false;                   // watching through a relay: the triggers wait
   ge::console::Console* con = nullptr;  // where followip and the triggers run their commands
-  // The team's extras (chat_teamplay): cl_nofake, tp_soundtrigger, cl_queries, msg_trigger's
-  // switch (tp_msgtriggers, bound by the regex triggers), when each query was last answered.
+  // The team's extras (chat_teamplay): a line break hiding a speaker shown as a blank in every chat
+  // line but the team's (2), a teammate's sound named after a `~`, the queries answered, and when
+  // each query was last answered.
   int nofake = 2;
   std::string sound_trigger = "~";
   bool queries = true;
@@ -142,20 +142,20 @@ bool chat_line_extras(ChatExtras& x, DemoState& s, const ge::console::ChatLine& 
                       const ChatClock& now);
 
 // THE TEAM'S EXTRAS on a kept line `p` (every classic game), after chat_line_extras:
-// - **`cl_nofake`** (2: the default): a received chat line's carriage returns, and its line feeds
-//   but the last, become blanks, so a line cannot pass for another player's or start a second
-//   line; 1 on every chat line, 2 on every one but your own team's, 0 none.
-// - **`tp_soundtrigger`** (`~`; "" off): a team line from your own team that ends in one of its
+// - **Fake lines**: a received chat line's carriage returns, and its line feeds but the last,
+//   become blanks in every chat line but your own team's, so a line cannot pass for another
+//   player's or start a second line.
+// - **A teammate's sound** (`~`): a team line from your own team that ends in one of its
 //   characters and a sound's name (`quad up ~misc/gong`) plays that sound (`.wav` added when it
 //   has no extension; under the game's `sound/`; a name with `..` none) in place of the chat
 //   sound, and the word is taken off the line.
-// - **The queries** (`cl_queries` 1, the default): a line to everyone (not a team line, not your
+// - **The queries**: a line to everyone (not a team line, not your
 //   own, not while you watch) that is `f_version` or `!version`, or `f_server` (each optionally
 //   followed by digits and blanks), is answered with `say`: the game's name and version, or the
 //   server's address. Each kind at most once in 20 seconds.
 // - **`msg_trigger`** (console/console.hpp): every kept line, a chat line's words after its
-//   speaker, fires the triggers of its level (0 low .. 3 chat; `t` your team's chat) while
-//   `tp_msgtriggers` is 1; a chat line that asks a query fires none.
+//   speaker, fires the triggers of its level (0 low .. 3 chat; `t` your team's chat); a chat
+//   line that asks a query fires none.
 // `version` is what `f_version` answers; `now_s` the wall clock.
 void chat_line_teamplay(ChatExtras& x, DemoState& s, const ge::console::ChatLine& line,
                         DemoPrint& p, double now_s, bool triggers_on, std::string_view version);

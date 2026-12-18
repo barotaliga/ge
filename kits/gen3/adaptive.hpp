@@ -1,6 +1,6 @@
 // QUAKE III ARENA'S ADAPTIVE PACKING: the one place its protocol packs bytes with a code that
-// LEARNS as it goes, the text of a client's `connect` packet (q3_oob.hpp). Every in-band message
-// uses the fixed table of q3_bits.hpp instead.
+// LEARNS as it goes, the text of a client's `connect` packet (oob.hpp). Every in-band message
+// uses the fixed table of bits.hpp instead.
 //
 // THE CODE. Both ends start with a tree of one leaf, "a byte value not sent before". A byte value
 // met for the first time goes out as that leaf's path and then its eight bits, highest first; one

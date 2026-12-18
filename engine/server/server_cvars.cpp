@@ -174,11 +174,6 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   bind("sv_mapcmd", mapcmd, cn::kServer, "A console line the server runs after each map loads.",
        CvarKind::text, -kAny, kAny,
        "\"\": none (the default); TEXT: the line, as typed at the server's console", &c.mapcmd);
-  bind("con_prefix", "", cn::kServer, "The text put before each line the server's terminal prints.",
-       CvarKind::text, -kAny, kAny,
-       "\"\": none (the default); TEXT: that text, <?> first the syslog level, @ the level's "
-       "letter, %H:%M and the rest the local time",
-       &c.console_prefix);
   bind("con_history", "128", cn::kServer,
        "How many lines typed at the server's terminal are kept, and saved for the next start.",
        CvarKind::integer, 0, 4096,
@@ -199,18 +194,9 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        CvarKind::integer, 0, kAny,
        "0: no log (the default); 1: a new file each time it opens; 2: added to the file's end",
        &c.con_logfile);
-  bind("con_logfile_flush", "0", cn::kServer, "How soon each line reaches the log file.",
-       CvarKind::integer, 0, kAny,
-       "0: now and then (the default); 1: at the end of each line; 2: nothing held at all",
-       &c.con_logfile_flush);
   bind("con_logfile_name", "console", cn::kServer,
        "The console log's name, in the logs folder of the game's folder.", CvarKind::text, -kAny,
        kAny, "TEXT: the name, .log added (console the default)", &c.con_logfile_name);
-  bind("con_logfile_prefix", "[%Y-%m-%d %H:%M] ", cn::kServer,
-       "The text put before each line of the console log.", CvarKind::text, -kAny, kAny,
-       "TEXT: as con_prefix: <?> the syslog level, @ its letter, %H:%M and the rest the "
-       "local time ([%Y-%m-%d %H:%M] the default); \"\": none",
-       &c.con_logfile_prefix);
   bind("fs_autoexec", "1", cn::kServer,
        "Whether switching the mods runs the server's configs again from the new folders.",
        CvarKind::boolean, 0, 1,
@@ -233,10 +219,6 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
        CvarKind::integer, 0, kAny,
        "0: no log (the default); 1: a new file each time it opens; 2: added to the file's end",
        &c.net_log);
-  bind("net_log_flush", "0", cn::kServer, "How soon each packet reaches the packet log.",
-       CvarKind::integer, 0, kAny,
-       "0: now and then (the default); 1: at the end of each packet; 2: nothing held at all",
-       &c.net_log_flush);
   bind("net_log_name", "network", cn::kServer,
        "The packet log's name, in the logs folder of the game's folder.", CvarKind::text, -kAny,
        kAny, "TEXT: the name, .log added (network the default)", &c.net_log_name);
@@ -521,8 +503,8 @@ void add_server_cvars(cn::Cvars& cvars, ServerConfig& c, const ServerGame& game)
   }
   add_game_metas(cvars, c, game);
   // What a player reads next after each of these (the Related line in their help).
-  constexpr std::pair<const char*, const char*> kRelated[] = {
-      {"net_ip", "net_ip6 net_port"}, {"net_port", "net_ip"}, {"con_prefix", "con_timestamps"}};
+  constexpr std::pair<const char*, const char*> kRelated[] = {{"net_ip", "net_ip6 net_port"},
+                                                              {"net_port", "net_ip"}};
   for (const auto& [word, related] : kRelated)
     if (auto* cvar = cvars.find(word)) cvar->related = related;
 }
