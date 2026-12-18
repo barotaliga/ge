@@ -1,7 +1,7 @@
 // THE SHAPES A LIMP BODY CAN HAVE, and how one is fitted to a creature's mesh at the moment it
 // dies. A SHAPE is joints placed in a unit box (x across, -0.5..0.5; y up, 0..1; z forward,
-// -0.5..0.5), the bones between them with each one's share of the mass, and the range of angle
-// at each joint where two bones meet. Four built in: `biped()` (pelvis, spine, neck and head, two
+// -0.5..0.5), the bones between them with each one's share of the mass, and how far each joint
+// where two bones meet lets the child swing and twist (`limits.hpp`). Four built in: `biped()` (pelvis, spine, neck and head, two
 // legs of thigh and shin, two arms of collarbone, upper arm and forearm), `quadruped()` (a back
 // of two bones, neck and head, four legs), `chain()` (a fish, a worm, a slug: a string of bones
 // front to back) and `lump()` (one bone; something with no limbs worth the name).
@@ -41,12 +41,19 @@ struct BoneDef {
   double mass;   // share, any scale (normalised over the shape)
 };
 
-// The angle at the joint two bones share, between their far ends: 180 straight.
+// A joint's limit: how far the child bone may swing from its rest direction and twist about it,
+// against its parent, read in the REST SPACE (the unit box for a built-in shape, the first frame
+// for a derived rig; `limits.hpp`). The swing's bounds are the half-axes of an ellipse in each
+// quarter round the rest direction: toward `bend`, away from it, toward `across` (axis x bend) and
+// away from it. A one-way hinge (a knee, an elbow) is a bound of a few degrees on one side.
 struct LimitDef {
-  double min_deg, max_deg;  // -1 both: held at the pose it died in
-  uint8_t parent, child;    // bones
-  int8_t hinge;             // +1: the child's far end stays behind the parent's front fin (a knee);
-                            // -1: ahead of it (an elbow); 0: either side
+  uint8_t parent = 0, child = 0;  // bones
+  bool rigid = false;             // held at the pose it died in
+  core::Vec3 axis{0, -1, 0};      // the child's rest direction (unit)
+  core::Vec3 centre{0, 0, 0};     // the swing's centre (unit); zero: `axis`
+  core::Vec3 bend{0, 0, 1};       // unit, at right angles to the centre
+  std::array<double, 4> swing_deg{};  // toward +bend, -bend, +across, -across (centre x bend)
+  double twist_lo_deg = 0, twist_hi_deg = 0;
 };
 
 struct Shape {
@@ -86,6 +93,10 @@ struct Fit {
   std::array<double, kMaxBones> reach{};
   core::Vec3 up{0, 1, 0}, forward{0, 0, 1};
   double height = 1;
+  // Each bone's orientation at death: the turn from the shape's rest space to the world. Set by a
+  // fit that knows it (a derived rig's); otherwise the body works it out (`orient_bones`).
+  std::array<core::Quat, kMaxBones> orient{};
+  bool oriented = false;
 };
 
 // `shape` fitted to the mesh `points` (world places, the pose it died in) in `frame`. An empty

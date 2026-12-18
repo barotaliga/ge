@@ -10,18 +10,47 @@ Row: [M94](goals/M94.md).
 
 | Piece | What | File |
 | --- | --- | --- |
-| Shape | joints in a unit box, bones with a share of the mass, the angle range at each joint; `biped`, `quadruped`, `chain`, `lump` built in | `engine/ragdoll/shapes.hpp` |
+| Shape | joints in a unit box, bones with a share of the mass, each joint's swing and twist limits; `biped`, `quadruped`, `chain`, `lump` built in | `engine/ragdoll/shapes.hpp` |
+| Limits | every bone's orientation (rest space to world); a child's turn against its parent split into a swing (an ellipse a quarter, so a knee folds back only and a hip swings far forward, little back) and a twist (a head turns 90 degrees each way at most); held each pass by turning the limb and the rest of the body against each other, without adding energy | `engine/ragdoll/limits.hpp` |
 | Fit | the shape laid over the creature's mesh as it stood at death, in its frame (origin, up, forward); each joint drawn toward the mesh points nearest it, so it follows the pose it died in; then each bone fitted as a capsule: every point goes to the bone it lies deepest in (its distance from the axis as a share of the bone's radius), each bone is moved across its axis onto its points' middle and takes their mean distance as its radius, so an arm hanging against a chest lies in the arm and not in the flank; each bone as thick as the mesh round it (its girth in the body); a free end's ball (a foot, a hand, the head) as far as the skin bound there reaches, up to 1.15 times the girth, so a sole's rim never lies through the floor | `engine/ragdoll/shapes.hpp` |
-| Body | Verlet points under the game's gravity, run as small steps (8 a step, 2 passes each); every bone four points (two ends shared at the joints, two fins for its turn) put back in its shape at death every pass; a bone's mass a sixth on each end and a third on each fin, so it swings as a solid limb; joint ranges and hinges as distance ranges between far ends; tone toward the death pose that runs out over `slack_s`; tissue damped while it touches the world | `engine/ragdoll/body.hpp` |
+| Body | Verlet points under the game's gravity, run as small steps (8 a step, 2 passes each); every bone four points (two ends shared at the joints, two fins for its turn) put back in its shape at death every pass; a bone's mass a sixth on each end and a third on each fin, so it swings as a solid limb; joint limits by swing and twist (below); tone toward the death pose that runs out over `slack_s`; tissue damped while it touches the world | `engine/ragdoll/body.hpp` |
 | Blow | an impulse at a world point: part to the bone it lands on (shared by nearness, so it turns), the rest to the whole body | `strike` |
 | World | the game's sweep of a ball from a place to a place, once a step: where it stops and the plane it met; contacts keep a point on its side of the plane, lose its way into it, and rub along it with dry friction (`grip`, times what pressed it in) | `World`, `engine/ragdoll/box_world.hpp` for tests |
 | Skin | every mesh vertex bound to the bone it lies deepest in by the fit's capsule radii (blended with the next at a shared joint) in that bone's frame; by distance alone a chest's flanks went to the thin arms beside them and tore into sheets as the arms swung; given the mesh's triangles, each vertex's bones are then smoothed with those of the skin round it, measured ALONG the skin (a fifth of the body's height), up to four bones a vertex, so skin joining two parts the body keeps apart (a gun hand on the hip) stretches over the gap instead of tearing, while a flank near a hanging arm through the air but far from it over the skin keeps its own bone; posed from the body each frame; normals turn with it | `engine/ragdoll/skin.hpp` |
 
 **Why points and distances.** A body of four-point bones joined at shared points needs few angles
-and no matrices to step: joints are balls by construction (a point shared), joint limits are
-distances between far ends (exact for the bend angle, one link each), and nothing can blow up (a
-rule put right moves points, by mass). Twist is held only by tone and the hinges; a limp body twists
-little.
+and no matrices to step: joints are balls by construction (a point shared), and nothing can blow up
+(a rule put right moves points, by mass).
+
+**Joint limits by swing and twist** (M94j; Niclas, 2026-12-10: "encode human anatomy into bipeds
+... heads rotate, but not more than 90 degrees each way"). A distance between two bones' far ends
+holds one bend angle, the same in every direction, and nothing about a bone's turn about its own
+length: a hip swung a leg sideways as far as forward, a head could turn right round, and a joint
+derived from a model folded either way. Now every bone carries its ORIENTATION, the turn from its
+shape's rest space (the unit box, or a derived rig's first frame) to the world: at death from the
+body's frame down the tree with no twist for a built-in shape (a fit from joints cannot see one),
+from each part's own turn for a derived rig; after it, the bone's turn since death that shape
+matching finds anyway. The child's turn against its parent splits into a swing (where its rest
+direction points now, as a vector across the joint's centre) held inside an ellipse a quarter
+(forward, back, out and in are four half-axes, so a one-way hinge is a few degrees on one side),
+and a twist about its own length held in a range. Each limit is read from the middle of its range
+(the centre moved to halfway between the stops, the ellipse made symmetric), so the twist is never
+read near half a turn from where the joint stands: read from the rest direction, a folded knee's
+twist jumped with every small move and the stops jerked the leg. Where a joint is past its bounds,
+it goes to the nearest point of its ellipse (pulling the whole swing toward the centre straightened
+a knee that had only drifted sideways) and into its twist range: the limb below the joint and the
+rest of the body turn against each other about their own centres of mass, shared by inertia, and
+slide back together at the joint, so no momentum or spin is made; only the step's own swing past the
+stop leaves the motion, the rest of the correction moves where the points were too, so a stop never
+pumps energy in. A joint whose child bone lies on the world is the world's to hold, and one whose
+parent lies on it turns the limb alone about the joint: limits fighting the floor's contacts pass
+after pass made a lying body bounce, crawl and sink. Bounds are widened at death to take in the
+pose it died in.
+The biped's: neck 60 nod, 40 sideways, 90 turn; thigh 110 forward, 30 back, 50 out, 25 in, 40
+twist; knee 145 back, 3 forward, 10 twist; arm 160 forward, 50 back, 130 out, 30 in, 80 twist;
+elbow 145 forward, 3 back, 80 twist. The quadruped's legs fold both ways (a hock back, a stifle
+forward), less far sideways. Feet and hands are not bones of their own: on a classic model of a
+few hundred vertices they are a handful each, and the ball at a free end stands for them.
 
 **Why small steps and shape matching (no wobble).** Distance links solved a dozen times in one
 step cannot hold a bone rigid: the body was jelly, its bones stretched up to 9% on a hard landing
@@ -91,8 +120,14 @@ A vertex-animated model has no skeleton, but its frames show which vertices move
   times more, so a hand resting on a hip is jointed at the wrist), rooted at the steadiest of the
   big parts.
 - **Bones and ranges.** A part runs from its joint to each child's joint, or to its tip; the
-  root's bones run from its middle, held rigid to each other. Each joint's range is what the
-  animations bend it through, widened 15 degrees. Mass by volume.
+  root's bones run from its middle, held rigid to each other. Mass by volume.
+- **Limits from the animation.** Each joint's swing and twist are what the animations reach, frame
+  by frame from the parts' own turns: the swing measured from straight where the child lies
+  within 60 degrees of its parent's line at rest (a limb), from its rest otherwise; its main
+  direction the bend; each quarter's half-axes the least that hold every frame, widened 15
+  degrees, except a side the joint never folds to (under 5 degrees while the other reaches 30 or
+  more: a hinge's stop) which gets 3. So a derived knee folds one way, and a leg hanging off a
+  ledge face down stays out straight.
 - **At death** `fit_rig` places each part rigidly from its first-frame vertices onto the pose it
   died in, and `bind_rig` binds each vertex to its part's bone, blended along the skin within
   `kRigSmooth` (0.22) of the height.
@@ -162,6 +197,10 @@ skins at rest from the side and from above, edges stretched past 25% in red.
 walking figure with a gun in its hand on its hip, a breathing blob) split into parts, drawn with
 each part its colour and the derived joints and bones; the figure's death mid-stride with the
 derived rig against the generic biped (the skins at rest, the worst edge stretch over time on the
-mesh's own triangles), and a sweep of the blend along the skin over three death poses. It fails if
-the figure does not split into its ten limbs, the blob splits, or the derived skin stretches more
-than the generic.
+mesh's own triangles), a sweep of the blend along the skin over three death poses, and the figure
+laid over a ledge's brink face up and face down (the knee's bend, how far the thigh and the shin
+hang). It fails if
+the figure does not split into its ten limbs, the blob splits, or an edge of the derived skin
+stretches past 1.8 times. (It once failed if the derived skin stretched more than the generic; with
+both bodies holding their joints in ranges, the two worst edges are within a tenth of each other,
+and which is lower turns on a few degrees of widening.)

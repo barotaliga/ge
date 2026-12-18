@@ -41,8 +41,6 @@ constexpr double kLocalGain = 1.2;
 // its surface is the bone's.
 constexpr double kFinOffset = 0.6;
 constexpr double kFinRadius = 0.4;
-// A hinge's bound is eased this far past straight, so a limb dead straight is not held against it.
-constexpr double kHingeSlack = 0.02;
 // Passes over the links and bones after the second sweep has stopped a point.
 constexpr int32_t kSettlePasses = 4;
 // A bone's mass: this share on each end, the rest split between its two fins. A sixth on each end
@@ -68,14 +66,6 @@ void add_link(Body& b, int32_t p, int32_t q, LinkKind kind, double lo, double hi
 void add_rigid(Body& b, int32_t p, int32_t q) {
   const double d = length(sub(b.at[q], b.at[p]));
   add_link(b, p, q, kRigid, d, d);
-}
-
-// The distance between the far ends of two bones meeting at a joint, at an angle of `deg` there
-// (180 straight), the bones `lp` and `lc` long.
-double far_ends(double lp, double lc, double deg) {
-  constexpr double kPi = 3.14159265358979323846;
-  const double d2 = lp * lp + lc * lc - 2 * lp * lc * core::libm::cos(deg * kPi / 180);
-  return d2 > 0 ? std::sqrt(d2) : 0;
 }
 
 void satisfy(Body& b, const Link& l, double stiffness) {
@@ -146,10 +136,29 @@ void match_bone(Body& b, int32_t i) {
   for (int32_t k = 0; k < 4; ++k) b.at[q[k]] = add(c, core::rotate(turn, b.shape[i][k]));
 }
 
+// Every point put back out of its contact plane; how far adds to `pressed`.
+void hold_contacts(Body& b, std::array<double, kMaxPoints>* pressed) {
+  for (int32_t i = 0; i < b.points; ++i) {
+    const Vec3& n = b.touch_n[i];
+    if (n.x == 0 && n.y == 0 && n.z == 0) continue;
+    const double into = dot(sub(b.at[i], b.touch_at[i]), n);
+    if (into >= 0) continue;
+    b.at[i] = mad(b.at[i], n, -into);
+    if (pressed) (*pressed)[i] -= into;
+    // Where it was already inside (a body made with its feet in the floor), it is put out
+    // without being thrown: that much of the push moves where it was too, so it is no speed.
+    const double was = dot(sub(b.last[i], b.touch_at[i]), n);
+    if (was < 0) b.last[i] = mad(b.last[i], n, -(was > into ? was : into));
+  }
+}
+
 // `passes` over every link (tone links at `tone`), every point held on the far side of its contact
 // plane, and every bone. How far each point was put back out of its plane adds to `pressed`.
 void solve(Body& b, int32_t passes, double tone, std::array<double, kMaxPoints>* pressed) {
   for (int32_t it = 0; it < passes; ++it) {
+    // The joints held inside their limits from the bones' turns the last pass found; the links, the
+    // world and the bones' shapes after, so the world has the last word and every bone ends rigid.
+    if (b.limits > 0) hold_limits(b);
     for (int32_t k = 0; k < b.links; ++k) {
       const Link& l = b.link[k];
       if (l.kind == kTone) {
@@ -158,18 +167,7 @@ void solve(Body& b, int32_t passes, double tone, std::array<double, kMaxPoints>*
         satisfy(b, l, 1);
       }
     }
-    for (int32_t i = 0; i < b.points; ++i) {
-      const Vec3& n = b.touch_n[i];
-      if (n.x == 0 && n.y == 0 && n.z == 0) continue;
-      const double into = dot(sub(b.at[i], b.touch_at[i]), n);
-      if (into >= 0) continue;
-      b.at[i] = mad(b.at[i], n, -into);
-      if (pressed) (*pressed)[i] -= into;
-      // Where it was already inside (a body made with its feet in the floor), it is put out
-      // without being thrown: that much of the push moves where it was too, so it is no speed.
-      const double was = dot(sub(b.last[i], b.touch_at[i]), n);
-      if (was < 0) b.last[i] = mad(b.last[i], n, -(was > into ? was : into));
-    }
+    hold_contacts(b, pressed);
     for (int32_t i = 0; i < b.bones; ++i) match_bone(b, i);
   }
 }
@@ -285,44 +283,27 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
     for (int32_t k = 0; k < 4; ++k) b.shape[i][k] = sub(b.at[q[k]], c);
     b.turn[i] = core::identity();
   }
+  // Joints: a rigid one held by three links from the parent's far end and fins to the child's far
+  // end; the rest pulled toward the pose at death by the tone, and held inside their swing and
+  // twist by `hold_limits`.
   for (int32_t i = 0; i < shape.limits; ++i) {
     const LimitDef& d = shape.limit[i];
     const BonePoints& p = b.bone[d.parent];
     const BonePoints& c = b.bone[d.child];
-    // The joint they share, and each one's far end.
     const int32_t j = (p.a == c.a || p.a == c.b) ? p.a : p.b;
     const int32_t pf = j == p.a ? p.b : p.a;
     const int32_t cf = j == c.a ? c.b : c.a;
-    if (d.min_deg < 0) {
+    if (d.rigid) {
       add_rigid(b, pf, cf);
       add_rigid(b, p.front, cf);
       add_rigid(b, p.side, cf);
       continue;
     }
-    const double lp = length(sub(b.at[pf], b.at[j]));
-    const double lc = length(sub(b.at[cf], b.at[j]));
-    const double now = length(sub(b.at[cf], b.at[pf]));
-    double lo = far_ends(lp, lc, d.min_deg), hi = far_ends(lp, lc, d.max_deg);
-    lo = now < lo ? now : lo;
-    hi = now > hi ? now : hi;
-    add_link(b, pf, cf, kRange, lo, hi);
     add_link(b, pf, cf, kTone, 0, 0);
     add_link(b, p.front, cf, kTone, 0, 0);
-    if (d.hinge != 0) {
-      // Where the child's far end would be with the limb straight, and the front fin's distance
-      // to it: a knee keeps its far end at least that far from the front, an elbow at most.
-      const Vec3 straight = mad(b.at[j], normalized(sub(b.at[j], b.at[pf])), lc);
-      const double h = length(sub(straight, b.at[p.front]));
-      const double fin_now = length(sub(b.at[cf], b.at[p.front]));
-      if (d.hinge > 0) {
-        const double bound = h * (1 - kHingeSlack);
-        add_link(b, p.front, cf, kRange, fin_now < bound ? fin_now : bound, 1e300);
-      } else {
-        const double bound = h * (1 + kHingeSlack);
-        add_link(b, p.front, cf, kRange, 0, fin_now > bound ? fin_now : bound);
-      }
-    }
   }
+  b.orient = pose.oriented ? pose.orient : orient_bones(shape, pose);
+  make_limits(b, shape);
   for (int32_t i = 0; i < b.points; ++i) b.last[i] = mad(b.at[i], velocity, -s.dt_s);
   return b;
 }

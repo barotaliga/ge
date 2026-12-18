@@ -113,11 +113,17 @@ TEST(a_hinge_splits_into_its_two_tubes_with_the_joint_at_the_hinge) {
   const int j = joint_between(rig, part_of_limb(m, rig, 0), part_of_limb(m, rig, 1));
   CHECK(j >= 0);
   if (j >= 0) CHECK_MSG(dist(rig.joint_rest[j], m.pivot[1]) < 0.6, "the joint sits at the hinge");
-  // The fold reaches 0..1.6 rad: the angle at the joint 88..180 degrees; the range holds it.
+  // The fold reaches 0..1.6 rad from straight, one way only: the limit swings from straight, holds
+  // the whole fold on one side, stops a few degrees past straight on the other, and barely lets
+  // the tube swing sideways.
   CHECK(rig.shape.limits == 1);
   if (rig.shape.limits == 1) {
-    CHECK(rig.shape.limit[0].min_deg < 88);
-    CHECK(rig.shape.limit[0].max_deg > 175);
+    const gr::LimitDef& l = rig.shape.limit[0];
+    const double fold = std::fmax(l.swing_deg[0], l.swing_deg[1]);
+    const double stop = std::fmin(l.swing_deg[0], l.swing_deg[1]);
+    CHECK_MSG(fold > 1.6 * 180 / 3.14159265358979 + 10, "the fold's side holds the whole fold");
+    CHECK_MSG(stop < 6, "the other side stops just past straight");
+    CHECK_MSG(l.swing_deg[2] < 20 && l.swing_deg[3] < 20, "little swing sideways");
   }
   CHECK(rig.mismatch < 0.012);
 }
@@ -249,7 +255,7 @@ TEST(a_body_of_the_derived_rig_falls_sleeps_and_keeps_its_skin_whole) {
   CHECK_MSG(b.asleep, "the derived body comes to rest");
   CHECK_MSG(low > -1, "no point of it lies through the floor");
   CHECK_MSG(worst < 1.8, "no edge of its skin stretches past 1.8 times");
-  CHECK_MSG(worst < gworst, "its skin stretches less than the generic biped's");
+  CHECK_MSG(gworst < 1.8, "nor of the generic biped's, its joints held in the same ranges");
 }
 
 TEST(a_rig_is_the_same_bits_twice) {

@@ -31,7 +31,6 @@ using detail::mul;
 using detail::normalized;
 using detail::sub;
 
-constexpr double kPi = 3.14159265358979323846;
 // A bone shorter than this share of the model's size is not made: its child hangs off the anchor.
 constexpr double kShortBone = 0.04;
 // A tip bone reaches this share of the way to the part's farthest vertex along it.
@@ -326,6 +325,72 @@ const char* const kMiddleName = "middle";
 Vec3 apply(const Motion& m, const Vec3& p) {
   return add(m.to_centre, core::rotate(m.turn, sub(p, m.from_centre)));
 }
+
+namespace {
+
+// A hinge folds this far at least one way before the other way counts as its stop.
+constexpr double kHingeReachDeg = 30;
+// The other way's reach is under this when it is a stop, and gets only `kStopSlackDeg` past it.
+constexpr double kStopReachDeg = 5;
+constexpr double kStopSlackDeg = 3;
+// A child this near straight on its parent at rest is a limb, its swing measured from straight.
+constexpr double kLimbDeg = 60;
+constexpr double kDegree = 3.14159265358979323846 / 180;
+
+// The limit of bone `child` on bone `parent` from the turns `rel` of the child's part in its
+// parent's, frame by frame (rest space): the swing's main direction its `bend`, each quarter's
+// half-axes the least that hold every frame, widened by `Derive::widen_deg` (a hinge's far side
+// only a little past where it stops), and the twist's range the frames' widened the same.
+LimitDef reach_limit(int32_t parent, int32_t child, const Vec3& axis, const Vec3& straight,
+                     const std::vector<core::Quat>& rel, const Derive& d) {
+  LimitDef l;
+  l.parent = static_cast<uint8_t>(parent);
+  l.child = static_cast<uint8_t>(child);
+  l.axis = axis;
+  // A limb (the child within `kLimbDeg` of straight on its parent at rest) swings from straight,
+  // so a fold that falls one way in every frame shows as one; anything else from its rest.
+  const bool limb = dot(axis, straight) > core::libm::cos(kLimbDeg * kDegree);
+  const Vec3 centre = limb ? straight : axis;
+  l.centre = centre;
+  const Vec3 e1 = detail::any_perpendicular(centre), e2 = detail::cross(centre, e1);
+  double sxx = 0, sxy = 0, syy = 0;
+  for (const core::Quat& r : rel) {
+    const JointAngles a = angles_of(r, axis, centre, e1, e2);
+    sxx += a.bend * a.bend, sxy += a.bend * a.across, syy += a.across * a.across;
+  }
+  const double phi = 0.5 * core::libm::atan2(2 * sxy, sxx - syy);
+  l.bend = normalized(mad(mul(e1, core::libm::cos(phi)), e2, core::libm::sin(phi)));
+  const Vec3 across = detail::cross(centre, l.bend);
+  std::array<double, 4> h{};
+  double lo = 0, hi = 0;
+  std::vector<JointAngles> at(rel.size());
+  for (size_t k = 0; k < rel.size(); ++k) {
+    const JointAngles a = angles_of(rel[k], axis, centre, l.bend, across);
+    at[k] = a;
+    h[0] = std::max(h[0], a.bend), h[1] = std::max(h[1], -a.bend);
+    h[2] = std::max(h[2], a.across), h[3] = std::max(h[3], -a.across);
+    lo = std::min(lo, a.twist), hi = std::max(hi, a.twist);
+  }
+  // Every frame inside its quarter's ellipse: the two half-axes grown where one is not.
+  for (const JointAngles& a : at) {
+    const int32_t ia = a.bend >= 0 ? 0 : 1, ib = a.across >= 0 ? 2 : 3;
+    const double ha = std::max(h[ia], 1e-6), hb = std::max(h[ib], 1e-6);
+    const double v = (a.bend / ha) * (a.bend / ha) + (a.across / hb) * (a.across / hb);
+    if (v > 1) h[ia] = ha * std::sqrt(v), h[ib] = hb * std::sqrt(v);
+  }
+  for (int32_t pair = 0; pair < 4; pair += 2) {
+    for (int32_t side = 0; side < 2; ++side) {
+      const double mine = h[pair + side], other = h[pair + 1 - side];
+      const bool stop = other >= kHingeReachDeg && mine < kStopReachDeg;
+      l.swing_deg[pair + side] = std::min(180.0, mine + (stop ? kStopSlackDeg : d.widen_deg));
+    }
+  }
+  l.twist_lo_deg = std::max(-180.0, lo - d.widen_deg);
+  l.twist_hi_deg = std::min(180.0, hi + d.widen_deg);
+  return l;
+}
+
+}  // namespace
 
 Motion best_motion(std::span<const Vec3> from, std::span<const Vec3> to) {
   Motion m;
@@ -756,46 +821,32 @@ Rig derive_rig(const Animation& anim, const Derive& d) {
                          (total > 0 ? l / total : 1.0 / static_cast<double>(bones_of[p].size()));
       }
     }
-    // A joint's place in frame `k`: carried by its parts, the mean of the two.
-    auto joint_in = [&](int32_t j, int32_t k) {
-      const Vec3 r = rig.joint_rest[j];
-      Vec3 w = apply(parts[rig.joint_part[j][0]].motion[k], r);
-      if (rig.joint_parts[j] == 2)
-        w = mul(add(w, apply(parts[rig.joint_part[j][1]].motion[k], r)), 0.5);
-      return w;
-    };
-    // Limits: each part's first bone on its parent's bone at their joint, the ranges the frames
-    // reach; a part's other bones held to its first.
+    // Limits: each part's first bone on its parent's bone at their joint, the swing and twist the
+    // frames reach; a part's other bones held to its first.
     for (const int32_t p : bfs) {
       const int32_t main = bones_of[p][0];
-      for (size_t i = 1; i < bones_of[p].size(); ++i)
-        s.limit[s.limits++] = {-1, -1, static_cast<uint8_t>(main),
-                               static_cast<uint8_t>(bones_of[p][i]), 0};
+      for (size_t i = 1; i < bones_of[p].size(); ++i) {
+        LimitDef& l = s.limit[s.limits++];
+        l = {};
+        l.parent = static_cast<uint8_t>(main);
+        l.child = static_cast<uint8_t>(bones_of[p][i]);
+        l.rigid = true;
+      }
       if (p == root) continue;
       const int32_t q = parent[p];
       int32_t pb = bones_of[q][0];
       for (const int32_t b : bones_of[q])
         if (s.bone[b].b == joint_of[p]) pb = b;
+      std::vector<core::Quat> rel(kf);
+      for (int32_t k = 0; k < kf; ++k) {
+        const core::Quat& tq = parts[q].motion[k].turn;
+        rel[k] = core::multiply(core::Quat{-tq.x, -tq.y, -tq.z, tq.w}, parts[p].motion[k].turn);
+      }
       const int32_t j = s.bone[main].a;
       const int32_t pf = s.bone[pb].a == j ? s.bone[pb].b : s.bone[pb].a;
-      const int32_t cf = s.bone[main].b;
-      double fewest_deg = 180, most_deg = 0;
-      for (int32_t k = 0; k < kf; ++k) {
-        const Vec3 jw = joint_in(j, k);
-        const Vec3 u = sub(joint_in(pf, k), jw), v = sub(joint_in(cf, k), jw);
-        const double lu = length(u), lv = length(v);
-        if (!(lu > 0 && lv > 0)) continue;
-        double cosv = dot(u, v) / (lu * lv);
-        cosv = cosv < -1 ? -1 : cosv > 1 ? 1 : cosv;
-        const double deg = core::libm::acos(cosv) * 180 / kPi;
-        fewest_deg = deg < fewest_deg ? deg : fewest_deg;
-        most_deg = deg > most_deg ? deg : most_deg;
-      }
-      if (fewest_deg > most_deg) fewest_deg = 0, most_deg = 180;
-      fewest_deg = std::max(0.0, fewest_deg - d.widen_deg);
-      most_deg = std::min(180.0, most_deg + d.widen_deg);
-      s.limit[s.limits++] = {fewest_deg, most_deg, static_cast<uint8_t>(pb),
-                             static_cast<uint8_t>(main), 0};
+      const Vec3 axis = normalized(sub(rig.joint_rest[s.bone[main].b], rig.joint_rest[j]));
+      const Vec3 straight = normalized(sub(rig.joint_rest[j], rig.joint_rest[pf]));
+      s.limit[s.limits++] = reach_limit(pb, main, axis, straight, rel, d);
     }
     rig.parts = np;
     for (int32_t p = 0; p < kMaxParts; ++p)
@@ -822,6 +873,9 @@ RigFit fit_rig(const Rig& rig, std::span<const Vec3> pose, const Frame& frame) {
   }
   std::vector<Motion> m(rig.parts);
   for (int32_t p = 0; p < rig.parts; ++p) m[p] = best_motion(from[p], to[p]);
+  // Each bone's orientation at death: its part's turn from the rest.
+  for (int32_t b = 0; b < s.bones; ++b) f.orient[b] = m[rig.part_of[b]].turn;
+  f.oriented = true;
   for (int32_t j = 0; j < s.joints; ++j) {
     Vec3 w = apply(m[rig.joint_part[j][0]], rig.joint_rest[j]);
     if (rig.joint_parts[j] == 2)

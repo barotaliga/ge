@@ -27,7 +27,44 @@ using detail::sub;
 // A body of a pelvis, a spine and a neck, two legs hung off the pelvis by short hip bones and two
 // arms off the top of the spine by collarbones: the joint table is laid out the same for a biped
 // and a quadruped, so their bones and limits are too.
-Shape limbed(const char* name, const std::array<JointDef, 15>& joints, bool hinges) {
+// An anatomical limit, by the body's own words: how far the child swings forward, back, out from
+// the body's middle and in toward it from where the shape lays it, and twists each way, in degrees.
+struct Anatomy {
+  uint8_t parent, child;
+  double front, back, out, in, twist;  // front < 0: held at the pose it died in
+};
+
+// `a`'s limit in `s`'s unit box: the child's rest direction from the box, `bend` the box's forward
+// off it (its up for a bone lying along the forward), and out and in turned onto +-across by which
+// side of the middle the child lies.
+LimitDef anatomical(const Shape& s, const Anatomy& a) {
+  LimitDef d;
+  d.parent = a.parent;
+  d.child = a.child;
+  if (a.front < 0) {
+    d.rigid = true;
+    return d;
+  }
+  const JointDef& j0 = s.joint[s.bone[a.child].a];
+  const JointDef& j1 = s.joint[s.bone[a.child].b];
+  d.axis = detail::normalized(Vec3{j1.x - j0.x, j1.y - j0.y, j1.z - j0.z});
+  Vec3 bend = mad(Vec3{0, 0, 1}, d.axis, -d.axis.z);
+  if (dot(bend, bend) < 0.09) bend = mad(Vec3{0, 1, 0}, d.axis, -d.axis.y);
+  d.bend = detail::normalized(bend);
+  const Vec3 across = cross(d.axis, d.bend);
+  const double side = j1.x + j0.x;  // which side of the middle the child lies
+  const bool out_is_across = side == 0 || (across.x > 0) == (side > 0);
+  d.swing_deg = {a.front, a.back, out_is_across ? a.out : a.in, out_is_across ? a.in : a.out};
+  d.twist_lo_deg = -a.twist;
+  d.twist_hi_deg = a.twist;
+  return d;
+}
+
+// A body of a pelvis, a spine and a neck, two legs hung off the pelvis by short hip bones and two
+// arms off the top of the spine by collarbones: the joint table is laid out the same for a biped
+// and a quadruped, so their bones are too; `limits` are each one's own.
+Shape limbed(const char* name, const std::array<JointDef, 15>& joints,
+             const std::array<Anatomy, 13>& limits) {
   Shape s;
   s.name = name;
   s.joints = 15;
@@ -41,26 +78,49 @@ Shape limbed(const char* name, const std::array<JointDef, 15>& joints, bool hing
   };
   s.bones = 14;
   for (int32_t i = 0; i < 14; ++i) s.bone[i] = bones[i];
-  const int8_t knee = hinges ? 1 : 0, elbow = hinges ? -1 : 0;
-  const LimitDef limits[] = {
-      {110, 180, 0, 1, 0},       // the neck on the spine
-      {-1, -1, 0, 2, 0},         // the hips held to the spine
-      {-1, -1, 0, 5, 0},         //
-      {45, 165, 2, 3, 0},        // a thigh on its hip
-      {35, 180, 3, 4, knee},     // a knee
-      {45, 165, 5, 6, 0},        //
-      {35, 180, 6, 7, knee},     //
-      {-1, -1, 0, 8, 0},         // the collarbones held to the spine
-      {-1, -1, 0, 11, 0},        //
-      {30, 175, 8, 9, 0},        // an upper arm on its collarbone
-      {25, 180, 9, 10, elbow},   // an elbow
-      {30, 175, 11, 12, 0},      //
-      {25, 180, 12, 13, elbow},  //
-  };
   s.limits = 13;
-  for (int32_t i = 0; i < 13; ++i) s.limit[i] = limits[i];
+  for (int32_t i = 0; i < 13; ++i) s.limit[i] = anatomical(s, limits[i]);
   return s;
 }
+
+// A person's joints, from where the biped's box lays them (legs hanging, arms hanging a little out):
+// the neck nods 60 degrees and turns 90 each way; a thigh swings far forward, little back, out
+// more than in, and twists 40; a knee folds back only, with almost no twist; an arm swings up
+// forward and out, little back or across the chest, and turns 80; an elbow folds forward only, the
+// forearm turning 80.
+constexpr std::array<Anatomy, 13> kPerson = {{
+    {0, 1, 60, 60, 40, 40, 90},   // the neck on the spine
+    {0, 2, -1, 0, 0, 0, 0},       // the hips held to the spine
+    {0, 5, -1, 0, 0, 0, 0},       //
+    {2, 3, 90, 20, 35, 20, 30},  // a thigh on its hip
+    {3, 4, 3, 145, 5, 5, 10},     // a knee
+    {5, 6, 90, 20, 35, 20, 30},  //
+    {6, 7, 3, 145, 5, 5, 10},     //
+    {0, 8, -1, 0, 0, 0, 0},       // the collarbones held to the spine
+    {0, 11, -1, 0, 0, 0, 0},      //
+    {8, 9, 120, 40, 90, 25, 45},  // an upper arm on its collarbone
+    {9, 10, 145, 3, 10, 10, 80},   // an elbow
+    {11, 12, 120, 40, 90, 25, 45},
+    {12, 13, 145, 3, 10, 10, 80},
+}};
+
+// A beast's joints: its legs swing both ways at every joint (a hock folds back, a stifle forward),
+// so none is one-way; less sideways and less twist than a person's.
+constexpr std::array<Anatomy, 13> kBeast = {{
+    {0, 1, 60, 60, 45, 45, 60},
+    {0, 2, -1, 0, 0, 0, 0},
+    {0, 5, -1, 0, 0, 0, 0},
+    {2, 3, 90, 60, 30, 20, 30},
+    {3, 4, 100, 100, 10, 10, 15},
+    {5, 6, 90, 60, 30, 20, 30},
+    {6, 7, 100, 100, 10, 10, 15},
+    {0, 8, -1, 0, 0, 0, 0},
+    {0, 11, -1, 0, 0, 0, 0},
+    {8, 9, 90, 60, 30, 20, 30},
+    {9, 10, 100, 100, 10, 10, 15},
+    {11, 12, 90, 60, 30, 20, 30},
+    {12, 13, 100, 100, 10, 10, 15},
+}};
 
 Shape make_biped() {
   return limbed("biped",
@@ -79,7 +139,7 @@ Shape make_biped() {
                   {"shoulder_r", 0.20, 0.77, 0},
                   {"elbow_r", 0.30, 0.60, 0},
                   {"hand_r", 0.33, 0.45, 0.05}}},
-                true);
+                kPerson);
 }
 
 Shape make_quadruped() {
@@ -99,7 +159,7 @@ Shape make_quadruped() {
                   {"shoulder_r", 0.18, 0.62, 0.25},
                   {"elbow_r", 0.18, 0.32, 0.27},
                   {"paw_r", 0.18, 0.02, 0.27}}},
-                false);
+                kBeast);
 }
 
 Shape make_chain() {
@@ -112,8 +172,10 @@ Shape make_chain() {
   for (int32_t i = 0; i < 4; ++i)
     s.bone[i] = {static_cast<uint8_t>(i), static_cast<uint8_t>(i + 1), 0.25};
   s.limits = 3;
+  // A back that bends 60 degrees any way at each joint and twists 30.
   for (int32_t i = 0; i < 3; ++i)
-    s.limit[i] = {120, 180, static_cast<uint8_t>(i), static_cast<uint8_t>(i + 1), 0};
+    s.limit[i] = anatomical(
+        s, {static_cast<uint8_t>(i), static_cast<uint8_t>(i + 1), 60, 60, 60, 60, 30});
   return s;
 }
 

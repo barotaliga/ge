@@ -15,10 +15,10 @@
 // - A bone's MASS sits a sixth on each end and a third on each fin, so it swings about its middle
 //   as a solid limb does (m L^2 / 12) and turns about its length near one; a body's parts swing
 //   at the pace their own weight gives them.
-// - A JOINT keeps the angle between the two bones meeting at it inside a range (a knee folds no
-//   tighter than `min_deg`, a shoulder spreads no wider than `max_deg`) by the distance between
-//   their far ends, and a HINGE keeps the fold on one side (the far end stays behind or ahead of
-//   the near bone's front fin). Ranges are widened to take in the pose the body died in.
+// - A JOINT keeps the child bone's SWING from its rest direction inside an ellipse a quarter at a
+//   time (a knee folds back and not forward, a hip swings a leg far forward and little back) and
+//   its TWIST about its own length inside a range (a head turns no more than 90 degrees each way),
+//   against its parent bone (`limits.hpp`). Bounds are widened to take in the pose it died in.
 // - TONE is what is left of the muscles: every joint's angle is held toward the pose at death with
 //   a stiffness that starts at `Settings::tone` and runs down to nothing over `Settings::slack_s`.
 //   That is the "brain just stopped": the body sags at the knees and the neck first, then folds.
@@ -57,6 +57,7 @@
 #include <span>
 
 #include "core/quat.hpp"
+#include "ragdoll/limits.hpp"
 #include "ragdoll/shapes.hpp"
 
 namespace ge::ragdoll {
@@ -129,6 +130,12 @@ struct Body {
   // and the bone's turn since then.
   std::array<std::array<Vec3, 4>, kMaxBones> shape{};
   std::array<core::Quat, kMaxBones> turn{};
+  // Each bone's orientation at death (rest space to world; `limits.hpp`): now it is `turn` after it.
+  std::array<core::Quat, kMaxBones> orient{};
+  // The joints' swing and twist limits.
+  std::array<JointLimit, kMaxBones> limit{};
+  int32_t limits = 0;
+  std::array<int8_t, kMaxBones> up{};  // each bone's parent bone (-1: none)
   // Each bone's capsule radius as fitted (Fit::capsule): the skin's bind goes by it.
   std::array<double, kMaxBones> capsule{};
   double height = 1;  // the fitted body's height, units
