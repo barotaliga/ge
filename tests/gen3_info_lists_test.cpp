@@ -2,7 +2,7 @@
 // quoted values, remarks, words outside a block, a key left with no value.
 //
 // ge:summary Tests Quake III Arena's info lists: blocks, quotes, remarks, the last value kept
-// ge:keywords q3 info-list read_info_lists ge::gen3::packet_info_value test
+// ge:keywords q3 info-list read_info_lists packet_info_value test
 // ge:skill classic
 #include <string>
 
