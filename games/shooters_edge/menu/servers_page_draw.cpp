@@ -304,7 +304,6 @@ void ServersPage::draw(ui::DrawList& list, int width, int height, const ui::Menu
     const bool full = in.max_players > 0 && in.players >= in.max_players;
     ui::Color tc = sel ? style.text_focus : style.text;
     ui::Color dim = sel ? style.text_focus : style.text_dim;
-    if (ui::Color c; colour_servers_ && row_colour(in, se.ping_ms, c)) tc = dim = c;
     const std::string name = (in.locked ? "* " : "") + printable(in.name);
     const auto key = [&](const char* k) {
       for (const auto& [kk, v] : in.keys)
@@ -344,11 +343,6 @@ void ServersPage::draw(ui::DrawList& list, int width, int height, const ui::Menu
                         std::to_string(height));
 }
 
-bool ServersPage::proxy_row(const gn::ServerInfo& info) const {
-  if (info.game == "qizmo") return true;
-  return route_query_.is_forwarder != nullptr && route_query_.is_forwarder(info);
-}
-
 void ServersPage::route_frame() {
   if (!find_routes_ || route_query_.ask == nullptr || !inited_) return;
   if (!routing_) {
@@ -361,18 +355,10 @@ void ServersPage::route_frame() {
       t = &route_own_;
     }
     if (t == nullptr) return;  // a lab's list with no transport for the forwarders
-    finder_.tries = prox_retries_;
-    finder_.timeout_us = int64_t{prox_timeout_} * 1000;
-    finder_.gap_us = 1000000 / std::max(1, prox_per_s_);
+    finder_.tries = kTries;
+    finder_.timeout_us = kWaitUs;
+    finder_.gap_us = 1000000 / kForwarderAsksPerSecond;
     ge::forward::route_finder_start(finder_, route_query_, *t, list_, now_us_);
-    // sb_ignore_proxy: forwarders whose address holds one of its words are not asked.
-    const std::vector<std::string> ignore = split_words(ignore_proxy_);
-    std::erase_if(finder_.asked, [&](const ge::forward::RouteFinder::Asked& a) {
-      const std::string at = gn::to_string(a.forwarder);
-      for (const std::string& w : ignore)
-        if (at.find(w) != std::string::npos) return true;
-      return false;
-    });
     routing_ = true;
   }
   if (routes_ready_) return;
@@ -381,30 +367,6 @@ void ServersPage::route_frame() {
     table_ = ge::forward::route_finder_table(finder_, list_);
     routes_ready_ = true;
   }
-}
-
-bool ServersPage::row_colour(const gn::ServerInfo& in, int ping_ms, ui::Color& out) {
-  const auto key = [&](std::string_view k) {
-    for (const auto& [kk, v] : in.keys)
-      if (kk.size() == k.size() && std::equal(kk.begin(), kk.end(), k.begin(), [](char a, char b) {
-            return std::tolower(static_cast<unsigned char>(a)) ==
-                   std::tolower(static_cast<unsigned char>(b));
-          }))
-        return v;
-    return std::string();
-  };
-  std::string nofake = key("nofake");
-  for (char& ch : nofake) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
-  if (in.locked || std::atoi(key("needpass").c_str()) >= 1 ||
-      std::atoi(key("anticheat").c_str()) >= 2 || nofake == "ENABLED") {
-    out = ui::hex(0x7f7f7f);
-    return true;
-  }
-  if (ping_ms >= 0 && ping_ms < 30) {
-    out = ui::hex(0x00ff00);
-    return true;
-  }
-  return false;
 }
 
 std::string ServersPage::ping_words(int index, int ping_ms) const {

@@ -52,25 +52,9 @@ bool write_text(const std::filesystem::path& path, const std::string& text) {
 
 }  // namespace
 
-bool ServersPage::read_list_cache() {
-  if (cache_dir_.empty()) return false;
-  const std::filesystem::path path = cache_dir_ / "sb" / "servers.txt";
-  std::string text;
-  if (!read_text(path, text)) return false;
-  int bad = 0;
-  const int n = gn::server_list_read_cache(list_, text, &bad);
-  if (con_ != nullptr)
-    con_->print(n > 0     ? "Successfully read " + std::to_string(n) + " servers"
-                : bad > 0 ? "Corrupted data"
-                          : "No servers read");
-  if (n <= 0) return false;
-  cache_written_ = true;  // the list is the file's: nothing new to write back
-  return true;
-}
-
 void ServersPage::add_cached() {
   // A master's list kept from its last answer is asked beside it, so a silent master still
-  // lists its servers (read whatever sb_mastercache is, as only its writing is switched).
+  // lists its servers.
   if (cache_dir_.empty()) return;
   for (const gn::Address& m : list_.config.masters) {
     std::string text;
@@ -83,17 +67,10 @@ void ServersPage::add_cached() {
 void ServersPage::write_caches() {
   if (cache_written_ || cache_dir_.empty() || !gn::server_list_done(list_, now_us_)) return;
   cache_written_ = true;
-  if (master_cache_)
-    for (size_t m = 0; m < list_.masters.size() && m < list_.config.masters.size(); m++)
-      if (!list_.masters[m].got.empty())
-        write_text(master_cache_path(list_.config.masters[m]),
-                   gn::address_lines(list_.masters[m].got));
-  if (!list_cache_) return;
-  const std::filesystem::path path = cache_dir_ / "sb" / "servers.txt";
-  const bool ok = write_text(path, gn::server_list_cache_text(list_));
-  if (con_ != nullptr)
-    con_->print(ok ? std::string("Wrote server list contents to disk")
-                   : "Couldn't write " + path.string() + ".");
+  for (size_t m = 0; m < list_.masters.size() && m < list_.config.masters.size(); m++)
+    if (!list_.masters[m].got.empty())
+      write_text(master_cache_path(list_.config.masters[m]),
+                 gn::address_lines(list_.masters[m].got));
 }
 
 void ServersPage::tell_done() {
@@ -212,13 +189,6 @@ void ServersPage::build_rows() {
       const bool sb = list_.entries[static_cast<size_t>(b)].ping_ms < 0;
       return sa != sb ? sb : a < b;
     });
-  if (show_proxies_ != 1)  // sb_showproxies: the forwarders hidden (0) or alone (2)
-    rows_.erase(std::remove_if(rows_.begin(), rows_.end(),
-                               [&](int i) {
-                                 return proxy_row(list_.entries[static_cast<size_t>(i)].info) !=
-                                        (show_proxies_ == 2);
-                               }),
-                rows_.end());
   // The answered servers the filters leave out, for the title row.
   std::vector<int> all;
   gn::ServerFilter none;

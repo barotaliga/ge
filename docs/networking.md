@@ -306,12 +306,12 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
     `sb_maxping`, `sb_hidehighping` with `sb_pinglimit`, `sb_info_filter`.
   - Columns and facts: `sb_show*`, `sb_status`.
   - Sort: `sb_sortservers`.
-  - Asking pace: `sb_info*`, `sb_master*`, `sb_liveupdate`.
-  - Joining and colour: `sb_autohide`, `sb_colorservers`.
-  - Routes: `sb_findroutes`, `sb_showproxies`, `sb_ignore_proxy`, `sb_prox*`.
-  - Kept lists: `sb_listcache`, `sb_mastercache`, `sb_autoupdate`.
+  - Asking pace: `sb_liveupdate`; the tries, waits and asks a second are fixed.
+  - Joining: `sb_autohide`.
+  - Routes: `sb_findroutes`.
+  - Refresh: `sb_autoupdate`.
 
-  A game may bind its own one-column sort and pace settings to `own()`.
+  A game may bind its own one-column sort setting to `own()`.
 - **Sources.** An open asks:
   - the masters (`sb_masters`, then the install's);
   - the favourites;
@@ -330,11 +330,8 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
   - Filter keys: F hides full servers, E hides empty ones, M steps through the modes the servers
     name, P steps the ping bound through 50, 100, 150 and 250.
   - The hidden count is the servers that answered but the filters hide.
-- **Kept between sessions.**
-  - `sb/servers.txt` holds the whole list (`sb_listcache`).
-  - `sb/cache/<address>.txt` holds each master's last list (`sb_mastercache`).
-
-  Both are written once a refresh is over. Then the player's alias `f_sbrefreshdone` runs.
+- **Kept between sessions.** `sb/cache/<address>.txt` holds each master's last list, written
+  once a refresh is over and asked when the master is silent. Then the player's alias `f_sbrefreshdone` runs.
 - **Joins.** ENTER, or a click on a row, runs `connect` on the selected server.
   - A match the rendezvous lists and that never answered sits behind a home router. The page
     sets `cl_reach` to reach it.
@@ -344,7 +341,6 @@ Each frame the game calls `frame` and `input`, then `draw`. A game with its own 
   - Title row: the counts, then REFRESHING or the sort, then the filters with the hidden count.
   - Columns: these drop on a narrow screen, in this order: address, game, frag limit, time
     limit, mode, skill.
-  - Rows: coloured by `sb_colorservers`.
   - Empty states: one for everything filtered, one while looking, one for none found.
   - Footer: the selected server's facts and players above the keys.
 

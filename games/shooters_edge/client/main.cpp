@@ -378,7 +378,7 @@ int run_main(int argc, char** argv) {
   game_menu.set_screenshots(shots.dir());     // OPTIONS > SCREENSHOTS looks through them
   shooters_edge::net::browse_for(game_menu.servers(), sp::game_or_home(args.profile).id);
   game_menu.servers().set_cache_dir(
-      std::filesystem::path(shots.dir()).parent_path());  // sb_listcache
+      std::filesystem::path(shots.dir()).parent_path());  // the masters' kept lists
   con_view.set_dump_folder(std::filesystem::path(shots.dir()).parent_path().string());  // condump
   const auto& started_game = sp::game_or_home(args.profile);
   cl::add_start_cvars(console, game_start, started_game);

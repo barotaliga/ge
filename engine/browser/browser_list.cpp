@@ -33,7 +33,6 @@ net::Transport* list_socket(ServerBrowser::State& st);
 void lan_ports(const ServerBrowser::State& st, net::ServerListConfig& cfg);
 void meet_rendezvous(ServerBrowser::State& st);
 void pace_list(const ServerBrowser::State& st, net::ServerListConfig& cfg);
-bool read_kept_list(ServerBrowser::State& st);
 void step_web(ServerBrowser::State& st);
 void store_lists(ServerBrowser::State& st);
 void keep_master_lists(const ServerBrowser::State& st);
@@ -201,13 +200,7 @@ bool spill(const std::filesystem::path& path, const std::string& text) {
   return std::fclose(file) == 0 && all;
 }
 
-int32_t asks_a_second(const ServerBrowser::State& st) {
-  if (st.own.pace < 0) return st.k.pace.per_second;
-  if (st.own.pace > 0) return std::min<int32_t>(st.own.pace, 100);
-  const console::Cvar* rate = st.other("rate");
-  const double r = rate != nullptr ? rate->number : 15000;
-  return std::clamp(static_cast<int32_t>(r / 450), 1, 100);
-}
+int32_t asks_a_second(const ServerBrowser::State& st) { return st.k.pace.per_second; }
 
 double http_wait(const ServerBrowser::State& st) {
   const console::Cvar* c = st.other("cl_http_timeout");
@@ -304,20 +297,6 @@ void pace_list(const ServerBrowser::State& st, net::ServerListConfig& cfg) {
 }
 }  // namespace
 
-// The kept list on a first open; true when it gave servers.
-namespace {
-bool read_kept_list(ServerBrowser::State& st) {
-  const std::optional<std::string> text = slurp(kept_dir(st) / "servers.txt");
-  int bad = 0;
-  const int got = text ? net::server_list_read_cache(st.list, *text, &bad) : 0;
-  st.say(got > 0   ? "Successfully read " + std::to_string(got) + " servers"
-         : bad > 0 ? std::string("Corrupted data")
-                   : std::string("No servers read"));
-  st.skip_list_write = got > 0;
-  return got > 0;
-}
-}  // namespace
-
 bool ServerBrowser::open(const BrowserGame& game) {
   State& st = *st_;
   st.game = game;
@@ -363,8 +342,7 @@ bool ServerBrowser::open(const BrowserGame& game) {
   st.read_choices();
 
   const bool first = !std::exchange(st.opened, true);
-  const bool from_cache = first && st.k.keep.list && !game.folder.empty() && read_kept_list(st);
-  if ((first && !from_cache) || st.k.keep.reopen || given)
+  if (first || st.k.keep.reopen || given)
     refresh();
   else
     st.rank_shown();
@@ -468,14 +446,7 @@ namespace {
 void store_lists(ServerBrowser::State& st) {
   if (st.cache_written || !net::server_list_done(st.list, st.now_us)) return;
   st.cache_written = true;
-  const bool skip = std::exchange(st.skip_list_write, false);
-  if (st.game.folder.empty()) return;
-  if (st.k.keep.masters) keep_master_lists(st);
-  if (!st.k.keep.list || skip) return;
-  const std::filesystem::path target = kept_dir(st) / "servers.txt";
-  const std::string text = net::server_list_cache_text(st.list);
-  st.say(spill(target, text) ? std::string("Wrote server list contents to disk")
-                             : "Couldn't write " + target.string() + ".");
+  if (!st.game.folder.empty()) keep_master_lists(st);
 }
 }  // namespace
 
@@ -506,13 +477,6 @@ void start_routes(ServerBrowser::State& st) {
   st.routes.finder.timeout_us = int64_t{st.k.hops.wait_ms} * 1000;
   st.routes.finder.gap_us = std::max<int64_t>(1, 1000000 / std::max(1, st.k.hops.per_second));
   forward::route_finder_start(st.routes.finder, st.game.routes, *via, st.list, st.now_us);
-  const std::vector<std::string> skip = tokens_of(st.k.hops.skip);
-  std::erase_if(st.routes.finder.asked, [&](const forward::RouteFinder::Asked& a) {
-    const std::string printed = net::to_string(a.forwarder);
-    return std::any_of(skip.begin(), skip.end(), [&](const std::string& part) {
-      return printed.find(part) != std::string::npos;
-    });
-  });
 }
 }  // namespace
 

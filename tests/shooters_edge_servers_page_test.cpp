@@ -170,29 +170,6 @@ TEST(join_a_game_lists_a_match_the_rendezvous_lists_before_it_answers) {
             con.cvars().find("cl_reach")->value);
 }
 
-TEST(join_a_game_s_colours_grey_a_locked_server_and_green_a_near_one) {
-  ge::net::ServerInfo in;
-  ge::ui::Color c;
-  CHECK(!sm::ServersPage::row_colour(in, 80, c));  // far and open: the usual colour
-  CHECK(sm::ServersPage::row_colour(in, 12, c) && c.g == 1.0f && c.r == 0.0f);
-  CHECK(!sm::ServersPage::row_colour(in, -1, c));  // never answered
-  in.keys = {{"NoFake", "enabled"}};
-  CHECK(sm::ServersPage::row_colour(in, 12, c) && c.r == c.g && c.r < 0.6f);  // grey wins
-  in.keys = {{"anticheat", "1"}};
-  CHECK(sm::ServersPage::row_colour(in, 80, c) == false);
-  in.keys = {{"AntiCheat", "2"}};
-  CHECK(sm::ServersPage::row_colour(in, 80, c) && c.r == c.b);
-  in.keys = {{"needpass", "1"}};
-  CHECK(sm::ServersPage::row_colour(in, 80, c));
-  in.keys.clear();
-  in.locked = true;
-  CHECK(sm::ServersPage::row_colour(in, 80, c));
-  ge::console::Console con;
-  sm::GameMenu menu;
-  menu.add_cvars(con);
-  CHECK(con.cvars().find("sb_colorservers")->value == "0");
-}
-
 TEST(join_a_game_s_filters_hide_full_and_empty_servers_a_mode_and_a_ping_kept_as_cvars) {
   namespace gn = ge::net;
   gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
@@ -425,11 +402,6 @@ TEST(join_a_game_finds_a_route_through_a_forwarder_and_joins_by_it) {
   run(accept);
   CHECK(joined == "sim:7:27500");
   CHECK(chain == "sim:6:27500");
-  // sb_showproxies 0 hides the forwarder; 2 lists it alone.
-  con.execute("sb_showproxies 0");
-  con.execute("menu_servers");
-  for (int i = 0; i < 60; i++) run({});
-  CHECK(menu.servers().rows().size() == 1);
 }
 
 TEST(join_a_game_without_a_protocol_says_so) {

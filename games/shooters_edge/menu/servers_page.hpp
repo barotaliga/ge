@@ -29,18 +29,14 @@
 //   their name, `-*gamedir=fortress` hides one game; net/server_list.hpp's `parse_info_filter`),
 //   a word it cannot read said in the footer. The title row says which are on and how many
 //   servers they hide; a list they empty says so, not "no servers found".
-// - THE COLOURS (`sb_colorservers` 1; Quake II spells it `ui_colorservers`): a row's words grey
-//   when the server wants a password, says `anticheat` 2 or more or `NoFake` ENABLED, green when
-//   it answered in under 30 ms, the usual colour otherwise (`row_colour`).
 // - THE COLUMNS (`sb_show*`, `sb_status`) and THE SORT (`sb_sortservers`): servers_page.cpp.
 // - ROUTES (`sb_findroutes` 1): once the refresh is done, each forwarder listed is asked for the
-//   servers it reaches (engine/forward/routes.hpp, `sb_proxinfopersec` 10, `sb_proxretries` 3,
-//   `sb_proxtimeout` 1000 ms; `sb_ignore_proxy` words leave forwarders out), and the PING column
+//   servers it reaches (engine/forward/routes.hpp, 10 a second, 3 tries, 1 s apart), and the PING column
 //   shows the best summed route; the foot says the route, a join goes through it (`cl_proxyaddr`
 //   set to the forwarders, cleared for a straight one), as `connectbr` and `observebr` do on the
-//   console. `sb_showproxies` 0 hides the forwarders from the list, 1 shows them, 2 only them.
-// - THE QUERIES: `sb_inforetries` (3), `sb_infotimeout` (1000 ms), `sb_infospersec` (100),
-//   `sb_masterretries` (3), `sb_mastertimeout` (1000 ms); `sb_liveupdate` (2 s; 0 off) asks the
+//   console.
+// - THE QUERIES: every server and master is asked 3 times, 1 s apart, 100 servers a second; a
+//   master's last list is kept in the game's sb/cache and asked when it is silent; `sb_liveupdate` (2 s; 0 off) asks the
 //   selected server again after a refresh; `sb_autoupdate` 0 keeps the last list (R refreshes).
 // The page keeps its own clock (the frames' dt summed), so pings share its sends' microseconds; a
 // lab or a test hands it a simulated network's transport (`use_transport`) and advances it.
@@ -53,9 +49,9 @@
 // ge:keywords filter sb_hidefull sb_hideempty sb_mode sb_maxping hide-full hide-empty
 // ge:keywords sb_hidenotempty sb_hidedead sb_hidehighping sb_pinglimit sb_info_filter sb_status
 // ge:keywords sb_showaddress sb_showping sb_showgamedir sb_showmap sb_showplayers sb_showfraglimit
-// ge:keywords sb_showtimelimit sb_sortservers sb_inforetries sb_infotimeout sb_infospersec
-// ge:keywords sb_masterretries sb_mastertimeout sb_liveupdate sb_autohide sb_autoupdate columns
-// ge:keywords sb_findroutes sb_showproxies sb_ignore_proxy connectbr observebr cl_proxyaddr routes
+// ge:keywords sb_showtimelimit sb_sortservers master-cache
+// ge:keywords sb_liveupdate sb_autohide sb_autoupdate columns
+// ge:keywords sb_findroutes connectbr observebr cl_proxyaddr routes
 // ge:skill ui net
 // ge:test tests/shooters_edge_servers_page_test.cpp
 #pragma once
@@ -116,15 +112,12 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   ServersPage& operator=(const ServersPage&) = delete;
   ~ServersPage();
 
-  // Quake II's browser settings, bound by its layer (client/cvar_layers.cpp) and set aside for
+  // Quake II's browser setting, bound by its layer (client/cvar_layers.cpp) and set aside for
   // every other game: `ui_sortservers` sorts by one column in place of `sb_sortservers`
   // (kNoGameSort off; 0 the order the servers were found; 1 name, 2 game folder, 3 map, 4 players
-  // (most first), 5 ping; minus the other way; ties by name the same way, then by address), and
-  // `ui_pingrate` paces the asks in place of `sb_infospersec` (-1 off; 0 the player's `rate`
-  // / 450, 1..100; 1..100 that many a second).
+  // (most first), 5 ping; minus the other way; ties by name the same way, then by address).
   static constexpr int32_t kNoGameSort = 99;
   int32_t game_sort = kNoGameSort;
-  int32_t game_ping_rate = -1;
 
   // Registers `sb_lan`, `sb_masters`, `sb_servers` and the filters' cvars on `con`; the filter
   // keys then set the cvars, so a filter the player picks is kept with the config.
@@ -143,8 +136,8 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   // `connectbr` and `observebr`, and a join from the page with `sb_findroutes`: through the best
   // route to `address` (cl_proxyaddr set to its forwarders), said on the console.
   void connect_by_route(ge::console::Console& c, const std::string& address, bool observe);
-  // The player's folder for the game: `sb_listcache` and `sb_mastercache` keep their files in
-  // its sb/ ("" none kept).
+  // The player's folder for the game: the masters' kept lists live in its sb/cache ("" none
+  // kept).
   void set_cache_dir(std::filesystem::path dir) { cache_dir_ = std::move(dir); }
   // The masters the loaded install lists (host:port), asked beside `sb_masters`.
   void set_masters(std::vector<std::string> masters) { install_masters_ = std::move(masters); }
@@ -217,8 +210,6 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   std::string filter_words() const;
   int hidden() const { return hidden_; }
   const ge::net::ServerFilter& filter() const { return filter_; }
-  // sb_colorservers' colour for a server's row (`answered` in `ping_ms`); false: the usual one.
-  static bool row_colour(const ge::net::ServerInfo& in, int ping_ms, ge::ui::Color& out);
 
  private:
   void refresh();
@@ -227,15 +218,12 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   void sort_step(int dir);
   bool sorted_by(ge::net::ServerColumn c) const;
   int effective_ping() const;  // sb_maxping, or sb_pinglimit when sb_hidehighping is lower
-  int32_t ping_rate() const;   // the servers asked a second
   void read_settings();  // the sort's codes and the info filter's words, when their text changed
   void route_frame();
-  bool read_list_cache();  // sb_listcache's file into the list; false: none read
   void add_cached();       // the masters' kept lists, asked beside them
-  void write_caches();     // once a refresh is done: sb_listcache's file, sb_mastercache's
+  void write_caches();     // once a refresh is done: each master's list
   void tell_done();        // once a refresh is done: the player's f_sbrefreshdone
   std::filesystem::path master_cache_path(const ge::net::Address& master) const;
-  bool proxy_row(const ge::net::ServerInfo& info) const;
   std::string route_words(int index) const;
   std::string ping_words(int index, int ping_ms) const;
   void set_cvar(std::string_view name, const std::string& value);
@@ -296,20 +284,18 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   bool show_map_ = true, show_players_ = true, show_fl_ = false, show_tl_ = false;
   bool status_ = true;                                                  // sb_status
   std::string sort_servers_ = "32";                                     // sb_sortservers
-  int32_t info_retries_ = 3, info_timeout_ = 1000, infos_per_s_ = 100;  // sb_info*
-  int32_t master_retries_ = 3, master_timeout_ = 1000;                  // sb_master*
+  // How every server, master and forwarder is asked: 3 tries 1 s apart, 100 servers and 10
+  // forwarders a second.
+  static constexpr int32_t kTries = 3;
+  static constexpr int64_t kWaitUs = 1000000;
+  static constexpr int32_t kAsksPerSecond = 100, kForwarderAsksPerSecond = 10;
   float live_update_ = 2;                                               // sb_liveupdate, s
   int32_t autohide_ = 1;                                                // sb_autohide
   bool autoupdate_ = true;                                              // sb_autoupdate
   bool find_routes_ = false;                                            // sb_findroutes
-  bool colour_servers_ = false;                                         // sb_colorservers
   std::filesystem::path cache_dir_;
-  bool list_cache_ = false, master_cache_ = true;  // sb_listcache, sb_mastercache
   bool cache_written_ = false;                     // this refresh's caches written
   bool told_done_ = true;                          // this refresh's f_sbrefreshdone run
-  int32_t show_proxies_ = 1;                       // sb_showproxies
-  std::string ignore_proxy_;                       // sb_ignore_proxy
-  int32_t prox_per_s_ = 10, prox_retries_ = 3, prox_timeout_ = 1000;  // sb_prox*
   ge::console::Console* con_ = nullptr;  // the filter keys set the cvars through it
   ge::net::ServerFilter filter_;
   int hidden_ = 0;

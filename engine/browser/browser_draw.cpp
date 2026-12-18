@@ -139,17 +139,6 @@ std::string info_value(const net::ServerEntry& e, std::string_view key, bool any
   return {};
 }
 
-// Grey for a locked or guarded server, green for a very near one; none: the usual colours.
-std::optional<ui::Color> row_tint(const net::ServerEntry& e, const Knobs& k) {
-  if (!k.show.tint) return std::nullopt;
-  const bool guarded = e.info.locked || std::atoi(info_value(e, "needpass", true).c_str()) >= 1 ||
-                       std::atoi(info_value(e, "anticheat", true).c_str()) >= 2 ||
-                       capitals(info_value(e, "nofake", true)) == "ENABLED";
-  if (guarded) return ui::hex(0x7f7f7f);
-  if (e.answered && e.ping_ms >= 0 && e.ping_ms < 30) return ui::hex(0x00ff00);
-  return std::nullopt;
-}
-
 // The serverinfo key a limit column reads, or none for a column that is not a limit.
 const char* limit_key(Cell cell) {
   if (cell == Cell::frags) return "fraglimit";
@@ -333,9 +322,8 @@ struct RowPainter {
     const ui::Rect slab{p.edge(), y, p.inner(), height - p.steps(1)};
     p.out.rect(slab, lit ? p.look.accent : p.look.slab, p.look.radius * p.unit());
     const net::ServerEntry& e = page.list().entries[static_cast<size_t>(index)];
-    const std::optional<ui::Color> tint = row_tint(e, k);
-    const ui::Color strong = tint ? *tint : (lit ? p.look.text_focus : p.look.text);
-    const ui::Color soft = tint ? *tint : (lit ? p.look.text_focus : p.look.text_dim);
+    const ui::Color strong = lit ? p.look.text_focus : p.look.text;
+    const ui::Color soft = lit ? p.look.text_focus : p.look.text_dim;
     const bool full = e.info.max_players > 0 && e.info.players >= e.info.max_players;
     const float base = slab.y + slab.h / 2 + p.word() * 0.36f;
     for (size_t i = 0; i < cols.size(); ++i) {

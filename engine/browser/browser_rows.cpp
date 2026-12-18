@@ -65,7 +65,6 @@ void flip_sort(ServerBrowser::State& st);
 void keep_on(ServerBrowser::State& st, const net::Address* was);
 net::ServerFilter shown_filter(const ServerBrowser::State& st);
 int answered_rows(const ServerBrowser::State& st);
-bool is_forwarder(const ServerBrowser::State& st, const net::ServerEntry& e);
 int bound(const ServerBrowser::State& st);
 std::string sort_text(const ServerBrowser::State& st);
 std::string filters_text(const ServerBrowser::State& st);
@@ -204,13 +203,6 @@ int bound(const ServerBrowser::State& st) {
 }  // namespace
 
 namespace {
-bool is_forwarder(const ServerBrowser::State& st, const net::ServerEntry& e) {
-  if (e.info.game == "qizmo") return true;
-  return st.game.routes.is_forwarder != nullptr && st.game.routes.is_forwarder(e.info);
-}
-}  // namespace
-
-namespace {
 net::ServerFilter shown_filter(const ServerBrowser::State& st) {
   net::ServerFilter f;
   f.max_ping_ms = bound(st);
@@ -236,13 +228,6 @@ void ServerBrowser::State::rank_shown() {
   const net::ServerFilter filter = shown_filter(*this);
   net::server_list_view(list, filter, effective_keys(), rows);
   if (own.column == 0) found_order(list, rows);
-  if (k.show.forwarders != 1) {
-    const bool only_them = k.show.forwarders == 2;
-    std::vector<int> kept;
-    for (const int i : rows)
-      if (is_forwarder(*this, list.entries[static_cast<size_t>(i)]) == only_them) kept.push_back(i);
-    rows.swap(kept);
-  }
   hidden_count = std::max(0, answered_rows(*this) - static_cast<int>(rows.size()));
   const int last = static_cast<int>(rows.size()) - 1;
   pick = std::min(pick, std::max(0, last));

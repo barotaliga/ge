@@ -52,9 +52,8 @@ namespace detail::q2_cvars {
 //   `scr_lag_*`, `cl_adjustfov`, `uf`, `cl_kickangles`; and `s_underwater` the same setting as
 //   Quake's (room_ear.hpp), on by default where Quake's is off;
 // - its browsers: `ui_sortdemos` (`menu_demo_sort`, by name by default where ours lists the newest
-//   first) and `ui_colorservers` (`sb_colorservers`); its own `ui_sortservers` (one column either
-//   way, in place of `sb_sortservers`) and `ui_pingrate` (from `rate`, in place of
-//   `sb_infospersec`); `ui_scale`, the menus' size; `al_device` its spelling of `s_device`;
+//   first); its own `ui_sortservers` (one column either way, in place of `sb_sortservers`);
+//   `ui_scale`, the menus' size; `al_device` its spelling of `s_device`;
 // - its words for the menu's pages (`menu_savegame`, `menu_loadgame`, `menu_startserver`...: its
 //   default F2, F3 and F5 keys run them), spellings of ours.
 void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
@@ -286,7 +285,6 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
         std::pair{"gl_screenshot_template", "scr_template"},
         std::pair{"gl_screenshot_compression", "scr_compression"},
         std::pair{"netgraph", "scr_netgraph"}, std::pair{"ogg_volume", "bgmvolume"},
-        std::pair{"ui_colorservers", "sb_colorservers"},
         // its renderer's prefix (M21g: the picture is r_)
         std::pair{"gl_anisotropy", "r_anisotropy"}, std::pair{"gl_modulate", "r_modulate"},
         std::pair{"gl_picmip", "r_picmip"}, std::pair{"gl_texturemode", "r_texturemode"},
@@ -429,15 +427,6 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
                       "busiest first), 5 ping; -1..-5: the same the other way",
             .related = "sb_sortservers"},
            &b.menu->servers().game_sort);
-    v.bind({.name = "ui_pingrate",
-            .fallback = "0",
-            .help = "How many servers JOIN A GAME asks a second.",
-            .kind = con::CvarKind::integer,
-            .min = 0,
-            .max = 100,
-            .values = "0: from your rate (the default; 33 at 15000); 1..100: that many a second",
-            .related = "sb_infospersec"},
-           &b.menu->servers().game_ping_rate);
   }
   if (b.menu != nullptr)
     v.bind({.name = "ui_scale",

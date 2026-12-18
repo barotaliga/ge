@@ -3,7 +3,7 @@
 //
 // ge:summary The server browser page's sb_ settings, connectbr and observebr, console helpers
 // ge:keywords server-browser sb-settings sb_lan sb_hubmasters sb_rendezvous sb_liveupdate
-// ge:keywords sb_showproxies sb_listcache sb_mastercache connectbr observebr settings-table
+// ge:keywords connectbr observebr settings-table
 // ge:skill net console
 // ge:test tests/browser_server_browser_test.cpp
 
@@ -80,14 +80,14 @@ const std::vector<Setting>& settings() {
              "The masters JOIN A GAME asks for their servers, beside those the loaded game's own "
              "server lists name.",
              "\"\": none of your own (the default); TEXT: host:port words with spaces between",
-             "sb_servers sb_mastercache"),
+             "sb_servers"),
        [](Knobs& k) -> Target { return &k.from.masters; }},
       {words("sb_hubmasters", "",
              "The community masters JOIN A GAME asks: the ones our own servers announce "
              "themselves to (sv_master), a hub's.",
              "\"\": none (the default); TEXT: host:port words with spaces between (port 27900 "
              "when none is given)",
-             "sv_master sb_mastercache"),
+             "sv_master"),
        [](Knobs& k) -> Target { return &k.from.hubmasters; }},
       {words("sb_rendezvous", "",
              "The rendezvous whose list JOIN A GAME reads: the matches our own servers and "
@@ -167,26 +167,6 @@ const std::vector<Setting>& settings() {
              "high to low (32, the default: by ping, then address)",
              "sb_showping"),
        [](Knobs& k) -> Target { return &k.order; }},
-      // The pace of the asking.
-      {whole("sb_inforetries", "3", 1, 10,
-             "How many times JOIN A GAME asks a server before giving it up.",
-             "3: the default; 1-10: that many queries", "sb_infotimeout sb_infospersec"),
-       [](Knobs& k) -> Target { return &k.pace.server_tries; }},
-      {whole("sb_infotimeout", "1000", 100, 10000,
-             "How long JOIN A GAME waits for a server before asking again.",
-             "1000: the default; 100-10000: that many milliseconds", "sb_inforetries"),
-       [](Knobs& k) -> Target { return &k.pace.server_wait_ms; }},
-      {whole("sb_infospersec", "100", 10, 1000, "How many servers JOIN A GAME asks a second.",
-             "100: the default; 10-1000: that many queries a second", "sb_inforetries"),
-       [](Knobs& k) -> Target { return &k.pace.per_second; }},
-      {whole("sb_masterretries", "3", 1, 10,
-             "How many times JOIN A GAME asks a master for its servers.",
-             "3: the default; 1-10: that many asks", "sb_mastertimeout sb_masters"),
-       [](Knobs& k) -> Target { return &k.pace.master_tries; }},
-      {whole("sb_mastertimeout", "1000", 100, 10000,
-             "How long JOIN A GAME waits for a master before asking again.",
-             "1000: the default; 100-10000: that many milliseconds", "sb_masterretries"),
-       [](Knobs& k) -> Target { return &k.pace.master_wait_ms; }},
       {CvarSpec{.name = "sb_liveupdate",
                 .fallback = "2",
                 .flags = kKeep,
@@ -202,51 +182,16 @@ const std::vector<Setting>& settings() {
              "0: the menu stays open; 1: it closes (the default); 2: it closes too",
              "sb_autoupdate"),
        [](Knobs& k) -> Target { return &k.keep.close_on_join; }},
-      {flag("sb_colorservers", false,
-            "Whether JOIN A GAME colours each server: grey when locked, green when very near.",
-            "0: no (the default); 1: grey for a password or a cheat guard, green under 30 ms",
-            "sb_maxping"),
-       [](Knobs& k) -> Target { return &k.show.tint; }},
       // Forwarders.
       {flag("sb_findroutes", false,
             "Whether JOIN A GAME looks for faster routes to the servers through forwarders.",
             "0: no (the default); 1: yes, and joining goes the fastest way",
-            "cl_proxyaddr sb_ignore_proxy"),
+            "cl_proxyaddr"),
        [](Knobs& k) -> Target { return &k.hops.find; }},
-      {whole("sb_showproxies", "1", 0, 2,
-             "Whether JOIN A GAME lists the forwarders among the servers.",
-             "0: hidden; 1: listed (the default); 2: only the forwarders", "sb_findroutes"),
-       [](Knobs& k) -> Target { return &k.show.forwarders; }},
-      {words("sb_ignore_proxy", "", "Forwarders JOIN A GAME leaves out of its routes.",
-             "\"\": none (the default); TEXT: addresses, or parts of them, with spaces between",
-             "sb_findroutes"),
-       [](Knobs& k) -> Target { return &k.hops.skip; }},
-      {whole("sb_proxinfopersec", "10", 1, 100, "How many forwarders JOIN A GAME asks a second.",
-             "10: the default; 1-100: that many a second", "sb_proxretries"),
-       [](Knobs& k) -> Target { return &k.hops.per_second; }},
-      {whole("sb_proxretries", "3", 1, 10,
-             "How many times JOIN A GAME asks a forwarder for its servers.",
-             "3: the default; 1-10: that many asks", "sb_proxtimeout"),
-       [](Knobs& k) -> Target { return &k.hops.tries; }},
-      {whole("sb_proxtimeout", "1000", 100, 10000,
-             "How long JOIN A GAME waits for a forwarder before asking again.",
-             "1000: the default; 100-10000: that many milliseconds", "sb_proxretries"),
-       [](Knobs& k) -> Target { return &k.hops.wait_ms; }},
-      // Kept between sessions.
-      {flag("sb_listcache", false,
-            "Whether JOIN A GAME keeps its list between sessions, shown at once the next time.",
-            "0: no (the default); 1: yes, in sb/servers.txt in the game's folder",
-            "sb_mastercache"),
-       [](Knobs& k) -> Target { return &k.keep.list; }},
-      {flag("sb_mastercache", true,
-            "Whether each master's last list is kept, asked when the master is silent.",
-            "0: no; 1: yes (the default), in sb/cache in the game's folder",
-            "sb_listcache sb_masters"),
-       [](Knobs& k) -> Target { return &k.keep.masters; }},
       {flag("sb_autoupdate", true,
             "Whether JOIN A GAME looks for servers again each time it opens.",
             "0: the last list stays until you press R; 1: yes (the default)",
-            "sb_autohide sb_listcache"),
+            "sb_autohide"),
        [](Knobs& k) -> Target { return &k.keep.reopen; }},
   };
   return table;

@@ -33,7 +33,6 @@ struct Knobs {
     std::string servers;
   } from;
   struct Show {
-    int32_t forwarders{1};
     bool ping{true};
     bool map{true};
     bool players{true};
@@ -42,7 +41,6 @@ struct Knobs {
     bool game{false};
     bool frags{false};
     bool time{false};
-    bool tint{false};
   } show;
   struct Hide {
     std::string mode;
@@ -65,15 +63,12 @@ struct Knobs {
   } pace;
   struct Hops {
     bool find{false};
-    std::string skip;
     int32_t tries{3};
     int32_t wait_ms{1000};
     int32_t per_second{10};
   } hops;
   struct Keep {
     bool reopen{true};
-    bool masters{true};
-    bool list{false};
     int32_t close_on_join{1};
   } keep;
 };
@@ -154,7 +149,6 @@ struct ServerBrowser::State {
   bool opened{false};
   bool cache_written{false};
   bool hook_ran{false};
-  bool skip_list_write{false};  // the list came from the file: not written back this refresh
 };
 
 // Text helpers (browser_rows.cpp): the printable form of a server's words, words split at spaces,
