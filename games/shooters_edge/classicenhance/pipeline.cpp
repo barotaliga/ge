@@ -676,8 +676,11 @@ bool run_models(const Source& src, const fs::path& dir, const RunOptions& o, Rep
 // `cached_picture` is asked by; the source is left in the packs, unlike a paletted game's.
 bool run_full_colour_pictures(const Source& src, const fs::path& dir, const RunOptions& o,
                               Reports& rep, StageResult& r, std::string* error) {
-  const std::vector<std::string> paths =
+  std::vector<std::string> paths =
       full_colour_pictures(*src.files, std::string(src.profile->pictures.dir));
+  for (const std::string_view more : src.profile->more_pictures)
+    for (std::string& path : full_colour_pictures(*src.files, std::string(more)))
+      paths.push_back(std::move(path));
   rep.started(paths.size());
   std::string index = "# name width height\n";
   uint32_t unread = 0;

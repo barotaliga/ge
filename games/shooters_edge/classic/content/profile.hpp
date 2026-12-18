@@ -104,6 +104,9 @@ struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): f
   std::string_view full_game;  // present only in the full game's packs
   MaterialWords words;         // what a texture's name says it is made of
   std::span<const MissionPack> packs = {};  // the game's mission packs
+  // A full-colour game's other folders of 2D pictures its HUD and menus draw, beside `pictures`
+  // (Quake III Arena's item icons, menu art, Team Arena's menu assets, level shots).
+  std::span<const std::string_view> more_pictures = {};
   // The first palette index the game draws at full brightness (a texture's, a skin's): Quake's
   // last 32 colours; 256 for a game whose texels are all lit by the light (Quake II, whose lamps
   // are its surface lights, `brush::Texture::lamp`).
@@ -178,6 +181,8 @@ inline constexpr MissionPack kQ3Packs[] = {
     {"missionpack", "Team Arena", 351623691,
      "fdb5fe4f15f22bd270628d9b3153b733ca4548207722e768051c08c9dbff9135"},
 };
+
+inline constexpr std::string_view kQ3MorePictures[] = {"icons/", "menu/", "ui/", "levelshots/"};
 
 inline constexpr Profile kProfiles[] = {
     {
@@ -266,6 +271,7 @@ inline constexpr Profile kProfiles[] = {
         .full_game = "",
         .words = {kQ3Metal, kQ3Wood, kQ3Stone},
         .packs = kQ3Packs,
+        .more_pictures = kQ3MorePictures,
     },
 };
 

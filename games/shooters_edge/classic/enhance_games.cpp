@@ -22,8 +22,7 @@ constexpr GameReach kReach[] = {
     {"r_glow", "WWWN",
      "q2: glows over mine1's lava and its lamps in demo1; q3: its lamps glow by their own "
      "stages in every look, nothing to add"},
-    {"scr_upscale", "WWWP",
-     "q3: its HUD and menus draw their own pictures, only some from the cache"},
+    {"scr_upscale", "WWWW", ""},
     {"r_rebake", "WWWW", ""},
     {"r_flicker", "WWWN",
      "q2: its light styles glide between steps as Quake's (base1's flickering lamps); q3: no "
