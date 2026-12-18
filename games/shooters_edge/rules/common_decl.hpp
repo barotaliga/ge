@@ -20,7 +20,7 @@
 #include "progs/file.hpp"
 #include "progs/native.hpp"
 #include "shooters_edge/profiles/built_games.hpp"
-#include "shooters_edge/rules/calls.hpp"
+#include "shooters_edge/server/rules_calls.hpp"
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_arm_strings.hpp"
 #endif

@@ -9,7 +9,7 @@ A decision that needs the map (the side step's three box sweeps) still lifts int
 mind: a template over the vector type taking a world with `sweep(to)`, `length(v)` and
 `axes(dir, forward, right)`. Quake II's server answers with its own sweep and view axes, so its
 bits stay the same; the campaign answers with the `tracebox` call (builtin 90, added to
-`calls.hpp`), `vlen` and `makevectors`, saving and restoring the view-axis globals round it. A
+`server/rules_calls.hpp`), `vlen` and `makevectors`, saving and restoring the view-axis globals round it. A
 chase state the mind keeps across frames (`side_step`, `real_goal`) needs campaign fields, or the
 mind's second half never runs. In a campaign test the host rewrites the player's origin every
 frame, so setting it does not hide him; set his `view_ofs` z far below the floor each frame and

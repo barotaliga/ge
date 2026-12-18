@@ -17,7 +17,7 @@
 #include "progs/layout.hpp"
 #include "progs/native.hpp"
 #include "progs/vm.hpp"
-#include "shooters_edge/rules/calls.hpp"
+#include "shooters_edge/server/rules_calls.hpp"
 
 namespace shooters_edge::server {
 

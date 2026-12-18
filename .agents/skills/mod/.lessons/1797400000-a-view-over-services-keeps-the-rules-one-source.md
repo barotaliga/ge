@@ -1,11 +1,11 @@
 ---
 title: Put the rules' one view (Q) over the ABI's services, and the built-in copy and the package are one source
 date: 2026-11-14
-scope: games/shooters_edge/rules/calls.hpp, games/shooters_edge/sim/rules_api.hpp, games/shooters_edge/server/rules_package.cpp
+scope: games/shooters_edge/server/rules_calls.hpp, games/shooters_edge/sim/rules_api.hpp, games/shooters_edge/server/rules_package.cpp
 concepts: [rules-package, native-program, services, side-by-side, abi]
 ---
 
-The arena and the campaign reached the VM only through `Q` (calls.hpp), so moving them into a
+The arena and the campaign reached the VM only through `Q` (server/rules_calls.hpp), so moving them into a
 package meant rewriting `Q` over `se_rules_call_v1`'s services and nothing else: the 8,000 lines of
 rules changed only where they read an argument or set a result (`q.arg_i`, `q.ret_f`). Because the
 game's built-in copy runs through the same table and dispatch, every existing side-by-side pin

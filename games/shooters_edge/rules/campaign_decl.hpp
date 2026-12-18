@@ -328,8 +328,8 @@ enum Fn : uint16_t {
 // Where an effect's bytes go: the broadcast, already in it when written.
 constexpr float kMsgEffect = 0;
 
-// THE RULES' VIEW of the server's calls: the program's view (calls.hpp's `Own`) over the
-// campaign's enums, plus the single-player form's own globals.
+// THE RULES' VIEW of the server's calls: the program's view (server/rules_calls.hpp's `Own`) over
+// the campaign's enums, plus the single-player form's own globals.
 struct A : Own<Gl, Fd, St, Fn> {
   explicit A(const se_rules_call_v1& c) : Own(c) {}
   // The single-player form's own.

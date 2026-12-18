@@ -23,7 +23,7 @@
 
 #include <cstdint>
 
-#include "shooters_edge/rules/calls.hpp"
+#include "shooters_edge/server/rules_calls.hpp"
 #include "shooters_edge/sim/rules_api.hpp"
 
 namespace shooters_edge::server {

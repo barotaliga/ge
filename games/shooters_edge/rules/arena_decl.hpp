@@ -76,8 +76,8 @@ enum Fn : uint8_t { SE_COMMON_FUNCTIONS(SE_X) SE_ARENA_FUNCTIONS(SE_X) kFunction
 // Where an effect's bytes go: the multicast buffer, sent by `multicast`.
 constexpr float kMsgEffect = 4;
 
-// THE RULES' VIEW of the server's calls: the program's view (calls.hpp's `Own`) over the arena's
-// enums; `deathmatch` is the program's own global here.
+// THE RULES' VIEW of the server's calls: the program's view (server/rules_calls.hpp's `Own`) over
+// the arena's enums; `deathmatch` is the program's own global here.
 struct A : Own<Gl, Fd, St, Fn> {
   explicit A(const se_rules_call_v1& c) : Own(c) {}
   // The program's own here; the single-player form's own in the campaign.
