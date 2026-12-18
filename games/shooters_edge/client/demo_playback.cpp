@@ -571,15 +571,10 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
     const float size = frame.px(style.caption_size);
     const float cell = size * 1.3f;
     const std::string words = demo_clock_text(p.clock == 2 ? t.demo.state.time : t.timeline.t);
-    const float right = static_cast<float>(w) - frame.safe.x;
-    const float x = p.clock_x >= 0 ? frame.safe.x + static_cast<float>(p.clock_x) * cell
-                                   : right + static_cast<float>(p.clock_x) * cell;
-    const float hud_top = static_cast<float>(h) - p.bar_bottom_px;
-    const float top = p.clock_y >= 0 ? frame.safe.y + static_cast<float>(p.clock_y) * cell
-                                     : hud_top + static_cast<float>(p.clock_y) * cell;
+    const float x = frame.safe.x;  // the left edge, two lines above the HUD's top
+    const float top = static_cast<float>(h) - p.bar_bottom_px - 2 * cell;
     ge::hud::draw_shadowed(overlay, style.caption_face, size, x, top + size, words, style.ink,
-                           style.shadow, frame.px(style.shadow_drop) * 0.5f,
-                           p.clock_x >= 0 ? gu::Align::left : gu::Align::right, 1);
+                           style.shadow, frame.px(style.shadow_drop) * 0.5f, gu::Align::left, 1);
   }
   if (p.keys != 0 && p.keys_read != nullptr) {  // the watched player's keys (demo_keys.hpp)
     const ge::hud::Style style = hud::hud_style();
@@ -597,17 +592,12 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
     const ge::hud::Frame frame = ge::hud::frame_for(w, h, style);
     const float size = frame.px(style.caption_size);
     const float cell = size * 1.3f;
-    const float right = static_cast<float>(w) - frame.safe.x;
-    const float hud_top = static_cast<float>(h) - p.bar_bottom_px;
-    float top = (p.info_y >= 0 ? frame.safe.y + p.info_y * cell : hud_top + p.info_y * cell) + cell;
+    float top = frame.safe.y + cell;  // the top left
     for (const DemoInfoLine& line :
          demo_info_lines(t.demo, p.info_setup, p.info_header != 0, *p.console, p.places)) {
-      const bool from_right = p.info_x < 0;
-      const float x = from_right ? right + p.info_x * cell : frame.safe.x + p.info_x * cell;
-      ge::hud::draw_shadowed(overlay, style.caption_face, size, x, top + size, line.text,
+      ge::hud::draw_shadowed(overlay, style.caption_face, size, frame.safe.x, top + size, line.text,
                              line.header ? style.bad : style.ink, style.shadow,
-                             frame.px(style.shadow_drop) * 0.5f,
-                             from_right ? gu::Align::right : gu::Align::left, 1);
+                             frame.px(style.shadow_drop) * 0.5f, gu::Align::left, 1);
       top += cell;
     }
   }
@@ -616,11 +606,8 @@ void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo&
     const ge::hud::Frame frame = ge::hud::frame_for(w, h, style);
     const float size = frame.px(style.caption_size) * 0.8f;
     const float cell = size * 1.3f;
-    const float right = static_cast<float>(w) - frame.safe.x;
-    const float hud_top = static_cast<float>(h) - p.bar_bottom_px;
-    float top = p.status_y >= 0 ? frame.safe.y + p.status_y * cell : hud_top + p.status_y * cell;
-    const bool from_right = p.status_x < 0;
-    const float x = from_right ? right + p.status_x * cell : frame.safe.x + p.status_x * cell;
+    float top = frame.safe.y;  // the top left
+    const float x = frame.safe.x;
     for (const DemoStatusLine& line : p.watched != nullptr ? p.watched->lines(t.demo, *p.console)
                                                            : std::vector<DemoStatusLine>{}) {
       ge::hud::draw_shadowed(overlay, style.caption_face, size, x, top + size, line.text,

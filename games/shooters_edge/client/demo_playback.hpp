@@ -115,7 +115,6 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   // The demo clock (`demo_clock`): 0 none, 1 the time since the demo began, 2 the recording's
   // own clock; at the left edge two lines above the HUD's top, a cell a line's height.
   int clock = 0;
-  static constexpr int clock_x = 0, clock_y = -2;
   int hold_end = 0;      // `demo_wait`: at the end, paused on the last frame rather than ended
   std::string startup;   // `demo_startup`: played once at start-up when nothing else is asked
   int third_person = 0;  // `cam_thirdperson`: the watched player seen from behind
@@ -131,9 +130,7 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   // top left, in the clock's cells.
   int info = 0, info_header = 0;
   std::string info_setup;
-  static constexpr float info_x = 0, info_y = 0;
   int status = 0;  // `demo_status`: the watched player's record (demo_record.hpp), at the top left
-  static constexpr float status_x = 0, status_y = 0;
   // Gathered as the demo plays, by the game whose recording it is (null: none keeps one yet).
   std::shared_ptr<DemoRecord> watched;
   static constexpr int bench_dumps = 1;           // each timedemo's result kept in timedemo.log
