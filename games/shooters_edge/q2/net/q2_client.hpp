@@ -37,6 +37,7 @@
 #include "forward/forward.hpp"
 #include "net/transport.hpp"
 #include "net/tunnel.hpp"
+#include "shooter/map_repo.hpp"
 #include "shooters_edge/classic/content/downloads.hpp"
 #include "shooters_edge/classic/content/web_downloads.hpp"
 #include "shooters_edge/classic/protocol/stuff_filter.hpp"
@@ -163,6 +164,10 @@ struct Q2ClientConfig {
   // over HTTP first, in place of the map and each of its files. A pack that does not come or does
   // not read: the files one by one, as from any server.
   bool ask_map_pack = false;
+  // `fetch_map_repo` (cl_map_repo): a map the game lacks whose server names its map repositories
+  // (the stuffed `maprepo <told>`, sent with the map pack's bit) is asked of them before the
+  // server, and kept as the one file they give (genres/shooter/map_repo.hpp).
+  bool fetch_map_repo = false;
   // `cl_nodelta`: no frame is ever acknowledged, so the server sends each one whole (more bytes,
   // nothing lost to a dropped packet's delta); a server that forbids it (`sv_allow_nodelta 0`)
   // may refuse.
@@ -281,6 +286,10 @@ struct Q2ClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   // The map pack the server named for this level ("": none), and the one being fetched before
   // anything else of the level.
   std::string map_pack, map_pack_fetch;
+  // The server's map repositories as it told them this level (`maprepo`; "": none), and the map
+  // being fetched from them while `begin` waits.
+  std::string map_repo;
+  ge::shooter::MapRepoFetch repo;
   // The stage the level's fetch is at (q2/net/q2_fetch.hpp: 1 the map and models, 2 what they and
   // the level name, 3 the map's textures; 0 none begun) and every path asked for this connection,
   // each asked once.

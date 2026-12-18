@@ -41,6 +41,10 @@ void run_stuffed(Q2ClientEnd& c) {
       } else if (w[0] == "cmd" && line.size() > 4) {
         q2_client_command(c, line.substr(4));
         c.signon_steps++;
+      } else if (w[0] == "maprepo") {  // the server's map repositories, named before `precache`
+        c.map_repo.clear();
+        for (size_t i = 1; c.cfg.fetch_map_repo && w.size() > 2 && i < w.size(); i++)
+          c.map_repo += (i > 1 ? " " : "") + w[i];
       } else if (w[0] == "mappack") {  // the map's pack, named before `precache` (`ask_map_pack`)
         c.map_pack = w.size() > 1 && c.cfg.ask_map_pack ? w[1] : std::string();
       } else if (w[0] == "precache") {
@@ -495,6 +499,9 @@ void tick_body(Q2ClientEnd& c, int64_t now_us) {
     }
   }
   if (wd::web_busy(c.http)) step_http(c);
+  if (c.repo.state == ge::shooter::MapRepoState::running &&
+      ge::shooter::map_repo_step(c.repo, c.now))
+    take_map_repo(c);
   // A connected server that has gone quiet: given up, so the game can say so and leave.
   if ((c.stage == ClientStage::signon || c.stage == ClientStage::active) && c.cfg.timeout > 0 &&
       c.now - c.ch.last_received > c.cfg.timeout) {

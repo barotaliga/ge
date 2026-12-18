@@ -67,6 +67,7 @@ struct Q2JoinSettings {
   bool batch = true;
   int packetdup = 1, maxpackets = 30;
   bool instantpacket = true;
+  bool map_repo = true;  // cl_map_repo: a map lacked asked of the server's map repositories first
 };
 
 struct Q2Remote {
