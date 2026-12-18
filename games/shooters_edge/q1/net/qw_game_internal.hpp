@@ -129,6 +129,8 @@ struct Game {
   // The masters it reports to (`setmaster`, `heartbeat`) and what they said for the console.
   ge::classic::protocol::Masters masters;
   std::vector<std::string> masters_said;
+  // What the map repositories' fetch told the players, for the server's own console too.
+  std::vector<std::string> repo_said;
   // A listen server's window (ServerConfig::host; slot 0 its local seat); null when dedicated.
   cl::ListenHost* host = nullptr;
   // A dedicated server with `sv_coop 1`: the campaign in coop in place of the match (every call

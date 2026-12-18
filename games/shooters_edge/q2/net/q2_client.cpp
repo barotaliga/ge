@@ -42,9 +42,10 @@ void run_stuffed(Q2ClientEnd& c) {
         q2_client_command(c, line.substr(4));
         c.signon_steps++;
       } else if (w[0] == "maprepo") {  // the server's map repositories, named before `precache`
-        c.map_repo.clear();
-        for (size_t i = 1; c.cfg.fetch_map_repo && w.size() > 2 && i < w.size(); i++)
-          c.map_repo += (i > 1 ? " " : "") + w[i];
+        c.map_repo_named.clear();
+        for (size_t i = 1; w.size() > 2 && i < w.size(); i++)
+          c.map_repo_named += (i > 1 ? " " : "") + w[i];
+        c.map_repo = c.cfg.fetch_map_repo ? c.map_repo_named : std::string();
       } else if (w[0] == "mappack") {  // the map's pack, named before `precache` (`ask_map_pack`)
         c.map_pack = w.size() > 1 && c.cfg.ask_map_pack ? w[1] : std::string();
       } else if (w[0] == "precache") {

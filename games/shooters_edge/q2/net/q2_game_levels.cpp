@@ -649,6 +649,7 @@ void change_level(Game& g) {
     Q2NetServer* to = g.net.get();
     const auto say = [to](const std::string& line) {
       if (to == nullptr) return;
+      to->log.push_back(line);  // the server's own console too
       for (int slot = 0; slot < sh::kMaxClients; slot++) q2_net_print(*to, slot, line + "\n");
     };
     g.repo_failed.clear();

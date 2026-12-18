@@ -223,6 +223,16 @@ bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::strin
   return true;
 }
 
+// Whether the server's game folder `gamedir` is the window's own game: none named, the game's own
+// or its base folder, or a folder the install does not hold (our own server names `edge` when it
+// runs no mod): then what it sends is kept in, and read from, the game the window plays, so the
+// level finds it. Only a mod the player has is a folder of its own.
+static bool own_game_dir(const std::string& basedir, const std::string& gamedir,
+                         const std::string& game, std::string_view base) {
+  if (gamedir.empty() || gamedir == game || gamedir == base) return true;
+  return basedir.empty() || ge::classic::content::on_disk_any_case(basedir, gamedir).empty();
+}
+
 void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
                        const std::string& basedir, const std::string& game,
                        const std::string& profile, bool& locs_fetched) {
@@ -235,7 +245,7 @@ void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
           const std::string& gamedir, const std::string& path) {
         std::vector<uint8_t> store;
         const ge::classic::content::SearchPath* from = &files;
-        if (!gamedir.empty() && gamedir != game && gamedir != content().base_dir) {
+        if (!own_game_dir(basedir, gamedir, game, content().base_dir)) {
           if (other->first != gamedir) {
             std::string why;
             other->second = {};
@@ -288,7 +298,7 @@ void wire_remote_files(Remote& remote, ge::classic::content::SearchPath& files,
                          const std::vector<uint8_t>& bytes, const ge::vfs::ArchiveOrigin* origin) {
     if (path.starts_with("locs/")) locs_fetched = true;
     const std::string base(content().base_dir);
-    const bool ours = gamedir.empty() || gamedir == game || gamedir == base;
+    const bool ours = own_game_dir(basedir, gamedir, game, base);
     cc::KeptDownload kept;
     std::string why;
     const bool pack =

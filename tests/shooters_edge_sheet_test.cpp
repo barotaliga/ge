@@ -2,12 +2,19 @@
 // agreed the settings-sheet bit asks with `ge_sheet` and is sent the sheet (the map and the match's
 // limits first, the votable rules marked, the server's own settings left out); a vote that passes
 // sends it again with the new value; the window's view takes a stock match mod's listing lines
-// out of the prints while it waits for them and leaves every other line.
+// out of the prints while it waits for them and leaves every other line; with the page up, the
+// joined server's map repositories (a file server on loopback; skipped where none opens) are asked
+// for their indexes once and their maps kept for the map row, forgotten when the server is left.
 //
 // ge:summary Test: our server's settings sheet over the wire, and the window's view of a stock one
 // ge:keywords test settings-sheet ge_sheet rules_sheet_rows remote_sheet_take_print serversheet
+// ge:keywords remote_sheet_repo_step repo-maps
 // ge:skill net shooter testing
+#include <map>
+
 #include "check.hpp"
+#include "net/address.hpp"
+#include "net/file_server.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/remote.hpp"
@@ -147,4 +154,49 @@ TEST(a_joined_server_s_sheet_wins_over_the_window_s_own_game) {
   se::remote_sheet_command(r, "refresh", 1);
   CHECK(r.sheet.source == ge::classic::SheetSource::ours &&
         sheet_find(r.sheet.sheet, "own") != nullptr);
+}
+
+TEST(the_page_offers_the_server_s_map_repositories_maps) {
+  gn::FileServer web;
+  std::string error;
+  const std::string index = "# the community's maps\naerowalk  Aerowalk\nztndm3\nDM3\n";
+  const std::map<std::string, std::string> files = {{"repo/qw/maps/index.txt", index}};
+  if (!gn::file_server_open(
+          web, gn::loopback_v4(0), {},
+          [&files](const std::string& path, std::vector<uint8_t>& out) {
+            const auto f = files.find(path);
+            if (f == files.end()) return false;
+            out.assign(f->second.begin(), f->second.end());
+            return true;
+          },
+          error)) {
+    ge::test::skip("no loopback TCP socket here: " + error);
+    return;
+  }
+  const std::string told =
+      "qw http://127.0.0.1:" + std::to_string(web.listener.local.port) + "/repo";
+  se::RemoteSheet s;
+  s.map_repo_told = told;
+  double now = 0;
+  const auto step = [&](int n) {
+    for (int i = 0; i < n && s.repo_maps.empty(); i++) {
+      now += 0.01;
+      gn::file_server_step(web, now);
+      se::remote_sheet_repo_step(s, now);
+    }
+  };
+  step(50);
+  CHECK(s.repo_asked.empty() && s.repo_maps.empty());  // the page is not up: nothing asked
+  s.open = true;
+  const uint32_t before = s.sheet.revision;
+  step(3000);
+  CHECK(s.repo_asked == told);
+  CHECK_MSG((s.repo_maps == std::vector<std::string>{"aerowalk", "dm3", "ztndm3"}),
+            std::to_string(s.repo_maps.size()));
+  CHECK(s.sheet.revision != before);  // the page filled again
+  // The server left: its maps forgotten.
+  s.map_repo_told.clear();
+  se::remote_sheet_repo_step(s, now);
+  CHECK(s.repo_maps.empty() && s.repo_asked.empty());
+  gn::file_server_close(web);
 }

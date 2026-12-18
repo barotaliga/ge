@@ -342,7 +342,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   GamesPage games_;
   GameAsk game_ask_;  // SELECT GAME's pick, the window not told yet
   ServerPage server_page_;
-  uint32_t sheet_seen_ = 0;  // the sheet's revision the server pages were last filled from
+  uint32_t sheet_seen_ = 0;      // the sheet's revision the server pages were last filled from
+  size_t server_maps_seen_ = 0;  // how many repository maps they were last filled with
   void fill_server(const Host& host);
   bool in_gallery_ = false;
   bool in_servers_ = false;

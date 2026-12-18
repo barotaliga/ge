@@ -11,6 +11,23 @@
 
 namespace shooters_edge::menu {
 
+std::vector<std::string> server_page_maps(const std::vector<std::string>& own,
+                                          const std::vector<std::string>* repos) {
+  std::vector<std::string> out = own;
+  if (repos == nullptr) return out;
+  const auto lower = [](std::string t) {
+    for (char& c : t) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return t;
+  };
+  std::vector<std::string> held;
+  held.reserve(own.size());
+  for (const std::string& m : own) held.push_back(lower(m));
+  std::sort(held.begin(), held.end());
+  for (const std::string& m : *repos)
+    if (!std::binary_search(held.begin(), held.end(), lower(m))) out.push_back(m);
+  return out;
+}
+
 namespace gs = ge::server;
 using ge::ui::ItemKind;
 

@@ -8,6 +8,7 @@
 // ge:summary Test: a QuakeWorld server and client fetch a map they lack from a map repository
 // ge:keywords test sv_map_repo cl_map_repo map-repository maprepo vote-map loopback qw-server
 // ge:skill net shooter testing
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -126,6 +127,11 @@ TEST(a_server_and_its_client_fetch_a_map_they_lack_from_the_repository) {
   se::client_command(client, "vote map nowhere");
   CHECK(frames(20000, [&] { return printed(client, "The map stays"); }));
   CHECK(printed(client, "The server lacks nowhere: fetching it from a map repository."));
+  // The server's own console hears it too (the dedicated server prints these lines).
+  std::vector<std::string> console;
+  se::qw_game().console_lines(s.state, console);
+  CHECK(std::find(console.begin(), console.end(),
+                  "The server lacks nowhere: fetching it from a map repository.") != console.end());
   CHECK(gs::server_status(s).find("map=arena") != std::string::npos);
   CHECK(client.spawncount == 1);
 

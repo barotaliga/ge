@@ -287,8 +287,9 @@ struct Q2ClientEnd : JoinedEnd {  // NOLINT(clang-analyzer-optin.performance.Pad
   // anything else of the level.
   std::string map_pack, map_pack_fetch;
   // The server's map repositories as it told them this level (`maprepo`; "": none), and the map
-  // being fetched from them while `begin` waits.
-  std::string map_repo;
+  // being fetched from them while `begin` waits; `map_repo_named` the same text kept whether this
+  // end fetches from them or not (the settings page's map row offers their maps).
+  std::string map_repo, map_repo_named;
   ge::shooter::MapRepoFetch repo;
   // The stage the level's fetch is at (q2/net/q2_fetch.hpp: 1 the map and models, 2 what they and
   // the level name, 3 the map's textures; 0 none begun) and every path asked for this connection,

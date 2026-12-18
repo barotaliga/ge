@@ -3,7 +3,8 @@
 // player cannot change dimmed; a row changed at once sends its words; a row a vote decides is
 // asked about when the focus leaves it or the page is left (YES sends the vote, NO sends nothing);
 // the page asks the window for the sheet as it opens and lets it go when the player leaves; an
-// owner's row is dimmed unless the player holds the remote console's password, then sent by it.
+// owner's row is dimmed unless the player holds the remote console's password, then sent by it;
+// the map row offers the server's map repositories' maps after the player's own.
 //
 // ge:summary Test: the server settings pages, the vote question, the lines they send
 // ge:keywords test server-settings server-page vote-question serversheet asterisk
@@ -223,4 +224,17 @@ TEST(add_to_favorites_keeps_the_server_joined_and_shows_only_on_a_server) {
   Menu none = sm::build_menu();
   page.fill(none, nullptr, {}, false, true);
   CHECK(item(none, "server", "favourite") == nullptr);
+}
+
+TEST(the_map_row_offers_the_server_s_repository_maps_after_the_player_s) {
+  const std::vector<std::string> repos{"aerowalk", "dm3", "ztndm3"};
+  const std::vector<std::string> maps = sm::server_page_maps({"start", "DM3", "dm2"}, &repos);
+  CHECK((maps == std::vector<std::string>{"start", "DM3", "dm2", "aerowalk", "ztndm3"}));
+  CHECK((sm::server_page_maps({"dm2"}, nullptr) == std::vector<std::string>{"dm2"}));
+  const gs::SettingsSheet s = sheet();
+  Menu m = sm::build_menu();
+  sm::ServerPage page;
+  page.fill(m, &s, maps, false, false);
+  const Item* map = item(m, "server", "map");
+  CHECK_MSG(map != nullptr && map->choices.size() == 6, std::to_string(map->choices.size()));
 }
