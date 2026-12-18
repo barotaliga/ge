@@ -32,6 +32,10 @@ using detail::normalized;
 using detail::sub;
 
 constexpr double kPi = 3.14159265358979323846;
+// A joint is a hinge when it folds this far in some frame, and every frame that folds it more than
+// `kFoldDeg` folds it to one side.
+constexpr double kHingeReachDeg = 30;
+constexpr double kFoldDeg = 5;
 // A bone shorter than this share of the model's size is not made: its child hangs off the anchor.
 constexpr double kShortBone = 0.04;
 // A tip bone reaches this share of the way to the part's farthest vertex along it.
@@ -780,6 +784,11 @@ Rig derive_rig(const Animation& anim, const Derive& d) {
       const int32_t pf = s.bone[pb].a == j ? s.bone[pb].b : s.bone[pb].a;
       const int32_t cf = s.bone[main].b;
       double fewest_deg = 180, most_deg = 0;
+      // The fold: where the child's far end leans off the parent's line, frame by frame, in the
+      // parent's own rest (each frame's motion of the parent taken off).
+      const Vec3 line = normalized(sub(rig.joint_rest[j], rig.joint_rest[pf]));
+      std::vector<Vec3> leans;
+      double bent_most = 0;
       for (int32_t k = 0; k < kf; ++k) {
         const Vec3 jw = joint_in(j, k);
         const Vec3 u = sub(joint_in(pf, k), jw), v = sub(joint_in(cf, k), jw);
@@ -790,12 +799,34 @@ Rig derive_rig(const Animation& anim, const Derive& d) {
         const double deg = core::libm::acos(cosv) * 180 / kPi;
         fewest_deg = deg < fewest_deg ? deg : fewest_deg;
         most_deg = deg > most_deg ? deg : most_deg;
+        const Motion& mp = parts[q].motion[k];
+        const Vec3 back =
+            add(mp.from_centre, core::unrotate(mp.turn, sub(joint_in(cf, k), mp.to_centre)));
+        const Vec3 w = sub(back, rig.joint_rest[j]);
+        const Vec3 off = mad(w, line, -dot(w, line));
+        const double bent = 180 - deg;
+        if (bent >= kFoldDeg && dot(off, off) > 0) leans.push_back(normalized(off));
+        bent_most = bent > bent_most ? bent : bent_most;
       }
+      // A hinge: folded far in some frame, and every frame that folds at all folds to one side.
+      // Only off a limb's line (a knee, an elbow): a limb on a root of several spokes (a torso)
+      // hangs off one spoke, whose line it always leans off the same way, and swings at a ball
+      // joint.
+      Vec3 fold{0, 0, 0};
+      for (const Vec3& l : leans) fold = add(fold, l);
+      const bool one_side =
+          (q != root || bones_of[q].size() == 1) && bent_most >= kHingeReachDeg &&
+          dot(fold, fold) > 0 &&
+          std::all_of(leans.begin(), leans.end(), [&](const Vec3& l) { return dot(l, fold) > 0; });
       if (fewest_deg > most_deg) fewest_deg = 0, most_deg = 180;
       fewest_deg = std::max(0.0, fewest_deg - d.widen_deg);
       most_deg = std::min(180.0, most_deg + d.widen_deg);
-      s.limit[s.limits++] = {fewest_deg, most_deg, static_cast<uint8_t>(pb),
-                             static_cast<uint8_t>(main), 0};
+      LimitDef lim{fewest_deg, most_deg, static_cast<uint8_t>(pb), static_cast<uint8_t>(main), 0};
+      if (one_side) {
+        lim.hinge = 1;
+        lim.fold = normalized(fold);
+      }
+      s.limit[s.limits++] = lim;
     }
     rig.parts = np;
     for (int32_t p = 0; p < kMaxParts; ++p)
@@ -827,6 +858,13 @@ RigFit fit_rig(const Rig& rig, std::span<const Vec3> pose, const Frame& frame) {
     if (rig.joint_parts[j] == 2)
       w = mul(add(w, apply(m[rig.joint_part[j][1]], rig.joint_rest[j])), 0.5);
     f.joint[j] = w;
+  }
+  // A hinge's parent turns its front fin away from the side the child folds to, so the body's
+  // knee rule (the far end kept behind the front fin) folds it that way only.
+  for (int32_t k = 0; k < s.limits; ++k) {
+    const LimitDef& l = s.limit[k];
+    if (l.hinge == 0 || dot(l.fold, l.fold) == 0) continue;
+    f.front[l.parent] = mul(core::rotate(m[rig.part_of[l.parent]].turn, l.fold), -1);
   }
   double lo = std::numeric_limits<double>::max(), hi = -lo;
   for (size_t v = 0; v < nv; ++v) {

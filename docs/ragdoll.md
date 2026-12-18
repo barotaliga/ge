@@ -20,8 +20,12 @@ Row: [M94](goals/M94.md).
 **Why points and distances.** A body of four-point bones joined at shared points needs few angles
 and no matrices to step: joints are balls by construction (a point shared), joint limits are
 distances between far ends (exact for the bend angle, one link each), and nothing can blow up (a
-rule put right moves points, by mass). Twist is held only by tone and the hinges; a limp body twists
-little.
+rule put right moves points, by mass). Twist is held by tone and the hinges, and the head's by a
+limit of its own: a biped's or a quadruped's head turns no more than 90 degrees each way about its
+neck from its death pose (`LimitDef::twist_deg`). The turn is read from the two bones' turns since
+death (shape matching finds them each pass); past the limit the head bone is turned back whole
+about its own line and its points put back in its shape, so it stops at the limit without
+stretching.
 
 **Why small steps and shape matching (no wobble).** Distance links solved a dozen times in one
 step cannot hold a bone rigid: the body was jelly, its bones stretched up to 9% on a hard landing
@@ -93,6 +97,16 @@ A vertex-animated model has no skeleton, but its frames show which vertices move
 - **Bones and ranges.** A part runs from its joint to each child's joint, or to its tip; the
   root's bones run from its middle, held rigid to each other. Each joint's range is what the
   animations bend it through, widened 15 degrees. Mass by volume.
+- **One-way knees and elbows.** A limb's joint the animation bends at least 30 degrees, always to
+  the same side of the parent's line (each frame's child end carried back into the parent's rest
+  place by the parent's motion; bends under 5 degrees not counted), is a hinge that folds only to
+  that side (`LimitDef::fold`): a walk's knees fold back, its elbows forward. Joints on a root of
+  several limbs (hips, shoulders) stay balls. At death `fit_rig` turns the parent's front fin
+  away from the fold side (`Fit::front`), and each pass the body keeps the child's far end on the
+  fold side of the parent's line (3 degrees of slack), moving the child's end and fins across and
+  the joint back by momentum. Over a ledge's brink the derived figure's knee now bends 36 degrees
+  lying face up with the shin hanging, and stays within 7 degrees of straight face down; a
+  generic shape's hinges are unchanged.
 - **At death** `fit_rig` places each part rigidly from its first-frame vertices onto the pose it
   died in, and `bind_rig` binds each vertex to its part's bone, blended along the skin within
   `kRigSmooth` (0.22) of the height.
@@ -106,10 +120,11 @@ A vertex-animated model has no skeleton, but its frames show which vertices move
   III Arena's three-part figures keep the generic biped (their legs and torso animate apart).
 
 Measured on the lab's walking figure with a gun in the hand on its hip (three death poses), the
-skin's worst edge stretched 1.50-1.64 times against the generic biped's 1.72-1.87. Unblended, the
-derived skin stretched 5-6 times: the body still lets a limb turn about its own length and bend
-past what the animation does, so the bands of skin across the joints shear. Swing and twist limits
-per joint (anatomy for figures, the animation's reach for the rest) are the next step (M94j).
+skin's worst edge stretched 1.50-1.73 times against the generic biped's 1.72-1.87. Unblended, the
+derived skin stretched 5-6 times: the body still lets a limb turn about its own length, so the
+bands of skin across the joints shear. Full swing cones and twist ranges at every joint were
+tried (M94j) and dropped: held against the floor's contacts they fought it, the bodies bounced and
+the skins tore 2-4 times worse, so only the hinges' fold side and the head's turn are limited.
 
 ## For a game
 
@@ -168,6 +183,8 @@ skins at rest from the side and from above, edges stretched past 25% in red.
 walking figure with a gun in its hand on its hip, a breathing blob) split into parts, drawn with
 each part its colour and the derived joints and bones; the figure's death mid-stride with the
 derived rig against the generic biped (the skins at rest, the worst edge stretch over time on the
-mesh's own triangles), and a sweep of the blend along the skin over three death poses. It fails if
+mesh's own triangles), a sweep of the blend along the skin over three death poses, and the
+figure laid over a ledge's brink face up and face down (the knee's fold, the thigh's and the shin's
+drop). It fails if
 the figure does not split into its ten limbs, the blob splits, or the derived skin stretches more
 than the generic.
