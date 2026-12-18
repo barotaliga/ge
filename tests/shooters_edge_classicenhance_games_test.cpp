@@ -1,7 +1,8 @@
 // Every classic-enhance switch against every classic game (games/shooters_edge/classic/
 // enhance_games.hpp): every switch of the catalog has its row and no row names a switch the
 // catalog lacks; a row spells one known letter a game; a cell that is not "works" says why in its
-// note, under its game's name.
+// note, under its game's name; no game registers a switch it never reads (M), reads it only in
+// part (P) or was never checked (U): each is W or N.
 //
 // ge:summary Tests the table of every classic-enhance switch against every classic game
 // ge:keywords test classicenhance switches matrix every-game m107 game-reach
@@ -42,6 +43,17 @@ TEST(a_cell_is_a_known_letter_and_a_gap_says_why_under_its_game) {
       if (c != 'W') CHECK_MSG(r.note.find(game) != std::string_view::npos, why);
     }
   }
+}
+
+// A switch every game registers must work in it, or mean nothing there with the reason: a new
+// switch, or a game that stops reading one, lands as M, P or U and fails here until it is closed.
+TEST(every_game_reads_every_switch_it_registers) {
+  for (const gc::GameReach& r : gc::game_reach())
+    for (size_t k = 0; k < r.reach.size() && k < gc::kReachGameCount; ++k)
+      CHECK_MSG(r.reach[k] == 'W' || r.reach[k] == 'N',
+                std::string(r.id) + " is " + std::string(1, r.reach[k]) + " in " +
+                    std::string(gc::kReachGames[k]) +
+                    ": make the game read it (W) or say why it means nothing there (N)");
 }
 
 TEST(a_games_letter_is_read_by_its_id) {
