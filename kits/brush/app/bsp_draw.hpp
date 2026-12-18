@@ -52,7 +52,7 @@
 // ge:keywords shadow-cache shadow-slot fresh_slots fresh_cubes shadow-budget shadow-hitch
 // ge:keywords encode_bsp_shadows first_all warm-up shadow-pick shadow-pop pvs-shadows
 // ge:keywords see-through-liquids liquid_alpha wateralpha transparent-water bsp-liquids
-// ge:keywords r_drawflat r_fastsky flat-colours wall_colour floor_colour sky_colour
+// ge:keywords r_lightmap r_fastsky flat-colours wall_colour floor_colour sky_colour
 // ge:keywords world_entries world_look world_shader pipeline-a-look entry-point shader-cut
 // ge:skill brush render
 #pragma once
@@ -384,7 +384,7 @@ struct Options {
   // and in "bsp.liquids" where its map marks a face a third or two thirds opaque (draw_data.hpp's
   // DrawVertex, `lm`), at that (Quake II's see-through water); the classic mode's alone.
   bool face_alpha = false;
-  // FLAT COLOURS (r_drawflat, r_fastsky): the solid faces drawn in one colour each in place of
+  // FLAT COLOURS (r_lightmap, r_fastsky): the solid faces drawn in one colour each in place of
   // their textures, still under their light: a floor (a face whose normal points up, within 45
   // degrees of straight up) in `floor_colour`, every other face (walls and ceilings) in
   // `wall_colour`, each when its switch is on; and the sky faces in `sky_colour`, with no sky

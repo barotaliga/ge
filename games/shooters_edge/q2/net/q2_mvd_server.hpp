@@ -84,21 +84,18 @@ struct Q2MvdConfig {
   int64_t maxsize_kb = 0;  // sv_mvd_maxsize, 1000-byte kilobytes; 0 no limit
   int64_t maxtime_min = 0;
   int maxmaps = 1;
-  bool noblend = false, nogun = false;
   int suspend_min = 5, disconnect_min = 15;
   int allow_stufftext = 0;
   int iplimit = 3;
   double timeout = 90, ghost = 6, zombie = 2;  // s
   std::string demos;                           // the demos folder (empty: "demos")
-  // The dummy spectator (q2_mvd_dummy.hpp): sv_mvd_spawn_dummy (0 never, 1 when the rules know
-  // it, which ours do, 2 always), sv_mvd_begincmd, sv_mvd_scorecmd, sv_mvd_capture_flags,
-  // sv_mvd_nomsgs and sv_mvd_autorecord (the dummy made at every level and its `record` and
-  // `stop` taken).
-  int spawn_dummy = 1;
+  // The dummy spectator (q2_mvd_dummy.hpp), made whenever the rules know it (ours do; the stream
+  // keeps only its own messages): sv_mvd_begincmd, sv_mvd_scorecmd, sv_mvd_capture_flags and
+  // sv_mvd_autorecord (the dummy made at every level and its `record` and `stop` taken).
   std::string begincmd = "wait 50; putaway; wait 10; help;";
   std::string scorecmd = "putaway; wait 10; help;";
   int capture_flags = 5;
-  bool nomsgs = true, autorecord = false;
+  bool autorecord = false;
 };
 
 struct Q2MvdViewer {

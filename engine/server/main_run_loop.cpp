@@ -133,8 +133,8 @@ void ServerRun::log_check() {
       con.search_path().empty()
           ? (std::filesystem::path(c.root.empty() ? "." : c.root) / game.base_dir).string()
           : con.search_path().front().string();
-  console_log_update(g_log, c.con_logfile, folder, c.con_logfile_name, c.con_logfile_flush, said);
-  if (!gn::packet_log_update(g_netlog, c.net_log, folder, c.net_log_name, c.net_log_flush, said)) {
+  console_log_update(g_log, c.con_logfile, folder, c.con_logfile_name, 0, said);
+  if (!gn::packet_log_update(g_netlog, c.net_log, folder, c.net_log_name, 0, said)) {
     con.cvars().set("net_log", "0", console::Source::code);
     g_netlog.mode = 0;
   }
@@ -178,7 +178,7 @@ void ServerRun::loop_begin() {
   start = std::chrono::steady_clock::now();
   last_began = start;
   // The console log brought to its settings each frame (a change closes and opens it again).
-  g_log_prefix = &c.con_logfile_prefix;
+  g_log_prefix = &kConsoleLogPrefix;
   created_seen = cfg.sets;
 }
 
@@ -259,9 +259,7 @@ int ServerRun::frame() {
         std::fputs(("FATAL: " + e + "\n").c_str(), g_log.file);
       }
       edit_off();
-      const char* mark = c.console_prefix.starts_with("<?>") ? "<3>" : "";
-      say(stderr, "%s********************\n%sFATAL: %s\n%s********************\n", mark, mark,
-          e.c_str(), mark);
+      say(stderr, "********************\nFATAL: %s\n********************\n", e.c_str());
       tv_off();
       server_close(s);
       close_all();

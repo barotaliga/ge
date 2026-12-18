@@ -19,7 +19,7 @@
 //   rung of Fall Line's)                 the camera's settings (engine/camera/cvars.hpp, A)
 //   volume s_wind s_effects s_mute s_thunder
 //                                       the sound's faders, and the storm's thunder heard (A)
-//   scr_format scr_quality scr_chroma   F12's screenshots (engine/capture/screenshot.hpp, A)
+//   scr_format scr_quality              F12's screenshots (engine/capture/screenshot.hpp, A)
 //   sv_seed sv_hour                     the run's map and hour (the server's, server info)
 //   sv_weather sv_snowfall sv_snowline sv_fog sv_wind sv_wind_dir sv_cover sv_clouds_density
 //   sv_skyrate sv_clouds_height sv_clouds_thickness sv_clouds_speed sv_storm
@@ -45,7 +45,7 @@
 // ge:keywords sv_lethal sv_armyfire sv_helis sv_paras hunt army
 // ge:keywords r_sharpen r_sunrays r_flare r_vignette r_chromatic r_grain r_lensdirt r_contrast
 // ge:keywords r_saturation r_temperature r_tint r_gamma post-effects
-// ge:keywords r_motionblur r_ao r_dof r_dof_focus depth-of-field scr_format scr_quality scr_chroma
+// ge:keywords r_motionblur r_ao r_dof r_dof_focus depth-of-field scr_format scr_quality
 // ge:skill console sim
 // ge:test tests/fall_line_cvars_test.cpp
 #pragma once

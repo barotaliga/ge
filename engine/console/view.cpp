@@ -159,39 +159,14 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .values = "0: none; 1..32: up to that many (8 the default)",
           .related = "con_completion_mode"},
          &suggest_);
-  v.bind({.name = "con_bgtop",
-          .fallback = "10141c",
-          .flags = kArchive,
-          .help = "The colour of the console's panel at its top, as rrggbb.",
-          .kind = CvarKind::text,
-          .values = "TEXT: that colour (10141c the default)",
-          .related = "con_bgbottom con_bgalpha con_bgimage"},
-         &bg_top_);
-  v.bind(
-      {.name = "con_bgbottom",
-       .fallback = "10141c",
-       .flags = kArchive,
-       .help = "The colour of the console's panel at its bottom, as rrggbb.",
-       .kind = CvarKind::text,
-       .values = "TEXT: that colour, the same as con_bgtop's for a flat fill (10141c the default)"},
-      &bg_bottom_);
   v.bind({.name = "con_bgalpha",
           .fallback = "0.85",
           .flags = kArchive,
           .help = "How much of the game the console's panel hides.",
           .min = 0,
           .max = 1,
-          .values = "0..1: from none at 0 to all at 1 (0.85 the default)",
-          .related = "con_bgtop con_bgbottom con_bgimage"},
+          .values = "0..1: from none at 0 to all at 1 (0.85 the default)"},
          &bg_alpha_);
-  v.bind({.name = "con_bgimage",
-          .fallback = "",
-          .flags = kArchive,
-          .help = "A picture drawn over the console's gradient, a path in the game's files.",
-          .kind = CvarKind::text,
-          .values = "\"\": none (the default); TEXT: that picture",
-          .related = "con_bgtop con_bgbottom con_bgalpha"},
-         &bg_image_);
   v.bind({.name = "con_font",
           .fallback = "mono",
           .flags = kArchive,
@@ -210,14 +185,6 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
           .values = "0: its own size (the default); 0..4: that many times it",
           .related = "con_font"},
          &scale_);
-  v.bind({.name = "con_clock",
-          .fallback = "0",
-          .flags = kArchive,
-          .help = "Whether the console shows the time of day in its corner.",
-          .kind = CvarKind::boolean,
-          .values = "0: no clock (the default); 1: the local hours and minutes",
-          .related = "con_timeformat"},
-         &clock_on_);
   v.bind({.name = "con_history",
           .fallback = "128",
           .flags = kArchive,
@@ -353,29 +320,9 @@ bool ConsoleView::dump(std::string_view name, std::string& why) const {
   return true;
 }
 
-bool parse_rgb(std::string_view text, Rgb& out) {
-  if (!text.empty() && text[0] == '#') text.remove_prefix(1);
-  if (text.size() != 6) return false;
-  uint8_t ch[3] = {};
-  for (int i = 0; i < 6; ++i) {
-    const char x = text[static_cast<size_t>(i)];
-    int d = -1;
-    if (x >= '0' && x <= '9') d = x - '0';
-    if (x >= 'a' && x <= 'f') d = x - 'a' + 10;
-    if (x >= 'A' && x <= 'F') d = x - 'A' + 10;
-    if (d < 0) return false;
-    ch[i / 2] = static_cast<uint8_t>(ch[i / 2] * 16 + d);
-  }
-  out = {ch[0], ch[1], ch[2]};
-  return true;
-}
-
 Background ConsoleView::background() const {
   Background b;
-  parse_rgb(bg_top_, b.top);
-  parse_rgb(bg_bottom_, b.bottom);
   b.alpha = bg_alpha_;
-  b.image = bg_image_;
   return b;
 }
 

@@ -75,6 +75,8 @@ extern TermEdit* g_edit;
 extern thread_local ConsoleLog g_log;
 extern thread_local gn::PacketLog g_netlog;
 extern thread_local const std::string* g_log_prefix;
+// What the console log puts before each line: the local date and time.
+inline const std::string kConsoleLogPrefix = "[%Y-%m-%d %H:%M] ";
 extern thread_local std::string g_tag;
 // A HOSTED RUN's printed lines (hosted.hpp): while set on this thread, `say` and `terminal_print`
 // hand each whole line here (true for an error) instead of writing it to the terminal.

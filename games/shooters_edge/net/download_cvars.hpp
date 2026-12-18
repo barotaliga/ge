@@ -4,8 +4,8 @@
 // registration for every game the window joins.
 //
 // ge:summary The client's download settings: cl_http and its kin, cl_map_pack; one registration
-// ge:keywords cl_http cl_http_filelists cl_http_maxconnections cl_http_proxy cl_http_url
-// ge:keywords cl_http_insecure cl_http_maxrate cl_http_maxsize cl_http_debug cl_http_timeout
+// ge:keywords cl_http cl_http_filelists cl_http_proxy cl_http_url
+// ge:keywords cl_http_maxrate cl_http_maxsize cl_http_timeout
 // ge:keywords cl_map_pack download-settings add_download_cvars
 // ge:skill net console
 // ge:test tests/shooters_edge_map_pack_offer_test.cpp

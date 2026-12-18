@@ -7,7 +7,6 @@
 #include "shooters_edge/q2/server/q2_mvd2_live.hpp"
 
 #include <algorithm>
-#include <cstring>
 
 namespace shooters_edge::server {
 
@@ -43,11 +42,6 @@ void players(const RulesCommon& c, const Mvd2Capture& cap, Mvd2Frame& out) {
   for (int i = 0; i < sh::kMaxClients; i++) {
     Q2PlayerState p = q2_player_state(c, i, cap.moves[i]);
     if (!captured(c, cap, i, p)) continue;
-    if (cap.no_blend) std::memset(p.blend, 0, sizeof p.blend);
-    if (cap.no_gun) {
-      p.gun_index = 0;
-      p.gun_frame = 0;
-    }
     out.players[size_t(i)].in = true;
     out.players[size_t(i)].s = p;
   }

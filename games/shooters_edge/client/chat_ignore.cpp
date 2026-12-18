@@ -52,14 +52,6 @@ void add_qw_ignore(con::Console& c, QwIgnore& g, const DemoState& s) {
   con::CvarLayer shooter(c.cvars(), kLayerShooter);
   ge::shooter::add_weapon_line_cvars(c.cvars(), g.lines);
   con::add_re_triggers(c, g.triggers);
-  c.cvars().bind({.name = "tp_msgtriggers",
-                  .fallback = "1",
-                  .flags = con::kArchive,
-                  .help = "Whether your re_triggers run on the game's lines.",
-                  .kind = con::CvarKind::boolean,
-                  .values = "0: they never run; 1: they run",
-                  .related = "re_trigger"},
-                 &g.triggers.on);
   g.con = &c;
   g.chat.con = &c;
   g.levels = s.levels;
@@ -197,7 +189,7 @@ void drop_ignored(QwIgnore& g, DemoState& s, std::vector<DemoPrint>& prints, dou
       continue;
     }
     const con::ChatLine line = chat_line_of(s, p);
-    gone[i] = con::chat_ignored(g.lists, r, line, now_s) ||
+    gone[i] = con::chat_ignored(g.lists, r, line) ||
               (line.kind == con::ChatKind::team && con::chat_tag_hidden(g.lists, p.text));
   }
   for (size_t i = 0; i < prints.size() && g.con != nullptr; ++i) {
@@ -212,7 +204,7 @@ void drop_ignored(QwIgnore& g, DemoState& s, std::vector<DemoPrint>& prints, dou
     if (gone[i]) continue;
     const con::ChatLine line = chat_line_of(s, prints[i]);
     gone[i] = !chat_line_extras(g.chat, s, line, prints[i], clock);
-    if (!gone[i])  // cl_nofake, tp_soundtrigger, the queries, msg_trigger
+    if (!gone[i])  // fakes shown plain, the sound trigger, the queries, msg_trigger
       chat_line_teamplay(g.chat, s, line, prints[i], now_s, g.triggers.on,
                          shooters_edge::net::kVersionLine);
   }

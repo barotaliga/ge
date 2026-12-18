@@ -28,7 +28,7 @@ constexpr int kNetTroubleMoves = 128;  // moves unanswered before the `net` pict
 
 constexpr int kClear = 255;  // the pictures' see-through colour
 
-// gl_gamma_scale_pics: each colour of `image` raised to `gamma` (its sRGB value 0..1), as the
+// Q2Screen::gamma_pics: each colour of `image` raised to `gamma` (its sRGB value 0..1), as the
 // world's brightness grades the 3D picture; 1 leaves it.
 void gamma_picture(ge::ui::Image& image, double gamma) {
   if (gamma == 1 || gamma <= 0) return;
@@ -148,29 +148,17 @@ struct Strings {
   mutable std::string scratch;
 };
 
-// The lag graph (scr_lag_draw) at its corner of the bar's screen, or, while 128 or more moves are
-// unanswered, the pack's `net` picture there, shown 768 ms of every 1024.
+// While 128 or more moves are unanswered, the pack's `net` picture at the lower right of the bar's
+// screen, shown 768 ms of every 1024.
 bool draw_lag(ge::ui::DrawList& dl, Q2Bar& bar, float f, float alpha) {
   const Q2Screen* s = bar.screen;
   if (s == nullptr || hidden_2d(bar) || bar.lag == nullptr || f <= 0) return false;
   const int k = static_cast<int>(f);
   const int whole_w = bar.width / k, whole_h = bar.height / k;  // the smaller screen's, whole px
-  const auto w = static_cast<float>(whole_w), h = static_cast<float>(whole_h);
   constexpr auto kSide = static_cast<float>(ge::hud::kLagColumns);
-  const float x =
-      s->lag_x < 0 ? w + static_cast<float>(s->lag_x) - kSide + 1 : static_cast<float>(s->lag_x);
-  const float y =
-      s->lag_y < 0 ? h + static_cast<float>(s->lag_y) - kSide + 1 : static_cast<float>(s->lag_y);
+  const float x = static_cast<float>(whole_w) - kSide;
+  const float y = static_cast<float>(whole_h) - kSide;
   bool drew = false;
-  if (s->lag_draw > 0) {
-    ge::hud::LagGraphLook look;
-    look.min_ms = static_cast<float>(s->lag_min);
-    look.max_ms = static_cast<float>(s->lag_max);
-    look.box = s->lag_draw > 1;
-    look.alpha = alpha;
-    ge::hud::draw_lag_graph(dl, *bar.lag, {x * f, y * f, kSide * f, kSide * f}, look);
-    drew = true;
-  }
   const auto ms = static_cast<int64_t>(bar.now * 1000);
   if (bar.unanswered >= kNetTroubleMoves && (ms & 1023) < 768) {
     if (const BarPicture* img = picture(bar, "pics/net.pcx")) {
@@ -518,21 +506,8 @@ void draw_q2_crosshair(ge::ui::DrawList& dl, Q2Bar& bar, const ge::hud::Crosshai
 
 namespace {
 
-// The letters' picture scr_font names (pics/<name>, .pcx added when it has none); one that is not
-// in the packs is said once and the setting set back to conchars.
-const BarPicture* font_picture(Q2Bar& bar) {
-  const std::string name = bar.screen != nullptr ? bar.screen->font : "conchars";
-  if (name != "conchars") {
-    const std::string path =
-        "pics/" + name + (name.find('.') == std::string::npos ? ".pcx" : std::string());
-    if (const BarPicture* p = picture(bar, path)) return p;
-    if (bar.console != nullptr) {
-      bar.console->print("Couldn't load " + path + ": not found");
-      bar.console->cvars().set("scr_font", "conchars", ge::console::Source::local);
-    }
-  }
-  return picture(bar, "pics/conchars.pcx");
-}
+// The letters' picture: the pack's conchars.
+const BarPicture* font_picture(Q2Bar& bar) { return picture(bar, "pics/conchars.pcx"); }
 
 // viewsize under 100: the border round the smaller view (screen_2d.hpp's `view_rect`)
 // tiled with pics/backtile, a tile its own size in the window's pixels from the top left.
@@ -589,28 +564,23 @@ const ge::ui::Image* q2_font_image(Q2Bar& bar) {
 
 bool draw_q2_bar(ge::ui::DrawList& dl, Q2Bar& bar, int scale) {
   const auto f = static_cast<float>(scale);
-  // gl_gamma_scale_pics: the pictures read again when the brightness laid on them changes.
+  // The pictures read again when the brightness laid on them changes.
   const double gamma =
       bar.screen != nullptr && bar.screen->gamma_pics && bar.gamma != nullptr ? *bar.gamma : 1;
   if (gamma != bar.pics_gamma) {
     bar.pictures.clear();
     bar.pics_gamma = gamma;
   }
-  // gl_bilerp_pics: 0 every picture sharp, 1 the large ones smoothed (the icons and digits under
+  // 0 every picture sharp, 1 the large ones smoothed (the icons and digits under
   // 64 x 64 kept sharp), 2 all of them.
   const int bilerp = bar.screen != nullptr ? bar.screen->bilerp_pics : 0;
   const auto smooth_picture = [bilerp](const BarPicture& img) {
     return bilerp >= 2 || (bilerp == 1 && (img.width() >= 64 || img.height() >= 64));
   };
-  const float alpha =
-      bar.screen != nullptr ? static_cast<float>(std::clamp(bar.screen->alpha, 0.0, 1.0)) : 1;
+  constexpr float alpha = 1;
   bool drew = draw_tile_clear(dl, bar);
   drew = draw_lag(dl, bar, f, alpha) || drew;
   drew = draw_graph(dl, bar, f, alpha) || drew;
-  // gl_fontshadow: each letter drawn first in black that many units down and right; and
-  // gl_bilerp_chars: the letters smoothed.
-  const int shadow = bar.screen != nullptr ? bar.screen->font_shadow : 0;
-  const bool smooth_chars = bar.screen != nullptr && bar.screen->bilerp_chars;
   const auto box = [&](const BarPicture* img, float x, float y, float w, float h, ge::ui::Rect uv,
                        const uint8_t rgba[4], bool smooth = false) {
     ge::ui::Box b;
@@ -661,12 +631,7 @@ bool draw_q2_bar(ge::ui::DrawList& dl, Q2Bar& bar, int scale) {
       if (op.y <= -8) continue;
       const ge::ui::Rect uv{static_cast<float>(code & 15) * cell,
                             static_cast<float>(code >> 4) * cell, cell, cell};
-      if (shadow > 0) {
-        static constexpr uint8_t kBlack[4] = {0, 0, 0, 255};
-        box(glyphs, x + static_cast<float>(shadow), static_cast<float>(op.y + shadow), 8, 8, uv,
-            kBlack, smooth_chars);
-      }
-      box(glyphs, x, static_cast<float>(op.y), 8, 8, uv, op.rgba, smooth_chars);
+      box(glyphs, x, static_cast<float>(op.y), 8, 8, uv, op.rgba);
     }
   }
   return drew;

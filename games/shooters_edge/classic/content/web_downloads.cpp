@@ -446,12 +446,10 @@ void web_step(WebDownloads& h, const WebConfig& cfg, double now_s,
                                                   ? s.file.path
                                                   : gamedir_of(cfg) + "/" + s.file.path);
     if (s.file.packing < kWebPlain) url += kWebPackings[s.file.packing].suffix;
-    if (cfg.debug) h.said.push_back("[HTTP] Fetching " + url + "...");
     gn::HttpOptions o;
     o.user_agent = cfg.user_agent;
     o.referer = h.referer;
     o.proxy = cfg.proxy;
-    o.verify = !cfg.insecure;
     o.pin = h.pin;
     o.accept_encoding = kAcceptEncoding;
     if (cfg.max_size_mb > 0) o.most_bytes = static_cast<size_t>(cfg.max_size_mb) * 1000000;

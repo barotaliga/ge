@@ -178,7 +178,7 @@ struct HeldBeam {
   bool rail = false;    // Quake II's rail (fx::rail_look): fired once, then fading
   bool coil = false;    // with `rail`: the line circling it (fx::rail_coil_look)
   bool plasma = false;  // a bolt's streak (fx::plasma_look), riding it while it flies
-  // Quake II's `cl_railtrail_type` beam (fx::q2_rail_trail_look), drawn in either look: its width
+  // A rail trail beam (fx::q2_rail_trail_look, Quake III's rail), drawn in either look: its width
   // or (the spiral) its radius off the axis, m; its colour; its fade, s.
   bool q2_trail = false;
   float trail_m = 0, trail_radius_m = 0, trail_rgb[3] = {1, 0, 0}, trail_fade_s = 1;

@@ -247,15 +247,12 @@ TEST(q2_menu_has_its_own_pages_flags_keys_and_in_game_page) {
   w.con.add_command("use", "", [](ge::console::Console&, const ge::console::Args&) {});
   w.con.add_command("weapon", "", [](ge::console::Console&, const ge::console::Args&) {});
   w.con.cvars().add({.name = "dmflags", .fallback = "0"});
-  w.con.cvars().add({.name = "cl_disable_explosions", .fallback = "0"});
-  w.con.cvars().add({.name = "cl_noglow", .fallback = "0"});
   sm::GameMenu g;
   g.add_cvars(w.con);
   sm::Host host{.console = &w.con, .table = &sm::q2_menu()};
   g.set_table(sm::q2_menu());
-  for (const char* page :
-       {"gameflags", "input", "keys", "morekeys", "moreoptions", "weapons", "sound", "effects",
-        "railtrail", "screen", "crosshair", "downloads", "game"})
+  for (const char* page : {"gameflags", "input", "keys", "morekeys", "moreoptions", "weapons",
+                           "sound", "effects", "screen", "crosshair", "downloads", "game"})
     CHECK(g.main().page(page) != nullptr);
   // The game page: a skill, then a new game.
   g.show(host, "single");
@@ -282,13 +279,6 @@ TEST(q2_menu_has_its_own_pages_flags_keys_and_in_game_page) {
   g.show(host, "gameflags");
   CHECK(item(g.main(), "gameflags", "teams")->choice == 1);
   CHECK(item(g.main(), "gameflags", "exit")->on && item(g.main(), "gameflags", "friendly")->on);
-  // An inverted client toggle and a bit of a client cvar.
-  g.show(host, "effects");
-  CHECK(item(g.main(), "effects", "cl_noglow")->on);  // glowing: yes while cl_noglow is 0
-  g.main().page("effects")->find("rockets")->on = false;
-  sm::apply_event({.kind = EventKind::changed, .page = "effects", .item = "rockets"}, g.main(),
-                  host);
-  CHECK(w.con.cvars().find("cl_disable_explosions")->value == "2");
   // A key row shows its keys and binds the next one.
   w.con.execute("bind q weapnext; bind mwheelup weapnext");
   g.show(host, "keys");

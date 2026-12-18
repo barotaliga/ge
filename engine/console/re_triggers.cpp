@@ -94,12 +94,11 @@ void list(Console& c, ReTriggers& t, std::string_view pattern) {
   c.print(std::to_string(shown) + " of " + std::to_string(t.list.size()) + " shown");
 }
 
-void fire(Console& c, ReTrigger& r, const std::smatch& m, double now_s) {
+void fire(Console& c, ReTriggers& t, ReTrigger& r, const std::smatch& m, double now_s) {
   ++r.matched;
   r.last = now_s;
   for (size_t k = 0; k < m.size() && k < static_cast<size_t>(kReMatches); ++k)
-    if (m[k].matched)
-      c.cvars().set("re_trigger_match_" + std::to_string(k), m[k].str(), Source::code);
+    if (m[k].matched) t.matches[k] = m[k].str();
   if (!r.action) return;
   if (c.aliases().count(r.name) == 0) {
     c.print("The re_trigger " + r.name + " has no alias of its name to run.");
@@ -138,15 +137,11 @@ void options(Console& c, ReTrigger& r, const Args& a) {
 }  // namespace
 
 void add_re_triggers(Console& c, ReTriggers& t) {
-  for (int k = 0; k < kReMatches; ++k) {
-    const std::string name = "re_trigger_match_" + std::to_string(k);
-    if (c.cvars().find(name) == nullptr)
-      c.cvars().add({.name = name,
-                     .flags = kReadOnly,
-                     .help = "A part of the last line a re_trigger matched (0 the whole match).",
-                     .kind = CvarKind::text,
-                     .values = "\"\": no match yet, or that part was empty; TEXT: the part"});
-  }
+  for (int k = 0; k < kReMatches; ++k)
+    c.add_macro(
+        "re_trigger_match_" + std::to_string(k),
+        [&t, k] { return t.matches[static_cast<size_t>(k)]; }, MacroKind::plain,
+        "A part of the last line a re_trigger matched (0 the whole match).");
   c.add_command("re_trigger",
                 "re_trigger [<name> [<pattern>]]: Runs the alias of that name on every line that "
                 "matches the pattern. Alone, it lists them.",
@@ -225,7 +220,7 @@ void add_re_triggers(Console& c, ReTriggers& t) {
         }
         const std::string text = a.rest(1);
         std::smatch m;
-        if (r->re && std::regex_search(text, m, *r->re)) fire(k, *r, m, t.now);
+        if (r->re && std::regex_search(text, m, *r->re)) fire(k, t, *r, m, t.now);
       });
 }
 
@@ -239,7 +234,7 @@ ReLine re_trigger_line(Console& c, ReTriggers& t, std::string_view line, int kin
     if (r.interval > 0 && now_s - r.last < r.interval) continue;
     std::smatch m;
     if (!std::regex_search(text, m, *r.re)) continue;
-    fire(c, r, m, now_s);
+    fire(c, t, r, m, now_s);
     out.remove = out.remove || r.remove;
     out.nolog = out.nolog || !r.log;
     if (r.final) break;

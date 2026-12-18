@@ -21,7 +21,6 @@ Q2GameScreen::Q2GameScreen(const ClientModule& m, const ScreenSetup& setup)
   bar.shared_2d = setup.shared_2d;
   bar.fx = setup.fx;
   bar.gamma = setup.gamma;
-  bar.console = setup.console;
   if (setup.console != nullptr)
     add_q2_bar_commands(*setup.console, bar);  // dumpstatusbar, dumplayout, aashot, aadump
   worn.bar.screen = &screen;

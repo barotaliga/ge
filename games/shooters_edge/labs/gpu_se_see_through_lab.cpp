@@ -2,7 +2,7 @@
 // Two rooms of the fixture writer (kits/brush) walled in a teleporter's texture, a wall's breadth
 // of solid between them and a doorway in one corner; a wall torch's flame and an armour (the
 // fixture model, kits/morph) in the far room, under the baseline mod as a listen server. The eye
-// stands in the near room and looks through both walls at the torch, with `r_telealpha` under 1,
+// stands in the near room and looks through both walls at the torch, with `r_wateralpha` under 1,
 // so the walls go through the world's see-through pass (brush/app/bsp_draw.hpp's "bsp.liquids"),
 // which tests the depth and writes none.
 //
@@ -10,13 +10,13 @@
 //   ("morph") and the flames ("flames"); drawn before them, they were drawn over the walls in
 //   front of them (the torch behind start's episode-four teleporter shown in its face).
 // - THE PICTURES, each look's at two opacities: the frame with the far room's things drawn and
-//   without (r_drawentities, r_drawflame), side by side, and their difference. At r_telealpha
+//   without (r_drawentities, r_drawflame), side by side, and their difference. At r_wateralpha
 //   0.99 nothing behind the two walls may show (`changed`, the pixels that moved, under
 //   kMostChanged; drawn over the walls, the flame moved hundreds); at 0.5 the torch and the armour
 //   show dimmed through both (measured, not held).
 //
 // ge:summary Lab: models and flames behind a see-through face are seen through it, never over it
-// ge:keywords lab se-see-through see-through teleporter r_telealpha bsp-liquids pass-order
+// ge:keywords lab se-see-through see-through teleporter r_wateralpha bsp-liquids pass-order
 // ge:keywords flame torch behind-face depth
 // ge:skill shooter render labs
 #include <algorithm>
@@ -226,7 +226,7 @@ void run(gl::Lab& lab) {
     v.heading = lm::atan2(dx, dz);
     v.pitch = lm::atan2(dy, std::sqrt(dx * dx + dz * dz));
     for (const Alpha& alpha : kAlphas) {
-      look.tele_alpha = alpha.cvar;
+      look.water_alpha = std::strtod(alpha.cvar, nullptr);  // the teleporter follows water
       gl::Picture with, without;
       for (const bool things : {false, true}) {
         look.draw_entities = things;
@@ -257,7 +257,7 @@ void run(gl::Lab& lab) {
         lab.fail(
             id + ": " + std::to_string(int(changed)) +
                 " pixels moved with the far room's torch and armour drawn behind two faces "
-                "at r_telealpha 0.99; at most " +
+                "at r_wateralpha 0.99; at most " +
                 std::to_string(int(kMostChanged)) + " should",
             "Look at " + id +
                 "-diff.png: what lies behind a see-through face is drawn over "
@@ -265,7 +265,7 @@ void run(gl::Lab& lab) {
       lab.shot({id + "-pair",
                 std::string(alpha.title) + ", " + look_name + " look: drawn and not",
                 std::string("From the near room through its teleporter-textured wall and the far "
-                            "room's, r_telealpha ") +
+                            "room's, r_wateralpha ") +
                     alpha.cvar +
                     ": left with the far room's torch flame and armour drawn, right without "
                     "(r_drawentities 0, r_drawflame 0).",

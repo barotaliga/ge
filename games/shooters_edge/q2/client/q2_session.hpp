@@ -2,17 +2,17 @@
 // loaded (client/cvar_layers.cpp registers them in its layer; another game keeps the session's
 // defaults): `timescale` and `fixedtime` (every game's `host_framerate` under Quake II's name and
 // unit, a scaled synonym: `fixedtime 50` is `host_framerate 0.05`; both cheats, and what
-// `fixedtime` set goes back to 0 when cheats go off), `cl_autopause`, `cl_warn_on_fps_rounding`,
+// `fixedtime` set goes back to 0 when cheats go off), `cl_autopause`,
 // the read-only state cvars, the downloads and the net channel's switches, `cl_thirdperson_range`
-// (cam_dist's spelling, Quake II's 60 behind him), `in_enable` (0: the mouse never taken),
-// `ogg_remap_tracks`.
+// (cam_dist's spelling, Quake II's 60 behind him), `in_enable` (0: the mouse never taken);
+// a mission pack's music found by the digital release's track numbers.
 //
 // THE MAP'S VERSION: a level that states its map's checksum (configstring 31) is checked against
 // the map on disk as it loads (`q2_map_version`): a server's different map drops the game, a
 // recording's only warns and plays on.
 //
 // ge:summary Quake II's session settings over the shared session, and its map's version check
-// ge:keywords q2 timescale fixedtime cl_warn_on_fps_rounding cl_thirdperson_range in_enable
+// ge:keywords q2 timescale fixedtime cl_thirdperson_range in_enable
 // ge:keywords map-version map-checksum q2_map_version add_q2_session_cvars
 // ge:skill console shooter
 // ge:test tests/shooters_edge_q2_session_test.cpp

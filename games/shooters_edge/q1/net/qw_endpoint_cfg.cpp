@@ -149,7 +149,7 @@ constexpr gs::GameRule kEndpointRules[] = {
     {"tv_streamtimeout", "The seconds a relay may send nothing before it is dropped.", nullptr,
      "5..600: that many seconds (45 the default)", true, "tv_timeout"},
     {"tv_chat", "Whether a relay's viewers' chat reaches the players.", nullptr,
-     "0: only the spectators (the default); 1: the players too", true, "tv_filterversion"},
+     "0: only the spectators (the default); 1: the players too", true},
     // The admin in the game (qw_referee.hpp): `admin <code>`, then forcestart, forcemap, kick.
     {"k_admins", "Whether a player may become the match's admin in the game with the code.",
      nullptr, "0: nobody; 1: whoever gives k_admincode (the default)"},

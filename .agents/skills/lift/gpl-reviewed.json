@@ -14,12 +14,6 @@
       "why": "names: one hex digit's value by three character ranges ('0'-'9', 'a'-'f', 'A'-'F'), -1 otherwise; the only way to write it, and its name is the thing's name"
     },
     {
-      "file": "engine/ai/human.cpp",
-      "name": "check_axis",
-      "level": "warn",
-      "why": "struct: one check call per field of our own AxisHumanness record"
-    },
-    {
       "file": "engine/assets/image.cpp",
       "name": "srgb_to_linear",
       "level": "warn",

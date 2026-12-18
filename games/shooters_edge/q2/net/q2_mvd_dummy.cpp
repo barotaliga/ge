@@ -81,7 +81,6 @@ void seat(Q2NetServer& s) {
 // Made (false when it should be and cannot be).
 bool make(Q2NetServer& s) {
   Q2Mvd& m = s.mvd;
-  if (m.cfg.spawn_dummy <= 0) return true;  // none wanted: the stream names no observer
   const int slot = free_slot(s);
   if (slot < 0) {
     say(s, "No slot for dummy MVD client");
@@ -157,7 +156,7 @@ void run_line(Q2NetServer& s, const std::string& raw) {
 void q2_mvd_dummy_before(Q2NetServer& s, bool level, sv::Mvd2Capture& cap) {
   Q2Mvd& m = s.mvd;
   cap.flags = m.cfg.capture_flags;
-  cap.no_msgs = m.cfg.nomsgs;
+  cap.no_msgs = true;  // only the spectator's own messages
   cap.dummy_stuff = m.cfg.allow_stufftext > 0;
   if (level && m.cfg.autorecord && m.cfg.enable > 0) {  // the game may record through it
     m.cfg.suspend_min = 0;

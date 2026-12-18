@@ -41,8 +41,8 @@ struct QwIgnore {
   ge::console::ChatIgnore lists;
   ge::shooter::WeaponLines lines;
   int levels = -1;  // the level the lists are for
-  // The player's regex triggers on the lines kept (console/re_triggers.hpp), `tp_msgtriggers`
-  // turning them off, and the console their aliases run in.
+  // The player's regex triggers on the lines kept (console/re_triggers.hpp), and the console
+  // their aliases run in.
   ge::console::ReTriggers triggers;
   ge::console::Console* con = nullptr;
   ChatExtras chat;  // each kept line's sound, filter, stamp and mark (chat_lines.hpp)
@@ -65,7 +65,7 @@ void drop_ignored(QwIgnore& g, DemoState& s, std::vector<DemoPrint>& prints, dou
 
 // A line the window's own game printed at `level` (0 low .. 3 chat), at `now_s`: through the
 // regex triggers (false: one took it away, so it is not shown), then the message triggers of its
-// level (`msg_trigger`, while `tp_msgtriggers` is on) and Quake II's (a chat line not).
+// level (`msg_trigger`) and Quake II's (a chat line not).
 bool game_line(QwIgnore& g, std::string_view text, int level, double now_s);
 // `lines` from `from` on through `game_line`, each kept one `show`n; their levels by index in
 // `levels` (2, high, past its end). Pieces of one level are joined up to each newline (a program

@@ -33,8 +33,9 @@ TEST(a_matching_line_runs_the_alias_and_fills_the_matches) {
   con::ReLine r = con::re_trigger_line(c, t, "bob was gibbed by eve\n", con::kReMedium, 1);
   c.run();
   CHECK(!r.remove && value(c, "frags") == "1");
-  CHECK(value(c, "re_trigger_match_1") == "bob" && value(c, "re_trigger_match_2") == "eve");
-  CHECK(c.cvars().set("re_trigger_match_1", "x", con::Source::local) != con::SetResult::changed);
+  CHECK(t.matches[1] == "bob" && t.matches[2] == "eve");
+  CHECK(c.expand_text("$re_trigger_match_2") == "eve");  // a macro, not a setting
+  CHECK(c.cvars().find("re_trigger_match_1") == nullptr);
   // Not a kind its mask holds: the echo's.
   con::re_trigger_line(c, t, "bob was gibbed by eve\n", con::kReEcho, 2);
   c.run();

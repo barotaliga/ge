@@ -28,17 +28,14 @@
 // `flood_mute`).
 //
 // A viewer's new name and leaving are told to the channel (`[MVD] <old> changed name to <new>`,
-// `[MVD] <name> disconnected`), as its comings are, under `tv_partfilter` and the `uf` mute; with
-// `tv_filterversion` a chat line from the recorded server has each `!version` made `!versi0n`, so
-// the viewers' scripts do not answer it.
+// `[MVD] <name> disconnected`), as its comings are, under `tv_partfilter` and the `uf` mute.
 //
 // THE RECORDER'S SPECTATOR (the stream's observer, q2_mvd_dummy.hpp) is no one to chase: a view
-// of no one follows the lowest player, else it. `tv_statshack` is a mask of stats (0 to 31) a
-// chaser sees from the spectator's (its scoreboard's numbers), before `tv_statsscore`. With
-// `tv_freezehack` (1 the default) a frozen spectator is the intermission: every viewer of the
-// channel follows it (each one's player kept), with the scoreboard up unless another screen was;
-// no `follow`, `observe`, `autofollow` or next and previous player meanwhile; when it moves again
-// (or the level changes) the scoreboard goes and each goes back to his player, or to no one.
+// of no one follows the lowest player, else it. A frozen spectator is the intermission: every
+// viewer of the channel follows it (each one's player kept), with the scoreboard up unless another
+// screen was; no `follow`, `observe`, `autofollow` or next and previous player meanwhile; when it
+// moves again (or the level changes) the scoreboard goes and each goes back to his player, or to no
+// one.
 //
 // WHAT IT DOES NOT: a viewer flies free only by following no one (a view needs a player);
 // a stream with the extended limits is refused by the reader.
@@ -74,22 +71,19 @@ struct Q2RelayConfig {
   std::string hostname = "Shooter's Edge TV";
   std::string version = "Shooter's Edge";  // the relay's version, in its hello and on the chooser
   int max_viewers = 32;
-  std::string password;               // what a viewer must bring
-  double timeout = 90;                // tv_timeout, s
-  int suspend_min = 5;                // tv_suspendtime, minutes (0: always active)
-  int wait_delay = 20;                // tv_waitdelay, s
-  int wait_percent = 50;              // tv_waitpercent
-  int buffer_size = 8;                // tv_buffersize, 32 KiB
-  std::string username = "unnamed";   // tv_username
-  std::string upstream_password;      // tv_serverpassword
-  int snaps = 10;                     // tv_snapshots, s
-  std::string admin_password;         // tv_adminpassword
-  int part_filter = 0;                // tv_partfilter
-  int stats_score = 0;                // tv_statsscore: 0 none, 1 the channel, else frags
-  bool filter_version = false;        // tv_filterversion: `!version` in chat made inert
-  uint32_t stats_hack = 0;            // tv_statshack: the stats a chaser sees from the spectator's
-  bool freeze_hack = true;            // tv_freezehack: a frozen spectator is the intermission
-  std::string default_map = "q2dm1";  // tv_waitmap
+  std::string password;                      // what a viewer must bring
+  double timeout = 90;                       // tv_timeout, s
+  int suspend_min = 5;                       // tv_suspendtime, minutes (0: always active)
+  int wait_delay = 20;                       // tv_waitdelay, s
+  int wait_percent = 50;                     // tv_waitpercent
+  int buffer_size = 8;                       // tv_buffersize, 32 KiB
+  std::string username = "unnamed";          // tv_username
+  std::string upstream_password;             // tv_serverpassword
+  int snaps = 10;                            // tv_snapshots, s
+  std::string admin_password;                // tv_adminpassword
+  int part_filter = 0;                       // tv_partfilter
+  int stats_score = 0;                       // tv_statsscore: 0 none, 1 the channel, else frags
+  std::string default_map = "q2dm1";         // tv_waitmap
   std::string chase_prefix = "xv 0 yb -64";  // tv_chaseprefix
   int flood_msgs = 4;
   double flood_persecond = 4, flood_waitdelay = 10;
@@ -156,7 +150,7 @@ struct Q2Channel {
   bool have_state = false;
   std::string map;
   std::string oldscore;       // the last level's scoreboard, as a layout
-  bool intermission = false;  // the recorder's spectator is frozen (tv_freezehack)
+  bool intermission = false;  // the recorder's spectator is frozen
   int64_t frame = 0, level_frame = 0;
   // A played file.
   std::vector<std::string> files;

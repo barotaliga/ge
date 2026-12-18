@@ -85,7 +85,6 @@ constexpr std::array kMtflLocks{
     RuleLock{.name = "cr_enabled", .value = "0"},
     RuleLock{.name = "cl_speedjump", .value = "0"},
     RuleLock{.name = "r_teleports_view", .value = "0"},
-    RuleLock{.name = "r_drawflat", .value = "0"},
     RuleLock{.name = "gl_detpacklights", .value = "0"},
     RuleLock{.name = "gl_textureless", .value = "0"},
     RuleLock{.name = "r_fullbrightskins", .value = "0"},

@@ -7,7 +7,6 @@
 // ge:summary Test: Quake II's model effects by age and kind, cables, splash and laser sparks
 // ge:keywords test q2 temp-entity model-effect explosion-model explosion-skins smoke flash
 // ge:keywords blaster-flare cable segment chain chain_share splash laser-sparks grapple
-// ge:keywords cl_smooth_explosions
 // ge:skill shooter render testing
 #include "shooters_edge/q2/client/q2_demo_dm2.hpp"
 #include "shooters_edge/q2/client/q2_model_fx.hpp"
@@ -30,10 +29,10 @@ namespace {
 
 bool near(double a, double b) { return std::fabs(a - b) < 1e-5; }
 
-cl::Q2ModelFx one(int code, uint32_t pick = 0, const ge::classic::Q2FxSwitches& q = {}) {
+cl::Q2ModelFx one(int code, uint32_t pick = 0) {
   cl::Q2ModelFx m[2];
   const float at[3] = {0, 0, 0}, up[3] = {0, 0, 1};
-  CHECK(cl::q2_model_fx_of(code, pick, at, up, 10, q, m) >= 1);
+  CHECK(cl::q2_model_fx_of(code, pick, at, up, 10, m) >= 1);
   return m[0];
 }
 
@@ -74,18 +73,11 @@ TEST(a_rockets_ball_runs_its_frames_skins_and_light_down_over_1_4_s) {
   CHECK(cl::q2_model_fx_pose(g, 11.65, false).alpha == 0);  // stepped: none left at t 16
 }
 
-TEST(the_players_say_reaches_a_rockets_and_a_grenades_never_explosion1s) {
-  ge::classic::Q2FxSwitches q;
-  q.no_explosions = ge::classic::kQ2Rocket;
-  q.light_hacks = 2;
-  const cl::Q2ModelFx rocket = one(17, 0, q);  // in water: a rocket's still
-  CHECK(!rocket.drawn && rocket.light == 200);
-  const cl::Q2ModelFx grenade = one(8, 0, q);
-  CHECK(grenade.drawn && grenade.light == 200);
-  const cl::Q2ModelFx first = one(5, 0, q);
-  CHECK(first.drawn && first.light == 350);
-  CHECK(ge::classic::q2_blast_kind(18) == ge::classic::kQ2Grenade &&
-        ge::classic::q2_blast_kind(5) == 0);
+TEST(every_explosion_is_drawn_and_lit_alike) {
+  const cl::Q2ModelFx rocket = one(17, 0);  // in water: a rocket's still
+  CHECK(rocket.drawn && rocket.light == 350);
+  const cl::Q2ModelFx grenade = one(8, 0);
+  CHECK(grenade.drawn && grenade.light == 350);
   CHECK(cl::q2_blast_code("te_explosion") == 7 && cl::q2_blast_code("te_bfg_explosion") == 20);
   CHECK(cl::q2_blast_code("te_gunshot") == 0);
 }
@@ -93,7 +85,7 @@ TEST(the_players_say_reaches_a_rockets_and_a_grenades_never_explosion1s) {
 TEST(a_hit_leaves_its_smoke_and_flash_a_bolt_its_flare_turned_to_the_face) {
   cl::Q2ModelFx m[2];
   const float at[3] = {1, 2, 3}, wall[3] = {0, -1, 0};
-  CHECK(cl::q2_model_fx_of(4, 0, at, wall, 2, {}, m) == 2);
+  CHECK(cl::q2_model_fx_of(4, 0, at, wall, 2, m) == 2);
   CHECK(m[0].model == cl::Q2FxModel::smoke && m[0].cls == cl::Q2FxClass::puff);
   CHECK(!m[0].full_bright && m[0].see_through && m[0].at[1] == 2);
   CHECK(m[1].model == cl::Q2FxModel::flash && m[1].full_bright);
@@ -104,7 +96,7 @@ TEST(a_hit_leaves_its_smoke_and_flash_a_bolt_its_flare_turned_to_the_face) {
   CHECK(flash.alive && flash.alpha == 1 && flash.frame_from == 0 && flash.frame == 1);
   CHECK(!cl::q2_model_fx_pose(m[1], 2.1, true).alive);
   // The blaster's flare: pitched by the normal's z, yawed by its plan: a -y wall faces 270.
-  CHECK(cl::q2_model_fx_of(2, 0, at, wall, 2, {}, m) == 1);
+  CHECK(cl::q2_model_fx_of(2, 0, at, wall, 2, m) == 1);
   CHECK(m[0].model == cl::Q2FxModel::flare && near(m[0].angles[0], 90));
   CHECK(near(m[0].angles[1], 270) && m[0].light == 150 && m[0].rgb[2] == 0);
   CHECK(near(cl::q2_model_fx_pose(m[0], 2.1, true).light, 100));
@@ -112,7 +104,7 @@ TEST(a_hit_leaves_its_smoke_and_flash_a_bolt_its_flare_turned_to_the_face) {
   const cl::Q2ModelFx b = one(20);
   const cl::Q2FxPose bp = cl::q2_model_fx_pose(b, 10.25, true);
   CHECK(b.model == cl::Q2FxModel::bfg && bp.frame == 2 && bp.frame_from == 2 && b.rgb[1] == 1);
-  CHECK(cl::q2_model_fx_of(10, 0, at, wall, 2, {}, m) == 0);
+  CHECK(cl::q2_model_fx_of(10, 0, at, wall, 2, m) == 0);
 }
 
 TEST(a_chain_is_a_link_every_30_units_fitted_or_loose) {

@@ -1,8 +1,8 @@
 // The plugin's picture settings joined to the game's effects: lights by kind, the screen's tint.
 //
 // ge:summary Shooter's Edge's look: kept lights by kind and the toned screen tint
-// ge:keywords look kept_lights toned_blend
-// ge:keywords toned_tints v_damagecshift_frac r_rocketlight r_explosionlight r_powerupglow
+// ge:keywords look toned_blend
+// ge:keywords toned_tints v_damagecshift_frac r_powerupglow
 // ge:skill render shooter
 // ge:test tests/shooters_edge_effects_test.cpp
 #include "shooters_edge/app/look.hpp"
@@ -27,20 +27,6 @@ void add_picture_cvars(ge::console::Console& con, Picture& picture) {
 void add_unenhanced_picture_cvars(ge::console::Console& con, Picture& picture) {
   add_cvars(con, picture);
   picture.enhance = false;
-}
-
-std::span<const effects::Light> kept_lights(const Picture& picture,
-                                            std::span<const effects::Light> lights,
-                                            std::vector<effects::Light>& out) {
-  out.clear();
-  if (picture.rocket_light && picture.explosion_light && picture.power_glow) return lights;
-  for (const effects::Light& l : lights) {
-    const bool off = (l.group == effects::kLightRocket && !picture.rocket_light) ||
-                     (l.group == effects::kLightExplosion && !picture.explosion_light) ||
-                     (l.group == effects::kLightPower && !picture.power_glow);
-    if (!off) out.push_back(l);
-  }
-  return out;
 }
 
 namespace {

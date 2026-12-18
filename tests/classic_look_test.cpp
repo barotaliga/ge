@@ -39,8 +39,6 @@ TEST(the_shared_defaults_are_the_modern_looks_tuning) {
   CHECK(look.fallback == "0" && !p.classic);
   CHECK(con::stated_default(look.values) == "0");
   CHECK(cvar(c, "r_fx_lights").fallback == "0.2");
-  CHECK(cvar(c, "r_rocketlight").fallback == "1");
-  CHECK(cvar(c, "r_drawflat_wall").fallback == "150 140 125");
   for (const con::Cvar* v : c.cvars().sorted())
     CHECK_MSG(con::words_fault(*v).empty(), v->name + ": " + con::words_fault(*v));
 }
@@ -50,7 +48,7 @@ TEST(a_game_keeps_its_own_defaults) {
   lk::Picture p;
   p.classic = true;  // a game whose picture starts classic, its effects at full strength
   p.fx_lights = 1;
-  p.rocket_light = false;
+  p.dynamic = false;
   p.base_skin = "";
   lk::add_cvars(c, p);
   const con::Cvar& look = cvar(c, "vid_classic");
@@ -59,7 +57,7 @@ TEST(a_game_keeps_its_own_defaults) {
   CHECK(look.values.find("the default") == std::string::npos);
   CHECK(con::stated_default(cvar(c, "r_fx_lights").values).empty());
   CHECK(cvar(c, "r_fx_lights").fallback == "1" && p.fx_lights == 1);
-  CHECK(cvar(c, "r_rocketlight").fallback == "0" && !p.rocket_light);
+  CHECK(cvar(c, "r_dynamic").fallback == "0" && !p.dynamic);
   CHECK(cvar(c, "baseskin").values.find("the default") == std::string::npos);
   for (const con::Cvar* v : c.cvars().sorted())
     CHECK_MSG(con::words_fault(*v).empty(), v->name + ": " + con::words_fault(*v));
@@ -160,26 +158,17 @@ TEST(r_scale_draws_at_whole_ratios_only) {
   }
 }
 
-TEST(quake_iis_picture_switches_reach_the_world_and_another_games_change_nothing) {
+TEST(quake_iis_picture_reaches_the_world_and_another_games_change_nothing) {
   // Another game's defaults: the sky drawn and smoothed, the textures as painted, the renderer's
-  // own four taps, every speck its own size.
+  // own four taps, every speck its own size; r_anisotropy (every game's) the textures' taps.
   lk::Picture p;
   ge::brush::app::Options o = lk::world_options(lk::Look::modern, {}, p);
   CHECK(!o.fast_sky && !o.crisp_sky && o.saturation == 1 && !o.invert && o.anisotropy == 4);
   CHECK(ge::classic::q2_speck_scale(p.q2fx, 1000) == 1);
-  // gl_drawsky 0: a black sky; gl_bilerp_skies 0: a sharp one; gl_saturation, gl_invert and
-  // r_anisotropy (every game's) on the walls' and floors' textures, in either look.
-  p.q2fx.draw_sky = false;
-  p.q2fx.smooth_sky = false;
-  p.q2fx.saturation = 0.25;
-  p.q2fx.invert = true;
   p.anisotropy = 8;
-  for (const lk::Look look : {lk::Look::classic, lk::Look::modern}) {
-    o = lk::world_options(look, {}, p);
-    CHECK(o.fast_sky && o.sky_colour[0] == 0 && o.sky_colour[1] == 0 && o.sky_colour[2] == 0);
-    CHECK(o.crisp_sky && o.saturation == 0.25 && o.invert && o.anisotropy == 8);
-  }
-  // gl_partscale 2 (Quake II's default): as made within 20 units, 5 times at 1000; 4 twice that.
+  for (const lk::Look look : {lk::Look::classic, lk::Look::modern})
+    CHECK(lk::world_options(look, {}, p).anisotropy == 8);
+  // Quake II's specks (part_scale 2): as made within 20 units, 5 times at 1000; 4 twice that.
   p.q2fx.part_scale = 2;
   CHECK(ge::classic::q2_speck_scale(p.q2fx, 10) == 1);
   CHECK(std::abs(ge::classic::q2_speck_scale(p.q2fx, 1000) - 5) < 1e-12);
@@ -187,29 +176,22 @@ TEST(quake_iis_picture_switches_reach_the_world_and_another_games_change_nothing
   CHECK(std::abs(ge::classic::q2_speck_scale(p.q2fx, 1000) - 10) < 1e-12);
 }
 
-TEST(quake_iis_light_switches_split_the_walls_light_from_the_models) {
-  // Every other game: the walls at light_scale, the models at 1, the renderer's own falloff and
-  // stepped styles.
+TEST(quake_iis_light_counts_the_models_twice) {
+  // Every other game: the walls at light_scale, the models at 1, the renderer's own falloff.
   lk::Picture p;
-  CHECK(lk::world_light_scale(p) == 1 && lk::model_light(p, lk::Look::classic) == 1);
+  CHECK(lk::light_scale(p) == 1 && lk::model_light(p, lk::Look::classic) == 1);
   ge::brush::app::Options o = lk::world_options(lk::Look::classic, {}, p);
   CHECK(o.dlight_falloff == 0 && !o.lerp_styles && o.lightmap_saturation == 1);
-  // r_modulate 2 with gl_modulate_world 0.5: the walls as before, the models twice as bright,
-  // four times with gl_doublelight_entities; in the modern look over the world's own modulate.
+  // r_modulate 2: the models twice as bright, four times with Quake II's light counted twice; in
+  // the modern look over the world's own modulate.
   p.light_modulate = 2;
-  p.q2fx.modulate_world = 0.5;
-  CHECK(lk::world_light_scale(p) == 1 &&
-        lk::world_options(lk::Look::classic, {}, p).classic_light == 1);
   CHECK(lk::model_light(p, lk::Look::classic) == 2);
   p.q2fx.double_light = true;
   CHECK(lk::model_light(p, lk::Look::classic) == 4);
-  CHECK(lk::model_light(p, lk::Look::modern) == 4);  // over a world modulate of 2 x 0.5
-  // gl_dlight_falloff 1 the soft edge, 0 the hard; gl_coloredlightmaps and cl_lerp_lightstyles.
+  CHECK(lk::model_light(p, lk::Look::modern) == 2);
+  // Quake II's soft flash edge (1), the hard (0).
   p.q2fx.dlight_falloff = 1;
-  p.q2fx.lightmap_saturation = 0.5;
-  p.q2fx.lerp_styles = true;
-  o = lk::world_options(lk::Look::modern, {}, p);
-  CHECK(o.dlight_falloff == 1 && o.lightmap_saturation == 0.5 && o.lerp_styles);
+  CHECK(lk::world_options(lk::Look::modern, {}, p).dlight_falloff == 1);
   p.q2fx.dlight_falloff = 0;
   CHECK(lk::world_options(lk::Look::classic, {}, p).dlight_falloff == 2);
 }

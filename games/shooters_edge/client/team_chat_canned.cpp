@@ -96,9 +96,8 @@ std::string teammate_words(const Pointed& p) { return "{&c0b0" + p.thing + "&cff
 
 std::string best_name(const con::Console& c, const hud::Status& s) {
   if (s.keyed.set) return keyed_word(c, s, keyed_best(s), false);
-  for (const std::string& order : {word(c, "tp_weapon_order"), std::string("78654321")})
-    for (const char ch : order)
-      if (owns(s, ch - '0')) return weapon_word(c, ch - '0');
+  for (const char ch : kWeaponOrder)
+    if (owns(s, ch - '0')) return weapon_word(c, ch - '0');
   return word(c, "tp_name_none");
 }
 
@@ -216,10 +215,9 @@ std::string canned(const con::Console& c, const TeamChat& chat, std::string_view
 // The player's short name before a canned message: a `nick` they made, else their name's first
 // three letters; the leading 0x0D draws it over the `(name): ` a teammate's client writes.
 std::string short_name(const con::Console& c) {
-  if (!word(c, "cl_fakename").empty()) return {};  // say_team puts the made-up name in front
   std::string nick = word(c, "nick");
   if (nick.empty()) nick = word(c, "name").substr(0, 3);
-  return std::string(1, '\r') + nick + word(c, "cl_fakename_suffix");
+  return std::string(1, '\r') + nick + ": ";
 }
 
 }  // namespace
