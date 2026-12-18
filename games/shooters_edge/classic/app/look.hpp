@@ -132,6 +132,9 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // shadows and r_ao by rays. r_raytrace_rays: the rays a pixel a light (1 to 8, 2 by default).
   double raytrace = 0;
   double raytrace_rays = 2;
+  // r_raytrace_half: the moving lights' traced shadows at half the screen's size, smoothed over
+  // the frames (1, the default), or traced at every pixel (0).
+  double raytrace_half = 1;
   // r_reflections_strength: how strongly shiny floors mirror the room under r_reflections, 1 the
   // whole of what the gloss and the angle give; 0.1 by default, a hint of the room (Niclas's pick,
   // 2026-11-19)

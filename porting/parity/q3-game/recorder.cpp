@@ -23,12 +23,12 @@
 #include <vector>
 
 #include "core/libm/libm.hpp"
+#include "gen3/text.hpp"
 #include "progs/qvm.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_delta.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace {
 
@@ -96,7 +96,7 @@ struct Host {
 
   Cvar& cvar(std::string_view name, std::string_view fallback = {}) {
     for (Cvar& c : cvars)
-      if (sv::q3_same_text(c.name, name)) return c;
+      if (ge::gen3::same_text(c.name, name)) return c;
     cvars.push_back({std::string(name), std::string(fallback)});
     return cvars.back();
   }
@@ -523,7 +523,7 @@ void apply(Host& h, const sv::Q3HostAction& a, std::span<const uint8_t> file) {
   using A = sv::Q3HostAction;
   const auto words = [&h](std::string_view line) {
     h.args.clear();
-    for (const std::string_view w : sv::q3_split_words(line)) h.args.emplace_back(w);
+    for (const std::string_view w : ge::gen3::split_words(line)) h.args.emplace_back(w);
   };
   switch (a.kind) {
     case A::start: {

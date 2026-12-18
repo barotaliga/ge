@@ -17,10 +17,11 @@
 
 namespace ge::brush::app {
 
-void world_triangles(const Map& map, std::vector<float>& positions,
-                     std::vector<uint32_t>& indices) {
+void world_triangles(const Map& map, std::vector<float>& positions, std::vector<uint32_t>& indices,
+                     std::vector<uint32_t>* textures) {
   positions.clear();
   indices.clear();
+  if (textures != nullptr) textures->clear();
   if (map.models.empty()) return;
   const Model& world = map.models[0];
   // Each corner once, in the order the faces first reach it.
@@ -70,6 +71,7 @@ void world_triangles(const Map& map, std::vector<float>& positions,
       const double facing = n[0] * (b[0] - a[0]) + n[1] * (b[1] - a[1]) + n[2] * (b[2] - a[2]);
       if (facing < 0) std::swap(corner[1], corner[2]);
       indices.insert(indices.end(), {corner[0], corner[1], corner[2]});
+      if (textures != nullptr) textures->push_back(f.texture);
     }
   }
 }
@@ -77,8 +79,24 @@ void world_triangles(const Map& map, std::vector<float>& positions,
 render::TracePack world_trace(const Map& map) {
   std::vector<float> positions;
   std::vector<uint32_t> indices;
-  world_triangles(map, positions, indices);
-  return render::build_trace(positions, indices);
+  std::vector<uint32_t> textures;
+  world_triangles(map, positions, indices, &textures);
+  if (indices.empty()) return render::build_trace(positions, indices);
+  // Built as render::build_trace builds it, so each triangle's texture can ride in its spare float.
+  bake::Scene scene;
+  scene.positions = std::move(positions);
+  scene.indices = std::move(indices);
+  const bake::Bvh bvh = bake::build_bvh(scene);
+  render::TracePack pack = render::pack_trace(bvh);
+  for (uint32_t i = 0; i < pack.tri_count && i < bvh.tris.size(); ++i)
+    pack.tris[size_t{i} * 12 + 3] = float(textures[bvh.tris[i]]);
+  return pack;
+}
+
+std::vector<uint32_t> world_textures(const render::TracePack& pack) {
+  std::vector<uint32_t> out(pack.tri_count);
+  for (uint32_t i = 0; i < pack.tri_count; ++i) out[i] = uint32_t(pack.tris[size_t{i} * 12 + 3]);
+  return out;
 }
 
 std::vector<render::TraceBody> caster_bodies(std::span<const CasterBox> boxes) {
@@ -161,7 +179,8 @@ bake::Bvh world_bvh(const render::TracePack& pack) {
 
 namespace {
 
-// How much of the light a wall gives back: Quake's walls are dark stone and metal.
+// How much of the light a wall gives back where its texture's colour is not known (bounce_points'
+// `albedo` empty or short).
 constexpr double kBounceAlbedo = 0.35;
 // bsp.wgsl's modern_dynamic_light: eased within kCoreM of its middle, the classic's at kMatchM.
 constexpr double kCoreM = 0.6, kMatchM = 3.0;
@@ -181,7 +200,7 @@ double falloff(double d, double reach) {
 }  // namespace
 
 int bounce_points(const bake::Bvh& world, std::span<const DynamicLight> lights, double strength,
-                  float (*rows)[4]) {
+                  float (*rows)[4], std::span<const std::array<float, 3>> albedo) {
   if (world.nodes.empty() || world.prim.empty()) return 0;
   // The two brightest over their reach (a light of its wall's, a share of the lightmap, is none).
   int pick[2] = {-1, -1};
@@ -230,16 +249,19 @@ int bounce_points(const bake::Bvh& world, std::span<const DynamicLight> lights, 
       // Toward the light: the side the ray came from.
       const double side = (nrm[0] * ray.d[0] + nrm[1] * ray.d[1] + nrm[2] * ray.d[2]) > 0 ? -1 : 1;
       for (double& c : nrm) c *= side / len;
-      // Its share: the albedo over the patch the ray stands for (4 pi t^2 / rays of the sphere,
-      // over pi for a wall that gives light back evenly).
-      const double share = kBounceAlbedo * t * t * 4.0 / each;
+      // Its share: the patch the ray stands for (4 pi t^2 / rays of the sphere, over pi for a
+      // wall that gives light back evenly); the light it gives back, the wall's own colour of it.
+      const double share = t * t * 4.0 / each;
+      double back[3] = {kBounceAlbedo, kBounceAlbedo, kBounceAlbedo};
+      if (hit.tri < albedo.size())
+        for (int i = 0; i < 3; ++i) back[i] = albedo[hit.tri][size_t(i)];
       float* p = rows[ptrdiff_t{n} * 3];
       float* q = rows[(ptrdiff_t{n} * 3) + 1];
       float* c = rows[(ptrdiff_t{n} * 3) + 2];
       for (int i = 0; i < 3; ++i) {
         p[i] = float(ray.o[i] + (ray.d[i] * t) + (nrm[i] * kOffWallM));
         q[i] = float(nrm[i]);
-        c[i] = float(l.colour[i] * f);
+        c[i] = float(l.colour[i] * f * back[i]);
       }
       p[3] = float(share), q[3] = 0, c[3] = 0;
       ++n;
@@ -251,6 +273,8 @@ int bounce_points(const bake::Bvh& world, std::span<const DynamicLight> lights, 
 void set_bsp_trace(gpu::Device& device, BspDraw& draw, const render::TracePack& pack) {
   render::create_trace_scene(device, draw.trace, pack);
   draw.ray_world = world_bvh(pack);
+  draw.ray_textures = world_textures(pack);
+  draw.ray_albedo.clear();
 }
 
 }  // namespace ge::brush::app

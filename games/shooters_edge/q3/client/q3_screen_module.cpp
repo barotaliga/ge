@@ -11,8 +11,8 @@
 #include <cstring>
 #include <utility>
 
+#include "gen3/text.hpp"
 #include "progs/qvm.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::client {
 
@@ -78,7 +78,7 @@ int32_t name_handle(Q3ScreenModule& m, Q3CgameName kind, std::string name) {
     return 0;
   }
   for (size_t i = 0; i < list.size(); ++i)
-    if (server::q3_same_text(list[i], name)) return static_cast<int32_t>(i) + 1;
+    if (ge::gen3::same_text(list[i], name)) return static_cast<int32_t>(i) + 1;
   list.push_back(std::move(name));
   return static_cast<int32_t>(list.size());
 }

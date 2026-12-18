@@ -5,15 +5,22 @@
 //
 // THE PATHS:
 // - `/v1`: the game, the hub's counts, every path below.
-// - `/v1/servers?mode=&min_players=&kind=&has_players=`: game nodes' records, by interest.
+// - `/v1/servers?mode=&min_players=&kind=&has_players=`: game nodes' records, by interest; each
+//   names its own relays (`relays`: the game's relays broadcasting its match, and `watch`, the
+//   hub's page that carries one, relays.hpp, when the hub starts relays).
 // - `/v1/servers/{address}`: one node's record; 404 when unknown.
 // - `/v1/servers/{address}/events`: server-sent events (http.hpp), the record as it changes.
 // - `/v1/streams`: every live broadcast a record names: node, stream, server, delay, viewers.
 // - `/v1/nodes?kind=`: every node the masters list, answered or not (TV nodes, forwarders too).
 // - `/v1/masters`: the masters and when their list last came.
 //
+// THE TEXT: every string is valid UTF-8 (`plain_text`): a server of a classic game sends its own
+// charset's bytes, whose high bit picks the same letter in another colour; such a byte that is not
+// part of a UTF-8 sequence is written as that letter, and one with no letter is left out.
+//
 // ge:summary The hub's JSON API: servers by interest, one server, streams, nodes, masters
 // ge:keywords hub api json v1 servers streams nodes masters filter mode interest cors cache 404
+// ge:keywords plain_text utf-8 high-bit relays-json
 // ge:skill net
 // ge:test tests/hub_api_test.cpp
 #pragma once
@@ -38,10 +45,18 @@ struct Answer {
 };
 
 // The answer to GET `target` (a path with its query). `now_us` dates the ages in it.
-Answer api_answer(const Poller& p, const HubSpec& spec, std::string_view target, int64_t now_us);
+// `relay_watch`: the hub starts its own relays (relays.hpp), so each record's relays name their
+// Watch page.
+Answer api_answer(const Poller& p, const HubSpec& spec, std::string_view target, int64_t now_us,
+                  bool relay_watch = false);
 
 // One node's record as the API writes it (the events stream sends the same).
-std::string node_json(const HubSpec& spec, const HubNode& n, int64_t now_us);
+std::string node_json(const HubSpec& spec, const HubNode& n, int64_t now_us,
+                      bool relay_watch = false);
+
+// `s` as valid UTF-8: its UTF-8 sequences kept, any other byte with the high bit set written as
+// the printable ASCII letter of its low seven bits, or left out when that is not printable.
+std::string plain_text(std::string_view s);
 
 // A query parameter's value ("" when absent), percent-decoding it.
 std::string query_param(std::string_view target, std::string_view key);

@@ -128,7 +128,7 @@ bool act_host_maps(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent
     if (const ge::ui::Item* type = page->find("gametype")) set_row("g_gametype", type->choice);
     shown.first = std::max(0, shown.picked) / 4 * 4;
   } else if (e.kind == ge::ui::EventKind::activated && e.item.starts_with("pic")) {
-    set_row("map", shown.first + server::q3_read_int(e.item.substr(3)) - 1);
+    set_row("map", shown.first + ge::gen3::read_int(e.item.substr(3)) - 1);
   } else if (e.kind == ge::ui::EventKind::activated && (e.item == "prev" || e.item == "next")) {
     shown.first += e.item == "next" ? 4 : -4;
   } else {
@@ -159,7 +159,7 @@ bool act_q3(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
       tier->choice = std::clamp(tier->choice + (e.item == "next" ? 1 : -1), 0, last);
       map->choice = 0;
     } else {
-      map->choice = std::max(0, server::q3_read_int(e.item.substr(5)) - 1);
+      map->choice = std::max(0, ge::gen3::read_int(e.item.substr(5)) - 1);
     }
     fill_levels(host, *page);
     return true;
@@ -291,7 +291,7 @@ void q3_fill_cinematics(std::string_view videos, ge::ui::Page& page) {
     ge::ui::Item* it = page.find(tier == 8 ? std::string("end") : "tier" + std::to_string(tier));
     if (it == nullptr) continue;
     const std::string key = "tier" + std::to_string(tier);
-    it->disabled = server::q3_read_int(server::q3_info_get(seen, key)) == 0;
+    it->disabled = ge::gen3::read_int(ge::gen3::info_get(seen, key)) == 0;
   }
 }
 

@@ -12,7 +12,7 @@
 //   float and int forms), by name without regard to case; the last entity's stay after the map
 //   is read.
 // - **A text value's `\n` is a line break**; any other escaped byte is dropped for a backslash.
-// - **Numbers are read by the game's own rules** (q3_text.hpp): `origin` and `angles` three out
+// - **Numbers are read by the game's own rules** (gen3/text.hpp): `origin` and `angles` three out
 //   of one text, `angle` as a yaw alone.
 //
 // ge:summary Quake III Arena's map entities read: the token rules, the keys, the class table
@@ -22,9 +22,9 @@
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include <cstdlib>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::server {
 
@@ -44,7 +44,7 @@ struct Cursor {
 // with the high bit, read as negative) separate; `//` to the line's end and `/* */` are skipped.
 // False when the text ran out before one.
 bool next_token(Cursor& c, std::string& token) {
-  using q3_text_detail::at;
+  using ge::gen3::text_detail::at;
   token.clear();
   if (c.ended) return false;
   size_t i = c.pos;
@@ -141,19 +141,19 @@ std::string_view keep_value(Q3Game& g, std::string_view value) {
 }
 
 void set_field(Q3Game& g, Q3Ent& e, std::string_view key, std::string_view value) {
-  const auto is = [&](std::string_view name) { return q3_same_text(key, name); };
+  const auto is = [&](std::string_view name) { return ge::gen3::same_text(key, name); };
   if (is("classname")) {
     e.class_name = keep_value(g, value);
   } else if (is("origin")) {
-    q3_scan_floats(value, e.s.origin);
+    ge::gen3::scan_floats(value, e.s.origin);
   } else if (is("model")) {
     e.model = keep_value(g, value);
   } else if (is("model2")) {
     e.model2 = keep_value(g, value);
   } else if (is("spawnflags")) {
-    e.spawn_flags = q3_read_int(value);
+    e.spawn_flags = ge::gen3::read_int(value);
   } else if (is("speed")) {
-    e.speed = q3_read_float(value);
+    e.speed = ge::gen3::read_float(value);
   } else if (is("target")) {
     e.target = keep_value(g, value);
   } else if (is("targetname")) {
@@ -163,20 +163,20 @@ void set_field(Q3Game& g, Q3Ent& e, std::string_view key, std::string_view value
   } else if (is("team")) {
     e.team = keep_value(g, value);
   } else if (is("wait")) {
-    e.wait = q3_read_float(value);
+    e.wait = ge::gen3::read_float(value);
   } else if (is("random")) {
-    e.random = q3_read_float(value);
+    e.random = ge::gen3::read_float(value);
   } else if (is("count")) {
-    e.count = q3_read_int(value);
+    e.count = ge::gen3::read_int(value);
   } else if (is("health")) {
-    e.health = q3_read_int(value);
+    e.health = ge::gen3::read_int(value);
   } else if (is("dmg")) {
-    e.damage = q3_read_int(value);
+    e.damage = ge::gen3::read_int(value);
   } else if (is("angles")) {
-    q3_scan_floats(value, e.s.angles);
+    ge::gen3::scan_floats(value, e.s.angles);
   } else if (is("angle")) {
     e.s.angles[0] = 0;
-    e.s.angles[1] = q3_read_float(value);
+    e.s.angles[1] = ge::gen3::read_float(value);
     e.s.angles[2] = 0;
   } else if (is("targetShaderName")) {
     e.shader_name = keep_value(g, value);
@@ -295,7 +295,7 @@ void spawn_from_vars(Q3Game& g) {
 void spawn_world(Q3Game& g) {
   std::string_view s;
   q3_spawn_text(g, "classname", "", s);
-  if (!q3_same_text(s, "worldspawn")) {
+  if (!ge::gen3::same_text(s, "worldspawn")) {
     fault(g, "its first entity is not the world's (worldspawn)");
     return;
   }
@@ -330,7 +330,7 @@ void spawn_world(Q3Game& g) {
 bool q3_spawn_text(const Q3Game& g, std::string_view key, std::string_view fallback,
                    std::string_view& out) {
   for (const auto& [k, v] : g.spawn_vars)
-    if (q3_same_text(key, k)) {
+    if (ge::gen3::same_text(key, k)) {
       out = v;
       return true;
     }
@@ -341,14 +341,14 @@ bool q3_spawn_text(const Q3Game& g, std::string_view key, std::string_view fallb
 bool q3_spawn_float(const Q3Game& g, std::string_view key, std::string_view fallback, float& out) {
   std::string_view s;
   const bool present = q3_spawn_text(g, key, fallback, s);
-  out = q3_read_float(s);
+  out = ge::gen3::read_float(s);
   return present;
 }
 
 bool q3_spawn_int(const Q3Game& g, std::string_view key, std::string_view fallback, int32_t& out) {
   std::string_view s;
   const bool present = q3_spawn_text(g, key, fallback, s);
-  out = q3_read_int(s);
+  out = ge::gen3::read_int(s);
   return present;
 }
 

@@ -55,7 +55,7 @@ bool may_cheat(const Typed& t, bool alive_only = true) {
 void give_item(const Typed& t, std::string_view pickup_name) {
   const auto items = gc::q3_items(t.g.set.team_arena);
   size_t item = 1;
-  while (item < items.size() && !q3_same_text(items[item].pickup_name, pickup_name)) ++item;
+  while (item < items.size() && !ge::gen3::same_text(items[item].pickup_name, pickup_name)) ++item;
   if (item >= items.size()) return;
   Q3Game& g = t.g;
   Q3Ent& made = q3_spawn(g);
@@ -72,7 +72,7 @@ void give_item(const Typed& t, std::string_view pickup_name) {
 void give(const Typed& t) {
   if (!may_cheat(t)) return;
   const std::string what = t.from(1);
-  const bool all = q3_same_text(what, "all");
+  const bool all = ge::gen3::same_text(what, "all");
   gc::Q3PlayerState& ps = t.c.ps;
 
   struct Stock {
@@ -91,7 +91,7 @@ void give(const Typed& t) {
       {"armor", [](Q3Ent&, gc::Q3PlayerState& p) { p.stats[gc::kQ3StatArmor] = 200; }},
   };
   for (const Stock& stock : kStocks) {
-    if (!all && !q3_same_text(what, stock.name)) continue;
+    if (!all && !ge::gen3::same_text(what, stock.name)) continue;
     stock.fill(t.e, ps);
     if (stock.name == "weapons" && t.g.set.team_arena)  // Team Arena's weapons too
       ps.stats[gc::kQ3StatWeapons] |=
@@ -110,7 +110,7 @@ void give(const Typed& t) {
                                       {"defend", gc::kQ3PersDefend},
                                       {"assist", gc::kQ3PersAssist}};
   for (const Award& award : kAwards)
-    if (q3_same_text(what, award.name)) {
+    if (ge::gen3::same_text(what, award.name)) {
       ++ps.persistant[award.counter];
       return;
     }
@@ -143,7 +143,7 @@ void level_shot(const Typed& t) {
 
 void team_task(const Typed& t) {
   if (t.words.size() != 2) return;
-  q3_info_set(t.g.user_info[t.n], "teamtask", std::to_string(q3_read_int(t.word(1))));
+  ge::gen3::info_set(t.g.user_info[t.n], "teamtask", std::to_string(ge::gen3::read_int(t.word(1))));
   q3_client_userinfo_changed(t.g, t.n);
 }
 
@@ -163,7 +163,7 @@ void set_view_place(const Typed& t) {
   if (!may_cheat(t, false)) return;
   if (t.words.size() != 5) return t.answer("usage: setviewpos x y z yaw\n");
   float number[4];
-  for (size_t i = 0; i < 4; ++i) number[i] = q3_read_float(t.word(i + 1));
+  for (size_t i = 0; i < 4; ++i) number[i] = ge::gen3::read_float(t.word(i + 1));
   q3_teleport_player(t.g, t.e, {number[0], number[1], number[2]}, {0, number[3], 0});
 }
 
@@ -286,7 +286,7 @@ void remove_filter(Q3Game& g, std::string_view text) {
 int32_t console_named(Q3Game& g, std::string_view who) {
   const auto connected = [&](int32_t n) { return g.clients[n].pers.connected != Q3Connected::no; };
   if (digit(who.empty() ? 0 : who[0])) {
-    const int32_t n = q3_read_int(who);
+    const int32_t n = ge::gen3::read_int(who);
     const bool in_range = n >= 0 && n < g.level.max_clients;
     if (in_range && connected(n)) return n;
     q3_print(g, in_range ? "Client " + std::to_string(n) + " is not connected\n"
@@ -294,7 +294,7 @@ int32_t console_named(Q3Game& g, std::string_view who) {
     return -1;
   }
   for (int32_t n = 0; n < g.level.max_clients; ++n)
-    if (connected(n) && q3_same_text(g.clients[n].pers.name, who)) return n;
+    if (connected(n) && ge::gen3::same_text(g.clients[n].pers.name, who)) return n;
   q3_print(g, "User " + std::string(who) + " is not on the server\n");
   return -1;
 }
@@ -325,8 +325,8 @@ void q3_client_typed(Q3Game& g, int32_t n, Words words) {
   if (n < 0 || n >= gc::kQ3MaxClients || !g.ents[n].is_client) return;
   const Typed t{g, n, g.ents[n], g.clients[n], words};
   const std::string_view name = t.word(0);
-  const Command* const known =
-      std::ranges::find_if(kCommands, [&](const Command& c) { return q3_same_text(c.name, name); });
+  const Command* const known = std::ranges::find_if(
+      kCommands, [&](const Command& c) { return ge::gen3::same_text(c.name, name); });
   const bool found = known != std::end(kCommands);
   // Between maps anything but talk and the scores is said aloud, command word and all.
   if (g.level.intermission_time && !(found && known->at_intermission)) return chat(t, Say::all, 0);
@@ -337,7 +337,7 @@ void q3_client_typed(Q3Game& g, int32_t n, Words words) {
 bool q3_console_typed(Q3Game& g, Words words) {
   if (g.module) return q3_mod_console(g, words);
   const std::string_view name = words.empty() ? std::string_view{} : words[0];
-  const auto is = [&](std::string_view command) { return q3_same_text(name, command); };
+  const auto is = [&](std::string_view command) { return ge::gen3::same_text(name, command); };
   const auto word = [&](size_t i) { return i < words.size() ? words[i] : std::string_view{}; };
   if (is("entitylist")) {
     list_entities(g);

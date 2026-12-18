@@ -366,3 +366,31 @@ TEST(demos_page_puts_watch_first_when_the_hub_serves_a_viewer) {
             "<a class=\"small\" href=\"test-game://demo/" + row.sha + "\">Open in the game</a>"));
   ge::test::clear_dir(dir);
 }
+
+// /v1/demos lists the relays' recordings beside the archive's, searched the same way.
+TEST(v1_demos_lists_the_relays_recordings) {
+  const fs::path dir = fs::temp_directory_path() / "ge-hub-relay-demos-api-test";
+  ge::test::clear_dir(dir);
+  Archive a;
+  std::string error;
+  CHECK(archive_open(a, (dir / "archive").string(), error));
+  const HubSpec s = spec();
+  RelayDemos r = with_list(kList);
+  Site site{&a, 0, "", "", false};
+  Poller p;
+  std::string body = hub_answer(p, s, "/v1/demos", 0, site).body;
+  CHECK(!has(body, "relay_demos"));  // no relays: the archive's answer as it was
+  site.relay_demos = &r;
+  body = hub_answer(p, s, "/v1/demos", 0, site).body;
+  CHECK(has(body, "\"total\":0"));
+  CHECK(has(body, "\"relay_total\":4") && has(body, "\"relays_read\":1"));
+  CHECK(
+      has(body, "\"watch\":\"/relay-demo?at=relay.test%3A28000&name=300_4on4_dm3_red-blue.mvd\""));
+  CHECK(has(body, "\"file\":\"http://relay.test:28000/demos/300_4on4_dm3_red-blue.mvd\""));
+  CHECK(has(body, "\"sides\":[\"red\",\"blue\"]") && has(body, "\"map\":\"dm3\""));
+  body = hub_answer(p, s, "/v1/demos/?player=ali", 0, site).body;
+  CHECK(has(body, "alice") && !has(body, "carol"));
+  body = hub_answer(p, s, "/v1/demos?page=2", 0, site).body;
+  CHECK(has(body, "\"relay_demos\":[]") && has(body, "\"relay_total\":4"));
+  ge::test::clear_dir(dir);
+}

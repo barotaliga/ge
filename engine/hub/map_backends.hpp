@@ -19,7 +19,7 @@
 //
 // ge:summary Maps the hub lacks: the game's web map sources started, asked, and the page's notice
 // ge:keywords hub map-backends map-fetch fetched missing-map map_wanted map_step map_gate
-// ge:keywords hub_map_backends fetched-folder lacking-map
+// ge:keywords hub_map_backends fetched-folder lacking-map map_fetch_lines map-fetch-log
 // ge:skill net
 // ge:test tests/hub_map_backends_test.cpp
 #pragma once
@@ -62,5 +62,14 @@ struct MapGate {
 // way; else the line for the first one the hub does not have (failed with its reason, or none).
 MapGate map_gate(const HubSpec& spec, std::string_view game,
                  const std::vector<std::string>& missing);
+
+// THE LOG: every map `map_gate` finds on its way is followed until it is in or has failed, one
+// line each for the hub's log ("fetching the map aerowalk of q1 from maps.example.org", "the map
+// aerowalk of q1 fetched: 1234 kB", "the map x of q1 could not be fetched: why"). `map_fetch_lines`
+// asks the game again for each map still on its way (at most once a second) and hands over the
+// lines made since the last call; the hub's loop prints them. One log for the process.
+std::vector<std::string> map_fetch_lines(const HubSpec& spec, int64_t now_us);
+// The log emptied (tests).
+void map_fetch_log_reset();
 
 }  // namespace ge::hub

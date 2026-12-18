@@ -1,0 +1,35 @@
+---
+name: gen3
+description: "Use for kits/gen3 in gameengine2: the third engine generation's technology that every game on it shares (worlds of shader-scripted surfaces and curved patches, the compiled-module VM, the snapshot network), as it moves out of Quake III Arena's module by row M114: text and info strings, console lines, the script tokenizer and its preprocessor, info lists, key names; later the wire, the entity space, the bot library, module hosting and the recordings. Load it before moving a part out of games/shooters_edge/q3/ or before a new game on this technology links it."
+---
+
+# The gen3 kit
+
+`kits/gen3/` (`ge_gen3`, namespace `ge::gen3`, GPL-2.0-or-later) holds what any game on the third
+engine generation needs unchanged, so the next game on it (M77) links the kit and never Quake III
+Arena's module (`games/shooters_edge/q3/`). The kit is named by its generation, never by the
+engine it plays (`docs/porting/README.md` § The next games, in order).
+
+The survey that says which part is engine and which is game, the cuts each part needs first and the
+order of the move is `docs/goals/M114.md` § Survey. A part moves only when it reads nothing of a
+game: a game's numbers, records or tables are handed in (a field table, a body record, a link
+record), never included.
+
+| File | What |
+| --- | --- |
+| `gen3/text.hpp` | Numbers read and written as the games read them, info texts (`info_get`, `info_set`, `info_remove`), names compared and cleaned, words split |
+| `gen3/lines.hpp` | A server's console line run: commands between semicolons, `vstr` chains (`run_line`) |
+| `gen3/script_reader.hpp/.cpp` | Script files read as tokens through their preprocessor (`ScriptReader`) |
+| `gen3/info_lists.hpp/.cpp` | Brace blocks of key and value (`read_info_lists`, `info_value`) |
+| `gen3/keys.hpp/.cpp` | Key numbers and their names both ways (`key_name`, `key_number`) |
+
+## Moving a part in
+
+1. Check the part's includes: nothing under `games/` (`tools/check-plugins.mjs` refuses it).
+2. `git mv` the files to `kits/gen3/<name>`, dropping the game's prefix from the file and its names
+   (`q3_read_float` is `ge::gen3::read_float`), namespace `ge::gen3`, `ge:skill gen3 ...`.
+3. Rename the uses across the tree with each call site's qualifier in mind: two parts may share a
+   name in different namespaces (the wire's `q3_info_value` over an info text is not the info
+   lists' over a block). Let the compiler find the unqualified ones.
+4. A test of the part alone is `tests/gen3_<file>_test.cpp`; Quake III Arena's digests and tests
+   must not move.

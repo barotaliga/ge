@@ -24,20 +24,21 @@ void run_rows(Q3Stage& s, std::span<const Row> rows) {
       s.join(r.client, rest.substr(0, cut),
              cut == rest.npos ? std::string_view{} : rest.substr(cut), line[1] == 'l');
     } else if (line.starts_with("+hold ")) {
-      const std::vector<std::string_view> w = q3_split_words(line);
-      s.hold_weapon[r.client] = q3_read_int(w[1]);
-      s.hold_buttons[r.client] = q3_read_int(w[2]);
-      s.hold_until[r.client] = s.frame + q3_read_int(w[3]);
+      const std::vector<std::string_view> w = ge::gen3::split_words(line);
+      s.hold_weapon[r.client] = ge::gen3::read_int(w[1]);
+      s.hold_buttons[r.client] = ge::gen3::read_int(w[2]);
+      s.hold_until[r.client] = s.frame + ge::gen3::read_int(w[3]);
     } else if (line.starts_with("+peace ")) {
-      s.peace_until = s.frame + q3_read_int(line.substr(7));
+      s.peace_until = s.frame + ge::gen3::read_int(line.substr(7));
     } else if (line.starts_with("+info ")) {
       s.retell(r.client, line.substr(6));
     } else if (line == "+leave") {
       s.leave(r.client);
     } else if (line.starts_with("+walk ")) {
-      const std::vector<std::string_view> w = q3_split_words(line);
-      s.errand[r.client] = sh::Vec3f{q3_read_float(w[1]), q3_read_float(w[2]), q3_read_float(w[3])};
-      s.errand_until[r.client] = s.frame + q3_read_int(w[4]);
+      const std::vector<std::string_view> w = ge::gen3::split_words(line);
+      s.errand[r.client] = sh::Vec3f{ge::gen3::read_float(w[1]), ge::gen3::read_float(w[2]),
+                                     ge::gen3::read_float(w[3])};
+      s.errand_until[r.client] = s.frame + ge::gen3::read_int(w[4]);
     } else if (r.client < 0) {
       s.console(line);
     } else {

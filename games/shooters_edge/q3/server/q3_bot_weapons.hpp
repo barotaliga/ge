@@ -24,9 +24,9 @@
 #include <string>
 #include <vector>
 
+#include "gen3/script_reader.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/q3/server/q3_bot_weights.hpp"
-#include "shooters_edge/q3/server/q3_script_reader.hpp"
 
 namespace shooters_edge::server {
 
@@ -59,9 +59,9 @@ struct Q3BotWeaponList {
 
 // The weapon list of `file` (numbers below `most_weapons`, at most `most_projectiles` projectiles)
 // read through `open`; false with a note when it can't be read or refuses.
-bool q3_bot_read_weapons(const Q3ScriptOpen& open, const std::string& file, Q3BotWeaponList& out,
-                         std::vector<std::string>& notes, int32_t most_weapons = 32,
-                         int32_t most_projectiles = 32);
+bool q3_bot_read_weapons(const ge::gen3::ScriptOpen& open, const std::string& file,
+                         Q3BotWeaponList& out, std::vector<std::string>& notes,
+                         int32_t most_weapons = 32, int32_t most_projectiles = 32);
 // Weapon `n` of the list, null when `n` is not a weapon number of it (0 is none).
 const Q3BotWeapon* q3_bot_weapon(const Q3BotWeaponList& list, int32_t n);
 

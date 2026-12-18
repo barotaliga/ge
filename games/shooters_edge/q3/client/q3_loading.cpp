@@ -13,9 +13,9 @@
 #include <span>
 #include <utility>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::client {
 
@@ -110,12 +110,12 @@ std::vector<Q3LoadingLine> q3_loading_lines(const Q3LoadingTold& told) {
     return std::atoi(pi::info_get(told.server_info, key).c_str());
   };
   if (!told.local) {
-    line(server::q3_clean_text(pi::info_get(told.server_info, "sv_hostname")));
+    line(ge::gen3::clean_text(pi::info_get(told.server_info, "sv_hostname")));
     if (pi::info_get(told.system_info, "sv_pure").starts_with('1')) line("Pure Server");
-    if (!told.motd.empty()) line(server::q3_clean_text(told.motd));
+    if (!told.motd.empty()) line(ge::gen3::clean_text(told.motd));
     y += kAfterServer;
   }
-  if (!told.message.empty()) line(server::q3_clean_text(told.message));
+  if (!told.message.empty()) line(ge::gen3::clean_text(told.message));
   if (pi::info_get(told.system_info, "sv_cheats").starts_with('1')) line("CHEATS ARE ENABLED");
   static constexpr const char* kTypes[] = {"Free For All",    "Tournament",       "Single Player",
                                            "Team Deathmatch", "Capture The Flag", "One Flag CTF",

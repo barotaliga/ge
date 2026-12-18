@@ -24,6 +24,7 @@
 //   every turn: relay_demos_learn(r, poller)     browsed servers' relays added (with `browsed`)
 //               relay_demos_update(r, spec, archive, now, unix_s)   lists and fetches stepped
 //   relay_demos_html(r, spec, query)             the Demos page's section
+//   relay_demos_api(r, target, answer)           the same rows in /v1/demos
 //   relay_demo_answer(r, spec, target, now, out) the `/relay-demo` page
 //
 // The HTTP is net/http_fetch, stepped each turn: the hub's loop never waits on a relay.
@@ -31,6 +32,7 @@
 // ge:summary The relays' recordings: their HTTP lists on the Demos page, one fetched when watched
 // ge:keywords hub relay-demos demo_filenames relay recordings list fetch watch demos-page
 // ge:keywords hub_demo_relays hub_demo_relays_every relay-demo relay_demo browsed-relays
+// ge:keywords relay_demos_api v1-demos relay-rows
 // ge:skill net
 // ge:test tests/hub_relay_demos_test.cpp
 #pragma once
@@ -127,6 +129,11 @@ std::vector<const RelayDemoRow*> relay_demos_find(const RelayDemos& r, const Dem
                                                   size_t most = 50);
 // The Demos page's section: the counts, the matching rows, the relays whose last list failed.
 std::string relay_demos_html(const RelayDemos& r, const HubSpec& spec, const DemoQuery& q);
+// `/v1/demos`' answer (`demos`, the archive's search) given the relays' recordings too, on its
+// first page: `relay_demos` (each row's relay, name, mode, map, sides, time, `watch` the hub's
+// page that fetches it and `file` the relay's own address of it), `relay_total` (every row the
+// relays list) and `relays_read` (relays whose list has come). Nothing for another answer.
+void relay_demos_api(const RelayDemos& r, std::string_view target, Answer& demos);
 // `/relay-demo?at=&name=`: the recording asked for (a fetch started or joined) and its page:
 // waiting, on to its demo page, or why it failed. False for any other path.
 bool relay_demo_answer(RelayDemos& r, const HubSpec& spec, std::string_view target, int64_t now_us,

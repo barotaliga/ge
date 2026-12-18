@@ -1,13 +1,13 @@
-// ge:summary Quake III Arena's key numbers and their names: the table and both directions
-// ge:keywords q3 keys key-name q3_key_name q3_key_number
-// ge:skill classic input
-// ge:test tests/classic_q3_keys_test.cpp
-#include "shooters_edge/q3/defs/q3_keys.hpp"
+// ge:summary A gen3 game's key numbers and their names: the table and both directions
+// ge:keywords q3 keys key-name key_name key_number
+// ge:skill gen3 classic input
+// ge:test tests/gen3_keys_test.cpp
+#include "gen3/keys.hpp"
 
 #include <array>
 #include <cstdio>
 
-namespace ge::classic {
+namespace ge::gen3 {
 
 namespace {
 
@@ -55,18 +55,18 @@ bool same(std::string_view a, std::string_view b) {
 
 }  // namespace
 
-std::string q3_key_name(int32_t key) {
+std::string key_name(int32_t key) {
   if (key < 0 || key > 255) return {};
   switch (key) {
-    case kQ3KeyTab:
+    case kKeyyTab:
       return "TAB";
-    case kQ3KeyEnter:
+    case kKeyyEnter:
       return "ENTER";
-    case kQ3KeyEscape:
+    case kKeyyEscape:
       return "ESCAPE";
-    case kQ3KeySpace:
+    case kKeyySpace:
       return "SPACE";
-    case kQ3KeyBackspace:
+    case kKeyyBackspace:
       return "BACKSPACE";
     case ';':
       return "SEMICOLON";
@@ -81,13 +81,13 @@ std::string q3_key_name(int32_t key) {
     return std::string(kNamed[static_cast<size_t>(key - kFirstNamed)]);
   if (key == kWheelUp) return "MWHEELUP";
   if (key >= kJoy1 && key < kAux1) return "JOY" + std::to_string(key - kJoy1 + 1);
-  if (key >= kAux1 && key < kQ3KeyCount) return "AUX" + std::to_string(key - kAux1 + 1);
+  if (key >= kAux1 && key < kKeyyCount) return "AUX" + std::to_string(key - kAux1 + 1);
   char hex[8];
   std::snprintf(hex, sizeof hex, "0x%02x", key);
   return hex;
 }
 
-int32_t q3_key_number(std::string_view name) {
+int32_t key_number(std::string_view name) {
   if (name.size() == 1) {
     const char c = name[0];
     return c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : static_cast<unsigned char>(c);
@@ -105,12 +105,12 @@ int32_t q3_key_number(std::string_view name) {
     }
     return n;
   }
-  for (int32_t key = 0; key < kQ3KeyCount; ++key)
+  for (int32_t key = 0; key < kKeyyCount; ++key)
     if (key > 32 && key < 127 && key != ';')
       continue;
-    else if (same(q3_key_name(key), name))
+    else if (same(key_name(key), name))
       return key;
   return -1;
 }
 
-}  // namespace ge::classic
+}  // namespace ge::gen3

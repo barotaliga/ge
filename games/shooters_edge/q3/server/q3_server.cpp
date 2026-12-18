@@ -7,7 +7,7 @@
 // ge:skill shooter classic
 // ge:test tests/shooters_edge_q3_server_test.cpp
 #include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/defs/q3_info_lists.hpp"
+#include "gen3/info_lists.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
 #include "shooters_edge/q3/server/q3_server_internal.hpp"
@@ -145,7 +145,7 @@ void q3_frame(void* r, const sh::Packet* packets, int count) {
 CommandResult q3_client_command(void* r, int slot, const std::string& line) {
   Q3Server& s = of(r);
   if (!playing(s, slot)) return CommandResult::bad;
-  const std::vector<std::string_view> words = q3_split_words(line);
+  const std::vector<std::string_view> words = ge::gen3::split_words(line);
   if (words.empty()) return CommandResult::bad;
   q3_client_typed(s.game, slot, words);
   after_call(s);
@@ -154,11 +154,11 @@ CommandResult q3_client_command(void* r, int slot, const std::string& line) {
 
 bool q3_console(void* r, const std::string& line) {
   Q3Server& s = of(r);
-  std::vector<std::string_view> words = q3_split_words(line);
+  std::vector<std::string_view> words = ge::gen3::split_words(line);
   if (words.empty()) return true;
   if (words[0] == "vstr" && words.size() > 1) {  // a setting's text run, command by command
     bool all = true;
-    const bool ended = q3_run_line(
+    const bool ended = ge::gen3::run_line(
         line, [&s](std::string_view name) { return setting_text(s, name); },
         [&](std::string_view one) { all = q3_console(r, std::string(one)) && all; });
     if (!ended)
@@ -179,7 +179,7 @@ bool q3_console(void* r, const std::string& line) {
   }
   if (word == "kick" && words.size() >= 2) {
     if (!kick_named(s, words[1]))
-      s.console.push_back("No player here is named " + q3_clean_text(words[1]) + ".");
+      s.console.push_back("No player here is named " + ge::gen3::clean_text(words[1]) + ".");
     return true;
   }
   if (word == "botlist") {
@@ -266,7 +266,8 @@ void q3_read_item_settings(const ge::console::Cvars& cvars, Q3Settings& set) {
   set.disabled_items.clear();
   for (const con::Cvar* held : cvars.sorted()) {
     const std::string_view name = held->name;
-    if (name.size() > kWord.size() && name.starts_with(kWord) && q3_read_int(held->value) != 0)
+    if (name.size() > kWord.size() && name.starts_with(kWord) &&
+        ge::gen3::read_int(held->value) != 0)
       set.disabled_items.emplace_back(name.substr(kWord.size()));
   }
 }
@@ -342,7 +343,7 @@ void q3_borrowed_after(Q3Server& s) {
       c.entered_at = s.time_ms * 0.001;
     }
     c.spectator = s.game.clients[slot].sess.team == gc::kQ3TeamSpectator;
-    set_pair(c, "name", std::string(q3_info_get(s.game.user_info[slot], "name")));
+    set_pair(c, "name", std::string(ge::gen3::info_get(s.game.user_info[slot], "name")));
   }
   note_turns(s);
   fill_rows(s);
@@ -409,7 +410,7 @@ void q3_seat_bot(Q3Server& s, int slot, const std::string& name, const Q3InfoPai
     const size_t cut = model.rfind('/');
     std::string skin = cut == std::string::npos ? model : model.substr(cut + 1);
     if (cut != std::string::npos) model.resize(cut);
-    if (gc::q3_small(skin) == "default") skin = model;
+    if (ge::gen3::small_text(skin) == "default") skin = model;
     if (!skin.empty()) {
       Q3Ent& te = q3_temp_entity(s.game, {}, gc::kQ3EvGlobalSound);
       te.s.event_parm = q3_sound_index(s.game, "sound/player/announce/" + skin + ".wav");

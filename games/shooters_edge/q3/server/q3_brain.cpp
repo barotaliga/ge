@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
@@ -23,7 +24,6 @@
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::server {
 
@@ -237,7 +237,7 @@ void lend(Q3Brains& br, const Q3Server& s) {
     return true;
   };
   b.command = [&br](int32_t client, const std::string& line) {
-    const std::vector<std::string_view> words = q3_split_words(line);
+    const std::vector<std::string_view> words = ge::gen3::split_words(line);
     q3_client_typed(*br.game, client, words);
   };
   b.print = [&br](const std::string& line) { br.game->printed += line; };
@@ -523,7 +523,7 @@ void read_air(Q3Brains& br, Q3Mind& m) {
 void join_team(Q3Brains& br, const Q3Mind& m) {
   const Q3Game& g = *br.game;
   if (g.set.game_type == gc::kQ3GameTournament || !br.lib.command) return;
-  std::string team = q3_info_get(g.user_info[m.client], "team");
+  std::string team = ge::gen3::info_get(g.user_info[m.client], "team");
   if (team.empty() && g.set.game_type >= gc::kQ3GameTeam)
     team = q3_pick_team(g, m.client) == gc::kQ3TeamRed ? "red" : "blue";
   if (!team.empty()) br.lib.command(m.client, "team " + team);

@@ -446,7 +446,7 @@ TEST(a_bot_chooses_the_item_it_wants_most_for_the_way_and_avoids_what_it_took) {
        "  maxs {15, 15, 15} }\n"},
       {"w.c", "weight \"item_near\" return 10;\nweight \"item_far\" return 50;\n"},
       {"bad.c", "iteminfo \"x\" { name \"X\" respawntime 2 colour 3 }"}};
-  const sv::Q3ScriptOpen open = [files](const std::string& p, std::string& t) {
+  const ge::gen3::ScriptOpen open = [files](const std::string& p, std::string& t) {
     const auto f = files.find(p);
     if (f == files.end()) return false;
     t = f->second;

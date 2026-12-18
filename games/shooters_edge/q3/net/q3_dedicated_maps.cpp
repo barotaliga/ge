@@ -216,7 +216,7 @@ std::string text_of(const Game& g, std::string_view name) {
 }
 
 // A match ended: the rotation's next map, else whatever the rules' `nextmap` line comes to (a
-// map named, a config's chain of its own settings run by `vstr`, q3_lines.hpp), else this one.
+// map named, a config's chain of its own settings run by `vstr`, gen3/lines.hpp), else this one.
 void next_map(Game& g) {
   if (!g.rotation.empty()) {
     const std::string name = g.rotation[g.rotation_at % g.rotation.size()];
@@ -230,7 +230,7 @@ void next_map(Game& g) {
     const uint64_t before = g.maps_served;
     g.closing = true;
     const std::string line = g.serve.game->set.next_map;  // a command of it may set it anew
-    const bool ended = sv::q3_run_line(
+    const bool ended = ge::gen3::run_line(
         line, [&g](std::string_view name) { return text_of(g, name); },
         [&g](std::string_view one) { run_own(g, one); });
     g.closing = false;
@@ -356,10 +356,10 @@ bool run_own(Game& g, std::string_view line) {
       g.said.push_back("dumpuser shows what a player told the server. Name the player.");
       return true;
     } else {
-      const std::string wanted = sv::q3_clean_text(rest_of(words, 1));
+      const std::string wanted = ge::gen3::clean_text(rest_of(words, 1));
       for (const Q3ServerSlot& slot : end.slots)
         if (slot.state >= Q3SlotState::connected &&
-            q3_same_word(sv::q3_clean_text(slot.name), wanted))
+            q3_same_word(ge::gen3::clean_text(slot.name), wanted))
           info = slot.info;
       if (info.empty()) {
         g.said.push_back("No player here is named " + wanted + ".");
@@ -387,12 +387,12 @@ bool run_own(Game& g, std::string_view line) {
     }
     Q3ServerEnd& end = g.serve.host.end;
     const bool all = q3_same_word(words[1], "all");
-    const std::string wanted = sv::q3_clean_text(rest_of(words, 1));
+    const std::string wanted = ge::gen3::clean_text(rest_of(words, 1));
     int dropped = 0;
     for (size_t n = 0; n < end.slots.size(); n++) {
       const Q3ServerSlot& slot = end.slots[n];
       if (slot.state < Q3SlotState::connected) continue;
-      if (!all && !q3_same_word(sv::q3_clean_text(slot.name), wanted)) continue;
+      if (!all && !q3_same_word(ge::gen3::clean_text(slot.name), wanted)) continue;
       if (host_player(slot, all, g)) {
         dropped++;
         continue;
@@ -403,8 +403,8 @@ bool run_own(Game& g, std::string_view line) {
     const bool all_bots = q3_same_word(words[1], "allbots");
     for (int n = 0; n < 64; n++) {
       if (!bot_in(g, n)) continue;
-      const std::string held = sv::q3_info_get(g.serve.game->user_info[n], "name");
-      if (!all && !all_bots && !q3_same_word(sv::q3_clean_text(held), wanted)) continue;
+      const std::string held = ge::gen3::info_get(g.serve.game->user_info[n], "name");
+      if (!all && !all_bots && !q3_same_word(ge::gen3::clean_text(held), wanted)) continue;
       drop_bot(g, n);
       dropped++;
     }
@@ -436,7 +436,7 @@ bool run_own(Game& g, std::string_view line) {
     return true;
   }
   if (q3_same_word(word, "clientkick") && words.size() > 1) {
-    const int n = int(sv::q3_read_int(words[1]));
+    const int n = int(ge::gen3::read_int(words[1]));
     Q3ServerEnd& end = g.serve.host.end;
     const bool client = n >= 0 && size_t(n) < end.slots.size() &&
                         end.slots[size_t(n)].state >= Q3SlotState::connected;

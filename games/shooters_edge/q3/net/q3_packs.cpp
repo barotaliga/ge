@@ -7,9 +7,9 @@
 #include <algorithm>
 #include <cctype>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
 #include "shooters_edge/q3/server/q3_server_message.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 #include "shooters_edge/server/md4.hpp"
 
 namespace shooters_edge::net {
@@ -211,7 +211,7 @@ std::vector<std::string> q3_packs_missing(std::string_view system_info,
   q3_words(q3_info_value(system_info, "sv_referencedPakNames"), names);
   for (size_t i = 0; i < ids.size() && i < names.size(); i++) {
     if (q3_stock_pack(names[i])) continue;
-    const uint32_t id = uint32_t(server::q3_read_int(ids[i]));
+    const uint32_t id = uint32_t(ge::gen3::read_int(ids[i]));
     const bool held =
         std::any_of(mine.begin(), mine.end(), [&](const Q3Pack& p) { return p.id == id; });
     if (!held) missing.push_back(names[i] + ".pk3");
@@ -241,7 +241,7 @@ std::string q3_pure_claim(const Q3PackList& list, int32_t feed, int32_t level_id
 
 Q3Purity q3_pure_judge(const Q3PackList& list, int32_t feed, int32_t level_id,
                        std::span<const std::string> words) {
-  if (words.size() >= 2 && server::q3_read_int(words[1]) < level_id) return Q3Purity::stale;
+  if (words.size() >= 2 && ge::gen3::read_int(words[1]) < level_id) return Q3Purity::stale;
   // cp, the level, two programs, the mark, and at least the fold.
   if (words.size() < 6 || words[4] != "@") return Q3Purity::unpure;
 
@@ -257,13 +257,13 @@ Q3Purity q3_pure_judge(const Q3PackList& list, int32_t feed, int32_t level_id,
   }
   for (size_t i = 0; i < 2; i++)
     if (!have[i] || words[2 + i] == "@" ||
-        uint32_t(server::q3_read_int(words[2 + i])) != programs[i])
+        uint32_t(ge::gen3::read_int(words[2 + i])) != programs[i])
       return Q3Purity::unpure;
 
   // Each pack it read is one of ours and named once; the last number folds them with the feed.
   std::vector<uint32_t> theirs;
   for (size_t i = 5; i + 1 < words.size(); i++)
-    theirs.push_back(uint32_t(server::q3_read_int(words[i])));
+    theirs.push_back(uint32_t(ge::gen3::read_int(words[i])));
   uint32_t fold = uint32_t(feed) ^ uint32_t(theirs.size());
   for (size_t i = 0; i < theirs.size(); i++) {
     if (std::find(ours.begin(), ours.end(), theirs[i]) == ours.end()) return Q3Purity::unpure;
@@ -272,7 +272,7 @@ Q3Purity q3_pure_judge(const Q3PackList& list, int32_t feed, int32_t level_id,
       return Q3Purity::unpure;
     fold ^= theirs[i];
   }
-  return fold == uint32_t(server::q3_read_int(words.back())) ? Q3Purity::pure : Q3Purity::unpure;
+  return fold == uint32_t(ge::gen3::read_int(words.back())) ? Q3Purity::pure : Q3Purity::unpure;
 }
 
 int32_t q3_send_blocks(size_t bytes) {

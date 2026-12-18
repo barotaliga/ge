@@ -16,13 +16,13 @@
 #include <string_view>
 #include <vector>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_aas_sample.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::server {
 
@@ -69,7 +69,7 @@ int32_t players_in_game(const Q3Game& g) {
 
 std::string shown_name(const Q3Brains& br, int32_t n) {
   if (n < 0 || n >= gc::kQ3MaxClients) return "[client out of range]";
-  return q3_clean_text(br.game->clients[n].pers.name);
+  return ge::gen3::clean_text(br.game->clients[n].pers.name);
 }
 
 std::string spoken_name(const Q3Brains& br, int32_t n) {

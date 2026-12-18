@@ -261,3 +261,28 @@ TEST(servers_page_offers_relay_watch_when_on) {
   CHECK(on.find("/relay/" + to_string(p.nodes[0].address)) != std::string::npos);
   CHECK(on.find("/relay/" + to_string(p.nodes[2].address)) == std::string::npos);
 }
+
+// Each start, refusal and stop leaves one line for the hub's log.
+TEST(starts_and_stops_are_said_for_the_log) {
+  Fake f;
+  Relays r = pool(f, 2);
+  Poller p = poller();
+  std::string error;
+  relays_want(r, p, p.nodes[0], 0, error);
+  CHECK(r.said.size() == 1);
+  CHECK(r.said[0].find("relay for sim:10:27500 started: TV node on port 27970 (pid 100)") == 0);
+  CHECK(r.said[0].find("stream 7") != std::string::npos);
+  relays_want(r, p, p.nodes[0], kS, error);  // the same run: nothing new
+  CHECK(r.said.size() == 1);
+  relays_update(r, p, 61 * kS);  // never answered: silent after 20 s
+  CHECK(r.said.size() == 2);
+  CHECK(r.said[1].find("relay for sim:10:27500 on port 27970 stopped: the relay's TV node did "
+                       "not answer") == 0);
+  f.refuse = true;
+  relays_want(r, p, p.nodes[1], 70 * kS, error);
+  CHECK(r.said.size() == 3 && r.said[2].find("did not start") != std::string::npos);
+  f.refuse = false;
+  relays_want(r, p, p.nodes[1], 80 * kS, error);
+  relays_stop_all(r, p);
+  CHECK(r.said.back().find("stopped: the hub is ending") != std::string::npos);
+}

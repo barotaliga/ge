@@ -12,10 +12,10 @@
 #include <cstring>
 #include <utility>
 
+#include "gen3/text.hpp"
 #include "progs/qvm.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::client {
 
@@ -292,7 +292,7 @@ std::array<Answer, kOwnCount> own_calls() {
   t[72] = [](Q3CgameVm& m, const int32_t* a) {
     const std::string name = text_of(m, a, 1);
     std::erase_if(m.cg->commands,
-                  [&](const std::string& c) { return server::q3_same_text(c, name); });
+                  [&](const std::string& c) { return ge::gen3::same_text(c, name); });
     return 0;
   };
   t[16] = [](Q3CgameVm& m, const int32_t* a) {

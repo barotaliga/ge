@@ -69,6 +69,8 @@ constexpr const char* kFigureAtEntry = "fs_figure_at";
 constexpr const char* kFiguresVertex = "vs_figures";
 constexpr const char* kFiguresEntry = "fs_figures";
 constexpr const char* kFigureDrawEntry = "fs_modern_figures";
+// R_raytrace's shadows at half resolution (fs_rays, BspDraw::rays), over the same triangle.
+constexpr const char* kRaysEntry = "fs_rays";
 
 }  // namespace detail::bsp_draw
 
@@ -171,6 +173,7 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       reach(kFiguresVertex);
       reach(kFiguresEntry);
       reach(kFigureDrawEntry);
+      reach(kRaysEntry);
     }
     const wgpu::ShaderModule module =
         gpu::create_shader(device, text, gpu::ShaderCut{features, entries}, set.module);
@@ -245,6 +248,10 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
       equal.depthWriteEnabled = wgpu::OptionalBool::False;
       equal.depthCompare = wgpu::CompareFunction::Equal;
       d.p_figure_draw = pipeline("bsp.draw.figures", "vs_modern", kFigureDrawEntry, colours, equal);
+      wgpu::ColorTargetState rays_target{};
+      rays_target.format = kRaysFormat;
+      d.p_rays = pipeline("bsp.rays", kFiguresVertex, kRaysEntry, {&rays_target, 1},
+                          wgpu::DepthStencilState{});
     }
     if (set.bit != kLooksSoft) continue;
     // The software look's face numbers: the same faces, a number a pixel; then the see-through
@@ -511,9 +518,10 @@ namespace detail::bsp_draw {
 void make_bsp_group(gpu::Device& device, BspDraw& d) {
   // `bounce`: binding 13's texture; `faces`: the software look's face numbers (binding 22);
   // `hidden`, `at`: the figures' own pass's (23, 24).
+  // `rays`: "bsp.rays"'s target (25), read by the faces' pass.
   const auto make = [&](std::string_view label, const wgpu::TextureView& bounce,
                         const wgpu::TextureView& faces, const wgpu::TextureView& hidden,
-                        const wgpu::TextureView& at) {
+                        const wgpu::TextureView& at, const wgpu::TextureView& rays) {
     return r::make_group(device, label, d.layout,
                          {d.uniform,
                           d.atlas.CreateView(),
@@ -539,19 +547,27 @@ void make_bsp_group(gpu::Device& device, BspDraw& d) {
                           d.soft_mips,
                           faces,
                           hidden,
-                          at});
+                          at,
+                          rays});
   };
   const wgpu::TextureView blank = d.face_ids_blank.CreateView();
   const wgpu::TextureView faces = d.face_ids_view ? d.face_ids_view : blank;
   const wgpu::TextureView hidden = d.figure_hidden_view ? d.figure_hidden_view : blank;
-  d.group = make("bsp", d.rebake_bounce.CreateView(), faces, hidden, blank);
-  d.ids_group = make("bsp.ids", d.rebake_bounce.CreateView(), blank, blank, blank);
+  const wgpu::TextureView rays = d.rays_out_view ? d.rays_out_view : blank;
+  d.group = make("bsp", d.rebake_bounce.CreateView(), faces, hidden, blank, rays);
+  d.ids_group = make("bsp.ids", d.rebake_bounce.CreateView(), blank, blank, blank, blank);
   d.figure_group = {};
   if (d.figure_at_view)
     d.figure_group =
-        make("bsp.figures", d.rebake_bounce.CreateView(), blank, blank, d.figure_at_view);
-  if (d.scene_copy_view) d.scene_group = make("bsp.scene", d.scene_copy_view, faces, hidden, blank);
-  if (d.tele_window) d.tele_group = make("bsp.tele", d.tele_window, faces, hidden, blank);
+        make("bsp.figures", d.rebake_bounce.CreateView(), blank, blank, d.figure_at_view, blank);
+  // "bsp.rays": the last frame's target where the face numbers stand (22), the points (24).
+  d.rays_group = {};
+  if (d.figure_at_view && d.rays_history_view)
+    d.rays_group = make("bsp.rays", d.rebake_bounce.CreateView(), d.rays_history_view, blank,
+                        d.figure_at_view, blank);
+  if (d.scene_copy_view)
+    d.scene_group = make("bsp.scene", d.scene_copy_view, faces, hidden, blank, rays);
+  if (d.tele_window) d.tele_group = make("bsp.tele", d.tele_window, faces, hidden, blank, rays);
 }
 
 }  // namespace detail::bsp_draw

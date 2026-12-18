@@ -23,8 +23,8 @@
 #include <string_view>
 #include <vector>
 
+#include "gen3/script_reader.hpp"
 #include "shooter/vec.hpp"
-#include "shooters_edge/q3/server/q3_script_reader.hpp"
 
 namespace shooters_edge::server {
 
@@ -50,6 +50,7 @@ struct Q3BotRecord {
 };
 
 // Reads one record from its `{` to its `}` by `fields`; false on a fault (the reader says it).
-bool q3_bot_read_record(Q3ScriptReader& r, std::span<const Q3BotField> fields, Q3BotRecord& out);
+bool q3_bot_read_record(ge::gen3::ScriptReader& r, std::span<const Q3BotField> fields,
+                        Q3BotRecord& out);
 
 }  // namespace shooters_edge::server

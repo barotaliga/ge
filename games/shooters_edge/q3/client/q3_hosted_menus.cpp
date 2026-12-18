@@ -16,13 +16,13 @@
 #include <vector>
 
 #include "console/binds.hpp"
+#include "gen3/keys.hpp"
+#include "gen3/text.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_hud_figures.hpp"
 #include "shooters_edge/q3/client/q3_menu_match.hpp"
 #include "shooters_edge/q3/client/q3_ui_host.hpp"
-#include "shooters_edge/q3/defs/q3_keys.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::client {
 
@@ -59,7 +59,7 @@ void hand_over(Menus& m) {
     for (const Q3CgameSound& s : m.frame.sounds) {
       std::string_view name = q3screen::name_of(*module, Q3CgameName::sound, s.sound);
       // Named from the game's folder: the menu's player reads under its sound folder.
-      if (name.size() > 6 && server::q3_same_text(name.substr(0, 6), "sound/"))
+      if (name.size() > 6 && ge::gen3::same_text(name.substr(0, 6), "sound/"))
         name.remove_prefix(6);
       if (!name.empty()) m.sounds.emplace_back(name);
     }
@@ -87,7 +87,7 @@ void hand_over(Menus& m) {
 
 // The player's bind of the game's key number `key` (its name as the console spells it).
 std::string console_key(int32_t key) {
-  std::string name = ge::classic::q3_key_name(key), spelled;
+  std::string name = ge::gen3::key_name(key), spelled;
   if (ge::console::normalize_key(name, spelled)) return spelled;
   for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
   return name;
@@ -190,18 +190,18 @@ bool update(void* menus, const ge::ui::MenuInput& in, double dt) {
     }
     m.pointer_x = in.pointer_x, m.pointer_y = in.pointer_y;
   }
-  if (in.up) press(m, k::kQ3KeyUp);
-  if (in.down) press(m, k::kQ3KeyDown);
-  if (in.left) press(m, k::kQ3KeyLeft);
-  if (in.right) press(m, k::kQ3KeyRight);
-  if (in.erase) press(m, k::kQ3KeyBackspace);
-  if (in.del) press(m, k::q3_key_number("DEL"));
+  if (in.up) press(m, ge::gen3::kKeyyUp);
+  if (in.down) press(m, ge::gen3::kKeyyDown);
+  if (in.left) press(m, ge::gen3::kKeyyLeft);
+  if (in.right) press(m, ge::gen3::kKeyyRight);
+  if (in.erase) press(m, ge::gen3::kKeyyBackspace);
+  if (in.del) press(m, ge::gen3::key_number("DEL"));
   for (const char c : in.typed)
     if (static_cast<unsigned char>(c) >= 32 && static_cast<unsigned char>(c) < 127)
       q3_ui_char(m.ui, c, m.frame);
-  if (in.click) press(m, k::kQ3KeyMouse1);
-  if (in.accept) press(m, k::kQ3KeyEnter);
-  if (in.back) press(m, k::kQ3KeyEscape);
+  if (in.click) press(m, ge::gen3::kKeyyMouse1);
+  if (in.accept) press(m, ge::gen3::kKeyyEnter);
+  if (in.back) press(m, ge::gen3::kKeyyEscape);
   hand_over(m);
   return m.ui.fault.empty() && (m.ui.catcher & 2) != 0;
 }

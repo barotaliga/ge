@@ -19,9 +19,9 @@
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include <algorithm>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::server {
 
@@ -43,7 +43,8 @@ constexpr Regrowth kRegrowth[] = {
 };
 
 float handicap(const Q3Game& g, const Q3Ent& player) {
-  const float said = q3_read_float(q3_info_get(g.user_info[player.s.number], "handicap"));
+  const float said =
+      ge::gen3::read_float(ge::gen3::info_get(g.user_info[player.s.number], "handicap"));
   return said <= 0 || said > kFullHandicap ? kFullHandicap : said;
 }
 

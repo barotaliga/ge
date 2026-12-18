@@ -416,7 +416,7 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         c.events = false;
         c.answered = true;
       } else if (n->changes != c.sent_changes) {
-        send(c, sse_event("status", node_json(spec, *n, now_us), ++c.event_id));
+        send(c, sse_event("status", node_json(spec, *n, now_us, s.relays), ++c.event_id));
         c.sent_changes = n->changes;
         c.sent_us = now_us;
         s.stats.events++;

@@ -152,3 +152,38 @@ TEST(api_query_and_path_decoding) {
   CHECK(query_param("/v1/servers", "mode").empty());
   CHECK(target_path("/v1/servers/1.2.3.4%3A5?x") == "/v1/servers/1.2.3.4:5");
 }
+
+TEST(api_servers_name_their_relays) {
+  Poller p = sample();
+  ServerRelay r;
+  r.id = "7";
+  r.title = "Dallas QTV";
+  r.at = sim_address(30, 28000);
+  r.viewers = 2;
+  p.nodes[2].relays.push_back(r);
+  FlatJson j = read(api_answer(p, spec(), "/v1/servers/sim:12:27500", 0).body);
+  CHECK(j["relays.0.at"].text == "sim:30:28000" && j["relays.0.id"].text == "7");
+  CHECK(j["relays.0.title"].text == "Dallas QTV" && j["relays.0.viewers"].text == "2");
+  CHECK(j["relays.0.watch"].text.empty());  // the hub starts no relays of its own
+  j = read(api_answer(p, spec(), "/v1/servers", 0, true).body);
+  CHECK(j["servers.1.relays.0.watch"].text == "/relay/sim:12:27500");
+  CHECK(j.count("servers.0.relays") == 0 || j["servers.0.relays"].text.empty());
+}
+
+// A classic server's name in its own charset: every answer is valid UTF-8.
+TEST(api_text_is_valid_utf8) {
+  CHECK(plain_text("DeepFrag Dallas:28501\x87") == "DeepFrag Dallas:28501");
+  CHECK(plain_text("\xc4\xe5\xe5\xf0") == "Deep");  // the coloured letters as letters
+  CHECK(plain_text("caf\xc3\xa9 \xe2\x82\xac") == "caf\xc3\xa9 \xe2\x82\xac");  // UTF-8 kept
+  CHECK(plain_text("\xed\xa0\x80x") == "m x");  // a surrogate is no sequence
+  CHECK(plain_text("\xc3") == "C");             // a cut sequence neither
+  Poller p = sample();
+  p.nodes[0].status.name = "Frag\x87\xd3\xe5\xf2\xf6\xe5\xf2";
+  p.nodes[0].status.players[0].name = "\x90\xe2\xef\xf4\x91";
+  p.nodes[0].status.keys.emplace_back("hostname", "x\xff");
+  const std::string body = api_answer(p, spec(), "/v1/servers?kind=game", 0).body;
+  for (size_t i = 0; i < body.size(); i++) CHECK(static_cast<unsigned char>(body[i]) < 0x80);
+  FlatJson j = read(body);
+  CHECK(j["servers.2.name"].text == "FragServer");
+  CHECK(j["servers.2.players.0.name"].text == "bot");
+}

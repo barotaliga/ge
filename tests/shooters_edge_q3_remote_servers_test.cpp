@@ -21,6 +21,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "forward/forward.hpp"
+#include "gen3/text.hpp"
 #include "hud/net_graph.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
@@ -40,7 +41,6 @@
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_server_sheet.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "temp_dir.hpp"
 
@@ -352,7 +352,7 @@ TEST(the_moves_carry_the_numbered_buttons_the_walk_and_the_talk) {
   // activeAction handed to the console once, to run as the player's own, and emptied.
   CHECK(told.count("activeaction") == 1 && told["activeaction"].empty());
   CHECK(s.remote.own_run == std::vector<std::string>{"set cl_seen_level 1"});
-  CHECK_MSG(shooters_edge::server::q3_info_get(serve.game->user_info[0], "cl_anonymous") == "1",
+  CHECK_MSG(ge::gen3::info_get(serve.game->user_info[0], "cl_anonymous") == "1",
             serve.game->user_info[0]);
   // Nothing held: no bits.
   CHECK_MSG(sent() == 0, std::to_string(sent()));

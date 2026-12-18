@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <mutex>
 #include <utility>
 
 #include "hub/pages.hpp"
@@ -30,7 +31,78 @@ std::string lower(std::string_view s) {
 
 std::string kb(int64_t bytes) { return std::to_string((bytes + 512) / 1024); }
 
+// A map followed for the log: its game, its name, the source and the bytes last heard.
+struct Followed {
+  std::string game, map, source;
+  int64_t bytes = 0;
+};
+
+struct FetchLog {
+  std::mutex lock;
+  std::vector<Followed> going;
+  std::vector<std::string> lines;
+  int64_t next_us = 0;
+};
+
+FetchLog& fetch_log() {
+  static FetchLog log;
+  return log;
+}
+
+std::string map_words(std::string_view game, std::string_view map) {
+  return "the map " + std::string(map) + (game.empty() ? "" : " of " + std::string(game));
+}
+
+// What the game said of a map, noted: a fetch begun starts a line and is followed; a followed one
+// that came or failed ends with its line. A map never seen on its way says nothing.
+void note(FetchLog& log, std::string_view game, std::string_view map, const MapWanted& w) {
+  auto it = std::find_if(log.going.begin(), log.going.end(),
+                         [&](const Followed& f) { return f.game == game && f.map == map; });
+  if (w.state == MapWant::fetching) {
+    if (it != log.going.end()) {
+      it->bytes = w.bytes;
+      if (!w.source.empty()) it->source = w.source;
+      return;
+    }
+    log.going.push_back({std::string(game), std::string(map), w.source, w.bytes});
+    log.lines.push_back("fetching " + map_words(game, map) +
+                        (w.source.empty() ? std::string() : " from " + w.source));
+    return;
+  }
+  if (it == log.going.end()) return;
+  if (w.state == MapWant::ready) {
+    log.lines.push_back(map_words(game, map) + " fetched" +
+                        (it->source.empty() ? std::string() : " from " + it->source) +
+                        (it->bytes > 0 ? ": " + kb(it->bytes) + " kB" : std::string()));
+  } else {
+    log.lines.push_back(map_words(game, map) + " could not be fetched" +
+                        (w.reason.empty() ? std::string() : ": " + w.reason));
+  }
+  log.going.erase(it);
+}
+
 }  // namespace
+
+std::vector<std::string> map_fetch_lines(const HubSpec& spec, int64_t now_us) {
+  FetchLog& log = fetch_log();
+  const std::lock_guard<std::mutex> hold(log.lock);
+  if (!log.going.empty() && spec.map_wanted && now_us >= log.next_us) {
+    log.next_us = now_us + 1'000'000;
+    const std::vector<Followed> going = log.going;
+    for (const Followed& f : going) note(log, f.game, f.map, spec.map_wanted(f.game, f.map));
+  }
+  std::vector<std::string> out;
+  out.swap(log.lines);
+  return out;
+}
+
+void map_fetch_log_reset() {
+  FetchLog& log = fetch_log();
+  const std::lock_guard<std::mutex> hold(log.lock);
+  log.going.clear();
+  log.lines.clear();
+  log.next_us = 0;
+}
 
 std::string fetched_dir(const std::string& viewer_dir, std::string_view game) {
   const std::string name = game.empty() ? "fetched" : "fetched-" + std::string(game);
@@ -108,6 +180,11 @@ MapGate map_gate(const HubSpec& spec, std::string_view game,
   for (const std::string& map : missing) {
     const MapWanted w =
         spec.map_wanted && map_fetch_name_ok(map) ? spec.map_wanted(game, map) : MapWanted{};
+    {
+      FetchLog& log = fetch_log();
+      const std::lock_guard<std::mutex> hold(log.lock);
+      note(log, game, map, w);
+    }
     if (w.state == MapWant::fetching) {
       g.state = MapWant::fetching;
       g.map = map;
