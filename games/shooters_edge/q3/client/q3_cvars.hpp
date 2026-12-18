@@ -2,8 +2,9 @@
 // (client_module.hpp's `add_cvars`). Today the HUD's switches, under the game's own names, bound
 // to its screen (q3_game_screen.hpp): what is drawn (`cg_drawstatus`,
 // `cg_drawicons`, `cg_draw3dicons`, `cg_drawtimer`, `cg_drawfps`, `cg_drawattacker`,
-// `cg_drawammowarning`, `cg_drawrewards`), the crosshair (`cg_drawcrosshair`, `cg_crosshairhealth`; its size and
-// place are the shared crosshair_size, crosshair_x and crosshair_y) and how long a centred message stays
+// `cg_drawammowarning`, `cg_drawrewards`), the crosshair (`cg_drawcrosshair`, `cg_crosshairhealth`;
+// its size and place are the shared crosshair_size, crosshair_x and crosshair_y) and how long a
+// centred message stays
 // (`cg_centertime`); and its effect switches (`com_blood`, `cg_gibs`), bound to the picture's.
 // Every name is the game's own, so none meets another layer's.
 //

@@ -30,10 +30,10 @@
 #include "shooters_edge/q3/client/q3_things.hpp"
 #include "shooters_edge/q3/client/q3_worn_figure.hpp"
 #include "shooters_edge/q3/defs/q3_body.hpp"
-#include "shooters_edge/view/hand.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_set_fixture.hpp"
+#include "shooters_edge/view/hand.hpp"
 #include "shooters_edge_q3_stage.hpp"
 #include "vfs/zip.hpp"
 

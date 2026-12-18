@@ -494,11 +494,11 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   if (crosshair != nullptr) {
     in.on.crosshair_size =
         std::clamp(static_cast<float>(crosshair->size * 24), 1.0f, hud::kQ3FieldHeight);
-    in.on.crosshair_x = static_cast<int>(std::clamp(static_cast<float>(crosshair->offset[0]),
-                                                    -hud::kQ3FieldWidth / 2, hud::kQ3FieldWidth / 2));
-    in.on.crosshair_y = static_cast<int>(std::clamp(static_cast<float>(crosshair->offset[1]),
-                                                    -hud::kQ3FieldHeight / 2,
-                                                    hud::kQ3FieldHeight / 2));
+    in.on.crosshair_x = static_cast<int>(std::clamp(
+        static_cast<float>(crosshair->offset[0]), -hud::kQ3FieldWidth / 2, hud::kQ3FieldWidth / 2));
+    in.on.crosshair_y =
+        static_cast<int>(std::clamp(static_cast<float>(crosshair->offset[1]),
+                                    -hud::kQ3FieldHeight / 2, hud::kQ3FieldHeight / 2));
   }
   in.on.fps = show_fps ? fps_ : 0;
   in.on.status = on.status && draw2d != 1;  // 1: all but the status bar

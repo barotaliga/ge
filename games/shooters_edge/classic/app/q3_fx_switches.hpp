@@ -33,24 +33,24 @@
 namespace ge::classic {
 
 struct Q3FxSwitches {
-  bool blood = true;                              // com_blood
-  bool gibs = true;                               // cg_gibs
-  bool friend_marks = true;                       // cg_drawFriend
-  int32_t shells_ms = 2500;                       // cg_brassTime
-  bool marks = true;                              // cg_marks
-  int32_t shadows = 1;                            // cg_shadows: the blob at 1 alone
-  bool plums = true;                              // cg_scorePlums
-  bool no_trails = false;                         // cg_noProjectileTrail
-  bool simple_items = false;                      // cg_simpleItems
-  float swing_rate = 0.3f;                        // cg_swingSpeed: degrees a millisecond
-  int32_t anim_speed = 1;                         // cg_animspeed: 0 holds every figure still
-  bool no_player_anims = false;                   // cg_noplayeranims: the same
-  bool old_rail = true;                           // cg_oldRail: 0 winds rings round a rail
-  int32_t rail_core = 6;                          // r_railCoreWidth: the core's reach each side
-  bool old_plasma = true;                         // cg_oldPlasma: 0 throws sparks off a ball
-  bool old_rocket = true;                         // cg_oldRocket: 0 plays a film in its burst
-  bool debug_anim = false;                        // cg_debuganim: each clip a figure starts, said
-  bool debug_position = false;                    // cg_debugposition: each figure set afresh, said
+  bool blood = true;             // com_blood
+  bool gibs = true;              // cg_gibs
+  bool friend_marks = true;      // cg_drawFriend
+  int32_t shells_ms = 2500;      // cg_brassTime
+  bool marks = true;             // cg_marks
+  int32_t shadows = 1;           // cg_shadows: the blob at 1 alone
+  bool plums = true;             // cg_scorePlums
+  bool no_trails = false;        // cg_noProjectileTrail
+  bool simple_items = false;     // cg_simpleItems
+  float swing_rate = 0.3f;       // cg_swingSpeed: degrees a millisecond
+  int32_t anim_speed = 1;        // cg_animspeed: 0 holds every figure still
+  bool no_player_anims = false;  // cg_noplayeranims: the same
+  bool old_rail = true;          // cg_oldRail: 0 winds rings round a rail
+  int32_t rail_core = 6;         // r_railCoreWidth: the core's reach each side
+  bool old_plasma = true;        // cg_oldPlasma: 0 throws sparks off a ball
+  bool old_rocket = true;        // cg_oldRocket: 0 plays a film in its burst
+  bool debug_anim = false;       // cg_debuganim: each clip a figure starts, said
+  bool debug_position = false;   // cg_debugposition: each figure set afresh, said
   // r_fire_speed: the pace of the maps' flames in either look, 1 as their scripts play them; the
   // scripted pace reads as slow motion, so the game starts faster.
   float flame_pace = 2.5f;

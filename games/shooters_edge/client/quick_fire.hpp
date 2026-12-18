@@ -5,7 +5,8 @@
 //   so +attack fires what is in hand), `cl_quickweapon_prio "7 8 5 6 3 2 4 1"` (+attack's list,
 //   best first, by weapon key), +attack2's list is fixed (`kPrio2`, the hitscan guns),
 //   `cl_quickweapon_default "2 1"` (the weapon put back) and `cl_quickweapon_hide 0|1` (0: the
-//   weapon +attack would fire drawn see-through in hand; 1: no weapon drawn instead). +attack2 is bound to no key: `bind mouse2 +attack2`.
+//   weapon +attack would fire drawn see-through in hand; 1: no weapon drawn instead). +attack2 is
+//   bound to no key: `bind mouse2 +attack2`.
 // - `quick_moves` turns this frame's +attack, +attack2 and weapon key into the attack and the
 //   `impulse` (the weapon's key) the command carries.
 // - THE PREVIEW keeps the weapon +attack would fire in the hand through a tap: `quick_show` names
