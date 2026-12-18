@@ -17,10 +17,10 @@
 //   negative one comes as a minus mark and the number. `$evalfloat`'s text is written with two
 //   decimals, its value is the whole sum.
 //
-// ge:summary Quake III Arena's script files read as tokens through their preprocessor
+// ge:summary A gen3 game's script files read as tokens through their preprocessor
 // ge:keywords q3 script-reader bot-files preprocessor define include ifdef evalint evalfloat
 // ge:keywords botfiles tokens q3_script_reader menu-scripts precompiler
-// ge:skill bots shooter
+// ge:skill gen3 bots shooter
 // ge:test tests/shooters_edge_q3_script_test.cpp
 #pragma once
 
@@ -31,12 +31,12 @@
 #include <string_view>
 #include <vector>
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 
-enum class Q3ScriptKind : uint8_t { name, number, text, letter, mark };
+enum class ScriptKind : uint8_t { name, number, text, letter, mark };
 
-struct Q3ScriptToken {
-  Q3ScriptKind kind = Q3ScriptKind::mark;
+struct ScriptToken {
+  ScriptKind kind = ScriptKind::mark;
   std::string text;          // a text or letter without its quotes; else the token as written
   double value = 0;          // a number's value
   int64_t whole = 0;         // a number's whole value (a fraction cut toward zero)
@@ -47,11 +47,11 @@ struct Q3ScriptToken {
 };
 
 // Opens a file by the path a reader names: true with its text.
-using Q3ScriptOpen = std::function<bool(const std::string& path, std::string& text)>;
+using ScriptOpen = std::function<bool(const std::string& path, std::string& text)>;
 
-class Q3ScriptReader {
+class ScriptReader {
  public:
-  explicit Q3ScriptReader(Q3ScriptOpen open);
+  explicit ScriptReader(ScriptOpen open);
 
   // Starts reading `path`: false when it cannot be opened.
   bool start(const std::string& path);
@@ -61,15 +61,15 @@ class Q3ScriptReader {
   bool define(std::string_view line);
 
   // The next token, every directive, define and sum worked out: false at the end or on a fault.
-  bool next(Q3ScriptToken& out);
+  bool next(ScriptToken& out);
   // Hands `t` back: the next `next` gives it again.
-  void put_back(const Q3ScriptToken& t);
+  void put_back(const ScriptToken& t);
   // Reads a token and faults unless it is `spelling`.
   bool expect(std::string_view spelling);
   // Takes the next token when it is `spelling`.
   bool take(std::string_view spelling);
   // Reads a number, a minus mark before it making it negative.
-  bool signed_number(Q3ScriptToken& out);
+  bool signed_number(ScriptToken& out);
 
   // Why reading stopped short (empty when it did not), with the file and line.
   const std::string& fault() const { return fault_; }
@@ -91,27 +91,27 @@ class Q3ScriptReader {
   };
   struct Define {
     std::vector<std::string> params;
-    std::vector<Q3ScriptToken> body;
+    std::vector<ScriptToken> body;
     uint8_t own = 0;  // 1: __LINE__, 2: __FILE__
   };
   struct Branch {
     size_t file = 0;
     bool skips = false, taken = false, last = false;
   };
-  using Directive = bool (Q3ScriptReader::*)();
+  using Directive = bool (ScriptReader::*)();
 
-  bool scan(File& f, Q3ScriptToken& t);
-  bool scan_text(File& f, Q3ScriptToken& t, char quote);
-  void scan_number(File& f, Q3ScriptToken& t);
-  bool raw(Q3ScriptToken& t);
-  bool on_line(Q3ScriptToken& t);
-  bool processed(Q3ScriptToken& t);
+  bool scan(File& f, ScriptToken& t);
+  bool scan_text(File& f, ScriptToken& t, char quote);
+  void scan_number(File& f, ScriptToken& t);
+  bool raw(ScriptToken& t);
+  bool on_line(ScriptToken& t);
+  bool processed(ScriptToken& t);
   bool hash();
   bool dollar();
-  bool expand(const Q3ScriptToken& at, const Define& d);
-  bool arguments(const Define& d, std::vector<std::vector<Q3ScriptToken>>& args);
-  bool collect_sum(bool to_line_end, std::vector<Q3ScriptToken>& sum);
-  bool sum_value(const std::vector<Q3ScriptToken>& sum, bool whole, int64_t& i, double& f);
+  bool expand(const ScriptToken& at, const Define& d);
+  bool arguments(const Define& d, std::vector<std::vector<ScriptToken>>& args);
+  bool collect_sum(bool to_line_end, std::vector<ScriptToken>& sum);
+  bool sum_value(const std::vector<ScriptToken>& sum, bool whole, int64_t& i, double& f);
   void hand_number(bool whole, int64_t i, double f);
   void open_branch(bool holds, bool last);
   bool close_branch(bool& was_last);
@@ -128,9 +128,9 @@ class Q3ScriptReader {
   bool do_error();
   bool do_pragma();
 
-  Q3ScriptOpen open_;
+  ScriptOpen open_;
   std::vector<File> files_;
-  std::vector<Q3ScriptToken> waiting_;  // the next token last
+  std::vector<ScriptToken> waiting_;  // the next token last
   std::map<std::string, Define, std::less<>> defines_;
   std::vector<Branch> branches_;
   int32_t skipping_ = 0;
@@ -138,4 +138,4 @@ class Q3ScriptReader {
   std::vector<std::string> warnings_;
 };
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3

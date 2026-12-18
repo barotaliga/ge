@@ -108,7 +108,7 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
   int want_set = open,
       want_arena = current >= 0 && current != ladder.training ? current % kQ3TierSize : 0;
   if (first && !asked.empty()) {
-    const int n = server::q3_read_int(asked);
+    const int n = ge::gen3::read_int(asked);
     want_set = n < 0 ? -1 : n / kQ3TierSize;
     want_arena = n < 0 ? 0 : n % kQ3TierSize;
   }
@@ -149,7 +149,7 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
   const std::string awards = words_of(host, "g_spAwards");
   for (size_t m = 0; m < shown.medals.size(); ++m)
     shown.medals[m] =
-        std::max(0, server::q3_read_int(server::q3_info_get(awards, "a" + std::to_string(m))));
+        std::max(0, ge::gen3::read_int(ge::gen3::info_get(awards, "a" + std::to_string(m))));
   shown.medals[static_cast<size_t>(Q3Medal::frags)] -=
       shown.medals[static_cast<size_t>(Q3Medal::frags)] % 100;
 
@@ -171,7 +171,7 @@ void fill_levels(const Host& host, ge::ui::Page& page) {
   shown.player_head =
       host.files != nullptr ? q3_head_picture(*host.files, words_of(host, "model")) : std::string();
   if (ge::ui::Item* player = page.find("player")) {
-    const std::string name = server::q3_clean_text(words_of(host, "name"));
+    const std::string name = ge::gen3::clean_text(words_of(host, "name"));
     player->text = name.empty() ? std::string("PLAYER") : name;
   }
 
@@ -433,7 +433,7 @@ void keep_limits(const Host& host, ge::ui::Page& page, int game, bool load) {
     if (it == nullptr || e == nullptr || kept == nullptr) continue;
     if (e->kind == ItemKind::toggle) {
       if (load) {
-        it->on = server::q3_read_int(kept->value) != 0;
+        it->on = ge::gen3::read_int(kept->value) != 0;
       } else {
         host.console->cvars().set(std::string(k.kept), it->on ? "1" : "0",
                                   ge::console::Source::local);
@@ -441,9 +441,9 @@ void keep_limits(const Host& host, ge::ui::Page& page, int game, bool load) {
       continue;
     }
     if (load) {
-      const int want = server::q3_read_int(kept->value);
+      const int want = ge::gen3::read_int(kept->value);
       for (size_t i = 0; i < e->choices.size(); i++)
-        if (server::q3_read_int(e->choices[i].value) == want) it->choice = static_cast<int>(i);
+        if (ge::gen3::read_int(e->choices[i].value) == want) it->choice = static_cast<int>(i);
     } else if (it->choice >= 0 && static_cast<size_t>(it->choice) < e->choices.size()) {
       host.console->cvars().set(std::string(k.kept),
                                 std::string(e->choices[static_cast<size_t>(it->choice)].value),
@@ -500,7 +500,7 @@ void fill_host_maps(ge::ui::Page& page) {
 // DIFFICULTY's rows: the skill `g_spSkill` holds (1 to 5) kept lit, the others not.
 void fill_skill(const Host& host, ge::ui::Page& page) {
   if (page.id != "skill") return;
-  const int skill = std::clamp(server::q3_read_int(words_of(host, "g_spSkill")), 1, kQ3Skills);
+  const int skill = std::clamp(ge::gen3::read_int(words_of(host, "g_spSkill")), 1, kQ3Skills);
   for (int k = 1; k <= kQ3Skills; k++)
     if (ge::ui::Item* it = page.find("skill" + std::to_string(k))) it->on = k == skill;
 }

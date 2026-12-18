@@ -86,12 +86,12 @@ Q3BotProjectile projectile_of(const Q3BotRecord& r) {
 }
 
 // The records of the file, or a fault.
-bool read_records(Q3ScriptReader& r, int32_t most_weapons, int32_t most_projectiles,
+bool read_records(ge::gen3::ScriptReader& r, int32_t most_weapons, int32_t most_projectiles,
                   std::vector<Q3BotWeapon>& weapons, std::vector<Q3BotProjectile>& fired) {
-  Q3ScriptToken t;
+  ge::gen3::ScriptToken t;
   while (r.next(t)) {
-    const bool weapon = t.kind == Q3ScriptKind::name && t.text == "weaponinfo";
-    const bool projectile = t.kind == Q3ScriptKind::name && t.text == "projectileinfo";
+    const bool weapon = t.kind == ge::gen3::ScriptKind::name && t.text == "weaponinfo";
+    const bool projectile = t.kind == ge::gen3::ScriptKind::name && t.text == "projectileinfo";
     if (!weapon && !projectile)
       return r.fail("only weaponinfo and projectileinfo belong in a weapon list, found " + t.text);
     if (projectile && static_cast<int32_t>(fired.size()) >= most_projectiles)
@@ -116,11 +116,11 @@ bool read_records(Q3ScriptReader& r, int32_t most_weapons, int32_t most_projecti
 
 }  // namespace
 
-bool q3_bot_read_weapons(const Q3ScriptOpen& open, const std::string& file, Q3BotWeaponList& out,
-                         std::vector<std::string>& notes, int32_t most_weapons,
-                         int32_t most_projectiles) {
+bool q3_bot_read_weapons(const ge::gen3::ScriptOpen& open, const std::string& file,
+                         Q3BotWeaponList& out, std::vector<std::string>& notes,
+                         int32_t most_weapons, int32_t most_projectiles) {
   out.weapons.clear();
-  Q3ScriptReader r(open);
+  ge::gen3::ScriptReader r(open);
   if (!r.start(file)) {
     notes.push_back("can't open the weapon list " + file);
     return false;

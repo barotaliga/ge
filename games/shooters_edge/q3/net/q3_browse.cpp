@@ -6,8 +6,8 @@
 
 #include <algorithm>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -89,7 +89,7 @@ bool q3_read_status_answer(std::string_view text, std::string& info,
     std::vector<std::string> words;
     q3_words(rest.substr(0, stop), words);
     if (words.size() >= 3)
-      players.push_back({server::q3_read_int(words[0]), server::q3_read_int(words[1]), words[2]});
+      players.push_back({ge::gen3::read_int(words[0]), ge::gen3::read_int(words[1]), words[2]});
     rest = stop >= rest.size() ? std::string_view() : rest.substr(stop + 1);
   }
   return true;

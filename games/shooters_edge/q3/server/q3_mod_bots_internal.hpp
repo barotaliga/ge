@@ -325,7 +325,7 @@ inline std::string setting_text(const Q3ModBots& b, std::string_view name,
 }
 
 // A library file by its name in the bot folder, the global defines before its first line.
-inline Q3ScriptOpen bot_files(Q3ModBots& b) {
+inline ge::gen3::ScriptOpen bot_files(Q3ModBots& b) {
   return [&b](const std::string& path, std::string& text) {
     if (!b.read || !b.read("botfiles/" + path, text)) return false;
     std::string head;

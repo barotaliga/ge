@@ -13,7 +13,7 @@
 #include <string>
 #include <utility>
 
-#include "shooters_edge/q3/server/q3_text.hpp"
+#include "gen3/text.hpp"
 
 namespace shooters_edge::client {
 
@@ -44,7 +44,7 @@ int draw_q3_cgame_2d(ge::ui::DrawList& dl, Q3HudArt& art, const Q3ScreenModule* 
     }
     const std::string_view name = name_of(module, Q3CgameName::picture, p.material);
     const Q3HudPicture* pic = name.empty() ? nullptr : q3_hud_picture(art, name);
-    if (pic == nullptr && server::q3_same_text(name, "white")) {  // the renderer's own plain white
+    if (pic == nullptr && ge::gen3::same_text(name, "white")) {  // the renderer's own plain white
       dl.rect({p.x, p.y, p.w, p.h}, ge::ui::Color{p.tint.r, p.tint.g, p.tint.b, p.tint.a});
       continue;
     }

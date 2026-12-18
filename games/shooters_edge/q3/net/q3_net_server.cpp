@@ -12,10 +12,10 @@
 #include <algorithm>
 #include <cstring>
 
+#include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/server/q3_client_message.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::net {
 
@@ -521,7 +521,7 @@ bool take_command(Q3ServerEnd& end, int index, Q3BitReader& r, int32_t now_ms) {
     start_sending(end, slot, words.size() > 1 ? words[1] : std::string());
   } else if (word == "nextdl") {
     const Q3SendAck ack =
-        q3_send_ack(slot.sending, words.size() > 1 ? server::q3_read_int(words[1]) : -1, now_ms);
+        q3_send_ack(slot.sending, words.size() > 1 ? ge::gen3::read_int(words[1]) : -1, now_ms);
     if (ack == Q3SendAck::done) {
       end.packs_sent++;
       tell_console(end, "Client " + std::to_string(index) + " has \"" + slot.sending.name + "\".");
@@ -685,7 +685,7 @@ Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
   facts.host_name = q3_info_value(facts.server_info, "sv_hostname");
   facts.map = q3_info_value(facts.server_info, "mapname");
   facts.max_clients = std::max(end.config.max_clients - std::max(end.config.private_clients, 0), 0);
-  facts.game_type = server::q3_read_int(q3_info_value(facts.server_info, "g_gametype"));
+  facts.game_type = ge::gen3::read_int(q3_info_value(facts.server_info, "g_gametype"));
   facts.pure = end.pure;
   facts.game_folder = end.game_folder;
   facts.min_ping = end.config.min_ping;
@@ -778,7 +778,7 @@ void q3_server_receive(Q3ServerEnd& end, const Address& from, std::span<const ui
     // SINGLE PLAYER: a server running the single-player game is nobody else's to find or join;
     // the person on this machine, who started it, plays it.
     const bool single =
-        server::q3_read_int(q3_info_value(end.game.strings[kQ3CsServerInfo], "g_gametype")) ==
+        ge::gen3::read_int(q3_info_value(end.game.strings[kQ3CsServerInfo], "g_gametype")) ==
         ge::classic::kQ3GameSinglePlayer;
     const bool hidden = single || end.config.single_player_active;
     if (q3_same_word(packet.command(), "getchallenge")) {

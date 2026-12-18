@@ -278,12 +278,12 @@ void Q3ScenarioRun::apply(const Q3HostAction& a) {
       q3_client_command_arrived(g, a.client, a.cmd);
       break;
     case Q3HostAction::typed: {
-      const std::vector<std::string_view> words = q3_split_words(a.text);
+      const std::vector<std::string_view> words = ge::gen3::split_words(a.text);
       q3_client_typed(g, a.client, words);
       break;
     }
     case Q3HostAction::console: {
-      const std::vector<std::string_view> words = q3_split_words(a.text);
+      const std::vector<std::string_view> words = ge::gen3::split_words(a.text);
       q3_console_typed(g, words);
       break;
     }
@@ -323,13 +323,13 @@ void Q3ScenarioRun::queue_restart(bool restart) {
 void Q3ScenarioRun::react() {
   const std::vector<std::string>& lines = game_->console;
   while (console_seen_ < lines.size()) {
-    const std::vector<std::string_view> words = q3_split_words(lines[console_seen_++]);
+    const std::vector<std::string_view> words = ge::gen3::split_words(lines[console_seen_++]);
     if (words.empty()) continue;
     if (words[0] == "map_restart") return queue_restart(true);
     if (words[0] == "vstr" && words.size() > 1 && words[1] == "nextmap")
       return queue_restart(false);
     if (words[0] == "clientkick" && words.size() > 1) {
-      const int32_t n = q3_read_int(words[1]);
+      const int32_t n = ge::gen3::read_int(words[1]);
       if (n >= 0 && n < gc::kQ3MaxClients) queue_.push_front(act(Q3HostAction::disconnect, n));
     }
   }

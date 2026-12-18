@@ -8,12 +8,12 @@
 #include <string>
 #include <string_view>
 
+#include "gen3/text.hpp"
 #include "net/packet.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/server/q3_oob.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::net {
 namespace {
@@ -68,8 +68,8 @@ bool q3_read_status(const uint8_t* data, size_t size, gn::ServerInfo& out) {
   // A mod names itself in `gamename` when its server does not say the folder.
   if (out.game.empty()) out.game = q3_info_value(info, "gamename");
   if (out.game == "baseq3") out.game.clear();
-  out.mode = mode_of(server::q3_read_int(q3_info_value(info, "g_gametype")));
-  out.max_players = server::q3_read_int(q3_info_value(info, "sv_maxclients"));
+  out.mode = mode_of(ge::gen3::read_int(q3_info_value(info, "g_gametype")));
+  out.max_players = ge::gen3::read_int(q3_info_value(info, "sv_maxclients"));
   out.locked = q3_info_value(info, "g_needpass") == "1";
   for (Q3BrowsePlayer& p : players) {
     gn::ServerPlayer one;

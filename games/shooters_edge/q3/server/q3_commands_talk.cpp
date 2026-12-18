@@ -131,7 +131,7 @@ void voice_chat(const Typed& t, Say mode, bool sound_only) {
 template <typename Send>
 void whisper(const Typed& t, std::string_view logged_as, Send&& send) {
   if (t.words.size() < 2) return;
-  const int32_t to = q3_read_int(t.word(1));
+  const int32_t to = ge::gen3::read_int(t.word(1));
   if (to < 0 || to >= t.g.level.max_clients) return;
   const Q3Ent& target = t.g.ents[to];
   if (!target.in_use || !target.is_client) return;
@@ -191,7 +191,7 @@ void order(const Typed& t) {
       "hold your position", "hold this position", "come here", "cover me",
       "guard location",     "search and destroy", "report",    "Free For All",
   };
-  const int32_t to = q3_read_int(t.word(1)), which = q3_read_int(t.word(2));
+  const int32_t to = ge::gen3::read_int(t.word(1)), which = ge::gen3::read_int(t.word(2));
   if (to < 0 || to >= gc::kQ3MaxClients) return;
   if (which < 0 || which >= static_cast<int32_t>(std::size(kOrders))) return;
   for (const int32_t hears : {to, t.n})
@@ -220,7 +220,8 @@ constexpr SeatWord kWatching[] = {
 };
 
 bool any_of_words(std::string_view word, std::initializer_list<std::string_view> among) {
-  return std::ranges::any_of(among, [&](std::string_view w) { return q3_same_text(word, w); });
+  return std::ranges::any_of(among,
+                             [&](std::string_view w) { return ge::gen3::same_text(word, w); });
 }
 
 // The side `want` names in a team game (any other word: the smaller side), or -1 when the
@@ -280,7 +281,7 @@ std::string lowered_plain(std::string_view s) {
     if (c == 27)
       ++i;  // an escape and the byte after it
     else if (c >= 32 && c < 128)
-      out += static_cast<char>(q3_lower(c));
+      out += static_cast<char>(ge::gen3::lower_letter(c));
   }
   return out;
 }
@@ -291,7 +292,7 @@ int32_t named_client(const Typed& t, std::string_view who) {
   const Q3Game& g = t.g;
   const auto active = [&](int32_t n) { return g.clients[n].pers.connected == Q3Connected::yes; };
   if (digit(who.empty() ? 0 : who[0])) {
-    const int32_t n = q3_read_int(who);
+    const int32_t n = ge::gen3::read_int(who);
     const bool in_range = n >= 0 && n < g.level.max_clients;
     if (in_range && active(n)) return n;
     t.answer(in_range ? "Client " + std::to_string(n) + " is not active\n"
@@ -360,20 +361,20 @@ void call_vote(const Typed& t) {
 
   const std::string& next_map = g.set.next_map;
   std::string asked = what + " \"" + value + "\"", shown;
-  if (q3_same_text(what, "g_gametype")) {
+  if (ge::gen3::same_text(what, "g_gametype")) {
     constexpr std::string_view kGames[] = {"Free For All",    "Tournament",       "Single Player",
                                            "Team Deathmatch", "Capture the Flag", "One Flag CTF",
                                            "Overload",        "Harvester"};
-    const int32_t type = q3_read_int(value);
+    const int32_t type = ge::gen3::read_int(value);
     if (type < 0 || type >= gc::kQ3GameTypeCount || type == gc::kQ3GameSinglePlayer)
       return t.answer("Invalid gametype.\n");
     asked = what + " " + std::to_string(type);
     shown = what + " " + std::string(kGames[type]);
-  } else if (q3_same_text(what, "map")) {
+  } else if (ge::gen3::same_text(what, "map")) {
     // The map after stays what it was.
     asked = what + " " + value;
     if (!next_map.empty()) asked += "; set nextmap \"" + next_map + "\"";
-  } else if (q3_same_text(what, "nextmap")) {
+  } else if (ge::gen3::same_text(what, "nextmap")) {
     if (next_map.empty()) return t.answer("nextmap not set.\n");
     asked = "vstr nextmap";
   }
@@ -443,18 +444,19 @@ int32_t leader_named(const Typed& t, const std::string& who) {
   size_t digits = 0;
   while (digits < 3 && digits < who.size() && digit(who[digits])) ++digits;
   if (digits == 3 || digits == who.size()) {
-    const int32_t n = q3_read_int(who);
+    const int32_t n = ge::gen3::read_int(who);
     const bool in_range = n >= 0 && n < g.level.max_clients;
     if (in_range && g.ents[n].in_use) return n;
     t.answer(in_range ? "Client " + std::to_string(n) + " is not active\n"
                       : "Bad client slot: " + std::to_string(n) + "\n");
     return -1;
   }
-  const std::string wanted = q3_clean_text(cut(who, kNameBytes));
+  const std::string wanted = ge::gen3::clean_text(cut(who, kNameBytes));
   for (int32_t n = 0; n < g.level.max_clients; ++n) {
     const Q3Client& mate = g.clients[n];
     if (mate.pers.connected == Q3Connected::no || mate.sess.team != t.c.sess.team) continue;
-    if (q3_same_text(q3_clean_text(cut(mate.pers.name, kNameBytes)), wanted)) return n;
+    if (ge::gen3::same_text(ge::gen3::clean_text(cut(mate.pers.name, kNameBytes)), wanted))
+      return n;
   }
   t.answer(who + " is not a valid player on your team.\n");
   return -1;
@@ -470,7 +472,7 @@ void call_team_vote(const Typed& t) {
     return t.answer(why);
   const std::string what(t.word(1)), who = t.from(2);
   const bool chained = chains(what) || chains(who);
-  if (chained || !q3_same_text(what, "leader")) {
+  if (chained || !ge::gen3::same_text(what, "leader")) {
     t.answer("Invalid vote string.\n");
     if (!chained) t.answer("Team vote commands are: leader <player>.\n");
     return;
@@ -504,7 +506,7 @@ void q3_set_team(Q3Game& g, Q3Ent& e, std::string_view want) {
   Q3Client& c = g.client_of(e);
   Seat seat;
   const SeatWord* const watching = std::ranges::find_if(
-      kWatching, [&](const SeatWord& w) { return q3_same_text(w.word, want); });
+      kWatching, [&](const SeatWord& w) { return ge::gen3::same_text(w.word, want); });
   if (watching != std::end(kWatching)) {
     seat = watching->seat;
   } else if (g.set.game_type >= gc::kQ3GameTeam) {

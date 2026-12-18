@@ -11,7 +11,7 @@
 #include <span>
 #include <utility>
 
-#include "shooters_edge/q3/server/q3_text.hpp"
+#include "gen3/text.hpp"
 
 namespace shooters_edge::client {
 
@@ -64,7 +64,7 @@ int32_t q3_film_play(Q3Films& films, const Q3FilmRead& read, std::string_view na
                      int32_t y, int32_t w, int32_t h, int32_t bits, int32_t now_ms) {
   const std::string path = q3_film_path(name);
   for (int32_t i = 0; i < kQ3FilmSlots; ++i)
-    if (server::q3_same_text(films.slots[static_cast<size_t>(i)].path, path)) return i;
+    if (ge::gen3::same_text(films.slots[static_cast<size_t>(i)].path, path)) return i;
   int32_t free_slot = -1;
   for (int32_t i = 0; i < kQ3FilmSlots && free_slot < 0; ++i)
     if (films.slots[static_cast<size_t>(i)].path.empty()) free_slot = i;

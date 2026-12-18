@@ -15,8 +15,8 @@
 namespace shooters_edge::server {
 namespace {
 
-using Kind = Q3ScriptKind;
-using Token = Q3ScriptToken;
+using Kind = ge::gen3::ScriptKind;
+using Token = ge::gen3::ScriptToken;
 
 constexpr size_t kMostKept = 64, kMostNesting = 32, kKindName = 31, kDeepest = 10;
 constexpr int32_t kLastHandle = 8192;
@@ -249,7 +249,7 @@ class LineMaker {
 
 // ---- reading the files ----
 
-bool read_line(Q3ScriptReader& r, Q3ChatLine& out) {
+bool read_line(ge::gen3::ScriptReader& r, Q3ChatLine& out) {
   out.clear();
   size_t size = 0;
   for (;;) {
@@ -279,7 +279,8 @@ bool read_line(Q3ScriptReader& r, Q3ChatLine& out) {
   }
 }
 
-bool read_pattern(Q3ScriptReader& r, std::string_view end, std::vector<Q3ChatPattern>& out) {
+bool read_pattern(ge::gen3::ScriptReader& r, std::string_view end,
+                  std::vector<Q3ChatPattern>& out) {
   bool after_variable = false;
   Token t;
   while (r.next(t)) {
@@ -310,7 +311,7 @@ bool read_pattern(Q3ScriptReader& r, std::string_view end, std::vector<Q3ChatPat
   return r.fail("a match template ends early");
 }
 
-bool whole_number(Q3ScriptReader& r, int32_t& out) {
+bool whole_number(ge::gen3::ScriptReader& r, int32_t& out) {
   Token t;
   if (!r.next(t) || t.kind != Kind::number || t.fraction)
     return r.fail("expected a whole number, found " + t.text);
@@ -318,7 +319,7 @@ bool whole_number(Q3ScriptReader& r, int32_t& out) {
   return true;
 }
 
-bool read_synonyms(Q3ScriptReader& r, std::vector<Q3ChatSynonyms>& out) {
+bool read_synonyms(ge::gen3::ScriptReader& r, std::vector<Q3ChatSynonyms>& out) {
   std::vector<uint32_t> held;
   uint32_t context = 0;
   Token t;
@@ -360,7 +361,7 @@ bool read_synonyms(Q3ScriptReader& r, std::vector<Q3ChatSynonyms>& out) {
   return held.empty() || r.fail("a context's { is never closed");
 }
 
-bool read_randoms(Q3ScriptReader& r, std::vector<Q3ChatRandom>& out) {
+bool read_randoms(ge::gen3::ScriptReader& r, std::vector<Q3ChatRandom>& out) {
   Token t;
   while (r.next(t)) {
     if (t.kind != Kind::name) return r.fail("a random list starts with its name, found " + t.text);
@@ -377,7 +378,7 @@ bool read_randoms(Q3ScriptReader& r, std::vector<Q3ChatRandom>& out) {
   return r.fault().empty();
 }
 
-bool read_templates(Q3ScriptReader& r, std::vector<Q3ChatTemplate>& out) {
+bool read_templates(ge::gen3::ScriptReader& r, std::vector<Q3ChatTemplate>& out) {
   Token t;
   while (r.next(t)) {
     if (t.kind != Kind::number || t.fraction)
@@ -395,7 +396,7 @@ bool read_templates(Q3ScriptReader& r, std::vector<Q3ChatTemplate>& out) {
   return r.fault().empty();
 }
 
-bool read_key(Q3ScriptReader& r, Q3ChatKey& k) {
+bool read_key(ge::gen3::ScriptReader& r, Q3ChatKey& k) {
   if (r.take("&"))
     k.need = Q3ChatKey::present;
   else if (r.take("!"))
@@ -429,7 +430,7 @@ bool read_key(Q3ScriptReader& r, Q3ChatKey& k) {
   return true;
 }
 
-bool read_replies(Q3ScriptReader& r, std::vector<Q3ChatReply>& out) {
+bool read_replies(ge::gen3::ScriptReader& r, std::vector<Q3ChatReply>& out) {
   Token t;
   while (r.next(t)) {
     if (!is_mark(t, "[")) return r.fail("a reply starts with [, found " + t.text);
@@ -460,7 +461,7 @@ bool read_replies(Q3ScriptReader& r, std::vector<Q3ChatReply>& out) {
   return true;
 }
 
-bool skip_block(Q3ScriptReader& r) {
+bool skip_block(ge::gen3::ScriptReader& r) {
   for (int32_t depth = 1; depth > 0;) {
     Token t;
     if (!r.next(t)) return r.fail("a chat ends early");
@@ -470,7 +471,7 @@ bool skip_block(Q3ScriptReader& r) {
   return true;
 }
 
-bool read_kinds(Q3ScriptReader& r, Q3BotChat& chat) {
+bool read_kinds(ge::gen3::ScriptReader& r, Q3BotChat& chat) {
   for (;;) {
     Token t, k;
     if (!r.next(t)) return r.fail("a chat ends early");
@@ -492,7 +493,7 @@ bool read_kinds(Q3ScriptReader& r, Q3BotChat& chat) {
   }
 }
 
-bool read_bot_chat(Q3ScriptReader& r, Q3BotChat& chat) {
+bool read_bot_chat(ge::gen3::ScriptReader& r, Q3BotChat& chat) {
   bool found = false;
   Token t;
   while (r.next(t)) {
@@ -513,8 +514,8 @@ bool read_bot_chat(Q3ScriptReader& r, Q3BotChat& chat) {
 }
 
 bool read_file(Q3BotChatBook& book, const std::string& file,
-               const std::function<bool(Q3ScriptReader&)>& reader) {
-  Q3ScriptReader r(book.open);
+               const std::function<bool(ge::gen3::ScriptReader&)>& reader) {
+  ge::gen3::ScriptReader r(book.open);
   if (!r.start(file)) {
     book.notes.push_back("can't open the chat file " + file);
     return false;
@@ -597,7 +598,7 @@ bool q3_bot_setup_chat(Q3BotChatBook& book, const Q3ChatFiles& files) {
   book.console_held = 0;
   bool all = true;
   const auto load = [&](const std::string& file, auto& list, auto reader) {
-    if (read_file(book, file, [&](Q3ScriptReader& r) { return reader(r, list); })) return;
+    if (read_file(book, file, [&](ge::gen3::ScriptReader& r) { return reader(r, list); })) return;
     list.clear();
     all = false;
   };
@@ -625,7 +626,7 @@ bool q3_bot_load_chat(Q3BotChatBook& book, Q3BotChatState& bot, const std::strin
   auto chat = std::make_shared<Q3BotChat>();
   chat->file = file;
   chat->name = name;
-  if (!read_file(book, file, [&](Q3ScriptReader& r) { return read_bot_chat(r, *chat); })) {
+  if (!read_file(book, file, [&](ge::gen3::ScriptReader& r) { return read_bot_chat(r, *chat); })) {
     book.notes.push_back("can't load the chat " + name + " from " + file);
     return false;
   }

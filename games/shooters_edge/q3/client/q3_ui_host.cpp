@@ -16,9 +16,9 @@
 #include <utility>
 
 #include "console/cvar.hpp"
+#include "gen3/keys.hpp"
+#include "gen3/text.hpp"
 #include "progs/qvm.hpp"
-#include "shooters_edge/q3/defs/q3_keys.hpp"
-#include "shooters_edge/q3/server/q3_text.hpp"
 
 namespace shooters_edge::client {
 
@@ -64,7 +64,7 @@ std::string text_of(Q3UiVm& m, const int32_t* a, int i) { return vm3::text_at(m.
 
 void note_written(Q3UiVm& m, const std::string& name) {
   for (const std::string& w : m.written)
-    if (server::q3_same_text(w, name)) return;
+    if (ge::gen3::same_text(w, name)) return;
   m.written.push_back(name);
 }
 
@@ -249,7 +249,7 @@ std::array<Answer, kOwnCount> own_calls() {
   };
   // Keys.
   t[33] = [](Q3UiVm& m, const int32_t* a) {
-    return vm3::hand_text(m, a[2], a[3], ge::classic::q3_key_name(a[1]));
+    return vm3::hand_text(m, a[2], a[3], ge::gen3::key_name(a[1]));
   };
   t[34] = [](Q3UiVm& m, const int32_t* a) {
     return vm3::hand_text(m, a[2], a[3], m.lent.binding ? m.lent.binding(a[1]) : std::string());
@@ -385,7 +385,7 @@ bool q3_ui_key(Q3Ui& ui, int32_t key, bool down, Q3CgameFrame& out) {
 }
 
 bool q3_ui_char(Q3Ui& ui, int32_t character, Q3CgameFrame& out) {
-  return enter(ui, &out, kKey, character | ge::classic::kQ3CharFlag, 1);
+  return enter(ui, &out, kKey, character | ge::gen3::kCharFlag, 1);
 }
 
 bool q3_ui_mouse(Q3Ui& ui, int32_t dx, int32_t dy, Q3CgameFrame& out) {
