@@ -47,10 +47,6 @@ constexpr int kSettleFrames = 2;            // physics frames before anyone join
 constexpr double kSettleSeconds = 0.1;      // each one's length, s
 constexpr double kCampaignStep = 1.0 / 72;  // the single-player host's frame, s
 
-// A map by name: `out` filled. The loader owns whatever the spec's models point into, and keeps it
-// until its next call (the campaign drops the old map's server before asking for the next).
-using MapLoader = bool (*)(void* ctx, const std::string& name, MapSpec& out, std::string& error);
-
 struct CampaignOptions {
   QcServerOptions server;  // the loop's settings (the clock and the step are the campaign's)
   MapLoader load = nullptr;

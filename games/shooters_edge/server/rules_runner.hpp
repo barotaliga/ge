@@ -99,6 +99,9 @@ struct StaticEntity {
 
 // A map as a runner starts it: the shooter plugin's (shooter/map_spec.hpp).
 using sh::MapSpec;
+// A map by name: `out` filled. The loader owns whatever the spec's models point into, and keeps it
+// until its next call (a host drops the old map's server before asking for the next).
+using MapLoader = bool (*)(void* ctx, const std::string& name, MapSpec& out, std::string& error);
 
 // The C++ mods on top of the rules: the tables the host loaded (it keeps each library open while
 // the runner lives), lowest first, and this map's host of each (made at `start`).
