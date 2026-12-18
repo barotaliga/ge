@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooters_edge/q2/client/q2_held.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <string_view>
@@ -70,6 +71,13 @@ view::HandFrame step_q2_held(const server::Q2Server& sq, const PlayerState& p, c
   ge::shooter::Vec3f sway_angles = sq.players[0].seen.gun_angles;
   ge::shooter::Vec3f sway_offset = sq.players[0].seen.gun_offset;
   sway_between(s.sway, sway_angles, sway_offset, t, settings.lerp);
+  // v_stride_gun: the rules left their stride's sway out (PlayerState::own_walk), the stride's
+  // added in its place.
+  if ((p.own_walk & 2) != 0) {
+    const std::array<float, 3> a = stride_gun_angles(v.stride, v.stride_clock, p.velocity, p.dead,
+                                                     t, v.motion);
+    sway_angles = sway_angles + ge::shooter::Vec3f{a[0], a[1], a[2]};
+  }
   q2_gun_sway(sway_angles, sway_offset, p.v_angle, in);
   in.place.look_yaw = v.pose.yaw;
   in.place.look_pitch = v.pose.pitch;

@@ -28,6 +28,9 @@
 //   lags a turn: the view's change since the last frame (wrapped to -180..180, held to 45 degrees)
 //   x 0.2 on each axis, the yaw's x 0.1 into the roll too. `gun_x`, `gun_y` and `gun_z` move it
 //   right, forward and down (`Q2View::gun_offset`).
+// - HIS OWN WALK (`Q2ViewIn::own_walk`, `own_gun_walk`): a client that draws its own walk (the
+//   window's stride view, docs/camera.md) asks for the bob and the run's tilt, or the gun's stride
+//   sway, to be left out; the kicks, the turn's lag and the clock stay.
 // - DEAD: no kick; the view lies at `kQ2DeadRoll` and looks `kQ2DeadPitch` up, toward the
 //   killer (the rules give the yaw).
 // - THE OFFSET is the view height, less the fall's dip, plus the bob's height and the weapon's kick
@@ -81,6 +84,10 @@ struct Q2ViewIn {
   float view_height = 22;
   float health = 100;
   bool on_ground = true, ducked = false, dead = false;
+  // The walk his own client draws instead (the window's `v_stride`, asked by `cl_stride`): the
+  // bob's lift, pitch and roll and the run's tilt left out of the view (`own_walk`), the stride's
+  // sway left off the gun (`own_gun_walk`). The stride's clock runs on (its footsteps).
+  bool own_walk = false, own_gun_walk = false;
 };
 
 struct Q2View {

@@ -62,6 +62,7 @@ PlayerState player_state(const Listen& l) {
     p.view_ofs = {n.view_offset[0], n.view_offset[1], n.view_offset[2]};
     p.kick = {n.kick[0], n.kick[1], n.kick[2]};
     p.fov = n.fov;
+    p.own_walk = n.own_walk;
   }
   if (const sv::RunnerCalls* rc = runner_calls(l); rc != nullptr && rc->clock != nullptr)
     rc->clock(l.rules->rules, 0, p.rules_frame, p.rules_age, p.pushed);

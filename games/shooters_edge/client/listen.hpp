@@ -657,6 +657,9 @@ struct PlayerState {
   // The rules work the view out themselves (Quake II's: RulesWorld's `view_set`): `view_ofs` is
   // their eye with its bob, `kick` the angles they add (degrees), `v_angle` the dead view's.
   bool rules_view = false;
+  // The walk those rules left out for the window to draw its own (`cl_stride`'s ask, RulesWorld's
+  // `own_walk`): 1 the bob and the run's tilt, 2 the gun's stride sway.
+  int own_walk = 0;
   // The eye stands this far, in units, up each of the map's axes from where the view works it
   // out, so it never lies exactly on a plane of the map (a place comes over the wire in steps):
   // a 32nd of a unit, a 16th under rules that work the view out themselves (Quake II's). A

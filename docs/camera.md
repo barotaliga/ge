@@ -204,8 +204,13 @@ at least 200 units a second) and rocks it to that foot's side (× `v_stride_roll
 forward tips it down (× `v_stride_runpitch`) and a strafe leans it (× `v_stride_runroll`).
 `v_stride_gun 1` sways the held weapon with the steps and drifts it with the clock, in place of
 the hand's own. Both are off by default, so every game keeps its own feel; Quake III Arena
-draws its own view through the same code under its own settings (`cg_bobup` and the rest), and
-Quake II's rules' view stays its server's. The `se-stride` lab charts the stride against the
+draws its own view through the same code under its own settings (`cg_bobup` and the rest).
+Quake II's rules work the walk out on the server, so the window asks them to leave theirs out
+(the user info key `cl_stride`: 1 the view's bob and run tilt, 2 the gun's stride sway); its
+server then sends the view with only the kicks and the turn's lag, says so in the player's numbers
+(`own_walk`), and the window draws the stride there. A server that does not answer the ask (a
+game library's rules, another Quake II server) keeps its own walk and the window adds none. The
+`se-stride` lab charts the stride against the
 game's own bob over a scripted run.
 
 **Quake II's view is the rules'.** On Quake II's rules (a map of brushes) the server works the
