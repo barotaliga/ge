@@ -11,7 +11,7 @@
 #include "console/manual_page.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/manual.hpp"
-#include "shooters_edge/q1/server/rules_manual.hpp"
+#include "shooters_edge/server/rules_manual.hpp"
 
 namespace {
 

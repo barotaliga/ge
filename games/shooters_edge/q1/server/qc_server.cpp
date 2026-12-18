@@ -26,6 +26,7 @@
 #include "shooters_edge/q1/server/catalogue.hpp"
 #include "shooters_edge/q1/server/client_data.hpp"
 #include "shooters_edge/q1/server/commands.hpp"
+#include "shooters_edge/q1/server/qc_world.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
 #include "shooters_edge/server/rjump_rules.hpp"
 #include "shooters_edge/server/shot_help.hpp"
@@ -362,28 +363,6 @@ void console_print(QcServer& s, const std::string& line) { s.console.push_back(l
 void set_netname(QcServer& s, int e, const std::string& name) {
   *pg::entity_field(s.q.vm, e, s.q.layout->f.netname) =
       static_cast<uint32_t>(pg::engine_string(s.q.vm, name.c_str()));
-}
-
-std::string info_value(const std::vector<std::pair<std::string, std::string>>& info,
-                       const std::string& key) {
-  for (const auto& [k, v] : info)
-    if (k == key) return v;
-  return {};
-}
-
-bool set_info_value(std::vector<std::pair<std::string, std::string>>& info, const std::string& key,
-                    const std::string& value, std::string& old) {
-  for (auto& [k, v] : info) {
-    if (k != key) continue;
-    if (v == value) return false;
-    old = v;
-    v = value;
-    return true;
-  }
-  old.clear();
-  if (value.empty()) return false;
-  info.emplace_back(key, value);
-  return true;
 }
 
 // The settings' cvars written into `set`: every one (`live_only` false, a map starting) or the

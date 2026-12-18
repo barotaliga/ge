@@ -9,7 +9,6 @@
 #include "server/vote.hpp"
 #include "shooter/aim_help.hpp"
 #include "shooters_edge/profiles/items.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 
 namespace shooters_edge::server {
 

@@ -12,6 +12,7 @@
 #include <string>
 
 #include "check.hpp"
+#include "shooters_edge/q1/server/qc_world.hpp"
 #include "shooters_edge_qc_fixture.hpp"
 
 using qcfix::Fixture;

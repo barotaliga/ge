@@ -22,6 +22,7 @@
 #include "shooters_edge/q1/bots/q1_arsenal.hpp"
 #include "shooters_edge/q1/bots/q1_maps.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
+#include "shooters_edge/q1/server/qc_world.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 
