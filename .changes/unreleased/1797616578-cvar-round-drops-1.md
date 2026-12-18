@@ -1,0 +1,6 @@
+---
+type: Removed
+title: Settings that only grew the code are gone (first batch)
+---
+
+The cvar round's first batch of drops. JOIN A GAME no longer has its tuning settings (`sb_inforetries`, `sb_infotimeout`, `sb_infospersec`, `sb_masterretries`, `sb_mastertimeout`, the forwarders' `sb_prox*`, `sb_showproxies`, `sb_ignore_proxy`, `sb_listcache`, `sb_mastercache`, `sb_colorservers`; Quake II's `ui_pingrate` and `ui_colorservers`): it asks at a fixed pace and always keeps each master's last list. A match's recording is named by `demo_name_pov` alone (the `match_format_*` patterns, the `match_name_*` words, `match_auto_logconsole` and `match_auto_sshot` are gone). The demo overlays keep their places (`demo_clock_x`/`_y`, `demo_info_x`/`_y`, `demo_status_x`/`_y` gone), as do `demo_playlist_track_name` and `demo_benchmarkdumps` (timedemo.log is always kept). Every chat line plays the game's talk sound (`s_chat_all`, `s_chat_team`, `s_chat_spec`, `s_chat_other` and their volumes gone); `s_mixahead`, which nothing read, is gone. The frame-time graph keeps one size (`scr_debuggraph_height`, `_scale`, `_shift` gone). `vid_framelatency` and `vid_vsync_lagfix_spare` are gone (`vid_lowlatency` covers them), and `vid_notitle` (Quake II's `win_notitle` now spells `vid_noborder`).

@@ -185,13 +185,11 @@ const std::vector<Setting>& settings() {
       // Forwarders.
       {flag("sb_findroutes", false,
             "Whether JOIN A GAME looks for faster routes to the servers through forwarders.",
-            "0: no (the default); 1: yes, and joining goes the fastest way",
-            "cl_proxyaddr"),
+            "0: no (the default); 1: yes, and joining goes the fastest way", "cl_proxyaddr"),
        [](Knobs& k) -> Target { return &k.hops.find; }},
       {flag("sb_autoupdate", true,
             "Whether JOIN A GAME looks for servers again each time it opens.",
-            "0: the last list stays until you press R; 1: yes (the default)",
-            "sb_autohide"),
+            "0: the last list stays until you press R; 1: yes (the default)", "sb_autohide"),
        [](Knobs& k) -> Target { return &k.keep.reopen; }},
   };
   return table;

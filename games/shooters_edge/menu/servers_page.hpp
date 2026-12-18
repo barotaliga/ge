@@ -31,13 +31,14 @@
 //   servers they hide; a list they empty says so, not "no servers found".
 // - THE COLUMNS (`sb_show*`, `sb_status`) and THE SORT (`sb_sortservers`): servers_page.cpp.
 // - ROUTES (`sb_findroutes` 1): once the refresh is done, each forwarder listed is asked for the
-//   servers it reaches (engine/forward/routes.hpp, 10 a second, 3 tries, 1 s apart), and the PING column
-//   shows the best summed route; the foot says the route, a join goes through it (`cl_proxyaddr`
-//   set to the forwarders, cleared for a straight one), as `connectbr` and `observebr` do on the
-//   console.
+//   servers it reaches (engine/forward/routes.hpp, 10 a second, 3 tries, 1 s apart), and the PING
+//   column shows the best summed route; the foot says the route, a join goes through it
+//   (`cl_proxyaddr` set to the forwarders, cleared for a straight one), as `connectbr` and
+//   `observebr` do on the console.
 // - THE QUERIES: every server and master is asked 3 times, 1 s apart, 100 servers a second; a
-//   master's last list is kept in the game's sb/cache and asked when it is silent; `sb_liveupdate` (2 s; 0 off) asks the
-//   selected server again after a refresh; `sb_autoupdate` 0 keeps the last list (R refreshes).
+//   master's last list is kept in the game's sb/cache and asked when it is silent; `sb_liveupdate`
+//   (2 s; 0 off) asks the selected server again after a refresh; `sb_autoupdate` 0 keeps the last
+//   list (R refreshes).
 // The page keeps its own clock (the frames' dt summed), so pings share its sends' microseconds; a
 // lab or a test hands it a simulated network's transport (`use_transport`) and advances it.
 //
@@ -220,9 +221,9 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   int effective_ping() const;  // sb_maxping, or sb_pinglimit when sb_hidehighping is lower
   void read_settings();  // the sort's codes and the info filter's words, when their text changed
   void route_frame();
-  void add_cached();       // the masters' kept lists, asked beside them
-  void write_caches();     // once a refresh is done: each master's list
-  void tell_done();        // once a refresh is done: the player's f_sbrefreshdone
+  void add_cached();    // the masters' kept lists, asked beside them
+  void write_caches();  // once a refresh is done: each master's list
+  void tell_done();     // once a refresh is done: the player's f_sbrefreshdone
   std::filesystem::path master_cache_path(const ge::net::Address& master) const;
   std::string route_words(int index) const;
   std::string ping_words(int index, int ping_ms) const;
@@ -282,20 +283,20 @@ class ServersPage {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   std::string info_filter_;                         // sb_info_filter
   bool show_address_ = false, show_ping_ = true, show_game_ = false;  // sb_show*
   bool show_map_ = true, show_players_ = true, show_fl_ = false, show_tl_ = false;
-  bool status_ = true;                                                  // sb_status
-  std::string sort_servers_ = "32";                                     // sb_sortservers
+  bool status_ = true;               // sb_status
+  std::string sort_servers_ = "32";  // sb_sortservers
   // How every server, master and forwarder is asked: 3 tries 1 s apart, 100 servers and 10
   // forwarders a second.
   static constexpr int32_t kTries = 3;
   static constexpr int64_t kWaitUs = 1000000;
   static constexpr int32_t kAsksPerSecond = 100, kForwarderAsksPerSecond = 10;
-  float live_update_ = 2;                                               // sb_liveupdate, s
-  int32_t autohide_ = 1;                                                // sb_autohide
-  bool autoupdate_ = true;                                              // sb_autoupdate
-  bool find_routes_ = false;                                            // sb_findroutes
+  float live_update_ = 2;     // sb_liveupdate, s
+  int32_t autohide_ = 1;      // sb_autohide
+  bool autoupdate_ = true;    // sb_autoupdate
+  bool find_routes_ = false;  // sb_findroutes
   std::filesystem::path cache_dir_;
-  bool cache_written_ = false;                     // this refresh's caches written
-  bool told_done_ = true;                          // this refresh's f_sbrefreshdone run
+  bool cache_written_ = false;           // this refresh's caches written
+  bool told_done_ = true;                // this refresh's f_sbrefreshdone run
   ge::console::Console* con_ = nullptr;  // the filter keys set the cvars through it
   ge::net::ServerFilter filter_;
   int hidden_ = 0;

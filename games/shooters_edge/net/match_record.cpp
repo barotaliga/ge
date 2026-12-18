@@ -124,7 +124,6 @@ void put(JoinedFile& f, const uint8_t* bytes, size_t n) {
               static_cast<std::streamsize>(packed.size()));
 }
 
-
 void close_file(Remote& r) {
   if (r.file.path.empty()) return;
   remote_record_flush(r);
