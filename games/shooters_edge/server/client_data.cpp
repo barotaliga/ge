@@ -70,8 +70,7 @@ void take_client_data(QcServer& s) {
   pg::Vm& vm = s.q.vm;
   // The ideal pitch is the single-player form's alone: the multiplayer form's own, never touched.
   const bool pitch = f.idealpitch >= 0;
-  const auto scale =
-      pitch ? static_cast<float>(s.cvars.find("sv_idealpitchscale")->number) : 0.f;
+  const auto scale = pitch ? static_cast<float>(s.cvars.find("sv_idealpitchscale")->number) : 0.f;
   for (int i = 0; i < sh::kMaxClients; i++) {
     ClientInfo& c = s.clients[i];
     c.blow = ClientBlow{};

@@ -27,7 +27,7 @@ using sb::SoundClass;
 
 constexpr float kSnapMin = 200;     // a guess is put on a spot this near it at the least, units
 constexpr float kSnapSlack = 1.5f;  // and up to this many times the ear's error further
-constexpr float kBlowNear = 160;    // a hit from nearer than this is a blast at its feet: no bearing
+constexpr float kBlowNear = 160;  // a hit from nearer than this is a blast at its feet: no bearing
 
 float dist(sh::Vec3f a, sh::Vec3f b) {
   const sh::Vec3f d = a - b;

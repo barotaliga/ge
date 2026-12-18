@@ -516,9 +516,9 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // point each is about, for the squad's voice to carry; whoever drives it empties both.
   std::vector<VoiceLine> voice_out;
   bool voiced = false;
-  double held = 0;               // in the mode this long (worked out when it changes)
-  double mode_at = 0;            // server time it entered the mode
-  double heard_t = -1;           // the server time whose sounds were last taken in
+  double held = 0;      // in the mode this long (worked out when it changes)
+  double mode_at = 0;   // server time it entered the mode
+  double heard_t = -1;  // the server time whose sounds were last taken in
   // Where this command's hits came from, as a client is told (a damage message's origin); the
   // ears take a blow from afar as the enemy heard there (ears.hpp). Empty on a server's seat.
   std::vector<sh::Vec3f> hurt_from;
