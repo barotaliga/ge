@@ -42,6 +42,7 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/labs/limp_skin.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -260,6 +261,8 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
       return;
     }
   }
+  for (int v = 0; v < kLooks; ++v)  // the bodies' bones (ragdoll_rigs.hpp)
+    shooters_edge::labs::wait_for_rigs(cl::world_models(*drawn[v]));
   ge::gpu::Target out = ge::gpu::create_target(*s.device, "se-q2-deaths.final", s.w, s.h);
   cl::ViewState shown;
   cl::FxState state[kLooks];
@@ -274,6 +277,7 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   double t = 0, next_draw = -1;
   std::vector<gl::Picture> gif;
   std::vector<std::vector<gl::Picture>> moments;
+  shooters_edge::labs::LimpSkin limp;  // the limp body's skin as it lies (limp_skin.hpp)
   for (int i = 0; i <= end; i++) {
     if (i == kill_at) kill(g);
     hold(g);
@@ -304,6 +308,9 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
       row.push_back(gl::Picture{int(img.width), int(img.height), img.rgba});
     }
     if (row.size() != size_t(kLooks)) continue;
+    for (int v = 0; v < kLooks; ++v)
+      if (s.looks[v].ce.ragdolls)
+        limp = shooters_edge::labs::limp_skin(cl::world_models(*drawn[v]).ragdolls);
     next_draw += 1.0 / 25;
     std::vector<std::string> names(kLookNames, kLookNames + kLooks);
     gif.push_back(es::sheet_of(row, names, kLooks));
@@ -312,6 +319,10 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   sv::Q2Server* sq = sv::q2_of(*g.l.rules);
   lab.metric(std::string(k.name) + ".dead", sq->entities[size_t(g.monster)].health <= 0 ? 1 : 0,
              "count", gl::Det::measured);
+  for (int v = 0; v < kLooks; ++v)
+    if (s.looks[v].ce.ragdolls)
+      shooters_edge::labs::report_limp(lab, k.name, limp,
+                                       shooters_edge::labs::rig_notes(cl::world_models(*drawn[v])));
   cl::listen_stop(g.l);
   if (gif.empty()) return;
   std::vector<gl::Picture> sheet;

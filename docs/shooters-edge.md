@@ -1392,7 +1392,8 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
 10. **Classic enhance on it**: every stage of `games/shooters_edge/classicenhance` run on the row,
    each stage's count checked against the packs (a stage that reports zero is a gap, not a pass:
    Quake II's textures were outside its maps, its models all shared one file name, its palette
-   was a picture), its own enhanced effects in a file of its module (`q2/client/q2_enhance_fx`).
+   was a picture), what only it draws in the shared effect loop in its row of that loop's table
+   (`q2/client/q2_world_fx`, its looks as data in `q2_enhance_fx`).
    Then the window draws every stage's output under the same classic-enhance switches.
 11. **Its rules** in its `server/` (`q3/server/q3_rules.hpp`; monsters as tables in `defs/`, as
    `q2/defs`), as C++ on the rules runner, never QC of our own; played by bots with a golden

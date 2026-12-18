@@ -6,6 +6,8 @@
 // ge:keywords q2 q2-runner run-command intermission frame-100ms fill-world world-rows mirror-pool
 // ge:skill shooter
 // ge:test tests/shooters_edge_q2_server_test.cpp
+#include <cstdlib>
+
 #include "shooters_edge/q2/server/q2_server_internal.hpp"
 
 namespace shooters_edge::server {
@@ -183,6 +185,14 @@ sh::Vec3f figure_angles(const Q2Server& s, const Q2Player& p) {
   return {pitch / 3, p.view_angles.y, (side < 0 ? -lean : lean) * 4};
 }
 
+// The walk a player's client asked to draw itself (`cl_stride`: 1 the bob and the run's tilt, 2
+// the gun's stride sway), from his user info; 0 none.
+static int own_walk(const Q2Server& s, int slot) {
+  for (const auto& [k, v] : s.clients[slot].userinfo)
+    if (k == "cl_stride") return std::atoi(v.c_str()) & 3;
+  return 0;
+}
+
 // The player's view this frame (games/shooters_edge/q2/defs/q2_view.hpp): the bob, the tilts and
 // the kicks into `Q2Player::seen`; dead, the view lying on its side, looking up at the killer.
 void view_frame(Q2Server& s, int slot) {
@@ -204,6 +214,9 @@ void view_frame(Q2Server& s, int slot) {
   in.on_ground = p.on_ground;
   in.ducked = (p.move.flags & ge::classic::kSqDucked) != 0;
   in.dead = !p.alive;
+  const int own = own_walk(s, slot);
+  in.own_walk = (own & 1) != 0;
+  in.own_gun_walk = (own & 2) != 0;
   const float scale = in.ducked ? 4.0f : 1.0f;  // the stride's clock, as the view reads it
   const int stride = static_cast<int>(p.view.bob_time * scale);
   p.seen = ge::classic::step_q2_view(p.view, set, in);
@@ -373,6 +386,7 @@ void fill_rows(Q2Server& s) {
     wc.numbers.frags = p.frags;
     wc.numbers.view_z = p.view_height;
     wc.numbers.view_set = true;
+    wc.numbers.own_walk = own_walk(s, i);
     const bool still = s.intermission_at > 0 || c.spectator;  // no bob, no kick
     const sh::Vec3f off =
         still ? sh::Vec3f{0, 0, s.intermission_at > 0 ? 0 : p.view_height} : p.seen.offset;

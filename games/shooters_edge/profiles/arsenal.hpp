@@ -14,8 +14,9 @@
 // - **An armour row** (`ArmourRow`): its slot (1..3: the map's three armour items, weakest
 //   first), the share of a blow it takes, its amount, its pickup's model, skin and sound.
 // - **Another game's looks** (`ItemLook`, classic remix): the model and pickup sound another game
-//   lends the rules' ammunition and health (`set arsenal_ammo<n> "<model> <sound> <lift>"`,
-//   `arsenal_health<n>`), and a weapon's pickup sound (`arsenal_pickup`).
+//   lends the rules' ammunition, health and artifacts (`set arsenal_ammo<n> "<model> <sound>
+//   <lift>"`, `arsenal_health<n>`, `arsenal_power<n>`: the quad, the pentagram, the ring, the
+//   suit), and a weapon's pickup sound (`arsenal_pickup`).
 // - **Into the program**: `arsenal_lines` writes each row as a server setting
 //   (`set arsenal_weapon<slot> "<fields>"`, `set arsenal_armour<slot> "<fields>"`), which the
 //   program reads with `cvar_string` (an extension both program forms have) as a map starts; a
@@ -119,8 +120,9 @@ struct ArmourRow {
   std::string_view model;
   std::string_view sound;
   // Quake II's take rule (games/shooters_edge/q2/defs/q2_body.hpp): the most it holds, a picked-up
-  // one adding onto the worn one up to it; 0: Quake's, the better armour replacing the worn one
-  // outright.
+  // one adding onto the worn one up to it; below 0, Quake III Arena's pooled rule: one count every
+  // armour adds onto up to -most, at the one share every armour takes; 0: Quake's, the better
+  // armour replacing the worn one outright.
   int32_t most = 0;
   int32_t lift = 0;  // as a weapon row's: how far above the floor its model's origin stands
 };
@@ -235,7 +237,7 @@ inline std::string weapon_text(const WeaponRow& w) {
 inline std::string armour_text(const ArmourRow& a) {
   return number_text(a.absorb) + " " + number_text(float(a.amount)) + " " +
          number_text(float(a.skin)) + " " + std::string(a.model) + " " + std::string(a.sound) +
-         (a.most > 0 || a.lift > 0 ? " " + number_text(float(a.most)) : "") +
+         (a.most != 0 || a.lift > 0 ? " " + number_text(float(a.most)) : "") +
          (a.lift > 0 ? " " + number_text(float(a.lift)) : "");
 }
 

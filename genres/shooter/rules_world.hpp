@@ -98,6 +98,9 @@ struct PlayerNumbers {
   bool view_set = false;
   float view_offset[3] = {}, kick[3] = {};
   float gun_offset[3] = {}, gun_angles[3] = {};  // the held weapon's own shift and sway
+  // The walk the rules left out at the player's ask, for his client to draw its own: 1 the bob
+  // and the run's tilt, 2 the stride's sway of the gun (bits; 0 the rules draw both).
+  int own_walk = 0;
   float blend[4] = {};  // the tint over his view the rules lay (Quake II's), r g b a in 0..1
   // The same without the damage flash, and the flash alone, for a window that draws the flash
   // apart (as a frame round the view's edge); a rules that keeps none apart leaves both 0.

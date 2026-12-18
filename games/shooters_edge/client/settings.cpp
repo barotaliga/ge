@@ -338,12 +338,23 @@ void send_user_info(Listen& l, const ge::console::Console& con, UserInfo& info) 
     fov = ge::core::num::to_string(sent);
     break;
   }
+  // The stride view drawn here (v_stride, v_stride_gun): rules that work the walk out themselves
+  // (Quake II's) leave theirs out (`cl_stride`: 1 the view's, 2 the gun's), so it is not drawn
+  // twice. Told a new server only when asked for.
+  const auto on = [&con](const char* cvar) {
+    const ge::console::Cvar* c = con.cvars().find(cvar);
+    return c != nullptr && c->on();
+  };
+  const std::string stride =
+      std::to_string((on("v_stride") ? 1 : 0) | (on("v_stride_gun") ? 2 : 0));
   if (l.server == info.sent_to && name == info.name && info.top == info.sent_top &&
       info.bottom == info.sent_bottom && info.skin == info.sent_skin &&
-      info.model == info.sent_model && fov == info.sent_fov)
+      info.model == info.sent_model && fov == info.sent_fov && stride == info.sent_stride)
     return;
   const bool fov_new = l.server != info.sent_to || fov != info.sent_fov;
+  const bool stride_new = l.server != info.sent_to ? stride != "0" : stride != info.sent_stride;
   info.sent_fov = fov;
+  info.sent_stride = stride;
   info.sent_to = l.server;
   info.name = name, info.sent_top = info.top, info.sent_bottom = info.bottom;
   info.sent_skin = info.skin;
@@ -362,6 +373,7 @@ void send_user_info(Listen& l, const ge::console::Console& con, UserInfo& info) 
   set("skin", info.skin);
   if (model_named) set("model", info.model);
   if (told && fov_new) set("fov", fov);
+  if (stride_new) set("cl_stride", stride);
   if (l.room) return;  // a team game's lobby wears the team's colours (lobby.cpp)
   set("topcolor", std::to_string(info.top));
   set("bottomcolor", std::to_string(info.bottom));

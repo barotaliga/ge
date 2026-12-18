@@ -348,7 +348,8 @@ void backpack_say(A& q, float had) {
   say_to(q, o, kPrintLow, {q.s(s_nl)});
 }
 
-void power_start(A& q, int32_t mdl, int32_t snd, float bit) {
+// An artifact: `setting` is its look in another game (classic remix, `arsenal_power<n>`).
+void power_start(A& q, int32_t mdl, int32_t snd, float bit, int32_t setting) {
   const int32_t me = q.self();
   q.set_f(me, q.L.f.items, bit);
   q.set_i(me, q.L.f.touch, q.fn(fn_power_touch));
@@ -357,7 +358,7 @@ void power_start(A& q, int32_t mdl, int32_t snd, float bit) {
   } else if (bit == kItInvulnerability) {
     q.set_f(me, q.L.f.effects, kEfDimlight | kEfRed);
   }
-  item_start(q, mdl, snd, {-16, -16, -24}, {16, 16, 32}, 60);
+  dressed_start(q, setting, mdl, snd, {-16, -16, -24}, {16, 16, 32}, 60);
 }
 
 // A power's end told 3 s before it comes, once, in the loaded game's words (none in ours).
@@ -455,8 +456,19 @@ void armour_touch(A& q) {
   const int32_t me = q.self();
   const int32_t o = q.other();
   const float items = q.f(o, q.L.f.items);
+  if (q.f(me, q.L.f.max_health) < 0) {
+    // Quake III Arena's armour (classic remix): one count every armour adds onto, up to its most,
+    // at the one share each takes; refused only by one already at the most.
+    const float most = 0 - q.f(me, q.L.f.max_health);
+    const float worn = q.f(o, q.L.f.armorvalue);
+    if (worn >= most) return;
+    q.set_f(o, q.L.f.armortype, q.f(me, q.L.f.armortype));
+    const float sum = worn + q.f(me, q.L.f.armorvalue);
+    q.set_f(o, q.L.f.armorvalue, sum > most ? most : sum);
+    q.set_f(o, q.L.f.items, items - band(items, kItArmorAll) + q.f(me, q.L.f.items));
+  } else
 #if SE_BUILT_Q2
-  if (q.f(me, q.L.f.max_health) > 0) {
+      if (q.f(me, q.L.f.max_health) > 0) {
     // Quake II's armour (classic remix): its own rule, the new adding onto the worn up to its most.
     const int worn = q.f(o, q.L.f.armorvalue) > 0 ? gc::q2_armour_tier(q.f(o, q.L.f.armortype)) : 0;
     const gc::Q2Armour now = gc::q2_take_armour(worn, static_cast<int>(q.f(o, q.L.f.armorvalue)),
@@ -731,22 +743,23 @@ void power_touch(A& q) {
 }
 
 void item_artifact_super_damage(A& q) {
-  power_start(q, q.s(s_quaddama_mdl), q.s(s_damage_wav), kItQuad);
+  power_start(q, q.s(s_quaddama_mdl), q.s(s_damage_wav), kItQuad, q.s(s_arsenal_power1));
 }
 void item_artifact_invulnerability(A& q) {
-  power_start(q, q.s(s_invulner_mdl), q.s(s_protect_wav), kItInvulnerability);
+  power_start(q, q.s(s_invulner_mdl), q.s(s_protect_wav), kItInvulnerability,
+              q.s(s_arsenal_power2));
 }
 // The ring: its holder is seen only as a pair of eyes for its time.
 void item_artifact_invisibility(A& q) {
   q.precache_model(q.s(s_eyes_mdl));
   q.precache_sound(q.s(s_inv2_wav));
-  power_start(q, q.s(s_invisibl_mdl), q.s(s_inv1_wav), kItInvisibility);
+  power_start(q, q.s(s_invisibl_mdl), q.s(s_inv1_wav), kItInvisibility, q.s(s_arsenal_power3));
 }
 // The hazard suit: its wearer breathes under water and takes no harm from slime, and lava burns
 // him once a second instead of five times.
 void item_artifact_envirosuit(A& q) {
   q.precache_sound(q.s(s_suit2_wav));
-  power_start(q, q.s(s_suit_mdl), q.s(s_suit_wav), kItSuit);
+  power_start(q, q.s(s_suit_mdl), q.s(s_suit_wav), kItSuit, q.s(s_arsenal_power4));
 }
 
 namespace {

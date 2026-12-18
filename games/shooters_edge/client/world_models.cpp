@@ -36,6 +36,7 @@
 #include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
 #include "shooters_edge/client/power_shells.hpp"
+#include "shooters_edge/client/ragdoll_rigs.hpp"
 #include "shooters_edge/client/world_models_internal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #if SE_BUILT_Q2
@@ -508,6 +509,12 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       if (frame_b < k.death_length.size())
         in.start = limp_step(limp_world.start_share, k.death_length[frame_b]);
       in.shape = k.ragdoll;
+      // Bones from its own frames, once they are worked out (ragdoll_rigs.hpp).
+      if (const ge::ragdoll::Rig* rig = rig_now(k.rig);
+          rig_fits(rig, p.scale, m.shapes[g.model].vertex_count())) {
+        in.rig = rig;
+        in.shape = &rig->shape;
+      }
       in.mesh = &m.shapes[g.model];
       in.base = m.morph_base[g.model];
       in.pose = &g.now;

@@ -16,6 +16,7 @@
 #include "shooters_edge/app/corpse_burst.hpp"
 #include "shooters_edge/app/figure_frames.hpp"
 #include "shooters_edge/client/ragdoll_gore.hpp"
+#include "shooters_edge/client/ragdoll_rigs.hpp"
 
 namespace shooters_edge::client {
 
@@ -331,6 +332,7 @@ void track_way(Ragdolls& r, int entity, const double at[3], double t) {
 // m), the way it faces and its speed.
 struct BodyStart {
   const rg::Shape* shape = nullptr;
+  const rg::Rig* rig = nullptr;  // its bones from its frames (`shape` the rig's), or null
   std::span<const Vec3> verts;
   std::span<const uint32_t> tris;
   Vec3 origin, up, forward;
@@ -377,15 +379,12 @@ Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
   frame.origin = s.origin;
   frame.up = s.up;
   frame.forward = s.forward;
-  const rg::Fit fit = rg::fit_shape(*s.shape, s.verts, frame);
   rg::Settings settings;
   settings.gravity = {0, -world.gravity_m, 0};
   Ragdoll b;
   b.shape = s.shape;
-  b.body = rg::make_body(*s.shape, fit, s.velocity, settings);
-  for (int32_t i = 0; i < b.body.points; i++)
-    b.body.radius[size_t(i)] = std::max(b.body.radius[size_t(i)], kMinRadiusM);
-  b.skin = rg::bind_skin(b.body, s.verts, {}, s.tris);
+  b.body = figure_body(*s.shape, s.rig, s.verts, s.tris, frame, s.velocity, settings, kMinRadiusM,
+                       b.skin);
   b.normal_sign = winding_sign(s.verts, s.tris, scratch);
   b.place[0] = s.origin.x;
   b.place[1] = s.origin.y;
@@ -538,6 +537,7 @@ std::vector<Ragdoll>::iterator new_body(Ragdolls& r, const RagdollWorld& world, 
   const auto tracked = r.ways.find(in.entity);
   const Vec3 velocity = tracked == r.ways.end() ? Vec3{0, 0, 0} : tracked->second.velocity;
   const BodyStart start{in.shape,
+                        in.rig,
                         r.verts,
                         in.mesh->indices,
                         origin,
@@ -953,7 +953,7 @@ bool ragdoll_points(Ragdolls& r, const RagdollWorld& world, const LimpPoints& in
     } else if (const auto tracked = r.ways.find(in.entity); tracked != r.ways.end()) {
       velocity = tracked->second.velocity;
     }
-    const BodyStart start{in.shape, in.verts,   in.tris,  in.origin,
+    const BodyStart start{in.shape, nullptr,    in.verts, in.tris,         in.origin,
                           in.up,    in.forward, velocity, !in.has_velocity};
     Ragdoll b = start_body(world, start, t, r.normals);
     b.entity = in.entity;

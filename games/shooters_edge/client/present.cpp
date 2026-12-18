@@ -254,8 +254,10 @@ ge::render::FrameView frame_view(const Listen& l, ViewState& v, int frames, doub
   const bool intermission = l.campaign_host != nullptr && l.campaign.end != LevelEnd::none;
   if (intermission) row.bob = row.roll_angle = row.kick_pitch = row.kick_roll = 0;
   // The stride view (v_stride) walks the eye in place of the rig's bob and strafe roll; the rules'
-  // own view (Quake II's) keeps its own.
-  const bool striding = v.stride.view && !me.rules_view && !intermission;
+  // own view (Quake II's) keeps its own unless they left their walk out at the window's ask
+  // (`cl_stride`, settings.cpp's send_user_info).
+  const bool striding =
+      v.stride.view && (!me.rules_view || (me.own_walk & 1) != 0) && !intermission;
   if (striding) row.bob = row.roll_angle = 0;
   ge::camera::Subject s = subject_of(l, row);
   if (v.viewheight_m > 0 && !me.rules_view) row.eye_stand_m = v.viewheight_m;

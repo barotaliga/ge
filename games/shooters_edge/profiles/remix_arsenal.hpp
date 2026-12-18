@@ -159,6 +159,12 @@ inline constexpr ItemLook kQ1AsQ2Looks[] = {
      ge::classic::kQ2HealthLarge},
     {"arsenal_health3", "models/items/mega_h/tris.md2", "items/m_health.wav", kQ2Lift,
      ge::classic::kQ2HealthMega},
+    // The artifacts Quake II has: the quad, the pentagram as the invulnerability, the suit as the
+    // environment suit (Quake II has no ring), each heard as Quake's own ("-": `cr_sounds` alone
+    // swaps a sound); its artifacts stand 15 over the floor, Quake's 24.
+    {"arsenal_power1", "models/items/quaddama/tris.md2", "-", kQ2Lift - 24},
+    {"arsenal_power2", "models/items/invulner/tris.md2", "-", kQ2Lift - 24},
+    {"arsenal_power4", "models/items/enviro/tris.md2", "-", kQ2Lift - 24},
 };
 // The view models by slot, 1..8.
 inline constexpr std::string_view kQ1AsQ2Held[] = {
@@ -233,6 +239,41 @@ inline constexpr std::string_view kQ1AsQ3Held[] = {
     "models/weapons2/shotgun/shotgun.md3",   "models/weapons2/plasma/plasma.md3",
     "models/weapons2/railgun/railgun.md3",   "models/weapons2/grenadel/grenadel.md3",
     "models/weapons2/rocketl/rocketl.md3",   "models/weapons2/lightning/lightning.md3"};
+// How far above the floor Quake III Arena's items stand: they are measured from their middle, 15
+// units over the floor, as Quake II's are.
+inline constexpr int32_t kQ3Lift = 15;
+// Quake III Arena's power-ups against Quake's artifacts, which stand 24 units over the floor.
+inline constexpr int32_t kQ3PowerLift = kQ3Lift - 24;
+// Its three armours as Quake III Arena's: the green and the yellow the yellow armour (50), the
+// red the red (100), each taking 0.66 of a blow (`kQ3ArmourTakes`), taken by Quake III Arena's
+// pooled rule: one count, each pickup adding onto it up to 200 (a negative most, `ArmourRow`).
+inline constexpr ArmourRow kQ1AsQ3Armour[] = {
+    {1, 0.66f, 50, 0, "models/powerups/armor/armor_yel.md3", "misc/ar2_pkup.wav", -200, kQ3Lift},
+    {2, 0.66f, 50, 0, "models/powerups/armor/armor_yel.md3", "misc/ar2_pkup.wav", -200, kQ3Lift},
+    {3, 0.66f, 100, 0, "models/powerups/armor/armor_red.md3", "misc/ar2_pkup.wav", -200, kQ3Lift},
+};
+// Its ammunition, health and artifacts as Quake III Arena's, each giving Quake III Arena's own
+// amount (its item table, q3/defs/q3_items.cpp): the shells as the bullets (the machinegun is the
+// spawn's weapon on them), the nails as the plasma gun's cells, the rockets as rockets, the cells
+// as the railgun's slugs; the small health the 25, the plain one the 50, the mega health the
+// mega; the quad, the pentagram and the suit as the quad damage and the battle suit, the ring as
+// the invisibility, each heard as Quake's own ("-": `cr_sounds` alone swaps a sound).
+inline constexpr ItemLook kQ1AsQ3Looks[] = {
+    {"arsenal_ammo1", "models/powerups/ammo/machinegunam.md3", "misc/am_pkup.wav", kQ3Lift, 50},
+    {"arsenal_ammo2", "models/powerups/ammo/plasmaam.md3", "misc/am_pkup.wav", kQ3Lift, 30},
+    {"arsenal_ammo3", "models/powerups/ammo/rocketam.md3", "misc/am_pkup.wav", kQ3Lift, 5},
+    {"arsenal_ammo4", "models/powerups/ammo/railgunam.md3", "misc/am_pkup.wav", kQ3Lift, 10},
+    {"arsenal_health1", "models/powerups/health/medium_cross.md3", "items/n_health.wav", kQ3Lift,
+     25},
+    {"arsenal_health2", "models/powerups/health/large_cross.md3", "items/l_health.wav", kQ3Lift,
+     50},
+    {"arsenal_health3", "models/powerups/health/mega_cross.md3", "items/m_health.wav", kQ3Lift,
+     100},
+    {"arsenal_power1", "models/powerups/instant/quad.md3", "-", kQ3PowerLift},
+    {"arsenal_power2", "models/powerups/instant/enviro.md3", "-", kQ3PowerLift},
+    {"arsenal_power3", "models/powerups/instant/invis.md3", "-", kQ3PowerLift},
+    {"arsenal_power4", "models/powerups/instant/enviro.md3", "-", kQ3PowerLift},
+};
 #endif  // SE_REMIX_Q1_Q3
 
 struct RemixArsenal {
@@ -251,8 +292,10 @@ inline constexpr std::array<RemixArsenal, remix_rows(1, SE_REMIX_Q1_Q2, SE_REMIX
                      kQ1AsQ2Held},
 #endif
 #if SE_REMIX_Q1_Q3
-        // Quake III Arena's weapons alone: the armour and every other item stay Quake's own.
-        RemixArsenal{"q1", "q3", {kQ1AsQ3Weapons, kQ1Armour}, kQ1AsQ3Held},
+        RemixArsenal{"q1",
+                     "q3",
+                     {kQ1AsQ3Weapons, kQ1AsQ3Armour, kQ1AsQ3Looks, "misc/w_pkup.wav"},
+                     kQ1AsQ3Held},
 #endif
     };
 
@@ -351,6 +394,36 @@ inline constexpr Look kQ2AsQ1[] = {
 };
 #endif  // SE_REMIX_Q1_Q2
 
+// Quake II's rules in Quake III Arena's things (`RemixArms::looks`): the weapons are Quake III
+// Arena's own, fired whole (q2/server/q2_arena_arms.hpp); the rest of what lies on a map wears
+// Quake III Arena's model of the same role (q3/defs/q3_item_roles.hpp): the jacket and combat
+// armour the yellow armour, the body armour the red, the shard the shard; the stimpack the 5
+// health, the medium and large health the 25 and the 50, the mega health the mega; each ammunition
+// box the one of the weapon it feeds (the cells the plasma gun's); the quad, the invulnerability
+// and the environment suit the quad damage and the battle suit. Both games measure their items from
+// their middle, 15 units over the floor, so none moves; the amounts stay Quake II's rules'.
+#if SE_REMIX_Q2_Q3
+inline constexpr Look kQ2AsQ3[] = {
+    {"models/items/armor/shard/tris.md2", "models/powerups/armor/shard.md3"},
+    {"models/items/armor/jacket/tris.md2", "models/powerups/armor/armor_yel.md3"},
+    {"models/items/armor/combat/tris.md2", "models/powerups/armor/armor_yel.md3"},
+    {"models/items/armor/body/tris.md2", "models/powerups/armor/armor_red.md3"},
+    {"models/items/healing/stimpack/tris.md2", "models/powerups/health/small_cross.md3"},
+    {"models/items/healing/medium/tris.md2", "models/powerups/health/medium_cross.md3"},
+    {"models/items/healing/large/tris.md2", "models/powerups/health/large_cross.md3"},
+    {"models/items/mega_h/tris.md2", "models/powerups/health/mega_cross.md3"},
+    {"models/items/ammo/shells/medium/tris.md2", "models/powerups/ammo/shotgunam.md3"},
+    {"models/items/ammo/bullets/medium/tris.md2", "models/powerups/ammo/machinegunam.md3"},
+    {"models/items/ammo/grenades/medium/tris.md2", "models/powerups/ammo/grenadeam.md3"},
+    {"models/items/ammo/rockets/medium/tris.md2", "models/powerups/ammo/rocketam.md3"},
+    {"models/items/ammo/cells/medium/tris.md2", "models/powerups/ammo/plasmaam.md3"},
+    {"models/items/ammo/slugs/medium/tris.md2", "models/powerups/ammo/railgunam.md3"},
+    {"models/items/quaddama/tris.md2", "models/powerups/instant/quad.md3"},
+    {"models/items/invulner/tris.md2", "models/powerups/instant/enviro.md3"},
+    {"models/items/enviro/tris.md2", "models/powerups/instant/enviro.md3"},
+};
+#endif  // SE_REMIX_Q2_Q3
+
 struct RemixLooks {
   std::string_view played;  // the content profile id whose rules play
   std::string_view items;   // the content profile id whose things they wear
@@ -371,20 +444,21 @@ constexpr const RemixLooks* remix_looks(std::string_view played, std::string_vie
   return nullptr;
 }
 
-// THE WEAPONS ALONE: the played game's own rules fire `items`'s weapons whole (its `sv_wear`),
-// and rename nothing else they draw: Quake II's rules with Quake III Arena's nine
-// (q2/server/q2_arena_arms.hpp), on Quake II's own items, armour and status bar; Quake III
-// Arena's rules with Quake's eight or eight of Quake II's in its own slots
-// (q3/server/q3_worn_arms.hpp).
+// THE WEAPONS WHOLE ON THE GAME'S OWN BAR: the played game's own rules fire `items`'s weapons whole
+// (its `sv_wear`) and keep their own status bar and held set's order: Quake II's rules with Quake
+// III Arena's nine (q2/server/q2_arena_arms.hpp), the rest of what lies on a map renamed to Quake
+// III Arena's (`looks`, `kQ2AsQ3`), its amounts Quake II's; Quake III Arena's rules with Quake's
+// eight or eight of Quake II's in its own slots (q3/server/q3_worn_arms.hpp).
 struct RemixArms {
-  std::string_view played;  // the content profile id whose rules play
-  std::string_view items;   // the content profile id whose weapons they fire
+  std::string_view played;           // the content profile id whose rules play
+  std::string_view items;            // the content profile id whose weapons they fire
+  std::span<const Look> looks = {};  // what else the rules draw renamed (none: their own)
 };
 inline constexpr std::array<RemixArms, remix_rows(2, false, false, SE_REMIX_Q2_Q3) +
                                            remix_rows(1, false, SE_REMIX_Q1_Q3, false)>
     kRemixArms{
 #if SE_REMIX_Q2_Q3
-        RemixArms{"q2", "q3"},
+        RemixArms{"q2", "q3", kQ2AsQ3},
         RemixArms{"q3", "q2"},
 #endif
 #if SE_REMIX_Q1_Q3

@@ -2,7 +2,8 @@
 // bare view height; running bobs the eye and nods and dips the view by the stride and the run; a
 // strafe rolls it right side down; a blow from the right kicks it toward the blow and fades over
 // half a second; a hard landing dips it nose down and lowers the eye; a shot's kick lasts one
-// frame; the dead view has no kick; the offset never leaves the box.
+// frame; the dead view has no kick; the offset never leaves the box; a client that draws its own
+// walk (the stride view) gets the view and the gun without the bob, the run's tilt and the sway.
 //
 // ge:summary Tests: Quake II's view: bob, run tilts, blow and fall kicks, shots, the dead, clamps
 // ge:keywords test q2 view bob run_pitch run_roll kick-angles view-offset fall damage-kick
@@ -139,4 +140,31 @@ TEST(the_gun_sways_with_the_stride_lags_a_turn_and_moves_by_the_settings) {
   const ge::shooter::ViewAxes ax = ge::shooter::angle_vectors(in.view_angles);
   const ge::shooter::Vec3f want = ax.right * 2.0f - ax.up * 3.0f;
   CHECK(near(v.gun_offset.x, want.x, 1e-4f) && near(v.gun_offset.z, want.z, 1e-4f));
+}
+
+TEST(a_client_that_draws_its_own_walk_gets_none_and_the_stride_clock_runs_on) {
+  ge::classic::Q2ViewState st, own;
+  ge::classic::Q2ViewIn in = running({300, -200, 0});
+  in.own_walk = in.own_gun_walk = true;
+  ge::classic::Q2View v = ge::classic::step_q2_view(own, {}, in);
+  // No bob's lift, no nod or roll by the stride, no tilt by the run, no stride on the gun.
+  CHECK(v.offset.z == 22);
+  CHECK(v.kick.x == 0 && v.kick.y == 0 && v.kick.z == 0);
+  CHECK(v.gun_angles.x == 0 && v.gun_angles.y == 0 && v.gun_angles.z == 0);
+  // The clock steps as it would with the walk drawn (its footsteps sound the same).
+  ge::classic::step_q2_view(st, {}, running({300, -200, 0}));
+  CHECK(own.bob_time == st.bob_time && own.bob_step == st.bob_step);
+  // A blow's kick and a turn's lag stay.
+  ge::classic::q2_view_blow(own, 20, 20, {0, -1, 0});
+  in.view_angles = {0, 30, 0};
+  v = ge::classic::step_q2_view(own, {}, in);
+  CHECK(v.kick.z != 0);
+  CHECK(near(v.gun_angles.y, -30 * 0.2f, 1e-4f));
+  // Only the view left out: the gun keeps the stride's sway.
+  ge::classic::Q2ViewState half;
+  in = running({300, 0, 0});
+  in.own_walk = true;
+  v = ge::classic::step_q2_view(half, {}, in);
+  CHECK(v.offset.z == 22 && v.kick.x == 0);
+  CHECK(near(v.gun_angles.x, 300 * 0.70710677f * 0.005f, 1e-3f));
 }

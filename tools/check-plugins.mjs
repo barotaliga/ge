@@ -255,8 +255,9 @@ const SHAPE = [
     (id) => ["client", "net"].some((d) => ls(`${SE}/${id}/${d}`).includes(`${id}_net_cvars.cpp`))],
   ["OwnLook", "a menu/ page drawn through the OwnLook seam (menu/own_look.hpp)",
     (id) => ls(`${SE}/${id}/menu`).some((f) => readFileSync(join(ROOT, SE, id, "menu", f), "utf8").includes("OwnLook"))],
-  ["enhance fx", "client/<id>_enhance_fx.hpp (the game's own enhanced effects)",
-    (id) => ls(`${SE}/${id}/client`).includes(`${id}_enhance_fx.hpp`)],
+  ["effects row", "client/<id>_world_fx.cpp: its row of the effect loop's table (client/world_fx.hpp's FxModule), what only it draws",
+    (id) => ls(`${SE}/${id}/client`).includes(`${id}_world_fx.cpp`) &&
+      readFileSync(join(ROOT, SE, id, "client", `${id}_world_fx.cpp`), "utf8").includes("FxModule")],
   ["TV in net/", "all of TV in net/ (served, relayed, the face), none in client/",
     (id) => ls(`${SE}/${id}/net`).some((f) => /_tv[._]/.test(f)) &&
       !ls(`${SE}/${id}/client`).some((f) => /_tv[._]/.test(f))],
@@ -268,10 +269,7 @@ const KNOWN_GAPS = {
   q1: {
     "bots/": "M100 (the standalone bot program takes Quake's bots)",
     "bots rows": "M100 (the standalone bot program takes Quake's bots)",
-    "server rows": "M93d (Quake's rules still in the shared rules/)",
-    "enhance fx": "M93d5 (the loop asks the running game's row first)",
   },
-  q3: { "enhance fx": "M93b (Quake III Arena's own enhanced effects)" },
 };
 const games = ls(SE).filter((id) => ls(`${SE}/${id}/defs`).length > 0).sort();
 const shape = games.map((id) => SHAPE.map(([, , ok]) => ok(id)));
