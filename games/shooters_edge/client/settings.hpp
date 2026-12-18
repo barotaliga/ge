@@ -104,6 +104,9 @@ struct UserInfo {
   std::string model, sent_model;
   // fov: the field of view a Quake II server holds the view to (its rules read it); -1 unsent
   std::string sent_fov = "-";
+  // cl_stride: the walk the window draws itself (v_stride 1, v_stride_gun 2), for rules that work
+  // the view out themselves (Quake II's) to leave theirs out; "0" unasked
+  std::string sent_stride = "0";
 };
 // `topcolor`, `bottomcolor`, `skin`, `model` and `cl_speedjump` over `info` (it must outlive
 // `con`), and the classic layer's `rate`, `password` and `spectator` and the `color` command.

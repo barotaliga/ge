@@ -137,7 +137,9 @@ bool fade(float& left) {
 
 }  // namespace
 
-Q2View step_q2_view(Q2ViewState& st, const Q2ViewSettings& set, const Q2ViewIn& in) {
+Q2View step_q2_view(Q2ViewState& st, const Q2ViewSettings& given, const Q2ViewIn& in) {
+  Q2ViewSettings set = given;
+  if (in.own_walk) set.bob_up = set.bob_pitch = set.bob_roll = set.run_pitch = set.run_roll = 0;
   const ViewAxes ax = angle_vectors(in.view_angles);
   take_blows(st, in, ax);
   const Swing swing = stride(st, in);
@@ -145,7 +147,7 @@ Q2View step_q2_view(Q2ViewState& st, const Q2ViewSettings& set, const Q2ViewIn& 
   Q2View out;
   if (!in.dead) out.kick = kick_angles(st, set, in, ax, swing);
   // The gun: the stride's sway, the lag behind a turn, the developer's shift.
-  const float sway = swing.share * swing.speed;
+  const float sway = in.own_gun_walk ? 0.0f : swing.share * swing.speed;
   const Vec3f lag = gun_lag(st, in.view_angles);
   out.gun_angles =
       Vec3f{sway * 0.005f, sway * 0.01f * swing.flip(), sway * 0.005f * swing.flip()} + lag * 0.2f;
