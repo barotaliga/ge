@@ -56,15 +56,7 @@ void add_q2_session_cvars(con::Cvars& v, Session& s) {
           .values = "1: it does (the default); 0: the mouse is left alone",
           .related = "sensitivity"},
          &s.mouse);
-  v.bind(
-      {.name = "ogg_remap_tracks",
-       .fallback = "1",
-       .flags = con::kArchive,
-       .help = "Whether a mission pack's music tracks are found by the digital release's numbers.",
-       .kind = con::CvarKind::boolean,
-       .values = "1: by the digital release's numbers (the default); 0: by the disc's",
-       .related = "ogg_enable"},
-      &s.remap_tracks);
+  s.remap_tracks = true;  // a mission pack's music by the digital release's track numbers
   v.add(
       {.name = "cl_nodelta",
        .fallback = "0",
@@ -176,13 +168,6 @@ void add_q2_session_cvars(con::Cvars& v, Session& s) {
            .help = helps[k],
            .kind = con::CvarKind::boolean,
            .values = "0: no; 1: yes (set by the game alone)"});
-  v.bind({.name = "cl_warn_on_fps_rounding",
-          .fallback = "1",
-          .flags = con::kArchive,
-          .help = "Whether you are told when cl_maxfps is rounded to whole milliseconds.",
-          .kind = con::CvarKind::boolean,
-          .values = "1: told (the default); 0: not"},
-         &s.warn_fps);
   s.state = -1;
   s.fps_seen = 0;
   // What a player reads next after each of these (the Related line in their help).

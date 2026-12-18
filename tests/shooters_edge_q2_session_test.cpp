@@ -212,7 +212,7 @@ TEST(cl_thirdperson_fades_the_own_figure_as_the_camera_is_pushed_close) {
 }
 
 // cl_maxfps is whole milliseconds apart: 120 is 8 ms, so 125, and the player is told once per
-// change (how to turn it off the first time only); exact values and 0 say nothing.
+// change; exact values and 0 say nothing.
 TEST(an_inexact_cl_maxfps_is_told_rounded_once_per_change) {
   CHECK(cl::fps_rounded(62) == 62 && cl::fps_rounded(120) == 125);
   CHECK(cl::fps_rounded(144) == 125 && cl::fps_rounded(0) == 0);
@@ -223,18 +223,15 @@ TEST(an_inexact_cl_maxfps_is_told_rounded_once_per_change) {
   CHECK(r.c.output().empty());
   r.c.execute("cl_maxfps 120");
   r.step(true, "base1");
-  CHECK(r.c.output().size() == 2);
+  CHECK(r.c.output().size() == 1);
   CHECK(r.c.output()[0] == "cl_maxfps value 120 is inexact and will be rounded to 125.");
-  CHECK(r.c.output()[1] == "(Set cl_warn_on_fps_rounding to 0 to disable this warning.)");
   r.step(true, "base1");  // no change: nothing more
   r.c.execute("cl_maxfps 60");
   r.step(true, "base1");
-  CHECK(r.c.output().size() == 3);  // told again, without the hint
-  r.c.execute("cl_maxfps 100; cl_warn_on_fps_rounding 0");
+  CHECK(r.c.output().size() == 2);  // told again
+  r.c.execute("cl_maxfps 100");     // exact: nothing
   r.step(true, "base1");
-  r.c.execute("cl_maxfps 90");
-  r.step(true, "base1");
-  CHECK(r.c.output().size() == 3);
+  CHECK(r.c.output().size() == 2);
 }
 
 TEST(in_grab_0_takes_the_mouse_only_while_the_game_covers_the_screen) {
@@ -258,8 +255,8 @@ TEST(the_download_switches_are_quake_iis_settings) {
     const ge::console::Cvar* v = r.c.cvars().find(std::string("allow_download_") + kind);
     CHECK_MSG(v != nullptr && v->value == "1", kind);
   }
-  // ogg_remap_tracks: on once Quake II registers it (off for every other game: q2_session.hpp).
-  CHECK(r.s.remap_tracks && r.c.cvars().find("ogg_remap_tracks")->value == "1");
+  // A mission pack's music by the digital release's numbers while Quake II is loaded.
+  CHECK(r.s.remap_tracks);
   const ge::console::Cvar* others = r.c.cvars().find("allow_download_others");
   CHECK(others != nullptr && others->value == "0");
   r.c.execute("allow_download -1");

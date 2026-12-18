@@ -2,7 +2,7 @@
 //
 // ge:summary Shooter's Edge's look: kept lights by kind and the toned screen tint
 // ge:keywords look toned_blend
-// ge:keywords toned_tints v_damagecshift_frac r_rocketlight r_explosionlight r_powerupglow
+// ge:keywords toned_tints v_damagecshift_frac r_powerupglow
 // ge:skill render shooter
 // ge:test tests/shooters_edge_effects_test.cpp
 #include "shooters_edge/app/look.hpp"

@@ -204,21 +204,11 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
   // r_fastsky, either look: the sky one plain blue-grey.
   base.fast_sky = picture.fast_sky;
   for (int k = 0; k < 3; ++k) base.sky_colour[k] = kFastSky[k] / 255.0;
-  // Quake II's own (shooters_edge/classic/app/q2_fx_switches.hpp; another game's defaults change
-  // nothing): gl_drawsky 0 a black sky, gl_bilerp_skies 0 a sharp one, gl_saturation and gl_invert
-  // on the walls' and floors' textures.
+  // Quake II's own flash edge (shooters_edge/classic/app/q2_fx_switches.hpp; another game's
+  // default changes nothing).
   const ge::classic::Q2FxSwitches& q2 = picture.q2fx;
-  if (!q2.draw_sky) {
-    base.fast_sky = true;
-    base.sky_colour[0] = base.sky_colour[1] = base.sky_colour[2] = 0;
-  }
-  base.crisp_sky = !q2.smooth_sky;
-  base.saturation = q2.saturation;
-  base.invert = q2.invert;
   // r_anisotropy (every game's) the filtered textures' taps.
   if (picture.anisotropy > 0) base.anisotropy = static_cast<int>(std::lround(picture.anisotropy));
-  base.lightmap_saturation = q2.lightmap_saturation;  // gl_coloredlightmaps
-  base.lerp_styles = q2.lerp_styles;                  // cl_lerp_lightstyles
   if (q2.dlight_falloff >= 0) base.dlight_falloff = q2.dlight_falloff == 0 ? 2 : 1;
   base.picmip = std::clamp(picture.picmip, 0, 4);  // r_picmip
   base.fullbright = picture.fullbright;            // r_fullbright
@@ -228,7 +218,7 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
   }
   if (look == Look::classic) {
     base.mode = ba::Mode::classic;
-    base.classic_light = world_light_scale(picture);  // intensity, r_modulate (_world)
+    base.classic_light = light_scale(picture);                      // intensity, r_modulate
     base.classic_lift = std::clamp(picture.light_lift, -1.0, 1.0);  // gl_brightness
     if (!picture.dynamic) base.dynamic_strength = 0;  // r_dynamic 0: no moment's light
     base.lighting = ba::Lighting::lightmaps;
@@ -257,8 +247,8 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.brightness *= 1 / (kDayWhite * ba::Options{}.brightness);
     base.minlight = 0;
     // intensity, r_modulate: the map's light, scaled where the classic look scales it
-    base.painted_gain = world_light_scale(picture);
-    base.strength *= world_light_scale(picture);
+    base.painted_gain = light_scale(picture);
+    base.strength *= light_scale(picture);
     base.crisp = crisp_textures(picture, look);  // r_texturemode, else filtered
     base.dynamic_strength = picture.dynamic ? picture.fx_lights : 0;
     base.lava_glow = picture.lava_glow;
@@ -342,19 +332,13 @@ double render_step(const Picture& picture) {
   return s >= 0.7071 ? 1.0 : s >= 0.3536 ? 0.5 : 0.25;
 }
 
-double world_light_scale(const Picture& picture) {
-  return light_scale(picture) * std::max(picture.q2fx.modulate_world, 0.0);
-}
-
 double model_light(const Picture& picture, Look look) {
   const ge::classic::Q2FxSwitches& q2 = picture.q2fx;
   const double mod = std::max(picture.light_modulate, 0.0);
-  const double once = mod * std::max(q2.modulate_entities, 0.0);
-  const double total = q2.double_light ? once * once : once;
+  const double total = q2.double_light ? mod * mod : mod;
   if (look == Look::classic) return total;  // the classic models take no other modulate
   // The modern look's models are lit at the world's brightness, its modulate in it already.
-  const double world = mod * std::max(q2.modulate_world, 0.0);
-  return world > 0 ? total / world : 0;
+  return mod > 0 ? total / mod : 0;
 }
 
 double light_scale(const Picture& picture) {

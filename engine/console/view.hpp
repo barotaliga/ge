@@ -281,13 +281,12 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   // con_font: the charset the text is written in ("": the 2D layer's UI font).
   const std::string& font() const { return font_; }
 
-  // A game's own setting for what a line typed without a slash is, in its order: 0 a command, 1
-  // said to everyone, 2 said to the team; -1 (none): con_chat rules.
+  // A game's own rule for what a line typed without a slash is: 0 a command, 1 said to everyone, 2
+  // said to the team; -1 (none): con_chat rules.
   int game_chat = -1;
-  // A game's stamps on every line (Quake II's `con_timestamps`, `con_timestampsformat`,
-  // `con_timestampscolor`): on, each line added from then on keeps the local time in
-  // `stamp_format` (strftime's words; "" none) as its `stamp`, drawn in `stamp_colour`
-  // (ui/paint.hpp's colour_from_text; light grey when it does not read).
+  // A game's stamps on every line (Quake II's `con_timestamps`): on, each line added from then on
+  // keeps the local time in `stamp_format` (strftime's words; "" none) as its `stamp`, drawn in
+  // `stamp_colour` (ui/paint.hpp's colour_from_text; light grey when it does not read).
   bool stamps = false;
   std::string stamp_format = "%H:%M:%S ";
   std::string stamp_colour = "#aaa";

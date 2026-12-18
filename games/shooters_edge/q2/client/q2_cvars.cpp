@@ -41,15 +41,15 @@ namespace detail::q2_cvars {
 //   its side (`hand` 1 or `cl_gun` 3 draw it mirrored on the left);
 // - its own `cl_maxfps`, the moves a second (ours, the frame cap, set aside while it is loaded),
 //   and `r_maxfps`, the frame cap, kept with its own settings;
-// - the maps' light: `intensity` and `gl_brightness` (Quake's stay 2 and 0; `r_modulate`, the
-//   lightmaps' scale, is every game's: the classic look's);
+// - the maps' light: `intensity` (Quake's stays 2; `r_modulate`, the lightmaps' scale, is every
+//   game's: the classic look's);
 // - `r_anisotropy` the classic look's, 1 (none) by default where Quake's is 0 (the renderer's
 //   own); `gl_swapinterval` its spelling of `vid_vsync`, `demo` its spelling of `playdemo`,
 //   `maxclients` of `sv_maxclients`;
-// - its chat: its own `cl_chat_sound` (one sound by number or name) and `con_auto_chat` (2 says a
-//   typed line to the team, where our `con_chat` 2 tells a command by its first word);
-// - its view and 2D (q2_view.hpp): `scr_scale`, `scr_alpha`, the lag graph's
-//   `scr_lag_*`, `cl_adjustfov`, `uf`, `cl_kickangles`; and `s_underwater` the same setting as
+// - its chat: its own `cl_chat_sound` (one sound by number or name), and a line typed in the
+//   console without a slash always a command (our `con_chat` set aside);
+// - its view and 2D (q2_view.hpp): `scr_scale`, `cl_adjustfov`, `uf`, `cl_kickangles`; and
+// `s_underwater` the same setting as
 //   Quake's (room_ear.hpp), on by default where Quake's is off;
 // - its browsers: `ui_sortdemos` (`menu_demo_sort`, by name by default where ours lists the newest
 //   first); its own `ui_sortservers` (one column either way, in place of `sb_sortservers`);
@@ -84,7 +84,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
            &b.crosshair->mark);
   }
   // The maps' light, as its own renderer works it out: a wall shows its painted colour times its
-  // light / 255 plus gl_brightness, times r_modulate (the classic look's), times intensity (2: a
+  // light / 255, times r_modulate (the classic look's), times intensity (2: a
   // light of 128 shows the colour as painted).
   if (b.light_intensity != nullptr)
     v.bind({.name = "intensity",
@@ -94,18 +94,8 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
             .min = 1,
             .max = 5,
             .values = "1..5: 2 the default, as the maps were lit; 3 a third brighter again",
-            .related = "gl_brightness r_modulate"},
+            .related = "r_modulate"},
            b.light_intensity);
-  if (b.light_lift != nullptr)
-    v.bind({.name = "gl_brightness",
-            .fallback = "0",
-            .flags = con::kArchive,
-            .help = "Light added to every wall, so the darkest corners show.",
-            .min = -1,
-            .max = 1,
-            .values = "-1..1: 0 the default; 0.1 to 0.3 lifts the dark corners",
-            .related = "intensity gamma"},
-           b.light_lift);
   v.add({.name = "r_anisotropy",  // the classic look's (shooters_edge/classic/app/look.cpp): none
                                   // by default
          .fallback = "1",
@@ -154,14 +144,6 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   // Its cl_gibs, our cl_gibfilter the other way round: its 1 (drawn) is our 0.
   if (v.find("cl_gibfilter") != nullptr)
     v.add_mapped_synonym("cl_gibs", "cl_gibfilter", {{"1", "0"}, {"0", "1"}});
-  if (b.no_glow != nullptr)  // over r_itempulse
-    v.bind({.name = "cl_noglow",
-            .fallback = "0",
-            .flags = con::kArchive,
-            .help = "Whether the items lying about never pulse with light.",
-            .kind = con::CvarKind::boolean,
-            .values = "0: they pulse as r_itempulse says (the default); 1: never"},
-           b.no_glow);
   if (b.q2fx != nullptr) add_q2_fx_cvars(v, *b.q2fx);
   if (b.q3fx != nullptr) {  // over the map's picture; its own spellings
     add_map_cheats(v, *b.q3fx);
@@ -175,32 +157,12 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
                                .help = "Whether the game's music plays.",
                                .kind = con::CvarKind::boolean,
                                .values = "1: it plays (the default); 0: no music",
-                               .related = "ogg_shuffle music"};
-  const con::CvarSpec shuffle{.name = "ogg_shuffle",
-                              .fallback = "0",
-                              .flags = con::kArchive,
-                              .help =
-                                  "Whether the game's music plays every track in a random "
-                                  "order instead of each level's own.",
-                              .kind = con::CvarKind::boolean,
-                              .values = "0: each level's own track (the default); 1: shuffled",
-                              .related = "ogg_enable"};
-  const con::CvarSpec menu_track{.name = "ogg_menu_track",
-                                 .fallback = "0",
-                                 .flags = con::kArchive,
-                                 .help = "The track played while no game is running.",
-                                 .kind = con::CvarKind::integer,
-                                 .min = 0,
-                                 .max = 99,
-                                 .values = "0: none (the default); 1..99: that track",
-                                 .related = "ogg_enable"};
+                               .related = "music"};
   if (b.music != nullptr) {
     v.bind(music_on, &b.music->enabled);
-    v.bind(shuffle, &b.music->shuffle);
-    v.bind(menu_track, &b.music->menu_track);
     b.music->off_pauses = true;  // ogg_enable 0 pauses the music where it is, 1 resumes it
   } else {
-    v.add(music_on), v.add(shuffle), v.add(menu_track);
+    v.add(music_on);
   }
   // Its words for the main menu's pages (its default F2, F3 and F5 keys among them).
   for (const auto& [theirs, ours] :
@@ -314,41 +276,17 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   // what a line typed in the console is (0 a command, 1 said, 2 said to the team) over con_chat.
   if (b.chat != nullptr) add_q2_chat_sound(c, *b.chat), add_q2_chat_place(c, *b.chat);
   if (b.console_view != nullptr) {
-    v.bind({.name = "con_auto_chat",
-            .fallback = "0",
-            .flags = con::kArchive,
-            .help = "What a line typed in the console without a slash is.",
-            .kind = con::CvarKind::integer,
-            .min = 0,
-            .max = 2,
-            .values = "0: a command (the default); 1: said to everyone; 2: said to your team",
-            .related = "con_chat"},
-           &b.console_view->game_chat);
+    b.console_view->game_chat = 0;  // a line typed without a slash is a command, never said
     // Its stamps on every console line, not only chat's (the classic layer's `con_timestamps`).
     v.bind({.name = "con_timestamps",
             .fallback = "0",
             .help = "Whether every console line begins with the time it came.",
             .kind = con::CvarKind::boolean,
-            .values = "0: no time (the default); 1: the time, as con_timestampsformat writes it",
+            .values = "0: no time (the default); 1: the time, hours, minutes and seconds",
             .overlap = con::Overlap::own,
             .related = "con_timeformat"},
            &b.console_view->stamps);
     if (b.chat != nullptr) b.chat->timestamps = 0;  // its chat lines stamped as every line is
-    v.bind({.name = "con_timestampsformat",
-            .fallback = "%H:%M:%S ",
-            .help = "How the time before each console line is written, in strftime's words.",
-            .kind = con::CvarKind::text,
-            .values = "\"%H:%M:%S \": hours, minutes and seconds (the default); TEXT: that form",
-            .related = "con_timestampscolor con_timestamps"},
-           &b.console_view->stamp_format);
-    v.bind({.name = "con_timestampscolor",
-            .fallback = "#aaa",
-            .help = "The colour of the time before each console line.",
-            .kind = con::CvarKind::text,
-            .values = "#aaa: light grey (the default); #rgb, #rrggbb, #rrggbbaa, a colour's name "
-                      "or 0..7",
-            .related = "con_timestampsformat con_timestamps"},
-           &b.console_view->stamp_colour);
     // Its Tab: the word completed to what the matches share, the matches listed.
     v.bind({.name = "com_completion_mode",
             .fallback = "1",
@@ -401,13 +339,6 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
       b.console->read_back = [files = b.files](std::string_view name, ge::ui::Image* out) {
         return read_console_back(*files, name, out);
       };
-    v.bind({.name = "con_background",
-            .fallback = "conback",
-            .help = "The picture behind the console, one of the game's under pics/.",
-            .kind = con::CvarKind::text,
-            .values = "conback: the game's own (the default); NAME: that picture, the game's own "
-                      "when it is not there"},
-           &b.console->back_name);
   }
   if (b.menu != nullptr) {
     v.bind({.name = "ui_sortservers",
@@ -447,8 +378,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
             .min = 0,
             .max = 2,
             .values = "0: none (the default); 1: under each, half dark; 2: the same, fading as "
-                      "it rises off the floor",
-            .related = "gl_dotshading"},
+                      "it rises off the floor"},
            b.model_shadows);
   if (b.crouch != nullptr)
     v.bind({.name = "cl_predict_crouch",
@@ -643,8 +573,7 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
   constexpr std::pair<const char*, const char*> kRelated[] = {
       {"ch_red", "ch_green ch_blue crosshair"},
       {"ch_green", "ch_red ch_blue crosshair"},
-      {"ch_blue", "ch_red ch_green crosshair"},
-      {"r_powershells", "r_powerupglow"}};
+      {"ch_blue", "ch_red ch_green crosshair"}};
   for (const auto& [word, related] : kRelated) c.set_related(word, related);
 }
 

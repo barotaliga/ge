@@ -75,7 +75,7 @@ void q2_light(const float at[3], float reach, const float rgb[3], FxFrame& out) 
 void q2_model_fx(FxState& s, int code, const sh::Vec3f& at, const sh::Vec3f& way, double t) {
   Q2ModelFx m[2];
   const float a[3] = {at.x, at.y, at.z}, w[3] = {way.x, way.y, way.z};
-  const int n = q2_model_fx_of(code, s.seed++ * 2654435761u, a, w, t, s.on.q2, m);
+  const int n = q2_model_fx_of(code, s.seed++ * 2654435761u, a, w, t, m);
   for (int i = 0; i < n; ++i) {
     if (q2_fx(s).models.size() < Q2FxState::kModels) {
       q2_fx(s).models.push_back(m[i]);
@@ -272,12 +272,11 @@ void q2_draw_model_fx(FxState& s, int effect_models, const PlayerState& me, int 
                       FxFrame& out) {
   const int first = effect_models + static_cast<int>(EffectModel::q2_fx);
   int entity = kQ2FxEntities;
-  std::erase_if(q2_fx(s).models, [&](const Q2ModelFx& m) {
-    return !q2_model_fx_pose(m, t, s.on.q2.smooth_explosions).alive;
-  });
+  std::erase_if(q2_fx(s).models,
+                [&](const Q2ModelFx& m) { return !q2_model_fx_pose(m, t, true).alive; });
   if (q2_fx(s).models_next >= q2_fx(s).models.size()) q2_fx(s).models_next = 0;
   for (const Q2ModelFx& m : q2_fx(s).models) {
-    const Q2FxPose pose = q2_model_fx_pose(m, t, s.on.q2.smooth_explosions);
+    const Q2FxPose pose = q2_model_fx_pose(m, t, true);
     q2_light(m.at, pose.light, m.rgb, out);
     if (!m.drawn || pose.alpha <= 0) continue;
     Placed d;

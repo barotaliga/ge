@@ -90,8 +90,9 @@ TEST(the_cvars_are_registered_with_their_defaults) {
   cl::add_q2_screen_cvars(c.cvars(), s, view);
   CHECK(c.cvars().find("scr_draw2d") == nullptr);  // every game's (screen_2d.hpp)
   CHECK(s.scale == 0 && view.adjust_fov == 1 && view.kick_angles);
-  c.execute("scr_scale 3; scr_alpha 0.5; scr_lag_draw 2; scr_lag_x 8; uf 32");
-  CHECK(s.scale == 3 && s.alpha == 0.5 && s.lag_draw == 2 && s.lag_x == 8);
+  CHECK(s.bilerp_pics == 1);  // its large pictures smoothed
+  c.execute("scr_scale 3; uf 32");
+  CHECK(s.scale == 3);
   CHECK(s.uf == "32");
   c.execute("cl_kickangles 0");  // a cheat: refused while sv_cheats is 0
   CHECK(view.kick_angles);

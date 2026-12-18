@@ -181,7 +181,7 @@ TEST(homedir_on_the_command_line_is_the_data_folder_and_is_read_only_after) {
   ge::test::clear_dir(top);
 }
 
-// A Quake II mission pack's level asks its disc track; with `ogg_remap_tracks` on, the window's
+// A Quake II mission pack's level asks its disc track; while Quake II is loaded, the window's
 // music finds the digital release's file for that pack, and with it off the disc's number.
 TEST(a_mission_packs_level_plays_the_digital_releases_track) {
   const fs::path top = fs::temp_directory_path() / "ge_take_in_remap_test";

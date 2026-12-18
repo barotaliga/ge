@@ -756,8 +756,8 @@ Enter submits the line:
 - any other line is a chat message to everyone while `con_chat` is 1 (a multiplayer game sets
   it), a command while it is 0 (single player has nobody to chat to), with 2 a command when
   its first word names a command, alias or cvar (in any case), else a chat message, and with 3
-  a message to the team. A game with its own setting for this (`ConsoleView::game_chat`, in its
-  order: 0 command, 1 everyone, 2 the team; Quake II's `con_auto_chat`) rules over `con_chat`.
+  a message to the team. A game with its own rule for this (`ConsoleView::game_chat`: 0 command,
+  1 everyone, 2 the team; Quake II's 0) rules over `con_chat`.
 
 `clearnotify` lets the notify lines so far go. `remotemode [address [password]]` sends every line
 typed without a slash to the game's `rcon` command (setting `rcon_address` and `rcon_password`

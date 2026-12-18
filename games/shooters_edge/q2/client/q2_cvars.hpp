@@ -6,7 +6,7 @@
 //
 // ge:summary Quake II's own settings: its layer of the window's cvars, names, spellings, switches
 // ge:keywords q2 game-cvars cvar-layer game-q2 q2-crosshair add_q2 q2-fx-switches cl_gun hand
-// ge:keywords cl_maxfps r_maxfps intensity gl_brightness ui_sortdemos menu_savegame
+// ge:keywords cl_maxfps r_maxfps intensity ui_sortdemos menu_savegame
 // ge:skill console shooter
 // ge:test tests/shooters_edge_cvar_layers_test.cpp
 #pragma once
