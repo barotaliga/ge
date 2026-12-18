@@ -4,7 +4,7 @@
 // ge:keywords qvm test-mod assembler entity_token spawn think connect client-command
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_qvm_server_test.cpp
-#include "shooters_edge/server/qvm_test_mod.hpp"
+#include "shooters_edge/q1/server/qvm_test_mod.hpp"
 
 #include <string>
 

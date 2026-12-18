@@ -6,7 +6,7 @@
 // ge:keywords qvm syscall entity-token spawn setmodel findradius checkclient traceline
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_qvm_server_test.cpp
-#include "shooters_edge/server/qvm_calls_internal.hpp"
+#include "shooters_edge/q1/server/qvm_calls_internal.hpp"
 
 namespace shooters_edge::server {
 

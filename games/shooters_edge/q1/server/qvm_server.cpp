@@ -6,7 +6,7 @@
 // ge:keywords qvm_set_user_info qvm_pause qvm_carry qvm_runner fill_qvm_world
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_qvm_server_test.cpp
-#include "shooters_edge/server/qvm_server.hpp"
+#include "shooters_edge/q1/server/qvm_server.hpp"
 #include "shooters_edge/server/chat_rules.hpp"
 #include "shooters_edge/server/shot_help.hpp"
 

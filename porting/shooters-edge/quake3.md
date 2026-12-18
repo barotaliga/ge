@@ -93,7 +93,7 @@ is the third row of that table and touches neither other game's module.
 | Engine (MPL) | Whatever "lift what we lack" adds for every game: written from the clean room's facts | the server core, TV, the hub, accounts, replay file v2, the console's layers |
 | `kits/brush` (GPL) | The 46 family: brushes read (counted today), patches in collision, its shaders' surface flags into the map view's surface kinds | read with patches tessellated; collision on patches and shaders: none |
 | `kits/morph` (GPL) | The third model family (`.md3`): surfaces, tags joining head, torso and legs, the animation config | read (`read.hpp`, the third model family); tags joined: none |
-| `kits/progs` (GPL) | The compiled-module VM runs its game, client game and UI kits | the VM and the server's form run mods (`qvm.hpp`, `games/shooters_edge/server/qvm_server.hpp`) |
+| `kits/progs` (GPL) | The compiled-module VM runs its game, client game and UI kits | the VM and the server's form run mods (`qvm.hpp`, `games/shooters_edge/q1/server/qvm_server.hpp`) |
 | `games/shooters_edge/classic` (GPL) | Its content row (`content/profile.hpp`: `baseq3`, its packs in name order), its items' roles (`item_roles`: its `Reads` and `Spawns`), its protocol where it shares the family's channel (sequences, qport, fragments), the classic look's rows for it | protocol family and content layer shared by Quake and Quake II |
 | `genres/shooter`, `kits/shooterbots` (GPL) | Its move on the kit (a reader's facts first), bots on its maps | the kit and the bots read any brush map through `map_spec` and the bot view |
 | `games/shooters_edge/classicenhance` (GPL) | A content row; its textures (JPEG and TGA, not palette indices) through the upscaler | the stages read a palette game's pack |

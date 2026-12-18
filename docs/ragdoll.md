@@ -104,7 +104,9 @@ A vertex-animated model has no skeleton, but its frames show which vertices move
   several limbs (hips, shoulders) stay balls. At death `fit_rig` turns the parent's front fin
   away from the fold side (`Fit::front`), and each pass the body keeps the child's far end on the
   fold side of the parent's line (3 degrees of slack), moving the child's end and fins across and
-  the joint back by momentum. Over a ledge's brink the derived figure's knee now bends 36 degrees
+  the joint back by momentum. A body that died folded against that side (a pose the frames the
+  derivation read never showed) keeps the joint free: held, the limb was thrown across at once
+  and Quake II's gunner's skin tore from 1.5 to 3.1 times. Over a ledge's brink the derived figure's knee now bends 36 degrees
   lying face up with the shin hanging, and stays within 7 degrees of straight face down; a
   generic shape's hinges are unchanged.
 - **At death** `fit_rig` places each part rigidly from its first-frame vertices onto the pose it

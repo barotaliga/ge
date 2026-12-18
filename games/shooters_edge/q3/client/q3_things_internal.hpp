@@ -166,7 +166,7 @@ struct Arm {
 
 struct Remembered {
   gc::Q3FigureMemory figure;
-  Q3WornClock worn;  // its clock on another game's figure (cr_models)
+  Q3WornClock worn;  // its clock on another game's figure (cr_player)
   Q3BarrelSpin barrel;
   int32_t seen_ms = 0;
   bool known = false;
@@ -193,7 +193,7 @@ class Q3Things final : public WorldThings {
   void light(const Vec3f& at, float reach, float r, float g, float b);
   void collect_lights(const Q3Scene& scene, std::span<const size_t> order);
   void add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig);
-  // `fig` drawn as another game's figure (cr_models), its frame picked by its clips.
+  // `fig` drawn as another game's figure (cr_player), its frame picked by its clips.
   void add_worn_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig,
                        const Q3WornFigure& body, Remembered& memory);
   void begin_limp(const ThingsFrame& f, const Q3Scene& scene);
