@@ -470,23 +470,33 @@ bool flood(Q3BotSpace& s, const std::vector<mapc::Seed>& seeds) {
 
 }  // namespace
 
-std::vector<Q3BotBox> q3_bot_boxes() {
-  const auto box = [](int32_t presence, double top) {
+std::vector<Q3BotBox> q3_bot_boxes(const ge::shooter::BodyBoxes* body) {
+  // The game's own body, or another's moved by as much as it differs from the game's own.
+  const ge::shooter::BodyBoxes& own = ge::shooter::kQ3Body;
+  const double half = body != nullptr ? body->half : kHalfWidth;
+  const double bottom = body != nullptr ? body->bottom : gc::kQ3BoxMinZ;
+  const double standing = body != nullptr ? body->stand_top : kTopStanding;
+  const double ducked = body == nullptr  ? kTopDucked
+                        : body->crouches ? kTopDucked + (body->crouch_top - own.crouch_top)
+                                         : standing;
+  const auto box = [&](int32_t presence, double top) {
     Q3BotBox b;
     b.presence = presence;
     for (size_t k = 0; k < 2; ++k) {
-      b.mins[k] = -kHalfWidth;
-      b.maxs[k] = kHalfWidth;
+      b.mins[k] = -half;
+      b.maxs[k] = half;
     }
-    b.mins[2] = gc::kQ3BoxMinZ;
+    b.mins[2] = bottom;
     b.maxs[2] = top;
     return b;
   };
-  return {box(kQ3AasPresenceStand, kTopStanding), box(kQ3AasPresenceCrouch, kTopDucked)};
+  return {box(kQ3AasPresenceStand, standing), box(kQ3AasPresenceCrouch, ducked)};
 }
 
-bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error) {
+bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error,
+                     const ge::shooter::BodyBoxes* body) {
   out = {};
+  out.boxes = q3_bot_boxes(body);
   if (source.models.empty()) {
     error = "the map has no world";
     return false;
@@ -542,7 +552,7 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error)
   out.patches = static_cast<int32_t>(solids.size() - brushes);
 
   // Grown: what stops a player once a box, what a bot only notes once by the standing box.
-  const std::vector<Q3BotBox> boxes = q3_bot_boxes();
+  const std::vector<Q3BotBox>& boxes = out.boxes;
   std::vector<mapc::Brush> grown_brushes;
   std::vector<int32_t> stops, holds;  // by grown brush: the box it stops (0 none), what it holds
   for (Solid& s : solids) {

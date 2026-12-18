@@ -85,6 +85,7 @@ std::string q3_botmap_key(std::string_view name, int32_t checksum, const Q3BotSe
     if (s.name.starts_with("phys_") || s.name.starts_with("rs_"))
       recipe += s.name + " " + s.text + "\n";
   recipe += "blast " + std::to_string(gear.blast) + "\n";
+  if (settings.body != nullptr) recipe += "body " + std::string(settings.body->id) + "\n";
   return "botmaps/" + std::string(name) + "-" + hex(static_cast<uint32_t>(checksum)) + "-" +
          hex(md4_word(bytes_of(recipe))) + ".aas";
 }
@@ -93,7 +94,7 @@ bool q3_botmap_build(const br::Map& map, int32_t checksum, const Q3BotSettings& 
                      const Q3BotBlastGear& gear, Q3Aas& out, std::string& bytes,
                      std::string& error) {
   Q3BotSpace space;
-  if (!q3_botmap_space(map, space, error)) return false;
+  if (!q3_botmap_space(map, space, error, settings.body)) return false;
   Q3BotAreas areas;
   if (!q3_botmap_areas(space, checksum, areas, error)) return false;
   Q3Aas built;
@@ -120,7 +121,8 @@ Q3BotMapFrom q3_botmap_for(std::string_view name, const Q3BotMapFiles& files,
     return Q3BotMapFrom::none;
   }
   const auto checksum = static_cast<int32_t>(md4_word(bytes_of(map_bytes)));
-  if (has_aas) {
+  // A shipped bot map is cut for the game's own body: another game's (`sv_body`) builds its own.
+  if (has_aas && settings.body == nullptr) {
     if (fits(aas_bytes, checksum, out, why)) return Q3BotMapFrom::shipped;
     said.push_back("The bot map " + aas_path + " is not used: " + why + ".");
   }

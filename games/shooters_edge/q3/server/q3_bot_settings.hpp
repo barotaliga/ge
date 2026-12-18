@@ -21,6 +21,8 @@
 #include <string_view>
 #include <vector>
 
+#include "shooter/body_boxes.hpp"
+
 namespace shooters_edge::server {
 
 struct Q3BotSetting {
@@ -30,6 +32,9 @@ struct Q3BotSetting {
 // Kept sorted by name.
 struct Q3BotSettings {
   std::vector<Q3BotSetting> all;
+  // The body the bot map is built for (the server's `sv_body`, shooter/body_boxes.hpp): another
+  // game's boxes; null the game's own.
+  const ge::shooter::BodyBoxes* body = nullptr;
 };
 
 // The settings as the library ships them.

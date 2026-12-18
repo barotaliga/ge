@@ -40,20 +40,24 @@
 
 #include "brush/compile/tree.hpp"
 #include "brush/map.hpp"
+#include "shooter/body_boxes.hpp"
 
 namespace shooters_edge::server {
 
 namespace mapc = ge::brush::mapc;
 
 // The boxes a bot map is built for: the player standing and ducked (the ducked box 12 units lower
-// than the move's, as the game's own bot maps have it).
+// than the move's, as the game's own bot maps have it), of the game's own body or of `body`
+// (another game's, the server's `sv_body`): its width, its heights, and for a body that never
+// ducks the standing box in the ducked one's place.
 struct Q3BotBox {
   int32_t presence = 0;  // kQ3AasPresenceStand or kQ3AasPresenceCrouch
   double mins[3] = {}, maxs[3] = {};
 };
-std::vector<Q3BotBox> q3_bot_boxes();
+std::vector<Q3BotBox> q3_bot_boxes(const ge::shooter::BodyBoxes* body = nullptr);
 
 struct Q3BotSpace {
+  std::vector<Q3BotBox> boxes;  // the boxes it was cut for (q3_bot_boxes)
   mapc::Planes planes;
   mapc::Tree tree;
   // By the tree's node: the boxes that fit a leaf (0: solid, or not a leaf) and what it holds
@@ -79,7 +83,8 @@ struct Q3BotSpace {
 
 // The space of `map` into `out`; false with why when the map has no world, nothing a player stands
 // on, or no point entity where a player fits.
-bool q3_botmap_space(const ge::brush::Map& map, Q3BotSpace& out, std::string& error);
+bool q3_botmap_space(const ge::brush::Map& map, Q3BotSpace& out, std::string& error,
+                     const ge::shooter::BodyBoxes* body = nullptr);
 
 // The tree's leaf `point` is in.
 int32_t q3_botmap_leaf_at(const Q3BotSpace& space, const double point[3]);

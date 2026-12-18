@@ -496,7 +496,7 @@ bool add_stretch(sh::Vec3f from, sh::Vec3f to, float most, float& gone, sh::Vec3
 int32_t q3_bot_standing_area(const Q3BotLib& lib, sh::Vec3f origin, int32_t entity) {
   const Q3Aas& aas = *lib.aas;
   sh::Vec3f mins, maxs;
-  q3_aas_presence_box(kQ3AasPresenceCrouch, mins, maxs);
+  q3_aas_presence_box(aas, kQ3AasPresenceCrouch, mins, maxs);
   Q3AasWorldHit under;
   if (lib.world.trace != nullptr)
     lib.world.trace(lib.world.context, origin, mins, maxs, {origin.x, origin.y, origin.z - 3},

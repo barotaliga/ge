@@ -20,6 +20,7 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooter/body_boxes.hpp"
 #include "shooter/brush_contents.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
@@ -791,5 +792,27 @@ TEST(a_bot_map_is_built_at_the_start_kept_by_checksum_and_a_stale_one_set_aside)
   sv::q3_bot_setting_set(heavier, "phys_gravity", "1000");
   CHECK(sv::q3_botmap_key("room", built.map_checksum, heavier, gear) != key);
   CHECK(sv::q3_botmap_key("room", built.map_checksum ^ 1, settings, gear) != key);
+
+  // Another game's player boxes (cr_player_collision) get a bot map of their own, never the
+  // shipped one, which only fits the game's own body.
+  sv::Q3BotSettings quake2 = settings;
+  quake2.body = &ge::shooter::kQ2Body;
+  CHECK(sv::q3_botmap_key("room", built.map_checksum, quake2, gear) != key);
+  said.clear();
+  CHECK(sv::q3_botmap_for("room", files, quake2, gear, taken, said, error) ==
+        sv::Q3BotMapFrom::built);
   std::filesystem::remove_all(folder, ec);
+}
+
+TEST(q3_bot_boxes_follow_the_players_body) {
+  const std::vector<sv::Q3BotBox> own = sv::q3_bot_boxes();
+  CHECK(own.size() == 2);
+  CHECK(own[0].maxs[0] == 15.0 && own[0].maxs[2] == 32.0 && own[1].maxs[2] == 4.0);
+  // The ducked box sits as far below the game's own ducked box as the body's crouch does.
+  const std::vector<sv::Q3BotBox> q2 = sv::q3_bot_boxes(&ge::shooter::kQ2Body);
+  CHECK(q2[0].maxs[0] == 16.0 && q2[0].mins[0] == -16.0 && q2[0].maxs[2] == 32.0);
+  CHECK(q2[1].maxs[2] == -8.0);
+  // A body that never crouches is cut for its standing box twice.
+  const std::vector<sv::Q3BotBox> q1 = sv::q3_bot_boxes(&ge::shooter::kQ1Body);
+  CHECK(q1[1].maxs[2] == q1[0].maxs[2]);
 }
