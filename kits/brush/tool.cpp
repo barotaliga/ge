@@ -413,8 +413,12 @@ Lids lids_of(const Map& m, const LiquidBody& b, const std::vector<std::array<flo
   Lids l;
   const double up[3] = {0, 0, 1};
   const float top = b.maxs[2];
-  for (float y = b.mins[1] + kLidStep / 2; y < b.maxs[1]; y += kLidStep) {
-    for (float x = b.mins[0] + kLidStep / 2; x < b.maxs[0]; x += kLidStep) {
+  const int ny = static_cast<int>((b.maxs[1] - b.mins[1]) / kLidStep);
+  const int nx = static_cast<int>((b.maxs[0] - b.mins[0]) / kLidStep);
+  for (int j = 0; j < ny; ++j) {
+    const float y = b.mins[1] + kLidStep * (static_cast<float>(j) + 0.5f);
+    for (int i = 0; i < nx; ++i) {
+      const float x = b.mins[0] + kLidStep * (static_cast<float>(i) + 0.5f);
       const float in[3] = {x, y, top - 1};
       if (cell_at(m, in) != b.kind) continue;
       ++l.spots;
