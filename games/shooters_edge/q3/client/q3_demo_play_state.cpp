@@ -186,6 +186,7 @@ void new_level(Demo& d, Play& p) {
   s.ping.fill(0);
   s.player = g.client;
   s.intermission = false;
+  s.eye_unset = true;  // until the first snapshot's player state
   s.centre.clear();
   p.event.fill(0);
   p.effects.clear();
