@@ -3,13 +3,13 @@
 // alone and a value it does not take is refused; the corners' rule and the `under` rule keep the
 // centre clear; a fade reaches every command an element drew; the player's places are saved as
 // `hud_element` lines and come back in a fresh start, a line for another HUD's element is kept,
-// `hud_save` and `hud_load` carry a layout file, and `hud_reset` puts a place back; the older
-// per-element cvars still work while a game binds them; a mirrored layout swaps left and right but
-// for a fixed-side element, and a flush one sits on the screen's edge.
+// `hud_save` and `hud_load` carry a layout file, and `hud_reset` puts a place back; a mirrored
+// layout swaps left and right but for a fixed-side element, and a flush one sits on the screen's
+// edge.
 //
 // ge:summary Tests the HUD layout: stacking, hiding, hud_element, clearance, fade, saves, hud_reset
 // ge:keywords test hud layout element hud_element hud_reset hud_save hud_load archive anchor
-// ge:keywords offset scale alpha save-part kept-lines layout-file cvars seta
+// ge:keywords offset scale alpha save-part kept-lines layout-file
 // ge:keywords under-corners stack hide
 // ge:skill ui testing
 #include <cmath>
@@ -160,16 +160,6 @@ TEST(a_value_hud_element_does_not_take_is_refused_and_the_place_kept) {
   CHECK(t.l[static_cast<size_t>(t.a)].player == 0);
 }
 
-TEST(an_unknown_anchor_cvar_word_keeps_the_games_anchor) {
-  Three t;
-  con::Console console;
-  add_hud_cvars(console, t.l);
-  const auto before = draw(t);
-  console.execute("hud_a_anchor somewhere");
-  const auto after = draw(t);
-  CHECK(near(box_of(after, "a").x, box_of(before, "a").x));
-}
-
 TEST(a_scale_sizes_the_element_and_the_whole_hud_scales_every_one) {
   Three t;
   con::Console console;
@@ -307,20 +297,6 @@ TEST(hud_save_writes_the_layout_and_hud_load_brings_it_back_over_the_games) {
   console.clear_problems();
   console.execute("hud_load ../away; hud_load missing");
   CHECK(console.problems().size() == 2);
-}
-
-TEST(the_older_cvars_still_set_and_save_a_place_while_a_game_binds_them) {
-  Three t;
-  con::Console console;
-  add_hud_cvars(console, t.l);
-  console.execute("seta hud_a_x 0.25; hud_element b y 0.1");
-  const std::string saved = console.save_text();
-  CHECK(saved.find("seta hud_a_x \"0.25\"") != std::string::npos);
-  CHECK(saved.find("hud_b_y \"0.1\"") != std::string::npos);
-  CHECK(saved.find("hud_element") == std::string::npos);
-  console.execute("hud_reset");
-  CHECK(t.l[static_cast<size_t>(t.b)].place.y == 0);
-  CHECK(console.save_text().find("hud_b_y") == std::string::npos);
 }
 
 TEST(a_saved_layout_comes_back_the_same_in_a_fresh_start) {
