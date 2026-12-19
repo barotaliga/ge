@@ -125,6 +125,13 @@ void print_place(console::Console& c, const Found& f) {
   }
 }
 
+// A property's number, -1 when the word names none. Held as an int rather than an optional:
+// GCC's -O3 flow check calls an optional's byte maybe-uninitialized across the loops below.
+int prop_number(std::string_view word) {
+  const std::optional<Prop> p = prop_from(word);
+  return p ? static_cast<int>(*p) : -1;
+}
+
 void element_cmd(console::Console& c, const console::Args& a, Book& b) {
   if (a.size() == 1) {
     for (const Book::Held& h : b.layouts)
@@ -136,8 +143,8 @@ void element_cmd(console::Console& c, const console::Args& a, Book& b) {
   }
   const std::string& id = a[1];
   const std::vector<Found> found = find_all(b, id);
-  const std::optional<Prop> p = a.size() > 2 ? prop_from(a[2]) : std::nullopt;
-  if (a.size() > 2 && !p) {
+  const int only = a.size() > 2 ? prop_number(a[2]) : -1;
+  if (a.size() > 2 && only < 0) {
     c.error("hud_element: \"" + a[2] + "\" is no property of an element",
             "use show, anchor, x, y, scale, alpha, parent or attach");
     return;
@@ -159,18 +166,18 @@ void element_cmd(console::Console& c, const console::Args& a, Book& b) {
       c.print("hud_element: no element \"" + id + "\" in this HUD; kept for a HUD that has one");
     return;
   }
-  if (!p) {
+  if (only < 0) {
     print_place(c, found.front());
     return;
   }
   if (a.size() == 3) {
     const Found& f = found.front();
     c.print("hud_element " + id + " " + a[2] + " " +
-            in_quotes(f.held->layout->place_text(f.i, *p)));
+            in_quotes(f.held->layout->place_text(f.i, static_cast<Prop>(only))));
     return;
   }
   for (const Found& f : found)
-    if (std::string bad = player_set(c, f, *p, a[3], a.source); !bad.empty()) {
+    if (std::string bad = player_set(c, f, static_cast<Prop>(only), a[3], a.source); !bad.empty()) {
       std::string what = "hud_element ";
       what.append(id).append(" ").append(a[2]).append(": ").append(bad);
       c.error(what, "type help hud_element");
@@ -179,8 +186,8 @@ void element_cmd(console::Console& c, const console::Args& a, Book& b) {
 }
 
 void reset_cmd(console::Console& c, const console::Args& a, Book& b) {
-  const std::optional<Prop> p = a.size() > 2 ? prop_from(a[2]) : std::nullopt;
-  if (a.size() > 2 && !p) {
+  const int only = a.size() > 2 ? prop_number(a[2]) : -1;
+  if (a.size() > 2 && only < 0) {
     c.error("hud_reset: \"" + a[2] + "\" is no property of an element",
             "use show, anchor, x, y, scale, alpha, parent or attach");
     return;
@@ -196,7 +203,7 @@ void reset_cmd(console::Console& c, const console::Args& a, Book& b) {
       if (one && e.id != a[1]) continue;
       for (int q = 0; q < kProps; ++q) {
         const Prop pr = static_cast<Prop>(q);
-        if (p && pr != *p) continue;
+        if (only >= 0 && q != only) continue;
         h.layout->reset_place(static_cast<int>(i), pr);
         if (!h.cvars) continue;
         console::Cvar* v = c.cvars().find("hud_" + e.id + "_" + std::string(prop_name(pr)));
@@ -208,8 +215,8 @@ void reset_cmd(console::Console& c, const console::Args& a, Book& b) {
   if (!one) {
     b.kept.clear();
   } else if (auto k = b.kept.find(a[1]); k != b.kept.end()) {
-    if (p) k->second.erase(std::string(prop_name(*p)));
-    if (!p || k->second.empty()) b.kept.erase(k);
+    if (only >= 0) k->second.erase(std::string(prop_name(static_cast<Prop>(only))));
+    if (only < 0 || k->second.empty()) b.kept.erase(k);
   }
 }
 
