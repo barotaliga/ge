@@ -22,8 +22,9 @@ namespace demo_file_detail {
 enum class Block : uint8_t { message, end, mark, cut, bad };
 
 int32_t read_i32(std::span<const uint8_t> b, size_t at);
+// A block longer than `most` bytes is bad.
 Block next_block(std::span<const uint8_t> file, size_t& at, int32_t& sequence,
-                 std::span<const uint8_t>& message, int32_t& length);
+                 std::span<const uint8_t>& message, int32_t& length, size_t most);
 
 }  // namespace demo_file_detail
 
@@ -33,7 +34,8 @@ DemoRead demo_next(DemoReader<Records>& d, std::string& error) {
   const size_t start = d.at;
   std::span<const uint8_t> message;
   int32_t length = 0;
-  switch (demo_file_detail::next_block(d.file, d.at, d.sequence, message, length)) {
+  constexpr size_t kMost = limits_of<Records>().message_bytes;
+  switch (demo_file_detail::next_block(d.file, d.at, d.sequence, message, length, kMost)) {
     case Block::end:
       return DemoRead::end;
     case Block::mark:
@@ -45,8 +47,8 @@ DemoRead demo_next(DemoReader<Records>& d, std::string& error) {
     case Block::bad:
       error = "the recording's block " + std::to_string(d.blocks) + " at byte " +
               std::to_string(start) + " says it is " + std::to_string(length) +
-              " bytes long, which no message is (at most " + std::to_string(kMaxMessage) +
-              "). The file is not a Quake III Arena recording, or is damaged from there";
+              " bytes long, which no message is (at most " + std::to_string(kMost) +
+              "). The file is not a recording of this game, or is damaged from there";
       return DemoRead::error;
     case Block::message:
       break;
