@@ -348,10 +348,10 @@ float order_ends(Q3Brains& br, const Q3ChatMatch& match) {
 // An item or a place named in an order, as a goal (an item dropped on the floor does not count).
 bool goal_named(const Q3Brains& br, const Q3Mind& m, const std::string& name, Q3BotGoal& goal) {
   if (name.empty()) return false;
-  for (int32_t n = q3_bot_level_item_goal(br.lib.items, -1, name, goal); n > 0;
-       n = q3_bot_level_item_goal(br.lib.items, n, name, goal))
+  for (int32_t n = ge::gen3::bot_level_item_goal(br.lib.items, -1, name, goal); n > 0;
+       n = ge::gen3::bot_level_item_goal(br.lib.items, n, name, goal))
     if ((goal.flags & q3gfl::kDropped) == 0) return true;
-  if (q3_bot_place_goal(br.lib.items, name, goal)) return true;
+  if (ge::gen3::bot_place_goal(br.lib.items, name, goal)) return true;
   for (const Q3Waypoint& point : m.checkpoints)
     if (same_text(point.name, name)) {
       goal = point.goal;
@@ -530,7 +530,7 @@ void hear_likes(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match) {
   if (match.subtype == word(br, kStRoamer)) like &= ~(kLikesDefending | kLikesAttacking);
   br.likes[static_cast<size_t>(mate)] = {q3_brain_shown_name(br, mate), like};
   tell(br, m, "keepinmind", {q3_brain_spoken_name(br, mate)}, mate);
-  q3_bot_act(hands_of(br, m), q3act::kAffirmative);
+  ge::gen3::bot_act(hands_of(br, m), q3act::kAffirmative);
 }
 
 void hear_flag_news(Q3Brains& br, Q3Mind& m, const Q3ChatMatch& match) {
@@ -626,8 +626,8 @@ float nearest_seen(Q3Brains& br, const Q3Mind& m, std::string_view name) {
   constexpr float kFar = 999999;
   float best = kFar;
   Q3BotGoal goal;
-  for (int32_t at = q3_bot_level_item_goal(br.lib.items, -1, name, goal); at >= 0;
-       at = q3_bot_level_item_goal(br.lib.items, at, name, goal)) {
+  for (int32_t at = ge::gen3::bot_level_item_goal(br.lib.items, -1, name, goal); at >= 0;
+       at = ge::gen3::bot_level_item_goal(br.lib.items, at, name, goal)) {
     const float d = sh::length(goal.origin - m.origin);
     if (d >= best) continue;
     const gc::Q3Trace t =
@@ -733,8 +733,8 @@ int32_t q3_brain_side(const Q3Brains& br, const Q3Mind& m) {
 bool q3_brain_flag_goal(const Q3Brains& br, int32_t side, Q3BotGoal& goal) {
   if (side < 0 || side > 1) return false;
   const std::string_view name = br.arms.flags[static_cast<size_t>(side)];
-  for (int32_t at = q3_bot_level_item_goal(br.lib.items, -1, name, goal); at >= 0;
-       at = q3_bot_level_item_goal(br.lib.items, at, name, goal))
+  for (int32_t at = ge::gen3::bot_level_item_goal(br.lib.items, -1, name, goal); at >= 0;
+       at = ge::gen3::bot_level_item_goal(br.lib.items, at, name, goal))
     if ((goal.flags & q3gfl::kDropped) == 0) return goal.area > 0;
   return false;
 }
@@ -790,7 +790,7 @@ bool q3_brain_obey(Q3Brains& br, Q3Mind& m, const std::string& line) {
     if (q3_brain_team_game(br) && for_me(br, m, match)) {
       if (br.lib.command) br.lib.command(m.client, "kill");
       q3_brain_voice(br, m, q3_brain_client_named(br, var(br, match, kVarName)), "taunt", false);
-      q3_bot_act(hands_of(br, m), q3act::kAffirmative);
+      ge::gen3::bot_act(hands_of(br, m), q3act::kAffirmative);
     }
   } else if (is(br, match, kMsgLeads)) {
     hear_leader(br, m, match, true);

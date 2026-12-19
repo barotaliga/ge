@@ -146,8 +146,8 @@ std::vector<Pad> pads_of(const ge::brush::Map& map, const std::vector<sv::Q3BotM
     if (e.get("classname") != "trigger_push") continue;
     const std::string& model = e.get("model");
     Pad p;
-    sv::q3_bot_model_box(models, model.size() > 1 ? std::atoi(model.c_str() + 1) : 0, {}, p.mins,
-                         p.maxs);
+    ge::gen3::bot_model_box(models, model.size() > 1 ? std::atoi(model.c_str() + 1) : 0, {}, p.mins,
+                            p.maxs);
     const auto aim = std::find_if(map.entities.begin(), map.entities.end(), [&](const auto& t) {
       return !e.get("target").empty() && t.get("targetname") == e.get("target");
     });
@@ -470,7 +470,7 @@ void run(gl::Lab& lab) {
                                kOnFoot, time, way))
         continue;
       ++moved;
-      sv::Q3BotLib bots = sv::q3_bot_lib(aas, settings, sv::q3_bot_models(*map));
+      sv::Q3BotLib bots = ge::gen3::bot_lib(aas, settings, ge::gen3::bot_models(*map));
       bots.world = bot_world(collide);
       sv::Q3BotMoveState ms;
       sv::Q3BotGoal goal;
@@ -485,15 +485,15 @@ void run(gl::Lab& lab) {
         init.velocity = body.velocity();
         init.think_time = 0.1f;
         init.flags = body.grounded() ? sv::q3mfl::kOnGround : 0;
-        sv::q3_bot_move_begin(ms, init);
-        const sv::Q3BotMoveResult r = sv::q3_bot_move_to_goal(bots, ms, &goal, kOnFoot);
+        ge::gen3::bot_move_begin(ms, init);
+        const sv::Q3BotMoveResult r = ge::gen3::bot_move_to_goal(bots, ms, &goal, kOnFoot);
         sv::Q3BotHands& hands = bots.hands[0];
         if (r.flags & sv::q3mr::kMovementView)
           hands.view = r.view;
         else if (hands.speed > 0)
           hands.view = gc::q3_to_angles(hands.dir);
         body.play(hands);
-        sv::q3_bot_hands_reset(hands);
+        ge::gen3::bot_hands_reset(hands);
         bots.time += 0.1f;
         ++thinks;
         track.reached = ge::gen3::aas_area_at(aas, body.origin()) == goal_area;
@@ -576,14 +576,14 @@ void run(gl::Lab& lab) {
     return read("botfiles/" + p, t);
   };
   sv::Q3BotItems items;
-  if (!sv::q3_bot_read_item_kinds(open, "items.c", items.kinds, items.notes)) {
+  if (!ge::gen3::bot_read_item_kinds(open, "items.c", items.kinds, items.notes)) {
     lab.fail("the item list does not read: " + (items.notes.empty() ? "" : items.notes.back()),
-             "next: read q3_bot_read_item_kinds (q3/server/q3_bot_goals.cpp). Skill: bots.");
+             "next: read ge::gen3::bot_read_item_kinds (q3/server/q3_bot_goals.cpp). Skill: bots.");
     return;
   }
-  sv::Q3BotLib bots = sv::q3_bot_lib(aas, settings, sv::q3_bot_models(*map));
+  sv::Q3BotLib bots = ge::gen3::bot_lib(aas, settings, ge::gen3::bot_models(*map));
   bots.world = bot_world(collide);
-  sv::q3_bot_items_for_level(items, bots, map->entities);
+  ge::gen3::bot_items_for_level(items, bots, map->entities);
   int reachable = 0;
   for (const sv::Q3BotLevelItem& li : items.level) reachable += li.goal_area != 0;
   lab.metric("items.kinds", static_cast<double>(items.kinds.size()), "kinds");
@@ -592,7 +592,7 @@ void run(gl::Lab& lab) {
   sv::Q3BotWeightBook book;
   book.open = open;
   sv::Q3BotGoalState gs;
-  if (!sv::q3_bot_goal_weights(gs, book, items, "bots/sarge_i.c")) {
+  if (!ge::gen3::bot_goal_weights(gs, book, items, "bots/sarge_i.c")) {
     lab.fail("Sarge's item weights do not read",
              "next: read ge::gen3::bot_read_weights (q3/server/q3_bot_weights.cpp). Skill: bots.");
     return;
@@ -625,7 +625,7 @@ void run(gl::Lab& lab) {
   sv::Q3BotMoveState ms;
   constexpr int kItemThinks = 900;  // 90 seconds
   for (int n = 0; n < kItemThinks; ++n) {
-    sv::q3_bot_start_frame(bots, bots.time);
+    ge::gen3::bot_start_frame(bots, bots.time);
     for (size_t i = 0; i < on_map.size(); ++i) {
       // The game spawns no item kept out of a free-for-all.
       if (back_at[i] > bots.time || (on_map[i].flags & sv::q3ifl::kNotFree)) continue;
@@ -634,13 +634,13 @@ void run(gl::Lab& lab) {
       st.model = items.kinds[static_cast<size_t>(on_map[i].kind)].model_index;
       st.origin = on_map[i].origin;
       st.solid = sv::q3bsolid::kTrigger;
-      sv::q3_bot_world_update(bots.entities, aas, bots.links, kFirstItem + static_cast<int32_t>(i),
-                              &st, bots.time);
+      ge::gen3::bot_world_update(bots.entities, aas, bots.links,
+                                 kFirstItem + static_cast<int32_t>(i), &st, bots.time);
     }
-    sv::q3_bot_update_items(items, bots);
+    ge::gen3::bot_update_items(items, bots);
     walk.push_back(body.origin());
     sv::Q3BotGoal goal;
-    if (sv::q3_bot_top_goal(gs, goal) && sv::q3_bot_touching_goal(body.origin(), goal)) {
+    if (ge::gen3::bot_top_goal(gs, goal) && ge::gen3::bot_touching_goal(body.origin(), goal)) {
       for (size_t i = 0; i < on_map.size(); ++i) {
         if (on_map[i].number != goal.number) continue;
         const sv::Q3BotItemKind& k = items.kinds[static_cast<size_t>(on_map[i].kind)];
@@ -648,30 +648,30 @@ void run(gl::Lab& lab) {
         ++inventory[static_cast<size_t>(k.slot)];
         picks.push_back({on_map[i].origin, k.name});
       }
-      sv::q3_bot_pop_goal(gs);
+      ge::gen3::bot_pop_goal(gs);
     }
-    if (!sv::q3_bot_top_goal(gs, goal)) {
-      if (!sv::q3_bot_choose_long_goal(gs, items, bots, body.origin(), inventory, kItemWays)) {
+    if (!ge::gen3::bot_top_goal(gs, goal)) {
+      if (!ge::gen3::bot_choose_long_goal(gs, items, bots, body.origin(), inventory, kItemWays)) {
         bots.time += 0.1f;
         continue;
       }
-      sv::q3_bot_top_goal(gs, goal);
+      ge::gen3::bot_top_goal(gs, goal);
     }
     sv::Q3BotMoveInit init;
     init.origin = body.origin();
     init.velocity = body.velocity();
     init.think_time = 0.1f;
     init.flags = body.grounded() ? sv::q3mfl::kOnGround : 0;
-    sv::q3_bot_move_begin(ms, init);
-    const sv::Q3BotMoveResult r = sv::q3_bot_move_to_goal(bots, ms, &goal, kItemWays);
-    if (r.failure) sv::q3_bot_pop_goal(gs);
+    ge::gen3::bot_move_begin(ms, init);
+    const sv::Q3BotMoveResult r = ge::gen3::bot_move_to_goal(bots, ms, &goal, kItemWays);
+    if (r.failure) ge::gen3::bot_pop_goal(gs);
     sv::Q3BotHands& hands = bots.hands[0];
     if (r.flags & sv::q3mr::kMovementView)
       hands.view = r.view;
     else if (hands.speed > 0)
       hands.view = gc::q3_to_angles(hands.dir);
     body.play(hands);
-    sv::q3_bot_hands_reset(hands);
+    ge::gen3::bot_hands_reset(hands);
     bots.time += 0.1f;
   }
   std::vector<std::string> kinds_taken;

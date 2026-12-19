@@ -70,7 +70,7 @@ void shoot_clear(Q3Brains& br, Q3Mind& m, Q3BotMoveResult& r, int32_t entity, sh
   const sh::Vec3f none{};
   const gc::Q3Trace t = q3_brain_trace(br, m.eye, none, none, target, m.client, gc::kQ3MaskShot);
   if (t.fraction >= 1 || t.entity == entity)
-    q3_bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kAttack);
+    ge::gen3::bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kAttack);
 }
 
 }  // namespace
@@ -79,7 +79,7 @@ void q3_brain_see_hazard(Q3Brains& br, Q3Mind& m, const Q3Ent& e) {
   if ((e.s.flags & gc::kQ3EfKamikaze) != 0 && (e.s.flags & gc::kQ3EfDead) != 0)
     m.blast_body = e.s.number;
   if (!enemy_mine(br, m, e) || q3_brain_clearing_weapon(br, m) == 0) return;
-  q3_bot_add_avoid_spot(m.move, gc::q3_vec(e.s.pos.base), kMineKeepOff, kQ3AvoidAlways);
+  ge::gen3::bot_add_avoid_spot(m.move, gc::q3_vec(e.s.pos.base), kMineKeepOff, kQ3AvoidAlways);
   if (m.mines.size() < kMostMines) m.mines.push_back(e.s.number);
 }
 

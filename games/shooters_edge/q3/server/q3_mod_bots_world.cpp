@@ -26,14 +26,15 @@ int32_t set_up(Q3ModBots& b) {
   b.weights = Q3BotWeightBook{};
   b.weights.open = open;
   b.weights.read_again = again;
-  b.lib = std::make_unique<Q3BotLib>(q3_bot_lib(*b.aas, b.settings));
+  b.lib = std::make_unique<Q3BotLib>(ge::gen3::bot_lib(*b.aas, b.settings));
   b.lib->world = b.world;
   b.lib->links.clip = b.clip;
   b.lib->links.world = b.clip_world;
   b.weapons = Q3BotWeaponList{};
-  if (!q3_bot_read_weapons(open, setting_text(b, "weaponconfig", "weapons.c"), b.weapons,
-                           b.items.notes, static_cast<int32_t>(setting(b, "max_weaponinfo", 32)),
-                           static_cast<int32_t>(setting(b, "max_projectileinfo", 32)))) {
+  if (!ge::gen3::bot_read_weapons(open, setting_text(b, "weaponconfig", "weapons.c"), b.weapons,
+                                  b.items.notes,
+                                  static_cast<int32_t>(setting(b, "max_weaponinfo", 32)),
+                                  static_cast<int32_t>(setting(b, "max_projectileinfo", 32)))) {
     print_all_notes(b);
     return kNoWeaponList;
   }
@@ -41,9 +42,9 @@ int32_t set_up(Q3ModBots& b) {
   b.items.game_type = static_cast<int32_t>(setting(b, "g_gametype", 0));
   b.items.dropped_weight = setting(b, "droppedweight", 1000);
   b.items.most_level = static_cast<int32_t>(setting(b, "max_levelitems", 256));
-  if (!q3_bot_read_item_kinds(open, setting_text(b, "itemconfig", "items.c"), b.items.kinds,
-                              b.items.notes,
-                              static_cast<int32_t>(setting(b, "max_iteminfo", 256)))) {
+  if (!ge::gen3::bot_read_item_kinds(open, setting_text(b, "itemconfig", "items.c"), b.items.kinds,
+                                     b.items.notes,
+                                     static_cast<int32_t>(setting(b, "max_iteminfo", 256)))) {
     print_all_notes(b);
     return kNoItemList;
   }
@@ -93,7 +94,7 @@ std::vector<Q3BotModel> models_of(const Q3ModBots& b) {
     if (model.size() < 2 || model[0] != '*') continue;
     const int32_t n = std::atoi(model.c_str() + 1);
     if (n > 0 && n < count)
-      models[static_cast<size_t>(n)].kind = q3_bot_model_kind(e.get("classname").c_str());
+      models[static_cast<size_t>(n)].kind = ge::gen3::bot_model_kind(e.get("classname").c_str());
   }
   return models;
 }
@@ -122,14 +123,14 @@ int32_t load_map(Q3ModBots& b, const std::string& name) {
   // The library over the new map; the hands it had carry on.
   b.lib.reset();
   b.aas = std::move(aas);
-  b.lib = std::make_unique<Q3BotLib>(q3_bot_lib(*b.aas, b.settings, models_of(b)));
+  b.lib = std::make_unique<Q3BotLib>(ge::gen3::bot_lib(*b.aas, b.settings, models_of(b)));
   b.lib->world = b.world;
   b.lib->links.clip = b.clip;
   b.lib->links.world = b.clip_world;
   if (hands.size() == b.lib->hands.size()) b.lib->hands = std::move(hands);
   if (!valid) return kNoMap;
   b.loaded = true;
-  q3_bot_items_for_level(b.items, *b.lib, b.map_entities);
+  ge::gen3::bot_items_for_level(b.items, *b.lib, b.map_entities);
   print_all_notes(b);
   return kOk;
 }
@@ -139,7 +140,7 @@ int32_t update_entity(Q3ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr) {
   if (!b.loaded) return kNoMap;
   if (n < 0 || n > static_cast<int32_t>(setting(b, "maxentities", 1024))) return kBadEntity;
   if (addr == 0) {
-    q3_bot_world_update(b.lib->entities, *b.aas, b.lib->links, n, nullptr, b.lib->time);
+    ge::gen3::bot_world_update(b.lib->entities, *b.aas, b.lib->links, n, nullptr, b.lib->time);
     return kOk;
   }
   const uint8_t* p = at(vm, addr, HandOverAt::kSize, "an entity's state");
@@ -163,7 +164,7 @@ int32_t update_entity(Q3ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr) {
   s.weapon = take<int32_t>(p + HandOverAt::kWeapon);
   s.legs = take<int32_t>(p + HandOverAt::kLegs);
   s.torso = take<int32_t>(p + HandOverAt::kTorso);
-  if (!q3_bot_world_update(b.lib->entities, *b.aas, b.lib->links, n, &s, b.lib->time))
+  if (!ge::gen3::bot_world_update(b.lib->entities, *b.aas, b.lib->links, n, &s, b.lib->time))
     return kBadEntity;
   return kOk;
 }
@@ -536,7 +537,7 @@ void hands_in(Q3ModBots& b, gp::Qvm& vm, int32_t client, float think_time, int32
 }
 
 void act(Q3ModBots& b, int32_t client, int32_t bit) {
-  if (Q3BotHands* h = hands_of(b, client)) q3_bot_act(*h, bit);
+  if (Q3BotHands* h = hands_of(b, client)) ge::gen3::bot_act(*h, bit);
 }
 
 void bot_command(Q3ModBots& b, int32_t client, const std::string& line) {
@@ -569,7 +570,7 @@ void move_to_goal(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
   if (ms == nullptr || !b.ready) {
     r.failure = true;
   } else {
-    r = q3_bot_move_to_goal(*b.lib, *ms, goal ? &*goal : nullptr, a[4]);
+    r = ge::gen3::bot_move_to_goal(*b.lib, *ms, goal ? &*goal : nullptr, a[4]);
   }
   put<int32_t>(out + MoveResultAt::kFailure, r.failure ? 1 : 0);
   put(out + MoveResultAt::kWhy, r.why);
@@ -606,7 +607,7 @@ void weapon_info(Q3ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr) {
   uint8_t* p = at(vm, addr, WeaponAt::kSize, "a weapon's record");
   if (p == nullptr) return;
   std::memset(p, 0, WeaponAt::kSize);
-  const Q3BotWeapon* w = q3_bot_weapon(b.weapons, n);
+  const Q3BotWeapon* w = ge::gen3::bot_weapon(b.weapons, n);
   if (w == nullptr) return;
   put<int32_t>(p + WeaponAt::kValid, w->valid ? 1 : 0);
   put(p + WeaponAt::kNumber, w->number);

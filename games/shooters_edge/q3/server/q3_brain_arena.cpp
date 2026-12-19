@@ -57,7 +57,7 @@ float now_of(const Q3Brains& br) { return q3_brain_now(br); }
 int32_t game_type(const Q3Brains& br) { return br.game->set.game_type; }
 
 bool named_goal(const Q3Brains& br, const std::string& name, Q3BotGoal& goal) {
-  return !name.empty() && q3_bot_level_item_goal(br.lib.items, -1, name, goal) >= 0 &&
+  return !name.empty() && ge::gen3::bot_level_item_goal(br.lib.items, -1, name, goal) >= 0 &&
          goal.area > 0;
 }
 // An obelisk is no item the level hands over: its goal is tied to the entity a bot shoots and
@@ -318,7 +318,7 @@ void say_on(Q3Brains& br, Q3Mind& m, std::string_view kind) {
 Q3TaskGoal at_base(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal, float least, float spread,
                    float near) {
   const sh::Vec3f d = m.origin - goal.origin;
-  const bool there = q3_bot_touching_goal(m.origin, goal) ||
+  const bool there = ge::gen3::bot_touching_goal(m.origin, goal) ||
                      (near > 0 && d.x * d.x + d.y * d.y + d.z * d.z < near * near);
   if (there) m.task.base_away_until = now_of(br) + least + spread * q3_brain_random(br);
   if (m.task.until < now_of(br)) m.task.task = Q3Task::none;
@@ -357,7 +357,8 @@ Q3TaskGoal rush_base(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
   const bool found =
       side >= 0 && (cubes ? side_obelisk(br, 1 - side, goal) : base_goal(br, 1 - side, goal));
   const bool carrying = cubes ? q3_brain_carrying_cubes(br, m) : q3_brain_carrying_one_flag(br, m);
-  if (!found || !carrying || m.task.until < now_of(br) || q3_bot_touching_goal(m.origin, goal)) {
+  if (!found || !carrying || m.task.until < now_of(br) ||
+      ge::gen3::bot_touching_goal(m.origin, goal)) {
     m.task.task = Q3Task::none;
     if (cubes) harvest(br, m, 0);  // back for more
     return found && carrying ? Q3TaskGoal::go : Q3TaskGoal::items;
@@ -421,7 +422,8 @@ Q3TaskGoal q3_brain_arena_task_goal(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
         m.task.task = Q3Task::none;
         return Q3TaskGoal::stay;
       }
-      if (q3_bot_touching_goal(m.origin, goal) || m.task.until < now) m.task.task = Q3Task::none;
+      if (ge::gen3::bot_touching_goal(m.origin, goal) || m.task.until < now)
+        m.task.task = Q3Task::none;
       return Q3TaskGoal::go;
     case Q3Task::rush_base:
       return rush_base(br, m, goal);
@@ -604,7 +606,7 @@ bool q3_brain_set_off_held(Q3Brains& br, Q3Mind& m) {
   m.set_off_looked_at = now + kLookAgain;
   const int32_t side = q3_brain_side(br, m);
   if (!(blast ? blast_called_for(br, m, side) : shield_called_for(br, m, side))) return false;
-  q3_bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kUse);
+  ge::gen3::bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kUse);
   return true;
 }
 

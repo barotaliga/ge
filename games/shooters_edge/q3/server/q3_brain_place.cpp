@@ -221,18 +221,18 @@ bool q3_brain_go_for_air(Q3Brains& br, Q3Mind& m, const Q3BotGoal* keep, float r
   std::vector<std::string> notes;
   Q3BotGoal goal;
   if (air_goal(br, m, goal)) {
-    q3_bot_push_goal(m.goals, goal, notes);
+    ge::gen3::bot_push_goal(m.goals, goal, notes);
     ++br.air_goals;
     return true;
   }
   // No way straight up: a near item out of the water, each one in it set aside.
-  while (q3_bot_choose_near_goal(m.goals, br.lib.items, *br.lib.lib, m.origin, m.inventory,
-                                 m.allowed, keep, range)) {
-    q3_bot_top_goal(m.goals, goal);
+  while (ge::gen3::bot_choose_near_goal(m.goals, br.lib.items, *br.lib.lib, m.origin, m.inventory,
+                                        m.allowed, keep, range)) {
+    ge::gen3::bot_top_goal(m.goals, goal);
     if ((q3_brain_contents(br, goal.origin) & gc::kQ3MaskWater) == 0) return true;
-    q3_bot_pop_goal(m.goals);
+    ge::gen3::bot_pop_goal(m.goals);
   }
-  q3_bot_reset_avoid_goals(m.goals);
+  ge::gen3::bot_reset_avoid_goals(m.goals);
   return false;
 }
 
@@ -266,7 +266,7 @@ void q3_brain_map_script(Q3Brains& br, Q3Mind& m) {
   m.ideal.x += miss * q3_brain_spread(br);
   m.ideal.y += miss * q3_brain_spread(br);
   if (!q3_brain_in_view(m.view, kCrusherAim, m.ideal)) return;
-  q3_bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kAttack);
+  ge::gen3::bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kAttack);
   ++br.crusher_shots;
 }
 

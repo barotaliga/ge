@@ -448,8 +448,8 @@ sh::Vec3f aim_round_corner(Q3Brains& br, Q3Mind& m, float skill, float& accuracy
   me.mins = kSmallGoal * -1.0f;
   me.maxs = kSmallGoal;
   sh::Vec3f show;
-  const bool seen = q3_bot_predict_visible(*br.lib.lib, m.enemy_last, m.enemy_last_area, &me,
-                                           q3tfl::kDefault, show);
+  const bool seen = ge::gen3::bot_predict_visible(*br.lib.lib, m.enemy_last, m.enemy_last_area, &me,
+                                                  q3tfl::kDefault, show);
   if (!seen || sq_len(show - m.eye) <= sq(kAim.corner_far)) return at;
   show.z -= kAim.corner_drop;
   return show;
@@ -556,7 +556,7 @@ void q3_brain_trigger(Q3Brains& br, Q3Mind& m) {
   }
   Q3BotHands& hands = br.lib.lib->hands[static_cast<size_t>(m.client)];
   if ((w->flags & kFiresOnRelease) == 0 || (m.bits & q3mind::kAttacked) != 0)
-    q3_bot_act(hands, q3act::kAttack);
+    ge::gen3::bot_act(hands, q3act::kAttack);
   m.bits ^= q3mind::kAttacked;
 }
 
@@ -595,7 +595,7 @@ Q3BotMoveResult rush_last_seen(Q3Brains& br, Q3Mind& m) {
   goal.mins = kSmallGoal * -1.0f;
   goal.maxs = kSmallGoal;
   q3_brain_ready_move(br, m);
-  return q3_bot_move_to_goal(*br.lib.lib, m.move, &goal, m.allowed);
+  return ge::gen3::bot_move_to_goal(*br.lib.lib, m.move, &goal, m.allowed);
 }
 
 // Walk, jump or crouch, as its jumper and croucher traits have it.
@@ -650,7 +650,7 @@ Q3BotMoveResult q3_brain_attack_move(Q3Brains& br, Q3Mind& m) {
     sh::Vec3f way{};
     if (range.far_out(far)) way = toward;
     if (range.too_close(far)) way = toward * -1.0f;
-    if (sh::dot(way, way) > 0) q3_bot_move_in_direction(lib, m.move, way, kFullPush, stance);
+    if (sh::dot(way, way) > 0) ge::gen3::bot_move_in_direction(lib, m.move, way, kFullPush, stance);
     return none;
   }
   // A better fighter strafes, turning now and then after a while, sooner when it is skilled.
@@ -660,7 +660,7 @@ Q3BotMoveResult q3_brain_attack_move(Q3Brains& br, Q3Mind& m) {
   if (m.strafe_for > hold && q3_brain_random(br) < kStrafeTurnOdds) turn_strafe(m);
   for (int side = 0; side < 2; ++side) {
     const sh::Vec3f way = strafe_way(br, m, toward, far, range);
-    if (q3_bot_move_in_direction(lib, m.move, way, kFullPush, stance)) break;
+    if (ge::gen3::bot_move_in_direction(lib, m.move, way, kFullPush, stance)) break;
     turn_strafe(m);  // a wall that way: the other
   }
   return none;
@@ -680,7 +680,7 @@ void q3_brain_use_held(Q3Brains& br, Q3Mind& m) {
     const Q3BrainHeld& h = br.arms.held[k];
     if (health >= h.below || q3_brain_held(br, m, br.held_slots[k]) <= 0) continue;
     if (h.not_with_flag && carrying) continue;
-    q3_bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kUse);
+    ge::gen3::bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kUse);
   }
   q3_brain_set_off_held(br, m);
 }
@@ -730,7 +730,7 @@ void q3_brain_blocked(Q3Brains& br, Q3Mind& m, Q3BotMoveResult& r, bool may_open
   if (in_wall || sh::length(ahead) < 0.1f) ahead = any_way(br);
   ahead = unit(ahead);
   if (in_wall) {  // inside something: any way out will do
-    q3_bot_move_in_direction(lib, m.move, ahead, kFullPush, q3mv::kWalk);
+    ge::gen3::bot_move_in_direction(lib, m.move, ahead, kFullPush, q3mv::kWalk);
     r.dir = ahead;
     r.failure = false;
     return;
@@ -743,10 +743,10 @@ void q3_brain_blocked(Q3Brains& br, Q3Mind& m, Q3BotMoveResult& r, bool may_open
   // Sidestep round what is in the way; if that side is shut too, back off the other way.
   const bool left = (m.bits & q3mind::kAvoidRight) != 0;
   const sh::Vec3f aside = left ? sh::Vec3f{-ahead.y, ahead.x, 0} : sh::Vec3f{ahead.y, -ahead.x, 0};
-  const bool moved = q3_bot_move_in_direction(lib, m.move, aside, kFullPush, q3mv::kWalk);
+  const bool moved = ge::gen3::bot_move_in_direction(lib, m.move, aside, kFullPush, q3mv::kWalk);
   if (!moved) {
     m.bits ^= q3mind::kAvoidRight;
-    q3_bot_move_in_direction(lib, m.move, aside - ahead, kFullPush, q3mv::kWalk);
+    ge::gen3::bot_move_in_direction(lib, m.move, aside - ahead, kFullPush, q3mv::kWalk);
   }
   drop_goal_when_stuck(m, now);
 }

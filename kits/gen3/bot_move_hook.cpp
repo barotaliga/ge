@@ -1,18 +1,18 @@
 // Copyright (C) 1999-2005 Id Software, Inc. (GPL-2.0-or-later)
 // Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
 //
-// Quake III Arena's bots on a grappling hook's way (q3_bot_move.hpp § The grappling hook's way):
+// The bots on a grappling hook's way (bot_move.hpp § The grappling hook's way):
 // the walk to the throwing spot, the throw, and the ride, each frame's verdict on the ride read
 // from the hook's progress by one pure rule (`ride_verdict`).
 //
-// ge:summary Quake III Arena's bots on a grappling hook's way: walk up, aim, throw, ride, let go
-// ge:keywords q3 bot-move grapple grappling-hook bot_grapple travel-grapplehook hook-ride
-// ge:skill bots shooter
+// ge:summary The bots on a grappling hook's way: walk up, aim, throw, ride, let go
+// ge:keywords bot-move grapple grappling-hook bot_grapple travel-grapplehook hook-ride
+// ge:skill gen3 bots
 // ge:test tests/shooters_edge_q3_aas_test.cpp
-#include "shooters_edge/q3/server/q3_bot_move_internal.hpp"
+#include "gen3/bot_move_internal.hpp"
 
-namespace shooters_edge::server {
-namespace detail::q3_bot_moving {
+namespace ge::gen3 {
+namespace detail::bot_moving {
 
 namespace {
 
@@ -50,30 +50,30 @@ Ride ride_verdict(int32_t hook, float gap, float before, float seen, float now, 
 }  // namespace
 
 int32_t Mover::hook_state() const {
-  if ((ms.flags & q3mfl::kGrapplePull) != 0) return 2;
-  const auto thrown = [this](const Q3BotEntity& e) {
+  if ((ms.flags & botmfl::kGrapplePull) != 0) return 2;
+  const auto thrown = [this](const BotEntity& e) {
     return e.seen && e.state.kind == lib.missile_kind && e.state.weapon == lib.grapple_weapon;
   };
   const auto& all = lib.entities.entities;
   return std::any_of(all.begin(), all.end(), thrown) ? 1 : 0;
 }
 
-void Mover::grapple_let_go(const Q3AasWay& last) {
-  if (is(last, Q3Travel::grapple)) return;
-  ms.flags &= ~q3mfl::kActiveGrapple;
+void Mover::grapple_let_go(const AasWay& last) {
+  if (is(last, Travel::grapple)) return;
+  ms.flags &= ~botmfl::kActiveGrapple;
   ms.grapple_seen = 0;
 }
 
-Mover::R Mover::grapple(const Q3AasWay& w) {
+Mover::R Mover::grapple(const AasWay& w) {
   R r;
-  const bool done = (ms.flags & q3mfl::kGrappleReset) != 0;
+  const bool done = (ms.flags & botmfl::kGrappleReset) != 0;
   if (done) {
-    ms.flags &= ~q3mfl::kActiveGrapple;
+    ms.flags &= ~botmfl::kActiveGrapple;
     return r;
   }
   r.weapon = hands.weapon = lib.grapple_weapon;
-  r.flags |= q3mr::kMovementWeapon;
-  if ((ms.flags & q3mfl::kActiveGrapple) != 0) {
+  r.flags |= botmr::kMovementWeapon;
+  if ((ms.flags & botmfl::kActiveGrapple) != 0) {
     hook_ride(w);
     return r;
   }
@@ -81,27 +81,27 @@ Mover::R Mover::grapple(const Q3AasWay& w) {
   return r;
 }
 
-void Mover::hook_ride(const Q3AasWay& w) {
+void Mover::hook_ride(const AasWay& w) {
   const float gap = std::sqrt(length_sq(flat_to(w.end, ms.origin)));
   bool progress = false;
   const Ride v =
       ride_verdict(hook_state(), gap, ms.grapple_distance, ms.grapple_seen, lib.time, progress);
   if (v != Ride::hold) {  // let go: this way is over, the next is chosen afresh
-    ms.flags = (ms.flags & ~q3mfl::kActiveGrapple) | q3mfl::kGrappleReset;
+    ms.flags = (ms.flags & ~botmfl::kActiveGrapple) | botmfl::kGrappleReset;
     ms.way_until = 0;
     return;
   }
   if (progress) ms.grapple_seen = lib.time;
   ms.grapple_distance = gap;
-  act(q3act::kAttack);
+  act(botact::kAttack);
 }
 
-void Mover::hook_walk_up(const Q3AasWay& w, R& r) {
+void Mover::hook_walk_up(const AasWay& w, R& r) {
   ms.grapple_seen = lib.time;
   const sh::Vec3f eye = ms.origin + ms.view_offset;
-  r.view = gc::q3_to_angles(w.end - eye);
-  r.flags |= q3mr::kMovementView;
-  const bool swimming = (ms.flags & q3mfl::kSwimming) != 0;
+  r.view = to_angles(w.end - eye);
+  r.flags |= botmr::kMovementView;
+  const bool swimming = (ms.flags & botmfl::kSwimming) != 0;
   sh::Vec3f to_spot = swimming ? w.start - ms.origin : flat_to(w.start, ms.origin);
   const float left = sh::normalize(to_spot);
   const bool aimed = std::fabs(turn_between(r.view.x, ms.view.x)) < kHook.aim &&
@@ -111,19 +111,19 @@ void Mover::hook_walk_up(const Q3AasWay& w, R& r) {
     move(to_spot, left < kHook.ease_within ? 4 * left : kHook.stride);
     r.dir = to_spot;
   } else {
-    const Q3AasWorldHit line = trace(eye, {}, {}, w.end, ms.entity, gc::kQ3Solid);
+    const AasWorldHit line = trace(eye, {}, {}, w.end, ms.entity, kContentsSolid);
     if (std::sqrt(length_sq(w.end - line.end)) > kHook.clear) {
       r.failure = true;  // something stands between it and the end
       return;
     }
-    act(q3act::kAttack);
-    ms.flags |= q3mfl::kActiveGrapple;
+    act(botact::kAttack);
+    ms.flags |= botmfl::kActiveGrapple;
     ms.grapple_distance = 999999;
   }
   // Wandered into another area before the throw: the way is chosen again.
-  const int32_t here = ge::gen3::aas_area_at(aas, ms.origin);
+  const int32_t here = aas_area_at(aas, ms.origin);
   if (here != 0 && here != ms.way_area) ms.way_until = 0;
 }
 
-}  // namespace detail::q3_bot_moving
-}  // namespace shooters_edge::server
+}  // namespace detail::bot_moving
+}  // namespace ge::gen3

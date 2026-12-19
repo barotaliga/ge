@@ -103,14 +103,14 @@ Q3BotLib& lib(Q3Brains& br) { return *br.lib.lib; }
 // air breathed, for the water's surface.
 bool reached(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal) {
   if ((goal.flags & q3gfl::kAir) != 0)
-    return q3_bot_touching_goal(m.origin, goal) || q3_brain_got_air(br, m);
-  if (q3_bot_touching_goal(m.origin, goal)) {
+    return ge::gen3::bot_touching_goal(m.origin, goal) || q3_brain_got_air(br, m);
+  if (ge::gen3::bot_touching_goal(m.origin, goal)) {
     if ((goal.flags & (q3gfl::kItem | q3gfl::kDropped)) == q3gfl::kItem)
-      q3_bot_avoid_goal(m.goals, br.lib.items, goal.number, -1, q3_brain_now(br));
+      ge::gen3::bot_avoid_goal(m.goals, br.lib.items, goal.number, -1, q3_brain_now(br));
     return true;
   }
   if ((goal.flags & q3gfl::kItem) == 0) return false;
-  if (q3_bot_goal_seen_gone(lib(br), m.client, m.eye, goal)) return true;
+  if (ge::gen3::bot_goal_seen_gone(lib(br), m.client, m.eye, goal)) return true;
   if (m.area != goal.area) return false;
   const sh::Vec3f lo = goal.origin + goal.mins, hi = goal.origin + goal.maxs;
   const bool over =
@@ -130,37 +130,38 @@ bool long_goal(Q3Brains& br, Q3Mind& m, bool retreat, Q3BotGoal& goal) {
       break;
   }
   const float now = q3_brain_now(br);
-  if (!q3_bot_top_goal(m.goals, goal)) {
+  if (!ge::gen3::bot_top_goal(m.goals, goal)) {
     m.long_until = 0;
   } else if (reached(br, m, goal)) {
     q3_brain_choose_weapon(br, m);
     m.long_until = 0;
   }
   if (m.long_until >= now) return true;
-  q3_bot_pop_goal(m.goals);
-  if (q3_bot_choose_long_goal(m.goals, br.lib.items, lib(br), m.origin, m.inventory, m.allowed)) {
+  ge::gen3::bot_pop_goal(m.goals);
+  if (ge::gen3::bot_choose_long_goal(m.goals, br.lib.items, lib(br), m.origin, m.inventory,
+                                     m.allowed)) {
     m.long_until = now + kLongGoalSeconds;
   } else {
-    q3_bot_reset_avoid_goals(m.goals);
-    q3_bot_reset_avoid_ways(m.move);
+    ge::gen3::bot_reset_avoid_goals(m.goals);
+    ge::gen3::bot_reset_avoid_ways(m.move);
   }
-  return q3_bot_top_goal(m.goals, goal);
+  return ge::gen3::bot_top_goal(m.goals, goal);
 }
 
 // Air when it needs some, else a near item worth the detour from `keep` (at most `range`
 // hundredths of a second), pushed over it when there is one.
 bool near_goal(Q3Brains& br, Q3Mind& m, const Q3BotGoal* keep, float range = kNearRange) {
   if (!q3_brain_go_for_air(br, m, keep, range) &&
-      !q3_bot_choose_near_goal(m.goals, br.lib.items, lib(br), m.origin, m.inventory, m.allowed,
-                               keep, range))
+      !ge::gen3::bot_choose_near_goal(m.goals, br.lib.items, lib(br), m.origin, m.inventory,
+                                      m.allowed, keep, range))
     return false;
-  q3_bot_reset_last_avoid_way(m.move);
+  ge::gen3::bot_reset_last_avoid_way(m.move);
   return true;
 }
 
 Q3BotMoveResult walk_to(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal) {
   q3_brain_ready_move(br, m);
-  return q3_bot_move_to_goal(lib(br), m.move, &goal, m.allowed);
+  return ge::gen3::bot_move_to_goal(lib(br), m.move, &goal, m.allowed);
 }
 
 bool move_looks(const Q3BotMoveResult& r) {
@@ -177,7 +178,7 @@ void look_along(Q3Mind& m, sh::Vec3f dir) {
 void look_ahead(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal, const Q3BotMoveResult& r,
                 bool wander) {
   sh::Vec3f target;
-  if (q3_bot_view_target(lib(br), m.move, &goal, m.allowed, 300, target)) {
+  if (ge::gen3::bot_view_target(lib(br), m.move, &goal, m.allowed, 300, target)) {
     look_along(m, target - m.origin);
   } else if (sh::length(r.dir) > 0) {
     look_along(m, r.dir);
@@ -212,7 +213,7 @@ void mark_enemy(Q3Brains& br, Q3Mind& m) {
 
 // Into a fight: the near item dropped, the last way given up on tried again.
 void to_fight(Q3Brains& br, Q3Mind& m, bool suicidal) {
-  q3_bot_reset_last_avoid_way(m.move);
+  ge::gen3::bot_reset_last_avoid_way(m.move);
   if (suicidal)
     m.bits |= q3mind::kSuicidal;
   else
@@ -231,7 +232,7 @@ bool spotted(Q3Brains& br, Q3Mind& m, Q3Mood flee) {
   if (q3_brain_wants_retreat(br, m)) {
     enter(br, m, flee);
   } else {
-    q3_bot_reset_last_avoid_way(m.move);
+    ge::gen3::bot_reset_last_avoid_way(m.move);
     m.goals.stack.clear();
     to_fight(br, m, false);
   }
@@ -264,7 +265,7 @@ bool seek(Q3Brains& br, Q3Mind& m) {
   if (q3_brain_foresee_doors(br, m, goal)) return false;
   Q3BotMoveResult r = walk_to(br, m, goal);
   if (r.failure) {
-    q3_bot_reset_avoid_ways(m.move);
+    ge::gen3::bot_reset_avoid_ways(m.move);
     m.long_until = 0;
   }
   q3_brain_blocked(br, m, r, true);
@@ -283,14 +284,14 @@ bool seek_near(Q3Brains& br, Q3Mind& m) {
   choose_ways(br, m, true);
   const float now = q3_brain_now(br);
   Q3BotGoal goal;
-  if (!q3_bot_top_goal(m.goals, goal)) {
+  if (!ge::gen3::bot_top_goal(m.goals, goal)) {
     m.near_until = 0;
   } else if (reached(br, m, goal)) {
     q3_brain_choose_weapon(br, m);
     m.near_until = 0;
   }
   if (m.near_until < now) {
-    q3_bot_pop_goal(m.goals);
+    ge::gen3::bot_pop_goal(m.goals);
     m.check_at = now + 0.05f;  // look for the next near item soon
     enter(br, m, Q3Mood::seeking);
     return false;
@@ -298,14 +299,14 @@ bool seek_near(Q3Brains& br, Q3Mind& m) {
   if (q3_brain_foresee_doors(br, m, goal)) return false;
   Q3BotMoveResult r = walk_to(br, m, goal);
   if (r.failure) {
-    q3_bot_reset_avoid_ways(m.move);
+    ge::gen3::bot_reset_avoid_ways(m.move);
     m.near_until = 0;
   }
   q3_brain_blocked(br, m, r, true);
   q3_brain_clear_path(br, m, r);
   if (!take_move_view(m, r) && (m.bits & q3mind::kViewSet) == 0) {
     Q3BotGoal toward;
-    if (!q3_bot_second_goal(m.goals, toward)) toward = goal;
+    if (!ge::gen3::bot_second_goal(m.goals, toward)) toward = goal;
     look_ahead(br, m, toward, r, false);
   }
   return !spotted(br, m, Q3Mood::grabbing);
@@ -357,7 +358,7 @@ bool fight(Q3Brains& br, Q3Mind& m) {
   q3_brain_use_held(br, m);
   Q3BotMoveResult r = q3_brain_attack_move(br, m);
   if (r.failure) {
-    q3_bot_reset_avoid_ways(m.move);
+    ge::gen3::bot_reset_avoid_ways(m.move);
     m.long_until = 0;
   }
   q3_brain_blocked(br, m, r, false);
@@ -390,7 +391,7 @@ bool chase(Q3Brains& br, Q3Mind& m) {
   goal.mins = {-8, -8, -8};
   goal.maxs = {8, 8, 8};
   const float now = q3_brain_now(br);
-  if (q3_bot_touching_goal(m.origin, goal)) m.chase_from = 0;
+  if (ge::gen3::bot_touching_goal(m.origin, goal)) m.chase_from = 0;
   if (m.chase_from == 0 || m.chase_from < now - kChaseMost) {
     enter(br, m, Q3Mood::seeking);
     return false;
@@ -406,7 +407,7 @@ bool chase(Q3Brains& br, Q3Mind& m) {
   q3_brain_measure_enemy(br, m, m.enemy);
   Q3BotMoveResult r = walk_to(br, m, goal);
   if (r.failure) {
-    q3_bot_reset_avoid_ways(m.move);
+    ge::gen3::bot_reset_avoid_ways(m.move);
     m.long_until = 0;
   }
   q3_brain_blocked(br, m, r, false);
@@ -480,7 +481,7 @@ bool retreat(Q3Brains& br, Q3Mind& m) {
   }
   Q3BotMoveResult r = walk_to(br, m, goal);
   if (r.failure) {
-    q3_bot_reset_avoid_ways(m.move);
+    ge::gen3::bot_reset_avoid_ways(m.move);
     m.long_until = 0;
   }
   q3_brain_blocked(br, m, r, false);
@@ -501,10 +502,10 @@ bool grab(Q3Brains& br, Q3Mind& m) {
   keep_watch(br, m);
   const float now = q3_brain_now(br);
   Q3BotGoal goal;
-  if (!q3_bot_top_goal(m.goals, goal) || reached(br, m, goal)) m.near_until = 0;
+  if (!ge::gen3::bot_top_goal(m.goals, goal) || reached(br, m, goal)) m.near_until = 0;
   if (m.near_until < now) {
-    q3_bot_pop_goal(m.goals);
-    if (q3_bot_top_goal(m.goals, goal))
+    ge::gen3::bot_pop_goal(m.goals);
+    if (ge::gen3::bot_top_goal(m.goals, goal))
       enter(br, m, Q3Mood::retreating);
     else
       to_fight(br, m, false);
@@ -512,7 +513,7 @@ bool grab(Q3Brains& br, Q3Mind& m) {
   }
   Q3BotMoveResult r = walk_to(br, m, goal);
   if (r.failure) {
-    q3_bot_reset_avoid_ways(m.move);
+    ge::gen3::bot_reset_avoid_ways(m.move);
     m.near_until = 0;
   }
   q3_brain_blocked(br, m, r, false);
@@ -544,7 +545,7 @@ bool shoot_opener(Q3Brains& br, Q3Mind& m, const Q3Opener& o) {
   if (t.fraction < 1 && t.entity != o.goal.entity) return false;
   const bool aimed = q3_brain_in_view(m.view, kOpenerAim, gc::q3_to_angles(o.target - m.eye));
   if (m.ps.weapon == o.weapon && aimed)
-    q3_bot_act(lib(br).hands[static_cast<size_t>(m.client)], q3act::kAttack);
+    ge::gen3::bot_act(lib(br).hands[static_cast<size_t>(m.client)], q3act::kAttack);
   return true;
 }
 
@@ -568,12 +569,12 @@ bool opening(Q3Brains& br, Q3Mind& m) {
     if (moved) o.give_up_at = 0;
     if (o.give_up_at < now) return opener_done(br, m);
   } else {
-    if (moved || (!o.shoot && q3_bot_touching_goal(m.origin, o.goal))) o.give_up_at = 0;
+    if (moved || (!o.shoot && ge::gen3::bot_touching_goal(m.origin, o.goal))) o.give_up_at = 0;
     if (o.give_up_at < now) return opener_done(br, m);
     if (q3_brain_foresee_doors(br, m, o.goal)) return false;
     r = walk_to(br, m, o.goal);
     if (r.failure) {
-      q3_bot_reset_avoid_ways(m.move);
+      ge::gen3::bot_reset_avoid_ways(m.move);
       m.openers.back().give_up_at = 0;
     }
     q3_brain_blocked(br, m, r, true);
@@ -602,7 +603,7 @@ bool opening(Q3Brains& br, Q3Mind& m) {
     if (q3_brain_wants_retreat(br, m)) {
       enter(br, m, Q3Mood::retreating);
     } else {
-      q3_bot_reset_last_avoid_way(m.move);
+      ge::gen3::bot_reset_last_avoid_way(m.move);
       m.goals.stack.clear();
       to_fight(br, m, false);
     }
@@ -618,17 +619,17 @@ bool respawn(Q3Brains& br, Q3Mind& m) {
       enter(br, m, Q3Mood::seeking);
       return false;
     }
-    q3_bot_act(hands, q3act::kRespawn);
+    ge::gen3::bot_act(hands, q3act::kRespawn);
   } else if (m.respawn_at < q3_brain_now(br)) {
     m.respawn_pressed = true;
-    q3_bot_act(hands, q3act::kRespawn);
+    ge::gen3::bot_act(hands, q3act::kRespawn);
     if (m.dead_typing_at > 0) {
       q3_brain_say(br, m);
       m.enemy = -1;
     }
   }
   if (m.dead_typing_at > 0 && m.dead_typing_at < q3_brain_now(br) - 0.5f)
-    q3_bot_act(hands, q3act::kTalk);
+    ge::gen3::bot_act(hands, q3act::kTalk);
   return true;
 }
 
@@ -664,7 +665,7 @@ bool standing(Q3Brains& br, Q3Mind& m) {
     }
     m.stand_look_at = now + 1;
   }
-  q3_bot_act(lib(br).hands[static_cast<size_t>(m.client)], q3act::kTalk);
+  ge::gen3::bot_act(lib(br).hands[static_cast<size_t>(m.client)], q3act::kTalk);
   if (m.stand_until >= now) return true;
   q3_brain_say(br, m);
   enter(br, m, Q3Mood::seeking);
@@ -709,7 +710,7 @@ void q3_brain_moods(Q3Brains& br, Q3Mind& m) {
 }
 
 void q3_brain_reset(Q3Mind& m) {
-  q3_bot_reset_goals(m.goals);
+  ge::gen3::bot_reset_goals(m.goals);
   const int32_t client = m.client;
   m.move = Q3BotMoveState{};
   m.move.client = m.move.entity = client;
@@ -726,7 +727,7 @@ bool q3_brain_reached(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal) {
 }
 void q3_brain_look_along(Q3Mind& m, sh::Vec3f dir) { look_along(m, dir); }
 void q3_brain_seek_near(Q3Brains& br, Q3Mind& m, float seconds) {
-  q3_bot_reset_last_avoid_way(m.move);
+  ge::gen3::bot_reset_last_avoid_way(m.move);
   m.near_until = q3_brain_now(br) + seconds;
   enter(br, m, Q3Mood::seeking_near);
 }

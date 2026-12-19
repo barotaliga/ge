@@ -238,33 +238,33 @@ TEST(a_bots_move_is_foreseen_until_it_enters_the_area_asked) {
 
 TEST(a_bots_hands_jump_once_until_they_are_let_go) {
   sv::Q3BotHands h;
-  sv::q3_bot_move(h, {1, 0, 0}, 900);
+  ge::gen3::bot_move(h, {1, 0, 0}, 900);
   CHECK(h.speed == sv::kQ3BotMostSpeed);
-  sv::q3_bot_act(h, sv::q3act::kJump);
+  ge::gen3::bot_act(h, sv::q3act::kJump);
   CHECK(h.actions & sv::q3act::kJump);
-  sv::q3_bot_hands_reset(h);
+  ge::gen3::bot_hands_reset(h);
   // The jump is remembered for one frame: a second jump straight after is dropped.
   CHECK(h.speed == 0 && (h.actions & sv::q3act::kJumpedBefore));
-  sv::q3_bot_act(h, sv::q3act::kJump);
+  ge::gen3::bot_act(h, sv::q3act::kJump);
   CHECK(!(h.actions & sv::q3act::kJump));
-  sv::q3_bot_hands_reset(h);
-  sv::q3_bot_act(h, sv::q3act::kJump);
+  ge::gen3::bot_hands_reset(h);
+  ge::gen3::bot_act(h, sv::q3act::kJump);
   CHECK(h.actions & sv::q3act::kJump);
 }
 
 TEST(a_bot_on_the_floor_walks_across_to_a_goal_in_the_other_room) {
   const sv::Q3Aas a = two_rooms();
-  sv::Q3BotLib lib = sv::q3_bot_lib(a, ge::gen3::bot_settings());
+  sv::Q3BotLib lib = ge::gen3::bot_lib(a, ge::gen3::bot_settings());
   sv::Q3BotMoveState ms;
   sv::Q3BotMoveInit init;
   init.origin = {-64, 0, 24};
   init.think_time = 0.1f;
   init.flags = sv::q3mfl::kOnGround;
-  sv::q3_bot_move_begin(ms, init);
+  ge::gen3::bot_move_begin(ms, init);
   sv::Q3BotGoal goal;
   goal.origin = {64, 0, 24};
   goal.area = 2;
-  const sv::Q3BotMoveResult r = sv::q3_bot_move_to_goal(lib, ms, &goal, sv::q3tfl::kDefault);
+  const sv::Q3BotMoveResult r = ge::gen3::bot_move_to_goal(lib, ms, &goal, sv::q3tfl::kDefault);
   CHECK_MSG(!r.failure && !r.blocked, std::to_string(r.why));
   CHECK(ms.area == 1 && ms.last_way == 1);
   CHECK_MSG((r.travel & sv::kQ3TravelKindMask) == static_cast<int32_t>(sv::Q3Travel::walk),
@@ -273,7 +273,7 @@ TEST(a_bot_on_the_floor_walks_across_to_a_goal_in_the_other_room) {
   CHECK_MSG(h.dir.x > 0.99f && h.speed > 0,
             std::to_string(h.dir.x) + " " + std::to_string(h.speed));
   // Without a goal there is nowhere to go.
-  CHECK(sv::q3_bot_move_to_goal(lib, ms, nullptr, sv::q3tfl::kDefault).failure);
+  CHECK(ge::gen3::bot_move_to_goal(lib, ms, nullptr, sv::q3tfl::kDefault).failure);
 }
 
 // The hook's way (bot_grapple): walked to looking at its end, the hook thrown once aimed, held
@@ -283,7 +283,7 @@ TEST(a_bot_rides_the_grappling_hooks_way_only_when_allowed) {
   a.ways[1].kind = static_cast<int32_t>(sv::Q3Travel::grapple);
   a.ways[1].start = {-100, 0, 24};
   a.ways[1].end = {-8, 0, 24};
-  sv::Q3BotLib lib = sv::q3_bot_lib(a, ge::gen3::bot_settings());
+  sv::Q3BotLib lib = ge::gen3::bot_lib(a, ge::gen3::bot_settings());
   CHECK(lib.grapple_weapon == 10 && lib.missile_kind == 3);
   sv::Q3BotMoveState ms;
   sv::Q3BotGoal goal;
@@ -293,15 +293,15 @@ TEST(a_bot_rides_the_grappling_hooks_way_only_when_allowed) {
   sv::Q3BotHands& h = lib.hands[0];
   const auto frame = [&](sh::Vec3f at, sh::Vec3f view, int32_t flags, int32_t allowed) {
     clock += 0.1f;
-    sv::q3_bot_start_frame(lib, clock);
-    sv::q3_bot_hands_reset(h);
+    ge::gen3::bot_start_frame(lib, clock);
+    ge::gen3::bot_hands_reset(h);
     sv::Q3BotMoveInit init;
     init.origin = at;
     init.view = view;
     init.think_time = 0.1f;
     init.flags = sv::q3mfl::kOnGround | flags;
-    sv::q3_bot_move_begin(ms, init);
-    return sv::q3_bot_move_to_goal(lib, ms, &goal, allowed);
+    ge::gen3::bot_move_begin(ms, init);
+    return ge::gen3::bot_move_to_goal(lib, ms, &goal, allowed);
   };
   // Not allowed: no way across.
   CHECK(frame({-120, 0, 24}, {}, 0, sv::q3tfl::kDefault).failure);
@@ -356,46 +356,46 @@ TEST(the_bots_world_keeps_the_entities_handed_over_and_the_maps_movers) {
   world.pairs = {{"classname", "worldspawn"}};
   plat_entity.pairs = {{"classname", "func_plat"}, {"model", "*1"}};
   map.entities = {world, plat_entity};
-  const std::vector<sv::Q3BotModel> models = sv::q3_bot_models(map);
+  const std::vector<sv::Q3BotModel> models = ge::gen3::bot_models(map);
   CHECK(models.size() == size_t{2} && models[1].kind == sv::Q3BotModelKind::plat &&
         models[0].kind == sv::Q3BotModelKind::other);
   sh::Vec3f lo, hi;
-  sv::q3_bot_model_box(models, 1, {0, 90, 0}, lo, hi);
+  ge::gen3::bot_model_box(models, 1, {0, 90, 0}, lo, hi);
   CHECK(lo.x == -hi.x && hi.x > 32.0f && hi.y == hi.x);
 
-  sv::Q3BotLib lib = sv::q3_bot_lib(a, ge::gen3::bot_settings(), models);
+  sv::Q3BotLib lib = ge::gen3::bot_lib(a, ge::gen3::bot_settings(), models);
   CHECK(lib.entities.entities.size() == size_t{1024});
-  sv::q3_bot_start_frame(lib, 1.0f);
+  ge::gen3::bot_start_frame(lib, 1.0f);
   sv::Q3BotEntityState plat;
   plat.kind = sv::kQ3BotMoverKind;
   plat.solid = sv::q3bsolid::kModel;
   plat.model = 1;
   plat.origin = {-64, 0, 0};
-  CHECK(sv::q3_bot_world_update(lib.entities, a, lib.links, 7, &plat, 1.0f));
+  CHECK(ge::gen3::bot_world_update(lib.entities, a, lib.links, 7, &plat, 1.0f));
   sv::Q3BotEntityState item;
   item.solid = sv::q3bsolid::kTrigger;
   item.origin = {60, 10, 0};
-  CHECK(sv::q3_bot_world_update(lib.entities, a, lib.links, 9, &item, 1.0f));
-  CHECK(!sv::q3_bot_world_update(lib.entities, a, lib.links, 5000, &item, 1.0f));
+  CHECK(ge::gen3::bot_world_update(lib.entities, a, lib.links, 9, &item, 1.0f));
+  CHECK(!ge::gen3::bot_world_update(lib.entities, a, lib.links, 5000, &item, 1.0f));
   // The plat takes its model's box and stands in the first room; the item is in the second.
   CHECK(lib.entities.entities[7].state.maxs.x == 32.0f);
-  CHECK(sv::q3_bot_entity_area(a, lib.links, 7) == 1);
-  CHECK(sv::q3_bot_entity_area(a, lib.links, 9) == 2);
+  CHECK(ge::gen3::bot_entity_area(a, lib.links, 7) == 1);
+  CHECK(ge::gen3::bot_entity_area(a, lib.links, 9) == 2);
   sh::Vec3f at;
-  CHECK(sv::q3_bot_mover_origin(lib.entities, 1, at) && at.x == -64.0f);
-  CHECK(!sv::q3_bot_mover_origin(lib.entities, 2, at));
-  CHECK(sv::q3_bot_entity_model(lib.entities, 7) == 1);
-  CHECK(sv::q3_bot_nearest_entity(lib.entities, {-40, 20, 50}, 1) == 7);
-  CHECK(sv::q3_bot_nearest_entity(lib.entities, {0, 0, 0}, 1) == 0);
-  CHECK(sv::q3_bot_next_entity(lib.entities, -1) == 7 &&
-        sv::q3_bot_next_entity(lib.entities, 7) == 9);
+  CHECK(ge::gen3::bot_mover_origin(lib.entities, 1, at) && at.x == -64.0f);
+  CHECK(!ge::gen3::bot_mover_origin(lib.entities, 2, at));
+  CHECK(ge::gen3::bot_entity_model(lib.entities, 7) == 1);
+  CHECK(ge::gen3::bot_nearest_entity(lib.entities, {-40, 20, 50}, 1) == 7);
+  CHECK(ge::gen3::bot_nearest_entity(lib.entities, {0, 0, 0}, 1) == 0);
+  CHECK(ge::gen3::bot_next_entity(lib.entities, -1) == 7 &&
+        ge::gen3::bot_next_entity(lib.entities, 7) == 9);
   // A frame later only the plat is handed over: the item leaves the areas.
-  sv::q3_bot_start_frame(lib, 1.1f);
+  ge::gen3::bot_start_frame(lib, 1.1f);
   plat.origin.z = 16;
-  CHECK(sv::q3_bot_world_update(lib.entities, a, lib.links, 7, &plat, 1.1f));
-  sv::q3_bot_start_frame(lib, 1.2f);
-  CHECK(sv::q3_bot_entity_area(a, lib.links, 9) == 0);
-  CHECK(sv::q3_bot_entity_area(a, lib.links, 7) == 1);
+  CHECK(ge::gen3::bot_world_update(lib.entities, a, lib.links, 7, &plat, 1.1f));
+  ge::gen3::bot_start_frame(lib, 1.2f);
+  CHECK(ge::gen3::bot_entity_area(a, lib.links, 9) == 0);
+  CHECK(ge::gen3::bot_entity_area(a, lib.links, 7) == 1);
   const sv::Q3BotEntity& e = lib.entities.entities[7];
   CHECK(e.before.z == 0.0f && e.state.origin.z == 16.0f && e.since > 0.09f && e.since < 0.11f);
 }
@@ -450,15 +450,15 @@ TEST(a_bot_chooses_the_item_it_wants_most_for_the_way_and_avoids_what_it_took) {
     return true;
   };
   sv::Q3BotItems items;
-  CHECK(sv::q3_bot_read_item_kinds(open, "items.c", items.kinds, items.notes));
+  CHECK(ge::gen3::bot_read_item_kinds(open, "items.c", items.kinds, items.notes));
   CHECK(items.kinds.size() == 2 && items.kinds[0].type == 2 && items.kinds[0].respawn == 20.0f);
   CHECK(items.kinds[1].maxs.y == 15.0f && items.kinds[1].model_index == 6);
   std::vector<sv::Q3BotItemKind> bad;
-  CHECK(!sv::q3_bot_read_item_kinds(open, "bad.c", bad, items.notes));
+  CHECK(!ge::gen3::bot_read_item_kinds(open, "bad.c", bad, items.notes));
   CHECK_MSG(items.notes.back().find("colour") != std::string::npos, items.notes.back());
 
   const sv::Q3Aas a = two_rooms();
-  sv::Q3BotLib lib = sv::q3_bot_lib(a, ge::gen3::bot_settings());
+  sv::Q3BotLib lib = ge::gen3::bot_lib(a, ge::gen3::bot_settings());
   lib.world = floor_world();
   const std::vector<ge::brush::Entity> map{
       map_entity({{"classname", "worldspawn"}}),
@@ -467,71 +467,71 @@ TEST(a_bot_chooses_the_item_it_wants_most_for_the_way_and_avoids_what_it_took) {
       map_entity({{"classname", "item_far"}, {"origin", "100 40 40"}, {"notfree", "1"}}),
       map_entity({{"classname", "target_location"}, {"origin", "64 0 16"}, {"message", "Hall"}}),
       map_entity({{"classname", "info_camp"}, {"origin", "-64 0 16"}, {"range", "64"}})};
-  sv::q3_bot_items_for_level(items, lib, map);
+  ge::gen3::bot_items_for_level(items, lib, map);
   CHECK_MSG(items.level.size() == 3, std::to_string(items.level.size()));
   // The newest first; each dropped to the floor.
   CHECK(items.level.back().number == 1 && items.level.back().origin.z == 15.0f);
   CHECK(items.level.back().goal_area == 1 && items.level[1].goal_area == 2);
-  CHECK(sv::q3_bot_goal_name(items, 2) == "Far");
+  CHECK(ge::gen3::bot_goal_name(items, 2) == "Far");
   sv::Q3BotGoal spot;
-  CHECK(sv::q3_bot_place_goal(items, "hall", spot) && spot.area == 2);
-  CHECK(sv::q3_bot_camp_goal(items, 0, spot) == 1 && spot.area == 1);
-  CHECK(sv::q3_bot_camp_goal(items, 1, spot) == 0);
+  CHECK(ge::gen3::bot_place_goal(items, "hall", spot) && spot.area == 2);
+  CHECK(ge::gen3::bot_camp_goal(items, 0, spot) == 1 && spot.area == 1);
+  CHECK(ge::gen3::bot_camp_goal(items, 1, spot) == 0);
 
   // No entity handed over yet: no item is a goal.
   sv::Q3BotWeightBook book;
   book.open = open;
   sv::Q3BotGoalState gs;
-  CHECK(sv::q3_bot_goal_weights(gs, book, items, "w.c"));
+  CHECK(ge::gen3::bot_goal_weights(gs, book, items, "w.c"));
   const std::vector<int32_t> inventory(8, 0);
   const sh::Vec3f bot{-64, 0, 24};
-  CHECK(!sv::q3_bot_choose_long_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault));
+  CHECK(!ge::gen3::bot_choose_long_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault));
   // The game hands the items over, still, two frames running; the free-for-all keeps out the
   // third.
   for (int frame = 0; frame < 2; ++frame) {
-    sv::q3_bot_start_frame(lib, lib.time);
+    ge::gen3::bot_start_frame(lib, lib.time);
     for (int32_t i = 0; i < 2; ++i) {
       sv::Q3BotEntityState st;
       st.kind = items.item_entity;
       st.model = items.kinds[static_cast<size_t>(i)].model_index;
       st.origin = items.level[i == 0 ? 2 : 1].origin;
-      sv::q3_bot_world_update(lib.entities, a, lib.links, 10 + i, &st, lib.time);
+      ge::gen3::bot_world_update(lib.entities, a, lib.links, 10 + i, &st, lib.time);
     }
-    sv::q3_bot_update_items(items, lib);
+    ge::gen3::bot_update_items(items, lib);
     lib.time += 0.1f;
   }
   CHECK(items.level.size() == 3 && items.level.back().entity == 10 && items.level[1].entity == 11);
   // Near weighs 10 in the bot's own area, Far 50 across the way: Near first, then Far while Near
   // is still gone, then nothing.
   sv::Q3BotGoal goal;
-  CHECK(sv::q3_bot_choose_long_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault));
-  CHECK(sv::q3_bot_top_goal(gs, goal) && goal.number == 1 && goal.flags == sv::q3gfl::kItem);
-  CHECK_MSG(sv::q3_bot_avoid_goal_time(gs, 1, lib.time) == 20.0f,
-            std::to_string(sv::q3_bot_avoid_goal_time(gs, 1, lib.time)));
-  CHECK(sv::q3_bot_choose_long_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault));
-  CHECK(sv::q3_bot_top_goal(gs, goal) && goal.number == 2 && goal.area == 2);
-  CHECK(sv::q3_bot_second_goal(gs, goal) && goal.number == 1);
+  CHECK(ge::gen3::bot_choose_long_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault));
+  CHECK(ge::gen3::bot_top_goal(gs, goal) && goal.number == 1 && goal.flags == sv::q3gfl::kItem);
+  CHECK_MSG(ge::gen3::bot_avoid_goal_time(gs, 1, lib.time) == 20.0f,
+            std::to_string(ge::gen3::bot_avoid_goal_time(gs, 1, lib.time)));
+  CHECK(ge::gen3::bot_choose_long_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault));
+  CHECK(ge::gen3::bot_top_goal(gs, goal) && goal.number == 2 && goal.area == 2);
+  CHECK(ge::gen3::bot_second_goal(gs, goal) && goal.number == 1);
   // Far has no respawn time: it is avoided for the usual 30 seconds.
-  CHECK(sv::q3_bot_avoid_goal_time(gs, 2, lib.time) == 30.0f);
-  CHECK(!sv::q3_bot_choose_long_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault));
+  CHECK(ge::gen3::bot_avoid_goal_time(gs, 2, lib.time) == 30.0f);
+  CHECK(!ge::gen3::bot_choose_long_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault));
   // Near forgotten: chosen again; a near goal needs the way back to the long goal no longer.
-  sv::q3_bot_forget_avoid_goal(gs, 1, lib.time);
-  sv::q3_bot_reset_goals(gs);
-  CHECK(sv::q3_bot_avoid_goal_time(gs, 2, lib.time) == 0.0f);
-  CHECK(!sv::q3_bot_choose_near_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault, nullptr,
-                                     0.5f));
-  CHECK(sv::q3_bot_choose_near_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault, nullptr,
-                                    100));
-  CHECK(sv::q3_bot_top_goal(gs, goal) && goal.number == 1);
+  ge::gen3::bot_forget_avoid_goal(gs, 1, lib.time);
+  ge::gen3::bot_reset_goals(gs);
+  CHECK(ge::gen3::bot_avoid_goal_time(gs, 2, lib.time) == 0.0f);
+  CHECK(!ge::gen3::bot_choose_near_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault,
+                                        nullptr, 0.5f));
+  CHECK(ge::gen3::bot_choose_near_goal(gs, items, lib, bot, inventory, sv::q3tfl::kDefault, nullptr,
+                                       100));
+  CHECK(ge::gen3::bot_top_goal(gs, goal) && goal.number == 1);
   // Touching: a standing body's box against the goal's.
-  CHECK(sv::q3_bot_touching_goal({-96 + 30, 0, 15 + 39}, goal));
-  CHECK(!sv::q3_bot_touching_goal({-96 + 31, 0, 15}, goal));
+  CHECK(ge::gen3::bot_touching_goal({-96 + 30, 0, 15 + 39}, goal));
+  CHECK(!ge::gen3::bot_touching_goal({-96 + 31, 0, 15}, goal));
   // Taken: not handed over for half a second, seen from the bot's eye.
   for (int frame = 0; frame < 6; ++frame) {
-    sv::q3_bot_start_frame(lib, lib.time);
+    ge::gen3::bot_start_frame(lib, lib.time);
     lib.time += 0.1f;
   }
-  CHECK(sv::q3_bot_goal_seen_gone(lib, 0, {-64, 0, 50}, goal));
+  CHECK(ge::gen3::bot_goal_seen_gone(lib, 0, {-64, 0, 50}, goal));
 }
 
 // Detour spots: portal areas on the way, touching ones one patch with its spot nearest the middle;
