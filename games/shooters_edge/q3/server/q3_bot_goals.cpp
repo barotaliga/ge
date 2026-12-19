@@ -91,8 +91,8 @@ bool open_to(const Q3BotItems& items, const Q3BotLevelItem& li) {
 // The areas a crouching body could touch inside `mins`..`maxs` (absolute).
 std::vector<int32_t> crouch_areas(const Q3Aas& aas, sh::Vec3f mins, sh::Vec3f maxs) {
   sh::Vec3f bmins, bmaxs;
-  q3_aas_presence_box(aas, kQ3AasPresenceCrouch, bmins, bmaxs);
-  return q3_aas_box_areas(aas, mins - bmaxs, maxs - bmins, 128);
+  ge::gen3::aas_presence_box(aas, kQ3AasPresenceCrouch, bmins, bmaxs);
+  return ge::gen3::aas_box_areas(aas, mins - bmaxs, maxs - bmins, 128);
 }
 
 float face_area(const Q3Aas& aas, const Q3AasFace& f) {
@@ -132,7 +132,7 @@ int32_t goal_area(const Q3BotLib& lib, sh::Vec3f origin, sh::Vec3f mins, sh::Vec
                   sh::Vec3f& goal_origin) {
   const Q3Aas& aas = *lib.aas;
   sh::Vec3f at = origin;
-  int32_t area = q3_aas_area_at(aas, at);
+  int32_t area = ge::gen3::aas_area_at(aas, at);
   // Feel about a little for an area.
   for (int up = 0; up < 5 && !area; ++up)
     for (int reach = 0; reach < 5 && !area; ++reach)
@@ -141,18 +141,18 @@ int32_t goal_area(const Q3BotLib& lib, sh::Vec3f origin, sh::Vec3f mins, sh::Vec
           at = {origin.x + static_cast<float>(reach * 4 * dx),
                 origin.y + static_cast<float>(reach * 4 * dy),
                 origin.z + static_cast<float>(up * 4)};
-          area = q3_aas_area_at(aas, at);
+          area = ge::gen3::aas_area_at(aas, at);
         }
   if (area) {
     const sh::Vec3f from{at.x, at.y, at.z + 0.25f};
     const Q3AasHit down =
-        q3_aas_trace(aas, from, {at.x, at.y, at.z - 50}, kQ3AasPresenceCrouch, nullptr, -1);
+        ge::gen3::aas_trace(aas, from, {at.x, at.y, at.z - 50}, kQ3AasPresenceCrouch, nullptr, -1);
     if (down.start_solid) {
       goal_origin = from;
       return area;
     }
     goal_origin = down.end;
-    if (const int32_t floor = q3_aas_area_at(aas, down.end)) return floor;
+    if (const int32_t floor = ge::gen3::aas_area_at(aas, down.end)) return floor;
   }
   // The goal need not be in its area: the bot walks to the item itself at the end.
   goal_origin = origin;
@@ -179,8 +179,8 @@ int32_t pad_area(const Q3BotLib& lib, std::span<const ge::brush::Entity> map, sh
     sh::Vec3f pmins, pmaxs;
     q3_bot_model_box(lib.entities.models, m, {}, pmins, pmaxs);
     const sh::Vec3f middle = (pmins + pmaxs) * 0.5f;
-    const Q3AasHit down = q3_aas_trace(aas, {middle.x, middle.y, middle.z + 64}, middle,
-                                       kQ3AasPresenceCrouch, nullptr, -1);
+    const Q3AasHit down = ge::gen3::aas_trace(aas, {middle.x, middle.y, middle.z + 64}, middle,
+                                              kQ3AasPresenceCrouch, nullptr, -1);
     sh::Vec3f start = down.start_solid ? middle : down.end;
     start.z += 0.125f;
     const ge::brush::Entity* aim = nullptr;
@@ -285,7 +285,7 @@ bool choose(Q3BotGoalState& gs, const Q3BotItems& items, Q3BotLib& lib, sh::Vec3
   if (!area) return false;
   auto travel = [&](int32_t from, const sh::Vec3f* at, int32_t to) {
     int32_t time = 0, way = 0;
-    return q3_aas_route(lib.routes, from, at, to, allowed, time, way) ? time : 0;
+    return ge::gen3::aas_route(lib.routes, from, at, to, allowed, time, way) ? time : 0;
   };
   const int32_t long_time = near != nullptr && near->long_goal != nullptr
                                 ? travel(area, &origin, near->long_goal->area)
@@ -393,7 +393,7 @@ void q3_bot_items_for_level(Q3BotItems& items, const Q3BotLib& lib,
     Q3BotSpot s;
     s.origin = point(e, "origin").value_or(sh::Vec3f{});
     s.name = e.get("message");
-    s.area = q3_aas_area_at(aas, s.origin);
+    s.area = ge::gen3::aas_area_at(aas, s.origin);
     if (cls == "target_location") {
       items.places.insert(items.places.begin(), std::move(s));
       continue;
@@ -661,7 +661,7 @@ bool q3_bot_choose_near_goal(Q3BotGoalState& gs, const Q3BotItems& items, Q3BotL
 
 bool q3_bot_touching_goal(sh::Vec3f origin, const Q3BotGoal& goal) {
   sh::Vec3f bmins, bmaxs;
-  q3_aas_presence_box(kQ3AasPresenceStand, bmins, bmaxs);
+  ge::gen3::aas_presence_box(kQ3AasPresenceStand, bmins, bmaxs);
   const sh::Vec3f lo = goal.origin + goal.mins - bmaxs, hi = goal.origin + goal.maxs - bmins;
   return origin.x >= lo.x && origin.x <= hi.x && origin.y >= lo.y && origin.y <= hi.y &&
          origin.z >= lo.z && origin.z <= hi.z;

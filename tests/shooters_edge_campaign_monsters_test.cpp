@@ -82,6 +82,7 @@ TEST(a_rifleman_facing_away_notices_only_a_noisy_player) {
   CHECK(g.s().q.faults == 0);
 }
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 // Quake II's guard (classic remix) facing away from where the player's shot lands near it, in a
 // clear line from there: it hears the impact and goes to it; lying in ambush it does not.
 TEST(a_q2_guard_hears_where_a_shot_lands_unless_in_ambush) {
@@ -113,7 +114,9 @@ TEST(a_q2_guard_hears_where_a_shot_lands_unless_in_ambush) {
     CHECK(g.s().q.faults == 0);
   }
 }
+#endif
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 // Quake II's guard (classic remix) that has lost its foe, a rifleman standing in its way to where
 // it last saw him: it steps aside to the clearer side first, the sighting kept for after.
 TEST(a_q2_guard_blocked_on_its_way_to_the_last_sighting_steps_aside) {
@@ -150,7 +153,9 @@ TEST(a_q2_guard_blocked_on_its_way_to_the_last_sighting_steps_aside) {
   }
   CHECK(g.s().q.faults == 0);
 }
+#endif
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 // Quake II's soldier and tank (classic remix) hurt in Quake's campaign take their pains by Quake
 // II's table: the soldier cries and plays one of its three pain runs, then waits 3 s, a blow in
 // the wait doing nothing; the tank ignores a blow of 10 or less; at skill 3 the soldier only
@@ -193,7 +198,9 @@ TEST(a_q2_soldier_and_tank_take_their_pains_by_quake_iis_table) {
     CHECK(g.s().q.faults == 0);
   }
 }
+#endif
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 // Quake II's soldier (classic remix) killed facing the player: as it falls through its first death
 // it fires its shotgun at him twice, at the frames Quake II's soldier does (it has not fired
 // before); its second death fires nothing.
@@ -226,7 +233,9 @@ TEST(a_q2_soldier_fires_as_it_falls_in_its_first_death) {
     CHECK(g.s().q.faults == 0);
   }
 }
+#endif
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 // Quake II's soldier (classic remix) killed short of its gib health: its corpse lies in Quake
 // II's corpse box, still solid when its fall is over, and takes blows until its health is at its
 // gib health (-30) or under, when it is torn apart (its head left, no longer solid).
@@ -259,6 +268,7 @@ TEST(a_q2_soldier_s_corpse_is_torn_apart_by_more_blows) {
   CHECK(g.global("killed_monsters") == 1);  // counted once
   CHECK(g.s().q.faults == 0);
 }
+#endif
 
 TEST(a_death_counts_and_fires_the_monsters_targets) {
   Game g(R"({

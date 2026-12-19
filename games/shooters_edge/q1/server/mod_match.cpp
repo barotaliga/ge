@@ -7,10 +7,6 @@
 // ge:test tests/shooters_edge_mod_match_test.cpp
 #include "shooters_edge/q1/server/mod_match.hpp"
 
-#include <fstream>
-#include <iterator>
-#include <sstream>
-
 #include "core/libm/libm.hpp"
 #include "core/num.hpp"
 #include "core/prng.hpp"
@@ -19,6 +15,7 @@
 #include "shooters_edge/q1/server/commands.hpp"
 #include "shooters_edge/q1/server/rules_package.hpp"
 #include "shooters_edge/q1/server/test_mod.hpp"
+#include "shooters_edge/server/progs_path.hpp"
 
 namespace shooters_edge::server {
 
@@ -198,32 +195,7 @@ bool load_mod(const std::string& path, ge::progs::Progs& out, std::string& sourc
     return build_test_mod(out, error);
   }
   source = path;
-  std::ifstream f(path, std::ios::binary);
-  if (!f) {
-    error = "load_mod: cannot read the progs " + path +
-            ". Check the path (relative to where the game runs), or leave --progs and "
-            "sv_progs empty for the test mod.";
-    return false;
-  }
-  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),
-                                   std::istreambuf_iterator<char>());
-  if (!ge::progs::load_progs(bytes.data(), bytes.size(), out, error)) {
-    error = "the mod " + path + " can't be loaded: " + error;
-    return false;
-  }
-  std::ifstream lf(path + ".lines");
-  if (lf) {
-    std::stringstream ss;
-    ss << lf.rdbuf();
-    std::vector<int32_t> lines;
-    if (!ge::progs::parse_lines(ss.str(), lines, error) ||
-        !ge::progs::set_lines(out, std::move(lines), error)) {
-      error = "load_mod: " + path + ".lines: " + error +
-              " (write the line table again beside the progs, or delete it)";
-      return false;
-    }
-  }
-  return true;
+  return load_progs_path(path, out, error);
 }
 
 ModMatchReport run_mod_match(const ModMatchOptions& opt) {

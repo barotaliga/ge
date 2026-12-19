@@ -13,7 +13,7 @@
 #include "check.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_ahead.hpp"
-#include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 

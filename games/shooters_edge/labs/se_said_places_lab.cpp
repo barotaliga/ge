@@ -35,9 +35,9 @@
 #include "lab/lab.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/said_places.hpp"
 #include "shooters_edge/labs/move_study.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace {
 

@@ -422,6 +422,7 @@ sv::RulesRunner hall_rules(sv::MapSpec& spec) {
   return r;
 }
 
+#if SE_BUILT_Q1 && SE_BUILT_Q2  // Quake's and Quake II's weapons
 // Without the game's bot folder no mind is made: the seat says why, a think stands still looking
 // where it was turned, the bot is played by the shared bots and says so, and a mind left after its
 // brains are gone is let go quietly.
@@ -474,6 +475,7 @@ TEST(a_worn_weapon_is_fought_like_the_weapon_whose_shot_is_nearest) {
   CHECK(sv::q3_brain_fights_like({.damage = 20, .close = true}, std::span(folder).subspan(1)) ==
         -1);
 }
+#endif
 
 TEST(without_a_bot_folder_the_shared_bots_play_the_seat) {
   sv::MapSpec spec;

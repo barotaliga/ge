@@ -171,6 +171,7 @@ TEST(a_respawn_leaves_the_body_which_a_blast_throws_apart) {
   CHECK(a->r->world.entities[row].free);
 }
 
+#if SE_BUILT_Q1  // Quake's weapons
 TEST(a_quake_weapons_blast_pushes_as_quakes_does_and_the_games_own_as_its_own) {
   // The same blast of 100 a hundred units from Ben, by each game's rocket launcher: both take
   // half the distance to his middle off (49 points), then push by their own speed a point.
@@ -191,6 +192,7 @@ TEST(a_quake_weapons_blast_pushes_as_quakes_does_and_the_games_own_as_its_own) {
   CHECK_MSG(by_own > 122 && by_own < 123, std::to_string(by_own));           // 2.5 a point
   CHECK_MSG(by_quakes > 391 && by_quakes < 393, std::to_string(by_quakes));  // 8 a point
 }
+#endif
 
 TEST(the_scores_list_the_best_first) {
   auto a = arena();

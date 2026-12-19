@@ -64,7 +64,9 @@ session writes only code of that tier. A rewrite is our structure, names and dat
 | 16. The live map adapter | `replay` | The live map draws its items and players |
 
 Every step: its rows in the ledger turned `done` in the same PR (`port-from-ledger`), its labs
-run before and after (`labs`), and `make precheck` before the push (`commit`).
+run before and after (`labs`), and `make precheck` before the push (`commit`). A step that reads
+another game (remix, a shared reader) also builds and tests each game alone (`-DSE_GAMES=<id>`,
+strict by default: `docs/porting-games.md` § The rules a module is held to, rule 4).
 
 ## 4. Lift, never copy
 

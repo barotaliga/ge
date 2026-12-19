@@ -44,7 +44,7 @@ int32_t Mover::contents(sh::Vec3f p) const {
 }
 
 Q3AasHit Mover::body_line(sh::Vec3f from, sh::Vec3f to, int32_t presence, int32_t pass) const {
-  return q3_aas_trace(aas, from, to, presence, &lib.links, pass);
+  return ge::gen3::aas_trace(aas, from, to, presence, &lib.links, pass);
 }
 
 const Q3BotModel& Mover::model(int32_t n) const {
@@ -178,7 +178,7 @@ bool Mover::barrier_jump(sh::Vec3f dir, float speed) {
 // An entity three units ahead, or one stood on outside any area with ways.
 void Mover::check_blocked(sh::Vec3f dir, bool check_floor, Q3BotMoveResult& r) const {
   sh::Vec3f mins, maxs;
-  q3_aas_presence_box(ms.presence, mins, maxs);
+  ge::gen3::aas_presence_box(ms.presence, mins, maxs);
   if (std::fabs(sh::dot(dir, kUp)) < 0.7f) {
     mins.z += lib.step;  // the bot can step onto what is lower
     maxs.z -= 10;        // and duck a little under a low ceiling
@@ -191,7 +191,7 @@ void Mover::check_blocked(sh::Vec3f dir, bool check_floor, Q3BotMoveResult& r) c
     return;
   }
   if (!check_floor || has_ways(ms.area)) return;
-  q3_aas_presence_box(ms.presence, mins, maxs);
+  ge::gen3::aas_presence_box(ms.presence, mins, maxs);
   const Q3AasWorldHit under =
       trace(ms.origin, mins, maxs, sh::mad(ms.origin, -3, kUp), ms.entity, kSolidMask);
   if (!under.start_solid && under.entity != kQ3AasWorldEntity && under.entity != kQ3AasNoEntity) {
@@ -204,7 +204,7 @@ void Mover::check_blocked(sh::Vec3f dir, bool check_floor, Q3BotMoveResult& r) c
 // The entity the bot stands on (not the world), or -1.
 int32_t Mover::stood_on() const {
   sh::Vec3f mins, maxs;
-  q3_aas_presence_box(ms.presence, mins, maxs);
+  ge::gen3::aas_presence_box(ms.presence, mins, maxs);
   const Q3AasWorldHit hit =
       trace(ms.origin, mins, maxs, sh::mad(ms.origin, -3, kUp), ms.entity, kSolidMask);
   if (!hit.start_solid && hit.entity != kQ3AasWorldEntity && hit.entity != kQ3AasNoEntity)
@@ -236,7 +236,7 @@ bool Mover::air_control(sh::Vec3f goal, sh::Vec3f& dir, float& speed) const {
 }
 
 bool Mover::travel_allowed(const Q3AasWay& w, int32_t allowed) const {
-  int32_t need = q3_tfl_of(static_cast<Q3Travel>(kind_of(w)));
+  int32_t need = ge::gen3::tfl_of(static_cast<Q3Travel>(kind_of(w)));
   if (w.kind & kQ3TravelNotRed) need |= q3tfl::kNotRed;
   if (w.kind & kQ3TravelNotBlue) need |= q3tfl::kNotBlue;
   if (need & ~allowed) return false;
@@ -285,7 +285,8 @@ int32_t Mover::way_to_goal(sh::Vec3f origin, int32_t area, int32_t last_goal_are
     if (last_goal_area == goal.area && w.area == last_area) continue;
     if (!travel_allowed(w, move_allowed)) continue;
     int32_t time = 0, first = 0;
-    if (!q3_aas_route(lib.routes, w.area, &w.end, goal.area, allowed, time, first) || time == 0)
+    if (!ge::gen3::aas_route(lib.routes, w.area, &w.end, goal.area, allowed, time, first) ||
+        time == 0)
       continue;
     if (spots && avoided_by(origin, w, *spots) != kQ3AvoidClear) {
       if (flags) *flags |= q3mr::kBlockedBySpot;

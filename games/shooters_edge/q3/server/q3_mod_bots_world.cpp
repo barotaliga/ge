@@ -196,12 +196,12 @@ int32_t travel_time(Q3ModBots& b, int32_t area, const sh::Vec3f* origin, int32_t
                     int32_t allowed) {
   if (!b.ready || !area_ok(b, area) || !area_ok(b, goal)) return 0;
   int32_t time = 0, way = 0;
-  return q3_aas_route(b.lib->routes, area, origin, goal, allowed, time, way) ? time : 0;
+  return ge::gen3::aas_route(b.lib->routes, area, origin, goal, allowed, time, way) ? time : 0;
 }
 
 // The bits a way's kind needs, its team bars with it.
 int32_t way_bits(const Q3AasWay& way) {
-  int32_t bits = q3_tfl_of(q3_travel_of(way));
+  int32_t bits = ge::gen3::tfl_of(ge::gen3::travel_of(way));
   if (way.kind & kQ3TravelNotRed) bits |= q3tfl::kNotRed;
   if (way.kind & kQ3TravelNotBlue) bits |= q3tfl::kNotBlue;
   return bits;
@@ -221,7 +221,7 @@ int32_t contents_of(const Q3ModBots& b, int32_t area) {
 // or water jump straight up, a walk off a ledge straight down, a grapple's line.
 std::vector<int32_t> way_crossed(const Q3Aas& aas, const Q3AasWay& way) {
   sh::Vec3f from = way.start, to = way.end;
-  switch (q3_travel_of(way)) {
+  switch (ge::gen3::travel_of(way)) {
     case Q3Travel::barrier_jump:
     case Q3Travel::water_jump:
       to = {way.start.x, way.start.y, way.end.z};
@@ -235,7 +235,7 @@ std::vector<int32_t> way_crossed(const Q3Aas& aas, const Q3AasWay& way) {
       return {};
   }
   std::vector<int32_t> out;
-  for (const Q3AasCrossing& c : q3_aas_trace_areas(aas, from, to, 32)) out.push_back(c.area);
+  for (const Q3AasCrossing& c : ge::gen3::aas_trace_areas(aas, from, to, 32)) out.push_back(c.area);
   return out;
 }
 
@@ -264,12 +264,13 @@ int32_t predict_route(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
   // Each leg's time from the start counts the run across the first area to the leg's start (the
   // library's own way of adding it up).
   const auto leg = [&](const Q3AasWay& way) {
-    return static_cast<int32_t>(q3_aas_area_time(*b.aas, start_area, origin, way.start)) + way.time;
+    return static_cast<int32_t>(ge::gen3::aas_area_time(*b.aas, start_area, origin, way.start)) +
+           way.time;
   };
   int32_t i = 0;
   for (; area != goal && (most_areas == 0 || i < most_areas) && i < areas; ++i) {
     int32_t leg_time = 0, way_index = 0;
-    if (!q3_aas_route(b.lib->routes, area, &here, goal, allowed, leg_time, way_index) ||
+    if (!ge::gen3::aas_route(b.lib->routes, area, &here, goal, allowed, leg_time, way_index) ||
         way_index <= 0) {
       stopped = kRouteNoWay;
       return write(false);
@@ -492,13 +493,13 @@ int32_t open_area(Q3ModBots& b, int32_t area, int32_t open) {
   if (!b.ready || area <= 0 || area >= static_cast<int32_t>(b.lib->routes.disabled.size()))
     return 0;
   if (open < 0) return b.lib->routes.disabled[static_cast<size_t>(area)] ? 0 : 1;
-  return q3_aas_open_area(b.lib->routes, area, open != 0) ? 1 : 0;
+  return ge::gen3::aas_open_area(b.lib->routes, area, open != 0) ? 1 : 0;
 }
 
 int32_t box_areas(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
   if (!b.ready || a[4] <= 0) return 0;
-  const std::vector<int32_t> areas =
-      q3_aas_box_areas(*b.aas, vec_arg(vm, a[1]), vec_arg(vm, a[2]), static_cast<size_t>(a[4]));
+  const std::vector<int32_t> areas = ge::gen3::aas_box_areas(
+      *b.aas, vec_arg(vm, a[1]), vec_arg(vm, a[2]), static_cast<size_t>(a[4]));
   if (uint8_t* p = at(vm, a[3], static_cast<int32_t>(areas.size()) * 4, "an area list"))
     std::memcpy(p, areas.data(), areas.size() * 4);
   return static_cast<int32_t>(areas.size());
@@ -506,8 +507,8 @@ int32_t box_areas(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
 
 int32_t line_areas(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
   if (!b.ready || a[5] <= 0) return 0;
-  const std::vector<Q3AasCrossing> crossed =
-      q3_aas_trace_areas(*b.aas, vec_arg(vm, a[1]), vec_arg(vm, a[2]), static_cast<size_t>(a[5]));
+  const std::vector<Q3AasCrossing> crossed = ge::gen3::aas_trace_areas(
+      *b.aas, vec_arg(vm, a[1]), vec_arg(vm, a[2]), static_cast<size_t>(a[5]));
   const auto n = static_cast<int32_t>(crossed.size());
   uint8_t* areas = at(vm, a[3], n * 4, "an area list");
   uint8_t* points = at(vm, a[4], n * 12, "a point list");

@@ -24,7 +24,7 @@
 #include "lab/lab.hpp"
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
-#include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/q1/net/q1_netgame_watcher.hpp"
 #include "shooters_edge/q1/net/q1_tv_netgame.hpp"
 

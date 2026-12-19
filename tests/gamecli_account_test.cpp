@@ -197,6 +197,7 @@ TEST(gamecli_friends_add_see_each_other_and_invite) {
   for (const fs::path& p : {ann, bob, cid}) fs::remove_all(p);
 }
 
+#if SE_BUILT_Q1  // a Quake server offered
 TEST(gamecli_ranked_find_pairs_two_players_on_an_offered_server) {
   const fs::path ann = fresh("ge_gamecli_ranked_ann"), bob = fresh("ge_gamecli_ranked_bob");
   Running service(10, true);
@@ -219,3 +220,4 @@ TEST(gamecli_ranked_find_pairs_two_players_on_an_offered_server) {
   CHECK_MSG(run({"ranked", "find", "2on2"}, out, ann) == 1, out);  // no duo named
   for (const fs::path& p : {ann, bob}) fs::remove_all(p);
 }
+#endif

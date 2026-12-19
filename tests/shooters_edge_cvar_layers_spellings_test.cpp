@@ -39,6 +39,9 @@
 #include "shooters_edge/view/hand.hpp"
 #include "temp_dir.hpp"
 
+// Its window starts as Quake and changes game from there: the test goes with Quake's module.
+// needs-module: shooters_edge/q1
+
 namespace {
 
 namespace cl = shooters_edge::client;

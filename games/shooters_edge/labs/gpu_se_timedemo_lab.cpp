@@ -61,7 +61,6 @@
 #include "shooters_edge/classic/enhance_switches.hpp"
 #include "shooters_edge/client/demo_ahead.hpp"
 #include "shooters_edge/client/demo_video.hpp"
-#include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/present.hpp"
@@ -72,6 +71,7 @@
 #include "shooters_edge/labs/staged.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "vfs/pak.hpp"
 
 namespace {

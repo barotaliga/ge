@@ -15,6 +15,9 @@
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_voice_q3.hpp"
 
+// Quake III Arena's voice, awards and medals: the test goes with that game's module.
+// needs-module: shooters_edge/q3
+
 namespace {
 
 namespace cl = shooters_edge::client;

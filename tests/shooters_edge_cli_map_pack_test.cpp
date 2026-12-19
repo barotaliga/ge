@@ -22,6 +22,9 @@
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 
+// It stages Quake's files: the test goes with Quake's module.
+// needs-module: shooters_edge/q1
+
 namespace fs = std::filesystem;
 namespace gc = ge::gamecli;
 namespace cc = ge::classic::content;

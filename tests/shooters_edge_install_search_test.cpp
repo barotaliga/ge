@@ -145,6 +145,7 @@ TEST(the_folder_the_game_was_placed_in_is_the_one_holding_its_app) {
   CHECK(cl::placed_folder("").empty());
 }
 
+#if SE_BUILT_Q2  // Quake II's install
 TEST(the_installs_near_the_game_are_listed_and_never_played_on_their_own) {
   const fs::path parent = fresh("placed");
   pack(parent / kOneLower / "id1" / "pak0.pak", 18689235);
@@ -164,6 +165,7 @@ TEST(the_installs_near_the_game_are_listed_and_never_played_on_their_own) {
   cl::choose_folder(b, base, "own");
   CHECK(b.ask_install && b.profile == q2().id);
 }
+#endif
 
 TEST(one_games_build_takes_the_first_install_of_its_game) {
   const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");

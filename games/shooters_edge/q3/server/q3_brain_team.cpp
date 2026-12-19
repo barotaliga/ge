@@ -36,7 +36,7 @@
 #include <vector>
 
 #include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/server/q3_aas_route.hpp"
+#include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_bot_hands.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_brain_words.hpp"
@@ -176,8 +176,9 @@ int32_t time_to(Q3Brains& br, int32_t n, const Q3BotGoal& goal) {
   const int32_t area = q3_brain_area(br, at);
   if (area == 0) return 1;
   int32_t time = 0, way = 0;
-  return q3_aas_route(br.lib.lib->routes, area, &at, goal.area, q3tfl::kDefault, time, way) ? time
-                                                                                            : 0;
+  return ge::gen3::aas_route(br.lib.lib->routes, area, &at, goal.area, q3tfl::kDefault, time, way)
+             ? time
+             : 0;
 }
 
 constexpr int32_t kLikesDefending = 1, kLikesAttacking = 2;
@@ -741,7 +742,8 @@ bool q3_brain_flag_goal(const Q3Brains& br, int32_t side, Q3BotGoal& goal) {
 int32_t q3_brain_travel_time(Q3Brains& br, const Q3Mind& m, int32_t area) {
   if (m.area <= 0 || area <= 0) return 0;
   int32_t time = 0, way = 0;
-  return q3_aas_route(br.lib.lib->routes, m.area, &m.origin, area, q3tfl::kDefault, time, way)
+  return ge::gen3::aas_route(br.lib.lib->routes, m.area, &m.origin, area, q3tfl::kDefault, time,
+                             way)
              ? time
              : 0;
 }

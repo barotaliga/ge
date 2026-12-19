@@ -209,14 +209,18 @@ TEST(live_map_takes_q2_palette_for_its_recordings) {
   cl::DemoState s;
   s.format = cl::DemoFormat::multiview;
   std::span<const uint8_t> pal = lv::recording_palette(files, s, store);
-  CHECK(pal.empty());                  // no game began it: no game's palette
+  CHECK(pal.empty());  // no game began it: no game's palette
+#if SE_BUILT_Q1
   s.module = cl::client_module("q1");  // Quake's recording
   pal = lv::recording_palette(files, s, store);
   CHECK(pal.size() == 768 && pal[0] == 10);
+#endif
+#if SE_BUILT_Q2
   s.format = cl::DemoFormat::q2;  // Quake II's recording, of any protocol version
   s.module = cl::client_module("q2");
   pal = lv::recording_palette(files, s, store);
   CHECK(pal.size() == 768 && pal[0] == 20);
+#endif
 }
 
 TEST(live_map_without_threads_makes_the_plate_when_first_wanted) {

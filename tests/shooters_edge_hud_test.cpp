@@ -248,7 +248,7 @@ TEST(the_frag_feed_is_opt_in_and_reads_the_games_death_lines) {
   s.t = 2;
   se::fill_hud(hud, s, art());
   CHECK(!content(hud, "fragfeed").on && !content(hud, "team").on);  // the classic look untouched
-  con.execute("hud_fragfeed_show 1");
+  con.execute("hud_element fragfeed show 1");
   CHECK(se::told_frag(hud, "cy cratered\n", 2));
   se::fill_hud(hud, s, art());
   CHECK(content(hud, "fragfeed").on);
@@ -258,7 +258,7 @@ TEST(the_frag_feed_is_opt_in_and_reads_the_games_death_lines) {
   se::fill_hud(hud, s, art());
   CHECK(content(hud, "watching").on && content(hud, "teamscores").on);
   CHECK(content(hud, "watching").cells.size() == 1);
-  con.execute("hud_watching_show 0");
+  con.execute("hud_element watching show 0");
   const gh::Element& w = hud.layout[static_cast<size_t>(hud.layout.find("watching"))];
   CHECK(!w.place.show && content(hud, "teamscores").on);
   hud.watching.clear(), hud.teamscores.clear();
@@ -303,7 +303,7 @@ TEST(the_team_overlay_is_opt_in_and_stands_bottom_right) {
   hud.team_rows[1].name = "cy", hud.team_rows[1].health = 100;
   se::fill_hud(hud, armed(), art());
   CHECK(!se::team_overlay_on(hud) && !content(hud, "team").on);
-  con.execute("hud_team_show 1");
+  con.execute("hud_element team show 1");
   CHECK(se::team_overlay_on(hud));
   se::fill_hud(hud, armed(), art());
   CHECK(content(hud, "team").on && content(hud, "team").cells.size() == 12);
@@ -311,7 +311,7 @@ TEST(the_team_overlay_is_opt_in_and_stands_bottom_right) {
   const gh::Element& e = hud.layout[static_cast<size_t>(hud.layout.find("team"))];
   CHECK(e.shown && e.drawn.x + e.drawn.w > 1280 - 60 && e.drawn.y > 360);
   CHECK(e.spec.strip.align == 2);
-  con.execute("hud_team_anchor bottom_left");
+  con.execute("hud_element team anchor bottom_left");
   se::fill_hud(hud, armed(), art());
   draw(hud, 1280, 720);
   CHECK(e.drawn.x < 60 && e.spec.strip.align == 0);

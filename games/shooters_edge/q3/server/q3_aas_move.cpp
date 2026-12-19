@@ -94,7 +94,7 @@ struct GrownBox {
 };
 GrownBox grown(int32_t presence, sh::Vec3f mins, sh::Vec3f maxs) {
   sh::Vec3f body_lo, body_hi;
-  q3_aas_presence_box(presence, body_lo, body_hi);
+  ge::gen3::aas_presence_box(presence, body_lo, body_hi);
   return {mins - body_hi, maxs - body_lo};
 }
 
@@ -175,7 +175,7 @@ bool q3_aas_swimming(const Q3AasWorld& world, sh::Vec3f origin) {
 bool q3_aas_on_ground(const Q3Aas& aas, const Q3AasLinks* links, const Q3AasPhysics& physics,
                       sh::Vec3f origin, int32_t presence, int32_t pass) {
   const Q3AasHit hit =
-      q3_aas_trace(aas, origin, {origin.x, origin.y, origin.z - 10}, presence, links, pass);
+      ge::gen3::aas_trace(aas, origin, {origin.x, origin.y, origin.z - 10}, presence, links, pass);
   if (hit.start_solid || hit.fraction >= 1) return false;
   if (origin.z - hit.end.z > 10) return false;
   return sh::dot(plane_at(aas, hit.plane).normal, kUp) >= physics.max_steepness;
@@ -185,11 +185,11 @@ bool q3_aas_against_ladder(const Q3Aas& aas, sh::Vec3f origin) {
   // Nudged about a little when the point itself is in no area.
   static constexpr float kNudges[4][2] = {{1, 0}, {0, 1}, {-2, 0}, {0, -2}};
   sh::Vec3f probe = origin;
-  int32_t area = q3_aas_area_at(aas, probe);
+  int32_t area = ge::gen3::aas_area_at(aas, probe);
   for (int i = 0; i < 4 && area == 0; ++i) {
     probe.x += kNudges[i][0];
     probe.y += kNudges[i][1];
-    area = q3_aas_area_at(aas, probe);
+    area = ge::gen3::aas_area_at(aas, probe);
   }
   if (area == 0) return false;
   const Q3AasAreaSettings& s = settings_at(aas, area);
@@ -204,7 +204,8 @@ bool q3_aas_against_ladder(const Q3Aas& aas, sh::Vec3f origin) {
     // Within three units of the ladder's plane (the distance cut to whole units), and on it.
     const int away = static_cast<int>(sh::dot(plane.normal, origin) - plane.dist);
     if (std::abs(away) >= 3) continue;
-    if (q3_aas_inside_face(aas, face, plane_at(aas, face.plane).normal, origin, 0.1f)) return true;
+    if (ge::gen3::aas_inside_face(aas, face, plane_at(aas, face.plane).normal, origin, 0.1f))
+      return true;
   }
   return false;
 }
@@ -266,7 +267,7 @@ bool q3_aas_predict(const Q3Aas& aas, const Q3AasLinks* links, const Q3AasWorld&
     if (crouch) {
       b.presence = kQ3AasPresenceCrouch;
     } else if (b.presence == kQ3AasPresenceCrouch &&
-               (q3_aas_presence_at(aas, b.at) & kQ3AasPresenceStand)) {
+               (ge::gen3::aas_presence_at(aas, b.at) & kQ3AasPresenceStand)) {
       b.presence = kQ3AasPresenceStand;
     }
     const sh::Vec3f frame_start = b.at;
@@ -274,9 +275,10 @@ bool q3_aas_predict(const Q3Aas& aas, const Q3AasLinks* links, const Q3AasWorld&
     int32_t slides = 0;
     do {
       const sh::Vec3f aim = b.at + left;
-      hit = q3_aas_trace(aas, b.at, aim, b.presence, links, ask.entity);
+      hit = ge::gen3::aas_trace(aas, b.at, aim, b.presence, links, ask.entity);
       if (stop & (q3se::kEnterArea | q3se::kJumpPad | q3se::kTeleporter | q3se::kClusterPortal)) {
-        for (const Q3AasCrossing& c : q3_aas_trace_areas(aas, b.at, hit.end, kMostCrossings)) {
+        for (const Q3AasCrossing& c :
+             ge::gen3::aas_trace_areas(aas, b.at, hit.end, kMostCrossings)) {
           const int32_t what = settings_at(aas, c.area).contents;
           int32_t event = 0;
           if ((stop & q3se::kEnterArea) && c.area == ask.stop_area)
@@ -295,7 +297,7 @@ bool q3_aas_predict(const Q3Aas& aas, const Q3AasLinks* links, const Q3AasWorld&
       }
       if ((stop & q3se::kHitBox) &&
           meets_box(hit, b.at, hit.end, b.presence, ask.box_mins, ask.box_maxs)) {
-        finish(out, b, hit.end, q3_aas_area_at(aas, hit.end), q3se::kHitBox, n, dt, &hit);
+        finish(out, b, hit.end, ge::gen3::aas_area_at(aas, hit.end), q3se::kHitBox, n, dt, &hit);
         return true;
       }
       b.at = hit.end;
@@ -303,7 +305,7 @@ bool q3_aas_predict(const Q3Aas& aas, const Q3AasLinks* links, const Q3AasWorld&
         const Q3AasPlane& plane = plane_at(aas, hit.plane);
         if ((stop & q3se::kGroundInArea) && sh::dot(plane.normal, kUp) > physics.max_steepness) {
           const sh::Vec3f above{b.at.x, b.at.y, b.at.z + 0.5f};
-          if (q3_aas_area_at(aas, above) == ask.stop_area) {
+          if (ge::gen3::aas_area_at(aas, above) == ask.stop_area) {
             finish(out, b, above, ask.stop_area, q3se::kGroundInArea, n, dt, &hit);
             return true;
           }
@@ -313,7 +315,7 @@ bool q3_aas_predict(const Q3Aas& aas, const Q3AasLinks* links, const Q3AasWorld&
         if (plane.normal.z == 0 && (b.jumped < 0 || n - b.jumped > 2)) {
           const sh::Vec3f low = sh::mad(b.at, -0.25f, plane.normal);
           const sh::Vec3f high{low.x, low.y, low.z + physics.max_step};
-          const Q3AasHit onto = q3_aas_trace(aas, high, low, b.presence, links, ask.entity);
+          const Q3AasHit onto = ge::gen3::aas_trace(aas, high, low, b.presence, links, ask.entity);
           if (!onto.start_solid &&
               sh::dot(plane_at(aas, onto.plane).normal, kUp) > physics.max_steepness) {
             left = aim - onto.end;
@@ -339,8 +341,8 @@ bool q3_aas_predict(const Q3Aas& aas, const Q3AasLinks* links, const Q3AasWorld&
               drop = static_cast<float>(drop * drop * 0.0001);
               if (swimming) drop = 0;
               if (drop > 40) {
-                finish(out, b, b.at, q3_aas_area_at(aas, b.at), q3se::kHardLanding, n, dt, &hit,
-                       true);
+                finish(out, b, b.at, ge::gen3::aas_area_at(aas, b.at), q3se::kHardLanding, n, dt,
+                       &hit, true);
                 return true;
               }
             }
@@ -352,7 +354,7 @@ bool q3_aas_predict(const Q3Aas& aas, const Q3AasLinks* links, const Q3AasWorld&
     if (b.step.z <= 10) {
       // Falling or level: a liquid at the feet, by the world or by the area.
       const int32_t feet = contents_at(world, {b.at.x, b.at.y, b.at.z - 22});
-      const int32_t area = q3_aas_area_at(aas, b.at);
+      const int32_t area = ge::gen3::aas_area_at(aas, b.at);
       const int32_t holds = settings_at(aas, area).contents;
       int32_t event = 0;
       if ((feet & gc::kQ3Lava) || (holds & kQ3AasLava)) event |= q3se::kEnterLava;
@@ -367,24 +369,25 @@ bool q3_aas_predict(const Q3Aas& aas, const Q3AasLinks* links, const Q3AasWorld&
     b.on_ground = q3_aas_on_ground(aas, links, physics, b.at, b.presence, ask.entity);
     if (b.on_ground) {
       if (stop & q3se::kHitGround) {
-        finish(out, b, b.at, q3_aas_area_at(aas, b.at), q3se::kHitGround, n, dt, &hit);
+        finish(out, b, b.at, ge::gen3::aas_area_at(aas, b.at), q3se::kHitGround, n, dt, &hit);
         return true;
       }
     } else if (stop & q3se::kLeaveGround) {
-      finish(out, b, b.at, q3_aas_area_at(aas, b.at), q3se::kLeaveGround, n, dt, &hit);
+      finish(out, b, b.at, ge::gen3::aas_area_at(aas, b.at), q3se::kLeaveGround, n, dt, &hit);
       return true;
     } else if (stop & q3se::kGap) {
       // Nothing to stand on within a step below: stop where the frame began.
       const sh::Vec3f deep{b.at.x, b.at.y, b.at.z - (48 + physics.max_barrier)};
-      const Q3AasHit down = q3_aas_trace(aas, b.at, deep, kQ3AasPresenceCrouch, nullptr, -1);
+      const Q3AasHit down = ge::gen3::aas_trace(aas, b.at, deep, kQ3AasPresenceCrouch, nullptr, -1);
       if (!down.start_solid && down.end.z < b.at.z - physics.max_step - 1 &&
           !(contents_at(world, deep) & gc::kQ3Water)) {
-        finish(out, b, frame_start, q3_aas_area_at(aas, frame_start), q3se::kGap, n, dt, &hit);
+        finish(out, b, frame_start, ge::gen3::aas_area_at(aas, frame_start), q3se::kGap, n, dt,
+               &hit);
         return true;
       }
     }
   }
-  finish(out, b, b.at, q3_aas_area_at(aas, b.at), 0, n, dt, nullptr);
+  finish(out, b, b.at, ge::gen3::aas_area_at(aas, b.at), 0, n, dt, nullptr);
   return true;
 }
 

@@ -16,8 +16,8 @@
 
 #include "check.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/q1/client/q1_demo_dzip.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "vfs/zip.hpp"
 
 namespace cl = shooters_edge::client;

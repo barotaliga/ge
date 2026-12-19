@@ -48,11 +48,11 @@
 #include "lab/gif.hpp"
 #include "lab/lab.hpp"
 #include "shooterbots/hops.hpp"
-#include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/swap_read.hpp"
 #include "shooters_edge/labs/wire_inside.hpp"
 #include "shooters_edge/labs/wire_view.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace {
 

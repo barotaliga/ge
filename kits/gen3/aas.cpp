@@ -1,20 +1,20 @@
 // Copyright (C) 1999-2005 Id Software, Inc. (GPL-2.0-or-later)
 // Changed for gameengine2: rewritten in C++ in this engine's structure, names and number rules.
 //
-// Quake III Arena's bot map (q3_aas.hpp): the file read lump by lump and checked, written back,
+// The bot map (aas.hpp): the file read lump by lump and checked, written back,
 // and a point's area.
 //
-// ge:summary Quake III Arena's bot map read, checked and written; the area a point is in
-// ge:keywords q3 aas bot-map lumps checked-read q3_aas_read q3_aas_bytes q3_aas_area_at
-// ge:skill bots shooter
+// ge:summary The bot map read, checked and written; the area a point is in
+// ge:keywords aas bot-map lumps checked-read aas_read aas_bytes aas_area_at
+// ge:skill gen3 bots
 // ge:test tests/shooters_edge_q3_aas_test.cpp
-#include "shooters_edge/q3/server/q3_aas.hpp"
+#include "gen3/aas.hpp"
 
 #include <array>
 #include <cstring>
 #include <functional>
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 
 namespace {
 
@@ -62,71 +62,69 @@ void unmask(uint8_t* p, size_t n) {
 struct Lump {
   const char* name;
   size_t size;
-  std::function<void(Q3Aas&, const uint8_t*)> read;
-  std::function<size_t(const Q3Aas&)> count;
-  std::function<void(const Q3Aas&, size_t, std::vector<uint8_t>&)> write;
+  std::function<void(Aas&, const uint8_t*)> read;
+  std::function<size_t(const Aas&)> count;
+  std::function<void(const Aas&, size_t, std::vector<uint8_t>&)> write;
 };
 
 template <typename T>
-Lump lump(const char* name, size_t size, std::vector<T> Q3Aas::*list,
+Lump lump(const char* name, size_t size, std::vector<T> Aas::*list,
           std::function<T(const uint8_t*)> from,
           std::function<void(const T&, std::vector<uint8_t>&)> to) {
-  return {
-      name, size, [list, from](Q3Aas& a, const uint8_t* p) { (a.*list).push_back(from(p)); },
-      [list](const Q3Aas& a) { return (a.*list).size(); },
-      [list, to](const Q3Aas& a, size_t i, std::vector<uint8_t>& out) { to((a.*list)[i], out); }};
+  return {name, size, [list, from](Aas& a, const uint8_t* p) { (a.*list).push_back(from(p)); },
+          [list](const Aas& a) { return (a.*list).size(); },
+          [list, to](const Aas& a, size_t i, std::vector<uint8_t>& out) { to((a.*list)[i], out); }};
 }
 
 const std::array<Lump, kLumps>& lumps() {
   static const std::array<Lump, kLumps> kAll = {
-      lump<Q3AasBox>(
-          "presence box", 32, &Q3Aas::boxes,
-          [](const uint8_t* p) { return Q3AasBox{i32(p), i32(p + 4), v3(p + 8), v3(p + 20)}; },
-          [](const Q3AasBox& b, std::vector<uint8_t>& o) {
+      lump<AasBox>(
+          "presence box", 32, &Aas::boxes,
+          [](const uint8_t* p) { return AasBox{i32(p), i32(p + 4), v3(p + 8), v3(p + 20)}; },
+          [](const AasBox& b, std::vector<uint8_t>& o) {
             put32(o, b.presence);
             put32(o, b.flags);
             putv(o, b.mins);
             putv(o, b.maxs);
           }),
       lump<sh::Vec3f>(
-          "corner", 12, &Q3Aas::corners, [](const uint8_t* p) { return v3(p); },
+          "corner", 12, &Aas::corners, [](const uint8_t* p) { return v3(p); },
           [](const sh::Vec3f& v, std::vector<uint8_t>& o) { putv(o, v); }),
-      lump<Q3AasPlane>(
-          "plane", 20, &Q3Aas::planes,
-          [](const uint8_t* p) { return Q3AasPlane{v3(p), f32(p + 12), i32(p + 16)}; },
-          [](const Q3AasPlane& pl, std::vector<uint8_t>& o) {
+      lump<AasPlane>(
+          "plane", 20, &Aas::planes,
+          [](const uint8_t* p) { return AasPlane{v3(p), f32(p + 12), i32(p + 16)}; },
+          [](const AasPlane& pl, std::vector<uint8_t>& o) {
             putv(o, pl.normal);
             putf(o, pl.dist);
             put32(o, pl.type);
           }),
-      lump<Q3AasEdge>(
-          "edge", 8, &Q3Aas::edges,
-          [](const uint8_t* p) { return Q3AasEdge{{i32(p), i32(p + 4)}}; },
-          [](const Q3AasEdge& e, std::vector<uint8_t>& o) {
+      lump<AasEdge>(
+          "edge", 8, &Aas::edges, [](const uint8_t* p) { return AasEdge{{i32(p), i32(p + 4)}}; },
+          [](const AasEdge& e, std::vector<uint8_t>& o) {
             put32(o, e.v[0]);
             put32(o, e.v[1]);
           }),
       lump<int32_t>(
-          "edge index", 4, &Q3Aas::edge_index, [](const uint8_t* p) { return i32(p); },
+          "edge index", 4, &Aas::edge_index, [](const uint8_t* p) { return i32(p); },
           [](const int32_t& v, std::vector<uint8_t>& o) { put32(o, v); }),
-      lump<Q3AasFace>(
-          "face", 24, &Q3Aas::faces,
+      lump<AasFace>(
+          "face", 24, &Aas::faces,
           [](const uint8_t* p) {
-            return Q3AasFace{i32(p), i32(p + 4), i32(p + 8), i32(p + 12), i32(p + 16), i32(p + 20)};
+            return AasFace{i32(p), i32(p + 4), i32(p + 8), i32(p + 12), i32(p + 16), i32(p + 20)};
           },
-          [](const Q3AasFace& f, std::vector<uint8_t>& o) {
+          [](const AasFace& f, std::vector<uint8_t>& o) {
             for (const int32_t v : {f.plane, f.flags, f.edge_count, f.first_edge, f.front, f.back})
               put32(o, v);
           }),
       lump<int32_t>(
-          "face index", 4, &Q3Aas::face_index, [](const uint8_t* p) { return i32(p); },
+          "face index", 4, &Aas::face_index, [](const uint8_t* p) { return i32(p); },
           [](const int32_t& v, std::vector<uint8_t>& o) { put32(o, v); }),
-      lump<Q3AasArea>(
-          "area", 48, &Q3Aas::areas,
+      lump<AasArea>(
+          "area", 48, &Aas::areas,
           [](const uint8_t* p) {
-            return Q3AasArea{i32(p), i32(p + 4), i32(p + 8), v3(p + 12), v3(p + 24), v3(p + 36)};
+            return AasArea{i32(p), i32(p + 4), i32(p + 8), v3(p + 12), v3(p + 24), v3(p + 36)};
           },
-          [](const Q3AasArea& a, std::vector<uint8_t>& o) {
+          [](const AasArea& a, std::vector<uint8_t>& o) {
             put32(o, a.number);
             put32(o, a.face_count);
             put32(o, a.first_face);
@@ -134,29 +132,29 @@ const std::array<Lump, kLumps>& lumps() {
             putv(o, a.maxs);
             putv(o, a.center);
           }),
-      lump<Q3AasAreaSettings>(
-          "area settings", 28, &Q3Aas::settings,
+      lump<AasAreaSettings>(
+          "area settings", 28, &Aas::settings,
           [](const uint8_t* p) {
-            return Q3AasAreaSettings{i32(p),      i32(p + 4),  i32(p + 8), i32(p + 12),
-                                     i32(p + 16), i32(p + 20), i32(p + 24)};
+            return AasAreaSettings{i32(p),      i32(p + 4),  i32(p + 8), i32(p + 12),
+                                   i32(p + 16), i32(p + 20), i32(p + 24)};
           },
-          [](const Q3AasAreaSettings& s, std::vector<uint8_t>& o) {
+          [](const AasAreaSettings& s, std::vector<uint8_t>& o) {
             for (const int32_t v : {s.contents, s.flags, s.presence, s.cluster, s.cluster_area,
                                     s.way_count, s.first_way})
               put32(o, v);
           }),
-      lump<Q3AasWay>(
-          "way", 44, &Q3Aas::ways,
+      lump<AasWay>(
+          "way", 44, &Aas::ways,
           [](const uint8_t* p) {
-            return Q3AasWay{i32(p),
-                            i32(p + 4),
-                            i32(p + 8),
-                            v3(p + 12),
-                            v3(p + 24),
-                            i32(p + 36),
-                            static_cast<uint16_t>(p[40] | p[41] << 8)};
+            return AasWay{i32(p),
+                          i32(p + 4),
+                          i32(p + 8),
+                          v3(p + 12),
+                          v3(p + 24),
+                          i32(p + 36),
+                          static_cast<uint16_t>(p[40] | p[41] << 8)};
           },
-          [](const Q3AasWay& w, std::vector<uint8_t>& o) {
+          [](const AasWay& w, std::vector<uint8_t>& o) {
             put32(o, w.area);
             put32(o, w.face);
             put32(o, w.edge);
@@ -168,33 +166,31 @@ const std::array<Lump, kLumps>& lumps() {
             o.push_back(0);
             o.push_back(0);
           }),
-      lump<Q3AasNode>(
-          "node", 12, &Q3Aas::nodes,
-          [](const uint8_t* p) { return Q3AasNode{i32(p), {i32(p + 4), i32(p + 8)}}; },
-          [](const Q3AasNode& n, std::vector<uint8_t>& o) {
+      lump<AasNode>(
+          "node", 12, &Aas::nodes,
+          [](const uint8_t* p) { return AasNode{i32(p), {i32(p + 4), i32(p + 8)}}; },
+          [](const AasNode& n, std::vector<uint8_t>& o) {
             put32(o, n.plane);
             put32(o, n.child[0]);
             put32(o, n.child[1]);
           }),
-      lump<Q3AasPortal>(
-          "portal", 20, &Q3Aas::portals,
+      lump<AasPortal>(
+          "portal", 20, &Aas::portals,
           [](const uint8_t* p) {
-            return Q3AasPortal{i32(p), i32(p + 4), i32(p + 8), {i32(p + 12), i32(p + 16)}};
+            return AasPortal{i32(p), i32(p + 4), i32(p + 8), {i32(p + 12), i32(p + 16)}};
           },
-          [](const Q3AasPortal& pt, std::vector<uint8_t>& o) {
+          [](const AasPortal& pt, std::vector<uint8_t>& o) {
             for (const int32_t v :
                  {pt.area, pt.front, pt.back, pt.cluster_area[0], pt.cluster_area[1]})
               put32(o, v);
           }),
       lump<int32_t>(
-          "portal index", 4, &Q3Aas::portal_index, [](const uint8_t* p) { return i32(p); },
+          "portal index", 4, &Aas::portal_index, [](const uint8_t* p) { return i32(p); },
           [](const int32_t& v, std::vector<uint8_t>& o) { put32(o, v); }),
-      lump<Q3AasCluster>(
-          "cluster", 16, &Q3Aas::clusters,
-          [](const uint8_t* p) {
-            return Q3AasCluster{i32(p), i32(p + 4), i32(p + 8), i32(p + 12)};
-          },
-          [](const Q3AasCluster& c, std::vector<uint8_t>& o) {
+      lump<AasCluster>(
+          "cluster", 16, &Aas::clusters,
+          [](const uint8_t* p) { return AasCluster{i32(p), i32(p + 4), i32(p + 8), i32(p + 12)}; },
+          [](const AasCluster& c, std::vector<uint8_t>& o) {
             for (const int32_t v : {c.area_count, c.way_area_count, c.portal_count, c.first_portal})
               put32(o, v);
           }),
@@ -230,7 +226,7 @@ struct Check {
 int64_t size_of(size_t n) { return static_cast<int64_t>(n); }
 int64_t magnitude(int32_t v) { return v < 0 ? -int64_t{v} : int64_t{v}; }
 
-bool checked(const Q3Aas& a, std::string& error) {
+bool checked(const Aas& a, std::string& error) {
   Check c{error};
   const int64_t corners = size_of(a.corners.size()), edges = size_of(a.edges.size()),
                 faces = size_of(a.faces.size()), planes = size_of(a.planes.size()),
@@ -241,7 +237,7 @@ bool checked(const Q3Aas& a, std::string& error) {
   for (size_t i = 0; i < a.edge_index.size(); ++i)
     c.within(magnitude(a.edge_index[i]), 0, edges, "edge index entry", i, "edge");
   for (size_t i = 0; i < a.faces.size(); ++i) {
-    const Q3AasFace& f = a.faces[i];
+    const AasFace& f = a.faces[i];
     c.within(f.plane, 0, planes, "face", i, "plane");
     c.run(f.first_edge, f.edge_count, a.edge_index.size(), "face", i, "edges");
     c.within(f.front, 0, areas, "face", i, "area");
@@ -257,7 +253,7 @@ bool checked(const Q3Aas& a, std::string& error) {
     return false;
   }
   for (size_t i = 0; i < a.settings.size(); ++i) {
-    const Q3AasAreaSettings& s = a.settings[i];
+    const AasAreaSettings& s = a.settings[i];
     c.run(s.first_way, s.way_count, a.ways.size(), "area", i, "ways");
     if (s.cluster < 0)
       c.within(-int64_t{s.cluster}, 0, portals, "area", i, "portal");
@@ -293,8 +289,8 @@ bool checked(const Q3Aas& a, std::string& error) {
 
 }  // namespace
 
-bool q3_aas_read(std::span<const uint8_t> bytes, Q3Aas& out, std::string& error) {
-  out = Q3Aas{};
+bool aas_read(std::span<const uint8_t> bytes, Aas& out, std::string& error) {
+  out = Aas{};
   if (bytes.size() < kHeaderSize) {
     error = "the bot map is " + std::to_string(bytes.size()) + " bytes, shorter than its header";
     return false;
@@ -341,7 +337,7 @@ bool q3_aas_read(std::span<const uint8_t> bytes, Q3Aas& out, std::string& error)
   return checked(out, error);
 }
 
-std::vector<uint8_t> q3_aas_bytes(const Q3Aas& aas) {
+std::vector<uint8_t> aas_bytes(const Aas& aas) {
   std::vector<uint8_t> body;
   std::vector<uint8_t> header;
   put32(header, static_cast<int32_t>(kMark));
@@ -358,16 +354,16 @@ std::vector<uint8_t> q3_aas_bytes(const Q3Aas& aas) {
   return header;
 }
 
-int32_t q3_aas_area_at(const Q3Aas& aas, sh::Vec3f point) {
+int32_t aas_area_at(const Aas& aas, sh::Vec3f point) {
   // Node 0 stands for solid, so the walk starts at node 1.
   int32_t at = 1;
   while (at > 0 && at < static_cast<int32_t>(aas.nodes.size())) {
-    const Q3AasNode& node = aas.nodes[static_cast<size_t>(at)];
-    const Q3AasPlane& plane = aas.planes[static_cast<size_t>(node.plane)];
+    const AasNode& node = aas.nodes[static_cast<size_t>(at)];
+    const AasPlane& plane = aas.planes[static_cast<size_t>(node.plane)];
     const float side = sh::dot(point, plane.normal) - plane.dist;
     at = node.child[side > 0 ? 0 : 1];
   }
   return at < 0 ? -at : 0;
 }
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3

@@ -145,7 +145,8 @@ TEST(check_run_names_a_runner_that_does_not_answer) {
   o.runner = scratch("no_runner").generic_string() + "/secli-missing";
   const Outcome out = run_mod_check(o);
   CHECK(any_error(out, "gave no answer"));
-  // A rules package is for the game's rules, which have no scenario a CLI plays.
+  // A rules package is for the game's rules, which have no scenario a CLI plays (built only with
+  // the rules it packs: Quake's).
   o.dir = fs::path(GE_MOD_DIR) / "arena";
-  CHECK(any_error(run_mod_check(o), "no CLI that plays its mods"));
+  if (fs::exists(o.dir)) CHECK(any_error(run_mod_check(o), "no CLI that plays its mods"));
 }

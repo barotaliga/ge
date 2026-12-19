@@ -1,160 +1,81 @@
-// QUAKE III ARENA'S BOT MAP (`maps/<name>.aas`, beside the map): the space a bot can stand, crouch,
-// swim or fly in, cut into convex areas, and every way from one area into another. Quake III
-// Arena's own bots plan and move by it; this is its reading and the questions asked of it most.
+// QUAKE III ARENA'S BOT MAP (`maps/<name>.aas`, beside the map), its places asked, its routes and
+// detours: the shared bot map (kits/gen3/aas.hpp, aas_sample.hpp, aas_route.hpp,
+// aas_detours.hpp) under the names the game's bots use. The calls are the kit's own
+// (`ge::gen3::aas_read`, `ge::gen3::aas_route` ...).
 //
-// - **The file**: a header (the mark `EAAS`, version 4 or 5, the map's checksum) and fourteen
-//   lumps of fixed-size records: boxes a bot is present as (standing, crouching), corners, planes,
-//   edges and their index, faces and their index, areas and their settings, the ways between
-//   areas (reachabilities), the tree that finds a point's area, and the clusters and the portals
-//   between them the routing is split by. Version 5 hides its lump table under a byte mask. Every
-//   number that points into another lump is checked, so a damaged file is refused with the lump
-//   and the record named, never read past.
-// - **A point's area** (`q3_aas_area_at`): the tree walked from its first node, by the side of
-//   each plane the point is on, to an area (0: solid, or outside the space).
-// - **The writer** (`q3_aas_bytes`), the same bytes again: tests build small bot maps with it.
-//
-// A map's bot file is only good for the map it was made from: `map_checksum` is the map file's
-// checksum (`ge::brush::md4_word` of the whole map), which the server compares before taking it.
-//
-// ge:summary Quake III Arena's bot map (.aas): areas, faces, ways between areas, a point's area
-// ge:keywords q3 aas bot-map areas reachability clusters portals q3_aas_read q3_aas_area_at
-// ge:keywords travel-type presence-type botlib area-settings q3_aas_bytes
-// ge:skill bots shooter
+// ge:summary Quake III Arena's bot map: the shared bot map, routes and detours under its names
+// ge:keywords q3 aas bot-map areas reachability clusters portals travel-type presence-type
+// ge:keywords q3tfl bot-routes detours botlib
+// ge:skill bots shooter gen3
 // ge:test tests/shooters_edge_q3_aas_test.cpp
 #pragma once
 
 #include <cstdint>
-#include <span>
-#include <string>
-#include <vector>
 
-#include "shooter/vec.hpp"
+#include "gen3/aas.hpp"
+#include "gen3/aas_detours.hpp"
+#include "gen3/aas_route.hpp"
+#include "gen3/aas_sample.hpp"
 
 namespace shooters_edge::server {
 
 namespace sh = ge::shooter;
+namespace q3tfl = ge::gen3::tfl;
 
-// How a bot is present in a place: as nothing (solid), standing, crouching (bits).
-inline constexpr int32_t kQ3AasPresenceNone = 1, kQ3AasPresenceStand = 2, kQ3AasPresenceCrouch = 4;
-
-// The ways from one area into another, by what a bot must do (the low 24 bits of a way's kind;
-// the high bits bar a team from it).
-enum class Q3Travel : int32_t {  // NOLINT(performance-enum-size): a way's 24-bit kind, unchecked
-  invalid = 1,
-  walk,
-  crouch,
-  barrier_jump,
-  jump,
-  ladder,
-  walk_off_ledge,
-  swim,
-  water_jump,
-  teleport,
-  elevator,
-  rocket_jump,
-  bfg_jump,
-  grapple,
-  double_jump,
-  ramp_jump,
-  strafe_jump,
-  jump_pad,
-  func_bob,
-};
-inline constexpr int32_t kQ3TravelKindMask = 0xFFFFFF, kQ3TravelNotRed = 1 << 24,
-                         kQ3TravelNotBlue = 2 << 24, kQ3TravelKinds = 32;
-// A bobbing way's flags (the high half of its face; the low bits give the axis): one leg of a
-// train's round of stops, so the platform counts as at the leg's start only when it stands beside
-// the way's start too (a round may pass the same place along the axis on another leg).
-inline constexpr int32_t kQ3BotTrainLeg = 4;
-
-// A face's kind (bits).
-inline constexpr int32_t kQ3AasFaceSolid = 1, kQ3AasFaceLadder = 2, kQ3AasFaceGround = 4,
-                         kQ3AasFaceGap = 8, kQ3AasFaceLiquid = 16, kQ3AasFaceLiquidTop = 32,
-                         kQ3AasFaceBridge = 64;
-// What an area holds (bits); a mover's model number in the top byte.
-inline constexpr int32_t kQ3AasWater = 1, kQ3AasLava = 2, kQ3AasSlime = 4, kQ3AasClusterPortal = 8,
-                         kQ3AasTelePortal = 16, kQ3AasRoutePortal = 32, kQ3AasTeleporter = 64,
-                         kQ3AasJumpPad = 128, kQ3AasDoNotEnter = 256, kQ3AasViewPortal = 512,
-                         kQ3AasMover = 1024, kQ3AasNotRed = 2048, kQ3AasNotBlue = 4096,
-                         kQ3AasModelShift = 24;
-// An area's kind (bits).
-inline constexpr int32_t kQ3AasGrounded = 1, kQ3AasLadder = 2, kQ3AasLiquid = 4, kQ3AasDisabled = 8,
-                         kQ3AasBridge = 16, kQ3AasBlastGoal = 8192;
-
-struct Q3AasBox {
-  int32_t presence = 0, flags = 0;
-  sh::Vec3f mins, maxs;
-};
-struct Q3AasPlane {
-  sh::Vec3f normal;
-  float dist = 0;
-  int32_t type = 0;
-};
-struct Q3AasEdge {
-  int32_t v[2] = {};
-};
-struct Q3AasFace {
-  int32_t plane = 0, flags = 0, edge_count = 0, first_edge = 0, front = 0, back = 0;
-};
-struct Q3AasArea {
-  int32_t number = 0, face_count = 0, first_face = 0;
-  sh::Vec3f mins, maxs, center;
-};
-struct Q3AasAreaSettings {
-  int32_t contents = 0, flags = 0, presence = 0;
-  int32_t cluster = 0;  // negative: the area is the portal of that number
-  int32_t cluster_area = 0, way_count = 0, first_way = 0;
-};
-// A way from an area into `area`, through `face` and over `edge`, from `start` to `end`.
-struct Q3AasWay {
-  int32_t area = 0, face = 0, edge = 0;
-  sh::Vec3f start, end;
-  int32_t kind = 0;   // a Q3Travel, with the team bits
-  uint16_t time = 0;  // hundredths of a second
-};
-// Below a node, by the side of its plane: a node (positive), an area (negative), solid (0).
-struct Q3AasNode {
-  int32_t plane = 0, child[2] = {};
-};
-struct Q3AasPortal {
-  int32_t area = 0, front = 0, back = 0, cluster_area[2] = {};
-};
-struct Q3AasCluster {
-  int32_t area_count = 0, way_area_count = 0, portal_count = 0, first_portal = 0;
-};
-
-struct Q3Aas {
-  int32_t version = 5;
-  int32_t map_checksum = 0;
-  std::vector<Q3AasBox> boxes;
-  std::vector<sh::Vec3f> corners;
-  std::vector<Q3AasPlane> planes;
-  std::vector<Q3AasEdge> edges;
-  std::vector<int32_t> edge_index;  // signed: a negative entry walks the edge backwards
-  std::vector<Q3AasFace> faces;
-  std::vector<int32_t> face_index;  // signed: a positive entry's plane faces into the area
-  std::vector<Q3AasArea> areas;
-  std::vector<Q3AasAreaSettings> settings;
-  std::vector<Q3AasWay> ways;
-  std::vector<Q3AasNode> nodes;
-  std::vector<Q3AasPortal> portals;
-  std::vector<int32_t> portal_index;
-  std::vector<Q3AasCluster> clusters;
-};
-
-// The bot map in `bytes` into `out`; false with what is wrong (the lump and the record) when the
-// file is not one or is damaged.
-bool q3_aas_read(std::span<const uint8_t> bytes, Q3Aas& out, std::string& error);
-
-// The file's bytes for `aas` (version 5).
-std::vector<uint8_t> q3_aas_bytes(const Q3Aas& aas);
-
-// The area `point` is in; 0 when it is in solid or outside the space.
-int32_t q3_aas_area_at(const Q3Aas& aas, sh::Vec3f point);
-
-// What a way asks of a bot.
-inline Q3Travel q3_travel_of(const Q3AasWay& way) {
-  return static_cast<Q3Travel>(way.kind & kQ3TravelKindMask);
-}
+using Q3AasBox = ge::gen3::AasBox;
+using Q3AasPlane = ge::gen3::AasPlane;
+using Q3AasEdge = ge::gen3::AasEdge;
+using Q3AasFace = ge::gen3::AasFace;
+using Q3AasArea = ge::gen3::AasArea;
+using Q3AasAreaSettings = ge::gen3::AasAreaSettings;
+using Q3AasWay = ge::gen3::AasWay;
+using Q3AasNode = ge::gen3::AasNode;
+using Q3AasPortal = ge::gen3::AasPortal;
+using Q3AasCluster = ge::gen3::AasCluster;
+using Q3Aas = ge::gen3::Aas;
+using Q3Travel = ge::gen3::Travel;
+using Q3AasEntityHit = ge::gen3::AasEntityHit;
+using Q3AasLinks = ge::gen3::AasLinks;
+using Q3AasHit = ge::gen3::AasHit;
+using Q3AasCrossing = ge::gen3::AasCrossing;
+using Q3AasEntityClip = ge::gen3::AasEntityClip;
+using Q3AasTable = ge::gen3::AasTable;
+using Q3AasRoutes = ge::gen3::AasRoutes;
+using Q3Detour = ge::gen3::Detour;
+inline constexpr int32_t kQ3AasPresenceNone = ge::gen3::kAasPresenceNone;
+inline constexpr int32_t kQ3AasPresenceStand = ge::gen3::kAasPresenceStand;
+inline constexpr int32_t kQ3AasPresenceCrouch = ge::gen3::kAasPresenceCrouch;
+inline constexpr int32_t kQ3TravelKindMask = ge::gen3::kTravelKindMask;
+inline constexpr int32_t kQ3TravelNotRed = ge::gen3::kTravelNotRed;
+inline constexpr int32_t kQ3TravelNotBlue = ge::gen3::kTravelNotBlue;
+inline constexpr int32_t kQ3TravelKinds = ge::gen3::kTravelKinds;
+inline constexpr int32_t kQ3BotTrainLeg = ge::gen3::kBotTrainLeg;
+inline constexpr int32_t kQ3AasFaceSolid = ge::gen3::kAasFaceSolid;
+inline constexpr int32_t kQ3AasFaceLadder = ge::gen3::kAasFaceLadder;
+inline constexpr int32_t kQ3AasFaceGround = ge::gen3::kAasFaceGround;
+inline constexpr int32_t kQ3AasFaceGap = ge::gen3::kAasFaceGap;
+inline constexpr int32_t kQ3AasFaceLiquid = ge::gen3::kAasFaceLiquid;
+inline constexpr int32_t kQ3AasFaceLiquidTop = ge::gen3::kAasFaceLiquidTop;
+inline constexpr int32_t kQ3AasFaceBridge = ge::gen3::kAasFaceBridge;
+inline constexpr int32_t kQ3AasWater = ge::gen3::kAasWater;
+inline constexpr int32_t kQ3AasLava = ge::gen3::kAasLava;
+inline constexpr int32_t kQ3AasSlime = ge::gen3::kAasSlime;
+inline constexpr int32_t kQ3AasClusterPortal = ge::gen3::kAasClusterPortal;
+inline constexpr int32_t kQ3AasTelePortal = ge::gen3::kAasTelePortal;
+inline constexpr int32_t kQ3AasRoutePortal = ge::gen3::kAasRoutePortal;
+inline constexpr int32_t kQ3AasTeleporter = ge::gen3::kAasTeleporter;
+inline constexpr int32_t kQ3AasJumpPad = ge::gen3::kAasJumpPad;
+inline constexpr int32_t kQ3AasDoNotEnter = ge::gen3::kAasDoNotEnter;
+inline constexpr int32_t kQ3AasViewPortal = ge::gen3::kAasViewPortal;
+inline constexpr int32_t kQ3AasMover = ge::gen3::kAasMover;
+inline constexpr int32_t kQ3AasNotRed = ge::gen3::kAasNotRed;
+inline constexpr int32_t kQ3AasNotBlue = ge::gen3::kAasNotBlue;
+inline constexpr int32_t kQ3AasModelShift = ge::gen3::kAasModelShift;
+inline constexpr int32_t kQ3AasGrounded = ge::gen3::kAasGrounded;
+inline constexpr int32_t kQ3AasLadder = ge::gen3::kAasLadder;
+inline constexpr int32_t kQ3AasLiquid = ge::gen3::kAasLiquid;
+inline constexpr int32_t kQ3AasDisabled = ge::gen3::kAasDisabled;
+inline constexpr int32_t kQ3AasBridge = ge::gen3::kAasBridge;
+inline constexpr int32_t kQ3AasBlastGoal = ge::gen3::kAasBlastGoal;
 
 }  // namespace shooters_edge::server
