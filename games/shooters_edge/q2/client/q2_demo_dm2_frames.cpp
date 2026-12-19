@@ -84,6 +84,7 @@ void server_data(Demo& d, DemoMsg& m) {
   s.layout.clear();
   s.inventory.clear();
   s.intermission = false;
+  s.eye_unset = true;  // until the first frame's player state
   s.entities.clear();
   s.statics.clear();
   s.static_sounds.clear();
@@ -403,6 +404,7 @@ bool frame(Demo& d, DemoMsg& m, std::string& error) {
     s.eye.x += static_cast<float>(v.offset[0]) * 0.25f;
     s.eye.y += static_cast<float>(v.offset[1]) * 0.25f;
     s.eye.z += s.view_height;
+    s.eye_unset = false;
   }
   std::fill(std::begin(s.stats), std::end(s.stats), 0);
   std::copy(v.stats, v.stats + s.q2_stats.size(), s.q2_stats.begin());  // the bar reads 32
