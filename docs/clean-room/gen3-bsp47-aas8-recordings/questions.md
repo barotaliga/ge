@@ -107,3 +107,21 @@ flood gives 2. Area 4's centre is 817.7 1709.5 -463.1 and area 8's 811.8 2268.6 
     added to the table's time before it is returned?
 27. Does the run across an area use the version 8 rounding (up) and steepness for every run, or
     only some (inside the goal area, inside start areas)?
+
+## Round 3: the snapshot frames (for recordings of each kind)
+
+The kit now has an entity frame (the entity's number, a remove bit, a changed bit, then a body:
+either a count byte and that many leading fields, or a change vector and the changed fields; each
+value behind a bit that says whether it is zero) and a player frame (a body of the same two forms
+with no zero bit, then one bit for "any list changed" and the lists in turn, each list a changed
+bit, a 16-bit mask and the changed entries). Please check each against the shipped recordings or
+by running the game, for single player and multiplayer apart.
+
+28. The entity frame: is it as above for each kind? Which body form does each kind use?
+29. The player frame's body for each kind: a count byte, a change vector, or something else (for
+    example every field of the table sent, each behind its own changed bit, with no count)? Is
+    there a zero bit on any player field?
+30. After the player's fields, for each kind: how many groups of lists follow, in what order, how
+    many entries each list has and how many bits an entry takes, and which groups are guarded by
+    their own leading "any of these changed" bit and which by none.
+31. Anything else in either frame that differs from the shape above, for each kind.

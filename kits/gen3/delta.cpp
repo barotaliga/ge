@@ -3,7 +3,7 @@
 //
 // ge:summary The third generation's delta codec: changed fields, lists, keyed values, times
 // ge:keywords delta field-table changed-fields small-float zero-bit keyed list-mask
-// ge:keywords entity-frame player-frame
+// ge:keywords entity-frame player-frame list-section every-field cut-count
 // ge:skill gen3 net
 // ge:test tests/gen3_delta_test.cpp
 #include "gen3/delta.hpp"
@@ -169,11 +169,16 @@ bool lists_differ(std::span<const ListGroup> lists, const int32_t* from, const i
   return false;
 }
 
-// The fields of a frame's body: a count and the counted fields, or a change vector.
-void write_body(BitWriter& w, std::span<const Field> fields, const ChangeVectors* vectors,
-                const int32_t* from, const int32_t* to, bool zero_bit) {
-  if (vectors) {
+// The fields of a frame's body in its form.
+void write_body(BitWriter& w, std::span<const Field> fields, Body body,
+                const ChangeVectors* vectors, const int32_t* from, const int32_t* to,
+                bool zero_bit) {
+  if (body == Body::vector) {
     write_vector_fields(w, fields, *vectors, from, to, zero_bit);
+    return;
+  }
+  if (body == Body::every) {
+    write_fields(w, fields, int(fields.size()), from, to, zero_bit);
     return;
   }
   const int count = covered_fields(fields, from, to);
@@ -181,17 +186,23 @@ void write_body(BitWriter& w, std::span<const Field> fields, const ChangeVectors
   write_fields(w, fields, count, from, to, zero_bit);
 }
 
-// The reverse: false (and `damaged`) when the count is past the table; `to` is then untouched.
-bool read_body(BitReader& r, std::span<const Field> fields, const ChangeVectors* vectors,
-               const int32_t* from, int32_t* to, bool zero_bit) {
-  if (vectors) {
+// The reverse: false (and `damaged`) when the body cannot be read; `to` is then for the caller.
+bool read_body(BitReader& r, std::span<const Field> fields, Body body, const ChangeVectors* vectors,
+               bool cut_count, const int32_t* from, int32_t* to, bool zero_bit) {
+  if (body == Body::vector) {
     read_vector_fields(r, fields, *vectors, from, to, zero_bit);
     return !r.damaged;
   }
-  const int count = r.read_byte();
-  if (count < 0 || count > int(fields.size())) {
-    r.damaged = true;
-    return false;
+  int count = int(fields.size());
+  if (body == Body::counted) {
+    count = r.read_byte();
+    if (count > int(fields.size())) {
+      if (!cut_count) {
+        r.damaged = true;
+        return false;
+      }
+      count = int(fields.size());
+    }
   }
   read_fields(r, fields, count, from, to, zero_bit);
   return true;
@@ -211,7 +222,7 @@ void write_entity_frame(BitWriter& w, const EntityFrame& frame, const int32_t* f
   w.write_bits(to[frame.number_word], frame.number_bits);
   w.write_bits(0, 1);
   w.write_bits(changed ? 1 : 0, 1);
-  if (changed) write_body(w, frame.fields, frame.vectors, from, to, true);
+  if (changed) write_body(w, frame.fields, frame.body, frame.vectors, from, to, true);
 }
 
 bool read_entity_frame(BitReader& r, const EntityFrame& frame, const int32_t* from, int32_t* to,
@@ -223,7 +234,8 @@ bool read_entity_frame(BitReader& r, const EntityFrame& frame, const int32_t* fr
     if (to != from) std::copy(from, from + words, to);
   };
   if (r.read_bits(1)) {
-    if (!read_body(r, frame.fields, frame.vectors, from, to, true)) copy();
+    if (!read_body(r, frame.fields, frame.body, frame.vectors, frame.cut_count, from, to, true))
+      copy();
   } else {
     copy();
   }
@@ -233,22 +245,28 @@ bool read_entity_frame(BitReader& r, const EntityFrame& frame, const int32_t* fr
 
 void write_player_frame(BitWriter& w, const PlayerFrame& frame, const int32_t* from,
                         const int32_t* to) {
-  write_body(w, frame.fields, frame.vectors, from, to, false);
-  if (!lists_differ(frame.lists, from, to)) {
-    w.write_bits(0, 1);
-    return;
+  write_body(w, frame.fields, frame.body, frame.vectors, from, to, false);
+  for (const ListSection& section : frame.sections) {
+    if (section.guarded) {
+      const bool any = lists_differ(section.lists, from, to);
+      w.write_bits(any ? 1 : 0, 1);
+      if (!any) continue;
+    }
+    for (const ListGroup& l : section.lists)
+      write_list(w, from + l.word, to + l.word, l.entry_bits);
   }
-  w.write_bits(1, 1);
-  for (const ListGroup& l : frame.lists) write_list(w, from + l.word, to + l.word, l.entry_bits);
 }
 
 void read_player_frame(BitReader& r, const PlayerFrame& frame, const int32_t* from, int32_t* to,
                        size_t words) {
   // `to` may be `from` itself: each field is read from `from` before it is written to `to`.
   if (to != from) std::copy(from, from + words, to);
-  if (!read_body(r, frame.fields, frame.vectors, from, to, false)) return;
-  if (!r.read_bits(1)) return;
-  for (const ListGroup& l : frame.lists) read_list(r, to + l.word, l.entry_bits == 32);
+  if (!read_body(r, frame.fields, frame.body, frame.vectors, frame.cut_count, from, to, false))
+    return;
+  for (const ListSection& section : frame.sections) {
+    if (section.guarded && !r.read_bits(1)) continue;
+    for (const ListGroup& l : section.lists) read_list(r, to + l.word, l.entry_bits == 32);
+  }
 }
 
 void write_list(BitWriter& w, const int32_t* from, const int32_t* to, int entry_bits) {

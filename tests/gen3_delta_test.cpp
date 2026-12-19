@@ -202,7 +202,7 @@ struct Entity {
 constexpr gn::Field kEntityFields[] = {
     {"time", 1, 32}, {"x", 2, 0}, {"y", 3, 0}, {"flags", 4, 8}, {"delta", 5, -8}};
 constexpr gn::EntityFrame kEntityFrame{kEntityFields, 0, 10};
-const gn::EntityFrame kVectorFrame{kEntityFields, 0, 10, &kCommon};
+const gn::EntityFrame kVectorFrame{kEntityFields, 0, 10, gn::Body::vector, &kCommon};
 
 struct Player {
   Record r;
@@ -210,7 +210,8 @@ struct Player {
   int32_t powerups[gn::kListEntries] = {};
 };
 constexpr gn::ListGroup kLists[] = {{5, 16}, {5 + gn::kListEntries, 32}};
-constexpr gn::PlayerFrame kPlayerFrame{kFields, nullptr, kLists};
+constexpr gn::ListSection kSections[] = {{kLists, true}};
+constexpr gn::PlayerFrame kPlayerFrame{kFields, gn::Body::counted, nullptr, kSections};
 
 }  // namespace
 
@@ -266,4 +267,42 @@ TEST(a_player_frame_sends_its_fields_then_its_lists_behind_one_bit) {
   Player again = from;  // read over the old record itself
   gn::read_player_frame(r, kPlayerFrame, again, again);
   CHECK(gn::same_bits(again, to) && !r.damaged);
+}
+
+TEST(a_player_frame_may_send_every_field_and_lists_with_no_guard) {
+  // Every field behind its changed bit (no count), the stats guarded, the power-ups not.
+  static constexpr gn::ListGroup stats[] = {{5, 16}};
+  static constexpr gn::ListGroup powerups[] = {{5 + gn::kListEntries, 32}};
+  static constexpr gn::ListSection sections[] = {{stats, true}, {powerups, false}};
+  static constexpr gn::PlayerFrame every{kFields, gn::Body::every, nullptr, sections};
+  Player from;
+  from.r = {100, 1.5f, 2, 7, -3};
+  Player to = from;
+  to.r.delta = 4, to.powerups[2] = 77;
+  uint8_t buf[512] = {};
+  gn::BitWriter w{buf};
+  gn::write_player_frame(w, every, from, from);
+  const size_t same = w.bit;
+  gn::write_player_frame(w, every, from, to);
+  gn::BitReader r{{buf, w.size()}};
+  Player got;
+  gn::read_player_frame(r, every, from, got);
+  CHECK(gn::same_bits(got, from));
+  CHECK(r.bit == same);  // the reader took exactly what the writer wrote
+  gn::read_player_frame(r, every, from, got);
+  CHECK(gn::same_bits(got, to) && !r.damaged);
+}
+
+TEST(a_frame_that_cuts_its_count_reads_a_count_past_the_table_as_the_table) {
+  gn::EntityFrame cut = kEntityFrame;
+  cut.cut_count = true;
+  uint8_t buf[64] = {};
+  gn::BitWriter w{buf};
+  w.write_bits(0, 1), w.write_bits(1, 1), w.write_byte(9);
+  for (int i = 0; i < 5; i++) w.write_bits(0, 1);  // every field unchanged
+  gn::BitReader r{{buf, w.size()}};
+  const Entity from{3, {1, 2, 3, 4, 5}};
+  Entity got;
+  CHECK(gn::read_entity_frame(r, cut, from, got, 4) && !r.damaged);
+  CHECK(got.number == 4 && gn::same_bits(got.r, from.r));
 }
