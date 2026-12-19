@@ -1,8 +1,8 @@
 // ge:summary A bot map's space from any map file: solids grown by each box, a tree, leaves judged
-// ge:keywords q3 bot-map aas-build botmap grown-brushes presence-box bevels q3_botmap_space
-// ge:skill bots shooter brush
+// ge:keywords bot-map aas-build botmap grown-brushes presence-box bevels botmap_space
+// ge:skill gen3 bots brush
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
-#include "shooters_edge/q3/server/q3_botmap_space.hpp"
+#include "gen3/botmap_space.hpp"
 
 #include <algorithm>
 #include <array>
@@ -13,15 +13,13 @@
 #include "brush/cells.hpp"
 #include "brush/patch_solid.hpp"
 #include "brush/trace.hpp"
+#include "gen3/aas.hpp"
+#include "gen3/contents.hpp"
 #include "shooter/brush_contents.hpp"
-#include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/defs/q3_move.hpp"
-#include "shooters_edge/q3/server/q3_aas.hpp"
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 
 namespace br = ge::brush;
-namespace gc = ge::classic;
 namespace sh = ge::shooter;
 using mapc::PlaneD;
 using mapc::V3;
@@ -29,13 +27,14 @@ using mapc::Winding;
 
 namespace {
 
-// The player's box across and how high it reaches standing and ducked, as the game's own bot maps
-// are built for: the ducked box is lower than the move's, so a bot crouches under a ledge with
-// room to spare.
-constexpr double kHalfWidth = 15, kTopStanding = 32, kTopDucked = 4;
+// The standard body's box across, its floor and how high it reaches standing and ducked, as bot
+// maps of this generation are built for when no body is named: the ducked box is `kDuckRoom`
+// lower than the move's, so a bot crouches under a ledge with room to spare.
+constexpr double kHalfWidth = 15, kBottom = -24, kTopStanding = 32, kTopDucked = 4;
+constexpr double kDuckRoom = 12;
 // The world's contents a bot map reads besides those the game's trace does.
 constexpr int32_t kWindow = 0x2, kDoNotEnter = 0x200000, kMover = 0x800000;
-constexpr int32_t kStops = gc::kQ3Solid | kWindow | gc::kQ3PlayerClip | gc::kQ3BotClip;
+constexpr int32_t kStops = kContentsSolid | kWindow | kContentsPlayerClip | kContentsBotClip;
 // How a slanted edge's bevel is tried: an edge this close to an axis is that axis.
 constexpr double kAxial = 0.99999, kBehind = 0.1, kSame = 0.01;
 // A leaf thinner than this has no room inside.
@@ -200,7 +199,7 @@ int32_t add_bevels(std::vector<PlaneD>& sides) {
 }
 
 // Each side moved out by the box's corner furthest against it.
-mapc::Brush grown(const Solid& s, const Q3BotBox& box, uint32_t contents) {
+mapc::Brush grown(const Solid& s, const BotBox& box, uint32_t contents) {
   mapc::Brush b;
   b.contents = contents;
   for (const PlaneD& p : s.sides) {
@@ -226,21 +225,21 @@ V3 origin_of(const br::Entity& e) {
   return o;
 }
 
-// What a brush entity is to a bot: a wall (`kQ3Solid`), a mark (a pusher, a teleporter, a hurt, a
-// door) or nothing (0).
+// What a brush entity is to a bot: a wall (`kContentsSolid`), a mark (a pusher, a teleporter, a
+// hurt, a door) or nothing (0).
 int32_t entity_kind(const br::Map& m, const br::Entity& e) {
   const std::string& cls = e.get("classname");
-  if (cls == "func_wall" || cls == "func_static") return gc::kQ3Solid;
+  if (cls == "func_wall" || cls == "func_static") return kContentsSolid;
   if (cls == "func_door" || cls == "func_door_rotating") return kMover;
-  if (cls == "trigger_push") return gc::kQ3JumpPad;
-  if (cls == "trigger_teleport") return gc::kQ3Teleporter;
-  if (cls == "trigger_hurt") return gc::kQ3Lava;
+  if (cls == "trigger_push") return kContentsJumpPad;
+  if (cls == "trigger_teleport") return kContentsTeleporter;
+  if (cls == "trigger_hurt") return kContentsLava;
   if (cls == "trigger_multiple") {
     const std::string& target = e.get("target");
     if (target.empty()) return 0;
     for (const br::Entity& t : m.entities)
       if (t.get("targetname") == target && t.get("classname") == "target_teleporter")
-        return gc::kQ3Teleporter;
+        return kContentsTeleporter;
   }
   return 0;
 }
@@ -259,8 +258,8 @@ bool over_harm(const br::BrushTracer& tracer, const br::Model& md) {
   for (int32_t step = 0; step < 128; ++step) {
     const float p[3] = {x, y, md.mins[2] - 4 - static_cast<float>(step) * 8};
     const int32_t c = tracer.contents(p);
-    if (c & (gc::kQ3Lava | gc::kQ3Slime)) return true;
-    if (c & gc::kQ3Solid) return false;
+    if (c & (kContentsLava | kContentsSlime)) return true;
+    if (c & kContentsSolid) return false;
   }
   return false;
 }
@@ -293,9 +292,9 @@ void point_solids(const br::Map& m, const br::Entity& e, std::vector<Solid>& out
   const bool sender = cls == "misc_teleporter" && !e.get("target").empty();
   if (!sender && cls != "misc_teleporter_dest") return;
   const V3 at = origin_of(e);
-  if (sender) out.push_back(box_solid(at, {-8, -8, 8}, {8, 8, 24}, gc::kQ3Teleporter));
+  if (sender) out.push_back(box_solid(at, {-8, -8, 8}, {8, 8, 24}, kContentsTeleporter));
   if (m.family == br::Family::v38)
-    out.push_back(box_solid(at, {-32, -32, -24}, {32, 32, -16}, gc::kQ3Solid));
+    out.push_back(box_solid(at, {-32, -32, -24}, {32, 32, -16}, kContentsSolid));
 }
 
 // A model's brushes: its own run (46) or every brush its tree's leaves hold.
@@ -394,7 +393,7 @@ void patch_slabs(const br::Map& m, std::vector<Solid>& out) {
     };
     for (const br::PatchFacet& f : ps.facets) {
       Solid s;
-      s.contents = gc::kQ3Solid;
+      s.contents = kContentsSolid;
       s.bevelled = true;
       s.sides.push_back(plane(f.plane, false));
       for (int32_t k = 0; k < f.borders; ++k) s.sides.push_back(plane(f.border[k], f.inward[k]));
@@ -406,27 +405,27 @@ void patch_slabs(const br::Map& m, std::vector<Solid>& out) {
 // The area contents a mark or a liquid gives a leaf it is inside.
 int32_t holds_of(int32_t contents, int32_t model) {
   int32_t h = 0;
-  if (contents & gc::kQ3Water) h |= kQ3AasWater;
-  if (contents & gc::kQ3Lava) h |= kQ3AasLava;
-  if (contents & gc::kQ3Slime) h |= kQ3AasSlime;
-  if (contents & gc::kQ3Teleporter) h |= kQ3AasTeleporter;
-  if (contents & gc::kQ3JumpPad) h |= kQ3AasJumpPad;
-  if (contents & kDoNotEnter) h |= kQ3AasDoNotEnter;
-  if (contents & kMover) h |= kQ3AasMover | (model << kQ3AasModelShift);
+  if (contents & kContentsWater) h |= kAasWater;
+  if (contents & kContentsLava) h |= kAasLava;
+  if (contents & kContentsSlime) h |= kAasSlime;
+  if (contents & kContentsTeleporter) h |= kAasTeleporter;
+  if (contents & kContentsJumpPad) h |= kAasJumpPad;
+  if (contents & kDoNotEnter) h |= kAasDoNotEnter;
+  if (contents & kMover) h |= kAasMover | (model << kAasModelShift);
   return h;
 }
 
 uint32_t compiler_contents(int32_t holds) {
-  if (holds & kQ3AasLava) return mapc::kLava;
-  if (holds & kQ3AasSlime) return mapc::kSlime;
-  if (holds & kQ3AasWater) return mapc::kWater;
+  if (holds & kAasLava) return mapc::kLava;
+  if (holds & kAasSlime) return mapc::kSlime;
+  if (holds & kAasWater) return mapc::kWater;
   return mapc::kEmpty;
 }
 
 // Marks every open leaf reached from the seeds through the portals between open leaves (the
 // leaf's `reached`: the seed's entity). The leaf beyond the region's box is met, never crossed:
 // true when it was met, the map being open to the void round the space a seed is in.
-bool flood(Q3BotSpace& s, const std::vector<mapc::Seed>& seeds) {
+bool flood(BotSpace& s, const std::vector<mapc::Seed>& seeds) {
   std::deque<int> queue;
   for (const mapc::Seed& seed : seeds) {
     const int l = mapc::leaf_at(s.tree, s.planes, seed.at);
@@ -470,17 +469,16 @@ bool flood(Q3BotSpace& s, const std::vector<mapc::Seed>& seeds) {
 
 }  // namespace
 
-std::vector<Q3BotBox> q3_bot_boxes(const ge::shooter::BodyBoxes* body) {
-  // The game's own body, or another's moved by as much as it differs from the game's own.
-  const ge::shooter::BodyBoxes& own = ge::shooter::kQ3Body;
+std::vector<BotBox> bot_boxes(const ge::shooter::BodyBoxes* body) {
+  // The standard body, or the one named with its ducked box `kDuckRoom` under its move's.
   const double half = body != nullptr ? body->half : kHalfWidth;
-  const double bottom = body != nullptr ? body->bottom : gc::kQ3BoxMinZ;
+  const double bottom = body != nullptr ? body->bottom : kBottom;
   const double standing = body != nullptr ? body->stand_top : kTopStanding;
   const double ducked = body == nullptr  ? kTopDucked
-                        : body->crouches ? kTopDucked + (body->crouch_top - own.crouch_top)
+                        : body->crouches ? body->crouch_top - kDuckRoom
                                          : standing;
   const auto box = [&](int32_t presence, double top) {
-    Q3BotBox b;
+    BotBox b;
     b.presence = presence;
     for (size_t k = 0; k < 2; ++k) {
       b.mins[k] = -half;
@@ -490,13 +488,13 @@ std::vector<Q3BotBox> q3_bot_boxes(const ge::shooter::BodyBoxes* body) {
     b.maxs[2] = top;
     return b;
   };
-  return {box(kQ3AasPresenceStand, standing), box(kQ3AasPresenceCrouch, ducked)};
+  return {box(kAasPresenceStand, standing), box(kAasPresenceCrouch, ducked)};
 }
 
-bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error,
-                     const ge::shooter::BodyBoxes* body) {
+bool botmap_space(const br::Map& source, BotSpace& out, std::string& error,
+                  const ge::shooter::BodyBoxes* body) {
   out = {};
-  out.boxes = q3_bot_boxes(body);
+  out.boxes = bot_boxes(body);
   if (source.models.empty()) {
     error = "the map has no world";
     return false;
@@ -535,11 +533,11 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error,
     const bool trap = kind == kMover && md.maxs[2] - md.mins[2] <= 16 &&
                       md.maxs[0] - md.mins[0] >= 32 && md.maxs[1] - md.mins[1] >= 32 &&
                       over_harm(tracer, md);
-    if (trap) kind = gc::kQ3Solid;
+    if (trap) kind = kContentsSolid;
     const V3 at = origin_of(e);
     for (const uint32_t b : model_brushes(m, static_cast<uint32_t>(index))) {
       Solid s = solid_of(m, b, at);
-      if (kind != gc::kQ3Solid) s.contents = kind;
+      if (kind != kContentsSolid) s.contents = kind;
       if (trap && !sprung) raise_top(s, kSlideWall);
       s.model = index;
       solids.push_back(std::move(s));
@@ -552,7 +550,7 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error,
   out.patches = static_cast<int32_t>(solids.size() - brushes);
 
   // Grown: what stops a player once a box, what a bot only notes once by the standing box.
-  const std::vector<Q3BotBox>& boxes = out.boxes;
+  const std::vector<BotBox>& boxes = out.boxes;
   std::vector<mapc::Brush> grown_brushes;
   std::vector<int32_t> stops, holds;  // by grown brush: the box it stops (0 none), what it holds
   for (Solid& s : solids) {
@@ -566,7 +564,7 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error,
     }
     if (!s.bevelled) out.bevels += add_bevels(s.sides);
     if (stops_box) {
-      for (const Q3BotBox& box : boxes) {
+      for (const BotBox& box : boxes) {
         grown_brushes.push_back(grown(s, box, mapc::kSolid));
         stops.push_back(box.presence);
         holds.push_back(0);
@@ -613,7 +611,7 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error,
 
   // Each leaf judged by the grown brushes it is inside.
   int32_t every = 0;
-  for (const Q3BotBox& box : boxes) every |= box.presence;
+  for (const BotBox& box : boxes) every |= box.presence;
   out.presence.assign(out.tree.nodes.size(), 0);
   out.holds.assign(out.tree.nodes.size(), 0);
   for (size_t n = 0; n < out.tree.nodes.size(); ++n) {
@@ -721,7 +719,7 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error,
     }
     if (out.presence[n] == 0) continue;
     ++out.open;
-    if (out.presence[n] & kQ3AasPresenceStand) {
+    if (out.presence[n] & kAasPresenceStand) {
       ++out.standing;
     } else {
       ++out.ducked_only;
@@ -730,8 +728,8 @@ bool q3_botmap_space(const br::Map& source, Q3BotSpace& out, std::string& error,
   return true;
 }
 
-int32_t q3_botmap_leaf_at(const Q3BotSpace& space, const double point[3]) {
+int32_t botmap_leaf_at(const BotSpace& space, const double point[3]) {
   return mapc::leaf_at(space.tree, space.planes, {point[0], point[1], point[2]});
 }
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3

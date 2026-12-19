@@ -1,7 +1,7 @@
 ---
 title: A bot map's water jumps and step-downs meet across a gap, not only in one upright plane
 date: 2026-12-09
-scope: games/shooters_edge/q3/server/q3_botmap_ways.cpp
+scope: kits/gen3/botmap_ways.cpp
 concepts: [bot-map, aas-build, water-jump, step, bevel, overhang, se-q3-botmap, m83c]
 ---
 

@@ -32,11 +32,7 @@
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
-#include "shooters_edge/q3/server/q3_botmap_areas.hpp"
-#include "shooters_edge/q3/server/q3_botmap_clusters.hpp"
-#include "shooters_edge/q3/server/q3_botmap_movers.hpp"
-#include "shooters_edge/q3/server/q3_botmap_space.hpp"
-#include "shooters_edge/q3/server/q3_botmap_ways.hpp"
+#include "shooters_edge/q3/server/q3_botmap.hpp"
 
 namespace {
 
@@ -318,7 +314,7 @@ void report_clusters(gl::Lab& lab, const sv::Q3BotClusters& b, const sv::Q3Aas* 
   row("doorways-found", b.doorways, 0, false);
   row("doorways-given-back", b.given_back, 0, false);
   row("largest-cluster", b.largest, ship_largest, true);
-  row("table-cost", b.cost, shipped ? sv::q3_botmap_cluster_cost(*shipped) : 0, true);
+  row("table-cost", b.cost, shipped ? ge::gen3::botmap_cluster_cost(*shipped) : 0, true);
   lab.table(t);
 }
 
@@ -365,24 +361,24 @@ void fixture_run(gl::Lab& lab, br::Family family, const char* id) {
     return;
   }
   sv::Q3BotSpace space;
-  if (!sv::q3_botmap_space(map, space, error)) {
+  if (!ge::gen3::botmap_space(map, space, error)) {
     lab.fail(std::string("no space is built for the fixture as ") + id + ": " + error,
-             "next: read q3_botmap_space (q3/server/q3_botmap_space.cpp). Skill: bots.");
+             "next: read ge::gen3::botmap_space (q3/server/q3_botmap_space.cpp). Skill: bots.");
     return;
   }
   report_space(lab, space, std::string("the fixture of rooms as ") + id, id);
   sv::Q3BotAreas built;
   sv::Q3Aas stored;
-  if (!sv::q3_botmap_areas(space, 0, built, error) ||
+  if (!ge::gen3::botmap_areas(space, 0, built, error) ||
       !ge::gen3::aas_read(ge::gen3::aas_bytes(built.aas), stored, error)) {
     lab.fail(
         std::string("no bot map is built and read back for the fixture as ") + id + ": " + error,
-        "next: read q3_botmap_areas (q3/server/q3_botmap_areas.cpp). Skill: bots.");
+        "next: read ge::gen3::botmap_areas (q3/server/q3_botmap_areas.cpp). Skill: bots.");
     return;
   }
   report_areas(lab, built, stored, nullptr, std::string(id) + ".areas");
   sv::Q3BotWays ways;
-  sv::q3_botmap_ways(stored, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  ge::gen3::botmap_ways(stored, map, ge::gen3::bot_settings(), sv::q3_bot_blast_gear(), ways);
   report_ways(lab, ways, nullptr, std::string(id) + ".ways");
   report_clusters(lab, ways.clusters, nullptr, std::string(id) + ".clusters");
 }
@@ -416,7 +412,7 @@ void report_item_routes(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built
   for (const br::Entity& e : map.entities) {
     const std::string cls = e.get("classname");
     if (cls.rfind("weapon_", 0) == 0 || cls.rfind("item_", 0) == 0 || cls.rfind("ammo_", 0) == 0) {
-      items.push_back(sv::q3_botmap_point(e.get("origin")));
+      items.push_back(ge::gen3::botmap_point(e.get("origin")));
       names.push_back(cls + " at " + e.get("origin"));
     }
   }
@@ -505,7 +501,7 @@ void report_reach(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built,
         cls.rfind("weapon_", 0) == 0 || cls.rfind("item_", 0) == 0 || cls.rfind("ammo_", 0) == 0;
     const bool start = cls.rfind("info_player_", 0) == 0 && cls != "info_player_intermission";
     if (!item && !start) continue;
-    places.push_back(sv::q3_botmap_point(e.get("origin")));
+    places.push_back(ge::gen3::botmap_point(e.get("origin")));
     names.push_back(cls + " at " + e.get("origin"));
   }
   std::vector<int32_t> areas(places.size());
@@ -777,9 +773,9 @@ void run(gl::Lab& lab) {
   std::string error;
   sv::Q3BotSpace space;
   const auto began = std::chrono::steady_clock::now();
-  if (!sv::q3_botmap_space(map, space, error)) {
+  if (!ge::gen3::botmap_space(map, space, error)) {
     lab.fail("no space is built for " + name + ": " + error,
-             "next: read q3_botmap_space (q3/server/q3_botmap_space.cpp). Skill: bots.");
+             "next: read ge::gen3::botmap_space (q3/server/q3_botmap_space.cpp). Skill: bots.");
     return;
   }
   const double seconds =
@@ -801,9 +797,9 @@ void run(gl::Lab& lab) {
         ge::brush::md4_word({reinterpret_cast<const uint8_t*>(bsp_file.data()), bsp_file.size()}));
   sv::Q3BotAreas built;
   const auto areas_began = std::chrono::steady_clock::now();
-  if (!sv::q3_botmap_areas(space, checksum, built, error)) {
+  if (!ge::gen3::botmap_areas(space, checksum, built, error)) {
     lab.fail("no areas are made for " + name + ": " + error,
-             "next: read q3_botmap_areas (q3/server/q3_botmap_areas.cpp). Skill: bots.");
+             "next: read ge::gen3::botmap_areas (q3/server/q3_botmap_areas.cpp). Skill: bots.");
     return;
   }
   lab.metric("areas-seconds",
@@ -830,7 +826,7 @@ void run(gl::Lab& lab) {
     for (size_t a = 1; a < shipped.areas.size() && a < shipped.settings.size(); ++a) {
       const auto& c = shipped.areas[a].center;
       const double at[3] = {c.x, c.y, c.z};
-      const auto leaf = static_cast<size_t>(sv::q3_botmap_leaf_at(space, at));
+      const auto leaf = static_cast<size_t>(ge::gen3::botmap_leaf_at(space, at));
       const int32_t fits = space.presence[leaf];
       const int32_t wanted =
           shipped.settings[a].presence & (sv::kQ3AasPresenceStand | sv::kQ3AasPresenceCrouch);
@@ -892,7 +888,7 @@ void run(gl::Lab& lab) {
            areas_plan.picture);
   sv::Q3BotWays ways;
   const auto ways_began = std::chrono::steady_clock::now();
-  sv::q3_botmap_ways(stored, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  ge::gen3::botmap_ways(stored, map, ge::gen3::bot_settings(), sv::q3_bot_blast_gear(), ways);
   lab.metric("ways-seconds",
              std::chrono::duration<double>(std::chrono::steady_clock::now() - ways_began).count(),
              "s", gl::Det::measured);
