@@ -92,10 +92,6 @@ when a HUD that has the element is registered. A typed one says it was kept; a f
 quiet. Several layouts may share one console (a game's HUD and a second panel): `hud_element`
 reaches every element of that id.
 
-**The older form.** Before the command, each property was a cvar of its own (`hud_<id>_x` and
-so on, `add_hud_cvars`). A game still on it keeps them until it moves to `add_hud_console`; there,
-`hud_element` sets the cvar (archived, as `seta` would) and the config keeps the cvar's line.
-
 No HUD place is a server setting. A competitive server may one day want to forbid one (a minimap
 in a mode that should not have it). That would be a later row, using the console's server tier,
 and it is not planned here.
