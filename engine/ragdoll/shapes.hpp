@@ -81,7 +81,7 @@ struct Probe {
 };
 
 // The most ties (`Fit::tie`) a fit holds.
-inline constexpr int32_t kMaxTies = 6;
+inline constexpr int32_t kMaxTies = 10;
 
 // Two skin points, each rigid with its bone (where it is at death), held between `lo` and `hi`
 // apart.
