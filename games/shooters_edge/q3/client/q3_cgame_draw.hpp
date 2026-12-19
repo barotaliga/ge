@@ -3,7 +3,7 @@
 // its rectangle in screen pixels and tinted by the colour it set, through the same art the HUD
 // reads (q3_hud_draw.hpp: a material's first picture, plain-white materials lit `white_gain` times
 // and left untinted). `white` is the renderer's own plain white, a tinted fill; any other material
-// the files lack draws nothing. A film the module plays (q3_films.hpp) is drawn as the picture it
+// the files lack draws nothing. A film the module plays (gen3/films.hpp) is drawn as the picture it
 // has reached, untinted, over its square.
 //
 // A view it asked for with no world (a figure on the HUD: the player's head, the ammunition's

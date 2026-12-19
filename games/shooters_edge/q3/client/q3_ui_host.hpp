@@ -12,7 +12,7 @@
 // - **A refresh** (`q3_ui_refresh`): one frame of the open menu at a wall-clock time.
 // - **The client** it asks about: not connected unless the host lends the game state of a match
 //   being played, whose texts it then reads.
-// - **Films** it plays in a square (q3_films.hpp): stepped by the wall clock of its refreshes.
+// - **Films** it plays in a square (gen3/films.hpp): stepped by the wall clock of its refreshes.
 // - **What it cannot have here**: no server is listed or pinged, no CD key is asked for; each
 //   answers as the game does when it has none.
 //
