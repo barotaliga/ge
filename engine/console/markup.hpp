@@ -12,13 +12,12 @@
 //             second set's caret. Not read in chat (`Escapes::chat`).
 //   $xHH      the cell the two hex digits spell (either case; the x lower case); 00 gives a
 //             space. Any other digits: nothing is replaced.
-//   $0 .. $9  the gold digits (cells 18 to 27); $[ $] the gold brackets (16, 17).
-//   $G $R $Y $B $W   the round lamps: green, red, yellow, blue, white (134 135 136 137 132).
-//   $( $= $) $a      the second set's bar: left end, middle, right end, knob (128 to 131).
-//   $< $- $> $,      the first set's bar (29 30 31) and its small dot (28).
-//   $. $b $c $d      the second set's dot (156), the solid block (139), the small arrow (141).
-//   $\ $:            the arrow mark (13); a line break (10).
-//   $$ $^            a dollar sign, a caret, as typed.
+//   by cell:  $: a line break (10)       $\ the arrow mark (13)    $[ $] gold brackets (16 17)
+//             $0 .. $9 gold digits (18..27)  $, a small dot (28)     $< $- $> a bar (29 30 31)
+//             $$ a dollar sign   $^ a caret  $( $= $) the second set's bar (128 129 130)
+//             $a its knob (131)   $W $G $R $Y $B lamps: white, green, red, yellow, blue
+//             (132, 134..137)   $b a solid block (139)   $c $d a small arrow (141)
+//             $. the second set's dot (156)
 // The letters are case sensitive. A dollar sign before anything else, or at the end, stays as it
 // is and the scan reads on from the next character.
 //

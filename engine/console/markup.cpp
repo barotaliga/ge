@@ -16,21 +16,25 @@ namespace {
 
 constexpr uint8_t kSecondSet = 0x80;
 
-// The cell a one-character dollar escape gives, by the character typed after the dollar sign;
-// 0 for a character that is no escape. Grouped by what the cells are.
-constexpr std::array<uint8_t, 128> kDollarCells = [] {
-  std::array<uint8_t, 128> t{};
-  for (int d = 0; d <= 9; ++d) t[static_cast<size_t>('0' + d)] = static_cast<uint8_t>(18 + d);
-  t['['] = 16, t[']'] = 17;                                // gold brackets
-  t['G'] = 134, t['R'] = 135, t['Y'] = 136, t['B'] = 137;  // lamps
-  t['W'] = 132;                                            // the white lamp
-  t['('] = 128, t['='] = 129, t[')'] = 130, t['a'] = 131;  // the second set's bar, its knob
-  t['<'] = 29, t['-'] = 30, t['>'] = 31, t[','] = 28;      // the first set's bar, its dot
-  t['.'] = 156, t['b'] = 139, t['c'] = 141, t['d'] = 141;  // dot, block, arrow
-  t['\\'] = 13, t[':'] = 10;                               // arrow mark, line break
-  t['$'] = '$', t['^'] = '^';                              // as typed
-  return t;
-}();
+// The one-character dollar escapes: the character typed after the dollar sign and the cell it
+// gives, by cell. The digits are a range of their own (`dollar_cell`).
+struct DollarCell {
+  char typed;
+  uint8_t cell;
+};
+constexpr std::array<DollarCell, 23> kDollarCells{{
+    {':', 10},  {'\\', 13}, {'[', 16},  {']', 17},  {',', 28},  {'<', 29},  {'-', 30},  {'>', 31},
+    {'$', 36},  {'^', 94},  {'(', 128}, {'=', 129}, {')', 130}, {'a', 131}, {'W', 132}, {'G', 134},
+    {'R', 135}, {'Y', 136}, {'B', 137}, {'b', 139}, {'c', 141}, {'d', 141}, {'.', 156},
+}};
+
+// The cell a dollar sign followed by `typed` gives, or 0 when it is no escape.
+uint8_t dollar_cell(char typed) {
+  if (typed >= '0' && typed <= '9') return static_cast<uint8_t>(18 + (typed - '0'));  // gold
+  for (const DollarCell& d : kDollarCells)
+    if (d.typed == typed) return d.cell;
+  return 0;
+}
 
 int hex_digit(char ch) {
   if (ch >= '0' && ch <= '9') return ch - '0';
@@ -90,10 +94,8 @@ size_t dollar_escape(std::string_view text, size_t i, uint8_t& cell) {
       return 4;
     }
   }
-  const auto u = static_cast<unsigned char>(what);
-  if (u >= kDollarCells.size() || kDollarCells[u] == 0) return 0;
-  cell = kDollarCells[u];
-  return 2;
+  cell = dollar_cell(what);
+  return cell != 0 ? 2 : 0;
 }
 
 }  // namespace

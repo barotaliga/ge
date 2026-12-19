@@ -814,13 +814,14 @@ Two passes, at two times (`engine/console/markup.hpp`):
   | --- | --- |
   | `^c` | c in the sheet's second set (its cell plus 128); `^` before a space or at the end stays, `^^` is the second set's caret |
   | `$xHH` | the cell the two hex digits spell (either case; `x` lower case); `$x00` a space |
-  | `$0` .. `$9` | the gold digits (cells 18 to 27); `$[` `$]` the gold brackets (16, 17) |
-  | `$G` `$R` `$Y` `$B` `$W` | the round lamps: green, red, yellow, blue, white (134 to 137, 132) |
-  | `$(` `$=` `$)` `$a` | the second set's bar: left end, middle, right end, knob (128 to 131) |
-  | `$<` `$-` `$>` `$,` | the first set's bar (29 to 31) and its small dot (28) |
-  | `$.` `$b` `$c` `$d` | the second set's dot (156), the solid block (139), the small arrow (141, twice) |
-  | `$\` `$:` | the arrow mark (13), a line break (10) |
+  | `$:` `$\` | a line break (10), the arrow mark (13) |
+  | `$[` `$]` | the gold brackets (16, 17) |
+  | `$0` .. `$9` | the gold digits (cells 18 to 27) |
+  | `$,` `$<` `$-` `$>` | a small dot (28) and the first set's bar (29 to 31) |
   | `$$` `$^` | a dollar sign, a caret |
+  | `$(` `$=` `$)` `$a` | the second set's bar: left end, middle, right end (128 to 130), knob (131) |
+  | `$W` `$G` `$R` `$Y` `$B` | the round lamps: white (132), green, red, yellow, blue (134 to 137) |
+  | `$b` `$c` `$d` `$.` | the solid block (139), the small arrow (141, twice), the second set's dot (156) |
 
   The pass reads left to right once and never reads what it wrote (`$^h` is a caret and an `h`;
   `$$x41` is `$x41`). A dollar sign before anything else, a bad digit, or one at the end stays as

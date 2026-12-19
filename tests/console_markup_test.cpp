@@ -62,13 +62,10 @@ TEST(dollar_x_and_two_hex_digits_give_that_cell_and_zero_gives_a_space) {
 }
 
 TEST(the_dollar_digits_are_the_gold_digits_and_the_rest_of_the_table_holds) {
-  CHECK(con::glyph_escapes("$0$9") == cells({18, 27}));
-  CHECK(con::glyph_escapes("$[$1$]") == cells({16, 19, 17}));
-  CHECK(con::glyph_escapes("$G$R$Y$B$W") == cells({134, 135, 136, 137, 132}));
-  CHECK(con::glyph_escapes("$($=$)$a") == cells({128, 129, 130, 131}));
-  CHECK(con::glyph_escapes("$<$-$>$,") == cells({29, 30, 31, 28}));
-  CHECK(con::glyph_escapes("$.$b$c$d") == cells({156, 139, 141, 141}));
-  CHECK(con::glyph_escapes("$\\$:") == cells({13, 10}));
+  CHECK(con::glyph_escapes("$:$\\$[$]") == cells({10, 13, 16, 17}));
+  CHECK(con::glyph_escapes("$0$9$,$<$-$>") == cells({18, 27, 28, 29, 30, 31}));
+  CHECK(con::glyph_escapes("$($=$)$a$W") == cells({128, 129, 130, 131, 132}));
+  CHECK(con::glyph_escapes("$G$R$Y$B$b$c$d$.") == cells({134, 135, 136, 137, 139, 141, 141, 156}));
   CHECK(con::glyph_escapes("$$ $^") == "$ ^");
   // Case sensitive, unknown and trailing dollar signs stay.
   CHECK(con::glyph_escapes("$g $q $") == "$g $q $");
