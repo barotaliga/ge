@@ -4,10 +4,13 @@
 //
 // - **Time**, in hundredths of a second: a way's own time, plus, inside each area crossed, the
 //   straight run from where the bot came in to where it leaves, a third of the distance (walking
-//   at 300), the whole distance in water, 1.3 times it where a bot can only crouch. A route that
+//   at 300), the whole distance in water, 1.3 times it where a bot can only crouch; on a version
+//   8 bot map the distance is first raised by the ground's steepness (times 1 + 19 × steepness)
+//   and the time rounded up rather than down. A route that
 //   starts at a bot's own place adds the run from there to its first way's start.
 // - **What a bot may use** (`Tfl` bits): the kinds of way (walk, jump, rocket jump ...) and the
-//   kinds of area (air, water, slime, lava, do-not-enter, bridges, the teams' bars). A way or
+//   kinds of area (air, water, slime, lava, do-not-enter, do-not-enter-large, bridges, the
+//   teams' bars). A start or goal inside a do-not-enter area lets the route through them. A way or
 //   area outside them is never taken. A way's own team bars are never read (as the original
 //   bots), only an area's.
 // - **Clusters and portals**: the bot map is cut into clusters joined by portal areas. Inside a
@@ -43,7 +46,7 @@ inline constexpr int32_t kInvalid = 0x1, kWalk = 0x2, kCrouch = 0x4, kBarrierJum
                          kJumpPad = 0x40000, kAir = 0x80000, kWater = 0x100000, kSlime = 0x200000,
                          kLava = 0x400000, kDoNotEnter = 0x800000, kFuncBob = 0x1000000,
                          kFlight = 0x2000000, kBridge = 0x4000000, kNotRed = 0x8000000,
-                         kNotBlue = 0x10000000;
+                         kNotBlue = 0x10000000, kDoNotEnterLarge = 0x20000000;
 // What a bot uses unless it is told more (no rocket jumps, no grapple).
 inline constexpr int32_t kDefault = kWalk | kCrouch | kBarrierJump | kJump | kLadder |
                                     kWalkOffLedge | kSwim | kWaterJump | kTeleport | kElevator |
@@ -70,6 +73,9 @@ struct AasRoutes {
   std::vector<std::vector<In>> ins;
   // Per area, per way out of it, per way in: the run across the area between them.
   std::vector<std::vector<std::vector<uint16_t>>> across;
+  // Per area, per way in: the run from that way's end to the start of the area's first way out
+  // (version 8 charges it when the area is the goal; empty for other versions).
+  std::vector<std::vector<uint16_t>> goal_across;
   std::vector<int32_t> portal_most;  // per portal: its longest crossing
   std::vector<bool> disabled;        // per area: shut to routing
   // The tables worked out: (cluster, goal area, allowed) and (goal area, allowed).

@@ -277,8 +277,8 @@ TEST(a_config_s_unbindall_keeps_the_console_key_in_the_console) {
 }
 
 // A pack's default.cfg that moves on the arrows (A looks up, the right button sidesteps) leaves
-// the window's move keys, its number keys and its lookspring as they were; its other keys and its
-// mouse speed stand.
+// the window's move keys, its number keys and its lookspring as they were, and F12 takes a
+// screenshot; its other keys and its mouse speed stand.
 TEST(q2_s_pack_defaults_keep_the_window_s_move_keys) {
   const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
@@ -308,7 +308,9 @@ TEST(q2_s_pack_defaults_keep_the_window_s_move_keys) {
   CHECK(con.binds().get(ge::console::BindMode::game, "mouse2") == "+jump");
   CHECK(con.binds().get(ge::console::BindMode::game, "up") == "+forward");
   CHECK(con.binds().get(ge::console::BindMode::game, "7") ==
-        "weapon 7");     // the window's number key
+        "weapon 7");  // the window's number key
+  // F12 takes a screenshot in every game, over the pack's unbindall.
+  CHECK(con.binds().get(ge::console::BindMode::game, "f12") == "screenshot");
   CHECK(!c.lookspring);  // the window's own default kept over the pack's lookspring 1
   // Its mouse speed is a classic config's number: 3 times 0.022 degrees a count.
   CHECK(std::fabs(ge::shooter::yaw_per_count(c) - 0.066) < 1e-9);

@@ -206,7 +206,7 @@ template <class Records>
 void write_game_state(BitWriter& w, const GameState<Records>& game) {
   w.write_byte(kSvcGameState);
   w.write_long(game.command_sequence);
-  for (int i = 0; i < kConfigStrings; i++) {
+  for (int i = 0; i < int(game.strings.size()); i++) {
     if (game.strings[size_t(i)].empty()) continue;
     w.write_byte(kSvcConfigString);
     w.write_short(i);

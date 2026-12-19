@@ -6,6 +6,7 @@
 #include "bot/squad/team.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -136,6 +137,8 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
   t.map_error.clear();
   t.nav.reset();
   t.loaded.reset();
+  t.round = sb::PartyRound();  // the new map's steps
+  t.round_at = -1;
   t.plan_said = false;
   for (auto& s : t.seats) s->set_up = false;
   Mount& m = *mount_of(t);
@@ -217,6 +220,15 @@ void set_up(BotTeam& t, BotSeat& s) {
                      s.name, t.game->arsenal());
   s.fighter->bot.yaw = c.yaw();
   if (t.game->fighter_setup != nullptr) t.game->fighter_setup(*s.fighter);
+  if (!t.cfg.coop.empty()) {  // a companion waits in the water for a parked lift
+    s.fighter->bot.pilot.pilot.set.swim_waits = true;
+    if (t.nav->nav.swim.leading > 0) s.fighter->swim = &t.nav->nav.swim;
+  }
+  s.work.reset();
+  if (t.cfg.coop == "helper") {
+    s.work = std::make_unique<sb::PartyWork>();
+    sb::party_work_init(*s.work, *s.fighter, t.nav->nav, s.mirror->s, t.loaded->spec);
+  }
   s.set_up = true;
   s.reset = false;
   s.said_ready = false;
@@ -339,13 +351,35 @@ int coop_leader(const BotTeam& t, const SquadClient& c) {
   return -1;
 }
 
+// The helpers' round for this tick, once for the squad (party.hpp): the people are every player
+// who is none of its seats, the helpers its seats with a way through.
+void helper_round(BotTeam& t, const BotSeat& s) {
+  if (t.round_at == t.now_us) return;
+  t.round_at = t.now_us;
+  std::array<bool, sh::kMaxClients> bot{};
+  std::array<sb::WayThrough*, sh::kMaxClients> helpers{};
+  for (const auto& o : t.seats) {
+    const int slot = o->c ? o->c->slot() : -1;
+    if (slot < 0 || slot >= sh::kMaxClients) continue;
+    bot[static_cast<size_t>(slot)] = true;
+    if (o->set_up && o->work) helpers[static_cast<size_t>(slot)] = &o->work->way;
+  }
+  sb::party_round(t.round, &t.nav->nav, s.mirror->s, bot, helpers);
+}
+
 sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
   SquadClient& c = *s.c;
   if (!thinking(s)) return {};
   bt::Fighter& f = *s.fighter;
   s.mirror->update();
+  const int me = c.slot() + 1;  // its entity
   if (t.cfg.coop.empty()) {
     f.bot.senses.friends = friends_of(c);
+  } else if (s.work) {           // a helper: the party's split, then its plan
+    f.bot.senses.friends = ~0u;  // in a campaign every player is a friend
+    helper_round(t, s);
+    sb::party_work_plan(*s.work, f, t.nav->nav, s.mirror->s, me, s.mirror->s.sv.time,
+                        t.round.people);
   } else if (f.escort.leader < 0) {  // a companion once its leader is on the map
     const int leader = coop_leader(t, c);
     if (leader >= 0) bt::escort_init(f, s.mirror->s, c.slot(), leader);
@@ -370,6 +404,13 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
   f.bot.rewound = c.rewound();
   f.hurt_from = s.mirror->hurt_from;  // the hits its client was told of
   sh::MoveCmd cmd = bt::fighter_command(f, s.mirror->s, c.slot(), bt::kPilotMsec);
+  if (s.work) {  // the way bot's command after the fighter's; stuck with no way out, a new start
+    sb::party_work_command(*s.work, f, t.nav->nav, s.mirror->s, me, s.mirror->s.sv.time,
+                           t.round.people, cmd);
+    if (sb::party_stranded(s.work->strand, f, t.nav->nav, s.mirror->s, me, s.mirror->s.sv.time,
+                           t.round.people))
+      c.command("kill");
+  }
   if (s.impulse != 0) {  // one asked for at the console goes before the fighter's own
     cmd.impulse = static_cast<uint8_t>(s.impulse);
     s.impulse = 0;

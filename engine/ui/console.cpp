@@ -19,6 +19,7 @@
 #include "ui/background.hpp"
 #include "ui/charset_font.hpp"
 #include "ui/font.hpp"
+#include "ui/marked_text.hpp"
 
 namespace ge::ui {
 namespace {
@@ -45,70 +46,10 @@ std::string fitted(const Font& f, float size, const std::string& text, float wid
   return text.substr(0, f.fit(text, size, std::max(0.0f, width - dots))) + "...";
 }
 
-// INLINE COLOUR CODES: `^` and a digit in a line's text set the colour of what follows it (0 black,
-// 1 red, 2 green, 3 yellow, 4 blue, 5 cyan, 6 magenta, 7 white, 8 orange, 9 grey); the code itself
-// is not drawn and takes no width, so wrapping, selection and clicks measure only the letters
-// shown.
-bool colour_code_at(std::string_view text, size_t i) {
-  return i + 1 < text.size() && text[i] == '^' && text[i + 1] >= '0' && text[i + 1] <= '9';
-}
-
-Color code_colour(char digit, Color base) {
-  static constexpr std::array<uint32_t, 10> kCodes{0x000000, 0xff0000, 0x00ff00, 0xffff00,
-                                                   0x0000ff, 0x00ffff, 0xff00ff, 0xffffff,
-                                                   0xff8000, 0x808080};
-  return hex(kCodes[static_cast<size_t>(digit - '0')], base.a);
-}
-
-// The width of `text` as shown: its letters, never its codes.
-float shown_advance(const Font& f, float size, std::string_view text) {
-  float w = 0;
-  size_t from = 0;
-  for (size_t i = 0; i < text.size(); ++i) {
-    if (!colour_code_at(text, i)) continue;
-    w += f.advance(text.substr(from, i - from), size);
-    from = i + 2;
-    ++i;
-  }
-  return w + f.advance(text.substr(std::min(from, text.size())), size);
-}
-
-// The bytes of `text` whose shown letters fit `width` px (a code costs nothing, so one the width
-// ends on is taken whole and never split from its digit).
-size_t shown_fit(const Font& f, float size, std::string_view text, float width) {
-  float used = 0;
-  size_t from = 0;
-  for (size_t i = 0; i <= text.size(); ++i) {
-    if (i < text.size() && !colour_code_at(text, i)) continue;
-    const std::string_view piece = text.substr(from, i - from);
-    const size_t n = f.fit(piece, size, std::max(0.0f, width - used));
-    if (n < piece.size()) return from + n;
-    used += f.advance(piece, size);
-    if (i == text.size()) break;
-    from = i + 2;
-    ++i;
-  }
-  return text.size();
-}
-
-// `text` drawn from `x` in colour runs; `before` is the line's text ahead of it (a wrapped row's
-// earlier rows), whose last code sets the colour it starts in. Returns the width drawn.
-float coloured_text(DrawList& list, const Font& font, float size, float x, float baseline,
-                    std::string_view text, Color base, std::string_view before = {}) {
-  const float x0 = x;
-  Color colour = base;
-  for (size_t i = 0; i < before.size(); ++i)
-    if (colour_code_at(before, i)) colour = code_colour(before[++i], base);
-  size_t from = 0;
-  for (size_t i = 0; i < text.size(); ++i) {
-    if (!colour_code_at(text, i)) continue;
-    if (i > from) x += list.text(font, size, x, baseline, text.substr(from, i - from), colour);
-    colour = code_colour(text[i + 1], base);
-    from = i + 2;
-    ++i;
-  }
-  if (from < text.size()) x += list.text(font, size, x, baseline, text.substr(from), colour);
-  return x - x0;
+// The colour codes a line carries (console/markup.hpp), as con_colorcodes reads them; drawn and
+// measured through ui/marked_text.hpp, so wrapping, selection and clicks count only the letters.
+con::CodeRules rules_of(const con::ConsoleView& view) {
+  return con::code_rules(view.console().markup().color_codes);
 }
 
 // The cursor at `x` on the row from `top` (`row` tall, the text's baseline at `base`): the font's
@@ -126,15 +67,15 @@ void draw_cursor(DrawList& list, const Font& font, int glyph, float size, float 
 // fits (the space dropped), or where the width ends when a word is longer than the row. One row
 // when it fits or there is no width to wrap to.
 std::vector<std::pair<size_t, size_t>> wrapped(const Font& f, float size, std::string_view text,
-                                               float width) {
+                                               float width, const con::CodeRules& rules) {
   std::vector<std::pair<size_t, size_t>> rows;
-  if (width <= 0 || shown_advance(f, size, text) <= width + 0.5f) {
+  if (width <= 0 || marked_advance(f, size, text, rules) <= width + 0.5f) {
     rows.emplace_back(0, text.size());
     return rows;
   }
   size_t from = 0;
   while (from < text.size()) {
-    size_t n = shown_fit(f, size, text.substr(from), width);
+    size_t n = marked_fit(f, size, text.substr(from), width, rules);
     if (from + n >= text.size()) {
       rows.emplace_back(from, text.size());
       break;
@@ -166,6 +107,7 @@ struct Row {
 // lands on the letter drawn there.
 struct Page {
   const Font* font = nullptr;
+  con::CodeRules rules;
   float text = 0, margin = 0, row = 0, ascent = 0, top = 0, bottom = 0;
   std::vector<Row> rows;
 };
@@ -174,6 +116,7 @@ Page page_of(const con::ConsoleView& view, const ConsoleStyle& style, float w, f
   Page p;
   const Font* named = style.font ? nullptr : charset_font(view.font());
   p.font = style.font ? style.font : named ? named : &ui_font(Weight::medium);
+  p.rules = rules_of(view);
   const float s = h / 720.0f * static_cast<float>(view.text_scale());  // con_scale
   p.text = style.text_px * s;
   p.margin = style.margin_px * s;
@@ -188,7 +131,8 @@ Page page_of(const con::ConsoleView& view, const ConsoleStyle& style, float w, f
   // that do not fit fall off the top.
   for (const con::ViewLine* l : view.page(rows)) {
     const float stamp_w = l->stamp.empty() ? 0.0f : p.font->advance(l->stamp, p.text);
-    for (const auto& [from, to] : wrapped(*p.font, p.text, l->text, w - 2 * p.margin - stamp_w))
+    for (const auto& [from, to] :
+         wrapped(*p.font, p.text, l->text, w - 2 * p.margin - stamp_w, p.rules))
       p.rows.push_back({l, from, to});
   }
   if (p.rows.size() > static_cast<size_t>(rows)) p.rows.erase(p.rows.begin(), p.rows.end() - rows);
@@ -215,7 +159,7 @@ std::optional<con::TextSpot> console_spot(const con::ConsoleView& view, const Co
   const float stamp_w = l.stamp.empty() ? 0.0f : p.font->advance(l.stamp, p.text);
   const std::string_view piece = std::string_view(l.text).substr(r.from, r.to - r.from);
   const size_t col =
-      shown_fit(*p.font, p.text, piece, std::max(0.0f, x - p.margin - stamp_w + half));
+      marked_fit(*p.font, p.text, piece, std::max(0.0f, x - p.margin - stamp_w + half), p.rules);
   return con::TextSpot{l.n, r.from + std::min(col, piece.size())};
 }
 
@@ -250,13 +194,15 @@ void draw_console_centre(DrawList& list, const con::ConsoleView& view, const Con
   const float row = style.row_px * s * std::max(1.0f, (m.ascent + m.descent) / size);
   float y = std::round(h * top_share);
   const Color ink = style.kinds[static_cast<size_t>(con::LineKind::output)];
+  const con::CodeRules rules = rules_of(view);
   for (size_t from = 0; from <= text.size();) {
     size_t end = text.find('\n', from);
     if (end == std::string_view::npos) end = text.size();
     const std::string_view line = text.substr(from, end - from);
     // Whole pixels, so a pixel charset's cells land on the target's grid and stay sharp.
-    const float x = std::round((w - shown_advance(font, size, line)) * 0.5f);
-    coloured_text(list, font, size, x, std::round(y + (row + m.ascent) * 0.5f - 1 * s), line, ink);
+    const float x = std::round((w - marked_advance(font, size, line, rules)) * 0.5f);
+    draw_marked(list, font, size, x, std::round(y + (row + m.ascent) * 0.5f - 1 * s), line, ink,
+                rules);
     y += row;
     from = end + 1;
   }
@@ -284,15 +230,16 @@ void draw_console(DrawList& list, const con::ConsoleView& view, const ConsoleSty
   if (cover <= 0) {
     // Closed: the notify lines, each on its band.
     float y = margin;
+    const con::CodeRules rules = rules_of(view);
     for (const con::ViewLine* l : view.notify()) {
       // A line too long for the screen wraps onto the rows under it, each on its band.
-      for (const auto& [from, to] : wrapped(font, text, l->text, w - 2 * margin - 8 * s)) {
+      for (const auto& [from, to] : wrapped(font, text, l->text, w - 2 * margin - 8 * s, rules)) {
         const std::string piece = l->text.substr(from, to - from);
-        const float tw = shown_advance(font, text, piece);
+        const float tw = marked_advance(font, text, piece, rules);
         list.rect({margin - 4 * s, y, tw + 8 * s, row}, style.notify_band, 3 * s);
-        coloured_text(list, font, text, margin, y + (row + ascent) * 0.5f - 1 * s, piece,
-                      style.kinds[static_cast<size_t>(l->kind)],
-                      std::string_view(l->text).substr(0, from));
+        draw_marked(list, font, text, margin, y + (row + ascent) * 0.5f - 1 * s, piece,
+                    style.kinds[static_cast<size_t>(l->kind)], rules,
+                    con::tint_after(std::string_view(l->text).substr(0, from), rules));
         y += row;
       }
     }
@@ -390,14 +337,15 @@ void draw_console(DrawList& list, const con::ConsoleView& view, const ConsoleSty
       // The selection behind its letters; a row it runs past ends a letter's width beyond.
       const size_t a = l->n == sel_a.line ? std::clamp(sel_a.column, r.from, r.to) : r.from;
       const size_t b = l->n == sel_b.line ? std::clamp(sel_b.column, r.from, r.to) : r.to;
-      const float x0 = margin + sx + shown_advance(font, text, piece.substr(0, a - r.from));
-      float x1 = margin + sx + shown_advance(font, text, piece.substr(0, b - r.from));
+      const float x0 =
+          margin + sx + marked_advance(font, text, piece.substr(0, a - r.from), page.rules);
+      float x1 = margin + sx + marked_advance(font, text, piece.substr(0, b - r.from), page.rules);
       if (l->n != sel_b.line || sel_b.column > r.to) x1 += 0.5f * font.advance("M", text);
       if (x1 > x0) list.rect({x0, y, x1 - x0, row}, style.selection);
     }
-    coloured_text(list, font, text, margin + sx, y + ascent, piece,
-                  style.kinds[static_cast<size_t>(l->kind)],
-                  std::string_view(l->text).substr(0, r.from));
+    draw_marked(list, font, text, margin + sx, y + ascent, piece,
+                style.kinds[static_cast<size_t>(l->kind)], page.rules,
+                con::tint_after(std::string_view(l->text).substr(0, r.from), page.rules));
     y += row;
   }
 

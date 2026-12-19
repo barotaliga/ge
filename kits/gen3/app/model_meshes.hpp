@@ -122,12 +122,15 @@ class MeshList {
 // THE VIEWER'S OWN BODY CUT (v_body), in the world's map units: a triangle with a corner over
 // `neck_z` is left out (the shoulders round the eye), and so is one whose middle is more than
 // `ahead` in front of `at` along `forward` (the figure's facing, flat) and over `over_z` (the arms
-// held out to the gun, whose hands the held weapon draws).
+// held out to the gun, whose hands the held weapon draws), or more than `side` to either side of
+// it and over `over_z` (the arms at the torso's sides, which flicker at the view's edges as they
+// move); `side` 0: nothing is cut at the sides.
 struct OwnCut {
   bool on = false;
   float neck_z = 0;
   float at[2] = {0, 0}, forward[2] = {1, 0};
   float ahead = 0, over_z = 0;
+  float side = 0;
 };
 
 struct ModelOnFrame {

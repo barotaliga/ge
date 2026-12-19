@@ -8,6 +8,7 @@
 // ge:keywords test classicenhance models drop-glowing fullbright replace effect torch
 // ge:skill classicenhance testing
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <set>
 #include <string>
@@ -121,11 +122,13 @@ TEST(largest_piece_keeps_the_body_and_drops_what_it_holds) {
   CHECK(ge::classic::largest_piece(one).indices == one.indices);
 }
 
-TEST(without_reach_drops_what_stands_ahead_and_up_on_the_standing_frame) {
-  // The fixture body with one more triangle 40 units ahead and 10 up on every frame: it goes, the
-  // body stays; lowered under `above`, it stays.
+TEST(without_arms_drops_what_reaches_ahead_or_swings_out_to_a_side) {
+  // The fixture body with one more triangle placed by `at` on each frame: it goes when it stands
+  // ahead and up on the standing frame, or out to a side and up on a frame the figure moves in;
+  // lowered under the heights, it stays.
   const mo::Model one = mo::sample_model();
-  const auto with_extra = [&](float up) {
+  using At = std::array<float, 3> (*)(const mo::Frame&);
+  const auto with_extra = [&](At at) {
     mo::Model m = one;
     const uint32_t n = one.vertex_count();
     for (uint32_t k = 0; k < 3; k++) {
@@ -133,21 +136,34 @@ TEST(without_reach_drops_what_stands_ahead_and_up_on_the_standing_frame) {
       m.st.insert(m.st.end(), {one.st[size_t(v) * 2], one.st[size_t(v) * 2 + 1]});
       m.source_vertex.push_back(one.source_vertex[v]);
       m.indices.push_back(n + k);
-      for (size_t f = 0; f < m.frames.size(); f++)
-        m.frames[f].positions.insert(m.frames[f].positions.end(), {40.0f, 0.0f, up});
+      for (mo::Frame& f : m.frames) {
+        const std::array<float, 3> p = at(f);
+        f.positions.insert(f.positions.end(), p.begin(), p.end());
+      }
     }
     return m;
   };
-  float most_x = -1e9f, most_z = -1e9f;
-  for (size_t i = 0; i < one.frames[0].positions.size(); i += 3) {
-    most_x = std::max(most_x, one.frames[0].positions[i]);
-    most_z = std::max(most_z, one.frames[0].positions[i + 2]);
-  }
-  const float ahead = std::max(most_x, 0.0f) + 1, above = 5;
-  CHECK(ge::classic::without_reach(with_extra(10), ahead, above).indices == one.indices);
-  CHECK(ge::classic::without_reach(with_extra(1), ahead, above).indices.size() ==
-        one.indices.size() + 3);
-  (void)most_z;
+  float most = 0;
+  for (const mo::Frame& f : one.frames)
+    for (const float p : f.positions) most = std::max(most, p < 0 ? -p : p);
+  ge::classic::ArmsCut cut;
+  cut.ahead = cut.side = most + 1;
+  cut.above = cut.side_above = 5;
+  const size_t whole = one.indices.size() + 3;
+  CHECK(ge::classic::without_arms(
+            with_extra([](const mo::Frame&) { return std::array<float, 3>{1000, 0, 10}; }), cut)
+            .indices == one.indices);
+  CHECK(ge::classic::without_arms(
+            with_extra([](const mo::Frame&) { return std::array<float, 3>{1000, 0, 1}; }), cut)
+            .indices.size() == whole);
+  // Out to the left on the last frame only: it goes when that frame is one he runs in, and stays
+  // when it is not (the fixture's "grow2").
+  mo::Model runs = with_extra([](const mo::Frame& f) {
+    return std::array<float, 3>{0, f.name == "grow2" ? 1000.0f : 0.0f, 10};
+  });
+  CHECK(ge::classic::without_arms(runs, cut).indices.size() == whole);
+  runs.frames.back().name = "run2";
+  CHECK(ge::classic::without_arms(runs, cut).indices == one.indices);
 }
 
 TEST(replacements_name_each_file_once) {

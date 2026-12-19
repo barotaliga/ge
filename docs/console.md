@@ -300,9 +300,18 @@ the same folder (`<game>` the game's scope: `config.baseq3.cfg`):
 While the loaded game has its own config, the game's own saves write the changes there and leave
 the series' config as it was, so the other games never see them; loading another game in the same
 window puts the settings and keys back to the defaults and reads the series' config again first.
-`cfg_reset_game` deletes the game's own config and reads the series' config again (with a name,
-deletes that named config). `cfg_reset` deletes the series' config and the game's own file, and the
-game's own config stands again over the defaults; `cfg_reset all` deletes it too.
+`cfg_reset_game` puts the game's settings and keys back to the defaults, deletes its own config and
+saves at once, but keeps the games set up (the games added on SELECT GAME, their folders, the game
+played: `fs_basegame`, `fs_basedir_<id>`, `fs_artifacts_basedir`, `fs_game`), so a restart comes back
+to the same game; with a name it deletes that named config alone. `cfg_reset` is everything: every
+config (the series', each game's own file and own config) and the games set up, so the next start is
+a first run.
+
+**The config opened.** `cfg_open [name]` opens the player's config (the one the settings are saved
+to; with a name, `<name>.cfg` beside it) in the program the system opens a .cfg with, and
+`cfg_open_dir [name]` shows it selected in its folder, so it is one command to read it or paste it
+to whoever helps (`engine/platform/reveal.hpp`: `add_config_open_commands`, the game naming the
+files to try in order).
 
 **A save holds only the changes.** `cfg_save` and every program's save write the binds the player
 changed or unbound, the aliases they made or changed, and the settings whose value is not the
@@ -423,7 +432,7 @@ start and again when another game is loaded.
 | `macro <name> <level> "<name> <value>; ..." ...` | Declares a MACRO SETTING (a meta-cvar in the code): each level of `<name>` sets the cvars in its quotes, unless a cfg, the console or the command line set them first or later (explicit beats implied); a level that leaves one out puts it back to what it was under the meta. A level may include another meta's level by naming it (`comp 1`); a loop of includes is refused, named. `macro <name>` alone shows it. Code declares one with `Cvars::add_meta` (docs/servers.md § Meta-cvars). |
 | `setu <name> <value>` / `sets <name> <value>` | Sets a cvar (every word after the name its value), created when nothing reads it, and makes it part of the user info (`setu`) or the server info (`sets`), the other mark taken away. |
 | `resetall` | Every cvar back to its default, but the read-only ones and `game`. |
-| `cfg_reset [all]` | Every setting back to its default (as `resetall`), every key bind back to the game's defaults, and `config.cfg` deleted, so the defaults rule (new ones too); `all` also deletes the config layers (each game's own config). Aliases stay; `cfg_save` afterwards writes a config again. |
+| `cfg_reset [all]` | Every setting back to its default (as `resetall`), every key bind back to the game's defaults, and `config.cfg` deleted, so the defaults rule (new ones too); `all` also deletes the config layers (each game's own config). Aliases stay; `cfg_save` afterwards writes a config again. Shooter's Edge always resets everything, its games set up too (`cfg_reset_game` keeps them). |
 | `userinfo` | "User info settings:" and each user-info cvar with a value, its name padded to 20. |
 | `setinfo [<key> <value>]` | Shows or sets a key of this player's user info. |
 | `serverinfo [<key> <value>]` | Shows or sets a key of the server's info. |
@@ -799,6 +808,49 @@ game to read no keys that frame. Fall Line's window does exactly this: the tilde
 console over the run, the skier coasts on with no hands while it is down, Escape closes it
 (rather than quitting), and the 2D pass draws it after post. The `world` lab's `console` still
 (`--console=1`, the default) photographs it over the game's own frame.
+
+### Text markup: glyph escapes and colour codes (M21k)
+
+Two passes, at two times (`engine/console/markup.hpp`):
+
+- **Glyph escapes** turn typed text into glyph cells once, when a command takes the text in:
+  `echo` (every escape) and the chat commands (the dollar escapes only: a caret in chat is sent
+  as a caret), while `con_escapes` is 1. What comes out is plain text, kept, sent and logged as
+  it is. A cell is a byte of the classic 16 by 16 glyph sheet; in the engine's text the cell c is
+  the code point c, which a sheet font draws (`cells_text` and `text_cells` cross to raw bytes).
+
+  | Typed | Gives |
+  | --- | --- |
+  | `^c` | c in the sheet's second set (its cell plus 128); `^` before a space or at the end stays, `^^` is the second set's caret |
+  | `$xHH` | the cell the two hex digits spell (either case; `x` lower case); `$x00` a space |
+  | `$:` `$\` | a line break (10), the arrow mark (13) |
+  | `$[` `$]` | the gold brackets (16, 17) |
+  | `$0` .. `$9` | the gold digits (cells 18 to 27) |
+  | `$,` `$<` `$-` `$>` | a small dot (28) and the first set's bar (29 to 31) |
+  | `$$` `$^` | a dollar sign, a caret |
+  | `$(` `$=` `$)` `$a` | the second set's bar: left end, middle, right end (128 to 130), knob (131) |
+  | `$W` `$G` `$R` `$Y` `$B` | the round lamps: white (132), green, red, yellow, blue (134 to 137) |
+  | `$b` `$c` `$d` `$.` | the solid block (139), the small arrow (141, twice), the second set's dot (156) |
+
+  The pass reads left to right once and never reads what it wrote (`$^h` is a caret and an `h`;
+  `$$x41` is `$x41`). A dollar sign before anything else, a bad digit, or one at the end stays as
+  typed. A command line's own `$name` expansion runs first and only outside double quotes, and it
+  keeps a `$word` that names nothing; so write escapes inside quotes: `echo "$1$2$3 frags"`.
+- **Colour codes** stay in the text and are read each time it is printed or drawn: `&cRGB` (one
+  hex digit a channel, drawn as 17 times the digit) colours what follows, `&r` gives the text its
+  own colour back, and the engine's ten `^0` .. `^9` colours read alongside. The codes take no
+  room: wrapping, centring, selection and clicks count only the letters. A colour lasts to the
+  next code or the end of the print, across its line breaks, and tints every glyph, the second
+  set's too. A code that is not whole is shown as typed. The console's lines, notify lines and
+  centre prints (`ui/marked_text.hpp`) and the HUD's draw strings read them.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `con_escapes` | 0 | 1: echo and chat read the glyph escapes (a game whose players write them turns it on) |
+| `con_colorcodes` | 1 | the `&` codes: 0 shown as typed, 1 coloured, 2 removed but drawn in the text's own colour |
+
+A game reads the escapes wherever else its players write such text (a name, a HUD element's
+words) by calling `glyph_escapes` itself.
 
 ## Recipes
 

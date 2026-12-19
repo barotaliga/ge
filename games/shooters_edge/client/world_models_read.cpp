@@ -59,12 +59,14 @@ using namespace detail::world_models;
 
 namespace {
 
-// v_body: what of Quake's player reaches forward to his gun on his standing frame, units in front
-// of his origin and over it (classic/enhance/models.hpp's without_reach).
-constexpr float kReachUnits = 3, kReachOver = 2;
+// v_body: where Quake's player has his arms (classic/enhance/models.hpp's ArmsCut): reaching to
+// his gun more than 3 units ahead of his origin and 2 over it on his standing frame, and swinging
+// more than 7 to a side over 2 as he stands and runs (his torso is 12 across).
+constexpr ge::classic::ArmsCut kArms{3, 2, 7, 2};
 // The same for a Quake II figure (players/<folder>/tris.md2), whose arms hold the carried weapon
-// out before the chest: the triangles ahead of the chest's front and over the belt go.
-constexpr float kFigureReachUnits = 7, kFigureReachOver = 4;
+// out before the chest (ahead of its front, over the belt) and hang at its sides past 8 units
+// (its torso is 15 across), down to the belt's height as he crouches.
+constexpr ge::classic::ArmsCut kFigureArms{7, 4, 8, 0};
 constexpr uint32_t kSpin = 8;  // a model file's flag: the item turns
 
 // How many times the pack's skin `skin` the enhanced copy `big` is across and down; 0 when it is
@@ -255,8 +257,7 @@ void read_figures(const SearchPath& files, std::span<const uint8_t> palette, Mod
     k.figure = painted;  // a Quake figure wears its own skins in the player's colours
     add_figure_kind(opened.morph, palette, k, m.morphs, nullptr, !painted);
     if (painted) {  // your own body in your eyes (v_body): no arms held out to the gun
-      const mo::Model unarmed =
-          ge::classic::without_reach(opened.morph, kFigureReachUnits, kFigureReachOver);
+      const mo::Model unarmed = ge::classic::without_arms(opened.morph, kFigureArms);
       if (unarmed.indices.size() < opened.morph.indices.size()) {
         ModelKind u;
         add_figure_kind(unarmed, palette, u, m.morphs);
@@ -615,12 +616,12 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
         }
       }
       if (k.player || k.figure) {  // your own body in your eyes (v_body): without what it holds
-        // Quake's player: no gun, and no arms held out to it (the held weapon's hands are there);
-        // Quake II's figure: no arms held out (its weapon is a model of its own).
-        const mo::Model unarmed =
-            k.player ? ge::classic::without_reach(ge::classic::largest_piece(model), kReachUnits,
-                                                  kReachOver)
-                     : ge::classic::without_reach(model, kFigureReachUnits, kFigureReachOver);
+        // no arms (held out, the held weapon's hands are there; at the sides, they flicker at the
+        // view's edges as he runs). Quake's player also drops his gun and the hands his arms
+        // leave behind, pieces of their own; Quake II's weapon is a model of its own.
+        const mo::Model unarmed = k.player ? ge::classic::largest_piece(ge::classic::without_arms(
+                                                 ge::classic::largest_piece(model), kArms))
+                                           : ge::classic::without_arms(model, kFigureArms);
         if (unarmed.indices.size() < model.indices.size()) {
           k.unarmed = uint32_t(morphs.size());
           for (size_t s = 0; s < std::max<size_t>(1, unarmed.skins.size()); s++)

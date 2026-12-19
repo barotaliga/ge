@@ -8,7 +8,7 @@
 //   with 32-bit indices and float bounds), `v38` (texture names in the texinfo, RGB lightmaps,
 //   clusters and areas), `v46` (shaders, vertices with their own texture and lightmap coordinates,
 //   curved patches, lightmap pages, uncompressed cluster rows, vertex colours, fog volumes, a
-//   grid of light for what moves).
+//   grid of light for what moves; version 47 maps are this family too, `version` telling them).
 // - **Coordinates** are the file's: map units, z up. `to_engine` turns a point into the engine's
 //   frame (x right, y up, z up the page seen from above) in metres at `kUnitM` a unit.
 // - **Texture coordinates** (`Vertex::st`) are texels where the family stores them so (29, BSP2,
@@ -308,7 +308,7 @@ struct AreaPortal {
 
 struct Map {
   Family family = Family::v29;
-  int32_t version = 0;
+  int32_t version = 0;  // the header's: 29, 38, 46 or 47 (BSP2 reads as 29)
   bool st_texels = true;
 
   std::vector<Vertex> vertices;

@@ -31,8 +31,11 @@
 
 namespace ge::gen3 {
 
-// Whether `bytes` opens as one: a first block of a sane length whose message leads to a game
-// state (the rest may still be on its way).
+// The longest block any game on the wire records (a later game's messages run to 32768 bytes).
+inline constexpr size_t kLongestBlock = 32768;
+
+// Whether `bytes` opens as one: a first block of at most kLongestBlock bytes whose message leads
+// to a game state (the rest may still be on its way).
 bool is_demo(std::span<const uint8_t> bytes);
 
 // A recording being read: `file` is the caller's and outlives the reader.

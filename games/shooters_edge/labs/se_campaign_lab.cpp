@@ -275,6 +275,7 @@ void autoaim(gl::Lab& lab, const Inputs& in) {
     lab.fail("se-campaign: the map did not load: " + error, "next: run the single-player test");
     return;
   }
+  sv::server_command(*s, "sv_aim 0.93");  // the classic cone (off by default)
   const pg::LayoutFields f = pg::kSinglePlayerLayout.f;
   pg::Vm& vm = s->q.vm;
   auto box = [&](sh::Vec3f at, float takedamage) {

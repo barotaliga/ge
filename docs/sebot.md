@@ -131,6 +131,16 @@ the monsters that come for him, presses the buttons he needs, leaves the exit to
 player is its friend. A map change sets it up afresh and it finds him again. It says no `ready`:
 a campaign has no lobby.
 
+`--coop=helper` makes each bot one of a party that works the level instead
+(`kits/shooterbots/party.hpp`): it plays the level's way through (keys, buttons, monsters) near the
+people, with the heals left to them, out of their way and never into an exit; the squad's helpers
+split the map between them, and one stuck where nothing leads out asks for a new start (`kill`).
+
+In the window, `addbot` during Quake's single-player campaign starts such a companion: the game
+turns cooperative, its coop door opens on a free port on this computer, and a `sebot --coop=escort`
+child joins there (`addbot helper` starts a helper). When the last companion leaves (`removebot`), the game is single player again;
+it cannot be saved while one is with you.
+
 ## Settings: `bot.cfg`
 
 `sebot` reads `bot.cfg` (`--config=<file>`, else `bot.cfg` in the working folder, else in

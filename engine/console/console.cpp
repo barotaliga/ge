@@ -261,7 +261,13 @@ void Console::note_created(std::string_view name, const Origin& where) {
 // ---- the buffer ----
 
 std::string Console::without_gone_settings(std::string_view text, const Origin& where) {
-  if (!text.starts_with(kOldSavedHeader)) return std::string(text);
+  const bool older = text.starts_with(kOldSavedHeader);
+  if (!older && !text.starts_with(kSavedHeader)) return std::string(text);
+  // A name that is nothing here: no setting, no game's spelling of one, no command or alias.
+  const auto gone_name = [this](const std::string& name) {
+    return valid_name(name) && cvars_.find(name) == nullptr && cvars_.synonym(name) == nullptr &&
+           !known_name(lower(name));
+  };
   std::string out, gone;
   int dropped = 0;
   for (size_t at = 0; at < text.size();) {
@@ -270,21 +276,31 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
     const std::string_view line = text.substr(at, end - at);
     at = end + 1;
     std::vector<std::string> w = tokenize(line);
+    const bool seta = w.size() >= 2 && lower(w[0]) == "seta";
+    const std::string name = seta ? w[1] : w.empty() ? std::string() : w[0];
     std::string scope, base;
-    if (w.size() >= 2 && lower(w[0]) == "seta" && cvars_.find(w[1]) == nullptr &&
-        cvars_.synonym(w[1]) == nullptr && !cvars_.split_scoped(w[1], scope, base)) {
-      gone.append(gone.empty() ? "" : ", ").append(lower(w[1]));
+    const bool scoped = cvars_.split_scoped(name, scope, base);
+    // Left out: a game's own value of a setting no game has (`seta q1:r_old 1`), in either file;
+    // a setting written by its name alone that no game has (the newer file); and in the older
+    // file, which wrote every setting with `seta`, any `seta` of a name no game has. The newer
+    // file's other `seta` lines are the player's own variables, made again as they are read.
+    const bool left_out = scoped ? (seta || w.size() >= 2) && gone_name(base)
+                          : seta ? older && gone_name(name)
+                                 : !older && w.size() >= 2 && gone_name(name);
+    if (left_out) {
+      gone.append(gone.empty() ? "" : ", ").append(lower(name));
       ++dropped;
       out += "\n";  // the line kept as an empty one, so later lines keep their numbers
       continue;
     }
     out.append(line).append("\n");
   }
+  // Said once, in the scrollback alone: nothing for the player to do, the next save drops them.
   if (dropped > 0)
-    print(where.file + ": " + std::to_string(dropped) +
-          (dropped == 1 ? " setting the game no longer has was"
-                        : " settings the game no longer has were") +
-          " left out: " + gone + ".");
+    print_quiet(where.file + ": " + std::to_string(dropped) +
+                (dropped == 1 ? " setting the game no longer has was"
+                              : " settings the game no longer has were") +
+                " left out: " + gone + ".");
   return out;
 }
 

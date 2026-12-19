@@ -406,6 +406,7 @@ bool server_data(Demo& d, DemoMsg& m, std::string& error) {
   s.models.assign(1, "");
   s.sounds.assign(1, "");
   s.intermission = false;
+  s.eye_unset = true;  // until the player's first state or the intermission
   s.ended_at = s.finale_at = -1;
   s.paused = false;
   s.finale.clear();
@@ -676,6 +677,7 @@ bool read_client_messages(Demo& d, DemoMsg& m, std::string& error) {
         const float x = coord(m, w), y = coord(m, w), z = coord(m, w);
         const float a = angle(m, w), b = angle(m, w), c = angle(m, w);
         s.eye = {x, y, z};
+        s.eye_unset = false;
         s.angles = {a, b, c};
         s.intermission = true;
         if (s.ended_at < 0) s.ended_at = s.time;
