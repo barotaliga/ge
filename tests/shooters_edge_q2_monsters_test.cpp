@@ -357,6 +357,7 @@ TEST(a_parasites_drain_and_a_medics_cable_are_sent_as_lines) {
   CHECK(has(lines_sent(*m, 6), "te_medic_cable_attack"));
 }
 
+#if SE_BUILT_Q1  // Quake's monster
 // Classic remix's `cr_monsters q1` under Quake II's rules: Quake's monsters are rows of
 // the roster with the classic campaign's numbers, so a rifleman, a brute and a fiend spawn with
 // its health and hurt the player before them.
@@ -375,8 +376,10 @@ TEST(the_classic_monsters_run_by_q2_rules) {
   CHECK_MSG(h->p().health < 100 || !h->p().alive, std::to_string(h->p().health));
   CHECK(h->m(army).pose.span.last > 0 && h->m(ogre).pose.span.last > 0);  // their own runs
 }
+#endif
 
 // Quake's monsters keep Quake's mind under Quake II's rules (q1/defs/q1_monster_mind.hpp): one
+#if SE_BUILT_Q1  // Quake's monster
 // that faces away 600 units off hears none of the player's shots, where one of Quake II's goes to
 // them.
 TEST(a_classic_monster_hears_no_shot_under_q2_rules) {
@@ -388,7 +391,9 @@ TEST(a_classic_monster_hears_no_shot_under_q2_rules) {
     CHECK_MSG((h->m().enemy == -1 && !h->m().sound_target) == quake, kind);
   }
 }
+#endif
 
+#if SE_BUILT_Q1  // Quake's monster
 TEST(a_classic_monster_flinches_again_after_its_own_wait_under_q2_rules) {
   auto h = open_hall({monster("monster_ogre", "0 0 24", "0")});  // the brute: 1.5 s
   run(*h, 10);
@@ -403,7 +408,9 @@ TEST(a_classic_monster_flinches_again_after_its_own_wait_under_q2_rules) {
   CHECK(sv::map_damage(h->s(), e, 0, 5));
   CHECK_MSG(h->m().pain_at > first, std::to_string(h->m().pain_at));
 }
+#endif
 
+#if SE_BUILT_Q1  // Quake's monster
 TEST(a_classic_scrag_slides_square_to_him_when_near_under_q2_rules) {
   auto h = open_hall({monster("monster_wizard", "-300 0 40", "180")});  // 300 off, facing him
   run(*h, 10);
@@ -418,7 +425,9 @@ TEST(a_classic_scrag_slides_square_to_him_when_near_under_q2_rules) {
   CHECK(slid);
   CHECK_MSG(sideways > 16, std::to_string(sideways));  // off the line to him
 }
+#endif
 
+#if SE_BUILT_Q1  // Quake's monster
 TEST(the_classic_spawn_bursts_on_whoever_is_near_under_q2_rules) {
   auto h = open_hall({monster("monster_tarbaby", "-560 0 40", "180")});
   run(*h, 2);
@@ -431,6 +440,7 @@ TEST(the_classic_spawn_bursts_on_whoever_is_near_under_q2_rules) {
   CHECK(h->m(spawn).dead && h->e(spawn).gone);
   CHECK_MSG(h->p().health < before, std::to_string(h->p().health));  // caught by the burst
 }
+#endif
 
 TEST(a_monster_facing_the_shooter_ducks_his_bolts_and_rises_again) {
   auto h = open_hall({{{"classname", "monster_infantry"}, {"origin", "0 0 24"}, {"angle", "180"}}});

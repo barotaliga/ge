@@ -107,19 +107,27 @@ TEST(the_rules_own_settings_are_described_per_game) {
       if (e.name == name && e.layer == layer && !e.help.empty()) return true;
     return false;
   };
-  std::vector<ge::console::ManualEntry> quake, q2;
+  // Each game's only in a build that has it.
+#if SE_BUILT_Q1
+  std::vector<ge::console::ManualEntry> quake;
   shooters_edge::server::rules_manual("q1,qw", quake);
-  shooters_edge::server::rules_manual("q2", q2);
-  for (const char* name : {"deathmatch", "coop", "skill", "fraglimit"}) {
+  for (const char* name : {"deathmatch", "coop", "skill", "fraglimit"})
     CHECK_MSG(has(quake, name, "game:q1"), name);
-    CHECK_MSG(has(q2, name, "game:q2"), name);
-  }
-  CHECK(has(q2, "dmflags", "game:q2"));
   CHECK(!has(quake, "dmflags", "game:q1"));
+#endif
+#if SE_BUILT_Q2
+  std::vector<ge::console::ManualEntry> q2;
+  shooters_edge::server::rules_manual("q2", q2);
+  for (const char* name : {"deathmatch", "coop", "skill", "fraglimit"})
+    CHECK_MSG(has(q2, name, "game:q2"), name);
+  CHECK(has(q2, "dmflags", "game:q2"));
+#endif
+#if SE_BUILT_Q3
   // Quake III Arena's are its own: the game by its number, no deathmatch switch.
   std::vector<ge::console::ManualEntry> q3;
   shooters_edge::server::rules_manual("q3", q3);
   for (const char* name : {"g_gametype", "fraglimit", "capturelimit", "sv_fps"})
     CHECK_MSG(has(q3, name, "game:q3"), name);
   CHECK(!has(q3, "deathmatch", "game:q3"));
+#endif
 }

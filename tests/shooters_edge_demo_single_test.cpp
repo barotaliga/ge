@@ -19,6 +19,9 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge_demo_single_fixture.hpp"
 
+// It stages Quake's files: the test goes with Quake's module.
+// needs-module: shooters_edge/q1
+
 namespace cl = shooters_edge::client;
 
 namespace {
