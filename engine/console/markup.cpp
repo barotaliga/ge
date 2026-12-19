@@ -7,6 +7,7 @@
 #include "console/markup.hpp"
 
 #include <array>
+#include <bit>
 
 #include "console/cvar.hpp"
 
@@ -46,21 +47,21 @@ int hex_digit(char ch) {
 // The code point at `s[i]` and its length in bytes; a byte that starts no well-formed sequence is
 // its own code point, one byte long (so raw bytes pass through as they came).
 uint32_t code_point(std::string_view s, size_t i, size_t& len) {
-  const auto at = [&](size_t k) { return static_cast<uint8_t>(s[k]); };
-  const uint8_t lead = at(i);
+  // UTF-8 by its leading ones: none is one byte, two to four start a sequence of that many bytes,
+  // and each byte after holds six bits under exactly one leading one.
+  const auto byte = [&](size_t k) { return static_cast<uint8_t>(s[k]); };
+  const auto ones = [](uint8_t b) { return std::countl_one(b); };
+  const int run = ones(byte(i));
   len = 1;
-  if (lead < 0x80) return lead;
-  const size_t extra = (lead & 0xe0) == 0xc0   ? 1
-                       : (lead & 0xf0) == 0xe0 ? 2
-                       : (lead & 0xf8) == 0xf0 ? 3
-                                               : 0;
-  if (extra == 0 || i + extra >= s.size()) return lead;
-  uint32_t cp = lead & (0x3fu >> extra);
-  for (size_t k = 1; k <= extra; ++k) {
-    if ((at(i + k) & 0xc0) != 0x80) return lead;
-    cp = (cp << 6) | (at(i + k) & 0x3fu);
+  if (run < 2 || run > 4 || i + static_cast<size_t>(run) > s.size()) return byte(i);
+  constexpr int kTail = 6;
+  uint32_t cp = byte(i) & (0xffu >> (run + 1));
+  for (int k = 1; k < run; ++k) {
+    const uint8_t next = byte(i + static_cast<size_t>(k));
+    if (ones(next) != 1) return byte(i);
+    cp = (cp << kTail) | (next & ((1u << kTail) - 1));
   }
-  len = extra + 1;
+  len = static_cast<size_t>(run);
   return cp;
 }
 

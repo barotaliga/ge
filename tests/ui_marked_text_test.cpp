@@ -35,6 +35,7 @@ TEST(each_run_is_drawn_in_its_codes_colour_and_reset_gives_the_own_ink_back) {
   const ui::Cmd* b = run_of(dl, "b");
   const ui::Cmd* c = run_of(dl, "c");
   CHECK(a != nullptr && b != nullptr && c != nullptr);
+  if (a == nullptr || b == nullptr || c == nullptr) return;
   CHECK(a->text.color.r == own.r && c->text.color.r == own.r);
   CHECK(b->text.color.r == 1.0f && b->text.color.g == 0.0f && b->text.color.a == own.a);
   CHECK(b->text.x > a->text.x && c->text.x > b->text.x);

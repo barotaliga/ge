@@ -137,6 +137,7 @@ TEST(echo_reads_the_escapes_only_under_con_escapes) {
   c.execute("con_escapes 1");
   c.execute("echo \"$1^a\"");
   CHECK(printed.size() >= 2);
+  if (printed.size() < 2) return;
   CHECK(printed[printed.size() - 2] == "$1^a");
   CHECK(printed.back() == cells({19, 'a' + 128}));
 }
