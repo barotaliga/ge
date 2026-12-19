@@ -1,10 +1,12 @@
 // The kit's client recording (gen3/demo_file.hpp) over toy records (an entity of one number, a
 // player of one number): a recording built block by block opens as one, reads back message by
 // message to its end mark, gives its facts, plays up to a cut, and refuses a block of a length no
-// message has, saying where.
+// message has, saying where; a game's own wider limits (more config strings, more commands held,
+// longer blocks) read what the narrow ones refuse.
 //
 // ge:summary Test: the client recording over toy records: opening, reading, facts, cuts, damage
 // ge:keywords test demo dm_68 recording is_demo demo_next demo_facts cut end-mark records
+// ge:keywords wire-limits limits_of dm_49 dm_60
 // ge:skill gen3 replay testing
 #include <cstdint>
 #include <span>
@@ -60,8 +62,13 @@ struct Toy {
   }
 };
 
+// The same records on a wire with a later game's limits.
+struct WideToy : Toy {
+  static constexpr gn::WireLimits kLimits{2048, 256, 32768};
+};
+
 struct Message {
-  std::vector<uint8_t> buffer = std::vector<uint8_t>(gn::kMaxMessage);
+  std::vector<uint8_t> buffer = std::vector<uint8_t>(40000);
   gn::BitWriter w{buffer};
   Message() { w.write_long(0); }
   std::span<const uint8_t> done() {
@@ -142,4 +149,46 @@ TEST(a_block_no_message_could_be_is_refused_with_where) {
   std::string error;
   CHECK(!gn::demo_facts<Toy>(file, facts, error));
   CHECK(error.find("block 3 at byte") != std::string::npos);
+}
+
+TEST(a_game_s_own_limits_hold_more_strings_commands_and_longer_blocks) {
+  static_assert(gn::limits_of<Toy>().config_strings == gn::kConfigStrings);
+  static_assert(gn::kReliableCommandsOf<WideToy> == 256);
+  std::vector<uint8_t> file;
+  {
+    gn::GameState<WideToy> game;
+    CHECK(game.strings.size() == 2048);
+    game.strings[gn::kCsServerInfo] = "\\mapname\\castle";
+    game.strings[1500] = "past the first thousand";
+    Message m;
+    gn::write_game_state(m.w, game);
+    gn::demo_append(file, 1, m.done());
+  }
+  {
+    Message m;  // longer than the third generation's longest message
+    gn::write_server_command(m.w, 1, "print \"one\"");
+    std::string noise(1000, ' ');
+    uint32_t seed = 1;
+    for (int c = 2; c < 30; c++) {
+      for (char& ch : noise) ch = char('!' + (seed = seed * 1664525u + 1013904223u) % 90);
+      gn::write_server_command(m.w, c, noise);
+    }
+    gn::write_server_command(m.w, 100, "print \"hundred\"");
+    const std::span<const uint8_t> long_one = m.done();
+    CHECK(long_one.size() > gn::kMaxMessage);
+    gn::demo_append(file, 2, long_one);
+  }
+  gn::DemoReader<WideToy> wide;
+  wide.file = file;
+  std::string error;
+  CHECK_MSG(gn::demo_next(wide, error) == gn::DemoRead::message, error);
+  CHECK(wide.stream.game.strings[1500] == "past the first thousand");
+  CHECK_MSG(gn::demo_next(wide, error) == gn::DemoRead::message, error);
+  CHECK(wide.stream.command(1) == "print \"one\"");  // 99 back: still held among 256
+  CHECK(wide.stream.command(100) == "print \"hundred\"");
+  // The third generation's own limits refuse both: the string's index, and the long block.
+  gn::DemoReader<Toy> narrow;
+  narrow.file = file;
+  CHECK(gn::demo_next(narrow, error) == gn::DemoRead::error);
+  CHECK(error.find("index 1500") != std::string::npos);
 }

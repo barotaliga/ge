@@ -96,6 +96,10 @@ struct BotTeamConfig {
   std::vector<std::string> features;
   std::string basedir;  // the folder holding the game folders (the player's own packs)
   bool ready = true;    // say `ready` once set up on the map
+  // CO-OP (docs/sebot.md § Co-op): "" plays the match; "escort" makes each bot a companion of the
+  // first player who is not one of its squad (shooterbots/companion.hpp): at his shoulder, the
+  // monsters that come for him its foes, every player a friend, the exit left to him.
+  std::string coop;
   // THE BRAIN (docs/sebot.md § Brains and talk): `own` (each bot knows what its client sees and
   // what it hears) or `shared` (what any bot sees, every bot knows, as heard of it).
   bool shared_brain = false;
