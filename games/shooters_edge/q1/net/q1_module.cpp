@@ -28,7 +28,6 @@
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_login.hpp"
 #include "shooters_edge/q1/net/qw_watch.hpp"
-#include "shooters_edge/q1/server/q1_save.hpp"
 
 namespace shooters_edge::net {
 
@@ -129,12 +128,8 @@ void no_settings(Remote&, const std::function<std::string(const char*, const cha
 std::string no_frame(Remote&, double, std::vector<std::string>&) { return {}; }
 void no_teleporters(Remote&, const ge::brush::Map*) {}
 void no_world(Remote&, const ge::brush::Map*) {}
-// The window's listen server: QuakeWorld's matches, the coop door and Quake's text saves.
-void listen(client::ListenOptions& out) {
-  out = listen_options();
-  out.save_text = &server::q1_save_text;
-  out.load_text = &server::q1_load_text;
-}
+// The window's listen server: QuakeWorld's matches and the coop door.
+void listen(client::ListenOptions& out) { out = listen_options(); }
 
 }  // namespace
 

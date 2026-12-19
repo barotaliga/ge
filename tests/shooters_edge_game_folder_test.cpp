@@ -25,7 +25,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
-#include "shooters_edge/client/coop_party.hpp"
+
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/installs.hpp"
@@ -345,32 +345,32 @@ TEST(coopgame_in_a_running_campaign_starts_a_coop_game_that_takes_bots) {
   CHECK_MSG(cl::start_map(listen, c, stub_map("first"), error), error);
   CHECK(listen.campaign_host != nullptr);
   CHECK(cl::listen_lobby(listen, "addbot"));
-  CHECK(listen.party != nullptr && cl::party_size(*listen.party) == 1);
+  CHECK(listen.campaign_host->companions() == 1);
   CHECK(listen.server->cvars.find("coop")->on());
   CHECK(cl::listen_lobby(listen, "removebot"));
-  CHECK(cl::party_size(*listen.party) == 0 && !listen.server->cvars.find("coop")->on());
+  CHECK(listen.campaign_host->companions() == 0 && !listen.server->cvars.find("coop")->on());
 
   con.execute("coopgame 2 first");
   CHECK(next_map == "first" && listen.opt.new_game);
   CHECK_MSG(cl::start_map(listen, c, stub_map("first"), error), error);
   CHECK(!listen.opt.new_game);
-  CHECK(listen.party != nullptr && cl::party_size(*listen.party) == 2);
+  CHECK(listen.campaign_host->companions() == 2);
   CHECK(listen.server->clients[1].active && listen.server->clients[2].active);
   CHECK(cl::listen_lobby(listen, "addbot expert"));
-  CHECK(cl::party_size(*listen.party) == 3);
+  CHECK(listen.campaign_host->companions() == 3);
 
   // A map asked for in the coop game is a change of map: the party comes along.
   CHECK_MSG(cl::start_map(listen, c, stub_map("second"), error), error);
-  CHECK(cl::party_size(*listen.party) == 3);
+  CHECK(listen.campaign_host->companions() == 3);
 
   // `newgame` is a new single-player game: coop off, the companions let go; `addbot` then seats
   // one in it as in any single-player game.
   con.execute("newgame");
   CHECK_MSG(cl::start_map(listen, c, stub_map("start"), error), error);
-  CHECK(!listen.party || cl::party_size(*listen.party) == 0);
+  CHECK(listen.campaign_host->companions() == 0);
   CHECK(!listen.server->cvars.find("coop")->on());
   CHECK(cl::listen_lobby(listen, "addbot"));
-  CHECK(cl::party_size(*listen.party) == 1 && listen.companion_coop);
+  CHECK(listen.campaign_host->companions() == 1 && listen.companion_coop);
 }
 
 TEST(each_game_keeps_its_own_install_and_reads_as_its_edition) {

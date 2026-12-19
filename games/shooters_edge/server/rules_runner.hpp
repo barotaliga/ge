@@ -120,8 +120,6 @@ struct RulesMods {
   std::vector<std::unique_ptr<sim::ModHost>> hosts;
 };
 
-// What every runner keeps alike: what the host, the wire and the bots read, and the hooks the
-// host sets.
 // A user info or server info value; "" when unset.
 std::string info_value(const std::vector<std::pair<std::string, std::string>>& info,
                        const std::string& key);
@@ -133,6 +131,15 @@ bool set_info_value(std::vector<std::pair<std::string, std::string>>& info, cons
 // match, engine/server/timeout.hpp): every runner pauses and unpauses whoever is left.
 constexpr int kPauseByServer = -2;
 
+// A game's episodes: its start map and each episode's first map, in order (episode k's bit is
+// 1 << k). An empty start map keeps no order.
+struct EpisodeOrder {
+  std::string start_map;
+  std::vector<std::string> first_maps;
+};
+
+// What every runner keeps alike: what the host, the wire and the bots read, and the hooks the
+// host sets.
 struct RulesCommon {
   sh::Server sv;
   ge::console::Cvars cvars{true};  // the settings the rules register and the console sets
