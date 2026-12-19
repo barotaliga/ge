@@ -153,7 +153,6 @@ TEST(filter_shows_only_the_team_lines_with_the_tags) {
 
 TEST(msg_filter_hides_whole_kinds_whoever_said_them) {
   Room room;
-  con::add_chat_hide(room.c, room.g);
   room.run("msg_filter 2");
   CHECK(room.drops(con::ChatKind::team, 1));
   CHECK(room.drops(con::ChatKind::team, 0));  // your own too

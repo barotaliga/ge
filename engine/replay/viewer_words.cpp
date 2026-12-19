@@ -208,6 +208,7 @@ void add_viewer_words(console::Console& con, ViewerFace& face, const ViewerHooks
                     [&face, kept, act = w.act](Con& c, const Args& a) { act(c, a, face, *kept); });
   }
   add_settings(con, face);
+  add_viewer_overlays(con, face);
 }
 
 std::vector<std::string> marks_listed(std::span<const Highlight> list, bool numbered,

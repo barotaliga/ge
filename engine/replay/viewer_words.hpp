@@ -44,8 +44,8 @@ struct ViewerHooks {
 
 // Every word and setting put on `con`, each acting on `face`.
 void add_viewer_words(console::Console& con, ViewerFace& face, const ViewerHooks& hooks);
-// demo_clock and demo_keys over `face.settings`, apart while a game still registers its own
-// (M119f); `add_viewer_words` takes them in once none does.
+// demo_clock and demo_keys over `face.settings` alone (`add_viewer_words` registers them too), for
+// a game whose own transport plays its recordings.
 void add_viewer_overlays(console::Console& con, ViewerFace& face);
 // What demo_keys prints, once, for a recording that kept no player's keys.
 inline constexpr std::string_view kNoKeysLine =
