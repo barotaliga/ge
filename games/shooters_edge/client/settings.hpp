@@ -52,6 +52,9 @@ namespace shooters_edge::client {
 
 // `<basedir>/<game>/settings`.
 std::filesystem::path settings_dir(const std::string& basedir, const std::string& game);
+// Every game folder's configs under `basedir`: `<game>/settings/config.cfg` and its own config
+// `config.<game>.cfg` (classic/game_configs.hpp), never a named one; what `cfg_reset` deletes.
+std::vector<std::filesystem::path> game_config_files(const std::string& basedir);
 // The series' one config: `<data folder>/settings/config.cfg`, every classic game's; empty with no
 // data folder (each game's file then holds everything).
 std::filesystem::path series_settings_file(const std::string& data_root);

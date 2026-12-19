@@ -53,13 +53,16 @@ bool save_game_config(con::Console& con) {
   return true;
 }
 
-void put_back_defaults(con::Console& con) {
+int put_back_defaults(con::Console& con, const std::function<bool(std::string_view)>& keeps) {
+  int put_back = 0;
   for (con::Cvar* v : con.cvars().sorted()) {
     if ((v->flags & con::kArchive) == 0 || (v->flags & con::kReadOnly) != 0) continue;
-    if (v->name == "game" || v->is_default()) continue;
-    con.cvars().reset(*v, con::Source::local);
+    if (v->name == "game" || v->is_default() || (keeps && keeps(v->name))) continue;
+    const con::SetResult r = con.cvars().reset(*v, con::Source::local);
+    if (r == con::SetResult::changed || r == con::SetResult::latched) ++put_back;
   }
   con.binds().restore_defaults();
+  return put_back;
 }
 
 void register_game_config(con::Console& con) {
@@ -89,8 +92,10 @@ void add_game_config_commands(con::Console& con, const GameConfigHost& host) {
   con.set_command_related("cfg_load_game", "cfg_save_game cfg_load");
   con.add_command(
       "cfg_reset_game",
-      "cfg_reset_game [<name>]: Deletes this game's own config, so the game goes back to your "
-      "config for every game. With a name, deletes that saved config instead.",
+      "cfg_reset_game [<name>]: Puts this game's settings and keys back to their defaults and "
+      "deletes its own config, but keeps your games: the ones added on SELECT GAME, their folders "
+      "and the game you play. cfg_reset resets everything, games too. With a name, deletes that "
+      "saved config (cfg_save_game <name>) instead.",
       [&host](con::Console& c, const con::Args& a) {
         const std::string file = named_or_own(c, a);
         std::error_code ec;
@@ -103,23 +108,29 @@ void add_game_config_commands(con::Console& con, const GameConfigHost& host) {
           c.print(was ? "Deleted " + file + "." : "There is no " + file + ".");
           return;
         }
-        if (host.reload_global) host.reload_global(c);
-        c.print(was ? "Deleted " + file + "; your config for every game is back."
-                    : "This game had no config of its own.");
+        const int put_back = put_back_defaults(c, host.keeps);
+        if (host.save) host.save(c);  // the configs read at the next start say so too
+        c.print(std::to_string(put_back) + (put_back == 1 ? " setting" : " settings") +
+                " and every key put back to default. Your games and their folders are kept.");
       });
   con.set_command_related("cfg_reset_game", "cfg_save_game cfg_reset");
-  // `cfg_reset` without `all` keeps the loaded game's own config: it stands again over the
-  // defaults the reset left.
+  // `cfg_reset` is everything: every setting and key, every config (the loaded game's own too) and
+  // the games added (their settings are settings like any), so the next start is a first run.
   if (const auto it = con.commands().find("cfg_reset"); it != con.commands().end()) {
     con::CommandFn reset = it->second.fn;
     con.add_command(
         "cfg_reset",
-        it->second.help + " This game's own config (cfg_save_game) stays unless you add all.",
+        "cfg_reset: Puts every setting and every key back to its default and deletes your "
+        "configs, every game's own config too, and forgets the games you added: the next start "
+        "is like the first. Your aliases stay. cfg_reset_game resets this game alone and keeps "
+        "your games.",
         [reset](con::Console& c, const con::Args& a) {
-          reset(c, a);
-          if (a.size() < 2 || con::lower(a[1]) != "all") run_game_config(c);
+          con::Args all = a;
+          all.words.resize(1);
+          all.words.emplace_back("all");
+          reset(c, all);
         });
-    con.set_command_related("cfg_reset", "resetall cfg_save cfg_load cfg_reset_game reset");
+    con.set_command_related("cfg_reset", "cfg_reset_game resetall cfg_save cfg_load reset");
   }
 }
 
