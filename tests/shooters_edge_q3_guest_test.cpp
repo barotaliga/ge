@@ -40,6 +40,7 @@ namespace sv = shooters_edge::server;
 namespace bt = shooters_edge::bots;
 namespace cl = shooters_edge::client;
 
+#if SE_BUILT_Q1 && SE_BUILT_Q2  // Quake's and Quake II's weapons
 // The brain asks for a weapon by its own slot; the host is asked by its own number key.
 TEST(a_guest_asks_for_the_host_games_weapon_by_its_number_key) {
   const sv::Q3Wear* q1 = sv::q3_wear("q1");
@@ -54,6 +55,7 @@ TEST(a_guest_asks_for_the_host_games_weapon_by_its_number_key) {
   CHECK(sv::q3_guest_weapon_key(*q2, gc::kQ3Railgun) == 9);
   CHECK(sv::q3_guest_weapon_key(*q2, 0) == 0 && sv::q3_guest_weapon_key(*q2, 99) == 0);
 }
+#endif
 
 // Quake's map in Quake III Arena's items by their shared roles, its teleporters' landings named
 // as Quake III Arena's, lifted onto Quake III Arena's item boxes.

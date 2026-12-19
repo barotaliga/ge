@@ -57,6 +57,7 @@ TEST(every_listed_flag_is_taken_as_a_flag_and_no_other) {
   CHECK(cl::usage().find("[-manual <file>]") != std::string::npos);
 }
 
+#if SE_BUILT_Q1 && SE_BUILT_Q2  // Quake's and Quake II's passes
 TEST(each_game_is_described_in_its_own_pass) {
   con::Console c(false);
   cl::GameCvarValues v;
@@ -97,6 +98,7 @@ TEST(each_game_is_described_in_its_own_pass) {
     q2_only = q2_only || (r.games == std::vector<std::string>{"q2"});
   CHECK(q2_only);
 }
+#endif
 
 // The rules' own settings, made with no map, each game's in its own layer: Quake's (the settings
 // every Quake program reads) for Quake's and QuakeWorld's pass, Quake II's for its own.

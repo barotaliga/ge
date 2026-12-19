@@ -478,6 +478,7 @@ TEST(a_typed_restart_counts_down_before_the_host_is_asked) {
   CHECK(s.restart_at == 0);
 }
 
+#if SE_BUILT_Q2  // Quake II's physics
 // Classic remix's `sv_physics` (M65k): from the next map the players' bodies take another game's
 // numbers, running speed and collision set, and the map is traced by the rules that go with that
 // set; the empty name gives the game's own back.
@@ -513,6 +514,7 @@ TEST(sv_physics_gives_the_bodies_another_games_physics_from_the_next_map) {
   CHECK(s.game.set.feel == gc::Q3Feel{});
   CHECK(s.tracer->rules() == sh::q3_collision().trace_rules);
 }
+#endif
 
 TEST(the_same_calls_play_the_same_match) {
   sv::RulesRunner a = started(true, 11), b = started(true, 11);
