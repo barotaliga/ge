@@ -731,7 +731,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | fmt.mds | mds skeletal model (MDSW, version 4) | This game's skeletal model: bones, weighted vertexes, collapse-map levels of detail, torso and legs blended by the game | game | missing | rank 1: no reader in our tree |
 | fmt.md4 | md4 skeletal model (IDP4, version 1) | The earlier skeletal format id defined; declared but this renderer loads mds instead | engine | not-taken | our design: no model of this game uses it |
 | fmt.md3tomdc | r_compressModels md3 to mdc | With r_compressModels the renderer compresses each md3 to mdc on load and can write it out (r_exportCompressedModels) | game | missing | rank 3: not in our tree |
-| fmt.bsp47 | bsp version 47 (IBSP) | This game's map version: the Quake III layout with version 47 (fog and foliage data differ in use) | engine | missing | rank 1: kits/brush/read.cpp accepts version 46 only |
+| fmt.bsp47 | bsp version 47 (IBSP) | This game's map version: the Quake III layout with version 47 (fog and foliage data differ in use) | engine | done | kits/brush/read_v46.cpp (version 47 as the 46 family) |
 | fmt.tga | .tga images | Uncompressed and RLE true-colour, grey and colour-mapped TGA | engine | done | engine/assets/tga.hpp (verify: matched by name) |
 | fmt.jpg | .jpg images | Baseline JPEG; a shader naming .tga falls back to the .jpg of the same name | engine | done | kits/brush/jpeg.hpp (verify: matched by name) |
 | fmt.pcx | .pcx images | 8-bit paletted PCX, expanded to 32-bit | engine | done | engine/assets/pcx.hpp (verify: matched by name) |
@@ -1600,7 +1600,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| demo.file | demos/<name>.dm_49 (SP), .dm_60 (MP) | A demo file is named for the protocol: SP 49, MP 60 (the MP pre-release demo build used 50) | game | missing | rank 1: our recordings read .dm_68 (kits/gen3/demo_file.hpp); these protocol numbers and their messages are not read |
+| demo.file | demos/<name>.dm_49 (SP), .dm_60 (MP) | A demo file is named for the protocol: SP 49, MP 60 (the MP pre-release demo build used 50) | game | missing | rank 1: the kit reads both releases' recordings over rtcw records (checked by rewriting three of the original's recordings byte for byte); the game's reader and its file names come with its client |
 | demo.blocks | demo block layout | Each block: server message sequence, length, the message bytes; -1 -1 ends the file | engine | done | kits/gen3/demo_file.hpp (verify: matched by name) |
 | demo.autoname | record with no name | Picks the first free demoNNNN | engine | done | games/shooters_edge/client/listen_record.cpp (verify: matched by name) |
 | demo.gamestate | record writes the game state first | A recording starts with the current config strings and baselines so it plays from the start | engine | done | kits/gen3/demo_file.hpp (verify: matched by name) |
