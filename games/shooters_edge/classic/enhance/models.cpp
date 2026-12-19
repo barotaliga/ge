@@ -1,5 +1,6 @@
 // ge:summary A classic model's cache name and the model without its glowing pieces
 // ge:keywords models cache model_name drop_glowing glow fullbright largest_piece unarmed
+// ge:keywords without_arms swinging-arms
 // ge:skill classic
 // ge:test tests/shooters_edge_classicenhance_models_test.cpp
 #include "shooters_edge/classic/enhance/models.hpp"
@@ -123,7 +124,18 @@ morph::Model largest_piece(const morph::Model& m) {
   return keep_triangles(m, keep);
 }
 
-morph::Model without_reach(const morph::Model& m, float ahead, float above) {
+namespace {
+
+// A frame the figure stands, runs or walks in (`ArmsCut::side`).
+bool moves_in(const morph::Frame& f) {
+  for (const std::string_view w : {"stand", "stnd", "run", "walk"})
+    if (f.name.find(w) != std::string::npos) return true;
+  return false;
+}
+
+}  // namespace
+
+morph::Model without_arms(const morph::Model& m, const ArmsCut& cut) {
   const size_t tris = m.indices.size() / 3;
   if (tris == 0 || m.frames.empty()) return m;
   const morph::Frame* stand = &m.frames[0];
@@ -132,15 +144,29 @@ morph::Model without_reach(const morph::Model& m, float ahead, float above) {
       stand = &f;
       break;
     }
+  std::vector<const morph::Frame*> moving;
+  for (const morph::Frame& f : m.frames)
+    if (moves_in(f)) moving.push_back(&f);
+  // The middle of triangle `t` on frame `f`.
+  const auto middle = [&](size_t t, const morph::Frame& f, int axis) {
+    float sum = 0;
+    for (size_t c = 0; c < 3; c++)
+      sum += f.positions[size_t(m.indices[t * 3 + c]) * 3 + size_t(axis)];
+    return sum / 3;
+  };
   std::vector<bool> keep(tris, true);
   for (size_t t = 0; t < tris; t++) {
-    float x = 0, z = 0;
-    for (size_t c = 0; c < 3; c++) {
-      const size_t v = m.indices[t * 3 + c];
-      x += stand->positions[v * 3];
-      z += stand->positions[v * 3 + 2];
+    if (middle(t, *stand, 0) > cut.ahead && middle(t, *stand, 2) > cut.above) {
+      keep[t] = false;
+      continue;
     }
-    keep[t] = !(x / 3 > ahead && z / 3 > above);
+    for (const morph::Frame* f : moving) {
+      const float out = middle(t, *f, 1);
+      if ((out > cut.side || out < -cut.side) && middle(t, *f, 2) > cut.side_above) {
+        keep[t] = false;
+        break;
+      }
+    }
   }
   return keep_triangles(m, keep);
 }
