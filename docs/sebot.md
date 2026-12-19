@@ -158,6 +158,12 @@ A lab runs a server and `sebot` in one process over the engine's simulated netwo
 like any other lab. Bots that see with a delay play differently from bots seated in the server,
 so the bots' labs' digests are written again once, in the row that moves them.
 
+`sebot-q1-team` (`bot/q1/labs/`) is the first of them: our QuakeWorld server runs the baseline
+mod in team play on the fixture halls (or `--basedir` and `--map`), and two sebot teams join it,
+red and blue, `--size` a side, as two `sebot` processes would: neither reads the other or the
+server. Each side may take its own features (`--red-features`, `--blue-features`), so an A/B of
+one behaviour is two runs of one lab.
+
 The benchmarks hold `sebot` against each game's best-known bots, on our server, headless and
 faster than real time. `sebot-q3-versus` (`bot/q3/labs/`) seats Quake III Arena's own bots by
 `addbot` and joins the sebots over links of a set ping, in a duel, a free for all or team
