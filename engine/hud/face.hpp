@@ -31,6 +31,7 @@
 #include <string_view>
 
 #include "charset/charset.hpp"
+#include "console/markup.hpp"
 #include "ui/draw.hpp"
 #include "ui/font.hpp"
 
@@ -75,6 +76,14 @@ float draw_text(ui::DrawList& dl, const Face& face, float size, float x, float b
 float draw_shadowed(ui::DrawList& dl, const Face& face, float size, float x, float baseline,
                     std::string_view text, ui::Color color, ui::Color shadow, float drop,
                     ui::Align align = ui::Align::left, float tracking = 0);
+
+// `draw_shadowed` for text that carries colour codes (console/markup.hpp: &cRGB, &r, ^0..^9):
+// the shadow under the letters shown, each run in its code's colour (`color` where none is set),
+// the codes taking no room. Returns the shown text's width.
+float draw_marked_shadowed(ui::DrawList& dl, const Face& face, float size, float x, float baseline,
+                           std::string_view text, ui::Color color, ui::Color shadow, float drop,
+                           const console::CodeRules& rules, ui::Align align = ui::Align::left,
+                           float tracking = 0);
 
 // One of the charset's UI symbols (`charset::Sym`) or any code, drawn to fill the box `cell` (a
 // charset cell is twice as tall as it is wide: give the box that shape to keep the symbol's).

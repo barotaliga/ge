@@ -16,6 +16,7 @@
 #include "console/cfg_tidy.hpp"
 #include "console/console.hpp"
 #include "console/lex.hpp"
+#include "console/markup.hpp"
 #include "console/type.hpp"
 #include "core/safe_path.hpp"
 
@@ -203,10 +204,11 @@ void register_builtin_commands(Console& con) {
       [](Console& c, const Args& a) {
         std::string line;
         for (size_t i = 1; i < a.size(); ++i) line += (i > 1 ? " " : "") + a[i];
-        c.print(line);
+        c.print(c.markup().escapes ? glyph_escapes(line) : line);  // con_escapes
       },
       kStuffable);
-  con.set_command_related("echo", "_echo cl_parsesay");
+  con.set_command_related("echo", "_echo cl_parsesay con_escapes");
+  add_markup_cvars(con.cvars_, con.markup_);
   con.add_command(
       "set", "set <name> <value>: Sets a setting, making it when no game has one by that name.",
       [](Console& c, const Args& a) { set_cmd(c, a, 0, "set"); }, kStuffable);
