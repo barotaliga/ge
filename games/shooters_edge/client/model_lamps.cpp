@@ -56,6 +56,8 @@ ModelShade shade_by_lamps(const LampsOnModel& on, const float l[3], float ambien
     out.shade[c] = float(l[c] * size);
     out.dir[c] = size > 1e-9 ? float(v[c] / size) : classic_dir[c];
   }
+  const double lamps = (1 - kLampBounce) * both * s, classic = shade_share * (1 - s);
+  out.self_shadow = lamps > 0 ? float(lamps / (lamps + classic)) : 0.0f;
   return out;
 }
 

@@ -650,6 +650,9 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
           g.shade[c] = shade.shade[c];
           g.shade_dir[c] = shade.dir[c];
         }
+        // Its parts shadow each other from the lamps' way (render/morph's tile, drawn before the
+        // models by encode_morph).
+        g.self_shadow = shade.self_shadow;
       }
     }
     if (in_place.soft_light && !p.infra_red && fullbright == 0) {

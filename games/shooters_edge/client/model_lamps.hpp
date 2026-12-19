@@ -19,12 +19,16 @@
 //   keeps only the bounce. The two ways (the classic's for what is left of it, the lamps') are
 //   added as vectors; their sum's length is the shade, its direction the one the model is lit
 //   from.
+// - ITS OWN SHADOW (`ModelShade::self_shadow`): the share of that shade the lamps give, which a
+//   part of the model loses where another part stands between it and them (render/morph's
+//   `MorphDraw::self_shadow`); what is left of the classic's way is light from no one place.
 //
 // The classic looks never come here: they light the models as the games did.
 //
 // ge:summary The map's lamps on a model: the share and the way of its light, the self-shading split
 // ge:keywords model-light self-shadow self-shading lamps_on_model shade_by_lamps shade-direction
-// ge:keywords attached-shadow figure-light morph-light lamp-share bounce modern-look
+// ge:keywords attached-shadow cast-self-shadow part-on-part figure-light morph-light lamp-share
+// ge:keywords bounce modern-look
 // ge:skill render shooter
 // ge:test tests/shooters_edge_model_lamps_test.cpp
 #pragma once
@@ -56,6 +60,7 @@ struct ModelShade {
   float ambient[3] = {0, 0, 0};  // from every side, a channel each
   float shade[3] = {0, 0, 0};    // from `dir`
   float dir[3] = {0, 1, 0};      // unit, engine axes
+  float self_shadow = 0;         // of `shade`, the lamps' part: lost where a part hides another
 };
 
 // The model's shade with the lamps' share `on` taken from the classic split: `l` its light a
