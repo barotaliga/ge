@@ -125,6 +125,7 @@ Ragdoll make_piece(const Ragdoll& b, const fx::GoreCut& cut, int p, double t) {
     if (bones[size_t(k)]) {
       const rg::BonePoints& bp = b.body.bone[size_t(k)];
       in[bp.a] = in[bp.b] = in[bp.front] = in[bp.side] = true;
+      for (int j = 0; j < bp.probes; ++j) in[bp.probe[size_t(j)]] = true;
     }
   int32_t kept = 0;
   for (int32_t l = 0; l < q.body.links; ++l) {
@@ -132,9 +133,8 @@ Ragdoll make_piece(const Ragdoll& b, const fx::GoreCut& cut, int p, double t) {
     if (in[link.a] && in[link.b]) q.body.link[size_t(kept++)] = link;
   }
   q.body.links = kept;
-  q.own_points = 0;
-  for (int32_t i = 0; i < q.body.points; ++i)
-    if (in[size_t(i)]) q.own_points |= uint64_t{1} << i;
+  q.own_points.reset();
+  for (int32_t i = 0; i < q.body.points; ++i) q.own_points[size_t(i)] = in[size_t(i)];
   q.body.asleep = false;
   q.ground_s = q.rest_s = 0;
   // Its skin: its own vertices by their own bones' shares, the rest held where the cut put them.
