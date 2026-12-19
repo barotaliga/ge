@@ -48,6 +48,7 @@
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/server/q2_event.hpp"
+#include "shooters_edge/q2/server/q2_fight.hpp"
 #include "shooters_edge/q2/server/q2_map.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
 
@@ -77,6 +78,9 @@ constexpr Kind kKinds[] = {
     {"berserker", "monster_berserk", "jail1,jail2,jail4,ware1"},
     {"parasite", "monster_parasite", "base3,train,jail2,ware2,fact2"},
     {"gladiator", "monster_gladiator", "jail1,jail2,mine1,mine2"},
+    // A player's body: a companion seated by `addbot`, held where it stands at the player's
+    // start until the shot.
+    {"player", "", "base1,base2,base3"},
 };
 
 void pack(int32_t v[3], sh::Vec3f p) {
@@ -98,6 +102,7 @@ struct Setup {
 struct Staged {
   cl::Listen l;
   int monster = -1;  // its entity in the server's list
+  int slot = -1;     // a player's body: the companion's slot (`monster` then unused)
   sh::Vec3f stand, at;
   float yaw = 0, pitch = 0;
 };
@@ -140,12 +145,36 @@ bool stand_off(const cl::Listen& l, sh::Vec3f at, float facing, float range, sh:
   return false;
 }
 
-void hold(Staged& g) {
+sh::Vec3f origin_of(const sv::Q2Player& p) {
+  return {float(p.move.origin[0]) / 8, float(p.move.origin[1]) / 8, float(p.move.origin[2]) / 8};
+}
+
+// The victim's place now: the monster's, or the companion's.
+sh::Vec3f victim_at(const Staged& g) {
+  const sv::Q2Server* sq = sv::q2_of(*g.l.rules);
+  if (g.slot >= 0) return origin_of(sq->players[size_t(g.slot)]);
+  return sq->entities[size_t(g.monster)].origin;
+}
+
+bool victim_dead(const Staged& g) {
+  const sv::Q2Server* sq = sv::q2_of(*g.l.rules);
+  if (g.slot >= 0) return !sq->players[size_t(g.slot)].alive;
+  return sq->entities[size_t(g.monster)].health <= 0;
+}
+
+// The player kept where he stands, unhurt; before the shot (`before`) a companion victim kept
+// where it was set, unhurt too.
+void hold(Staged& g, bool before) {
   sv::Q2Server* s = sv::q2_of(*g.l.rules);
   sv::Q2Player& p = s->players[0];
   pack(p.move.origin, g.stand);
   for (int32_t& v : p.move.velocity) v = 0;
   p.body.health = 100;
+  if (g.slot < 0 || !before) return;
+  sv::Q2Player& c = s->players[size_t(g.slot)];
+  pack(c.move.origin, g.at);
+  for (int32_t& v : c.move.velocity) v = 0;
+  c.body.health = 100;
 }
 
 bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_name, Staged& g,
@@ -161,7 +190,24 @@ bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_n
   for (int i = 0; i < 20; i++) cl::listen_frame(g.l, {});
   sv::Q2Server* sq = sv::q2_of(*g.l.rules);
   if (sq == nullptr) return false;
+  if (k.classname[0] == 0) {  // a player's body: a companion at the player's start
+    cl::listen_lobby(g.l, "addbot expert");
+    for (int i = 0; i < 4; i++) cl::listen_frame(g.l, {});
+    if (!g.l.server->clients[1].active) {
+      lab.note("se-q2-deaths: " + map_name + ": the companion was not seated");
+      return false;
+    }
+    const sh::Vec3f start = origin_of(sq->players[0]);
+    const float facing = sq->players[0].view_angles.y;
+    for (const float share : {1.f, 0.75f, 0.5f})
+      if (g.slot < 0 && stand_off(g.l, start, facing, s.range * share, g.stand, g.yaw)) {
+        g.slot = 1;
+        g.monster = 0;
+        g.at = start;
+      }
+  }
   for (const sv::Q2Monster& m : sq->monsters) {
+    if (g.slot >= 0) break;
     const sv::Q2Entity& e = sq->entities[size_t(m.entity)];
     if (m.dead || m.waiting || e.classname != k.classname) continue;
     for (const float share : {1.f, 0.75f, 0.5f})
@@ -187,7 +233,7 @@ bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_n
 // blow past its health along the round's way, not enough to throw it apart.
 void kill(Staged& g) {
   sv::Q2Server* sq = sv::q2_of(*g.l.rules);
-  const sh::Vec3f me = sq->entities[size_t(g.monster)].origin;
+  const sh::Vec3f me = victim_at(g);
   const sh::Vec3f eye = {g.stand.x, g.stand.y, g.stand.z + 22};
   const sh::Vec3f in = {me.x, me.y, me.z + 8};
   sh::Vec3f way = in - eye;
@@ -201,6 +247,11 @@ void kill(Staged& g) {
   ev.values[2] = -way.z;
   ev.text = "te_blood";
   sv::event(*sq, std::move(ev));
+  if (g.slot >= 0) {  // the world's blow (no friendly fire rule), past its health
+    const int left = int(sq->players[size_t(g.slot)].body.health);
+    sv::fight_hurt(*sq, g.slot, -1, way, left + 10, 0, sv::kSqByHurt, 1);
+    return;
+  }
   const int health = sq->entities[size_t(g.monster)].health;
   sv::map_damage(*sq, g.monster, 0, health + 10, way, false, &in);
 }
@@ -281,7 +332,7 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   shooters_edge::labs::LimpSkin limp;  // the limp body's skin as it lies (limp_skin.hpp)
   for (int i = 0; i <= end; i++) {
     if (i == kill_at) kill(g);
-    hold(g);
+    hold(g, i < kill_at);
     cl::listen_frame(g.l, cmd);
     t += kTic;
     cl::frame_view(g.l, shown, 1, t, kTic);
@@ -292,7 +343,7 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
     }
     if (i < start) continue;
     if (i == start) {  // framed where it stands now: awake, it may have walked
-      g.at = sv::q2_of(*g.l.rules)->entities[size_t(g.monster)].origin;
+      g.at = victim_at(g);
       cam = side_camera(g);
     }
     if (next_draw < 0) next_draw = t;
@@ -317,9 +368,7 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
     gif.push_back(es::sheet_of(row, names, kLooks));
     moments.push_back(row);
   }
-  sv::Q2Server* sq = sv::q2_of(*g.l.rules);
-  lab.metric(std::string(k.name) + ".dead", sq->entities[size_t(g.monster)].health <= 0 ? 1 : 0,
-             "count", gl::Det::measured);
+  lab.metric(std::string(k.name) + ".dead", victim_dead(g) ? 1 : 0, "count", gl::Det::measured);
   for (int v = 0; v < kLooks; ++v)
     if (s.looks[v].ce.ragdolls) {
       shooters_edge::labs::report_limp(lab, k.name, limp,
@@ -398,7 +447,7 @@ void run(gl::Lab& lab) {
       if (name == c.name) k = &c;
     if (k == nullptr) {
       lab.note("se-q2-deaths: no kind " + name +
-               " (soldier, infantry, gunner, berserker, parasite, gladiator)");
+               " (soldier, infantry, gunner, berserker, parasite, gladiator, player)");
       continue;
     }
     film(lab, s, *k);
@@ -419,7 +468,7 @@ const gl::LabSpec kSpec{
         {"map", "", "with --game: the map for every kind; empty: each kind's own"},
         {"kinds", "soldier,infantry",
          "with --game: the monsters by name (soldier, infantry, gunner, berserker, parasite, "
-         "gladiator)"},
+         "gladiator) and player (a companion seated by addbot, shot where it stands)"},
         {"range", "192", "units from the monster the player stands"},
         {"seconds", "2.5", "seconds filmed after the shot"},
         {"size", "400,250", "with --game: each look's width and height in pixels"},

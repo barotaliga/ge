@@ -2,15 +2,20 @@
 // swim or fly in, cut into convex areas, and every way from one area into another. The third
 // generation's bots plan and move by it; this is its reading and the questions asked of it most.
 //
-// - **The file**: a header (the mark `EAAS`, version 4 or 5, the map's checksum) and fourteen
+// - **The file**: a header (the mark `EAAS`, version 4, 5 or 8, the map's checksum) and fourteen
 //   lumps of fixed-size records: boxes a bot is present as (standing, crouching), corners, planes,
 //   edges and their index, faces and their index, areas and their settings, the ways between
 //   areas (reachabilities), the tree that finds a point's area, and the clusters and the portals
-//   between them the routing is split by. Version 5 hides its lump table under a byte mask. Every
-//   number that points into another lump is checked, so a damaged file is refused with the lump
-//   and the record named, never read past.
+//   between them the routing is split by. Versions 5 and 8 hide the lump table under a byte mask.
+//   Every number that points into another lump is checked, so a damaged file is refused with the
+//   lump and the record named, never read past.
 // - **A point's area** (`aas_area_at`): the tree walked from its first node, by the side of
 //   each plane the point is on, to an area (0: solid, or outside the space).
+// - **Version 8** keeps every record of version 5 but the area settings, which add the ground's
+//   steepness (0 flat to 1 steep: the mean over the area's ground faces of one less the upward
+//   normal's height), read by the run across an area (aas_route.hpp). Some of its area marks sit
+//   on other bits (`aas_marks`): do-not-enter-large on 1024, a mover on 2048, no team bars, no
+//   bridges.
 // - **The writer** (`aas_bytes`), the same bytes again: tests build small bot maps with it.
 //
 // A map's bot file is only good for the map it was made from: `map_checksum` is the map file's
@@ -18,7 +23,8 @@
 //
 // ge:summary The bot map (.aas): areas, faces, ways between areas, a point's area
 // ge:keywords aas bot-map areas reachability clusters portals aas_read aas_area_at
-// ge:keywords travel-type presence-type botlib area-settings aas_bytes
+// ge:keywords travel-type presence-type botlib area-settings aas_bytes steepness aas-version-8
+// ge:keywords do-not-enter-large aas_marks
 // ge:skill gen3 bots
 // ge:test tests/shooters_edge_q3_aas_test.cpp
 #pragma once
@@ -79,6 +85,16 @@ inline constexpr int32_t kAasWater = 1, kAasLava = 2, kAasSlime = 4, kAasCluster
 // An area's kind (bits).
 inline constexpr int32_t kAasGrounded = 1, kAasLadder = 2, kAasLiquid = 4, kAasDisabled = 8,
                          kAasBridge = 16, kAasBlastGoal = 8192;
+// Version 8's area contents where they differ from versions 4 and 5 (which have a mover on 1024
+// and the teams' bars on 2048 and 4096): an area a large body must not enter, and a mover.
+inline constexpr int32_t kAas8DoNotEnterLarge = 1024, kAas8Mover = 2048;
+
+// The marks whose bits depend on the bot map's version: each an area contents bit (an area flag
+// for `bridge`), 0 where the version has none.
+struct AasMarks {
+  int32_t mover = 0, do_not_enter_large = 0, not_red = 0, not_blue = 0, bridge = 0;
+};
+AasMarks aas_marks(int32_t version);
 
 struct AasBox {
   int32_t presence = 0, flags = 0;
@@ -103,6 +119,7 @@ struct AasAreaSettings {
   int32_t contents = 0, flags = 0, presence = 0;
   int32_t cluster = 0;  // negative: the area is the portal of that number
   int32_t cluster_area = 0, way_count = 0, first_way = 0;
+  float steepness = 0;  // version 8: the ground's steepness, 0 flat to 1 (0 in older versions)
 };
 // A way from an area into `area`, through `face` and over `edge`, from `start` to `end`.
 struct AasWay {
@@ -123,7 +140,7 @@ struct AasCluster {
 };
 
 struct Aas {
-  int32_t version = 5;
+  int32_t version = 5;  // 4 and 5 read the same; 8 adds the steepness and moves some marks
   int32_t map_checksum = 0;
   std::vector<AasBox> boxes;
   std::vector<sh::Vec3f> corners;
@@ -145,7 +162,7 @@ struct Aas {
 // file is not one or is damaged.
 bool aas_read(std::span<const uint8_t> bytes, Aas& out, std::string& error);
 
-// The file's bytes for `aas` (version 5).
+// The file's bytes for `aas`: version 8 when `aas.version` is 8, else version 5.
 std::vector<uint8_t> aas_bytes(const Aas& aas);
 
 // The area `point` is in; 0 when it is in solid or outside the space.

@@ -35,7 +35,8 @@ record), never included.
 | `gen3/space.hpp`, `space_impl.hpp` | The entity space: sectors, links (the box a predicting client reads), box queries, traces and contents through the map and the entities together; over a game `G` (its entity's link record, its trace, its marks), the map's half a `Collide` seam, instantiated by the game in one file |
 | `gen3/brush_collide.hpp`, `brush_collide_impl.hpp` | The space's map half over a brush tracer: brush models moved and turned, boxes by the space's own clip, the version 38 ladder bit; the game's trace also names `surface_flags` |
 | `gen3/sight.hpp/.cpp` | A server's sight: areas joined while doors between them are open (each opening counted), an entity's areas and clusters, what an eye sees, the areas' mask a client is sent |
-| `gen3/aas.hpp/.cpp`, `aas_sample`, `aas_route`, `aas_detours` | The bot map (`.aas`): the file read, checked and written, a point's area; a body's line, the areas a line crosses, entities linked into areas; routes by clusters and portals and the `tfl` bits a way needs; detour spots. Plain code: the game keeps its names as aliases |
+| `gen3/aas.hpp/.cpp`, `aas_sample`, `aas_route`, `aas_detours` | The bot map (`.aas`, versions 4, 5 and 8; `aas_marks` says which area bits mean what in each): the file read, checked and written, a point's area; a body's line, the areas a line crosses, entities linked into areas; routes by clusters and portals and the `tfl` bits a way needs; detour spots. Plain code: the game keeps its names as aliases |
+| `gen3/aas_cache.hpp/.cpp` | The route cache shipped beside a version 8 bot map (`.rcd`): read, checked against its bot map by counts and CRCs, written; its area and portal tables seed the routes (`aas_cache_seed`), its rows say which areas see which (`aas_cache_sees`) |
 | `gen3/aas_move.hpp/.cpp` | The bot's move foreseen frame by frame over the bot map and a world seam (`AasWorld`), with the body's movement numbers (`AasPhysics`) the game fills; the small tests (on the ground, ladder, swimming, a jump's run-up and run speed) |
 | `gen3/bot_settings.hpp/.cpp` | The bot library's named settings (`phys_`, `rs_`, sizes, files) with their shipped values, and the body a bot map is built for (`BotSettings::body`); `aas_physics_from` turns them into the move's numbers |
 | `gen3/bot_character.hpp/.cpp`, `bot_chat`, `bot_weights`, `bot_record` | The bot library's data files: characters (traits by skill, blended), chat (synonyms, random lines, match templates, replies, the bots' console), fuzzy weights (switches on inventory, breeding) and `{ field value }` records. Plain code: the game keeps its names as aliases |
@@ -55,7 +56,7 @@ record), never included.
 | `gen3/botmap.hpp/.cpp`, `botmap_space`, `botmap_areas`, `botmap_ways`, `botmap_movers`, `botmap_clusters` | The bot map built from any map file over a body record: the grown space, the areas, the ways (movers and blast jumps through the game's `BlastGear`: which items are worth one, the blast's reach), the clusters; the one a match plays on (shipped, kept by checksum, or built) |
 | `gen3/contents.hpp` | This generation's brush contents bits (solid, liquids, clips, pads, bodies); a game names them as its own |
 | `gen3/client_message.hpp/.cpp` | A client's message: the head, reliable commands, the moves' key; moves through the game's keyed command codec (`write_client_moves`, `read_client_moves`, `move_key`) |
-| `gen3/delta.hpp/.cpp` | The delta codec: a record as the fields that changed, by a table the game hands in; lists of 16, keyed values, times (`Field`, `write_fields`, `read_fields`, `same_bits`) |
+| `gen3/delta.hpp/.cpp` | The delta codec: a record as the fields that changed, by a table the game hands in; lists of 16 (or 32-bit entries), keyed values, times, and the change-vector form with a game's table of common vectors (`Field`, `write_fields`, `read_fields`, `write_vector_fields`, `ChangeVectors`, `same_bits`) |
 | `gen3/oob.hpp/.cpp` | Connectionless packets: the handshake, words of a line, the packet's info strings (`read_oob`, `OobPacket`, `packet_info_value`) |
 
 ## A game on the kit
@@ -66,7 +67,7 @@ and records; the kit never includes the game. What a game hands in:
 | Part | What the game hands in |
 | --- | --- |
 | The delta codec | Its field tables (entity, player state, command), as data (`Field`) |
-| Server and client messages, the recording, the broadcast | A `Records` struct: its entity and player state types, their width and codec functions; the broadcast adds its most players |
+| Server and client messages, the recording, the broadcast | A `Records` struct: its entity and player state types, their width and codec functions; its wire limits when they differ from the kit's (`static constexpr WireLimits kLimits`: config strings, reliable commands, message bytes; read by `limits_of<Records>()`); the broadcast adds its most players |
 | The server and client ends | A game struct `G`: the records, its keyed move codec, its protocol number, most seats, single-player game type, own packs (`PackGame`) and, for the client, the player's `command_time` |
 | The entity space | Its entity's link record and wire state (number, model, solid), its trace with `surface_flags`, its marks; the map half through the `Collide` seam |
 | The bot library and the bot map | Its body record (`BotSettings::body`), its move numbers (`AasPhysics`), its world each frame, its `BlastGear`; the contents bits named as its own |
@@ -91,6 +92,28 @@ prediction, its client, HUD and menus, its labs. A part reads nothing of a game 
 the game's numbers, records or tables are handed in, never included. A GPL-3.0 game on this kit
 (M77) links it, and a session that read the game's v3 source never writes to the kit (the kit is
 GPL-2.0-or-later; `port-game` § 2).
+
+## When the next game needs more of a format
+
+A game on the kit whose files are a later version of a format (its maps, its bot maps, its
+recordings) gets the difference in the kit, said in the format's own terms, never in the game's:
+
+- **By the file's version** when the file says it: the version 47 map reads as the 46 family,
+  the version 8 bot map switches its record size, its area bits (`aas_marks(version)`), its run
+  rule (steepness, rounding up) and its goal run by `Aas::version`. Nothing asks which game.
+- **By what the game hands in** when the file does not: a game's wire limits (`Records::kLimits`),
+  its table of common change vectors (`ChangeVectors`), its field tables. A missing piece is a
+  default that keeps the earlier games' bits (`limits_of` falls back to the kit's own limits).
+- **The earlier games' digests do not move.** A version switch keeps the old arithmetic on the old
+  version (a version 5 run still drops its fraction); a test that pinned the new version as
+  unknown is changed in the same PR and says so.
+- **Proved on the real files**: the `gen3-formats` lab reads a game's packs (`--content=<dir or
+  pk3>`) and checks every map, bot map and route cache against each other and against the kit's
+  own routes; its fixture run keeps a digest. A kit test builds toy records (`WideToy` in
+  `tests/gen3_demo_file_test.cpp`), never the game's.
+- **The kit is GPL-2.0-or-later**, so a game of a higher tier gets its formats through the clean
+  room: a session that never read the game's source asks a reader (`clean-room` skill), measures
+  the game's data itself, and keeps the crossing in `docs/clean-room/<topic>/`.
 
 ## Moving a part in
 
