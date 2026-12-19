@@ -68,6 +68,13 @@ std::vector<Found> find_all(Book& b, std::string_view id) {
   return out;
 }
 
+// One `hud_element` line, as the config and a layout file keep it.
+std::string element_line(std::string_view id, std::string_view prop, std::string_view value) {
+  std::string line = "hud_element ";
+  line.append(id).append(" ").append(prop).append(" \"").append(value).append("\"\n");
+  return line;
+}
+
 unsigned bit(Prop p) { return 1u << static_cast<unsigned>(p); }
 
 // `p` of the found element set as the player's: "" or what is wrong.
@@ -92,15 +99,15 @@ std::string player_lines(const Book& b) {
     if (h.cvars) continue;
     for (size_t i = 0; i < h.layout->size(); ++i) {
       const Element& e = (*h.layout)[i];
-      for (int p = 0; p < kProps; ++p)
-        if ((e.player & bit(static_cast<Prop>(p))) != 0)
-          out += "hud_element " + e.id + " " + std::string(prop_name(static_cast<Prop>(p))) + " " +
-                 in_quotes(h.layout->place_text(static_cast<int>(i), static_cast<Prop>(p))) + "\n";
+      for (int p = 0; p < kProps; ++p) {
+        const Prop pr = static_cast<Prop>(p);
+        if ((e.player & bit(pr)) != 0)
+          out += element_line(e.id, prop_name(pr), h.layout->place_text(static_cast<int>(i), pr));
+      }
     }
   }
   for (const auto& [id, props] : b.kept)
-    for (const auto& [prop, value] : props)
-      out += "hud_element " + id + " " + prop + " " + in_quotes(value) + "\n";
+    for (const auto& [prop, value] : props) out += element_line(id, prop, value);
   return out;
 }
 
@@ -129,8 +136,8 @@ void element_cmd(console::Console& c, const console::Args& a, Book& b) {
   }
   const std::string& id = a[1];
   const std::vector<Found> found = find_all(b, id);
-  std::optional<Prop> p;
-  if (a.size() > 2 && !(p = prop_from(a[2]))) {
+  const std::optional<Prop> p = a.size() > 2 ? prop_from(a[2]) : std::nullopt;
+  if (a.size() > 2 && !p) {
     c.error("hud_element: \"" + a[2] + "\" is no property of an element",
             "use show, anchor, x, y, scale, alpha, parent or attach");
     return;
@@ -164,14 +171,16 @@ void element_cmd(console::Console& c, const console::Args& a, Book& b) {
   }
   for (const Found& f : found)
     if (std::string bad = player_set(c, f, *p, a[3], a.source); !bad.empty()) {
-      c.error("hud_element " + id + " " + a[2] + ": " + bad, "type help hud_element");
+      std::string what = "hud_element ";
+      what.append(id).append(" ").append(a[2]).append(": ").append(bad);
+      c.error(what, "type help hud_element");
       return;
     }
 }
 
 void reset_cmd(console::Console& c, const console::Args& a, Book& b) {
-  std::optional<Prop> p;
-  if (a.size() > 2 && !(p = prop_from(a[2]))) {
+  const std::optional<Prop> p = a.size() > 2 ? prop_from(a[2]) : std::nullopt;
+  if (a.size() > 2 && !p) {
     c.error("hud_reset: \"" + a[2] + "\" is no property of an element",
             "use show, anchor, x, y, scale, alpha, parent or attach");
     return;
@@ -210,7 +219,7 @@ std::string layout_path(console::Console& c, const console::Args& a, const char*
     c.error(a[0] + " needs a name", "write " + a[0] + " <name>");
     return {};
   }
-  const std::string path = std::string(kLayoutDir) + "/" + console::cfg_file_name(a[1]);
+  std::string path = std::string(kLayoutDir) + "/" + console::cfg_file_name(a[1]);
   if (!core::stays_inside(path)) {
     c.error(
         std::string("couldn't ") + verb + " " + path + ": the name leads out of the game's folders",
