@@ -65,3 +65,27 @@ TEST(the_console_log_writes_every_line_and_reopens_on_a_change) {
   }
   ge::test::clear_dir(root);
 }
+
+TEST(a_windows_console_log_keeps_each_printed_line_with_its_prefix) {
+  const fs::path root = fs::temp_directory_path() / "ge_window_console_log_test";
+  ge::test::clear_dir(root);
+  ge::console::Console con;
+  gs::ConsoleLogSettings s;
+  gs::add_window_log_settings(con, s);
+  std::tm now{};
+  now.tm_hour = 7;
+  now.tm_min = 3;
+  gs::ConsoleLog log;
+  std::string said;
+  gs::console_log_print(log, s, root.string(), "before", now, said);
+  CHECK(said.empty() && log.file == nullptr);
+  con.execute(
+      "con_logfile 1; con_logfile_flush 1; con_logfile_name mine; con_logfile_prefix \"%H:%M \"");
+  gs::console_log_print(log, s, root.string(), "one\ntwo\n", now, said);
+  CHECK(said.find("Logging console to") == 0);
+  CHECK(slurp(root / "logs" / "mine.log") == "07:03 one\n07:03 two\n");
+  con.execute("con_logfile 0");
+  gs::console_log_print(log, s, root.string(), "after", now, said);
+  CHECK(log.file == nullptr);
+  CHECK(slurp(root / "logs" / "mine.log") == "07:03 one\n07:03 two\nClosing console log.\n");
+}

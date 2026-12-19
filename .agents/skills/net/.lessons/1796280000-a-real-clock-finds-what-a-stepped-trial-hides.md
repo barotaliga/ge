@@ -1,7 +1,7 @@
 ---
 title: Run a server on a real clock with a foreign client before calling its timing right
 date: 2026-12-03
-scope: games/shooters_edge/q3/net/q3_serve.cpp, games/shooters_edge/q3/net/q3_net_server.cpp
+scope: games/shooters_edge/q3/net/q3_serve.cpp, kits/gen3/server_end_impl.hpp
 concepts: [real-clock, residual, microseconds, snapshot-due, frame-jitter, ping, first-ack, lag-meter, extrapolation]
 ---
 
