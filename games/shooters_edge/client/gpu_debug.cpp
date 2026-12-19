@@ -52,7 +52,8 @@ std::vector<std::string> gpu_debug_notes(const GpuDebugSources& s) {
                   v.pitch * 180 / 3.14159265358979323846);
     out.push_back(line);
     // Stand there again (setpos), stage it headless (--views), draw it again (r_viewfrom).
-    for (const std::string& l : getpos_lines(v, s.view_from->place)) out.push_back("again: " + l);
+    for (const std::string& again : getpos_lines(v, s.view_from->place))
+      out.push_back("again: " + again);
   }
   // LOOK: the look and the window.
   out.push_back("# look");
