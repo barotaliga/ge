@@ -1,7 +1,7 @@
 ---
 title: A recording started mid-match needs a game state of the client's own writing, then a whole snapshot it asks for
 date: 2026-12-03
-scope: games/shooters_edge/q3/net/q3_net_client.cpp
+scope: kits/gen3/client_end_impl.hpp
 concepts: [recording, dm-68, mid-match, game-state, whole-snapshot, delta, client-end, interop-script]
 ---
 

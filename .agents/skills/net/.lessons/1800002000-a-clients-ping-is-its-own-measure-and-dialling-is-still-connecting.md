@@ -1,7 +1,7 @@
 ---
 title: A Quake III client's ping is its own measure, and a route being dialled is still connecting
 date: 2026-12-03
-scope: games/shooters_edge/q3/net/q3_net_client.cpp
+scope: kits/gen3/client_end_impl.hpp
 concepts: [ping, snapshot, player-state, lagometer, forward, dial, route, stage, dropped]
 ---
 

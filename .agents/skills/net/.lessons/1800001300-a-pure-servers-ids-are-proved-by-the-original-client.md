@@ -1,7 +1,7 @@
 ---
 title: A pack's id is proved right by the original client's own pack list, and a download crawls unless loading clients are paced by rate
 date: 2026-12-03
-scope: kits/gen3/packs.cpp, games/shooters_edge/q3/net/q3_packs.cpp, games/shooters_edge/q3/net/q3_net_server.cpp
+scope: kits/gen3/packs.cpp, games/shooters_edge/q3/net/q3_packs.cpp, kits/gen3/server_end_impl.hpp
 concepts: [pure-server, pack-id, pure-proof, pack-download, send-window, loading-client, interop-script]
 ---
 

@@ -68,8 +68,8 @@ file system's have their own tables below).
 | cvar.cl_forceavidemo | `cl_forceavidemo 0` | The same stepping and screenshots while playing live | not-taken | our design (Niclas 2026-12-12): as cl_avidemo |
 | cvar.cl_freezedemo | `cl_freezeDemo 0` | Holds a playing demo on its frame | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the setting holds the demo through our `demo_pause 1`/`0` (`genres/shooter/demo_transport.cpp`) |
 | cvar.nextdemo | `nextdemo ""` | A command run when a demo or film ends (the demo loop) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`; run and cleared when a recording plays to its end (`games/shooters_edge/client/team_chat.cpp` `demo_event`; tests/shooters_edge_team_chat_test.cpp) |
-| cvar.cl_shownet | `cl_shownet 0` | Prints each server message's size (1), its parts (2) or its entities (3) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; the lines are the client end's notes (`games/shooters_edge/q3/net/q3_net_client.cpp`: "in: message N, B bytes", what it carried at 2, its entities at 3) |
-| cvar.cl_showsend | `cl_showSend 0` | Prints each packet sent and the moves in it | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; `games/shooters_edge/q3/net/q3_net_client.cpp` ("out: message N, B bytes, M moves") |
+| cvar.cl_shownet | `cl_shownet 0` | Prints each server message's size (1), its parts (2) or its entities (3) | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; the lines are the client end's notes (`kits/gen3/client_end_impl.hpp`: "in: message N, B bytes", what it carried at 2, its entities at 3) |
+| cvar.cl_showsend | `cl_showSend 0` | Prints each packet sent and the moves in it | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; `kits/gen3/client_end_impl.hpp` ("out: message N, B bytes, M moves") |
 | cvar.cl_showtimedelta | `cl_showTimeDelta 0` | Prints the drift between the client's clock and the server's | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`; `games/shooters_edge/q3/net/q3_remote.cpp` ("time delta <ms>" as each snapshot comes) |
 | cvar.cl_debugmove | `cl_debugMove 0` | Draws the mouse's moves on the debug graph (1 yaw, 2 pitch) | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
 | cvar.cl_noprint | `cl_noprint 0` | Nothing is printed to the console | not-taken | our design (triage 2026-12-05): Developer-only switches for the original's internals; ours answer the same questions better (engine/prof, the simulated network, whereis, gpustats, the lab kit). |
@@ -343,7 +343,7 @@ The common layer's own settings a player or a config can touch.
 | cvar.com_hunkmegs | `com_hunkMegs 56` | Megabytes of the level's memory (latched); the famous one a big map needs raised | not-taken | our design: no fixed memory pools |
 | cvar.sv_cheats | `sv_cheats 1` | Read-only switch that lets cheat settings change | done | `engine/console/cvar.cpp` |
 | cvar.showpackets | `showpackets 0` | Prints every packet sent and received | done | the window's setting (`games/shooters_edge/net/remote.cpp`) read by `games/shooters_edge/q3/net/q3_remote.cpp`: a line a message each way, as `cl_shownet 1` with `cl_showsend` |
-| cvar.showdrop | `showdrop 0` | Prints every packet dropped or out of order | done | the window's setting read by `games/shooters_edge/q3/net/q3_remote.cpp`: a snapshot thrown away is named (`games/shooters_edge/q3/net/q3_net_client.cpp`) |
+| cvar.showdrop | `showdrop 0` | Prints every packet dropped or out of order | done | the window's setting read by `games/shooters_edge/q3/net/q3_remote.cpp`: a snapshot thrown away is named (`kits/gen3/client_end_impl.hpp`) |
 | cvar.net_qport | `net_qport <a number picked at start>` | The number a server tells apart clients behind one router by | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`, read by `games/shooters_edge/q3/net/q3_remote.cpp` at the join (1..65535; 0 picks one) |
 | cvar.vm_cgame | `vm_cgame 2` | How the client game's module runs: 0 native, 1 interpreted, 2 compiled | not-taken | our design: the client game is our own code (`docs/porting/client.md`) |
 | cvar.vm_game | `vm_game 2` | The same for the server's rules | not-taken | our design: our rules are C++; mods' modules run on our VM (`docs/porting/rules.md`) |
@@ -543,9 +543,9 @@ the connect and again whenever one changes.
 | info.cl_anonymous | `cl_anonymous 0` | Asks not to be tracked | done | sent from the setting `cl_anonymous` (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | info.password | `password ""` | The password a closed server asks for | done | `games/shooters_edge/q3/net/q3_remote.cpp` |
 | info.cg_predictitems | `cg_predictItems 1` | Whether the client picks items up ahead of the server | done | `games/shooters_edge/q3/client/q3_net_cvars.cpp`: the setting `cg_predictItems` (1); told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`); the server reads it (`games/shooters_edge/q3/server/q3_players.cpp`) |
-| info.protocol | `protocol 68` | Added to the connect: the network protocol's number | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
-| info.qport | `qport <number>` | Added to the connect: tells apart clients behind one router | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
-| info.challenge | `challenge <number>` | Added to the connect: the number the server handed out | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
+| info.protocol | `protocol 68` | Added to the connect: the network protocol's number | done | `kits/gen3/client_end_impl.hpp` |
+| info.qport | `qport <number>` | Added to the connect: tells apart clients behind one router | done | `kits/gen3/client_end_impl.hpp` |
+| info.challenge | `challenge <number>` | Added to the connect: the number the server handed out | done | `kits/gen3/client_end_impl.hpp` |
 | info.resend | `userinfo "<info>"` | Sent again as a command whenever a user info setting changes while connected | done | `games/shooters_edge/q3/net/q3_remote.cpp` (the name, the rate, the figure and the password) |
 | info.setu | (a setting made by `setu`) | Any setting flagged as user info is sent, a mod's own included | done | every user info setting the player made (`setu`, or `set` on a name flagged so) is told at the join and when it moves (`games/shooters_edge/q3/net/q3_remote.cpp`, listed by `games/shooters_edge/net/remote.cpp`) |
 | info.g_redteam | `g_redTeam Stroggs` | Registered by the client as server info: the red team's name | not-taken | the client game registers these two only in the team game's build (Team Arena); the base game's client never makes them |
@@ -558,28 +558,28 @@ The states `clientinfo` prints by number and the connect screen names, and each 
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| state.uninitialized | state 0, uninitialized | Before the client has started | done | no separate state is shown; `games/shooters_edge/q3/net/q3_net_client.cpp` starts idle |
-| state.disconnected | state 1, disconnected | Not talking to a server | done | `games/shooters_edge/q3/net/q3_net_client.cpp` (idle) |
+| state.uninitialized | state 0, uninitialized | Before the client has started | done | no separate state is shown; `kits/gen3/client_end_impl.hpp` starts idle |
+| state.disconnected | state 1, disconnected | Not talking to a server | done | `kits/gen3/client_end_impl.hpp` (idle) |
 | state.authorizing | state 2, authorizing | Not used by the connect; kept for the CD key's check | not-taken | our design: no CD key and no authorize server |
-| state.connecting | state 3, connecting | Asking the server for a challenge (`getchallenge`), again every 3 seconds | done | `games/shooters_edge/q3/net/q3_net_client.cpp` (asking, every 3 s) |
-| state.challenging | state 4, challenging | Sending the `connect` with the user info, again every 3 seconds; a local address starts here | done | `games/shooters_edge/q3/net/q3_net_client.cpp` (connecting) |
-| state.connected | state 5, connected | The channel is up; waiting for the game state | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
+| state.connecting | state 3, connecting | Asking the server for a challenge (`getchallenge`), again every 3 seconds | done | `kits/gen3/client_end_impl.hpp` (asking, every 3 s) |
+| state.challenging | state 4, challenging | Sending the `connect` with the user info, again every 3 seconds; a local address starts here | done | `kits/gen3/client_end_impl.hpp` (connecting) |
+| state.connected | state 5, connected | The channel is up; waiting for the game state | done | `kits/gen3/client_end_impl.hpp` |
 | state.loading | state 6, loading | The game state came; the level is loading | done | `games/shooters_edge/q3/net/q3_remote.cpp` (the loading screen's foot names the map) |
-| state.primed | state 7, primed | Loaded; waiting for the first snapshot | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
-| state.active | state 8, active | In the game | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
+| state.primed | state 7, primed | Loaded; waiting for the first snapshot | done | `kits/gen3/client_end_impl.hpp` |
+| state.active | state 8, active | In the game | done | `kits/gen3/client_end_impl.hpp` |
 | state.cinematic | state 9, cinematic | A film is playing full screen, no server | done | `games/shooters_edge/client/cinematic.cpp`: a film plays full screen over the title, shown 4 by 3, the menu put away while it does |
 | join.port | port 27960 | The server port a `connect` assumes when none is given | done | `games/shooters_edge/q3/net/q3_remote.hpp` |
 | join.authorize | `getKeyAuthorize <anonymous> <key>` | Before a connect to a remote server the CD key is sent to the authorize server | not-taken | our design: no CD key and no authorize server |
 | join.motd-ask | `getmotd "<info>"` | A connect asks the update server for the message of the day | not-taken | our design (triage 2026-12-05): id's update server is gone; nothing to ask. |
 | join.system-cheats | `sv_cheats` in the system info | The server's cheat switch becomes the client's: off holds every cheat setting at its default | done | `games/shooters_edge/q3/net/q3_remote.cpp`: held while joined, let go with the join; on lets them move |
 | join.keepalive | (while loading) | Empty moves keep the connection alive while the level loads | done | `games/shooters_edge/q3/net/q3_remote.cpp` (a move every 50 ms while loading, docs/goals/M74h.md) |
-| join.downloads | `download <file>`, `nextdl <block>`, `donedl` | Files the server names and the client lacks are fetched block by block over the game's connection, then the level is asked for again | done | `games/shooters_edge/q3/net/q3_net_client.cpp`, `games/shooters_edge/q3/net/q3_remote.cpp` |
+| join.downloads | `download <file>`, `nextdl <block>`, `donedl` | Files the server names and the client lacks are fetched block by block over the game's connection, then the level is asked for again | done | `kits/gen3/client_end_impl.hpp`, `games/shooters_edge/q3/net/q3_remote.cpp` |
 | join.pure-proof | `cp <server id> <checksums>` | On a pure server the client sends checksums of the packs it loaded its modules from | done | `kits/gen3/packs.cpp` |
 | join.restart-proof | `vdr` | After a video restart the client tells a pure server to forget its proof | not-taken | our design: no video restart reloads the packs |
-| join.oob.echo | `echo <text>` out of band | A server's echo is answered with the text | done | games/shooters_edge/q3/net/q3_net_client.cpp (`take_out_of_band`) |
-| join.oob.print | `print <text>` out of band | The text is printed in the console (a refusal's reason, an rcon's answer) and kept for the connect screen | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
-| join.oob.disconnect | `disconnect` out of band | From the server's own address it ends the connection | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
-| join.timeout | (silence) | A server silent for `cl_timeout` seconds drops the client, counted over several frames so one hitch does not | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
+| join.oob.echo | `echo <text>` out of band | A server's echo is answered with the text | done | kits/gen3/client_end_impl.hpp (`take_out_of_band`) |
+| join.oob.print | `print <text>` out of band | The text is printed in the console (a refusal's reason, an rcon's answer) and kept for the connect screen | done | `kits/gen3/client_end_impl.hpp` |
+| join.oob.disconnect | `disconnect` out of band | From the server's own address it ends the connection | done | `kits/gen3/client_end_impl.hpp` |
+| join.timeout | (silence) | A server silent for `cl_timeout` seconds drops the client, counted over several frames so one hitch does not | done | `kits/gen3/client_end_impl.hpp` |
 | join.drop-flood | (errors) | Four drop errors within 100 ms of each other turn fatal and end the program | not-taken | our design: a drop never ends the program |
 
 ## Messages a player reads
@@ -594,28 +594,28 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 | msg.connect.resolved | `<server> resolved to <a.b.c.d>:<port>` | Printed as the connect starts | done | the connect says "<server> resolved to <address>" (`games/shooters_edge/q3/net/q3_remote.cpp`) |
 | msg.connect.localhost | `Can't reconnect to localhost.` | `reconnect` with no earlier server, or after a local game | done | `games/shooters_edge/net/remote.cpp` ("you haven't joined a server yet") |
 | msg.connect.not-connected | `Not connected to a server.` | `cmd`, `configstrings` or `serverstatus` with no server | done | `games/shooters_edge/net/game_commands.cpp` |
-| msg.connect.unwanted-challenge | `Unwanted challenge response received.  Ignored.` | A challenge that was not asked for | done | "A challenge nobody asked for came. Ignored." (`games/shooters_edge/q3/net/q3_net_client.cpp`) |
-| msg.connect.dup | `Dup connect received.  Ignored.` | A second connect answer | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("A second connect answer came. Ignored.") |
-| msg.connect.not-connecting | `connectResponse packet while not connecting.  Ignored.` | A connect answer out of turn | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("A connect answer came while not connecting. Ignored.") |
-| msg.connect.other-address | `connectResponse from a different address.  Ignored.` then `<address> should have been <address>` | A connect answer from another address | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("A connect answer came from <address>, not from <address>. Ignored.") |
-| msg.connect.runt | `<address>: Runt packet` | A packet too short to be one | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("<address> sent a packet too short to be one. Ignored.") |
-| msg.drop.timeout | `Server connection timed out.` | The server went silent | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
-| msg.drop.unknown | `Server disconnected for unknown reason` | The server's out-of-band disconnect | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
-| msg.drop.reason | `Server Disconnected - <reason>` | The server dropped the client and said why (kicked, the server quit, ...) | done | `games/shooters_edge/q3/net/q3_net_client.cpp` (the reason itself), shown by `games/shooters_edge/q3/net/q3_remote.cpp` |
-| msg.drop.plain | `Server disconnected` | The server dropped the client with no reason | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
+| msg.connect.unwanted-challenge | `Unwanted challenge response received.  Ignored.` | A challenge that was not asked for | done | "A challenge nobody asked for came. Ignored." (`kits/gen3/client_end_impl.hpp`) |
+| msg.connect.dup | `Dup connect received.  Ignored.` | A second connect answer | done | `kits/gen3/client_end_impl.hpp` ("A second connect answer came. Ignored.") |
+| msg.connect.not-connecting | `connectResponse packet while not connecting.  Ignored.` | A connect answer out of turn | done | `kits/gen3/client_end_impl.hpp` ("A connect answer came while not connecting. Ignored.") |
+| msg.connect.other-address | `connectResponse from a different address.  Ignored.` then `<address> should have been <address>` | A connect answer from another address | done | `kits/gen3/client_end_impl.hpp` ("A connect answer came from <address>, not from <address>. Ignored.") |
+| msg.connect.runt | `<address>: Runt packet` | A packet too short to be one | done | `kits/gen3/client_end_impl.hpp` ("<address> sent a packet too short to be one. Ignored.") |
+| msg.drop.timeout | `Server connection timed out.` | The server went silent | done | `kits/gen3/client_end_impl.hpp` |
+| msg.drop.unknown | `Server disconnected for unknown reason` | The server's out-of-band disconnect | done | `kits/gen3/client_end_impl.hpp` |
+| msg.drop.reason | `Server Disconnected - <reason>` | The server dropped the client and said why (kicked, the server quit, ...) | done | `kits/gen3/client_end_impl.hpp` (the reason itself), shown by `games/shooters_edge/q3/net/q3_remote.cpp` |
+| msg.drop.plain | `Server disconnected` | The server dropped the client with no reason | done | `kits/gen3/client_end_impl.hpp` |
 | msg.drop.disconnected | `Disconnected from server` | The player's own `disconnect` | done | `games/shooters_edge/net/remote.cpp` ("disconnected from <server>") |
 | msg.drop.banner | `********************` / `ERROR: <text>` / `********************` | Every drop's reason, printed between two rows of stars | done | a link the game breaks off itself (a message it cannot read, commands overflowing, a level's file it cannot have) is told as the reason between two rows of 20 stars, "ERROR: <text>"; a server's own goodbye, a timeout and a failed route keep our one line (`games/shooters_edge/q3/net/q3_remote.cpp`, `Q3ClientEvent::broken`) |
-| msg.drop.overflow | `Client command overflow` | Too many commands to the server went unanswered | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
+| msg.drop.overflow | `Client command overflow` | Too many commands to the server went unanswered | done | `kits/gen3/client_end_impl.hpp` |
 | msg.drop.illegible | `CL_ParseServerMessage: Illegible server message` | A server message that does not read | done | `games/shooters_edge/q3/net/q3_remote.cpp` ("The server's message could not be read: ...") |
 | msg.drop.read-past | `CL_ParseServerMessage: read past end of server message` | A server message cut short | done | `games/shooters_edge/q3/net/q3_remote.cpp` (the same line, with the reason) |
-| msg.drop.cycled | `CL_GetServerCommand: a reliable command was cycled out` | The client fell too far behind the server's commands | not-taken | our design: the window reads every server command as its message arrives (`games/shooters_edge/q3/net/q3_net_client.cpp`), so none waits unread to be cycled out |
-| msg.drop.server-error | (the server's own text) | A server's error text sent to the client is the drop's reason | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
-| msg.net.delta-invalid | `Delta from invalid frame (not supposed to happen!).` | A snapshot built on one the client never had | done | "A snapshot was thrown away: it was built on a snapshot that was never good" (`games/shooters_edge/q3/net/q3_net_client.cpp`) |
+| msg.drop.cycled | `CL_GetServerCommand: a reliable command was cycled out` | The client fell too far behind the server's commands | not-taken | our design: the window reads every server command as its message arrives (`kits/gen3/client_end_impl.hpp`), so none waits unread to be cycled out |
+| msg.drop.server-error | (the server's own text) | A server's error text sent to the client is the drop's reason | done | `kits/gen3/client_end_impl.hpp` |
+| msg.net.delta-invalid | `Delta from invalid frame (not supposed to happen!).` | A snapshot built on one the client never had | done | "A snapshot was thrown away: it was built on a snapshot that was never good" (`kits/gen3/client_end_impl.hpp`) |
 | msg.net.delta-old | `Delta frame too old.` | A snapshot built on one the client no longer holds | done | "A snapshot was thrown away: the snapshot it was built on is too old" |
 | msg.net.entities-old | `Delta parseEntitiesNum too old.` | The same for its entities | done | "A snapshot was thrown away: the things it was built on are too old" |
 | msg.download.missing | `WARNING: You are missing some files referenced by the server:` then the files, `You might not be able to join the game` and `Go to the setting menu to turn on autodownload, or get the file elsewhere` | With downloads off, the packs the client lacks are listed and the join goes on | done | `games/shooters_edge/q3/net/q3_remote.cpp` (the level not at hand: the join ends naming the pack and `cl_allowdownload`; at hand: "The server reads packs this game does not have: <list>. ..." and "Set cl_allowdownload to 1 to fetch them, or get them elsewhere.") |
 | msg.download.need | `Need paks: <list>` | With downloads on, the packs about to be fetched | done | `games/shooters_edge/q3/net/q3_remote.cpp` (one "Fetching" line a pack, then "Fetched <pack> (<n> KiB)") |
-| msg.download.unasked | `Server sending download, but no download was requested` | A block nobody asked for | done | `games/shooters_edge/q3/net/q3_net_client.cpp` ("The server began sending a file nobody asked it for. Ignored.") |
+| msg.download.unasked | `Server sending download, but no download was requested` | A block nobody asked for | done | `kits/gen3/client_end_impl.hpp` ("The server began sending a file nobody asked it for. Ignored.") |
 | msg.download.create | `Could not create <file>` | The fetched file cannot be written | done | `games/shooters_edge/q3/net/q3_remote.cpp` ("<pack> came but was not kept: <why>") |
 | msg.download.refused | (the server's text) | A server that will not send a file says why, and the join ends | done | `games/shooters_edge/q3/net/q3_remote.cpp` ("The server will not send <pack>: <why>"; a level the window already holds is played without it) |
 | msg.rcon.no-password | `You must set 'rconpassword' before` / `issuing an rcon command.` | `rcon` with no password set | done | `games/shooters_edge/q1/net/qw_admin.cpp` (its usage line names `rcon_password`) |
@@ -658,11 +658,11 @@ Quoted exactly. A row is `done` when ours says the same thing in its own words.
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| demo.record | `record <name>` | Records what the client receives to `demos/<name>.dm_68` | done | `games/shooters_edge/client/listen_record.cpp`, `games/shooters_edge/q3/net/q3_net_client.cpp` (docs/goals/M74c.md) |
+| demo.record | `record <name>` | Records what the client receives to `demos/<name>.dm_68` | done | `games/shooters_edge/client/listen_record.cpp`, `kits/gen3/client_end_impl.hpp` (docs/goals/M74c.md) |
 | demo.record.auto | `record` | The first free of `demo0000` .. `demo9999` | done | `games/shooters_edge/q3/client/q3_cvars.cpp` (`record_next`) |
-| demo.record.midgame | (a recording begun mid-match) | Opens with a game state written from what the client holds, then waits for a whole snapshot | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
-| demo.record.end | (the file's end) | Two closing words mark the end, written by `stoprecord` or a disconnect | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
-| demo.record.level | (a new level while recording) | The recording runs on through a level change | done | `games/shooters_edge/q3/net/q3_net_client.cpp` |
+| demo.record.midgame | (a recording begun mid-match) | Opens with a game state written from what the client holds, then waits for a whole snapshot | done | `kits/gen3/client_end_impl.hpp` |
+| demo.record.end | (the file's end) | Two closing words mark the end, written by `stoprecord` or a disconnect | done | `kits/gen3/client_end_impl.hpp` |
+| demo.record.level | (a new level while recording) | The recording runs on through a level change | done | `kits/gen3/client_end_impl.hpp` |
 | demo.record.sp | `ui_recordSPDemo` | When set by the single-player menu, a second `record` is silently ignored | done | match_record: a recording begun with ui_recordSPDemo set (the hosted menu's cvar) is quiet: a second record is ignored, no RECORDING line (q3_recording_line) |
 | demo.play | `demo <name>` | Plays `demos/<name>.dm_68` | done | `games/shooters_edge/client/demo_playback.cpp`, `games/shooters_edge/q3/client/q3_demo_play.cpp` |
 | demo.play.ext | `.dm_66`, `.dm_67`, `.dm_68` | With no extension each protocol's is tried in turn; a name with one is opened as named | done | `games/shooters_edge/q3/client/q3_demo_dm68.hpp` (docs/goals/M74g.md plays a pack's `.dm_66`) |
