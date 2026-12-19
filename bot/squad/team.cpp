@@ -535,6 +535,7 @@ bool bot_team_start(BotTeam& t, const BotTeamConfig& cfg, std::string& error) {
     return false;
   }
   std::shared_ptr<Mount> mount = mount_of(t);
+  *mount = Mount{};  // a team made where an earlier one stood starts with no packs mounted
   mount->basedir = cfg.basedir;
   mount->content = cl::find_profile(t.game->content);
   for (int k = 0; k < cfg.bots; k++) {

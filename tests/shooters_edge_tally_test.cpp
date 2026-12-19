@@ -16,6 +16,7 @@
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_stats.hpp"
 #include "shooters_edge/server/rules_world.hpp"
+#include "shooters_edge_sebot_rig.hpp"
 
 namespace gn = ge::net;
 namespace se = shooters_edge::net;
@@ -161,22 +162,22 @@ TEST(classic_report_a_side_gone_is_a_forfeit_and_a_warmup_counts_nothing) {
   CHECK(r.teams.empty());
 }
 
-// The server's own: three bots play out a 20 s match offline; the core keeps its report when
-// the map changes after the intermission.
+// The server's own: three sebot clients play out a 20 s match on the halls; the core keeps its
+// report when the map changes after the intermission.
 gn::MatchReport bot_match(int& reports) {
   ge::server::ServerConfig c;
   c.hostname = "Report Night";
-  c.map = "arena";
   c.maxclients = 8;
-  c.bots = 3;
   c.seed = 5;
   c.rules["timelimit"] = "0.34";
-  ge::server::Server s;
+  ge::test::SebotServer r;
   std::string error;
-  CHECK_MSG(ge::server::server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
-  for (int f = 0; f < 2600; f++) ge::server::server_frame(s);  // 34 s
-  reports = static_cast<int>(s.reports.size());
-  return s.reports.empty() ? gn::MatchReport{} : s.reports.back();
+  CHECK_MSG(ge::test::sebot_server_open(r, c, "ge_se_tally", {{"", 4, 3}}, error), error);
+  for (int f = 0; f < 2600; f++) ge::test::sebot_server_frame(r);  // 34 s
+  reports = static_cast<int>(r.s.reports.size());
+  gn::MatchReport out = r.s.reports.empty() ? gn::MatchReport{} : r.s.reports.back();
+  ge::test::sebot_server_close(r);
+  return out;
 }
 
 TEST(classic_report_a_bot_match_reports_once_at_its_time_limit) {
@@ -184,14 +185,14 @@ TEST(classic_report_a_bot_match_reports_once_at_its_time_limit) {
   const gn::MatchReport r = bot_match(count);
   CHECK_MSG(count == 1, std::to_string(count) + " reports");
   CHECK(r.server == "Report Night");
-  CHECK(r.map == "arena");
+  CHECK(r.map == "halls");
   CHECK(r.mode == "ffa");
   CHECK_MSG(r.ended == gn::MatchEnd::limit, gn::match_end_name(r.ended));
   CHECK_MSG(r.duration_ms > 19000 && r.duration_ms < 21000, std::to_string(r.duration_ms));
   CHECK(r.players.size() == 3);
   int64_t frags = 0, deaths = 0;
   for (const gn::ReportPlayer& p : r.players) {
-    CHECK(p.bot);
+    CHECK_MSG(p.name.rfind("gebot", 0) == 0, p.name);  // sebot clients: players to the server
     CHECK(p.account == 0);
     frags += p.frags;
     deaths += p.deaths;

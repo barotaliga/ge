@@ -1,8 +1,9 @@
 // Tests: the commands a shooter's frame ran, handed to the server core's recorder
 // (games/shooters_edge/server/commands_ran.hpp, genres/shooter's `Server::ran`). The loop keeps
 // each command as the speed check let it through and the hand-over keeps every field; a match of
-// bots on Quake's arena, recorded, holds every bot's commands on the commands track with the loop's
-// buttons named, while the recording still plays back; `sv_demo_inputs 0` leaves the track out.
+// sebot clients on the furnished halls, recorded, holds every bot's commands on the commands track
+// with the loop's buttons named, while the recording still plays back; `sv_demo_inputs 0` leaves
+// the track out.
 //
 // ge:summary Tests: a shooter's commands kept as run and recorded on the commands track
 // ge:keywords test commands-track tv_commands ran_commands player-input recording demo-inputs
@@ -11,6 +12,11 @@
 #include <string>
 #include <vector>
 
+#include <filesystem>
+
+#include "bot/q1/match.hpp"
+#include "bot/q1/squad_q1.hpp"
+#include "bot/squad/beside.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "replay/commands.hpp"
@@ -29,38 +35,56 @@ namespace ss = shooters_edge::server;
 
 namespace {
 
-gs::ServerConfig arena(int demo_inputs) {
+gs::ServerConfig arena(int demo_inputs, const std::string& root) {
   gs::ServerConfig c;
   c.hostname = "Arena Night";
-  c.map = "arena";
+  c.map = "halls";
+  c.root = root;
   c.maxclients = 8;
-  c.bots = 4;
   c.seed = 5;
   c.demo_inputs = demo_inputs;
   c.bots_rest = 0;  // a match of bots alone, recorded: it plays on with no person on
   return c;
 }
 
-// Seven seconds of a match of bots recorded; the recording's bytes.
+// Seven seconds of a match of four sebot clients recorded, once all four play; its bytes.
 std::vector<uint8_t> record_match(int demo_inputs, std::string& error) {
+  const std::string root = (std::filesystem::temp_directory_path() / "ge_se_commands_ran").string();
+  if (!se::team_halls_folder(root, error)) return {};
   gn::SimNetwork net = gn::make_sim_network(5, {});
   gn::Transport port;
   gn::open_sim_transport(port, net, gn::sim_address(0, 27500));
   gs::Server s;
-  if (!gs::server_open(s, se::qw_game(), arena(demo_inputs), &port, nullptr, error)) return {};
-  for (int f = 0; f < 77; f++) {
+  if (!gs::server_open(s, se::qw_game(), arena(demo_inputs, root), &port, nullptr, error))
+    return {};
+  se::Beside bots;
+  se::BesideConfig bc;
+  bc.game = &se::squad_q1();
+  bc.net = &net;
+  bc.server = gn::sim_address(0, 27500);
+  bc.sides = {{"", 4, 4}};
+  bc.basedir = root;
+  if (!se::beside_start(bots, bc, error)) return {};
+  const auto frame = [&] {
     gn::sim_advance(net, s.now_us);
     gs::server_frame(s);
+    se::beside_tick(bots, s.now_us);
+  };
+  for (int f = 0; f < 77 * 10 && se::beside_on_map(bots) < 4; f++) frame();
+  if (se::beside_on_map(bots) < 4) {
+    error = std::to_string(se::beside_on_map(bots)) + " of 4 sebots on the map after 10 s";
+    return {};
   }
+  for (int f = 0; f < 77; f++) frame();
   gs::Recording rec;
   rec.keyframe_seconds = 2;
   if (!gs::record_begin(rec, s, error)) return {};
   for (int f = 0; f < 77 * 7; f++) {
-    gn::sim_advance(net, s.now_us);
-    gs::server_frame(s);
+    frame();
     gs::record_frame(rec, s);
   }
   gs::record_finish(rec, s);
+  se::beside_stop(bots);
   gs::server_close(s);
   return rec.bytes;
 }

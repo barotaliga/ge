@@ -20,7 +20,7 @@ target_compile_options(bot_brain PUBLIC "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:SHELL:
 target_include_directories(bot_brain PUBLIC "$<$<CXX_COMPILER_ID:MSVC>:${PROJECT_SOURCE_DIR}>")
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_brain)
 
-add_library(bot_squad STATIC squad/feed.cpp squad/squad_map.cpp squad/team.cpp squad/team_areas.cpp
+add_library(bot_squad STATIC squad/beside.cpp squad/feed.cpp squad/squad_map.cpp squad/team.cpp squad/team_areas.cpp
                              squad/team_nav.cpp squad/team_view.cpp)
 target_link_libraries(bot_squad PUBLIC bot_brain shooters_edge_netbase ge_classic shooters_edge_bot_tables
                                        ge_shooterbots ge_brush ge_lab ge_play)
@@ -61,7 +61,7 @@ endif()
 # `bot_q1_match`: the recorded team game over our own server that the labs and tests play
 # (q1/match.hpp): a server and the game's client beside the squad, so never part of `sebot`.
 if(TARGET bot_q1)
-  add_library(bot_q1_match STATIC q1/match.cpp)
+  add_library(bot_q1_match STATIC q1/halls.cpp q1/match.cpp)
   target_link_libraries(bot_q1_match PUBLIC bot_q1 shooters_edge_bots shooters_edge_classic)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q1_match)
 endif()
