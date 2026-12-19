@@ -246,6 +246,51 @@ TEST(a_head_wrenched_round_turns_no_more_than_ninety_degrees) {
   }
 }
 
+// How far the head leans across the trunk (toward the trunk's side fin), in degrees.
+double lean_deg(const gr::Body& b) {
+  const gr::BonePoints& t = b.bone[0];
+  const gr::BonePoints& h = b.bone[1];
+  const Vec3 side{b.at[t.side].x - b.at[t.b].x, b.at[t.side].y - b.at[t.b].y,
+                  b.at[t.side].z - b.at[t.b].z};
+  const Vec3 up{b.at[h.b].x - b.at[h.a].x, b.at[h.b].y - b.at[h.a].y, b.at[h.b].z - b.at[h.a].z};
+  const double c = (side.x * up.x + side.y * up.y + side.z * up.z) /
+                   std::sqrt((side.x * side.x + side.y * side.y + side.z * side.z) *
+                             (up.x * up.x + up.y * up.y + up.z * up.z));
+  return 90 - std::acos(c) * 180 / 3.14159265358979323846;
+}
+
+TEST(a_joint_with_a_lean_leans_across_no_more_than_it_says) {
+  gr::BoxWorld w;
+  const gr::World world = gr::world_of(w);
+  gr::Settings set = quake_like();
+  set.gravity = {0, 0, 0};
+  double most[2] = {0, 0}, most_side[2] = {0, 0};
+  for (int32_t held = 0; held < 2; ++held) {
+    gr::Shape shape = gr::biped();
+    if (held) shape.limit[0].lean_deg = 7;
+    const auto mesh = mesh_of(shape, {0, 0, 0}, 30, 56, 16);
+    gr::Frame f;
+    gr::Body b = gr::make_body(shape, gr::fit_shape(shape, mesh, f), {0, 0, 0}, set);
+    const double start = lean_deg(b);
+    const double side_start = dist(b.at[b.bone[0].side], b.at[b.bone[1].b]);
+    const gr::BonePoints& t = b.bone[0];
+    const gr::BonePoints& h = b.bone[1];
+    const Vec3 side{b.at[t.side].x - b.at[t.b].x, b.at[t.side].y - b.at[t.b].y,
+                    b.at[t.side].z - b.at[t.b].z};
+    for (int i = 0; i < 2 * 120; ++i) {
+      if (i < 60) gr::strike(b, b.at[h.b], {side.x * 40, side.y * 40, side.z * 40});
+      gr::step_body(b, world);
+      most[held] = std::fmax(most[held], std::fabs(lean_deg(b) - start));
+      most_side[held] =
+          std::fmax(most_side[held], std::fabs(dist(b.at[t.side], b.at[h.b]) - side_start));
+    }
+  }
+  CHECK_MSG(most[0] > 40, "free, the push leans the head right across");
+  CHECK_MSG(most_side[1] < 0.3 * most_side[0],
+            "with a lean its far end keeps about as far from the trunk's side fin as it died");
+  CHECK_MSG(most[1] < 0.5 * most[0], "so it leans across far less");
+}
+
 TEST(knees_never_bend_the_wrong_way) {
   gr::BoxWorld w;
   const gr::World world = gr::world_of(w);

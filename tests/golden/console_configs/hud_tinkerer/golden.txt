@@ -3,22 +3,26 @@
 "hud_frags_scale" is "2" (default "")
 
 Related: hud_frags_x and hud_frags_y
+hud_frags_scale is not one of this game's settings: config.cfg line 6 made it.
 > tap f5
 > tap f5
 > hud_frags_scale
 "hud_frags_scale" is "1.25" (default "")
 
 Related: hud_frags_x and hud_frags_y
+hud_frags_scale is not one of this game's settings: config.cfg line 6 made it.
 > tap f6
 > tap f7
 > hud_clock_show
 "hud_clock_show" is "0" (default "")
 
 Related: hud_clock_align
+hud_clock_show is not one of this game's settings: config.cfg line 7 made it.
 > hud_frags_scale
 "hud_frags_scale" is "1" (default "")
 
 Related: hud_frags_x and hud_frags_y
+hud_frags_scale is not one of this game's settings: config.cfg line 6 made it.
 wrote config.cfg
 --- config.cfg as saved
 // written by cfg_save: what you changed from the defaults: binds, aliases, settings

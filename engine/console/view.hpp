@@ -175,6 +175,8 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   // Registers the view's cvars and commands on `c` (toggleconsole, clear) and takes `c`'s printing
   // into the scrollback.
   explicit ConsoleView(Console& c);
+  // The console it shows (its settings: the text markup's colour codes, markup.hpp).
+  const Console& console() const { return c_; }
 
   // SLIDING. `frame` moves the drop toward open or closed at con_speed and advances the clock.
   // Opening or closing it lets the notify lines so far go while `con_clearnotify` is 1.

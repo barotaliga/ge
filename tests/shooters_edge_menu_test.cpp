@@ -362,6 +362,33 @@ TEST(escape_opens_the_menu_and_backs_out_of_it) {
   CHECK(!w.ran.empty() && w.ran.back() == "quit");
 }
 
+TEST(escape_on_the_first_page_of_a_menu_that_stays_does_nothing) {
+  World w;
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  sm::Host host{.console = &w.con, .maps = {"start"}, .stays = true};
+  g.update({}, true, host, 0.016);
+  CHECK(g.open() && g.main().top().id == "main");
+  (void)g.take_cue();
+  MenuInput back;
+  back.back = true;
+  g.update(back, false, host, 0.016);  // nothing loaded: the page stays, no frame without it
+  CHECK(g.open() && g.main().top().id == "main");
+  CHECK(g.take_cue() == ge::ui::MenuCue::none);  // and unheard
+  MenuInput down;
+  down.down = true;
+  MenuInput accept;
+  accept.accept = true;
+  g.update(down, false, host, 0.016);
+  g.update(accept, false, host, 0.016);  // SINGLE PLAYER
+  CHECK(g.main().top().id == "single");
+  g.update(back, false, host, 0.016);  // a page under it still backs out to the first
+  CHECK(g.open() && g.main().top().id == "main");
+  host.stays = false;  // a level loaded: ESCAPE puts the menu away again
+  g.update(back, false, host, 0.016);
+  CHECK(!g.open());
+}
+
 TEST(quakes_menu_words_open_each_page) {
   World w;
   sm::GameMenu g;

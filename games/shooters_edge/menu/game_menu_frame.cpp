@@ -157,6 +157,8 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
     asked.accept = in.letter == 'y';
     asked.back = in.letter == 'n';
   }
+  // A menu that stays up with nothing loaded: ESCAPE on its first page is let be, unheard.
+  if (host.stays && asked.back && main_.at_root()) return;
   // ENTER on a pick that names a page opens it (a place's bot picked by its head), where the
   // arrows still step through the picks.
   std::vector<ui::MenuEvent> events;

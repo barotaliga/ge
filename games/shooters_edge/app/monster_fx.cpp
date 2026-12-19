@@ -856,6 +856,7 @@ bool flash_light(Flash f, const double at[3], double age, Light* out) {
   for (int k = 0; k < 3; ++k) out->pos[k] = at[k];
   out->radius = f == Flash::bfg ? 7 : 5;  // metres: a gun's as the classic muzzle light
   for (int k = 0; k < 3; ++k) out->colour[k] = 2.0 * left * double(rgb[k]);
+  out->group = kLightMuzzle;
   return true;
 }
 

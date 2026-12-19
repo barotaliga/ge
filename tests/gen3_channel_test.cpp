@@ -4,7 +4,7 @@
 // datagrams dropped and the lost counted; damage refused; and the mask undone by the other end.
 //
 // ge:summary Test: Quake III Arena's channel: headers, pieces joined, losses, the mask both ways
-// ge:keywords test q3 channel netchan qport fragment piece lost stale mask challenge
+// ge:keywords test q3 channel netchan qport fragment piece lost stale mask challenge longest
 // ge:skill net shooter testing
 #include <array>
 #include <cstdint>
@@ -155,6 +155,29 @@ TEST(damage_is_refused) {
   uint8_t buffer[ge::gen3::kMaxPacket];
   CHECK(ge::gen3::channel_transmit(p.server, pattern(ge::gen3::kMaxMessage + 1, 3), buffer) == 0);
   CHECK(p.server.outgoing_sequence == 1);
+}
+
+// A game whose messages run longer sets the channel's `longest`: a message past the default is
+// cut, sent and joined whole, and one past the game's own longest is still refused.
+TEST(a_game_with_longer_messages_sends_and_joins_them) {
+  Pair p;
+  p.client.longest = p.server.longest = 32768;
+  const std::vector<uint8_t> message = pattern(30000, 5);
+  const auto datagrams = send(p.server, message);
+  CHECK(datagrams.size() == 30000 / ge::gen3::kPieceBytes + 1);
+  std::span<const uint8_t> got;
+  ge::gen3::ChannelRead read = ge::gen3::ChannelRead::refused;
+  for (const auto& d : datagrams) read = ge::gen3::channel_process(p.client, d, got);
+  CHECK(read == ge::gen3::ChannelRead::message);
+  CHECK(got.size() == message.size() && std::equal(got.begin(), got.end(), message.begin()));
+  uint8_t buffer[ge::gen3::kMaxPacket];
+  CHECK(ge::gen3::channel_transmit(p.server, pattern(32769, 3), buffer) == 0);
+  // The default channel joins no message past its own longest.
+  Pair narrow;
+  const auto wide = send(p.server, pattern(20000, 9));
+  read = ge::gen3::ChannelRead::refused;
+  for (const auto& d : wide) read = ge::gen3::channel_process(narrow.client, d, got);
+  CHECK(read != ge::gen3::ChannelRead::message);
 }
 
 // A message's start as its writer makes it: the leading words through the bit stream.

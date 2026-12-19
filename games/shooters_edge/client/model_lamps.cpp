@@ -13,25 +13,46 @@
 
 namespace shooters_edge::client {
 
-LampsOnModel lamps_on_model(std::span<const ge::brush::app::GpuLight> lamps, const double mid[3],
-                            double floor_light, const LampClear& clear) {
+namespace {
+
+double tint_of(double r, double g, double b) {
+  const double top = std::max({r, g, b, 1e-9});
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / top;
+}
+
+}  // namespace
+
+void lamps_of(std::span<const ge::brush::app::GpuLight> lights, std::vector<Lamp>& out) {
+  out.clear();
+  for (const ge::brush::app::GpuLight& l : lights) {
+    if (l.more[2] < 0.5 || l.info[2] > 0.5 || l.colour[3] > 0.5) continue;
+    out.push_back({{l.pos[0], l.pos[1], l.pos[2]},
+                   l.pos[3] / 1.5,
+                   tint_of(l.colour[0], l.colour[1], l.colour[2])});
+  }
+}
+
+void lamps_of(std::span<const ge::brush::app::PointLight> lights, std::vector<Lamp>& out) {
+  out.clear();
+  for (const ge::brush::app::PointLight& l : lights) {
+    if (l.physical || l.reach <= 0) continue;
+    out.push_back(
+        {{l.pos[0], l.pos[1], l.pos[2]}, l.reach, tint_of(l.colour[0], l.colour[1], l.colour[2])});
+  }
+}
+
+LampsOnModel lamps_on_model(std::span<const Lamp> lamps, const double mid[3], double floor_light,
+                            const LampClear& clear) {
   LampsOnModel on;
   if (floor_light <= 0) return on;
   double given = 0;
   double pull[3] = {0, 0, 0};
-  for (const ge::brush::app::GpuLight& lamp : lamps) {
-    if (lamp.more[2] < 0.5 || lamp.info[2] > 0.5 || lamp.colour[3] > 0.5) continue;
-    const double at[3] = {lamp.pos[0], lamp.pos[1], lamp.pos[2]};
-    const double way[3] = {at[0] - mid[0], at[1] - mid[1], at[2] - mid[2]};
+  for (const Lamp& lamp : lamps) {
+    const double way[3] = {lamp.pos[0] - mid[0], lamp.pos[1] - mid[1], lamp.pos[2] - mid[2]};
     const double d = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
-    const double end = lamp.pos[3] / 1.5;  // where its light ends, m
-    if (d >= end || d < 1e-6) continue;
-    const double top =
-        std::max({double(lamp.colour[0]), double(lamp.colour[1]), double(lamp.colour[2]), 1e-9});
-    const double tint =
-        (0.2126 * lamp.colour[0] + 0.7152 * lamp.colour[1] + 0.0722 * lamp.colour[2]) / top;
-    const double weight = (end - d) / ge::brush::kUnitM / 255.0 * tint;
-    if (weight <= 0 || (clear && !clear(at, mid))) continue;
+    if (d >= lamp.end || d < 1e-6) continue;
+    const double weight = (lamp.end - d) / ge::brush::kUnitM / 255.0 * lamp.tint;
+    if (weight <= 0 || (clear && !clear(lamp.pos, mid))) continue;
     given += weight;
     for (int c = 0; c < 3; c++) pull[c] += way[c] / d * weight;
   }
@@ -40,6 +61,13 @@ LampsOnModel lamps_on_model(std::span<const ge::brush::app::GpuLight> lamps, con
   on.share = std::min(given / floor_light, kLampMost);
   for (int c = 0; c < 3; c++) on.toward[c] = pull[c] / size;
   return on;
+}
+
+LampsOnModel lamps_on_model(std::span<const ge::brush::app::GpuLight> lamps, const double mid[3],
+                            double floor_light, const LampClear& clear) {
+  std::vector<Lamp> as;
+  lamps_of(lamps, as);
+  return lamps_on_model(std::span<const Lamp>(as), mid, floor_light, clear);
 }
 
 ModelShade shade_by_lamps(const LampsOnModel& on, const float l[3], float ambient_share,
