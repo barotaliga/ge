@@ -578,6 +578,10 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       const double hidden = effects::lamps_hidden(*way, mid);
       for (double& c : raw_rgb) c *= 1 - hidden;
     }
+    if (in_place.grey_light) {  // r_colored_lights 0: the floor's light grey
+      const double y = std::max({raw_rgb[0], raw_rgb[1], raw_rgb[2]});
+      raw_rgb[0] = raw_rgb[1] = raw_rgb[2] = y;
+    }
     if (p.infra_red) {
       raw_rgb[0] = 1;
       raw_rgb[1] = raw_rgb[2] = 0;
