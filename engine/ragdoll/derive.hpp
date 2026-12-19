@@ -31,7 +31,7 @@
 //
 // ge:summary Ragdoll bones derived from a model's animation frames: rigid parts, joints, the tree
 // ge:keywords ragdoll derive derive_rig fit_rig bind_rig rig rigid-parts joints skeleton
-// ge:keywords vertex-animation frames clustering kabsch horn quaternion auto-rig bone-derivation
+// ge:keywords vertex-animation frames clustering kabsch horn quaternion auto-rig bone-derivation ties
 // ge:skill assets
 // ge:test tests/ragdoll_derive_test.cpp
 #pragma once
@@ -82,6 +82,15 @@ struct Rig {
   std::vector<Vec3> rest;  // the first frame's vertices
   double size = 1;         // the rest's bounding box diagonal
   int32_t frames_read = 0;
+  // Skin between parts the tree does not join (two parts with others between them, a mesh's long
+  // triangle across them): one edge for each such pair, its two vertices and the shortest and
+  // longest the frames make it. `fit_rig` holds the body to that range (`Fit::tie`), so bends at
+  // the joints between, each inside its own range, cannot add up past what the animation does.
+  struct Tie {
+    uint32_t a = 0, b = 0;
+    double lo = 0, hi = 0;
+  };
+  std::vector<Tie> ties;
   double mismatch = 0;  // the worst part's RMS stray from its rigid motion, of the size
 };
 

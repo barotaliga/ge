@@ -109,6 +109,13 @@ A vertex-animated model has no skeleton, but its frames show which vertices move
   and Quake II's gunner's skin tore from 1.5 to 3.1 times. Over a ledge's brink the derived figure's knee now bends 36 degrees
   lying face up with the shin hanging, and stays within 7 degrees of straight face down; a
   generic shape's hinges are unchanged.
+- **Ties.** Two parts the mesh joins but the tree does not (an ogre's forearm resting on its
+  trunk, a hand on a hip) can each stay inside their joints' ranges while the joints between
+  them, together, pull the skin across apart. For each such pair `derive_rig` keeps a tie
+  (`Rig::ties`, at most `kMaxTies`): the longest edge across and the range of its length over the
+  frames, widened 10%. `fit_rig` places its ends on the two bones (`Fit::tie`) and each pass the
+  body keeps them within the range, moving both bones as rigid bodies. Ties between parts the
+  tree joins were tried and dropped: the joint's range already holds them.
 - **At death** `fit_rig` places each part rigidly from its first-frame vertices onto the pose it
   died in, and `bind_rig` binds each vertex to its part's bone, blended along the skin within
   `kRigSmooth` (0.22) of the height.

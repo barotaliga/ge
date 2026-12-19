@@ -46,6 +46,8 @@ constexpr double kApartCost = 3;
 constexpr double kLeastVolume = 0.05;
 // The same caps on a bone's girth and a free end's reach as `fit_shape` uses.
 constexpr double kReachOverGirth = 1.15;
+// A tie's range, this share wider each way than the frames make the edge.
+constexpr double kTieSlack = 0.1;
 
 // Squarings of the shifted matrix in `top_eigen`: the top eigenvector's share grows as the power
 // 2^k of its eigenvalue's lead over the next.
@@ -828,6 +830,41 @@ Rig derive_rig(const Animation& anim, const Derive& d) {
       }
       s.limit[s.limits++] = lim;
     }
+    // Ties: for every two parts the mesh joins but the tree does not, the longest edge between
+    // them and the range of lengths the frames give it.
+    rig.ties.clear();
+    {
+      std::vector<std::vector<int64_t>> best(np, std::vector<int64_t>(np, -1));
+      std::vector<std::vector<double>> best_len(np, std::vector<double>(np, 0));
+      for (size_t t = 0; t + 2 < anim.triangles.size(); t += 3)
+        for (int e = 0; e < 3; ++e) {
+          const uint32_t i = anim.triangles[t + e], j = anim.triangles[t + (e + 1) % 3];
+          if (i >= static_cast<uint32_t>(nv) || j >= static_cast<uint32_t>(nv)) continue;
+          int32_t a = rig.part[i], b = rig.part[j];
+          if (a == b || parent[a] == b || parent[b] == a) continue;
+          const double l = length(sub(rig.rest[i], rig.rest[j]));
+          const uint32_t lo_v = a < b ? i : j, hi_v = a < b ? j : i;
+          if (a > b) std::swap(a, b);
+          if (l > best_len[a][b]) best_len[a][b] = l, best[a][b] = (int64_t{lo_v} << 32) | hi_v;
+        }
+      for (int32_t a = 0; a < np; ++a)
+        for (int32_t b = a + 1; b < np; ++b) {
+          if (best[a][b] < 0 || static_cast<int32_t>(rig.ties.size()) >= kMaxTies) continue;
+          Rig::Tie t;
+          t.a = static_cast<uint32_t>(best[a][b] >> 32);
+          t.b = static_cast<uint32_t>(best[a][b] & 0xffffffff);
+          t.lo = std::numeric_limits<double>::max();
+          for (int32_t k = 0; k < kf; ++k) {
+            const double l =
+                length(sub(at(k, static_cast<int32_t>(t.a)), at(k, static_cast<int32_t>(t.b))));
+            t.lo = l < t.lo ? l : t.lo;
+            t.hi = l > t.hi ? l : t.hi;
+          }
+          t.lo *= 1 - kTieSlack;
+          t.hi *= 1 + kTieSlack;
+          rig.ties.push_back(t);
+        }
+    }
     rig.parts = np;
     for (int32_t p = 0; p < kMaxParts; ++p)
       rig.parent[p] = static_cast<int8_t>(p < np ? parent[p] : -1);
@@ -917,6 +954,14 @@ RigFit fit_rig(const Rig& rig, std::span<const Vec3> pose, const Frame& frame) {
   }
   // Skin balls where the part's skin bulges past the balls at its bone's ends.
   add_probes(s, f, pose.subspan(0, nv), out.bone);
+  // Ties: each end a skin point rigid with its bone.
+  f.ties = 0;
+  for (const Rig::Tie& t : rig.ties) {
+    if (t.a >= nv || t.b >= nv || f.ties >= kMaxTies) continue;
+    const uint8_t ba = out.bone[t.a], bb = out.bone[t.b];
+    if (ba == bb) continue;
+    f.tie[f.ties++] = {ba, bb, pose[t.a], pose[t.b], t.lo, t.hi};
+  }
   return out;
 }
 

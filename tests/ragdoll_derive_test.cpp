@@ -398,6 +398,45 @@ TEST(the_derived_figure_lies_on_its_skin_not_in_it) {
   }
 }
 
+TEST(a_tie_keeps_skin_between_parts_two_joints_apart_inside_the_animations_reach) {
+  // The figure's right hand rests on its hip: the mesh joins the forearm to the torso, the tree
+  // does not. Thrown hard, the two bends between (shoulder, elbow), each inside its range, pulled
+  // that skin to 24.7 units against the frames' 20.1 at most.
+  const gr::SampleModel m = gr::sample_figure();
+  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  CHECK(rig.derived);
+  CHECK_MSG(rig.ties.size() == 1, "one tie: the hand on the hip");
+  if (rig.ties.size() != 1) return;
+  const gr::Rig::Tie tie = rig.ties[0];
+  CHECK(rig.part[tie.a] != rig.part[tie.b]);
+  double longest[2] = {0, 0};
+  for (int with = 0; with < 2; ++with) {
+    const auto pose = frame_of(m, 9);
+    std::vector<Vec3> lifted(pose.begin(), pose.end());
+    for (Vec3& p : lifted) p.y += 2;
+    gr::RigFit fit = gr::fit_rig(rig, lifted, gr::Frame{});
+    CHECK(fit.fit.ties == 1);
+    if (with == 0) fit.fit.ties = 0;
+    gr::Settings set;
+    set.gravity = {0, -800, 0};
+    gr::Body b = gr::make_body(rig.shape, fit.fit, {0, 0, 0}, set);
+    const gr::Skin skin = gr::bind_rig(b, fit, lifted, {}, m.triangles);
+    gr::strike(b, {0, 40, -3}, {360, 40, 1200});
+    gr::BoxWorld w;
+    const gr::World world = gr::world_of(w);
+    std::vector<Vec3> posed(m.verts);
+    for (int s = 0; s < 6 * 120; ++s) {
+      gr::step_body(b, world);
+      gr::pose_skin(b, skin, posed, {});
+      const Vec3 d{posed[tie.a].x - posed[tie.b].x, posed[tie.a].y - posed[tie.b].y,
+                   posed[tie.a].z - posed[tie.b].z};
+      longest[with] = std::fmax(longest[with], std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z));
+    }
+  }
+  CHECK_MSG(longest[0] > 1.1 * tie.hi, "untied, the blow pulls that skin past the frames' reach");
+  CHECK_MSG(longest[1] < 1.03 * tie.hi, "tied, it stays inside it");
+}
+
 TEST(a_rig_is_the_same_bits_twice) {
   const gr::SampleModel m = gr::sample_figure(24);
   const gr::Rig a = gr::derive_rig(anim_of(m)), b = gr::derive_rig(anim_of(m));

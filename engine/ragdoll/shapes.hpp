@@ -80,6 +80,17 @@ struct Probe {
   double radius = 0;
 };
 
+// The most ties (`Fit::tie`) a fit holds.
+inline constexpr int32_t kMaxTies = 6;
+
+// Two skin points, each rigid with its bone (where it is at death), held between `lo` and `hi`
+// apart.
+struct Tie {
+  uint8_t bone_a = 0, bone_b = 0;
+  core::Vec3 at_a{0, 0, 0}, at_b{0, 0, 0};
+  double lo = 0, hi = 0;
+};
+
 // The creature's frame at death: where its origin is, which way is up and which way it faces
 // (both unit, at right angles).
 struct Frame {
@@ -107,6 +118,9 @@ struct Fit {
   // flat chest, a fist round a gun), rigid with the bone, so the body lies on its skin, not in it.
   std::array<std::array<Probe, kMaxProbes>, kMaxBones> probe{};
   std::array<uint8_t, kMaxBones> probes{};
+  // Skin points held apart within the range the animation keeps them (derived rigs: `Rig::ties`).
+  std::array<Tie, kMaxTies> tie{};
+  int32_t ties = 0;
   double height = 1;
 };
 
