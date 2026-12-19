@@ -10,6 +10,7 @@
 #include "shooter/pmove.hpp"
 #include "shooter/predict.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/q1/defs/q1_monster_kinds.hpp"
 
 namespace shooters_edge::net {
 
@@ -44,8 +45,25 @@ int submodel_of(const std::string& name, size_t i) {
   return -1;
 }
 
+// A monster's figure (its kind by its model, q1_monster_kinds.hpp): flagged as one, solid while it
+// stands and fights, down and not solid on a frame of its deaths, as the server has it. Its body
+// is left out of the mirror's traces: its box is the server's to clip.
+void mark_monster(sh::Edict& d, const std::string& model, int frame) {
+  for (const ge::classic::Q1MonsterKind& k : ge::classic::kQ1Monsters) {
+    if (k.model != model) continue;
+    const auto f = static_cast<float>(frame);
+    const bool down =
+        (k.death_frames.set() && f >= k.death_frames.first && f <= k.death_frames.last) ||
+        (k.death2.set() && f >= k.death2.first && f <= k.death2.last);
+    d.flags |= sh::kFlagMonster;
+    d.solid = down ? sh::kSolidNot : sh::kSolidSlidebox;
+    d.health = down ? 0 : k.health;
+    return;
+  }
+}
+
 void put(ClientMirror& m, int e, const sh::Vec3f& origin, const sh::Vec3f& angles, int modelindex,
-         float health) {
+         float health, int frame = 0) {
   sh::Server& sv = m.s.sv;
   sh::Edict& d = sv.edicts[static_cast<size_t>(e)];
   d.free = false;
@@ -76,6 +94,7 @@ void put(ClientMirror& m, int e, const sh::Vec3f& origin, const sh::Vec3f& angle
     sh::link_edict(sv, e, false);
     m.linked.push_back(e);
   }
+  if (e > sv.set.maxclients && d.solid == sh::kSolidNot) mark_monster(d, name, frame);
   if (e >= sv.num_edicts) sv.num_edicts = e + 1;
 }
 
@@ -209,7 +228,7 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
   if (f != nullptr && !m.at_rest) {
     for (const EntityState& e : f->ents) {
       if (e.number <= sv.set.maxclients || e.number >= static_cast<int>(sv.edicts.size())) continue;
-      put(m, e.number, e.origin, e.angles, e.modelindex, 0);
+      put(m, e.number, e.origin, e.angles, e.modelindex, 0, e.frame);
       m.entities_sent++;
     }
   }
@@ -218,7 +237,7 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
       if (b.number <= sv.set.maxclients || b.number >= static_cast<int>(sv.edicts.size()) ||
           b.modelindex == 0 || !sv.edicts[static_cast<size_t>(b.number)].free)
         continue;
-      put(m, b.number, b.origin, b.angles, b.modelindex, 0);
+      put(m, b.number, b.origin, b.angles, b.modelindex, 0, b.frame);
     }
   }
 
