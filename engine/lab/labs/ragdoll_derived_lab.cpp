@@ -322,13 +322,12 @@ void run(gl::Lab& lab) {
   lab.metric("death.generic.rest", gd.rest, "s");
   lab.metric("death.derived.sink", dd.sink, "units");
   lab.metric("death.generic.sink", gd.sink, "units");
-  lab.table(
-      {"the figure's death",
-       {"fit", "bones", "worst-x", "at-rest-x", "rest-s", "sink-units"},
-       {{"derived", std::to_string(dd.bones), num(dworst, 2), num(dend, 2), num(dd.rest, 2),
-         num(dd.sink, 2)},
-        {"generic", std::to_string(gd.bones), num(gworst, 2), num(gend, 2), num(gd.rest, 2),
-         num(gd.sink, 2)}}});
+  lab.table({"the figure's death",
+             {"fit", "bones", "worst-x", "at-rest-x", "rest-s", "sink-units"},
+             {{"derived", std::to_string(dd.bones), num(dworst, 2), num(dend, 2), num(dd.rest, 2),
+               num(dd.sink, 2)},
+              {"generic", std::to_string(gd.bones), num(gworst, 2), num(gend, 2), num(gd.rest, 2),
+               num(gd.sink, 2)}}});
   // The blend along the skin swept, in three poses: what `kRigSmooth` was chosen by.
   std::vector<std::vector<std::string>> sweep;
   for (const int32_t f : {9, 20, 33}) {

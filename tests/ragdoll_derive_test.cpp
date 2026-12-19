@@ -393,7 +393,8 @@ TEST(the_derived_figure_lies_on_its_skin_not_in_it) {
       CHECK_MSG(b.asleep, "the body comes to rest");
     }
     CHECK_MSG(rest[1] < 0.2, "at rest no skin lies through the floor");
-    CHECK_MSG(sink[1] < sink[0], "the skin balls keep the skin out better than the end balls alone");
+    CHECK_MSG(sink[1] < sink[0],
+              "the skin balls keep the skin out better than the end balls alone");
   }
 }
 
