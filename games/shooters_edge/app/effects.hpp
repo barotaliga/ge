@@ -324,6 +324,9 @@ struct LightWay {
   std::span<const ge::brush::app::CasterBox> figures;
   std::span<const ge::water::SurfacePool> pools;
   std::span<const ge::brush::app::GpuLight> lamps;
+  // Every light the map placed (fill lights too): what a model's own shading reads
+  // (client/model_lamps.hpp's lamps_of); empty: the frame's `lamps`.
+  std::span<const ge::brush::app::PointLight> placed;
 };
 // THE MAP'S LAMPS HIDDEN FROM A FIGURE by the other figures (the modern look): of the light the
 // lamps within reach give `p` (each by its colour's luminance, falling straight to nothing at its

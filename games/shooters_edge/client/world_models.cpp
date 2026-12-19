@@ -338,6 +338,13 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
   m.sprite_draws.clear();
   m.near.clear();
   m.slots.frame++;
+  // The lamps a model is shaded by (model_lamps.hpp): every light the map placed, once a frame.
+  if (way != nullptr) {
+    if (!way->placed.empty())
+      lamps_of(way->placed, m.lamps);
+    else
+      lamps_of(way->lamps, m.lamps);
+  }
   for (size_t i = 0; i < placed.size(); i++) {
     const Placed& p = placed[i];
     if (size_t(p.modelindex) >= m.kinds.size()) continue;
@@ -626,7 +633,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     for (int c = 0; c < 3; c++) g.shade_dir[c] = float(sd[c] / sl);
     // The modern look: lit from the way the map's lamps that throw its shadow really are, so the
     // side turned away from them keeps only the room's bounce (model_lamps.hpp).
-    if (way != nullptr && !way->lamps.empty() && !p.infra_red && !p.full_bright && !in_place.flat &&
+    if (way != nullptr && !m.lamps.empty() && !p.infra_red && !p.full_bright && !in_place.flat &&
         !in_place.soft_light && fullbright == 0) {
       // A torch's light stands in the wall it hangs on: the line starts kLampOffWallUnits out.
       const auto clear = [&map](const double lamp[3], const double model[3]) {
@@ -639,7 +646,7 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
         return br::line_clear(map, from, to);
       };
       const double floor_light = (lit.rgb[0] + lit.rgb[1] + lit.rgb[2]) / 3;
-      const LampsOnModel on = lamps_on_model(way->lamps, mid, floor_light, clear);
+      const LampsOnModel on = lamps_on_model(m.lamps, mid, floor_light, clear);
       if (on.share > 0) {
         const float share_a = q2 ? 1 : kAmbientShare, share_s = q2 ? 1 : kShadeShare;
         float l[3];
