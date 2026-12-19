@@ -1,9 +1,9 @@
 // THE HUD AS DATA: a game declares its HUD once as a table of ELEMENTS (its speed, its health
 // bar, its wanted stars, its news column), writes each element's CONTENT once a frame, and the
 // layout places and draws them with the kit's widgets (hud.hpp). Where an element sits and how
-// big it is drawn are the element's PLACE, and every place is a set of cvars (`add_hud_cvars`),
-// so a player moves, resizes, hides and fades any element from a cfg or the console without the
-// game's code knowing (docs/hud.md).
+// big it is drawn are the element's PLACE, eight properties a player sets with one command
+// (`hud_element`, `add_hud_console`), so a player moves, resizes, hides and fades any element from
+// a cfg or the console without the game's code knowing (docs/hud.md).
 //
 // AN ELEMENT is a widget `Kind`, a default place (one of the nine anchors, an offset as a share
 // of the safe area, a scale and an opacity) and the kind's shape (a bar's length, the pips' size,
@@ -21,24 +21,34 @@
 // never reads the game: a snapshot in, pixels out, so a lab, a test or a replay draws the HUD
 // with no game running.
 //
-// THE CVARS, per element `<id>` (no archive flag until the player's own `seta` gives one, so
-// `cfg_save` keeps only what the player set):
-//   hud_<id>_show     0 hides it
-//   hud_<id>_anchor   top_left, top, top_right, left, center, right, bottom_left, bottom,
-//                     bottom_right (a word it does not know keeps the game's)
-//   hud_<id>_x/_y     its offset, a share of the safe area's width and height (y down)
-//   hud_<id>_scale    its size, times the frame's scale
-//   hud_<id>_alpha    its opacity, 0..1
-//   hud_<id>_parent   an element's id to hang from ("" none), declared before it
-//   hud_<id>_attach   the point of its own box set on the parent's anchor point
-// and for the whole HUD `hud_scale`, `hud_alpha` and `hud_margin` (reference px from the screen's
-// safe edge). `hud_reset [<id>]` puts one element (or all of them) back to the game's place.
+// THE PLAYER'S PLACES (`add_hud_console`): one command, `hud_element <id> <property> <value>`,
+// where the property is one of
+//   show      0 hides it
+//   anchor    top_left, top, top_right, left, center, right, bottom_left, bottom, bottom_right
+//   x, y      its offset, a share of the safe area's width and height (y down); on a parent, in
+//             the parent's drawn units
+//   scale     its size, times the frame's scale
+//   alpha     its opacity, 0..1
+//   parent    an element's id to hang from ("" none), declared before it
+//   attach    the point of its own box set on the parent's anchor point
+// `hud_element` alone lists the elements, `hud_element <id>` prints one's place. What the player
+// sets this way (typed, or from a cfg) is THE PLAYER'S LAYOUT: the config cfg_save writes keeps it
+// as `hud_element` lines (a save part, console.hpp), and `hud_save <name>` / `hud_load <name>`
+// write and read it alone as a HUD LAYOUT FILE (`huds/<name>.cfg`: `hud_reset`, then the lines).
+// A game that moves an element for a mode calls `Layout::set_place` from code, which the config
+// never keeps. A line for an element no HUD on this console has is KEPT as written (saved back,
+// and applied when a HUD that has it is registered), so one config serves every game of a series.
+// For the whole HUD: `hud_scale`, `hud_alpha` and `hud_margin` (reference px from the screen's
+// safe edge). `hud_reset [<id> [<property>]]` puts the game's place back.
+// The older form, a cvar per property (`hud_<id>_<property>`, `add_hud_cvars`), stays until every
+// game has moved to the command.
 //
-// ge:summary The HUD as data: elements, their places as hud_ cvars, per-frame content, drawing
+// ge:summary The HUD as data: elements, their places set by hud_element, per-frame content, drawing
 // ge:keywords hud layout element elements content place anchor offset scale alpha show cvars
 // ge:keywords hud_scale hud_alpha hud_margin hud_reset under-corners stack customizable
 // ge:keywords player-layout add_hud_cvars parent attach child picture digits strip ring unit
 // ge:keywords snap fit pixel-art status-bar mirror swap-side left-handed fixed_side flush
+// ge:keywords hud_element hud_save hud_load hud-layout-file layout-file add_hud_console set_place
 // ge:skill ui console
 // ge:test tests/hud_layout_test.cpp
 #pragma once
@@ -125,7 +135,13 @@ struct ElementSpec {
   RingShape ring = {};    // kind ring
 };
 
-// What the player may change: bound to the element's cvars.
+// An element's place's properties (THE PLAYER'S PLACES above), in this order everywhere.
+enum class Prop : uint8_t { show, anchor, x, y, scale, alpha, parent, attach };
+inline constexpr int kProps = 8;
+std::string_view prop_name(Prop p);
+std::optional<Prop> prop_from(std::string_view word);
+
+// What the player may change: set by `hud_element` (or bound to the older per-element cvars).
 struct ElementPlace {
   bool show = true;
   std::string anchor;
@@ -172,9 +188,11 @@ struct Element {
   ElementSpec spec;  // its `id`, `help` and `parent` views point at the strings above; `under`
                      // is cleared
   ElementPlace place;
+  ElementPlace game;  // the game's place, from the spec: what a reset puts back
   Content content;
-  int under = -1;  // the index of `spec.under`, or -1
-  Needle needle;   // kind dial: where its needle was drawn last
+  int under = -1;      // the index of `spec.under`, or -1
+  uint8_t player = 0;  // the properties the player set (bit 1 << Prop): what the config keeps
+  Needle needle;       // kind dial: where its needle was drawn last
   // Where it was drawn last, for `under`, its children and the edit mode: its box, its scale
   // over the frame's reference size and its unit (screen px per picture pixel, or per reference
   // px for a printed kind).
@@ -198,6 +216,17 @@ class Layout {
   Element& operator[](size_t i) { return elements_[i]; }
   const Element& operator[](size_t i) const { return elements_[i]; }
   Content& content(int i) { return elements_[static_cast<size_t>(i)].content; }
+
+  // One property of element `i`'s place set from its words, as `hud_element` reads them: "" when
+  // it took, else what is wrong (the value it refused and what it takes), the place unchanged.
+  // Clears nothing of `player`: the console's command marks what the player set.
+  std::string set_place(int i, Prop p, std::string_view value);
+  // A property's value as words (`set_place` reads them back the same), and its game default.
+  std::string place_text(int i, Prop p) const;
+  std::string default_text(int i, Prop p) const;
+  // Element `i`'s place (or one property of it) back to the game's, and no longer the player's.
+  void reset_place(int i);
+  void reset_place(int i, Prop p);
 
   // The whole HUD: its scale over the frame's, its opacity, and the margin (reference px) its
   // frame keeps from the screen's safe edge. Bound to hud_scale, hud_alpha, hud_margin.
@@ -223,8 +252,14 @@ class Layout {
   std::deque<Element> elements_;  // stable addresses: the cvars are bound into them
 };
 
-// Registers every element's cvars, the whole HUD's and `hud_reset`, bound into `layout` (which
-// must outlive `con`). Call once, after the last `add`.
+// Registers the HUD's console on `con` for `layout` (which must outlive `con`): `hud_element`,
+// `hud_reset`, `hud_save`, `hud_load`, the whole HUD's cvars and the player's layout as a save
+// part. Several layouts may share one console: the commands reach every one. Call once per
+// layout, after its last `add`; lines kept for its elements are applied then.
+void add_hud_console(console::Console& con, Layout& layout);
+// The same, with the older per-element cvars (`hud_<id>_<property>`) bound too; `hud_element`
+// then sets those cvars (archived, as `seta` would), and the config keeps them as cvars. Goes
+// once every game uses `add_hud_console`.
 void add_hud_cvars(console::Console& con, Layout& layout);
 
 }  // namespace ge::hud

@@ -44,11 +44,11 @@ struct Viewport {
 
 // The player's own layout, as a config would hold it.
 constexpr const char* kPlayerCfg =
-    "seta hud_speedo_anchor bottom; seta hud_speedo_scale 1.25\n"
-    "seta hud_edge_anchor bottom; seta hud_edge_scale 1.25\n"
-    "seta hud_stars_scale 0.7\n"
-    "seta hud_seed_alpha 0.55\n"
-    "seta hud_news_show 0\n";
+    "hud_element speedo anchor bottom; hud_element speedo scale 1.25\n"
+    "hud_element edge anchor bottom; hud_element edge scale 1.25\n"
+    "hud_element stars scale 0.7\n"
+    "hud_element seed alpha 0.55\n"
+    "hud_element news show 0\n";
 
 ui::Image snowfield(int w, int h) {
   ui::DrawList dl;
@@ -135,7 +135,7 @@ void run(ge::lab::Lab& lab) {
           if (moved != 0)
             lab.fail("hud_reset left " + std::to_string(moved) +
                          " box(es) off the game's place at " + v.name(),
-                     "every hud_ cvar add_hud_cvars binds must be in the reset's list "
+                     "every property hud_element sets must be one Layout::reset_place puts back "
                      "(engine/hud/layout.cpp). Skill: ui.");
         }
       }

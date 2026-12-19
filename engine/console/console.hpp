@@ -150,6 +150,8 @@ struct SaveScope {
   // The game scopes whose own values are written (`<scope>:<name>`, cvar.hpp § SCOPES); empty:
   // every scope.
   std::function<bool(std::string_view scope)> scopes = {};
+  // The save parts (`Console::add_save_part`) written, by name; empty: every part.
+  std::function<bool(std::string_view part)> parts = {};
 };
 
 // A COMMAND GATE (console/ruleset.hpp): a command refused while `when` holds (always when
@@ -293,6 +295,15 @@ class Console {
   // A settings block bound cvars write into, kept alive as long as the console (a game's
   // registration hook that has nowhere else to keep its struct).
   void keep(std::shared_ptr<void> block) { kept_.push_back(std::move(block)); }
+  // A subsystem's own block found again by its name, kept as long as the console: the slot is
+  // empty the first time a name is asked for, and the caller fills it (the HUD's book of the
+  // player's places, which every layout registered on this console shares).
+  std::shared_ptr<void>& named_block(std::string_view name);
+  // SAVE PARTS (cfg.hpp § SAVING): a subsystem's own lines in the player's config, written after
+  // the settings by `save_text` when its scope takes the part (`SaveScope::parts`); `text` gives
+  // whole lines, each ending in a newline, that run back to the same state. A second part of the
+  // same name replaces the first.
+  void add_save_part(std::string_view name, std::function<std::string()> text);
   // `+name` and `-name`; the button stays at its address.
   Button& add_button(std::string_view name, std::string_view help);
   // The button `name` (`attack` for +attack), or null.
@@ -628,6 +639,8 @@ class Console {
   std::function<bool(const Args&)> unknown_;
   std::map<std::string, ArgValues, std::less<>> arg_values_;
   Writer writer_;
+  std::map<std::string, std::shared_ptr<void>, std::less<>> named_;         // named_block
+  std::map<std::string, std::function<std::string()>, std::less<>> parts_;  // add_save_part
   std::function<void(std::string_view)> sink_;
   std::function<void(std::string_view)> typist_;
   std::function<void(std::string_view)> tap_;

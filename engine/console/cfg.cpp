@@ -308,7 +308,21 @@ std::string Console::save_text(const SaveScope& scope) const {
     for (const auto& [game, value] : v->scoped)
       if ((v->flags & (kArchive | kCheat)) == kArchive && (!scope.scopes || scope.scopes(game)))
         scoped += "seta " + game + ":" + v->name + " " + saved(value) + "\n";
-  return out + info + scoped;
+  // The subsystems' own lines last (SAVE PARTS), by the part's name.
+  std::string parts;
+  for (const auto& [name, text] : parts_)
+    if (!scope.parts || scope.parts(name)) parts += text();
+  return out + info + scoped + parts;
+}
+
+std::shared_ptr<void>& Console::named_block(std::string_view name) {
+  auto it = named_.find(name);
+  if (it == named_.end()) it = named_.emplace(std::string(name), nullptr).first;
+  return it->second;
+}
+
+void Console::add_save_part(std::string_view name, std::function<std::string()> text) {
+  parts_.insert_or_assign(std::string(name), std::move(text));
 }
 
 std::string describe(const Console& c, std::string_view name) {
