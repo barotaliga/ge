@@ -62,7 +62,7 @@ bool beside_start(Beside& b, const BesideConfig& cfg, std::string& error) {
     };
     auto team = std::make_unique<BotTeam>();
     if (!bot_team_start(*team, bc, error)) {
-      error = "side " + side.team + ": " + error;
+      error.insert(0, "side " + side.team + ": ");
       b.sides.clear();
       return false;
     }
