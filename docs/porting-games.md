@@ -3,7 +3,8 @@
 For whoever is about to bring the next classic game into Shooter's Edge. The order of the
 work is `docs/shooters-edge.md` § Adding a classic game: the checklist; this page says
 **where** each piece and each console setting lives. The refactor that put today's code in
-these places is the M60 row (`docs/goals/M60.md`).
+these places is rows M60, M73, M93 and M106 (`docs/goals/`); the `port-game` skill walks a port
+through this page.
 
 **System by system**: [`docs/porting/`](porting/README.md) takes each system of a game (content,
 maps, picture, models, held weapons, sound, movement, network, server, rules and mods, client,
@@ -41,6 +42,8 @@ Dependencies run down only: shell → game module → classic layer → plugins 
 | --- | --- | --- | --- |
 | **Engine** | `engine/` | Any genre: the picture, sound, input, the window, files and packs (`vfs`), the network, the dedicated server and lobby, the console, saves, replays, mods, labs, `ge`. The sky, clouds, weather and wind. The live map's drawing (`engine/overview`; a game brings only an adapter, `docs/shooters-edge.md` § the checklist, step 16) | `r_`, `s_`, `vid_`, `in_`, `m_`, `net_`, `con_`, `scr_`, the sky's and weather's cvars |
 | **Shooter plugin** | `genres/shooter/` (with the readers `kits/brush`, `kits/morph`, the VMs `kits/progs`) | What every shooter shares: the move, the loop, the protocol family, the content layer (search path, open calls), weapons and projectiles as mechanisms, the HUD's parts, demos and recording, the scoreboard, match state, movers (doors, lifts, trains), item roles; the bots any shooter links are `kits/shooterbots` beside it | The move and loop (`sv_`, `pm_`, `genres/shooter/settings.hpp`), the shared HUD, demo and view settings |
+| **Engine generation kit** | `kits/gen<N>/` (`kits/gen3`: the `gen3` skill, M114) | One engine generation's technology that every game on it needs unchanged: for the third, the script and info texts, the wire, the channel and the delta codec over a game's field tables, the server's and client's ends, the entity space and sight, the bot library and its map. A game's numbers, records and tables are handed in, never included (`docs/porting/README.md` § The next games, in order) | None of its own: a game registers the library's named settings it uses (`gen3/bot_settings.hpp`) in its own layer |
+| **Standalone bots** | `bot/` (`sebot`, `docs/sebot.md`, M100) | The shared shooter bots as a program that joins any server as a client: a game's bot module in `bot/<id>/`, the brain, the squad; no game links it | `bot.cfg` |
 | **Classic enhance** | `games/shooters_edge/classicenhance/` | Better looks and sound for the player's own packs | One classic-enhance switch per effect (`switches.hpp`); every effect can be turned off |
 | **Classic layer** | `games/shooters_edge/classic/` | What the classic games share below their modules and no shooter of our own would link: the content layer, the protocol family, place names, item roles, the classic look | The classic look's (`r_look`, `vid_ref`) |
 | **Game module** | `games/shooters_edge/<id>/` (`q1`, `q2`, `q3`; § The module structure) | That game's rules, items, weapons' numbers, monsters, file formats as the game reads them, protocol version, demo format, menus' art | Settings only that game has, registered by its module |
@@ -102,6 +105,7 @@ left out of `SE_GAMES`):
 | --- | --- |
 | Any game of any genre would use it | `engine/` |
 | A shooter of our own would link it unchanged | `genres/shooter/` (the kit), `kits/shooterbots/` |
+| Every game on one engine's technology needs it unchanged (its wire, entity space, bot library) | `kits/gen<N>/`, the game's numbers handed in |
 | Every classic game shares it, with one meaning | `games/shooters_edge/classic/` |
 | A number, a table or a pure function of this game that shared code or remix reads | `<id>/defs/` |
 | Anything else of this game | `<id>/` under the folder for what it is |
@@ -142,7 +146,13 @@ needs an `if` on the game is split into each game's module.
 
 **Porting a new game, first steps:** make `<id>/` with its `LICENSE.md` and `defs/`; add its id to
 the modules the build knows (`games/shooters_edge/CMakeLists.txt`); register its rows in the module
-tables; then build each system into the folder above that names it. Its tests are
+tables; then build each system into the folder above that names it. A game on a technology already
+ported links that generation's kit (`kits/gen3` for a game on Quake III Arena's) and never the game
+it came with: its module holds only what the kit hands in (its field tables, its body and link
+records, its move, its protocol's numbers), and a part the kit lacks that its first game still holds
+is moved into the kit first, in its own PR (the `gen3` skill § Moving a part in). A game that brings
+a new engine splits it while it is ported: its engine half in a new `kits/gen<N>` from the first
+file (`docs/porting/README.md` § The next games, in order). Its tests are
 `tests/shooters_edge_<id>_*` and `tests/classic_<id>_*` for its `defs/`.
 
 ## One shape for every game: the best pattern in each area
@@ -161,11 +171,11 @@ last three columns say where each game stands (row M93, `docs/goals/M93.md`, own
 | Menu look | The game's pages and look in its `menu/`, drawn through the `OwnLook` seam (`menu/own_look.hpp`) and its `ClassicPages` hooks (title, label edge, letters, scoreboard); the shared menu keeps only the kit (§ The shell is the default) | `q3/menu/q3_look` | Has it (`q1_look`: the strips' pages, the help pictures, the plaque and title pictures, its carved letters and its scoreboard, through `ClassicPages`) | Has it (`q2_look`: the classic set's pictures in the game's own places) | Has it |
 | HUD | The status bar's pictures and readings in its `hud/`; drawing that reads the menu's pictures beside its menu look (the hud library sits below the menu's), drawing that reads the client's state in its `client/`; the classic look its `hud_style` default while it is loaded | `q3/hud`, `q2/hud` | Has it: its pictures and items bar in `q1/hud` (`q1_hud_art`, `q1_hud_items`), its scoreboard in `q1/menu/q1_scoreboard`, `classic` its default (`add_game_look`; M106d, M106e) | Has it | Has it |
 | Recordings and TV | Readers and playback in `client/`; all of TV (served, relayed, the face its clients see) in `net/`, beside the protocol; a conversion beside the reader its row names (`net/` or `client/`) | `q3/client/q3_demo_*`, `q3/net/q3_tv*`, `q3_demo_convert` | Has it: its readers and conversions in `q1/client` (`q1_demo.hpp`, through its row's `demo_begin_last` and `convert_stream`; M93d4) | Has it | Has it |
-| Bots | The game's own bots in `bots/`, behind a game seam that lets remix run them in another game under every other `cr_` setting; the shared shooter bots stay a separate choice | `q3/bots` | Missing: falls back to the shared default | Needs: the game seam for `cr_bots` | Needs: the seam finished |
+| Bots | The game's own bots: its rows in `bots/` (arsenal, maps' book, runs, its `<id>_module.cpp`); where the original shipped bots, those bots in `server/` over the generation kit's bot library, behind a game seam that lets `cr_bots` seat them in another game under every other `cr_` setting. The shared shooter bots are the standalone `sebot` (§ Bots), never a game's | `q3/bots`, `q3/server/q3_bot_*` on `kits/gen3` | Has it (`q1/bots`, M93d13) | Has it (`q2/bots`; Quake III Arena's bots seated in its matches, M93i) | Has it (offered as `cr_bots q3`, M83b) |
 | Mods hosted | Every kind of module the original game loaded is hosted: the rules' program, and the client's HUD and menus where the game had them (`docs/porting/rules.md`) | `q3/client/q3_cgame_host`, `q3_hosted_menus` | Has it (progs, compiled modules) | Has it (game library) | Has it |
 | Classic enhance | Every bake stage run on the game's packs (textures, light, sounds, models, pictures), each stage's count checked against the packs; what only the game draws in the shared effect loop in its module's row of that loop's table (`client/<id>_world_fx.cpp`, an `FxModule`), its own enhanced looks as data beside it | `q2/client/q2_world_fx` and `q2_enhance_fx`, M41v, M93c2 | Has it (`q1/client/q1_world_fx`: only its mission packs' coloured blast is Quake's alone; its enhanced looks are the shared set) | Has it | Has it (every stage on its packs, M93b, M107; `q3/client/q3_world_fx`) |
 | Quality ladder | `r_quality 0` to `10`, 0 pixel-matched to the original, `vid_ref`, a pixel-match lab (§ The quality setting) | all three | Has it | Has it | Has it |
-| Remix | Every `cr_` part works both ways: the game's maps, weapons, items, figures, physics, announcer and bots offered to the others and theirs to it, reached by role through `defs/` (§ Remix) | `q1/` and `q2/` | Needs: Quake III Arena's parts as they land | Needs: the same | Missing: items' hit rules (M65t), bots, items and figures both ways |
+| Remix | Every `cr_` part works both ways: the game's maps, weapons, items, figures, physics, announcer and bots offered to the others and theirs to it, reached by role through `defs/` (§ Remix) | `q1/`, `q2/`, `q3/` | Has it | Has it | Has it: items with their hit rules (M65t), weapons and figures both ways, its bots in the others (M93b, M93i) |
 | The ledger | Four halves (client, client game and menus, rules, server), the reference's commit pinned in each, measured against the client players use today as well as the original | `q3` (halves), `q2` (modern reference) | Needs: the modern inventories folded in (the four halves are there: `q1-ledger-client`, `-cgame-menus`, `-server`, `-game`) | Needs: the client game's half named apart | Needs: the modern client's inventory |
 
 When a game's column says Missing or Needs, the cell is a debt on M93, never a second pattern: the
@@ -336,20 +346,26 @@ turns out different, both stay each game's `own`.
 
 ## Bots: what is shared and what is each game's
 
-- **Shared:** the bots' plugin, `kits/shooterbots`: the pilot, the nav, senses, aim, dodge,
-  temperament, and the whole decision layer (M60l step 5): the fighter (mode, goal, weapon,
-  trigger, item worths read off the game's rows), its mind and team roles, what it knows of the
-  items, its ears, the packs, the ledger of each enemy, the map's plan and goals, the map's nav
-  with its movers, the footwork, the water, the co-op companion and the way through a campaign
-  map; what a team message means (`team_talk.hpp`), what a bot sees of a match (`bot_view.hpp`),
-  the item tables' shape (`item_tables.hpp`), a map's entities (`entities.hpp`), and the
-  engine's `engine/ai`. Place names' points are the kit's (`genres/shooter/places.hpp`).
-- **Each game's:** what it hands its bots in its `BotArsenal` (`shooterbots/bot_arsenal.hpp`): its
-  weapons and item rows, the words and sounds they hear, its maps' book (people's rocket and gap
-  tricks, scripted routes and item rules by map: `map_book.hpp`), and how its team talk is
-  worded (`TeamWords`: its `say_text` and `parse_say` over `SayKind`; the say lines, the macros,
-  the loc file); and its runs over its own server (Shooter's Edge's `games/shooters_edge/bots/`:
-  the arsenals, the words, Quake's maps' book, the fight, duel, co-op and unit runs).
+A game has two kinds of bots, and they never share code (`docs/sebot.md`):
+
+- **The shared shooter bots are a program, `sebot`** (`bot/`, M100): they join a server as clients
+  over the network, so a game links none of their code. A new game gives them one module,
+  `bot/<id>/`: its row of the squad's seam (`SquadGame`, `bot/squad/squad_client.hpp`), its network
+  client turned into a bot's world (the mirror), its arsenal and maps' book, the move its nav is
+  walked with. The network client it builds on is the game's headless client library
+  (`shooters_edge_<id>_netclient`: protocol, join, prediction; no window, HUD, recordings or
+  server). The brain (the fighter, the mind, the nav, the pilot,
+  senses, aim, dodge, talk, the trained nets) is `bot/brain` and `kits/shooterbots`; what a game
+  hands it is its `BotArsenal` (`shooterbots/bot_arsenal.hpp`: weapons and item rows, the words and
+  sounds, its maps' book, its `TeamWords`). Until M100 has moved them, a game's runs over its own
+  server sit in its module's `bots/` (`q1/bots`: arsenals, maps' book, co-op and fight runs) and the
+  shell keeps only the seats and the table (`games/shooters_edge/bots/`).
+- **A game whose original shipped bots keeps those bots**, as players know them (Quake III Arena's:
+  their characters, chat, skill and goals). They live in the game's `server/` (`q3/server/q3_bot_*`)
+  over the generation kit's bot library (`kits/gen3`'s `aas*`, `botmap*`, `bot_*`), behind a game
+  seam that lets `cr_bots <id>` seat them in another game's match under every other `cr_` setting
+  (M83b, M93i). A later game on the same technology links the kit's library and writes only its
+  own brains and data.
 
 ## Do not over-generalize
 

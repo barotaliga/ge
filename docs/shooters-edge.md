@@ -1362,7 +1362,10 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    `porting/shooters-edge/q3-ledger-*.md`). Then its folder `games/shooters_edge/<id>/` with its
    `LICENSE.md` and `defs/`, its id among the modules the build knows
    (`games/shooters_edge/CMakeLists.txt`, `SE_GAMES`), and a one-game build target beside
-   `make quake3` (`Makefile`'s `ONE_GAMES`).
+   `make quake3` (`Makefile`'s `ONE_GAMES`). A game on a technology already ported links its
+   generation's kit (`kits/gen3` for one on Quake III Arena's; the `gen3` skill) and never that
+   technology's first game; a game that brings a new engine starts its kit beside its module
+   (`docs/porting-games.md` § The module structure, first steps).
 1. **The content row** (`games/shooters_edge/classic/content/profile.hpp`'s `Profile`): the base folder, the
    multiplayer folder, the pack names, the asset kinds (folders and extensions), the palette in
    the form the game keeps it, its picture wad or none, the start map, the file only the full game
@@ -1392,8 +1395,14 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    lower layer declared `same` or `own` (`docs/porting-games.md` § One name, one meaning).
 9. **Its HUD, menus, pictures and sounds**: the status bar and scoreboard in `hud/`
    (`q3/hud/q3_hud`), its pages and look in `menu/` through the `OwnLook` seam
-   (`q3/menu/q3_look`), the console font and background, its sounds by name. Labs as
-   `se-q3-hud` and `se-q3-menu`.
+   (`q3/menu/q3_look`), the console font and background, its sounds by name. The engine's
+   baseline is wired, never built again: settings rows bound to the console
+   (`engine/ui/menu_settings.hpp`), the config and controls pages (`menu_config_pages.hpp`,
+   `menu_controls.hpp`), the screenshots and recordings pages (`engine/capture/gallery_page.hpp`,
+   `engine/ui/recordings_page.hpp`), the server browser (`engine/browser/server_browser.hpp`), the
+   scoreboard model and keys overlay (`engine/hud/scoreboard.hpp`, `keys_overlay.hpp`), the letter
+   kit (`engine/ui/letter_kit.hpp`); the `layering` skill's § The baseline. Labs as `se-q3-hud`
+   and `se-q3-menu`.
 10. **Classic enhance on it**: every stage of `games/shooters_edge/classicenhance` run on the row,
    each stage's count checked against the packs (a stage that reports zero is a gap, not a pass:
    Quake II's textures were outside its maps, its models all shared one file name, its palette
@@ -1405,8 +1414,10 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
    digest. Labs as `se-q3-fight` and `se-q2-coop`.
 12. **Mods hosted**: every kind of module the original loaded (the rules' program; the client's
    HUD and menus where the game had them: `q3/client/q3_cgame_host`, `q3_hosted_menus`).
-13. **Its bots** in `bots/`, the game's own, behind the game seam remix runs them through
-   (`q3/bots`). Labs as `se-q3-bots`.
+13. **Its bots**: its rows in `bots/`; the bots its original shipped, in `server/` over its
+   generation kit's bot library behind the game seam `cr_bots` runs them through (`q3/bots`,
+   `q3/server/q3_bot_*`); and its module for the standalone bots, `bot/<id>/` over its headless
+   network client (`docs/sebot.md` § A game's module). Labs as `se-q3-bots`.
 14. **Its recordings and its network**: readers and playback in `client/` (`q3/client/q3_demo_*`),
    the protocol, conversion and TV in `net/` (`q3/net/q3_net_client`, `q3_net_server`,
    `q3_demo_convert`, `q3_tv*`): its demos played, converted (M18w) and sent to TV; our client

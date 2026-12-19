@@ -17,7 +17,7 @@ read. This skill decides the rung. The build contract (targets, includes, the ch
 | --- | --- | --- |
 | 1. Engine | `engine/<module>/` | any game would use it unchanged: a racer, a puzzle game and a shooter alike |
 | 2. Genre | `genres/<name>/` (`shooter`, `racing`) | every game of the genre would, as part of what the genre is (frags, the player move, the record book) |
-| 3. Kit | `kits/<name>/` | some games share it across genres and it is no genre: a map or model format, a body, the bots, a VM |
+| 3. Kit | `kits/<name>/` | some games share it across genres and it is no genre: a map or model format, a body, the bots, a VM; an engine generation's technology every game on it needs (`kits/gen3`: the wire, the entity space, the bot library), its game's numbers handed in |
 | 4. Classic layer | `games/shooters_edge/classic/`, `<id>/defs/` | what the classic games share and nothing newer would: their packs and palette pictures, the glyph-sheet console over its backdrop, their protocol family, item roles; `defs/` holds one game's numbers that remix reads |
 | 5. Shell | `games/shooters_edge/` shared folders | only Shooter's Edge's own: the moon backdrop menu, the modern-corners HUD, the modern scoreboard, SELECT GAME, remix's pages, the first run, and the glue that hosts each game's rows |
 | 6. Game module | `games/shooters_edge/<id>/` | one game's own: its look, letters, words, rules, HUD and scoreboard drawing, protocol, recordings' format |
@@ -30,7 +30,8 @@ Ask from the top; the first yes is the rung.
 
 1. Is it on the baseline below, or would a game of another genre use it unchanged? → engine.
 2. Would every game of the genre use it? → the genre.
-3. Would games of different genres share it, without it being a genre? → a kit.
+3. Would games of different genres share it, without it being a genre? Or is it the technology
+   every game on one engine generation needs unchanged? → a kit (`kits/gen<N>` for the latter).
 4. Is it what the classic games share (their files, their pictures, their wire), not one game's? → the classic layer; one game's numbers another game reads → its `defs/`.
 5. Is it Shooter's Edge itself, true whichever game is loaded? → the shell.
 6. Otherwise → the game's module.
@@ -63,6 +64,22 @@ list, LAN discovery, the dedicated server and its server.cfg, the player's CLI a
 stats and high scores, the HUD kit (fps, net graph, clock, speed, crosshair, feed), the scoreboard
 model, the letter kit and charsets, and mods. A game wires these (a key, a folder, its words); it
 does not build them.
+
+Where the baseline's newer pieces live, to copy from (M106h):
+
+| Piece | Home |
+| --- | --- |
+| Menu rows bound to the console | `engine/ui/menu_settings.hpp` (`docs/console.md` § Menu rows bound to the console) |
+| Config and controls pages | `engine/ui/menu_config_pages.hpp`, `engine/ui/menu_controls.hpp` |
+| Screenshots page | `engine/capture/gallery_page.hpp` |
+| Recordings page | `engine/ui/recordings_page.hpp` |
+| Server browser page | `engine/browser/server_browser.hpp` |
+| Scoreboard model, keys overlay | `engine/hud/scoreboard.hpp`, `engine/hud/keys_overlay.hpp` |
+| Letter kit | `engine/ui/letter_kit.hpp`, `engine/charset/letter_walk.hpp` |
+
+A game's half of each is its look and words. Shooter's Edge's own pages still predate most of
+these: a new game builds its pages on the engine's piece, never on a shell page beside it
+(`games/shooters_edge/menu/scoreboard.hpp` over the engine's scoreboard model is the first done).
 
 ## The audit: finding code that sits too high
 
