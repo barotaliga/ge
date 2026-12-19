@@ -423,7 +423,7 @@ std::vector<Row> table() {
        .anchor = Anchor::top_left,
        .y = 0.2,  // clear of the notify lines, and kept under all of them (`under`)
        .show = false,
-       .help = "the frag feed: killer, weapon and victim (hud_fragfeed_show 1 turns it on)",
+       .help = "the frag feed: killer, weapon and victim (hud_element fragfeed show 1 turns it on)",
        .under = "notify"};
   e.unit = 2, e.snap = true, e.strip = strip(0, 0, 4);
   e.strip.line_gap = 2, e.strip.text_size = kOverlayType;
@@ -470,23 +470,25 @@ std::vector<Row> table() {
        .show = false,
        .help =
            "the team overlay: each teammate's place, health, armour, weapons and rounds "
-           "(hud_team_show 1 turns it on)"};
+           "(hud_element team show 1 turns it on)"};
   e.unit = 2, e.snap = true, e.strip = strip(0, 0, 5);
   e.strip.line_gap = 2, e.strip.align = 2, e.strip.text_size = kOverlayType;
   put(team, e, kAll);
   // Whose eyes a watcher sees through and the match's score, two lines over the middle of the
   // status bar (client/hud_overlays.hpp fills them, only while watching). They stack on the
   // bottom anchor over whatever the look puts there, the score nearest the bar.
-  e = {.id = "teamscores",
-       .kind = Kind::strip,
-       .anchor = Anchor::bottom,
-       .y = -0.09,  // over the inventory bar too
-       .help = "the teams' frags, or the leader's, while watching (hud_teamscores_show 0: off)"};
+  e = {
+      .id = "teamscores",
+      .kind = Kind::strip,
+      .anchor = Anchor::bottom,
+      .y = -0.09,  // over the inventory bar too
+      .help =
+          "the teams' frags, or the leader's, while watching (hud_element teamscores show 0: off)"};
   e.unit = 2, e.snap = true, e.strip = strip(0, 0, 4);
   e.strip.text_size = kOverlayType, e.strip.align = 1;
   put(teamscores, e, kAll);
   e.id = "watching";
-  e.help = "the watched player's name and frags, while watching (hud_watching_show 0: off)";
+  e.help = "the watched player's name and frags, while watching (hud_element watching show 0: off)";
   put(watching, e, kAll);
   return t;
 }
