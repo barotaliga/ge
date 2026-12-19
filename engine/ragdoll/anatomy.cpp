@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <limits>
 #include <queue>
 #include <utility>
@@ -140,6 +141,12 @@ constexpr double kPivotPull = 1e-3;
 constexpr double kJointSlack = 0.06;
 constexpr double kSpineSlack = 0.04;
 constexpr double kLeastWidth = 0.5;  // the hips' and shoulders' least width, of the skeleton's
+// How hard each joint keeps the skeleton's place against the point the frames turn its parts
+// about (0: that point alone, within the slack; 1: the skeleton's). The spine holds hardest, the
+// hips and shoulders a little: a vertex animation's trunk folds where no spine bends, its limbs
+// turn about loose points, and the skeleton knows better where a body's joints are.
+constexpr double kHold[kJoints] = {0, 0.35, 0.35, 0.35, 0, 0.25, 0, 0, 0.25,
+                                   0, 0,    0.25, 0,    0, 0.25, 0, 0};
 
 // Passes of the refinement by the frames' motions.
 constexpr int32_t kRefinePasses = 4;
@@ -154,6 +161,8 @@ constexpr int32_t kSeamPasses = 8;       // passes that move skin off seams the 
 // Shares of the height (`H`) the landmarks are found by.
 constexpr double kCoreHeight = 0.62;  // the trunk's middle, where the paths start
 constexpr double kFootBand = 0.08;    // a foot: within this of the lowest point
+constexpr double kFootAhead =
+    0.5;  // a foot: at most this far ahead or behind the middle (a stride)
 constexpr double kHipBelowCrotch = 0.04;
 constexpr double kHipAboveCrotch = 0.03;    // the hip joints, above the crotch
 constexpr double kThighBelowCrotch = 0.05;  // the thighs' cross-section the hips sit over
@@ -433,7 +442,7 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
     for (int32_t a = 0; a < nn; ++a) {
       const Vec3 p = g.at[a];
       if (body.h(p) >= kFootBand || body.side(p) * sg <= 0 || std::abs(body.side(p)) > 0.3 * H ||
-          std::abs(body.ahead(p) - body.mid_fwd) > 0.25 * H || from_core.dist[a] > 1e300)
+          std::abs(body.ahead(p) - body.mid_fwd) > kFootAhead * H || from_core.dist[a] > 1e300)
         continue;
       if (foot_node[s] < 0 || from_core.dist[a] > from_core.dist[foot_node[s]]) foot_node[s] = a;
     }
@@ -787,7 +796,7 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
     const int32_t j = kPartJoint[p];
     const bool spine = p == kChestPart || p == kHeadPart;
     const Vec3 pivot = shared_point(motion[kPartParent[p]], motion[p], lm[j], kPivotPull).at;
-    const Vec3 off = sub(pivot, lm[j]);
+    const Vec3 off = mul(sub(pivot, lm[j]), 1 - kHold[j]);
     const double moved = length(off), most = (spine ? kSpineSlack : kJointSlack) * H;
     jt[j] = moved > most ? mad(lm[j], off, most / moved) : pivot;
     // The hips and shoulders keep at least half the skeleton's width: a limb the frames swing
@@ -803,6 +812,22 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
   {
     const Vec3 shift = mul(add(sub(jt[kHipR], lm[kHipR]), sub(jt[kHipL], lm[kHipL])), 0.5);
     jt[kPelvis] = add(lm[kPelvis], shift);
+  }
+  // Seen from in front, the spine is one straight line from the pelvis to the neck and the
+  // shoulders sit square on it: a skeleton's spine curves only fore and aft, and its collars
+  // leave the top of it alike to each side. The line may lean and the shoulders may tilt.
+  {
+    const Vec3 a = jt[kPelvis], ae = sub(jt[kNeck], a);
+    const double rise = dot(ae, body.up);
+    if (rise > 0)
+      for (const int32_t j : {kWaist, kChest}) {
+        const double t = dot(sub(jt[j], a), body.up) / rise;  // how far up the line, by height
+        jt[j] = mad(jt[j], body.right, dot(sub(mad(a, ae, t), jt[j]), body.right));
+      }
+    const Vec3 mid = mul(add(jt[kShoulderR], jt[kShoulderL]), 0.5);
+    const Vec3 square = mul(body.right, dot(sub(jt[kChest], mid), body.right));
+    jt[kShoulderR] = add(jt[kShoulderR], square);
+    jt[kShoulderL] = add(jt[kShoulderL], square);
   }
 
   // The rig.
