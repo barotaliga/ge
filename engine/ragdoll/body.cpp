@@ -56,6 +56,18 @@ constexpr double kLieOn = 0.1;
 // Turns of the rotation search a bone gets each pass; it starts from the last pass's turn, so one
 // or two are nearly always enough.
 constexpr int32_t kTurnSteps = 3;
+// A bone's skin balls' mass together, a share of the bone's, taken from its fins, which sit as far
+// off the axis: heavy enough that a ball pressed by the floor moves its bone (at a fiftieth, the
+// bone's shape matching put each ball back in nearly whole, and the skin round the joints of the
+// made-up figure stretched 1.73 -> 1.87x), and the bone still swings as before.
+constexpr double kProbeShare = 0.25;
+
+// A bone's points in its shape's order (ends, fins, skin balls); how many.
+int32_t points_of(const BonePoints& bp, uint8_t q[kBonePoints]) {
+  q[0] = bp.a, q[1] = bp.b, q[2] = bp.front, q[3] = bp.side;
+  for (int32_t k = 0; k < bp.probes; ++k) q[4 + k] = bp.probe[k];
+  return 4 + bp.probes;
+}
 
 void add_link(Body& b, int32_t p, int32_t q, LinkKind kind, double lo, double hi) {
   Link& l = b.link[b.links++];
@@ -156,10 +168,12 @@ bool hold_twist(Body& b, const Twist& t) {
   const core::Quat q = core::from_axis_angle(axis.x, axis.y, axis.z, back);
   // The bone turned whole about its line: its turn, and its points placed from its shape round
   // its centre carried the same way, so the next measure reads the bound exactly.
-  const uint8_t pts[4] = {c.a, c.b, c.front, c.side};
+  uint8_t pts[kBonePoints];
+  const int32_t np = points_of(c, pts);
   Vec3 centre{0, 0, 0};
   double total = 0;
-  for (const uint8_t p : pts) {
+  for (int32_t k = 0; k < np; ++k) {
+    const uint8_t p = pts[k];
     const double m = 1 / b.inv_mass[p];
     centre = mad(centre, b.at[p], m);
     total += m;
@@ -168,7 +182,7 @@ bool hold_twist(Body& b, const Twist& t) {
   core::Quat turn = core::multiply(q, b.turn[t.child]);
   core::normalize(turn);
   b.turn[t.child] = turn;
-  for (int32_t k = 0; k < 4; ++k)
+  for (int32_t k = 0; k < np; ++k)
     b.at[pts[k]] = add(centre, core::rotate(turn, b.shape[t.child][k]));
   return true;
 }
@@ -184,11 +198,11 @@ void columns(const core::Quat& q, Vec3 c[3]) {
 // mass. The turn is found by rotating the last one until its columns line up with the points'
 // spread (the moment of the spread about each column), a few small turns from where it was.
 void match_bone(Body& b, int32_t i) {
-  const BonePoints& bp = b.bone[i];
-  const uint8_t q[4] = {bp.a, bp.b, bp.front, bp.side};
-  double m[4], total = 0;
+  uint8_t q[kBonePoints];
+  const int32_t n = points_of(b.bone[i], q);
+  double m[kBonePoints], total = 0;
   Vec3 c{0, 0, 0};
-  for (int32_t k = 0; k < 4; ++k) {
+  for (int32_t k = 0; k < n; ++k) {
     m[k] = 1 / b.inv_mass[q[k]];
     total += m[k];
     c = mad(c, b.at[q[k]], m[k]);
@@ -196,7 +210,7 @@ void match_bone(Body& b, int32_t i) {
   c = mul(c, 1 / total);
   // The spread: a[j] = sum of m (p - c) r_j, the matrix's columns.
   Vec3 a[3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
-  for (int32_t k = 0; k < 4; ++k) {
+  for (int32_t k = 0; k < n; ++k) {
     const Vec3 d = mul(sub(b.at[q[k]], c), m[k]);
     const Vec3& r = b.shape[i][k];
     a[0] = mad(a[0], d, r.x);
@@ -219,7 +233,7 @@ void match_bone(Body& b, int32_t i) {
     core::normalize(turn);
   }
   b.turn[i] = turn;
-  for (int32_t k = 0; k < 4; ++k) b.at[q[k]] = add(c, core::rotate(turn, b.shape[i][k]));
+  for (int32_t k = 0; k < n; ++k) b.at[q[k]] = add(c, core::rotate(turn, b.shape[i][k]));
 }
 
 // `passes` over every link (tone links at `tone`), every point held on the far side of its contact
@@ -315,8 +329,8 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
   b.points = shape.joints;
   double total = 0;
   for (int32_t i = 0; i < shape.bones; ++i) total += shape.bone[i].mass;
-  std::array<int32_t, kMaxJoints> ends{};  // the bones meeting at each joint
-  for (int32_t i = 0; i < shape.bones; ++i) ++ends[shape.bone[i].a], ++ends[shape.bone[i].b];
+  const std::array<double, kMaxJoints> ball = joint_radii(shape, pose);
+  for (int32_t j = 0; j < shape.joints; ++j) b.radius[j] = ball[j];
   for (int32_t i = 0; i < shape.bones; ++i) {
     const BoneDef& d = shape.bone[i];
     const double th = pose.thickness[i];
@@ -341,31 +355,35 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
     b.at[bp.front] = mad(mid, front, kFinOffset * th);
     b.at[bp.side] = mad(mid, side, kFinOffset * th);
     b.radius[bp.front] = b.radius[bp.side] = kFinRadius * th;
-    // The balls at its ends: its girth; at a limb's free end (a foot, a hand, the head), as far as
-    // its skin reaches if that is farther, so a sole or a fist never lies through the floor. A ball
-    // that big at a joint in the trunk would roll the body: those keep the girth.
-    const double reach = pose.reach[i] > th ? pose.reach[i] : th;
-    const double end_a = ends[d.a] == 1 ? reach : th, end_b = ends[d.b] == 1 ? reach : th;
-    b.radius[d.a] = end_a > b.radius[d.a] ? end_a : b.radius[d.a];
-    b.radius[d.b] = end_b > b.radius[d.b] ? end_b : b.radius[d.b];
+    // Its skin balls, while the body has points for them.
+    const int32_t probes = pose.probes[i] < kMaxProbes ? pose.probes[i] : kMaxProbes;
+    for (int32_t k = 0; k < probes && b.points < kMaxPoints; ++k) {
+      bp.probe[bp.probes++] = static_cast<uint8_t>(b.points);
+      b.at[b.points] = pose.probe[i][k].at;
+      b.radius[b.points] = pose.probe[i][k].radius;
+      ++b.points;
+    }
     const double m = shape.bone[i].mass / total;
+    const double each = bp.probes > 0 ? kProbeShare / bp.probes : 0;
+    const double fin = 0.5 - kEndShare - 0.5 * each * bp.probes;
     mass[bp.a] += kEndShare * m;
     mass[bp.b] += kEndShare * m;
-    mass[bp.front] += (0.5 - kEndShare) * m;
-    mass[bp.side] += (0.5 - kEndShare) * m;
+    mass[bp.front] += fin * m;
+    mass[bp.side] += fin * m;
+    for (int32_t k = 0; k < bp.probes; ++k) mass[bp.probe[k]] += each * m;
   }
   b.bones = shape.bones;
   for (int32_t i = 0; i < b.points; ++i) b.inv_mass[i] = mass[i] > 0 ? 1 / mass[i] : 0;
   // Every bone's shape about its centre by mass (the masses the points have in the whole body,
   // which is what the bone's placement weighs them by), unturned.
   for (int32_t i = 0; i < b.bones; ++i) {
-    const BonePoints& bp = b.bone[i];
-    const uint8_t q[4] = {bp.a, bp.b, bp.front, bp.side};
+    uint8_t q[kBonePoints];
+    const int32_t n = points_of(b.bone[i], q);
     Vec3 c{0, 0, 0};
     double m = 0;
-    for (const uint8_t p : q) c = mad(c, b.at[p], mass[p]), m += mass[p];
+    for (int32_t k = 0; k < n; ++k) c = mad(c, b.at[q[k]], mass[q[k]]), m += mass[q[k]];
     c = mul(c, 1 / m);
-    for (int32_t k = 0; k < 4; ++k) b.shape[i][k] = sub(b.at[q[k]], c);
+    for (int32_t k = 0; k < n; ++k) b.shape[i][k] = sub(b.at[q[k]], c);
     b.turn[i] = core::identity();
   }
   for (int32_t i = 0; i < shape.limits; ++i) {
@@ -610,6 +628,66 @@ uint64_t body_hash(const Body& b, uint64_t h) {
     fold(b.last[i].x), fold(b.last[i].y), fold(b.last[i].z);
   }
   return h;
+}
+
+std::array<double, kMaxJoints> joint_radii(const Shape& shape, const Fit& fit) {
+  std::array<double, kMaxJoints> r{};
+  std::array<int32_t, kMaxJoints> ends{};  // the bones meeting at each joint
+  for (int32_t i = 0; i < shape.bones; ++i) ++ends[shape.bone[i].a], ++ends[shape.bone[i].b];
+  for (int32_t i = 0; i < shape.bones; ++i) {
+    const BoneDef& d = shape.bone[i];
+    // The balls at its ends: its girth; at a limb's free end (a foot, a hand, the head), as far as
+    // its skin reaches if that is farther, so a sole or a fist never lies through the floor. A ball
+    // that big at a joint in the trunk would roll the body: those keep the girth, and the skin
+    // that bulges past them takes skin balls (`add_probes`).
+    const double th = fit.thickness[i];
+    const double reach = fit.reach[i] > th ? fit.reach[i] : th;
+    const double end_a = ends[d.a] == 1 ? reach : th, end_b = ends[d.b] == 1 ? reach : th;
+    r[d.a] = end_a > r[d.a] ? end_a : r[d.a];
+    r[d.b] = end_b > r[d.b] ? end_b : r[d.b];
+  }
+  return r;
+}
+
+void add_probes(const Shape& shape, Fit& fit, std::span<const Vec3> points,
+                std::span<const uint8_t> bone_of, double tolerance) {
+  const std::array<double, kMaxJoints> ball = joint_radii(shape, fit);
+  const double tol = tolerance * fit.height;
+  const size_t n = points.size() < bone_of.size() ? points.size() : bone_of.size();
+  // The body's points before any skin ball: the joints and two fins a bone.
+  int32_t room = kMaxPoints - shape.joints - 2 * shape.bones;
+  for (int32_t i = 0; i < shape.bones; ++i) {
+    fit.probes[i] = 0;
+    const Vec3 a = fit.joint[shape.bone[i].a], e = fit.joint[shape.bone[i].b];
+    const double ra = ball[shape.bone[i].a], rb = ball[shape.bone[i].b];
+    const Vec3 ae = sub(e, a);
+    const double l2 = dot(ae, ae);
+    while (fit.probes[i] < kMaxProbes && room > 0) {
+      // The skin point farthest outside the hull of the end balls and the balls so far.
+      double worst = tol;
+      Vec3 at{0, 0, 0}, out{0, 0, 0};
+      double off = 0;
+      for (size_t v = 0; v < n; ++v) {
+        if (bone_of[v] != i) continue;
+        const Vec3& p = points[v];
+        double t = l2 > 0 ? dot(sub(p, a), ae) / l2 : 0;
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const Vec3 d = sub(p, mad(a, ae, t));
+        const double dist = length(d);
+        double past = dist - (ra + (rb - ra) * t);
+        for (int32_t k = 0; k < fit.probes[i] && past > 0; ++k) {
+          const double q = length(sub(p, fit.probe[i][k].at)) - fit.probe[i][k].radius;
+          past = q < past ? q : past;
+        }
+        if (past > worst && dist > 0) worst = past, at = p, out = mul(d, 1 / dist), off = dist;
+      }
+      if (worst <= tol) break;
+      // A ball half as wide as the bulge is far from the axis, touching the skin there.
+      const double r = 0.5 * off;
+      fit.probe[i][fit.probes[i]++] = {mad(at, out, -r), r};
+      --room;
+    }
+  }
 }
 
 }  // namespace ge::ragdoll

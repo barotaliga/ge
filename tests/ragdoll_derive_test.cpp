@@ -355,6 +355,49 @@ TEST(a_body_of_the_derived_rig_falls_sleeps_and_keeps_its_skin_whole) {
   CHECK_MSG(worst < gworst, "its skin stretches less than the generic biped's");
 }
 
+TEST(the_derived_figure_lies_on_its_skin_not_in_it) {
+  // The skin bulges past the balls at its bones' ends (a chest wider than the girth, a hand on the
+  // hip): without skin balls it lay up to 3.7 units (of 56) through the floor at rest.
+  const gr::SampleModel m = gr::sample_figure();
+  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  CHECK(rig.derived);
+  for (const int32_t f : {9, 20, 33}) {
+    double sink[2] = {0, 0}, rest[2] = {0, 0};
+    for (int with = 0; with < 2; ++with) {
+      const auto pose = frame_of(m, f);
+      std::vector<Vec3> lifted(pose.begin(), pose.end());
+      for (Vec3& p : lifted) p.y += 2;
+      gr::RigFit fit = gr::fit_rig(rig, lifted, gr::Frame{});
+      if (with == 0) gr::add_probes(rig.shape, fit.fit, lifted, fit.bone, 1e9);  // none
+      int32_t probes = 0;
+      for (int32_t i = 0; i < rig.shape.bones; ++i) probes += fit.fit.probes[i];
+      CHECK_MSG(with == 0 ? probes == 0 : probes > 0, "skin balls only where asked");
+      gr::Settings set;
+      set.gravity = {0, -800, 0};
+      gr::Body b = gr::make_body(rig.shape, fit.fit, {0, 0, 0}, set);
+      CHECK(b.points <= gr::kMaxPoints);
+      const gr::Skin skin = gr::bind_rig(b, fit, lifted, {}, m.triangles);
+      gr::strike(b, {0, 40, -3}, {0, 40, 320});
+      gr::BoxWorld w;
+      const gr::World world = gr::world_of(w);
+      std::vector<Vec3> posed(m.verts);
+      for (int s = 0; s < 6 * 120; ++s) {
+        gr::step_body(b, world);
+        gr::pose_skin(b, skin, posed, {});
+        rest[with] = 0;
+        for (const Vec3& p : posed) {
+          sink[with] = std::fmax(sink[with], -p.y);
+          rest[with] = std::fmax(rest[with], -p.y);
+        }
+      }
+      CHECK_MSG(b.asleep, "the body comes to rest");
+    }
+    CHECK_MSG(rest[1] < 0.2, "at rest no skin lies through the floor");
+    CHECK_MSG(sink[1] < sink[0],
+              "the skin balls keep the skin out better than the end balls alone");
+  }
+}
+
 TEST(a_rig_is_the_same_bits_twice) {
   const gr::SampleModel m = gr::sample_figure(24);
   const gr::Rig a = gr::derive_rig(anim_of(m)), b = gr::derive_rig(anim_of(m));

@@ -71,6 +71,15 @@ const Shape& lump();
 // The built-in shape called `name` ("biped", "quadruped", "chain", "lump"), or null.
 const Shape* shape_by_name(std::string_view name);
 
+// The most skin balls (`Fit::probe`) a bone carries.
+inline constexpr int32_t kMaxProbes = 3;
+
+// A ball that holds a bulge of skin out of the world: where it is at death, and its radius.
+struct Probe {
+  core::Vec3 at{0, 0, 0};
+  double radius = 0;
+};
+
 // The creature's frame at death: where its origin is, which way is up and which way it faces
 // (both unit, at right angles).
 struct Frame {
@@ -94,6 +103,10 @@ struct Fit {
   // A bone's front fin, where the fit knows better than the body's forward (a derived hinge's
   // parent: away from the side it folds to); zero: off the body's forward.
   std::array<core::Vec3, kMaxBones> front{};
+  // Each bone's skin balls (`add_probes`): where its skin bulges past the balls at its ends (a
+  // flat chest, a fist round a gun), rigid with the bone, so the body lies on its skin, not in it.
+  std::array<std::array<Probe, kMaxProbes>, kMaxBones> probe{};
+  std::array<uint8_t, kMaxBones> probes{};
   double height = 1;
 };
 

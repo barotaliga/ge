@@ -915,6 +915,8 @@ RigFit fit_rig(const Rig& rig, std::span<const Vec3> pose, const Frame& frame) {
     const double cap = kReachOverGirth * t;
     f.reach[b] = far[b] < cap ? far[b] : cap;
   }
+  // Skin balls where the part's skin bulges past the balls at its bone's ends.
+  add_probes(s, f, pose.subspan(0, nv), out.bone);
   return out;
 }
 

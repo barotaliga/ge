@@ -63,7 +63,7 @@ namespace ge::ragdoll {
 
 using Vec3 = core::Vec3;
 
-inline constexpr int32_t kMaxPoints = 64;
+inline constexpr int32_t kMaxPoints = 96;
 inline constexpr int32_t kMaxLinks = 192;
 
 // How a body behaves; the game's units throughout.
@@ -126,10 +126,19 @@ struct Twist {
   double most_rad = 0;
 };
 
-// A bone's four points: its two ends, then its front and side fins.
+// A bone's points: its two ends, then its front and side fins, then its skin balls (`Fit::probe`,
+// none on most bones), all held in the bone's shape.
 struct BonePoints {
   uint8_t a = 0, b = 0, front = 0, side = 0;
+  uint8_t probes = 0;
+  std::array<uint8_t, kMaxProbes> probe{};
 };
+
+// Skin within this share of the body's height outside its balls takes no skin ball.
+inline constexpr double kProbeTolerance = 0.02;
+
+// The most points one bone holds in its shape.
+inline constexpr int32_t kBonePoints = 4 + kMaxProbes;
 
 struct Body {
   Settings s;
@@ -143,9 +152,9 @@ struct Body {
   int32_t folds = 0, twists = 0;
   std::array<Fold, kMaxBones> fold{};
   std::array<Twist, kMaxBones> twist{};
-  // Each bone's four points (ends, front, side) about their centre by mass, as they were at death,
-  // and the bone's turn since then.
-  std::array<std::array<Vec3, 4>, kMaxBones> shape{};
+  // Each bone's points (ends, front, side, skin balls) about their centre by mass, as they were at
+  // death, and the bone's turn since then.
+  std::array<std::array<Vec3, kBonePoints>, kMaxBones> shape{};
   std::array<core::Quat, kMaxBones> turn{};
   // Each bone's capsule radius as fitted (Fit::capsule): the skin's bind goes by it.
   std::array<double, kMaxBones> capsule{};
@@ -162,6 +171,18 @@ struct Body {
 // `fit_shape`), every point moving at `velocity`. Refuses nothing: a shape too big for the arrays
 // is a programming error caught by the shape's own test.
 Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const Settings& s);
+
+// The ball each joint of `shape` gets in a body made from `fit`: its bones' girth, or at a limb's
+// free end (a foot, a hand, the head) as far as the skin reaches there (`Fit::reach`).
+std::array<double, kMaxJoints> joint_radii(const Shape& shape, const Fit& fit);
+
+// Skin balls for the bones of `fit` (`Fit::probe`): `points` is the mesh in the pose it died in,
+// `bone_of` each point's bone. Each bone takes up to `kMaxProbes`, the farthest bulge first,
+// where its skin lies more than `tolerance` (of the body's height) outside the balls at its ends
+// (the hull of the two); a ball is half as wide as the bulge is far from the axis and touches the
+// skin there from inside. Bones past the body's points (`kMaxPoints`) take none.
+void add_probes(const Shape& shape, Fit& fit, std::span<const Vec3> points,
+                std::span<const uint8_t> bone_of, double tolerance = kProbeTolerance);
 
 // ONE STEP of `body.s.dt_s`. Allocates nothing.
 void step_body(Body& body, const World& world);
