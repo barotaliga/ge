@@ -38,16 +38,18 @@ struct BesideSide {
 };
 
 struct BesideConfig {
-  const SquadGame* game = nullptr;               // bot/<id>/squad_<id>.hpp; must be set
-  ge::net::SimNetwork* net = nullptr;            // the server's network; must be set
-  ge::net::Address server;                       // the server's address on it
-  std::vector<BesideSide> sides;                 // one sebot process each
-  std::vector<std::string> skills = {"expert"};  // cycled over each side's bots
-  uint32_t seed = 1;                             // side k's seed + 1000 k
+  const SquadGame* game = nullptr;     // bot/<id>/squad_<id>.hpp; must be set
+  ge::net::SimNetwork* net = nullptr;  // the server's network; must be set
+  ge::net::Address server;             // the server's address on it
+  std::vector<BesideSide> sides;       // one sebot process each
+  std::vector<std::string> skills = {
+      "expert"};      // cycled over each side's bots (a free for all's: over all its bots)
+  uint32_t seed = 1;  // side k's seed + 1000 k
   double ping_ms = 40;
   uint32_t first_node = 1;  // the bots' nodes from here on, one each
   uint16_t client_port = 27001;
   bool ready = false;   // say `ready` on the map (a match mod's lobby)
+  std::string coop;     // "escort": the bots are a co-op campaign's companions (team.hpp)
   std::string basedir;  // the packs the maps are read from, unless `read_file`
   std::function<std::vector<uint8_t>(const std::string& gamedir, const std::string& path)>
       read_file;

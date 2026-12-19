@@ -1,14 +1,14 @@
 // LAB `se-server-record`: SHOOTER'S EDGE'S DEDICATED SERVER RECORDED BY THE SERVER CORE, PLAYED
 // BACK FROM EVERY PLAYER'S VIEW AND RELAYED WITH A DELAY (engine/server/record.hpp, playback.hpp;
 // games/shooters_edge/q1/net/qw_game_tv.hpp; docs/servers.md § Recording). Quake
-// serves a match of bots on the arena over the simulated network with the core's recorder on. Every
-// slot's view at every frame is kept off the live server; the recording is then played back and
-// each view held to it, frame by frame and after a seek into every second. The same recording goes
-// through a source's TV node holding it back by the delay, a relay, and viewers on both, under
-// every network preset: each viewer's copy must be whole, play back to the server's last views,
-// and reach nobody before the delay.
+// serves a match of sebot clients on the halls over the simulated network with the core's recorder
+// on. Every slot's view at every frame is kept off the live server; the recording is then played
+// back and each view held to it, frame by frame and after a seek into every second. The same
+// recording goes through a source's TV node holding it back by the delay, a relay, and viewers on
+// both, under every network preset: each viewer's copy must be whole, play back to the server's
+// last views, and reach nobody before the delay.
 //
-// The pictures: every player's path over the arena as the playback gave it, and the lag of each
+// The pictures: every player's path over the map as the playback gave it, and the lag of each
 // block to each viewer per preset.
 //
 // ge:summary Lab: the classic server's recording played back from every view, relayed with a delay
@@ -27,6 +27,9 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/match.hpp"
+#include "bot/q1/squad_q1.hpp"
+#include "bot/squad/beside.hpp"
 #include "brush/write.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
@@ -168,13 +171,12 @@ void run_game(gl::Lab& lab, const std::string& game) {
   const int slots = static_cast<int>(lab.arg_num("slots"));
   const int seconds = static_cast<int>(lab.arg_num("seconds"));
   const uint32_t seed = static_cast<uint32_t>(lab.arg_num("seed"));
-  const std::string where = q2 ? "the hall" : "the arena";
+  const std::string where = q2 ? "the hall" : "the halls";
   const size_t origin_at = q2 ? 1 : 2;  // where a view's origin starts (`place`)
   std::string error;
 
   // THE MATCH, SERVED AND RECORDED: every slot's view at every frame kept off the live server.
-  // Quake plays its bots on the arena; Quake II's server has none, so two clients
-  // of Quake II play a walled hall.
+  // Quake's sebot clients play the halls; Quake II's two scripted clients play a walled hall.
   gn::LinkConditions lan;
   gn::SimNetwork net = gn::make_sim_network(seed, lan);
   gn::Transport port;
@@ -182,12 +184,16 @@ void run_game(gl::Lab& lab, const std::string& game) {
   gn::open_sim_transport(port, net, gn::sim_address(0, server_port));
   sv::ServerConfig c;
   c.hostname = "Arena Night";
-  c.map = q2 ? "hall" : "arena";
+  c.map = q2 ? "hall" : "halls";
   c.maxclients = slots;
-  c.bots = q2 ? 0 : static_cast<int>(lab.arg_num("bots"));
   c.bots_rest = 0;  // the match plays from the first frame, before anyone joins
   c.seed = seed;
-  if (q2) c.root = hall_folder(error);
+  if (q2) {
+    c.root = hall_folder(error);
+  } else {
+    c.root = (std::filesystem::temp_directory_path() / "ge_se_server_record").string();
+    cn::team_halls_folder(c.root, error);
+  }
   const sv::ServerGame& g = q2 ? cn::q2_game() : cn::qw_game();
   sv::Server s;
   if (!error.empty() || !sv::server_open(s, g, c, &port, nullptr, error)) {
@@ -209,14 +215,32 @@ void run_game(gl::Lab& lab, const std::string& game) {
       cn::q2_client_start(*clients.back(), *ports.back(), gn::sim_address(0, server_port), cc,
                           static_cast<double>(s.now_us) / 1e6);
     }
+  cn::Beside bots;  // Quake's players: sebot clients of a free for all
+  const int wanted = q2 ? 0 : static_cast<int>(lab.arg_num("bots"));
+  if (!q2) {
+    cn::BesideConfig bc;
+    bc.game = &cn::squad_q1();
+    bc.net = &net;
+    bc.server = gn::sim_address(0, server_port);
+    bc.sides = {{"", 4, wanted}};
+    bc.seed = seed;
+    bc.basedir = c.root;
+    if (!cn::beside_start(bots, bc, error)) {
+      lab.fail("the sebot clients did not start: " + error,
+               "next: run make test T=shooters_edge_qw_record_server; skill: bots.");
+      return;
+    }
+  }
   const auto step = [&] {
     gn::sim_advance(net, s.now_us);
     for (auto& cl : clients) cn::q2_client_tick(*cl, s.now_us);
     sv::server_frame(s);
+    cn::beside_tick(bots, s.now_us);
   };
   const int64_t per_s = std::llround(1.0 / s.frame_s);
   if (q2)
     for (int64_t f = 0; f < 2 * per_s; f++) step();  // the clients join and play
+  for (int64_t f = 0; f < 12 * per_s && cn::beside_on_map(bots) < wanted; f++) step();
   sv::Recording rec;
   rec.keyframe_seconds = static_cast<int>(lab.arg_num("keyframe-seconds"));
   if (!sv::record_begin(rec, s, error)) {
@@ -238,6 +262,7 @@ void run_game(gl::Lab& lab, const std::string& game) {
     keep();
   }
   sv::record_finish(rec, s);
+  cn::beside_stop(bots);
   sv::server_close(s);
   lab.metric(game + ".recording.bytes", static_cast<double>(rec.bytes.size()), "bytes");
   lab.metric(game + ".recording.bytes-per-s", static_cast<double>(rec.bytes.size()) / seconds,
@@ -435,7 +460,7 @@ const gl::LabSpec kSpec{
     "network preset?",
     {
         {"games", "q1,q2",
-         "the games served: q1 (bots on the arena), Quake II (two "
+         "the games served: q1 (sebot clients on the halls), Quake II (two "
          "clients in a hall)"},
         {"bots", "4", "Quake's bots"},
         {"slots", "8", "the server's player slots (sv_maxclients), every one's view checked"},

@@ -11,17 +11,18 @@
 // the right, the player's own sounds centred, and nothing clips. The fight is a script of the
 // classic multiplayer game's sounds at its own distances (world units, attenuation 1/1000 for a
 // shot, 1/333 for a fixed ambient). Then a real fight (`--fight=bots`; both by default): the
-// built-in arena's warmup with bots fighting round the standing player, every sound the server
-// starts for him heard through the window's own hearing off the game's recordings under the
-// classic names (client/own_sounds.hpp), metered and written as WAV. Then the main menu walked
+// halls' warmup with sebot clients (bot/q1/listen_beside.hpp) fighting round the standing player,
+// every sound the server starts for him heard through the window's own hearing off the game's
+// recordings under the classic names (client/own_sounds.hpp), metered and written as WAV. Then the
+// main menu walked
 // (`--menu=1`): Escape, the cursor down and up, into a page, a setting changed, back out and the
 // menu closed, each frame's click (menu/game_menu.hpp's `take_cue`) played by the window's menu
 // sounds (client/menu_sound.hpp) off the game's own recordings, or off the player's own pack with
 // `--game=<base>/<game folder>` (its recordings stay on this machine: run by hand, never smoked).
 //
-// ge:summary Lab: a scripted fight's and the arena bots' fight's sounds heard, metered, as WAV
+// ge:summary Lab: a scripted fight's and a sebot fight's sounds heard, metered, as WAV
 // ge:keywords lab audio shooter fight sounds wav spatial channels listener pan attenuation
-// ge:keywords rocket grenade beam door ambient ricochet se-audio bots arena own-sounds
+// ge:keywords rocket grenade beam door ambient ricochet se-audio bots sebot halls own-sounds
 // ge:keywords menu-sound menu-cue main-menu click
 // ge:skill audio labs
 // ge:test tests/audio_channels_test.cpp tests/shooters_edge_menu_sound_test.cpp
@@ -37,6 +38,7 @@
 #include "audio/meter.hpp"
 #include "audio/pcm.hpp"
 #include "audio/synth.hpp"
+#include "bot/q1/listen_beside.hpp"
 #include "core/libm/libm.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
@@ -340,7 +342,7 @@ void run_script(gl::Lab& lab) {
   }
 }
 
-// The built-in arena's warmup with three bots fighting round the player, who stands still: the
+// The halls' warmup with three sebot clients fighting round the player, who stands still: the
 // sounds the server starts for him played through the window's hearing (client/listen_sound.hpp)
 // off the game's own recordings under the classic names (client/own_sounds.hpp).
 void run_bots(gl::Lab& lab) {
@@ -361,18 +363,27 @@ void run_bots(gl::Lab& lab) {
         "next: run from the tree's root or pass --content=<the content folder>. Skill: audio.");
     return;
   }
+  namespace sn = shooters_edge::net;
+  sn::ListenBeside b;
   cl::Listen l;
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = sn::listen_options();
   opt.console = {"deathmatch 1"};
   opt.lobby = true;
-  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "arena", error);
+  std::unique_ptr<cl::LoadedMap> map;
+  if (sn::listen_beside_open(b, opt, error)) map = sn::listen_beside_map(b, error);
   if (!map || !cl::listen_start(l, progs, std::move(map), opt, error)) {
-    lab.fail("the built-in arena did not start: " + error,
+    lab.fail("the halls did not start: " + error,
              "next: run the shooters_edge_lobby test. Skill: shooter.");
     return;
   }
   const int bots = static_cast<int>(lab.arg_num("bots"));
-  for (int i = 0; i < bots; i++) cl::listen_lobby(l, "addbot");
+  if (!sn::listen_beside_bots(b, bots, true, error) || !sn::listen_beside_wait(b, l)) {
+    lab.fail("the sebot clients did not join the halls: " + error,
+             "next: run the shooters_edge_lobby test. Skill: bots.");
+    sn::beside_stop(b.bots);
+    cl::listen_stop(l);
+    return;
+  }
   cl::listen_lobby(l, "warmup");
   Synth s;
   cl::ListenHearing hearing(s);
@@ -383,7 +394,7 @@ void run_bots(gl::Lab& lab) {
   mix.reserve(chunk.size() * static_cast<size_t>(frames));
   const ge::shooter::MoveCmd idle;
   for (int f = 0; f < frames; f++) {
-    cl::listen_frame(l, idle);
+    sn::listen_beside_frame(b, l, idle);
     hearing.frame(l, files, 1.0f / kFps);
     s.render(chunk.data(), per);
     mix.insert(mix.end(), chunk.begin(), chunk.end());
@@ -393,9 +404,10 @@ void run_bots(gl::Lab& lab) {
   const Meter m = gl::sound_shot(
       lab,
       {"bots",
-       "THE ARENA'S BOTS FIGHTING, HEARD BY THE PLAYER",
-       "The built-in arena's warmup with " + std::to_string(bots) +
-           " bots, the player standing at his spawn: every sound the server started for him "
+       "SEBOTS FIGHTING ON THE HALLS, HEARD BY THE PLAYER",
+       "The halls' warmup with " + std::to_string(bots) +
+           " sebot clients, the player standing at his spawn: every sound the server started for "
+           "him "
            "played through the window's hearing off the game's own recordings (" +
            std::to_string(own.mounted) + " of the asset map's " + std::to_string(own.mapped) +
            " classic names have one).",
@@ -415,6 +427,7 @@ void run_bots(gl::Lab& lab) {
     lab.fail("the bots' fight clips: its peak is " + fmt(m.peak_db, 2) + " dBFS",
              "the demo volume (kDemoVolume) or the bus. Skill: audio.");
   }
+  sn::beside_stop(b.bots);
   cl::listen_stop(l);
 }
 
@@ -542,8 +555,8 @@ const gl::LabSpec kSpec{
     {
         {"sounds", "games/shooters_edge/content/sounds", "the sounds' directory"},
         {"channels", "16", "the channel table's size"},
-        {"fight", "both", "script (the scripted fight), bots (the arena's bots) or both"},
-        {"bots", "3", "the bots in the arena's fight"},
+        {"fight", "both", "script (the scripted fight), bots (sebots on the halls) or both"},
+        {"bots", "3", "the sebot clients in the halls' fight"},
         {"seconds", "12", "how long the bots' fight is heard"},
         {"content", "games/shooters_edge/content", "the game's content folder (its asset map)"},
         {"menu", "1", "1: the main menu walked and its clicks heard; 0: not"},

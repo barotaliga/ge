@@ -1,16 +1,17 @@
 // LAB `se-dedicated-lobby`: the engine's lobby on Shooter's Edge's dedicated server
-// (q1/net/qw_game.hpp, `sv_lobby 1`), with `--bots` bots seated and two classic clients joining
-// over the simulated network. Every map opens in warmup with the limits held; each client says
-// `ready` a few seconds into each warmup, the countdown runs into the match (the map restarted with
-// every seat on it), the match plays to its `--match` seconds, the mod changes the map and warmup
-// comes back, round after round; with `--intermission` the scores stay up that long after the
-// mod's end of each match before the next map (`sv_intermission`). It answers how long each warmup
-// and countdown take, whether the bots play as seats every client sees (their teams and frags on a
-// client's scoreboard), and whether a session replays to the bit. The phases over time are drawn as
-// a chart. The core reads each phase from the game (ServerGame::phase) and records each match by
-// itself (sv_autorecord's recorder): each played back against the live server's views.
+// (q1/net/qw_game.hpp, `sv_lobby 1`), with `--bots` sebot clients (bot/q1/server_beside.hpp) and
+// two classic clients joining over the simulated network. Every map opens in warmup with the limits
+// held; each client says `ready` a few seconds into each warmup, the countdown runs into the match
+// (the map restarted with every seat on it), the match plays to its `--match` seconds, the mod
+// changes the map and warmup comes back, round after round; with `--intermission` the scores stay
+// up that long after the mod's end of each match before the next map (`sv_intermission`). It
+// answers how long each warmup and countdown take, whether the sebots play as players every client
+// sees (their teams and frags on a client's scoreboard), and whether a session replays to the bit.
+// The phases over time are drawn as a chart. The core reads each phase from the game
+// (ServerGame::phase) and records each match by itself (sv_autorecord's recorder): each played back
+// against the live server's views.
 //
-// ge:summary Lab: the lobby on the dedicated server: bots seated, clients ready, warmup to match
+// ge:summary Lab: the lobby on the dedicated server: sebots and clients ready, warmup to match
 // ge:keywords lab se-dedicated-lobby lobby sv_lobby bots warmup countdown match ready
 // ge:keywords scoreboard local-seat match-restart sv_countdown sv_intermission intermission
 // ge:skill net labs
@@ -20,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/server_beside.hpp"
 #include "console/cvar.hpp"
 #include "core/num.hpp"
 #include "core/num_text.hpp"
@@ -86,26 +88,27 @@ Session run_session(uint32_t seed, int bots, double seconds, double match_s, dou
                     double intermission_s, const std::string& modern) {
   Session r;
   gn::LinkConditions lan;
-  gn::SimNetwork net = gn::make_sim_network(seed, lan);
-  gn::Transport port;
-  gn::open_sim_transport(port, net, gn::sim_address(0, kPort));
+  se::ServerBeside sb;
+  sb.net = gn::make_sim_network(seed, lan);
+  sb.first_node = kClients + 1;  // the two clients are nodes 1 and 2
+  sb.ready = true;
+  gn::SimNetwork& net = sb.net;
   gs::ServerConfig c;
   // The server's console over the config, so `sv_modern` sets what it means for this game.
   ge::console::Cvars cvars;
   gs::add_server_cvars(cvars, c, se::qw_game());
   cvars.set("sv_modern", modern, ge::console::Source::local);
   c.hostname = "Lobby Night";
-  c.map = "arena";
   c.maxclients = 8;
   c.seed = seed;
-  c.bots = bots;
   c.bots_rest = 0;  // the match plays from the first frame, before anyone joins
   c.lobby = 1;
   c.countdown_s = countdown_s;
   c.intermission_s = intermission_s;
   c.rules["timelimit"] = gc::num::to_fixed(match_s / 60, 4);
-  gs::Server s;
-  if (!gs::server_open(s, se::qw_game(), c, &port, nullptr, r.error)) return r;
+  // The sebot clients of a free for all, each saying `ready` in every warmup.
+  if (!se::server_beside_open(sb, c, "ge_se_dedicated_lobby", {{"", 4, bots}}, r.error)) return r;
+  gs::Server& s = sb.s;
   gn::Transport ct[kClients];
   se::QwClientEnd ends[kClients];
   double ready_at[kClients] = {-1, -1};
@@ -170,6 +173,7 @@ Session run_session(uint32_t seed, int bots, double seconds, double match_s, dou
       se::client_tick(ends[i], now);
     }
     gs::server_frame(s);
+    se::beside_tick(sb.bots, s.now_us);
     r.digest = (r.digest ^ gs::server_digest(s)) * 1099511628211ull;
     if (f % 39 == 0) {  // every half second
       if (r.frags.empty()) r.frags.resize(8);
@@ -228,7 +232,7 @@ Session run_session(uint32_t seed, int bots, double seconds, double match_s, dou
     if (name.empty()) continue;
     if (i < 8) r.seat_names[static_cast<size_t>(i)] = name;
     r.board.push_back({std::to_string(i), name, se::info_get(info, "team"),
-                       se::info_get(info, "*bot") == "1" ? "bot" : "player",
+                       name.rfind("gebot", 0) == 0 ? "sebot" : "player",
                        std::to_string(me.frags[i])});
     r.digest = (r.digest ^ static_cast<uint64_t>(me.frags[i] + 1000)) * 1099511628211ull;
   }
@@ -238,6 +242,7 @@ Session run_session(uint32_t seed, int bots, double seconds, double match_s, dou
         line.find("next map") != std::string::npos)
       r.lines.push_back(line.substr(0, line.find('\n')));
   r.status = gs::server_status(s);
+  se::server_beside_close(sb);
   return r;
 }
 
@@ -292,7 +297,7 @@ void run(gl::Lab& lab) {
       {"matches", "digest", "again", "agree"},
       {{std::to_string(a.matches), hex(a.digest), hex(b.digest), agree ? "yes" : "NO"}}};
   int seen_bots = 0;
-  for (const auto& row : a.board) seen_bots += row[3] == "bot" ? 1 : 0;
+  for (const auto& row : a.board) seen_bots += row[3] == "sebot" ? 1 : 0;
   lab.metric("matches", a.matches, "matches");
   lab.metric("bots_on_the_scoreboard", seen_bots, "bots");
   lab.metric("disagreeing_runs", agree ? 0 : 1, "runs");
@@ -334,7 +339,7 @@ void run(gl::Lab& lab) {
   const gl::Chart chart = gl::line_chart(line);
   lab.shot({"phases",
             chart.title,
-            "Shooter's Edge's dedicated server with sv_lobby 1 and bots seated: two classic "
+            "Shooter's Edge's dedicated server with sv_lobby 1 and sebot clients: two classic "
             "clients join at 1 s and 2 s over the simulated network and say ready 3 s and 5 s "
             "into every warmup. The countdown runs --countdown seconds into the match (the map "
             "restarted with every seat on it); the match lasts --match seconds, the mod's "
@@ -372,10 +377,10 @@ const gl::LabSpec kSpec{
     "games/shooters_edge/q1/net/qw_game (the lobby and bots on the dedicated server)",
     "net",
     "Does the dedicated server's lobby take every round from warmup through the countdown into "
-    "the match and back, with its bots as seats every client sees, and replay to the bit; does "
+    "the match and back, with its sebots as players every client sees, and replay to the bit; does "
     "the core see each phase, and is each match recorded by itself as it was played?",
     {
-        {"bots", "3", "bots seated at the start (ServerConfig::bots)"},
+        {"bots", "3", "sebot clients of a free for all, each saying ready"},
         {"countdown", "5", "everyone ready to the match, s (sv_countdown)"},
         {"intermission", "0",
          "the scores up after each match before the next map, s (sv_intermission)"},

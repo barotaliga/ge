@@ -9,6 +9,7 @@
 #include <array>
 #include <string>
 
+#include "bot/q1/server_beside.hpp"
 #include "check.hpp"
 #include "net/report.hpp"
 #include "server/server.hpp"
@@ -16,7 +17,6 @@
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_stats.hpp"
 #include "shooters_edge/server/rules_world.hpp"
-#include "shooters_edge_sebot_rig.hpp"
 
 namespace gn = ge::net;
 namespace se = shooters_edge::net;
@@ -170,13 +170,14 @@ gn::MatchReport bot_match(int& reports) {
   c.maxclients = 8;
   c.seed = 5;
   c.rules["timelimit"] = "0.34";
-  ge::test::SebotServer r;
+  shooters_edge::net::ServerBeside r;
   std::string error;
-  CHECK_MSG(ge::test::sebot_server_open(r, c, "ge_se_tally", {{"", 4, 3}}, error), error);
-  for (int f = 0; f < 2600; f++) ge::test::sebot_server_frame(r);  // 34 s
+  CHECK_MSG(shooters_edge::net::server_beside_open(r, c, "ge_se_tally", {{"", 4, 3}}, error),
+            error);
+  for (int f = 0; f < 2600; f++) shooters_edge::net::server_beside_frame(r);  // 34 s
   reports = static_cast<int>(r.s.reports.size());
   gn::MatchReport out = r.s.reports.empty() ? gn::MatchReport{} : r.s.reports.back();
-  ge::test::sebot_server_close(r);
+  shooters_edge::net::server_beside_close(r);
   return out;
 }
 

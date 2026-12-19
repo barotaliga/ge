@@ -44,6 +44,8 @@
 #include "gpu/target.hpp"
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
+#include "net/sim_network.hpp"
+#include "server/server.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/held.hpp"
@@ -55,6 +57,7 @@
 #include "shooters_edge/labs/staged.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
+#include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/messages.hpp"
 #include "shooters_edge/view/weapons.hpp"
@@ -187,14 +190,21 @@ void run(gl::Lab& lab) {
     lab.fail(error, "Read the reason above. Skill: shooter.");
     return;
   }
+  // The target's network outlives the window's match, which says goodbye on it when it stops.
+  ge::net::SimNetwork net = ge::net::make_sim_network(1, {});
+  ge::net::Transport port, guest_port;
+  shooters_edge::net::QwClientEnd guest;
   cl::Listen l;
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, map_name, error);
-  // `--target`: a bot to shoot at, seated through the lobby (its warmup held for the run).
+  // `--target`: a still client to shoot at, joining over a simulated network as a player would,
+  // held in the lobby's warmup for the run.
   const bool target = lab.arg_num("target") > 0;
   cl::ListenOptions options = shooters_edge::net::listen_options();
   if (target) {
     options.lobby = true;
     options.lobby_settings.countdown_s = 1e6;
+    ge::net::open_sim_transport(port, net, ge::net::sim_address(0, 27500));
+    options.transport = &port;
   }
   if (!map || !cl::listen_start(l, progs, std::move(map), options, error)) {
     lab.fail(error, "The map should load under the baseline mod. Skill: shooter.");
@@ -325,8 +335,8 @@ void run(gl::Lab& lab) {
     if (god) cl::set_field_named(l, 1, "takedamage", 0);
   };
   // One server frame with `cmd`, its effects in both looks, each drawn so the particles fly.
-  // The target: the bot stood where `target_at` says (between the player and the wall), facing
-  // him, unarmed and never dying.
+  // The target: the still player stood where `target_at` says (between the player and the wall),
+  // facing him, unarmed and never dying.
   sh::Vec3f target_at{};
   float target_yaw = 0;
   bool target_placed = false;
@@ -354,7 +364,10 @@ void run(gl::Lab& lab) {
     stand();
     arm();
     hold_target();
+    if (target && l.match) ge::net::sim_advance(net, ge::server::server_next_us(*l.match));
     cl::listen_frame(l, cmd);
+    if (target && l.match && guest.transport != nullptr)
+      shooters_edge::net::client_tick(guest, l.match->now_us);
     t += kTic;
     cl::frame_view(l, shown, 1, t, kTic);
     hand = cl::step_held(l, shown, held, view_settings, weapons, t, kTic);
@@ -571,10 +584,21 @@ void run(gl::Lab& lab) {
         sh::trace_hull(hull, eye, {eye.x + 2048 * cx, eye.y + 2048 * cy, eye.z}).fraction * 2048;
     target_at = {at[0] + cx * reach * 0.6f, at[1] + cy * reach * 0.6f, at[2]};
     target_yaw = at[3] + 180;
-    cl::listen_lobby(l, "addbot novice");
-    cl::listen_lobby(l, "warmup");  // seating a bot leaves the player on the lobby's screen
+    ge::net::open_sim_transport(guest_port, net, ge::net::sim_address(1, 27001));
+    shooters_edge::net::ClientConfig cc;
+    cc.name = "target";
+    cc.files = {"skins/base.pcx"};
+    cc.qport = 1001;
+    shooters_edge::net::client_start(guest, guest_port, ge::net::sim_address(0, 27500), cc,
+                                     static_cast<double>(l.match->now_us) / 1e6);
+    for (int i = 0; i < 1500 && guest.stage != shooters_edge::net::ClientStage::active; i++)
+      frame({}, false);  // the target joins
+    if (guest.stage != shooters_edge::net::ClientStage::active)
+      lab.fail("the target never joined the window's match",
+               "next: run tests/shooters_edge_lobby_test.cpp. Skill: net.");
+    shooters_edge::net::client_command(guest, "warmup");  // off the lobby's screen, onto the map
     target_placed = true;
-    for (int i = 0; i < 40; i++) frame({}, true);  // seated and stood
+    for (int i = 0; i < 40; i++) frame({}, true);  // stood
   }
   std::vector<double> times;
   for (double v : lab.arg_nums("times")) times.push_back(v);
@@ -764,7 +788,7 @@ const gl::LabSpec kSpec{
       "degrees,ms[,hold ms]: a held weapon (the arc) swept across the wall over the ms and held "
       "still after for the hold, firing all the while (its burnt line and the melt); empty: still"},
      {"cvars", "", "the enhanced side's cvars, as the console takes them"},
-     {"target", "0", "1: a bot stood in the line of fire, facing the player (its wounds)"},
+     {"target", "0", "1: a still player stood in the line of fire, facing the player (its wounds)"},
      {"before", "", "the left side's cvars in the modern look instead of the classic look"},
      {"mod-effects", "0",
       "1: after the weapons, a mod's own effects (pointparticles, trailparticles) by its book"},

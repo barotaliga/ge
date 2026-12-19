@@ -21,14 +21,20 @@ bool beside_start(Beside& b, const BesideConfig& cfg, std::string& error) {
   const uint32_t server_node = gn::sim_node(cfg.server);
   // A side with no team name is a free-for-all's players: each bot a side of its own, its own
   // team name and colour, so no bot takes another for a mate.
+  // A free-for-all's bots take the skills in turn, one each.
   std::vector<BesideSide> sides;
+  std::vector<int> ffa_bot;  // a free-for-all side's bot number, or -1
+  int ffa_bots = 0;
   for (const BesideSide& side : cfg.sides) {
     if (!side.team.empty()) {
       sides.push_back(side);
+      ffa_bot.push_back(-1);
       continue;
     }
-    for (int i = 0; i < side.bots; i++)
+    for (int i = 0; i < side.bots; i++) {
       sides.push_back({"gebot" + std::to_string(sides.size() + 1), (side.colour + 3 * i) % 14, 1});
+      ffa_bot.push_back(ffa_bots++);
+    }
   }
   for (size_t k = 0; k < sides.size(); k++) {
     const BesideSide& side = sides[k];
@@ -41,9 +47,12 @@ bool beside_start(Beside& b, const BesideConfig& cfg, std::string& error) {
     bc.name_prefix = side.team;
     if (side.bots == 1) bc.names = {side.team};
     bc.skills = cfg.skills;
+    if (ffa_bot[k] >= 0 && !cfg.skills.empty())
+      bc.skills = {cfg.skills[static_cast<size_t>(ffa_bot[k]) % cfg.skills.size()]};
     bc.seed = cfg.seed + 1000u * static_cast<uint32_t>(k);
     bc.first_qport = static_cast<uint16_t>(2100 + 40 * k);
     bc.ready = cfg.ready;
+    bc.coop = cfg.coop;
     bc.basedir = cfg.basedir;
     bc.read_file = cfg.read_file;
     bc.address = cfg.server;

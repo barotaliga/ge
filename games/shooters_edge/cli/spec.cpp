@@ -183,6 +183,8 @@ const std::vector<gc::Flag>& bot_flags() {
       {"brain", "own|shared", "each bot its own mind, or one shared"},
       {"voice", "1|0", "the bots' voice to each other"},
       {"say-gap", "<s>", "seconds between one bot's teamsays"},
+      {"coop", "escort",
+       "companions of the first player who is not a bot of theirs (a co-op campaign)"},
       {"locs", "<folder>", "a folder with locs/"},
       {"out", "<folder>", "the match folder"},
   };

@@ -1,14 +1,14 @@
 // LAB `se-lobby-view`: THE LOBBY IN THE WINDOW'S FRAME. The fixture halls (kits/brush) with four
 // deathmatch spots, the baseline mod as a listen server with the lobby on (client/lobby_room.hpp),
-// the player and two bots seated; the frame drawn as the window draws it at four moments: the
-// LOBBY'S SCREEN (hud/lobby_page.hpp over the main menu's night, client/title.hpp: the player not
-// yet on the map, the bots warming up), the WARMUP after F4 (the world from the player's eyes, the
-// weapon in hand, the HUD, the banner of hud/lobby_panel.hpp over it), the COUNTDOWN after his
-// `ready`, and the MATCH's first frame after the map restarted (no banner). The first three are
-// drawn again in the CLASSIC LOOK (menu/lobby_screen.hpp): in the fixture's menu
-// pictures (`classic-*`) and, given `--pack`, in the player's own pack's (`pack-*`, never
-// committed or published beyond a private page). The lobby's counts are deterministic metrics;
-// the pictures are measured (each adapter rasterises its own way).
+// the player and two sebot clients (bot/q1/listen_beside.hpp) seated; the frame drawn as the window
+// draws it at four moments: the LOBBY'S SCREEN (hud/lobby_page.hpp over the main menu's night,
+// client/title.hpp: the player not yet on the map, the bots warming up), the WARMUP after F4 (the
+// world from the player's eyes, the weapon in hand, the HUD, the banner of hud/lobby_panel.hpp over
+// it), the COUNTDOWN after his `ready`, and the MATCH's first frame after the map restarted (no
+// banner). The first three are drawn again in the CLASSIC LOOK (menu/lobby_screen.hpp): in the
+// fixture's menu pictures (`classic-*`) and, given `--pack`, in the player's own pack's (`pack-*`,
+// never committed or published beyond a private page). The lobby's counts are deterministic
+// metrics; the pictures are measured (each adapter rasterises its own way).
 //
 // ge:summary Lab: the lobby drawn in the window's frame: warmup, countdown, the match's start
 // ge:keywords lab se-lobby-view lobby warmup countdown panel frame hud listen-server halls
@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/listen_beside.hpp"
 #include "brush/write.hpp"
 #include "gpu/device.hpp"
 #include "gpu/target.hpp"
@@ -60,13 +61,12 @@ ge::brush::Entity entity(std::initializer_list<std::pair<std::string, std::strin
 
 // The halls with four deathmatch spots (the hall twice, the side room, the vault) and a rocket
 // launcher under the first, in a pack.
-bool halls_pack(std::vector<uint8_t>& out, std::string& error) {
+bool halls_pack(std::vector<uint8_t>& out, std::vector<uint8_t>& bsp, std::string& error) {
   ge::brush::Fixture f = ge::brush::sample_fixture();
   for (const char* at : {"128 192 40", "400 96 40", "700 256 40", "544 700 40"})
     f.entities.push_back(
         entity({{"classname", "info_player_deathmatch"}, {"origin", at}, {"angle", "0"}}));
   f.entities.push_back(entity({{"classname", "weapon_rocketlauncher"}, {"origin", "128 192 0"}}));
-  std::vector<uint8_t> bsp;
   if (!ge::brush::write_bsp(f, ge::brush::Family::v29, &bsp, &error)) return false;
   return ge::vfs::write_pak({{"maps/halls.bsp", bsp}}, &out, &error);
 }
@@ -77,9 +77,9 @@ void run(gl::Lab& lab) {
   const uint32_t h = size.size() > 1 ? static_cast<uint32_t>(size[1]) : 540;
   std::string error;
   cl::SearchPath files;
-  std::vector<uint8_t> pak;
+  std::vector<uint8_t> pak, bsp;
   ge::progs::Progs progs;
-  if (!halls_pack(pak, error) || !cl::add_archive(files, "pak0.pak", std::move(pak), error) ||
+  if (!halls_pack(pak, bsp, error) || !cl::add_archive(files, "pak0.pak", std::move(pak), error) ||
       !cl::baseline_progs(progs, error)) {
     lab.fail(error, "Read the reason above. Skill: shooter.");
     return;
@@ -125,17 +125,27 @@ void run(gl::Lab& lab) {
       looks.push_back(std::move(p));
   }
 
+  namespace sn = shooters_edge::net;
+  sn::ListenBeside b;  // two sebot clients join the window's match, reading these halls
   cl::Listen l;
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = sn::listen_options();
   opt.lobby = true;
   opt.lobby_settings.countdown_s = 3;
-  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "halls", error);
+  std::unique_ptr<cl::LoadedMap> map;
+  if (sn::listen_beside_open(b, opt, error)) {
+    b.bsp = bsp;
+    map = cl::load_named_map(files, "halls", error);
+  }
   if (!map || !cl::listen_start(l, progs, std::move(map), opt, error)) {
     lab.fail(error, "The fixture map should load under the baseline mod. Skill: shooter.");
     return;
   }
-  for (const char* skill : {"average", "expert"})
-    cl::listen_lobby(l, std::string("addbot ") + skill);
+  if (!sn::listen_beside_bots(b, 2, true, error, {"average", "expert"}) ||
+      !sn::listen_beside_wait(b, l)) {
+    lab.fail("the sebot clients did not join: " + error,
+             "next: run tests/shooters_edge_lobby_test.cpp. Skill: bots.");
+    return;
+  }
 
   auto device = ge::gpu::create_device({.label = "se-lobby-view", .validation = 1});
   if (!device && ls::gpu_required())
@@ -177,7 +187,7 @@ void run(gl::Lab& lab) {
   double t = 0;
   const auto play = [&](int frames, sh::MoveCmd cmd) {
     for (int i = 0; i < frames; i++) {
-      cl::listen_frame(l, cmd);
+      sn::listen_beside_frame(b, l, cmd);
       if (l.restarted) {  // the match: what the window keeps of the old server goes
         l.restarted = false;
         shown = {};

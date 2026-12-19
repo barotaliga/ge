@@ -122,6 +122,15 @@ squadmate's ears at once, as a sound heard from where that foe is.
 Several `sebot` processes may join one server. Bots in different processes share no brain and no
 voice: they hear each other through teamsays alone.
 
+## Co-op
+
+`--coop=escort` makes each bot a co-op campaign's companion (`BotTeamConfig::coop`): once the first
+player who is not one of its squad is on the map, he is its leader, and the companion's brain
+(`kits/shooterbots/companion.hpp`) takes over from the match's: it keeps at his shoulder, takes on
+the monsters that come for him, presses the buttons he needs, leaves the exit to him, and every
+player is its friend. A map change sets it up afresh and it finds him again. It says no `ready`:
+a campaign has no lobby.
+
 ## Settings: `bot.cfg`
 
 `sebot` reads `bot.cfg` (`--config=<file>`, else `bot.cfg` in the working folder, else in
@@ -168,9 +177,11 @@ A test or a lab that wants players moving on a server it hosts itself starts seb
 it (`bot/squad/beside.hpp`): each side one `sebot` process on the same simulated network, each bot
 on its own node with half the ping each way, ticked after every server frame. A side with no team
 name is a free for all's players, each bot a process of its own. The server sees players, never
-bots: they connect, take a slot, load the map the server names and play. The tests' rig
-(`tests/shooters_edge_sebot_rig.hpp`) hosts our QuakeWorld server on the furnished halls written to
-a scratch game folder (`team_halls_folder`, `bot/q1/match.hpp`).
+bots: they connect, take a slot, load the map the server names and play. The tests' and
+labs' rig (`bot/q1/server_beside.hpp`) hosts our QuakeWorld server with them, on the furnished halls
+written to a scratch game folder (`team_halls_folder`, `bot/q1/match.hpp`) in place of the built-in
+arena, which a sebot cannot read; `bot/q1/listen_beside.hpp` does the same for the window's own
+match.
 
 The benchmarks hold `sebot` against each game's best-known bots, on our server, headless and
 faster than real time. `sebot-q3-versus` (`bot/q3/labs/`) seats Quake III Arena's own bots by
