@@ -62,6 +62,7 @@ bool load_game(Listen& l, const pg::Progs& progs, const ListenOptions& opt,
   l.next.reset();
   l.map = std::move(map);
   l.companion_coop = false;  // a save carries no companions (a coop game is never saved)
+  l.door_company = false;
   campaign_entered(l);
   l.map_changed = true;  // the window draws the save's map
   // The player's commands go on from the saved sequence.
@@ -77,7 +78,9 @@ std::string listen_save_problem(const Listen& l) {
     return c->save_problem(l.rules->rules);
   if (!l.campaign_host || l.server == nullptr) return "Only a single-player game can be saved.";
   if (l.campaign.end != LevelEnd::none) return "Can't save now: the level is over.";
-  if (l.companion_coop && l.campaign_host->companions() > 0)
+  if (l.companion_coop &&
+      (l.campaign_host->companions() > 0 ||
+       (l.door != nullptr && l.door_calls->joined != nullptr && l.door_calls->joined(l.door) > 0)))
     return "Can't save while a companion is with you. Send it away with removebot, then save.";
   return l.campaign_host->save_problem();
 }
@@ -118,6 +121,7 @@ bool listen_load_rules_save(Listen& l, const sv::GameModule& game, const ListenO
     if (!ok) return false;
   } else {  // a new game on the save's map
     l.companion_coop = false;
+    l.door_company = false;
     close_match(l);
     l.campaign_host.reset();
     l.opt = opt;

@@ -98,14 +98,23 @@ void door_tap(void* ctx, const sv::RulesCommon& s) {
 
 // A coop campaign served to others: the door opened on the port, the player and the companions
 // its local seats. A failure is printed and the game stays the window's alone.
-void open_door(Listen& l) {
+// `loopback`: a port on this computer alone (the window's companions, `listen_coop_port`) when
+// the game opens none to others.
+void open_door(Listen& l, int loopback = 0) {
   const ListenOptions& o = l.opt;
-  if (o.door == nullptr || (o.port <= 0 && o.transport == nullptr) || !coop_on(l)) return;
-  pick_port(l, "coop");  // a port another program holds passed over
-  if (o.port <= 0 && o.transport == nullptr) return;
+  const bool home = loopback > 0 && o.port <= 0 && o.transport == nullptr;
+  if (o.door == nullptr || (o.port <= 0 && o.transport == nullptr && !home) || !coop_on(l)) return;
+  if (!home) pick_port(l, "coop");  // a port another program holds passed over
+  if (o.port <= 0 && o.transport == nullptr && !home) return;
   std::string error;
   auto port = std::make_unique<ge::net::Transport>();
-  if (o.transport == nullptr) {
+  if (home) {
+    const auto at = static_cast<uint16_t>(loopback);
+    if (!ge::net::open_udp_transport(*port, ge::net::ipv4(127, 0, 0, 1, at), &error)) {
+      say(l, "coop: the companions' port " + std::to_string(loopback) + " did not open: " + error);
+      return;
+    }
+  } else if (o.transport == nullptr) {
     const auto at = static_cast<uint16_t>(o.port);
     if (!ge::net::open_udp_transport(*port, ge::net::ipv4(0, 0, 0, 0, at), &error)) {
       say(l, "coop: the port " + std::to_string(o.port) + " did not open: " + error +
@@ -198,6 +207,7 @@ bool listen_start(Listen& l, const pg::Progs& progs, std::unique_ptr<LoadedMap> 
                   const ListenOptions& opt, std::string& error) {
   if (single_player(progs)) return listen_campaign(l, progs, std::move(map), opt, error);
   l.companion_coop = false;
+  l.door_company = false;
   close_match(l);  // a campaign's door first: it reads the campaign
   l.campaign_host.reset();
   l.progs = &progs;
@@ -261,6 +271,40 @@ int listen_bot_port(Listen& l, std::string& said) {
   return port;
 }
 
+int listen_coop_port(Listen& l, std::string& said) {
+  said.clear();
+  if (!l.campaign_host || l.server == nullptr || l.opt.door == nullptr) {
+    said = "Companions join a campaign: start one first.";
+    return 0;
+  }
+  if (!coop_on(l)) {  // single player turns cooperative while the companions play
+    l.campaign_host->set_coop(true);
+    if (!coop_on(l)) {
+      said = "This game has no room for a companion.";
+      return 0;
+    }
+    l.companion_coop = true;
+    say(l, "The game is cooperative while you have company.");
+  }
+  if (l.door == nullptr) {
+    const int port = l.opt.port > 0 || l.opt.transport != nullptr
+                         ? 0
+                         : free_port(l.bot_port > 0 ? l.bot_port : 27500, "127.0.0.1");
+    if (port == 0 && l.opt.port <= 0 && l.opt.transport == nullptr) {
+      said = "The companions found no free port on this computer to join on.";
+      return 0;
+    }
+    open_door(l, port);
+    if (l.door == nullptr) {
+      said = "The companions cannot join this game.";
+      return 0;
+    }
+    if (port > 0) l.bot_port = port;
+  }
+  if (l.opt.transport != nullptr) return l.opt.transport->local.port;
+  return l.port ? l.port->local.port : 0;
+}
+
 void listen_router(Listen& l, ge::server::RouterKeep& k, int64_t now_us) {
   // The port others join on: the match's or the coop door's own socket (a test's network has none).
   const bool open = (l.match || l.door != nullptr) && l.port && l.opt.transport == nullptr;
@@ -322,6 +366,7 @@ bool listen_campaign(Listen& l, const pg::Progs& progs, std::unique_ptr<LoadedMa
   l.campaign_host = row->start(l, progs, opt, name, error);
   if (!l.campaign_host) return false;
   l.companion_coop = false;
+  l.door_company = false;
   campaign_entered(l);
   for (int k = 0; k < opt.companions && k < kPartyMost; k++)
     if (!seat_companion(l, opt.companion_skill)) break;
@@ -393,6 +438,16 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
         return;
       }
       if (l.campaign_host->maps_started() != l.maps_started) campaign_entered(l);
+      if (l.companion_coop && l.door_calls->joined != nullptr) {
+        if (l.door_calls->joined(l.door) > 0) {
+          l.door_company = true;
+        } else if (l.door_company && l.campaign_host->companions() == 0) {
+          l.campaign_host->set_coop(false);
+          l.companion_coop = false;
+          l.door_company = false;
+          say(l, "You play alone again.");
+        }
+      }
     } else {
       // A gun's flash lasts the one frame it was fired in: the program sets the bit as the
       // monster shoots and leaves it for the server to clear once the frame is out, so it is
