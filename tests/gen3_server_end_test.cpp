@@ -6,7 +6,7 @@
 //
 // ge:summary Test: the server end over a toy game: addresses, handshake, refusals, single player
 // ge:keywords test server-end handshake challenge connect refusal single-player rcon this_machine
-// ge:keywords on_own_network toy-game
+// ge:keywords on_own_network toy-game wire-limits
 // ge:skill gen3 net testing
 #include <cstdint>
 #include <span>
@@ -62,6 +62,15 @@ struct ToyGame {
   static void read_command_keyed(gn::BitReader& r, uint32_t key, const Command&, Command& to) {
     to.server_time = int32_t(uint32_t(r.read_long()) ^ key);
   }
+};
+
+// A game with more of everything (`kLimits`): more config strings, more commands held, longer
+// messages; the same records and handshake otherwise.
+struct WideRecords : ToyRecords {
+  static constexpr gn::WireLimits kLimits{2048, 256, 32768};
+};
+struct WideGame : ToyGame {
+  using Records = WideRecords;
 };
 
 }  // namespace
@@ -194,4 +203,20 @@ TEST(a_server_command_waits_for_a_seated_client) {
   gn::server_frame(desk.end, 0);  // the connected client's first empty snapshot carries it
   CHECK(desk.out.size() == before + 1);
   CHECK(desk.end.slots[0].command_sends == 1);
+}
+
+TEST(a_game_s_limits_size_its_slots_and_strings) {
+  gn::ServerEnd<WideGame> end;
+  gn::ServerConfig config;
+  config.max_clients = 2;
+  gn::server_start(end, config, [](const ge::net::Address&, std::span<const uint8_t>) {});
+  CHECK(end.game.strings.size() == 2048);
+  CHECK(end.slots[0].commands.size() == 256 && end.slots[0].channel.longest == 32768);
+  gn::server_set_string(end, 1500, "past the default", ~uint64_t{0});
+  CHECK(end.game.strings[1500] == "past the default");
+  gn::server_set_string(end, 2048, "past the game's own", ~uint64_t{0});
+  // The default game keeps the default limits.
+  gn::ServerEnd<ToyGame> toy;
+  CHECK(toy.game.strings.size() == size_t(gn::kConfigStrings));
+  CHECK(toy.slots.empty() || toy.slots[0].channel.longest == gn::kMaxMessage);
 }

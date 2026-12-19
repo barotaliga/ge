@@ -75,12 +75,24 @@ LoadOrder q3() {
   return o;
 }
 
+// Return to Castle Wolfenstein: its folder ranked as Quake III Arena's, but its two programs share
+// the base folder and each leaves the other's packs unmounted (`mp_` for the single player one,
+// `sp_` for the multiplayer one), and each keeps its own main config.
+LoadOrder rtcw(bool multiplayer) {
+  LoadOrder o = q3();
+  o.layout.off_prefixes = {multiplayer ? "sp_" : "mp_"};
+  o.main_files = {multiplayer ? "wolfconfig_mp.cfg" : "wolfconfig.cfg", ""};
+  return o;
+}
+
 }  // namespace
 
-const LoadOrder& load_order_of(const ge::classic::content::Profile& content) {
-  static const LoadOrder kFirst = first_game(), kQ2 = q2(), kQ3 = q3();
+const LoadOrder& load_order_of(const ge::classic::content::Profile& content, bool multiplayer) {
+  static const LoadOrder kFirst = first_game(), kQ2 = q2(), kQ3 = q3(), kRtcwSingle = rtcw(false),
+                         kRtcwMulti = rtcw(true);
   if (content.id == "q2") return kQ2;
   if (content.id == "q3") return kQ3;
+  if (content.id == "rtcw") return multiplayer ? kRtcwMulti : kRtcwSingle;
   return kFirst;
 }
 
