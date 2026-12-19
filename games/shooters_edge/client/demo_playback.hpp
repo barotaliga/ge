@@ -69,6 +69,7 @@
 #include "console/console.hpp"
 #include "hud/hud.hpp"
 #include "replay/highlights.hpp"
+#include "replay/viewer_face.hpp"
 #include "shooter/controls.hpp"
 #include "shooter/demo_transport.hpp"
 #include "shooters_edge/client/demo_autotrack.hpp"
@@ -112,9 +113,9 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   double shown_until = 0;                // the app's clock, s
   float bar_bottom_px = 0;               // the bar sits this far up, over the HUD (`hud_inset`)
   bool list_ask = false;
-  // The demo clock (`demo_clock`): 0 none, 1 the time since the demo began, 2 the recording's
-  // own clock; at the left edge two lines above the HUD's top, a cell a line's height.
-  int clock = 0;
+  // The engine's demo_clock and demo_keys (replay/viewer_words.hpp) in `overlays.settings`: the
+  // clock at the left edge two lines above the HUD's top, a cell a line's height.
+  ge::replay::ViewerFace overlays;
   int hold_end = 0;      // `demo_wait`: at the end, paused on the last frame rather than ended
   std::string startup;   // `demo_startup`: played once at start-up when nothing else is asked
   int third_person = 0;  // `cam_thirdperson`: the watched player seen from behind
@@ -139,7 +140,6 @@ struct DemoPlayback : ge::shooter::DemoTransport {
   // The keys over the demo (`demo_keys`, demo_keys.hpp): the watched player's held keys and the
   // pointer's path, read off the recording the first time they are asked for (`keys_state` 0 not
   // tried, 1 read, -1 none: the reason said once).
-  int keys = 0;
   int keys_state = 0;
   std::shared_ptr<const DemoKeys> keys_read;
   int autotrack = 0;    // `cam_autotrack`: the view follows the hottest player

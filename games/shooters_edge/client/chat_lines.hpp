@@ -7,23 +7,14 @@
 //   chat-level line (no speaker known, a TV viewer's) the other kind.
 // - **The sound** (`s_chat`: 0 none, 1 every kind, 2 team lines only): the game's
 //   `misc/talk.wav`, heard everywhere from your own place. Your own lines sound too.
-// - **Hidden** (`msg_filter`, a sum: 1 the first kind and the spectators', 2 team lines): gone
-//   before they are shown.
-// - **The time** (`con_timestamps`): 1 the local hour and minute before every chat line, the hour
-//   padded to two places with a space (` 9:05 `); 2 the seconds too, but only while you watch or
-//   the server's `status` is standby.
-// - **Named** (`con_highlight`): a line holding your name at its third character or later (any
-//   print level; at the start it is your own line) begins with `con_highlight_mark` with 2 or 3.
-//   Our console draws every line in one colour, so 1's all-white line looks as before.
-// - **Quake II's spellings** (`cl_chat_*`, in the classic layer for both games): `cl_chat_notify`
-//   0 keeps chat lines out of the HUD's notify feed (the console still has them); `cl_chat_filter`
-//   1 cuts a chat line at its first newline and drops its unprintable characters. Quake II's own
-//   `cl_chat_sound` (0 none, 1 `misc/talk.wav`, 2 `misc/talk1.wav`, or a sound's name) rules the
-//   sound while it is loaded, over `s_chat`.
-// - **The chat HUD** (`scr_chathud`: 0 off, 1 the plain colour, 2 the alternate green): the last
-//   `scr_chathud_lines` chat lines (4, at most 32) in a feed of their own at the screen's lower
-//   left (the HUD's `chat` element, placed by its `hud_chat_*` settings), each fading over the
-//   last second of `scr_chathud_time` (0: never); `clearchathud` empties it.
+// - **The engine's settings**: the kinds hidden (`msg_filter`, console/chat_ignore.hpp, read by
+//   the ignore lists), and a kept line's shape (`cl_chat_filter`, `cl_chat_notify`,
+//   `con_highlight`, `con_highlight_mark`, `con_timestamps`: console/chat_shape.hpp) and the chat
+//   lines on screen (`scr_chathud`, `_lines`, `_time`: hud/chat_hud.hpp), each read here. A stamp's
+//   seconds (con_timestamps 2) show while you watch or the server's `status` is standby; the
+//   chat lines on screen are the HUD's `chat` element; `clearchathud` empties them.
+// - **Quake II's own** `cl_chat_sound` (0 none, 1 `misc/talk.wav`, 2 `misc/talk1.wav`, or a
+//   sound's name) rules the sound while it is loaded, over `s_chat`.
 // - **Quake II's version reply**: there a chat line from another player that ENDS in `!version`
 //   is answered with the version 1 to 2 s later, at most once in two minutes.
 // - **`followip [n]`**: the n-th last address a chat line named (1 the newest; 16 are kept)
@@ -49,8 +40,10 @@
 #include <vector>
 
 #include "console/chat_ignore.hpp"
+#include "console/chat_shape.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
+#include "hud/chat_hud.hpp"
 #include "hud/feed.hpp"
 #include "shooters_edge/client/demo.hpp"
 
@@ -60,18 +53,12 @@ namespace shooters_edge::client {
 inline constexpr int kChatFirst = 0, kChatTeam = 1, kChatSpec = 2, kChatOther = 3, kChatKinds = 4;
 
 struct ChatExtras {
-  int sound = 1;       // s_chat
-  int filter = 0;      // msg_filter
-  int timestamps = 0;  // con_timestamps
-  int highlight = 0;   // con_highlight
-  std::string mark;    // con_highlight_mark
-  int notify = 1;      // cl_chat_notify
-  int strip = 0;       // cl_chat_filter
+  int sound = 1;  // s_chat
+  // cl_chat_filter, cl_chat_notify, con_highlight(_mark), con_timestamps: the engine's.
+  ge::console::ChatShape shape;
   // Quake II's own cl_chat_sound while it is loaded; "": s_chat rules.
   std::string named_sound;
-  int hud = 0;                         // scr_chathud
-  int hud_lines = 4;                   // scr_chathud_lines
-  double hud_time = 0;                 // scr_chathud_time (0: never fades)
+  ge::hud::ChatHud hud;                // scr_chathud, _lines, _time: the engine's
   double hud_x = 8, hud_y = -64;       // Quake II's scr_chathud_x and _y: its 2D pixels
   ge::hud::Feed feed{4, -1, 1, 0.15};  // the chat HUD's lines
   std::vector<std::string> seen;       // the addresses chat lines named, newest last (followip)

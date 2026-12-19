@@ -234,9 +234,10 @@ FrameEnd main_frame(MainRun& r) {
   shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
   music.held = cl::cinematic_on(listen.film);  // a movie's own sound: `ogg play` refused meanwhile
   ge::audio::music_frame(music, synth, console);
-  cl::hear_swap(synth, under_ear);                      // s_swapstereo
-  cl::hear_ears(synth, under_ear);                      // s_hrtf
-  picture.q2fx.plain_stereo = !cl::hrtf_on(under_ear);  // al_merge_looping 1 merges only then
+  const bool two_ears = ge::platform::two_ears_on(win);
+  cl::hear_swap(synth, under_ear, win.swap_stereo);  // s_swapstereo
+  cl::hear_ears(synth, under_ear, two_ears);         // s_hrtf
+  picture.q2fx.plain_stereo = !two_ears;             // al_merge_looping 1 merges only then
   if (std::exchange(attract_at_start, false) && !remote.active && next_map.empty() &&  // +map
       !start_attract())
     next_map = game_content.first_map;
@@ -323,7 +324,8 @@ FrameEnd main_frame(MainRun& r) {
                           (ge::input::key_held(held, ge::input::key::left_shift) ||
                            ge::input::key_held(held, ge::input::key::right_shift));
   const ge::input::CaptureFacts facts{
-      .focused = focused && cl::takes_mouse(game_cvars.session, win.fullscreen),
+      .focused = focused && cl::takes_mouse(game_cvars.session,
+                                            ge::platform::grab_allowed(win, win.fullscreen)),
       .console = con_view.open(),
       .menu = game_menu.open(),
       .watching = bench.active && bench.paced && !shift_look};

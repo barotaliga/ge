@@ -79,6 +79,7 @@ struct Window {
   bool minimize = true;               // platform/window_cvars.cpp's vid_minimize
   bool sound_on = true;               // platform/window_cvars.cpp's s_enable
   int auto_focus = 0;                 // platform/window_cvars.cpp's s_autofocus
+  bool acoustics = true;              // platform/window_cvars.cpp's s_acoustics
   ge::net::VoiceConfig voice_config;  // the engine's voice (net/net_cvars.hpp)
   ge::net::VoiceCvars voice;
 
@@ -88,6 +89,15 @@ struct Window {
     // The remote's cl_predict as net/remote.cpp registers it (each game's negative spelling
     // maps on it); cl_lerp is the picture's r_lerpmove.
     console.cvars().add({.name = "cl_predict", .fallback = "1", .kind = con::CvarKind::boolean});
+    console.cvars().set_layer(cl::kLayerEngine);
+    // ROOM ACOUSTICS as platform/window_cvars.cpp registers it first (main_setup.cpp): the
+    // picture's switch of that name meets it as the same setting.
+    console.cvars().bind({.name = "s_acoustics",
+                          .fallback = "1",
+                          .flags = con::kArchive,
+                          .help = "Sounds echo by the room they are in.",
+                          .kind = con::CvarKind::boolean},
+                         &acoustics);
     console.cvars().set_layer(cl::kLayerClassic);
     shooters_edge::look::add_picture_cvars(console, picture);
     console.cvars().set_layer(cl::kLayerEngine);

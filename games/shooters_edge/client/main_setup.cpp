@@ -48,6 +48,7 @@
 #include "platform/pacing.hpp"
 #include "platform/reveal.hpp"
 #include "platform/window.hpp"
+#include "platform/window_cvars.hpp"
 #include "play/session_flags.hpp"
 #include "play/window_output.hpp"
 #include "render/debug_views.hpp"
@@ -160,6 +161,10 @@ void add_view_settings(MainEarly& early) {
   cl::add_coop_cvars(console, coop_mode);
   cl::add_cvars(console, controls);  // the shooter's controls in their layer, then the shell's
   cl::default_binds(console);        // before the configs, which rebind what the player changed
+  console.cvars().set_layer(cl::kLayerEngine);
+  // The engine's mouse and sound extras before the picture's switches, which meet s_acoustics.
+  ge::platform::add_window_mouse_sound(console, early.win);
+  cl::add_window_log(console, early.log);  // con_logfile, the console's sink wrapped
   console.cvars().set_layer(cl::kLayerClassic);
   shooters_edge::look::add_picture_cvars(console, picture);
   view_from.copy = [](std::string_view text) { return ge::platform::set_clipboard_text(text); };

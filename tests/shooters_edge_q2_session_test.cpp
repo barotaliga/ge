@@ -234,15 +234,11 @@ TEST(an_inexact_cl_maxfps_is_told_rounded_once_per_change) {
   CHECK(r.c.output().size() == 2);
 }
 
-TEST(in_grab_0_takes_the_mouse_only_while_the_game_covers_the_screen) {
+TEST(in_enable_0_never_takes_the_mouse) {
   Rig r;
-  CHECK(cl::takes_mouse(r.s, false) && cl::takes_mouse(r.s, true));  // 1, the default
-  r.c.execute("m_grab 0");
-  CHECK(!cl::takes_mouse(r.s, false) && cl::takes_mouse(r.s, true));
-  r.c.execute("m_grab 2");
-  CHECK(cl::takes_mouse(r.s, false));
+  CHECK(cl::takes_mouse(r.s, true) && !cl::takes_mouse(r.s, false));  // as the engine's m_grab says
   r.c.execute("in_enable 0");  // the mouse left alone, whatever m_grab says
-  CHECK(!cl::takes_mouse(r.s, false) && !cl::takes_mouse(r.s, true));
+  CHECK(!cl::takes_mouse(r.s, true));
 }
 
 TEST(the_download_switches_are_quake_iis_settings) {

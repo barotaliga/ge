@@ -74,86 +74,11 @@ void add_chat_extras(con::Console& c, ChatExtras& x) {
           .values = "0: none; 1: every chat line (the default); 2: team lines only"},
          &x.sound);
   v.add_synonym("cl_chatsound", "s_chat");
-  v.bind({.name = "msg_filter",
-          .fallback = "0",
-          .flags = con::kArchive,
-          .help = "Which chat lines are hidden.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 3,
-          .values = "0: none (the default); 1: lines to everyone and spectators' lines; 2: team "
-                    "lines; 3: both"},
-         &x.filter);
-  v.bind({.name = "con_timestamps",
-          .fallback = "0",
-          .flags = con::kArchive,
-          .help = "Whether each chat line begins with the time it came.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 2,
-          .values = "0: no time (the default); 1: hours and minutes; 2: seconds too while you "
-                    "watch or before the match",
-          .related = "con_timeformat"},
-         &x.timestamps);
-  v.bind({.name = "con_highlight",
-          .fallback = "0",
-          .flags = con::kArchive,
-          .help = "Whether a line that names you is marked.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 3,
-          .values = "0: not marked (the default); 1: drawn plain; 2: begun with "
-                    "con_highlight_mark; 3: both"},
-         &x.highlight);
-  v.bind({.name = "con_highlight_mark",
-          .fallback = "",
-          .flags = con::kArchive,
-          .help = "The words a line that names you begins with (con_highlight 2 or 3).",
-          .kind = con::CvarKind::text,
-          .values = "TEXT: the words; empty: none (the default)"},
-         &x.mark);
-  v.bind({.name = "cl_chat_notify",
-          .fallback = "1",
-          .flags = con::kArchive,
-          .help = "Whether chat lines also show in the messages at the top of the screen.",
-          .kind = con::CvarKind::boolean,
-          .values = "1: they do (the default); 0: only the console and the chat lines on screen "
-                    "have them"},
-         &x.notify);
-  v.bind({.name = "cl_chat_filter",
-          .fallback = "0",
-          .flags = con::kArchive,
-          .help = "Whether a chat line is cut at its first line break and cleaned of letters "
-                  "that do not print.",
-          .kind = con::CvarKind::boolean,
-          .values = "0: shown as sent (the default); 1: cut and cleaned"},
-         &x.strip);
-  v.bind({.name = "scr_chathud",
-          .fallback = "0",
-          .flags = con::kArchive,
-          .help = "Whether the last chat lines stay on screen at the lower left.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 2,
-          .values = "0: off (the default); 1: in the plain colour; 2: in the alternate colour"},
-         &x.hud);
-  v.bind({.name = "scr_chathud_lines",
-          .fallback = "4",
-          .flags = con::kArchive,
-          .help = "How many chat lines stay on screen.",
-          .kind = con::CvarKind::integer,
-          .min = 1,
-          .max = kMostHudLines,
-          .values = "4: four (the default); 1..32: that many"},
-         &x.hud_lines);
-  v.bind({.name = "scr_chathud_time",
-          .fallback = "0",
-          .flags = con::kArchive,
-          .help = "How long a chat line stays on screen, in seconds, fading over its last one.",
-          .min = 0,
-          .max = 3600,
-          .values = "0: until newer lines push it off (the default); SECONDS: that long"},
-         &x.hud_time);
+  {
+    con::CvarLayer engine(c.cvars(), kLayerEngine);
+    con::add_chat_shape(c, x.shape);
+    ge::hud::add_chat_hud_cvars(c, x.hud);
+  }
   c.add_macro(
       "lastip", [&x] { return x.seen.empty() ? std::string() : x.seen.back(); },
       con::MacroKind::plain, "The last address a game line named.");
@@ -300,14 +225,14 @@ void run_triggers(ChatExtras& x, std::string_view text) {
 
 void tell_feeds(ChatExtras& x, ge::hud::Feed& notify, std::string_view line, bool chat,
                 ge::ui::Color ink, double at, const ge::console::ConsoleView::NotifySettings* ns) {
-  if (chat && x.hud != 0) {
-    x.feed.configure(static_cast<size_t>(std::clamp(x.hud_lines, 1, kMostHudLines)),
-                     x.hud_time > 0 ? std::max(0.0, x.hud_time - 1) : -1);
-    x.feed.push(line, x.hud == 2 ? ge::ui::Color{0.45f, 1, 0.45f, 1} : ink, at);
+  if (chat && x.hud.mode != 0) {
+    x.feed.configure(static_cast<size_t>(std::clamp(x.hud.lines, 1, kMostHudLines)),
+                     x.hud.time_s > 0 ? std::max(0.0, x.hud.time_s - 1) : -1);
+    x.feed.push(line, x.hud.mode == 2 ? ge::ui::Color{0.45f, 1, 0.45f, 1} : ink, at);
   }
   if (ns != nullptr && (!ns->on || ns->lines <= 0)) return;
   if (ns != nullptr) notify.configure(static_cast<size_t>(ns->lines), ns->time_s);
-  if (!chat || x.notify != 0) notify.push(line, ink, at);
+  if (!chat || x.shape.notify) notify.push(line, ink, at);
 }
 
 ChatClock chat_clock_now() {
@@ -328,29 +253,18 @@ bool chat_line_extras(ChatExtras& x, DemoState& s, const con::ChatLine& line, De
   const std::string me = s.player >= 0 && static_cast<size_t>(s.player) < s.names.size()
                              ? s.names[static_cast<size_t>(s.player)]
                              : std::string();
-  if (!me.empty() && x.highlight >= 2 && p.text.find(me, 2) != std::string::npos)
-    p.text = x.mark + p.text;
+  if ((x.shape.highlight & 2) != 0 && con::names_player(p.text, me)) p.text = x.shape.mark + p.text;
   if (p.level != kChatLevel) return true;
-  if (x.strip != 0) {  // cl_chat_filter: the first line alone, its unprintable letters gone
-    std::string kept;
-    for (char ch : p.text) {
-      if (ch == '\n') break;
-      const auto u = static_cast<unsigned char>(ch);
-      if ((u & 0x7f) >= 32 && (u & 0x7f) != 127) kept += ch;
-    }
-    p.text = kept + "\n";
-  }
-  for (std::string& a : addresses_in(p.text)) {  // followip's
+  if (x.shape.filter) p.text = con::chat_filtered(p.text) + "\n";  // cl_chat_filter
+  for (std::string& a : addresses_in(p.text)) {                    // followip's
     std::erase(x.seen, a);
     x.seen.push_back(std::move(a));
     if (x.seen.size() > kSeenKept) x.seen.erase(x.seen.begin());
   }
   const int kind = kind_of(line);
-  if (((x.filter & 1) != 0 && (kind == kChatFirst || kind == kChatSpec)) ||
-      ((x.filter & 2) != 0 && kind == kChatTeam))
-    return false;
-  if (x.timestamps != 0) {
-    const bool seconds = x.timestamps == 2 && (watching || lower_is(info(s, "status"), "standby"));
+  if (x.shape.stamps != 0) {
+    const bool seconds =
+        x.shape.stamps == 2 && (watching || lower_is(info(s, "status"), "standby"));
     p.text = two(now.hour, ' ') + ":" + two(now.minute, '0') +
              (seconds ? ":" + two(now.second, '0') : std::string()) + " " + p.text;
   }

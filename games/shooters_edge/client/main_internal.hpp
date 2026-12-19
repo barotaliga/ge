@@ -126,6 +126,7 @@
 #include "shooters_edge/client/view_behind.hpp"
 #include "shooters_edge/client/view_from.hpp"
 #include "shooters_edge/client/window_cvars.hpp"
+#include "shooters_edge/client/window_log.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
@@ -260,6 +261,8 @@ struct ContentRow {
 // and read by the frame's stages: each a default or a constant to begin with.
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): fields by subject
 struct MainEarly {
+  // con_logfile: the console's lines kept in a file (client/window_log.hpp); outlives the console.
+  WindowLog log;
   // The console: its lines on the terminal and in its scrollback; the client's commands.
   ge::console::Console console;
   ge::console::ConsoleView con_view{console};  // the drop-down console over it
