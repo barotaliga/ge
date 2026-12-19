@@ -16,7 +16,7 @@
 // ge:summary A classic game's video mode by number onto the window's size and full-screen mode
 // ge:keywords video-mode r_mode mode-table custom-width custom-height display-refresh modelist
 // ge:keywords add_classic_mode_settings classic_mode_size classic_modelist_pick vid_geometry
-// ge:keywords ClassicModeQuiet start-configs window-size-kept
+// ge:keywords classic-mode-quiet start-configs window-size-kept
 // ge:skill classic console
 // ge:test tests/classic_video_modes_test.cpp
 #pragma once
