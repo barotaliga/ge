@@ -806,7 +806,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     const effects::LightWay way{.figures = shade ? std::span<const ba::CasterBox>(f.caster_boxes)
                                                  : std::span<const ba::CasterBox>(),
                                 .pools = pools,
-                                .lamps = f.bsp.frame_lights};
+                                .lamps = f.bsp.frame_lights,
+                                .placed = f.scene.lights};
     const bool modern = o.mode != ba::Mode::classic;
     prepare_models(d, f.models, f.scene.map, drawn, view, o.brightness, o.minlight,
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
