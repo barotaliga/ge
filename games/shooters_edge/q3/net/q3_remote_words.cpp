@@ -77,10 +77,10 @@ std::vector<std::string> q3_remote_packs_read(const Remote& r) {
   const Q3ClientEnd* end = joined(r);
   if (end == nullptr) return {kNowhere};
   // The packs the level's map and the game's programs come out of, and any not the game's own.
-  std::vector<Q3Pack> packs = end->config.packs.packs;
-  if (r.packs_from != nullptr) q3_packs_want(packs, *r.packs_from, q3_remote(r).loading);
+  std::vector<ge::gen3::Pack> packs = end->config.packs.packs;
+  if (r.packs_from != nullptr) ge::gen3::packs_want(packs, *r.packs_from, q3_remote(r).loading);
   std::string names;
-  for (const Q3Pack& pack : packs)
+  for (const ge::gen3::Pack& pack : packs)
     if (pack.wanted) names += (names.empty() ? "" : " ") + pack.name;
   return {names.empty() ? std::string("No pack has been read from.") : names};
 }

@@ -60,7 +60,7 @@ one game had and another did not is on in its own game and off in the others
 | The speed check and its score | `genres/shooter/client.hpp`, `q1/net/qw_cheats.hpp`, `engine/net/guard.hpp` | its command timing | first | on |
 | Fast clocks warned and kicked (`sv_speedcheck_warn`, `sv_speedcheck_kick`) | `engine/server/skew.hpp` | its command clock | both | the game's |
 | Inputs off range, off grid, floods, future views | `engine/net/guard.hpp` | its input fields' ranges | engine protocol | on |
-| The map's checksums | `q1/net/qw_mapsum.hpp`, `server/md4.hpp` | its checksum rule | first | on |
+| The map's checksums | `q1/net/qw_mapsum.hpp`, `kits/brush/md4.hpp` | its checksum rule | first | on |
 | A flagged player named in the match report, banned by account | `engine/account/matches.hpp` | its report | both | on trusted servers |
 | Chat floods, rename limits, idle drops, IP limits | `engine/server/guards.hpp`, `names.hpp`, `idle.hpp`, `admission.hpp` | nothing | both | the game's |
 

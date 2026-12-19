@@ -70,6 +70,10 @@ class BrushTracer;
 struct Map;
 }  // namespace ge::brush
 
+namespace ge::gen3 {
+struct Pack;  // gen3/packs.hpp
+}  // namespace ge::gen3
+
 namespace shooters_edge::client {
 struct Q3DemoView;
 }  // namespace shooters_edge::client
@@ -79,7 +83,6 @@ namespace shooters_edge::net {
 inline constexpr int kQ3MoveGapMs = 8;  // 125 moves a second at most
 
 struct Q3Sweep;  // q3_remote_words.hpp
-struct Q3Pack;   // q3_packs.hpp
 
 struct Q3Remote {
   // Servers looked for from the console (`localservers`, `ping`), kept across joins.
@@ -208,8 +211,8 @@ void q3_remote_stop(Remote& r);
 // `map` are its mounted ones and, when no mounted pack holds the map, the zip pack beside it that
 // holds it (listed at the mount, or written since in a game folder mounted), so a pack it holds is
 // never fetched again.
-std::vector<Q3Pack> q3_window_packs(const Remote& r, std::string_view system_info,
-                                    std::string_view map);
+std::vector<ge::gen3::Pack> q3_window_packs(const Remote& r, std::string_view system_info,
+                                            std::string_view map);
 // The name a fetched pack is kept under (`Remote::keep_pack`): the level's map pack, fetched under
 // its alias, as "<folder>/maps/<map>.pk3" beside the map, where it is opened with the map alone;
 // any other as it was asked for.

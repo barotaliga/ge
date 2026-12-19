@@ -323,7 +323,7 @@ void q3_remote_start(Remote& r, const JoinConfig& cfg) {
         ge::gen3::packet_info_set(cc.info, key, value);
   if (r.packs_from != nullptr) {
     cc.packs.packs = q3_packs_mounted(*r.packs_from);
-    q3_packs_want(cc.packs.packs, *r.packs_from, "");
+    ge::gen3::packs_want(cc.packs.packs, *r.packs_from, "");
   }
   // Through forwarders (`cl_proxyaddr`): the shared connect made the first hop the address and
   // put the rest of the route, the server last, in `prx`.
@@ -725,7 +725,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
       } else {
         if (!q.fetched.empty()) {
           end.config.packs.packs = q3_packs_mounted(*r.packs_from);
-          q3_packs_want(end.config.packs.packs, *r.packs_from, "");
+          ge::gen3::packs_want(end.config.packs.packs, *r.packs_from, "");
         }
         q3_client_command(end, "donedl");
       }
@@ -751,7 +751,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
         said.push_back("Fetching " + q.fetching.front() + " from the server");
       } else {  // all in: the level again, told the packs now held
         end.config.packs.packs = q3_packs_mounted(*r.packs_from);
-        q3_packs_want(end.config.packs.packs, *r.packs_from, "");
+        ge::gen3::packs_want(end.config.packs.packs, *r.packs_from, "");
         q3_client_command(end, "donedl");
       }
     }

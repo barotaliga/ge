@@ -34,10 +34,10 @@ Flags: S serverinfo, Y systeminfo, A archived, L latched to the next map, R read
 | `cvar.sv_cheats` | `sv_cheats 1` (Y R) | Whether cheat settings and commands work; `map` sets 0, `devmap` 1 | done | `games/shooters_edge/q3/net/q3_dedicated.cpp` (`devmap` raises it, `map` lowers it; told in the system info) |
 | `cvar.sv_serverid` | `sv_serverid 0` (Y R) | A number new at every map and restart, by which a client's messages name the level they know | done | games/shooters_edge/q3/net/q3_serve.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
 | `cvar.sv_pure` | `sv_pure 1` (Y) | Clients must prove they play out of the server's packs | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
-| `cvar.sv_paks` | `sv_paks ""` (Y R) | The ids of the packs a pure server loaded | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `cvar.sv_paknames` | `sv_pakNames ""` (Y R) | Their names | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `cvar.sv_referencedpaks` | `sv_referencedPaks ""` (Y R) | The ids of the packs the level used, which a client lacking them may fetch | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `cvar.sv_referencedpaknames` | `sv_referencedPakNames ""` (Y R) | Their names with the folder | done | games/shooters_edge/q3/net/q3_packs.cpp |
+| `cvar.sv_paks` | `sv_paks ""` (Y R) | The ids of the packs a pure server loaded | done | kits/gen3/packs.cpp |
+| `cvar.sv_paknames` | `sv_pakNames ""` (Y R) | Their names | done | kits/gen3/packs.cpp |
+| `cvar.sv_referencedpaks` | `sv_referencedPaks ""` (Y R) | The ids of the packs the level used, which a client lacking them may fetch | done | kits/gen3/packs.cpp |
+| `cvar.sv_referencedpaknames` | `sv_referencedPakNames ""` (Y R) | Their names with the folder | done | kits/gen3/packs.cpp |
 | `cvar.rconpassword` | `rconPassword ""` (T) | The password of the remote console; empty turns it off | done | games/shooters_edge/q3/net/q3_dedicated.cpp (a synonym of the core's `rcon_password`, read when the server starts) |
 | `cvar.sv_privatepassword` | `sv_privatePassword ""` (T) | The password that opens the reserved slots | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
 | `cvar.sv_fps` | `sv_fps 20` (T) | The rules' frames a second (under 1 is put to 10) | done | games/shooters_edge/q3/net/q3_dedicated.cpp |
@@ -247,7 +247,7 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 | `svc.configstring` | operation 3 (config string) | Inside a game state: an index (16 bits) and a big string | done | kits/gen3/server_message_impl.hpp |
 | `svc.baseline` | operation 4 (baseline) | Inside a game state: an entity's state as a delta from zeros | done | kits/gen3/server_message_impl.hpp |
 | `svc.servercommand` | operation 5 (server command) | A sequence (32) and a string for the client game; repeated until acknowledged | done | kits/gen3/server_message.cpp |
-| `svc.download` | operation 6 (download) | A block of a file: its number, the size with block 0 (-1 and a reason: refused), its length and bytes | done | kits/gen3/server_message.cpp, games/shooters_edge/q3/net/q3_packs.cpp |
+| `svc.download` | operation 6 (download) | A block of a file: its number, the size with block 0 (-1 and a reason: refused), its length and bytes | done | kits/gen3/server_message.cpp, kits/gen3/packs.cpp |
 | `svc.snapshot` | operation 7 (snapshot) | The server's time, the delta base, the flags, the area bits, the player's state, the entities | done | kits/gen3/server_message_impl.hpp |
 | `svc.eof` | operation 8 (end) | Ends a message | done | kits/gen3/server_message_impl.hpp |
 | `svc.head` | every message's first 32 bits | The last client command the server took | done | kits/gen3/server_message_impl.hpp |
@@ -272,7 +272,7 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 | `clc.head` | every message's first 96 bits | The server id the client knows, the newest server message it has, the newest server command it has | done | kits/gen3/client_message.cpp |
 | `clcmd.userinfo` | `userinfo "<info>"` | The client's new user info; the server reads name, rate, snaps, handicap and keeps `ip`, then tells the game | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `clcmd.disconnect` | `disconnect` | The client leaves: dropped with `disconnected` | done | games/shooters_edge/q3/net/q3_net_server.cpp |
-| `clcmd.cp` | `cp <server id> <client game sum> <menu sum> @ <sums...> <coded count>` | The proof of the packs on a pure server | done | games/shooters_edge/q3/net/q3_net_server.cpp, games/shooters_edge/q3/net/q3_packs.cpp |
+| `clcmd.cp` | `cp <server id> <client game sum> <menu sum> @ <sums...> <coded count>` | The proof of the packs on a pure server | done | games/shooters_edge/q3/net/q3_net_server.cpp, kits/gen3/packs.cpp |
 | `clcmd.vdr` | `vdr` | Forgets the proof (the client restarted its files) | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `clcmd.download` | `download <pack name>` | Asks for a file in blocks | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `clcmd.nextdl` | `nextdl <block>` | Acknowledges a block; the wrong number drops the client | done | games/shooters_edge/q3/net/q3_net_server.cpp |
@@ -332,11 +332,11 @@ Only the keys the server and the common layer set themselves; the game module ad
 | `info.server.version` | `version` | Server info (config string 0 and `getstatus`) | done | games/shooters_edge/q3/net/q3_serve.cpp; the dedicated server tells our program's name and version |
 | `info.system.sv_cheats` | `sv_cheats` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `info.system.sv_serverid` | `sv_serverid` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_serve.cpp |
-| `info.system.sv_pure` | `sv_pure` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `info.system.sv_paks` | `sv_paks` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `info.system.sv_paknames` | `sv_pakNames` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `info.system.sv_referencedpaks` | `sv_referencedPaks` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `info.system.sv_referencedpaknames` | `sv_referencedPakNames` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_packs.cpp |
+| `info.system.sv_pure` | `sv_pure` | System info (config string 1): settings every client copies | done | kits/gen3/packs.cpp |
+| `info.system.sv_paks` | `sv_paks` | System info (config string 1): settings every client copies | done | kits/gen3/packs.cpp |
+| `info.system.sv_paknames` | `sv_pakNames` | System info (config string 1): settings every client copies | done | kits/gen3/packs.cpp |
+| `info.system.sv_referencedpaks` | `sv_referencedPaks` | System info (config string 1): settings every client copies | done | kits/gen3/packs.cpp |
+| `info.system.sv_referencedpaknames` | `sv_referencedPakNames` | System info (config string 1): settings every client copies | done | kits/gen3/packs.cpp |
 | `info.system.timescale` | `timescale` | System info (config string 1): settings every client copies | done | the core's game speed told (`ServerGame::speed`) into the system info when it moves (games/shooters_edge/q3/net/q3_serve.cpp, q3_dedicated.cpp); the TV face carries it |
 | `info.system.fs_game` | `fs_game` | System info (config string 1): settings every client copies | done | games/shooters_edge/q3/net/q3_serve.cpp; the game's own client switches to the folder and fetches its packs |
 | `info.getinfo.challenge` | `challenge` | `infoResponse`: The asker's word back | done | kits/gen3/browse.cpp |
@@ -709,21 +709,21 @@ The call names as the module's public list gives them, in the server's order. A 
 | `rule.sv.rcon` | the remote console | One line every 500 ms from anyone; the output goes back in `print` packets of about 1000 bytes | done | games/shooters_edge/q3/net/q3_net_server.cpp (`rcon_gap_ms`, `kQ3RconPacket`) |
 | `rule.sv.pause` | pause | A local game with one client stops while that client pauses | done | games/shooters_edge/q3/net/q3_serve.cpp `hold_for_menu`: no rules' frame, bot or snapshot, the clock held, no timeout, while the asker is the only person in; the window holds its moves and clock (q3_remote.cpp) |
 | `rule.sv.bots` | bot clients | A bot takes a client slot with no channel; `map` keeps bots, `devmap` and the single-player words drop them | not-taken | our design (triage 2026-12-05): Our bots think on their own schedule and report through ge why; these knobs steer a library we do not host. |
-| `rule.dl.blocks` | a download | Blocks of 2048 bytes numbered from 0, eight ahead of the last acknowledged; block 0 carries the file's size | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `rule.dl.end` | the end | A block of length 0 ends the file | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `rule.dl.again` | lost blocks | With the whole window sent and no acknowledgement for a second, the window goes again | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `rule.dl.budget` | blocks a snapshot | As many as the client's rate allows between two snapshots, one at least | done | games/shooters_edge/q3/net/q3_packs.cpp |
+| `rule.dl.blocks` | a download | Blocks of 2048 bytes numbered from 0, eight ahead of the last acknowledged; block 0 carries the file's size | done | kits/gen3/packs.cpp |
+| `rule.dl.end` | the end | A block of length 0 ends the file | done | kits/gen3/packs.cpp |
+| `rule.dl.again` | lost blocks | With the whole window sent and no acknowledgement for a second, the window goes again | done | kits/gen3/packs.cpp |
+| `rule.dl.budget` | blocks a snapshot | As many as the client's rate allows between two snapshots, one at least | done | kits/gen3/packs.cpp |
 | `rule.dl.never` | the game's own packs | `pak0` to `pak8` of `baseq3` and `missionpack` are never sent | done | games/shooters_edge/q3/net/q3_packs.cpp |
 | `rule.dl.where` | where a file is looked for | By its name under the home, base and CD paths | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the mounted packs) |
 | `rule.dl.refusal` | a refusal | Block 0 with size -1 and the reason as a string | done | kits/gen3/server_message.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
-| `rule.pure.tell` | what a pure server tells | The ids and names of every pack it loaded; the packs the level used are told on every server | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `rule.pure.referenced` | which packs count as used | A pack a file was read from, except by a shader script, a text, a config, a level picture, a bot or arena file or a menu; the game, client game and menu modules' packs marked apart | done | games/shooters_edge/q3/net/q3_packs.cpp (`q3_packs_want_read`, `q3_pack_read_counts`), games/shooters_edge/q3/net/q3_dedicated.cpp (the rules' and bots' reads kept from the level's start): every pack outside baseq3, and in it the map's, the three programs' and each counted read's |
-| `rule.pure.touch` | the client game's pack | A dedicated pure server opens the client game module so its pack is among those told | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `rule.pure.proof` | the proof | The client game's and the menus' pack sums first, an `@`, the sums of the packs it used, and a last number that folds them with the level's checksum feed and their count; no sum twice, none the server lacks | done | games/shooters_edge/q3/net/q3_packs.cpp |
-| `rule.pure.stale` | an old proof | A proof naming a server id before the feed's is ignored | done | games/shooters_edge/q3/net/q3_packs.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
+| `rule.pure.tell` | what a pure server tells | The ids and names of every pack it loaded; the packs the level used are told on every server | done | kits/gen3/packs.cpp |
+| `rule.pure.referenced` | which packs count as used | A pack a file was read from, except by a shader script, a text, a config, a level picture, a bot or arena file or a menu; the game, client game and menu modules' packs marked apart | done | kits/gen3/packs.cpp (`packs_want_read`), games/shooters_edge/q3/net/q3_packs.cpp (`q3_pack_read_counts`), games/shooters_edge/q3/net/q3_dedicated.cpp (the rules' and bots' reads kept from the level's start): every pack outside baseq3, and in it the map's, the three programs' and each counted read's |
+| `rule.pure.touch` | the client game's pack | A dedicated pure server opens the client game module so its pack is among those told | done | kits/gen3/packs.cpp |
+| `rule.pure.proof` | the proof | The client game's and the menus' pack sums first, an `@`, the sums of the packs it used, and a last number that folds them with the level's checksum feed and their count; no sum twice, none the server lacks | done | kits/gen3/packs.cpp |
+| `rule.pure.stale` | an old proof | A proof naming a server id before the feed's is ignored | done | kits/gen3/packs.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
 | `rule.pure.hold` | before the proof | A client is not let into the game until it proved itself; an active one that never did is sent the game state again | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `rule.pure.feed` | the checksum feed | A new random number at every level start, in the game state | done | games/shooters_edge/q3/net/q3_net_server.cpp |
-| `rule.pure.restart` | the server's own files | Restarted with the new feed at every level, so its packs' sums are folded with it | done | games/shooters_edge/q3/net/q3_packs.cpp |
+| `rule.pure.restart` | the server's own files | Restarted with the new feed at every level, so its packs' sums are folded with it | done | kits/gen3/packs.cpp |
 | `rule.fs.order` | the search order | The mod folder, then the base-game setting's, then `baseq3`; in each the home path, the base path, the CD path; in a folder its `.pk3` files in falling name order before its loose files | done | games/shooters_edge/classic/content/profile.hpp, engine/vfs (no CD path) |
 | `rule.fs.names` | file names | Case and slash direction ignored; `..` and `::` refused | done | engine/vfs (verify: `::`) |
 | `rule.fs.pure-loose` | loose files on a pure connection | Only `.cfg`, `.menu`, `.game`, recordings and `.dat` may come from outside the packs | done | `games/shooters_edge/classic/content/files.cpp` (`SearchPath::pure`, `pure_loose_kind`), set while joined by `games/shooters_edge/q3/net/q3_remote.cpp` from the level's `sv_pure` |

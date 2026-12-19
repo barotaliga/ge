@@ -312,7 +312,7 @@ std::unique_ptr<SquadClient> join(const SeatJoin& j) {
   if (j.packs)
     if (const ge::vfs::SearchPath* files = j.packs(""); files != nullptr) {
       cc.packs.packs = q3_packs_mounted(*files);
-      q3_packs_want(cc.packs.packs, *files, "");
+      ge::gen3::packs_want(cc.packs.packs, *files, "");
     }
   Q3SquadClient* self = q.get();
   q3_client_start(q->end, cc, [self](const gn::Address& to, std::span<const uint8_t> d) {

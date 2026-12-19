@@ -1,9 +1,9 @@
-// Quake III Arena's packs as clients are told them (q3/net/q3_packs.hpp): a pack's id and
-// proof, the system info's pairs, a client's claim judged, a file sent in blocks with its
-// window, and the dedicated server on packs: a client proved and let in, one with other files
-// dropped, one that lacks a pack sent it down the connection.
+// Quake III Arena's packs (q3/net/q3_packs.hpp): its own packs, the reads that make a pack used,
+// a map pack kept beside its map, and the dedicated server on packs: a client proved and let in,
+// one with other files dropped, one that lacks a pack sent it down the connection. The shared
+// ids, proofs, claims and blocks are tests/gen3_packs_test.cpp's.
 //
-// ge:summary Tests of Quake III Arena's pack ids, the pure proof and packs sent in blocks
+// ge:summary Tests of Quake III Arena's own packs, reads, map packs, the dedicated server's packs
 // ge:keywords q3 packs pure proof claim judge download blocks window dedicated test
 // ge:skill net shooter
 #include <filesystem>
@@ -77,150 +77,23 @@ void write_file(const fs::path& at, const std::vector<uint8_t>& bytes) {
       .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
 }
 
-Q3PackList three_packs() {
-  Q3PackList list;
+ge::gen3::PackList three_packs() {
+  ge::gen3::PackList list;
   list.packs = {{"baseq3/arena", {0x11, 0x22}, 0, false, false, true, false},
                 {"baseq3/pak1", {0x33}, 0, false, false, false, true},
                 {"baseq3/pak0", {0x44, 0x55, 0x66}, 0, true, true, true, true}};
-  for (Q3Pack& p : list.packs) p.id = q3_pack_id(p.sums);
+  for (ge::gen3::Pack& p : list.packs) p.id = ge::gen3::pack_id(p.sums);
   list.pure = true;
   return list;
 }
 
-std::vector<std::string> words_of(const std::string& line) {
-  std::vector<std::string> words;
-  ge::gen3::line_words(line, words);
-  return words;
-}
 }  // namespace
 
-TEST(a_packs_id_is_its_files_and_its_proof_is_the_levels) {
-  const std::vector<uint32_t> sums = {0xDEADBEEF, 0x01020304}, other = {0xDEADBEEF, 0x01020305};
-  CHECK(q3_pack_id(sums) == q3_pack_id(sums));
-  CHECK(q3_pack_id(sums) != q3_pack_id(other));
-  CHECK(q3_pack_proof(sums, 7) != q3_pack_proof(sums, 8));
-  CHECK(q3_pack_proof(sums, 7) != q3_pack_id(sums));
+TEST(the_games_own_packs_are_its_base_paks_and_team_arenas) {
   CHECK(q3_stock_pack("baseq3/pak0") && q3_stock_pack("BaseQ3/PAK8"));
   CHECK(q3_stock_pack("missionpack/pak3") && !q3_stock_pack("missionpack/pak4"));
   CHECK(!q3_stock_pack("baseq3/pak9") && !q3_stock_pack("baseq3/arena") &&
         !q3_stock_pack("mod/pak0") && !q3_stock_pack("pak0"));
-}
-
-TEST(the_system_info_names_every_pack_when_pure_and_the_wanted_ones_always) {
-  Q3PackList list = three_packs();
-  std::string info;
-  q3_packs_tell(list, info);
-  CHECK(ge::gen3::packet_info_value(info, "sv_pure") == "1");
-  CHECK(ge::gen3::packet_info_value(info, "sv_pakNames") == "arena pak1 pak0");
-  CHECK(words_of(ge::gen3::packet_info_value(info, "sv_paks")).size() == 3);
-  CHECK(ge::gen3::packet_info_value(info, "sv_referencedPakNames") == "baseq3/arena baseq3/pak0");
-  list.pure = false;
-  info.clear();
-  q3_packs_tell(list, info);
-  CHECK(ge::gen3::packet_info_value(info, "sv_pure") == "0" &&
-        ge::gen3::packet_info_value(info, "sv_paks").empty());
-  CHECK(words_of(ge::gen3::packet_info_value(info, "sv_referencedPaks")).size() == 2);
-
-  // A client with the game's own packs lacks the one that is not.
-  const std::vector<Q3Pack> mine = {list.packs[1], list.packs[2]};
-  const std::vector<std::string> missing = q3_packs_missing(info, mine);
-  CHECK(missing.size() == 1 && missing[0] == "baseq3/arena.pk3");
-  CHECK(q3_packs_missing(info, list.packs).empty());
-}
-
-TEST(a_claim_from_the_same_packs_is_pure_and_any_other_is_not) {
-  const Q3PackList list = three_packs();
-  const int32_t feed = 0x1234567, level = 40;
-  const std::vector<std::string> claim = words_of(q3_pure_claim(list, feed, level));
-  CHECK(claim.size() == 8 && claim[0] == "cp" && claim[1] == "40" && claim[4] == "@");
-  CHECK(q3_pure_judge(list, feed, level, claim) == Q3Purity::pure);
-  // Written for the level before.
-  CHECK(q3_pure_judge(list, feed, level + 1, claim) == Q3Purity::stale);
-  // Folded with another feed.
-  CHECK(q3_pure_judge(list, feed + 1, level, claim) == Q3Purity::unpure);
-  // A pack of the client's own in place of one of ours.
-  Q3PackList other = list;
-  other.packs[0].sums.push_back(0x77);
-  CHECK(q3_pure_judge(list, feed, level, words_of(q3_pure_claim(other, feed, level))) ==
-        Q3Purity::unpure);
-  // Another game program.
-  other = list;
-  other.packs[2].sums[0] = 0x45;
-  CHECK(q3_pure_judge(list, feed, level, words_of(q3_pure_claim(other, feed, level))) ==
-        Q3Purity::unpure);
-  // One pack named twice, the fold made to fit.
-  std::vector<std::string> twice;
-  twice.reserve(claim.size() + 1);
-  for (size_t i = 0; i < claim.size(); ++i) {
-    twice.push_back(claim[i]);
-    if (i == 5) twice.push_back(claim[i]);
-  }
-  CHECK(q3_pure_judge(list, feed, level, twice) == Q3Purity::unpure);
-  // Too short, and no mark.
-  CHECK(q3_pure_judge(list, feed, level, words_of("cp 40 1 2 @")) == Q3Purity::unpure);
-  std::vector<std::string> unmarked = claim;
-  unmarked[4] = "0";
-  CHECK(q3_pure_judge(list, feed, level, unmarked) == Q3Purity::unpure);
-}
-
-TEST(a_file_goes_down_in_blocks_inside_a_window_and_again_after_a_second) {
-  std::vector<uint8_t> file(kQ3SendBlock * 9 + 100);
-  for (size_t i = 0; i < file.size(); i++) file[i] = uint8_t(i * 31 + (i >> 8));
-  CHECK(q3_send_blocks(file.size()) == 11);
-  CHECK(q3_send_blocks(0) == 1 && q3_send_blocks(kQ3SendBlock) == 2);
-  CHECK(q3_send_budget(0, 50) == 1 && q3_send_budget(25000, 50) == 1);
-  CHECK(q3_send_budget(100000, 50) == 3 && q3_send_budget(10'000'000, 100) == 4);
-
-  Q3Sending s;
-  s.name = "baseq3/arena.pk3";
-  s.file = file;
-  std::vector<uint8_t> got;
-  int32_t told_size = -1, now = 0, empty_blocks = 0, awaited = 0;
-  // What one message carried, read as a client reads it; acknowledged when `ack`.
-  const auto round = [&](int most, bool ack) {
-    std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
-    ge::gen3::BitWriter w{buffer};
-    q3_send_write(w, s, most, now);
-    w.write_byte(ge::gen3::kSvcEnd);
-    CHECK(!w.overflowed);
-    ge::gen3::BitReader r{{buffer.data(), w.size()}};
-    int blocks = 0;
-    while (r.read_byte() == ge::gen3::kSvcDownload) {
-      const int block = r.read_short() & 0xFFFF;
-      if (block == 0) told_size = r.read_long();
-      std::vector<uint8_t> bytes(size_t(r.read_short()));
-      r.read_data(bytes);
-      blocks++;
-      if (!ack || block != awaited) continue;
-      awaited++;
-      got.insert(got.end(), bytes.begin(), bytes.end());
-      empty_blocks += bytes.empty() ? 1 : 0;
-      const Q3SendAck result = q3_send_ack(s, block, now);
-      CHECK(result == (bytes.empty() ? Q3SendAck::done : Q3SendAck::more));
-    }
-    return blocks;
-  };
-  // Unacknowledged, eight blocks go and then none, until a second has passed.
-  CHECK(round(3, false) == 3 && round(3, false) == 3 && round(3, false) == 2);
-  CHECK(round(3, false) == 0);
-  now += kQ3SendAgainMs + 1;
-  CHECK(round(2, true) == 2);
-  CHECK(told_size == int32_t(file.size()) && s.blocks_again == 8);
-  for (int i = 0; i < 20 && !s.name.empty(); i++) round(2, true);
-  CHECK(s.name.empty() && got == file && empty_blocks == 1);
-
-  // An acknowledgement out of turn breaks it; a refusal is one block of words.
-  s = Q3Sending{};
-  s.name = "x";
-  s.file = file;
-  CHECK(q3_send_ack(s, 3, 0) == Q3SendAck::broken);
-  s.refusal = "Not here.";
-  std::vector<uint8_t> buffer(256);
-  ge::gen3::BitWriter w{buffer};
-  q3_send_write(w, s, 1, 0);
-  ge::gen3::BitReader r{{buffer.data(), w.size()}};
-  CHECK(r.read_byte() == ge::gen3::kSvcDownload && r.read_short() == 0 && r.read_long() == -1);
-  CHECK(r.read_string() == "Not here." && s.name.empty());
 }
 
 TEST(a_read_makes_its_pack_used_unless_every_pack_is_read_alike) {
@@ -243,7 +116,7 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
   std::vector<uint8_t> map;
   std::string error;
   CHECK_MSG(br::write_bsp(halls, br::Family::v46, &map, &error), error);
-  std::vector<uint8_t> rules(kQ3SendBlock * 5 + 77);
+  std::vector<uint8_t> rules(ge::gen3::kSendBlock * 5 + 77);
   for (size_t i = 0; i < rules.size(); i++) rules[i] = uint8_t(i * 7 + (i >> 9));
   const std::vector<uint8_t> pak0 =
       stored_zip({{"vm/cgame.qvm", text("the client's game")}, {"vm/ui.qvm", text("the menus")}});
@@ -266,12 +139,12 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
   const auto packs_under = [&](const char* folder) {
     gc::content::SearchPath files;
     std::string why;
-    Q3PackList list;
+    ge::gen3::PackList list;
     CHECK_MSG(gc::content::open_game_dir((base / folder).string(), "", files, why,
                                          *gc::content::find_profile("q3")),
               why);
     list.packs = q3_packs_mounted(files.vfs);
-    q3_packs_want(list.packs, files.vfs, "hall");
+    ge::gen3::packs_want(list.packs, files.vfs, "hall");
     return list;
   };
 
@@ -291,7 +164,7 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
   if (server.state == nullptr) return;
   Q3Serve& serve = q3_dedicated_serve(server.state);
   CHECK(serve.host.end.packs.pure && serve.host.end.packs.packs.size() == 3);
-  for (const Q3Pack& p : serve.host.end.packs.packs)  // unused.pk3 is not the level's
+  for (const ge::gen3::Pack& p : serve.host.end.packs.packs)  // unused.pk3 is not the level's
     CHECK(p.wanted == (p.name != "baseq3/unused"));
   CHECK(serve.host.end.game.checksum_feed != 0);
 
@@ -317,7 +190,7 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
       gs::server_frame(server);
     }
   };
-  const auto join = [&](int i, const char* name, const Q3PackList& packs) {
+  const auto join = [&](int i, const char* name, const ge::gen3::PackList& packs) {
     joins[i] = std::make_unique<Q3Join>();
     Q3ClientConfig cc;
     cc.info = std::string("\\name\\") + name + "\\rate\\25000\\snaps\\20";
@@ -345,7 +218,7 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
 
   // Lacking the added pack: it reads which, is refused the game's own, fetches the other, and
   // with it proves itself.
-  Q3PackList lacking = packs_under("lacking");
+  ge::gen3::PackList lacking = packs_under("lacking");
   join(2, "Lacking", lacking);
   run(2);
   Q3ClientEnd& end = joins[2]->end;
@@ -382,24 +255,12 @@ TEST(the_dedicated_server_proves_clients_drops_other_files_and_sends_a_missing_p
   ge::test::clear_dir(base);
 }
 
-TEST(a_map_pack_is_told_under_an_alias_and_kept_beside_its_map) {
-  CHECK(q3_map_pack_alias("BaseQ3", "Q3CTFx") == "baseq3/maps-q3ctfx");
-  CHECK(q3_map_pack_of_alias("baseq3/maps-q3ctfx") == "q3ctfx");
-  CHECK(q3_map_pack_of_alias("baseq3/maps-q3ctfx.pk3") == "q3ctfx");
-  CHECK(q3_map_pack_of_alias("baseq3/arena").empty() && q3_map_pack_of_alias("maps-").empty());
-  Q3Pack pack;
-  const std::vector<uint8_t> zip =
-      stored_zip({{"maps/q3ctfx.bsp", text("map")}, {"empty.txt", {}}, {"vm/ui.qvm", text("m")}});
-  CHECK(q3_pack_of_zip("baseq3/maps-q3ctfx", zip, pack));
-  CHECK(pack.name == "baseq3/maps-q3ctfx" && pack.sums.size() == 2 && pack.menus);
-  CHECK(pack.id == q3_pack_id(pack.sums) && !pack.client_game && !pack.wanted);
-  CHECK(!q3_pack_of_zip("x", text("no zip"), pack));
-
+TEST(a_map_pack_is_kept_beside_its_map) {
   // Told: the path beside the map, for our client alone to read.
-  Q3PackList list = three_packs();
+  ge::gen3::PackList list = three_packs();
   list.map_pack = "maps/q3ctfx.pk3";
   std::string info;
-  q3_packs_tell(list, info);
+  ge::gen3::packs_tell(list, info);
   CHECK(ge::gen3::packet_info_value(info, "sv_mapPack") == "maps/q3ctfx.pk3");
   // Fetched under its alias, ours keeps it beside the map; any other pack as it was asked for.
   CHECK(q3_kept_pack_name(info, "Q3CTFx", "baseq3/maps-q3ctfx.pk3") == "baseq3/maps/q3ctfx.pk3");
@@ -443,7 +304,7 @@ TEST(the_dedicated_server_plays_a_map_out_of_its_pack_and_sends_it_whole) {
   CHECK_MSG(gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error), error);
   if (server.state == nullptr) return;
   Q3Serve& serve = q3_dedicated_serve(server.state);
-  const Q3PackList& told = serve.host.end.packs;
+  const ge::gen3::PackList& told = serve.host.end.packs;
   CHECK(told.map_pack == "maps/hall.pk3" && !told.packs.empty());
   CHECK(!told.packs.empty() && told.packs.back().name == "baseq3/maps-hall" &&
         told.packs.back().wanted);
@@ -452,9 +313,9 @@ TEST(the_dedicated_server_plays_a_map_out_of_its_pack_and_sends_it_whole) {
   CHECK_MSG(gc::content::open_game_dir((base / "lacking").string(), "", files, error,
                                        *gc::content::find_profile("q3")),
             error);
-  Q3PackList lacking;
+  ge::gen3::PackList lacking;
   lacking.packs = q3_packs_mounted(files.vfs);
-  q3_packs_want(lacking.packs, files.vfs, "hall");
+  ge::gen3::packs_want(lacking.packs, files.vfs, "hall");
   Q3Join join;
   Q3ClientConfig cc;
   cc.info = "\\name\\Lacking\\rate\\25000\\snaps\\20";

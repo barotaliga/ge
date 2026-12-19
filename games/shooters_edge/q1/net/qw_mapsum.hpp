@@ -24,13 +24,13 @@
 #include <span>
 #include <string_view>
 
-#include "shooters_edge/server/md4.hpp"
+#include "brush/md4.hpp"
 
 namespace shooters_edge::net {
 
-// MD4 and one lump's word (server/md4.hpp).
-using server::md4_digest;
-using server::md4_word;
+// MD4 and one lump's word (brush/md4.hpp).
+using ge::brush::md4_digest;
+using ge::brush::md4_word;
 
 struct MapChecksums {
   uint32_t all = 0;     // every lump but the entities

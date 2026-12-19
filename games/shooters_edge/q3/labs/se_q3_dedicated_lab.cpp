@@ -226,7 +226,7 @@ void run(gl::Lab& lab) {
   gl::LabTable packs{"the packs clients are told, and whether they must prove them",
                      {"pack", "its id", "the game's own", "a client must have it"},
                      {}};
-  for (const cn::Q3Pack& p : serve.host.end.packs.packs)
+  for (const ge::gen3::Pack& p : serve.host.end.packs.packs)
     packs.rows.push_back(
         {p.name, std::to_string(int32_t(p.id)), p.stock ? "yes" : "no", p.wanted ? "yes" : "no"});
   if (packs.rows.empty()) packs.rows.push_back({"none: loose files", "", "", ""});
