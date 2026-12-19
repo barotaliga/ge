@@ -1,8 +1,8 @@
 // Tests: the lobby before the match (server/lobby.hpp) and on the listen server (client/
 // lobby_room.hpp, lobby_console.hpp): seats join the smaller team, ready and break, a countdown
 // that runs only while everyone is ready and stops on a break, the leader's start, the words a
-// console line or a client sends; then the listen server on the built-in arena with three bots:
-// warmup with the limits held off, the bots ready as they join, the player ready, the countdown,
+// console line or a client sends; then the listen server on the halls with three sebot clients:
+// warmup with the limits held off, the sebots ready as they join, the player ready, the countdown,
 // the map restarted for the match with every frag gone and every seat back on its team, and a map
 // change returning to warmup. The player on the lobby's screen, off the map, until he joins the
 // warmup (F4). The warmup's banner and the lobby's screen drawn at two viewports, in both looks.
@@ -18,7 +18,12 @@
 #include <thread>
 #include <vector>
 
+#include "bot/q1/match.hpp"
+#include "bot/q1/squad_q1.hpp"
+#include "bot/squad/beside.hpp"
 #include "check.hpp"
+#include "net/sim_network.hpp"
+#include "server/server.hpp"
 #include "progs/layout.hpp"
 #include "progs/vm.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -37,6 +42,8 @@ namespace {
 namespace sv = shooters_edge::server;
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
+namespace se = shooters_edge::net;
+namespace gn = ge::net;
 
 bool said(const sv::Lobby& l, const std::string& part) {
   for (const std::string& s : l.said)
@@ -127,15 +134,38 @@ TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
   ge::progs::Progs progs;
   std::string error;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
+  // The halls, hosted on the simulated network for three sebot clients to join.
+  std::vector<uint8_t> bsp;
+  CHECK_MSG(se::team_halls_bsp(bsp, error), error);
+  const auto halls = [&] { return cl::map_from_bytes(bsp, "halls", error); };
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, 27500));
   cl::Listen l;
   cl::ListenOptions opt = shooters_edge::net::listen_options();
   opt.console = {"deathmatch 1", "fraglimit 20", "timelimit 10"};
   opt.lobby = true;
   opt.lobby_settings.countdown_s = 2;
-  cl::SearchPath none;
-  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(none, "arena", error);
+  opt.transport = &port;
+  std::unique_ptr<cl::LoadedMap> map = halls();
   CHECK_MSG(map != nullptr, error);
   CHECK_MSG(cl::listen_start(l, progs, std::move(map), opt, error), error);
+  se::Beside bots;
+  se::BesideConfig bc;
+  bc.game = &se::squad_q1();
+  bc.net = &net;
+  bc.server = gn::sim_address(0, 27500);
+  bc.sides = {{"", 4, 3}};
+  bc.ready = true;
+  bc.read_file = [&bsp](const std::string&, const std::string& path) {
+    return path == "maps/halls.bsp" ? bsp : std::vector<uint8_t>{};
+  };
+  sh::MoveCmd idle;
+  const auto frame = [&] {
+    gn::sim_advance(net, ge::server::server_next_us(*l.match));
+    cl::listen_frame(l, idle);
+    se::beside_tick(bots, l.match->now_us);
+  };
   CHECK(l.room != nullptr);
   CHECK(l.room->lobby.seats[0].used);
   // The player opens on the lobby's screen, off the map, until he joins the warmup.
@@ -147,7 +177,15 @@ TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
   // Warmup holds the limits off.
   CHECK(l.server->cvars.find("fraglimit")->number == 0);
   CHECK(l.server->cvars.find("timelimit")->number == 0);
-  for (int i = 0; i < 3; i++) CHECK(cl::listen_lobby(l, "addbot"));
+  CHECK_MSG(se::beside_start(bots, bc, error), error);
+  const auto all_ready = [&] {
+    if (se::beside_on_map(bots) < 3) return false;
+    for (const auto& t : bots.sides)
+      if (!t->seats[0]->said_ready) return false;
+    return true;
+  };
+  for (int f = 0; f < 1500 && !all_ready(); f++) frame();
+  for (int f = 0; f < 20; f++) frame();  // their `ready` reaches the server
   CHECK(sv::lobby_seated(l.room->lobby) == 4);
   CHECK(sv::lobby_ready_count(l.room->lobby) == 3);
   CHECK(l.server->clients[3].active);
@@ -155,8 +193,7 @@ TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
   CHECK(sv::info_value(l.server->clients[1].userinfo, "topcolor") == "13");
   // The bots fight in the warmup while the player is on the lobby's screen; F4 puts him on the
   // map, F4 again takes him off it.
-  sh::MoveCmd idle;
-  for (int f = 0; f < 20; f++) cl::listen_frame(l, idle);
+  for (int f = 0; f < 20; f++) frame();
   CHECK(!l.server->clients[0].active);
   CHECK(cl::listen_lobby(l, "warmup"));
   CHECK(l.server->clients[0].active);
@@ -168,7 +205,7 @@ TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
   CHECK(l.server->clients[0].active);
   // Free roam: the bots run their commands with the player's; nobody leaves the warmup alone.
   const sh::Vec3f bot_at = l.server->sv.edicts[2].origin;
-  for (int f = 0; f < 600; f++) cl::listen_frame(l, idle);
+  for (int f = 0; f < 600; f++) frame();
   CHECK(l.room->lobby.phase == sv::LobbyPhase::warmup);
   const sh::Vec3f bot_now = l.server->sv.edicts[2].origin;
   CHECK(bot_now.x != bot_at.x || bot_now.y != bot_at.y);
@@ -188,7 +225,7 @@ TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
   const double warm_time = l.server->sv.time;  // the old server's clock (its address may be reused)
   int ran = 0;
   while (!l.restarted && ran < 400) {
-    cl::listen_frame(l, idle);
+    frame();
     ran++;
   }
   CHECK(l.restarted);
@@ -198,27 +235,40 @@ TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
   CHECK(frags_of(l, 1) == 0);              // starting the match reset the warmup's frags
   CHECK(!cl::on_lobby_screen(l));          // and put the player on the map
   CHECK(cl::lobby_taken_keys(l).empty());  // the match's keys are the player's binds again
+  // The sebots come back on the new server as any client does (the map restarted under them),
+  // each on the map at full health.
+  const auto back = [&] {
+    for (int s = 1; s < 4; s++)
+      if (!l.server->clients[s].active) return false;
+    return true;
+  };
+  for (int f = 0; f < 400 && !back(); f++) frame();
   for (int s = 1; s <= 4; s++) CHECK(l.server->sv.edicts[static_cast<size_t>(s)].health == 100);
   for (int s = 0; s < 4; s++) CHECK(l.server->clients[s].active);
   CHECK(sv::info_value(l.server->clients[0].userinfo, "team") == "blue");
   CHECK(l.server->cvars.find("fraglimit")->number == 20);
   CHECK(cl::listen_lobby(l, "ready"));  // refused in the match, but a lobby word
-  cl::listen_frame(l, idle);            // the server's answer goes out with its next frame
+  frame();                              // the server's answer goes out with its next frame
   bool refused = false;
   for (const std::string& p : l.prints)
     refused = refused || p.find("the match is on") != std::string::npos;
   CHECK(refused);
-  // The next map: warmup again, the player unready, the bots still seated.
-  std::unique_ptr<cl::LoadedMap> again = cl::load_named_map(none, "arena", error);
+  // The next map: warmup again, the player unready, the sebots still seated.
+  std::unique_ptr<cl::LoadedMap> again = halls();
   CHECK_MSG(cl::listen_change(l, std::move(again), error), error);
   CHECK(l.room->lobby.phase == sv::LobbyPhase::warmup);
   CHECK(!l.room->lobby.seats[0].ready);
   CHECK(cl::on_lobby_screen(l));  // back on the lobby's screen
   CHECK(!l.server->clients[0].active);
+  for (int f = 0; f < 400 && !back(); f++) frame();
   CHECK(l.server->clients[3].active);
-  CHECK(cl::listen_lobby(l, "removebot"));
-  CHECK(!l.server->clients[3].active);
+  // One sebot quits: its seat goes.
+  std::string stopped;
+  se::bot_team_stop(*bots.sides[2], stopped);
+  for (int f = 0; f < 40; f++) frame();
   CHECK(sv::lobby_seated(l.room->lobby) == 3);
+  se::beside_stop(bots);
+  cl::listen_stop(l);
 }
 
 // A deathmatch with sv_lobby 0 and no seated bots has no room at its start: its first `addbot`
