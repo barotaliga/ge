@@ -20,6 +20,9 @@
 // of our campaign program standing in them: the numbers alone (no models in the fixture), so the
 // smoke run checks the death and the gibbing everywhere.
 //
+// `--as=<model>@<frame>` (with v_ragdoll 1) draws the victim, once dead, as another model from
+// that frame on: `--as=progs/player.mdl@50` films a player's body going limp on a monster's kill.
+//
 // ge:summary Lab: monsters shot dead and gibbed on a real map: death frames, gibs, trails, blood
 // ge:keywords lab se-deaths death death-frames corpse gib gibs gibbed head blood blood-trail
 // ge:keywords quad super-shotgun monsters campaign throw-gib meat-spray
@@ -195,6 +198,11 @@ struct Setup {
   // from there (over water: the splash a limp body makes); `held` false, where it stands.
   sh::Vec3f victim_at{};
   bool held = false;
+  // `--as=<model>@<frame>`: the victim, once dead, drawn as that model from that frame on (its
+  // first death frame), ten frames a second: a player model's death on a monster's kill. Empty:
+  // as itself.
+  std::string as_model;
+  int as_frame = 0;
   double seconds = 2.5;
   ge::gpu::Device* device = nullptr;  // null: no pictures
   std::vector<uint8_t> palette;       // the pack's (gfx/palette.lmp)
@@ -295,6 +303,8 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   if (drawn) shooters_edge::labs::wait_for_rigs(cl::world_models(*drawn));  // the bodies' bones
   const sh::Vec3f body = at;
   double next_draw = t;
+  int as_index = -1;  // the `--as` model's index; -1: not dead yet (or no `--as`)
+  double as_since = 0;
   const int steps = static_cast<int>(s.seconds / tic);
   for (int i = 0; i < steps; i++) {
     me.origin = stand;
@@ -303,6 +313,23 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
     cmd.buttons = i == 0 ? sh::kButtonAttack : 0;
     cl::listen_frame(l, cmd);
     t += tic;
+    if (!s.as_model.empty() && as_index < 0 && cl::field_named(l, victim, "health") <= 0) {
+      const auto& names = l.server->models;
+      const auto it = std::find(names.begin(), names.end(), s.as_model);
+      if (it != names.end()) {
+        as_index = int(it - names.begin());
+        as_since = t;
+        cl::set_field_named(l, victim, "nextthink", 0);  // its own death frames stop
+      }
+    }
+    if (as_index >= 0) {
+      sh::Edict& v = l.server->sv.edicts[size_t(victim)];
+      v.modelindex = as_index;
+      cl::set_field_named(l, victim, "modelindex", float(as_index));
+      const int step = std::min(10, int((t - as_since) * 10));
+      cl::set_field_named(l, victim, "frame", float(s.as_frame + step));
+      cl::set_field_named(l, victim, "nextthink", 0);
+    }
     cl::frame_view(l, shown, 1, t, tic);
     cl::step_fx(l, shown, fx_state, t, tic, fx);
     Row r;
@@ -514,6 +541,11 @@ void run(gl::Lab& lab) {
   s.held = std::sscanf(lab.arg("victim-at").c_str(), "%f,%f,%f", &s.victim_at.x, &s.victim_at.y,
                        &s.victim_at.z) == 3;
   s.seconds = lab.arg_num("seconds");
+  if (const std::string as = lab.arg("as"); !as.empty()) {
+    const size_t at = as.find('@');
+    s.as_model = as.substr(0, at);
+    s.as_frame = at == std::string::npos ? 0 : std::atoi(as.c_str() + at + 1);
+  }
   if (const auto size = lab.arg_nums("size"); size.size() == 2 && size[0] >= 64 && size[1] >= 64) {
     s.w = static_cast<uint32_t>(size[0]);
     s.h = static_cast<uint32_t>(size[1]);
@@ -572,6 +604,9 @@ const gl::LabSpec kSpec{
         {"blows", "1",
          "with v_ragdoll: each death shot again from this many sides in all, the limp skin's "
          "worst stretch and sink reported as mean and most (one body's numbers swing by blow)"},
+        {"as", "",
+         "<model>@<frame>: the victim, once dead, drawn as that model from that frame on (a player "
+         "model's death)"},
         {"size", "480,300", "with --game: the film's width and height in pixels"},
         {"cvars", "", "with --game: picture cvars (vid_classic ...)"},
     },

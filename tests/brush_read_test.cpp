@@ -9,7 +9,7 @@
 // (`--tag=before`, `--compare=before`) and say in the PR why the bits moved.
 //
 // ge:summary Test: fixture maps of every BSP family read back, hold golden, face in, refuse damage
-// ge:keywords test brush bsp v29 bsp2 v38 v46 fixture read write golden leaf cluster pvs refuse
+// ge:keywords test brush bsp v29 bsp2 v38 v46 v47 fixture read write golden leaf cluster pvs refuse
 // ge:keywords sky liquid-kind texture-mark next-frame
 // ge:skill brush testing
 #include <algorithm>
@@ -121,6 +121,23 @@ TEST(a_46_map_keeps_the_flares_its_compiler_left_at_its_lights) {
     CHECK(m.flares[1].normal[0] == 0 && m.flares[1].normal[2] == 0);
   }
   CHECK(read(br::Family::v46).flares.empty());  // the plain fixture has none
+}
+
+TEST(a_47_map_reads_as_the_46_family_keeping_its_version) {
+  std::vector<uint8_t> bytes = written(br::Family::v46);
+  bytes[4] = 47;  // the header's version word, low byte first
+  br::Map m;
+  std::string error;
+  CHECK(br::read_bsp(bytes, &m, &error));
+  CHECK(m.family == br::Family::v46);
+  CHECK(m.version == 47);
+  bool known = false;
+  CHECK(br::family_of(bytes, &known) == br::Family::v46 && known);
+  const br::Map m46 = read(br::Family::v46);
+  CHECK(m46.version == 46);
+  CHECK(m.triangles() == m46.triangles());
+  CHECK(m.patches == m46.patches);
+  CHECK(m.brushes.size() == m46.brushes.size());
 }
 
 TEST(a_room_s_centre_is_its_leaf_and_outside_is_solid) {
@@ -356,7 +373,7 @@ TEST(the_fixtures_hold_golden) {
 TEST(damage_is_refused_with_a_reason) {
   CHECK(refused({1, 2, 3}, "under 8 bytes"));
   CHECK(refused({'X', 'Y', 'Z', 'W', 0, 0, 0, 0}, "unknown first word"));
-  CHECK(refused({'I', 'B', 'S', 'P', 47, 0, 0, 0}, "version 47"));
+  CHECK(refused({'I', 'B', 'S', 'P', 48, 0, 0, 0}, "version 48"));
   CHECK(refused({'2', 'P', 'S', 'B', 0, 0, 0, 0}, "2PSB"));
   for (br::Family f : kFamilies) {
     std::vector<uint8_t> b = written(f);

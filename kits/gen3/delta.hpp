@@ -11,6 +11,13 @@
 // zero (nothing follows), 1 for any other. Fields are compared and copied as 32-bit patterns, so
 // a float that changes the sign of its zero counts as changed.
 //
+// A CHANGE VECTOR (a record whose delta names its changed fields up front, with no count): one
+// bit for the form, then either the vector itself (1: a bit a field of the table, the lowest
+// field the lowest bit, sent as whole bytes and then the leftover fields' bits) or the index of a
+// row in a table of common vectors the game hands in (0, then the index in `index_bits`); then
+// the changed fields' values in table order, each as above. A writer names a common row only
+// when it marks exactly the fields that changed.
+//
 // A LIST of 16 entries (a player's stats and the like): one bit for "changed", then a 16-bit mask
 // of the entries that changed and those entries.
 //
@@ -21,7 +28,8 @@
 // ge:summary The third generation's delta codec: records as changed fields by a game's table
 // ge:keywords delta field-table netfield changed-fields small-float zero-bit covered_fields
 // ge:keywords write_fields read_fields write_list read_list keyed write_changed read_changed
-// ge:keywords write_time read_time same_bits record_words snapshot
+// ge:keywords write_time read_time same_bits record_words snapshot change-vector
+// ge:keywords write_vector_fields read_vector_fields common-vectors
 // ge:skill gen3 net
 // ge:test tests/gen3_delta_test.cpp
 #pragma once
@@ -67,6 +75,16 @@ struct Field {
 
 inline constexpr int kListEntries = 16;
 
+// A game's table of common change vectors: `rows` of `row_bytes` each (bit i of a row's bytes,
+// lowest first, names field i), indexed in `index_bits`; a writer looks only at the first
+// `writer_rows`.
+struct ChangeVectors {
+  std::span<const uint8_t> rows;
+  size_t row_bytes = 0;
+  int index_bits = 0;
+  size_t writer_rows = 0;
+};
+
 // How many of the table's leading fields a delta must cover: one past the last that differs.
 int covered_fields(std::span<const Field> fields, const int32_t* from, const int32_t* to);
 // The first `count` fields of `to` against `from`, each behind its changed bit.
@@ -76,6 +94,14 @@ void write_fields(BitWriter& w, std::span<const Field> fields, int count, const 
 // A field sent with the value it already had counts in the reader's `unchanged_sends`.
 void read_fields(BitReader& r, std::span<const Field> fields, int count, const int32_t* from,
                  int32_t* to, bool zero_bit);
+
+// Every field of `to` against `from` as a change vector and the changed values.
+void write_vector_fields(BitWriter& w, std::span<const Field> fields, const ChangeVectors& common,
+                         const int32_t* from, const int32_t* to, bool zero_bit);
+// The reverse: the vector (or the common row it names) read, then the values into `to`, every
+// other field copied from `from`. An index past the table marks the reader `damaged`.
+void read_vector_fields(BitReader& r, std::span<const Field> fields, const ChangeVectors& common,
+                        const int32_t* from, int32_t* to, bool zero_bit);
 
 // A list of kListEntries entries against the old one, each in `entry_bits` (16 or 32).
 void write_list(BitWriter& w, const int32_t* from, const int32_t* to, int entry_bits);
