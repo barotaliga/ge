@@ -183,6 +183,7 @@ constexpr const char* kConsoleKeys[] = {"`", "nonus"};
 // game's words, Quake II's `use <item>`). A player's own config, run after, binds them as it likes.
 constexpr const char* kMoveKeys[] = {"w", "a", "s", "d", "space", "mouse1", "mouse2"};
 constexpr const char* kNumberKeys[] = {"1", "2", "3", "4", "5", "6", "7", "8"};
+constexpr const char* kScreenshotKey = "f12";
 
 KeptKeys keep_move_keys(const con::Console& c) {
   KeptKeys k;
@@ -301,6 +302,10 @@ void run_defaults(con::Console& c, const fs::path& root, const std::string& game
     if (!order.defaults_in_packs) run_mod_default_additions(c, root, game, content, order, out);
   }
   restore_console_keys(c, kept);
+  // F12 takes a screenshot in every game: kept over a default.cfg's `unbindall` unless that file
+  // binds the key to something of its own.
+  if (c.binds().get(con::BindMode::game, kScreenshotKey).empty())
+    c.binds().set(con::BindMode::game, kScreenshotKey, "screenshot");
 }
 
 // Whether default.cfg runs (`fs_default`): the command line's `+set fs_default` first, as it runs
