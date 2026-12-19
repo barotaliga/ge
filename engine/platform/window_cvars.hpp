@@ -21,7 +21,7 @@
 // ge:keywords s_effectsvolume s_ambientvolume effects-volume ambience-volume fader heard
 // ge:keywords vid_minimize vid_flip_on_switch minimise-on-focus-loss alt-tab vid_hdr hdr edr
 // ge:keywords m_grab grab-mouse s_hrtf hrtf binaural headphones s_swapstereo swap-stereo
-// ge:keywords s_acoustics room-acoustics add_window_mouse_sound grab_allowed hrtf_on
+// ge:keywords s_acoustics room-acoustics add_window_mouse_sound grab_allowed two_ears_on
 // ge:skill platform console
 // ge:test tests/platform_window_cvars_test.cpp
 #pragma once
@@ -101,7 +101,7 @@ void add_window_mouse_sound(console::Console& con, WindowCvars& w);
 // screen takes it.
 bool grab_allowed(const WindowCvars& w, bool covers_screen);
 // Whether the two-ear mix is on, by s_hrtf (1 asks the device, which says nothing here: off).
-bool hrtf_on(const WindowCvars& w);
+bool two_ears_on(const WindowCvars& w);
 // Whether the game is heard now: not while `s_enable` is 0 or `s_autofocus` silences a window
 // that is minimised (1 or 2) or has not the focus (2). The music too (audio/faders.hpp's `heard`).
 bool heard(const WindowCvars& w, bool focused, bool minimised);

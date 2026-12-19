@@ -9,13 +9,13 @@
 // A change to any of them while the log is open closes it ("Closing console log.") and opens it
 // again ("Logging console to <path>"); a file that cannot be opened says so and the log stays off.
 // main.cpp checks the settings each frame and its terminal's sink writes the lines. A program with
-// a window keeps the same log of its console with the same four settings (`add_console_log_cvars`,
-// kept in the player's config), checked as each line is printed.
+// a window keeps the same log of its console with the same four settings
+// (`add_window_log_settings`, kept in the player's config), checked as each line is printed.
 //
 // ge:summary The dedicated server's console log: every terminal line into logs/<name>.log
 // ge:keywords console-log logfile logfile_name logfile_prefix logfile_flush con_logfile
 // ge:keywords con_logfile_name log-file buffering
-// ge:keywords add_console_log_cvars console_log_print client-log window-log
+// ge:keywords add_window_log_settings console_log_print client-log window-log
 // ge:skill net console
 // ge:test tests/server_console_log_test.cpp
 #pragma once
@@ -64,7 +64,7 @@ struct ConsoleLogSettings {
 };
 // The four settings over `s` for a program with a window (`s` must outlive `con`); a dedicated
 // server binds its own (server_cvars.cpp).
-void add_console_log_cvars(console::Console& con, ConsoleLogSettings& s);
+void add_window_log_settings(console::Console& con, ConsoleLogSettings& s);
 // One printed line of a window's console: the log brought to `s` (opening or closing it, each line
 // that says so added to `said`), then the line written with the prefix when it is open.
 void console_log_print(ConsoleLog& log, const ConsoleLogSettings& s, std::string_view folder,

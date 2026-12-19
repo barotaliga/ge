@@ -71,7 +71,7 @@ TEST(a_windows_console_log_keeps_each_printed_line_with_its_prefix) {
   ge::test::clear_dir(root);
   ge::console::Console con;
   gs::ConsoleLogSettings s;
-  gs::add_console_log_cvars(con, s);
+  gs::add_window_log_settings(con, s);
   std::tm now{};
   now.tm_hour = 7;
   now.tm_min = 3;

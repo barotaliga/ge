@@ -440,6 +440,6 @@ void add_window_mouse_sound(console::Console& con, WindowCvars& w) {
 
 bool grab_allowed(const WindowCvars& w, bool covers_screen) { return w.grab != 0 || covers_screen; }
 
-bool hrtf_on(const WindowCvars& w) { return w.hrtf == 2; }
+bool two_ears_on(const WindowCvars& w) { return w.hrtf == 2; }
 
 }  // namespace ge::platform

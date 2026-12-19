@@ -59,7 +59,7 @@ void console_log_line(ConsoleLog& log, std::string_view prefix, std::string_view
   if (log.flush == 1) std::fflush(log.file);
 }
 
-void add_console_log_cvars(console::Console& con, ConsoleLogSettings& s) {
+void add_window_log_settings(console::Console& con, ConsoleLogSettings& s) {
   console::Cvars& v = con.cvars();
   v.bind({.name = "con_logfile",
           .fallback = "0",
