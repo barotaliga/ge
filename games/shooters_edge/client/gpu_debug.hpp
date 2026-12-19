@@ -3,8 +3,9 @@
 //
 // - THE NOTES (`gpu_debug_notes`), after the engine's (the time, the build, the frame) and before
 //   its "# gpu": # where: the game and the map, the player's place, view angles and speed in map
-//   units (or the view watched in a recording), the eye in metres, and the line that draws the same
-//   picture again (`r_viewfrom`, view_from.hpp); # look: vid_classic and the window's size.
+//   units (or the view watched in a recording), the eye in metres, and getpos' lines
+//   (view_from.hpp): `setpos` to stand there again, the picture lab's `--views` and the
+//   `r_viewfrom` that draws the same picture again; # look: vid_classic and the window's size.
 // - `gfx_info_lines`: what `gfxinfo` prints (the card, the mode, the picture's settings).
 // - `draw_console_shown`: the console drawn unless gpudebug is taking the frame.
 //

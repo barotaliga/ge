@@ -505,14 +505,19 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
                                      : 0;
   // y: the map's own light is coloured in its lightmaps (a 46 map's are), so the rebake lends it
   // only its direction, never its colour (bsp.wgsl's `rebaked`).
+  // w: the sky in real time over the rebaked light (Options::sky_sun), its share. At night the
+  // moon keys, its light lifted as the sky seen through the faces is (Options::sky_seen), or a
+  // moonlit opening would show nothing against the torch-lit halls.
+  const bool sky_sun = o.mode == Mode::v2 && o.lighting == Lighting::rebaked && o.sky_sun > 0;
+  const double night_lift = view.night.moon_key ? std::max(o.sky_seen, 1.0) : 1.0;
   set4(d.staged.bounce_info, bounced, s.map.family == ge::brush::Family::v46 ? 1 : 0,
-       s.rebake_gain ? 1 : 0, 0);
+       s.rebake_gain ? 1 : 0, sky_sun ? o.sky_sun * o.sky_light * night_lift : 0);
   // The orthographic maps this frame reads (the sun's and the zenith's lit in real time, the sun's
   // for its fog), drawn only when their camera moved.
   {
     const bool v2_lights = o.mode == Mode::v2 && o.lighting == Lighting::lights;
     const bool fog_sun = o.mode == Mode::v2 && o.fog_sun;
-    const bool need[kOrthos] = {v2_lights || fog_sun, v2_lights};
+    const bool need[kOrthos] = {v2_lights || fog_sun || sky_sun, v2_lights || sky_sun};
     for (uint32_t k = 0; k < kOrthos; ++k) {
       const bool same = d.ortho_held[k] && same_job(d.ortho_drawn[k], d.staged.ortho[k]);
       d.ortho_fresh[k] = need[k] && !same;

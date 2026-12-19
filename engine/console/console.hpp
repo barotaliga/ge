@@ -587,9 +587,10 @@ class Console {
   bool known_name(const std::string& name) const;
   void queue_front(std::string_view text, Source source, const Origin& where, int depth,
                    const std::string& via, bool keep_lines);
-  // A config saved before cfg_save wrote settings by their names (its first line
-  // `kOldSavedHeader`, cfg.hpp) with its `seta` lines of names no game has left out, and one line
-  // saying which; any other text as it is.
+  // A config cfg_save wrote (its first line `kSavedHeader` or the older `kOldSavedHeader`,
+  // cfg.hpp) with the lines of settings no game has any more left out (one taken away or renamed:
+  // a line by its name, a game's own `seta <game>:<name>`, and the older file's `seta`), and one
+  // line in the scrollback saying which; any other text as it is.
   std::string without_gone_settings(std::string_view text, const Origin& where);
   void register_builtins();
   friend void register_script(Console&);

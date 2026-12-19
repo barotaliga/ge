@@ -465,6 +465,9 @@ struct Listen {
   // campaign.hpp's `campaign_set_coop`): the last companion's leaving turns it back, and saving
   // waits until then.
   bool companion_coop = false;
+  // A companion came in through the door (a sebot child, `listen_coop_port`) while the game was
+  // cooperative for company: the last one leaving turns it back too.
+  bool door_company = false;
   // A coop campaign's door open to others (`ListenOptions::door`; null: nobody joins) and the
   // network's time it runs on, s.
   void* door = nullptr;
@@ -495,6 +498,11 @@ bool listen_net_restart(Listen& l, int& port, std::string& said);
 // one others join on, else a loopback port opened on the match's socket for them (from 27500, a
 // taken one passed over). 0, with why in `said`, when no deathmatch is hosted or none opened.
 int listen_bot_port(Listen& l, std::string& said);
+// The port the window's companions (`sebot --coop=escort` children) join its campaign on: the
+// game turned cooperative while they play (`companion_coop`), its coop door opened on the port
+// others join on, else on a loopback port (from 27500). 0, with why in `said`, when no campaign
+// runs or it takes no companion.
+int listen_coop_port(Listen& l, std::string& said);
 
 // Each frame in the window: the home router asked to forward the port others join on while a match
 // or a coop campaign is open to them and `sv_open_port` is 1 (none: the forward taken down), what
