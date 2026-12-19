@@ -131,6 +131,11 @@ the monsters that come for him, presses the buttons he needs, leaves the exit to
 player is its friend. A map change sets it up afresh and it finds him again. It says no `ready`:
 a campaign has no lobby.
 
+In the window, `addbot` during Quake's single-player campaign starts such a companion: the game
+turns cooperative, its coop door opens on a free port on this computer, and a `sebot --coop=escort`
+child joins there. When the last companion leaves (`removebot`), the game is single player again;
+it cannot be saved while one is with you.
+
 ## Settings: `bot.cfg`
 
 `sebot` reads `bot.cfg` (`--config=<file>`, else `bot.cfg` in the working folder, else in
