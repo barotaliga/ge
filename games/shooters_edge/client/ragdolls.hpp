@@ -225,7 +225,8 @@ struct Ragdoll {
   // death camera rides it: client/death_view.hpp).
   int torn_from = 0;
   bool head_piece = false;
-  // A torn piece's own points (its bones' ends, fins and skin balls), a bit each; none: every point.
+  // A torn piece's own points (its bones' ends, fins and skin balls), a bit each; none: every
+  // point.
   std::bitset<ge::ragdoll::kMaxPoints> own_points;
   int entity = 0, modelindex = 0;
   uint32_t model = 0, slot = 0;
