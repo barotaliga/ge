@@ -216,22 +216,22 @@ TEST(a_bots_move_is_foreseen_until_it_enters_the_area_asked) {
   ask.stop = sv::q3se::kEnterArea;
   ask.stop_area = 2;
   sv::Q3AasMove move;
-  CHECK(ge::gen3::aas_predict(a, nullptr, world, sv::q3_aas_physics_from(sv::q3_bot_settings()),
-                              ask, move));
+  CHECK(ge::gen3::aas_predict(a, nullptr, world,
+                              ge::gen3::aas_physics_from(ge::gen3::bot_settings()), ask, move));
   CHECK_MSG(move.stopped_by == sv::q3se::kEnterArea && move.end_area == 2,
             std::to_string(move.stopped_by) + " " + std::to_string(move.frames));
   CHECK(move.end.x == 0.0f && move.frames > 0);
   // Asked nothing to stop on, it runs every frame.
   ask.stop = 0;
-  CHECK(ge::gen3::aas_predict(a, nullptr, world, sv::q3_aas_physics_from(sv::q3_bot_settings()),
-                              ask, move));
+  CHECK(ge::gen3::aas_predict(a, nullptr, world,
+                              ge::gen3::aas_physics_from(ge::gen3::bot_settings()), ask, move));
   CHECK(move.stopped_by == 0 && move.frames == 10 && move.end.x > 0);
   // The run a jump needs: up at 270, 100 units on at the same height.
   float speed = 0;
-  CHECK(ge::gen3::aas_jump_run_speed(sv::q3_aas_physics_from(sv::q3_bot_settings()), 270, {0, 0, 0},
-                                     {100, 0, 0}, speed));
+  CHECK(ge::gen3::aas_jump_run_speed(ge::gen3::aas_physics_from(ge::gen3::bot_settings()), 270,
+                                     {0, 0, 0}, {100, 0, 0}, speed));
   CHECK_MSG(speed > 148.1f && speed < 148.2f, std::to_string(speed));
-  CHECK(!ge::gen3::aas_jump_run_speed(sv::q3_aas_physics_from(sv::q3_bot_settings()), 270,
+  CHECK(!ge::gen3::aas_jump_run_speed(ge::gen3::aas_physics_from(ge::gen3::bot_settings()), 270,
                                       {0, 0, 0}, {0, 0, 100}, speed));
   CHECK(!ge::gen3::aas_against_ladder(a, {-40, 0, 16}));
 }
@@ -254,7 +254,7 @@ TEST(a_bots_hands_jump_once_until_they_are_let_go) {
 
 TEST(a_bot_on_the_floor_walks_across_to_a_goal_in_the_other_room) {
   const sv::Q3Aas a = two_rooms();
-  sv::Q3BotLib lib = sv::q3_bot_lib(a, sv::q3_bot_settings());
+  sv::Q3BotLib lib = sv::q3_bot_lib(a, ge::gen3::bot_settings());
   sv::Q3BotMoveState ms;
   sv::Q3BotMoveInit init;
   init.origin = {-64, 0, 24};
@@ -283,7 +283,7 @@ TEST(a_bot_rides_the_grappling_hooks_way_only_when_allowed) {
   a.ways[1].kind = static_cast<int32_t>(sv::Q3Travel::grapple);
   a.ways[1].start = {-100, 0, 24};
   a.ways[1].end = {-8, 0, 24};
-  sv::Q3BotLib lib = sv::q3_bot_lib(a, sv::q3_bot_settings());
+  sv::Q3BotLib lib = sv::q3_bot_lib(a, ge::gen3::bot_settings());
   CHECK(lib.grapple_weapon == 10 && lib.missile_kind == 3);
   sv::Q3BotMoveState ms;
   sv::Q3BotGoal goal;
@@ -329,18 +329,18 @@ TEST(a_bot_rides_the_grappling_hooks_way_only_when_allowed) {
 }
 
 TEST(the_bot_librarys_settings_start_as_shipped_and_take_any_name) {
-  sv::Q3BotSettings s = sv::q3_bot_settings();
-  CHECK(sv::q3_bot_setting_number(s, "phys_jumpvel") == 270.0f);
-  CHECK(sv::q3_bot_setting(s, "weaponconfig") == "weapons.c");
-  CHECK(!sv::q3_bot_setting_changed(s, "maxclients"));
-  sv::q3_bot_setting_set(s, "maxclients", "8");
-  sv::q3_bot_setting_set(s, "bot_reloadcharacters", "1");
-  CHECK(sv::q3_bot_setting_changed(s, "bot_reloadcharacters"));
-  CHECK(!sv::q3_bot_setting_changed(s, "bot_reloadcharacters"));
-  CHECK(sv::q3_bot_setting_number(s, "maxclients") == 8.0f);
-  CHECK(sv::q3_bot_setting(s, "never_set").empty() &&
-        sv::q3_bot_setting_number(s, "never_set") == 0.0f);
-  const sv::Q3AasPhysics p = sv::q3_aas_physics_from(s);
+  sv::Q3BotSettings s = ge::gen3::bot_settings();
+  CHECK(ge::gen3::bot_setting_number(s, "phys_jumpvel") == 270.0f);
+  CHECK(ge::gen3::bot_setting(s, "weaponconfig") == "weapons.c");
+  CHECK(!ge::gen3::bot_setting_changed(s, "maxclients"));
+  ge::gen3::bot_setting_set(s, "maxclients", "8");
+  ge::gen3::bot_setting_set(s, "bot_reloadcharacters", "1");
+  CHECK(ge::gen3::bot_setting_changed(s, "bot_reloadcharacters"));
+  CHECK(!ge::gen3::bot_setting_changed(s, "bot_reloadcharacters"));
+  CHECK(ge::gen3::bot_setting_number(s, "maxclients") == 8.0f);
+  CHECK(ge::gen3::bot_setting(s, "never_set").empty() &&
+        ge::gen3::bot_setting_number(s, "never_set") == 0.0f);
+  const sv::Q3AasPhysics p = ge::gen3::aas_physics_from(s);
   CHECK(p.max_steepness == 0.7f && p.max_step == 19.0f && p.friction == 6.0f);
 }
 
@@ -363,7 +363,7 @@ TEST(the_bots_world_keeps_the_entities_handed_over_and_the_maps_movers) {
   sv::q3_bot_model_box(models, 1, {0, 90, 0}, lo, hi);
   CHECK(lo.x == -hi.x && hi.x > 32.0f && hi.y == hi.x);
 
-  sv::Q3BotLib lib = sv::q3_bot_lib(a, sv::q3_bot_settings(), models);
+  sv::Q3BotLib lib = sv::q3_bot_lib(a, ge::gen3::bot_settings(), models);
   CHECK(lib.entities.entities.size() == size_t{1024});
   sv::q3_bot_start_frame(lib, 1.0f);
   sv::Q3BotEntityState plat;
@@ -458,7 +458,7 @@ TEST(a_bot_chooses_the_item_it_wants_most_for_the_way_and_avoids_what_it_took) {
   CHECK_MSG(items.notes.back().find("colour") != std::string::npos, items.notes.back());
 
   const sv::Q3Aas a = two_rooms();
-  sv::Q3BotLib lib = sv::q3_bot_lib(a, sv::q3_bot_settings());
+  sv::Q3BotLib lib = sv::q3_bot_lib(a, ge::gen3::bot_settings());
   lib.world = floor_world();
   const std::vector<ge::brush::Entity> map{
       map_entity({{"classname", "worldspawn"}}),

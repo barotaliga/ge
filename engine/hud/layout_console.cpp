@@ -1,11 +1,10 @@
 // The HUD's console: `hud_element` and the player's places, `hud_reset`, the HUD layout files
-// (`hud_save`, `hud_load`), the whole HUD's cvars, the player's layout as a save part of the
-// config, and the older per-element cvars while a game still binds them (layout.hpp § THE
-// PLAYER'S PLACES).
+// (`hud_save`, `hud_load`), the whole HUD's cvars and the player's layout as a save part of the
+// config (layout.hpp § THE PLAYER'S PLACES).
 //
 // ge:summary The HUD's console: hud_element, hud_reset, hud_save, hud_load, the layout save part
 // ge:keywords hud_element hud_reset hud_save hud_load hud-layout-file save-part add_hud_console
-// ge:keywords add_hud_cvars player-layout kept-lines one-config series hud_scale hud_alpha
+// ge:keywords player-layout kept-lines one-config series hud_scale hud_alpha
 // ge:skill ui console
 // ge:test tests/hud_layout_test.cpp
 #include <map>
@@ -24,24 +23,16 @@ namespace ge::hud {
 
 namespace {
 
-// What each anchor name means, for an element's anchor and attach.
-constexpr const char* kAnchorValues =
-    "top_left: the top left corner; top: the top edge's middle; top_right: the top right corner; "
-    "left: the left edge's middle; center: the middle; right: the right edge's middle; "
-    "bottom_left: the bottom left corner; bottom: the bottom edge's middle; bottom_right: the "
-    "bottom right corner";
-
 // The folder HUD layout files live in, under the config folder.
 constexpr std::string_view kLayoutDir = "huds";
 constexpr std::string_view kLayoutHeader =
     "// written by hud_save: a HUD layout (hud_load reads it back; exec runs it the same)";
 
-// Every HUD registered on one console (Console::named_block "hud"): the layouts, each with whether
-// it binds the older per-element cvars, and the player's lines for elements none of them has.
+// Every HUD registered on one console (Console::named_block "hud"): the layouts, and the player's
+// lines for elements none of them has.
 struct Book {
   struct Held {
     Layout* layout = nullptr;
-    bool cvars = false;
   };
   std::vector<Held> layouts;
   std::map<std::string, std::map<std::string, std::string>> kept;  // id -> property -> value
@@ -78,25 +69,19 @@ std::string element_line(std::string_view id, std::string_view prop, std::string
 unsigned bit(Prop p) { return 1u << static_cast<unsigned>(p); }
 
 // `p` of the found element set as the player's: "" or what is wrong.
-std::string player_set(console::Console& c, const Found& f, Prop p, std::string_view value,
-                       console::Source source) {
+std::string player_set(const Found& f, Prop p, std::string_view value) {
   Layout& l = *f.held->layout;
   if (std::string bad = l.set_place(f.i, p, value); !bad.empty()) return bad;
   Element& e = l[static_cast<size_t>(f.i)];
   e.player = static_cast<uint8_t>(e.player | bit(p));
-  // The older form: its cvar keeps the value, archived as `seta` would, so cfg_save writes it.
-  if (f.held->cvars)
-    c.cvars().set("hud_" + e.id + "_" + std::string(prop_name(p)), l.place_text(f.i, p), source,
-                  true, console::kArchive);
   return {};
 }
 
-// The player's lines: each property they set of every layout that has no cvars for it, then the
-// lines kept for elements no layout has.
+// The player's lines: each property they set of every layout, then the lines kept for elements no
+// layout has.
 std::string player_lines(const Book& b) {
   std::string out;
   for (const Book::Held& h : b.layouts) {
-    if (h.cvars) continue;
     for (size_t i = 0; i < h.layout->size(); ++i) {
       const Element& e = (*h.layout)[i];
       for (int p = 0; p < kProps; ++p) {
@@ -177,7 +162,7 @@ void element_cmd(console::Console& c, const console::Args& a, Book& b) {
     return;
   }
   for (const Found& f : found)
-    if (std::string bad = player_set(c, f, static_cast<Prop>(only), a[3], a.source); !bad.empty()) {
+    if (std::string bad = player_set(f, static_cast<Prop>(only), a[3]); !bad.empty()) {
       std::string what = "hud_element ";
       what.append(id).append(" ").append(a[2]).append(": ").append(bad);
       c.error(what, "type help hud_element");
@@ -205,11 +190,6 @@ void reset_cmd(console::Console& c, const console::Args& a, Book& b) {
         const Prop pr = static_cast<Prop>(q);
         if (only >= 0 && q != only) continue;
         h.layout->reset_place(static_cast<int>(i), pr);
-        if (!h.cvars) continue;
-        console::Cvar* v = c.cvars().find("hud_" + e.id + "_" + std::string(prop_name(pr)));
-        if (v == nullptr) continue;
-        v->flags &= ~uint32_t{console::kArchive};
-        c.cvars().reset(*v, console::Source::code);
       }
     }
   if (!one) {
@@ -238,10 +218,9 @@ std::string layout_path(console::Console& c, const console::Args& a, const char*
 
 // Registers the commands (once per console: later layouts join the same book) and binds the
 // whole HUD's cvars into `layout`.
-void register_layout(console::Console& con, Layout& layout, bool cvars) {
-  using console::CvarKind;
+void register_layout(console::Console& con, Layout& layout) {
   const std::shared_ptr<Book> book = book_of(con);
-  book->layouts.push_back({&layout, cvars});
+  book->layouts.push_back({&layout});
   // The lines kept for this layout's elements, applied now (the player's).
   for (auto k = book->kept.begin(); k != book->kept.end();) {
     if (layout.find(k->first) < 0) {
@@ -250,8 +229,7 @@ void register_layout(console::Console& con, Layout& layout, bool cvars) {
     }
     for (const auto& [prop, value] : k->second)
       if (const std::optional<Prop> p = prop_from(prop))
-        player_set(con, {&book->layouts.back(), layout.find(k->first)}, *p, value,
-                   console::Source::local);
+        player_set({&book->layouts.back(), layout.find(k->first)}, *p, value);
     k = book->kept.erase(k);
   }
   console::Cvars& cv = con.cvars();
@@ -337,110 +315,6 @@ void register_layout(console::Console& con, Layout& layout, bool cvars) {
 
 }  // namespace
 
-void add_hud_console(console::Console& con, Layout& layout) { register_layout(con, layout, false); }
-
-void add_hud_cvars(console::Console& con, Layout& layout) {
-  using console::CvarKind;
-  console::Cvars& cv = con.cvars();
-  const auto text = [](double v) { return core::num::to_string(v); };
-  for (size_t i = 0; i < layout.size(); ++i) {
-    Element& e = layout[i];
-    const std::string p = "hud_" + e.id + "_";
-    const std::string what = e.help.empty() ? e.id : e.help;
-    const std::string names[8] = {p + "show",  p + "anchor", p + "x",      p + "y",
-                                  p + "scale", p + "alpha",  p + "parent", p + "attach"};
-    const bool child = !e.parent.empty();
-    const std::string helps[8] = {
-        "Whether " + what + " is shown.",
-        "Where " + what + " hangs on the screen, or on its parent.",
-        child ? "How far " + what + " sits across from where it hangs, in its parent's units."
-              : "How far " + what +
-                    " sits across from where it hangs, a share of the safe "
-                    "area's width.",
-        child ? "How far " + what + " sits down from where it hangs, in its parent's units."
-              : "How far " + what +
-                    " sits down from where it hangs, a share of the safe "
-                    "area's height.",
-        "The size of " + what + ", times the HUD's.",
-        "How opaque " + what + " is.",
-        "The element " + what + " hangs from, one declared before it.",
-        "The point of " + what + "'s own box set on its parent's anchor point."};
-    const std::string across = child ? "-4096..4096: that many units, positive to the right"
-                                     : "-1..1: that share of the width, positive to the right";
-    const std::string down = child ? "-4096..4096: that many units, positive downwards"
-                                   : "-1..1: that share of the height, positive downwards";
-    const std::string values[8] = {"0: hidden; 1: shown",
-                                   kAnchorValues,
-                                   across,
-                                   down,
-                                   "0.25..4: that many times the HUD's size",
-                                   "0: unseen; 0..1: that opacity; 1: solid",
-                                   "\"\": none, it hangs on the screen; TEXT: that element's id",
-                                   kAnchorValues};
-    const std::string fallbacks[8] = {e.spec.show ? "1" : "0",
-                                      std::string(anchor_name(e.spec.anchor)),
-                                      text(e.spec.x),
-                                      text(e.spec.y),
-                                      text(e.spec.scale),
-                                      text(e.spec.alpha),
-                                      e.parent,
-                                      std::string(anchor_name(e.spec.attach))};
-    // A child's offsets are in its parent's units (picture px), a top-level one's shares.
-    const double reach = child ? 4096 : 1;
-    cv.bind({.name = names[0],
-             .fallback = fallbacks[0],
-             .help = helps[0],
-             .kind = CvarKind::boolean,
-             .values = values[0]},
-            &e.place.show);
-    cv.bind({.name = names[1],
-             .fallback = fallbacks[1],
-             .help = helps[1],
-             .kind = CvarKind::text,
-             .values = values[1]},
-            &e.place.anchor);
-    cv.bind({.name = names[2],
-             .fallback = fallbacks[2],
-             .help = helps[2],
-             .min = -reach,
-             .max = reach,
-             .values = values[2]},
-            &e.place.x);
-    cv.bind({.name = names[3],
-             .fallback = fallbacks[3],
-             .help = helps[3],
-             .min = -reach,
-             .max = reach,
-             .values = values[3]},
-            &e.place.y);
-    cv.bind({.name = names[4],
-             .fallback = fallbacks[4],
-             .help = helps[4],
-             .min = 0.25,
-             .max = 4,
-             .values = values[4]},
-            &e.place.scale);
-    cv.bind({.name = names[5],
-             .fallback = fallbacks[5],
-             .help = helps[5],
-             .min = 0,
-             .max = 1,
-             .values = values[5]},
-            &e.place.alpha);
-    cv.bind({.name = names[6],
-             .fallback = fallbacks[6],
-             .help = helps[6],
-             .kind = CvarKind::text,
-             .values = values[6]},
-            &e.place.parent);
-    cv.bind({.name = names[7],
-             .fallback = fallbacks[7],
-             .help = helps[7],
-             .kind = CvarKind::text,
-             .values = values[7]},
-            &e.place.attach);
-  }
-  register_layout(con, layout, true);
-}
+void add_hud_console(console::Console& con, Layout& layout) { register_layout(con, layout); }
 
 }  // namespace ge::hud

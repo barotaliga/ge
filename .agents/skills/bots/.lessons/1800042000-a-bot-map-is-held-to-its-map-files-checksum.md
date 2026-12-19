@@ -1,7 +1,7 @@
 ---
 title: A bot map is held to its map file's checksum; build and keep one where it does not fit
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_botmap.cpp
+scope: kits/gen3/botmap.cpp
 concepts: [bot-map, aas-build, botmap, map-checksum, md4, cache, map-start, m83c, se-q3-botmap]
 ---
 

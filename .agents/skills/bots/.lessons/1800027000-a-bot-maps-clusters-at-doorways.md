@@ -1,7 +1,7 @@
 ---
 title: A built bot map's clusters come from doorways and cut areas, kept only when they part two
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_botmap_clusters.cpp
+scope: kits/gen3/botmap_clusters.cpp
 concepts: [bot-map, aas-build, botmap, clusters, portals, doorways, union-find, m83c]
 ---
 

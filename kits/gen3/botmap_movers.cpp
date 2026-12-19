@@ -1,11 +1,11 @@
-// A built bot map's lifts, bobbing platforms and blast jumps (q3_botmap_movers.hpp says what is
+// A built bot map's lifts, bobbing platforms and blast jumps (botmap_movers.hpp says what is
 // made and why).
 //
 // ge:summary A built bot map's lifts, bobbing platforms and blast jumps, from the map's entities
-// ge:keywords q3 bot-map aas-build botmap movers elevator func-plat func-bobbing rocket-jump
-// ge:skill bots shooter
+// ge:keywords bot-map aas-build botmap movers elevator func-plat func-bobbing rocket-jump
+// ge:skill gen3 bots
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
-#include "shooters_edge/q3/server/q3_botmap_movers.hpp"
+#include "gen3/botmap_movers.hpp"
 
 #include <algorithm>
 #include <array>
@@ -15,13 +15,12 @@
 #include <vector>
 
 #include "core/math.hpp"
-#include "shooters_edge/q3/server/q3_aas.hpp"
+#include "gen3/aas.hpp"
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 
 namespace {
 
-namespace gc = ge::classic;
 namespace br = ge::brush;
 
 constexpr int32_t kCostLiftStart = 50, kCostBob = 300, kCostBlast = 500, kForesightFrames = 30;
@@ -52,19 +51,19 @@ int32_t model_box(const br::Map& map, const br::Entity& e, sh::Vec3f& mins, sh::
   return static_cast<int32_t>(n);
 }
 
-bool joined(const Q3BotMoverAsk& ask, int32_t from, int32_t to) {
-  for (const Q3AasWay& w : ask.made[static_cast<size_t>(from)])
+bool joined(const BotMoverAsk& ask, int32_t from, int32_t to) {
+  for (const AasWay& w : ask.made[static_cast<size_t>(from)])
     if (w.area == to) return true;
   return false;
 }
 
-int32_t area_flags(const Q3Aas& aas, int32_t a) {
+int32_t area_flags(const Aas& aas, int32_t a) {
   return a > 0 ? aas.settings[static_cast<size_t>(a)].flags : 0;
 }
 
-void made(std::vector<Q3BotWayMade>& out, int32_t from, int32_t to, Q3Travel kind, sh::Vec3f start,
+void made(std::vector<BotWayMade>& out, int32_t from, int32_t to, Travel kind, sh::Vec3f start,
           sh::Vec3f end, int32_t face, int32_t edge, int32_t cost) {
-  Q3BotWayMade m;
+  BotWayMade m;
   m.from = from;
   m.way.area = to;
   m.way.face = face;
@@ -92,10 +91,10 @@ std::array<sh::Vec3f, 8> round_spots(sh::Vec3f lo, sh::Vec3f hi) {
 // The first area at `p` or up to 60 units above it, in steps of 4, that a body stands or swims
 // in and `fits` accepts; `p` is left where it was found. 0 when none.
 template <typename Fits>
-int32_t footing(const Q3Aas& aas, sh::Vec3f& p, Fits fits) {
+int32_t footing(const Aas& aas, sh::Vec3f& p, Fits fits) {
   for (int k = 0; k < 16; ++k, p.z += 4) {
-    const int32_t a = ge::gen3::aas_area_at(aas, p);
-    if (a > 0 && (area_flags(aas, a) & (kQ3AasGrounded | kQ3AasLiquid)) && fits(a, p)) return a;
+    const int32_t a = aas_area_at(aas, p);
+    if (a > 0 && (area_flags(aas, a) & (kAasGrounded | kAasLiquid)) && fits(a, p)) return a;
   }
   return 0;
 }
@@ -141,24 +140,24 @@ struct Meeting {  // where an area's floor meets a platform's top
 
 // Every area whose floor edge meets the rectangle `top` close enough to board it (`onto`: from
 // the floor onto the top) or to leave it (from the top onto the floor).
-std::vector<Meeting> meetings(const Q3BotMoverAsk& ask, const std::array<sh::Vec3f, 4>& top,
+std::vector<Meeting> meetings(const BotMoverAsk& ask, const std::array<sh::Vec3f, 4>& top,
                               bool onto) {
-  const Q3Aas& aas = ask.aas;
+  const Aas& aas = ask.aas;
   std::vector<Meeting> out;
   for (size_t i = 1; i < aas.areas.size(); ++i) {
-    const Q3AasArea& area = aas.areas[i];
+    const AasArea& area = aas.areas[i];
     float best = 1e9f;
     sh::Vec3f on_floor, on_top;
     int32_t best_face = -1;
     for (int32_t k = 0; k < area.face_count; ++k) {
       const int32_t f =
           std::abs(aas.face_index[static_cast<size_t>(area.first_face) + static_cast<size_t>(k)]);
-      const Q3AasFace& face = aas.faces[static_cast<size_t>(f)];
-      if (!(face.flags & kQ3AasFaceGround)) continue;
+      const AasFace& face = aas.faces[static_cast<size_t>(f)];
+      if (!(face.flags & kAasFaceGround)) continue;
       for (int32_t e = 0; e < face.edge_count; ++e) {
         const int32_t signed_edge =
             aas.edge_index[static_cast<size_t>(face.first_edge) + static_cast<size_t>(e)];
-        const Q3AasEdge& edge = aas.edges[static_cast<size_t>(std::abs(signed_edge))];
+        const AasEdge& edge = aas.edges[static_cast<size_t>(std::abs(signed_edge))];
         const sh::Vec3f v0 = aas.corners[static_cast<size_t>(edge.v[0])];
         const sh::Vec3f v1 = aas.corners[static_cast<size_t>(edge.v[1])];
         for (size_t l = 0; l < top.size(); ++l) {
@@ -173,39 +172,24 @@ std::vector<Meeting> meetings(const Q3BotMoverAsk& ask, const std::array<sh::Vec
     const float across = sh::length(level(end - start));
     if (across > ask.far || end.z - kBoardUp > start.z || end.z < start.z - kBoardDown) continue;
     float speed = 0;
-    if (across > kBoardStep && !ge::gen3::aas_jump_run_speed(ask.ph, 0, start, end, speed))
-      continue;
+    if (across > kBoardStep && !aas_jump_run_speed(ask.ph, 0, start, end, speed)) continue;
     start.z += 1;
     end.z += 1;
     // Onto the floor's own face (over it) at the same height, or only downwards.
-    const Q3AasFace& face = aas.faces[static_cast<size_t>(best_face)];
-    const Q3AasPlane& plane = aas.planes[static_cast<size_t>(face.plane)];
+    const AasFace& face = aas.faces[static_cast<size_t>(best_face)];
+    const AasPlane& plane = aas.planes[static_cast<size_t>(face.plane)];
     sh::Vec3f test = onto ? end : start;
     if (std::abs(plane.normal.z) > 1e-6f)
       test.z = (plane.dist - plane.normal.x * test.x - plane.normal.y * test.y) / plane.normal.z;
-    if (!ge::gen3::aas_inside_face(aas, face, plane.normal, test, 0.1f) && end.z - 16 > start.z)
-      continue;
+    if (!aas_inside_face(aas, face, plane.normal, test, 0.1f) && end.z - 16 > start.z) continue;
     out.push_back({static_cast<int32_t>(i), start, end});
   }
   return out;
 }
 
-// The parts an item plays that make its place worth a blast jump: the heavy weapons, the big armour
-// and health, the powers.
-constexpr gc::ItemRole kWorthABlast[] = {
-    gc::ItemRole::rapid_heavy,   gc::ItemRole::lobber,       gc::ItemRole::launcher,
-    gc::ItemRole::beam,          gc::ItemRole::energy,       gc::ItemRole::blast,
-    gc::ItemRole::armour_medium, gc::ItemRole::armour_heavy, gc::ItemRole::health_mega,
-    gc::ItemRole::damage,        gc::ItemRole::invulnerable,
-};
-
-bool worth_a_blast(gc::ItemRole r) {
-  return std::find(std::begin(kWorthABlast), std::end(kWorthABlast), r) != std::end(kWorthABlast);
-}
-
 }  // namespace
 
-sh::Vec3f q3_botmap_point(const std::string& text) {
+sh::Vec3f botmap_point(const std::string& text) {
   sh::Vec3f v{};
   const char* at = text.c_str();
   float* parts[3] = {&v.x, &v.y, &v.z};
@@ -218,14 +202,14 @@ sh::Vec3f q3_botmap_point(const std::string& text) {
   return v;
 }
 
-void q3_botmap_lifts(const Q3BotMoverAsk& ask, const br::Map& map, std::vector<Q3BotWayMade>& out) {
-  const Q3Aas& aas = ask.aas;
+void botmap_lifts(const BotMoverAsk& ask, const br::Map& map, std::vector<BotWayMade>& out) {
+  const Aas& aas = ask.aas;
   for (const br::Entity& e : map.entities) {
     if (e.get("classname") != "func_plat") continue;
     sh::Vec3f mins, maxs;
     const int32_t model = model_box(map, e, mins, maxs);
     if (model == 0) continue;
-    const sh::Vec3f origin = q3_botmap_point(e.get("origin"));
+    const sh::Vec3f origin = botmap_point(e.get("origin"));
     float lip = number_of(e, "lip"), height = number_of(e, "height"), speed = number_of(e, "speed");
     if (lip == 0) lip = 8;
     if (height == 0) height = maxs.z - mins.z - lip;
@@ -256,16 +240,16 @@ void q3_botmap_lifts(const Q3BotMoverAsk& ask, const br::Map& map, std::vector<Q
         for (const sh::Vec3f s : round_spots(ring_lo, ring_hi)) {
           sh::Vec3f off{origin.x + s.x, origin.y + s.y, head + 16};
           const int32_t to = footing(aas, off, [&](int32_t, sh::Vec3f p) {
-            const Q3AasHit line = ge::gen3::aas_trace(aas, deck, {p.x, p.y, p.z + 1},
-                                                      kQ3AasPresenceCrouch, nullptr, -1);
+            const AasHit line =
+                aas_trace(aas, deck, {p.x, p.y, p.z + 1}, kAasPresenceCrouch, nullptr, -1);
             return line.fraction >= 1;
           });
-          if (to == 0 || to == from || !(area_flags(aas, to) & kQ3AasGrounded)) continue;
+          if (to == 0 || to == from || !(area_flags(aas, to) & kAasGrounded)) continue;
           if (joined(ask, from, to)) continue;
           bool twice = false;
-          for (const Q3BotWayMade& m : out) twice = twice || (m.from == from && m.way.area == to);
+          for (const BotWayMade& m : out) twice = twice || (m.from == from && m.way.area == to);
           if (twice) continue;
-          made(out, from, to, Q3Travel::elevator, start, off, model, static_cast<int32_t>(height),
+          made(out, from, to, Travel::elevator, start, off, model, static_cast<int32_t>(height),
                cost);
           found = true;
         }
@@ -282,10 +266,10 @@ namespace {
 // that boards its top at one end and every area it leaves at the other are joined as a bobbing
 // platform's way (up and down: carried up only; level: both ways, unless `one_way`), named by
 // `flags` (whose low bits give the axis) and `model`.
-void carry(const Q3BotMoverAsk& ask, std::vector<Q3BotWayMade>& out, int32_t model, int32_t flags,
+void carry(const BotMoverAsk& ask, std::vector<BotWayMade>& out, int32_t model, int32_t flags,
            int axis, sh::Vec3f mins, sh::Vec3f maxs, std::array<sh::Vec3f, 2> ends,
            bool one_way = false) {
-  const Q3Aas& aas = ask.aas;
+  const Aas& aas = ask.aas;
   const sh::Vec3f mid = (mins + maxs) * 0.5f;
   std::array<std::array<sh::Vec3f, 4>, 2> tops;
   std::array<sh::Vec3f, 2> stand;
@@ -299,8 +283,7 @@ void carry(const Q3BotMoverAsk& ask, std::vector<Q3BotWayMade>& out, int32_t mod
                 {mins.x - mid.x + c.x, maxs.y - mid.y + c.y, z}}};
     stand[k] = {c.x, c.y, z};
   }
-  if (ge::gen3::aas_area_at(aas, stand[0]) == 0 || ge::gen3::aas_area_at(aas, stand[1]) == 0)
-    return;
+  if (aas_area_at(aas, stand[0]) == 0 || aas_area_at(aas, stand[1]) == 0) return;
   const int passes = axis == 2 || one_way ? 1 : 2;
   for (int pass = 0; pass < passes; ++pass) {
     const auto board = static_cast<size_t>(pass), leave = 1 - board;
@@ -321,17 +304,17 @@ void carry(const Q3BotMoverAsk& ask, std::vector<Q3BotWayMade>& out, int32_t mod
       for (sh::Vec3f back : {away, side}) {
         sh::normalize(back);
         const sh::Vec3f a = on.start + back, b = on.start + back * 16;
-        const std::vector<Q3AasCrossing> crossed = ge::gen3::aas_trace_areas(aas, a, b, 10);
+        const std::vector<AasCrossing> crossed = aas_trace_areas(aas, a, b, 10);
         if (crossed.empty()) continue;
         start = crossed.size() > 1 ? crossed[1].at : b;
-        inside = ge::gen3::aas_area_at(aas, start) != 0;
+        inside = aas_area_at(aas, start) != 0;
         if (inside) break;
       }
       if (!inside) continue;
       for (const Meeting& off : offs) {
-        if (off.area == on.area || ge::gen3::aas_area_at(aas, off.end) == 0) continue;
-        made(out, on.area, off.area, Q3Travel::func_bob, start, off.end, (flags << 16) | model,
-             edge, kCostBob);
+        if (off.area == on.area || aas_area_at(aas, off.end) == 0) continue;
+        made(out, on.area, off.area, Travel::func_bob, start, off.end, (flags << 16) | model, edge,
+             kCostBob);
       }
     }
   }
@@ -346,8 +329,7 @@ const br::Entity* named(const br::Map& map, const std::string& name) {
 
 }  // namespace
 
-void q3_botmap_bobbing(const Q3BotMoverAsk& ask, const br::Map& map,
-                       std::vector<Q3BotWayMade>& out) {
+void botmap_bobbing(const BotMoverAsk& ask, const br::Map& map, std::vector<BotWayMade>& out) {
   for (const br::Entity& e : map.entities) {
     if (e.get("classname") != "func_bobbing") continue;
     sh::Vec3f mins, maxs;
@@ -355,7 +337,7 @@ void q3_botmap_bobbing(const Q3BotMoverAsk& ask, const br::Map& map,
     if (model == 0) continue;
     float height = number_of(e, "height");
     if (height == 0) height = 32;
-    const sh::Vec3f origin = q3_botmap_point(e.get("origin"));
+    const sh::Vec3f origin = botmap_point(e.get("origin"));
     mins = mins + origin;
     maxs = maxs + origin;
     const sh::Vec3f mid = (mins + maxs) * 0.5f;
@@ -368,8 +350,7 @@ void q3_botmap_bobbing(const Q3BotMoverAsk& ask, const br::Map& map,
   }
 }
 
-void q3_botmap_trains(const Q3BotMoverAsk& ask, const br::Map& map,
-                      std::vector<Q3BotWayMade>& out) {
+void botmap_trains(const BotMoverAsk& ask, const br::Map& map, std::vector<BotWayMade>& out) {
   // Quake's and Quake II's trains put the model's lowest corner on each path corner.
   if (map.family == br::Family::v46) return;
   for (const br::Entity& e : map.entities) {
@@ -398,8 +379,8 @@ void q3_botmap_trains(const Q3BotMoverAsk& ask, const br::Map& map,
       if (map.family == br::Family::v38 &&
           (static_cast<int32_t>(number_of(next, "spawnflags")) & 1))
         continue;
-      const sh::Vec3f p = q3_botmap_point(stops[i]->get("origin")),
-                      q = q3_botmap_point(next.get("origin"));
+      const sh::Vec3f p = botmap_point(stops[i]->get("origin")),
+                      q = botmap_point(next.get("origin"));
       const sh::Vec3f along = q - p;
       int axis = -1;
       for (int k = 0; k < 3; ++k) {
@@ -408,78 +389,74 @@ void q3_botmap_trains(const Q3BotMoverAsk& ask, const br::Map& map,
       }
       if (axis < 0 || axis > 2) continue;
       const std::array<sh::Vec3f, 2> ends = {p - mins + mid, q - mins + mid};
-      const int32_t flags = (axis == 0 ? 1 : axis == 1 ? 2 : 0) | (round ? kQ3BotTrainLeg : 0);
+      const int32_t flags = (axis == 0 ? 1 : axis == 1 ? 2 : 0) | (round ? kBotTrainLeg : 0);
       carry(ask, out, model, flags, axis, mins, maxs, ends, round);
     }
   }
 }
 
-int32_t q3_botmap_blast_jumps(const Q3BotMoverAsk& ask, Q3Aas& aas, const br::Map& map,
-                              const Q3BotBlastGear& gear, std::vector<Q3BotWayMade>& out) {
-  if (gear.items == nullptr || gear.blast <= 0) return 0;
+int32_t botmap_blast_jumps(const BotMoverAsk& ask, Aas& aas, const br::Map& map,
+                           const BlastGear& gear, std::vector<BotWayMade>& out) {
+  if (gear.worth == nullptr || gear.blast <= 0) return 0;
   // The goals: the areas of the items worth a blast jump, and every jump pad area.
   const sh::Vec3f box{15, 15, 15};
   std::vector<int32_t> goals;
   for (const br::Entity& e : map.entities) {
     const auto flags = static_cast<int32_t>(std::strtol(e.get("spawnflags").c_str(), nullptr, 10));
-    const gc::ItemRole* role = nullptr;
-    if (const gc::ItemReading* r = gc::read_item(*gear.items, e.get("classname"), flags))
-      role = &r->role;
-    if (role == nullptr || !worth_a_blast(*role) || e.get("origin").empty()) continue;
-    sh::Vec3f at = q3_botmap_point(e.get("origin"));
-    if (!(flags & 1)) ge::gen3::aas_drop_to_floor(ask.solids, at, box * -1.0f, box);
-    int32_t a = ge::gen3::aas_area_at(aas, at);
-    if (a == 0 || !(area_flags(aas, a) & kQ3AasGrounded))
-      for (const int32_t b : ge::gen3::aas_box_areas(aas, at - box, at + box, 16))
-        if (area_flags(aas, b) & kQ3AasGrounded) {
+    if (!gear.worth(gear.ctx, e.get("classname"), flags) || e.get("origin").empty()) continue;
+    sh::Vec3f at = botmap_point(e.get("origin"));
+    if (!(flags & 1)) aas_drop_to_floor(ask.solids, at, box * -1.0f, box);
+    int32_t a = aas_area_at(aas, at);
+    if (a == 0 || !(area_flags(aas, a) & kAasGrounded))
+      for (const int32_t b : aas_box_areas(aas, at - box, at + box, 16))
+        if (area_flags(aas, b) & kAasGrounded) {
           a = b;
           break;
         }
     if (a > 0) goals.push_back(a);
   }
   for (size_t i = 1; i < aas.settings.size(); ++i)
-    if (aas.settings[i].contents & kQ3AasJumpPad) goals.push_back(static_cast<int32_t>(i));
+    if (aas.settings[i].contents & kAasJumpPad) goals.push_back(static_cast<int32_t>(i));
   std::sort(goals.begin(), goals.end());
   goals.erase(std::unique(goals.begin(), goals.end()), goals.end());
-  for (const int32_t g : goals) aas.settings[static_cast<size_t>(g)].flags |= kQ3AasBlastGoal;
+  for (const int32_t g : goals) aas.settings[static_cast<size_t>(g)].flags |= kAasBlastGoal;
 
   int32_t foresights = 0;
   for (size_t i = 1; i < aas.areas.size(); ++i) {
-    const Q3AasAreaSettings& s = aas.settings[i];
-    if (!(s.flags & kQ3AasGrounded) || (s.flags & kQ3AasLiquid)) continue;
-    if (s.contents & (kQ3AasJumpPad | kQ3AasTeleporter)) continue;
+    const AasAreaSettings& s = aas.settings[i];
+    if (!(s.flags & kAasGrounded) || (s.flags & kAasLiquid)) continue;
+    if (s.contents & (kAasJumpPad | kAasTeleporter)) continue;
     const auto from = static_cast<int32_t>(i);
     sh::Vec3f start = aas.areas[i].center;
-    const Q3AasHit down = ge::gen3::aas_trace(aas, start, {start.x, start.y, start.z - 1000},
-                                              kQ3AasPresenceCrouch, nullptr, -1);
+    const AasHit down =
+        aas_trace(aas, start, {start.x, start.y, start.z - 1000}, kAasPresenceCrouch, nullptr, -1);
     if (down.start_solid) continue;
     start = down.end;
     float lift = -1;  // worked out at the first goal high enough
     for (const int32_t to : goals) {
       if (to == from || joined(ask, from, to)) continue;
-      const Q3AasArea& goal = aas.areas[static_cast<size_t>(to)];
+      const AasArea& goal = aas.areas[static_cast<size_t>(to)];
       if (goal.maxs.z < aas.areas[i].mins.z) continue;
       for (int32_t k = 0; k < goal.face_count; ++k) {
         const int32_t f =
             std::abs(aas.face_index[static_cast<size_t>(goal.first_face) + static_cast<size_t>(k)]);
-        const Q3AasFace& face = aas.faces[static_cast<size_t>(f)];
-        if (!(face.flags & kQ3AasFaceGround)) continue;
+        const AasFace& face = aas.faces[static_cast<size_t>(f)];
+        if (!(face.flags & kAasFaceGround)) continue;
         sh::Vec3f centre{};
         for (int32_t v = 0; v < face.edge_count; ++v) {
           const int32_t se =
               aas.edge_index[static_cast<size_t>(face.first_edge) + static_cast<size_t>(v)];
-          const Q3AasEdge& edge = aas.edges[static_cast<size_t>(std::abs(se))];
+          const AasEdge& edge = aas.edges[static_cast<size_t>(std::abs(se))];
           centre = centre + aas.corners[static_cast<size_t>(edge.v[se < 0 ? 1 : 0])];
         }
         centre = centre * (1.0f / static_cast<float>(std::max(1, face.edge_count)));
         if (centre.z < start.z + kBlastRise) continue;
-        if (lift < 0) lift = ge::gen3::aas_weapon_jump_speed(ask.solids, ask.ph, start, gear.blast);
+        if (lift < 0) lift = aas_weapon_jump_speed(ask.solids, ask.ph, start, gear.blast);
         float run = 0;
-        if (!ge::gen3::aas_jump_run_speed(ask.ph, lift, start, centre, run) || run >= kBlastRun)
-          continue;
+        if (!aas_jump_run_speed(ask.ph, lift, start, centre, run) || run >= kBlastRun) continue;
         sh::Vec3f toward = level(centre - start);
         sh::normalize(toward);
-        Q3AasMoveAsk m;
+        AasMoveAsk m;
         m.origin = start;
         m.velocity = {0, 0, lift};
         m.on_ground = true;
@@ -487,16 +464,19 @@ int32_t q3_botmap_blast_jumps(const Q3BotMoverAsk& ask, Q3Aas& aas, const br::Ma
         m.wish_frames = kForesightFrames;
         m.frames = kForesightFrames;
         m.frame_time = 0.1f;
-        m.stop = q3se::kEnterWater | q3se::kEnterSlime | q3se::kEnterLava | q3se::kHardLanding |
-                 q3se::kJumpPad | q3se::kHitGround | q3se::kGroundInArea;
+        m.stop = aas_stop::kEnterWater | aas_stop::kEnterSlime | aas_stop::kEnterLava |
+                 aas_stop::kHardLanding | aas_stop::kJumpPad | aas_stop::kHitGround |
+                 aas_stop::kGroundInArea;
         m.stop_area = to;
-        Q3AasMove move;
+        AasMove move;
         ++foresights;
-        ge::gen3::aas_predict(aas, nullptr, ask.liquids, ask.ph, m, move);
+        aas_predict(aas, nullptr, ask.liquids, ask.ph, m, move);
         if (move.frames >= kForesightFrames) continue;
-        if (move.stopped_by & (q3se::kEnterSlime | q3se::kEnterLava | q3se::kHardLanding)) continue;
-        if (!(move.stopped_by & (q3se::kGroundInArea | q3se::kJumpPad))) continue;
-        made(out, from, to, Q3Travel::rocket_jump, start, centre, 0, 0, kCostBlast);
+        if (move.stopped_by &
+            (aas_stop::kEnterSlime | aas_stop::kEnterLava | aas_stop::kHardLanding))
+          continue;
+        if (!(move.stopped_by & (aas_stop::kGroundInArea | aas_stop::kJumpPad))) continue;
+        made(out, from, to, Travel::rocket_jump, start, centre, 0, 0, kCostBlast);
         break;
       }
     }
@@ -504,4 +484,4 @@ int32_t q3_botmap_blast_jumps(const Q3BotMoverAsk& ask, Q3Aas& aas, const br::Ma
   return foresights;
 }
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3

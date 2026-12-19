@@ -1,4 +1,4 @@
-// A BOT MAP'S ROUTING CLUSTERS: a built bot map (q3_botmap_ways.hpp) cut into clusters at its
+// A BOT MAP'S ROUTING CLUSTERS: a built bot map (botmap_ways.hpp) cut into clusters at its
 // doorways, so a route is worked out inside a cluster and between the doorways, never over the
 // whole map at once.
 //
@@ -16,20 +16,20 @@
 //   with ways first, then its portals with ways, then the rest, as the routing's tables want.
 //
 // ge:summary A built bot map's routing clusters and portals, found at its doorways
-// ge:keywords q3 bot-map aas-build botmap clusters portals doorways routing q3_botmap_clusters
+// ge:keywords bot-map aas-build botmap clusters portals doorways routing botmap_clusters
 // ge:keywords m83c
-// ge:skill bots shooter
+// ge:skill gen3 bots
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #pragma once
 
 #include <cstdint>
 
-#include "shooters_edge/q3/server/q3_aas.hpp"
+#include "gen3/aas.hpp"
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 
 // What clustering made: the doorways found, those given back, and what is left.
-struct Q3BotClusters {
+struct BotClusters {
   int32_t doorways = 0, given_back = 0;  // portal areas found; found but not parting two
   int32_t clusters = 0, portals = 0;     // as stored (no dummies counted)
   int32_t way_areas = 0, largest = 0;    // areas with a way out; the most in one cluster
@@ -37,10 +37,10 @@ struct Q3BotClusters {
 };
 
 // The clusters and portals of `aas` (areas and ways built), stored in it.
-void q3_botmap_clusters(Q3Aas& aas, Q3BotClusters& out);
+void botmap_clusters(Aas& aas, BotClusters& out);
 
 // The routing's tables' size for `aas`'s clusters: each cluster's way areas squared, and every
 // way area once per portal (what the shipped bot maps are set against).
-int64_t q3_botmap_cluster_cost(const Q3Aas& aas);
+int64_t botmap_cluster_cost(const Aas& aas);
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3

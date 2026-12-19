@@ -414,7 +414,7 @@ void run(gl::Lab& lab) {
 
   // The bots' foresight on the bot map: every spawn point stood on, and every walking way run
   // from its start towards its end until the body enters the way's area.
-  const sv::Q3AasPhysics physics = sv::q3_aas_physics_from(sv::q3_bot_settings());
+  const sv::Q3AasPhysics physics = ge::gen3::aas_physics_from(ge::gen3::bot_settings());
   int grounded = 0;
   for (const sh::Vec3f p : spawns)
     grounded += ge::gen3::aas_on_ground(aas, nullptr, physics, p, sv::kQ3AasPresenceStand, -1);
@@ -448,7 +448,7 @@ void run(gl::Lab& lab) {
   constexpr int32_t kOnFoot = sv::q3tfl::kWalk | sv::q3tfl::kCrouch | sv::q3tfl::kBarrierJump |
                               sv::q3tfl::kJump | sv::q3tfl::kWalkOffLedge | sv::q3tfl::kAir;
   constexpr int kMostThinks = 400;  // 40 seconds
-  const sv::Q3BotSettings settings = sv::q3_bot_settings();
+  const sv::Q3BotSettings settings = ge::gen3::bot_settings();
   std::unique_ptr<ge::brush::BrushTracer> tracer;
   sv::Q3Collide collide;
   if (map != nullptr) {

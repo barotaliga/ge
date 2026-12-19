@@ -40,13 +40,11 @@
 // and applied when a HUD that has it is registered), so one config serves every game of a series.
 // For the whole HUD: `hud_scale`, `hud_alpha` and `hud_margin` (reference px from the screen's
 // safe edge). `hud_reset [<id> [<property>]]` puts the game's place back.
-// The older form, a cvar per property (`hud_<id>_<property>`, `add_hud_cvars`), stays until every
-// game has moved to the command.
 //
 // ge:summary The HUD as data: elements, their places set by hud_element, per-frame content, drawing
 // ge:keywords hud layout element elements content place anchor offset scale alpha show cvars
 // ge:keywords hud_scale hud_alpha hud_margin hud_reset under-corners stack customizable
-// ge:keywords player-layout add_hud_cvars parent attach child picture digits strip ring unit
+// ge:keywords player-layout parent attach child picture digits strip ring unit
 // ge:keywords snap fit pixel-art status-bar mirror swap-side left-handed fixed_side flush
 // ge:keywords hud_element hud_save hud_load hud-layout-file layout-file add_hud_console set_place
 // ge:skill ui console
@@ -90,7 +88,8 @@ enum class Kind : uint8_t {
 std::string_view anchor_name(Anchor a);
 std::optional<Anchor> anchor_from(std::string_view word);
 
-// What the game declares once: an element's id (its cvars' middle word: lower case, digits and
+// What the game declares once: an element's id (the word `hud_element` names it by: lower case,
+// digits and
 // `_`), kind, default place and shape.
 struct ElementSpec {
   std::string_view id;
@@ -99,7 +98,7 @@ struct ElementSpec {
   double x = 0, y = 0;  // the offset, a share of the safe area's width and height
   double scale = 1, alpha = 1;
   bool show = true;
-  std::string_view help = {};  // what it shows, for its cvars' help
+  std::string_view help = {};  // what it shows, for the element list
   Meter bar = {};              // kind bar: its length, height, ticks, centred (the fill is content)
   Pips pips = {};              // kind pips: the symbol, its font, size and spacing
   float feed_size = 21;        // kind feed: the type, reference px
@@ -141,7 +140,7 @@ inline constexpr int kProps = 8;
 std::string_view prop_name(Prop p);
 std::optional<Prop> prop_from(std::string_view word);
 
-// What the player may change: set by `hud_element` (or bound to the older per-element cvars).
+// What the player may change: set by `hud_element`.
 struct ElementPlace {
   bool show = true;
   std::string anchor;
@@ -249,7 +248,7 @@ class Layout {
   std::vector<Placed> draw(ui::DrawList& dl, const Frame& f, const Style& st);
 
  private:
-  std::deque<Element> elements_;  // stable addresses: the cvars are bound into them
+  std::deque<Element> elements_;  // stable addresses: the console keeps pointers into them
 };
 
 // Registers the HUD's console on `con` for `layout` (which must outlive `con`): `hud_element`,
@@ -257,9 +256,5 @@ class Layout {
 // part. Several layouts may share one console: the commands reach every one. Call once per
 // layout, after its last `add`; lines kept for its elements are applied then.
 void add_hud_console(console::Console& con, Layout& layout);
-// The same, with the older per-element cvars (`hud_<id>_<property>`) bound too; `hud_element`
-// then sets those cvars (archived, as `seta` would), and the config keeps them as cvars. Goes
-// once every game uses `add_hud_console`.
-void add_hud_cvars(console::Console& con, Layout& layout);
 
 }  // namespace ge::hud

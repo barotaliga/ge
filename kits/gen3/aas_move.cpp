@@ -14,6 +14,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <string_view>
 
 #include "gen3/contents.hpp"
 
@@ -434,6 +435,29 @@ bool aas_drop_to_floor(const AasWorld& world, sh::Vec3f& origin, sh::Vec3f mins,
   if (hit.start_solid) return false;
   origin = hit.end;
   return true;
+}
+
+AasPhysics aas_physics_from(const BotSettings& settings) {
+  const auto n = [&](std::string_view name) { return bot_setting_number(settings, name); };
+  AasPhysics p;
+  p.friction = n("phys_friction");
+  p.stop_speed = n("phys_stopspeed");
+  p.gravity = n("phys_gravity");
+  p.water_friction = n("phys_waterfriction");
+  p.water_gravity = n("phys_watergravity");
+  p.max_velocity = n("phys_maxvelocity");
+  p.max_walk = n("phys_maxwalkvelocity");
+  p.max_crouch = n("phys_maxcrouchvelocity");
+  p.max_swim = n("phys_maxswimvelocity");
+  p.walk_accel = n("phys_walkaccelerate");
+  p.air_accel = n("phys_airaccelerate");
+  p.swim_accel = n("phys_swimaccelerate");
+  p.max_step = n("phys_maxstep");
+  p.max_steepness = n("phys_maxsteepness");
+  p.max_water_jump = n("phys_maxwaterjump");
+  p.max_barrier = n("phys_maxbarrier");
+  p.jump_speed = n("phys_jumpvel");
+  return p;
 }
 
 }  // namespace ge::gen3

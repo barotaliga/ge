@@ -26,9 +26,6 @@
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/q3/server/q3_botmap.hpp"
-#include "shooters_edge/q3/server/q3_botmap_areas.hpp"
-#include "shooters_edge/q3/server/q3_botmap_space.hpp"
-#include "shooters_edge/q3/server/q3_botmap_ways.hpp"
 
 namespace {
 
@@ -70,19 +67,19 @@ br::Map crawl_room() {
 
 int32_t fits_at(const sv::Q3BotSpace& s, double x, double y, double z) {
   const double at[3] = {x, y, z};
-  return s.presence[static_cast<size_t>(sv::q3_botmap_leaf_at(s, at))];
+  return s.presence[static_cast<size_t>(ge::gen3::botmap_leaf_at(s, at))];
 }
 
 int32_t holds_at(const sv::Q3BotSpace& s, double x, double y, double z) {
   const double at[3] = {x, y, z};
-  return s.holds[static_cast<size_t>(sv::q3_botmap_leaf_at(s, at))];
+  return s.holds[static_cast<size_t>(ge::gen3::botmap_leaf_at(s, at))];
 }
 
 TEST(a_room_gives_standing_space_and_a_crawlway_ducked_only_space) {
   const br::Map map = crawl_room();
   sv::Q3BotSpace s;
   std::string error;
-  CHECK(sv::q3_botmap_space(map, s, error));
+  CHECK(ge::gen3::botmap_space(map, s, error));
   CHECK(s.seeds == 1 && s.buried_seeds == 0);
   // Open: the middle of a standing box anywhere from 24 over the floor to 32 under the ceiling.
   CHECK(fits_at(s, 64, 128, 24.5) == kBoth);
@@ -106,7 +103,7 @@ TEST(a_pushers_volume_is_a_mark_not_a_wall) {
   const br::Map map = crawl_room();
   sv::Q3BotSpace s;
   std::string error;
-  CHECK(sv::q3_botmap_space(map, s, error));
+  CHECK(ge::gen3::botmap_space(map, s, error));
   CHECK(s.marks == 1);
   CHECK(fits_at(s, 32, 32, 28) == kBoth);
   CHECK((holds_at(s, 32, 32, 28) & sv::kQ3AasJumpPad) != 0);
@@ -121,7 +118,7 @@ TEST(the_fixture_of_rooms_builds_from_brushes_and_from_cells) {
     CHECK(br::write_bsp(br::sample_fixture(), family, &bytes, &error));
     CHECK(br::read_bsp(bytes, &map, &error));
     sv::Q3BotSpace s;
-    CHECK(sv::q3_botmap_space(map, s, error));
+    CHECK(ge::gen3::botmap_space(map, s, error));
     CHECK(s.standing > 0);
     CHECK(s.seeds > s.buried_seeds);
   }
@@ -132,9 +129,9 @@ TEST(the_crawl_rooms_areas_are_stored_and_read_back) {
   const br::Map map = crawl_room();
   sv::Q3BotSpace s;
   std::string error;
-  CHECK(sv::q3_botmap_space(map, s, error));
+  CHECK(ge::gen3::botmap_space(map, s, error));
   sv::Q3BotAreas areas;
-  CHECK(sv::q3_botmap_areas(s, 1234, areas, error));
+  CHECK(ge::gen3::botmap_areas(s, 1234, areas, error));
   CHECK(areas.areas > 0 && areas.areas <= areas.leaves);
   CHECK(areas.grounded > 0 && areas.floors > 0);
   const std::vector<uint8_t> bytes = ge::gen3::aas_bytes(areas.aas);
@@ -180,9 +177,9 @@ TEST(a_floor_is_never_beside_a_drop_in_one_area) {
   CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
   CHECK(br::read_bsp(bytes, &map, &error));
   sv::Q3BotSpace s;
-  CHECK(sv::q3_botmap_space(map, s, error));
+  CHECK(ge::gen3::botmap_space(map, s, error));
   sv::Q3BotAreas areas;
-  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  CHECK(ge::gen3::botmap_areas(s, 0, areas, error));
   const sv::Q3Aas& a = areas.aas;
   const int32_t low = ge::gen3::aas_area_at(a, {64, 128, 30});
   const int32_t high = ge::gen3::aas_area_at(a, {192, 128, 94});
@@ -216,11 +213,11 @@ sv::Q3Aas ledge_room(float rise, bool ladder = false) {
   CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
   CHECK(br::read_bsp(bytes, &map, &error));
   sv::Q3BotSpace s;
-  CHECK(sv::q3_botmap_space(map, s, error));
+  CHECK(ge::gen3::botmap_space(map, s, error));
   sv::Q3BotAreas areas;
-  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  CHECK(ge::gen3::botmap_areas(s, 0, areas, error));
   sv::Q3BotWays ways;
-  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  ge::gen3::botmap_ways(areas.aas, map, ge::gen3::bot_settings(), sv::q3_bot_blast_gear(), ways);
   return areas.aas;
 }
 
@@ -318,11 +315,11 @@ sv::Q3Aas pool_room(float over) {
   CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
   CHECK(br::read_bsp(bytes, &map, &error));
   sv::Q3BotSpace s;
-  CHECK(sv::q3_botmap_space(map, s, error));
+  CHECK(ge::gen3::botmap_space(map, s, error));
   sv::Q3BotAreas areas;
-  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  CHECK(ge::gen3::botmap_areas(s, 0, areas, error));
   sv::Q3BotWays ways;
-  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  ge::gen3::botmap_ways(areas.aas, map, ge::gen3::bot_settings(), sv::q3_bot_blast_gear(), ways);
   return areas.aas;
 }
 
@@ -354,11 +351,11 @@ sv::Q3Aas lava_drop_room() {
   CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
   CHECK(br::read_bsp(bytes, &map, &error));
   sv::Q3BotSpace s;
-  CHECK(sv::q3_botmap_space(map, s, error));
+  CHECK(ge::gen3::botmap_space(map, s, error));
   sv::Q3BotAreas areas;
-  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  CHECK(ge::gen3::botmap_areas(s, 0, areas, error));
   sv::Q3BotWays ways;
-  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  ge::gen3::botmap_ways(areas.aas, map, ge::gen3::bot_settings(), sv::q3_bot_blast_gear(), ways);
   return areas.aas;
 }
 
@@ -394,9 +391,9 @@ sv::Q3Aas trap_door_room(const std::string& flags, const std::string& name = "tr
   CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
   CHECK(br::read_bsp(bytes, &map, &error));
   sv::Q3BotSpace s;
-  CHECK(sv::q3_botmap_space(map, s, error));
+  CHECK(ge::gen3::botmap_space(map, s, error));
   sv::Q3BotAreas areas;
-  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  CHECK(ge::gen3::botmap_areas(s, 0, areas, error));
   return areas.aas;
 }
 
@@ -451,11 +448,11 @@ sv::Q3Aas pit_with_train(const std::vector<std::array<std::string, 4>>& stops) {
   CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
   CHECK(br::read_bsp(bytes, &map, &error));
   sv::Q3BotSpace s;
-  CHECK(sv::q3_botmap_space(map, s, error));
+  CHECK(ge::gen3::botmap_space(map, s, error));
   sv::Q3BotAreas areas;
-  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  CHECK(ge::gen3::botmap_areas(s, 0, areas, error));
   sv::Q3BotWays ways;
-  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  ge::gen3::botmap_ways(areas.aas, map, ge::gen3::bot_settings(), sv::q3_bot_blast_gear(), ways);
   return areas.aas;
 }
 
@@ -505,10 +502,10 @@ sv::Q3Aas high_ledge_room(std::vector<br::Entity> entities,
   CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
   CHECK(br::read_bsp(bytes, &map, &error));
   sv::Q3BotSpace s;
-  CHECK(sv::q3_botmap_space(map, s, error));
+  CHECK(ge::gen3::botmap_space(map, s, error));
   sv::Q3BotAreas areas;
-  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
-  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  CHECK(ge::gen3::botmap_areas(s, 0, areas, error));
+  ge::gen3::botmap_ways(areas.aas, map, ge::gen3::bot_settings(), sv::q3_bot_blast_gear(), ways);
   return areas.aas;
 }
 
@@ -596,11 +593,11 @@ TEST(a_teleporter_and_a_jump_pad_lead_where_they_send_a_body) {
   CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
   CHECK(br::read_bsp(bytes, &map, &error));
   sv::Q3BotSpace s;
-  CHECK(sv::q3_botmap_space(map, s, error));
+  CHECK(ge::gen3::botmap_space(map, s, error));
   sv::Q3BotAreas areas;
-  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  CHECK(ge::gen3::botmap_areas(s, 0, areas, error));
   sv::Q3BotWays ways;
-  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  ge::gen3::botmap_ways(areas.aas, map, ge::gen3::bot_settings(), sv::q3_bot_blast_gear(), ways);
   const sv::Q3Aas& a = areas.aas;
   const auto kind = [](sv::Q3Travel t) { return static_cast<int32_t>(t); };
   CHECK(ways.by_kind[static_cast<size_t>(sv::Q3Travel::teleport)] > 0);
@@ -635,10 +632,10 @@ sv::Q3Aas two_rooms(sv::Q3BotWays& ways) {
   CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
   CHECK(br::read_bsp(bytes, &map, &error));
   sv::Q3BotSpace s;
-  CHECK(sv::q3_botmap_space(map, s, error));
+  CHECK(ge::gen3::botmap_space(map, s, error));
   sv::Q3BotAreas areas;
-  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
-  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  CHECK(ge::gen3::botmap_areas(s, 0, areas, error));
+  ge::gen3::botmap_ways(areas.aas, map, ge::gen3::bot_settings(), sv::q3_bot_blast_gear(), ways);
   return areas.aas;
 }
 
@@ -717,11 +714,11 @@ TEST(a_teleporter_standing_on_its_own_pad_sends_to_its_destination) {
   CHECK(br::write_brush_world(w, &bytes, &error, br::Family::v38));
   CHECK(br::read_bsp(bytes, &map, &error));
   sv::Q3BotSpace s;
-  CHECK(sv::q3_botmap_space(map, s, error));
+  CHECK(ge::gen3::botmap_space(map, s, error));
   sv::Q3BotAreas areas;
-  CHECK(sv::q3_botmap_areas(s, 0, areas, error));
+  CHECK(ge::gen3::botmap_areas(s, 0, areas, error));
   sv::Q3BotWays ways;
-  sv::q3_botmap_ways(areas.aas, map, sv::q3_bot_settings(), sv::q3_bot_blast_gear(), ways);
+  ge::gen3::botmap_ways(areas.aas, map, ge::gen3::bot_settings(), sv::q3_bot_blast_gear(), ways);
   CHECK(ways.by_kind[static_cast<size_t>(sv::Q3Travel::teleport)] > 0);
   CHECK(way_kind(areas.aas, {128, 64, 34}, {640, 200, 30}) ==
         static_cast<int32_t>(sv::Q3Travel::teleport));
@@ -750,22 +747,22 @@ TEST(a_bot_map_is_built_at_the_start_kept_by_checksum_and_a_stale_one_set_aside)
       std::filesystem::temp_directory_path() / "shooters_edge_q3_botmap_test_keep";
   std::error_code ec;
   std::filesystem::remove_all(folder, ec);
-  const sv::Q3BotMapFiles files = sv::q3_botmap_files(read, folder.string());
-  const sv::Q3BotSettings settings = sv::q3_bot_settings();
+  const sv::Q3BotMapFiles files = ge::gen3::botmap_files(read, folder.string());
+  const sv::Q3BotSettings settings = ge::gen3::bot_settings();
   const sv::Q3BotBlastGear gear = sv::q3_bot_blast_gear();
 
   sv::Q3Aas built;
   std::vector<std::string> said;
-  CHECK(sv::q3_botmap_for("room", files, settings, gear, built, said, error) ==
+  CHECK(ge::gen3::botmap_for("room", files, settings, gear, built, said, error) ==
         sv::Q3BotMapFrom::built);
   CHECK(said_has(said, "Built a bot map for room"));
   CHECK(built.areas.size() > 1);
-  const std::string key = sv::q3_botmap_key("room", built.map_checksum, settings, gear);
+  const std::string key = ge::gen3::botmap_key("room", built.map_checksum, settings, gear);
   CHECK(std::filesystem::exists(folder / key));
 
   sv::Q3Aas kept;
   said.clear();
-  CHECK(sv::q3_botmap_for("room", files, settings, gear, kept, said, error) ==
+  CHECK(ge::gen3::botmap_for("room", files, settings, gear, kept, said, error) ==
         sv::Q3BotMapFrom::kept);
   CHECK(said.empty());
   CHECK(ge::gen3::aas_bytes(kept) == ge::gen3::aas_bytes(built));
@@ -776,41 +773,41 @@ TEST(a_bot_map_is_built_at_the_start_kept_by_checksum_and_a_stale_one_set_aside)
   shipped.assign(stale_bytes.begin(), stale_bytes.end());
   sv::Q3Aas taken;
   said.clear();
-  CHECK(sv::q3_botmap_for("room", files, settings, gear, taken, said, error) ==
+  CHECK(ge::gen3::botmap_for("room", files, settings, gear, taken, said, error) ==
         sv::Q3BotMapFrom::kept);
   CHECK(said_has(said, "another version of the map"));
 
   const std::vector<uint8_t> fitting = ge::gen3::aas_bytes(built);
   shipped.assign(fitting.begin(), fitting.end());
   said.clear();
-  CHECK(sv::q3_botmap_for("room", files, settings, gear, taken, said, error) ==
+  CHECK(ge::gen3::botmap_for("room", files, settings, gear, taken, said, error) ==
         sv::Q3BotMapFrom::shipped);
 
   sv::Q3BotSettings heavier = settings;
-  sv::q3_bot_setting_set(heavier, "phys_gravity", "1000");
-  CHECK(sv::q3_botmap_key("room", built.map_checksum, heavier, gear) != key);
-  CHECK(sv::q3_botmap_key("room", built.map_checksum ^ 1, settings, gear) != key);
+  ge::gen3::bot_setting_set(heavier, "phys_gravity", "1000");
+  CHECK(ge::gen3::botmap_key("room", built.map_checksum, heavier, gear) != key);
+  CHECK(ge::gen3::botmap_key("room", built.map_checksum ^ 1, settings, gear) != key);
 
   // Another game's player boxes (cr_player_collision) get a bot map of their own, never the
   // shipped one, which only fits the game's own body.
   sv::Q3BotSettings quake2 = settings;
   quake2.body = &ge::shooter::kQ2Body;
-  CHECK(sv::q3_botmap_key("room", built.map_checksum, quake2, gear) != key);
+  CHECK(ge::gen3::botmap_key("room", built.map_checksum, quake2, gear) != key);
   said.clear();
-  CHECK(sv::q3_botmap_for("room", files, quake2, gear, taken, said, error) ==
+  CHECK(ge::gen3::botmap_for("room", files, quake2, gear, taken, said, error) ==
         sv::Q3BotMapFrom::built);
   std::filesystem::remove_all(folder, ec);
 }
 
 TEST(q3_bot_boxes_follow_the_players_body) {
-  const std::vector<sv::Q3BotBox> own = sv::q3_bot_boxes();
+  const std::vector<sv::Q3BotBox> own = ge::gen3::bot_boxes();
   CHECK(own.size() == 2);
   CHECK(own[0].maxs[0] == 15.0 && own[0].maxs[2] == 32.0 && own[1].maxs[2] == 4.0);
   // The ducked box sits as far below the game's own ducked box as the body's crouch does.
-  const std::vector<sv::Q3BotBox> q2 = sv::q3_bot_boxes(&ge::shooter::kQ2Body);
+  const std::vector<sv::Q3BotBox> q2 = ge::gen3::bot_boxes(&ge::shooter::kQ2Body);
   CHECK(q2[0].maxs[0] == 16.0 && q2[0].mins[0] == -16.0 && q2[0].maxs[2] == 32.0);
   CHECK(q2[1].maxs[2] == -8.0);
   // A body that never crouches is cut for its standing box twice.
-  const std::vector<sv::Q3BotBox> q1 = sv::q3_bot_boxes(&ge::shooter::kQ1Body);
+  const std::vector<sv::Q3BotBox> q1 = ge::gen3::bot_boxes(&ge::shooter::kQ1Body);
   CHECK(q1[1].maxs[2] == q1[0].maxs[2]);
 }

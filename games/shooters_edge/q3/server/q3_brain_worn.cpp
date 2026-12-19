@@ -144,7 +144,7 @@ void q3_brain_wear(Q3Brains& br) {
 
 void q3_brain_wear_physics(Q3Brains& br) {
   if (!br.lib.lib) return;
-  Q3AasPhysics p = q3_aas_physics_from(br.lib.settings);
+  Q3AasPhysics p = ge::gen3::aas_physics_from(br.lib.settings);
   const Q3Settings& set = br.game->set;
   if (set.worn_speed > 0) {  // another game's speed
     const float faster = set.worn_speed / static_cast<float>(gc::kQ3DefaultSpeed);

@@ -1,7 +1,7 @@
 ---
 title: A built bot map's jumps and drops must keep clear of lava at a speed a bot misjudges
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_botmap_ways.cpp
+scope: kits/gen3/botmap_ways.cpp
 concepts: [bot-map, aas-build, botmap, ways, lava, void, jump, walk-off-ledge, m83c, se-q3-brain]
 ---
 

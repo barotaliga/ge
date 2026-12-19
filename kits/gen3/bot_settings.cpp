@@ -1,17 +1,17 @@
-// Quake III Arena's bot library settings (q3_bot_settings.hpp): a sorted table of names and their
+// The bot library's settings (bot_settings.hpp): a sorted table of names and their
 // text, started from the shipped values written as config lines.
 //
-// ge:summary Quake III Arena's bot library settings: the sorted table and the shipped values
-// ge:keywords q3 bot-settings libvar botlib-settings shipped-values
-// ge:skill bots shooter
+// ge:summary The bot library's settings: the sorted table and the shipped values
+// ge:keywords bot-settings libvar botlib-settings shipped-values
+// ge:skill gen3 bots
 // ge:test tests/shooters_edge_q3_aas_test.cpp
-#include "shooters_edge/q3/server/q3_bot_settings.hpp"
+#include "gen3/bot_settings.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdlib>
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 namespace {
 
 // What the library starts from, one setting a line. The movement of a body as the bot map foresees
@@ -67,20 +67,20 @@ rchatfile rchat.c
 )";
 
 // Where `name` is or would go in the sorted table.
-size_t place(const std::vector<Q3BotSetting>& all, std::string_view name) {
+size_t place(const std::vector<BotSetting>& all, std::string_view name) {
   const auto at =
       std::lower_bound(all.begin(), all.end(), name,
-                       [](const Q3BotSetting& s, std::string_view n) { return s.name < n; });
+                       [](const BotSetting& s, std::string_view n) { return s.name < n; });
   return static_cast<size_t>(at - all.begin());
 }
-bool holds(const std::vector<Q3BotSetting>& all, size_t i, std::string_view name) {
+bool holds(const std::vector<BotSetting>& all, size_t i, std::string_view name) {
   return i < all.size() && all[i].name == name;
 }
 
 }  // namespace
 
-Q3BotSettings q3_bot_settings() {
-  Q3BotSettings s;
+BotSettings bot_settings() {
+  BotSettings s;
   std::string_view rest = kShipped;
   while (!rest.empty()) {
     const size_t end = rest.find('\n');
@@ -88,32 +88,32 @@ Q3BotSettings q3_bot_settings() {
     rest = end == std::string_view::npos ? std::string_view{} : rest.substr(end + 1);
     const size_t gap = line.find(' ');
     if (gap == std::string_view::npos) continue;
-    q3_bot_setting_set(s, line.substr(0, gap), line.substr(gap + 1));
+    bot_setting_set(s, line.substr(0, gap), line.substr(gap + 1));
   }
-  for (Q3BotSetting& one : s.all) one.changed = false;
+  for (BotSetting& one : s.all) one.changed = false;
   return s;
 }
 
-void q3_bot_setting_set(Q3BotSettings& s, std::string_view name, std::string_view text) {
+void bot_setting_set(BotSettings& s, std::string_view name, std::string_view text) {
   const size_t i = place(s.all, name);
   if (!holds(s.all, i, name))
     s.all.insert(s.all.begin() + static_cast<std::ptrdiff_t>(i),
-                 Q3BotSetting{std::string(name), {}, false});
+                 BotSetting{std::string(name), {}, false});
   s.all[i].text = std::string(text);
   s.all[i].changed = true;
 }
 
-std::string q3_bot_setting(const Q3BotSettings& s, std::string_view name) {
+std::string bot_setting(const BotSettings& s, std::string_view name) {
   const size_t i = place(s.all, name);
   return holds(s.all, i, name) ? s.all[i].text : std::string{};
 }
 
-float q3_bot_setting_number(const Q3BotSettings& s, std::string_view name) {
-  const std::string text = q3_bot_setting(s, name);
+float bot_setting_number(const BotSettings& s, std::string_view name) {
+  const std::string text = bot_setting(s, name);
   return text.empty() ? 0.0f : std::strtof(text.c_str(), nullptr);
 }
 
-bool q3_bot_setting_changed(Q3BotSettings& s, std::string_view name) {
+bool bot_setting_changed(BotSettings& s, std::string_view name) {
   const size_t i = place(s.all, name);
   if (!holds(s.all, i, name)) return false;
   const bool was = s.all[i].changed;
@@ -121,4 +121,4 @@ bool q3_bot_setting_changed(Q3BotSettings& s, std::string_view name) {
   return was;
 }
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3
