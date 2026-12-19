@@ -10,7 +10,10 @@
 // worst edge stretch over time, measured on the mesh's own triangles. The lab fails if the figure
 // does not split into its ten limbs, the blob splits, or the derived skin stretches more than the
 // generic one. Last, the figure's derived body is laid over a ledge's brink face up and face down,
-// and the left knee's fold, the thigh's and the shin's drop are measured.
+// and the left knee's fold, the thigh's and the shin's drop are measured. Last, the human skeleton
+// laid over the figure (engine/ragdoll/anatomy.hpp) is drawn from the front and the side, how far
+// its spine sits from the trunk's back measured, and a body of it dies like the others; the lab
+// fails if it does not fit or its spine is not near the back.
 //
 // ge:summary Lab: ragdoll rigs derived from animation frames, parts and joints, vs the generic fit
 // ge:keywords lab ragdoll derive rig parts joints stretch generic biped figure hinge blob skin
@@ -70,16 +73,16 @@ double worst_stretch(const gr::SampleModel& m, std::span<const Vec3> bound,
 
 // One model drawn from the front (x across, y up) round its middle, `scale` px a unit.
 void draw_parts(gl::Picture& pic, int x0, int y0, int w, int h, const gr::SampleModel& m,
-                const gr::Rig& rig, double scale) {
+                const gr::Rig& rig, double scale, bool side = false) {
   Vec3 lo = m.frame[0], hi = m.frame[0];
   for (int32_t v = 0; v < m.verts; ++v) {
     const Vec3& p = m.frame[v];
     lo = {std::fmin(lo.x, p.x), std::fmin(lo.y, p.y), std::fmin(lo.z, p.z)};
     hi = {std::fmax(hi.x, p.x), std::fmax(hi.y, p.y), std::fmax(hi.z, p.z)};
   }
-  const double cx = (lo.x + hi.x) / 2, cy = (lo.y + hi.y) / 2;
+  const double cx = side ? (lo.z + hi.z) / 2 : (lo.x + hi.x) / 2, cy = (lo.y + hi.y) / 2;
   auto px = [&](const Vec3& p, double* x, double* y) {
-    *x = x0 + w / 2.0 + (p.x - cx) * scale;
+    *x = x0 + w / 2.0 + ((side ? p.z : p.x) - cx) * scale;
     *y = y0 + h / 2.0 + 10 - (p.y - cy) * scale;
   };
   for (size_t t = 0; t + 2 < m.triangles.size(); t += 3)
@@ -257,7 +260,10 @@ void run(gl::Lab& lab) {
   gr::Rig figure_rig;
   for (int i = 0; i < 4; ++i) {
     const gr::SampleModel& m = models[i];
-    const gr::Rig rig = gr::derive_rig({m.frame, m.verts, m.triangles});
+    // The tree of parts the frames give (the anatomical skeleton is drawn apart, below).
+    gr::Derive tree;
+    tree.anatomy = false;
+    const gr::Rig rig = gr::derive_rig({m.frame, m.verts, m.triangles}, tree);
     const std::string key = m.name;
     lab.metric(key + ".parts", rig.derived ? rig.parts : 1, "parts");
     lab.metric(key + ".joints", rig.derived ? rig.shape.joints : 0, "joints");
@@ -411,6 +417,62 @@ void run(gl::Lab& lab) {
     lab.fail("figure: the derived skin stretched " + num(dworst, 2) + "x, the generic " +
                  num(gworst, 2) + "x",
              "Read bind_rig and fit_rig in engine/ragdoll/derive.cpp (skill: assets).");
+
+  // The human skeleton laid over the figure (what `derive_rig` gives a biped by default).
+  gr::Animation fa{fig.frame, fig.verts, fig.triangles};
+  fa.forward = {0, 0, 1};
+  const gr::Rig ar = gr::derive_rig(fa);
+  lab.metric("anatomy.fitted", ar.anatomical ? 1 : 0, "");
+  // How far behind the trunk's middle the spine lies: each spine joint's place between the back
+  // (0) and the front (1) of the vertices round it.
+  double depth = 1;
+  if (ar.anatomical) {
+    depth = 0;
+    for (int32_t j = 0; j < 3; ++j) {  // the pelvis, the waist, the chest
+      const Vec3 at = ar.joint_rest[j];
+      double back = 1e300, front = -1e300;
+      for (int32_t v = 0; v < fig.verts; ++v) {
+        const Vec3& p = fig.frame[v];
+        if (std::fabs(p.y - at.y) < 2 && std::fabs(p.x - at.x) < 6)
+          back = std::fmin(back, p.z), front = std::fmax(front, p.z);
+      }
+      depth += front > back ? (at.z - back) / (front - back) / 3 : 1.0 / 3;
+    }
+  }
+  lab.metric("anatomy.spine_depth", depth, "of the trunk");
+  const Death ad = die(fig, ar, 9, true, gr::kRigSmooth);
+  lab.metric("anatomy.death.worst", ad.worst, "x");
+  lab.metric("anatomy.death.rest", ad.rest, "s");
+  gl::Picture anat = gl::create_picture(kCell * 2, kCell, {24, 26, 30});
+  draw_parts(anat, 0, 0, kCell, kCell, fig, ar, 220.0 / 60);
+  draw_parts(anat, kCell, 0, kCell, kCell, fig, ar, 220.0 / 60, true);
+  gl::draw_text(anat, 6, 6, "front", {230, 230, 230}, 2);
+  gl::draw_text(anat, kCell + 6, 6, "side (facing right)", {230, 230, 230}, 2);
+  gl::draw_text(anat, 6, kCell - 16,
+                "spine at " + num(depth, 2) + " of the trunk from the back, death worst " +
+                    num(ad.worst, 2) + "x",
+                {230, 230, 230}, 1);
+  lab.shot(
+      {"anatomy",
+       "THE HUMAN SKELETON LAID OVER THE FIGURE",
+       "The walking figure in its first frame, from the front (x across) and the side (z "
+       "across, facing right), its mesh in the colours of the anatomical rig's parts, the "
+       "skeleton's bones white lines and its joints white discs. Under it, how far the spine's "
+       "joints sit from the back of the trunk (0 the back, 1 the front) and the worst skin "
+       "stretch of a body of that rig shot in the back mid-stride.",
+       "a pelvis, a waist and a chest near the back of the trunk, a neck and a skull above, "
+       "hips just above the crotch, knees halfway down, shoulders at the trunk's edge, the "
+       "arms down to the hands; eleven parts",
+       {}},
+      anat);
+  if (!ar.anatomical)
+    lab.fail("figure: the human skeleton did not fit (" + std::string(ar.why) + ")",
+             "Read anatomical_rig in engine/ragdoll/anatomy.cpp (skill: assets).");
+  else if (depth > 0.45)
+    lab.fail("figure: the spine sits at " + num(depth, 2) +
+                 " of the trunk's depth, not near the "
+                 "back",
+             "Read the spine's section depths in engine/ragdoll/anatomy.cpp (skill: assets).");
 }
 
 const gl::LabSpec kSpec{
