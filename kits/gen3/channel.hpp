@@ -101,7 +101,7 @@ bool peek_qport(std::span<const uint8_t> datagram, uint16_t& qport);
 void mask_server_message(std::span<uint8_t> message, int32_t challenge, int32_t sequence,
                          std::string_view client_command);
 // A client's message, by either end: `server_commands` the server commands held by sequence
-// (q3_server_message.hpp's ring, or a server's own of what it sent).
+// (server_message.hpp's ring, or a server's own of what it sent).
 void mask_client_message(std::span<uint8_t> message, int32_t challenge,
                          const std::array<std::string, 64>& server_commands);
 // The first word of a message: the command sequence it acknowledges.

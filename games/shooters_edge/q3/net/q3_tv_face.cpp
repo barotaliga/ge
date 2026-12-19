@@ -59,7 +59,7 @@ std::string string_for(const Q3TvFace& face, const Q3TvState& state, int index) 
 void new_level(Q3TvFace& face, const Q3TvState& state) {
   const int32_t id = face.end.server_id + 1 == 0 ? 1 : face.end.server_id + 1;
   face.end.server_id = id;  // read by `system_info` below
-  for (int i = 0; i < kQ3ConfigStrings; i++)
+  for (int i = 0; i < ge::gen3::kConfigStrings; i++)
     face.end.game.strings[size_t(i)] = string_for(face, state, i);
   q3_server_level(face.end, id);
   for (Q3TvViewer& v : face.viewers) v.shown_ms = -1;
@@ -191,7 +191,7 @@ void q3_tv_face_show(Q3TvFace& face, const Q3TvState& state) {
     face.source_id = id;
     new_level(face, state);
   } else {
-    for (int i = 0; i < kQ3ConfigStrings; i++)
+    for (int i = 0; i < ge::gen3::kConfigStrings; i++)
       if (std::string now = string_for(face, state, i); now != face.end.game.strings[size_t(i)])
         q3_server_set_string(face.end, i, now);
   }

@@ -555,7 +555,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     q.net_sequence = end.channel.incoming_sequence;
     q.net_read = int64_t(end.messages_in);
     ge::hud::net_arrived(q.shared.net, double(end.ping_ms));
-    q.rate_delayed = (newest.flags & kQ3SnapRateDelayed) != 0;
+    q.rate_delayed = (newest.flags & ge::gen3::kSnapRateDelayed) != 0;
     q.rate_delayed_count += q.rate_delayed ? 1 : 0;
   }
   // The menu's stand: told to a server of ours here; while it stands, so does the window (its

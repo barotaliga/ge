@@ -137,7 +137,7 @@ struct Q3SentFrame {
   int32_t message = -1;  // the message's sequence
   Q3PlayerState player = {};
   uint8_t area_bytes = 0;
-  uint8_t areas[kQ3AreaBytes] = {};
+  uint8_t areas[ge::gen3::kAreaBytes] = {};
   std::vector<Q3EntityState> entities;
   int64_t entities_before = 0;  // entities sent to this client before these
   int32_t sent_ms = 0;
@@ -164,7 +164,7 @@ struct Q3ServerSlot {
   Q3Sending sending;
 
   // Server commands to it, by sequence.
-  std::array<std::string, kQ3ReliableCommands> commands;
+  std::array<std::string, ge::gen3::kReliableCommands> commands;
   int32_t command_sequence = 0;      // the newest
   int32_t command_acknowledged = 0;  // the newest the client has
   // Its commands to us.
@@ -185,7 +185,7 @@ struct Q3ServerSlot {
   int32_t last_packet_ms = 0;
   int32_t connected_ms = 0;
   Q3Command last_move = {};
-  std::array<Q3SentFrame, kQ3SnapshotBackup> frames;
+  std::array<Q3SentFrame, ge::gen3::kSnapshotBackup> frames;
   int64_t entities_sent = 0;
   std::deque<std::vector<uint8_t>> waiting;  // messages behind one still going out in pieces
 
@@ -213,7 +213,7 @@ struct Q3ServerEnd {
   Q3GameState game;
   int32_t server_id = 1;  // never 0: a client that knows no level says 0
   int32_t restarted_server_id = 1;
-  uint8_t snapshot_bit = 0;  // kQ3SnapServerCount or 0
+  uint8_t snapshot_bit = 0;  // ge::gen3::kSnapServerCount or 0
 
   std::vector<Q3ServerSlot> slots;
   uint64_t bots = 0;  // a bit a slot a bot of the server's own holds: never given to a client

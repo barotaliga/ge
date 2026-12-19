@@ -53,8 +53,8 @@ bool is_q3_demo(std::span<const uint8_t> bytes) {
   for (;;) {
     const int op = r.read_byte();
     if (r.damaged) return false;
-    if (op == net::kQ3SvcGameState) return true;
-    if (op != net::kQ3SvcServerCommand) return false;
+    if (op == ge::gen3::kSvcGameState) return true;
+    if (op != ge::gen3::kSvcServerCommand) return false;
     r.read_long();
     r.read_string();
     if (r.run_out()) return false;

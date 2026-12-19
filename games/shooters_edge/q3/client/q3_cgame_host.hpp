@@ -1,7 +1,7 @@
 // A MOD'S OWN CLIENT GAME HOSTED: Quake III Arena's client game (a mod folder's `vm/cgame.qvm`, or
 // the packs' own) run on the compiled-module VM (progs/qvm.hpp) beside our client, as the server
 // runs a mod's rules (q3/server/q3_mod_host.hpp). It reads what the server sent (the stream a
-// connection or a recording fills, q3/server/q3_server_message.hpp) and answers each frame with
+// connection or a recording fills, gen3/server_message.hpp) and answers each frame with
 // what it would draw and play: the 2D layer (pictures cut from materials, tinted), the 3D scenes
 // it asks for (the view, the models, the polygons and lights in it), the sounds it starts, the
 // console lines and client commands it sends.

@@ -400,8 +400,9 @@ Q3TrialReport run_q3_trial(const Q3TrialOptions& options) {
               const int slot = end.stream.game.client;
               if (slot < 0 || slot >= client_count || peer_of(slot) != &peer) break;
               const Q3SentFrame& sent =
-                  server.slots[size_t(slot)].frames[size_t(snap.message & (kQ3SnapshotBackup - 1))];
-              if (sent.message != snap.message || (snap.flags & kQ3SnapNotActive)) break;
+                  server.slots[size_t(slot)]
+                      .frames[size_t(snap.message & (ge::gen3::kSnapshotBackup - 1))];
+              if (sent.message != snap.message || (snap.flags & ge::gen3::kSnapNotActive)) break;
               report.snapshots_checked++;
               bool equal = ge::gen3::same_bits(snap.player, sent.player) &&
                            snap.entity_count == int32_t(sent.entities.size()) &&
@@ -462,7 +463,7 @@ Q3TrialReport run_q3_trial(const Q3TrialOptions& options) {
       if (end.stage != Q3ClientStage::active)
         fault(report.not_active,
               "client " + std::to_string(c) + " ended " + t.stage + ", not active");
-      for (int i = 0; i < kQ3ConfigStrings && end.stage == Q3ClientStage::active; i++)
+      for (int i = 0; i < ge::gen3::kConfigStrings && end.stage == Q3ClientStage::active; i++)
         if (end.stream.game.strings[size_t(i)] != server.game.strings[size_t(i)]) {
           fault(report.strings_unequal, "client " + std::to_string(c) + "'s config string " +
                                             std::to_string(i) + " is not the server's");

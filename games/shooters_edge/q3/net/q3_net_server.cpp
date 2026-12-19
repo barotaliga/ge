@@ -129,7 +129,7 @@ void next_piece(Q3ServerEnd& end, Q3ServerSlot& slot) {
 // next snapshot paced by it.
 void transmit(Q3ServerEnd& end, Q3ServerSlot& slot, std::span<const uint8_t> message,
               int32_t now_ms) {
-  Q3SentFrame& frame = slot.frames[size_t(next_sequence(slot) & (kQ3SnapshotBackup - 1))];
+  Q3SentFrame& frame = slot.frames[size_t(next_sequence(slot) & (ge::gen3::kSnapshotBackup - 1))];
   frame.message = next_sequence(slot);
   frame.sent_ms = now_ms;
   frame.acknowledged_ms = -1;
@@ -160,7 +160,7 @@ void transmit(Q3ServerEnd& end, Q3ServerSlot& slot, std::span<const uint8_t> mes
 void begin_message(ge::gen3::BitWriter& w, Q3ServerSlot& slot) {
   w.write_long(slot.client_command);
   for (int32_t c = slot.command_acknowledged + 1; c <= slot.command_sequence; c++) {
-    q3_write_server_command(w, c, slot.commands[size_t(c & (kQ3ReliableCommands - 1))]);
+    q3_write_server_command(w, c, slot.commands[size_t(c & (ge::gen3::kReliableCommands - 1))]);
     slot.command_sends++;
   }
 }
@@ -169,11 +169,11 @@ void add_command(Q3ServerEnd& end, int index, std::string_view text) {
   Q3ServerSlot& slot = end.slots[size_t(index)];
   slot.command_sequence++;
   // One past what the ring holds unacknowledged (exactly: the drop's own words then pass).
-  if (slot.command_sequence - slot.command_acknowledged == kQ3ReliableCommands + 1) {
+  if (slot.command_sequence - slot.command_acknowledged == ge::gen3::kReliableCommands + 1) {
     q3_server_drop(end, index, "Server command overflow");
     return;
   }
-  slot.commands[size_t(slot.command_sequence & (kQ3ReliableCommands - 1))] =
+  slot.commands[size_t(slot.command_sequence & (ge::gen3::kReliableCommands - 1))] =
       ge::gen3::wire_text(text);
 }
 
@@ -189,7 +189,7 @@ void send_game_state(Q3ServerEnd& end, int index, int32_t now_ms) {
   end.game.command_sequence = slot.command_sequence;
   end.game.client = index;
   q3_write_game_state(w, end.game);
-  w.write_byte(kQ3SvcEnd);
+  w.write_byte(ge::gen3::kSvcEnd);
   if (w.overflowed) {
     q3_server_drop(end, index, "The level's game state does not fit a message");
     return;
@@ -202,9 +202,9 @@ void send_game_state(Q3ServerEnd& end, int index, int32_t now_ms) {
 void send_snapshot(Q3ServerEnd& end, int index, const Q3SnapshotOut* snap, int32_t now_ms) {
   Q3ServerSlot& slot = end.slots[size_t(index)];
   const int32_t sequence = next_sequence(slot);
-  Q3SentFrame& frame = slot.frames[size_t(sequence & (kQ3SnapshotBackup - 1))];
+  Q3SentFrame& frame = slot.frames[size_t(sequence & (ge::gen3::kSnapshotBackup - 1))];
   frame.player = snap ? *snap->player : Q3PlayerState{};
-  frame.area_bytes = snap ? uint8_t(std::min(snap->areas.size(), size_t(kQ3AreaBytes))) : 0;
+  frame.area_bytes = snap ? uint8_t(std::min(snap->areas.size(), size_t(ge::gen3::kAreaBytes))) : 0;
   if (frame.area_bytes) std::memcpy(frame.areas, snap->areas.data(), frame.area_bytes);
   frame.entities.clear();
   if (snap) {
@@ -218,9 +218,10 @@ void send_snapshot(Q3ServerEnd& end, int index, const Q3SnapshotOut* snap, int32
   const Q3SentFrame* base = nullptr;
   int back = 0;
   if (slot.state == Q3SlotState::active && slot.delta_message > 0 &&
-      sequence - slot.delta_message < kQ3SnapshotBackup - 3) {
-    const Q3SentFrame& old = slot.frames[size_t(slot.delta_message & (kQ3SnapshotBackup - 1))];
-    if (frame.entities_before - old.entities_before <= kQ3StreamEntities - 128) {
+      sequence - slot.delta_message < ge::gen3::kSnapshotBackup - 3) {
+    const Q3SentFrame& old =
+        slot.frames[size_t(slot.delta_message & (ge::gen3::kSnapshotBackup - 1))];
+    if (frame.entities_before - old.entities_before <= ge::gen3::kStreamEntities - 128) {
       base = &old;
       back = sequence - slot.delta_message;
     }
@@ -236,8 +237,8 @@ void send_snapshot(Q3ServerEnd& end, int index, const Q3SnapshotOut* snap, int32
   to.server_time = snap                   ? snap->server_time
                    : slot.game_time_known ? slot.game_time_sent + (now_ms - slot.game_time_sent_ms)
                                           : now_ms;
-  to.flags = uint8_t(end.snapshot_bit | (slot.rate_delayed ? kQ3SnapRateDelayed : 0) |
-                     (slot.state != Q3SlotState::active ? kQ3SnapNotActive : 0));
+  to.flags = uint8_t(end.snapshot_bit | (slot.rate_delayed ? ge::gen3::kSnapRateDelayed : 0) |
+                     (slot.state != Q3SlotState::active ? ge::gen3::kSnapNotActive : 0));
   to.areas = {frame.areas, frame.area_bytes};
   to.player = &frame.player;
   to.entities = frame.entities;
@@ -263,8 +264,8 @@ void send_snapshot(Q3ServerEnd& end, int index, const Q3SnapshotOut* snap, int32
     Q3Sending going = slot.sending;
     if (attempt == 0) q3_send_write(w, going, q3_send_budget(slot.rate, slot.snapshot_ms), now_ms);
     for (int32_t pad = 0; attempt == 0 && pad < end.config.pad_packets; pad++)
-      w.write_byte(kQ3SvcNop);
-    w.write_byte(kQ3SvcEnd);
+      w.write_byte(ge::gen3::kSvcNop);
+    w.write_byte(ge::gen3::kSvcEnd);
     if (!w.overflowed) {
       if (attempt == 0) slot.sending = going;
       break;
@@ -547,7 +548,7 @@ void take_moves(Q3ServerEnd& end, int index, ge::gen3::BitReader& r, bool delta,
   Q3Command moves[ge::gen3::kMovesAMessage];
   const uint32_t key = ge::gen3::move_key(
       end.game.checksum_feed, slot.message_acknowledged,
-      slot.commands[size_t(slot.command_acknowledged & (kQ3ReliableCommands - 1))]);
+      slot.commands[size_t(slot.command_acknowledged & (ge::gen3::kReliableCommands - 1))]);
   const int count = q3_read_client_moves(r, key, moves);
   if (count == 0) {
     end.damaged++;
@@ -555,7 +556,8 @@ void take_moves(Q3ServerEnd& end, int index, ge::gen3::BitReader& r, bool delta,
   }
   // A snapshot's time to its client is the time to the FIRST packet that acknowledges it: the
   // packets after it, until the next snapshot lands, name the same one.
-  if (Q3SentFrame& told = slot.frames[size_t(slot.message_acknowledged & (kQ3SnapshotBackup - 1))];
+  if (Q3SentFrame& told =
+          slot.frames[size_t(slot.message_acknowledged & (ge::gen3::kSnapshotBackup - 1))];
       told.acknowledged_ms < 0)
     told.acknowledged_ms = now_ms;
   // A pure server lets nobody in before the proof: a game state's answer may be lost with the
@@ -596,7 +598,7 @@ void take_message(Q3ServerEnd& end, int index, std::span<const uint8_t> message,
   if (head.message_acknowledged < 0) return;
   slot.command_acknowledged = head.command_acknowledged;
   // Numbers no client of ours could mean: left unanswered, and nothing is owed again for them.
-  if (slot.command_acknowledged < slot.command_sequence - kQ3ReliableCommands) {
+  if (slot.command_acknowledged < slot.command_sequence - ge::gen3::kReliableCommands) {
     slot.command_acknowledged = slot.command_sequence;
     return;
   }
@@ -665,7 +667,7 @@ bool q3_server_set_seats(Q3ServerEnd& end, int seats, std::string& error) {
 
 void q3_server_level(Q3ServerEnd& end, int32_t server_id) {
   end.server_id = end.restarted_server_id = server_id;
-  end.snapshot_bit ^= kQ3SnapServerCount;
+  end.snapshot_bit ^= ge::gen3::kSnapServerCount;
   // A pure level's proofs are folded with a number no client saw before.
   end.proof_level_id = server_id;
   if (end.packs.pure)
@@ -680,7 +682,7 @@ void q3_server_level(Q3ServerEnd& end, int32_t server_id) {
 void q3_server_restart(Q3ServerEnd& end, int32_t server_id) {
   end.restarted_server_id = end.server_id;
   end.server_id = server_id;
-  end.snapshot_bit ^= kQ3SnapServerCount;
+  end.snapshot_bit ^= ge::gen3::kSnapServerCount;
 }
 
 ge::gen3::BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end) {
@@ -899,7 +901,7 @@ void q3_server_command(Q3ServerEnd& end, int slot, std::string_view text) {
 }
 
 void q3_server_set_string(Q3ServerEnd& end, int index, std::string_view value, uint64_t not_to) {
-  if (index < 0 || index >= kQ3ConfigStrings) return;
+  if (index < 0 || index >= ge::gen3::kConfigStrings) return;
   std::string& held = end.game.strings[size_t(index)];
   if (held == value) return;
   held = std::string(value);

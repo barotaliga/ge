@@ -241,16 +241,16 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| `svc.bad` | operation 0 (bad) | Never sent; a reader that meets it has lost the stream | done | games/shooters_edge/q3/server/q3_server_message.cpp |
-| `svc.nop` | operation 1 (no operation) | Skipped; the padding `sv_padPackets` adds | done | games/shooters_edge/q3/server/q3_server_message.cpp |
-| `svc.gamestate` | operation 2 (game state) | The level's config strings and baselines, then the client's number and the checksum feed | done | games/shooters_edge/q3/server/q3_server_message.cpp |
-| `svc.configstring` | operation 3 (config string) | Inside a game state: an index (16 bits) and a big string | done | games/shooters_edge/q3/server/q3_server_message.cpp |
-| `svc.baseline` | operation 4 (baseline) | Inside a game state: an entity's state as a delta from zeros | done | games/shooters_edge/q3/server/q3_server_message.cpp |
-| `svc.servercommand` | operation 5 (server command) | A sequence (32) and a string for the client game; repeated until acknowledged | done | games/shooters_edge/q3/server/q3_server_message.cpp |
-| `svc.download` | operation 6 (download) | A block of a file: its number, the size with block 0 (-1 and a reason: refused), its length and bytes | done | games/shooters_edge/q3/server/q3_server_message.cpp, games/shooters_edge/q3/net/q3_packs.cpp |
-| `svc.snapshot` | operation 7 (snapshot) | The server's time, the delta base, the flags, the area bits, the player's state, the entities | done | games/shooters_edge/q3/server/q3_server_message.cpp |
-| `svc.eof` | operation 8 (end) | Ends a message | done | games/shooters_edge/q3/server/q3_server_message.cpp |
-| `svc.head` | every message's first 32 bits | The last client command the server took | done | games/shooters_edge/q3/server/q3_server_message.cpp |
+| `svc.bad` | operation 0 (bad) | Never sent; a reader that meets it has lost the stream | done | kits/gen3/server_message_impl.hpp |
+| `svc.nop` | operation 1 (no operation) | Skipped; the padding `sv_padPackets` adds | done | kits/gen3/server_message_impl.hpp |
+| `svc.gamestate` | operation 2 (game state) | The level's config strings and baselines, then the client's number and the checksum feed | done | kits/gen3/server_message_impl.hpp |
+| `svc.configstring` | operation 3 (config string) | Inside a game state: an index (16 bits) and a big string | done | kits/gen3/server_message_impl.hpp |
+| `svc.baseline` | operation 4 (baseline) | Inside a game state: an entity's state as a delta from zeros | done | kits/gen3/server_message_impl.hpp |
+| `svc.servercommand` | operation 5 (server command) | A sequence (32) and a string for the client game; repeated until acknowledged | done | kits/gen3/server_message.cpp |
+| `svc.download` | operation 6 (download) | A block of a file: its number, the size with block 0 (-1 and a reason: refused), its length and bytes | done | kits/gen3/server_message.cpp, games/shooters_edge/q3/net/q3_packs.cpp |
+| `svc.snapshot` | operation 7 (snapshot) | The server's time, the delta base, the flags, the area bits, the player's state, the entities | done | kits/gen3/server_message_impl.hpp |
+| `svc.eof` | operation 8 (end) | Ends a message | done | kits/gen3/server_message_impl.hpp |
+| `svc.head` | every message's first 32 bits | The last client command the server took | done | kits/gen3/server_message_impl.hpp |
 | `svcmd.print` | `print "<text>"` | A line for the client's console: a drop told to everyone as `<name>^7 <reason>`, the server's last words | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `svcmd.disconnect` | `disconnect "<reason>"` | Sent to a client being dropped; bare at shutdown | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `svcmd.cs` | `cs <index> "<text>"` | A config string that changed mid-level | done | games/shooters_edge/q3/net/q3_net_server.cpp |
@@ -290,17 +290,17 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 | `delta.connect-packed` | the connect packet | From byte 12 on packed with the adaptive code, unpacked by the server before it reads the line | done | kits/gen3/adaptive.cpp |
 | `delta.string` | strings | Up to 1024 characters with the end (8192 for a big string); a byte above 127 and a percent sign become a full stop | done | kits/gen3/bits.cpp |
 | `delta.entity.count` | entity state: 51 fields | A fixed table ordered by how often a field changes; widths 0 (float), 8, 10, 16, 19, 24, 32 bits | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.entity.number` | entity number | 10 bits before the delta; 1023 ends a snapshot's list | done | games/shooters_edge/q3/server/q3_delta.cpp, games/shooters_edge/q3/server/q3_server_message.cpp |
+| `delta.entity.number` | entity number | 10 bits before the delta; 1023 ends a snapshot's list | done | games/shooters_edge/q3/server/q3_delta.cpp, kits/gen3/server_message_impl.hpp |
 | `delta.entity.remove` | the remove bit | A 1 bit after the number removes the entity | done | games/shooters_edge/q3/server/q3_delta.cpp |
 | `delta.entity.nochange` | the no-change bit | A 0 bit says nothing changed (written only when forced); an unchanged entity is otherwise left out | done | games/shooters_edge/q3/server/q3_delta.cpp |
 | `delta.entity.last-changed` | the field count byte | How many leading fields of the table the delta covers: up to the last that changed | done | games/shooters_edge/q3/server/q3_delta.cpp |
 | `delta.entity.zero` | the zero bit | A changed entity field first says whether its new value is zero; a zero sends nothing more | done | games/shooters_edge/q3/server/q3_delta.cpp |
 | `delta.float.small` | floats as small integers | A float that is a whole number from -4096 to 4095 goes as a 0 bit and 13 bits (the number plus 4096); any other as a 1 bit and its 32 bits | done | games/shooters_edge/q3/server/q3_delta.cpp |
 | `delta.int` | integer fields | The table's bit count; a negative count in the player's table means signed | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.baseline` | baselines | An entity new to a client is a delta from its baseline, taken after the level settled | done | games/shooters_edge/q3/server/q3_server_message.cpp, games/shooters_edge/q3/net/q3_serve.cpp |
+| `delta.baseline` | baselines | An entity new to a client is a delta from its baseline, taken after the level settled | done | kits/gen3/server_message_impl.hpp, games/shooters_edge/q3/net/q3_serve.cpp |
 | `delta.player.count` | player state: 48 fields | A fixed table; a count byte, then a changed bit a field; no zero bit | done | games/shooters_edge/q3/server/q3_delta.cpp |
 | `delta.player.arrays` | the four lists | One bit for any change; then for stats, persistant values, ammo and powerups a bit, a 16-bit mask of the entries that changed, and those entries (16 bits each; powerups 32) | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.player.always` | the player's state is always sent | From zeros when the snapshot has no base | done | games/shooters_edge/q3/server/q3_delta.cpp, games/shooters_edge/q3/server/q3_server_message.cpp |
+| `delta.player.always` | the player's state is always sent | From zeros when the snapshot has no base | done | games/shooters_edge/q3/server/q3_delta.cpp, kits/gen3/server_message_impl.hpp |
 | `delta.usercmd.time` | a command's time | A 1 bit and 8 bits when under 256 ms past the one before, else a 0 bit and 32 bits | done | games/shooters_edge/q3/server/q3_delta.cpp |
 | `delta.usercmd.fields` | a command's fields | Three angles (16 bits), forward, right, up (8), buttons (16), weapon (8), each behind a changed bit | done | games/shooters_edge/q3/server/q3_delta.cpp |
 | `delta.usercmd.keyed` | keyed commands | A client's moves: one bit for any change, each value XORed with a key that starts from the command's time | done | games/shooters_edge/q3/server/q3_delta.cpp |
@@ -680,7 +680,7 @@ The call names as the module's public list gives them, in the server's order. A 
 | `rule.sv.reliable` | server commands | Kept until acknowledged, 64 at most; every message repeats the unacknowledged ones | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `rule.sv.cs` | config strings | 1024 of them; a change mid-level goes to every primed or active client; the server info is not sent to an entity flagged against it | done | changes go to every primed or active client, the server info's not to a player whose entity is flagged against it (games/shooters_edge/q3/net/q3_serve.cpp, q3_net_server.cpp) |
 | `rule.sv.snapshot.base` | the delta base | The snapshot the client last acknowledged with a move that asked for deltas; whole when there is none, when it is 29 or more messages old, or when its entities left the ring | done | games/shooters_edge/q3/net/q3_net_server.cpp |
-| `rule.sv.snapshot.flags` | snapshot flags | 1 held back by rate, 2 the client is not in the game, 4 flips at every level start and restart | done | games/shooters_edge/q3/server/q3_server_message.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
+| `rule.sv.snapshot.flags` | snapshot flags | 1 held back by rate, 2 the client is not in the game, 4 flips at every level start and restart | done | kits/gen3/server_message_impl.hpp, games/shooters_edge/q3/net/q3_net_server.cpp |
 | `rule.sv.snapshot.areas` | area bits | The areas the player's area connects to, sent with every snapshot | done | games/shooters_edge/q3/net/q3_sight.cpp |
 | `rule.sv.snapshot.vis` | what a client is sent | Linked entities in an area connected to the player's and in a cluster visible from the player's; the map's visibility decides | done | games/shooters_edge/q3/net/q3_serve.cpp, games/shooters_edge/q3/net/q3_sight.cpp |
 | `rule.sv.snapshot.noclient` | flag: never sent | An entity flagged so is left out | done | games/shooters_edge/q3/net/q3_serve.cpp |
@@ -688,7 +688,7 @@ The call names as the module's public list gives them, in the server's order. A 
 | `rule.sv.snapshot.mask` | flag: a mask of clients | Sent only to the clients (below 32) in a bit mask | done | an entity flagged for a mask goes only to the clients below 32 whose bits it holds (games/shooters_edge/q3/net/q3_serve.cpp) |
 | `rule.sv.snapshot.broadcast` | flag: to everyone | Sent whatever the visibility | done | games/shooters_edge/q3/net/q3_serve.cpp |
 | `rule.sv.snapshot.portal` | flag: a portal | What is visible from the portal's far point is added, within its range when it has one | done | games/shooters_edge/q3/net/q3_serve.cpp |
-| `rule.sv.snapshot.order` | entity order | Rising number, each once, 1024 a snapshot at most | done | games/shooters_edge/q3/net/q3_serve.cpp, games/shooters_edge/q3/server/q3_server_message.cpp |
+| `rule.sv.snapshot.order` | entity order | Rising number, each once, 1024 a snapshot at most | done | games/shooters_edge/q3/net/q3_serve.cpp, kits/gen3/server_message_impl.hpp |
 | `rule.sv.snapshot.pace` | the pace | The next snapshot waits the longer of 1000/snaps ms and the time the last message takes at the client's rate (48 bytes of header counted, a message taken as 1500 at most) | done | games/shooters_edge/q3/net/q3_net_server.cpp |
 | `rule.sv.snapshot.lan` | LAN and local clients | A snapshot every frame, whatever the rate | done | `games/shooters_edge/q3/net/q3_net_server.cpp` (`unpaced`: private and loopback addresses) |
 | `rule.sv.snapshot.idle` | clients not in the game | An empty snapshot once a second, sooner while downloading | done | games/shooters_edge/q3/net/q3_net_server.cpp |
@@ -715,7 +715,7 @@ The call names as the module's public list gives them, in the server's order. A 
 | `rule.dl.budget` | blocks a snapshot | As many as the client's rate allows between two snapshots, one at least | done | games/shooters_edge/q3/net/q3_packs.cpp |
 | `rule.dl.never` | the game's own packs | `pak0` to `pak8` of `baseq3` and `missionpack` are never sent | done | games/shooters_edge/q3/net/q3_packs.cpp |
 | `rule.dl.where` | where a file is looked for | By its name under the home, base and CD paths | done | games/shooters_edge/q3/net/q3_dedicated.cpp (the mounted packs) |
-| `rule.dl.refusal` | a refusal | Block 0 with size -1 and the reason as a string | done | games/shooters_edge/q3/server/q3_server_message.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
+| `rule.dl.refusal` | a refusal | Block 0 with size -1 and the reason as a string | done | kits/gen3/server_message.cpp, games/shooters_edge/q3/net/q3_net_server.cpp |
 | `rule.pure.tell` | what a pure server tells | The ids and names of every pack it loaded; the packs the level used are told on every server | done | games/shooters_edge/q3/net/q3_packs.cpp |
 | `rule.pure.referenced` | which packs count as used | A pack a file was read from, except by a shader script, a text, a config, a level picture, a bot or arena file or a menu; the game, client game and menu modules' packs marked apart | done | games/shooters_edge/q3/net/q3_packs.cpp (`q3_packs_want_read`, `q3_pack_read_counts`), games/shooters_edge/q3/net/q3_dedicated.cpp (the rules' and bots' reads kept from the level's start): every pack outside baseq3, and in it the map's, the three programs' and each counted read's |
 | `rule.pure.touch` | the client game's pack | A dedicated pure server opens the client game module so its pack is among those told | done | games/shooters_edge/q3/net/q3_packs.cpp |

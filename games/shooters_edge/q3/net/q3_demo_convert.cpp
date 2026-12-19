@@ -48,7 +48,7 @@ struct Out {
   std::vector<uint8_t>* file = nullptr;
   int32_t message = 0;
   int32_t command = 0;  // the newest server command written
-  std::vector<std::string> strings = std::vector<std::string>(kQ3ConfigStrings);
+  std::vector<std::string> strings = std::vector<std::string>(ge::gen3::kConfigStrings);
   std::string level;  // the server id the game state was written for
   bool have_level = false;
   // Every player's slot and score as the eye was last told them (`scores_line`).
@@ -73,7 +73,7 @@ bool write_level(Out& o, const Q3TvState& s, int player, std::string& error) {
   ge::gen3::BitWriter w{buffer};
   w.write_long(0);
   q3_write_game_state(w, game);
-  w.write_byte(kQ3SvcEnd);
+  w.write_byte(ge::gen3::kSvcEnd);
   if (w.overflowed) {
     error = "the level's strings do not fit one message of the game's";
     return false;
@@ -177,7 +177,7 @@ bool write_frame(Out& o, const Q3TvState& s, int player, Q3ConvertNotes& notes,
     const std::vector<Q3EntityState> none(kQ3MaxEntities);
     q3_write_snapshot(w, to, o.have_last ? &from : nullptr, 1, none);
   }
-  w.write_byte(kQ3SvcEnd);
+  w.write_byte(ge::gen3::kSvcEnd);
   if (w.overflowed) {
     error = "the match at " + std::to_string(s.server_time) +
             " ms does not fit one message of the game's";

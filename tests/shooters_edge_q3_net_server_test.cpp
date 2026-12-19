@@ -204,9 +204,9 @@ struct Table {
     const cn::Q3Snapshot& snap = seat.end.stream.newest;
     seat.flags_seen |= snap.flags;
     const int slot = slot_of(seat);
-    if (slot < 0 || (snap.flags & cn::kQ3SnapNotActive)) return;
+    if (slot < 0 || (snap.flags & ge::gen3::kSnapNotActive)) return;
     const cn::Q3SentFrame& sent =
-        server.slots[size_t(slot)].frames[size_t(snap.message & (cn::kQ3SnapshotBackup - 1))];
+        server.slots[size_t(slot)].frames[size_t(snap.message & (ge::gen3::kSnapshotBackup - 1))];
     if (sent.message != snap.message) return;
     seat.snapshots_checked++;
     bool equal = ge::gen3::same_bits(snap.player, sent.player) &&
@@ -594,7 +594,7 @@ TEST(more_unacknowledged_commands_than_the_ring_drops_a_client) {
   Table t;
   Seat& ann = t.sit();
   t.run(500);
-  for (int i = 0; i < cn::kQ3ReliableCommands; i++)
+  for (int i = 0; i < ge::gen3::kReliableCommands; i++)
     cn::q3_server_command(t.server, 0, "print \"" + std::to_string(i) + "\"");
   CHECK(t.server.slots[0].state == cn::Q3SlotState::active);
   cn::q3_server_command(t.server, 0, "print \"one too many\"");

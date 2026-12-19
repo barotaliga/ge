@@ -299,7 +299,7 @@ Q3ServeTrialReport run_q3_serve_trial(const Q3ServeTrialOptions& options) {
     if (slot < 0 && !told.left) report.faults++;
     if (slot >= 0) told.server_score = g.clients[slot].ps.persistant[gc::kQ3PersScore];
     if (!told.left) {
-      for (int i = 0; i < kQ3ConfigStrings; i++)
+      for (int i = 0; i < ge::gen3::kConfigStrings; i++)
         if (end.stream.game.strings[size_t(i)] != serve->host.end.game.strings[size_t(i)])
           told.texts_differ++;
       if (!told.active || told.texts_differ != 0) report.faults++;

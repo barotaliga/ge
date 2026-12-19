@@ -60,7 +60,7 @@ struct Q3TvLine {
 // The match as a watcher holds it.
 struct Q3TvState {
   int32_t server_time = 0;  // ms
-  std::vector<std::string> strings = std::vector<std::string>(kQ3ConfigStrings);
+  std::vector<std::string> strings = std::vector<std::string>(ge::gen3::kConfigStrings);
   std::array<Q3TvPlayer, ge::classic::kQ3MaxClients> players = {};
   std::vector<Q3TvEntity> entities = std::vector<Q3TvEntity>(kQ3MaxEntities);
   std::vector<Q3TvLine> lines;  // told in the newest frame only

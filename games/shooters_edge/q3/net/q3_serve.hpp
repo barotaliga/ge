@@ -75,7 +75,7 @@ struct Q3ServeConfig {
 struct Q3View {
   ge::classic::Q3PlayerState player = {};
   std::vector<Q3EntityState> entities;
-  uint8_t areas[kQ3AreaBytes] = {};
+  uint8_t areas[ge::gen3::kAreaBytes] = {};
   int area_bytes = 0;
   int eyes = 0;  // 1, and one more for each portal looked through
 };

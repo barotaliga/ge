@@ -85,14 +85,15 @@ void write_message(Q3ClientEnd& end, int32_t now_ms) {
   const Q3ServerStream& s = end.stream;
   ge::gen3::write_client_head(w, {end.server_id, end.server_message, s.command_sequence});
   for (int32_t c = s.command_acknowledged + 1; c <= end.command_sequence; c++) {
-    ge::gen3::write_client_command(w, c, end.commands[size_t(c & (kQ3ReliableCommands - 1))]);
+    ge::gen3::write_client_command(w, c,
+                                   end.commands[size_t(c & (ge::gen3::kReliableCommands - 1))]);
     end.command_sends++;
   }
 
   const int repeats = std::clamp(end.config.packet_repeats, 0, 5);
   const int32_t sequence = end.channel.outgoing_sequence;
   const Q3ClientEnd::Sent& before =
-      end.sent[size_t((sequence - 1 - repeats) & (kQ3SnapshotBackup - 1))];
+      end.sent[size_t((sequence - 1 - repeats) & (ge::gen3::kSnapshotBackup - 1))];
   const int count = std::min(end.move_number - before.move_number, ge::gen3::kMovesAMessage);
   if (count >= 1) {
     Q3Command list[ge::gen3::kMovesAMessage];
@@ -111,7 +112,7 @@ void write_message(Q3ClientEnd& end, int32_t now_ms) {
   if (end.config.show_send)
     note(end, "out: message " + std::to_string(sequence) + ", " + std::to_string(w.size()) +
                   " bytes, " + std::to_string(std::max(count, 0)) + " moves");
-  end.sent[size_t(sequence & (kQ3SnapshotBackup - 1))] = {end.move_number, now_ms};
+  end.sent[size_t(sequence & (ge::gen3::kSnapshotBackup - 1))] = {end.move_number, now_ms};
   end.last_send_ms = now_ms;
   end.messages_out++;
 
@@ -127,7 +128,7 @@ void write_message(Q3ClientEnd& end, int32_t now_ms) {
 }
 
 void set_string(Q3ClientEnd& end, int index, std::string value) {
-  if (index < 0 || index >= kQ3ConfigStrings) return;
+  if (index < 0 || index >= ge::gen3::kConfigStrings) return;
   end.stream.game.strings[size_t(index)] = std::move(value);
   if (index == kSystemInfo)
     end.server_id = ge::gen3::packet_number(
@@ -139,8 +140,9 @@ void set_string(Q3ClientEnd& end, int index, std::string value) {
 int32_t round_trip(const Q3ClientEnd& end, int32_t now_ms) {
   const int32_t ran = end.stream.newest.player.command_time;
   const int32_t newest = end.channel.outgoing_sequence - 1;
-  for (int32_t back = 0; back < kQ3SnapshotBackup && newest - back >= 0; back++) {
-    const Q3ClientEnd::Sent& sent = end.sent[size_t((newest - back) & (kQ3SnapshotBackup - 1))];
+  for (int32_t back = 0; back < ge::gen3::kSnapshotBackup && newest - back >= 0; back++) {
+    const Q3ClientEnd::Sent& sent =
+        end.sent[size_t((newest - back) & (ge::gen3::kSnapshotBackup - 1))];
     if (sent.move_number <= 0 || sent.move_number + kQ3MovesHeld <= end.move_number) break;
     if (end.moves[size_t(sent.move_number & (kQ3MovesHeld - 1))].server_time <= ran)
       return std::clamp(now_ms - sent.ms, 0, 999);
@@ -195,9 +197,9 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
   if (message.size() > sizeof plain) return;
   std::memcpy(plain, message.data(), message.size());
   const int32_t sequence = end.channel.incoming_sequence;
-  ge::gen3::mask_server_message(
-      {plain, message.size()}, end.challenge, sequence,
-      end.commands[size_t(ge::gen3::peek_acknowledged(message) & (kQ3ReliableCommands - 1))]);
+  ge::gen3::mask_server_message({plain, message.size()}, end.challenge, sequence,
+                                end.commands[size_t(ge::gen3::peek_acknowledged(message) &
+                                                    (ge::gen3::kReliableCommands - 1))]);
   end.server_message = sequence;
   end.last_packet_ms = now_ms;
   end.messages_in++;
@@ -213,7 +215,7 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
     keep_block(end.recording, sequence, {plain, message.size()});
   }
   // An acknowledgement no server of ours could mean: nothing of ours is owed again for it.
-  if (end.stream.command_acknowledged < end.command_sequence - kQ3ReliableCommands)
+  if (end.stream.command_acknowledged < end.command_sequence - ge::gen3::kReliableCommands)
     end.stream.command_acknowledged = end.command_sequence;
   if (news.game_state) {
     end.game_states++;
@@ -258,7 +260,7 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
     end.snapshots++;
     if (end.stream.newest.delta_message >= 0) end.snapshots_delta++;
     // In the game at the first snapshot the server made for a client in it.
-    if (end.stage == Q3ClientStage::primed && !(end.stream.newest.flags & kQ3SnapNotActive))
+    if (end.stage == Q3ClientStage::primed && !(end.stream.newest.flags & ge::gen3::kSnapNotActive))
       end.stage = Q3ClientStage::active;
     end.ping_ms = round_trip(end, now_ms);
     event(end, Q3ClientEvent::Kind::snapshot, {}, sequence);
@@ -356,7 +358,7 @@ void q3_client_record(Q3ClientEnd& end) {
   Q3GameState now = end.stream.game;
   now.command_sequence = end.stream.command_sequence;
   q3_write_game_state(w, now);
-  w.write_byte(kQ3SvcEnd);
+  w.write_byte(ge::gen3::kSvcEnd);
   if (w.overflowed) {
     // Too much for one message: wait for the server's next game state instead.
     r.stage = Q3Recording::Stage::await_state;
@@ -459,12 +461,12 @@ void q3_client_idle(Q3ClientEnd& end, int32_t now_ms) {
 void q3_client_command(Q3ClientEnd& end, std::string_view text) {
   if (end.stage < Q3ClientStage::connected) return;
   // More unacknowledged than the ring holds: the link is broken.
-  if (end.command_sequence - end.stream.command_acknowledged >= kQ3ReliableCommands) {
+  if (end.command_sequence - end.stream.command_acknowledged >= ge::gen3::kReliableCommands) {
     over(end, "Client command overflow", true);
     return;
   }
   end.command_sequence++;
-  end.commands[size_t(end.command_sequence & (kQ3ReliableCommands - 1))] =
+  end.commands[size_t(end.command_sequence & (ge::gen3::kReliableCommands - 1))] =
       ge::gen3::wire_text(text);
 }
 

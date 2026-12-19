@@ -220,7 +220,7 @@ Played play(const std::string& root, const std::string& map, uint32_t seed, doub
         fold(out.match, uint32_t(s.server_time));
         for (int k = 0; k < 3; k++) fold(out.match, uint32_t(int32_t(s.player.origin[k] * 8)));
         if (counting) ping_sum += j.end.ping_ms, ping_n++;
-        if (out.in_after_s < 0 && !(s.flags & cn::kQ3SnapNotActive))
+        if (out.in_after_s < 0 && !(s.flags & ge::gen3::kSnapNotActive))
           out.in_after_s = double(server.now_us) / 1e6;
         std::fill(plain.begin(), plain.end(), uint8_t{0});
         std::memcpy(plain.data(), &s.player, sizeof s.player);
