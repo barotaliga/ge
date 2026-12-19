@@ -1,0 +1,715 @@
+# Return to Castle Wolfenstein ledger: the server and the common layer
+
+Reference: repository niclaslindstedt/rtcw, commit e75dabe3d20bc8e9f4fb0093dda381aefa3087a6 (RTCW-SP/ = id-Software/RTCW-SP 70951bc, single player 1.41; RTCW-MP/ = id-Software/RTCW-MP 937b209, multiplayer 1.41b). The SDL port's additions are left out.
+
+Half read: the server (src/server/ of both releases: settings, console commands, the handshake and its refusals, snapshots and what an entity is sent to whom, the remote console, the bot interface as seen, downloads, masters, the authorize and update servers), the common layer (src/qcommon/: protocol numbers, server and client message operations, the delta-coded entity, player and command records, the channel, connectionless words, the common settings and commands, the pack files and pure servers, the collision model's contents and surface flags, the map format) and the engine half of src/botlib/ as visible settings and files.
+
+Ours judged against barotaliga/ge origin/main 6800740. SP: marks a thing only the single player release has, MP: only the multiplayer release. Defaults are given as SP / MP where they differ. "in q3 module: lift to kit" means Quake III Arena's module (games/shooters_edge/q3/) has it and kits/gen3/ does not.
+
+
+## Totals
+
+Counts: `make ledger` counts this ledger's rows by section and the missing rows by rank (`porting/ledger-count.mjs`; `make ledger ARGS=--missing` for the missing count alone). No total is kept here by hand.
+
+Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 97 at rank 2, 125 at rank 3). Read with the five-way split of this game's ledger (client, client game and menus, single player rules, multiplayer rules, server); a `game` row is the module's (`games/shooters_edge/rtcw/`), an `engine` row the generation kit's (`kits/gen3/`).
+
+## Settings (cvars): server, common, bots
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| cvar.sv_hostname | sv_hostname "noname" / "WolfHost", archive+serverinfo | the server's name in browsers and the status answer | engine | done | engine/server/server_cvars.cpp; the default is the game's to give |
+| cvar.sv_maxclients | sv_maxclients 8 / 20 (16 on Mac), serverinfo+latch | player seats; SP forces 64 seats (enough for the AI casts) when the game type is single player, and spmap latches 32 | engine | done | engine/server/listen_console.cpp, engine/server/server.cpp; the SP forcing to 64 for casts is the game's |
+| cvar.sv_maxrate | sv_maxRate 0, archive+serverinfo | caps every client's rate; a value under 1000 is raised to 1000 | engine | done | engine/net/net_cvars.cpp sv_maxrate (names are read whatever their case) |
+| cvar.sv_minping | sv_minPing 0, archive+serverinfo | a connect whose challenge round trip is lower is refused (never a LAN client) | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp); kits/gen3/server_end.hpp has min_ping |
+| cvar.sv_maxping | sv_maxPing 0, archive+serverinfo | a connect whose challenge round trip is higher is refused (never a LAN client) | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp); kits/gen3/server_end.hpp has max_ping |
+| cvar.sv_floodprotect | sv_floodProtect 1, archive+serverinfo | an active client's game commands limited to one a second | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp); engine's sv_floodprot is another setting |
+| cvar.sv_allowanonymous | sv_allowAnonymous 0, serverinfo | told to the authorize server: whether players without a CD key may join; also in the info answer | game | not-taken | our design: no CD key authorization (accounts, docs/accounts.md) |
+| cvar.sv_privateclients | sv_privateClients 0, serverinfo | the first N seats are kept for clients that give sv_privatePassword; browsers count seats without them | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp); kits/gen3/server_end.hpp has private_clients |
+| cvar.sv_privatepassword | sv_privatePassword "", temp | the password that opens the private seats | engine | missing | rank 3: kits/gen3/server_end.hpp has private_password; no setting registers it |
+| cvar.rconpassword | rconPassword "", temp | the remote console's password; empty: no remote console | engine | missing | rank 2: engine/server/server_cvars.cpp has rcon_password; the spelling rconPassword is a synonym only in the q3 module (games/shooters_edge/q3/net/q3_dedicated.cpp) |
+| cvar.sv_fps | sv_fps 20 (MP update server 60), temp | server frames a second; under 1 is set back to 10 | engine | done | engine/net/net_cvars.cpp |
+| cvar.sv_timeout | sv_timeout 120 / 240, temp | seconds of silence before a client is dropped "timed out" | engine | done | engine/server/server_cvars.cpp; the default is the game's |
+| cvar.sv_zombietime | sv_zombietime 2, temp | seconds a dropped client's seat is held before it is free | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated_create.cpp); kits/gen3/server_end.hpp has zombie_ms |
+| cvar.sv_reconnectlimit | sv_reconnectlimit 3 | seconds that must pass before the same address may connect again | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated_create.cpp); kit has reconnect_ms |
+| cvar.sv_allowdownload | sv_allowDownload 1 (MP archive) | lets clients fetch missing packs from the server | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
+| cvar.sv_dl_maxrate | MP: sv_dl_maxRate 42000 (update server 60000), archive | the rate cap used while a client is downloading, in place of sv_maxRate; its snapshots ignore snaps pacing then | engine | missing | rank 2: nowhere |
+| cvar.sv_master1 | sv_master1 "master.gmistudios.com" / "wolfmaster.idsoftware.com" | the first master server heartbeats go to | engine | not-taken | our design: our own masters (games/shooters_edge/classic/protocol/masters.cpp); the id and GMI hosts are gone |
+| cvar.sv_master2_5 | sv_master2 .. sv_master5 "", archive | further master servers; MP clears one whose name will not resolve | engine | missing | rank 2: engine has one sv_master list (engine/server/server_cvars.cpp); the numbered names are in the q3 module only (games/shooters_edge/q3/net/q3_dedicated_create.cpp) |
+| cvar.sv_keywords | sv_keywords "", serverinfo | words for browsers; "demo" is put in front when fs_restrict is on | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
+| cvar.protocol | protocol 49 / 60, rom+serverinfo | the protocol number this server speaks | game | missing | rank 1: RTCW's numbers; the kit takes a game's number (kits/gen3/server_end.hpp kProtocol) |
+| cvar.mapname | mapname "nomap", rom+serverinfo | the running map's name | engine | missing | rank 3: in q3 module: lift to kit |
+| cvar.nextmap | nextmap "", temp | the line run when a map ends; set to "map_restart 0" at each spawn | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated_internal.hpp); kits/gen3/lines.hpp runs vstr chains |
+| cvar.sv_cheats | sv_cheats 0 / 1, rom+systeminfo | cheats allowed; set by the map command: 1 after devmap or spdevmap, 0 after map or spmap | engine | done | engine/console/cvar.cpp |
+| cvar.sv_serverid | sv_serverid 0, rom+systeminfo | the id of this run of the level, sent in the system info; changes at every spawn and restart | engine | missing | rank 3: in q3 module: lift to kit; kits/gen3/server_end.hpp keeps server_id but no setting |
+| cvar.sv_pure | sv_pure 0 / 1, systeminfo | pure server: clients must play only out of the server's packs | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated_create.cpp); kits/gen3/packs.hpp has the proof |
+| cvar.sv_paks | sv_paks "", rom+systeminfo | checksums of every pack the server has, when pure | engine | done | kits/gen3/packs.cpp |
+| cvar.sv_paknames | sv_pakNames "", rom+systeminfo | names of every pack the server has, when pure | engine | done | kits/gen3/packs.cpp |
+| cvar.sv_referencedpaks | sv_referencedPaks "", rom+systeminfo | checksums of the packs this level reads from | engine | done | kits/gen3/packs.cpp |
+| cvar.sv_referencedpaknames | sv_referencedPakNames "", rom+systeminfo | names of the packs this level reads from (what a client downloads) | engine | done | kits/gen3/packs.cpp |
+| cvar.sv_showloss | sv_showloss 0 | prints a client's lost packets | engine | missing | rank 3: nowhere |
+| cvar.sv_padpackets | sv_padPackets 0 | pads every snapshot with that many do-nothing bytes, to test rates | engine | missing | rank 3: kits/gen3/server_end.hpp has pad_packets; no setting |
+| cvar.sv_killserver | sv_killserver 0 | set by the menus: the next frame shuts the server down ("Server was killed.") and clears it | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated.cpp) |
+| cvar.sv_mapchecksum | sv_mapChecksum "", rom | the map's collision checksum, set at spawn | engine | missing | rank 3: nowhere |
+| cvar.sv_lanforcerate | MP: sv_lanForceRate 1, archive | a LAN client gets rate 99999 and a snapshot every frame; 0 holds LAN clients to their own rate | engine | missing | rank 3: kits/gen3/server_end.hpp has lan_force_rate; no setting. SP always forces it |
+| cvar.sv_onlyvisibleclients | MP: sv_onlyVisibleClients 0 | sent as a second number after the challenge; the client then counts only visible players | game | missing | rank 3: RTCW's extra challenge word; the kit's offer hook could carry it (kits/gen3/server_end.hpp) |
+| cvar.sv_showaveragebps | MP: sv_showAverageBPS 0 | prints the snapshot bytes a second, per client, peak and the compression ratio over a 10-frame window | engine | missing | rank 3: nowhere |
+| cvar.sv_serverrestarting | MP: sv_serverRestarting, set 1 during a spawn or map_restart, then 0 | lets the game tell a restart from a fresh load | game | missing | rank 3:  |
+| cvar.dmflags | dmflags 0 (SP serverinfo) | deathmatch flags | game | missing | rank 3: named in server sheets only (engine/server/sheet.cpp) |
+| cvar.fraglimit | fraglimit 20 serverinfo / 0 | frag limit | game | missing | rank 3:  |
+| cvar.timelimit | timelimit 0, serverinfo | time limit | game | missing | rank 2:  |
+| cvar.g_gametype | g_gametype 0 / 5, serverinfo+latch (+userinfo by the map command; SP archive at spawn) | game type; sp-prefixed map commands set single player (2); a plain map out of single player sets free for all; MP map_restart sets 5 or 7 when the map's worldspawn does not allow the asked type | game | missing | rank 1:  |
+| cvar.g_gameskill | g_gameskill 1 (2 at spawn, archive) / 3, serverinfo+latch | the skill; in the info answer as gameskill | game | missing | rank 1:  |
+| cvar.g_friendlyfire | MP: g_friendlyFire 1, serverinfo+archive | friendly fire; in the info answer as friendlyFire | game | missing | rank 2:  |
+| cvar.g_maxlives | MP: g_maxlives 0, archive+latch+serverinfo | lives per player; the info answer says maxlives 1 or 0 | game | missing | rank 2:  |
+| cvar.g_noteamswitching | MP: g_noTeamSwitching 0, archive | tournament mode; the info answer says tourney; a reset game state waits for players in place of warmup | game | missing | rank 2:  |
+| cvar.g_usertimelimit | MP: g_userTimeLimit 0 | the time limit a player vote set | game | missing | rank 3:  |
+| cvar.g_useralliedrespawntime | MP: g_userAlliedRespawnTime 0 | the Allied respawn time a vote set | game | missing | rank 3:  |
+| cvar.g_useraxisrespawntime | MP: g_userAxisRespawnTime 0 | the Axis respawn time a vote set | game | missing | rank 3:  |
+| cvar.g_altstopwatchmode | MP: g_altStopwatchMode 0, archive | the other stopwatch rule | game | missing | rank 3:  |
+| cvar.g_mingameclients | MP: g_minGameClients 8, serverinfo | players needed before a match starts | game | missing | rank 3:  |
+| cvar.g_complaintlimit | MP: g_complaintlimit 3, archive | team-kill complaints before a kick | game | missing | rank 3:  |
+| cvar.gamestate | MP: gamestate -1, wolfinfo+rom | the match phase (initialize, waiting for players, warmup, playing, intermission, reset); map sets initialize | game | missing | rank 1:  |
+| cvar.g_currentround | MP: g_currentRound 0, wolfinfo | the stopwatch round; map sets 0 | game | missing | rank 2:  |
+| cvar.g_nexttimelimit | MP: g_nextTimeLimit 0, wolfinfo | the stopwatch time to beat; map sets 0 | game | missing | rank 2:  |
+| cvar.g_axismaxlives | MP: g_axismaxlives 0 | Axis lives limit (registered for the menus) | game | missing | rank 3:  |
+| cvar.g_alliedmaxlives | MP: g_alliedmaxlives 0 | Allied lives limit (registered for the menus) | game | missing | rank 3:  |
+| cvar.g_fastres | MP: g_fastres 0, archive | quick revive | game | missing | rank 3:  |
+| cvar.g_fastresmsec | MP: g_fastResMsec 1000, archive | the quick revive time | game | missing | rank 3:  |
+| cvar.g_voteflags | MP: g_voteFlags 255, archive+serverinfo | which votes are allowed | game | missing | rank 2:  |
+| cvar.g_antilag | MP: g_antilag 0, archive+serverinfo | lag compensation of shots; copied into the info answer | game | missing | rank 2:  |
+| cvar.g_reloading | SP: g_reloading 0, rom | the game is reloading after death or a save; map commands and loadgame are refused while it is set (but for next-map reloads) | game | missing | rank 2:  |
+| cvar.savegame_loading | savegame_loading 0, rom (SP: 1 loading a save, 2 a same-map restart; MP always set 0 by map) | tells the game and client a save is being loaded | game | missing | rank 1: SP saves |
+| cvar.savegame_filename | SP: savegame_filename | the save file being loaded | game | missing | rank 1: SP saves |
+| cvar.g_episode | SP: g_episode, set 0 by every map command | the campaign episode | game | missing | rank 2:  |
+| cvar.g_dowarmup | g_doWarmup, set 0 by sp map commands | warmup on or off; map_restart's delay is skipped when it is off (SP) | game | missing | rank 3:  |
+| cvar.fogreset | SP: r_mapFogColor, r_waterFogColor, r_savegameFogColor set "0" by every map command | the level's fog is cleared before a new map | game | missing | rank 3:  |
+| cvar.com_expectedhunkusage | com_expectedhunkusage, from hunkusage.dat by map, -1 when unknown | the memory a map is expected to use, for the loading bar | game | missing | rank 3:  |
+| cvar.version | version, rom+serverinfo | the engine's build and platform string | engine | missing | rank 3: engine/cli has a version command, no setting |
+| cvar.com_hunkmegs | com_hunkMegs 72 (least 54) / 56 (least 42), latch+archive | the big memory block's size | engine | not-taken | our design: memory grows as needed; there is no hunk to size |
+| cvar.com_zonemegs | MP: com_zoneMegs 16, latch+archive | the small-allocation zone's size | engine | not-taken | our design: no fixed zone |
+| cvar.journal | journal 0, init | record (1) or play back (2) every event and file read | engine | not-taken | our design: input logs and recordings (engine/play, docs/replays.md) |
+| cvar.dedicated | dedicated 0, latch (dedicated build: 1, MP 2 rom) | 1 a LAN dedicated server, 2 one that reports to masters | engine | missing | rank 3: the dedicated process exists (engine/server, ge_add_server) but no dedicated 1/2 setting |
+| cvar.com_maxfps | com_maxfps 85, archive (MP also latch) | frames a second cap | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars_names.cpp) |
+| cvar.com_blood | com_blood 1, archive | blood on or off | game | missing | rank 3:  |
+| cvar.developer | developer 0, temp | extra prints | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars_names.cpp) |
+| cvar.logfile | logfile 0, temp | writes the console to a log file (1 buffered, 2 flushed) | engine | missing | rank 3: engine/play/session_flags.cpp has a logfile flag, not this setting |
+| cvar.timescale | timescale 1, cheat+systeminfo | game speed | engine | done | engine/loop/game_speed.hpp |
+| cvar.fixedtime | fixedtime 0, cheat | fixed frame time | engine | done | engine/loop/game_speed.hpp |
+| cvar.timedemo | timedemo 0, cheat | play a recording as fast as it draws | engine | done | engine/replay/timedemo.cpp |
+| cvar.com_showtrace | com_showtrace 0, cheat | prints trace counts | engine | missing | rank 3:  |
+| cvar.com_dropsim | com_dropsim 0, cheat | drops that share of packets on purpose | engine | missing | rank 3: engine/net has net_fakeloss (another name) |
+| cvar.viewlog | viewlog 0, cheat | shows the Windows console window | engine | not-taken | our design: Windows-only window |
+| cvar.com_speeds | com_speeds 0 | prints time per frame part (all, server, game, client, renderer) | engine | missing | rank 3:  |
+| cvar.com_cameramode | com_cameraMode 0, cheat | camera mode switch | game | missing | rank 3:  |
+| cvar.com_buildscript | com_buildScript 0 | touches every asset for build scripts; SP lets map commands run while reloading | engine | missing | rank 3:  |
+| cvar.com_noerrorinterrupt | com_noErrorInterrupt 0 | debugger break on error off | engine | not-taken | our design: debugger hook, not a setting |
+| cvar.com_hunkused | com_hunkused 0 | memory used, written for the loading bar | game | missing | rank 3:  |
+| cvar.cl_paused | cl_paused 0, rom | the client is paused (a menu); a server with one human client pauses with it | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_net_cvars.cpp) |
+| cvar.sv_paused | sv_paused 0, rom | the server is paused | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated.cpp) |
+| cvar.sv_running | sv_running 0, rom | a server is running | engine | missing | rank 3: in q3 module: lift to kit |
+| cvar.cl_running | cl_running 0, rom | a client is running | engine | missing | rank 3:  |
+| cvar.com_introplayed | com_introplayed 0, archive | the intro film has played | game | missing | rank 3:  |
+| cvar.com_recommendedset | com_recommendedSet 0, archive | recommended graphics were applied | game | missing | rank 3:  |
+| cvar.r_highqualityvideo | r_highQualityVideo 1, archive | films drawn at full quality | game | missing | rank 3:  |
+| cvar.devdll | MP: devdll 1, rom | developer module loading | engine | not-taken | our design: modules are hosted by the game's module host |
+| cvar.vm_game | vm_cgame, vm_game, vm_ui 0, archive | how each module runs; RTCW has native libraries only (MP forces native for the server module) | engine | not-taken | our design: the game's module host decides (docs/porting/rules.md) |
+| cvar.cm_noareas | cm_noAreas 0, cheat | traces ignore area portals | engine | missing | rank 3: nowhere |
+| cvar.cm_nocurves | cm_noCurves 0, cheat | traces ignore curved patches | engine | missing | rank 3: nowhere |
+| cvar.cm_playercurveclip | cm_playerCurveClip 1, archive+cheat | player boxes collide with patches | engine | missing | rank 3: nowhere |
+| cvar.cm_debugsize | cm_debugSize 2, with r_debugSurface 0 and r_debugSurfaceUpdate 1 | draws the patch collision near the crosshair | engine | missing | rank 3:  |
+| cvar.fs_game | fs_game "", init+systeminfo | the mod folder over main; clients switch to the server's | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_remote_map_pack.cpp) |
+| cvar.fs_basepath | fs_basepath (install folder), init | where main/ is | engine | missing | rank 3: the search path takes folders (engine/vfs) but no setting by this name |
+| cvar.fs_homepath | fs_homepath, init | where written files go | engine | missing | rank 3:  |
+| cvar.fs_basegame | fs_basegame "", init | a second base folder under the mod | engine | missing | rank 3:  |
+| cvar.fs_cdpath | fs_cdpath (the CD drive), init | a search path on the CD | engine | not-taken | our design: no CD |
+| cvar.fs_copyfiles | fs_copyfiles 0, init | copies files read from the CD path into the base path | engine | not-taken | our design: no CD |
+| cvar.fs_debug | fs_debug 0 | prints where every file is found | engine | missing | rank 3:  |
+| cvar.fs_restrict | fs_restrict "", init | demo mode: only the demo folder's pack, loose files only .cfg .menu .game .dat and demos | engine | not-taken | our design: no restricted demo build |
+| cvar.net_qport | net_qport (random), init | this client's channel number, sent so a server finds it after a router moves its port | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_net_cvars.cpp); kits/gen3/channel.hpp carries the qport |
+| cvar.showpackets | showpackets 0, temp | prints every channel packet | engine | missing | rank 3: in q3 module: lift to kit; kits/gen3/server_end.hpp has show_packets |
+| cvar.showdrop | showdrop 0, temp | prints dropped and out-of-order packets | engine | missing | rank 3: in q3 module: lift to kit; kit has show_drop |
+| cvar.net_port | net_port 27960 (from the platform layer) | the server's UDP port; browsers scan four ports from 27960 | engine | done | engine/server/server_cvars.cpp |
+| cvar.net_ip | net_ip "localhost" (platform layer) | the address to listen on | engine | done | engine/server/server_cvars.cpp |
+| cvar.bot_enable | bot_enable 1 / 0, latch at spawn | bots and the bot library on; SP casts need it and the single player type turns it on | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_server_settings.cpp) |
+| cvar.bot_developer | bot_developer 0 | bot developer mode | engine | missing | rank 3: nowhere |
+| cvar.bot_debug | bot_debug 0 | draws bot debugging (with the next ones) | engine | missing | rank 3: nowhere |
+| cvar.bot_groundonly | bot_groundonly 1 | debug drawing shows only ground faces of areas | engine | missing | rank 3: nowhere |
+| cvar.bot_reachability | bot_reachability 0 | debug drawing shows every reachability | engine | missing | rank 3: nowhere |
+| cvar.bot_highlightarea | bot_highlightarea 0 | debug drawing highlights an area | engine | missing | rank 3: nowhere |
+| cvar.bot_testhidepos | bot_testhidepos 0 | debug: tests hide spots | engine | missing | rank 3: nowhere |
+| cvar.bot_testroutevispos | SP: bot_testroutevispos 0 | debug: tests the first visible place along a route | engine | missing | rank 3: nowhere |
+| cvar.bot_thinktime | bot_thinktime 100 | milliseconds between bot thinks | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/server/q3_server_settings.cpp) |
+| cvar.bot_reloadcharacters | bot_reloadcharacters 0 | reloads bot characters every time | engine | missing | rank 3: in q3 module: lift to kit; kits/gen3/mod_bots_world.cpp reads it |
+| cvar.bot_testichat | bot_testichat 0 | tests bot opening chats | engine | missing | rank 3: nowhere |
+| cvar.bot_testrchat | bot_testrchat 0 | tests bot reply chats | engine | missing | rank 3: nowhere |
+| cvar.bot_fastchat | bot_fastchat 0 | bots chat often | engine | missing | rank 3: in q3 module: lift to kit |
+| cvar.bot_nochat | bot_nochat 0 | bots never chat | engine | missing | rank 3: in q3 module: lift to kit |
+| cvar.bot_grapple | bot_grapple 0 | bots may use a grapple | engine | missing | rank 3: in q3 module: lift to kit |
+| cvar.bot_rocketjump | bot_rocketjump 1 | bots may rocket jump | engine | missing | rank 3: in q3 module: lift to kit |
+| cvar.bot_miniplayers | bot_miniplayers 0 | least players kept in the game with bots | engine | missing | rank 3: nowhere |
+
+## Setting flags
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| flag.archive | archive (1) | written to the config file | engine | done | engine/console/cvar.hpp kArchive |
+| flag.userinfo | userinfo (2) | sent to the server in the client's info | engine | done | engine/console/cvar.hpp kUserInfo |
+| flag.serverinfo | serverinfo (4) | in the server info config string and the status answer | engine | done | engine/console/cvar.hpp kServerInfo |
+| flag.systeminfo | systeminfo (8) | copied to every client in the system info config string (up to 8192 characters) | engine | missing | rank 2: no such flag in engine/console; the q3 module builds its system info by hand |
+| flag.init | init (16) | only settable on the command line | engine | missing | rank 3:  |
+| flag.latch | latch (32) | a new value waits for the next map | engine | done | engine/console/cvar.hpp kLatch |
+| flag.rom | rom (64) | display only | engine | done | engine/console/cvar.hpp kReadOnly |
+| flag.user_created | user created (128) | made by a set command | engine | done | engine/console/cvar.hpp kCreated |
+| flag.temp | temp (256) | settable without cheats, never archived | engine | missing | rank 3: not a flag of ours (anything without archive) |
+| flag.cheat | cheat (512) | only while sv_cheats is 1 | engine | done | engine/console/cvar.hpp kCheat |
+| flag.norestart | norestart (1024) | kept by cvar_restart | engine | missing | rank 3:  |
+| flag.wolfinfo | MP: wolfinfo (2048) | a third info string for the match state, sent as config string 36 whenever one changes | game | missing | rank 1: MP match state |
+
+## Console commands: server and common
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| cmd.map | map <name> | starts a map (a deathmatch-type game: out of single player the type becomes free for all); "Can't find map maps/<name>.bsp"; cheats off; MP resets gamestate, g_currentRound, g_nextTimeLimit | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated_maps.cpp); RTCW's resets are the game's |
+| cmd.devmap | devmap <name> | as map, cheats on, bots killed | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated_maps.cpp) |
+| cmd.spmap | spmap <name> | starts a map as single player: type 2, warmup off, 32 seats latched, cheats off; SP accepts a save name (.svg) and loads it (copies it to save/current.svg first) | game | missing | rank 1: SP campaign start; in q3 module a different spmap exists |
+| cmd.spdevmap | spdevmap <name> | as spmap with cheats on | game | missing | rank 1:  |
+| cmd.map_restart | map_restart [delay] [MP: new phase] | restarts the level without a new game state; delay in seconds (SP default 0 in single player, else 5; set in the warmup config string); a changed sv_maxclients (SP also g_gametype) respawns instead ("variable change -- restarting." / MP "sv_maxclients variable change -- restarting."); SP restores the save's time when a save is loading; MP checks the map allows the game type and moves the match phase | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated_maps.cpp); the phase rules are the game's |
+| cmd.loadgame | loadgame <name> | loads save/<name>.svg: on the same map a restart (savegame_loading 2), else spdevmap or spmap of the save; refused while loading or reloading (SP); "You must specify a savegame to load", "Can't find savegame <file>" | game | missing | rank 1: SP saves (MP registers it too) |
+| cmd.killserver | killserver | shuts the server down | engine | missing | rank 2: in q3 module: lift to kit |
+| cmd.kick | kick <name> | drops a player ("was kicked" / MP "player kicked"); "kick all" drops every remote client, "kick allbots" every bot; "Cannot kick host player"; "Usage: kick <player name>" | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated_maps.cpp); engine/server/admin.cpp kicks for our server |
+| cmd.clientkick | clientkick <slot> | drops a player by seat; "Bad slot number", "Bad client slot", "Client N is not active", "Usage: kicknum <client number>" | engine | missing | rank 2: in q3 module: lift to kit |
+| cmd.banuser | banUser <name> | asks the authorize server to ban the player's address ("<name> was banned from coming back") | engine | not-taken | our design: bans are ours (engine/server/bans.cpp), no authorize server |
+| cmd.banclient | banClient <slot> | the same by seat | engine | not-taken | our design: engine/server/bans.cpp |
+| cmd.status | status | the map and a table: seat, score, ping (CNCT connecting, ZMBI zombie), name, last message age, address, qport, rate | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated.cpp) |
+| cmd.serverinfo | serverinfo | prints "Server info settings:" and every serverinfo setting | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated_maps.cpp) |
+| cmd.systeminfo | systeminfo | prints "System info settings:" and every systeminfo setting | engine | missing | rank 3: in q3 module: lift to kit |
+| cmd.dumpuser | dumpuser <name> | prints a player's info string ("Usage: info <userid>") | engine | missing | rank 3: in q3 module: lift to kit |
+| cmd.heartbeat | heartbeat | sends a heartbeat to the masters at once | engine | missing | rank 3: in q3 module: lift to kit |
+| cmd.sectorlist | sectorlist | prints how many entities each sector of the entity space holds | engine | missing | rank 3: nowhere (kits/gen3/space.hpp has the sectors) |
+| cmd.say | say <text> | dedicated only: chat to all as "console: <text>" | engine | missing | rank 2: in q3 module: lift to kit |
+| cmd.gamecompletestatus | MP: gameCompleteStatus | sends the match result to the masters | game | not-taken | our design: match reports go to our accounts (docs/accounts.md) |
+| cmd.cmdlist | cmdlist | lists commands | engine | done | engine/console/console_builtins.cpp |
+| cmd.exec | exec <file> | runs a cfg | engine | done | engine/console/console_builtins.cpp |
+| cmd.vstr | vstr <setting> | runs a setting's text | engine | done | kits/gen3/lines.hpp |
+| cmd.echo | echo <text> | prints | engine | done | engine/console/console_builtins.cpp |
+| cmd.wait | wait | holds the rest of the line a frame | engine | done | engine/console/console_builtins.cpp |
+| cmd.set | set / sets / setu / seta | sets a setting; sets marks it serverinfo, setu userinfo, seta archive | engine | done | engine/console/console_builtins.cpp, console_more.cpp |
+| cmd.toggle | toggle <setting> | flips 0 and 1 | engine | done | engine/console/script.cpp |
+| cmd.reset | reset <setting> | back to its default | engine | done | engine/console/console_builtins.cpp |
+| cmd.cvarlist | cvarlist | lists settings with their flags | engine | done | engine/console/console_builtins.cpp |
+| cmd.cvar_restart | cvar_restart | every setting back to its default | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated.cpp) |
+| cmd.writeconfig | writeconfig <file> | writes the settings and binds | engine | done | engine/console/console_more.cpp |
+| cmd.quit | quit | exits | engine | done | engine/server/main_run.cpp |
+| cmd.path | path | prints the search path and the server's pure packs | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_dedicated_maps.cpp) |
+| cmd.dir | dir <folder> [ending] | lists files | engine | done | games/shooters_edge/classic/content/fs_words.cpp |
+| cmd.fdir | fdir <filter> | lists files matching a filter ("example: fdir *q3dm*.bsp") | engine | done | games/shooters_edge/classic/content/fs_words.cpp |
+| cmd.touchfile | touchFile <file> | opens a file so its pack counts as used | engine | missing | rank 3:  |
+| cmd.meminfo | meminfo | memory report | engine | not-taken | our design: no hunk or zone (engine/prof reports memory) |
+| cmd.zonelog | MP: zonelog | zone allocation log | engine | not-taken | our design: no zone |
+| cmd.hunklog | hunklog / hunksmalllog | hunk allocation logs | engine | not-taken | our design: no hunk |
+| cmd.vmprofile | vmprofile / vminfo | module profile and info | engine | missing | rank 3: vminfo in q3 module (games/shooters_edge/q3/net/q3_dedicated_maps.cpp); native modules have none |
+| cmd.error | error / crash / freeze | developer only: forces an error, a crash, a hang | engine | not-taken | our design: test hooks, not commands |
+| cmd.changevectors | changeVectors | prints the delta change-vector statistics (SP's codec) | engine | missing | rank 3:  |
+
+## Connectionless packet words
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| oob.getstatus | getstatus | asks the server for its info and its player lines (score, ping, name); ignored while the single-player game type runs | engine | done | kits/gen3/browse.cpp, server_end_impl.hpp (single-player hiding) |
+| oob.getinfo | getinfo | asks for the short info string a browser lists; ignored in the single-player game type | engine | done | kits/gen3/browse.cpp |
+| oob.getchallenge | getchallenge | asks for a challenge number before connecting; MP ignores it in the single-player game type | engine | done | kits/gen3/oob.hpp, server_end.hpp |
+| oob.getchallenge.auth | getchallenge through the authorize server | a non-LAN challenge is first checked with the authorize server (getIpAuthorize); a time-out lets the client in | engine | not-taken | our design: no CD-key authorization; challenges are answered at once (kits/gen3/server_end.hpp) |
+| oob.connect | connect "<userinfo>" | joins with protocol, qport and challenge in the user info | engine | done | kits/gen3/oob.hpp, server_end_impl.hpp |
+| oob.connect.mp_huff | MP: connect compressed | MP's connect packet is Huffman-compressed from byte 12 | engine | done | kits/gen3/adaptive.cpp, oob.cpp |
+| oob.connect.sp_plain | SP: connect plain | SP's connect user info travels uncompressed | game | missing | rank 1: the SP protocol needs a plain connect beside the compressed one |
+| oob.ipAuthorize | ipAuthorize <challenge> <demo/accept/unknown/deny> | the authorize server's answer about a client's CD key | engine | not-taken | our design: no authorize server |
+| oob.rcon | rcon <password> <command> | runs a console command on the server, the output sent back as print packets | engine | done | kits/gen3/server_end.hpp (rcon, rcon_gap 500 ms) |
+| oob.disconnect | disconnect | a client or server says the connection is over | engine | done | kits/gen3/oob.hpp |
+| oob.getUpdateInfo | MP: getUpdateInfo | asks the update server whether a newer installer exists | engine | not-taken | our design: no auto-update |
+| oob.updateResponse | MP: updateResponse 1 <installer> / 0 | the update server's answer, read from versionmap.cfg ("RTCW-VersionMap") | engine | not-taken | our design: no auto-update |
+| oob.challengeResponse | challengeResponse <n> | the server's challenge number | engine | done | kits/gen3/oob.hpp |
+| oob.challengeResponse.mp | MP: challengeResponse <n> <onlyVisibleClients> | MP adds a second number: whether the server sends only visible clients | game | missing | rank 2: the kit's answer has one number |
+| oob.connectResponse | connectResponse | the server took the connect | engine | done | kits/gen3/oob.hpp |
+| oob.print | print <text> | a line for the client's console (refusals, rcon output) | engine | done | kits/gen3/oob.hpp |
+| oob.statusResponse | statusResponse | info string then one "score ping \"name\"" line a player | engine | done | kits/gen3/browse.cpp |
+| oob.infoResponse | infoResponse | challenge, protocol, hostname, mapname, clients (private seats left out), sv_maxclients less private, gametype, pure, minPing, maxPing, game, sv_allowAnonymous, gameskill | engine | done | kits/gen3/browse.cpp (the game names its keys) |
+| oob.infoResponse.sp_skill | SP: gameskill key | the single player skill in the info answer | game | missing | rank 3: RTCW key in infoResponse |
+| oob.infoResponse.mp_keys | MP: friendlyFire, maxlives, tourney, gamename wolfmp, g_antilag | MP's extra keys in the info answer | game | missing | rank 2: RTCW MP keys in infoResponse |
+| oob.heartbeat | heartbeat Wolfenstein-1 | the server tells its masters it is up, every 300 s | game | missing | rank 2: heartbeat word is the game's; the kit sends heartbeats (kits/gen3/browse.cpp) with another word |
+| oob.flatline | MP: heartbeat WolfFlatline-1 | the server tells its masters it is shutting down | game | missing | rank 2: shutdown word |
+| oob.getIpAuthorize | getIpAuthorize <challenge> <ip> <game> <anonymous> | the server asks the authorize server about a client | engine | not-taken | our design: no authorize server |
+| oob.banUser | banUser <ip> | the authorize server tells the server to drop an address | engine | not-taken | our design: no authorize server; bans are the server's own |
+| oob.gameCompleteStatus | MP: gameCompleteStatus | at a match's end the server sends its status to the masters | game | missing | rank 3: RTCW MP master report |
+| oob.getserversResponse | getserversResponse | the master's list of servers for a browser | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_list.cpp) |
+| oob.getservers | getservers <protocol> [empty] [full] | a browser asks a master for servers of the game's protocol | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_list.cpp) |
+| oob.getKeyAuthorize | getKeyAuthorize / keyAuthorize | the client tells the authorize server its CD key | engine | not-taken | our design: no CD keys |
+| oob.getmotd | getmotd / motd | the client asks the motd server for the message of the day | engine | not-taken | our design: no motd server; the server's own motd (engine/server/server_cvars.cpp) |
+| oob.echo | echo <text> | the client answers with the same text (a probe) | engine | missing | rank 3: client half; not in kit |
+
+## Wire and protocol facts
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| wire.protocol.sp | SP: protocol 49 | the single player release's protocol number | game | missing | rank 1: a protocol number the game hands the kit |
+| wire.protocol.mp | MP: protocol 60 | the multiplayer release's number (a pre-release demo was 50; above 59 the mismatch text carries a tag) | game | missing | rank 1:  |
+| wire.gamename | MP: game name wolfmp | the name browsers and masters filter on | game | missing | rank 2:  |
+| wire.ports | ports 27960 server, 27950 master, 27951 update, 27952 authorize, 4 scan ports | the default UDP ports | engine | done | kits/gen3 and engine/net take the port from the game (net_port) |
+| wire.channel | the channel | sequence numbers, the fragment bit 31, qport, 1400-byte packets, 1300-byte fragments | engine | done | kits/gen3/channel.hpp |
+| wire.channel.queue | MP: fragment queue | MP queues further messages while a fragmented one is still going out | engine | done | kits/gen3/server_end.hpp (nothing else sent until the last piece) |
+| wire.mask | message mask | client and server messages XOR-masked by the challenge, the sequence and the last command text | engine | done | kits/gen3/server_message.hpp, client_message.hpp |
+| wire.huffman | Huffman coding | every message body Huffman-coded with the same fixed table as Q3 | engine | done | kits/gen3/adaptive.cpp, bits.cpp |
+| wire.delta.mp | MP: last-changed delta | entity and player state sent as "fields up to the last changed one", each with a changed bit | engine | done | kits/gen3/delta.hpp (covered fields, game tables) |
+| wire.delta.sp_entity | SP: entity change vector | SP sends a 10-byte change vector, coded as one of 31 common 5-bit forms or whole, then the changed fields | game | missing | rank 1: a second entity codec beside the kit's |
+| wire.delta.sp_player | SP: player state one bit a field | SP's player state has a changed bit for every field, no last-changed count | game | missing | rank 1:  |
+| wire.float | small-integer floats | a float that is a whole number in a 13-bit range goes in 13 bits, else 32 | engine | done | kits/gen3/delta.hpp |
+| wire.arrays | stats, persistant, holdable, powerups masks | 16-entry arrays sent with a 16-bit mask of changed entries; powerups as 32-bit values | game | missing | rank 1: holdable array and powerups width are RTCW's |
+| wire.ammo | ammo and ammoclip arrays | 64-entry arrays sent in 4 groups of 16 shorts, each group with its own mask | game | missing | rank 1:  |
+| wire.configstrings | 2048 config strings | the number of config strings the game state holds | engine | missing | rank 1: kits/gen3/server_end.hpp has a fixed 1024 |
+| wire.reliable | 256 reliable commands | unacknowledged server commands held before a drop (SP stores 384-character commands) | engine | missing | rank 2: kit holds 64 |
+| wire.snapshot_entities | 2048 snapshot entities | the server's ring of entities kept for deltas (Q3 1024); 256 a snapshot | engine | missing | rank 2: kits/gen3 kSnapshotEntities is 256 a snapshot; ring size differs |
+| wire.gamestate_chars | 16000 game state characters | the room for config string text in a game state | engine | done | kits/gen3 (same limit) |
+| wire.backup | 32 packet backup, 32 commands a packet | the snapshot history and usercmds a packet | engine | done | kits/gen3/client_message.hpp |
+| wire.msglen | 32768-byte messages | the longest message (Q3: 16384) | engine | missing | rank 2: kits/gen3/bits.hpp holds 16384; the length should come from the game |
+| wire.gentity_bits | 10 entity bits | entity numbers in 10 bits (1024 entities) | engine | done | kits/gen3/delta.hpp |
+| wire.clients | SP: 128 clients / MP: 64 | the client slots (SP counts AI casts as clients; 64 single player casts) | game | missing | rank 2: the game sets the slot count |
+| wire.areabytes | 32 area bytes | the area mask a snapshot carries | engine | done | kits/gen3/sight.hpp |
+| wire.snapflags | snapshot flags | rate delayed 1, not active 2, server count 4 | engine | done | kits/gen3/server_message.hpp |
+| wire.challenges | 1024 challenges | the challenges a server remembers | engine | done | kits/gen3/server_end.hpp |
+| wire.download_window | download window | 8 blocks of 2048 bytes in flight | engine | done | kits/gen3/packs.hpp (a pack in blocks) |
+| wire.biginfo | 8192-byte big info | the longest info string (system info) | engine | done | kits/gen3/info_lists.cpp |
+| wire.usercmd_key | usercmd key | moves XOR-keyed with the server time and checksum feed | engine | done | kits/gen3/client_message.hpp |
+
+## Server and client messages (svc / clc)
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| svc.bad | svc 0 bad | never valid | engine | done | kits/gen3/server_message.hpp |
+| svc.nop | svc 1 nop | does nothing | engine | done | kits/gen3/server_message.hpp |
+| svc.gamestate | svc 2 gamestate | the command sequence, every config string, every baseline, the client number and checksum feed | engine | done | kits/gen3/server_message.hpp |
+| svc.configstring | svc 3 configstring | one config string inside a game state | engine | done | kits/gen3/server_message.hpp |
+| svc.baseline | svc 4 baseline | one entity's baseline inside a game state | engine | done | kits/gen3/server_message.hpp |
+| svc.serverCommand | svc 5 serverCommand | a reliable server command with its sequence | engine | done | kits/gen3/server_message.hpp |
+| svc.download | svc 6 download | a block of a file being downloaded (size first, empty block ends it) | engine | done | kits/gen3/packs.hpp |
+| svc.snapshot | svc 7 snapshot | server time, delta number, flags, area mask, player state, entities | engine | done | kits/gen3/server_message.hpp |
+| svc.eof | svc 8 EOF | the end of the message | engine | done | kits/gen3/server_message.hpp |
+| clc.bad | clc 0 bad | never valid | engine | done | kits/gen3/client_message.hpp |
+| clc.nop | clc 1 nop | does nothing | engine | done | kits/gen3/client_message.hpp |
+| clc.move | clc 2 move | usercmds keyed and delta-coded from the last | engine | done | kits/gen3/client_message.hpp |
+| clc.moveNoDelta | clc 3 moveNoDelta | the same, asking for a whole snapshot | engine | done | kits/gen3/client_message.hpp |
+| clc.clientCommand | clc 4 clientCommand | a reliable client command with its sequence | engine | done | kits/gen3/client_message.hpp |
+| clc.eof | clc 5 EOF | the end of the message | engine | done | kits/gen3/client_message.hpp |
+| cmd.cs | cs <n> "<text>" | a config string changed during play | engine | done | kits/gen3/server_end.hpp |
+| cmd.bcs | bcs0 / bcs1 / bcs2 | a config string too long for one command, sent in pieces | engine | done | kits/gen3/server_end.hpp |
+| cmd.disconnect.sp | SP: disconnect | the server tells a client it is dropped, no reason | game | missing | rank 3: the kit sends the reason |
+| cmd.disconnect.mp | MP: disconnect "<reason>" | the dropped client is told why | engine | done | kits/gen3/server_end.hpp |
+| cmd.print | print "<text>" | a line on the client's console | engine | done | kits/gen3 |
+| cmd.map_restart | map_restart | the clients reset for a restarted level | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
+| clcmd.userinfo | userinfo "<info>" | the client's changed user info | engine | done | kits/gen3/server_end_impl.hpp |
+| clcmd.disconnect | disconnect | the client leaves | engine | done | kits/gen3/server_end_impl.hpp |
+| clcmd.cp | cp <checksums> | the client's proof of its packs on a pure server | engine | done | kits/gen3/packs.hpp |
+| clcmd.vdr | vdr | the client says its packs check (verify after a pure change) | engine | done | kits/gen3/server_end_impl.hpp |
+| clcmd.download | download <file> | asks for a file | engine | done | kits/gen3/packs.hpp |
+| clcmd.nextdl | nextdl <block> | acknowledges a download block | engine | done | kits/gen3/packs.hpp |
+| clcmd.stopdl | stopdl | stops a download | engine | done | kits/gen3/packs.hpp |
+| clcmd.donedl | donedl | the download finished; send the game state | engine | done | kits/gen3/packs.hpp |
+| cs.serverinfo | config string 0 server info | the server's info cvars | engine | done | kits/gen3 (kCsServerInfo) |
+| cs.systeminfo | config string 1 system info | system cvars a client must take (sv_paks, sv_pure, sv_cheats, timescale) | engine | done | kits/gen3/packs.hpp |
+| cs.wolfinfo | MP: config string 36 wolf info | the MP match state the clients read (warmup, round state) | game | missing | rank 2:  |
+
+## Entity state fields on the wire (SP and MP order)
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| ent.eType | eType (8 bits) | the entity's kind | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.eFlags | eFlags (SP 32 bits / MP 24 bits) | the entity's effect flags | game | missing | rank 1: width differs SP/MP |
+| ent.pos.trType | pos.trType (8 bits) | how the position moves (stationary, linear, gravity, spline...) | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.pos.trTime | pos.trTime (32 bits) | when the position's move started | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.pos.trDuration | pos.trDuration (32 bits) | how long the position's move lasts | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.pos.trBase | pos.trBase (3 floats) | the position's start | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.pos.trDelta | pos.trDelta (3 floats) | the position's speed or move | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.apos.trType | apos.trType (8 bits) | how the angles move | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.apos.trTime | apos.trTime (32 bits) | when the angles' move started | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.apos.trDuration | apos.trDuration (32 bits) | how long the angles' move lasts | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.apos.trBase | apos.trBase (3 floats) | the angles' start | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.apos.trDelta | apos.trDelta (3 floats) | the angles' speed | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.time | time (32 bits) | a time the entity's kind uses | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.time2 | time2 (32 bits) | a second time | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.origin | origin (3 floats) | the origin | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.origin2 | origin2 (3 floats) | a second point (a portal's far point, a beam's end) | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.angles | angles (3 floats) | the angles | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.angles2 | angles2 (3 floats) | second angles | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.otherEntityNum | otherEntityNum (10 bits) | an entity it refers to | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.otherEntityNum2 | otherEntityNum2 (10 bits) | a second entity it refers to | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.groundEntityNum | groundEntityNum (10 bits) | what it stands on | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.loopSound | loopSound (8 bits) | the sound it loops | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.constantLight | constantLight (32 bits) | a light it gives (colour and radius) | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.dl_intensity | dl_intensity (32 bits) | a dynamic light's strength | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.modelindex | modelindex (9 bits) | its model | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.modelindex2 | modelindex2 (9 bits) | a second model | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.frame | frame (16 bits) | its animation frame | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.clientNum | clientNum (8 bits) | the client it is or belongs to | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.solid | solid (24 bits) | its packed box for prediction | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.event | event (10 bits) | its event | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.eventParm | eventParm (8 bits) | the event's value | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.eventSequence | eventSequence (8 bits) | the count of events had | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.events | events (4 x 8 bits) | the queued events | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.eventParms | eventParms (4 x 8 bits) | the queued events' values | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.powerups | powerups (16 bits) | the powerups it shows | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.weapon | weapon (8 bits) | the weapon it carries | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.legsAnim | legsAnim (10 bits) | the legs' animation | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.torsoAnim | torsoAnim (10 bits) | the torso's animation | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.density | density (10 bits) | a count its kind uses (smoke, sparks) | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.dmgFlags | dmgFlags (32 bits) | how it was damaged or deals damage | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.onFireStart | onFireStart (32 bits) | when it caught fire | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.onFireEnd | onFireEnd (32 bits) | when its fire goes out | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.aiChar | aiChar (8 bits) | the AI character it is | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.teamNum | teamNum (8 bits) | its team | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.effect1Time | effect1Time (32 bits) | the start of an effect | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.effect2Time | effect2Time (32 bits) | the start of a second effect | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.effect3Time | effect3Time (32 bits) | the start of a third effect | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.aiState | aiState (2 bits) | the AI's state (relaxed, alert, combat) | game | missing | rank 1: RTCW field table for the kit codec |
+| ent.animMovetype | animMovetype (SP 6 bits / MP 4 bits) | how the body moves for the animation script | game | missing | rank 1: width differs SP/MP |
+
+## Player state fields on the wire
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| ps.commandTime | commandTime (32 bits) | the time of the last move run | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.pm_type | pm_type (8 bits) | the move type (normal, dead, spectator, frozen...) | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.bobCycle | bobCycle (8 bits) | the view bob's phase | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.pm_flags | pm_flags (16 bits) | the move's flags | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.pm_time | pm_time (signed 16 bits) | a move timer | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.origin | origin (3 floats) | the player's origin | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.velocity | velocity (3 floats) | the player's velocity | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.weaponTime | weaponTime (signed 16 bits) | time until the weapon is ready | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.weaponDelay | weaponDelay (signed 16 bits) | delay before a weapon fires | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.grenadeTimeLeft | grenadeTimeLeft (signed 16 bits) | a cooked grenade's fuse left | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.gravity | gravity (16 bits) | the gravity the move uses | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.leanf | leanf (float) | how far the player leans | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.speed | speed (16 bits) | the run speed | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.delta_angles | delta_angles (3 x 16 bits) | the view's offset from the commands | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.groundEntityNum | groundEntityNum (10 bits) | what the player stands on | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.legsTimer | legsTimer (16 bits) | the legs' animation timer | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.torsoTimer | torsoTimer (16 bits) | the torso's animation timer | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.legsAnim | legsAnim (10 bits) | the legs' animation | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.torsoAnim | torsoAnim (10 bits) | the torso's animation | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.movementDir | movementDir (8 bits) | the direction of the move for the legs | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.eFlags | eFlags (SP 16 bits / MP 24 bits) | the player's effect flags | game | missing | rank 1: width differs SP/MP |
+| ps.eventSequence | eventSequence (8 bits) | the count of events had | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.events | events (4 x 8 bits) | the queued events | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.eventParms | eventParms (4 x 8 bits) | the queued events' values | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.clientNum | clientNum (8 bits) | the player's number | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.weapons | weapons (2 x 32 bits) | the weapons owned, as bits | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.weapon | weapon (7 bits) | the weapon held | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.weaponstate | weaponstate (4 bits) | ready, raising, firing, reloading... | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.weapAnim | weapAnim (MP 10 bits) | MP: the held weapon's animation | game | missing | rank 1: MP only |
+| ps.viewangles | viewangles (3 floats) | the view's angles | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.viewheight | viewheight (signed 8 bits) | the eye's height | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.damageEvent | damageEvent (8 bits) | the count of hits taken | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.damageYaw | damageYaw (8 bits) | where the last hit came from (yaw) | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.damagePitch | damagePitch (8 bits) | where the last hit came from (pitch) | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.damageCount | damageCount (8 bits) | how hard the last hit was | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.mins | mins (3 floats) | the player's box, low corner | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.maxs | maxs (3 floats) | the player's box, high corner | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.crouchMaxZ | crouchMaxZ (float) | the box's top while crouching | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.crouchViewHeight | crouchViewHeight (float) | the eye while crouching | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.standViewHeight | standViewHeight (float) | the eye while standing | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.deadViewHeight | deadViewHeight (float) | the eye while dead | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.runSpeedScale | runSpeedScale (float) | the run speed's scale | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.sprintSpeedScale | sprintSpeedScale (float) | the sprint speed's scale | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.crouchSpeedScale | crouchSpeedScale (float) | the crouch speed's scale | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.friction | friction (float) | the ground friction's scale | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.viewlocked | viewlocked (8 bits) | the view held on something (a mounted gun) | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.viewlocked_entNum | viewlocked_entNum (16 bits) | what the view is held on | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.aiChar | aiChar (8 bits) | the AI character the player is | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.teamNum | teamNum (8 bits) | the player's team | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.gunfx | gunfx (8 bits) | a gun effect shown | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.onFireStart | onFireStart (32 bits) | when the player caught fire | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.curWeapHeat | curWeapHeat (8 bits) | the weapon's heat (venom, mounted gun) | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.sprintTime | sprintTime (16 bits) | the sprint stamina left | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.aimSpreadScale | aimSpreadScale (8 bits) | the aim's spread | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.aiState | aiState (2 bits) | the AI state | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.serverCursorHint | serverCursorHint (8 bits) | the hint icon the server shows at the crosshair | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.serverCursorHintVal | serverCursorHintVal (8 bits) | the hint's value (a bar) | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.classWeaponTime | classWeaponTime (MP 32 bits) | MP: when the class's special weapon is charged | game | missing | rank 1: MP only |
+| ps.footstepCount | footstepCount (SP float) | SP: the footstep counter | game | missing | rank 1: SP only |
+| ps.stats | stats (16 x 16 bits with a mask) | the stat array (health, ...) | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.persistant | persistant (16 x 16 bits with a mask) | values kept across respawns (score...) | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.holdable | holdable (16 x 16 bits with a mask) | the holdable items held | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.powerups | powerups (16 x 32 bits with a mask) | the powerups' end times | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.ammo | ammo (64 shorts in 4 masked groups) | ammo by type | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.ammoclip | ammoclip (64 shorts in 4 masked groups) | ammo in the clip by weapon | game | missing | rank 1: RTCW field table for the kit codec |
+
+## Usercmd fields on the wire
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| uc.serverTime | serverTime (8-bit difference or 32 bits) | the move's time | game | missing | rank 1: RTCW field table for the kit codec |
+| uc.angles | angles (3 x 16 bits) | the view's angles | game | missing | rank 1: RTCW field table for the kit codec |
+| uc.forwardmove | forwardmove (8 bits) | forward or back | game | missing | rank 1: RTCW field table for the kit codec |
+| uc.rightmove | rightmove (8 bits) | strafe | game | missing | rank 1: RTCW field table for the kit codec |
+| uc.upmove | upmove (8 bits) | jump or crouch | game | missing | rank 1: RTCW field table for the kit codec |
+| uc.buttons | buttons (8 bits) | attack, use and other buttons | game | missing | rank 1: RTCW field table for the kit codec |
+| uc.wbuttons | wbuttons (8 bits) | the weapon buttons (alt fire, reload, lean, zoom) | game | missing | rank 1: RTCW field table for the kit codec |
+| uc.weapon | weapon (8 bits) | the weapon wanted | game | missing | rank 1: RTCW field table for the kit codec |
+| uc.holdable | holdable (8 bits) | the holdable item to use | game | missing | rank 1: RTCW field table for the kit codec |
+| uc.wolfkick | wolfkick (8 bits) | the kick | game | missing | rank 1: RTCW field table for the kit codec |
+| uc.cld | cld (SP 16 bits) | SP: the client's own damage-sequence word | game | missing | rank 1: SP only |
+| uc.mpSetup | mpSetup (MP 8 bits) | MP: the class and weapon chosen in limbo | game | missing | rank 1: MP only |
+| uc.identClient | identClient (MP 8 bits) | MP: the player under the crosshair | game | missing | rank 1: MP only |
+
+## Server messages: refusals, drops, downloads, prints
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| msg.refuse.protocol.sp | SP: "Server uses protocol version N." | a connect with another protocol is refused | engine | done | kits/gen3/server_end_impl.hpp (same words) |
+| msg.refuse.protocol.mp | MP: "ERROR: Protocol Mismatch Between Client and Server.The server you are attempting to join is running an incompatible version of the game." | MP's protocol refusal, with an "[err_prot]" tag for clients above 59 | game | missing | rank 2: the refusal text should come from the game |
+| msg.refuse.challenge.sp | SP: "Bad challenge." / "No challenge for address." | a connect with a wrong or no challenge | engine | done | games/shooters_edge/classic/protocol/challenges.hpp has the words; kit uses the MP text: game picks |
+| msg.refuse.challenge.mp | MP: "No or bad challenge for address." | the same, MP's one text | engine | done | kits/gen3/server_end_impl.hpp |
+| msg.refuse.highping | "Server is for high pings only" | a client whose challenge ping is under sv_minPing | game | missing | rank 2: kit says "This server takes high pings only." |
+| msg.refuse.lowping | "Server is for low pings only" | a client whose challenge ping is over sv_maxPing (SP also forgets the challenge's port) | game | missing | rank 2: kit says "This server takes low pings only." |
+| msg.refuse.full | "Server is full." | no free slot | engine | done | kits/gen3/server_end_impl.hpp |
+| msg.refuse.local_full | "server is full on local connect" | the local player finds no slot: a fatal error | engine | missing | rank 3:  |
+| msg.drop.onlybots | "only bots on server" | a bot (SP: an AI cast) is dropped to seat the local player | game | missing | rank 2:  |
+| msg.refuse.game | the game's refusal | the game module may refuse a connect with its own words | engine | done | kits/gen3/server_end.hpp (admit) |
+| msg.refuse.reconnect | silent reconnect limit | a reconnect sooner than sv_reconnectlimit seconds is ignored | engine | done | kits/gen3/server_end.hpp (reconnect_ms) |
+| msg.refuse.cdkey | "Server is not a demo server" / "Awaiting CD key authorization" / "Someone is using this CD Key" | refusals from the authorize server's answer | engine | not-taken | our design: no CD keys |
+| msg.drop.broadcast | "<name>^7 <reason>" to everyone | everyone is told who left and why (SP: not for AI casts; MP: with [lof]/[lon] language tags) | engine | done | kits/gen3/server_end.hpp (everyone is told); the tags and the AI-cast exception are the game's |
+| msg.drop.overflow | "Server command overflow" | too many unacknowledged commands | engine | done | kits/gen3/server_end_impl.hpp |
+| msg.drop.timeout | "timed out" | nothing heard for sv_timeout | engine | done | kits/gen3/server_end_impl.hpp |
+| msg.drop.disconnected | "disconnected" | the client left | engine | done | kits/gen3/server_end_impl.hpp |
+| msg.drop.lost | "Lost reliable commands" | a gap in the client's commands | engine | done | kits/gen3/server_end_impl.hpp |
+| msg.drop.illegal_dl | "illegal download request" | a download asked for before the client may | engine | missing | rank 3:  |
+| msg.drop.broken_dl | "broken download" | a download acknowledgement out of order | engine | missing | rank 3:  |
+| msg.drop.unpure | "Unpure client detected. Invalid .PK3 files referenced!" | a pure server's client proved other packs | engine | missing | rank 2: the kit counts unpure clients; the drop text is not there |
+| msg.drop.cannot_validate | "Cannot validate pure client!" | a client sent no proof in time | engine | missing | rank 2:  |
+| msg.drop.illegible | "DEBUG: illegible client message" | a client message that cannot be read | engine | missing | rank 3:  |
+| msg.drop.sp_gametype | SP: " gametype is Single Player" | a client that is not the local player, met while spawning a single player game | game | missing | rank 2:  |
+| msg.drop.kicked | SP: "was kicked" / MP: "player kicked" | the kick reason | engine | done | engine/server/admin.cpp ("was kicked"); MP word is the game's |
+| msg.dl.idpak | "Cannot autodownload id pk3 file \"<file>\"" | id's own packs are never sent | engine | missing | rank 2: the kit refuses them (packs.hpp) without this text |
+| msg.dl.ta | SP: "Cannot autodownload Team Arena file" | an inherited refusal for the other game's packs | game | missing | rank 3:  |
+| msg.dl.disabled | "Could not download \"<file>\" because autodownloading is disabled on the server..." | sv_allowDownload is off (a longer line on a pure server) | engine | missing | rank 2:  |
+| msg.dl.notfound | "File \"<file>\" not found on server for autodownloading." | the file is not there | engine | missing | rank 2:  |
+| msg.dl.update | MP: "Invalid download from update server" | an update server's download refused | engine | not-taken | our design: no auto-update |
+| msg.dl.maxrate | MP: "'<name>' downloading at sv_dl_maxrate (N)" | a download's pace on the server console | game | missing | rank 3:  |
+| msg.rcon.nopass.sp | SP: "No rconpassword set." | rcon with no password set | game | missing | rank 3: kit says MP's words |
+| msg.rcon.nopass.mp | MP: "No rconpassword set on the server." | the same in MP | engine | done | kits/gen3/server_end_impl.hpp |
+| msg.rcon.bad | "Bad rconpassword." | wrong rcon password | engine | done | kits/gen3/server_end_impl.hpp |
+| msg.init | "------ Server Initialization ------" and "Server: <map>" | printed when a level starts | engine | missing | rank 3:  |
+| msg.shutdown | "----- Server Shutdown -----" | printed when the server stops | engine | missing | rank 3:  |
+| msg.heartbeat | "Sending heartbeat to <master>" | printed for each heartbeat | engine | done | games/shooters_edge/classic/protocol/masters.cpp |
+| msg.resolve | "Resolving <name>" / "<name> resolved to <address>" / "Couldn't resolve address: <name>" | master addresses looked up | engine | missing | rank 3: engine/net has its own resolve words |
+| msg.connecting | "Client N connecting with N challenge ping" | printed when a client is taken | engine | missing | rank 3:  |
+| msg.reconnect | "<address>:reconnect" | printed on a reconnect | engine | missing | rank 3:  |
+| msg.broadcast | "broadcast: <text>" | a server-wide print echoed on the console | engine | missing | rank 3:  |
+| msg.pending | "===== pending server commands =====" and "WARNING: client N removed double pending config string" | a debug list and a warning about config string commands | engine | missing | rank 3:  |
+| msg.nopk3 | "WARNING: sv_pure set but no PK3 files loaded" | a pure server with no packs | engine | missing | rank 3:  |
+| msg.cdcheck | "Game CD not in drive" / "Bypassing CD checks" | the bot library's CD check | engine | not-taken | our design: no CD checks |
+
+## Snapshots: what each client is sent
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| snap.pvs | cluster visibility | an entity is sent when one of its clusters is visible from the eye's cluster | engine | done | kits/gen3/sight.hpp |
+| snap.areas | areas joined by open doors | an entity is sent only when its area is connected to the eye's through open area portals | engine | done | kits/gen3/sight.hpp |
+| snap.areamask | the area mask | the client is told which areas it must not draw | engine | done | kits/gen3/sight.hpp |
+| snap.noclient | no-client flag (1) | the entity is never sent | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
+| snap.visdummy | vis-dummy flag (4) | an entity seen through a stand-in: the stand-in's sight sends its master instead | game | missing | rank 2:  |
+| snap.visdummy_multi | vis-dummy-multiple flag (0x400) | a stand-in that may send several masters | game | missing | rank 2:  |
+| snap.bot | bot flag (8) | marks a bot client | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
+| snap.castai | SP: AI cast flag (0x10) | an AI cast's client gets no snapshots at all | game | missing | rank 1:  |
+| snap.broadcast | broadcast flag (0x20) | the entity is sent to every client whatever it sees | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
+| snap.portal | portal flag (0x40) | a seen portal adds what is visible from its far point (origin2), recursively | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
+| snap.current_origin | use-current-origin flag (0x80) | sight is judged from the entity's current origin | game | missing | rank 3:  |
+| snap.nofootsteps | no-footsteps flag (0x100) | the entity makes no footstep sounds | game | missing | rank 3:  |
+| snap.capsule | capsule flag (0x200) | the entity collides as a capsule, not a box | engine | missing | rank 1: no capsule traces in the kit |
+| snap.singleclient | single-client flag (0x800) | sent only to one client | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
+| snap.noserverinfo | no-server-info flag (0x1000) | not sent to any client (server-side only) | game | missing | rank 2:  |
+| snap.notsingleclient | not-single-client flag (0x2000) | sent to everyone but one client | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
+| snap.camera | viewing-camera effect | only portal entities are considered while a client views through a camera | game | missing | rank 2:  |
+| snap.sp_local_events | SP: local player sees events | in the single player game the local client is also sent unseen entities with events this frame and live players, hidden | game | missing | rank 2:  |
+| snap.self | the client's own entity | always in its own snapshot | engine | done | kits/gen3/server_end.hpp (the game hands the list) |
+| snap.rate | rate and snaps pacing | snapshots paced by the client's rate and snaps; MP uses sv_dl_maxRate while downloading | engine | done | kits/gen3/server_end.hpp; the download pace is MP's: missing in the note of sv_dl_maxRate |
+| snap.not_active | empty snapshots before play | clients not yet in the game get an empty snapshot once a second | engine | done | kits/gen3/server_end.hpp |
+| snap.bps | MP: average bytes a second | sv_showAverageBPS prints the snapshots' bytes a second | game | missing | rank 3:  |
+| frame.fps | server frame rate | the server steps at sv_fps (below 1 taken as 10) | engine | done | engine/net/net_cvars.cpp (sv_fps) |
+| frame.wrap | time wrap | near 0x70000000 ms SP runs "vstr nextmap" and MP restarts the current map | game | missing | rank 3:  |
+| frame.restart | timed map restart | a pending restart time runs "map_restart 0" | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
+| frame.pause | pause | SP only holds the paused value; MP sets the sv_paused setting and stops game frames | game | missing | rank 2:  |
+
+## Files, packs and pure servers
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| fs.basegame | base folder main | the game data folder | game | missing | rank 1: a content row naming main |
+| fs.demogame | demo folder demomain | the demo release's data folder | game | missing | rank 3:  |
+| fs.sp_order | SP: sp_ paks first, mp_ paks left out | SP loads its sp_pakN packs ahead of others and never reads mp_* | game | missing | rank 1: load order for the content row (games/shooters_edge/classic/content) |
+| fs.mp_order | MP: mp_ paks after pak, sp_ paks left out | MP sorts mp_pakN after pakN and never reads sp_* | game | missing | rank 1:  |
+| fs.mp_nosp_bsp | MP: no maps from pak0 | MP refuses maps from pak0 (the single player maps) | game | missing | rank 2:  |
+| fs.pk3 | pk3 packs | zip packs searched highest first, loose files over them | engine | done | engine/vfs, games/shooters_edge/classic/content |
+| fs.idpaks | id packs never sent | pak0-N, mp_pakN, sp_pakN and mp_bin are never offered for download | game | missing | rank 2: the kit takes the list from the game; RTCW's names |
+| fs.pure | pure server | clients must prove they read the server's packs alone | engine | done | kits/gen3/packs.hpp |
+| fs.pure_loose | loose files on a pure server | only .cfg, .menu, .game, demos and .dat may come from outside packs | engine | done | games/shooters_edge/classic/content/files.cpp |
+| fs.mp_bin | MP: pure needs the client programs in packs | a pure MP server needs the cgame and ui programs from mp_bin | engine | not-taken | our design: native modules are built in; no program packs (docs/porting/rules.md) |
+| fs.checksum_feed | checksum feed | pack checksums folded with the server's random feed | engine | done | kits/gen3/packs.hpp |
+| fs.paks_info | sv_paks / sv_pakNames / sv_referencedPaks / sv_referencedPakNames | the system info lists the server's packs | engine | done | kits/gen3/packs.hpp |
+| fs.light_dedicated | faked pack checksums | a light dedicated build sends fixed checksums | engine | not-taken | our design: real checksums only |
+| fs.invalid_game | "Invalid game folder" | a fs_game that leaves the base folder is refused | engine | missing | rank 3:  |
+| fs.hunkusage | hunkusage.dat | the hunk size a map needed, kept for the next load | engine | not-taken | our design: no hunk |
+| fs.download | auto-download | sv_allowDownload lets clients fetch missing packs over the connection | engine | done | kits/gen3/packs.hpp |
+| fs.copy | SP: copy file | the game may copy a file (save games) | game | missing | rank 2:  |
+| fs.rename | rename file | the game may rename a file | engine | missing | rank 3:  |
+
+## Collision model, maps, contents and surface flags
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| bsp.version | IBSP version 47 | RTCW's map version (same lumps as 46) | engine | missing | rank 1: kits/brush/read.cpp reads only 38 and 46 |
+| bsp.lumps | 17 lumps | entities, shaders, planes, nodes, leafs, leaf surfaces, leaf brushes, models, brushes, brush sides, draw verts, draw indexes, fogs, surfaces, lightmaps, light grid, visibility | engine | done | kits/brush/read_v46 (same layout) |
+| bsp.surfaces | surface kinds | planar, patch, triangle soup, flare | engine | done | kits/brush |
+| bsp.models | 2048 inline models | the most brush models a map holds | engine | done | kits/brush |
+| cm.patches | curved patches collide | patch surfaces become collision facets | engine | done | kits/brush (patches as solids) |
+| cm.brushes | brush traces | box and point traces against brushes | engine | done | kits/brush, kits/gen3/brush_collide.hpp |
+| cm.capsule | capsule traces | traces and contact with a capsule shape (players and AI) | engine | missing | rank 1:  |
+| cm.areaportals | area portals | areas joined and split by doors | engine | done | kits/brush/areas.hpp |
+| cm.cvars | cm_noAreas, cm_noCurves, cm_playerCurveClip | debug settings of the collision model | engine | missing | rank 3: in q3 module |
+| c.solid | contents solid (1) | blocks everything | engine | done | kits/gen3/contents.hpp |
+| c.lightgrid | contents lightgrid (4) | the volume the light grid covers | engine | missing | rank 3:  |
+| c.lava | contents lava (8) | lava | engine | done | kits/gen3/contents.hpp |
+| c.slime | contents slime (0x10) | slime | engine | done | kits/gen3/contents.hpp |
+| c.water | contents water (0x20) | water | engine | done | kits/gen3/contents.hpp |
+| c.fog | contents fog (0x40) | a fog volume | engine | done | kits/gen3/contents.hpp |
+| c.missileclip | contents missileclip (0x80) | blocks missiles only | game | missing | rank 2:  |
+| c.item | contents item (0x100) | an item's box | game | missing | rank 2:  |
+| c.ai_nosight | SP: contents ai_nosight (0x1000) | AI cannot see through it | game | missing | rank 2:  |
+| c.clipshot | SP: contents clipshot (0x2000) | blocks shots only | game | missing | rank 2:  |
+| c.mover | contents mover (0x4000) | a moving brush | game | missing | rank 2:  |
+| c.areaportal | contents areaportal (0x8000) | marks an area portal brush | engine | done | kits/brush/areas.hpp |
+| c.playerclip | contents playerclip (0x10000) | blocks players | engine | done | kits/gen3/contents.hpp |
+| c.monsterclip | contents monsterclip (0x20000) | blocks AI | engine | done | kits/gen3/contents.hpp |
+| c.teleporter | contents teleporter (0x40000) | a teleporter (bot routes) | engine | done | kits/gen3/contents.hpp |
+| c.jumppad | contents jumppad (0x80000) | a jump pad (bot routes) | engine | done | kits/gen3/contents.hpp |
+| c.clusterportal | contents clusterportal (0x100000) | splits bot clusters | engine | missing | rank 2:  |
+| c.donotenter | contents donotenter (0x200000) | bots keep out | engine | missing | rank 2:  |
+| c.donotenter_large | contents donotenter_large (0x400000) | large AI keep out (the bit Q3 uses for bot clip) | game | missing | rank 2: the kit names this bit bot clip |
+| c.origin | contents origin (0x1000000) | marks a brush entity's origin brush | engine | missing | rank 3:  |
+| c.body | contents body (0x2000000) | a living body | engine | done | kits/gen3/contents.hpp |
+| c.corpse | contents corpse (0x4000000) | a dead body | engine | done | kits/gen3/contents.hpp |
+| c.detail | contents detail (0x8000000) | a detail brush (no vis split) | engine | missing | rank 3:  |
+| c.structural | contents structural (0x10000000) | a structural brush | engine | missing | rank 3:  |
+| c.translucent | contents translucent (0x20000000) | a see-through brush | engine | missing | rank 3:  |
+| c.trigger | contents trigger (0x40000000) | a trigger volume | engine | done | kits/gen3/contents.hpp |
+| c.nodrop | contents nodrop (0x80000000) | items are not dropped here | engine | done | kits/gen3/contents.hpp |
+| s.nodamage | surface nodamage (1) | no falling damage | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.slick | surface slick (2) | slippery | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.sky | surface sky (4) | sky | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.ladder | surface ladder (8) | climbable | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.noimpact | surface noimpact (0x10) | missiles vanish without a blast | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.nomarks | surface nomarks (0x20) | no marks | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.ceramic | surface ceramic (0x40) | ceramic footsteps and impacts (Q3's flesh bit) | game | missing | rank 2:  |
+| s.nodraw | surface nodraw (0x80) | not drawn | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.hint | surface hint (0x100) | a vis hint | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.skip | surface skip (0x200) | ignored | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.nolightmap | surface nolightmap (0x400) | no lightmap | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.pointlight | surface pointlight (0x800) | lit by point lights | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.metal | surface metal (0x1000) | metal footsteps | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.nosteps | surface nosteps (0x2000) | no footsteps | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.nonsolid | surface nonsolid (0x4000) | does not collide | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.lightfilter | surface lightfilter (0x8000) | filters light in the bake | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.alphashadow | surface alphashadow (0x10000) | shadows by its alpha | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.nodlight | surface nodlight (0x20000) | no dynamic light | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/defs/q3_defs.hpp) |
+| s.wood | surface wood (0x40000) | wood footsteps and impacts | game | missing | rank 2:  |
+| s.grass | surface grass (0x80000) | grass footsteps | game | missing | rank 2:  |
+| s.gravel | surface gravel (0x100000) | gravel footsteps | game | missing | rank 2:  |
+| s.glass | surface glass (0x200000) | glass footsteps and impacts | game | missing | rank 2:  |
+| s.snow | surface snow (0x400000) | snow footsteps | game | missing | rank 2:  |
+| s.roof | surface roof (0x800000) | roof footsteps | game | missing | rank 2:  |
+| s.rubble | surface rubble (0x1000000) | rubble footsteps | game | missing | rank 2:  |
+| s.carpet | surface carpet (0x2000000) | carpet footsteps | game | missing | rank 2:  |
+| s.monsterslick | surface monsterslick (0x4000000) | slippery for AI only | game | missing | rank 2:  |
+| s.monslick_dirs | surface monsterslick west/north/east/south (0x8000000 to 0x40000000) | slides AI in one direction | game | missing | rank 2:  |
+
+## Bot library (engine half): settings, files, behaviour
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| bl.g_gametype | g_gametype 0 | the game type the bot library is told | engine | done | kits/gen3/bot_settings.cpp |
+| bl.itemconfig | itemconfig items.c | the bots' item config file | engine | done | kits/gen3/bot_settings.cpp |
+| bl.weaponconfig | weaponconfig weapons.c | the bots' weapon config file | engine | done | kits/gen3/bot_settings.cpp |
+| bl.matchfile | matchfile match.c | the chat match templates file | engine | done | kits/gen3/bot_settings.cpp |
+| bl.rchatfile | rchatfile rchat.c | the reply chat file | engine | done | kits/gen3/bot_settings.cpp |
+| bl.rndfile | rndfile rnd.c | the random strings file | engine | done | kits/gen3/bot_settings.cpp |
+| bl.synfile | synfile syn.c | the synonyms file | engine | done | kits/gen3/bot_settings.cpp |
+| bl.nochat | nochat 0 | no bot chat | engine | done | kits/gen3/bot_settings.cpp |
+| bl.max_aaslinks | max_aaslinks 4096 | the most entity links in the bot map | engine | done | kits/gen3/bot_settings.cpp (6144 the shipped default; the game sets 4096) |
+| bl.max_iteminfo | max_iteminfo 256 | the most item kinds | engine | done | kits/gen3/bot_settings.cpp |
+| bl.max_levelitems | max_levelitems 256 | the most items on a level | engine | done | kits/gen3/bot_settings.cpp |
+| bl.max_messages | max_messages 1024 | the most queued bot console messages | engine | done | kits/gen3/bot_settings.cpp |
+| bl.max_projectileinfo | max_projectileinfo 32 | the most projectile kinds | engine | done | kits/gen3/bot_settings.cpp |
+| bl.max_weaponinfo | max_weaponinfo 32 | the most weapon kinds | engine | done | kits/gen3/bot_settings.cpp |
+| bl.maxclients | maxclients 128 | the clients the library tracks | engine | done | kits/gen3/bot_settings.cpp |
+| bl.maxentities | maxentities 1024 (SP 2048) | the entities the library tracks | engine | done | kits/gen3/bot_settings.cpp (the game sets 2048 for SP) |
+| bl.sv_gravity | sv_gravity 800 | the gravity reachability uses | engine | done | kits/gen3/bot_settings.cpp |
+| bl.sv_step | sv_step 18 | the step height reachability uses | engine | done | kits/gen3/bot_settings.cpp |
+| bl.sv_maxbarrier | sv_maxbarrier 32 | the highest barrier a jump clears | engine | done | kits/gen3/bot_settings.cpp |
+| bl.max_routingcache | max_routingcache 4096 | the routing cache's size in KB | engine | missing | rank 3:  |
+| bl.laserhook | laserhook 0 | the grapple is a laser | engine | missing | rank 3:  |
+| bl.log | log 0 | the library writes botlib.log | engine | missing | rank 3:  |
+| bl.nooptimize | nooptimize 1 | the bot map is not optimized after loading | engine | missing | rank 3:  |
+| bl.force | forceclustering / forcereachability / forcewrite | rebuild clusters, reachability, write the bot map | engine | missing | rank 3:  |
+| bl.debug | memorydump / showcacheupdates / showmemoryusage | the library's debug prints | engine | missing | rank 3:  |
+| bl.mapchecksum | sv_mapChecksum | the map checksum the bot map must match | engine | missing | rank 2:  |
+| bl.reloadchars | bot_reloadcharacters | reload bot characters each time | engine | done | kits/gen3/mod_bots_world.cpp |
+| bl.aas.version | bot map EAAS version 8 | RTCW's bot map version | game | missing | rank 1: kits/gen3/aas.cpp reads versions 4 and 5 |
+| bl.aas.two | two bot maps a level | maps/<map>_b0.aas and _b1.aas: one for each body size, switched by the game | game | missing | rank 1:  |
+| bl.aas.funcbob | travel type func bob | an AI rides a bobbing platform | game | missing | rank 2:  |
+| bl.aas.presence | presence none / normal / crouch | the two body sizes a bot map is built for | engine | done | kits/gen3/aas.hpp |
+| bl.rcd | route cache file maps/<map>.rcd (MERC, version 15) | routes worked out ahead and kept beside the map | game | missing | rank 2:  |
+| bl.casts | SP: AI casts are bot clients | the single player enemies join as clients driven by the bot library | game | missing | rank 1:  |
+| bl.prints | "Warning: ", "Error: ", "Fatal: ", "Exit: " | the library's message prefixes on the console | engine | missing | rank 3:  |
+| bl.setup_error | "Error: SV_BotLibSetup without SV_BotInitBotLib" | the library started before it was set up | engine | missing | rank 3:  |
+| bl.frame | the library's frame | the bot library steps once a server frame with the time | engine | done | kits/gen3/mod_bots.cpp |
+
+## Game module calls (engine services a game module uses)
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| gm.native | native game modules | qagame, cgame and ui are native libraries loaded by the engine, not bytecode | engine | missing | rank 1: our model is a built-in native host as Quake II's (games/shooters_edge/q2/server/q2_native.hpp, docs/porting/rules.md); none for this game |
+| gm.core | the Q3-shared calls | print, error, milliseconds, cvars, arguments, files, console commands, locate and link entities, traces, point contents, area portals, PVS, config strings, user info, server commands, snapshots, usercmds, bot library | engine | done | kits/gen3/module_core.cpp, mod_bots_calls.cpp |
+| gm.capsule | capsule trace calls | traces and contact tests with a capsule | engine | missing | rank 1:  |
+| gm.getTag | get tag | where a tag of an entity's model is | game | missing | rank 2:  |
+| gm.modelinfo | SP: get model info | the animation data a model carries | game | missing | rank 2:  |
+| gm.movespeeds | SP: move speeds from the client | the client's measured animation move speeds | game | missing | rank 2:  |
+| gm.endgame | SP: end game | the campaign's end | game | missing | rank 2:  |
+| gm.fs_copy | SP: copy file / rename file | file copy and rename for saves | game | missing | rank 2:  |
+| gm.aas_rtcw | the RTCW bot map calls | entity visible, attack spot within range, first visible point on a route, in field of vision, hide position, show route, blocking entity, current world, visible clients | game | missing | rank 1:  |
+| gm.ea_rtcw | the RTCW bot action calls | reload, use and drop item, use and drop inventory, avoid-reach setup | game | missing | rank 2:  |
+| gm.q3_only | Q3 calls RTCW lacks | area info, box areas, routing areas, action, file seek | engine | done | kits/gen3 (present; RTCW simply does not call them) |
+
+## Masters, authorize and update servers
+
+
+| id | thing | what it is / does (one line, our words) | layer | status | ours / note |
+|---|---|---|---|---|---|
+| ms.master | masters | the server sends heartbeats to its masters; browsers ask them for servers | engine | done | games/shooters_edge/classic/protocol/masters.cpp, kits/gen3/browse.cpp |
+| ms.hosts.sp | SP: master, update and authorize at gmistudios.com | the addresses the SP release names | game | missing | rank 3: the game names its masters (the hosts are gone) |
+| ms.hosts.mp | MP: wolfmaster, wolfmotd, wolfauthorize at idsoftware.com | the addresses the MP release names | game | missing | rank 3:  |
+| ms.interval | every 300 seconds | how often heartbeats go | engine | done | games/shooters_edge/classic/protocol/masters.cpp |
+| ms.authorize | authorize server | checks CD keys for the server | engine | not-taken | our design: no CD keys |
+| ms.update | MP: update servers au2rtcw1-5.activision.com | offers newer installers | engine | not-taken | our design: no auto-update |
+| ms.motd | motd server | the message of the day for clients | engine | not-taken | our design: no motd server |

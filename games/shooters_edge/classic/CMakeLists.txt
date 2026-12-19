@@ -29,7 +29,7 @@ list(FILTER se_classic_sources EXCLUDE REGEX "/classic/app/")
 # (<id>/defs/<id>_built.hpp). Off, every game's defs/ and Quake's rules are built whatever SE_GAMES
 # says (a build that hosts another game's remix without its module).
 option(SE_GAMES_STRICT "Leave an unbuilt game's defs/ out of the build (M93g)" ON)
-set(se_defs_ids q1 q2 q3)
+set(se_defs_ids q1 q2 q3 rtcw)
 if(SE_GAMES_STRICT)
   set(se_defs_ids ${se_module_ids})
 endif()
