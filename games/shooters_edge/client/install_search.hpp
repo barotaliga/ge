@@ -12,8 +12,9 @@
 //   a folder of either game is found by what it holds, not by its name.
 // - **Which release** (`release_of`): the first numbered pack and the full game's pack told by
 //   their sizes (`kKnownReleasePacks`): Quake's shareware or registered packs, the
-//   Quake II's demo or full game, Quake III Arena's full game; a pack of another size is the
-//   player's own copy, taken as a full game. Sizes, not digests: a start reads no pack.
+//   Quake II's demo or full game, Quake III Arena's and Return to Castle Wolfenstein's full
+//   games (the latter's every pack known by SHA-256 too, content/profile.hpp); a pack of another
+//   size is the player's own copy, taken as a full game. Sizes, not digests: a start reads no pack.
 // - **Its mission packs** (`release_of` too): a folder beside the base folder named after one of
 //   the game's packs, holding its first pack; `games` names them after the release.
 // - **Listed, never played on their own** (`installs_near`): the game played and its install are
@@ -97,6 +98,7 @@ inline constexpr KnownReleasePack kKnownReleasePacks[] = {
     {"q2", "pak0.pak", 49951322, "demo", false},
     {"q2", "pak0.pak", 183997730, "full game", true},
     {"q3", "pak0.pk3", 479493658, "full game", true},
+    {"rtcw", "pak0.pk3", 315823656, "full game", true},
 };
 
 // A classic install found.

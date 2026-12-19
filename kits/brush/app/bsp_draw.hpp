@@ -395,6 +395,11 @@ struct Options {
   double sky_colour[3] = {0.3, 0.3, 0.3};
   // The sun's map drawn for the area fog's light (bsp_fog.hpp) even with the lightmaps' light.
   bool fog_sun = false;
+  // THE SKY IN REAL TIME over the rebaked light (r_light_sources 2): the key light (the sun, or
+  // the moon at night) through the sky faces with its shadow map, dimmed as the clouds pass over
+  // it, and the open sky's light by how open a point is overhead, added at this share (0 none)
+  // to the map's own. A room under a sky opening brightens; one that sees no sky is unchanged.
+  double sky_sun = 0;
   // A LEVEL SEEN FROM ABOVE (engine/overview/fly.hpp's dive, an eye outside the level): every
   // face seen from behind left out, so the ceilings, the roofs' undersides and the sky faces over
   // the rooms let the floors show, as the overview's picture does. Turn `pvs` off with it: an eye

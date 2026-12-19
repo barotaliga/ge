@@ -42,6 +42,7 @@ cl::DemoScript script() { return cl::loop_script("halls", {128, 192, 24}, 64, 90
 // Every frame of `bytes` read; the eyes and angles in order.
 struct Read {
   std::vector<sh::Vec3f> eyes, angles;
+  std::vector<bool> unset;  // each frame's eye_unset
   std::string map;
   int levels = 0;
   cl::DemoState last;
@@ -63,6 +64,7 @@ Read read_all(std::vector<uint8_t> bytes, cl::DemoFormat want) {
     if (d.state.map.empty()) continue;
     r.eyes.push_back(d.state.eye);
     r.angles.push_back(d.state.angles);
+    r.unset.push_back(d.state.eye_unset);
   }
   r.map = d.state.map;
   r.levels = d.state.levels;
@@ -143,6 +145,29 @@ TEST(a_single_player_demo_reads_back_frame_for_frame) {
   CHECK(h.weapon == shooters_edge::hud::Weapon::rocket_launcher);
   CHECK(h.ammo[2] == 25);
   CHECK(h.armour == 100 && h.armour_class == shooters_edge::hud::ArmourClass::light);
+}
+
+// Until a frame places the eye (the view entity or player sent), it stands at the map's origin and
+// the reader says so: the window draws no world from there (main_watch.cpp). Every placed eye is
+// the script's.
+TEST(no_frame_says_its_eye_is_placed_before_the_player_comes) {
+  const cl::DemoScript s = script();
+  const struct {
+    std::vector<uint8_t> bytes;
+    cl::DemoFormat format;
+  } demos[] = {{cl::write_single_demo(s), cl::DemoFormat::single},
+               {cl::write_client_demo(s), cl::DemoFormat::client},
+               {cl::write_multiview_demo(s), cl::DemoFormat::multiview}};
+  for (const auto& demo : demos) {
+    const Read r = read_all(demo.bytes, demo.format);
+    CHECK_MSG(r.end == cl::DemoRead::end, r.error);
+    CHECK(!r.unset.empty() && !r.unset.back());
+    for (size_t i = 0; i < r.eyes.size(); i++) {
+      if (r.unset[i]) continue;
+      const sh::Vec3f e = r.eyes[i];
+      CHECK_MSG(!(e.x == 0 && e.y == 0), "frame " + std::to_string(i) + " placed at the origin");
+    }
+  }
 }
 
 TEST(a_client_recording_reads_back_frame_for_frame) {

@@ -12,6 +12,7 @@
 // ge:test tests/ragdoll_body_test.cpp
 #include "ragdoll/body.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -471,6 +472,23 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
     add_link(b, pf, cf, kRange, lo, hi);
     add_link(b, pf, cf, kTone, 0, 0);
     add_link(b, p.front, cf, kTone, 0, 0);
+    if (d.lean_deg > 0) {
+      // The child's far end kept between where it would be leaning `lean_deg` toward the
+      // parent's side fin and as far away from it: its distance to the fin, both ways round.
+      const Vec3 along = normalized(sub(b.at[cf], b.at[j]));
+      const Vec3 off = sub(b.at[p.side], b.at[j]);
+      const Vec3 across = normalized(mad(off, along, -dot(off, along)));
+      const double rad = d.lean_deg * core::kPi / 180;
+      const double co = core::libm::cos(rad), sn = core::libm::sin(rad);
+      const double toward =
+          length(sub(mad(mad(b.at[j], along, lc * co), across, lc * sn), b.at[p.side]));
+      const double away =
+          length(sub(mad(mad(b.at[j], along, lc * co), across, -lc * sn), b.at[p.side]));
+      const double now_side = length(sub(b.at[cf], b.at[p.side]));
+      const double lo_side = std::min({toward, away, now_side}),
+                   hi_side = std::max({toward, away, now_side});
+      add_link(b, p.side, cf, kRange, lo_side, hi_side);
+    }
     if (d.twist_deg > 0)
       b.twist[b.twists++] = {d.parent, d.child, normalized(sub(b.at[cf], b.at[j])),
                              d.twist_deg * 3.14159265358979323846 / 180};

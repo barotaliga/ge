@@ -70,6 +70,7 @@
 #include "shooterbots/aim.hpp"
 #include "shooterbots/features.hpp"
 #include "shooterbots/fighter.hpp"
+#include "shooterbots/party.hpp"
 #include "shooterbots/team.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
@@ -98,7 +99,10 @@ struct BotTeamConfig {
   bool ready = true;    // say `ready` once set up on the map
   // CO-OP (docs/sebot.md § Co-op): "" plays the match; "escort" makes each bot a companion of the
   // first player who is not one of its squad (shooterbots/companion.hpp): at his shoulder, the
-  // monsters that come for him its foes, every player a friend, the exit left to him.
+  // monsters that come for him its foes, every player a friend, the exit left to him. "helper"
+  // makes each one of a party that works the level's way through near the people
+  // (shooterbots/party.hpp): ahead of them, the heals left to them, out of their way, never into
+  // an exit.
   std::string coop;
   // THE BRAIN (docs/sebot.md § Brains and talk): `own` (each bot knows what its client sees and
   // what it hears) or `shared` (what any bot sees, every bot knows, as heard of it).
@@ -133,6 +137,7 @@ struct BotSeat {
   std::unique_ptr<SquadClient> c;  // its game's client
   std::unique_ptr<SquadMirror> mirror;
   std::unique_ptr<bt::Fighter> fighter;  // made anew each time it is set up
+  std::unique_ptr<sb::PartyWork> work;   // a helper's way through (cfg.coop "helper"), with it
   bool set_up = false;                   // the fighter is on the map
   bool reset = false;                    // set up again on the next tick (a setting changed)
   bool said_ready = false;
@@ -162,6 +167,8 @@ struct BotTeam {
   int maps = 0;            // maps loaded
 
   sebot::brain::Voice voice;  // the squad's voice (cfg.voice)
+  sb::PartyRound round;       // the helpers' split of the map round the people, this tick's
+  int64_t round_at = -1;      // the tick (now_us) `round` was worked out on
   int leader = 0;  // the seat whose words set the team's plan: its most experienced at the start
   int64_t now_us = 0, ticks = 0;
   std::vector<std::string> log;  // what the process prints: the server's lines once, the console's

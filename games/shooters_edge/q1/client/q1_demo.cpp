@@ -158,6 +158,7 @@ void finish_frame(Demo& d) {
     if (s.view_entity >= 0 && static_cast<size_t>(s.view_entity) < s.entities.size()) {
       s.eye = s.entities[static_cast<size_t>(s.view_entity)].origin;
       s.angles = s.entities[static_cast<size_t>(s.view_entity)].angles;
+      s.eye_unset = false;
     }
     return;
   }
@@ -166,11 +167,15 @@ void finish_frame(Demo& d) {
     if (s.view_entity >= 0 && static_cast<size_t>(s.view_entity) < s.entities.size()) {
       s.eye = s.entities[static_cast<size_t>(s.view_entity)].origin;
       s.eye.z += s.view_height;
+      // Placed once the view entity came in a frame (before that it is the cleared entity at the
+      // map's origin).
+      if (s.entities[static_cast<size_t>(s.view_entity)].present) s.eye_unset = false;
     }
   } else if (s.player >= 0 && static_cast<size_t>(s.player) < s.players.size() &&
              s.players[static_cast<size_t>(s.player)].present) {
     s.eye = s.players[static_cast<size_t>(s.player)].origin;
     s.eye.z += s.view_height;
+    s.eye_unset = false;
   }
 }
 

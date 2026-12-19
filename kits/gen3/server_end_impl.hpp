@@ -145,7 +145,8 @@ template <class G>
 void begin_message(BitWriter& w, ServerSlot<G>& slot) {
   w.write_long(slot.client_command);
   for (int32_t c = slot.command_acknowledged + 1; c <= slot.command_sequence; c++) {
-    write_server_command(w, c, slot.commands[size_t(c & (kReliableCommands - 1))]);
+    write_server_command(w, c,
+                         slot.commands[size_t(c & (kReliableCommandsOf<typename G::Records> - 1))]);
     slot.command_sends++;
   }
 }
@@ -155,11 +156,13 @@ void add_command(ServerEnd<G>& end, int index, std::string_view text) {
   ServerSlot<G>& slot = end.slots[size_t(index)];
   slot.command_sequence++;
   // One past what the ring holds unacknowledged (exactly: the drop's own words then pass).
-  if (slot.command_sequence - slot.command_acknowledged == kReliableCommands + 1) {
+  if (slot.command_sequence - slot.command_acknowledged ==
+      kReliableCommandsOf<typename G::Records> + 1) {
     server_drop(end, index, "Server command overflow");
     return;
   }
-  slot.commands[size_t(slot.command_sequence & (kReliableCommands - 1))] = wire_text(text);
+  slot.commands[size_t(slot.command_sequence & (kReliableCommandsOf<typename G::Records> - 1))] =
+      wire_text(text);
 }
 
 template <class G>
@@ -169,7 +172,7 @@ void send_game_state(ServerEnd<G>& end, int index, int32_t now_ms) {
   slot.pure_claimed = slot.pure_proved = false;
   slot.game_state_message = next_sequence(slot);
   slot.game_state_ms = now_ms;
-  std::vector<uint8_t> buffer(kMaxMessage);
+  std::vector<uint8_t> buffer(kMessageBytesOf<typename G::Records>);
   BitWriter w{buffer};
   begin_message(w, slot);
   end.game.command_sequence = slot.command_sequence;
@@ -239,7 +242,7 @@ void send_snapshot(ServerEnd<G>& end, int index, const SnapshotOut<typename G::R
 
   // The whole message; without its snapshot when that does not fit; bare when even the commands
   // owed do not (they then stay owed).
-  uint8_t buffer[kMaxMessage];
+  uint8_t buffer[kMessageBytesOf<typename G::Records>];
   BitWriter w{buffer};
   for (int attempt = 0; attempt < 3; attempt++) {
     w = BitWriter{buffer};
@@ -543,7 +546,8 @@ void take_moves(ServerEnd<G>& end, int index, BitReader& r, bool delta, int32_t 
   typename G::Command moves[kMovesAMessage];
   const uint32_t key =
       move_key(end.game.checksum_feed, slot.message_acknowledged,
-               slot.commands[size_t(slot.command_acknowledged & (kReliableCommands - 1))]);
+               slot.commands[size_t(slot.command_acknowledged &
+                                    (kReliableCommandsOf<typename G::Records> - 1))]);
   const int count =
       read_client_moves(r, key, std::span<typename G::Command>(moves), G::read_command_keyed);
   if (count == 0) {
@@ -595,7 +599,8 @@ void take_message(ServerEnd<G>& end, int index, std::span<const uint8_t> message
   if (head.message_acknowledged < 0) return;
   slot.command_acknowledged = head.command_acknowledged;
   // Numbers no client of ours could mean: left unanswered, and nothing is owed again for them.
-  if (slot.command_acknowledged < slot.command_sequence - kReliableCommands) {
+  if (slot.command_acknowledged <
+      slot.command_sequence - kReliableCommandsOf<typename G::Records>) {
     slot.command_acknowledged = slot.command_sequence;
     return;
   }
@@ -817,7 +822,7 @@ void server_receive(ServerEnd<G>& end, const ge::net::Address& from,
     // A zombie's channel is kept in step; what it says is not read.
     if (slot.state == SlotState::zombie) return;
     slot.last_packet_ms = now_ms;
-    uint8_t plain[kMaxMessage];
+    uint8_t plain[kMessageBytesOf<typename G::Records>];
     if (message.size() > sizeof plain) return;
     std::memcpy(plain, message.data(), message.size());
     mask_client_message({plain, message.size()}, slot.challenge, slot.commands);
@@ -888,7 +893,7 @@ void server_command(ServerEnd<G>& end, int slot, std::string_view text) {
 
 template <class G>
 void server_set_string(ServerEnd<G>& end, int index, std::string_view value, uint64_t not_to) {
-  if (index < 0 || index >= kConfigStrings) return;
+  if (index < 0 || index >= kConfigStringsOf<typename G::Records>) return;
   std::string& held = end.game.strings[size_t(index)];
   if (held == value) return;
   held = std::string(value);

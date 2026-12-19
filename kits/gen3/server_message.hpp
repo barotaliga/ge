@@ -93,6 +93,10 @@ constexpr WireLimits limits_of() {
 }
 template <class Records>
 constexpr int kReliableCommandsOf = limits_of<Records>().reliable_commands;
+template <class Records>
+constexpr size_t kMessageBytesOf = limits_of<Records>().message_bytes;
+template <class Records>
+constexpr int kConfigStringsOf = limits_of<Records>().config_strings;
 
 // A snapshot's flags.
 constexpr uint8_t kSnapRateDelayed = 1;  // held back by the client's rate
