@@ -370,6 +370,11 @@ bool chat_ignored(ChatIgnore& g, const ChatRoster& r, const ChatLine& line) {
     }
   }
   if (line.kind == ChatKind::tv) return g.tv;
+  // msg_filter: a whole kind hidden, whoever said it.
+  const bool to_all_kind = line.kind == ChatKind::everyone || line.kind == ChatKind::spectator ||
+                           line.kind == ChatKind::spectator_team;
+  if (((g.hide & 1) != 0 && to_all_kind) || ((g.hide & 2) != 0 && line.kind == ChatKind::team))
+    return true;
   if (line.kind == ChatKind::none || line.place < 0 || line.place >= kChatPlaces) return false;
   const int k = line.place;
   const bool me = k == r.me;
@@ -392,6 +397,21 @@ bool chat_ignored(ChatIgnore& g, const ChatRoster& r, const ChatLine& line) {
 void chat_new_level(ChatIgnore& g) {
   g.ignored.fill(false);
   g.seen.fill({});
+}
+
+void add_chat_hide(Console& con, ChatIgnore& g) {
+  con.cvars().bind(
+      {.name = "msg_filter",
+       .fallback = "0",
+       .flags = kArchive,
+       .help = "Which chat lines are hidden.",
+       .kind = CvarKind::integer,
+       .min = 0,
+       .max = 3,
+       .values = "0: none (the default); 1: lines to everyone and spectators' lines; 2: team "
+                 "lines; 3: both",
+       .related = "ignore_spec ignore_opponents cl_chat_filter"},
+      &g.hide);
 }
 
 }  // namespace ge::console

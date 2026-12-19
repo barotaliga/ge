@@ -150,3 +150,17 @@ TEST(filter_shows_only_the_team_lines_with_the_tags) {
   c.execute("filter clear");
   CHECK(g.tags.empty());
 }
+
+TEST(msg_filter_hides_whole_kinds_whoever_said_them) {
+  Room room;
+  con::add_chat_hide(room.c, room.g);
+  room.run("msg_filter 2");
+  CHECK(room.drops(con::ChatKind::team, 1));
+  CHECK(room.drops(con::ChatKind::team, 0));  // your own too
+  CHECK(!room.drops(con::ChatKind::everyone, 1, "a"));
+  room.run("msg_filter 1");
+  CHECK(room.drops(con::ChatKind::everyone, 1, "b"));
+  CHECK(room.drops(con::ChatKind::spectator, 3, "c"));
+  CHECK(!room.drops(con::ChatKind::team, 1, "d"));
+  CHECK(!room.drops(con::ChatKind::none, -1, "e"));  // a server's message is never chat
+}

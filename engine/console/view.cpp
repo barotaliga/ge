@@ -207,6 +207,28 @@ ConsoleView::ConsoleView(Console& c) : c_(c) {
                     "key typed; 3: both",
           .related = "con_lines"},
          &scroll_back_);
+  v.bind({.name = "con_completion_mode",
+          .fallback = "-1",
+          .flags = kArchive,
+          .help = "How Tab completes a word: the top suggestion, or the word grown to what every "
+                  "match shares and the matches listed.",
+          .kind = CvarKind::integer,
+          .min = -1,
+          .max = 2,
+          .values = "-1: the top suggestion taken (the default); 0: listed one a line; 1: in "
+                    "columns; 2: in columns, commands, settings and aliases apart",
+          .related = "con_completion_threshold con_suggest"},
+         &list_mode);
+  v.bind({.name = "con_completion_threshold",
+          .fallback = "50",
+          .flags = kArchive,
+          .help = "How many matches Tab lists before it asks first (con_completion_mode 0 to 2).",
+          .kind = CvarKind::integer,
+          .min = 0,
+          .max = 100000,
+          .values = "50: fifty (the default); a number: that many",
+          .related = "con_completion_mode"},
+         &list_threshold);
   if (v.find("name") == nullptr) {
     v.add({.name = "name",
            .fallback = "player",
