@@ -345,6 +345,7 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
     Texels texels(size_t(page.width) * page.height * 4, 255);
     for (size_t i = 0; i < size_t(page.width) * page.height; ++i) {
       lift_light(&map.light_rgb[page.offset + i * 3], look.light_bits, &texels[i * 4]);
+      if (look.grey_light) grey_light(&texels[i * 4]);
     }
     p.levels.push_back(std::move(texels));
     scene.pictures.push_back(std::move(p));
@@ -362,6 +363,7 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
     std::memset(to.rgba, 255, 4);
     if (coloured) {
       lift_light(&map.vertex_rgba[i * 4], look.light_bits, to.rgba);
+      if (look.grey_light) grey_light(to.rgba);
       to.rgba[3] = map.vertex_rgba[i * 4 + 3];
     }
   }

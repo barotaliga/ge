@@ -926,9 +926,14 @@ fn lightmap(lm: vec2f, styles: u32) -> vec3f {
       e += textureSampleLevel(light_atlas, light_sampler, at, 0.0).rgb * style_level(id);
     }
   }
-  // Options::lightmap_saturation: toward its luminance, 1 as baked
-  let l = e * (255.0 / 128.0);
-  return mix(vec3f(dot(l, vec3f(0.2126, 0.7152, 0.0722))), l, bsp.paint.z);
+  return light_colour(e * (255.0 / 128.0));
+}
+
+// Options::lightmap_saturation: the light `l` toward a grey of its brightest channel, 1 as it is
+// (r_colored_lights 0: every light grey, the lightmaps' and the lights' added to them alike, as
+// bright as the software renderers showed a coloured light).
+fn light_colour(l: vec3f) -> vec3f {
+  return mix(vec3f(max(max(l.r, l.g), l.b)), l, bsp.paint.z);
 }
 
 // THE SOFTWARE LOOK'S LIGHT (bsp_draw.hpp's Options::software): the luxel at `at` (the light
@@ -2567,9 +2572,10 @@ fn modern_face(in: Frag) -> ModernFace {
 // face's picture lit, the reflections, the finish and the guard against a broken pixel. An extra
 // added inside a path instead of here is what left the rebake's faces without reflections
 // (tests/brush_bsp_shader_test.cpp holds the paths to this).
-fn compose_modern(in: Frag, f: ModernFace, e: vec3f, extra: vec3f) -> FsOut {
+fn compose_modern(in: Frag, f: ModernFace, light: vec3f, extra: vec3f) -> FsOut {
   var out = f.out;
   let white = f.k.white;
+  let e = light_colour(light);
   var c = lit_face(f.albedo, e) * white + extra;
   c += room_in_face(in.world, f.ng, f.k.eye_dir, f.gloss_rough, f.relief, (in.marks & 8u) != 0u);
   c += finish_lit(in, f, e) * white;
@@ -3085,7 +3091,7 @@ fn shade_gl(in: Frag) -> FsOut {
     return out;
   }
   let own = lightmap(in.lm, in.styles);
-  var lit = own + dynamic_light(in.world, flat_normal(k.dpx, k.dpy, -k.eye_dir), own);
+  var lit = light_colour(own + dynamic_light(in.world, flat_normal(k.dpx, k.dpy, -k.eye_dir), own));
   // The classic games' own light: the painted colour times the light, in the display's
   // values (their renderers multiplied the encoded colours), clipped per channel at white;
   // the post pass shows it as worked out (post.hpp's PostSettings::display).

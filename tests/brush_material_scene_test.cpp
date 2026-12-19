@@ -261,6 +261,16 @@ TEST(stored_light_is_lifted_with_its_hue_kept) {
   CHECK(out[0] == 100 && out[1] == 50 && out[2] == 200);
 }
 
+// r_colored_lights 0: a light grey at its brightest channel's level, bytes and floats alike.
+TEST(grey_light_keeps_the_brightest_channel) {
+  uint8_t bytes[3] = {100, 50, 200};
+  ba::grey_light(bytes);
+  CHECK(bytes[0] == 200 && bytes[1] == 200 && bytes[2] == 200);
+  float floats[3] = {0.2f, 0.9f, 0.1f};
+  ba::grey_light(floats);
+  CHECK(floats[0] == 0.9f && floats[1] == 0.9f && floats[2] == 0.9f);
+}
+
 TEST(a_wave_reads_its_table_by_a_dropped_fraction) {
   CHECK(ba::sine_step(0) == 0.0f);
   CHECK(near(ba::sine_step(1023), 0.0f));  // the last step closes the circle

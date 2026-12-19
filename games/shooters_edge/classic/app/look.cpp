@@ -300,6 +300,21 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
   return base;
 }
 
+bool lights_coloured(const Picture& picture, ge::brush::Family family) {
+  if (picture.colored_lights <= 0) return false;
+  if (picture.colored_lights == 1) return true;
+  switch (family) {  // 2: as the game's own renderer first drew it
+    case ge::brush::Family::v29:
+    case ge::brush::Family::bsp2:
+      return picture.load_lit;  // grey, unless a .lit colours it
+    case ge::brush::Family::v38:
+      return !picture.software();  // the 3D-card renderer coloured, the software one grey
+    case ge::brush::Family::v46:
+      return true;
+  }
+  return true;
+}
+
 double effects_glow(Look look, const Picture& picture) {
   return look == Look::classic ? 1 : picture.fx_glow;
 }
