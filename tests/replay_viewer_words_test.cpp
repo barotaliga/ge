@@ -143,7 +143,6 @@ TEST(the_overlay_clock_counts_cells_from_either_side) {
 
 TEST(the_clock_and_the_keys_over_a_recording_are_the_viewers_settings) {
   Desk d;
-  gr::add_viewer_overlays(d.con, d.face);
   CHECK(d.face.settings.clock == 0 && d.face.settings.keys == 0);
   d.con.run_now("demo_clock 2");
   d.con.run_now("demo_keys 1");

@@ -111,8 +111,6 @@ struct ChatIgnore {
 
 // The commands and settings over `g` (`g` must outlive `con`).
 void add_chat_ignore(Console& con, ChatIgnore& g);
-// `msg_filter` over `g.hide`, apart while a game still registers its own (M119f).
-void add_chat_hide(Console& con, ChatIgnore& g);
 // Whether `text` matches the filter pattern `match` (`*`, `?`, `\`), wholly, case counting.
 bool chat_text_matches(std::string_view match, std::string_view text);
 // Whether `line` is dropped. A place newly taken since the last call drops its flag first.

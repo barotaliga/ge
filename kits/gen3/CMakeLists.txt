@@ -6,6 +6,6 @@
 # over a brush tracer, and a server's sight; the bot map (.aas), its places asked, routes,
 # detours and the move foreseen; the bot library's settings, characters, chat, fuzzy weights and
 # records, its world, hands, goals, weapons and moving, and the bot map built from any map
-# file over a body record; the brush contents bits.
+# file over a body record; the brush contents bits; the answers every hosted module shares.
 # The parts still in Quake III Arena's module move here row by row (docs/goals/M114.md § Survey).
-ge_add_genre(gen3 ENGINE core net vfs PLUGINS brush shooter)
+ge_add_genre(gen3 ENGINE core net vfs console PLUGINS brush shooter progs)

@@ -1,6 +1,6 @@
 ---
 name: port-from-ledger
-description: "Use before building ANY piece of any classic game in Shooter's Edge (Quake, QuakeWorld, Quake II, and the games after them: Quake III Arena, Doom) (a command, a setting, a menu page, an effect, a monster, a server feature, a whole system): find the piece's rows in the game's checklist ledger (porting/shooters-edge/<game>-ledger-*.md), check whether a game already ported has the feature and lift it to the shared layer instead of building it again, build every missing and partial row of that area in one PR, mark them done in the ledger, and report the missing count. Also owns making a ledger for a game or a system that has none (reader subagents over the chosen reference), keeping it honest, and why a port never runs a gap analysis afterwards."
+description: "Use before building ANY piece of any classic game in Shooter's Edge (Quake, QuakeWorld, Quake II, Quake III Arena, and the games after them: Return to Castle Wolfenstein, Doom) (a command, a setting, a menu page, an effect, a monster, a server feature, a whole system): find the piece's rows in the game's checklist ledger (porting/shooters-edge/<game>-ledger-*.md), check whether a game already ported has the feature and lift it to the shared layer instead of building it again, build every missing row of that area in one PR, mark them done in the ledger, and report the missing count. Also owns making a ledger for a game or a system that has none (reader subagents over the chosen reference), keeping it honest, and why a port never runs a gap analysis afterwards."
 ---
 
 # Port from the ledger: the checklist first, never an audit after
@@ -127,14 +127,18 @@ module (a QuakeWorld server's print filter, a Quake client's demo pause).
 Before the first line of a new game's port (or a system the ledger lacks), write the ledger:
 
 1. **Name the reference with the owner**, by its repository URL and commit, and write it in the
-   ledger's header. A fork is not its upstream: Quake II's client and server ledgers were first
+   ledger's header, and list it in `.agents/skills/lift/gpl-sources.json` (`lift` skill § 5) in
+   the PR that first reads it, so the audits can see it. A fork is not its upstream: Quake II's client and server ledgers were first
    read from a mod's fork, and 94 rows were the fork's own.
-2. **One reader per half** (the game's rules, the server, the client), each with the brief in
+2. **One reader per half**: four halves, the client, the client game and menus, the rules, the
+   server (`porting/shooters-edge/q3-ledger-*.md` is the pattern), each with the brief in
    `references/ledger-brief.md` and one row shape for all (id, the name a player sees, its
    meaning in a line, the status, our file or why not; a rank 1 to 3 where the order matters):
    enumerate EVERYTHING by kind, mechanically, from the source's own tables
    (the command table, the setting registrations, the spawn table, the item list, every print),
-   not from memory of the game.
+   not from memory of the game. A game on a technology already ported marks each row engine or
+   game as well: an engine row is its generation kit's (`kits/gen3`), done when the kit has it,
+   and a missing one is moved or built in the kit, never in the module.
 3. **Readers write table by table to the file**, so a stopped reader (a usage limit, a timeout)
    leaves its finished tables; restart it on what is left.
 4. **Mark against `origin/main`** (the readers read our tree with `git show origin/main:<path>`),

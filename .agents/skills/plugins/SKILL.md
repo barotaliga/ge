@@ -19,6 +19,11 @@ When in doubt between plugin and game, choose the game: moving code down into a 
 a small PR, and G4 (only what the demo game needs) still holds inside a plugin; the `layering`
 skill's baseline is the exception, which starts in the engine.
 
+For a piece of a classic game, read its system's page first (`docs/porting/<system>.md`): it lists
+the shared files already there, each game's file beside them and the hook points a new game fills,
+so most "new" pieces turn out to be a row, a field or an adapter call. A PR that lifts a benefit or
+leaves a drawback adds its line to that page and to `docs/porting/ledger.md`.
+
 Words: a plugin may use its world's words (a ski plugin says skier, piste, gate). It never uses
 one game's: no game's name, mode, string or pinned seed. An engine module uses neither, only the
 mechanism's (vehicle, checkpoint, track).
@@ -48,7 +53,10 @@ mechanism's (vehicle, checkpoint, track).
    `ge_<name>_app` target: name the engine targets it needs in the call's `APP` list
    (`ge_add_genre(skier ENGINE core PLUGINS mountain APP audio)`). The simulation target never
    links them, and `tools/check-plugins.mjs` holds `app/` and `labs/` includes to `APP`. A game
-   links `ge_<name>_app` from its own presentation library (`fall_line_sound`).
+   links `ge_<name>_app` from its own presentation library (`fall_line_sound`). A half whose
+   `APP` list names a target the build does not make (`render` without `GE_GPU`) is skipped, its
+   shaders sit under `if(TARGET ge_<name>_app)` and the tests that include it skip: configure once
+   with `-DGE_GPU=OFF` to see it vanish cleanly.
 8. Add the plugin's row to AGENTS.md § Where things live, run `make index` and `make agents-check`.
 
 ## Move code between homes
@@ -61,7 +69,10 @@ mechanism's (vehicle, checkpoint, track).
 2. Retag: `ge:skill` names the new owner; test and golden files take the new prefix
    (`tests/golden/<name>_*.txt`, and the `porting/parity/` script that writes them).
 3. `make test`, `make agents-check`, `make libm-check`. A move changes no bits: every golden
-   passes unchanged.
+   and every reached lab digest passes unchanged (`labs <id> --smoke --check-digests=tests/digests`).
+   Move verbatim first; change behaviour in a later PR. A piece that reads a file format splits on
+   what it reads: the format-free half to its rung, each reader's call beside its reader
+   (`engine/overview` with `kits/brush/app/overview_floors` and `kits/morph/overview_mesh`).
 4. Update AGENTS.md's table, `porting/README.md`'s layout map when a whole directory moved,
    and any skill or lesson `scope:` that names the old path.
 5. Tell every open thread that edits the moved files where they went (the old path, the new

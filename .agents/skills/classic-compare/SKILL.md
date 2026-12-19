@@ -1,6 +1,6 @@
 ---
 name: classic-compare
-description: "Use to check how one of our classic games behaves against the ORIGINAL game it plays (Quake, Quake II), black-box: the same scenario staged in the original (its own agent tools: a map at a skill, the player stood somewhere, entities dumped as JSON at set game times, a picture) and in ours (the `se-original` lab), then compared by script: pictures side by side, every monster's place, move, health and footing at each time. Owns the original games' checkouts beside this one (scripts/setup.sh), running them (scripts/original.sh), the scenarios, the comparison (scripts/compare.sh, the `se-original` lab) and the rule that a claim of matching the original rests on a run of both (their GPL source is read to explain a difference). Load it before claiming that something we do is 'as in the original', and whenever a bug report says ours differs."
+description: "Use to check how one of our classic games behaves against the ORIGINAL game it plays (Quake, Quake II, Quake III Arena), black-box: the same scenario staged in the original (its own agent tools: a map at a skill, the player stood somewhere, entities dumped as JSON at set game times, a picture) and in ours (the `se-original` lab), then compared by script: pictures side by side, every monster's place, move, health and footing at each time. Owns the original games' checkouts beside this one (scripts/setup.sh), running them (scripts/original.sh), the scenarios, the comparison (scripts/compare.sh, the `se-original` lab) and the rule that a claim of matching the original rests on a run of both (their GPL source is read to explain a difference). Load it before claiming that something we do is 'as in the original', and whenever a bug report says ours differs."
 ---
 
 # Comparing our classics with the originals
@@ -49,6 +49,30 @@ client recording (`.qwd`): put it in a `qw/` folder beside `id1/` and run
 `SDL_VIDEODRIVER=offscreen qwcl -basedir <dir> -nosound -nocdaudio +timedemo <name>` (through
 `stdbuf -oL`: it buffers its output, and stays at the console when the demo ends, so stop it once
 the `frames ... seconds` line is out). It binds a fixed port: one at a time.
+
+### Quake III Arena's original, and the games after it
+
+`scripts/setup.sh` does not set it up yet; by hand (`niclaslindstedt/quake3`, its `AGENTS.md`):
+
+1. `sudo apt-get install -y libsdl2-dev zlib1g-dev libgl-dev xauth`, clone it beside this checkout,
+   then `make -j4 OPT="-O2 -g -fno-tree-vectorize"`: without the flag GCC's vectorizer crashes its
+   bot library on x86-64 Linux when a map loads (and Team Arena's menus with it). The build
+   rewrites a tracked file of its compiler (`lcc/lburg/gram.c`): `git checkout` it afterwards, the
+   checkout is read-only for us.
+2. Link the player's packs into its `baseq3/` (git-ignored there): `pak*.pk3` from
+   `/mnt/project-files/paks/quake3/full/baseq3/`.
+3. Shoot with its tool under a virtual display:
+   `xvfb-run -a -s "-screen 0 1024x768x24" tools/agentshot.py --map <map> --pos x y z --angles p y r
+   --nohud --cmd "cg_drawGun 0" --pause --out <absolute path>` (a PNG and the state JSON; the
+   capture is the fullscreen look: overbright on, through the gamma table).
+
+Our side's matching labs are the game's own (`q3/labs`: `q3-look`, `se-q3-world` with
+`--orig=<folder>` of the original's `<view>.png` and `<view>.json`), not `se-original`. A figure
+is compared only after it has acted (`classic` skill's lessons: a figure that only stood).
+
+A game after it (Return to Castle Wolfenstein, M77) needs a reference checkout of its own with the
+same tools before its picture step: the owner makes it, as the three above were made. Until it
+exists, say so in the row and compare by the game's own recordings and pictures.
 
 ## The loop
 

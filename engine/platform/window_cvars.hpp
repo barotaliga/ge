@@ -21,7 +21,7 @@
 // ge:keywords s_effectsvolume s_ambientvolume effects-volume ambience-volume fader heard
 // ge:keywords vid_minimize vid_flip_on_switch minimise-on-focus-loss alt-tab vid_hdr hdr edr
 // ge:keywords m_grab grab-mouse s_hrtf hrtf binaural headphones s_swapstereo swap-stereo
-// ge:keywords s_acoustics room-acoustics add_window_mouse_sound grab_allowed two_ears_on
+// ge:keywords s_acoustics room-acoustics grab_allowed two_ears_on
 // ge:skill platform console
 // ge:test tests/platform_window_cvars_test.cpp
 #pragma once
@@ -57,7 +57,7 @@ struct WindowCvars {
   double effects = 1, ambience = 1;
   int sound = 1;       // s_enable: 0 no sound at all, 1 and 2 the sound on
   int auto_focus = 0;  // s_autofocus
-  // THE MOUSE AND THE SOUND'S EXTRAS (`add_window_mouse_sound`): m_grab (0 the mouse taken only
+  // THE MOUSE AND THE SOUND'S EXTRAS: m_grab (0 the mouse taken only
   // while the window covers the screen; 1 and 2 in a window too, 1 the default), s_hrtf (0 off, 1
   // as the sound device chooses, which no platform here reports, so off; 2 the two-ear mix, for
   // headphones), s_swapstereo (the whole mix's left and right swapped at its output, after the
@@ -94,9 +94,6 @@ std::string default_modelist();
 
 // The cvars over `w` (it must outlive `con`), and `vid_displays`.
 void add_window_cvars(console::Console& con, WindowCvars& w);
-// m_grab, s_hrtf, s_swapstereo and s_acoustics over `w`, apart while a game still registers its
-// own (M119f); `add_window_cvars` takes them in once none does.
-void add_window_mouse_sound(console::Console& con, WindowCvars& w);
 // Whether the mouse may be taken now, by m_grab: always but at 0, where only a window covering the
 // screen takes it.
 bool grab_allowed(const WindowCvars& w, bool covers_screen);
