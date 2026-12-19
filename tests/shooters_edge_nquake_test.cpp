@@ -153,3 +153,28 @@ TEST(the_window_s_home_preset_is_quake_s_nquake_pack) {
   p.check(c);
   CHECK(sensitivity(c) == 7.4);
 }
+
+// The welcome and help it prints read the glyph escapes (Quake turns con_escapes on): no caret
+// or `$x20` left in a line, the second set's letters and the spaces in their place, the columns
+// lined up.
+TEST(the_welcome_reads_its_escapes_and_lines_up) {
+  con::Console c;
+  player_console(c);
+  c.execute("con_escapes 1");
+  cl::run_nquake(c);
+  c.execute("bots");
+  std::vector<std::string> help;
+  for (const std::string& line : c.output()) {
+    CHECK_MSG(line.find('^') == std::string::npos && line.find("$x") == std::string::npos, line);
+    if (line.find(" - ") != std::string::npos && line.find("\xc3") == 0) help.push_back(line);
+  }
+  CHECK_MSG(help.size() == 5, std::to_string(help.size()));  // maps, bots, graphics, teamsays,
+                                                             // weapons
+  const auto column = [](const std::string& line) {          // glyphs before the dash, not bytes
+    size_t n = 0;
+    for (size_t i = 0; i < line.find(" - "); i++) n += (line[i] & 0xC0) != 0x80;
+    return n;
+  };
+  for (const std::string& line : help)  // weapons: the dash in one column
+    CHECK_MSG(column(line) == column(help.front()), line);
+}
