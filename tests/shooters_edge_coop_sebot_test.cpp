@@ -1,7 +1,9 @@
 // Tests: a sebot client as a co-op campaign's companion (bot/squad/team.hpp's `coop`). Our
 // dedicated coop server (q1/net/qw_coop_game.hpp) runs the campaign on the fixture halls with a
 // start and coop starts, a visitor joins as the person, and a sebot client of `--coop=escort`
-// joins beside him: it takes him for its leader and keeps at his shoulder.
+// joins beside him: it takes him for its leader and keeps at his shoulder. And the window's
+// campaign: single player turned cooperative for a companion, its coop door opened for a sebot
+// client (client/listen.hpp's `listen_coop_port`), the window's player its leader.
 //
 // ge:summary Tests: a sebot client as a co-op campaign's companion at the person's shoulder
 // ge:keywords test coop co-op sebot companion escort leader dedicated-coop campaign
@@ -20,6 +22,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_coop_game.hpp"
+#include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 
@@ -143,4 +146,57 @@ TEST(a_sebot_companion_takes_the_person_for_its_leader_and_keeps_at_his_shoulder
   CHECK_MSG(samples > 0 && near * 10 >= samples * 8,
             std::to_string(near) + " of " + std::to_string(samples) + " samples near the person");
   se::beside_stop(bots);
+}
+
+TEST(the_window_s_campaign_opens_its_coop_door_for_a_sebot_companion) {
+  std::string error;
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  gn::Transport port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, kPort));
+  cl::Listen l;
+  cl::ListenOptions opt = se::listen_options();
+  opt.transport = &port;
+  std::unique_ptr<cl::LoadedMap> map = halls_supply("halls");
+  CHECK_MSG(map != nullptr, error);
+  if (!map) return;
+  CHECK_MSG(cl::listen_start(l, campaign_mod(), std::move(map), opt, error), error);
+  if (l.campaign_host == nullptr) return;
+  std::string said;
+  CHECK_MSG(cl::listen_coop_port(l, said) == kPort, said);
+  CHECK(l.door != nullptr && l.companion_coop);
+  se::Beside bots;
+  se::BesideConfig bc;
+  bc.game = &se::squad_q1();
+  bc.net = &net;
+  bc.server = gn::sim_address(0, kPort);
+  bc.sides = {{"", 4, 1}};
+  bc.coop = "escort";
+  bc.read_file = [](const std::string&, const std::string& path) {
+    return path == "maps/halls.bsp" ? coop_halls() : std::vector<uint8_t>{};
+  };
+  CHECK_MSG(se::beside_start(bots, bc, error), error);
+  if (bots.sides.empty()) return;
+  const ge::shooter::MoveCmd idle;
+  const auto now_us = [&] { return static_cast<int64_t>(l.net_s * 1e6); };
+  for (int f = 0; f < 3000 && se::beside_on_map(bots) < 1; f++) {
+    gn::sim_advance(net, now_us());
+    cl::listen_frame(l, idle);
+    se::beside_tick(bots, now_us());
+  }
+  CHECK(se::beside_on_map(bots) == 1);
+  for (int f = 0; f < 400; f++) {
+    gn::sim_advance(net, now_us());
+    cl::listen_frame(l, idle);
+    se::beside_tick(bots, now_us());
+  }
+  const auto& seat = *bots.sides[0]->seats[0];
+  CHECK(seat.fighter != nullptr && seat.fighter->escort.leader == 0);
+  CHECK(!cl::listen_save_problem(l).empty());  // no saving while the companion is with you
+  se::beside_stop(bots);  // the companion says goodbye: the game is single player again
+  for (int f = 0; f < 200 && l.companion_coop; f++) {
+    gn::sim_advance(net, now_us());
+    cl::listen_frame(l, idle);
+  }
+  CHECK(!l.companion_coop && !l.server->cvars.find("coop")->on());
+  cl::listen_stop(l);
 }
