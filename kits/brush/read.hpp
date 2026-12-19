@@ -1,5 +1,6 @@
 // READING A MAP of any classic BSP family into the one view (map.hpp). The family is told by the
-// file's first bytes: version 29, the magic `BSP2`, or `IBSP` with version 38 or 46. Every lump is
+// file's first bytes: version 29, the magic `BSP2`, or `IBSP` with version 38, 46 or 47 (47 is
+// read as the 46 family: the same lumps and records, `Map::version` 47). Every lump is
 // bounds-checked against the file and its element size before it is read, and every index the
 // view keeps (planes, nodes, leaves, edges, vertices, textures, lightmaps, visibility offsets) is
 // checked against what it points into, so a damaged or hostile file is refused with the lump,

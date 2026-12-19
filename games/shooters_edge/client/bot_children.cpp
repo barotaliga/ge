@@ -76,6 +76,7 @@ std::vector<std::string> bot_child_args(const BotChildren& b, const BotPlace& pl
                                    "--report=0",
                                    "--parent=" + std::to_string(parent)};
   if (!b.basedir.empty()) argv.push_back("--basedir=" + b.basedir);
+  if (!place.coop.empty()) argv.push_back("--coop=" + place.coop);
   return argv;
 }
 

@@ -292,7 +292,8 @@ Family family_of(std::span<const uint8_t> bytes, bool* ok) {
   if (first != 0x50534249u) return answer(false, Family::v29);  // not "IBSP"
   const int32_t version = c.i32();
   if (version == 38) return answer(true, Family::v38);
-  return answer(version == 46, version == 46 ? Family::v46 : Family::v29);
+  const bool third = version == 46 || version == 47;
+  return answer(third, third ? Family::v46 : Family::v29);
 }
 
 bool read_bsp(std::span<const uint8_t> bytes, Map* out, std::string* error,
@@ -313,12 +314,12 @@ bool read_bsp(std::span<const uint8_t> bytes, Map* out, std::string* error,
     const int32_t version = c.i32();
     if (version == 38) {
       ok = read_v38(bytes, out, error);
-    } else if (version == 46) {
-      ok = read_v46(bytes, out, error, opts);
+    } else if (version == 46 || version == 47) {
+      ok = read_v46(bytes, version, out, error, opts);
     } else {
       if (error) {
         *error = "bsp: IBSP version " + std::to_string(version) +
-                 " is not read (38 and 46 are); next: convert the map to one of those";
+                 " is not read (38, 46 and 47 are); next: convert the map to one of those";
       }
       return false;
     }
@@ -332,7 +333,7 @@ bool read_bsp(std::span<const uint8_t> bytes, Map* out, std::string* error,
     std::snprintf(hex, sizeof hex, "%08x", unsigned(first));
     if (error) {
       *error = std::string("bsp: unknown first word 0x") + hex +
-               " (29, BSP2 and IBSP 38/46 are read); next: check the file is a map";
+               " (29, BSP2 and IBSP 38/46/47 are read); next: check the file is a map";
     }
     return false;
   }

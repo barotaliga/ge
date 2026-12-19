@@ -82,7 +82,9 @@ TEST(a_files_family_is_told_by_its_first_bytes) {
   const std::vector<uint8_t> v38 = {'I', 'B', 'S', 'P', 38, 0, 0, 0};
   CHECK(br::family_of(v38, &known) == br::Family::v38 && known);
   const std::vector<uint8_t> v47 = {'I', 'B', 'S', 'P', 47, 0, 0, 0};
-  CHECK(br::family_of(v47, &known) == br::Family::v29 && !known);
+  CHECK(br::family_of(v47, &known) == br::Family::v46 && known);  // the 46 family one version up
+  const std::vector<uint8_t> v48 = {'I', 'B', 'S', 'P', 48, 0, 0, 0};
+  CHECK(br::family_of(v48, &known) == br::Family::v29 && !known);
   const std::vector<uint8_t> bsp2 = {'B', 'S', 'P', '2', 0, 0, 0, 0};
   CHECK(br::family_of(bsp2, &known) == br::Family::bsp2 && known);
 }
