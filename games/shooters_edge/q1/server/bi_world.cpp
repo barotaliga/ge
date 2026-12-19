@@ -515,10 +515,10 @@ sh::Vec3f box_centre(const pg::Vm& vm, const pg::LayoutFields& f, int e) {
 // The single-player form's autoaim: the entity straight ahead along the line of sight when it
 // takes aimed damage; else the one nearest the line of sight (a cosine of at least `sv_aim`) with
 // a clear line to it, aimed at by correcting the pitch alone (from the shooter's origin to the
-// target's); else straight ahead.
+// target's); else straight ahead. Off by default (`sv_aim 1`); `sv_aim 0.93` is the classic cone.
 sh::Vec3f autoaim(QcServer& s, pg::Vm& vm, int shooter, sh::Vec3f forward) {
   const ge::console::Cvar* c = s.cvars.find("sv_aim");
-  const float least = c != nullptr ? static_cast<float>(c->number) : 0.93f;
+  const float least = c != nullptr ? static_cast<float>(c->number) : 1.0f;
   if (least >= 1) return forward;
   const pg::LayoutFields& f = pg::vm_layout(vm).f;
   const ge::console::Cvar* tp = s.cvars.find("teamplay");
