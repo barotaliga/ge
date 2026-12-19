@@ -31,7 +31,7 @@ int draw_q3_cgame_2d(ge::ui::DrawList& dl, Q3HudArt& art, const Q3ScreenModule* 
   for (const Q3CgamePicture& p : pictures) {
     if (p.film >= 0) {  // a film's picture, untinted; nothing before its first is decoded
       const ge::ui::Image* frame =
-          module != nullptr ? q3_film_picture(module->films, p.film) : nullptr;
+          module != nullptr ? ge::gen3::film_picture(module->films, p.film) : nullptr;
       if (frame == nullptr) continue;
       ge::ui::Box b;
       b.rect = {p.x, p.y, p.w, p.h};

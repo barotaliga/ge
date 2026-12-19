@@ -23,8 +23,8 @@
 #include "assets/image.hpp"
 #include "brush/app/material_draw.hpp"
 #include "brush/app/material_scene.hpp"
+#include "gen3/roq.hpp"
 #include "gpu/device.hpp"
-#include "shooters_edge/classic/content/roq.hpp"
 #include "shooters_edge/client/files.hpp"
 
 namespace shooters_edge::client {
@@ -34,8 +34,8 @@ struct WorldFilm {
   std::string name;
   uint32_t picture = 0;
   std::vector<uint8_t> store;  // the file, which `roq` reads from
-  ge::classic::content::Roq roq;
-  ge::classic::content::RoqFrame frame;
+  ge::gen3::Roq roq;
+  ge::gen3::RoqFrame frame;
   int64_t shown = -1;  // the frame last decoded, counted from the film's first
   int64_t count = 0;   // its frames, once it has run to its end once (0: not known yet)
   bool broken = false;

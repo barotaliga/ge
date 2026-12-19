@@ -12,7 +12,7 @@
 // that is damaged (the reason printed). A picture has no clock and no skip: the game is over, and
 // it stays until the player picks something from the menu.
 //
-// QUAKE III ARENA'S FILMS (`video/idlogo.RoQ`, a `.roq` by its ending; classic/content/roq.hpp)
+// QUAKE III ARENA'S FILMS (`video/idlogo.RoQ`, a `.roq` by its ending; gen3/roq.hpp)
 // play through the same chain: at the film's own pictures a second, in full colour, with its
 // sound, shown as the game shows them, stretched over a 4 by 3 screen whatever the film's own
 // shape. The `cinematic <file>` command (client/game_folder.hpp) starts one by name.
@@ -31,8 +31,8 @@
 #include "audio/pcm.hpp"
 #include "audio/synth.hpp"
 #include "console/console.hpp"
+#include "gen3/roq.hpp"
 #include "shooters_edge/classic/content/cin.hpp"
-#include "shooters_edge/classic/content/roq.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "ui/draw.hpp"
 
@@ -47,8 +47,8 @@ struct Cinematic {
   std::span<const uint8_t> bytes;
   ge::classic::content::Cin cin;
   ge::classic::content::CinFrame frame;
-  ge::classic::content::Roq roq;  // a .roq film, when `film`
-  ge::classic::content::RoqFrame roq_frame;
+  ge::gen3::Roq roq;  // a .roq film, when `film`
+  ge::gen3::RoqFrame roq_frame;
   bool film = false;
   int fps = ge::classic::content::kCinFps;  // the pictures a second of what plays
   float shape = 0;  // the width over the height it is shown at (0: the picture's own)
