@@ -44,21 +44,10 @@
 // - THE BLOOD (`MorphBlood`): wounds as soaked patches with blood run down from them, fixed to the
 //   model's rest frame (frame 0), darkening as they dry. No wound: the shader skips it.
 // - THE SHADOW (`MorphDraw::flat`): a copy squashed flat onto the floor, black, see-through.
-// - ITS OWN SHADOW (`MorphDraw::self_shadow`): its parts shadow each other from the way its shade
-//   comes (`shade_dir`: the lamp a game finds lights it), an arm on the chest, a weapon on the
-//   body. The nearest `kMaxSelfShadows` drawn solid that ask take a TILE of `kSelfShadowTile`
-//   texels a side in one depth atlas, a view of the figure alone along `shade_dir` round its
-//   bounding sphere (the model's over every frame, `Morph::bounds`), drawn each frame by
-//   `encode_morph_shadows` before the draws (encode_morph runs it; a game that opens its own pass
-//   for `draw_morph` calls it first). The tile keeps the faces turned AWAY from the light, so a
-//   face toward it never shadows itself; a fragment behind a nearer part loses `self_shadow` of
-//   the shade's lit share (never the ambient: the room's bounce stays), four taps blended for a
-//   soft edge. The sun and the lamps (`local_lights`) are not shadowed by it. 0 (the default): no
-//   tile, no pass, nothing read: the classic looks are untouched. `deal_self_shadows` is the CPU
-//   twin of the deal.
+// - ITS OWN SHADOW (`MorphDraw::self_shadow`): its parts shadow each other from `shade_dir`, by a
+//   depth tile of the figure from that light (`encode_morph_shadows`; docs/rendering.md).
 // - THE PASS: after the opaque world, depth tested and written, back faces culled, one draw each.
-// - THE CPU TWINS (`pose_morph`, `morph_texel`, `pack_morph_atlas`, `warp_vertex`, `warp_cut`,
-//   `wound_cover`) do what the shader does, for the tests and the CPU pictures.
+// - THE CPU TWINS (`pose_morph`, `morph_texel`, `warp_cut`, `wound_cover`, ...): the shader's.
 // ge:summary Morph meshes drawn: vertex-animated models, frames blended on the GPU, tinted skins
 // ge:keywords burn charred embers etched morph_burn scorch-skin blood morph_blood morph_wound
 // ge:keywords wound_cover wound-stain blood-run soaked bloodied hole cut-out alpha see-through
@@ -66,7 +55,6 @@
 // ge:keywords team-colours player-colours ramp glow fullbright sharp smooth nearest mark-hole warp
 // ge:keywords morph-warp dissolve materialize dematerialize spawn teleport fade-in fade-out
 // ge:keywords warp_vertex warp_field warp_cut pack_warp ash dust crumble burning-edge shimmer
-// ge:keywords self-shadow self_shadow part-on-part own-shadow deal_self_shadows encode_morph_shadows
 // ge:keywords pinch create_morph prepare_morph encode_morph pose_morph morph_texel lazy-skin
 // ge:keywords pack_morph_atlas skin-slots set_morph_slot slot_texels worn-skin blob-shadow
 // ge:skill render

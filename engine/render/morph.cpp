@@ -1,9 +1,10 @@
 // Morph meshes drawn: the upload of every model's frames, coordinates, triangles and skin (the
 // atlas), the ramps, the draws staged a frame relative to the eye, and the pass.
 //
-// ge:summary Morph meshes: the upload, the skin atlas, the ramps, the staged draws and the pass
+// ge:summary Morph meshes: the upload, the skin atlas, the ramps, the staged draws, the passes
 // ge:keywords render morph upload atlas shelf-pack ramps tint draws pipeline pose_morph
 // ge:keywords morph_texel pack_morph_atlas ramp_from warp_vertex warp_field warp_cut pack_warp
+// ge:keywords self-shadow part-on-part own-shadow deal_self_shadows encode_morph_shadows
 // ge:keywords dissolve value-noise fold_normal unfold_normal octahedron pack_morph_vertex
 // ge:skill render
 // ge:test tests/render_morph_test.cpp
@@ -757,8 +758,9 @@ void encode_morph_shadows(const Morph& morph, const gpu::PipelineSet& pipelines,
   pass.SetBindGroup(1, morph.self_group);
   for (const uint32_t t : morph.self_tiles) {
     const uint32_t tile = t >> 16, k = t & 0xffffu;
-    const float x = static_cast<float>((tile % kSelfShadowAcross) * kSelfShadowTile);
-    const float y = static_cast<float>((tile / kSelfShadowAcross) * kSelfShadowTile);
+    const uint32_t row = tile / kSelfShadowAcross, col = tile % kSelfShadowAcross;
+    const float x = static_cast<float>(col * kSelfShadowTile);
+    const float y = static_cast<float>(row * kSelfShadowTile);
     const float side = static_cast<float>(kSelfShadowTile);
     pass.SetViewport(x, y, side, side, 0, 1);
     pass.Draw(morph.index_counts[morph.staged_models[k]], 1, 0, k);
