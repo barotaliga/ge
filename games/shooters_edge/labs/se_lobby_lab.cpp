@@ -1,11 +1,11 @@
 // LAB `se-lobby`: the lobby before the match, played on the listen server the window runs
-// (client/listen.hpp with the lobby on, client/lobby_room.hpp). The built-in arena, the baseline
-// mod, the player in slot 0 on the lobby's screen and three bots (a novice, an average and an
-// expert fighter) seated and fighting in the warmup. On a script of the player's console words:
-// `warmup` (F4: he joins them on the map, running a slow circle), `team switch` (red to blue),
-// `sitout` (back to the lobby's screen), `ready` (the countdown starts), `break` (it stops),
-// `warmup` and `ready` again, the countdown runs out and the map restarts for the match with
-// everyone on it, which is played for `--match` seconds.
+// (client/listen.hpp with the lobby on, client/lobby_room.hpp). The furnished halls, the baseline
+// mod, the player in slot 0 on the lobby's screen and three sebot clients (a novice, an average
+// and an expert fighter; bot/q1/listen_beside.hpp) seated and fighting in the warmup. On a script
+// of the player's console words: `warmup` (F4: he joins them on the map, running a slow circle),
+// `team switch` (red to blue), `sitout` (back to the lobby's screen), `ready` (the countdown
+// starts), `break` (it stops), `warmup` and `ready` again, the countdown runs out and the map
+// restarts for the match with everyone on it, which is played for `--match` seconds.
 //
 // The pictures: the lobby's screen (hud/lobby_page.hpp) over a painted stand-in for the title's
 // night, or the banner on the map (hud/lobby_panel.hpp) over a painted stand-in for the game, at
@@ -24,6 +24,8 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q1/listen_beside.hpp"
+#include "brush/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
@@ -34,7 +36,6 @@
 #include "shooters_edge/hud/lobby_panel.hpp"
 #include "shooters_edge/labs/arena_chart.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge/sim/arena.hpp"
 #include "ui/raster.hpp"
 
 namespace {
@@ -129,25 +130,29 @@ void run(gl::Lab& lab) {
     lab.fail("se-lobby: " + error, "next: fix the QC sources it names. Skill: progs.");
     return;
   }
+  namespace sn = shooters_edge::net;
+  sn::ListenBeside b;
   cl::Listen l;
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
+  cl::ListenOptions opt = sn::listen_options();
   opt.console = {"deathmatch 1", "fraglimit 30", "timelimit 10"};
   opt.player = "player";
   opt.lobby = true;
   opt.lobby_settings.countdown_s = countdown;
-  cl::SearchPath none;
-  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(none, "arena", error);
+  std::unique_ptr<cl::LoadedMap> map;
+  if (sn::listen_beside_open(b, opt, error)) map = sn::listen_beside_map(b, error);
   if (!map || !cl::listen_start(l, progs, std::move(map), opt, error)) {
-    lab.fail("se-lobby: the arena did not start: " + error,
+    lab.fail("se-lobby: the halls did not start: " + error,
              "next: run tests/shooters_edge_lobby_test.cpp. Skill: shooter.");
     return;
   }
-  for (const char* skill : {"novice", "average", "expert"})
-    cl::listen_lobby(l, std::string("addbot ") + skill);
-  if (sv::lobby_seated(l.room->lobby) != kPlayers) {
-    lab.fail("se-lobby: the bots were not seated (" +
-                 std::to_string(sv::lobby_seated(l.room->lobby)) + " of 4)",
-             "next: read the lines addbot printed; run tests/shooters_edge_lobby_test.cpp");
+  // Three sebot clients join as players would, each saying `ready` once on the map.
+  if (!sn::listen_beside_bots(b, 3, true, error, {"novice", "average", "expert"}) ||
+      !sn::listen_beside_wait(b, l) || sv::lobby_seated(l.room->lobby) != kPlayers) {
+    lab.fail("se-lobby: the sebots were not seated (" +
+                 std::to_string(sv::lobby_seated(l.room->lobby)) + " of 4): " + error,
+             "next: run tests/shooters_edge_lobby_test.cpp. Skill: bots.");
+    sn::beside_stop(b.bots);
+    cl::listen_stop(l);
     return;
   }
 
@@ -185,7 +190,7 @@ void run(gl::Lab& lab) {
   std::vector<std::string> names(kPlayers);
   float warm_frags = 0, start_frags = -1;
   const std::vector<std::pair<std::string, std::string>> in = {
-      {"countdown", to_fixed(countdown, 1) + " s"}, {"map", "arena"}, {"bots", "3"}};
+      {"countdown", to_fixed(countdown, 1) + " s"}, {"map", "halls"}, {"bots", "3"}};
   while (after_match < match_frames && frame < 100000) {
     const double t = static_cast<double>(frame) * tic;  // the run's own seconds
     while (next < std::size(steps) && match_frame < 0 &&
@@ -210,7 +215,7 @@ void run(gl::Lab& lab) {
       next++;
     }
     l.view.y += 0.6f;  // a slow circle
-    cl::listen_frame(l, cmd);
+    sn::listen_beside_frame(b, l, cmd);
     if (!l.failed.empty()) {
       lab.fail("se-lobby: the match did not start: " + l.failed,
                "next: run tests/shooters_edge_lobby_test.cpp");
@@ -288,14 +293,13 @@ void run(gl::Lab& lab) {
               "mark; frags rising again only after it",
               in);
   }
-  // From above.
-  shooters_edge::sim::Arena arena;
-  shooters_edge::sim::build_arena(arena);
+  // From above: the halls' rooms.
+  const ge::brush::Fixture halls = ge::brush::sample_fixture();
   for (int part = 0; part < 2; part++) {
     gl::Trace walls{"walls", {}, {}};
-    for (size_t i = 1; i < arena.world_brushes.size(); i++) {
-      sh::Vec3f lo, hi;
-      sl::brush_bounds(arena.world_brushes[i], lo, hi);
+    for (const ge::brush::FixtureRoom& room : halls.rooms) {
+      const sh::Vec3f lo{float(room.min[0]), float(room.min[1]), float(room.min[2])};
+      const sh::Vec3f hi{float(room.max[0]), float(room.max[1]), float(room.max[2])};
       sl::rect(walls, lo, hi, 0, 1);
     }
     gl::LineChart c;
@@ -318,6 +322,8 @@ void run(gl::Lab& lab) {
                           "spawn point again.",
               "the lines inside the walls; in the match every line starting at a spawn", in);
   }
+  sn::beside_stop(b.bots);
+  cl::listen_stop(l);
 }
 
 const gl::LabSpec kSpec{
