@@ -310,7 +310,7 @@ the 1999 OpenGL driver have nothing to set; a setting that changes the picture a
 | cmd.s_info | `s_info` | Prints the sound device's channels, sample bits, speed and the music file playing | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `soundinfo` |
 | cmd.s_stop | `s_stop` | Stops every sound | done | `games/shooters_edge/q3/client/q3_cvars.cpp`: the game's name runs our `stopsound` |
 | snd.music-format | (music files) | Music is a 22 kHz stereo PCM `.wav` streamed from the packs; another kind is refused with a warning | done | the pack's WAV kept once as FLAC in the cache; another kind refused with the reason (games/shooters_edge/q3/client/q3_music.cpp, lab se-q3-music) |
-| snd.default-sound | `WARNING: could not find <name> - using default` | A missing sound file plays the default beep and warns | done | a hosted module asking for a sound the files lack prints the yellow warning and gets handle 0, which plays sound/feedback/hit.wav (q3/client/q3_screen_module.cpp, kQ3DefaultSound); our own screen plays the same beep for a level sound the packs lack (GameProfile::default_sound, client/demo_sound.cpp relist) and soundlist says 'not found <name> - using default' |
+| snd.default-sound | `WARNING: could not find <name> - using default` | A missing sound file plays the default beep and warns | done | a hosted module asking for a sound the files lack prints the yellow warning and gets handle 0, which plays sound/feedback/hit.wav (kits/gen3/screen_module.cpp, kDefaultSound); our own screen plays the same beep for a level sound the packs lack (GameProfile::default_sound, client/demo_sound.cpp relist) and soundlist says 'not found <name> - using default' |
 
 ## Common settings
 
@@ -683,7 +683,7 @@ The game's films are `.roq` files in the packs' `video/` folder.
 
 | id | thing | what it is / does | status | ours / note |
 | --- | --- | --- | --- | --- |
-| cin.command | `cinematic <file>` | Plays `video/<file>` full screen with its sound; the game's own sounds stop | done | `games/shooters_edge/classic/content/roq.cpp` reads the film (held to the game's own films beside another decoder: every picture within 2 levels, the sound within one step); `games/shooters_edge/client/cinematic.cpp` plays it; lab `se-q3-film` |
+| cin.command | `cinematic <file>` | Plays `video/<file>` full screen with its sound; the game's own sounds stop | done | `kits/gen3/roq.cpp` reads the film (held to the game's own films beside another decoder: every picture within 2 levels, the sound within one step); `games/shooters_edge/client/cinematic.cpp` plays it; lab `se-q3-film` |
 | cin.hold | `cinematic <file> 1` | Holds the last frame when the film ends | done | `games/shooters_edge/client/cinematic.cpp`: the word 1 after a film's name holds its last picture until a key skips it; held by `tests/shooters_edge_cinematic_test.cpp` |
 | cin.loop | `cinematic <file> 2` | Plays it again and again | done | `games/shooters_edge/client/cinematic.cpp`: the word 2 plays the film round and round until a key skips it |
 | cin.end-hold | `demoend.roq`, `end.roq` | These two always hold their last frame | done | `games/shooters_edge/client/cinematic.cpp` (`always_holds`: until a key) |
@@ -692,6 +692,6 @@ The game's films are `.roq` files in the packs' `video/` folder.
 | cin.skip | (a key during a film) | Ends it and runs `nextdemo` | done | `games/shooters_edge/client/cinematic.cpp`: fire, jump or use in a game, and space, enter, escape or the first mouse button on the title (`film_keys`), held past a film's first second, skip it |
 | cin.next | (the film's end) | Runs `nextdemo`; the menu comes back | done | `games/shooters_edge/client/cinematic.cpp`: at the film's end the chain's next file plays, and after the last the menu is back |
 | cin.ingame | (a film on a wall) | A shader's video map plays a film on a surface in a level, with `r_inGameVideo` on | done | a material's video map plays its film on the wall (client/world_films.cpp), held by r_inGameVideo 0 |
-| cin.menu | (a film in a menu) | The menus play films in a box (the CINEMATICS page, the level select's fly-throughs) | done | the CINEMATICS page plays each film (q3/menu/q3_pages_table.cpp); a hosted menu module's films play in its boxes (q3/client/q3_films.cpp) |
-| cin.sound | (a film's sound) | The film's own 22 kHz sound is fed to the mixer in step with the picture | done | `games/shooters_edge/classic/content/roq.cpp`'s `roq_sound`: mono and stereo at 22,050 a second, played as the film's own recording |
+| cin.menu | (a film in a menu) | The menus play films in a box (the CINEMATICS page, the level select's fly-throughs) | done | the CINEMATICS page plays each film (q3/menu/q3_pages_table.cpp); a hosted menu module's films play in its boxes (kits/gen3/films.cpp) |
+| cin.sound | (a film's sound) | The film's own 22 kHz sound is fed to the mixer in step with the picture | done | `kits/gen3/roq.cpp`'s `roq_sound`: mono and stereo at 22,050 a second, played as the film's own recording |
 | cin.slow-card | `HACK: approxmimating cinematic for Rage Pro or Voodoo` | On two old 3D cards the film is drawn at half size | not-taken | our design: no such cards |

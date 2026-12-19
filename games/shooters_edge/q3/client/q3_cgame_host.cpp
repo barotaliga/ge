@@ -525,7 +525,7 @@ bool q3_cgame_frame(Q3Cgame& cg, const net::Q3ServerStream& stream, int32_t serv
   if (!cg.vm) return false;
   cg.vm->cg = &cg;
   cg.vm->real_ms = real_ms;
-  cg.vm->colour = hud::Q3Tint{};
+  cg.vm->colour = ge::gen3::ScreenTint{};
   return enter(cg, stream, out, kDraw, server_time, 0, watching ? 1 : 0);
 }
 

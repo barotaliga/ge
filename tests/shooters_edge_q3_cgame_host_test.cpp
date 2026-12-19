@@ -174,7 +174,7 @@ TEST(the_client_game_starts_reads_its_records_and_draws_what_it_was_told) {
   CHECK(bits(p.s2) == 1);    // the command the snapshot names
   CHECK(bits(p.t2) == 3);    // cs, 5, the text
   CHECK(p.material == 1);
-  CHECK(p.tint == shooters_edge::hud::Q3Tint{});
+  CHECK(p.tint == ge::gen3::ScreenTint{});
   CHECK(st.game.strings[5].empty());  // the module's copy changed, not the stream's
   // With no art every picture is missing.
   client::Q3HudArt art;

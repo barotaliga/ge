@@ -10,22 +10,21 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/classic/content/roq.hpp"
+#include "gen3/roq.hpp"
 #include "shooters_edge/client/world_films.hpp"
 
 namespace {
 
-namespace cc = ge::classic::content;
 namespace cl = shooters_edge::client;
 
 // A film of `frames` 16 by 16 pictures at 10 a second, picture k all of cell k.
 std::vector<uint8_t> film_of(int frames) {
-  std::vector<cc::RoqCell> cells(static_cast<size_t>(frames));
+  std::vector<ge::gen3::RoqCell> cells(static_cast<size_t>(frames));
   for (size_t k = 0; k < cells.size(); ++k) cells[k].luma.fill(uint8_t(40 * k + 20));
   std::vector<std::vector<uint8_t>> pictures;
   pictures.reserve(static_cast<size_t>(frames));
   for (int k = 0; k < frames; ++k) pictures.emplace_back(size_t{8} * 8, uint8_t(k));
-  return cc::write_roq(16, 16, 10, cells, pictures, 0, {});
+  return ge::gen3::write_roq(16, 16, 10, cells, pictures, 0, {});
 }
 
 cl::WorldFilm opened(int frames) {
@@ -33,7 +32,7 @@ cl::WorldFilm opened(int frames) {
   film.name = "screen.roq";
   film.store = film_of(frames);
   std::string error;
-  CHECK_MSG(cc::open_roq(film.store, film.name, &film.roq, &error), error);
+  CHECK_MSG(ge::gen3::open_roq(film.store, film.name, &film.roq, &error), error);
   return film;
 }
 

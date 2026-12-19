@@ -395,7 +395,7 @@ bool q3_ui_mouse(Q3Ui& ui, int32_t dx, int32_t dy, Q3CgameFrame& out) {
 bool q3_ui_refresh(Q3Ui& ui, int32_t real_ms, Q3CgameFrame& out) {
   if (!ui.vm) return false;
   ui.vm->real_ms = real_ms;
-  ui.vm->colour = hud::Q3Tint{};
+  ui.vm->colour = ge::gen3::ScreenTint{};
   return enter(ui, &out, kRefresh, real_ms);
 }
 

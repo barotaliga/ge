@@ -106,7 +106,7 @@ bool open_next(Cinematic& c, const SearchPath& files, ge::audio::Synth& synth, d
   std::string ending = name.size() > 4 ? name.substr(name.size() - 4) : std::string();
   for (char& ch : ending) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
   c.film = ending == ".roq";
-  if (c.film ? !cc::open_roq(c.bytes, path, &c.roq, &error)
+  if (c.film ? !ge::gen3::open_roq(c.bytes, path, &c.roq, &error)
              : !cc::open_cin(c.bytes, path, &c.cin, &error)) {
     c.said.push_back(error);
     return false;
@@ -114,12 +114,12 @@ bool open_next(Cinematic& c, const SearchPath& files, ge::audio::Synth& synth, d
   c.showing = name;
   c.fps = c.film ? c.roq.fps : cc::kCinFps;
   c.shape = c.film ? 4.0F / 3.0F : 0;
-  const int rate = c.film ? cc::kRoqSoundRate : c.cin.rate;
+  const int rate = c.film ? ge::gen3::kRoqSoundRate : c.cin.rate;
   if (rate > 0) {
     c.left_sound = std::make_unique<ge::audio::Pcm>();
     c.right_sound = std::make_unique<ge::audio::Pcm>();
     if (c.film)
-      cc::roq_sound(c.roq, &c.left_sound->samples, &c.right_sound->samples);
+      ge::gen3::roq_sound(c.roq, &c.left_sound->samples, &c.right_sound->samples);
     else
       cc::cin_sound(c.cin, &c.left_sound->samples, &c.right_sound->samples);
     c.left_sound->rate = c.right_sound->rate = rate;
@@ -162,8 +162,8 @@ bool cinematic_frame(Cinematic& c, const SearchPath& files, ge::audio::Synth& sy
     std::string error;
     bool more = false, damaged = false;
     if (c.film) {
-      const cc::RoqStep step = cc::next_roq_frame(c.roq, &c.roq_frame, &error);
-      more = step == cc::RoqStep::frame, damaged = step == cc::RoqStep::fault;
+      const ge::gen3::RoqStep step = ge::gen3::next_roq_frame(c.roq, &c.roq_frame, &error);
+      more = step == ge::gen3::RoqStep::frame, damaged = step == ge::gen3::RoqStep::fault;
     } else {
       const cc::CinStep step = cc::next_cin_frame(c.cin, &c.frame, &error);
       more = step == cc::CinStep::frame, damaged = step == cc::CinStep::fault;

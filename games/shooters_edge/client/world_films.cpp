@@ -11,7 +11,6 @@
 namespace shooters_edge::client {
 
 namespace ba = ge::brush::app;
-namespace cc = ge::classic::content;
 
 namespace {
 
@@ -19,7 +18,7 @@ bool restart(WorldFilm& film) {
   std::string error;
   film.shown = -1;
   film.roq = {};
-  return cc::open_roq(std::span<const uint8_t>(film.store), film.name, &film.roq, &error);
+  return ge::gen3::open_roq(std::span<const uint8_t>(film.store), film.name, &film.roq, &error);
 }
 
 }  // namespace
@@ -65,12 +64,12 @@ bool step_film(WorldFilm& film, int64_t target) {
   if (target < film.shown && !restart(film)) return film.broken = true, false;
   std::string error;
   while (film.shown < target) {
-    const cc::RoqStep step = cc::next_roq_frame(film.roq, &film.frame, &error);
-    if (step == cc::RoqStep::frame) {
+    const ge::gen3::RoqStep step = ge::gen3::next_roq_frame(film.roq, &film.frame, &error);
+    if (step == ge::gen3::RoqStep::frame) {
       ++film.shown;
       continue;
     }
-    if (step == cc::RoqStep::fault || film.shown < 0) return film.broken = true, false;
+    if (step == ge::gen3::RoqStep::fault || film.shown < 0) return film.broken = true, false;
     // Its end: now its length is known, and it loops.
     film.count = film.shown + 1;
     target %= film.count;

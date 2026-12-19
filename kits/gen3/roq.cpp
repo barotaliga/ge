@@ -5,14 +5,14 @@
 //
 // ge:summary The .roq reader (cells, block codes, motion between two pages, sound) and its writer
 // ge:keywords roq film decode cells motion pages sound fixture write_roq
-// ge:skill classic
-// ge:test tests/classic_content_roq_test.cpp
-#include "shooters_edge/classic/content/roq.hpp"
+// ge:skill gen3 classic
+// ge:test tests/gen3_roq_test.cpp
+#include "gen3/roq.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-namespace ge::classic::content {
+namespace ge::gen3 {
 namespace {
 
 constexpr size_t kHeader = 8;
@@ -448,4 +448,4 @@ std::vector<uint8_t> write_roq(int width, int height, int fps, std::span<const R
   return out;
 }
 
-}  // namespace ge::classic::content
+}  // namespace ge::gen3

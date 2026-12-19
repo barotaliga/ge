@@ -1,11 +1,11 @@
-// What a hosted client game and menu module share (q3_screen_module.hpp): the renderer's records
+// What a hosted client game and menu module share (screen_module.hpp): the renderer's records
 // in the module's memory, names by handle, pictures and scenes collected.
 //
-// ge:summary The records and calls a hosted Quake III Arena client game and menu module share
-// ge:keywords q3 screen-module refdef refentity glconfig stretch-pic name-handle tag
-// ge:skill progs shooter ui
+// ge:summary The records and calls a hosted client game and menu module share
+// ge:keywords screen-module refdef refentity glconfig stretch-pic name-handle tag
+// ge:skill gen3 progs ui
 // ge:test tests/shooters_edge_q3_cgame_host_test.cpp
-#include "shooters_edge/q3/client/q3_screen_module.hpp"
+#include "gen3/screen_module.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -14,12 +14,12 @@
 #include "gen3/text.hpp"
 #include "progs/qvm.hpp"
 
-namespace shooters_edge::client {
+namespace ge::gen3 {
 
 namespace gp = ge::progs;
-namespace vm3 = server::q3vm;
+namespace vm3 = hosted;
 
-void Q3CgameFrame::clear() {
+void ScreenFrame::clear() {
   pictures.clear();
   scenes.clear();
   sounds.clear();
@@ -62,29 +62,29 @@ float f_at(const int32_t* a, int i) { return vm3::as_float(a[i]); }
 
 }  // namespace
 
-namespace q3screen {
+namespace screen {
 
 // NAMES: a handle is a name's place in its kind's list, from 1.
-int32_t name_handle(Q3ScreenModule& m, Q3CgameName kind, std::string name) {
+int32_t name_handle(ScreenModule& m, ScreenName kind, std::string name) {
   if (name.empty()) return 0;
   std::vector<std::string>& list = m.names[static_cast<size_t>(kind)];
-  if (kind == Q3CgameName::model || kind == Q3CgameName::skin)
+  if (kind == ScreenName::model || kind == ScreenName::skin)
     if (m.has && !m.has(name)) return 0;
   // A sound the files lack is warned of each time it is asked for and gets handle 0, which plays
   // the game's default sound (`name_of`).
-  if (kind == Q3CgameName::sound && m.has && !m.has(name)) {
+  if (kind == ScreenName::sound && m.has && !m.has(name)) {
     if (m.out != nullptr)
       m.out->printed += "^3WARNING: could not find " + name + " - using default\n";
     return 0;
   }
   for (size_t i = 0; i < list.size(); ++i)
-    if (ge::gen3::same_text(list[i], name)) return static_cast<int32_t>(i) + 1;
+    if (same_text(list[i], name)) return static_cast<int32_t>(i) + 1;
   list.push_back(std::move(name));
   return static_cast<int32_t>(list.size());
 }
 
-std::string_view name_of(const Q3ScreenModule& m, Q3CgameName kind, int32_t handle) {
-  if (handle == 0 && kind == Q3CgameName::sound) return kQ3DefaultSound;
+std::string_view name_of(const ScreenModule& m, ScreenName kind, int32_t handle) {
+  if (handle == 0 && kind == ScreenName::sound) return kDefaultSound;
   if (handle <= 0) return {};
   const std::vector<std::string>& list = m.names[static_cast<size_t>(kind)];
   return handle <= static_cast<int32_t>(list.size())
@@ -92,7 +92,7 @@ std::string_view name_of(const Q3ScreenModule& m, Q3CgameName kind, int32_t hand
              : std::string_view();
 }
 
-int32_t give_screen(Q3ScreenModule& m, int32_t to) {
+int32_t give_screen(ScreenModule& m, int32_t to) {
   uint8_t* p = gp::qvm_ptr(m.vm, to, ScreenRecord::kSize, "the screen's record");
   if (p == nullptr) return 0;
   std::memset(p, 0, ScreenRecord::kSize);
@@ -109,10 +109,10 @@ int32_t give_screen(Q3ScreenModule& m, int32_t to) {
 }
 
 // THE SCENE being laid down, and the view that draws it.
-int32_t lay_thing(Q3ScreenModule& m, int32_t from) {
+int32_t lay_thing(ScreenModule& m, int32_t from) {
   const uint8_t* p = gp::qvm_ptr(m.vm, from, ThingRecord::kSize, "a thing for the scene");
   if (p == nullptr) return 0;
-  Q3CgameThing t;
+  ScreenThing t;
   t.kind = take<int32_t>(p + ThingRecord::kKind);
   t.flags = take<int32_t>(p + ThingRecord::kFlags);
   t.model = take<int32_t>(p + ThingRecord::kModel);
@@ -134,11 +134,11 @@ int32_t lay_thing(Q3ScreenModule& m, int32_t from) {
   return 0;
 }
 
-int32_t draw_view(Q3ScreenModule& m, int32_t from) {
+int32_t draw_view(ScreenModule& m, int32_t from) {
   const uint8_t* p = gp::qvm_ptr(m.vm, from, ViewRecord::kSize, "a view");
   if (p == nullptr) return 0;
-  Q3CgameScene s = std::move(m.pending);
-  m.pending = Q3CgameScene{};
+  ScreenScene s = std::move(m.pending);
+  m.pending = ScreenScene{};
   s.x = take<int32_t>(p + ViewRecord::kRect);
   s.y = take<int32_t>(p + ViewRecord::kRect + 4);
   s.w = take<int32_t>(p + ViewRecord::kRect + 8);
@@ -155,7 +155,7 @@ int32_t draw_view(Q3ScreenModule& m, int32_t from) {
   return 0;
 }
 
-int32_t register_font(Q3ScreenModule& m, int32_t points, int32_t to) {
+int32_t register_font(ScreenModule& m, int32_t points, int32_t to) {
   constexpr size_t kGlyphs = 256, kGlyph = 80, kName = 32, kFont = kGlyphs * kGlyph + 4 + 64;
   std::string bytes;
   if (points <= 0) points = 12;  // a size not given: the smallest font's
@@ -170,13 +170,13 @@ int32_t register_font(Q3ScreenModule& m, int32_t points, int32_t to) {
     const char* name = reinterpret_cast<const char*>(glyph + kGlyph - kName);
     const std::string picture(name, strnlen(name, kName));
     vm3::put<int32_t>(glyph + kGlyph - kName - 4,
-                      picture.empty() ? 0 : name_handle(m, Q3CgameName::picture, picture));
+                      picture.empty() ? 0 : name_handle(m, ScreenName::picture, picture));
   }
   return 0;
 }
 
-int32_t draw_picture(Q3ScreenModule& m, const int32_t* a) {
-  Q3CgamePicture pic;
+int32_t draw_picture(ScreenModule& m, const int32_t* a) {
+  ScreenPicture pic;
   pic.x = f_at(a, 1);
   pic.y = f_at(a, 2);
   pic.w = f_at(a, 3);
@@ -191,36 +191,36 @@ int32_t draw_picture(Q3ScreenModule& m, const int32_t* a) {
   return 0;
 }
 
-int32_t film_call(Q3ScreenModule& m, int32_t which, const int32_t* a, int32_t now_ms) {
+int32_t film_call(ScreenModule& m, int32_t which, const int32_t* a, int32_t now_ms) {
   switch (which) {
     case 0:
-      return q3_film_play(m.films, m.host.read, vm3::text_at(m.vm, a[1]), a[2], a[3], a[4], a[5],
-                          a[6], now_ms);
+      return film_play(m.films, m.host.read, vm3::text_at(m.vm, a[1]), a[2], a[3], a[4], a[5], a[6],
+                       now_ms);
     case 1:
-      return static_cast<int32_t>(q3_film_stop(m.films, a[1]));
+      return static_cast<int32_t>(film_stop(m.films, a[1]));
     case 2:
-      return static_cast<int32_t>(q3_film_run(m.films, a[1], now_ms));
+      return static_cast<int32_t>(film_run(m.films, a[1], now_ms));
     case 3: {
-      if (a[1] < 0 || a[1] >= kQ3FilmSlots) return 0;
-      const Q3Film& f = m.films.slots[static_cast<size_t>(a[1])];
+      if (a[1] < 0 || a[1] >= kFilmSlots) return 0;
+      const Film& f = m.films.slots[static_cast<size_t>(a[1])];
       if (f.path.empty()) return 0;
       // Placed in the module's 640 by 480 screen, drawn on the real one.
       const float sx = static_cast<float>(m.width) / 640.0F;
       const float sy = static_cast<float>(m.height) / 480.0F;
-      Q3CgamePicture pic;
+      ScreenPicture pic;
       pic.x = f.x * sx, pic.y = f.y * sy, pic.w = f.w * sx, pic.h = f.h * sy;
       pic.film = a[1];
       m.out->pictures.push_back(pic);
       return 0;
     }
     default:
-      q3_film_place(m.films, a[1], a[2], a[3], a[4], a[5]);
+      film_place(m.films, a[1], a[2], a[3], a[4], a[5]);
       return 0;
   }
 }
 
-int32_t set_colour(Q3ScreenModule& m, int32_t from) {
-  m.colour = hud::Q3Tint{};
+int32_t set_colour(ScreenModule& m, int32_t from) {
+  m.colour = ScreenTint{};
   if (from == 0) return 0;
   if (const uint8_t* p = gp::qvm_ptr(m.vm, from, 16, "a colour")) {
     m.colour.r = take<float>(p);
@@ -231,7 +231,7 @@ int32_t set_colour(Q3ScreenModule& m, int32_t from) {
   return 0;
 }
 
-int32_t place_tag(Q3ScreenModule& m, int32_t to) {
+int32_t place_tag(ScreenModule& m, int32_t to) {
   uint8_t* p = gp::qvm_ptr(m.vm, to, kTagSize, "a tag's place");
   if (p == nullptr) return 0;
   std::memset(p, 0, kTagSize);
@@ -240,15 +240,15 @@ int32_t place_tag(Q3ScreenModule& m, int32_t to) {
   return 0;
 }
 
-int32_t model_bounds(Q3ScreenModule& m, const int32_t* a) {
+int32_t model_bounds(ScreenModule& m, const int32_t* a) {
   ge::shooter::Vec3f lo, hi;
-  const std::string name(name_of(m, Q3CgameName::model, a[1]));
+  const std::string name(name_of(m, ScreenName::model, a[1]));
   if (name.empty() || !m.bounds || !m.bounds(name, lo, hi)) lo = hi = ge::shooter::Vec3f{};
   if (uint8_t* p = gp::qvm_ptr(m.vm, a[2], 12, "a model's least corner")) vm3::put_vec(p, lo);
   if (uint8_t* p = gp::qvm_ptr(m.vm, a[3], 12, "a model's greatest corner")) vm3::put_vec(p, hi);
   return 0;
 }
 
-}  // namespace q3screen
+}  // namespace screen
 
-}  // namespace shooters_edge::client
+}  // namespace ge::gen3

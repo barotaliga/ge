@@ -1,5 +1,6 @@
-// QUAKE III ARENA'S FILMS: the `.roq` video files the game plays (its maker's logo, the intro, a
-// tier's film, the end). Read whole into memory and decoded a picture at a time.
+// THE THIRD GENERATION'S FILMS: the `.roq` video files a game on it plays (Quake III Arena's
+// maker's logo, its intro, a tier's film, the end). Read whole into memory and decoded a picture at
+// a time.
 //
 // THE FILE is a run of chunks, each an 8-byte header (all numbers little-endian): a kind (16
 // bits), the size of what follows (24 bits, one byte unused), and an argument (16 bits). The first
@@ -46,8 +47,8 @@
 // ge:summary Quake III Arena's .roq films: chunks, cells, block codes, motion, colour, the sound
 // ge:keywords roq film cinematic video movie vector-quantised cells motion idlogo intro tier
 // ge:keywords open_roq next_roq_frame roq_sound write_roq roq_chunk 22050 fixture q3
-// ge:skill classic
-// ge:test tests/classic_content_roq_test.cpp
+// ge:skill gen3 classic
+// ge:test tests/gen3_roq_test.cpp
 #pragma once
 
 #include <array>
@@ -57,7 +58,7 @@
 #include <string_view>
 #include <vector>
 
-namespace ge::classic::content {
+namespace ge::gen3 {
 
 inline constexpr int kRoqSoundRate = 22050;
 inline constexpr uint16_t kRoqMark = 0x1084, kRoqSize = 0x1001, kRoqCells = 0x1002,
@@ -116,4 +117,4 @@ std::vector<uint8_t> write_roq(int width, int height, int fps, std::span<const R
                                std::span<const std::vector<uint8_t>> frames, int channels,
                                std::span<const int16_t> sound);
 
-}  // namespace ge::classic::content
+}  // namespace ge::gen3
