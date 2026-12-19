@@ -166,7 +166,8 @@ TEST(the_welcome_reads_its_escapes_and_lines_up) {
   std::vector<std::string> help;
   for (const std::string& line : c.output()) {
     CHECK_MSG(line.find('^') == std::string::npos && line.find("$x") == std::string::npos, line);
-    if (line.find(" - ") != std::string::npos && line.find("\xc3") == 0) help.push_back(line);
+    if (line.find(" - ") != std::string::npos && !line.empty() && line[0] == '\xc3')
+      help.push_back(line);
   }
   CHECK_MSG(help.size() == 5, std::to_string(help.size()));  // maps, bots, graphics, teamsays,
                                                              // weapons
