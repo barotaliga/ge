@@ -49,6 +49,7 @@ struct BesideConfig {
   uint32_t first_node = 1;  // the bots' nodes from here on, one each
   uint16_t client_port = 27001;
   bool ready = false;   // say `ready` on the map (a match mod's lobby)
+  std::string coop;     // "escort": the bots are a co-op campaign's companions (team.hpp)
   std::string basedir;  // the packs the maps are read from, unless `read_file`
   std::function<std::vector<uint8_t>(const std::string& gamedir, const std::string& path)>
       read_file;

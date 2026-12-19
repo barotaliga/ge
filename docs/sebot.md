@@ -122,6 +122,15 @@ squadmate's ears at once, as a sound heard from where that foe is.
 Several `sebot` processes may join one server. Bots in different processes share no brain and no
 voice: they hear each other through teamsays alone.
 
+## Co-op
+
+`--coop=escort` makes each bot a co-op campaign's companion (`BotTeamConfig::coop`): once the first
+player who is not one of its squad is on the map, he is its leader, and the companion's brain
+(`kits/shooterbots/companion.hpp`) takes over from the match's: it keeps at his shoulder, takes on
+the monsters that come for him, presses the buttons he needs, leaves the exit to him, and every
+player is its friend. A map change sets it up afresh and it finds him again. It says no `ready`:
+a campaign has no lobby.
+
 ## Settings: `bot.cfg`
 
 `sebot` reads `bot.cfg` (`--config=<file>`, else `bot.cfg` in the working folder, else in
