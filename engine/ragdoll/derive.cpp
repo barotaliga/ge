@@ -34,7 +34,6 @@ using detail::mul;
 using detail::normalized;
 using detail::sub;
 
-constexpr double kPi = 3.14159265358979323846;
 // A bone shorter than this share of the model's size is not made: its child hangs off the anchor.
 constexpr double kShortBone = 0.04;
 // A tip bone reaches this share of the way to the part's farthest vertex along it.

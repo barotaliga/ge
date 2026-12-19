@@ -12,14 +12,15 @@
 //   are a body's: a spine that bends forward a little, a neck that turns a quarter each way, hips,
 //   one-way knees and elbows.
 // - LANDMARKS on the skin, in the model's frame (up `y`, facing `Animation::forward`; a model
-//   whose facing the game does not give keeps the tree): the feet (the farthest reaches along the skin from the
-//   trunk, low on each side), the crotch (where the paths up from them meet), the hips a little
-//   above it over the middle of each thigh's cross-section (the thigh: the skin reached from its
-//   foot over the mesh's own edges, below the crotch), the knees where the leg is halfway down;
-//   the shoulders at the trunk's edge below the crown, the hands (the farthest straight reach from
-//   each shoulder over that side's skin, never a leg's), elbows and wrists along the way between;
-//   each moved in from the skin to the middle of its limb, hips and shoulders level and mirrored.
-//   The spine's joints at their depth in the trunk's cross-section, the head above the neck.
+//   whose facing the game does not give keeps the tree): the feet (the farthest reaches along the
+//   skin from the trunk, low on each side), the crotch (where the paths up from them meet), the
+//   hips a little above it over the middle of each thigh's cross-section (the thigh: the skin
+//   reached from its foot over the mesh's own edges, below the crotch), the knees where the leg is
+//   halfway down; the shoulders at the trunk's edge below the crown, the hands (the farthest
+//   straight reach from each shoulder over that side's skin, never a leg's), elbows and wrists
+//   along the way between; each moved in from the skin to the middle of its limb, hips and
+//   shoulders level and mirrored. The spine's joints at their depth in the trunk's cross-section,
+//   the head above the neck.
 // - THE FRAMES then refine it: every vertex goes to the part whose rigid motion over the frames
 //   carries it best, among those near it (a gun goes with the hands that hold it; skin above the
 //   hips never goes to a leg), and each joint moves toward the point its two parts turn about, at

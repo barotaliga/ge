@@ -114,22 +114,21 @@ constexpr uint8_t kPartJoint[kParts] = {kPelvis, kWaist,     kChest,  kHipR,    
 // A body's ranges, the angle between the two bones' far ends at their joint (180 straight), and
 // which joints only fold one way; widened to every angle the frames reach.
 struct RangeRow {
+  double min_deg, max_deg, twist_deg;
   uint8_t parent, child;  // bones
-  double min_deg, max_deg;
   bool hinge;
-  double twist_deg;
 };
 constexpr RangeRow kRanges[] = {
-    {0, 3, 130, 180, false, 0},   // the waist: the spine bends forward a little
-    {3, 6, 110, 180, false, 90},  // the neck: a quarter turn each way
-    {1, 8, 60, 140, false, 0},    // a hip: the thigh out to the side 45 degrees, in 30
-    {8, 9, 35, 180, true, 0},     // a knee
-    {2, 10, 60, 140, false, 0},   //
-    {10, 11, 35, 180, true, 0},   //
-    {4, 12, 30, 175, false, 0},   // a shoulder
-    {12, 13, 25, 180, true, 0},   // an elbow
-    {5, 14, 30, 175, false, 0},   //
-    {14, 15, 25, 180, true, 0},   //
+    {130, 180, 0, 0, 3, false},   // the waist: the spine bends forward a little
+    {110, 180, 90, 3, 6, false},  // the neck: a quarter turn each way
+    {60, 140, 0, 1, 8, false},    // a hip: the thigh out to the side 45 degrees, in 30
+    {35, 180, 0, 8, 9, true},     // a knee
+    {60, 140, 0, 2, 10, false},   //
+    {35, 180, 0, 10, 11, true},   //
+    {30, 175, 0, 4, 12, false},   // a shoulder
+    {25, 180, 0, 12, 13, true},   // an elbow
+    {30, 175, 0, 5, 14, false},   //
+    {25, 180, 0, 14, 15, true},   //
 };
 
 // A joint is the point the frames turn its two parts about (`shared_point`, the landmark pulling
@@ -317,7 +316,9 @@ Vec3 along(const Graph& g, const std::vector<int32_t>& path, double share) {
 // The share `q` (0 to 1) of `values` in order (the nearest rank).
 double quantile(std::vector<double> values, double q) {
   if (values.empty()) return 0;
-  const size_t k = static_cast<size_t>(q * static_cast<double>(values.size() - 1) + 0.5);
+  const double at = q * static_cast<double>(values.size() - 1);
+  size_t k = static_cast<size_t>(at);
+  if (at - static_cast<double>(k) >= 0.5) ++k;
   std::nth_element(values.begin(), values.begin() + static_cast<std::ptrdiff_t>(k), values.end());
   return values[k];
 }
@@ -798,7 +799,7 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
   // volumes (a share only matters against the others).
   // Ties across parts the tree does not join.
   std::vector<int32_t> parent(kParts);
-  for (int32_t p = 0; p < kParts; ++p) parent[p] = kPartParent[p];
+  for (int32_t p = 0; p < kParts; ++p) parent[p] = static_cast<int32_t>(kPartParent[p]);
   out.ties = rig_ties(anim, fidx, out.part, out.rest, parent);
   out.mismatch = 0;
   for (int32_t p = 0; p < kParts; ++p) {
