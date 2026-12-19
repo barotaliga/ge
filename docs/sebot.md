@@ -164,6 +164,14 @@ red and blue, `--size` a side, as two `sebot` processes would: neither reads the
 server. Each side may take its own features (`--red-features`, `--blue-features`), so an A/B of
 one behaviour is two runs of one lab.
 
+A test or a lab that wants players moving on a server it hosts itself starts sebot clients beside
+it (`bot/squad/beside.hpp`): each side one `sebot` process on the same simulated network, each bot
+on its own node with half the ping each way, ticked after every server frame. A side with no team
+name is a free for all's players, each bot a process of its own. The server sees players, never
+bots: they connect, take a slot, load the map the server names and play. The tests' rig
+(`tests/shooters_edge_sebot_rig.hpp`) hosts our QuakeWorld server on the furnished halls written to
+a scratch game folder (`team_halls_folder`, `bot/q1/match.hpp`).
+
 The benchmarks hold `sebot` against each game's best-known bots, on our server, headless and
 faster than real time. `sebot-q3-versus` (`bot/q3/labs/`) seats Quake III Arena's own bots by
 `addbot` and joins the sebots over links of a set ping, in a duel, a free for all or team

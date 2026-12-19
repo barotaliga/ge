@@ -1,9 +1,9 @@
 // Tests: Shooter's Edge's dedicated server recorded by the server core (engine/server/record.hpp)
 // and played back (engine/server/playback.hpp) through Quake's broadcast and watch
-// hooks (games/shooters_edge/q1/net/qw_game_tv.hpp). A match of bots on the arena, served on the
-// simulated network, is recorded with a keyframe every 2 s; played back, every slot's view equals
-// the live server's at every frame, from the start and after a seek into the middle. Offline (no
-// port, no endpoint) the broadcast is empty.
+// hooks (games/shooters_edge/q1/net/qw_game_tv.hpp). A match of sebot clients on the halls, served
+// on the simulated network, is recorded with a keyframe every 2 s; played back, every slot's view
+// equals the live server's at every frame, from the start and after a seek into the middle. Offline
+// (no port, no endpoint) the broadcast is empty.
 //
 // ge:summary Tests: the classic dedicated server's match recorded and played back from every view
 // ge:keywords test classic-game record playback player-view seek keyframe multiview server-record
@@ -17,6 +17,7 @@
 #include "server/record.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge_sebot_rig.hpp"
 
 namespace gn = ge::net;
 namespace sv = ge::server;
@@ -29,9 +30,8 @@ constexpr int kSlots = 8;
 sv::ServerConfig arena() {
   sv::ServerConfig c;
   c.hostname = "Arena Night";
-  c.map = "arena";
+  c.map = "arena";  // the halls when hosted with sebot clients
   c.maxclients = kSlots;
-  c.bots = 4;
   c.seed = 5;
   return c;
 }
@@ -39,19 +39,15 @@ sv::ServerConfig arena() {
 }  // namespace
 
 TEST(a_classic_match_plays_back_as_every_player_saw_it) {
-  gn::LinkConditions lan;
-  gn::SimNetwork net = gn::make_sim_network(5, lan);
-  gn::Transport port;
-  gn::open_sim_transport(port, net, gn::sim_address(0, 27500));
-  sv::Server s;
+  ge::test::SebotServer r;
+  sv::Server& s = r.s;
   std::string error;
-  CHECK_MSG(sv::server_open(s, se::qw_game(), arena(), &port, nullptr, error), error);
+  CHECK_MSG(ge::test::sebot_server_open(r, arena(), "ge_se_qw_record_server", {{"", 4, 4}}, error),
+            error);
+  CHECK_MSG(ge::test::sebot_server_wait(r, error), error);
   const sv::ServerGame& g = se::qw_game();
   // A second of the match before the recording begins.
-  for (int f = 0; f < 77; f++) {
-    gn::sim_advance(net, s.now_us);
-    sv::server_frame(s);
-  }
+  for (int f = 0; f < 77; f++) ge::test::sebot_server_frame(r);
   sv::Recording rec;
   rec.keyframe_seconds = 2;
   CHECK_MSG(sv::record_begin(rec, s, error), error);
@@ -68,13 +64,12 @@ TEST(a_classic_match_plays_back_as_every_player_saw_it) {
   views();
   const int frames = 77 * 7;
   for (int f = 0; f < frames; f++) {
-    gn::sim_advance(net, s.now_us);
-    sv::server_frame(s);
+    ge::test::sebot_server_frame(r);
     sv::record_frame(rec, s);
     views();
   }
   sv::record_finish(rec, s);
-  sv::server_close(s);
+  ge::test::sebot_server_close(r);
   CHECK_MSG(seen > frames * 3, std::to_string(seen) + " views of a player in play");
 
   sv::Playback pb;

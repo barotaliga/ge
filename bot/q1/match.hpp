@@ -409,5 +409,10 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt);
 // spawns, the 150 armour in the vault, the quad in the side room, the rocket launcher in the hall,
 // a mega health in the corridor, health, shells and rockets about.
 extern const char* const kTeamHallsEntities;
+// The halls as a version 29 map file: the same bytes a server and its bots load.
+bool team_halls_bsp(std::vector<uint8_t>& bsp, std::string& error);
+// A game folder holding the halls: `<root>/id1/maps/halls.bsp`, for a server hosted in a test or a
+// lab (its `root`) and the sebot clients beside it (their `basedir`). False with `error`.
+bool team_halls_folder(const std::string& root, std::string& error);
 
 }  // namespace shooters_edge::net

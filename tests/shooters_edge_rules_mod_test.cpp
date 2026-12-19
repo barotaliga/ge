@@ -31,6 +31,7 @@
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 #include "shooters_edge/sim/mod_host.hpp"
+#include "shooters_edge_sebot_rig.hpp"
 
 namespace sv = shooters_edge::server;
 namespace pg = ge::progs;
@@ -239,38 +240,39 @@ TEST(q2_rules_refuse_what_they_keep_themselves) {
 
 TEST(the_playable_server_takes_a_package_from_sv_mod) {
   if (!sample().table) return;
-  auto open = [](const std::string& mod, gs::Server& s, std::string& error) {
+  // A sebot client plays on each, so the mod's post-think runs.
+  auto open = [](const std::string& mod, ge::test::SebotServer& r, const char* name,
+                 std::string& error) {
     gs::ServerConfig c;
-    c.map = "arena";
     c.maxclients = 4;
-    c.bots = 1;  // a bot plays, so the mod's post-think runs
     c.mod = mod;
-    return gs::server_open(s, shooters_edge::net::qw_game(), c, nullptr, nullptr, error);
+    return ge::test::sebot_server_open(r, c, name, {{"", 4, 1}}, error);
   };
   const std::string pkg = std::string(GE_MOD_DIR) + "/rocket-bounce";
-  gs::Server plain, modded, again;
+  ge::test::SebotServer plain, modded, again;
   std::string error;
-  CHECK_MSG(open("", plain, error), error);
-  CHECK_MSG(open(pkg, modded, error), error);
-  CHECK_MSG(open(pkg, again, error), error);
+  CHECK_MSG(open("", plain, "ge_se_rules_mod_plain", error), error);
+  CHECK_MSG(open(pkg, modded, "ge_se_rules_mod_modded", error), error);
+  CHECK_MSG(open(pkg, again, "ge_se_rules_mod_again", error), error);
   bool same = true, differs = false;
-  for (int f = 0; f < 300; f++) {
-    gs::server_frame(plain);
-    gs::server_frame(modded);
-    gs::server_frame(again);
-    same = same && gs::server_digest(modded) == gs::server_digest(again);
-    differs = differs || gs::server_digest(modded) != gs::server_digest(plain);
+  for (int f = 0; f < 600; f++) {
+    ge::test::sebot_server_frame(plain);
+    ge::test::sebot_server_frame(modded);
+    ge::test::sebot_server_frame(again);
+    same = same && gs::server_digest(modded.s) == gs::server_digest(again.s);
+    differs = differs || gs::server_digest(modded.s) != gs::server_digest(plain.s);
   }
   CHECK(same);
   CHECK(differs);
   // It says which mods it runs, to a browser (serverinfo) and to a hub (the public status).
   bool listed = false;
-  for (const auto& [k, v] : gs::server_public_status(modded).keys)
+  for (const auto& [k, v] : gs::server_public_status(modded.s).keys)
     listed = listed || (k == "*mods" && v == "rocket-bounce 1.0.0");
   CHECK(listed);
-  for (const auto& [k, v] : gs::server_public_status(plain).keys) CHECK(k != "*mods");
+  for (const auto& [k, v] : gs::server_public_status(plain.s).keys) CHECK(k != "*mods");
+  for (ge::test::SebotServer* r : {&plain, &modded, &again}) ge::test::sebot_server_close(*r);
 
-  gs::Server refused;
-  CHECK(!open(std::string(GE_MOD_DIR) + "/abi-two", refused, error));
+  ge::test::SebotServer refused;
+  CHECK(!open(std::string(GE_MOD_DIR) + "/abi-two", refused, "ge_se_rules_mod_refused", error));
   CHECK_MSG(error.find("2.0") != std::string::npos, error);
 }
