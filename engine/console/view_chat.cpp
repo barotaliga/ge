@@ -17,6 +17,10 @@ void ConsoleView::say(ChatTo to, std::string_view nick, std::string_view text) {
   if (text.size() >= 2 && text.front() == '"' && text.back() == '"')
     text = text.substr(1, text.size() - 2);
   if (text.empty()) return;
+  // con_escapes: the dollar escapes read (a caret in chat stays a caret), so what goes out is the
+  // glyphs themselves.
+  std::string escaped;
+  if (c_.markup().escapes) text = escaped = glyph_escapes(text, Escapes::chat);
   if (chat_) {
     chat_(to, nick, text);
     return;

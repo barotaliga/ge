@@ -20,7 +20,7 @@ namespace {
 
 constexpr uint32_t kMark =
     (uint32_t{'S'} << 24) | (uint32_t{'A'} << 16) | (uint32_t{'A'} << 8) | uint32_t{'E'};
-constexpr int32_t kOldVersion = 4, kVersion = 5;
+constexpr int32_t kOldVersion = 4, kVersion = 5, kSteepVersion = 8;
 constexpr int kLumps = 14;
 constexpr size_t kTableAt = 12, kHeaderSize = kTableAt + static_cast<size_t>(kLumps) * 8;
 
@@ -52,7 +52,8 @@ void putv(std::vector<uint8_t>& out, sh::Vec3f v) {
   putf(out, v.z);
 }
 
-// Version 5 hides the lump table (and the checksum) under a mask, byte by byte from the 9th.
+// Versions 5 and 8 hide the lump table (and the checksum) under a mask, byte by byte from the
+// 9th.
 void unmask(uint8_t* p, size_t n) {
   for (size_t i = 0; i < n; ++i) p[i] ^= static_cast<uint8_t>(i * 119);
 }
@@ -62,6 +63,7 @@ void unmask(uint8_t* p, size_t n) {
 struct Lump {
   const char* name;
   size_t size;
+  size_t size8;  // a version 8 record's bytes (the area settings add the ground's steepness)
   std::function<void(Aas&, const uint8_t*)> read;
   std::function<size_t(const Aas&)> count;
   std::function<void(const Aas&, size_t, std::vector<uint8_t>&)> write;
@@ -71,9 +73,34 @@ template <typename T>
 Lump lump(const char* name, size_t size, std::vector<T> Aas::*list,
           std::function<T(const uint8_t*)> from,
           std::function<void(const T&, std::vector<uint8_t>&)> to) {
-  return {name, size, [list, from](Aas& a, const uint8_t* p) { (a.*list).push_back(from(p)); },
+  return {name,
+          size,
+          size,
+          [list, from](Aas& a, const uint8_t* p) { (a.*list).push_back(from(p)); },
           [list](const Aas& a) { return (a.*list).size(); },
           [list, to](const Aas& a, size_t i, std::vector<uint8_t>& out) { to((a.*list)[i], out); }};
+}
+
+// The area settings: seven words, and in version 8 the ground's steepness after them (the map's
+// version is known before any lump is read or written).
+Lump settings_lump() {
+  return {"area settings",
+          28,
+          32,
+          [](Aas& a, const uint8_t* p) {
+            AasAreaSettings s{i32(p),      i32(p + 4),  i32(p + 8), i32(p + 12),
+                              i32(p + 16), i32(p + 20), i32(p + 24)};
+            if (a.version == kSteepVersion) s.steepness = f32(p + 28);
+            a.settings.push_back(s);
+          },
+          [](const Aas& a) { return a.settings.size(); },
+          [](const Aas& a, size_t i, std::vector<uint8_t>& o) {
+            const AasAreaSettings& s = a.settings[i];
+            for (const int32_t v : {s.contents, s.flags, s.presence, s.cluster, s.cluster_area,
+                                    s.way_count, s.first_way})
+              put32(o, v);
+            if (a.version == kSteepVersion) putf(o, s.steepness);
+          }};
 }
 
 const std::array<Lump, kLumps>& lumps() {
@@ -132,17 +159,7 @@ const std::array<Lump, kLumps>& lumps() {
             putv(o, a.maxs);
             putv(o, a.center);
           }),
-      lump<AasAreaSettings>(
-          "area settings", 28, &Aas::settings,
-          [](const uint8_t* p) {
-            return AasAreaSettings{i32(p),      i32(p + 4),  i32(p + 8), i32(p + 12),
-                                   i32(p + 16), i32(p + 20), i32(p + 24)};
-          },
-          [](const AasAreaSettings& s, std::vector<uint8_t>& o) {
-            for (const int32_t v : {s.contents, s.flags, s.presence, s.cluster, s.cluster_area,
-                                    s.way_count, s.first_way})
-              put32(o, v);
-          }),
+      settings_lump(),
       lump<AasWay>(
           "way", 44, &Aas::ways,
           [](const uint8_t* p) {
@@ -300,13 +317,13 @@ bool aas_read(std::span<const uint8_t> bytes, Aas& out, std::string& error) {
     return false;
   }
   const int32_t version = i32(bytes.data() + 4);
-  if (version != kOldVersion && version != kVersion) {
-    error = "the bot map is version " + std::to_string(version) + "; versions 4 and 5 are read";
+  if (version != kOldVersion && version != kVersion && version != kSteepVersion) {
+    error = "the bot map is version " + std::to_string(version) + "; versions 4, 5 and 8 are read";
     return false;
   }
   std::array<uint8_t, kHeaderSize> header;
   std::memcpy(header.data(), bytes.data(), kHeaderSize);
-  if (version == kVersion) unmask(header.data() + 8, kHeaderSize - 8);
+  if (version != kOldVersion) unmask(header.data() + 8, kHeaderSize - 8);
   out.version = version;
   out.map_checksum = i32(header.data() + 8);
   for (int l = 0; l < kLumps; ++l) {
@@ -319,13 +336,13 @@ bool aas_read(std::span<const uint8_t> bytes, Aas& out, std::string& error) {
               std::to_string(bytes.size()) + " bytes";
       return false;
     }
-    if (length % static_cast<int64_t>(kind.size) != 0) {
+    const auto size = static_cast<int64_t>(version == kSteepVersion ? kind.size8 : kind.size);
+    if (length % size != 0) {
       error = std::string("the bot map's ") + kind.name + " lump is " + std::to_string(length) +
-              " bytes, not a whole number of " + std::to_string(kind.size) + "-byte records";
+              " bytes, not a whole number of " + std::to_string(size) + "-byte records";
       return false;
     }
-    for (int64_t p = at; p < at + length; p += static_cast<int64_t>(kind.size))
-      kind.read(out, bytes.data() + p);
+    for (int64_t p = at; p < at + length; p += size) kind.read(out, bytes.data() + p);
   }
   // A trimmed bot map keeps only the corners, edges and faces its ways need, and may keep none:
   // each list's first entry is the empty one the others point at for "none", so it stands in.
@@ -341,7 +358,7 @@ std::vector<uint8_t> aas_bytes(const Aas& aas) {
   std::vector<uint8_t> body;
   std::vector<uint8_t> header;
   put32(header, static_cast<int32_t>(kMark));
-  put32(header, kVersion);
+  put32(header, aas.version == kSteepVersion ? kSteepVersion : kVersion);
   put32(header, aas.map_checksum);
   for (const Lump& kind : lumps()) {
     put32(header, static_cast<int32_t>(kHeaderSize + body.size()));
@@ -352,6 +369,11 @@ std::vector<uint8_t> aas_bytes(const Aas& aas) {
   unmask(header.data() + 8, header.size() - 8);
   header.insert(header.end(), body.begin(), body.end());
   return header;
+}
+
+AasMarks aas_marks(int32_t version) {
+  if (version == kSteepVersion) return {kAas8Mover, kAas8DoNotEnterLarge, 0, 0, 0};
+  return {kAasMover, 0, kAasNotRed, kAasNotBlue, kAasBridge};
 }
 
 int32_t aas_area_at(const Aas& aas, sh::Vec3f point) {

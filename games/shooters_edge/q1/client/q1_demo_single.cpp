@@ -306,6 +306,7 @@ bool server_info(Demo& d, DemoMsg& m, std::string& error) {
   s.levels++;
   s.light_styles = {};
   s.intermission = false;
+  s.eye_unset = true;  // until the view entity's first update
   s.ended_at = s.finale_at = -1;
   s.finale.clear();
   s.stats[kStatMonsters] = s.stats[kStatSecrets] = 0;  // the new level's counts start over

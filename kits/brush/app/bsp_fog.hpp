@@ -60,10 +60,10 @@ struct FogRows {
   // extinction at the melt (1/m) thinning by `falloff` (1/m) upward, its own light (cd/m2 a metre
   // of extinction) and its flicker.
   bool lava = true;
-  double lava_height = 1.6, lava_density = 0.25, lava_falloff = 1.5;
-  // As bright as the melt seen through it, no brighter: looked at along a long pool, a haze 25
-  // times this whited the whole view out.
-  double lava_glow[3] = {1000, 280, 40};
+  double lava_height = 1.6, lava_density = 0.12, lava_falloff = 1.5;
+  // A faint heat haze, never a glare: looked down into a pit, a haze four times as thick and as
+  // bright as this whited the melt out (dm2), and 25 times this the whole view.
+  double lava_glow[3] = {250, 60, 8};
   float lava_flicker = 0.2f;
   // The faint green haze over a pool of slime.
   bool slime = true;

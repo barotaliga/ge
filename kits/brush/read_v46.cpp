@@ -1,4 +1,5 @@
-// The version 46 reader: seventeen lumps; vertices carry their own texture and lightmap
+// The version 46 reader (and version 47's: the same seventeen lumps and records, the header's
+// version kept in Map::version): seventeen lumps; vertices carry their own texture and lightmap
 // coordinates, normals and colours; a face is a polygon or a mesh (triangles from a mesh-vertex
 // list), a curved patch (a grid of control points, cut into its drawn grid by patch_mesh.hpp), or
 // a billboard, and may lie in a fog volume; the light grid's points are kept and its box placed
@@ -94,10 +95,11 @@ void orient(Map* m, Surface& s) {
 
 }  // namespace
 
-bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const ReadOptions& o) {
+bool read_v46(std::span<const uint8_t> file, int32_t version, Map* out, std::string* err,
+              const ReadOptions& o) {
   Map& m = *out;
   m.family = Family::v46;
-  m.version = 46;
+  m.version = version;
   m.st_texels = false;
   const Family f = m.family;
   if (!(o.patch_error > 0) || o.patch_error > 64) {

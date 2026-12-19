@@ -242,9 +242,10 @@ TEST(saving_only_the_changes_leaves_the_game_s_aliases_out) {
 }
 
 // A NAME NO GAME HAS ANY MORE LEAVES THE SAVED CONFIG: a setting the code archives is saved by its
-// name alone, so once it is renamed or taken away its line is unknown when read, and the next
-// save is without it. A player's own variable (made by `seta`) and a setting only a `seta`
-// archived keep `seta`, which makes them again.
+// name alone, so once it is renamed or taken away its line is left out quietly when read (one
+// line in the scrollback, no error), a game's own value of it too, and the next save is without it.
+// A player's own variable (made by `seta`) and a setting only a `seta` archived keep `seta`, which
+// makes them again.
 TEST(a_setting_no_game_has_drops_out_of_the_next_save) {
   Console c;
   c.cvars().add({.name = "r_bloom", .fallback = "1", .flags = kArchive});
@@ -252,8 +253,12 @@ TEST(a_setting_no_game_has_drops_out_of_the_next_save) {
   c.execute("r_bloom 0.5");
   c.execute("seta cl_bob 1");      // archived by seta: the code did not archive it
   c.execute("seta my_counter 3");  // a player's own variable
+  c.cvars().set_scope("id1");
+  c.execute("seta id1:r_bloom 0.25");  // Quake's own value of it
+  c.cvars().set_scope("");
   const std::string saved = c.save_text();
   CHECK_MSG(saved.starts_with(kSavedHeader), saved);
+  CHECK_MSG(saved.find("\nseta id1:r_bloom \"0.25\"\n") != std::string::npos, saved);
   CHECK_MSG(saved.find("\nr_bloom \"0.5\"\n") != std::string::npos, saved);
   CHECK_MSG(saved.find("\nseta cl_bob \"1\"\n") != std::string::npos, saved);
   CHECK_MSG(saved.find("\nseta my_counter \"3\"\n") != std::string::npos, saved);
@@ -265,6 +270,12 @@ TEST(a_setting_no_game_has_drops_out_of_the_next_save) {
   use_files(next, {{"config.cfg", saved}});
   start(next, client_order(next), {});
   CHECK(next.cvars().find("r_bloom") == nullptr);
+  CHECK(next.problems().empty());
+  CHECK_MSG(next.output().size() == 1 &&
+                next.output()[0] ==
+                    "config.cfg: 2 settings the game no longer has were left out: r_bloom, "
+                    "id1:r_bloom.",
+            next.output().empty() ? std::string() : next.output()[0]);
   CHECK(next.cvars().find("cl_bob")->number == 1);
   CHECK(next.cvars().find("my_counter")->value == "3");
   const std::string again = next.save_text();

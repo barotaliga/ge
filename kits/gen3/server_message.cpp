@@ -19,15 +19,15 @@ bool fail(std::string& error, std::string what) {
   return false;
 }
 
-void read_command(int32_t& command_sequence, std::span<std::string, kReliableCommands> commands,
-                  BitReader& r, MessageNews& news) {
+void read_command(int32_t& command_sequence, std::span<std::string> commands, BitReader& r,
+                  MessageNews& news) {
   const int32_t sequence = r.read_long();
   std::string text = r.read_string();
   if (news.last_sent < news.first_sent) news.first_sent = sequence;
   news.last_sent = sequence;
   if (command_sequence >= sequence) return;  // a repeat
   command_sequence = sequence;
-  commands[size_t(sequence & (kReliableCommands - 1))] = std::move(text);
+  commands[size_t(sequence) & (commands.size() - 1)] = std::move(text);
   if (news.last_command < news.first_command) news.first_command = sequence;
   news.last_command = sequence;
 }
@@ -35,9 +35,9 @@ void read_command(int32_t& command_sequence, std::span<std::string, kReliableCom
 bool read_config_string(std::vector<std::string>& strings, size_t& chars, BitReader& r,
                         std::string& error) {
   const int index = r.read_short();
-  if (index < 0 || index >= kConfigStrings)
+  if (index < 0 || size_t(index) >= strings.size())
     return fail(error, "a game state's config string has index " + std::to_string(index) +
-                           ", past the " + std::to_string(kConfigStrings) + " there are");
+                           ", past the " + std::to_string(strings.size()) + " there are");
   std::string text = r.read_big_string();
   chars += text.size() + 1;
   if (chars > kGameStateChars)
@@ -95,7 +95,7 @@ int take_string_command(std::vector<std::string>& strings, std::string& pieces, 
   }
   if (word(0) != "cs") return -1;
   const int index = packet_number(word(1));
-  if (index < 0 || index >= kConfigStrings || size_t(index) >= strings.size()) return -1;
+  if (index < 0 || size_t(index) >= strings.size()) return -1;
   std::string value;
   for (size_t i = 2; i < words.size(); i++) {
     if (i > 2) value += ' ';

@@ -199,7 +199,9 @@ void cut_own_body(const ModelOnFrame& on, const float (&axis)[3][3],
       over = over || w[2] > c.neck_z;
     }
     const float ahead = (middle[0] - c.at[0]) * c.forward[0] + (middle[1] - c.at[1]) * c.forward[1];
-    if (over || (ahead > c.ahead && middle[2] > c.over_z))
+    const float left = (middle[1] - c.at[1]) * c.forward[0] - (middle[0] - c.at[0]) * c.forward[1];
+    const bool aside = c.side > 0 && (left > c.side || left < -c.side);
+    if (over || ((ahead > c.ahead || aside) && middle[2] > c.over_z))
       indices[t + 1] = indices[t + 2] = indices[t];
   }
 }

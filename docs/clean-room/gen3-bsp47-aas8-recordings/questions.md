@@ -1,0 +1,109 @@
+# gen3-bsp47-aas8-recordings: questions
+
+The third-generation kit (kits/gen3, with kits/brush for maps) reads version 46 maps, version 4
+and 5 bot maps and version 68 recordings. The next game on that technology ships version 47 maps,
+version 8 bot maps (two per map, ending `_b0` and `_b1`), a route cache file beside each bot map
+(ending `.rcd`), and records its games in files ending `.dm_49` (single player) and `.dm_60`
+(multiplayer). The kit must read all of them. A game hands the kit its own field tables (the
+entity, player state and command delta tables) as data, so those tables are NOT asked for here:
+only what the kit itself must do differently.
+
+What we measured from the shipped files (no program run):
+- Every version 47 map in the release has seventeen lumps whose lengths divide exactly by the
+  version 46 record sizes (shader 72, plane 16, node 36, leaf 48, leaf surface 4, leaf brush 4,
+  model 40, brush 12, brush side 8, vertex 44, index 4, fog 72, surface 104 bytes).
+- A version 8 bot map's header is masked the same way as version 5's (each byte from the ninth
+  XORed with its index times 119), has fourteen lumps, and every record size matches version 5
+  except the area settings record, which is 32 bytes (version 5: 28). Its eighth 4-byte word looks
+  like a float, often 0.
+- A route cache file starts with the four bytes M, E, R, C, then 32-bit words 15, the bot map's
+  area count, the bot map's cluster count, then further words; its later records are not aligned
+  to 4 bytes.
+
+## Maps (version 47)
+
+1. Does a version 47 map differ from a version 46 map in any lump's order, record size or field
+   meaning? Name every difference, or say there is none.
+2. Which surface kinds (the surface record's type number) does version 47 use, and does any new
+   number appear beyond the four of version 46 (planar, patch, triangle soup, flare)? If so, how is
+   it laid out and drawn?
+3. Which contents bits and surface flag bits do version 47 maps use, with each bit's value and what
+   it does, where they differ from the version 46 family's meanings?
+4. Does the light grid, the fog record or the visibility lump differ in layout or meaning?
+
+## Bot maps (version 8)
+
+5. Confirm or refute: the version 8 header, mask and lump order are those of version 5. What is
+   the checksum word compared against (the whole map file's MD4 word, or something else), and
+   when is a bot map refused?
+6. What is the area settings record's extra 32-bit field: its type, units, how its value is worked
+   out for an area, and what a bot does with it?
+7. List every area contents bit, area flag bit, face flag bit and presence value in version 8 with
+   its value and meaning, marking those that differ from version 5.
+8. List every travel kind (the low 24 bits of a way's kind) in version 8 with its number and what a
+   bot does to take it, and any high bits of the kind word with their meaning.
+9. Does any other record (the way, the node, the portal, the cluster, the presence box) carry a
+   different meaning or unit in version 8 (for example the way's travel time field)?
+10. What body is each of the two bot maps (`_b0`, `_b1`) built for: the presence boxes' sizes, and
+    which characters use which of the two?
+
+## Route cache (`.rcd`)
+
+11. Give the full byte layout of a route cache file: the header's fields after the version word in
+    order, with type and meaning, then every record that follows, with its fields, their types and
+    widths, and what each count counts. Say where fields of a pointer's width (as the file was
+    written on a 32-bit machine) sit and what a reader must do with their stored values.
+12. How is the file tied to its bot map (checksum, version, counts), and when does a game refuse it
+    and work the routes out itself instead?
+13. What does the cache hold that cannot be worked out from the bot map alone (for example any data
+    beyond travel times between areas and portals), and what does a bot use each part for?
+14. When does the game write the file, and does a player's game ever need to write it?
+
+## Recordings (`.dm_49`, `.dm_60`)
+
+15. Confirm or refute: the file is a sequence of blocks, each a 32-bit server message sequence
+    number, a 32-bit length and that many bytes of server message, ended by a block whose two words
+    are both -1. Which protocol number does each kind of recording carry, and where in the file is
+    it found?
+16. Is a recorded message's bit stream the same as the third generation's (the same fixed prefix
+    code for whole bytes, values low bits first), and is anything masked or packed differently?
+17. List the server message's operation numbers in order for each of single player and
+    multiplayer, marking every one that is new, gone or laid out differently from the third
+    generation's (game state, config string, baseline, server command, download, snapshot, end).
+18. The game state message: its limits (most config strings, most baselines), its trailing fields
+    after the end of the strings (client number, checksum feed, anything more) for each kind.
+19. The snapshot: its fields in order up to the player state and the entities (server time, delta
+    number, flags, the area mask's length and its limit), and anything new.
+20. The player state's arrays: how many members each holds (the stats, the kept counters, the
+    ammunition, the power-ups, any array the third generation has not got) and how the changed
+    members of each are written (the width of each array's change mask, and whether one array is
+    split into several masks), for each kind.
+21. The limits the kit must allow for each kind: the bits of an entity number, most entities, most
+    config strings, most reliable commands, the most bytes of a message and of the game state.
+22. Anything else in a recording that the third generation does not have (a new block kind, a
+    header, a different end), for each kind.
+
+## Round 2: route times (measured against the kit's own routes)
+
+We read all 64 shipped route caches and compared each area table's times with times our kit works
+out over the same bot map (a flood back from the goal: 1 at the goal, then for each way into an
+area its stored travel time plus the run across the area between the way in and the way out, a
+run being the straight distance times the area's factor, with answer 6's steepness term). The
+first way agrees for 98.6% of starts, but the times agree for under 1%. Example, measured: in the
+small cutscene map whose name ends in 6, first bot map, area 8 is next to goal area 4 through its
+third way (a walk whose stored travel time is 1, not at least 4 as answer 9 said; the way starts
+at 860 1721.9 -652 and ends at 860 1717 -651.875). The cache stores 33 for area 8 to goal 4; our
+flood gives 2. Area 4's centre is 817.7 1709.5 -463.1 and area 8's 811.8 2268.6 -508.9.
+
+23. Which stored way travel times are measured in the shipped bot maps (is a walk's 1 right), and
+    what does answer 9's "at least 4" refer to?
+24. In an area table, what terms make up the time stored for a start, in words: what is counted at
+    the goal (the 1, and any run inside the goal area: from which point to which), what each way
+    adds, and what each area crossed adds (the run from which point to which point, and with which
+    factor). Use the example above to show the terms add up to 33 if you can.
+25. The same for a portal table: what each portal crossed adds, and how a portal's own crossing is
+    charged.
+26. When a route is asked from an area with no point given, and from a point inside it, what is
+    added to the table's time before it is returned?
+27. Does the run across an area use the version 8 rounding (up) and steepness for every run, or
+    only some (inside the goal area, inside start areas)?

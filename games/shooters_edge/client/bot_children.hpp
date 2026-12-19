@@ -35,6 +35,7 @@ namespace shooters_edge::client {
 struct BotPlace {
   std::string server;
   std::string game;
+  std::string coop;  // "escort" or "helper": a co-op campaign's companion (sebot's --coop)
 };
 
 struct BotChildren {
@@ -54,7 +55,8 @@ std::vector<std::string> bot_child_args(const BotChildren& b, const BotPlace& pl
                                         const std::string& skill, const std::string& team,
                                         long parent);
 
-// `addbot ...` or `removebot` for a bot of the window's at `place`: true when taken (with what
+// `addbot ...` or `removebot` for a bot of the window's at `place` (a companion's role, `escort`
+// or `helper`, among the words where the place is a campaign's): true when taken (with what
 // to say in `said`, "" nothing), false when the line is not one, or the place has no server (the
 // server's own words).
 bool bot_children_word(BotChildren& b, const BotPlace& place, const std::string& line,

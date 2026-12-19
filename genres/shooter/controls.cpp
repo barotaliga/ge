@@ -137,7 +137,10 @@ void add_control_cvars(console::Console& con, Controls& c) {
   con.cvars().bind({.name = "cl_aimhelp_turn",
                     .fallback = "1",
                     .flags = console::kArchive,
-                    .help = "Whether your view turns toward the player the aim help helps you hit.",
+                    .help = "Whether your view turns toward the player the aim help helps you "
+                            "hit, once a server has given you the aim help. It never turns the aim "
+                            "help on: the server's admin or a vote gives it to one player "
+                            "(aimhelp <player> on).",
                     .kind = console::CvarKind::boolean,
                     .values = "0: the view stays where you aim; 1: it turns while you fire and "
                               "comes back after (the default)",

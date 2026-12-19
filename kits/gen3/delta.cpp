@@ -8,6 +8,7 @@
 #include "gen3/delta.hpp"
 
 #include <bit>
+#include <vector>
 
 namespace ge::gen3 {
 
@@ -32,6 +33,45 @@ int covered_fields(std::span<const Field> fields, const int32_t* from, const int
   return count;
 }
 
+// One changed field's new value, after its changed bit.
+void write_value(BitWriter& w, const Field& f, int32_t value, bool zero_bit) {
+  if (f.bits == 0) {
+    const float real = std::bit_cast<float>(value);
+    if (zero_bit) {
+      w.write_bits(real == 0.0f ? 0 : 1, 1);
+      if (real == 0.0f) return;
+    }
+    int whole = 0;
+    if (small_float(real, whole)) {
+      w.write_bits(0, 1);
+      w.write_bits(whole + kSmallFloatBias, kSmallFloatBits);
+    } else {
+      w.write_bits(1, 1);
+      w.write_bits(value, 32);
+    }
+    return;
+  }
+  if (zero_bit) {
+    w.write_bits(value == 0 ? 0 : 1, 1);
+    if (value == 0) return;
+  }
+  w.write_bits(value, f.bits);
+}
+
+// The reverse, into `to`; a value sent unchanged counts in the reader's `unchanged_sends`.
+void read_value(BitReader& r, const Field& f, int32_t was, int32_t* to, bool zero_bit) {
+  if (zero_bit && !r.read_bits(1)) {
+    to[f.word] = 0;  // an integer's zero and a float's are the same bits
+  } else if (f.bits != 0) {
+    to[f.word] = r.read_bits(f.bits);
+  } else if (!r.read_bits(1)) {
+    to[f.word] = std::bit_cast<int32_t>(float(r.read_bits(kSmallFloatBits) - kSmallFloatBias));
+  } else {
+    to[f.word] = r.read_bits(32);
+  }
+  if (to[f.word] == was) r.unchanged_sends++;
+}
+
 void write_fields(BitWriter& w, std::span<const Field> fields, int count, const int32_t* from,
                   const int32_t* to, bool zero_bit) {
   for (int i = 0; i < count; i++) {
@@ -42,27 +82,7 @@ void write_fields(BitWriter& w, std::span<const Field> fields, int count, const 
       continue;
     }
     w.write_bits(1, 1);
-    if (f.bits == 0) {
-      const float real = std::bit_cast<float>(value);
-      if (zero_bit) {
-        w.write_bits(real == 0.0f ? 0 : 1, 1);
-        if (real == 0.0f) continue;
-      }
-      int whole = 0;
-      if (small_float(real, whole)) {
-        w.write_bits(0, 1);
-        w.write_bits(whole + kSmallFloatBias, kSmallFloatBits);
-      } else {
-        w.write_bits(1, 1);
-        w.write_bits(value, 32);
-      }
-    } else {
-      if (zero_bit) {
-        w.write_bits(value == 0 ? 0 : 1, 1);
-        if (value == 0) continue;
-      }
-      w.write_bits(value, f.bits);
-    }
+    write_value(w, f, value, zero_bit);
   }
 }
 
@@ -75,16 +95,66 @@ void read_fields(BitReader& r, std::span<const Field> fields, int count, const i
       to[f.word] = was;
       continue;
     }
-    if (zero_bit && !r.read_bits(1)) {
-      to[f.word] = 0;  // an integer's zero and a float's are the same bits
-    } else if (f.bits != 0) {
-      to[f.word] = r.read_bits(f.bits);
-    } else if (!r.read_bits(1)) {
-      to[f.word] = std::bit_cast<int32_t>(float(r.read_bits(kSmallFloatBits) - kSmallFloatBias));
+    read_value(r, f, was, to, zero_bit);
+  }
+}
+
+bool changed_in(std::span<const uint8_t> vector, size_t field) {
+  return field / 8 < vector.size() && ((vector[field / 8] >> (field % 8)) & 1u) != 0;
+}
+
+void write_vector_fields(BitWriter& w, std::span<const Field> fields, const ChangeVectors& common,
+                         const int32_t* from, const int32_t* to, bool zero_bit) {
+  std::vector<uint8_t> vector((fields.size() + 7) / 8, 0);
+  for (size_t i = 0; i < fields.size(); i++)
+    if (to[fields[i].word] != from[fields[i].word]) vector[i / 8] |= uint8_t(1u << (i % 8));
+  // A common row matches when it names the same fields and no others.
+  int row = -1;
+  for (size_t n = 0; n < common.writer_rows && row < 0; n++) {
+    const std::span<const uint8_t> candidate =
+        common.rows.subspan(n * common.row_bytes, common.row_bytes);
+    bool same = true;
+    for (size_t i = 0; i < common.row_bytes * 8 && same; i++)
+      same = changed_in(candidate, i) == (i < fields.size() && changed_in(vector, i));
+    if (same) row = int(n);
+  }
+  if (row >= 0) {
+    w.write_bits(0, 1);
+    w.write_bits(row, common.index_bits);
+  } else {
+    w.write_bits(1, 1);
+    for (size_t b = 0; b < fields.size() / 8; b++) w.write_bits(vector[b], 8);
+    if (fields.size() % 8 != 0) w.write_bits(vector[fields.size() / 8], int(fields.size() % 8));
+  }
+  for (size_t i = 0; i < fields.size(); i++)
+    if (changed_in(vector, i)) write_value(w, fields[i], to[fields[i].word], zero_bit);
+}
+
+void read_vector_fields(BitReader& r, std::span<const Field> fields, const ChangeVectors& common,
+                        const int32_t* from, int32_t* to, bool zero_bit) {
+  std::vector<uint8_t> vector((fields.size() + 7) / 8, 0);
+  if (r.read_bits(1)) {
+    for (size_t b = 0; b < fields.size() / 8; b++) vector[b] = uint8_t(r.read_bits(8));
+    if (fields.size() % 8 != 0)
+      vector[fields.size() / 8] = uint8_t(r.read_bits(int(fields.size() % 8)));
+  } else {
+    const auto row = size_t(r.read_bits(common.index_bits));
+    if ((row + 1) * common.row_bytes <= common.rows.size()) {
+      const std::span<const uint8_t> named =
+          common.rows.subspan(row * common.row_bytes, common.row_bytes);
+      for (size_t i = 0; i < fields.size(); i++)
+        if (changed_in(named, i)) vector[i / 8] |= uint8_t(1u << (i % 8));
     } else {
-      to[f.word] = r.read_bits(32);
+      r.damaged = true;  // a row the table does not have: the message is damaged
     }
-    if (to[f.word] == was) r.unchanged_sends++;
+  }
+  for (size_t i = 0; i < fields.size(); i++) {
+    const Field& f = fields[i];
+    const int32_t was = from[f.word];
+    if (changed_in(vector, i))
+      read_value(r, f, was, to, zero_bit);
+    else
+      to[f.word] = was;
   }
 }
 
