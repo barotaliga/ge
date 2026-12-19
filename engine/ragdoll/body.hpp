@@ -47,7 +47,7 @@
 // ge:summary A limp body: Verlet points, rigid bones, joint ranges, fading tone, blows, the world
 // ge:keywords ragdoll limp body corpse death verlet bone joint hinge tone slack strike impulse
 // ge:keywords make_body step_body strike sleep world sweep friction gravity body_hash v_ragdoll
-// ge:keywords substeps shape-matching rigid-bone inertia tissue damping wobble jelly
+// ge:keywords substeps shape-matching rigid-bone inertia tissue damping wobble jelly ties hold_tie
 // ge:skill assets
 // ge:test tests/ragdoll_body_test.cpp
 #pragma once
@@ -126,6 +126,15 @@ struct Twist {
   double most_rad = 0;
 };
 
+// Two points, each rigid with its bone (a weighting of the bone's ends and fins: `share`, summing
+// to 1), held between `lo` and `hi` apart; a pull on one moves its bone's four points as a rigid
+// body would move.
+struct TieLink {
+  uint8_t bone_a = 0, bone_b = 0;
+  std::array<double, 4> share_a{}, share_b{};
+  double lo = 0, hi = 0;
+};
+
 // A bone's points: its two ends, then its front and side fins, then its skin balls (`Fit::probe`,
 // none on most bones), all held in the bone's shape.
 struct BonePoints {
@@ -149,7 +158,8 @@ struct Body {
   std::array<double, kMaxPoints> radius{};
   std::array<Link, kMaxLinks> link{};
   std::array<BonePoints, kMaxBones> bone{};
-  int32_t folds = 0, twists = 0;
+  int32_t folds = 0, twists = 0, ties = 0;
+  std::array<TieLink, kMaxTies> tie{};
   std::array<Fold, kMaxBones> fold{};
   std::array<Twist, kMaxBones> twist{};
   // Each bone's points (ends, front, side, skin balls) about their centre by mass, as they were at
