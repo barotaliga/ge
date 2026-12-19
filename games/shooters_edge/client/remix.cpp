@@ -3,7 +3,7 @@
 //
 // ge:summary Classic remix: the cr_ settings, the two-full-games check, what is worn
 // ge:keywords remix cr_enabled cr_items remix_check worn_arsenal remix_dress tell_remix
-// ge:keywords load_worn_held cr_crosshair
+// ge:keywords load_worn_held cr_crosshair cr_hurt cr_hitsound hitsound hit-beep
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_remix_test.cpp
 #include "shooters_edge/client/remix.hpp"
@@ -58,6 +58,12 @@ constexpr std::string_view kCrosshairValues =
 
 // The announcer and the awards are Quake III Arena's alone: the other games have neither.
 constexpr std::string_view kVoiceValues =
+    "\"\": the played game's own (the default: none in Quake or Quake II); q3: Quake III "
+    "Arena's";
+
+// The blood on the view and the hit beep are Quake III Arena's alone: Quake and Quake II have
+// neither.
+constexpr std::string_view kHurtValues =
     "\"\": the played game's own (the default: none in Quake or Quake II); q3: Quake III "
     "Arena's";
 
@@ -193,6 +199,25 @@ void bind_remix(ge::console::Cvars& cvars, RemixSettings* out) {
               .values = kCrosshairValues,
               .related = "cr_menu crosshair"},
              &out->crosshair);
+  cvars.bind({.name = "cr_hurt",
+              .fallback = "",
+              .flags = ge::console::kArchive,
+              .help = "Whose blood splashes on your view when you are hurt under classic remix: "
+                      "Quake III Arena's, a red splash toward where the blow came from, as large "
+                      "as the blow was hard, fading over half a second.",
+              .kind = ge::console::CvarKind::text,
+              .values = kHurtValues,
+              .related = "cr_hitsound cr_announcer"},
+             &out->hurt);
+  cvars.bind({.name = "cr_hitsound",
+              .fallback = "",
+              .flags = ge::console::kArchive,
+              .help = "Whose beep you hear when your shot hurts someone under classic remix: "
+                      "Quake III Arena's hit sound, once a frame your shots land in.",
+              .kind = ge::console::CvarKind::text,
+              .values = kHurtValues,
+              .related = "cr_hurt cr_announcer"},
+             &out->hitsound);
   cvars.bind({.name = "cr_expansions",
               .fallback = "1",
               .flags = kServerSetting,
@@ -393,13 +418,17 @@ bool remix_dress(RemixFiles& r, const RemixSettings& s, std::string_view played)
   const std::string_view voice = voice_game(s.announcer, r.state, played);
   const std::string_view awards = voice_game(s.awards, r.state, played);
   const std::string_view bots = voice_game(s.bots, r.state, played);
+  const std::string_view hurt = voice_game(s.hurt, r.state, played);
+  const std::string_view hitsound = voice_game(s.hitsound, r.state, played);
   const std::string_view body = worn_body(s, r.state, played, r.mod_rules);
   if (worn == r.worn && looks == r.looks && arms == r.arms && figure == r.figure &&
       physics == r.physics && heard == r.heard && monsters == r.monsters && menu == r.menu &&
       charset == r.charset && crosshair == r.crosshair && voice == r.voice && awards == r.awards &&
-      bots == r.bots && body == r.body)
+      bots == r.bots && body == r.body && hurt == r.hurt && hitsound == r.hitsound)
     return false;
   r.body = body;
+  r.hurt = hurt;
+  r.hitsound = hitsound;
   r.bots = bots;
   r.voice = voice;
   r.awards = awards;

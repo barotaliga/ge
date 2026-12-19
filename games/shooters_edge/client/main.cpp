@@ -769,6 +769,7 @@ int run_main(int argc, char** argv) {
   // The window's own game heard this frame (`dt` s), at the player's volume.
   const auto hear_here = [&](double dt) {
     set_faders();
+    voice.own_hits = fx_state.own_hits;  // cr_hitsound where the rules report no hits
     heard_here.frame(listen, remix, files, static_cast<float>(dt), voice);
   };
   size_t printed = 0, centred = 0;

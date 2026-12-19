@@ -34,13 +34,15 @@
 //   played game's, so `cr_items` alone swaps what is seen and never what is heard.
 // - **The menu and the letters** (client/remix_pictures.hpp): `cr_menu` names the game whose menu
 //   pictures are drawn and whose glyph sheet writes every letter. It is the player's own setting:
-//   the menu is drawn before any server is joined. Every other cr_ setting is the server's (below).
+//   the menu is drawn before any server is joined. Every other cr_ setting is the server's (below),
+//   but for the crosshair, the blood on the view and the hit beep (`cr_crosshair`, `cr_hurt`,
+//   `cr_hitsound`, client/remix_hurt.hpp), which are the player's own too.
 //
 // ge:summary Classic remix: cr_enabled and cr_items, the two-full-games check, items swapped
 // ge:keywords remix classic-remix cr_enabled cr_items remix_check remix_entities items_game
 // ge:keywords cr_player cr_physics worn_figure worn_physics cr_sounds heard_game cr_over_mods
 // ge:keywords cr_monsters remix_monsters cr_menu letters server-remix remix_told remix_info_lines
-// ge:keywords other-game-map item-swap full-game entity-text map-items
+// ge:keywords other-game-map item-swap full-game entity-text map-items cr_hurt cr_hitsound
 // ge:skill shooter classicenhance
 // ge:test tests/shooters_edge_remix_test.cpp
 #pragma once
@@ -86,6 +88,8 @@ struct RemixSettings {
   std::string announcer;   // cr_announcer: "" the played game's, q3 Quake III Arena's voice
   std::string awards;      // cr_awards: "" the played game's, q3 Quake III Arena's awards
   std::string bots;        // cr_bots: "" the played game's own bots, q3 Quake III Arena's as guests
+  std::string hurt;        // cr_hurt: "" the played game's, q3 Quake III Arena's blood on the view
+  std::string hitsound;    // cr_hitsound: "" the played game's, q3 Quake III Arena's hit beep
   profiles::RemixBalance
       balance;             // cr_items_strong_min, cr_items_strong_share, cr_items_pool_radius
   bool expansions = true;  // cr_expansions: the mission packs' maps and items taken too
@@ -93,12 +97,12 @@ struct RemixSettings {
 
 // The parts the remix swaps, as the window compares them: cr_items, cr_player, cr_physics,
 // cr_sounds, cr_over_mods, cr_monsters, cr_menu, cr_crosshair, cr_announcer, cr_awards, cr_bots,
-// cr_player_collision.
-using RemixParts = std::array<std::string, 12>;
+// cr_player_collision, cr_hurt, cr_hitsound.
+using RemixParts = std::array<std::string, 14>;
 inline RemixParts remix_parts(const RemixSettings& s) {
-  return {s.items,    s.player,   s.physics,   s.sounds,    s.over_mods ? "1" : "0",
-          s.monsters, s.menu,     s.crosshair, s.announcer, s.awards,
-          s.bots,     s.collision};
+  return {s.items,    s.player,    s.physics,   s.sounds,    s.over_mods ? "1" : "0",
+          s.monsters, s.menu,      s.crosshair, s.announcer, s.awards,
+          s.bots,     s.collision, s.hurt,      s.hitsound};
 }
 
 // A remix setting changed while a map is played waits for the next map: the HUD and the held
@@ -108,7 +112,7 @@ inline bool remix_waits(bool map_in_play, bool map_asked) { return map_in_play &
 
 // `cr_enabled`, `cr_items`, `cr_player`, `cr_player_collision`, `cr_physics`, `cr_sounds`,
 // `cr_announcer`, `cr_awards`, `cr_over_mods`, `cr_monsters`, `cr_menu`, `cr_crosshair`,
-// `cr_expansions` and the balance's, writing `out`.
+// `cr_hurt`, `cr_hitsound`, `cr_expansions` and the balance's, writing `out`.
 void bind_remix(ge::console::Cvars& cvars, RemixSettings* out);
 
 // A classic game the window knows: its content profile id, its install and its edition.
@@ -218,6 +222,10 @@ struct RemixFiles {
   // The game whose own bots join a match as guests (`cr_bots`, `voice_game`'s rule): "" while off
   // or the played game's own bots play.
   std::string_view bots;
+  // The game whose blood splashes on the view when the player is hurt (`cr_hurt`) and whose beep
+  // he hears when his shot hurts someone (`cr_hitsound`), both `voice_game`'s rule
+  // (client/remix_hurt.hpp): "" while off or the played game's own.
+  std::string_view hurt, hitsound;
   // A mod's own module plays the rules (its qwprogs.qvm), or a mission pack's own program plays
   // its campaign (`rules_keep_own`): it sets the weapons, the HUD's numbers and the physics, so
   // `cr_items` and `cr_physics` take nothing; the maps and figures still swap.
@@ -242,7 +250,7 @@ struct RemixFiles {
   }
   void undress() {
     worn = nullptr, looks = nullptr, figure = nullptr, physics = nullptr, heard = {}, body = {};
-    menu = {}, charset = {}, voice = {}, awards = {};
+    menu = {}, charset = {}, voice = {}, awards = {}, hurt = {}, hitsound = {};
   }
   // True while a base game's campaign needs the engine's own campaign rules: they wear the other
   // game's weapons by the arsenal's rows (`cr_items`) and run its monsters (`cr_monsters`), where
@@ -299,15 +307,21 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r);
 // names none.
 RemixSettings remix_told(std::span<const std::pair<std::string, std::string>> info);
 // The window's choice between the two: while a server joined or a demo plays (`follow` at each
-// of its levels), the remix its server tells; else (`on` false) the player's own settings.
+// of its levels), the remix its server tells, with the player's own blood on the view and hit
+// beep (`cr_hurt`, `cr_hitsound`: his alone, no server tells them); else (`on` false) the player's
+// own settings.
 struct ServerRemix {
-  RemixSettings told;
+  mutable RemixSettings told;  // `of` sets the player's own parts in it
   bool on = false;
   void follow(std::span<const std::pair<std::string, std::string>> info) {
     told = remix_told(info);
     on = true;
   }
-  const RemixSettings& of(const RemixSettings& own) const { return on ? told : own; }
+  const RemixSettings& of(const RemixSettings& own) const {
+    if (!on) return own;
+    told.hurt = own.hurt, told.hitsound = own.hitsound;
+    return told;
+  }
 };
 
 // The entity text `text` of a map played on `played`'s rules with every monster made game `to`'s
