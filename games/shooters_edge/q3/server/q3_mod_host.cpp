@@ -428,9 +428,9 @@ int32_t bot_calls(Q3ModVm& m, gp::Qvm& vm, const int32_t* a) {
     q3_mod_think(*m.g, bot, cmd);
     return 0;
   }
-  if (q3_mod_bots_takes(n)) {
-    if (q3_mod_bots_traces(n)) read_linked(m);
-    return q3_mod_bots_call(m.bots, vm, a);
+  if (ge::gen3::mod_bots_takes(n)) {
+    if (ge::gen3::mod_bots_traces(n)) read_linked(m);
+    return ge::gen3::mod_bots_call(m.bots, vm, a);
   }
   gp::qvm_raise(vm, "the mod's bots asked for something this server does not have (call " +
                         std::to_string(n) + ")");
@@ -661,6 +661,7 @@ void lend_to_bots(Q3ModVm& m) {
     return m.host.read && m.host.read(path, bytes);
   };
   b.keep_folder = m.host.folder;
+  b.gear = q3_bot_blast_gear();
   b.world.context = &m;
   b.world.contents = &world_contents;
   b.world.trace = &world_trace;

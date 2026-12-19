@@ -1,15 +1,15 @@
-// Quake III Arena's bot library for a hosted game module, the parts its files share: the error
+// The bot library for a hosted game module, the parts its files share: the error
 // numbers, the records' layouts in the module's memory, reading and writing them, the slots and
-// the settings. Not part of the public API (q3_mod_bots.hpp).
+// the settings. Not part of the public API (mod_bots.hpp).
 //
-// ge:summary Quake III Arena's bot library for a hosted module: records, slots, settings
-// ge:summary q3_mod_bots*.cpp share
-// ge:keywords q3 botlib bot-records record-layout
-// ge:skill bots progs shooter
+// ge:summary The bot library for a hosted module: records, slots, settings
+// ge:summary mod_bots*.cpp share
+// ge:keywords botlib bot-records record-layout
+// ge:skill gen3 bots progs
 // ge:test tests/shooters_edge_q3_mod_host_test.cpp
 #pragma once
 
-#include "shooters_edge/q3/server/q3_mod_bots.hpp"
+#include "gen3/mod_bots.hpp"
 
 #include <algorithm>
 #include <array>
@@ -23,17 +23,20 @@
 #include <vector>
 
 #include "brush/read.hpp"
-#include "shooters_edge/q3/server/q3_aas.hpp"
-#include "shooters_edge/q3/server/q3_aas_move.hpp"
-#include "shooters_edge/q3/server/q3_bot_hands.hpp"
-#include "shooters_edge/q3/server/q3_bot_settings.hpp"
-#include "shooters_edge/q3/server/q3_bot_world.hpp"
-#include "shooters_edge/q3/server/q3_botmap.hpp"
+#include "gen3/aas.hpp"
+#include "gen3/aas_detours.hpp"
+#include "gen3/aas_move.hpp"
+#include "gen3/aas_route.hpp"
+#include "gen3/aas_sample.hpp"
+#include "gen3/bot_hands.hpp"
+#include "gen3/bot_settings.hpp"
+#include "gen3/bot_world.hpp"
+#include "gen3/botmap.hpp"
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 namespace gp = ge::progs;
 
-namespace detail::q3_mod_bots {
+namespace detail::mod_bots {
 // THE LIBRARY'S ERROR NUMBERS, as a module reads them: 0 is none, then the library's own faults
 // from 1 and the faults of what a bot reads from 8.
 constexpr int32_t kOk = 0;
@@ -172,7 +175,7 @@ constexpr int32_t kRouteNone = 0, kRouteNoWay = 1, kRouteUseKind = 2, kRouteEnte
 // Which areas a detour may go round (bits).
 constexpr int32_t kDetourAll = 1, kDetourClusterPortals = 2, kDetourViewPortals = 4;
 
-using q3vm_bytes = uint8_t*;
+using vm_bytes = uint8_t*;
 
 template <typename T>
 inline void put(uint8_t* p, T v) {
@@ -235,8 +238,8 @@ inline void put_field(uint8_t* p, int32_t size, std::string_view text) {
   std::memcpy(p, text.data(), std::min(text.size(), static_cast<size_t>(size - 1)));
 }
 
-inline Q3BotGoal take_goal(const uint8_t* p) {
-  Q3BotGoal g;
+inline BotGoal take_goal(const uint8_t* p) {
+  BotGoal g;
   g.origin = take_vec(p + GoalAt::kOrigin);
   g.area = take<int32_t>(p + GoalAt::kArea);
   g.mins = take_vec(p + GoalAt::kMins);
@@ -247,7 +250,7 @@ inline Q3BotGoal take_goal(const uint8_t* p) {
   g.item = take<int32_t>(p + GoalAt::kItem);
   return g;
 }
-inline void put_goal(uint8_t* p, const Q3BotGoal& g) {
+inline void put_goal(uint8_t* p, const BotGoal& g) {
   put_vec(p + GoalAt::kOrigin, g.origin);
   put(p + GoalAt::kArea, g.area);
   put_vec(p + GoalAt::kMins, g.mins);
@@ -257,12 +260,12 @@ inline void put_goal(uint8_t* p, const Q3BotGoal& g) {
   put(p + GoalAt::kFlags, g.flags);
   put(p + GoalAt::kItem, g.item);
 }
-inline std::optional<Q3BotGoal> goal_arg(gp::Qvm& vm, int32_t addr) {
+inline std::optional<BotGoal> goal_arg(gp::Qvm& vm, int32_t addr) {
   const uint8_t* p = at(vm, addr, GoalAt::kSize, "a goal");
   if (p == nullptr) return std::nullopt;
   return take_goal(p);
 }
-inline bool goal_out(gp::Qvm& vm, int32_t addr, const Q3BotGoal& g) {
+inline bool goal_out(gp::Qvm& vm, int32_t addr, const BotGoal& g) {
   uint8_t* p = at(vm, addr, GoalAt::kSize, "a goal");
   if (p != nullptr) put_goal(p, g);
   return p != nullptr;
@@ -275,7 +278,7 @@ inline std::vector<int32_t> inventory_arg(gp::Qvm& vm, int32_t addr) {
   return inv;
 }
 
-// THE SLOTS: a number 1 to kQ3BotSlots that holds a state, or null.
+// THE SLOTS: a number 1 to kBotSlots that holds a state, or null.
 template <typename T>
 inline T* slot(std::vector<std::optional<T>>& v, int32_t n) {
   if (n <= 0 || n >= static_cast<int32_t>(v.size())) return nullptr;
@@ -297,33 +300,33 @@ inline void free_slot(std::vector<std::optional<T>>& v, int32_t n) {
   if (n > 0 && n < static_cast<int32_t>(v.size())) v[static_cast<size_t>(n)].reset();
 }
 
-inline void say(Q3ModBots& b, const std::string& line) {
+inline void say(ModBots& b, const std::string& line) {
   if (b.print) b.print(line + "\n");
 }
 // What the library's readers noted, printed once.
-inline void print_notes(Q3ModBots& b, std::vector<std::string>& notes) {
+inline void print_notes(ModBots& b, std::vector<std::string>& notes) {
   for (const std::string& n : notes) say(b, n);
   notes.clear();
 }
-inline void print_all_notes(Q3ModBots& b) {
+inline void print_all_notes(ModBots& b) {
   print_notes(b, b.characters.notes);
   print_notes(b, b.weights.notes);
   print_notes(b, b.items.notes);
   print_notes(b, b.chat.notes);
 }
 
-inline float setting(const Q3ModBots& b, std::string_view name, float fallback) {
-  const std::string text = ge::gen3::bot_setting(b.settings, name);
+inline float setting(const ModBots& b, std::string_view name, float fallback) {
+  const std::string text = bot_setting(b.settings, name);
   return text.empty() ? fallback : static_cast<float>(std::atof(text.c_str()));
 }
-inline std::string setting_text(const Q3ModBots& b, std::string_view name,
+inline std::string setting_text(const ModBots& b, std::string_view name,
                                 std::string_view fallback) {
-  std::string text = ge::gen3::bot_setting(b.settings, name);
+  std::string text = bot_setting(b.settings, name);
   return text.empty() ? std::string(fallback) : text;
 }
 
 // A library file by its name in the bot folder, the global defines before its first line.
-inline ge::gen3::ScriptOpen bot_files(Q3ModBots& b) {
+inline ScriptOpen bot_files(ModBots& b) {
   return [&b](const std::string& path, std::string& text) {
     if (!b.read || !b.read("botfiles/" + path, text)) return false;
     std::string head;
@@ -333,43 +336,43 @@ inline ge::gen3::ScriptOpen bot_files(Q3ModBots& b) {
   };
 }
 
-inline Q3BotHands* hands_of(Q3ModBots& b, int32_t client) {
+inline BotHands* hands_of(ModBots& b, int32_t client) {
   if (!b.lib || client < 0 || client >= static_cast<int32_t>(b.lib->hands.size())) return nullptr;
   return &b.lib->hands[static_cast<size_t>(client)];
 }
 
-int32_t set_up(Q3ModBots& b);
-void shut_down(Q3ModBots& b);
-int32_t load_map(Q3ModBots& b, const std::string& name);
-int32_t update_entity(Q3ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr);
-const ge::brush::Entity* map_entity(const Q3ModBots& b, int32_t n);
-bool map_key(const Q3ModBots& b, int32_t n, const std::string& key, std::string& value);
-bool area_ok(const Q3ModBots& b, int32_t area);
-int32_t travel_time(Q3ModBots& b, int32_t area, const sh::Vec3f* origin, int32_t goal,
+int32_t set_up(ModBots& b);
+void shut_down(ModBots& b);
+int32_t load_map(ModBots& b, const std::string& name);
+int32_t update_entity(ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr);
+const ge::brush::Entity* map_entity(const ModBots& b, int32_t n);
+bool map_key(const ModBots& b, int32_t n, const std::string& key, std::string& value);
+bool area_ok(const ModBots& b, int32_t area);
+int32_t travel_time(ModBots& b, int32_t area, const sh::Vec3f* origin, int32_t goal,
                     int32_t allowed);
-int32_t predict_route(Q3ModBots& b, gp::Qvm& vm, const int32_t* a);
-int32_t detours(Q3ModBots& b, gp::Qvm& vm, const int32_t* a);
-int32_t foresee(Q3ModBots& b, gp::Qvm& vm, const int32_t* a);
-void entity_info(Q3ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr);
-int32_t area_info(Q3ModBots& b, gp::Qvm& vm, int32_t area, int32_t addr);
-int32_t open_area(Q3ModBots& b, int32_t area, int32_t open);
-int32_t box_areas(Q3ModBots& b, gp::Qvm& vm, const int32_t* a);
-int32_t line_areas(Q3ModBots& b, gp::Qvm& vm, const int32_t* a);
-void hands_in(Q3ModBots& b, gp::Qvm& vm, int32_t client, float think_time, int32_t addr);
-void act(Q3ModBots& b, int32_t client, int32_t bit);
-void bot_command(Q3ModBots& b, int32_t client, const std::string& line);
-Q3BotMoveInit move_init(const uint8_t* p);
-void move_to_goal(Q3ModBots& b, gp::Qvm& vm, const int32_t* a);
-void weapon_info(Q3ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr);
-int32_t load_source(Q3ModBots& b, const std::string& path);
-int32_t read_token(Q3ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr);
-int32_t source_place(Q3ModBots& b, gp::Qvm& vm, const int32_t* a);
-int32_t setup_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a);
-int32_t area_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a);
-int32_t hand_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a);
-int32_t character_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a);
-int32_t chat_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a);
+int32_t predict_route(ModBots& b, gp::Qvm& vm, const int32_t* a);
+int32_t detours(ModBots& b, gp::Qvm& vm, const int32_t* a);
+int32_t foresee(ModBots& b, gp::Qvm& vm, const int32_t* a);
+void entity_info(ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr);
+int32_t area_info(ModBots& b, gp::Qvm& vm, int32_t area, int32_t addr);
+int32_t open_area(ModBots& b, int32_t area, int32_t open);
+int32_t box_areas(ModBots& b, gp::Qvm& vm, const int32_t* a);
+int32_t line_areas(ModBots& b, gp::Qvm& vm, const int32_t* a);
+void hands_in(ModBots& b, gp::Qvm& vm, int32_t client, float think_time, int32_t addr);
+void act(ModBots& b, int32_t client, int32_t bit);
+void bot_command(ModBots& b, int32_t client, const std::string& line);
+BotMoveInit move_init(const uint8_t* p);
+void move_to_goal(ModBots& b, gp::Qvm& vm, const int32_t* a);
+void weapon_info(ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr);
+int32_t load_source(ModBots& b, const std::string& path);
+int32_t read_token(ModBots& b, gp::Qvm& vm, int32_t n, int32_t addr);
+int32_t source_place(ModBots& b, gp::Qvm& vm, const int32_t* a);
+int32_t setup_calls(ModBots& b, gp::Qvm& vm, const int32_t* a);
+int32_t area_calls(ModBots& b, gp::Qvm& vm, const int32_t* a);
+int32_t hand_calls(ModBots& b, gp::Qvm& vm, const int32_t* a);
+int32_t character_calls(ModBots& b, gp::Qvm& vm, const int32_t* a);
+int32_t chat_calls(ModBots& b, gp::Qvm& vm, const int32_t* a);
 
-}  // namespace detail::q3_mod_bots
+}  // namespace detail::mod_bots
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3
