@@ -236,6 +236,53 @@ void match_bone(Body& b, int32_t i) {
   for (int32_t k = 0; k < n; ++k) b.at[q[k]] = add(c, core::rotate(turn, b.shape[i][k]));
 }
 
+// The weights that make `p` out of bone `i`'s ends and fins as they lie now (the four are never in
+// one plane: the fins stand off the axis at right angles); false for a flat bone.
+bool shares_of(const Body& b, int32_t i, const Vec3& p, std::array<double, 4>& w) {
+  const BonePoints& bp = b.bone[i];
+  const Vec3 o = b.at[bp.a];
+  const Vec3 e1 = sub(b.at[bp.b], o), e2 = sub(b.at[bp.front], o), e3 = sub(b.at[bp.side], o);
+  const Vec3 r = sub(p, o);
+  const Vec3 c23 = cross(e2, e3);
+  const double vol = dot(e1, c23);
+  if (!(vol > 1e-300 || vol < -1e-300)) return false;
+  w[1] = dot(r, c23) / vol;
+  w[2] = dot(e1, cross(r, e3)) / vol;
+  w[3] = dot(e1, cross(e2, r)) / vol;
+  w[0] = 1 - w[1] - w[2] - w[3];
+  return true;
+}
+
+// A tie put right: where its two points (each a weighting of its bone's four) lie further apart
+// than `hi` or nearer than `lo`, the eight points moved along the line between them by their
+// weights and masses, so the two points meet the bound and each bone moves as a rigid body.
+void hold_tie(Body& b, const TieLink& t) {
+  const BonePoints& ba = b.bone[t.bone_a];
+  const BonePoints& bb = b.bone[t.bone_b];
+  const uint8_t qa[4] = {ba.a, ba.b, ba.front, ba.side}, qb[4] = {bb.a, bb.b, bb.front, bb.side};
+  Vec3 pa{0, 0, 0}, pb{0, 0, 0};
+  for (int32_t k = 0; k < 4; ++k) {
+    pa = mad(pa, b.at[qa[k]], t.share_a[k]);
+    pb = mad(pb, b.at[qb[k]], t.share_b[k]);
+  }
+  const Vec3 d = sub(pb, pa);
+  const double len = length(d);
+  if (!(len > 0)) return;
+  const double gap = len > t.hi ? len - t.hi : len < t.lo ? len - t.lo : 0;
+  if (gap == 0) return;
+  const Vec3 n = mul(d, 1 / len);
+  double sum = 0;
+  for (int32_t k = 0; k < 4; ++k)
+    sum += b.inv_mass[qa[k]] * t.share_a[k] * t.share_a[k] +
+           b.inv_mass[qb[k]] * t.share_b[k] * t.share_b[k];
+  if (!(sum > 0)) return;
+  const double lambda = gap / sum;
+  for (int32_t k = 0; k < 4; ++k) {
+    b.at[qa[k]] = mad(b.at[qa[k]], n, lambda * b.inv_mass[qa[k]] * t.share_a[k]);
+    b.at[qb[k]] = mad(b.at[qb[k]], n, -lambda * b.inv_mass[qb[k]] * t.share_b[k]);
+  }
+}
+
 // `passes` over every link (tone links at `tone`), every point held on the far side of its contact
 // plane, and every bone. How far each point was put back out of its plane adds to `pressed`.
 void solve(Body& b, int32_t passes, double tone, std::array<double, kMaxPoints>* pressed) {
@@ -249,6 +296,7 @@ void solve(Body& b, int32_t passes, double tone, std::array<double, kMaxPoints>*
       }
     }
     for (int32_t k = 0; k < b.folds; ++k) hold_fold(b, b.fold[k]);
+    for (int32_t k = 0; k < b.ties; ++k) hold_tie(b, b.tie[k]);
     for (int32_t i = 0; i < b.points; ++i) {
       const Vec3& n = b.touch_n[i];
       if (n.x == 0 && n.y == 0 && n.z == 0) continue;
@@ -385,6 +433,20 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
     c = mul(c, 1 / m);
     for (int32_t k = 0; k < n; ++k) b.shape[i][k] = sub(b.at[q[k]], c);
     b.turn[i] = core::identity();
+  }
+  // Ties: two skin points held within the range the animation keeps them, widened to take in
+  // the pose the body died in.
+  for (int32_t k = 0; k < pose.ties && b.ties < kMaxTies; ++k) {
+    const Tie& t = pose.tie[k];
+    TieLink& l = b.tie[b.ties];
+    if (!shares_of(b, t.bone_a, t.at_a, l.share_a) || !shares_of(b, t.bone_b, t.at_b, l.share_b))
+      continue;
+    l.bone_a = t.bone_a;
+    l.bone_b = t.bone_b;
+    const double now = length(sub(t.at_b, t.at_a));
+    l.lo = now < t.lo ? now : t.lo;
+    l.hi = now > t.hi ? now : t.hi;
+    ++b.ties;
   }
   for (int32_t i = 0; i < shape.limits; ++i) {
     const LimitDef& d = shape.limit[i];
