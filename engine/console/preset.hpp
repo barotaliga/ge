@@ -64,6 +64,10 @@ int preset_level(const Cvars& cvars, const PresetTable& table);
 int nearest_level(const Cvars& cvars, const PresetTable& table,
                   std::vector<std::string_view>* away = nullptr);
 
+// The level now as a word: "6" when the cvars make level 6, "custom (nearest 6)" when they make
+// none (what the console's suggestions show beside the command's name).
+std::string preset_now(const Cvars& cvars, const PresetTable& table);
+
 // The command `table.name` on `con` (EVERY PRESET above): with a level it applies it from the
 // command's source, without one it answers the level the cvars make. `help` is its help phrase.
 // `values` what each level does (console/words.hpp's grammar: "0: the classic look; ..."), shown

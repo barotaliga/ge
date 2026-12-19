@@ -202,6 +202,12 @@ struct Picture {  // NOLINT(clang-analyzer-optin.performance.Padding): one a win
   // r_loadlit: 1 a map's coloured light read from its .lit file (client/files.hpp's `map_lit`) and
   // fetched from a server joined when the files lack it; 0 every map in its own grey light.
   bool load_lit = true;
+  // r_colored_lights: whether the light keeps its colour, in every game and either look: the map's
+  // light (its lightmaps, a .lit's, its rebake and its lamps, the light it gives the figures) and
+  // the moment's lights (flashes, rockets, blasts). 0 every light a grey of its brightest channel
+  // (as bright as the software renderers showed a coloured light), 1 each in
+  // its colour, 2 as the game's own renderer first drew it (`lights_coloured`): r_quality 0's.
+  int colored_lights = 1;
   // r_dynamic: the moment's lights (a muzzle's flash, a rocket's glow, an explosion) light the
   // walls and the models; off, none do.
   bool dynamic = true;
@@ -382,6 +388,12 @@ std::span<const T> drawn_models(const Picture& picture, std::span<const T> place
 // Whether the map's textures are drawn crisp in `look` under r_texturemode: its first filter
 // (NEAREST or LINEAR, any case, the GL_ prefix optional), else the look's own (classic crisp).
 bool crisp_textures(const Picture& picture, Look look);
+// Whether `picture` draws the light of a map of `family` in its colours (r_colored_lights): 0
+// never, 1 always, 2 as the game's own renderer first drew it: Quake's grey, or coloured by the
+// .lit it loads (r_loadlit); Quake II's software renderer grey, its 3D-card renderer coloured;
+// Quake III Arena's coloured.
+bool lights_coloured(const Picture& picture, ge::brush::Family family);
+
 // r_lightmap's faces: a middle grey (sRGB), so the light reads as it falls, neither burnt white
 // nor lost in the dark.
 inline constexpr double kLightmapGrey = 0.5;

@@ -869,9 +869,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         cl::step_fx(l, shown, fx_state, t, 0.013, fx);
         if (warp || in_hand) hand = cl::step_held(l, shown, held, view_settings, weapons, t, 0.013);
         cl::own_shots_muzzle(fx_state.own_shots, in_hand && hand.drawn, hand.muzzle_at);
-        if (fire_film > 0 && in_hand) {
-          cl::fire_held(held_fire, hand, fx_state.on.muzzles, t, fx);
-          cl::held_cases(fx_state.cases, held_fire, hand, fx_state.on.shells, t);
+        if (fire_film > 0 && in_hand) {  // the hand's lit flash, fire and cases, as the game's
+          cl::hand_fx(fx_state, held_fire, hand, looks[1].muzzle_flash == 1, t, t, fx);
         }
         if (fire_film > 0)
           cases_most = std::max(cases_most, ge::detail::debris_count(fx_state.cases.pool));

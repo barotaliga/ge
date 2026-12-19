@@ -11,6 +11,8 @@
 #include <map>
 #include <utility>
 
+#include "ui/marked_text.hpp"
+
 namespace ge::hud {
 
 namespace {
@@ -133,6 +135,27 @@ float draw_shadowed(ui::DrawList& dl, const Face& face, float size, float x, flo
     draw_text(dl, face, size, x, baseline + drop, text, shadow, align, tracking);
   }
   return draw_text(dl, face, size, x, baseline, text, color, align, tracking);
+}
+
+float draw_marked_shadowed(ui::DrawList& dl, const Face& face, float size, float x, float baseline,
+                           std::string_view text, ui::Color color, ui::Color shadow, float drop,
+                           const console::CodeRules& rules, ui::Align align, float tracking) {
+  const std::string shown = console::shown_text(text, rules);
+  const float w = text_width(face, size, shown, tracking);
+  float left = align == ui::Align::center ? x - w * 0.5f : align == ui::Align::right ? x - w : x;
+  // The shadow under every letter at once, then the runs over it, left to right.
+  if (shadow.a > 0 && drop > 0) {
+    const float o = drop * 0.6f;  // draw_shadowed's outline and drop
+    const ui::Color rim = ui::with_alpha(shadow, shadow.a * 0.8f);
+    for (const auto& [dx, dy] : {std::pair{-o, 0.0f}, {o, 0.0f}, {0.0f, -o}, {0.0f, o}})
+      draw_text(dl, face, size, left + dx, baseline + dy, shown, rim, ui::Align::left, tracking);
+    draw_text(dl, face, size, left, baseline + drop, shown, shadow, ui::Align::left, tracking);
+  }
+  console::MarkupScan scan(text, rules);
+  for (console::MarkedRun run; scan.next(run);)
+    left += draw_text(dl, face, size, left, baseline, run.text, ui::tint_ink(run.tint, color),
+                      ui::Align::left, tracking);
+  return w;
 }
 
 }  // namespace ge::hud
