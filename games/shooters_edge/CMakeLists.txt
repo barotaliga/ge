@@ -102,6 +102,10 @@ endif()
 # bot module (bot/<id>/, docs/sebot.md): a lab that includes "bot/q1/..." goes with Quake.
 foreach(id IN LISTS se_unbuilt)
   set_property(GLOBAL APPEND PROPERTY GE_MODULES_OFF shooters_edge/${id} bot/${id})
+  # Strict (M93g): its defs/ is left out too, so a lab or test that reads them goes with it.
+  if(SE_GAMES_STRICT)
+    set_property(GLOBAL APPEND PROPERTY GE_MODULES_OFF shooters_edge/${id}/defs)
+  endif()
 endforeach()
 # The games built, to every target (profiles/built_games.hpp): one game's build is its own client.
 list(JOIN se_module_ids "," se_built_games)

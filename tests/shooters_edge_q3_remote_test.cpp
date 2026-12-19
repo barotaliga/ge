@@ -316,7 +316,7 @@ struct Fired {
   int most_ahead = 0;  // the most rounds the drawn count was under the server's
 };
 
-Fired half_a_second_of_fire(Session& s) {
+[[maybe_unused]] Fired half_a_second_of_fire(Session& s) {
   const auto drawn = [&s] {
     const auto* view = static_cast<const shooters_edge::client::Q3DemoView*>(
         s.remote.demo.state.module_view.get());
@@ -535,6 +535,7 @@ TEST(what_the_run_ahead_did_is_heard_at_once_and_once) {
   CHECK(q3_remote(ahead.remote).predict.misses == 0);
 }
 
+#if SE_BUILT_Q1  // Quake's weapons worn
 // Another game's weapons in the slots (`sv_wear q1`: Quake's shotgun in the machinegun's, a shot
 // each half second): the server tells the wear in its system info and the window predicts the
 // worn clock, so over a slow link the drawn count runs a shot ahead at most (by the slot's own
@@ -564,3 +565,4 @@ TEST(a_worn_weapons_clock_is_predicted_as_the_server_runs_it) {
             std::to_string(f.behind) + " behind, " + std::to_string(f.most_ahead) + " ahead");
   CHECK(q.predict.misses == 0);
 }
+#endif

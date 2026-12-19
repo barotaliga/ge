@@ -28,6 +28,7 @@
 namespace cl = shooters_edge::client;
 namespace fs = std::filesystem;
 
+#if SE_BUILT_Q1  // a Quake install
 TEST(take_in_copies_a_game_from_elsewhere_and_opens_the_copy) {
   const fs::path top = fs::temp_directory_path() / "ge_take_in_test";
   ge::test::clear_dir(top);
@@ -61,7 +62,9 @@ TEST(take_in_copies_a_game_from_elsewhere_and_opens_the_copy) {
   CHECK(!cl::take_in((top / "placed").string(), root, &again, &said, &error));
   CHECK(error.find("Could not take the game in") == 0);
 }
+#endif
 
+#if SE_BUILT_Q1  // a Quake install
 TEST(take_in_names_the_mission_packs_and_waits_for_their_game) {
   const fs::path top = fs::temp_directory_path() / "ge_take_in_packs_test";
   ge::test::clear_dir(top);
@@ -92,6 +95,7 @@ TEST(take_in_names_the_mission_packs_and_waits_for_their_game) {
         std::string::npos);
   CHECK(fs::path(basedir) == top / "data/q1");
 }
+#endif
 
 TEST(take_in_falls_back_beside_the_game_and_reads_its_own_config_over_the_players) {
   const fs::path top = fs::temp_directory_path() / "ge_take_in_own_config_test";
@@ -120,6 +124,7 @@ TEST(take_in_falls_back_beside_the_game_and_reads_its_own_config_over_the_player
   CHECK(fs::exists(top / "prefs/data/settings/config.cfg"));
 }
 
+#if SE_BUILT_Q1  // a Quake install
 TEST(a_game_taken_in_on_its_own_thread_says_its_share_done) {
   const fs::path top = fs::temp_directory_path() / "ge_take_in_thread_test";
   ge::test::clear_dir(top);
@@ -156,6 +161,7 @@ TEST(a_game_taken_in_on_its_own_thread_says_its_share_done) {
   CHECK_MSG(fs::path(folder) == top / "data/q1", folder + " " + error);
   CHECK(job.from_menu() && !job.running());
 }
+#endif
 
 TEST(homedir_on_the_command_line_is_the_data_folder_and_is_read_only_after) {
   const fs::path top = fs::temp_directory_path() / "ge_take_in_home_test";

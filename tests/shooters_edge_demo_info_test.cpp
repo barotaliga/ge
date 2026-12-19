@@ -18,9 +18,9 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "shooters_edge/client/demo_info.hpp"
-#include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 

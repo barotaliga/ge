@@ -17,7 +17,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/q2/client/q2_demo.hpp"
 
 namespace se = shooters_edge::client;

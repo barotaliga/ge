@@ -541,6 +541,7 @@ TEST(the_user_info_settings_a_player_makes_are_listed_for_the_join) {
   CHECK(made.size() == 1 && made[0].first == "cg_mymod" && made[0].second == "7");
 }
 
+#if SE_BUILT_Q1  // joins Quake
 TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
   ge::console::Console con{false};
   Remote r;
@@ -569,6 +570,7 @@ TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
   remote_queue_frame(r, con);
   CHECK(!r.active);
 }
+#endif
 
 TEST(the_connections_words_say_what_the_join_holds) {
   Session s;

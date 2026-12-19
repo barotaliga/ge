@@ -23,7 +23,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/client/demo_rows.hpp"
-#include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/unpack.hpp"
 #include "vfs/zip.hpp"

@@ -12,8 +12,8 @@
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/client/demo.hpp"
-#include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/said_places.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;

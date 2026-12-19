@@ -57,8 +57,10 @@ TEST(the_adapter_of_the_game_is_its_own) {
   CHECK(&a == &cl::q3_adapter());
   CHECK(a.game == pf::find_game("q3"));
   CHECK(a.find_demo != nullptr && a.open_demo != nullptr && a.list_maps != nullptr);
+#if SE_BUILT_Q1
   // Quake's stays Quake's.
   CHECK(&cl::adapter_of("q1") != &a);
+#endif
 }
 
 TEST(a_step_is_opened_by_the_figures_kind_and_a_missing_voice_by_the_first_figures) {

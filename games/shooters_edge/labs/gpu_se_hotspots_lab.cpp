@@ -33,9 +33,9 @@
 #include "lab/png.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_hotspots.hpp"
-#include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/livemap/hot_map.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace {
 

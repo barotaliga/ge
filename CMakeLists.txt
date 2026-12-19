@@ -178,7 +178,22 @@ function(ge_without_off_modules var)
           file(STRINGS ${dir}/${stem}.hpp own REGEX "^#include \"(${off}/|${rig}_)")
           list(APPEND hits ${own})
         endif()
-        # A game module's defs/ is built whatever is left out (games/<game>/classic/CMakeLists.txt).
+        # and a rig beside it that it includes by bare name (a test's fixture header), which may
+        # be what includes the module
+        file(STRINGS ${src} rigs REGEX "^#include \"[a-z0-9_]+\\.hpp\"")
+        foreach(line IN LISTS rigs)
+          string(REGEX REPLACE "^#include \"([a-z0-9_]+\\.hpp)\".*" "\\1" name "${line}")
+          if(EXISTS ${dir}/${name})
+            file(STRINGS ${dir}/${name} own REGEX "^#include \"(${off}/|${rig}_)")
+            list(APPEND hits ${own})
+          endif()
+        endforeach()
+        # or a line that says it needs the module (`// needs-module: <game>/<module>`): a test or
+        # lab that stages a game's fixtures through shared headers
+        file(STRINGS ${src} needs REGEX "^// needs-module: ${off}$")
+        list(APPEND hits ${needs})
+        # A game module's defs/ is built whatever is left out, unless the game lists it off too
+        # (Shooter's Edge's SE_GAMES_STRICT, games/<game>/classic/CMakeLists.txt).
         list(FILTER hits EXCLUDE REGEX "^#include \"${off}/defs/")
         if(hits)
           set(drop TRUE)

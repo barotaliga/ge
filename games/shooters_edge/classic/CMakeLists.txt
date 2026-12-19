@@ -13,8 +13,8 @@
 # EACH GAME'S defs/ IS BUILT HERE (games/shooters_edge/<id>/defs/): a game's numbers and pure
 # functions (its move, weapons, bodies, items, monsters' tables), which the shared code and another
 # game's rules read for remix, and the headless network clients. Each is built only with its game
-# under SE_GAMES_STRICT (below; M93g), every one otherwise while shared code still reads them; the
-# rest of a game's folder is its module, built or left out by SE_GAMES.
+# (SE_GAMES_STRICT, below; M93g); the rest of a game's folder is its module, built or left out by
+# SE_GAMES.
 #
 # The layer and the defs include only the engine, the genre modules linked below, themselves and
 # each other: never the game's code above them (tools/check-plugins.mjs holds it).
@@ -24,10 +24,11 @@ file(GLOB_RECURSE se_classic_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DI
 set(se_classic_app_sources ${se_classic_sources})
 list(FILTER se_classic_app_sources INCLUDE REGEX "/classic/app/")
 list(FILTER se_classic_sources EXCLUDE REGEX "/classic/app/")
-# SE_GAMES_STRICT (M93g, being built: off until every shared reader asks the module rows): a game
-# left out of SE_GAMES takes its defs/ with it, and a defs header read in such a build stops the
-# compile (<id>/defs/<id>_built.hpp). Off, every game's defs/ is built.
-option(SE_GAMES_STRICT "Leave an unbuilt game's defs/ out of the build (M93g)" OFF)
+# SE_GAMES_STRICT (M93g, on by default): a game left out of SE_GAMES takes its defs/ with it, and so
+# its labs and tests, and a defs header read in such a build stops the compile
+# (<id>/defs/<id>_built.hpp). Off, every game's defs/ and Quake's rules are built whatever SE_GAMES
+# says (a build that hosts another game's remix without its module).
+option(SE_GAMES_STRICT "Leave an unbuilt game's defs/ out of the build (M93g)" ON)
 set(se_defs_ids q1 q2 q3)
 if(SE_GAMES_STRICT)
   set(se_defs_ids ${se_module_ids})

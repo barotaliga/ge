@@ -14,8 +14,8 @@
 
 #include "check.hpp"
 #include "shooterbots/hotspots.hpp"
-#include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/hot_append.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace sb = ge::shooterbots;
