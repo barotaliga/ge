@@ -35,14 +35,14 @@ TEST(a_child_joins_the_windows_server_as_one_bot_tied_to_the_window) {
   b.basedir = "/games/install";
   b.started = 2;
   const std::vector<std::string> argv =
-      cl::bot_child_args(b, {"10.0.0.5:27500", "q1"}, "expert", "red", 4242);
+      cl::bot_child_args(b, {"10.0.0.5:27500", "q1", ""}, "expert", "red", 4242);
   CHECK(argv.size() >= 3 && argv[0] == "/opt/se/sebot" && argv[1] == "connect" &&
         argv[2] == "10.0.0.5:27500");
   CHECK(has(argv, "--game=q1") && has(argv, "--count=1") && has(argv, "--skills=expert"));
   CHECK(has(argv, "--team=red") && has(argv, "--parent=4242") && has(argv, "--seed=3"));
   CHECK(has(argv, "--basedir=/games/install"));
   b.basedir.clear();
-  for (const std::string& a : cl::bot_child_args(b, {"h:1", "q2"}, "average", "bots", 1))
+  for (const std::string& a : cl::bot_child_args(b, {"h:1", "q2", ""}, "average", "bots", 1))
     CHECK_MSG(a.rfind("--basedir", 0) != 0, a);
 }
 
@@ -50,20 +50,20 @@ TEST(other_words_and_a_server_with_its_own_bots_are_not_the_windows) {
   cl::BotChildren b;
   b.program = "/nowhere/sebot";
   std::string said;
-  CHECK(!cl::bot_children_word(b, {"127.0.0.1:27500", "q1"}, "say hello", said));
-  CHECK(!cl::bot_children_word(b, {"127.0.0.1:27500", "q1"}, "addbots", said));
-  CHECK(!cl::bot_children_word(b, {"", "q3"}, "addbot sarge 4", said));
-  CHECK(!cl::bot_children_word(b, {"", "q1"}, "removebot", said));
+  CHECK(!cl::bot_children_word(b, {"127.0.0.1:27500", "q1", ""}, "say hello", said));
+  CHECK(!cl::bot_children_word(b, {"127.0.0.1:27500", "q1", ""}, "addbots", said));
+  CHECK(!cl::bot_children_word(b, {"", "q3", ""}, "addbot sarge 4", said));
+  CHECK(!cl::bot_children_word(b, {"", "q1", ""}, "removebot", said));
 }
 
 TEST(addbot_without_sebot_says_so_and_removebot_with_none_says_so) {
   cl::BotChildren b;
   b.program = (fs::temp_directory_path() / "ge_se_no_sebot" / "sebot").string();
   std::string said;
-  CHECK(cl::bot_children_word(b, {"127.0.0.1:27500", "q1"}, "addbot", said));
+  CHECK(cl::bot_children_word(b, {"127.0.0.1:27500", "q1", ""}, "addbot", said));
   CHECK_MSG(said.find("not installed") != std::string::npos, said);
   CHECK(b.pids.empty() && b.started == 0);
-  CHECK(cl::bot_children_word(b, {"127.0.0.1:27500", "q1"}, "removebot", said));
+  CHECK(cl::bot_children_word(b, {"127.0.0.1:27500", "q1", ""}, "removebot", said));
   CHECK_MSG(said == "There are no bots of yours to remove.", said);
   CHECK(!cl::bot_children_stop(b));
 }
@@ -79,7 +79,7 @@ TEST(addbot_starts_a_child_removebot_ends_the_newest_and_stop_ends_the_rest) {
   cl::BotChildren b;
   b.program = program.string();
   b.logs = root.string();
-  const cl::BotPlace place{"127.0.0.1:27500", "q2"};
+  const cl::BotPlace place{"127.0.0.1:27500", "q2", ""};
   std::string said;
   CHECK(cl::bot_children_word(b, place, "addbot expert red", said));
   CHECK_MSG(said == "A bot (expert) is joining the game.", said);

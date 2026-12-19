@@ -331,7 +331,8 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
 
 // Where a bot of the window's plays (bot_children.hpp): the server joined, else the deathmatch
 // the window hosts, on the port others join, else on a loopback port opened for the bots when
-// `open` (an `addbot`); what kept it from opening in `said`.
+// `open` (an `addbot`), else, in Quake's campaign, as a companion on its coop door; what kept it
+// from opening in `said`.
 cl::BotPlace bot_place(MainEarly& early, bool open, std::string& said) {
   cl::BotPlace p;
   const sn::Remote& r = early.remote;
@@ -340,6 +341,18 @@ cl::BotPlace bot_place(MainEarly& early, bool open, std::string& said) {
     if (r.watch || r.joined == nullptr) return p;
     p.game = r.joined->id;
     p.server = r.server_name;
+  } else if (l.server != nullptr && l.campaign_host != nullptr) {
+    // A campaign: the companion joins its coop door (Quake's alone yet: sebot plays its monsters).
+    // Without sebot, or for a helper (sebot plays escorts alone yet), the campaign seats its own.
+    const cl::ClientModule* m = cl::listen_module(l);
+    if (m == nullptr || std::string_view(m->id) != "q1" || !cl::sebot_installed(early.bot_children))
+      return p;
+    if (!open && early.bot_children.pids.empty()) return p;  // `removebot`: none of sebot's here
+    const int port = open ? cl::listen_coop_port(l, said) : l.bot_port;
+    if (port <= 0) return p;
+    p.game = m->id;
+    p.server = "127.0.0.1:" + std::to_string(port);
+    p.coop = "escort";
   } else if (l.server != nullptr && l.campaign_host == nullptr) {
     const cl::ClientModule* m = cl::listen_module(l);
     if (m == nullptr || std::string_view(m->id) == "q3" ||
@@ -419,6 +432,8 @@ void add_client_commands(MainEarly& early) {
   cl::add_lobby_commands(console, listen, [&remote, &early](const std::string& w) {
     std::string said;  // `addbot` and `removebot`: sebot beside the game, where it plays
     const bool add = w == "addbot" || w.starts_with("addbot ");
+    if (add && early.listen.campaign_host != nullptr && w.find(" helper") != std::string::npos)
+      return false;  // a campaign's helper: seated by the campaign until sebot plays one (M100i)
     const cl::BotPlace place = bot_place(early, add, said);
     if (add && place.server.empty() && !said.empty()) {
       early.console.print(said);

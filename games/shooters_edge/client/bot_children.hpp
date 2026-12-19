@@ -35,6 +35,7 @@ namespace shooters_edge::client {
 struct BotPlace {
   std::string server;
   std::string game;
+  std::string coop;  // "escort": a co-op campaign's companion (sebot's --coop)
 };
 
 struct BotChildren {
