@@ -115,14 +115,24 @@ struct Desk {
 }  // namespace
 
 TEST(this_machine_is_loopback_and_own_network_the_private_blocks) {
-  CHECK(gn::this_machine(ge::net::loopback_v4(1)));
-  CHECK(!gn::this_machine(ge::net::ipv4(10, 0, 0, 1, 1)));
-  CHECK(gn::on_own_network(ge::net::ipv4(10, 0, 0, 1, 1)));
-  CHECK(gn::on_own_network(ge::net::ipv4(192, 168, 1, 9, 1)));
-  CHECK(gn::on_own_network(ge::net::ipv4(172, 20, 0, 1, 1)));
-  CHECK(!gn::on_own_network(ge::net::ipv4(172, 32, 0, 1, 1)));
-  CHECK(!gn::on_own_network(ge::net::ipv4(8, 8, 8, 8, 1)));
-  CHECK(std::string(gn::slot_state_name(gn::SlotState::primed)) == "primed");
+  struct Where {
+    ge::net::Address address;
+    bool here, own;
+  };
+  const Where table[] = {
+      {ge::net::loopback_v4(9), true, true},
+      {ge::net::ipv4(127, 3, 2, 1, 9), true, true},
+      {ge::net::ipv4(10, 200, 7, 7, 9), false, true},
+      {ge::net::ipv4(169, 254, 3, 3, 9), false, true},
+      {ge::net::ipv4(172, 31, 255, 1, 9), false, true},
+      {ge::net::ipv4(172, 15, 0, 9, 9), false, false},
+      {ge::net::ipv4(193, 168, 0, 2, 9), false, false},
+  };
+  for (const Where& w : table) {
+    CHECK(gn::this_machine(w.address) == w.here);
+    CHECK(gn::on_own_network(w.address) == w.own);
+  }
+  CHECK(std::string(gn::slot_state_name(gn::SlotState::zombie)) == "zombie");
 }
 
 TEST(a_connect_with_its_challenge_takes_a_seat_and_tells_the_game) {

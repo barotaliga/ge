@@ -17,3 +17,6 @@ keep working, and the kit's own code never writes `typename ServerEvent<G>::Kind
 instantiation is needed for the public templates only; the helpers they reach come with them. A
 moved part's `std::span(array)` deduces a fixed extent that a template parameter `std::span<T>`
 will not take: write `std::span<typename G::Command>(moves)`.
+A GPL kit test that checks addresses the way an MPL test already does (the same private blocks,
+one CHECK line each) fails CI's `gpl-tree` on the MPL file, which local precheck may not reach:
+write the cases as a table of your own addresses, and run `node tools/similarity.mjs tree`.
