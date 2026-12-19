@@ -1,6 +1,7 @@
 // The kit's bot map (gen3/aas.hpp, aas_sample.hpp, aas_route.hpp) on its own: two areas side by
 // side, written and read back the same, a point's area by the side of the wall, the standard body's
-// box when a bot map names none, and the route across with the bit each kind of way needs.
+// box when a bot map names none, the route across with the bit each kind of way needs, and the
+// run speed a jump needs under the body's movement numbers.
 //
 // ge:summary Test: the kit's bot map alone: written and read back, a point's area, a route across
 // ge:keywords test aas bot-map aas_read aas_bytes aas_area_at aas_route tfl presence-box
@@ -11,6 +12,7 @@
 
 #include "check.hpp"
 #include "gen3/aas.hpp"
+#include "gen3/aas_move.hpp"
 #include "gen3/aas_route.hpp"
 #include "gen3/aas_sample.hpp"
 
@@ -71,4 +73,17 @@ TEST(a_route_across_takes_the_walk_and_needs_the_walk_bit) {
   CHECK(way == 1);
   CHECK(time >= 20);
   CHECK(!gn::aas_route(routes, 1, nullptr, 2, gn::tfl::kSwim, time, way));
+}
+
+TEST(a_jump_needs_the_run_speed_that_covers_the_gap_in_its_time_aloft) {
+  gn::AasPhysics body;
+  body.gravity = 800;
+  body.max_velocity = 320;
+  float speed = 0;
+  // Up at 400: half a second rising, half falling back to the same height, one second aloft.
+  CHECK(gn::aas_jump_run_speed(body, 400, {0, 0, 0}, {300, 0, 0}, speed));
+  CHECK(speed == 300);
+  CHECK(!gn::aas_jump_run_speed(body, 400, {0, 0, 0}, {400, 0, 0}, speed));
+  CHECK(speed == 320);
+  CHECK(!gn::aas_jump_run_speed(body, 400, {0, 0, 0}, {0, 0, 200}, speed));  // too high
 }

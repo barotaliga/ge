@@ -115,7 +115,7 @@ bool reached(Q3Brains& br, Q3Mind& m, const Q3BotGoal& goal) {
   const sh::Vec3f lo = goal.origin + goal.mins, hi = goal.origin + goal.maxs;
   const bool over =
       m.origin.x > lo.x && m.origin.x < hi.x && m.origin.y > lo.y && m.origin.y < hi.y;
-  return over && !q3_aas_swimming(br.lib.world, m.origin);
+  return over && !ge::gen3::aas_swimming(br.lib.world, m.origin);
 }
 
 // The long goal: the team task's when it has one (false: it stays where it is); else kept until

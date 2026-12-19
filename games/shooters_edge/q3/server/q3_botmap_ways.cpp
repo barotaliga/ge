@@ -503,7 +503,7 @@ struct Build {
   bool runs_into_harm(const Q3AasMoveAsk& ask) {
     Q3AasMove move;
     ++out.foresights;
-    q3_aas_predict(aas, nullptr, world, ph, ask, move);
+    ge::gen3::aas_predict(aas, nullptr, world, ph, ask, move);
     return burns(move);
   }
 
@@ -544,10 +544,10 @@ struct Build {
     float speed = 0;
     if (best <= 48 && std::abs(from.z - to.z) < 8) {
       speed = 400;
-    } else if (q3_aas_jump_run_speed(ph, 0, from, to, speed)) {
+    } else if (ge::gen3::aas_jump_run_speed(ph, 0, from, to, speed)) {
       speed *= 1.2f;
     } else {
-      if (!q3_aas_jump_run_speed(ph, ph.jump_speed, from, to, speed)) return;
+      if (!ge::gen3::aas_jump_run_speed(ph, ph.jump_speed, from, to, speed)) return;
       speed *= 1.05f;
       kind = Q3Travel::jump;
       if (sh::length(level(to - from)) < 10) return;
@@ -563,7 +563,7 @@ struct Build {
     if (kind != Q3Travel::walk_off_ledge) return;
     const sh::Vec3f deeper = to + flat * kLandIn;
     if (ge::gen3::aas_area_at(aas, {deeper.x, deeper.y, deeper.z + 1}) != j) return;
-    if (!q3_aas_jump_run_speed(ph, 0, from, deeper, speed)) return;
+    if (!ge::gen3::aas_jump_run_speed(ph, 0, from, deeper, speed)) return;
     lands_clear(i, j, kind, from, deeper, speed * 1.2f, flat);
   }
 
@@ -588,7 +588,7 @@ struct Build {
                  q3se::kHardLanding;
       Q3AasMove move;
       ++out.foresights;
-      q3_aas_predict(aas, nullptr, world, ph, ask, move);
+      ge::gen3::aas_predict(aas, nullptr, world, ph, ask, move);
       if (move.frames >= kForesightFrames) return Landing::misses;
       if (move.stopped_by & (q3se::kEnterSlime | q3se::kEnterLava)) return Landing::misses;
       sh::Vec3f back = move.end - heading * 64;
@@ -682,7 +682,7 @@ struct Build {
       ask.stop = q3se::kHitGround | q3se::kEnterWater | q3se::kEnterSlime | q3se::kEnterLava |
                  q3se::kHardLanding | q3se::kJumpPad | q3se::kTeleporter;
       Q3AasMove move;
-      q3_aas_predict(aas, nullptr, world, ph, ask, move);
+      ge::gen3::aas_predict(aas, nullptr, world, ph, ask, move);
       lands = move.end;
       to = ge::gen3::aas_area_at(aas, lands);
     }
@@ -728,7 +728,7 @@ struct Build {
         ask.frames = kForesightFrames;
         ask.frame_time = 0.1f;
         ask.stop = thrown_stop;
-        q3_aas_predict(aas, nullptr, world, ph, ask, move);
+        ge::gen3::aas_predict(aas, nullptr, world, ph, ask, move);
         to = move.end_area;
         if (!on_pad(to)) break;
         at = move.end;
@@ -757,7 +757,7 @@ struct Build {
         const sh::Vec3f mid = face_middle(aas, face);
         if (mid.z < start.z) continue;
         float steer = 0;
-        if (!q3_aas_jump_run_speed(ph, push.z, start, mid, steer) || steer >= 150) continue;
+        if (!ge::gen3::aas_jump_run_speed(ph, push.z, start, mid, steer) || steer >= 150) continue;
         sh::Vec3f toward = level(mid - start);
         sh::normalize(toward);
         Q3AasMoveAsk ask;
@@ -773,7 +773,7 @@ struct Build {
         ask.stop_area = area;
         Q3AasMove move;
         ++out.foresights;
-        q3_aas_predict(aas, nullptr, world, ph, ask, move);
+        ge::gen3::aas_predict(aas, nullptr, world, ph, ask, move);
         if (move.frames >= kForesightFrames) continue;
         if (move.stopped_by & (q3se::kEnterSlime | q3se::kEnterLava | q3se::kHardLanding)) continue;
         if (!(move.stopped_by & (q3se::kGroundInArea | q3se::kJumpPad | q3se::kTeleporter)))

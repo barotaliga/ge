@@ -150,7 +150,8 @@ sh::Vec3f lead(Q3Brains& br, const Q3Mind& m, const Q3BotEntity& e, const Q3BotW
     ask.frames = static_cast<int32_t>(far * 10 / w.speed);
     ask.frame_time = 0.1f;
     Q3AasMove out;
-    q3_aas_predict(*br.lib.aas, &br.lib.lib->links, br.lib.world, br.lib.lib->physics, ask, out);
+    ge::gen3::aas_predict(*br.lib.aas, &br.lib.lib->links, br.lib.world, br.lib.lib->physics, ask,
+                          out);
     return out.end;
   }
   if (skill > 0.4f) {

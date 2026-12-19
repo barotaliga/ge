@@ -173,7 +173,8 @@ std::vector<Meeting> meetings(const Q3BotMoverAsk& ask, const std::array<sh::Vec
     const float across = sh::length(level(end - start));
     if (across > ask.far || end.z - kBoardUp > start.z || end.z < start.z - kBoardDown) continue;
     float speed = 0;
-    if (across > kBoardStep && !q3_aas_jump_run_speed(ask.ph, 0, start, end, speed)) continue;
+    if (across > kBoardStep && !ge::gen3::aas_jump_run_speed(ask.ph, 0, start, end, speed))
+      continue;
     start.z += 1;
     end.z += 1;
     // Onto the floor's own face (over it) at the same height, or only downwards.
@@ -426,7 +427,7 @@ int32_t q3_botmap_blast_jumps(const Q3BotMoverAsk& ask, Q3Aas& aas, const br::Ma
       role = &r->role;
     if (role == nullptr || !worth_a_blast(*role) || e.get("origin").empty()) continue;
     sh::Vec3f at = q3_botmap_point(e.get("origin"));
-    if (!(flags & 1)) q3_aas_drop_to_floor(ask.solids, at, box * -1.0f, box);
+    if (!(flags & 1)) ge::gen3::aas_drop_to_floor(ask.solids, at, box * -1.0f, box);
     int32_t a = ge::gen3::aas_area_at(aas, at);
     if (a == 0 || !(area_flags(aas, a) & kQ3AasGrounded))
       for (const int32_t b : ge::gen3::aas_box_areas(aas, at - box, at + box, 16))
@@ -472,9 +473,10 @@ int32_t q3_botmap_blast_jumps(const Q3BotMoverAsk& ask, Q3Aas& aas, const br::Ma
         }
         centre = centre * (1.0f / static_cast<float>(std::max(1, face.edge_count)));
         if (centre.z < start.z + kBlastRise) continue;
-        if (lift < 0) lift = q3_aas_weapon_jump_speed(ask.solids, ask.ph, start, gear.blast);
+        if (lift < 0) lift = ge::gen3::aas_weapon_jump_speed(ask.solids, ask.ph, start, gear.blast);
         float run = 0;
-        if (!q3_aas_jump_run_speed(ask.ph, lift, start, centre, run) || run >= kBlastRun) continue;
+        if (!ge::gen3::aas_jump_run_speed(ask.ph, lift, start, centre, run) || run >= kBlastRun)
+          continue;
         sh::Vec3f toward = level(centre - start);
         sh::normalize(toward);
         Q3AasMoveAsk m;
@@ -490,7 +492,7 @@ int32_t q3_botmap_blast_jumps(const Q3BotMoverAsk& ask, Q3Aas& aas, const br::Ma
         m.stop_area = to;
         Q3AasMove move;
         ++foresights;
-        q3_aas_predict(aas, nullptr, ask.liquids, ask.ph, m, move);
+        ge::gen3::aas_predict(aas, nullptr, ask.liquids, ask.ph, m, move);
         if (move.frames >= kForesightFrames) continue;
         if (move.stopped_by & (q3se::kEnterSlime | q3se::kEnterLava | q3se::kHardLanding)) continue;
         if (!(move.stopped_by & (q3se::kGroundInArea | q3se::kJumpPad))) continue;

@@ -176,6 +176,7 @@ the row when the file moves.
 | `kits/brush/trace_q3.cpp` | Quake III Arena `code/qcommon/cm_trace.c`, `cm_test.c`, `cm_load.c` | CM_Trace CM_TraceThroughTree CM_TraceThroughLeaf CM_TraceThroughBrush CM_PositionTest CM_TestInLeaf CM_TestBoxInBrush CM_BoxLeafnums CM_PointContents CMod_LoadBrushes CM_BoundBrush SURFACE_CLIP_EPSILON |
 | `kits/gen3/aas.cpp` | `quake3/code/botlib/be_aas_file.c`, `be_aas_sample.c` | AAS_LoadAASFile AAS_WriteAASFile AAS_DData AAS_PointAreaNum |
 | `kits/gen3/aas_detours.cpp` | `quake3/code/botlib/be_aas_routealt.c` | AAS_AlternativeRouteGoals AAS_AltRoutingFloodCluster_r |
+| `kits/gen3/aas_move.cpp` | `quake3/code/botlib/be_aas_move.c` | AAS_PredictClientMovement AAS_ClientMovementPrediction AAS_OnGround AAS_AgainstLadder AAS_Swimming AAS_JumpReachRunStart AAS_WeaponJumpZVelocity AAS_HorizontalVelocityForJump AAS_DropToFloor |
 | `kits/gen3/aas_route.cpp` | `quake3/code/botlib/be_aas_route.c` | AAS_AreaTravelTimeToGoalArea AAS_UpdateAreaRoutingCache AAS_UpdatePortalRoutingCache AAS_TravelFlagForType AAS_AreaTravelTime AAS_EnableRoutingArea |
 | `kits/gen3/aas_sample.cpp` | `quake3/code/botlib/be_aas_sample.c` | AAS_TraceClientBBox AAS_TraceAreas AAS_LinkEntityClientBBox AAS_BBoxAreas AAS_InsideFace AAS_AreaGroundFace AAS_TraceEndFace AAS_PointPresenceType AAS_PresenceTypeBoundingBox |
 | `kits/gen3/adaptive.cpp` | `quake3/code/qcommon/huffman.c`; `porting/shooters-edge/q3-wire.md` | Huff_Compress Huff_Decompress Huff_addRef Huff_transmit Huff_Receive |

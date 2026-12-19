@@ -216,24 +216,24 @@ TEST(a_bots_move_is_foreseen_until_it_enters_the_area_asked) {
   ask.stop = sv::q3se::kEnterArea;
   ask.stop_area = 2;
   sv::Q3AasMove move;
-  CHECK(sv::q3_aas_predict(a, nullptr, world, sv::q3_aas_physics_from(sv::q3_bot_settings()), ask,
-                           move));
+  CHECK(ge::gen3::aas_predict(a, nullptr, world, sv::q3_aas_physics_from(sv::q3_bot_settings()),
+                              ask, move));
   CHECK_MSG(move.stopped_by == sv::q3se::kEnterArea && move.end_area == 2,
             std::to_string(move.stopped_by) + " " + std::to_string(move.frames));
   CHECK(move.end.x == 0.0f && move.frames > 0);
   // Asked nothing to stop on, it runs every frame.
   ask.stop = 0;
-  CHECK(sv::q3_aas_predict(a, nullptr, world, sv::q3_aas_physics_from(sv::q3_bot_settings()), ask,
-                           move));
+  CHECK(ge::gen3::aas_predict(a, nullptr, world, sv::q3_aas_physics_from(sv::q3_bot_settings()),
+                              ask, move));
   CHECK(move.stopped_by == 0 && move.frames == 10 && move.end.x > 0);
   // The run a jump needs: up at 270, 100 units on at the same height.
   float speed = 0;
-  CHECK(sv::q3_aas_jump_run_speed(sv::q3_aas_physics_from(sv::q3_bot_settings()), 270, {0, 0, 0},
-                                  {100, 0, 0}, speed));
+  CHECK(ge::gen3::aas_jump_run_speed(sv::q3_aas_physics_from(sv::q3_bot_settings()), 270, {0, 0, 0},
+                                     {100, 0, 0}, speed));
   CHECK_MSG(speed > 148.1f && speed < 148.2f, std::to_string(speed));
-  CHECK(!sv::q3_aas_jump_run_speed(sv::q3_aas_physics_from(sv::q3_bot_settings()), 270, {0, 0, 0},
-                                   {0, 0, 100}, speed));
-  CHECK(!sv::q3_aas_against_ladder(a, {-40, 0, 16}));
+  CHECK(!ge::gen3::aas_jump_run_speed(sv::q3_aas_physics_from(sv::q3_bot_settings()), 270,
+                                      {0, 0, 0}, {0, 0, 100}, speed));
+  CHECK(!ge::gen3::aas_against_ladder(a, {-40, 0, 16}));
 }
 
 TEST(a_bots_hands_jump_once_until_they_are_let_go) {

@@ -276,8 +276,8 @@ TEST(a_ladder_up_a_wall_is_climbed_to_the_ledge_and_back_down) {
   const sv::Q3Aas bare = ledge_room(160);
   CHECK(!reaches(bare, {64, 128, 30}, {192, 128, 190}));
   const sv::Q3Aas climb = ledge_room(160, true);
-  CHECK(sv::q3_aas_against_ladder(climb, {104, 128, 60}));
-  CHECK(!sv::q3_aas_against_ladder(climb, {64, 40, 60}));
+  CHECK(ge::gen3::aas_against_ladder(climb, {104, 128, 60}));
+  CHECK(!ge::gen3::aas_against_ladder(climb, {64, 40, 60}));
   CHECK(reaches(climb, {64, 128, 30}, {192, 128, 190}));
   CHECK(reaches(climb, {192, 128, 190}, {64, 128, 30}));
   // Every ladder way starts or ends in an area against the ladder.
