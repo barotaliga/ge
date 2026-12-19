@@ -135,12 +135,15 @@ constexpr Field kPlayerFields[] = {
 };
 #undef Q3_PLAYER
 
-bool lists_differ(const Q3PlayerState& a, const Q3PlayerState& b) {
-  return std::memcmp(a.stats, b.stats, sizeof(a.stats)) != 0 ||
-         std::memcmp(a.persistant, b.persistant, sizeof(a.persistant)) != 0 ||
-         std::memcmp(a.ammo, b.ammo, sizeof(a.ammo)) != 0 ||
-         std::memcmp(a.powerups, b.powerups, sizeof(a.powerups)) != 0;
-}
+constexpr ge::gen3::ListGroup kPlayerLists[] = {
+    {uint16_t(offsetof(Q3PlayerState, stats) / 4), 16},
+    {uint16_t(offsetof(Q3PlayerState, persistant) / 4), 16},
+    {uint16_t(offsetof(Q3PlayerState, ammo) / 4), 16},
+    {uint16_t(offsetof(Q3PlayerState, powerups) / 4), 32},
+};
+constexpr ge::gen3::EntityFrame kEntityFrame{
+    kEntityFields, uint16_t(offsetof(Q3EntityState, number) / 4), kQ3EntityBits};
+constexpr ge::gen3::PlayerFrame kPlayerFrame{kPlayerFields, nullptr, kPlayerLists};
 
 // A command's values after its time, in wire order: how to take each from a command, how to put
 // it back, and how many bits it travels in. Writing and reading walk the one table.
@@ -193,78 +196,25 @@ std::span<const Field> q3_player_fields() { return kPlayerFields; }
 
 void q3_write_entity(ge::gen3::BitWriter& w, const Q3EntityState& from, const Q3EntityState* to,
                      bool force) {
-  if (!to) {
-    w.write_bits(from.number, kQ3EntityBits);
-    w.write_bits(1, 1);
-    return;
-  }
-  const int count = ge::gen3::covered_fields(kEntityFields, record_words(from), record_words(*to));
-  if (count == 0 && !force) return;
-  w.write_bits(to->number, kQ3EntityBits);
-  w.write_bits(0, 1);
-  w.write_bits(count ? 1 : 0, 1);
-  if (count == 0) return;
-  w.write_byte(count);
-  ge::gen3::write_fields(w, kEntityFields, count, record_words(from), record_words(*to), true);
+  ge::gen3::write_entity_frame(w, kEntityFrame, from, to, force);
 }
 
 bool q3_read_entity(ge::gen3::BitReader& r, const Q3EntityState& from, Q3EntityState& to,
                     int number) {
-  if (r.read_bits(1)) {
-    to = {};
-    to.number = kQ3EntityNone;
-    return false;
-  }
-  if (!r.read_bits(1)) {
-    to = from;
-    to.number = number;
-    return true;
-  }
-  const int count = r.read_byte();
-  if (count < 0 || count > int(std::size(kEntityFields))) {
-    r.damaged = true;
-    to = from;
-    to.number = number;
-    return true;
-  }
-  // `to` may be `from` itself: every field is read from `from` before it is written to `to`.
-  ge::gen3::read_fields(r, kEntityFields, count, record_words(from), record_words(to), true);
-  to.number = number;
-  return true;
+  if (ge::gen3::read_entity_frame(r, kEntityFrame, from, to, number)) return true;
+  to = {};
+  to.number = kQ3EntityNone;
+  return false;
 }
 
 void q3_write_player(ge::gen3::BitWriter& w, const Q3PlayerState* from, const Q3PlayerState& to) {
   static const Q3PlayerState kZero = {};
-  const Q3PlayerState& old = from ? *from : kZero;
-  const int count = ge::gen3::covered_fields(kPlayerFields, record_words(old), record_words(to));
-  w.write_byte(count);
-  ge::gen3::write_fields(w, kPlayerFields, count, record_words(old), record_words(to), false);
-  if (!lists_differ(old, to)) {
-    w.write_bits(0, 1);
-    return;
-  }
-  w.write_bits(1, 1);
-  ge::gen3::write_list(w, old.stats, to.stats, 16);
-  ge::gen3::write_list(w, old.persistant, to.persistant, 16);
-  ge::gen3::write_list(w, old.ammo, to.ammo, 16);
-  ge::gen3::write_list(w, old.powerups, to.powerups, 32);
+  ge::gen3::write_player_frame(w, kPlayerFrame, from ? *from : kZero, to);
 }
 
 void q3_read_player(ge::gen3::BitReader& r, const Q3PlayerState* from, Q3PlayerState& to) {
   static const Q3PlayerState kZero = {};
-  const Q3PlayerState old = from ? *from : kZero;
-  to = old;
-  const int count = r.read_byte();
-  if (count < 0 || count > int(std::size(kPlayerFields))) {
-    r.damaged = true;
-    return;
-  }
-  ge::gen3::read_fields(r, kPlayerFields, count, record_words(old), record_words(to), false);
-  if (!r.read_bits(1)) return;
-  ge::gen3::read_list(r, to.stats, false);
-  ge::gen3::read_list(r, to.persistant, false);
-  ge::gen3::read_list(r, to.ammo, false);
-  ge::gen3::read_list(r, to.powerups, true);
+  ge::gen3::read_player_frame(r, kPlayerFrame, from ? *from : kZero, to);
 }
 
 void q3_write_command(ge::gen3::BitWriter& w, const Q3Command& from, const Q3Command& to) {
