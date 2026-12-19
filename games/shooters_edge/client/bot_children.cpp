@@ -115,8 +115,11 @@ bool bot_children_word(BotChildren& b, const BotPlace& place, const std::string&
   }
   std::string skill = "average", team = "bots";
   int count = 1;
+  BotPlace at = place;  // a companion's role from its words (`addbot helper`)
   for (const std::string& w : words) {
-    if (is_count(w))
+    if (!place.coop.empty() && (w == "escort" || w == "helper"))
+      at.coop = w;
+    else if (is_count(w))
       count = std::atoi(w.c_str());
     else
       (is_skill(w) ? skill : team) = w;
@@ -127,7 +130,7 @@ bool bot_children_word(BotChildren& b, const BotPlace& place, const std::string&
             .string();
     long pid = 0;
     std::string why;
-    if (!gs::spawn_detached(bot_child_args(b, place, skill, team, own_pid()), "", log, pid, why)) {
+    if (!gs::spawn_detached(bot_child_args(b, at, skill, team, own_pid()), "", log, pid, why)) {
       said = "The bot could not start: " + why;
       return true;
     }

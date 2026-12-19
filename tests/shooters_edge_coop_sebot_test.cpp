@@ -200,3 +200,66 @@ TEST(the_window_s_campaign_opens_its_coop_door_for_a_sebot_companion) {
   CHECK(!l.companion_coop && !l.server->cvars.find("coop")->on());
   cl::listen_stop(l);
 }
+
+TEST(a_sebot_helper_works_the_level_s_way_through_among_the_people) {
+  std::string error;
+  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
+  gn::Transport port, visitor_port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, kPort));
+  gn::open_sim_transport(visitor_port, net, gn::sim_address(1, kClientPort));
+  gs::ServerConfig c;
+  c.hostname = "coop sebot";
+  c.map = "halls";
+  c.seed = 7;
+  c.rules["sv_coop"] = "1";
+  c.rules["sv_coop_bots"] = "0";
+  c.rules["skill"] = "1";
+  std::unique_ptr<se::CoopGame> g = se::coop_open(c, error, &campaign_mod(), &halls_supply);
+  CHECK_MSG(g != nullptr, error);
+  if (!g) return;
+  CHECK_MSG(se::coop_serve(*g, port, error), error);
+  se::QwClientEnd visitor;
+  se::ClientConfig cc;
+  cc.name = "visitor";
+  se::client_start(visitor, visitor_port, gn::sim_address(0, kPort), cc, 0);
+  int64_t now = 0;
+  se::Beside bots;
+  const auto run = [&](int n) {
+    for (int f = 0; f < n; f++) {
+      now += static_cast<int64_t>(sv::kCampaignStep * 1e6);
+      gn::sim_advance(net, now);
+      se::client_tick(visitor, now);
+      se::coop_net_frame(*g, now);
+      se::beside_tick(bots, now);
+    }
+  };
+  for (int f = 0; f < 400 && visitor.stage != se::ClientStage::active; f++) run(1);
+  CHECK_MSG(visitor.stage == se::ClientStage::active, visitor.refused);
+  se::BesideConfig bc;
+  bc.game = &se::squad_q1();
+  bc.net = &net;
+  bc.server = gn::sim_address(0, kPort);
+  bc.sides = {{"", 4, 2}};
+  bc.first_node = 2;
+  bc.coop = "helper";
+  bc.read_file = [](const std::string&, const std::string& path) {
+    return path == "maps/halls.bsp" ? coop_halls() : std::vector<uint8_t>{};
+  };
+  CHECK_MSG(se::beside_start(bots, bc, error), error);
+  if (bots.sides.empty()) return;
+  for (int f = 0; f < 2000 && se::beside_on_map(bots) < 2; f++) run(1);
+  CHECK(se::beside_on_map(bots) == 2);
+  run(750);
+  // Each one a helper of the party: its way through planned, the visitor its people, no new
+  // start asked for on a map it can walk.
+  for (const auto& side : bots.sides)
+    for (const auto& seat : side->seats) {
+      CHECK(seat->work != nullptr);
+      if (seat->work == nullptr) continue;
+      CHECK_MSG(seat->work->way.stats.plans > 10,
+                std::to_string(seat->work->way.stats.plans) + " plans");
+      CHECK(seat->work->strand.kills == 0);
+      CHECK(seat->fighter != nullptr && seat->fighter->escort.leader < 0);
+    }
+  se::beside_stop(bots);
+}
