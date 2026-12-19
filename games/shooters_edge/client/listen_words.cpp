@@ -30,9 +30,6 @@
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/q1/server/campaign_save.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -51,16 +48,14 @@ namespace {
 // A companion let go (`removebot`); the last one leaving a game that turned cooperative for the
 // companions makes it single player again.
 void let_companion_go(Listen& l) {
-  int last = 0;
-  for (int i = 1; l.party && i < sh::kMaxClients; i++)
-    if (l.party->mates[static_cast<size_t>(i)]) last = i;
-  if (!l.party || !party_remove(*l.party, *l.campaign_host)) {
+  const int last = l.campaign_host->remove_companion();
+  if (last < 0) {
     say(l, "removebot: no companion is seated");
     return;
   }
   if (l.door != nullptr) l.door_calls->unseat(l.door, last);
-  if (l.companion_coop && party_size(*l.party) == 0) {
-    sv::campaign_set_coop(*l.campaign_host, false);
+  if (l.companion_coop && l.campaign_host->companions() == 0) {
+    l.campaign_host->set_coop(false);
     l.companion_coop = false;
     say(l, "You play alone again.");
   }

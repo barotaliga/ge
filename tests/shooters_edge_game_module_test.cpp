@@ -144,11 +144,13 @@ TEST(every_network_row_says_what_a_program_asks_its_servers) {
         q1->asks.read_rcon != nullptr && q1->asks.install_masters != nullptr);
 }
 
-TEST(the_home_games_listen_server_runs_quakes_matches_and_keeps_its_text_saves) {
+TEST(the_home_games_listen_server_runs_quakes_matches_and_campaigns_with_text_saves) {
   shooters_edge::client::ListenOptions o;
   shooters_edge::net::home_listen(o);
   CHECK(o.game == &shooters_edge::net::qw_game());
-  CHECK(o.door != nullptr && o.save_text != nullptr && o.load_text != nullptr);
+  CHECK(o.door != nullptr);
+  const shooters_edge::client::CampaignRow* c = shooters_edge::client::home_campaign();
+  CHECK(c != nullptr && c->text_saves);
 }
 
 TEST(a_modules_tv_with_neither_server_nor_recording_says_what_to_give) {

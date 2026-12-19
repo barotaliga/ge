@@ -52,8 +52,6 @@ void played_listen(const Remote& r, client::ListenOptions& out) {
   if (played != nullptr && played->listen.options != nullptr) played->listen.options(own);
   out.game = own.game;
   out.door = own.door;
-  out.save_text = own.save_text;
-  out.load_text = own.load_text;
 }
 
 client::ListenOptions game_listen_options(std::string_view id) {

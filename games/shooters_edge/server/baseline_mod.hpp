@@ -14,13 +14,19 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "progs/file.hpp"
+#include "shooter/brush_hull.hpp"
 
 namespace shooters_edge::server {
 
 // The test arena's entities for the baseline mod (the arena's door and plat as its models).
 extern const char* const kBaselineArenaEntities;
+
+// The test arena as the map's models: the world, its doorway open; with `movers`, the door and
+// the plat after it as "*1" and "*2".
+std::vector<ge::shooter::BrushModel> arena_models(bool movers = false);
 
 // The baseline mod built as a progs (its functions C++, bound by any VM made over it). False with
 // `error` only when the program's declaration is wrong, which is the game built wrong.

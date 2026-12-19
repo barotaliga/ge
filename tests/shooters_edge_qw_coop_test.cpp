@@ -20,8 +20,10 @@
 #include "progs/qc_compile.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooters_edge/q1/client/q1_campaign.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/q1/server/test_mod.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
@@ -140,7 +142,8 @@ TEST(a_client_joins_the_windows_coop_game_and_enters_the_campaign) {
   // Slot 0 the host, 1 his companion, 2 the visitor: all three in the campaign's world.
   CHECK(g.l.server->clients[0].active && g.l.server->clients[1].active &&
         g.l.server->clients[2].active);
-  CHECK(g.l.campaign_host->players[2].active && g.l.campaign_host->players[2].name == "visitor");
+  CHECK(cl::q1_campaign(g.l)->players[2].active &&
+        cl::q1_campaign(g.l)->players[2].name == "visitor");
   CHECK(se::info_get(g.visitor.userinfos[0], "name") == "host");
   CHECK(se::info_get(g.visitor.userinfos[0], "*bot").empty());
   CHECK(!se::info_get(g.visitor.userinfos[1], "*bot").empty());  // the companion: a bot
@@ -155,12 +158,12 @@ TEST(a_joined_client_is_carried_onto_the_next_map_with_everyone) {
     frames++;
   }
   CHECK_MSG(g.l.map_changed && g.l.failed.empty(), g.l.failed);
-  CHECK(g.l.campaign_host->history.back() == "change second");
+  CHECK(cl::q1_campaign(g.l)->history.back() == "change second");
   CHECK(g.l.server->clients[2].active);  // the campaign carried him, before he signed on again
   g.run(120);
   CHECK_MSG(g.visitor.stage == se::ClientStage::active, g.visitor.refused);
   CHECK(g.visitor.models.size() > 1 && g.visitor.models[1] == "maps/second.bsp");
-  CHECK(g.l.campaign_host->players[2].active && g.l.server->clients[2].active);
+  CHECK(cl::q1_campaign(g.l)->players[2].active && g.l.server->clients[2].active);
   CHECK(g.l.door_calls->joined(g.l.door) == 1);
 }
 
@@ -182,7 +185,7 @@ TEST(our_client_joins_the_coop_game_through_the_node_and_is_carried_on) {
   CHECK_MSG(g.visitor.stage == se::ClientStage::active, g.visitor.refused);
   CHECK(g.visitor.models.size() > 1 && g.visitor.models[1] == "maps/second.bsp");
   CHECK(g.visitor.tunnel != nullptr && gn::tunnel_joined(*g.visitor.tunnel));
-  CHECK(g.l.campaign_host->players[2].active && g.l.server->clients[2].active);
+  CHECK(cl::q1_campaign(g.l)->players[2].active && g.l.server->clients[2].active);
 }
 
 // A remixed campaign in coop tells everyone who joins its remix in the server info, as a match
@@ -205,7 +208,7 @@ TEST(a_coop_game_takes_eight_players_and_refuses_the_ninth) {
   g.run(30);
   CHECK(g.visitor.stage != se::ClientStage::active);
   CHECK_MSG(g.visitor.refused.find("full") != std::string::npos, g.visitor.refused);
-  CHECK(!g.l.campaign_host->players[8].active);
+  CHECK(!cl::q1_campaign(g.l)->players[8].active);
 }
 
 TEST(a_campaign_without_coop_lets_nobody_join) {
@@ -233,7 +236,7 @@ TEST(a_client_joins_our_campaign_in_coop_on_a_free_coop_start) {
   };
   CHECK(apart(1, 3, 40) && apart(2, 3, 40));
   CHECK(apart(1, 2, 30));
-  CHECK(sv::qc_of(g.l.campaign_host->server)->q.faults == 0);
+  CHECK(sv::qc_of(cl::q1_campaign(g.l)->server)->q.faults == 0);
 }
 
 TEST(a_client_logs_in_on_the_windows_coop_game) {

@@ -2,7 +2,7 @@
 // report.
 //
 // ge:summary A mod's match with bots: the progs from a path, the bots' commands, the report
-// ge:keywords run_mod_match load_mod arena_models bot-command bots digest missile-paths
+// ge:keywords run_mod_match load_mod bot-command bots digest missile-paths
 // ge:skill progs shooter
 // ge:test tests/shooters_edge_mod_match_test.cpp
 #include "shooters_edge/q1/server/mod_match.hpp"
@@ -19,7 +19,6 @@
 #include "shooters_edge/q1/server/commands.hpp"
 #include "shooters_edge/q1/server/rules_package.hpp"
 #include "shooters_edge/q1/server/test_mod.hpp"
-#include "shooters_edge/sim/arena.hpp"
 
 namespace shooters_edge::server {
 
@@ -191,16 +190,6 @@ std::string progs_from_console(const std::vector<std::string>& lines) {
 }
 
 }  // namespace
-
-std::vector<sh::BrushModel> arena_models(bool movers) {
-  static const sim::Arena arena = [] {
-    sim::Arena a;
-    sim::build_arena(a);
-    return a;
-  }();
-  if (movers) return arena.models();
-  return {arena.models()[0]};
-}
 
 bool load_mod(const std::string& path, ge::progs::Progs& out, std::string& source,
               std::string& error) {

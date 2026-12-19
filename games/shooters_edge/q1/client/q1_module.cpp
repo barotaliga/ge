@@ -11,6 +11,7 @@
 // ge:test tests/shooters_edge_game_module_test.cpp
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/q1/client/nquake.hpp"
+#include "shooters_edge/q1/client/q1_campaign.hpp"
 #include "shooters_edge/q1/client/q1_caption_glyphs.hpp"
 #include "shooters_edge/q1/client/q1_cvars.hpp"
 #include "shooters_edge/q1/client/q1_demo.hpp"
@@ -38,6 +39,7 @@ const ClientModule q1_client_module{
     .convert_words =
         "a .dem converts to a .mvd, a .qwd or a protocol 15 .dem, a .mvd to a .qwd or a "
         ".dem of one player's view, and a .qwd to a .mvd or a .dem",
-    .preset = &kNquakePreset};
+    .preset = &kNquakePreset,
+    .campaign = &kQ1CampaignRow};
 
 }  // namespace shooters_edge::client

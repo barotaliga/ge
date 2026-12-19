@@ -2,7 +2,7 @@
 // (q1/server/campaign.hpp) in place of a match, with nobody's window behind it, and serves it over
 // the QuakeWorld protocol through the coop door (qw_coop.hpp) as the window's coop game is
 // served. Clients who connect enter the campaign on a free coop start and are carried from map
-// to map; `sv_coop_bots` companions (client/coop_party.hpp: 0 to 7) play beside them from the
+// to map; `sv_coop_bots` companions (q1/client/q1_coop_party.hpp: 0 to 7) play beside them from the
 // start, as the endpoint's local seats every client sees as players; a coop game takes eight
 // players, the companions counted. When nobody has joined yet the companions play on alone (they
 // never take an exit), so the first player arrives in a running game.
@@ -33,9 +33,9 @@
 
 #include "net/transport.hpp"
 #include "server/server.hpp"
-#include "shooters_edge/client/coop_party.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/q1/client/q1_coop_party.hpp"
 
 namespace shooters_edge::net {
 
