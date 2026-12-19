@@ -64,15 +64,15 @@ std::string doing(Q3Brains& br, const Q3Mind& m) {
                               [&m](const Words& x) { return x.task == m.task.task; });
   if (w == kWords.end()) {
     Q3BotGoal top;
-    const bool known = q3_bot_top_goal(m.goals, top);
-    return "roaming " + (known ? q3_bot_goal_name(br.lib.items, top.number) : std::string());
+    const bool known = ge::gen3::bot_top_goal(m.goals, top);
+    return "roaming " + (known ? ge::gen3::bot_goal_name(br.lib.items, top.number) : std::string());
   }
   std::string line = w->said;
   switch (w->after) {
     case After::mate:
       return line + " " + q3_brain_spoken_name(br, m.task.mate);
     case After::goal:
-      return line + " " + q3_bot_goal_name(br.lib.items, m.task.goal.number);
+      return line + " " + ge::gen3::bot_goal_name(br.lib.items, m.task.goal.number);
     case After::prey:
       return line + " " + q3_brain_shown_name(br, m.task.goal.entity);
     case After::nothing:

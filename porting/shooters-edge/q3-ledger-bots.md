@@ -71,7 +71,7 @@ done 9, missing 0, not-taken 1
 | `libvar.weapons` | `weapindex_rocketlauncher 5`, `weapindex_bfg10k 9`, `weapindex_grapple 10`, `entitytypemissile 3`, `offhandgrapple 0`, `cmd_grappleon grappleon`, `cmd_grappleoff grappleoff` | Which weapon blast-jumps and grapples, which entities are missiles | done | kits/gen3/bot_settings.cpp |
 | `libvar.files` | `itemconfig items.c`, `weaponconfig weapons.c`, `synfile syn.c`, `rndfile rnd.c`, `matchfile match.c`, `rchatfile rchat.c` | The bot folder's data files | done | games/shooters_edge/q3/server/q3_mod_bots_world.cpp, kits/gen3/bot_settings.cpp |
 | `libvar.sizes` | `maxclients 128`, `maxentities 1024`, `max_aaslinks 6144`, `max_levelitems 256`, `max_iteminfo 256`, `max_weaponinfo 32`, `max_projectileinfo 32`, `max_messages 1024`, `max_routingcache 4096` | Table sizes | done | kits/gen3/bot_settings.cpp (the routing cache is not bounded the same way; nothing a player sees) |
-| `libvar.droppedweight` | `droppedweight 1000` | Extra weight of an item someone dropped | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
+| `libvar.droppedweight` | `droppedweight 1000` | Extra weight of an item someone dropped | done | kits/gen3/bot_goals.cpp |
 | `libvar.nochat` | `nochat 0` | The library skips the reply files | done | games/shooters_edge/q3/server/q3_mod_bots_world.cpp |
 | `libvar.g_gametype` | `g_gametype 0` | Which level items count (not in free-for-all, team, single) | done | games/shooters_edge/q3/server/q3_brain.cpp hands it over |
 | `libvar.debug` | `log`, `memorydump`, `showcacheupdates`, `showmemoryusage`, `bot_flood`, `grapplereach`, `forceclustering`, `forcereachability`, `forcewrite`, `aasoptimize`, `saveroutingcache`, `bot_highlightarea`, `bot_visualizejumppads`, `bot_developer` | The library's debug and rebuild switches | not-taken | porting/shooters-edge/q3-ledger-server.md (the matching server cvars) |
@@ -354,7 +354,7 @@ done 36, missing 3, not-taken 0
 | `ai.think_clock` | thinking | Each bot thinks every `bot_thinktime` ms, the bots' thoughts spread over that time; the library runs a frame at the same rate | done | games/shooters_edge/q3/server/q3_brain.cpp (the clock) |
 | `ai.setup_wait` | settling in | A new bot waits a few thoughts, then sets its team, chat gender and name | done | games/shooters_edge/q3/server/q3_brain.cpp (`setup_count`, `join_team`) |
 | `ai.view_overreact` | the view turn | Each axis eases toward its ideal by the view factor and overshoots (the bot's over-reaction), capped by its fastest turn | done | games/shooters_edge/q3/server/q3_brain.cpp (the hands) |
-| `ai.command` | the hands | View, move along the view's axes, walk, crouch, jump, attack, use, gesture, the talk balloon; a respawn press let go every other frame | done | games/shooters_edge/q3/server/q3_brain.cpp, q3_bot_hands.cpp |
+| `ai.command` | the hands | View, move along the view's axes, walk, crouch, jump, attack, use, gesture, the talk balloon; a respawn press let go every other frame | done | games/shooters_edge/q3/server/q3_brain.cpp, kits/gen3/bot_hands.cpp |
 | `ai.heard_console` | what it reads | Prints and chat lines heard are queued for the reply book and the order matcher, colour codes stripped | done | games/shooters_edge/q3/server/q3_brain_chat.cpp |
 | `ai.inventory` | what it holds | Weapons, ammo, armour, health, powerups, holdables, flags, plus the enemy's distance and height for the weights | done | games/shooters_edge/q3/server/q3_brain.cpp `read_holdings`, `q3_brain_measure_enemy` |
 | `ai.events_obituary` | deaths seen | Its own death (by whom and how, suicide or not), its kills, its enemy's suicide | done | games/shooters_edge/q3/server/q3_brain.cpp `read_events` |
@@ -364,7 +364,7 @@ done 36, missing 3, not-taken 0
 | `ai.avoid_grenades` | grenades | Ways passing within 160 units of a grenade are avoided | done | games/shooters_edge/q3/server/q3_brain.cpp (`dodged` arms) |
 | `ai.air` | air | After six seconds without air it goes up to the surface, or to a near item out of the water | done | games/shooters_edge/q3/server/q3_brain_place.cpp |
 | `ai.lava_slime` | in lava or slime | Already in lava or slime it may route through them; otherwise never | done | games/shooters_edge/q3/server/q3_brain_moods.cpp (allowed ways) |
-| `ai.long_goal` | the item it wants | The best item by weights over travel time, kept until reached or 20 s pass; then avoided for its respawn time | done | games/shooters_edge/q3/server/q3_brain_moods.cpp, q3_bot_goals.cpp |
+| `ai.long_goal` | the item it wants | The best item by weights over travel time, kept until reached or 20 s pass; then avoided for its respawn time | done | games/shooters_edge/q3/server/q3_brain_moods.cpp, kits/gen3/bot_goals.cpp |
 | `ai.near_goal` | items on the way | A near item worth the detour, within a time limit, when the way back is no longer | done | games/shooters_edge/q3/server/q3_brain_moods.cpp |
 | `ai.roam` | roaming | With no goal, wanders to an open spot a few hundred units off | done | games/shooters_edge/q3/server/q3_brain_fight.cpp `q3_brain_roam` |
 | `ai.camp` | camping by trait | See `task.camp`: camper, aggression of 50 or more, a camping weapon with rounds, a camp spot near | done | games/shooters_edge/q3/server/q3_brain_tasks.cpp |
@@ -377,7 +377,7 @@ done 36, missing 3, not-taken 0
 | `ai.feeling_bad` | badly off | Gauntlet, machinegun or low health | done | games/shooters_edge/q3/server/q3_brain_fight.cpp |
 | `ai.retreat` | running off | Carrying a flag, on its way to the enemy flag, or keenness below 50; never from a flag carrier | done | games/shooters_edge/q3/server/q3_brain_fight.cpp `q3_brain_wants_retreat` |
 | `ai.chase` | chasing | A flag carrier always, never while carrying; else keenness 50 or more | done | games/shooters_edge/q3/server/q3_brain_fight.cpp `q3_brain_wants_chase` |
-| `ai.choose_weapon` | weapon choice | The weapon its weights like best for the fight, switched to | done | games/shooters_edge/q3/server/q3_brain.cpp, q3_bot_weapons.cpp |
+| `ai.choose_weapon` | weapon choice | The weapon its weights like best for the fight, switched to | done | games/shooters_edge/q3/server/q3_brain.cpp, kits/gen3/bot_weapons.cpp |
 | `ai.aim` | aiming | Chest (higher over cover), led by aim skill for slow shots, splash at the feet, jittered by accuracy and the weapon's spread; lobbed weapons aimed round corners | done | games/shooters_edge/q3/server/q3_brain_fight.cpp |
 | `ai.trigger` | firing | Waits its reaction time after sighting or a teleport; bursts and pauses by fire throttle; never with a team mate in the line; not with its own splash too near | done | games/shooters_edge/q3/server/q3_brain_fight.cpp `q3_brain_trigger` |
 | `ai.attack_move` | fighting move | Keeps a range per weapon, strafes and switches sides by attack skill, jumps and crouches by trait; runs in with the gauntlet | done | games/shooters_edge/q3/server/q3_brain_fight.cpp `q3_brain_attack_move` |
@@ -395,27 +395,27 @@ done 20, missing 1, not-taken 1
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| `travel.walk` | walk | Runs to the way's end, slowing near a gap, crouching into a crouch-only area, jumping a gap ahead | done | games/shooters_edge/q3/server/q3_bot_move_ways.cpp |
-| `travel.crouch` | crouch | Crouch-walks through | done | games/shooters_edge/q3/server/q3_bot_move_ways.cpp |
-| `travel.barrierjump` | barrier jump | Jumps onto a ledge, steering on in the air | done | games/shooters_edge/q3/server/q3_bot_move_ways.cpp |
-| `travel.jump` | jump | Runs up from 80 units back and jumps a gap, steering to the landing | done | games/shooters_edge/q3/server/q3_bot_move_ways.cpp |
-| `travel.ladder` | ladder | Climbs facing the rungs | done | games/shooters_edge/q3/server/q3_bot_move_ways.cpp |
-| `travel.walkoffledge` | walk off a ledge | Walks off and steers down to the landing | done | games/shooters_edge/q3/server/q3_bot_move_ways.cpp |
-| `travel.swim` | swim | Swims in any direction | done | games/shooters_edge/q3/server/q3_bot_move_ways.cpp |
-| `travel.waterjump` | water jump | Climbs out of water onto a ledge | done | games/shooters_edge/q3/server/q3_bot_move_ways.cpp |
-| `travel.teleport` | teleport | Walks into the teleporter | done | games/shooters_edge/q3/server/q3_bot_move_ways.cpp |
-| `travel.elevator` | elevator | Waits for the plat, rides to its middle, steps off at the top | done | games/shooters_edge/q3/server/q3_bot_move_ways.cpp, q3_bot_move_world.cpp |
-| `travel.funcbob` | bobbing platform | Waits beneath the platform's end, rides it, steps off | done | games/shooters_edge/q3/server/q3_bot_move_ways.cpp |
-| `travel.rocketjump` | rocket jump | Looks straight down, jumps and fires the launcher | done | games/shooters_edge/q3/server/q3_bot_move.cpp, q3_bot_move_internal.hpp |
-| `travel.bfgjump` | BFG jump | The same with the BFG | done | games/shooters_edge/q3/server/q3_bot_move.cpp |
-| `travel.jumppad` | jump pad | Walks onto the pad and steers in the air to the landing | done | games/shooters_edge/q3/server/q3_bot_move_ways.cpp |
-| `travel.grapplehook` | grappling hook | Aims the hook, holds it until pulled to the point, lets go | done | walked to the way's start looking at its end, the hook taken in hand and thrown once aimed within two degrees and its line is clear; fire held while it flies or pulls (the game's pull flag); let go when pulled close and no nearer, or after 0.4 s with no hook or no progress; leaving the way lets go (`Mover::grapple` in `games/shooters_edge/q3/server/q3_bot_move.cpp`) |
+| `travel.walk` | walk | Runs to the way's end, slowing near a gap, crouching into a crouch-only area, jumping a gap ahead | done | kits/gen3/bot_move_ways.cpp |
+| `travel.crouch` | crouch | Crouch-walks through | done | kits/gen3/bot_move_ways.cpp |
+| `travel.barrierjump` | barrier jump | Jumps onto a ledge, steering on in the air | done | kits/gen3/bot_move_ways.cpp |
+| `travel.jump` | jump | Runs up from 80 units back and jumps a gap, steering to the landing | done | kits/gen3/bot_move_ways.cpp |
+| `travel.ladder` | ladder | Climbs facing the rungs | done | kits/gen3/bot_move_ways.cpp |
+| `travel.walkoffledge` | walk off a ledge | Walks off and steers down to the landing | done | kits/gen3/bot_move_ways.cpp |
+| `travel.swim` | swim | Swims in any direction | done | kits/gen3/bot_move_ways.cpp |
+| `travel.waterjump` | water jump | Climbs out of water onto a ledge | done | kits/gen3/bot_move_ways.cpp |
+| `travel.teleport` | teleport | Walks into the teleporter | done | kits/gen3/bot_move_ways.cpp |
+| `travel.elevator` | elevator | Waits for the plat, rides to its middle, steps off at the top | done | kits/gen3/bot_move_ways.cpp, bot_move_world.cpp |
+| `travel.funcbob` | bobbing platform | Waits beneath the platform's end, rides it, steps off | done | kits/gen3/bot_move_ways.cpp |
+| `travel.rocketjump` | rocket jump | Looks straight down, jumps and fires the launcher | done | kits/gen3/bot_move.cpp, q3_bot_move_internal.hpp |
+| `travel.bfgjump` | BFG jump | The same with the BFG | done | kits/gen3/bot_move.cpp |
+| `travel.jumppad` | jump pad | Walks onto the pad and steers in the air to the landing | done | kits/gen3/bot_move_ways.cpp |
+| `travel.grapplehook` | grappling hook | Aims the hook, holds it until pulled to the point, lets go | done | walked to the way's start looking at its end, the hook taken in hand and thrown once aimed within two degrees and its line is clear; fire held while it flies or pulls (the game's pull flag); let go when pulled close and no nearer, or after 0.4 s with no hook or no progress; leaving the way lets go (`Mover::grapple` in `kits/gen3/bot_move.cpp`) |
 | `travel.unimplemented` | double, ramp and strafe jumps; invalid | Listed kinds the original never moves along (it prints that the kind is not implemented) | done | ours does nothing on them either (q3_bot_move_internal.hpp) |
-| `travel.avoid_reach` | a way given up | A way failed more than four times in six seconds is left out; the way just come from is never taken back while the goal is the same | done | games/shooters_edge/q3/server/q3_bot_move.cpp |
-| `travel.avoid_spots` | avoid spots | Ways through a spot to avoid (a grenade, a mine) are left out | done | games/shooters_edge/q3/server/q3_bot_move_world.cpp |
-| `travel.blocked` | blocked check | An entity three units ahead, or stood on off the routes, is reported as blocking | done | games/shooters_edge/q3/server/q3_bot_move_world.cpp |
-| `travel.on_mover` | standing on a mover | A plat or bobbing platform underfoot takes its own way | done | games/shooters_edge/q3/server/q3_bot_move.cpp |
-| `travel.view_target` | look ahead | Where to look along the route a set distance ahead | done | games/shooters_edge/q3/server/q3_bot_move.cpp |
+| `travel.avoid_reach` | a way given up | A way failed more than four times in six seconds is left out; the way just come from is never taken back while the goal is the same | done | kits/gen3/bot_move.cpp |
+| `travel.avoid_spots` | avoid spots | Ways through a spot to avoid (a grenade, a mine) are left out | done | kits/gen3/bot_move_world.cpp |
+| `travel.blocked` | blocked check | An entity three units ahead, or stood on off the routes, is reported as blocking | done | kits/gen3/bot_move_world.cpp |
+| `travel.on_mover` | standing on a mover | A plat or bobbing platform underfoot takes its own way | done | kits/gen3/bot_move.cpp |
+| `travel.view_target` | look ahead | Where to look along the route a set distance ahead | done | kits/gen3/bot_move.cpp |
 | `travel.botmap_built` | a map with no bot map | The original cannot route at all; ours builds a bot map (areas, ways of every kind above but the grapple, clusters) from the map file | not-taken | docs/goals/M83c.md decides it (`q3_botmap*.cpp`) |
 
 ## The bot library (botlib: goals, weapons, characters, weights, chat, actions)
@@ -426,15 +426,15 @@ done 20, missing 0, not-taken 1
 | --- | --- | --- | --- | --- |
 | `lib.aas` | the bot map | The `.aas` file read and checked: areas, faces, ways, clusters, portals; a point's area; areas a line crosses; entities linked into areas; a move foreseen | done | kits/gen3/aas.cpp, kits/gen3/aas_move.cpp, kits/gen3/aas_sample.cpp (docs/goals/M83a.md) |
 | `lib.routing` | routes | Travel times by clusters and portals, by the kinds of way allowed | done | kits/gen3/aas_route.cpp |
-| `lib.item_kinds` | items.c | Item kinds as data: name, model, inventory slot, respawn time, box | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
-| `lib.level_items` | level items | The map's items dropped to the floor (suspended ones reached by their jump pad), kept out by `notfree`, `notteam`, `notsingle`, `notbot`; `item_botroam` roaming goals | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
-| `lib.dropped_items` | dropped items | An item lying where no level item is: a dropped one, weighted more, kept 30 s | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
-| `lib.items_seen_gone` | items taken | An item whose spot is in sight but not handed over for half a second is taken: avoided | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
-| `lib.places` | `target_location`, `info_camp` | Named places for orders and chat; camp spots with range, weight, wait, random | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
-| `lib.goal_stack` | the goal stack and avoided goals | Up to 7 goals stacked, up to 256 avoided until a time | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
-| `lib.choose_ltg` | long goal | Every open item weighed by the weights for what it holds, over its travel time; avoided ones passed over; the pick avoided for its respawn time | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
-| `lib.choose_nbg` | near goal | The same within a time limit, keeping the way to the long goal | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
-| `lib.weapons` | weapons.c | Weapon and projectile records as data; the fight weapon by weights | done | games/shooters_edge/q3/server/q3_bot_weapons.cpp |
+| `lib.item_kinds` | items.c | Item kinds as data: name, model, inventory slot, respawn time, box | done | kits/gen3/bot_goals.cpp |
+| `lib.level_items` | level items | The map's items dropped to the floor (suspended ones reached by their jump pad), kept out by `notfree`, `notteam`, `notsingle`, `notbot`; `item_botroam` roaming goals | done | kits/gen3/bot_goals.cpp |
+| `lib.dropped_items` | dropped items | An item lying where no level item is: a dropped one, weighted more, kept 30 s | done | kits/gen3/bot_goals.cpp |
+| `lib.items_seen_gone` | items taken | An item whose spot is in sight but not handed over for half a second is taken: avoided | done | kits/gen3/bot_goals.cpp |
+| `lib.places` | `target_location`, `info_camp` | Named places for orders and chat; camp spots with range, weight, wait, random | done | kits/gen3/bot_goals.cpp |
+| `lib.goal_stack` | the goal stack and avoided goals | Up to 7 goals stacked, up to 256 avoided until a time | done | kits/gen3/bot_goals.cpp |
+| `lib.choose_ltg` | long goal | Every open item weighed by the weights for what it holds, over its travel time; avoided ones passed over; the pick avoided for its respawn time | done | kits/gen3/bot_goals.cpp |
+| `lib.choose_nbg` | near goal | The same within a time limit, keeping the way to the long goal | done | kits/gen3/bot_goals.cpp |
+| `lib.weapons` | weapons.c | Weapon and projectile records as data; the fight weapon by weights | done | kits/gen3/bot_weapons.cpp |
 | `lib.characters` | character files | Skill blocks read with fallbacks (the default character), blended between skills, defaults filled | done | kits/gen3/bot_character.cpp |
 | `lib.fuzzy_weights` | weight files | Switches on inventory slots, cases, balanced values; weighed decided and undecided | done | kits/gen3/bot_weights.cpp |
 | `lib.genetics` | evolving and breeding weights | Mutating, breeding and writing weights across matches | not-taken | docs/goals/M83a.md (breeding characters, saving weights) |
@@ -443,7 +443,7 @@ done 20, missing 0, not-taken 1
 | `lib.chat_reply` | answering | Replies by keys (`&`, `!`, words, names, gender, templates) and priority | done | kits/gen3/bot_chat.cpp |
 | `lib.chat_match` | matching heard lines | Templates by context over a heard line, variables read out | done | kits/gen3/bot_chat.cpp |
 | `lib.console` | the bots' console | Heard lines with a handle, time and type, at most 1024 for all bots | done | kits/gen3/bot_chat.cpp |
-| `lib.actions` | elementary actions | Say, say team, tell, use, gesture, command, weapon select, attack, talk, respawn, jump (delayed), crouch, walk, affirmative/negative, moves, view | done | games/shooters_edge/q3/server/q3_bot_hands.cpp, q3_brain.cpp |
+| `lib.actions` | elementary actions | Say, say team, tell, use, gesture, command, weapon select, attack, talk, respawn, jump (delayed), crouch, walk, affirmative/negative, moves, view | done | kits/gen3/bot_hands.cpp, q3_brain.cpp |
 | `lib.hosted_mod` | a mod's own bot brain | A hosted mod's compiled brain calls the library and plays its own bots | done | games/shooters_edge/q3/server/q3_mod_bots*.cpp (docs/goals/M83a.md) |
 
 ## Team Arena

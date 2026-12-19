@@ -424,7 +424,7 @@ void library_frame(Q3Brains& br, const Q3Server& s) {
   }
   const float now = q3_brain_now(br);
   if (br.items_at < now) {
-    q3_bot_update_items(br.lib.items, *br.lib.lib);
+    ge::gen3::bot_update_items(br.lib.items, *br.lib.lib);
     br.items_at = now + kItemsEvery;
   }
 }
@@ -484,9 +484,9 @@ void heard_everywhere(Q3Brains& br, Q3Mind& m, std::string_view sound, float now
     if (sound.empty() || sound != back.sound) continue;
     for (const std::string& name : back.items) {
       Q3BotGoal goal;
-      for (int32_t n = q3_bot_level_item_goal(br.lib.items, -1, name, goal); n >= 0;
-           n = q3_bot_level_item_goal(br.lib.items, n, name, goal))
-        q3_bot_forget_avoid_goal(m.goals, goal.number, now);
+      for (int32_t n = ge::gen3::bot_level_item_goal(br.lib.items, -1, name, goal); n >= 0;
+           n = ge::gen3::bot_level_item_goal(br.lib.items, n, name, goal))
+        ge::gen3::bot_forget_avoid_goal(m.goals, goal.number, now);
     }
     if (back.long_goal_again) m.long_until = 0;
   }
@@ -496,7 +496,7 @@ void heard_everywhere(Q3Brains& br, Q3Mind& m, std::string_view sound, float now
 // round, mines and bodies in its way; its own player's event too.
 void read_events(Q3Brains& br, Q3Mind& m) {
   const Q3Game& g = *br.game;
-  q3_bot_add_avoid_spot(m.move, {}, 0, kQ3AvoidClear);
+  ge::gen3::bot_add_avoid_spot(m.move, {}, 0, kQ3AvoidClear);
   m.mines.clear();
   m.blast_body = -1;
   for (int32_t n = 0; n < gc::kQ3MaxEntities; ++n) {
@@ -505,8 +505,8 @@ void read_events(Q3Brains& br, Q3Mind& m) {
     if (e.s.type == gc::kQ3KindMissile) {
       const Q3BrainArm* arm = q3_brain_arm(br, e.s.weapon);
       if (arm != nullptr && arm->dodged)
-        q3_bot_add_avoid_spot(m.move, {e.s.pos.base[0], e.s.pos.base[1], e.s.pos.base[2]}, 160,
-                              kQ3AvoidAlways);
+        ge::gen3::bot_add_avoid_spot(m.move, {e.s.pos.base[0], e.s.pos.base[1], e.s.pos.base[2]},
+                                     160, kQ3AvoidAlways);
     }
     q3_brain_see_hazard(br, m, e);
     if (m.events_seen[static_cast<size_t>(n)] == e.event_time) continue;
@@ -537,7 +537,7 @@ void join_team(Q3Brains& br, const Q3Mind& m) {
 
 void thought(Q3Brains& br, Q3Mind& m, float seconds) {
   Q3BotHands& hands = br.lib.lib->hands[static_cast<size_t>(m.client)];
-  q3_bot_hands_reset(hands);
+  ge::gen3::bot_hands_reset(hands);
   m.ps = br.game->clients[m.client].ps;
   m.think = seconds;
   m.clock = q3_brain_now(br);
@@ -749,7 +749,7 @@ void q3_brain_read_event(Q3Brains& br, Q3Mind& m, int32_t event, const gc::Q3Ent
     case gc::kQ3EvGeneralSound:  // a sound on its own body: the scream of a fall into a pit
       if (s.number == m.client && sound_of(br, s.event_parm) == br.arms.fall_sound &&
           q3_brain_held(br, m, br.fall_saver_slot) > 0)
-        q3_bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kUse);
+        ge::gen3::bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kUse);
       break;
     case gc::kQ3EvPlayerTeleportIn:
       br.teleport_spot = {s.origin[0], s.origin[1], s.origin[2]};
@@ -823,11 +823,11 @@ void q3_brain_ready_move(Q3Brains&, Q3Mind& m) {
   if (m.walker > 0.5f) init.flags |= q3mfl::kWalk;
   if ((m.ps.move_flags & gc::kQ3MfGrapplePull) != 0) init.flags |= q3mfl::kGrapplePull;
   init.view = m.view;
-  q3_bot_move_begin(m.move, init);
+  ge::gen3::bot_move_begin(m.move, init);
 }
 
 const Q3BotWeapon* q3_brain_weapon(const Q3Brains& br, int32_t number) {
-  return q3_bot_weapon(br.lib.weapons, number);
+  return ge::gen3::bot_weapon(br.lib.weapons, number);
 }
 
 const Q3BrainArm* q3_brain_arm(const Q3Brains& br, int32_t number) {
@@ -885,8 +885,8 @@ bool q3_brain_seat(Q3Server& s, int slot, const std::string& character, float sk
       ge::gen3::bot_trait_text(br.lib.characters, m->character, kTraitItemWeights);
   const std::string arms =
       ge::gen3::bot_trait_text(br.lib.characters, m->character, kTraitWeaponWeights);
-  if (!q3_bot_goal_weights(m->goals, br.lib.weights, br.lib.items, items) ||
-      !q3_bot_weapon_weights(m->weapons, br.lib.weights, br.lib.weapons, arms)) {
+  if (!ge::gen3::bot_goal_weights(m->goals, br.lib.weights, br.lib.items, items) ||
+      !ge::gen3::bot_weapon_weights(m->weapons, br.lib.weights, br.lib.weapons, arms)) {
     ge::gen3::bot_free_character(br.lib.characters, m->character);
     why = "the character " + character + "'s weights could not be read";
     return false;

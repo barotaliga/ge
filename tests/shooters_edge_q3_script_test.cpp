@@ -301,28 +301,28 @@ TEST(the_weapon_list_reads_and_the_heaviest_weapon_for_what_is_held_is_chosen) {
   };
   std::vector<std::string> notes;
   sv::Q3BotWeaponList list;
-  CHECK(sv::q3_bot_read_weapons(open, "weapons.c", list, notes));
-  CHECK(list.weapons.size() == 32 && sv::q3_bot_weapon(list, 1) != nullptr &&
-        !sv::q3_bot_weapon(list, 1)->valid && sv::q3_bot_weapon(list, 0) == nullptr);
-  const sv::Q3BotWeapon& rail = *sv::q3_bot_weapon(list, 2);
+  CHECK(ge::gen3::bot_read_weapons(open, "weapons.c", list, notes));
+  CHECK(list.weapons.size() == 32 && ge::gen3::bot_weapon(list, 1) != nullptr &&
+        !ge::gen3::bot_weapon(list, 1)->valid && ge::gen3::bot_weapon(list, 0) == nullptr);
+  const sv::Q3BotWeapon& rail = *ge::gen3::bot_weapon(list, 2);
   CHECK(rail.fired.damage == 100 && rail.offset.z == -8.0f && rail.reload == 1.5f);
-  CHECK(sv::q3_bot_weapon(list, 3)->fired.push == -5.0f);
+  CHECK(ge::gen3::bot_weapon(list, 3)->fired.push == -5.0f);
   // A weapon firing what no record names, a number out of range: refused, saying why.
   sv::Q3BotWeaponList bad;
-  CHECK(!sv::q3_bot_read_weapons(open, "nofire.c", bad, notes));
+  CHECK(!ge::gen3::bot_read_weapons(open, "nofire.c", bad, notes));
   CHECK_MSG(notes.back().find("none") != std::string::npos, notes.back());
-  CHECK(!sv::q3_bot_read_weapons(open, "far.c", bad, notes));
+  CHECK(!ge::gen3::bot_read_weapons(open, "far.c", bad, notes));
   CHECK_MSG(notes.back().find("40") != std::string::npos, notes.back());
   sv::Q3BotWeightBook book;
   book.open = open;
   sv::Q3BotWeaponState ws;
-  CHECK(sv::q3_bot_weapon_weights(ws, book, list, "w.c"));
+  CHECK(ge::gen3::bot_weapon_weights(ws, book, list, "w.c"));
   std::vector<int32_t> inv(4, 0);
-  CHECK(sv::q3_bot_best_weapon(ws, list, inv) == 0);
+  CHECK(ge::gen3::bot_best_weapon(ws, list, inv) == 0);
   inv[2] = 1;
-  CHECK(sv::q3_bot_best_weapon(ws, list, inv) == 3);
+  CHECK(ge::gen3::bot_best_weapon(ws, list, inv) == 3);
   inv[1] = 1;
-  CHECK(sv::q3_bot_best_weapon(ws, list, inv) == 2);
+  CHECK(ge::gen3::bot_best_weapon(ws, list, inv) == 2);
 }
 
 TEST(a_bot_chats_from_its_files_answers_by_keys_and_matches_lines) {

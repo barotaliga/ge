@@ -21,21 +21,21 @@ int32_t goal_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
   Q3BotGoalState* gs = slot(b.goals, a[1]);
   switch (a[0]) {
     case 525:
-      if (gs != nullptr) q3_bot_reset_goals(*gs);
+      if (gs != nullptr) ge::gen3::bot_reset_goals(*gs);
       return 0;
     case 526:
-      if (gs != nullptr) q3_bot_reset_avoid_goals(*gs);
+      if (gs != nullptr) ge::gen3::bot_reset_avoid_goals(*gs);
       return 0;
     case 527:
       if (gs != nullptr)
         if (const std::optional<Q3BotGoal> g = goal_arg(vm, a[2])) {
           std::vector<std::string> notes;
-          q3_bot_push_goal(*gs, *g, notes);
+          ge::gen3::bot_push_goal(*gs, *g, notes);
           print_notes(b, notes);
         }
       return 0;
     case 528:
-      if (gs != nullptr) q3_bot_pop_goal(*gs);
+      if (gs != nullptr) ge::gen3::bot_pop_goal(*gs);
       return 0;
     case 529:
       if (gs != nullptr) gs->stack.clear();
@@ -44,67 +44,69 @@ int32_t goal_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       if (gs != nullptr)
         for (size_t i = 0; i < gs->avoid.size(); ++i)
           if (gs->avoid_until[i] > now)
-            say(b, "avoid goal " + q3_bot_goal_name(b.items, gs->avoid[i]) + ", number " +
+            say(b, "avoid goal " + ge::gen3::bot_goal_name(b.items, gs->avoid[i]) + ", number " +
                        std::to_string(gs->avoid[i]) + ", for " +
                        std::to_string(gs->avoid_until[i] - now) + " seconds");
       return 0;
     case 531:
       if (gs != nullptr)
         for (auto g = gs->stack.rbegin(); g != gs->stack.rend(); ++g)
-          say(b, "goal " + q3_bot_goal_name(b.items, g->number) + ", number " +
+          say(b, "goal " + ge::gen3::bot_goal_name(b.items, g->number) + ", number " +
                      std::to_string(g->number));
       return 0;
     case 532:
-      hand_text(vm, a[2], a[3], q3_bot_goal_name(b.items, a[1]));
+      hand_text(vm, a[2], a[3], ge::gen3::bot_goal_name(b.items, a[1]));
       return 0;
     case 533:
     case 534: {
       Q3BotGoal g;
-      const bool held =
-          gs != nullptr && (a[0] == 533 ? q3_bot_top_goal(*gs, g) : q3_bot_second_goal(*gs, g));
+      const bool held = gs != nullptr && (a[0] == 533 ? ge::gen3::bot_top_goal(*gs, g)
+                                                      : ge::gen3::bot_second_goal(*gs, g));
       if (held) goal_out(vm, a[2], g);
       return held ? 1 : 0;
     }
     case 535: {
       if (gs == nullptr || !b.ready) return 0;
       const std::vector<int32_t> inv = inventory_arg(vm, a[3]);
-      return q3_bot_choose_long_goal(*gs, b.items, *b.lib, vec_arg(vm, a[2]), inv, a[4]) ? 1 : 0;
+      return ge::gen3::bot_choose_long_goal(*gs, b.items, *b.lib, vec_arg(vm, a[2]), inv, a[4]) ? 1
+                                                                                                : 0;
     }
     case 536: {
       if (gs == nullptr || !b.ready) return 0;
       const std::vector<int32_t> inv = inventory_arg(vm, a[3]);
       const std::optional<Q3BotGoal> ltg = goal_arg(vm, a[5]);
-      return q3_bot_choose_near_goal(*gs, b.items, *b.lib, vec_arg(vm, a[2]), inv, a[4],
-                                     ltg ? &*ltg : nullptr, as_float(a[6]))
+      return ge::gen3::bot_choose_near_goal(*gs, b.items, *b.lib, vec_arg(vm, a[2]), inv, a[4],
+                                            ltg ? &*ltg : nullptr, as_float(a[6]))
                  ? 1
                  : 0;
     }
     case 537: {
       const std::optional<Q3BotGoal> g = goal_arg(vm, a[2]);
-      return g && q3_bot_touching_goal(vec_arg(vm, a[1]), *g) ? 1 : 0;
+      return g && ge::gen3::bot_touching_goal(vec_arg(vm, a[1]), *g) ? 1 : 0;
     }
     case 538: {
       const std::optional<Q3BotGoal> g = goal_arg(vm, a[4]);
-      return g && b.ready && q3_bot_goal_seen_gone(*b.lib, a[1], vec_arg(vm, a[2]), *g) ? 1 : 0;
+      return g && b.ready && ge::gen3::bot_goal_seen_gone(*b.lib, a[1], vec_arg(vm, a[2]), *g) ? 1
+                                                                                               : 0;
     }
     case 539: {
       Q3BotGoal g;
-      const int32_t n = q3_bot_level_item_goal(b.items, a[1], text_arg(vm, a[2]), g);
+      const int32_t n = ge::gen3::bot_level_item_goal(b.items, a[1], text_arg(vm, a[2]), g);
       if (n >= 0) goal_out(vm, a[3], g);
       return n;
     }
     case 540:
-      return float_bits(gs != nullptr ? q3_bot_avoid_goal_time(*gs, a[2], now) : 0.0f);
+      return float_bits(gs != nullptr ? ge::gen3::bot_avoid_goal_time(*gs, a[2], now) : 0.0f);
     case 541:
-      if (b.lib) q3_bot_items_for_level(b.items, *b.lib, b.map_entities);
+      if (b.lib) ge::gen3::bot_items_for_level(b.items, *b.lib, b.map_entities);
       print_notes(b, b.items.notes);
       return 0;
     case 542:
-      if (b.ready) q3_bot_update_items(b.items, *b.lib);
+      if (b.ready) ge::gen3::bot_update_items(b.items, *b.lib);
       return 0;
     case 543: {
       if (gs == nullptr) return kNoItemWeights;
-      const bool read = q3_bot_goal_weights(*gs, b.weights, b.items, text_arg(vm, a[2]));
+      const bool read = ge::gen3::bot_goal_weights(*gs, b.weights, b.items, text_arg(vm, a[2]));
       print_notes(b, b.weights.notes);
       return read ? kOk : kNoItemWeights;
     }
@@ -138,21 +140,21 @@ int32_t goal_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       return 0;
     case 567: {
       Q3BotGoal g;
-      const int32_t n = q3_bot_camp_goal(b.items, a[1], g);
+      const int32_t n = ge::gen3::bot_camp_goal(b.items, a[1], g);
       if (n != 0) goal_out(vm, a[2], g);
       return n;
     }
     case 568: {
       Q3BotGoal g;
-      const bool found = q3_bot_place_goal(b.items, text_arg(vm, a[1]), g);
+      const bool found = ge::gen3::bot_place_goal(b.items, text_arg(vm, a[1]), g);
       if (found) goal_out(vm, a[2], g);
       return found ? 1 : 0;
     }
     case 571:
-      if (gs != nullptr) q3_bot_forget_avoid_goal(*gs, a[2], now);
+      if (gs != nullptr) ge::gen3::bot_forget_avoid_goal(*gs, a[2], now);
       return 0;
     default:  // 573
-      if (gs != nullptr) q3_bot_avoid_goal(*gs, b.items, a[2], as_float(a[3]), now);
+      if (gs != nullptr) ge::gen3::bot_avoid_goal(*gs, b.items, a[2], as_float(a[3]), now);
       return 0;
   }
 }
@@ -168,24 +170,25 @@ int32_t move_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
     case 550: {
       Q3BotMoveState* ms = slot(b.moves, a[1]);
       return ms != nullptr && b.ready &&
-                     q3_bot_move_in_direction(*b.lib, *ms, vec_arg(vm, a[2]), as_float(a[3]), a[4])
+                     ge::gen3::bot_move_in_direction(*b.lib, *ms, vec_arg(vm, a[2]), as_float(a[3]),
+                                                     a[4])
                  ? 1
                  : 0;
     }
     case 551:
-      if (Q3BotMoveState* ms = slot(b.moves, a[1])) q3_bot_reset_avoid_ways(*ms);
+      if (Q3BotMoveState* ms = slot(b.moves, a[1])) ge::gen3::bot_reset_avoid_ways(*ms);
       return 0;
     case 552:
-      if (Q3BotMoveState* ms = slot(b.moves, a[1])) q3_bot_reset_last_avoid_way(*ms);
+      if (Q3BotMoveState* ms = slot(b.moves, a[1])) ge::gen3::bot_reset_last_avoid_way(*ms);
       return 0;
     case 553:
-      return b.ready ? q3_bot_standing_area(*b.lib, vec_arg(vm, a[1]), a[2]) : 0;
+      return b.ready ? ge::gen3::bot_standing_area(*b.lib, vec_arg(vm, a[1]), a[2]) : 0;
     case 554: {
       Q3BotMoveState* ms = slot(b.moves, a[1]);
       const std::optional<Q3BotGoal> g = goal_arg(vm, a[2]);
       sh::Vec3f target;
       if (ms == nullptr || !g || !b.ready ||
-          !q3_bot_view_target(*b.lib, *ms, &*g, a[3], as_float(a[4]), target))
+          !ge::gen3::bot_view_target(*b.lib, *ms, &*g, a[3], as_float(a[4]), target))
         return 0;
       if (uint8_t* p = at(vm, a[5], 12, "a target")) put_vec(p, target);
       return 1;
@@ -198,20 +201,20 @@ int32_t move_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
     case 557:
       if (Q3BotMoveState* ms = slot(b.moves, a[1]))
         if (const uint8_t* p = at(vm, a[2], InitMoveAt::kSize, "a bot's move"))
-          q3_bot_move_begin(*ms, move_init(p));
+          ge::gen3::bot_move_begin(*ms, move_init(p));
       return 0;
     case 572: {
       const std::optional<Q3BotGoal> g = goal_arg(vm, a[3]);
       sh::Vec3f target;
       if (!g || !b.ready ||
-          !q3_bot_predict_visible(*b.lib, vec_arg(vm, a[1]), a[2], &*g, a[4], target))
+          !ge::gen3::bot_predict_visible(*b.lib, vec_arg(vm, a[1]), a[2], &*g, a[4], target))
         return 0;
       if (uint8_t* p = at(vm, a[5], 12, "a target")) put_vec(p, target);
       return 1;
     }
     default:  // 574
       if (Q3BotMoveState* ms = slot(b.moves, a[1]))
-        q3_bot_add_avoid_spot(*ms, vec_arg(vm, a[2]), as_float(a[3]), a[4]);
+        ge::gen3::bot_add_avoid_spot(*ms, vec_arg(vm, a[2]), as_float(a[3]), a[4]);
       return 0;
   }
 }
@@ -222,7 +225,7 @@ int32_t weapon_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       const Q3BotWeaponState* ws = slot(b.weapon_states, a[1]);
       if (ws == nullptr) return 0;
       const std::vector<int32_t> inv = inventory_arg(vm, a[2]);
-      return q3_bot_best_weapon(*ws, b.weapons, inv);
+      return ge::gen3::bot_best_weapon(*ws, b.weapons, inv);
     }
     case 559:
       weapon_info(b, vm, a[2], a[3]);
@@ -230,7 +233,7 @@ int32_t weapon_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
     case 560: {
       Q3BotWeaponState* ws = slot(b.weapon_states, a[1]);
       if (ws == nullptr) return kNoWeaponWeights;
-      const bool read = q3_bot_weapon_weights(*ws, b.weights, b.weapons, text_arg(vm, a[2]));
+      const bool read = ge::gen3::bot_weapon_weights(*ws, b.weights, b.weapons, text_arg(vm, a[2]));
       print_notes(b, b.weights.notes);
       return read ? kOk : kNoWeaponWeights;
     }
@@ -266,14 +269,15 @@ int32_t q3_bots_set_up(Q3ModBots& b) { return set_up(b); }
 int32_t q3_bots_load_map(Q3ModBots& b, const std::string& name) { return load_map(b, name); }
 void q3_bots_start_frame(Q3ModBots& b, float time) {
   if (!b.set_up) return;
-  q3_bot_start_frame(*b.lib, time);
+  ge::gen3::bot_start_frame(*b.lib, time);
   b.ready = b.loaded;
 }
 int32_t q3_bots_hand_over(Q3ModBots& b, int32_t n, const Q3BotEntityState* s) {
   if (!b.set_up) return kNotSetUp;
   if (!b.loaded) return kNoMap;
-  return q3_bot_world_update(b.lib->entities, *b.aas, b.lib->links, n, s, b.lib->time) ? kOk
-                                                                                       : kBadEntity;
+  return ge::gen3::bot_world_update(b.lib->entities, *b.aas, b.lib->links, n, s, b.lib->time)
+             ? kOk
+             : kBadEntity;
 }
 
 bool q3_mod_bots_takes(int32_t n) {
@@ -307,7 +311,7 @@ int32_t q3_mod_bots_call(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
     if (n == 507 || n == 546 || n == 555 || n == 561 || n == 500) return 0;
   }
   if (!b.lib) {
-    b.lib = std::make_unique<Q3BotLib>(q3_bot_lib(*b.aas, b.settings));
+    b.lib = std::make_unique<Q3BotLib>(ge::gen3::bot_lib(*b.aas, b.settings));
     b.lib->world = b.world;
   }
   if (n >= 300 && n <= 318) return area_calls(b, vm, a);

@@ -174,14 +174,14 @@ Q3TaskGoal q3_brain_patrol_goal(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
     std::string stops;
     for (const Q3Waypoint& stop : t.patrol) stops += (stops.empty() ? "" : " to ") + stop.name;
     tell(br, m, "patrol_start", {stops}, t.asker);
-    q3_bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kAffirmative);
+    ge::gen3::bot_act(br.lib.lib->hands[static_cast<size_t>(m.client)], q3act::kAffirmative);
     t.say_at = 0;
   }
   if (t.patrol.empty() || t.patrol_at >= t.patrol.size()) {
     t.task = Q3Task::none;
     return Q3TaskGoal::items;
   }
-  if (q3_bot_touching_goal(m.origin, t.patrol[t.patrol_at].goal)) {
+  if (ge::gen3::bot_touching_goal(m.origin, t.patrol[t.patrol_at].goal)) {
     const size_t last = t.patrol.size() - 1;
     if (t.patrol_loop) {
       t.patrol_at = t.patrol_at == last ? 0 : t.patrol_at + 1;

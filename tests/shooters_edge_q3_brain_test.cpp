@@ -310,7 +310,7 @@ TEST(a_powerup_coming_back_is_wanted_again_and_a_fall_into_a_pit_is_teleported_o
   br.game = game.get();
   game->config[sv::kQ3CsSounds + 1] = "sound/items/poweruprespawn.wav";
   game->config[sv::kQ3CsSounds + 2] = "*falling1.wav";
-  br.lib.lib = std::make_unique<sv::Q3BotLib>(sv::q3_bot_lib(*br.lib.aas, br.lib.settings));
+  br.lib.lib = std::make_unique<sv::Q3BotLib>(ge::gen3::bot_lib(*br.lib.aas, br.lib.settings));
   if (br.lib.lib->hands.empty()) br.lib.lib->hands.resize(1);
   br.fall_saver_slot = 60;
   m.client = 0;
@@ -560,7 +560,7 @@ TEST(a_patrol_walks_its_stops_back_and_forth_or_round_in_a_loop) {
   std::unique_ptr<Armed> a = armed();
   sv::Q3Brains& br = a->br;
   sv::Q3Mind& m = a->m;
-  br.lib.lib = std::make_unique<sv::Q3BotLib>(sv::q3_bot_lib(*br.lib.aas, br.lib.settings));
+  br.lib.lib = std::make_unique<sv::Q3BotLib>(ge::gen3::bot_lib(*br.lib.aas, br.lib.settings));
   if (br.lib.lib->hands.empty()) br.lib.lib->hands.resize(1);
   m.client = 0;
   m.task.task = sv::Q3Task::patrol;
@@ -613,7 +613,7 @@ TEST(team_arenas_bots_hear_and_speak_voice_lines_and_wish_to_attack_or_defend) {
     game->clients[n].pers.connected = sv::Q3Connected::yes;
     game->clients[n].sess.team = players[n].second;
   }
-  br.lib.lib = std::make_unique<sv::Q3BotLib>(sv::q3_bot_lib(*br.lib.aas, br.lib.settings));
+  br.lib.lib = std::make_unique<sv::Q3BotLib>(ge::gen3::bot_lib(*br.lib.aas, br.lib.settings));
   if (br.lib.lib->hands.empty()) br.lib.lib->hands.resize(1);
   std::vector<std::string> said;
   br.lib.command = [&said](int32_t, const std::string& line) { said.push_back(line); };

@@ -15,6 +15,7 @@
 #include "gen3/aas_move.hpp"
 #include "gen3/aas_route.hpp"
 #include "gen3/aas_sample.hpp"
+#include "gen3/angles.hpp"
 
 namespace gn = ge::gen3;
 
@@ -86,4 +87,17 @@ TEST(a_jump_needs_the_run_speed_that_covers_the_gap_in_its_time_aloft) {
   CHECK(!gn::aas_jump_run_speed(body, 400, {0, 0, 0}, {400, 0, 0}, speed));
   CHECK(speed == 320);
   CHECK(!gn::aas_jump_run_speed(body, 400, {0, 0, 0}, {0, 0, 200}, speed));  // too high
+}
+
+TEST(a_direction_turns_into_view_angles) {
+  // Along x: level, yaw 0; along y exactly a quarter turn; straight up: pitch a quarter turn
+  // back, yaw 0.
+  const auto along_x = gn::to_angles({1, 0, 0});
+  CHECK(along_x.x == 0 && along_x.y == 0 && along_x.z == 0);
+  CHECK(gn::to_angles({0, 2, 0}).y == 90);
+  CHECK(gn::to_angles({0, -2, 0}).y == 270);
+  CHECK(gn::to_angles({0, 0, 5}).x == -90);
+  CHECK(gn::yaw_of({0, 0, 5}) == 0);
+  CHECK(gn::to_angles({1, 0, 1}).x == -45);    // up is negative
+  CHECK(gn::to_angles({1, 0, -1}).x == -315);  // down is the same, a whole turn back
 }

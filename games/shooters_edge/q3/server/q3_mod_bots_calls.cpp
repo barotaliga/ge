@@ -187,7 +187,7 @@ int32_t setup_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       return 1;
     case 205:
       if (!b.set_up) return kNotSetUp;
-      q3_bot_start_frame(*b.lib, as_float(a[1]));
+      ge::gen3::bot_start_frame(*b.lib, as_float(a[1]));
       b.ready = b.loaded;
       return kOk;
     case 206:
@@ -277,10 +277,10 @@ int32_t hand_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
   const int32_t client = a[1];
   switch (a[0]) {
     case 400:
-      bot_command(b, client, q3_bot_say(text_arg(vm, a[2])));
+      bot_command(b, client, ge::gen3::bot_say(text_arg(vm, a[2])));
       return 0;
     case 401:
-      bot_command(b, client, q3_bot_say_team(text_arg(vm, a[2])));
+      bot_command(b, client, ge::gen3::bot_say_team(text_arg(vm, a[2])));
       return 0;
     case 402:
       bot_command(b, client, text_arg(vm, a[2]));
@@ -334,7 +334,8 @@ int32_t hand_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       act(b, client, q3act::kDelayedJump);
       return 0;
     case 419:
-      if (Q3BotHands* h = hands_of(b, client)) q3_bot_move(*h, vec_arg(vm, a[2]), as_float(a[3]));
+      if (Q3BotHands* h = hands_of(b, client))
+        ge::gen3::bot_move(*h, vec_arg(vm, a[2]), as_float(a[3]));
       return 0;
     case 420:
       if (Q3BotHands* h = hands_of(b, client)) h->view = vec_arg(vm, a[2]);
@@ -345,7 +346,7 @@ int32_t hand_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       hands_in(b, vm, client, as_float(a[2]), a[3]);
       return 0;
     default:  // 423
-      if (Q3BotHands* h = hands_of(b, client)) q3_bot_hands_reset(*h);
+      if (Q3BotHands* h = hands_of(b, client)) ge::gen3::bot_hands_reset(*h);
       return 0;
   }
 }

@@ -1,22 +1,22 @@
-// Quake III Arena's bot weapons (q3_bot_weapons.hpp): the weapon list's records read and checked,
+// The bot library's weapons (bot_weapons.hpp): the weapon list's records read and checked,
 // each weapon given what it fires, the best weapon weighed.
 //
-// ge:summary Quake III Arena's bot weapons: weapon and projectile records read, best weapon weighed
-// ge:keywords q3 bot-weapons weapon-list projectile best-weapon
-// ge:skill bots shooter
+// ge:summary The bot library's weapons: weapon and projectile records read, best weapon weighed
+// ge:keywords bot-weapons weapon-list projectile best-weapon
+// ge:skill gen3 bots
 // ge:test tests/shooters_edge_q3_script_test.cpp
-#include "shooters_edge/q3/server/q3_bot_weapons.hpp"
+#include "gen3/bot_weapons.hpp"
 
 #include <algorithm>
 
-#include "shooters_edge/q3/server/q3_bot_record.hpp"
+#include "gen3/bot_record.hpp"
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 namespace {
 
-using F = Q3BotFieldKind;
+using F = BotFieldKind;
 
-constexpr Q3BotField kWeaponFields[] = {
+constexpr BotField kWeaponFields[] = {
     {"number", F::whole},          {"name", F::text},
     {"level", F::whole},           {"model", F::text},
     {"weaponindex", F::whole},     {"flags", F::whole},
@@ -30,7 +30,7 @@ constexpr Q3BotField kWeaponFields[] = {
     {"spinup", F::number},         {"spindown", F::number},
 };
 
-constexpr Q3BotField kProjectileFields[] = {
+constexpr BotField kProjectileFields[] = {
     {"name", F::text},         {"model", F::text},        {"flags", F::whole},
     {"gravity", F::number},    {"damage", F::whole},      {"radius", F::number},
     {"visdamage", F::whole},   {"damagetype", F::whole},  {"healthinc", F::whole},
@@ -38,8 +38,8 @@ constexpr Q3BotField kProjectileFields[] = {
     {"bouncefric", F::number}, {"bouncestop", F::number},
 };
 
-Q3BotWeapon weapon_of(const Q3BotRecord& r) {
-  Q3BotWeapon w;
+BotWeapon weapon_of(const BotRecord& r) {
+  BotWeapon w;
   w.valid = true;
   w.number = r.whole("number");
   w.name = r.text("name");
@@ -66,8 +66,8 @@ Q3BotWeapon weapon_of(const Q3BotRecord& r) {
   return w;
 }
 
-Q3BotProjectile projectile_of(const Q3BotRecord& r) {
-  Q3BotProjectile p;
+BotProjectile projectile_of(const BotRecord& r) {
+  BotProjectile p;
   p.name = r.text("name");
   p.model = r.text("model");
   p.flags = r.whole("flags");
@@ -86,27 +86,27 @@ Q3BotProjectile projectile_of(const Q3BotRecord& r) {
 }
 
 // The records of the file, or a fault.
-bool read_records(ge::gen3::ScriptReader& r, int32_t most_weapons, int32_t most_projectiles,
-                  std::vector<Q3BotWeapon>& weapons, std::vector<Q3BotProjectile>& fired) {
-  ge::gen3::ScriptToken t;
+bool read_records(ScriptReader& r, int32_t most_weapons, int32_t most_projectiles,
+                  std::vector<BotWeapon>& weapons, std::vector<BotProjectile>& fired) {
+  ScriptToken t;
   while (r.next(t)) {
-    const bool weapon = t.kind == ge::gen3::ScriptKind::name && t.text == "weaponinfo";
-    const bool projectile = t.kind == ge::gen3::ScriptKind::name && t.text == "projectileinfo";
+    const bool weapon = t.kind == ScriptKind::name && t.text == "weaponinfo";
+    const bool projectile = t.kind == ScriptKind::name && t.text == "projectileinfo";
     if (!weapon && !projectile)
       return r.fail("only weaponinfo and projectileinfo belong in a weapon list, found " + t.text);
     if (projectile && static_cast<int32_t>(fired.size()) >= most_projectiles)
       return r.fail("more than " + std::to_string(most_projectiles) + " projectiles");
-    Q3BotRecord rec;
-    if (!ge::gen3::bot_read_record(r,
-                                   weapon ? std::span<const Q3BotField>(kWeaponFields)
-                                          : std::span<const Q3BotField>(kProjectileFields),
-                                   rec))
+    BotRecord rec;
+    if (!bot_read_record(r,
+                         weapon ? std::span<const BotField>(kWeaponFields)
+                                : std::span<const BotField>(kProjectileFields),
+                         rec))
       return false;
     if (projectile) {
       fired.push_back(projectile_of(rec));
       continue;
     }
-    const Q3BotWeapon w = weapon_of(rec);
+    const BotWeapon w = weapon_of(rec);
     if (w.number < 0 || w.number >= most_weapons)
       return r.fail("weapon number " + std::to_string(w.number) + " is out of range");
     weapons[static_cast<size_t>(w.number)] = w;
@@ -116,23 +116,23 @@ bool read_records(ge::gen3::ScriptReader& r, int32_t most_weapons, int32_t most_
 
 }  // namespace
 
-bool q3_bot_read_weapons(const ge::gen3::ScriptOpen& open, const std::string& file,
-                         Q3BotWeaponList& out, std::vector<std::string>& notes,
-                         int32_t most_weapons, int32_t most_projectiles) {
+bool bot_read_weapons(const ScriptOpen& open, const std::string& file, BotWeaponList& out,
+                      std::vector<std::string>& notes, int32_t most_weapons,
+                      int32_t most_projectiles) {
   out.weapons.clear();
-  ge::gen3::ScriptReader r(open);
+  ScriptReader r(open);
   if (!r.start(file)) {
     notes.push_back("can't open the weapon list " + file);
     return false;
   }
-  std::vector<Q3BotWeapon> weapons(static_cast<size_t>(std::max(most_weapons, 0)));
-  std::vector<Q3BotProjectile> fired;
+  std::vector<BotWeapon> weapons(static_cast<size_t>(std::max(most_weapons, 0)));
+  std::vector<BotProjectile> fired;
   if (!read_records(r, most_weapons, most_projectiles, weapons, fired)) {
     notes.push_back(r.fault());
     return false;
   }
   // Each weapon is given what it fires.
-  for (Q3BotWeapon& w : weapons) {
+  for (BotWeapon& w : weapons) {
     if (!w.valid) continue;
     const std::string what = w.name.empty() ? "weapon " + std::to_string(w.number) : w.name;
     if (w.name.empty() || w.projectile.empty()) {
@@ -143,7 +143,7 @@ bool q3_bot_read_weapons(const ge::gen3::ScriptOpen& open, const std::string& fi
       return false;
     }
     const auto p = std::find_if(fired.begin(), fired.end(),
-                                [&](const Q3BotProjectile& x) { return x.name == w.projectile; });
+                                [&](const BotProjectile& x) { return x.name == w.projectile; });
     if (p == fired.end()) {
       std::string why = file;
       why += ": " + what + " fires " + w.projectile;
@@ -157,30 +157,30 @@ bool q3_bot_read_weapons(const ge::gen3::ScriptOpen& open, const std::string& fi
   return true;
 }
 
-const Q3BotWeapon* q3_bot_weapon(const Q3BotWeaponList& list, int32_t n) {
+const BotWeapon* bot_weapon(const BotWeaponList& list, int32_t n) {
   return n > 0 && static_cast<size_t>(n) < list.weapons.size()
              ? &list.weapons[static_cast<size_t>(n)]
              : nullptr;
 }
 
-bool q3_bot_weapon_weights(Q3BotWeaponState& ws, Q3BotWeightBook& book, const Q3BotWeaponList& list,
-                           const std::string& file) {
-  ws.weights = ge::gen3::bot_read_weights(book, file);
+bool bot_weapon_weights(BotWeaponState& ws, BotWeightBook& book, const BotWeaponList& list,
+                        const std::string& file) {
+  ws.weights = bot_read_weights(book, file);
   ws.weight_of.clear();
   if (!ws.weights) return false;
-  for (const Q3BotWeapon& w : list.weapons)
-    ws.weight_of.push_back(w.valid ? ge::gen3::bot_weight_index(*ws.weights, w.name) : -1);
+  for (const BotWeapon& w : list.weapons)
+    ws.weight_of.push_back(w.valid ? bot_weight_index(*ws.weights, w.name) : -1);
   return true;
 }
 
-int32_t q3_bot_best_weapon(const Q3BotWeaponState& ws, const Q3BotWeaponList& list,
-                           std::span<const int32_t> inventory) {
+int32_t bot_best_weapon(const BotWeaponState& ws, const BotWeaponList& list,
+                        std::span<const int32_t> inventory) {
   if (!ws.weights) return 0;
   int32_t best = 0;
   float best_weight = 0;
   for (size_t i = 0; i < list.weapons.size() && i < ws.weight_of.size(); ++i) {
     if (!list.weapons[i].valid || ws.weight_of[i] < 0) continue;
-    const float w = ge::gen3::bot_weight(*ws.weights, ws.weight_of[i], inventory);
+    const float w = bot_weight(*ws.weights, ws.weight_of[i], inventory);
     if (w > best_weight) {
       best_weight = w;
       best = static_cast<int32_t>(i);
@@ -189,4 +189,4 @@ int32_t q3_bot_best_weapon(const Q3BotWeaponState& ws, const Q3BotWeaponList& li
   return best;
 }
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3

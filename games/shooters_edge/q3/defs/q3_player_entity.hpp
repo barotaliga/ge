@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include "core/libm/libm.hpp"
+#include "gen3/angles.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -37,37 +38,11 @@ inline constexpr int32_t kQ3GibHealth = -40;
 inline constexpr float kQ3Pi = 3.14159265358979323846f;
 inline constexpr float kQ3Turn = 360.0f, kQ3QuarterTurn = kQ3Turn / 4;
 
-namespace q3_player_entity_detail {
-
-// The angle whose tangent is a / b, in degrees.
-inline float degrees(float a, float b) {
-  const auto radians =
-      static_cast<float>(core::libm::atan2(static_cast<double>(a), static_cast<double>(b)));
-  return radians * (kQ3Turn / 2) / kQ3Pi;
-}
-
-// The heading of (x, y), not both 0: 0 along x, turning toward y, from 0 up to a whole turn;
-// straight along y exactly a quarter or three.
-inline float heading(float x, float y) {
-  const float a = x != 0 ? degrees(y, x) : y > 0 ? kQ3QuarterTurn : 3 * kQ3QuarterTurn;
-  return a < 0 ? a + kQ3Turn : a;
-}
-
-}  // namespace q3_player_entity_detail
-
 // A direction as pitch, yaw, roll in degrees.
-inline ge::shooter::Vec3f q3_to_angles(ge::shooter::Vec3f v) {
-  namespace d = q3_player_entity_detail;
-  if (v.x == 0 && v.y == 0) return {v.z > 0 ? -kQ3QuarterTurn : -3 * kQ3QuarterTurn, 0, 0};
-  const float level = ge::shooter::root_of(v.x * v.x + v.y * v.y);
-  const float pitch = d::degrees(v.z, level);
-  return {-(pitch < 0 ? pitch + kQ3Turn : pitch), d::heading(v.x, v.y), 0};
-}
+inline ge::shooter::Vec3f q3_to_angles(ge::shooter::Vec3f v) { return ge::gen3::to_angles(v); }
 
 // The yaw of a direction (0 for one straight up or down).
-inline float q3_yaw_of(ge::shooter::Vec3f v) {
-  return v.x == 0 && v.y == 0 ? 0 : q3_player_entity_detail::heading(v.x, v.y);
-}
+inline float q3_yaw_of(ge::shooter::Vec3f v) { return ge::gen3::yaw_of(v); }
 
 namespace q3_player_entity_detail {
 

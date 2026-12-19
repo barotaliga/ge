@@ -87,7 +87,7 @@ bool says_now(const Q3Brains& br, const Q3Mind& m) {
   return m.task.say_at != 0 && m.task.say_at < now_of(br);
 }
 std::string goal_name(const Q3Brains& br, const Q3Mind& m) {
-  return q3_bot_goal_name(br.lib.items, m.task.goal.number);
+  return ge::gen3::bot_goal_name(br.lib.items, m.task.goal.number);
 }
 
 bool sees(Q3Brains& br, const Q3Mind& m, int32_t n) {
@@ -143,7 +143,7 @@ void step_back(Q3Brains& br, Q3Mind& m, const Q3BotEntity& mate) {
   away = away * (1 / sh::length(away));
   if (sh::dot(facing, away) <= kFacingDot) return;
   q3_brain_ready_move(br, m);
-  q3_bot_move_in_direction(*br.lib.lib, m.move, away, kBackUpSpeed, q3mv::kWalk);
+  ge::gen3::bot_move_in_direction(*br.lib.lib, m.move, away, kBackUpSpeed, q3mv::kWalk);
 }
 
 // HOW EACH TASK SETS THE LONG GOAL.
@@ -152,14 +152,14 @@ Q3TaskGoal help(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
   const float now = now_of(br);
   if (says_now(br, m)) {
     report(br, m, "help_start", {q3_brain_spoken_name(br, m.task.mate)});
-    q3_bot_act(hands_of(br, m), q3act::kAffirmative);
+    ge::gen3::bot_act(hands_of(br, m), q3act::kAffirmative);
     m.task.say_at = 0;
   }
   if (m.task.until < now || m.task.mate_seen_at < now - kHelpSeenFor) m.task.task = Q3Task::none;
   if (sees(br, m, m.task.mate)) {
     const Q3BotEntity* e = q3_brain_entity(br, m.task.mate);
     if (e != nullptr && sq_len(e->state.origin - m.origin) < sq(kHelpNear)) {
-      q3_bot_reset_avoid_ways(m.move);
+      ge::gen3::bot_reset_avoid_ways(m.move);
       return Q3TaskGoal::stay;
     }
   } else {
@@ -174,7 +174,7 @@ Q3TaskGoal accompany(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
   const float now = now_of(br);
   if (says_now(br, m)) {
     report(br, m, "accompany_start", {q3_brain_spoken_name(br, m.task.mate)});
-    q3_bot_act(hands_of(br, m), q3act::kAffirmative);
+    ge::gen3::bot_act(hands_of(br, m), q3act::kAffirmative);
     m.task.say_at = 0;
   }
   if (m.task.until < now) {
@@ -190,13 +190,13 @@ Q3TaskGoal accompany(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
       maybe_crouch(br, m);
       if (m.task.arrived_at < now - kArrivedLook) {
         if (m.task.arrived_at == 0) {
-          q3_bot_act(hands_of(br, m), q3act::kGesture);
+          ge::gen3::bot_act(hands_of(br, m), q3act::kGesture);
           report_to_mate(br, m, "accompany_arrive");
           m.task.arrived_at = now;
         } else if (m.crouch_until > now) {
-          q3_bot_act(hands_of(br, m), q3act::kCrouch);
+          ge::gen3::bot_act(hands_of(br, m), q3act::kCrouch);
         } else if (q3_brain_random(br) < m.think * 0.05f) {
-          q3_bot_act(hands_of(br, m), q3act::kGesture);
+          ge::gen3::bot_act(hands_of(br, m), q3act::kGesture);
         }
       }
       if (m.task.arrived_at > now - kArrivedLook)
@@ -208,7 +208,7 @@ Q3TaskGoal accompany(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
         q3_brain_seek_near(br, m, kAirSeconds);
         return Q3TaskGoal::stay;
       }
-      q3_bot_reset_avoid_ways(m.move);
+      ge::gen3::bot_reset_avoid_ways(m.move);
       return Q3TaskGoal::stay;
     }
   }
@@ -234,7 +234,7 @@ Q3TaskGoal defend(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
     m.task.task = Q3Task::none;
   }
   if (sq_len(goal.origin - m.origin) < sq(kDefendNear)) {
-    q3_bot_reset_avoid_ways(m.move);
+    ge::gen3::bot_reset_avoid_ways(m.move);
     m.task.away_until = now + kAwayLeast + kAwaySpread * q3_brain_random(br);
     m.task.away_range = kDefendAway;
   }
@@ -259,12 +259,12 @@ Q3TaskGoal kill(Q3Brains& br, Q3Mind& m) {
 Q3TaskGoal get_item(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
   if (says_now(br, m)) {
     report(br, m, "getitem_start", {goal_name(br, m)});
-    q3_bot_act(hands_of(br, m), q3act::kAffirmative);
+    ge::gen3::bot_act(hands_of(br, m), q3act::kAffirmative);
     m.task.say_at = 0;
   }
   goal = m.task.goal;
   if (m.task.until < now_of(br)) m.task.task = Q3Task::none;
-  if (q3_bot_goal_seen_gone(*br.lib.lib, m.client, m.eye, goal)) {
+  if (ge::gen3::bot_goal_seen_gone(*br.lib.lib, m.client, m.eye, goal)) {
     report(br, m, "getitem_notthere", {goal_name(br, m)});
     m.task.task = Q3Task::none;
   } else if (q3_brain_reached(br, m, goal)) {
@@ -281,7 +281,7 @@ Q3TaskGoal camp(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
   if (says_now(br, m)) {
     if (ordered) {
       report(br, m, "camp_start", mate);
-      q3_bot_act(hands_of(br, m), q3act::kAffirmative);
+      ge::gen3::bot_act(hands_of(br, m), q3act::kAffirmative);
     }
     m.task.say_at = 0;
   }
@@ -297,7 +297,7 @@ Q3TaskGoal camp(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
   }
   look_around(br, m);
   maybe_crouch(br, m);
-  if (m.crouch_until > now) q3_bot_act(hands_of(br, m), q3act::kCrouch);
+  if (m.crouch_until > now) ge::gen3::bot_act(hands_of(br, m), q3act::kCrouch);
   if ((q3_brain_contents(br, m.eye) & (gc::kQ3Water | gc::kQ3Slime | gc::kQ3Lava)) != 0) {
     if (ordered) {
       report(br, m, "camp_stop", {});
@@ -305,7 +305,7 @@ Q3TaskGoal camp(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
     }
     m.task.task = Q3Task::none;
   }
-  q3_bot_reset_avoid_ways(m.move);
+  ge::gen3::bot_reset_avoid_ways(m.move);
   return Q3TaskGoal::stay;
 }
 
@@ -324,7 +324,7 @@ Q3TaskGoal get_flag(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
     m.task.say_at = 0;
   }
   if (!flag_goal(br, m, true, goal)) return Q3TaskGoal::stay;
-  if (q3_bot_touching_goal(m.origin, goal)) {  // it is not there any more, whoever took it
+  if (ge::gen3::bot_touching_goal(m.origin, goal)) {  // it is not there any more, whoever took it
     m.flag_away[static_cast<size_t>(1 - q3_brain_side(br, m))] = true;
     m.task.task = Q3Task::none;
   }
@@ -336,9 +336,9 @@ Q3TaskGoal rush_base(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
   const float now = now_of(br);
   if (!flag_goal(br, m, false, goal)) return Q3TaskGoal::stay;
   if (!q3_brain_carrying_flag(m) || m.task.until < now) m.task.task = Q3Task::none;
-  if (q3_bot_touching_goal(m.origin, goal)) {
+  if (ge::gen3::bot_touching_goal(m.origin, goal)) {
     if (q3_brain_carrying_flag(m)) {  // its own flag is away: it walks about the base a while
-      q3_bot_reset_avoid_ways(m.move);
+      ge::gen3::bot_reset_avoid_ways(m.move);
       m.task.rush_away_until = now + kRushAwayLeast + kRushAwaySpread * q3_brain_random(br);
     } else {
       m.task.task = Q3Task::none;
@@ -353,7 +353,8 @@ Q3TaskGoal return_flag(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
     m.task.say_at = 0;
   }
   if (!flag_goal(br, m, true, goal)) return Q3TaskGoal::stay;
-  if (q3_bot_touching_goal(m.origin, goal) || m.task.until < now_of(br)) m.task.task = Q3Task::none;
+  if (ge::gen3::bot_touching_goal(m.origin, goal) || m.task.until < now_of(br))
+    m.task.task = Q3Task::none;
   return Q3TaskGoal::go;
 }
 
@@ -363,7 +364,7 @@ Q3TaskGoal return_flag(Q3Brains& br, Q3Mind& m, Q3BotGoal& goal) {
 void refuse(Q3Brains& br, Q3Mind& m) {
   if (!m.task.ordered) return;
   if (m.task.order_at != 0 && m.task.order_at > now_of(br) - kRefuseWithin) {
-    q3_bot_act(hands_of(br, m), q3act::kNegative);
+    ge::gen3::bot_act(hands_of(br, m), q3act::kNegative);
     q3_brain_voice(br, m, m.task.asker, "no", false);
     m.task.order_at = 0;
   }
@@ -613,8 +614,8 @@ bool q3_brain_wants_camp(Q3Brains& br, Q3Mind& m) {
   if (!armed) return false;
   Q3BotGoal spot, best;
   int32_t best_time = kCampTravelMost + 1;
-  for (int32_t n = q3_bot_camp_goal(br.lib.items, 0, spot); n != 0;
-       n = q3_bot_camp_goal(br.lib.items, n, spot)) {
+  for (int32_t n = ge::gen3::bot_camp_goal(br.lib.items, 0, spot); n != 0;
+       n = ge::gen3::bot_camp_goal(br.lib.items, n, spot)) {
     const int32_t time = q3_brain_travel_time(br, m, spot.area);
     if (time != 0 && time < best_time) {
       best_time = time;

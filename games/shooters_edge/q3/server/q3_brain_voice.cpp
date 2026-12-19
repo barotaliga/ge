@@ -172,7 +172,7 @@ void rather(Q3Brains& br, Q3Mind& m, int32_t speaker, int32_t wish) {
   name = shown;
   like = (had & ~(kDefends | kAttacks)) | wish;
   tell(br, m, "keepinmind", {q3_brain_spoken_name(br, speaker)}, speaker);
-  q3_bot_act(hands_of(br, m), q3act::kAffirmative);
+  ge::gen3::bot_act(hands_of(br, m), q3act::kAffirmative);
 }
 void rather_defend(Q3Brains& br, Q3Mind& m, int32_t speaker) { rather(br, m, speaker, kDefends); }
 void rather_attack(Q3Brains& br, Q3Mind& m, int32_t speaker) { rather(br, m, speaker, kAttacks); }

@@ -46,7 +46,7 @@ bool middle_goal(const Q3Brains& br, Q3BotGoal& goal) {
   std::string_view name;
   if (type == gc::kQ3GameCaptureTheFlag || type == gc::kQ3GameOneFlag) name = br.arms.neutral_flag;
   if (type == gc::kQ3GameObelisk || type == gc::kQ3GameHarvester) name = br.arms.obelisks[2];
-  return !name.empty() && q3_bot_level_item_goal(br.lib.items, -1, name, goal) >= 0 &&
+  return !name.empty() && ge::gen3::bot_level_item_goal(br.lib.items, -1, name, goal) >= 0 &&
          goal.area > 0;
 }
 
