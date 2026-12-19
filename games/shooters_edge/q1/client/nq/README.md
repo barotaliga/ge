@@ -19,8 +19,11 @@ game (`tools/agents-index.mjs`, `BRANDING`); the pack gives it back its own name
 The first three are nQuake's own files as its distribution ships them (the `nQuake/distfiles`
 repository at commit `dfb2ac9299f72cbe399bf637dc3f7adc24295edb`: `non-gpl/qw/autoexec.cfg`,
 `non-gpl/qw/nquake_default.cfg` and `gpl/ezquake/configs/config.cfg`), byte for byte (CRLF line
-ends, the game's high characters; `.gitattributes` keeps them so). The fourth is the installer's
-preset written out with its defaults.
+ends, the game's high characters; `.gitattributes` keeps them so), but for one change: the
+startup message and the bot instructions in `autoexec.cfg` name the commands this game has
+(`maps`, `addbot`, `removebot`, `help <name>`, `cvarlist <start>`) in place of the other client's
+and its server's, and leave out the crosshair and charset lists, whose pictures are not here; and
+`listmaps` runs `maps`. The fourth is the installer's preset written out with its defaults.
 
 nQuake's platform files (`linux/` and `macosx/` `ezquake/configs/platform.cfg`: the mouse device,
 the video mode, the gamma) are not taken: nothing in nQuake's own start runs them, and the window
