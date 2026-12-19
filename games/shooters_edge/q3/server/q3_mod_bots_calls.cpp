@@ -213,7 +213,7 @@ int32_t area_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       return b.ready ? 1 : 0;
     case 305: {
       sh::Vec3f mins, maxs;
-      q3_aas_presence_box(a[1], mins, maxs);
+      ge::gen3::aas_presence_box(a[1], mins, maxs);
       if (uint8_t* p = at(vm, a[2], 12, "a box corner")) put_vec(p, mins);
       if (uint8_t* p = at(vm, a[3], 12, "a box corner")) put_vec(p, maxs);
       return 0;
@@ -221,7 +221,7 @@ int32_t area_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
     case 306:
       return float_bits(b.lib ? b.lib->time : 0);
     case 307:
-      return b.ready ? q3_aas_area_at(*b.aas, vec_arg(vm, a[1])) : 0;
+      return b.ready ? ge::gen3::aas_area_at(*b.aas, vec_arg(vm, a[1])) : 0;
     case 308:
       return line_areas(b, vm, a);
     case 309:

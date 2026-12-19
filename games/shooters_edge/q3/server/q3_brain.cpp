@@ -770,10 +770,10 @@ float q3_brain_trait(Q3Brains& br, const Q3Mind& m, int32_t trait, float least, 
 
 int32_t q3_brain_area(Q3Brains& br, sh::Vec3f p) {
   if (!br.map_ok) return 0;
-  if (const int32_t a = q3_aas_area_at(*br.lib.aas, p)) return a;
+  if (const int32_t a = ge::gen3::aas_area_at(*br.lib.aas, p)) return a;
   sh::Vec3f up = p;
   up.z += 10;
-  const std::vector<Q3AasCrossing> c = q3_aas_trace_areas(*br.lib.aas, p, up, 10);
+  const std::vector<Q3AasCrossing> c = ge::gen3::aas_trace_areas(*br.lib.aas, p, up, 10);
   return c.empty() ? 0 : c.front().area;
 }
 

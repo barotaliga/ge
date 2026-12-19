@@ -38,7 +38,7 @@ std::string hex(uint32_t word) {
 
 // Whether `bytes` read as a bot map made from the map file whose checksum is `checksum`.
 bool fits(const std::string& bytes, int32_t checksum, Q3Aas& out, std::string& why) {
-  if (!q3_aas_read(bytes_of(bytes), out, why)) return false;
+  if (!ge::gen3::aas_read(bytes_of(bytes), out, why)) return false;
   if (out.map_checksum == checksum) return true;
   why = "it was made from another version of the map";
   return false;
@@ -98,12 +98,12 @@ bool q3_botmap_build(const br::Map& map, int32_t checksum, const Q3BotSettings& 
   Q3BotAreas areas;
   if (!q3_botmap_areas(space, checksum, areas, error)) return false;
   Q3Aas built;
-  if (!q3_aas_read(q3_aas_bytes(areas.aas), built, error)) return false;
+  if (!ge::gen3::aas_read(ge::gen3::aas_bytes(areas.aas), built, error)) return false;
   Q3BotWays ways;
   q3_botmap_ways(built, map, settings, gear, ways);
-  const std::vector<uint8_t> file = q3_aas_bytes(built);
+  const std::vector<uint8_t> file = ge::gen3::aas_bytes(built);
   bytes.assign(file.begin(), file.end());
-  return q3_aas_read(bytes_of(bytes), out, error);
+  return ge::gen3::aas_read(bytes_of(bytes), out, error);
 }
 
 Q3BotMapFrom q3_botmap_for(std::string_view name, const Q3BotMapFiles& files,
@@ -115,7 +115,7 @@ Q3BotMapFrom q3_botmap_for(std::string_view name, const Q3BotMapFiles& files,
   const bool has_map = files.read && files.read("maps/" + n + ".bsp", map_bytes);
   const bool has_aas = files.read && files.read(aas_path, aas_bytes);
   if (!has_map) {  // nothing to hold a bot map to or build one from: the shipped one as it is
-    if (has_aas && q3_aas_read(bytes_of(aas_bytes), out, why)) return Q3BotMapFrom::shipped;
+    if (has_aas && ge::gen3::aas_read(bytes_of(aas_bytes), out, why)) return Q3BotMapFrom::shipped;
     error = has_aas ? "the bot map " + aas_path + " is damaged: " + why
                     : "there is no bot map " + aas_path + " and no map file to build one from";
     return Q3BotMapFrom::none;

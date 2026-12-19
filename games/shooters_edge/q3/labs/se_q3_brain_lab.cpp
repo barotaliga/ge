@@ -193,7 +193,7 @@ void run(gl::Lab& lab) {
         if (n > 0 && n < aas.ways.size() && from > 0 && from < aas.settings.size() &&
             (aas.settings[from].contents & (sv::kQ3AasLava | sv::kQ3AasSlime)) == 0) {
           const sv::Q3AasWay& way = aas.ways[n];
-          w.way = std::to_string(static_cast<int>(sv::q3_travel_of(way))) + " " +
+          w.way = std::to_string(static_cast<int>(ge::gen3::travel_of(way))) + " " +
                   std::to_string(from) + ">" + std::to_string(way.area) + " at " +
                   fixed(way.start.x, 0) + " " + fixed(way.start.y, 0) + " " + fixed(way.start.z, 0);
         }

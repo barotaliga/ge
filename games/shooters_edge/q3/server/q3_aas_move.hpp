@@ -22,7 +22,7 @@
 #include <cstdint>
 
 #include "shooters_edge/q3/defs/q3_state.hpp"
-#include "shooters_edge/q3/server/q3_aas_sample.hpp"
+#include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
 
 namespace shooters_edge::server {

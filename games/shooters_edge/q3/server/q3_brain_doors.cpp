@@ -19,8 +19,7 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/q3/server/q3_aas_route.hpp"
-#include "shooters_edge/q3/server/q3_aas_sample.hpp"
+#include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 
@@ -114,7 +113,8 @@ int32_t floor_area(const Q3Brains& br, sh::Vec3f spot, float drop, bool lowest, 
   from.z += kAboveFloor;
   sh::Vec3f to = from;
   to.z -= drop;
-  const std::vector<Q3AasCrossing> down = q3_aas_trace_areas(*br.lib.aas, from, to, kAreasDown);
+  const std::vector<Q3AasCrossing> down =
+      ge::gen3::aas_trace_areas(*br.lib.aas, from, to, kAreasDown);
   int32_t found = 0;
   for (const Q3AasCrossing& c : down) {
     if (!has_ways(br, c.area)) continue;
@@ -140,7 +140,7 @@ float half_across(sh::Vec3f way, sh::Vec3f size) {
 // How far a crouching body's middle stands off a face it faces along `way`.
 float body_across(sh::Vec3f way) {
   sh::Vec3f lo, hi;
-  q3_aas_presence_box(kQ3AasPresenceCrouch, lo, hi);
+  ge::gen3::aas_presence_box(kQ3AasPresenceCrouch, lo, hi);
   const float w[3] = {way.x, way.y, way.z};
   const float l[3] = {lo.x, lo.y, lo.z}, h[3] = {hi.x, hi.y, hi.z};
   float d = 0;
@@ -253,7 +253,7 @@ void door_areas(Q3Brains& br, int32_t n, Q3Opener& o) {
   if (model == 0) return;
   sh::Vec3f lo, hi;
   thing_of(br, model, false, lo, hi);
-  const std::vector<int32_t> in = q3_aas_box_areas(*br.lib.aas, lo, hi, kMostShut * 2);
+  const std::vector<int32_t> in = ge::gen3::aas_box_areas(*br.lib.aas, lo, hi, kMostShut * 2);
   for (const bool with_ways : {true, false})
     for (const int32_t a : in) {
       if (o.shut.size() >= kMostShut) return;
@@ -264,7 +264,7 @@ void door_areas(Q3Brains& br, int32_t n, Q3Opener& o) {
 
 void set_shut(Q3Brains& br, Q3Opener& o, bool shut) {
   if (o.is_shut == shut) return;
-  for (const int32_t a : o.shut) q3_aas_open_area(br.lib.lib->routes, a, !shut);
+  for (const int32_t a : o.shut) ge::gen3::aas_open_area(br.lib.lib->routes, a, !shut);
   o.is_shut = shut;
 }
 
@@ -280,7 +280,7 @@ bool walkable(Q3Brains& br, Q3Mind& m, Q3Opener& o) {
   set_shut(br, o, true);
   int32_t time = 0, way = 0;
   const bool ok =
-      q3_aas_route(br.lib.lib->routes, m.area, &m.origin, o.goal.area, m.allowed, time, way);
+      ge::gen3::aas_route(br.lib.lib->routes, m.area, &m.origin, o.goal.area, m.allowed, time, way);
   if (!ok || time == 0) return false;
   o.give_up_at = q3_brain_now(br) + static_cast<float>(time) * 0.01f + kWalkSlack;
   return true;
@@ -383,7 +383,8 @@ int32_t mover_on_route(Q3Brains& br, const Q3Mind& m, const Q3BotGoal& goal) {
   int32_t spent = 0;
   for (int32_t step = 0; step < kForeseeAreas && area != goal.area; ++step) {
     int32_t time = 0, way_index = 0;
-    if (!q3_aas_route(br.lib.lib->routes, area, &here, goal.area, m.allowed, time, way_index) ||
+    if (!ge::gen3::aas_route(br.lib.lib->routes, area, &here, goal.area, m.allowed, time,
+                             way_index) ||
         way_index <= 0)
       return 0;
     const Q3AasWay& way = br.lib.aas->ways[static_cast<size_t>(way_index)];

@@ -33,8 +33,8 @@
 #include <vector>
 
 #include "core/prng.hpp"
+#include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
-#include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_bot_hands.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/q3/server/q3_bot_world.hpp"

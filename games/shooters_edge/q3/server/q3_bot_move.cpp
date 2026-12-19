@@ -170,7 +170,7 @@ int32_t Mover::mover_way(int32_t n) const {
 
 // Whether the way from the last frame still holds.
 bool Mover::keeps_way(const Q3AasWay& w, const Q3BotGoal& goal, int32_t allowed, const R& r) {
-  int32_t need = q3_tfl_of(static_cast<Q3Travel>(kind_of(w)));
+  int32_t need = ge::gen3::tfl_of(static_cast<Q3Travel>(kind_of(w)));
   if (w.kind & kQ3TravelNotRed) need |= q3tfl::kNotRed;
   if (w.kind & kQ3TravelNotBlue) need |= q3tfl::kNotBlue;
   if (!(need & allowed)) return false;
@@ -229,7 +229,7 @@ void Mover::on_ground_or_swimming(const Q3BotGoal& goal, int32_t allowed, R& r) 
 // In the air: find the way being finished, a jump pad used unknowingly included.
 void Mover::in_air(const Q3BotGoal& goal, int32_t allowed, R& r) {
   const sh::Vec3f back = sh::mad(ms.origin, -2 * ms.think_time, ms.velocity);
-  const std::vector<Q3AasCrossing> crossed = q3_aas_trace_areas(aas, ms.origin, back, 16);
+  const std::vector<Q3AasCrossing> crossed = ge::gen3::aas_trace_areas(aas, ms.origin, back, 16);
   for (auto c = crossed.rbegin(); c != crossed.rend(); ++c) {
     if (!(settings(c->area).contents & kQ3AasJumpPad)) continue;
     int32_t n = way_to_goal(back, c->area, ms.last_goal_area, ms.last_area, avoid_of(), goal,
@@ -260,7 +260,7 @@ Q3BotLib q3_bot_lib(const Q3Aas& aas, const Q3BotSettings& settings,
                     std::vector<Q3BotModel> models) {
   Q3BotLib lib;
   lib.aas = &aas;
-  lib.routes = q3_aas_routes(aas);
+  lib.routes = ge::gen3::aas_routes(aas);
   lib.links.in_area.resize(aas.areas.size());
   lib.physics = q3_aas_physics_from(settings);
   const auto n = [&](std::string_view name) { return q3_bot_setting_number(settings, name); };
@@ -405,12 +405,12 @@ int32_t q3_bot_way_area_at_floor(const Q3BotLib& lib, sh::Vec3f origin, bool at_
   for (int pass = 0; pass < 2; ++pass) {
     sh::Vec3f at = origin;
     if (pass > 0) {
-      const Q3AasHit down = q3_aas_trace(aas, origin, {origin.x, origin.y, origin.z - 800},
-                                         kQ3AasPresenceCrouch, nullptr, -1);
+      const Q3AasHit down = ge::gen3::aas_trace(aas, origin, {origin.x, origin.y, origin.z - 800},
+                                                kQ3AasPresenceCrouch, nullptr, -1);
       if (!down.start_solid) at = down.end;
     }
     first = 0;
-    const int32_t here = q3_aas_area_at(aas, at);
+    const int32_t here = ge::gen3::aas_area_at(aas, at);
     if (here) {
       first = here;
       if (has_ways(here)) return here;
@@ -422,7 +422,7 @@ int32_t q3_bot_way_area_at_floor(const Q3BotLib& lib, sh::Vec3f origin, bool at_
         for (int y = 1; y >= -1; --y) {
           const sh::Vec3f probe{at.x + static_cast<float>(x * 8), at.y + static_cast<float>(y * 8),
                                 at.z + static_cast<float>(z * 12)};
-          for (const Q3AasCrossing& c : q3_aas_trace_areas(aas, at, probe, 10)) {
+          for (const Q3AasCrossing& c : ge::gen3::aas_trace_areas(aas, at, probe, 10)) {
             if (!has_ways(c.area)) continue;
             const float d = sh::length(c.at - at);
             if (d < best_d) {
@@ -445,10 +445,10 @@ int32_t q3_bot_way_area(const Q3BotLib& lib, sh::Vec3f origin) {
     return a > 0 && static_cast<size_t>(a) < aas.settings.size() &&
            aas.settings[static_cast<size_t>(a)].way_count > 0;
   };
-  int32_t first = q3_aas_area_at(aas, origin);
+  int32_t first = ge::gen3::aas_area_at(aas, origin);
   if (first && has_ways(first)) return first;
   for (const Q3AasCrossing& c :
-       q3_aas_trace_areas(aas, origin, {origin.x, origin.y, origin.z + 4}, 10))
+       ge::gen3::aas_trace_areas(aas, origin, {origin.x, origin.y, origin.z + 4}, 10))
     if (has_ways(c.area)) return c.area;
   int32_t best = 0;
   float best_d = 999999;
@@ -458,7 +458,7 @@ int32_t q3_bot_way_area(const Q3BotLib& lib, sh::Vec3f origin) {
         const sh::Vec3f probe{origin.x + static_cast<float>(x * 8),
                               origin.y + static_cast<float>(y * 8),
                               origin.z + static_cast<float>(z * 12)};
-        for (const Q3AasCrossing& c : q3_aas_trace_areas(aas, origin, probe, 10)) {
+        for (const Q3AasCrossing& c : ge::gen3::aas_trace_areas(aas, origin, probe, 10)) {
           if (has_ways(c.area)) {
             const float d = sh::length(c.at - origin);
             if (d < best_d) {
@@ -496,7 +496,7 @@ bool add_stretch(sh::Vec3f from, sh::Vec3f to, float most, float& gone, sh::Vec3
 int32_t q3_bot_standing_area(const Q3BotLib& lib, sh::Vec3f origin, int32_t entity) {
   const Q3Aas& aas = *lib.aas;
   sh::Vec3f mins, maxs;
-  q3_aas_presence_box(aas, kQ3AasPresenceCrouch, mins, maxs);
+  ge::gen3::aas_presence_box(aas, kQ3AasPresenceCrouch, mins, maxs);
   Q3AasWorldHit under;
   if (lib.world.trace != nullptr)
     lib.world.trace(lib.world.context, origin, mins, maxs, {origin.x, origin.y, origin.z - 3},
@@ -524,8 +524,8 @@ int32_t q3_bot_standing_area(const Q3BotLib& lib, sh::Vec3f origin, int32_t enti
       aas.settings[static_cast<size_t>(here)].way_count > 0)
     return here;
   // On another body: the area of the ground under it.
-  const Q3AasHit down = q3_aas_trace(aas, origin, {origin.x, origin.y, origin.z - 800},
-                                     kQ3AasPresenceCrouch, nullptr, -1);
+  const Q3AasHit down = ge::gen3::aas_trace(aas, origin, {origin.x, origin.y, origin.z - 800},
+                                            kQ3AasPresenceCrouch, nullptr, -1);
   return q3_bot_way_area(lib, down.start_solid ? origin : down.end);
 }
 
