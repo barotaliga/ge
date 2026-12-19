@@ -445,6 +445,12 @@ std::vector<std::string> setting_answer(const Console& c, const Cvar& v, int det
   shown.related = related_names(c, v.name, v.related, v.help, v.values);
   std::vector<std::string> out = cvar_answer(shown, {}, detail);
   if (detail < kAnswerFull) return out;
+  // A name only a line set, which nothing in the game reads (an old config's): said so, and where.
+  if (const Origin* at = c.created_at(v.name); at != nullptr && v.help.empty()) {
+    std::string where = at->file.empty() ? std::string("a typed line") : at->file;
+    if (!at->file.empty() && at->line > 0) where += " line " + std::to_string(at->line);
+    out.push_back("Nothing in this game reads " + v.name + ": " + where + " made it.");
+  }
   if (!v.implied_by.empty()) {
     const Cvar* m = c.cvars().find(v.implied_by);
     out.push_back("Set by " + v.implied_by + " " + (m ? m->value : "") + " (without it: \"" +

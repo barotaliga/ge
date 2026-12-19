@@ -12,6 +12,7 @@
 #include <cctype>
 
 #include "console/lex.hpp"
+#include "console/preset.hpp"
 #include "console/tab_list.hpp"
 #include "console/words.hpp"
 
@@ -117,6 +118,7 @@ std::vector<Suggestion> ConsoleView::matches() const {
     s.kind = Suggestion::Kind::cvar;
     s.detail = v.value;
     s.choices = joined(value_choices(v), ", ");
+    if (v.help.empty() && c_.created_at(v.name) != nullptr) s.note = "nothing reads it";
   };
   for (const std::string& name : c_.complete(h)) {
     Suggestion s;
@@ -128,8 +130,11 @@ std::vector<Suggestion> ConsoleView::matches() const {
       s.detail = a->second.body;
     } else if (const auto m = c_.commands().find(name); m != c_.commands().end()) {
       s.detail = m->second.help;
+      // A preset's level is computed from the cvars it writes: shown as a setting's value is.
+      if (const auto p = c_.presets().find(name); p != c_.presets().end())
+        s.detail = "= " + preset_now(c_.cvars(), *p->second) + "  " + s.detail;
     }
-    if (s.kind != Suggestion::Kind::alias) s.note = spellings_of(c_, name);
+    if (s.kind != Suggestion::Kind::alias && s.note.empty()) s.note = spellings_of(c_, name);
     out.push_back(std::move(s));
   }
   // A game's spellings: its name for one of ours, said so.

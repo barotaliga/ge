@@ -7,6 +7,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/preset.hpp"
+#include "console/view.hpp"
 
 using namespace ge::console;
 
@@ -77,6 +78,32 @@ TEST(the_command_applies_and_answers) {
   CHECK_MSG(con.output().back() == "r_quality takes a level from 0 to 2.", con.output().back());
   con.execute("r_quality 1.5");
   CHECK(con.output().back() == "r_quality takes a level from 0 to 2.");
+}
+
+TEST(the_suggestions_show_the_level_the_cvars_make) {
+  Console con;
+  add_rows(con.cvars());
+  add_preset_command(con, kTable, "r_quality <level>: The picture's quality.");
+  ConsoleView v(con);
+  v.type("r_qual");
+  CHECK(v.suggestions().size() == 1);
+  CHECK_MSG(v.suggestions()[0].detail == "= 2  r_quality <level>: The picture's quality.",
+            v.suggestions()[0].detail);
+  con.execute("r_quality 1");
+  CHECK_MSG(v.suggestions()[0].detail.starts_with("= 1  "), v.suggestions()[0].detail);
+  con.execute("r_water low");  // a mix no level makes
+  CHECK_MSG(v.suggestions()[0].detail.starts_with("= custom (nearest 0)  "),
+            v.suggestions()[0].detail);
+}
+
+TEST(a_name_only_a_config_made_says_nothing_reads_it) {
+  Console con;
+  con.execute("seta r_smp 0; r_smp");
+  CHECK_MSG(con.output().back() == "Nothing in this game reads r_smp: a typed line made it.",
+            con.output().back());
+  ConsoleView v(con);
+  v.type("r_sm");
+  CHECK(v.suggestions().size() == 1 && v.suggestions()[0].note == "nothing reads it");
 }
 
 TEST(a_locked_row_is_named_and_the_rest_are_set) {
