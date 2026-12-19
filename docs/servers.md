@@ -933,7 +933,7 @@ in the server info as `sv_dlURL`, the key other QuakeWorld clients read, and Qua
 clients read ` dlserver=`; a client of another engine cannot check a pin, so to serve them too an
 operator sets a public certificate and `sv_http_url`.
 
-**The client** asks several files at once (`cl_http_maxconnections`), resumes a file cut short
+**The client** asks two files at once, resumes a file cut short
 from where it stopped (a `Range` request, three tries), holds every fetch together to
 `cl_http_maxrate` kB a second (0: no cap) and refuses a file larger than `cl_http_maxsize` MB.
 The console's download bar follows the fetch (`web_progress`).

@@ -112,7 +112,7 @@ struct Q3TvRelay {
   Q3TvWire wire;  // with `config.wire`: the match as the face shows it, on the engine's wire
   std::unique_ptr<ge::tv::TvHost> wire_host;  // the node our windows join (`serve_wire`)
   std::string wire_error;                     // why that node stopped taking the broadcast
-  Q3Beats beats;
+  ge::gen3::Beats beats;
 
   int64_t now_us = 0;  // this frame's clock
   int64_t last_bytes_us = 0, retry_at_us = -1;

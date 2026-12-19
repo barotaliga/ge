@@ -93,7 +93,7 @@ void play_session(con::Console& c, con::ConsoleView& v) {
                    .flags = con::kServer | con::kServerInfo,
                    .kind = value[0] >= 'a' ? con::CvarKind::text : con::CvarKind::number});
   c.execute("alias sv_dm \"exec dm.cfg\"");
-  c.execute("name Niclas; con_chat 1; con_bgtop 22304a; con_bgbottom 0a0d14; con_bgalpha 0.88");
+  c.execute("name Niclas; con_chat 1; con_bgalpha 0.88");
   auto line = [&](con::LineKind k, const char* text) {
     v.frame(0.5);
     v.add(k, text);
@@ -148,10 +148,10 @@ void run(ge::lab::Lab& lab) {
       {"size", std::to_string(w) + "x" + std::to_string(h)},
       {"con_height", "0.5"},
       {"con_speed", "3"},
-      {"con_bg", "22304a to 0a0d14 at 0.88"}};
+      {"con_bgalpha", "0.88"}};
   lab.shot({"down", "THE CONSOLE DOWN",
             "The tilde pressed: the console covers con_height of the screen over the game on a "
-            "gradient from con_bgtop to con_bgbottom, its scrollback above the input line, which "
+            "panel at con_bgalpha, its scrollback above the input line, which "
             "holds a half-typed /sv_dea: Tab would take the dim rest of sv_deathmatch, the one "
             "listed under it.",
             "server lines yellow, chat green, team cyan, nearby pale green, whispers magenta, "
@@ -344,7 +344,7 @@ void run(ge::lab::Lab& lab) {
                               " companion bots, " + (a.size() > 2 ? a[2] : std::string("average")));
                    });
     con::Button& attack = pc.add_button("attack", "fire while held");
-    pc.execute("con_bgtop 22304a; con_bgbottom 0a0d14; con_bgalpha 0.88");
+    pc.execute("con_bgalpha 0.88");
     for (const char* entry : {"coopgame 2 expert", "+coopgame 1 novice", "+attack", "+nothing"}) {
       pv.type(entry);
       pv.key(con::EditKey::enter);
@@ -381,10 +381,7 @@ void run(ge::lab::Lab& lab) {
     uc.cvars().add({.name = "r_scale", .fallback = "1", .min = 0.25, .max = 1});
     uc.cvars().add({.name = "r_water", .fallback = "high", .kind = con::CvarKind::text});
     uc.execute("alias low \"r_shadows 0; r_scale 0.5; r_water low\"");
-    for (const auto& [cvar, colour] :
-         {std::pair{"con_bgtop", "22304a"}, std::pair{"con_bgbottom", "0a0d14"},
-          std::pair{"con_bgalpha", "0.88"}})
-      uc.cvars().set(cvar, colour, con::Source::code);  // the game's own: no step
+    uc.cvars().set("con_bgalpha", "0.88", con::Source::code);  // the game's own: no step
     for (const char* entry : {"low", "r_scale 1", "undo", "undo", "undo", "redo"}) {
       uv.type(entry);
       uv.key(con::EditKey::enter);
@@ -429,10 +426,9 @@ void run(ge::lab::Lab& lab) {
     tc.cvars().add({.name = "r_water", .fallback = "high", .kind = con::CvarKind::text});
     tc.cvars().add({.name = "r_bloom", .fallback = "1", .kind = con::CvarKind::boolean});
     con::add_preset_command(tc, kTable, "r_quality <level>: The picture's quality.");
-    for (const auto& [cvar, colour] :
-         {std::pair{"con_bgtop", "22304a"}, std::pair{"con_bgbottom", "0a0d14"},
-          std::pair{"con_bgalpha", "0.88"}, std::pair{"con_height", "0.9"}})
-      tc.cvars().set(cvar, colour, con::Source::code);
+    for (const auto& [cvar, setting] :
+         {std::pair{"con_bgalpha", "0.88"}, std::pair{"con_height", "0.9"}})
+      tc.cvars().set(cvar, setting, con::Source::code);
     tc.execute("alias racemode \"r_quality 1; echo race mode\"");
     tc.execute("r_quality 2");
     for (const char* entry : {"type r_quality", "type r_quality 3", "type racemode"}) {

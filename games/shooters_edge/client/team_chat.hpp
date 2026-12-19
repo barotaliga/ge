@@ -1,26 +1,25 @@
 // TEAM CHAT AND THE GAME'S EVENTS IN A PLAYER'S CONFIG (docs/shooters-edge.md § Configs).
 // - **say and say_team** (`add_team_chat`): the line's PERCENT CODES are filled in from the
 //   player's own state, then its FUN CHARACTERS become the classic font's glyphs, then it is quoted
-//   and sent. `cl_parseSay 0` and `cl_parseFunChars 0` turn either pass off. With `cl_fakename`
-//   set, a team line starts with a carriage return, that name and `cl_fakename_suffix`, drawn over
-//   the `(name): ` the others' clients write (the canned messages then put no short name of their
-//   own). `cl_floodprot 1` keeps back a line past `cl_floodprot_messages` (4, at most 10) in any
-//   `cl_floodprot_persecond` (4) seconds, saying "Flood Protection".
+//   and sent. `cl_parseSay 0` sends the line as written. `cl_floodprot 1` keeps back a line past
+//   four in any four seconds, saying "Flood Protection".
 // - **The percent codes** (`fill_team_codes`): `%h` health, `%a` armour, `%A` its class word, `%c`
-//   cells, `%w` the weapon in hand and its ammunition (`rl:23`), `%b` the best weapon owned by
-//   `tp_weapon_order` and its ammunition (Quake II's by its own words, `rg`, `bfg`, best first),
-//   `%p` `%P` the powerups, `%R` the rune, `%u` what the player needs (`tp_need_*`), `%l` the place
-//   the player is in, `%d` where they last died this map, `%L` that place for five seconds after a
-//   death and the place now after, `%r` the last place named, `%S` the skin. `%[a]`, `%[h]`, `%[p]`
-//   add gold brackets when low (armour under 30, health under 50, a powerup held). `%%` is a `%`;
+//   cells, `%w` the weapon in hand and its ammunition (`rl:23`), `%b` the best weapon owned (best
+//   first: rockets, lightning, grenades, nails, shotguns) and its ammunition (Quake II's by its own
+//   words, `rg`, `bfg`, best first),
+//   `%p` `%P` the powerups, `%R` the rune, `%u` what the player needs (team_chat_codes.cpp's fixed
+//   limits), `%l` the place the player is in, `%d` where they last died this map, `%L` that place
+//   for five seconds after a death and the place now after, `%r` the last place named, `%S` the
+//   skin. `%[a]`, `%[h]`, `%[p]` add gold brackets when low (armour under 30, health under 50, a
+//   powerup held). `%%` is a `%`;
 //   `%<width>X` with `l`, `r` or `c` before the `>` pads or cuts
 //   (`%<5r>h`). `%i` the last pickup and where (`ra at quad`), `%X` the pickup, `%Y` its place, all
-//   for `tp_tooktimeout` seconds; `%k` and `%m` the same for five. What the player points at
+//   for 15 seconds; `%k` and `%m` the same for five. What the player points at
 //   (client/team_point.hpp): `%t` the thing and its place (`quaded enemy at ra`), `%x` the thing,
 //   `%y` its place (the player's own when nothing), `%j` the last thing pointed at within
-//   `tp_pointtimeout` seconds; `nothing` when there is none. `%q` names the quad. The player counts
+//   15 seconds; `nothing` when there is none. `%q` names the quad. The player counts
 //   (`%e %E %o %O %s`) need a server's leave and stay as written. Other letters stay as written.
-//   Every word is a `tp_name_*` setting (`rl`, `ga`, `quad`, `at`).
+//   Every word is a fixed name (`rl`, `ga`, `quad`, `at`; `team_word`).
 // - **Fun characters** (`fun_characters`): `$[` `$]` the gold brackets, `$0`..`$9` the gold digits,
 //   `$G $R $Y $B $W` the five lights, the slider, box, arrowhead, bar and dot glyphs, `$:` a new
 //   line, `$xHH` any byte. Outside chat (`chat` false) `^c` puts the next character in the font's
@@ -31,30 +30,29 @@
 //   `f_took` (a pickup) and `f_bonusflash` run when the event happens. On a server joined or a
 //   recording watched also `f_mapend` (the level's end), `f_countdownstart` (the server's `status`
 //   turned to countdown), `f_countdownbreak` (back to standby from it) and `f_flagdeath` in
-//   `f_death`'s place when the player died carrying a flag (`carries_flag`). `tp_triggers 0` stops
-//   them all; the deaths, `f_respawn` and `f_took` are a team's, run only with a teammate in the
-//   game or `tp_forceTriggers 1`. What fires outside a match has no gate (`hook_event`):
-//   `f_demostart`, `f_demoend`, `f_demomatchstart`, `f_focusgained`, the server list's
-//   `f_sbrefreshdone` and the spectator's camera `f_trackspectate` and `f_freeflyspectate`;
-//   `cfg_load` runs `f_cfgload` after the config it read; `f_start` and `f_exit` are the
-//   engine's (console/cfg.hpp).
+//   `f_death`'s place when the player died carrying a flag (`carries_flag`). The deaths,
+//   `f_respawn` and `f_took` are a team's, run only with a teammate in the game. What fires outside
+//   a match has no gate (`hook_event`): `f_demostart`, `f_demoend`, `f_demomatchstart`,
+//   `f_focusgained`, the server list's `f_sbrefreshdone` and the spectator's camera
+//   `f_trackspectate` and `f_freeflyspectate`; `cfg_load` runs `f_cfgload` after the config it
+//   read; `f_start` and `f_exit` are the engine's (console/cfg.hpp).
 // - **The canned messages** (`team_message`, the `tp_msg*` commands): `tp_msgreport`, `lost`,
 //   `need`, `safe`, `killme`, `help`, `utake`, `enemypwr`, `quaddead`, `getquad`, `getpent` and the
 //   one-line set (`yesok`, `nocancel`, `itemsoon`, `waiting`, `slipped`, `replace`, `trick`,
 //   `coming`) say the player's state to the team behind their short name (`nick`, else the name's
-//   first three letters, then `cl_fakename_suffix`); `tp_msgtook` the last pickup. `tp_msgpoint`
+//   first three letters, then `: `); `tp_msgtook` the last pickup. `tp_msgpoint`
 //   names what the player points at; seven others read it too.
 // - **`echo`** and `set_ex` fill in the codes and fun characters (`set_ex2` codes only).
 // - **The `$` macros** (`$health`, `$location`...) are team_macros.hpp's, added here.
 // The lines it prints are a player's: plain words, no next steps.
 // ge:summary Team chat in a player's config: percent codes, fun characters, f_ event triggers
 // ge:keywords say say_team percent-codes team-message fun-characters f_newmap f_spawn f_death
-// ge:keywords f_respawn f_weaponchange tp_triggers tp_forcetriggers cl_parsesay cl_parsefunchars
-// ge:keywords tp_name tp_need tp_weapon_order gold-brackets event-triggers tp_msgreport tp_msglost
+// ge:keywords f_respawn f_weaponchange cl_parsesay team-word
+// ge:keywords gold-brackets event-triggers tp_msgreport tp_msglost
 // ge:keywords tp_msgneed tp_msgsafe canned-messages f_cfgload f_demostart f_demoend echo
-// ge:keywords nick f_took tp_msgtook pickup took tp_tooktimeout tp_msgpoint tp_pointtimeout
-// ge:keywords pointing set_ex set_ex2 set_tp macrolist f_bonusflash cl_fakename cl_floodprot
-// ge:keywords cl_floodprot_messages cl_floodprot_persecond flood-protection f_mapend
+// ge:keywords nick f_took tp_msgtook pickup took tp_msgpoint
+// ge:keywords pointing set_ex set_ex2 set_tp macrolist f_bonusflash cl_floodprot
+// ge:keywords flood-protection f_mapend
 // ge:keywords f_countdownbreak f_flagdeath f_focusgained f_trackspectate f_freeflyspectate
 // ge:keywords f_demomatchstart f_sbrefreshdone carries-flag f_countdownstart
 // ge:skill shooter console
@@ -160,9 +158,9 @@ std::string hand_weapon_word(const ge::console::Console& con, const hud::Status&
 // first.
 void demo_event(ge::console::Console& con, TeamChat& chat, bool start, bool ran_out = false);
 
-// The player's `alias` queued whenever it exists, `tp_triggers` or not (that gates only what fires
-// inside a match): a recording's start, end and match start, the window's focus coming back, the
-// spectator's camera locked on a player (`f_trackspectate`) or let go of one (`f_freeflyspectate`).
+// The player's `alias` queued whenever it exists, with no teammate needed: a recording's start, end
+// and match start, the window's focus coming back, the spectator's camera locked on a player
+// (`f_trackspectate`) or let go of one (`f_freeflyspectate`).
 void hook_event(ge::console::Console& con, std::string_view alias);
 
 // Whether the player `state` is of carries a flag: a capture-the-flag flag's glow on him (Quake
@@ -174,5 +172,9 @@ bool carries_flag(const DemoState& state);
 // or more new ones run `f_bonusflash` once.
 void team_frame(ge::console::Console& con, TeamChat& chat, const hud::Status& status,
                 std::string_view map, int64_t bonuses = 0, const DemoState* state = nullptr);
+
+// The team messages' word or need `name` ("tp_name_rl", "tp_need_health"): the built-in one, or
+// a console setting of that name (empty when neither).
+std::string team_word(const ge::console::Console& c, std::string_view name);
 
 }  // namespace shooters_edge::client

@@ -35,6 +35,7 @@
 #include <utility>
 #include <vector>
 
+#include "console/manual.hpp"
 #include "server/match.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 
@@ -118,6 +119,14 @@ struct GameModule {
   // lobby of ours runs it: a match hosted here then records itself and a server says its `status`
   // as every game does (client/match_auto.hpp). False: its rules keep no match of their own.
   bool (*match_phase)(const RulesRunner& rules, ge::server::LobbyPhase& out) = nullptr;
+  // A lobby's team for the player in `slot` (0 none, 1 red, 2 blue) put where its `rules` keep a
+  // team besides the user info the lobby sets (a program's own field). Null: the user info is all.
+  void (*lobby_team)(const RulesRunner& rules, int slot, int team) = nullptr;
+  // Its rules' settings for the reference manual when `game` (a manual pass's first id: its own,
+  // or a game it plays) is its, appended to `out` in `layer`; false when not. Null: its rules made
+  // with no server describe them.
+  bool (*manual)(std::string_view game, const std::string& layer,
+                 std::vector<ge::console::ManualEntry>& out) = nullptr;
   // The file a mod folder's own compiled rules are ("vm/qagame.qvm"), which its rules play in
   // place of their own (`ModuleRules::module`); null: its rules host none.
   const char* mod_rules = nullptr;

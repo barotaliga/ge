@@ -343,8 +343,6 @@ void record_multiview(Q2NetServer& s) {
   q2_mvd_pump(s.mvd, s.now);
   if (s.game == nullptr) return;
   sv::Mvd2Capture cap;
-  cap.no_blend = s.mvd.cfg.noblend;
-  cap.no_gun = s.mvd.cfg.nogun;
   for (int i = 0; i < sh::kMaxClients; i++) cap.moves[i] = &s.game->players[i].move;
   const int64_t frame = frame_of(s);
   const bool level = s.mvd_level;

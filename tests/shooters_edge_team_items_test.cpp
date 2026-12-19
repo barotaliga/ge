@@ -49,7 +49,8 @@ TEST(tp_took_runs_f_took_and_tp_pickup_only_remembers) {
   ge::console::Console c;
   cl::TeamChat chat;
   cl::add_team_chat(c, chat);
-  c.execute("tp_forceTriggers 1; alias f_took \"set took_runs 1\"; set took_runs 0");
+  chat.teammates = [] { return true; };
+  c.execute("alias f_took \"set took_runs 1\"; set took_runs 0");
   c.execute("tp_took quad; tp_pickup ra");
   shooters_edge::hud::Status s;
   s.health = 100;

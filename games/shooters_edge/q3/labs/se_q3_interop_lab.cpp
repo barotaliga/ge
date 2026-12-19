@@ -371,7 +371,7 @@ void join(gl::Lab& lab, const std::string& server) {
     lab.fail("se-q3-interop: in the game, but the server did not act on what we sent (walked " +
                  to_fixed(travelled, 0) + " units, " + std::to_string(says_back) + " of " +
                  std::to_string(says_sent) + " lines came back)",
-             "next: the moves' key (q3_move_key) and the acknowledged command it reads; "
+             "next: the moves' key (ge::gen3::move_key) and the acknowledged command it reads; "
              "tests/shooters_edge_q3_client_message_test.cpp; skill: net");
 }
 

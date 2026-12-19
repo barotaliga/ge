@@ -8,8 +8,7 @@
 //
 // ge:summary The graph along the bottom of the screen: samples as columns (scr_timegraph,
 // ge:summary scr_debuggraph)
-// ge:keywords hud bottom-graph debug-graph scr_timegraph scr_debuggraph scr_debuggraph_height
-// ge:keywords scr_debuggraph_scale scr_debuggraph_shift
+// ge:keywords hud bottom-graph debug-graph scr_timegraph scr_debuggraph
 // ge:keywords bottom_graph_add draw_bottom_graph frame-time-columns
 // ge:skill ui perf
 // ge:test tests/hud_bottom_graph_test.cpp

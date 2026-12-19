@@ -12,6 +12,7 @@
 
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
 
 namespace shooters_edge::client {
@@ -90,8 +91,7 @@ const PointRow* row_of(const PointThing& t) {
 }
 
 std::string word(const con::Console& c, std::string_view name) {
-  const con::Cvar* v = c.cvars().find(name);
-  return v == nullptr ? std::string() : v->value;
+  return team_word(c, name);  // the built-in words first
 }
 
 // Whether `row` is in the pointing set under `deathmatch`.

@@ -264,7 +264,7 @@ void add_game_values(con::Console& con, TeamChat& chat) {
         out = {con::ExprValue::Kind::text, 0, m == con.macros().end() ? "" : m->second()};
         return true;
       },
-      con::MacroKind::team, "", "Your best weapon by tp_weapon_order, as $bestweapon.");
+      con::MacroKind::team, "", "Your best weapon's ammunition, as $bestweapon picks it.");
 }
 
 }  // namespace shooters_edge::client

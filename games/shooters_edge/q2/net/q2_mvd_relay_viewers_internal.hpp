@@ -97,9 +97,6 @@ std::string scoreboard(const Q2Channel& c);
 void draw(Q2Relay& r, Q2RelayViewer& rec);
 void touch(const Q2Relay& r, uint64_t key, int chan, uint8_t& type, uint16_t& flags,
            int16_t* stats);
-void stats_hack(const Q2Relay& r, int pov, int observer, const sv::Q2PlayerState& seen,
-                sv::Q2PlayerState& p);
-void filter_version(const Q2Relay& r, int level, std::string& text);
 std::unique_ptr<Q2RelayView> view_of(Q2Relay& r, Q2Channel& c, uint64_t key, int target);
 void announce(Q2Relay& r, const Q2RelayViewer& who, int chan, const std::string& text);
 void enter(Q2Relay& r, uint64_t key, int chan, int target);

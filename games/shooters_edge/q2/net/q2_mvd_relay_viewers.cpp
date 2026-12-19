@@ -282,13 +282,13 @@ void tell(Q2Relay& r, int chan, const std::string& text, int level) {
       if (Q2Viewer* q = viewer_of(r, rec)) print(*q, level, "[MVD] " + text + "\n");
 }
 
-// tv_freezehack: the intermission begun or ended by the spectator's move (the header).
+// The intermission begun or ended by the spectator's freeze (the header).
 void intermission(Q2Relay& r, Q2Channel& c, bool new_level) {
   sv::Mvd2Level now;
   const bool have = level_of(c, now);
   const int o = have ? now.observer : -1;
-  const bool frozen = r.cfg.freeze_hack && !new_level && o >= 0 &&
-                      size_t(o) < now.base.players.size() && now.base.players[size_t(o)].in &&
+  const bool frozen = !new_level && o >= 0 && size_t(o) < now.base.players.size() &&
+                      now.base.players[size_t(o)].in &&
                       now.base.players[size_t(o)].s.type == kPmFreeze;
   if (!frozen && !c.intermission) return;
   const bool ended = c.intermission && !frozen;

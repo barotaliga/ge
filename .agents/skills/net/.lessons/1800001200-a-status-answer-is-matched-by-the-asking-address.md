@@ -1,7 +1,7 @@
 ---
 title: A status answer is matched by the address that was asked, and a quiet console usually means the server was gone
 date: 2026-12-03
-scope: games/shooters_edge/q3/net/q3_browse.cpp, games/shooters_edge/q3/net/q3_net_server.cpp
+scope: kits/gen3/browse.cpp, games/shooters_edge/q3/net/q3_net_server.cpp
 concepts: [server-browser, status-answer, info-answer, heartbeat, flood-limit, interop-script]
 ---
 

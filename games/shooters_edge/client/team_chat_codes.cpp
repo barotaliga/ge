@@ -7,6 +7,7 @@
 // ge:skill shooter console
 // ge:test tests/shooters_edge_team_chat_test.cpp
 #include "shooters_edge/client/game_values.hpp"
+#include "shooters_edge/client/place_names.hpp"
 #include "shooters_edge/client/team_chat.hpp"
 #include "shooters_edge/client/team_macros.hpp"
 
@@ -20,6 +21,7 @@
 #include <cctype>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <tuple>
 #include <utility>
@@ -31,14 +33,113 @@ namespace con = ge::console;
 
 using namespace detail::team_chat;
 
+namespace {
+
+// The team messages' words and needs, built in: what each code writes for a thing (`tp_name_*`),
+// the thresholds below which %u says you need something (`tp_need_*`), how long what you took or
+// pointed at is remembered, and the order of the weapons best first. Read by name as the codes
+// fill a message; a name not here is read from the console's settings.
+struct Builtin {
+  std::string_view name;
+  std::string_view value;
+};
+
+constexpr Builtin kBuiltins[] = {
+    {"tp_name_axe", "axe"},
+    {"tp_name_sg", "sg"},
+    {"tp_name_ssg", "ssg"},
+    {"tp_name_ng", "ng"},
+    {"tp_name_sng", "sng"},
+    {"tp_name_gl", "gl"},
+    {"tp_name_rl", "rl"},
+    {"tp_name_lg", "lg"},
+    {"tp_name_blaster", "blaster"},
+    {"tp_name_mg", "mg"},
+    {"tp_name_cg", "cg"},
+    {"tp_name_hb", "hb"},
+    {"tp_name_rg", "rg"},
+    {"tp_name_bfg", "bfg"},
+    {"tp_name_hg", "hg"},
+    {"tp_name_armortype_ga", "g"},
+    {"tp_name_armortype_ya", "y"},
+    {"tp_name_armortype_ra", "r"},
+    {"tp_name_quad", "quad"},
+    {"tp_name_pent", "pent"},
+    {"tp_name_ring", "ring"},
+    {"tp_name_suit", "suit"},
+    {"tp_name_ga", "ga"},
+    {"tp_name_ya", "ya"},
+    {"tp_name_ra", "ra"},
+    {"tp_name_mh", "mega"},
+    {"tp_name_backpack", "pack"},
+    {"tp_tooktimeout", "15"},
+    {"tp_pointtimeout", "15"},
+    {"tp_name_rune1", "resistance"},
+    {"tp_name_rune2", "strength"},
+    {"tp_name_rune3", "haste"},
+    {"tp_name_rune4", "regeneration"},
+    {"tp_name_shells", "shells"},
+    {"tp_name_nails", "nails"},
+    {"tp_name_rockets", "rox"},
+    {"tp_name_cells", "cells"},
+    {"tp_name_armor", "armor"},
+    {"tp_name_health", "health"},
+    {"tp_name_weapon", "weapon"},
+    {"tp_name_nothing", "nothing"},
+    {"tp_name_at", "at"},
+    {"tp_name_none", ""},
+    {"tp_name_separator", "/"},
+    {"tp_name_rlg", "rlg"},
+    {"tp_name_enemy", "enemy"},
+    {"tp_name_teammate", ""},
+    {"tp_name_eyes", "eyes"},
+    {"tp_name_quaded", "quaded"},
+    {"tp_name_pented", "pented"},
+    {"tp_need_ga", "60"},
+    {"tp_need_ya", "80"},
+    {"tp_need_ra", "120"},
+    {"tp_need_health", "50"},
+    {"tp_need_weapon", "87"},
+    {"tp_need_rl", "1"},
+    {"tp_need_shells", "0"},
+    {"tp_need_nails", "0"},
+    {"tp_need_rockets", "5"},
+    {"tp_need_cells", "13"},
+    {"tp_name_status_green", "$G"},
+    {"tp_name_status_yellow", "$Y"},
+    {"tp_name_status_red", "$R"},
+    {"tp_name_status_blue", "$B"},
+    {"tp_name_status_white", "$W"},
+    {"tp_name_flag", "flag"},
+};
+
+const std::string_view* builtin(std::string_view name) {
+  for (const Builtin& b : kBuiltins)
+    if (b.name == name) return &b.value;
+  return nullptr;
+}
+
+}  // namespace
+
 namespace detail::team_chat {
 
 std::string word(const con::Console& c, std::string_view name) {
+  if (const std::string_view* b = builtin(name)) return std::string(*b);
   const con::Cvar* v = c.cvars().find(name);
   return v == nullptr ? std::string() : v->value;
 }
 
+}  // namespace detail::team_chat
+
+std::string team_word(const con::Console& c, std::string_view name) {
+  return detail::team_chat::word(c, name);
+}
+
+namespace detail::team_chat {
+
 double number(const con::Console& c, std::string_view name) {
+  if (const std::string_view* b = builtin(name))
+    return std::strtod(std::string(*b).c_str(), nullptr);
   const con::Cvar* v = c.cvars().find(name);
   return v == nullptr ? 0 : v->number;
 }
@@ -119,10 +220,9 @@ Needed needed(const con::Console& c, const hud::Status& s) {
   return n;
 }
 
-std::string here(const con::Console& c, const TeamChat& chat) {
+std::string here(const con::Console& /*c*/, const TeamChat& chat) {
   if (chat.places != nullptr) return fill_place_codes(*chat.places, "%l");
-  const std::string w = word(c, "tp_name_someplace");
-  return w.empty() ? "someplace" : w;
+  return std::string(kSomeplace);
 }
 
 bool took_fresh(const con::Console& c, const TeamChat& chat) {
@@ -147,16 +247,10 @@ void run_alias(con::Console& c, std::string_view name) {
 }
 
 std::string held_powers(const con::Console& c, const hud::Status& s) {
-  const bool letters = number(c, "tp_poweruptextstyle") == 1;
   std::string out;
-  if (s.powered(hud::Power::damage)) out += letters ? "{&c03Fq&cfff}" : word(c, "tp_name_quad");
-  if (letters) {
-    if (s.powered(hud::Power::cloak)) out += "{&cff0r&cfff}";
-    if (s.powered(hud::Power::shield)) out += "{&ce00p&cfff}";
-  } else {
-    if (s.powered(hud::Power::shield)) out += word(c, "tp_name_pent");
-    if (s.powered(hud::Power::cloak)) out += word(c, "tp_name_ring");
-  }
+  if (s.powered(hud::Power::damage)) out += word(c, "tp_name_quad");
+  if (s.powered(hud::Power::shield)) out += word(c, "tp_name_pent");
+  if (s.powered(hud::Power::cloak)) out += word(c, "tp_name_ring");
   return out;
 }
 
@@ -207,12 +301,10 @@ std::string powers(const con::Console& c, const hud::Status& s) {
 
 std::string best(const con::Console& c, const hud::Status& s) {
   if (s.keyed.set) return keyed_word(c, s, keyed_best(s), true);
-  for (const std::string& order : {word(c, "tp_weapon_order"), std::string("78654321")}) {
-    for (const char ch : order) {
-      const int d = ch - '0';
-      if (owns(s, d))
-        return weapon_word(c, d) + ":" + std::to_string(d == 1 ? 0 : ammo_of_digit(s, d));
-    }
+  for (const char ch : kWeaponOrder) {
+    const int d = ch - '0';
+    if (owns(s, d))
+      return weapon_word(c, d) + ":" + std::to_string(d == 1 ? 0 : ammo_of_digit(s, d));
   }
   return word(c, "tp_name_none") + ":0";
 }
@@ -233,10 +325,7 @@ std::string needs(const con::Console& c, const hud::Status& s) {
   return out.empty() ? word(c, "tp_name_nothing") : out;
 }
 
-std::string someplace(const con::Console& c) {
-  const std::string w = word(c, "tp_name_someplace");
-  return w.empty() ? "someplace" : w;
-}
+std::string someplace(const con::Console&) { return std::string(kSomeplace); }
 
 // The place `at` is in.
 std::string place_of(const con::Console& c, const TeamChat& chat, ge::shooter::Vec3f at) {

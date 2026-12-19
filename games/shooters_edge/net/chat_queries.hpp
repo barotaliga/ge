@@ -4,7 +4,7 @@
 // one question its client leaves unanswered. Header only: both link the shared network base.
 //
 // ge:summary The chat's version queries (f_version, f_server, f_fakeshaft) and our client's answers
-// ge:keywords f_version f_server f_fakeshaft version-query chat-query version-line cl_queries
+// ge:keywords f_version f_server f_fakeshaft version-query chat-query version-line
 // ge:skill net shooter
 // ge:test tests/shooters_edge_chat_ignore_test.cpp
 #pragma once

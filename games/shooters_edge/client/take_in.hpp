@@ -106,7 +106,7 @@ std::string take_in_basedir(BaseGame* base, const std::string& root, bool later)
 
 // The console's `import <folder or disc image>`: sets `*ask`, which the window takes in and opens.
 // With `music`, its tracks read from the game playing's folder (`*basedir`); with `remap` true
-// (Quake II's `ogg_remap_tracks`), the mission pack in `*game` asks the digital release's numbers.
+// (while Quake II is loaded), the mission pack in `*game` asks the digital release's numbers.
 void add_take_in_commands(ge::console::Console& con, std::string* ask, const std::string* basedir,
                           ge::audio::MusicConsole* music = nullptr,
                           const std::string* game = nullptr, const bool* remap = nullptr);

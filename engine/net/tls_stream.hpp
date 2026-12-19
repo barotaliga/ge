@@ -11,8 +11,8 @@
 //   (`/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/tls/certs/ca-bundle.crt`,
 //   `/etc/ssl/ca-bundle.pem`, `/etc/pki/tls/cacert.pem`, `/etc/ssl/cert.pem`: Debian and Ubuntu,
 //   Fedora, openSUSE, older Red Hat, macOS and Alpine). `TlsOptions::ca_pem` trusts those
-//   certificates alone instead (a test's own); `verify` false checks nothing (a player's
-//   `cl_http_insecure 1`). The server's name is checked against its certificate. A PIN
+//   certificates alone instead (a test's own); `verify` false checks nothing (a test's). The
+//   server's name is checked against its certificate. A PIN
 //   (`TlsOptions::pin`) trusts one certificate by its SHA-256 instead: a game server's own,
 //   made by itself (`tls_self_signed`), its digest told to its clients beside its address.
 // - A CERTIFICATE'S DIGEST (`tls_cert_sha256`): the SHA-256 of a PEM certificate's DER, the pin.

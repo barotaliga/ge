@@ -68,8 +68,6 @@ TEST(percent_codes_read_the_players_state) {
          "\x10"
          "34\x11 \x10y:25\x11 \x10quad\x11");
   expect(fill("%e %o"), "%e %o");
-  f.con.execute("tp_name_rl launcher; tp_weapon_order 2");
-  expect(fill("%w %b"), "launcher:23 sg:12");
 }
 
 // In Quake II the weapon codes name its own weapons, by its keys (hud::KeyedWeapons).
@@ -122,16 +120,13 @@ TEST(events_run_the_players_aliases) {
   s.health = 0;
   cl::team_frame(f.con, f.chat, s, "dm6");  // a death with no teammate: not run
   f.con.run();
-  f.con.execute("tp_forceTriggers 1");
+  f.chat.teammates = [] { return true; };  // now a teammate is on the board
   s.health = 100;
   s.weapon = hud::Weapon::shotgun;
   cl::team_frame(f.con, f.chat, s, "dm6");
   f.con.run();
   s.health = -5;
   cl::team_frame(f.con, f.chat, s, "dm6");
-  f.con.run();
-  f.con.execute("tp_triggers 0");
-  cl::team_frame(f.con, f.chat, s, "e1m1");
   f.con.run();
   std::string got;
   for (const std::string& l : f.con.output()) got += l + "|";
@@ -164,8 +159,8 @@ TEST(canned_messages_say_the_players_state) {
   expect(msg("coming"), "\rSai: quad coming $[{%l}$]");
   expect(msg("took"), "");
   expect(msg("point"), "");
-  f.con.execute("set nick cap; set tp_poweruptextstyle 1");
-  expect(msg("help"), "\rcap: {&c03Fq&cfff} {&cff0help&cfff} {&cff0[&cfff}{%l}{&cff0]&cfff} {%e}");
+  f.con.execute("set nick cap");
+  expect(msg("help"), "\rcap: quad {&cff0help&cfff} {&cff0[&cfff}{%l}{&cff0]&cfff} {%e}");
   hud::Status dead = rocketeer();
   dead.health = 0;
   cl::team_frame(f.con, f.chat, dead, "dm6");
@@ -215,7 +210,8 @@ TEST(a_recording_that_ran_out_runs_the_games_nextdemo_once) {
 
 TEST(pickups_are_read_from_the_state) {
   Fixture f;
-  f.con.execute("set name Sailor; alias f_took \"echo took\"; tp_forceTriggers 1");
+  f.con.execute("set name Sailor; alias f_took \"echo took\"");
+  f.chat.teammates = [] { return true; };
   hud::Status s = rocketeer();
   cl::team_frame(f.con, f.chat, s, "dm6");
   auto fill = [&](const char* t) { return cl::fill_team_codes(f.con, f.chat, t); };
@@ -236,7 +232,7 @@ TEST(pickups_are_read_from_the_state) {
   s.ammo[3] += 6;  // two kinds at once: a pack
   cl::team_frame(f.con, f.chat, s, "dm6");
   expect(fill("%X"), "pack");
-  s.t = 40;  // past tp_tooktimeout
+  s.t = 40;  // past the 15 seconds a pickup is kept
   cl::team_frame(f.con, f.chat, s, "dm6");
   expect(fill("%i"), "nothing");
   f.con.run();
@@ -252,8 +248,8 @@ TEST(set_ex_fills_in_and_set_tp_takes_only_teamplay_settings) {
   CHECK(f.con.cvars().find("said")->value == "34 \x10ok\x11");
   CHECK(f.con.cvars().find("said2")->value == "34 $[ok$]");
   f.con.clear_problems();
-  f.con.execute("set_tp tp_name_at near; set_tp cl_parseSay 0");
-  CHECK(f.con.cvars().find("tp_name_at")->value == "near");
+  f.con.execute("set tp_custom far; set_tp tp_custom near; set_tp cl_parseSay 0");
+  CHECK(f.con.cvars().find("tp_custom")->value == "near");
   CHECK(f.con.cvars().find("cl_parseSay")->value == "1" && !f.con.problems().empty());
   f.con.add_macro("health", [] { return std::string("34"); });
   f.con.clear_output();
@@ -270,9 +266,8 @@ TEST(the_team_macros_name_the_players_state) {
   expect(x("$health/$armor $armortype $shells $rockets $cells $ammo"), "34/25 y 12 23 30 23");
   expect(x("$weapon $weaponnum [$weapons] $bestweapon:$bestammo"), "rl 7 [rl/sg/axe] rl:23");
   expect(x("$powerups|$colored_powerups|$colored_short_powerups|$tp_powerups"), "quad|quad|q|quad");
-  f.con.execute("tp_poweruptextstyle 1");
   expect(x("$tp_powerups $need $location $took $point"),
-         "q armor/health someplace nothing nothing");
+         "quad armor/health someplace nothing nothing");
   expect(x("$ledstatus $ledpoint $matchstatus $team1"), "$R $B disconnected team1");
   hud::Status s = rocketeer();
   s.keyed.set = true;  // Quake II: its own weapons by their words
@@ -349,21 +344,19 @@ TEST(the_powerups_a_stream_tells_count_down_for_scripts) {
 TEST(a_made_up_name_and_flood_protection) {
   Fixture f;
   cl::team_frame(f.con, f.chat, rocketeer(), "dm6");
-  f.con.execute("cl_fakename Ace; say_team hi; say hi");
-  expect(f.sent[0], "say_team \"\rAce: hi\"");
-  expect(f.sent[1], "say \"hi\"");
-  f.con.execute("cl_floodprot 1; cl_floodprot_messages 3; cl_floodprot_persecond 10");
+  f.con.execute("cl_floodprot 1");
   f.con.clear_output();
-  f.con.execute("say a; say b; say c");
-  CHECK_MSG(f.sent.size() == 3, "the third line in ten seconds is held back");
+  f.con.execute("say a; say b; say c; say d; say e");
+  CHECK_MSG(f.sent.size() == 4, "the fifth line in four seconds is held back");
   CHECK(!f.con.output().empty() && f.con.output().back() == "Flood Protection");
 }
 
 TEST(a_death_with_the_flag_runs_f_flagdeath_in_f_deaths_place) {
   Fixture f;
   f.con.execute(
-      "alias f_death \"echo dead\"; alias f_flagdeath \"echo flag\"; tp_forceTriggers 1;"
+      "alias f_death \"echo dead\"; alias f_flagdeath \"echo flag\"; "
       "alias f_trackspectate \"echo track\"");
+  f.chat.teammates = [] { return true; };
   cl::DemoState s;
   s.format = cl::DemoFormat::client;
   s.protocol = 28;
@@ -384,8 +377,7 @@ TEST(a_death_with_the_flag_runs_f_flagdeath_in_f_deaths_place) {
   cl::team_frame(f.con, f.chat, st, "ctf1", 0, &s);
   f.con.clear_output();
   f.con.run();
-  f.con.execute("tp_triggers 0");
-  cl::hook_event(f.con, "f_trackspectate");  // the camera's hooks have no gate
+  cl::hook_event(f.con, "f_trackspectate");  // the camera's hooks need no teammate
   f.con.run();
   std::string got;
   for (const std::string& l : f.con.output()) got += l + "|";
@@ -421,7 +413,8 @@ TEST(a_strict_ruleset_keeps_scripts_off_the_team_macros_and_quiets_the_events) {
   rules.set_book(ge::classic::qw_rulesets());
   int impulses = 0;
   f.con.add_command("impulse", "", [&impulses](Console&, const ge::console::Args&) { ++impulses; });
-  f.con.execute("alias f_death \"echo dead\"; alias f_respawn \"echo back\"; tp_forceTriggers 1");
+  f.con.execute("alias f_death \"echo dead\"; alias f_respawn \"echo back\"");
+  f.chat.teammates = [] { return true; };
   hud::Status s = rocketeer();
   cl::team_frame(f.con, f.chat, s, "dm6");
   f.con.execute("impulse $health; if $health < 50 then impulse 7");

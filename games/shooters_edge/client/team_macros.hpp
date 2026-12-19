@@ -8,9 +8,9 @@
 //   weapon in hand's), `$weaponnum` (1..8; Quake II's key, 1..11).
 // - **Words**: `$armortype` (`tp_name_armortype_*`, `tp_name_none` with none), `$weapon` (in hand),
 //   `$weapons` (every one held, best first, joined by `tp_name_separator`), `$bestweapon` and
-//   `$bestammo` (by `tp_weapon_order`), `$powerups` (`tp_name_none` with none),
+//   `$bestammo` (rockets first), `$powerups` (`tp_name_none` with none),
 //   `$colored_powerups` (the same with no separator), `$colored_short_powerups` (`q`, `r`, `p`),
-//   `$tp_powerups` (one of the two by `tp_poweruptextstyle`), `$colored_armor` (the armour figure,
+//   `$tp_powerups` (the words), `$colored_armor` (the armour figure,
 //   `0` with none), `$need` (`%u`).
 // - **Places** (place_names.hpp): `$location` (`%l`), `$deathloc` (`%d`), `$lastloc` (`%L`),
 //   `$took` (`%X`), `$tookloc` (`%Y`), `$tookatloc` (`%i`), `$point` (`%x`), `$pointloc` (`%y`),

@@ -74,7 +74,7 @@ struct BitReader {
   std::span<const uint8_t> in;
   size_t bit = 0;
   bool damaged = false;  // a code that is no byte value was read
-  // Fields a delta sent as changed that read as what they were (q3_delta.hpp): the sender's
+  // Fields a delta sent as changed that read as what they were (gen3/delta.hpp): the sender's
   // record held what the wire does not carry (a negative zero, bits past the field's width).
   uint32_t unchanged_sends = 0;
 

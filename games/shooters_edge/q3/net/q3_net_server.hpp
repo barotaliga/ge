@@ -235,7 +235,7 @@ struct Q3ServerEnd {
   // A browser's asks (q3_browse.hpp): what is not in the server info, and the answers' bucket.
   std::string game_folder;
   bool pure = false;
-  Q3BrowseBucket browse;
+  ge::gen3::BrowseBucket browse;
 
   // The packs clients are told (q3_packs.hpp; the host fills them before a level and writes
   // `q3_packs_tell` into the system info), and the bytes of the pack a client names
@@ -285,7 +285,7 @@ void q3_server_restart(Q3ServerEnd& end, int32_t server_id);
 
 // What the end tells a browser of itself now (q3_browse.hpp): off the server info, the slots
 // and each client's (and each bot's) score and ping as the game last wrote them.
-Q3BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end);
+ge::gen3::BrowseFacts q3_server_browse_facts(const Q3ServerEnd& end);
 
 // One datagram from `from` at the server's clock `now_ms`.
 // Whether `a` is this machine itself (127.0.0.0/8, or ::1).

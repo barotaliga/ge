@@ -108,11 +108,10 @@ TEST(blood_sparks_and_steam_throw_their_counts) {
 }
 
 TEST(the_plain_big_and_speckless_explosions_are_the_rockets_ball) {
-  const ge::classic::Q2FxSwitches q;
   const float at[3] = {0, 0, 0}, up[3] = {0, 0, 1};
   for (int code : {35, 53, 54}) {
     cl::Q2ModelFx m[2];
-    CHECK(cl::q2_model_fx_of(code, 3, at, up, 0, q, m) == 1);
+    CHECK(cl::q2_model_fx_of(code, 3, at, up, 0, m) == 1);
     CHECK(m[0].model == cl::Q2FxModel::explosion && m[0].frames == 15 && m[0].base == 15);
     CHECK(m[0].light == 350 && m[0].scale == (code == 53 ? 2.0f : 1.0f));
   }
@@ -191,14 +190,11 @@ TEST(a_bolt_and_a_heat_beam_are_held_by_their_sources_and_let_go) {
   CHECK(!cl::q2_held_line(s, other, 0));
 }
 
-TEST(the_reckonings_plasma_explosion_is_explosion1_out_of_the_players_say) {
-  ge::classic::Q2FxSwitches q;
-  q.no_explosions = ge::classic::kQ2Rocket;
-  q.light_hacks = 2;
+TEST(the_reckonings_plasma_explosion_is_explosion1) {
   const float at[3] = {0, 0, 0}, up[3] = {0, 0, 1};
   cl::Q2ModelFx m[2];
   CHECK(cl::q2_blast_code("te_plasma_explosion") == 28);
-  CHECK(cl::q2_model_fx_of(28, 0, at, up, 0, q, m) == 1);
+  CHECK(cl::q2_model_fx_of(28, 0, at, up, 0, m) == 1);
   CHECK(m[0].drawn && m[0].light == 350 && m[0].frames == 15);
   CHECK(std::string_view(cl::q2_temp_sound(28, 0).name) == "weapons/rocklx1a.wav");
   cl::FxState s = state();

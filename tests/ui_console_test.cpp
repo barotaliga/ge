@@ -1,5 +1,5 @@
 // The drop-down console drawn: closed it draws only the notify lines; down, the panel covers the
-// view's share of the screen in con_bgtop to con_bgbottom with the edge under it, the input line
+// view's share of the screen in its colour with the edge under it, the input line
 // holds the prompt, the hint and the cursor, and the suggestions hang under the edge.
 //
 // ge:summary Tests the console's draw list: notify, panel and gradient, input, hint, suggestions
@@ -51,15 +51,15 @@ TEST(closed_it_draws_only_the_notify_lines) {
   CHECK(dl.size() == 2 && has_text_run(dl, "Ada: hi"));
 }
 
-TEST(down_the_panel_is_the_gradient_over_its_share_of_the_screen) {
+TEST(down_the_panel_covers_its_share_of_the_screen) {
   console::Console c;
   console::ConsoleView v(c);
-  c.execute("con_bgtop 400000; con_bgbottom 000040; con_bgalpha 1; con_height 0.5");
+  c.execute("con_bgalpha 1; con_height 0.5");
   v.toggle();
   v.frame(10);
   const ui::Image img = drawn(v);
-  CHECK(channel(img, 320, 2, 0) > 50 && channel(img, 320, 2, 2) < 10);      // red at the top
-  CHECK(channel(img, 320, 170, 2) > 50 && channel(img, 320, 170, 0) < 10);  // blue at the foot
+  CHECK(channel(img, 320, 2, 2) > channel(img, 320, 2, 0));      // the panel's blue-grey at the top
+  CHECK(channel(img, 320, 170, 2) > channel(img, 320, 170, 0));  // and at its foot
   CHECK(channel(img, 320, 300, 0) == 0 && channel(img, 320, 300, 2) == 0);  // the game below
 }
 

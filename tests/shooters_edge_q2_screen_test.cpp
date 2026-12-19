@@ -193,59 +193,6 @@ TEST(scr_showturtle_writes_a_frames_troubles_at_the_lower_left) {
   CHECK(bar.ops.empty());
 }
 
-TEST(gl_fontshadow_draws_each_letter_first_in_black_and_gl_bilerp_chars_smooths_it) {
-  cl::Q2Screen screen;
-  cl::Q2Bar bar;
-  bar.screen = &screen;
-  cl::BarPicture glyphs;
-  glyphs.image.width = glyphs.image.height = 128;
-  glyphs.image.rgba.assign(size_t{128} * 128 * 4, 255);
-  bar.pictures["pics/conchars.pcx"] = glyphs;
-  cl::add_q2_turtle(bar, cl::kQ2FrameNoDelta, 320, 240);  // one word: NODELTA, seven letters
-  ge::ui::DrawList dl;
-  dl.begin(320, 240);
-  cl::draw_q2_bar(dl, bar, 1);
-  CHECK_MSG(dl.cmds().size() == 7, std::to_string(dl.cmds().size()));
-  screen.font_shadow = 1;
-  screen.bilerp_chars = true;
-  dl.begin(320, 240);
-  cl::draw_q2_bar(dl, bar, 1);
-  CHECK_MSG(dl.cmds().size() == 14, std::to_string(dl.cmds().size()));
-}
-
-TEST(scr_font_writes_the_bars_text_in_its_own_letters_and_falls_back_to_conchars) {
-  cl::Q2Screen screen;
-  ge::console::Console con;
-  ge::console::Cvars& v = con.cvars();
-  v.bind({.name = "scr_font", .fallback = "conchars", .kind = ge::console::CvarKind::text},
-         &screen.font);
-  cl::Q2Bar bar;
-  bar.screen = &screen;
-  bar.console = &con;
-  cl::BarPicture glyphs, mine;
-  glyphs.image.width = glyphs.image.height = 128;
-  glyphs.image.rgba.assign(size_t{128} * 128 * 4, 255);
-  mine = glyphs;
-  mine.image.width = mine.image.height = 256;  // told apart by its size
-  mine.image.rgba.assign(size_t{256} * 256 * 4, 255);
-  bar.pictures["pics/conchars.pcx"] = glyphs;
-  bar.pictures["pics/mine.pcx"] = mine;
-  cl::add_q2_turtle(bar, cl::kQ2FrameNoDelta, 320, 240);
-  ge::ui::DrawList dl;
-  con.execute("scr_font mine");
-  dl.begin(320, 240);
-  cl::draw_q2_bar(dl, bar, 1);
-  CHECK(!dl.cmds().empty() && dl.cmds()[0].box.image == &bar.pictures["pics/mine.pcx"].image);
-  con.execute("scr_font gone");  // not in the packs: said, and set back
-  dl.begin(320, 240);
-  cl::draw_q2_bar(dl, bar, 1);
-  CHECK(!dl.cmds().empty() && dl.cmds()[0].box.image == &bar.pictures["pics/conchars.pcx"].image);
-  CHECK(screen.font == "conchars");
-  CHECK_MSG(
-      !con.output().empty() && con.output().back() == "Couldn't load pics/gone.pcx: not found",
-      con.output().empty() ? "" : con.output().back());
-}
-
 TEST(viewsize_under_100_tiles_backtile_round_the_smaller_view) {
   constexpr int kWide = 320, kHigh = 240, kTile = 64;
   CHECK(cl::view_rect(kWide, kHigh, 100).w == kWide);

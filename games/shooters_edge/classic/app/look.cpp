@@ -105,22 +105,10 @@ constexpr double kNearSoft = 0.4;
 
 }  // namespace
 
-namespace {
-
-// A liquid cvar's text as a number, or `fallback` when it is empty or not one.
-double alpha_text(const std::string& text, double fallback) {
-  double v = 0;
-  return !text.empty() && console::parse_number(text, v) ? v : fallback;
-}
-
-}  // namespace
-
 void liquid_alphas(const Picture& picture, const double map[4], bool allowed, double out[4]) {
   const double water = map[0] >= 0 ? map[0] : picture.water_alpha;
   out[0] = water;
-  out[1] = map[1] >= 0 ? map[1] : alpha_text(picture.slime_alpha, water);
-  out[2] = map[2] >= 0 ? map[2] : alpha_text(picture.lava_alpha, water);
-  out[3] = map[3] >= 0 ? map[3] : alpha_text(picture.tele_alpha, water);
+  for (int i = 1; i < 4; ++i) out[i] = map[i] >= 0 ? map[i] : water;
   for (int i = 0; i < 4; ++i) out[i] = allowed ? std::clamp(out[i], 0.0, 1.0) : 1.0;
 }
 
@@ -173,30 +161,6 @@ bool mip_nearest(const Picture& picture) {
 
 }  // namespace
 
-bool rgb_words(std::string_view text, double out[3]) {
-  double v[3];
-  size_t n = 0, i = 0;
-  while (i < text.size()) {
-    while (i < text.size() && (text[i] == ' ' || text[i] == '\t')) ++i;
-    if (i == text.size()) break;
-    size_t end = i;
-    while (end < text.size() && text[end] != ' ' && text[end] != '\t') ++end;
-    if (n == 3) return false;
-    const std::string word(text.substr(i, end - i));
-    char* stop = nullptr;
-    const double x = std::strtod(word.c_str(), &stop);
-    if (stop == word.c_str() || *stop != '\0' || !(x >= 0)) return false;
-    v[n++] = std::min(x, 255.0) / 255.0;
-    i = end;
-  }
-  if (n == 1)
-    v[1] = v[2] = v[0];
-  else if (n != 3)
-    return false;
-  for (size_t k = 0; k < 3; ++k) out[k] = v[k];
-  return true;
-}
-
 bool parse_forced_colours(std::string_view top, std::string_view bottom, int* out_top,
                           int* out_bottom) {
   if (top == "off" && bottom.empty()) {
@@ -229,33 +193,22 @@ bool parse_forced_colours(std::string_view top, std::string_view bottom, int* ou
 // under the open day.
 constexpr double kDayWhite = 0.78;
 
+// r_fastsky's colour (0..255).
+constexpr double kFastSky[3] = {70, 90, 120};
+
 ba::Options world_options(Look look, ba::Options base, const Picture& picture) {
   return world_options(look, std::move(base), picture, custom_stops(picture));
 }
 
 ba::Options world_options(Look look, ba::Options base, const Picture& picture, const Stops& stops) {
-  // r_drawflat and r_fastsky, either look.
-  base.flat_walls = picture.draw_flat == 1 || picture.draw_flat == 2;
-  base.flat_floors = picture.draw_flat == 1 || picture.draw_flat == 3;
+  // r_fastsky, either look: the sky one plain blue-grey.
   base.fast_sky = picture.fast_sky;
-  rgb_words(picture.wall_colour, base.wall_colour);
-  rgb_words(picture.floor_colour, base.floor_colour);
-  rgb_words(picture.sky_colour, base.sky_colour);
-  // Quake II's own (shooters_edge/classic/app/q2_fx_switches.hpp; another game's defaults change
-  // nothing): gl_drawsky 0 a black sky, gl_bilerp_skies 0 a sharp one, gl_saturation and gl_invert
-  // on the walls' and floors' textures.
+  for (int k = 0; k < 3; ++k) base.sky_colour[k] = kFastSky[k] / 255.0;
+  // Quake II's own flash edge (shooters_edge/classic/app/q2_fx_switches.hpp; another game's
+  // default changes nothing).
   const ge::classic::Q2FxSwitches& q2 = picture.q2fx;
-  if (!q2.draw_sky) {
-    base.fast_sky = true;
-    base.sky_colour[0] = base.sky_colour[1] = base.sky_colour[2] = 0;
-  }
-  base.crisp_sky = !q2.smooth_sky;
-  base.saturation = q2.saturation;
-  base.invert = q2.invert;
   // r_anisotropy (every game's) the filtered textures' taps.
   if (picture.anisotropy > 0) base.anisotropy = static_cast<int>(std::lround(picture.anisotropy));
-  base.lightmap_saturation = q2.lightmap_saturation;  // gl_coloredlightmaps
-  base.lerp_styles = q2.lerp_styles;                  // cl_lerp_lightstyles
   if (q2.dlight_falloff >= 0) base.dlight_falloff = q2.dlight_falloff == 0 ? 2 : 1;
   base.picmip = std::clamp(picture.picmip, 0, 4);  // r_picmip
   base.fullbright = picture.fullbright;            // r_fullbright
@@ -265,7 +218,7 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
   }
   if (look == Look::classic) {
     base.mode = ba::Mode::classic;
-    base.classic_light = world_light_scale(picture);  // intensity, r_modulate (_world)
+    base.classic_light = light_scale(picture);                      // intensity, r_modulate
     base.classic_lift = std::clamp(picture.light_lift, -1.0, 1.0);  // gl_brightness
     if (!picture.dynamic) base.dynamic_strength = 0;  // r_dynamic 0: no moment's light
     base.lighting = ba::Lighting::lightmaps;
@@ -294,8 +247,8 @@ ba::Options world_options(Look look, ba::Options base, const Picture& picture, c
     base.brightness *= 1 / (kDayWhite * ba::Options{}.brightness);
     base.minlight = 0;
     // intensity, r_modulate: the map's light, scaled where the classic look scales it
-    base.painted_gain = world_light_scale(picture);
-    base.strength *= world_light_scale(picture);
+    base.painted_gain = light_scale(picture);
+    base.strength *= light_scale(picture);
     base.crisp = crisp_textures(picture, look);  // r_texturemode, else filtered
     base.dynamic_strength = picture.dynamic ? picture.fx_lights : 0;
     base.lava_glow = picture.lava_glow;
@@ -379,19 +332,13 @@ double render_step(const Picture& picture) {
   return s >= 0.7071 ? 1.0 : s >= 0.3536 ? 0.5 : 0.25;
 }
 
-double world_light_scale(const Picture& picture) {
-  return light_scale(picture) * std::max(picture.q2fx.modulate_world, 0.0);
-}
-
 double model_light(const Picture& picture, Look look) {
   const ge::classic::Q2FxSwitches& q2 = picture.q2fx;
   const double mod = std::max(picture.light_modulate, 0.0);
-  const double once = mod * std::max(q2.modulate_entities, 0.0);
-  const double total = q2.double_light ? once * once : once;
+  const double total = q2.double_light ? mod * mod : mod;
   if (look == Look::classic) return total;  // the classic models take no other modulate
   // The modern look's models are lit at the world's brightness, its modulate in it already.
-  const double world = mod * std::max(q2.modulate_world, 0.0);
-  return world > 0 ? total / world : 0;
+  return mod > 0 ? total / mod : 0;
 }
 
 double light_scale(const Picture& picture) {

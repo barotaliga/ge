@@ -8,8 +8,6 @@
 
 #include <array>
 
-#include "shooters_edge/q1/server/qc_server.hpp"
-
 namespace shooters_edge::server {
 
 bool chat_in_match(const RulesCommon& s) {

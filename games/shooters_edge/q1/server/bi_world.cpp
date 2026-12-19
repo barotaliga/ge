@@ -18,6 +18,7 @@
 #include "progs/stdlib.hpp"
 #include "shooter/trace.hpp"
 #include "shooters_edge/q1/server/builtins.hpp"
+#include "shooters_edge/q1/server/qc_world.hpp"
 #include "shooters_edge/server/rules_world.hpp"
 #include "shooters_edge/server/shot_help.hpp"
 

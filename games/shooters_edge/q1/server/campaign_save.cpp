@@ -9,6 +9,7 @@
 // ge:skill shooter save
 // ge:test tests/shooters_edge_campaign_save_test.cpp
 #include "shooters_edge/q1/server/campaign_save.hpp"
+#include "shooters_edge/q1/server/qc_world.hpp"
 
 #include <algorithm>
 #include <cstring>

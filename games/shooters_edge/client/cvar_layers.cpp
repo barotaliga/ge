@@ -3,16 +3,13 @@
 // ge:summary The window's cvar layers: each game's own settings, the switch, the clashes printed
 // ge:keywords cvar-layer game-cvars per-game-cvar same own clash game-switch crosshair
 // ge:keywords vid_gamma s_volume gl_dynamic gl_lightmap cl_gun scr_centertime
-// ge:keywords intensity gl_modulate gl_brightness cl_blend cl_entities cl_particles cl_lights
-// ge:keywords cl_gibs cl_noglow logfile cl_disable_particles cl_disable_explosions
-// ge:keywords cl_dlight_hacks cl_muzzlelight_time cl_muzzleflashes
+// ge:keywords intensity gl_modulate cl_blend cl_entities cl_particles cl_lights
+// ge:keywords cl_gibs logfile
+// ge:keywords cl_muzzlelight_time cl_muzzleflashes
 // ge:keywords sshot_format sshot_dir image_jpeg_quality_level gl_screenshot_format
 // ge:keywords gl_screenshot_quality gl_screenshot_template gl_screenshot_compression
-// ge:keywords gl_partscale gl_partstyle gl_partshape gl_beamstyle gl_drawsky gl_bilerp_skies
-// ge:keywords gl_saturation gl_invert gl_anisotropy gl_waterwarp gl_fog gl_bilerp_pics
-// ge:keywords gl_gamma_scale_pics gl_modulate_world gl_modulate_entities gl_doublelight_entities
-// ge:keywords gl_dotshading gl_coloredlightmaps cl_lerp_lightstyles cl_rollhack
-// ge:keywords cl_smooth_explosions common-settings scr_consize scr_conalpha gl_consolefont
+// ge:keywords gl_anisotropy
+// ge:keywords common-settings scr_consize scr_conalpha gl_consolefont
 // ge:keywords r_drawparticles in_grab_windowed_mouse cl_net_clientport vid_reload gl_swapinterval
 // ge:keywords chase_active chase_back vid_flip_on_switch v_damagecshift_frac
 // ge:keywords gl_picmip gl_texturemode r_wallcolor r_floorcolor r_skycolor r_drawviewmodel
@@ -138,7 +135,7 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
   }
   con::CvarLayer layer(c.cvars(), v.layer);
   if (b.chat != nullptr) b.chat->named_sound.clear();  // only Quake II's cl_chat_sound sets it
-  if (b.console_view != nullptr) {  // only Quake II's con_auto_chat and stamps set them
+  if (b.console_view != nullptr) {  // only Quake II's typed-line rule and stamps set them
     b.console_view->game_chat = -1;
     b.console_view->stamps = false;
     b.console_view->list_mode = -1;  // our own Tab

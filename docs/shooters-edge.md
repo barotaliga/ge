@@ -1761,8 +1761,8 @@ every pass, and judged by captioned screenshots:
   z - bias, 0), by its distance from the eye (not its depth along the view, so turning on the
   spot changes nothing); the sky takes its fixed share; a glow added over the scene fades to
   black.
-- **See-through liquids** (M18i14): `r_wateralpha` (1: solid) and `r_slimealpha`,
-  `r_lavaalpha`, `r_telealpha` (empty: water's), or the map's own `wateralpha` and kin; a server
+- **See-through liquids** (M18i14): `r_wateralpha` (1: solid; slime, lava and a
+  teleporter's face follow it), or the map's own `wateralpha` and kin; a server
   that sets `watervis` 0 keeps every liquid solid, the window's own match or a server joined with
   `connect` alike, and a demo played back never is (`app/look.hpp`'s `liquid_alphas`,
   `watervis_allowed`). Our server tells clients with `sv_watervis 1`. The world

@@ -157,8 +157,7 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
 }
 
 gr::FlatFog world_fog(const WorldDraw& f) {
-  if (!f.picture->ce.fog) return {};    // r_fog 0: clear air
-  if (!f.picture->q2fx.fog) return {};  // Quake II's gl_fog 0: none at all
+  if (!f.picture->ce.fog) return {};  // r_fog 0: clear air
   ge::brush::MapFog fog = f.fog;
   if (f.picture->fog_serial != f.made.fog_serial) ge::brush::parse_fog(f.picture->fog, &fog);
   return ba::map_flat_fog(fog, f.picture->sky_fog);
@@ -466,10 +465,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   prepare_area_fog(d, f, view, o.mode == ba::Mode::v2);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
   gr::prepare_sky(f.skypass, view);
-  // The moment's lights less the kinds the player puts out (r_rocketlight and its kin).
-  const std::span<const effects::Light> lights =
-      f.picture ? look::kept_lights(*f.picture, fx.lights, f.kept)
-                : std::span<const effects::Light>(fx.lights);
+  const std::span<const effects::Light> lights(fx.lights);
   // r_drawentities 0: no figure, item or missile drawn, nor its shadow; the doors stay. The gibs
   // and still bodies the player hides go too, and the flames under r_drawflame 0
   // (model_filters.hpp). The visible weapons are swapped in here too (r_drawvweps).
@@ -697,7 +693,6 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
         : f.picture->q2fx.part_shape < 0
             ? gr::ParticleShape::capsule
             : static_cast<gr::ParticleShape>(f.picture->q2fx.part_shape + 1);
-    f.particles.settings.additive = f.picture->q2fx.additive_parts;
     gr::prepare_particles(d, f.particles, dt, view, f.w, f.h);
     // The cloud noise a classic load left to its bake: the fireballs and the modern look's passes
     // read it, so a frame with either waits for it (the same texels whenever it is filled).
@@ -716,9 +711,6 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       if (b.q2_trail)
         f.beam_looks[f.beam_draws.size()] =
             effects::q2_rail_trail_look(b.trail_m, b.trail_radius_m, b.trail_rgb, b.trail_fade_s);
-      // Quake II's gl_beamstyle 1: a laser or the rail's core a plain solid tube, no glow.
-      if ((b.laser || b.q2_trail) && f.picture->q2fx.round_beams)
-        effects::round_beam(f.beam_looks[f.beam_draws.size()]);
       const gr::BeamLook* look = b.laser || b.q2_trail ? &f.beam_looks[f.beam_draws.size()]
                                  : b.coil              ? &effects::rail_coil_look()
                                  : b.rail              ? &effects::rail_look()
@@ -747,7 +739,6 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
                            .item_pulse = f.picture->item_pulse && !f.picture->no_glow,
                            .items_still = f.picture->items_still,
                            .light = look::model_light(*f.picture, lk),
-                           .flat = !f.picture->q2fx.dot_shading,
                            .roll_hack = f.picture->q2fx.roll_hack,
                            .self = fx.has_self ? fx.self.entity : 0,
                            .shadows = f.picture->model_shadows,
@@ -833,14 +824,7 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   gr::set_post_warp(
       d, f.post[p],
       gr::arrival_warp(fx.arrival_s, fx_switches(*f.picture).arrival, fx.arrival_tint));
-  // Quake II's gl_waterwarp: under a liquid the whole view ripples, 0.25 % of the screen, five
-  // waves, a radian a second.
-  gr::PostRipple ripple;
-  if (f.picture->q2fx.water_warp && fx.screen.medium != effects::Medium::air) {
-    ripple.share = 0.0025;
-    ripple.phase = view.time_s;
-  }
-  gr::set_post_ripple(d, f.post[p], ripple);
+  gr::set_post_ripple(d, f.post[p], {});
   // Quake II's viewsize under 100: the whole view drawn smaller in the middle.
   const ViewRect vr = view_rect(f.out_w, f.out_h, f.picture->view_size);
   gr::set_post_view(d, f.post[p], {vr.x, vr.y, vr.w, vr.h}, f.out_w, f.out_h);
