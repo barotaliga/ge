@@ -449,8 +449,8 @@ bool seat_command(BotTeam& t, BotSeat& s, const std::string& line) {
             std::to_string(int(a.z)) + " to " + std::to_string(int(b.x)) + "," +
             std::to_string(int(b.y)) + "," + std::to_string(int(b.z));
     }
-    say(t, s.name + ": " + sb::pilot_mode_name(p.mode) + ", " + p.because + leg + "; movers" +
-               movers);
+    say(t,
+        s.name + ": " + sb::pilot_mode_name(p.mode) + ", " + p.because + leg + "; movers" + movers);
     return true;
   } else {
     bool trait = false;
