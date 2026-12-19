@@ -98,10 +98,7 @@ std::string q3_bot_unseated(Q3Server& s, int side) {
 
 void q3_ladder_start(Q3Server& s, bool restart) {
   Q3Game& g = s.game;
-  if (!restart) {
-    s.arena_bots.clear();
-    s.announce_due = 0;
-  }
+  if (!restart) s.arena_bots.clear();
   if (g.set.game_type != gc::kQ3GameSinglePlayer) return;
   const con::Cvar* file = q3_settings_of(s).find("g_arenasFile");
   const std::vector<Q3Arena> arenas =
@@ -114,10 +111,7 @@ void q3_ladder_start(Q3Server& s, bool restart) {
   const float wanted = asked != nullptr ? static_cast<float>(asked->number) : 2.0f;
   const float skill = q3_ladder_skill(wanted);
   if (skill != wanted) g.console.push_back("g_spSkill " + std::to_string(static_cast<int>(skill)));
-  for (Q3ArenaBot& bot : q3_arena_bots(*arena, skill)) {
-    bot.join_ms += g.level.time;
-    s.arena_bots.push_back(std::move(bot));
-  }
+  for (Q3ArenaBot& bot : q3_arena_bots(*arena, skill)) s.arena_bots.push_back(std::move(bot));
 }
 
 bool q3_bots_wanted(const Q3Server& s) {
@@ -129,14 +123,9 @@ Q3BotWish q3_bot_wish(Q3Server& s) {
   Q3BotWish wish;
   const Q3Game& g = s.game;
   if (s.map == nullptr || !q3_bots_wanted(s)) return wish;
-  // The bots held back (the arena's, `addbot`'s delay), each at its time.
-  const auto due =
-      std::stable_partition(s.arena_bots.begin(), s.arena_bots.end(),
-                            [&](const Q3ArenaBot& b) { return b.join_ms > g.level.time; });
-  for (auto it = due; it != s.arena_bots.end(); ++it) wish.add.push_back(std::move(it->words));
-  if (g.set.game_type == gc::kQ3GameSinglePlayer)
-    s.announce_due += static_cast<int>(s.arena_bots.end() - due);
-  s.arena_bots.erase(due, s.arena_bots.end());
+  // The arena's bots, asked for at once: each connects now and enters at its delay.
+  for (Q3ArenaBot& bot : s.arena_bots) wish.add.push_back(std::move(bot.words));
+  s.arena_bots.clear();
   if (g.set.game_type == gc::kQ3GameSinglePlayer) return wish;
   if (g.level.intermission_time != 0) return wish;
   if (s.bots_counted_at > g.level.time) s.bots_counted_at = 0;  // a new level's clock

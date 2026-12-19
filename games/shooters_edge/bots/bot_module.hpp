@@ -58,6 +58,9 @@ struct BotCall {
   // The rules hold the bot back and ask for it themselves when its time comes (`addbot`'s delay,
   // through the module's `wish`): nothing is seated now.
   bool later = false;
+  // Seated now and in the world this many ms later (`addbot`'s delay where the rules hold a
+  // connected bot back themselves): 0 enters at once.
+  int begin_ms = 0;
 };
 
 // What a game's rules ask of the seats: bots to add (each as the words after `addbot`) and the

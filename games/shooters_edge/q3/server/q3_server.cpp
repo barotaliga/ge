@@ -100,6 +100,7 @@ void q3_drop(void* r, int slot) {
   Q3Server& s = of(r);
   if (!seated(s, slot)) return;
   if (playing(s, slot)) q3_client_disconnect(s.game, slot);
+  s.begin_at[slot] = 0;  // a held-back bot's entry goes with it
   s.clients[slot] = ClientInfo{};
   s.hands[slot] = Q3Hand{};
   if (s.map != nullptr) after_call(s);
@@ -130,6 +131,7 @@ void q3_frame(void* r, const sh::Packet* packets, int count) {
   s.host_ms += s.sv.set.mintic * 1000;
   const int32_t step = 1000 / std::clamp(s.fps, 10, 125);
   while (s.host_ms + 1e-6 >= s.time_ms + step && s.pending_map.empty()) {
+    q3_begin_bots(s);
     q3_game_frame(s.game, s.time_ms += step);
     if (s.restart_at != 0 && s.time_ms > s.restart_at) {
       s.restart_at = 0;
@@ -324,6 +326,7 @@ void q3_borrowed_hand_in(Q3Server& s, int32_t time_ms, const sh::Packet* packets
   s.time_ms = time_ms;
   s.host_ms = time_ms;
   if (s.map == nullptr) return;
+  q3_begin_bots(s);
   for (int i = 0; i < count; ++i) take_packet(s, packets[i]);
 }
 
@@ -398,31 +401,51 @@ void q3_give_back_bot_slot(Q3Server& s, int slot) {
   if (s.bot_seat != nullptr) s.bot_seat(s.bot_ctx, RulesCommon::BotSeat::leave, slot, "", "");
 }
 
-void q3_seat_bot(Q3Server& s, int slot, const std::string& name, const Q3InfoPairs& info) {
+void q3_seat_bot(Q3Server& s, int slot, const std::string& name, const Q3InfoPairs& info,
+                 int32_t begin_ms) {
   const bool newcomer = slot >= 0 && slot < sh::kMaxClients && !s.clients[slot].active;
-  seat(s, slot, name, false, true, info);
-  // A bot let in late in single player is named by the announcer as it enters: its skin's
-  // announce sound (the model's when the skin is the default one), heard by everyone.
-  if (newcomer && s.announce_due > 0 && s.game.set.game_type == gc::kQ3GameSinglePlayer) {
-    --s.announce_due;
-    std::string model;
-    for (const auto& [key, value] : info)
-      if (key == "model") model = value;
-    const size_t cut = model.rfind('/');
-    std::string skin = cut == std::string::npos ? model : model.substr(cut + 1);
-    if (cut != std::string::npos) model.resize(cut);
-    if (ge::gen3::small_text(skin) == "default") skin = model;
-    if (!skin.empty()) {
-      Q3Ent& te = q3_temp_entity(s.game, {}, gc::kQ3EvGlobalSound);
-      te.s.event_parm = q3_sound_index(s.game, "sound/player/announce/" + skin + ".wav");
-      te.r.sv_flags |= kQ3SvBroadcast;
-    }
+  // Held back: connected now (its name and figure in every game's lists at once), in the world
+  // later. A full queue lets it in at once, and the console says so.
+  if (newcomer && begin_ms > 0 && q3_bots_waiting(s) >= kQ3BeginQueue) {
+    s.game.printed += "^3Unable to delay spawn\n";
+    begin_ms = 0;
   }
+  if (newcomer) s.begin_at[slot] = begin_ms > 0 ? s.game.level.time + begin_ms : 0;
+  seat(s, slot, name, false, true, info);
   // A bot that joins a game under way on a machine that plays it too: every player's game loads
   // the figures it put off (a pause now beats a newcomer drawn as another).
   const Q3Level& level = s.game.level;
   if (newcomer && s.map != nullptr && !s.game.set.dedicated && level.time - level.start_time > 1000)
     q3_send(s.game, -1, "loaddefered");
+}
+
+int q3_bots_waiting(const Q3Server& s) {
+  int n = 0;
+  for (int slot = 0; slot < sh::kMaxClients; ++slot) n += s.begin_at[slot] != 0 ? 1 : 0;
+  return n;
+}
+
+void q3_begin_bots(Q3Server& s) {
+  if (s.map == nullptr) return;
+  for (int slot = 0; slot < sh::kMaxClients; ++slot) {
+    if (s.begin_at[slot] == 0 || s.begin_at[slot] > s.game.level.time) continue;
+    s.begin_at[slot] = 0;
+    if (!playing(s, slot) || s.game.clients[slot].pers.connected != Q3Connected::connecting)
+      continue;
+    q3_client_begin(s.game, slot);
+    if (s.game.set.game_type != gc::kQ3GameSinglePlayer) continue;
+    // In single player the announcer names the bot as it enters: its skin's announce sound (the
+    // model's when the skin is the default one), heard by everyone.
+    std::string model = ge::gen3::info_get(s.game.user_info[slot], "model");
+    const size_t cut = model.rfind('/');
+    std::string skin = cut == std::string::npos ? model : model.substr(cut + 1);
+    if (cut != std::string::npos) model.resize(cut);
+    if (ge::gen3::small_text(skin) == "default") skin = model;
+    if (skin.empty()) continue;
+    Q3Ent& te = q3_temp_entity(s.game, {}, gc::kQ3EvGlobalSound);
+    te.s.event_parm = q3_sound_index(s.game, "sound/player/announce/" + skin + ".wav");
+    te.r.sv_flags |= kQ3SvBroadcast;
+  }
 }
 
 gc::Q3Command q3_command_of(Q3Server& s, int slot, const sh::MoveCmd& cmd) {

@@ -75,8 +75,8 @@ TEST(arenas_are_read_with_their_limits_and_their_bots_times) {
 
   const std::vector<sv::Q3ArenaBot> bots = sv::q3_arena_bots(*hall, 3);
   CHECK(bots.size() == size_t{2});
-  CHECK(bots[0].words == "rook 3.000000 free" && bots[0].join_ms == 2000);
-  CHECK(bots[1].words == "gull 3.000000 free" && bots[1].join_ms == 3500);
+  CHECK(bots[0].words == "rook 3.000000 free 2000" && bots[0].join_ms == 2000);
+  CHECK(bots[1].words == "gull 3.000000 free 3500" && bots[1].join_ms == 3500);
   // The training level holds its bots back ten seconds more.
   const std::vector<sv::Q3ArenaBot> trained = sv::q3_arena_bots(*sv::q3_arena_of(arenas, "pit"), 1);
   CHECK(trained.size() == size_t{2} && trained[0].join_ms == 12000 && trained[1].join_ms == 13500);
@@ -125,6 +125,14 @@ TEST(a_single_player_match_seats_its_arena_and_ends_on_the_winners_stand) {
   CHECK(s.game.set.frag_limit == 3);
   CHECK(s.game.set.time_limit == 0);
   CHECK(!in_match(1));
+  // Yet both are seated from the start, connecting: every game reads their names and figures
+  // with the level, so none is drawn in a stand-in's figure when it enters.
+  for (int slot : {1, 2}) {
+    CHECK(s.game.clients[slot].pers.connected == sv::Q3Connected::connecting);
+    CHECK_MSG(!ge::gen3::info_get(s.game.config[size_t(sv::kQ3CsPlayers) + size_t(slot)], "model")
+                   .empty(),
+              s.game.config[size_t(sv::kQ3CsPlayers) + size_t(slot)]);
+  }
   run(2000 - (s.game.level.time - start) + 200);
   CHECK(in_match(1));
   CHECK(!in_match(2));
