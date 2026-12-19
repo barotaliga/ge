@@ -36,9 +36,26 @@ namespace rig_bones_detail {
 using ge::core::Vec3;
 namespace gl = ge::lab;
 
-constexpr gl::Rgba kPart[12] = {{230, 120, 90},  {90, 170, 230},  {120, 210, 120}, {230, 200, 90},
-                                {190, 120, 230}, {90, 210, 200},  {240, 150, 190}, {170, 170, 90},
-                                {130, 140, 240}, {240, 170, 110}, {150, 220, 170}, {220, 110, 150}};
+// A part's colour: hues walked by the golden angle, so neighbours differ, bright on black.
+inline gl::Rgba part_colour(int part) {
+  const int hue = (part * 137) % 360, sector = hue / 60, f = (hue % 60) * 255 / 60;
+  const uint8_t hi = 235, lo = 95, up = uint8_t(lo + (hi - lo) * f / 255),
+                down = uint8_t(hi - (hi - lo) * f / 255);
+  switch (sector) {
+    case 0:
+      return {hi, up, lo};
+    case 1:
+      return {down, hi, lo};
+    case 2:
+      return {lo, hi, up};
+    case 3:
+      return {lo, down, hi};
+    case 4:
+      return {up, lo, hi};
+    default:
+      return {hi, lo, down};
+  }
+}
 constexpr gl::Rgba kWhite{250, 250, 250}, kJoin{110, 110, 115}, kProbe{255, 160, 40},
     kFin{90, 150, 255}, kTorn{240, 80, 60}, kSkin{170, 178, 190}, kFloor{90, 220, 110};
 constexpr int kPanel = 420, kBand = 22;
@@ -84,7 +101,7 @@ inline void draw_rest(gl::Picture& pic, const View& v, const std::vector<Vec3>& 
       const uint32_t i = tri[t + e], j = tri[t + (e + 1) % 3];
       const int pi = i < rig.part.size() ? rig.part[i] : 0,
                 pj = j < rig.part.size() ? rig.part[j] : 0;
-      v.line(pic, rest[i], rest[j], pi == pj ? kPart[pi % 12] : kJoin);
+      v.line(pic, rest[i], rest[j], pi == pj ? part_colour(pi) : kJoin);
     }
   const ge::ragdoll::RigFit fit = ge::ragdoll::fit_rig(rig, rest, ge::ragdoll::Frame{});
   const auto radius = ge::ragdoll::joint_radii(rig.shape, fit.fit);
@@ -195,7 +212,7 @@ inline void draw_bends(gl::Picture& pic, int y0, const std::vector<Bend>& bends,
   for (size_t r = 0; r < bends.size(); r++) {
     const Bend& b = bends[r];
     const int y = y0 + 24 + int(r) * kBendRow;
-    const gl::Rgba col = kPart[rig.part_of[size_t(b.out)] % 12];
+    const gl::Rgba col = part_colour(rig.part_of[size_t(b.out)]);
     gl::draw_text(pic, 8, y + 4,
                   "joint " + std::to_string(b.joint) + "  bone " + std::to_string(b.in) + " > " +
                       std::to_string(b.out),
