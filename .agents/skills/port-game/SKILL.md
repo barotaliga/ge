@@ -53,7 +53,9 @@ session writes only code of that tier. A generation kit is GPL-2.0-or-later even
 it is GPL-3.0-or-later: a session that read the version 3 game's source never writes to the kit.
 A part moves into the kit from the kit's first game in a GPL-2.0-or-later session; what only the
 version 3 game's source can answer reaches the kit through the clean room. A rewrite is our
-structure, names and data, and it passes `tools/similarity.mjs compare` (`lift` skill).
+structure, names and data, and it passes `tools/similarity.mjs compare` (`lift` skill). This tree's own GPL
+directories (the kit, the first game's module) record no read: a version 3 session reads them to
+link them and writes only to its own module.
 
 ## 3. The steps and who owns each
 

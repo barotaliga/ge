@@ -40,6 +40,39 @@
       "excludeWhy": "third-party code shipped beside the game under its own terms (a C compiler, the JPEG library, the editor and its libraries, a spline library) and the release's bundled zlib copy (zlib licence), not its GPL code"
     },
     {
+      "name": "rtcw-sp",
+      "title": "Return to Castle Wolfenstein, single player (id Software's source release)",
+      "repo": "https://github.com/id-Software/RTCW-SP",
+      "commit": "70951bc71b730efe6bcb07db7ae76ef0c4ae7c14",
+      "licence": "GPL-3.0-or-later",
+      "forkOf": "quake3",
+      "exclude": [
+        "src/jpeg-6",
+        "src/ft2",
+        "src/splines",
+        "src/qcommon/unzip.c",
+        "src/qcommon/unzip.h",
+        "src/qcommon/md4.c"
+      ],
+      "excludeWhy": "code the release names as excluded from the GPL (its zlib copy, the MD4 routine, the JPEG library) and third-party code shipped beside it under its own terms (FreeType, a spline library)"
+    },
+    {
+      "name": "rtcw-mp",
+      "title": "Return to Castle Wolfenstein, multiplayer (id Software's source release)",
+      "repo": "https://github.com/id-Software/RTCW-MP",
+      "commit": "937b209a3c14857bea09a692545c59ac1a241275",
+      "licence": "GPL-3.0-or-later",
+      "forkOf": "quake3",
+      "exclude": [
+        "src/jpeg-6",
+        "src/splines",
+        "src/qcommon/unzip.c",
+        "src/qcommon/unzip.h",
+        "src/qcommon/md4.c"
+      ],
+      "excludeWhy": "code the release names as excluded from the GPL (its zlib copy, the MD4 routine, the JPEG library) and third-party code shipped beside it under its own terms (a spline library)"
+    },
+    {
       "name": "q2pro",
       "title": "Q2PRO (a community Quake II client and server)",
       "repo": "https://github.com/q2pro/q2pro",
