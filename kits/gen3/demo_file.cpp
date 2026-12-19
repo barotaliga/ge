@@ -20,13 +20,13 @@ int32_t read_i32(std::span<const uint8_t> b, size_t at) {
 }
 
 Block next_block(std::span<const uint8_t> file, size_t& at, int32_t& sequence,
-                 std::span<const uint8_t>& message, int32_t& length) {
+                 std::span<const uint8_t>& message, int32_t& length, size_t most) {
   if (at == file.size()) return Block::end;
   if (file.size() - at < 8) return Block::cut;
   sequence = read_i32(file, at);
   length = read_i32(file, at + 4);
   if (length == -1) return Block::mark;
-  if (length < 0 || size_t(length) > kMaxMessage) return Block::bad;
+  if (length < 0 || size_t(length) > most) return Block::bad;
   if (file.size() - at - 8 < size_t(length)) return Block::cut;
   message = file.subspan(at + 8, size_t(length));
   at += 8 + size_t(length);
@@ -46,7 +46,7 @@ void put_i32(std::vector<uint8_t>& out, int32_t v) {
 bool is_demo(std::span<const uint8_t> bytes) {
   if (bytes.size() < 8) return false;
   const int32_t length = demo_file_detail::read_i32(bytes, 4);
-  if (length < 5 || size_t(length) > kMaxMessage) return false;
+  if (length < 5 || size_t(length) > kLongestBlock) return false;
   // The message's start: the acknowledged command, then server commands, if any, up to the game
   // state. Its end need not have come yet.
   BitReader r{bytes.subspan(8, std::min(size_t(length), bytes.size() - 8))};

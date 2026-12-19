@@ -202,11 +202,13 @@ std::vector<int32_t> cut_areas(const Aas& aas, const Touches& t) {
     if (roots_children > 1) cut[static_cast<size_t>(start)] = true;
   }
   std::vector<int32_t> out;
-  constexpr int32_t kMarked = kAasTeleporter | kAasJumpPad | kAasMover | kAasDoNotEnter;
+  const AasMarks marks = aas_marks(aas.version);
+  const int32_t marked =
+      kAasTeleporter | kAasJumpPad | kAasDoNotEnter | marks.mover | marks.do_not_enter_large;
   for (int32_t a = 1; a < n; ++a) {
     const AasAreaSettings& s = aas.settings[static_cast<size_t>(a)];
     if (cut[static_cast<size_t>(a)] && (s.flags & kAasGrounded) != 0 &&
-        (s.flags & kAasLiquid) == 0 && (s.contents & kMarked) == 0)
+        (s.flags & kAasLiquid) == 0 && (s.contents & marked) == 0)
       out.push_back(a);
   }
   return out;
