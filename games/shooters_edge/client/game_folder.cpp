@@ -21,9 +21,9 @@
 #include "shooters_edge/classic/level_string.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/game_module.hpp"
+#include "shooters_edge/server/progs_path.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -226,8 +226,7 @@ bool load_programs(const GameAdapter& adapter, const SearchPath& files,
   out.arsenal.clear();
   bool loaded = false;
   if (!progs_path.empty()) {
-    std::string source;
-    loaded = shooters_edge::server::load_mod(progs_path, out.progs, source, error);
+    loaded = shooters_edge::server::load_progs_path(progs_path, out.progs, error);
   } else if (std::filesystem::path lib; sv::folder_library(files.folder, lib) != nullptr) {
     // A mod folder's game library (a module's interface, Quake II's): it plays the match; the
     // stands in for the rest.
