@@ -22,8 +22,7 @@
 #include <string_view>
 #include <vector>
 
-#include "shooters_edge/q3/server/q3_aas_route.hpp"
-#include "shooters_edge/q3/server/q3_aas_sample.hpp"
+#include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 
@@ -120,7 +119,8 @@ bool over_pit(Q3Brains& br, sh::Vec3f top) {
 void add_button(Q3Brains& br, const Q3Ent& button, Q3TrapFloor& t) {
   const sh::Vec3f mid = button.pos1 + (button.r.mins + button.r.maxs) * 0.5f;
   const sh::Vec3f reach{kButtonReach, kButtonReach, kButtonReach};
-  for (const int32_t a : q3_aas_box_areas(*br.lib.aas, mid - reach, mid + reach, kButtonAreas))
+  for (const int32_t a :
+       ge::gen3::aas_box_areas(*br.lib.aas, mid - reach, mid + reach, kButtonAreas))
     if (q3_brain_area_has_ways(br, a)) {
       t.buttons.push_back(a);
       return;
@@ -137,9 +137,9 @@ uint64_t near_button(Q3Brains& br, const Q3TrapFloor& t) {
     if (area <= 0) continue;
     const auto walk = [&](int32_t button) {
       int32_t time = 0, way = 0;
-      return area == button ||
-             (q3_aas_route(br.lib.lib->routes, area, &at, button, q3tfl::kDefault, time, way) &&
-              time <= kButtonWalk);
+      return area == button || (ge::gen3::aas_route(br.lib.lib->routes, area, &at, button,
+                                                    q3tfl::kDefault, time, way) &&
+                                time <= kButtonWalk);
     };
     if (std::any_of(t.buttons.begin(), t.buttons.end(), walk)) near |= uint64_t{1} << n;
   }
@@ -156,9 +156,9 @@ void find_traps(Q3Brains& br) {
     if (!over_pit(br, {(lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f, lo.z})) continue;
     Q3TrapFloor t;
     t.entity = n;
-    t.areas =
-        q3_aas_box_areas(*br.lib.aas, {lo.x + kTrapInset, lo.y + kTrapInset, hi.z + 1},
-                         {hi.x - kTrapInset, hi.y - kTrapInset, hi.z + kTrapStand}, kTrapAreas);
+    t.areas = ge::gen3::aas_box_areas(*br.lib.aas, {lo.x + kTrapInset, lo.y + kTrapInset, hi.z + 1},
+                                      {hi.x - kTrapInset, hi.y - kTrapInset, hi.z + kTrapStand},
+                                      kTrapAreas);
     if (t.areas.empty()) continue;
     for (int32_t k = gc::kQ3MaxClients; k < g.level.entity_count; ++k)
       if (g.ents[k].in_use && g.ents[k].class_name == "func_button" &&
@@ -170,7 +170,7 @@ void find_traps(Q3Brains& br) {
 
 void shut_trap(Q3Brains& br, Q3TrapFloor& t, bool shut) {
   if (t.shut == shut) return;
-  for (const int32_t a : t.areas) q3_aas_open_area(br.lib.lib->routes, a, !shut);
+  for (const int32_t a : t.areas) ge::gen3::aas_open_area(br.lib.lib->routes, a, !shut);
   t.shut = shut;
   br.trap_shuts += shut ? 1 : 0;
 }

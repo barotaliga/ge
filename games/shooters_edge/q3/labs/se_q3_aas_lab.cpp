@@ -40,7 +40,6 @@
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
-#include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_bot_goals.hpp"
 #include "shooters_edge/q3/server/q3_bot_hands.hpp"
 #include "shooters_edge/q3/server/q3_bot_move.hpp"
@@ -252,7 +251,7 @@ void run(gl::Lab& lab) {
   std::shared_ptr<const ge::brush::Map> map;
   std::function<bool(std::string_view, std::string&)> read;
   if (pack.empty()) {
-    file = sv::q3_aas_bytes(two_rooms());
+    file = ge::gen3::aas_bytes(two_rooms());
   } else {
     read = lb::pack_reader(pack);
     std::string bytes;
@@ -268,9 +267,10 @@ void run(gl::Lab& lab) {
     map = spec.brushes;
   }
   sv::Q3Aas aas;
-  if (!sv::q3_aas_read(file, aas, error)) {
-    lab.fail("the bot map does not read: " + error,
-             "next: read q3_aas_read (q3/server/q3_aas.cpp) at the lump named. Skill: bots.");
+  if (!ge::gen3::aas_read(file, aas, error)) {
+    lab.fail(
+        "the bot map does not read: " + error,
+        "next: read ge::gen3::aas_read (q3/server/q3_aas.cpp) at the lump named. Skill: bots.");
     return;
   }
   const std::string shown = pack.empty() ? std::string("two rooms") : name;
@@ -302,8 +302,8 @@ void run(gl::Lab& lab) {
   int unknown = 0;
   for (size_t i = 1; i < aas.ways.size(); ++i) {  // way 0 holds nothing
     const sv::Q3AasWay& w = aas.ways[i];
-    const int k = static_cast<int>(sv::q3_travel_of(w));
-    if (k >= 0 && k < sv::kQ3TravelKinds && kind_of(sv::q3_travel_of(w)) != nullptr)
+    const int k = static_cast<int>(ge::gen3::travel_of(w));
+    if (k >= 0 && k < sv::kQ3TravelKinds && kind_of(ge::gen3::travel_of(w)) != nullptr)
       ++count[static_cast<size_t>(k)];
     else
       ++unknown;
@@ -339,7 +339,7 @@ void run(gl::Lab& lab) {
       // bot map's standing body comes down is where a bot starts.
       const sh::Vec3f put{x, y, z + 9};
       const sv::Q3AasHit fall =
-          sv::q3_aas_trace(aas, put, {x, y, z - 256}, sv::kQ3AasPresenceStand, nullptr, -1);
+          ge::gen3::aas_trace(aas, put, {x, y, z - 256}, sv::kQ3AasPresenceStand, nullptr, -1);
       spawns.push_back(fall.start_solid || fall.fraction >= 1 ? put : fall.end);
     }
   } else {
@@ -347,17 +347,17 @@ void run(gl::Lab& lab) {
   }
   int placed = 0;
   for (const sh::Vec3f p : spawns)
-    if (sv::q3_aas_area_at(aas, p) > 0) ++placed;
+    if (ge::gen3::aas_area_at(aas, p) > 0) ++placed;
   lab.metric("spawns", static_cast<double>(spawns.size()), "spawns");
   lab.metric("spawns-in-an-area", placed, "spawns");
   if (placed != static_cast<int>(spawns.size()))
     lab.fail(std::to_string(spawns.size() - static_cast<size_t>(placed)) + " of " +
                  std::to_string(spawns.size()) + " spawn points lie in no area of the bot map",
-             "next: read q3_aas_area_at (q3/server/q3_aas.cpp). Skill: bots.");
+             "next: read ge::gen3::aas_area_at (q3/server/q3_aas.cpp). Skill: bots.");
 
   // Routes between every two spawn points, as a bot with the default kinds of way times them, and
   // the longest of them walked way by way.
-  sv::Q3AasRoutes routes = sv::q3_aas_routes(aas);
+  sv::Q3AasRoutes routes = ge::gen3::aas_routes(aas);
   int found = 0, asked = 0, longest = 0;
   size_t from_at = 0, to_at = 0;
   double total = 0;
@@ -366,9 +366,10 @@ void run(gl::Lab& lab) {
       if (i == j) continue;
       ++asked;
       int32_t time = 0, way = 0;
-      const int32_t from = sv::q3_aas_area_at(aas, spawns[i]),
-                    to = sv::q3_aas_area_at(aas, spawns[j]);
-      if (!sv::q3_aas_route(routes, from, &spawns[i], to, sv::q3tfl::kDefault, time, way)) continue;
+      const int32_t from = ge::gen3::aas_area_at(aas, spawns[i]),
+                    to = ge::gen3::aas_area_at(aas, spawns[j]);
+      if (!ge::gen3::aas_route(routes, from, &spawns[i], to, sv::q3tfl::kDefault, time, way))
+        continue;
       ++found;
       total += time;
       if (time > longest) {
@@ -386,17 +387,17 @@ void run(gl::Lab& lab) {
   if (found != asked)
     lab.fail(std::to_string(asked - found) + " of " + std::to_string(asked) +
                  " routes between spawn points were not found",
-             "next: read q3_aas_route (q3/server/q3_aas_route.cpp). Skill: bots.");
+             "next: read ge::gen3::aas_route (q3/server/q3_aas_route.cpp). Skill: bots.");
   // The longest route, way by way: the place a bot heads for after each.
   std::vector<sh::Vec3f> walked;
   if (found > 0) {
-    int32_t area = sv::q3_aas_area_at(aas, spawns[from_at]);
-    const int32_t goal = sv::q3_aas_area_at(aas, spawns[to_at]);
+    int32_t area = ge::gen3::aas_area_at(aas, spawns[from_at]);
+    const int32_t goal = ge::gen3::aas_area_at(aas, spawns[to_at]);
     sh::Vec3f at = spawns[from_at];
     walked.push_back(at);
     for (int step = 0; step < 512 && area != goal; ++step) {
       int32_t time = 0, way = 0;
-      if (!sv::q3_aas_route(routes, area, &at, goal, sv::q3tfl::kDefault, time, way)) break;
+      if (!ge::gen3::aas_route(routes, area, &at, goal, sv::q3tfl::kDefault, time, way)) break;
       const sv::Q3AasWay& w = aas.ways[static_cast<size_t>(way)];
       walked.push_back(w.start);
       walked.push_back(w.end);
@@ -408,7 +409,7 @@ void run(gl::Lab& lab) {
     lab.metric("routes.longest-ways", static_cast<double>(ways_walked), "ways");
     if (area != goal)
       lab.fail("the longest route did not reach its goal when walked way by way",
-               "next: read q3_aas_route (q3/server/q3_aas_route.cpp). Skill: bots.");
+               "next: read ge::gen3::aas_route (q3/server/q3_aas_route.cpp). Skill: bots.");
   }
 
   // The bots' foresight on the bot map: every spawn point stood on, and every walking way run
@@ -421,7 +422,7 @@ void run(gl::Lab& lab) {
   int walks = 0, reached = 0;
   for (size_t i = 1; i < aas.ways.size(); ++i) {
     const sv::Q3AasWay& w = aas.ways[i];
-    if (sv::q3_travel_of(w) != sv::Q3Travel::walk) continue;
+    if (ge::gen3::travel_of(w) != sv::Q3Travel::walk) continue;
     ++walks;
     sv::Q3AasMoveAsk ask;
     ask.origin = w.start;
@@ -462,11 +463,11 @@ void run(gl::Lab& lab) {
   int moved = 0, arrived = 0, thinks = 0;
   for (size_t i = 0; i < spawns.size(); ++i) {
     for (size_t j = 0; j < spawns.size(); ++j) {
-      const int32_t goal_area = sv::q3_aas_area_at(aas, spawns[j]);
+      const int32_t goal_area = ge::gen3::aas_area_at(aas, spawns[j]);
       int32_t time = 0, way = 0;
       if (map == nullptr || i == j ||
-          !sv::q3_aas_route(routes, sv::q3_aas_area_at(aas, spawns[i]), &spawns[i], goal_area,
-                            kOnFoot, time, way))
+          !ge::gen3::aas_route(routes, ge::gen3::aas_area_at(aas, spawns[i]), &spawns[i], goal_area,
+                               kOnFoot, time, way))
         continue;
       ++moved;
       sv::Q3BotLib bots = sv::q3_bot_lib(aas, settings, sv::q3_bot_models(*map));
@@ -495,7 +496,7 @@ void run(gl::Lab& lab) {
         sv::q3_bot_hands_reset(hands);
         bots.time += 0.1f;
         ++thinks;
-        track.reached = sv::q3_aas_area_at(aas, body.origin()) == goal_area;
+        track.reached = ge::gen3::aas_area_at(aas, body.origin()) == goal_area;
       }
       track.at.push_back(body.origin());
       arrived += track.reached;
@@ -517,7 +518,7 @@ void run(gl::Lab& lab) {
   lb::Plan plan = lb::plan_of(*map);
   for (int pass = 0; pass < 2; ++pass) {  // walks first, so the rarer kinds sit on top
     for (const sv::Q3AasWay& w : aas.ways) {
-      const Kind* k = kind_of(sv::q3_travel_of(w));
+      const Kind* k = kind_of(ge::gen3::travel_of(w));
       if (k == nullptr || (k->travel == sv::Q3Travel::walk) != (pass == 0)) continue;
       gl::draw_line(plan.picture, plan.px(w.start.x), plan.py(w.start.y), plan.px(w.end.x),
                     plan.py(w.end.y), k->colour);

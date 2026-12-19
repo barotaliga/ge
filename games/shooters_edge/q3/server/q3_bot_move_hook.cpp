@@ -121,7 +121,7 @@ void Mover::hook_walk_up(const Q3AasWay& w, R& r) {
     ms.grapple_distance = 999999;
   }
   // Wandered into another area before the throw: the way is chosen again.
-  const int32_t here = q3_aas_area_at(aas, ms.origin);
+  const int32_t here = ge::gen3::aas_area_at(aas, ms.origin);
   if (here != 0 && here != ms.way_area) ms.way_until = 0;
 }
 

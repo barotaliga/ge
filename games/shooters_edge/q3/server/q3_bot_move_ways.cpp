@@ -178,7 +178,7 @@ sh::Vec3f Mover::run_up_point(const Q3AasWay& w) const {
   for (int n = 1; n <= kSteps; ++n) {
     sh::Vec3f probe = sh::mad(w.start, kStep * static_cast<float>(n), away);
     probe.z += 2;  // a unit above the way's start, and one more
-    if (q3_aas_area_at(aas, probe) != ms.way_area)
+    if (ge::gen3::aas_area_at(aas, probe) != ms.way_area)
       return sh::mad(w.start, kStep * static_cast<float>(n - 1), away);
   }
   return sh::mad(w.start, kStep * kSteps, away);

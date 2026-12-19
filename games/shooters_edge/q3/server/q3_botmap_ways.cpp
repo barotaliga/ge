@@ -21,8 +21,8 @@
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_item_roles.hpp"
+#include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
-#include "shooters_edge/q3/server/q3_aas_sample.hpp"
 #include "shooters_edge/q3/server/q3_botmap_movers.hpp"
 
 namespace shooters_edge::server {
@@ -258,7 +258,7 @@ int32_t fall_time(float drop, const Q3AasPhysics& ph) {
 }
 
 int32_t holds_at(const Q3Aas& aas, sh::Vec3f p) {
-  const int32_t a = q3_aas_area_at(aas, p);
+  const int32_t a = ge::gen3::aas_area_at(aas, p);
   return a > 0 ? aas.settings[static_cast<size_t>(a)].contents : 0;
 }
 
@@ -392,7 +392,7 @@ struct Build {
       const float rise = mid.z - top;
       if (rise < 0 || rise >= ph.max_water_jump + 24) continue;
       const sh::Vec3f start{mid.x + s.out.x * kLipReach, mid.y + s.out.y * kLipReach, top - kIn};
-      if (q3_aas_area_at(aas, start) != i) continue;
+      if (ge::gen3::aas_area_at(aas, start) != i) continue;
       add(i, j, Q3Travel::water_jump, {start.x, start.y, top}, mid - s.out * kInWater, s.edge, 0,
           kCostWaterJump);
       return true;
@@ -426,7 +426,7 @@ struct Build {
     if (water.found && p.stands && q.stands && water.rise < ph.max_water_jump + 24) {
       sh::Vec3f probe = water.to - water.out * kIn;
       probe.z -= ph.max_water_jump;
-      const int32_t a = q3_aas_area_at(aas, probe);
+      const int32_t a = ge::gen3::aas_area_at(aas, probe);
       if (a > 0 && (aas.settings[static_cast<size_t>(a)].flags & kQ3AasLiquid)) {
         add(i, j, Q3Travel::water_jump, water.from, water.to + water.out * kInWater, water.edge, 0,
             kCostWaterJump);
@@ -442,10 +442,10 @@ struct Build {
     // Off the ledge: the column from the top down to the lower floor must be clear.
     const sh::Vec3f below = ground.to + ground.out * kIn;
     const sh::Vec3f top{below.x, below.y, ground.from.z};
-    const Q3AasHit down =
-        q3_aas_trace(aas, top, {below.x, below.y, below.z + 4}, kQ3AasPresenceStand, nullptr, -1);
+    const Q3AasHit down = ge::gen3::aas_trace(aas, top, {below.x, below.y, below.z + 4},
+                                              kQ3AasPresenceStand, nullptr, -1);
     if (down.start_solid || down.fraction < 1) return false;
-    if (q3_aas_area_at(aas, {down.end.x, down.end.y, down.end.z + 1}) != j) return false;
+    if (ge::gen3::aas_area_at(aas, {down.end.x, down.end.y, down.end.z + 1}) != j) return false;
     if (sill_over_harm(down.end, ground.out)) return true;
     add(i, j, Q3Travel::walk_off_ledge, ground.from, below, ground.edge, 0,
         fall_time(ground.rise, ph) + fall_cost(ground.rise, q, ph, set));
@@ -455,7 +455,7 @@ struct Build {
   // Whether a body dropped from `p` finds a floor within a barrier's height below (so it walks).
   bool floor_close(sh::Vec3f p) const {
     const Q3AasHit down =
-        q3_aas_trace(aas, p, {p.x, p.y, p.z - 100}, kQ3AasPresenceStand, nullptr, -1);
+        ge::gen3::aas_trace(aas, p, {p.x, p.y, p.z - 100}, kQ3AasPresenceStand, nullptr, -1);
     if (down.start_solid) return true;
     if (down.fraction >= 1) return false;
     const sh::Vec3f n = aas.planes[static_cast<size_t>(down.plane)].normal;
@@ -489,8 +489,8 @@ struct Build {
   // Down from `top` at `past`, through the areas there: the first with a floor is safe, harm
   // first is not.
   bool harm_below(sh::Vec3f past, float top) const {
-    for (const Q3AasCrossing& c :
-         q3_aas_trace_areas(aas, {past.x, past.y, top + 1}, {past.x, past.y, top - 1000}, 64)) {
+    for (const Q3AasCrossing& c : ge::gen3::aas_trace_areas(aas, {past.x, past.y, top + 1},
+                                                            {past.x, past.y, top - 1000}, 64)) {
       if (c.area <= 0) return false;
       const Q3AasAreaSettings& s = aas.settings[static_cast<size_t>(c.area)];
       if (s.contents & (kQ3AasLava | kQ3AasSlime)) return true;
@@ -562,7 +562,7 @@ struct Build {
     // the start a bot misjudges still comes down on that floor.
     if (kind != Q3Travel::walk_off_ledge) return;
     const sh::Vec3f deeper = to + flat * kLandIn;
-    if (q3_aas_area_at(aas, {deeper.x, deeper.y, deeper.z + 1}) != j) return;
+    if (ge::gen3::aas_area_at(aas, {deeper.x, deeper.y, deeper.z + 1}) != j) return;
     if (!q3_aas_jump_run_speed(ph, 0, from, deeper, speed)) return;
     lands_clear(i, j, kind, from, deeper, speed * 1.2f, flat);
   }
@@ -594,7 +594,7 @@ struct Build {
       sh::Vec3f back = move.end - heading * 64;
       back.z += 1;
       bool lands = false;
-      for (const Q3AasCrossing& c : q3_aas_trace_areas(aas, move.end, back, 10))
+      for (const Q3AasCrossing& c : ge::gen3::aas_trace_areas(aas, move.end, back, 10))
         lands = lands || c.area == j;
       if (!lands) continue;
       // A bot's legs are not a pilot's: a jump or a drop whose arc runs over lava or slime must
@@ -622,12 +622,12 @@ struct Build {
     if (!p.grounded || p.swims || p.pad || p.gate) return;
     for (const Rim& r : p.floors) {
       const sh::Vec3f top = (r.a + r.b) * 0.5f + r.out * 8;
-      const Q3AasHit down =
-          q3_aas_trace(aas, top, {top.x, top.y, top.z - 1000}, kQ3AasPresenceCrouch, nullptr, -1);
+      const Q3AasHit down = ge::gen3::aas_trace(aas, top, {top.x, top.y, top.z - 1000},
+                                                kQ3AasPresenceCrouch, nullptr, -1);
       if (down.start_solid) continue;
       const float drop = top.z - down.end.z;
       if (drop <= ph.max_step) continue;
-      const int32_t k = q3_aas_area_at(aas, down.end);
+      const int32_t k = ge::gen3::aas_area_at(aas, down.end);
       if (k <= 0 || k == i || has(i, k)) continue;
       const Spot& q = at(k);
       if ((!q.grounded && !q.swims) || q.harms || sill_over_harm(down.end, r.out)) continue;
@@ -638,9 +638,9 @@ struct Build {
   // The areas a trigger's box reaches whose contents hold `mark`.
   std::vector<int32_t> marked_in(const Brushy& t, int32_t mark) const {
     sh::Vec3f lo, hi;
-    q3_aas_presence_box(kQ3AasPresenceCrouch, lo, hi);
+    ge::gen3::aas_presence_box(kQ3AasPresenceCrouch, lo, hi);
     std::vector<int32_t> found;
-    for (const int32_t a : q3_aas_box_areas(aas, t.mins - hi, t.maxs - lo, 128))
+    for (const int32_t a : ge::gen3::aas_box_areas(aas, t.mins - hi, t.maxs - lo, 128))
       if (aas.settings[static_cast<size_t>(a)].contents & mark) found.push_back(a);
     return found;
   }
@@ -653,22 +653,23 @@ struct Build {
     // A destination standing on its own pad (a map of the 38 family) sends a body out a little
     // over its origin, one of the 29 family higher still (the classic games' lifts: 10 and 27).
     for (const float lift : {10.0f, 17.0f})
-      if (q3_aas_area_at(aas, lands) <= 0) lands.z += lift;
+      if (ge::gen3::aas_area_at(aas, lands) <= 0) lands.z += lift;
     // A body sent out against a wall the bot map stands in its way (a door that slides away on
     // its own, so onto a trap) comes out a stride beside it, and the way is a last resort.
     const sh::Vec3f sent = lands;
     bool beside = false;
     for (const sh::Vec3f aside : kAsides) {
       lands = sent + aside;
-      if (!q3_aas_trace(aas, lands, lands, kQ3AasPresenceStand, nullptr, -1).start_solid) break;
+      if (!ge::gen3::aas_trace(aas, lands, lands, kQ3AasPresenceStand, nullptr, -1).start_solid)
+        break;
       beside = true;
     }
-    int32_t to = q3_aas_area_at(aas, lands);
+    int32_t to = ge::gen3::aas_area_at(aas, lands);
     const bool marked = to > 0 && (aas.settings[static_cast<size_t>(to)].contents &
                                    (kQ3AasTeleporter | kQ3AasJumpPad));
     if (!marked) {
-      const Q3AasHit down = q3_aas_trace(aas, lands, {lands.x, lands.y, lands.z - 64},
-                                         kQ3AasPresenceCrouch, nullptr, -1);
+      const Q3AasHit down = ge::gen3::aas_trace(aas, lands, {lands.x, lands.y, lands.z - 64},
+                                                kQ3AasPresenceCrouch, nullptr, -1);
       if (down.start_solid) return;
       Q3AasMoveAsk ask;
       ask.origin = lands;
@@ -683,7 +684,7 @@ struct Build {
       Q3AasMove move;
       q3_aas_predict(aas, nullptr, world, ph, ask, move);
       lands = move.end;
-      to = q3_aas_area_at(aas, lands);
+      to = ge::gen3::aas_area_at(aas, lands);
     }
     if (to <= 0) return;
     for (const int32_t a : from)
@@ -704,8 +705,8 @@ struct Build {
     push = push * (1.1f * dist / time);
     push.z = time * ph.gravity;
     sh::Vec3f start = t.middle;
-    const Q3AasHit settle = q3_aas_trace(aas, {start.x, start.y, start.z + 64}, start,
-                                         kQ3AasPresenceCrouch, nullptr, -1);
+    const Q3AasHit settle = ge::gen3::aas_trace(aas, {start.x, start.y, start.z + 64}, start,
+                                                kQ3AasPresenceCrouch, nullptr, -1);
     if (!settle.start_solid) start = settle.end;
     start.z += 0.125f;
     const auto on_pad = [&](int32_t a) {

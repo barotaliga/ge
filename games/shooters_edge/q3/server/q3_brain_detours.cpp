@@ -20,8 +20,7 @@
 #include <string_view>
 
 #include "shooters_edge/q3/defs/q3_defs.hpp"
-#include "shooters_edge/q3/server/q3_aas_detours.hpp"
-#include "shooters_edge/q3/server/q3_aas_route.hpp"
+#include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_bot_goals.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
@@ -60,7 +59,7 @@ void find_spots(Q3Brains& br) {
     return;
   for (int32_t side = 0; side < 2; ++side)
     if (q3_brain_base_goal(br, side, base))
-      br.detours[static_cast<size_t>(side)] = q3_aas_detours(
+      br.detours[static_cast<size_t>(side)] = ge::gen3::aas_detours(
           br.lib.lib->routes, middle.origin, middle.area, base.area, q3tfl::kDefault, kMostSpots);
 }
 

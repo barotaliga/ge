@@ -19,7 +19,6 @@
 #include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
-#include "shooters_edge/q3/server/q3_aas_sample.hpp"
 #include "shooters_edge/q3/server/q3_brain_mind.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
@@ -169,7 +168,7 @@ bool fit_to_type(Q3Brains& br, const Q3Mind& m) {
   probe.z = m.origin.z + 32;
   if ((q3_brain_contents(br, probe) & gc::kQ3MaskWater) != 0) return false;
   sh::Vec3f lo, hi;
-  q3_aas_presence_box(kQ3AasPresenceCrouch, lo, hi);
+  ge::gen3::aas_presence_box(kQ3AasPresenceCrouch, lo, hi);
   sh::Vec3f top = m.origin, bottom = m.origin;
   top.z += 1;
   bottom.z -= 10;

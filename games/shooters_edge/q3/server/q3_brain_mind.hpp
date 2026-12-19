@@ -22,7 +22,7 @@
 #include "core/prng.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
-#include "shooters_edge/q3/server/q3_aas_detours.hpp"
+#include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_bot_chat.hpp"
 #include "shooters_edge/q3/server/q3_brain.hpp"
 #include "shooters_edge/q3/server/q3_mod_bots.hpp"

@@ -16,4 +16,4 @@ concepts: [bot-map, aas-build, botmap, clusters, portals, doorways, union-find, 
   at least every way area (x, y the way areas of the clusters it parts).
 - A route asked without a bot's place (`origin` null) keeps the `way` passed in: a test of the
   first way must pass a place.
-- Shipped files: version 4 files have no header mask, version 5 mask from byte 8 (q3_aas.cpp).
+- Shipped files: version 4 files have no header mask, version 5 mask from byte 8 (kits/gen3/aas.cpp).

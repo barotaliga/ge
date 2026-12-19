@@ -1,0 +1,74 @@
+// The kit's bot map (gen3/aas.hpp, aas_sample.hpp, aas_route.hpp) on its own: two areas side by
+// side, written and read back the same, a point's area by the side of the wall, the standard body's
+// box when a bot map names none, and the route across with the bit each kind of way needs.
+//
+// ge:summary Test: the kit's bot map alone: written and read back, a point's area, a route across
+// ge:keywords test aas bot-map aas_read aas_bytes aas_area_at aas_route tfl presence-box
+// ge:skill gen3 bots testing
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "gen3/aas.hpp"
+#include "gen3/aas_route.hpp"
+#include "gen3/aas_sample.hpp"
+
+namespace gn = ge::gen3;
+
+namespace {
+
+// Area 1 on the -x side of x = 0, area 2 on the +x side, a walk from each into the other.
+gn::Aas two_rooms() {
+  gn::Aas a;
+  a.map_checksum = 77;
+  a.corners = {{0, 0, 0}, {0, -64, 0}, {0, 64, 0}};
+  a.planes = {{{1, 0, 0}, 0, 0}, {{-1, 0, 0}, 0, 0}};
+  a.edges = {{{0, 0}}, {{1, 2}}};
+  a.edge_index = {1};
+  a.faces = {{}, {0, 0, 1, 0, 2, 1}};
+  a.face_index = {1, -1};
+  a.areas = {{},
+             {1, 1, 1, {-128, -64, 0}, {0, 64, 64}, {-64, 0, 0}},
+             {2, 1, 0, {0, -64, 0}, {128, 64, 64}, {64, 0, 0}}};
+  a.settings = {{},
+                {0, gn::kAasGrounded, gn::kAasPresenceStand, 1, 0, 1, 1},
+                {0, gn::kAasGrounded, gn::kAasPresenceStand, 1, 1, 1, 2}};
+  const auto walk = static_cast<int32_t>(gn::Travel::walk);
+  a.ways = {
+      {}, {2, 1, 1, {-1, 0, 0}, {1, 0, 0}, walk, 20}, {1, -1, 1, {1, 0, 0}, {-1, 0, 0}, walk, 20}};
+  a.nodes = {{}, {0, {-2, -1}}};
+  a.clusters = {{}, {2, 2, 0, 0}};
+  return a;
+}
+
+}  // namespace
+
+TEST(a_bot_map_reads_back_what_was_written) {
+  const std::vector<uint8_t> bytes = gn::aas_bytes(two_rooms());
+  gn::Aas read;
+  std::string error;
+  CHECK_MSG(gn::aas_read(bytes, read, error), error);
+  CHECK(read.map_checksum == 77);
+  CHECK(gn::travel_of(read.ways[1]) == gn::Travel::walk);
+  CHECK(gn::aas_bytes(read) == bytes);
+  CHECK(gn::aas_area_at(read, {-40, 0, 16}) == 1);
+  CHECK(gn::aas_area_at(read, {40, 0, 16}) == 2);
+}
+
+TEST(a_bot_map_naming_no_box_uses_the_standard_body) {
+  ge::shooter::Vec3f mins, maxs;
+  gn::aas_presence_box(two_rooms(), gn::kAasPresenceCrouch, mins, maxs);
+  CHECK(mins.z == -24 && maxs.z == 8 && maxs.x == 15);
+}
+
+TEST(a_route_across_takes_the_walk_and_needs_the_walk_bit) {
+  const gn::Aas a = two_rooms();
+  CHECK(gn::tfl_of(gn::Travel::walk) == gn::tfl::kWalk);
+  gn::AasRoutes routes = gn::aas_routes(a);
+  int32_t time = 0, way = 0;
+  CHECK(gn::aas_route(routes, 1, nullptr, 2, gn::tfl::kDefault, time, way));
+  CHECK(way == 1);
+  CHECK(time >= 20);
+  CHECK(!gn::aas_route(routes, 1, nullptr, 2, gn::tfl::kSwim, time, way));
+}

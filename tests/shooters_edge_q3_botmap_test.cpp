@@ -24,8 +24,6 @@
 #include "shooter/brush_contents.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
-#include "shooters_edge/q3/server/q3_aas_route.hpp"
-#include "shooters_edge/q3/server/q3_aas_sample.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/q3/server/q3_botmap.hpp"
 #include "shooters_edge/q3/server/q3_botmap_areas.hpp"
@@ -139,13 +137,13 @@ TEST(the_crawl_rooms_areas_are_stored_and_read_back) {
   CHECK(sv::q3_botmap_areas(s, 1234, areas, error));
   CHECK(areas.areas > 0 && areas.areas <= areas.leaves);
   CHECK(areas.grounded > 0 && areas.floors > 0);
-  const std::vector<uint8_t> bytes = sv::q3_aas_bytes(areas.aas);
+  const std::vector<uint8_t> bytes = ge::gen3::aas_bytes(areas.aas);
   sv::Q3Aas back;
-  CHECK(sv::q3_aas_read(bytes, back, error));
+  CHECK(ge::gen3::aas_read(bytes, back, error));
   CHECK(back.map_checksum == 1234);
   CHECK(back.areas.size() == areas.aas.areas.size());
   const auto presence_at = [&](float x, float y, float z) {
-    const int32_t a = sv::q3_aas_area_at(back, {x, y, z});
+    const int32_t a = ge::gen3::aas_area_at(back, {x, y, z});
     return a == 0 ? 0 : back.settings[static_cast<size_t>(a)].presence;
   };
   CHECK(presence_at(64, 128, 24.5f) == kBoth);
@@ -154,11 +152,11 @@ TEST(the_crawl_rooms_areas_are_stored_and_read_back) {
   CHECK(presence_at(192, 128, 80) == 0);
   CHECK(presence_at(-100, 128, 60) == 0);
   // Standing on the floor: the area is on the ground and its floor face is under the probe.
-  const int32_t floor_area = sv::q3_aas_area_at(back, {64, 128, 24.5f});
+  const int32_t floor_area = ge::gen3::aas_area_at(back, {64, 128, 24.5f});
   CHECK((back.settings[static_cast<size_t>(floor_area)].flags & sv::kQ3AasGrounded) != 0);
-  CHECK(sv::q3_aas_ground_face(back, floor_area, {64, 128, 24.5f}) > 0);
+  CHECK(ge::gen3::aas_ground_face(back, floor_area, {64, 128, 24.5f}) > 0);
   // The jump pad's area holds the pad.
-  const int32_t pad = sv::q3_aas_area_at(back, {32, 32, 28});
+  const int32_t pad = ge::gen3::aas_area_at(back, {32, 32, 28});
   CHECK((back.settings[static_cast<size_t>(pad)].contents & sv::kQ3AasJumpPad) != 0);
 }
 
@@ -186,13 +184,13 @@ TEST(a_floor_is_never_beside_a_drop_in_one_area) {
   sv::Q3BotAreas areas;
   CHECK(sv::q3_botmap_areas(s, 0, areas, error));
   const sv::Q3Aas& a = areas.aas;
-  const int32_t low = sv::q3_aas_area_at(a, {64, 128, 30});
-  const int32_t high = sv::q3_aas_area_at(a, {192, 128, 94});
-  const int32_t over_low = sv::q3_aas_area_at(a, {64, 128, 120});
+  const int32_t low = ge::gen3::aas_area_at(a, {64, 128, 30});
+  const int32_t high = ge::gen3::aas_area_at(a, {192, 128, 94});
+  const int32_t over_low = ge::gen3::aas_area_at(a, {64, 128, 120});
   CHECK(low > 0 && high > 0 && over_low > 0);
   CHECK(low != high);
   CHECK(over_low != high);
-  CHECK(sv::q3_aas_ground_face(a, high, {192, 128, 94}) > 0);
+  CHECK(ge::gen3::aas_ground_face(a, high, {192, 128, 94}) > 0);
 }
 
 // A closed room whose far half is raised by `rise`, its areas and ways built.
@@ -228,12 +226,12 @@ sv::Q3Aas ledge_room(float rise, bool ladder = false) {
 
 // The kind of the way from the area at `from` into the area at `to`, or 0 when there is none.
 int32_t way_kind(const sv::Q3Aas& a, ge::shooter::Vec3f from, ge::shooter::Vec3f to) {
-  const int32_t i = sv::q3_aas_area_at(a, from), j = sv::q3_aas_area_at(a, to);
+  const int32_t i = ge::gen3::aas_area_at(a, from), j = ge::gen3::aas_area_at(a, to);
   if (i <= 0 || j <= 0) return -1;
   const sv::Q3AasAreaSettings& s = a.settings[static_cast<size_t>(i)];
   for (int32_t k = 0; k < s.way_count; ++k) {
     const sv::Q3AasWay& w = a.ways[(static_cast<size_t>(s.first_way) + static_cast<size_t>(k))];
-    if (w.area == j) return static_cast<int32_t>(sv::q3_travel_of(w));
+    if (w.area == j) return static_cast<int32_t>(ge::gen3::travel_of(w));
   }
   return 0;
 }
@@ -254,7 +252,7 @@ TEST(a_step_is_walked_a_barrier_jumped_and_a_wall_left) {
 
 // Whether any chain of ways leads from the area at `from` to the area at `to`.
 bool reaches(const sv::Q3Aas& a, ge::shooter::Vec3f from, ge::shooter::Vec3f to) {
-  const int32_t i = sv::q3_aas_area_at(a, from), j = sv::q3_aas_area_at(a, to);
+  const int32_t i = ge::gen3::aas_area_at(a, from), j = ge::gen3::aas_area_at(a, to);
   if (i <= 0 || j <= 0) return false;
   std::vector<int32_t> line = {i};
   std::vector<bool> seen(a.areas.size(), false);
@@ -287,7 +285,7 @@ TEST(a_ladder_up_a_wall_is_climbed_to_the_ledge_and_back_down) {
   for (size_t i = 1; i < climb.areas.size(); ++i) {
     const sv::Q3AasAreaSettings& s = climb.settings[i];
     for (int32_t k = 0; k < s.way_count; ++k)
-      if (sv::q3_travel_of(
+      if (ge::gen3::travel_of(
               climb.ways[(static_cast<size_t>(s.first_way) + static_cast<size_t>(k))]) ==
           sv::Q3Travel::ladder) {
         ++ladders;
@@ -407,15 +405,15 @@ sv::Q3Aas trap_door_room(const std::string& flags, const std::string& name = "tr
 // under whoever steps on it, so it is a wall a bot keeps clear of.
 TEST(a_trap_door_over_lava_is_a_floor_unless_it_is_left_out_or_opens_on_its_own) {
   const sv::Q3Aas shut = trap_door_room("0");
-  const int32_t on_door = sv::q3_aas_area_at(shut, {256, 128, 30});
+  const int32_t on_door = ge::gen3::aas_area_at(shut, {256, 128, 30});
   CHECK(on_door > 0);
-  CHECK(sv::q3_aas_ground_face(shut, on_door, {256, 128, 30}) > 0);
+  CHECK(ge::gen3::aas_ground_face(shut, on_door, {256, 128, 30}) > 0);
   const sv::Q3Aas gone = trap_door_room("2048");
-  const int32_t over_pit = sv::q3_aas_area_at(gone, {256, 128, 30});
-  CHECK(over_pit <= 0 || sv::q3_aas_ground_face(gone, over_pit, {256, 128, 30}) <= 0);
+  const int32_t over_pit = ge::gen3::aas_area_at(gone, {256, 128, 30});
+  CHECK(over_pit <= 0 || ge::gen3::aas_ground_face(gone, over_pit, {256, 128, 30}) <= 0);
   const sv::Q3Aas sliding = trap_door_room("0", "");
-  const int32_t over_slide = sv::q3_aas_area_at(sliding, {256, 128, 30});
-  CHECK(over_slide <= 0 || sv::q3_aas_ground_face(sliding, over_slide, {256, 128, 30}) <= 0);
+  const int32_t over_slide = ge::gen3::aas_area_at(sliding, {256, 128, 30});
+  CHECK(over_slide <= 0 || ge::gen3::aas_ground_face(sliding, over_slide, {256, 128, 30}) <= 0);
 }
 
 // Two ledges with a pit too wide to jump between them, and a train (brush model 1) shuttling
@@ -528,7 +526,7 @@ TEST(a_blast_jump_goes_up_to_a_weapon_on_a_high_ledge) {
       {entity_of({{"classname", "weapon_rocketlauncher"}, {"origin", "208 128 184"}})}, {}, ways);
   CHECK(ways.by_kind[static_cast<size_t>(sv::Q3Travel::rocket_jump)] > 0);
   CHECK(way_kind(a, {48, 128, 30}, {208, 128, 190}) == kind(sv::Q3Travel::rocket_jump));
-  const int32_t goal = sv::q3_aas_area_at(a, {208, 128, 190});
+  const int32_t goal = ge::gen3::aas_area_at(a, {208, 128, 190});
   CHECK(goal > 0 && (a.settings[static_cast<size_t>(goal)].flags & sv::kQ3AasBlastGoal) != 0);
   sv::Q3BotWays bare;
   const sv::Q3Aas b = high_ledge_room({}, {}, bare);
@@ -546,7 +544,7 @@ TEST(a_lift_carries_from_beside_its_foot_onto_the_ledge) {
   CHECK(ways.by_kind[static_cast<size_t>(sv::Q3Travel::elevator)] > 0);
   bool rides = false;
   for (const sv::Q3AasWay& w : a.ways)
-    if (sv::q3_travel_of(w) == sv::Q3Travel::elevator) {
+    if (ge::gen3::travel_of(w) == sv::Q3Travel::elevator) {
       rides = rides || (w.face == 1 && w.edge == 152 && w.end.z > 160 && w.start.z < 60);
     }
   CHECK(rides);
@@ -650,9 +648,9 @@ TEST(a_doorway_parts_two_rooms_into_clusters_a_route_crosses) {
   const sv::Q3Aas a = two_rooms(ways);
   CHECK(ways.clusters.portals > 0);
   CHECK(ways.clusters.clusters >= 2);
-  const int32_t here = sv::q3_aas_area_at(a, {64, 128, 30});
-  const int32_t there = sv::q3_aas_area_at(a, {464, 128, 30});
-  const int32_t door = sv::q3_aas_area_at(a, {264, 128, 30});
+  const int32_t here = ge::gen3::aas_area_at(a, {64, 128, 30});
+  const int32_t there = ge::gen3::aas_area_at(a, {464, 128, 30});
+  const int32_t door = ge::gen3::aas_area_at(a, {264, 128, 30});
   CHECK(here > 0 && there > 0 && door > 0);
   const int32_t c_here = a.settings[static_cast<size_t>(here)].cluster;
   const int32_t c_there = a.settings[static_cast<size_t>(there)].cluster;
@@ -671,12 +669,12 @@ TEST(a_doorway_parts_two_rooms_into_clusters_a_route_crosses) {
       CHECK(listed);
     }
   }
-  sv::Q3AasRoutes routes = sv::q3_aas_routes(a);
+  sv::Q3AasRoutes routes = ge::gen3::aas_routes(a);
   int32_t time = 0, way = 0;
   const ge::shooter::Vec3f from{64, 128, 30}, back{464, 128, 30};
-  CHECK(sv::q3_aas_route(routes, here, &from, there, sv::q3tfl::kDefault, time, way));
+  CHECK(ge::gen3::aas_route(routes, here, &from, there, sv::q3tfl::kDefault, time, way));
   CHECK(time > 0 && way > 0);
-  CHECK(sv::q3_aas_route(routes, there, &back, here, sv::q3tfl::kDefault, time, way));
+  CHECK(ge::gen3::aas_route(routes, there, &back, here, sv::q3tfl::kDefault, time, way));
   CHECK(time > 0 && way > 0);
 }
 
@@ -770,11 +768,11 @@ TEST(a_bot_map_is_built_at_the_start_kept_by_checksum_and_a_stale_one_set_aside)
   CHECK(sv::q3_botmap_for("room", files, settings, gear, kept, said, error) ==
         sv::Q3BotMapFrom::kept);
   CHECK(said.empty());
-  CHECK(sv::q3_aas_bytes(kept) == sv::q3_aas_bytes(built));
+  CHECK(ge::gen3::aas_bytes(kept) == ge::gen3::aas_bytes(built));
 
   sv::Q3Aas stale = built;  // made from another version of the map
   stale.map_checksum ^= 1;
-  const std::vector<uint8_t> stale_bytes = sv::q3_aas_bytes(stale);
+  const std::vector<uint8_t> stale_bytes = ge::gen3::aas_bytes(stale);
   shipped.assign(stale_bytes.begin(), stale_bytes.end());
   sv::Q3Aas taken;
   said.clear();
@@ -782,7 +780,7 @@ TEST(a_bot_map_is_built_at_the_start_kept_by_checksum_and_a_stale_one_set_aside)
         sv::Q3BotMapFrom::kept);
   CHECK(said_has(said, "another version of the map"));
 
-  const std::vector<uint8_t> fitting = sv::q3_aas_bytes(built);
+  const std::vector<uint8_t> fitting = ge::gen3::aas_bytes(built);
   shipped.assign(fitting.begin(), fitting.end());
   said.clear();
   CHECK(sv::q3_botmap_for("room", files, settings, gear, taken, said, error) ==

@@ -31,7 +31,6 @@
 #include "lab/raster.hpp"
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
-#include "shooters_edge/q3/server/q3_aas_route.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/q3/server/q3_botmap_areas.hpp"
 #include "shooters_edge/q3/server/q3_botmap_clusters.hpp"
@@ -247,7 +246,7 @@ void report_areas(gl::Lab& lab, const sv::Q3BotAreas& b, const sv::Q3Aas& stored
   row("faces", b.faces, shipped ? size_of(shipped->faces.size()) : 0);
   row("floor-faces", b.floors, s_floors);
   row("nodes", size_of(stored.nodes.size()), shipped ? size_of(shipped->nodes.size()) : 0);
-  row("bytes", static_cast<int64_t>(sv::q3_aas_bytes(stored).size()), 0);
+  row("bytes", static_cast<int64_t>(ge::gen3::aas_bytes(stored).size()), 0);
   lab.table(t);
 }
 
@@ -279,7 +278,7 @@ void report_ways(gl::Lab& lab, const sv::Q3BotWays& b, const sv::Q3Aas* shipped,
   int64_t ship_areas = 0;
   if (shipped != nullptr) {
     for (size_t w = 1; w < shipped->ways.size(); ++w)
-      ++ship[static_cast<size_t>(sv::q3_travel_of(shipped->ways[w]))];
+      ++ship[static_cast<size_t>(ge::gen3::travel_of(shipped->ways[w]))];
     for (size_t a = 1; a < shipped->settings.size(); ++a)
       ship_areas += shipped->settings[a].way_count > 0;
   }
@@ -346,8 +345,8 @@ void draw_ways(lb::Plan& plan, const sv::Q3Aas& a) {
     const sv::Q3AasWay& way = a.ways[w];
     gl::Rgba colour{255, 255, 255, 255};
     for (const WayKind& k : kWayKinds)
-      if (k.kind == sv::q3_travel_of(way)) colour = k.colour;
-    if (sv::q3_travel_of(way) == sv::Q3Travel::walk) continue;
+      if (k.kind == ge::gen3::travel_of(way)) colour = k.colour;
+    if (ge::gen3::travel_of(way) == sv::Q3Travel::walk) continue;
     gl::draw_line(plan.picture, plan.px(way.start.x), plan.py(way.start.y), plan.px(way.end.x),
                   plan.py(way.end.y), colour);
     gl::fill_disc(plan.picture, plan.px(way.end.x), plan.py(way.end.y), 1.5, colour);
@@ -375,7 +374,7 @@ void fixture_run(gl::Lab& lab, br::Family family, const char* id) {
   sv::Q3BotAreas built;
   sv::Q3Aas stored;
   if (!sv::q3_botmap_areas(space, 0, built, error) ||
-      !sv::q3_aas_read(sv::q3_aas_bytes(built.aas), stored, error)) {
+      !ge::gen3::aas_read(ge::gen3::aas_bytes(built.aas), stored, error)) {
     lab.fail(
         std::string("no bot map is built and read back for the fixture as ") + id + ": " + error,
         "next: read q3_botmap_areas (q3/server/q3_botmap_areas.cpp). Skill: bots.");
@@ -398,12 +397,12 @@ std::string fixed(double v, int places) { return ge::core::num::to_fixed(v, plac
 int32_t stand_area(const sv::Q3Aas& aas, sh::Vec3f at) {
   for (const float up : {0.0f, 16.0f, 32.0f}) {
     const sh::Vec3f from{at.x, at.y, at.z + up};
-    const int32_t a = sv::q3_aas_area_at(aas, from);
+    const int32_t a = ge::gen3::aas_area_at(aas, from);
     if (a <= 0) continue;
     if (aas.settings[static_cast<size_t>(a)].flags & sv::kQ3AasGrounded) return a;
-    const sv::Q3AasHit down = sv::q3_aas_trace(aas, from, {from.x, from.y, from.z - 512},
-                                               sv::kQ3AasPresenceCrouch, nullptr, -1);
-    const int32_t floor = down.start_solid ? 0 : sv::q3_aas_area_at(aas, down.end);
+    const sv::Q3AasHit down = ge::gen3::aas_trace(aas, from, {from.x, from.y, from.z - 512},
+                                                  sv::kQ3AasPresenceCrouch, nullptr, -1);
+    const int32_t floor = down.start_solid ? 0 : ge::gen3::aas_area_at(aas, down.end);
     if (floor > 0 && (aas.settings[static_cast<size_t>(floor)].flags & sv::kQ3AasGrounded))
       return floor;
   }
@@ -422,7 +421,7 @@ void report_item_routes(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built
     }
   }
   std::vector<int> lost_from(items.size()), lost_to(items.size());  // routes only shipped has
-  sv::Q3AasRoutes b_routes = sv::q3_aas_routes(built), s_routes = sv::q3_aas_routes(shipped);
+  sv::Q3AasRoutes b_routes = ge::gen3::aas_routes(built), s_routes = ge::gen3::aas_routes(shipped);
   double b_sum = 0, s_sum = 0;
   int pairs = 0, b_only = 0, s_only = 0;
   std::vector<double> ratios;
@@ -439,10 +438,10 @@ void report_item_routes(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built
       int32_t b_time = 0, s_time = 0, way = 0;
       const bool b_ok =
           bf > 0 && bt > 0 &&
-          sv::q3_aas_route(b_routes, bf, &items[i], bt, sv::q3tfl::kDefault, b_time, way);
+          ge::gen3::aas_route(b_routes, bf, &items[i], bt, sv::q3tfl::kDefault, b_time, way);
       const bool s_ok =
           sf > 0 && st > 0 &&
-          sv::q3_aas_route(s_routes, sf, &items[i], st, sv::q3tfl::kDefault, s_time, way);
+          ge::gen3::aas_route(s_routes, sf, &items[i], st, sv::q3tfl::kDefault, s_time, way);
       if (b_ok && s_ok) {
         ++pairs;
         b_sum += b_time;
@@ -515,7 +514,7 @@ void report_reach(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built,
     areas[i] = stand_area(built, places[i]);
     unplaced += areas[i] <= 0 ? 1 : 0;
   }
-  sv::Q3AasRoutes routes = sv::q3_aas_routes(built);
+  sv::Q3AasRoutes routes = ge::gen3::aas_routes(built);
   std::vector<int> cut_from(places.size()), cut_to(places.size());
   std::vector<std::vector<bool>> reaches(places.size(), std::vector<bool>(places.size()));
   int pairs = 0, routed = 0;
@@ -526,8 +525,8 @@ void report_reach(gl::Lab& lab, const br::Map& map, const sv::Q3Aas& built,
       ++pairs;
       int32_t time = 0, way = 0;
       if (areas[i] > 0 && areas[j] > 0 &&
-          sv::q3_aas_route(routes, areas[i], &places[i], areas[j], sv::q3tfl::kDefault, time,
-                           way)) {
+          ge::gen3::aas_route(routes, areas[i], &places[i], areas[j], sv::q3tfl::kDefault, time,
+                              way)) {
         ++routed;
         sum += time;
         reaches[i][j] = true;
@@ -661,19 +660,20 @@ void report_path(gl::Lab& lab, const sv::Q3Aas& built, const sv::Q3Aas* shipped)
            ' ' + std::to_string(static_cast<int>(v.z));
   };
   const auto walk = [&](const char* which, const sv::Q3Aas& aas) {
-    sv::Q3AasRoutes routes = sv::q3_aas_routes(aas);
+    sv::Q3AasRoutes routes = ge::gen3::aas_routes(aas);
     int32_t area = stand_area(aas, a);
     const int32_t goal = stand_area(aas, b);
     sh::Vec3f at = a;
     for (int step = 0; step < 200 && area > 0 && area != goal; ++step) {
       int32_t time = 0, way = 0;
-      if (!sv::q3_aas_route(routes, area, &at, goal, sv::q3tfl::kDefault, time, way) || way <= 0) {
+      if (!ge::gen3::aas_route(routes, area, &at, goal, sv::q3tfl::kDefault, time, way) ||
+          way <= 0) {
         t.rows.push_back({which, std::to_string(step), "no route", corner(at),
                           std::to_string(area) + ">" + std::to_string(goal), "-"});
         return;
       }
       const sv::Q3AasWay& w = aas.ways[static_cast<size_t>(way)];
-      const auto kind = sv::q3_travel_of(w);
+      const auto kind = ge::gen3::travel_of(w);
       if (kind != sv::Q3Travel::walk || step == 0 || lab.arg_bool("path-walks"))
         t.rows.push_back({which, std::to_string(step), std::to_string(static_cast<int>(kind)),
                           corner(w.start), corner(w.end), std::to_string(time)});
@@ -695,7 +695,7 @@ void report_probes(gl::Lab& lab, const sv::Q3Aas& built, const sv::Q3Aas* shippe
       {}};
   const auto line = [&](const std::string& point, const char* which, const sv::Q3Aas& aas,
                         sh::Vec3f at) {
-    const int32_t area = sv::q3_aas_area_at(aas, at);
+    const int32_t area = ge::gen3::aas_area_at(aas, at);
     if (area <= 0) {
       t.rows.push_back({point, which, std::to_string(area), "-", "-", "-", "-", "-"});
       return;
@@ -707,15 +707,15 @@ void report_probes(gl::Lab& lab, const sv::Q3Aas& built, const sv::Q3Aas* shippe
         const sv::Q3AasWay& way =
             aas.ways[static_cast<size_t>(aas.settings[a].first_way) + static_cast<size_t>(w)];
         if (way.area != area) continue;
-        in += std::to_string(static_cast<int>(sv::q3_travel_of(way))) + ' ' + std::to_string(a) +
+        in += std::to_string(static_cast<int>(ge::gen3::travel_of(way))) + ' ' + std::to_string(a) +
               "; ";
       }
     for (int32_t w = 0; w < set.way_count; ++w) {
       const sv::Q3AasWay& way =
           aas.ways[static_cast<size_t>(set.first_way) + static_cast<size_t>(w)];
-      out +=
-          std::to_string(static_cast<int>(sv::q3_travel_of(way))) + ' ' + std::to_string(way.area);
-      if (sv::q3_travel_of(way) != sv::Q3Travel::walk)
+      out += std::to_string(static_cast<int>(ge::gen3::travel_of(way))) + ' ' +
+             std::to_string(way.area);
+      if (ge::gen3::travel_of(way) != sv::Q3Travel::walk)
         out += " (" + std::to_string(static_cast<int>(way.end.x)) + ' ' +
                std::to_string(static_cast<int>(way.end.y)) + ' ' +
                std::to_string(static_cast<int>(way.end.z)) + ')';
@@ -810,7 +810,7 @@ void run(gl::Lab& lab) {
              std::chrono::duration<double>(std::chrono::steady_clock::now() - areas_began).count(),
              "s", gl::Det::measured);
   sv::Q3Aas stored;
-  if (!sv::q3_aas_read(sv::q3_aas_bytes(built.aas), stored, error)) {
+  if (!ge::gen3::aas_read(ge::gen3::aas_bytes(built.aas), stored, error)) {
     lab.fail("the bot map built for " + name + " does not read back: " + error,
              "next: read store() in q3/server/q3_botmap_areas.cpp. Skill: bots.");
     return;
@@ -821,8 +821,8 @@ void run(gl::Lab& lab) {
   std::string bytes;
   const bool has_shipped =
       lb::pack_reader(pack)("maps/" + name + ".aas", bytes) &&
-      sv::q3_aas_read({reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()}, shipped,
-                      error);
+      ge::gen3::aas_read({reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()}, shipped,
+                         error);
   lb::Plan plan = lb::plan_of(map);
   draw_floors(plan, floors_of(space));
   int64_t areas = 0, open = 0, same = 0;
@@ -860,7 +860,7 @@ void run(gl::Lab& lab) {
     // Where a shipped area's middle is, is the built area on the ground as the shipped one is?
     int64_t grounded_same = 0;
     for (size_t a = 1; a < shipped.areas.size() && a < shipped.settings.size(); ++a) {
-      const int32_t here = sv::q3_aas_area_at(stored, shipped.areas[a].center);
+      const int32_t here = ge::gen3::aas_area_at(stored, shipped.areas[a].center);
       const bool built_ground =
           here > 0 && (stored.settings[static_cast<size_t>(here)].flags & sv::kQ3AasGrounded) != 0;
       grounded_same += built_ground == ((shipped.settings[a].flags & sv::kQ3AasGrounded) != 0);
@@ -897,7 +897,7 @@ void run(gl::Lab& lab) {
              std::chrono::duration<double>(std::chrono::steady_clock::now() - ways_began).count(),
              "s", gl::Det::measured);
   sv::Q3Aas again;
-  if (!sv::q3_aas_read(sv::q3_aas_bytes(stored), again, error)) {
+  if (!ge::gen3::aas_read(ge::gen3::aas_bytes(stored), again, error)) {
     lab.fail("the bot map with its ways built for " + name + " does not read back: " + error,
              "next: read q3/server/q3_botmap_ways.cpp. Skill: bots.");
     return;
@@ -919,7 +919,7 @@ void run(gl::Lab& lab) {
             {{"map", name}}},
            clusters_plan.picture);
   if (const std::string keep = lab.arg("write-aas"); !keep.empty()) {
-    const std::vector<uint8_t> file = sv::q3_aas_bytes(stored);
+    const std::vector<uint8_t> file = ge::gen3::aas_bytes(stored);
     std::ofstream o(keep, std::ios::binary);
     o.write(reinterpret_cast<const char*>(file.data()), static_cast<std::streamsize>(file.size()));
     if (!o) {

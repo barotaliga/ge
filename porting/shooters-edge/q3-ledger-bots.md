@@ -424,8 +424,8 @@ done 20, missing 0, not-taken 1
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| `lib.aas` | the bot map | The `.aas` file read and checked: areas, faces, ways, clusters, portals; a point's area; areas a line crosses; entities linked into areas; a move foreseen | done | games/shooters_edge/q3/server/q3_aas.cpp, q3_aas_move.cpp, q3_aas_sample.cpp (docs/goals/M83a.md) |
-| `lib.routing` | routes | Travel times by clusters and portals, by the kinds of way allowed | done | games/shooters_edge/q3/server/q3_aas_route.cpp |
+| `lib.aas` | the bot map | The `.aas` file read and checked: areas, faces, ways, clusters, portals; a point's area; areas a line crosses; entities linked into areas; a move foreseen | done | kits/gen3/aas.cpp, games/shooters_edge/q3/server/q3_aas_move.cpp, kits/gen3/aas_sample.cpp (docs/goals/M83a.md) |
+| `lib.routing` | routes | Travel times by clusters and portals, by the kinds of way allowed | done | kits/gen3/aas_route.cpp |
 | `lib.item_kinds` | items.c | Item kinds as data: name, model, inventory slot, respawn time, box | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
 | `lib.level_items` | level items | The map's items dropped to the floor (suspended ones reached by their jump pad), kept out by `notfree`, `notteam`, `notsingle`, `notbot`; `item_botroam` roaming goals | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
 | `lib.dropped_items` | dropped items | An item lying where no level item is: a dropped one, weighted more, kept 30 s | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
@@ -452,5 +452,5 @@ done 0, missing 1, not-taken 0
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| `ta.all` | everything compiled only for Team Arena | One flag, obelisk and harvester tasks and orders, the kamikaze and invulnerability, prox mines, persistent powerups' wish to attack or defend, alternative routes, and the voice commands heard and spoken | done | games/shooters_edge/q3/server/q3_brain_arena.cpp, q3_brain_plans.cpp, q3_brain_mines.cpp (the games' tasks, orders, held items, mines), q3_brain_voice.cpp (voice lines heard and spoken, the wish to attack or defend), q3_brain_detours.cpp + q3_aas_detours.cpp (detour spots before the enemy's base) |
+| `ta.all` | everything compiled only for Team Arena | One flag, obelisk and harvester tasks and orders, the kamikaze and invulnerability, prox mines, persistent powerups' wish to attack or defend, alternative routes, and the voice commands heard and spoken | done | games/shooters_edge/q3/server/q3_brain_arena.cpp, q3_brain_plans.cpp, q3_brain_mines.cpp (the games' tasks, orders, held items, mines), q3_brain_voice.cpp (voice lines heard and spoken, the wish to attack or defend), q3_brain_detours.cpp + kits/gen3/aas_detours.cpp (detour spots before the enemy's base) |
 

@@ -322,7 +322,7 @@ int32_t q3_mod_bots_call(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
   if (n == 577) {
     if (!b.ready) return 0;
     const sh::Vec3f origin = vec_arg(vm, a[1]);
-    return q3_aas_way_area_index(*b.aas, a[1] != 0 ? &origin : nullptr);
+    return ge::gen3::aas_way_area_index(*b.aas, a[1] != 0 ? &origin : nullptr);
   }
   return script_calls(b, vm, a);
 }

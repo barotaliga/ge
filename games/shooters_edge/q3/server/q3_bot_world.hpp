@@ -29,7 +29,6 @@
 #include "shooter/vec.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
-#include "shooters_edge/q3/server/q3_aas_sample.hpp"
 
 namespace shooters_edge::server {
 

@@ -90,7 +90,7 @@ Q3BotEntities q3_bot_entities(std::vector<Q3BotModel> models, int32_t count) {
 
 void q3_bot_world_frame(Q3BotEntities& w, Q3AasLinks& links) {
   for (Q3BotEntity& e : w.entities) {
-    if (!e.seen) q3_aas_unlink(links, e.number);
+    if (!e.seen) ge::gen3::aas_unlink(links, e.number);
     e.seen = false;
   }
   ++w.frames;
@@ -101,7 +101,7 @@ bool q3_bot_world_update(Q3BotEntities& w, const Q3Aas& aas, Q3AasLinks& links, 
   Q3BotEntity* e = entity_at(w, n);
   if (e == nullptr) return false;
   if (state == nullptr) {
-    q3_aas_unlink(links, n);
+    ge::gen3::aas_unlink(links, n);
     return true;
   }
   Q3BotEntityState& was = e->state;
@@ -123,8 +123,8 @@ bool q3_bot_world_update(Q3BotEntities& w, const Q3Aas& aas, Q3AasLinks& links, 
   }
   e->seen = true;
   if (moved && n != kQ3AasWorldEntity)
-    q3_aas_link_body(aas, links, n, was.origin + was.mins, was.origin + was.maxs,
-                     kQ3AasPresenceStand);
+    ge::gen3::aas_link_body(aas, links, n, was.origin + was.mins, was.origin + was.maxs,
+                            kQ3AasPresenceStand);
   return true;
 }
 
