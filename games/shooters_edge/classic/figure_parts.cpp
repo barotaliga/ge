@@ -12,11 +12,14 @@
 
 #include "morph/tags.hpp"
 #include "shooters_edge/classic/held_parts.hpp"
+#if SE_BUILT_Q3
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_figure.hpp"
 #include "shooters_edge/q3/defs/q3_figure_files.hpp"
+#endif
 
 namespace ge::classic {
+#if SE_BUILT_Q3
 namespace {
 
 namespace mo = ge::morph;
@@ -98,5 +101,17 @@ bool figure_parts(const content::SearchPath& files, std::string_view model,
   }
   return true;
 }
+
+#else
+
+// A build without Quake III Arena holds no third-family figure to bake.
+bool figure_parts(const content::SearchPath&, std::string_view, content::OpenedModel& out,
+                  std::string& error, const brush::MaterialBook*) {
+  out = {};
+  error.clear();
+  return false;
+}
+
+#endif
 
 }  // namespace ge::classic

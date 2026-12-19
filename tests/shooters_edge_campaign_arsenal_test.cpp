@@ -13,6 +13,8 @@
 #include <vector>
 
 #include "check.hpp"
+// Quake's campaign arsenal: only in a build with Quake.
+#if SE_BUILT_Q1
 #include "shooters_edge/profiles/arsenal.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
@@ -126,3 +128,5 @@ TEST(rows_changed_during_a_campaign_fire_on_the_next_map) {
   CHECK_MSG(next == 5, std::to_string(next));
   CHECK_MSG(g.s().q.faults == 0, g.s().q.last_fault);
 }
+
+#endif  // SE_BUILT_Q1

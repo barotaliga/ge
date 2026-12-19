@@ -5,7 +5,6 @@
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_q2_bots_server_test.cpp
 #include "shooters_edge/bots/bot_seats.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
 
 #include <chrono>
 #include <future>
@@ -15,6 +14,9 @@
 #include "shooters_edge/bots/bot_module.hpp"
 #include "shooters_edge/bots/bot_net.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
+#if SE_BUILT_Q1
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
+#endif
 
 namespace shooters_edge::bots {
 
@@ -146,10 +148,15 @@ void take_nav(BotSeats& b, NavBuilt& built, const std::string& name, const void*
 }
 
 // The arsenal the match's players are read by: its game module's, else Quake's (a program's rules
-// in a build without Quake's module).
+// in a build that keeps Quake's rules without its module; a strict build without Quake has no
+// such rules, so the first built game's arsenal stands in).
 const BotArsenal& match_arsenal(const sv::RulesRunner& rules) {
-  const BotModule* bm = bot_module_of(rules);
-  return bm != nullptr ? bm->arsenal(rules) : first_arsenal();
+  if (const BotModule* bm = bot_module_of(rules); bm != nullptr) return bm->arsenal(rules);
+#if SE_BUILT_Q1
+  return first_arsenal();
+#else
+  return bot_modules().front()->arsenal(rules);
+#endif
 }
 
 // The module whose bots play the match as guests (`cr_bots`): named by the seats, able to, and
