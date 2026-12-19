@@ -215,6 +215,7 @@ void set_up(BotTeam& t, BotSeat& s) {
                      s.skill, s.traits, kHz, t.cfg.seed + 31u * static_cast<uint32_t>(s.index),
                      s.name, t.game->arsenal());
   s.fighter->bot.yaw = c.yaw();
+  if (t.game->fighter_setup != nullptr) t.game->fighter_setup(*s.fighter);
   s.set_up = true;
   s.reset = false;
   s.said_ready = false;
@@ -427,6 +428,29 @@ bool seat_command(BotTeam& t, BotSeat& s, const std::string& line) {
   } else if (cmd == "status") {
     say(t, s.name + ": " + sb::aim_skill_name(s.skill) + " " + sb::traits_text(s.traits) +
                " features " + sb::features_text(s.features));
+    return true;
+  } else if (cmd == "why") {
+    // What the bot's feet are doing and why, the last command's: a standstill read off a live
+    // match without a build of its own.
+    if (!s.fighter) {
+      say(t, s.name + ": not in the game yet");
+      return true;
+    }
+    const sb::Pilot& p = s.fighter->bot.pilot.pilot;
+    std::string movers;
+    for (const sb::NavMover& m : s.fighter->bot.pilot.now)
+      movers += " " + std::to_string(m.ent) + "@" + std::to_string(int(m.absmin.z)) + ".." +
+                std::to_string(int(m.absmax.z));
+    std::string leg;
+    if (p.k + 1 < p.route.size()) {
+      const sh::Vec3f a = p.g->nodes[static_cast<size_t>(p.route[p.k])].origin;
+      const sh::Vec3f b = p.g->nodes[static_cast<size_t>(p.route[p.k + 1])].origin;
+      leg = "; leg " + std::to_string(int(a.x)) + "," + std::to_string(int(a.y)) + "," +
+            std::to_string(int(a.z)) + " to " + std::to_string(int(b.x)) + "," +
+            std::to_string(int(b.y)) + "," + std::to_string(int(b.z));
+    }
+    say(t,
+        s.name + ": " + sb::pilot_mode_name(p.mode) + ", " + p.because + leg + "; movers" + movers);
     return true;
   } else {
     bool trait = false;
