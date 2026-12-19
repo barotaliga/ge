@@ -1,7 +1,7 @@
 // games/shooters_edge/classic/game_configs.hpp: a game's own config is config.<game>.cfg in its
 // settings folder; cfg_save_game writes it and the automatic save keeps it, a named one changes
-// only when saved again; cfg_load_game reads either; cfg_reset_game deletes it and has the series'
-// settings read again; cfg_reset keeps it standing over the defaults, cfg_reset all deletes it.
+// only when saved again; cfg_load_game reads either; cfg_reset_game puts this game's settings back,
+// deletes its config and saves, keeping the games set up; cfg_reset deletes everything, games too.
 //
 // ge:summary Test: a classic game's own config saved, kept, loaded and reset
 // ge:keywords test game-config cfg_save_game cfg_load_game cfg_reset_game config-layer
@@ -28,6 +28,7 @@ struct Fixture {
   fs::path dir;
   gc::Console con;
   int reloads = 0;
+  int saves = 0;
   GameConfigHost host;
   explicit Fixture(const char* name) : dir(fs::temp_directory_path() / name) {
     std::error_code ec;
@@ -35,11 +36,15 @@ struct Fixture {
     fs::create_directories(dir, ec);
     con.set_search_path({dir});
     con.cvars().add({.name = "sensitivity", .fallback = "3", .flags = gc::kArchive});
+    con.cvars().add(
+        {.name = "fs_basegame", .fallback = "", .flags = gc::kArchive, .kind = gc::CvarKind::text});
     con.cvars().set_scope("baseq3");
     host.reload_global = [this](gc::Console& c) {
       ++reloads;
       ge::classic::put_back_defaults(c);
     };
+    host.keeps = [](std::string_view setting) { return setting == "fs_basegame"; };
+    host.save = [this](gc::Console&) { ++saves; };
     ge::classic::add_game_config_commands(con, host);
     ge::classic::register_game_config(con);
   }
@@ -84,27 +89,29 @@ TEST(the_game_config_is_saved_kept_by_the_automatic_save_and_named_ones_only_by_
   CHECK(f.con.output().back().find("no nobody.cfg") != std::string::npos);
 }
 
-TEST(resetting_the_game_config_deletes_it_and_reads_the_series_settings_again) {
+TEST(resetting_the_game_keeps_the_games_and_resetting_everything_forgets_them) {
   Fixture f("ge_classic_game_configs_reset");
+  f.type("fs_basegame q3");
   f.type("sensitivity 5");
   f.type("cfg_save_game");
   f.type("cfg_save_game empezar");
-  f.type("cfg_reset_game empezar");  // a named one: deleted, nothing read again
+  f.type("cfg_reset_game empezar");  // a named one: deleted, nothing else
   CHECK(!fs::exists(f.dir / "empezar.cfg"));
-  CHECK(f.reloads == 0 && f.value() == "5");
-  f.type("cfg_reset_game");
+  CHECK(f.saves == 0 && f.value() == "5");
+  f.type("cfg_reset_game");  // this game's settings back, its config gone, the game kept, saved
   CHECK(!ge::classic::has_game_config(f.con));
-  CHECK(f.reloads == 1 && f.value() == "3");
-  CHECK(!ge::classic::save_game_config(f.con));
+  CHECK(f.value() == "3" && f.saves == 1 && f.reloads == 0);
+  CHECK(f.con.cvars().find("fs_basegame")->value == "q3");
+  CHECK_MSG(f.con.output().back() ==
+                "1 setting and every key put back to default. Your games and their folders are "
+                "kept.",
+            f.con.output().back());
 
-  // cfg_reset keeps it standing over the defaults; cfg_reset all deletes it (a config layer).
+  // cfg_reset is everything: the game's own config deleted and the games forgotten.
   f.type("sensitivity 6");
   f.type("cfg_save_game");
-  f.type("sensitivity 8");
   f.type("cfg_reset");
-  CHECK(f.value() == "6");
-  CHECK(ge::classic::has_game_config(f.con));
-  f.type("cfg_reset all");
   CHECK(f.value() == "3");
   CHECK(!ge::classic::has_game_config(f.con));
+  CHECK(f.con.cvars().find("fs_basegame")->value.empty());
 }

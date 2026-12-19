@@ -416,12 +416,14 @@ int run_main(int argc, char** argv) {
                              {}});
   };
   const ge::classic::GameConfigHost game_configs{
-      .reload_global = [&reload_global](ge::console::Console&) { reload_global(); }};
+      .reload_global = [&reload_global](ge::console::Console&) { reload_global(); },
+      .keeps = cl::game_setup_setting,
+      .save = [&save_settings](ge::console::Console&) { save_settings(); }};
   ge::classic::add_game_config_commands(console, game_configs);
   const std::function<void()> save_now = save_settings;
   cl::add_series_config_commands(console, series, save_now);
   // `cfg_reset` deletes the player's config for every game (each series file) with this game's
-  // own file; `cfg_reset all` its own config too (a config layer, found in the game's folder).
+  // own file and its own config (a config layer, found in the game's folder).
   console.set_remover([&console, &series, &args](std::string_view name) {
     std::error_code ec;
     if (name == ge::console::kConfigFile) {
@@ -431,7 +433,14 @@ int run_main(int argc, char** argv) {
         ok = ok && !ec;
       }
       std::filesystem::remove(cl::settings_dir(args.basedir, args.game) / name, ec);
-      return ok && !ec;
+      ok = ok && !ec;
+      // Every other game's too (its own file and its own config, config.<game>.cfg), so a reset
+      // is a first run in each; a named config the player saved stays.
+      for (const std::filesystem::path& f : cl::game_config_files(args.basedir)) {
+        std::filesystem::remove(f, ec);
+        ok = ok && !ec;
+      }
+      return ok;
     }
     const std::filesystem::path dir =
         console.search_path().empty() ? std::filesystem::path(".") : console.search_path()[0];
