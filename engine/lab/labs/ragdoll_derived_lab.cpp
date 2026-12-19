@@ -130,6 +130,7 @@ void draw_skin(gl::Picture& pic, int x0, int y0, int w, int h, const gr::SampleM
 // derived rig with the skin bound by part (blended `smooth` along it), or the generic biped.
 struct Death {
   double worst = 0, end = 0, rest = -1;
+  double sink = 0;  // the deepest any skin vertex went under the floor, over the whole death
   int32_t bones = 0;
   std::vector<Vec3> pose, posed;
   gl::Trace trace;
@@ -165,6 +166,7 @@ Death die(const gr::SampleModel& fig, const gr::Rig& rig, int32_t f, bool derive
     gr::pose_skin(b, skin, out.posed, {});
     const double st = worst_stretch(fig, out.pose, out.posed);
     out.worst = std::fmax(out.worst, st);
+    for (const Vec3& p : out.posed) out.sink = std::fmax(out.sink, -p.y);
     if (out.rest < 0 && b.asleep) out.rest = b.t_s;
     if (s % 4 == 0) out.trace.x.push_back(b.t_s), out.trace.y.push_back(st);
   }
@@ -318,11 +320,15 @@ void run(gl::Lab& lab) {
   lab.metric("death.generic.rest_stretch", gend, "x");
   lab.metric("death.derived.rest", dd.rest, "s");
   lab.metric("death.generic.rest", gd.rest, "s");
+  lab.metric("death.derived.sink", dd.sink, "units");
+  lab.metric("death.generic.sink", gd.sink, "units");
   lab.table(
       {"the figure's death",
-       {"fit", "bones", "worst-x", "at-rest-x", "rest-s"},
-       {{"derived", std::to_string(dd.bones), num(dworst, 2), num(dend, 2), num(dd.rest, 2)},
-        {"generic", std::to_string(gd.bones), num(gworst, 2), num(gend, 2), num(gd.rest, 2)}}});
+       {"fit", "bones", "worst-x", "at-rest-x", "rest-s", "sink-units"},
+       {{"derived", std::to_string(dd.bones), num(dworst, 2), num(dend, 2), num(dd.rest, 2),
+         num(dd.sink, 2)},
+        {"generic", std::to_string(gd.bones), num(gworst, 2), num(gend, 2), num(gd.rest, 2),
+         num(gd.sink, 2)}}});
   // The blend along the skin swept, in three poses: what `kRigSmooth` was chosen by.
   std::vector<std::vector<std::string>> sweep;
   for (const int32_t f : {9, 20, 33}) {
