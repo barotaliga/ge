@@ -7,13 +7,16 @@
 // - on the full screen, the display's mode of that size (and rate, when one is asked for) in
 //   `vid_modelist` is picked (`vid_fullscreen`); a size the display lacks keeps the mode it has.
 //
-// Nothing moves when the settings are registered: a fresh game keeps the window as it opened, and
-// only a config or a player that sets the mode resizes it. The list command prints the game's
-// table, each mode by its number.
+// Nothing moves when the settings are registered, nor while the configs a game runs as it starts
+// set them (`ClassicModeQuiet`): those restate the mode the game was saved with, and the window
+// comes back at the size it was saved with (`vid_geometry`). Only the player's change, in the menu,
+// the console or on the command line, resizes it. The list command prints the game's table, each
+// mode by its number.
 //
 // ge:summary A classic game's video mode by number onto the window's size and full-screen mode
 // ge:keywords video-mode r_mode mode-table custom-width custom-height display-refresh modelist
 // ge:keywords add_classic_mode_settings classic_mode_size classic_modelist_pick vid_geometry
+// ge:keywords ClassicModeQuiet start-configs window-size-kept
 // ge:skill classic console
 // ge:test tests/classic_video_modes_test.cpp
 #pragma once
@@ -55,5 +58,13 @@ std::string classic_geometry_with_size(std::string_view geometry, int width, int
 
 // The settings and the list command, registered on `c`, each change applied as above.
 void add_classic_mode_settings(ge::console::Console& c, const ClassicModeSettings& s);
+
+// While one lives, a change of the settings is stored and moves nothing (a game's start configs).
+struct ClassicModeQuiet {
+  ClassicModeQuiet();
+  ~ClassicModeQuiet();
+  ClassicModeQuiet(const ClassicModeQuiet&) = delete;
+  ClassicModeQuiet& operator=(const ClassicModeQuiet&) = delete;
+};
 
 }  // namespace ge::classic

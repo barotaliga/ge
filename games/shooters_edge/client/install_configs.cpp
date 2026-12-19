@@ -11,6 +11,7 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -21,6 +22,7 @@
 #include "console/lex.hpp"
 #include "core/output.hpp"
 #include "shooters_edge/classic/game_configs.hpp"
+#include "shooters_edge/classic/video_modes.hpp"
 #include "shooters_edge/client/load_order.hpp"
 #include "shooters_edge/client/settings.hpp"
 #include "vfs/search.hpp"
@@ -339,6 +341,7 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
   const fs::path root = basedir.empty() ? fs::path(".") : fs::path(basedir);
   const fs::path own = settings_dir(basedir, game) / con::kConfigFile;
   ConfigsRun out;
+  const ge::classic::ClassicModeQuiet same_size;  // the window keeps its size (video_modes.hpp)
   // The console's own key closes it again whatever `unbindall` the files below run.
   const KeptKeys console_keys = keep_console_keys(c);
   if (defaults_wanted(c, {})) {
@@ -367,6 +370,7 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
 
 void run_global_settings(con::Console& c, const std::string& basedir, const std::string& game,
                          const SeriesConfig& series) {
+  const ge::classic::ClassicModeQuiet same_size;  // the window keeps its size (video_modes.hpp)
   const KeptKeys console_keys = keep_console_keys(c);
   ge::classic::put_back_defaults(c);
   const auto run_series = [&] {
@@ -432,6 +436,9 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
   }
   std::vector<std::string> sets, rest;
   con::split_command_line(plus, sets, rest);
+  // The files restate the video mode the game was saved with: the window keeps the size it was
+  // saved with (video_modes.hpp). The command line's own mode is the player's, and moves it.
+  std::optional<ge::classic::ClassicModeQuiet> files_quiet(std::in_place);
   // While the files run, a line no command takes is counted and passed over; the host's own
   // handler for such lines comes back after.
   const std::function<bool(const con::Args&)> host = c.unknown();
@@ -512,7 +519,10 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
         }));
         break;
       case StartStep::command_sets:  // the command line's lines are the player's: none counted
-        steps.push_back(own_step([&] { counting(false); }));
+        steps.push_back(own_step([&] {
+          counting(false);
+          files_quiet.reset();
+        }));
         steps.push_back({Kind::command_sets, {}, {}});
         break;
       case StartStep::command_rest:
@@ -532,6 +542,7 @@ ConfigsRun start_configs(con::Console& c, const std::string& basedir, const std:
   con::start(c, steps, plus);
   restore_console_keys(c, console_keys);
   counting(false);
+  files_quiet.reset();
   if (order.start_films && !commands_given(plus)) out.films = start_films(c);
   return out;
 }

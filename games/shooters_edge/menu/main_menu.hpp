@@ -231,6 +231,9 @@ struct Host {
   std::vector<std::string> saves = {};
   const MenuTable* table = nullptr;  // the game's menu (null: classic_menu())
   bool in_level = false;             // a level is being played (ESCAPE opens `in_level`)
+  // Nothing is loaded in a game whose menu stays up (GameProfile::menu_stays): ESCAPE on its
+  // first page does nothing, so the page never drops to show what is under it for a frame.
+  bool stays = false;
   // `sebot` is installed beside the game (client/bot_children.hpp): without it the rows that ask
   // for the shared bots (`cl_bots`) are dimmed.
   bool sebot = true;
