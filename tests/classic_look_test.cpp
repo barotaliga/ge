@@ -109,6 +109,27 @@ TEST(r_waterwarp_switches_the_wobble_under_water) {
   CHECK(!lk::world_options(lk::Look::modern, {}, p).water_warp);
 }
 
+// r_colored_lights: 0 every light grey, 1 every light in its colour, 2 (r_quality 0's) as each
+// game's own renderer first drew it: Quake grey unless a .lit colours it, Quake II grey in its
+// software look and coloured in its 3D-card look, Quake III Arena coloured.
+TEST(r_colored_lights_greys_the_light_where_the_game_first_drew_it_grey) {
+  using F = ge::brush::Family;
+  con::Console c;
+  lk::Picture p;
+  lk::add_cvars(c, p);
+  CHECK(cvar(c, "r_colored_lights").fallback == "1");
+  for (const F f : {F::v29, F::bsp2, F::v38, F::v46}) CHECK(lk::lights_coloured(p, f));
+  p.colored_lights = 0;
+  for (const F f : {F::v29, F::bsp2, F::v38, F::v46}) CHECK(!lk::lights_coloured(p, f));
+  p.colored_lights = 2;
+  p.load_lit = false;
+  CHECK(!lk::lights_coloured(p, F::v29) && !lk::lights_coloured(p, F::v38));
+  CHECK(lk::lights_coloured(p, F::v46));
+  p.load_lit = true;
+  p.vid_ref = "gl";
+  CHECK(lk::lights_coloured(p, F::v29) && lk::lights_coloured(p, F::v38));
+}
+
 // The classic look is shown as worked out (no exposure, no tone curve), and neither look's tone
 // curve has its toe, which turned the classic games' dark greys and blues brown.
 TEST(the_classic_look_is_shown_as_worked_out_and_neither_has_the_toe) {

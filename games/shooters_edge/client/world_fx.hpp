@@ -1086,4 +1086,12 @@ void hear_fx(FxFrame& fx, std::vector<DemoSound>& into, std::size_t most = SIZE_
 void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, double now_s, double t,
              FxFrame& fx, std::vector<DemoSound>* heard = nullptr, std::size_t most = SIZE_MAX);
 
+// THE MOMENT'S LIGHTS AS A FRAME DRAWS THEM: `lights` as they are, or copied into `keep` and
+// changed there: in the modern look (`modern`) a gun's flash (effects::kLightMuzzle) boosted by
+// effects::kMuzzleBoost, so a shot lights the room it is fired in; with the light's colour off
+// (`coloured` false: r_colored_lights, look.hpp's `lights_coloured`) every one a grey of its
+// brightest channel.
+std::span<const effects::Light> drawn_lights(std::span<const effects::Light> lights, bool modern,
+                                             bool coloured, std::vector<effects::Light>& keep);
+
 }  // namespace shooters_edge::client

@@ -668,7 +668,9 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.light_turns[1].clear();
   if (d.light_room > 0 && view.sight != nullptr) {
     for (const MovingLight& light : view.lights) {
-      if (light.radius > 0 && d.lights.size() < d.light_room) d.lights.push_back(light);
+      if (!(light.radius > 0) || d.lights.size() >= d.light_room) continue;
+      d.lights.push_back(light);
+      if (scene.look.grey_light) grey_light(d.lights.back().colour);  // r_colored_lights 0
     }
   }
   if (!d.lights.empty()) {

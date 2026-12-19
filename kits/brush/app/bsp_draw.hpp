@@ -309,7 +309,9 @@ struct Options {
   bool invert = false;
   // The map's sky box read sharp, each texel a square (else smoothed). Either mode.
   bool crisp_sky = false;
-  // The lightmaps' light: how much of its colour shows (1 as baked, 0 grey by its luminance).
+  // The light's colour: how much of it shows (1 as made, 0 a grey of its brightest channel, as
+  // bright as the software renderers showed a coloured light): the lightmaps' and the rebake's, the
+  // map's lights and the dynamic ones added to them (r_colored_lights).
   double lightmap_saturation = 1;
   // The light styles glided linearly from each letter to the next (draw_data.hpp's
   // `style_level_lerped`), else stepped (or, under v2's `flicker`, eased).
@@ -395,6 +397,11 @@ struct Options {
   double sky_colour[3] = {0.3, 0.3, 0.3};
   // The sun's map drawn for the area fog's light (bsp_fog.hpp) even with the lightmaps' light.
   bool fog_sun = false;
+  // THE SKY IN REAL TIME over the rebaked light (r_light_sources 2): the key light (the sun, or
+  // the moon at night) through the sky faces with its shadow map, dimmed as the clouds pass over
+  // it, and the open sky's light by how open a point is overhead, added at this share (0 none)
+  // to the map's own. A room under a sky opening brightens; one that sees no sky is unchanged.
+  double sky_sun = 0;
   // A LEVEL SEEN FROM ABOVE (engine/overview/fly.hpp's dive, an eye outside the level): every
   // face seen from behind left out, so the ceilings, the roofs' undersides and the sky faces over
   // the rooms let the floors show, as the overview's picture does. Turn `pvs` off with it: an eye

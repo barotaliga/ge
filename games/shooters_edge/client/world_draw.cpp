@@ -354,6 +354,10 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   // clear: its sky faces are left clear for it whatever r_skies says, never drawn as the sky's
   // bare picture with the layers played over that.
   if (f.materials && materials_own_sky(*f.materials) && !f.own_sky) o.pack_sky = false;
+  // r_colored_lights: the light's colour, or every light grey (the lightmaps here, the moment's
+  // lights below).
+  const bool coloured = !f.has_map || look::lights_coloured(*f.picture, f.scene.map.family);
+  if (!coloured) o.lightmap_saturation = 0;
   // The software look's light, as the map's game's renderer worked it out (a 46 map has no
   // software look: its classic picture is its materials').
   if (f.has_map && f.scene.map.family != ge::brush::Family::v46) {
@@ -384,6 +388,9 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   if (o.mode == ba::Mode::v2 && f.has_map && o.lighting == ba::Lighting::lightmaps &&
       o.rebake_bounce && !f.scene.rebaked.rgb9e5.empty())
     o.lighting = ba::Lighting::rebaked;
+  // r_light_sources 2: the sky's light in real time over the rebaked light, the sun (or the moon)
+  // through the sky openings with its shadows, dimmed as the clouds pass.
+  if (o.lighting == ba::Lighting::rebaked && f.picture->light_sources >= 2) o.sky_sun = 1;
   if (f.warm_cubes >= 0) {  // warmed up over frames: the first frame's cubes under a budget too
     o.first_all = false;
     o.fresh_cubes = f.warm_cubes;
@@ -468,7 +475,10 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   prepare_area_fog(d, f, view, o.mode == ba::Mode::v2);
   d.queue.WriteBuffer(f.uniforms, 0, &f.staged, sizeof f.staged);
   gr::prepare_sky(f.skypass, view);
-  const std::span<const effects::Light> lights(fx.lights);
+  // The moment's lights: a gun's flash strong enough to light the room in the modern look, and
+  // grey when the light's colour is off.
+  const std::span<const effects::Light> lights =
+      drawn_lights(fx.lights, o.mode == ba::Mode::v2, coloured, f.moment_lit);
   // r_drawentities 0: no figure, item or missile drawn, nor its shadow; the doors stay. The gibs
   // and still bodies the player hides go too, and the flames under r_drawflame 0
   // (model_filters.hpp). The visible weapons are swapped in here too (r_drawvweps).
@@ -505,6 +515,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
       ba::add_accents(f.scene, view.eye, ba::kAccentsDrawn, f.lit);
       lit = f.lit;
     }
+    if (!coloured && lit.data() == f.lit.data())  // the game's things' and the accents' grey too
+      for (effects::Light& l : f.lit) {
+        const double y = std::max({l.colour[0], l.colour[1], l.colour[2]});
+        l.colour[0] = l.colour[1] = l.colour[2] = y;
+      }
     ba::set_dynamic_lights(
         f.bsp, f.picture && f.picture->flash_blend ? std::span<const effects::Light>() : lit);
     for (size_t k = 0; k < fx.light_styles.size();
@@ -747,7 +762,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
                            .shadows = f.picture->model_shadows,
                            .flash_blend = f.picture->flash_blend,
                            .full_lit_once = on.beams,
-                           .soft_light = o.mode == ba::Mode::classic && f.picture->software()};
+                           .soft_light = o.mode == ba::Mode::classic && f.picture->software(),
+                           .grey_light = !coloured};
     f.models.skin_choice = {.noskins = f.picture->noskins,
                             .stock = f.picture->stock_figures,
                             .base = f.picture->base_skin,

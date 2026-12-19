@@ -25,7 +25,12 @@ limit of its own: a biped's or a quadruped's head turns no more than 90 degrees 
 neck from its death pose (`LimitDef::twist_deg`). The turn is read from the two bones' turns since
 death (shape matching finds them each pass); past the limit the head bone is turned back whole
 about its own line and its points put back in its shape, so it stops at the limit without
-stretching.
+stretching. A bend limit is a cone: a child bent off its parent's line may swing all round it at
+that angle. A joint with a lean (`LimitDef::lean_deg`) also keeps the child's far end within the
+distance from the parent's side fin that leaning that many degrees either way would give, so a
+trunk that died bent forward cannot swing round to the side or the back. The human skeleton's
+waist leans 7 degrees: the Quake player's first frame runs bent 53 degrees at the waist, and its
+chest swung 120 degrees round its hips (worst stretch 2.37x to 2.06x; the ogre 1.75x to 1.63x).
 
 **Why small steps and shape matching (no wobble).** Distance links solved a dozen times in one
 step cannot hold a bone rigid: the body was jelly, its bones stretched up to 9% on a hard landing
@@ -161,8 +166,24 @@ flesh. For a biped `derive_rig` first tries `anatomical_rig` (`engine/ragdoll/an
   those near it (a gun with the hands that hold it; skin above the hips never to a leg), and each
   joint moves toward the point its two parts turn about, at most 6% of the height off its landmark
   (the spine's 4%): pinned to the landmarks the ogre's skin stretched up to 3.1 times, left free the
-  joints wandered off the anatomy (legs crossed). The hips and shoulders keep at least half the
-  skeleton's width.
+  joints wandered off the anatomy (legs crossed). Each joint also holds part of the way to its
+  landmark (`kHold`: the waist, chest and neck 35%, the hips and shoulders 25%), so the skeleton
+  pulls hardest where a vertex animation's trunk folds where no spine bends. The hips and
+  shoulders keep at least half the skeleton's width.
+- **A straight spine, square shoulders**: seen from in front, the waist and the chest are moved
+  across onto the line from the pelvis to the neck, and both shoulders across until they sit
+  square on the top of it. A skeleton's spine curves only fore and aft (that stays, as the frames
+  put it), the line may lean and the shoulders may tilt. Straightening it fore and aft as well
+  cost 5 to 15% more stretch (the fiend's 1.94x to 2.26x); seen from in front it costs nothing.
+- **A stride**: a foot is looked for up to half the height ahead of or behind the body's middle,
+  so a model whose first frame runs (the Quake player) is laid out too.
+- **Pieces of their own**: a head, an arm or a gun may be a piece of the mesh with no edge to the
+  trunk (the Quake II soldier's are). The core is looked for on the biggest piece (the soldier's
+  left arm hangs in front of its belly), a head of its own piece gives no arm its hand (the
+  soldier's head leans onto its left shoulder, and the left hand was laid on the crown), and an
+  arm of its own piece (at least 12% of the nodes, reaching up to the shoulders, 30% of the height
+  tall) is the arm on its side: shoulder, elbow and hand along it. The soldier's worst stretch
+  2.63x to 1.96x over sixteen blows; no other model moved.
 - **Seams only where the tree joins**: skin left joining two parts the skeleton does not join (a
   shin straight to the pelvis, the head to the pelvis down an ogre's hunched front) tears at two
   joints at once, so each vertex on such a seam moves to the neighbouring part that leaves it the

@@ -86,6 +86,12 @@ int nearest_level(const Cvars& cvars, const PresetTable& table,
   return best;
 }
 
+std::string preset_now(const Cvars& cvars, const PresetTable& table) {
+  const int level = preset_level(cvars, table);
+  if (level >= 0) return std::to_string(level);
+  return "custom (nearest " + std::to_string(nearest_level(cvars, table)) + ")";
+}
+
 void add_preset_command(Console& con, const PresetTable& table, std::string_view help,
                         std::string_view values) {
   con.add_command(table.name, help, [&table](Console& k, const Args& a) {

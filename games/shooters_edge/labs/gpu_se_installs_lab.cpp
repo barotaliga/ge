@@ -65,7 +65,7 @@ fs::path fixture_parent() {
   const fs::path root = fs::temp_directory_path() / "ge_lab_se_installs";
   fs::remove_all(root);
   namespace cc = ge::classic::content;
-  constexpr const char* kFolders[] = {"game-one-", "game-two-", "game-three-"};
+  constexpr const char* kFolders[] = {"game-one-", "game-two-", "game-three-", "game-four-"};
   for (const cl::KnownReleasePack& k : cl::kKnownReleasePacks) {
     const cc::Profile* content = cc::find_profile(k.profile);
     if (content == nullptr) continue;

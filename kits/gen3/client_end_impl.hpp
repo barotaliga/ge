@@ -85,12 +85,13 @@ void over(ClientEnd<G>& end, std::string why, bool broken = false) {
 // One message out (§ A MESSAGE OUT).
 template <class G>
 void write_message(ClientEnd<G>& end, int32_t now_ms) {
-  uint8_t buffer[kMaxMessage];
+  uint8_t buffer[kMessageBytesOf<typename G::Records>];
   BitWriter w{buffer};
   const ServerStream<typename G::Records>& s = end.stream;
   write_client_head(w, {end.server_id, end.server_message, s.command_sequence});
   for (int32_t c = s.command_acknowledged + 1; c <= end.command_sequence; c++) {
-    write_client_command(w, c, end.commands[size_t(c & (kReliableCommands - 1))]);
+    write_client_command(w, c,
+                         end.commands[size_t(c & (kReliableCommandsOf<typename G::Records> - 1))]);
     end.command_sends++;
   }
 
@@ -133,7 +134,7 @@ void write_message(ClientEnd<G>& end, int32_t now_ms) {
 
 template <class G>
 void set_string(ClientEnd<G>& end, int index, std::string value) {
-  if (index < 0 || index >= kConfigStrings) return;
+  if (index < 0 || index >= kConfigStringsOf<typename G::Records>) return;
   end.stream.game.strings[size_t(index)] = std::move(value);
   if (index == kSystemInfo)
     end.server_id =
@@ -201,12 +202,13 @@ bool recorded(ClientEnd<G>& end, const MessageNews& news) {
 
 template <class G>
 void take_message(ClientEnd<G>& end, std::span<const uint8_t> message, int32_t now_ms) {
-  uint8_t plain[kMaxMessage];
+  uint8_t plain[kMessageBytesOf<typename G::Records>];
   if (message.size() > sizeof plain) return;
   std::memcpy(plain, message.data(), message.size());
   const int32_t sequence = end.channel.incoming_sequence;
   mask_server_message({plain, message.size()}, end.challenge, sequence,
-                      end.commands[size_t(peek_acknowledged(message) & (kReliableCommands - 1))]);
+                      end.commands[size_t(peek_acknowledged(message) &
+                                          (kReliableCommandsOf<typename G::Records> - 1))]);
   end.server_message = sequence;
   end.last_packet_ms = now_ms;
   end.messages_in++;
@@ -222,7 +224,8 @@ void take_message(ClientEnd<G>& end, std::span<const uint8_t> message, int32_t n
     keep_block(end.recording, sequence, {plain, message.size()});
   }
   // An acknowledgement no server of ours could mean: nothing of ours is owed again for it.
-  if (end.stream.command_acknowledged < end.command_sequence - kReliableCommands)
+  if (end.stream.command_acknowledged <
+      end.command_sequence - kReliableCommandsOf<typename G::Records>)
     end.stream.command_acknowledged = end.command_sequence;
   if (news.game_state) {
     end.game_states++;
@@ -305,7 +308,7 @@ void take_out_of_band(ClientEnd<G>& end, const ge::net::Address& from,
       return;
     }
     end.server = from;
-    end.channel = Channel{};
+    end.channel = channel_with(kMessageBytesOf<typename G::Records>);
     end.channel.client = true;
     end.channel.qport = end.config.qport;
     end.stage = ClientStage::connected;
@@ -344,7 +347,7 @@ void client_record(ClientEnd<G>& end) {
   }
   // The game state as it stands now, in a message of our own making: the commands the end has
   // already taken are behind it, so the file's later ones follow on.
-  std::vector<uint8_t> buffer(kMaxMessage);
+  std::vector<uint8_t> buffer(kMessageBytesOf<typename G::Records>);
   BitWriter w{buffer};
   w.write_long(end.command_sequence);
   GameState<typename G::Records> now = end.stream.game;
@@ -462,12 +465,14 @@ template <class G>
 void client_command(ClientEnd<G>& end, std::string_view text) {
   if (end.stage < ClientStage::connected) return;
   // More unacknowledged than the ring holds: the link is broken.
-  if (end.command_sequence - end.stream.command_acknowledged >= kReliableCommands) {
+  if (end.command_sequence - end.stream.command_acknowledged >=
+      kReliableCommandsOf<typename G::Records>) {
     client_end_detail::over(end, "Client command overflow", true);
     return;
   }
   end.command_sequence++;
-  end.commands[size_t(end.command_sequence & (kReliableCommands - 1))] = wire_text(text);
+  end.commands[size_t(end.command_sequence & (kReliableCommandsOf<typename G::Records> - 1))] =
+      wire_text(text);
 }
 
 template <class G>

@@ -5,7 +5,7 @@
 //
 // ge:summary A classic model's name in the enhanced cache, and the model without its glowing pieces
 // ge:keywords models cache model_name drop_glowing glow fullbright flame pieces largest_piece
-// ge:keywords unarmed own-body without_reach arms reach
+// ge:keywords unarmed own-body without_arms arms reach swinging-arms
 // ge:skill classic
 // ge:test tests/shooters_edge_classicenhance_models_test.cpp
 #pragma once
@@ -32,10 +32,22 @@ morph::Model drop_glowing(const morph::Model& m);
 // a flame as three), drawn unarmed as your own body in your eyes (v_body).
 morph::Model largest_piece(const morph::Model& m);
 
-// The model without what reaches forward on its standing frame (the first frame whose name begins
-// "stand", else the first): every triangle whose middle there is more than `ahead` in front of
-// the origin (+x) and higher than `above` over it. Quake's player holds his arms out to his gun:
-// drawn from his own eyes, those arms would cross the view where the held weapon's own hands are.
-morph::Model without_reach(const morph::Model& m, float ahead, float above);
+// Where a classic figure's arms are, in its model's units (+x ahead, +y to its left, z up):
+// `ahead`/`above`: what reaches forward on its standing frame (the first frame whose name begins
+// "stand", else the first) more than `ahead` in front of the origin and higher than `above` over
+// it (the arms held out to the gun); `side`/`side_above`: what swings out more than `side` to
+// either side of the origin and higher than `side_above` over it on any frame it stands, runs or
+// walks in (a name holding "stand", "stnd", "run" or "walk": the arms at the sides, swinging as
+// he runs). The torso stays inside both on those frames; arms leave it on one or another.
+struct ArmsCut {
+  float ahead = 0, above = 0;
+  float side = 0, side_above = 0;
+};
+
+// The model without its arms (`ArmsCut`): every triangle whose middle is outside the torso on one
+// of those frames goes. Drawn from his own eyes (v_body), arms held out would cross the view
+// where the held weapon's own hands are, and arms swinging at the sides flicker at the edges of
+// the view as he runs.
+morph::Model without_arms(const morph::Model& m, const ArmsCut& cut);
 
 }  // namespace ge::classic

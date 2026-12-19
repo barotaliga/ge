@@ -356,6 +356,9 @@ std::vector<std::string> game_archives(const std::string& root, const std::strin
     const std::string name = e.path().filename().string(), folded = lower(name);
     if (layout.pak_prefix && !folded.empty() && folded[0] == '.') continue;      // hidden: not one
     if (layout.underscore_off && !folded.empty() && folded[0] == '_') continue;  // turned off
+    if (std::any_of(layout.off_prefixes.begin(), layout.off_prefixes.end(),
+                    [&folded](const std::string& p) { return folded.starts_with(p); }))
+      continue;  // another program's
     const bool file = e.is_regular_file(ec);
     const bool archive = file && (ends_with(folded, ".pak") || zip_ending(folded));
     if (layout.pak_prefix && archive && folded.size() > 3 && folded.compare(0, 3, "pak") == 0 &&

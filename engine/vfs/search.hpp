@@ -102,6 +102,9 @@ struct GameLayout {
   bool underscore_off = true;        // an archive whose name starts with `_` is not mounted
   std::vector<std::string> zip_endings = {".pk3"};  // lower case, the dot included
   bool pk3dir = true;                               // `*.pk3dir` directories mounted as zips
+  // Archives whose lower-cased name starts with one of these are not mounted (a game whose two
+  // programs share a folder and each leave the other's packs alone).
+  std::vector<std::string> off_prefixes = {};
 };
 
 // Mounts the game directory `<root>/<game>`; false with the reason (naming the file) in `*error`.
