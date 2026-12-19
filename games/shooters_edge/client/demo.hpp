@@ -446,6 +446,10 @@ struct DemoState {
   float view_height = 22;     // over the origin, units
   int weapon_frame = 0;       // single: the held weapon's frame (client data)
   bool intermission = false;  // the level ended: the eye is the intermission's
+  // The level started and no frame has placed the eye yet (its view entity or player not sent):
+  // the eye still stands at the map's origin, outside the level, so the world is not drawn.
+  // Set by the readers that know when the eye is placed; a format that never sets it never waits.
+  bool eye_unset = false;
   // Quake II: `frags` holds every player's (our server's message 115, or a multiview recording's
   // 125); else only the player's own frags stat is known.
   bool scores_told = false;

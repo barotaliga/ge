@@ -21,9 +21,10 @@ using namespace detail::q3_things;
 
 namespace detail::q3_things {
 
-// v_body: what of the viewer's own figure reaches out to the gun, units in front of its origin
-// along its facing and over it (`Q3OwnCut::ahead`, `over_z`).
-constexpr float kOwnReachUnits = 7, kOwnReachOver = 2;
+// v_body: what of the viewer's own figure is its arms, units from its origin and over it: reaching
+// out to the gun in front (`Q3OwnCut::ahead`, `over_z`) or out to a side past the chest
+// (`Q3OwnCut::side`; the player models' chests are 12 to 14 across).
+constexpr float kOwnReachUnits = 7, kOwnReachOver = 2, kOwnSideUnits = 7;
 
 void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3SceneFigure& fig) {
   // Team Arena's sphere is seen round its holder, by the holder's own eyes too.
@@ -124,7 +125,7 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
       fig.own && eyes_.through == nullptr && f.fx != nullptr && f.fx->body.on && !limp;
   on.shown = fig.own && !own_body ? 2 : 0;
   on.headless = own_body;
-  if (own_body) {  // cut at the neck, the arms held out to the gun left out (its hands are there)
+  if (own_body) {  // cut at the neck and the arms left out (the held weapon's hands are there)
     const double yaw = double(memory.figure.torso_yaw.angle) * (std::numbers::pi / 180.0);
     on.cut.on = true;
     on.cut.neck_z = float(f.fx->body.cut_y / ge::brush::kUnitM);
@@ -134,6 +135,7 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     on.cut.forward[1] = float(std::sin(yaw));
     on.cut.ahead = kOwnReachUnits;
     on.cut.over_z = fig.origin.z + kOwnReachOver;
+    on.cut.side = kOwnSideUnits;
   }
   Size need = look->size;
   need += arm_size_;

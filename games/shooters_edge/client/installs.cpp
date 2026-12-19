@@ -79,6 +79,11 @@ bool take_setting(BaseGame& base, std::string_view name, const std::string& valu
 
 std::string basedir_setting(std::string_view id) { return "fs_basedir_" + std::string(id); }
 
+bool game_setup_setting(std::string_view name) {
+  return name == kBaseGame || name == kArtifactsBasedir || name == "fs_game" ||
+         name.starts_with("fs_basedir_");
+}
+
 BaseGame::BaseGame() {
   for (const ge::classic::content::Profile& p : ge::classic::content::kProfiles)
     dirs[std::string(p.id)];

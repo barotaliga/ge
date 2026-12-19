@@ -300,9 +300,18 @@ the same folder (`<game>` the game's scope: `config.baseq3.cfg`):
 While the loaded game has its own config, the game's own saves write the changes there and leave
 the series' config as it was, so the other games never see them; loading another game in the same
 window puts the settings and keys back to the defaults and reads the series' config again first.
-`cfg_reset_game` deletes the game's own config and reads the series' config again (with a name,
-deletes that named config). `cfg_reset` deletes the series' config and the game's own file, and the
-game's own config stands again over the defaults; `cfg_reset all` deletes it too.
+`cfg_reset_game` puts the game's settings and keys back to the defaults, deletes its own config and
+saves at once, but keeps the games set up (the games added on SELECT GAME, their folders, the game
+played: `fs_basegame`, `fs_basedir_<id>`, `fs_artifacts_basedir`, `fs_game`), so a restart comes back
+to the same game; with a name it deletes that named config alone. `cfg_reset` is everything: every
+config (the series', each game's own file and own config) and the games set up, so the next start is
+a first run.
+
+**The config opened.** `cfg_open [name]` opens the player's config (the one the settings are saved
+to; with a name, `<name>.cfg` beside it) in the program the system opens a .cfg with, and
+`cfg_open_dir [name]` shows it selected in its folder, so it is one command to read it or paste it
+to whoever helps (`engine/platform/reveal.hpp`: `add_config_open_commands`, the game naming the
+files to try in order).
 
 **A save holds only the changes.** `cfg_save` and every program's save write the binds the player
 changed or unbound, the aliases they made or changed, and the settings whose value is not the
@@ -423,7 +432,7 @@ start and again when another game is loaded.
 | `macro <name> <level> "<name> <value>; ..." ...` | Declares a MACRO SETTING (a meta-cvar in the code): each level of `<name>` sets the cvars in its quotes, unless a cfg, the console or the command line set them first or later (explicit beats implied); a level that leaves one out puts it back to what it was under the meta. A level may include another meta's level by naming it (`comp 1`); a loop of includes is refused, named. `macro <name>` alone shows it. Code declares one with `Cvars::add_meta` (docs/servers.md § Meta-cvars). |
 | `setu <name> <value>` / `sets <name> <value>` | Sets a cvar (every word after the name its value), created when nothing reads it, and makes it part of the user info (`setu`) or the server info (`sets`), the other mark taken away. |
 | `resetall` | Every cvar back to its default, but the read-only ones and `game`. |
-| `cfg_reset [all]` | Every setting back to its default (as `resetall`), every key bind back to the game's defaults, and `config.cfg` deleted, so the defaults rule (new ones too); `all` also deletes the config layers (each game's own config). Aliases stay; `cfg_save` afterwards writes a config again. |
+| `cfg_reset [all]` | Every setting back to its default (as `resetall`), every key bind back to the game's defaults, and `config.cfg` deleted, so the defaults rule (new ones too); `all` also deletes the config layers (each game's own config). Aliases stay; `cfg_save` afterwards writes a config again. Shooter's Edge always resets everything, its games set up too (`cfg_reset_game` keeps them). |
 | `userinfo` | "User info settings:" and each user-info cvar with a value, its name padded to 20. |
 | `setinfo [<key> <value>]` | Shows or sets a key of this player's user info. |
 | `serverinfo [<key> <value>]` | Shows or sets a key of the server's info. |
