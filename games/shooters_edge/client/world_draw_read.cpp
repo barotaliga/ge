@@ -238,9 +238,10 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // Another game's map (classic remix) reads its textures as its own game stores them.
   const GameAdapter& map_game = map.from_game.empty() ? game : adapter_of(map.from_game);
   // A 46 map's come by its materials, made for the look the world is read in.
-  r->materials =
-      read_materials(files, map.name, map.file, look::look_of(picture) == look::Look::classic,
-                     picture.q3fx.flame_pace, q3_material_look(picture.q3fx));
+  r->materials = read_materials(
+      files, map.name, map.file, look::look_of(picture) == look::Look::classic,
+      picture.q3fx.flame_pace,
+      q3_material_look(picture.q3fx, look::lights_coloured(picture, ge::brush::Family::v46)));
   const std::vector<ge::brush::MapPicture> pictures =
       r->materials ? std::vector<ge::brush::MapPicture>{}
                    : map_game.map_textures(map_game, files, map.name, map.file, picture_store);

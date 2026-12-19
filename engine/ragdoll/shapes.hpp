@@ -53,6 +53,10 @@ struct LimitDef {
   // How far the child may turn about its own length against the parent, from the pose it died
   // in, each way (a head: 90); 0: free.
   double twist_deg = 0;
+  // How far the child may lean across the parent, toward or away from its side fin, from the pose
+  // it died in, each way (a waist: a few degrees, so a leaning trunk cannot swing round its hips);
+  // 0: free.
+  double lean_deg = 0;
 };
 
 struct Shape {

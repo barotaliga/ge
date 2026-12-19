@@ -398,4 +398,21 @@ void place_own_bubbles(FxState& s, int effect_models, double t, FxFrame& out) {
   }
 }
 
+std::span<const effects::Light> drawn_lights(std::span<const effects::Light> lights, bool modern,
+                                             bool coloured, std::vector<effects::Light>& keep) {
+  const auto changes = [&](const effects::Light& l) {
+    return !coloured || (modern && l.group == effects::kLightMuzzle);
+  };
+  if (std::none_of(lights.begin(), lights.end(), changes)) return lights;
+  keep.assign(lights.begin(), lights.end());
+  for (effects::Light& l : keep) {
+    if (modern && l.group == effects::kLightMuzzle) l.boost *= effects::kMuzzleBoost;
+    if (!coloured) {
+      const double y = std::max({l.colour[0], l.colour[1], l.colour[2]});
+      l.colour[0] = l.colour[1] = l.colour[2] = y;
+    }
+  }
+  return keep;
+}
+
 }  // namespace shooters_edge::client

@@ -55,15 +55,24 @@ namespace shooters_edge::effects {
 
 using Particles = std::vector<ge::render::Particle>;
 using Light = ge::brush::app::DynamicLight;
-// The kinds of light a setting can put out (`Light::group`): a rocket's or a missile's glow in
-// flight, an explosion's, a power's glow round its carrier; the rest (a muzzle's flash, a bolt)
-// none.
+// The kinds of light a setting can put out or a look can strengthen (`Light::group`): a rocket's
+// or a missile's glow in flight, an explosion's, a power's glow round its carrier, a gun's flash
+// as it fires (a player's or a monster's); the rest (a bolt) none.
 enum LightGroup : uint8_t {
   kLightOther = 0,
   kLightRocket = 1,
   kLightExplosion = 2,
-  kLightPower = 3
+  kLightPower = 3,
+  kLightMuzzle = 4
 };
+// THE MODERN LOOK'S MUZZLE FLASH: r_fx_lights turns the moment's lights down to a fifth of the
+// classic's by default (a blast at the classic's strength washes a room out under the modern
+// exposure and bloom), which left a shot's flash too faint to light the room it is fired in. A
+// flash (kLightMuzzle) is boosted by this over the other effects' lights, so at r_fx_lights'
+// default it lights the walls round the gun brighter than the classic's flash did (0.8 times its
+// light, which the modern look's exposure shows about twice as bright), and the player's setting
+// still scales it. The classic look keeps the classic's own flash.
+inline constexpr double kMuzzleBoost = 4;
 // The pack's palette, 256 RGB triples (gfx/palette.lmp); empty: each index a grey of its number.
 using Palette = std::span<const uint8_t>;
 
@@ -297,8 +306,8 @@ void dust_off(const Dust& d, double from, double to, uint32_t seed, Particles* o
 void dust_in(const Dust& d, double was, double age, double (*land_s)(double share), uint32_t seed,
              Particles* out);
 
-// The flash at a muzzle (one frame's), a rocket's glow, and an explosion's light `age` s after it
-// (nothing past kExplosionLight s).
+// The flash at a muzzle (one frame's; kLightMuzzle), a rocket's glow, and an explosion's light
+// `age` s after it (nothing past kExplosionLight s).
 inline constexpr double kExplosionLight = 0.5;
 Light muzzle_light(const double at[3]);
 Light rocket_light(const double at[3]);

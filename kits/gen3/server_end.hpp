@@ -156,7 +156,7 @@ template <class G>
 struct ServerSlot {
   SlotState state = SlotState::free;
   ge::net::Address address;
-  Channel channel;
+  Channel channel = channel_with(kMessageBytesOf<typename G::Records>);
   int32_t challenge = 0;
   std::string info;  // the client's info string
   std::string name;
@@ -172,7 +172,7 @@ struct ServerSlot {
   Sending sending;
 
   // Server commands to it, by sequence.
-  std::array<std::string, kReliableCommands> commands;
+  std::array<std::string, kReliableCommandsOf<typename G::Records>> commands;
   int32_t command_sequence = 0;      // the newest
   int32_t command_acknowledged = 0;  // the newest the client has
   // Its commands to us.

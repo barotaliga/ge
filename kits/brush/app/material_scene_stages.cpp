@@ -387,6 +387,10 @@ void lift_light(const uint8_t in[3], int bits, uint8_t out[3]) {
   for (int k = 0; k < 3; ++k) out[k] = uint8_t(c[k]);
 }
 
+void grey_light(float rgb[3]) { rgb[0] = rgb[1] = rgb[2] = std::max({rgb[0], rgb[1], rgb[2]}); }
+
+void grey_light(uint8_t rgb[3]) { rgb[0] = rgb[1] = rgb[2] = std::max({rgb[0], rgb[1], rgb[2]}); }
+
 float sine_step(int i) {
   // The last step closes the circle: 1023 steps span the whole turn.
   const float degrees = float(i & (kSteps - 1)) * 360.0f / float(kSteps - 1);

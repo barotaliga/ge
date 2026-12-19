@@ -202,7 +202,7 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
   return r;
 }
 
-ba::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on) {
+ba::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on, bool coloured) {
   // The frame is brightened past white by at most two bits; what the map's light asks beyond
   // that is shifted into its light as it is read, never below none.
   ba::MaterialLook look;
@@ -216,6 +216,7 @@ ba::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on) {
   look.directed_scale = on.directed_scale;
   look.lod_scale = on.lod_scale;
   look.lod_bias = on.lod_bias;
+  look.grey_light = !coloured;
   return look;
 }
 
@@ -547,8 +548,10 @@ bool materials_classic_depth(const WorldMaterials& w, gr::XrayDepth& depth) {
 // The model settings the picture holds now (light grid scales, level of detail), read each frame.
 static void take_model_look(MaterialsRead& r, const ge::classic::look::Picture* picture) {
   if (picture == nullptr) return;
-  const ba::MaterialLook now = q3_material_look(picture->q3fx);
+  const ba::MaterialLook now = q3_material_look(
+      picture->q3fx, ge::classic::look::lights_coloured(*picture, br::Family::v46));
   r.look.ambient_scale = now.ambient_scale, r.look.directed_scale = now.directed_scale;
+  r.look.grey_light = now.grey_light;  // the grid's and the moving lights' (r_colored_lights)
   r.look.lod_scale = now.lod_scale, r.look.lod_bias = now.lod_bias;
 }
 

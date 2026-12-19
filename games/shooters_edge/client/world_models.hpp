@@ -543,6 +543,8 @@ struct InPlace {
   // dynamic light adds to its ambient in Quake, to both in Quake II), its ambient held to a painted
   // 128 and the two together to 192, its lit side facing the map's +x whichever way the eye looks.
   bool soft_light = false;
+  // r_colored_lights 0 (look.hpp's `lights_coloured`): the map's light on every model grey.
+  bool grey_light = false;
 };
 
 // `ragdolls` (v_ragdoll; null: off, every body dropped): a figure of the table that starts to die
