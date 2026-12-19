@@ -1,8 +1,8 @@
 // ge:summary A bot map's areas from its space: leaves to areas, floor cuts, joins, the records
-// ge:keywords q3 bot-map aas-build botmap areas gravity-cut area-merge face-merge q3_botmap_areas
-// ge:skill bots shooter brush
+// ge:keywords bot-map aas-build botmap areas gravity-cut area-merge face-merge botmap_areas
+// ge:skill gen3 bots brush
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
-#include "shooters_edge/q3/server/q3_botmap_areas.hpp"
+#include "gen3/botmap_areas.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 
 using mapc::PlaneD;
 using mapc::V3;
@@ -18,7 +18,7 @@ using mapc::Winding;
 
 namespace {
 
-bool on_ladder(const Q3BotSpace& space, const Winding& w);
+bool on_ladder(const BotSpace& space, const Winding& w);
 
 constexpr double kFloor = 0.7;        // a face whose normal rises this much is stood on
 constexpr double kBulge = 0.3;        // a joined area may reach this far past a face's plane
@@ -26,7 +26,7 @@ constexpr double kCutOn = 0.2;        // a corner this near a cut stays whole on
 constexpr double kCutCrosses = 0.4;   // a face reaching past this either side is split by a cut
 constexpr double kCutSliver = 1.0;    // a face ending nearer a cut than this leaves a sliver
 constexpr double kCornerShare = 0.1;  // corners nearer than this are one corner
-constexpr int32_t kLiquids = kQ3AasWater | kQ3AasLava | kQ3AasSlime;
+constexpr int32_t kLiquids = kAasWater | kAasLava | kAasSlime;
 constexpr V3 kUp = {0, 0, 1};
 // A wall this close to upright, whose middle is within the standing box's reach of a ladder
 // brush, is that ladder's face: the box stops its half width short of the brush (and a hair).
@@ -71,11 +71,11 @@ struct Work {
     const Pane& pane = panes[static_cast<size_t>(p)];
     return planes.oriented(pane.area[0] == room ? pane.plane : pane.plane ^ 1);
   }
-  bool floor(int p) const { return (panes[static_cast<size_t>(p)].kind & kQ3AasFaceGround) != 0; }
+  bool floor(int p) const { return (panes[static_cast<size_t>(p)].kind & kAasFaceGround) != 0; }
   // An opening below `room`: a pane into another room whose plane faces up into this one.
   bool drop(int p, int room) const {
     const Pane& pane = panes[static_cast<size_t>(p)];
-    if (pane.kind & (kQ3AasFaceGround | kQ3AasFaceSolid)) return false;
+    if (pane.kind & (kAasFaceGround | kAasFaceSolid)) return false;
     return mapc::dot(inward(p, room).n, kUp) > kFloor;
   }
   Room& room(int r) { return rooms[static_cast<size_t>(r)]; }
@@ -96,7 +96,7 @@ Winding wound_round(Winding w, const V3& n) {
 
 // THE ROOMS FROM THE LEAVES: each open leaf a room, each portal of one a pane; the tree's nodes
 // become forks with the rooms hung where their leaves were.
-void rooms_of_leaves(const Q3BotSpace& space, Work& k) {
+void rooms_of_leaves(const BotSpace& space, Work& k) {
   const std::vector<mapc::Node>& nodes = space.tree.nodes;
   std::vector<int> room_of(nodes.size(), -1), fork_of(nodes.size(), 0);
   k.forks.emplace_back();
@@ -145,13 +145,13 @@ void rooms_of_leaves(const Q3BotSpace& space, Work& k) {
     if (p.area[1] < 0 && void_side) {
       p.kind = 0;
     } else if (p.area[1] < 0) {
-      p.kind = kQ3AasFaceSolid;
+      p.kind = kAasFaceSolid;
       const V3 n = k.planes.oriented(p.plane).n;
-      if (mapc::dot(n, kUp) > kFloor) p.kind |= kQ3AasFaceGround;
-      if (std::abs(n[2]) < kUpright && on_ladder(space, p.w)) p.kind |= kQ3AasFaceLadder;
+      if (mapc::dot(n, kUp) > kFloor) p.kind |= kAasFaceGround;
+      if (std::abs(n[2]) < kUpright && on_ladder(space, p.w)) p.kind |= kAasFaceLadder;
     } else if (here != 0) {
-      p.kind = kQ3AasFaceLiquid;
-      if ((k.room(p.area[1]).holds & kLiquids) == 0) p.kind |= kQ3AasFaceLiquidTop;
+      p.kind = kAasFaceLiquid;
+      if ((k.room(p.area[1]).holds & kLiquids) == 0) p.kind |= kAasFaceLiquidTop;
     }
     const int id = static_cast<int>(k.panes.size());
     k.panes.push_back(std::move(p));
@@ -486,14 +486,13 @@ struct Corners {
   }
 };
 
-void store(const Work& k, const std::vector<Q3BotBox>& boxes, int32_t map_checksum,
-           Q3BotAreas& out) {
-  Q3Aas& a = out.aas;
-  a = Q3Aas{};
+void store(const Work& k, const std::vector<BotBox>& boxes, int32_t map_checksum, BotAreas& out) {
+  Aas& a = out.aas;
+  a = Aas{};
   a.map_checksum = map_checksum;
-  for (const Q3BotBox& b : boxes) {
+  for (const BotBox& b : boxes) {
     a.boxes.push_back({b.presence,
-                       b.presence == kQ3AasPresenceCrouch ? 1 : 0,
+                       b.presence == kAasPresenceCrouch ? 1 : 0,
                        {static_cast<float>(b.mins[0]), static_cast<float>(b.mins[1]),
                         static_cast<float>(b.mins[2])},
                        {static_cast<float>(b.maxs[0]), static_cast<float>(b.maxs[1]),
@@ -538,7 +537,7 @@ void store(const Work& k, const std::vector<Q3BotBox>& boxes, int32_t map_checks
       ++out.tiny;
       continue;
     }
-    Q3AasFace f;
+    AasFace f;
     f.plane = pane.plane;
     f.flags = pane.kind;
     f.first_edge = static_cast<int32_t>(a.edge_index.size());
@@ -559,7 +558,7 @@ void store(const Work& k, const std::vector<Q3BotBox>& boxes, int32_t map_checks
     face_of[p] = static_cast<int32_t>(a.faces.size());
     a.faces.push_back(f);
     ++out.faces;
-    if (f.flags & kQ3AasFaceGround) ++out.floors;
+    if (f.flags & kAasFaceGround) ++out.floors;
   }
   // Areas and their settings.
   a.areas.emplace_back();
@@ -567,10 +566,10 @@ void store(const Work& k, const std::vector<Q3BotBox>& boxes, int32_t map_checks
   for (size_t r = 0; r < k.rooms.size(); ++r) {
     const Room& room = k.rooms[r];
     if (room.gone) continue;
-    Q3AasArea area;
+    AasArea area;
     area.number = number[r];
     area.first_face = static_cast<int32_t>(a.face_index.size());
-    Q3AasAreaSettings s;
+    AasAreaSettings s;
     s.contents = room.holds;
     s.presence = room.presence;
     sh::Vec3f lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f}, sum{0, 0, 0};
@@ -578,15 +577,15 @@ void store(const Work& k, const std::vector<Q3BotBox>& boxes, int32_t map_checks
     for (const int p : room.panes) {
       const int32_t f = face_of[static_cast<size_t>(p)];
       if (f == 0) continue;
-      const Q3AasFace& face = a.faces[static_cast<size_t>(f)];
+      const AasFace& face = a.faces[static_cast<size_t>(f)];
       a.face_index.push_back(face.front == area.number ? f : -f);
       ++area.face_count;
-      if (face.flags & kQ3AasFaceGround) s.flags |= kQ3AasGrounded;
-      if (face.flags & kQ3AasFaceLadder) s.flags |= kQ3AasLadder;
+      if (face.flags & kAasFaceGround) s.flags |= kAasGrounded;
+      if (face.flags & kAasFaceLadder) s.flags |= kAasLadder;
       for (int32_t e = 0; e < face.edge_count; ++e) {
         const int32_t signed_edge =
             a.edge_index[static_cast<size_t>(face.first_edge) + static_cast<size_t>(e)];
-        const Q3AasEdge& edge = a.edges[static_cast<size_t>(std::abs(signed_edge))];
+        const AasEdge& edge = a.edges[static_cast<size_t>(std::abs(signed_edge))];
         const sh::Vec3f& c = a.corners[static_cast<size_t>(edge.v[signed_edge < 0 ? 1 : 0])];
         lo = {std::min(lo.x, c.x), std::min(lo.y, c.y), std::min(lo.z, c.z)};
         hi = {std::max(hi.x, c.x), std::max(hi.y, c.y), std::max(hi.z, c.z)};
@@ -594,16 +593,16 @@ void store(const Work& k, const std::vector<Q3BotBox>& boxes, int32_t map_checks
         ++seen;
       }
     }
-    if (room.holds & kLiquids) s.flags |= kQ3AasLiquid;
+    if (room.holds & kLiquids) s.flags |= kAasLiquid;
     area.mins = lo;
     area.maxs = hi;
     area.center = seen > 0 ? sum * (1.0f / static_cast<float>(seen)) : lo;
     a.areas.push_back(area);
     a.settings.push_back(s);
     ++out.areas;
-    if (s.flags & kQ3AasGrounded) ++out.grounded;
-    if (s.presence == kQ3AasPresenceCrouch) ++out.ducked_only;
-    if (s.flags & kQ3AasLadder) ++out.ladders;
+    if (s.flags & kAasGrounded) ++out.grounded;
+    if (s.presence == kAasPresenceCrouch) ++out.ducked_only;
+    if (s.flags & kAasLadder) ++out.ladders;
   }
   // The tree, each fork that leads one way folded into where it leads.
   const auto resolved = [&](int code) {
@@ -650,7 +649,7 @@ void store(const Work& k, const std::vector<Q3BotBox>& boxes, int32_t map_checks
       const auto node = static_cast<int32_t>(a.nodes.size());
       if (parent.second >= 0) a.nodes[parent.first].child[parent.second] = node;
       const Fork& fork = k.forks[static_cast<size_t>(f)];
-      Q3AasNode n;
+      AasNode n;
       n.plane = fork.plane;
       a.nodes.push_back(n);
       for (int s = 0; s < 2; ++s) {
@@ -668,9 +667,8 @@ void store(const Work& k, const std::vector<Q3BotBox>& boxes, int32_t map_checks
 
 }  // namespace
 
-bool q3_botmap_areas(const Q3BotSpace& space, int32_t map_checksum, Q3BotAreas& out,
-                     std::string& error) {
-  out = Q3BotAreas{};
+bool botmap_areas(const BotSpace& space, int32_t map_checksum, BotAreas& out, std::string& error) {
+  out = BotAreas{};
   Work k;
   k.planes = space.planes;
   rooms_of_leaves(space, k);
@@ -690,7 +688,7 @@ namespace {
 
 // Whether a wall's middle is within reach of a ladder brush (the standing box's half width on the
 // level, its feet under and its head over): no farther below, beside or above any of them.
-bool on_ladder(const Q3BotSpace& space, const Winding& w) {
+bool on_ladder(const BotSpace& space, const Winding& w) {
   if (w.empty()) return false;
   const V3 at = mapc::centre(w);
   return std::any_of(space.ladders.begin(), space.ladders.end(), [&](const auto& brush) {
@@ -703,4 +701,4 @@ bool on_ladder(const Q3BotSpace& space, const Winding& w) {
 
 }  // namespace
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3

@@ -176,10 +176,10 @@ int32_t setup_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       shut_down(b);
       return kOk;
     case 202:
-      q3_bot_setting_set(b.settings, text_arg(vm, a[1]), text_arg(vm, a[2]));
+      ge::gen3::bot_setting_set(b.settings, text_arg(vm, a[1]), text_arg(vm, a[2]));
       return kOk;
     case 203:
-      hand_text(vm, a[2], a[3], q3_bot_setting(b.settings, text_arg(vm, a[1])));
+      hand_text(vm, a[2], a[3], ge::gen3::bot_setting(b.settings, text_arg(vm, a[1])));
       return kOk;
     case 204:
       b.defines.push_back(text_arg(vm, a[1]));

@@ -262,8 +262,10 @@ Q3BotLib q3_bot_lib(const Q3Aas& aas, const Q3BotSettings& settings,
   lib.aas = &aas;
   lib.routes = ge::gen3::aas_routes(aas);
   lib.links.in_area.resize(aas.areas.size());
-  lib.physics = q3_aas_physics_from(settings);
-  const auto n = [&](std::string_view name) { return q3_bot_setting_number(settings, name); };
+  lib.physics = ge::gen3::aas_physics_from(settings);
+  const auto n = [&](std::string_view name) {
+    return ge::gen3::bot_setting_number(settings, name);
+  };
   lib.step = n("sv_step");
   lib.barrier = n("sv_maxbarrier");
   lib.gravity = n("sv_gravity");

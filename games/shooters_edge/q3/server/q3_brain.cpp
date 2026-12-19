@@ -242,13 +242,14 @@ void lend(Q3Brains& br, const Q3Server& s) {
   };
   b.print = [&br](const std::string& line) { br.game->printed += line; };
   const std::string clients = std::to_string(gc::kQ3MaxClients);
-  q3_bot_setting_set(b.settings, "maxclients", clients);
-  q3_bot_setting_set(b.settings, "maxentities", std::to_string(gc::kQ3MaxEntities));
-  q3_bot_setting_set(b.settings, "g_gametype", std::to_string(s.game.set.game_type));
+  ge::gen3::bot_setting_set(b.settings, "maxclients", clients);
+  ge::gen3::bot_setting_set(b.settings, "maxentities", std::to_string(gc::kQ3MaxEntities));
+  ge::gen3::bot_setting_set(b.settings, "g_gametype", std::to_string(s.game.set.game_type));
   // bot_reloadcharacters, as the library is set up: each bot's character, weights and chat read
   // afresh rather than shared.
   const ge::console::Cvar* fresh = q3_settings_of(s).find("bot_reloadcharacters");
-  q3_bot_setting_set(b.settings, "bot_reloadcharacters", fresh != nullptr ? fresh->value : "0");
+  ge::gen3::bot_setting_set(b.settings, "bot_reloadcharacters",
+                            fresh != nullptr ? fresh->value : "0");
   br.lent = true;
 }
 
@@ -326,7 +327,7 @@ bool ready(Q3Brains& br, Q3Server& s) {
   const bool same_body = br.lib.settings.body == s.game.set.body;
   br.lib.settings.body = s.game.set.body;
   const bool same_map = later && same_body && br.lib.loaded && br.lib.lib &&
-                        s.game.set.map_name == q3_bot_setting(br.lib.settings, "mapname");
+                        s.game.set.map_name == ge::gen3::bot_setting(br.lib.settings, "mapname");
   br.map_start = s.starts;
   q3_brain_wear(br);
   for (auto& m : br.minds)  // the doors' areas opened again before the map starts afresh
@@ -334,7 +335,7 @@ bool ready(Q3Brains& br, Q3Server& s) {
   if (br.lib.lib) q3_brain_drop_traps(br);
   if (!same_map) {
     br.lib.entities = s.entities.empty() ? s.map->entity_text : s.entities;
-    q3_bot_setting_set(br.lib.settings, "mapname", s.game.set.map_name);
+    ge::gen3::bot_setting_set(br.lib.settings, "mapname", s.game.set.map_name);
     br.map_ok = q3_bots_load_map(br.lib, s.game.set.map_name) == 0;
   }
   q3_brain_wear_physics(br);

@@ -23,11 +23,12 @@
 
 #include "gen3/aas.hpp"
 #include "gen3/aas_sample.hpp"
+#include "gen3/bot_settings.hpp"
 
 namespace ge::gen3 {
 
-// The body a bot moves as: its movement numbers, each one of the bot library's settings (the
-// game fills them from its own settings).
+// The body a bot moves as: its movement numbers, each one of the bot library's settings
+// (`aas_physics_from`).
 struct AasPhysics {
   float friction = 0, stop_speed = 0, gravity = 0, water_friction = 0, water_gravity = 0;
   float max_velocity = 0, max_walk = 0, max_crouch = 0, max_swim = 0;
@@ -35,6 +36,9 @@ struct AasPhysics {
   float max_step = 0, max_steepness = 0, max_water_jump = 0, max_barrier = 0;
   float jump_speed = 0;
 };
+
+// The movement numbers the settings hold (`phys_` names).
+AasPhysics aas_physics_from(const BotSettings& settings);
 
 // The entity number of the world itself, and of no entity at all: this generation's entity numbers
 // are ten bits, the two highest kept for these.
