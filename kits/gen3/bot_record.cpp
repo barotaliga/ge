@@ -1,29 +1,29 @@
-// Quake III Arena's bot records (q3_bot_record.hpp): one block's fields read by their kinds.
+// The bot library's bot records (bot_record.hpp): one block's fields read by their kinds.
 //
-// ge:summary Quake III Arena's bot records: a block's fields read by kind, lists in braces
-// ge:keywords q3 bot-record field-list
-// ge:skill bots shooter
+// ge:summary The bot library's bot records: a block's fields read by kind, lists in braces
+// ge:keywords bot-record field-list
+// ge:skill gen3 bots
 // ge:test tests/shooters_edge_q3_script_test.cpp
-#include "shooters_edge/q3/server/q3_bot_record.hpp"
+#include "gen3/bot_record.hpp"
 
 #include <algorithm>
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 namespace {
 
 constexpr int64_t kLeast = -32768, kMost = 32767;
 
 // One value of a number field.
-bool read_number(ge::gen3::ScriptReader& r, const Q3BotField& f, double& out) {
-  ge::gen3::ScriptToken t;
+bool read_number(ScriptReader& r, const BotField& f, double& out) {
+  ScriptToken t;
   if (!r.next(t)) return r.fail(std::string(f.name) + " wants a number");
-  const bool minus = t.kind == ge::gen3::ScriptKind::mark && t.text == "-";
-  if (t.kind == ge::gen3::ScriptKind::mark && !minus)
+  const bool minus = t.kind == ScriptKind::mark && t.text == "-";
+  if (t.kind == ScriptKind::mark && !minus)
     return r.fail(std::string(f.name) + " wants a number, found " + t.text);
   if (minus && !r.next(t)) return r.fail(std::string(f.name) + " wants a number after -");
-  if (t.kind != ge::gen3::ScriptKind::number)
+  if (t.kind != ScriptKind::number)
     return r.fail(std::string(f.name) + " wants a number, found " + t.text);
-  if (f.kind == Q3BotFieldKind::number) {
+  if (f.kind == BotFieldKind::number) {
     out = minus ? -t.value : t.value;
     return true;
   }
@@ -35,9 +35,9 @@ bool read_number(ge::gen3::ScriptReader& r, const Q3BotField& f, double& out) {
   return true;
 }
 
-bool read_text(ge::gen3::ScriptReader& r, const Q3BotField& f, std::string& out) {
-  ge::gen3::ScriptToken t;
-  if (!r.next(t) || t.kind != ge::gen3::ScriptKind::text)
+bool read_text(ScriptReader& r, const BotField& f, std::string& out) {
+  ScriptToken t;
+  if (!r.next(t) || t.kind != ScriptKind::text)
     return r.fail(std::string(f.name) + " wants a quoted text");
   out = t.text;
   return true;
@@ -45,33 +45,32 @@ bool read_text(ge::gen3::ScriptReader& r, const Q3BotField& f, std::string& out)
 
 }  // namespace
 
-double Q3BotRecord::number(std::string_view field, size_t i) const {
+double BotRecord::number(std::string_view field, size_t i) const {
   const auto it = numbers.find(field);
   return it == numbers.end() || i >= it->second.size() ? 0.0 : it->second[i];
 }
 
-sh::Vec3f Q3BotRecord::vec(std::string_view field) const {
+sh::Vec3f BotRecord::vec(std::string_view field) const {
   return {static_cast<float>(number(field, 0)), static_cast<float>(number(field, 1)),
           static_cast<float>(number(field, 2))};
 }
 
-std::string Q3BotRecord::text(std::string_view field) const {
+std::string BotRecord::text(std::string_view field) const {
   const auto it = texts.find(field);
   return it == texts.end() ? std::string() : it->second;
 }
 
-bool q3_bot_read_record(ge::gen3::ScriptReader& r, std::span<const Q3BotField> fields,
-                        Q3BotRecord& out) {
+bool bot_read_record(ScriptReader& r, std::span<const BotField> fields, BotRecord& out) {
   if (!r.expect("{")) return false;
-  ge::gen3::ScriptToken t;
+  ScriptToken t;
   for (;;) {
     if (!r.next(t)) return r.fail("a record without its }");
-    if (t.kind == ge::gen3::ScriptKind::mark && t.text == "}") return true;
+    if (t.kind == ScriptKind::mark && t.text == "}") return true;
     const auto f = std::find_if(fields.begin(), fields.end(),
-                                [&](const Q3BotField& x) { return x.name == t.text; });
-    if (t.kind != ge::gen3::ScriptKind::name || f == fields.end())
+                                [&](const BotField& x) { return x.name == t.text; });
+    if (t.kind != ScriptKind::name || f == fields.end())
       return r.fail("a record has no field " + t.text);
-    if (f->kind == Q3BotFieldKind::text) {
+    if (f->kind == BotFieldKind::text) {
       if (!read_text(r, *f, out.texts[std::string(f->name)])) return false;
       continue;
     }
@@ -95,4 +94,4 @@ bool q3_bot_read_record(ge::gen3::ScriptReader& r, std::span<const Q3BotField> f
   }
 }
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3

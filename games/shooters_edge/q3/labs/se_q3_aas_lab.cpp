@@ -594,7 +594,7 @@ void run(gl::Lab& lab) {
   sv::Q3BotGoalState gs;
   if (!sv::q3_bot_goal_weights(gs, book, items, "bots/sarge_i.c")) {
     lab.fail("Sarge's item weights do not read",
-             "next: read q3_bot_read_weights (q3/server/q3_bot_weights.cpp). Skill: bots.");
+             "next: read ge::gen3::bot_read_weights (q3/server/q3_bot_weights.cpp). Skill: bots.");
     return;
   }
   // The health slot, from the pack's own inventory names.

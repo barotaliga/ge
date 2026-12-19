@@ -298,7 +298,7 @@ bool choose(Q3BotGoalState& gs, const Q3BotItems& items, Q3BotLib& lib, sh::Vec3
     if (!li.entity && !(li.flags & q3ifl::kRoam)) continue;
     const int32_t w = gs.weight_of_kind[static_cast<size_t>(li.kind)];
     if (w < 0) continue;
-    float weight = q3_bot_weight_undecided(*gs.weights, w, inventory, lib.rng);
+    float weight = ge::gen3::bot_weight_undecided(*gs.weights, w, inventory, lib.rng);
     if (li.timeout != 0) weight += items.dropped_weight;
     if (li.flags & q3ifl::kRoam) weight *= li.roam;
     if (weight <= 0) continue;
@@ -358,7 +358,7 @@ bool q3_bot_read_item_kinds(const ge::gen3::ScriptOpen& open, const std::string&
     }
     k.classname = t.text;
     Q3BotRecord rec;
-    if (!q3_bot_read_record(r, kKindFields, rec)) break;
+    if (!ge::gen3::bot_read_record(r, kKindFields, rec)) break;
     k.name = rec.text("name");
     k.model = rec.text("model");
     k.model_index = rec.whole("modelindex");
@@ -576,11 +576,11 @@ int32_t q3_bot_camp_goal(const Q3BotItems& items, int32_t n, Q3BotGoal& goal) {
 
 bool q3_bot_goal_weights(Q3BotGoalState& gs, Q3BotWeightBook& book, const Q3BotItems& items,
                          const std::string& file) {
-  gs.weights = q3_bot_read_weights(book, file);
+  gs.weights = ge::gen3::bot_read_weights(book, file);
   gs.weight_of_kind.clear();
   if (!gs.weights || items.kinds.empty()) return false;
   for (const Q3BotItemKind& k : items.kinds)
-    gs.weight_of_kind.push_back(q3_bot_weight_index(*gs.weights, k.classname));
+    gs.weight_of_kind.push_back(ge::gen3::bot_weight_index(*gs.weights, k.classname));
   return true;
 }
 

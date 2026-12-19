@@ -151,7 +151,7 @@ std::string any_weapon(Q3Brains& br) {
 }
 
 bool has_kind(const Q3Mind& m, const std::string& kind) {
-  return !kind.empty() && q3_bot_initial_chat_count(m.chat, kind) > 0;
+  return !kind.empty() && ge::gen3::bot_initial_chat_count(m.chat, kind) > 0;
 }
 
 // WHETHER THIS IS THE MOMENT.
@@ -213,8 +213,8 @@ bool watching(const Q3Brains& br, const Q3Mind& m) {
 void make(Q3Brains& br, Q3Mind& m, const std::string& kind, std::vector<std::string> words,
           int32_t to = kQ3SayAll) {
   std::vector<std::string_view> vars(words.begin(), words.end());
-  q3_bot_initial_chat(br.lib.chat, m.chat, kind, q3_brain_synonyms(br, m), vars, now_of(br),
-                      br.rng);
+  ge::gen3::bot_initial_chat(br.lib.chat, m.chat, kind, q3_brain_synonyms(br, m), vars, now_of(br),
+                             br.rng);
   print_notes(br);
   m.chatted_at = now_of(br);
   m.say_to = to;
@@ -398,11 +398,11 @@ int32_t bots_seated(const Q3Brains& br) {
 void tidy(Q3Brains& br, const Q3Mind& m, std::string& text, bool chat) {
   size_t part = 0;
   Q3ChatMatch match;
-  if (chat && q3_bot_find_match(br.lib.chat, text, br.reply_match, match))
+  if (chat && ge::gen3::bot_find_match(br.lib.chat, text, br.reply_match, match))
     part = std::min(static_cast<size_t>(std::max(0, match.at[br.message_variable])), text.size());
   std::string said = text.substr(part);
-  q3_bot_unify_spaces(said);
-  q3_bot_replace_synonyms(br.lib.chat, said, q3_brain_synonyms(br, m));
+  ge::gen3::bot_unify_spaces(said);
+  ge::gen3::bot_replace_synonyms(br.lib.chat, said, q3_brain_synonyms(br, m));
   text = text.substr(0, part) + said;
 }
 
@@ -410,12 +410,13 @@ void tidy(Q3Brains& br, const Q3Mind& m, std::string& text, bool chat) {
 // chance says so. True when it stands to type the answer.
 bool answer(Q3Brains& br, Q3Mind& m, const std::string& text) {
   Q3ChatMatch match;
-  if (br.no_chat || !q3_bot_find_match(br.lib.chat, text, br.reply_match, match)) return false;
+  if (br.no_chat || !ge::gen3::bot_find_match(br.lib.chat, text, br.reply_match, match))
+    return false;
   if ((match.subtype & br.team_subtype) != 0) return false;
-  const std::string speaker = q3_bot_match_variable(match, br.speaker_variable);
+  const std::string speaker = ge::gen3::bot_match_variable(match, br.speaker_variable);
   if (client_named(br, speaker) == m.client) return false;
-  std::string message = q3_bot_match_variable(match, br.message_variable);
-  q3_bot_unify_spaces(message);
+  std::string message = ge::gen3::bot_match_variable(match, br.message_variable);
+  ge::gen3::bot_unify_spaces(message);
   if (m.mood == Q3Mood::standing || team_game(br) || !fit_to_type(br, m)) return false;
   if (q3_brain_random(br) >= kReplyShare / static_cast<float>(bots_seated(br) + 1)) return false;
   if (q3_brain_random(br) >= q3_brain_trait(br, m, kTraitChatReply)) return false;
@@ -423,8 +424,9 @@ bool answer(Q3Brains& br, Q3Mind& m, const std::string& text) {
   words[6] = shown_name(br, m.client);
   words[7] = speaker;
   const std::vector<std::string_view> vars(words.begin(), words.end());
-  const bool replied = q3_bot_reply_chat(br.lib.chat, m.chat, message, q3_brain_synonyms(br, m),
-                                         br.reply_context, vars, now_of(br), br.rng);
+  const bool replied =
+      ge::gen3::bot_reply_chat(br.lib.chat, m.chat, message, q3_brain_synonyms(br, m),
+                               br.reply_context, vars, now_of(br), br.rng);
   print_notes(br);
   if (replied) m.say_to = kQ3SayAll;
   return replied;
@@ -485,14 +487,14 @@ bool q3_brain_learn_chat(Q3Brains& br) {
 
 bool q3_brain_chat_seat(Q3Brains& br, Q3Mind& m, std::string& why) {
   if (!br.chat_known) return true;  // a folder without the chat's headers: the bots keep quiet
-  const std::string file = q3_bot_trait_text(br.lib.characters, m.character, kTraitChatFile);
-  const std::string name = q3_bot_trait_text(br.lib.characters, m.character, kTraitChatName);
-  if (!q3_bot_load_chat(br.lib.chat, m.chat, file, name)) {
+  const std::string file = ge::gen3::bot_trait_text(br.lib.characters, m.character, kTraitChatFile);
+  const std::string name = ge::gen3::bot_trait_text(br.lib.characters, m.character, kTraitChatName);
+  if (!ge::gen3::bot_load_chat(br.lib.chat, m.chat, file, name)) {
     print_notes(br);
     why = "its chat file " + file + " could not be read";
     return false;
   }
-  const std::string gender = q3_bot_trait_text(br.lib.characters, m.character, kTraitGender);
+  const std::string gender = ge::gen3::bot_trait_text(br.lib.characters, m.character, kTraitGender);
   const char g = gender.empty() ? ' ' : static_cast<char>(std::tolower(gender[0]));
   m.chat.gender = g == 'f' ? kQ3ChatFemale : g == 'm' ? kQ3ChatMale : kQ3ChatIt;
   m.chat.client = m.client;
@@ -530,7 +532,7 @@ bool q3_brain_chat(Q3Brains& br, Q3Mind& m, Q3ChatCause cause) {
 }
 
 void q3_brain_say(Q3Brains& br, Q3Mind& m) {
-  const std::string line = q3_bot_enter_chat(m.chat, 0, m.say_to);
+  const std::string line = ge::gen3::bot_enter_chat(m.chat, 0, m.say_to);
   if (!line.empty() && br.lib.command) br.lib.command(m.client, line);
 }
 
@@ -542,7 +544,7 @@ bool q3_brain_read_heard(Q3Brains& br, Q3Mind& m) {
     const Q3ConsoleLine line = m.chat.console.front();
     const bool fresh = line.time > now - (kReadAfter + q3_brain_random(br));
     if (m.chat.console.size() < kHeardBacklog && line.type == kHeardChat && fresh) break;
-    q3_bot_remove_console(br.lib.chat, m.chat, line.handle);
+    ge::gen3::bot_remove_console(br.lib.chat, m.chat, line.handle);
     if (!br.chat_known) continue;
     std::string text = line.text;
     tidy(br, m, text, line.type == kHeardChat);
@@ -564,20 +566,21 @@ bool q3_brain_in_game(const Q3Brains& br, int32_t n) {
 bool q3_brain_say_now(Q3Brains& br, Q3Mind& m, std::string_view kind,
                       const std::vector<std::string>& words, int32_t say_to, int32_t to) {
   q3_brain_voice_line(br, m, kind, say_to, to);
-  if (!m.chat.chat || q3_bot_initial_chat_count(m.chat, kind) == 0) return false;
+  if (!m.chat.chat || ge::gen3::bot_initial_chat_count(m.chat, kind) == 0) return false;
   m.chat.name = shown_name(br, m.client);
   const std::vector<std::string_view> vars(words.begin(), words.end());
-  q3_bot_initial_chat(br.lib.chat, m.chat, kind, q3_brain_synonyms(br, m), vars, now_of(br),
-                      br.rng);
+  ge::gen3::bot_initial_chat(br.lib.chat, m.chat, kind, q3_brain_synonyms(br, m), vars, now_of(br),
+                             br.rng);
   print_notes(br);
   if (to == m.client) {  // an order to itself: only heard, as a team mate's would be
-    const std::string line = q3_bot_take_chat(m.chat);
+    const std::string line = ge::gen3::bot_take_chat(m.chat);
     const std::string mark(1, kNameMark);
-    q3_bot_queue_console(br.lib.chat, m.chat, kHeardChat,
-                         mark + "(" + m.chat.name + mark + ")" + mark + ": " + line, now_of(br));
+    ge::gen3::bot_queue_console(br.lib.chat, m.chat, kHeardChat,
+                                mark + "(" + m.chat.name + mark + ")" + mark + ": " + line,
+                                now_of(br));
     return !line.empty();
   }
-  const std::string line = q3_bot_enter_chat(m.chat, to, say_to);
+  const std::string line = ge::gen3::bot_enter_chat(m.chat, to, say_to);
   if (!line.empty() && br.lib.command) br.lib.command(m.client, line);
   return !line.empty();
 }
@@ -608,7 +611,8 @@ void q3_brain_hear(Q3Server& s) {
     if (words.size() >= 2 && words.front() == '"') words = words.substr(1, words.size() - 2);
     for (auto& m : br->minds)
       if (m && m->chat.chat && (text.client < 0 || text.client == m->client))
-        q3_bot_queue_console(br->lib.chat, m->chat, chat ? kHeardChat : kHeardPrint, words, now);
+        ge::gen3::bot_queue_console(br->lib.chat, m->chat, chat ? kHeardChat : kHeardPrint, words,
+                                    now);
   }
   g.out_heard = g.out.size();
 }
