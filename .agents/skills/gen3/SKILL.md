@@ -1,13 +1,15 @@
 ---
 name: gen3
-description: "Use for kits/gen3 in gameengine2: the third engine generation's technology that every game on it shares (worlds of shader-scripted surfaces and curved patches, the compiled-module VM, the snapshot network), as it moves out of Quake III Arena's module by row M114: text and info strings, console lines, the script tokenizer and its preprocessor, info lists, key names; later the wire, the entity space, the bot library, module hosting and the recordings. Load it before moving a part out of games/shooters_edge/q3/ or before a new game on this technology links it."
+description: "Use for kits/gen3 in gameengine2: the third engine generation's technology that every game on it shares (worlds of shader-scripted surfaces and curved patches, the compiled-module VM, the snapshot network), moved out of Quake III Arena's module by row M114: text, the script tokenizer, info lists, key names, the wire and its delta codec, the server and client ends, the entity space and sight, the bot library and the bot map, module hosting, the recordings and the broadcast, 2D stages and models drawn as meshes. Load it before a new game on this technology links the kit, before adding to it, or before moving another part out of games/shooters_edge/q3/."
 ---
 
 # The gen3 kit
 
 `kits/gen3/` (`ge_gen3`, namespace `ge::gen3`, GPL-2.0-or-later) holds what any game on the third
 engine generation needs unchanged, so the next game on it (M77) links the kit and never Quake III
-Arena's module (`games/shooters_edge/q3/`). The kit is named by its generation, never by the
+Arena's module (`games/shooters_edge/q3/`). It also has a drawn half, `kits/gen3/app/`
+(`ge_gen3_app`, with the GPU). The kit is built and tested without any game module: a build with
+`SE_GAMES` empty of `q3` compiles `tests_gen3` and `ge_gen3_app` alone (M114 step 6). The kit is named by its generation, never by the
 engine it plays (`docs/porting/README.md` § The next games, in order).
 
 The survey that says which part is engine and which is game, the cuts each part needs first and the
@@ -56,6 +58,40 @@ record), never included.
 | `gen3/delta.hpp/.cpp` | The delta codec: a record as the fields that changed, by a table the game hands in; lists of 16, keyed values, times (`Field`, `write_fields`, `read_fields`, `same_bits`) |
 | `gen3/oob.hpp/.cpp` | Connectionless packets: the handshake, words of a line, the packet's info strings (`read_oob`, `OobPacket`, `packet_info_value`) |
 
+## A game on the kit
+
+A game links `ge_gen3` (and `ge_gen3_app` for its drawn half) and hands the kit its own numbers
+and records; the kit never includes the game. What a game hands in:
+
+| Part | What the game hands in |
+| --- | --- |
+| The delta codec | Its field tables (entity, player state, command), as data (`Field`) |
+| Server and client messages, the recording, the broadcast | A `Records` struct: its entity and player state types, their width and codec functions; the broadcast adds its most players |
+| The server and client ends | A game struct `G`: the records, its keyed move codec, its protocol number, most seats, single-player game type, own packs (`PackGame`) and, for the client, the player's `command_time` |
+| The entity space | Its entity's link record and wire state (number, model, solid), its trace with `surface_flags`, its marks; the map half through the `Collide` seam |
+| The bot library and the bot map | Its body record (`BotSettings::body`), its move numbers (`AasPhysics`), its world each frame, its `BlastGear`; the contents bits named as its own |
+| Module hosting | Its own table of call numbers per module (rules, client game, menus); `ModuleCore` and `ScreenModule` answer the calls they share |
+| The browser's answers | Its heartbeat word; the master port stays the game's |
+
+**One file instantiates each template.** A part over a game's types keeps its definitions in an
+`_impl.hpp`. Only the game's one file includes it, followed by explicit instantiations at global
+scope (`template bool ge::gen3::read_server_message<Q3Records>(...);`). Everyone else includes
+the declaring header. The game keeps its old names as aliases (`using Q3ServerStream =
+ge::gen3::ServerStream<Q3Records>`), so its callers do not change. Quake III Arena's instantiating
+files are the pattern: `q3/server/q3_server_message.cpp`, `q3_space.cpp`, `q3_brush_collide.cpp`,
+`q3/net/q3_net_server.cpp`, `q3_net_client.cpp`, `q3_tv.cpp` and `q3/client/q3_demo_dm68.cpp`.
+A forward declaration of an aliased name (`struct Q3ServerStream;`) breaks: declare the kit
+template and the records struct, then the alias. A function that a seam points at by address
+from another file stays a plain function in the instantiating file and forwards to the template.
+
+**What stays the game's** (M114 § Game): its numbers and records' meaning (`defs/`), the player
+move and view, weapons and items, the player figure (the next game's figures are skeletal), the
+rules, the runner and a hosted rules module's mirror, its own bots' brain, serving the match and
+prediction, its client, HUD and menus, its labs. A part reads nothing of a game before it moves:
+the game's numbers, records or tables are handed in, never included. A GPL-3.0 game on this kit
+(M77) links it, and a session that read the game's v3 source never writes to the kit (the kit is
+GPL-2.0-or-later; `port-game` § 2).
+
 ## Moving a part in
 
 1. Check the part's includes: nothing under `games/` (`tools/check-plugins.mjs` refuses it).
@@ -66,3 +102,17 @@ record), never included.
    lists' over a block). Let the compiler find the unqualified ones.
 4. A test of the part alone is `tests/gen3_<file>_test.cpp`; Quake III Arena's digests and tests
    must not move.
+5. A part over the game's types becomes templates in an `_impl.hpp` (§ A game on the kit). The
+   game file's helpers from an unnamed namespace go into a named detail namespace, and every call
+   to one from a public template names it (`server_end_detail::send_snapshot`), constants too:
+   argument-dependent lookup never searches it. Types nested in the old structs that callers name
+   are hoisted to plain types with a `using` inside the template. Only the public templates need
+   explicit instantiation. A `std::span(array)` deduces a fixed extent that `std::span<T>` will
+   not take: name the type.
+6. A helper the part calls from the game modules' shared folders (`games/shooters_edge/server/`)
+   moves down first, to the lowest GPL kit every user already links (MD4 went to `kits/brush`),
+   with its own test and the kit's `PLUGINS` line updated. A forward declaration of a kit type
+   inside another namespace declares nothing: open `namespace ge::gen3 { ... }` above it.
+7. Rerun `cmake --preset debug` after adding kit files, and `node tools/similarity.mjs tree`
+   after writing a kit test: a GPL test that checks the same cases as an MPL one fails CI's
+   `gpl-tree`.
