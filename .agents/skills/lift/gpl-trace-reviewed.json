@@ -258,6 +258,12 @@
       "name": "TEST",
       "level": "warn",
       "why": "numbers: a test of Quake III Arena's menu look checking where its pages put their boxes (the screen coordinates the game lays its DEMOS columns and BACK button at); the same layout numbers a later release built on the game keeps, no routine shared"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/server/rtcw_delta.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct, numbers: data the game's wire fixes and our reader must match bit for bit: the entity and player field tables (each field's word and width, in the order the protocol sends them) and the 32 common change vectors of 10 bytes each that a recording's entity deltas index by number; proved by reading and rewriting the game's own recordings byte for byte. The copyright line the data carries is in the file's header"
     }
   ]
 }

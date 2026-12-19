@@ -225,6 +225,11 @@ bool lists_differ(const RtcwPlayerState& a, const RtcwPlayerState& b) {
 }
 
 constexpr int kGroups = ge::classic::kRtcwMaxWeapons / ge::gen3::kListEntries;
+// Group `g` of 16 weapons of a 64-weapon list.
+const int32_t* group(const int32_t* list, int g) {
+  return list + ptrdiff_t(g) * ge::gen3::kListEntries;
+}
+int32_t* group(int32_t* list, int g) { return list + ptrdiff_t(g) * ge::gen3::kListEntries; }
 
 // A command's values after its time, in wire order: how to take each from a command, how to put
 // it back, its bits, and which release sends it. Writing and reading walk the one table.
@@ -361,12 +366,11 @@ void rtcw_write_player(RtcwRelease release, ge::gen3::BitWriter& w, const RtcwPl
 
   const bool ammo_changed = std::memcmp(old.ammo, to.ammo, sizeof(to.ammo)) != 0;
   w.write_bits(ammo_changed ? 1 : 0, 1);
-  const int n = ge::gen3::kListEntries;
   if (ammo_changed)
     for (int g = 0; g < kGroups; g++)
-      ge::gen3::write_list(w, old.ammo + g * n, to.ammo + g * n, 16);
+      ge::gen3::write_list(w, group(old.ammo, g), group(to.ammo, g), 16);
   for (int g = 0; g < kGroups; g++)
-    ge::gen3::write_list(w, old.ammo_clip + g * n, to.ammo_clip + g * n, 16);
+    ge::gen3::write_list(w, group(old.ammo_clip, g), group(to.ammo_clip, g), 16);
 }
 
 void rtcw_read_player(RtcwRelease release, ge::gen3::BitReader& r, const RtcwPlayerState* from,
@@ -388,10 +392,9 @@ void rtcw_read_player(RtcwRelease release, ge::gen3::BitReader& r, const RtcwPla
   ge::gen3::read_fields(r, fields, count, record_words(old), record_words(to), false);
   if (r.read_bits(1))
     for (size_t i = 0; i < 4; i++) ge::gen3::read_list(r, list_of(to, i), kListBits[i] == 32);
-  const int n = ge::gen3::kListEntries;
   if (r.read_bits(1))
-    for (int g = 0; g < kGroups; g++) ge::gen3::read_list(r, to.ammo + g * n, false);
-  for (int g = 0; g < kGroups; g++) ge::gen3::read_list(r, to.ammo_clip + g * n, false);
+    for (int g = 0; g < kGroups; g++) ge::gen3::read_list(r, group(to.ammo, g), false);
+  for (int g = 0; g < kGroups; g++) ge::gen3::read_list(r, group(to.ammo_clip, g), false);
 }
 
 void rtcw_write_command(RtcwRelease release, ge::gen3::BitWriter& w, uint32_t key,

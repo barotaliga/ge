@@ -34,6 +34,7 @@
 
 #include "shooters_edge/rtcw/defs/rtcw_built.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <type_traits>
 
@@ -208,7 +209,8 @@ struct RtcwPlayerState {
 };
 
 static_assert(std::is_standard_layout_v<RtcwCommand>);
-static_assert(std::is_standard_layout_v<RtcwEntityState> && sizeof(RtcwEntityState) == 72 * 4);
+static_assert(std::is_standard_layout_v<RtcwEntityState> &&
+              sizeof(RtcwEntityState) == size_t(72) * 4);
 static_assert(std::is_standard_layout_v<RtcwPlayerState> && sizeof(RtcwPlayerState) % 4 == 0);
 
 }  // namespace ge::classic
