@@ -162,8 +162,9 @@ void add_view_settings(MainEarly& early) {
   cl::add_cvars(console, controls);  // the shooter's controls in their layer, then the shell's
   cl::default_binds(console);        // before the configs, which rebind what the player changed
   console.cvars().set_layer(cl::kLayerEngine);
-  // The engine's mouse and sound extras before the picture's switches, which meet s_acoustics.
-  ge::platform::add_window_mouse_sound(console, early.win);
+  // The window's settings (the engine's s_acoustics among them) before the picture's switches,
+  // which meet it as one setting.
+  cl::add_window_cvars(console, early.win);
   cl::add_window_log(console, early.log);  // con_logfile, the console's sink wrapped
   console.cvars().set_layer(cl::kLayerClassic);
   shooters_edge::look::add_picture_cvars(console, picture);
@@ -409,10 +410,8 @@ void add_client_commands(MainEarly& early) {
   auto& remote = early.remote;
   auto& talk = early.talk;
   auto& user_info = early.user_info;
-  auto& win = early.win;
   auto& word_first = early.word_first;
   cl::add_user_info_cvars(console, user_info);
-  cl::add_window_cvars(console, win);
   ge::platform::add_pacing_cvars(console, pacing);
   cl::add_demo_commands(console, bench_ask, play_ask);
   sn::add_remote_commands(console, remote);
