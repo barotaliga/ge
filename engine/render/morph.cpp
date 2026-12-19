@@ -1,15 +1,17 @@
 // Morph meshes drawn: the upload of every model's frames, coordinates, triangles and skin (the
 // atlas), the ramps, the draws staged a frame relative to the eye, and the pass.
 //
-// ge:summary Morph meshes: the upload, the skin atlas, the ramps, the staged draws and the pass
+// ge:summary Morph meshes: the upload, the skin atlas, the ramps, the staged draws, the passes
 // ge:keywords render morph upload atlas shelf-pack ramps tint draws pipeline pose_morph
 // ge:keywords morph_texel pack_morph_atlas ramp_from warp_vertex warp_field warp_cut pack_warp
+// ge:keywords self-shadow part-on-part own-shadow deal_self_shadows encode_morph_shadows
 // ge:keywords dissolve value-noise fold_normal unfold_normal octahedron pack_morph_vertex
 // ge:skill render
 // ge:test tests/render_morph_test.cpp
 #include "render/morph.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -17,6 +19,7 @@
 
 #include "core/libm/libm.hpp"
 #include "core/output.hpp"
+#include "core/quat.hpp"
 #include "core/size.hpp"
 #include "render/morph.wgsl.hpp"
 
@@ -25,6 +28,9 @@ namespace ge::render {
 namespace {
 
 using BU = wgpu::BufferUsage;
+
+// The self-shadow pass's culling: the faces turned toward the light, by the engine's winding.
+constexpr wgpu::CullMode kSelfCull = wgpu::CullMode::Back;
 
 // morph.wgsl's Model.
 struct GpuModel {
@@ -50,9 +56,37 @@ struct GpuDraw {
   uint32_t skin[4];               // the model whose skin it wears
   float flat[4];                  // a shadow: the floor's height from the eye, the lean, 1
   float cut[4];                   // a level cut: its height from the eye, 0, 0, 1
+  float self_box[4];              // its own shadow: the sphere's centre from the eye, its radius, m
+  float self_tile[4];             // its own shadow: the tile (-1: none), the share, 0, 0
   float blood[kMorphWounds * 8];  // a wound two vec4: at, size; run, wet, seed, 0
 };
-static_assert(sizeof(GpuDraw) == 288 + kMorphWounds * 32, "match morph.wgsl's Draw");
+static_assert(sizeof(GpuDraw) == 320 + kMorphWounds * 32, "match morph.wgsl's Draw");
+
+// The sphere round every frame of `m` (the middle of their box, the farthest vertex), its frame.
+void bound_model(const MorphModel& m, float out[4]) {
+  float lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
+  bool any = false;
+  for (const std::vector<float>& f : m.positions) {
+    for (size_t i = 0; i + 2 < f.size(); i += 3) {
+      for (int k = 0; k < 3; ++k) {
+        lo[k] = any ? std::min(lo[k], f[i + k]) : f[i + k];
+        hi[k] = any ? std::max(hi[k], f[i + k]) : f[i + k];
+      }
+      any = true;
+    }
+  }
+  for (int k = 0; k < 3; ++k) out[k] = 0.5f * (lo[k] + hi[k]);
+  double r2 = 0;
+  for (const std::vector<float>& f : m.positions) {
+    for (size_t i = 0; i + 2 < f.size(); i += 3) {
+      double d2 = 0;
+      for (int k = 0; k < 3; ++k) d2 += double(f[i + k] - out[k]) * double(f[i + k] - out[k]);
+      r2 = std::max(r2, d2);
+    }
+  }
+  // A whisker over the farthest vertex, so no point of it lies on the tile's edge.
+  out[3] = static_cast<float>(std::sqrt(r2)) * 1.01f + 1e-3f;
+}
 
 float srgb_to_linear(uint8_t v) {
   const double c = v / 255.0;
@@ -395,23 +429,44 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
   morph.staged.assign(kMaxMorphDraws * sizeof(GpuDraw), 0);
   morph.staged_models.assign(kMaxMorphDraws, 0);
   morph.blended.reserve(kMaxMorphDraws);
+  morph.bounds.assign(models.size() * 4, 0);
+  for (size_t m = 0; m < models.size(); ++m) bound_model(models[m], &morph.bounds[m * 4]);
+  morph.self_dealt.reserve(kMaxMorphDraws);
+  morph.self_tiles.reserve(kMaxSelfShadows);
+  morph.self_atlas =
+      make_texture(device, "morph.self", kSelfShadowTile * kSelfShadowAcross,
+                   kSelfShadowTile * kSelfShadowAcross, 1, wgpu::TextureFormat::Depth32Float,
+                   wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
+  morph.self_view = morph.self_atlas.CreateView();
 
   const auto vf = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
-  morph.layout =
-      make_layout(device, "morph",
-                  {Slot::storage_read, Slot::storage_read, Slot::storage_read, Slot::storage_read,
-                   Slot::storage_read, Slot::storage_read, Slot::texture, Slot::texture_array},
-                  vf);
-  morph.group = make_group(device, "morph", morph.layout,
-                           {morph.models, morph.vertices, morph.uvs, morph.indices, morph.draws,
-                            morph.ramps, morph.atlas.CreateView(), morph.slots.CreateView(&sv)});
+  morph.layout = make_layout(
+      device, "morph",
+      {Slot::storage_read, Slot::storage_read, Slot::storage_read, Slot::storage_read,
+       Slot::storage_read, Slot::storage_read, Slot::texture, Slot::texture_array, Slot::depth},
+      vf);
+  morph.group =
+      make_group(device, "morph", morph.layout,
+                 {morph.models, morph.vertices, morph.uvs, morph.indices, morph.draws, morph.ramps,
+                  morph.atlas.CreateView(), morph.slots.CreateView(&sv), morph.self_view});
+  // The self-shadow pass binds the buffers alone: the atlas is its target.
+  morph.self_layout = make_layout(device, "morph.self",
+                                  {Slot::storage_read, Slot::storage_read, Slot::storage_read,
+                                   Slot::storage_read, Slot::storage_read},
+                                  wgpu::ShaderStage::Vertex);
+  morph.self_group =
+      make_group(device, "morph.self", morph.self_layout,
+                 {morph.models, morph.vertices, morph.uvs, morph.indices, morph.draws});
   // Models read again in the same set (a recording, a server adding one) keep the pipelines the
   // first read made: a group layout made from the same descriptor is compatible with them, so
   // only the buffers, the atlas and the group are new, and no shader is compiled mid-level.
-  if (const uint32_t first = pipelines.find("morph.draw"), second = pipelines.find("morph.blend");
-      first != gpu::PipelineSet::kNone && second != gpu::PipelineSet::kNone) {
+  if (const uint32_t first = pipelines.find("morph.draw"), second = pipelines.find("morph.blend"),
+      third = pipelines.find("morph.self");
+      first != gpu::PipelineSet::kNone && second != gpu::PipelineSet::kNone &&
+      third != gpu::PipelineSet::kNone) {
     morph.p_draw = first;
     morph.p_blend = second;
+    morph.p_self = third;
     return true;
   }
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::morph, "morph");
@@ -449,6 +504,22 @@ bool create_morph(gpu::Device& device, gpu::PipelineSet& pipelines, Morph& morph
   depth.depthWriteEnabled = false;
   desc.label = "morph.blend";
   morph.p_blend = pipelines.add_render(device, desc);
+  // Its own shadow: depth alone, from the light, the faces turned toward the light left out so
+  // the tile holds the far side of every part (a lit face never meets its own depth).
+  wgpu::DepthStencilState self_depth{};
+  self_depth.format = wgpu::TextureFormat::Depth32Float;
+  self_depth.depthWriteEnabled = true;
+  self_depth.depthCompare = wgpu::CompareFunction::Less;
+  wgpu::RenderPipelineDescriptor self{};
+  self.label = "morph.self";
+  self.layout = make_pipeline_layout(device, "morph.self", {frame, morph.self_layout});
+  self.vertex.module = module;
+  self.vertex.entryPoint = "vs_self";
+  self.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+  self.primitive.frontFace = wgpu::FrontFace::CW;
+  self.primitive.cullMode = kSelfCull;
+  self.depthStencil = &self_depth;
+  morph.p_self = pipelines.add_render(device, self);
   return true;
 }
 
@@ -484,6 +555,40 @@ bool set_morph_slot(gpu::Device& device, Morph& morph, uint32_t slot, const Morp
   return true;
 }
 
+void deal_self_shadows(std::span<const MorphDraw> draws, const double eye[3], MorphSeeThrough mode,
+                       std::vector<int32_t>& tiles) {
+  tiles.assign(draws.size(), -1);
+  // The nearest kMaxSelfShadows, kept sorted by insertion: no allocation, a few hundred draws.
+  std::array<uint64_t, kMaxSelfShadows> best{};
+  uint32_t kept = 0;
+  for (uint32_t i = 0; i < draws.size(); ++i) {
+    const MorphDraw& d = draws[i];
+    if (d.self_shadow <= 0 || d.flat || d.shell_push > 0) continue;
+    if (d.shade[0] <= 0 && d.shade[1] <= 0 && d.shade[2] <= 0) continue;
+    const float dir2 = d.shade_dir[0] * d.shade_dir[0] + d.shade_dir[1] * d.shade_dir[1] +
+                       d.shade_dir[2] * d.shade_dir[2];
+    if (dir2 < 0.25f) continue;  // no way for the light to come from
+    const float a = morph_blend_alpha(mode, d.alpha);
+    if (mode == MorphSeeThrough::dither ? d.alpha <= 0 : a < 1) continue;  // not drawn solid
+    double dist2 = 0;
+    for (int k = 0; k < 3; ++k)
+      dist2 += (d.now.position[k] - eye[k]) * (d.now.position[k] - eye[k]);
+    const float f = static_cast<float>(dist2);
+    uint32_t bits = 0;
+    std::memcpy(&bits, &f, sizeof bits);  // a positive float's bits sort as the float
+    const uint64_t key = uint64_t{bits} << 32 | i;
+    if (kept == kMaxSelfShadows && key >= best[kept - 1]) continue;
+    uint32_t at = kept < kMaxSelfShadows ? kept++ : kept - 1;
+    while (at > 0 && best[at - 1] > key) {
+      best[at] = best[at - 1];
+      --at;
+    }
+    best[at] = key;
+  }
+  for (uint32_t r = 0; r < kept; ++r)
+    tiles[static_cast<uint32_t>(best[r])] = static_cast<int32_t>(r);
+}
+
 float morph_blend_alpha(MorphSeeThrough mode, float alpha) {
   if (alpha >= 1) return 1;
   if (!(alpha > 0)) return 0;
@@ -502,7 +607,8 @@ namespace {
 
 // One draw packed into the next staged slot. `see_through`: over 0 the share the dither leaves
 // out, under 0 the alpha it is blended at (negated), 0 solid (morph.wgsl's `shade_dir.w`).
-void stage_draw(Morph& morph, const MorphDraw& d, const FrameView& view, float see_through) {
+void stage_draw(Morph& morph, const MorphDraw& d, const FrameView& view, float see_through,
+                int32_t tile) {
   GpuDraw g{};
   auto place = [&](const MorphPose& p, float out[4], float rot[4]) {
     for (int k = 0; k < 3; ++k) out[k] = static_cast<float>(p.position[k] - view.eye[k]);
@@ -564,6 +670,21 @@ void stage_draw(Morph& morph, const MorphDraw& d, const FrameView& view, float s
     g.cut[0] = static_cast<float>(double(d.cut_y) - view.eye[1]);
     g.cut[3] = 1;
   }
+  g.self_tile[0] = -1;
+  if (tile >= 0) {  // its own shadow: the sphere round it, from the eye, and its tile
+    const float* b = &morph.bounds[size_t{d.model} * 4];
+    const float* q = d.now.rotation;
+    const core::Vec3 o =
+        core::rotate(core::Quat{q[0], q[1], q[2], q[3]},
+                     core::Vec3{b[0] * d.now.scale, b[1] * d.now.scale, b[2] * d.now.scale});
+    g.self_box[0] = g.now_place[0] + static_cast<float>(o.x);
+    g.self_box[1] = g.now_place[1] + static_cast<float>(o.y);
+    g.self_box[2] = g.now_place[2] + static_cast<float>(o.z);
+    g.self_box[3] = b[3] * std::abs(d.now.scale);
+    g.self_tile[0] = static_cast<float>(tile);
+    g.self_tile[1] = d.self_shadow > 1 ? 1.0f : d.self_shadow;
+    morph.self_tiles.push_back(static_cast<uint32_t>(tile) << 16 | morph.drawn);
+  }
   std::memcpy(&morph.staged[morph.drawn * sizeof(GpuDraw)], &g, sizeof g);
   morph.staged_models[morph.drawn] = d.model;
   ++morph.drawn;
@@ -577,6 +698,8 @@ void prepare_morph(gpu::Device& device, Morph& morph, std::span<const MorphDraw>
   morph.solid = 0;
   morph.dropped = 0;
   morph.blended.clear();
+  morph.self_tiles.clear();
+  deal_self_shadows(draws, view.eye, morph.see_through, morph.self_dealt);
   const bool dither = morph.see_through == MorphSeeThrough::dither;
   for (uint32_t i = 0; i < draws.size(); ++i) {
     const MorphDraw& d = draws[i];
@@ -600,7 +723,7 @@ void prepare_morph(gpu::Device& device, Morph& morph, std::span<const MorphDraw>
       continue;
     }
     const float gone = dither && d.alpha < 1 ? 1.0f - (d.alpha > 0 ? d.alpha : 0.0f) : 0.0f;
-    stage_draw(morph, d, view, gone);
+    stage_draw(morph, d, view, gone, morph.self_dealt[i]);
   }
   morph.solid = morph.drawn;
   std::sort(morph.blended.begin(), morph.blended.end(), std::greater<>());
@@ -610,11 +733,40 @@ void prepare_morph(gpu::Device& device, Morph& morph, std::span<const MorphDraw>
       continue;
     }
     const MorphDraw& d = draws[static_cast<uint32_t>(key)];
-    stage_draw(morph, d, view, -morph_blend_alpha(morph.see_through, d.alpha));
+    stage_draw(morph, d, view, -morph_blend_alpha(morph.see_through, d.alpha), -1);
   }
   if (morph.drawn > 0) {
     device.queue.WriteBuffer(morph.draws, 0, morph.staged.data(), morph.drawn * sizeof(GpuDraw));
   }
+}
+
+void encode_morph_shadows(const Morph& morph, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                          wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame) {
+  if (morph.self_tiles.empty()) return;
+  wgpu::RenderPassDepthStencilAttachment depth{};
+  depth.view = morph.self_view;
+  depth.depthLoadOp = wgpu::LoadOp::Clear;
+  depth.depthStoreOp = wgpu::StoreOp::Store;
+  depth.depthClearValue = 1.0f;  // nothing between: every point lit
+  wgpu::RenderPassDescriptor desc{};
+  desc.label = "morph.shadows";
+  desc.depthStencilAttachment = &depth;
+  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "morph.shadows");
+  PassStat& stat = rec.current();
+  pass.SetPipeline(pipelines.render(morph.p_self));
+  pass.SetBindGroup(0, frame);
+  pass.SetBindGroup(1, morph.self_group);
+  for (const uint32_t t : morph.self_tiles) {
+    const uint32_t tile = t >> 16, k = t & 0xffffu;
+    const uint32_t row = tile / kSelfShadowAcross, col = tile % kSelfShadowAcross;
+    const float x = static_cast<float>(col * kSelfShadowTile);
+    const float y = static_cast<float>(row * kSelfShadowTile);
+    const float side = static_cast<float>(kSelfShadowTile);
+    pass.SetViewport(x, y, side, side, 0, 1);
+    pass.Draw(morph.index_counts[morph.staged_models[k]], 1, 0, k);
+    ++stat.draws;
+  }
+  pass.End();
 }
 
 void encode_morph(const Morph& morph, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
@@ -622,6 +774,7 @@ void encode_morph(const Morph& morph, const gpu::PipelineSet& pipelines, FrameRe
                   const wgpu::BindGroup& frame) {
   // Nothing to draw opens no pass: a tiled GPU would load and store every target for it.
   if (morph.drawn == 0) return;
+  encode_morph_shadows(morph, pipelines, rec, encoder, frame);
   wgpu::RenderPassEncoder pass = open_over_pass(rec, encoder, targets, "morph");
   draw_morph(morph, pipelines, rec, pass, frame);
   pass.End();

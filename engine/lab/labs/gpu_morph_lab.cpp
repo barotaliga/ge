@@ -10,7 +10,8 @@
 // ash) and as a beam (pinched into a shimmering column, the cut burning); and a runner SEE-THROUGH
 // (MorphDraw::alpha) at four shares, one frame and sixteen averaged; and its ground SHADOW
 // (MorphDraw::flat); and CUT at a level (MorphDraw::cut), seen level and as the player's own body
-// looked down at from the eyes on the neck (camera/own_body.hpp). Checks: each team's shirt
+// looked down at from the eyes on the neck (camera/own_body.hpp); and its parts shadowing each
+// other from a game's own light (MorphDraw::self_shadow), off beside on. Checks: each team's shirt
 // reads as its colour, the eyes glow at dusk, the in-between frame lies between its two frames, a
 // warp gone draws nothing and one whole draws the plain runner, alpha 0 draws nothing and 1 the
 // plain runner, no GPU error, no pipeline after the
@@ -21,9 +22,10 @@
 // ge:keywords lab gpu morph morph-mesh vertex-animation frames blend tint team-colours
 // ge:keywords player-colours skin sharp smooth glow indoor-light runner picture
 // ge:keywords warp dissolve materialize spawn teleport burning-edge see-through alpha dither
-// ge:keywords shadow flat-shadow level-cut own-body first-person-body
+// ge:keywords shadow flat-shadow level-cut own-body first-person-body self-shadow
 // ge:skill render labs
 // ge:test tests/render_morph_test.cpp
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
@@ -248,14 +250,16 @@ bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h,
   ge::gpu::end_load(d);
   s.frame = gr::frame_group(d, s.layout, s.uniforms, s.sky);
   s.post_group = gr::post_group(d, s.post, s.targets.hdr_view);
-  s.rec.init(d, "gpu-morph.timer", 8);
+  s.rec.init(d, "gpu-morph.timer", 12);
   s.out = ge::gpu::create_target(d, "gpu-morph.final", w, h);
   return true;
 }
 
 struct Timed {
   gl::Picture pic;
-  double ms = 0;  // the morph pass on the GPU, NaN when not measured
+  double ms = 0;        // the morph pass on the GPU, NaN when not measured
+  double self_ms = 0;   // the self-shadow tiles' pass on the GPU (0: none drawn)
+  double frame_ms = 0;  // the whole frame on the GPU (a pass's own time can hold the last one's)
 };
 
 Timed draw(ge::gpu::Device& d, Scene& s, const gr::FrameView& v,
@@ -284,9 +288,11 @@ Timed draw(ge::gpu::Device& d, Scene& s, const gr::FrameView& v,
   Timed out{gl::Picture{static_cast<int>(img.width), static_cast<int>(img.height), img.rgba},
             std::numeric_limits<double>::quiet_NaN()};
   if (s.rec.timed) {
+    out.frame_ms = s.rec.stats.gpu_span_ms();
     for (int i = 0; i < s.rec.stats.count; ++i) {
       const gr::PassStat& p = s.rec.stats.passes[static_cast<size_t>(i)];
       if (p.name == "morph") out.ms = p.gpu_ms;
+      if (p.name == "morph.shadows") out.self_ms = p.gpu_ms;
     }
   }
   return out;
@@ -358,8 +364,8 @@ void run(gl::Lab& lab) {
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
     placeholders(lab,
-                 {"teams", "sharp-smooth", "frames", "dusk", "indoor", "warp", "see-through", "cut",
-                  "own-body"},
+                 {"teams", "sharp-smooth", "frames", "dusk", "indoor", "self-shadow", "warp",
+                  "see-through", "cut", "own-body"},
                  w, h);
     return;
   }
@@ -457,6 +463,53 @@ void run(gl::Lab& lab) {
               "ambient; the ground still in daylight",
               {{"view", "3 m"}}},
              draw(*device, s, eye(0, 1.2, 0, 0, -0.03, 0.7), lit).pic, Det::measured);
+  }
+
+  // Its own shadow: the same light with the parts shadowing each other, off and on.
+  {
+    const auto lit_runner = [&](float self) {
+      std::vector<gr::MorphDraw> one = {runner_at(0, 2.6, 3.141592653589793 - 0.7, 1.3, 2)};
+      gr::MorphDraw& d = one[0];
+      d.outdoor = 0;
+      for (int k = 0; k < 3; ++k) d.ambient[k] = 0.12f;
+      d.shade[0] = 2.4f, d.shade[1] = 1.9f, d.shade[2] = 1.3f;
+      d.shade_dir[0] = 0.62f, d.shade_dir[1] = 0.55f, d.shade_dir[2] = 0.56f;
+      d.self_shadow = self;
+      return one;
+    };
+    const gr::FrameView v = eye(0, 1.1, 0, 0, -0.02, 0.7);
+    const gl::Picture off = draw(*device, s, v, lit_runner(0)).pic;
+    const gl::Picture on = draw(*device, s, v, lit_runner(1)).pic;
+    // What the self-shadow changed: pixels darker by more than 8 levels, and any lighter.
+    int darker = 0, lighter = 0;
+    for (size_t i = 0; i + 3 < off.rgba.size(); i += 4) {
+      int a = 0, b = 0;
+      for (size_t k = 0; k < 3; ++k) a += off.rgba[i + k], b += on.rgba[i + k];
+      darker += b + 24 < a ? 1 : 0;
+      lighter += b > a + 6 ? 1 : 0;
+    }
+    lab.metric("self-shadow.darker-px", darker, "count", Det::measured);
+    lab.metric("self-shadow.lighter-px", lighter, "count", Det::measured);
+    lab.shot({"self-shadow",
+              "ITS OWN SHADOW: OFF, ON",
+              "One runner in a game's own light from up, right and in front (no sun or sky), "
+              "drawn plain and with its parts shadowing each other from that light "
+              "(MorphDraw::self_shadow 1): a tile of its depth seen from the light, read by each "
+              "point.",
+              "on the right: the far arm and leg in the body's shadow, the body's side darkened "
+              "behind the near arm, the lit faces as bright as on the left, no speckle on them",
+              {{"view", "2.6 m"}, {"tile", "128 texels"}}},
+             es::sheet_of({off, on}, {"OFF", "ON"}, 2), Det::measured);
+    if (darker == 0) {
+      lab.fail("the self-shadow darkened no pixel of the runner",
+               "Check that prepare_morph deals the draw a tile (deal_self_shadows), that "
+               "encode_morph runs encode_morph_shadows and that morph.wgsl's self_lit reads the "
+               "tile. Skill: render.");
+    }
+    if (lighter > 0) {
+      lab.fail(std::to_string(lighter) + " pixels grew lighter with the self-shadow on",
+               "self_lit must only take light away (morph.wgsl's fs_main). Skill: render.");
+    }
   }
 
   // The warp: one runner coming into being, by share, in two looks: dust (the knobs at rest: the
@@ -791,6 +844,31 @@ void run(gl::Lab& lab) {
     double ms = 0;
     for (int k = 0; k < 3; ++k) ms = draw(*device, s, eye(0, 3, 0, 0, -0.2, 0.7), crowd).ms;
     lab.metric("crowd.morph-gpu-ms", ms, "ms", Det::measured);
+    // The same crowd indoors with its own shadows: the tiles' pass and the draws reading them.
+    for (gr::MorphDraw& d : crowd) {
+      d.outdoor = 0;
+      d.shade[0] = d.shade[1] = d.shade[2] = 2.0f;
+      d.shade_dir[0] = 0.6f, d.shade_dir[1] = 0.64f, d.shade_dir[2] = 0.48f;
+    }
+    // The least of five frames each way, the same light: what the tiles and their reads add.
+    const auto least = [&](float self) {
+      for (gr::MorphDraw& d : crowd) d.self_shadow = self;
+      Timed best;
+      best.ms = best.self_ms = best.frame_ms = std::numeric_limits<double>::infinity();
+      for (int k = 0; k < 5; ++k) {
+        const Timed t = draw(*device, s, eye(0, 3, 0, 0, -0.2, 0.7), crowd);
+        best.ms = std::min(best.ms, t.ms);
+        best.self_ms = std::min(best.self_ms, t.self_ms);
+        best.frame_ms = std::min(best.frame_ms, t.frame_ms);
+      }
+      return best;
+    };
+    const Timed plain_light = least(0), self_light = least(1);
+    lab.metric("crowd.indoor.morph-gpu-ms", plain_light.ms, "ms", Det::measured);
+    lab.metric("crowd.self-shadow.morph-gpu-ms", self_light.ms, "ms", Det::measured);
+    lab.metric("crowd.self-shadow.tiles-gpu-ms", self_light.self_ms, "ms", Det::measured);
+    lab.metric("crowd.indoor.frame-gpu-ms", plain_light.frame_ms, "ms", Det::measured);
+    lab.metric("crowd.self-shadow.frame-gpu-ms", self_light.frame_ms, "ms", Det::measured);
   }
 
   const uint32_t errors = device->errors.load();

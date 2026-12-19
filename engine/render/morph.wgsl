@@ -13,7 +13,9 @@
 // A SHELL (MorphDraw::shell_push, `skin.z` set) is the model pushed out along its normals and one
 // flat colour, no skin and no light. A SHADOW (MorphDraw::flat, `flat.w` 1) is a shell squashed
 // onto a level floor, each point moved across by the lean for its height above the floor. A CUT
-// draw (MorphDraw::cut, `cut.w` 1) leaves out every fragment that stood above its level.
+// draw (MorphDraw::cut, `cut.w` 1) leaves out every fragment that stood above its level. ITS OWN
+// SHADOW (MorphDraw::self_shadow, `self_tile.x` a tile) darkens the shade where its own parts stand
+// between a point and the shade's way: `vs_self` draws the tile, `self_lit` reads it.
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/warp.wgsl"
 
@@ -46,6 +48,10 @@ struct Draw {
   flat: vec4f,
   // A LEVEL CUT (MorphDraw::cut, w 1): x the height from the eye above which nothing is drawn, m
   cut: vec4f,
+  // ITS OWN SHADOW (MorphDraw::self_shadow): the sphere round it (its centre from the eye, its
+  // radius, m); x the tile (-1: none), y the share of the shade's lit side a hidden part loses
+  self_box: vec4f,
+  self_tile: vec4f,
   blood: array<vec4f, 12>,  // MorphBlood: a wound two: at (rest frame, m), size; run, wet, seed
 }
 
@@ -74,6 +80,11 @@ const kTintSteps = 16u;
 @group(1) @binding(5) var<storage, read> ramps: array<vec4f>;
 @group(1) @binding(6) var atlas: texture_2d<f32>;
 @group(1) @binding(7) var slots: texture_2d_array<f32>;  // the skins worn by slot (MorphDraw::slot)
+// The self-shadow tiles (render/morph.hpp's kSelfShadowTile, kSelfShadowAcross): from each
+// figure's light, the depth of its parts' far sides, 0 at the lit end of its sphere.
+@group(1) @binding(8) var self_atlas: texture_depth_2d;
+const kSelfTile = 128u;
+const kSelfAcross = 8u;
 
 const kSlotSize = 512u;  // render/morph.hpp's kMorphSlotSize
 
@@ -166,6 +177,56 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) -> 
   out.uv = uvs[m.first_uv + idx];
   out.draw = k;
   return out;
+}
+
+// A point (relative to the eye) in the draw's self-shadow view: across its sphere -1..1 on two
+// axes square to the light, and its depth 0..1 from the sphere's lit end.
+fn self_view(d: Draw, rel: vec3f) -> vec3f {
+  let l = normalize(d.shade_dir.xyz);
+  let up = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(l.y) > 0.99);
+  let u = normalize(cross(up, l));
+  let v = cross(l, u);
+  let q = (rel - d.self_box.xyz) / d.self_box.w;
+  return vec3f(dot(q, u), dot(q, v), 0.5 - 0.5 * dot(q, l));
+}
+
+// ITS OWN SHADOW's tile: the posed figure seen from its light (MorphDraw::self_shadow), into the
+// tile the pass's viewport sets.
+@vertex
+fn vs_self(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) ->
+    @builtin(position) vec4f {
+  let d = draws[k];
+  let m = models[d.info.x];
+  let idx = indices[m.first_index + vid];
+  let now = posed(m, d.frames.x, d.frames.y, d.blends.x, idx);
+  let off = rotate(d.now_rotation, now.position * d.now_place.w);
+  let s = self_view(d, d.now_place.xyz + warp_vertex(d.warp, frame.time.x, off));
+  return vec4f(s.xy, clamp(s.z, 0.0, 1.0), 1.0);
+}
+
+// How lit a point is by its own figure's shade (1 open to it, down to 1 - self_tile.y behind
+// another part): its depth against the tile's at the four nearest texels, blended.
+fn self_lit(d: Draw, rel: vec3f, n: vec3f) -> f32 {
+  if (d.self_tile.x < 0.0) {
+    return 1.0;
+  }
+  let s = self_view(d, rel);
+  let tile = u32(d.self_tile.x);
+  let corner = vec2i(i32((tile % kSelfAcross) * kSelfTile), i32((tile / kSelfAcross) * kSelfTile));
+  let t = (vec2f(s.x, -s.y) * 0.5 + 0.5) * f32(kSelfTile) - 0.5;
+  let base = floor(t);
+  let f = t - base;
+  // A whisker of the sphere's depth, more where the face turns from the light (its far side
+  // meets its own depth along a grazing line).
+  let bias = 0.006 + 0.01 * (1.0 - clamp(dot(n, normalize(d.shade_dir.xyz)), 0.0, 1.0));
+  let top = corner + vec2i(i32(kSelfTile) - 1);
+  var lit = vec4f(0.0);
+  for (var i = 0; i < 4; i++) {
+    let p = clamp(corner + vec2i(base) + vec2i(i & 1, i >> 1), corner, top);
+    lit[i] = select(0.0, 1.0, s.z <= textureLoad(self_atlas, p, 0) + bias);
+  }
+  let open = mix(mix(lit.x, lit.y, f.x), mix(lit.z, lit.w, f.x), f.y);
+  return 1.0 - d.self_tile.y * (1.0 - open);
 }
 
 fn srgb_decode(c: vec3f) -> vec3f {
@@ -362,7 +423,10 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
   let sun = sun_light_open(y) * max(dot(n, frame.sun.xyz), 0.0);
   // Toward the light it gains the shade; turned away it loses `shade.w` of it (MorphDraw::shade_back).
   let toward = dot(n, d.shade_dir.xyz);
-  var own = d.ambient.rgb + d.shade.rgb * (max(toward, 0.0) + d.shade.w * min(toward, 0.0));
+  // Its lit side loses what its own parts hide of the light (MorphDraw::self_shadow); the room's
+  // bounce (ambient) and the far side's loss stay.
+  let open = self_lit(d, in.rel, n);
+  var own = d.ambient.rgb + d.shade.rgb * (open * max(toward, 0.0) + d.shade.w * min(toward, 0.0));
   if (d.ambient.w > 0.5) {
     own = own * (PI * white_luminance());  // in the scene's white (MorphDraw::light_in_white)
   }

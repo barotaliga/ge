@@ -766,7 +766,7 @@ frame a list of `MorphDraw`s.
 - **Upload once.** Every frame of every model goes into one storage buffer, two `vec4` a vertex.
   The triangles and the coordinates go into two more. The skins are shelf-packed into one
   2048-wide atlas, tallest first, a texel apart (`pack_morph_atlas`). A frame writes only its
-  draws: 464 bytes each (272 and six wounds of 32), at most `kMaxMorphDraws`.
+  draws: 512 bytes each (320 and six wounds of 32), at most `kMaxMorphDraws`.
 - **A skin to wear.** A model may be skin-only (a skin, no frames), packed into the atlas with
   the rest. A draw's `skin` names the model whose skin it wears over its own coordinates: one
   shared figure, each player in their own picture.
@@ -797,6 +797,23 @@ frame a list of `MorphDraw`s.
 - **The game's own light.** `outdoor` is the share of the frame's sun and sky. `ambient` and a
   `shade` from one direction are what a game samples where the model stands: an indoor map's
   light at its feet. Glowing texels add `glow` times the scene's white, whatever the light.
+- **Its own shadow** (`MorphDraw::self_shadow`, 0 off): the parts of one figure shadow each other
+  from the way its `shade` comes (an arm on the chest, the far leg behind the near one, a weapon
+  on the body). The game points `shade_dir` at the lamp that really lights the figure. Each frame
+  the nearest `kMaxSelfShadows` (64) figures that ask get a tile of `kSelfShadowTile` (128) texels
+  in one 1024-square depth atlas: the figure alone, seen along `shade_dir` across its bounding
+  sphere (every frame of the model's, worked out at upload), about 1.6 cm a texel on a 2 m
+  figure. The tile keeps the faces turned away from the light, so a face toward the light never
+  meets its own depth and shows no speckle; a small bias that grows at grazing angles covers the
+  rest. A point behind another part loses `self_shadow` of the shade's lit share, read at four
+  texels and blended for a soft edge; the ambient (the room's bounce) and the far side's loss are
+  untouched. One depth pass draws the tiles (`encode_morph_shadows`, "morph.shadows"), a draw a
+  figure of a few hundred triangles; `encode_morph` runs it, and a game that draws the figures in
+  its own pass calls it first. The sun and the engine's lamps are not shadowed by it: their
+  shadow maps do that for any caster. At 0, nothing is dealt or read, so a classic look is
+  unchanged (`gpu-morph`'s `self-shadow` view, off beside on). Cost on lavapipe, 64 runners at
+  640x360: the frame's GPU span grows by about 1 ms of 32 (the least of five frames each way);
+  the "morph" pass's own row reads more, as the software rasterizer runs the tiles late.
 - **See-through** (`MorphDraw::alpha`, 1 solid): a draw under 1 leaves out a share `1 - alpha` of
   its pixels by a 4 × 4 ordered pattern shifted every frame (`see_through_gone` in `morph.wgsl`),
   and TAA-U averages the frames into a see-through body. It needs no sort and no blend: the drawn
