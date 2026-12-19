@@ -185,7 +185,8 @@ void usage() {
       "  [--snapshot=<file.png>] [--snapshot-every=5] [--locs=<folder with locs/>]\n"
       "  [--brain=own|shared: each bot its own mind, or what any sees all know]\n"
       "  [--voice=1|0: the bots' voice to each other, at the pace of speech] [--say-gap=0: s\n"
-      "  between one bot's teamsays]\n"
+      "  between one bot's teamsays] [--coop=escort: companions of the first player who is not\n"
+      "  a bot of theirs, in a co-op campaign]\n"
       "bot.cfg (--config, else ./bot.cfg, else <basedir>/<the game's folder>/bot.cfg): one flag\n"
       "a line without\n"
       "the dashes ('count 4', 'skills expert,average'); the command line wins over it.\n"
@@ -342,6 +343,13 @@ int run(int argc, char** argv) {
       cfg.voice = v != "0";
     } else if (flag(a, "say-gap", v)) {
       cfg.say_gap_s = std::atof(v.c_str());
+    } else if (flag(a, "coop", v)) {
+      if (v != "escort") {
+        std::fprintf(stderr, "sebot: --coop is escort, not '%s'\n", v.c_str());
+        return 2;
+      }
+      cfg.coop = v;
+      cfg.ready = false;  // a campaign has no lobby to be ready in
     } else {
       std::fprintf(stderr, "sebot: unknown argument '%s'; next: --help\n", a.c_str());
       return 2;

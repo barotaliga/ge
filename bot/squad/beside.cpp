@@ -52,6 +52,7 @@ bool beside_start(Beside& b, const BesideConfig& cfg, std::string& error) {
     bc.seed = cfg.seed + 1000u * static_cast<uint32_t>(k);
     bc.first_qport = static_cast<uint16_t>(2100 + 40 * k);
     bc.ready = cfg.ready;
+    bc.coop = cfg.coop;
     bc.basedir = cfg.basedir;
     bc.read_file = cfg.read_file;
     bc.address = cfg.server;
