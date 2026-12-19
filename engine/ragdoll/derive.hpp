@@ -31,7 +31,8 @@
 //
 // ge:summary Ragdoll bones derived from a model's animation frames: rigid parts, joints, the tree
 // ge:keywords ragdoll derive derive_rig fit_rig bind_rig rig rigid-parts joints skeleton
-// ge:keywords vertex-animation frames clustering kabsch horn quaternion auto-rig bone-derivation ties
+// ge:keywords vertex-animation frames clustering kabsch horn quaternion auto-rig bone-derivation
+// ge:keywords ties tie mesh-joined-parts
 // ge:skill assets
 // ge:test tests/ragdoll_derive_test.cpp
 #pragma once
