@@ -149,9 +149,12 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
     if (f.materials)
       for (const gr::FogVolume& v : materials_brush_fogs(*f.materials)) f.area_fogs.push_back(v);
     f.area_fog_read = true;
+    f.area_fog_lids = {};
   }
+  // The doors and bridges over a haze where they stood last frame (place_brushes runs after).
+  if (on) ba::lid_hazes(f.scene.map, f.movers, f.area_fogs, f.area_fog_lids);
   static const std::vector<gr::FogVolume> kNone;
-  gr::prepare_fog(d, f.area_fog, view, on ? f.area_fogs : kNone, f.area_fog_cut);
+  gr::prepare_fog(d, f.area_fog, view, on ? f.area_fog_lids.drawn : kNone, f.area_fog_cut);
   f.area_fog_cut = !on;  // its history starts again when it comes back on
   gr::fog_uniforms(f.area_fog, f.staged);
 }

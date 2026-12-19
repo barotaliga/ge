@@ -15,6 +15,7 @@
 #include "brush/map.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "render/fog.hpp"
 
 namespace {
 
@@ -93,4 +94,31 @@ TEST(a_pools_air_stands_over_its_liquid_and_not_over_the_floor_round_it) {
   for (const uint8_t o : c.open) open += o;
   CHECK_MSG(open > 0 && open < c.open.size(), "the cover is all one way: " + std::to_string(open) +
                                                   " of " + std::to_string(c.open.size()) + " open");
+}
+
+TEST(a_hazes_cover_stands_only_as_high_as_the_room_over_its_liquid) {
+  // Niclas, 2026-12-18/19 (dm2, e1m1): the haze over lava and slime glowed up through the floors
+  // laid over them. Its cover holds, cell by cell, how high it may stand: its whole height where
+  // the room over the liquid is taller, the room less the bleed under a ceiling, none off it.
+  ba::Scene s = fixture_scene();
+  const float p[3] = {320, -536, -16};
+  s.map.leaves[br::leaf_at(s.map, p)].contents = -4;
+  ba::LiquidPatch patch;
+  patch.kind = ba::kSlime;
+  patch.level = 0;
+  patch.box[0] = 2, patch.box[1] = -19, patch.box[2] = 14, patch.box[3] = -8;
+  const ba::HazeCover low = ba::haze_cover(s.map, patch, 0.3, 0.5);
+  CHECK(low.nx > 0 && low.nz > 0 && low.cells.size() == size_t(low.nx) * size_t(low.nz));
+  size_t whole = 0, none = 0;
+  for (const uint8_t c : low.cells) whole += c == ge::render::kFogCoverWhole, none += c == 0;
+  CHECK_MSG(whole > 0, "a low haze stands nowhere its whole height over the pit");
+  CHECK_MSG(none > 0, "the floor round the pit is covered");
+  // Asked to stand 100 m high, it meets the hall's ceiling everywhere: never whole, held under it.
+  const ba::HazeCover tall = ba::haze_cover(s.map, patch, 100, 0.5);
+  size_t held = 0;
+  for (const uint8_t c : tall.cells) {
+    CHECK(c != ge::render::kFogCoverWhole);
+    held += c > 0;
+  }
+  CHECK_MSG(held > 0, "no haze under the hall's ceiling at all");
 }

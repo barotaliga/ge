@@ -265,11 +265,13 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
       v.wind[1] = 0.1;
     }
     v.sky = float(sky_share(s, v));
-    // Over the liquid alone: none on a walkway or a bank inside the pool's box.
-    const r::LiquidCover cover = air_cover(s.map, p);
+    // Over the liquid alone, and only as high as the room over each spot of it: none on a walkway
+    // or a bank inside the pool's box, none under a floor laid a hand over the liquid nor in its
+    // grate's slits (dm2's lava under the corridor glowed up through its floor).
+    const HazeCover cover = haze_cover(s.map, p, h, kHazeBleedM);
     v.cover_nx = cover.nx;
     v.cover_nz = cover.nz;
-    v.cover = cover.open;
+    v.cover = cover.cells;
     out.push_back(v);
   }
   if (rows.air != nullptr) {
@@ -295,10 +297,11 @@ std::vector<r::FogVolume> bsp_fog(const Scene& s, const FogRows& rows) {
       at.drift[0] = std::max(rows.air->wind, 0.0) * sky;
       r::FogVolume v = r::mist_volume(mist, at);
       v.sky = float(sky);
-      const r::LiquidCover cover = air_cover(s.map, p);
+      // As the haze: no higher than the floor or the ceiling over each spot of the pool.
+      const HazeCover cover = haze_cover(s.map, p, 2 * v.half[1], kHazeBleedM);
       v.cover_nx = cover.nx;
       v.cover_nz = cover.nz;
-      v.cover = cover.open;
+      v.cover = cover.cells;
       v.seed = uint32_t(out.size());
       out.push_back(v);
     }
@@ -363,6 +366,68 @@ r::FlatFog map_flat_fog(const MapFog& fog, double player_sky) {
   const double sky = fog.sky_share >= 0 ? fog.sky_share : player_sky;
   g.sky = std::clamp(sky, 0.0, 1.0) * g.alpha;
   return g;
+}
+
+void lid_hazes(const Map& map, std::span<const Mover> movers, std::span<const r::FogVolume> made,
+               HazeLids& lids) {
+  if (lids.drawn.size() != made.size()) {
+    lids.drawn.assign(made.begin(), made.end());
+    lids.lidded.assign(made.size(), 0);
+  }
+  // Each model's box where it stands (engine m): min x, y, z, then max.
+  struct Lid {
+    double lo[3], hi[3];
+  };
+  std::vector<Lid> boxes;
+  for (const Mover& m : movers) {
+    if (m.hidden || m.model == 0 || m.model >= map.models.size()) continue;
+    if (m.rotation[0] != 0 || m.rotation[1] != 0 || m.rotation[2] != 0) continue;
+    const Model& model = map.models[m.model];
+    double a[3], b[3];
+    to_engine(model.mins, a);
+    to_engine(model.maxs, b);
+    Lid lid;
+    for (int k = 0; k < 3; ++k) {
+      lid.lo[k] = std::min(a[k], b[k]) + m.offset[k];
+      lid.hi[k] = std::max(a[k], b[k]) + m.offset[k];
+    }
+    boxes.push_back(lid);
+  }
+  for (size_t k = 0; k < made.size(); ++k) {
+    const r::FogVolume& v = made[k];
+    if (v.cover.empty() || v.yaw != 0 || v.hug_ground) continue;
+    const double floor = v.centre[1] - v.half[1];
+    const double x0 = v.centre[0] - v.half[0], z0 = v.centre[2] - v.half[2];
+    const double cx = 2 * v.half[0] / v.cover_nx, cz = 2 * v.half[2] / v.cover_nz;
+    bool over = false;
+    for (const Lid& l : boxes) {
+      // Over the box's floor, under its top and the haze's reach past it, across its plan.
+      over = over || (l.hi[1] > floor && l.lo[1] < floor + 2 * v.half[1] + kHazeBleedM &&
+                      l.hi[0] > x0 - kHazeBleedM && l.lo[0] < x0 + 2 * v.half[0] + kHazeBleedM &&
+                      l.hi[2] > z0 - kHazeBleedM && l.lo[2] < z0 + 2 * v.half[2] + kHazeBleedM);
+    }
+    if (!over && !lids.lidded[k]) continue;
+    r::FogVolume& out = lids.drawn[k];
+    out.cover = v.cover;
+    lids.lidded[k] = over ? 1 : 0;
+    if (!over) continue;
+    for (const Lid& l : boxes) {
+      // Under the model, less the reach a haze is drawn past its cover, and as far round it.
+      const double top = l.lo[1] - floor - kHazeBleedM;
+      const uint8_t cap = l.hi[1] <= floor ? r::kFogCoverWhole : r::fog_cover_cell(top);
+      if (cap == r::kFogCoverWhole) continue;
+      const int i0 = std::max(0, int(std::floor((l.lo[0] - kHazeBleedM - x0) / cx)));
+      const int i1 = std::min(v.cover_nx - 1, int(std::floor((l.hi[0] + kHazeBleedM - x0) / cx)));
+      const int j0 = std::max(0, int(std::floor((l.lo[2] - kHazeBleedM - z0) / cz)));
+      const int j1 = std::min(v.cover_nz - 1, int(std::floor((l.hi[2] + kHazeBleedM - z0) / cz)));
+      for (int j = j0; j <= j1; ++j) {
+        for (int i = i0; i <= i1; ++i) {
+          uint8_t& c = out.cover[size_t(j) * size_t(v.cover_nx) + size_t(i)];
+          c = std::min(c, cap);
+        }
+      }
+    }
+  }
 }
 
 }  // namespace ge::brush::app

@@ -33,10 +33,13 @@
 // ge:keywords bsp brush fog fog-volume fog_volume dust haze lava-haze slime-haze sky-share
 // ge:keywords bsp_fog sun-map casters shafts window bsp_fog_shadow steam-fog pool_mist climate
 // ge:keywords map_flat_fog flat-fog map-fog skyfog brush_fogs fog-brush fogparms r_fog_areas
+// ge:keywords lid_hazes haze-lids mover-lid bridge-over-slime
 // ge:skill brush render
 // ge:test tests/brush_bsp_fog_test.cpp
 #pragma once
 
+#include <cstdint>
+#include <span>
 #include <vector>
 
 #include "brush/app/bsp_draw.hpp"
@@ -97,6 +100,19 @@ std::vector<render::FogVolume> brush_fogs(const Map& map, const FogRows& rows);
 // then the air's over the pools (with `rows.air`), each with its sky share (a placed one's `sky`
 // key kept).
 std::vector<render::FogVolume> bsp_fog(const Scene& scene, const FogRows& rows = {});
+
+// THE DOORS AND BRIDGES OVER A HAZE: `made` (bsp_fog's volumes) as drawn this frame, in
+// `drawn`, each covered volume's cover lowered to under every brush model where it stands now
+// (`movers`, the frame's place_brushes): a bridge brought out over a slime pit by a button holds
+// the haze under it, which rose through it when only the fixed walls were read. A model turned
+// off its own axes, or hidden, lids nothing. `lidded` keeps which volumes were lowered, so a
+// volume is copied back from `made` only when a model has come or gone over it.
+struct HazeLids {
+  std::vector<render::FogVolume> drawn;
+  std::vector<uint8_t> lidded;
+};
+void lid_hazes(const Map& map, std::span<const Mover> movers,
+               std::span<const render::FogVolume> made, HazeLids& lids);
 
 // THE MAP'S FLAT FOG (map_fog.hpp) as the renderer's (render/view.hpp's `FlatFog`): its density
 // over 64 a map unit in metres, its colour from sRGB to linear (a colour above 1 kept), its sky

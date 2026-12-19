@@ -103,13 +103,20 @@ struct FogVolume {
   bool hug_ground = false;
   Shape shape = Shape::box;
   // WHERE IT STANDS within its box, from above: a grid of `cover_nx` by `cover_nz` cells over its
-  // own x and z (each at most kFogCoverSide), x fastest, 1 where it stands (a haze over a pool's
-  // liquid alone, none over the walkways inside its box). Empty: the whole box.
+  // own x and z (each at most kFogCoverSide), x fastest, each how high it stands there over the
+  // box's floor: 0 not at all (a walkway inside a pool's box), kFogCoverWhole its whole height,
+  // between, up to (value - 1) x kFogCoverStepM m (the underside of a floor laid over the pool).
+  // Empty: the whole box.
   int cover_nx = 0, cover_nz = 0;
   std::vector<uint8_t> cover;
 };
 inline constexpr int kFogCoverSide = 128;
-inline constexpr int kFogCoverWords = kFogCoverSide * kFogCoverSide / 32;
+inline constexpr int kFogCoverWords = kFogCoverSide * kFogCoverSide / 4;  // a byte a cell
+inline constexpr uint8_t kFogCoverWhole = 255;
+inline constexpr double kFogCoverStepM = 0.05;
+// A cover cell for a top `top_m` m over the box's floor: 0 at or under it, else as near as the
+// steps come without passing it.
+uint8_t fog_cover_cell(double top_m);
 
 struct FogSettings {
   uint32_t width = 160, height = 90, slices = 64;  // the froxels
@@ -121,7 +128,8 @@ struct Fog {
   FogSettings settings;
   wgpu::Texture media[2], volume;
   wgpu::TextureView media_view[2], volume_view;
-  wgpu::Buffer params, volumes, covers;  // covers: each volume's cells, kFogCoverWords a volume
+  wgpu::Buffer params, volumes, covers;      // covers: each volume's cells, kFogCoverWords a volume
+  uint64_t cover_sent[kMaxFogVolumes] = {};  // each slot's cover as last written (its hash)
   wgpu::BindGroupLayout inject_layout, integrate_layout, ground_layout, shadow_layout;
   wgpu::BindGroup inject_group[2], integrate_group[2], ground_group, shadow_group;
   uint32_t p_inject = 0, p_integrate = 0;
