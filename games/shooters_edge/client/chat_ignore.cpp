@@ -48,6 +48,7 @@ void add_qw_ignore(con::Console& c, QwIgnore& g, const DemoState& s) {
   {
     con::CvarLayer engine(c.cvars(), kLayerEngine);
     con::add_chat_ignore(c, g.lists);
+    con::add_chat_hide(c, g.lists);  // msg_filter
   }
   con::CvarLayer shooter(c.cvars(), kLayerShooter);
   ge::shooter::add_weapon_line_cvars(c.cvars(), g.lines);

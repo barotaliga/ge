@@ -138,7 +138,6 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
   if (b.console_view != nullptr) {  // only Quake II's typed-line rule and stamps set them
     b.console_view->game_chat = -1;
     b.console_view->stamps = false;
-    b.console_view->list_mode = -1;  // our own Tab
   }
   {  // only Quake II's cvars set them; what the frames saw is kept
     Session fresh;
@@ -147,7 +146,7 @@ void add_game_cvars(con::Console& c, GameCvarValues& v, const profiles::GameProf
     fresh.begin_cmd = v.session.begin_cmd;  // the map commands are every game's (classic layer)
     fresh.change_cmd = v.session.change_cmd;
     fresh.disconnect_cmd = v.session.disconnect_cmd;
-    fresh.grab = v.session.grab;  // m_grab is every game's too, and the camera behind you
+    // the camera behind you is every game's too
     fresh.third_person = v.session.third_person;
     fresh.third_angle = v.session.third_angle;
     fresh.third_range = v.session.third_range;

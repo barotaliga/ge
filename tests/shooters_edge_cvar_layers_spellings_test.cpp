@@ -31,6 +31,7 @@
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/settings.hpp"
 #include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/client/window_log.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/menu/game_menu.hpp"
 #include "shooters_edge/menu/menu_script.hpp"
@@ -78,6 +79,7 @@ struct Window {
   bool minimize = true;               // platform/window_cvars.cpp's vid_minimize
   bool sound_on = true;               // platform/window_cvars.cpp's s_enable
   int auto_focus = 0;                 // platform/window_cvars.cpp's s_autofocus
+  int grab = 1;                       // platform/window_cvars.cpp's m_grab
   ge::net::VoiceConfig voice_config;  // the engine's voice (net/net_cvars.hpp)
   ge::net::VoiceCvars voice;
 
@@ -137,6 +139,14 @@ struct Window {
                           .min = 0,
                           .max = 2},
                          &auto_focus);
+    console.cvars().bind({.name = "m_grab",
+                          .fallback = "1",
+                          .flags = con::kArchive,
+                          .help = "Whether the game takes the mouse while it is in a window.",
+                          .kind = con::CvarKind::integer,
+                          .min = 0,
+                          .max = 2},
+                         &grab);
     // The pacing's frame cap as platform/pacing.cpp registers it (that file links the platform).
     console.cvars().bind({.name = "cl_maxfps",
                           .fallback = "0",
@@ -251,7 +261,7 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   CHECK(v.find("r_particles")->value == "0" && !w.picture.particles);
   v.set("cl_net_clientport", "27001", con::Source::local);
   v.set("in_grab_windowed_mouse", "0", con::Source::local);
-  CHECK(v.find("net_clientport")->value == "27001" && w.game.session.grab == 0);
+  CHECK(v.find("net_clientport")->value == "27001" && w.grab == 0);
   CHECK(v.find("r_modulate")->layer == cl::kLayerClassic && w.picture.anisotropy == 0);
   CHECK(v.find("v_damagecshift_frac")->value == "0" && w.picture.damage_frac == 0);  // Quake's
   v.set("r_modulate", "1.5", con::Source::local);
@@ -270,7 +280,7 @@ TEST(the_names_every_game_shares_reach_one_setting_in_both) {
   if (q2 == nullptr) return;
   cl::switch_game_cvars(w.console, w.game, *q2, {});
   CHECK(v.find("scr_consize") == nullptr && v.find("cl_net_clientport") == nullptr);
-  CHECK(v.find("m_grab")->value == "0" && w.game.session.grab == 0);  // the player's, kept
+  CHECK(v.find("m_grab")->value == "0" && w.grab == 0);  // the player's, kept
   CHECK(v.find("net_clientport")->value == "27001" && w.picture.light_modulate == 1.5);
   CHECK(v.find("r_anisotropy")->value == "1" && w.picture.anisotropy == 1);  // Quake II's 1
   // v_damagecshift_frac: Quake's flash flat (0), Quake II's a frame a fifth of the view deep.
@@ -419,12 +429,12 @@ TEST(q2_chat_sound_and_typed_lines_are_its_own_and_go_with_it) {
   CHECK(q2 != nullptr);
   if (q2 == nullptr) return;
   v.set("con_timestamps", "2", con::Source::local);  // Quake's: chat lines, the seconds too
-  CHECK(w.chat.timestamps == 2);
+  CHECK(w.chat.shape.stamps == 2);
   const cl::GameBindings b{.chat = &w.chat, .console_view = &con_view};
   cl::switch_game_cvars(w.console, w.game, *q2, b);
   CHECK(w.chat.named_sound == "1" && con_view.game_chat == 0);
   // Its own con_timestamps: every console line stamped, the chat's own stamps set aside.
-  CHECK(w.chat.timestamps == 0 && !con_view.stamps && v.find("con_timestamps")->value == "0");
+  CHECK(w.chat.shape.stamps == 0 && !con_view.stamps && v.find("con_timestamps")->value == "0");
   v.set("con_timestamps", "1", con::Source::local);
   CHECK(con_view.stamps);
   con_view.add(ge::console::LineKind::output, "stamped");
@@ -433,7 +443,7 @@ TEST(q2_chat_sound_and_typed_lines_are_its_own_and_go_with_it) {
   CHECK(std::string(cl::q2_chat_sound(w.chat.named_sound)) == "misc/talk1.wav");
   cl::switch_game_cvars(w.console, w.game, pr::kGameProfiles[0], b);
   CHECK(w.chat.named_sound.empty() && con_view.game_chat == -1);
-  CHECK(!con_view.stamps && w.chat.timestamps == 2);  // Quake's chat stamps back
+  CHECK(!con_view.stamps && w.chat.shape.stamps == 2);  // Quake's chat stamps back
   con_view.add(ge::console::LineKind::output, "plain");
   CHECK(con_view.lines().back().stamp.empty());
   CHECK(v.clashes().empty());
@@ -519,6 +529,8 @@ TEST(q2s_logfile_keeps_what_the_console_prints) {
   std::vector<std::string> shown;
   c.set_sink([&shown](std::string_view l) { shown.emplace_back(l); });
   c.set_search_path({dir});
+  cl::WindowLog log;  // the engine's con_logfile, the window's sink wrapped
+  cl::add_window_log(c, log);
   cl::GameCvarValues v;
   const pr::GameProfile* q2 = pr::find_game("q2");
   CHECK(q2 != nullptr);

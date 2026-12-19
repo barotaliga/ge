@@ -55,16 +55,6 @@ void add_shared_session_cvars(con::Cvars& v, Session& s) {
          .min = 0,
          .values = "0: they are left out (the default); 1 or more: printed",
          .related = "condump"});
-  v.bind({.name = "m_grab",
-          .fallback = "1",
-          .flags = con::kArchive,
-          .help = "Whether the game takes the mouse while it is in a window.",
-          .kind = con::CvarKind::integer,
-          .min = 0,
-          .max = 2,
-          .values = "1: it does (the default), as 2; 0: only while it covers the screen",
-          .related = "m_release"},
-         &s.grab);
   // Yourself seen from behind, in every game (Quake's chase_active, Quake II's cam_chase):
   // a cheat, so a server that allows none keeps you in your own eyes.
   v.bind({.name = "cam_chase",

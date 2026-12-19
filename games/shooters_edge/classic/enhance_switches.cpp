@@ -223,7 +223,10 @@ void bind_switches(console::Cvars& cvars, Switches* values, console::Overlap ove
     spec.min = 0;
     spec.max = 1;
     spec.values = words.values;
-    spec.overlap = overlap;
+    // ROOM ACOUSTICS is also the engine's setting (platform/window_cvars.hpp, registered first):
+    // one setting, both readers written.
+    const bool engine_has = s.id == "s_acoustics" && cvars.find(name) != nullptr;
+    spec.overlap = engine_has ? console::Overlap::same : overlap;
     cvars.bind(spec, &(values->*s.field));
   }
   // What a player reads next after each of these (the Related line in their help).
