@@ -1,16 +1,36 @@
 ---
 name: variables
-description: "Use before adding, renaming or changing a setting (cvar) in Shooter's Edge or a classic game: which layer registers it (with the layering skill), its name (prefix, sub-settings, switches, one name one meaning, a game's spelling as a synonym), its kind for the look (classic, truthful or modern), classic mode (vid_classic) holding a modern one where it is registered (`classic_mode`), the quality table (r_quality's rows), and the tests that hold it. The engine's console mechanics are the console skill's."
+description: "Use before adding, renaming or changing a setting (cvar) in Shooter's Edge or a classic game: whether it earns a setting at all (the settings round's keep and drop rules, the HUD layout file instead of per-element settings), which layer registers it (with the layering skill), its name (prefix, sub-settings, switches, one name one meaning, a game's spelling as a synonym), its kind for the look (classic, truthful or modern), classic mode (vid_classic) holding a modern one where it is registered (`classic_mode`), the quality table (r_quality's rows), and the tests that hold it. The engine's console mechanics are the console skill's."
 ---
 
 # Variables: adding a setting that follows the patterns
 
-A setting (a cvar) is the player's handle on one thing. Each one answers five questions before
-its first line: **where** it is registered, **what** it is called, **what kind** of picture
+A setting (a cvar) is the player's handle on one thing. Each one answers six questions before
+its first line: **whether** it earns a setting at all, **where** it is registered, **what** it is called, **what kind** of picture
 setting it is (if any), **whether classic mode holds it**, and **whether r_quality sets it**.
 The console's mechanics (tiers, cfg files, binds, `Cvars::add`/`bind`, synonyms, layers, scopes)
 are the `console` skill's and `docs/console.md`'s; this skill is the pattern our games follow on
 top of them.
+
+## 0. Whether: does it earn a setting?
+
+The settings round (M119, `docs/goals/M119.md` § The rules) cut every game to the settings that
+make it better or meaningfully configurable, and a port keeps to the same bar from its first file:
+
+- **Keep**: the game's own classic settings and their meaning, every setting a menu row shows,
+  the quality rows and the classic look, the server and match rules, the bots' settings, one
+  general setting per HUD element group.
+- **Not a setting**: a per-element place or size (the HUD's layout file and `hud_element`,
+  `engine/hud/layout.hpp`, hold every element), a modern client's visual extra that classic
+  enhance already covers, team-chat scripting words, network tuning, chat sound channels, overlay
+  places, debug knobs, console cosmetics. Its behaviour is the default, written as a constant.
+- **A spelling is a synonym**, never a second setting (§ 2); a classic-layer setting any game
+  would want goes to the engine through the clean room (`lift`).
+- **Hooked up or not added**: a setting lands with the code that reads it and a test or a menu row
+  that shows it working; one that nothing reads fails review.
+
+A port's ledger marks each of the original's settings as one of ours, a synonym, or not taken with
+the reason (`docs/porting/settings.md`).
 
 ## 1. Where: the lowest layer whose games all mean the same by it
 
@@ -108,7 +128,8 @@ and keeps its default. `r_quality` with no classic enhance built in does not exi
 
 ## 6. The words and the tests
 
-- `.help` says what it does in a player's words; `.values` lists the values and marks
+- `.help` says what it does in a player's words, in full sentences, for a player who has never
+  seen the original (M119g rewrote every kept one to that bar); `.values` lists the values and marks
   `(the default)`; `.related` names its neighbours. No `next:`, no backticks (player text).
 - `tests/shooters_edge_quality_test.cpp` holds the table (every row a cvar the window keeps,
   levels distinct) and classic mode's refusal; add a check there for a new hold that matters.

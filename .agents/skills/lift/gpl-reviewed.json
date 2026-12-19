@@ -188,12 +188,6 @@
       "why": "numbers: USB HID usage ids in the key-name table, defined by the HID usage tables"
     },
     {
-      "file": "engine/input/state.cpp",
-      "name": "apply",
-      "level": "warn",
-      "why": "struct: a switch over our own input event types filling our own state slots"
-    },
-    {
       "file": "engine/lab/deflate.cpp",
       "name": "(file scope)",
       "level": "fail",
@@ -500,6 +494,12 @@
       "why": "numbers: UTF-8's lead-byte masks (0x80, 0xe0/0xc0, 0xf0/0xe0, 0xf8/0xf0) and the 6-bit continuation, in the order RFC 3629 gives them; any UTF-8 codec holds them"
     },
     {
+      "file": "engine/ui/raster.cpp",
+      "name": "blend_layer",
+      "level": "warn",
+      "why": "struct: a switch over our own Blend modes, each case scaling the colour by its weight and calling one of our blend helpers; the shape any per-mode compositor has"
+    },
+    {
       "file": "engine/ui/raster.hpp",
       "name": "(file scope)",
       "level": "warn",
@@ -542,6 +542,12 @@
       "why": "struct: a box's eight corners and six faces with their axis normals: the geometry of any box"
     },
     {
+      "file": "engine/water/rain.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: the rain sound's own small tuning literals (the clamp to 0..1.5 and the layers' settings); common literals met by chance once two more releases were listed"
+    },
+    {
       "file": "engine/webtransport/certificate.cpp",
       "name": "parse_hash_hex",
       "level": "warn",
@@ -572,12 +578,6 @@
       "why": "struct: a lab reading its own named arguments one after another (lab.arg_num per flag): the shape of any option list, the names and checks ours"
     },
     {
-      "file": "games/fall_line/sim/controls.hpp",
-      "name": "controls_from_axes",
-      "level": "warn",
-      "why": "struct: our own control record filled from its tape axes, one field a line"
-    },
-    {
       "file": "games/fall_line/sim/game.cpp",
       "name": "(file scope)",
       "level": "warn",
@@ -594,6 +594,18 @@
       "name": "draw_tree",
       "level": "warn",
       "why": "struct: a mesh's triangles sorted by depth and painted back to front: the painter's algorithm over our own mesh data"
+    },
+    {
+      "file": "kits/mountain/labs/slalom_lab.cpp",
+      "name": "draw_course",
+      "level": "warn",
+      "why": "numbers: a lab panel's pixel margins and scale caps (12, 24, 14, 16) for our own course picture; layout literals, not a routine"
+    },
+    {
+      "file": "kits/mountain/labs/speed_events_lab.cpp",
+      "name": "draw_course",
+      "level": "warn",
+      "why": "numbers: the same lab panel layout as the slalom lab's course picture (pixel margins and scale caps); layout literals, not a routine"
     },
     {
       "file": "kits/mountain/mapgen/packed.cpp",
