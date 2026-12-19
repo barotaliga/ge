@@ -18,6 +18,9 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "bot/q1/match.hpp"
+#include "bot/q1/squad_q1.hpp"
+#include "bot/squad/beside.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
@@ -77,6 +80,17 @@ struct Session {
   uint64_t digest = 1469598103934665603ull;
   int look_at = -1;    // a frame whose status is kept
   std::string looked;  // its status
+  // Sebot clients playing beside the visitor (bot/squad/beside.hpp), on the halls unless the
+  // config names another map in its own root; joined before the visitor starts.
+  int sebots = 0;
+  bool sebots_ready = false;  // they say `ready` in a lobby
+  std::string sebot_skill = "expert";
+  se::Beside bots;
+  // A second client of the same kind as the visitor, `guest`, who stands still and says `ready`
+  // with it.
+  bool with_guest = false;
+  gn::Transport guest_port;
+  se::QwClientEnd guest;
 };
 
 // The core's server on the simulated network, one classic client joining at once, `frames`
@@ -88,21 +102,70 @@ void run_session(Session& r, const ServerConfig& c, int frames, const std::strin
   r.net = gn::make_sim_network(c.seed, lan);
   gn::open_sim_transport(r.server_port, r.net, gn::sim_address(0, kPort));
   gn::open_sim_transport(r.client_port, r.net, gn::sim_address(1, kClientPort));
-  r.opened = server_open(r.s, se::qw_game(), c, &r.server_port, nullptr, r.error);
+  ServerConfig hosted = c;
+  if (r.sebots > 0 && c.map == "arena") {
+    hosted.map = "halls";
+    hosted.root = (std::filesystem::temp_directory_path() / "ge_se_qw_game_match_sebots").string();
+    if (!se::team_halls_folder(hosted.root, r.error)) return;
+  }
+  r.opened = server_open(r.s, se::qw_game(), hosted, &r.server_port, nullptr, r.error);
   if (!r.opened) return;
+  if (r.sebots > 0) {
+    se::BesideConfig bc;
+    bc.game = &se::squad_q1();
+    bc.net = &r.net;
+    bc.server = gn::sim_address(0, kPort);
+    bc.sides = {{"", 4, r.sebots}};
+    bc.skills = {r.sebot_skill};
+    bc.seed = c.seed;
+    bc.first_node = 2;
+    bc.ready = r.sebots_ready;
+    bc.basedir = hosted.root;
+    r.opened = se::beside_start(r.bots, bc, r.error);
+    // On the map (and ready, when they say it) for 20 frames.
+    const auto settled = [&r] {
+      if (se::beside_on_map(r.bots) < r.sebots) return false;
+      for (const auto& t : r.bots.sides)
+        for (const auto& seat : t->seats)
+          if (r.sebots_ready && !seat->said_ready) return false;
+      return true;
+    };
+    for (int f = 0, on = 0; f < 1500 && r.opened && on < 20; f++) {
+      gn::sim_advance(r.net, r.s.now_us);
+      server_frame(r.s);
+      se::beside_tick(r.bots, r.s.now_us);
+      on = settled() ? on + 1 : 0;
+    }
+    if (se::beside_on_map(r.bots) < r.sebots) {
+      r.opened = false;
+      r.error = std::to_string(se::beside_on_map(r.bots)) + " sebots on the map";
+      return;
+    }
+  }
   se::ClientConfig cc;
   cc.name = "visitor";
   cc.files = {"skins/base.pcx"};
   cc.password = password;
-  se::client_start(r.client, r.client_port, gn::sim_address(0, kPort), cc, 0);
+  se::client_start(r.client, r.client_port, gn::sim_address(0, kPort), cc,
+                   static_cast<double>(r.s.now_us) / 1e6);
+  if (r.with_guest) {
+    gn::open_sim_transport(r.guest_port, r.net, gn::sim_address(9, kClientPort));
+    se::ClientConfig gc = cc;
+    gc.name = "guest";
+    se::client_start(r.guest, r.guest_port, gn::sim_address(0, kPort), gc,
+                     static_cast<double>(r.s.now_us) / 1e6);
+  }
   for (int f = 0; f < frames; f++) {
     const int64_t now = r.s.now_us;
     gn::sim_advance(r.net, now);
     if (f == ready_at) se::client_command(r.client, "ready");
+    if (f == ready_at && r.with_guest) se::client_command(r.guest, "ready");
+    if (r.with_guest) se::client_tick(r.guest, now);
     for (const auto& [at, line] : lines)
       if (f == at) se::client_command(r.client, line);
     se::client_tick(r.client, now);
     server_frame(r.s);
+    se::beside_tick(r.bots, r.s.now_us);
     if (f == r.look_at) r.looked = server_status(r.s);
     r.digest = (r.digest ^ server_digest(r.s)) * 1099511628211ull;
   }
@@ -122,16 +185,10 @@ bool always_talks(int, int) { return true; }
 TEST(classic_game_the_lobby_warms_up_until_everyone_is_ready) {
   ServerConfig c = arena();
   c.lobby = 1;
-  c.bots = 1;
   c.rules["fraglimit"] = "20";
-  {
-    Server alone;  // a bot alone never counts down
-    std::string error;
-    CHECK_MSG(server_open(alone, se::qw_game(), c, nullptr, nullptr, error), error);
-    for (int f = 0; f < 800; f++) server_frame(alone);
-    CHECK_MSG(server_status(alone).find("lobby=warmup") != std::string::npos, server_status(alone));
-  }
   Session r;
+  r.sebots = 1;  // a sebot client, ready once on the map
+  r.sebots_ready = true;
   r.look_at = 399;
   run_session(r, c, 1100, "", 400);  // ready at 5.2 s, the countdown's 5 s, the restart
   CHECK_MSG(r.looked.find("lobby=warmup ready=1/2") != std::string::npos, r.looked);
@@ -145,6 +202,8 @@ TEST(classic_game_the_lobby_warms_up_until_everyone_is_ready) {
   // The phase reaches the client as the server info's `status` (a match recording starts on it).
   CHECK_MSG(se::info_get(r.client.serverinfo, "status") == "In progress", r.client.serverinfo);
   Session again;
+  again.sebots = 1;
+  again.sebots_ready = true;
   again.look_at = 399;
   run_session(again, c, 1100, "", 400);
   CHECK(r.digest == again.digest);
@@ -426,11 +485,13 @@ TEST(classic_game_the_window_s_player_hears_a_visitor_and_is_heard_on_its_own_ma
 TEST(classic_game_a_tied_match_plays_overtime) {
   ServerConfig c = arena();
   c.lobby = 1;
-  c.bots = 1;
   c.rules["timelimit"] = "0.05";  // the match's 3 s, tied at nothing each
   c.rules["sv_overtime"] = "1";
   c.rules["sv_overtime_minutes"] = "1";
+  // A guest beside the visitor, both standing still: nobody scores.
+  const auto tied = [](Session& r) { r.with_guest = true; };
   Session r;
+  tied(r);
   r.look_at = 1149;  // the match's 10th s: in extra time
   run_session(r, c, 1200, "", 300);
   CHECK_MSG(r.opened, r.error);
@@ -440,10 +501,12 @@ TEST(classic_game_a_tied_match_plays_overtime) {
   CHECK_MSG(r.looked.find("timelimit=1.05") != std::string::npos, r.looked);
   c.rules["sv_overtime"] = "2";
   Session sudden;
+  tied(sudden);
   run_session(sudden, c, 900, "", 300);
   CHECK(printed(sudden.client, "Sudden death overtime begins."));
   c.rules["sv_overtime"] = "0";
   Session off;
+  tied(off);
   run_session(off, c, 900, "", 300);
   CHECK(!printed(off.client, "overtime"));
 }
@@ -451,14 +514,15 @@ TEST(classic_game_a_tied_match_plays_overtime) {
 TEST(classic_game_prewar_holds_the_fire_of_the_warmup) {
   ServerConfig c = arena();
   c.lobby = 1;
-  c.bots = 1;
   c.prewar = 0;  // the client's script fires now and then: held, and told
   Session r;
+  r.sebots = 1;  // never ready: the warmup holds
   run_session(r, c, 400);
   CHECK_MSG(r.opened, r.error);
   CHECK(printed(r.client, "Nobody may fire before the match."));
   c.prewar = 1;
   Session free;
+  free.sebots = 1;
   run_session(free, c, 400);
   CHECK(!printed(free.client, "may fire"));
 }
@@ -483,9 +547,9 @@ TEST(classic_game_a_spectator_is_announced_under_quakes_rules) {
   c.root = root.string();
   c.maxclients = 1;
   c.max_spectators = 1;
-  c.bots = 1;  // the one player slot taken: the visitor watches
   c.rules["sv_fullspectate"] = "1";
   Session r;
+  r.sebots = 1;  // the one player slot taken: the visitor watches
   run_session(r, c, 500);
   CHECK(r.client.stage == se::ClientStage::active);
   bool told = false;
@@ -592,10 +656,10 @@ TEST(classic_game_team_with_no_lobby_sets_the_players_team) {
   for (const std::string& info : r.client.userinfos)
     blue |= ge::classic::protocol::info_get(info, "team") == "blue";
   CHECK(blue);
-  // The same beside the server's bots (a room, still no lobby).
+  // The same beside two sebot clients (a room, still no lobby).
   Session b;
+  b.sebots = 2;
   ServerConfig c = arena();
-  c.bots = 2;
   run_session(b, c, 700, "", -1, {{500, "team blue"}, {560, "team"}});
   all.clear();
   for (const std::string& p : b.client.prints) all += p;

@@ -112,7 +112,7 @@ A vertex-animated model has no skeleton, but its frames show which vertices move
 - **Ties.** Two parts the mesh joins but the tree does not (an ogre's forearm resting on its
   trunk, a hand on a hip) can each stay inside their joints' ranges while the joints between
   them, together, pull the skin across apart. For each such pair `derive_rig` keeps a tie
-  (`Rig::ties`, at most `kMaxTies`): the longest edge across and the range of its length over the
+  (`Rig::ties`, at most `kMaxTies`, 10, the pairs with the longest skin across first): the longest edge across and the range of its length over the
   frames, widened 10%. `fit_rig` places its ends on the two bones (`Fit::tie`) and each pass the
   body keeps them within the range, moving both bones as rigid bodies. Ties between parts the
   tree joins were tried and dropped: the joint's range already holds them.
@@ -134,6 +134,49 @@ derived skin stretched 5-6 times: the body still lets a limb turn about its own 
 bands of skin across the joints shear. Full swing cones and twist ranges at every joint were
 tried (M94j) and dropped: held against the floor's contacts they fought it, the bodies bounced and
 the skins tore 2-4 times worse, so only the hinges' fold side and the head's turn are limited.
+
+## A human skeleton laid over the model
+
+A tree derived from the frames alone follows how the mesh moves, not how a body is built: rooted at
+a shin or a hip's side, its trunk a star of bones from the middle, its joints in the middle of the
+flesh. For a biped `derive_rig` first tries `anatomical_rig` (`engine/ragdoll/anatomy.hpp`,
+`Derive::anatomy`), a skeleton built from human anatomy laid over the model's first frame:
+
+- **The template** (`anatomy_shape`): a pelvis, a lumbar and a thoracic spine, a neck and a skull,
+  hips and collarbones, thighs, shins, upper arms and forearms; 17 joints, 16 bones in 11 parts
+  rooted at the pelvis, each bone's mass a body's share. Bones sit where they do in a body, not in
+  the middle of the flesh: the pelvis a third of the trunk's depth from the back, the lumbar and
+  thoracic spine a quarter, the neck's pivot behind its middle. Ranges are a body's (a spine that
+  bends forward a little, a neck that turns a quarter each way, knees and elbows one way), widened
+  to every angle the frames reach.
+- **Landmarks** on the skin, in the model's frame (up `y`, facing `Animation::forward`, which the
+  game gives): the feet (the farthest reaches along the skin, low on each side), the crotch (where
+  the paths up from them meet), each hip a little above it over the middle of its thigh's
+  cross-section (the thigh: the skin reached from the foot over the mesh's own edges, never a
+  bridge to another piece, below the crotch), the knees where each leg is halfway down; the
+  shoulders at the trunk's edge below the crown, each hand the farthest straight reach from its
+  shoulder over that side's skin, elbows and wrists along the way; hips and shoulders level and
+  mirrored; the spine's joints at their depth in the trunk's cross-section.
+- **The frames refine it**: each vertex goes to the part whose rigid motion carries it best among
+  those near it (a gun with the hands that hold it; skin above the hips never to a leg), and each
+  joint moves toward the point its two parts turn about, at most 6% of the height off its landmark
+  (the spine's 4%): pinned to the landmarks the ogre's skin stretched up to 3.1 times, left free the
+  joints wandered off the anatomy (legs crossed). The hips and shoulders keep at least half the
+  skeleton's width.
+- **Seams only where the tree joins**: skin left joining two parts the skeleton does not join (a
+  shin straight to the pelvis, the head to the pelvis down an ogre's hunched front) tears at two
+  joints at once, so each vertex on such a seam moves to the neighbouring part that leaves it the
+  fewest; the head takes no skin more than 5% of the height below the neck (a head sunk between
+  broad shoulders took the shoulders' tops). Eight blows each: the ogre's worst stretch 2.50x mean,
+  4.36x max before, 1.87x and 2.04x after; the soldier's 1.81x and 2.04x, then 1.57x and 1.70x.
+- **Not fitted**: a model with no two feet or hands, a part left without vertices, or whose facing
+  the game does not give, keeps the tree (`Rig::anatomical` false). A facing worked out from the
+  mesh's mirror symmetry was 15 to 75 degrees off on game models, so it is not guessed.
+
+On the game models' death dumps (4 blows each, against the tree): Quake's soldier 1.6-2.0x worst
+stretch (2.1-2.2x), its skin at most 0.1 cm under the floor (0.4-1.3 cm); the ogre 2.1-2.5x (1.8-2.0x); Quake
+II's gunner 1.7-1.9x (1.5-1.8x). The bodies settle in 2.5-6 s against 2-3 s (the games' own settle
+pass stops them a second after landing).
 
 ## For a game
 
@@ -194,6 +237,8 @@ each part its colour and the derived joints and bones; the figure's death mid-st
 derived rig against the generic biped (the skins at rest, the worst edge stretch over time on the
 mesh's own triangles), a sweep of the blend along the skin over three death poses, and the
 figure laid over a ledge's brink face up and face down (the knee's fold, the thigh's and the shin's
-drop). It fails if
-the figure does not split into its ten limbs, the blob splits, or the derived skin stretches more
-than the generic.
+drop); last, the human skeleton laid over the figure from the front and the side, how far its
+spine sits from the trunk's back, and the worst stretch of a body of it. It fails if
+the figure does not split into its ten limbs, the blob splits, the derived skin stretches more
+than the generic, the human skeleton does not fit, or its spine sits past 0.45 of the trunk's
+depth.

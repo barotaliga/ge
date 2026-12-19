@@ -56,6 +56,8 @@ struct Animation {
   std::span<const Vec3> frames;
   int32_t verts = 0;
   std::span<const uint32_t> triangles;
+  Vec3 forward{0, 0, 0};  // the way the model faces in its frames (y up); zero: unknown, so
+                          // no human skeleton (`Derive::anatomy`), the tree alone
 };
 
 struct Derive {
@@ -64,6 +66,8 @@ struct Derive {
   double least_part = 0.02;    // a part with fewer of the vertices joins a neighbour
   int32_t max_frames = 48;     // frames read, spread evenly over the animation
   double widen_deg = 15;       // each joint's range, wider each way than the animations bend it
+  bool anatomy = true;         // fit the human skeleton first (anatomy.hpp); the tree when it
+                               // does not fit
 };
 
 // The most parts a rig keeps (each needs a bone or more in `kMaxBones`).
@@ -71,8 +75,9 @@ inline constexpr int32_t kMaxParts = 12;
 
 struct Rig {
   bool derived = false;
-  const char* why = "";  // why not, when not derived
-  Shape shape;           // its joints' unit-box places unused
+  bool anatomical = false;  // the human skeleton fitted (anatomy.hpp), not the tree of parts
+  const char* why = "";     // why not, when not derived
+  Shape shape;              // its joints' unit-box places unused
   int32_t parts = 0;
   std::vector<uint8_t> part;                      // each vertex's part
   std::array<int8_t, kMaxParts> parent{};         // each part's parent (-1: the root)

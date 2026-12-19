@@ -10,6 +10,9 @@
 // ge:test tests/ragdoll_derive_test.cpp
 #include "ragdoll/derive.hpp"
 
+#include "ragdoll/anatomy.hpp"
+#include "ragdoll/derive_parts.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -31,11 +34,6 @@ using detail::mul;
 using detail::normalized;
 using detail::sub;
 
-constexpr double kPi = 3.14159265358979323846;
-// A joint is a hinge when it folds this far in some frame, and every frame that folds it more than
-// `kFoldDeg` folds it to one side.
-constexpr double kHingeReachDeg = 30;
-constexpr double kFoldDeg = 5;
 // A bone shorter than this share of the model's size is not made: its child hangs off the anchor.
 constexpr double kShortBone = 0.04;
 // A tip bone reaches this share of the way to the part's farthest vertex along it.
@@ -46,8 +44,6 @@ constexpr double kApartCost = 3;
 constexpr double kLeastVolume = 0.05;
 // The same caps on a bone's girth and a free end's reach as `fit_shape` uses.
 constexpr double kReachOverGirth = 1.15;
-// A tie's range, this share wider each way than the frames make the edge.
-constexpr double kTieSlack = 0.1;
 
 // Squarings of the shifted matrix in `top_eigen`: the top eigenvector's share grows as the power
 // 2^k of its eigenvalue's lead over the next.
@@ -196,42 +192,6 @@ Motion motion_of(const Sums& s, int32_t k) {
   return m;
 }
 
-// The 3x3 system `a x = b` by elimination, the largest pivot first; false when `a` is singular.
-bool solve3(const double a[3][3], const Vec3& b, Vec3* x) {
-  double row[3][4] = {{a[0][0], a[0][1], a[0][2], b.x},
-                      {a[1][0], a[1][1], a[1][2], b.y},
-                      {a[2][0], a[2][1], a[2][2], b.z}};
-  for (int col = 0; col < 3; ++col) {
-    int pivot = col;
-    for (int r = col + 1; r < 3; ++r)
-      if ((row[r][col] < 0 ? -row[r][col] : row[r][col]) >
-          (row[pivot][col] < 0 ? -row[pivot][col] : row[pivot][col]))
-        pivot = r;
-    const double head = row[pivot][col];
-    if (!(head > 1e-300 || head < -1e-300)) return false;
-    if (pivot != col)
-      for (int k = 0; k < 4; ++k) std::swap(row[pivot][k], row[col][k]);
-    for (int r = 0; r < 3; ++r) {
-      if (r == col) continue;
-      const double f = row[r][col] / head;
-      for (int k = col; k < 4; ++k) row[r][k] -= f * row[col][k];
-    }
-  }
-  *x = {row[0][3] / row[0][0], row[1][3] / row[1][1], row[2][3] / row[2][2]};
-  return true;
-}
-
-// The turn as a matrix's columns.
-void matrix_of(const core::Quat& q, double m[3][3]) {
-  const Vec3 c[3] = {core::rotate(q, {1, 0, 0}), core::rotate(q, {0, 1, 0}),
-                     core::rotate(q, {0, 0, 1})};
-  for (int j = 0; j < 3; ++j) {
-    m[0][j] = c[j].x;
-    m[1][j] = c[j].y;
-    m[2][j] = c[j].z;
-  }
-}
-
 // The clustering: welded vertices (nodes) merged into parts.
 struct Clusters {
   int32_t frames = 0;
@@ -370,6 +330,8 @@ Rig derive_rig(const Animation& anim, const Derive& d) {
     rig.why = "no triangles: no neighbours to grow parts along";
     return rig;
   }
+  if (d.anatomy && anatomical_rig(anim, d, rig)) return rig;
+  rig = Rig{};
   // The frames read, spread evenly; the first is the rest.
   const int32_t kf = nf < d.max_frames ? nf : (d.max_frames > 2 ? d.max_frames : 2);
   std::vector<int32_t> fidx(kf);
@@ -584,47 +546,9 @@ Rig derive_rig(const Animation& anim, const Derive& d) {
               if (l2 < best) best = l2, near = mul(add(rig.rest[i], rig.rest[j]), 0.5);
             }
         }
-        double g[3][3] = {};
-        Vec3 h{0, 0, 0};
-        std::vector<std::array<double, 12>> rows(kf);
-        for (int32_t k = 0; k < kf; ++k) {
-          double ra[3][3], rb[3][3];
-          const Motion& ma = parts[a].motion[k];
-          const Motion& mb = parts[b].motion[k];
-          matrix_of(ma.turn, ra);
-          matrix_of(mb.turn, rb);
-          // T(x) = R x + t, t = to - R from.
-          const Vec3 ta = sub(ma.to_centre, core::rotate(ma.turn, ma.from_centre));
-          const Vec3 tb = sub(mb.to_centre, core::rotate(mb.turn, mb.from_centre));
-          const Vec3 dt = sub(ta, tb);
-          double m[3][3];
-          for (int i = 0; i < 3; ++i)
-            for (int j = 0; j < 3; ++j) m[i][j] = ra[i][j] - rb[i][j];
-          const double dv[3] = {dt.x, dt.y, dt.z};
-          for (int i = 0; i < 3; ++i)
-            for (int j = 0; j < 3; ++j)
-              for (int r = 0; r < 3; ++r) g[i][j] += m[r][i] * m[r][j];
-          double hh[3] = {h.x, h.y, h.z};
-          for (int i = 0; i < 3; ++i)
-            for (int r = 0; r < 3; ++r) hh[i] += m[r][i] * dv[r];
-          h = {hh[0], hh[1], hh[2]};
-          for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) rows[k][3 * i + j] = m[i][j];
-            rows[k][9 + i] = dv[i];
-          }
-        }
-        const double lambda = 1e-3 * (g[0][0] + g[1][1] + g[2][2]) / 3 + 1e-9 * kf;
-        for (int i = 0; i < 3; ++i) g[i][i] += lambda;
-        Vec3 x = near;
-        solve3(g, sub(mul(near, lambda), h), &x);
-        double r = 0;
-        for (int32_t k = 0; k < kf; ++k) {
-          const auto& w = rows[k];
-          for (size_t i = 0; i < 3; ++i) {
-            const double e = w[3 * i] * x.x + w[3 * i + 1] * x.y + w[3 * i + 2] * x.z + w[9 + i];
-            r += e * e;
-          }
-        }
+        const SharedPoint sp = shared_point(parts[a].motion, parts[b].motion, near);
+        const Vec3 x = sp.at;
+        const double r = sp.rms * sp.rms * kf;
         const double cost = std::sqrt(r / kf) / rig.size * (touch[a][b] ? 1 : kApartCost);
         pairs.push_back({cost, a, b, x});
       }
@@ -785,41 +709,16 @@ Rig derive_rig(const Animation& anim, const Derive& d) {
       const int32_t j = s.bone[main].a;
       const int32_t pf = s.bone[pb].a == j ? s.bone[pb].b : s.bone[pb].a;
       const int32_t cf = s.bone[main].b;
-      double fewest_deg = 180, most_deg = 0;
-      // The fold: where the child's far end leans off the parent's line, frame by frame, in the
-      // parent's own rest (each frame's motion of the parent taken off).
-      const Vec3 line = normalized(sub(rig.joint_rest[j], rig.joint_rest[pf]));
-      std::vector<Vec3> leans;
-      double bent_most = 0;
-      for (int32_t k = 0; k < kf; ++k) {
-        const Vec3 jw = joint_in(j, k);
-        const Vec3 u = sub(joint_in(pf, k), jw), v = sub(joint_in(cf, k), jw);
-        const double lu = length(u), lv = length(v);
-        if (!(lu > 0 && lv > 0)) continue;
-        double cosv = dot(u, v) / (lu * lv);
-        cosv = cosv < -1 ? -1 : cosv > 1 ? 1 : cosv;
-        const double deg = core::libm::acos(cosv) * 180 / kPi;
-        fewest_deg = deg < fewest_deg ? deg : fewest_deg;
-        most_deg = deg > most_deg ? deg : most_deg;
-        const Motion& mp = parts[q].motion[k];
-        const Vec3 back =
-            add(mp.from_centre, core::unrotate(mp.turn, sub(joint_in(cf, k), mp.to_centre)));
-        const Vec3 w = sub(back, rig.joint_rest[j]);
-        const Vec3 off = mad(w, line, -dot(w, line));
-        const double bent = 180 - deg;
-        if (bent >= kFoldDeg && dot(off, off) > 0) leans.push_back(normalized(off));
-        bent_most = bent > bent_most ? bent : bent_most;
-      }
+      const Bend bend = bend_of(
+          kf, [&](int32_t jj, int32_t k) { return joint_in(jj, k); }, parts[q].motion,
+          rig.joint_rest[j], rig.joint_rest[pf], j, pf, cf);
+      double fewest_deg = bend.fewest_deg, most_deg = bend.most_deg;
+      const Vec3 fold = bend.fold;
       // A hinge: folded far in some frame, and every frame that folds at all folds to one side.
       // Only off a limb's line (a knee, an elbow): a limb on a root of several spokes (a torso)
       // hangs off one spoke, whose line it always leans off the same way, and swings at a ball
       // joint.
-      Vec3 fold{0, 0, 0};
-      for (const Vec3& l : leans) fold = add(fold, l);
-      const bool one_side =
-          (q != root || bones_of[q].size() == 1) && bent_most >= kHingeReachDeg &&
-          dot(fold, fold) > 0 &&
-          std::all_of(leans.begin(), leans.end(), [&](const Vec3& l) { return dot(l, fold) > 0; });
+      const bool one_side = (q != root || bones_of[q].size() == 1) && bend.one_side;
       if (fewest_deg > most_deg) fewest_deg = 0, most_deg = 180;
       fewest_deg = std::max(0.0, fewest_deg - d.widen_deg);
       most_deg = std::min(180.0, most_deg + d.widen_deg);
@@ -832,39 +731,7 @@ Rig derive_rig(const Animation& anim, const Derive& d) {
     }
     // Ties: for every two parts the mesh joins but the tree does not, the longest edge between
     // them and the range of lengths the frames give it.
-    rig.ties.clear();
-    {
-      std::vector<std::vector<int64_t>> best(np, std::vector<int64_t>(np, -1));
-      std::vector<std::vector<double>> best_len(np, std::vector<double>(np, 0));
-      for (size_t t = 0; t + 2 < anim.triangles.size(); t += 3)
-        for (int e = 0; e < 3; ++e) {
-          const uint32_t i = anim.triangles[t + e], j = anim.triangles[t + (e + 1) % 3];
-          if (i >= static_cast<uint32_t>(nv) || j >= static_cast<uint32_t>(nv)) continue;
-          int32_t a = rig.part[i], b = rig.part[j];
-          if (a == b || parent[a] == b || parent[b] == a) continue;
-          const double l = length(sub(rig.rest[i], rig.rest[j]));
-          const uint32_t lo_v = a < b ? i : j, hi_v = a < b ? j : i;
-          if (a > b) std::swap(a, b);
-          if (l > best_len[a][b]) best_len[a][b] = l, best[a][b] = (int64_t{lo_v} << 32) | hi_v;
-        }
-      for (int32_t a = 0; a < np; ++a)
-        for (int32_t b = a + 1; b < np; ++b) {
-          if (best[a][b] < 0 || static_cast<int32_t>(rig.ties.size()) >= kMaxTies) continue;
-          Rig::Tie t;
-          t.a = static_cast<uint32_t>(best[a][b] >> 32);
-          t.b = static_cast<uint32_t>(best[a][b] & 0xffffffff);
-          t.lo = std::numeric_limits<double>::max();
-          for (int32_t k = 0; k < kf; ++k) {
-            const double l =
-                length(sub(at(k, static_cast<int32_t>(t.a)), at(k, static_cast<int32_t>(t.b))));
-            t.lo = l < t.lo ? l : t.lo;
-            t.hi = l > t.hi ? l : t.hi;
-          }
-          t.lo *= 1 - kTieSlack;
-          t.hi *= 1 + kTieSlack;
-          rig.ties.push_back(t);
-        }
-    }
+    rig.ties = rig_ties(anim, fidx, rig.part, rig.rest, parent);
     rig.parts = np;
     for (int32_t p = 0; p < kMaxParts; ++p)
       rig.parent[p] = static_cast<int8_t>(p < np ? parent[p] : -1);

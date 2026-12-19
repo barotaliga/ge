@@ -8,10 +8,11 @@
 // line's crossings are drawn on the box, edge to edge, and its spread is tabled. The lab fails if
 // an aim bot is not tight (spread under 0.1) or a hand is (over 0.3).
 //
-// A BOT MATCH: the server's own bots play a match on the arena map and the report's
-// `aim_spread_min` column is read back for each, the number a hub would show beside the player.
+// A BOT MATCH: three sebot clients (bot/squad/beside.hpp) play a match on our server on the
+// furnished halls and the report's `aim_spread_min` column is read back for each, the number a hub
+// would show beside the player.
 //
-// ge:summary Lab: the aim spread of aim bots against hands, and of the server's bots in a match
+// ge:summary Lab: the aim spread of aim bots against hands, and of sebot clients in a match
 // ge:keywords lab aim-spread aimbot bot-likeness anti-cheat match-report column
 // ge:skill shooter net labs
 // ge:test tests/shooter_aim_spread_test.cpp
@@ -20,10 +21,16 @@
 #include <string>
 #include <vector>
 
+#include <filesystem>
+
+#include "bot/q1/match.hpp"
+#include "bot/q1/squad_q1.hpp"
+#include "bot/squad/beside.hpp"
 #include "core/prng.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "net/report.hpp"
+#include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooter/aim_spread.hpp"
 #include "shooters_edge/net/tally.hpp"
@@ -176,20 +183,41 @@ void shooters(gl::Lab& lab, double seconds, uint32_t seed) {
 void bot_match(gl::Lab& lab, double seconds, uint32_t seed) {
   gs::ServerConfig c;
   c.hostname = "Spread Night";
-  c.map = "arena";
+  c.map = "halls";
+  c.root = (std::filesystem::temp_directory_path() / "ge_lab_se_aim_spread").string();
   c.maxclients = 8;
-  c.bots = 3;
   c.seed = seed;
   c.rules["timelimit"] = fmt(seconds / 60.0, 3);
+  gn::SimNetwork net = gn::make_sim_network(seed, {});
+  gn::Transport port;
+  gn::open_sim_transport(port, net, gn::sim_address(0, 27500));
   gs::Server s;
   std::string error;
-  if (!gs::server_open(s, se::qw_game(), c, nullptr, nullptr, error)) {
+  if (!se::team_halls_folder(c.root, error) ||
+      !gs::server_open(s, se::qw_game(), c, &port, nullptr, error)) {
     lab.fail("the bot match did not open: " + error,
              "Read server_open in engine/server/server.cpp; skill: net.");
     return;
   }
+  se::Beside bots;
+  se::BesideConfig bc;
+  bc.game = &se::squad_q1();
+  bc.net = &net;
+  bc.server = gn::sim_address(0, 27500);
+  bc.sides = {{"", 4, 3}};
+  bc.seed = seed;
+  bc.basedir = c.root;
+  if (!se::beside_start(bots, bc, error)) {
+    lab.fail("the sebot clients did not start: " + error,
+             "Read bot/squad/beside.cpp; skill: bots.");
+    return;
+  }
   const int frames = static_cast<int>((seconds + 14) * 77);
-  for (int f = 0; f < frames && s.reports.empty(); f++) gs::server_frame(s);
+  for (int f = 0; f < frames && s.reports.empty(); f++) {
+    gn::sim_advance(net, s.now_us);
+    gs::server_frame(s);
+    se::beside_tick(bots, s.now_us);
+  }
   if (s.reports.empty()) {
     lab.fail("the bot match left no report",
              "Read end_match in games/shooters_edge/q1/net/qw_game.cpp; skill: net.");
@@ -199,7 +227,7 @@ void bot_match(gl::Lab& lab, double seconds, uint32_t seed) {
   size_t col = r.columns.size();
   for (size_t i = 0; i < r.columns.size(); i++)
     if (r.columns[i] == se::kAimSpreadColumn) col = i;
-  gl::LabTable table{"The server's bots in a match: the report's aim spread for each",
+  gl::LabTable table{"Sebot clients in a match: the report's aim spread for each",
                      {"player", "frags", "deaths", "aim spread"},
                      {}};
   for (const gn::ReportPlayer& p : r.players) {
@@ -237,7 +265,7 @@ const gl::LabSpec kSpec{
     "genres/shooter/aim_spread (the aim spread), its column in the classic match report",
     "shooter",
     "Does an aim bot's line sit on one point of its target while a hand's falls all over it, "
-    "and what do the server's bots read as in a match?",
+    "and what do sebot clients read as in a match?",
     {
         {"seconds", "40", "how long the shooters fire and the match lasts"},
         {"seed", "3", "the hands' stream and the match's"},

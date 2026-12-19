@@ -15,25 +15,28 @@
 #include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/net/qw_stats.hpp"
+#include "shooters_edge_sebot_rig.hpp"
 
 namespace se = shooters_edge::net;
 namespace gn = ge::net;
 
 namespace {
 
+// Four sebot clients play a half-minute match on the halls; the server's report of it.
 gn::MatchReport bot_match() {
   ge::server::ServerConfig c;
   c.hostname = "Stats Night";
-  c.map = "arena";
   c.maxclients = 8;
-  c.bots = 4;
   c.seed = 5;
+  c.bots_rest = 0;
   c.rules["timelimit"] = "0.5";
-  ge::server::Server s;
+  ge::test::SebotServer r;
   std::string error;
-  CHECK_MSG(ge::server::server_open(s, se::qw_game(), c, nullptr, nullptr, error), error);
-  for (int f = 0; f < 3500; f++) ge::server::server_frame(s);  // 45 s
-  return s.reports.empty() ? gn::MatchReport{} : s.reports.back();
+  CHECK_MSG(ge::test::sebot_server_open(r, c, "ge_se_qw_stats", {{"", 4, 4}}, error), error);
+  for (int f = 0; f < 3500 && r.s.reports.empty(); f++) ge::test::sebot_server_frame(r);  // 45 s
+  gn::MatchReport out = r.s.reports.empty() ? gn::MatchReport{} : r.s.reports.back();
+  ge::test::sebot_server_close(r);
+  return out;
 }
 
 int64_t column(const gn::MatchReport& r, const gn::ReportPlayer& p, const std::string& name) {
