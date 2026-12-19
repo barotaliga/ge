@@ -44,6 +44,20 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
         .related = "r_modulate"},
        &picture.load_lit);
   bind(cv,
+       {.name = "r_colored_lights",
+        .flags = gc::kArchive,
+        .help = "Whether the light keeps its colour: the map's own light and the light of "
+                "flashes, rockets and explosions. Grey light is how the first software "
+                "renderers showed every map.",
+        .kind = gc::CvarKind::integer,
+        .min = 0,
+        .max = 2,
+        .values = "1: every light in its colour (the default); 0: every light grey; 2: as each "
+                  "game's own renderer first drew it (Quake grey, Quake II grey in its software "
+                  "look and coloured in its 3D-card look, Quake III Arena coloured)",
+        .related = "r_loadlit vid_ref r_quality"},
+       &picture.colored_lights);
+  bind(cv,
        {.name = "r_muzzleflash",
         .flags = gc::kArchive,
         .help = "The light a gun throws around it as it fires.",

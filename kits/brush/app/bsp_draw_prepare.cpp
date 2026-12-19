@@ -392,6 +392,13 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       d.frame_lights.push_back(g);
     }
   }
+  // Options::lightmap_saturation: the lights toward a grey of their brightest channel as well (the
+  // walls' sum of light is made so in the shader; the figures read these colours as they are).
+  if (const auto keep = float(std::clamp(o.lightmap_saturation, 0.0, 1.0)); keep < 1)
+    for (GpuLight& g : d.frame_lights) {
+      const float y = std::max({g.colour[0], g.colour[1], g.colour[2]});
+      for (int k = 0; k < 3; ++k) g.colour[k] = y + keep * (g.colour[k] - y);
+    }
   // The moving casters: the shadowed lights that light one of them most, each a cube of them
   // this frame (the options' count of them at most).
   d.caster_lights = 0;
