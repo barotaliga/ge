@@ -38,9 +38,9 @@
 //   else marched, else the sky), total internal reflection past it mirroring the water below, the
 //   two weighed by the exact Fresnel terms (per colour, over the slopes the pixel loses; the
 //   window n^2 as bright as the air), for every body the eye is under (a flooded passage too).
-// - THE WAKES: the rings a hull, a stroke or a splash set off (water/wake.hpp), summed by the
-//   vertex and the pixel in the simulation's formula, each faded as the picture's tiers fade a
-//   wave (`set_water_wakes`).
+// - THE WAKES: the rings a hull, a stroke or a splash set off (water/wake.hpp), summed once a
+//   frame into the wakes' map round the eye ("water.wakes"), read by the vertex and the pixel at
+//   the level their footprint resolves; spent rings are dropped (`set_water_wakes`).
 //
 // - THE FOAM (`foam_of`, water.wgsl's `foam_at`): whitecaps where the surface folds, surf over
 //   the shallows, kept as they drift (the waves' own past, per pixel), drawn as lace; and THE
@@ -73,16 +73,18 @@
 
 namespace ge::render {
 
-inline constexpr uint32_t kWaterGrid = 64;     // a level's quads a side (water.wgsl's override)
-inline constexpr int kWaterLevels = 12;        // at most
-inline constexpr int kWaterDetailWaves = 32;   // the detail components
-inline constexpr int kWaterChopWaves = 16;     // the chop's components
-inline constexpr int kWaterBodies = 8;         // bodies a Water draws
-inline constexpr double kWaterUpNear = 0.05;   // m: the view up's near plane (its depth's scale)
-inline constexpr int kWaterRings = 512;        // a body's wake rings drawn (the newest)
-inline constexpr double kWaterlineBand = 0.5;  // m over a level an eye is at its waterline
-inline constexpr int kShoreMask = 1024;        // a lake's shore mask's texels a side, at most
-inline constexpr double kShoreTexel = 0.5;     // m: the finest texel
+inline constexpr uint32_t kWaterGrid = 64;    // a level's quads a side (water.wgsl's override)
+inline constexpr int kWaterLevels = 12;       // at most
+inline constexpr int kWaterDetailWaves = 32;  // the detail components
+inline constexpr int kWaterChopWaves = 16;    // the chop's components
+inline constexpr int kWaterBodies = 8;        // bodies a Water draws
+inline constexpr double kWaterUpNear = 0.05;  // m: the view up's near plane (its depth's scale)
+inline constexpr int kWaterRings = 512;       // a body's wake rings drawn (the newest)
+inline constexpr uint32_t kWaterWakeTexels = 256;  // the wakes' map: a level's texels a side
+inline constexpr double kWaterWakeTexel = 0.02;    // m: its finest level's texel (5 m across)
+inline constexpr double kWaterlineBand = 0.5;      // m over a level an eye is at its waterline
+inline constexpr int kShoreMask = 1024;            // a lake's shore mask's texels a side, at most
+inline constexpr double kShoreTexel = 0.5;         // m: the finest texel
 
 // The detail band past the simulation's waves: components from the laid band's top frequency
 // to waves `shortest` m long, and the slope variance of the spectrum from there to `finest` m.
@@ -217,6 +219,8 @@ struct WaterGpuBody {
   float foam[4];
   float surf[4];  // the laid band's Hs (m), the run-up (m), the folds' wavelength (m), sigma
   float chop[4];  // the chop's components (after the detail band's), its rms slope, 0, 0
+  // The wakes' map (water_wakes.wgsl): its centre x, z (world m), level 0's texel (m), 1 baked
+  float wakes[4];
   float up_view_proj[16];
   float levels[kWaterLevels][4];
 };
@@ -263,6 +267,11 @@ struct Water {
     float veil[4] = {0, 0, 0, 0};  // the fog a view under it looks through (water::Optics)
     double mss =
         0;  // the surface's mean square slope: the laid waves', the detail's and the tail's
+    // The water's clock when the first wake ring handed in is done (set_water_wakes: hand them in
+    // again then), and the wakes' body they were of.
+    double rings_until = 1e300;
+    int rings_body = -1;
+    wgpu::BindGroup wake_group;  // the wakes' bake over its rings (water_wakes.wgsl)
   };
   std::vector<Slot> bodies;
   // The moving water (render/water_stream.hpp): this frame's mesh and the bodies' optics.
@@ -287,6 +296,15 @@ struct Water {
   // The room round the eye (render/room_probe.hpp; set_water_probe), else a 1-texel blank cube.
   wgpu::Texture probe_blank;
   wgpu::TextureView probe_blank_view, probe_view;
+  // THE WAKES' MAP ("water.wakes"): one body's rings summed once a frame into three nested
+  // squares round the eye (kWaterWakeTexels a side each, stacked down the texture), which its
+  // pixels read instead of summing the rings; the body with rings nearest the eye. -1: none.
+  wgpu::BindGroupLayout wake_layout;
+  uint32_t p_wakes = 0;
+  wgpu::Texture wake_map;
+  wgpu::TextureView wake_view;
+  wgpu::Buffer wake_uniform;
+  int wake_body = -1;              // this frame's
   WaterQuality quality;            // the caller's, each frame
   uint32_t width = 0, height = 0;  // the targets' (create_water_targets)
   int eye_under = -1;  // this frame's: the body the eye is under (render/underwater.hpp), or -1
@@ -309,9 +327,11 @@ void set_water_body(gpu::Device& device, Water& water, int index, const water::B
 void set_water_pace(gpu::Device& device, Water& water, int index, const water::Body& body,
                     double pace);
 // The body's wake rings (water/wake.hpp: the rings of `body` in the world's `wakes`, the newest
-// kWaterRings of them), drawn as the simulation sums them; again whenever rings are set off.
+// kWaterRings of them still alive at `now`, the water's clock), drawn as the simulation sums them;
+// again whenever rings are set off, and when the first of those handed in is done
+// (`Slot::rings_until`), so the pixels never loop over rings that add nothing.
 void set_water_wakes(gpu::Device& device, Water& water, int index, const water::Wakes& wakes,
-                     int body);
+                     int body, double now = -1e300);
 // The game's planar mirror and view up for one body (WaterViews; again whenever they are made
 // anew, as at a resize; a default WaterViews takes them away).
 void set_water_views(gpu::Device& device, Water& water, const WaterViews& views);
@@ -330,7 +350,7 @@ inline constexpr int kEyeFromBoxes = -2;
 // (`Slot::under`).
 void prepare_water(gpu::Device& device, Water& water, const FrameView& view,
                    int eye_in = kEyeFromBoxes);
-// "water.copy", "water" (the still bodies, then the moving water) and "water.below".
+// "water.wakes", "water.copy", "water" (the still bodies, then the moving water) and "water.below".
 void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                   const FrameGroup& frame);

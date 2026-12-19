@@ -23,6 +23,7 @@
 #include "render/water_stream.hpp"
 #include "render/water_stream.wgsl.hpp"
 #include "render/water_underside.wgsl.hpp"
+#include "render/water_wakes.wgsl.hpp"
 #include "water/spectrum.hpp"
 
 namespace ge::render {
@@ -169,7 +170,7 @@ void bind_body(gpu::Device& device, const Water& water, Water::Slot& slot, int i
   slot.group = make_group(
       device, "water", water.layout,
       {slot.uniform, slot.waves, water.scene_colour_view, water.scene_depth_view, slot.rings,
-       slot.shore_view, mirror, mirror_depth, up, water.probe_view, up_depth});
+       slot.shore_view, mirror, mirror_depth, up, water.probe_view, up_depth, water.wake_view});
 }
 
 }  // namespace
@@ -290,11 +291,29 @@ std::vector<water::Component> chop_waves(double rms_slope, int count, uint32_t s
 
 void create_water(gpu::Device& device, gpu::PipelineSet& pipelines, Water& water,
                   const wgpu::BindGroupLayout& /*frame: water reads only kFrameWater of it*/) {
-  water.layout = make_layout(
-      device, "water",
-      {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture_raw, Slot::storage_read,
-       Slot::texture, Slot::texture, Slot::depth, Slot::texture, Slot::cube, Slot::depth},
-      wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
+  water.layout = make_layout(device, "water",
+                             {Slot::uniform, Slot::storage_read, Slot::texture, Slot::texture_raw,
+                              Slot::storage_read, Slot::texture, Slot::texture, Slot::depth,
+                              Slot::texture, Slot::cube, Slot::depth, Slot::texture},
+                             wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment);
+  {
+    // THE WAKES' MAP and its bake (water_wakes.wgsl): one texture for the body baked each frame.
+    const auto usage = wgpu::TextureUsage::StorageBinding | wgpu::TextureUsage::TextureBinding;
+    water.wake_map = make_texture(device, "water.wakes", kWaterWakeTexels, 3 * kWaterWakeTexels, 1,
+                                  wgpu::TextureFormat::RGBA16Float, usage);
+    water.wake_view = water.wake_map.CreateView();
+    water.wake_uniform =
+        make_buffer(device, "water.wakes", 12 * sizeof(float), wgpu::BufferUsage::Uniform);
+    water.wake_layout =
+        make_layout(device, "water.wakes", {Slot::uniform, Slot::storage_shade, Slot::store_2d},
+                    wgpu::ShaderStage::Compute);
+    wgpu::ComputePipelineDescriptor cd{};
+    cd.label = "water.wakes";
+    cd.layout = make_pipeline_layout(device, "water.wakes", {water.wake_layout});
+    cd.compute.module = gpu::create_shader(device, wgsl::water_wakes, "water.wakes");
+    cd.compute.entryPoint = "cs_main";
+    water.p_wakes = pipelines.add_compute(device, cd);
+  }
   {
     const auto usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
     water.blank_colour = make_texture(device, "water.blank", 1, 1, 1, kHdrFormat, usage);
@@ -630,6 +649,8 @@ int add_water_body(gpu::Device& device, Water& water, const water::Body& body,
       make_buffer(device, "water.waves", size_t{kWaveSlots} * 32, wgpu::BufferUsage::Storage);
   slot.rings =
       make_buffer(device, "water.rings", size_t{kWaterRings} * 64, wgpu::BufferUsage::Storage);
+  slot.wake_group = make_group(device, "water.wakes", water.wake_layout,
+                               {water.wake_uniform, slot.rings, water.wake_view});
   stage_body(slot, body);
   upload_waves(device, slot, body);
   {
@@ -673,13 +694,21 @@ void set_water_pace(gpu::Device& device, Water& water, int index, const water::B
 }
 
 void set_water_wakes(gpu::Device& device, Water& water, int index, const water::Wakes& wakes,
-                     int body) {
+                     int body, double now) {
   Water::Slot& slot = water.bodies[static_cast<size_t>(index)];
   std::vector<float> data;
   data.reserve(size_t{kWaterRings} * 16);
   int n = 0;
+  double until = 1e300;
   for (auto r = wakes.rings.rbegin(); r != wakes.rings.rend() && n < kWaterRings; ++r) {
     if (r->body != body) continue;
+    // A ring done by `now` (its far field faded out at its own life, its crater and jet over)
+    // adds nothing anywhere: left out, so no pixel loops over it.
+    const double crater = water::crater_time(*r);
+    const double life = r->life > 0 ? r->life : wakes.life;
+    const double done = r->t0 + std::max(life, crater);
+    if (done <= now) continue;
+    until = std::min(until, done);
     data.insert(
         data.end(),
         {static_cast<float>(r->x), static_cast<float>(r->z), static_cast<float>(r->t0),
@@ -687,13 +716,15 @@ void set_water_wakes(gpu::Device& device, Water& water, int index, const water::
          static_cast<float>(r->shortest), static_cast<float>(r->crater),
          static_cast<float>(r->depth), static_cast<float>(r->lean_x), static_cast<float>(r->lean_z),
          static_cast<float>(r->reach), static_cast<float>(r->life), static_cast<float>(r->edge),
-         static_cast<float>(wakes.steepest), 0.0f, 0.0f});
+         static_cast<float>(wakes.steepest), static_cast<float>(crater), 0.0f});
     ++n;
   }
   slot.staged.wake[0] = static_cast<float>(n);
   slot.staged.wake[1] = static_cast<float>(wakes.life);
   slot.staged.wake[2] = static_cast<float>(wakes.shortest);
   slot.staged.wake[3] = static_cast<float>(wakes.viscosity);
+  slot.rings_until = until;
+  slot.rings_body = body;
   if (n > 0) device.queue.WriteBuffer(slot.rings, 0, data.data(), data.size() * sizeof(float));
 }
 
@@ -753,6 +784,46 @@ void prepare_water(gpu::Device& device, Water& water, const FrameView& view, int
   if (eye_in >= 0 && eye_in < static_cast<int>(water.bodies.size()) &&
       !water.bodies[static_cast<size_t>(eye_in)].hidden)
     water.eye_under = eye_in;
+  // THE WAKES' MAP: the body with rings nearest the eye (its box's plan distance; a body the eye
+  // is under first), centred on the eye snapped to the coarsest level's texel, so no texel swims.
+  water.wake_body = -1;
+  double wake_near = 1e300;
+  for (const Water::Slot& slot : water.bodies) {
+    const WaterGpuBody& b = slot.staged;
+    if (slot.hidden || b.wake[0] <= 0) continue;
+    const int index = static_cast<int>(&slot - water.bodies.data());
+    const double dx = std::max({b.box[0] - view.eye[0], 0.0, view.eye[0] - b.box[2]});
+    const double dz = std::max({b.box[1] - view.eye[2], 0.0, view.eye[2] - b.box[3]});
+    const double d = index == eye_in ? -1 : dx * dx + dz * dz;
+    if (d < wake_near) {
+      wake_near = d;
+      water.wake_body = index;
+    }
+  }
+  for (Water::Slot& slot : water.bodies) {
+    const int at = static_cast<int>(&slot - water.bodies.data());
+    float* w = slot.staged.wakes;
+    w[0] = w[1] = w[2] = w[3] = 0;
+    if (at != water.wake_body) continue;
+    const double coarse = 16 * kWaterWakeTexel;
+    w[0] = static_cast<float>(std::round(view.eye[0] / coarse) * coarse);
+    w[1] = static_cast<float>(std::round(view.eye[2] / coarse) * coarse);
+    w[2] = static_cast<float>(kWaterWakeTexel);
+    w[3] = 1;
+    const float bake[12] = {slot.staged.wake[0],
+                            slot.staged.wake[1],
+                            slot.staged.wake[2],
+                            slot.staged.wake[3],
+                            w[0],
+                            w[1],
+                            w[2],
+                            w[3],
+                            static_cast<float>(view.time_s),
+                            0,
+                            0,
+                            0};
+    device.queue.WriteBuffer(water.wake_uniform, 0, bake, sizeof bake);
+  }
   for (Water::Slot& slot : water.bodies) {
     WaterGpuBody& b = slot.staged;
     const int index = static_cast<int>(&slot - water.bodies.data());
@@ -818,6 +889,18 @@ void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRe
   const bool drawn = std::any_of(water.bodies.begin(), water.bodies.end(),
                                  [](const Water::Slot& s) { return s.shown || s.from_under; }) ||
                      water.streams.count > 0;
+  // The wakes' map first, for every pass after it that reads the body's surface.
+  {
+    wgpu::ComputePassEncoder wp = rec.compute(encoder, "water.wakes");
+    if (water.wake_body >= 0) {
+      wp.SetPipeline(pipelines.compute(water.p_wakes));
+      wp.SetBindGroup(0, water.bodies[static_cast<size_t>(water.wake_body)].wake_group);
+      const uint32_t groups = (kWaterWakeTexels + 7) / 8;
+      wp.DispatchWorkgroups(groups, groups, 3);
+      rec.current().dispatches += 1;
+    }
+    wp.End();
+  }
   if (!drawn && water.eye_under < 0) {
     rec.compute(encoder, "water.copy").End();
     rec.compute(encoder, "water").End();

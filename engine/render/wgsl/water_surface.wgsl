@@ -18,8 +18,10 @@
 // simulation keeps), each faded out as its wavelength falls under four pixels; the slope
 // variance a pixel cannot resolve (the faded components' and the spectrum's tail past the
 // detail band) becomes the sun's glitter's roughness, so far water glints as a broad path and
-// never shimmers. The WAKES' rings (water/wake.hpp) are summed the same way, kept by the vertex
-// and the pixel as a wave is.
+// never shimmers. The WAKES' rings (water/wake.hpp, render/wgsl/water_rings.wgsl) are summed
+// once a frame into the wakes' map, three nested squares round the eye (render/water_wakes.wgsl);
+// the vertex and the pixel read the level whose texel their footprint resolves (`wake_read`),
+// so a swimmer's hundred rings cost a few taps a pixel. A body without the map sums them here.
 //
 // THE RAIN'S RINGS (`rain_rings`): every drop of 2 mm and more that lands sets off a ring that
 // runs out at about the slowest a ripple runs (0.25 m/s) and dies in about a second, its
@@ -49,17 +51,6 @@ override kUnderside: bool = false;
 const kUnderReach = 6.0;  // m: how far past the top's box the underside is laid
 
 
-// A wake's ring (water/wake.hpp): x, z, the moment it was set off, its volume; its source's
-// size, its own shortest wave, a body's crater (m across, 0: none) and its depth; its lean (the
-// water pushed forward: x, z) and the crater drawn out along it (m), its own life (s; 0: the
-// body's); its edge (0 soft, 1 sharp: water/wake.hpp's spectra) and the steepest its waves stand
-// (0: no bound).
-struct Ring {
-  at: vec4f,
-  more: vec4f,
-  lean: vec4f,
-  shape: vec4f,
-}
 
 
 @group(1) @binding(0) var<uniform> body: WaterBody;
@@ -76,9 +67,13 @@ struct Ring {
 @group(1) @binding(9) var room_probe: texture_cube<f32>;
 // The view up's depth (reversed: near / height over the level; 0 where it shows the sky).
 @group(1) @binding(10) var up_depth: texture_depth_2d;
+// The wakes baked this frame (render/water_wakes.wgsl, set_water_wakes): three levels stacked
+// down the texture, rgba the height, its slope (x, z) and the slope variance too fine for a level.
+@group(1) @binding(11) var wake_map: texture_2d<f32>;
 
 #include "render/wgsl/water_light.wgsl"
 #include "render/wgsl/water_body.wgsl"
+#include "render/wgsl/water_rings.wgsl"
 
 // The refractive index of water for red, green and blue light (656, 546 and 450 nm).
 const kWaterEta = vec3f(1.331, 1.334, 1.339);
@@ -136,102 +131,6 @@ fn height_at(xz: vec2f, t: f32, shortest: f32) -> f32 {
     h += keep * (a * sin(phi) - 0.5 * k * a * a * cos(2.0 * phi));
   }
   return h;
-}
-
-const kGravity = 9.80665;
-
-// Where `e` (m from a ring's point) lies against its lean: along it from the drawn-out crater's
-// centre and across it (water/wake.cpp's `frame_of`).
-fn lean_frame(r: Ring, e: vec2f) -> vec2f {
-  let share = length(r.lean.xy);
-  if (share <= 0.0) {
-    return vec2f(length(e), 0.0);
-  }
-  let u = r.lean.xy / share;
-  return vec2f(dot(e, u) - 0.5 * r.lean.z, e.y * u.x - e.x * u.y);
-}
-
-// A ring's crater and the jet after it at `e` (water/wake.cpp's `near_field`): the height.
-fn crater_at(r: Ring, e: vec2f, tau: f32) -> f32 {
-  let crater = r.more.z;
-  let open = 2.0 * sqrt(crater / kGravity);
-  let height = 0.6 * r.more.w;
-  let jet = 2.0 * sqrt(2.0 * height / kGravity);
-  let f = lean_frame(r, e);
-  if (tau < open) {
-    let q = vec2f(f.x / (crater + 0.5 * r.lean.z), f.y / crater);
-    let rho2 = dot(q, q);
-    let share = length(r.lean.xy);
-    let ahead = 1.0 + share * q.x / sqrt(rho2 + 0.0625);
-    return -r.more.w * sin(PI * tau / open) * (1.0 - rho2) * exp(-rho2) * ahead;
-  }
-  if (tau < open + jet) {
-    let wide = crater / 3.0;
-    return height * sin(PI * (tau - open) / jet) * exp(-dot(f, f) / (wide * wide));
-  }
-  return 0.0;
-}
-
-// THE WAKES: every ring's far field (water/wake.cpp's `wake_at`: its source's spectrum, its
-// front faded in), its waves shorter than
-// `shortest` m faded out (and their slopes' variance handed back in `lost`); the height and its
-// slope.
-fn wake_at(xz: vec2f, t: f32, shortest: f32) -> vec4f {
-  var out = vec4f(0.0);  // height, d/dx, d/dz, the slope variance dropped
-  let n = u32(body.wake.x);
-  let life = body.wake.y;
-  for (var i = 0u; i < n; i++) {
-    let r = rings[i];
-    let tau = t - r.at.z;
-    if (tau <= 0.0) {
-      continue;
-    }
-    var e = xz - r.at.xy;
-    if (r.more.z > 0.0) {
-      // The crater's slope by central differences a thousandth of it apart.
-      let s = 1e-3 * r.more.z;
-      out.x += crater_at(r, e, tau);
-      out.y += (crater_at(r, e + vec2f(s, 0.0), tau) - crater_at(r, e - vec2f(s, 0.0), tau)) /
-               (2.0 * s);
-      out.z += (crater_at(r, e + vec2f(0.0, s), tau) - crater_at(r, e - vec2f(0.0, s), tau)) /
-               (2.0 * s);
-    }
-    let share = length(r.lean.xy);
-    if (share > 0.0) {
-      e -= 0.5 * r.lean.z * r.lean.xy / share;  // set off from the drawn-out crater's centre
-    }
-    let own_life = select(life, r.lean.w, r.lean.w > 0.0);
-    let rs = sqrt(dot(e, e) + r.more.x * r.more.x);
-    let phase = kGravity * tau * tau / (4.0 * rs);
-    let k = phase / rs;
-    let lambda = 6.2831853 / k;
-    let lowest = max(body.wake.z, r.more.y);
-    let ks = k * r.more.x;
-    let spectrum = select(exp(-0.25 * ks * ks), pow(1.0 + 0.5 * ks * ks, -0.75), r.shape.x > 0.0);
-    var a = r.at.w * k / (1.4142136 * PI * rs) * spectrum *
-            smoothstep(lowest, 2.0 * lowest, lambda) * smoothstep(0.25 * PI, 1.25 * PI, phase) *
-            (1.0 - smoothstep(own_life * 0.6666667, own_life, tau)) *
-            exp(-2.0 * body.wake.w * k * k * tau);
-    if (r.shape.y > 0.0) {
-      a = min(a, r.shape.y / k);
-    }
-    let keep = smoothstep(shortest, 2.0 * shortest, lambda);
-    out.w += (1.0 - keep) * 0.5 * (k * a) * (k * a);
-    if (keep <= 0.0) {
-      continue;
-    }
-    // The phase taken round in f32 from where it is still exact enough.
-    let p = phase - 6.2831853 * floor(phase / 6.2831853);
-    // Tipped forward by 1 + lean . e / rs (1 without a lean), its own slope carried by the height.
-    let d = dot(e, r.lean.xy);
-    let m = 1.0 + d / rs;
-    let dm = r.lean.xy / rs - d * e / (rs * rs * rs);
-    let h = keep * a * cos(p);
-    out.x += h * m;
-    out.y += keep * a * k * sin(p) * e.x / rs * m + h * dm.x;
-    out.z += keep * a * k * sin(p) * e.y / rs * m + h * dm.y;
-  }
-  return out;
 }
 
 const kRainLayers = 10;
@@ -318,6 +217,51 @@ fn rain_rings(xz: vec2f, t: f32, foot: f32) -> vec3f {
 }
 
 
+// THE WAKES BAKED (render/water_wakes.wgsl): level L's square, kWakeTexels a side of texels
+// body.wakes.z * 4^L m across, centred on (body.wakes.x, y), lies in rows L * kWakeTexels on down
+// the map, its waves shorter than two of its texels already gone to the variance in a. Read at
+// `xz` for waves at least `shortest` m long: the finest level whose texels keep no shorter waves,
+// eased into the next one up across each factor of four, and out to the next coarser one at its
+// square's edge; nothing past the coarsest's.
+const kWakeTexels = 256.0;
+struct WakeTap {
+  v: vec4f,  // the level's height, slope (x, z) and variance
+  w: f32,    // its weight there: 1 inside its square, falling to 0 at its edge
+}
+fn wake_level(xz: vec2f, level: f32) -> WakeTap {
+  let s = body.wakes.z * exp2(2.0 * level);
+  let uv = (xz - body.wakes.xy) / (s * kWakeTexels) + 0.5;
+  let edge = max(abs(uv.x - 0.5), abs(uv.y - 0.5)) * 2.0;
+  let w = 1.0 - smoothstep(0.85, 1.0, edge);
+  if (w <= 0.0) {
+    return WakeTap(vec4f(0.0), 0.0);
+  }
+  // Kept half a texel inside its own rows, so the filter never reads the level beside it.
+  let half = 0.5 / kWakeTexels;
+  let row = clamp(uv, vec2f(half), vec2f(1.0 - half));
+  let c = textureSampleLevel(wake_map, linear_clamp, vec2f(row.x, (row.y + level) / 3.0), 0.0);
+  return WakeTap(c, w);
+}
+fn wake_read(xz: vec2f, shortest: f32) -> vec4f {
+  let f = clamp(0.5 * log2(max(shortest, 1e-6) / (2.0 * body.wakes.z)), 0.0, 2.0);
+  let level = floor(f);
+  var out = vec4f(0.0);
+  var left = 1.0;
+  for (var l = level; l < 3.0; l += 1.0) {
+    let tap = wake_level(xz, l);
+    var take = left * tap.w;
+    if (l == level) {
+      take *= 1.0 - (f - level);
+    }
+    out += tap.v * take;
+    left -= take;
+    if (left <= 0.0) {
+      break;
+    }
+  }
+  return out;
+}
+
 // THE SURFACE'S SLOPE at a pixel's point: the waves its footprint `foot` m resolves (the detail
 // band's raised and laid by the gusts, the chop's), the wakes, the rain's rings and the stir; x, y the slope
 // (d/dx, d/dz), z the slope variance the pixel cannot resolve.
@@ -338,7 +282,13 @@ fn surface_slope(xz: vec2f, t: f32, foot: f32) -> vec3f {
     let phi = dot(w.dir.xy, xz) - w.dir.w * t + w.more.x;
     slope += keep * (a * cos(phi) + k * a * a * sin(2.0 * phi)) * w.dir.xy;
   }
-  let wake = wake_at(xz, t, 2.0 * foot);
+  // The map where this body is the one baked; a second body's rings (rare) summed here.
+  var wake = vec4f(0.0);
+  if (body.wakes.w > 0.5) {
+    wake = wake_read(xz, 2.0 * foot);
+  } else if (body.wake.x > 0.0) {
+    wake = wake_at(xz, t, 2.0 * foot);
+  }
   slope += wake.yz;
   lost += wake.w;
   let rain = rain_rings(xz, t, foot);
@@ -362,9 +312,10 @@ fn screen_at(p: vec3f) -> vec3f {
 
 // The planar mirror along the ray `r` from the surface at `rel` (`dist` m from the eye): where its
 // mirror image lands (the reflected leg's length read off the mirror's depth at the pixel's own
-// uv), its colour, and in a: 1 where the mirror shows the map, 0 where it shows a sky face, -1
+// uv), its colour, and in a: 1 where the mirror shows the map, 0 where it shows a sky face, under 0
 // where the image falls off the mirror's picture's top or bottom or on nothing drawn (the caller's
-// room, never the sky; off a side, the edge's column); `leg` the reflected leg's length, m.
+// room, never the sky; off a side, the edge's column): -1 with the edge row's map in rgb, -2 with
+// nothing; `leg` the reflected leg's length, m.
 fn mirror_along(rel: vec3f, r: vec3f, uv: vec2f, dist: f32, leg: ptr<function, f32>) -> vec4f {
   let size = vec2f(textureDimensions(mirror_depth));
   let at = vec2i(clamp(uv * size, vec2f(0.0), size - 1.0));
@@ -381,15 +332,23 @@ fn mirror_along(rel: vec3f, r: vec3f, uv: vec2f, dist: f32, leg: ptr<function, f
   // most like the edge): a wave near the screen's left or right edge bends many images just off
   // it, and the room's flat grey there drew a bright, wavy band down each edge of the water.
   let s0 = screen_at(rel + vec3f(r.x, -r.y, r.z) * *leg);
-  if (s0.z < 0.5 || s0.y < 0.0 || s0.y > 1.0) {
-    return vec4f(0.0, 0.0, 0.0, -1.0);
+  if (s0.z < 0.5) {
+    return vec4f(0.0, 0.0, 0.0, -2.0);
   }
-  let s = vec2f(clamp(s0.x, 0.0, 1.0), s0.y);
+  // Off the top or the bottom the edge's row is read the same way, handed back in rgb with an a of
+  // -1 (-2: nothing drawn there either) for a caller with nothing better: a view tilted down at
+  // the water sends the far pixels' rays out over the top, and a flat grey there drew bright
+  // patches wherever a wave tipped one out among its neighbours that stayed in.
+  let s = clamp(s0.xy, vec2f(0.0), vec2f(1.0));
   let there = vec2i(clamp(s * size, vec2f(0.0), size - 1.0));
   if (textureLoad(mirror_depth, there, 0) <= 0.0) {
-    return vec4f(0.0, 0.0, 0.0, -1.0);
+    return vec4f(0.0, 0.0, 0.0, -2.0);
   }
-  return textureSampleLevel(mirror, linear_clamp, s, 0.0);
+  let c = textureSampleLevel(mirror, linear_clamp, s, 0.0);
+  if (s0.y < 0.0 || s0.y > 1.0) {
+    return vec4f(c.rgb, select(-2.0, -1.0, c.a > 0.0));
+  }
+  return c;
 }
 
 @vertex
@@ -416,7 +375,13 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) level: u32)
   xz = clamp(xz, body.box.xy - reach, body.box.zw + reach);
   var y = select(body.info.x, body.sun.z, kUnderside) + height_at(xz, frame.time.x, 4.0 * s);
   if (!kUnderside) {
-    y += wake_at(xz, frame.time.x, 4.0 * s).x;
+    // The wakes' map's height where this body is baked (a level whose texels keep no wave
+    // shorter than the vertex's), else the rings summed.
+    if (body.wakes.w > 0.5) {
+      y += wake_read(xz, 4.0 * s).x;
+    } else if (body.wake.x > 0.0) {
+      y += wake_at(xz, frame.time.x, 4.0 * s).x;
+    }
   }
   if (level > 0u) {
     let f = body.levels[level - 1u];
