@@ -34,6 +34,8 @@ record), never included.
 | `gen3/brush_collide.hpp`, `brush_collide_impl.hpp` | The space's map half over a brush tracer: brush models moved and turned, boxes by the space's own clip, the version 38 ladder bit; the game's trace also names `surface_flags` |
 | `gen3/sight.hpp/.cpp` | A server's sight: areas joined while doors between them are open (each opening counted), an entity's areas and clusters, what an eye sees, the areas' mask a client is sent |
 | `gen3/aas.hpp/.cpp`, `aas_sample`, `aas_route`, `aas_detours` | The bot map (`.aas`): the file read, checked and written, a point's area; a body's line, the areas a line crosses, entities linked into areas; routes by clusters and portals and the `tfl` bits a way needs; detour spots. Plain code: the game keeps its names as aliases |
+| `gen3/aas_move.hpp/.cpp` | The bot's move foreseen frame by frame over the bot map and a world seam (`AasWorld`), with the body's movement numbers (`AasPhysics`) the game fills; the small tests (on the ground, ladder, swimming, a jump's run-up and run speed) |
+| `gen3/contents.hpp` | This generation's brush contents bits (solid, liquids, clips, pads, bodies); a game names them as its own |
 | `gen3/client_message.hpp/.cpp` | A client's message: the head, reliable commands, the moves' key; moves through the game's keyed command codec (`write_client_moves`, `read_client_moves`, `move_key`) |
 | `gen3/delta.hpp/.cpp` | The delta codec: a record as the fields that changed, by a table the game hands in; lists of 16, keyed values, times (`Field`, `write_fields`, `read_fields`, `same_bits`) |
 | `gen3/oob.hpp/.cpp` | Connectionless packets: the handshake, words of a line, the packet's info strings (`read_oob`, `OobPacket`, `packet_info_value`) |

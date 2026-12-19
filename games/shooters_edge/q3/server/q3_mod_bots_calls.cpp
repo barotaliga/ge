@@ -266,7 +266,7 @@ int32_t area_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       return travel_time(b, a[1], a[2] != 0 ? &origin : nullptr, a[3], a[4]);
     }
     case 317:
-      return q3_aas_swimming(b.world, vec_arg(vm, a[1])) ? 1 : 0;
+      return ge::gen3::aas_swimming(b.world, vec_arg(vm, a[1])) ? 1 : 0;
     default:  // 318
       return foresee(b, vm, a);
   }

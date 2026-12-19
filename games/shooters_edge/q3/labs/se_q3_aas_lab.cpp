@@ -417,7 +417,7 @@ void run(gl::Lab& lab) {
   const sv::Q3AasPhysics physics = sv::q3_aas_physics_from(sv::q3_bot_settings());
   int grounded = 0;
   for (const sh::Vec3f p : spawns)
-    grounded += sv::q3_aas_on_ground(aas, nullptr, physics, p, sv::kQ3AasPresenceStand, -1);
+    grounded += ge::gen3::aas_on_ground(aas, nullptr, physics, p, sv::kQ3AasPresenceStand, -1);
   lab.metric("foresight.spawns-on-ground", grounded, "spawns");
   int walks = 0, reached = 0;
   for (size_t i = 1; i < aas.ways.size(); ++i) {
@@ -434,7 +434,7 @@ void run(gl::Lab& lab) {
     ask.stop = sv::q3se::kEnterArea;
     ask.stop_area = w.area;
     sv::Q3AasMove move;
-    if (sv::q3_aas_predict(aas, nullptr, sv::Q3AasWorld{}, physics, ask, move) &&
+    if (ge::gen3::aas_predict(aas, nullptr, sv::Q3AasWorld{}, physics, ask, move) &&
         move.stopped_by == sv::q3se::kEnterArea)
       ++reached;
   }

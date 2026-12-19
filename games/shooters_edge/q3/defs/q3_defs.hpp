@@ -23,6 +23,8 @@
 
 #include <cstdint>
 
+#include "gen3/contents.hpp"
+
 namespace ge::classic {
 
 // How a player state moves.
@@ -102,11 +104,17 @@ enum Q3GameType : int32_t {  // NOLINT(performance-enum-size): 32 bits in the ga
 };
 
 // A brush's contents, as far as the game reads them.
-inline constexpr int32_t kQ3Solid = 0x1, kQ3Lava = 0x8, kQ3Slime = 0x10, kQ3Water = 0x20,
-                         kQ3Fog = 0x40, kQ3PlayerClip = 0x10000, kQ3MonsterClip = 0x20000,
-                         kQ3Teleporter = 0x40000, kQ3JumpPad = 0x80000, kQ3BotClip = 0x400000,
-                         kQ3Body = 0x2000000, kQ3Corpse = 0x4000000, kQ3Trigger = 0x40000000;
-inline constexpr uint32_t kQ3NoDrop = 0x80000000u;  // an item dropped here is removed
+inline constexpr int32_t kQ3Solid = ge::gen3::kContentsSolid, kQ3Lava = ge::gen3::kContentsLava,
+                         kQ3Slime = ge::gen3::kContentsSlime, kQ3Water = ge::gen3::kContentsWater,
+                         kQ3Fog = ge::gen3::kContentsFog,
+                         kQ3PlayerClip = ge::gen3::kContentsPlayerClip,
+                         kQ3MonsterClip = ge::gen3::kContentsMonsterClip,
+                         kQ3Teleporter = ge::gen3::kContentsTeleporter,
+                         kQ3JumpPad = ge::gen3::kContentsJumpPad,
+                         kQ3BotClip = ge::gen3::kContentsBotClip, kQ3Body = ge::gen3::kContentsBody,
+                         kQ3Corpse = ge::gen3::kContentsCorpse,
+                         kQ3Trigger = ge::gen3::kContentsTrigger;
+inline constexpr uint32_t kQ3NoDrop = ge::gen3::kContentsNoDrop;  // an item dropped here is removed
 
 // The masks a trace takes: a living player's, a dead one's, any liquid, a shot's.
 inline constexpr int32_t kQ3MaskSolid = kQ3Solid;
