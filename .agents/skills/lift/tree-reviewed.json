@@ -142,7 +142,7 @@
     {
       "file": "tests/rtcw_delta_test.cpp",
       "name": "TEST",
-      "level": "warn",
+      "level": "fail",
       "why": "struct: a delta round trip (write from one state to another, read it back, compare), the shape every wire test takes; GPL-2.0-or-later code of the Quake III Arena module (older: in the tree before the RtCW module existed) that the GPL-3.0-or-later RtCW module took, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
     }
   ]
