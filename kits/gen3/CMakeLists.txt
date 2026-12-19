@@ -7,6 +7,7 @@
 # detours and the move foreseen; the bot library's settings, characters, chat, fuzzy weights and
 # records, its world, hands, goals, weapons and moving, and the bot map built from any map
 # file over a body record; the brush contents bits; the answers every hosted module shares; the
-# screen a hosted client game and menus draw on, their films and the .roq reader.
+# screen a hosted client game and menus draw on, their films and the .roq reader; the client
+# recording, the multi-view broadcast and its TV wire.
 # The parts still in Quake III Arena's module move here row by row (docs/goals/M114.md § Survey).
-ge_add_genre(gen3 ENGINE core net vfs console ui PLUGINS brush shooter progs)
+ge_add_genre(gen3 ENGINE core net vfs console ui replay server PLUGINS brush shooter progs)
