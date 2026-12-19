@@ -35,6 +35,13 @@ double dist(const Vec3& a, const Vec3& b) {
 
 gr::Animation anim_of(const gr::SampleModel& m) { return {m.frame, m.verts, m.triangles}; }
 
+// The rig of the frames alone: the tree of parts, the human skeleton not tried.
+gr::Rig tree_of(const gr::SampleModel& m) {
+  gr::Derive d;
+  d.anatomy = false;
+  return gr::derive_rig(anim_of(m), d);
+}
+
 // The share of vertices whose part is the one most of their limb went to, and whether every limb's
 // most went to a part of its own.
 double agreement(const gr::SampleModel& m, const gr::Rig& rig, bool* one_to_one) {
@@ -104,7 +111,7 @@ TEST(the_best_motion_finds_a_turn_and_shift_back) {
 
 TEST(a_hinge_splits_into_its_two_tubes_with_the_joint_at_the_hinge) {
   const gr::SampleModel m = gr::sample_hinge();
-  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  const gr::Rig rig = tree_of(m);
   CHECK_MSG(rig.derived, rig.why);
   CHECK(rig.parts == 2);
   bool one = false;
@@ -124,7 +131,7 @@ TEST(a_hinge_splits_into_its_two_tubes_with_the_joint_at_the_hinge) {
 
 TEST(a_limb_of_three_splits_into_a_chain) {
   const gr::SampleModel m = gr::sample_limb();
-  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  const gr::Rig rig = tree_of(m);
   CHECK_MSG(rig.derived, rig.why);
   CHECK(rig.parts == 3);
   bool one = false;
@@ -140,7 +147,7 @@ TEST(a_limb_of_three_splits_into_a_chain) {
 
 TEST(a_walking_figure_splits_into_its_limbs_rooted_at_the_torso) {
   const gr::SampleModel m = gr::sample_figure();
-  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  const gr::Rig rig = tree_of(m);
   CHECK_MSG(rig.derived, rig.why);
   CHECK(rig.parts == m.limbs);
   bool one = false;
@@ -161,7 +168,7 @@ TEST(a_walking_figure_splits_into_its_limbs_rooted_at_the_torso) {
 
 TEST(a_breathing_blob_does_not_split) {
   const gr::SampleModel m = gr::sample_blob();
-  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  const gr::Rig rig = tree_of(m);
   CHECK(!rig.derived);
   CHECK(std::strlen(rig.why) > 0);
 }
@@ -181,7 +188,7 @@ TEST(models_without_frames_or_triangles_are_refused_with_a_reason) {
 
 TEST(the_rig_fitted_to_a_pose_puts_its_joints_where_the_pose_has_them) {
   const gr::SampleModel m = gr::sample_figure();
-  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  const gr::Rig rig = tree_of(m);
   CHECK(rig.derived);
   // In a later frame, each limb's joint is where the truth's pivot went (its limb's motion).
   const int32_t f = 17;
@@ -226,7 +233,7 @@ double lean_toward(const gr::Body& b, const gr::LimitDef& l) {
 
 TEST(a_derived_hinge_folds_only_the_way_its_animation_folds) {
   const gr::SampleModel m = gr::sample_hinge();
-  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  const gr::Rig rig = tree_of(m);
   CHECK(rig.shape.limits == 1);
   if (rig.shape.limits != 1) return;
   const gr::LimitDef& l = rig.shape.limit[0];
@@ -262,7 +269,7 @@ TEST(a_derived_hinge_folds_only_the_way_its_animation_folds) {
 
 TEST(a_derived_hinge_that_died_folded_the_other_way_is_left_free) {
   const gr::SampleModel m = gr::sample_hinge();
-  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  const gr::Rig rig = tree_of(m);
   CHECK(rig.shape.limits == 1);
   if (rig.shape.limits != 1) return;
   const gr::LimitDef& l = rig.shape.limit[0];
@@ -319,7 +326,7 @@ double worst_stretch(const gr::SampleModel& m, std::span<const Vec3> bound,
 
 TEST(a_body_of_the_derived_rig_falls_sleeps_and_keeps_its_skin_whole) {
   const gr::SampleModel m = gr::sample_figure();
-  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  const gr::Rig rig = tree_of(m);
   CHECK(rig.derived);
   gr::Settings set;
   set.gravity = {0, -800, 0};
@@ -359,7 +366,7 @@ TEST(the_derived_figure_lies_on_its_skin_not_in_it) {
   // The skin bulges past the balls at its bones' ends (a chest wider than the girth, a hand on the
   // hip): without skin balls it lay up to 3.7 units (of 56) through the floor at rest.
   const gr::SampleModel m = gr::sample_figure();
-  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  const gr::Rig rig = tree_of(m);
   CHECK(rig.derived);
   for (const int32_t f : {9, 20, 33}) {
     double sink[2] = {0, 0}, rest[2] = {0, 0};
@@ -403,7 +410,7 @@ TEST(a_tie_keeps_skin_between_parts_two_joints_apart_inside_the_animations_reach
   // does not. Thrown hard, the two bends between (shoulder, elbow), each inside its range, pulled
   // that skin to 24.7 units against the frames' 20.1 at most.
   const gr::SampleModel m = gr::sample_figure();
-  const gr::Rig rig = gr::derive_rig(anim_of(m));
+  const gr::Rig rig = tree_of(m);
   CHECK(rig.derived);
   CHECK_MSG(rig.ties.size() == 1, "one tie: the hand on the hip");
   if (rig.ties.size() != 1) return;
@@ -437,9 +444,47 @@ TEST(a_tie_keeps_skin_between_parts_two_joints_apart_inside_the_animations_reach
   CHECK_MSG(longest[1] < 1.03 * tie.hi, "tied, it stays inside it");
 }
 
+TEST(the_human_skeleton_fits_the_figure_with_its_spine_near_the_back) {
+  const gr::SampleModel m = gr::sample_figure();
+  gr::Animation a = anim_of(m);
+  a.forward = {0, 0, 1};
+  const gr::Rig rig = gr::derive_rig(a);
+  CHECK_MSG(rig.derived && rig.anatomical, rig.why);
+  if (!rig.anatomical) return;
+  CHECK(rig.parts == 11);
+  CHECK_MSG(rig.parent[rig.part_of[0]] == -1, "the pelvis is the root");
+  auto at = [&](const char* name) {
+    for (int32_t j = 0; j < rig.shape.joints; ++j)
+      if (std::strcmp(rig.shape.joint[j].name, name) == 0) return rig.joint_rest[j];
+    return Vec3{1e9, 1e9, 1e9};
+  };
+  // Up the body in order: feet, knees, hips, pelvis, chest, neck, head.
+  CHECK(at("foot_r").y < at("knee_r").y && at("knee_r").y < at("hip_r").y);
+  CHECK(at("hip_l").y < at("chest").y && at("pelvis").y < at("waist").y);
+  CHECK(at("chest").y < at("neck").y && at("neck").y < at("head").y);
+  // The sides apart: the right hip, knee and shoulder on one side of the middle, the left's on the
+  // other (the figure faces +z, so its right is -x).
+  CHECK(at("hip_r").x < at("pelvis").x && at("hip_l").x > at("pelvis").x);
+  CHECK(at("shoulder_r").x < at("chest").x && at("shoulder_l").x > at("chest").x);
+  // The spine behind the trunk's middle: the waist nearer the back than the front.
+  double back = 1e300, front = -1e300;
+  const Vec3 w = at("waist");
+  for (int32_t v = 0; v < m.verts; ++v)
+    if (std::fabs(m.frame[v].y - w.y) < 2 && std::fabs(m.frame[v].x - w.x) < 6)
+      back = std::fmin(back, m.frame[v].z), front = std::fmax(front, m.frame[v].z);
+  CHECK_MSG((w.z - back) / (front - back) < 0.45, "the spine sits toward the back");
+  // Told nothing of its facing, the figure keeps the tree of parts.
+  const gr::Rig untold = gr::derive_rig(anim_of(m));
+  CHECK(untold.derived && !untold.anatomical);
+  CHECK(untold.parts == m.limbs);
+}
+
 TEST(a_rig_is_the_same_bits_twice) {
   const gr::SampleModel m = gr::sample_figure(24);
-  const gr::Rig a = gr::derive_rig(anim_of(m)), b = gr::derive_rig(anim_of(m));
+  gr::Animation anim = anim_of(m);
+  anim.forward = {0, 0, 1};
+  const gr::Rig a = gr::derive_rig(anim), b = gr::derive_rig(anim);
+  CHECK(a.anatomical);
   CHECK(a.part == b.part);
   CHECK(a.shape.joints == b.shape.joints);
   for (int32_t j = 0; j < a.shape.joints; ++j) {
