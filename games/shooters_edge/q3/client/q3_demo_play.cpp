@@ -85,6 +85,7 @@ void read_snapshot(Demo& d, Play& p) {
   for (size_t i = 0; i < s.areas.size(); ++i) s.areas[i] = uint8_t(~snap.areas[i]);
   s.view_height = float(me.view_height);
   s.eye = {me.origin[0], me.origin[1], me.origin[2] + float(me.view_height)};
+  s.eye_unset = false;
   s.angles = {me.view_angles[0], me.view_angles[1], me.view_angles[2]};
   s.velocity = {me.velocity[0], me.velocity[1], me.velocity[2]};
   s.velocity_read = true;

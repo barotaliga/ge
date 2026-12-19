@@ -1,7 +1,7 @@
 // A file shown in the system's file manager: each desktop's commands (reveal.hpp).
 //
-// ge:summary The reveal steps for macOS, Windows and freedesktop desktops, and file URIs
-// ge:keywords reveal reveal_steps file_uri dbus-send xdg-open explorer-select open-r
+// ge:summary The reveal and open steps for macOS, Windows and freedesktop desktops, and file URIs
+// ge:keywords reveal reveal_steps file_uri dbus-send xdg-open explorer-select open-r open_steps
 // ge:skill replay platform
 // ge:test tests/capture_reveal_test.cpp
 #include "capture/reveal.hpp"
@@ -107,6 +107,30 @@ std::vector<RevealStep> reveal_steps(Desktop d, std::string_view path, bool fold
       steps.push_back({{"xdg-open", folder ? p : folder_of(path)}, "", false});
       break;
     }
+  }
+  return steps;
+}
+
+std::vector<RevealStep> open_steps(Desktop d, std::string_view path) {
+  std::vector<RevealStep> steps;
+  if (path.empty()) return steps;
+  const std::string p(path);
+  switch (d) {
+    case Desktop::mac:
+      steps.push_back({{"open", p}, "", true});
+      steps.push_back({{"open", "-t", p}, "", false});
+      break;
+    case Desktop::windows: {
+      RevealStep s;
+      s.argv = {"cmd.exe"};
+      s.line = "cmd.exe /c start \"\" \"" + windows_path(path) + "\"";
+      steps.push_back(std::move(s));
+      break;
+    }
+    case Desktop::freedesktop:
+      steps.push_back({{"xdg-open", p}, "", true});
+      steps.push_back({{"gio", "open", p}, "", false});
+      break;
   }
   return steps;
 }

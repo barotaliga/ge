@@ -37,8 +37,9 @@
 // false}` is the whole snapshot instead: `unbindall`, every bind, every archived cvar. `cfg_reset`
 // deletes config.cfg, so the defaults rule until the next save. Values are quoted; a `$` is written
 // `$$` so it reads back as written. A setting the code archives is written as its name and value
-// (`r_bloom "0.2"`), so a name no game has any more (renamed or taken away) is an unknown line when
-// the file is read and is gone from the next save; what only a `seta` made (a player's own
+// (`r_bloom "0.2"`), so a name no game has any more (renamed or taken away) is left out quietly
+// when the file is read (one line in the scrollback names them, no error) and is gone from the next
+// save, a game's own value of it (`seta q1:r_bloom`) too; what only a `seta` made (a player's own
 // variable) or archived is written with `seta`, which makes it again.
 //
 // SAVING ONE PART (`save_text(SaveScope)`): the binds or not, and only the settings of the layers
@@ -81,8 +82,7 @@ inline constexpr std::string_view kServerFile = "server.cfg";
 inline constexpr std::string_view kStartHook = "f_start";  // last in `start`, once
 inline constexpr std::string_view kExitHook = "f_exit";    // on quit, before the program's save
 // The first line cfg_save writes (SAVING above), and the one it wrote before settings were written
-// by their names: a file with the older line has its `seta` lines of names no game has left out
-// as it is read, once (the next save writes the newer line).
+// by their names (every one with `seta`, so there a `seta` of a name no game has is left out too).
 inline constexpr std::string_view kSavedHeader =
     "// written by cfg_save: what you changed from the defaults: binds, aliases, settings";
 inline constexpr std::string_view kOldSavedHeader =

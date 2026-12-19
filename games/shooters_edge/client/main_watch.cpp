@@ -370,8 +370,12 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     for (size_t i = 0; i < lines.size(); ++i) tell(lines[i], t, chat_lines[i]);
     voice.frame(remix, cl::demo_voice_standing(ds, voice.clock));  // cr_announcer, cr_awards
   }
-  // No level of the demo's yet: the last frame stays (a joined game's world is its own).
-  if (!world || (!drawn_remote && !demo_world)) return kNextFrame;
+  // No level of the demo's yet, or no frame has placed the eye in it (it would look at the level
+  // from the map's origin, outside it): the last frame stays (a joined game's world is its own).
+  // A recording that never places it is drawn after kEyeWait s, as before.
+  constexpr double kEyeWait = 3;
+  const bool eye_waits = ds.eye_unset && t - demo_level_t < kEyeWait;
+  if (!world || (!drawn_remote && !demo_world) || eye_waits) return kNextFrame;
   // Bob, roll and kick rebuilt on the recorded eye; a game joined by its prediction.
   cl::apply_view_cvars(camera_cvars, stride_cvars, shown);
   shown.body = camera_cvars.body;  // v_body, on the figure's build of the game played

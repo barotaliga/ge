@@ -121,9 +121,10 @@ constexpr ModSetting kModSettings[] = {
      false, false, "sv_spectalk"},
     {"sv_longfraglog", "0", "Whether the frag log writes long lines, with teams and the date.",
      "0: short lines (the default); 1: long lines", con::CvarKind::number, false},
-    {"sv_aim", "0.93",
+    {"sv_aim", "1",
      "How near a single-player program's autoaim must be to a target, as the least cosine.",
-     "1: no autoaim; 0..1: that cosine, lower aims from further off (0.93 the default)",
+     "1: no autoaim (the default); 0..1: that cosine, lower aims from further off (0.93 as "
+     "Quake first shipped)",
      con::CvarKind::number, false, false, "skill"},
     {"sv_progs", "", "The path of the progs to run.",
      "\"\": the built-in test mod (the default); TEXT: that file", con::CvarKind::text, false,
