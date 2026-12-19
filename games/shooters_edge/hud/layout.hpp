@@ -35,8 +35,7 @@
 // ammo|pairs|row` groups the guns (`look`: each look's own); `hud_guns_all 0` shows only the guns
 // owned, `hud_ammo_all 0` only the ammunition in hand. The armour's icon shows its type; while the
 // classic bars show, the weapon in hand is raised over them (`status_lift`). The frag feed and the
-// team overlay (`hud_element fragfeed show 1`, `hud_element team show 1`, both off until asked): §
-// below.
+// team overlay (both off until `hud_element <id> show 1` asks for them): § below.
 //
 // Every look shows the crosshair, the notify feed (top left), scr_chathud's `chat` (lower left)
 // and the centre message, and with cl_weapongroups 1 the WEAPON GROUP (`hud_wgroup_*`): a column on
