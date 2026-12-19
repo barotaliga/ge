@@ -419,7 +419,7 @@ Ragdoll start_body(const RagdollWorld& world, const BodyStart& s, double t,
 size_t ragdoll_own_points(const Ragdoll& b, std::array<int32_t, rg::kMaxPoints>& own) {
   size_t n = 0;
   for (int32_t i = 0; i < b.body.points; i++)
-    if (b.own_points == 0 || (b.own_points >> i & 1u) != 0) own[n++] = i;
+    if (b.own_points.none() || b.own_points[size_t(i)]) own[n++] = i;
   return n;
 }
 

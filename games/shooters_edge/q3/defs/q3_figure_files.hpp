@@ -44,6 +44,7 @@
 #include <string_view>
 #include <vector>
 
+#include "gen3/lod_model.hpp"
 #include "morph/model.hpp"
 #include "morph/skin_file.hpp"
 #include "shooters_edge/classic/content/files.hpp"
@@ -51,11 +52,8 @@
 
 namespace ge::classic::content {
 
-// A model at each level of detail: `levels[0]` is the full model, each next one coarser. Tags
-// and frame counts are read off the full model whatever level is drawn.
-struct Q3Model {
-  std::vector<morph::Model> levels;
-};
+// A model at each level of detail (gen3/lod_model.hpp): `levels[0]` is the full model.
+using Q3Model = ge::gen3::LodModel;
 
 // The model `name` ("models/weapons2/railgun/railgun.md3") with its coarser levels. False with
 // `error` empty when the files do not hold it, else with why it did not read.

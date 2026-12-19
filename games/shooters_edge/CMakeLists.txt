@@ -583,7 +583,7 @@ if(GE_GPU AND TARGET ge_brush_app)
                                                         shooters_edge_livemap
                                                         ge_brush_app shooters_edge_enhance ge_render
                                                         ge_ui ge_morph ge_play ge_detail
-                                                        ge_ragdoll)
+                                                        ge_ragdoll ge_gen3_app)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_APPS shooters_edge_client_gpu)
 endif()
 # The maps' stills under the hub's match cards (hub/still.cpp): each map drawn from its intermission
