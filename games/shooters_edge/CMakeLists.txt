@@ -49,7 +49,7 @@ endif()
 if(DEFINED SE_GAMES)
   set(se_module_ids ${SE_GAMES})
 else()
-  set(se_module_ids q1 q2 q3)
+  set(se_module_ids q1 q2 q3 rtcw)
 endif()
 add_subdirectory(classic)
 

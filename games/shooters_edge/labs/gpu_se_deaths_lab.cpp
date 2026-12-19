@@ -329,7 +329,7 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
     cl::draw_world(*s.device, *drawn, view, fx, nullptr, 1.0 / 30, {}, out.view);
     const ge::gpu::Image img = ge::gpu::read_now(*s.device, out);
     shot.film.push_back(gl::Picture{int(img.width), int(img.height), img.rgba});
-    shot.limp = shooters_edge::labs::limp_skin(cl::world_models(*drawn).ragdolls);
+    shot.limp = shooters_edge::labs::limp_skin(cl::world_models(*drawn).ragdolls, shot.limp);
   }
   if (drawn) {
     shot.rigs = shooters_edge::labs::rig_notes(cl::world_models(*drawn));

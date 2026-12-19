@@ -248,3 +248,33 @@ textures/sfx/fog_none
   CHECK(near(v[0].glow[0], v[0].albedo[0] / rows.brush_albedo * rows.brush_glow));
   CHECK(v[0].sky == 0);
 }
+
+TEST(a_bridge_brought_out_over_a_haze_holds_it_under_itself) {
+  // A slab 0.4 m thick laid 0.8 m over a haze's floor, over the first 2 m of its 4 m.
+  br::Map map;
+  map.models.resize(2);
+  br::Model& slab = map.models[1];
+  slab.mins[0] = 0, slab.mins[1] = -1000, slab.mins[2] = 32;
+  slab.maxs[0] = 80, slab.maxs[1] = 1000, slab.maxs[2] = 48;
+  gr::FogVolume v;
+  v.centre[0] = 2, v.centre[1] = 0.8, v.centre[2] = 0;
+  v.half[0] = 2, v.half[1] = 0.8, v.half[2] = 2;
+  v.cover_nx = v.cover_nz = 8;
+  v.cover.assign(64, gr::kFogCoverWhole);
+  const std::vector<gr::FogVolume> made{v};
+  ba::HazeLids lids;
+  ba::Mover out;
+  out.model = 1;
+  out.offset[0] = 0;
+  ba::lid_hazes(map, std::span<const ba::Mover>(&out, 1), made, lids);
+  CHECK(lids.drawn.size() == 1);
+  // Under the slab: no higher than its underside less the haze's reach past its cover.
+  const uint8_t under = lids.drawn[0].cover[0];
+  CHECK_MSG(under >= gr::fog_cover_cell(0.25) && under <= gr::fog_cover_cell(0.35),
+            "the cell under the slab stands " + std::to_string(int(under)) + " steps");
+  CHECK(lids.drawn[0].cover[7] == gr::kFogCoverWhole);  // 3.5 m along: open
+  // Taken back into the wall: the haze stands whole again.
+  out.offset[0] = -10;
+  ba::lid_hazes(map, std::span<const ba::Mover>(&out, 1), made, lids);
+  CHECK(lids.drawn[0].cover[0] == gr::kFogCoverWhole);
+}

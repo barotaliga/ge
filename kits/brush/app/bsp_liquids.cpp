@@ -8,9 +8,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "brush/light_probe.hpp"
 #include "brush/survey.hpp"
+#include "render/fog.hpp"
 #include "water/liquids.hpp"
 
 namespace ge::brush::app {
@@ -61,6 +63,46 @@ render::LiquidCover air_cover(const Map& map, const LiquidPatch& p) {
       for (double up = 0.1; open && up <= kCoverLidM + 1e-9; up += 0.1)
         open = cell_of(map, x, p.level + up, z) != Cell::solid;
       c.open[size_t(j) * size_t(c.nx) + size_t(i)] = open ? 1 : 0;
+    }
+  }
+  return c;
+}
+
+HazeCover haze_cover(const Map& map, const LiquidPatch& p, double top_m, double bleed_m) {
+  HazeCover c;
+  const double dx = p.box[2] - p.box[0], dz = p.box[3] - p.box[1];
+  if (!(dx > 0) || !(dz > 0)) return c;
+  const double cell = std::max(kCoverLeastM, std::max(dx, dz) / render::kFogCoverSide);
+  c.nx = std::clamp(int(std::ceil(dx / cell)), 1, render::kFogCoverSide);
+  c.nz = std::clamp(int(std::ceil(dz / cell)), 1, render::kFogCoverSide);
+  // Each cell's room over the liquid (m): -1 no liquid at the top, kOpen nothing within reach.
+  constexpr double kOpen = 1e30, kStepM = 0.05;
+  const double reach = top_m + bleed_m;
+  std::vector<double> room(size_t(c.nx) * size_t(c.nz), -1);
+  for (int j = 0; j < c.nz; ++j) {
+    for (int i = 0; i < c.nx; ++i) {
+      const double x = p.box[0] + (i + 0.5) / c.nx * dx;
+      const double z = p.box[1] + (j + 0.5) / c.nz * dz;
+      if (!liquid(cell_of(map, x, p.level - 0.1, z))) continue;
+      double up = kStepM;
+      while (up <= reach + 1e-9 && cell_of(map, x, p.level + up, z) != Cell::solid) up += kStepM;
+      room[size_t(j) * size_t(c.nx) + size_t(i)] = up <= reach + 1e-9 ? up - kStepM : kOpen;
+    }
+  }
+  const int r = int(std::ceil(bleed_m / std::min(dx / c.nx, dz / c.nz)));
+  c.cells.assign(room.size(), 0);
+  for (int j = 0; j < c.nz; ++j) {
+    for (int i = 0; i < c.nx; ++i) {
+      if (room[size_t(j) * size_t(c.nx) + size_t(i)] < 0) continue;
+      double least = kOpen;
+      for (int b = std::max(0, j - r); b <= std::min(c.nz - 1, j + r); ++b) {
+        for (int a = std::max(0, i - r); a <= std::min(c.nx - 1, i + r); ++a) {
+          const double near = room[size_t(b) * size_t(c.nx) + size_t(a)];
+          if (near >= 0) least = std::min(least, near);
+        }
+      }
+      c.cells[size_t(j) * size_t(c.nx) + size_t(i)] =
+          least >= kOpen ? render::kFogCoverWhole : render::fog_cover_cell(least - bleed_m);
     }
   }
   return c;

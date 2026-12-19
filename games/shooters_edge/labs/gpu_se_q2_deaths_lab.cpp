@@ -311,7 +311,7 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
     if (row.size() != size_t(kLooks)) continue;
     for (int v = 0; v < kLooks; ++v)
       if (s.looks[v].ce.ragdolls)
-        limp = shooters_edge::labs::limp_skin(cl::world_models(*drawn[v]).ragdolls);
+        limp = shooters_edge::labs::limp_skin(cl::world_models(*drawn[v]).ragdolls, limp);
     next_draw += 1.0 / 25;
     std::vector<std::string> names(kLookNames, kLookNames + kLooks);
     gif.push_back(es::sheet_of(row, names, kLooks));

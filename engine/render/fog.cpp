@@ -50,6 +50,13 @@ uint32_t groups(uint32_t n, uint32_t size) { return (n + size - 1) / size; }
 
 }  // namespace
 
+uint8_t fog_cover_cell(double top_m) {
+  if (!(top_m > 0)) return 0;
+  const double steps = std::floor(top_m / kFogCoverStepM);
+  if (steps >= kFogCoverWhole - 1) return kFogCoverWhole;
+  return static_cast<uint8_t>(steps + 1);
+}
+
 double fog_slice_far(const FogSettings& settings, uint32_t slice) {
   const double s = static_cast<double>(slice) / std::max(settings.slices, 1u);
   return settings.range * s * s;
@@ -74,6 +81,7 @@ void create_fog(gpu::Device& device, gpu::PipelineSet& pipelines, Fog& fog,
   fog.volume_view = fog.volume.CreateView();
   fog.params = make_buffer(device, "fog.params", sizeof(Params), BU::Uniform);
   fog.volumes = make_buffer(device, "fog.volumes", sizeof(Volume) * kMaxFogVolumes, BU::Storage);
+  std::fill(std::begin(fog.cover_sent), std::end(fog.cover_sent), uint64_t{0});
   fog.covers = make_buffer(device, "fog.covers",
                            sizeof(uint32_t) * size_t{kFogCoverWords} * kMaxFogVolumes, BU::Storage);
 
@@ -245,13 +253,19 @@ void prepare_fog(gpu::Device& device, Fog& fog, const FrameView& view,
     g.light[2] = covered ? static_cast<float>(v.cover_nx) : 0.0f;
     g.light[3] = covered ? static_cast<float>(v.cover_nz) : 0.0f;
     if (covered) {
-      // Its cells a bit each, at its own place in the covers' buffer.
-      std::array<uint32_t, kFogCoverWords> bits{};
-      for (size_t i = 0; i < v.cover.size(); ++i)
-        if (v.cover[i] != 0) bits[i / 32] |= 1u << (i % 32);
-      const size_t words = (v.cover.size() + 31) / 32;
-      device.queue.WriteBuffer(fog.covers, sizeof(uint32_t) * size_t{kFogCoverWords} * k,
-                               bits.data(), sizeof(uint32_t) * ((words + 3) / 4 * 4));
+      // Its cells a byte each, at its own place in the covers' buffer; written again only when
+      // they change (a map's covers stand still, frame after frame).
+      uint64_t hash = 1469598103934665603ull ^ (uint64_t(v.cover_nx) << 32 | uint32_t(v.cover_nz));
+      for (const uint8_t c : v.cover) hash = (hash ^ c) * 1099511628211ull;
+      if (fog.cover_sent[k] != hash) {
+        fog.cover_sent[k] = hash;
+        std::array<uint32_t, kFogCoverWords> cells{};
+        for (size_t i = 0; i < v.cover.size(); ++i)
+          cells[i / 4] |= uint32_t(v.cover[i]) << (8 * (i % 4));
+        const size_t words = (v.cover.size() + 3) / 4;
+        device.queue.WriteBuffer(fog.covers, sizeof(uint32_t) * size_t{kFogCoverWords} * k,
+                                 cells.data(), sizeof(uint32_t) * ((words + 3) / 4 * 4));
+      }
     }
   }
   device.queue.WriteBuffer(fog.volumes, 0, staged, sizeof(Volume) * fog.count);
