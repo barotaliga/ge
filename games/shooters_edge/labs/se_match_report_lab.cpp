@@ -25,6 +25,7 @@
 
 #include "account/matches.hpp"
 #include "account/service.hpp"
+#include "bot/q1/server_beside.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "net/report.hpp"
@@ -60,18 +61,23 @@ Played play(const Match& m, uint32_t seed, double minutes, int frames) {
   Played out;
   gs::ServerConfig c;
   c.hostname = "Report Night";
-  c.map = "arena";
   c.maxclients = 8;
-  c.bots = m.bots;
   c.seed = seed;
   char limit[32];
   std::snprintf(limit, sizeof limit, "%g", minutes);
   c.rules["timelimit"] = limit;
   if (m.teams) c.rules["teamplay"] = "1";
-  gs::Server s;
-  if (!gs::server_open(s, se::qw_game(), c, nullptr, nullptr, out.error)) return out;
-  for (int f = 0; f < frames; f++) gs::server_frame(s);
+  std::vector<se::BesideSide> sides;
+  if (m.teams)
+    sides = {{"red", 4, m.bots / 2}, {"blue", 13, m.bots - m.bots / 2}};
+  else
+    sides = {{"", 4, m.bots}};
+  se::ServerBeside r;
+  if (!se::server_beside_open(r, c, "ge_se_match_report", sides, out.error)) return out;
+  const gs::Server& s = r.s;
+  for (int f = 0; f < frames; f++) se::server_beside_frame(r);
   out.reports = s.reports;
+  se::server_beside_close(r);
   if (out.reports.empty()) return out;
   if (!gn::report_write(out.reports.back(), out.bytes, out.error)) return out;
   gn::MatchReport back;
@@ -370,7 +376,7 @@ gl::Picture totals_picture(const ga::Matches& m, uint64_t account, int w, int h,
       {"all", {}},
       {"ffa only", {.modes = {"ffa"}}},
       {"without ffa", {.without = {"ffa"}}},
-      {"arena", {.map = "arena"}},
+      {"halls", {.map = "halls"}},
       {"ping under 40", {.ping_under = 40}},
   };
   for (const Row& r : rows) {
@@ -404,12 +410,14 @@ void run(gl::Lab& lab) {
   const int frames = static_cast<int>((minutes * 60 + 12) / 0.013);
   const Match matches[] = {
       {"ffa", "A FREE-FOR-ALL'S REPORT",
-       "Four bots play arena to its time limit on a dedicated server; when the map changes the "
+       "Four sebot clients play the halls to its time limit on a dedicated server; when the map "
+       "changes the "
        "game hands the core the match's report: each bot's frags, deaths, suicides and the "
        "seconds it played, best first.",
        "four bots, ended by the limit, deaths at least the frags", false, 4},
       {"teams", "A TEAM MATCH'S REPORT",
-       "Four bots in two teams (teamplay 1): the report carries each team's score, the sum of "
+       "Four sebot clients in two teams (teamplay 1): the report carries each team's score, the "
+       "sum of "
        "its players' frags, and a frag a bot lost while alive is counted as a team kill.",
        "two teams, the scores the sums of their players', ended by the limit", true, 4},
   };

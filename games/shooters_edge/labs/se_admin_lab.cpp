@@ -1,13 +1,13 @@
 // LAB `se-admin`: WHO IS ON, AND THE EASY JUMP FOR ONE PLAYER (q1/net/qw_admin.hpp). Shooter's
 // Edge's dedicated server on the engine's core, on the simulated network, with `rcon_password`
-// set and `--bots` bots seated; three classic clients join (bert asking for the easy jump with
-// `cl_speedjump 1`), on the arena or a real map (`--root=<install> --map=dm4`). The first client
-// is the administrator: from his window he sends a wrong password, then `rcon <password> status`,
-// `rcon <password> speedjump <bert's id> on` and `status` again. It answers whether every player
-// is listed with his user id, whether the grant reaches bert and every other client as the
-// disclosed `*speedjump` key, whether everyone is told, and whether a wrong password is refused.
-// The administrator's console is pictured as the window draws it (engine/console's view through
-// the 2D layer), down over the game, holding the session.
+// set and `--bots` sebot clients playing (bot/q1/server_beside.hpp); three classic clients join
+// (bert asking for the easy jump with `cl_speedjump 1`), on the halls or a real map
+// (`--root=<install> --map=dm4`). The first client is the administrator: from his window he sends a
+// wrong password, then `rcon <password> status`, `rcon <password> speedjump <bert's id> on` and
+// `status` again. It answers whether every player is listed with his user id, whether the grant
+// reaches bert and every other client as the disclosed `*speedjump` key, whether everyone is told,
+// and whether a wrong password is refused. The administrator's console is pictured as the window
+// draws it (engine/console's view through the 2D layer), down over the game, holding the session.
 //
 // ge:summary Lab: users and status by user id, the easy jump granted to one player over rcon
 // ge:keywords lab se-admin users status speedjump grant rcon rcon_password easy-jump
@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/server_beside.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
 #include "lab/lab.hpp"
@@ -71,20 +72,21 @@ Session run_session(gl::Lab& lab) {
   gn::LinkConditions link;
   gn::conditions_preset("lan", link);
   const auto seed = static_cast<uint32_t>(lab.arg_num("seed"));
-  gn::SimNetwork net = gn::make_sim_network(seed, link);
-  gn::Transport port;
-  gn::open_sim_transport(port, net, gn::sim_address(0, kPort));
+  se::ServerBeside sb;
+  sb.net = gn::make_sim_network(seed, link);
+  sb.first_node = kClients + 1;  // the three clients are nodes 1..3
+  gn::SimNetwork& net = sb.net;
   gs::ServerConfig c;
   c.hostname = "Friday Night";
   c.map = lab.arg("map");
   c.root = lab.arg("root").empty() ? "." : lab.arg("root");
   c.maxclients = 8;
-  c.bots = static_cast<int32_t>(lab.arg_num("bots"));
   c.bots_rest = 0;  // the match plays from the first frame, before anyone joins
   c.seed = seed;
   c.rcon_password = lab.arg("password");
-  gs::Server s;
-  if (!gs::server_open(s, se::qw_game(), c, &port, nullptr, r.error)) return r;
+  const int bots = static_cast<int>(lab.arg_num("bots"));
+  if (!se::server_beside_open(sb, c, "ge_se_admin", {{"", 4, bots}}, r.error)) return r;
+  gs::Server& s = sb.s;
   std::unique_ptr<gn::Transport> ct[kClients];
   std::unique_ptr<se::QwClientEnd> ends[kClients];
   for (size_t i = 0; i < kClients; i++) {
@@ -101,9 +103,8 @@ Session run_session(gl::Lab& lab) {
   }
   auto step = [&](int frames) {
     for (int f = 0; f < frames; f++) {
-      gn::sim_advance(net, s.now_us);
       for (auto& e : ends) se::client_tick(*e, s.now_us);
-      gs::server_frame(s);
+      se::server_beside_frame(sb);
     }
   };
   const int second = static_cast<int>(1.0 / s.frame_s);
@@ -130,6 +131,7 @@ Session run_session(gl::Lab& lab) {
     const int bert = ends[1]->playernum;
     if (bert >= 0) r.key_seen[i] = se::info_get(ends[i]->userinfos[bert], "*speedjump");
   }
+  se::server_beside_close(sb);
   return r;
 }
 
@@ -191,18 +193,19 @@ void run(gl::Lab& lab) {
   const int h = static_cast<int>(lab.arg_num("height"));
   gl::Picture shot = backdrop(lab, w, h);
   draw_console(shot, v);
-  lab.shot({"console",
-            "THE ADMINISTRATOR'S CONSOLE",
-            "anna runs the server's remote console from her window: a wrong password refused, "
-            "`status` listing every player and bot by user id with their ping, address and "
-            "aids, `speedjump " +
-                std::to_string(r.bert_id) +
-                " on` granting bert alone the easy jump (pm_speedjump stays 0 for everyone else), "
-                "and `status` again showing it granted. Everyone is told.",
-            "bert's aids read easy jump (not allowed, cl_speedjump 1) before the grant and easy "
-            "jump (granted 0.8, cl_speedjump 1) after; the bots' address column reads bot",
-            {{"map", lab.arg("map")}, {"bots", lab.arg("bots")}}},
-           shot);
+  lab.shot(
+      {"console",
+       "THE ADMINISTRATOR'S CONSOLE",
+       "anna runs the server's remote console from her window: a wrong password refused, "
+       "`status` listing every player and bot by user id with their ping, address and "
+       "aids, `speedjump " +
+           std::to_string(r.bert_id) +
+           " on` granting bert alone the easy jump (pm_speedjump stays 0 for everyone else), "
+           "and `status` again showing it granted. Everyone is told.",
+       "bert's aids read easy jump (not allowed, cl_speedjump 1) before the grant and easy "
+       "jump (granted 0.8, cl_speedjump 1) after; the sebots are listed as the players they are",
+       {{"map", lab.arg("map")}, {"bots", lab.arg("bots")}}},
+      shot);
 }
 
 const gl::LabSpec kSpec{
@@ -214,9 +217,10 @@ const gl::LabSpec kSpec{
     "Does the server list every player by user id, and grant the easy jump to one chosen "
     "player over the remote console, disclosed to everyone, refusing a wrong password?",
     {
-        {"map", "arena", "the map (arena is built in; a real one needs --root)"},
+        {"map", "arena",
+         "the map (arena: the halls, written to a scratch folder; a real one needs --root)"},
         {"root", "", "the folder holding the game folder (id1) with its packs"},
-        {"bots", "2", "bots seated beside the three clients"},
+        {"bots", "2", "sebot clients beside the three clients"},
         {"password", "secret", "the server's rcon_password"},
         {"seed", "1", "the network's and the game's stream"},
         {"backdrop", "", "a PNG of the game behind the console (a se-client shot); empty: none"},

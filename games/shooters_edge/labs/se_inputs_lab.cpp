@@ -1,11 +1,11 @@
 // LAB `se-inputs`: EVERY PLAYER'S INPUT IN A SHOOTER'S EDGE SERVER'S RECORDING (the commands track,
 // engine/replay/commands.hpp; the hand-over, games/shooters_edge/server/commands_ran.hpp and
 // q3/net/q3_serve.hpp). Each game's dedicated server plays a match over the simulated network with
-// the core's recorder on: Quake's bots on the arena, two scripted Quake II clients in a walled
-// hall, scripted Quake III Arena clients in the fixture's hall. The recording's commands track is
-// read back as `secli replay inputs` reads it and held to what was played: every player has
-// commands at the rate its client sent them, Quake II's and Quake III's commands are the ones the
-// clients sent, and the recording still plays back frame for frame past the track.
+// the core's recorder on: Quake's sebot clients on the halls, two scripted Quake II clients in a
+// walled hall, scripted Quake III Arena clients in the fixture's hall. The recording's commands
+// track is read back as `secli replay inputs` reads it and held to what was played: every player
+// has commands at the rate its client sent them, Quake II's and Quake III's commands are the ones
+// the clients sent, and the recording still plays back frame for frame past the track.
 //
 // The pictures: each player's input over the match, a strip per player (the view's yaw, every
 // button held, the moves forward, right and up), as a keys overlay or a trainer reads it.
@@ -31,6 +31,9 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q1/match.hpp"
+#include "bot/q1/squad_q1.hpp"
+#include "bot/squad/beside.hpp"
 #include "brush/read.hpp"
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
@@ -345,10 +348,11 @@ bool serve(gl::Lab& lab, const std::string& game, Match& out, std::string& error
   c.hostname = "The lab's";
   c.maxclients = 8;
   c.seed = seed;
-  c.bots_rest = 0;  // the match plays from the first frame, before anyone joins
-  if (game == "q1") {
-    c.map = "arena";
-    c.bots = static_cast<int>(lab.arg_num("bots"));
+  c.bots_rest = 0;     // the match plays from the first frame, before anyone joins
+  if (game == "q1") {  // the halls, which the sebot clients read too
+    c.root = (fs::temp_directory_path() / "ge_lab_se_inputs_q1").string();
+    c.map = "halls";
+    if (!cn::team_halls_folder(c.root, error)) return false;
   } else {
     const fs::path root = fs::temp_directory_path() / ("ge_lab_se_inputs_" + game);
     std::error_code ec;
@@ -366,8 +370,20 @@ bool serve(gl::Lab& lab, const std::string& game, Match& out, std::string& error
     g.console(s.state, "timelimit 0");
   }
 
-  // The clients: Quake II's two scripted ones, Quake III's scripted ones; Quake's bots are the
-  // server's own.
+  // The clients: Quake II's two scripted ones, Quake III's scripted ones; Quake's are sebot
+  // clients of a free for all.
+  cn::Beside bots;
+  const int wanted = game == "q1" ? static_cast<int>(lab.arg_num("bots")) : 0;
+  if (game == "q1") {
+    cn::BesideConfig bc;
+    bc.game = &cn::squad_q1();
+    bc.net = &net;
+    bc.server = gn::sim_address(0, server_port);
+    bc.sides = {{"", 4, wanted}};
+    bc.seed = seed;
+    bc.basedir = c.root;
+    if (!cn::beside_start(bots, bc, error)) return false;
+  }
   const int players = game == "q1" ? 0 : game == "q2" ? 2 : 4;
   std::vector<std::unique_ptr<gn::Transport>> ports;
   std::vector<std::unique_ptr<cn::Q2ClientEnd>> q2s;
@@ -417,9 +433,11 @@ bool serve(gl::Lab& lab, const std::string& game, Match& out, std::string& error
       cn::q3_join_flush(j, s.now_us);
     }
     gs::server_frame(s);
+    cn::beside_tick(bots, s.now_us);
   };
   const int64_t per_s = std::llround(1.0 / s.frame_s);
   for (int64_t f = 0; f < 2 * per_s; f++) step();  // the players join and play
+  for (int64_t f = 0; f < 12 * per_s && cn::beside_on_map(bots) < wanted; f++) step();
   gs::Recording rec;
   rec.keyframe_seconds = 2;
   if (!gs::record_begin(rec, s, error)) return false;
@@ -430,6 +448,7 @@ bool serve(gl::Lab& lab, const std::string& game, Match& out, std::string& error
     out.frame_ms.push_back(s.now_us / 1000);
   }
   gs::record_finish(rec, s);
+  cn::beside_stop(bots);
   gs::server_close(s);
   out.bytes = std::move(rec.bytes);
   out.frames = static_cast<int>(frames);
@@ -782,7 +801,7 @@ void run_game(gl::Lab& lab, const std::string& game, gl::LabTable& table, gl::La
        std::to_string(played) + " of " + std::to_string(m.frames),
        std::to_string(100 * in_hand / std::max<int>(1, int(commands.size()))) + "%",
        by_weapon.empty() ? "none" : by_weapon});
-  const char* who = game == "q1"   ? "Quake's bots on the arena"
+  const char* who = game == "q1"   ? "Quake's sebot clients on the halls"
                     : game == "q2" ? "Quake II's runner and dodger in a hall"
                                    : "Quake III Arena's scripted players in a hall";
   lab.shot({"keys-" + game,
@@ -949,7 +968,7 @@ const gl::LabSpec kSpec{
     "the rate the clients sent them, as they sent them, and does it still play back?",
     {
         {"games", "q1,q2,q3,qwd",
-         "the games served: q1 (bots on the arena), q2 (two clients in a hall), q3 (four "
+         "the games served: q1 (sebot clients on the halls), q2 (two clients in a hall), q3 (four "
          "clients in a hall); qwd: a QuakeWorld client recording packed"},
         {"bots", "4", "Quake's bots"},
         {"seconds", "8", "the recording's length"},

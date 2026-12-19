@@ -11,13 +11,13 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/server_beside.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "server/playback.hpp"
 #include "server/record.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
-#include "shooters_edge_sebot_rig.hpp"
 
 namespace gn = ge::net;
 namespace sv = ge::server;
@@ -39,15 +39,16 @@ sv::ServerConfig arena() {
 }  // namespace
 
 TEST(a_classic_match_plays_back_as_every_player_saw_it) {
-  ge::test::SebotServer r;
+  shooters_edge::net::ServerBeside r;
   sv::Server& s = r.s;
   std::string error;
-  CHECK_MSG(ge::test::sebot_server_open(r, arena(), "ge_se_qw_record_server", {{"", 4, 4}}, error),
+  CHECK_MSG(shooters_edge::net::server_beside_open(r, arena(), "ge_se_qw_record_server",
+                                                   {{"", 4, 4}}, error),
             error);
-  CHECK_MSG(ge::test::sebot_server_wait(r, error), error);
+  CHECK_MSG(shooters_edge::net::server_beside_wait(r, error), error);
   const sv::ServerGame& g = se::qw_game();
   // A second of the match before the recording begins.
-  for (int f = 0; f < 77; f++) ge::test::sebot_server_frame(r);
+  for (int f = 0; f < 77; f++) shooters_edge::net::server_beside_frame(r);
   sv::Recording rec;
   rec.keyframe_seconds = 2;
   CHECK_MSG(sv::record_begin(rec, s, error), error);
@@ -64,12 +65,12 @@ TEST(a_classic_match_plays_back_as_every_player_saw_it) {
   views();
   const int frames = 77 * 7;
   for (int f = 0; f < frames; f++) {
-    ge::test::sebot_server_frame(r);
+    shooters_edge::net::server_beside_frame(r);
     sv::record_frame(rec, s);
     views();
   }
   sv::record_finish(rec, s);
-  ge::test::sebot_server_close(r);
+  shooters_edge::net::server_beside_close(r);
   CHECK_MSG(seen > frames * 3, std::to_string(seen) + " views of a player in play");
 
   sv::Playback pb;

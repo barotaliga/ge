@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q1/server_beside.hpp"
 #include "check.hpp"
 #include "mod/loader.hpp"
 #include "server/server.hpp"
@@ -31,7 +32,6 @@
 #include "shooters_edge/q2/server/q2_server.hpp"
 #include "shooters_edge/server/rules_runner.hpp"
 #include "shooters_edge/sim/mod_host.hpp"
-#include "shooters_edge_sebot_rig.hpp"
 
 namespace sv = shooters_edge::server;
 namespace pg = ge::progs;
@@ -241,24 +241,24 @@ TEST(q2_rules_refuse_what_they_keep_themselves) {
 TEST(the_playable_server_takes_a_package_from_sv_mod) {
   if (!sample().table) return;
   // A sebot client plays on each, so the mod's post-think runs.
-  auto open = [](const std::string& mod, ge::test::SebotServer& r, const char* name,
+  auto open = [](const std::string& mod, shooters_edge::net::ServerBeside& r, const char* name,
                  std::string& error) {
     gs::ServerConfig c;
     c.maxclients = 4;
     c.mod = mod;
-    return ge::test::sebot_server_open(r, c, name, {{"", 4, 1}}, error);
+    return shooters_edge::net::server_beside_open(r, c, name, {{"", 4, 1}}, error);
   };
   const std::string pkg = std::string(GE_MOD_DIR) + "/rocket-bounce";
-  ge::test::SebotServer plain, modded, again;
+  shooters_edge::net::ServerBeside plain, modded, again;
   std::string error;
   CHECK_MSG(open("", plain, "ge_se_rules_mod_plain", error), error);
   CHECK_MSG(open(pkg, modded, "ge_se_rules_mod_modded", error), error);
   CHECK_MSG(open(pkg, again, "ge_se_rules_mod_again", error), error);
   bool same = true, differs = false;
   for (int f = 0; f < 600; f++) {
-    ge::test::sebot_server_frame(plain);
-    ge::test::sebot_server_frame(modded);
-    ge::test::sebot_server_frame(again);
+    shooters_edge::net::server_beside_frame(plain);
+    shooters_edge::net::server_beside_frame(modded);
+    shooters_edge::net::server_beside_frame(again);
     same = same && gs::server_digest(modded.s) == gs::server_digest(again.s);
     differs = differs || gs::server_digest(modded.s) != gs::server_digest(plain.s);
   }
@@ -270,9 +270,10 @@ TEST(the_playable_server_takes_a_package_from_sv_mod) {
     listed = listed || (k == "*mods" && v == "rocket-bounce 1.0.0");
   CHECK(listed);
   for (const auto& [k, v] : gs::server_public_status(plain.s).keys) CHECK(k != "*mods");
-  for (ge::test::SebotServer* r : {&plain, &modded, &again}) ge::test::sebot_server_close(*r);
+  for (shooters_edge::net::ServerBeside* r : {&plain, &modded, &again})
+    shooters_edge::net::server_beside_close(*r);
 
-  ge::test::SebotServer refused;
+  shooters_edge::net::ServerBeside refused;
   CHECK(!open(std::string(GE_MOD_DIR) + "/abi-two", refused, "ge_se_rules_mod_refused", error));
   CHECK_MSG(error.find("2.0") != std::string::npos, error);
 }
