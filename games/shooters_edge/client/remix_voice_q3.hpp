@@ -14,6 +14,7 @@
 #include <type_traits>
 #include <vector>
 
+#include "shooters_edge/client/remix_hurt.hpp"
 #include "shooters_edge/client/remix_medals.hpp"
 #include "shooters_edge/client/remix_voice.hpp"
 #include "shooters_edge/q3/defs/q3_awards.hpp"
@@ -55,11 +56,14 @@ struct RemixVoice {
 void remix_voice_frame(RemixVoice& v, const VoiceStanding& now, bool awards,
                        std::vector<ge::classic::Q3Word>& out);
 
-// What `VoiceSpeaker` holds: the voice, the awards and the medals on show.
+// What `VoiceSpeaker` holds: the voice, the awards and the medals on show, the blood on the view
+// and the hit beep's count (remix_hurt.hpp).
 struct VoiceParts {
   RemixVoice voice;
   RemixAwards awards;
   RemixMedals medals;
+  RemixHurt hurt;
+  RemixHits hits;
 };
 
 }  // namespace shooters_edge::client

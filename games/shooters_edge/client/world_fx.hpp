@@ -504,7 +504,10 @@ struct FxState {
   double bonus = 0;                  // the pickup's flash now (Screen::bonus)
   int64_t bonuses_seen = 0;          // of FxScene::bonuses
   std::size_t effects_seen = 0;      // of Listen::effects
-  float health = 0;                  // the last frame's
+  // The blood the local player's own shots raised so far (`own_shot_blood`): classic remix's hit
+  // beep where the server reports no hits (client/remix_hurt.hpp).
+  int64_t own_hits = 0;
+  float health = 0;  // the last frame's
   uint32_t seed = 1;
   WarpWatch warps;                       // the players' arrivals and departures (warps.hpp)
   std::unordered_map<int, Placed> seen;  // each player as drawn last frame, by entity
@@ -750,6 +753,14 @@ void shot_into_liquid(FxState& s, const ge::brush::Map& map, const sh::Vec3f& ey
 // lying as the struck one does (client/world_fx_shot.cpp).
 void blast_scorch(FxState& s, const double on[3], const double normal[3], const double centre[3],
                   const ge::render::Scorch& sc, double t);
+// Whether the camera is the local player's own eyes (not a chase view, a demo's free one or none).
+bool eye_is_own(const FxScene& l);
+// A blow at `at` (map units) on the local player's own body while the camera is his own eyes: its
+// spray and drops stay out of his view (world_fx_blood.cpp).
+bool own_body_hit(const FxScene& l, const sh::Vec3f& at);
+// A blood message at `at` (map units) off the local player's own body and on his aim from
+// `eye_map`: his shot hurt someone.
+bool own_shot_blood(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at);
 // A shot's hit at `at` (map units) that lies on the viewer's own aim from `eye_map`: his round.
 bool own_aim_at(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at);
 // A DEAD BODY STRUCK: the rules let a round pass through a corpse (it is no longer solid), so the
@@ -782,9 +793,9 @@ void draw_wounds(FxState& s, const std::vector<Placed>& placed, const ge::camera
                  double t, double dt, effects::Particles& out);
 // Two unit ways square to `n` and to each other.
 void tangents(const double n[3], double a[3], double b[3]);
-// A drop let go at `at` (world m): thrown, and its mark on the floor when it gets there
-// (world_fx_blood.cpp, as the rest below).
-void let_drop(FxState& s, const double at[3], double t, FxFrame& out);
+// A drop let go at `at` (world m): thrown (unless not `shown`: the viewer's own, before his lens),
+// and its mark on the floor when it gets there (world_fx_blood.cpp, as the rest below).
+void let_drop(FxState& s, const double at[3], double t, FxFrame& out, bool shown = true);
 // Blood falling on the floor at `at` (normal `n`): into the pool there is one near, pressed again
 // larger in its slot and spreading on from its edge, else a new pool `size` m across.
 void pool_at(FxState& s, const ge::detail::Vec3& at, const ge::detail::Vec3& n, double size,

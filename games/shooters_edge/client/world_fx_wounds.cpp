@@ -392,9 +392,11 @@ void body_blood(const FxScene& l, FxState& s, double t, double dt, FxFrame& out)
   if (s.wounds.empty() || s.models == nullptr) return;
   const double life = s.on.blood_life_s > 0 ? s.on.blood_life_s : 1e9;
   const double dry_s = std::min(kBodyDryS, 0.6 * life);
+  const bool eyes_own = eye_is_own(l);
   ge::core::Rng r = ge::core::make_rng(s.seed++ * 2654435761u + 0xb0d1u);
   for (const Placed& m : out.models) {
     if (m.entity < 1) continue;
+    const bool own_eyes = eyes_own && m.entity == l.own;
     ge::render::MorphBlood blood;
     uint32_t n = 0;
     bool skinned = false, posed = false;
@@ -434,7 +436,7 @@ void body_blood(const FxScene& l, FxState& s, double t, double dt, FxFrame& out)
       for (int k = 0; k < 3; ++k)
         at[k] = c[0][k] + w.a * (c[1][k] - c[0][k]) + w.b * (c[2][k] - c[0][k]);
       at[1] -= o.run;
-      let_drop(s, at, t, out);
+      let_drop(s, at, t, out, !own_eyes);  // his own drops not before his lens
     }
     if (n > 0) out.bloodied.push_back({m.entity, blood});
   }

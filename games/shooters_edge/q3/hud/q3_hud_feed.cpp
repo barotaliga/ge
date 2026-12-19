@@ -7,7 +7,6 @@
 #include "shooters_edge/q3/hud/q3_hud_feed.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <string>
 #include <utility>
@@ -26,38 +25,6 @@ namespace lm = ge::core::libm;
 
 constexpr double kTurn = 6.283185307179586;
 constexpr int kLowAmmoMs = 5000;  // less fire than this left in every gun together: low
-
-double radians(double degrees) { return degrees * (kTurn / 360.0); }
-
-// A pair of coordinates read off axes turned by `degrees` in their plane.
-struct Pair {
-  double u, v;
-};
-Pair spin(double u, double v, double degrees) {
-  const double c = lm::cos(radians(degrees)), s = lm::sin(radians(degrees));
-  return {u * c + v * s, v * c - u * s};
-}
-
-// Where a blow came from on the view: across, -1 left .. 1 right, and up, -1 below .. 1 above.
-// The wire sends the blow's heading as two angle bytes (both at their top: from nowhere, a fall,
-// which is the middle). A unit step back along that heading is seen from the view by taking the
-// view's yaw, pitch and roll off it in turn; the side is what is then to the left against what is
-// ahead, the height what is up against how far it lies out along the floor of the view.
-struct BlowPlace {
-  float side = 0, up = 0;
-};
-BlowPlace blow_place(int yaw_byte, int pitch_byte, const float view[3]) {
-  if (yaw_byte == 255 && pitch_byte == 255) return {};
-  const double per_byte = 360.0 / 255.0;
-  const Pair tipped = spin(-1, 0, pitch_byte * per_byte);       // ahead, up
-  const Pair swung = spin(tipped.u, 0, -yaw_byte * per_byte);   // ahead, left
-  const Pair unyawed = spin(swung.u, swung.v, view[1]);         // ahead, left
-  const Pair unpitched = spin(unyawed.u, tipped.v, -view[0]);   // ahead, up
-  const Pair unrolled = spin(unyawed.v, unpitched.v, view[2]);  // left, up
-  const double out = std::max(std::sqrt(unpitched.u * unpitched.u + unrolled.u * unrolled.u), 0.1);
-  return {static_cast<float>(std::clamp(-unrolled.u / std::max(unpitched.u, 0.1), -1.0, 1.0)),
-          static_cast<float>(std::clamp(unrolled.v / out, -1.0, 1.0))};
-}
 
 }  // namespace
 
@@ -177,7 +144,9 @@ bool q3_hud_see(Q3HudMemory& m, const cl::Q3PlayerState& ps, int time) {
     if (ps.damage_event != m.damage_event && ps.damage_count != 0) {
       m.hurt_since = time;
       m.attacker_since = time;
-      const BlowPlace from = blow_place(ps.damage_yaw, ps.damage_pitch, ps.view_angles);
+      const cl::Q3BlowPlace from =
+          cl::q3_blow_place(ps.damage_yaw, ps.damage_pitch,
+                            {ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
       m.hurt_side = from.side;
       m.hurt_up = from.up;
       m.hurt_kick = cl::q3_blow_kick(ps.damage_count, ps.stats[cl::kQ3StatHealth]);

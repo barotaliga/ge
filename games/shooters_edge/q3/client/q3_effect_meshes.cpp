@@ -198,7 +198,9 @@ void Q3EffectMeshes::effect(Draw& d, const Q3SceneEffect& e, int32_t born_ms) {
     }
     case Q3EffectKind::blood:
       mesh.material = uint32_t(materials_.blood);
-      mesh.clock_from = d.clock_at(born_ms);
+      // Its pictures run on the game's clock, not from its birth: every spray on the screen
+      // shows the same picture at once, a ring early in each second and a full splash late.
+      mesh.clock_from = d.clock_at(0);
       // The viewer's own would cover the eye it is struck from.
       d.picture(e.at, kBloodRadius, turn, mesh, e.owner >= 0 && e.owner == d.viewer);
       return;
