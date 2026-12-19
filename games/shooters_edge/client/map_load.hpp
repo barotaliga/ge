@@ -144,8 +144,10 @@ void load_world(MapLoad& load, const SearchPath& files, const LoadedMap& map,
 ModelLoad demo_models(const DemoState& s, MapLoad& load);
 // Whether the world is to be made again for the figures the match shows now: the last frame drew
 // one in another's look (`world_wants_figures`), the figures are not those it was read with,
-// no load is running, and the moment suits (`figures_moment`, demo.hpp).
-bool figures_due(const WorldDraw* world, const MapLoad& load, const DemoState& s);
+// no load is running, and the moment suits (`figures_moment`, demo.hpp; `behind`: the world is made
+// again on a thread while the last stays drawn).
+bool figures_due(const WorldDraw* world, const MapLoad& load, const DemoState& s,
+                 bool behind = false);
 
 // What a Quake II map read with no visibility says (the map still plays, everything drawn).
 inline constexpr std::string_view kNoVisibility =
