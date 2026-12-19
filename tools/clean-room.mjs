@@ -255,10 +255,15 @@ function gplDirs() {
       if (!(e.isDirectory() && existsSync(f) && /\bGPL-[23]\.0-or-later\b/.test(readFileSync(f, "utf8")))) continue;
       gplCache.push(join(d, e.name));
       // A GPL game's own libraries (a child with a CMakeLists.txt of its own: Shooter's Edge's
-      // classic layer and classic enhance) name their tests by themselves, tests/classic_*.cpp.
+      // classic layer and classic enhance) name their tests by themselves, tests/classic_*.cpp;
+      // so does a game module with a GPL LICENSE.md of its own (q1, q3, rtcw), whose tests,
+      // tests/rtcw_*.cpp, take the module's tier, GPL-3.0-or-later where the module is under it.
       if (top !== "games") continue;
       for (const c of readdirSync(join(d, e.name), { withFileTypes: true })) {
-        if (c.isDirectory() && existsSync(join(d, e.name, c.name, "CMakeLists.txt"))) gplCache.push(join(d, e.name, c.name));
+        if (!c.isDirectory()) continue;
+        const own = join(d, e.name, c.name, "LICENSE.md");
+        if (existsSync(join(d, e.name, c.name, "CMakeLists.txt")) || (existsSync(own) && /\bGPL-[23]\.0-or-later\b/.test(readFileSync(own, "utf8"))))
+          gplCache.push(join(d, e.name, c.name));
       }
     }
   }
