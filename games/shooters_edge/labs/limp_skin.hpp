@@ -1,6 +1,9 @@
 // THE LIMP BODY'S SKIN, MEASURED (v_ragdoll): what the death labs read off the window's bodies.
-// Each body's mesh as its skin is posed now against its model's first frame: the worst edge's
-// length times its length there, and how many edges are past 1.5 times (torn-looking sheets);
+// Each body's mesh as its skin is posed now against the skin as it was first seen limp (the pose
+// its bones were bound from, a frame or two on): the worst edge's length times its length there,
+// and how many edges are past 1.5 times (torn-looking sheets). Not against the model's first
+// frame: a model's own death frames already stretch some edges far (the soldier's one 3x), which
+// no blow and no body changes;
 // whether its bones are the model's own (ragdoll_rigs.hpp) or the table's generic shape; and for
 // every model that falls, what its frames gave (its parts and bones, or why none).
 //
@@ -23,25 +26,29 @@
 namespace shooters_edge::labs {
 
 struct LimpSkin {
-  double stretch = -1;  // the worst edge, times its first frame's length; -1: no body
+  double stretch = -1;  // the worst edge, times its length when first seen limp; -1: no body
   int past = 0;         // edges past 1.5 times
   int bones = 0;
   int derived = -1;  // 1: the model's own bones; 0: the table's shape
   // How far the skin's lowest point lies under the body's lowest ball (its bottom): the skin
   // poking through the floor it lies on, m.
   double sunk = 0;
+  // The skin as first seen limp, the lengths' reference: carried from one measure to the next.
+  std::vector<ge::core::Vec3> first;
 };
 
-// The last whole body of `r` measured (a torn or burst one is skipped).
-inline LimpSkin limp_skin(const client::Ragdolls& r) {
+// The last whole body of `r` measured (a torn or burst one is skipped), against the skin `last`
+// first saw (none yet, or another body's: this pose becomes the reference).
+inline LimpSkin limp_skin(const client::Ragdolls& r, const LimpSkin& last = {}) {
   LimpSkin out;
   std::vector<ge::core::Vec3> at;
   for (const client::Ragdoll& b : r.bodies) {
     if (b.mesh == nullptr || b.burst || b.gore || b.mesh->positions.empty()) continue;
-    const std::vector<float>& rest = b.mesh->positions[0];
-    if (rest.size() != b.skin.verts.size() * 3) continue;
+    if (b.mesh->positions[0].size() != b.skin.verts.size() * 3) continue;
     at.resize(b.skin.verts.size());
     ge::ragdoll::pose_skin(b.body, b.skin, at, {});
+    out.first = last.first.size() == at.size() ? last.first : at;
+    const std::vector<ge::core::Vec3>& rest = out.first;
     const std::vector<uint32_t>& tri = b.mesh->indices;
     double worst = 0;
     int past = 0;
@@ -49,8 +56,8 @@ inline LimpSkin limp_skin(const client::Ragdolls& r) {
       for (size_t e = 0; e < 3; e++) {
         const size_t u = tri[i + e], v = tri[i + (e + 1) % 3];
         if (u > v) continue;  // a shared edge once
-        const double rx = rest[u * 3] - rest[v * 3], ry = rest[u * 3 + 1] - rest[v * 3 + 1],
-                     rz = rest[u * 3 + 2] - rest[v * 3 + 2];
+        const double rx = rest[u].x - rest[v].x, ry = rest[u].y - rest[v].y,
+                     rz = rest[u].z - rest[v].z;
         const double r0 = std::sqrt(rx * rx + ry * ry + rz * rz);
         if (r0 < 1e-4) continue;
         const double dx = at[u].x - at[v].x, dy = at[u].y - at[v].y, dz = at[u].z - at[v].z;
