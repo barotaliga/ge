@@ -161,7 +161,14 @@ flesh. For a biped `derive_rig` first tries `anatomical_rig` (`engine/ragdoll/an
   those near it (a gun with the hands that hold it; skin above the hips never to a leg), and each
   joint moves toward the point its two parts turn about, at most 6% of the height off its landmark
   (the spine's 4%): pinned to the landmarks the ogre's skin stretched up to 3.1 times, left free the
-  joints wandered off the anatomy (legs crossed).
+  joints wandered off the anatomy (legs crossed). The hips and shoulders keep at least half the
+  skeleton's width.
+- **Seams only where the tree joins**: skin left joining two parts the skeleton does not join (a
+  shin straight to the pelvis, the head to the pelvis down an ogre's hunched front) tears at two
+  joints at once, so each vertex on such a seam moves to the neighbouring part that leaves it the
+  fewest; the head takes no skin more than 5% of the height below the neck (a head sunk between
+  broad shoulders took the shoulders' tops). Eight blows each: the ogre's worst stretch 2.50x mean,
+  4.36x max before, 1.87x and 2.04x after; the soldier's 1.81x and 2.04x, then 1.57x and 1.70x.
 - **Not fitted**: a model with no two feet or hands, a part left without vertices, or whose facing
   the game does not give, keeps the tree (`Rig::anatomical` false). A facing worked out from the
   mesh's mirror symmetry was 15 to 75 degrees off on game models, so it is not guessed.

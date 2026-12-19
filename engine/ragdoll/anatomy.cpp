@@ -139,6 +139,7 @@ constexpr RangeRow kRanges[] = {
 constexpr double kPivotPull = 1e-3;
 constexpr double kJointSlack = 0.06;
 constexpr double kSpineSlack = 0.04;
+constexpr double kLeastWidth = 0.5;  // the hips' and shoulders' least width, of the skeleton's
 
 // Passes of the refinement by the frames' motions.
 constexpr int32_t kRefinePasses = 4;
@@ -147,6 +148,8 @@ constexpr int32_t kLeastPart = 4;  // the fewest vertices a part's motion is wor
 // nearest one's does.
 constexpr double kRefineReach = 2.0;
 constexpr double kLegTop = 0.02;  // a leg's skin reaches this far above the hips, of the height
+constexpr double kHeadBelowNeck = 0.05;  // the head's skin starts this far below the neck joint
+constexpr int32_t kSeamPasses = 8;       // passes that move skin off seams the tree does not join
 
 // Shares of the height (`H`) the landmarks are found by.
 constexpr double kCoreHeight = 0.62;  // the trunk's middle, where the paths start
@@ -640,6 +643,13 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
       if (reach[v][p] < reach[v][best]) best = p;
     part[v] = static_cast<uint8_t>(best);
   }
+  // Skin above the hips is never a leg's, and skin well below the neck never the head's, however
+  // the frames move it (a head sunk between broad shoulders would take the shoulders' tops).
+  auto may_take = [&](int32_t p, int32_t v) {
+    if (leg_part(p)) return body.h(rest[v]) <= hip_h + kLegTop;
+    if (p == kHeadPart) return body.h(rest[v]) >= body.h(lm[kNeck]) - kHeadBelowNeck;
+    return true;
+  };
   std::vector<std::vector<Motion>> motion(kParts, std::vector<Motion>(kf));
   auto motions = [&] {
     for (int32_t p = 0; p < kParts; ++p) {
@@ -686,8 +696,7 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
       double best_e = std::numeric_limits<double>::max();
       for (int32_t p = 0; p < kParts; ++p) {
         if (reach[v][p] > kRefineReach * nearest && p != part[v]) continue;
-        // Skin above the hips is never a leg's, however the frames move it.
-        if (p != part[v] && leg_part(p) && body.h(rest[v]) > hip_h + kLegTop) continue;
+        if (p != part[v] && !may_take(p, v)) continue;
         double e = 0;
         for (int32_t k = 0; k < kf; ++k) {
           const Vec3 dd = sub(apply(motion[p][k], rest[v]), at(k, v));
@@ -704,6 +713,71 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
     }
     if (!changed) break;
   }
+  // Seams: skin joining two parts the tree does not join (a shin to the pelvis, the head to the
+  // pelvis) tears at two joints at once, so a vertex on one moves to the neighbour's part that
+  // leaves it the fewest such neighbours, the frames' best among equals.
+  {
+    std::vector<std::vector<int32_t>> next(nv);  // each vertex's neighbours along the skin
+    for (size_t t = 0; t + 2 < anim.triangles.size(); t += 3)
+      for (int e = 0; e < 3; ++e) {
+        const uint32_t i = anim.triangles[t + e], j = anim.triangles[t + (e + 1) % 3];
+        if (i >= static_cast<uint32_t>(nv) || j >= static_cast<uint32_t>(nv) || i == j) continue;
+        next[i].push_back(static_cast<int32_t>(j));
+        next[j].push_back(static_cast<int32_t>(i));
+      }
+    {
+      // The copies of one place (a seam in the skin's texture) are neighbours too.
+      std::vector<int32_t> order(nv);
+      for (int32_t v = 0; v < nv; ++v) order[v] = v;
+      std::stable_sort(order.begin(), order.end(),
+                       [&](int32_t i, int32_t j) { return g.node[i] < g.node[j]; });
+      for (int32_t i = 0; i < nv;) {
+        int32_t k = i;
+        while (k < nv && g.node[order[k]] == g.node[order[i]]) ++k;
+        for (int32_t a = i; a < k; ++a)
+          for (int32_t b = i; b < k; ++b)
+            if (a != b) next[order[a]].push_back(order[b]);
+        i = k;
+      }
+    }
+    auto joined = [](int32_t p, int32_t q) {
+      return p == q || kPartParent[p] == q || kPartParent[q] == p;
+    };
+    for (int32_t pass = 0; pass < kSeamPasses; ++pass) {
+      motions();
+      bool changed = false;
+      for (int32_t v = 0; v < nv; ++v) {
+        auto torn = [&](int32_t c) {
+          int32_t n = 0;
+          for (int32_t w : next[v]) n += joined(c, part[w]) ? 0 : 1;
+          return n;
+        };
+        const int32_t now = torn(part[v]);
+        if (now == 0) continue;
+        int32_t best = part[v], best_torn = now;
+        double best_e = std::numeric_limits<double>::max();
+        for (int32_t w : next[v]) {
+          const int32_t c = part[w];
+          if (c == part[v] || !may_take(c, v)) continue;
+          const int32_t n = torn(c);
+          if (n > best_torn) continue;
+          double e = 0;
+          for (int32_t k = 0; k < kf; ++k) {
+            const Vec3 dd = sub(apply(motion[c][k], rest[v]), at(k, v));
+            e += dot(dd, dd);
+          }
+          if (n < best_torn || e < best_e) best = c, best_torn = n, best_e = e;
+        }
+        if (best != part[v] && best_torn < now && count[part[v]] > kLeastPart) {
+          --count[part[v]];
+          ++count[best];
+          part[v] = static_cast<uint8_t>(best);
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+  }
   motions();
 
   // The joints the frames bend: the point both parts carry alike, held to the landmark where they
@@ -716,6 +790,14 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
     const Vec3 off = sub(pivot, lm[j]);
     const double moved = length(off), most = (spine ? kSpineSlack : kJointSlack) * H;
     jt[j] = moved > most ? mad(lm[j], off, most / moved) : pivot;
+    // The hips and shoulders keep at least half the skeleton's width: a limb the frames swing
+    // about the trunk's middle would pull its pivot in past the trunk's own.
+    if (j == kHipR || j == kHipL || j == kShoulderR || j == kShoulderL) {
+      const double mid = j == kHipR || j == kHipL ? hip_mid : sh_mid;
+      const double want = body.side(lm[j]) - mid, have = body.side(jt[j]) - mid;
+      if (have * want < kLeastWidth * want * want)
+        jt[j] = body.place(mid + kLeastWidth * want, body.h(jt[j]), body.ahead(jt[j]));
+    }
   }
   // The pelvis between the hips at its depth, as the landmarks put it, moved with them.
   {
