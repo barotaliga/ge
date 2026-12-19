@@ -378,8 +378,8 @@ TEST(the_classic_monsters_run_by_q2_rules) {
 }
 #endif
 
-// Quake's monsters keep Quake's mind under Quake II's rules (q1/defs/q1_monster_mind.hpp): one
 #if SE_BUILT_Q1  // Quake's monster
+// Quake's monsters keep Quake's mind under Quake II's rules (q1/defs/q1_monster_mind.hpp): one
 // that faces away 600 units off hears none of the player's shots, where one of Quake II's goes to
 // them.
 TEST(a_classic_monster_hears_no_shot_under_q2_rules) {

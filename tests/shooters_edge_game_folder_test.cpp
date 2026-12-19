@@ -512,6 +512,7 @@ TEST(map_with_no_rules_set_plays_the_single_player) {
   CHECK(cl::listen_setting(match.opt, "coop", "0") == "0");
 }
 
+#if SE_BUILT_Q2  // Quake II's install
 // Quake III Arena's install is known for what it is. Until its game rows are here it is listed and
 // never opened; once they are (`plays`), it opens like the others and this test's second half
 // says nothing.
@@ -551,6 +552,7 @@ TEST(a_game_found_before_its_rules_are_here_is_listed_and_not_opened) {
   // SELECT GAME has no row for it.
   CHECK(cl::game_rows(base, "", "", {}, "").empty());
 }
+#endif
 
 // The first start with no game's files: the note names every game this build plays, or the one.
 TEST(the_first_start_note_names_the_games_this_build_plays) {

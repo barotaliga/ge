@@ -376,6 +376,7 @@ TEST(the_server_lines_say_which_game_a_map_starts) {
   CHECK(!cl::wants_campaign(o));
 }
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 // Classic remix's `cr_items q2` (Quake II's weapons in the campaign's slots) steps Quake II's hand,
 // and the intermission still takes the weapon out of view, as it does for Quake's own.
 TEST(the_intermission_hides_q2_s_weapon_held_in_the_campaign) {
@@ -401,7 +402,9 @@ TEST(the_intermission_hides_q2_s_weapon_held_in_the_campaign) {
   CHECK(l.campaign.end == cl::LevelEnd::intermission);
   CHECK(!step().drawn);
 }
+#endif
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 // The rows the window has when the campaign changes map (`cr_items` changed during the last one)
 // are the next map's server's, over the settings it carried.
 TEST(a_campaign_s_next_map_runs_the_rows_the_window_has_then) {
@@ -424,7 +427,9 @@ TEST(a_campaign_s_next_map_runs_the_rows_the_window_has_then) {
   CHECK(l.map_changed && l.map->name == "second");
   CHECK_MSG(row().starts_with("q2_shotgun"), row());
 }
+#endif
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 // Classic remix in a base game's campaign: while it wears the other game's weapons or monsters,
 // which the packs' program cannot run (it has no spawn for Quake II's monsters: a map of them
 // stood empty), the next map runs the engine's own campaign rules; with the remix's parts the
@@ -472,6 +477,7 @@ TEST(a_remix_campaign_s_next_map_runs_the_rules_that_wear_it) {
   remix.state.on = false;
   CHECK(cl::campaign_program(l.opt) == &pack);
 }
+#endif
 
 // v_gunkick is one setting wherever a shot kicks the view: on a map played here the program's
 // punch moves the eye only while it is on (as a server's kicks and a recording's do).

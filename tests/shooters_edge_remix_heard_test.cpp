@@ -15,6 +15,7 @@
 #include "audio/wav.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooter/brush_contents.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/pmove.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -117,6 +118,7 @@ TEST(cr_sounds_q2_reads_the_jump_as_quake_ii_s_on_quake_s_rules) {
             lines);
 }
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 // `cr_sounds q2` on Quake's rules sets `g_footsteps 1`: a player running past 225 sounds Quake II's
 // footsteps, one a stride; standing still, none.
 TEST(cr_sounds_q2_gives_quake_s_rules_quake_ii_s_footsteps) {
@@ -165,3 +167,4 @@ TEST(cr_sounds_q2_gives_quake_s_rules_quake_ii_s_footsteps) {
   const int ran = steps(run, 144);  // two seconds at a run: a stride each 0.4 s
   CHECK_MSG(ran >= 3 && ran <= 6, std::to_string(ran));
 }
+#endif

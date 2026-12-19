@@ -11,6 +11,7 @@
 
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooter/brush_contents.hpp"
 #include "shooter/hull.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix.hpp"
@@ -26,7 +27,7 @@ namespace sh = ge::shooter;
 
 namespace {
 
-std::vector<uint8_t> hall() {
+[[maybe_unused]] std::vector<uint8_t> hall() {
   br::BrushWorld world;
   world.models.resize(1);
   const float lo[3] = {-512, -512, -16}, hi[3] = {512, 512, 0};
@@ -41,7 +42,7 @@ std::vector<uint8_t> hall() {
 }
 
 // Quake played with Quake II's weapons, figures and sounds, its own movement and monsters.
-cl::RemixFiles worn() {
+[[maybe_unused]] cl::RemixFiles worn() {
   cl::RemixFiles r;
   r.played = "q1";
   r.state.on = true;
@@ -53,8 +54,8 @@ cl::RemixFiles worn() {
   return r;
 }
 
-const std::string* info_value(const std::vector<std::pair<std::string, std::string>>& info,
-                              const std::string& key) {
+[[maybe_unused]] const std::string* info_value(
+    const std::vector<std::pair<std::string, std::string>>& info, const std::string& key) {
   for (const auto& [k, v] : info)
     if (k == key) return &v;
   return nullptr;
@@ -62,6 +63,7 @@ const std::string* info_value(const std::vector<std::pair<std::string, std::stri
 
 }  // namespace
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 // The lines name each part another game plays, and nothing the played game keeps; off, none.
 TEST(the_host_tells_the_parts_another_game_plays) {
   const cl::RemixFiles r = worn();
@@ -74,6 +76,7 @@ TEST(the_host_tells_the_parts_another_game_plays) {
   off.played = "q1";
   CHECK(cl::remix_info_lines(off).empty());
 }
+#endif
 
 // What a client reads back is the remix the host plays; a server that tells none is played as
 // itself.
@@ -95,6 +98,7 @@ TEST(our_client_reads_the_server_s_remix_back) {
   CHECK(cl::heard_game(s, state, "q1") == "q2");
 }
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 // The window's own match carries the lines into its rules' server info, which the network server
 // sends every client that joins.
 TEST(the_window_s_match_puts_its_remix_in_the_server_info) {
@@ -128,3 +132,4 @@ TEST(the_window_s_match_puts_its_remix_in_the_server_info) {
   CHECK(items != nullptr && *items == "q2");
   CHECK(cl::remix_told(qc->serverinfo).sounds == "q2");
 }
+#endif

@@ -120,7 +120,8 @@ TEST(the_campaign_in_cpp_plays_the_qc_coop_hall_to_its_exit) {
 // roster's health, play their frames and hurt the player who stands before them.
 namespace {
 
-bool q2_hall(void* /*ctx*/, const std::string& /*name*/, sv::MapSpec& out, std::string& /*error*/) {
+[[maybe_unused]] bool q2_hall(void* /*ctx*/, const std::string& /*name*/, sv::MapSpec& out,
+                              std::string& /*error*/) {
   out.models = sv::arena_models();
   out.entities = R"({
 "classname" "worldspawn"
@@ -156,6 +157,7 @@ bool q2_hall(void* /*ctx*/, const std::string& /*name*/, sv::MapSpec& out, std::
 
 }  // namespace
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 TEST(q2_monsters_run_in_the_classic_campaign) {
   sv::Campaign c;
   sv::CampaignOptions co;
@@ -183,13 +185,14 @@ TEST(q2_monsters_run_in_the_classic_campaign) {
   CHECK_MSG(lowest < 50, "the player's lowest health " + std::to_string(lowest));
   CHECK(posed);
 }
+#endif
 
 // Quake II's medic raises a dead guard while it hunts, and the brain's screen takes a third of a
 // blow, in the classic campaign.
 namespace {
 
-bool medic_hall(void* /*ctx*/, const std::string& /*name*/, sv::MapSpec& out,
-                std::string& /*error*/) {
+[[maybe_unused]] bool medic_hall(void* /*ctx*/, const std::string& /*name*/, sv::MapSpec& out,
+                                 std::string& /*error*/) {
   out.models = sv::arena_models();
   out.entities = R"({
 "classname" "worldspawn"
@@ -218,7 +221,7 @@ bool medic_hall(void* /*ctx*/, const std::string& /*name*/, sv::MapSpec& out,
   return true;
 }
 
-int monster_with(const sv::Campaign& c, float health, int skip = 0) {
+[[maybe_unused]] int monster_with(const sv::Campaign& c, float health, int skip = 0) {
   const auto& ents = c.server->world.entities;
   for (size_t e = 2; e < ents.size(); e++)
     if (!ents[e].free && ents[e].health == health && skip-- == 0) return static_cast<int>(e);
@@ -227,6 +230,7 @@ int monster_with(const sv::Campaign& c, float health, int skip = 0) {
 
 }  // namespace
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 TEST(q2_medic_raises_the_dead_and_the_brains_screen_saves_a_third) {
   sv::Campaign c;
   sv::CampaignOptions co;
@@ -267,3 +271,4 @@ TEST(q2_medic_raises_the_dead_and_the_brains_screen_saves_a_third) {
   CHECK(raised);
   CHECK(sv::campaign_stats(s).total_monsters == 4);  // counted again
 }
+#endif

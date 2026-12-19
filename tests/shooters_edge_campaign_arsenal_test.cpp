@@ -102,6 +102,7 @@ TEST(a_weapon_on_the_map_comes_with_its_rows_ammunition) {
   CHECK_MSG(given == 11, std::to_string(given));
 }
 
+#if SE_BUILT_Q2  // Quake II's parts remixed in
 // Classic remix's `cr_items q2` set during a campaign: the next map's server runs the rows the
 // window has then (CampaignOptions::every_map) over the settings it carried, so the scattergun's
 // slot is Quake II's shotgun whole there: held, it fires once in 1.2 s (five shots in 5.5 s), where
@@ -126,3 +127,4 @@ TEST(rows_changed_during_a_campaign_fire_on_the_next_map) {
   CHECK_MSG(next == 5, std::to_string(next));
   CHECK_MSG(g.s().q.faults == 0, g.s().q.last_fault);
 }
+#endif
