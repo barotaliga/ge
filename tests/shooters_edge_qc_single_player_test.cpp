@@ -85,7 +85,9 @@ TEST(aim_turns_onto_a_target_near_the_line_of_sight) {
   SoloFixture so;
   Fixture& fx = so.fx;
   const int shooter = so.box({-416, -256, 24}, false);
-  fx.call(1, {sh::Vec3f{0, 0, 0}});  // makevectors: v_forward is +x
+  CHECK(fx.s->cvars.find("sv_aim")->value == "1");  // off by default
+  sv::server_command(*fx.s, "sv_aim 0.93");         // the classic cone
+  fx.call(1, {sh::Vec3f{0, 0, 0}});                 // makevectors: v_forward is +x
   // Nothing to aim at: straight ahead.
   fx.call(44, {ent(shooter), 1000});
   CHECK(fx.rv.x == 1 && fx.rv.y == 0 && fx.rv.z == 0);

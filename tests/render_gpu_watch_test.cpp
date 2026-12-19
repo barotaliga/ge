@@ -83,8 +83,10 @@ TEST(gpudebug_notes_are_the_games_then_the_gpus) {
   gr::gpu_watch_frame(g.watch, stats(0, 1, 2), 0.01, con);
   const std::vector<std::string> notes = g.shot.notes();
   CHECK(notes.size() > 4);
-  CHECK(notes.size() > 4 && notes[0] == "# where" && notes[1] == "here" && notes[2] == "# gpu");
-  CHECK(notes.size() > 4 && notes[3].find("gpustats: frame") == 0);
+  CHECK(notes.size() > 4 && notes[0] == "# where" && notes[1] == "here");
+  // Then the settings changed from their defaults (none in a bare console), then the GPU's.
+  CHECK(notes.size() > 4 && notes[2].rfind("# settings", 0) == 0 && notes[3] == "none");
+  CHECK(notes.size() > 6 && notes[4] == "# gpu" && notes[5].find("gpustats: frame") == 0);
   // The sheet is the frame with a band below it.
   const std::vector<uint8_t> px(size_t{64} * 32 * 4, 128);
   const ge::capture::SheetPixels sheet = g.shot.compose(64, 32, px, notes);

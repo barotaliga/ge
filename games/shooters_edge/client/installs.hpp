@@ -50,6 +50,10 @@ inline constexpr std::string_view kBaseGame = "fs_basegame";
 inline constexpr std::string_view kArtifactsBasedir = "fs_artifacts_basedir";
 // The setting that names the install of the game `id` (a content profile's id): `fs_basedir_<id>`.
 std::string basedir_setting(std::string_view id);
+// Whether `name` is one of the settings that set the games up (`fs_basegame`, each
+// `fs_basedir_<id>`, `fs_artifacts_basedir`, the mod folder `fs_game`): what `cfg_reset_game`
+// keeps (classic/game_configs.hpp) so the same games come back.
+bool game_setup_setting(std::string_view name);
 
 // The game played and each game's install, as their settings hold them.
 struct BaseGame {
