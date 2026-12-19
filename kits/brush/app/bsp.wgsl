@@ -154,7 +154,8 @@ struct Bsp {
   // its wall's normal, the light it took; how many in bounce_info.x; bounce_info.y 1 the map's
   // own light coloured in its lightmaps (a 46 map's), which the rebake keeps; bounce_info.z 1 the
   // rebake's direction carrying the sourced light's gain in its w (light_sources.hpp's
-  // fold_source_gain: 128 + 32 log2 of it, a byte)
+  // fold_source_gain: 128 + 32 log2 of it, a byte); bounce_info.w the sky in real time over the
+  // rebaked light, its share (Options::sky_sun; 0 none)
   bounce: array<vec4f, 96>,
   bounce_info: vec4f,
   // The water the lights shine through (bsp_draw.hpp's Options::pools): x how many, then each
@@ -2794,7 +2795,28 @@ fn rebaked(in: Frag, f: ModernFace, figures: bool) -> FsOut {
   e = e * directional_scale(d, nd, ng0) +
       modern_dynamic_light(in.world, nd, e, disc_spin(in.clip.xy), in.clip.xy);
   e = floor_light(e, bsp.info3.x);
-  return compose_modern(in, f, e, f.albedo * white * f.glow);
+  return compose_modern(in, f, e, f.albedo * white * f.glow + sky_in_room(in, f));
+}
+
+// THE SKY IN REAL TIME over the rebaked light (Options::sky_sun, bounce_info.w its share): the key
+// light (the sun, or the moon when it keys) through the sky faces by the sun's map, dimmed as the
+// clouds pass over it (sun_light's cloud shadow), and the open sky's light by the zenith's map.
+fn sky_in_room(in: Frag, f: ModernFace) -> vec3f {
+  let share = bsp.bounce_info.w;
+  if (share <= 0.0) {
+    return vec3f();
+  }
+  let n = f.ng;
+  let p = in.world + n * 0.03;
+  var c = vec3f();
+  let sun_ndl = max(dot(f.nm, frame.sun.xyz), 0.0);
+  if (sun_ndl > 0.0 && frame.sun.y > 0.0) {
+    let lit = ortho_lit(bsp.ortho[0], 0, p, 0.05) * sun_casters_lit(p);
+    c += f.albedo / PI * sun_light(in.world.y, in.world.xz) * lit * sun_ndl;
+  }
+  let open = ortho_lit(bsp.ortho[1], 1, in.world + n * 0.3, 1.2);
+  c += f.albedo / PI * sky_irradiance(f.nm) * open * f.cavity;
+  return c * share;
 }
 
 // The rebake's luxel against the map's own (`rebaked`): under kRebakeDarkFrom of it the bake saw no

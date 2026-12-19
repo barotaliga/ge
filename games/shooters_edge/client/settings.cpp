@@ -34,6 +34,23 @@ std::filesystem::path settings_dir(const std::string& basedir, const std::string
   return std::filesystem::path(basedir.empty() ? "." : basedir) / game / "settings";
 }
 
+std::vector<std::filesystem::path> game_config_files(const std::string& basedir) {
+  namespace fs = std::filesystem;
+  std::vector<fs::path> out;
+  std::error_code ec;
+  for (const fs::directory_entry& game :
+       fs::directory_iterator(basedir.empty() ? "." : basedir, ec)) {
+    if (!game.is_directory(ec)) continue;
+    for (const fs::directory_entry& f : fs::directory_iterator(game.path() / "settings", ec)) {
+      const std::string name = f.path().filename().string();
+      if (f.is_regular_file(ec) && name.starts_with("config.") && name.ends_with(".cfg"))
+        out.push_back(f.path());
+    }
+  }
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
 std::filesystem::path series_settings_file(const std::string& data_root) {
   if (data_root.empty()) return {};  // no data folder: each game's file holds everything
   return std::filesystem::path(data_root) / "settings" / std::string(ge::console::kConfigFile);

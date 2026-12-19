@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <limits>
 #include <queue>
 #include <utility>
@@ -140,6 +141,12 @@ constexpr double kPivotPull = 1e-3;
 constexpr double kJointSlack = 0.06;
 constexpr double kSpineSlack = 0.04;
 constexpr double kLeastWidth = 0.5;  // the hips' and shoulders' least width, of the skeleton's
+// How hard each joint keeps the skeleton's place against the point the frames turn its parts
+// about (0: that point alone, within the slack; 1: the skeleton's). The spine holds hardest, the
+// hips and shoulders a little: a vertex animation's trunk folds where no spine bends, its limbs
+// turn about loose points, and the skeleton knows better where a body's joints are.
+constexpr double kHold[kJoints] = {0, 0.35, 0.35, 0.35, 0, 0.25, 0, 0, 0.25,
+                                   0, 0,    0.25, 0,    0, 0.25, 0, 0};
 
 // Passes of the refinement by the frames' motions.
 constexpr int32_t kRefinePasses = 4;
@@ -154,6 +161,8 @@ constexpr int32_t kSeamPasses = 8;       // passes that move skin off seams the 
 // Shares of the height (`H`) the landmarks are found by.
 constexpr double kCoreHeight = 0.62;  // the trunk's middle, where the paths start
 constexpr double kFootBand = 0.08;    // a foot: within this of the lowest point
+constexpr double kFootAhead =
+    0.5;  // a foot: at most this far ahead or behind the middle (a stride)
 constexpr double kHipBelowCrotch = 0.04;
 constexpr double kHipAboveCrotch = 0.03;    // the hip joints, above the crotch
 constexpr double kThighBelowCrotch = 0.05;  // the thighs' cross-section the hips sit over
@@ -164,6 +173,11 @@ constexpr double kWristAlong = 0.85;
 constexpr double kArmBend = 1.6;  // an arm's way along the skin, at most this of the straight line
 constexpr double kLegWidth = 0.12;  // a leg's skin, this far beyond its hip from the middle
 constexpr double kArmSide = 0.03;   // an arm's skin keeps this far to its side of the middle
+// An arm modelled as a piece of its own (no edge to the trunk): at least this share of the nodes,
+// its top this near the shoulders' height or above and this tall, of the height (not a gun).
+constexpr double kArmPieceShare = 0.12;
+constexpr double kArmPieceTop = 0.06;
+constexpr double kArmPieceTall = 0.3;
 // Depths in the trunk's cross-section, from the back (0) to the front (1).
 constexpr double kPelvisDepth = 0.30, kWaistDepth = 0.22, kChestDepth = 0.28, kNeckDepth = 0.42;
 
@@ -413,10 +427,30 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
   // Landmarks along the skin.
   const Graph g = graph_of(anim, rest);
   const int32_t nn = static_cast<int32_t>(g.at.size());
+  // The mesh's pieces (joined by its own edges, not the graph's bridges): a head, an arm or a gun
+  // may be one of its own, and the trunk is the biggest.
+  std::vector<int32_t> piece_of(nn, -1);
+  std::vector<int32_t> piece_n;
+  {
+    const std::vector<bool> all(nn, true);
+    for (int32_t a = 0; a < nn; ++a) {
+      if (piece_of[a] >= 0) continue;
+      const std::vector<bool> in = flood(g, a, all);
+      const int32_t id = static_cast<int32_t>(piece_n.size());
+      piece_n.push_back(0);
+      for (int32_t b = 0; b < nn; ++b)
+        if (in[b]) piece_of[b] = id, ++piece_n[id];
+    }
+  }
+  const int32_t trunk_piece =
+      static_cast<int32_t>(std::max_element(piece_n.begin(), piece_n.end()) - piece_n.begin());
+  // The core on the trunk's piece: an arm hanging in front of the belly is no trunk.
   const Vec3 core_at = body.place(0, kCoreHeight, body.mid_fwd);
-  int32_t core = 0;
-  for (int32_t a = 1; a < nn; ++a)
-    if (length(sub(g.at[a], core_at)) < length(sub(g.at[core], core_at))) core = a;
+  int32_t core = -1;
+  for (int32_t a = 0; a < nn; ++a)
+    if (piece_of[a] == trunk_piece &&
+        (core < 0 || length(sub(g.at[a], core_at)) < length(sub(g.at[core], core_at))))
+      core = a;
   const Paths from_core = paths_from(g, core);
   // The middle of a limb near a point on its skin: the mean of the limb's nodes within `r`.
   auto inward = [&](const Vec3& p, const std::vector<int32_t>& limb, double r) {
@@ -433,7 +467,7 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
     for (int32_t a = 0; a < nn; ++a) {
       const Vec3 p = g.at[a];
       if (body.h(p) >= kFootBand || body.side(p) * sg <= 0 || std::abs(body.side(p)) > 0.3 * H ||
-          std::abs(body.ahead(p) - body.mid_fwd) > 0.25 * H || from_core.dist[a] > 1e300)
+          std::abs(body.ahead(p) - body.mid_fwd) > kFootAhead * H || from_core.dist[a] > 1e300)
         continue;
       if (foot_node[s] < 0 || from_core.dist[a] > from_core.dist[foot_node[s]]) foot_node[s] = a;
     }
@@ -529,6 +563,23 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
   for (int32_t a = 1; a < nn; ++a)
     if (dot(g.at[a], body.up) > dot(g.at[crown], body.up)) crown = a;
   const double shoulder_h = body.h(g.at[crown]) - kShoulderBelowCrown;
+  // A head of its own piece is no arm's: a head tilted onto a shoulder took its arm's hand.
+  const int32_t head_piece = piece_of[crown] == trunk_piece ? -1 : piece_of[crown];
+  // An arm of its own piece on each side: the biggest that reaches up to the shoulders.
+  int32_t arm_piece[2] = {-1, -1};
+  for (int32_t q = 0; q < static_cast<int32_t>(piece_n.size()); ++q) {
+    if (q == trunk_piece || q == head_piece || piece_n[q] < kArmPieceShare * nn) continue;
+    double top = -1e300, bottom = 1e300, side = 0;
+    for (int32_t a = 0; a < nn; ++a)
+      if (piece_of[a] == q) {
+        top = std::max(top, body.h(g.at[a]));
+        bottom = std::min(bottom, body.h(g.at[a]));
+        side += body.side(g.at[a]);
+      }
+    if (top < shoulder_h - kArmPieceTop || top - bottom < kArmPieceTall) continue;
+    const int32_t s = side > 0 ? 0 : 1;
+    if (arm_piece[s] < 0 || piece_n[q] > piece_n[arm_piece[s]]) arm_piece[s] = q;
+  }
   const double leg_band = hip_side + kLegWidth * H;
   double sh_h = 0, sh_side = 0, sh_mid = 0;
   std::vector<bool> on_leg(nn, false);
@@ -546,9 +597,14 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
     if (edge == 0) edge = 0.15 * H;
     const Vec3 sh_at =
         body.place(sg * std::max(edge - 0.05 * H, 0.06 * H), shoulder_h, body.mid_fwd);
-    int32_t sh = 0;
-    for (int32_t a = 1; a < nn; ++a)
-      if (length(sub(g.at[a], sh_at)) < length(sub(g.at[sh], sh_at))) sh = a;
+    // The shoulder: the node nearest its place, on the arm's own piece where it has one, never
+    // on a head's.
+    int32_t sh = -1;
+    for (int32_t a = 0; a < nn; ++a) {
+      if (arm_piece[s] >= 0 ? piece_of[a] != arm_piece[s] : piece_of[a] == head_piece) continue;
+      if (sh < 0 || length(sub(g.at[a], sh_at)) < length(sub(g.at[sh], sh_at))) sh = a;
+    }
+    if (sh < 0) return false;
     // The hand: on the arm's own side of the body, never among the legs (below the crotch, within
     // a leg's reach of the middle), the node farthest from the shoulder in a straight line whose
     // way along the skin is not much longer (an arm, not a way round the trunk).
@@ -556,8 +612,12 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
     for (int32_t a = 0; a < nn; ++a) {
       const Vec3 p = g.at[a];
       const bool leg = body.h(p) < body.h(g.at[crotch]) && std::abs(body.side(p)) < leg_band;
-      own[a] = a == sh ||
-               (body.h(p) > kHandsAbove && body.side(p) * sg > kArmSide * H && !leg && !on_leg[a]);
+      if (arm_piece[s] >= 0) {
+        own[a] = piece_of[a] == arm_piece[s];
+        continue;
+      }
+      own[a] = a == sh || (piece_of[a] != head_piece && body.h(p) > kHandsAbove &&
+                           body.side(p) * sg > kArmSide * H && !leg && !on_leg[a]);
     }
     const Paths from_sh = paths_from(g, sh, &own);
     int32_t hand = -1;
@@ -787,7 +847,7 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
     const int32_t j = kPartJoint[p];
     const bool spine = p == kChestPart || p == kHeadPart;
     const Vec3 pivot = shared_point(motion[kPartParent[p]], motion[p], lm[j], kPivotPull).at;
-    const Vec3 off = sub(pivot, lm[j]);
+    const Vec3 off = mul(sub(pivot, lm[j]), 1 - kHold[j]);
     const double moved = length(off), most = (spine ? kSpineSlack : kJointSlack) * H;
     jt[j] = moved > most ? mad(lm[j], off, most / moved) : pivot;
     // The hips and shoulders keep at least half the skeleton's width: a limb the frames swing
@@ -803,6 +863,22 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
   {
     const Vec3 shift = mul(add(sub(jt[kHipR], lm[kHipR]), sub(jt[kHipL], lm[kHipL])), 0.5);
     jt[kPelvis] = add(lm[kPelvis], shift);
+  }
+  // Seen from in front, the spine is one straight line from the pelvis to the neck and the
+  // shoulders sit square on it: a skeleton's spine curves only fore and aft, and its collars
+  // leave the top of it alike to each side. The line may lean and the shoulders may tilt.
+  {
+    const Vec3 a = jt[kPelvis], ae = sub(jt[kNeck], a);
+    const double rise = dot(ae, body.up);
+    if (rise > 0)
+      for (const int32_t j : {kWaist, kChest}) {
+        const double t = dot(sub(jt[j], a), body.up) / rise;  // how far up the line, by height
+        jt[j] = mad(jt[j], body.right, dot(sub(mad(a, ae, t), jt[j]), body.right));
+      }
+    const Vec3 mid = mul(add(jt[kShoulderR], jt[kShoulderL]), 0.5);
+    const Vec3 square = mul(body.right, dot(sub(jt[kChest], mid), body.right));
+    jt[kShoulderR] = add(jt[kShoulderR], square);
+    jt[kShoulderL] = add(jt[kShoulderL], square);
   }
 
   // The rig.

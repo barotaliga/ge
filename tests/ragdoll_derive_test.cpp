@@ -466,6 +466,15 @@ TEST(the_human_skeleton_fits_the_figure_with_its_spine_near_the_back) {
   // other (the figure faces +z, so its right is -x).
   CHECK(at("hip_r").x < at("pelvis").x && at("hip_l").x > at("pelvis").x);
   CHECK(at("shoulder_r").x < at("chest").x && at("shoulder_l").x > at("chest").x);
+  // Seen from in front, the spine is one straight line and the shoulders sit square on it.
+  auto off_line = [&](const char* name) {
+    const Vec3 p = at("pelvis"), n = at("neck"), q = at(name);
+    return q.x - (p.x + (n.x - p.x) * (q.y - p.y) / (n.y - p.y));  // the side is x
+  };
+  CHECK_MSG(std::fabs(off_line("waist")) < 1e-6 && std::fabs(off_line("chest")) < 1e-6,
+            "the waist and the chest on the line from the pelvis to the neck");
+  CHECK_MSG(std::fabs((at("shoulder_r").x + at("shoulder_l").x) / 2 - at("chest").x) < 1e-6,
+            "the shoulders centred on the top of the spine");
   // The spine behind the trunk's middle: the waist nearer the back than the front.
   double back = 1e300, front = -1e300;
   const Vec3 w = at("waist");
