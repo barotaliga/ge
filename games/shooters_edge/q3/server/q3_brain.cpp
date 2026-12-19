@@ -225,6 +225,7 @@ void lend(Q3Brains& br, const Q3Server& s) {
     return read && read(path, bytes);
   };
   b.keep_folder = s.opt.folder;
+  b.gear = q3_bot_blast_gear();
   b.world.context = &br;
   b.world.contents = &world_contents;
   b.world.trace = &world_line;
@@ -316,7 +317,7 @@ bool ready(Q3Brains& br, Q3Server& s) {
   if (br.broken || s.map == nullptr) return false;
   if (!br.lent) lend(br, s);
   if (!br.lib.set_up) {
-    if (q3_bots_set_up(br.lib) != 0 || !learn_folder(br)) {
+    if (ge::gen3::mod_bots_set_up(br.lib) != 0 || !learn_folder(br)) {
       br.broken = true;
       return false;
     }
@@ -336,7 +337,7 @@ bool ready(Q3Brains& br, Q3Server& s) {
   if (!same_map) {
     br.lib.entities = s.entities.empty() ? s.map->entity_text : s.entities;
     ge::gen3::bot_setting_set(br.lib.settings, "mapname", s.game.set.map_name);
-    br.map_ok = q3_bots_load_map(br.lib, s.game.set.map_name) == 0;
+    br.map_ok = ge::gen3::mod_bots_load_map(br.lib, s.game.set.map_name) == 0;
   }
   q3_brain_wear_physics(br);
   br.frame_ms = -1;
@@ -415,12 +416,12 @@ bool entity_state(const Q3Ent& e, int32_t n, Q3BotEntityState& out) {
 
 // A library frame: begun at the level's time, every entity handed over.
 void library_frame(Q3Brains& br, const Q3Server& s) {
-  q3_bots_start_frame(br.lib, static_cast<float>(s.time_ms) * 0.001f);
+  ge::gen3::mod_bots_start_frame(br.lib, static_cast<float>(s.time_ms) * 0.001f);
   const Q3Game& g = s.game;
   for (int32_t n = 0; n < gc::kQ3MaxEntities; ++n) {
     Q3BotEntityState st;
     const bool seen = entity_state(g.ents[n], n, st);
-    q3_bots_hand_over(br.lib, n, seen ? &st : nullptr);
+    ge::gen3::mod_bots_hand_over(br.lib, n, seen ? &st : nullptr);
   }
   const float now = q3_brain_now(br);
   if (br.items_at < now) {
