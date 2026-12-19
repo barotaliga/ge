@@ -45,7 +45,9 @@ std::shared_ptr<const rg::Rig> derive(const std::vector<ge::core::Vec3>& track, 
     rig->why = why;
     return rig;
   }
-  *rig = rg::derive_rig(rg::Animation{track, int32_t(verts), tris});
+  // Quake's and Quake II's figures face +x in their frames (y up): the human skeleton is laid
+  // over a biped only when the facing is given.
+  *rig = rg::derive_rig(rg::Animation{track, int32_t(verts), tris, {1, 0, 0}});
   return rig;
 }
 
