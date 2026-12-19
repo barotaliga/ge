@@ -28,7 +28,10 @@
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q1/client/q1_campaign.hpp"
+#include "shooters_edge/q1/client/q1_coop_party.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/q1/server/test_mod.hpp"
 
@@ -170,7 +173,7 @@ TEST(the_listen_client_plays_a_single_player_program_on_the_campaign_host) {
   opt.console = {"deathmatch 0"};
   CHECK_MSG(cl::listen_start(l, stub, stub_map("first"), opt, error), error);
   CHECK(l.campaign_host != nullptr && !l.match);
-  CHECK(l.rules == &l.campaign_host->server && l.server == l.campaign_host->server.common);
+  CHECK(l.rules == &cl::q1_campaign(l)->server && l.server == cl::q1_campaign(l)->server.common);
   CHECK(cl::listen_tic(l) == sv::kCampaignStep);
   // The stub counts 3 monsters, one killed, and 2 secrets: what a joining client is sent.
   CHECK(l.campaign.total_monsters == 3 && l.campaign.monsters == 1);
@@ -205,10 +208,10 @@ TEST(the_listen_client_plays_a_single_player_program_on_the_campaign_host) {
   CHECK_MSG(l.map_changed, "no level change in " + std::to_string(frames) + " frames");
   CHECK(l.failed.empty());
   CHECK(l.map.get() == ahead && l.map->name == "second");
-  CHECK(l.rules == &l.campaign_host->server && l.server == l.campaign_host->server.common);
+  CHECK(l.rules == &cl::q1_campaign(l)->server && l.server == cl::q1_campaign(l)->server.common);
   CHECK(l.campaign.end == cl::LevelEnd::none);  // a new map's record
   CHECK(l.entered_at == l.server->sv.time);
-  CHECK(l.campaign_host->history.back() == "change second");
+  CHECK(cl::q1_campaign(l)->history.back() == "change second");
   l.map_changed = false;
   cl::listen_frame(l, {});
   CHECK(!l.map_changed && l.failed.empty());
@@ -243,9 +246,9 @@ TEST(a_coop_campaign_seats_companions_carries_them_and_lets_them_go) {
   opt.console = {"deathmatch 0", "coop 1", "teamplay 1"};
   opt.companions = 2;
   CHECK_MSG(cl::listen_start(l, stub, stub_map("first"), opt, error), error);
-  CHECK(l.party != nullptr && cl::party_size(*l.party) == 2);
+  CHECK(cl::q1_party(l) != nullptr && cl::party_size(*cl::q1_party(l)) == 2);
   CHECK(l.server->clients[1].active && l.server->clients[2].active);
-  CHECK(l.campaign_host->players[1].active && l.campaign_host->players[2].active);
+  CHECK(cl::q1_campaign(l)->players[1].active && cl::q1_campaign(l)->players[2].active);
   // The level change at 1.5 s carries them: on the next map, still seated, made afresh on it.
   l.next = stub_map("second");
   int frames = 0;
@@ -254,24 +257,26 @@ TEST(a_coop_campaign_seats_companions_carries_them_and_lets_them_go) {
     frames++;
   }
   CHECK_MSG(l.map_changed && l.failed.empty(), l.failed);
-  CHECK(cl::party_size(*l.party) == 2);
+  CHECK(cl::party_size(*cl::q1_party(l)) == 2);
   CHECK(l.server->clients[1].active && l.server->clients[2].active);
-  CHECK(l.party->graph_of == "second");
+  CHECK(cl::q1_party(l)->graph_of == "second");
   cl::listen_frame(l, {});
   CHECK(cl::listen_lobby(l, "removebot"));
-  CHECK(cl::party_size(*l.party) == 1 && !l.server->clients[2].active);
+  CHECK(cl::party_size(*cl::q1_party(l)) == 1 && !l.server->clients[2].active);
   CHECK(cl::listen_lobby(l, "addbot expert"));
-  CHECK(cl::party_size(*l.party) == 1 + 1 &&
-        l.party->mates[2]->skill == ge::shooterbots::AimSkill::expert);
-  CHECK(!l.party->mates[2]->work);  // an escort by default
+  CHECK(cl::party_size(*cl::q1_party(l)) == 1 + 1 &&
+        cl::q1_party(l)->mates[2]->skill == ge::shooterbots::AimSkill::expert);
+  CHECK(!cl::q1_party(l)->mates[2]->work);  // an escort by default
   // A helper (shooterbots/party.hpp): it works the map near the people, the exit left to them.
   CHECK(cl::listen_lobby(l, "addbot helper"));
-  CHECK(cl::party_size(*l.party) == 3 && l.party->mates[3] && l.party->mates[3]->work);
+  CHECK(cl::party_size(*cl::q1_party(l)) == 3 && cl::q1_party(l)->mates[3] &&
+        cl::q1_party(l)->mates[3]->work);
   CHECK(l.prints.back().find("helper") != std::string::npos);
   for (int i = 0; i < 72; i++) cl::listen_frame(l, {});
   CHECK(l.failed.empty());
-  CHECK(l.party->round.people.exit_held && l.party->round.people.humans.size() == 1);
-  CHECK(l.party->mates[3]->work->way.stats.plans > 0);
+  CHECK(cl::q1_party(l)->round.people.exit_held &&
+        cl::q1_party(l)->round.people.humans.size() == 1);
+  CHECK(cl::q1_party(l)->mates[3]->work->way.stats.plans > 0);
   CHECK(cl::listen_lobby(l, "addbot average spy"));
   CHECK(l.prints.back().find("unknown word \"spy\"") != std::string::npos);
 }
@@ -284,15 +289,15 @@ TEST(a_companion_in_single_player_turns_the_game_cooperative_until_it_leaves) {
   cl::ListenOptions opt;
   opt.console = {"deathmatch 0"};
   CHECK_MSG(cl::listen_start(l, stub, stub_map("first"), opt, error), error);
-  const sv::QcServer& q = *sv::qc_of(l.campaign_host->server);
+  const sv::QcServer& q = *sv::qc_of(cl::q1_campaign(l)->server);
   const int coop_global = q.q.layout->g.coop;
   CHECK(!l.server->cvars.find("coop")->on());
   const std::string alone = cl::listen_save_problem(l);
 
   // `addbot` in single player: the companion seated, the game cooperative there and then.
   CHECK(cl::listen_lobby(l, "addbot"));
-  CHECK(l.party != nullptr && cl::party_size(*l.party) == 1);
-  CHECK(l.server->clients[1].active && l.campaign_host->players[1].active);
+  CHECK(cl::q1_party(l) != nullptr && cl::party_size(*cl::q1_party(l)) == 1);
+  CHECK(l.server->clients[1].active && cl::q1_campaign(l)->players[1].active);
   CHECK(l.companion_coop);
   CHECK(l.server->cvars.find("coop")->on() && !l.server->cvars.find("deathmatch")->on());
   if (coop_global >= 0) CHECK(ge::progs::global_float(q.q.vm, coop_global) == 1.0f);
@@ -301,7 +306,7 @@ TEST(a_companion_in_single_player_turns_the_game_cooperative_until_it_leaves) {
 
   // The last companion leaving: single player again, and the game can be saved.
   CHECK(cl::listen_lobby(l, "removebot"));
-  CHECK(cl::party_size(*l.party) == 0 && !l.server->clients[1].active);
+  CHECK(cl::party_size(*cl::q1_party(l)) == 0 && !l.server->clients[1].active);
   CHECK(!l.companion_coop && !l.server->cvars.find("coop")->on());
   if (coop_global >= 0) CHECK(ge::progs::global_float(q.q.vm, coop_global) == 0.0f);
   CHECK(cl::listen_save_problem(l) == alone);
@@ -441,7 +446,7 @@ TEST(a_remix_campaign_s_next_map_runs_the_rules_that_wear_it) {
   opt.own_campaign = &own;
   CHECK(cl::campaign_program(opt) == &pack);
   CHECK_MSG(cl::listen_start(l, pack, stub_map("first"), opt, error), error);
-  CHECK(l.campaign_host->progs == &pack);
+  CHECK(cl::q1_campaign(l)->progs == &pack);
   const auto next_map = [&](const char* name) {
     l.next = stub_map(name);
     for (int frames = 0; !l.map_changed && frames < 400; frames++) cl::listen_frame(l, {});
@@ -450,7 +455,7 @@ TEST(a_remix_campaign_s_next_map_runs_the_rules_that_wear_it) {
   };
   remix.monsters = "q2";  // cr_monsters q2, set during the map
   next_map("second");
-  CHECK(l.campaign_host->progs == &own && l.progs == &own);
+  CHECK(cl::q1_campaign(l)->progs == &own && l.progs == &own);
   CHECK(l.failed.empty());
   remix.monsters = "";
   remix.worn = pf::remix_arsenal("q1", "q2");  // cr_items q2: the same

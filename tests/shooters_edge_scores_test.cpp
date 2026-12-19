@@ -42,8 +42,7 @@ void set_frags(cl::Listen& l, int entity, float frags) {
   const pg::Def* d = pg::find_field(*l.progs, "frags");
   CHECK(d != nullptr);
   if (d != nullptr)
-    *pg::entity_field(shooters_edge::server::qc_of(*l.rules)->q.vm, entity, d->offset) =
-        std::bit_cast<uint32_t>(frags);
+    *pg::entity_field(*cl::program_vm(l), entity, d->offset) = std::bit_cast<uint32_t>(frags);
 }
 
 }  // namespace

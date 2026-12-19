@@ -19,17 +19,18 @@
 // waits until a frame takes it.
 //
 // A CAMPAIGN (`listen_campaign`): a single-player program (its layout's form) played on the
-// campaign host (q1/server/campaign.hpp) in place of one server: its maps in a chain, each read
-// from `ListenOptions::files` by name when the program changes level (`map_changed` says so, for
-// the window to draw the new map), the frames on the host's 1/72 s clock. The program's client
-// messages (the intermission, the finale, the statistics: campaign_view.hpp) are read off the
-// reliable streams after every frame into `campaign`. `map` in a campaign is a new game.
+// campaign host its game's row makes (campaign_host.hpp) in place of one server: its maps in a
+// chain, each read from `ListenOptions::files` by name when the program changes level
+// (`map_changed` says so, for the window to draw the new map), the frames on the host's 1/72 s
+// clock. The program's client messages (the intermission, the finale, the statistics:
+// campaign_view.hpp) are read off the reliable streams after every frame into `campaign`. `map` in
+// a campaign is a new game.
 //
-// A SAVE (`listen_save`, `listen_load`): the campaign's whole running game (server/
-// campaign_save.hpp) written to bytes and read back as the game playing, so it plays on as if
+// A SAVE (`listen_save`, `listen_load`): the campaign's whole running game (its host's save)
+// written to bytes and read back as the game playing, so it plays on as if
 // never stopped.
 //
-// THE PARTY (a campaign in coop: coop_party.hpp): companions seated by `addbot` or
+// THE PARTY (a campaign in coop: the host's companions): companions seated by `addbot` or
 // `ListenOptions::companions`, carried from map to map by the campaign host, their packets in each
 // frame after the player's; `removebot` lets one go. With a port, others join it (`CampaignDoor`).
 //
@@ -77,15 +78,13 @@
 #include "shooter/aim_turn.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/speedjump_assist.hpp"
+#include "shooters_edge/client/campaign_host.hpp"
 #include "shooters_edge/client/campaign_view.hpp"
 #include "shooters_edge/client/cinematic.hpp"
-#include "shooters_edge/client/coop_party.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
 #include "shooters_edge/net/voice_out.hpp"
-#include "shooters_edge/q1/server/campaign.hpp"
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 
 namespace shooters_edge::server {
@@ -210,8 +209,9 @@ struct ListenHost {
 // the endpoint follows the campaign onto each next map.
 struct CampaignDoor {
   // The endpoint opened on the campaign's map over `t` (which outlives it), `most` players at
-  // most; `tap` sees each frame's rules before the endpoint routes them. Null with `error`.
-  void* (*open)(sv::Campaign& c, ge::net::Transport& t, const std::string& hostname, uint32_t seed,
+  // most; `tap` sees each frame's rules before the endpoint routes them. `game` is the campaign
+  // host's own (`CampaignHost::game`). Null with `error`.
+  void* (*open)(void* game, ge::net::Transport& t, const std::string& hostname, uint32_t seed,
                 int most, void (*tap)(void* ctx, const sv::RulesCommon& game), void* ctx,
                 std::string& error) = nullptr;
   // A seat the window plays (its player, `bot` false; a companion) shown to every client.
@@ -254,12 +254,9 @@ struct ListenOptions {
   // A campaign in coop is served to others on `port` (or `transport`) through this door
   // (q1/net/qw_coop.hpp's `qw_coop()`); null: a coop game is the window's alone.
   const CampaignDoor* door = nullptr;
-  // A campaign's text save written and read (q1/server/q1_save.hpp's `q1_save_text` and
-  // `q1_load_text`); null: a campaign keeps no text save.
-  bool (*save_text)(const sv::Campaign& c, std::string& out, std::string& error) = nullptr;
-  bool (*load_text)(sv::Campaign& c, const ge::progs::Progs& progs, const sv::CampaignOptions& opt,
-                    std::string_view text, std::string_view name, const std::string& player,
-                    std::string& error) = nullptr;
+  // The campaigns: a single-player program's game made, run and saved by a game's row
+  // (campaign_host.hpp); null: the first built game's that plays one (`home_campaign`).
+  const CampaignRow* campaign = nullptr;
   // Classic remix's files and choices (remix.hpp), or null: a campaign's own change of map (a
   // level's exit, the start map's skill gates) reads the next map through it, so its monsters are
   // `cr_monsters`'s as a map the console asked for is (outlives the listen).
@@ -392,7 +389,7 @@ struct Listen {
   int bots_due = 0;
   std::unique_ptr<ListenHost> host;
   std::unique_ptr<ge::server::ServerAccounts> accounts;  // a match's logins' (`opt.login`)
-  std::unique_ptr<sv::Campaign> campaign_host;           // a campaign's host (null in a match)
+  std::unique_ptr<CampaignHost> campaign_host;           // a campaign's host (null in a match)
   std::unique_ptr<LoadedMap> next;  // a map read ahead for the campaign's loader
   bool map_changed = false;  // the campaign moved to another map in the last frames (the window
                              // draws the new one and clears it)
@@ -463,8 +460,7 @@ struct Listen {
   bool voice_tried = false;  // `voice`'s encoder was opened (or failed to) for this game
   int changes = 0;           // the match server's map changes the listen has caught up with
   int entries = 0;           // maps entered (a new one, the next level, a restart, a load), ever
-  // A campaign's companions (coop_party.hpp; null when none was ever seated).
-  std::unique_ptr<Party> party;
+  std::vector<sh::Packet> packets;  // a campaign frame's: the player's, then the companions'
   // The game was single player and turned cooperative for a companion (`addbot`; server/
   // campaign.hpp's `campaign_set_coop`): the last companion's leaving turns it back, and saving
   // waits until then.

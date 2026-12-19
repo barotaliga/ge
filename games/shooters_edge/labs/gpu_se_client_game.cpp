@@ -66,8 +66,10 @@
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q1/client/q1_campaign.hpp"
 #include "shooters_edge/q1/client/qw_adapter.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
+#include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/q2/client/q2_adapter.hpp"
 #include "shooters_edge/q2/client/q2_worn_bar.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
@@ -359,8 +361,9 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
           !l.server->sv.edicts[size_t(i)].free && l.server->sv.edicts[size_t(i)].modelindex > 0;
     lab.metric("remix.entities_shown", shown, "entities with a model after the start");
   }
-  if (!lab.arg("episodes").empty() && l.campaign_host)
-    lab.metric("episodes.bars_shut", static_cast<double>(l.campaign_host->bars.shut.size()),
+  if (const shooters_edge::server::Campaign* c = cl::q1_campaign(l);
+      !lab.arg("episodes").empty() && c != nullptr)
+    lab.metric("episodes.bars_shut", static_cast<double>(c->bars.shut.size()),
                "the start map's bars kept shut in front of episodes not open");
   auto device = ge::gpu::create_device({.label = "se-client", .validation = 1});
   if (!device) {

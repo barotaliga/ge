@@ -1337,7 +1337,7 @@ In the window, `sv_coop 1` makes the campaign a coop game (`client/coop_mode.hpp
 or on the command line the game starts as one on the start map, set in the console one starts at
 once, with `sv_coop_bots` companions (1 by default, at most seven: eight players); `skill` is the
 monsters' for everyone. `coopgame [bots] [novice|average|expert] [map]` starts one by hand, and
-`addbot` and `removebot` change the party during it (`client/coop_party.hpp`). `addbot` in a
+`addbot` and `removebot` change the party during it (`q1/client/q1_coop_party.hpp`). `addbot` in a
 single-player game seats a companion too, at any time: the game turns cooperative there and then
 (`q1/server/campaign.hpp`'s `campaign_set_coop`: a death respawns at a coop start instead of
 restarting the map, and a weapon stays for the others: `coop_pickup_weapons`) and turns back to single player when the last

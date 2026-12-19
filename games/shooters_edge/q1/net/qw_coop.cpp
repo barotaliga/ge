@@ -39,8 +39,9 @@ void unseat_client(void* ctx, int slot) {
   if (c.server && c.server->clients[slot].active) c.server.drop(slot);
 }
 
-void* open(sv::Campaign& c, gn::Transport& t, const std::string& hostname, uint32_t seed, int most,
+void* open(void* game, gn::Transport& t, const std::string& hostname, uint32_t seed, int most,
            void (*tap)(void* ctx, const sv::RulesCommon& game), void* ctx, std::string& error) {
+  sv::Campaign& c = *static_cast<sv::Campaign*>(game);  // Quake's campaign host's (q1_campaign)
   if (!c.server) {
     error = "No game is running. Type \"coopgame\" to start a coop game.";
     return nullptr;

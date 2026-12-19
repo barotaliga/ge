@@ -44,6 +44,7 @@
 #include "progs/native.hpp"
 #include "shooter/vec.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
+#include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/sim/rules_api.hpp"
 
 namespace shooters_edge::server {
@@ -137,9 +138,5 @@ bool load_mod(const std::string& path, ge::progs::Progs& out, std::string& sourc
               std::string& error);
 
 ModMatchReport run_mod_match(const ModMatchOptions& opt);
-
-// The test arena as the map's models: the world, its doorway open; with `movers`, the door and
-// the plat after it as "*1" and "*2".
-std::vector<sh::BrushModel> arena_models(bool movers = false);
 
 }  // namespace shooters_edge::server

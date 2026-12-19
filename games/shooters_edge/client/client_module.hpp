@@ -67,6 +67,8 @@ struct RulesCommon;
 
 namespace shooters_edge::client {
 
+struct CampaignRow;
+
 struct ConfigPreset;
 
 struct Ejection;
@@ -260,6 +262,8 @@ struct ClientModule {
       false;  // its rules fire Quake II's weapons whole (their trails, hits, blasts)
   // Its settings pack laid under the player's own (client/home_preset.hpp). Null: none.
   const ConfigPreset* preset = nullptr;
+  // Its single-player campaigns in the window (campaign_host.hpp). Null: it plays none there.
+  const CampaignRow* campaign = nullptr;
 };
 
 // The first module's map_version line for these (""; none says the map differs).
@@ -273,5 +277,7 @@ std::vector<std::string> recording_extensions(std::vector<std::string> exts);
 std::span<const ClientModule* const> client_modules();
 // The row of the game `id`, or null when it is not in this build.
 const ClientModule* client_module(std::string_view id);
+// The first built row's campaigns (null: no built game plays one in the window).
+const CampaignRow* home_campaign();
 
 }  // namespace shooters_edge::client

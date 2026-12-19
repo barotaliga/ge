@@ -30,9 +30,6 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/host_dedicated.hpp"
-#include "shooters_edge/q1/server/campaign_save.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -119,8 +116,8 @@ void open_door(Listen& l) {
   l.port = std::move(port);
   ge::net::Transport& t = o.transport != nullptr ? *o.transport : *l.port;
   l.door_calls = o.door;
-  l.door =
-      o.door->open(*l.campaign_host, t, o.hostname, o.seed, kPartyMost + 1, door_tap, &l, error);
+  l.door = o.door->open(l.campaign_host->game(), t, o.hostname, o.seed, kPartyMost + 1, door_tap,
+                        &l, error);
   if (l.door == nullptr) {
     say(l, "coop: others cannot join: " + error);
     return;
@@ -133,9 +130,9 @@ void open_door(Listen& l) {
     say(l, "coop: logins are off: " + error);
   l.net_s = 0;
   bool seated = l.door_calls->seat(l.door, 0, o.player, false, error);
-  for (int i = 1; seated && l.party && i < sh::kMaxClients; i++)
-    if (const auto& m = l.party->mates[static_cast<size_t>(i)])
-      seated = l.door_calls->seat(l.door, i, m->name, true, error);
+  for (int i = 1; seated && i < sh::kMaxClients; i++)
+    if (const std::string* name = l.campaign_host->companion(i))
+      seated = l.door_calls->seat(l.door, i, *name, true, error);
   if (!seated) {
     say(l, "coop: others cannot join: " + error);
     close_door(l);
@@ -200,7 +197,6 @@ std::unique_ptr<LoadedMap> load_named_map(const SearchPath& files, const std::st
 bool listen_start(Listen& l, const pg::Progs& progs, std::unique_ptr<LoadedMap> map,
                   const ListenOptions& opt, std::string& error) {
   if (single_player(progs)) return listen_campaign(l, progs, std::move(map), opt, error);
-  l.party.reset();
   l.companion_coop = false;
   close_match(l);  // a campaign's door first: it reads the campaign
   l.campaign_host.reset();
@@ -279,7 +275,7 @@ bool listen_change(Listen& l, std::unique_ptr<LoadedMap> map, std::string& error
     const std::string name = map->name;
     l.next = std::move(map);
     if (l.door != nullptr) l.door_calls->unbind(l.door);
-    if (!sv::campaign_change(*l.campaign_host, sv::MapChange::new_game, name, error)) {
+    if (!l.campaign_host->restart(name, error)) {
       close_door(l);
       return false;
     }
@@ -318,14 +314,13 @@ bool listen_campaign(Listen& l, const pg::Progs& progs, std::unique_ptr<LoadedMa
   l.failed.clear();
   const std::string name = map->name;
   l.next = std::move(map);
-  sv::CampaignOptions co = campaign_options(l, opt);
-  l.campaign_host = std::make_unique<sv::Campaign>();
-  if (!sv::campaign_new_game(*l.campaign_host, progs, co, name, error)) {
-    l.campaign_host.reset();
+  const CampaignRow* row = campaign_row(opt);
+  if (row == nullptr || row->start == nullptr) {
+    error = "this game plays no single-player campaign";
     return false;
   }
-  sv::campaign_join(*l.campaign_host, 0, opt.player);
-  l.party.reset();
+  l.campaign_host = row->start(l, progs, opt, name, error);
+  if (!l.campaign_host) return false;
   l.companion_coop = false;
   campaign_entered(l);
   for (int k = 0; k < opt.companions && k < kPartyMost; k++)
@@ -336,7 +331,7 @@ bool listen_campaign(Listen& l, const pg::Progs& progs, std::unique_ptr<LoadedMa
 }
 
 double listen_tic(const Listen& l) {
-  return l.campaign_host ? sv::kCampaignStep : l.server->sv.set.mintic;
+  return l.campaign_host ? l.campaign_host->step() : l.server->sv.set.mintic;
 }
 
 constexpr int kMuzzleFlashBit = 2;  // the entity's muzzle-flash effect bit
@@ -379,18 +374,16 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
   if (l.campaign_host) {
     const sh::Packet* sent = &p;
     int count = 1;
-    if (l.party && party_size(*l.party) > 0) {  // the companions' packets after the player's
-      std::vector<sh::Packet>& ps = l.party->packets;
+    if (l.campaign_host->companions() > 0) {  // the companions' packets after the player's
+      std::vector<sh::Packet>& ps = l.packets;
       ps.clear();
       ps.push_back(p);
-      party_packets(*l.party, *l.server, cmd.msec, ps);
-      for (const int slot : l.party->stranded)  // a helper stuck: a new start (party.hpp)
-        l.campaign_host->server.client_command(slot, "kill");
+      l.campaign_host->companion_packets(*l.server, cmd.msec, ps);
       sent = ps.data();
       count = static_cast<int>(ps.size());
     }
     if (l.door != nullptr) {  // the endpoint's frame: the network's moves, then the local seats'
-      l.net_s += sv::kCampaignStep;
+      l.net_s += l.campaign_host->step();
       const auto now_us = static_cast<int64_t>(ge::core::num::round(l.net_s * 1e6));
       if (l.accounts) ge::server::server_accounts_update(*l.accounts, unix_now(l));
       if (!l.door_calls->frame(l.door, sent, count, now_us, l.failed)) {
@@ -399,7 +392,7 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
         l.server = nullptr;
         return;
       }
-      if (l.campaign_host->history.size() != l.maps_started) campaign_entered(l);
+      if (l.campaign_host->maps_started() != l.maps_started) campaign_entered(l);
     } else {
       // A gun's flash lasts the one frame it was fired in: the program sets the bit as the
       // monster shoots and leaves it for the server to clear once the frame is out, so it is
@@ -411,12 +404,12 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
           if ((fx & kMuzzleFlashBit) != 0)
             set_field_named(l, e, "effects", static_cast<float>(fx & ~kMuzzleFlashBit));
         }
-      if (!sv::campaign_frame(*l.campaign_host, sent, count, l.failed)) {
+      if (!l.campaign_host->frame(sent, count, l.failed)) {
         l.rules = nullptr;
         l.server = nullptr;
         return;
       }
-      if (l.campaign_host->history.size() != l.maps_started) campaign_entered(l);
+      if (l.campaign_host->maps_started() != l.maps_started) campaign_entered(l);
       take_events(l, *l.server);
       read_streams(l, *l.server);
       sv::clear_frame(l.server->out);
