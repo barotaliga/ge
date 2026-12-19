@@ -13,6 +13,7 @@
 
 #include "bot/q2/mirror.hpp"
 #include "shooter/pmove.hpp"
+#include "shooterbots/fighter.hpp"
 #include "shooterbots/map_nav.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/q2/bots/q2_arsenal.hpp"
@@ -54,6 +55,7 @@ class Q2SquadClient final : public SquadClient {
     c.news.stopped.clear();
     c.news.voice.clear();
     if (!pending.empty()) q2_client_command(c, std::exchange(pending, std::string()));
+    ask_inventory(now_us);
     q2_client_tick(c, now_us);
     for (dc::DemoPrint& p : c.news.prints) said.push_back(std::move(p.text));
     c.news.prints.clear();
@@ -116,6 +118,21 @@ class Q2SquadClient final : public SquadClient {
   // Not kept on Quake II yet: the client reads into the squad's recording, its bytes dropped.
   std::vector<uint8_t> recording() override { return {}; }
 
+  // A stock server tells what the player carries only in the inventory it sends when the
+  // inventory is opened: opened every few seconds and shut on the next tick (the second `inven`
+  // sends nothing), so the bot knows the weapons it picked up. Our server tells it all anyway.
+  static constexpr int64_t kInventoryEvery_us = 2'000'000;
+  int64_t inventory_at = 0;
+  bool inventory_open = false;
+  void ask_inventory(int64_t now_us) {
+    if (d.arsenal_told || !in_game()) return;
+    if (inventory_open || now_us - inventory_at >= kInventoryEvery_us) {
+      q2_client_command(c, "inven");
+      if (!inventory_open) inventory_at = now_us;
+      inventory_open = !inventory_open;
+    }
+  }
+
   // The squad's move made Quake II's.
   sh::MoveCmd move() {
     sh::MoveCmd m = brain ? brain() : sh::MoveCmd{};
@@ -174,6 +191,11 @@ bool nav_move(const SquadClient& c, sh::MoveSettings& out) {
   return true;
 }
 
+// Quake II's lifts: a plat raised without the bot (it came onto it at an edge, the plat rose
+// alone) is waited for out from under it, as standing in its field holds it up for good (q2dm1's
+// tall plat held a bot under it for the rest of a match).
+void fighter_setup(ge::shooterbots::Fighter& f) { f.bot.pilot.pilot.set.under_plat = true; }
+
 const SquadGame kQ2{
     .id = "q2",
     .name = "Quake II",
@@ -184,6 +206,7 @@ const SquadGame kQ2{
     .nav_move = &nav_move,
     .content = "q2",
     .join = &join,
+    .fighter_setup = &fighter_setup,
 };
 
 }  // namespace

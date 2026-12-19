@@ -70,9 +70,11 @@ Our side's matching labs are the game's own (`q3/labs`: `q3-look`, `se-q3-world`
 `--orig=<folder>` of the original's `<view>.png` and `<view>.json`), not `se-original`. A figure
 is compared only after it has acted (`classic` skill's lessons: a figure that only stood).
 
-A game after it (Return to Castle Wolfenstein, M77) needs a reference checkout of its own with the
-same tools before its picture step: the owner makes it, as the three above were made. Until it
-exists, say so in the row and compare by the game's own recordings and pictures.
+Return to Castle Wolfenstein (M77) has its own: `niclaslindstedt/rtcw`, with the same agent tools
+(single player, multiplayer and the dedicated server; read its `AGENTS.md`), data in
+`/mnt/project-files/paks/rtcw/main/`. A game after it needs a reference checkout of its own with
+the same tools before its picture step: the owner makes it. Until it exists, say so in the row and
+compare by the game's own recordings and pictures.
 
 ## The loop
 

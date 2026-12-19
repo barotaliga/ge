@@ -183,7 +183,9 @@ void fill_world(NativeQ2& s) {
     const NativeEntityHead* e = h.entity(static_cast<int>(n));
     if (e->inuse == 0 || (e->svflags & native::kSvfNoClient) != 0) continue;
     const bool player = n <= size_t(h.max_clients);
-    if (player && !h.begun[n - 1]) continue;
+    // A slot a player is joining is left out until his begin; one the game filled itself (a game
+    // library's own bot, which takes a free slot with no connection) is in the world like anyone.
+    if (player && h.connected[n - 1] && !h.begun[n - 1]) continue;
     row.free = false;
     row.origin = vec3(e->s.origin);
     row.angles = vec3(e->s.angles);
@@ -296,7 +298,7 @@ void take_view(NativeQ2& s) {
     if ((e->svflags & native::kSvfNoClient) != 0) continue;
     if (proper && e->inuse == 0) continue;  // the game keeps it right: one not in use is gone
     if (e->s.model[0] == 0 && e->s.effects == 0 && e->s.sound == 0 && e->s.event == 0) continue;
-    if (n <= h.max_clients && !h.begun[n - 1]) continue;
+    if (n <= h.max_clients && h.connected[n - 1] && !h.begun[n - 1]) continue;  // still joining
     e->s.number = n;
     raw.entities[size_t(n)] = wire_state(h, e, e->s);
     if (e->linkcount > 0)
