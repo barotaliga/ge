@@ -173,7 +173,8 @@ void add_command(Q3ServerEnd& end, int index, std::string_view text) {
     q3_server_drop(end, index, "Server command overflow");
     return;
   }
-  slot.commands[size_t(slot.command_sequence & (kQ3ReliableCommands - 1))] = q3_wire_text(text);
+  slot.commands[size_t(slot.command_sequence & (kQ3ReliableCommands - 1))] =
+      ge::gen3::wire_text(text);
 }
 
 void send_game_state(Q3ServerEnd& end, int index, int32_t now_ms) {
@@ -494,7 +495,7 @@ bool take_command(Q3ServerEnd& end, int index, ge::gen3::BitReader& r, int32_t n
   Q3ServerSlot& slot = end.slots[size_t(index)];
   int32_t sequence = 0;
   std::string text;
-  q3_read_client_command(r, sequence, text);
+  ge::gen3::read_client_command(r, sequence, text);
   if (slot.client_command >= sequence) return true;  // a repeat
   if (sequence > slot.client_command + 1) {
     q3_server_drop(end, index, "Lost reliable commands");
@@ -543,10 +544,10 @@ bool take_command(Q3ServerEnd& end, int index, ge::gen3::BitReader& r, int32_t n
 void take_moves(Q3ServerEnd& end, int index, ge::gen3::BitReader& r, bool delta, int32_t now_ms) {
   Q3ServerSlot& slot = end.slots[size_t(index)];
   slot.delta_message = delta ? slot.message_acknowledged : -1;
-  Q3Command moves[kQ3MovesAMessage];
-  const uint32_t key =
-      q3_move_key(end.game.checksum_feed, slot.message_acknowledged,
-                  slot.commands[size_t(slot.command_acknowledged & (kQ3ReliableCommands - 1))]);
+  Q3Command moves[ge::gen3::kMovesAMessage];
+  const uint32_t key = ge::gen3::move_key(
+      end.game.checksum_feed, slot.message_acknowledged,
+      slot.commands[size_t(slot.command_acknowledged & (kQ3ReliableCommands - 1))]);
   const int count = q3_read_client_moves(r, key, moves);
   if (count == 0) {
     end.damaged++;
@@ -589,8 +590,8 @@ void take_message(Q3ServerEnd& end, int index, std::span<const uint8_t> message,
   Q3ServerSlot& slot = end.slots[size_t(index)];
   slot.messages_in++;
   ge::gen3::BitReader r{message};
-  Q3ClientHead head;
-  q3_read_client_head(r, head);
+  ge::gen3::ClientHead head;
+  ge::gen3::read_client_head(r, head);
   slot.message_acknowledged = head.message_acknowledged;
   if (head.message_acknowledged < 0) return;
   slot.command_acknowledged = head.command_acknowledged;
@@ -609,14 +610,14 @@ void take_message(Q3ServerEnd& end, int index, std::span<const uint8_t> message,
       send_game_state(end, index, now_ms);
     return;
   }
-  int op = q3_read_client_op(r);
-  for (; op == kQ3ClcCommand; op = q3_read_client_op(r)) {
+  int op = ge::gen3::read_client_op(r);
+  for (; op == ge::gen3::kClcCommand; op = ge::gen3::read_client_op(r)) {
     if (!take_command(end, index, r, now_ms)) return;
     if (slot.state == Q3SlotState::zombie) return;
   }
-  if (op == kQ3ClcMove || op == kQ3ClcMoveNoDelta)
-    take_moves(end, index, r, op == kQ3ClcMove, now_ms);
-  else if (op != kQ3ClcEnd)
+  if (op == ge::gen3::kClcMove || op == ge::gen3::kClcMoveNoDelta)
+    take_moves(end, index, r, op == ge::gen3::kClcMove, now_ms);
+  else if (op != ge::gen3::kClcEnd)
     end.damaged++;
 }
 

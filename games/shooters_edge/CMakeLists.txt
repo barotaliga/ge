@@ -127,8 +127,8 @@ target_include_directories(shooters_edge_netbase PUBLIC ${PROJECT_SOURCE_DIR}/ga
 set(se_netclient_q1 q1/net/qw_client q1/net/qw_client_downloads q1/net/qw_client_messages
     q1/net/qw_client_signon q1/net/qw_checksum_table q1/net/qw_delta q1/net/qw_ext q1/net/qw_mapsum
     q1/net/qw_native_ents q1/net/qw_svc q1/net/qw_wire q1/net/qw_client_record)
-set(se_netclient_q3 q3/net/q3_net_client q3/net/q3_packs 
-    q3/server/q3_client_message q3/server/q3_server_message
+set(se_netclient_q3 q3/net/q3_net_client q3/net/q3_packs
+    q3/server/q3_server_message
     q3/server/q3_delta q3/net/q3_predict q3/net/q3_predict_solids q3/server/q3_space
     q3/server/q3_brush_collide)
 set(se_netclient_q2 q2/net/q2_client q2/net/q2_client_connect q2/net/q2_checksum_table q2/net/q2_net

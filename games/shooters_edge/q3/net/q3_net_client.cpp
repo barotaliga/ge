@@ -83,9 +83,9 @@ void write_message(Q3ClientEnd& end, int32_t now_ms) {
   uint8_t buffer[ge::gen3::kMaxMessage];
   ge::gen3::BitWriter w{buffer};
   const Q3ServerStream& s = end.stream;
-  q3_write_client_head(w, {end.server_id, end.server_message, s.command_sequence});
+  ge::gen3::write_client_head(w, {end.server_id, end.server_message, s.command_sequence});
   for (int32_t c = s.command_acknowledged + 1; c <= end.command_sequence; c++) {
-    q3_write_client_command(w, c, end.commands[size_t(c & (kQ3ReliableCommands - 1))]);
+    ge::gen3::write_client_command(w, c, end.commands[size_t(c & (kQ3ReliableCommands - 1))]);
     end.command_sends++;
   }
 
@@ -93,9 +93,9 @@ void write_message(Q3ClientEnd& end, int32_t now_ms) {
   const int32_t sequence = end.channel.outgoing_sequence;
   const Q3ClientEnd::Sent& before =
       end.sent[size_t((sequence - 1 - repeats) & (kQ3SnapshotBackup - 1))];
-  const int count = std::min(end.move_number - before.move_number, kQ3MovesAMessage);
+  const int count = std::min(end.move_number - before.move_number, ge::gen3::kMovesAMessage);
   if (count >= 1) {
-    Q3Command list[kQ3MovesAMessage];
+    Q3Command list[ge::gen3::kMovesAMessage];
     for (int i = 0; i < count; i++)
       list[i] = end.moves[size_t((end.move_number - count + i + 1) & (kQ3MovesHeld - 1))];
     // A delta only from the newest message, and only if that was a snapshot we could use.
@@ -103,11 +103,11 @@ void write_message(Q3ClientEnd& end, int32_t now_ms) {
                        end.recording.stage != Q3Recording::Stage::await_whole && s.newest.valid &&
                        end.server_message == s.newest.message;
     const uint32_t key =
-        q3_move_key(s.game.checksum_feed, end.server_message, s.command(s.command_sequence));
+        ge::gen3::move_key(s.game.checksum_feed, end.server_message, s.command(s.command_sequence));
     q3_write_client_moves(w, delta, key, {list, size_t(count)});
     end.moves_out += uint64_t(count);
   }
-  q3_write_client_end(w);
+  ge::gen3::write_client_end(w);
   if (end.config.show_send)
     note(end, "out: message " + std::to_string(sequence) + ", " + std::to_string(w.size()) +
                   " bytes, " + std::to_string(std::max(count, 0)) + " moves");
@@ -464,7 +464,8 @@ void q3_client_command(Q3ClientEnd& end, std::string_view text) {
     return;
   }
   end.command_sequence++;
-  end.commands[size_t(end.command_sequence & (kQ3ReliableCommands - 1))] = q3_wire_text(text);
+  end.commands[size_t(end.command_sequence & (kQ3ReliableCommands - 1))] =
+      ge::gen3::wire_text(text);
 }
 
 void q3_client_fetch(Q3ClientEnd& end, std::string_view name) {
