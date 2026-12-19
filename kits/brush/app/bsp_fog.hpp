@@ -104,9 +104,10 @@ std::vector<render::FogVolume> bsp_fog(const Scene& scene, const FogRows& rows =
 // THE DOORS AND BRIDGES OVER A HAZE: `made` (bsp_fog's volumes) as drawn this frame, in
 // `drawn`, each covered volume's cover lowered to under every brush model where it stands now
 // (`movers`, the frame's place_brushes): a bridge brought out over a slime pit by a button holds
-// the haze under it, which rose through it when only the fixed walls were read. A model turned
-// off its own axes, or hidden, lids nothing. `lidded` keeps which volumes were lowered, so a
-// volume is copied back from `made` only when a model has come or gone over it.
+// the haze under it, which rose through it when only the fixed walls were read. A turned model (a
+// rotating door, a fan) lids by the box round it as turned; a hidden one lids nothing. `lidded`
+// keeps which volumes were lowered, so a volume is copied back from `made` only when a model has
+// come or gone over it.
 struct HazeLids {
   std::vector<render::FogVolume> drawn;
   std::vector<uint8_t> lidded;

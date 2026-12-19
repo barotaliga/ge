@@ -2,11 +2,13 @@
 //
 // ge:summary The brush tool's commands: counts, entities near a point, liquids, a slice, check
 // ge:keywords brush bsp tool info ents check json search-path near liquids slice deepest map-pack
+// ge:keywords lids haze-lids floor-over-liquid
 // ge:skill brush agent-interface
 // ge:test tests/brush_tool_test.cpp
 #include "brush/tool.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstdio>
@@ -84,6 +86,8 @@ struct Args {
        no_add = false;  // material: the first two stages kept apart; adds kept apart
   int version = 29;     // export's family
   bool near = false, deepest = false, no_light = false;
+  bool lids =
+      false;  // liquids, check: the spots of each liquid with a floor or a mover close over it
   float at[3] = {};
   double radius = 256, step = 0, plane = 0;
   int hull = 0;  // slice: 0 the drawn leaves, 1..3 a clip hull
@@ -154,6 +158,8 @@ bool parse(int argc, const char* const* argv, Args* a, std::string* bad) {
       a->axis = s[2] - 'x';
     } else if (s == "--deepest") {
       a->deepest = true;
+    } else if (s == "--lids") {
+      a->lids = true;
     } else if (s.rfind("--out=", 0) == 0) {
       a->out_path = s.substr(6);
     } else if (s.rfind("--textures=", 0) == 0) {
@@ -377,6 +383,77 @@ int ents(const Args& a, std::ostream& out) {
 // The narrowest pool `liquids --deepest` takes: a standing figure's width, in map units.
 constexpr float kEyeRoom = 32;
 
+// THE LIDS OVER A LIQUID (`--lids`): its top sampled kLidStep units apart, each spot that is the
+// liquid itself asked what lies within kLidReach over it (the height a haze over lava or slime
+// stands, 1.6 m): `floored`, the world's solid (a floor, a grate or a walkway laid over the
+// liquid); `moved`, a brush model's underside (a door, a bridge or a platform, where the map built
+// it). The places a haze or a mist over the liquid has to be held under something.
+constexpr float kLidStep = 8, kLidReach = 64;
+
+struct Lids {
+  size_t spots = 0, floored = 0, moved = 0;
+};
+
+// Each brush model a map's entities place (`model "*n"`), as its box in map units.
+std::vector<std::array<float, 6>> model_boxes(const Map& m) {
+  std::vector<std::array<float, 6>> out;
+  for (const Entity& e : m.entities) {
+    for (const auto& [k, v] : e.pairs) {
+      if (k != "model" || v.size() < 2 || v[0] != '*') continue;
+      const unsigned long n = std::strtoul(v.c_str() + 1, nullptr, 10);
+      if (n == 0 || n >= m.models.size()) continue;
+      const Model& md = m.models[n];
+      out.push_back({md.mins[0], md.mins[1], md.mins[2], md.maxs[0], md.maxs[1], md.maxs[2]});
+    }
+  }
+  return out;
+}
+
+Lids lids_of(const Map& m, const LiquidBody& b, const std::vector<std::array<float, 6>>& boxes) {
+  Lids l;
+  const double up[3] = {0, 0, 1};
+  const float top = b.maxs[2];
+  for (float y = b.mins[1] + kLidStep / 2; y < b.maxs[1]; y += kLidStep) {
+    for (float x = b.mins[0] + kLidStep / 2; x < b.maxs[0]; x += kLidStep) {
+      const float in[3] = {x, y, top - 1};
+      if (cell_at(m, in) != b.kind) continue;
+      ++l.spots;
+      const double from[3] = {x, y, top + 1};
+      if (march(m, from, up, kLidReach, 2) == Cell::solid) ++l.floored;
+      for (const auto& box : boxes) {
+        if (x >= box[0] && x <= box[3] && y >= box[1] && y <= box[4] && box[2] >= top - 1 &&
+            box[2] <= top + kLidReach) {
+          ++l.moved;
+          break;
+        }
+      }
+    }
+  }
+  return l;
+}
+
+std::string lids_json(const Lids& l) {
+  return "\"lids\":{\"spots\":" + std::to_string(l.spots) +
+         ",\"floored\":" + std::to_string(l.floored) + ",\"moved\":" + std::to_string(l.moved) +
+         "}";
+}
+
+// A map's lids over every lava and slime body, and over its water (the mist over pools).
+std::string map_lids_json(const Map& m) {
+  const std::vector<std::array<float, 6>> boxes = model_boxes(m);
+  Lids hot, water;
+  for (const LiquidBody& b : liquid_bodies(m)) {
+    const Lids l = lids_of(m, b, boxes);
+    Lids& sum = b.kind == Cell::water ? water : hot;
+    sum.spots += l.spots, sum.floored += l.floored, sum.moved += l.moved;
+  }
+  std::string s = lids_json(hot);
+  s.replace(1, 4, "lava_slime_lids");
+  std::string w = lids_json(water);
+  w.replace(1, 4, "water_lids");
+  return s + "," + w;
+}
+
 int liquids(const Args& a, std::ostream& out) {
   Map m;
   int code = 0;
@@ -393,7 +470,9 @@ int liquids(const Args& a, std::ostream& out) {
     const LiquidBody& b = bodies[i];
     out << (i ? "," : "") << "{\"kind\":\"" << cell_name(b.kind) << "\",\"mins\":" << vec(b.mins)
         << ",\"maxs\":" << vec(b.maxs) << ",\"depth\":" << num(b.depth())
-        << ",\"narrowest\":" << num(b.narrowest()) << ",\"leaves\":" << b.leaves << "}";
+        << ",\"narrowest\":" << num(b.narrowest()) << ",\"leaves\":" << b.leaves;
+    if (a.lids) out << "," << lids_json(lids_of(m, b, model_boxes(m)));
+    out << "}";
   }
   out << "]";
   if (bodies.empty()) out << ",\"notes\":[\"no leaf holds water, slime or lava\"]";
@@ -457,7 +536,9 @@ int check(const Args& a, std::ostream& out) {
     ok = ok && read_bsp(bytes, &m, &error);
     maps += std::string(maps.empty() ? "" : ",") + "{\"map\":" + esc(map) +
             (pack.empty() ? "" : ",\"pack\":" + esc(pack)) +
-            (ok ? "," + counts(m) : ",\"error\":" + esc(error)) + "}";
+            (ok ? "," + counts(m) + (a.lids ? "," + map_lids_json(m) : "")
+                : ",\"error\":" + esc(error)) +
+            "}";
     ok ? ++read : ++refused;
   }
   out << "{\"ok\":" << (refused ? "false" : "true") << ",\"read\":" << read
@@ -885,9 +966,11 @@ int bsp_main(int argc, const char* const* argv, std::ostream& out) {
   if (a.command == "help") {
     out << "{\"ok\":true,\"commands\":[\"info <map>\","
            "\"ents <map> [--class=<glob>] [--near=x,y,z [--radius=<units>]]\","
-           "\"liquids <map> [--deepest]\",\"slice <map> --x=|--y=|--z=<units> [--step=<units>] "
+           "\"liquids <map> [--deepest] [--lids]\",\"slice <map> --x=|--y=|--z=<units> "
+           "[--step=<units>] "
            "[--near=x,y,z --radius=<units>] [--hull=1]\","
-           "\"check\",\"trace <map> --cases=<file>|--patches --out=<file> [--rules=q2|q3]\","
+           "\"check [--lids]\",\"trace <map> --cases=<file>|--patches --out=<file> "
+           "[--rules=q2|q3]\","
            "\"grid <map> --out=<file>\","
            "\"picture <file.jpg|.tga|.png>... [--out=<file>]\","
            "\"material <file.shader>... [--name=<material>] [--pictures=<list>] "

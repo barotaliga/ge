@@ -381,15 +381,27 @@ void lid_hazes(const Map& map, std::span<const Mover> movers, std::span<const r:
   std::vector<Lid> boxes;
   for (const Mover& m : movers) {
     if (m.hidden || m.model == 0 || m.model >= map.models.size()) continue;
-    if (m.rotation[0] != 0 || m.rotation[1] != 0 || m.rotation[2] != 0) continue;
     const Model& model = map.models[m.model];
     double a[3], b[3];
     to_engine(model.mins, a);
     to_engine(model.maxs, b);
+    // A turned model (a rotating door, a fan) by the box round its eight corners turned about the
+    // map's origin, as it is drawn, then moved by its offset.
+    const double qx = m.rotation[0], qy = m.rotation[1], qz = m.rotation[2], qw = m.rotation[3];
     Lid lid;
-    for (int k = 0; k < 3; ++k) {
-      lid.lo[k] = std::min(a[k], b[k]) + m.offset[k];
-      lid.hi[k] = std::max(a[k], b[k]) + m.offset[k];
+    for (int k = 0; k < 3; ++k) lid.lo[k] = 1e30, lid.hi[k] = -1e30;
+    for (int c = 0; c < 8; ++c) {
+      const double p[3] = {(c & 1) ? b[0] : a[0], (c & 2) ? b[1] : a[1], (c & 4) ? b[2] : a[2]};
+      // p + 2w (q x p) + 2 q x (q x p)
+      const double t[3] = {2 * (qy * p[2] - qz * p[1]), 2 * (qz * p[0] - qx * p[2]),
+                           2 * (qx * p[1] - qy * p[0])};
+      const double r[3] = {p[0] + qw * t[0] + (qy * t[2] - qz * t[1]),
+                           p[1] + qw * t[1] + (qz * t[0] - qx * t[2]),
+                           p[2] + qw * t[2] + (qx * t[1] - qy * t[0])};
+      for (int k = 0; k < 3; ++k) {
+        lid.lo[k] = std::min(lid.lo[k], r[k] + m.offset[k]);
+        lid.hi[k] = std::max(lid.hi[k], r[k] + m.offset[k]);
+      }
     }
     boxes.push_back(lid);
   }
