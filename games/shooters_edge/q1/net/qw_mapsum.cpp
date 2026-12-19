@@ -1,4 +1,4 @@
-// The map's checksums: each lump's MD4 word (server/md4.hpp), XORed.
+// The map's checksums: each lump's MD4 word (brush/md4.hpp), XORed.
 //
 // ge:summary The per-lump map checksums, defined
 // ge:keywords md4 map-checksum lump-digest
@@ -25,7 +25,7 @@ MapChecksums map_checksums(std::span<const uint8_t> bsp) {
     const uint32_t ofs = le32(bsp.data() + 4 + 8 * i);
     const uint32_t len = le32(bsp.data() + 8 + 8 * i);
     if (ofs > bsp.size() || len > bsp.size() - ofs) return out;
-    const uint32_t w = md4_word(bsp.subspan(ofs, len));
+    const uint32_t w = ge::brush::md4_word(bsp.subspan(ofs, len));
     out.all ^= w;
     if (i != 4 && i != 5 && i != 10) out.played ^= w;
   }

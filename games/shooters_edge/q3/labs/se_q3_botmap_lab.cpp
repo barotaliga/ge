@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "brush/md4.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
@@ -37,7 +38,6 @@
 #include "shooters_edge/q3/server/q3_botmap_movers.hpp"
 #include "shooters_edge/q3/server/q3_botmap_space.hpp"
 #include "shooters_edge/q3/server/q3_botmap_ways.hpp"
-#include "shooters_edge/server/md4.hpp"
 
 namespace {
 
@@ -798,7 +798,7 @@ void run(gl::Lab& lab) {
   int32_t checksum = 0;
   if (lb::packs_reader(pack, lab.arg("files"))("maps/" + name + ".bsp", bsp_file))
     checksum = static_cast<int32_t>(
-        sv::md4_word({reinterpret_cast<const uint8_t*>(bsp_file.data()), bsp_file.size()}));
+        ge::brush::md4_word({reinterpret_cast<const uint8_t*>(bsp_file.data()), bsp_file.size()}));
   sv::Q3BotAreas built;
   const auto areas_began = std::chrono::steady_clock::now();
   if (!sv::q3_botmap_areas(space, checksum, built, error)) {
@@ -850,7 +850,7 @@ void run(gl::Lab& lab) {
     std::string bsp;
     const bool fits_file =
         lb::pack_reader(pack)("maps/" + name + ".bsp", bsp) &&
-        static_cast<int32_t>(sv::md4_word(
+        static_cast<int32_t>(ge::brush::md4_word(
             {reinterpret_cast<const uint8_t*>(bsp.data()), bsp.size()})) == shipped.map_checksum;
     lab.metric("shipped.fits-map-file", fits_file ? 1 : 0, "bool");
     lab.metric("shipped.open-share",

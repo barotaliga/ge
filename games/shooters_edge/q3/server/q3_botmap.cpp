@@ -14,11 +14,11 @@
 #include <utility>
 #include <vector>
 
+#include "brush/md4.hpp"
 #include "brush/read.hpp"
 #include "shooters_edge/q3/server/q3_botmap_areas.hpp"
 #include "shooters_edge/q3/server/q3_botmap_space.hpp"
 #include "shooters_edge/q3/server/q3_botmap_ways.hpp"
-#include "shooters_edge/server/md4.hpp"
 
 namespace shooters_edge::server {
 
@@ -87,7 +87,7 @@ std::string q3_botmap_key(std::string_view name, int32_t checksum, const Q3BotSe
   recipe += "blast " + std::to_string(gear.blast) + "\n";
   if (settings.body != nullptr) recipe += "body " + std::string(settings.body->id) + "\n";
   return "botmaps/" + std::string(name) + "-" + hex(static_cast<uint32_t>(checksum)) + "-" +
-         hex(md4_word(bytes_of(recipe))) + ".aas";
+         hex(ge::brush::md4_word(bytes_of(recipe))) + ".aas";
 }
 
 bool q3_botmap_build(const br::Map& map, int32_t checksum, const Q3BotSettings& settings,
@@ -120,7 +120,7 @@ Q3BotMapFrom q3_botmap_for(std::string_view name, const Q3BotMapFiles& files,
                     : "there is no bot map " + aas_path + " and no map file to build one from";
     return Q3BotMapFrom::none;
   }
-  const auto checksum = static_cast<int32_t>(md4_word(bytes_of(map_bytes)));
+  const auto checksum = static_cast<int32_t>(ge::brush::md4_word(bytes_of(map_bytes)));
   // A shipped bot map is cut for the game's own body: another game's (`sv_body`) builds its own.
   if (has_aas && settings.body == nullptr) {
     if (fits(aas_bytes, checksum, out, why)) return Q3BotMapFrom::shipped;

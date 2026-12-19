@@ -39,9 +39,9 @@ constexpr std::array<std::string_view, 3> kZipEndings = {".pk3", ".pkz", ".zip"}
 
 }  // namespace
 
-std::vector<Q3Pack> q3_window_packs(const Remote& r, std::string_view system_info,
-                                    std::string_view map) {
-  std::vector<Q3Pack> packs;
+std::vector<ge::gen3::Pack> q3_window_packs(const Remote& r, std::string_view system_info,
+                                            std::string_view map) {
+  std::vector<ge::gen3::Pack> packs;
   if (r.packs_from == nullptr) return packs;
   const ge::vfs::SearchPath& files = *r.packs_from;
   packs = q3_packs_mounted(files);
@@ -70,7 +70,7 @@ std::vector<Q3Pack> q3_window_packs(const Remote& r, std::string_view system_inf
     }
     for (const std::vector<uint8_t>& bytes : candidates) {
       ge::vfs::Zip zip;
-      Q3Pack pack;
+      ge::gen3::Pack pack;
       if (!ge::vfs::read_zip(bytes, &zip, &why) || ge::vfs::zip_find(zip, file) == nullptr ||
           !q3_pack_of_zip("maps/" + lower(map), bytes, pack))
         continue;
@@ -84,7 +84,7 @@ std::vector<Q3Pack> q3_window_packs(const Remote& r, std::string_view system_inf
 std::string q3_kept_pack_name(std::string_view system_info, std::string_view map,
                               const std::string& fetched) {
   if (ge::gen3::packet_info_value(system_info, "sv_mapPack").empty() || map.empty()) return fetched;
-  const std::string_view of = q3_map_pack_of_alias(fetched);
+  const std::string_view of = ge::gen3::map_pack_of_alias(fetched);
   if (of.empty() || lower(of) != lower(map)) return fetched;
   const size_t slash = fetched.find('/');
   if (slash == std::string::npos) return fetched;

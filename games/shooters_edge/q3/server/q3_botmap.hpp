@@ -3,8 +3,8 @@
 // the bots play every map, shipped bot map or not.
 //
 // - **Which file fits**: a bot map names the checksum of the map file it was made from
-//   (`Q3Aas::map_checksum`, `md4_word` of the whole file). One whose checksum is not the map's is
-//   out of date (the map was rebuilt since), and is never taken.
+//   (`Q3Aas::map_checksum`, `ge::brush::md4_word` of the whole file). One whose checksum is not the
+//   map's is out of date (the map was rebuilt since), and is never taken.
 // - **Built**: the space, the areas, the ways and the clusters in turn (q3_botmap_space.hpp,
 //   q3_botmap_areas.hpp, q3_botmap_ways.hpp), from the map file as the game reads it, with the
 //   bots' own movement settings and blast gear: a few seconds on a large map in a release build.

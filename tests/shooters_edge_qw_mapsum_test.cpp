@@ -1,14 +1,13 @@
-// Tests: the map's checksums (games/shooters_edge/q1/net/qw_mapsum.hpp): MD4 against the RFC 1320
-// vectors (empty, one byte, a block and a half, the 80-digit line), one lump's word, a built BSP's
-// first and second checksums held golden with the entity lump left out of both and the visibility,
-// node and leaf lumps left out of the second, a lump past the file's end refused, and the released
-// maps' wire value given only for the rebuilt file's own checksum.
+// Tests: the map's checksums (games/shooters_edge/q1/net/qw_mapsum.hpp): one lump's MD4 word (the
+// RFC 1320 vectors are tests/brush_md4_test.cpp's), a built BSP's first and second checksums held
+// golden with the entity lump left out of both and the visibility, node and leaf lumps left out of
+// the second, a lump past the file's end refused, and the released maps' wire value given only for
+// the rebuilt file's own checksum.
 //
-// ge:summary Tests: MD4 vectors, the map's two checksums per lump, the released maps' wire value
+// ge:summary Tests: a lump's MD4 word, the map's two checksums, the released maps' wire value
 // ge:keywords test classic-protocol map-checksum md4 checksum2 sent_checksum released-maps
 // ge:skill net shooter testing
 #include <cstdint>
-#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -18,18 +17,6 @@
 namespace cn = shooters_edge::net;
 
 namespace {
-
-std::string md4_hex(const std::string& text) {
-  uint8_t d[16];
-  cn::md4_digest({reinterpret_cast<const uint8_t*>(text.data()), text.size()}, d);
-  std::string out;
-  char b[3];
-  for (uint8_t v : d) {
-    std::snprintf(b, sizeof b, "%02x", v);
-    out += b;
-  }
-  return out;
-}
 
 void put32(std::vector<uint8_t>& v, size_t at, uint32_t x) {
   for (int i = 0; i < 4; i++) v[at + i] = static_cast<uint8_t>(x >> (8 * i));
@@ -56,22 +43,10 @@ uint32_t lump_of(const std::vector<uint8_t>& v, int i) {
 
 }  // namespace
 
-TEST(md4_holds_the_rfc_vectors) {
-  CHECK(md4_hex("") == "31d6cfe0d16ae931b73c59d7e0c089c0");
-  CHECK(md4_hex("a") == "bde52cb31de33e46245e05fbdbd6fb24");
-  CHECK(md4_hex("abc") == "a448017aaf21d8525fc10ae87aa6729d");
-  CHECK(md4_hex("message digest") == "d9130a8164549fe818874806e1c7014b");
-  CHECK(md4_hex("abcdefghijklmnopqrstuvwxyz") == "d79e1c308aa5bbcdeea8ed63df412da9");
-  CHECK(md4_hex("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789") ==
-        "043f8582f241db351ce627e153e7f0e4");
-  CHECK(md4_hex("1234567890123456789012345678901234567890123456789012345678901234567890123456"
-                "7890") == "e33b4ddc9c38f2199c3e7b164fcc0536");
-}
-
 TEST(a_lumps_word_is_its_digests_words_xored) {
   // MD4("abc") = a448017a af21d852 5fc10ae8 7aa6729d, each read little-endian.
   const uint32_t want = 0x7a0148a4u ^ 0x52d821afu ^ 0xe80ac15fu ^ 0x9d72a67au;
-  CHECK(cn::md4_word({reinterpret_cast<const uint8_t*>("abc"), 3}) == want);
+  CHECK(ge::brush::md4_word({reinterpret_cast<const uint8_t*>("abc"), 3}) == want);
 }
 
 TEST(a_built_maps_checksums_are_held_and_skip_their_lumps) {
@@ -81,7 +56,7 @@ TEST(a_built_maps_checksums_are_held_and_skip_their_lumps) {
   uint32_t all = 0, played = 0;
   for (int i = 1; i < 15; i++) {
     const uint32_t ofs = lump_of(bsp, i);
-    const uint32_t w = cn::md4_word({bsp.data() + ofs, static_cast<size_t>(10 + 7 * i)});
+    const uint32_t w = ge::brush::md4_word({bsp.data() + ofs, static_cast<size_t>(10 + 7 * i)});
     all ^= w;
     if (i != 4 && i != 5 && i != 10) played ^= w;
   }

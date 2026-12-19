@@ -26,7 +26,7 @@ void q2_sky(const ge::brush::Map& map, Q2WireOptions& opt) {
 }
 
 int32_t q2_map_checksum(std::span<const uint8_t> bsp) {
-  return static_cast<int32_t>(md4_word(bsp));
+  return static_cast<int32_t>(ge::brush::md4_word(bsp));
 }
 
 void q2_signon_parts(Q2Wire& w, const RulesCommon& c, int slot, const Q2WireOptions& opt,

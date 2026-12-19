@@ -71,7 +71,7 @@ struct Q3ClientConfig {
   std::string ask;         // a word after the challenge request's own ("": a plain request)
   // The packs this client plays out of (q3_packs.hpp), for a server that checks them; each
   // one `wanted` is named in the proof as read from.
-  Q3PackList packs;
+  ge::gen3::PackList packs;
 };
 
 struct Q3ClientEvent {

@@ -224,8 +224,8 @@ void take_message(Q3ClientEnd& end, std::span<const uint8_t> message, int32_t no
     end.stage = Q3ClientStage::primed;
     // A server that checks packs lets nobody in before this.
     if (ge::gen3::packet_info_value(end.stream.game.strings[size_t(kSystemInfo)], "sv_pure") == "1")
-      q3_client_command(
-          end, q3_pure_claim(end.config.packs, end.stream.game.checksum_feed, end.server_id));
+      q3_client_command(end, ge::gen3::pure_claim(end.config.packs, end.stream.game.checksum_feed,
+                                                  end.server_id));
     event(end, Q3ClientEvent::Kind::game_state);
   }
   for (Q3DownloadBlock& d : news.downloads) take_block(end, d);

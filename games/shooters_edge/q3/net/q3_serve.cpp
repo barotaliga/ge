@@ -82,7 +82,7 @@ void write_own_strings(Q3Serve& s, bool tell) {
   const sv::Q3Settings& set = s.game->set;
   std::string browser = own_server_info(s);
   std::string system = "\\sv_serverid\\" + std::to_string(s.host.end.server_id);
-  q3_packs_tell(s.host.end.packs, system);
+  ge::gen3::packs_tell(s.host.end.packs, system);
   system += set.cheats ? "\\sv_cheats\\1" : "\\sv_cheats\\0";
   if (!s.host.end.game_folder.empty()) system += "\\fs_game\\" + s.host.end.game_folder;
   system += "\\g_synchronousClients\\";

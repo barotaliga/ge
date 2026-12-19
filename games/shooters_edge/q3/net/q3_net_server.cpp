@@ -261,8 +261,9 @@ void send_snapshot(Q3ServerEnd& end, int index, const Q3SnapshotOut* snap, int32
       w.write_long(slot.client_command);
     if (attempt == 0) q3_write_snapshot(w, to, base ? &from : nullptr, back, end.game.baselines);
     // A pack going down rides the whole message alone; its state moves only when that fits.
-    Q3Sending going = slot.sending;
-    if (attempt == 0) q3_send_write(w, going, q3_send_budget(slot.rate, slot.snapshot_ms), now_ms);
+    ge::gen3::Sending going = slot.sending;
+    if (attempt == 0)
+      ge::gen3::send_write(w, going, ge::gen3::send_budget(slot.rate, slot.snapshot_ms), now_ms);
     for (int32_t pad = 0; attempt == 0 && pad < end.config.pad_packets; pad++)
       w.write_byte(ge::gen3::kSvcNop);
     w.write_byte(ge::gen3::kSvcEnd);
@@ -453,11 +454,11 @@ void answer_connect(Q3ServerEnd& end, const Address& from, std::string_view sent
 void take_claim(Q3ServerEnd& end, int index, const std::vector<std::string>& words) {
   if (!end.packs.pure) return;
   Q3ServerSlot& slot = end.slots[size_t(index)];
-  const Q3Purity purity =
-      q3_pure_judge(end.packs, end.game.checksum_feed, end.proof_level_id, words);
-  if (purity == Q3Purity::stale) return;
+  const ge::gen3::Purity purity =
+      ge::gen3::pure_judge(end.packs, end.game.checksum_feed, end.proof_level_id, words);
+  if (purity == ge::gen3::Purity::stale) return;
   slot.pure_claimed = true;
-  slot.pure_proved = purity == Q3Purity::pure;
+  slot.pure_proved = purity == ge::gen3::Purity::pure;
   if (slot.pure_proved) return;
   end.unpure++;
   q3_server_drop(end, index,
@@ -468,7 +469,7 @@ void take_claim(Q3ServerEnd& end, int index, const std::vector<std::string>& wor
 // A client asks for the pack `name` ("baseq3/arena.pk3"): it goes, or the next message says
 // why not.
 void start_sending(Q3ServerEnd& end, Q3ServerSlot& slot, const std::string& name) {
-  slot.sending = Q3Sending{};
+  slot.sending = ge::gen3::Sending{};
   slot.sending.name = name;
   const std::string bare = name.size() > 4 ? name.substr(0, name.size() - 4) : name;
   if (q3_stock_pack(bare)) {
@@ -525,15 +526,15 @@ bool take_command(Q3ServerEnd& end, int index, ge::gen3::BitReader& r, int32_t n
   } else if (word == "download") {
     start_sending(end, slot, words.size() > 1 ? words[1] : std::string());
   } else if (word == "nextdl") {
-    const Q3SendAck ack =
-        q3_send_ack(slot.sending, words.size() > 1 ? ge::gen3::read_int(words[1]) : -1, now_ms);
-    if (ack == Q3SendAck::done) {
+    const ge::gen3::SendAck ack = ge::gen3::send_ack(
+        slot.sending, words.size() > 1 ? ge::gen3::read_int(words[1]) : -1, now_ms);
+    if (ack == ge::gen3::SendAck::done) {
       end.packs_sent++;
       tell_console(end, "Client " + std::to_string(index) + " has \"" + slot.sending.name + "\".");
     }
-    if (ack == Q3SendAck::broken) q3_server_drop(end, index, "The download lost its place");
+    if (ack == ge::gen3::SendAck::broken) q3_server_drop(end, index, "The download lost its place");
   } else if (word == "stopdl") {
-    slot.sending = Q3Sending{};
+    slot.sending = ge::gen3::Sending{};
   } else if (!flooding) {
     event(end, Q3ServerEvent::Kind::command, index, text);
   }

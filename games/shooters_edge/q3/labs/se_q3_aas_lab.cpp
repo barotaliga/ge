@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "brush/map.hpp"
+#include "brush/md4.hpp"
 #include "brush/trace.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
@@ -45,7 +46,6 @@
 #include "shooters_edge/q3/server/q3_bot_move.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/q3/server/q3_brush_collide.hpp"
-#include "shooters_edge/server/md4.hpp"
 
 namespace {
 
@@ -290,7 +290,7 @@ void run(gl::Lab& lab) {
   lab.table(lumps);
   lab.metric("version", aas.version, "version");
   if (!bsp.empty()) {
-    const bool same = static_cast<int32_t>(sv::md4_word(bsp)) == aas.map_checksum;
+    const bool same = static_cast<int32_t>(ge::brush::md4_word(bsp)) == aas.map_checksum;
     lab.metric("checksum-matches-map", same ? 1 : 0, "flag");
     if (!same)
       lab.fail("the bot map of " + name + " was made for another version of the map",

@@ -27,6 +27,7 @@
 #include <utility>
 #include <vector>
 
+#include "brush/md4.hpp"
 #include "console/cvar.hpp"
 #include "gen3/lines.hpp"
 #include "gen3/oob.hpp"
@@ -49,7 +50,6 @@
 #include "shooters_edge/q3/server/q3_server.hpp"
 #include "shooters_edge/q3/server/q3_vm_words.hpp"
 #include "shooters_edge/server/game_module.hpp"
-#include "shooters_edge/server/md4.hpp"
 
 namespace shooters_edge::net {
 namespace detail::q3_dedicated {
@@ -125,8 +125,8 @@ struct Game {
   std::string keywords;           // sv_keywords
   std::string mod;                // the mod folder ("" the base game alone)
   // The map packs levels were played out of, by the alias clients fetch them under
-  // (q3_packs.hpp `q3_map_pack_alias`, ".pk3" on): kept while the server runs, since a pack going
-  // down to a client is sent from these bytes; replaced only when the pack itself changed.
+  // (q3_packs.hpp `ge::gen3::map_pack_alias`, ".pk3" on): kept while the server runs, since a pack
+  // going down to a client is sent from these bytes; replaced only when the pack itself changed.
   std::vector<std::pair<std::string, std::vector<uint8_t>>> map_packs;
   int64_t clock_us = 0;  // an offline game's
   uint64_t maps_served = 0;

@@ -61,7 +61,7 @@ std::unique_ptr<Q3ServeLevel> read_map(const Game& g, const std::string& name, s
   }
   auto level = std::make_unique<Q3ServeLevel>();
   if (!q3_serve_read_level(bytes, name, *level, why)) return nullptr;
-  level->file_checksum = int32_t(shooters_edge::server::md4_word(bytes));
+  level->file_checksum = int32_t(ge::brush::md4_word(bytes));
   return level;
 }
 
@@ -79,7 +79,7 @@ void told_state(Game& g) {
 // top (q3_packs.hpp), wanted, so a client that lacks it fetches it and mounts it as its own; our
 // client is told its path too (`sv_mapPack`) and keeps it beside the map. A pack of another kind
 // is no pack to a client of this game, and is not told.
-void tell_map_pack(Game& g, Q3PackList& list, const std::string& map) {
+void tell_map_pack(Game& g, ge::gen3::PackList& list, const std::string& map) {
   list.map_pack.clear();
   std::string file = "maps/" + map + ".bsp";
   for (char& c : file) c = char(std::tolower(uint8_t(c)));
@@ -89,8 +89,8 @@ void tell_map_pack(Game& g, Q3PackList& list, const std::string& map) {
   std::vector<uint8_t> store;
   const std::span<const uint8_t> bytes = gc::content::find_file(g.files, open.name, store);
   const std::string folder = g.mod.empty() ? std::string(g.content->base_dir) : g.mod;
-  Q3Pack pack;
-  if (!q3_pack_of_zip(q3_map_pack_alias(folder, map), bytes, pack)) return;
+  ge::gen3::Pack pack;
+  if (!q3_pack_of_zip(ge::gen3::map_pack_alias(folder, map), bytes, pack)) return;
   pack.wanted = true;
   const std::string alias = pack.name + ".pk3";
   auto kept = std::find_if(g.map_packs.begin(), g.map_packs.end(),
@@ -106,11 +106,11 @@ void tell_map_pack(Game& g, Q3PackList& list, const std::string& map) {
 // `fresh` served to whoever is in; the level before it is let go once the match has left it.
 // The packs clients are told for the level on `map`, and whether they must prove them.
 void tell_packs(Game& g, const std::string& map) {
-  Q3PackList& list = g.serve.host.end.packs;
+  ge::gen3::PackList& list = g.serve.host.end.packs;
   list.packs = q3_packs_mounted(g.files.vfs);
   q3_packs_want_read(list.packs, g.files.vfs, map, g.read, g.content->base_dir);
   list.sends = g.sends;
-  list.pure = g.pure && q3_packs_checkable(list.packs);
+  list.pure = g.pure && ge::gen3::packs_checkable(list.packs);
   if (g.pure && !list.pure && !g.pure_said) {
     g.pure_said = true;
     g.said.emplace_back(
@@ -124,7 +124,7 @@ void tell_packs(Game& g, const std::string& map) {
     g.serve.host.end.pack_bytes = [game](std::string_view name) -> std::span<const uint8_t> {
       for (const auto& [alias, bytes] : game->map_packs)
         if (ge::vfs::same_name(alias, name)) return bytes;
-      return q3_pack_file(game->files.vfs, name);
+      return ge::gen3::pack_file(game->files.vfs, name);
     };
   }
 }

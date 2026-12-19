@@ -161,7 +161,7 @@ struct Q3ServerSlot {
   // On a pure server: whether it has answered this game state with its packs' proof, and
   // whether the proof held. A pack going down to it.
   bool pure_claimed = false, pure_proved = false;
-  Q3Sending sending;
+  ge::gen3::Sending sending;
 
   // Server commands to it, by sequence.
   std::array<std::string, ge::gen3::kReliableCommands> commands;
@@ -238,9 +238,9 @@ struct Q3ServerEnd {
   ge::gen3::BrowseBucket browse;
 
   // The packs clients are told (q3_packs.hpp; the host fills them before a level and writes
-  // `q3_packs_tell` into the system info), and the bytes of the pack a client names
+  // `ge::gen3::packs_tell` into the system info), and the bytes of the pack a client names
   // ("baseq3/arena.pk3"), empty for one we do not hold. Unset: nothing is sent.
-  Q3PackList packs;
+  ge::gen3::PackList packs;
   std::function<std::span<const uint8_t>(std::string_view name)> pack_bytes;
   int32_t proof_level_id = 0;  // the id the level began under: a proof for one before is stale
   uint64_t packs_sent = 0, unpure = 0;

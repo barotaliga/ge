@@ -14,11 +14,11 @@
 #include <cstring>
 
 #include "brush/areas.hpp"
+#include "brush/md4.hpp"
 #include "shooters_edge/classic/protocol/directions.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/q2/defs/q2_limits.hpp"
 #include "shooters_edge/q2/server/q2_screens.hpp"
-#include "shooters_edge/server/md4.hpp"
 
 namespace shooters_edge::server {
 namespace detail::q2_wire {
