@@ -240,6 +240,17 @@ void add_settings(Cvars& v, ChatIgnore& g) {
           .kind = CvarKind::boolean,
           .values = "0: shown (the default); 1: dropped"},
          &g.tv);
+  v.bind({.name = "msg_filter",
+          .fallback = "0",
+          .flags = kArchive,
+          .help = "Which chat lines are hidden.",
+          .kind = CvarKind::integer,
+          .min = 0,
+          .max = 3,
+          .values = "0: none (the default); 1: lines to everyone and spectators' lines; 2: team "
+                    "lines; 3: both",
+          .related = "ignore_spec ignore_opponents cl_chat_filter"},
+         &g.hide);
 }
 
 std::string lower_ascii(std::string_view s) {
@@ -397,21 +408,6 @@ bool chat_ignored(ChatIgnore& g, const ChatRoster& r, const ChatLine& line) {
 void chat_new_level(ChatIgnore& g) {
   g.ignored.fill(false);
   g.seen.fill({});
-}
-
-void add_chat_hide(Console& con, ChatIgnore& g) {
-  con.cvars().bind(
-      {.name = "msg_filter",
-       .fallback = "0",
-       .flags = kArchive,
-       .help = "Which chat lines are hidden.",
-       .kind = CvarKind::integer,
-       .min = 0,
-       .max = 3,
-       .values = "0: none (the default); 1: lines to everyone and spectators' lines; 2: team "
-                 "lines; 3: both",
-       .related = "ignore_spec ignore_opponents cl_chat_filter"},
-      &g.hide);
 }
 
 }  // namespace ge::console

@@ -30,6 +30,8 @@ void list_sound_devices(console::Console& c) {
   for (const std::string& d : all) c.print(d);
 }
 
+void add_mouse_sound(console::Console& con, WindowCvars& w);
+
 }  // namespace
 
 void add_window_cvars(console::Console& con, WindowCvars& w) {
@@ -206,6 +208,7 @@ void add_window_cvars(console::Console& con, WindowCvars& w) {
                                                               {"vid_noborder", "vid_geometry"},
                                                               {"vid_noresize", "vid_geometry"}};
   for (const auto& [word, related] : kRelated) con.set_related(word, related);
+  add_mouse_sound(con, w);
 }
 
 namespace {
@@ -397,7 +400,10 @@ double heard_volume(const WindowCvars& w, bool focused, bool minimised) {
   return heard(w, focused, minimised) ? w.volume : 0;
 }
 
-void add_window_mouse_sound(console::Console& con, WindowCvars& w) {
+namespace {
+
+// m_grab, s_hrtf, s_swapstereo and s_acoustics over `w`.
+void add_mouse_sound(console::Console& con, WindowCvars& w) {
   console::Cvars& v = con.cvars();
   v.bind({.name = "m_grab",
           .fallback = "1",
@@ -437,6 +443,8 @@ void add_window_mouse_sound(console::Console& con, WindowCvars& w) {
           .related = "volume s_hrtf"},
          &w.acoustics);
 }
+
+}  // namespace
 
 bool grab_allowed(const WindowCvars& w, bool covers_screen) { return w.grab != 0 || covers_screen; }
 
