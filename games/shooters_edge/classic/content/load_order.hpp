@@ -21,7 +21,8 @@
 //
 // ge:summary Each classic game's load order: its files' ranks and its startup configs, in order
 // ge:keywords load-order startup-order search-order game-layout archives-over-loose pkz
-// ge:keywords pak-names underscore-off pack-order off-prefixes single-player-packs multiplayer-packs
+// ge:keywords pak-names underscore-off pack-order off-prefixes single-player-packs
+// ge:keywords multiplayer-packs
 // ge:keywords load_order_of start-step defaults-in-packs root-archive q2game-kpf
 // ge:keywords new_game_map newgame-alias first-map title_demos demomap title-loop
 // ge:skill classic shooter console vfs
