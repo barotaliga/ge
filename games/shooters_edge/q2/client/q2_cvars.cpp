@@ -8,7 +8,6 @@
 #include "shooters_edge/q2/client/q2_cvars.hpp"
 
 #include "shooters_edge/hud/layout.hpp"
-#include "shooters_edge/q2/client/q2_console_log.hpp"
 #include "shooters_edge/q2/client/q2_cvars_internal.hpp"
 #include "shooters_edge/q2/client/q2_net_cvars.hpp"
 
@@ -270,7 +269,12 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
         std::pair{"in_mouse_release", "m_release"}, std::pair{"in_grab", "m_grab"},
         std::pair{"s_underwater_gain_hf", "s_underwater_treble"},
         std::pair{"s_auto_focus", "s_autofocus"}, std::pair{"homedir", "fs_homedir"},
-        std::pair{"net_enable_ipv6", "net_ipv6"}})
+        std::pair{"net_enable_ipv6", "net_ipv6"},
+        std::pair{"com_completion_mode", "con_completion_mode"},
+        std::pair{"com_completion_treshold", "con_completion_threshold"},
+        std::pair{"logfile", "con_logfile"}, std::pair{"logfile_flush", "con_logfile_flush"},
+        std::pair{"logfile_name", "con_logfile_name"},
+        std::pair{"logfile_prefix", "con_logfile_prefix"}})
     v.add_synonym(name, ours);
   // Its chat sound (0 none, 1 talk, 2 talk1, or a name) over s_chat (chat_lines.hpp), and
   // what a line typed in the console is (0 a command, 1 said, 2 said to the team) over con_chat.
@@ -286,24 +290,21 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
             .overlap = con::Overlap::own,
             .related = "con_timeformat"},
            &b.console_view->stamps);
-    if (b.chat != nullptr) b.chat->timestamps = 0;  // its chat lines stamped as every line is
+    if (b.chat != nullptr) b.chat->shape.stamps = 0;  // its chat lines stamped as every line is
     // Its Tab: the word completed to what the matches share, the matches listed.
-    v.bind({.name = "com_completion_mode",
+    v.bind({.name = "con_completion_mode",
             .fallback = "1",
-            .help = "How Tab lists the commands and settings a word could be.",
+            .flags = con::kArchive,
+            .help = "How Tab completes a word: the top suggestion, or the word grown to what every "
+                    "match shares and the matches listed.",
             .kind = con::CvarKind::integer,
-            .min = 0,
+            .min = -1,
             .max = 2,
-            .values = "0: one a line; 1: in columns (the default); 2: in columns, commands, "
-                      "settings and aliases apart"},
+            .values = "-1: the top suggestion taken; 0: listed one a line; 1: in columns (the "
+                      "default); 2: in columns, commands, settings and aliases apart",
+            .overlap = con::Overlap::same,
+            .related = "con_completion_threshold con_suggest"},
            &b.console_view->list_mode);
-    v.bind({.name = "com_completion_treshold",
-            .fallback = "50",
-            .help = "How many matches Tab lists before it asks first.",
-            .kind = con::CvarKind::integer,
-            .min = 0,
-            .values = "50: fifty (the default); a number: that many"},
-           &b.console_view->list_threshold);
   }
   // Its cl_nolerp, our r_lerpmove the other way round: its 1 (the newest frame's places) is our 0.
   if (v.find("r_lerpmove") != nullptr)
@@ -581,7 +582,6 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
 
 void add_q2_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   add_q2_session_cvars(c.cvars(), v.session);
-  add_q2_console_log(c, v);
   add_q2(c, v, b);
 }
 

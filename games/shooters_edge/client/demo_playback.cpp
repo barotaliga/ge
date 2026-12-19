@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "console/clock_macros.hpp"
+#include "replay/viewer_words.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/demo_eyes.hpp"
@@ -86,7 +87,8 @@ void follow(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say);
 // Autotrack and the top fragger: the slot the view rides.
 void watch_choices(DemoPlayback& p, Timedemo& t, std::vector<std::string>& say) {
   follow(p, t, say);
-  if (p.keys != 0 && p.keys_state == 0) {  // the keys read off the recording, once
+  if (p.overlays.settings.keys != 0 &&
+      p.keys_state == 0) {  // the keys read off the recording, once
     std::shared_ptr<const DemoKeys> keys = t.start.keys;
     if (keys == nullptr && t.start.state.format == DemoFormat::client) {
       auto own = std::make_shared<DemoKeys>();
@@ -170,31 +172,14 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
     ge::console::CvarLayer shell(console.cvars(), kLayerShell);
     bind_record_cvars(console, p.record);
   }
+  {
+    ge::console::CvarLayer engine(console.cvars(), kLayerEngine);
+    ge::replay::add_viewer_overlays(console, p.overlays);  // demo_clock, demo_keys
+  }
   add_video_cvars(console, &p.video);  // the engine's demo video (video.cfg)
   bind_xray_cvars(console, p.xray);    // players through walls while watching
   {
     ge::console::CvarLayer classic(console.cvars(), kLayerClassic);
-    console.cvars().bind({.name = "demo_keys",
-                          .fallback = "0",
-                          .flags = ge::console::kArchive,
-                          .help = "The watched player's keys over a demo you watch: the move "
-                                  "keys, jump and fire lit while held, and the mouse's path.",
-                          .kind = ge::console::CvarKind::integer,
-                          .min = 0,
-                          .max = 1,
-                          .values = "0: hidden (the default); 1: shown when the recording keeps "
-                                    "its players' keys"},
-                         &p.keys);
-    console.cvars().bind({.name = "demo_clock",
-                          .fallback = "0",
-                          .flags = ge::console::kArchive,
-                          .help = "A clock over a demo you watch.",
-                          .kind = ge::console::CvarKind::integer,
-                          .min = 0,
-                          .max = 2,
-                          .values = "0: none (the default); 1: the time since the demo began; 2: "
-                                    "the recording's own clock"},
-                         &p.clock);
     console.cvars().bind({.name = "demo_startup",
                           .fallback = "",
                           .flags = ge::console::kArchive,
@@ -565,18 +550,20 @@ std::string demo_clock_text(double s) {
 
 void playback_draw(gu::DrawList& overlay, const DemoPlayback& p, const Timedemo& t, int w, int h,
                    double now_s) {
-  if (p.clock != 0) {
+  if (p.overlays.settings.clock != 0) {
     const ge::hud::Style style = hud::hud_style();
     const ge::hud::Frame frame = ge::hud::frame_for(w, h, style);
     const float size = frame.px(style.caption_size);
     const float cell = size * 1.3f;
-    const std::string words = demo_clock_text(p.clock == 2 ? t.demo.state.time : t.timeline.t);
+    const std::string words =
+        demo_clock_text(p.overlays.settings.clock == 2 ? t.demo.state.time : t.timeline.t);
     const float x = frame.safe.x;  // the left edge, two lines above the HUD's top
     const float top = static_cast<float>(h) - p.bar_bottom_px - 2 * cell;
     ge::hud::draw_shadowed(overlay, style.caption_face, size, x, top + size, words, style.ink,
                            style.shadow, frame.px(style.shadow_drop) * 0.5f, gu::Align::left, 1);
   }
-  if (p.keys != 0 && p.keys_read != nullptr) {  // the watched player's keys (demo_keys.hpp)
+  if (p.overlays.settings.keys != 0 &&
+      p.keys_read != nullptr) {  // the watched player's keys (demo_keys.hpp)
     const ge::hud::Style style = hud::hud_style();
     const ge::hud::Frame frame = ge::hud::frame_for(w, h, style);
     const KeysNow now = keys_now(

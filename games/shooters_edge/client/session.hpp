@@ -24,9 +24,9 @@
 // eye, turned `cam_chase_angle` degrees round him (view_behind.hpp). Joined or hosted, never while
 // he watches another.
 //
-// THE MOUSE: `m_grab` 0 never takes the mouse while the game is in a window (only covering the
-// screen); 1 and 2 take it. A game's own switch (`mouse`: Quake II's `in_enable`) at 0 never takes
-// it. THE CLIENT'S PORT: `net_clientport`, the port the client sends from (-1 any free one).
+// THE MOUSE: the engine's `m_grab` says whether a window takes it; a game's own switch (`mouse`:
+// Quake II's `in_enable`) at 0 never takes it. THE CLIENT'S PORT: `net_clientport`, the port the
+// client sends from (-1 any free one).
 //
 // ge:summary The session round the game played: map commands, the clock, the state, the chase view
 // ge:keywords session cl_beginmapcmd cl_changemapcmd cl_disconnectcmd auto-record map-change
@@ -77,7 +77,6 @@ struct Session {
   const ge::console::Cvar* watched_behind = nullptr;
   const ge::console::Cvars* cvars = nullptr;  // whether cheats are allowed
   uint32_t fps_seen = 0;                      // cl_maxfps's revision when it was last checked
-  int grab = 1;                               // m_grab: 0 never in a window, 1 and 2 as ours
   bool mouse = true;          // in_enable: 0 the mouse never taken, so it never looks
   bool remap_tracks = false;  // true while Quake II is loaded: take_in.hpp
   // What the last frame saw: in a game, its map ("" while it loads), the state cvars' values.
@@ -86,7 +85,7 @@ struct Session {
   int state = -1;  // the read-only cvars' bits as last set (-1: never)
 };
 
-// The map commands, `m_grab` and `net_clientport` on `v`, bound to `s`'s, for every game (the
+// The map commands and `net_clientport` on `v`, bound to `s`'s, for every game (the
 // caller holds the classic layer).
 void add_shared_session_cvars(ge::console::Cvars& v, Session& s);
 // The moves a second `cl_maxfps` `fps` gives (held to 10..125, whole milliseconds apart); 0: 0.
@@ -122,10 +121,8 @@ double third_person_view(const Session& s, ge::render::FrameView& view,
                          const ge::shooter::BrushModel* world,
                          std::span<const BehindMover> movers = {});
 
-// Whether the look may take the mouse under `m_grab` (never in a window at 0) and `in_enable`
-// (never at 0).
-inline bool takes_mouse(const Session& s, bool fullscreen) {
-  return s.mouse && (s.grab != 0 || fullscreen);
-}
+// Whether the look may take the mouse: the engine's `m_grab` allows it (`grab_allowed`) and
+// `in_enable` is not 0.
+inline bool takes_mouse(const Session& s, bool grab_allowed) { return s.mouse && grab_allowed; }
 
 }  // namespace shooters_edge::client
