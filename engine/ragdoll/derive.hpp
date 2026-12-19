@@ -76,8 +76,8 @@ inline constexpr int32_t kMaxParts = 12;
 struct Rig {
   bool derived = false;
   bool anatomical = false;  // the human skeleton fitted (anatomy.hpp), not the tree of parts
-  const char* why = "";  // why not, when not derived
-  Shape shape;           // its joints' unit-box places unused
+  const char* why = "";     // why not, when not derived
+  Shape shape;              // its joints' unit-box places unused
   int32_t parts = 0;
   std::vector<uint8_t> part;                      // each vertex's part
   std::array<int8_t, kMaxParts> parent{};         // each part's parent (-1: the root)

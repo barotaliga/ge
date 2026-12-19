@@ -105,9 +105,9 @@ constexpr BoneRow kBones[] = {
 constexpr int32_t kBoneCount = static_cast<int32_t>(sizeof(kBones) / sizeof(kBones[0]));
 
 // Each part's parent and the joint it hangs from.
-constexpr int8_t kPartParent[kParts] = {-1,      kPelvisPart, kChestPart, kPelvisPart,
-                                        kThighR, kPelvisPart, kThighL,    kChestPart,
-                                        kUpperR, kChestPart,  kUpperL};
+constexpr int32_t kPartParent[kParts] = {-1,      kPelvisPart, kChestPart, kPelvisPart,
+                                         kThighR, kPelvisPart, kThighL,    kChestPart,
+                                         kUpperR, kChestPart,  kUpperL};
 constexpr uint8_t kPartJoint[kParts] = {kPelvis, kWaist,     kChest,  kHipR,      kKneeR, kHipL,
                                         kKneeL,  kShoulderR, kElbowR, kShoulderL, kElbowL};
 
@@ -881,7 +881,7 @@ bool anatomical_rig(const Animation& anim, const Derive& d, Rig& rig) {
   // volumes (a share only matters against the others).
   // Ties across parts the tree does not join.
   std::vector<int32_t> parent(kParts);
-  for (int32_t p = 0; p < kParts; ++p) parent[p] = static_cast<int32_t>(kPartParent[p]);
+  for (int32_t p = 0; p < kParts; ++p) parent[p] = kPartParent[p];
   out.ties = rig_ties(anim, fidx, out.part, out.rest, parent);
   out.mismatch = 0;
   for (int32_t p = 0; p < kParts; ++p) {
