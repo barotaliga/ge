@@ -10,6 +10,7 @@
 #include "shooter/pmove.hpp"
 #include "shooterbots/map_nav.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/server/q2_items.hpp"
 
 namespace shooters_edge::net {
 
@@ -109,6 +110,26 @@ float armour_kind(const dc::DemoState& st) {
   if (pic.find("combat") != std::string::npos) return 0.6f;
   if (pic.find("jacket") != std::string::npos) return 0.3f;
   return 0.f;
+}
+
+// The weapons carried and the ammunition from the last inventory: each named item matched to the
+// rules' own table by the name a player reads.
+void read_inventory(const dc::DemoState& st, sh::PlayerNumbers& n) {
+  const size_t count = std::min(st.inventory.size(), st.item_names.size());
+  for (size_t i = 1; i < count; i++) {
+    const int16_t have = st.inventory[i];
+    if (have <= 0 || st.item_names[i].empty()) continue;
+    const std::string& name = st.item_names[i];
+    for (int w = 0; w < sv2::kSqWeaponCount; w++)
+      if (name == sv2::kSqWeapons[w].name) n.carried |= int32_t(1) << w;
+    for (int k = 0; k < sv2::kSqItemCount; k++) {
+      const sv2::SqItem& it = sv2::kSqItems[k];
+      if (it.kind != sv2::SqKind::ammo || it.ammo == sv2::SqAmmo::none || name != it.pickup)
+        continue;
+      const int a = static_cast<int>(it.ammo);
+      if (a >= 1 && a <= static_cast<int>(std::size(n.stock))) n.stock[a - 1] = have;
+    }
+  }
 }
 
 }  // namespace
@@ -269,6 +290,11 @@ void Q2ClientMirror::update() {
     if (d.arsenal_told) {
       n.carried |= static_cast<int32_t>(d.arsenal_weapons[0] & 0x7fffffffu);
       for (int k = 1; k < sv2::kSqAmmoKinds; k++) n.stock[k - 1] = d.arsenal_ammo[k];
+    } else if (!st.inventory.empty()) {
+      // A stock server tells the weapons and the ammunition only in the inventory it sends on
+      // `inven` (the squad's client asks every few seconds): counts by item number, the items
+      // named by the server's item list.
+      read_inventory(st, n);
     }
     if (held >= 0) {  // the frame's own count, newer than any arsenal
       const int a = static_cast<int>(sv2::kSqWeapons[held].ammo);

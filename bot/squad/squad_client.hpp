@@ -32,6 +32,10 @@
 #include "shooter/pmove.hpp"
 #include "shooter/rules_world.hpp"
 #include "shooter/server.hpp"
+
+namespace ge::shooterbots {
+struct Fighter;
+}
 #include "shooterbots/bot_arsenal.hpp"
 #include "shooterbots/map_book.hpp"
 #include "shooters_edge/net/client_stage.hpp"
@@ -136,6 +140,8 @@ struct SquadGame {
   // folder, and its multiplayer folder where the player lacks the server's own game folder).
   const char* content = "";
   std::unique_ptr<SquadClient> (*join)(const SeatJoin& j) = nullptr;
+  // The game's own settings of a bot's fighter, once it is set up for a level (null: the kit's).
+  void (*fighter_setup)(ge::shooterbots::Fighter& f) = nullptr;
 };
 
 }  // namespace shooters_edge::net
