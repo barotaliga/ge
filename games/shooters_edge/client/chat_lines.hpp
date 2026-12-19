@@ -105,7 +105,7 @@ void add_q2_chat_sound(ge::console::Console& con, ChatExtras& x);
 // Quake II's own place for the chat lines on screen, in its layer: `scr_chathud_x` (8) and
 // `scr_chathud_y` (-64), pixels of its 2D drawing (scr_scale screen px each), y up from the bottom
 // when negative. Its bar's chat lines are drawn there (hud/layout.hpp `place_chat_px`); every
-// other game places them by our `hud_chat_x` and `hud_chat_y`.
+// other game places them by `hud_element chat x` and `hud_element chat y`.
 void add_q2_chat_place(ge::console::Console& con, ChatExtras& x);
 
 // The sound a chat line plays under Quake II's `cl_chat_sound` `named` (nullptr: none).

@@ -224,18 +224,18 @@ constexpr Option kOptions[] = {
      "hud_guns_all 0 and hud_ammo_all 0: only the guns held and the ammunition carried."},
 };
 
-// A PLAYER'S HUD CONFIG: the layout is cvars, so a HUD config is a config. This one moves the
-// frags to the top left, the powerups to the left edge, shrinks the whole HUD a little, enlarges
-// the crosshair and hides the pickup feed, as a player's cfg would.
+// A PLAYER'S HUD CONFIG: the layout is `hud_element` lines, so a HUD config is a config. This one
+// moves the frags to the top left, the powerups to the left edge, shrinks the whole HUD a little,
+// enlarges the crosshair and hides the pickup feed, as a player's cfg would.
 constexpr std::string_view kPlayerHud =
     "// my hud\n"
     "hud_style modern\n"
     "hud_scale 0.9\n"
-    "hud_frags_anchor top_left\n"
-    "hud_frags_x 0.02\n"
-    "hud_powers_anchor left\n"
-    "hud_crosshair_scale 1.5\n"
-    "hud_notify_show 0\n";
+    "hud_element frags anchor top_left\n"
+    "hud_element frags x 0.02\n"
+    "hud_element powers anchor left\n"
+    "hud_element crosshair scale 1.5\n"
+    "hud_element notify show 0\n";
 
 // Each box by its element's name.
 const gh::Placed* placed_named(const std::vector<gh::Placed>& placed, std::string_view name) {
@@ -422,7 +422,7 @@ void run(ge::lab::Lab& lab) {
       if (pass == 1) {
         // Every element a line of the cfg names: drawn elsewhere, or gone.
         for (const gh::Placed& b : before_boxes) {
-          if (cfg.find("hud_" + b.name + "_") == std::string::npos) continue;
+          if (cfg.find("hud_element " + b.name + " ") == std::string::npos) continue;
           ++named;
           const gh::Placed* a = placed_named(placed, b.name);
           if (a == nullptr || a->rect.x != b.rect.x || a->rect.y != b.rect.y ||
@@ -430,7 +430,7 @@ void run(ge::lab::Lab& lab) {
             ++moved;
           } else {
             lab.fail("the HUD config names " + b.name + " but it is drawn where it was",
-                     "check the cvar's name with `cvarlist hud_" + b.name +
+                     "check the element's id with `hud_element " + b.name +
                          "` and that the look draws it. Skill: ui.");
           }
         }

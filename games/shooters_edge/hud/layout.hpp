@@ -35,7 +35,8 @@
 // ammo|pairs|row` groups the guns (`look`: each look's own); `hud_guns_all 0` shows only the guns
 // owned, `hud_ammo_all 0` only the ammunition in hand. The armour's icon shows its type; while the
 // classic bars show, the weapon in hand is raised over them (`status_lift`). The frag feed and the
-// team overlay (`hud_fragfeed_show`, `hud_team_show`, both off until asked): § below.
+// team overlay (`hud_element fragfeed show 1`, `hud_element team show 1`, both off until asked): §
+// below.
 //
 // Every look shows the crosshair, the notify feed (top left), scr_chathud's `chat` (lower left)
 // and the centre message, and with cl_weapongroups 1 the WEAPON GROUP (`hud_wgroup_*`): a column on
@@ -143,7 +144,8 @@ struct Hud {
   // The team overlay (above): this frame's rows, the client's to fill.
   std::vector<ge::shooter::TeamRow> team_rows;
   // While watching (a recording, TV, a server joined to watch): whose eyes and the match's score,
-  // the client's words each frame ("": none). `hud_watching_show`, `hud_teamscores_show`.
+  // the client's words each frame ("": none). `hud_element watching show`, `hud_element teamscores
+  // show`.
   std::string watching, teamscores;
   int32_t team_self = 1;                          // hud_team_self: the viewer's own row too
   std::vector<ge::shooter::FragIcon> frag_icons;  // the art's guns by weapon word (fill_hud)
@@ -192,8 +194,8 @@ void keep_overlays_only(Hud& hud);
 // message.
 
 // THE FRAG FEED AND THE TEAM OVERLAY (genres/shooter/frag_feed.hpp, team_overlay.hpp), in every
-// look and under a game's own bar, each off until the player turns it on (`hud_fragfeed_show 1`,
-// `hud_team_show 1`), so a game looks as it always did until asked:
+// look and under a game's own bar, each off until the player turns it on (`hud_element fragfeed
+// show 1`, `hud_element team show 1`), so a game looks as it always did until asked:
 //   - `fragfeed` (top left, under the notify lines): the last deaths as killer, the weapon's
 //     picture and victim, read off the lines the server prints by the loaded game's death lines
 //     (`Hud::obituaries`, `told_frag`); while it shows, those lines stay out of the notify feed.
@@ -217,8 +219,8 @@ std::string_view shown_name(const Hud& hud, std::string_view name);
 // lines read it as a death, it goes on the frag feed. True when the feed shows it, so the caller
 // keeps the line out of the notify feed.
 bool told_frag(Hud& hud, std::string_view line, double t);
-// Whether the player has the team overlay on (`hud_team_show`): the client fills `team_rows`
-// only then.
+// Whether the player has the team overlay on (`hud_element team show`): the client fills
+// `team_rows` only then.
 bool team_overlay_on(const Hud& hud);
 // The chat lines placed by pixels of a game's own 2D drawing (Quake II's scr_chathud_x and _y),
 // `scale` screen px each, on frame `f`: `x` from the left; `y` the lines' top from the top, or

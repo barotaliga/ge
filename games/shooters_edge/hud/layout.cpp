@@ -159,7 +159,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                     .max = 16,
                     .values = "1: the newest line alone; 4: four lines, the oldest dropped first "
                               "(the default); 16: the most",
-                    .related = "hud_fragfeed_show hud_fragfeed_time"},
+                    .related = "hud_element hud_fragfeed_time"},
                    &hud.fragfeed_lines);
   con.cvars().bind({.name = "hud_fragfeed_time",
                     .fallback = "4",
@@ -169,14 +169,14 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                     .max = 60,
                     .values = "0.5: gone at once; 4: a line stays four seconds, then fades (the "
                               "default); 60: the longest",
-                    .related = "hud_fragfeed_show hud_fragfeed_lines"},
+                    .related = "hud_element hud_fragfeed_lines"},
                    &hud.fragfeed_time);
   con.cvars().bind({.name = "hud_team_self",
                     .fallback = "1",
                     .help = "Whether the team overlay has a row for you too.",
                     .kind = ge::console::CvarKind::boolean,
                     .values = "0: your teammates alone; 1: you too (the default)",
-                    .related = "hud_team_show"},
+                    .related = "hud_element"},
                    &hud.team_self);
   con.cvars().bind({.name = "hud_names_short",
                     .fallback = "0",
@@ -185,7 +185,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                     .kind = ge::console::CvarKind::boolean,
                     .values = "0: every name whole (the default); 1: the front players of a "
                               "team share, up to its last mark, is left out",
-                    .related = "hud_names_prefixes hud_fragfeed_show hud_team_show"},
+                    .related = "hud_names_prefixes hud_element"},
                    &hud.names_short);
   con.cvars().bind({.name = "hud_names_prefixes",
                     .fallback = "",
@@ -233,7 +233,7 @@ void add_cvars(ge::console::Console& con, Hud& hud) {
                     .kind = ge::console::CvarKind::boolean,
                     .values = "0: the ammunition in hand alone; 1: all four (the default)"},
                    &hud.ammo_all);
-  gh::add_hud_cvars(con, hud.layout);
+  gh::add_hud_console(con, hud.layout);
   // What a player reads next after each of these (the Related line in their help).
   constexpr std::pair<const char*, const char*> kRelated[] = {{"sizeup", "sizedown viewsize"},
                                                               {"sizedown", "sizeup viewsize"}};
