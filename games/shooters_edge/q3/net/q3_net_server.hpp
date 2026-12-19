@@ -28,7 +28,8 @@
 
 namespace shooters_edge::net {
 
-// What the kit's server end needs of Quake III Arena (gen3/server_end.hpp says each).
+// What the kit's server and client ends need of Quake III Arena (gen3/server_end.hpp and
+// client_end.hpp say each).
 struct Q3EndGame {
   using Records = Q3Records;
   using Command = Q3Command;
@@ -39,6 +40,10 @@ struct Q3EndGame {
   static void read_command_keyed(ge::gen3::BitReader& r, uint32_t key, const Command& from,
                                  Command& to) {
     q3_read_command_keyed(r, key, from, to);
+  }
+  static void write_command_keyed(ge::gen3::BitWriter& w, uint32_t key, const Command& from,
+                                  const Command& to) {
+    q3_write_command_keyed(w, key, from, to);
   }
 };
 
