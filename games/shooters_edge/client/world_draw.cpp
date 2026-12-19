@@ -384,6 +384,9 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
   if (o.mode == ba::Mode::v2 && f.has_map && o.lighting == ba::Lighting::lightmaps &&
       o.rebake_bounce && !f.scene.rebaked.rgb9e5.empty())
     o.lighting = ba::Lighting::rebaked;
+  // r_light_sources 2: the sky's light in real time over the rebaked light, the sun (or the moon)
+  // through the sky openings with its shadows, dimmed as the clouds pass.
+  if (o.lighting == ba::Lighting::rebaked && f.picture->light_sources >= 2) o.sky_sun = 1;
   if (f.warm_cubes >= 0) {  // warmed up over frames: the first frame's cubes under a budget too
     o.first_all = false;
     o.fresh_cubes = f.warm_cubes;

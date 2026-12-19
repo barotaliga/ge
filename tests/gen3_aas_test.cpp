@@ -5,6 +5,7 @@
 //
 // ge:summary Test: the kit's bot map alone: written and read back, a point's area, a route across
 // ge:keywords test aas bot-map aas_read aas_bytes aas_area_at aas_route tfl presence-box
+// ge:keywords aas-version-8 steepness aas_marks do-not-enter-large
 // ge:skill gen3 bots testing
 #include <cstdint>
 #include <string>
@@ -57,6 +58,55 @@ TEST(a_bot_map_reads_back_what_was_written) {
   CHECK(gn::aas_bytes(read) == bytes);
   CHECK(gn::aas_area_at(read, {-40, 0, 16}) == 1);
   CHECK(gn::aas_area_at(read, {40, 0, 16}) == 2);
+}
+
+TEST(a_version_8_bot_map_keeps_each_area_s_steepness) {
+  gn::Aas a = two_rooms();
+  a.version = 8;
+  a.settings[1].steepness = 0.25f;
+  const std::vector<uint8_t> bytes = gn::aas_bytes(a);
+  CHECK(bytes.size() ==
+        gn::aas_bytes(two_rooms()).size() + size_t{12});  // four more bytes an area, three areas
+  gn::Aas read;
+  std::string error;
+  CHECK_MSG(gn::aas_read(bytes, read, error), error);
+  CHECK(read.version == 8);
+  CHECK(read.settings[1].steepness == 0.25f && read.settings[2].steepness == 0);
+  CHECK(gn::aas_bytes(read) == bytes);
+  // Version 5 keeps none: written as 5, the steepness is gone.
+  read.version = 5;
+  gn::Aas five;
+  CHECK_MSG(gn::aas_read(gn::aas_bytes(read), five, error), error);
+  CHECK(five.version == 5 && five.settings[1].steepness == 0);
+}
+
+TEST(a_version_8_run_across_an_area_costs_more_on_steep_ground_and_rounds_up) {
+  gn::Aas a = two_rooms();
+  // Version 5: a third of 50 units (16.5), the fraction dropped; version 8 rounds it up.
+  CHECK(gn::aas_area_time(a, 1, {0, 0, 0}, {50, 0, 0}) == 16);
+  a.version = 8;
+  CHECK(gn::aas_area_time(a, 1, {0, 0, 0}, {50, 0, 0}) == 17);
+  a.settings[1].steepness = 0.5f;  // 100 × (1 + 9.5) × 0.33
+  CHECK(gn::aas_area_time(a, 1, {0, 0, 0}, {100, 0, 0}) == 347);
+}
+
+TEST(a_version_8_bot_map_s_marks_sit_on_their_own_bits) {
+  const gn::AasMarks five = gn::aas_marks(5), eight = gn::aas_marks(8);
+  CHECK(five.mover == gn::kAasMover && five.not_red == gn::kAasNotRed && five.bridge != 0);
+  CHECK(eight.mover == gn::kAas8Mover && eight.do_not_enter_large == gn::kAas8DoNotEnterLarge);
+  CHECK(eight.not_red == 0 && eight.not_blue == 0 && eight.bridge == 0);
+  // A route into an area a large body must not enter needs the bit, unless it starts there.
+  gn::Aas a = two_rooms();
+  a.version = 8;
+  a.settings[2].contents = gn::kAas8DoNotEnterLarge;
+  gn::AasRoutes routes = gn::aas_routes(a);
+  int32_t time = 0, way = 0;
+  CHECK((routes.area_tfl[2] & gn::tfl::kDoNotEnterLarge) != 0);
+  CHECK(gn::aas_route(routes, 1, nullptr, 2, gn::tfl::kDefault, time, way));  // the goal's own
+  // In a version 5 map the same bit is a mover's, which bars nothing.
+  a.version = 5;
+  gn::AasRoutes old = gn::aas_routes(a);
+  CHECK((old.area_tfl[2] & gn::tfl::kDoNotEnterLarge) == 0);
 }
 
 TEST(a_bot_map_naming_no_box_uses_the_standard_body) {

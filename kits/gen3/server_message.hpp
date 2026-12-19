@@ -76,6 +76,24 @@ constexpr int kStreamEntities = 2048;      // the ring the held snapshots' entit
 constexpr int kReliableCommands = 64;      // commands held for a repeat
 constexpr int kAreaBytes = 32;
 
+// THE WIRE'S LIMITS: the defaults above, or a game's own when its records name them (a later game
+// keeps more config strings, more commands held and longer messages): `static constexpr
+// WireLimits kLimits = {...};` in its `Records`.
+struct WireLimits {
+  int config_strings = kConfigStrings;
+  int reliable_commands = kReliableCommands;  // a power of two
+  size_t message_bytes = kMaxMessage;         // the longest message, and recording block
+};
+template <class Records>
+constexpr WireLimits limits_of() {
+  if constexpr (requires { Records::kLimits; })
+    return Records::kLimits;
+  else
+    return WireLimits{};
+}
+template <class Records>
+constexpr int kReliableCommandsOf = limits_of<Records>().reliable_commands;
+
 // A snapshot's flags.
 constexpr uint8_t kSnapRateDelayed = 1;  // held back by the client's rate
 constexpr uint8_t kSnapNotActive = 2;    // the client is not in the game yet
@@ -94,7 +112,8 @@ constexpr int kEntityNoneOf = kMaxEntitiesOf<Records> - 1;
 template <class Records>
 struct GameState {
   int32_t command_sequence = 0;
-  std::vector<std::string> strings = std::vector<std::string>(kConfigStrings);
+  std::vector<std::string> strings =
+      std::vector<std::string>(size_t(limits_of<Records>().config_strings));
   std::vector<typename Records::Entity> baselines =
       std::vector<typename Records::Entity>(size_t(kMaxEntitiesOf<Records>));
   int32_t client = 0;
@@ -136,7 +155,7 @@ struct ServerStream {
   Snapshot<Records> newest;          // the last valid snapshot
   int32_t command_acknowledged = 0;  // the newest client command the server said it took
   int32_t command_sequence = 0;      // the newest server command held
-  std::array<std::string, kReliableCommands> commands;
+  std::array<std::string, kReliableCommandsOf<Records>> commands;
 
   // Entity `i` of a held snapshot.
   const Entity& entity(const Snapshot<Records>& s, int i) const {
@@ -144,7 +163,7 @@ struct ServerStream {
   }
   // A server command by its sequence, while held.
   const std::string& command(int32_t sequence) const {
-    return commands[size_t(sequence & (kReliableCommands - 1))];
+    return commands[size_t(sequence & (kReliableCommandsOf<Records> - 1))];
   }
 };
 
@@ -211,8 +230,9 @@ bool rewrite_server_message(const ServerStream<Records>& stream, const MessageNe
 // The parts of a message that hold no record, shared by every game's instantiation.
 namespace server_message_detail {
 bool fail(std::string& error, std::string what);
-void read_command(int32_t& command_sequence, std::span<std::string, kReliableCommands> commands,
-                  BitReader& r, MessageNews& news);
+// `commands` holds a power of two of them; a config string's index stops at `strings`' size.
+void read_command(int32_t& command_sequence, std::span<std::string> commands, BitReader& r,
+                  MessageNews& news);
 bool read_config_string(std::vector<std::string>& strings, size_t& chars, BitReader& r,
                         std::string& error);
 bool read_download(BitReader& r, MessageNews& news, std::string& error);
