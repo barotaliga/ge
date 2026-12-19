@@ -1,6 +1,6 @@
 // A BOT MAP BUILT FROM A MAP FILE, ITS SECOND STEP: THE AREAS (M83c phase 2). The space
-// (q3_botmap_space.hpp) is a tree whose open leaves are the places a player's box fits; a bot map
-// (q3_aas.hpp) is those places as convex areas with faces, settings and a tree that finds them.
+// (botmap_space.hpp) is a tree whose open leaves are the places a player's box fits; a bot map
+// (aas.hpp) is those places as convex areas with faces, settings and a tree that finds them.
 //
 // - **Areas from leaves**: each open leaf an area, each portal of one a face. A face onto solid is
 //   a wall, and a floor when it faces up more steeply than a player can stand (0.7); a face from a
@@ -27,22 +27,22 @@
 // every machine.
 //
 // ge:summary A bot map's areas built from its space: leaves to areas, floor cuts, joins, stored
-// ge:keywords q3 bot-map aas-build botmap areas gravity-cut area-merge face-merge ground-face
-// ge:keywords gap-face q3_botmap_areas q3_aas_bytes m83c ladder-face ladder-area
-// ge:skill bots shooter brush
+// ge:keywords bot-map aas-build botmap areas gravity-cut area-merge face-merge ground-face
+// ge:keywords gap-face botmap_areas aas_bytes m83c ladder-face ladder-area
+// ge:skill gen3 bots brush
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #pragma once
 
 #include <cstdint>
 #include <string>
 
-#include "shooters_edge/q3/server/q3_aas.hpp"
-#include "shooters_edge/q3/server/q3_botmap_space.hpp"
+#include "gen3/aas.hpp"
+#include "gen3/botmap_space.hpp"
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 
-struct Q3BotAreas {
-  Q3Aas aas;
+struct BotAreas {
+  Aas aas;
   // How it went: the leaves taken as areas, the floor cuts, the areas and faces joined, the faces
   // left out as too small to keep.
   int32_t leaves = 0, cuts = 0, joins = 0, face_joins = 0, tiny = 0;
@@ -53,7 +53,6 @@ struct Q3BotAreas {
 
 // The bot map of `space` into `out` (its checksum `map_checksum`); false with why when the space
 // has no open leaf.
-bool q3_botmap_areas(const Q3BotSpace& space, int32_t map_checksum, Q3BotAreas& out,
-                     std::string& error);
+bool botmap_areas(const BotSpace& space, int32_t map_checksum, BotAreas& out, std::string& error);
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3

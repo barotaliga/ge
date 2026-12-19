@@ -1,7 +1,7 @@
 // A BOT MAP BUILT FROM A MAP FILE, ITS THIRD STEP: THE WAYS (M83c phase 3). The areas
-// (q3_botmap_areas.hpp) say where a bot can be; the ways say how it gets from one area into
+// (botmap_areas.hpp) say where a bot can be; the ways say how it gets from one area into
 // another, what that asks of it and what it costs. They are found by the bots' own movement
-// numbers (`Q3AasPhysics`) and their own foresight (`q3_aas_predict`), so a built map asks of a
+// numbers (`AasPhysics`) and their own foresight (`aas_predict`), so a built map asks of a
 // bot only what the bots can do.
 //
 // - **Swimming**: between two liquid areas that share a face, through its middle.
@@ -31,19 +31,19 @@
 //   it at its target) throws a body, foreseen through any pad it lands on again; a pad that throws
 //   nearly straight up also reaches every floor above it a body can steer onto at under 150.
 // - **Never from a jump pad or a teleporter** into an ordinary area otherwise.
-// - **Lifts, bobbing platforms and blast jumps** come from q3_botmap_movers.hpp, with the gear a
-//   blast jump needs passed in (`q3_bot_blast_gear` gives Quake III Arena's own).
+// - **Lifts, bobbing platforms and blast jumps** come from botmap_movers.hpp, with the gear a
+//   blast jump needs passed in (the game's own `BlastGear`).
 // - **Clusters** last: the areas cut at their doorways into the routing's clusters
-//   (q3_botmap_clusters.hpp).
+//   (botmap_clusters.hpp).
 //
 // The areas are taken in order and the candidates by a grid of their boxes in a fixed order, so
 // the ways are the same on every machine.
 //
 // ge:summary A bot map's ways built from its areas: swim, walk, step, barrier jump,
 // ge:summary water jump, ledges and jumps
-// ge:keywords q3 bot-map aas-build botmap ways reachability walk-off-ledge barrier-jump water-jump
-// ge:keywords jump travel-time q3_botmap_ways m83c ladder climb
-// ge:skill bots shooter
+// ge:keywords bot-map aas-build botmap ways reachability walk-off-ledge barrier-jump water-jump
+// ge:keywords jump travel-time botmap_ways m83c ladder climb
+// ge:skill gen3 bots
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #pragma once
 
@@ -51,26 +51,24 @@
 #include <cstdint>
 
 #include "brush/map.hpp"
-#include "shooters_edge/q3/server/q3_aas.hpp"
-#include "shooters_edge/q3/server/q3_bot_settings.hpp"
-#include "shooters_edge/q3/server/q3_botmap_clusters.hpp"
-#include "shooters_edge/q3/server/q3_botmap_movers.hpp"
+#include "gen3/aas.hpp"
+#include "gen3/bot_settings.hpp"
+#include "gen3/botmap_clusters.hpp"
+#include "gen3/botmap_movers.hpp"
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 
-struct Q3BotWays {
-  std::array<int32_t, kQ3TravelKinds> by_kind{};  // the ways made, by their Q3Travel
-  int32_t ways = 0, way_areas = 0;                // all the ways; the areas with a way out
-  int32_t pairs = 0, foresights = 0;              // area pairs looked at; jumps foreseen
-  Q3BotClusters clusters;                         // the routing's clusters cut at doorways
+struct BotWays {
+  std::array<int32_t, kTravelKinds> by_kind{};  // the ways made, by their Travel
+  int32_t ways = 0, way_areas = 0;              // all the ways; the areas with a way out
+  int32_t pairs = 0, foresights = 0;            // area pairs looked at; jumps foreseen
+  BotClusters clusters;                         // the routing's clusters cut at doorways
 };
 
 // The ways between the areas of `aas` (built with no ways from `map`), stored in it, and every
-// area put in a cluster (q3_botmap_clusters.hpp); `settings` give the bots' movement numbers,
-// `gear` what a blast jump aims for and how hard the blast lifts (q3_botmap_movers.hpp).
-void q3_botmap_ways(Q3Aas& aas, const ge::brush::Map& map, const Q3BotSettings& settings,
-                    const Q3BotBlastGear& gear, Q3BotWays& out);
-// Quake III Arena's own gear: its items' parts and its rocket's blast.
-Q3BotBlastGear q3_bot_blast_gear();
+// area put in a cluster (botmap_clusters.hpp); `settings` give the bots' movement numbers,
+// `gear` what a blast jump aims for and how hard the blast lifts (botmap_movers.hpp).
+void botmap_ways(Aas& aas, const ge::brush::Map& map, const BotSettings& settings,
+                 const BlastGear& gear, BotWays& out);
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3

@@ -71,7 +71,7 @@ struct Q3ModBots {
   std::string entities;  // the map's own entity text
 
   // THE LIBRARY.
-  Q3BotSettings settings = q3_bot_settings();
+  Q3BotSettings settings = ge::gen3::bot_settings();
   bool set_up = false, loaded = false, ready = false;
   std::unique_ptr<Q3Aas> aas = std::make_unique<Q3Aas>();
   std::unique_ptr<Q3BotLib> lib;

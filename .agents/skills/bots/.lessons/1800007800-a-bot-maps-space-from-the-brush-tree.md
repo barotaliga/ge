@@ -1,7 +1,7 @@
 ---
 title: A bot map's space from the map compiler's brush tree: grow outward, mend slivers, shut flat leaves
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_botmap_space.cpp
+scope: kits/gen3/botmap_space.cpp
 concepts: [bot-map, aas-build, botmap, presence-box, brush-tree, se-q3-botmap, m83c]
 ---
 

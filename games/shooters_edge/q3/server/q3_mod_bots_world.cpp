@@ -111,9 +111,9 @@ int32_t load_map(Q3ModBots& b, const std::string& name) {
   std::vector<Q3BotHands> hands = b.lib ? std::move(b.lib->hands) : std::vector<Q3BotHands>{};
   auto aas = std::make_unique<Q3Aas>();
   std::vector<std::string> said;
-  const Q3BotMapFiles files = q3_botmap_files(b.read, b.keep_folder);
-  const bool valid = q3_botmap_for(name, files, b.settings, q3_bot_blast_gear(), *aas, said,
-                                   error) != Q3BotMapFrom::none;
+  const Q3BotMapFiles files = ge::gen3::botmap_files(b.read, b.keep_folder);
+  const bool valid = ge::gen3::botmap_for(name, files, b.settings, q3_bot_blast_gear(), *aas, said,
+                                          error) != Q3BotMapFrom::none;
   for (const std::string& line : said) say(b, line);
   if (!valid) {
     say(b, "The bots cannot play this map: " + error + ".");

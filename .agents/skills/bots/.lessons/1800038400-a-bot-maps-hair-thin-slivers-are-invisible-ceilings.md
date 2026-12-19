@@ -1,7 +1,7 @@
 ---
 title: A built bot map's hair-thin slivers and near-equal planes are invisible ceilings
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_botmap_space.cpp
+scope: kits/gen3/botmap_space.cpp
 concepts: [bot-map, aas-build, botmap, flat-leaf, patch, plane, trace, jump-pad, m83c, se-q3-botmap]
 ---
 

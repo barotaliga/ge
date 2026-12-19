@@ -1,7 +1,7 @@
 ---
 title: A bot map's areas from the built space: cut floors from drops, join convex rooms, fold the tree
 date: 2026-12-06
-scope: games/shooters_edge/q3/server/q3_botmap_areas.cpp
+scope: kits/gen3/botmap_areas.cpp
 concepts: [bot-map, aas-build, botmap, areas, gravity-cut, se-q3-botmap, m83c]
 ---
 

@@ -29,7 +29,6 @@
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
 #include "shooters_edge/q3/server/q3_bot_world.hpp"
 #include "shooters_edge/q3/server/q3_botmap.hpp"
-#include "shooters_edge/q3/server/q3_botmap_ways.hpp"
 
 namespace shooters_edge::server {
 namespace gp = ge::progs;
@@ -314,12 +313,12 @@ inline void print_all_notes(Q3ModBots& b) {
 }
 
 inline float setting(const Q3ModBots& b, std::string_view name, float fallback) {
-  const std::string text = q3_bot_setting(b.settings, name);
+  const std::string text = ge::gen3::bot_setting(b.settings, name);
   return text.empty() ? fallback : static_cast<float>(std::atof(text.c_str()));
 }
 inline std::string setting_text(const Q3ModBots& b, std::string_view name,
                                 std::string_view fallback) {
-  std::string text = q3_bot_setting(b.settings, name);
+  std::string text = ge::gen3::bot_setting(b.settings, name);
   return text.empty() ? std::string(fallback) : text;
 }
 

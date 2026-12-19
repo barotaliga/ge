@@ -1,5 +1,5 @@
 // A BOT MAP BUILT FROM A MAP FILE, ITS FIRST STEP: THE SPACE a bot can be in (M83c phase 1). A
-// bot map (q3_aas.hpp) is made of the places where a player's box can stand, so its walls are the
+// bot map (aas.hpp) is made of the places where a player's box can stand, so its walls are the
 // map's solids grown by that box: a point of the grown space is where the box's middle can be.
 //
 // - **The solids**, from any family the brush reader takes: 38's and 46's brushes as stored,
@@ -27,9 +27,9 @@
 // every machine.
 //
 // ge:summary A bot map's space built from a map file of any family: solids grown by the box, leaves
-// ge:keywords q3 bot-map aas-build botmap grown-brushes presence-box bevels brush-tree leaves
-// ge:keywords q3_botmap_space flood any-family cells patches m83c
-// ge:skill bots shooter brush
+// ge:keywords bot-map aas-build botmap grown-brushes presence-box bevels brush-tree leaves
+// ge:keywords botmap_space flood any-family cells patches m83c
+// ge:skill gen3 bots brush
 // ge:test tests/shooters_edge_q3_botmap_test.cpp
 #pragma once
 
@@ -42,7 +42,7 @@
 #include "brush/map.hpp"
 #include "shooter/body_boxes.hpp"
 
-namespace shooters_edge::server {
+namespace ge::gen3 {
 
 namespace mapc = ge::brush::mapc;
 
@@ -50,14 +50,14 @@ namespace mapc = ge::brush::mapc;
 // than the move's, as the game's own bot maps have it), of the game's own body or of `body`
 // (another game's, the server's `sv_body`): its width, its heights, and for a body that never
 // ducks the standing box in the ducked one's place.
-struct Q3BotBox {
-  int32_t presence = 0;  // kQ3AasPresenceStand or kQ3AasPresenceCrouch
+struct BotBox {
+  int32_t presence = 0;  // kAasPresenceStand or kAasPresenceCrouch
   double mins[3] = {}, maxs[3] = {};
 };
-std::vector<Q3BotBox> q3_bot_boxes(const ge::shooter::BodyBoxes* body = nullptr);
+std::vector<BotBox> bot_boxes(const ge::shooter::BodyBoxes* body = nullptr);
 
-struct Q3BotSpace {
-  std::vector<Q3BotBox> boxes;  // the boxes it was cut for (q3_bot_boxes)
+struct BotSpace {
+  std::vector<BotBox> boxes;  // the boxes it was cut for (bot_boxes)
   mapc::Planes planes;
   mapc::Tree tree;
   // By the tree's node: the boxes that fit a leaf (0: solid, or not a leaf) and what it holds
@@ -83,10 +83,10 @@ struct Q3BotSpace {
 
 // The space of `map` into `out`; false with why when the map has no world, nothing a player stands
 // on, or no point entity where a player fits.
-bool q3_botmap_space(const ge::brush::Map& map, Q3BotSpace& out, std::string& error,
-                     const ge::shooter::BodyBoxes* body = nullptr);
+bool botmap_space(const ge::brush::Map& map, BotSpace& out, std::string& error,
+                  const ge::shooter::BodyBoxes* body = nullptr);
 
 // The tree's leaf `point` is in.
-int32_t q3_botmap_leaf_at(const Q3BotSpace& space, const double point[3]);
+int32_t botmap_leaf_at(const BotSpace& space, const double point[3]);
 
-}  // namespace shooters_edge::server
+}  // namespace ge::gen3
