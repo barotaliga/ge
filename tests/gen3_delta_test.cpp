@@ -1,10 +1,12 @@
 // The third generation's delta codec (gen3/delta.hpp) over a small record of its own: changed
 // fields covered up to the last one, small floats and full floats, the entity's zero bit, the
 // fields left out copied from the old record, a value sent as it was counted, lists of 16, keyed
-// values and times near and far.
+// values and times near and far, and change vectors (a common row named, or the vector spelled
+// out).
 //
 // ge:summary Test: the gen3 delta codec over a test record: fields, floats, zero bit, lists, keys
 // ge:keywords test delta field-table small-float zero-bit list-mask keyed time covered_fields
+// ge:keywords change-vector common-vectors
 // ge:skill gen3 net testing
 #include <bit>
 #include <cstdint>
@@ -136,4 +138,56 @@ TEST(a_keyed_value_and_a_time_come_back_as_sent) {
   CHECK(gn::read_time(r, 1000) == 1200);
   CHECK(gn::read_time(r, 1000) == 5000);
   CHECK(gn::read_time(r, -10) == 20);
+}
+
+namespace {
+
+// Two common rows: "x and y" and "time alone" (bit i names field i).
+constexpr uint8_t kCommonRows[] = {0b00110, 0b00001};
+const gn::ChangeVectors kCommon{kCommonRows, 1, 5, 2};
+
+// `to` against `from` as a change vector and back; `*spelled`: the vector went whole.
+Record vector_trip(const Record& from, const Record& to, bool* spelled) {
+  uint8_t buf[256] = {};
+  gn::BitWriter w{buf};
+  gn::write_vector_fields(w, kFields, kCommon, gn::record_words(from), gn::record_words(to), true);
+  gn::BitReader r{{buf, w.size()}};
+  gn::BitReader form = r;
+  *spelled = form.read_bits(1) != 0;
+  Record out;
+  gn::read_vector_fields(r, kFields, kCommon, gn::record_words(from), gn::record_words(out), true);
+  CHECK(!r.damaged);
+  return out;
+}
+
+}  // namespace
+
+TEST(a_change_vector_names_a_common_row_or_spells_itself_out) {
+  const Record from{100, 1.5f, 2, 7, -3};
+  bool spelled = true;
+  Record to = from;
+  to.x = 4, to.y = 0.25f;  // exactly row 0's fields
+  CHECK(gn::same_bits(vector_trip(from, to, &spelled), to));
+  CHECK(!spelled);
+  Record other = from;
+  other.x = 4, other.flags = 9;  // no row has x and flags
+  CHECK(gn::same_bits(vector_trip(from, other, &spelled), other));
+  CHECK(spelled);
+  Record more = from;
+  more.time = 5, more.x = 0;  // time and x: not row 1 (time alone), so spelled out
+  CHECK(gn::same_bits(vector_trip(from, more, &spelled), more));
+  CHECK(spelled);
+  CHECK(gn::same_bits(vector_trip(from, from, &spelled), from));  // nothing changed
+}
+
+TEST(a_change_vector_naming_a_row_past_the_table_marks_the_reader_damaged) {
+  uint8_t buf[8] = {};
+  gn::BitWriter w{buf};
+  w.write_bits(0, 1);
+  w.write_bits(9, 5);  // row 9 of two
+  gn::BitReader r{{buf, w.size()}};
+  Record out;
+  const Record from{};
+  gn::read_vector_fields(r, kFields, kCommon, gn::record_words(from), gn::record_words(out), true);
+  CHECK(r.damaged);
 }

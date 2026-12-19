@@ -11,6 +11,7 @@
 #include "gen3/aas_route.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 
 #include <deque>
@@ -19,7 +20,7 @@ namespace ge::gen3 {
 
 namespace {
 
-constexpr float kWalkFactor = 0.33f, kCrouchFactor = 1.3f, kSwimFactor = 1.0f;
+constexpr float kWalkFactor = 0.33f, kCrouchFactor = 1.3f, kSwimFactor = 1.0f, kSteepCost = 19.0f;
 
 // What entering an area needs, by what it holds: the first liquid it is filled with (or the air),
 // and each mark on it a bot must be let past.
@@ -28,15 +29,16 @@ struct Need {
 };
 constexpr Need kFilled[] = {
     {kAasWater, tfl::kWater}, {kAasSlime, tfl::kSlime}, {kAasLava, tfl::kLava}};
-constexpr Need kMarked[] = {
-    {kAasDoNotEnter, tfl::kDoNotEnter}, {kAasNotRed, tfl::kNotRed}, {kAasNotBlue, tfl::kNotBlue}};
-
-int32_t entering(const AasAreaSettings& s) {
+int32_t entering(const AasAreaSettings& s, const AasMarks& marks) {
   const auto filled = std::find_if(std::begin(kFilled), std::end(kFilled),
                                    [&](const Need& n) { return (s.contents & n.has) != 0; });
   int32_t needs = filled == std::end(kFilled) ? tfl::kAir : filled->needs;
-  for (const Need& mark : kMarked) needs |= (s.contents & mark.has) ? mark.needs : 0;
-  return needs | ((s.flags & kAasBridge) ? tfl::kBridge : 0);
+  const Need marked[] = {{kAasDoNotEnter, tfl::kDoNotEnter},
+                         {marks.do_not_enter_large, tfl::kDoNotEnterLarge},
+                         {marks.not_red, tfl::kNotRed},
+                         {marks.not_blue, tfl::kNotBlue}};
+  for (const Need& mark : marked) needs |= (s.contents & mark.has) ? mark.needs : 0;
+  return needs | ((s.flags & marks.bridge) ? tfl::kBridge : 0);
 }
 
 int32_t way_tfl(const AasWay& w) {
@@ -94,9 +96,13 @@ AasTable flood_cluster(const AasRoutes& r, int32_t cluster, int32_t goal, int32_
       if (from_cluster > 0 && from_cluster != cluster) continue;
       const int32_t k = in_cluster(aas, cluster, from);
       if (k >= size) continue;
-      const uint16_t across =
-          here.way_out < 0 ? uint16_t{0}
-                           : across_time(r, here.area, here.way_out, static_cast<int32_t>(i));
+      // Leaving toward the goal, the run across the area to the way out that set its time; in
+      // the goal itself, version 8 charges the run to its first way's start, the others none.
+      uint16_t across = 0;
+      if (here.way_out >= 0)
+        across = across_time(r, here.area, here.way_out, static_cast<int32_t>(i));
+      else if (!r.goal_across.empty() && !r.goal_across[static_cast<size_t>(here.area)].empty())
+        across = r.goal_across[static_cast<size_t>(here.area)][i];
       const auto time = static_cast<uint16_t>(here.time + across + way.time);
       uint16_t& best = t.time[static_cast<size_t>(k)];
       if (best != 0 && best <= time) continue;
@@ -229,14 +235,25 @@ int32_t tfl_of(Travel kind) {
 
 uint16_t aas_area_time(const Aas& aas, int32_t area, sh::Vec3f from, sh::Vec3f to) {
   const AasAreaSettings& s = aas.settings[static_cast<size_t>(area)];
-  float dist = sh::length(from - to);
+  const bool steep_map = aas.version == 8;
+  // Version 8 sums the squares and takes the root in double, rounded once to a float (a run
+  // that lands on a whole number keeps it).
+  const sh::Vec3f d = from - to;
+  float dist = steep_map ? static_cast<float>(std::sqrt(static_cast<double>(d.x) * d.x +
+                                                        static_cast<double>(d.y) * d.y +
+                                                        static_cast<double>(d.z) * d.z))
+                         : sh::length(d);
+  // Version 8 charges steep ground: up to twenty times the run on the steepest.
+  if (steep_map) dist *= 1.0f + s.steepness * kSteepCost;
   if (!(s.presence & kAasPresenceStand))
     dist *= kCrouchFactor;
   else if (s.flags & kAasLiquid)
     dist *= kSwimFactor;
   else
     dist *= kWalkFactor;
-  const auto whole = static_cast<int32_t>(dist);
+  // Versions 4 and 5 drop the fraction, version 8 rounds it up; never under 1.
+  auto whole = static_cast<int32_t>(dist);
+  if (steep_map && static_cast<float>(whole) < dist) ++whole;
   return static_cast<uint16_t>(whole <= 0 ? 1 : whole);
 }
 
@@ -248,8 +265,9 @@ AasRoutes aas_routes(const Aas& aas) {
   r.ins.resize(areas);
   r.across.resize(areas);
   r.disabled.resize(areas);
+  const AasMarks marks = aas_marks(aas.version);
   for (size_t a = 0; a < areas; ++a) {
-    r.area_tfl[a] = entering(aas.settings[a]);
+    r.area_tfl[a] = entering(aas.settings[a], marks);
     r.disabled[a] = (aas.settings[a].flags & kAasDisabled) != 0;
   }
   // The ways into each area, the newest found first.
@@ -271,6 +289,17 @@ AasRoutes aas_routes(const Aas& aas) {
       for (const AasRoutes::In& in : r.ins[a])
         row.push_back(aas_area_time(aas, static_cast<int32_t>(a),
                                     aas.ways[static_cast<size_t>(in.way)].end, leaving.start));
+    }
+  }
+  if (aas.version == 8) {
+    r.goal_across.resize(areas);
+    for (size_t a = 1; a < areas; ++a) {
+      const AasAreaSettings& s = aas.settings[a];
+      if (s.way_count <= 0) continue;
+      const sh::Vec3f first = aas.ways[static_cast<size_t>(s.first_way)].start;
+      for (const AasRoutes::In& in : r.ins[a])
+        r.goal_across[a].push_back(aas_area_time(aas, static_cast<int32_t>(a),
+                                                 aas.ways[static_cast<size_t>(in.way)].end, first));
     }
   }
   r.portal_most.resize(aas.portals.size());
@@ -383,10 +412,13 @@ bool aas_route(AasRoutes& r, int32_t area, const sh::Vec3f* origin, int32_t goal
   const auto areas = static_cast<int32_t>(aas.areas.size());
   const auto inside = [&](int32_t a) { return a > 0 && a < areas; };
   if (!inside(area) || !inside(goal)) return false;
-  const auto shut = [&](int32_t a) {
-    return (aas.settings[static_cast<size_t>(a)].contents & kAasDoNotEnter) != 0;
+  // A start or goal in an area a bot must not enter lets it through such areas.
+  const auto shut = [&](int32_t a, int32_t mark) {
+    return (aas.settings[static_cast<size_t>(a)].contents & mark) != 0;
   };
-  if (shut(area) || shut(goal)) allowed |= tfl::kDoNotEnter;
+  if (shut(area, kAasDoNotEnter) || shut(goal, kAasDoNotEnter)) allowed |= tfl::kDoNotEnter;
+  const int32_t large = aas_marks(aas.version).do_not_enter_large;
+  if (large != 0 && (shut(area, large) || shut(goal, large))) allowed |= tfl::kDoNotEnterLarge;
   RouteAsk ask(r, area, origin, goal, allowed);
   const int32_t shared = ask.shared_cluster();
   if (shared != 0) {
