@@ -336,7 +336,8 @@ TEST(the_windows_bots_join_a_game_played_alone_on_a_loopback_port) {
 }
 
 // The window's BOTS row with `bots_by_sebot`: the server seats none, and the match keeps the count
-// for the window to start as sebot children; without it the server seats them as before.
+// for the window to start as sebot children; without it the server seats them as before, and so
+// it does when classic remix's `cr_bots` names another game's bots (the server seats those guests).
 TEST(the_windows_bots_row_is_left_to_sebot_children) {
   const auto three = [](cl::ListenOptions& o) { o.bots = 3; };
   cl::Listen by_sebot;
@@ -350,6 +351,14 @@ TEST(the_windows_bots_row_is_left_to_sebot_children) {
   cl::Listen seated;
   if (!start(seated, {}, nullptr, nullptr, 0, "", three)) return;
   CHECK(seated.bots_due == 0 && seated.match->config.bots == 3);
+  cl::Listen guests;
+  if (!start(guests, {}, nullptr, nullptr, 0, "", [&](cl::ListenOptions& o) {
+        three(o);
+        o.bots_by_sebot = true;
+        o.guest_bots = "q3";
+      }))
+    return;
+  CHECK(guests.bots_due == 0 && guests.match->config.bots == 3);
 }
 
 // sv_open_port in the window: the router is asked to forward the port others join on while a match
