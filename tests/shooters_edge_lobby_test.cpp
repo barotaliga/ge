@@ -18,12 +18,8 @@
 #include <thread>
 #include <vector>
 
-#include "bot/q1/match.hpp"
-#include "bot/q1/squad_q1.hpp"
-#include "bot/squad/beside.hpp"
+#include "bot/q1/listen_beside.hpp"
 #include "check.hpp"
-#include "net/sim_network.hpp"
-#include "server/server.hpp"
 #include "progs/layout.hpp"
 #include "progs/vm.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -43,7 +39,6 @@ namespace sv = shooters_edge::server;
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
 namespace se = shooters_edge::net;
-namespace gn = ge::net;
 
 bool said(const sv::Lobby& l, const std::string& part) {
   for (const std::string& s : l.said)
@@ -135,37 +130,19 @@ TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
   std::string error;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
   // The halls, hosted on the simulated network for three sebot clients to join.
-  std::vector<uint8_t> bsp;
-  CHECK_MSG(se::team_halls_bsp(bsp, error), error);
-  const auto halls = [&] { return cl::map_from_bytes(bsp, "halls", error); };
-  gn::SimNetwork net = gn::make_sim_network(1, {});
-  gn::Transport port;
-  gn::open_sim_transport(port, net, gn::sim_address(0, 27500));
+  se::ListenBeside b;
   cl::Listen l;
   cl::ListenOptions opt = shooters_edge::net::listen_options();
   opt.console = {"deathmatch 1", "fraglimit 20", "timelimit 10"};
   opt.lobby = true;
   opt.lobby_settings.countdown_s = 2;
-  opt.transport = &port;
+  CHECK_MSG(se::listen_beside_open(b, opt, error), error);
+  const auto halls = [&] { return se::listen_beside_map(b, error); };
   std::unique_ptr<cl::LoadedMap> map = halls();
   CHECK_MSG(map != nullptr, error);
   CHECK_MSG(cl::listen_start(l, progs, std::move(map), opt, error), error);
-  se::Beside bots;
-  se::BesideConfig bc;
-  bc.game = &se::squad_q1();
-  bc.net = &net;
-  bc.server = gn::sim_address(0, 27500);
-  bc.sides = {{"", 4, 3}};
-  bc.ready = true;
-  bc.read_file = [&bsp](const std::string&, const std::string& path) {
-    return path == "maps/halls.bsp" ? bsp : std::vector<uint8_t>{};
-  };
   sh::MoveCmd idle;
-  const auto frame = [&] {
-    gn::sim_advance(net, ge::server::server_next_us(*l.match));
-    cl::listen_frame(l, idle);
-    se::beside_tick(bots, l.match->now_us);
-  };
+  const auto frame = [&] { se::listen_beside_frame(b, l, idle); };
   CHECK(l.room != nullptr);
   CHECK(l.room->lobby.seats[0].used);
   // The player opens on the lobby's screen, off the map, until he joins the warmup.
@@ -177,15 +154,8 @@ TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
   // Warmup holds the limits off.
   CHECK(l.server->cvars.find("fraglimit")->number == 0);
   CHECK(l.server->cvars.find("timelimit")->number == 0);
-  CHECK_MSG(se::beside_start(bots, bc, error), error);
-  const auto all_ready = [&] {
-    if (se::beside_on_map(bots) < 3) return false;
-    for (const auto& t : bots.sides)
-      if (!t->seats[0]->said_ready) return false;
-    return true;
-  };
-  for (int f = 0; f < 1500 && !all_ready(); f++) frame();
-  for (int f = 0; f < 20; f++) frame();  // their `ready` reaches the server
+  CHECK_MSG(se::listen_beside_bots(b, 3, true, error), error);
+  CHECK(se::listen_beside_wait(b, l));  // in the warmup, each ready
   CHECK(sv::lobby_seated(l.room->lobby) == 4);
   CHECK(sv::lobby_ready_count(l.room->lobby) == 3);
   CHECK(l.server->clients[3].active);
@@ -264,10 +234,10 @@ TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
   CHECK(l.server->clients[3].active);
   // One sebot quits: its seat goes.
   std::string stopped;
-  se::bot_team_stop(*bots.sides[2], stopped);
+  se::bot_team_stop(*b.bots.sides[2], stopped);
   for (int f = 0; f < 40; f++) frame();
   CHECK(sv::lobby_seated(l.room->lobby) == 3);
-  se::beside_stop(bots);
+  se::beside_stop(b.bots);
   cl::listen_stop(l);
 }
 

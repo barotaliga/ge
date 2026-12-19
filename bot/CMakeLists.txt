@@ -61,7 +61,7 @@ endif()
 # `bot_q1_match`: the recorded team game over our own server that the labs and tests play
 # (q1/match.hpp): a server and the game's client beside the squad, so never part of `sebot`.
 if(TARGET bot_q1)
-  add_library(bot_q1_match STATIC q1/halls.cpp q1/match.cpp)
+  add_library(bot_q1_match STATIC q1/halls.cpp q1/listen_beside.cpp q1/match.cpp)
   target_link_libraries(bot_q1_match PUBLIC bot_q1 shooters_edge_bots shooters_edge_classic)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q1_match)
 endif()
