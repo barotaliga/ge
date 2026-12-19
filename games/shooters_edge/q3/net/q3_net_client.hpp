@@ -1,6 +1,6 @@
 // QUAKE III ARENA'S CLIENT END: the protocol side of a client, with no game in it and no socket.
 // Datagrams come in through `q3_client_receive` and go out through the `send` it was started
-// with; what the server sent is kept in `stream` (q3_server_message.hpp) and told as EVENTS.
+// with; what the server sent is kept in `stream` (gen3/server_message.hpp) and told as EVENTS.
 //
 // ITS WAY IN (q3_oob.hpp has the packets), each step repeated every `resend_ms` until answered:
 //
@@ -131,7 +131,7 @@ struct Q3ClientEnd {
   int32_t last_packet_ms = 0;
 
   // Our commands, by sequence; the server's acknowledgement is `stream.command_acknowledged`.
-  std::array<std::string, kQ3ReliableCommands> commands;
+  std::array<std::string, ge::gen3::kReliableCommands> commands;
   int32_t command_sequence = 0;
   std::array<Q3Command, kQ3MovesHeld> moves = {};
   int32_t move_number = 0;
@@ -139,7 +139,7 @@ struct Q3ClientEnd {
     int32_t move_number = 0;
     int32_t ms = 0;
   };
-  std::array<Sent, kQ3SnapshotBackup> sent = {};  // by our message's sequence
+  std::array<Sent, ge::gen3::kSnapshotBackup> sent = {};  // by our message's sequence
   int32_t last_send_ms = 0;
   // The round trip as this end measures it: from the newest of our messages whose moves the
   // newest snapshot's player has run, to that snapshot's arrival. 999 when none of the kept

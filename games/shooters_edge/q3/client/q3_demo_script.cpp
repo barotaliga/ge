@@ -134,7 +134,7 @@ std::vector<uint8_t> write_q3_demo(const Q3DemoScript& s) {
     ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     net::q3_write_game_state(w, game);
-    w.write_byte(net::kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     q3_demo_append(file, sequence++, {buffer.data(), w.size()});
   }
 
@@ -163,7 +163,7 @@ std::vector<uint8_t> write_q3_demo(const Q3DemoScript& s) {
     net::Q3SnapshotOut from;
     if (base) from = {base->server_time, 0, areas, &base->player, base->entities};
     net::q3_write_snapshot(w, to, base ? &from : nullptr, back, game.baselines);
-    w.write_byte(net::kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     if (lost) continue;  // the server sent it; the client never got it
     received[sequence] = f;
     received.erase(sequence - 8);

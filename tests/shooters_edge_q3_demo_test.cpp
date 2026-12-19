@@ -137,8 +137,8 @@ TEST(what_opens_as_a_recording) {
   std::vector<uint8_t> buffer(ge::gen3::kMaxMessage);
   ge::gen3::BitWriter w{buffer};
   w.write_long(0);
-  w.write_byte(cn::kQ3SvcNop);
-  w.write_byte(cn::kQ3SvcEnd);
+  w.write_byte(ge::gen3::kSvcNop);
+  w.write_byte(ge::gen3::kSvcEnd);
   std::vector<uint8_t> other;
   cl::q3_demo_append(other, 1, {buffer.data(), w.size()});
   CHECK(!cl::is_q3_demo(other));

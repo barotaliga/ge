@@ -289,7 +289,7 @@ void q3_send_write(ge::gen3::BitWriter& w, Q3Sending& s, int most, int32_t now_m
   if (s.name.empty()) return;
   if (!s.refusal.empty()) {
     // Block 0 with a size no file has, and the words.
-    w.write_byte(kQ3SvcDownload);
+    w.write_byte(ge::gen3::kSvcDownload);
     w.write_short(0);
     w.write_long(-1);
     w.write_string(s.refusal);
@@ -307,7 +307,7 @@ void q3_send_write(ge::gen3::BitWriter& w, Q3Sending& s, int most, int32_t now_m
     }
     const size_t at = std::min(size_t(s.next) * kQ3SendBlock, s.file.size());
     const size_t size = std::min(kQ3SendBlock, s.file.size() - at);
-    w.write_byte(kQ3SvcDownload);
+    w.write_byte(ge::gen3::kSvcDownload);
     w.write_short(s.next);
     if (s.next == 0) w.write_long(int32_t(s.file.size()));
     w.write_short(int(size));

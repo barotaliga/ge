@@ -94,7 +94,7 @@ std::vector<uint8_t> commanded(const std::vector<std::vector<std::string>>& said
     ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     cn::q3_write_game_state(w, game);
-    w.write_byte(cn::kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     cl::q3_demo_append(file, sequence++, {buffer.data(), w.size()});
   }
   cn::Q3PlayerState me = {};
@@ -108,7 +108,7 @@ std::vector<uint8_t> commanded(const std::vector<std::vector<std::string>>& said
     if (each) each(me, k);
     cn::Q3SnapshotOut to{9000 + int32_t(k) * 100, 0, {}, &me, {}};
     cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
-    w.write_byte(cn::kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     cl::q3_demo_append(file, sequence, {buffer.data(), w.size()});
   }
   cl::q3_demo_end(file);

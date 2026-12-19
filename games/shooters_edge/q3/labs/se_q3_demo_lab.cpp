@@ -562,7 +562,7 @@ void run(gl::Lab& lab) {
                    "the first in block " +
                    std::to_string(w.first_different),
                "next: read that block with the reader and the writer side by side "
-               "(q3/server/q3_server_message.cpp, q3_delta.cpp); skill: net");
+               "(kits/gen3/server_message_impl.hpp, q3/server/q3_delta.cpp); skill: net");
     if (k == 0) {
       lab.metric("script.messages", f.messages, "count");
       lab.metric("script.snapshots", f.snapshots, "count");

@@ -91,7 +91,7 @@ int32_t give_game_state(Q3CgameVm& m, int32_t to) {
   if (p == nullptr) return 0;
   std::memset(p, 0, StateRecord::kSize);
   int32_t used = 1;
-  for (int32_t i = 0; i < net::kQ3ConfigStrings; ++i) {
+  for (int32_t i = 0; i < ge::gen3::kConfigStrings; ++i) {
     const std::string& s = m.game.strings[static_cast<size_t>(i)];
     if (s.empty()) continue;
     const auto n = static_cast<int32_t>(s.size());
@@ -115,17 +115,17 @@ int32_t give_snapshot(Q3CgameVm& m, int32_t number, int32_t to) {
     gp::qvm_raise(m.vm, "the client game asked for a snapshot not yet received");
     return 0;
   }
-  if (st.newest.message - number >= net::kQ3SnapshotBackup) return 0;
+  if (st.newest.message - number >= ge::gen3::kSnapshotBackup) return 0;
   const net::Q3Snapshot& s =
-      st.snapshots[static_cast<size_t>(number & (net::kQ3SnapshotBackup - 1))];
+      st.snapshots[static_cast<size_t>(number & (ge::gen3::kSnapshotBackup - 1))];
   if (!s.valid || s.message != number) return 0;
-  if (st.entities_read - s.first_entity >= net::kQ3StreamEntities) return 0;
+  if (st.entities_read - s.first_entity >= ge::gen3::kStreamEntities) return 0;
   uint8_t* p = gp::qvm_ptr(m.vm, to, SnapRecord::kSize, "a snapshot");
   if (p == nullptr) return 0;
   put<int32_t>(p + SnapRecord::kFlags, s.flags);
   put<int32_t>(p + SnapRecord::kPing, 0);
   put<int32_t>(p + SnapRecord::kTime, s.server_time);
-  std::memcpy(p + SnapRecord::kAreas, s.areas, net::kQ3AreaBytes);
+  std::memcpy(p + SnapRecord::kAreas, s.areas, ge::gen3::kAreaBytes);
   std::memcpy(p + SnapRecord::kPlayer, &s.player, sizeof s.player);
   const int32_t count = std::min(s.entity_count, SnapRecord::kMost);
   put<int32_t>(p + SnapRecord::kCount, count);
@@ -144,7 +144,7 @@ int32_t take_command(Q3CgameVm& m, int32_t number) {
     gp::qvm_raise(m.vm, "the client game asked for a server command not yet received");
     return 0;
   }
-  if (number <= st.command_sequence - net::kQ3ReliableCommands) return 0;  // gone by
+  if (number <= st.command_sequence - ge::gen3::kReliableCommands) return 0;  // gone by
   std::string text = st.command(number);
   std::vector<std::string> words;
   ge::gen3::line_words(text, words);

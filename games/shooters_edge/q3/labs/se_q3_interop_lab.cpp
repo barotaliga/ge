@@ -198,7 +198,7 @@ void join(gl::Lab& lab, const std::string& server) {
             const double size = double(c.bytes_in - bytes_before);
             (s.delta_message >= 0 ? delta_s : whole_s).push_back(at);
             (s.delta_message >= 0 ? delta_bytes : whole_bytes).push_back(size);
-            if (s.flags & sn::kQ3SnapNotActive) break;
+            if (s.flags & ge::gen3::kSnapNotActive) break;
             lag_ms_most = std::max(lag_ms_most, s.server_time - s.player.command_time);
             if (have_origin) {
               const double dx = double(s.player.origin[0]) - double(last_origin[0]);
@@ -393,7 +393,7 @@ void serve(gl::Lab& lab, int port) {
       if (sc::q3_demo_next(demo, error) != sc::Q3DemoRead::message) return false;
       for (int32_t i = demo.news.first_command; i <= demo.news.last_command; i++)
         commands.push_back(demo.stream.command(i));
-      if (demo.news.snapshot_valid && !(demo.stream.newest.flags & sn::kQ3SnapNotActive))
+      if (demo.news.snapshot_valid && !(demo.stream.newest.flags & ge::gen3::kSnapNotActive))
         return true;
     }
   };
@@ -430,7 +430,7 @@ void serve(gl::Lab& lab, int port) {
   // What goes out: the recording's newest snapshot at the playback's clock.
   sn::Q3PlayerState player = demo.stream.newest.player;
   std::vector<sn::Q3EntityState> entities;
-  uint8_t areas[sn::kQ3AreaBytes] = {};
+  uint8_t areas[ge::gen3::kAreaBytes] = {};
   uint8_t area_bytes = 0;
   int32_t held_time = 0;
   const auto hold = [&] {
@@ -440,7 +440,7 @@ void serve(gl::Lab& lab, int port) {
     entities.clear();
     for (int i = 0; i < s.entity_count; i++) entities.push_back(demo.stream.entity(s, i));
     area_bytes = s.area_bytes;
-    std::copy(s.areas, s.areas + sn::kQ3AreaBytes, areas);
+    std::copy(s.areas, s.areas + ge::gen3::kAreaBytes, areas);
     held_time = s.server_time;
   };
   hold();

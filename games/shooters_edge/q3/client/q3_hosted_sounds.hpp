@@ -22,8 +22,13 @@
 
 #include "shooter/vec.hpp"
 
+namespace ge::gen3 {
+template <class Records>
+struct ServerStream;
+}  // namespace ge::gen3
 namespace shooters_edge::net {
-struct Q3ServerStream;
+struct Q3Records;
+using Q3ServerStream = ge::gen3::ServerStream<Q3Records>;
 }  // namespace shooters_edge::net
 
 namespace shooters_edge::client {

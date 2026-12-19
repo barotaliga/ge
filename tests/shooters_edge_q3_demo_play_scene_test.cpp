@@ -62,7 +62,7 @@ std::vector<uint8_t> written() {
     ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     cn::q3_write_game_state(w, game);
-    w.write_byte(cn::kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     cl::q3_demo_append(file, sequence++, {buffer.data(), w.size()});
   }
   cn::Q3PlayerState me = {};
@@ -105,7 +105,7 @@ std::vector<uint8_t> written() {
     if (k == 1 || k == 2) entities.push_back(bell);  // an event entity lasts a few snapshots
     cn::Q3SnapshotOut to{5000 + k * 500, 0, {}, &me, entities};
     cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
-    w.write_byte(cn::kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     cl::q3_demo_append(file, sequence, {buffer.data(), w.size()});
   }
   cl::q3_demo_end(file);
@@ -129,7 +129,7 @@ std::vector<uint8_t> fought(bool armour = false, bool flying = false, bool speak
     ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     cn::q3_write_game_state(w, game);
-    w.write_byte(cn::kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     cl::q3_demo_append(file, sequence++, {buffer.data(), w.size()});
   }
   cn::Q3PlayerState me = {};
@@ -185,7 +185,7 @@ std::vector<uint8_t> fought(bool armour = false, bool flying = false, bool speak
     }
     cn::Q3SnapshotOut to{5000 + k * 200, 0, {}, &me, entities};
     cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
-    w.write_byte(cn::kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     cl::q3_demo_append(file, sequence, {buffer.data(), w.size()});
   }
   cl::q3_demo_end(file);
@@ -205,7 +205,7 @@ std::vector<uint8_t> killed() {
     ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     cn::q3_write_game_state(w, game);
-    w.write_byte(cn::kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     cl::q3_demo_append(file, sequence++, {buffer.data(), w.size()});
   }
   cn::Q3PlayerState me = {};
@@ -245,7 +245,7 @@ std::vector<uint8_t> killed() {
     w.write_long(0);
     cn::Q3SnapshotOut to{5000 + k * 200, 0, {}, &me, entities};
     cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
-    w.write_byte(cn::kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     cl::q3_demo_append(file, sequence, {buffer.data(), w.size()});
   }
   cl::q3_demo_end(file);
@@ -265,7 +265,7 @@ std::vector<uint8_t> own_fight() {
     ge::gen3::BitWriter w{buffer};
     w.write_long(0);
     cn::q3_write_game_state(w, game);
-    w.write_byte(cn::kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     cl::q3_demo_append(file, sequence++, {buffer.data(), w.size()});
   }
   cn::Q3PlayerState me = {};
@@ -296,7 +296,7 @@ std::vector<uint8_t> own_fight() {
     w.write_long(0);
     cn::Q3SnapshotOut to{5000 + k * 200, 0, {}, &me, entities};
     cn::q3_write_snapshot(w, to, nullptr, 0, game.baselines);
-    w.write_byte(cn::kQ3SvcEnd);
+    w.write_byte(ge::gen3::kSvcEnd);
     cl::q3_demo_append(file, sequence, {buffer.data(), w.size()});
   }
   cl::q3_demo_end(file);
