@@ -20,6 +20,8 @@
 #include <string>
 #include <vector>
 
+#include "core/libm/libm.hpp"
+#include "core/math.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "ragdoll/body.hpp"
@@ -109,8 +111,8 @@ inline void draw_lying(gl::Picture& pic, const View& v, const std::vector<Vec3>&
     for (size_t e = 0; e < 3; e++) {
       const uint32_t i = tri[t + e], j = tri[t + (e + 1) % 3];
       const Vec3 a = vert(rest, i), b = vert(rest, j);
-      const double r0 = std::hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-      const double r1 = std::hypot(at[i].x - at[j].x, at[i].y - at[j].y, at[i].z - at[j].z);
+      const double r0 = ge::core::hypot3(a.x - b.x, a.y - b.y, a.z - b.z);
+      const double r1 = ge::core::hypot3(at[i].x - at[j].x, at[i].y - at[j].y, at[i].z - at[j].z);
       v.line(pic, at[i], at[j], r0 > 1e-4 && r1 / r0 > 1.5 ? kTorn : kSkin);
     }
   double floor = 1e30;
@@ -143,10 +145,10 @@ struct Bend {
 
 inline double bend_deg(const Vec3& a, const Vec3& j, const Vec3& b) {
   const Vec3 u{j.x - a.x, j.y - a.y, j.z - a.z}, w{b.x - j.x, b.y - j.y, b.z - j.z};
-  const double lu = std::hypot(u.x, u.y, u.z), lw = std::hypot(w.x, w.y, w.z);
+  const double lu = ge::core::hypot3(u.x, u.y, u.z), lw = ge::core::hypot3(w.x, w.y, w.z);
   if (lu < 1e-9 || lw < 1e-9) return 0;
   const double c = std::clamp((u.x * w.x + u.y * w.y + u.z * w.z) / (lu * lw), -1.0, 1.0);
-  return std::acos(c) * 180.0 / 3.14159265358979323846;
+  return ge::core::libm::acos(c) * 180.0 / 3.14159265358979323846;
 }
 
 // The rig's bends over `frames` of the mesh (its own, before the spare ones) and as `body` lies.
