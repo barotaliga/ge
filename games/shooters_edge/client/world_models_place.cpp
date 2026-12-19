@@ -41,7 +41,6 @@
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_look.hpp"
 #endif
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::client {
@@ -286,7 +285,7 @@ void place_models(const Listen& l, std::vector<Placed>& out) {
                                ? sv::info_value(s.clients[size_t(me - 1)].userinfo, "team")
                                : std::string{};
   const int models = int(s.models.size());
-  const bool qc = l.rules != nullptr && sv::qc_of(*l.rules) != nullptr;
+  const bool qc = program_vm(l) != nullptr;
   const ClientModule* rules_module = listen_module(l);  // its rows carry Quake II's look bits
   const bool q2 = rules_module != nullptr && rules_module->q2_look_bits;
   (void)q2;  // read only by Quake II's look bits, left out of a build without it

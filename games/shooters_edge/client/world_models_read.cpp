@@ -46,7 +46,6 @@
 #if SE_BUILT_Q2
 #include "shooters_edge/q2/defs/q2_look.hpp"
 #endif
-#include "shooters_edge/q1/server/qc_server.hpp"
 #include "vfs/search.hpp"
 
 namespace shooters_edge::client {

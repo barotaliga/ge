@@ -47,6 +47,10 @@
 #include "shooters_edge/server/rules_world.hpp"
 #include "shooters_edge/sim/mod_host.hpp"
 
+namespace ge::progs {
+struct Vm;
+}  // namespace ge::progs
+
 namespace ge::brush {
 struct Map;
 }
@@ -300,6 +304,10 @@ struct RunnerCalls {
   // The areas seen from `eye` as the map's area bits (a client's frame); null: the rules keep no
   // areas.
   void (*area_bits)(const void* rules, const sh::Vec3f& eye, std::vector<uint8_t>& out) = nullptr;
+  // The rules run a progs: its machine, whose entities a window reads by field name, and whether
+  // entity `e`'s model is shown (a taken item's is not). Null: the rules keep no program.
+  pg::Vm* (*program)(void* rules) = nullptr;
+  bool (*shown)(const void* rules, int e) = nullptr;
 };
 
 // After a runner's own `start`: each mod's seam laid over the loop's program and its

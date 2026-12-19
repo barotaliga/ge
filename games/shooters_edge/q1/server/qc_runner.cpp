@@ -10,6 +10,7 @@
 
 #include "shooters_edge/q1/server/commands.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
+#include "shooters_edge/q1/server/qc_world.hpp"
 
 namespace shooters_edge::server {
 
@@ -37,13 +38,19 @@ bool qc_pause(void* r, int slot, bool on) { return request_pause(qc(r), slot, on
 void qc_carry(void* r) { save_change_parms(qc(r)); }
 void qc_destroy(void* r) { delete static_cast<QcServer*>(r); }
 
-constexpr RunnerCalls kQcCalls = {"qc",      &qc_start,          &qc_connect, &qc_drop,
-                                  &qc_step,  &qc_client_command, &qc_console, &qc_user_info,
-                                  &qc_pause, &qc_carry,          &qc_destroy, true};
-// The same calls over a QC server someone else owns (`destroy` none).
-constexpr RunnerCalls kQcOverCalls = {"qc",      &qc_start,          &qc_connect, &qc_drop,
-                                      &qc_step,  &qc_client_command, &qc_console, &qc_user_info,
-                                      &qc_pause, &qc_carry,          nullptr,     true};
+pg::Vm* qc_program(void* r) { return &qc(r).q.vm; }
+bool qc_shown(const void* r, int e) { return model_shown(*static_cast<const QcServer*>(r), e); }
+
+// The calls over a QC server: owned (`destroy` frees it) or someone else's.
+constexpr RunnerCalls qc_calls(void (*destroy)(void*)) {
+  RunnerCalls c = {"qc",        &qc_start,     &qc_connect, &qc_drop,  &qc_step, &qc_client_command,
+                   &qc_console, &qc_user_info, &qc_pause,   &qc_carry, destroy,  true};
+  c.program = &qc_program;
+  c.shown = &qc_shown;
+  return c;
+}
+constexpr RunnerCalls kQcCalls = qc_calls(&qc_destroy);
+constexpr RunnerCalls kQcOverCalls = qc_calls(nullptr);
 
 }  // namespace
 

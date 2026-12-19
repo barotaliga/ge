@@ -204,8 +204,6 @@ void take_named(Listen& l, const sv::NetEvent& ev, bool quake_look) {
   l.effects.push_back(std::move(e));
 }
 
-const sv::QcServer* program(const Listen& l) { return l.rules ? sv::qc_of(*l.rules) : nullptr; }
-
 int sound_index(const sv::RulesCommon& s, const std::string& name) {
   for (size_t i = 1; i < s.sounds.size(); i++)
     if (s.sounds[i] == name) return static_cast<int>(i);
@@ -260,7 +258,7 @@ void entered(Listen& l) {
   l.forced = true;
   l.entered_at = l.server->sv.time;
   l.campaign = CampaignView{};
-  const sv::QcServer* q = program(l);
+  const sv::QcServer* q = l.rules != nullptr ? sv::qc_of(*l.rules) : nullptr;
   const sv::CampaignStats st = q != nullptr ? sv::campaign_stats(*q) : sv::CampaignStats{};
   join_stats(l.campaign, st.total_secrets, st.total_monsters, st.found_secrets, st.killed_monsters);
 }

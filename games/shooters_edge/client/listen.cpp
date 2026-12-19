@@ -404,7 +404,7 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
       // A gun's flash lasts the one frame it was fired in: the program sets the bit as the
       // monster shoots and leaves it for the server to clear once the frame is out, so it is
       // cleared here before the next (else a soldier would seem to fire on every frame after).
-      if (l.server != nullptr && l.rules != nullptr && sv::qc_of(*l.rules) != nullptr)
+      if (l.server != nullptr && program_vm(l) != nullptr)
         for (int e = 1; e < l.server->sv.num_edicts; e++) {
           if (l.server->sv.edicts[size_t(e)].free) continue;
           const int fx = static_cast<int>(field_named(l, e, "effects"));
