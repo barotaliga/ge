@@ -70,6 +70,10 @@ TEST(the_lit_side_keeps_its_light_and_the_far_side_the_bounce) {
   const float toward = s.ambient[0] + s.shade[0] * s.dir[0];
   CHECK(std::abs(toward - 1.35f) < 0.15f);
   CHECK(s.dir[0] > 0.8f);
+  // Its own shadow: the lamps' part of the shade, (1 - bounce) * 1.35 * 0.8 against 0.6 * 0.2 left
+  // of the classic's.
+  const float lamps = (1 - float(cl::kLampBounce)) * 1.35f * 0.8f;
+  CHECK(std::abs(s.self_shadow - lamps / (lamps + 0.6f * 0.2f)) < 1e-5f);
 }
 
 TEST(no_share_leaves_the_classic_shade) {
@@ -81,6 +85,7 @@ TEST(no_share_leaves_the_classic_shade) {
     CHECK(std::abs(s.shade[c] - 0.6f * l[c]) < 1e-6f);
     CHECK(s.dir[c] == up[c]);
   }
+  CHECK(s.self_shadow == 0);  // no lamp, no part hides another from it
 }
 
 }  // namespace
