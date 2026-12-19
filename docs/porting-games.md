@@ -86,6 +86,13 @@ left out of `SE_GAMES`):
 3. **`defs/` and the classic layer include nothing above them**: no module, no shell.
 4. **The build links without it.** `SE_GAMES` names the modules a build holds; a module left out
    takes nothing of the others with it, and its licence leaves the build (`cmake/Licence.cmake`).
+   It takes its `defs/` too (`SE_GAMES_STRICT`, on by default), so a game alone carries no other
+   game's numbers or assets: shared code and remix that read another game's `defs/` sit under
+   `#if SE_BUILT_<ID>` with a call that does nothing in its place, and a test or lab that stages
+   another game's files goes with that game (it includes the game's header, or says
+   `// needs-module: shooters_edge/<id>`; a single case inside a test sits under `#if SE_BUILT_<ID>`).
+   Each game is built and tested alone with `cmake --preset release -B build/strict-<id>
+   -DSE_GAMES=<id>`.
 5. **A game's code of a higher licence tier stays in its module** (a version 3 game's whole module,
    its `defs/` too: the tiers' rule in `AGENTS.md`).
 
