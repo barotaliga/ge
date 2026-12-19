@@ -56,6 +56,7 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/labs/limp_skin.hpp"
+#include "shooters_edge/labs/rig_bones.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "vfs/pak.hpp"
@@ -176,6 +177,7 @@ struct Shot {
   // v_ragdoll: the limp body's skin on the last frame filmed (limp_skin.hpp), and what each
   // falling model's frames gave.
   shooters_edge::labs::LimpSkin limp;
+  gl::Picture bones;  // the limp body's bones drawn (rig_bones.hpp); empty: none derived
   std::vector<std::string> rigs;
 };
 
@@ -324,7 +326,10 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
     shot.film.push_back(gl::Picture{int(img.width), int(img.height), img.rgba});
     shot.limp = shooters_edge::labs::limp_skin(cl::world_models(*drawn).ragdolls);
   }
-  if (drawn) shot.rigs = shooters_edge::labs::rig_notes(cl::world_models(*drawn));
+  if (drawn) {
+    shot.rigs = shooters_edge::labs::rig_notes(cl::world_models(*drawn));
+    shot.bones = shooters_edge::labs::rig_bones_picture(cl::world_models(*drawn));
+  }
 }
 
 void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
@@ -353,6 +358,7 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
   lab.metric(id + ".piece-far", far, "units");
   lab.metric(id + ".blood-specks", specks, "count");
   shooters_edge::labs::report_limp(lab, id, shot.limp, shot.rigs);
+  shooters_edge::labs::shoot_rig_picture(lab, id, shot.bones);
   lab.metric(id + ".specks", all_specks, "count");
   gl::LabTable table{id + ": every tenth of a second after the shot",
                      {"t (s)", "frame", "model", "pieces", "top (u)", "far (u)", "red specks"},

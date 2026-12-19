@@ -43,6 +43,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/labs/limp_skin.hpp"
+#include "shooters_edge/labs/rig_bones.hpp"
 #include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
@@ -320,9 +321,11 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   lab.metric(std::string(k.name) + ".dead", sq->entities[size_t(g.monster)].health <= 0 ? 1 : 0,
              "count", gl::Det::measured);
   for (int v = 0; v < kLooks; ++v)
-    if (s.looks[v].ce.ragdolls)
+    if (s.looks[v].ce.ragdolls) {
       shooters_edge::labs::report_limp(lab, k.name, limp,
                                        shooters_edge::labs::rig_notes(cl::world_models(*drawn[v])));
+      shooters_edge::labs::shoot_rig_bones(lab, k.name, cl::world_models(*drawn[v]));
+    }
   cl::listen_stop(g.l);
   if (gif.empty()) return;
   std::vector<gl::Picture> sheet;
