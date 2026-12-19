@@ -118,7 +118,7 @@ std::vector<Suggestion> ConsoleView::matches() const {
     s.kind = Suggestion::Kind::cvar;
     s.detail = v.value;
     s.choices = joined(value_choices(v), ", ");
-    if (v.help.empty() && c_.created_at(v.name) != nullptr) s.note = "nothing reads it";
+    if (v.help.empty() && c_.created_at(v.name) != nullptr) s.note = "not a game setting";
   };
   for (const std::string& name : c_.complete(h)) {
     Suggestion s;

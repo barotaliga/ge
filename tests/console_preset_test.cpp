@@ -96,14 +96,15 @@ TEST(the_suggestions_show_the_level_the_cvars_make) {
             v.suggestions()[0].detail);
 }
 
-TEST(a_name_only_a_config_made_says_nothing_reads_it) {
+TEST(a_name_only_a_config_made_says_it_is_no_setting) {
   Console con;
   con.execute("seta r_smp 0; r_smp");
-  CHECK_MSG(con.output().back() == "Nothing in this game reads r_smp: a typed line made it.",
-            con.output().back());
+  CHECK_MSG(
+      con.output().back() == "r_smp is not one of this game's settings: a typed line made it.",
+      con.output().back());
   ConsoleView v(con);
   v.type("r_sm");
-  CHECK(v.suggestions().size() == 1 && v.suggestions()[0].note == "nothing reads it");
+  CHECK(v.suggestions().size() == 1 && v.suggestions()[0].note == "not a game setting");
 }
 
 TEST(a_locked_row_is_named_and_the_rest_are_set) {
