@@ -380,12 +380,18 @@ void ConsoleView::add_line(LineKind kind, std::string_view text, bool notify) {
   // (so a print of "\n" alone is one empty line).
   if (!text.empty() && text.back() == '\n') text.remove_suffix(1);
   const std::string stamp = stamps ? local_stamp(stamp_format) : std::string();
+  // A colour code's run lasts to the end of the print, so each line after the first starts with
+  // the code that sets the colour the line before ended in (markup.hpp).
+  const CodeRules rules = code_rules(c_.markup().color_codes);
+  Tint carried;
   size_t at = 0;
   while (at <= text.size()) {
     const size_t nl = text.find('\n', at);
     const std::string_view part =
         text.substr(at, nl == std::string_view::npos ? text.npos : nl - at);
-    lines_.push_back({kind, std::string(part), clock_, added_++, stamp, notify});
+    lines_.push_back(
+        {kind, carry_code(carried) + std::string(part), clock_, added_++, stamp, notify});
+    if (nl != std::string_view::npos && rules.rgb) carried = tint_after(part, rules, carried);
     if (kind != LineKind::output && kind != LineKind::command) c_.fire_triggers(part);
     if (nl == std::string_view::npos) break;
     at = nl + 1;

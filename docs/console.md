@@ -800,6 +800,48 @@ console over the run, the skier coasts on with no hands while it is down, Escape
 (rather than quitting), and the 2D pass draws it after post. The `world` lab's `console` still
 (`--console=1`, the default) photographs it over the game's own frame.
 
+### Text markup: glyph escapes and colour codes (M21k)
+
+Two passes, at two times (`engine/console/markup.hpp`):
+
+- **Glyph escapes** turn typed text into glyph cells once, when a command takes the text in:
+  `echo` (every escape) and the chat commands (the dollar escapes only: a caret in chat is sent
+  as a caret), while `con_escapes` is 1. What comes out is plain text, kept, sent and logged as
+  it is. A cell is a byte of the classic 16 by 16 glyph sheet; in the engine's text the cell c is
+  the code point c, which a sheet font draws (`cells_text` and `text_cells` cross to raw bytes).
+
+  | Typed | Gives |
+  | --- | --- |
+  | `^c` | c in the sheet's second set (its cell plus 128); `^` before a space or at the end stays, `^^` is the second set's caret |
+  | `$xHH` | the cell the two hex digits spell (either case; `x` lower case); `$x00` a space |
+  | `$0` .. `$9` | the gold digits (cells 18 to 27); `$[` `$]` the gold brackets (16, 17) |
+  | `$G` `$R` `$Y` `$B` `$W` | the round lamps: green, red, yellow, blue, white (134 to 137, 132) |
+  | `$(` `$=` `$)` `$a` | the second set's bar: left end, middle, right end, knob (128 to 131) |
+  | `$<` `$-` `$>` `$,` | the first set's bar (29 to 31) and its small dot (28) |
+  | `$.` `$b` `$c` `$d` | the second set's dot (156), the solid block (139), the small arrow (141, twice) |
+  | `$\` `$:` | the arrow mark (13), a line break (10) |
+  | `$$` `$^` | a dollar sign, a caret |
+
+  The pass reads left to right once and never reads what it wrote (`$^h` is a caret and an `h`;
+  `$$x41` is `$x41`). A dollar sign before anything else, a bad digit, or one at the end stays as
+  typed. A command line's own `$name` expansion runs first and only outside double quotes, and it
+  keeps a `$word` that names nothing; so write escapes inside quotes: `echo "$1$2$3 frags"`.
+- **Colour codes** stay in the text and are read each time it is printed or drawn: `&cRGB` (one
+  hex digit a channel, drawn as 17 times the digit) colours what follows, `&r` gives the text its
+  own colour back, and the engine's ten `^0` .. `^9` colours read alongside. The codes take no
+  room: wrapping, centring, selection and clicks count only the letters. A colour lasts to the
+  next code or the end of the print, across its line breaks, and tints every glyph, the second
+  set's too. A code that is not whole is shown as typed. The console's lines, notify lines and
+  centre prints (`ui/marked_text.hpp`) and the HUD's draw strings read them.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `con_escapes` | 0 | 1: echo and chat read the glyph escapes (a game whose players write them turns it on) |
+| `con_colorcodes` | 1 | the `&` codes: 0 shown as typed, 1 coloured, 2 removed but drawn in the text's own colour |
+
+A game reads the escapes wherever else its players write such text (a name, a HUD element's
+words) by calling `glyph_escapes` itself.
+
 ## Recipes
 
 A RECIPE is a cfg an agent writes to drive a game's window with no one at the keyboard: join a

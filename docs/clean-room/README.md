@@ -39,3 +39,4 @@ One folder per topic, `docs/clean-room/<topic>/`, copied unchanged from the cros
 | `tv-demo-sources/` | the engine's TV demo sources (M106h5) | audited: no resemblance (PR 2640) |
 | `console-game-layers/` | the engine's console game layers (M106h6) | audited: no resemblance (PR 2634) |
 | `cvar-lift-classic-settings/` | classic-layer settings lifted into the engine: chat lines, msg_filter, chat HUD, mouse grab, sound extras, demo clock and keys, console log, Tab listing (M119f) | audited: two function names resembled, renamed (PR 2840) |
+| `console-text-markup/` | the console's text markup: glyph escapes and colour codes (M21k) | awaiting audit |

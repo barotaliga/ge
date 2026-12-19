@@ -57,6 +57,7 @@
 #include "console/cvar.hpp"
 #include "console/expr.hpp"
 #include "console/manual.hpp"
+#include "console/markup.hpp"
 
 namespace ge::console {
 
@@ -208,6 +209,8 @@ class Console {
   const Cvars& cvars() const { return cvars_; }
   Binds& binds() { return binds_; }
   const Binds& binds() const { return binds_; }
+  // The text markup's settings (markup.hpp: con_escapes, con_colorcodes).
+  const MarkupSettings& markup() const { return markup_; }
 
   // A command; a second registration of a name replaces the first.
   void add_command(std::string_view name, std::string_view help, CommandFn fn, uint32_t flags = 0);
@@ -593,6 +596,7 @@ class Console {
   friend void register_bind_commands(Console&);
   friend void register_builtin_commands(Console&);
 
+  MarkupSettings markup_;  // before cvars_, which binds to it
   Cvars cvars_;
   Binds binds_;
   std::map<std::string, Command> commands_;
