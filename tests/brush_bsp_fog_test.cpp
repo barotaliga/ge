@@ -278,3 +278,29 @@ TEST(a_bridge_brought_out_over_a_haze_holds_it_under_itself) {
   ba::lid_hazes(map, std::span<const ba::Mover>(&out, 1), made, lids);
   CHECK(lids.drawn[0].cover[0] == gr::kFogCoverWhole);
 }
+
+TEST(a_turned_door_holds_the_haze_under_it_as_turned) {
+  // The bridge's slab (0..2 m along x, the whole width along z) turned a quarter about the
+  // vertical: it now lies along x over half the haze's z instead.
+  br::Map map;
+  map.models.resize(2);
+  br::Model& slab = map.models[1];
+  slab.mins[0] = 0, slab.mins[1] = -1000, slab.mins[2] = 32;
+  slab.maxs[0] = 80, slab.maxs[1] = 1000, slab.maxs[2] = 48;
+  gr::FogVolume v;
+  v.centre[0] = 0, v.centre[1] = 0.8, v.centre[2] = 0;
+  v.half[0] = 2, v.half[1] = 0.8, v.half[2] = 2;
+  v.cover_nx = v.cover_nz = 8;
+  v.cover.assign(64, gr::kFogCoverWhole);
+  const std::vector<gr::FogVolume> made{v};
+  ba::HazeLids lids;
+  ba::Mover door;
+  door.model = 1;
+  const float s = float(std::sqrt(0.5));
+  door.rotation[0] = 0, door.rotation[1] = s, door.rotation[2] = 0, door.rotation[3] = s;
+  ba::lid_hazes(map, std::span<const ba::Mover>(&door, 1), made, lids);
+  const std::vector<uint8_t>& c = lids.drawn[0].cover;
+  // Along the whole of x now, over one side of z alone.
+  CHECK(c[0] != c[63]);
+  CHECK(c[0] == c[7] && c[56] == c[63]);
+}
