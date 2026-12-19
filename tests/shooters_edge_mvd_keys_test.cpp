@@ -184,7 +184,8 @@ TEST(a_keys_model_guesses_a_track_and_its_sureness_filters_rows) {
   sb::NetLayer out;
   out.inputs = cl::kKeysInputs;
   out.outputs = cl::kKeysOutputs;
-  out.weights.assign(static_cast<size_t>(cl::kKeysInputs * cl::kKeysOutputs), 0.0f);
+  out.weights.assign(static_cast<size_t>(cl::kKeysInputs) * static_cast<size_t>(cl::kKeysOutputs),
+                     0.0f);
   out.biases.assign(cl::kKeysOutputs, 0.0f);
   out.biases[7] = 10;   // forward, no side: 3 x 2 + 1
   out.biases[11] = 10;  // fire held: no
