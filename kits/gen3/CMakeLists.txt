@@ -2,6 +2,7 @@
 # info strings, console lines, the script tokenizer and its preprocessor, info lists, key names;
 # the wire's bit stream, adaptive packing, channel, connectionless packets, delta codec, a
 # server's answers to browsers, client and server messages, and the packs told to clients (their
-# ids are MD4 words, kits/brush's).
+# ids are MD4 words, kits/brush's); the entity space over the shooter kit's vectors, its map half
+# over a brush tracer, and a server's sight.
 # The parts still in Quake III Arena's module move here row by row (docs/goals/M114.md § Survey).
-ge_add_genre(gen3 ENGINE core net vfs PLUGINS brush)
+ge_add_genre(gen3 ENGINE core net vfs PLUGINS brush shooter)

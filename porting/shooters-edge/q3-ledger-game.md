@@ -346,7 +346,7 @@ Starting missing count, 2026-12-04, against main `46493c8f7`: 47 (3 at rank 1, 1
 | wpn.hook.sky | a hook thrown at the sky | is removed | done | games/shooters_edge/q3/server/q3_weapons.cpp; the recorded matches do not reach it (`porting/parity/q3-game/README.md`) |
 | wpn.missile.prestep | a missile's start | 50 ms on its way already when fired | done | games/shooters_edge/q3/defs/q3_arms.hpp |
 | wpn.missile.sky | a missile at the sky | vanishes without a blast | done | games/shooters_edge/q3/server/q3_weapons.cpp |
-| wpn.missile.owner | a missile and its owner | passes through whoever fired it | done | games/shooters_edge/q3/server/q3_space.cpp, games/shooters_edge/q3/server/q3_weapons.cpp |
+| wpn.missile.owner | a missile and its owner | passes through whoever fired it | done | kits/gen3/space_impl.hpp, games/shooters_edge/q3/server/q3_weapons.cpp |
 | wpn.missile.direct | a direct hit | the one hit takes the direct damage and none of the blast; the blast is counted from the impact | done | games/shooters_edge/q3/server/q3_weapons.cpp |
 | wpn.blast | a blast | damage falls evenly with the distance to the victim's box, to nothing at the radius; needs a line of sight to the victim's middle or one of four corners 15 units out; pushes from 24 units below | done | games/shooters_edge/q3/defs/q3_body.hpp, games/shooters_edge/q3/server/q3_combat.cpp |
 | wpn.knockback | knockback | a hit pushes by its damage (at most 200) times `g_knockback` over a mass of 200, and holds the victim's steering for 50 to 200 ms | done | games/shooters_edge/q3/defs/q3_body.hpp |
