@@ -85,7 +85,8 @@ inline std::vector<std::string> rig_notes(const client::WorldModels& m) {
     if (const ge::ragdoll::Rig* rig = client::rig_now(k.rig); rig != nullptr)
       out.push_back(k.path + ": " +
                     (rig->derived ? std::to_string(rig->parts) + " parts, " +
-                                        std::to_string(rig->shape.bones) + " bones"
+                                        std::to_string(rig->shape.bones) + " bones" +
+                                        (rig->anatomical ? ", human skeleton" : ", tree of parts")
                                   : std::string("not derived (") + rig->why + ")"));
   return out;
 }

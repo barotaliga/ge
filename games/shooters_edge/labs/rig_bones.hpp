@@ -93,6 +93,13 @@ inline Vec3 vert(const std::vector<float>& f, size_t i) {
   return {f[i * 3], f[i * 3 + 1], f[i * 3 + 2]};
 }
 
+// A joint's label: its name where the rig's shape gives one (the human skeleton's), else its
+// number.
+inline std::string joint_label(const ge::ragdoll::Rig& rig, int32_t j) {
+  const char* name = rig.shape.joint[size_t(j)].name;
+  return name != nullptr && name[0] != 0 ? std::string(name) : std::to_string(j);
+}
+
 // The model's first frame with its rig: parts, bones, joints, joint balls and skin balls.
 inline void draw_rest(gl::Picture& pic, const View& v, const std::vector<Vec3>& rest,
                       const std::vector<uint32_t>& tri, const ge::ragdoll::Rig& rig) {
@@ -116,7 +123,7 @@ inline void draw_rest(gl::Picture& pic, const View& v, const std::vector<Vec3>& 
     const Vec3& p = fit.fit.joint[size_t(j)];
     v.ring(pic, p, radius[size_t(j)], kWhite);
     gl::fill_disc(pic, v.px(p), v.py(p), 3, kWhite);
-    gl::draw_text(pic, v.px(p) + 4, v.py(p) - 10, std::to_string(j), kWhite);
+    gl::draw_text(pic, v.px(p) + 4, v.py(p) - 10, joint_label(rig, j), kWhite);
   }
 }
 
@@ -214,7 +221,7 @@ inline void draw_bends(gl::Picture& pic, int y0, const std::vector<Bend>& bends,
     const int y = y0 + 24 + int(r) * kBendRow;
     const gl::Rgba col = part_colour(rig.part_of[size_t(b.out)]);
     gl::draw_text(pic, 8, y + 4,
-                  "joint " + std::to_string(b.joint) + "  bone " + std::to_string(b.in) + " > " +
+                  "joint " + joint_label(rig, b.joint) + "  bone " + std::to_string(b.in) + " > " +
                       std::to_string(b.out),
                   kWhite);
     gl::fill_rect(pic, x0, y + 6, w, 4, {60, 62, 70});
