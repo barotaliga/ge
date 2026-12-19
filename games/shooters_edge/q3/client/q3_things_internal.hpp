@@ -297,9 +297,13 @@ class Q3Things final : public WorldThings {
   // skull of the burst where he last stood. False: neither is drawn.
   bool head_of(int entity, ThingsHead& out) const;
   int32_t own_entity_ = 0;  // the viewer's own figure's entity, as last listed (head_of)
-  OwnShots own_shots_;      // his own shots drawn from the gun he moved (with_own_shots)
+  OwnShots own_shots_;      // his own shots drawn from the gun he holds (with_own_shots)
   Q3Scene moved_;           // the scene with them, this frame
   Vec3f gun_shift_{};       // the gun's shift this frame, map units
+  // The end of his view weapon as drawn (its flash tag, map units), the frame before and this one,
+  // for his shots in the modern look (with_own_shots); `tip_drawn_`: a weapon of the game's own.
+  Vec3f tip_{}, tip_now_{};
+  bool tip_drawn_ = false, tip_drawn_now_ = false;
   std::unique_ptr<ge::brush::BrushTracer> tracer_;
   const ge::brush::Map* tracer_map_ = nullptr;
   std::vector<LimpBlow> blows_;
