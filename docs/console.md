@@ -304,6 +304,12 @@ window puts the settings and keys back to the defaults and reads the series' con
 deletes that named config). `cfg_reset` deletes the series' config and the game's own file, and the
 game's own config stands again over the defaults; `cfg_reset all` deletes it too.
 
+**The config opened.** `cfg_open [name]` opens the player's config (the one the settings are saved
+to; with a name, `<name>.cfg` beside it) in the program the system opens a .cfg with, and
+`cfg_open_dir [name]` shows it selected in its folder, so it is one command to read it or paste it
+to whoever helps (`engine/platform/reveal.hpp`: `add_config_open_commands`, the game naming the
+files to try in order).
+
 **A save holds only the changes.** `cfg_save` and every program's save write the binds the player
 changed or unbound, the aliases they made or changed, and the settings whose value is not the
 default (and every variable a `seta` made). A setting left at its default is not written, so a

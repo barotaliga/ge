@@ -128,7 +128,7 @@ The charts go to a `graphs/` directory beside the first file (`--out=` to choose
 an SVG, and the answer lists them in `written`, a summary of each series in `text` and
 `result.charts`, and every ringed value as a `note` finding with where to look next.
 
-## A window's picture for an agent: `gpustats` and `gpudebug`
+## A window's picture for an agent: `debugshot`, `gpustats` and `gpudebug`
 
 When a person sees something wrong in a game's window, the fastest report to an agent is the
 picture itself with what the agent needs to find it again. Every game window gets two console
@@ -146,6 +146,16 @@ commands from `engine/render/gpu_debug.hpp` (a few lines of wiring; both games h
   map, the player's place and view, a line that draws the same view again, such as Shooter's
   Edge's `r_viewfrom`; `# look`); and `# gpu`: the adapter and the GPU report. The same notes are
   the copy's plain text, for a field that takes no picture. Paste it to the agent.
+- `debugshot [name]` (the same file): the one a player types standing on the spot of a bug. The
+  console hidden, the third frame after it taken with the same notes (Shooter's Edge's `# where`
+  holds getpos' lines: `setpos` to stand there again, the picture lab's `--views`, `r_viewfrom`),
+  and the settings changed from their defaults. It is copied to the clipboard as `gpudebug`'s
+  picture is, and saved with the screenshots as `debugshot-<time>.png` (or `<name>.png`) with the
+  notes beside it as `.txt` and inside the PNG as its `Comment` text (iTXt).
+
+The config goes with it: `cfg_open [name]` opens the player's config (or `<name>.cfg`) in the
+program the system opens a .cfg with, and `cfg_open_dir [name]` shows it in its folder
+(`engine/platform/reveal.hpp`; the game says which file is the player's).
 
 ## The labs
 

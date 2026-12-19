@@ -374,6 +374,7 @@ int run_main(int argc, char** argv) {
   console.set_related("levelshot", "screenshot");
   ge::platform::add_reveal_command(console);  // the screenshots page's SHOW IN FINDER
   game_menu.set_screenshots(shots.dir());     // OPTIONS > SCREENSHOTS looks through them
+  gpu_debug.shot.folder = [&shots] { return shots.dir(); };  // debugshot saves beside them
   shooters_edge::net::browse_for(game_menu.servers(), sp::game_or_home(args.profile).id);
   game_menu.servers().set_cache_dir(
       std::filesystem::path(shots.dir()).parent_path());  // the masters' kept lists
@@ -420,6 +421,17 @@ int run_main(int argc, char** argv) {
   ge::classic::add_game_config_commands(console, game_configs);
   const std::function<void()> save_now = save_settings;
   cl::add_series_config_commands(console, series, save_now);
+  // cfg_open, cfg_open_dir: the series' config the settings are saved to (a named one beside it),
+  // then the game folder's own.
+  ge::platform::add_config_open_commands(console, [&console, &series](std::string_view name) {
+    std::vector<std::filesystem::path> at;
+    if (!series.empty() && console.config_file().empty())
+      at.push_back(name.empty() ? series.back()
+                                : series.back().parent_path() / ge::console::cfg_file_name(name));
+    for (std::filesystem::path& p : ge::platform::console_config_files(console, name))
+      at.push_back(std::move(p));
+    return at;
+  });
   // `cfg_reset` deletes the player's config for every game (each series file) with this game's
   // own file; `cfg_reset all` its own config too (a config layer, found in the game's folder).
   console.set_remover([&console, &series, &args](std::string_view name) {

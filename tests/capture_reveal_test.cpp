@@ -53,3 +53,17 @@ TEST(a_file_uri_encodes_what_is_not_plain) {
   CHECK(gc::file_uri("/a b/\xc3\xbc.png") == "file:///a%20b/%C3%BC.png");
   CHECK(gc::file_uri("C:\\x\\y.jpg") == "file:///C%3A/x/y.jpg");
 }
+
+TEST(a_file_opens_in_the_program_its_kind_is_given) {
+  const auto mac = gc::open_steps(gc::Desktop::mac, "/Users/a/config.cfg");
+  CHECK(mac.size() == 2 && mac[0].argv.size() == 2 && mac[0].argv[0] == "open" && mac[0].judged);
+  CHECK(mac[1].argv.size() == 3 && mac[1].argv[1] == "-t");  // no program claims .cfg
+  const auto win = gc::open_steps(gc::Desktop::windows, "C:/Games/se/settings/config.cfg");
+  CHECK(win.size() == 1);
+  CHECK_MSG(win[0].line == "cmd.exe /c start \"\" \"C:\\Games\\se\\settings\\config.cfg\"",
+            win[0].line);
+  const auto lin = gc::open_steps(gc::Desktop::freedesktop, "/home/a/config.cfg");
+  CHECK(lin.size() == 2 && lin[0].argv[0] == "xdg-open" && lin[0].judged);
+  CHECK(lin[1].argv[0] == "gio" && lin[1].argv[2] == "/home/a/config.cfg");
+  CHECK(gc::open_steps(gc::Desktop::mac, "").empty());
+}
