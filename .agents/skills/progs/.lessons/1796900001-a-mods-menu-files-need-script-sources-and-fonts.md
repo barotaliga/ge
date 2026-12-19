@@ -1,7 +1,7 @@
 ---
 title: A script-driven mod's menus need script sources and fonts before anything draws
 date: 2026-12-10
-scope: games/shooters_edge/q3/server/q3_module_core.cpp, games/shooters_edge/q3/client/q3_screen_module.cpp
+scope: kits/gen3/module_core.cpp, games/shooters_edge/q3/client/q3_screen_module.cpp
 concepts: [hosted-module, script-source, pc-token, register-font, team-arena, ui-qvm, cgame-qvm]
 ---
 
