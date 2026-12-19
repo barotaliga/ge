@@ -65,7 +65,7 @@ void add_look_cvars(ge::console::Console& con, look::Picture& picture) {
         "reflected off the screen; high: the room mirrored whole, the sun's caustics and shafts "
         "(the default)",
         &picture.water_quality);
-  level("r_skies_quality", "The sky with r_skies on.",
+  level("r_skies_quality", "How much of the sky is drawn when r_skies is on.",
         "low: our sky with its mean cloud, no cloud layer; medium: the cloud layer too; high: and "
         "the far land round the map seen from high up (the default)",
         &picture.skies_quality);

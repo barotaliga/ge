@@ -6,7 +6,7 @@
 //
 // ge:summary Tests: the weapon command, preselection, hiding and the list impulse
 // ge:keywords test weapon-choice weapon-command cl_weaponpreselect cl_weaponhide
-// ge:keywords cl_weaponforgetorder impulse-list
+// ge:keywords impulse-list
 // ge:skill shooter testing
 #include "check.hpp"
 #include "console/console.hpp"
@@ -78,7 +78,7 @@ TEST(preselection_waits_for_the_attack_and_hiding_puts_the_weapon_away) {
   w.dm = 1;
   CHECK(w.frame(s, false, "weapon 7") == 0);
   CHECK(w.frame(s, true) == 7);
-  // Hiding: the release asks for the shotgun, the axe without shells or with cl_weaponhide_axe.
+  // Hiding: the release asks for the shotgun, the axe without shells.
   w.con.execute("cl_weaponpreselect 0");
   w.con.execute("cl_weaponhide 1");
   CHECK(w.frame(s, false) == 2);
@@ -90,13 +90,11 @@ TEST(preselection_waits_for_the_attack_and_hiding_puts_the_weapon_away) {
   CHECK(w.frame(s, false) == 0);  // deathmatch 1 only
 }
 
-TEST(forgetting_the_order_and_the_list_impulse) {
+TEST(the_list_is_kept_and_the_list_impulse) {
   Window w;
   const hud::Status s = carrying(kShotgun | kRockets | kNailgun, 20);
-  w.con.execute("cl_weaponforgetorder 1");
   CHECK(w.frame(s, false, "weapon 8 7") == 7);
-  CHECK(w.c.choice.list[0] == 7 && w.c.choice.list[1] == 2 && w.c.choice.list[2] == 1);
-  w.con.execute("cl_weaponforgetorder 0");
+  CHECK(w.c.choice.list[0] == 8 && w.c.choice.list[1] == 7);  // the order as typed stays
   w.con.execute("cl_weaponpreselect 1");
   CHECK(w.frame(s, false, "impulse 8 4") == 4);  // a list impulse: at once, whatever the mode
   CHECK(w.frame(s, false, "impulse 7") == 0);    // one number: the button's own (button_moves)

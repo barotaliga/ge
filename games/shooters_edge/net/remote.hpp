@@ -375,7 +375,7 @@ struct Remote {  // NOLINT(clang-analyzer-optin.performance.Padding): one, the w
   // `client_move_rate`), taken by the client every step; the tick clock's fraction of a
   // microsecond.
   int physfps = 0, physfps_spectator = 77;
-  int c2spps = 0, c2s_impulse_backup = 3;  // cl_c2spps, cl_c2sImpulseBackup (qw_client.hpp)
+  int c2spps = 0;  // cl_c2spps (qw_client.hpp)
   // Quake II's cl_ignore_stufftext and its whitelist file (read at each join; "" none).
   ge::classic::StuffFilter stuff;
   std::filesystem::path stuff_file;

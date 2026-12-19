@@ -228,8 +228,8 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
   c.bind({.name = "g_knockback",
           .fallback = "1000",
           .flags = con::kServer,
-          .help = "How hard a hit pushes.",
-          .values = "1000 by default; 0: nobody is pushed",
+          .help = "How hard a hit pushes whoever it strikes away from it.",
+          .values = "1000: the default; 0: nobody is pushed; more: pushed harder",
           .related = "g_quadfactor"},
          &set.knockback);
   c.bind({.name = "g_quadfactor",
@@ -243,14 +243,14 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
           .fallback = "5",
           .flags = con::kServer,
           .help = "The seconds before a taken weapon lies there again.",
-          .values = "5 by default",
+          .values = "5: the default; N: that many seconds",
           .related = "g_weaponteamrespawn"},
          &set.weapon_respawn);
   c.bind({.name = "g_weaponteamrespawn",
           .fallback = "30",
           .flags = con::kServer,
-          .help = "The same in a team game.",
-          .values = "30 by default",
+          .help = "The seconds before a taken weapon lies there again in a team game.",
+          .values = "30: the default; N: that many seconds",
           .related = "g_weaponrespawn"},
          &set.weapon_team_respawn);
   c.bind({.name = "g_forcerespawn",

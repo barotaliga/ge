@@ -229,7 +229,7 @@ cl::Q3Scene staged(const ge::brush::Map& map, const lm::View& v, int32_t time_ms
   }
   scene.figures.push_back(two);
   if (shells) {
-    // And the viewer, the plasma gun in their hands (cg_drawGun, cg_gunX).
+    // And the viewer, the plasma gun in their hands (r_viewmodel, r_viewmodel_x).
     cl::Q3SceneFigure own;
     own.entity = first + 3;
     own.client = 2;

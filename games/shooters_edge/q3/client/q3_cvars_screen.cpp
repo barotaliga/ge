@@ -7,6 +7,8 @@
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #include "shooters_edge/q3/client/q3_cvars_internal.hpp"
 
+#include <string>
+
 namespace shooters_edge::client {
 
 using namespace detail::q3_cvars;
@@ -22,8 +24,6 @@ struct Switch {
   bool hud::Q3HudSwitches::*field;
 };
 constexpr Switch kSwitches[] = {
-    {"cg_draw2d", "1", "Whether anything is drawn over the view.",
-     "1: the HUD (the default); 0: the bare view", &hud::Q3HudSwitches::draw_2d},
     {"cg_drawstatus", "1", "Whether the status bar is drawn.",
      "1: ammunition, health and armour along the bottom (the default); 0: none",
      &hud::Q3HudSwitches::status},
@@ -56,7 +56,9 @@ constexpr Switch kSwitches[] = {
 };
 
 // A whole number and a measure: the same with the range a value is held to. The crosshair's
-// place is held to the field's half width and height; its picture to the game's ten.
+// picture is held to the game's ten (its size and place are the shared crosshair_size,
+// crosshair_x and crosshair_y, which the game spells cg_crosshairSize, cg_crosshairX and
+// cg_crosshairY: q3_cvars_names.cpp).
 struct Whole {
   const char* name;
   const char* fallback;
@@ -69,14 +71,6 @@ constexpr Whole kWholes[] = {
     {"cg_drawcrosshair", "4", "The crosshair: one of the game's own ten pictures.",
      "0: none; 1..10: one of the game's ten crosshairs (4 the default)", 0, 10,
      &hud::Q3HudSwitches::crosshair},
-    {"cg_crosshairx", "0",
-     "How far right of the middle the crosshair is drawn, in units of the field.",
-     "0: the middle (the default); a number: that far right, left when negative",
-     -kQ3FieldWidth / 2, kQ3FieldWidth / 2, &hud::Q3HudSwitches::crosshair_x},
-    {"cg_crosshairy", "0",
-     "How far below the middle the crosshair is drawn, in units of the field.",
-     "0: the middle (the default); a number: that far down, up when negative", -kQ3FieldHeight / 2,
-     kQ3FieldHeight / 2, &hud::Q3HudSwitches::crosshair_y},
     {"cg_teamchattime", "3000", "How long a line stays in the team chat box, in milliseconds.",
      "3000: the default; a number: that long; 0: no box", 0, 600000,
      &hud::Q3HudSwitches::team_chat_ms},
@@ -97,9 +91,6 @@ struct Measure {
   float hud::Q3HudSwitches::*field;
 };
 constexpr Measure kMeasures[] = {
-    {"cg_crosshairsize", "24", "The crosshair's side on the game's 640 by 480 field.",
-     "24: the default; a number: that many units a side", 1, kQ3FieldHeight,
-     &hud::Q3HudSwitches::crosshair_size},
     {"cg_centertime", "3", "How long a centred message stays, in seconds.",
      "3: the default; a number: that long, fading at the end", 0, 60,
      &hud::Q3HudSwitches::centre_seconds},
@@ -116,7 +107,9 @@ void add_q3_hud_cvars(con::Cvars& v, Q3GameScreen& screen) {
             .kind = con::CvarKind::boolean,
             .values = s.values},
            &(screen.on.*s.field));
-  v.bind({.name = "cg_viewsize",
+  // The view's share of the screen is this game's own `viewsize` (the other games' sizes their
+  // status bars), so the shared sizeup and sizedown step it; `cg_viewsize` is its spelling.
+  v.bind({.name = "viewsize",
           .fallback = "100",
           .flags = con::kArchive,
           .help = "How much of the screen the view of the arena fills, the border round it tiled.",
@@ -125,8 +118,17 @@ void add_q3_hud_cvars(con::Cvars& v, Q3GameScreen& screen) {
           .max = 100,
           .values = "30..100: that share of the screen's width and height, centred (100 the "
                     "default: all of it)",
-          .related = "viewsize"},
+          .overlap = con::Overlap::own,
+          .related = "sizeup sizedown"},
          &screen.view_share);
+  std::string kept;  // a config read before the game was loaded left its spelling loose
+  if (const con::Cvar* loose = v.find("cg_viewsize");
+      loose != nullptr && (loose->flags & con::kCreated) != 0) {
+    kept = loose->value;
+    v.remove_created("cg_viewsize");
+  }
+  v.add_synonym("cg_viewsize", "viewsize");
+  if (!kept.empty()) v.set("viewsize", kept, con::Source::local);
   v.bind({.name = "cg_drawfps",
           .fallback = "0",
           .flags = con::kArchive,
@@ -268,19 +270,21 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .fallback = "0.3",
           .flags = con::kCheat,
           .help = "How fast a figure's torso and legs turn after where it looks, in degrees a "
-                  "millisecond."},
+                  "millisecond.",
+          .values = "0.3: the default; more: they follow faster"},
          &on.swing_rate);
   v.bind({.name = "cg_animspeed",
           .fallback = "1",
           .flags = con::kCheat,
-          .help = "Whether the figures play their animations; 0 holds every one on its first "
-                  "frame.",
+          .help = "Whether the figures play their animations.",
+          .values = "1: they play (the default); 0: every one held on its first frame",
           .related = "cg_noplayeranims"},
          &on.anim_speed);
   v.bind({.name = "cg_noplayeranims",
           .fallback = "0",
           .flags = con::kCheat,
           .help = "Whether every figure is held on its first frame.",
+          .values = "0: they move (the default); 1: held still",
           .related = "cg_animspeed"},
          &on.no_player_anims);
   // Read by the run ahead as it lays the player's own lightning (q3_scene_true_bolt).
@@ -314,27 +318,16 @@ void add_q3_fx_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .fallback = "0",
           .flags = con::kCheat,
           .help = "Whether the console tells each animation a figure starts.",
+          .values = "0: no (the default); 1: a line for each",
           .related = "cg_debugPosition"},
          &on.debug_anim);
   v.bind({.name = "cg_debugPosition",
           .fallback = "0",
           .flags = con::kCheat,
           .help = "Whether the console tells each figure set afresh where it faces.",
+          .values = "0: no (the default); 1: a line for each",
           .related = "cg_debugAnim"},
          &on.debug_position);
-  v.bind({.name = "cg_drawGun",
-          .fallback = "1",
-          .flags = con::kArchive,
-          .help = "Whether your own weapon is drawn in front of you; 0 hides it."},
-         &on.draw_gun);
-  const auto gun_offset = [&](const char* name, const char* way, float* field) {
-    v.bind(
-        {.name = name, .fallback = "0", .flags = con::kCheat, .help = way, .related = "cg_drawGun"},
-        field);
-  };
-  gun_offset("cg_gunX", "Moves your own weapon forward, in units (a cheat).", &on.gun_ahead);
-  gun_offset("cg_gunY", "Moves your own weapon to the left, in units (a cheat).", &on.gun_left);
-  gun_offset("cg_gunZ", "Moves your own weapon up, in units (a cheat).", &on.gun_up);
   // Its maps' flames are pictures played in turn, not the fires our own looks grow: the setting
   // is this game's own here, read when a map is loaded.
   v.bind({.name = "r_fire_speed",
@@ -424,12 +417,14 @@ void add_q3_view_cvars(con::Cvars& v) {
           .fallback = "100",
           .flags = con::kCheat,
           .help = "How long a bullet's streak is, in units.",
+          .values = "100: the default; N: that many units",
           .related = "cg_tracerChance"},
          &play.tracer_length);
   v.bind({.name = "cg_tracerWidth",
           .fallback = "1",
           .flags = con::kCheat,
           .help = "How wide a bullet's streak is to each side of its line, in units.",
+          .values = "1: the default; N: that many units",
           .related = "cg_tracerChance"},
          &play.tracer_width);
   v.bind({.name = "cg_debugevents",

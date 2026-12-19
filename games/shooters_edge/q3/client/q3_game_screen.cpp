@@ -400,7 +400,6 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
                                  const ge::hud::NetHistory* lag, int unanswered, double t,
                                  int width, int height, std::string_view centre,
                                  const ge::hud::CrosshairSettings* crosshair) {
-  (void)crosshair;  // Quake III's own HUD draws its crosshair (q3_hud.hpp)
   // What the figures' debug switches said in the frame drawn last.
   for (const std::string& line : q3_things_said())
     if (console_ != nullptr) console_->print(line);
@@ -489,6 +488,18 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   }
   hud::Q3HudInput in;
   in.on = on;
+  // Quake III's own HUD draws its crosshair (q3_hud.hpp), as big and where the shared
+  // crosshair_size, crosshair_x and crosshair_y say: 1 is its side of 24, the place in the field's
+  // units, held inside the field.
+  if (crosshair != nullptr) {
+    in.on.crosshair_size =
+        std::clamp(static_cast<float>(crosshair->size * 24), 1.0f, hud::kQ3FieldHeight);
+    in.on.crosshair_x = static_cast<int>(std::clamp(
+        static_cast<float>(crosshair->offset[0]), -hud::kQ3FieldWidth / 2, hud::kQ3FieldWidth / 2));
+    in.on.crosshair_y =
+        static_cast<int>(std::clamp(static_cast<float>(crosshair->offset[1]),
+                                    -hud::kQ3FieldHeight / 2, hud::kQ3FieldHeight / 2));
+  }
   in.on.fps = show_fps ? fps_ : 0;
   in.on.status = on.status && draw2d != 1;  // 1: all but the status bar
   hud::q3_hud_names(in);

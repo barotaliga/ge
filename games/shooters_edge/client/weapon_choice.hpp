@@ -12,17 +12,15 @@
 //   attack is held; 3 and 4 are 1 and 2 in deathmatch mode 1 and 0 otherwise. With any of 1 to 4
 //   every attack press asks again for the list's best, so an empty weapon gives way to the next.
 // - `cl_weaponhide`: 1 releasing the attack asks for the shotgun (the melee weapon without one or
-//   its shells; always the melee weapon with `cl_weaponhide_axe 1`); 2 only in deathmatch mode 1.
-// - `cl_weaponforgetorder 1`: each choice rewrites the list to the weapon chosen, the shotgun, the
-//   melee weapon (the shotgun left out when it was the one chosen, or with `cl_weaponhide_axe 1`).
+//   its shells); 2 only in deathmatch mode 1.
 // - The list starts as the shotgun then the melee weapon.
 //
 // The classic layer's: both classic games read their weapon keys the same way (each game's own
 // numbers through the HUD's status, `quick_armed`).
 //
 // ge:summary The weapon command, preselection on the attack press and hiding on its release
-// ge:keywords weapon-choice weapon-command cl_weaponpreselect cl_weaponhide cl_weaponhide_axe
-// ge:keywords cl_weaponforgetorder preselect weapon-hide impulse-list choice_moves
+// ge:keywords weapon-choice weapon-command cl_weaponpreselect cl_weaponhide
+// ge:keywords preselect weapon-hide impulse-list choice_moves
 // ge:skill input shooter
 // ge:test tests/shooters_edge_weapon_choice_test.cpp
 #pragma once
@@ -44,7 +42,6 @@ struct WeaponChoice {
   // The cvars.
   int preselect = 0;  // cl_weaponpreselect 0..4
   int hide = 0;       // cl_weaponhide 0..2
-  bool hide_axe = false, forget = false;
   // The remembered list, best first (0 ends it).
   std::array<int, kChoiceList> list{2, 1};
   int last = 2;  // the weapon last chosen: where `weapon 10` and `weapon 12` step from

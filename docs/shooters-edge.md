@@ -2332,7 +2332,7 @@ list is in `porting/shooters-edge/survey.md`.
 | Later | Client-side QC (a mod drawing its own HUD and predicting its own entities) | M18m |
 | Later | Single-player campaigns and co-op on the single-player `progs` | M18s |
 | Better | The easy jump: `cl_speedjump 1` hops and gains on forward and jump alone where the server's `pm_speedjump` allows it, and on any other server by the client strafing for the player, disclosed in the user info (`docs/movement.md`) | M18e |
-| Better | The quick weapon: `cl_quickweapon 1` makes +attack fire the best weapon carried of `cl_quickweapon_prio` and put `cl_quickweapon_default` back; +attack2 the same off `cl_quickweapon_prio2`; `cl_quickweapon_preview` shows the weapon a press would fire see-through in hand, `cl_quickweapon_hide` hides the hand instead (§ The quick weapon) | M48i |
+| Better | The quick weapon: `cl_quickweapon 1` makes +attack fire the best weapon carried of `cl_quickweapon_prio` and put `cl_quickweapon_default` back; +attack2 the same off the hitscan guns; the weapon a press would fire shows see-through in hand, or with `cl_quickweapon_hide 1` no weapon at all (§ The quick weapon) | M48i |
 | Better | Weapon groups: `cl_weapongroups 1` makes each number key pick the best weapon of its group (`cl_weapongroup<n>`, the game's own by default), the next on a second press, with a HUD column that opens on the key and folds into the weapon in hand (§ Weapon groups) | M48j |
 | Later | Splitscreen; touch controls for phones and tablets | M18m |
 
@@ -2347,10 +2347,10 @@ could, a weapon by its key (`impulse`) and the attack.
 | --- | --- | --- |
 | `cl_quickweapon` | 0 | 1: +attack is a quick fire off `cl_quickweapon_prio` |
 | `cl_quickweapon_prio` | `7 8 5 6 3 2 4 1` | +attack's weapons, best first, by weapon key |
-| `cl_quickweapon_prio2` | `8 3 2` | +attack2's (the hitscan guns); empty: +attack2 fires what is in hand |
 | `cl_quickweapon_default` | `2 1` | the weapon put back: the first carried with ammunition |
-| `cl_quickweapon_preview` | 1 | the weapon +attack would fire held see-through in hand, turning solid as it fires and back |
-| `cl_quickweapon_hide` | 0 | with the preview off: no weapon drawn while +attack would switch |
+| `cl_quickweapon_hide` | 0 | 0: the weapon +attack would fire held see-through in hand, turning solid as it fires and back; 1: no weapon drawn while +attack would switch |
+
++attack2 fires the hitscan guns (lightning, super shotgun, shotgun: `8 3 2`), best first.
 
 +attack2 is bound to no key: `bind mouse2 +attack2` (MOUSE2 jumps by default). A press asks for
 the weapon with the attack in every command until it is in hand, so a server that keeps an ask

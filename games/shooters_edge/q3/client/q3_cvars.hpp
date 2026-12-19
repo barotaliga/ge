@@ -1,17 +1,18 @@
 // QUAKE III ARENA'S OWN SETTINGS: its layer of the window's cvars while it is the game loaded
 // (client_module.hpp's `add_cvars`). Today the HUD's switches, under the game's own names, bound
-// to its screen (q3_game_screen.hpp): what is drawn (`cg_draw2d`, `cg_drawstatus`,
+// to its screen (q3_game_screen.hpp): what is drawn (`cg_drawstatus`,
 // `cg_drawicons`, `cg_draw3dicons`, `cg_drawtimer`, `cg_drawfps`, `cg_drawattacker`,
-// `cg_drawammowarning`, `cg_drawrewards`), the crosshair (`cg_drawcrosshair`, `cg_crosshairsize`,
-// `cg_crosshairx`, `cg_crosshairy`, `cg_crosshairhealth`) and how long a centred message stays
+// `cg_drawammowarning`, `cg_drawrewards`), the crosshair (`cg_drawcrosshair`, `cg_crosshairhealth`;
+// its size and place are the shared crosshair_size, crosshair_x and crosshair_y) and how long a
+// centred message stays
 // (`cg_centertime`); and its effect switches (`com_blood`, `cg_gibs`), bound to the picture's.
 // Every name is the game's own, so none meets another layer's.
 //
 // ge:summary Quake III Arena's own settings: the HUD's switches under the game's names
 // ge:keywords vstr setting_run add_q3_config_names snaps handicap color1 com_maxfps s_volume
-// ge:keywords q3 cvars add_q3_cvars cg_draw2d cg_drawstatus cg_drawicons cg_draw3dicons
+// ge:keywords q3 cvars add_q3_cvars cg_drawstatus cg_drawicons cg_draw3dicons
 // ge:keywords cg_drawtimer cg_drawfps cg_drawattacker cg_drawammowarning cg_drawrewards
-// ge:keywords cg_drawcrosshair cg_crosshairsize cg_crosshairx cg_crosshairy
+// ge:keywords cg_drawcrosshair cg_crosshairsize cg_crosshairx cg_crosshairy crosshair_size
 // ge:keywords q3_key_spelling joy1 aux1 hex-key-name r_mode r_gamma r_intensity modelist
 // ge:keywords cl_mouseaccel s_initsound con_notifytime timegraph debuggraph graphheight
 // ge:skill console shooter

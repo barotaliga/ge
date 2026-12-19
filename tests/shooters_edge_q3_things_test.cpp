@@ -33,6 +33,7 @@
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_set_fixture.hpp"
+#include "shooters_edge/view/hand.hpp"
 #include "shooters_edge_q3_stage.hpp"
 #include "vfs/zip.hpp"
 
@@ -359,23 +360,28 @@ TEST(the_player_moves_their_own_weapon_or_hides_it) {
   own.own = true;
   own.weapon = gc::kQ3Machinegun;
   scene.figures.push_back(own);
-  // cg_gunX, cg_gunY and cg_gunZ: ahead, to the left and up along the view.
-  stage.picture.q3fx.gun_ahead = 3, stage.picture.q3fx.gun_left = 4, stage.picture.q3fx.gun_up = 5;
+  // r_viewmodel_x, _y and _z (the game's cg_gunY, cg_gunZ and cg_gunX): right, up and ahead
+  // along the view.
+  shooters_edge::view::ViewSettings held;
+  held.gun_units[0] = -4, held.gun_units[1] = 5, held.gun_units[2] = 3;
+  stage.fx.held = &held;
   const sc::ThingsDrawn moved = stage.frame(scene);
   CHECK(moved.meshes.size() == size_t{2});
   CHECK(near(moved.meshes[0].place.origin[0], 10 + 3) &&
         near(moved.meshes[0].place.origin[1], 64 - 6 + 4) &&
         near(moved.meshes[0].place.origin[2], 50 - 8 + 5));
   // A hard landing 150 ms ago: the dip at its deepest, the weapon a quarter of it lower.
-  stage.picture.q3fx = {};
+  stage.fx.held = nullptr;
   scene.figures[0].landed_ms = -150, scene.figures[0].land_dip = -16;
   const sc::ThingsDrawn landed = stage.frame(scene);
   CHECK(!landed.meshes.empty() && near(landed.meshes[0].place.origin[2], 50 - 8 - 4));
-  // cg_drawGun 0: no weapon, its barrel or its flash.
-  stage.picture.q3fx = {};
-  stage.picture.q3fx.draw_gun = false;
+  // r_viewmodel 0 (the game's cg_drawGun 0): no weapon, its barrel or its flash.
+  held = {};
+  held.draw = false;
+  stage.fx.held = &held;
   scene.figures[0].flash_ms = 10;
   CHECK(stage.frame(scene).meshes.empty());
+  stage.fx.held = nullptr;
 }
 
 TEST(a_level_read_before_anyone_is_known_still_draws_its_things) {

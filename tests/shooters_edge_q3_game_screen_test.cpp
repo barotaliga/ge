@@ -18,6 +18,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
+#include "hud/crosshair.hpp"
 #include "hud/net_graph.hpp"
 #include "shooter/controls.hpp"
 #include "shooter/demo_transport.hpp"
@@ -33,6 +34,7 @@
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/defs/q3_view.hpp"
 #include "shooters_edge/q3/net/q3_remote.hpp"
+#include "shooters_edge/view/hand.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/search.hpp"
 
@@ -796,6 +798,51 @@ TEST(the_games_lens_and_its_zoom_set_ours) {
   CHECK(zoom == 160);
 }
 
+// The game's own weapon switch and the cheats that move it set ours, in the same units: its
+// forward, left and up are our forward, the right turned round, and up.
+TEST(the_games_own_weapon_settings_are_ours) {
+  ge::console::Console c;
+  ge::console::Cvars& v = c.cvars();
+  shooters_edge::view::ViewSettings held;
+  shooters_edge::view::add_view_cvars(v, held);
+  v.set_layer("game:q3");
+  client::add_q3_config_names(c);
+  c.execute("seta cg_drawGun 0\n");
+  CHECK(!held.draw);
+  c.execute("cg_drawGun 1\n");
+  CHECK(held.draw);
+  c.execute("cg_gunX 3; cg_gunY 4; cg_gunZ 5\n");  // cheats: refused while they are off
+  CHECK(held.gun_units[0] == 0 && held.gun_units[1] == 0 && held.gun_units[2] == 0);
+  c.execute("sv_cheats 1; cg_gunX 3; cg_gunY 4; cg_gunZ 5\n");
+  CHECK(held.gun_units[0] == -4 && held.gun_units[1] == 5 && held.gun_units[2] == 3);
+}
+
+// Its switch for everything over the view is ours: its 1 is our everything, 2.
+TEST(the_games_2d_switch_is_ours) {
+  ge::console::Console c;
+  ge::console::Cvars& v = c.cvars();
+  client::Screen2D shared;
+  client::add_screen_2d_cvars(v, shared);
+  v.set_layer("game:q3");
+  client::add_q3_config_names(c);
+  c.execute("seta cg_draw2D 0\n");
+  CHECK(shared.draw2d == 0);
+  c.execute("cg_draw2D 1\n");
+  CHECK(shared.draw2d == 2);
+}
+
+// Its crosshair's size and place are ours: its side of 24 is our 1, its place the same units.
+TEST(the_games_crosshair_size_and_place_are_ours) {
+  ge::console::Console c;
+  ge::console::Cvars& v = c.cvars();
+  ge::hud::CrosshairSettings shared;
+  ge::hud::add_crosshair_cvars(v, shared);
+  v.set_layer("game:q3");
+  client::add_q3_config_names(c);
+  c.execute("seta cg_crosshairSize 48; seta cg_crosshairX 10; seta cg_crosshairY -5\n");
+  CHECK(shared.size == 2 && shared.offset[0] == 10 && shared.offset[1] == -5);
+}
+
 TEST(the_games_weapon_command_takes_one_number_into_the_next_move) {
   ge::console::Console c;
   int shared_runs = 0;
@@ -818,24 +865,31 @@ TEST(the_games_weapon_command_takes_one_number_into_the_next_move) {
   CHECK(shared_runs == 1);
 }
 
-// The game's sizeup and sizedown step its own view size, held to 30..100; the other games' step
-// the status bars' size again once it is gone.
+// The game's view size is its own viewsize, held to 30..100, which sizeup and sizedown step;
+// cg_viewsize is its spelling, and another game's viewsize is its own again once it is gone.
 TEST(sizeup_and_sizedown_step_the_games_own_view_size) {
   ge::console::Console c;
-  int shared_runs = 0;
-  c.add_command("sizeup", "ours",
-                [&](ge::console::Console&, const ge::console::Args&) { ++shared_runs; });
+  int bars = 100;
+  c.cvars().bind({.name = "viewsize", .fallback = "100", .min = 100, .max = 120}, &bars);
+  for (const auto& [word, step] : {std::pair<const char*, int>{"sizeup", 10}, {"sizedown", -10}})
+    c.add_command(word, "the shell's", [step](ge::console::Console& k, const ge::console::Args&) {
+      const ge::console::Cvar* v = k.cvars().find("viewsize");
+      k.cvars().set("viewsize", std::to_string(static_cast<int>(v->number) + step),
+                    ge::console::Source::local);
+    });
+  const auto screen = client::make_q3_screen({});
+  auto& q3 = static_cast<client::Q3GameScreen&>(*screen);
   c.cvars().set_layer("game:q3");
-  c.cvars().add({.name = "cg_viewsize", .fallback = "100", .min = 30, .max = 100});
-  client::GameCvarValues values;
-  client::add_q3_cvars(c, values, client::GameBindings{});
+  client::add_q3_hud_cvars(c.cvars(), q3);
   c.execute("sizedown\nsizedown\n");
-  CHECK(c.cvars().find("cg_viewsize")->value == "80");
+  CHECK(q3.view_share == 80 && c.cvars().find("viewsize")->value == "80");
   c.execute("sizeup\nsizeup\nsizeup\n");
-  CHECK(c.cvars().find("cg_viewsize")->value == "100" && shared_runs == 0);
+  CHECK(q3.view_share == 100);
+  c.execute("seta cg_viewsize 50\n");
+  CHECK(q3.view_share == 50 && bars == 100);
   c.drop_layer("game:q3");
   c.execute("sizeup\n");
-  CHECK(shared_runs == 1);
+  CHECK(bars == 110);
 }
 
 TEST(the_games_brightness_mode_and_key_names_set_ours) {

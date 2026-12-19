@@ -23,14 +23,14 @@ Every setting the client's game registers, with its default. `ours` names where 
 | --- | --- | --- | --- | --- |
 | cvar.cg_ignore | `cg_ignore 0` | a developer's scratch value nothing a player sees reads | not-taken | our design: no meaning in our program (nothing reads it in the original either) |
 | cvar.cg_autoswitch | `cg_autoswitch 1` | a weapon picked up is taken in hand at once (never the machinegun) | done | a weapon picked up is taken in hand while it is on, never the machinegun (`q3_hand_look`; games/shooters_edge/q3/defs/q3_hand.cpp, tests/classic_q3_hand_test.cpp; read by the join in q3/net/q3_remote.cpp) |
-| cvar.cg_drawgun | `cg_drawGun 1` | whether the held weapon is drawn (0 none; 2 and 3 set it left or centred) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_things.cpp`: 0 hides the weapon, its barrel and flash, and a bolt starts 8 under the eye; any other value draws it (the left and centred places of 2 and 3 are a later client's) |
+| cvar.cg_drawgun | `cg_drawGun 1` | whether the held weapon is drawn (0 none; 2 and 3 set it left or centred) | done | the game's spelling of the shared `r_viewmodel` (`q3/client/q3_cvars_names.cpp`), read in `q3_things.cpp`: 0 hides the weapon, its barrel and flash, and a bolt starts 8 under the eye; any other value draws it (the left and centred places of 2 and 3 are a later client's) |
 | cvar.cg_zoomfov | `cg_zoomfov 22.5` | the field of view while the zoom key is held | done | `cg_zoomfov` (22.5, 1..160) is the lens `+zoom` narrows to in this game (the controls' `zoom_lens`; every other game keeps 35) |
 | cvar.cg_fov | `cg_fov 90` | the field of view, 1 to 160; a server's fixed-FOV flag holds it at 90 | done | `cg_fov` is the game's spelling of our `fov` (q3_cvars.cpp's spellings); a server's `dmflags` 16 and the match's end hold the lens at 90 (`Q3GameScreen::demo_fov_y`) |
-| cvar.cg_viewsize | `cg_viewsize 100` | the share of the screen the view takes, 30 to 100, the rest tiled | done | row M87: games/shooters_edge/q3/client/q3_cvars.cpp; our `viewsize` stays the HUD parts |
+| cvar.cg_viewsize | `cg_viewsize 100` | the share of the screen the view takes, 30 to 100, the rest tiled | done | row M87, M119: the spelling of this game's own `viewsize` (`q3/client/q3_cvars_screen.cpp`), stepped by the shared sizeup and sizedown; the other games' `viewsize` stays their HUD parts |
 | cvar.cg_stereoseparation | `cg_stereoSeparation 0.4` | the distance between the two eyes of a stereo (3D glasses) picture | not-taken | our design: no stereo picture; one view is drawn |
 | cvar.cg_shadows | `cg_shadows 1` | the shadow under a figure: 0 none, 1 a blob, 2 and 3 the renderer's own | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`: 0 none, 1 the blob, 2 and 3 none (the classic picture casts no shadows of its own) |
 | cvar.cg_gibs | `cg_gibs 1` | every piece of a body that bursts (0: the skull or brain alone) | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_draw2d | `cg_draw2D 1` | whether anything is drawn over the view | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
+| cvar.cg_draw2d | `cg_draw2D 1` | whether anything is drawn over the view | done | the game's spelling of the shared `scr_draw2d` (its 1 our 2; `q3/client/q3_cvars_names.cpp`), read by `q3_game_screen.cpp` |
 | cvar.cg_drawstatus | `cg_drawStatus 1` | whether the status bar is drawn | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawtimer | `cg_drawTimer 0` | the match clock at the upper right | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawfps | `cg_drawFPS 0` | the frame rate at the upper right | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
@@ -42,18 +42,18 @@ Every setting the client's game registers, with its default. `ours` names where 
 | cvar.cg_drawcrosshair | `cg_drawCrosshair 4` | the crosshair's picture, 0 none, then one of ten | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_drawcrosshairnames | `cg_drawCrosshairNames 1` | the name of the player under the crosshair | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_crosshair_name.cpp` |
 | cvar.cg_drawrewards | `cg_drawRewards 1` | a reward's medals above the middle | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_crosshairsize | `cg_crosshairSize 24` | the crosshair's side on the 640 by 480 field | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
+| cvar.cg_crosshairsize | `cg_crosshairSize 24` | the crosshair's side on the 640 by 480 field | done | the spelling of the shared `crosshair_size` at 24 a unit (`q3/client/q3_cvars_names.cpp`), drawn by `q3_game_screen.cpp` |
 | cvar.cg_crosshairhealth | `cg_crosshairHealth 1` | the crosshair coloured by health | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_crosshairx | `cg_crosshairX 0` | the crosshair moved right of the middle | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
-| cvar.cg_crosshairy | `cg_crosshairY 0` | the crosshair moved below the middle | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
+| cvar.cg_crosshairx | `cg_crosshairX 0` | the crosshair moved right of the middle | done | the spelling of the shared `crosshair_x` (field units) |
+| cvar.cg_crosshairy | `cg_crosshairY 0` | the crosshair moved below the middle | done | the spelling of the shared `crosshair_y` (field units) |
 | cvar.cg_brasstime | `cg_brassTime 2500` | how long a spent shell lies, in milliseconds (0: none thrown) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp` |
 | cvar.cg_simpleitems | `cg_simpleItems 0` | items drawn as flat pictures in place of their models | done | `cg_simpleItems` in `q3_cvars.cpp` (`Q3FxSwitches::simple_items`): `q3_things.cpp` draws an item as its icon, 14 units to a side, facing the eye |
 | cvar.cg_marks | `cg_marks 1` | whether shots leave marks on walls | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_effect_meshes.cpp`: off hides the marks made and the blob, and stamps none |
 | cvar.cg_lagometer | `cg_lagometer 1` | the connection's graph at the lower right | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_railtrailtime | `cg_railTrailTime 400` | how long a rail's line stays, in milliseconds | done | `cg_railTrailTime` (400) is how long the rail's line lives (`Q3PlaySwitches`, q3/client/q3_cvars.cpp; q3_effects.cpp; tests/shooters_edge_q3_effects_test.cpp) |
-| cvar.cg_gunx | `cg_gunX 0` | the held weapon moved forward (cheat) | done | `games/shooters_edge/q3/client/q3_cvars.cpp`, `q3_things.cpp`: along the view, a cheat |
-| cvar.cg_guny | `cg_gunY 0` | the held weapon moved sideways (cheat) | done | as `cg_gunX`: to the left |
-| cvar.cg_gunz | `cg_gunZ 0` | the held weapon moved up (cheat) | done | as `cg_gunX` |
+| cvar.cg_gunx | `cg_gunX 0` | the held weapon moved forward (cheat) | done | a cheat spelling of the shared `r_viewmodel_z` (`q3/client/q3_cvars_names.cpp`), along the view |
+| cvar.cg_guny | `cg_gunY 0` | the held weapon moved sideways (cheat) | done | a cheat spelling of `r_viewmodel_x` turned round: to the left |
+| cvar.cg_gunz | `cg_gunZ 0` | the held weapon moved up (cheat) | done | a cheat spelling of `r_viewmodel_y` |
 | cvar.cg_centertime | `cg_centertime 3` | how long a centred message stays, seconds | done | `games/shooters_edge/q3/client/q3_cvars.cpp` |
 | cvar.cg_runpitch | `cg_runpitch 0.002` | the view pitched by the speed forward | done | `cg_runpitch`, the view's run tilt (`q3_view_motion`, q3/defs/q3_view.cpp; bound in q3_cvars.cpp `add_q3_view_cvars`) |
 | cvar.cg_runroll | `cg_runroll 0.005` | the view rolled by the speed sideways | done | as `cg_runpitch` |

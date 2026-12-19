@@ -468,8 +468,7 @@ RemoteStep q1_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   qj.end.cfg.physfps = r.physfps;  // cl_physfps, live
   qj.end.localid = r.localid;      // a command packet with the wrong id clears it
   qj.end.cfg.physfps_spectator = r.physfps_spectator;
-  qj.end.cfg.c2spps = r.c2spps;  // cl_c2spps, live
-  qj.end.cfg.c2s_impulse_backup = r.c2s_impulse_backup;
+  qj.end.cfg.c2spps = r.c2spps;          // cl_c2spps, live
   qj.end.cfg.allow_snap = r.allow_snap;  // scr_allowsnap, live
   snap_step(r, said);
   for (;;) {

@@ -458,17 +458,6 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                                 "72, fewer 10)",
                       .related = "rate"},
                      &r.c2spps);
-    con.cvars().bind({.name = "cl_c2sImpulseBackup",
-                      .fallback = "3",
-                      .flags = ge::console::kArchive,
-                      .help = "How many of the moves a packet carries are checked for a weapon or "
-                              "command key before cl_c2spps may hold one back.",
-                      .kind = ge::console::CvarKind::integer,
-                      .min = 0,
-                      .max = 3,
-                      .values = "3: the new move and the two before (the default); 2: the new one "
-                                "and the one before; 1: the new one; 0: none"},
-                     &r.c2s_impulse_backup);
   }
   con.cvars().bind(
       {.name = "cl_voip",

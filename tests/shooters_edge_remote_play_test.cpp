@@ -367,7 +367,7 @@ TEST(cl_c2spps_holds_moves_back_to_its_packet_rate_never_one_with_an_impulse) {
   sent = 0;
   for (int i = 0; i < 72; i++) sent += cn::client_hold_move(*c, 1.0 / 72) ? 0 : 1;
   CHECK_MSG(sent >= 71, std::to_string(sent) + " of 72");
-  // A weapon key in a move the packet would carry: never held back (cl_c2sImpulseBackup 3).
+  // A weapon key in a move the packet would carry: never held back (three moves checked).
   c->cfg.c2spps = 10;
   c->send_balance = -0.1;
   c->held = 0;
@@ -385,7 +385,7 @@ TEST(a_window_at_cl_c2spps_sends_fewer_packets_and_the_server_still_runs_every_m
   cn::add_remote_commands(con, rig.remote);
   con.cvars().set("cl_c2spps", "20", ge::console::Source::local);
   CHECK(rig.remote.c2spps == 20 && con.cvars().find("cl_c2spps")->layer == "classic");
-  CHECK(con.cvars().find("cl_c2sImpulseBackup")->value == "3");
+  CHECK(con.cvars().find("cl_c2sImpulseBackup") == nullptr);  // fixed at three moves
   const shooters_edge::client::DemoState& ds = rig.remote.demo.state;
   rig.remote.view = {0, 0, 0};
   rig.frame();

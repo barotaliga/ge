@@ -71,23 +71,6 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                     if (n >= 1 && n <= 9) controls->buttons.impulse = static_cast<int>(n);
                   });
   c.add_command_own("weapon", "weapon_pick");
-  // The game's `sizeup` and `sizedown` step its own view size (`cg_viewsize`, held to 30..100),
-  // not the status bars' `viewsize` the other games' step.
-  for (const auto& [word, own, step] :
-       {std::tuple<const char*, const char*, int>{"sizeup", "view_bigger", 10},
-        {"sizedown", "view_smaller", -10}}) {
-    if (!c.has_command(own))
-      c.add_command(own,
-                    std::string(own) + ": Makes the view of the arena " +
-                        (step > 0 ? "bigger" : "smaller") + " by 10.",
-                    [step](con::Console& k, const con::Args&) {
-                      if (const con::Cvar* size = k.cvars().find("cg_viewsize"))
-                        k.cvars().set("cg_viewsize",
-                                      std::to_string(static_cast<int>(size->number) + step),
-                                      con::Source::local);
-                    });
-    c.add_command_own(word, own);
-  }
   // A config's keys by the game's own names (cleared again by the next game's cvars).
   con::set_game_key_names(&q3_key_spelling);
   // The game's line for a press no bind takes, said only for its higher numbered buttons (the
@@ -173,23 +156,35 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                  .kind = con::CvarKind::text});
   // GAME SERVER's limits kept for each game type, shown again when that type is picked.
   struct Kept {
-    const char *name, *fallback, *help;
+    const char *name, *fallback, *help, *values;
   };
+  constexpr const char* kFrags = "0: none; N: that many frags ends the match";
+  constexpr const char* kMinutes = "0: none; N: that many minutes ends the match";
+  constexpr const char* kFriendly = "0: team mates are not hurt by your shots; 1: they are";
   constexpr Kept kKept[] = {
-      {"ui_ffa_fraglimit", "20", "The frag limit GAME SERVER offers for a free for all."},
-      {"ui_ffa_timelimit", "0", "The time limit GAME SERVER offers for a free for all."},
-      {"ui_tourney_fraglimit", "0", "The frag limit GAME SERVER offers for a tournament."},
-      {"ui_tourney_timelimit", "15", "The time limit GAME SERVER offers for a tournament."},
-      {"ui_team_fraglimit", "0", "The frag limit GAME SERVER offers for team deathmatch."},
-      {"ui_team_timelimit", "20", "The time limit GAME SERVER offers for team deathmatch."},
-      {"ui_team_friendly", "1", "Whether GAME SERVER offers team deathmatch with friendly fire."},
-      {"ui_ctf_capturelimit", "8", "The capture limit GAME SERVER offers for capture the flag."},
-      {"ui_ctf_timelimit", "30", "The time limit GAME SERVER offers for capture the flag."},
-      {"ui_ctf_friendly", "0", "Whether GAME SERVER offers capture the flag with friendly fire."}};
+      {"ui_ffa_fraglimit", "20", "The frag limit GAME SERVER offers for a free for all.", kFrags},
+      {"ui_ffa_timelimit", "0", "The time limit GAME SERVER offers for a free for all.", kMinutes},
+      {"ui_tourney_fraglimit", "0", "The frag limit GAME SERVER offers for a tournament.", kFrags},
+      {"ui_tourney_timelimit", "15", "The time limit GAME SERVER offers for a tournament.",
+       kMinutes},
+      {"ui_team_fraglimit", "0", "The frag limit GAME SERVER offers for team deathmatch.", kFrags},
+      {"ui_team_timelimit", "20", "The time limit GAME SERVER offers for team deathmatch.",
+       kMinutes},
+      {"ui_team_friendly", "1", "Whether GAME SERVER offers team deathmatch with friendly fire.",
+       kFriendly},
+      {"ui_ctf_capturelimit", "8", "The capture limit GAME SERVER offers for capture the flag.",
+       "0: none; N: that many captures ends the match"},
+      {"ui_ctf_timelimit", "30", "The time limit GAME SERVER offers for capture the flag.",
+       kMinutes},
+      {"ui_ctf_friendly", "0", "Whether GAME SERVER offers capture the flag with friendly fire.",
+       kFriendly}};
   for (const Kept& k : kKept)
     if (c.cvars().find(k.name) == nullptr)
-      c.cvars().add(
-          {.name = k.name, .fallback = k.fallback, .flags = con::kArchive, .help = k.help});
+      c.cvars().add({.name = k.name,
+                     .fallback = k.fallback,
+                     .flags = con::kArchive,
+                     .help = k.help,
+                     .values = std::string(k.values) + " (" + k.fallback + " the default)"});
   c.cvars().add({.name = "ui_spSelection",
                  .fallback = "",
                  .help = "The arena CHOOSE LEVEL opens on: its tier times four and its place in "

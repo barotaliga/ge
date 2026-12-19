@@ -54,14 +54,6 @@ void add_quick_cvars(ge::console::Console& con, QuickFire& q) {
        .values = "TEXT: weapon keys with spaces between, 1 the melee weapon to 8 the beam gun (7 8 "
                  "5 6 3 2 4 1 the default)"},
       &q.prio);
-  con.cvars().bind({.name = "cl_quickweapon_prio2",
-                    .fallback = "8 3 2",
-                    .flags = kArchive,
-                    .help = "The weapons +attack2 fires, best first, by weapon key.",
-                    .kind = CvarKind::text,
-                    .values = "\"\": +attack2 fires what is in hand; TEXT: weapon keys with spaces "
-                              "between (8 3 2 the default)"},
-                   &q.prio2);
   con.cvars().bind({.name = "cl_quickweapon_default",
                     .fallback = "2 1",
                     .flags = kArchive,
@@ -70,22 +62,14 @@ void add_quick_cvars(ge::console::Console& con, QuickFire& q) {
                     .kind = CvarKind::text,
                     .values = "TEXT: weapon keys with spaces between (2 1 the default)"},
                    &q.fallback);
-  con.cvars().bind(
-      {.name = "cl_quickweapon_preview",
-       .fallback = "1",
-       .flags = kArchive,
-       .help = "Whether the weapon +attack would fire is drawn see-through in hand, with quick "
-               "fire on.",
-       .kind = CvarKind::boolean,
-       .values = "0: not drawn; 1: drawn see-through, turning solid as it fires (the default)"},
-      &q.preview);
   con.cvars().bind({.name = "cl_quickweapon_hide",
                     .fallback = "0",
                     .flags = kArchive,
-                    .help = "Whether no weapon is drawn while +attack would switch to another, "
-                            "with quick fire on and its preview off.",
+                    .help = "What is drawn in hand while +attack would switch to another weapon, "
+                            "with quick fire on.",
                     .kind = CvarKind::boolean,
-                    .values = "0: the weapon in hand is drawn (the default); 1: none is drawn"},
+                    .values = "0: the weapon it would fire, see-through, turning solid as it "
+                              "fires (the default); 1: no weapon"},
                    &q.hide);
 }
 
@@ -93,9 +77,9 @@ const sh::QuickSettings& quick_settings(QuickFire& q) {
   sh::QuickSettings& s = q.settings;
   s.on = {q.on, true};
   s.hide = q.hide;
-  s.preview = q.preview;
+  s.preview = !q.hide;  // one switch: the weapon it would fire shown, or none
   if (q.parsed[0] != q.prio) s.prio[0] = sh::weapon_list(q.parsed[0] = q.prio);
-  if (q.parsed[1] != q.prio2) s.prio[1] = sh::weapon_list(q.parsed[1] = q.prio2);
+  if (q.parsed[1] != kPrio2) s.prio[1] = sh::weapon_list(q.parsed[1] = kPrio2);
   if (q.parsed[2] != q.fallback) s.fallback = sh::weapon_list(q.parsed[2] = q.fallback);
   return s;
 }

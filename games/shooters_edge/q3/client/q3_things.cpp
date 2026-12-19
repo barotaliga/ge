@@ -332,9 +332,8 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
 const Q3Scene* Q3Things::with_own_shots(const ThingsFrame& f, const Q3Scene& scene) {
   const ge::shooter::ViewAxes view =
       ge::shooter::angle_vectors({f.eye->pitch, f.eye->yaw, f.eye->roll});
-  const bool drawn = f.picture == nullptr || f.picture->q3fx.draw_gun;
   double u[3] = {0, 0, 0};
-  if (f.fx->held != nullptr && drawn) view::gun_shift_units(*f.fx->held, 1.0, u);
+  if (f.fx->held != nullptr) view::gun_shift_units(*f.fx->held, 1.0, u);
   gun_shift_ = view.right * float(u[0]) + view.up * float(u[1]) + view.forward * float(u[2]);
   own_shots_begin(own_shots_, gun_shift_, {f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]},
                   view.forward);
