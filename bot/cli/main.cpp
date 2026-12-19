@@ -190,7 +190,7 @@ void usage() {
       "a line without\n"
       "the dashes ('count 4', 'skills expert,average'); the command line wins over it.\n"
       "Console (stdin): a line goes to every bot; 'bot<N> <line>' to one. Bot settings: skill,\n"
-      "temper, traits, <trait> <1..10>, features <-name,+name>; 'status'; 'autoready 0|1'; 'paths "
+      "temper, traits, <trait> <1..10>, features <-name,+name>; 'status'; 'why'; 'autoready 0|1'; 'paths "
       "0|1'; 'quit'. Anything "
       "else is sent\n"
       "to the server as the bot's console line (ready, break, say ...).\n");

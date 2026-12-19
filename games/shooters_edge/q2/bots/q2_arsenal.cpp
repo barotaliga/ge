@@ -84,7 +84,7 @@ void q2_read(const ge::shooter::PlayerNumbers& n, Stats& st) {
 }
 
 // Quake II's items as the bots' rows, off its rules' own item table (q2/server/q2_items.hpp):
-// armour by its tier, health (the mega health apart), the weapons by their bit, the ammunitions,
+// armour by its tier (shards left out), health (the mega health apart), the weapons by their bit, the ammunitions,
 // the quad and the shield; the rest (keys, the other powers, packs) left out. A mission pack's own
 // rows come in with `pack` (its weapons, its ammunitions; its other items as the rest).
 std::vector<shooters_edge::profiles::ItemRow> q2_rows(gc::Q2Pack pack) {
@@ -105,6 +105,9 @@ std::vector<shooters_edge::profiles::ItemRow> q2_rows(gc::Q2Pack pack) {
                    : it.amount == int(server::SqArmour::combat) ? ItemKind::armor2
                                                                 : ItemKind::armor1;
           r.amount = -1;
+          // A shard (two points, no tier) is no armour to go for: read as the jacket, a bot
+          // waited out its respawn on q2dm1's rows of shards with only the blaster in hand.
+          keep = it.amount > 0;
           break;
         case server::SqKind::health:
           r.kind = it.amount >= 100 ? ItemKind::mega : ItemKind::health;
