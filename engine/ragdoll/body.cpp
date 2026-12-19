@@ -56,9 +56,11 @@ constexpr double kLieOn = 0.1;
 // Turns of the rotation search a bone gets each pass; it starts from the last pass's turn, so one
 // or two are nearly always enough.
 constexpr int32_t kTurnSteps = 3;
-// A skin ball's mass, a share of its bone's, taken from the fins: enough to be a point, too little
-// to change how the bone swings.
-constexpr double kProbeShare = 0.02;
+// A bone's skin balls' mass together, a share of the bone's, taken from its fins, which sit as far
+// off the axis: heavy enough that a ball pressed by the floor moves its bone (at a fiftieth, the
+// bone's shape matching put each ball back in nearly whole, and the skin round the joints of the
+// made-up figure stretched 1.73 -> 1.87x), and the bone still swings as before.
+constexpr double kProbeShare = 0.25;
 
 // A bone's points in its shape's order (ends, fins, skin balls); how many.
 int32_t points_of(const BonePoints& bp, uint8_t q[kBonePoints]) {
@@ -362,12 +364,13 @@ Body make_body(const Shape& shape, const Fit& pose, const Vec3& velocity, const 
       ++b.points;
     }
     const double m = shape.bone[i].mass / total;
-    const double fin = 0.5 - kEndShare - 0.5 * kProbeShare * bp.probes;
+    const double each = bp.probes > 0 ? kProbeShare / bp.probes : 0;
+    const double fin = 0.5 - kEndShare - 0.5 * each * bp.probes;
     mass[bp.a] += kEndShare * m;
     mass[bp.b] += kEndShare * m;
     mass[bp.front] += fin * m;
     mass[bp.side] += fin * m;
-    for (int32_t k = 0; k < bp.probes; ++k) mass[bp.probe[k]] += kProbeShare * m;
+    for (int32_t k = 0; k < bp.probes; ++k) mass[bp.probe[k]] += each * m;
   }
   b.bones = shape.bones;
   for (int32_t i = 0; i < b.points; ++i) b.inv_mass[i] = mass[i] > 0 ? 1 / mass[i] : 0;
