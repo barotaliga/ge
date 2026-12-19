@@ -19,7 +19,7 @@
 #include "net/conditions.hpp"
 #include "net/sim_network.hpp"
 #include "progs/file.hpp"
-#include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_record.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"

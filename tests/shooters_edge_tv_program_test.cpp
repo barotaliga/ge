@@ -19,10 +19,10 @@
 
 #include "check.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/tv_playlist_host.hpp"
 #include "shooters_edge/client/tv_program.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "temp_dir.hpp"
 #include "tv/node.hpp"
 #include "tv/playlist.hpp"

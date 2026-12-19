@@ -188,6 +188,10 @@ function(ge_without_off_modules var)
             list(APPEND hits ${own})
           endif()
         endforeach()
+        # or a line that says it needs the module (`// needs-module: <game>/<module>`): a test or
+        # lab that stages a game's fixtures through shared headers
+        file(STRINGS ${src} needs REGEX "^// needs-module: ${off}$")
+        list(APPEND hits ${needs})
         # A game module's defs/ is built whatever is left out, unless the game lists it off too
         # (Shooter's Edge's SE_GAMES_STRICT, games/<game>/classic/CMakeLists.txt).
         list(FILTER hits EXCLUDE REGEX "^#include \"${off}/defs/")

@@ -1,10 +1,10 @@
-// Recorded games written in code (demo_write.hpp).
+// Recorded games written in code (q1_demo_write.hpp).
 //
 // ge:summary The demo writers: a scripted eye path as single-player blocks or client records
 // ge:keywords write_single_demo write_client_demo loop_script
 // ge:skill shooter testing
 // ge:test tests/shooters_edge_demo_test.cpp
-#include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 #include <algorithm>
 #include <array>

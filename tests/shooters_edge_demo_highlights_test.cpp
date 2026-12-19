@@ -25,8 +25,8 @@
 #include "shooters_edge/client/demo_autotrack.hpp"
 #include "shooters_edge/client/demo_highlights.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
-#include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gr = ge::replay;

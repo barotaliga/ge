@@ -19,7 +19,7 @@
 #include "mod/sha256.hpp"
 #include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "temp_dir.hpp"
 
 namespace fs = std::filesystem;

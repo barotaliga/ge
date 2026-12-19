@@ -1,4 +1,4 @@
-// RECORDED GAMES WRITTEN IN CODE, for the tests and the labs that read and benchmark demos
+// QUAKE'S RECORDED GAMES WRITTEN IN CODE, for the tests and the labs that read and benchmark demos
 // (demo.hpp, timedemo.hpp) without any recorded file: a scripted path of the player's eye
 // through a map, written in any of the three formats with the messages a real recording carries
 // around it (the level's start and precache lists, baselines, stats, sounds, effects, prints, a

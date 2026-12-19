@@ -24,9 +24,9 @@
 #include "shooters_edge/client/demo_heard.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_sound.hpp"
-#include "shooters_edge/client/demo_write.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/timedemo.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "temp_dir.hpp"
 #include "vfs/pak.hpp"
 

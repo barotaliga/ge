@@ -70,6 +70,7 @@ constexpr const Q3WornItem* q3_worn_item(const Q3WornItems* worn, std::string_vi
 
 // The share of a blow armour of `tier` takes under `worn`'s rule.
 constexpr float q3_worn_armour_share(const Q3WornItems& worn, int32_t tier) {
+  (void)worn;  // read only when another game's armour is built
   if (tier < 1 || tier > 3) return 0;
 #if defined(SE_BUILT_Q2) && SE_BUILT_Q2
   if (worn.armour == Q3ArmourRule::quake2) return kQ2Armours[tier].normal;

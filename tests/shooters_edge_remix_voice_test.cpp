@@ -11,11 +11,12 @@
 #include <vector>
 
 #include "check.hpp"
-// Quake III Arena's voice, awards and medals: only in a build with that game.
-#if SE_BUILT_Q3
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_voice_q3.hpp"
+
+// Quake III Arena's voice, awards and medals: the test goes with that game's module.
+// needs-module: shooters_edge/q3
 
 namespace {
 
@@ -332,5 +333,3 @@ TEST(the_awards_are_judged_from_the_player_s_numbers) {
   cl::remix_awards_frame(warm, s);
   CHECK(n(s.awards, gc::Q3Award::excellent) == 0);
 }
-
-#endif  // SE_BUILT_Q3

@@ -19,6 +19,7 @@
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "shooter/brush_contents.hpp"
 #include "shooters_edge/bots/bot_guest.hpp"
 #include "shooters_edge/bots/bot_module.hpp"
 #include "shooters_edge/client/remix.hpp"

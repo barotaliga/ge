@@ -13,7 +13,7 @@
 #include "check.hpp"
 #include "replay/radar.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace gr = ge::replay;

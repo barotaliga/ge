@@ -14,7 +14,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_commands.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
-#include "shooters_edge/client/demo_write.hpp"
+#include "shooters_edge/q1/client/q1_demo_write.hpp"
 
 namespace cl = shooters_edge::client;
 namespace rp = ge::replay;
