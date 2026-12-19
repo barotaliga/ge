@@ -310,11 +310,11 @@ Q3BotMoveResult q3_bot_move_to_goal(Q3BotLib& lib, Q3BotMoveState& ms, const Q3B
     return r;
   }
   ms.flags &= ~(q3mfl::kSwimming | q3mfl::kAgainstLadder);
-  if (q3_aas_on_ground(*lib.aas, &lib.links, lib.physics, ms.origin, ms.presence, ms.entity))
+  if (ge::gen3::aas_on_ground(*lib.aas, &lib.links, lib.physics, ms.origin, ms.presence, ms.entity))
     ms.flags |= q3mfl::kOnGround;
   if ((ms.flags & q3mfl::kOnGround) && m.on_entity(r)) return r;
-  if (q3_aas_swimming(lib.world, ms.origin)) ms.flags |= q3mfl::kSwimming;
-  if (q3_aas_against_ladder(*lib.aas, ms.origin)) ms.flags |= q3mfl::kAgainstLadder;
+  if (ge::gen3::aas_swimming(lib.world, ms.origin)) ms.flags |= q3mfl::kSwimming;
+  if (ge::gen3::aas_against_ladder(*lib.aas, ms.origin)) ms.flags |= q3mfl::kAgainstLadder;
   if (ms.flags & (q3mfl::kOnGround | q3mfl::kSwimming | q3mfl::kAgainstLadder))
     m.on_ground_or_swimming(*goal, allowed, r);
   else
@@ -344,7 +344,7 @@ bool safe_step(Q3BotLib& lib, const Q3BotMoveState& ms, Mover& m, sh::Vec3f flat
   ask.wish_frames = jump ? 1 : 2;
   ask.stop = jump ? (kWet | q3se::kHitGround) : kWet;
   Q3AasMove seen;
-  q3_aas_predict(*lib.aas, &lib.links, lib.world, lib.physics, ask, seen);
+  ge::gen3::aas_predict(*lib.aas, &lib.links, lib.world, lib.physics, ask, seen);
   if (jump && seen.frames >= ask.frames) return false;  // never came down
   if (seen.stopped_by & kHarm) return false;
   if (seen.stopped_by & q3se::kHitGround) {
@@ -363,7 +363,7 @@ bool q3_bot_move_in_direction(Q3BotLib& lib, Q3BotMoveState& ms, sh::Vec3f dir, 
   if (!lib.aas || ms.client < 0 || static_cast<size_t>(ms.client) >= lib.hands.size()) return false;
   Mover m(lib, ms);
   // In water any way goes.
-  if (q3_aas_swimming(lib.world, ms.origin)) {
+  if (ge::gen3::aas_swimming(lib.world, ms.origin)) {
     sh::Vec3f unit = dir;
     sh::normalize(unit);
     m.move(unit, speed);
@@ -371,7 +371,7 @@ bool q3_bot_move_in_direction(Q3BotLib& lib, Q3BotMoveState& ms, sh::Vec3f dir, 
   }
   const bool grounded =
       (ms.flags & q3mfl::kOnGround) ||
-      q3_aas_on_ground(*lib.aas, &lib.links, lib.physics, ms.origin, ms.presence, ms.entity);
+      ge::gen3::aas_on_ground(*lib.aas, &lib.links, lib.physics, ms.origin, ms.presence, ms.entity);
   if (grounded) ms.flags |= q3mfl::kOnGround;
   if (!grounded) {
     // In the air after a barrier jump: steer once near the top or coming down.
@@ -518,7 +518,7 @@ int32_t q3_bot_standing_area(const Q3BotLib& lib, sh::Vec3f origin, int32_t enti
         return w.area;
     }
   }
-  if (q3_aas_swimming(lib.world, origin)) return q3_bot_way_area(lib, origin);
+  if (ge::gen3::aas_swimming(lib.world, origin)) return q3_bot_way_area(lib, origin);
   const int32_t here = q3_bot_way_area(lib, origin);
   if (here > 0 && static_cast<size_t>(here) < aas.settings.size() &&
       aas.settings[static_cast<size_t>(here)].way_count > 0)

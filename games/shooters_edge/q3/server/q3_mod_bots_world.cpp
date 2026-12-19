@@ -419,7 +419,7 @@ int32_t foresee(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
   ask.stop = a[11];
   ask.stop_area = a[12];
   Q3AasMove move;
-  const bool ok = q3_aas_predict(*b.aas, &b.lib->links, b.world, b.lib->physics, ask, move);
+  const bool ok = ge::gen3::aas_predict(*b.aas, &b.lib->links, b.world, b.lib->physics, ask, move);
   put_vec(out + ForesightAt::kEnd, move.end);
   put(out + ForesightAt::kEndArea, move.end_area);
   put_vec(out + ForesightAt::kVelocity, move.velocity);

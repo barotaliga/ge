@@ -116,7 +116,7 @@ void maybe_crouch(Q3Brains& br, Q3Mind& m) {
     if (q3_brain_random(br) < m.think * croucher)
       m.crouch_until = now + kCrouchLeast + croucher * kCrouchMore;
   }
-  if (q3_aas_swimming(br.lib.world, m.origin)) m.crouch_until = now - 1;
+  if (ge::gen3::aas_swimming(br.lib.world, m.origin)) m.crouch_until = now - 1;
 }
 
 void look_around(Q3Brains& br, Q3Mind& m) {

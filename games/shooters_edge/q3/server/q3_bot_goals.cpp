@@ -216,7 +216,7 @@ int32_t pad_area(const Q3BotLib& lib, std::span<const ge::brush::Entity> map, sh
     ask.box_mins = origin + mins;
     ask.box_maxs = origin + maxs;
     Q3AasMove flown;
-    q3_aas_predict(aas, nullptr, lib.world, lib.physics, ask, flown);
+    ge::gen3::aas_predict(aas, nullptr, lib.world, lib.physics, ask, flown);
     if (flown.frames >= kPadFrames) continue;
     int32_t best = 0;
     float best_volume = 0;
@@ -453,7 +453,7 @@ void q3_bot_items_for_level(Q3BotItems& items, const Q3BotLib& lib,
       li.flags |= q3ifl::kRoam;
       li.roam = number(e, "weight");
     }
-    if (!suspended && !q3_aas_drop_to_floor(lib.world, origin, kind->mins, kind->maxs))
+    if (!suspended && !ge::gen3::aas_drop_to_floor(lib.world, origin, kind->mins, kind->maxs))
       items.notes.push_back(cls + " in solid");
     li.origin = origin;
     if (pad) {

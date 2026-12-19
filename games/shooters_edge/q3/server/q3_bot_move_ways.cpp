@@ -140,7 +140,7 @@ Mover::R Mover::off_ledge(const Q3AasWay& w) {
     sh::normalize(flat);
     if (short_drop)
       speed = 100;
-    else if (!q3_aas_jump_run_speed(lib.physics, 0, w.start, w.end, speed))
+    else if (!ge::gen3::aas_jump_run_speed(lib.physics, 0, w.start, w.end, speed))
       speed = 400;
   }
   check_blocked(flat, true, r);
@@ -171,7 +171,7 @@ Mover::R Mover::off_ledge_air(const Q3AasWay& w) {
 // Where a jump's run-up starts: 80 units back from the way's start, away from where the jump
 // lands, or nearer where the floor leaves the area the bot chose the way in (tried every 10).
 sh::Vec3f Mover::run_up_point(const Q3AasWay& w) const {
-  sh::Vec3f away = flat_to(q3_aas_jump_run_start(aas, lib.world, lib.physics, w), w.start);
+  sh::Vec3f away = flat_to(ge::gen3::aas_jump_run_start(aas, lib.world, lib.physics, w), w.start);
   sh::normalize(away);
   constexpr int kSteps = 8;
   constexpr float kStep = 10;

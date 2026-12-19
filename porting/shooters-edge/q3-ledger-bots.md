@@ -424,7 +424,7 @@ done 20, missing 0, not-taken 1
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| `lib.aas` | the bot map | The `.aas` file read and checked: areas, faces, ways, clusters, portals; a point's area; areas a line crosses; entities linked into areas; a move foreseen | done | kits/gen3/aas.cpp, games/shooters_edge/q3/server/q3_aas_move.cpp, kits/gen3/aas_sample.cpp (docs/goals/M83a.md) |
+| `lib.aas` | the bot map | The `.aas` file read and checked: areas, faces, ways, clusters, portals; a point's area; areas a line crosses; entities linked into areas; a move foreseen | done | kits/gen3/aas.cpp, kits/gen3/aas_move.cpp, kits/gen3/aas_sample.cpp (docs/goals/M83a.md) |
 | `lib.routing` | routes | Travel times by clusters and portals, by the kinds of way allowed | done | kits/gen3/aas_route.cpp |
 | `lib.item_kinds` | items.c | Item kinds as data: name, model, inventory slot, respawn time, box | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
 | `lib.level_items` | level items | The map's items dropped to the floor (suspended ones reached by their jump pad), kept out by `notfree`, `notteam`, `notsingle`, `notbot`; `item_botroam` roaming goals | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
