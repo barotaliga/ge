@@ -265,7 +265,26 @@ const SHAPE = [
 // THE KNOWN GAPS: each gap a game has today, with the row that closes it. A gap not listed here
 // fails the check (a game may not fall behind the shape); a listed gap that now passes fails too,
 // until its line is taken out (so the list only shrinks). Listed gaps print as warnings.
-const KNOWN_GAPS = {};
+const KNOWN_GAPS = {
+  // Return to Castle Wolfenstein: the module has its defs only; each seam comes with its system.
+  rtcw: {
+    "net/": "M77 (built as the game's systems land)",
+    "server/": "M77 (built as the game's systems land)",
+    "client/": "M77 (built as the game's systems land)",
+    "hud/": "M77 (built as the game's systems land)",
+    "menu/": "M77 (built as the game's systems land)",
+    "bots/": "M77 (built as the game's systems land)",
+    "net rows": "M77 (built as the game's systems land)",
+    "server rows": "M77 (built as the game's systems land)",
+    "client rows": "M77 (built as the game's systems land)",
+    "bots rows": "M77 (built as the game's systems land)",
+    "cvars": "M77 (built as the game's systems land)",
+    "net cvars": "M77 (built as the game's systems land)",
+    "OwnLook": "M77 (built as the game's systems land)",
+    "effects row": "M77 (built as the game's systems land)",
+    "TV in net/": "M77 (built as the game's systems land)",
+  },
+};
 const games = ls(SE).filter((id) => ls(`${SE}/${id}/defs`).length > 0).sort();
 const shape = games.map((id) => SHAPE.map(([, , ok]) => ok(id)));
 if (process.argv.includes("--shape-table")) {
