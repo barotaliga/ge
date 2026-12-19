@@ -90,11 +90,11 @@ bool has(const Q3Brains& br, const Q3ChatMatch& match, Word w) {
 }
 std::string var(const Q3Brains& br, const Q3ChatMatch& match, Word w) {
   const int32_t n = word(br, w);
-  return n >= 0 && n < kQ3ChatVariables ? q3_bot_match_variable(match, n) : std::string();
+  return n >= 0 && n < kQ3ChatVariables ? ge::gen3::bot_match_variable(match, n) : std::string();
 }
 bool find(const Q3Brains& br, std::string_view text, Word context, Q3ChatMatch& match) {
   const int32_t c = word(br, context);
-  return c > 0 && q3_bot_find_match(br.lib.chat, text, static_cast<uint32_t>(c), match);
+  return c > 0 && ge::gen3::bot_find_match(br.lib.chat, text, static_cast<uint32_t>(c), match);
 }
 
 bool same_text(std::string_view a, std::string_view b) {
@@ -104,7 +104,7 @@ bool same_text(std::string_view a, std::string_view b) {
          });
 }
 bool contains_text(std::string_view text, std::string_view part) {
-  return !part.empty() && q3_bot_text_contains(text, part, false) >= 0;
+  return !part.empty() && ge::gen3::bot_text_contains(text, part, false) >= 0;
 }
 
 const Q3Client& client_of(const Q3Brains& br, int32_t n) { return br.game->clients[n]; }
@@ -753,7 +753,7 @@ bool q3_brain_obey(Q3Brains& br, Q3Mind& m, const std::string& line) {
   Q3ChatMatch match;
   const uint32_t contexts =
       static_cast<uint32_t>(bit(br, kCtxMisc) | bit(br, kCtxTeamChat) | bit(br, kCtxFlags));
-  if (!q3_bot_find_match(br.lib.chat, line, contexts, match)) return false;
+  if (!ge::gen3::bot_find_match(br.lib.chat, line, contexts, match)) return false;
   if (is(br, match, kMsgHelp) || is(br, match, kMsgAccompany)) {
     hear_help(br, m, match);
   } else if (is(br, match, kMsgDefend)) {

@@ -129,11 +129,12 @@ int32_t goal_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       Q3BotGoalState* p2 = slot(b.goals, a[2]);
       Q3BotGoalState* child = slot(b.goals, a[3]);
       if (p1 && p2 && child && p1->weights && p2->weights && child->weights)
-        q3_bot_weights_interbreed(*p1->weights, *p2->weights, *child->weights);
+        ge::gen3::bot_weights_interbreed(*p1->weights, *p2->weights, *child->weights);
       return 0;
     }
     case 566:
-      if (gs != nullptr && gs->weights && b.lib) q3_bot_weights_evolve(*gs->weights, b.lib->rng);
+      if (gs != nullptr && gs->weights && b.lib)
+        ge::gen3::bot_weights_evolve(*gs->weights, b.lib->rng);
       return 0;
     case 567: {
       Q3BotGoal g;

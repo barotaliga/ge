@@ -161,7 +161,7 @@ done 49, missing 0, not-taken 0
 
 | id | thing | what it is / does (one line, our words) | status | ours / note |
 | --- | --- | --- | --- | --- |
-| `char.name` | `CHARACTERISTIC_NAME` | The character's name | done | games/shooters_edge/q3/server/q3_bot_character.cpp |
+| `char.name` | `CHARACTERISTIC_NAME` | The character's name | done | kits/gen3/bot_character.cpp |
 | `char.gender` | `CHARACTERISTIC_GENDER` | male, female or it: the chat's gender (and the player info's sex) | done | games/shooters_edge/q3/server/q3_brain_chat.cpp (chat gender; the sex is in `seat.gender_from_character`) |
 | `char.attack_skill` | `CHARACTERISTIC_ATTACK_SKILL` | How well it moves in a fight: strafing, range keeping, dodging, retreat aim | done | games/shooters_edge/q3/server/q3_brain_fight.cpp, q3_brain_moods.cpp |
 | `char.weaponweights` | `CHARACTERISTIC_WEAPONWEIGHTS` | Its weapon weight file | done | games/shooters_edge/q3/server/q3_brain.cpp |
@@ -435,14 +435,14 @@ done 20, missing 0, not-taken 1
 | `lib.choose_ltg` | long goal | Every open item weighed by the weights for what it holds, over its travel time; avoided ones passed over; the pick avoided for its respawn time | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
 | `lib.choose_nbg` | near goal | The same within a time limit, keeping the way to the long goal | done | games/shooters_edge/q3/server/q3_bot_goals.cpp |
 | `lib.weapons` | weapons.c | Weapon and projectile records as data; the fight weapon by weights | done | games/shooters_edge/q3/server/q3_bot_weapons.cpp |
-| `lib.characters` | character files | Skill blocks read with fallbacks (the default character), blended between skills, defaults filled | done | games/shooters_edge/q3/server/q3_bot_character.cpp |
-| `lib.fuzzy_weights` | weight files | Switches on inventory slots, cases, balanced values; weighed decided and undecided | done | games/shooters_edge/q3/server/q3_bot_weights.cpp |
+| `lib.characters` | character files | Skill blocks read with fallbacks (the default character), blended between skills, defaults filled | done | kits/gen3/bot_character.cpp |
+| `lib.fuzzy_weights` | weight files | Switches on inventory slots, cases, balanced values; weighed decided and undecided | done | kits/gen3/bot_weights.cpp |
 | `lib.genetics` | evolving and breeding weights | Mutating, breeding and writing weights across matches | not-taken | docs/goals/M83a.md (breeding characters, saving weights) |
-| `lib.chat_files` | syn.c, rnd.c, match.c, rchat.c, the bot's chat file | Synonyms, random lines, match templates, replies and each bot's lines, read as data | done | games/shooters_edge/q3/server/q3_bot_chat.cpp |
-| `lib.chat_initial` | saying a line | A line of a kind not said in the last 20 s, variables filled, random names drawn, synonyms swapped by weight, tildes left out | done | games/shooters_edge/q3/server/q3_bot_chat.cpp |
-| `lib.chat_reply` | answering | Replies by keys (`&`, `!`, words, names, gender, templates) and priority | done | games/shooters_edge/q3/server/q3_bot_chat.cpp |
-| `lib.chat_match` | matching heard lines | Templates by context over a heard line, variables read out | done | games/shooters_edge/q3/server/q3_bot_chat.cpp |
-| `lib.console` | the bots' console | Heard lines with a handle, time and type, at most 1024 for all bots | done | games/shooters_edge/q3/server/q3_bot_chat.cpp |
+| `lib.chat_files` | syn.c, rnd.c, match.c, rchat.c, the bot's chat file | Synonyms, random lines, match templates, replies and each bot's lines, read as data | done | kits/gen3/bot_chat.cpp |
+| `lib.chat_initial` | saying a line | A line of a kind not said in the last 20 s, variables filled, random names drawn, synonyms swapped by weight, tildes left out | done | kits/gen3/bot_chat.cpp |
+| `lib.chat_reply` | answering | Replies by keys (`&`, `!`, words, names, gender, templates) and priority | done | kits/gen3/bot_chat.cpp |
+| `lib.chat_match` | matching heard lines | Templates by context over a heard line, variables read out | done | kits/gen3/bot_chat.cpp |
+| `lib.console` | the bots' console | Heard lines with a handle, time and type, at most 1024 for all bots | done | kits/gen3/bot_chat.cpp |
 | `lib.actions` | elementary actions | Say, say team, tell, use, gesture, command, weapon select, attack, talk, respawn, jump (delayed), crouch, walk, affirmative/negative, moves, view | done | games/shooters_edge/q3/server/q3_bot_hands.cpp, q3_brain.cpp |
 | `lib.hosted_mod` | a mod's own bot brain | A hosted mod's compiled brain calls the library and plays its own bots | done | games/shooters_edge/q3/server/q3_mod_bots*.cpp (docs/goals/M83a.md) |
 

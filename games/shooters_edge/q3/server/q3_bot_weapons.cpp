@@ -97,10 +97,10 @@ bool read_records(ge::gen3::ScriptReader& r, int32_t most_weapons, int32_t most_
     if (projectile && static_cast<int32_t>(fired.size()) >= most_projectiles)
       return r.fail("more than " + std::to_string(most_projectiles) + " projectiles");
     Q3BotRecord rec;
-    if (!q3_bot_read_record(r,
-                            weapon ? std::span<const Q3BotField>(kWeaponFields)
-                                   : std::span<const Q3BotField>(kProjectileFields),
-                            rec))
+    if (!ge::gen3::bot_read_record(r,
+                                   weapon ? std::span<const Q3BotField>(kWeaponFields)
+                                          : std::span<const Q3BotField>(kProjectileFields),
+                                   rec))
       return false;
     if (projectile) {
       fired.push_back(projectile_of(rec));
@@ -165,11 +165,11 @@ const Q3BotWeapon* q3_bot_weapon(const Q3BotWeaponList& list, int32_t n) {
 
 bool q3_bot_weapon_weights(Q3BotWeaponState& ws, Q3BotWeightBook& book, const Q3BotWeaponList& list,
                            const std::string& file) {
-  ws.weights = q3_bot_read_weights(book, file);
+  ws.weights = ge::gen3::bot_read_weights(book, file);
   ws.weight_of.clear();
   if (!ws.weights) return false;
   for (const Q3BotWeapon& w : list.weapons)
-    ws.weight_of.push_back(w.valid ? q3_bot_weight_index(*ws.weights, w.name) : -1);
+    ws.weight_of.push_back(w.valid ? ge::gen3::bot_weight_index(*ws.weights, w.name) : -1);
   return true;
 }
 
@@ -180,7 +180,7 @@ int32_t q3_bot_best_weapon(const Q3BotWeaponState& ws, const Q3BotWeaponList& li
   float best_weight = 0;
   for (size_t i = 0; i < list.weapons.size() && i < ws.weight_of.size(); ++i) {
     if (!list.weapons[i].valid || ws.weight_of[i] < 0) continue;
-    const float w = q3_bot_weight(*ws.weights, ws.weight_of[i], inventory);
+    const float w = ge::gen3::bot_weight(*ws.weights, ws.weight_of[i], inventory);
     if (w > best_weight) {
       best_weight = w;
       best = static_cast<int32_t>(i);

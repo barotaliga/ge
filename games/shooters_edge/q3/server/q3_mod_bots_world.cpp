@@ -21,7 +21,7 @@ namespace detail::q3_mod_bots {
 int32_t set_up(Q3ModBots& b) {
   const bool again = setting(b, "bot_reloadcharacters", 0) != 0;
   const ge::gen3::ScriptOpen open = bot_files(b);
-  b.characters = q3_bot_characters(open);
+  b.characters = ge::gen3::bot_characters(open);
   b.characters.read_again = again;
   b.weights = Q3BotWeightBook{};
   b.weights.open = open;
@@ -57,7 +57,7 @@ int32_t set_up(Q3ModBots& b) {
   files.matches = setting_text(b, "matchfile", "match.c");
   files.replies = setting_text(b, "rchatfile", "rchat.c");
   files.no_replies = setting(b, "nochat", 0) != 0;
-  q3_bot_setup_chat(b.chat, files);
+  ge::gen3::bot_setup_chat(b.chat, files);
   print_all_notes(b);
   b.set_up = true;
   return kOk;

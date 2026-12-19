@@ -183,7 +183,7 @@ int32_t q3_brain_best_weapon(const Q3Brains& br, const Q3Mind& m) {
         lent[static_cast<size_t>(l.ammo_slot)] = own_ammo;
       inventory = lent;
     }
-    const float w = q3_bot_weight(*ws.weights, ws.weight_of[like], inventory);
+    const float w = ge::gen3::bot_weight(*ws.weights, ws.weight_of[like], inventory);
     // Two weapons fought alike weigh the same: the one that hits harder is taken.
     const bool harder =
         w == best_weight && w > 0 && hit_of(list[n]) > hit_of(list[static_cast<size_t>(best)]);

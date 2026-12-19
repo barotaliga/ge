@@ -551,7 +551,7 @@ void thought(Q3Brains& br, Q3Mind& m, float seconds) {
     // one, so a she or an it would otherwise join as he).
     if (br.server != nullptr)
       q3_set_player_info(*br.server, m.client, "sex",
-                         q3_bot_trait_text(br.lib.characters, m.character, kTraitGender));
+                         ge::gen3::bot_trait_text(br.lib.characters, m.character, kTraitGender));
     join_team(br, m);
     read_holdings(br, m);
     m.health_last_thought = m.inventory[static_cast<size_t>(br.health_slot)];
@@ -766,7 +766,7 @@ float q3_brain_random(Q3Brains& br) { return static_cast<float>(ge::core::next(b
 float q3_brain_spread(Q3Brains& br) { return 2 * (q3_brain_random(br) - 0.5f); }
 
 float q3_brain_trait(Q3Brains& br, const Q3Mind& m, int32_t trait, float least, float most) {
-  return q3_bot_trait_fraction(br.lib.characters, m.character, trait, least, most);
+  return ge::gen3::bot_trait_fraction(br.lib.characters, m.character, trait, least, most);
 }
 
 int32_t q3_brain_area(Q3Brains& br, sh::Vec3f p) {
@@ -875,17 +875,19 @@ bool q3_brain_seat(Q3Server& s, int slot, const std::string& character, float sk
   auto m = std::make_unique<Q3Mind>();
   m->client = slot;
   m->skill = skill;
-  m->character = q3_bot_load_character(br.lib.characters, character, skill);
+  m->character = ge::gen3::bot_load_character(br.lib.characters, character, skill);
   if (m->character == 0) {
     why = "the character " + character + " could not be read";
     return false;
   }
   m->goals.client = slot;
-  const std::string items = q3_bot_trait_text(br.lib.characters, m->character, kTraitItemWeights);
-  const std::string arms = q3_bot_trait_text(br.lib.characters, m->character, kTraitWeaponWeights);
+  const std::string items =
+      ge::gen3::bot_trait_text(br.lib.characters, m->character, kTraitItemWeights);
+  const std::string arms =
+      ge::gen3::bot_trait_text(br.lib.characters, m->character, kTraitWeaponWeights);
   if (!q3_bot_goal_weights(m->goals, br.lib.weights, br.lib.items, items) ||
       !q3_bot_weapon_weights(m->weapons, br.lib.weights, br.lib.weapons, arms)) {
-    q3_bot_free_character(br.lib.characters, m->character);
+    ge::gen3::bot_free_character(br.lib.characters, m->character);
     why = "the character " + character + "'s weights could not be read";
     return false;
   }
@@ -894,11 +896,11 @@ bool q3_brain_seat(Q3Server& s, int slot, const std::string& character, float sk
   m->walker = q3_brain_trait(br, *m, kTraitWalker);
   m->entered_at = q3_brain_now(br);
   if (!q3_brain_chat_seat(br, *m, why)) {
-    q3_bot_free_character(br.lib.characters, m->character);
+    ge::gen3::bot_free_character(br.lib.characters, m->character);
     return false;
   }
   if (br.minds[static_cast<size_t>(slot)])
-    q3_bot_free_character(br.lib.characters, br.minds[static_cast<size_t>(slot)]->character);
+    ge::gen3::bot_free_character(br.lib.characters, br.minds[static_cast<size_t>(slot)]->character);
   br.minds[static_cast<size_t>(slot)] = std::move(m);
   spread(br, think_ms(s));
   return true;
@@ -973,8 +975,8 @@ void q3_brain_leave(const std::weak_ptr<Q3Brains>& brains, int slot) {
   Q3Mind& m = *br->minds[static_cast<size_t>(slot)];
   if (br->lib.lib) q3_brain_drop_openers(*br, m);
   if (br->lib.lib && q3_brain_chat(*br, m, Q3ChatCause::leaving)) q3_brain_say(*br, m);
-  q3_bot_clear_console(br->lib.chat, m.chat);
-  q3_bot_free_character(br->lib.characters, m.character);
+  ge::gen3::bot_clear_console(br->lib.chat, m.chat);
+  ge::gen3::bot_free_character(br->lib.characters, m.character);
   br->minds[static_cast<size_t>(slot)].reset();
 }
 

@@ -48,7 +48,8 @@ int32_t find_match(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
   uint8_t* p = at(vm, a[2], MatchAt::kSize, "a matched line");
   if (p == nullptr) return 0;
   Q3ChatMatch m;
-  const bool found = q3_bot_find_match(b.chat, text_arg(vm, a[1]), static_cast<uint32_t>(a[3]), m);
+  const bool found =
+      ge::gen3::bot_find_match(b.chat, text_arg(vm, a[1]), static_cast<uint32_t>(a[3]), m);
   put_field(p + MatchAt::kText, kMessage, m.text);
   if (found) {
     put(p + MatchAt::kType, m.type);
@@ -354,25 +355,26 @@ int32_t character_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
   int32_t answer = 0;
   switch (a[0]) {
     case 500:
-      answer = q3_bot_load_character(c, text_arg(vm, a[1]), as_float(a[2]));
+      answer = ge::gen3::bot_load_character(c, text_arg(vm, a[1]), as_float(a[2]));
       break;
     case 501:
-      q3_bot_free_character(c, a[1]);
+      ge::gen3::bot_free_character(c, a[1]);
       break;
     case 502:
-      answer = float_bits(q3_bot_trait_fraction(c, a[1], a[2]));
+      answer = float_bits(ge::gen3::bot_trait_fraction(c, a[1], a[2]));
       break;
     case 503:
-      answer = float_bits(q3_bot_trait_fraction(c, a[1], a[2], as_float(a[3]), as_float(a[4])));
+      answer =
+          float_bits(ge::gen3::bot_trait_fraction(c, a[1], a[2], as_float(a[3]), as_float(a[4])));
       break;
     case 504:
-      answer = q3_bot_trait_whole(c, a[1], a[2]);
+      answer = ge::gen3::bot_trait_whole(c, a[1], a[2]);
       break;
     case 505:
-      answer = q3_bot_trait_whole(c, a[1], a[2], a[3], a[4]);
+      answer = ge::gen3::bot_trait_whole(c, a[1], a[2], a[3], a[4]);
       break;
     default: {  // 506: only a text trait is handed over
-      const Q3BotCharacter* ch = q3_bot_character(c, a[1]);
+      const Q3BotCharacter* ch = ge::gen3::bot_character(c, a[1]);
       if (ch != nullptr && a[2] >= 0 && a[2] < kQ3BotTraits &&
           ch->traits[static_cast<size_t>(a[2])].kind == Q3BotTrait::Kind::text)
         hand_text(vm, a[3], a[4], ch->traits[static_cast<size_t>(a[2])].text);
@@ -419,14 +421,14 @@ int32_t chat_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
     case kChatNew:
       return take_slot(b.chats, Q3BotChatState{});
     case kChatGone:
-      if (cs != nullptr) q3_bot_clear_console(b.chat, *cs);
+      if (cs != nullptr) ge::gen3::bot_clear_console(b.chat, *cs);
       free_slot(b.chats, a[1]);
       return 0;
     case kHear:
-      if (cs != nullptr) q3_bot_queue_console(b.chat, *cs, a[2], text_arg(vm, a[3]), now);
+      if (cs != nullptr) ge::gen3::bot_queue_console(b.chat, *cs, a[2], text_arg(vm, a[3]), now);
       return 0;
     case kForget:
-      if (cs != nullptr) q3_bot_remove_console(b.chat, *cs, a[2]);
+      if (cs != nullptr) ge::gen3::bot_remove_console(b.chat, *cs, a[2]);
       return 0;
     case kNextHeard:
       return next_console(b, vm, a[1], a[2]);
@@ -436,8 +438,8 @@ int32_t chat_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       if (cs != nullptr) {
         const auto vars = chat_vars(vm, a, 4);
         const auto v = views(vars);
-        q3_bot_initial_chat(b.chat, *cs, text_arg(vm, a[2]), static_cast<uint32_t>(a[3]), v, now,
-                            rng);
+        ge::gen3::bot_initial_chat(b.chat, *cs, text_arg(vm, a[2]), static_cast<uint32_t>(a[3]), v,
+                                   now, rng);
       }
       break;
     case kAnswer: {
@@ -445,8 +447,8 @@ int32_t chat_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       const auto vars = chat_vars(vm, a, 5);
       const auto v = views(vars);
       const bool replied =
-          q3_bot_reply_chat(b.chat, *cs, text_arg(vm, a[2]), static_cast<uint32_t>(a[3]),
-                            static_cast<uint32_t>(a[4]), v, now, rng);
+          ge::gen3::bot_reply_chat(b.chat, *cs, text_arg(vm, a[2]), static_cast<uint32_t>(a[3]),
+                                   static_cast<uint32_t>(a[4]), v, now, rng);
       print_notes(b, b.chat.notes);
       return replied ? 1 : 0;
     }
@@ -454,29 +456,30 @@ int32_t chat_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       return cs != nullptr ? static_cast<int32_t>(cs->said.size()) : 0;
     case kSayOut:
       if (cs != nullptr) {
-        const std::string line = q3_bot_enter_chat(*cs, a[2], a[3]);
+        const std::string line = ge::gen3::bot_enter_chat(*cs, a[2], a[3]);
         if (!line.empty()) bot_command(b, cs->client, line);
       }
       return 0;
     case kContains:
-      return q3_bot_text_contains(text_arg(vm, a[1]), text_arg(vm, a[2]), a[3] != 0);
+      return ge::gen3::bot_text_contains(text_arg(vm, a[1]), text_arg(vm, a[2]), a[3] != 0);
     case kMatch:
       return find_match(b, vm, a);
     case kMatchVariable:
       match_variable(vm, a);
       return 0;
     case kUnify:
-      rewrite(vm, a[1], [](std::string& t) { q3_bot_unify_spaces(t); });
+      rewrite(vm, a[1], [](std::string& t) { ge::gen3::bot_unify_spaces(t); });
       return 0;
     case kSynonyms:
       rewrite(vm, a[1], [&](std::string& t) {
-        q3_bot_replace_synonyms(b.chat, t, static_cast<uint32_t>(a[2]));
+        ge::gen3::bot_replace_synonyms(b.chat, t, static_cast<uint32_t>(a[2]));
       });
       return 0;
     case kLoadChat: {
       Q3BotChatState* state = slot(b.chats, a[1]);
       if (state == nullptr) return kNoChat;
-      const bool loaded = q3_bot_load_chat(b.chat, *state, text_arg(vm, a[2]), text_arg(vm, a[3]));
+      const bool loaded =
+          ge::gen3::bot_load_chat(b.chat, *state, text_arg(vm, a[2]), text_arg(vm, a[3]));
       print_notes(b, b.chat.notes);
       return loaded ? kOk : kNoChat;
     }
@@ -491,11 +494,11 @@ int32_t chat_calls(Q3ModBots& b, gp::Qvm& vm, const int32_t* a) {
       return 0;
     case kSayCount:
       if (Q3BotChatState* state = slot(b.chats, a[1]))
-        return q3_bot_initial_chat_count(*state, text_arg(vm, a[2]));
+        return ge::gen3::bot_initial_chat_count(*state, text_arg(vm, a[2]));
       return 0;
     default:  // kTakeSaid
       if (Q3BotChatState* state = slot(b.chats, a[1]))
-        hand_text(vm, a[2], a[3], q3_bot_take_chat(*state));
+        hand_text(vm, a[2], a[3], ge::gen3::bot_take_chat(*state));
       return 0;
   }
   print_notes(b, b.chat.notes);

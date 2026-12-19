@@ -170,41 +170,42 @@ TEST(a_bot_character_is_read_at_a_skill_filled_from_the_default_and_blended) {
                                                   "skill 4 { 0 \"Sarge\" 2 0.75 }\n"
                                                   "skill 5 { 0 \"Sarge\" 2 1.0 }\n"},
                                                  {"bots/odd_c.c", "skill 3 { 0 \"Odd\" }\n"}};
-  sv::Q3BotCharacters c = sv::q3_bot_characters([files](const std::string& p, std::string& t) {
+  sv::Q3BotCharacters c = ge::gen3::bot_characters([files](const std::string& p, std::string& t) {
     const auto f = files.find(p);
     if (f == files.end()) return false;
     t = f->second;
     return true;
   });
-  const int32_t one = sv::q3_bot_load_character(c, "bots/sarge_c.c", 1);
+  const int32_t one = ge::gen3::bot_load_character(c, "bots/sarge_c.c", 1);
   CHECK(one != 0);
-  CHECK(sv::q3_bot_trait_text(c, one, 0) == "Sarge");
-  CHECK(sv::q3_bot_trait_fraction(c, one, 2) == 0.25f);
+  CHECK(ge::gen3::bot_trait_text(c, one, 0) == "Sarge");
+  CHECK(ge::gen3::bot_trait_fraction(c, one, 2) == 0.25f);
   // Left out of Sarge's block: the default's of the same skill.
-  CHECK(sv::q3_bot_trait_whole(c, one, 3) == 7);
+  CHECK(ge::gen3::bot_trait_whole(c, one, 3) == 7);
   // The same file and skill again: the same slot.
-  CHECK(sv::q3_bot_load_character(c, "bots/sarge_c.c", 1) == one);
+  CHECK(ge::gen3::bot_load_character(c, "bots/sarge_c.c", 1) == one);
   // Between 1 and 4: fractions blended, whole numbers from the lower block.
-  const int32_t two = sv::q3_bot_load_character(c, "bots/sarge_c.c", 2.5f);
+  const int32_t two = ge::gen3::bot_load_character(c, "bots/sarge_c.c", 2.5f);
   CHECK(two != 0 && two != one);
-  CHECK_MSG(sv::q3_bot_trait_fraction(c, two, 2) == 0.5f,
-            std::to_string(sv::q3_bot_trait_fraction(c, two, 2)));
-  CHECK(sv::q3_bot_trait_whole(c, two, 3) == 7);
-  CHECK(sv::q3_bot_trait_fraction(c, two, 2, 0.0f, 0.3f) == 0.3f);
+  CHECK_MSG(ge::gen3::bot_trait_fraction(c, two, 2) == 0.5f,
+            std::to_string(ge::gen3::bot_trait_fraction(c, two, 2)));
+  CHECK(ge::gen3::bot_trait_whole(c, two, 3) == 7);
+  CHECK(ge::gen3::bot_trait_fraction(c, two, 2, 0.0f, 0.3f) == 0.3f);
   // A skill past 5 is 5.
-  CHECK(sv::q3_bot_trait_fraction(c, sv::q3_bot_load_character(c, "bots/sarge_c.c", 9), 2) == 1.0f);
+  CHECK(ge::gen3::bot_trait_fraction(c, ge::gen3::bot_load_character(c, "bots/sarge_c.c", 9), 2) ==
+        1.0f);
   // A file with no block of the skill: the default character's block.
-  const int32_t odd = sv::q3_bot_load_character(c, "bots/odd_c.c", 1);
-  CHECK(odd != 0 && sv::q3_bot_trait_text(c, odd, 0) == "default");
+  const int32_t odd = ge::gen3::bot_load_character(c, "bots/odd_c.c", 1);
+  CHECK(odd != 0 && ge::gen3::bot_trait_text(c, odd, 0) == "default");
   // Asked as the wrong kind, or a trait never set: nothing, and a note says so.
   const size_t notes = c.notes.size();
-  CHECK(sv::q3_bot_trait_whole(c, one, 0) == 0 && sv::q3_bot_trait_text(c, one, 2).empty());
-  CHECK(sv::q3_bot_trait_fraction(c, one, 40) == 0.0f && c.notes.size() == notes + 3);
+  CHECK(ge::gen3::bot_trait_whole(c, one, 0) == 0 && ge::gen3::bot_trait_text(c, one, 2).empty());
+  CHECK(ge::gen3::bot_trait_fraction(c, one, 40) == 0.0f && c.notes.size() == notes + 3);
   // Freeing keeps the character unless characters are read again each time.
-  sv::q3_bot_free_character(c, one);
-  CHECK(sv::q3_bot_character(c, one) != nullptr);
+  ge::gen3::bot_free_character(c, one);
+  CHECK(ge::gen3::bot_character(c, one) != nullptr);
   c.read_again = true;
-  sv::q3_bot_free_character(c, one);
+  ge::gen3::bot_free_character(c, one);
   CHECK(c.slots[static_cast<size_t>(one)] == std::nullopt);
 }
 
@@ -228,33 +229,33 @@ TEST(fuzzy_weights_weigh_by_what_the_bot_holds) {
     t = f->second;
     return true;
   };
-  const auto w = sv::q3_bot_read_weights(book, "w.c");
+  const auto w = ge::gen3::bot_read_weights(book, "w.c");
   CHECK(w != nullptr);
-  const int32_t rl = sv::q3_bot_weight_index(*w, "Rocket Launcher");
-  const int32_t armor = sv::q3_bot_weight_index(*w, "armor");
-  CHECK(rl == 0 && armor == 1 && sv::q3_bot_weight_index(*w, "none") == -1);
+  const int32_t rl = ge::gen3::bot_weight_index(*w, "Rocket Launcher");
+  const int32_t armor = ge::gen3::bot_weight_index(*w, "armor");
+  CHECK(rl == 0 && armor == 1 && ge::gen3::bot_weight_index(*w, "none") == -1);
   std::vector<int32_t> inv(8, 0);
   // No rockets: the first case.
-  CHECK(sv::q3_bot_weight(*w, rl, inv) == 0.0f);
+  CHECK(ge::gen3::bot_weight(*w, rl, inv) == 0.0f);
   // A few rockets: the inner switch on slot 5.
   inv[3] = 4;
-  CHECK(sv::q3_bot_weight(*w, rl, inv) == 20.0f);
+  CHECK(ge::gen3::bot_weight(*w, rl, inv) == 20.0f);
   inv[5] = 60;
-  CHECK(sv::q3_bot_weight(*w, rl, inv) == 40.0f);
+  CHECK(ge::gen3::bot_weight(*w, rl, inv) == 40.0f);
   // Plenty: the default's balance, decided.
   inv[3] = 50;
-  CHECK(sv::q3_bot_weight(*w, rl, inv) == 80.0f);
+  CHECK(ge::gen3::bot_weight(*w, rl, inv) == 80.0f);
   // Undecided draws within the balance's range.
   ge::core::Rng rng = ge::core::make_rng(7);
   for (int i = 0; i < 20; ++i) {
-    const float v = sv::q3_bot_weight_undecided(*w, rl, inv, rng);
+    const float v = ge::gen3::bot_weight_undecided(*w, rl, inv, rng);
     CHECK_MSG(v >= 60.0f && v <= 100.0f, std::to_string(v));
   }
   // A negative value is read as its size, and a switch without a default weighs 0 past its cases.
-  CHECK(sv::q3_bot_weight(*w, armor, inv) == 5.0f);
+  CHECK(ge::gen3::bot_weight(*w, armor, inv) == 5.0f);
   inv[2] = 200;
-  CHECK(sv::q3_bot_weight(*w, armor, inv) == 0.0f);
-  CHECK(sv::q3_bot_weight(*w, 2, inv) == 7.0f);
+  CHECK(ge::gen3::bot_weight(*w, armor, inv) == 0.0f);
+  CHECK(ge::gen3::bot_weight(*w, 2, inv) == 7.0f);
   bool negative = false, defaultless = false;
   for (const std::string& n : book.notes) {
     negative = negative || n.find("negative") != std::string::npos;
@@ -262,20 +263,20 @@ TEST(fuzzy_weights_weigh_by_what_the_bot_holds) {
   }
   CHECK(negative && defaultless);
   // Kept: the same file hands out the same weights.
-  CHECK(sv::q3_bot_read_weights(book, "w.c") == w);
+  CHECK(ge::gen3::bot_read_weights(book, "w.c") == w);
   // Scaled to the middle of the range, and bred.
   sv::Q3BotWeights copy = *w;
-  sv::q3_bot_weights_scale(copy, "Rocket Launcher", 0.5f);
-  CHECK(sv::q3_bot_weight(copy, rl, inv) == 80.0f);
+  ge::gen3::bot_weights_scale(copy, "Rocket Launcher", 0.5f);
+  CHECK(ge::gen3::bot_weight(copy, rl, inv) == 80.0f);
   sv::Q3BotWeights out = *w;
-  CHECK(sv::q3_bot_weights_interbreed(*w, copy, out));
+  CHECK(ge::gen3::bot_weights_interbreed(*w, copy, out));
   // A fault names the file and line.
   sv::Q3BotWeightBook bad;
   bad.open = [](const std::string&, std::string& t) {
     t = "weight \"x\" switch(1) { case 2: return 1; default: return 2; default: return 3; }";
     return true;
   };
-  CHECK(sv::q3_bot_read_weights(bad, "bad.c") == nullptr);
+  CHECK(ge::gen3::bot_read_weights(bad, "bad.c") == nullptr);
   CHECK(!bad.notes.empty() && bad.notes.back().find("two defaults") != std::string::npos);
 }
 
@@ -351,64 +352,65 @@ TEST(a_bot_chats_from_its_files_answers_by_keys_and_matches_lines) {
   };
   sv::Q3BotChatBook book;
   book.open = open;
-  CHECK_MSG(sv::q3_bot_setup_chat(book), book.notes.empty() ? "" : book.notes.back());
+  CHECK_MSG(ge::gen3::bot_setup_chat(book), book.notes.empty() ? "" : book.notes.back());
   CHECK(book.synonyms.size() == 2 && book.randoms.size() == 2 && book.templates.size() == 2 &&
         book.replies.size() == 4);
   sv::Q3BotChatState bot;
   bot.name = "Sarge";
   bot.gender = sv::kQ3ChatMale;
-  CHECK(sv::q3_bot_load_chat(book, bot, "bots/sarge_t.c", "sarge"));
-  CHECK(sv::q3_bot_initial_chat_count(bot, "GAME_ENTER") == 1 &&
-        sv::q3_bot_initial_chat_count(bot, "x") == 0);
+  CHECK(ge::gen3::bot_load_chat(book, bot, "bots/sarge_t.c", "sarge"));
+  CHECK(ge::gen3::bot_initial_chat_count(bot, "GAME_ENTER") == 1 &&
+        ge::gen3::bot_initial_chat_count(bot, "x") == 0);
   auto rng = ge::core::make_rng(1);
   const std::string_view vars[] = {"Visor"};
   // Random lines inside random lines, a variable, a tilde left out as the line goes out.
-  sv::q3_bot_initial_chat(book, bot, "game_enter", 0, vars, 1, rng);
-  CHECK_MSG(sv::q3_bot_enter_chat(bot, 3, sv::kQ3SayTeam) == "say_team hi punk, Visor!", bot.said);
-  CHECK(sv::q3_bot_enter_chat(bot, 3, sv::kQ3SayAll).empty());
+  ge::gen3::bot_initial_chat(book, bot, "game_enter", 0, vars, 1, rng);
+  CHECK_MSG(ge::gen3::bot_enter_chat(bot, 3, sv::kQ3SayTeam) == "say_team hi punk, Visor!",
+            bot.said);
+  CHECK(ge::gen3::bot_enter_chat(bot, 3, sv::kQ3SayAll).empty());
   // The message's context swaps each synonym list's words for one drawn by weight: the weightless
   // short form never wins.
-  sv::q3_bot_initial_chat(book, bot, "item", 1, {}, 1, rng);
-  CHECK_MSG(sv::q3_bot_take_chat(bot) == "get the Rocket Launcher", bot.said);
+  ge::gen3::bot_initial_chat(book, bot, "item", 1, {}, 1, rng);
+  CHECK_MSG(ge::gen3::bot_take_chat(bot) == "get the Rocket Launcher", bot.said);
   // A second bot with the same file and name shares the kept chat; a bad line refuses a file.
   sv::Q3BotChatState other;
-  CHECK(sv::q3_bot_load_chat(book, other, "bots/sarge_t.c", "sarge") && other.chat == bot.chat);
-  CHECK(!sv::q3_bot_load_chat(book, other, "bad_t.c", "sarge") && !other.chat);
-  CHECK(!sv::q3_bot_load_chat(book, other, "bots/sarge_t.c", "nobody"));
+  CHECK(ge::gen3::bot_load_chat(book, other, "bots/sarge_t.c", "sarge") && other.chat == bot.chat);
+  CHECK(!ge::gen3::bot_load_chat(book, other, "bad_t.c", "sarge") && !other.chat);
+  CHECK(!ge::gen3::bot_load_chat(book, other, "bots/sarge_t.c", "nobody"));
   // Replies: the highest priority whose keys hold; an absent key that is there rules one out.
-  CHECK(sv::q3_bot_reply_chat(book, bot, "you are weird", 0, 0, vars, 2, rng));
-  CHECK_MSG(sv::q3_bot_take_chat(bot) == "Weird? Visor!", bot.said);
-  CHECK(!sv::q3_bot_reply_chat(book, bot, "you are not weird", 0, 0, vars, 2, rng));
-  CHECK(sv::q3_bot_reply_chat(book, bot, "sarge you suck", 0, 0, vars, 2, rng));
-  CHECK(sv::q3_bot_take_chat(bot) == "Not as much as Visor.");
-  CHECK(!sv::q3_bot_reply_chat(book, bot, "hello", 0, 0, vars, 2, rng));
+  CHECK(ge::gen3::bot_reply_chat(book, bot, "you are weird", 0, 0, vars, 2, rng));
+  CHECK_MSG(ge::gen3::bot_take_chat(bot) == "Weird? Visor!", bot.said);
+  CHECK(!ge::gen3::bot_reply_chat(book, bot, "you are not weird", 0, 0, vars, 2, rng));
+  CHECK(ge::gen3::bot_reply_chat(book, bot, "sarge you suck", 0, 0, vars, 2, rng));
+  CHECK(ge::gen3::bot_take_chat(bot) == "Not as much as Visor.");
+  CHECK(!ge::gen3::bot_reply_chat(book, bot, "hello", 0, 0, vars, 2, rng));
   bot.gender = sv::kQ3ChatFemale;
-  CHECK(sv::q3_bot_reply_chat(book, bot, "hello", 0, 0, vars, 2, rng));
+  CHECK(ge::gen3::bot_reply_chat(book, bot, "hello", 0, 0, vars, 2, rng));
   // A template key's variable, its synonyms put back in the variable's context.
-  CHECK(sv::q3_bot_reply_chat(book, bot, "where is u", 0, 2, vars, 2, rng));
-  const std::string found = sv::q3_bot_take_chat(bot);
+  CHECK(ge::gen3::bot_reply_chat(book, bot, "where is u", 0, 2, vars, 2, rng));
+  const std::string found = ge::gen3::bot_take_chat(bot);
   CHECK_MSG(found == "Find you yourself.", found);
   // Matching a console line: a variable runs up to the next text, or to the end.
   sv::Q3ChatMatch m;
-  CHECK(sv::q3_bot_find_match(book, "Sarge entered the game\n", 1, m) && m.type == 5);
-  CHECK(sv::q3_bot_match_variable(m, 0) == "Sarge");
-  CHECK(sv::q3_bot_find_match(book, "go to the quad", 1, m) && m.subtype == 2);
-  CHECK(sv::q3_bot_match_variable(m, 1) == "the quad");
-  CHECK(!sv::q3_bot_find_match(book, "Sarge entered the game", 2, m));
+  CHECK(ge::gen3::bot_find_match(book, "Sarge entered the game\n", 1, m) && m.type == 5);
+  CHECK(ge::gen3::bot_match_variable(m, 0) == "Sarge");
+  CHECK(ge::gen3::bot_find_match(book, "go to the quad", 1, m) && m.subtype == 2);
+  CHECK(ge::gen3::bot_match_variable(m, 1) == "the quad");
+  CHECK(!ge::gen3::bot_find_match(book, "Sarge entered the game", 2, m));
   std::string text = "  a!!  rl, \tthe end  ";
-  sv::q3_bot_unify_spaces(text);
+  ge::gen3::bot_unify_spaces(text);
   CHECK_MSG(text == "a rl, the end", text);
-  sv::q3_bot_replace_synonyms(book, text, 1);
+  ge::gen3::bot_replace_synonyms(book, text, 1);
   CHECK_MSG(text == "a Rocket Launcher, the end", text);
-  CHECK(sv::q3_bot_text_contains("Rocket", "CK", false) == 2 &&
-        sv::q3_bot_text_contains("Rocket", "CK", true) == -1);
+  CHECK(ge::gen3::bot_text_contains("Rocket", "CK", false) == 2 &&
+        ge::gen3::bot_text_contains("Rocket", "CK", true) == -1);
   // The console: handles count up, lines held for all bots together up to the book's limit.
   book.most_console = 2;
-  sv::q3_bot_queue_console(book, bot, 1, "one", 1);
-  sv::q3_bot_queue_console(book, other, 1, "two", 1);
-  sv::q3_bot_queue_console(book, bot, 1, "three", 1);
+  ge::gen3::bot_queue_console(book, bot, 1, "one", 1);
+  ge::gen3::bot_queue_console(book, other, 1, "two", 1);
+  ge::gen3::bot_queue_console(book, bot, 1, "three", 1);
   CHECK(bot.console.size() == 1 && book.console_held == 2 && bot.console.front().handle == 1);
-  sv::q3_bot_remove_console(book, bot, 1);
-  sv::q3_bot_clear_console(book, other);
+  ge::gen3::bot_remove_console(book, bot, 1);
+  ge::gen3::bot_clear_console(book, other);
   CHECK(book.console_held == 0 && bot.console.empty());
 }
