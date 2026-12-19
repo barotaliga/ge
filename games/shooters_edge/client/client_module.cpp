@@ -14,6 +14,12 @@ const ClientModule* client_module(std::string_view id) {
   return nullptr;
 }
 
+const CampaignRow* home_campaign() {
+  for (const ClientModule* m : client_modules())
+    if (m->campaign != nullptr) return m->campaign;
+  return nullptr;
+}
+
 std::vector<std::string> recording_extensions(std::vector<std::string> exts) {
   for (const ClientModule* m : client_modules())
     if (m->recording_extension != nullptr) exts.emplace_back(m->recording_extension);

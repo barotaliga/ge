@@ -8,8 +8,19 @@
 #include "shooters_edge/server/baseline_mod.hpp"
 
 #include "shooters_edge/profiles/built_games.hpp"
+#include "shooters_edge/sim/arena.hpp"
 
 namespace shooters_edge::server {
+
+std::vector<ge::shooter::BrushModel> arena_models(bool movers) {
+  static const sim::Arena arena = [] {
+    sim::Arena a;
+    sim::build_arena(a);
+    return a;
+  }();
+  if (movers) return arena.models();
+  return {arena.models()[0]};
+}
 
 // Our own programs are Quake's deathmatch and campaign (q1/server): Quake's module builds them
 // (q1/server/q1_programs.cpp). A build without Quake answers that it has none.

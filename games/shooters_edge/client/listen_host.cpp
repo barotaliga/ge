@@ -34,9 +34,6 @@
 #if SE_BUILT_Q1
 #include "shooters_edge/q1/defs/q1_arms.hpp"
 #endif
-#include "shooters_edge/q1/server/campaign_save.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -258,9 +255,9 @@ void entered(Listen& l) {
   l.forced = true;
   l.entered_at = l.server->sv.time;
   l.campaign = CampaignView{};
-  const sv::QcServer* q = l.rules != nullptr ? sv::qc_of(*l.rules) : nullptr;
-  const sv::CampaignStats st = q != nullptr ? sv::campaign_stats(*q) : sv::CampaignStats{};
-  join_stats(l.campaign, st.total_secrets, st.total_monsters, st.found_secrets, st.killed_monsters);
+  // The four statistics the program counts in its globals (zeros when it keeps none).
+  join_stats(l.campaign, global_named(l, "total_secrets"), global_named(l, "total_monsters"),
+             global_named(l, "found_secrets"), global_named(l, "killed_monsters"));
 }
 
 void take_events(Listen& l, const sv::RulesCommon& s, bool prints) {
@@ -507,6 +504,7 @@ bool start_map(Listen& l, std::string& error) {
 bool campaign_map(void* ctx, const std::string& name, sv::MapSpec& out, std::string& error) {
   Listen& l = *static_cast<Listen*>(ctx);
   std::unique_ptr<LoadedMap> m = std::move(l.next);
+  const SearchPath* files = nullptr;  // kept unless the map is read here
   if (!m || m->name != name) {
     // Through classic remix (its monsters `cr_monsters`'s) as the console's `map` reads it, the
     // cr_ settings changed during the last map taken first.
@@ -515,8 +513,7 @@ bool campaign_map(void* ctx, const std::string& name, sv::MapSpec& out, std::str
       error = "the game is built wrong: it has no files to read maps/" + name + ".bsp from";
       return false;
     }
-    if (l.campaign_host)  // the next map's models sized from the files it is read from
-      l.campaign_host->opt.server.model_ctx = const_cast<SearchPath*>(l.opt.files);
+    files = l.opt.files;  // the next map's models sized from the files it is read from
     std::string said;
     m = load_remixed_map(*l.opt.files, name, l.opt.remix, error, &said);
     if (!m) return false;
@@ -524,17 +521,17 @@ bool campaign_map(void* ctx, const std::string& name, sv::MapSpec& out, std::str
   }
   // The program the window has for the campaign now (classic remix's `remix_campaign`): the next
   // map's server runs it, the players' parms carried into it as into any map.
-  if (const pg::Progs* program = campaign_program(l.opt);
-      l.campaign_host && program != nullptr && program != l.campaign_host->progs) {
-    l.campaign_host->progs = program;
+  const pg::Progs* program = campaign_program(l.opt);
+  if (l.campaign_host && program != nullptr && program != l.campaign_host->program())
     l.progs = program;
-  }
+  else
+    program = nullptr;
   // The weapon and armour rows as the window has them now (`cr_items` may have changed during the
   // last map): the next map's rules fire what its hand shows.
   if (l.campaign_host) {
-    std::vector<std::string>& every = l.campaign_host->opt.every_map;
-    every = l.opt.arsenal;
+    std::vector<std::string> every = l.opt.arsenal;
     every.insert(every.end(), l.opt.remix_info.begin(), l.opt.remix_info.end());
+    l.campaign_host->next_map(program, std::move(every), files);
   }
   l.map = std::move(m);
   out = l.map->spec;
@@ -543,15 +540,13 @@ bool campaign_map(void* ctx, const std::string& name, sv::MapSpec& out, std::str
 }
 
 void campaign_entered(Listen& l) {
-  l.rules = &l.campaign_host->server;
+  l.rules = &l.campaign_host->rules();
   l.server = l.rules->common;
-  l.maps_started = l.campaign_host->history.size();
+  l.maps_started = l.campaign_host->maps_started();
   if (l.map->from_file) sv::use_map_sets(*l.server, l.map->bsp);
-  if (l.party) {
-    std::string error;
-    party_enter(*l.party, *l.campaign_host, l.map->spec, error);
-    if (!error.empty()) say(l, error);
-  }
+  std::string error;
+  l.campaign_host->enter(l.map->spec, error);
+  if (!error.empty()) say(l, error);
   entered(l);
   // The console's banner for the level: a rule and its title (the window keeps a line that starts
   // with a blank one out of the HUD's feed).
@@ -566,27 +561,23 @@ bool coop_on(const Listen& l) {
 bool seat_companion(Listen& l, sb::AimSkill skill, bool helper) {
   const bool turned = !coop_on(l);
   if (turned) {
-    sv::campaign_set_coop(*l.campaign_host, true);
+    l.campaign_host->set_coop(true);
     if (!coop_on(l)) {
       say(l, "This game has no room for a companion.");
       return false;
     }
   }
-  if (!l.party) {
-    l.party = std::make_unique<Party>();
-    l.party->seed = l.opt.seed;
-  }
   std::string error;
-  const int slot = party_add(*l.party, *l.campaign_host, l.map->spec, skill, error, helper);
+  const int slot = l.campaign_host->add_companion(l.map->spec, skill, helper, l.opt.seed, error);
   if (slot < 0) {
-    if (turned) sv::campaign_set_coop(*l.campaign_host, false);
+    if (turned) l.campaign_host->set_coop(false);
     say(l, "addbot: " + error);
     return false;
   }
-  const std::string& name = l.party->mates[static_cast<size_t>(slot)]->name;
+  const std::string name = *l.campaign_host->companion(slot);
   if (l.door != nullptr && !l.door_calls->seat(l.door, slot, name, true, error)) {
-    party_remove(*l.party, *l.campaign_host);
-    if (turned) sv::campaign_set_coop(*l.campaign_host, false);
+    l.campaign_host->remove_companion();
+    if (turned) l.campaign_host->set_coop(false);
     say(l, "addbot: " + error);
     return false;
   }
@@ -596,31 +587,6 @@ bool seat_companion(Listen& l, sb::AimSkill skill, bool helper) {
   }
   say(l, name + " (" + sb::aim_skill_name(skill) + (helper ? ", helper" : "") + ") joins the game");
   return true;
-}
-
-sv::CampaignOptions campaign_options(Listen& l, const ListenOptions& opt) {
-  sv::CampaignOptions co;
-  co.server.seed = opt.seed;
-  co.server.loop.max_edicts = 1024;
-  co.server.loop.move.speedjump = kListenSpeedJump;
-  co.load = campaign_map;
-  co.load_ctx = &l;
-  if (opt.files != nullptr) {
-    co.server.model_bounds = &search_path_model_bounds;
-    co.server.model_ctx = const_cast<SearchPath*>(opt.files);
-    co.server.localized = localized_text(*opt.files);
-    co.wide_models = true;  // a game's own maps: the bounds its program sizes its movers by
-  }
-  co.registered = opt.registered;
-  co.episodes = opt.episodes;
-  co.settings = opt.arsenal;
-  co.every_map = opt.arsenal;
-  // The remix told to everyone who joins the coop game (`remix_info_lines`), as on a match.
-  co.every_map.insert(co.every_map.end(), opt.remix_info.begin(), opt.remix_info.end());
-  co.settings.push_back("sv_rjump 1");  // the rocket jump helpers, as on the window's match
-  co.settings.push_back("sv_rrjump 1");
-  co.settings.insert(co.settings.end(), opt.console.begin(), opt.console.end());
-  return co;
 }
 
 void close_door(Listen& l) {

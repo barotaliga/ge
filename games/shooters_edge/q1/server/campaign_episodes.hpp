@@ -43,13 +43,6 @@
 
 namespace shooters_edge::server {
 
-// A game's episodes: its start map and each episode's first map, in order (episode k's bit is
-// 1 << k). An empty start map keeps no order.
-struct EpisodeOrder {
-  std::string start_map;
-  std::vector<std::string> first_maps;
-};
-
 constexpr uint32_t kEpisodeBits = 15;  // the four runes' bits in `serverflags`
 
 // The episodes a player may start now: each not done whose episode before is done (the first

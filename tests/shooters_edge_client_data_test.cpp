@@ -173,7 +173,7 @@ TEST(the_punch_reaches_the_program_and_decays_on_the_loop) {
   const float after = s.sv.edicts[1].punchangle.x;
   CHECK_MSG(after > -2 && after < 0, std::to_string(after));
   // 10 degrees a second over the campaign's frame.
-  CHECK_MSG(near(after, static_cast<float>(-2 + 10 * sv::kCampaignStep), 1e-4f),
+  CHECK_MSG(near(after, static_cast<float>(-2 + 10 * l.campaign_host->step()), 1e-4f),
             std::to_string(after));
   // The program sees the decayed kick too, and the window's view reads it.
   const float seen = pg::as_float(pg::entity_field(s.q.vm, 1, s.q.layout->f.punchangle)[0]);

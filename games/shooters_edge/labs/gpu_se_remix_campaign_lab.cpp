@@ -49,6 +49,7 @@
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/profiles/remix_monsters.hpp"
+#include "shooters_edge/q1/client/q1_campaign.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/q1/server/qc_server.hpp"
@@ -89,7 +90,8 @@ void take_settings(void* ctx) {
 
 // The campaign's rules (the window's own listen runs them as a QC server).
 sv::QcServer* rules_of(cl::Listen& l) {
-  return l.campaign_host && l.campaign_host->server ? sv::qc_of(l.campaign_host->server) : nullptr;
+  const sv::Campaign* c = shooters_edge::client::q1_campaign(l);
+  return c != nullptr && c->server ? sv::qc_of(c->server) : nullptr;
 }
 
 // The monsters standing, by class name.

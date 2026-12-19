@@ -135,7 +135,7 @@ std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& erro
 bool coop_serve(CoopGame& g, ge::net::Transport& port, std::string& error) {
   const cl::CampaignDoor& d = qw_coop();
   g.door =
-      d.open(g.campaign, port, g.hostname, g.seed, cl::kPartyMost + 1, nullptr, nullptr, error);
+      d.open(&g.campaign, port, g.hostname, g.seed, cl::kPartyMost + 1, nullptr, nullptr, error);
   if (g.door == nullptr) return false;
   for (int i = 0; i < sh::kMaxClients; i++)
     if (const auto& m = g.party.mates[static_cast<size_t>(i)])

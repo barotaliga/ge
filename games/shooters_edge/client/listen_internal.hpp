@@ -31,9 +31,6 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/host_dedicated.hpp"
-#include "shooters_edge/q1/server/campaign_save.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -45,6 +42,11 @@ namespace shooters_edge::client {
 namespace pg = ge::progs;
 
 namespace detail::listen {
+
+// The campaigns the listen plays: the options' own, else the first built game's.
+inline const CampaignRow* campaign_row(const ListenOptions& o) {
+  return o.campaign != nullptr ? o.campaign : home_campaign();
+}
 
 // A line of the window's own (an answer to the player's words): ended, so the next line printed
 // (a server's "bot1 entered the game") is not joined onto it.
@@ -124,9 +126,6 @@ bool coop_on(const Listen& l);
 // A companion seated now (in a campaign; a single-player one turns cooperative for it); false with
 // the line printed when it cannot be.
 bool seat_companion(Listen& l, sb::AimSkill skill, bool helper = false);
-
-// The campaign host's options for the listen's settings (its loader the listen's).
-sv::CampaignOptions campaign_options(Listen& l, const ListenOptions& opt);
 
 void close_door(Listen& l);
 

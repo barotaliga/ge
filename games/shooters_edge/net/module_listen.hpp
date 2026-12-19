@@ -1,5 +1,5 @@
 // The window's own listen server as one game's network row gives it (`NetModule::listen`,
-// net/net_module.hpp): the server game its matches run on, the coop door, a campaign's text save,
+// net/net_module.hpp): the server game its matches run on, the coop door,
 // filled into the listen server's options (client/listen.hpp), and the administrator's words in
 // the window's console. The window, the hub's page play
 // and the web viewer take the home game's (`home_listen`), the window the game it plays
@@ -38,7 +38,7 @@ struct ModuleListen {
 // The listen server's options of the home game (the first SE_GAMES names); the defaults when it
 // has none.
 void home_listen(client::ListenOptions& out);
-// The game parts of the listen server's options (its server game, its coop door, its text saves)
+// The game parts of the listen server's options (its server game, its coop door)
 // set to the window's played game's (`window_module`), the home game's while that game hosts none;
 // the rest of `out` (the window's own settings) kept. Called at the start and at each game switch.
 void played_listen(const Remote& r, client::ListenOptions& out);

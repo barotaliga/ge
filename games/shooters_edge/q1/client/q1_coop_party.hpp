@@ -1,5 +1,6 @@
-// THE CO-OP PARTY ON THE LISTEN SERVER: companions (shooterbots/companion.hpp) playing a campaign
-// in coop beside the player, in his own process. The listen (listen.hpp) owns one in a campaign:
+// THE CO-OP PARTY ON THE LISTEN SERVER: companions (shooterbots/companion.hpp) playing Quake's
+// campaign in coop beside the player, in his own process. Its campaign host (q1_campaign.hpp)
+// owns one:
 //
 // - `addbot [novice|average|expert] [escort|helper]` (or `coopgame <n>`'s bots) seats a companion
 //   in the lowest free slot: it joins the campaign (q1/server/campaign.hpp's `campaign_join`), so
@@ -37,6 +38,7 @@
 #include "shooterbots/nav.hpp"
 #include "shooterbots/party.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
+#include "shooters_edge/client/campaign_host.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
 
 namespace shooters_edge::client {
@@ -45,8 +47,6 @@ namespace sh = ge::shooter;
 
 namespace sb = ge::shooterbots;
 namespace sv = shooters_edge::server;
-
-inline constexpr int kPartyMost = 7;  // companions at most (a coop game's eight players)
 
 struct PartyMate {
   bots::Fighter fighter;

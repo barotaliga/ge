@@ -1,13 +1,14 @@
-// The co-op party on the listen server (coop_party.hpp states what it does).
+// The co-op party on the listen server (q1_coop_party.hpp states what it does).
 //
 // ge:summary The co-op party: companions seated, their graph per map, their packets each frame
 // ge:keywords party_add party_remove party_enter party_packets companion coop nav-graph map-nav
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_campaign_view_test.cpp
-#include "shooters_edge/client/coop_party.hpp"
-#include "shooters_edge/q1/bots/q1_arsenal.hpp"
+#include "shooters_edge/q1/client/q1_coop_party.hpp"
 
 #include <array>
+
+#include "shooters_edge/q1/bots/q1_arsenal.hpp"
 #include "shooters_edge/q1/bots/q1_maps.hpp"
 
 namespace sb = ge::shooterbots;

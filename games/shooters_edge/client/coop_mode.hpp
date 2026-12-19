@@ -28,7 +28,7 @@
 #include <string>
 
 #include "console/console.hpp"
-#include "shooters_edge/client/coop_party.hpp"
+#include "shooters_edge/client/campaign_host.hpp"
 #include "shooters_edge/client/listen.hpp"
 
 namespace shooters_edge::client {

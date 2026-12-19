@@ -28,9 +28,6 @@
 #include "shooters_edge/classic/app/q2_fx_switches.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/q1/server/campaign_save.hpp"
-#include "shooters_edge/q1/server/commands.hpp"
-#include "shooters_edge/q1/server/mod_match.hpp"
 #include "shooters_edge/server/announce.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/game_module.hpp"
@@ -46,52 +43,30 @@ using namespace detail::listen;
 
 namespace {
 
-// The map a save names, read for its load and handed to the listen only once the load is good.
-struct LoadAhead {
-  const SearchPath* files = nullptr;
-  std::unique_ptr<LoadedMap> map;
-};
-
-bool load_ahead(void* ctx, const std::string& name, sv::MapSpec& out, std::string& error) {
-  LoadAhead& a = *static_cast<LoadAhead*>(ctx);
-  if (!a.map || a.map->name != name) {
-    if (a.files == nullptr) {
-      error = "the game is built wrong: it has no files to read maps/" + name + ".bsp from";
-      return false;
-    }
-    a.map = load_named_map(*a.files, name, error);
-    if (!a.map) return false;
-  }
-  out = a.map->spec;
-  return true;
-}
-
-// A saved game loaded by `load` (our save or the classic text) as the game now playing; the game
-// before it is left playing when the load fails.
-template <class Load>
+// A saved game read through the game's campaign row (our save or the classic text) as the game
+// now playing; the game before it is left playing when the load fails.
 bool load_game(Listen& l, const pg::Progs& progs, const ListenOptions& opt,
-               std::unique_ptr<LoadedMap> map, Load load) {
-  LoadAhead ahead{opt.files, std::move(map)};
-  sv::CampaignOptions co = campaign_options(l, opt);
-  co.load = load_ahead;
-  co.load_ctx = &ahead;
-  auto host = std::make_unique<sv::Campaign>();
-  if (!load(*host, co)) return false;
-  host->opt.load = campaign_map;
-  host->opt.load_ctx = &l;
+               std::unique_ptr<LoadedMap> map, CampaignSave& save, std::string& error) {
+  const CampaignRow* row = campaign_row(opt);
+  if (row == nullptr || row->load == nullptr) {
+    error = "load: This game plays no single-player campaign.";
+    return false;
+  }
+  std::unique_ptr<CampaignHost> host = row->load(l, progs, opt, save, map, error);
+  if (!host) return false;
   close_match(l);
   l.campaign_host = std::move(host);
   l.progs = &progs;
   l.opt = opt;
   l.failed.clear();
   l.next.reset();
-  l.map = std::move(ahead.map);
-  l.party.reset();  // a save carries no companions (a coop game is never saved)
-  l.companion_coop = false;
+  l.map = std::move(map);
+  l.companion_coop = false;  // a save carries no companions (a coop game is never saved)
   campaign_entered(l);
   l.map_changed = true;  // the window draws the save's map
   // The player's commands go on from the saved sequence.
   l.sequence = l.server->sv.clients[0].last_sequence;
+  l.entered_at = save.entered_at;
   return true;
 }
 
@@ -102,9 +77,9 @@ std::string listen_save_problem(const Listen& l) {
     return c->save_problem(l.rules->rules);
   if (!l.campaign_host || l.server == nullptr) return "Only a single-player game can be saved.";
   if (l.campaign.end != LevelEnd::none) return "Can't save now: the level is over.";
-  if (l.companion_coop && l.party && party_size(*l.party) > 0)
+  if (l.companion_coop && l.campaign_host->companions() > 0)
     return "Can't save while a companion is with you. Send it away with removebot, then save.";
-  return sv::campaign_save_problem(*l.campaign_host);
+  return l.campaign_host->save_problem();
 }
 
 bool listen_save(const Listen& l, std::vector<uint8_t>& out, std::string& error,
@@ -116,7 +91,7 @@ bool listen_save(const Listen& l, std::vector<uint8_t>& out, std::string& error,
   }
   if (const sv::RunnerCalls* c = runner_calls(l); c != nullptr && c->save != nullptr)
     return c->save(l.rules->rules, out, error, saved_unix);
-  return sv::campaign_save(*l.campaign_host, out, error, saved_unix);
+  return l.campaign_host->save(out, error, saved_unix);
 }
 
 bool listen_load_rules_save(Listen& l, const sv::GameModule& game, const ListenOptions& opt,
@@ -142,7 +117,6 @@ bool listen_load_rules_save(Listen& l, const sv::GameModule& game, const ListenO
     l.host->load.clear();
     if (!ok) return false;
   } else {  // a new game on the save's map
-    l.party.reset();
     l.companion_coop = false;
     close_match(l);
     l.campaign_host.reset();
@@ -169,13 +143,8 @@ std::vector<uint8_t> listen_take_autosave(Listen& l) {
 bool listen_load(Listen& l, const pg::Progs& progs, const ListenOptions& opt,
                  std::span<const uint8_t> bytes, std::string_view name, std::string& error,
                  std::unique_ptr<LoadedMap> map) {
-  if (!load_game(l, progs, opt, std::move(map),
-                 [&](sv::Campaign& c, const sv::CampaignOptions& co) {
-                   return sv::campaign_load(c, progs, co, bytes, name, error);
-                 }))
-    return false;
-  l.entered_at = l.server->sv.base_time;  // his level time from the map's start
-  return true;
+  CampaignSave save{.bytes = bytes, .text = {}, .is_text = false, .name = name, .entered_at = 0};
+  return load_game(l, progs, opt, std::move(map), save, error);
 }
 
 bool listen_save_text(const Listen& l, std::string& out, std::string& error) {
@@ -184,28 +153,22 @@ bool listen_save_text(const Listen& l, std::string& out, std::string& error) {
     error = "save: " + error;
     return false;
   }
-  if (l.opt.save_text == nullptr) {
+  if (const CampaignRow* row = campaign_row(l.opt); row == nullptr || !row->text_saves) {
     error = "save: This game keeps no text save.";
     return false;
   }
-  return l.opt.save_text(*l.campaign_host, out, error);
+  return l.campaign_host->save_text(out, error);
 }
 
 bool listen_load_text(Listen& l, const pg::Progs& progs, const ListenOptions& opt,
                       std::string_view text, std::string_view name, std::string& error,
                       std::unique_ptr<LoadedMap> map) {
-  if (opt.load_text == nullptr) {
+  if (const CampaignRow* row = campaign_row(opt); row == nullptr || !row->text_saves) {
     error = "load: This game keeps no text save.";
     return false;
   }
-  if (!load_game(l, progs, opt, std::move(map),
-                 [&](sv::Campaign& c, const sv::CampaignOptions& co) {
-                   return opt.load_text(c, progs, co, text, name, opt.player, error);
-                 }))
-    return false;
-  // The text keeps no start: his level time from the settled start of the map.
-  l.entered_at = sv::kSettleFrames * sv::kSettleSeconds + 1.0;
-  return true;
+  CampaignSave save{.bytes = {}, .text = text, .is_text = true, .name = name, .entered_at = 0};
+  return load_game(l, progs, opt, std::move(map), save, error);
 }
 
 }  // namespace shooters_edge::client
