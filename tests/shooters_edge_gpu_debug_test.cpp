@@ -34,7 +34,8 @@ TEST(the_notes_name_the_place_the_look_and_how_to_draw_it_again) {
   CHECK(has("game and map: q1 start"));
   CHECK(has("no level played or watched"));  // a world drawn, no server or recording
   CHECK(has("eye at (5.12 -0.45 23.60) m"));
-  CHECK(has("draw it again: r_viewfrom \"5.12 -0.45 23.60"));
+  CHECK(has("again: r_viewfrom \"5.12 -0.45 23.60"));
+  CHECK(has("again: setpos 5.12 -0.45 23.60"));
   CHECK(has("# look"));
   CHECK(has("vid_classic 0, window 1920x1080 px"));
 }
@@ -47,7 +48,7 @@ TEST(before_any_level_is_drawn_the_notes_say_so_and_place_nothing) {
   bool said = false, placed = false;
   for (const std::string& l : n) {
     said |= l.find("no level drawn yet") != std::string::npos;
-    placed |= l.find("eye at") != std::string::npos || l.find("draw it again") != std::string::npos;
+    placed |= l.find("eye at") != std::string::npos || l.find("again: ") != std::string::npos;
   }
   CHECK(said);
   CHECK(!placed);
