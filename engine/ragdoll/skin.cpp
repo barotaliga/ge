@@ -88,11 +88,14 @@ Shares own_shares(const Body& b, const Vec3& p) {
 
 // Every vertex's shares smoothed over the skin within `r` of it, measured ALONG THE SKIN (the
 // shortest way over the mesh's edges), the nearer weighing more ((1 - d^2/r^2)^2, nothing at r).
-// Vertices at one place (a seam's copies) are one node. Along the skin, a strip joining a hand to
-// the hip blends the two where it runs, while the chest's flank beside the hanging arm, near it
-// through the air but far from it over the skin, keeps its own bone.
+// Vertices at one place (a seam's copies) are one node, and each node weighs by the skin it stands
+// for (a third of its triangles' area), not by its count: counted, a fine head beside a coarse
+// chest outweighed it, and the chest's front under the Quake II gunner's sunk head followed its
+// skull more than half. Along the skin, a strip joining a hand to the hip blends the two where it
+// runs, while the chest's flank beside the hanging arm, near it through the air but far from it
+// over the skin, keeps its own bone.
 std::vector<Shares> smoothed(std::span<const Vec3> verts, const std::vector<Shares>& own,
-                             std::span<const uint32_t> triangles, double r) {
+                             std::span<const uint32_t> triangles, double r, bool by_area) {
   const size_t n = verts.size();
   std::vector<size_t> order(n);
   for (size_t v = 0; v < n; ++v) order[v] = v;
@@ -138,6 +141,20 @@ std::vector<Shares> smoothed(std::span<const Vec3> verts, const std::vector<Shar
   std::vector<double> len(edges.size());
   for (size_t k = 0; k < edges.size(); ++k)
     len[k] = length(sub(verts[first[edges[k].second]], verts[first[edges[k].first]]));
+  // Each node's skin: a third of the area of every triangle it is a corner of (a node no triangle
+  // reaches keeps a speck, so it still counts for itself).
+  std::vector<double> area(by_area ? nodes : 0, 0);
+  for (size_t t = 0; by_area && t + 2 < triangles.size(); t += 3) {
+    const uint32_t i = triangles[t], j = triangles[t + 1], k = triangles[t + 2];
+    if (i >= n || j >= n || k >= n) continue;
+    const Vec3 a = sub(verts[j], verts[i]), c = sub(verts[k], verts[i]);
+    const Vec3 x{a.y * c.z - a.z * c.y, a.z * c.x - a.x * c.z, a.x * c.y - a.y * c.x};
+    const double third = length(x) / 6;
+    area[node[i]] += third;
+    area[node[j]] += third;
+    area[node[k]] += third;
+  }
+  for (double& a : area) a = a > 0 ? a : 1e-12;
   // From each node, the nodes within `r` along the skin (Dijkstra cut off at r).
   std::vector<double> best(nodes, -1);
   std::vector<size_t> reached;
@@ -157,7 +174,7 @@ std::vector<Shares> smoothed(std::span<const Vec3> verts, const std::vector<Shar
       heap.pop_back();
       if (d > best[u]) continue;
       const double q = 1 - d * d * inv_r2;
-      const double wt = q * q * copies[u];
+      const double wt = q * q * (by_area ? area[u] : copies[u]);
       total += wt;
       for (size_t i = 0; i < acc.size(); ++i) acc[i] += wt * w[u][i];
       for (size_t k = start[u]; k < start[u + 1]; ++k) {
@@ -196,13 +213,14 @@ namespace {
 
 // The skin bound from every vertex's own shares, smoothed along the skin within `r` (0: not).
 Skin bind_shares(const Body& b, std::span<const Vec3> verts, std::span<const Vec3> normals,
-                 const std::vector<Shares>& own, std::span<const uint32_t> triangles, double r) {
+                 const std::vector<Shares>& own, std::span<const uint32_t> triangles, double r,
+                 bool by_area = false) {
   Skin s;
   s.verts.resize(verts.size());
   std::array<BoneFrame, kMaxBones> frames;
   for (int32_t i = 0; i < b.bones; ++i) frames[i] = bone_frame(b, i);
   const std::vector<Shares> mix =
-      triangles.empty() || r <= 0 ? own : smoothed(verts, own, triangles, r);
+      triangles.empty() || r <= 0 ? own : smoothed(verts, own, triangles, r, by_area);
   for (size_t v = 0; v < verts.size(); ++v) {
     // The heaviest few bones, while they matter, their shares summing to 1.
     Bound& out = s.verts[v];
@@ -245,11 +263,11 @@ Skin bind_skin(const Body& b, std::span<const Vec3> verts, std::span<const Vec3>
 
 Skin bind_skin_bones(const Body& b, std::span<const uint8_t> bone, std::span<const Vec3> verts,
                      std::span<const Vec3> normals, std::span<const uint32_t> triangles,
-                     double smooth) {
+                     double smooth, bool by_area) {
   std::vector<Shares> own(verts.size(), Shares{});
   for (size_t v = 0; v < verts.size(); ++v)
     own[v][v < bone.size() && bone[v] < b.bones ? bone[v] : 0] = 1;
-  return bind_shares(b, verts, normals, own, triangles, smooth * b.height);
+  return bind_shares(b, verts, normals, own, triangles, smooth * b.height, by_area);
 }
 
 void pose_skin(const Body& b, const Skin& s, std::span<Vec3> verts, std::span<Vec3> normals) {

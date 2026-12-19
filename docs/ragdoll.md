@@ -169,6 +169,11 @@ flesh. For a biped `derive_rig` first tries `anatomical_rig` (`engine/ragdoll/an
   fewest; the head takes no skin more than 5% of the height below the neck (a head sunk between
   broad shoulders took the shoulders' tops). Eight blows each: the ogre's worst stretch 2.50x mean,
   4.36x max before, 1.87x and 2.04x after; the soldier's 1.81x and 2.04x, then 1.57x and 1.70x.
+- **Its skin**: each rigid part's skin goes to the part's first bone (bound to a held collarbone
+  or skull it went wherever that bone spun about its own length), and the blend along the skin
+  weighs each place by the skin round it, not by its vertices (a fine head outweighed the coarse
+  chest under it). Sixteen blows each, worst stretch: ogre 2.02x to 1.72x, Quake II gunner 2.00x
+  to 1.85x (the tree's 1.66x), soldier 1.61x to 1.66x.
 - **Not fitted**: a model with no two feet or hands, a part left without vertices, or whose facing
   the game does not give, keeps the tree (`Rig::anatomical` false). A facing worked out from the
   mesh's mirror symmetry was 15 to 75 degrees off on game models, so it is not guessed.

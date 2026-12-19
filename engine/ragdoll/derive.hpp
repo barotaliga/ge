@@ -109,6 +109,7 @@ Rig derive_rig(const Animation& anim, const Derive& d = {});
 struct RigFit {
   Fit fit;
   std::vector<uint8_t> bone;
+  bool by_area = false;  // the skin blended by area (the human skeleton's)
 };
 RigFit fit_rig(const Rig& rig, std::span<const Vec3> pose, const Frame& frame);
 
