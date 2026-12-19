@@ -208,9 +208,12 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   sync_host(*g);  // the window's player first, on slot 0
   g->bots.seed = c.seed;
   // Classic remix's `cr_bots`: another game's own bots play the bots as guests (bot_guest.hpp).
+  // In the window the guests and their install are the window's (ListenHost), as in Quake's room.
+  const std::string guest = g->host != nullptr ? g->host->guest_bots : std::string(g->remix.bots);
+  const std::string guest_dir =
+      g->host != nullptr ? g->host->guest_bots_dir : cl::remix_install(c.rules, guest);
   std::string guest_said;
-  if (!bots::bot_guest_open(g->bots, g->remix.bots, cl::remix_install(c.rules, g->remix.bots),
-                            &g->files, guest_said))
+  if (!bots::bot_guest_open(g->bots, guest, guest_dir, &g->files, guest_said))
     g->said.push_back(std::move(guest_said));
   if (!seat_bots(*g, c.bots, error)) return nullptr;
   q2_votes_rules(g->votes, g->rules, gs::vote_settings(c));

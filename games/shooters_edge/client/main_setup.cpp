@@ -344,6 +344,7 @@ cl::BotPlace bot_place(MainEarly& early, bool open, std::string& said) {
     if (m == nullptr || std::string_view(m->id) == "q3" ||
         cl::listen_setting(l.opt, "deathmatch", "1") == "0")
       return p;
+    if (!l.opt.guest_bots.empty()) return p;  // `cr_bots`: the server seats another game's bots
     int port = l.opt.port > 0 ? l.opt.port : l.bot_port;
     if (open) port = cl::listen_bot_port(l, said);
     if (port <= 0) return p;

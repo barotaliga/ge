@@ -455,7 +455,9 @@ bool start_map(Listen& l, std::string& error) {
   // the slots after the player's hold.
   c.bots = wants_campaign(l.opt) ? 0 : std::clamp(l.opt.bots, 0, std::max(0, c.maxclients - 1));
   l.bots_due = 0;
-  if (c.bots > 0 && l.opt.bots_by_sebot) {  // the window starts them as sebot children
+  // The window starts them as sebot children, unless classic remix's `cr_bots` names another
+  // game's own bots: the server seats those as guests (bots/bot_guest.hpp).
+  if (c.bots > 0 && l.opt.bots_by_sebot && l.opt.guest_bots.empty()) {
     l.bots_due = c.bots;
     c.bots = 0;
   }
