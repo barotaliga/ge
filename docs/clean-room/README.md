@@ -39,3 +39,4 @@ One folder per topic, `docs/clean-room/<topic>/`, copied unchanged from the cros
 | `tv-demo-sources/` | the engine's TV demo sources (M106h5) | audited: no resemblance (PR 2640) |
 | `console-game-layers/` | the engine's console game layers (M106h6) | audited: no resemblance (PR 2634) |
 | `cvar-lift-classic-settings/` | classic-layer settings lifted into the engine: chat lines, msg_filter, chat HUD, mouse grab, sound extras, demo clock and keys, console log, Tab listing (M119f) | audited: two function names resembled, renamed (PR 2840) |
+| `gen3-bsp47-aas8-recordings/` | the gen3 kit reading version 47 maps, version 8 bot maps and route caches, and later recordings (M77b) | audited: no resemblance in the new lines; two older kit lines match the GPL-2.0 source they were written from |

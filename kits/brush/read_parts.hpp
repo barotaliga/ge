@@ -84,5 +84,7 @@ namespace ge::brush {
 // The three family readers (read.cpp dispatches to them).
 bool read_v29(std::span<const uint8_t> file, bool bsp2, Map* out, std::string* err);
 bool read_v38(std::span<const uint8_t> file, Map* out, std::string* err);
-bool read_v46(std::span<const uint8_t> file, Map* out, std::string* err, const ReadOptions& o);
+// `version` is the header's: 46, or 47 (the same lumps and records; Map::version keeps it).
+bool read_v46(std::span<const uint8_t> file, int32_t version, Map* out, std::string* err,
+              const ReadOptions& o);
 }  // namespace ge::brush
