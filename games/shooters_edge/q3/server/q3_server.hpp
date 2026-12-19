@@ -126,12 +126,13 @@ struct Q3Server : RulesCommon {
   int player_model = 0, rocket_model = 0, grenade_model = 0;
   sh::Solid world_solid;        // the map's world model as the pool traces it (`sv.brushes`)
   int32_t bots_counted_at = 0;  // the level time `bot_minplayers` last counted the players
-  // The bots still to join, each at its level time: the single-player arena's (q3_arenas.hpp) and
-  // those `addbot` asked for with a delay.
+  // The bots still to be asked for: the single-player arena's (q3_arenas.hpp), each seated at
+  // once on the next wish (its own delay in its words).
   std::vector<Q3ArenaBot> arena_bots;
-  // Of those, the ones let in in single player and not seated yet: each one the announcer names
-  // as it enters.
-  int announce_due = 0;
+  // A bot seated with a delay (`addbot`'s, the arena's): connected at once, so everyone's game
+  // knows its name and figure as the level is read, it enters the world at this level time (0:
+  // entered, or never held back). At most kQ3BeginQueue wait at once.
+  int32_t begin_at[sh::kMaxClients] = {};
   // The last single-player report the rules asked the console to show (`postgame ...`), for the
   // menu that shows it; empty until a single-player match ends.
   std::string postgame;
@@ -198,7 +199,16 @@ Q3Server* q3_of(const RulesRunner& r);
 std::vector<Q3BotInfo> q3_roster_of(const Q3Server& s);
 bool q3_bots_enabled(const Q3Server& s);
 // A bot seated in `slot` under `name`, joining with `info`'s pairs (its skill, handicap, model).
-void q3_seat_bot(Q3Server& s, int slot, const std::string& name, const Q3InfoPairs& info);
+// With `begin_ms` over 0 it connects now and enters the world that much later (q3_begin_bots).
+void q3_seat_bot(Q3Server& s, int slot, const std::string& name, const Q3InfoPairs& info,
+                 int32_t begin_ms = 0);
+// The bots held back whose time has come enter the world; in single player the announcer names
+// each one as it enters.
+void q3_begin_bots(Q3Server& s);
+// How many bots may wait to enter at once; one more enters at once, and the console says so.
+inline constexpr int kQ3BeginQueue = 16;
+// How many bots wait to enter now.
+int q3_bots_waiting(const Q3Server& s);
 // One pair of a seated player's info changed, as if the player sent it (a bot's mind sets its
 // sex from its character once it has settled in).
 void q3_set_player_info(Q3Server& s, int slot, const std::string& key, const std::string& value);

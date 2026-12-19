@@ -153,19 +153,10 @@ bool call(const server::RulesRunner& rules, std::string_view line, BotCall& out,
   // menu's words for one too; nothing, 4.
   float skill = w.size() > 1 ? skill_of_word(w[1]) : 4.0f;
   if (skill == 0.0f) skill = any_number(w[1], 4.0f);
-  // A delay in milliseconds: the bot waits in the rules' queue and joins when it is due.
-  // A full queue (sixteen waiting) seats the bot at once, and says so.
-  constexpr size_t kDelayQueue = 16;
-  const int delay = w.size() > 3 ? std::atoi(w[3].c_str()) : 0;
-  if (delay > 0 && q.arena_bots.size() >= kDelayQueue)
-    q.game.printed += "^3Unable to delay spawn\n";
-  if (delay > 0 && q.arena_bots.size() < kDelayQueue) {
-    std::string words = w[0] + " " + w[1];
-    for (size_t i = 2; i < w.size(); i++) words += " " + (i == 3 ? std::string("0") : w[i]);
-    q.arena_bots.push_back({std::move(words), q.game.level.time + delay});
-    out.later = true;
-    return true;
-  }
+  // A delay in milliseconds: the bot connects now (its name and figure known to every game at
+  // once) and enters the world when it is due; with sixteen waiting it enters at once, and the
+  // console says so (q3_seat_bot).
+  out.begin_ms = w.size() > 3 ? std::max(0, std::atoi(w[3].c_str())) : 0;
   out.skill = aim_of(skill);
   out.info = server::q3_bot_info(*bot, skill, w.size() > 4 ? std::string_view(w[4]) : "");
   if (w.size() > 2) out.info.emplace_back("team", w[2]);
@@ -175,7 +166,7 @@ bool call(const server::RulesRunner& rules, std::string_view line, BotCall& out,
 }
 
 void seat(const server::RulesRunner& rules, int slot, const BotCall& c) {
-  server::q3_seat_bot(*server::q3_of(rules), slot, c.name, c.info);
+  server::q3_seat_bot(*server::q3_of(rules), slot, c.name, c.info, c.begin_ms);
 }
 
 // The game's own bot brain for a seated bot: its mind lives in the match's brains, which may go

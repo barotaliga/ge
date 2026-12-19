@@ -5,12 +5,14 @@
 // ge:summary Tests Quake III Arena's bots: module row, arsenal, pool, roster, addbot, a match
 // ge:keywords q3 q3-bots bot-module q3_arsenal bot-seats pool mirror_pool jump-pad pad_launch
 // ge:skill bots shooter
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "check.hpp"
+#include "gen3/text.hpp"
 #include "shooterbots/item_tables.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooters_edge/bots/bot_module.hpp"
@@ -304,9 +306,9 @@ TEST(bot_minplayers_fills_the_room_and_lets_bots_go) {
   CHECK(bt::bot_seats_count(room.seats) == 1);  // 0 fills nothing and lets none go
 }
 
-// `addbot`'s delay: the bot is held back by the rules and joins once that many milliseconds of the
-// level have passed, in any game type.
-TEST(addbot_with_a_delay_joins_when_it_is_due) {
+// `addbot`'s delay: the bot connects at once (its name and figure known to every game from then
+// on) and enters the world once that many milliseconds of the level have passed, in any game type.
+TEST(addbot_with_a_delay_connects_at_once_and_enters_when_it_is_due) {
   const std::unique_ptr<Hall> h = started(false);
   cl::Room room;
   room.lobby.phase = sv::LobbyPhase::match;
@@ -314,9 +316,11 @@ TEST(addbot_with_a_delay_joins_when_it_is_due) {
   bt::BotCall call;
   std::string error;
   CHECK_MSG(bt::bot_seats_call(h->rules, "rook 3 free 1500", call, error), error);
-  CHECK(call.later);
-  CHECK(cl::room_add_bot(room, h->rules, h->spec, call, error) == 0);
-  CHECK(bt::bot_seats_wanted(h->rules));
+  CHECK(!call.later && call.begin_ms == 1500);
+  const int slot = cl::room_add_bot(room, h->rules, h->spec, call, error);
+  CHECK_MSG(slot >= 0, error);
+  sv::Q3Server& s = *sv::q3_of(h->rules);
+  const auto state = [&] { return s.game.clients[slot].pers.connected; };
   auto run = [&](int ms) {
     for (int f = 0; f < ms / bt::kPilotMsec; f++) {
       std::vector<sh::Packet> packets;
@@ -324,24 +328,25 @@ TEST(addbot_with_a_delay_joins_when_it_is_due) {
       h->rules.frame(packets.data(), static_cast<int>(packets.size()));
     }
   };
-  run(1000);
-  CHECK(bt::bot_seats_count(room.seats) == 0);
-  run(1000);
   CHECK(bt::bot_seats_count(room.seats) == 1);
-  for (const auto& b : room.seats.bots)
-    if (b) CHECK_MSG(b->name == "Rook the Bold", b->name);
+  CHECK(state() == sv::Q3Connected::connecting);
+  CHECK_MSG(ge::gen3::info_get(s.game.user_info[slot], "name") == "Rook the Bold",
+            s.game.user_info[slot]);
+  run(1000);
+  CHECK(state() == sv::Q3Connected::connecting);
+  run(1000);
+  CHECK(state() == sv::Q3Connected::yes);
   CHECK_MSG(bt::bot_seats_call(h->rules, "gull 4 free 0", call, error), error);
-  CHECK(!call.later);  // no delay: seated at once
-  // Sixteen wait at most: the seventeenth is seated at once, and the console says so.
-  sv::Q3Server& s = *sv::q3_of(h->rules);
-  s.game.printed.clear();
-  for (int n = 0; n < 16; n++) {
-    CHECK(bt::bot_seats_call(h->rules, "gull 4 free 5000", call, error));
-    CHECK(call.later);
-  }
-  CHECK(bt::bot_seats_call(h->rules, "gull 4 free 5000", call, error));
-  CHECK(!call.later);
-  CHECK_MSG(s.game.printed == "^3Unable to delay spawn\n", s.game.printed);
+  CHECK(call.begin_ms == 0);  // no delay: in the world at once
+  // Sixteen wait at most: the seventeenth enters at once, and the console says so.
+  s.console.clear();
+  for (int n = 0; n < sv::kQ3BeginQueue; n++) s.begin_at[16 + n] = s.game.level.time + 60000;
+  CHECK(sv::q3_bots_waiting(s) == sv::kQ3BeginQueue);
+  const int last = slot + 1;
+  sv::q3_seat_bot(s, last, "Gull", {}, 5000);
+  CHECK(s.begin_at[last] == 0);
+  CHECK(std::find(s.console.begin(), s.console.end(), "^3Unable to delay spawn") !=
+        s.console.end());
 }
 
 // A level's start reads the bots' and arenas' lists and says how many it found; a full server

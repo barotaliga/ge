@@ -491,9 +491,11 @@ void let_in(Q3Server& s, int slot, bool first_time) {
   if (!refusal.empty()) {
     s.console.push_back("Slot " + std::to_string(slot) + " was refused: " + refusal);
     c.drop = true;
+    s.begin_at[slot] = 0;
     return;
   }
-  q3_client_begin(s.game, slot);
+  if (!first_time) s.begin_at[slot] = 0;  // through a map change it enters with the others
+  if (s.begin_at[slot] == 0) q3_client_begin(s.game, slot);  // else q3_begin_bots, at its time
   s.hands[slot] = Q3Hand{};
   s.hands[slot].command_time = s.time_ms;
   read_hand_settings(s, slot);
