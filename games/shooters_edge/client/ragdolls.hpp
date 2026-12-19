@@ -34,6 +34,7 @@
 // ge:test tests/shooters_edge_ragdolls_test.cpp
 #pragma once
 
+#include <bitset>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -224,7 +225,9 @@ struct Ragdoll {
   // death camera rides it: client/death_view.hpp).
   int torn_from = 0;
   bool head_piece = false;
-  uint64_t own_points = 0;  // a torn piece's own points (its bones'), a bit each; 0: every point
+  // A torn piece's own points (its bones' ends, fins and skin balls), a bit each; none: every
+  // point.
+  std::bitset<ge::ragdoll::kMaxPoints> own_points;
   int entity = 0, modelindex = 0;
   uint32_t model = 0, slot = 0;
   uint32_t spare = 0;
