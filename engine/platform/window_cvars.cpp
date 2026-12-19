@@ -397,4 +397,49 @@ double heard_volume(const WindowCvars& w, bool focused, bool minimised) {
   return heard(w, focused, minimised) ? w.volume : 0;
 }
 
+void add_window_mouse_sound(console::Console& con, WindowCvars& w) {
+  console::Cvars& v = con.cvars();
+  v.bind({.name = "m_grab",
+          .fallback = "1",
+          .flags = console::kArchive,
+          .help = "Whether the game takes the mouse while it is in a window.",
+          .kind = console::CvarKind::integer,
+          .min = 0,
+          .max = 2,
+          .values = "1: it does (the default), as 2; 0: only while it covers the screen",
+          .related = "vid_fullscreen"},
+         &w.grab);
+  v.bind({.name = "s_hrtf",
+          .fallback = "0",
+          .help = "Whether the game's sounds are heard as two ears hear them, for headphones: a "
+                  "sound to one side reaches the far ear a moment later, quieter and duller.",
+          .kind = console::CvarKind::integer,
+          .min = 0,
+          .max = 2,
+          .values = "0: off (the default); 1: as the sound device chooses (off, as it names no "
+                    "headphones); 2: on",
+          .related = "s_swapstereo s_acoustics"},
+         &w.hrtf);
+  v.bind({.name = "s_swapstereo",
+          .fallback = "0",
+          .flags = console::kArchive,
+          .help = "Whether the left and right speakers are swapped.",
+          .kind = console::CvarKind::boolean,
+          .values = "0: as they are (the default); 1: swapped",
+          .related = "s_hrtf"},
+         &w.swap_stereo);
+  v.bind({.name = "s_acoustics",
+          .fallback = "1",
+          .flags = console::kArchive,
+          .help = "Sounds echo by the room they are in.",
+          .kind = console::CvarKind::boolean,
+          .values = "0: dry sound; 1: ROOM ACOUSTICS on (the default)",
+          .related = "volume s_hrtf"},
+         &w.acoustics);
+}
+
+bool grab_allowed(const WindowCvars& w, bool covers_screen) { return w.grab != 0 || covers_screen; }
+
+bool hrtf_on(const WindowCvars& w) { return w.hrtf == 2; }
+
 }  // namespace ge::platform

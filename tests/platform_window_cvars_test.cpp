@@ -115,3 +115,17 @@ TEST(vid_geometry_reads_a_size_a_place_or_both) {
   con.execute("vid_geometry 1024x768+0+0");
   CHECK(w.geometry == "1024x768+0+0");
 }
+
+TEST(the_mouse_grab_and_the_sound_extras_are_settings_of_the_window) {
+  ge::console::Console con;
+  ge::platform::WindowCvars w;
+  ge::platform::add_window_mouse_sound(con, w);
+  CHECK(ge::platform::grab_allowed(w, false));
+  CHECK(w.acoustics && !w.swap_stereo && !ge::platform::hrtf_on(w));
+  con.execute("m_grab 0; s_hrtf 1; s_swapstereo 1; s_acoustics 0");
+  CHECK(!ge::platform::grab_allowed(w, false) && ge::platform::grab_allowed(w, true));
+  CHECK(!ge::platform::hrtf_on(w));  // the device names no headphones
+  CHECK(w.swap_stereo && !w.acoustics);
+  con.execute("s_hrtf 2");
+  CHECK(ge::platform::hrtf_on(w));
+}

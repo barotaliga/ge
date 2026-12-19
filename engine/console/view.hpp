@@ -290,7 +290,8 @@ class ConsoleView {  // NOLINT(clang-analyzer-optin.performance.Padding): fields
   bool stamps = false;
   std::string stamp_format = "%H:%M:%S ";
   std::string stamp_colour = "#aaa";
-  // A game's own Tab (Quake II's `com_completion_mode` and `com_completion_treshold`): -1 ours (the
+  // How Tab lists (`con_completion_mode`, `con_completion_threshold`; a game's own spelling is a
+  // synonym): -1 ours (the
   // top suggestion taken); 0, 1 or 2 the word completed to what every match shares and, with more
   // than one, the line echoed and the matches listed: 0 one a line, 1 in columns, 2 in columns
   // under a heading for each kind (commands, settings, aliases). Past `list_threshold` matches the

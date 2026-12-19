@@ -255,4 +255,30 @@ ui::Vec2 overlay_clock_at(ui::Rect safe, float hud_top, float caption_px, float 
   return {x, y};
 }
 
+void add_viewer_overlays(console::Console& con, ViewerFace& face) {
+  console::Cvars& v = con.cvars();
+  v.bind({.name = "demo_clock",
+          .fallback = "0",
+          .flags = console::kArchive,
+          .help = "A clock over a recording you watch.",
+          .kind = console::CvarKind::integer,
+          .min = 0,
+          .max = 2,
+          .values = "0: none (the default); 1: the time since the recording began; 2: the "
+                    "recording's own game clock",
+          .related = "demo_bar demo_keys"},
+         &face.settings.clock);
+  v.bind({.name = "demo_keys",
+          .fallback = "0",
+          .flags = console::kArchive,
+          .help = "The watched player's keys over a recording you watch: the move keys, jump and "
+                  "fire lit while held, and the mouse's path.",
+          .kind = console::CvarKind::integer,
+          .min = 0,
+          .max = 1,
+          .values = "0: hidden (the default); 1: shown when the recording keeps its players' keys",
+          .related = "demo_clock sv_demo_inputs"},
+         &face.settings.keys);
+}
+
 }  // namespace ge::replay

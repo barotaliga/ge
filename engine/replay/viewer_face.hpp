@@ -45,6 +45,12 @@ struct ViewerSettings {
   int bar{1};               // 0 never, 1 a while after a touch (and while paused), 2 always
   int smoothing{2};         // frames drawn between: 0 not at all, 1 straight, 2 speed carried
   int watched{-1};          // the slot followed; -1 the lowest slot playing
+  // THE OVERLAYS (viewer_words.hpp `add_viewer_overlays`): demo_clock 0 none, 1 the time on the
+  // recording's own timeline since it began (paused playback does not move it), 2 the game time
+  // the recording carries at the frame shown (overlay_clock's form, over the play bar's corner);
+  // demo_keys 1 the followed player's keys (hud/keys_overlay.hpp) when the recording kept them.
+  int clock{0};
+  int keys{0};
 };
 
 // A share of the length asked for: to go to (`at`, 0..1, -1 none) or to skip by (`by`).

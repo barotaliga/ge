@@ -140,3 +140,13 @@ TEST(the_overlay_clock_counts_cells_from_either_side) {
   const ge::ui::Vec2 right = gr::overlay_clock_at(safe, 380, 10, -1, -1, 50);
   CHECK(right.x == 610 - 13 - 50 && right.y == 380 - 13);
 }
+
+TEST(the_clock_and_the_keys_over_a_recording_are_the_viewers_settings) {
+  Desk d;
+  gr::add_viewer_overlays(d.con, d.face);
+  CHECK(d.face.settings.clock == 0 && d.face.settings.keys == 0);
+  d.con.run_now("demo_clock 2");
+  d.con.run_now("demo_keys 1");
+  CHECK(d.face.settings.clock == 2 && d.face.settings.keys == 1);
+  CHECK(gr::overlay_clock(221) == "00:03:41");
+}

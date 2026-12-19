@@ -20,6 +20,9 @@
 //   ignore_spec 0..2           spectators' chat to everyone: 1 while you play, 2 always (and their
 //                              own chat among themselves)
 //   ignore_tv 0|1              chat from TV viewers
+//   msg_filter 0..3            whole kinds of chat hidden, whoever speaks (your own lines too): 1
+//                              lines to everyone and spectators' lines, 2 team lines, 3 both; a
+//                              server's own message is never chat, so never hidden
 // THE FILTERS (kept until quit, any server):
 //   ignoretext <words>         a chat line that is wholly these words is dropped; `*` stands for
 //   any
@@ -90,6 +93,7 @@ struct ChatIgnore {
   // The settings.
   int opponents = 0, spec = 0;
   bool tv = false;
+  int hide = 0;  // msg_filter: bit 1 lines to everyone and spectators' lines, bit 2 team lines
   // The lists.
   std::array<bool, kChatPlaces> ignored{};
   std::array<std::string, kChatPlaces> seen;  // each place's name when last looked
@@ -107,6 +111,8 @@ struct ChatIgnore {
 
 // The commands and settings over `g` (`g` must outlive `con`).
 void add_chat_ignore(Console& con, ChatIgnore& g);
+// `msg_filter` over `g.hide`, apart while a game still registers its own (M119f).
+void add_chat_hide(Console& con, ChatIgnore& g);
 // Whether `text` matches the filter pattern `match` (`*`, `?`, `\`), wholly, case counting.
 bool chat_text_matches(std::string_view match, std::string_view text);
 // Whether `line` is dropped. A place newly taken since the last call drops its flag first.

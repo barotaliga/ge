@@ -13,7 +13,7 @@
 // ge:summary What a watcher types to drive a recording, as one table, plus the face's settings and
 // ge:summary its printed text: marks as rows, the bar's heading, the clock over the picture
 // ge:keywords replay viewer console vocabulary word-table settings marks-listed heading clock
-// ge:keywords watcher hooks add_viewer_words
+// ge:keywords watcher hooks add_viewer_words add_viewer_overlays demo_clock demo_keys
 // ge:skill replay console
 // ge:test tests/replay_viewer_words_test.cpp
 #pragma once
@@ -44,6 +44,13 @@ struct ViewerHooks {
 
 // Every word and setting put on `con`, each acting on `face`.
 void add_viewer_words(console::Console& con, ViewerFace& face, const ViewerHooks& hooks);
+// demo_clock and demo_keys over `face.settings`, apart while a game still registers its own
+// (M119f); `add_viewer_words` takes them in once none does.
+void add_viewer_overlays(console::Console& con, ViewerFace& face);
+// What demo_keys prints, once, for a recording that kept no player's keys.
+inline constexpr std::string_view kNoKeysLine =
+    "This recording keeps no player's keys: only a player's own recording and a server's "
+    "recording with sv_demo_inputs 1 have them.";
 
 // `list` as console rows, counted from 1 when `numbered`; one row saying there are none when empty.
 std::vector<std::string> marks_listed(std::span<const Highlight> list, bool numbered,
