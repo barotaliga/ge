@@ -192,10 +192,11 @@ run\:%:
 # folder of its own (build/$(RUN_PRESET)-<id>), so switching games rebuilds nothing, and its
 # engine objects come from the compiler cache. ARGS goes to the game:
 #   make quake3 ARGS="+set fs_basedir_q3 ~/Games/Quake\ 3 +map q3dm17"
-ONE_GAMES := quake quake2 quake3
+ONE_GAMES := quake quake2 quake3 rtcw
 ONE_GAME_ID_quake := q1
 ONE_GAME_ID_quake2 := q2
 ONE_GAME_ID_quake3 := q3
+ONE_GAME_ID_rtcw := rtcw
 ONE_GAME_DIR = build/$(RUN_PRESET)-$(ONE_GAME_ID_$*)
 .PHONY: $(ONE_GAMES)
 $(ONE_GAMES): %:
