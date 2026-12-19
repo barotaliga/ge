@@ -15,6 +15,7 @@
 
 #include "core/num_text.hpp"
 #include "progs/text.hpp"
+#include "shooterbots/companion.hpp"
 #include "shooterbots/foe_ledger.hpp"
 #include "shooterbots/knowledge.hpp"
 #include "shooterbots/map_nav.hpp"
@@ -327,12 +328,28 @@ uint32_t friends_of(const SquadClient& c) {
   return bits;
 }
 
+// A companion's leader: the lowest slot on the map that is none of the squad's own (-1: none yet).
+int coop_leader(const BotTeam& t, const SquadClient& c) {
+  for (int i = 0; i < 32; i++) {
+    if (!c.present(i)) continue;
+    bool ours = false;
+    for (const auto& o : t.seats) ours = ours || (o->c && o->c->slot() == i);
+    if (!ours) return i;
+  }
+  return -1;
+}
+
 sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
   SquadClient& c = *s.c;
   if (!thinking(s)) return {};
   bt::Fighter& f = *s.fighter;
   s.mirror->update();
-  f.bot.senses.friends = friends_of(c);
+  if (t.cfg.coop.empty()) {
+    f.bot.senses.friends = friends_of(c);
+  } else if (f.escort.leader < 0) {  // a companion once its leader is on the map
+    const int leader = coop_leader(t, c);
+    if (leader >= 0) bt::escort_init(f, s.mirror->s, c.slot(), leader);
+  }
   t.team.friends = f.bot.senses.friends;
   const std::vector<std::string>& prints = c.prints();
   for (; s.heard < prints.size(); s.heard++) {
