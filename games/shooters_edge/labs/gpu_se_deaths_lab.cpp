@@ -56,6 +56,7 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/labs/limp_skin.hpp"
+#include "shooters_edge/labs/rig_bones.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "vfs/pak.hpp"
@@ -129,11 +130,15 @@ bool in_mover(const cl::Listen& l, const float q[3]) {
 
 // Where the player stands to shoot `at`: `range` units off along the first of eight ways with
 // nothing solid (the map or a brush entity) on the line (the eye's height above the floor kept),
-// and his yaw toward it.
-bool stand_off(const cl::Listen& l, sh::Vec3f at, float range, sh::Vec3f& out, float& yaw) {
+// and his yaw toward it. `skip` passes over that many clear ways first (round again when fewer
+// are clear), so a shot can come from another side.
+bool stand_off(const cl::Listen& l, sh::Vec3f at, float range, sh::Vec3f& out, float& yaw,
+               int skip = 0) {
   const br::Map& m = l.map->bsp.map;
-  for (int k = 0; k < 8; k++) {
-    const double a = k * 3.14159265358979 / 4;
+  int clear_ways = 0;
+  for (int k = 0; k < 8 * (skip + 1); k++) {
+    if (k == 8 && clear_ways == 0) return false;
+    const double a = (k % 8) * 3.14159265358979 / 4;
     const float dx = static_cast<float>(ge::core::libm::cos(a)),
                 dy = static_cast<float>(ge::core::libm::sin(a));
     bool clear = true;
@@ -143,9 +148,9 @@ bool stand_off(const cl::Listen& l, sh::Vec3f at, float range, sh::Vec3f& out, f
         clear = clear && br::hull_contents(m, q, 0, 0) != -2 && !in_mover(l, q);  // solid
       }
     }
-    if (!clear) continue;
+    if (!clear || clear_ways++ < skip) continue;
     out = {at.x + dx * range, at.y + dy * range, at.z};
-    yaw = static_cast<float>(k * 45 + 180);
+    yaw = static_cast<float>((k % 8) * 45 + 180);
     return true;
   }
   return false;
@@ -170,12 +175,14 @@ bool red(const ge::render::Particle& p) {
 struct Shot {
   std::string kind;  // the model's name: soldier, dog, ...
   bool gib = false;
+  int way = 0;  // the clear ways passed over before the one shot from (stand_off's `skip`)
   std::vector<Row> rows;
   std::vector<gl::Picture> film;
   bool found = false;
   // v_ragdoll: the limp body's skin on the last frame filmed (limp_skin.hpp), and what each
   // falling model's frames gave.
   shooters_edge::labs::LimpSkin limp;
+  gl::Picture bones;  // the limp body's bones drawn (rig_bones.hpp); empty: none derived
   std::vector<std::string> rigs;
 };
 
@@ -215,14 +222,14 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
   for (const int e : monsters_of(l, shot.kind)) {
     at = l.server->sv.edicts[size_t(e)].origin;
     for (const float share : {1.f, 0.75f, 0.5f})
-      if (victim < 0 && stand_off(l, at, s.range * share, stand, yaw)) victim = e;
+      if (victim < 0 && stand_off(l, at, s.range * share, stand, yaw, shot.way)) victim = e;
     if (victim >= 0) break;
   }
   if (s.held) {  // the first of its kind, held where asked, the player off it in the open
     const std::vector<int> all = monsters_of(l, shot.kind);
     victim = all.empty() ? -1 : all.front();
     at = s.victim_at;
-    if (victim >= 0 && !stand_off(l, at, s.range, stand, yaw)) victim = -1;
+    if (victim >= 0 && !stand_off(l, at, s.range, stand, yaw, shot.way)) victim = -1;
   }
   if (victim < 0) {
     lab.note("se-deaths: " + s.map + " has no " + shot.kind + " in the open: skipped");
@@ -324,7 +331,10 @@ void shoot(gl::Lab& lab, const Setup& s, Shot& shot) {
     shot.film.push_back(gl::Picture{int(img.width), int(img.height), img.rgba});
     shot.limp = shooters_edge::labs::limp_skin(cl::world_models(*drawn).ragdolls);
   }
-  if (drawn) shot.rigs = shooters_edge::labs::rig_notes(cl::world_models(*drawn));
+  if (drawn) {
+    shot.rigs = shooters_edge::labs::rig_notes(cl::world_models(*drawn));
+    shot.bones = shooters_edge::labs::rig_bones_picture(cl::world_models(*drawn));
+  }
 }
 
 void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
@@ -353,6 +363,7 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
   lab.metric(id + ".piece-far", far, "units");
   lab.metric(id + ".blood-specks", specks, "count");
   shooters_edge::labs::report_limp(lab, id, shot.limp, shot.rigs);
+  shooters_edge::labs::shoot_rig_picture(lab, id, shot.bones);
   lab.metric(id + ".specks", all_specks, "count");
   gl::LabTable table{id + ": every tenth of a second after the shot",
                      {"t (s)", "frame", "model", "pieces", "top (u)", "far (u)", "red specks"},
@@ -416,6 +427,42 @@ void report(gl::Lab& lab, const Shot& shot, const std::string& map) {
             {{"map", map}}},
            es::sheet_of(sheet, names, 4), gl::Det::measured);
   lab.attach(id + ".gif", gl::encode_gif_frames(gif, 3), gl::Det::measured);
+}
+
+// `--blows`: one limp body's skin swings far from blow to blow (a body falling is chaotic), so
+// the death is shot again from the next clear ways round the same monster and the skin's spread
+// is reported: the worst stretch and the sink, mean and most over every blow (the first one too).
+void report_blows(gl::Lab& lab, const Setup& s, const Shot& first, int blows) {
+  std::vector<shooters_edge::labs::LimpSkin> skins{first.limp};
+  for (int way = 1; way < blows; way++) {
+    Shot shot;
+    shot.kind = first.kind;
+    shot.way = way;
+    shoot(lab, s, shot);
+    if (shot.found) skins.push_back(shot.limp);
+  }
+  double stretch_sum = 0, stretch_max = 0, sunk_sum = 0, sunk_max = 0;
+  int n = 0;
+  std::string each;
+  for (const shooters_edge::labs::LimpSkin& k : skins) {
+    if (k.stretch < 0) continue;
+    n++;
+    stretch_sum += k.stretch;
+    stretch_max = std::max(stretch_max, k.stretch);
+    sunk_sum += k.sunk;
+    sunk_max = std::max(sunk_max, k.sunk);
+    char buf[48];
+    std::snprintf(buf, sizeof buf, " %.2fx/%.1fcm", k.stretch, k.sunk * 100);
+    each += buf;
+  }
+  if (n == 0) return;
+  const std::string id = first.kind + ".death.blows";
+  lab.metric(id, n, "count", gl::Det::measured);
+  lab.metric(id + ".skin-stretch-mean", stretch_sum / n, "x", gl::Det::measured);
+  lab.metric(id + ".skin-stretch-max", stretch_max, "x", gl::Det::measured);
+  lab.metric(id + ".skin-under-balls-mean", sunk_sum / n, "m", gl::Det::measured);
+  lab.metric(id + ".skin-under-balls-max", sunk_max, "m", gl::Det::measured);
+  lab.note(id + ": stretch/sink per blow:" + each);
 }
 
 void run(gl::Lab& lab) {
@@ -488,6 +535,7 @@ void run(gl::Lab& lab) {
     if (b > a) kinds.push_back(list.substr(a, b - a));
     a = b + 1;
   }
+  const int blows = std::max(1, static_cast<int>(lab.arg_num("blows")));
   for (const std::string& kind : kinds)
     for (const bool gib : {false, true}) {
       Shot shot;
@@ -495,6 +543,7 @@ void run(gl::Lab& lab) {
       shot.gib = gib;
       shoot(lab, s, shot);
       if (shot.found) report(lab, shot, s.map);
+      if (!gib && shot.found && blows > 1) report_blows(lab, s, shot, blows);
     }
 }
 
@@ -520,6 +569,9 @@ const gl::LabSpec kSpec{
          "with --game: x,y,z (map units) the first monster of each kind is held at until the shot, "
          "so its body falls from there (over a pool: the splash a limp body makes)"},
         {"seconds", "2.5", "seconds read (and filmed) after the shot"},
+        {"blows", "1",
+         "with v_ragdoll: each death shot again from this many sides in all, the limp skin's "
+         "worst stretch and sink reported as mean and most (one body's numbers swing by blow)"},
         {"size", "480,300", "with --game: the film's width and height in pixels"},
         {"cvars", "", "with --game: picture cvars (vid_classic ...)"},
     },
