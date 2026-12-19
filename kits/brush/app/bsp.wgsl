@@ -2778,9 +2778,14 @@ fn rebaked(in: Frag, f: ModernFace, figures: bool) -> FsOut {
       let lit = mix(e * have / max(rebaked, 1e-4), e, under_pool(in.world));
       e = mix(own, lit, trust);
     }
-    // r_light_sources 2: the map's own brightness moved as the real sources move it.
+    // r_light_sources 2: the map's own brightness moved as the real sources move it. A lift
+    // brings a luxel no higher than kSourceLiftTop (the texture as painted) unless the map's own
+    // already stood over it: a wall beside the source the room's fill lights were handed to came
+    // out several times as bright and blown to white (e1m1's slime corridor, Niclas 12-18).
     if (bsp.bounce_info.z > 0.5) {
-      e *= exp2((dir4.w * 255.0 - 128.0) / 32.0);
+      let gain = exp2((dir4.w * 255.0 - 128.0) / 32.0);
+      let now = max(dot(e, kLuma), 1e-4);
+      e *= select(gain, min(gain, max(1.0, kSourceLiftTop / now)), gain > 1.0);
     }
   }
   if (bsp.detail.w > 0.5 && !second_view()) {
@@ -2795,6 +2800,8 @@ fn rebaked(in: Frag, f: ModernFace, figures: bool) -> FsOut {
 // The rebake's luxel against the map's own (`rebaked`): under kRebakeDarkFrom of it the bake saw no
 // light where the map's own compile did (its liquids let light through, the bake's do not), and the
 // map's own light is taken whole; over kRebakeDarkTo the rebake's colour is trusted.
+// The brightest a lift of r_light_sources 2 takes a luxel (rebaked): the texture as painted.
+const kSourceLiftTop = 1.0;
 const kRebakeDarkFrom = 0.02;
 const kRebakeDarkTo = 0.1;
 

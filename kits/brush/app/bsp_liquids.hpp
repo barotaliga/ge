@@ -119,6 +119,16 @@ struct LiquidWorld {
 inline constexpr double kCoverLeastM = 0.25;
 inline constexpr double kCoverLidM = 1.0;
 render::LiquidCover air_cover(const Map& map, const LiquidPatch& patch);
+// HOW HIGH A HAZE STANDS over a pool (render/fog.hpp's FogVolume::cover): on air_cover's grid,
+// each cell's room up to the first solid over the liquid (looked for up to `top_m` + `bleed_m`),
+// the least of it within `bleed_m` round the cell (a grate's slits take their slab's), less
+// `bleed_m`, the depth a haze shows past its top as the frame's fog cells draw it. A floor laid a
+// hand over lava or slime leaves none under it; an open pit, the whole height. No liquid: 0.
+struct HazeCover {
+  int nx = 0, nz = 0;
+  std::vector<uint8_t> cells;  // render::fog_cover_cell's, x fastest
+};
+HazeCover haze_cover(const Map& map, const LiquidPatch& patch, double top_m, double bleed_m);
 // The share of the points over a pool's top from which straight up is the sky (a leaf of sky
 // before any wall), on a grid of up to 8 x 8 over its box.
 double open_sky_of(const Map& map, const LiquidPatch& patch);

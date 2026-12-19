@@ -30,20 +30,32 @@ struct FogVol {
 @group(1) @binding(3) var media_out: texture_storage_3d<rgba16float, write>;
 @group(1) @binding(4) var<storage, read> covers: array<u32>;  // kFogCoverWords a volume
 
-const kFogCoverWords = 512u;  // render/fog.hpp's
+const kFogCoverWords = 4096u;  // render/fog.hpp's: a byte a cell
+const kFogCoverStepM = 0.05;   // render/fog.hpp's
+const kFogCoverFadeM = 0.15;   // m: a cell's top faded over this, under it
 
-// Whether volume `i` stands over cell (a, b) of its cover; outside the grid, not.
-fn cover_cell(i: u32, n: vec2i, a: i32, b: i32) -> f32 {
+// How much volume `i` stands over cell (a, b) of its cover at `y` m over its box's floor: 0 where it
+// stands not at all or under its height there, 1 where its whole height or well under its top;
+// outside the grid, not.
+fn cover_cell(i: u32, n: vec2i, a: i32, b: i32, y: f32) -> f32 {
   if (a < 0 || b < 0 || a >= n.x || b >= n.y) {
     return 0.0;
   }
   let k = u32(b * n.x + a);
-  return f32((covers[i * kFogCoverWords + k / 32u] >> (k % 32u)) & 1u);
+  let c = (covers[i * kFogCoverWords + k / 4u] >> (8u * (k % 4u))) & 255u;
+  if (c == 0u) {
+    return 0.0;
+  }
+  if (c == 255u) {
+    return 1.0;
+  }
+  let top = f32(c - 1u) * kFogCoverStepM;
+  return clamp((top - y) / kFogCoverFadeM, 0.0, 1.0);
 }
 
-// The share of volume `i` standing at its own plan point (x, z) (its frame, from its centre): its
-// cover's cells round it blended, an edge faded over a cell; 1 with no cover.
-fn cover_share(v: FogVol, i: u32, x: f32, z: f32) -> f32 {
+// The share of volume `i` standing at its own point (x, y, z) (its frame, from its centre; y up from
+// its box's floor): its cover's cells round it blended, an edge faded over a cell; 1 with no cover.
+fn cover_share(v: FogVol, i: u32, x: f32, y: f32, z: f32) -> f32 {
   if (v.light.y < 0.5) {
     return 1.0;
   }
@@ -53,8 +65,8 @@ fn cover_share(v: FogVol, i: u32, x: f32, z: f32) -> f32 {
   let t = c - f;
   let a = i32(f.x);
   let b = i32(f.y);
-  return mix(mix(cover_cell(i, n, a, b), cover_cell(i, n, a + 1, b), t.x),
-             mix(cover_cell(i, n, a, b + 1), cover_cell(i, n, a + 1, b + 1), t.x), t.y);
+  return mix(mix(cover_cell(i, n, a, b, y), cover_cell(i, n, a + 1, b, y), t.x),
+             mix(cover_cell(i, n, a, b + 1, y), cover_cell(i, n, a + 1, b + 1, y), t.x), t.y);
 }
 @group(2) @binding(0) var<uniform> ground: TerrainParams;
 @group(2) @binding(1) var horizon0: texture_2d<f32>;
@@ -107,7 +119,7 @@ fn volume_density(v: FogVol, i: u32, rel: vec3f, above: f32, noisy: bool) -> f32
     return 0.0;
   }
   let w = clamp(inside / max(v.half.w, 1e-3), 0.0, 1.0);
-  let share = cover_share(v, i, q.x, q.z);
+  let share = cover_share(v, i, q.x, q.y + h.y, q.z);
   if (share <= 0.0) {
     return 0.0;
   }
