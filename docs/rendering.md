@@ -2732,7 +2732,9 @@ drain and dry by the wind and the sun). The picture reads the same numbers:
 made with: no rain, snow, wet faces, puddles or lightning falls on them. What stays is the air,
 `kits/brush/app/bsp_air.hpp`: the server's `sv_wind`, `sv_wind_dir` and `sv_gust` (the wind off
 `engine/wind`'s field with its gusts and veer, `wind_air`), which blows a map's flames, their
-sparks and the pools' waves, and `sv_hour` (0 to 24 sets the sun where that hour of a summer's day
+sparks and the pools' waves (at -1, the default, a breeze of 4 m/s over the floors and the
+clouds on the wind the map's sky dealt it; set, the clouds drift on it too, `air_over_sky`), and
+`sv_hour` (0 to 24 sets the sun where that hour of a summer's day
 puts it at 46 N, `bsp_sky.hpp`'s `at_hour`; past dusk the map's own classic night; -1 the map's
 own pick).
 
