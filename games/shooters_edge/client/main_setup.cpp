@@ -227,6 +227,10 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
       [&early](const std::string& server, int bots) {  // its BOTS: sebot children, once joined
         early.joined_bots_at = server;
         early.joined_bots_due = bots;
+      },
+      [&remix] { return cl::own_server_remix(remix); },  // cr_ on the game's own server
+      [&early](const std::string& address) {
+        return early.remote.active && early.remote.server_name == address;
       });
   // The install's enhancing, in the background unless fs_enhance_auto is off or a run is measured.
   if (std::string basedir, why; opened && cl::check_game_folder(args.basedir, &basedir, &why,
