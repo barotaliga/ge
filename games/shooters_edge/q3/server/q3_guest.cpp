@@ -14,11 +14,11 @@
 #include "brush/read.hpp"
 #include "shooter/entity.hpp"
 #include "shooters_edge/profiles/arsenal.hpp"
+#include "shooters_edge/q3/net/q3_space.hpp"
 #include "shooters_edge/q3/server/q3_brain.hpp"
 #include "shooters_edge/q3/server/q3_dressed.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
-#include "shooters_edge/q3/net/q3_space.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 
 namespace shooters_edge::server {

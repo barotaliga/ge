@@ -13,8 +13,13 @@
 
 #include <cstdint>
 
-#include "shooters_edge/profiles/arsenal.hpp"
-#include "shooters_edge/profiles/built_games.hpp"
+#if !defined(SE_BUILT_Q1) || !defined(SE_BUILT_Q3)
+#error \
+    "SE_BUILT_Q1/Q3 unset: link ge_classic, which sets them (games/shooters_edge/classic/CMakeLists.txt)"
+#endif
+#if SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_arms.hpp"
+#endif
 #include "shooters_edge/q2/defs/q2_arms.hpp"
 #include "shooters_edge/q2/defs/q2_item_table.hpp"
 #if SE_BUILT_Q3
@@ -216,7 +221,7 @@ constexpr SqWeaponRow sq_base_row(ge::classic::Q2ArmId id, const char* item, con
 }
 
 #if SE_BUILT_Q1
-// One of Quake's weapons' row (`profiles::kQ1Weapons`' row `i`: its view model, its sound, its
+// One of Quake's weapons' row (q1/defs/q1_arms.hpp's weapon `i`: its view model, its sound, its
 // damage): a weapon of `period` steps stands on frame 0, fires on frame 1 and is ready again on
 // the step its period is up; one of a single step (the nailguns, the lightning gun) fires each
 // step while attack is held, frames 1 and 2 in turn (q2_quake_arms.hpp turns these into the
@@ -224,14 +229,13 @@ constexpr SqWeaponRow sq_base_row(ge::classic::Q2ArmId id, const char* item, con
 // the super nailgun's second is their fire's).
 constexpr SqWeaponRow sq_quake_row(int i, const char* name, const char* item, SqAmmo ammo,
                                    int period, SqShot shot) {
-  const profiles::WeaponRow& w = profiles::kQ1Weapons[i];
   const bool held = period == 1;
   const int last_fire = held ? 2 : period - 1;
-  const int damage = static_cast<int>(w.damage);
+  const int damage = static_cast<int>(gc::kQ1ArmDamage[i]);
   return {name,
           item,
-          w.view.data(),
-          w.fire_sound.data(),
+          gc::kQ1ArmViews[i],
+          gc::kQ1ArmFireSounds[i],
           ammo,
           ammo == SqAmmo::none ? 0 : 1,
           0,

@@ -32,8 +32,8 @@
 #include <vector>
 
 #include "shooters_edge/q3/client/q3_screen_module.hpp"
-#include "shooters_edge/q3/server/q3_module_core.hpp"
 #include "shooters_edge/q3/net/q3_server_message.hpp"
+#include "shooters_edge/q3/server/q3_module_core.hpp"
 
 namespace shooters_edge::client {
 

@@ -86,6 +86,18 @@ inline constexpr float kQ1BeamDamage = 30;
 inline constexpr float kQ1BeamSoundEvery = 0.6f;
 inline constexpr float kQ1DischargePerCell = 35;
 
+// Each weapon's first-person model, its firing sound and its shot's points (a pellet's, a spike's,
+// the rocket's direct hit, a line's; the grenade's are its blast's), by `Q1ArmId`.
+inline constexpr const char* kQ1ArmViews[kQ1ArmCount] = {
+    "progs/v_axe.mdl",   "progs/v_shot.mdl", "progs/v_shot2.mdl", "progs/v_nail.mdl",
+    "progs/v_nail2.mdl", "progs/v_rock.mdl", "progs/v_rock2.mdl", "progs/v_light.mdl"};
+inline constexpr const char* kQ1ArmFireSounds[kQ1ArmCount] = {
+    "weapons/ax1.wav",    "weapons/guncock.wav", "weapons/shotgn2.wav", "weapons/rocket1i.wav",
+    "weapons/spike2.wav", "weapons/grenade.wav", "weapons/sgun1.wav",   "weapons/lhit.wav"};
+inline constexpr float kQ1ArmDamage[kQ1ArmCount] = {
+    kQ1AxeDamage, kQ1PelletDamage, kQ1PelletDamage, kQ1SpikeDamage, kQ1SuperSpikeDamage, 0,
+    kQ1RocketHit, kQ1BeamDamage};
+
 // A Quake view model's fire run, by weapon: its first and last fire frames (frame 0 stands
 // still). A held weapon (the nailguns, the lightning gun) loops the run while it fires.
 struct Q1ArmFrames {

@@ -270,7 +270,8 @@ void Q3ClientMirror::update() {
   // The names and the frags.
   const int me = st.has_game ? st.game.client : -1;
   for (int i = 0; i < sv.set.maxclients; i++) {
-    const std::string& p = st.game.strings[static_cast<size_t>(server::kQ3CsPlayers + i)];
+    const std::string& p =
+        st.game.strings[static_cast<size_t>(server::kQ3CsPlayers) + static_cast<size_t>(i)];
     const bool in = !p.empty();
     sv.clients[static_cast<size_t>(i)].active = in;
     sh::WorldClient& w = s.world.clients[i];

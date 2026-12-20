@@ -39,6 +39,7 @@
 
 #include "shooters_edge/profiles/built_games.hpp"
 #if SE_BUILT_Q1
+#include "shooters_edge/q1/defs/q1_arms.hpp"
 #include "shooters_edge/q1/defs/q1_body.hpp"
 #endif
 
@@ -151,23 +152,24 @@ struct Arsenal {
 #if SE_BUILT_Q1
 // Quake's eight weapons and three armours (a build with Quake only).
 inline constexpr WeaponRow kQ1Weapons[] = {
-    {1, Fire::melee, Ammo::none, 0, 0.5f, 1, 20, 0, 64, 0, 0, "progs/v_axe.mdl", "weapons/ax1.wav",
-     "-", "player/axhit2.wav", "-", "-", 0},
-    {2, Fire::pellets, Ammo::shells, 1, 0.5f, 6, 4, 0.04f, 2048, 0, 0, "progs/v_shot.mdl",
-     "weapons/guncock.wav", "-", "-", "-", "-", 0},
-    {3, Fire::pellets, Ammo::shells, 2, 0.7f, 14, 4, 0.07f, 2048, 0, 0, "progs/v_shot2.mdl",
-     "weapons/shotgn2.wav", "-", "-", "-", "progs/g_shot.mdl", 5},
-    {4, Fire::spike, Ammo::nails, 1, 0.1f, 1, 9, 0, 1000, 6, 0, "progs/v_nail.mdl",
-     "weapons/rocket1i.wav", "progs/spike.mdl", "-", "-", "progs/g_nail.mdl", 30},
-    {5, Fire::spike, Ammo::nails, 2, 0.1f, 1, 18, 0, 1000, 6, 0, "progs/v_nail2.mdl",
-     "weapons/spike2.wav", "progs/s_spike.mdl", "-", "-", "progs/g_nail2.mdl", 30},
-    {6, Fire::grenade, Ammo::rockets, 1, 0.6f, 1, 0, 0, 600, 2.5f, 120, "progs/v_rock.mdl",
-     "weapons/grenade.wav", "progs/grenade.mdl", "weapons/bounce.wav", "weapons/r_exp3.wav",
-     "progs/g_rock.mdl", 5},
-    {7, Fire::rocket, Ammo::rockets, 1, 0.8f, 1, 100, 0, 1000, 5, 120, "progs/v_rock2.mdl",
-     "weapons/sgun1.wav", "progs/missile.mdl", "-", "weapons/r_exp3.wav", "progs/g_rock2.mdl", 5},
-    {8, Fire::beam, Ammo::cells, 1, 0.1f, 1, 30, 0, 600, 0, 35, "progs/v_light.mdl",
-     "weapons/lhit.wav", "-", "-", "-", "progs/g_light.mdl", 15},
+    {1, Fire::melee, Ammo::none, 0, 0.5f, 1, 20, 0, 64, 0, 0, ge::classic::kQ1ArmViews[0],
+     ge::classic::kQ1ArmFireSounds[0], "-", "player/axhit2.wav", "-", "-", 0},
+    {2, Fire::pellets, Ammo::shells, 1, 0.5f, 6, 4, 0.04f, 2048, 0, 0, ge::classic::kQ1ArmViews[1],
+     ge::classic::kQ1ArmFireSounds[1], "-", "-", "-", "-", 0},
+    {3, Fire::pellets, Ammo::shells, 2, 0.7f, 14, 4, 0.07f, 2048, 0, 0, ge::classic::kQ1ArmViews[2],
+     ge::classic::kQ1ArmFireSounds[2], "-", "-", "-", "progs/g_shot.mdl", 5},
+    {4, Fire::spike, Ammo::nails, 1, 0.1f, 1, 9, 0, 1000, 6, 0, ge::classic::kQ1ArmViews[3],
+     ge::classic::kQ1ArmFireSounds[3], "progs/spike.mdl", "-", "-", "progs/g_nail.mdl", 30},
+    {5, Fire::spike, Ammo::nails, 2, 0.1f, 1, 18, 0, 1000, 6, 0, ge::classic::kQ1ArmViews[4],
+     ge::classic::kQ1ArmFireSounds[4], "progs/s_spike.mdl", "-", "-", "progs/g_nail2.mdl", 30},
+    {6, Fire::grenade, Ammo::rockets, 1, 0.6f, 1, 0, 0, 600, 2.5f, 120, ge::classic::kQ1ArmViews[5],
+     ge::classic::kQ1ArmFireSounds[5], "progs/grenade.mdl", "weapons/bounce.wav",
+     "weapons/r_exp3.wav", "progs/g_rock.mdl", 5},
+    {7, Fire::rocket, Ammo::rockets, 1, 0.8f, 1, 100, 0, 1000, 5, 120, ge::classic::kQ1ArmViews[6],
+     ge::classic::kQ1ArmFireSounds[6], "progs/missile.mdl", "-", "weapons/r_exp3.wav",
+     "progs/g_rock2.mdl", 5},
+    {8, Fire::beam, Ammo::cells, 1, 0.1f, 1, 30, 0, 600, 0, 35, ge::classic::kQ1ArmViews[7],
+     ge::classic::kQ1ArmFireSounds[7], "-", "-", "-", "progs/g_light.mdl", 15},
 };
 inline constexpr ArmourRow kQ1Armour[] = {
     {1, ge::classic::kQ1Armours[1].share, ge::classic::kQ1Armours[1].value, 0, "progs/armor.mdl",
