@@ -9,9 +9,10 @@
 # classic content layer and the bots' tables (`shooters_edge_bot_tables`: arsenals, team words, the
 # map book), never a game's network client, client or server.
 # `bot_brain`: what every game's squad shares and no game's library holds: the squad's voice
-# (brain/voice.hpp). The brain proper joins it from kits/shooterbots at M100c's second step.
-add_library(bot_brain STATIC brain/voice.cpp)
-target_link_libraries(bot_brain PUBLIC ge_shooter PRIVATE ge_flags)
+# (brain/voice.hpp) and the trained nets it plays with (brain/nets.hpp). The brain proper joins
+# it from kits/shooterbots at M100c's second step.
+add_library(bot_brain STATIC brain/nets.cpp brain/voice.cpp)
+target_link_libraries(bot_brain PUBLIC ge_shooter ge_shooterbots PRIVATE ge_flags)
 # Its headers are spelled "bot/<dir>/<file>.hpp" from the tree's root. The root holds VERSION, which
 # a case-insensitive disk (macOS, Windows) would hand to `#include <version>`, so GCC and Clang get
 # it as a quoted-only path (-iquote: never searched for <...>); MSVC, which has no such path, gets it

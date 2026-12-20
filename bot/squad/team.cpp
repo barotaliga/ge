@@ -223,6 +223,9 @@ void set_up(BotTeam& t, BotSeat& s) {
                      s.skill, s.traits, kHz, t.cfg.seed + 31u * static_cast<uint32_t>(s.index),
                      s.name, t.game->arsenal());
   s.fighter->bot.yaw = c.yaw();
+  sb::net_pilot_init(s.fighter->bot.net, t.cfg.net,
+                     t.cfg.seed + 977u * static_cast<uint32_t>(s.index));
+  s.fighter->mind.where = t.cfg.where;
   if (t.game->fighter_setup != nullptr) t.game->fighter_setup(*s.fighter);
   if (!t.cfg.coop.empty()) {  // a companion waits in the water for a parked lift
     s.fighter->bot.pilot.pilot.set.swim_waits = true;

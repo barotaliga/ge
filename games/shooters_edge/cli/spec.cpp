@@ -185,6 +185,8 @@ const std::vector<gc::Flag>& bot_flags() {
       {"say-gap", "<s>", "seconds between one bot's teamsays"},
       {"coop", "escort|helper",
        "a co-op campaign's companions: at the first player's shoulder, or working the level"},
+      {"net", "<file.genet>", "a trained net the bots move with"},
+      {"where", "<file.genet>", "a trained where head the bots choose their key area with"},
       {"locs", "<folder>", "a folder with locs/"},
       {"out", "<folder>", "the match folder"},
   };

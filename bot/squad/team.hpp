@@ -70,6 +70,7 @@
 #include "shooterbots/aim.hpp"
 #include "shooterbots/features.hpp"
 #include "shooterbots/fighter.hpp"
+#include "shooterbots/net.hpp"
 #include "shooterbots/party.hpp"
 #include "shooterbots/team.hpp"
 #include "shooterbots/traits.hpp"
@@ -112,6 +113,10 @@ struct BotTeamConfig {
   bool voice = true;
   // A bot's least gap between two teamsays, s: 0, since they are bound keys pressed, not typed.
   double say_gap_s = 0;
+  // THE TRAINED NETS (bot/brain/nets.hpp; null: none): every bot moves with `net`'s hands and
+  // claims its key area with the `where` head.
+  std::shared_ptr<const sb::Net> net;
+  std::shared_ptr<const sb::Net> where;
   bool paths = true;  // the team's pictures draw each bot's path (the console's `paths 0|1`)
   std::string out;    // the match folder ("": nothing written)
   uint32_t seed = 1;  // bot k's hands seed + 31 k

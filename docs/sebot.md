@@ -148,9 +148,8 @@ alone: without it installed, `addbot` says so, and the games seat none of their 
 
 `sebot` reads `bot.cfg` (`--config=<file>`, else `bot.cfg` in the working folder, else in
 the game's base folder under `<basedir>`: `id1/`, `baseq2/`): one flag a line, named as on the command line without the dashes (`count 4`,
-`skills expert,average`, `traits ...`), and the command line wins over it. The brain, the voice,
-the name pool and the trained net and where-head files join it as their rows land; a setting has
-the same name in the file, on the command line and on `sebot`'s console (`bot2 skill expert`).
+`skills expert,average`, `traits ...`), and the command line wins over it. A setting has the same
+name in the file, on the command line and on `sebot`'s console (`bot2 skill expert`).
 
 ## How a game starts bots
 
@@ -208,4 +207,13 @@ from that alone (the `clean-room` skill).
 ## Training
 
 The rows read off recordings, the trainer, the trained nets and the where head move with the
-brain: `sebot train` is the front door, and the nets are named in `bot.cfg`.
+brain: `sebot train` is the front door.
+
+### Trained nets
+
+`net <file.genet>` (`--net`) names a trained net every bot moves with along its routes, as the
+people it was trained on move; `where <file.genet>` (`--where`) names the where head a bot claims
+its key area with past the match's opening (`bot/brain/nets.hpp`). A path not found as given is
+read under the game's folder (`<basedir>/id1/nets/dm.genet` for `nets/dm.genet`). A file that does
+not read, is damaged or was trained on another view leaves the bots on their own pilot or rules,
+and `sebot` says why as it starts.
