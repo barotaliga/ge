@@ -2,7 +2,8 @@
 // roster bot in the served match beside a client of the network, who is told of it and sees it;
 // the bot holds its slot, walks, stays through a map change, is listed by `status` and by a
 // browser's status ask, and is dropped by `kick`; `bot_minplayers` fills the server around the
-// client and lets the bots go again.
+// client and lets the bots go again. The hall has none of the game's bot files, so its bots are
+// played by a stand-in mind that walks in a wide circle.
 //
 // ge:summary Tests of Quake III Arena's bots on the dedicated server: addbot, kick, bot_minplayers
 // ge:keywords q3 dedicated-bots addbot bot_minplayers kick status serve-bots test
@@ -19,6 +20,7 @@
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_bots.hpp"
@@ -42,6 +44,20 @@ constexpr const char* kRoster = R"(
 { name Gull  aifile bots/gull_c.c }
 { name Wren  aifile bots/wren_c.c }
 )";
+
+// A mind that runs on, turning slowly: the hall has no bot files for the game's own minds.
+struct Circler : shooters_edge::bots::BotBrain {
+  float yaw = 0;
+  ge::shooter::MoveCmd think(const sv::RulesRunner&, int, int msec,
+                             const ge::shooter::Vec3f*) override {
+    yaw += 0.02f * float(msec);
+    ge::shooter::MoveCmd c;
+    c.msec = static_cast<uint8_t>(msec);
+    c.angles = {0, yaw, 0};
+    c.forward = 400;
+    return c;
+  }
+};
 
 // The recorded matches' hall as `root`'s map, beside a roster of our own.
 void write_game(const fs::path& root) {
@@ -71,6 +87,10 @@ struct Table {
     std::string error;
     const bool ok = gs::server_open(server, q3_dedicated_game(), c, &port, nullptr, error);
     CHECK_MSG(ok, error);
+    if (ok && server.state != nullptr)
+      detail::q3_dedicated::of(server.state).bots.seats.stand_in = [](const sv::RulesRunner&, int) {
+        return std::make_unique<Circler>();
+      };
     return ok && server.state != nullptr;
   }
   void connect() {

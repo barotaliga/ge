@@ -125,6 +125,13 @@ bool listen_lobby(Listen& l, std::string_view line) {
                             : "removebot: no companion of yours is here");
     return true;
   }
+  // A match's bots are sebot's too: the server seats only another game's own bots as guests
+  // (classic remix's `cr_bots`).
+  if (bot_word && l.opt.guest_bots.empty() && l.server != nullptr) {
+    say(l, word == "addbot" ? "Bots are a program of their own, sebot, that the game starts."
+                            : "removebot: no bot of yours is here");
+    return true;
+  }
   // A vote on the settings (engine/server/vote.hpp): the server's own words, with or without a
   // lobby.
   if ((word == "vote" || word == "yes" || word == "no") && !l.campaign_host && l.host &&

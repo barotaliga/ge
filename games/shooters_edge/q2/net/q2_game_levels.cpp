@@ -21,10 +21,17 @@ void bot_moves(Game& g, std::vector<sh::Packet>& out) {
   bots::bot_seats_packets(g.bots, g.rules, msec, out);
 }
 
-// The server's bot seats (`ServerConfig::bots`) filled on the first map: deathmatch only, on our
-// own rules.
+// The server's bot seats (`ServerConfig::bots`) filled on the first map with another game's own
+// bots as guests (classic remix's `cr_bots`): deathmatch only, on our own rules. Without guests the
+// server seats none: the bots are sebot, which joins as a player.
 bool seat_bots(Game& g, int count, std::string& error) {
   if (count <= 0) return true;
+  if (g.bots.guest_game.empty()) {
+    g.said.emplace_back(std::to_string(count) +
+                        " bots: bots are a program of their own, sebot, that joins the server as "
+                        "a player, so the server seats none");
+    return true;
+  }
   const ge::console::Cvar* dm = g.rules->cvars.find("deathmatch");
   if (sv::q2_of(g.rules) == nullptr || dm == nullptr || !dm->on()) {
     g.said.emplace_back(
@@ -44,8 +51,7 @@ bool seat_bots(Game& g, int count, std::string& error) {
   return true;
 }
 
-// The bots on a level just started: connected again and made anew on its nav; a map they cannot
-// walk sends them away.
+// The bots on a level just started: connected again.
 void bots_enter(Game& g) {
   std::vector<int> gone;
   std::string error;

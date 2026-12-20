@@ -98,43 +98,47 @@ void add_listen_cvars(console::Cvars& cvars, const ListenTargets& t) {
              &t.hostname);
   cvars.bind({.name = "sv_password",
               .fallback = "",
-              .help = "the password a player joining the next match must give (\"\": anyone "
-                      "joins); takes effect with the next map",
-              .kind = console::CvarKind::text},
+              .help = "The password a player joining the match you host must give. It takes effect "
+                      "with the next map.",
+              .kind = console::CvarKind::text,
+              .values = "\"\": anyone joins (the default); TEXT: that password"},
              &t.password);
-  cvars.bind({.name = "sv_open_port",
-              .fallback = "0",
-              .help = "1 asks your home router to forward the hosted match's port from the "
-                      "internet (PCP, NAT-PMP or UPnP), so friends anywhere can join; the console "
-                      "says the address they join at",
-              .kind = console::CvarKind::integer},
-             &t.open_port);
+  cvars.bind(
+      {.name = "sv_open_port",
+       .fallback = "0",
+       .help = "Whether your home router is asked (by PCP, NAT-PMP or UPnP) to forward the "
+               "match you host from the internet, so friends anywhere can join at the address "
+               "the console then shows.",
+       .kind = console::CvarKind::integer,
+       .values = "0: the router is left alone (the default); 1: the port is opened"},
+      &t.open_port);
   cvars.bind({.name = "sv_gateway",
               .fallback = "",
-              .help = "the home router sv_open_port asks (\"\": the machine's default route, "
-                      "else a search for one)",
-              .kind = console::CvarKind::text},
+              .help = "The home router that sv_open_port asks to open the port.",
+              .kind = console::CvarKind::text,
+              .values = "\"\": the machine's default route, else a search for one (the default); "
+                        "TEXT: that router's address"},
              &t.gateway);
   cvars.bind({.name = "sv_master",
               .fallback = "",
-              .help = "the master servers the next match others join reports itself to, so "
-                      "server browsers list it (host:port words; \"\": none); takes effect with "
-                      "the next map",
-              .kind = console::CvarKind::text},
+              .help = "The master servers the match you host reports itself to, so server browsers "
+                      "list it. It takes effect with the next map.",
+              .kind = console::CvarKind::text,
+              .values = "\"\": none (the default); TEXT: host:port words, one a master"},
              &t.masters);
   cvars.bind({.name = "sv_rendezvous",
               .fallback = "",
-              .help = "the rendezvous the next match others join registers with, so players "
-                      "behind any home router can find and reach it (host:port; \"\": none); "
-                      "takes effect with the next map",
-              .kind = console::CvarKind::text},
+              .help = "The rendezvous the match you host registers with, so players behind any "
+                      "home router can find and reach it. It takes effect with the next map.",
+              .kind = console::CvarKind::text,
+              .values = "\"\": none (the default); TEXT: its host:port"},
              &t.rendezvous);
   cvars.bind({.name = "sv_visibility",
               .fallback = "lan",
-              .help = "who finds the next match: lan (the local network), invite (joined by its "
-                      "invite at the rendezvous) or listed (in every browser through the "
-                      "rendezvous); takes effect with the next map",
-              .kind = console::CvarKind::text},
+              .help = "Who finds the match you host. It takes effect with the next map.",
+              .kind = console::CvarKind::text,
+              .values = "lan: the local network (the default); invite: whoever has its invite "
+                        "at the rendezvous; listed: every server browser, through the rendezvous"},
              &t.visibility);
   cvars.bind({.name = "sv_maxclients",
               .fallback = "32",

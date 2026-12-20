@@ -11,11 +11,9 @@
 // ge:keywords test lobby warmup countdown ready break team leader addbot match-restart panel
 // ge:keywords lobby-screen sitout togglewarmup frags-reset
 // ge:skill shooter testing
-#include <chrono>
 #include <memory>
 #include <span>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "bot/q1/listen_beside.hpp"
@@ -241,9 +239,9 @@ TEST(the_listen_server_warms_up_then_restarts_the_map_for_the_match) {
   cl::listen_stop(l);
 }
 
-// A deathmatch with sv_lobby 0 and no seated bots has no room at its start: its first `addbot`
-// opens one and seats the bot, the next ones seat more, and the match plays on.
-TEST(addbot_seats_bots_in_a_deathmatch_with_no_lobby) {
+// The window's match seats no bots of its own: `addbot` says the bots are sebot's (the window
+// starts it beside the game), and the match plays on with no room opened for them.
+TEST(addbot_in_a_deathmatch_says_the_bots_are_sebots) {
   ge::progs::Progs progs;
   std::string error;
   CHECK_MSG(cl::baseline_progs(progs, error), error);
@@ -255,66 +253,15 @@ TEST(addbot_seats_bots_in_a_deathmatch_with_no_lobby) {
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(none, "arena", error);
   CHECK_MSG(map != nullptr, error);
   CHECK_MSG(cl::listen_start(l, progs, std::move(map), opt, error), error);
-  CHECK(l.room == nullptr);
   l.prints.clear();
-  for (int i = 0; i < 2; i++) CHECK(cl::listen_lobby(l, "addbot"));
-  for (const std::string& line : l.prints)
-    CHECK_MSG(line.find("lobby") == std::string::npos &&
-                  line.find("match has started") == std::string::npos,
-              line);
-  CHECK(l.room != nullptr);
-  CHECK(sv::lobby_seated(l.room->lobby) == 3);
+  CHECK(cl::listen_lobby(l, "addbot"));
+  bool told = false;
+  for (const std::string& line : l.prints) told |= line.find("sebot") != std::string::npos;
+  CHECK(told);
+  CHECK(l.room == nullptr);
   sh::MoveCmd idle;
   for (int f = 0; f < 5; f++) cl::listen_frame(l, idle);
-  CHECK(l.server->clients[1].active);
-  CHECK(l.server->clients[2].active);
-}
-
-// The window's bots build their nav on a thread of their own: `addbot` seats the bot at once and
-// returns without waiting for the nav; it stands still, an idle command a frame, until a frame
-// lands the nav, and from then on it plays.
-TEST(addbot_in_the_window_seats_the_bot_while_its_nav_builds_on_another_thread) {
-  ge::progs::Progs progs;
-  std::string error;
-  CHECK_MSG(cl::baseline_progs(progs, error), error);
-  cl::Listen l;
-  cl::ListenOptions opt = shooters_edge::net::listen_options();
-  opt.console = {"deathmatch 1"};
-  opt.lobby = false;
-  opt.bots_background = true;
-  cl::SearchPath none;
-  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(none, "arena", error);
-  CHECK_MSG(map != nullptr, error);
-  CHECK_MSG(cl::listen_start(l, progs, std::move(map), opt, error), error);
-  CHECK(cl::listen_lobby(l, "addbot"));
-  CHECK(l.room != nullptr);
-  CHECK(l.room->seats.background);
-  CHECK(l.room->seats.bots[1] != nullptr);
-  CHECK(!l.room->seats.bots[1]->made);  // seated, its nav still asked for
-  CHECK(!shooters_edge::bots::bot_seats_nav_ready(l.room->seats));
-  sh::MoveCmd idle;
-  cl::listen_frame(l, idle);
-  CHECK(l.server->clients[1].active);
-  // Frames run until the nav lands (the arena's takes well under a second).
-  const auto start = std::chrono::steady_clock::now();
-  while (!shooters_edge::bots::bot_seats_nav_ready(l.room->seats) &&
-         std::chrono::steady_clock::now() - start < std::chrono::seconds(120)) {
-    cl::listen_frame(l, idle);
-    std::this_thread::sleep_for(std::chrono::milliseconds(5));
-  }
-  CHECK(shooters_edge::bots::bot_seats_nav_ready(l.room->seats));
-  CHECK(l.room->seats.bots[1]->made);
-  CHECK(l.room->seats.gone.empty());
-  // It moves once it is made. How far the match has run when the nav lands depends on how fast the
-  // machine built it (a sanitizer's build is several times slower), so the bot may first stand a
-  // while (a spawn's wait, a fight's pause): frames run until it moves, up to a minute of play.
-  const sh::Vec3f bot_at = l.server->sv.edicts[2].origin;
-  sh::Vec3f bot_now = bot_at;
-  for (int f = 0; f < 7200 && bot_now.x == bot_at.x && bot_now.y == bot_at.y; f++) {
-    cl::listen_frame(l, idle);
-    bot_now = l.server->sv.edicts[2].origin;
-  }
-  CHECK(bot_now.x != bot_at.x || bot_now.y != bot_at.y);
+  CHECK(!l.server->clients[1].active);
 }
 
 // A match running in its lobby, then `sv deathmatch 0` and a map: single player starts afresh on

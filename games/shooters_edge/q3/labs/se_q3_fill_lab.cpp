@@ -18,6 +18,7 @@
 #include "shooters_edge/bots/bot_seats.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
+#include "shooters_edge/q3/labs/q3_lab_bots.hpp"
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
 
@@ -68,6 +69,7 @@ void run(gl::Lab& lab) {
   const double turn_at = seconds * 0.55;
   r.console("bot_minplayers " + std::to_string(most));
   cl::Room room;
+  lb::lab_stand_in(room.seats);  // the hall has no bot files
   room.lobby.phase = sv::LobbyPhase::match;
   room.map = &spec;
 

@@ -8,7 +8,8 @@
 //
 // - THE MODERN LOOK (`own_shots_toward`, vid_classic 0): each of his shots starts at the muzzle the
 //   hand drew the frame before (`own_shots_muzzle`: the barrel's tip in the world, through the
-//   gun's own lens, the player's r_viewmodel_x/y/z and the kick and sway included). Its shift is
+//   gun's own lens, the player's r_viewmodel_x/y/z and the kick and sway included), unless the
+//   player turned it off (`r_viewmodel_shots 0`: drawn where the game has them). Its shift is
 //   the way from where it was first seen to that muzzle, square to the view (its place along the
 //   way is the game's), and no more than `kOwnShotMuzzleU`.
 // - THE CLASSIC LOOK (`own_shots_begin`, vid_classic 1, r_quality 0): drawn where the game has
@@ -36,7 +37,7 @@
 // ge:summary fading to the true path
 // ge:keywords own-shots own-missiles r_viewmodel_x r_viewmodel_y r_viewmodel_z gun-offset
 // ge:keywords muzzle-follow trail-start shots-follow-gun viewmodel-offset nudge shots-from-weapon
-// ge:keywords projectile-origin missiles-from-muzzle out-of-thin-air view-height
+// ge:keywords projectile-origin missiles-from-muzzle out-of-thin-air view-height r_viewmodel_shots
 // ge:skill render shooter
 // ge:test tests/shooters_edge_own_shots_test.cpp
 #pragma once

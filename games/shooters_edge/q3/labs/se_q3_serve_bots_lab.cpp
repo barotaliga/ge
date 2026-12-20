@@ -25,8 +25,10 @@
 #include "server/server.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/q3/labs/q3_lab_bots.hpp"
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
@@ -117,6 +119,7 @@ void run(gl::Lab& lab) {
              "Read the reason above, and q3_dedicated.cpp's open_on. Skill: net.");
     return;
   }
+  shooters_edge::labs::lab_stand_in(detail::q3_dedicated::of(r.server.state).bots.seats);
   Q3ClientConfig cc;
   cc.info = "\\name\\Walker\\rate\\25000\\snaps\\20";
   cc.packs = r.serve().host.end.packs;
@@ -261,7 +264,7 @@ void run(gl::Lab& lab) {
       lab.metric("team.blue", s.game->level.team_scores[gc::kQ3TeamBlue], "points");
     }
   }
-  for (const std::string& line : r.printed)  // a map with no bot map: the shared bots play
+  for (const std::string& line : r.printed)  // a map with no bot map: the stand-in plays
     if (line.find("without its own mind") != std::string::npos) lab.note(line);
   for (const std::string& line : r.printed)
     if (line.find("could not join") != std::string::npos ||

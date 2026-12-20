@@ -125,3 +125,13 @@ by running the game, for single player and multiplayer apart.
     many entries each list has and how many bits an entry takes, and which groups are guarded by
     their own leading "any of these changed" bit and which by none.
 31. Anything else in either frame that differs from the shape above, for each kind.
+
+## Round 4: the connect packet
+
+The kit's client sends its connect request (the word `connect` and the client's info string) as
+a connectionless packet whose info part is packed, and the kit's server unpacks it.
+
+32. For each kind (single player, multiplayer): is the connect request's info string packed (and
+    how), or sent as plain connectionless text, and how does that kind's server read it? Anything
+    else about the connect request or its answer that differs from the kit's handshake (the
+    challenge, the protocol number's place, the answer's words)?
