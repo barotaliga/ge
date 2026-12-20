@@ -7,15 +7,16 @@
 // the feet, the velocity, a word of flags (mode, ground, crouch, slide, the jump's button and rise,
 // the ladder, the air jumps left, the ground's solid), the crouch's share, the three timers
 // (coyote, jump buffer, slide), the ground's normal on the plan (its height rebuilt) and the
-// ground's velocity. Everything a step reads is in it, so a body rebuilt from its row steps exactly
-// as the one it was packed from would have, once both stand on the row's grid. `t` stays behind.
-// A coyote clock past its field's top is "never" (`kSinceNever`); timers below zero are kept as
-// they are (the step reads only their sign there).
+// ground's velocity, and the lean. Everything a step reads is in it, so a body rebuilt from its row
+// steps exactly as the one it was packed from would have, once both stand on the row's grid. `t`
+// stays behind. A coyote clock past its field's top is "never" (`kSinceNever`); timers below zero
+// are kept as they are (the step reads only their sign there).
 //
 // THE COMMAND is `kWireCmdBytes` bytes: the stick (a signed byte a direction), the view (yaw by
-// 1/65536 of a turn, pitch by 1/32767 of a quarter turn), the buttons and the command's length in
-// milliseconds. `wire_cmd` is what the receiver reads: the sender predicts with the unpacked
-// command too, never its own doubles.
+// 1/65536 of a turn, pitch by 1/32767 of a quarter turn), the buttons (the lean's keys and its bar
+// among them) and the command's length in milliseconds. The view's roll is not sent: a game whose
+// commands roll the view carries it itself. `wire_cmd` is what the receiver reads: the sender
+// predicts with the unpacked command too, never its own doubles.
 //
 // A LONG COMMAND SPLIT UNDER A CAP: a command's milliseconds (a frame that hitched, a slow client)
 // are stepped in equal pieces no longer than `max_dt`, the count settled by the length alone, so
@@ -36,7 +37,7 @@
 
 namespace ge::move {
 
-constexpr int kWireFields = 16;
+constexpr int kWireFields = 17;
 constexpr int kWireCmdBytes = 9;
 
 // One field's range on the wire and the bits it needs there (a network schema copies these).
@@ -47,7 +48,7 @@ struct WireField {
 };
 
 // The body's fields, in order: x y z, vx vy vz, flags, crouch, since_ground, buffer_left,
-// slide_ready, normal_x, normal_z, ground_vx, ground_vy, ground_vz.
+// slide_ready, normal_x, normal_z, ground_vx, ground_vy, ground_vz, lean.
 const WireField* wire_fields();
 
 // The body as its row, every field clamped to its range; and the row as a body.

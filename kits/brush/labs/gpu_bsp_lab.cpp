@@ -56,6 +56,7 @@ namespace gr = ge::render;
 namespace ba = ge::brush::app;
 namespace ls = ge::lab::liquid_scene;
 using ge::brush::labs::auto_views;
+using ge::brush::labs::moon_view;
 using ge::brush::labs::overview;
 using ge::brush::labs::parse_view;
 using ge::brush::labs::split;
@@ -245,9 +246,53 @@ void run(gl::Lab& lab) {
     maps.push_back(std::move(m));
   }
 
+  // Each map's sky picked by its sky texture; --sky: one type for every map, or <map>:<type>
+  // pairs, over the pick (its hour and light kept).
+  for (size_t i = 0; i < maps.size(); ++i)
+    maps[i]->sky = ba::pick_sky(maps[i]->scene.sky_colours, names[i]);
+  for (const std::string& item : split(lab.arg("sky"), ',')) {
+    const size_t colon = item.find(':');
+    const std::string type = colon == std::string::npos ? item : item.substr(colon + 1);
+    for (size_t i = 0; i < maps.size(); ++i) {
+      if (colon != std::string::npos && names[i] != item.substr(0, colon)) continue;
+      if (!ba::with_type(maps[i]->sky, type))
+        lab.fail("--sky names no sky type: " + type,
+                 "next: pick one of earth, dust, alien, hell, void, nebula, violet, ice, ash, "
+                 "toxic (engine/render/sky_style.hpp).");
+    }
+  }
+  // The classic night over each map's pick: auto where its sky texture is dark (the game's own
+  // hour, bsp_sky.hpp's dark_sky), 1 every map, 0 none (the picked hour by day).
+  if (lab.arg("night") != "0") {
+    for (size_t i = 0; i < maps.size(); ++i)
+      if (lab.arg("night") != "auto" || ba::dark_sky(maps[i]->sky))
+        ba::night_over(maps[i]->sky, names[i]);
+  }
+  if (!lab.arg("adapt").empty()) {
+    for (auto& m : maps) m->sky.adapt_cd = lab.arg_num("adapt");
+  }
+  if (!lab.arg("seen").empty()) {
+    for (auto& m : maps) m->sky.sky_seen = lab.arg_num("seen");
+  }
+  if (!lab.arg("skylight").empty()) {
+    for (auto& m : maps) m->sky.sky_light = lab.arg_num("skylight");
+  }
+  if (!lab.arg("cell").empty()) {
+    for (auto& m : maps)
+      for (ba::SkyLayer& l : m->sky.layers) l.cell = lab.arg_num("cell");
+  }
+  if (!lab.arg("tint").empty()) {
+    const std::vector<double> tint = lab.arg_nums("tint");
+    for (auto& m : maps)
+      for (size_t k = 0; k < 3; ++k) m->sky.tint[k] = tint.size() > k ? tint[k] : 1;
+  }
+  for (size_t i = 0; i < maps.size(); ++i) lab.note(names[i] + "'s sky: " + maps[i]->sky.why);
   std::vector<View> views;
   for (size_t i = 0; i < maps.size(); ++i) {
     for (View& v : auto_views(maps[i]->scene, i, names[i])) views.push_back(v);
+    // Under the night, the map's best view of its moon.
+    View moon;
+    if (moon_view(maps[i]->scene, maps[i]->sky, i, names[i], &moon)) views.push_back(moon);
   }
   for (const std::string& spec : split(lab.arg("view"), ';')) {
     View v;
@@ -310,47 +355,6 @@ void run(gl::Lab& lab) {
   knob("lava-ropes", &rows.lava_ropes);
   knob("lava-patch", &rows.lava_patch);
   knob("lava-rough", &rows.lava_rough);
-  // Each map's sky picked by its sky texture; --sky: one type for every map, or <map>:<type>
-  // pairs, over the pick (its hour and light kept).
-  for (size_t i = 0; i < maps.size(); ++i)
-    maps[i]->sky = ba::pick_sky(maps[i]->scene.sky_colours, names[i]);
-  for (const std::string& item : split(lab.arg("sky"), ',')) {
-    const size_t colon = item.find(':');
-    const std::string type = colon == std::string::npos ? item : item.substr(colon + 1);
-    for (size_t i = 0; i < maps.size(); ++i) {
-      if (colon != std::string::npos && names[i] != item.substr(0, colon)) continue;
-      if (!ba::with_type(maps[i]->sky, type))
-        lab.fail("--sky names no sky type: " + type,
-                 "next: pick one of earth, dust, alien, hell, void, nebula, violet, ice, ash, "
-                 "toxic (engine/render/sky_style.hpp).");
-    }
-  }
-  // The classic night over each map's pick: auto where its sky texture is dark (the game's own
-  // hour, bsp_sky.hpp's dark_sky), 1 every map, 0 none (the picked hour by day).
-  if (lab.arg("night") != "0") {
-    for (size_t i = 0; i < maps.size(); ++i)
-      if (lab.arg("night") != "auto" || ba::dark_sky(maps[i]->sky))
-        ba::night_over(maps[i]->sky, names[i]);
-  }
-  if (!lab.arg("adapt").empty()) {
-    for (auto& m : maps) m->sky.adapt_cd = lab.arg_num("adapt");
-  }
-  if (!lab.arg("seen").empty()) {
-    for (auto& m : maps) m->sky.sky_seen = lab.arg_num("seen");
-  }
-  if (!lab.arg("skylight").empty()) {
-    for (auto& m : maps) m->sky.sky_light = lab.arg_num("skylight");
-  }
-  if (!lab.arg("cell").empty()) {
-    for (auto& m : maps)
-      for (ba::SkyLayer& l : m->sky.layers) l.cell = lab.arg_num("cell");
-  }
-  if (!lab.arg("tint").empty()) {
-    const std::vector<double> tint = lab.arg_nums("tint");
-    for (auto& m : maps)
-      for (size_t k = 0; k < 3; ++k) m->sky.tint[k] = tint.size() > k ? tint[k] : 1;
-  }
-  for (size_t i = 0; i < maps.size(); ++i) lab.note(names[i] + "'s sky: " + maps[i]->sky.why);
   // The rebake (rebake.hpp): each map's light worked out again from its lights, a sun through its
   // sky faces and the open sky, before the renderer uploads it.
   const double far_warm = lab.arg_num("farland-warm");

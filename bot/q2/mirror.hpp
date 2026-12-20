@@ -29,6 +29,7 @@
 // ge:test tests/bot_q2_squad_test.cpp
 #pragma once
 
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -57,6 +58,8 @@ struct Q2ClientMirror : SquadMirror {
   std::vector<int> mover_ents;    // each one's entity number
   Q2Predict ahead;
   double last_now = -1;
+  std::array<sh::Vec3f, 2> ctf_bases{};  // capture the flag's bases, red's then blue's
+  bool have_ctf_bases = false;
 
   bool start(const SquadMap& map, std::string& error) override;
   void update() override;

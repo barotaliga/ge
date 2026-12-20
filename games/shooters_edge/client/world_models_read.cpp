@@ -655,6 +655,14 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
       k.is = ModelKind::Is::brush;
       k.first = uint32_t(morphs.size());
       morphs.push_back(std::move(mm));
+      // The classic look's: the same in the item map's own light.
+      double top = 1;
+      gr::MorphModel lit = models::morph_from_brush_lit(opened.brush, palette, &top);
+      if (!lit.indices.empty()) {
+        k.own_lit = uint32_t(morphs.size());
+        k.own_level = float(top);
+        morphs.push_back(std::move(lit));
+      }
     }
   }
   if (!stood_in.empty()) {

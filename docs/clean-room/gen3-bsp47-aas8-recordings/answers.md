@@ -1246,3 +1246,96 @@ Two other differences in the collision code, in both kinds (read)
 - A sweep that starts inside a brush and never gets out (all solid) does not set the trace's
   contents to the brush's (the arena game does). Both leave the contents as they were (empty
   unless something earlier set them).
+
+## Round 7
+
+## 39
+
+Where it runs (read)
+- The lean is worked out inside the player move, right after the view angles are taken from the
+  command, once per move command, using that command's step time in milliseconds (the move's own
+  step: the command time minus the last command time, held to 1..200 ms). It is the same code in
+  the server's move and in the client's prediction. It does not run for computer-run characters,
+  nor when the view angles are not updated: a frozen or intermission player, a dead player (health
+  0 or less, unless spectating), a multiplayer player in limbo, or a stand-in move. In those cases
+  the lean keeps its last value (it is not reset).
+
+The keys (read)
+- The command carries two lean bits (16 = left, 32 = right) in the second button byte. The client
+  sets them from "+leanleft" / "+leanright" (seen), and also when the "activate" button is held
+  with a strafe key: then the strafe becomes a lean that way and the strafe itself is dropped.
+- The keys count only if the command has no forward or back move and no upward move (jump):
+  forward move 0 and up move 0 or less. Crouching (up move below 0) is allowed.
+- Left counts -1 and right +1; both held add up to 0, which is "no lean".
+
+Growth and return (read)
+- Constant speed, no easing. With L the limit (28 units in both kinds) and m the step's ms:
+  - toward a side while its key counts: the lean moves m / T_grow x L toward that side, then is
+    clamped to the limit. A lean already past the limit on that side is not moved, only clamped.
+  - with no lean asked for: it moves m / T_back x L toward 0, stopping at 0.
+- Single player: T_grow 280 ms, T_back 350 ms (100 and 80 units per second).
+  Multiplayer: T_grow 200 ms, T_back 300 ms (140 and 93.3 units per second). (derived from the
+  times)
+- Switching sides: the lean simply moves toward the new side at the grow speed from where it is;
+  there is no faster return through the middle.
+- The limit is the same standing, crouching, moving sideways or in the air; nothing in the lean
+  looks at the stance, the speed or the ground. (Only forward/back movement and jumping drop the
+  key, above.)
+
+In the player state (read)
+- One float in the player state, in world units, signed: negative is left, positive right. It is
+  sent in the player state's delta as a float field (the third generation's usual float rule for a
+  field marked 0 bits: a whole number in range goes short, anything else as the full 32 bits).
+- After the step the shortened value (40) is what is stored, so the next step grows from it.
+
+## 40
+
+The trace (read)
+- It runs only while a lean is asked for (a key counts after the checks below); while the lean
+  falls back to 0 nothing is traced.
+- From the eye: the player's origin raised by the view height. Toward: the eye plus the new lean
+  value times a direction (the new value is signed, so a left lean goes the other way). The pass
+  entity is the player itself; the mask is the player-solid mask (solid 0x1, player clip 0x10000
+  and bodies 0x2000000). It uses the move's own trace call.
+- Single player: the direction is the "right" axis of the player's view angles (pitch, yaw and
+  the state's roll; the code meant to drop the roll does not take effect), scaled to length 1, and
+  then its height part replaced by -0.25 for a right lean and +0.25 for a left lean. With the
+  signed lean that means the end point sits a quarter of the lean below the eye on either side.
+  The box is -12, -12, -6 to 12, 12, 10. Single player's move traces in capsule form (38), so
+  against the world and brush models this box sweeps as a sphere of radius 8 around its centre,
+  and against other entities as the box. (derived from 38)
+- Multiplayer: the direction is the "right" axis of the view angles with lean/2 added to the
+  roll (the same turn the eye uses), not changed further. The box is -8, -8, -7 to 8, 8, 4. A plain
+  box trace.
+- The cut: the stored lean is multiplied by the trace's fraction. No margin is taken. A trace
+  that starts in solid has fraction 0, so the lean becomes 0.
+
+What forbids or resets it (read)
+- Single player: no lean while the player state has any of these entity flags: holding a melee
+  item such as a chair (0x800), on a mounted gun (0x40), or firing (0x100). "Firing" is set from
+  the attack button each move (when the weapon has ammo and the zoom key is not held), later in
+  the move than the lean, so holding attack makes the lean fall back from the next step on.
+- Multiplayer: no lean on a mounted gun (0x40) or while firing (0x100), nor while the weapon is in
+  its firing state with dynamite. A melee item does not stop it. Multiplayer sets "firing" only
+  when the player is not leaning, so pressing attack while leaned does not bring the lean back.
+- "Forbidden" means the keys count as not held: the lean falls back at the return speed; it is
+  never snapped to 0. Nothing else is checked: not scoped or zoomed, not reloading, not swimming,
+  not on a ladder, not in the air, not the speed.
+
+What the lean does besides the view (read)
+- Movement: while the stored lean is not 0, the command's sideways move is set to 0 (no strafing
+  while leaned). The player's box is not changed, and the body does not move.
+- Firing: while the lean is not 0 the weapon does not fire, except, in single player, the grenade
+  launcher, the hand grenade and dynamite, and in multiplayer the grenade launcher and the hand
+  grenade. Multiplayer also starts no reload (manual or automatic) while leaned.
+- Where shots come from: the game moves the muzzle point by the lean along the view's "right"
+  axis (view angles as they are, with no added roll), in both kinds. The aim direction is
+  unchanged.
+- Single player: the kick move is refused while leaned. Both kinds hide the crosshair while
+  leaned, tilt the held weapon model, and pick lean animations by the sign. (read; these are the
+  game's and the client's, not the move's)
+- The snapshot eye (37) uses the same lean shift, so what a client is sent follows the leaned eye.
+
+Same in both kinds? (read)
+- No. The limit (28) and the shape of the rule are the same; the times, the trace direction and
+  box, the forbidding states and what blocks firing differ, as above.

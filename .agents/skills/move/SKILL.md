@@ -22,7 +22,8 @@ here names a genre's word: a feel is a ROW of knobs, never a code path.
 | `move/mesh_world.hpp` | A world of triangles: the swept separating-axis trace, bucketed in a grid |
 | `move/step.hpp` | `step_move`: the step's order, `MoveCmd`, `MoveState`, `MoveEvents`, `accelerate`, `wish_of` |
 | `move/strafe.hpp` | `best_wish_angle`, `strafe_cmd`: the strafe jumper's hands |
-| `move/wire.hpp` | The body as a row of 16 quantizable fields and the command as 9 bytes, the step a server and its predicting clients share (`step_wire`), a long command split under a cap (`step_move_split`); the `move-predict` lab |
+| `move/lean.hpp` | Leaning round a corner (off unless `lean_limit`): the keys, the constant-speed grow and return, the swept box that cuts it at a wall, the strafe dropped; `lean_shift` and `lean_view_roll` for a camera; the `move-lean` lab |
+| `move/wire.hpp` | The body as a row of 17 quantizable fields (the lean among them) and the command as 9 bytes (the lean's keys among the buttons), the step a server and its predicting clients share (`step_wire`), a long command split under a cap (`step_move_split`); the `move-predict` lab |
 | `move/scenarios.hpp` | Staged runs, their worlds and scripts; `run_move_scenario` and its digest |
 
 ## Tuning a feel
