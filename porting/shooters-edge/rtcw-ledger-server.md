@@ -255,8 +255,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| wire.protocol.sp | SP: protocol 49 | the single player release's protocol number | game | missing | rank 1: a protocol number the game hands the kit |
-| wire.protocol.mp | MP: protocol 60 | the multiplayer release's number (a pre-release demo was 50; above 59 the mismatch text carries a tag) | game | missing | rank 1:  |
+| wire.protocol.sp | SP: protocol 49 | the single player release's protocol number | game | done | games/shooters_edge/rtcw/defs/rtcw_release.hpp (rtcw_protocol) |
+| wire.protocol.mp | MP: protocol 60 | the multiplayer release's number (a pre-release demo was 50; above 59 the mismatch text carries a tag) | game | done | games/shooters_edge/rtcw/defs/rtcw_release.hpp (rtcw_protocol); the pre-release 50 not taken |
 | wire.gamename | MP: game name wolfmp | the name browsers and masters filter on | game | missing | rank 2:  |
 | wire.ports | ports 27960 server, 27950 master, 27951 update, 27952 authorize, 4 scan ports | the default UDP ports | engine | done | kits/gen3 and engine/net take the port from the game (net_port) |
 | wire.channel | the channel | sequence numbers, the fragment bit 31, qport, 1400-byte packets, 1300-byte fragments | engine | done | kits/gen3/channel.hpp |
@@ -264,17 +264,17 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | wire.mask | message mask | client and server messages XOR-masked by the challenge, the sequence and the last command text | engine | done | kits/gen3/server_message.hpp, client_message.hpp |
 | wire.huffman | Huffman coding | every message body Huffman-coded with the same fixed table as Q3 | engine | done | kits/gen3/adaptive.cpp, bits.cpp |
 | wire.delta.mp | MP: last-changed delta | entity and player state sent as "fields up to the last changed one", each with a changed bit | engine | done | kits/gen3/delta.hpp (covered fields, game tables) |
-| wire.delta.sp_entity | SP: entity change vector | SP sends a 10-byte change vector, coded as one of 31 common 5-bit forms or whole, then the changed fields | game | missing | rank 1: a second entity codec beside the kit's |
-| wire.delta.sp_player | SP: player state one bit a field | SP's player state has a changed bit for every field, no last-changed count | game | missing | rank 1:  |
+| wire.delta.sp_entity | SP: entity change vector | SP sends a 10-byte change vector, coded as one of 31 common 5-bit forms or whole, then the changed fields | game | done | kits/gen3/delta.hpp (change vectors) + games/shooters_edge/rtcw/server/rtcw_delta.cpp (the table of 32) |
+| wire.delta.sp_player | SP: player state one bit a field | SP's player state has a changed bit for every field, no last-changed count | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
 | wire.float | small-integer floats | a float that is a whole number in a 13-bit range goes in 13 bits, else 32 | engine | done | kits/gen3/delta.hpp |
-| wire.arrays | stats, persistant, holdable, powerups masks | 16-entry arrays sent with a 16-bit mask of changed entries; powerups as 32-bit values | game | missing | rank 1: holdable array and powerups width are RTCW's |
-| wire.ammo | ammo and ammoclip arrays | 64-entry arrays sent in 4 groups of 16 shorts, each group with its own mask | game | missing | rank 1:  |
-| wire.configstrings | 2048 config strings | the number of config strings the game state holds | engine | missing | rank 1: kits/gen3/server_end.hpp has a fixed 1024 |
-| wire.reliable | 256 reliable commands | unacknowledged server commands held before a drop (SP stores 384-character commands) | engine | missing | rank 2: kit holds 64 |
+| wire.arrays | stats, persistant, holdable, powerups masks | 16-entry arrays sent with a 16-bit mask of changed entries; powerups as 32-bit values | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (kit lists) |
+| wire.ammo | ammo and ammoclip arrays | 64-entry arrays sent in 4 groups of 16 shorts, each group with its own mask | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (kit lists) |
+| wire.configstrings | 2048 config strings | the number of config strings the game state holds | engine | missing | rank 1: messages and recordings take the game's limits (kits/gen3/server_message.hpp WireLimits, rtcw kLimits); the kit's server and client ends still fixed |
+| wire.reliable | 256 reliable commands | unacknowledged server commands held before a drop (SP stores 384-character commands) | engine | missing | rank 2: the stream holds 256 (rtcw kLimits); the kit's server and client ends still 64 |
 | wire.snapshot_entities | 2048 snapshot entities | the server's ring of entities kept for deltas (Q3 1024); 256 a snapshot | engine | missing | rank 2: kits/gen3 kSnapshotEntities is 256 a snapshot; ring size differs |
 | wire.gamestate_chars | 16000 game state characters | the room for config string text in a game state | engine | done | kits/gen3 (same limit) |
 | wire.backup | 32 packet backup, 32 commands a packet | the snapshot history and usercmds a packet | engine | done | kits/gen3/client_message.hpp |
-| wire.msglen | 32768-byte messages | the longest message (Q3: 16384) | engine | missing | rank 2: kits/gen3/bits.hpp holds 16384; the length should come from the game |
+| wire.msglen | 32768-byte messages | the longest message (Q3: 16384) | engine | missing | rank 2: recordings take 32768 (rtcw kLimits); the kit's ends and channel still 16384 |
 | wire.gentity_bits | 10 entity bits | entity numbers in 10 bits (1024 entities) | engine | done | kits/gen3/delta.hpp |
 | wire.clients | SP: 128 clients / MP: 64 | the client slots (SP counts AI casts as clients; 64 single player casts) | game | missing | rank 2: the game sets the slot count |
 | wire.areabytes | 32 area bytes | the area mask a snapshot carries | engine | done | kits/gen3/sight.hpp |
@@ -327,145 +327,145 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| ent.eType | eType (8 bits) | the entity's kind | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.eFlags | eFlags (SP 32 bits / MP 24 bits) | the entity's effect flags | game | missing | rank 1: width differs SP/MP |
-| ent.pos.trType | pos.trType (8 bits) | how the position moves (stationary, linear, gravity, spline...) | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.pos.trTime | pos.trTime (32 bits) | when the position's move started | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.pos.trDuration | pos.trDuration (32 bits) | how long the position's move lasts | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.pos.trBase | pos.trBase (3 floats) | the position's start | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.pos.trDelta | pos.trDelta (3 floats) | the position's speed or move | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.apos.trType | apos.trType (8 bits) | how the angles move | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.apos.trTime | apos.trTime (32 bits) | when the angles' move started | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.apos.trDuration | apos.trDuration (32 bits) | how long the angles' move lasts | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.apos.trBase | apos.trBase (3 floats) | the angles' start | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.apos.trDelta | apos.trDelta (3 floats) | the angles' speed | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.time | time (32 bits) | a time the entity's kind uses | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.time2 | time2 (32 bits) | a second time | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.origin | origin (3 floats) | the origin | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.origin2 | origin2 (3 floats) | a second point (a portal's far point, a beam's end) | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.angles | angles (3 floats) | the angles | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.angles2 | angles2 (3 floats) | second angles | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.otherEntityNum | otherEntityNum (10 bits) | an entity it refers to | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.otherEntityNum2 | otherEntityNum2 (10 bits) | a second entity it refers to | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.groundEntityNum | groundEntityNum (10 bits) | what it stands on | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.loopSound | loopSound (8 bits) | the sound it loops | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.constantLight | constantLight (32 bits) | a light it gives (colour and radius) | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.dl_intensity | dl_intensity (32 bits) | a dynamic light's strength | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.modelindex | modelindex (9 bits) | its model | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.modelindex2 | modelindex2 (9 bits) | a second model | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.frame | frame (16 bits) | its animation frame | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.clientNum | clientNum (8 bits) | the client it is or belongs to | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.solid | solid (24 bits) | its packed box for prediction | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.event | event (10 bits) | its event | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.eventParm | eventParm (8 bits) | the event's value | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.eventSequence | eventSequence (8 bits) | the count of events had | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.events | events (4 x 8 bits) | the queued events | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.eventParms | eventParms (4 x 8 bits) | the queued events' values | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.powerups | powerups (16 bits) | the powerups it shows | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.weapon | weapon (8 bits) | the weapon it carries | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.legsAnim | legsAnim (10 bits) | the legs' animation | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.torsoAnim | torsoAnim (10 bits) | the torso's animation | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.density | density (10 bits) | a count its kind uses (smoke, sparks) | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.dmgFlags | dmgFlags (32 bits) | how it was damaged or deals damage | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.onFireStart | onFireStart (32 bits) | when it caught fire | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.onFireEnd | onFireEnd (32 bits) | when its fire goes out | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.aiChar | aiChar (8 bits) | the AI character it is | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.teamNum | teamNum (8 bits) | its team | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.effect1Time | effect1Time (32 bits) | the start of an effect | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.effect2Time | effect2Time (32 bits) | the start of a second effect | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.effect3Time | effect3Time (32 bits) | the start of a third effect | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.aiState | aiState (2 bits) | the AI's state (relaxed, alert, combat) | game | missing | rank 1: RTCW field table for the kit codec |
-| ent.animMovetype | animMovetype (SP 6 bits / MP 4 bits) | how the body moves for the animation script | game | missing | rank 1: width differs SP/MP |
+| ent.eType | eType (8 bits) | the entity's kind | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.eFlags | eFlags (SP 32 bits / MP 24 bits) | the entity's effect flags | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.pos.trType | pos.trType (8 bits) | how the position moves (stationary, linear, gravity, spline...) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.pos.trTime | pos.trTime (32 bits) | when the position's move started | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.pos.trDuration | pos.trDuration (32 bits) | how long the position's move lasts | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.pos.trBase | pos.trBase (3 floats) | the position's start | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.pos.trDelta | pos.trDelta (3 floats) | the position's speed or move | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.apos.trType | apos.trType (8 bits) | how the angles move | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.apos.trTime | apos.trTime (32 bits) | when the angles' move started | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.apos.trDuration | apos.trDuration (32 bits) | how long the angles' move lasts | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.apos.trBase | apos.trBase (3 floats) | the angles' start | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.apos.trDelta | apos.trDelta (3 floats) | the angles' speed | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.time | time (32 bits) | a time the entity's kind uses | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.time2 | time2 (32 bits) | a second time | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.origin | origin (3 floats) | the origin | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.origin2 | origin2 (3 floats) | a second point (a portal's far point, a beam's end) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.angles | angles (3 floats) | the angles | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.angles2 | angles2 (3 floats) | second angles | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.otherEntityNum | otherEntityNum (10 bits) | an entity it refers to | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.otherEntityNum2 | otherEntityNum2 (10 bits) | a second entity it refers to | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.groundEntityNum | groundEntityNum (10 bits) | what it stands on | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.loopSound | loopSound (8 bits) | the sound it loops | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.constantLight | constantLight (32 bits) | a light it gives (colour and radius) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.dl_intensity | dl_intensity (32 bits) | a dynamic light's strength | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.modelindex | modelindex (9 bits) | its model | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.modelindex2 | modelindex2 (9 bits) | a second model | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.frame | frame (16 bits) | its animation frame | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.clientNum | clientNum (8 bits) | the client it is or belongs to | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.solid | solid (24 bits) | its packed box for prediction | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.event | event (10 bits) | its event | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.eventParm | eventParm (8 bits) | the event's value | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.eventSequence | eventSequence (8 bits) | the count of events had | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.events | events (4 x 8 bits) | the queued events | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.eventParms | eventParms (4 x 8 bits) | the queued events' values | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.powerups | powerups (16 bits) | the powerups it shows | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.weapon | weapon (8 bits) | the weapon it carries | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.legsAnim | legsAnim (10 bits) | the legs' animation | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.torsoAnim | torsoAnim (10 bits) | the torso's animation | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.density | density (10 bits) | a count its kind uses (smoke, sparks) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.dmgFlags | dmgFlags (32 bits) | how it was damaged or deals damage | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.onFireStart | onFireStart (32 bits) | when it caught fire | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.onFireEnd | onFireEnd (32 bits) | when its fire goes out | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.aiChar | aiChar (8 bits) | the AI character it is | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.teamNum | teamNum (8 bits) | its team | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.effect1Time | effect1Time (32 bits) | the start of an effect | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.effect2Time | effect2Time (32 bits) | the start of a second effect | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.effect3Time | effect3Time (32 bits) | the start of a third effect | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.aiState | aiState (2 bits) | the AI's state (relaxed, alert, combat) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ent.animMovetype | animMovetype (SP 6 bits / MP 4 bits) | how the body moves for the animation script | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
 
 ## Player state fields on the wire
 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| ps.commandTime | commandTime (32 bits) | the time of the last move run | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.pm_type | pm_type (8 bits) | the move type (normal, dead, spectator, frozen...) | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.bobCycle | bobCycle (8 bits) | the view bob's phase | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.pm_flags | pm_flags (16 bits) | the move's flags | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.pm_time | pm_time (signed 16 bits) | a move timer | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.origin | origin (3 floats) | the player's origin | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.velocity | velocity (3 floats) | the player's velocity | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.weaponTime | weaponTime (signed 16 bits) | time until the weapon is ready | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.weaponDelay | weaponDelay (signed 16 bits) | delay before a weapon fires | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.grenadeTimeLeft | grenadeTimeLeft (signed 16 bits) | a cooked grenade's fuse left | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.gravity | gravity (16 bits) | the gravity the move uses | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.leanf | leanf (float) | how far the player leans | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.speed | speed (16 bits) | the run speed | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.delta_angles | delta_angles (3 x 16 bits) | the view's offset from the commands | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.groundEntityNum | groundEntityNum (10 bits) | what the player stands on | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.legsTimer | legsTimer (16 bits) | the legs' animation timer | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.torsoTimer | torsoTimer (16 bits) | the torso's animation timer | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.legsAnim | legsAnim (10 bits) | the legs' animation | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.torsoAnim | torsoAnim (10 bits) | the torso's animation | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.movementDir | movementDir (8 bits) | the direction of the move for the legs | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.eFlags | eFlags (SP 16 bits / MP 24 bits) | the player's effect flags | game | missing | rank 1: width differs SP/MP |
-| ps.eventSequence | eventSequence (8 bits) | the count of events had | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.events | events (4 x 8 bits) | the queued events | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.eventParms | eventParms (4 x 8 bits) | the queued events' values | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.clientNum | clientNum (8 bits) | the player's number | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.weapons | weapons (2 x 32 bits) | the weapons owned, as bits | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.weapon | weapon (7 bits) | the weapon held | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.weaponstate | weaponstate (4 bits) | ready, raising, firing, reloading... | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.weapAnim | weapAnim (MP 10 bits) | MP: the held weapon's animation | game | missing | rank 1: MP only |
-| ps.viewangles | viewangles (3 floats) | the view's angles | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.viewheight | viewheight (signed 8 bits) | the eye's height | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.damageEvent | damageEvent (8 bits) | the count of hits taken | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.damageYaw | damageYaw (8 bits) | where the last hit came from (yaw) | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.damagePitch | damagePitch (8 bits) | where the last hit came from (pitch) | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.damageCount | damageCount (8 bits) | how hard the last hit was | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.mins | mins (3 floats) | the player's box, low corner | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.maxs | maxs (3 floats) | the player's box, high corner | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.crouchMaxZ | crouchMaxZ (float) | the box's top while crouching | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.crouchViewHeight | crouchViewHeight (float) | the eye while crouching | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.standViewHeight | standViewHeight (float) | the eye while standing | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.deadViewHeight | deadViewHeight (float) | the eye while dead | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.runSpeedScale | runSpeedScale (float) | the run speed's scale | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.sprintSpeedScale | sprintSpeedScale (float) | the sprint speed's scale | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.crouchSpeedScale | crouchSpeedScale (float) | the crouch speed's scale | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.friction | friction (float) | the ground friction's scale | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.viewlocked | viewlocked (8 bits) | the view held on something (a mounted gun) | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.viewlocked_entNum | viewlocked_entNum (16 bits) | what the view is held on | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.aiChar | aiChar (8 bits) | the AI character the player is | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.teamNum | teamNum (8 bits) | the player's team | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.gunfx | gunfx (8 bits) | a gun effect shown | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.onFireStart | onFireStart (32 bits) | when the player caught fire | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.curWeapHeat | curWeapHeat (8 bits) | the weapon's heat (venom, mounted gun) | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.sprintTime | sprintTime (16 bits) | the sprint stamina left | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.aimSpreadScale | aimSpreadScale (8 bits) | the aim's spread | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.aiState | aiState (2 bits) | the AI state | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.serverCursorHint | serverCursorHint (8 bits) | the hint icon the server shows at the crosshair | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.serverCursorHintVal | serverCursorHintVal (8 bits) | the hint's value (a bar) | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.classWeaponTime | classWeaponTime (MP 32 bits) | MP: when the class's special weapon is charged | game | missing | rank 1: MP only |
-| ps.footstepCount | footstepCount (SP float) | SP: the footstep counter | game | missing | rank 1: SP only |
-| ps.stats | stats (16 x 16 bits with a mask) | the stat array (health, ...) | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.persistant | persistant (16 x 16 bits with a mask) | values kept across respawns (score...) | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.holdable | holdable (16 x 16 bits with a mask) | the holdable items held | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.powerups | powerups (16 x 32 bits with a mask) | the powerups' end times | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.ammo | ammo (64 shorts in 4 masked groups) | ammo by type | game | missing | rank 1: RTCW field table for the kit codec |
-| ps.ammoclip | ammoclip (64 shorts in 4 masked groups) | ammo in the clip by weapon | game | missing | rank 1: RTCW field table for the kit codec |
+| ps.commandTime | commandTime (32 bits) | the time of the last move run | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.pm_type | pm_type (8 bits) | the move type (normal, dead, spectator, frozen...) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.bobCycle | bobCycle (8 bits) | the view bob's phase | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.pm_flags | pm_flags (16 bits) | the move's flags | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.pm_time | pm_time (signed 16 bits) | a move timer | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.origin | origin (3 floats) | the player's origin | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.velocity | velocity (3 floats) | the player's velocity | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.weaponTime | weaponTime (signed 16 bits) | time until the weapon is ready | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.weaponDelay | weaponDelay (signed 16 bits) | delay before a weapon fires | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.grenadeTimeLeft | grenadeTimeLeft (signed 16 bits) | a cooked grenade's fuse left | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.gravity | gravity (16 bits) | the gravity the move uses | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.leanf | leanf (float) | how far the player leans | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.speed | speed (16 bits) | the run speed | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.delta_angles | delta_angles (3 x 16 bits) | the view's offset from the commands | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.groundEntityNum | groundEntityNum (10 bits) | what the player stands on | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.legsTimer | legsTimer (16 bits) | the legs' animation timer | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.torsoTimer | torsoTimer (16 bits) | the torso's animation timer | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.legsAnim | legsAnim (10 bits) | the legs' animation | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.torsoAnim | torsoAnim (10 bits) | the torso's animation | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.movementDir | movementDir (8 bits) | the direction of the move for the legs | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.eFlags | eFlags (SP 16 bits / MP 24 bits) | the player's effect flags | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.eventSequence | eventSequence (8 bits) | the count of events had | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.events | events (4 x 8 bits) | the queued events | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.eventParms | eventParms (4 x 8 bits) | the queued events' values | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.clientNum | clientNum (8 bits) | the player's number | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.weapons | weapons (2 x 32 bits) | the weapons owned, as bits | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.weapon | weapon (7 bits) | the weapon held | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.weaponstate | weaponstate (4 bits) | ready, raising, firing, reloading... | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.weapAnim | weapAnim (MP 10 bits) | MP: the held weapon's animation | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.viewangles | viewangles (3 floats) | the view's angles | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.viewheight | viewheight (signed 8 bits) | the eye's height | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.damageEvent | damageEvent (8 bits) | the count of hits taken | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.damageYaw | damageYaw (8 bits) | where the last hit came from (yaw) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.damagePitch | damagePitch (8 bits) | where the last hit came from (pitch) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.damageCount | damageCount (8 bits) | how hard the last hit was | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.mins | mins (3 floats) | the player's box, low corner | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.maxs | maxs (3 floats) | the player's box, high corner | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.crouchMaxZ | crouchMaxZ (float) | the box's top while crouching | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.crouchViewHeight | crouchViewHeight (float) | the eye while crouching | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.standViewHeight | standViewHeight (float) | the eye while standing | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.deadViewHeight | deadViewHeight (float) | the eye while dead | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.runSpeedScale | runSpeedScale (float) | the run speed's scale | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.sprintSpeedScale | sprintSpeedScale (float) | the sprint speed's scale | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.crouchSpeedScale | crouchSpeedScale (float) | the crouch speed's scale | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.friction | friction (float) | the ground friction's scale | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.viewlocked | viewlocked (8 bits) | the view held on something (a mounted gun) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.viewlocked_entNum | viewlocked_entNum (16 bits) | what the view is held on | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.aiChar | aiChar (8 bits) | the AI character the player is | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.teamNum | teamNum (8 bits) | the player's team | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.gunfx | gunfx (8 bits) | a gun effect shown | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.onFireStart | onFireStart (32 bits) | when the player caught fire | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.curWeapHeat | curWeapHeat (8 bits) | the weapon's heat (venom, mounted gun) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.sprintTime | sprintTime (16 bits) | the sprint stamina left | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.aimSpreadScale | aimSpreadScale (8 bits) | the aim's spread | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.aiState | aiState (2 bits) | the AI state | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.serverCursorHint | serverCursorHint (8 bits) | the hint icon the server shows at the crosshair | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.serverCursorHintVal | serverCursorHintVal (8 bits) | the hint's value (a bar) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.classWeaponTime | classWeaponTime (MP 32 bits) | MP: when the class's special weapon is charged | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.footstepCount | footstepCount (SP float) | SP: the footstep counter | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.stats | stats (16 x 16 bits with a mask) | the stat array (health, ...) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.persistant | persistant (16 x 16 bits with a mask) | values kept across respawns (score...) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.holdable | holdable (16 x 16 bits with a mask) | the holdable items held | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.powerups | powerups (16 x 32 bits with a mask) | the powerups' end times | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.ammo | ammo (64 shorts in 4 masked groups) | ammo by type | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
+| ps.ammoclip | ammoclip (64 shorts in 4 masked groups) | ammo in the clip by weapon | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (checked on the original's recordings) |
 
 ## Usercmd fields on the wire
 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| uc.serverTime | serverTime (8-bit difference or 32 bits) | the move's time | game | missing | rank 1: RTCW field table for the kit codec |
-| uc.angles | angles (3 x 16 bits) | the view's angles | game | missing | rank 1: RTCW field table for the kit codec |
-| uc.forwardmove | forwardmove (8 bits) | forward or back | game | missing | rank 1: RTCW field table for the kit codec |
-| uc.rightmove | rightmove (8 bits) | strafe | game | missing | rank 1: RTCW field table for the kit codec |
-| uc.upmove | upmove (8 bits) | jump or crouch | game | missing | rank 1: RTCW field table for the kit codec |
-| uc.buttons | buttons (8 bits) | attack, use and other buttons | game | missing | rank 1: RTCW field table for the kit codec |
-| uc.wbuttons | wbuttons (8 bits) | the weapon buttons (alt fire, reload, lean, zoom) | game | missing | rank 1: RTCW field table for the kit codec |
-| uc.weapon | weapon (8 bits) | the weapon wanted | game | missing | rank 1: RTCW field table for the kit codec |
-| uc.holdable | holdable (8 bits) | the holdable item to use | game | missing | rank 1: RTCW field table for the kit codec |
-| uc.wolfkick | wolfkick (8 bits) | the kick | game | missing | rank 1: RTCW field table for the kit codec |
-| uc.cld | cld (SP 16 bits) | SP: the client's own damage-sequence word | game | missing | rank 1: SP only |
-| uc.mpSetup | mpSetup (MP 8 bits) | MP: the class and weapon chosen in limbo | game | missing | rank 1: MP only |
-| uc.identClient | identClient (MP 8 bits) | MP: the player under the crosshair | game | missing | rank 1: MP only |
+| uc.serverTime | serverTime (8-bit difference or 32 bits) | the move's time | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
+| uc.angles | angles (3 x 16 bits) | the view's angles | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
+| uc.forwardmove | forwardmove (8 bits) | forward or back | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
+| uc.rightmove | rightmove (8 bits) | strafe | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
+| uc.upmove | upmove (8 bits) | jump or crouch | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
+| uc.buttons | buttons (8 bits) | attack, use and other buttons | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
+| uc.wbuttons | wbuttons (8 bits) | the weapon buttons (alt fire, reload, lean, zoom) | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
+| uc.weapon | weapon (8 bits) | the weapon wanted | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
+| uc.holdable | holdable (8 bits) | the holdable item to use | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
+| uc.wolfkick | wolfkick (8 bits) | the kick | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
+| uc.cld | cld (SP 16 bits) | SP: the client's own damage-sequence word | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
+| uc.mpSetup | mpSetup (MP 8 bits) | MP: the class and weapon chosen in limbo | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
+| uc.identClient | identClient (MP 8 bits) | MP: the player under the crosshair | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp |
 
 ## Server messages: refusals, drops, downloads, prints
 
@@ -577,7 +577,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| bsp.version | IBSP version 47 | RTCW's map version (same lumps as 46) | engine | missing | rank 1: kits/brush/read.cpp reads only 38 and 46 |
+| bsp.version | IBSP version 47 | RTCW's map version (same lumps as 46) | engine | done | kits/brush/read_v46.cpp (version 47 as the 46 family) |
 | bsp.lumps | 17 lumps | entities, shaders, planes, nodes, leafs, leaf surfaces, leaf brushes, models, brushes, brush sides, draw verts, draw indexes, fogs, surfaces, lightmaps, light grid, visibility | engine | done | kits/brush/read_v46 (same layout) |
 | bsp.surfaces | surface kinds | planar, patch, triangle soup, flare | engine | done | kits/brush |
 | bsp.models | 2048 inline models | the most brush models a map holds | engine | done | kits/brush |
@@ -674,11 +674,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | bl.debug | memorydump / showcacheupdates / showmemoryusage | the library's debug prints | engine | missing | rank 3:  |
 | bl.mapchecksum | sv_mapChecksum | the map checksum the bot map must match | engine | missing | rank 2:  |
 | bl.reloadchars | bot_reloadcharacters | reload bot characters each time | engine | done | kits/gen3/mod_bots_world.cpp |
-| bl.aas.version | bot map EAAS version 8 | RTCW's bot map version | game | missing | rank 1: kits/gen3/aas.cpp reads versions 4 and 5 |
+| bl.aas.version | bot map EAAS version 8 | RTCW's bot map version | game | done | kits/gen3/aas.cpp (version 8) |
 | bl.aas.two | two bot maps a level | maps/<map>_b0.aas and _b1.aas: one for each body size, switched by the game | game | missing | rank 1:  |
 | bl.aas.funcbob | travel type func bob | an AI rides a bobbing platform | game | missing | rank 2:  |
 | bl.aas.presence | presence none / normal / crouch | the two body sizes a bot map is built for | engine | done | kits/gen3/aas.hpp |
-| bl.rcd | route cache file maps/<map>.rcd (MERC, version 15) | routes worked out ahead and kept beside the map | game | missing | rank 2:  |
+| bl.rcd | route cache file maps/<map>.rcd (MERC, version 15) | routes worked out ahead and kept beside the map | game | done | kits/gen3/aas_cache.hpp (read, checked, written, seeds routes) |
 | bl.casts | SP: AI casts are bot clients | the single player enemies join as clients driven by the bot library | game | missing | rank 1:  |
 | bl.prints | "Warning: ", "Error: ", "Fatal: ", "Exit: " | the library's message prefixes on the console | engine | missing | rank 3:  |
 | bl.setup_error | "Error: SV_BotLibSetup without SV_BotInitBotLib" | the library started before it was set up | engine | missing | rank 3:  |
