@@ -1,5 +1,8 @@
 // Reads a figure's animation script and looks its items up (rtcw_anim_script.hpp).
 //
+// voice: agent (a figure file's faults: whoever writes or checks the file reads them in the
+// log and the labs; docs/architecture.md § Player text).
+//
 // ge:summary Reads Return to Castle Wolfenstein's animation script and finds the item that holds
 // ge:keywords rtcw animation-script wolfanim-script read_rtcw_anim_script condition define
 // ge:skill classic morph

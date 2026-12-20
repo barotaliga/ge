@@ -1,5 +1,8 @@
 // Reads a figure's animation table (rtcw_anim_table.hpp).
 //
+// voice: agent (a figure file's faults: whoever writes or checks the file reads them in the
+// log and the labs; docs/architecture.md § Player text).
+//
 // ge:summary Reads Return to Castle Wolfenstein's animation table (wolfanim.cfg) into clips
 // ge:keywords rtcw animation-table wolfanim-cfg read_rtcw_anim_table clip
 // ge:skill classic morph
