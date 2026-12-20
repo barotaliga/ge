@@ -31,6 +31,15 @@ namespace gn = ge::net;
 
 namespace {
 
+// A Quake II client's settings, as its client fills them before it connects.
+WebConfig quake2_config() {
+  WebConfig cfg;
+  cfg.base_folder = "baseq2";
+  cfg.referer_scheme = "quake2";
+  cfg.kinds = quake2_web_kinds();
+  return cfg;
+}
+
 // A web server on loopback answering each path from `files` (404 for the rest).
 struct Web {
   gn::TcpListener listener;
@@ -170,7 +179,7 @@ TEST(web_github_repositories_read_as_raw_files) {
     CHECK_MSG(web_base(other) == other, other);
   {
     // The game folder is added to every path; a folder that names it is read as its parent.
-    WebConfig qw;
+    WebConfig qw = quake2_config();
     qw.gamedir = "qw";
     WebDownloads h;
     web_connect(h, qw, "github:quakers/maps/quakeworld", 1, "s");
@@ -205,10 +214,15 @@ TEST(web_address_at_connect) {
         "http://a/");
   CHECK(web_dlserver({"client_connect", "map=q2dm1"}).empty());
   WebDownloads h;
-  WebConfig cfg;
+  WebConfig cfg = quake2_config();
   web_connect(h, cfg, "http://dl.example/q2/", 1, "10.0.0.1:27910");
   CHECK(h.on && !h.default_repo && h.base == "http://dl.example/q2/");
   CHECK(h.referer == "quake2://10.0.0.1:27910");
+  {
+    WebDownloads none;  // a game naming no scheme sends no Referer
+    web_connect(none, WebConfig{}, "http://dl.example/q2/", 1, "10.0.0.1:27910");
+    CHECK(none.on && none.referer.empty());
+  }
   CHECK(h.said.size() == 1 && h.said[0] == "[HTTP] Download server at http://dl.example/q2/");
   web_connect(h, cfg, "ftp://x/", 1, "s");
   CHECK(!h.on && h.said.size() == 1 &&
@@ -240,7 +254,7 @@ TEST(web_files_and_file_lists) {
   w.files["/q2/baseq2/big.pak"] = "PACK";
   w.files["/q2/baseq2/textures/e1/wall.wal"] = "wal";
   WebDownloads h;
-  WebConfig cfg;
+  WebConfig cfg = quake2_config();
   cfg.user_agent = "test-agent";
   web_connect(h, cfg, base_of(w), 1, "127.0.0.1:27910");
   CHECK(web_queue(h, cfg, "maps/q2dm1.bsp"));  // the first file tells the server
@@ -290,7 +304,7 @@ TEST(web_falls_back_to_the_channel) {
   if (!open(w)) return;
   // The player's own repository lacks the map: a 404 there turns HTTP off, every file handed back.
   WebDownloads h;
-  WebConfig cfg;
+  WebConfig cfg = quake2_config();
   cfg.filelists = false;
   cfg.max_connections = 1;
   cfg.default_url = base_of(w);
@@ -329,7 +343,7 @@ TEST(web_packed_files) {
   const auto gz = ge::vfs::write_gzip({reinterpret_cast<const uint8_t*>(pcx.data()), pcx.size()});
   w.gzipped["/q2/baseq2/pics/c.pcx"] = std::string(gz.begin(), gz.end());
   WebDownloads h;
-  WebConfig cfg;
+  WebConfig cfg = quake2_config();
   cfg.filelists = false;
   web_connect(h, cfg, base_of(w), 1, "s");
   web_queue(h, cfg, "maps/a.bsp");
@@ -371,7 +385,7 @@ TEST(web_checked_resumed_and_capped) {
   w.extra["/q2/baseq2/maps/bad.bsp"] = "Repr-Digest: sha-256=:" + gn::base64_encode(sum, 32) + ":";
   w.cut["/q2/baseq2/maps/cut.bsp"] = std::string(30001, 'c');
   WebDownloads h;
-  WebConfig cfg;
+  WebConfig cfg = quake2_config();
   cfg.filelists = false;
   web_connect(h, cfg, base_of(w), 1, "127.0.0.1:27910");
   web_queue(h, cfg, "maps/good.bsp");
@@ -397,7 +411,7 @@ TEST(web_the_servers_own_files_by_their_pin) {
   // The address told with `{server}` and the certificate's digest: the host joined put in, the
   // connection trusting that certificate alone.
   WebDownloads h;
-  WebConfig cfg;
+  WebConfig cfg = quake2_config();
   web_connect(h, cfg, "https://{server}:27600/", 1, "10.1.2.3:27500", std::string(64, 'a'));
   CHECK(h.on && h.base == "https://10.1.2.3:27600/" && h.pin.size() == 32 && h.pin[0] == 0xaa);
   web_connect(h, cfg, "https://{server}:27600/", 1, "10.1.2.3:27500", "not hex");

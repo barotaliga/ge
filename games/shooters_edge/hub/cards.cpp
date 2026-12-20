@@ -25,7 +25,7 @@ namespace cl = shooters_edge::client;
 std::string hub_game_of(const ge::net::Status& s) {
   for (const auto& [k, v] : s.keys)
     if (k == "*game" && pf::find_game(v) != nullptr) return v;
-  return "q1";
+  return "";
 }
 
 bool open_hub_content(std::string_view content, std::string_view game, SearchPath& out,

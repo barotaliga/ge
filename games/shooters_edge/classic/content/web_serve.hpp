@@ -6,7 +6,7 @@
 //
 // - the game folder the server plays (`WebServe::game_folder`) or its base folder,
 // - a kind of file the game's servers send (`WebServe::kinds`: Quake's `quake_web_kinds`, Quake
-//   II's `WebConfig::kinds`), a pack never,
+//   II's `quake2_web_kinds`), a pack never,
 // - a path the server's own download switches let through (`WebServe::allowed`: the same
 //   `sv_download_*` a client asking over the channel is held to),
 //

@@ -32,9 +32,6 @@
 
 namespace shooters_edge::net {
 namespace detail::remote {
-// The folder the ranked games' ladders are kept under, whichever game is played.
-constexpr const char* kLadderFolder = "id1";
-
 double steady_s();
 
 }  // namespace detail::remote

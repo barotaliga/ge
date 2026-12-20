@@ -34,7 +34,8 @@ namespace shooters_edge::hub {
 
 using client::SearchPath;
 
-// The classic game a record's match is of ("q1", "q2").
+// The classic game a record's match is of (its `*game`: "q1", "q2"); "" when it names none
+// this program plays.
 std::string hub_game_of(const ge::net::Status& s);
 
 // `game`'s install under `content` opened into `out`. False with the reason.

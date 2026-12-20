@@ -186,7 +186,7 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
     ge::classic::content::WebServe ws;
     ws.game_folder = game.folder;
     ws.base_folder = "baseq2";
-    ws.kinds = ge::classic::content::WebConfig{}.kinds;
+    ws.kinds = ge::classic::content::quake2_web_kinds();
     ws.allowed = [cfg](const std::string& path) {
       ge::vfs::ArchiveOrigin origin;
       return q2_download_allowed_path(*cfg, path) &&

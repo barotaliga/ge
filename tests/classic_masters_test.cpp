@@ -37,6 +37,19 @@ TEST(qw_heartbeat_bytes_and_the_shutdown) {
   CHECK(text(cp::q2_master_shutdown()) == "\xff\xff\xff\xffshutdown");
 }
 
+TEST(a_list_no_game_named_keeps_nothing_and_sends_nothing) {
+  cp::Masters m;  // no family: the shell's own, never a game's
+  CHECK(m.family == cp::MasterFamily::none);
+  std::vector<cp::MasterSend> out;
+  std::vector<std::string> said;
+  cp::set_masters(m, {"sim:5"}, resolve, said, out);
+  CHECK(m.list.empty() && out.empty() && said.size() == 1 &&
+        said[0] == "This server reports to no masters.");
+  cp::masters_frame(m, 0, 2, "status", true, out, said);
+  cp::masters_shutdown(m, out, said);
+  CHECK(out.empty() && said.size() == 1);
+}
+
 TEST(qw_setmaster_pings_each_and_beats_at_once_then_every_300_s) {
   cp::Masters m;
   cp::masters_start(m, cp::MasterFamily::qw, 0);
