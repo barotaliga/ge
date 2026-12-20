@@ -1,8 +1,20 @@
-// THE PLAYER'S OWN SHOTS LEAVE THE GUN HE MOVED: with the held weapon moved (`r_viewmodel_x/y/z`,
-// view/hand.hpp's `gun_shift_units`), what he sees of his own missiles (the model and its trail,
-// a rocket's, a grenade's, a nail's, a bolt's) starts at the moved muzzle and joins the shot's true
-// path a little way out. Presentation only: the server's shot, its path, its hits and what every
-// other player and a recording see are untouched; at the default place (0 0 0) nothing moves.
+// THE PLAYER'S OWN SHOTS LEAVE THE GUN HE HOLDS: what he sees of his own missiles (the model and
+// its trail, a rocket's, a grenade's, a nail's, a bolt's) starts at the held weapon's muzzle and
+// joins the shot's true path a little way out. Every game starts its shots from a point near the
+// eye (a little ahead, a little below), so drawn where they are they would come out of the middle
+// of the picture, out of thin air under the crosshair, while the weapon is drawn lower or to the
+// side. Presentation only: the server's shot, its path, its hits and what every other player and a
+// recording see are untouched.
+//
+// - THE MODERN LOOK (`own_shots_toward`, vid_classic 0): each of his shots starts at the muzzle the
+//   hand drew the frame before (`own_shots_muzzle`: the barrel's tip in the world, through the
+//   gun's own lens, the player's r_viewmodel_x/y/z and the kick and sway included). Its shift is
+//   the way from where it was first seen to that muzzle, square to the view (its place along the
+//   way is the game's), and no more than `kOwnShotMuzzleU`.
+// - THE CLASSIC LOOK (`own_shots_begin`, vid_classic 1, r_quality 0): drawn where the game has
+//   them, as the games first drew them, unless the player moved the gun (`r_viewmodel_x/y/z`,
+//   view/hand.hpp's `gun_shift_units`): then by the gun's shift; at the default place (0 0 0)
+//   nothing moves.
 //
 // - WHOSE: a missile is the player's own when it is first seen within `kOwnShotNearU` of his eye
 //   and not behind it (a rocket leaves 8 to 24 units ahead, a grenade from his origin): the
@@ -13,7 +25,8 @@
 //   flew), so the trail comes out of the drawn barrel and curves onto the true line within a
 //   quarter of a second of a rocket's flight.
 // - A LINE (a rail, a bolt held from the gun): its start moves by the shift whole
-//   (`own_line_shift`, kept from the frame the line first showed).
+//   (`own_line_shift`, kept from the frame the line first showed: to the muzzle in the modern
+//   look).
 // - Forgotten when not seen for a frame (`own_shots_end`); a missile's number reused far from where
 //   it was is a new missile.
 //
@@ -22,7 +35,8 @@
 // ge:summary The player's own shots drawn from the moved held weapon's muzzle,
 // ge:summary fading to the true path
 // ge:keywords own-shots own-missiles r_viewmodel_x r_viewmodel_y r_viewmodel_z gun-offset
-// ge:keywords muzzle-follow trail-start shots-follow-gun viewmodel-offset nudge
+// ge:keywords muzzle-follow trail-start shots-follow-gun viewmodel-offset nudge shots-from-weapon
+// ge:keywords projectile-origin missiles-from-muzzle out-of-thin-air view-height
 // ge:skill render shooter
 // ge:test tests/shooters_edge_own_shots_test.cpp
 #pragma once
@@ -39,6 +53,7 @@ inline constexpr float kOwnShotBehindU = 8;  // ... and no farther behind his ey
 inline constexpr float kOwnShotFadeU = 256;  // the shift gone this far out along its way
 inline constexpr float kOwnShotJumpU =
     300;  // a number seen this far from its last place: a new one
+inline constexpr float kOwnShotMuzzleU = 48;  // a shot farther than this off the muzzle: not his
 
 struct OwnShots {
   struct Shot {
@@ -49,13 +64,27 @@ struct OwnShots {
   };
   std::vector<Shot> shots, lines;
   ge::shooter::Vec3f shift{}, eye{}, forward{};  // this frame's
-  bool on = false;                               // the gun is moved this frame
+  bool on = false;                               // his shots are moved this frame
+  // The modern look's: this frame's shots start at `muzzle` (map units), the muzzle the hand drew
+  // the frame before (`has_muzzle`: a weapon was drawn).
+  bool to_muzzle = false, has_muzzle = false;
+  ge::shooter::Vec3f muzzle{};
 };
 
 // A frame begins: the gun's shift (map units along the world; zero: none), the eye and the way it
 // looks (unit). With no shift every shot is forgotten and none is moved.
 void own_shots_begin(OwnShots& o, const ge::shooter::Vec3f& shift, const ge::shooter::Vec3f& eye,
                      const ge::shooter::Vec3f& forward);
+// A frame of the modern look begins: his shots start at the muzzle the hand last drew
+// (`own_shots_muzzle`); none drawn, none is moved.
+void own_shots_toward(OwnShots& o, const ge::shooter::Vec3f& eye,
+                      const ge::shooter::Vec3f& forward);
+// The held weapon's muzzle as the hand drew it this display frame (`at_m`: the world's metres, y
+// up, as view/hand.hpp's HandFrame::muzzle_at), or none (`drawn` false: no weapon in the picture),
+// for the next frame's shots.
+void own_shots_muzzle(OwnShots& o, bool drawn, const double at_m[3]);
+// The same in map units (z up).
+void own_shots_muzzle(OwnShots& o, bool drawn, const ge::shooter::Vec3f& muzzle);
 // Where to draw the missile `key` (its entity number) seen at `at` this frame: `at` moved by its
 // share of the shift if it is the player's own. Its first sight this frame decides whose it is;
 // asked again in the same frame it answers the same.
@@ -63,9 +92,9 @@ ge::shooter::Vec3f own_shot_at(OwnShots& o, int32_t key, const ge::shooter::Vec3
 // The share of a shift drawn `d` units out along a shot's way: 1 at 0, smoothly to 0 at
 // kOwnShotFadeU.
 float own_shot_share(float d);
-// The shift of the start of the player's own line `key` (a rail's, a bolt's): the gun's shift as
-// it was the frame the line first showed.
-ge::shooter::Vec3f own_line_shift(OwnShots& o, int32_t key);
+// The shift of the start of the player's own line `key` (a rail's, a bolt's) starting at `from`:
+// as it was the frame the line first showed (the gun's shift, or to the muzzle).
+ge::shooter::Vec3f own_line_shift(OwnShots& o, int32_t key, const ge::shooter::Vec3f& from);
 // The frame ends: what was not seen this frame is forgotten.
 void own_shots_end(OwnShots& o);
 
