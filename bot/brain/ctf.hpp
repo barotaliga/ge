@@ -72,6 +72,11 @@ bool ctf_target(const CtfView& v, const std::vector<CtfMember>& team, size_t me,
 
 // The fighter's capture-the-flag goal, ahead of the team's usual ones: false when no capture
 // the flag is played (`Fighter::ctf` unset or off) or its part has no goal now.
+// Member `f`'s flag calls since it last looked (its own taking and capture, its flag taken by a
+// seen enemy, a dropped flag touched home), said on teamsays and the voice as the team's pace
+// allows (team.hpp's team_say).
+void ctf_calls(Fighter& f, ge::shooter::Vec3f me, double t);
+
 bool ctf_goal(Fighter& f, const BotView& s, const Stats& st, ge::shooter::Vec3f me, double t,
               ge::ai::Why* why);
 
