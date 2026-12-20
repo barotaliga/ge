@@ -93,18 +93,6 @@
     },
     {
       "file": "games/shooters_edge/q3/server/q3_delta.cpp",
-      "name": "q3_read_entity",
-      "level": "fail",
-      "why": "struct, the entity delta frame: ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1); the frame moves into kits/gen3/delta (M77b)"
-    },
-    {
-      "file": "games/shooters_edge/q3/server/q3_delta.cpp",
-      "name": "q3_write_entity",
-      "level": "fail",
-      "why": "struct, the entity delta frame: ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1); the frame moves into kits/gen3/delta (M77b)"
-    },
-    {
-      "file": "games/shooters_edge/q3/server/q3_delta.cpp",
       "name": "(file scope)",
       "level": "fail",
       "why": "struct, translation: the field tables in wire order: ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
