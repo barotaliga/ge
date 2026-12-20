@@ -39,7 +39,7 @@ Q3ServerStream stream(int gametype, int team, const char* status) {
   st.has_game = true;
   st.game.client = 2;
   st.game.strings[sv::kQ3CsServerInfo] = "\\g_gametype\\" + std::to_string(gametype);
-  st.game.strings[static_cast<size_t>(sv::kQ3CsPlayers + 2)] = "n\\bot\\t\\" + std::to_string(team);
+  st.game.strings[static_cast<size_t>(sv::kQ3CsPlayers) + 2] = "n\\bot\\t\\" + std::to_string(team);
   st.game.strings[sv::kQ3CsFlagStatus] = status;
   st.newest.valid = true;
   return st;

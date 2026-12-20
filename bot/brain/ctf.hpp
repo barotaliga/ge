@@ -27,7 +27,7 @@
 #include "shooter/vec.hpp"
 
 namespace ge::ai {
-struct Why;
+class Why;
 }
 namespace ge::shooterbots {
 

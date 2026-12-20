@@ -81,8 +81,9 @@ void q3_read_ctf(const Q3ServerStream& st, int32_t now_ms, const std::array<sh::
     return;
   const int32_t me = st.game.client;
   if (me < 0 || me >= gc::kQ3MaxClients) return;
-  const int team =
-      std::atoi(info_value(cs[static_cast<size_t>(server::kQ3CsPlayers + me)], "t").c_str());
+  const int team = std::atoi(
+      info_value(cs[static_cast<size_t>(server::kQ3CsPlayers) + static_cast<size_t>(me)], "t")
+          .c_str());
   if (team != gc::kQ3TeamRed && team != gc::kQ3TeamBlue) return;
   const int own = team == gc::kQ3TeamRed ? 0 : 1;
   const std::string& status = cs[server::kQ3CsFlagStatus];
