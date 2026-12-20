@@ -195,51 +195,65 @@ bool rtcw_script_own(RtcwScript& s, const RtcwScriptAction& a, int32_t time, Hos
   return false;
 }
 
+// What a run may do this frame, decided before its first action: go on, report the event over
+// (nothing left to run), or hold for a later frame.
+enum class RtcwScriptGate : uint8_t { kGo, kOver, kHold };
+
+template <class Host>
+RtcwScriptGate rtcw_script_gate(RtcwScript& s, int32_t time, Host& host, bool force) {
+  const auto over = [&s] {
+    s.status.event = -1;
+    return RtcwScriptGate::kOver;
+  };
+  if (s.kind == RtcwScriptKind::kCast) {
+    // a cast: idle, empty, waiting on the save to load, or paused
+    if (s.status.event < 0) return RtcwScriptGate::kOver;
+    if (s.events.empty()) return over();
+    const bool spawning = s.events[static_cast<size_t>(s.status.event)].kind ==
+                          static_cast<uint8_t>(RtcwCastEvent::kSpawn);
+    if (s.player && !spawning && host.loading()) return RtcwScriptGate::kHold;
+    return force || time > s.pause_until ? RtcwScriptGate::kGo : RtcwScriptGate::kOver;
+  }
+  // an entity: the whole world held, nothing scripted, or a move it carries on with first
+  if (host.held()) return RtcwScriptGate::kHold;
+  if (s.events.empty()) return over();
+  if (s.status.flags & (kRtcwScriptMoving | kRtcwScriptAnimating)) host.carry_on(s);
+  return s.status.event < 0 ? RtcwScriptGate::kOver : RtcwScriptGate::kGo;
+}
+
+namespace rtcw_script_detail {
+
+// The bookkeeping after an action finishes: the next action starts its clock now, and a cast's
+// next action is a first call with no goal.
+inline void next_action(RtcwScript& s, int32_t time) {
+  s.status.head += 1;
+  s.status.change_time = time;
+  if (s.kind != RtcwScriptKind::kCast) return;
+  s.status.flags |= kRtcwScriptFirstCall;
+  s.status.goto_id = -1;
+  s.status.goto_entity = -1;
+}
+
+}  // namespace rtcw_script_detail
+
 template <class Host>
 bool rtcw_script_run(RtcwScript& s, int32_t time, Host& host, bool force) {
-  const bool entity = s.kind == RtcwScriptKind::kEntity;
-  if (entity) {
-    if (host.held()) return false;
-    if (s.events.empty()) {
-      s.status.event = -1;
-      return true;
-    }
-    if (s.status.flags & (kRtcwScriptMoving | kRtcwScriptAnimating)) host.carry_on(s);
-    if (s.status.event < 0) return true;
-  } else {
-    if (s.status.event < 0) return true;
-    if (s.events.empty()) {
-      s.status.event = -1;
-      return true;
-    }
-    const auto& ev = s.events[static_cast<size_t>(s.status.event)];
-    if (s.player && host.loading() && ev.kind != static_cast<uint8_t>(RtcwCastEvent::kSpawn))
-      return false;
-    if (!force && s.pause_until >= time) return true;
-  }
-  const int32_t event = s.status.event;
-  const auto& actions = s.events[static_cast<size_t>(event)].actions;
-  if (actions.empty()) {
-    s.status.event = -1;
-    return true;
-  }
-  while (s.status.head < static_cast<int32_t>(actions.size())) {
-    const RtcwScriptAction& a = actions[static_cast<size_t>(s.status.head)];
-    bool handled = false;
-    bool done = rtcw_script_own(s, a, time, host, handled);
-    if (!handled) done = host.act(s, a);
-    if (!done) {
-      if (!entity && s.status.event >= 0 && s.status.event == event)
-        s.status.flags &= ~kRtcwScriptFirstCall;
-      return false;
-    }
-    ++s.status.head;
-    s.status.change_time = time;
-    if (!entity) {
-      s.status.goto_id = -1;
-      s.status.goto_entity = -1;
-      s.status.flags |= kRtcwScriptFirstCall;
-    }
+  const RtcwScriptGate gate = rtcw_script_gate(s, time, host, force);
+  if (gate != RtcwScriptGate::kGo) return gate == RtcwScriptGate::kOver;
+  const int32_t running = s.status.event;
+  const auto& list = s.events[static_cast<size_t>(running)].actions;
+  for (; static_cast<size_t>(s.status.head) < list.size();
+       rtcw_script_detail::next_action(s, time)) {
+    const RtcwScriptAction& step = list[static_cast<size_t>(s.status.head)];
+    bool shared = false;
+    const bool finished =
+        rtcw_script_own(s, step, time, host, shared) || (!shared && host.act(s, step));
+    if (finished) continue;
+    // a cast whose action carries on next frame is no longer on its first call, unless the
+    // action moved it to another event
+    if (s.kind == RtcwScriptKind::kCast && s.status.event == running)
+      s.status.flags &= ~kRtcwScriptFirstCall;
+    return false;
   }
   s.status.event = -1;
   return true;

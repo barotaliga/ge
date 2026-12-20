@@ -6,7 +6,11 @@
 // the block it names, so the chains the level starts with are walked. The table says, a map,
 // how many blocks, events and actions its files hold, the faults found and the actions the spawn
 // events reached; a second table counts each action across the campaign (what the rules must do,
-// most used first).
+// most used first). Then every map's entity lump (`maps/<map>.bsp`) is spawned by the module's
+// spawn table for the campaign: a third table says, a map, how many blocks it has, how many spawn,
+// how many are items, how many carry a level script and how many of those find their block in the
+// map's script, how many the campaign leaves out, how many free themselves as they spawn (editor
+// marks, lights, unused path corners) and how many have no class (named in the notes).
 //
 // The team game's maps (`maps/mp_*`) are left out: their scripts use the multiplayer release's
 // own actions, which come with its rules.
@@ -28,9 +32,11 @@
 #include <string>
 #include <vector>
 
+#include "brush/read.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_run.hpp"
+#include "shooters_edge/rtcw/server/rtcw_spawn.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
@@ -48,8 +54,23 @@ bool ends_with(const std::string& s, const std::string& end) {
   return s.size() >= end.size() && s.compare(s.size() - end.size(), end.size(), end) == 0;
 }
 
-// The script files by lower-case path.
+// The script files by lower-case path, and each map's entity lump by `maps/<map>.ents`.
 using Files = std::map<std::string, std::string>;
+
+// A map file's entity lump (the first lump of the third generation's header), or "".
+std::string entity_lump(const std::vector<uint8_t>& bsp) {
+  auto word = [&](size_t at) {
+    return at + 4 <= bsp.size() ? uint32_t(bsp[at]) | uint32_t(bsp[at + 1]) << 8 |
+                                      uint32_t(bsp[at + 2]) << 16 | uint32_t(bsp[at + 3]) << 24
+                                : 0u;
+  };
+  const uint32_t offset = word(8), length = word(12);
+  if (bsp.size() < 16 || offset > bsp.size() || length > bsp.size() - offset) return {};
+  std::string text(bsp.begin() + offset, bsp.begin() + offset + length);
+  const size_t nul = text.find('\0');
+  if (nul != std::string::npos) text.resize(nul);
+  return text;
+}
 
 bool load(lab::Lab& l, const std::string& content, Files& files) {
   std::vector<fs::path> packs;
@@ -80,7 +101,9 @@ bool load(lab::Lab& l, const std::string& content, Files& files) {
     }
     for (const ge::vfs::ZipEntry& e : zip.entries) {
       const std::string path = lower(e.name);
-      if (path.rfind("maps/", 0) != 0 || (!ends_with(path, ".script") && !ends_with(path, ".ai")))
+      const bool bsp = ends_with(path, ".bsp");
+      if (path.rfind("maps/", 0) != 0 ||
+          (!ends_with(path, ".script") && !ends_with(path, ".ai") && !bsp))
         continue;
       if (path.rfind("maps/mp_", 0) == 0)
         continue;  // the team game's maps: their own actions (M77i)
@@ -89,7 +112,11 @@ bool load(lab::Lab& l, const std::string& content, Files& files) {
         l.note("not unpacked: " + e.name + ": " + error);
         continue;
       }
-      files[path] = std::string(file.begin(), file.end());
+      if (bsp) {
+        files[path.substr(0, path.size() - 4) + ".ents"] = entity_lump(file);
+      } else {
+        files[path] = std::string(file.begin(), file.end());
+      }
     }
   }
   return true;
@@ -198,6 +225,63 @@ struct WalkHost {
   void fault(std::string f) { faults.push_back(std::move(f)); }
 };
 
+// Every map's entity lump spawned for the campaign, checked against its script's blocks.
+void spawn_maps(lab::Lab& l, const Files& files) {
+  lab::LabTable table{"Each map's entities spawned for the campaign",
+                      {"map", "blocks", "spawned", "items", "scripted", "with a block", "left out",
+                       "gone", "no class"},
+                      {}};
+  std::map<std::string, int> missing;  // class without a spawn -> blocks
+  int64_t spawned = 0, no_class = 0, maps = 0;
+  for (const auto& [path, text] : files) {
+    if (!ends_with(path, ".ents")) continue;
+    const std::string stem = path.substr(5, path.size() - 5 - 5);
+    std::vector<ge::brush::Entity> ents;
+    std::string error;
+    if (!ge::brush::parse_entities(text, &ents, &error)) {
+      std::string note = stem;
+      note += ": the entity lump does not parse: ";
+      note += error;
+      l.note(note);
+      continue;
+    }
+    std::vector<sv::RtcwSpawnPairs> blocks;
+    blocks.reserve(ents.size());
+    for (const auto& e : ents) blocks.push_back(e.pairs);
+    const sv::RtcwSpLevel level = sv::rtcw_sp_spawn_level(blocks, 2);
+    if (!level.fault.empty()) l.note(stem + ": " + level.fault);
+    // the script's blocks, to see which scripted entities find theirs
+    std::vector<std::string> names;
+    const auto script = files.find("maps/" + stem + ".script");
+    if (script != files.end()) {
+      for (const std::string& n :
+           sv::RtcwScriptFile(sv::RtcwScriptKind::kEntity, script->first, script->second).names())
+        names.push_back(lower(n));
+    }
+    int items = 0, scripted = 0, found = 0;
+    for (const sv::RtcwSpEntity& e : level.entities) {
+      items += e.item != 0;
+      if (!e.scripted) continue;
+      ++scripted;
+      found += std::find(names.begin(), names.end(), lower(e.script_name)) != names.end();
+    }
+    for (const std::string& n : level.notes) ++missing[n];
+    ++maps;
+    spawned += static_cast<int64_t>(level.entities.size());
+    no_class += static_cast<int64_t>(level.notes.size());
+    table.rows.push_back({stem, std::to_string(blocks.size()),
+                          std::to_string(level.entities.size()), std::to_string(items),
+                          std::to_string(scripted), std::to_string(found),
+                          std::to_string(level.dropped), std::to_string(level.gone),
+                          std::to_string(level.notes.size())});
+  }
+  if (maps == 0) return;
+  l.table(table);
+  for (const auto& [n, count] : missing) l.note(n + " (" + std::to_string(count) + " blocks)");
+  l.metric("entities-spawned", static_cast<double>(spawned), "count");
+  l.metric("entities-without-class", static_cast<double>(no_class), "count");
+}
+
 void run(lab::Lab& l) {
   Files files;
   const std::string content = l.arg("content");
@@ -209,6 +293,7 @@ void run(lab::Lab& l) {
   // The maps: every stem with a script file of either kind.
   std::map<std::string, std::pair<const std::string*, const std::string*>> maps;
   for (const auto& [path, text] : files) {
+    if (ends_with(path, ".ents")) continue;
     const bool ai = ends_with(path, ".ai");
     const std::string stem = path.substr(5, path.size() - 5 - (ai ? 3 : 7));
     (ai ? maps[stem].second : maps[stem].first) = &text;
@@ -277,6 +362,7 @@ void run(lab::Lab& l) {
   lab::LabTable most{"Actions across the campaign, most used first", {"action", "uses"}, {}};
   for (const auto& [name, n] : ranked) most.rows.push_back({name, std::to_string(n)});
   l.table(most);
+  spawn_maps(l, files);
   l.metric("maps", static_cast<double>(maps.size()), "count");
   l.metric("blocks", static_cast<double>(blocks), "count");
   l.metric("events", static_cast<double>(events), "count");

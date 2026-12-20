@@ -258,6 +258,18 @@
       "name": "(file scope)",
       "level": "fail",
       "why": "struct, numbers: data the game's wire fixes and our reader must match bit for bit: the entity and player field tables (each field's word and width, in the order the protocol sends them) and the 32 common change vectors of 10 bytes each that a recording's entity deltas index by number; proved by reading and rewriting the game's own recordings byte for byte. The copyright line the data carries is in the file's header"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_sp_items.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "numbers: data the game fixes and our module must match: the single player item rows in the order their numbers go on the wire (an entity's item and the pickup event carry the row), with each row's quantities, skill amounts, sounds and model paths that the packs and recordings name; held row by row by tests/rtcw_sp_items_test.cpp. The copyright line the data carries is in the file's header"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_sp_weapons.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct, numbers: data the game fixes and our module must match: each weapon's ammunition row (most carried, clip, reload, ready and next-shot times, heat and cooling) indexed by the weapon numbers the wire carries, the numbers the campaign is played and recorded by; held by tests/rtcw_sp_items_test.cpp. The copyright line the data carries is in the file's header"
     }
   ]
 }

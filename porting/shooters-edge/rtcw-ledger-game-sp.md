@@ -22,14 +22,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
 | ent.spawnvars | entity text to key/value pairs | the map's entity lump read as key/value blocks, each block one entity, worldspawn first and required | engine | done | kits/brush/map.hpp (entities) |
-| ent.keys | spawn keys | the keys a mapper may set on any entity: classname origin model model2 spawnflags speed closespeed target targetname targetdeath message popup book team wait random count health dmg angles angle duration rotate degrees time aiattributes ainame aiteam skin head _color color stylestring shader key stand harc varc delay radius missionlevel start_size end_size shard spawnitem track scriptName | game | missing | rank 1: no entity field table for this game |
-| ent.filter | notsingle / notteam / notfree | an entity with notsingle is dropped in the single player game type, notteam in team types, notfree in free-for-all types | game | missing | rank 2: per-game-type entity filter |
-| ent.items | item classnames | any classname matching the item list spawns that item (see Items) | game | missing | rank 1: no item list |
-| ent.worldspawn | worldspawn | the world; keys music (config string), message (connect text), gravity (default 800, sets g_gravity), ambient, _color, sun; flag sun_cameraflare | game | missing | rank 1:  |
+| ent.keys | spawn keys | the keys a mapper may set on any entity: classname origin model model2 spawnflags speed closespeed target targetname targetdeath message popup book team wait random count health dmg angles angle duration rotate degrees time aiattributes ainame aiteam skin head _color color stylestring shader key stand harc varc delay radius missionlevel start_size end_size shard spawnitem track scriptName | game | done | rtcw/server/rtcw_spawn.cpp (the field table; missionlevel is not read) |
+| ent.filter | notsingle / notteam / notfree | an entity with notsingle is dropped in the single player game type, notteam in team types, notfree in free-for-all types | game | done | rtcw/server/rtcw_spawn.cpp (rtcw_sp_spawn_left_out) |
+| ent.items | item classnames | any classname matching the item list spawns that item (see Items) | game | done | rtcw/server/rtcw_spawn.cpp (items matched before classes) |
+| ent.worldspawn | worldspawn | the world; keys music (config string), message (connect text), gravity (default 800, sets g_gravity), ambient, _color, sun; flag sun_cameraflare | game | partial | rtcw/server/rtcw_spawn.cpp: music, message, gravity read; ambient, _color, sun not yet |
 | ent.info_player_start | info_player_start | the player's spawn point, same as info_player_deathmatch | game | missing | rank 1:  |
 | ent.info_player_deathmatch | info_player_deathmatch | a spawn point; flag initial marks first-entry spots; fires its targets when someone spawns on it | game | missing | rank 2:  |
 | ent.info_player_intermission | info_player_intermission | the intermission camera; targets an info_notnull for direction | game | missing | rank 3:  |
-| ent.info_null | info_null | positional target for map tools, removed in game | game | missing | rank 3:  |
+| ent.info_null | info_null | positional target for map tools, removed in game | game | done | rtcw/server/rtcw_spawn.cpp (frees itself at spawn) |
 | ent.info_notnull | info_notnull | positional target kept in game (aim points, jump apexes) | game | missing | rank 1: targets for many entities |
 | ent.info_notnull_big | info_notnull_big | an info_notnull with a larger box for editing | game | missing | rank 3:  |
 | ent.info_camp | info_camp | positional target for tools, removed in game | game | missing | rank 3:  |
@@ -51,7 +51,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.func_timer | func_timer | fires its targets every wait seconds plus random; used to toggle; flag START_ON | game | missing | rank 2:  |
 | ent.func_tramcar | func_tramcar | a chained train car group with a leader, damageable unless health 999; flags START_ON TOGGLE LEADER | game | missing | rank 2: tram level |
 | ent.func_invisible_user | func_invisible_user | an unseen brush the player activates (use key) to fire its target; delay, offnoise, cursorhint override; flags STARTOFF HAS_USER NO_OFF_NOISE NOT_KICKABLE | game | missing | rank 1: scripted switches |
-| ent.func_group | func_group | editor grouping; becomes world brushes, nothing spawns | game | missing | rank 3:  |
+| ent.func_group | func_group | editor grouping; becomes world brushes, nothing spawns | game | done | rtcw/server/rtcw_spawn.cpp (frees itself at spawn) |
 | ent.trigger_always | trigger_always | fires its targets once at level start | game | missing | rank 2:  |
 | ent.trigger_multiple | trigger_multiple | a repeatable touch volume firing targets, wait 0.5 (-1 once), random; flag AI_Touch lets AI fire it | game | missing | rank 1:  |
 | ent.trigger_once | trigger_once | a touch volume that fires once then goes; flag AI_Touch | game | missing | rank 1:  |
