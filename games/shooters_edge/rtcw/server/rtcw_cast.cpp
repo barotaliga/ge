@@ -1,6 +1,7 @@
 // A character set up from its entity, its row and its level script (rtcw_cast.hpp).
 //
-// ge:summary Return to Castle Wolfenstein's character setup: attributes, health, side, weapons, marks
+// ge:summary Return to Castle Wolfenstein's character setup:
+// ge:summary attributes, health, side, weapons, marks
 // ge:keywords rtcw cast-setup aiattributes
 // ge:skill shooter
 // ge:test tests/rtcw_cast_test.cpp

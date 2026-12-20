@@ -20,7 +20,8 @@
 // - **Move**: crouching moves at crouch speed over run speed, the ground's friction is run speed
 //   over 300, and its box is its row's (`rtcw_cast_box`), its crouching top the row's.
 //
-// ge:summary Return to Castle Wolfenstein's character set up from its entity, its row and its level script
+// ge:summary Return to Castle Wolfenstein's character set up from its entity,
+// ge:summary its row and its level script
 // ge:keywords rtcw cast-setup ai-character aiattributes attributes-block aiteam starting-health
 // ge:keywords trigger-spawn no-revive corpse-sharing crouch-speed-scale friction rtcw_cast_setup
 // ge:skill shooter

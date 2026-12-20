@@ -17,10 +17,12 @@
 //   runs for the three monster attack weapons, a sound it loops while alive, and the state it
 //   starts in (relaxed, or alert for the monsters).
 //
-// ge:summary Return to Castle Wolfenstein's single player characters: attributes, sounds, side, skin, weapons, box
-// ge:keywords rtcw cast-table ai-character character-defaults attributes running-speed fov aim-skill
-// ge:keywords starting-health hearing-scale inner-detection-radius pain-threshold ai-team bbox-large
-// ge:keywords sound-script special-attack ai_soldier ai_zombie ai_loper rtcw_cast_row rtcw_cast_for_class
+// ge:summary Return to Castle Wolfenstein's single player characters:
+// ge:summary attributes, sounds, side, skin, weapons, box
+// ge:keywords rtcw cast-table ai-character character-defaults attributes running-speed fov
+// ge:keywords aim-skill starting-health hearing-scale inner-detection-radius pain-threshold
+// ge:keywords ai-team bbox-large sound-script special-attack ai_soldier ai_zombie ai_loper
+// ge:keywords rtcw_cast_row rtcw_cast_for_class
 // ge:skill classic shooter
 // ge:test tests/rtcw_cast_test.cpp
 #pragma once
@@ -149,17 +151,17 @@ inline constexpr uint32_t kRtcwCastTeslaProof = 0x1000000;
 
 struct RtcwCastRow {
   std::string_view name;
-  RtcwCastAttributes attributes;
-  std::array<std::string_view, static_cast<size_t>(RtcwCastSound::kCount)> sounds;
-  RtcwCastTeam team;
   std::string_view skin;
-  std::array<RtcwWeapon, 4> weapons;  // ends at the first none
-  bool large;                         // the wide box
-  float crouch_z, stand_z;            // the box's top crouching and standing
-  uint32_t flags;
-  std::array<RtcwCastAttack, 3> attacks;  // for monster attacks 1, 2 and 3
   std::string_view loop_sound;
+  std::array<std::string_view, static_cast<size_t>(RtcwCastSound::kCount)> sounds;
+  float crouch_z, stand_z;  // the box's top crouching and standing
+  uint32_t flags;
+  std::array<RtcwWeapon, 4> weapons;  // ends at the first none
+  RtcwCastAttributes attributes;
+  RtcwCastTeam team;
+  bool large;  // the wide box
   RtcwCastState state;
+  std::array<RtcwCastAttack, 3> attacks;  // for monster attacks 1, 2 and 3
 };
 
 // A character's row (none and out of range: an empty row).
