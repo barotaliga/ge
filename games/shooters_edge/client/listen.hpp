@@ -27,12 +27,10 @@
 // a campaign is a new game.
 //
 // A SAVE (`listen_save`, `listen_load`): the campaign's whole running game (its host's save)
-// written to bytes and read back as the game playing, so it plays on as if
-// never stopped.
+// written to bytes and read back as the game playing, so it plays on as if never stopped.
 //
-// THE PARTY (a campaign in coop: the host's companions): companions seated by `addbot` or
-// `ListenOptions::companions`, carried from map to map by the campaign host, their packets in each
-// frame after the player's; `removebot` lets one go. With a port, others join it (`CampaignDoor`).
+// THE PARTY (a campaign in coop): sebot clients (`--coop=escort`, the window's children) joining
+// through the campaign's door (`listen_coop_port`); `ListenOptions::companions` asks for some.
 //
 // THE LOBBY (`ListenOptions::lobby`, a match only): the server's (q1/net/qw_game.hpp). Every
 // map opens in warmup with the player and the bots seated in `room` (lobby_room.hpp); the player is
@@ -204,9 +202,9 @@ struct ListenHost {
 
 // THE CAMPAIGN'S DOOR: a coop campaign served to others over the classic protocol, so they join
 // the window's coop game as they would a server (q1/net/qw_coop.hpp's `qw_coop()`, which
-// the client cannot name: it sits above it). The window's player and the companions are its local
-// seats; a client who joins enters the campaign (carried from map to map as the player is), and
-// the endpoint follows the campaign onto each next map.
+// the client cannot name: it sits above it). The window's player is its local seat; a client
+// (a companion too: a sebot client) who joins enters the campaign (carried from map to map as the
+// player is), and the endpoint follows the campaign onto each next map.
 struct CampaignDoor {
   // The endpoint opened on the campaign's map over `t` (which outlives it), `most` players at
   // most; `tap` sees each frame's rules before the endpoint routes them. `game` is the campaign
@@ -309,8 +307,8 @@ struct ListenOptions {
   // Others join the match on this UDP port (0: nobody: the match is the window's alone).
   int port = 0;
   int maxclients = 32;
-  // A match opens with this many bots seated beside the player (cl_bots; a campaign's companions
-  // are `companions`'), as many as the slots after the player's hold.
+  // A match opens with this many bots beside the player (cl_bots; a campaign's companions are
+  // `companions`'), as many as the slots after the player's hold.
   int bots = 0;
   // The window's own: a Quake or Quake II deathmatch's `bots` join as `sebot` children
   // (bot_children.hpp) once the match opens (`Listen::bots_due`), none seated by the server.
@@ -318,7 +316,8 @@ struct ListenOptions {
   // 1: the home router is asked to forward `port` while others may join (sv_open_port,
   // `listen_router`).
   int open_port = 0;
-  // A campaign in coop starts with this many companions beside the player (coop_party.hpp).
+  // A campaign or a single-player game starts with this many companions beside the player, of
+  // `companion_skill`: sebot clients the window starts once it runs (`Listen::bots_due`).
   int companions = 0;
   bool registered = false;  // a campaign's content is the full game (gfx/pop.lmp)
   // A match opens every map in the lobby's warmup (lobby_room.hpp): ready, teams, bots, the
@@ -385,8 +384,10 @@ struct Listen {
   // 0 none): the bots are `sebot` children joining as players do, and a match started again
   // opens it again, so nobody but this computer reaches the match.
   int bot_port = 0;
-  // Bots the match asked for (`ListenOptions::bots` with `bots_by_sebot`) not yet started.
+  // Bots the match asked for (`ListenOptions::bots` with `bots_by_sebot`), or companions a new
+  // game did (`ListenOptions::companions`), not yet started; their skill ("": sebot's default).
   int bots_due = 0;
+  std::string bots_due_skill;
   std::unique_ptr<ListenHost> host;
   std::unique_ptr<ge::server::ServerAccounts> accounts;  // a match's logins' (`opt.login`)
   std::unique_ptr<CampaignHost> campaign_host;           // a campaign's host (null in a match)
@@ -460,7 +461,6 @@ struct Listen {
   bool voice_tried = false;  // `voice`'s encoder was opened (or failed to) for this game
   int changes = 0;           // the match server's map changes the listen has caught up with
   int entries = 0;           // maps entered (a new one, the next level, a restart, a load), ever
-  std::vector<sh::Packet> packets;  // a campaign frame's: the player's, then the companions'
   // The game was single player and turned cooperative for a companion (`addbot`; server/
   // campaign.hpp's `campaign_set_coop`): the last companion's leaving turns it back, and saving
   // waits until then.

@@ -38,12 +38,6 @@
       "why": "numbers: kVariants, the lab's own knob scales for the muzzle fire it pictures (a few small round multipliers and counts). Round numbers of our own choosing that another table happens to hold too; no routine, no structure and no name is shared"
     },
     {
-      "file": "games/shooters_edge/client/companions.hpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "why": "struct: our own interface: plain records of what a companion view shows and the functions that fill them. Declarations of fields and calls read like any other under renaming (names kept 0.00); no routine is in the header"
-    },
-    {
       "file": "games/shooters_edge/q1/net/qw_checksum_table.cpp",
       "name": "(file scope)",
       "level": "fail",

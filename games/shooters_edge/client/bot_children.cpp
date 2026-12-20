@@ -110,7 +110,7 @@ bool bot_children_word(BotChildren& b, const BotPlace& place, const std::string&
     return true;
   }
   if (!sebot_installed(b)) {
-    said = "Bots are a program of their own, sebot, and it is not installed beside the game.";
+    said = kSebotMissing;
     return true;
   }
   std::string skill = "average", team = "bots";

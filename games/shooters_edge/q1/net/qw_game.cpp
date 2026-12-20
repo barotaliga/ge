@@ -51,7 +51,6 @@ void frame(void* g) {
   if (game.coop) return coop_frame(*game.coop);
   std::vector<sh::Packet> moves;
   if (game.room) cl::room_packets(*game.room, game.rules, frame_msec(game), moves);
-  if (game.mates) game.mates->packets(game.rules, frame_msec(game), moves);
   game.rules.frame(moves.data(), static_cast<int>(moves.size()));
   tally(game);
   overtime_turn(game);
@@ -230,7 +229,6 @@ void net_frame(void* g, int64_t now_us) {
   if (game.coop) return coop_net_frame(*game.coop, now_us);
   if (!game.qw->resting) {  // resting, the bots think nothing either
     if (game.room) cl::room_packets(*game.room, game.rules, frame_msec(game), game.qw->local_moves);
-    if (game.mates) game.mates->packets(game.rules, frame_msec(game), game.qw->local_moves);
   }
   const gs::LobbyPhase phase = game.room ? game.room->lobby.phase : gs::LobbyPhase::warmup;
   game.qw->match_on = game.settings.lobby != 0 &&

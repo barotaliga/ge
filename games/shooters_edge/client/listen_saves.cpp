@@ -78,9 +78,8 @@ std::string listen_save_problem(const Listen& l) {
     return c->save_problem(l.rules->rules);
   if (!l.campaign_host || l.server == nullptr) return "Only a single-player game can be saved.";
   if (l.campaign.end != LevelEnd::none) return "Can't save now: the level is over.";
-  if (l.companion_coop &&
-      (l.campaign_host->companions() > 0 ||
-       (l.door != nullptr && l.door_calls->joined != nullptr && l.door_calls->joined(l.door) > 0)))
+  if (l.companion_coop && l.door != nullptr && l.door_calls->joined != nullptr &&
+      l.door_calls->joined(l.door) > 0)
     return "Can't save while a companion is with you. Send it away with removebot, then save.";
   return l.campaign_host->save_problem();
 }

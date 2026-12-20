@@ -60,7 +60,12 @@ class Q2SquadClient final : public SquadClient {
     for (dc::DemoPrint& p : c.news.prints) said.push_back(std::move(p.text));
     c.news.prints.clear();
   }
-  void command(const std::string& line) override { q2_client_command(c, line); }
+  void command(const std::string& line) override {
+    if (line == "disconnect")
+      q2_client_stop(c);  // said out of the reliable queue, three times: a goodbye that arrives
+    else
+      q2_client_command(c, line);
+  }
   ClientStage stage() const override { return c.stage; }
   const std::string& refused() const override { return c.refused; }
   bool in_game() const override {

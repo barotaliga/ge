@@ -26,7 +26,6 @@
 #include "shooters_edge/q2/client/q2_held.hpp"
 #include "shooters_edge/q2/client/q2_listen.hpp"
 #include "shooters_edge/q2/client/q2_missile.hpp"
-#include "shooters_edge/q2/client/q2_party.hpp"
 #include "shooters_edge/q2/client/q2_record.hpp"
 #include "shooters_edge/q2/client/q2_session.hpp"
 #include "shooters_edge/q2/client/q2_shells.hpp"
@@ -204,7 +203,6 @@ const ClientModule q2_client_module{
     .q2_look_bits = true,
     .item_turns = &q2_item_turns,
     .held_view_models = &q2_held_view_models,
-    .companions = &q2_companions,
     .rules_words = true,
     .fires_q2_arms = true,
 };

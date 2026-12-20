@@ -43,26 +43,6 @@ namespace pg = ge::progs;
 
 using namespace detail::listen;
 
-namespace {
-
-// A companion let go (`removebot`); the last one leaving a game that turned cooperative for the
-// companions makes it single player again.
-void let_companion_go(Listen& l) {
-  const int last = l.campaign_host->remove_companion();
-  if (last < 0) {
-    say(l, "removebot: no companion is seated");
-    return;
-  }
-  if (l.door != nullptr) l.door_calls->unseat(l.door, last);
-  if (l.companion_coop && l.campaign_host->companions() == 0) {
-    l.campaign_host->set_coop(false);
-    l.companion_coop = false;
-    say(l, "You play alone again.");
-  }
-}
-
-}  // namespace
-
 bool search_path_model_bounds(void* ctx, const std::string& name, ge::shooter::Vec3f& mins,
                               ge::shooter::Vec3f& maxs) {
   std::vector<uint8_t> store;
@@ -140,22 +120,9 @@ std::string map_title(const Listen& l) {
 bool listen_lobby(Listen& l, std::string_view line) {
   const std::string_view word = line.substr(0, line.find(' '));
   const bool bot_word = word == "addbot" || word == "removebot";
-  if (bot_word && l.campaign_host && l.server != nullptr) {  // a campaign: the coop party
-    if (word == "removebot") {
-      let_companion_go(l);
-      return true;
-    }
-    const size_t sp = line.find(' ');
-    const std::string arg = sp == std::string_view::npos ? "" : std::string(line.substr(sp + 1));
-    sb::AimSkill skill = l.opt.companion_skill;
-    bool helper = false;
-    std::string bad;
-    if (!companion_words(arg, skill, helper, bad)) {
-      say(l, "addbot: unknown word \"" + bad +
-                 "\" (use novice, average or expert, and escort or helper)");
-      return true;
-    }
-    seat_companion(l, skill, helper);
+  if (bot_word && l.campaign_host && l.server != nullptr) {  // a campaign: sebot's companions
+    say(l, word == "addbot" ? "Companions are a program of their own, sebot, that the game starts."
+                            : "removebot: no companion of yours is here");
     return true;
   }
   // A vote on the settings (engine/server/vote.hpp): the server's own words, with or without a
@@ -166,15 +133,6 @@ bool listen_lobby(Listen& l, std::string_view line) {
     const bool taken = l.host->words(l.host->game, std::string(line));
     catch_up(l);
     return taken;
-  }
-  // A game module's own single-player or coop game: its companions (companions.hpp), which the
-  // game seats on its rules.
-  if (bot_word && !l.room && listen_module(l) != nullptr && listen_module(l)->companions &&
-      l.host != nullptr && l.host->words != nullptr && l.host->game != nullptr) {
-    l.host->ctx = &l;
-    const bool taken = l.host->words(l.host->game, std::string(line));
-    catch_up(l);
-    if (taken) return true;
   }
   // A deathmatch with no lobby: its first `addbot` opens the room the bots are seated in.
   if (word == "addbot" && !l.room && l.server != nullptr && l.host != nullptr &&

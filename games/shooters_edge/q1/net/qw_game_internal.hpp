@@ -38,7 +38,6 @@
 #include "shooters_edge/classic/protocol/masters.hpp"
 #include "shooters_edge/classic/protocol/wire.hpp"
 #include "shooters_edge/client/client_module.hpp"
-#include "shooters_edge/client/companions.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
@@ -115,8 +114,6 @@ struct Game {
   // The lobby and the bots (sv_lobby, the server's bot seats; null: neither); without sv_lobby, one
   // long match.
   std::unique_ptr<cl::Room> room;
-  // A game module's companions outside deathmatch (`addbot` on its own rules; null: none ever).
-  std::unique_ptr<cl::Companions> mates;
   std::array<const sv::RulesCommon*, gs::kLobbySeats> applied{};  // the rules a seat's team is on
   std::array<gs::Team, gs::kLobbySeats> shown{};                  // the team its user info says
   int said = 0;                                                   // the lobby's lines printed
