@@ -199,37 +199,60 @@ constexpr uint8_t kCommonVectors[32][10] = {
 
 bool single(RtcwRelease release) { return release == RtcwRelease::kSingle; }
 
-// The four lists after the fields, in wire order, and their entries' widths.
-const int32_t* list_of(const RtcwPlayerState& p, size_t which) {
-  switch (which) {
-    case 0:
-      return p.stats;
-    case 1:
-      return p.persistant;
-    case 2:
-      return p.holdable;
-    default:
-      return p.powerups;
-  }
-}
-int32_t* list_of(RtcwPlayerState& p, size_t which) {
-  return const_cast<int32_t*>(list_of(std::as_const(p), which));
-}
-constexpr int kListBits[4] = {16, 16, 16, 32};  // the powerups are times: 32 bits
+// A record's word index of one of its fields.
+#define RTCW_WORD(record, field) uint16_t(offsetof(record, field) / 4)
 
-bool lists_differ(const RtcwPlayerState& a, const RtcwPlayerState& b) {
-  return std::memcmp(a.stats, b.stats, sizeof(a.stats)) != 0 ||
-         std::memcmp(a.persistant, b.persistant, sizeof(a.persistant)) != 0 ||
-         std::memcmp(a.holdable, b.holdable, sizeof(a.holdable)) != 0 ||
-         std::memcmp(a.powerups, b.powerups, sizeof(a.powerups)) != 0;
-}
+// The lists after a player's fields, in wire order: the stats, kept, held and powerup lists (the
+// powerups are times: whole 32-bit entries) behind one bit; the ammo, 64 weapons as four lists of
+// 16, behind another; then the clips the same way, always sent.
+constexpr ge::gen3::ListGroup kMainLists[] = {
+    {RTCW_WORD(RtcwPlayerState, stats), 16},
+    {RTCW_WORD(RtcwPlayerState, persistant), 16},
+    {RTCW_WORD(RtcwPlayerState, holdable), 16},
+    {RTCW_WORD(RtcwPlayerState, powerups), 32},
+};
+constexpr ge::gen3::ListGroup kAmmoLists[] = {
+    {RTCW_WORD(RtcwPlayerState, ammo), 16},
+    {uint16_t(RTCW_WORD(RtcwPlayerState, ammo) + 16), 16},
+    {uint16_t(RTCW_WORD(RtcwPlayerState, ammo) + 32), 16},
+    {uint16_t(RTCW_WORD(RtcwPlayerState, ammo) + 48), 16},
+};
+constexpr ge::gen3::ListGroup kClipLists[] = {
+    {RTCW_WORD(RtcwPlayerState, ammo_clip), 16},
+    {uint16_t(RTCW_WORD(RtcwPlayerState, ammo_clip) + 16), 16},
+    {uint16_t(RTCW_WORD(RtcwPlayerState, ammo_clip) + 32), 16},
+    {uint16_t(RTCW_WORD(RtcwPlayerState, ammo_clip) + 48), 16},
+};
+static_assert(ge::classic::kRtcwMaxWeapons == 4 * ge::gen3::kListEntries);
+constexpr ge::gen3::ListSection kPlayerSections[] = {
+    {kMainLists, true}, {kAmmoLists, true}, {kClipLists, false}};
 
-constexpr int kGroups = ge::classic::kRtcwMaxWeapons / ge::gen3::kListEntries;
-// Group `g` of 16 weapons of a 64-weapon list.
-const int32_t* group(const int32_t* list, int g) {
-  return list + ptrdiff_t(g) * ge::gen3::kListEntries;
+const ge::gen3::ChangeVectors kVectors{
+    std::span<const uint8_t>(&kCommonVectors[0][0], sizeof(kCommonVectors)), 10, 5, 31};
+
+// Single player: a change vector for an entity, every field behind its bit for a player.
+// Multiplayer: covered counts on both, a count past the table cut to it.
+const ge::gen3::EntityFrame kSingleEntityFrame{
+    kSingleEntityFields, RTCW_WORD(RtcwEntityState, number), ge::classic::kRtcwEntityBits,
+    ge::gen3::Body::vector, &kVectors};
+const ge::gen3::EntityFrame kMultiEntityFrame{kMultiEntityFields,
+                                              RTCW_WORD(RtcwEntityState, number),
+                                              ge::classic::kRtcwEntityBits,
+                                              ge::gen3::Body::counted,
+                                              nullptr,
+                                              true};
+const ge::gen3::PlayerFrame kSinglePlayerFrame{kSinglePlayerFields, ge::gen3::Body::every, nullptr,
+                                               kPlayerSections};
+const ge::gen3::PlayerFrame kMultiPlayerFrame{kMultiPlayerFields, ge::gen3::Body::counted, nullptr,
+                                              kPlayerSections, true};
+#undef RTCW_WORD
+
+const ge::gen3::EntityFrame& entity_frame(RtcwRelease release) {
+  return single(release) ? kSingleEntityFrame : kMultiEntityFrame;
 }
-int32_t* group(int32_t* list, int g) { return list + ptrdiff_t(g) * ge::gen3::kListEntries; }
+const ge::gen3::PlayerFrame& player_frame(RtcwRelease release) {
+  return single(release) ? kSinglePlayerFrame : kMultiPlayerFrame;
+}
 
 // A command's values after its time, in wire order: how to take each from a command, how to put
 // it back, its bits, and which release sends it. Writing and reading walk the one table.
@@ -289,112 +312,31 @@ std::span<const Field> rtcw_player_fields(RtcwRelease release) {
                          : std::span<const Field>(kMultiPlayerFields);
 }
 
-ge::gen3::ChangeVectors rtcw_common_vectors() {
-  return {std::span<const uint8_t>(&kCommonVectors[0][0], sizeof(kCommonVectors)), 10, 5, 31};
-}
+ge::gen3::ChangeVectors rtcw_common_vectors() { return kVectors; }
 
 void rtcw_write_entity(RtcwRelease release, ge::gen3::BitWriter& w, const RtcwEntityState& from,
                        const RtcwEntityState* to, bool force) {
-  if (!to) {
-    w.write_bits(from.number, kRtcwEntityBits);
-    w.write_bits(1, 1);
-    return;
-  }
-  const std::span<const Field> fields = rtcw_entity_fields(release);
-  const int count = ge::gen3::covered_fields(fields, record_words(from), record_words(*to));
-  if (count == 0 && !force) return;
-  w.write_bits(to->number, kRtcwEntityBits);
-  w.write_bits(0, 1);
-  w.write_bits(count ? 1 : 0, 1);
-  if (count == 0) return;
-  if (single(release)) {
-    ge::gen3::write_vector_fields(w, fields, rtcw_common_vectors(), record_words(from),
-                                  record_words(*to), true);
-    return;
-  }
-  w.write_byte(count);
-  ge::gen3::write_fields(w, fields, count, record_words(from), record_words(*to), true);
+  ge::gen3::write_entity_frame(w, entity_frame(release), from, to, force);
 }
 
 bool rtcw_read_entity(RtcwRelease release, ge::gen3::BitReader& r, const RtcwEntityState& from,
                       RtcwEntityState& to, int number) {
-  if (r.read_bits(1)) {
-    to = {};
-    to.number = kRtcwEntityNone;
-    return false;
-  }
-  if (!r.read_bits(1)) {
-    to = from;
-    to.number = number;
-    return true;
-  }
-  const std::span<const Field> fields = rtcw_entity_fields(release);
-  // `to` may be `from` itself: every field is read from `from` before it is written to `to`.
-  if (single(release)) {
-    ge::gen3::read_vector_fields(r, fields, rtcw_common_vectors(), record_words(from),
-                                 record_words(to), true);
-  } else {
-    const int count = r.read_byte();
-    if (count < 0 || count > int(fields.size())) {
-      r.damaged = true;
-      to = from;
-      to.number = number;
-      return true;
-    }
-    ge::gen3::read_fields(r, fields, count, record_words(from), record_words(to), true);
-  }
-  to.number = number;
-  return true;
+  if (ge::gen3::read_entity_frame(r, entity_frame(release), from, to, number)) return true;
+  to = {};
+  to.number = kRtcwEntityNone;
+  return false;
 }
 
 void rtcw_write_player(RtcwRelease release, ge::gen3::BitWriter& w, const RtcwPlayerState* from,
                        const RtcwPlayerState& to) {
   static const RtcwPlayerState kZero = {};
-  const RtcwPlayerState& old = from ? *from : kZero;
-  const std::span<const Field> fields = rtcw_player_fields(release);
-  int count = int(fields.size());
-  if (!single(release)) {
-    count = ge::gen3::covered_fields(fields, record_words(old), record_words(to));
-    w.write_byte(count);
-  }
-  ge::gen3::write_fields(w, fields, count, record_words(old), record_words(to), false);
-
-  w.write_bits(lists_differ(old, to) ? 1 : 0, 1);
-  if (lists_differ(old, to))
-    for (size_t i = 0; i < 4; i++)
-      ge::gen3::write_list(w, list_of(old, i), list_of(to, i), kListBits[i]);
-
-  const bool ammo_changed = std::memcmp(old.ammo, to.ammo, sizeof(to.ammo)) != 0;
-  w.write_bits(ammo_changed ? 1 : 0, 1);
-  if (ammo_changed)
-    for (int g = 0; g < kGroups; g++)
-      ge::gen3::write_list(w, group(old.ammo, g), group(to.ammo, g), 16);
-  for (int g = 0; g < kGroups; g++)
-    ge::gen3::write_list(w, group(old.ammo_clip, g), group(to.ammo_clip, g), 16);
+  ge::gen3::write_player_frame(w, player_frame(release), from ? *from : kZero, to);
 }
 
 void rtcw_read_player(RtcwRelease release, ge::gen3::BitReader& r, const RtcwPlayerState* from,
                       RtcwPlayerState& to) {
   static const RtcwPlayerState kZero = {};
-  const RtcwPlayerState old = from ? *from : kZero;  // a copy: `to` may be `*from`
-  const std::span<const Field> fields = rtcw_player_fields(release);
-  int count = int(fields.size());
-  if (!single(release)) {
-    count = r.read_byte();
-    if (count < 0 || count > int(fields.size())) {
-      r.damaged = true;
-      to = old;
-      return;
-    }
-  }
-  // Everything the table does not read (the lists, the other release's fields) stays the old.
-  to = old;
-  ge::gen3::read_fields(r, fields, count, record_words(old), record_words(to), false);
-  if (r.read_bits(1))
-    for (size_t i = 0; i < 4; i++) ge::gen3::read_list(r, list_of(to, i), kListBits[i] == 32);
-  if (r.read_bits(1))
-    for (int g = 0; g < kGroups; g++) ge::gen3::read_list(r, group(to.ammo, g), false);
-  for (int g = 0; g < kGroups; g++) ge::gen3::read_list(r, group(to.ammo_clip, g), false);
+  ge::gen3::read_player_frame(r, player_frame(release), from ? *from : kZero, to);
 }
 
 void rtcw_write_command(RtcwRelease release, ge::gen3::BitWriter& w, uint32_t key,

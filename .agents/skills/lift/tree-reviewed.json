@@ -118,7 +118,7 @@
     {
       "file": "tests/shooters_edge_q3_delta_test.cpp",
       "name": "TEST",
-      "level": "warn",
+      "level": "fail",
       "why": "struct: a delta round trip (write, read back, compare), the shape every wire test takes; ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
     }
   ]
