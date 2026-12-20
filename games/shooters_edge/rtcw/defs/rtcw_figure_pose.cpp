@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include <cmath>
+#include "gen3/figure.hpp"
 #include "morph/blend.hpp"
 #include "morph/tags.hpp"
 
@@ -19,8 +20,6 @@ namespace ge::classic {
 namespace {
 
 using Place = morph::TagPose;
-
-constexpr float kLegsDrop = 24.0f;  // the legs' origin over the ground, units
 
 bool same_name(std::string_view a, std::string_view b) {
   if (a.size() != b.size()) return false;
@@ -152,20 +151,20 @@ void add_body(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose,
 morph::FramePair rtcw_clip_frames(const RtcwClip& clip, int32_t ms) {
   morph::FramePair out;
   out.from = out.to = clip.first;
-  if (clip.frame_ms <= 0 || clip.frames <= 0 || ms < clip.initial_ms) return out;
-  const int32_t since = ms - clip.initial_ms;
-  const int32_t coming = since / clip.frame_ms + 1;
-  const auto frame = [&](int32_t f) {
-    if (f >= clip.frames) {
-      f -= clip.frames;
-      f = clip.loop_frames > 0 ? f % clip.loop_frames + clip.frames - clip.loop_frames
-                               : clip.frames - 1;
-    }
-    return clip.first + f;
-  };
-  out.from = frame(coming - 1);
-  out.to = frame(coming);
-  out.part = float(since - (coming - 1) * clip.frame_ms) / float(clip.frame_ms);
+  if (clip.frame_ms <= 0 || clip.frames <= 0) return out;
+  // The kit's part clock, the clip started at 0 and blended in over its own lead, run as a client
+  // runs it but a step each millisecond, so every frame shows on time.
+  const gen3::FigureClip kit{.first = clip.first,
+                             .count = clip.frames,
+                             .repeat = clip.loop_frames,
+                             .frame_ms = clip.frame_ms,
+                             .lead_ms = clip.initial_ms};
+  gen3::PartClock part;
+  gen3::reset_part(kit, part, 0, 0);
+  for (int32_t now = 0; now <= ms; ++now) gen3::run_part(kit, part, 0, now, 1.0f);
+  out.from = part.before;
+  out.to = part.frame;
+  out.part = 1.0f - part.back;
   return out;
 }
 
@@ -175,7 +174,7 @@ void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosed
   const float scale = f.files.scale[0];
   if (scale != 0) {
     for (int k = 0; k < 3; ++k) fr.legs.axis[size_t(k)][size_t(k)] = f.files.scale[size_t(k)];
-    fr.legs.origin[2] = -kLegsDrop * (1.0f - f.files.scale[2]);
+    fr.legs.origin[2] = -gen3::kFigureFootDrop * (1.0f - f.files.scale[2]);
   }
   fr.legs_frames = frames_of(f, pose.legs_clip, pose.legs_ms);
   fr.torso_frames = frames_of(f, pose.torso_clip, pose.torso_ms);
@@ -189,11 +188,24 @@ void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosed
     add_body(f, fr, pose, out);
     fr.torso = fr.legs;
     fr.head = body_tag(f, fr, "tag_head");
-  } else {
+  } else if (!f.legs.levels.empty() && !f.torso.levels.empty()) {
+    // Two models: the kit's tag chain hangs the torso on the legs and the head on the torso.
+    gen3::FigurePose chain;
+    for (gen3::FigureAxes* axes : {&chain.legs, &chain.torso, &chain.head})
+      for (int k = 0; k < 3; ++k) (*axes)[size_t(k)][size_t(k)] = 1;
+    chain.legs_before = fr.legs_frames.from;
+    chain.legs_frame = fr.legs_frames.to;
+    chain.legs_back = 1.0f - fr.legs_frames.part;
+    chain.torso_before = fr.torso_frames.from;
+    chain.torso_frame = fr.torso_frames.to;
+    chain.torso_back = 1.0f - fr.torso_frames.part;
+    const gen3::FigurePlaces at = gen3::place_figure(chain, f.legs.levels[0], f.torso.levels[0],
+                                                     {0, 0, 0}, scale != 0 ? scale : 1.0f);
+    fr.legs = at.legs;
+    fr.torso = at.torso;
+    fr.head = at.head;
     add_frames(f.legs, fr.legs_frames, fr.legs, &f.legs_skin, "legs", pose, out);
-    fr.torso = tag_of(f.legs, "tag_torso", fr.legs_frames, fr.legs);
     add_frames(f.torso, fr.torso_frames, fr.torso, &f.torso_skin, "torso", pose, out);
-    fr.head = tag_of(f.torso, "tag_head", fr.torso_frames, fr.torso);
   }
   add_frames(f.head.model, rest, fr.head, f.head.has_skin ? &f.head.skin : nullptr, "head", pose,
              out);
