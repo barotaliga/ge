@@ -80,10 +80,12 @@ void list_sector(const Space<G>& space, const typename G::Ent* ents, int32_t ind
 // The box swept against one entity: its brushes in its own frame, or its box.
 template <class G>
 typename G::Trace clip_to(const Space<G>& space, const typename G::Ent& e, sh::Vec3f start,
-                          sh::Vec3f end, sh::Vec3f mins, sh::Vec3f maxs, int32_t mask) {
+                          sh::Vec3f end, sh::Vec3f mins, sh::Vec3f maxs, int32_t mask,
+                          bool capsule) {
   const Collide<typename G::Trace>& map = space.map;
   if (e.r.brush_model)
-    return map.sweep(map.ctx, start, end, mins, maxs, e.s.model, e.r.origin, e.r.angles, mask);
+    return (capsule && map.sweep_capsule ? map.sweep_capsule : map.sweep)(
+        map.ctx, start, end, mins, maxs, e.s.model, e.r.origin, e.r.angles, mask);
   return map.sweep_box(map.ctx, start, end, mins, maxs, e.r.mins, e.r.maxs, e.r.origin, mask);
 }
 
@@ -295,12 +297,15 @@ int space_entities_in_box(const Space<G>& space, const typename G::Ent* ents, sh
   return q.count;
 }
 
+namespace space_detail {
+
 template <class G>
-typename G::Trace space_trace(const Space<G>& space, const typename G::Ent* ents, sh::Vec3f start,
-                              sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f end, int32_t pass,
-                              int32_t mask) {
+typename G::Trace trace(const Space<G>& space, const typename G::Ent* ents, sh::Vec3f start,
+                        sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f end, int32_t pass, int32_t mask,
+                        bool capsule) {
   const Collide<typename G::Trace>& map = space.map;
-  typename G::Trace sofar = map.sweep(map.ctx, start, end, mins, maxs, 0, {}, {}, mask);
+  typename G::Trace sofar = (capsule && map.sweep_capsule ? map.sweep_capsule : map.sweep)(
+      map.ctx, start, end, mins, maxs, 0, {}, {}, mask);
   const bool hit_map = sofar.fraction != 1.0f;
   sofar.entity = hit_map ? G::kEntityWorld : G::kEntityNone;
   if (sofar.fraction == 0) return sofar;
@@ -322,7 +327,7 @@ typename G::Trace space_trace(const Space<G>& space, const typename G::Ent* ents
     if (passed(near[i], e) || !(e.r.contents & mask)) continue;
     // A start inside the entity is kept whatever comes after; a nearer hit takes the trace
     // whole.
-    typename G::Trace clip = space_detail::clip_to(space, e, start, end, mins, maxs, mask);
+    typename G::Trace clip = space_detail::clip_to(space, e, start, end, mins, maxs, mask, capsule);
     if (clip.all_solid)
       sofar.all_solid = true;
     else if (clip.start_solid)
@@ -336,9 +341,9 @@ typename G::Trace space_trace(const Space<G>& space, const typename G::Ent* ents
 }
 
 template <class G>
-typename G::Trace space_clip_to_entity(const Space<G>& space, const typename G::Ent& e,
-                                       sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins,
-                                       sh::Vec3f maxs, int32_t mask) {
+typename G::Trace clip_one(const Space<G>& space, const typename G::Ent& e, sh::Vec3f start,
+                           sh::Vec3f end, sh::Vec3f mins, sh::Vec3f maxs, int32_t mask,
+                           bool capsule) {
   if (!(e.r.contents & mask)) {
     typename G::Trace none{};
     none.fraction = 1;
@@ -347,9 +352,39 @@ typename G::Trace space_clip_to_entity(const Space<G>& space, const typename G::
     return none;
   }
   typename G::Trace t = space_detail::finish(
-      space_detail::clip_to(space, e, start, end, mins, maxs, mask), start, end);
+      space_detail::clip_to(space, e, start, end, mins, maxs, mask, capsule), start, end);
   t.entity = t.fraction < 1 || t.start_solid ? e.s.number : G::kEntityNone;
   return t;
+}
+
+}  // namespace space_detail
+
+template <class G>
+typename G::Trace space_trace(const Space<G>& space, const typename G::Ent* ents, sh::Vec3f start,
+                              sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f end, int32_t pass,
+                              int32_t mask) {
+  return space_detail::trace(space, ents, start, mins, maxs, end, pass, mask, false);
+}
+
+template <class G>
+typename G::Trace space_trace_capsule(const Space<G>& space, const typename G::Ent* ents,
+                                      sh::Vec3f start, sh::Vec3f mins, sh::Vec3f maxs,
+                                      sh::Vec3f end, int32_t pass, int32_t mask) {
+  return space_detail::trace(space, ents, start, mins, maxs, end, pass, mask, true);
+}
+
+template <class G>
+typename G::Trace space_clip_to_entity(const Space<G>& space, const typename G::Ent& e,
+                                       sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins,
+                                       sh::Vec3f maxs, int32_t mask) {
+  return space_detail::clip_one(space, e, start, end, mins, maxs, mask, false);
+}
+
+template <class G>
+typename G::Trace space_clip_capsule_to_entity(const Space<G>& space, const typename G::Ent& e,
+                                               sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins,
+                                               sh::Vec3f maxs, int32_t mask) {
+  return space_detail::clip_one(space, e, start, end, mins, maxs, mask, true);
 }
 
 template <class G>
@@ -373,7 +408,13 @@ int32_t space_point_contents(const Space<G>& space, const typename G::Ent* ents,
 template <class G>
 bool space_contact(const Space<G>& space, sh::Vec3f mins, sh::Vec3f maxs,
                    const typename G::Ent& e) {
-  return space_detail::clip_to(space, e, {}, {}, mins, maxs, -1).start_solid;
+  return space_detail::clip_to(space, e, {}, {}, mins, maxs, -1, false).start_solid;
+}
+
+template <class G>
+bool space_contact_capsule(const Space<G>& space, sh::Vec3f mins, sh::Vec3f maxs,
+                           const typename G::Ent& e) {
+  return space_detail::clip_to(space, e, {}, {}, mins, maxs, -1, true).start_solid;
 }
 
 }  // namespace ge::gen3
