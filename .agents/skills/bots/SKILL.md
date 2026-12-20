@@ -138,7 +138,7 @@ side, and charts the steer meant against pressed.
 5. Run with `--compare=before`, `ge graph` both timelines on one chart, put both in the PR.
 
 **Every behaviour a switch.** A shooter bot's behaviours are named features
-(`kits/shooterbots/features.hpp`: `calm`, `dodge`, `shortgoals`, `rj` ...), on by default, off with
+(`bot/brain/features.hpp`: `calm`, `dodge`, `shortgoals`, `rj` ...), on by default, off with
 `se-team --features=-dodge` (a side's own: `--features-red=plain`, an A/B by team in one match), the
 bot team's `--features=` and the console's `features -dodge`. A new behaviour lands with its switch
 and gates its code on `f.features[...]`, so its A/B is one flag on one build, not an env variable.
@@ -322,14 +322,14 @@ own server, in process (`se-team`), headless.
   comes back to the link.
 
 **COPYING MOVEMENT OFF RECORDINGS** (M18r.md § 0r). A hard move is copied whole from people's
-recordings, never rebuilt by hand from their averages: `kits/shooterbots/recipes.hpp` cuts a track
+recordings, never rebuilt by hand from their averages: `bot/brain/recipes.hpp` cuts a track
 into instances (`read_hop_starts`: frames from the low, the keys read off the move as rocket jumps
 read them), and `play_recipe` plays an instance's keys and view back through `player_move` (the
 PROOF: people's keys played on an open floor reach their recorded speed, or the reader is wrong).
 `se-recipes --dir=<demos>/<map> --basedir=<basedir>` tables them by level and spot, times every
 stop to 400 (people and bots by one rule: run it on `se-team --save` matches too), `--prove=N`
 checks the reader, `--book=<file>` writes the rows a game compiles in
-(`kits/shooterbots/hop_start_book.cpp`; splice the rows into `kRows`, the format is in
+(`bot/brain/hop_start_book.cpp`; splice the rows into `kRows`, the format is in
 its header). The pilot (`pilot_recipes.hpp`) chooses the nearest entry to its state, turns it to
 its way, FLIES it by the move from where it stands on the map and commits only a proven one, then
 plays it closed loop against the proof. Three things learned getting it to fly in a match:
@@ -367,10 +367,10 @@ plays it closed loop against the proof. Three things learned getting it to fly i
 | Paths (one heap, grid and graph search), thinking on a schedule | `engine/ai/path.hpp`, `think.hpp` | built (M16d) |
 | Sight and memory, steering (pursuit along a line, a fan of headings, separation over a grid, the stuck check), choosing (a utility selector, a flat state machine, both decision records) | `engine/ai/sight.hpp`, `memory.hpp`, `steer.hpp`, `choose.hpp` | built (M16e) |
 | A first-person map's navigation, every link proven by running the player move (the first plugin user of `ai/path`'s graph search on its own) | `kits/shooterbots/nav.hpp` | built (M18r1) |
-| A first-person pilot: a nav route played one usercmd at a time through `ai/hands` (pursuit, jumps at their proven speed from a run-up, the strafe jump, waiting for doors and riding a plat), a server slot's command source; its runs on the nav course and the arena | `kits/shooterbots/pilot.hpp`, `games/shooters_edge/bots/pilot_run.hpp`, `se-pilot` | built (M18r2) |
-| A first-person bot's senses and aim: what its client is sent, sight in a cone by the hull trace, hearing, memory, aim on `ai/hands` by skill (perfect, expert, average, novice), the route kept while aiming | `kits/shooterbots/senses.hpp`, `aim.hpp`, `bot.hpp`, `games/shooters_edge/bots/duel_run.hpp`, `se-senses` | built (M18r3) |
-| A shooter bot's behaviours as switches, the plain bot and the presets | `kits/shooterbots/features.hpp` | built (M18r14) |
-| A deathmatch fighter on the baseline mod: its own stats, the map's items timed off what is sent, the mode (`ai::enter`), the item goal and the weapon (`ai::pick_best`), the trigger; four of them played on the arena | `kits/shooterbots/fighter.hpp`, `fight_run.hpp`, `se-bots` | built (M18r4; the rocket jump M18r4b) |
+| A first-person pilot: a nav route played one usercmd at a time through `ai/hands` (pursuit, jumps at their proven speed from a run-up, the strafe jump, waiting for doors and riding a plat), a server slot's command source; its runs on the nav course and the arena | `bot/brain/pilot.hpp`, `games/bot/runs/pilot_run.hpp`, `se-pilot` | built (M18r2) |
+| A first-person bot's senses and aim: what its client is sent, sight in a cone by the hull trace, hearing, memory, aim on `ai/hands` by skill (perfect, expert, average, novice), the route kept while aiming | `kits/shooterbots/senses.hpp`, `aim.hpp`, `bot.hpp`, `games/bot/runs/duel_run.hpp`, `se-senses` | built (M18r3) |
+| A shooter bot's behaviours as switches, the plain bot and the presets | `bot/brain/features.hpp` | built (M18r14) |
+| A deathmatch fighter on the baseline mod: its own stats, the map's items timed off what is sent, the mode (`ai::enter`), the item goal and the weapon (`ai::pick_best`), the trigger; four of them played on the arena | `bot/brain/fighter.hpp`, `fight_run.hpp`, `se-bots` | built (M18r4; the rocket jump M18r4b) |
 
 A piece lands with its first user, never before (G4). A bot a game writes before its piece exists
 still records its decisions, and moves onto the piece when it lands.

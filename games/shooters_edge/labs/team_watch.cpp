@@ -13,11 +13,11 @@
 #include <fstream>
 #include <string_view>
 
+#include "bot/brain/knowledge.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "shooter/trace.hpp"
 #include "shooter/world.hpp"
-#include "shooterbots/knowledge.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 

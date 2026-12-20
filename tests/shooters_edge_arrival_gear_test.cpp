@@ -12,12 +12,12 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q1/runs/q1_coop_episode.hpp"
+#include "bot/q1/runs/q1_coop_run.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/q1/bots/q1_arrival_gear.hpp"
-#include "shooters_edge/q1/bots/q1_coop_episode.hpp"
-#include "shooters_edge/q1/bots/q1_coop_run.hpp"
 #include "shooters_edge/q2/bots/q2_arrival_gear.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 

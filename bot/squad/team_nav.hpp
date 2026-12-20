@@ -22,13 +22,13 @@
 #include <string>
 #include <vector>
 
-#include "shooterbots/bot_view.hpp"
-#include "shooterbots/fighter.hpp"
-#include "shooterbots/goals.hpp"
-#include "shooterbots/map_nav.hpp"
-#include "shooterbots/map_plan.hpp"
-#include "shooterbots/nav_field.hpp"
-#include "shooterbots/swim.hpp"
+#include "bot/brain/bot_view.hpp"
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/goals.hpp"
+#include "bot/brain/map_nav.hpp"
+#include "bot/brain/map_plan.hpp"
+#include "bot/brain/nav_field.hpp"
+#include "bot/brain/swim.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/q1/bots/q1_arsenal.hpp"

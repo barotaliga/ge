@@ -14,10 +14,10 @@
 #include <utility>
 #include <vector>
 
+#include "bot/brain/map_nav.hpp"
 #include "bot/q3/mirror.hpp"
 #include "net/transport.hpp"
 #include "shooter/pmove.hpp"
-#include "shooterbots/map_nav.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/protocol/info.hpp"
 #include "shooters_edge/q3/bots/q3_arsenal.hpp"

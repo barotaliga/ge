@@ -30,13 +30,13 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/runs/q1_coop_run.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "pack_mod.hpp"
 #include "progs/file.hpp"
 #include "progs/vm.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
-#include "shooters_edge/q1/bots/q1_coop_run.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
 #include "shooters_edge/server/bsp_map.hpp"

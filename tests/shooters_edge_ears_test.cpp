@@ -4,8 +4,8 @@
 // ge:summary Tests: the mod's sample table and each item's pickup word
 // ge:keywords test ears sound_table hears_as pickup-sound
 // ge:skill shooter testing
+#include "bot/brain/ears.hpp"
 #include "check.hpp"
-#include "shooterbots/ears.hpp"
 #include "shooters_edge/q1/bots/q1_arsenal.hpp"
 
 namespace bt = shooters_edge::bots;

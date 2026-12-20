@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <string>
 
-#include "shooterbots/fighter.hpp"
+#include "bot/brain/fighter.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 
 namespace shooters_edge::labs {

@@ -9,13 +9,13 @@ split is the maintainer's (`docs/porting-games.md` § Bots); this page places th
 | Layer | File | What it gives |
 | --- | --- | --- |
 | Engine | `engine/ai/` | The decision record `ge why` reads, the keyboard and mouse hands, thinking on a schedule, sight, memory, paths, steering, choosing (`bots` skill) |
-| Shooter kit | `kits/shooterbots/bot.hpp`, `cmd_source.hpp` | The bot as a server slot's command source |
+| Shooter kit | `bot/brain/bot.hpp`, `cmd_source.hpp` | The bot as a server slot's command source |
 | Shooter kit | `kits/shooterbots/nav.hpp`, `nav_gaps.hpp`, `nav_script.hpp`, `swim.hpp` | Navigation proven by the move: floor nodes off the hulls, links proven by `player_move`, gap tricks, scripted ways, the way out of water |
 | Shooter bots | `kits/shooterbots/pilot*.hpp`, `look_ahead.hpp`, `recipes.hpp`, `hops.hpp`, `rocket_jumps.hpp`, `gap_jumps.hpp`, `jump_finder.hpp` | The pilot playing a route command by command; movement read off people's recordings |
 | Shooter kit | `kits/shooterbots/senses.hpp`, `hearing.hpp`, `aim.hpp`, `aim_path.hpp`, `intercept.hpp`, `dodge.hpp`, `escape.hpp`, `brink.hpp`, `idle.hpp` | Senses, ears, aim through skill hands, leading a shot, dodging, escaping a pit, the brink, idling |
 | Shooter kit | `kits/shooterbots/traits.hpp`, `temper.hpp`, `features.hpp` | Personality, temperament, behaviours switched by name |
 | Shooter kit | `kits/shooterbots/team_talk.hpp`, `bot_view.hpp`, `intent_draft.hpp`, `view_book.hpp` | What a team message MEANS; what a bot sees of a match; a map's intent drafted; people's view yaw by spot |
-| Shooter bots | `kits/shooterbots/fighter.hpp` and its parts, `mind.hpp`, `knowledge.hpp`, `ears.hpp`, `packs.hpp`, `foe_ledger.hpp`, `team.hpp`, `map_plan.hpp`, `goals.hpp`, `map_nav.hpp`, `footwork.hpp`, `water.hpp`, `companion.hpp`, `way_through.hpp`, `handles.hpp` | The fighter (mode, goal, weapon, trigger), what it knows and hears, packs, its mind and team, the map's plan, goals and nav, footwork, water, the co-op companion, the way through a campaign map |
+| Shooter bots | `bot/brain/fighter.hpp` and its parts, `mind.hpp`, `knowledge.hpp`, `ears.hpp`, `packs.hpp`, `foe_ledger.hpp`, `team.hpp`, `map_plan.hpp`, `goals.hpp`, `map_nav.hpp`, `footwork.hpp`, `water.hpp`, `companion.hpp`, `way_through.hpp`, `handles.hpp` | The fighter (mode, goal, weapon, trigger), what it knows and hears, packs, its mind and team, the map's plan, goals and nav, footwork, water, the co-op companion, the way through a campaign map |
 | Shooter bots | `kits/shooterbots/bot_arsenal.hpp`, `item_tables.hpp`, `map_book.hpp`, `entities.hpp` | What a game hands its bots: weapons and item rows, team words, its maps' book; a map's entities |
 | Shooter kit | `genres/shooter/places.hpp` | Place names as points, the nearest named |
 | Classic plugin | `games/shooters_edge/classic/item_tables.hpp`, `item_roles.hpp`, `locs.hpp` | Item names as local info, items' roles, the .loc format |
@@ -26,7 +26,7 @@ split is the maintainer's (`docs/porting-games.md` § Bots); this page places th
 
 | | Quake | Quake II | Next |
 | --- | --- | --- | --- |
-| Movement tricks | the hop, gap and blast-jump tricks read off its people's recordings (`shooterbots/hop_start_book.hpp`; its maps' rows in `q1/bots/q1_maps.hpp`) | its own air law; the fighter on its rules (`q2/bots/q2_unit.hpp`) | its own tricks, from its own recordings |
+| Movement tricks | the hop, gap and blast-jump tricks read off its people's recordings (`shooterbots/hop_start_book.hpp`; its maps' rows in `q1/bots/q1_maps.hpp`) | its own air law; the fighter on its rules (`bot/q2/runs/q2_unit.hpp`) | its own tricks, from its own recordings |
 | Weapons and items | its arsenal (`q1/bots/q1_arsenal.cpp`) over `shooterbots/bot_arsenal.hpp` | its rows in the same shapes | its rows |
 | Team talk's words | `bots/talk.hpp`: its say lines, macros, loc file (`TeamWords`) | named off the map's items | its own wording |
 | Routes, item rules | its maps' book (`q1/bots/q1_maps.hpp` over `shooterbots/map_book.hpp`) | its maps' | its maps' |

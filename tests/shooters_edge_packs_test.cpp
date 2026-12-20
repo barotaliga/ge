@@ -10,11 +10,11 @@
 // ge:keywords test packs pack_guess fire_sound_weapon packs_obituary blast known-pack packinfer
 // ge:keywords key_obituary rlknown launcher-carrier kill-feed
 // ge:skill bots testing
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/foe_ledger.hpp"
+#include "bot/brain/mind.hpp"
+#include "bot/brain/packs.hpp"
 #include "check.hpp"
-#include "shooterbots/fighter.hpp"
-#include "shooterbots/foe_ledger.hpp"
-#include "shooterbots/mind.hpp"
-#include "shooterbots/packs.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/q1/bots/q1_arsenal.hpp"

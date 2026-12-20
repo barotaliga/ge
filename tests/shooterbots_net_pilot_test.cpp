@@ -1,4 +1,4 @@
-// The net at a bot's hands (kits/shooterbots/net_pilot.hpp): the route's goals, the modes the
+// The net at a bot's hands (bot/brain/net_pilot.hpp): the route's goals, the modes the
 // net may drive in, a net's keys driving a body along a straight route, and a stall handed back.
 //
 // ge:summary Tests: net_goals on a route, net_pilot_step driving a body and handing a stall back
@@ -7,10 +7,10 @@
 #include <memory>
 #include <vector>
 
+#include "bot/brain/net_pilot.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/pmove.hpp"
-#include "shooterbots/net_pilot.hpp"
 
 namespace sb = ge::shooterbots;
 namespace sh = ge::shooter;

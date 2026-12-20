@@ -41,7 +41,12 @@
 #include <utility>
 #include <vector>
 
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/knowledge.hpp"
+#include "bot/brain/team.hpp"
+#include "bot/brain/where.hpp"
 #include "bot/q1/match.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "brush/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -50,13 +55,8 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooter/trace.hpp"
-#include "shooterbots/fighter.hpp"
-#include "shooterbots/knowledge.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooterbots/team.hpp"
-#include "shooterbots/where.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -1916,7 +1916,7 @@ const gl::LabSpec kSpec{
     "se-team",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "kits/shooterbots/team.hpp (the roles, the key areas, the quad's timer) through "
+    "bot/brain/team.hpp (the roles, the key areas, the quad's timer) through "
     "bot/q1/match.hpp: fighters on clients of our server, teamplay on the baseline mod",
     "bots",
     "Does a team game of bots play like a team game: does each team hold its key area, take the "

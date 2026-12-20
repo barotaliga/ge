@@ -7,10 +7,10 @@
 
 #include <algorithm>
 
+#include "bot/brain/knowledge.hpp"
+#include "bot/brain/pilot.hpp"
 #include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
-#include "shooterbots/knowledge.hpp"
-#include "shooterbots/pilot.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/net/protocol.hpp"

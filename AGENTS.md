@@ -446,7 +446,7 @@ characters.
 | `kits/rooms/` | The engine's own level format (`ge::rooms`, `docs/levels.md`): rooms, openings and solids in a few bytes, the .gelv bytes and text form, rooms grown from seeds | `rooms` |
 | `kits/move/` | Character movement for the first-person games (`ge::move`, `docs/movement.md`, GPL): the knobs and presets, the step over a trace callback, the box world, the strafer, the scenarios | `move` |
 | `genres/shooter/` | The first-person shooter's simulation (`ge::shooter`): the classic player move in floats, clip hulls and their trace, hulls from brushes, the recorded scenarios | `shooter` |
-| `kits/shooterbots/` | The shooter's bots (`ge::shooterbots`): the pilot and nav, senses, aim, dodge, the fighter and its mind, what it knows, the map's plan and nav, team talk, a game's arsenal and maps' book | `shooterbots`, `bots` |
+| `kits/shooterbots/` | What the shooter's games read of the bots (`ge::shooterbots`): the nav proven by the move, sight, aim skills, traits, team talk, item tables, arsenals, maps' book, hot spots, nets' rows | `shooterbots`, `bots` |
 | `kits/progs/` | The QC VM and compiler (`ge::progs`): the progs loader and checker, the interpreter, strings, builtins and extensions, the profiler, the assembler, the QC compiler, the `qc` tool, the compiled-module VM | `progs` |
 | `games/fall_line/sim/` | Fall Line's own simulation (`fall_line_sim`): the state, the step, the course, the free ride and lifts, the bot and the field, the headless run, the hunt, the play contract | `sim` |
 | `games/fall_line/cfg/` | Fall Line's cvars (`fall_line_cfg`): every setting a cfg may change, bound to the Settings its app reads | `console` |
@@ -472,7 +472,7 @@ characters.
 | `games/shooters_edge/q1/` | The Quake and QuakeWorld module (M73): `net/` the QuakeWorld protocol, the single-player netgame and the TV, `server/` (its rules too), `client/`; left out by `SE_GAMES` like the others | `shooter`, `net` |
 | `games/shooters_edge/q2/` | Shooter's Edge's Quake II module (M60l): its own files beside the shared tree's layout (`net/`, `server/`, `client/`, `hud/`, `menu/`, `bots/`, `rules/`) | `shooter`, `net` |
 | `games/shooters_edge/hub/` | Shooter's Edge's hub binary (`sehub`): the engine's hub with the game's modes and words | `net` |
-| `bot/` | The standalone bots (`sebot`, `docs/sebot.md`, GPL): a program that joins any server as a client; `<id>/` a game's bot module (the squad, its mirror and nav), `cli/` its command line | `bots`, `shooterbots` |
+| `bot/` | The standalone bots (`sebot`, `docs/sebot.md`, GPL): a client of any server; `brain/` the brain, `<id>/` a game's module, `runs/` runs on our servers for labs, `cli/` | `bots`, `shooterbots` |
 | `games/fall_line/web/` | Fall Line's web viewer (`fall_line_viewer`, the `web` preset with `GE_WEB_GAME=fall_line`): a run's input log fetched, played again and drawn on the page's canvas | `net`, `render` |
 | `games/shooters_edge/web/` | Shooter's Edge's web viewer (`shooters_edge_viewer`, the `web` preset): the packs and a demo fetched from a hub, the match played on the page's canvas | `net` |
 | `tests/` | `<topic>_test.cpp`, one CTest case each, one executable a module; `check.hpp` (the harness), `golden.hpp`, `golden/` | `testing` |

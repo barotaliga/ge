@@ -1,7 +1,7 @@
 ---
 title: The probes that find a cause fast, and the traps of the client-fed world, the lab binaries and a rebase
 date: 2026-11-01
-scope: games/shooters_edge/labs/se_team_lab.cpp, bot/q1/match.cpp, bot/q1/mirror.cpp, kits/shooterbots/features.cpp, kits/shooterbots/fighter.hpp
+scope: games/shooters_edge/labs/se_team_lab.cpp, bot/q1/match.cpp, bot/q1/mirror.cpp, bot/brain/features.cpp, bot/brain/fighter.hpp
 concepts: [probe, trace, client-fed, mirror, bisect, loc-file, crash, stack-size, asan, digests, feature-names, labs-binary, stacked]
 ---
 

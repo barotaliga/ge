@@ -37,6 +37,7 @@
 #include <vector>
 
 #include "bot/q1/match.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "brush/write.hpp"
 #include "hub/archive.hpp"
 #include "hub/content.hpp"
@@ -47,7 +48,6 @@
 #include "lab/png.hpp"
 #include "net/address.hpp"
 #include "net/status.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/client/demo_content.hpp"
 #include "shooters_edge/client/demo_v2.hpp"
 #include "shooters_edge/client/listen.hpp"

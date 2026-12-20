@@ -17,13 +17,13 @@
 #include <memory>
 #include <string>
 
+#include "bot/brain/look_ahead.hpp"
+#include "bot/brain/pilot.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "check.hpp"
 #include "golden.hpp"
 #include "shooter/brush_hull.hpp"
-#include "shooterbots/look_ahead.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooterbots/pilot.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 
 namespace sh = ge::shooter;
 
@@ -99,7 +99,7 @@ TEST(a_run_replays_to_the_bit_and_matches_its_golden) {
   }
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# kits/shooterbots/pilot.hpp on the nav course's routes, human hands seed 7: every "
+    out << "# bot/brain/pilot.hpp on the nav course's routes, human hands seed 7: every "
            "command's origin and velocity folded (tests/shooterbots_pilot_test.cpp)\n";
     char line[32];
     std::snprintf(line, sizeof line, "%016llx\n", static_cast<unsigned long long>(h));

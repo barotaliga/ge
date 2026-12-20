@@ -1,7 +1,7 @@
 ---
 title: A fighter knows items off the map, its ears and its status bar, and every goal needs hysteresis, an end and its cause counted
 date: 2026-10-30
-scope: games/shooters_edge/profiles/items.hpp, kits/shooterbots/knowledge.cpp, kits/shooterbots/ears.cpp, kits/shooterbots/packs.cpp, kits/shooterbots/fighter.cpp, kits/shooterbots/hearing.cpp, kits/shooterbots/temper.cpp, kits/shooterbots/traits.cpp, engine/ai/choose.hpp
+scope: games/shooters_edge/profiles/items.hpp, bot/brain/knowledge.cpp, bot/brain/ears.cpp, bot/brain/packs.cpp, bot/brain/fighter.cpp, kits/shooterbots/hearing.cpp, kits/shooterbots/temper.cpp, kits/shooterbots/traits.cpp, engine/ai/choose.hpp
 concepts: [items, item-row, item-knowledge, hearing, pickup-sound, status-bar, own-pickup, packs, pick-best, hysteresis, retreat, temperament, traits, presets, lying, short-goal]
 ---
 

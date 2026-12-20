@@ -1,4 +1,4 @@
-// The pilot at a door (kits/shooterbots/pilot_movers.hpp): whether a door's leaf stands across
+// The pilot at a door (bot/brain/pilot_movers.hpp): whether a door's leaf stands across
 // a way. A door sunk to within a step of the floor is walked over; one standing in the doorway is
 // in the way; a jump down off a ledge over a door sunk level with the ledge (e1m4's trap room, its
 // door lowered into the slime pit the bot jumps across) is not held by it, while a jump up past a
@@ -12,8 +12,8 @@
 // ge:keywords test pilot door leaf sunk jump drop take-off leaf_in_way mover_in_way trap lift rises
 // ge:keywords route_on_mover ferry boards_platform board_free swim_waits pool swimmer parked-lift
 // ge:skill shooterbots testing
+#include "bot/brain/pilot_movers.hpp"
 #include "check.hpp"
-#include "shooterbots/pilot_movers.hpp"
 
 namespace {
 

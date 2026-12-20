@@ -1,7 +1,7 @@
 ---
 title: A party of campaign bots splits the work by holder each plan, and a single bot must not move a bit
 date: 2026-11-23
-scope: kits/shooterbots/party.cpp, kits/shooterbots/way_through.cpp, games/shooters_edge/q1/bots/q1_coop_episode.cpp, games/shooters_edge/q2/bots/q2_unit.cpp
+scope: bot/brain/party.cpp, bot/brain/way_through.cpp, bot/q1/runs/q1_coop_episode.cpp, bot/q2/runs/q2_unit.cpp
 concepts: [party, co-op, coop, mates, split, holder, leash, partners, determinism]
 ---
 

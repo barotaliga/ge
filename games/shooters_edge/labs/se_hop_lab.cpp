@@ -1,7 +1,7 @@
 // LAB `se-hop`: DO THE BOTS GET ROUND A REAL MAP AS FAST AS A PRO, and where does the pro know a
 // way the bots do not? A map (`--map=<a .bsp>`, or `--basedir` and `--mapname`, or the fixture
 // halls) gets the bots' nav graph (shooterbots/nav.hpp), and a set of TRIPS is run on it by the
-// pilot (games/shooters_edge/bots/pilot_run.hpp `run_route`, no server) five ways: walking (no
+// pilot (games/bot/runs/pilot_run.hpp `run_route`, no server) five ways: walking (no
 // strafe, no hop) and strafing (today's straight strafe jumps) with a person's hands, and hopping
 // as an expert (shooterbots/pilot.hpp `hop`) with practised hands, with a person's late hands and
 // with none. Every run is read by the same hop reader as a recorded player (shooterbots/hops.hpp),
@@ -39,6 +39,8 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/pilot.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
@@ -46,8 +48,6 @@
 #include "lab/lab.hpp"
 #include "shooterbots/hops.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooterbots/pilot.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/labs/move_study.hpp"
 #include "shooters_edge/labs/wire_inside.hpp"
 #include "shooters_edge/labs/wire_view.hpp"
@@ -548,8 +548,8 @@ const gl::LabSpec kSpec{
     "se-hop",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "kits/shooterbots/pilot.hpp's hop (an expert's bunny hop) against walking and strafing on a "
-    "real map's trips (games/shooters_edge/bots/pilot_run.hpp run_route), read by "
+    "bot/brain/pilot.hpp's hop (an expert's bunny hop) against walking and strafing on a "
+    "real map's trips (games/bot/runs/pilot_run.hpp run_route), read by "
     "kits/shooterbots/hops.hpp beside a recorded pro",
     "bots",
     "Do the bots get round a real map as fast as a pro when they hop, and where does the pro know "

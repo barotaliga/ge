@@ -2,7 +2,7 @@
 // deathmatch map (`--map=hipdm1`) on the pack's program, laid over the base game's packs
 // (`--game=<id1>`, `--mod=<the pack's folder>`), played by fighter bots (`--bots`) with
 // `deathmatch` and `teamplay` as asked, until the program's time or frag limit ends it or
-// `--seconds` run out (q1/bots/q1_pack_fight.hpp). Tables: each bot's frags, deaths and items
+// `--seconds` run out (bot/q1/runs/q1_pack_fight.hpp). Tables: each bot's frags, deaths and items
 // taken; every item class taken and how often; the frag log's length. Picture: the map from above
 // (the nav's floor shaded by height), every bot's trail in its colour, the items and where each bot
 // died.
@@ -23,18 +23,18 @@
 #include <utility>
 #include <vector>
 
+#include "bot/brain/knowledge.hpp"
 #include "bot/q1/match.hpp"
+#include "bot/q1/runs/q1_pack_fight.hpp"
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "pack_mod.hpp"
 #include "progs/file.hpp"
-#include "shooterbots/knowledge.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q1/bots/q1_arsenal.hpp"
-#include "shooters_edge/q1/bots/q1_pack_fight.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "vfs/pak.hpp"
 
@@ -302,7 +302,7 @@ const gl::LabSpec kSpec{
     "se-pack-dm",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/q1/bots/q1_pack_fight.hpp: a game's own deathmatch map on its own program "
+    "games/bot/q1/runs/q1_pack_fight.hpp: a game's own deathmatch map on its own program "
     "(a mission pack's), played by fighters",
     "bots",
     "Does a mission pack's deathmatch map play under the pack's own program: do bots frag, die, "

@@ -126,13 +126,13 @@ voice: they hear each other through teamsays alone.
 
 `--coop=escort` makes each bot a co-op campaign's companion (`BotTeamConfig::coop`): once the first
 player who is not one of its squad is on the map, he is its leader, and the companion's brain
-(`kits/shooterbots/companion.hpp`) takes over from the match's: it keeps at his shoulder, takes on
+(`bot/brain/companion.hpp`) takes over from the match's: it keeps at his shoulder, takes on
 the monsters that come for him, presses the buttons he needs, leaves the exit to him, and every
 player is its friend. A map change sets it up afresh and it finds him again. It says no `ready`:
 a campaign has no lobby.
 
 `--coop=helper` makes each bot one of a party that works the level instead
-(`kits/shooterbots/party.hpp`): it plays the level's way through (keys, buttons, monsters) near the
+(`bot/brain/party.hpp`): it plays the level's way through (keys, buttons, monsters) near the
 people, with the heals left to them, out of their way and never into an exit; the squad's helpers
 split the map between them, and one stuck where nothing leads out asks for a new start (`kill`).
 

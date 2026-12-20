@@ -1,4 +1,4 @@
-// The match strategy a side followed (kits/shooterbots/match_strategy.hpp): control kept is hold,
+// The match strategy a side followed (bot/brain/match_strategy.hpp): control kept is hold,
 // control won back is retake, control lacked is trade or give by the frags taken, and the last
 // minute of a recording has no label.
 //
@@ -8,8 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/match_strategy.hpp"
 #include "check.hpp"
-#include "shooterbots/match_strategy.hpp"
 
 namespace sb = ge::shooterbots;
 

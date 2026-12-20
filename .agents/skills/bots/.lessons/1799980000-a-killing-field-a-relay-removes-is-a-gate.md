@@ -1,7 +1,7 @@
 ---
 title: A killing field a relay removes is a gate, Quake II's bot view hides triggers, and a plate rule from one map caught another
 date: 2026-11-29
-scope: kits/shooterbots/map_nav.cpp, kits/shooterbots/way_through.cpp, kits/shooterbots/way_parts.cpp, games/shooters_edge/q2/server/q2_server.cpp
+scope: bot/brain/map_nav.cpp, bot/brain/way_through.cpp, bot/brain/way_parts.cpp, games/shooters_edge/q2/server/q2_server.cpp
 concepts: [hurt-gate, trigger-hurt, killtarget, way-gates, hopeful, quake2-mirror, blade-plate, boss1]
 ---
 

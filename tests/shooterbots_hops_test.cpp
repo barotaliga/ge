@@ -12,13 +12,13 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/pilot.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "check.hpp"
 #include "core/libm/libm.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/pmove.hpp"
 #include "shooterbots/hops.hpp"
-#include "shooterbots/pilot.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 
 namespace sh = ge::shooter;
 

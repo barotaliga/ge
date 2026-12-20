@@ -3,7 +3,7 @@
 // ge:summary Tests the view book's parser, octants and lookup
 // ge:keywords view-book viewbook test
 // ge:skill testing bots
-#include "shooterbots/view_book.hpp"
+#include "bot/brain/view_book.hpp"
 
 #include "check.hpp"
 

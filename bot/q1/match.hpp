@@ -30,17 +30,17 @@
 #include <utility>
 #include <vector>
 
+#include "bot/brain/bot_view.hpp"
+#include "bot/brain/features.hpp"
+#include "bot/brain/pilot.hpp"
+#include "bot/brain/view_book.hpp"
 #include "progs/file.hpp"
 #include "shooter/vec.hpp"
 #include "shooterbots/aim.hpp"
 #include "shooterbots/bot_arsenal.hpp"
-#include "shooterbots/bot_view.hpp"
-#include "shooterbots/features.hpp"
 #include "shooterbots/net.hpp"
-#include "shooterbots/pilot.hpp"
 #include "shooterbots/temper.hpp"
 #include "shooterbots/traits.hpp"
-#include "shooterbots/view_book.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/labs/chase_read.hpp"

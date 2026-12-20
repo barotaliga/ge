@@ -14,15 +14,15 @@
 #include <utility>
 #include <vector>
 
+#include "bot/brain/buttons.hpp"
+#include "bot/brain/companion.hpp"
+#include "bot/brain/foe_ledger.hpp"
+#include "bot/brain/knowledge.hpp"
+#include "bot/brain/map_nav.hpp"
+#include "bot/brain/mind.hpp"
+#include "bot/brain/packs.hpp"
 #include "core/num_text.hpp"
 #include "progs/text.hpp"
-#include "shooterbots/buttons.hpp"
-#include "shooterbots/companion.hpp"
-#include "shooterbots/foe_ledger.hpp"
-#include "shooterbots/knowledge.hpp"
-#include "shooterbots/map_nav.hpp"
-#include "shooterbots/mind.hpp"
-#include "shooterbots/packs.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/bots/command_pace.hpp"
 #include "shooters_edge/bots/talk.hpp"

@@ -1,12 +1,12 @@
-// The pilot's modes as the bot reads them (kits/shooterbots/pilot.hpp): a jump lined up, run at
+// The pilot's modes as the bot reads them (bot/brain/pilot.hpp): a jump lined up, run at
 // and flown is the pilot's own view, so a spot the bot watches waits meanwhile (e1m4's trap room:
 // a button watched across the slime pit held the view off the jump across it for 300 s).
 //
 // ge:summary Tests for the pilot's modes that keep the view: a jump's run-up, run and flight
 // ge:keywords test pilot mode leaping_mode run-up jump air look watch view button-poke
 // ge:skill shooterbots testing
+#include "bot/brain/pilot.hpp"
 #include "check.hpp"
-#include "shooterbots/pilot.hpp"
 
 namespace {
 

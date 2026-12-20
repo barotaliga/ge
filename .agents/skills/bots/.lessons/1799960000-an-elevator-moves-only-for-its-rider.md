@@ -1,7 +1,7 @@
 ---
 title: An elevator moves only for its rider, so its shaft and its boarding depend on where it stands now
 date: 2026-11-28
-scope: kits/shooterbots/nav_elevator.cpp, kits/shooterbots/pilot_plan.cpp, kits/shooterbots/pilot.cpp
+scope: bot/brain/nav_elevator.cpp, bot/brain/pilot_plan.cpp, bot/brain/pilot.cpp
 concepts: [elevator, moving-platform, shaft, car, button, new-plat, dissolution]
 ---
 
