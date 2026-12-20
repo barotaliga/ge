@@ -5,7 +5,7 @@
 #include "shooters_edge/q3/server/q3_map_level.hpp"
 
 #include "brush/read.hpp"
-#include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/net/q3_brush_collide.hpp"
 
 namespace shooters_edge::server {
 

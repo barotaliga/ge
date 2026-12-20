@@ -4,7 +4,7 @@
 // ge:keywords q3 server-message instantiate q3records
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_server_message_test.cpp
-#include "shooters_edge/q3/server/q3_server_message.hpp"
+#include "shooters_edge/q3/net/q3_server_message.hpp"
 
 #include "gen3/server_message_impl.hpp"
 

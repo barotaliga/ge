@@ -10,12 +10,12 @@
 #include "shooter/entity.hpp"
 #include "shooter/pmove.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
+#include "shooters_edge/q3/defs/q3_config_strings.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_entity.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
-#include "shooters_edge/q3/server/q3_brush_collide.hpp"
-#include "shooters_edge/q3/server/q3_entity.hpp"
-#include "shooters_edge/q3/server/q3_game.hpp"
+#include "shooters_edge/q3/net/q3_brush_collide.hpp"
 
 namespace shooters_edge::net {
 
@@ -270,7 +270,8 @@ void Q3ClientMirror::update() {
   // The names and the frags.
   const int me = st.has_game ? st.game.client : -1;
   for (int i = 0; i < sv.set.maxclients; i++) {
-    const std::string& p = st.game.strings[static_cast<size_t>(server::kQ3CsPlayers + i)];
+    const std::string& p =
+        st.game.strings[static_cast<size_t>(server::kQ3CsPlayers) + static_cast<size_t>(i)];
     const bool in = !p.empty();
     sv.clients[static_cast<size_t>(i)].active = in;
     sh::WorldClient& w = s.world.clients[i];

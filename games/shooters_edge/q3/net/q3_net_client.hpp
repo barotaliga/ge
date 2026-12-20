@@ -21,7 +21,7 @@
 #include "gen3/client_end.hpp"
 #include "net/address.hpp"
 #include "shooters_edge/q3/net/q3_net_server.hpp"
-#include "shooters_edge/q3/server/q3_server_message.hpp"
+#include "shooters_edge/q3/net/q3_server_message.hpp"
 
 namespace shooters_edge::net {
 

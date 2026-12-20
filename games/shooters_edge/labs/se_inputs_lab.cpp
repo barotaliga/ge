@@ -58,6 +58,7 @@
 #include "shooters_edge/q2/net/q2_game_tv.hpp"
 #include "shooters_edge/q2/net/q2_net.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
+#include "shooters_edge/q3/net/q3_brush_collide.hpp"
 #include "shooters_edge/q3/net/q3_command_replay.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
 #include "shooters_edge/q3/net/q3_net_client.hpp"
@@ -66,7 +67,6 @@
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/net/q3_serve_tv.hpp"
 #include "shooters_edge/q3/net/q3_tv.hpp"
-#include "shooters_edge/q3/server/q3_brush_collide.hpp"
 #include "ui/raster.hpp"
 
 namespace {

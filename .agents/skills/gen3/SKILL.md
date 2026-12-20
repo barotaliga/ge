@@ -81,7 +81,7 @@ and records; the kit never includes the game. What a game hands in:
 scope (`template bool ge::gen3::read_server_message<Q3Records>(...);`). Everyone else includes
 the declaring header. The game keeps its old names as aliases (`using Q3ServerStream =
 ge::gen3::ServerStream<Q3Records>`), so its callers do not change. Quake III Arena's instantiating
-files are the pattern: `q3/server/q3_server_message.cpp`, `q3_space.cpp`, `q3_brush_collide.cpp`,
+files are the pattern: `q3/net/q3_server_message.cpp`, `q3_space.cpp`, `q3_brush_collide.cpp`,
 `q3/net/q3_net_server.cpp`, `q3_net_client.cpp`, `q3_tv.cpp` and `q3/client/q3_demo_dm68.cpp`.
 A game whose releases differ on the wire (Return to Castle Wolfenstein's single player and
 multiplayer) keeps one set of records and one `Records` template over the release
