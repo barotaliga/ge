@@ -115,12 +115,14 @@ constexpr float kOpenWhites = 0.8f;
 // demo's jump): TAA-U's history starts over, m.
 constexpr double kCutM = 3.0;
 
-// The map's own sky (its pick) at the picture's sv_hour (the map's own at -1), dressed on `view`;
+// The map's own sky (its pick) at the picture's sv_hour (the map's own at -1), its clouds on
+// sv_wind and sv_wind_dir when they are set, dressed on `view`;
 // the title dresses its own.
 ba::SkyPick dress_world_sky(const WorldDraw& f, gr::FrameView& view) {
   // At the map's own hour (-1) a dark sky texture is the map's night, a bright one its day.
   ba::SkyPick sky = f.dark ? f.night : f.sky;
   if (f.picture->air.hour >= 0) ba::at_hour(sky, f.night, f.picture->air.hour);
+  ba::air_over_sky(f.picture->air, sky);  // sv_wind and sv_wind_dir aloft, when set
   if (!f.own_sky) ba::dress_sky(view, sky, f.top_y, view.time_s);
   return sky;
 }
@@ -763,7 +765,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
                            .flash_blend = f.picture->flash_blend,
                            .full_lit_once = on.beams,
                            .soft_light = o.mode == ba::Mode::classic && f.picture->software(),
-                           .grey_light = !coloured};
+                           .grey_light = !coloured,
+                           .own_light_items = o.mode == ba::Mode::classic};
     f.models.skin_choice = {.noskins = f.picture->noskins,
                             .stock = f.picture->stock_figures,
                             .base = f.picture->base_skin,

@@ -284,8 +284,41 @@ Look choose_figure(const SkinChoice& choice, std::string_view model, std::string
   return out;
 }
 
+namespace {
+
+// A face's own light, in the lightmap's units (1: as painted): the mean of its first style's
+// luxels; a face the map stores no light for is drawn at full light (255).
+double face_light(const br::Map& item, const br::Surface& surf) {
+  constexpr double kFull = 255.0 / 128;
+  if (surf.lightmap < 0 || size_t(surf.lightmap) >= item.lightmaps.size()) return kFull;
+  const br::Lightmap& l = item.lightmaps[size_t(surf.lightmap)];
+  const size_t n = size_t(l.width) * l.height * 3;
+  if (n == 0 || l.offset + n > item.light_rgb.size()) return kFull;
+  double sum = 0;
+  for (size_t i = 0; i < n; i++) sum += item.light_rgb[l.offset + i];
+  return sum / double(n) / 128;
+}
+
+gr::MorphModel brush_morph(const br::Map& item, std::span<const uint8_t> palette, bool lit,
+                           double* most);
+
+}  // namespace
+
 gr::MorphModel morph_from_brush(const br::Map& item, std::span<const uint8_t> palette) {
+  return brush_morph(item, palette, false, nullptr);
+}
+
+gr::MorphModel morph_from_brush_lit(const br::Map& item, std::span<const uint8_t> palette,
+                                    double* most) {
+  return brush_morph(item, palette, true, most);
+}
+
+namespace {
+
+gr::MorphModel brush_morph(const br::Map& item, std::span<const uint8_t> palette, bool lit,
+                           double* most) {
   gr::MorphModel out;
+  if (most != nullptr) *most = 1;
   std::vector<float> pos, nrm;
   struct Piece {
     uint32_t surface = 0;
@@ -331,6 +364,12 @@ gr::MorphModel morph_from_brush(const br::Map& item, std::span<const uint8_t> pa
     pieces.push_back(p);
   }
   if (pieces.empty()) return out;
+  // The brightest face's light: every face's texels drawn under it by their own.
+  double top = 0;
+  if (lit) {
+    for (const Piece& p : pieces) top = std::max(top, face_light(item, item.surfaces[p.surface]));
+    if (most != nullptr) *most = top;
+  }
   const uint32_t skin_h = shelf_y + shelf_h;
   out.skin.width = kSkinWidth;
   out.skin.height = skin_h;
@@ -339,6 +378,8 @@ gr::MorphModel morph_from_brush(const br::Map& item, std::span<const uint8_t> pa
   for (const Piece& p : pieces) {
     const br::Surface& surf = item.surfaces[p.surface];
     const br::Texture& tex = item.textures[surf.texture];
+    // The face's light under the brightest's, as a texel's linear colour is darkened by it.
+    const double dim = !lit || top <= 0 ? 1.0 : lm::pow(face_light(item, surf) / top, 2.2);
     for (uint32_t j = 0; j < p.h; j++) {
       for (uint32_t i = 0; i < p.w; i++) {
         const int32_t sx =
@@ -349,6 +390,12 @@ gr::MorphModel morph_from_brush(const br::Map& item, std::span<const uint8_t> pa
         const size_t at = size_t(p.y + j) * kSkinWidth + p.x + i;
         colour_of(palette, index, &out.skin.rgba[at * 4]);
         out.skin.marks[at] = index >= kFullbrightFirst ? gr::kMarkGlow : gr::kMarkPlain;
+        if (dim < 1 && index < kFullbrightFirst)  // a glowing texel keeps its light
+          for (size_t c = 0; c < 3; c++) {
+            uint8_t& v = out.skin.rgba[at * 4 + c];
+            const double e = ge::brush::srgb_encode(ge::brush::srgb_decode(v) * dim);
+            v = uint8_t(std::clamp(e * 255 + 0.5, 0.0, 255.0));
+          }
       }
     }
     for (uint32_t t = surf.first; t + 2 < surf.first + surf.count; t += 3) {
@@ -373,6 +420,8 @@ gr::MorphModel morph_from_brush(const br::Map& item, std::span<const uint8_t> pa
   out.normals.push_back(std::move(nrm));
   return out;
 }
+
+}  // namespace
 
 std::vector<gr::SpriteFrame> sprite_frames_of(const mo::Sprite& sprite,
                                               std::span<const uint8_t> palette) {

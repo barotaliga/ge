@@ -49,3 +49,26 @@ TEST(the_wind_blows_from_its_bearing_and_a_still_air_is_still) {
   ba::wind_air(c, 5, air);
   CHECK(std::fabs(air[0]) + std::fabs(air[1]) + std::fabs(air[2]) < 1e-9);
 }
+
+TEST(the_maps_own_wind_is_a_breeze_over_the_floors_and_leaves_the_sky_its_own) {
+  con::Cvars cvars;
+  ba::AirCvars c;
+  ba::add_air_cvars(cvars, c);
+  CHECK(c.wind < 0 && c.wind_from < 0);  // the map's own by default
+  CHECK(std::fabs(ba::ground_wind(c) - ba::kGroundWind) < 1e-12);
+  CHECK(std::fabs(ba::ground_from(c) - ba::kGroundFrom) < 1e-12);
+  ba::SkyPick sky = ba::pick_sky({}, "e1m1");
+  ba::night_over(sky, "e1m1");
+  const double own = sky.wind, own_from = sky.wind_from;
+  ba::air_over_sky(c, sky);
+  CHECK_BITS(sky.wind, own);
+  CHECK_BITS(sky.wind_from, own_from);
+  // Set, the wind is the same over the floors and aloft, where the clouds drift on it.
+  cvars.set("sv_wind", "20", con::Source::local);
+  cvars.set("sv_wind_dir", "90", con::Source::local);
+  ba::air_over_sky(c, sky);
+  CHECK(std::fabs(sky.wind - 20) < 1e-12);
+  CHECK(std::fabs(sky.wind_from - 3.14159265358979323846 / 2) < 1e-12);
+  CHECK(std::fabs(ba::ground_wind(c) - 20) < 1e-12);
+  CHECK(std::fabs(ba::ground_from(c) - 90) < 1e-12);
+}
