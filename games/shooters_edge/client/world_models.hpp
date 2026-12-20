@@ -319,6 +319,11 @@ struct ModelKind {
   float glow_spin = 0, glow_scale = 0;
   models::Groups frames, skins;
   bool spin = false, synced = true;
+  // A brush item in its own light (the classic look, InPlace::own_light_items): its morph model
+  // with each face darkened by the item map's own light (app/classic_models.hpp's
+  // morph_from_brush_lit) and the brightest face's light, lightmap units; kNone: none.
+  uint32_t own_lit = kNone;
+  float own_level = 1;
   bool q2_turns = false;  // one of Quake II's items that turn where they lie (sq_turns)
   uint32_t flags = 0;     // a model file's effect flags (effects.hpp's kTrailGib, ...)
   // The colour its pack skin's glowing texels paint (linear, brightest channel 1) and their share
@@ -547,6 +552,10 @@ struct InPlace {
   bool soft_light = false;
   // r_colored_lights 0 (look.hpp's `lights_coloured`): the map's light on every model grey.
   bool grey_light = false;
+  // The classic look: a brush item (Quake's health and ammo boxes, its exploding crates) lit by
+  // its own map's light, as the games drew one (no floor light, no dynamic light, no side), never
+  // by the floor under it.
+  bool own_light_items = false;
 };
 
 // `ragdolls` (v_ragdoll; null: off, every body dropped): a figure of the table that starts to die

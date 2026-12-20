@@ -703,6 +703,20 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
       g.shade_dir[1] = g.shade_dir[2] = 0;
       g.shade_back = 0;
     }
+    // A brush item in the classic look: its own map's light, as the games drew it (a model of
+    // its own file takes no dynamic light, and its faces keep the light they were built with).
+    if (in_place.own_light_items && k.is == ModelKind::Is::brush &&
+        k.own_lit != ModelKind::kNone && !p.infra_red && !p.full_bright && fullbright == 0) {
+      g.model = k.own_lit;
+      const double level =
+          in_place.soft_light ? std::pow(double(k.own_level), 2.2) : double(k.own_level);
+      for (int c = 0; c < 3; c++) {
+        g.ambient[c] = float(level * brightness * in_place.light * p.colormod[c]);
+        g.shade[c] = 0;
+      }
+      g.shade_back = 0;
+      g.self_shadow = 0;
+    }
     g.outdoor = 0;
     // Quake II's software renderer has no glowing texels on a model (its colour map keeps no
     // fullbright colours), so its skins' marks stay as lit as the rest of the skin.
