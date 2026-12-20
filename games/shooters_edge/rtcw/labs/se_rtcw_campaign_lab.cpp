@@ -10,7 +10,10 @@
 // spawn table for the campaign: a third table says, a map, how many blocks it has, how many spawn,
 // how many are items, how many carry a level script and how many of those find their block in the
 // map's script, how many the campaign leaves out, how many free themselves as they spawn (editor
-// marks, lights, unused path corners) and how many have no class (named in the notes).
+// marks, lights, unused path corners), how many have no class (named in the notes), and how many
+// commands their script blocks hold and how many of those cannot run: they name something the map
+// lacks or miss a word the game needs (each named in the notes with its file and line). The
+// shipped scripts hold a few such commands in branches the maps never take.
 //
 // The team game's maps (`maps/mp_*`) are left out: their scripts use the multiplayer release's
 // own actions, which come with its rules.
@@ -35,6 +38,7 @@
 #include "brush/read.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
+#include "shooters_edge/rtcw/server/rtcw_script_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_run.hpp"
 #include "shooters_edge/rtcw/server/rtcw_spawn.hpp"
 #include "vfs/zip.hpp"
@@ -229,10 +233,10 @@ struct WalkHost {
 void spawn_maps(lab::Lab& l, const Files& files) {
   lab::LabTable table{"Each map's entities spawned for the campaign",
                       {"map", "blocks", "spawned", "items", "scripted", "with a block", "left out",
-                       "gone", "no class"},
+                       "gone", "no class", "commands", "cannot run"},
                       {}};
   std::map<std::string, int> missing;  // class without a spawn -> blocks
-  int64_t spawned = 0, no_class = 0, maps = 0;
+  int64_t spawned = 0, no_class = 0, maps = 0, all_commands = 0, all_refused = 0;
   for (const auto& [path, text] : files) {
     if (!ends_with(path, ".ents")) continue;
     const std::string stem = path.substr(5, path.size() - 5 - 5);
@@ -253,33 +257,49 @@ void spawn_maps(lab::Lab& l, const Files& files) {
     // the script's blocks, to see which scripted entities find theirs
     std::vector<std::string> names;
     const auto script = files.find("maps/" + stem + ".script");
-    if (script != files.end()) {
-      for (const std::string& n :
-           sv::RtcwScriptFile(sv::RtcwScriptKind::kEntity, script->first, script->second).names())
-        names.push_back(lower(n));
-    }
-    int items = 0, scripted = 0, found = 0;
+    const sv::RtcwScriptFile file(sv::RtcwScriptKind::kEntity,
+                                  script != files.end() ? script->first : std::string(),
+                                  script != files.end() ? script->second : std::string());
+    for (const std::string& n : file.names()) names.push_back(lower(n));
+    int items = 0, scripted = 0, found = 0, commands = 0, refused = 0;
     for (const sv::RtcwSpEntity& e : level.entities) {
       items += e.item != 0;
       if (!e.scripted) continue;
       ++scripted;
-      found += std::find(names.begin(), names.end(), lower(e.script_name)) != names.end();
+      if (std::find(names.begin(), names.end(), lower(e.script_name)) == names.end()) continue;
+      ++found;
+      // every command of its block read against the spawned level
+      const sv::RtcwScriptRead read = file.read(e.script_name);
+      for (const sv::RtcwScriptEvent& ev : read.block.events) {
+        for (const sv::RtcwScriptAction& a : ev.actions) {
+          sv::RtcwEntityCommand command;
+          std::string fault;
+          ++commands;
+          if (sv::rtcw_entity_command_read(a, level, command, fault)) continue;
+          ++refused;
+          l.note(file.path() + ":" + std::to_string(a.line) + ": " + fault);
+        }
+      }
     }
+    all_commands += commands;
+    all_refused += refused;
     for (const std::string& n : level.notes) ++missing[n];
     ++maps;
     spawned += static_cast<int64_t>(level.entities.size());
     no_class += static_cast<int64_t>(level.notes.size());
-    table.rows.push_back({stem, std::to_string(blocks.size()),
-                          std::to_string(level.entities.size()), std::to_string(items),
-                          std::to_string(scripted), std::to_string(found),
-                          std::to_string(level.dropped), std::to_string(level.gone),
-                          std::to_string(level.notes.size())});
+    table.rows.push_back(
+        {stem, std::to_string(blocks.size()), std::to_string(level.entities.size()),
+         std::to_string(items), std::to_string(scripted), std::to_string(found),
+         std::to_string(level.dropped), std::to_string(level.gone),
+         std::to_string(level.notes.size()), std::to_string(commands), std::to_string(refused)});
   }
   if (maps == 0) return;
   l.table(table);
   for (const auto& [n, count] : missing) l.note(n + " (" + std::to_string(count) + " blocks)");
   l.metric("entities-spawned", static_cast<double>(spawned), "count");
   l.metric("entities-without-class", static_cast<double>(no_class), "count");
+  l.metric("entity-commands-read", static_cast<double>(all_commands), "count");
+  l.metric("entity-commands-broken", static_cast<double>(all_refused), "count");
 }
 
 void run(lab::Lab& l) {

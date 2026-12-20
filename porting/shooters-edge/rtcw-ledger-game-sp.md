@@ -503,22 +503,22 @@ The entity script is `maps/<map>.script` (or the file g_scriptName names): one b
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| eact.gotomarker | gotomarker <target> <speed> [accel/deccel] [turntotarget] [wait] | moves the entity to a marker at speed (rounded to whole 50 ms), easing in or out, turning to face it, optionally holding until there | game | missing | rank 1:  |
-| eact.playsound | playsound <sound or name> [looping] | plays a sound on the entity, or loops it | game | missing | rank 1:  |
-| eact.playanim | playanim <start> <end> [looping <forever or ms>] [rate <fps>] | plays model frames on a script model | game | missing | rank 1:  |
+| eact.gotomarker | gotomarker <target> <speed> [accel/deccel] [turntotarget] [wait] | moves the entity to a marker at speed (rounded to whole 50 ms), easing in or out, turning to face it, optionally holding until there | game | partial | rtcw/server/rtcw_script_entity.hpp reads it and finds its marker; the move runs with the game's frame |
+| eact.playsound | playsound <sound or name> [looping] | plays a sound on the entity, or loops it | game | partial | rtcw/server/rtcw_script_entity.hpp reads it; plays with the game's frame |
+| eact.playanim | playanim <start> <end> [looping <forever or ms>] [rate <fps>] | plays model frames on a script model | game | partial | rtcw/server/rtcw_script_entity.hpp reads it and works out the frame and hold (rtcw_entity_anim); applied with the game's frame |
 | eact.wait | wait <ms> | holds the event for a time | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
-| eact.trigger | trigger <ainame or scriptname> <name> | fires a trigger event in an AI cast's or an entity's script | game | missing | rank 1:  |
-| eact.alertentity | alertentity <targetname> | uses (alerts) every entity with that targetname | game | missing | rank 1:  |
+| eact.trigger | trigger <ainame or scriptname> <name> | fires a trigger event in an AI cast's or an entity's script | game | partial | rtcw/server/rtcw_script_entity.hpp finds the cast or scripted thing; rtcw_script_trigger_done the run rule; sent with the game's frame |
+| eact.alertentity | alertentity <targetname> | uses (alerts) the first entity with that targetname, or a cast's alert | game | partial | rtcw/server/rtcw_script_entity.hpp finds it (the first of the name); used with the game's frame |
 | eact.accum | accum <n> <inc, set, random, bitset, bitreset, abort_if_less_than, abort_if_greater_than, abort_if_not_equal, abort_if_equal, abort_if_bitset, abort_if_not_bitset> <m> | per-entity counters 0-7 with tests that stop the event | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
-| eact.missionfailed | missionfailed [seconds] [reason] | plays the fail music, fades sound, centre prints the failure reason (missionfail<n>), fades the screen and reloads the last save after the delay (6 s) | game | missing | rank 1:  |
-| eact.missionsuccess | missionsuccess <objective> [nodisplay] | marks an objective done (g_objective<n>), shows the new-objective icon unless nodisplay; holds while the player is dead | game | missing | rank 1:  |
-| eact.print | print <text> | prints text (debugging) | game | missing | rank 3:  |
-| eact.faceangles | faceangles <pitch> <yaw> <roll> <ms or gototime> [accel/deccel] | turns the entity to angles over a time | game | missing | rank 1:  |
+| eact.missionfailed | missionfailed [seconds] [reason] | plays the fail music, fades sound, centre prints the failure reason (missionfail<n>), fades the screen and reloads the last save after the delay (6 s) | game | partial | rtcw/server/rtcw_script_entity.hpp reads it; the level end comes later |
+| eact.missionsuccess | missionsuccess <objective> [nodisplay] | marks an objective done (g_objective<n>), shows the new-objective icon unless nodisplay; holds while the player is dead | game | partial | rtcw/server/rtcw_script_entity.hpp reads it; objectives come with the level end |
+| eact.print | print <text> | prints text (debugging) | game | partial | rtcw/server/rtcw_script_entity.hpp reads it |
+| eact.faceangles | faceangles <pitch> <yaw> <roll> <ms or gototime> [accel/deccel] | turns the entity to angles over a time | game | partial | rtcw/server/rtcw_script_entity.hpp reads it and starts the turn (rtcw_entity_turn); the turn runs with the game's frame |
 | eact.resetscript | resetscript | jumps back to the start of the current event | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
-| eact.attachtotag | attachtotag <target> <tag> | attaches the entity to a tag on another model | game | missing | rank 2:  |
+| eact.attachtotag | attachtotag <target> <tag> | attaches the entity to a tag on another model | game | partial | rtcw/server/rtcw_script_entity.hpp finds the parent; tags come with the models |
 | eact.halt | halt | stops all movement | game | missing | rank 2:  |
 | eact.stopsound | stopsound | stops the entity's looping sound | game | missing | rank 2:  |
-| eact.startcam | startcam <camera file> | starts a spline camera view on the player | game | missing | rank 1:  |
+| eact.startcam | startcam <camera file> | starts a spline camera view on the player | game | partial | rtcw/server/rtcw_script_entity.hpp reads it; cameras come later |
 | eact.entityscriptname | entityscriptname <file> | changes the entity script file for the next level | game | missing | rank 3:  |
 | eact.aiscriptname | aiscriptname <file> | changes the AI script file for the next level | game | missing | rank 3:  |
 | eact.wm_mapdescription | wm_mapdescription "<text>" | multiplayer map description config string | game | missing | rank 3: multiplayer |
@@ -534,7 +534,7 @@ The entity script is `maps/<map>.script` (or the file g_scriptName names): one b
 | eact.wm_set_round_timelimit | wm_set_round_timelimit <n> | sets timelimit | game | missing | rank 3: multiplayer |
 | eact.backupscript | backupscript | saves the script position (stopping any move) to resume later | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
 | eact.restorescript | restorescript | resumes from the saved position | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
-| eact.sethealth | sethealth <n> | sets the entity's health | game | missing | rank 2:  |
+| eact.sethealth | sethealth <n> | sets the entity's health | game | partial | rtcw/server/rtcw_script_entity.hpp reads it |
 | eact.mu_start | mu_start <file> <fade ms> | starts music fading up | game | missing | rank 1:  |
 | eact.mu_play | mu_play <file> [fade ms] | plays music at once | game | missing | rank 1:  |
 | eact.mu_stop | mu_stop <fade ms> | fades the music out | game | missing | rank 1:  |

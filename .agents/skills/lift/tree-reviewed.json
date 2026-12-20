@@ -138,6 +138,12 @@
       "name": "TEST",
       "level": "fail",
       "why": "struct: a list of key/value blocks in braces checked field by field, the shape any test of a key/value reader has (tests/morph_skin_file_test.cpp is another); test idiom, no routine shared"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/server/rtcw_script_entity.hpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct: an enum of bit flags and a struct of plain fields with defaults, the shape games/shooters_edge/q2/server/q2_wire.hpp's file scope also has (names blanked, the runs are declarations: type, name, = value;); a declaration idiom, no routine shared, and GPL-2.0-or-later code a GPL-3.0 directory may take"
     }
   ]
 }
