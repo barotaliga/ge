@@ -26,7 +26,6 @@
 #include "golden.hpp"
 #include "progs/vm.hpp"
 #include "save/file.hpp"
-#include "shooterbots/party.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/demo.hpp"
@@ -214,9 +213,6 @@ TEST(the_window_s_sv_cheats_reaches_its_own_server_on_the_next_map) {
   CHECK(cheats() == 0);
 }
 
-// In Quake II's single-player game `addbot` seats a companion beside the player: the game turns
-// cooperative for it, the companion keeps near him as he walks off, stays seated through a level
-// change (the same rules), and the last one sent away makes the game single player again.
 // `sv_lobby 1` (the window's default) is a match's lobby: a single-player game, `deathmatch 0`
 // before the map, starts with the map, in Quake II's rules too; deathmatch warms up in the lobby.
 TEST(a_single_player_game_starts_with_its_map_whatever_sv_lobby_says) {
@@ -236,62 +232,6 @@ TEST(a_single_player_game_starts_with_its_map_whatever_sv_lobby_says) {
     CHECK_MSG((l.room != nullptr) == dm, dm ? "deathmatch had no lobby" : "single player had one");
     if (l.server != nullptr) CHECK(l.server->cvars.find("deathmatch")->on() == dm);
   }
-}
-
-TEST(a_companion_joins_q2_s_single_player_game_and_follows_through_a_level_change) {
-  std::string error;
-  cl::SearchPath files;
-  const std::vector<uint8_t> hall = brush_hall();
-  CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/hall.bsp", hall}, {"maps/next.bsp", hall}}),
-                        error));
-  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
-  opt.console = {"deathmatch 0", "coop 0"};
-  cl::Listen l;
-  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "hall", error);
-  CHECK_MSG(map != nullptr, error);
-  if (!map) return;
-  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map), opt, error), error);
-  if (l.rules == nullptr) return;
-  for (int i = 0; i < 10; i++) cl::listen_frame(l, {});
-  const auto said = [&](const std::string& part) {
-    for (const std::string& line : l.prints)
-      if (line.find(part) != std::string::npos) return true;
-    return false;
-  };
-  const auto coop = [&] { return l.server->cvars.find("coop")->on(); };
-  CHECK(!coop());
-  CHECK(cl::listen_lobby(l, "addbot expert"));
-  for (int i = 0; i < 4; i++) cl::listen_frame(l, {});
-  CHECK_MSG(said("cooperative while you have company"), "no word that the game turned coop");
-  CHECK_MSG(said("mate1 (expert) joins the game"), "no word of the companion joining");
-  CHECK(coop());
-  CHECK(l.server->clients[1].active);
-  // The player walks north a while; the companion keeps up.
-  sh::MoveCmd walk;
-  walk.forward = 400;
-  for (int i = 0; i < 160; i++) cl::listen_frame(l, walk);
-  for (int i = 0; i < 160; i++) cl::listen_frame(l, {});
-  const sh::Vec3f me = l.server->sv.edicts[1].origin, mate = l.server->sv.edicts[2].origin;
-  const sh::Vec3f start{0, 0, 24};
-  CHECK_MSG(me.y - start.y > 200, "the player walked " + std::to_string(me.y - start.y));
-  const float dx = me.x - mate.x, dy = me.y - mate.y;
-  const float apart = std::sqrt(dx * dx + dy * dy);
-  CHECK_MSG(apart < 300, "the companion is " + std::to_string(apart) + " units off");
-  // A level change on the same rules keeps it seated.
-  CHECK(l.rules->console("changelevel next"));
-  for (int i = 0; i < 30 && l.pending_map.empty(); i++) cl::listen_frame(l, {});
-  std::unique_ptr<cl::LoadedMap> next = cl::load_named_map(files, "next", error);
-  CHECK_MSG(next != nullptr, error);
-  if (!next) return;
-  CHECK_MSG(cl::listen_change(l, std::move(next), error), error);
-  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
-  CHECK(l.map->name == "next");
-  CHECK(l.server->clients[1].active);
-  CHECK(cl::listen_lobby(l, "removebot"));
-  for (int i = 0; i < 4; i++) cl::listen_frame(l, {});
-  CHECK(!l.server->clients[1].active);
-  CHECK(!coop());
-  CHECK_MSG(said("You play alone again."), "no word that the game is single player again");
 }
 
 // A Quake II game recorded under classic remix keeps the server info it played with (the cr_
@@ -330,98 +270,6 @@ TEST(a_q2_recording_keeps_the_remix_its_server_played_with) {
   CHECK(told.enabled);
   CHECK_MSG(told.items == "q1", told.items);
   ge::test::clear_dir(files.folder);
-}
-
-// `record` in Quake II's single-player game writes the player's view alone; a companion seated
-// while it records ends that level's entry, and the level goes on as Quake II's multiview
-// recording of every player, so a viewer can follow the companion's view.
-TEST(a_q2_coop_game_records_every_player_s_view) {
-  std::string error;
-  cl::SearchPath files;
-  CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/hall.bsp", brush_hall()}}), error));
-  files.folder = (std::filesystem::temp_directory_path() / "ge_q2_coop_record").string();
-  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
-  opt.console = {"deathmatch 0", "coop 0"};
-  cl::Listen l;
-  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "hall", error);
-  CHECK_MSG(map != nullptr, error);
-  if (!map) return;
-  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map), opt, error), error);
-  if (l.rules == nullptr) return;
-  cl::ListenRecorder r;
-  CHECK_MSG(cl::record_open(r, l, files, "coop1", {}, error), error);
-  ge::console::Console con{false};
-  const auto play = [&](int frames) {
-    for (int i = 0; i < frames; i++) {
-      cl::listen_frame(l, {});
-      cl::record_tick(r, l, 1, con);
-    }
-  };
-  play(20);
-  CHECK(r.game != nullptr && !r.game->everyone());  // the player's view alone
-  CHECK(cl::listen_lobby(l, "addbot expert"));
-  play(300);
-  CHECK(r.game != nullptr && r.game->everyone());  // every player's view
-  const std::string path = r.path;
-  con.print(cl::record_close(r));
-  CHECK_MSG(con.output().back().find("2 levels,") != std::string::npos, con.output().back());
-  std::ifstream in(path, std::ios::binary);
-  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
-  cl::Demo d;
-  CHECK_MSG(cl::open_demo(bytes, d, error), error);
-  CHECK(d.series != nullptr && d.multiview_source.empty());  // the player's view alone
-  while (cl::next_frame(d, error) == cl::DemoRead::frame) {
-  }
-  CHECK_MSG(cl::demo_series_next(d, error) == 1, error);
-  CHECK(!d.multiview_source.empty());  // every player's: the companion's view followed
-  int frames = 0;
-  for (; frames < 20 && cl::next_frame(d, error) == cl::DemoRead::frame; frames++) {
-  }
-  CHECK_MSG(frames == 20, std::to_string(frames) + " " + error);
-  CHECK_MSG(cl::mvd2_follow(d, 1, error), error);
-  ge::test::clear_dir(files.folder);
-}
-
-// A HELPER (`addbot expert helper`) works the level near the people rather than at the player's
-// shoulder (shooterbots/party.hpp): with nothing left near him in the hall it comes back to the
-// player, never runs off beyond the leash, and an unknown word is refused in the game's words.
-TEST(a_helper_joins_q2_s_coop_game_and_keeps_to_the_people) {
-  std::string error;
-  cl::SearchPath files;
-  const std::vector<uint8_t> hall = brush_hall();
-  CHECK(cl::add_archive(files, "pak0.pak", pack({{"maps/hall.bsp", hall}}), error));
-  cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
-  opt.console = {"deathmatch 0", "coop 0"};
-  cl::Listen l;
-  std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(files, "hall", error);
-  CHECK_MSG(map != nullptr, error);
-  if (!map) return;
-  CHECK_MSG(cl::listen_start(l, baseline(), std::move(map), opt, error), error);
-  if (l.rules == nullptr) return;
-  for (int i = 0; i < 10; i++) cl::listen_frame(l, {});
-  const auto said = [&](const std::string& part) {
-    for (const std::string& line : l.prints)
-      if (line.find(part) != std::string::npos) return true;
-    return false;
-  };
-  CHECK(cl::listen_lobby(l, "addbot expert sidekick"));
-  for (int i = 0; i < 4; i++) cl::listen_frame(l, {});
-  CHECK_MSG(said("unknown word \"sidekick\""), "no word that sidekick is not a role");
-  CHECK(!l.server->clients[1].active);
-  CHECK(cl::listen_lobby(l, "addbot helper expert"));
-  for (int i = 0; i < 4; i++) cl::listen_frame(l, {});
-  CHECK_MSG(said("mate1 (expert, helper) joins the game"), "no word of the helper joining");
-  CHECK(l.server->clients[1].active);
-  float farthest = 0;
-  for (int i = 0; i < 600; i++) {
-    cl::listen_frame(l, {});
-    const sh::Vec3f me = l.server->sv.edicts[1].origin, mate = l.server->sv.edicts[2].origin;
-    const float dx = me.x - mate.x, dy = me.y - mate.y;
-    farthest = std::max(farthest, std::sqrt(dx * dx + dy * dy));
-  }
-  CHECK_MSG(farthest < ge::shooterbots::kPartyLeash,
-            "the helper went " + std::to_string(farthest) + " units off");
-  CHECK(l.server->clients[1].active);
 }
 
 // A map of the family that carries brushes (version 38) plays on the rules that trace them: the

@@ -41,7 +41,7 @@ bool company_add(Company& c, client::Listen& l, const std::string& skill, const 
                  std::string& error);
 // The last one added says goodbye (`removebot`); false when none is here.
 bool company_remove(Company& c);
-// Those set up on the map now.
+// Those set up and in the game now (none signing on to the next map).
 int company_on_map(const Company& c);
 // One frame of the window (the player's `cmd`) and the companions.
 void company_frame(Company& c, client::Listen& l, const ge::shooter::MoveCmd& cmd);

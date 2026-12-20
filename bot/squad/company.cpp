@@ -70,8 +70,10 @@ bool company_remove(Company& c) {
 }
 
 int company_on_map(const Company& c) {
-  int n = 0;
-  for (const auto& b : c.joined) n += beside_on_map(*b);
+  int n = 0;  // set up, and in the game now (not signing on to the next map)
+  for (const auto& b : c.joined)
+    for (const auto& t : b->sides)
+      for (const auto& s : t->seats) n += s->set_up && s->c && s->c->in_game() ? 1 : 0;
   return n;
 }
 
