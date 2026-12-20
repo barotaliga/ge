@@ -47,8 +47,8 @@ bool company_add(Company& c, client::Listen& l, const std::string& skill, const 
   bc.server = gn::sim_address(0, static_cast<uint16_t>(port));
   bc.sides = {{"", 4, 1}};
   bc.skills = {skill};
-  bc.seed = c.seed + 7u * static_cast<uint32_t>(c.joined.size());
-  bc.first_node = 1 + static_cast<uint32_t>(c.joined.size());
+  bc.seed = c.seed + 7u * c.added;
+  bc.first_node = 1 + c.added;  // a new address: the server may still hold the last one's
   bc.coop = coop;
   const ge::classic::content::SearchPath* files = c.files;
   bc.read_file = [files](const std::string&, const std::string& path) {
@@ -59,6 +59,7 @@ bool company_add(Company& c, client::Listen& l, const std::string& skill, const 
   auto b = std::make_unique<Beside>();
   if (!beside_start(*b, bc, error)) return false;
   c.joined.push_back(std::move(b));
+  c.added++;
   return true;
 }
 

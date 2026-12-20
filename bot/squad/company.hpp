@@ -29,6 +29,7 @@ struct Company {
   const ge::classic::content::SearchPath* files = nullptr;  // where the companions read the maps
   std::vector<std::unique_ptr<Beside>> joined;  // one sebot process each, in the order added
   uint32_t seed = 1;
+  uint32_t added = 0;  // companions ever added: each joins from a network node of its own
 };
 
 // The window's port opened on the network (`opt.transport`) for companions of `game`, who read

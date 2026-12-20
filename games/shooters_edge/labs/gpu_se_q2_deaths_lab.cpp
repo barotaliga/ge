@@ -23,6 +23,8 @@
 #include <string>
 #include <vector>
 
+#include "bot/q2/squad_q2.hpp"
+#include "bot/squad/company.hpp"
 #include "brush/trace.hpp"
 #include "camera/pose.hpp"
 #include "camera/to_view.hpp"
@@ -78,8 +80,8 @@ constexpr Kind kKinds[] = {
     {"berserker", "monster_berserk", "jail1,jail2,jail4,ware1"},
     {"parasite", "monster_parasite", "base3,train,jail2,ware2,fact2"},
     {"gladiator", "monster_gladiator", "jail1,jail2,mine1,mine2"},
-    // A player's body: a companion seated by `addbot`, held where it stands at the player's
-    // start until the shot.
+    // A player's body: a sebot companion joining as `addbot` starts one, held where it stands at
+    // the player's start until the shot.
     {"player", "", "base1,base2,base3"},
 };
 
@@ -100,6 +102,7 @@ struct Setup {
 };
 
 struct Staged {
+  shooters_edge::net::Company company;  // a player's body: the sebot companion's network
   cl::Listen l;
   int monster = -1;  // its entity in the server's list
   int slot = -1;     // a player's body: the companion's slot (`monster` then unused)
@@ -183,18 +186,20 @@ bool stage(gl::Lab& lab, const Setup& s, const Kind& k, const std::string& map_n
   std::unique_ptr<cl::LoadedMap> map = cl::load_named_map(*s.files, map_name, error);
   cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 0"};
+  if (k.classname[0] == 0)  // a player's body: a sebot companion joins over the network
+    shooters_edge::net::company_open(g.company, shooters_edge::net::squad_q2(), *s.files, opt);
   if (!map || !cl::listen_start(g.l, progs(), std::move(map), opt, error)) {
     lab.note(std::string("se-q2-deaths: ") + k.name + ": " + error);
     return false;
   }
-  for (int i = 0; i < 20; i++) cl::listen_frame(g.l, {});
+  for (int i = 0; i < 20; i++) shooters_edge::net::company_frame(g.company, g.l, {});
   sv::Q2Server* sq = sv::q2_of(*g.l.rules);
   if (sq == nullptr) return false;
   if (k.classname[0] == 0) {  // a player's body: a companion at the player's start
-    cl::listen_lobby(g.l, "addbot expert");
-    for (int i = 0; i < 4; i++) cl::listen_frame(g.l, {});
-    if (!g.l.server->clients[1].active) {
-      lab.note("se-q2-deaths: " + map_name + ": the companion was not seated");
+    if (!shooters_edge::net::company_add(g.company, g.l, "expert", "escort", error) ||
+        !shooters_edge::net::company_wait(g.company, g.l) ||
+        shooters_edge::net::company_seat(g.company, 0)->c->slot() != 1) {
+      lab.note("se-q2-deaths: " + map_name + ": the companion did not join: " + error);
       return false;
     }
     const sh::Vec3f start = origin_of(sq->players[0]);
@@ -333,7 +338,7 @@ void film(gl::Lab& lab, const Setup& s, const Kind& k) {
   for (int i = 0; i <= end; i++) {
     if (i == kill_at) kill(g);
     hold(g, i < kill_at);
-    cl::listen_frame(g.l, cmd);
+    shooters_edge::net::company_frame(g.company, g.l, cmd);
     t += kTic;
     cl::frame_view(g.l, shown, 1, t, kTic);
     for (int v = 0; v < kLooks; ++v) {
