@@ -396,6 +396,17 @@ TEST(centre_and_hands_cvars) {
   CHECK(!f.hands && f.drawn);
 }
 
+TEST(r_viewmodel_shots_is_on_by_default_and_switches_off) {
+  ge::console::Cvars cvars;
+  se::ViewSettings s;
+  s.shots = false;
+  se::add_view_cvars(cvars, s);
+  CHECK(s.shots);
+  CHECK(cvars.set("r_viewmodel_shots", "0", ge::console::Source::local) ==
+        ge::console::SetResult::changed);
+  CHECK(!s.shots);
+}
+
 TEST(built_weapons_mark_their_hands_and_hide_them) {
   for (const se::WeaponLook& look : se::weapon_looks()) {
     const vm::HeldModel& m = models()[static_cast<size_t>(look.weapon)];

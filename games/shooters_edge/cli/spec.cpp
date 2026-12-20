@@ -640,7 +640,7 @@ gc::Spec make() {
       "spent) and its pictures from above; `hotspots draw <file>` draws one again and `hotspots "
       "maps <folder>` says which map each recording is of. `bots train <folders>` reads new "
       "recordings into the bots' training store and trains their net again on them and a share of "
-      "the older ones (a daily job's command; `sv_botnet` names the net a server's bots move "
+      "the older ones (a daily job's command; `sebot --net` names the net the bots move "
       "with).";
   return s;
 }

@@ -32,16 +32,13 @@ engine (`engine/server/match`: seats, teams, ready and break, the leader's start
 countdown, the match), and Shooter's Edge's lobby is that plus what a team is in its game.
 M53c part two: the dedicated server runs it. A player's bots are clients: the game's bot program
 (`sebot`, docs/sebot.md) joins them like people, and no setting, flag or lobby word seats a bot on
-the server. The server's own bot seats (`ServerConfig::bots`: local seats of the game's endpoint,
-shown to every client as players, sent nothing) are a helper the labs and tests set in code.
+the server. Bots are their own program, `sebot` (`docs/sebot.md`), that joins as a client; the
+server's own seats (`ServerConfig::bots`) seat only a game's own bots (Quake III Arena's, with its
+bot files) and remixed guests (`cr_bots`), and a server asked for others says so on its console.
 `sv_lobby 1` opens every map in warmup with the game's limits held; the players' `ready`,
 `break`, `team` and `start` arrive as their own console lines, a countdown run out restarts the map into the match, and the match's end brings the next
 map up in warmup. With `LobbySettings::humans` set (a dedicated server's 1) bots alone never
 count down, and a bot never leads while a player is seated (the `se-dedicated-lobby` lab).
-Quake II's server has the same seats for its labs and tests, in deathmatch on its own rules: the same bot seats
-(`games/shooters_edge/bots/bot_seats.hpp`, which QuakeWorld's lobby keeps its bots in), their nav
-built off the map's brushes, Quake II's arsenal, their moves run after the clients' each frame, a
-client never given a bot's slot, and the status listing them as bots.
 The lobby and the warmup are apart: with `LobbySettings::warm_on_join` off (a game that has a
 lobby screen of its own, as Shooter's Edge's window does) a player waits on that screen, off the
 map, until `warmup` puts him in the warmup (`sitout` takes him back, `lobby_on_map` says where a
