@@ -2,8 +2,10 @@
 # Writes (or with --check only compares) tests/golden/rtcw_move_<release>.txt from the reference's
 # own move (porting/parity/rtcw-move/README.md): builds the oracle library (build.sh), builds the
 # recorder against this checkout's build tree, and runs it, for both releases unless one is named.
+# `hands` writes tests/golden/rtcw_hands_sp.txt from the single player weapon step alone,
+# `hands-mp` tests/golden/rtcw_hands_mp.txt from the multiplayer one.
 #
-#   porting/parity/rtcw-move/record.sh [sp|mp] [--check] [--every=N] [REFERENCE_CHECKOUT]
+#   porting/parity/rtcw-move/record.sh [sp|mp|hands|hands-mp] [--check] [--every=N] [REFERENCE_CHECKOUT]
 #
 # PRESET (default debug) names the build tree, which must hold a built ge_classic.
 set -euo pipefail
@@ -17,7 +19,7 @@ releases=()
 ref=""
 for a in "$@"; do
   case "$a" in
-    sp | mp) releases+=("$a") ;;
+    sp | mp | hands | hands-mp) releases+=("$a") ;;
     --check | --every=*) flags+=("$a") ;;
     *) ref="$a" ;;
   esac
@@ -52,8 +54,17 @@ c++ "${san[@]}" "$out/recorder.o" -Wl,--start-group "${libs[@]}" -Wl,--end-group
   -o "$out/rtcw_move_recorder"
 status=0
 for r in "${releases[@]}"; do
-  "$here/build.sh" "$r" "${ref:-$root/../rtcw}" "$out" >/dev/null
-  "$out/rtcw_move_recorder" "$r" "$out/$r/harness.so" "$root/tests/golden/rtcw_move_$r.txt" \
-    "${flags[@]}" || status=$?
+  lib_release="$r"
+  golden="$root/tests/golden/rtcw_move_$r.txt"
+  if [ "$r" = hands ]; then
+    lib_release=sp
+    golden="$root/tests/golden/rtcw_hands_sp.txt"
+  elif [ "$r" = hands-mp ]; then
+    lib_release=mp
+    golden="$root/tests/golden/rtcw_hands_mp.txt"
+  fi
+  "$here/build.sh" "$lib_release" "${ref:-$root/../rtcw}" "$out" >/dev/null
+  "$out/rtcw_move_recorder" "$r" "$out/$lib_release/harness.so" "$golden" "${flags[@]}" ||
+    status=$?
 done
 exit $status
