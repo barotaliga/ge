@@ -9,6 +9,8 @@
 
 #include <string>
 
+#include "prof/zones.hpp"
+
 #include "render/frame_gen_show.wgsl.hpp"
 #include "render/metalfx_pack.wgsl.hpp"
 
@@ -180,7 +182,10 @@ bool run_frame_gen(gpu::Device& device, FrameGen& fg, const FrameGenView& view, 
     fg.previous = true;
     return false;
   }
-  if (!give_back_all(device, fg, why)) return false;
+  {
+    GE_ZONE("framegen.give_back");
+    if (!give_back_all(device, fg, why)) return false;
+  }
   Side::InterpolateFrame f;
   f.previous = fg.frame[1 - fg.current];
   f.colour = fg.frame[fg.current];
@@ -196,8 +201,13 @@ bool run_frame_gen(gpu::Device& device, FrameGen& fg, const FrameGenView& view, 
   f.far_plane = view.far_plane;
   f.fov_y_degrees = view.fov_y_degrees;
   f.aspect = view.aspect;
-  const bool made = fg.side->interpolate(fg.interpolator, f, why);
+  bool made = false;
+  {
+    GE_ZONE("framegen.interpolate");
+    made = fg.side->interpolate(fg.interpolator, f, why);
+  }
   std::string share_why;
+  GE_ZONE("framegen.share");
   const bool shared = share_all(device, fg, &share_why);
   if (shared) make_views(fg);
   if (!shared && made) *why = share_why;

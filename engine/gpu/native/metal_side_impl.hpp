@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "gpu/native/metal_side.hpp"
+#include "prof/zones.hpp"
 
 namespace ge::gpu::metal {
 
@@ -129,9 +130,15 @@ struct MetalSide::Impl {
       for (const auto& [event, value] : im->waits) cb->encodeWait(event.get(), value);
       im->waits.clear();
     }
-    record(cb);
+    {
+      GE_ZONE("metal.record");
+      record(cb);
+    }
     cb->encodeSignalEvent(done.get(), ++done_value);
-    cb->commit();
+    {
+      GE_ZONE("metal.commit");
+      cb->commit();
+    }
     cb->waitUntilCompleted();
     const bool ok = cb->status() == MTL::CommandBufferStatusCompleted;
     pool->release();
