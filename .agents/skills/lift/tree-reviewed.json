@@ -92,60 +92,6 @@
       "why": "struct: ours is the older side: kits/mountain/app/cloud_field.cpp was added 2026-10-23 (#113) and the brush sky's twin 2026-10-29 (#167); git blame dates both to the cloud field's commit because the sky copied it. MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
     },
     {
-      "file": "games/shooters_edge/rtcw/server/rtcw_delta.cpp",
-      "name": "rtcw_read_entity",
-      "level": "fail",
-      "why": "struct: the gen3 entity delta's frame (number, remove bit, then the changed fields), read the same way the q3 module reads it: GPL-2.0-or-later code of the Quake III Arena module (older: in the tree before the RtCW module existed) that the GPL-3.0-or-later RtCW module took, which GPL-2.0-or-later allows (lift skill \u00a7 1); the shared frame moves into kits/gen3/delta in an M77b row, and then both modules call the kit"
-    },
-    {
-      "file": "games/shooters_edge/rtcw/server/rtcw_delta.cpp",
-      "name": "rtcw_write_entity",
-      "level": "fail",
-      "why": "struct: the gen3 entity delta's frame (number, remove bit, then the changed fields), written the same way the q3 module writes it: GPL-2.0-or-later code of the Quake III Arena module (older: in the tree before the RtCW module existed) that the GPL-3.0-or-later RtCW module took, which GPL-2.0-or-later allows (lift skill \u00a7 1); the shared frame moves into kits/gen3/delta in an M77b row, and then both modules call the kit"
-    },
-    {
-      "file": "games/shooters_edge/rtcw/server/rtcw_delta.cpp",
-      "name": "rtcw_read_player",
-      "level": "warn",
-      "why": "struct: the gen3 player delta's frame (the fields, then a changed bit and the list groups), read as the q3 module reads it: GPL-2.0-or-later code of the Quake III Arena module (older: in the tree before the RtCW module existed) that the GPL-3.0-or-later RtCW module took, which GPL-2.0-or-later allows (lift skill \u00a7 1); the shared frame moves into kits/gen3/delta in an M77b row, and then both modules call the kit"
-    },
-    {
-      "file": "games/shooters_edge/rtcw/server/rtcw_delta.cpp",
-      "name": "(file scope)",
-      "level": "fail",
-      "why": "struct, translation: the field tables (name, word, bits for each wire field), one row a field in the order the wire fixes, the same table shape as the q3 module's: GPL-2.0-or-later code of the Quake III Arena module (older: in the tree before the RtCW module existed) that the GPL-3.0-or-later RtCW module took, which GPL-2.0-or-later allows (lift skill \u00a7 1); the shared frame moves into kits/gen3/delta in an M77b row, and then both modules call the kit"
-    },
-    {
-      "file": "games/shooters_edge/rtcw/server/rtcw_delta.cpp",
-      "name": "entity_fields",
-      "level": "fail",
-      "why": "struct: the entity field table, one row a field in the order the wire fixes, built as the q3 module's table is: GPL-2.0-or-later code of the Quake III Arena module (older: in the tree before the RtCW module existed) that the GPL-3.0-or-later RtCW module took, which GPL-2.0-or-later allows (lift skill \u00a7 1); the shared frame moves into kits/gen3/delta in an M77b row, and then both modules call the kit"
-    },
-    {
-      "file": "games/shooters_edge/rtcw/server/rtcw_delta.hpp",
-      "name": "(file scope)",
-      "level": "fail",
-      "why": "struct: the delta API's declarations (write and read for entities, players and commands), the same calls as the q3 module's header: GPL-2.0-or-later code of the Quake III Arena module (older: in the tree before the RtCW module existed) that the GPL-3.0-or-later RtCW module took, which GPL-2.0-or-later allows (lift skill \u00a7 1); the shared frame moves into kits/gen3/delta in an M77b row, and then both modules call the kit"
-    },
-    {
-      "file": "games/shooters_edge/rtcw/server/rtcw_server_message.cpp",
-      "name": "(file scope)",
-      "level": "fail",
-      "why": "struct: the explicit instantiations of the gen3 kit's message templates for this game's records, the kit's one instantiating file per game (gen3 skill); any game on the kit writes these same lines"
-    },
-    {
-      "file": "games/shooters_edge/rtcw/defs/rtcw_state.hpp",
-      "name": "(file scope)",
-      "level": "fail",
-      "why": "translation: the entity state's words in the order the wire fixes (gen3 entity state: number, trajectories, origins, models, events); every game on the gen3 wire holds this record, GPL-2.0-or-later code of the Quake III Arena module (older: in the tree before the RtCW module existed) that the GPL-3.0-or-later RtCW module took, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
-    },
-    {
-      "file": "tests/rtcw_delta_test.cpp",
-      "name": "TEST",
-      "level": "fail",
-      "why": "struct: a delta round trip (write from one state to another, read it back, compare), the shape every wire test takes; GPL-2.0-or-later code of the Quake III Arena module (older: in the tree before the RtCW module existed) that the GPL-3.0-or-later RtCW module took, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
-    },
-    {
       "file": "games/shooters_edge/q3/server/q3_delta.cpp",
       "name": "q3_read_entity",
       "level": "fail",
