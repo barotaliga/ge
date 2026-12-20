@@ -24,6 +24,13 @@
 
 namespace ge::gpu {
 
+// The reasons frame generation is missing on a Mac (NativeCaps::frame_gen_why), kept as constants
+// so a verdict can point at them for as long as the program runs.
+inline constexpr const char* kFrameGenTooOld =
+    "This Mac has no MetalFX frame interpolator (it needs macOS 26).";
+inline constexpr const char* kFrameGenRefused =
+    "MetalFX says this GPU has no frame interpolator, and refused a trial one.";
+
 struct NativeCaps {
   bool probed = false;  // a native device was opened on the adapter (false: nothing below is known)
   std::string api;      // "vulkan", "metal", "d3d12"
@@ -46,6 +53,9 @@ struct NativeCaps {
   // The platform's own frame generation ("metalfx": MetalFX's frame interpolator, macOS 26 and
   // iOS 26 on Apple silicon); empty: none (M105i).
   std::string frame_gen;
+  // Where it is empty on a machine that should have it, why: the class missing, the device
+  // refused, or a trial interpolator refused (the Mac's report names the step).
+  std::string frame_gen_why;  // kFrameGenTooOld or kFrameGenRefused
   // The vendors' upscalers opened on the side device, Vulkan's or Direct3D 12's
   // (gpu/native/vendor_upscaler.hpp: "dlss", "xess"; space-separated; empty: none ran), and why
   // each other one linked did not ("dlss: <reason>"; "; " between).
