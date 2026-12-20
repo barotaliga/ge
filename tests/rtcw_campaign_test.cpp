@@ -22,19 +22,19 @@ namespace sv = shooters_edge::server;
 // One player's evening of objectives, step by step: what each call answers and leaves behind.
 struct ObjectiveStep {
   const char* words;
+  uint32_t met_after;
   bool alive;
   bool taken;
-  uint32_t met_after;
   bool shown;
   bool refused;
 };
 
 constexpr ObjectiveStep kObjectiveSteps[] = {
-    {"2", false, false, 0U, false, false},          // held while the player is dead
-    {"2", true, true, 2U, true, false},             // marked, and the notice shows
-    {"2", true, true, 2U, false, false},            // already met: no second notice
-    {"1 nodisplay", true, true, 3U, false, false},  // marked without a notice
-    {"3 loudly", true, true, 7U, false, true},      // an unknown word is a fault
+    {"2", 0U, false, false, false, false},          // held while the player is dead
+    {"2", 2U, true, true, true, false},             // marked, and the notice shows
+    {"2", 2U, true, true, false, false},            // already met: no second notice
+    {"1 nodisplay", 3U, true, true, false, false},  // marked without a notice
+    {"3 loudly", 7U, true, true, false, true},      // an unknown word is a fault
 };
 
 TEST(rtcw_campaign_objectives_are_marked_once_and_wait_for_a_living_player) {
