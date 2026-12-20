@@ -339,15 +339,17 @@ const Q3Scene* Q3Things::with_own_shots(const ThingsFrame& f, const Q3Scene& sce
   if (f.fx->held != nullptr) view::gun_shift_units(*f.fx->held, 1.0, u);
   gun_shift_ = view.right * float(u[0]) + view.up * float(u[1]) + view.forward * float(u[2]);
   const Vec3f eye = {f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]};
-  if (f.fx->held != nullptr && !f.fx->held->classic) {
-    // The modern look: from the end of the weapon as drawn; another game's weapon in the slot
-    // (no flash tag read) from the place under the eye the bolts leave.
+  if (f.fx->held != nullptr && !f.fx->held->classic && f.fx->held->shots) {
+    // The modern look with r_viewmodel_shots: from the end of the weapon as drawn; another game's
+    // weapon in the slot (no flash tag read) from the place under the eye the bolts leave.
     const Vec3f under = eye + view.forward * kOwnMuzzle[0] + view.right * kOwnMuzzle[1] +
                         view.up * kOwnMuzzle[2] + gun_shift_;
     own_shots_muzzle(own_shots_, f.fx->held->draw, tip_drawn_ ? tip_ : under);
     own_shots_toward(own_shots_, eye, view.forward);
   } else {
-    own_shots_begin(own_shots_, gun_shift_, eye, view.forward);
+    // r_viewmodel_shots 0 in the modern look: drawn where the game has them.
+    const bool moved = f.fx->held != nullptr && (f.fx->held->classic || f.fx->held->shots);
+    own_shots_begin(own_shots_, moved ? gun_shift_ : Vec3f{0, 0, 0}, eye, view.forward);
   }
   if (!own_shots_.on) return &scene;
   int32_t own = -1;  // the viewer's client
