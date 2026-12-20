@@ -345,7 +345,7 @@ Numbers are single player. Times in ms. Spread is the bullet cone with `g_userAi
 | move.zoom | zoom | binoculars zoom with the zoom key (see Weapons) | game | missing | rank 2:  |
 | move.dead | dead | a dead player falls and the view drops to the dead eye height; corpses pass through bodies | game | missing | rank 2:  |
 | move.ai_steptest | AI step test | AI do not walk off ledges higher than a fall they can take | game | missing | rank 2:  |
-| move.anims | animation scripts | player and AI legs and torso animations chosen by the animation script by movement, weapon and state | game | missing | rank 1: the script is read and its items looked up (games/shooters_edge/rtcw/defs/rtcw_anim_script.hpp); playing them on a body's state is missing |
+| move.anims | animation scripts | player and AI legs and torso animations chosen by the animation script by movement, weapon and state | game | missing | rank 1: read, looked up and played on a body's legs and torso (games/shooters_edge/rtcw/defs/rtcw_anim_script.hpp, rtcw_anim_play.hpp); the move step that picks the movetype each frame is missing |
 | move.talk | talk balloon | holding the talk button marks the player as talking | game | missing | rank 3:  |
 
 ## Game cvars
