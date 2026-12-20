@@ -69,11 +69,16 @@ void match_golden(const std::vector<std::string>& ours, const std::string& file,
     std::string kept;
     for (const std::string& w : rows[i]) kept += (kept.empty() ? "" : " ") + w;
     if (kept == ours[i]) continue;
-    if (differ++ == 0)
-      CHECK_MSG(false, file + " line " + std::to_string(i) + " differs:\n  kept " + kept +
-                           "\n  ours " + ours[i] +
-                           "\n  next: the first command since the line before it; step it by "
-                           "hand in both");
+    if (differ++ == 0) {
+      std::string why = file;
+      why += " line " + std::to_string(i);
+      why += " differs:\n  kept ";
+      why += kept;
+      why += "\n  ours ";
+      why += ours[i];
+      why += "\n  next: the first command since the line before it; step it by hand in both";
+      CHECK_MSG(false, why);
+    }
   }
   CHECK_MSG(differ == 0, std::to_string(differ) + " lines differ in all");
 }
