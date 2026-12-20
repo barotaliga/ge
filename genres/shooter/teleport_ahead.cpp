@@ -73,6 +73,7 @@ MoveState predict_player_teleports(const NetPlayer& acked, const MoveCmd* cmds, 
                                    const ClientModel* movers, int mover_count,
                                    const float* mover_at) {
   MoveState s = unquantize_player(acked, set);
+  acked_crouch(s, set, world);
   if (hit != nullptr) *hit = {};
   MoveWorld ahead;  // the movers run on (a copy only when there are some)
   if (mover_count > 0) ahead = world;
