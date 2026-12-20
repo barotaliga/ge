@@ -56,7 +56,8 @@ constexpr uint32_t kPieceBit = 1u << 31;
 constexpr size_t kServerPlain = 4, kClientPlain = 12;  // a message's unmasked start
 
 struct Channel {
-  bool client = false;  // a client's channel writes its qport; a server's reads it
+  size_t longest = kMaxMessage;  // the longest whole message this channel sends or joins
+  bool client = false;           // a client's channel writes its qport; a server's reads it
   uint16_t qport = 0;
   int32_t outgoing_sequence = 1;  // the next message's
   int32_t incoming_sequence = 0;  // the newest accepted
@@ -73,9 +74,16 @@ struct Channel {
            refused = 0;
 };
 
+// A channel for a game whose messages run up to `longest` bytes (its `WireLimits`).
+inline Channel channel_with(size_t longest) {
+  Channel c;
+  c.longest = longest;
+  return c;
+}
+
 // One message into a datagram (`out`: kMaxPacket bytes), its length returned. A long message's
 // first piece: `c.sending_pieces` then stays set until `channel_next_piece` has sent the last,
-// and a caller sends nothing else on the channel meanwhile. 0 for a message past kMaxMessage.
+// and a caller sends nothing else on the channel meanwhile. 0 for a message past `c.longest`.
 size_t channel_transmit(Channel& c, std::span<const uint8_t> message, uint8_t* out);
 size_t channel_next_piece(Channel& c, uint8_t* out);
 

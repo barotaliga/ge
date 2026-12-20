@@ -44,18 +44,11 @@ bool read_mode_word(std::string_view word, int& w, int& h, int& hz) {
   return true;
 }
 
-// While the settings are registered no change moves the window (one game at a time registers).
-bool registering = false;
-
-struct Registering {
-  Registering() { registering = true; }
-  ~Registering() { registering = false; }
-  Registering(const Registering&) = delete;
-  Registering& operator=(const Registering&) = delete;
-};
+// While the settings are registered, or a game's start configs run, no change moves the window.
+int quiet = 0;
 
 void apply(con::Console& c, const ClassicModeSettings& s) {
-  if (registering) return;
+  if (quiet > 0) return;
   con::Cvars& v = c.cvars();
   const con::Cvar* mode = v.find(s.mode);
   const con::Cvar* cw = v.find(s.custom_width);
@@ -119,11 +112,15 @@ std::string classic_geometry_with_size(std::string_view geometry, int width, int
   return out;
 }
 
+ClassicModeQuiet::ClassicModeQuiet() { ++quiet; }
+
+ClassicModeQuiet::~ClassicModeQuiet() { --quiet; }
+
 void add_classic_mode_settings(con::Console& c, const ClassicModeSettings& s) {
   con::Cvars& v = c.cvars();
   // Registering stores each value again (a game loaded again revives its settings, a value a
   // config set first is kept), and that store calls the last load's callbacks: none resizes.
-  const Registering quiet;
+  const ClassicModeQuiet registering;
   const auto max_mode = static_cast<double>(s.table.empty() ? 0 : s.table.size() - 1);
   v.add({.name = std::string(s.mode),
          .fallback = std::to_string(s.fallback_mode),

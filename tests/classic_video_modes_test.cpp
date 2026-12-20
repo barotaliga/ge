@@ -86,3 +86,20 @@ TEST(a_game_loaded_again_moves_no_window) {
   c.execute("r_mode 0\n");  // the setting still sizes the window when it is set
   CHECK(v.find("vid_geometry")->value == "300x200");
 }
+
+TEST(the_start_configs_mode_moves_no_window) {
+  con::Console c;
+  con::Cvars& v = c.cvars();
+  v.add({.name = "vid_fullscreen", .fallback = "0"});
+  v.add({.name = "vid_geometry", .fallback = "", .kind = con::CvarKind::text});
+  gc::add_classic_mode_settings(c, {.table = kTable, .fallback_mode = 1});
+  c.execute("vid_geometry 1280x720\n");  // the window as it was saved
+  {
+    const gc::ClassicModeQuiet starting;  // the game's configs restate the mode it was saved with
+    c.execute("r_mode 0\n");
+  }
+  CHECK(v.find("r_mode")->value == "0");
+  CHECK(v.find("vid_geometry")->value == "1280x720");
+  c.execute("r_mode 2\n");  // the player's own change after them sizes it
+  CHECK(v.find("vid_geometry")->value == "900x500");
+}

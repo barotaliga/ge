@@ -64,7 +64,8 @@ struct TvLine {
 template <class G>
 struct TvState {
   int32_t server_time = 0;  // ms
-  std::vector<std::string> strings = std::vector<std::string>(kConfigStrings);
+  std::vector<std::string> strings =
+      std::vector<std::string>(kConfigStringsOf<typename G::Records>);
   std::array<TvPlayer<G>, G::kMaxClients> players = {};
   std::vector<TvEntity<G>> entities = std::vector<TvEntity<G>>(kMaxEntitiesOf<typename G::Records>);
   std::vector<TvLine> lines;  // told in the newest frame only

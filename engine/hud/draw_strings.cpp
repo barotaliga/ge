@@ -149,6 +149,7 @@ void draw_strings(ui::DrawList& dl, const Frame& frame, const Style& style,
   const float unit = frame.px(1);
   const float size = frame.px(8);
   const float width = static_cast<float>(frame.width), height = static_cast<float>(frame.height);
+  const console::CodeRules rules = console::code_rules(con.markup().color_codes);
   for (const DrawString& d : strings.list) {
     const std::string value = con.expand_text("$" + d.name);
     if (value.empty()) continue;
@@ -163,8 +164,8 @@ void draw_strings(ui::DrawList& dl, const Frame& frame, const Style& style,
     const ui::Color ink = d.ink == DrawString::Ink::color ? d.color
                           : d.ink == DrawString::Ink::alt ? style.caption
                                                           : style.ink;
-    draw_shadowed(dl, style.caption_face, size, x, y + size, value, ink, style.shadow,
-                  frame.px(style.shadow_drop) * 0.5f, align);
+    draw_marked_shadowed(dl, style.caption_face, size, x, y + size, value, ink, style.shadow,
+                         frame.px(style.shadow_drop) * 0.5f, rules, align);
   }
 }
 

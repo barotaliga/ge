@@ -2,7 +2,8 @@
 // reach pulls the model's light toward it and takes its share of the floor light (at most
 // kLampMost); a lamp out of reach, behind a wall, a moment's light or one throwing no figure's
 // shadow gives none; the shade keeps the lit side as bright as the classic split and leaves the
-// side turned away the bounce alone; with no share the classic's shade unchanged.
+// side turned away the bounce alone; with no share the classic's shade unchanged; every light the
+// map placed shades a model, a fill light (no source seen) too, a glowing pool's not.
 //
 // ge:summary Tests: the map's lamps on a model: the share, the way, the self-shading split
 // ge:keywords test model-light self-shadow lamps_on_model shade_by_lamps bounce
@@ -74,6 +75,24 @@ TEST(the_lit_side_keeps_its_light_and_the_far_side_the_bounce) {
   // of the classic's.
   const float lamps = (1 - float(cl::kLampBounce)) * 1.35f * 0.8f;
   CHECK(std::abs(s.self_shadow - lamps / (lamps + 0.6f * 0.2f)) < 1e-5f);
+}
+
+TEST(a_fill_light_shades_a_model_and_a_pool_light_does_not) {
+  // A light entity alone in the air over the model (e1m1's are): it throws no figure's shadow, so
+  // the frame's lights leave it out, but its light still comes from above.
+  ba::PointLight fill;
+  fill.value = 180;
+  fill.reach = 180 * ge::brush::kUnitM;
+  fill.pos[1] = 2.5;
+  ba::PointLight pool = fill;
+  pool.physical = true;
+  std::vector<cl::Lamp> lamps;
+  cl::lamps_of(std::vector{fill, pool}, lamps);
+  CHECK(lamps.size() == 1);
+  const cl::LampsOnModel on =
+      cl::lamps_on_model(std::span<const cl::Lamp>(lamps), kMid, 1.0, nullptr);
+  CHECK(on.share > 0);
+  CHECK(on.toward[1] > 0.99);
 }
 
 TEST(no_share_leaves_the_classic_shade) {

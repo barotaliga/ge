@@ -66,6 +66,7 @@
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/model_filters.hpp"
+#include "shooters_edge/client/model_lamps.hpp"
 #include "shooters_edge/client/own_body.hpp"
 #include "shooters_edge/client/ragdoll_rigs.hpp"
 #include "shooters_edge/client/ragdolls.hpp"
@@ -385,6 +386,7 @@ using models::SkinChoice;
 
 struct WorldModels {
   std::vector<ModelKind> kinds;  // by modelindex
+  std::vector<Lamp> lamps;       // this frame's lamps a model is shaded by (model_lamps.hpp)
   // A vertex-animated model's pitch tips its nose up (Quake's entities), so it is drawn reversed;
   // false for a game whose every entity pitches nose-down (Quake II: GameAdapter::pitch_down).
   bool alias_pitch_up = true;
@@ -543,6 +545,8 @@ struct InPlace {
   // dynamic light adds to its ambient in Quake, to both in Quake II), its ambient held to a painted
   // 128 and the two together to 192, its lit side facing the map's +x whichever way the eye looks.
   bool soft_light = false;
+  // r_colored_lights 0 (look.hpp's `lights_coloured`): the map's light on every model grey.
+  bool grey_light = false;
 };
 
 // `ragdolls` (v_ragdoll; null: off, every body dropped): a figure of the table that starts to die

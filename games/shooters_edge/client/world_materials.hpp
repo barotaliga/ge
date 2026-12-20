@@ -79,7 +79,9 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
                                 const ge::brush::app::MaterialLook& look = {});
 // The look Quake III Arena's own settings ask of a map read now (Q3FxSwitches: the map's light
 // and the frame's brightened past white, the curves' detail).
-ge::brush::app::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on);
+// `coloured` false: every light grey (r_colored_lights, look.hpp's `lights_coloured`).
+ge::brush::app::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on,
+                                              bool coloured = true);
 // The map's textures, one picture each in the map's order, for the scene's own read.
 const std::vector<ge::brush::MapPicture>& materials_pictures(const MaterialsRead& r);
 // The materials read (their book), for what the map reader asks of a texture by name.

@@ -115,21 +115,22 @@ constexpr uint8_t kPartJoint[kParts] = {kPelvis, kWaist,     kChest,  kHipR,    
 // A body's ranges, the angle between the two bones' far ends at their joint (180 straight), and
 // which joints only fold one way; widened to every angle the frames reach.
 struct RangeRow {
-  double min_deg, max_deg, twist_deg;
+  double min_deg, max_deg, twist_deg, lean_deg;
   uint8_t parent, child;  // bones
   bool hinge;
 };
 constexpr RangeRow kRanges[] = {
-    {130, 180, 0, 0, 3, false},   // the waist: the spine bends forward a little
-    {110, 180, 90, 3, 6, false},  // the neck: a quarter turn each way
-    {60, 140, 0, 1, 8, false},    // a hip: the thigh out to the side 45 degrees, in 30
-    {35, 180, 0, 8, 9, true},     // a knee
-    {60, 140, 0, 2, 10, false},   //
-    {35, 180, 0, 10, 11, true},   //
-    {30, 175, 0, 4, 12, false},   // a shoulder
-    {25, 180, 0, 12, 13, true},   // an elbow
-    {30, 175, 0, 5, 14, false},   //
-    {25, 180, 0, 14, 15, true},   //
+    // the waist: the spine bends forward a little, and leans across hardly at all
+    {130, 180, 0, 7, 0, 3, false},
+    {110, 180, 90, 0, 3, 6, false},  // the neck: a quarter turn each way
+    {60, 140, 0, 0, 1, 8, false},    // a hip: the thigh out to the side 45 degrees, in 30
+    {35, 180, 0, 0, 8, 9, true},     // a knee
+    {60, 140, 0, 0, 2, 10, false},   //
+    {35, 180, 0, 0, 10, 11, true},   //
+    {30, 175, 0, 0, 4, 12, false},   // a shoulder
+    {25, 180, 0, 0, 12, 13, true},   // an elbow
+    {30, 175, 0, 0, 5, 14, false},   //
+    {25, 180, 0, 0, 14, 15, true},   //
 };
 
 // A joint is the point the frames turn its two parts about (`shared_point`, the landmark pulling
@@ -381,6 +382,7 @@ const Shape& anatomy_shape() {
     for (const RangeRow& r : kRanges) {
       LimitDef l{r.min_deg, r.max_deg, r.parent, r.child, 0};
       l.twist_deg = r.twist_deg;
+      l.lean_deg = r.lean_deg;
       out.limit[out.limits++] = l;
     }
     return out;

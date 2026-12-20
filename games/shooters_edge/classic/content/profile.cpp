@@ -46,6 +46,18 @@ const MissionPack* known_pack(uint64_t size, std::string_view sha256, const Prof
   return nullptr;
 }
 
+const ReleasePack* known_release_pack(uint64_t size, std::string_view sha256,
+                                      const Profile** game) {
+  for (const Profile& p : kProfiles) {
+    for (const ReleasePack& r : p.releases) {
+      if (r.size != size || r.sha256 != sha256) continue;
+      if (game != nullptr) *game = &p;
+      return &r;
+    }
+  }
+  return nullptr;
+}
+
 std::string profile_ids() {
   std::string out;
   for (const Profile& p : kProfiles) out += (out.empty() ? "" : ", ") + std::string(p.id);

@@ -34,6 +34,7 @@
 // ge:keywords profile content-profile game-profile layout base-dir pack asset-kind maps sounds
 // ge:keywords models sprites pictures palette wad start-map full-game registered classic-games
 // ge:keywords multiplayer-dir mission-pack mission-packs find_pack known_pack add-on expansion
+// ge:keywords release-pack known_release_pack sha256 rtcw single-player-packs multiplayer-packs
 // ge:skill classic
 // ge:test tests/classic_content_profile_test.cpp
 #pragma once
@@ -65,6 +66,18 @@ struct MissionPack {
   uint64_t size = 0;        // its first pack's bytes as the release ships it
   std::string_view sha256;  // that pack's SHA-256, lower-case hex
 };
+
+// A RELEASE PACK: one pack a release of the game ships in its base folder, known by size and
+// SHA-256 so the window can say which release it found; `programs` says which of the game's
+// programs loads it (a game with one program: both bits).
+struct ReleasePack {
+  std::string_view name;     // as shipped, lower case
+  std::string_view release;  // the release that ships it ("1.0", "the 1.41 update")
+  uint64_t size = 0;
+  std::string_view sha256;  // lower-case hex
+  uint8_t programs = 3;     // bit 1: the single player program, bit 2: the multiplayer one
+};
+inline constexpr uint8_t kSinglePlayer = 1, kMultiplayer = 2;
 
 // The words of a texture's name that say what it is made of, each list one material's, tried in
 // the order metal, wood, stone; lower case, matched anywhere in the lower-cased name. Each game
@@ -103,7 +116,8 @@ struct Profile {          // NOLINT(clang-analyzer-optin.performance.Padding): f
   std::string_view start_map;  // the map a new game starts on, by name
   std::string_view full_game;  // present only in the full game's packs
   MaterialWords words;         // what a texture's name says it is made of
-  std::span<const MissionPack> packs = {};  // the game's mission packs
+  std::span<const MissionPack> packs = {};     // the game's mission packs
+  std::span<const ReleasePack> releases = {};  // its own packs known by hash (none: by size alone)
   // A full-colour game's other folders of 2D pictures its HUD and menus draw, beside `pictures`
   // (Quake III Arena's item icons, menu art, Team Arena's menu assets, level shots).
   std::span<const std::string_view> more_pictures = {};
@@ -183,6 +197,38 @@ inline constexpr MissionPack kQ3Packs[] = {
 };
 
 inline constexpr std::string_view kQ3MorePictures[] = {"icons/", "menu/", "ui/", "levelshots/"};
+
+// Return to Castle Wolfenstein's: its textures sit in folders named for places and stuff
+// ("castle_wall", "town_wood", "metal_misc"), so a folder's word counts as the name's.
+inline constexpr std::string_view kRtcwMetal[] = {"metal", "steel", "iron", "pipe", "grate",
+                                                  "rivet", "tank",  "b-25", "xlab", "miltary"};
+inline constexpr std::string_view kRtcwWood[] = {"wood", "plank", "crate", "barrel", "door"};
+inline constexpr std::string_view kRtcwStone[] = {"stone", "castle_wall", "crypt",     "rubble",
+                                                  "brick", "cathedrale",  "town_wall", "rock",
+                                                  "floor", "tile",        "graveyard"};
+
+// Its packs as the US retail disc (1.0) and the 1.41 update ship them: the single player program
+// loads `pak0` and the `sp_` packs, the multiplayer one `pak0` and the `mp_` packs.
+inline constexpr ReleasePack kRtcwReleases[] = {
+    {"pak0.pk3", "1.0", 315823656,
+     "1dfcfc3187ba09fe32cd8a7921a09cd15dd789816186c89b11e5e0d954c55e6c", 3},
+    {"sp_pak1.pk3", "1.0", 293887431,
+     "66785d612f88a19c3bb5fd24f84d89b240375a28550a79039dfb6afae865ec9a", 1},
+    {"sp_pak2.pk3", "1.0", 11026123,
+     "eca64ea0fda6edd653865e2eb768f152d38abc8b89941aa954ed74fa36928796", 1},
+    {"mp_pak0.pk3", "1.0", 63211149,
+     "c0e090e7b4245313bea64b5fb20b24d69786e593716cfe6bf85ee9b4f3c794b3", 2},
+    {"mp_pak1.pk3", "1.0", 4449596,
+     "248ff7c6a4c12f3fc08e0bb73a0602ffdb2e31c4a4c50929d76fa5f814cbf974", 2},
+    {"mp_pak2.pk3", "1.0", 1118, "0a9142be2539427189cc9b31d5af188298ce3e4c8f06d752e1809d22046b7b03",
+     2},
+    {"mp_pak5.pk3", "the 1.41 update", 167075,
+     "8defe8227bd345c485bac98f8c1191c2360d0c784953e9c38a81d245eb1901b9", 2},
+    {"mp_bin.pk3", "the 1.41 update", 760207,
+     "bb6ee2302de55cd35a3145b790e43958fa92a98d3494b9fa96b457d030b0c05d", 2},
+};
+
+inline constexpr std::string_view kRtcwMorePictures[] = {"icons/", "ui/", "levelshots/"};
 
 inline constexpr Profile kProfiles[] = {
     {
@@ -273,6 +319,32 @@ inline constexpr Profile kProfiles[] = {
         .packs = kQ3Packs,
         .more_pictures = kQ3MorePictures,
     },
+    {
+        // Return to Castle Wolfenstein: the same zips and map family as Quake III Arena, one
+        // version up (47); its models are mostly the compressed third-family kind (`.mdc`); its
+        // single player and multiplayer programs share the base folder and each loads its own
+        // packs beside the first (load_order.hpp); the last campaign map is only in the full game.
+        .id = "rtcw",
+        .what = "Return to Castle Wolfenstein",
+        .base_dir = "main",
+        .multiplayer_dir = "",
+        .pack_stem = "pak",
+        .pack_ext = ".pk3",
+        .zip_ext = ".pk3",
+        .maps = {"maps/", ".bsp"},
+        .sounds = {"sound/", ".wav"},
+        .models = {"models/", ".mdc"},
+        .sprites = {"", ""},
+        .pictures = {"gfx/", ".tga"},
+        .palette = "",
+        .colormap = "",
+        .wad = "",
+        .start_map = "escape1",
+        .full_game = "maps/end.bsp",
+        .words = {kRtcwMetal, kRtcwWood, kRtcwStone},
+        .releases = kRtcwReleases,
+        .more_pictures = kRtcwMorePictures,
+    },
 };
 
 // The first row: the profile used when none is named.
@@ -286,6 +358,10 @@ const MissionPack* find_pack(const Profile& p, std::string_view folder);
 // The mission pack of any game whose first pack is `size` bytes with SHA-256 `sha256` (hex), and
 // its game in `*game`; nullptr when none is.
 const MissionPack* known_pack(uint64_t size, std::string_view sha256, const Profile** game);
+
+// The release pack of any game that is `size` bytes with SHA-256 `sha256` (hex), and its game in
+// `*game`; nullptr when none is.
+const ReleasePack* known_release_pack(uint64_t size, std::string_view sha256, const Profile** game);
 
 // Every row's id, comma separated, for a message naming the choices.
 std::string profile_ids();

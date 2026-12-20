@@ -64,7 +64,7 @@ size_t channel_next_piece(Channel& c, uint8_t* out) {
 }
 
 size_t channel_transmit(Channel& c, std::span<const uint8_t> message, uint8_t* out) {
-  if (message.size() > kMaxMessage) return 0;
+  if (message.size() > c.longest) return 0;
   if (message.size() >= kPieceBytes) {
     c.unsent.assign(message.begin(), message.end());
     c.unsent_at = 0;
@@ -118,7 +118,7 @@ ChannelRead channel_process(Channel& c, std::span<const uint8_t> datagram,
     c.pieces_lost++;
     return ChannelRead::stale;
   }
-  if (length > body.size() || c.joined.size() + length > kMaxMessage) {
+  if (length > body.size() || c.joined.size() + length > c.longest) {
     c.refused++;
     return ChannelRead::refused;
   }
