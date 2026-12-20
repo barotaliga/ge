@@ -41,6 +41,9 @@ bool local_start(LocalServer& s, const ge::server::SpawnAsk& ask,
 // Whether it runs.
 bool local_running(const LocalServer& s);
 
+// Whether `address` ("host:port", as a join names it) is this window's own running server.
+bool local_is(const LocalServer& s, const std::string& address);
+
 // Its frames due by now, and the lines it printed said on `con`; an ended run closed and said.
 void local_frame(LocalServer& s, ge::console::Console& con);
 

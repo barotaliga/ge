@@ -78,6 +78,13 @@ struct DedicatedHost {
   // many bots joining `server` once the window has joined it. The server seats none (Quake III
   // Arena's page asks for its own bots by name, as rules). Unset, the count is dropped.
   std::function<void(const std::string& server, int bots)> sebot_bots{};
+  // The window's: the settings its classic remix gives a game whose matches are its own server's
+  // (`only`; client/remix.hpp's `own_server_remix`: `sv_wear`, `sv_physics`, `sv_body`), set on
+  // each match it starts before the rules asked, which win. Unset, none.
+  std::function<std::vector<std::pair<std::string, std::string>>()> remix{};
+  // The window's: whether it is joined to `address` ("127.0.0.1:<port>"). A server it is joined to
+  // takes it along to the map it changes to; joining again in the middle of that loses the way.
+  std::function<bool(const std::string& address)> joined{};
 };
 
 // What starting a server for `map` with the page's `settings` asks: `sv_hostname` and
@@ -116,6 +123,8 @@ void add_window_dedicated(
     const profiles::GameProfile* const* game, const std::string* folder,
     std::function<const ge::server::ServerGame*(std::string_view id)> own_server = {},
     std::function<int(std::string_view id)> game_port = {},
-    std::function<void(const std::string& server, int bots)> sebot_bots = {});
+    std::function<void(const std::string& server, int bots)> sebot_bots = {},
+    std::function<std::vector<std::pair<std::string, std::string>>()> remix = {},
+    std::function<bool(const std::string& address)> joined = {});
 
 }  // namespace shooters_edge::client

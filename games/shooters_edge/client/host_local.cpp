@@ -22,6 +22,12 @@ LocalServer& local_server() {
 
 bool local_running(const LocalServer& s) { return s.run.running(); }
 
+bool local_is(const LocalServer& s, const std::string& address) {
+  if (!local_running(s) || s.port <= 0) return false;
+  const std::string port = ":" + std::to_string(s.port);
+  return address == "127.0.0.1" + port || address == "localhost" + port;
+}
+
 void local_stop(LocalServer& s) {
   if (s.run.running()) s.run.close();
   s.port = 0;
