@@ -33,8 +33,10 @@
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/q3/labs/q3_lab_bots.hpp"
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 
@@ -48,7 +50,7 @@ namespace sv = shooters_edge::server;
 namespace lb = shooters_edge::labs;
 using namespace shooters_edge::net;
 
-// The lab's own roster, for a run on the hall (no bot files: the shared bots play the seats).
+// The lab's own roster, for a run on the hall (no bot files: a stand-in plays the seats).
 constexpr std::string_view kRoster = R"(
 { name Rook  aifile bots/rook_c.c }
 { name Gull  aifile bots/gull_c.c }
@@ -204,6 +206,7 @@ void run(gl::Lab& lab) {
              "Read the reason above, and q3_dedicated.cpp's open_on. Skill: net.");
     return;
   }
+  lb::lab_stand_in(detail::q3_dedicated::of(server.state).bots.seats);  // a hall has no bot files
   const auto type = [&](const std::string& line) {
     q3_dedicated_game().console(server.state, line);
   };

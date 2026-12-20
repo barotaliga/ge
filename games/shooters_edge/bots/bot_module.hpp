@@ -1,7 +1,7 @@
 // THE BOTS' MODULE TABLE: what each classic game built into Shooter's Edge answers for the bots a
 // server seats itself (bot_seats.hpp's seats, the dedicated server's and the listen game's), so
-// the seats never name a game. One row a module (`games/shooters_edge/<id>/bots/<id>_module.cpp`), written
-// from SE_GAMES at configure time (`bot_modules.cpp.in`), as the server's table is
+// the seats never name a game. One row a module (`games/shooters_edge/<id>/bots/<id>_module.cpp`),
+// written from SE_GAMES at configure time (`bot_modules.cpp.in`), as the server's table is
 // (server/game_module.hpp).
 //
 // - **Its rules**: which runners are its own (`runs`).
