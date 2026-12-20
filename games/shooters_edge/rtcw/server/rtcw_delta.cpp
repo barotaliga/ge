@@ -232,18 +232,19 @@ const ge::gen3::ChangeVectors kVectors{
 
 // Single player: a change vector for an entity, every field behind its bit for a player.
 // Multiplayer: covered counts on both, a count past the table cut to it.
-const ge::gen3::EntityFrame kSingleEntityFrame{kSingleEntityFields,
-                                               RTCW_WORD(RtcwEntityState, number),
-                                               ge::classic::kRtcwEntityBits,
-                                               ge::gen3::Body::vector, &kVectors};
+const ge::gen3::EntityFrame kSingleEntityFrame{
+    kSingleEntityFields, RTCW_WORD(RtcwEntityState, number), ge::classic::kRtcwEntityBits,
+    ge::gen3::Body::vector, &kVectors};
 const ge::gen3::EntityFrame kMultiEntityFrame{kMultiEntityFields,
                                               RTCW_WORD(RtcwEntityState, number),
                                               ge::classic::kRtcwEntityBits,
-                                              ge::gen3::Body::counted, nullptr, true};
-const ge::gen3::PlayerFrame kSinglePlayerFrame{kSinglePlayerFields, ge::gen3::Body::every,
-                                               nullptr, kPlayerSections};
-const ge::gen3::PlayerFrame kMultiPlayerFrame{kMultiPlayerFields, ge::gen3::Body::counted,
-                                              nullptr, kPlayerSections, true};
+                                              ge::gen3::Body::counted,
+                                              nullptr,
+                                              true};
+const ge::gen3::PlayerFrame kSinglePlayerFrame{kSinglePlayerFields, ge::gen3::Body::every, nullptr,
+                                               kPlayerSections};
+const ge::gen3::PlayerFrame kMultiPlayerFrame{kMultiPlayerFields, ge::gen3::Body::counted, nullptr,
+                                              kPlayerSections, true};
 #undef RTCW_WORD
 
 const ge::gen3::EntityFrame& entity_frame(RtcwRelease release) {
