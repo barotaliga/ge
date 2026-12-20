@@ -10,12 +10,16 @@
 // so the smoke run needs no packs. `--release` picks the program (sp, mp), `--figures` the
 // characters drawn (`model/skin`, comma separated; empty: the release's sheet), `--clip` the clip
 // they play (a name of their tables; empty: each one's standing clip) and `--ms` how far
-// into it. Under the multiplayer program the campaign's characters in the shared pack are counted
-// too, and a table only the campaign's reader takes (a priority column) does not load there, as
-// in the game. The packs stay on the player's own disk: the report names files and counts.
+// into it (an armed figure stands on its weapon's standing clip). `--weapons` names the weapon each
+// drawn character holds (a folder of `models/weapons2/`, comma separated, one a character in order;
+// `-` or a missing one: none; empty: the release's sheet's), on the torso's weapon tag with the
+// item's skeletal model where the program has one, and `--flash` shows each weapon's flash. Under
+// the multiplayer program the campaign's characters in the shared pack are counted too, and a table
+// only the campaign's reader takes (a priority column) does not load there, as in the game. The
+// packs stay on the player's own disk: the report names files and counts.
 //
 // ge:summary Lab: Return to Castle Wolfenstein's characters loaded from the packs and posed
-// ge:keywords lab rtcw figure character load pose skeletal mds mdc sheet textured
+// ge:keywords lab rtcw figure character load pose skeletal mds mdc sheet textured weapon flash
 // ge:skill classic labs
 // ge:test tests/rtcw_figure_pose_test.cpp
 #include <algorithm>
@@ -140,7 +144,7 @@ void fixture(Files& path) {
   s.collapse = {0, 0, 1, 2};
   s.bone_refs = {0, 1};
   b.surfaces = {s};
-  b.tags = {{"tag_head", 1}, {"tag_bright", 0}};
+  b.tags = {{"tag_head", 1}, {"tag_bright", 0}, {"tag_weapon", 1}};
   const std::string dir = "models/players/guard/";
   const auto text = [](const std::string& t) { return std::vector<uint8_t>(t.begin(), t.end()); };
   files[dir + "body.mds"] = mo::write_bone_model(b);
@@ -157,6 +161,13 @@ void fixture(Files& path) {
   files[dir + "body.tga"] = ge::assets::encode_tga(check);
   files[dir + "head.mdc"] = mo::write_model3(triangle(6, "h_head"));
   files[dir + "belt.md3"] = mo::write_model3(triangle(3, "belt"));
+  mo::Model gun = triangle(4, "gun");  // a gun with its muzzle 8 ahead
+  gun.tag_names = {"tag_flash"};
+  mo::TagPose muzzle;
+  muzzle.origin = {0, 0, 8};
+  gun.frames[0].tags = {muzzle};
+  files["models/weapons2/gun/gun.md3"] = mo::write_model3(gun);
+  files["models/weapons2/gun/gun_flash.md3"] = mo::write_model3(triangle(2, "flash"));
   files[dir + "wolfanim.cfg"] =
       text("VERSION 2\nSKELETAL\nSTARTANIMS\nstand 0 2 2 4 0\nENDANIMS\n");
   std::vector<std::pair<std::string, std::vector<uint8_t>>> entries(files.begin(), files.end());
@@ -254,6 +265,24 @@ int first_stand(const cl::RtcwFigure& f) {
   return f.table.clips.empty() ? -1 : 0;
 }
 
+// The weapon in `folder` of `models/weapons2/` as an item names it: its third-person model and its
+// skeletal figures' one (the multiplayer items'); the Venom's barrel turns on it.
+cl::RtcwWeaponNames weapon_names(const std::string& folder, bool multiplayer) {
+  const std::string dir = "models/weapons2/" + folder + "/";
+  const std::string stem = folder == "panzerfaust" ? "pf" : folder;
+  return {.third_person = dir + stem + ".md3",
+          .skeletal = multiplayer ? dir + "ss_" + stem + ".md3" : std::string(),
+          .spun_barrel = folder == "venom"};
+}
+
+// The clip an armed figure stands on: its table's standing clip for the weapon's kind (the Venom's
+// own, else the machine gun's), else its standing clip.
+int armed_stand(const cl::RtcwFigure& f, const std::string& weapon) {
+  const int own =
+      cl::rtcw_clip_index(f.table, weapon == "venom" ? "stand_venom" : "stand_machinegun");
+  return own >= 0 ? own : first_stand(f);
+}
+
 std::vector<std::string> split(const std::string& s) {
   std::vector<std::string> out;
   size_t at = 0;
@@ -307,6 +336,8 @@ void run(lab::Lab& l) {
 
   // The sheet.
   std::vector<std::string> names = split(l.arg("figures"));
+  std::vector<std::string> weapons = split(l.arg("weapons"));
+  const bool sheet_default = names.empty();
   if (names.empty()) {
     if (content.empty()) {
       names = {"guard/default"};
@@ -321,11 +352,23 @@ void run(lab::Lab& l) {
                "protosoldier/default", "heinrich/default",   "beast/default"};
     }
   }
+  if (weapons.empty() && sheet_default) {
+    // What each holds in the game; the creatures that draw no weapon of their own hold none.
+    if (content.empty()) {
+      weapons = {"gun"};
+    } else if (mp) {
+      weapons = {"thompson", "thompson", "thompson", "thompson", "mp40", "mp40", "mp40", "mp40"};
+    } else {
+      weapons = {"mp40", "mp40", "sten", "mp40", "luger", "venom"};
+    }
+  }
+  const bool flash = l.arg("flash") == "1";
+  int armed = 0;
   const int rows = int((names.size() + kColumns - 1) / kColumns);
   const int columns = int(std::min<size_t>(names.size(), kColumns));
   lab::Picture sheet = lab::create_picture(columns * kPanelW, rows * 2 * kPanelH, {24, 26, 32});
   lab::LabTable drawn{
-      "Characters drawn", {"model/skin", "clip", "frames", "meshes", "triangles"}, {}};
+      "Characters drawn", {"model/skin", "clip", "frames", "weapon", "meshes", "triangles"}, {}};
   const std::string clip_name = lower(l.arg("clip"));
   const int32_t ms = int32_t(l.arg_num("ms"));
   for (size_t i = 0; i < names.size(); ++i) {
@@ -340,9 +383,24 @@ void run(lab::Lab& l) {
       continue;
     }
     cl::RtcwFigurePose pose;
-    pose.legs_clip = pose.torso_clip =
-        clip_name.empty() ? first_stand(fig) : cl::rtcw_clip_index(fig.table, clip_name);
     pose.legs_ms = pose.torso_ms = ms;
+    cl::RtcwHeldWeapon held;
+    std::string weapon = i < weapons.size() ? weapons[i] : "-";
+    if (weapon != "-" && !weapon.empty()) {
+      std::string fault;
+      if (cl::load_rtcw_weapon(find, weapon_names(weapon, mp), fig.files.skeletal, &held, &fault)) {
+        pose.weapon = &held;
+        pose.flash = flash;
+        ++armed;
+      } else {
+        l.note("no weapon for " + names[i] + ": " + fault);
+        weapon = "-";
+      }
+    }
+    pose.legs_clip = pose.torso_clip = !clip_name.empty()
+                                           ? cl::rtcw_clip_index(fig.table, clip_name)
+                                       : pose.weapon ? armed_stand(fig, weapon)
+                                                     : first_stand(fig);
     cl::RtcwPosedFigure posed;
     cl::pose_rtcw_figure(fig, pose, &posed);
     lab::Shape shape;
@@ -366,20 +424,23 @@ void run(lab::Lab& l) {
                                  ? cl::rtcw_clip_frames(fig.table.clips[size_t(pose.legs_clip)], ms)
                                  : mo::FramePair{};
     drawn.rows.push_back({names[i], clip, std::to_string(at.from) + "-" + std::to_string(at.to),
+                          weapon == "-" ? std::string("-") : held.gun_path,
                           std::to_string(posed.meshes.size()), std::to_string(triangles)});
   }
   l.table(drawn);
+  l.metric("armed", double(armed), "count");
   l.shot(
       {"sheet",
        mp ? "RTCW MULTIPLAYER CHARACTERS" : "RTCW CHARACTERS",
        "Characters loaded from the packs through the kit's readers and posed on a clip of "
        "their own tables: each surface textured with its skin's picture, from the front (top) and "
        "35 degrees round (bottom).",
-       "heads on necks, belts and packs on their hips and backs, bodies standing on the floor "
-       "line, no surface flung away from the body",
+       "heads on necks, belts and packs on their hips and backs, weapons in the right hand at "
+       "their own size, bodies standing on the floor line, no surface flung away from the body",
        {{"release", mp ? "mp" : "sp"},
         {"clip", clip_name.empty() ? "standing" : clip_name},
         {"ms", std::to_string(ms)},
+        {"flash", flash ? "1" : "0"},
         {"content", content.empty() ? "fixture" : "packs"}}},
       sheet);
   if (!content.empty() && loaded == 0)
@@ -401,6 +462,8 @@ const lab::LabSpec kSpec{
         {"figures", "", "model/skin list drawn (empty: the release's sheet)"},
         {"clip", "", "the clip played (empty: each figure's standing clip)"},
         {"ms", "400", "how far into the clip, ms"},
+        {"weapons", "", "weapon folder a character, in order (- none; empty: the sheet's)"},
+        {"flash", "0", "1: each weapon's flash shown"},
     },
     "",
     run,
