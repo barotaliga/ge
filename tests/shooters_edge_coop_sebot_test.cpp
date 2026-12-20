@@ -115,7 +115,6 @@ struct DedicatedRig {
     c.map = "halls";
     c.seed = 7;
     c.rules["sv_coop"] = "1";
-    c.rules["sv_coop_bots"] = "0";
     c.rules["skill"] = "1";
     g = se::coop_open(c, error, &campaign_mod(), army ? &army_supply : &halls_supply);
     CHECK_MSG(g != nullptr, error);
