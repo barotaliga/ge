@@ -17,7 +17,8 @@
 // CONNECT is the one packet whose text is packed: bytes 4 to 11 are `connect ` as they are, and
 // what follows is the quoted info through the adaptive code (adaptive.hpp). A SERVER's reader
 // unpacks any packet that starts with `connect`; a client's never does (the `connectResponse` it
-// is sent is plain).
+// is sent is plain). A game may send its connect plain instead (`kConnectPacked` false): its
+// client writes `connect "<info>"` as it is and its server reads every packet unpacked.
 //
 // READING. The text up to the first newline or end is the packet's LINE, cut into words as a
 // console would: blanks part words, quotes hold one together (and are dropped), `//` ends the
@@ -31,7 +32,7 @@
 // ge:summary packet's packed info, info string keys
 // ge:keywords q3 oob out-of-band connectionless getchallenge challengeresponse connect
 // ge:keywords connectresponse print disconnect handshake qport challenge info-string userinfo
-// ge:keywords oob_text oob_connect read_oob packet_info_value packet_info_set tokenize line_words
+// ge:keywords oob_text oob_connect oob_connect_plain connect_packed read_oob packet_info_value packet_info_set tokenize line_words
 // ge:skill gen3 net
 // ge:test tests/gen3_oob_test.cpp
 #pragma once
@@ -51,6 +52,17 @@ constexpr size_t kOobWords = 1024;   // the most words a line is cut into
 std::vector<uint8_t> oob_text(std::string_view text);
 // A client's connect packet for `info` (§ CONNECT).
 std::vector<uint8_t> oob_connect(std::string_view info);
+// The same left plain (`connect "<info>"`), for a game whose connect is not packed.
+std::vector<uint8_t> oob_connect_plain(std::string_view info);
+
+// Whether a game packs its connect: its `static constexpr bool kConnectPacked`, true when absent.
+template <class G>
+constexpr bool connect_packed() {
+  if constexpr (requires { G::kConnectPacked; })
+    return bool(G::kConnectPacked);
+  else
+    return true;
+}
 
 struct OobPacket {
   std::string line;                // the text up to its first newline
