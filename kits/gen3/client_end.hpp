@@ -28,7 +28,8 @@
 // THE GAME comes in as `G`, as for the server end (server_end.hpp): its `Records` (the player's
 // with `int32_t command_time`, the newest move it has run), its `Command` (with `int32_t
 // server_time`), `kProtocol` and `write_command_keyed(BitWriter&, uint32_t key,
-// const Command& from, const Command& to)`. The templates are defined in client_end_impl.hpp: a
+// const Command& from, const Command& to)`, and optionally `kConnectPacked` (false: its connect
+// goes as plain text; absent: packed). The templates are defined in client_end_impl.hpp: a
 // game includes it in one file and instantiates them.
 //
 // ge:summary A client end: the handshake's steps, messages out with moves repeated, the server's

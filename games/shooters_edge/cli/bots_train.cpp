@@ -1001,7 +1001,7 @@ int cmd_train(gc::Ctx& ctx) {
                 {"kept_as", json_str(train ? net_file.string() : std::string())},
                 {"skipped", json_arr(skipped)}}),
       text, summary,
-      train ? "set sv_botnet " + out.string() + " on the server (bots move with it)"
+      train ? "run sebot --net=" + out.string() + " (the bots move with it)"
             : "secli bots train <folder> --store=" + store.string());
 }
 

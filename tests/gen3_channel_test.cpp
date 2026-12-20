@@ -228,6 +228,18 @@ TEST(the_mask_is_undone_by_the_other_end) {
   CHECK(up_wire != up && std::equal(up_wire.begin(), up_wire.begin() + 12, up.begin()));
   ge::gen3::mask_client_message(up_wire, 0x0BADCAFE, commands);
   CHECK(up_wire == up);
+  // A game holding 256 commands looks them up by the sequence masked to 256: 9 + 64 is its own.
+  std::array<std::string, 256> wide;
+  wide[9 + 64] = "print \"hello\"";
+  std::vector<uint8_t> wide_wire = up;
+  ge::gen3::mask_client_message(wide_wire, 0x0BADCAFE, wide);
+  std::vector<uint8_t> narrow_wire = up;
+  ge::gen3::mask_client_message(narrow_wire, 0x0BADCAFE, commands);
+  CHECK(wide_wire == narrow_wire);  // the same text, found at its own place in each ring
+  wide[9 + 64].clear(), wide[9] = "print \"hello\"";
+  std::vector<uint8_t> missed = up;
+  ge::gen3::mask_client_message(missed, 0x0BADCAFE, wide);
+  CHECK(missed != narrow_wire);
   // By hand: no challenge, sequence 0, the command "AB". The key takes 'A', then 'B' shifted
   // once at the odd place, then the text over again.
   std::vector<uint8_t> small(8, 0);

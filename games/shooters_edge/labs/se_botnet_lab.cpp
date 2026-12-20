@@ -16,7 +16,7 @@
 // Without `--basedir` the map is the fixture halls.
 //
 // ge:summary Lab: a fighter with a trained net at its hands against its own pilot on a real map
-// ge:keywords lab se-botnet net-pilot sv_botnet trained-bot bot-ml hand-back stall trail roam
+// ge:keywords lab se-botnet net-pilot trained-bot bot-ml hand-back stall trail roam
 // ge:keywords turn-ease smooth-turns jerk turn-rate people
 // ge:skill bots labs
 // ge:test tests/shooterbots_net_pilot_test.cpp

@@ -153,8 +153,6 @@ struct ListenHost {
   // a map change after the remix changed starts the match afresh, its items the remix's new ones.
   std::vector<std::string> worn, worn_over, worn_info;
   bool lobby = false;
-  // The bots' nav built on a thread of its own (bots/bot_seats.hpp's `background`): the window's.
-  bool bots_background = false;
   // Another game's own bots that play the match as guests (classic remix's `cr_bots`: "q3"; ""
   // none) and that game's install, read for them (bots/bot_guest.hpp).
   std::string guest_bots, guest_bots_dir;
@@ -321,9 +319,6 @@ struct ListenOptions {
   // A match opens every map in the lobby's warmup (lobby_room.hpp): ready, teams, bots, the
   // countdown, then the map restarted for the match. Off: the match starts with the map.
   bool lobby = false;
-  // The bots' nav built on a thread of its own, so adding a bot or a map change with bots in never
-  // holds a frame while it builds (the window's; off, a run is the same frame by frame: tests).
-  bool bots_background = false;
   // Classic remix's `cr_bots`: the game whose own bots play the match's bots as guests ("" the
   // played game's own) and its install (main.cpp's `remix_wear`).
   std::string guest_bots, guest_bots_dir;

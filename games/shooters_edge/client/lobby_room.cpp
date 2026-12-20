@@ -1,7 +1,7 @@
 // The lobby on the listen server: lobby_room.hpp's header says what it does.
 //
 // ge:summary The lobby on the listen server: bots seated, warmup's limits held, the match restart
-// ge:keywords lobby room addbot removebot fighter nav-graph room_enter room_packets
+// ge:keywords lobby room addbot removebot guests room_enter room_packets
 // ge:skill shooter bots
 // ge:test tests/shooters_edge_lobby_test.cpp
 #include "shooters_edge/client/lobby_room.hpp"
@@ -45,11 +45,10 @@ bool skill_named(const std::string& word, sb::AimSkill& out) {
   return false;
 }
 
-void room_seats_open(Room& r, const ge::server::ServerConfig& c, std::string_view folder,
-                     const ListenHost* host, const RemixFiles& remix,
-                     const ge::classic::content::SearchPath& files,
+void room_seats_open(Room& r, const ge::server::ServerConfig& c, const ListenHost* host,
+                     const RemixFiles& remix, const ge::classic::content::SearchPath& files,
                      std::vector<std::string>& console) {
-  bots::bot_seats_open(r.seats, c, folder, console);
+  bots::bot_seats_open(r.seats, c);
   const std::string guest = host != nullptr ? host->guest_bots : std::string(remix.bots);
   const std::string dir = host != nullptr ? host->guest_bots_dir : remix_install(c.rules, guest);
   if (std::string said; !bots::bot_guest_open(r.seats, guest, dir, &files, said))
@@ -116,17 +115,10 @@ bool room_remove_bot(Room& r, const sv::RulesRunner& rules) {
 void room_enter(Room& r, const sv::RulesRunner& rules, const sv::MapSpec& map) {
   const sv::RulesCommon& s = *rules;
   r.map = &map;
-  std::vector<int> gone;
-  std::string error;
-  if (!bots::bot_seats_nav(r.seats, rules, map, gone, error)) {  // a map no bot can walk
-    r.lobby.said.push_back("the bots leave: " + error);
-    for (const int i : gone) sv::lobby_leave(r.lobby, i, s.sv.time);
-  }
   bots::bot_seats_connect(r.seats, rules);
   for (int i = 0; i < sv::kLobbySeats && i < sh::kMaxClients; i++)
     if (r.lobby.seats[static_cast<size_t>(i)].used && s.clients[i].active)
       sv::lobby_apply(rules, r.lobby, i);
-  bots::bot_seats_remake(r.seats, rules);
   if (r.lobby.phase != sv::LobbyPhase::match) {
     rules.console("fraglimit 0");
     rules.console("timelimit 0");
@@ -135,14 +127,6 @@ void room_enter(Room& r, const sv::RulesRunner& rules, const sv::MapSpec& map) {
 
 void room_packets(Room& r, const sv::RulesRunner& s, int msec, std::vector<sh::Packet>& out) {
   take_wish(r, s);
-  if (bots::bot_seats_land(r.seats, s) && !r.seats.gone.empty()) {  // a map no bot can walk
-    r.lobby.said.push_back("the bots leave: " + r.seats.gone_why);
-    for (const int i : r.seats.gone) {
-      s.drop(i);
-      sv::lobby_leave(r.lobby, i, s->sv.time);
-    }
-    r.seats.gone.clear();
-  }
   bots::bot_seats_packets(r.seats, s, msec, out);
 }
 

@@ -280,7 +280,7 @@ struct Bot {
   Vec3f look_at;
   const char* look_by = nullptr;  // who set the look (the game's name, for the trace); null: none
   core::Rng react_rng{1};         // the reactions' draws, off the bot's seed
-  // A TRAINED NET AT ITS HANDS (net_pilot.hpp; `sv_botnet`): the net moves it along the pilot's
+  // A TRAINED NET AT ITS HANDS (net_pilot.hpp; sebot's `--net`): the net moves it along the pilot's
   // route while the pilot walks, strafes or hops and no fight holds the view; off with no net.
   NetPilot net;
   BotStats stats;
