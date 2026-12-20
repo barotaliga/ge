@@ -1,6 +1,6 @@
 // The files a match on a map draws from, named (play_content.hpp).
 //
-// ge:summary The content paths a match on a map needs, named after a headless start with bots
+// ge:summary The content paths a match on a map needs, named after a headless start
 // ge:keywords play content files play_files precache
 // ge:skill shooter net
 // ge:test tests/shooters_edge_play_content_test.cpp
@@ -43,7 +43,6 @@ bool play_files(const SearchPath& files, std::string_view map, const ListenOptio
   o.transport = nullptr;
   Listen l;
   if (!listen_start(l, progs, std::move(loaded), o, error)) return false;
-  for (int i = 0; i < kPlayContentBots; i++) listen_lobby(l, "addbot average");
   listen_lobby(l, "warmup");
   listen_lobby(l, "ready");
   std::set<std::string> out;

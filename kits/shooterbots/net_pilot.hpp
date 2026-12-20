@@ -24,7 +24,7 @@
 //
 // ge:summary The net at a bot's hands: the pilot's route as goals, the net's drawn keys and turns
 // ge:keywords net-pilot net_pilot_step net_goals hand-back stall bot-ml imitation route goals
-// ge:keywords trained-bot behaviour-cloning drawn-picks sv_botnet
+// ge:keywords trained-bot behaviour-cloning drawn-picks
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_net_pilot_test.cpp
 #pragma once

@@ -186,8 +186,8 @@ struct Mind {  // NOLINT(clang-analyzer-optin.performance.Padding): one a bot, r
   bool claimed_said = false;
   bool opened = false;       // its first plan alive is behind it (its spawn said)
   bool opening_due = false;  // the next plan is the match's opening: the claims, the quad first
-  // THE WHERE HEAD (where.hpp; `sv_botwhere`): with a trained head, the key area it claims after
-  // the opening is the kind the head picks for what it sees, and the head may move it on to
+  // THE WHERE HEAD (where.hpp; sebot's `--where`): with a trained head, the key area it claims
+  // after the opening is the kind the head picks for what it sees, and the head may move it on to
   // another kind or let it roam; its own places at each plan over the last kWhereTrack_s are the
   // track its held area is read off, as a recorded player's is.
   std::shared_ptr<const ge::shooterbots::Net> where;
