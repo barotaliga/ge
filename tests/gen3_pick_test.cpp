@@ -126,7 +126,7 @@ TEST(portals_add_eyes_with_and_without_a_range) {
   Picked p = pick(w, rules_of(false, false), at(0));
   CHECK(p.numbers == (Numbers{0, 1, 2, 3}));
   CHECK(p.eyes == 3);
-  CHECK(p.area_bytes == uint8_t(~(1u | 8u | 32u)));
+  CHECK(p.area_bytes == uint8_t(0xFFu ^ (1u | 8u | 32u)));
   // With a range the first portal is listed but not looked through.
   p = pick(w, rules_of(true, false), at(0));
   CHECK(p.numbers == (Numbers{0}));
