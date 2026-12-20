@@ -34,6 +34,8 @@ constexpr float kCrossWay = 2;           // a crossing's cost a degree off the r
 constexpr float kWayAhead = 160;         // the route's way read at its node this far on, units
 constexpr double kCrossTurnFloor = 0.5;  // a turn within 60 degrees costs nothing (made in the air)
 constexpr float kLipAhead = 4;           // `lipjump`: a lip looked for this many commands ahead
+constexpr float kDropLipNear =
+    96;                          // `dropstep`: a deep drop's top this near (across): its lip, units
 constexpr float kRunOnFrom = 8;  // `backstep`: a run-up this far behind the start or more runs on
 constexpr float kGiveUpFromKin = 128;  // (`giveup`) and its start this near
 constexpr float kJumpKin = 72;  // a jump given up takes those beside it, start and end this near
@@ -240,6 +242,19 @@ bool lip_ahead(const MoveWorld& world, Vec3f o, Vec3f v, int msec) {
   const Vec3f at{o.x + v.x * dt, o.y + v.y * dt, o.z};
   const HullTrace tr = player_trace(world, at, {at.x, at.y, at.z - kStepHeight - 2});
   return !tr.startsolid && !tr.allsolid && tr.fraction >= 1;
+}
+
+// `dropstep`: the route steps off a deep drop here (its link the one run or the next, its top this
+// near): the lip ahead is the way down, not a pit to clear. Jumped, a narrow shaft was flown
+// across (q2ctf1's ladder well, 112 units wide): landed on its far rim, the bot walked the
+// tunnel's route from the top for the rest of the match.
+bool deep_drop_here(const Pilot& p, const PilotSense& s) {
+  const NavGraph& g = *p.g;
+  for (size_t j = p.k; j < p.k + 2 && j + 1 < p.route.size(); j++)
+    if (deep_drop(g, p.route[j], p.route[j + 1]) &&
+        across(s.origin, node(g, p.route[j]).origin) <= kDropLipNear)
+      return true;
+  return false;
 }
 
 // Whether a jump from `S` to `T` flies over lava or slime: a harm node (nav.hpp `nav_harm_near`)
