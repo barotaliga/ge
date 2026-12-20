@@ -21,10 +21,17 @@
 //   naming the surface, or the default material (the empty answer) when none does; with no skin
 //   (or one of no pairs), the surface's own list by the skin number, wrapped; none listed is the
 //   default again.
+// - **Models and a scale** (a game that asks, `SkinRead::models`): a pair whose first word holds
+//   `md3_` names a model to draw with the part, not a surface: its kind (the word in lower case,
+//   cut to 64 characters) and the model's path as written, nothing resolved (`models`,
+//   `skin_model`); which kind hangs on which tag, and where a path leads, are the game's. A pair
+//   whose first word holds `playerscale` gives the figure's scale (`scale`, 0 when none). Without
+//   the ask both read as surfaces, as any other pair.
 //
 // ge:summary A third-family skin file read into surface and material pairs, and a surface's pick
 // ge:keywords skin skin-file read_skin_file surface_material surface material tag md3
-// ge:keywords third-family team-skin default-material comma
+// ge:keywords third-family team-skin default-material comma skin-models md3_part md3_hat
+// ge:keywords attached-model playerscale skin_model skin-read
 // ge:skill morph
 // ge:test tests/morph_skin_file_test.cpp
 #pragma once
@@ -43,9 +50,22 @@ struct SkinFile {
     std::string material;  // as written (a picture's path or a material's name)
   };
   std::vector<Pair> pairs;
+  struct Hung {
+    std::string kind;  // lower case: `md3_part`, `md3_hat`, ...
+    std::string path;  // as written
+  };
+  std::vector<Hung> models;  // with `SkinRead::models` only
+  float scale = 0;           // `playerscale`'s, with `SkinRead::models`; 0: none given
 };
 
-SkinFile read_skin_file(std::string_view text);
+struct SkinRead {
+  bool models = false;  // `md3_` pairs as models and `playerscale` as the scale
+};
+
+SkinFile read_skin_file(std::string_view text, SkinRead how = {});
+
+// The path of the first model of `kind` (any case); empty when the skin names none.
+std::string_view skin_model(const SkinFile& skin, std::string_view kind);
 
 // The material `surface` is drawn with (above); empty: the default material.
 std::string_view surface_material(const Surface& surface, const SkinFile* skin, int skin_number);
