@@ -194,12 +194,6 @@
       "why": "struct, translation: the shared kit's skeletal model filled the way its own reader test fills one (bones, a frame, weighted vertices, tags), the one way to build that kit structure; the GPL-2.0-or-later side is the older (tests/morph_bone_model_test.cpp) and GPL-2.0-or-later code is allowed into a GPL-3.0-or-later module (lift skill \u00a7 1)"
     },
     {
-      "file": "games/shooters_edge/rtcw/labs/rtcw_figures_lab.cpp",
-      "name": "fixture",
-      "level": "fail",
-      "why": "struct, translation: the shared kit's skeletal model filled the way its own reader test fills one (bones, a frame, weighted vertices, tags), the one way to build that kit structure; the GPL-2.0-or-later side is the older (tests/morph_bone_model_test.cpp) and GPL-2.0-or-later code is allowed into a GPL-3.0-or-later module (lift skill \u00a7 1)"
-    },
-    {
       "file": "games/shooters_edge/rtcw/server/rtcw_space.cpp",
       "name": "(file scope)",
       "level": "fail",
