@@ -1,9 +1,11 @@
 // Return to Castle Wolfenstein characters loaded through the kit's readers and posed: a clip's
 // frames at a moment, a skeletal body with its head and a belt hung on its tags, the scale, the
-// blink surface, and a figure with a file that does not read.
+// blink surface, the weapon in the hand with its flash, and a figure with a file that does not
+// read.
 //
 // ge:summary Tests a Return to Castle Wolfenstein character loaded and posed from fixture files
 // ge:keywords rtcw figure load pose clip-frames skeletal head accessory scale blink
+// ge:keywords held-weapon flash
 // ge:skill classic testing
 // test-links: ge_classic
 #include <cmath>
@@ -65,7 +67,7 @@ mo::BoneModel body() {
     s.bone_refs = {0, 1};
     m.surfaces.push_back(s);
   }
-  m.tags = {{"tag_head", 1}, {"tag_bright", 0}};
+  m.tags = {{"tag_head", 1}, {"tag_bright", 0}, {"tag_weapon", 1}};
   return m;
 }
 
@@ -188,6 +190,56 @@ TEST(the_scale_scales_every_part_and_keeps_the_feet_down) {
   const cl::RtcwMesh* h = mesh(posed, "head", "h_head");
   // 24 * (1 - 0.5) lower, and the spine's 10 and the head's 4 halved.
   CHECK(h != nullptr && near(h->positions[2], -12 + 5) && near(h->positions[3], 2));
+}
+
+TEST(the_weapon_hangs_on_tag_weapon_at_its_own_size_and_its_flash_on_the_gun) {
+  Files files = guard(0.5f);
+  mo::Model gun = piece(8, "gun");
+  gun.tag_names = {"tag_flash"};
+  mo::TagPose muzzle;
+  muzzle.origin = {8, 0, 0};
+  gun.frames[0].tags = {muzzle};
+  files["models/weapons2/mp40/mp40.md3"] = mo::write_model3(gun);
+  files["models/weapons2/mp40/mp40_flash.mdc"] = mo::write_model3(piece(1, "flash"));
+  cl::RtcwFigure fig;
+  std::string why;
+  CHECK_MSG(cl::load_rtcw_figure(finder(files), "guard", "default", "default",
+                                 cl::RtcwFigureFallback::kSinglePlayer, cl::RtcwRelease::kSingle,
+                                 &fig, &why),
+            why);
+  cl::RtcwHeldWeapon held;
+  // A skeletal model the files lack: the third-person one is drawn.
+  CHECK_MSG(cl::load_rtcw_weapon(finder(files),
+                                 {.third_person = "models/weapons2/mp40/mp40.md3",
+                                  .skeletal = "models/weapons2/mp40/ss_mp40.md3",
+                                  .spun_barrel = false},
+                                 true, &held, &why),
+            why);
+  CHECK(held.gun_path == "models/weapons2/mp40/mp40.md3");
+  CHECK(!held.flash.levels.empty() && held.barrel.levels.empty());
+
+  cl::RtcwFigurePose pose;
+  pose.weapon = &held;
+  cl::RtcwPosedFigure posed;
+  cl::pose_rtcw_figure(fig, pose, &posed);
+  CHECK(mesh(posed, "flash", "flash") == nullptr);  // not firing
+  const cl::RtcwMesh* g = mesh(posed, "weapon", "gun");
+  // On the spine's tag (12 lower, the spine's 10 halved), the gun at its own 8 across.
+  CHECK(g != nullptr && near(g->positions[2], -7) && near(g->positions[3], 8));
+  CHECK(g->material == "own.tga");
+
+  pose.flash = true;
+  pose.flash_roll = 90;
+  cl::pose_rtcw_figure(fig, pose, &posed);
+  const cl::RtcwMesh* fl = mesh(posed, "flash", "flash");
+  // At the muzzle, 8 along the gun; rolled a quarter turn, its side points up.
+  CHECK(fl != nullptr && near(fl->positions[0], 8) && near(fl->positions[2], -7));
+  CHECK(near(fl->positions[6], 8) && near(fl->positions[7], 0) && near(fl->positions[8], -6));
+
+  CHECK(!cl::load_rtcw_weapon(finder(files),
+                              {.third_person = "models/weapons2/none/none.md3", .skeletal = ""},
+                              false, &held, &why));
+  CHECK_MSG(why.find("none.md3") != std::string::npos, why);
 }
 
 TEST(a_chosen_file_that_does_not_read_fails_the_load_with_its_name) {

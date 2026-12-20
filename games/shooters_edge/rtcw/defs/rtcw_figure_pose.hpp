@@ -30,6 +30,12 @@
 //   the belt on the torso's `tag_ubelt`, the back on `tag_back`, the two weapons on `tag_weapon`
 //   and `tag_weapon2`; the hat and the two mouth pieces on the head's `tag_mouth`. Each on its
 //   first frame. A tag the parent lacks hangs the piece at the parent's own place.
+// - **The weapon in the hand** (`RtcwFigurePose::weapon`, rtcw_figure_load.hpp) hangs on the
+//   torso's `tag_weapon` (a skeletal body's), on its first frame, with the figure's scale taken
+//   back off each of its axes, so a scaled figure holds a weapon of the weapon's own size. A
+//   turning barrel hangs on the gun's `tag_barrel`, rolled `barrel_roll` degrees about the gun's
+//   forward axis; with `flash` the flash hangs on the gun's `tag_flash`, rolled `flash_roll`
+//   degrees (the game rolls it by up to ten degrees either way, at random, each frame).
 // - **Materials**: a surface takes the material its part's skin names (the first pair naming it),
 //   else none (the default); a part with no skin takes its model's own. A skeletal body is
 //   dressed by the legs' skin. The surface `h_blink` (eyelids over the eyes) is drawn only while
@@ -39,6 +45,7 @@
 // ge:summary A Return to Castle Wolfenstein character posed at a moment: clip frames, parts hung
 // ge:keywords rtcw figure pose pose_rtcw_figure rtcw_clip_frames clip frame-pair loop tag_head
 // ge:keywords tag_torso playerscale accessory belt hat blink h_blink skeletal mds mesh
+// ge:keywords tag_weapon held-weapon tag_flash tag_barrel muzzle-flash barrel-roll unscale
 // ge:skill classic morph
 // ge:test tests/rtcw_figure_pose_test.cpp
 #pragma once
@@ -62,11 +69,15 @@ struct RtcwFigurePose {
   int legs_clip = -1, torso_clip = -1;  // clips of the figure's table; -1: frame 0
   int32_t legs_ms = 0, torso_ms = 0;    // since each began
   bool blink = false;
+  const RtcwHeldWeapon* weapon = nullptr;  // nothing in the hand
+  bool flash = false;
+  float flash_roll = 0, barrel_roll = 0;  // degrees
 };
 
 // One surface as drawn: its vertices in the figure's space.
 struct RtcwMesh {
-  std::string part;                       // "body", "legs", "torso", "head" or the accessory's tag
+  std::string
+      part;  // "body", "legs", "torso", "head", the accessory's tag, "weapon", "barrel", "flash"
   std::string surface;                    // as the model names it
   std::string material;                   // empty: the default
   std::vector<float> positions, normals;  // xyz a vertex
