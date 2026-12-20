@@ -234,6 +234,12 @@
       "name": "main",
       "level": "fail",
       "why": "translation: the recorder's main (load the reference's move, check its records, build the course, record, compare or write) as porting/parity/rtcw-move/recorder.cpp does it for RtCW's natively built move; ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/server/rtcw_campaign.hpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct: a shared idiom, not a copy: a small flag enum and a plain struct of counters and level times (a mission's tally) shaped like games/shooters_edge/q3/server/q3_brain_mind.hpp's bot mind state by token shape only; no name, number or comment in common, and the two files describe unrelated things"
     }
   ]
 }

@@ -7,6 +7,7 @@
 // ge:summary Tests of Return to Castle Wolfenstein's mission tally and level end
 // ge:keywords rtcw campaign mission-stats changelevel missionfailed objectives
 // ge:skill shooter testing
+#include <cstdint>
 #include <string>
 
 #include "check.hpp"
@@ -18,20 +19,39 @@ namespace sv = shooters_edge::server;
 
 }  // namespace
 
+// One player's evening of objectives, step by step: what each call answers and leaves behind.
+struct ObjectiveStep {
+  const char* words;
+  bool alive;
+  bool taken;
+  uint32_t met_after;
+  bool shown;
+  bool refused;
+};
+
+constexpr ObjectiveStep kObjectiveSteps[] = {
+    {"2", false, false, 0U, false, false},          // held while the player is dead
+    {"2", true, true, 2U, true, false},             // marked, and the notice shows
+    {"2", true, true, 2U, false, false},            // already met: no second notice
+    {"1 nodisplay", true, true, 3U, false, false},  // marked without a notice
+    {"3 loudly", true, true, 7U, false, true},      // an unknown word is a fault
+};
+
 TEST(rtcw_campaign_objectives_are_marked_once_and_wait_for_a_living_player) {
-  sv::RtcwMission m;
-  bool notice = false;
-  std::string fault;
-  CHECK(!sv::rtcw_mission_objective(m, "2", false, notice, fault));  // held while dead
-  CHECK(m.met == 0);
-  CHECK(sv::rtcw_mission_objective(m, "2", true, notice, fault));
-  CHECK(m.met == 2U && notice);
-  CHECK(sv::rtcw_mission_objective(m, "2", true, notice, fault));
-  CHECK(!notice);  // already met: quiet
-  CHECK(sv::rtcw_mission_objective(m, "1 nodisplay", true, notice, fault));
-  CHECK(m.met == 3U && !notice && fault.empty());
-  CHECK(sv::rtcw_mission_objective(m, "3 loudly", true, notice, fault));
-  CHECK(!fault.empty());
+  sv::RtcwMission mission;
+  for (const ObjectiveStep& step : kObjectiveSteps) {
+    bool shown = false;
+    std::string fault;
+    const bool taken = sv::rtcw_mission_objective(mission, step.words, step.alive, shown, fault);
+    CHECK(taken == step.taken);
+    if (step.refused) {
+      CHECK(!fault.empty());
+      continue;
+    }
+    CHECK(mission.met == step.met_after);
+    CHECK(shown == step.shown);
+    CHECK(fault.empty());
+  }
 }
 
 TEST(rtcw_campaign_stats_line_counts_eight_objectives_and_the_hour) {
