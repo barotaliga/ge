@@ -10,6 +10,7 @@
 // ge:keywords remix classic-remix other-game-map
 // ge:skill shooter render labs
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -849,6 +850,8 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       float swim[3] = {0, 0, 0};
       ge::render::FrameView watch_view;
       std::sscanf(lab.arg("swim").c_str(), "%f,%f,%f", &swim[0], &swim[1], &swim[2]);
+      double film_ms = 0;
+      int film_frames = 0;
       for (int i = 0; i < std::max(fire + 40, fire_film); i++) {
         if (p.moved) {
           const float s = float(i) * 0.013f;
@@ -888,9 +891,17 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
             on = watch_view;
             on.time_s = time_s;
           }
+          const auto drawn_from = std::chrono::steady_clock::now();
           cl::draw_world(*device, *world[1], on, fx, in_hand && hand.drawn ? &hand : nullptr, 0.026,
                          {}, out.view);
           const ge::gpu::Image fi = ge::gpu::read_now(*device, out);
+          // The frame's cost, drawn and read back, over the film's second half (its wakes grown).
+          if (i >= fire_film / 2) {
+            film_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() -
+                                                                 drawn_from)
+                           .count();
+            ++film_frames;
+          }
           shot_film.push_back(gl::shrink(
               gl::Picture{static_cast<int>(fi.width), static_cast<int>(fi.height), fi.rgba}, 480));
           shot_names.push_back(ge::core::num::to_fixed(i * 0.013, 2) + " S");
@@ -900,6 +911,9 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       }
       if (fire_film > 0)
         lab.metric("fire.cases_most_" + std::to_string(v), static_cast<double>(cases_most), "count",
+                   gl::Det::measured);
+      if (film_frames > 0)
+        lab.metric("fire.film_frame_ms_" + std::to_string(v), film_ms / film_frames, "ms",
                    gl::Det::measured);
       if (!shot_film.empty()) {
         std::vector<gl::Picture> picks;

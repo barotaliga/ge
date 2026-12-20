@@ -356,12 +356,17 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
     gr::set_water_views(d, x.water, x.handed);
   }
   gr::set_water_up_view(x.water, handed.up_view_proj);
+  // A slot whose first ring is done is handed its rings again without it.
+  for (size_t i = 0; i < x.water.bodies.size(); ++i) {
+    const gr::Water::Slot& slot = x.water.bodies[i];
+    if (slot.rings_until <= view.time_s) x.rung.push_back({static_cast<int>(i), slot.rings_body});
+  }
   std::sort(x.rung.begin(), x.rung.end());
   x.rung.erase(std::unique(x.rung.begin(), x.rung.end()), x.rung.end());
   for (const auto& [ring_slot, ring_body] : x.rung) {
     // Rings outlive their frame: older ones fade on the water's own clock (Wakes::life).
     if (ring_slot < static_cast<int>(x.water.bodies.size()))
-      gr::set_water_wakes(d, x.water, ring_slot, x.world.world.wakes, ring_body);
+      gr::set_water_wakes(d, x.water, ring_slot, x.world.world.wakes, ring_body, view.time_s);
   }
   x.rung.clear();
   gr::prepare_water(d, x.water, view, eye_in);
