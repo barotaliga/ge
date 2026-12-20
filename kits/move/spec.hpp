@@ -115,6 +115,16 @@ struct MoveSpec {
   double ladder_speed = 200;  // L/s: climbing, descending and sideways on the rungs
   double ladder_jump = 270;   // L/s: the push off the rungs a jump gives, out along their normal
   double ladder_probe = 1;    // L: how far ahead of the hull a ladder is found
+
+  // ─── leaning round a corner (move/lean.hpp) ─────────────────────────────────────────────
+  double lean_limit = 0;         // L: the farthest the eye leans sideways (0: no lean)
+  double lean_grow_time = 0.28;  // s: from upright to the limit, at a constant speed
+  double lean_back_time = 0.35;  // s: from the limit back to upright
+  double lean_box_half = 12;     // L: the half width of the box the lean's trace sweeps
+  double lean_box_low = -6;      // L: its bottom, below the eye
+  double lean_box_high = 10;     // L: its top, above the eye
+  double lean_dip = 0;           // the trace's direction dips this much below level per unit
+  double lean_roll = 0;          // rad: the view's roll at the limit (the trace's right turns too)
 };
 
 // THE PRESETS, each a starting row for one kind of game (presets.cpp says what each is for).

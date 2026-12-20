@@ -1,0 +1,198 @@
+// Capture the flag for every game (ctf.hpp): each member's part, where it sends him, the goal.
+//
+// ge:summary Capture the flag for every game: the split of parts, each part's place, the goal
+// ge:keywords ctf capture-the-flag flag-carrier escort defend attack recover ctf_goal ctf_role
+// ge:skill bots shooterbots
+// ge:test tests/bot_ctf_test.cpp
+#include "bot/brain/ctf.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+#include "ai/why.hpp"
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/fighter_parts.hpp"
+#include "bot/brain/team.hpp"
+
+namespace ge::shooterbots {
+
+namespace sh = ge::shooter;
+
+namespace {
+
+float apart(sh::Vec3f a, sh::Vec3f b) {
+  const float x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
+  return std::sqrt(x * x + y * y + z * z);
+}
+
+// The members other than the excluded, nearest `to` first (an unseen member last), ties by slot.
+std::vector<size_t> nearest(const std::vector<CtfMember>& team, sh::Vec3f to,
+                            const std::vector<bool>& out) {
+  std::vector<size_t> order;
+  for (size_t i = 0; i < team.size(); i++)
+    if (!out[i]) order.push_back(i);
+  const auto far = [&](size_t i) { return team[i].known ? apart(team[i].at, to) : 1e30f; };
+  std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
+    const float fa = far(a), fb = far(b);
+    return fa != fb ? fa < fb : team[a].entity < team[b].entity;
+  });
+  return order;
+}
+
+// Where the carrier of flag `fl` is now: his own place when seen, else the flag's last.
+sh::Vec3f carrier_at(const CtfFlag& fl, const std::vector<CtfMember>& team) {
+  for (const CtfMember& m : team)
+    if (m.entity == fl.carrier && m.known) return m.at;
+  return fl.at;
+}
+
+}  // namespace
+
+const char* ctf_role_name(CtfRole r) {
+  static constexpr const char* kNames[kCtfRoles] = {"none",   "carry",  "escort",
+                                                    "defend", "attack", "recover"};
+  return kNames[static_cast<int>(r)];
+}
+
+CtfRole ctf_role(const CtfView& v, const std::vector<CtfMember>& team, size_t me) {
+  if (!v.on || me >= team.size()) return CtfRole::none;
+  const int32_t my = team[me].entity;
+  if (v.theirs.state == CtfFlagState::carried && v.theirs.carrier == my) return CtfRole::carry;
+  std::vector<bool> out(team.size(), false);
+  for (size_t i = 0; i < team.size(); i++)  // a mate carrying their flag has his own part
+    out[i] = v.theirs.state == CtfFlagState::carried && team[i].entity == v.theirs.carrier;
+  const auto take = [&](sh::Vec3f to, size_t count) {
+    const std::vector<size_t> order = nearest(team, to, out);
+    bool mine = false;
+    for (size_t k = 0; k < order.size() && k < count; k++) {
+      out[order[k]] = true;
+      mine |= order[k] == me;
+    }
+    return mine;
+  };
+  const size_t left = static_cast<size_t>(std::count(out.begin(), out.end(), false));
+  // Its own flag away from home: got back first.
+  if (v.ours.state == CtfFlagState::dropped && take(v.ours.at, 1)) return CtfRole::recover;
+  if (v.ours.state == CtfFlagState::carried &&
+      take(carrier_at(v.ours, team), left >= 4 ? size_t{2} : size_t{1}))
+    return CtfRole::recover;
+  // The base kept in a team big enough to spare one: the nearest when every member left is seen,
+  // else the lowest number, so members that see different mates still agree on one keeper.
+  if (left >= 3) {
+    bool all_known = true;
+    size_t lowest = team.size();
+    for (size_t i = 0; i < team.size(); i++) {
+      if (out[i]) continue;
+      all_known &= team[i].known;
+      if (lowest == team.size() || team[i].entity < team[lowest].entity) lowest = i;
+    }
+    if (all_known ? take(v.ours.base, 1) : lowest == me) return CtfRole::defend;
+  }
+  return v.theirs.state == CtfFlagState::carried ? CtfRole::escort : CtfRole::attack;
+}
+
+bool ctf_target(const CtfView& v, const std::vector<CtfMember>& team, size_t me, CtfRole r,
+                sh::Vec3f& out) {
+  switch (r) {
+    case CtfRole::carry:
+      // Home, unless its own flag is away and its carrier is known: then after him.
+      if (v.ours.state == CtfFlagState::carried && v.ours.at_known) {
+        out = carrier_at(v.ours, team);
+        return true;
+      }
+      out = v.ours.base;
+      return true;
+    case CtfRole::escort:
+      out = carrier_at(v.theirs, team);
+      return true;
+    case CtfRole::defend:
+      out = v.ours.base;
+      return true;
+    case CtfRole::attack:
+      out = v.theirs.at;
+      return true;
+    case CtfRole::recover:
+      // A carrier out of sight takes the flag to his base: met on that way.
+      out = v.ours.state == CtfFlagState::carried && !v.ours.at_known ? v.theirs.base
+            : v.ours.state == CtfFlagState::carried                   ? carrier_at(v.ours, team)
+                                                                      : v.ours.at;
+      return true;
+    case CtfRole::none:
+      break;
+  }
+  (void)me;
+  return false;
+}
+
+// THE FLAG CALLS, on teamsays and the voice: its own taking of their flag and its capture, its
+// flag taken by an enemy it sees, a dropped flag of either side touched home. A mate who
+// said the same words just before keeps it quiet (team_say); a call the team's pace holds back
+// waits until it can be said, and gives way to a newer one.
+void ctf_calls(Fighter& f, sh::Vec3f me, double t) {
+  const CtfView& v = *f.ctf;
+  const auto call = [&](const char* text, sh::Vec3f at) {
+    f.ctf_call = text;
+    f.ctf_call_at = at;
+  };
+  if (v.theirs.state == CtfFlagState::carried && f.ctf_theirs_was != CtfFlagState::carried &&
+      v.theirs.carrier == f.slot + 1)
+    call("i have the flag", me);
+  else if (v.theirs.state == CtfFlagState::home && f.ctf_theirs_was == CtfFlagState::carried &&
+           f.ctf_role == CtfRole::carry)
+    call("captured", me);  // it carried it, and it went home: a capture
+  else if (v.theirs.state == CtfFlagState::home && f.ctf_theirs_was == CtfFlagState::dropped)
+    call("their flag is back", v.theirs.base);
+  if (v.ours.state == CtfFlagState::carried && f.ctf_ours_was != CtfFlagState::carried &&
+      v.ours.at_known)
+    call("enemy has our flag", v.ours.at);
+  else if (v.ours.state == CtfFlagState::home && f.ctf_ours_was == CtfFlagState::dropped)
+    call("our flag is back", v.ours.base);  // touched home (carried home was their capture)
+  f.ctf_ours_was = v.ours.state;
+  f.ctf_theirs_was = v.theirs.state;
+  if (!f.ctf_call.empty() && team_say(f, t, f.ctf_call, &f.ctf_call_at)) f.ctf_call.clear();
+}
+
+bool ctf_goal(Fighter& f, const BotView& s, const Stats& st, sh::Vec3f me, double t,
+              ge::ai::Why* why) {
+  (void)st;
+  (void)t;
+  if (f.ctf == nullptr || !f.ctf->on || f.slot < 0) return false;
+  // The team as this member's client sees it: itself and every mate it was told of.
+  std::vector<CtfMember> team;
+  size_t mine = 0;
+  const uint32_t mates = f.team ? f.team->friends : 0u;
+  for (int slot = 0; slot < 32; slot++) {
+    if (slot != f.slot && (mates & (1u << slot)) == 0) continue;
+    CtfMember m;
+    m.entity = slot + 1;
+    if (slot == f.slot) {
+      mine = team.size();
+      m.at = me;
+      m.known = true;
+    } else if (static_cast<size_t>(m.entity) < s.world.entities.size()) {
+      const WorldEntity& e = s.world.entities[static_cast<size_t>(m.entity)];
+      m.known = !e.free && e.modelindex != 0;
+      m.at = e.origin;
+    }
+    team.push_back(m);
+  }
+  ctf_calls(f, me, t);
+  const CtfRole r = ctf_role(*f.ctf, team, mine);
+  if (r != f.ctf_role) f.stats.ctf_roles[static_cast<int>(r)]++;
+  f.ctf_role = r;
+  sh::Vec3f to;
+  if (!ctf_target(*f.ctf, team, mine, r, to)) return false;
+  // At the base it keeps, the usual goals near it stand (items, the ways in).
+  if (r == CtfRole::defend && apart(to, me) < 300) return false;
+  const int32_t n = nav_nearest(*f.bot.pilot.pilot.g, to);
+  if (n < 0) return false;
+  fighter_parts::go_to(f, n, -1, to);
+  if (why) {
+    why->decide("ctf");
+    why->choose(ctf_role_name(r), "its part in the team's capture the flag");
+  }
+  return true;
+}
+
+}  // namespace ge::shooterbots

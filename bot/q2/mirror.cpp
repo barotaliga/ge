@@ -7,6 +7,7 @@
 #include <cstdlib>
 
 #include "bot/brain/map_nav.hpp"
+#include "bot/q2/ctf_q2.hpp"
 #include "shooter/entity.hpp"
 #include "shooter/pmove.hpp"
 #include "shooters_edge/q2/defs/q2_item_table.hpp"
@@ -169,6 +170,8 @@ bool Q2ClientMirror::start(const SquadMap& sm, std::string& error) {
     return false;
   }
   map = sm.spec.brushes.get();
+  have_ctf_bases = q2_ctf_bases(*map, ctf_bases);
+  ctf = {};
   tracer = std::make_unique<ge::brush::BrushTracer>(*map);
   const ge::brush::Model& w = map->models[0];
   world_solid = sh::brushes_solid(*tracer, 0, {}, {w.mins[0], w.mins[1], w.mins[2]},
@@ -346,6 +349,7 @@ void Q2ClientMirror::update() {
   s.world.entity_count = sv.num_edicts;
   for (int e = 0; e < sv.num_edicts; e++)
     show(s.world.entities[static_cast<size_t>(e)], sv.edicts[static_cast<size_t>(e)]);
+  q2_read_ctf(st, ctf_bases, have_ctf_bases, ctf);
 }
 
 }  // namespace shooters_edge::net

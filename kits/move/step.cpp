@@ -11,6 +11,8 @@
 // ge:test tests/move_step_test.cpp
 #include "move/step.hpp"
 
+#include "move/lean.hpp"
+
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 
@@ -348,10 +350,12 @@ MoveEvents carry_along(const MoveSpec& spec, const World& world, MoveState& s, d
   return ev;
 }
 
-MoveEvents step_move(const MoveSpec& spec, const World& world, MoveState& s, const MoveCmd& cmd,
+MoveEvents step_move(const MoveSpec& spec, const World& world, MoveState& s, const MoveCmd& cmd_in,
                      double dt) {
   MoveEvents ev;
   s.t += dt;
+  MoveCmd cmd = cmd_in;
+  lean_step(spec, world, s, cmd, dt);  // first: a lean drops the sideways move
   if (s.mode != Mode::walk) {
     free_flight(spec, world, s, cmd, dt, ev);
     s.jump_held = cmd.jump;

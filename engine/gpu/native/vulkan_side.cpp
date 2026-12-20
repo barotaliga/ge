@@ -377,6 +377,65 @@ bool VulkanSide::read_back(ImageId id, std::vector<uint8_t>* rgba, std::string* 
   return ok;
 }
 
+bool VulkanSide::write_image(ImageId id, std::span<const uint8_t> rgba, std::string* why) {
+  Impl& m = *impl_;
+  Image* im = m.get(id);
+  if (im == nullptr || im->handed_over) {
+    *why = "That image is not the side path's to write.";
+    return false;
+  }
+  const VkExtent3D e = im->info->create.extent;
+  const VkDeviceSize bytes = VkDeviceSize{e.width} * e.height * (im->hdr ? 8 : 4);
+  if (rgba.size() != bytes) {
+    *why = "The pixels written do not cover the side image exactly.";
+    return false;
+  }
+  VkBufferCreateInfo bi{};
+  bi.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+  bi.size = bytes;
+  bi.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+  VkBuffer buffer = VK_NULL_HANDLE;
+  VkDeviceMemory memory = VK_NULL_HANDLE;
+  if (m.vkCreateBuffer(m.device, &bi, nullptr, &buffer) != VK_SUCCESS) {
+    *why = "The Vulkan side path could not make an upload buffer.";
+    return false;
+  }
+  VkMemoryRequirements req{};
+  m.vkGetBufferMemoryRequirements(m.device, buffer, &req);
+  const int type = m.find_memory(req.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                                         VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+  VkMemoryAllocateInfo alloc{};
+  alloc.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+  alloc.allocationSize = req.size;
+  alloc.memoryTypeIndex = static_cast<uint32_t>(type);
+  bool ok = type >= 0 && m.vkAllocateMemory(m.device, &alloc, nullptr, &memory) == VK_SUCCESS &&
+            m.vkBindBufferMemory(m.device, buffer, memory, 0) == VK_SUCCESS;
+  if (!ok) *why = "The Vulkan side path could not allocate upload memory.";
+  void* mapped = nullptr;
+  if (ok && m.vkMapMemory(m.device, memory, 0, bytes, 0, &mapped) == VK_SUCCESS) {
+    std::memcpy(mapped, rgba.data(), rgba.size());
+    m.vkUnmapMemory(m.device, memory);
+  } else if (ok) {
+    *why = "The Vulkan side path could not map its upload memory.";
+    ok = false;
+  }
+  ok = ok && m.run(
+                 [&](VkCommandBuffer cb) {
+                   m.barrier(cb, *im, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0,
+                             VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT);
+                   VkBufferImageCopy copy{};
+                   copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+                   copy.imageExtent = e;
+                   m.vkCmdCopyBufferToImage(cb, buffer, im->image,
+                                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+                 },
+                 why, im);
+  m.vkDestroyBuffer(m.device, buffer, nullptr);
+  m.vkFreeMemory(m.device, memory, nullptr);
+  return ok;
+}
+
 wgpu::Texture VulkanSide::share(ImageId id, Device& dawn, std::string* why) {
   Impl& m = *impl_;
   Image* im = m.get(id);
@@ -589,6 +648,10 @@ VulkanSide::ImageId VulkanSide::make_image(uint32_t, uint32_t, std::string*, Sid
 }
 bool VulkanSide::clear(ImageId, const float*, std::string*) { return false; }
 bool VulkanSide::read_back(ImageId, std::vector<uint8_t>*, std::string*) { return false; }
+bool VulkanSide::write_image(ImageId, std::span<const uint8_t>, std::string* why) {
+  *why = "This build has no Vulkan side path.";
+  return false;
+}
 wgpu::Texture VulkanSide::share(ImageId, Device&, std::string*) { return {}; }
 bool VulkanSide::give_back(ImageId, Device&, std::string*) { return false; }
 

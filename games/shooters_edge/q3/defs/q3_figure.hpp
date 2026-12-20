@@ -18,7 +18,8 @@
 //   stood before them; the reader takes those out. The six team gestures may be missing (each is
 //   then the plain gesture). Three clips are made up after the file's: walking back crouched and
 //   walking back (the forward ones played backwards) and the three of a carried flag.
-// - **A part's clock** (`Q3PartClock`, `q3_run_part`) holds two frames and how much of the
+// - **A part's clock** (`Q3PartClock`, `q3_run_part`: the kit's, gen3/figure.hpp) holds two frames
+// and
 //   older one still shows. A clip that starts is blended in over one frame's time; a clip with
 //   no repeat that reaches its end holds there and lets the next start at once; haste plays
 //   every clip half as fast again.
@@ -48,20 +49,14 @@
 #include <string>
 #include <string_view>
 
+#include "gen3/figure.hpp"
 #include "morph/model.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 
 namespace ge::classic {
 
-// One clip of a figure's table.
-struct Q3Clip {
-  int32_t first = 0;     // its first frame in the part's model
-  int32_t count = 0;     // frames
-  int32_t repeat = 0;    // how many of its last frames go round; 0: it holds its last
-  int32_t frame_ms = 0;  // a frame's time
-  int32_t lead_ms = 0;   // the time it is blended in over when it starts
-  bool backwards = false;
-};
+// One clip of a figure's table: the kit's clip (gen3/figure.hpp).
+using Q3Clip = gen3::FigureClip;
 
 enum class Q3Footsteps : uint8_t { normal, boot, flesh, mech, energy };
 enum class Q3Voice : uint8_t { male, female, neuter };
@@ -83,16 +78,8 @@ bool read_q3_anim_table(std::string_view text, Q3AnimTable* out, std::string* wh
 // has run out and holds its last frame.
 int32_t q3_clip_frame(const Q3Clip& clip, int32_t step, bool* held);
 
-// A part's place in the clip it plays.
-struct Q3PartClock {
-  int32_t playing = -1;   // the state's animation it plays, restart mark and all; -1: none yet
-  int32_t frame = 0;      // the frame it is coming to
-  int32_t before = 0;     // the frame it is coming from
-  int32_t frame_at = 0;   // when `frame` shows whole, ms
-  int32_t before_at = 0;  // when `before` did
-  int32_t clip_from = 0;  // when the clip's first frame shows whole
-  float back = 0;         // how much of `before` still shows: 1 down to 0
-};
+// A part's place in the clip it plays: the kit's clock.
+using Q3PartClock = gen3::PartClock;
 
 // Starts the part afresh on `anim` at `now_ms`, standing on the clip's first frame.
 void q3_reset_part(const Q3AnimTable& table, Q3PartClock& part, int32_t anim, int32_t now_ms);
@@ -101,11 +88,8 @@ void q3_reset_part(const Q3AnimTable& table, Q3PartClock& part, int32_t anim, in
 void q3_run_part(const Q3AnimTable& table, Q3PartClock& part, int32_t anim, int32_t now_ms,
                  float speed);
 
-// An angle that follows another only when left behind.
-struct Q3Swing {
-  float angle = 0;
-  bool turning = false;
-};
+// An angle that follows another only when left behind: the kit's swing.
+using Q3Swing = gen3::Swing;
 // One frame of `swing` toward `to`: it starts once more than `slack` degrees behind, turns at
 // `rate` degrees a millisecond (half that when nearly there, twice when far) for `frame_ms`, and
 // is never left more than `limit` behind.
@@ -156,24 +140,15 @@ struct Q3FigureInput {
   bool still = false;               // every part held on its first frame (a cheat to look at it)
 };
 
-using Q3Axes = std::array<std::array<float, 3>, 3>;  // forward, left, up
+using Q3Axes = gen3::FigureAxes;  // forward, left, up
 
-struct Q3FigurePose {
-  Q3Axes legs{};   // in the world
-  Q3Axes torso{};  // its own turn on the legs' tag
-  Q3Axes head{};   // its own turn on the torso's tag
-  int32_t legs_frame = 0, legs_before = 0;
-  int32_t torso_frame = 0, torso_before = 0;
-  float legs_back = 0, torso_back = 0;
-};
+using Q3FigurePose = gen3::FigurePose;
 Q3FigurePose q3_pose_figure(const Q3AnimTable& table, const Q3FigureInput& in,
                             Q3FigureMemory& memory);
 
 // The three parts in the world: the legs at `origin`, the torso on the legs' `tag_torso`, the
 // head on the torso's `tag_head`.
-struct Q3FigurePlaces {
-  morph::TagPose legs, torso, head;
-};
+using Q3FigurePlaces = gen3::FigurePlaces;
 Q3FigurePlaces q3_place_figure(const Q3FigurePose& pose, const morph::Model& legs,
                                const morph::Model& torso, const std::array<float, 3>& origin);
 

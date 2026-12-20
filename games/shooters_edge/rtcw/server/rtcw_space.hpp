@@ -4,7 +4,10 @@
 // point are the kit's; rtcw_space.cpp instantiates them, and callers call the kit's functions on
 // a `RtcwSpace` (the pattern of a game on the kit: a contract, the types named, nothing wrapped).
 //
-// Not yet: an entity flagged `kRtcwSvCapsule` is traced as its box (the kit has no capsule yet).
+// The player's move traces its box as the capsule it stands for (`space_trace_capsule`) against
+// the map and brush models; other entities stay boxes, as the capsule flag changes no clip in
+// either release. A sweep that never leaves a brush, and a position test inside a patch, leave
+// the trace's contents unset (`rtcw_brush_collide` tells the tracer so).
 //
 // ge:summary Return to Castle Wolfenstein's entity space: the kit's space over the server's entity
 // ge:keywords rtcw rtcw-space entity-space sector link trace point-contents brush-collide

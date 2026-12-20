@@ -141,8 +141,8 @@ void create_extras_part(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines,
     const ba::AirCvars& air = *x.air;
     gr::create_flames(d, pipelines, x.flames, frame);
     // The waves under the map's wind as far as each pool is open to it (re-laid when it changes).
-    x.wind = x.on->wind ? air.wind : 0;
-    x.from = air.wind_from * kDegree;
+    x.wind = x.on->wind ? ba::ground_wind(air) : 0;
+    x.from = ba::ground_from(air) * kDegree;
     // A deathmatch map's pools are jumped into all game long: never glass, wind or none.
     x.rows.chop = kPoolChop;
     x.world = ba::liquid_world(*x.scene, x.rows, x.wind, x.from);
@@ -314,7 +314,8 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
     x.liquids.bodies[i].hidden = !v2 || !shown;
   }
   // The map's wind changed (sv_wind, sv_wind_dir, r_wind): the waves laid again under it.
-  const double wind = on.wind ? x.air->wind : 0, from = x.air->wind_from * kDegree;
+  const double wind = on.wind ? ba::ground_wind(*x.air) : 0,
+               from = ba::ground_from(*x.air) * kDegree;
   if (wind != x.wind || from != x.from) {
     x.wind = wind;
     x.from = from;

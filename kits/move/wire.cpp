@@ -31,6 +31,7 @@ enum : uint8_t {
   kGx,
   kGy,
   kGz,
+  kLean,
 };
 
 // The ground's solid shares the flags word with twelve bits of state: 12 bits of its own.
@@ -51,7 +52,7 @@ constexpr WireField kFields[kWireFields] = {
     {"flags", 0, 16777215, 24},     {"crouch", 0, 1, 12},           {"since_ground", 0, 8, 16},
     {"buffer_left", -1, 3, 16},     {"slide_ready", -1, 7, 16},     {"normal_x", -1, 1, 16},
     {"normal_z", -1, 1, 16},        {"ground_vx", -4096, 4096, 20}, {"ground_vy", -4096, 4096, 20},
-    {"ground_vz", -4096, 4096, 20},
+    {"ground_vz", -4096, 4096, 20}, {"lean", -256, 256, 16},
 };
 
 double clamp_to(int i, double v) {
@@ -88,6 +89,7 @@ void pack_body(const MoveState& s, double* f) {
   f[kSlide] = s.slide_ready;
   f[kNx] = s.ground_normal.x, f[kNz] = s.ground_normal.z;
   f[kGx] = s.ground_vel.x, f[kGy] = s.ground_vel.y, f[kGz] = s.ground_vel.z;
+  f[kLean] = s.lean;
   for (int i = 0; i < kWireFields; i++) f[i] = clamp_to(i, f[i]);
 }
 
@@ -113,6 +115,7 @@ MoveState unpack_body(const double* f) {
   const double nx = f[kNx], nz = f[kNz], rest = 1 - nx * nx - nz * nz;
   s.ground_normal = {nx, rest > 0 ? std::sqrt(rest) : 0.0, nz};
   s.ground_vel = {f[kGx], f[kGy], f[kGz]};
+  s.lean = f[kLean];
   return s;
 }
 
@@ -129,7 +132,8 @@ void pack_cmd(const MoveCmd& cmd, int msec, uint8_t* b) {
   const auto pitch = static_cast<uint16_t>(static_cast<int16_t>(p));
   b[5] = static_cast<uint8_t>(pitch & 0xff), b[6] = static_cast<uint8_t>(pitch >> 8);
   b[7] = static_cast<uint8_t>((cmd.jump ? 1 : 0) | (cmd.crouch ? 2 : 0) | (cmd.walk ? 4 : 0) |
-                              (cmd.sprint ? 8 : 0));
+                              (cmd.sprint ? 8 : 0) | (cmd.lean < 0 ? 16 : 0) |
+                              (cmd.lean > 0 ? 32 : 0) | (cmd.lean_barred ? 64 : 0));
   b[8] = static_cast<uint8_t>(msec < 1 ? 1 : msec > 255 ? 255 : msec);
 }
 
@@ -145,6 +149,8 @@ MoveCmd unpack_cmd(const uint8_t* b, double* dt) {
   cmd.crouch = (b[7] & 2) != 0;
   cmd.walk = (b[7] & 4) != 0;
   cmd.sprint = (b[7] & 8) != 0;
+  cmd.lean = static_cast<int8_t>(((b[7] & 32) != 0 ? 1 : 0) - ((b[7] & 16) != 0 ? 1 : 0));
+  cmd.lean_barred = (b[7] & 64) != 0;
   if (dt != nullptr) *dt = b[8] / 1000.0;
   return cmd;
 }

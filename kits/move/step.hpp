@@ -5,12 +5,12 @@
 // allocated, so a run replays to the bit from its commands, a server and a predicting client step
 // the same body alike, and a bot's command moves it the way a player's does.
 //
-// THE ORDER of a step (docs/movement.md § The step): the crouch (the hull changes before it
-// moves), a ladder ahead (on its rungs the stick climbs and nothing else below applies), the
-// jump, then by mode: WALK (friction and acceleration on
-// the ground, the air's rules off it, gravity by halves either side of the move, the slide along
-// whatever is hit, a step up, the snap down), FLY (three-dimensional wish, no gravity, the same
-// collision) or NOCLIP (no collision). Then the ground again, so the events see the landing.
+// THE ORDER of a step (docs/movement.md § The step): the lean (move/lean.hpp), the crouch (the
+// hull changes before it moves), a ladder ahead (on its rungs the stick climbs and nothing else
+// below applies), the jump, then by mode: WALK (friction and acceleration on the ground, the air's
+// rules off it, gravity by halves either side of the move, the slide along whatever is hit, a step
+// up, the snap down), FLY (three-dimensional wish, no gravity, the same collision) or NOCLIP (no
+// collision). Then the ground again, so the events see the landing.
 //
 // THE STEP'S LENGTH is the game's: a fixed 120 Hz step, a client's usercmd's milliseconds. The
 // rise and fall of a jump do not depend on it (gravity is applied by halves either side of the
@@ -52,8 +52,11 @@ struct MoveCmd {
   double pitch = 0;    // rad: the view's pitch, up positive (flying only)
   bool jump = false;
   bool crouch = false;
-  bool walk = false;    // the walk button: `walk_scale`
-  bool sprint = false;  // `sprint_scale`
+  bool walk = false;         // the walk button: `walk_scale`
+  bool sprint = false;       // `sprint_scale`
+  int8_t lean = 0;           // -1 left, +1 right, 0 neither (both held: 0); move/lean.hpp
+  bool lean_barred = false;  // the game's state forbids leaning now (a mounted gun, firing)
+  double roll = 0;           // rad: the view's own roll, right side down positive (the lean's axis)
 };
 
 struct MoveState {
@@ -76,6 +79,7 @@ struct MoveState {
   uint32_t ground_solid = 0;
   Vec3 ground_vel{0, 0, 0};
   bool on_ladder = false;  // on a ladder's rungs: no gravity, the stick climbs
+  double lean = 0;         // L: the eye's lean, right positive (move/lean.hpp)
   double t = 0;            // s: the time stepped, for a lab's trace
 };
 
