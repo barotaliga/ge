@@ -707,7 +707,9 @@ namespace ge::shooterbots {
 // - `hotspam`: A HOLDER'S BLIND ROCKETS AT THE MAP'S RECORDED FIGHTS (spam.hpp
 //   `hot_spam_targets`, M80b): the spots where the games recorded on the server (its
 //   `hotspots/<map>.hot`) saw most hits and kills join the spots a holder fires at and the
-//   show-up spots. Nothing without the file. The numbers: docs/goals/M80b.md.
+//   show-up spots. Nothing without the file. On: head to head over the real files of 14 recorded
+//   matches, +5.0 frags a match on dm2 (seeds 1-12) and +1.4 on e1m2 (1-6), about 2.5 and 0.7
+//   such rockets a match. The numbers: docs/goals/M80b.md.
 // - `runupkeys`, `underway`: judging, in no preset. The numbers: docs/goals/M18r.md.
 enum class Feature : uint8_t {
   calm,

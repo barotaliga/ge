@@ -7,6 +7,7 @@
 // ge:test tests/shooters_edge_team_test.cpp
 #include "bot/brain/spam.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -40,13 +41,17 @@ bool clear(const ge::shooterbots::BotView& s, sh::Vec3f from, sh::Vec3f to) {
   return sh::trace_move(s.sv, from, {}, {}, to, sh::kTraceNoMonsters, -1).fraction >= 1;
 }
 
+// The map's own spots (teleporters' exits, the powers' spawns): the hot file's after them are
+// fired at only from where the holder stands (`show_spot`), never walked out for.
+size_t own_spots(const Fighter& f) { return std::min(f.spam_hot, f.spam_spots.size()); }
+
 // Per spot, the node within the leash of `area` that sees it from the right range, nearest the
 // area (-1 where none does).
 void find_from(Fighter& f, const ge::shooterbots::BotView& s, int32_t area) {
   const sb::NavGraph& g = *f.bot.pilot.pilot.g;
   const sh::Vec3f home = f.items[static_cast<size_t>(area)].at;
-  f.spam_from.assign(f.spam_spots.size(), -1);
-  for (size_t k = 0; k < f.spam_spots.size(); k++) {
+  f.spam_from.assign(own_spots(f), -1);
+  for (size_t k = 0; k < f.spam_from.size(); k++) {
     const sh::Vec3f spot = f.spam_spots[k];
     if (dist(spot, home) < kSpamNear) continue;  // the area's own door: held, not fired at
     float best = kLeash;
@@ -109,7 +114,7 @@ bool spam_plan(Fighter& f, const ge::shooterbots::BotView& s, const Stats& st, d
   f.spam_node = f.spam_spot = -1;
   const int32_t area = f.mind.claim;
   if (!f.team || f.camp != MapSense::expert || f.role != Role::hold || area < 0) return false;
-  if (f.mode != FightMode::roam || f.spam_spots.empty()) return false;
+  if (f.mode != FightMode::roam || own_spots(f) == 0) return false;
   if (launcher_rounds(st) < kSpamRockets || !has_launcher(st)) return false;
   const ItemSpot& it = f.items[static_cast<size_t>(area)];
   // Its item gone, timed, and not due for a while: a moment to spare.
@@ -117,7 +122,7 @@ bool spam_plan(Fighter& f, const ge::shooterbots::BotView& s, const Stats& st, d
   if (f.spam_for != area) find_from(f, s, area);
   // The spot whose firing place is nearest the area, and no teammate believed near it; the spots
   // taken in turn, one a few rockets, so every way in is kept.
-  const size_t n = f.spam_spots.size();
+  const size_t n = own_spots(f);
   const size_t start = static_cast<size_t>(f.stats.spam_shots / 3) % n;
   for (size_t j = 0; j < n; j++) {
     const size_t k = (start + j) % n;
@@ -161,7 +166,6 @@ bool spam_fire(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
   f.spam_fired = t;
   f.stats.spam_shots++;
   f.team->stats.spam_shots++;
-  f.team->stats.hot_shots += static_cast<size_t>(f.spam_spot) >= f.spam_hot;
   return true;
 }
 
@@ -174,9 +178,9 @@ bool show_spot(Fighter& f, const ge::shooterbots::BotView& s, sh::Vec3f eye, int
                sh::Vec3f& spot) {
   const sb::NavGraph& g = *f.bot.pilot.pilot.g;
   const double yaw = static_cast<double>(f.bot.pilot.pilot.yaw);
-  double best = kShowAhead;
+  double best = kHotAhead;  // the widest a spot is taken at
   bool found = false;
-  const auto consider = [&](sh::Vec3f aim) {
+  const auto consider = [&](sh::Vec3f aim, double ahead) {
     const float d = dist(aim, eye);
     if (d < kSpamNear || d > kSpamFar) return;
     if (t - f.show_last_t < kShowAgain_s && dist(aim, f.show_last) < 64) return;
@@ -186,7 +190,7 @@ bool show_spot(Fighter& f, const ge::shooterbots::BotView& s, sh::Vec3f eye, int
                  yaw;
     while (off > 180) off -= 360;
     while (off < -180) off += 360;
-    if (std::fabs(off) >= best) return;
+    if (std::fabs(off) >= std::min(best, ahead)) return;
     for (const Mate& m : f.mind.mates)
       if (t - m.at_t < kExpertMateFresh_s && dist(m.at, aim) < kMateClear) return;
     if (!clear(s, eye, aim)) return;
@@ -197,11 +201,13 @@ bool show_spot(Fighter& f, const ge::shooterbots::BotView& s, sh::Vec3f eye, int
   if (area >= 0)
     for (const int32_t e : f.plan->areas[static_cast<size_t>(area)].entries) {
       const sh::Vec3f o = g.nodes[static_cast<size_t>(e)].origin;
-      consider({o.x, o.y, o.z - 20});  // the floor there: the blast reaches the feet
+      consider({o.x, o.y, o.z - 20}, kShowAhead);  // the floor there: the blast reaches the feet
     }
-  for (const sh::Vec3f& o : f.spam_spots) consider(o);
+  for (size_t k = 0; k < f.spam_spots.size(); k++)
+    consider(f.spam_spots[k], k < f.spam_hot ? kShowAhead : kHotAhead);
   for (const ItemSpot& it : f.items)
-    if (key_item(it) || it.kind == ItemKind::mega) consider({it.at.x, it.at.y, it.at.z + 8});
+    if (key_item(it) || it.kind == ItemKind::mega)
+      consider({it.at.x, it.at.y, it.at.z + 8}, kShowAhead);
   return found;
 }
 

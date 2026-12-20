@@ -223,7 +223,7 @@ constexpr Features kJudging =
         Feature::earlob,     Feature::lobtake,     Feature::aimclear,   Feature::ledgerhits,
         Feature::ledgerheal, Feature::holdra,      Feature::rushdetour, Feature::rlhunt,
         Feature::rlgang,     Feature::shareclock,  Feature::circuit,    Feature::swapground,
-        Feature::pressface,  Feature::shotplace,   Feature::itemworth,  Feature::hotspam});
+        Feature::pressface,  Feature::shotplace,   Feature::itemworth});
 // Every feature below `trial`, less those two.
 constexpr Features all_bits() {
   Features f;

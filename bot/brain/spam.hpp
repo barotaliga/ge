@@ -29,8 +29,10 @@
 // enemies stand and run through, so a holder's blind rockets go there too: the victims' ends of
 // the file's hits and kills merged within `kHotMerge` into spots (`hot_spam_targets`), the
 // heaviest `kHotMost` with `kHotLeast` hits or more, each fired at on its floor. They join the
-// map's spots above, for a holder out firing and for the show-up rockets alike. A map with no
-// file plays as before. Not a place to keep away from: a place to put rockets in.
+// show-up spots, fired at from where the holder stands and taken up to `kHotAhead` off the way
+// it runs; nobody walks out of his area for one (a first try that walked out for them too lost
+// its side frags on dm2). A map with no file plays as before. Not a place to keep away from: a
+// place to put rockets in.
 //
 // Deterministic: pure functions of the fighter's beliefs, the map and the server's state.
 //
@@ -46,8 +48,8 @@
 #include <vector>
 
 #include "bot/brain/fighter.hpp"
-#include "shooterbots/hotspots.hpp"
 #include "shooter/usercmd.hpp"
+#include "shooterbots/hotspots.hpp"
 
 namespace ge::shooterbots {
 
@@ -66,6 +68,7 @@ constexpr double kRaiseGap_s = 0.5;     // and the launcher raised for it no soo
 constexpr double kRaiseHold_s = 2;      // nor lowered again (`hide`) within this of the raise
 constexpr float kHotMerge = 160;        // (`hotspam`) victims' ends this near are one spot, units
 constexpr size_t kHotMost = 8;          // and at most this many spots a map
+constexpr double kHotAhead = 110;       // and one this near the way it runs, degrees
 constexpr int32_t kHotLeast = 6;        // each with this many hits and kills at least
 
 // (`hotspam`) The spots a map's hot file names for blind rockets: where its recorded games' hits

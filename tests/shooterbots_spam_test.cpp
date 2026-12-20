@@ -30,10 +30,12 @@ sb::HotEvent hit(float ax, float ay, float vx, float vy, int32_t damage) {
 TEST(the_heaviest_fights_are_the_spots_and_a_few_hits_are_none) {
   sb::HotSpots h;
   // A busy corner at (1000, 0): ten rocket hits round it, one a kill.
-  for (int k = 0; k < 10; k++) h.events.push_back(hit(0, 0, 1000 + 8.0f * k, 0, 60));
+  for (int k = 0; k < 10; k++)
+    h.events.push_back(hit(0, 0, 1000 + 8.0f * static_cast<float>(k), 0, 60));
   h.events.back().kind = sb::HotKind::kill;
   // A quieter one at (0, 2000): six hits.
-  for (int k = 0; k < 6; k++) h.events.push_back(hit(0, 0, 0, 2000 + 8.0f * k, 20));
+  for (int k = 0; k < 6; k++)
+    h.events.push_back(hit(0, 0, 0, 2000 + 8.0f * static_cast<float>(k), 20));
   // Two hits alone at (-3000, 0): too few to be a spot.
   for (int k = 0; k < 2; k++) h.events.push_back(hit(0, 0, -3000, 0, 100));
   // The world's deaths and hurts make no spot, however many.
@@ -53,6 +55,4 @@ TEST(the_heaviest_fights_are_the_spots_and_a_few_hits_are_none) {
   CHECK(spots[0].z == 4);  // on the floor under the origins (24 above it)
 }
 
-TEST(a_map_with_no_file_has_no_spots) {
-  CHECK(sb::hot_spam_targets(sb::HotSpots{}).empty());
-}
+TEST(a_map_with_no_file_has_no_spots) { CHECK(sb::hot_spam_targets(sb::HotSpots{}).empty()); }

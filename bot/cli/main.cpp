@@ -184,7 +184,8 @@ void usage() {
       "  [--no-ready] [--paths=0|1] [--seed=1] [--qport=2100] [--view=<file.mp4>] [--view-fps=10] "
       "[--view-size=1280x720]\n"
       "  [--snapshot=<file.png>] [--snapshot-every=5] [--locs=<folder with locs/>]\n"
-      "  [--hotspots=<folder of the server's <map>.hot: default <basedir>/<game folder>/hotspots>]\n"
+      "  [--hotspots=<folder of the server's <map>.hot: default <basedir>/<game "
+      "folder>/hotspots>]\n"
       "  [--brain=own|shared: each bot its own mind, or what any sees all know]\n"
       "  [--voice=1|0: the bots' voice to each other, at the pace of speech] [--say-gap=0: s\n"
       "  between one bot's teamsays] [--coop=escort|helper: a co-op campaign's companions, at the\n"
@@ -395,8 +396,10 @@ int run(int argc, char** argv) {
   // The maps' place names: `locs/<map>.loc` in a game folder of the player's (a client's own).
   sn::bot_team_locs_from(cfg, locs_folder);
   if (cfg.hotspots.empty()) {  // the server's own when sebot runs beside it: its game folder's
-    const ge::classic::content::Profile* row = ge::classic::content::find_profile(cfg.game->content);
-    cfg.hotspots = basedir + "/" + std::string(row != nullptr ? row->base_dir : "id1") + "/hotspots";
+    const ge::classic::content::Profile* row =
+        ge::classic::content::find_profile(cfg.game->content);
+    cfg.hotspots =
+        basedir + "/" + std::string(row != nullptr ? row->base_dir : "id1") + "/hotspots";
   }
   std::signal(SIGINT, on_signal);
   std::signal(SIGTERM, on_signal);

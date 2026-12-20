@@ -151,7 +151,7 @@ void run(gl::Lab& lab) {
   // A file read whole; false (the lab failed with the next step) when it does not open.
   const auto read_arg = [&](const std::string& path, const char* next, std::string& text) {
     std::FILE* in = std::fopen(path.c_str(), "rb");
-    if (!in) lab.fail("se-team: cannot read " + path, next);
+    if (!in) lab.fail("se-team: cannot read " + path, std::string("next: pass ") + next);
     char buf[4096];
     for (size_t got = 0; in && (got = std::fread(buf, 1, sizeof buf, in)) > 0;)
       text.append(buf, got);
@@ -161,14 +161,12 @@ void run(gl::Lab& lab) {
   std::string text;
   ge::classic::Locs locs;  // the place names: --locs's file, else the game's (its adapter's)
   if (!lab.arg("locs").empty()) {
-    if (!read_arg(lab.arg("locs"), "next: pass --locs=<a .loc file that exists>, or leave it out", text))
-      return;
+    if (!read_arg(lab.arg("locs"), "--locs=<a .loc file that exists>, or none", text)) return;
     if (ge::classic::parse_locs(text, locs) > 0) locs.from = lab.arg("locs");
   }
   ge::shooterbots::ViewBook view_book;  // where people look (--viewbook: the `viewbook` feature's)
   if (text.clear(); !lab.arg("viewbook").empty()) {
-    if (!read_arg(lab.arg("viewbook"), "next: pass --viewbook=<a view book that exists>, or leave it out",
-                  text))
+    if (!read_arg(lab.arg("viewbook"), "--viewbook=<a view book that exists>, or none", text))
       return;
     if (ge::shooterbots::parse_view_book(text, view_book) > 0) view_book.from = lab.arg("viewbook");
   }
@@ -204,8 +202,7 @@ void run(gl::Lab& lab) {
   cn::TeamMatchOptions o;  // (--hotspots: a .hot file, or a folder of <map>.hot) the server's
   if (std::string hot = lab.arg("hotspots"); text.clear(), !hot.empty()) {
     if (std::filesystem::is_directory(hot)) hot += "/" + name + ".hot";
-    if (!read_arg(hot, "next: --hotspots=<a .hot file or a folder holding <map>.hot>", text))
-      return;
+    if (!read_arg(hot, "--hotspots=<a .hot file or a folder holding <map>.hot>", text)) return;
     if (!ge::shooterbots::read_hotspots(text, o.hot, error))
       return lab.fail("se-team: " + hot + ": " + error, "next: secli hotspots build");
   }
