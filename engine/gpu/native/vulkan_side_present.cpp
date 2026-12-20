@@ -386,6 +386,13 @@ void VulkanSide::latency_mark(PresenterId id, LatencyMark at) {
   mark(m, m.presenters[id - 1], kMarks[static_cast<size_t>(at)]);
 }
 
+void VulkanSide::drop_presenter(PresenterId id) {
+  Impl& m = *impl_;
+  if (id == 0 || id > m.presenters.size()) return;
+  m.vkQueueWaitIdle(m.queue);
+  m.drop_presenter(m.presenters[id - 1]);
+}
+
 bool VulkanSide::present(PresenterId id, ImageId image_id, std::string* why,
                          std::vector<uint8_t>* shown) {
   Impl& m = *impl_;
@@ -529,6 +536,7 @@ bool VulkanSide::latency_sleep(PresenterId, std::string* why) {
   return false;
 }
 void VulkanSide::latency_mark(PresenterId, LatencyMark) {}
+void VulkanSide::drop_presenter(PresenterId) {}
 
 #endif
 

@@ -1,6 +1,6 @@
 ---
 type: Added
-title: Dawn's frame shown by the native presenter
+title: A window's frames shown by the native presenter
 ---
 
-`render::present_side` shows a frame Dawn drew through the Vulkan side device's own swap chain: copied into a shared side image where the drivers share, read back and written with `VulkanSide::write_image` where they cannot (M105m).
+`gpu::Surface::present_by_side` switches a window's frames to the Vulkan side device's own swap chain: each frame Dawn drew is copied into a shared side image where the drivers share, read back and written with `VulkanSide::write_image` where they cannot, and a resize remakes the side's swap chain (M105m).

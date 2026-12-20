@@ -168,8 +168,11 @@ class VulkanSide {
 
   // `rgba` written over the whole image from the host, row after row in its format (4 bytes a
   // pixel, 8 for an HDR image), and waited for: a frame Dawn drew reaching the side path where the
-  // two cannot share an image (copied out of Dawn's texture first; render/side_present.hpp).
+  // two cannot share an image (copied out of Dawn's texture first; gpu/surface.hpp's native presenter).
   bool write_image(ImageId image, std::span<const uint8_t> rgba, std::string* why);
+  // The image's memory freed once the side path's queues are idle (a frame's image remade at a new
+  // size); its id answers as no image after. Not while Dawn holds it.
+  void drop_image(ImageId image);
 
   // The image handed to Dawn: a Dawn texture over the same memory (imported at the first share,
   // the same texture after), access begun, ready to sample or copy. Where both sides have shared
@@ -221,6 +224,9 @@ class VulkanSide {
   // `shown`, the swap chain image's pixels as presented, in RGBA order (a test's check).
   bool present(PresenterId presenter, ImageId image, std::string* why,
                std::vector<uint8_t>* shown = nullptr);
+  // The swap chain and its surface let go once the queue is idle, so the window can take another
+  // (a resize remakes the presenter); its id answers as no presenter after.
+  void drop_presenter(PresenterId presenter);
 
   struct Impl;
 

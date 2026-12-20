@@ -436,6 +436,19 @@ bool VulkanSide::write_image(ImageId id, std::span<const uint8_t> rgba, std::str
   return ok;
 }
 
+void VulkanSide::drop_image(ImageId id) {
+  Impl& m = *impl_;
+  vk_side::Image* im = m.get(id);
+  if (im == nullptr || im->handed_over) return;
+  m.vkQueueWaitIdle(m.queue);
+  if (m.compute_queue != VK_NULL_HANDLE) m.vkQueueWaitIdle(m.compute_queue);
+  for (VkSemaphore w : im->waits) m.vkDestroySemaphore(m.device, w, nullptr);
+  if (im->storage_view != VK_NULL_HANDLE) m.vkDestroyImageView(m.device, im->storage_view, nullptr);
+  m.vkDestroyImage(m.device, im->image, nullptr);
+  m.vkFreeMemory(m.device, im->memory, nullptr);
+  *im = vk_side::Image{};  // the slot stays, empty: ids are indices
+}
+
 wgpu::Texture VulkanSide::share(ImageId id, Device& dawn, std::string* why) {
   Impl& m = *impl_;
   Image* im = m.get(id);
@@ -652,6 +665,7 @@ bool VulkanSide::write_image(ImageId, std::span<const uint8_t>, std::string* why
   *why = "This build has no Vulkan side path.";
   return false;
 }
+void VulkanSide::drop_image(ImageId) {}
 wgpu::Texture VulkanSide::share(ImageId, Device&, std::string*) { return {}; }
 bool VulkanSide::give_back(ImageId, Device&, std::string*) { return false; }
 
