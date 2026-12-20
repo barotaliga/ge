@@ -35,7 +35,6 @@ namespace shooters_edge::bots {
 
 namespace {
 
-
 bool runs(const server::RulesRunner& rules) { return server::q3_of(rules) != nullptr; }
 
 const BotArsenal& arsenal(const server::RulesRunner&) { return q3_arsenal(); }

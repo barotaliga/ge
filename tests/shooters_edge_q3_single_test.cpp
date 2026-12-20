@@ -58,6 +58,15 @@ std::vector<std::string> list_files(std::string_view dir, std::string_view ext) 
   return {};
 }
 
+// A mind that stands still: the hall has no bot files for the game's own minds.
+struct Still : bt::BotBrain {
+  sh::MoveCmd think(const sv::RulesRunner&, int, int msec, const sh::Vec3f*) override {
+    sh::MoveCmd c;
+    c.msec = static_cast<uint8_t>(msec);
+    return c;
+  }
+};
+
 }  // namespace
 
 TEST(arenas_are_read_with_their_limits_and_their_bots_times) {
@@ -106,6 +115,7 @@ TEST(a_single_player_match_seats_its_arena_and_ends_on_the_winners_stand) {
   CHECK(s.game.set.game_type == gc::kQ3GameSinglePlayer);
   rules.connect(0, "Walker", false, false);
   cl::Room room;
+  room.seats.stand_in = [](const sv::RulesRunner&, int) { return std::make_unique<Still>(); };
   room.lobby.phase = sv::LobbyPhase::match;
   cl::room_enter(room, rules, spec);
 
