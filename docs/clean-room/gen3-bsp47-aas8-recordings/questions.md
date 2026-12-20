@@ -177,3 +177,26 @@ from the shipped files (no program run):
     the comma means (which tag it is hung on, or another rule), and how the model path is resolved
     (relative to what, which extension is tried). How does the game read the rest of a skin file
     (comments, quotes, a line with no comma)?
+
+## Round 6: what a client is sent, and capsule entities
+
+The kit's server picks the entities a snapshot lists the way the arena game's server does: it
+looks from the player's eye (and through each portal it meets), passes over an entity the game
+flags as sent to nobody, only to one client, to every client but one, or to some clients by a
+mask, sends one flagged for everyone, checks what is left against the map's visibility, and lists
+what is sent in entity number order up to the snapshot's cap. The next game's server must pick
+them as that game does.
+
+37. For each kind (single player, multiplayer), how does picking the entities differ from the
+    arena game's? In particular: entities that stand in for another (one sent in place of the
+    entity it names as its master, or one that sends every entity naming it as master); a client
+    watching through a camera (what the first eye sends then); a portal's range, and when its far
+    point is looked through; which of the arena game's flags exist (is there a client mask?); an
+    entity sent although it fails the visibility check (to which client, which entities, and
+    how it is marked); the most entity numbers one snapshot may list. Give the flag bits' values
+    and the order the checks run in.
+38. Entities the game marks to collide as capsules rather than boxes: which flag marks them, how
+    the capsule is fitted to the entity's box (its radius, its height, where its two half spheres
+    sit), and which collision questions use it (a moving box or point against it, a point inside
+    it, an entity's contacts). Is the capsule's geometry the arena game's own (the same routines
+    its collision code already has), and does anything differ in either kind?

@@ -8,11 +8,13 @@
 // box standing in it; one world written both ways answers the same bits by either rules; Quake
 // II's rules trace a 46 world, patches and all, stopping 1/32 short; and seeded traces by both
 // rules hold golden (tests/golden/brush_trace_q3.txt; rewrite it with GE_GOLDEN_WRITE=1 when the
-// trace deliberately changes).
+// trace deliberately changes). A capsule meets a floor as its box does and a slope and a patch
+// lower, lying along x it falls to its radius; held solids' contents can be kept quiet.
 //
 // ge:summary Test: the trace by Quake III's rules, patches, and either rules on either map format
 // ge:keywords test brush trace q3 rules v46 patch facet position-test epsilon mask surface-flags
 // ge:keywords set_rules format brush-model point-contents golden
+// ge:keywords capsule trace_capsule held-contents
 // ge:skill brush testing
 #include <cstdio>
 #include <cstdlib>
@@ -247,6 +249,62 @@ TEST(a_patch_stops_a_box_and_a_line_from_its_front_and_holds_a_box_standing_in_i
   CHECK(!sweep(t, 150, -350, 30, 150, -350, 30, kZero, kZero).start_solid);
   // A mask the patch's contents miss passes it.
   CHECK(sweep(t, 140, -350, 200, 140, -350, 10, kZero, kZero, kWater).fraction == 1);
+}
+
+br::Trace capsule(br::BrushTracer& t, float x0, float y0, float z0, float x1, float y1, float z1,
+                  const float* axis = nullptr, uint32_t model = 0) {
+  const float a[3] = {x0, y0, z0}, b[3] = {x1, y1, z1};
+  return t.trace_capsule(a, b, kMins, kMaxs, kPlayerSolid, model, axis);
+}
+
+TEST(a_capsule_meets_a_floor_as_its_box_does_and_a_slope_lower) {
+  const br::Map m = read_world(world(true));
+  br::BrushTracer t(m);
+  // The player's box stands for a capsule of radius 15 whose half spheres sit 13 above and below
+  // its middle: on a floor its lower half sphere stops where the box's bottom does.
+  const br::Trace floor_box = sweep(t, 0, -200, 100, 0, -200, 0);
+  const br::Trace floor_cap = capsule(t, 0, -200, 100, 0, -200, 0);
+  CHECK_BITS(floor_cap.fraction, floor_box.fraction);
+  CHECK(floor_cap.plane.n[2] == 1 && floor_cap.contents == kSolid && floor_cap.flags == kMetal);
+  // On the ramp's slanted side the box's corner reaches further than the half sphere.
+  const br::Trace ramp_box = sweep(t, -64, 64, 200, -64, 64, 0);
+  const br::Trace ramp_cap = capsule(t, -64, 64, 200, -64, 64, 0);
+  CHECK(name_of(m, ramp_box) == "world/ramp" && name_of(m, ramp_cap) == "world/ramp");
+  CHECK(ramp_cap.plane.n[1] < 0 && ramp_cap.end[2] < ramp_box.end[2] - 5);
+  CHECK(ramp_cap.end[2] > ramp_box.end[2] - 6.5f);
+  // Standing where the box's corner is in the ramp, the capsule is clear of it.
+  CHECK(sweep(t, -64, 64, 60, -64, 64, 60).start_solid);
+  CHECK(!capsule(t, -64, 64, 60, -64, 64, 60).start_solid);
+  CHECK(capsule(t, -64, 64, 50, -64, 64, 50).all_solid);
+  // Lying along x, the capsule's sides are its half spheres: it falls to 15 below its middle.
+  const float along_x[3] = {1, 0, 0};
+  const br::Trace lying = capsule(t, 0, -200, 100, 0, -200, 0, along_x);
+  CHECK(lying.fraction < 1 && lying.end[2] > 11.1f && lying.end[2] < 11.2f);
+}
+
+TEST(a_capsule_lands_on_a_patch_slope_lower_than_its_box_and_stands_in_it) {
+  const br::Map m = read_world(world(true));
+  br::BrushTracer t(m);
+  const br::Trace box_on = sweep(t, 110, -350, 200, 110, -350, 24.5f);
+  const br::Trace cap_on = capsule(t, 110, -350, 200, 110, -350, 24.5f);
+  CHECK(box_on.fraction < 1 && cap_on.fraction < 1 && cap_on.flags == kSlick);
+  CHECK(cap_on.end[2] < box_on.end[2] - 1);
+  CHECK(capsule(t, 150, -350, 60, 150, -350, 60).all_solid);
+}
+
+TEST(held_contents_can_be_kept_quiet) {
+  const br::Map m = read_world(world(true));
+  br::BrushTracer t(m);
+  t.set_held_contents(false);
+  // A sweep that never leaves the floor, and a box the arch holds: solid, no contents.
+  const br::Trace stay = sweep(t, 0, 0, -8, 10, 0, -8, kZero, kZero);
+  CHECK(stay.all_solid && stay.fraction == 0 && stay.contents == 0);
+  const br::Trace in = sweep(t, 150, -350, 60, 150, -350, 60);
+  CHECK(in.all_solid && in.contents == 0);
+  // A brush holding a box where it stands still says what it is.
+  CHECK(sweep(t, 0, -200, 24, 0, -200, 24).contents == kSolid);
+  t.set_held_contents(true);
+  CHECK(sweep(t, 0, 0, -8, 10, 0, -8, kZero, kZero).contents == kSolid);
 }
 
 // One world written as a 38 and as a 46 map: the rules, not the format, decide the answer.

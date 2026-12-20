@@ -24,7 +24,7 @@
 #include "shooters_edge/q3/defs/q3_defs.hpp"
 #include "shooters_edge/q3/net/q3_browse.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
-#include "shooters_edge/q3/server/q3_server_message.hpp"
+#include "shooters_edge/q3/net/q3_server_message.hpp"
 
 namespace shooters_edge::net {
 

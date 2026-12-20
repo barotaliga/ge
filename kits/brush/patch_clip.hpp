@@ -32,11 +32,15 @@
 namespace ge::brush::patch_clip {
 
 // The move as the rules sweep it: the start and end (moved by the box's middle when centred),
-// and the box's corner that reaches a plane first, by the plane's sign bits.
+// and the box's corner that reaches a plane first, by the plane's sign bits. A capsule
+// (`offset` set) pushes a plane out by its radius instead, and meets it with the half sphere
+// nearer it (trace.hpp's `trace_capsule`).
 struct Move {
   const float* start;
   const float* end;
   const float (*corner)[3];
+  const float* offset = nullptr;  // the half spheres' centres from the middle (null: a box)
+  float radius = 0;
 };
 
 // What a patch did to a move: the new fraction and the plane hit.
@@ -109,7 +113,14 @@ inline Hit line(const PatchSolid& pc, const Move& mv, const ClipRules& rules, fl
 struct FacetPlane {
   float held[4];
   float pushed[4];
-  float ahead(const float p[3]) const { return dot3(p, pushed) - pushed[3]; }
+  const float* offset = nullptr;  // a capsule's: the half sphere met is the middle less this...
+  bool lower = false;             // ...when set, else the middle plus it
+  float ahead(const float p[3]) const {
+    if (!offset) return dot3(p, pushed) - pushed[3];
+    float q[3];
+    for (int a = 0; a < 3; ++a) q[a] = lower ? p[a] - offset[a] : p[a] + offset[a];
+    return dot3(q, pushed) - pushed[3];
+  }
 };
 
 // `j`: −1 the facet's own plane, else its border `j`.
@@ -121,7 +132,11 @@ inline FacetPlane facet_plane(const PatchSolid& pc, const PatchFacet& f, int j, 
   FacetPlane out;
   for (int a = 0; a < 3; ++a) out.held[a] = out.pushed[a] = turn * p.n[a];
   out.held[3] = turn * p.d;
-  if (own) {
+  if (mv.offset) {
+    out.pushed[3] = out.held[3] + mv.radius;
+    out.offset = mv.offset;
+    out.lower = dot3(out.held, mv.offset) > 0.0f;
+  } else if (own) {
     out.pushed[3] = p.d - dot3(mv.corner[p.signbits], p.n);
   } else if (rules.centred) {
     // The corner's reach is the same whichever way the plane faces.

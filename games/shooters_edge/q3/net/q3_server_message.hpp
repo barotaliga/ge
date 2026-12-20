@@ -16,7 +16,7 @@
 
 #include "gen3/server_message.hpp"
 #include "shooters_edge/q3/defs/q3_state.hpp"
-#include "shooters_edge/q3/server/q3_delta.hpp"
+#include "shooters_edge/q3/net/q3_delta.hpp"
 
 namespace shooters_edge::net {
 

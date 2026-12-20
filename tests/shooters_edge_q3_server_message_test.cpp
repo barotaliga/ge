@@ -1,4 +1,4 @@
-// Quake III Arena's server messages (q3/server/q3_server_message.hpp): the shared stream over its
+// Quake III Arena's server messages (q3/net/q3_server_message.hpp): the shared stream over its
 // records. A game state written and read back; snapshots as deltas (an entity carried over,
 // changed, new off its baseline, removed); a snapshot whose base the client never got read and
 // thrown away with the stream kept in step; a snapshot cut inside its entities refused. The
@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/server/q3_server_message.hpp"
+#include "shooters_edge/q3/net/q3_server_message.hpp"
 
 namespace {
 

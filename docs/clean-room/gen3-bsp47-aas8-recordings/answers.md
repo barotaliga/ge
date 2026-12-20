@@ -1099,3 +1099,150 @@ Other drawing rules (read)
   flag is set, a surface takes the skin entry named "<surface name>_b" if the skin has one.
 - Materials: a surface takes the skin's entry of the same name (36); with no skin it takes the
   material named in the surface, which is empty in the shipped files.
+
+## Round 6
+
+## 37
+
+Both kinds pick the entities by the same steps; the multiplayer server's picking is the single
+player server's, unchanged, apart from what the game sets. (read: the two are identical) The
+one difference between the kinds is the "sent unseen" rule below, which depends on the game type.
+
+The flag bits (the server-side flag word the game sets on an entity; identical in both kinds) (read)
+- 0x1: sent to nobody.
+- 0x4: a stand-in that sends its master (below).
+- 0x8: a bot. 0x10: a computer-run character. Neither changes the picking.
+- 0x20: sent to everyone.
+- 0x40: a portal: a second view point is added at the entity's second origin.
+- 0x80: links the entity by its current place rather than its sent place (as in the arena game).
+- 0x100: no footstep sounds (a game matter). 
+- 0x200: collides as a capsule (38).
+- 0x400: a stand-in that sends every entity naming it as master (below).
+- 0x800: sent to one client only (the entity's single-client number).
+- 0x1000: no server-info updates are sent to this client.
+- 0x2000: sent to every client but one (the same single-client number).
+- 0x2 is not used: there is no client mask, and nothing checks the single-client number against
+  bit masks.
+
+The first eye (read)
+- The player's origin raised by the view height, then, if the player is leaning, moved sideways:
+  take the view angles with lean/2 added to the roll, take the "right" direction of that turn,
+  and move the eye lean units along it (lean is a signed number in the player state; negative
+  moves left).
+- The client's own entity is marked as already listed before the walk, so it is never in its own
+  snapshot (as in the arena game).
+
+The walk, for each entity number from 0 to the highest in use, in this order (read)
+1. Skip if not linked. (If the entity's own number field is wrong, the server sets it right and
+   goes on.)
+2. Skip if flagged "sent to nobody" (0x1).
+3. Skip if flagged "one client" (0x800) and the single-client number is not this client.
+4. Skip if flagged "all but one" (0x2000) and the single-client number is this client.
+5. Skip if already listed in this snapshot (through a portal, or as a master, see below).
+6. Camera: if the client's own entity has the camera flag set (entity flag 0x40000, which is
+   shared with the "second standing idle" animation flag) and this walk is from the first eye
+   (not through a portal): only portal entities (0x40) count. A portal entity is listed and a
+   walk is made from its second origin; every other entity is skipped by this walk. So a client
+   watching through a camera sees nothing from its own eye: everything comes from the camera's
+   portal walk, and the "sent to everyone" flag and the unseen rule below do not apply in the
+   first walk.
+7. If flagged "sent to everyone" (0x20): listed; next entity.
+8. Visibility, the arena game's test: the entity's area (or its second area) must be connected to
+   the eye's area, and one of its clusters must be in the eye cluster's potentially visible set
+   (with the overflow cluster range checked as in the arena game, including the arena game's
+   off-by-one at the range's last cluster). Failing this goes to step 11.
+9. It passed. If it is a stand-in of the single kind (0x4): the entity its "other entity" number
+   names (the master) is listed instead, unless the master is already listed or not linked; the
+   stand-in itself is never listed (it goes on to step 11). If it is a stand-in of the many kind
+   (0x400): every other entity that is linked, not flagged "sent to nobody", not already listed,
+   and whose "other entity" number is this stand-in's number, is listed; the stand-in itself is
+   never listed (step 11). The masters found this way skip the masters' own flags for one client,
+   all but one and camera; only "sent to nobody" (for the many kind) and "linked" are checked.
+10. Otherwise it is listed, and if it is a portal (0x40) a walk is also made from its second
+    origin, always: there is no portal range (the arena game's range check on the portal entity
+    is not in this game). Next entity.
+11. Not seen (or a stand-in): the unseen rule below.
+
+The portal walk is the same walk from the portal's second origin, marked as a portal walk (so
+step 6 does not apply in it, and portals met in it are followed in turn). Each view point's
+visible-area bits are added into the snapshot's area mask, as in the arena game.
+
+Entities sent although not seen (read)
+- Only when the game type is single player (game type 2, the campaign's) and the client is the
+  local one (connected through the loopback, not over the network). So in a multiplayer game
+  (game type 5 and up) and for any remote client this never happens.
+- An entity that failed visibility (or was a stand-in) is still listed if either:
+  - it had an event this very server frame (its event time is the current server time), or
+  - it is a player-type entity (entity type 1) that is not flagged dead (entity flag 0x1).
+- Such an entity gets its no-draw flag (entity flag 0x80) set before it is listed, so the client
+  processes its events and sounds but does not draw it. Note: the flag is set on the entity's own
+  state, so it stays set (also for later snapshots and other clients) until the game clears it.
+  (read; the staying is derived from where it is written)
+- The computer-run characters of the campaign are player-type entities, so the local campaign
+  player is sent every living character on the level. (derived)
+
+The cap (read)
+- The list holds up to 2048 entity numbers; past that, further entities are silently dropped.
+  Since entity numbers are 10 bits (at most 1024 entities), the cap is never reached, so in
+  practice every picked entity is sent. (derived) The client side keeps up to 2048 parsed entities
+  in its ring as well.
+- After all walks the list is sorted by entity number (portal walks and masters add numbers out
+  of order).
+
+## 38
+
+The flag (read)
+- Server-side flag 0x200 marks an entity to collide as a capsule. Every game frame, for each
+  entity the frame visits, the game sets or clears it to match the entity flag 0x10 (the sent
+  "capsule" flag), in both kinds.
+- Single player: every player (the campaign player and the computer-run characters, which spawn
+  as clients) gets entity flag 0x10 and the server flag when it spawns. Multiplayer: those lines
+  are turned off, so no player is a capsule.
+- Both kinds also set the server flag on a tree with a trunk size when it spawns, but not the
+  entity flag, so the per-frame copy clears it again on the first frame. (derived)
+
+What the flag does to the entity's collision model (read)
+- When something is traced against the entity, its model is the usual temporary box built from
+  its box, but with a separate handle (510, beside the box's 511) that says "capsule". The box's
+  planes and bounds are set as for a box either way.
+
+The capsule's shape (read; the arena game's own rule)
+- From a box: centre it (the trace works on the half sizes around the box's centre). The radius
+  is the smaller of the half width along x and the half height along z (y is ignored). The two
+  half spheres sit on the z axis through the centre, at plus and minus (half height - radius)
+  from it. So a box taller than wide gives a capsule of that radius and the full height; a box
+  wider than tall gives a sphere of radius half the height.
+- This is the same rule for a moving shape (a trace asked for as a capsule) and for the capsule
+  an entity becomes.
+
+Which questions use it, and the big difference between the kinds (read)
+- The multiplayer kind uses the arena game's collision code as it is: a capsule entity is a
+  capsule for a moving box (a box against a capsule), a moving capsule (capsule against capsule),
+  a point (a box of zero size), a position test (inside it), and the game's contact question
+  ("is this box touching that entity", in its capsule form too).
+- The single player kind has a switch on in its collision code that makes every collision with
+  an entity's temporary model box against box: when the model is the box handle or the capsule
+  handle, the moving shape's capsule is turned off and the test is the plain box test, for sweeps
+  and for position tests alike. So in single player the capsule flag on an entity changes
+  nothing: players, characters and trees collide with their boxes.
+- What stays a capsule in single player: a trace asked for in capsule form still sweeps (or tests)
+  a capsule against the world's brushes and curved patches and against brush models (doors,
+  movers). Only entity boxes are box against box.
+- Both kinds offer capsule forms of the trace and contact calls (separate calls from the plain
+  ones). Single player uses them: the player move on the server and the client's prediction trace
+  the player as a capsule, and the touch check uses the capsule contact. Multiplayer has those
+  uses turned off: players move and predict as boxes, as in the arena game. (read)
+- So in single player a player sweeps as a capsule against the world and brush models, but as a
+  box against other entities' boxes; in multiplayer nothing is a capsule in practice. (derived)
+
+Is it the arena game's geometry (read)
+- Yes: the capsule tests (capsule in capsule, box in capsule, their sweeps, the closest point of
+  a capsule to a plane, the rotated case) are the arena game's own, with no change in either kind.
+  The only change is the single player switch above.
+
+Two other differences in the collision code, in both kinds (read)
+- A position test that finds the shape inside a curved patch sets start-solid, all-solid and
+  fraction 0 but does not set the trace's contents to the patch's (the arena game does).
+- A sweep that starts inside a brush and never gets out (all solid) does not set the trace's
+  contents to the brush's (the arena game does). Both leave the contents as they were (empty
+  unless something earlier set them).

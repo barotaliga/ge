@@ -1,7 +1,7 @@
 ---
 title: Two patch releases of clang-format 18 format a macro whose body is a bare braced list differently
 date: 2026-12-17
-scope: games/shooters_edge/q3/server/q3_delta.cpp, tools/setup-macos.sh, Makefile
+scope: games/shooters_edge/q3/net/q3_delta.cpp, tools/setup-macos.sh, Makefile
 concepts: [clang-format, fmt-check, macro, braced-init, llvm-18, homebrew, mac]
 ---
 

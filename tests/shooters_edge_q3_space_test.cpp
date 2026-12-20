@@ -1,4 +1,4 @@
-// Quake III Arena's entity space (q3/server/q3_space.hpp) over the recorded matches' hall: an
+// Quake III Arena's entity space (q3/net/q3_space.hpp) over the recorded matches' hall: an
 // entity linked is found by a box and lost once unlinked, the box a predicting client reads is
 // packed into its state, a trace stops at the map or at whatever stands in its way (the passed
 // entity and its missiles let through), a brush entity collides where it stands now, and the
@@ -13,9 +13,9 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/net/q3_brush_collide.hpp"
+#include "shooters_edge/q3/net/q3_space.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
-#include "shooters_edge/q3/server/q3_space.hpp"
 
 namespace {
 

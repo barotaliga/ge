@@ -32,9 +32,12 @@ inline void bounds(void* ctx, int32_t model, sh::Vec3f& mins, sh::Vec3f& maxs) {
   maxs = {m.maxs[0], m.maxs[1], m.maxs[2]};
 }
 
+// The box (or, `capsule`, the capsule it stands for) through a brush model in its own frame. A
+// turned model turns a capsule's up with it: its frame's forward and up keep their parts along the
+// world's up, its left part has the sign turned.
 template <class Trace>
-Trace sweep(void* ctx, sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins, sh::Vec3f maxs,
-            int32_t model, sh::Vec3f origin, sh::Vec3f angles, int32_t mask) {
+Trace sweep_shape(void* ctx, sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins, sh::Vec3f maxs,
+                  int32_t model, sh::Vec3f origin, sh::Vec3f angles, int32_t mask, bool capsule) {
   auto& tracer = *static_cast<br::BrushTracer*>(ctx);
   const bool turned = model != 0 && sh::turned(angles);
   sh::Vec3f s = start - origin, e = end - origin;
@@ -44,7 +47,18 @@ Trace sweep(void* ctx, sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins, sh::Vec3f
   }
   const float sa[3] = {s.x, s.y, s.z}, ea[3] = {e.x, e.y, e.z};
   const float lo[3] = {mins.x, mins.y, mins.z}, hi[3] = {maxs.x, maxs.y, maxs.z};
-  const br::Trace t = tracer.trace(sa, ea, lo, hi, mask, static_cast<uint32_t>(model));
+  br::Trace t;
+  if (!capsule) {
+    t = tracer.trace(sa, ea, lo, hi, mask, static_cast<uint32_t>(model));
+  } else {
+    sh::Vec3f up{0, 0, 1};
+    if (turned) {
+      up = sh::to_model(up, angles);
+      up.y = -up.y;
+    }
+    const float axis[3] = {up.x, up.y, up.z};
+    t = tracer.trace_capsule(sa, ea, lo, hi, mask, static_cast<uint32_t>(model), axis);
+  }
   Trace out;
   out.all_solid = t.all_solid;
   out.start_solid = t.start_solid;
@@ -55,6 +69,18 @@ Trace sweep(void* ctx, sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins, sh::Vec3f
   out.contents = t.contents;
   out.end = t.fraction == 1 ? end : sh::mad(start, t.fraction, end - start);
   return out;
+}
+
+template <class Trace>
+Trace sweep(void* ctx, sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins, sh::Vec3f maxs,
+            int32_t model, sh::Vec3f origin, sh::Vec3f angles, int32_t mask) {
+  return sweep_shape<Trace>(ctx, start, end, mins, maxs, model, origin, angles, mask, false);
+}
+
+template <class Trace>
+Trace sweep_capsule(void* ctx, sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins, sh::Vec3f maxs,
+                    int32_t model, sh::Vec3f origin, sh::Vec3f angles, int32_t mask) {
+  return sweep_shape<Trace>(ctx, start, end, mins, maxs, model, origin, angles, mask, true);
 }
 
 inline int32_t contents(void* ctx, sh::Vec3f point, int32_t model, sh::Vec3f origin,
@@ -75,6 +101,7 @@ Collide<typename G::Trace> brush_collide(ge::brush::BrushTracer& tracer) {
                                sweep_box<G>, d::contents, box_contents<G>};
   // A ladder is a brush bit of the version 38 family alone.
   if (tracer.map().family == ge::brush::Family::v38) c.ladder = sh::kSqLadder;
+  c.sweep_capsule = d::sweep_capsule<typename G::Trace>;
   return c;
 }
 

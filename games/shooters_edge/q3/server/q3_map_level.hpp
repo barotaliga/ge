@@ -20,7 +20,7 @@
 
 #include "brush/map.hpp"
 #include "brush/trace.hpp"
-#include "shooters_edge/q3/server/q3_space.hpp"
+#include "shooters_edge/q3/net/q3_space.hpp"
 
 namespace shooters_edge::server {
 

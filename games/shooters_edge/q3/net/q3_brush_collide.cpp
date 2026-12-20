@@ -5,7 +5,7 @@
 // ge:keywords q3 q3-collide brush-tracer brush-model turned-model collide-seam
 // ge:skill shooter classic brush gen3
 // ge:test tests/shooters_edge_q3_space_test.cpp
-#include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/net/q3_brush_collide.hpp"
 
 #include "gen3/brush_collide_impl.hpp"
 
