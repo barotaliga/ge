@@ -111,7 +111,42 @@ void put(Canvas& c, int x, int y, double inv, const float* rgb, float alpha) {
   for (int k = 0; k < 3; ++k) c.rgb[i * 3 + k] += (rgb[k] - c.rgb[i * 3 + k]) * alpha;
 }
 
-void fill(Canvas& c, const double* x, const double* y, const double* inv, const float (*lit)[3]) {
+float to_linear(uint8_t v);
+
+// A triangle's base colour picture and its corners' texture coordinates.
+struct Tex {
+  const a::Image* image = nullptr;
+  double u[3] = {0, 0, 0}, v[3] = {0, 0, 0};
+};
+
+// The picture at (u, v), repeating, bilinear between the four nearest texels: linear rgb and
+// alpha (0..1).
+void sample(const a::Image& im, double u, double v, float rgb[3], float* alpha) {
+  const double fx = u * im.width - 0.5, fy = v * im.height - 0.5;
+  const double x0 = std::floor(fx), y0 = std::floor(fy);
+  const double tx = fx - x0, ty = fy - y0;
+  auto wrap = [](double i, int n) {
+    const auto k = static_cast<long long>(i) % n;
+    return static_cast<size_t>(k < 0 ? k + n : k);
+  };
+  const size_t xs[2] = {wrap(x0, im.width), wrap(x0 + 1, im.width)};
+  const size_t ys[2] = {wrap(y0, im.height), wrap(y0 + 1, im.height)};
+  const double wx[2] = {1 - tx, tx}, wy[2] = {1 - ty, ty};
+  double acc[4] = {0, 0, 0, 0};
+  for (int j = 0; j < 2; ++j) {
+    for (int i = 0; i < 2; ++i) {
+      const double wgt = wx[i] * wy[j];
+      const uint8_t* t = &im.rgba[(ys[j] * size_t(im.width) + xs[i]) * 4];
+      for (int k = 0; k < 3; ++k) acc[k] += wgt * to_linear(t[k]);
+      acc[3] += wgt * (t[3] / 255.0);
+    }
+  }
+  for (int k = 0; k < 3; ++k) rgb[k] = static_cast<float>(acc[k]);
+  *alpha = static_cast<float>(acc[3]);
+}
+
+void fill(Canvas& c, const double* x, const double* y, const double* inv, const float (*lit)[3],
+          const Tex* tex = nullptr) {
   const int lx = std::max(0, static_cast<int>(std::floor(std::min({x[0], x[1], x[2]}))));
   const int hx = std::min(c.w - 1, static_cast<int>(std::ceil(std::max({x[0], x[1], x[2]}))));
   const int ly = std::max(0, static_cast<int>(std::floor(std::min({y[0], y[1], y[2]}))));
@@ -131,6 +166,13 @@ void fill(Canvas& c, const double* x, const double* y, const double* inv, const 
       float rgb[3];
       for (int k = 0; k < 3; ++k) {
         rgb[k] = static_cast<float>(p0 * lit[0][k] + p1 * lit[1][k] + p2 * lit[2][k]);
+      }
+      if (tex) {
+        float texel[3], alpha;
+        sample(*tex->image, p0 * tex->u[0] + p1 * tex->u[1] + p2 * tex->u[2],
+               p0 * tex->v[0] + p1 * tex->v[1] + p2 * tex->v[2], texel, &alpha);
+        if (alpha < 0.5f) continue;  // a cut-out: what is behind shows through
+        for (int k = 0; k < 3; ++k) rgb[k] *= texel[k];
       }
       put(c, px, py, d, rgb, 1);
     }
@@ -197,6 +239,7 @@ Shape shape_of(const a::Model& m, std::span<const a::Affine> global, std::span<c
   s.bones.assign(global.begin(), global.end());
   std::vector<a::Affine> palette(m.joints.size());
   a::skin_palette(m, global, palette);
+  bool any_uv = false;
   auto add = [&](const a::Mesh& mesh) {
     const auto base = static_cast<uint32_t>(s.part.size());
     std::vector<float> pos(size_t{mesh.vertex_count()} * 3), nrm(pos.size());
@@ -204,6 +247,12 @@ Shape shape_of(const a::Model& m, std::span<const a::Affine> global, std::span<c
     s.pos.insert(s.pos.end(), pos.begin(), pos.end());
     s.nrm.insert(s.nrm.end(), nrm.begin(), nrm.end());
     s.part.insert(s.part.end(), mesh.parts.begin(), mesh.parts.end());
+    if (mesh.uv.size() == size_t{mesh.vertex_count()} * 2) {
+      s.uv.insert(s.uv.end(), mesh.uv.begin(), mesh.uv.end());
+      any_uv = true;
+    } else {
+      s.uv.resize(s.uv.size() + size_t{mesh.vertex_count()} * 2, 0.0f);
+    }
     for (uint32_t v = 0; v < mesh.vertex_count(); ++v) {
       int best = 0;
       for (int k = 1; k < 4; ++k) {
@@ -220,6 +269,7 @@ Shape shape_of(const a::Model& m, std::span<const a::Affine> global, std::span<c
   for (int k : finest) {
     if (k >= 0 && static_cast<size_t>(k) < m.meshes.size()) add(m.meshes[static_cast<size_t>(k)]);
   }
+  if (!any_uv) s.uv.clear();
   return s;
 }
 
@@ -398,6 +448,17 @@ void draw_shape(Picture& pic, int x0, int y0, int w, int h, const ViewCam& cam, 
     if (dot(nsum, toward) < 0) continue;
     (whole ? front : cut).push_back({{v[0], v[1], v[2]}});
   }
+  // A triangle's picture: its first vertex's material's, when the shape has uv and it is kept.
+  const bool has_uv = s.uv.size() == n * 2;
+  auto image_of = [&](uint32_t v) -> const a::Image* {
+    if (!has_uv || s.part[v] >= m.materials.size()) return nullptr;
+    const int32_t i = m.materials[s.part[v]].texture;
+    if (i < 0 || static_cast<size_t>(i) >= m.images.size()) return nullptr;
+    const a::Image& im = m.images[static_cast<size_t>(i)];
+    const bool whole =
+        im.width > 0 && im.height > 0 && im.rgba.size() >= size_t(im.width) * size_t(im.height) * 4;
+    return whole ? &im : nullptr;
+  };
   if (st.shade) {
     for (const Tri& t : front) {
       const double x[3] = {sx[t.v[0]], sx[t.v[1]], sx[t.v[2]]};
@@ -408,12 +469,22 @@ void draw_shape(Picture& pic, int x0, int y0, int w, int h, const ViewCam& cam, 
         const size_t at = size_t(t.v[k]) * 3;
         for (int ch = 0; ch < 3; ++ch) l[k][ch] = lit[at + size_t(ch)];
       }
-      fill(c, x, y, inv, l);
+      Tex tex;
+      tex.image = image_of(t.v[0]);
+      for (int k = 0; k < 3 && tex.image; ++k) {
+        tex.u[k] = s.uv[size_t(t.v[k]) * 2];
+        tex.v[k] = s.uv[size_t(t.v[k]) * 2 + 1];
+      }
+      fill(c, x, y, inv, l, tex.image ? &tex : nullptr);
     }
     // The triangles that reach behind the eye, cut at the near plane: one or two to fill.
     for (const Tri& t : cut) {
-      double q[4][3];
+      double q[4][3], qt[4][2];
       float ql[4][3];
+      const a::Image* image = image_of(t.v[0]);
+      auto uv_of = [&](uint32_t v, int i) {
+        return image ? double(s.uv[size_t(v) * 2 + size_t(i)]) : 0.0;
+      };
       int nq = 0;
       double cam_p[3][3];
       for (int k = 0; k < 3; ++k) {
@@ -430,6 +501,7 @@ void draw_shape(Picture& pic, int x0, int y0, int w, int h, const ViewCam& cam, 
         const bool a_in = a[2] >= kNear, e_in = e[2] >= kNear;
         if (a_in) {
           for (int i = 0; i < 3; ++i) q[nq][i] = a[i], ql[nq][i] = la[i];
+          for (int i = 0; i < 2; ++i) qt[nq][i] = uv_of(t.v[k], i);
           ++nq;
         }
         if (a_in != e_in) {
@@ -437,6 +509,9 @@ void draw_shape(Picture& pic, int x0, int y0, int w, int h, const ViewCam& cam, 
           for (int i = 0; i < 3; ++i) {
             q[nq][i] = a[i] + (e[i] - a[i]) * u;
             ql[nq][i] = static_cast<float>(la[i] + (le[i] - la[i]) * u);
+          }
+          for (int i = 0; i < 2; ++i) {
+            qt[nq][i] = uv_of(t.v[k], i) + (uv_of(t.v[j], i) - uv_of(t.v[k], i)) * u;
           }
           ++nq;
         }
@@ -454,7 +529,11 @@ void draw_shape(Picture& pic, int x0, int y0, int w, int h, const ViewCam& cam, 
         const float l[3][3] = {{ql[0][0], ql[0][1], ql[0][2]},
                                {ql[k][0], ql[k][1], ql[k][2]},
                                {ql[k + 1][0], ql[k + 1][1], ql[k + 1][2]}};
-        fill(c, x, y, inv, l);
+        Tex tex;
+        tex.image = image;
+        const int corner[3] = {0, k, k + 1};
+        for (int i = 0; i < 3; ++i) tex.u[i] = qt[corner[i]][0], tex.v[i] = qt[corner[i]][1];
+        fill(c, x, y, inv, l, image ? &tex : nullptr);
       }
     }
   }
