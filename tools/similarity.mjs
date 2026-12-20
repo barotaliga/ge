@@ -695,11 +695,14 @@ function tree(args) {
   // An entry marked `open` is a known hit not yet settled (the GPL side came first): printed on
   // every run as OPEN, never failing a change that does not touch it, until it is rewritten
   // through the clean room (then its entry goes) or found to be an idiom (then it says why).
+  // A pair is found from either side (the changed files' run puts the changed unit as ours, the
+  // whole tree's puts the lower tier's), so an entry names the unit on either side of it.
+  const sidesOf = (x) => [key(x.ours), ...(x.src >= 0 ? [key(srcAll[x.src])] : [])];
   for (const x of results) {
-    const k = byKey.get(key(x.ours));
+    const k = sidesOf(x).map((s) => byKey.get(s)).find(Boolean);
     if (x.level !== "pass" && k && rank[x.level] <= rank[k.level]) { x.level = k.open ? "open" : "reviewed"; x.note = k.why; }
   }
-  const stale = only ? [] : reviewed.filter((k) => !results.some((x) => (x.level === "reviewed" || x.level === "open") && key(x.ours) === `${k.file}|${k.name}`));
+  const stale = only ? [] : reviewed.filter((k) => !results.some((x) => (x.level === "reviewed" || x.level === "open") && sidesOf(x).includes(`${k.file}|${k.name}`)));
   // A warn is listed, never fatal: our own code shares more than a game's source does.
   return report(results, srcAll, args, { title: titles.join("; "), stale, strict: false, reviewedFile: "tree-reviewed.json", showAll: true });
 }
