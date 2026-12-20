@@ -121,6 +121,36 @@ TEST(a_brush_model_collides_where_it_stands) {
   CHECK(onto.entity == 90 && onto.end.z > 64 && onto.end.z < 64.2f);
 }
 
+TEST(a_capsule_sits_lower_on_a_slope_than_its_box) {
+  // A ramp rising along +x at 45 degrees, its face at height 64 over x = 0.
+  br::BrushWorld world;
+  world.models.resize(1);
+  const float lo[3] = {-256, -256, -16}, hi[3] = {256, 256, 256};
+  br::WorldBrush ramp = br::box_brush(lo, hi);
+  const float n[3] = {-1, 0, 1};
+  br::add_side(&ramp, n, 64 * 0.70710678f);
+  world.models[0].push_back(ramp);
+  std::vector<uint8_t> bytes;
+  std::string why;
+  br::Map map;
+  CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
+  CHECK_MSG(br::read_bsp(bytes, &map, &why), why);
+  br::BrushTracer tracer(map);
+  sv::RtcwSpace space;
+  g3::space_clear(space, sv::rtcw_brush_collide(tracer));
+  std::vector<sv::RtcwEnt> ents(gc::kRtcwMaxEntities);
+  // A soldier dropped onto it: the box rests on its lower corner, about 106 over the face's foot;
+  // the capsule it stands for rests on its lower half sphere, 10.5 lower.
+  const sh::Vec3f mins{-18, -18, -24}, maxs{18, 18, 48};
+  const sh::Vec3f from{0, 0, 240}, to{0, 0, 0};
+  const sv::RtcwTrace box = g3::space_trace(space, ents.data(), from, mins, maxs, to,
+                                            gc::kRtcwEntityNone, gc::kRtcwSolid);
+  CHECK(box.entity == gc::kRtcwEntityWorld && box.end.z > 106 && box.end.z < 106.4f);
+  const sv::RtcwTrace capsule = g3::space_trace_capsule(space, ents.data(), from, mins, maxs, to,
+                                                        gc::kRtcwEntityNone, gc::kRtcwSolid);
+  CHECK(capsule.entity == gc::kRtcwEntityWorld && capsule.end.z > 95.4f && capsule.end.z < 95.9f);
+}
+
 TEST(the_contents_at_a_point_are_the_maps_and_the_entities) {
   Hall hall;
   sv::RtcwEnt& zone = hall.ents[40];
