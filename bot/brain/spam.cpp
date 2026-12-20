@@ -16,6 +16,7 @@
 #include "bot/brain/entities.hpp"
 #include "bot/brain/knowledge.hpp"
 #include "bot/brain/map_plan.hpp"
+#include "bot/brain/mind.hpp"
 #include "bot/brain/team.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -45,7 +46,7 @@ bool clear(const ge::shooterbots::BotView& s, sh::Vec3f from, sh::Vec3f to) {
 // (Niclas 2026-12-20: "the more rockets, the more spamming rockets at entries where players
 // usually are seen"): `kShowGap_s` up to `kShowRockets`, down to half of it at twice that.
 double show_gap_s(const Fighter& f, const Stats& st) {
-  if (!f.features[Feature::duelhunt] || !f.team || f.team->members.size() > 2) return kShowGap_s;
+  if (!f.features[Feature::duelhunt] || !small_match(f)) return kShowGap_s;
   const double rockets = std::max(1.0, static_cast<double>(launcher_rounds(st)));
   return kShowGap_s * std::clamp(kShowRockets / rockets, 0.5, 1.0);
 }

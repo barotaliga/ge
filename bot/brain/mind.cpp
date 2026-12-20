@@ -367,9 +367,7 @@ bool base_lost(const Fighter& f, int32_t ra, sh::Vec3f at, double t) {
 // 2on2"). In one, the best armour not its own and no news of the enemy for `kDuelQuiet_s`: the
 // enemy is believed on it, as if seen there. Two holders of a duel each on their own items
 // otherwise never met (dm6 seeds 3 and 4: ten minutes 0 to 0, no shot fired).
-bool duelling(const Fighter& f) {
-  return f.features[sb::Feature::duelhunt] && f.team && f.team->members.size() <= 2;
-}
+bool duelling(const Fighter& f) { return f.features[sb::Feature::duelhunt] && small_match(f); }
 
 // (`duelhunt`) The time since the last news of the enemy, s.
 double duel_quiet_s(const Fighter& f, double t) {
@@ -383,11 +381,14 @@ bool duel_quiet(const Fighter& f, int32_t ra, sh::Vec3f at, double t) {
 }
 
 // What an armour item gives (its kind's share of its amount), 0 for anything else.
-float armour_gives(ItemKind k) {
-  return k == ItemKind::armor1   ? fighter_parts::protection(0.3f, 100)
-         : k == ItemKind::armor2 ? fighter_parts::protection(0.6f, 150)
-         : k == ItemKind::armor3 ? fighter_parts::protection(0.8f, 200)
-                                 : 0;
+float armour_gives(const Fighter& f, ItemKind k) {
+  const int tier = k == ItemKind::armor1   ? 0
+                   : k == ItemKind::armor2 ? 1
+                   : k == ItemKind::armor3 ? 2
+                                           : -1;
+  if (tier < 0 || !f.arsenal) return 0;
+  const BotArsenal::ArmourTier& a = f.arsenal->armour[tier];
+  return fighter_parts::protection(a.share, a.gives);
 }
 
 // The map's best armour worn (its kind, to `kDuelGeared` of what it gives).
@@ -395,9 +396,10 @@ bool best_worn(const Fighter& f, const Stats& st) {
   const int32_t best = best_armour(f);
   if (best < 0) return false;
   const ItemKind k = f.items[static_cast<size_t>(best)].kind;
-  const float share = k == ItemKind::armor3 ? 0.8f : 0.6f;
+  const int tier = k == ItemKind::armor3 ? 2 : k == ItemKind::armor2 ? 1 : 0;
+  const float share = f.arsenal ? f.arsenal->armour[tier].share : 0.8f;
   return st.armortype >= share - 0.01f &&
-         fighter_parts::protection(st.armortype, st.armor) >= kDuelGeared * armour_gives(k);
+         fighter_parts::protection(st.armortype, st.armor) >= kDuelGeared * armour_gives(f, k);
 }
 
 // (`duelhunt`) Geared: the gear its camped area offers taken (Niclas 2026-12-20: "once their
@@ -410,7 +412,7 @@ bool duel_geared(const Fighter& f, const Stats& st) {
   const float worn = fighter_parts::protection(st.armortype, st.armor);
   for (const ItemSpot& it : f.items) {
     if (dist(it.at, home) > kLeash * 0.6f) continue;
-    if (worn < kDuelGeared * armour_gives(it.kind)) return false;
+    if (worn < kDuelGeared * armour_gives(f, it.kind)) return false;
     if (it.kind == ItemKind::weapon && (st.items & it.weapon) == 0) return false;
   }
   return true;
@@ -1046,6 +1048,11 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
     return;
   }
   mn.next_plan = t + kPlan_s;
+  mn.players = 0;
+  for (int i = 0; i < s.sv.set.maxclients && i < static_cast<int>(s.sv.clients.size()) &&
+                  i < ge::shooter::kMaxClients;
+       i++)
+    if (s.sv.clients[static_cast<size_t>(i)].active && !s.world.clients[i].spectator) mn.players++;
   const ge::shooter::WorldEntity& self = s.world.entities[static_cast<size_t>(me)];
   // Its first plan alive with its reach known: the match's start. Its spawn is said first, and
   // the opening's claims wait for the next plan, the team's spawns read.
@@ -1642,6 +1649,11 @@ int32_t rush_detour(Fighter& f, const Stats& st, double t, int32_t quad) {
     best_v = v;
   }
   return best;
+}
+
+bool small_match(const Fighter& f) {
+  if (!f.team) return false;
+  return f.mind.players > 0 ? f.mind.players <= kSmallMatch : f.team->members.size() <= 2;
 }
 
 float hold_reach(const Fighter& f, double t) {
