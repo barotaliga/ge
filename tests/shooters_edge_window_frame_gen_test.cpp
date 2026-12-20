@@ -175,3 +175,35 @@ TEST(on_a_mac_the_made_frame_is_shown_and_the_drawn_one_presented_after_it) {
   }
   CHECK(d->errors.load() == 0);
 }
+
+TEST(frames_are_made_only_while_the_drawn_ones_are_slower_than_the_display) {
+  cl::WindowFrameGen g;
+  CHECK(cl::frame_gen_worth(g, 0.0, 0));  // no refresh known: always
+  g.refresh_hz = 120;
+  constexpr uint64_t kMs = 1'000'000;
+  uint64_t now = 0;
+  bool worth = true;
+  for (int i = 0; i < 40; ++i) {  // drawn at the refresh: none made
+    now += 8 * kMs;
+    worth = cl::frame_gen_worth(g, 0.0083, now);
+    g.made_last = worth;
+  }
+  CHECK(!worth);
+  for (int i = 0; i < 40; ++i) {  // drawn at 30 a second: made
+    now += 33 * kMs;
+    worth = cl::frame_gen_worth(g, 0.033, now);
+    g.made_last = worth;
+  }
+  CHECK(worth);
+  // Five seconds of made frames later, a short run shown alone learns the rate again; drawn at
+  // the refresh by then, none are made after it.
+  int alone = 0;
+  for (int i = 0; i < 400; ++i) {
+    now += 16 * kMs;
+    worth = cl::frame_gen_worth(g, g.made_last ? 0.016 : 0.0083, now);
+    if (!worth) ++alone;
+    g.made_last = worth;
+  }
+  CHECK(!worth);
+  CHECK(alone > 16);
+}

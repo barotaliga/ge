@@ -13,7 +13,7 @@
 //   under 1); after the submit `frame_gen_show` makes the frame between the last drawn one and
 //   this one and shows the made frame in the surface's image, or the drawn one when none was made
 //   (the first frame, a new world or size, a menu or the console up, an unpaced timedemo,
-//   vid_framegen 0).
+//   vid_framegen 0, or a window that already draws at the display's refresh: `frame_gen_worth`).
 // - THE SECOND PRESENT (`frame_gen_second`, in the window's acquire): the next frame's input,
 //   step and 2D are made while the made frame is on the screen; then, before that frame acquires
 //   its own image, the drawn frame is shown in one and presented. No time is spent waiting: the
@@ -54,6 +54,13 @@ struct WindowFrameGen {
   WGPUTextureView bound = nullptr;  // the world depth target the pack reads
   uint64_t shown_ns = 0;            // when the last drawn frame was shown
   double interval_s = 1.0 / 60.0;   // between two drawn frames, smoothed
+  // NOT ABOVE THE DISPLAY'S RATE (`frame_gen_worth`): frames are made only while the frames
+  // drawn alone come slower than the display's refresh (the window sets `refresh_hz`; 0 unknown).
+  double refresh_hz = 0;
+  double alone_s = 0;       // between two drawn frames shown alone, smoothed (0: none yet)
+  bool made_last = false;   // the last drawn frame had a made frame before it
+  uint64_t decided_ns = 0;  // when making frames began, or the rate was last learnt again
+  int retest = 0;           // frames left to show alone while the rate is learnt again
 };
 
 // vid_framegen at start, after the surface's first `configure` and vid_sidepresent: the side
@@ -76,6 +83,11 @@ const wgpu::TextureView& frame_gen_target(ge::gpu::Device& device, WindowFrameGe
 void frame_gen_pack(ge::gpu::Device& device, WindowFrameGen& g,
                     const ge::render::FrameTargets& targets, ge::render::FrameRecorder& rec,
                     wgpu::CommandEncoder& encoder);
+// Whether this drawn frame gets a made frame before it, by the display's refresh: only while the
+// frames drawn alone come more than a quarter slower than the refresh, learnt again every few
+// seconds of made frames by a short run shown alone. `gap_s` is the time since the last drawn
+// frame was shown; always true where the refresh is unknown.
+bool frame_gen_worth(WindowFrameGen& g, double gap_s, uint64_t now_ns);
 // After the world's frame was submitted: the frame between the last drawn one and this one made
 // (when allowed and packed) and the made frame, else the drawn one, drawn into `target` (the
 // surface's image) and submitted.

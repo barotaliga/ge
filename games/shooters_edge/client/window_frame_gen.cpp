@@ -24,6 +24,9 @@ namespace gr = ge::render;
 constexpr double kFarM = 10000;            // the interpolator's far plane (the depth's is infinite)
 constexpr double kIntervalMostS = 0.1;     // a longer gap is a hitch, not the frame rate
 constexpr double kIntervalFollow = 0.125;  // how fast the smoothed interval follows
+constexpr double kSlowerThanRefresh = 1.25;    // drawn frames this many refreshes apart: make
+constexpr uint64_t kRetestNs = 5'000'000'000;  // made frames this long, then the rate learnt again
+constexpr int kRetestFrames = 16;              // frames shown alone to learn it
 
 void say_once(WindowFrameGen& g, const std::string& why) {
   if (std::exchange(g.said, true)) return;
@@ -102,18 +105,40 @@ void frame_gen_pack(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameT
   g.packed = true;
 }
 
+bool frame_gen_worth(WindowFrameGen& g, double gap_s, uint64_t now_ns) {
+  if (g.refresh_hz <= 0) return true;  // no refresh known: always worth it
+  // The drawn rate is learnt from frames shown alone only: with made frames between, the drawn
+  // frames come slower and would say it is always worth it.
+  if (!g.made_last && gap_s > 0 && gap_s < kIntervalMostS)
+    g.alone_s = g.alone_s == 0 ? gap_s : g.alone_s + ((gap_s - g.alone_s) * kIntervalFollow);
+  if (g.retest > 0) {  // a short run of frames shown alone to learn the rate again
+    --g.retest;
+    return false;
+  }
+  if (g.made_last && now_ns - g.decided_ns > kRetestNs) {
+    g.decided_ns = now_ns;
+    g.retest = kRetestFrames;
+    return false;
+  }
+  const bool worth = g.alone_s * g.refresh_hz > kSlowerThanRefresh;
+  if (worth && !g.made_last) g.decided_ns = now_ns;
+  return worth;
+}
+
 void frame_gen_show(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameView& view,
                     const wgpu::TextureView& target) {
   const auto now = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
                                              std::chrono::steady_clock::now().time_since_epoch())
                                              .count());
+  double gap = 0;
   if (g.shown_ns != 0) {
-    const double gap = static_cast<double>(now - g.shown_ns) * 1e-9;
+    gap = static_cast<double>(now - g.shown_ns) * 1e-9;
     if (gap > 0 && gap < kIntervalMostS) g.interval_s += (gap - g.interval_s) * kIntervalFollow;
   }
   g.shown_ns = now;
   bool made = false;
-  if (!g.on_plain && g.packed && g.allowed && g.want) {
+  const bool may = !g.on_plain && g.packed && g.allowed && g.want;
+  if (may && frame_gen_worth(g, gap, now)) {
     gr::FrameGenView fv;
     fv.delta_time = static_cast<float>(g.interval_s);
     fv.near_plane = static_cast<float>(view.near_m);
@@ -140,6 +165,7 @@ void frame_gen_show(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameV
   const wgpu::CommandBuffer c = e.Finish();
   device.queue.Submit(1, &c);
   g.pending = made;
+  g.made_last = made;
   if (!made && !g.on_plain) gr::advance_frame_gen(g.fg);
 }
 

@@ -316,6 +316,7 @@ FrameEnd main_frame(MainRun& r) {
   if (shooters_edge::client::WindowFrameGen* fg = r.late.frame_gen.get()) {  // vid_framegen
     fg->want = win.frame_gen;  // a frame made only paced, with no menu or console over the world
     fg->allowed = vsync && !was_open && !con_view.open();
+    fg->refresh_hz = pacing.refresh;  // none made where the drawn frames keep up with it
   }
   const bool watched = bench.active && bench.paced;
   if (const FrameEnd end = menu_frame(

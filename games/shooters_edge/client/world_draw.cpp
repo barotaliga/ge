@@ -960,6 +960,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     } else if (upscale) {
       gr::encode_taa(d, f.taa, f.pipelines, f.rec, e, f.frame);
     }
+    if (g_frame_gen != nullptr && !metalfx) {  // vid_framegen: the 3D passes submitted alone, so
+      const wgpu::CommandBuffer world3d = e.Finish();  // never waiting on the last made frame
+      d.queue.Submit(1, &world3d);
+      e = d.device.CreateCommandEncoder();
+    }
     const int input = upscale && !metalfx ? f.taa.written : 0;
     // The classic post reads no bloom (its share compiled out): none is made for it.
     if (p == 0)
