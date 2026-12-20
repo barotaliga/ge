@@ -92,6 +92,10 @@ struct MaterialLook {
   // (MaterialOptions::detail_stages): both as the book is read.
   bool vertex_light = false;
   bool detail_stages = true;
+  // Every light grey (`grey_light`): the lightmaps' pages and the vertices'
+  // colours as they are read, the light grid's and the moving lights' as they light a frame. A
+  // player's setting (r_colored_lights 0).
+  bool grey_light = false;
   // A model lit by the light grid takes its light from all round times `ambient_scale` and its
   // one-sided light times `directed_scale` (grid_light.hpp).
   float ambient_scale = 0.6f, directed_scale = 1;
@@ -118,6 +122,10 @@ ScenePicture prepare_picture(const assets::Image& src, bool mipmaps, bool picmip
 
 // One stored light colour (three bytes) shifted up `bits`, the hue kept past 255.
 void lift_light(const uint8_t in[3], int bits, uint8_t out[3]);
+// A light's colour made grey in place: each channel its brightest one's level (as bright as the
+// software renderers showed a coloured light).
+void grey_light(float rgb[3]);
+void grey_light(uint8_t rgb[3]);
 
 // The pictures every scene holds first.
 inline constexpr uint32_t kWhitePicture = 0;    // 8 x 8 white, one level

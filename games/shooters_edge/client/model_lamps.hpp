@@ -4,9 +4,11 @@
 // light (most of it from every side), so a box beside a torch is as lit on the side away from the
 // torch as on the side toward it, while the floor round it shows the shadow it throws.
 //
-// - THE LAMPS (`lamps_on_model`): the frame's lights that throw the figures' shadows
-//   (bsp_draw's frame_lights with `more.z` 1; a moment's light, `info.z` 1, and a physical one,
-//   `colour.w` 1, are the dynamic lights' own path and left out), each within its reach of the
+// - THE LAMPS (`lamps_on_model`): every light the map placed (`lamps_of`), fill lights too: a
+//   map lit by lights standing in the air (Quake's e1m1) names few sources the player sees, and
+//   the frame's lights (bsp_draw's frame_lights) keep only those, so a model under fill lights
+//   alone was lit by none. A moment's light and a physical one are the dynamic lights' own path
+//   and left out. Each lamp counts within its reach of the
 //   model's middle and with no wall between (`clear`), weighed by what it gives there in the
 //   classic's rule: its value less the distance (a luxel's byte over 255, the floor probe's units;
 //   the light ends at its reach over 1.5), tinted as the world weighs a figure's shadow. Their sum
@@ -35,7 +37,9 @@
 
 #include <functional>
 #include <span>
+#include <vector>
 
+#include "brush/app/draw_data.hpp"
 #include "brush/app/light_grid.hpp"
 
 namespace shooters_edge::client {
@@ -51,8 +55,27 @@ struct LampsOnModel {
 // Whether the line from the lamp at `lamp` to the model at `model` (engine metres) is clear.
 using LampClear = std::function<bool(const double lamp[3], const double model[3])>;
 
+// A lamp as a model reads it: where it stands (engine metres), where its light ends (m) and its
+// tint (its colour's luminance over its brightest channel).
+struct Lamp {
+  double pos[3] = {0, 0, 0};
+  double end = 0;
+  double tint = 1;
+};
+
+// The frame's lights that throw the figures' shadows as lamps (the moment's and the physical ones
+// left out: the dynamic lights' own path).
+void lamps_of(std::span<const ge::brush::app::GpuLight> lights, std::vector<Lamp>& out);
+// Every light the map placed as lamps, fill lights too (an entity alone in the air: its light
+// still comes from there, though it throws no shadow on the floor), the physical ones left out.
+// The frame's lights are the few the floor's shadows can afford; a model is lit by all.
+void lamps_of(std::span<const ge::brush::app::PointLight> lights, std::vector<Lamp>& out);
+
 // The lamps' share of the light at the model's middle `mid` (engine metres) and their way, given
 // its floor light `floor_light` (the probe's units, the channels' mean).
+LampsOnModel lamps_on_model(std::span<const Lamp> lamps, const double mid[3], double floor_light,
+                            const LampClear& clear);
+// The same over the frame's lights (lamps_of's first).
 LampsOnModel lamps_on_model(std::span<const ge::brush::app::GpuLight> lamps, const double mid[3],
                             double floor_light, const LampClear& clear);
 

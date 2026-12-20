@@ -21,7 +21,8 @@
 //
 // ge:summary Each classic game's load order: its files' ranks and its startup configs, in order
 // ge:keywords load-order startup-order search-order game-layout archives-over-loose pkz
-// ge:keywords pak-names underscore-off pack-order
+// ge:keywords pak-names underscore-off pack-order off-prefixes single-player-packs
+// ge:keywords multiplayer-packs
 // ge:keywords load_order_of start-step defaults-in-packs root-archive q2game-kpf
 // ge:keywords new_game_map newgame-alias first-map title_demos demomap title-loop
 // ge:skill classic shooter console vfs
@@ -75,8 +76,11 @@ struct LoadOrder {
   std::vector<StartStep> start;
 };
 
-// The load order of the game whose content profile is `content` (Quake's for any other).
-const LoadOrder& load_order_of(const ge::classic::content::Profile& content);
+// The load order of the game whose content profile is `content` (Quake's for any other); for a
+// game whose single player and multiplayer programs load differently, `multiplayer` picks the
+// second's (Return to Castle Wolfenstein's: each program leaves the other's packs unmounted).
+const LoadOrder& load_order_of(const ge::classic::content::Profile& content,
+                               bool multiplayer = false);
 
 // The map a game's own `newgame` starts on, read off a config's `newgame` alias: Quake II's
 // default.cfg (`alias newgame "killserver ; ... ; map *ntro.cin+base1"`) gives `base1`, and a

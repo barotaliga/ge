@@ -56,12 +56,12 @@ void write_body(BitWriter& w, const TvState<G>& last, const TvState<G>& now) {
   static_assert(G::kMaxClients <= (1 << kClientBits), "a client's number fits");
   using Entity = typename G::Records::Entity;
   w.write_long(now.server_time);
-  for (int i = 0; i < kConfigStrings; i++) {
+  for (int i = 0; i < kConfigStringsOf<typename G::Records>; i++) {
     if (now.strings[size_t(i)] == last.strings[size_t(i)]) continue;
     w.write_short(i);
     w.write_string(now.strings[size_t(i)], kBigString);
   }
-  w.write_short(kConfigStrings);
+  w.write_short(kConfigStringsOf<typename G::Records>);
   for (const TvLine& line : now.lines) {
     w.write_bits(1, 1);
     w.write_bits(line.client < 0 ? G::kMaxClients : line.client, kClientBits + 1);
@@ -146,8 +146,8 @@ bool tv_read(TvState<G>& state, std::span<const uint8_t> bytes, std::string& err
   state.server_time = r.read_long();
   for (;;) {
     const int index = r.read_short();
-    if (index == kConfigStrings) break;
-    if (index < 0 || index > kConfigStrings || r.run_out()) {
+    if (index == kConfigStringsOf<typename G::Records>) break;
+    if (index < 0 || index > kConfigStringsOf<typename G::Records> || r.run_out()) {
       error = "a string's number is out of range";
       return false;
     }

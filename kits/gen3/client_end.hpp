@@ -131,7 +131,7 @@ struct ClientEnd {
   std::string offered;  // the word after the challenge's number ("": none came)
   int32_t step_ms = 0;  // when the handshake's step was last sent
   int tries = 0;
-  Channel channel;
+  Channel channel = channel_with(kMessageBytesOf<typename G::Records>);
 
   ServerStream<typename G::Records> stream;  // what the server sent
   int32_t server_id = 0;                     // the level's id, off its system info
@@ -139,7 +139,7 @@ struct ClientEnd {
   int32_t last_packet_ms = 0;
 
   // Our commands, by sequence; the server's acknowledgement is `stream.command_acknowledged`.
-  std::array<std::string, kReliableCommands> commands;
+  std::array<std::string, kReliableCommandsOf<typename G::Records>> commands;
   int32_t command_sequence = 0;
   std::array<typename G::Command, kMovesHeld> moves = {};
   int32_t move_number = 0;

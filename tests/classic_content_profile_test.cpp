@@ -2,11 +2,16 @@
 // is the one every reader uses by default and found by its id; its packs' names, its first pack's
 // place in an install, and its asset kinds' names and paths agree both ways; a pack's assets of a
 // kind are found sorted and nothing of another kind slips in; the palette is read from the
-// profile's path and its absence names the path and the profile.
+// profile's path and its absence names the path and the profile. Return to Castle Wolfenstein's
+// row knows every pack of its two releases by size and SHA-256, and its two programs each leave
+// the other's packs unmounted.
 //
 // ge:summary Tests the content profile: rows, pack names, asset kinds, the palette
 // ge:keywords test classicenhance profile content-profile asset-kind pack-name palette
+// ge:keywords rtcw release-pack known_release_pack off-prefixes load-order
 // ge:skill classicenhance testing
+#include <filesystem>
+#include <fstream>
 #include <span>
 #include <string>
 #include <utility>
@@ -14,9 +19,11 @@
 
 #include "assets/pcx.hpp"
 #include "check.hpp"
+#include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classicenhance/texture.hpp"
 #include "vfs/pak.hpp"
+#include "vfs/search.hpp"
 
 TEST(the_first_row_is_the_default_and_found_by_id) {
   const ge::classic::content::Profile& p = ge::classic::content::q1_profile();
@@ -155,4 +162,65 @@ TEST(quake_iii_arenas_row_is_a_full_colour_game_of_zips) {
   CHECK(q3->fullbright_first == 256);
   // The other rows are where they were: code that names a row by its place still means it.
   CHECK(cc::kProfiles[0].id == "q1" && cc::kProfiles[1].id == "q2" && q3 == &cc::kProfiles[2]);
+}
+
+TEST(return_to_castle_wolfenstein_s_row_knows_its_packs_by_hash) {
+  namespace cc = ge::classic::content;
+  const cc::Profile* rtcw = cc::find_profile("rtcw");
+  CHECK(rtcw != nullptr);
+  if (rtcw == nullptr) return;
+  CHECK(&cc::kProfiles[3] == rtcw);  // after the earlier games, which keep their places
+  CHECK(cc::first_pack_path(*rtcw) == "main/pak0.pk3");
+  CHECK(cc::asset_name(rtcw->maps, "maps/escape1.bsp") == "escape1");
+  CHECK(cc::asset_name(rtcw->models, "models/weapons2/mp40/mp40.mdc") == "weapons2/mp40/mp40");
+  CHECK(rtcw->full_game == "maps/end.bsp" && rtcw->palette.empty());
+  CHECK(rtcw->releases.size() == 8);
+  const cc::Profile* game = nullptr;
+  const cc::ReleasePack* first = cc::known_release_pack(
+      315823656, "1dfcfc3187ba09fe32cd8a7921a09cd15dd789816186c89b11e5e0d954c55e6c", &game);
+  CHECK(first != nullptr && game == rtcw && first->name == "pak0.pk3");
+  CHECK(first != nullptr && first->programs == (cc::kSinglePlayer | cc::kMultiplayer));
+  const cc::ReleasePack* update = cc::known_release_pack(
+      167075, "8defe8227bd345c485bac98f8c1191c2360d0c784953e9c38a81d245eb1901b9", &game);
+  CHECK(update != nullptr && update->release == "the 1.41 update" &&
+        update->programs == cc::kMultiplayer);
+  // The right digest at the wrong size, or the other way round, is no known pack.
+  CHECK(cc::known_release_pack(315823655,
+                               "1dfcfc3187ba09fe32cd8a7921a09cd15dd789816186c89b11e5e0d954c55e6c",
+                               nullptr) == nullptr);
+  CHECK(cc::known_release_pack(315823656, std::string(64, '0'), nullptr) == nullptr);
+  for (const cc::ReleasePack& r : rtcw->releases) {
+    CHECK(r.sha256.size() == 64);
+    // Each program loads the first pack and its own; none loads the other's.
+    if (r.name.starts_with("sp_")) CHECK(r.programs == cc::kSinglePlayer);
+    if (r.name.starts_with("mp_")) CHECK(r.programs == cc::kMultiplayer);
+  }
+}
+
+TEST(each_program_of_return_to_castle_wolfenstein_leaves_the_other_s_packs_unmounted) {
+  namespace cc = ge::classic::content;
+  namespace fs = std::filesystem;
+  const fs::path root = fs::temp_directory_path() / "ge_rtcw_load_order_test";
+  fs::remove_all(root);
+  fs::create_directories(root / "main");
+  for (const char* name : {"pak0.pk3", "sp_pak1.pk3", "sp_pak2.pk3", "mp_pak0.pk3", "mp_bin.pk3"})
+    std::ofstream(root / "main" / name) << "x";
+  const cc::Profile* rtcw = cc::find_profile("rtcw");
+  CHECK(rtcw != nullptr);
+  if (rtcw == nullptr) return;
+  const auto names = [&](bool multiplayer) {
+    std::vector<std::string> out;
+    for (const std::string& at : ge::vfs::game_archives(
+             root.string(), "main", cc::load_order_of(*rtcw, multiplayer).layout))
+      out.push_back(fs::path(at).filename().string());
+    return out;
+  };
+  CHECK((names(false) == std::vector<std::string>{"pak0.pk3", "sp_pak1.pk3", "sp_pak2.pk3"}));
+  CHECK((names(true) == std::vector<std::string>{"mp_bin.pk3", "mp_pak0.pk3", "pak0.pk3"}));
+  CHECK(cc::load_order_of(*rtcw).main_files[0] == "wolfconfig.cfg");
+  CHECK(cc::load_order_of(*rtcw, true).main_files[0] == "wolfconfig_mp.cfg");
+  // Quake III Arena's folder mounts every zip in it.
+  const cc::Profile* q3 = cc::find_profile("q3");
+  CHECK(q3 != nullptr && cc::load_order_of(*q3, true).layout.off_prefixes.empty());
+  fs::remove_all(root);
 }

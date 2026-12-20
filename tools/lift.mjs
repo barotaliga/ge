@@ -187,6 +187,13 @@ function selftest() {
     console.error("lift selftest: the tree's licence line moved (genres/shooter should be GPL, engine/core MPL-2.0); next: update the selftest with the line");
     ok = false;
   }
+  // A game module's tests take the module's own tier (tests/<module>_*.cpp), a GPL-3.0 module's too.
+  for (const m of ["games/shooters_edge/q3", "games/shooters_edge/rtcw"]) {
+    if (!existsSync(join(ROOT, m, "LICENSE.md"))) continue;
+    const want = licenceOf(join(ROOT, m, "LICENSE.md")).side;
+    const got = licenceOf(join(ROOT, "tests", `${m.split("/").pop()}_example_test.cpp`)).side;
+    if (got !== want) { console.error(`lift selftest: tests/${m.split("/").pop()}_*.cpp is ${got}, want ${want} (its module's LICENSE.md); next: fix gplDirs in tools/clean-room.mjs`); ok = false; }
+  }
   if (ok) console.log("lift selftest: ok");
   return ok;
 }

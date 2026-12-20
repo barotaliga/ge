@@ -7,6 +7,7 @@ fov
 ---
 speed 3
 "mymod_speed" is "3" (default "")
+mymod_speed is not one of this game's settings: a typed line made it.
 "fov" is "140" (default "90")
 
 === if-numbers-and-text

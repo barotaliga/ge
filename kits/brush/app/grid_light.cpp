@@ -141,6 +141,11 @@ EntityLight entity_light(const LightGrid& grid, const MaterialLook& look, const 
   for (int k = 0; k < 3; ++k) {
     light.toward[k] = unit[0] * axis[k][0] + unit[1] * axis[k][1] + unit[2] * axis[k][2];
   }
+  if (look.grey_light) {  // r_colored_lights 0: the grid's light and the moving lights' grey
+    grey_light(light.ambient);
+    grey_light(light.directed);
+    for (int k = 0; k < 3; ++k) light.ambient_bytes[k] = uint8_t(int(light.ambient[k]));
+  }
   return light;
 }
 

@@ -3,12 +3,12 @@
 // counted: how many of each kind the files hold, how many read, and why each of the rest did not.
 //
 // `--basedir` is an install (the folder that holds the game's base folder) and `--game` its
-// content row (`q1`, `q2`, `q3`); with no install, a small set of the third row's shape built in
-// memory (a zip holding a version 46 map, a model whose skin its pack keeps as a JPEG, a TGA, a
-// sound and a script). What comes back: the search path from the source searched first, a table of
-// the kinds with their counts, a table of what did not read with the reason, a bar a kind, and a
-// sheet of pictures picked evenly through the set, each read by the call a game reads it with.
-// Read a set nobody may publish locally: the report stays in previews/, never in the tree.
+// content row (`q1`, `q2`, `q3`, `rtcw`); with no install, a small set of the third row's shape
+// built in memory (a zip holding a version 46 map, a model whose skin its pack keeps as a JPEG, a
+// TGA, a sound and a script). What comes back: the search path from the source searched first, a
+// table of the kinds with their counts, a table of what did not read with the reason, a bar a kind,
+// and a sheet of pictures picked evenly through the set, each read by the call a game reads it
+// with. Read a set nobody may publish locally: the report stays in previews/, never in the tree.
 //
 // ge:summary Lab: a game folder mounted by its content row, every asset opened and counted
 // ge:keywords lab content open mount search-path install maps models pictures sounds scripts
@@ -324,7 +324,7 @@ const lab::LabSpec kSpec{
         {"basedir", "",
          "the install: the folder holding the game's base folder (none: a set "
          "built in memory)"},
-        {"game", "q3", "the content row: q1, q2 or q3"},
+        {"game", "q3", "the content row: q1, q2, q3 or rtcw"},
         {"sheet", "64", "how many pictures the sheet shows"},
     },
     "",
