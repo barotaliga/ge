@@ -26,11 +26,17 @@ void add_air_cvars(con::Cvars& cvars, AirCvars& out) {
     double* field;
   };
   const Number numbers[] = {
-      {"sv_wind", out.wind, 0, 60, "How fast the wind blows on average, in metres a second.",
-       "0..60: that speed (4 the default)", &out.wind},
-      {"sv_wind_dir", out.wind_from, 0, 360,
+      {"sv_wind", out.wind, -1, 60,
+       "How fast the wind blows on average, in metres a second, over the floors and aloft where "
+       "the clouds drift.",
+       "-1: the map's own (a breeze of 4 over the floors, its sky's wind aloft, the default); "
+       "0..60: that speed everywhere",
+       &out.wind},
+      {"sv_wind_dir", out.wind_from, -1, 360,
        "The bearing the wind blows from, in degrees clockwise from the map's +z.",
-       "0..360: that bearing (210 the default)", &out.wind_from},
+       "-1: the map's own (210 over the floors, its sky's aloft, the default); 0..360: that "
+       "bearing everywhere",
+       &out.wind_from},
       {"sv_gust", out.gust, 0, 1, "The gusts' strength, the speed's deviation over its mean.",
        "0: a steady wind; 0..1: that share (0.25 the default)", &out.gust},
       {"sv_hour", out.hour, -1, 24,
@@ -51,12 +57,21 @@ void add_air_cvars(con::Cvars& cvars, AirCvars& out) {
   }
 }
 
+double ground_wind(const AirCvars& c) { return c.wind < 0 ? kGroundWind : c.wind; }
+
+double ground_from(const AirCvars& c) { return c.wind_from < 0 ? kGroundFrom : c.wind_from; }
+
+void air_over_sky(const AirCvars& c, SkyPick& pick) {
+  if (c.wind >= 0) pick.wind = c.wind;
+  if (c.wind_from >= 0) pick.wind_from = c.wind_from * core::kPi / 180;
+}
+
 void wind_air(const AirCvars& c, double t, double out[3]) {
   constexpr double kDeg = core::kPi / 180;
   constexpr uint32_t kGustSeed = 0x77e47e5u;
   wind::Field f;
-  f.mean = c.wind;
-  f.from = c.wind_from * kDeg;
+  f.mean = ground_wind(c);
+  f.from = ground_from(c) * kDeg;
   wind::lay_gusts(f, kGustSeed, c.gust);
   const wind::Air air = wind::open_at(f, t);
   out[0] = air.x;
