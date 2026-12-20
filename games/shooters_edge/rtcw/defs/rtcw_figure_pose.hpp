@@ -13,7 +13,10 @@
 //   frame after its lead-in (`initial_ms`), then a frame every `frame_ms`. Before the first frame
 //   both frames are the first. Past its frames a clip that loops goes round its last
 //   `loop_frames`; one that does not holds its last frame. The pair is the frame shown last and
-//   the one coming, and how far the moment is between them.
+//   the one coming, and how far the moment is between them. The kit's part clock
+//   (gen3/figure.hpp) does the counting, stepped each millisecond; this hands it the clip's
+//   numbers. As in the game, no frame is waited for longer than a fifth of a second. A body of two
+//   models hangs its parts by the kit's tag chain (`place_figure`).
 // - **The body**: a skeletal body is posed from the legs' pair and the torso's pair at once
 //   (morph/bone_model.hpp), the torso not turned against the legs; a body of two models plays the
 //   legs model on the legs' pair and hangs the torso model on its `tag_torso`, turned with it.

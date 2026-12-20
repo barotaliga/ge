@@ -124,6 +124,9 @@ struct BotTeamConfig {
   // When set, gives a place name file's text for a map ("" none): `locs/<map>.loc` in the packs is
   // read when this is unset.
   std::function<std::string(const std::string& map)> locs;
+  // The folder of the server's hot files, `<map>.hot` (shooterbots/hotspots.hpp: the fights of
+  // the games it recorded, where the `hotspam` feature's blind rockets go); "" or no file: none.
+  std::string hotspots;
   // A test's or a lab's hooks: how bot k's transport opens (unset: a UDP socket on any port), and
   // how a game file is read (unset: from `basedir`'s game folders).
   std::function<bool(gn::Transport& t, int k, std::string& error)> open;
