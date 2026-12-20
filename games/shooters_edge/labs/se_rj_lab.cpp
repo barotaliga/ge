@@ -50,6 +50,8 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/gap_jumps.hpp"
+#include "bot/brain/rocket_jumps.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num.hpp"
@@ -57,9 +59,7 @@
 #include "core/parallel.hpp"
 #include "core/prng.hpp"
 #include "lab/lab.hpp"
-#include "shooterbots/gap_jumps.hpp"
 #include "shooterbots/hops.hpp"
-#include "shooterbots/rocket_jumps.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_scan.hpp"
 #include "shooters_edge/labs/move_study.hpp"
@@ -903,7 +903,7 @@ const gl::LabSpec kSpec{
     "se-rj",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "kits/shooterbots/rocket_jumps.hpp over many demos (games/shooters_edge/labs/se_rj_lab.cpp, "
+    "bot/brain/rocket_jumps.hpp over many demos (games/shooters_edge/labs/se_rj_lab.cpp, "
     "client/demo_scan.hpp, wire_view.hpp)",
     "bots",
     "How do people rocket jump, read off their recorded games: which kinds, at which pitch, run "

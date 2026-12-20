@@ -8,11 +8,14 @@
 # picture of what it believes (squad/team_view.hpp), its areas and the match feed. It links the
 # classic content layer and the bots' tables (`shooters_edge_bot_tables`: arsenals, team words, the
 # map book), never a game's network client, client or server.
-# `bot_brain`: what every game's squad shares and no game's library holds: the squad's voice
-# (brain/voice.hpp) and the trained nets it plays with (brain/nets.hpp). The brain proper joins
-# it from kits/shooterbots at M100c's second step.
-add_library(bot_brain STATIC brain/nets.cpp brain/voice.cpp)
-target_link_libraries(bot_brain PUBLIC ge_shooter ge_shooterbots PRIVATE ge_flags)
+# `bot_brain`: the bots' brain, which no game links (brain/): the pilot, the fighter and its mind,
+# its senses at work, aim and dodge, team play, parties through a campaign map, the way through,
+# the map's nav and plan, the trained nets it plays with (brain/nets.hpp) and the squad's voice
+# (brain/voice.hpp). What the games read of the bots too (hot spots, item tables, the nav proven by
+# the move, the trained nets' rows, the team's words, skills and traits) stays in kits/shooterbots.
+file(GLOB bot_brain_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/brain/*.cpp)
+add_library(bot_brain STATIC ${bot_brain_sources})
+target_link_libraries(bot_brain PUBLIC ge_shooter ge_shooterbots ge_brush ge_ai PRIVATE ge_flags)
 # Its headers are spelled "bot/<dir>/<file>.hpp" from the tree's root. The root holds VERSION, which
 # a case-insensitive disk (macOS, Windows) would hand to `#include <version>`, so GCC and Clang get
 # it as a quoted-only path (-iquote: never searched for <...>); MSVC, which has no such path, gets it
@@ -63,9 +66,24 @@ endif()
 # (q1/match.hpp): a server and the game's client beside the squad, so never part of `sebot`.
 if(TARGET bot_q1)
   add_library(bot_q1_match STATIC q1/halls.cpp q1/listen_beside.cpp q1/match.cpp q1/server_beside.cpp)
-  target_link_libraries(bot_q1_match PUBLIC bot_q1 shooters_edge_bots shooters_edge_classic)
+  target_link_libraries(bot_q1_match PUBLIC bot_q1 bot_runs shooters_edge_classic)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q1_match)
 endif()
+
+# `bot_runs`: the bots run in process on our own servers' rules, for the labs and tests (runs/: a
+# pilot's route and a duel, sight and aim judged; q1/runs: Quake's fights, packs' deathmatches and
+# co-op parties on its program server; q2/runs: Quake II's companions on its rules). They hold the
+# server, so never part of `sebot`, and no game links them.
+add_library(bot_runs STATIC runs/pilot_run.cpp runs/duel_run.cpp)
+if(TARGET shooters_edge_rules)
+  target_sources(bot_runs PRIVATE q1/runs/q1_coop_episode.cpp q1/runs/q1_coop_run.cpp q1/runs/q1_fight_run.cpp
+                                  q1/runs/q1_pack_fight.cpp)
+endif()
+if(TARGET shooters_edge_q2_netclient)
+  target_sources(bot_runs PRIVATE q2/runs/q2_unit.cpp)
+endif()
+target_link_libraries(bot_runs PUBLIC bot_brain shooters_edge_bots ge_shooterbots PRIVATE ge_flags)
+set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_runs)
 
 # The games `sebot` holds, in SEBOT_GAMES's order: a table written at configure time
 # (`squad_games()`, squad/squad_games.hpp), each row its module's `squad_<id>()`.
@@ -112,15 +130,15 @@ if(GE_WEB)  # a web build makes the viewers alone: no host tool is part of `all`
   set_target_properties(sebot PROPERTIES EXCLUDE_FROM_ALL TRUE)
 endif()
 
-# THE PROBE: `sebot` reaches the engine, the kits, the network clients and the bots' tables, never a
-# game's server, rules, simulation, client or window. Checked once every target exists: a link that
-# brings one in fails the configure, naming the path to it.
-function(sebot_link_probe)
-  set(never shooters_edge_server shooters_edge_rules shooters_edge_sim shooters_edge_client
-            shooters_edge_classic shooters_edge_bots shooters_edge_hud)
+# THE PROBES, checked once every target exists: a link that brings in what a program must never
+# carry fails the configure, naming the path to it. `sebot` reaches the engine, the kits, the
+# network clients and the bots' tables, never a game's server, rules, simulation, client or window;
+# the games (`se`, `sesv`, `secli`, `sehub`) never reach the bots' brain or any library of bot/.
+function(bot_link_probe root why)
+  set(never ${ARGN})
   set(seen)
-  set(queue "sebot")
-  set(via_sebot "sebot")
+  set(queue "${root}")
+  set(via_${root} "${root}")
   while(queue)
     list(POP_FRONT queue t)
     if(NOT TARGET ${t} OR t IN_LIST seen)
@@ -148,12 +166,22 @@ function(sebot_link_probe)
         set(via_${d} "${via_${t}} -> ${d}")
       endif()
       if(d IN_LIST never)
-        message(FATAL_ERROR "sebot links ${d} (${via_${d}}): the bots join as clients and carry no "
-                            "game's server, client or simulation. Next: link the piece it needs "
+        message(FATAL_ERROR "${root} links ${d} (${via_${d}}): ${why} Next: link the piece it needs "
                             "from a library without it (bot/CMakeLists.txt, docs/sebot.md).")
       endif()
       list(APPEND queue ${d})
     endforeach()
   endwhile()
 endfunction()
-cmake_language(DEFER DIRECTORY ${PROJECT_SOURCE_DIR} CALL sebot_link_probe)
+function(bot_link_probes)
+  bot_link_probe(sebot "the bots join as clients and carry no game's server, client or simulation."
+                 shooters_edge_server shooters_edge_rules shooters_edge_sim shooters_edge_client
+                 shooters_edge_classic shooters_edge_bots shooters_edge_hud)
+  get_property(bot_libraries GLOBAL PROPERTY GE_GAME_TARGETS)
+  list(FILTER bot_libraries INCLUDE REGEX "^bot_")
+  foreach(game shooters_edge shooters_edge_dedicated shooters_edge_cli shooters_edge_hub_bin)
+    bot_link_probe(${game} "the bots are their own program, sebot; no game carries their brain."
+                   ${bot_libraries} bot_games)
+  endforeach()
+endfunction()
+cmake_language(DEFER DIRECTORY ${PROJECT_SOURCE_DIR} CALL bot_link_probes)

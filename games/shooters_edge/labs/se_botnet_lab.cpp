@@ -1,5 +1,5 @@
 // LAB `se-botnet`: A BOT WITH A TRAINED NET AT ITS HANDS against the same bot on its own pilot, on
-// a map's server (kits/shooterbots/net_pilot.hpp, M82b). One fighter alone on the map (it roams
+// a map's server (bot/brain/net_pilot.hpp, M82b). One fighter alone on the map (it roams
 // for items, as a fighter with no foe in sight does) plays `--seconds` twice from the same spawn
 // and seed: once on its pilot, once with the net from `--net` driving it along the pilot's routes.
 // Tabled for each: how far it went, its speed on the ground (mean and the share of time over 300
@@ -28,19 +28,19 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/net_pilot.hpp"
 #include "bot/q1/match.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "bot/squad/team_nav.hpp"
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
 #include "core/prng.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "shooterbots/fighter.hpp"
 #include "shooterbots/net.hpp"
-#include "shooterbots/net_pilot.hpp"
 #include "shooterbots/net_view.hpp"
 #include "shooterbots/traits.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -415,7 +415,7 @@ const gl::LabSpec kSpec{
     "se-botnet",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "kits/shooterbots/net_pilot.hpp (games/shooters_edge/labs/se_botnet_lab.cpp)",
+    "bot/brain/net_pilot.hpp (games/shooters_edge/labs/se_botnet_lab.cpp)",
     "bots",
     "Put a net trained on people's recordings at a bot's hands on a map's server: how far and how "
     "fast does it move along its routes against its own pilot, how much does the net drive, and "

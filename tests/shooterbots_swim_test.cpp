@@ -6,9 +6,9 @@
 // ge:summary Tests: the swim field over a pool: every wet cell leads out, the way ends at the exit
 // ge:keywords test swim water pool build_swim swim_next swim_wet flow-field exit
 // ge:skill shooter testing
+#include "bot/brain/swim.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
-#include "shooterbots/swim.hpp"
 
 namespace sh = ge::shooter;
 

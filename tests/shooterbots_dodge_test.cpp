@@ -6,10 +6,10 @@
 // ge:summary Tests: the dodge's skill by trait, its stretches, and the side steps it refuses
 // ge:keywords test dodge dodge_skill dodge_step dodge_clear ledge wall water side-step
 // ge:skill shooter testing
+#include "bot/brain/dodge.hpp"
 #include "check.hpp"
 #include "shooter/hull.hpp"
 #include "shooter_loop_bench.hpp"
-#include "shooterbots/dodge.hpp"
 
 namespace sh = ge::shooter;
 

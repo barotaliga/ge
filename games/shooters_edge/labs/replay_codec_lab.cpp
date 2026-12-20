@@ -25,11 +25,11 @@
 #include <vector>
 
 #include "bot/q1/match.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_v2.hpp"

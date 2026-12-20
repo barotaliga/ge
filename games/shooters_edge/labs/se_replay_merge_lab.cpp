@@ -21,12 +21,12 @@
 #include <vector>
 
 #include "bot/q1/match.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "replay/export.hpp"
 #include "replay/merge.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/cli/demo_formats.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_v2.hpp"

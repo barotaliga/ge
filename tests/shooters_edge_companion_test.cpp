@@ -1,4 +1,4 @@
-// THE CO-OP COMPANION (kits/shooterbots/companion.hpp, coop_run.hpp; genres/shooter/
+// THE CO-OP COMPANION (bot/brain/companion.hpp, coop_run.hpp; genres/shooter/
 // idle.hpp): our campaign in coop on the coop hall, a scripted leader walking his tour and an
 // expert companion beside him. The companion keeps to him (near him most of the run, never left
 // far behind), presses the button that opens the shut door he waits by (he never presses it), kills
@@ -17,11 +17,11 @@
 #include <fstream>
 #include <string>
 
+#include "bot/brain/idle.hpp"
+#include "bot/q1/runs/q1_coop_episode.hpp"
+#include "bot/q1/runs/q1_coop_run.hpp"
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooterbots/idle.hpp"
-#include "shooters_edge/q1/bots/q1_coop_episode.hpp"
-#include "shooters_edge/q1/bots/q1_coop_run.hpp"
 #include "shooters_edge_campaign_fixture.hpp"
 
 namespace sh = ge::shooter;
@@ -213,7 +213,7 @@ TEST(a_coop_run_replays_to_the_bit_and_matches_its_golden) {
   CHECK_MSG(a.final_digest == b.final_digest, "two coop runs on one seed differ");
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# games/shooters_edge/q1/bots/q1_coop_run.hpp: the leader's tour of the coop hall with "
+    out << "# games/bot/q1/runs/q1_coop_run.hpp: the leader's tour of the coop hall with "
            "an "
            "expert companion, seed 1, 60 s: the last frame's digest "
            "(tests/shooters_edge_companion_test.cpp)\n";
@@ -264,7 +264,7 @@ TEST(a_coop_episode_replays_to_the_bit_and_matches_its_golden) {
   CHECK_MSG(a.digest == b.digest, "two coop episodes on one seed differ");
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kEpisodeGolden));
-    out << "# games/shooters_edge/q1/bots/q1_coop_episode.hpp: the coop hall with an exit, twice, "
+    out << "# games/bot/q1/runs/q1_coop_episode.hpp: the coop hall with an exit, twice, "
            "a "
            "leader "
            "and an expert companion, seed 1: the run's digest "

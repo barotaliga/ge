@@ -15,8 +15,8 @@
 // floor a standing player finds straight down along a line beside the nav's nodes in that grid
 // column (a tread with no node is one the grid missed). The `se-spot` lab draws the same place.
 // `--escapes=fly` flies every rocket out of a pit's liquid (shooterbots/escape.hpp) with the pilot
-// (bots/pilot_run.hpp `run_route`) from the liquid node at its takeoff, and tables which fired and
-// which landed: a staged run of a rare moment (a bot fallen into lava) a match seldom shows.
+// (bot/runs/pilot_run.hpp `run_route`) from the liquid node at its takeoff, and tables which fired
+// and which landed: a staged run of a rare moment (a bot fallen into lava) a match seldom shows.
 // `--gaps=fly` runs every gap trick (shooterbots/nav_gaps.hpp) with an expert fighter's pilot
 // (`--gap-features`) from points 160-640 units behind its takeoff, walking in at people's 180, and
 // tables whether the route planned the gap, curved into it, jumped it (at what speed), landed or
@@ -41,7 +41,13 @@
 #include <utility>
 #include <vector>
 
+#include "bot/brain/buttons.hpp"
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/knowledge.hpp"
+#include "bot/brain/map_nav.hpp"
+#include "bot/brain/nav_field.hpp"
 #include "bot/q1/match.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "brush/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -49,13 +55,7 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "progs/entity_text.hpp"
-#include "shooterbots/buttons.hpp"
-#include "shooterbots/fighter.hpp"
-#include "shooterbots/knowledge.hpp"
-#include "shooterbots/map_nav.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooterbots/nav_field.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/nav_top.hpp"
@@ -670,7 +670,7 @@ void reach_map(std::span<const uint8_t> bytes, const std::string& name, const st
   out.escape_links = nav.escapes_made.links;
   out.escape_proofs = nav.escapes_made.proofs;
   // --escapes: each escape flown by the pilot from the liquid node at its takeoff to its ledge
-  // (bots/pilot_run.hpp `run_route`: the move, the rocket's burst and blast as the proof's).
+  // (bot/runs/pilot_run.hpp `run_route`: the move, the rocket's burst and blast as the proof's).
   for (size_t x = 0; fly_escapes && x < g.escapes.size(); x++) {
     const sb::NavEscape& e = g.escapes[x];
     sb::PilotSettings ps;
@@ -1254,7 +1254,7 @@ const gl::LabSpec kSpec{
     "se-reach",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "the bots' nav over every item of a map (kits/shooterbots/map_nav.hpp, "
+    "the bots' nav over every item of a map (bot/brain/map_nav.hpp, "
     "games/shooters_edge/labs/se_reach_lab.cpp)",
     "bots",
     "Can a bot get to every item of a map and back, by the routes its nav proves?",

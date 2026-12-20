@@ -66,6 +66,7 @@
 #include <vector>
 
 #include "bot/q1/match.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "brush/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -74,7 +75,6 @@
 #include "lab/lab.hpp"
 #include "lab/png.hpp"
 #include "shooter/hull.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/areas_read.hpp"

@@ -15,12 +15,12 @@
 #include <fstream>
 #include <string>
 
+#include "bot/brain/map_nav.hpp"
+#include "bot/brain/nav_script.hpp"
 #include "check.hpp"
 #include "golden.hpp"
 #include "shooter/brush_hull.hpp"
-#include "shooterbots/map_nav.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooterbots/nav_script.hpp"
 #include "shooters_edge/sim/arena.hpp"
 #include "shooters_edge/sim/nav_course.hpp"
 

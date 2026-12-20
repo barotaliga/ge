@@ -165,7 +165,7 @@ he holds the turn at the most the move allows, switches side about once a hop in
 about 600 units/s and spends one frame on the ground between chained jumps, his view about 4
 degrees outside the turn (a frame late, as a recording shows it).
 
-The bots' pilot flies it as its HOP mode (`kits/shooterbots/pilot.hpp`): on a walk or drop link
+The bots' pilot flies it as its HOP mode (`bot/brain/pilot.hpp`): on a walk or drop link
 at speed it jumps on landing (the button released between, as the move demands), picks its side
 from where the route lies against the velocity (held 12 degrees and `hop_side_s`, or swung over
 when the route lies 45 degrees off), sets the view ahead of the velocity by the turn it can make,

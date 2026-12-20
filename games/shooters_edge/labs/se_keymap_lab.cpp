@@ -30,7 +30,9 @@
 #include <utility>
 #include <vector>
 
+#include "bot/brain/fighter.hpp"
 #include "bot/q1/match.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "brush/write.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -38,9 +40,7 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooter/entity.hpp"
-#include "shooterbots/fighter.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/move_study.hpp"

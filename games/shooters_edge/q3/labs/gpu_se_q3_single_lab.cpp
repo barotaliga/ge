@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "assets/image.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "brush/app/material_draw.hpp"
 #include "brush/app/material_scene.hpp"
 #include "brush/map.hpp"
@@ -35,7 +36,6 @@
 #include "lab/lab.hpp"
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/raster.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/classic/app/q3_map_places.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/materials.hpp"

@@ -9,8 +9,8 @@
 #include <cstdio>
 #include <fstream>
 
+#include "bot/brain/knowledge.hpp"
 #include "core/num_text.hpp"
-#include "shooterbots/knowledge.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/net/protocol.hpp"

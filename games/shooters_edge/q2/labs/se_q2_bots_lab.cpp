@@ -15,18 +15,18 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/features.hpp"
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/map_nav.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "shooterbots/bot_arsenal.hpp"
-#include "shooterbots/features.hpp"
-#include "shooterbots/fighter.hpp"
-#include "shooterbots/map_nav.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"

@@ -9,11 +9,16 @@
 #include <cstdlib>
 
 #include "shooterbots/nav.hpp"
-#include "shooterbots/pilot_parts.hpp"
 
 namespace ge::shooterbots {
 
 namespace {
+
+// The distance between two points across the floor (the height set aside).
+float floor_distance(Vec3f a, Vec3f b) {
+  const float dx = b.x - a.x, dy = b.y - a.y;
+  return root_of(dx * dx + dy * dy);
+}
 
 double fastest_scan(const NavGraph& g) {
   double fastest = 0;
@@ -22,7 +27,7 @@ double fastest_scan(const NavGraph& g) {
     for (int32_t k = 0; k < n.links; k++) {
       const NavLink& l = g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
       const double v =
-          pilot_parts::across(n.origin, g.nodes[static_cast<size_t>(l.to)].origin) / l.time_s;
+          floor_distance(n.origin, g.nodes[static_cast<size_t>(l.to)].origin) / l.time_s;
       if (v > fastest) fastest = v;
     }
   }

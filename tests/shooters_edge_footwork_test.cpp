@@ -1,4 +1,4 @@
-// A FIGHTER'S KEYS AND BUTTONS (kits/shooterbots/footwork.hpp `fighter_keys`,
+// A FIGHTER'S KEYS AND BUTTONS (bot/brain/footwork.hpp `fighter_keys`,
 // buttons.hpp `button_fires`): a side key turned round passes through 1 to 3 commands with no side
 // key unless the change is a clean one, never on a proven jump; and a button's doors are found
 // through the relays it fires (e1m2's plate: a delayed trigger_once opens the teleporters' doors);
@@ -13,12 +13,12 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/buttons.hpp"
+#include "bot/brain/entities.hpp"
+#include "bot/brain/footwork.hpp"
+#include "bot/brain/keyboard.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
-#include "shooterbots/buttons.hpp"
-#include "shooterbots/entities.hpp"
-#include "shooterbots/footwork.hpp"
-#include "shooterbots/keyboard.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 

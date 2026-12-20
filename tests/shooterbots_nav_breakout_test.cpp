@@ -1,4 +1,4 @@
-// BOXED IN (kits/shooterbots/nav_breakout.hpp): a balcony 512 over a pit, the floor beyond the
+// BOXED IN (bot/brain/nav_breakout.hpp): a balcony 512 over a pit, the floor beyond the
 // pit 352 across from its edge; the graph's own jumps (224 across) never reach the far floor from
 // the balcony, and `nav_break_out` proves the long jump out and says how near the nearest floor
 // not reached was; `nav_append_links` adds it with every other link left at its index.
@@ -11,11 +11,11 @@
 #include <vector>
 
 #include "ai/path.hpp"
+#include "bot/brain/nav_breakout.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/pmove.hpp"
-#include "shooterbots/nav_breakout.hpp"
 
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;

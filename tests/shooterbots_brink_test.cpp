@@ -13,13 +13,13 @@
 #include <algorithm>
 #include <vector>
 
+#include "bot/brain/brink.hpp"
+#include "bot/brain/map_nav.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/usercmd.hpp"
 #include "shooter_loop_bench.hpp"
-#include "shooterbots/brink.hpp"
-#include "shooterbots/map_nav.hpp"
 
 namespace sh = ge::shooter;
 

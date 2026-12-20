@@ -1,4 +1,4 @@
-// A MAP'S TEAM PLAN (kits/shooterbots/map_plan.hpp), worked out from the fixture halls
+// A MAP'S TEAM PLAN (bot/brain/map_plan.hpp), worked out from the fixture halls
 // furnished for a team game: the key items become areas, a base is chosen among the areas a way
 // leads to that hold no power, the quad's area is a rush with a lead, and the plan is the same
 // every run. An item's worth orders the powers over the armours over the weapons.
@@ -9,12 +9,12 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/goals.hpp"
+#include "bot/brain/map_plan.hpp"
 #include "bot/q1/match.hpp"
 #include "bot/squad/team_nav.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
-#include "shooterbots/goals.hpp"
-#include "shooterbots/map_plan.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/q1/bots/q1_maps.hpp"

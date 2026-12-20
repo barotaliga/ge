@@ -104,7 +104,7 @@
       "why": "numbers: the standard builtins' numbers in the table by number: the interface every existing program's bytecode calls by, so a row cannot carry another number and still run a mod. Data under the origin's copyright line; the builtins are our functions"
     },
     {
-      "file": "kits/shooterbots/idle.cpp",
+      "file": "bot/brain/idle.cpp",
       "name": "idle_weights",
       "level": "warn",
       "why": "numbers: our bots' idle-act weights, each a base plus a share of one trait (0.3, 0.6, 0.5, 0.4 ...); small round tunings of our own met by chance"

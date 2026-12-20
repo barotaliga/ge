@@ -22,12 +22,12 @@
 #include <utility>
 #include <vector>
 
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/pilot.hpp"
 #include "bot/q1/match.hpp"
 #include "lab/lab.hpp"
 #include "shooter/server.hpp"
 #include "shooter/vec.hpp"
-#include "shooterbots/fighter.hpp"
-#include "shooterbots/pilot.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/labs/why_log.hpp"
 

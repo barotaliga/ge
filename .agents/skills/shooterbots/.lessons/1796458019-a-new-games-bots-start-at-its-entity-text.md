@@ -1,7 +1,7 @@
 ---
 title: A new game's bots that never pick up have usually not read its entity text
 date: 2026-12-05
-scope: kits/shooterbots/fighter_setup.cpp
+scope: bot/brain/fighter_setup.cpp
 concepts: [items, entity-text, entity-parse, bot-module, arsenal, pickups, q3]
 ---
 

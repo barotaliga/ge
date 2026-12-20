@@ -62,17 +62,17 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/features.hpp"
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/party.hpp"
+#include "bot/brain/team.hpp"
 #include "bot/brain/voice.hpp"
 #include "bot/squad/squad_client.hpp"
 #include "bot/squad/squad_map.hpp"
 #include "bot/squad/team_nav.hpp"
 #include "net/transport.hpp"
 #include "shooterbots/aim.hpp"
-#include "shooterbots/features.hpp"
-#include "shooterbots/fighter.hpp"
 #include "shooterbots/net.hpp"
-#include "shooterbots/party.hpp"
-#include "shooterbots/team.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 

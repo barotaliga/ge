@@ -1,4 +1,4 @@
-// MOVEMENT RECIPES READ OFF A TRACK (kits/shooterbots/recipes.hpp): synthetic tracks on a flat
+// MOVEMENT RECIPES READ OFF A TRACK (bot/brain/recipes.hpp): synthetic tracks on a flat
 // floor at 77 frames a second. A stand, a run forward and three chained hops gaining speed read as
 // one hop start from the last slow frame, made, its run's keys forward, three takeoffs; the same
 // hops entered already running read as none; hops that never gain read as a start that stalled;
@@ -9,9 +9,9 @@
 // ge:skill shooter testing
 #include <vector>
 
+#include "bot/brain/recipes.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
-#include "shooterbots/recipes.hpp"
 
 namespace sh = ge::shooter;
 

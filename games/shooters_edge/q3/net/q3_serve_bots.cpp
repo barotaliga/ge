@@ -9,7 +9,7 @@
 
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
+#include "shooters_edge/bots/command_pace.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/server/q3_bot_roster.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
