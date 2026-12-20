@@ -252,6 +252,9 @@ ThingsDrawn Q3Things::frame(const ThingsFrame& f) {
   cast_.clear();
   stood_in_ = false;
   own_muzzle_ = {};
+  tip_ = tip_now_;
+  tip_drawn_ = tip_drawn_now_;
+  tip_drawn_now_ = false;
   const Q3Scene* scene = f.fx != nullptr ? f.fx->q3 : nullptr;
   if (scene == nullptr || f.map == nullptr || f.look == nullptr || f.eye == nullptr) return {};
   scene = with_own_shots(f, *scene);
@@ -335,8 +338,17 @@ const Q3Scene* Q3Things::with_own_shots(const ThingsFrame& f, const Q3Scene& sce
   double u[3] = {0, 0, 0};
   if (f.fx->held != nullptr) view::gun_shift_units(*f.fx->held, 1.0, u);
   gun_shift_ = view.right * float(u[0]) + view.up * float(u[1]) + view.forward * float(u[2]);
-  own_shots_begin(own_shots_, gun_shift_, {f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]},
-                  view.forward);
+  const Vec3f eye = {f.eye->eye[0], f.eye->eye[1], f.eye->eye[2]};
+  if (f.fx->held != nullptr && !f.fx->held->classic) {
+    // The modern look: from the end of the weapon as drawn; another game's weapon in the slot
+    // (no flash tag read) from the place under the eye the bolts leave.
+    const Vec3f under = eye + view.forward * kOwnMuzzle[0] + view.right * kOwnMuzzle[1] +
+                        view.up * kOwnMuzzle[2] + gun_shift_;
+    own_shots_muzzle(own_shots_, f.fx->held->draw, tip_drawn_ ? tip_ : under);
+    own_shots_toward(own_shots_, eye, view.forward);
+  } else {
+    own_shots_begin(own_shots_, gun_shift_, eye, view.forward);
+  }
   if (!own_shots_.on) return &scene;
   int32_t own = -1;  // the viewer's client
   for (const Q3SceneFigure& fig : scene.figures)
@@ -346,7 +358,7 @@ const Q3Scene* Q3Things::with_own_shots(const ThingsFrame& f, const Q3Scene& sce
     if (!shot.hook) shot.origin = own_shot_at(own_shots_, shot.entity, shot.origin);
   for (Q3SceneEffect& e : moved_.effects)
     if (e.kind == Q3EffectKind::rail && own >= 0 && e.owner == own)
-      e.at = e.at + own_line_shift(own_shots_, e.born_ms);
+      e.at = e.at + own_line_shift(own_shots_, e.born_ms, e.at);
   own_shots_end(own_shots_);
   return &moved_;
 }

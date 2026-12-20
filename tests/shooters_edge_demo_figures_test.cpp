@@ -1,10 +1,11 @@
 // WHEN A MATCH'S FIGURES ARE READ AGAIN (games/shooters_edge/client/demo.hpp, `figures_moment`):
 // a world read with nobody named is made again at once, so a player who has just joined a server
-// meets the others in their own looks; one read with names waits for the viewer to go down or
-// the level to end.
+// meets the others in their own looks; one made again on a thread while the last stays drawn (a
+// joined match) is made at once, so a bot added mid-match wears its own figure; one that stops the
+// picture (a timedemo) read with names waits for the viewer to go down or the level to end.
 //
 // ge:summary Tests: the moment a match's figures are read again, at once after a join
-// ge:keywords test figures_moment figures-read-again join stand-in intermission
+// ge:keywords test figures_moment figures-read-again join stand-in intermission addbot newcomer
 // ge:skill shooter testing
 #include <string>
 #include <vector>
@@ -32,4 +33,12 @@ TEST(a_world_read_with_names_waits_for_the_viewer_to_go_down_or_the_level_to_end
   s.stats[cl::kStatHealth] = 100;
   s.intermission = true;
   CHECK(cl::figures_moment(named, s));
+}
+
+TEST(a_world_made_again_behind_the_drawn_one_is_made_at_once_for_a_newcomer) {
+  cl::DemoState s;
+  s.stats[cl::kStatHealth] = 100;
+  const std::vector<std::string> named = {"sarge/default", ""};
+  CHECK(!cl::figures_moment(named, s));
+  CHECK(cl::figures_moment(named, s, true));
 }

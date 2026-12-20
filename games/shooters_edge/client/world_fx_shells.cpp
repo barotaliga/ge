@@ -217,6 +217,8 @@ void hand_fx(FxState& s, HeldFire& f, const view::HandFrame& hand, bool lit, dou
   if (hand.flashing && lit)
     fx.lights.push_back(shooters_edge::effects::muzzle_light(hand.flash.position));
   fire_held(f, hand, s.on.muzzles, now_s, fx);
+  // The muzzle as drawn, for his next frame's own shots (own_shots.hpp).
+  own_shots_muzzle(s.own_shots, hand.drawn && hand.lowered < 1, hand.muzzle_at);
   held_cases(s.cases, f, hand, s.on.shells, t);
   if (heard != nullptr) hear_fx(fx, *heard, most);
 }

@@ -697,6 +697,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       cl::frame_view(l, shown, 1, t, 0.013);
       cl::step_fx(l, shown, fx_state, t, 0.013, fx);
       if (warp || in_hand) hand = cl::step_held(l, shown, held, view_settings, weapons, t, 0.013);
+      cl::own_shots_muzzle(fx_state.own_shots, in_hand && hand.drawn, hand.muzzle_at);
     }
     // The level's model list grown while it ran (a model the rules listed as the player entered):
     // the worlds read it again, as the window does (map_load.cpp), so a row names the same model
@@ -870,6 +871,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         }
         cl::step_fx(l, shown, fx_state, t, 0.013, fx);
         if (warp || in_hand) hand = cl::step_held(l, shown, held, view_settings, weapons, t, 0.013);
+        cl::own_shots_muzzle(fx_state.own_shots, in_hand && hand.drawn, hand.muzzle_at);
         if (fire_film > 0 && in_hand) {  // the hand's lit flash, fire and cases, as the game's
           cl::hand_fx(fx_state, held_fire, hand, looks[1].muzzle_flash == 1, t, t, fx);
         }

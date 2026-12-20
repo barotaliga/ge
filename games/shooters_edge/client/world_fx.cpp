@@ -398,7 +398,7 @@ void step_fx_models(const FxScene& l, FxState& s, double t, FxFrame& out, Placed
       if (h.shown) out.models.push_back(hologram_of(r.item, h));
     }
   // The missiles where their models are drawn, so a trail and a glow ride the drawn rocket; the
-  // player's own from the gun he moved (r_viewmodel_x/y/z, own_shots.hpp), model and trail alike.
+  // player's own from the gun he holds (own_shots.hpp), model and trail alike.
   begin_own_shots(l, s);
   missiles.assign(l.missiles.begin(), l.missiles.end());
   if (l.game_fx->shots_enhanced_only && !s.on.trails) missiles.clear();  // its own trails
@@ -677,6 +677,11 @@ void begin_own_shots(const FxScene& l, FxState& s) {
   const ge::camera::Vec3 f = ge::camera::look_forward(l.pose.yaw, l.pose.pitch);
   const sh::Vec3f eye = {float(l.pose.eye.x * u), float(l.pose.eye.z * u), float(l.pose.eye.y * u)};
   const sh::Vec3f forward = {float(f.x), float(f.z), float(f.y)};
+  // The modern look: from the muzzle the hand drew (hand_fx gives it).
+  if (s.held != nullptr && l.own > 0 && !s.held->classic) {
+    own_shots_toward(s.own_shots, eye, forward);
+    return;
+  }
   sh::Vec3f shift{0, 0, 0};
   if (s.held != nullptr && l.own > 0) {
     double units[3];

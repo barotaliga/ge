@@ -1,11 +1,13 @@
-// THE PLAYER'S OWN SHOTS LEAVE THE GUN HE MOVED (client/own_shots.hpp): a missile first seen near
-// his eye is drawn moved by the gun's shift at the start and on its true path a little way out;
-// anyone else's is left where it is; nothing moves with the gun where the game holds it. The gun's
-// shift itself (view/hand.hpp) and the idle run held under r_viewmodel_idle 0.
+// THE PLAYER'S OWN SHOTS LEAVE THE GUN HE HOLDS (client/own_shots.hpp): in the modern look a
+// missile first seen near his eye starts at the drawn muzzle (square to the view) and is on its
+// true path a little way out; in the classic look it is moved by the gun's shift the player made,
+// and nothing moves with the gun where the game holds it; anyone else's is left where it is. The
+// gun's shift itself (view/hand.hpp) and the idle run held under r_viewmodel_idle 0.
 //
-// ge:summary Tests: own shots drawn from the moved gun, the shift's fade, the gun's shift,
-// ge:summary idle held
-// ge:keywords test own-shots own_shot_at gun_shift_units hold_idle r_viewmodel_x r_viewmodel_idle
+// ge:summary Tests: own shots drawn from the muzzle or the moved gun, the shift's fade,
+// ge:summary the gun's shift, idle held
+// ge:keywords test own-shots own_shot_at own_shots_toward gun_shift_units hold_idle
+// ge:keywords r_viewmodel_x r_viewmodel_idle
 // ge:skill render shooter testing
 #include <cmath>
 
@@ -57,7 +59,7 @@ TEST(nothing_moves_with_the_gun_where_the_game_holds_it) {
   cl::own_shots_begin(o, {0, 0, 0}, kEye, kAhead);
   CHECK(!o.on);
   CHECK(near(cl::own_shot_at(o, 3, {8, 0, 16}), sh::Vec3f{8, 0, 16}));
-  CHECK(near(cl::own_line_shift(o, 1), sh::Vec3f{0, 0, 0}));
+  CHECK(near(cl::own_line_shift(o, 1, {8, 0, 16}), sh::Vec3f{0, 0, 0}));
 }
 
 TEST(a_shot_behind_or_unseen_is_not_his_and_a_reused_number_is_new) {
@@ -79,10 +81,46 @@ TEST(a_shot_behind_or_unseen_is_not_his_and_a_reused_number_is_new) {
 TEST(a_line_keeps_the_shift_it_first_showed_with) {
   cl::OwnShots o;
   cl::own_shots_begin(o, kShift, kEye, kAhead);
-  CHECK(near(cl::own_line_shift(o, 11), kShift));
+  CHECK(near(cl::own_line_shift(o, 11, {8, 0, 16}), kShift));
   cl::own_shots_end(o);
   cl::own_shots_begin(o, {0, 2, 2}, kEye, kAhead);
-  CHECK(near(cl::own_line_shift(o, 11), kShift));
+  CHECK(near(cl::own_line_shift(o, 11, {8, 0, 16}), kShift));
+}
+
+TEST(modern_look_starts_his_missile_at_the_drawn_muzzle) {
+  cl::OwnShots o;
+  // No weapon drawn yet: nothing moves.
+  cl::own_shots_toward(o, kEye, kAhead);
+  CHECK(!o.on);
+  CHECK(near(cl::own_shot_at(o, 7, {8, 0, 16}), sh::Vec3f{8, 0, 16}));
+  cl::own_shots_end(o);
+  // The hand drew the muzzle 20 ahead, 5 right, 12 under the eye (world metres, y up, as the hand
+  // gives it: 0.025 m a unit).
+  const double muzzle_m[3] = {20 * 0.025, 10 * 0.025, -5 * 0.025};
+  cl::own_shots_muzzle(o, true, muzzle_m);
+  CHECK(near(o.muzzle, sh::Vec3f{20, -5, 10}));
+  cl::own_shots_toward(o, kEye, kAhead);
+  CHECK(o.on);
+  const sh::Vec3f launch = {30, 0, 16};  // a rocket first seen 30 ahead, 6 under the eye
+  const sh::Vec3f shift = {0, -5, -6};   // to the muzzle, square to the view
+  const float share = cl::own_shot_share(sh::length(launch - kEye));
+  CHECK(near(cl::own_shot_at(o, 7, launch), sh::mad(launch, share, shift)));
+  // A rocket first seen far off the muzzle is not his (another player's, point-blank).
+  CHECK(near(cl::own_shot_at(o, 8, {10, 90, 22}), sh::Vec3f{10, 90, 22}));
+  // A rail starting under the eye starts at the muzzle.
+  CHECK(near(cl::own_line_shift(o, 3, {14, 0, 22}), sh::Vec3f{0, -5, -12}));
+  cl::own_shots_end(o);
+  // The weapon put away: nothing moves, and what was moved is forgotten.
+  cl::own_shots_muzzle(o, false, muzzle_m);
+  cl::own_shots_toward(o, kEye, kAhead);
+  CHECK(!o.on && o.shots.empty());
+  // Back to the classic look: the gun's shift alone again (none here).
+  cl::own_shots_muzzle(o, true, muzzle_m);
+  cl::own_shots_toward(o, kEye, kAhead);
+  cl::own_shot_at(o, 7, launch);
+  cl::own_shots_end(o);
+  cl::own_shots_begin(o, {0, 0, 0}, kEye, kAhead);
+  CHECK(!o.on && o.shots.empty());
 }
 
 TEST(the_guns_shift_is_the_players_move_mirrored_and_widened) {

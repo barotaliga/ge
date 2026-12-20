@@ -1,4 +1,4 @@
-// The player's own shots drawn from the moved held weapon's muzzle (own_shots.hpp).
+// The player's own shots drawn from the held weapon's muzzle (own_shots.hpp).
 //
 // ge:summary own_shots: whose missile, its share of the gun's shift, lines' kept shift
 // ge:keywords own-shots own_shot_at own_line_shift muzzle-follow r_viewmodel_x
@@ -7,6 +7,8 @@
 #include "shooters_edge/client/own_shots.hpp"
 
 #include <algorithm>
+
+#include "brush/map.hpp"
 
 namespace shooters_edge::client {
 
@@ -20,9 +22,26 @@ OwnShots::Shot* find(std::vector<OwnShots::Shot>& list, int32_t key) {
   return nullptr;
 }
 
+// The shift that takes a shot first seen at `at` to the muzzle: square to the view, none when the
+// muzzle is farther than kOwnShotMuzzleU off its way (not his, or not from that gun).
+bool to_muzzle(const OwnShots& o, const Vec3f& at, Vec3f& shift) {
+  if (!o.to_muzzle) {
+    shift = o.shift;
+    return true;
+  }
+  const Vec3f d = o.muzzle - at;
+  shift = ge::shooter::mad(d, -ge::shooter::dot(d, o.forward), o.forward);
+  return ge::shooter::length(shift) <= kOwnShotMuzzleU;
+}
+
 }  // namespace
 
 void own_shots_begin(OwnShots& o, const Vec3f& shift, const Vec3f& eye, const Vec3f& forward) {
+  if (o.to_muzzle) {  // the look changed: begun again
+    o.shots.clear();
+    o.lines.clear();
+  }
+  o.to_muzzle = false;
   o.on = !(shift == Vec3f{0, 0, 0});
   o.shift = shift;
   o.eye = eye;
@@ -31,6 +50,32 @@ void own_shots_begin(OwnShots& o, const Vec3f& shift, const Vec3f& eye, const Ve
     o.shots.clear();
     o.lines.clear();
   }
+}
+
+void own_shots_toward(OwnShots& o, const Vec3f& eye, const Vec3f& forward) {
+  if (!o.to_muzzle) {  // the look changed: begun again
+    o.shots.clear();
+    o.lines.clear();
+  }
+  o.to_muzzle = true;
+  o.on = o.has_muzzle;
+  o.shift = {0, 0, 0};
+  o.eye = eye;
+  o.forward = forward;
+  if (!o.on) {
+    o.shots.clear();
+    o.lines.clear();
+  }
+}
+
+void own_shots_muzzle(OwnShots& o, bool drawn, const double at_m[3]) {
+  const double u = 1 / ge::brush::kUnitM;
+  own_shots_muzzle(o, drawn, {float(at_m[0] * u), float(at_m[2] * u), float(at_m[1] * u)});
+}
+
+void own_shots_muzzle(OwnShots& o, bool drawn, const Vec3f& muzzle) {
+  o.has_muzzle = drawn;
+  o.muzzle = muzzle;
 }
 
 float own_shot_share(float d) {
@@ -53,10 +98,10 @@ Vec3f own_shot_at(OwnShots& o, int32_t key, const Vec3f& at) {
     fresh.key = key;
     const Vec3f from_eye = at - o.eye;
     const float d = ge::shooter::length(from_eye);
-    fresh.own = d <= kOwnShotNearU && ge::shooter::dot(from_eye, o.forward) >= -kOwnShotBehindU;
+    fresh.own = d <= kOwnShotNearU && ge::shooter::dot(from_eye, o.forward) >= -kOwnShotBehindU &&
+                to_muzzle(o, at, fresh.shift);
     fresh.first = at;
     fresh.start = d;
-    fresh.shift = o.shift;
     o.shots.push_back(fresh);
     s = &o.shots.back();
   }
@@ -67,14 +112,14 @@ Vec3f own_shot_at(OwnShots& o, int32_t key, const Vec3f& at) {
   return ge::shooter::mad(at, share, s->shift);
 }
 
-Vec3f own_line_shift(OwnShots& o, int32_t key) {
+Vec3f own_line_shift(OwnShots& o, int32_t key, const Vec3f& from) {
   if (!o.on) return {0, 0, 0};
   OwnShots::Shot* s = find(o.lines, key);
   if (s == nullptr) {
     OwnShots::Shot fresh;
     fresh.key = key;
-    fresh.own = true;
-    fresh.shift = o.shift;
+    fresh.own = to_muzzle(o, from, fresh.shift);
+    if (!fresh.own) fresh.shift = {0, 0, 0};
     o.lines.push_back(fresh);
     s = &o.lines.back();
   }
