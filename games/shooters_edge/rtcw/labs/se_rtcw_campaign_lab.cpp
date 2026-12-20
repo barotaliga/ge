@@ -1,0 +1,442 @@
+// LAB `se-rtcw-campaign`: Return to Castle Wolfenstein's single player campaign under our rules,
+// as far as they reach. Today: every map's level scripts (`maps/<map>.script` for its scripted
+// entities, `maps/<map>.ai` for its cast) read through the module's reader, every block of every
+// file read as its entity would read it, and every block's `spawn` event run on the module's
+// script run against a host that finishes each game action at once and hands each `trigger` to
+// the block it names, so the chains the level starts with are walked. The table says, a map,
+// how many blocks, events and actions its files hold, the faults found and the actions the spawn
+// events reached; a second table counts each action across the campaign (what the rules must do,
+// most used first). Then every map's entity lump (`maps/<map>.bsp`) is spawned by the module's
+// spawn table for the campaign: a third table says, a map, how many blocks it has, how many spawn,
+// how many are items, how many carry a level script and how many of those find their block in the
+// map's script, how many the campaign leaves out, how many free themselves as they spawn (editor
+// marks, lights, unused path corners), how many have no class (named in the notes), and how many
+// commands their script blocks hold and how many of those cannot run: they name something the map
+// lacks or miss a word the game needs (each named in the notes with its file and line). The
+// shipped scripts hold a few such commands in branches the maps never take.
+//
+// The team game's maps (`maps/mp_*`) are left out: their scripts use the multiplayer release's
+// own actions, which come with its rules.
+//
+// `--content` is a `.pk3` or a directory of them (read in name order, a later pack's file over an
+// earlier one's); with none, the fixture: a small entity and cast script written here. The packs
+// stay on the player's disk: the report names files and counts, never their text.
+//
+// ge:summary Lab: Return to Castle Wolfenstein's campaign under our rules
+// ge:summary (level scripts read and run)
+// ge:keywords lab rtcw campaign level-script ai-script script-run spawn-event action-counts
+// ge:skill shooter labs
+// ge:test tests/rtcw_script_test.cpp
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "brush/read.hpp"
+#include "lab/lab.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast.hpp"
+#include "shooters_edge/rtcw/server/rtcw_script.hpp"
+#include "shooters_edge/rtcw/server/rtcw_script_entity.hpp"
+#include "shooters_edge/rtcw/server/rtcw_script_run.hpp"
+#include "shooters_edge/rtcw/server/rtcw_spawn.hpp"
+#include "vfs/zip.hpp"
+
+namespace {
+
+namespace lab = ge::lab;
+namespace fs = std::filesystem;
+namespace sv = shooters_edge::server;
+
+std::string lower(std::string s) {
+  for (char& c : s) c = char(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+  return s;
+}
+
+bool ends_with(const std::string& s, const std::string& end) {
+  return s.size() >= end.size() && s.compare(s.size() - end.size(), end.size(), end) == 0;
+}
+
+// The script files by lower-case path, and each map's entity lump by `maps/<map>.ents`.
+using Files = std::map<std::string, std::string>;
+
+// A map file's entity lump (the first lump of the third generation's header), or "".
+std::string entity_lump(const std::vector<uint8_t>& bsp) {
+  auto word = [&](size_t at) {
+    return at + 4 <= bsp.size() ? uint32_t(bsp[at]) | uint32_t(bsp[at + 1]) << 8 |
+                                      uint32_t(bsp[at + 2]) << 16 | uint32_t(bsp[at + 3]) << 24
+                                : 0u;
+  };
+  const uint32_t offset = word(8), length = word(12);
+  if (bsp.size() < 16 || offset > bsp.size() || length > bsp.size() - offset) return {};
+  std::string text(bsp.begin() + offset, bsp.begin() + offset + length);
+  const size_t nul = text.find('\0');
+  if (nul != std::string::npos) text.resize(nul);
+  return text;
+}
+
+bool load(lab::Lab& l, const std::string& content, Files& files) {
+  std::vector<fs::path> packs;
+  std::error_code ec;
+  if (fs::is_directory(content, ec)) {
+    for (const auto& e : fs::directory_iterator(content, ec))
+      if (e.is_regular_file() && lower(e.path().extension().string()) == ".pk3")
+        packs.push_back(e.path());
+    std::sort(packs.begin(), packs.end());
+  } else {
+    packs.emplace_back(content);
+  }
+  if (packs.empty()) {
+    l.fail("se-rtcw-campaign: no .pk3 in " + content,
+           "next: point --content at the game's main folder");
+    return false;
+  }
+  for (const fs::path& p : packs) {
+    std::ifstream in(p, std::ios::binary);
+    const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(in),
+                                     std::istreambuf_iterator<char>()};
+    ge::vfs::Zip zip;
+    std::string error;
+    if (bytes.empty() || !ge::vfs::read_zip(bytes, &zip, &error)) {
+      l.fail("se-rtcw-campaign: " + p.string() + " does not read as a zip: " + error,
+             "next: check the pack is whole");
+      return false;
+    }
+    for (const ge::vfs::ZipEntry& e : zip.entries) {
+      const std::string path = lower(e.name);
+      const bool bsp = ends_with(path, ".bsp");
+      if (path.rfind("maps/", 0) != 0 ||
+          (!ends_with(path, ".script") && !ends_with(path, ".ai") && !bsp))
+        continue;
+      if (path.rfind("maps/mp_", 0) == 0)
+        continue;  // the team game's maps: their own actions (M77i)
+      std::vector<uint8_t> file;
+      if (!ge::vfs::zip_unpack(bytes, e, &file, &error)) {
+        l.note("not unpacked: " + e.name + ": " + error);
+        continue;
+      }
+      if (bsp) {
+        files[path.substr(0, path.size() - 4) + ".ents"] = entity_lump(file);
+      } else {
+        files[path] = std::string(file.begin(), file.end());
+      }
+    }
+  }
+  return true;
+}
+
+void fixture(Files& files) {
+  files["maps/fixture.script"] = R"(door
+{
+	spawn
+	{
+		accum 0 set 1
+		trigger player opened
+	}
+	trigger shut
+	{
+		playsound sound/doors/shut.wav
+	}
+}
+)";
+  files["maps/fixture.ai"] = R"(player
+{
+	spawn
+	{
+		objectivesneeded 1
+		mu_start sound/music/fixture 500
+	}
+	trigger opened
+	{
+		trigger door shut
+		objectivemet 1
+	}
+}
+nazi1
+{
+	attributes
+	{
+		aim_skill 0.4
+	}
+	spawn
+	{
+		giveweapon weapon_mp40
+		wait 1000
+		runtomarker spot1
+	}
+}
+)";
+}
+
+// A map's scripts loaded for the walk: every block of both files as a script with its run.
+struct Level {
+  std::vector<sv::RtcwScript> scripts;
+  std::map<std::string, std::vector<size_t>> by_name;  // lower-case name -> scripts (casts first)
+  std::map<std::string, int> actions_reached;          // action name -> times run
+  int64_t steps = 0;
+};
+
+// The walk's host: game actions finish at once and are counted; `trigger` reaches the named
+// block's `trigger` event; a wait or a move holds (the walk runs only the spawn frame). Game
+// actions that would stop a chain (a counter the game sets, a door that is not there yet) all
+// pass here, so triggers can fan out without end: a chain stops 8 triggers deep and a map's walk
+// at kStepsMost actions, and the table says when it did. A trigger that changed the run it stands
+// in stops it there, as in the game.
+constexpr int64_t kStepsMost = 200000;
+struct WalkHost {
+  Level& level;
+  std::vector<std::string>& faults;
+  ge::core::Rng random = ge::core::make_rng(1);
+  int depth = 0;
+
+  bool held() const { return false; }
+  bool loading() const { return false; }
+  bool act(sv::RtcwScript& s, const sv::RtcwScriptAction& a) {
+    if (level.steps >= kStepsMost) return false;
+    ++level.steps;
+    ++level.actions_reached[std::string(sv::rtcw_script_action_name(s.kind, a.op))];
+    const bool trigger = s.kind == sv::RtcwScriptKind::kEntity
+                             ? a.op == static_cast<uint8_t>(sv::RtcwEntityAction::kTrigger)
+                             : a.op == static_cast<uint8_t>(sv::RtcwCastAction::kTrigger);
+    const bool moving = s.kind == sv::RtcwScriptKind::kCast
+                            ? a.op <= static_cast<uint8_t>(sv::RtcwCastAction::kFollowCast)
+                            : a.op == static_cast<uint8_t>(sv::RtcwEntityAction::kGotoMarker);
+    const bool waiting = s.kind == sv::RtcwScriptKind::kCast &&
+                         a.op == static_cast<uint8_t>(sv::RtcwCastAction::kWait);
+    if (moving || waiting) return false;
+    if (trigger && a.words.size() >= 2 && depth < 8) {
+      // A cast of that name first, then a scripted entity (the order the game looks them up in).
+      const auto found = level.by_name.find(lower(a.words[0]));
+      if (found != level.by_name.end() && !found->second.empty()) {
+        sv::RtcwScript& t = level.scripts[found->second.front()];
+        const uint8_t ev = t.kind == sv::RtcwScriptKind::kCast
+                               ? static_cast<uint8_t>(sv::RtcwCastEvent::kTrigger)
+                               : static_cast<uint8_t>(sv::RtcwEntityEvent::kTrigger);
+        const int32_t id_before = s.status.id;
+        ++depth;
+        sv::rtcw_script_event(t, ev, a.words[1], 0, *this);
+        --depth;
+        return sv::rtcw_script_trigger_done(s, id_before, &t == &s,
+                                            t.kind == sv::RtcwScriptKind::kCast);
+      }
+    }
+    return true;
+  }
+  void carry_on(sv::RtcwScript&) {}
+  void stop_moving(sv::RtcwScript&) {}
+  ge::core::Rng& rng() { return random; }
+  void fault(std::string f) { faults.push_back(std::move(f)); }
+};
+
+// Every map's entity lump spawned for the campaign, checked against its script's blocks.
+void spawn_maps(lab::Lab& l, const Files& files) {
+  lab::LabTable table{"Each map's entities spawned for the campaign",
+                      {"map", "blocks", "spawned", "items", "scripted", "with a block", "left out",
+                       "gone", "no class", "commands", "cannot run", "casts", "with an ai block"},
+                      {}};
+  std::map<std::string, int> missing;     // class without a spawn -> blocks
+  std::map<std::string, int> characters;  // character -> casts set up
+  int64_t spawned = 0, no_class = 0, maps = 0, all_commands = 0, all_refused = 0;
+  int64_t all_casts = 0, all_with_ai = 0;
+  for (const auto& [path, text] : files) {
+    if (!ends_with(path, ".ents")) continue;
+    const std::string stem = path.substr(5, path.size() - 5 - 5);
+    std::vector<ge::brush::Entity> ents;
+    std::string error;
+    if (!ge::brush::parse_entities(text, &ents, &error)) {
+      std::string note = stem;
+      note += ": the entity lump does not parse: ";
+      note += error;
+      l.note(note);
+      continue;
+    }
+    std::vector<sv::RtcwSpawnPairs> blocks;
+    blocks.reserve(ents.size());
+    for (const auto& e : ents) blocks.push_back(e.pairs);
+    const sv::RtcwSpLevel level = sv::rtcw_sp_spawn_level(blocks, 2);
+    if (!level.fault.empty()) l.note(stem + ": " + level.fault);
+    // the script's blocks, to see which scripted entities find theirs
+    std::vector<std::string> names;
+    const auto script = files.find("maps/" + stem + ".script");
+    const sv::RtcwScriptFile file(sv::RtcwScriptKind::kEntity,
+                                  script != files.end() ? script->first : std::string(),
+                                  script != files.end() ? script->second : std::string());
+    for (const std::string& n : file.names()) names.push_back(lower(n));
+    const auto ai = files.find("maps/" + stem + ".ai");
+    const sv::RtcwScriptFile ai_file(sv::RtcwScriptKind::kCast,
+                                     ai != files.end() ? ai->first : std::string(),
+                                     ai != files.end() ? ai->second : std::string());
+    int items = 0, scripted = 0, found = 0, commands = 0, refused = 0, casts = 0, with_ai = 0;
+    for (const sv::RtcwSpEntity& e : level.entities) {
+      items += e.item != 0;
+      if (ge::classic::rtcw_cast_for_class(e.class_name) != ge::classic::RtcwCastCharacter::kNone) {
+        const sv::RtcwScriptRead block = ai_file.read(e.ai_name);
+        const bool has = block.fault.empty() && block.found;
+        const sv::RtcwCastSetup cast = sv::rtcw_cast_setup(e, has ? &block.block : nullptr);
+        ++casts;
+        with_ai += has ? 1 : 0;
+        ++characters[std::string(ge::classic::rtcw_cast_row(cast.character).name)];
+      }
+      if (!e.scripted) continue;
+      ++scripted;
+      if (std::find(names.begin(), names.end(), lower(e.script_name)) == names.end()) continue;
+      ++found;
+      // every command of its block read against the spawned level
+      const sv::RtcwScriptRead read = file.read(e.script_name);
+      for (const sv::RtcwScriptEvent& ev : read.block.events) {
+        for (const sv::RtcwScriptAction& a : ev.actions) {
+          sv::RtcwEntityCommand command;
+          std::string fault;
+          ++commands;
+          if (sv::rtcw_entity_command_read(a, level, command, fault)) continue;
+          ++refused;
+          l.note(file.path() + ":" + std::to_string(a.line) + ": " + fault);
+        }
+      }
+    }
+    all_commands += commands;
+    all_refused += refused;
+    all_casts += casts;
+    all_with_ai += with_ai;
+    for (const std::string& n : level.notes) ++missing[n];
+    ++maps;
+    spawned += static_cast<int64_t>(level.entities.size());
+    no_class += static_cast<int64_t>(level.notes.size());
+    table.rows.push_back({stem, std::to_string(blocks.size()),
+                          std::to_string(level.entities.size()), std::to_string(items),
+                          std::to_string(scripted), std::to_string(found),
+                          std::to_string(level.dropped), std::to_string(level.gone),
+                          std::to_string(level.notes.size()), std::to_string(commands),
+                          std::to_string(refused), std::to_string(casts), std::to_string(with_ai)});
+  }
+  if (maps == 0) return;
+  l.table(table);
+  for (const auto& [n, count] : missing) l.note(n + " (" + std::to_string(count) + " blocks)");
+  l.metric("entities-spawned", static_cast<double>(spawned), "count");
+  l.metric("entities-without-class", static_cast<double>(no_class), "count");
+  l.metric("entity-commands-read", static_cast<double>(all_commands), "count");
+  l.metric("entity-commands-broken", static_cast<double>(all_refused), "count");
+  l.metric("casts-set-up", static_cast<double>(all_casts), "count");
+  l.metric("casts-with-an-ai-block", static_cast<double>(all_with_ai), "count");
+  lab::LabTable kinds{"The characters the campaign's maps set up", {"character", "casts"}, {}};
+  for (const auto& [name, count] : characters) kinds.rows.push_back({name, std::to_string(count)});
+  l.table(kinds);
+}
+
+void run(lab::Lab& l) {
+  Files files;
+  const std::string content = l.arg("content");
+  if (content.empty()) {
+    fixture(files);
+  } else if (!load(l, content, files)) {
+    return;
+  }
+  // The maps: every stem with a script file of either kind.
+  std::map<std::string, std::pair<const std::string*, const std::string*>> maps;
+  for (const auto& [path, text] : files) {
+    if (ends_with(path, ".ents")) continue;
+    const bool ai = ends_with(path, ".ai");
+    const std::string stem = path.substr(5, path.size() - 5 - (ai ? 3 : 7));
+    (ai ? maps[stem].second : maps[stem].first) = &text;
+  }
+  lab::LabTable table{
+      "Each map's level scripts",
+      {"map", "entity blocks", "cast blocks", "events", "actions", "faults", "spawn actions run"},
+      {}};
+  std::map<std::string, int> uses;  // action name (kind-tagged) -> uses in the files
+  int64_t blocks = 0, events = 0, actions = 0, fault_count = 0, run_total = 0;
+  for (const auto& [stem, pair] : maps) {
+    Level level;
+    std::vector<std::string> faults;
+    int counts[2] = {0, 0};
+    int64_t map_events = 0, map_actions = 0;
+    for (int k = 0; k < 2; ++k) {
+      const std::string* text = k == 0 ? pair.first : pair.second;
+      if (!text) continue;
+      const auto kind = k == 0 ? sv::RtcwScriptKind::kEntity : sv::RtcwScriptKind::kCast;
+      const sv::RtcwScriptFile f(kind, "maps/" + stem + (k == 0 ? ".script" : ".ai"), *text);
+      for (const std::string& fault : f.faults()) faults.push_back(fault);
+      for (const std::string& name : f.names()) {
+        const sv::RtcwScriptRead r = f.read(name);
+        ++counts[k];
+        sv::RtcwScript s;
+        s.kind = kind;
+        s.name = name;
+        s.player = kind == sv::RtcwScriptKind::kCast && lower(name) == "player";
+        s.events = r.block.events;
+        for (const auto& e : s.events) {
+          ++map_events;
+          for (const auto& a : e.actions) {
+            ++map_actions;
+            ++uses[std::string(k == 0 ? "entity " : "cast ") +
+                   std::string(sv::rtcw_script_action_name(kind, a.op))];
+          }
+        }
+        level.scripts.push_back(std::move(s));
+      }
+    }
+    for (int pass = 0; pass < 2; ++pass) {
+      const auto kind = pass == 0 ? sv::RtcwScriptKind::kCast : sv::RtcwScriptKind::kEntity;
+      for (size_t i = 0; i < level.scripts.size(); ++i) {
+        if (level.scripts[i].kind == kind) level.by_name[lower(level.scripts[i].name)].push_back(i);
+      }
+    }
+    WalkHost host{level, faults};
+    for (sv::RtcwScript& s : level.scripts) {
+      sv::rtcw_script_event(s, static_cast<uint8_t>(sv::RtcwEntityEvent::kSpawn), "", 0, host);
+    }
+    for (const std::string& f : faults) l.note(f);
+    blocks += counts[0] + counts[1];
+    events += map_events;
+    actions += map_actions;
+    fault_count += static_cast<int64_t>(faults.size());
+    run_total += level.steps;
+    table.rows.push_back(
+        {stem, std::to_string(counts[0]), std::to_string(counts[1]), std::to_string(map_events),
+         std::to_string(map_actions), std::to_string(faults.size()),
+         std::to_string(level.steps) + (level.steps >= kStepsMost ? " (cut)" : "")});
+  }
+  l.table(table);
+  std::vector<std::pair<std::string, int>> ranked(uses.begin(), uses.end());
+  std::stable_sort(ranked.begin(), ranked.end(),
+                   [](const auto& a, const auto& b) { return a.second > b.second; });
+  lab::LabTable most{"Actions across the campaign, most used first", {"action", "uses"}, {}};
+  for (const auto& [name, n] : ranked) most.rows.push_back({name, std::to_string(n)});
+  l.table(most);
+  spawn_maps(l, files);
+  l.metric("maps", static_cast<double>(maps.size()), "count");
+  l.metric("blocks", static_cast<double>(blocks), "count");
+  l.metric("events", static_cast<double>(events), "count");
+  l.metric("actions", static_cast<double>(actions), "count");
+  l.metric("spawn-actions-run", static_cast<double>(run_total), "count");
+  l.metric("faults", static_cast<double>(fault_count), "count");
+  if (fault_count > 0) {
+    l.fail(
+        "se-rtcw-campaign: " + std::to_string(fault_count) + " script faults (the notes name each)",
+        "next: a fault in the game's own files is a reader bug: compare the reader with the file "
+        "at that line");
+  }
+}
+
+const lab::LabSpec kSpec{
+    "se-rtcw-campaign",
+    lab::LabKind::scenario,
+    "game:shooters_edge",
+    "games/shooters_edge/rtcw/server (rtcw_script, rtcw_script_run): Return to Castle "
+    "Wolfenstein's "
+    "level scripts read and their spawn events run",
+    "shooter",
+    "Does every level script of Return to Castle Wolfenstein's campaign read under our rules, and "
+    "how far do "
+    "its spawn events run?",
+    {
+        {"content", "", "a .pk3 or a directory of them (none: the fixture)"},
+    },
+    "",
+    run,
+};
+GE_LAB(kSpec);
+
+}  // namespace
