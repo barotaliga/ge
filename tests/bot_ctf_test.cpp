@@ -9,6 +9,8 @@
 #include <vector>
 
 #include "bot/brain/ctf.hpp"
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/team.hpp"
 #include "check.hpp"
 
 namespace sb = ge::shooterbots;
@@ -125,4 +127,27 @@ TEST(no_match_no_part) {
   sb::CtfView v = view();
   v.on = false;
   CHECK(sb::ctf_role(v, team({0, 1}), 0) == sb::CtfRole::none);
+}
+
+TEST(the_carrier_calls_its_taking_and_its_capture_and_a_seen_taker_is_called) {
+  sb::Team tm;
+  tm.say_gap_s = 0;
+  sb::Fighter f;
+  f.slot = 2;
+  f.team = &tm;
+  f.features.set(sb::Feature::talk, true);
+  sb::CtfView v = view();
+  f.ctf = &v;
+  sb::ctf_calls(f, {0, 0, 0}, 1);
+  CHECK(f.outbox.empty());
+  v.theirs.state = sb::CtfFlagState::carried;
+  v.theirs.carrier = 3;
+  sb::ctf_calls(f, {0, 0, 0}, 2);
+  CHECK(f.outbox.size() == 1 && f.outbox.back() == "i have the flag");
+  f.ctf_role = sb::CtfRole::carry;
+  v.theirs.state = sb::CtfFlagState::home;
+  v.ours.state = sb::CtfFlagState::carried;
+  v.ours.at_known = true;
+  sb::ctf_calls(f, {0, 0, 0}, 3);  // two calls at once: the newer (its flag taken) is said
+  CHECK(f.outbox.size() == 2 && f.outbox.back() == "enemy has our flag");
 }
