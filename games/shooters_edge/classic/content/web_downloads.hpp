@@ -10,9 +10,10 @@
 //   said ("[HTTP] Download server at <url>").
 // - A GITHUB REPOSITORY (`web_base`, which says how its address is read) is read as its raw files.
 // - A FILE'S ADDRESS: the address, then `<game folder>/<path>` escaped (`WebConfig::base_folder`
-//   when no mod is played: `baseq2`, `id1`); asked with the player's agent and `Referer:
-//   <referer_scheme>://<server>`. The first file queued tells the server `download http` (when
-//   the address is the server's own: `web_queue` answers true).
+//   when no mod is played: `baseq2`, `qw`, each game's own); asked with the player's agent and
+//   `Referer: <referer_scheme>://<server>` (none when the game names no scheme). The first file
+//   queued tells the server `download http` (when the address is the server's own: `web_queue`
+//   answers true).
 // - THE FILE LISTS (`cl_http_filelists`): `<game folder>.filelist` with the first file and
 //   `<game folder>/maps/<map>.filelist` with each map: the server's list of what else to fetch,
 //   one path a line (`@` first: looked for in the game folder only); a pack (`.pak`, `.pkz`) is
@@ -73,12 +74,13 @@ struct WebConfig {
   std::string proxy;        // cl_http_proxy ("": none)
   std::string default_url;  // cl_http_url ("": none)
   std::string gamedir;      // the server's game folder ("": `base_folder`)
-  std::string base_folder = "baseq2";
-  std::string referer_scheme = "quake2";
+  // The game's own, set by its client before it connects (`quake_web_kinds`, `quake2_web_kinds`):
+  // its base folder, its address scheme for `Referer` ("": none sent), the kinds of file a file
+  // list may name (its packs aside), lower case (none: every listed file refused).
+  std::string base_folder;
+  std::string referer_scheme;
   std::string user_agent = "shooters_edge";
-  // The kinds of file a file list may name (its packs aside), lower case.
-  std::vector<std::string> kinds = {"bsp", "dm2", "ent", "jpg", "loc", "md2", "md3", "ogg",
-                                    "pcx", "png", "sp2", "tga", "txt", "wal", "wav"};
+  std::vector<std::string> kinds;
   int max_connections = 2;    // fetched at once, held to 1..4
   bool downloads = true;      // cl_http
   bool filelists = true;      // cl_http_filelists
@@ -90,6 +92,8 @@ inline constexpr int kWebTries = 3;  // a file cut short asked again for its res
 
 // Quake's kinds of file (a file list's on a Quake or QuakeWorld server).
 std::vector<std::string> quake_web_kinds();
+// Quake II's kinds of file (a file list's on a Quake II server).
+std::vector<std::string> quake2_web_kinds();
 
 struct WebFile {
   std::string path;

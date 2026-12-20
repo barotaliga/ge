@@ -110,6 +110,7 @@ ge::hub::HubSpec spec() {
   // in its game's own charset; the stills drawn where the GPU is built (hub/still.hpp).
   s.stills.game_of = shooters_edge::hub::hub_game_of;
   s.stills.look = [](std::string_view content, std::string_view game, ge::hub::CardLook& out) {
+    if (game.empty()) return false;  // a server of no game told: a card with no board
     std::string error;
     if (shooters_edge::hub::hub_card_look(content, game, out, error)) return true;
     std::fprintf(stderr, "sehub: no board for %.*s: %s; next: check --content=%.*s/%.*s\n",
@@ -130,8 +131,11 @@ ge::hub::HubSpec spec() {
   s.games = {"q1", "q2", "q3"};
   s.game_of = shooters_edge::hub::hub_game_of;
   s.demo_game = [](const ge::hub::DemoRow& r) -> std::string {
+    // The recording's own word for its game, else its format's: Quake II's and Quake III
+    // Arena's name theirs, QuakeWorld's multiview is Quake's; any other is of no game told ("").
     if (!r.variant.empty()) return r.variant;
-    return r.format == "q2" ? "q2" : r.format == "q3" ? "q3" : "q1";
+    if (r.format == "q2" || r.format == "q3") return r.format;
+    return r.format == "multiview" ? std::string("q1") : std::string();
   };
   // This machine: a hosted match's and a dedicated server's ports (QuakeWorld's six, Quake II's,
   // Quake III Arena's), and the window's data folder, where a player's recordings land.

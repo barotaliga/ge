@@ -269,6 +269,7 @@ const NetModule q2_net_module{
         "cl_protocol.",
     .record_ext = "dm2",
     .base_folder = "baseq2",
+    .ladder = "baseq2",  // the seats its servers offer (q2_login.hpp's `game`)
     .record_tail = &record_tail,
     .record_stopped = &record_stopped,
     .login_by_message = true,

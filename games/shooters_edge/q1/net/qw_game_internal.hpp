@@ -124,7 +124,7 @@ struct Game {
   // (profiles/items.hpp, profiles/words.hpp), set on every map before the rules start.
   std::vector<std::string> info_lines;
   // The masters it reports to (`setmaster`, `heartbeat`) and what they said for the console.
-  ge::classic::protocol::Masters masters;
+  ge::classic::protocol::Masters masters{.family = ge::classic::protocol::MasterFamily::qw};
   std::vector<std::string> masters_said;
   // What the map repositories' fetch told the players, for the server's own console too.
   std::vector<std::string> repo_said;

@@ -52,6 +52,10 @@ void set_masters(Masters& m, const std::vector<std::string>& args, const MasterR
   m.list.clear();
   m.names.clear();
   m.heard_s.clear();
+  if (m.family == MasterFamily::none) {
+    said.emplace_back("This server reports to no masters.");
+    return;
+  }
   if (m.family == MasterFamily::qw) {
     for (const std::string& a : args) {
       net::Address to;
@@ -115,6 +119,7 @@ std::string masters_list_text(const Masters& m, double now_s, bool running) {
 
 void masters_frame(Masters& m, double now_s, int clients, const std::string& status, bool dedicated,
                    std::vector<MasterSend>& out, std::vector<std::string>& said) {
+  if (m.family == MasterFamily::none) return;
   if (m.family == MasterFamily::qw) {
     if (!m.now && now_s - m.last_s < kBeatEvery) return;
     m.now = false;
@@ -144,7 +149,7 @@ void masters_frame(Masters& m, double now_s, int clients, const std::string& sta
 
 void masters_shutdown(const Masters& m, std::vector<MasterSend>& out,
                       std::vector<std::string>& said) {
-  if (m.family == MasterFamily::q2 && !m.is_public) return;
+  if (m.family == MasterFamily::none || (m.family == MasterFamily::q2 && !m.is_public)) return;
   for (const net::Address& to : m.list) {
     if (m.family == MasterFamily::qw) said.push_back("Sending heartbeat to " + net::to_string(to));
     out.push_back({to, m.family == MasterFamily::qw ? qw_master_shutdown() : q2_master_shutdown()});

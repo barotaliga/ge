@@ -204,10 +204,10 @@ module and reaches shared code only through its row or its look's hooks:
 - the network, the client and the server: the game's `NetModule`, `ClientModule` and server rows.
 
 `make agents-check` holds it (`tools/check-plugins.mjs`): a member or argument defaulting to a
-game's enum value, id or folder, or a fallback arm naming one, fails in a shared folder. The ones
-there are today are listed in the check's `KNOWN_DEFAULTS`, each with the row that ends it or why it
-is not a default (a type only one game has, such as Quake's weapon prediction); the list only
-shrinks. Labs keep Quake's maps as their content: pictures use real QuakeWorld maps by the project's
+game's enum value, id or folder, a fallback arm naming one, or a function whose last `return`
+names one, fails in a shared folder. The ones there are today are listed in the check's
+`KNOWN_DEFAULTS`, each with why it is not a default (a type only one game has, such as Quake's
+weapon prediction); the list only shrinks. Labs keep Quake's maps as their content: pictures use real QuakeWorld maps by the project's
 rule, which is a lab's choice of scene, not a default of the game.
 
 ## The quality setting
