@@ -271,6 +271,40 @@ int listen_bot_port(Listen& l, std::string& said) {
   return port;
 }
 
+int listen_company_port(Listen& l, std::string& said) {
+  said.clear();
+  const ge::console::Cvar* dm = l.server != nullptr ? l.server->cvars.find("deathmatch") : nullptr;
+  if (!l.match || l.campaign_host || l.rules == nullptr ||
+      (!l.port && l.opt.transport == nullptr) || (dm != nullptr && dm->on())) {
+    said = "Companions join a single-player or co-op game: start one first.";
+    return 0;
+  }
+  if (!coop_on(l)) {  // single player turns cooperative while the companions play
+    l.rules->console("coop 1");
+    if (!coop_on(l)) {
+      said = "This game has no room for a companion.";
+      return 0;
+    }
+    l.companion_coop = true;
+    say(l, "The game is cooperative while you have company.");
+  }
+  if (l.opt.transport != nullptr) return l.opt.transport->local.port;  // a test's network
+  if (l.port->kind != ge::net::TransportKind::none) {  // `removebot` finds them on it
+    l.bot_port = l.port->local.port;
+    return l.bot_port;
+  }
+  const int port = free_port(l.bot_port > 0 ? l.bot_port : 27500, "127.0.0.1");
+  std::string error;
+  if (port == 0 || !ge::net::open_udp_transport(
+                       *l.port, ge::net::ipv4(127, 0, 0, 1, static_cast<uint16_t>(port)), &error)) {
+    said = "The companions found no free port on this computer to join on" +
+           (error.empty() ? std::string(".") : ": " + error);
+    return 0;
+  }
+  l.bot_port = port;
+  return port;
+}
+
 int listen_coop_port(Listen& l, std::string& said) {
   said.clear();
   if (!l.campaign_host || l.server == nullptr || l.opt.door == nullptr) {
@@ -478,6 +512,18 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
       ge::server::server_accounts_reports(*l.accounts, *l.match, unix_now(l));
     }
     if (catch_up(l)) entered(l);  // the lobby's restart into the match: a new server
+    if (l.companion_coop && l.server != nullptr) {  // company that joined over the network
+      int joined = 0;
+      for (int i = 1; i < sh::kMaxClients; i++) joined += l.server->clients[i].active ? 1 : 0;
+      if (joined > 0) {
+        l.door_company = true;
+      } else if (l.door_company) {
+        l.rules->console("coop 0");
+        l.companion_coop = false;
+        l.door_company = false;
+        say(l, "You play alone again.");
+      }
+    }
   }
   sv::RulesCommon& s = *l.server;
   l.frames++;
