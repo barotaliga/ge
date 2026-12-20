@@ -256,6 +256,14 @@ FrameEnd main_frame(MainRun& r) {
       configure_surface();
     const double gpu_s = gate.wait(*device, latency_applied);
     vendor.before_input(latency_applied == 1);  // the driver starts the frame just in time
+    if (r.late.side && latency_applied == 1) {  // Reflex or Anti-Lag on the side's swap chain
+      static bool said = false;                 // once: a driver that refuses refuses every frame
+      if (std::string why;
+          !r.late.side->latency_sleep(surface.side_presenter(), &why) && !std::exchange(said, true))
+        out::warn("shooters_edge: the side device's low-latency wait failed (" + why +
+                  "); frames go on unpaced by the driver, vid_lowlatency 0 stops asking; skill: "
+                  "gpu.");
+    }
     frame_start_ns = ge::platform::pace(*window, pacing, gpu_s);
   }
   queue.clear();

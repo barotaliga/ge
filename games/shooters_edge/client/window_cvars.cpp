@@ -5,9 +5,12 @@
 // ge:keywords add_window_cvars scr_levelstats scr_showpause host_framerate slow-motion
 // ge:keywords scr_printspeed
 // ge:keywords vid_restart showturtle turtle slow-frame
+// ge:keywords vid_sidepresent native-presenter side-present open_side_present
 // ge:skill platform shooter
 #include "shooters_edge/client/window_cvars.hpp"
 
+#include "core/output.hpp"
+#include "shooters_edge/classic/classic_mode.hpp"
 #include "shooters_edge/client/cvar_layers.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 
@@ -65,6 +68,24 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                     .values = "1..1000: that many characters a second (8 the default)",
                     .related = "scr_centertime"},
                    &w.print_speed);
+  // vid_sidepresent: read at start (the window takes one swap chain for its life), held off by
+  // classic mode so r_quality 0 keeps the original's swap chain.
+  ge::classic::classic_mode(
+      con.cvars().bind({.name = "vid_sidepresent",
+                        .fallback = "0",
+                        .flags = ge::console::kArchive,
+                        .help = "Whether the game shows its frames through the graphics card's "
+                                "own Vulkan swap chain instead of the usual one. The graphics "
+                                "card makers' low-latency modes (NVIDIA Reflex, AMD Anti-Lag) "
+                                "and HDR on Linux need it. Where the card or its driver cannot "
+                                "do it, the usual swap chain stays. Takes effect when the game "
+                                "starts again.",
+                        .kind = ge::console::CvarKind::boolean,
+                        .values = "0: the usual swap chain (the default); 1: the Vulkan swap "
+                                  "chain where the graphics card has one",
+                        .related = "vid_lowlatency"},
+                       &w.side_present),
+      "0");
   // vid_restart: the window applies its video settings the moment they change, so a typed one is
   // refused and says why (a server's stuffed one is dropped quietly).
   con.add_command("vid_restart", "vid_restart: Not needed: video settings take effect at once.",
@@ -98,6 +119,36 @@ bool open_surface(ge::gpu::Device& device, const ge::platform::Window& window, b
   if (want && !surface.hdr()) ge::platform::set_layer_hdr(window, false);
   follow_display_hdr(window, surface);
   return true;
+}
+
+std::unique_ptr<ge::gpu::VulkanSide> open_side_present(ge::gpu::Device& device,
+                                                       const ge::platform::Window& window, bool on,
+                                                       bool classic, bool hdr, bool low_latency,
+                                                       ge::gpu::Surface& surface) {
+  namespace out = ge::core::output;
+  if (!on) return nullptr;
+  if (classic) {
+    out::info("shooters_edge: vid_sidepresent is off in classic mode (vid_classic 1)");
+    return nullptr;
+  }
+  std::string why;
+  std::unique_ptr<ge::gpu::VulkanSide> side = ge::gpu::VulkanSide::open(device, &why);
+  if (side) {
+    const bool want_hdr = hdr && ge::platform::hdr_display(window).on;
+    if (surface.present_by_side(device, *side, window.native(), low_latency, &why, want_hdr)) {
+      std::string line = "shooters_edge: frames shown by the Vulkan side device";
+      if (const ge::gpu::PresentInfo* info = side->presenter_info(surface.side_presenter())) {
+        if (info->reflex) line += ", Reflex on";
+        if (info->anti_lag) line += ", Anti-Lag on";
+        if (info->colour == ge::gpu::PresentColour::scrgb) line += ", in scRGB";
+      }
+      out::info(line);
+      follow_display_hdr(window, surface);
+      return side;
+    }
+  }
+  out::info("shooters_edge: vid_sidepresent 1, but the usual swap chain stays (" + why + ")");
+  return nullptr;
 }
 
 void follow_display_hdr(const ge::platform::Window& window, ge::gpu::Surface& surface) {

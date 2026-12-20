@@ -121,6 +121,7 @@ struct RtcwMoveKeep {
   int32_t venom_time = 0;
   int32_t accuracy_show = 0, accuracy_hide = 0;  // single player
   int32_t identify_client = 0;                   // multiplayer
+  int32_t block_center_view_time = 0;  // multiplayer, ms: a scoped shot holds the view off-centre
 };
 
 // The move's dice: a whole number 0..0x7fff a throw.
@@ -145,7 +146,8 @@ struct RtcwMove {
   bool no_footsteps = false;
   bool no_weapon_clips = false;  // the server's setting: weapons fire from the ammo, no clips
   bool gauntlet_hit = false;
-  int32_t fixed_msec = 0;  // above 0: steps of this length
+  bool auto_reload = false;  // multiplayer: the player's own setting to reload an empty clip
+  int32_t fixed_msec = 0;    // above 0: steps of this length
   RtcwDice dice{};
   // Out, of the last step run.
   int32_t touch_count = 0;

@@ -20,102 +20,49 @@ using namespace detail::q3_move;
 
 namespace detail::q3_move {
 
-// Ground, water and flight friction on the velocity: on the ground a speed under 100 slows as
-// if it were 100, so a player stops.
+// Ground, water and flight friction on the velocity (the kit's, gen3/body_move.hpp): on the
+// ground a speed under the feel's stop speed slows as if it were that fast, so a player stops;
+// the flight power and a spectator slow by their own rates besides.
 void friction(Q3Step& s) {
   Q3PlayerState& ps = s.ps;
-  Vec3f vec = q3_vec(ps.velocity);
-  if (s.walking) vec.z = 0;  // a slope's rise is no speed
-  const float speed = sh::length(vec);
-  if (speed < 1) {
-    ps.velocity[0] = 0;
-    ps.velocity[1] = 0;  // the fall stays: a still swimmer sinks
-    return;
-  }
-  float drop = 0;
-  if (s.m.water_level <= 1 && s.walking && !(s.ground.surface_flags & kQ3SurfSlick) &&
-      !(ps.move_flags & kQ3MfTimeKnockback)) {
-    const Q3Feel& feel = s.m.feel;
-    const float control = speed < feel.stop_speed ? feel.stop_speed : speed;
-    drop += control * feel.friction * s.seconds;
-  }
-  if (s.m.water_level)
-    drop += speed * s.m.feel.water_friction * static_cast<float>(s.m.water_level) * s.seconds;
-  if (ps.powerups[kQ3PowerFlight]) drop += speed * kQ3FlightFriction * s.seconds;
-  if (ps.move_type == kQ3MoveSpectator) drop += speed * kQ3SpectatorFriction * s.seconds;
-
-  float newspeed = speed - drop;
-  if (newspeed < 0) newspeed = 0;
-  newspeed /= speed;
-  ps.velocity[0] = ps.velocity[0] * newspeed;
-  ps.velocity[1] = ps.velocity[1] * newspeed;
-  ps.velocity[2] = ps.velocity[2] * newspeed;
+  const Q3Feel& feel = s.m.feel;
+  ge::gen3::Friction f;
+  f.walking = s.walking;
+  f.ground = s.m.water_level <= 1 && s.walking && !(s.ground.surface_flags & kQ3SurfSlick) &&
+             !(ps.move_flags & kQ3MfTimeKnockback);
+  f.friction = feel.friction;
+  f.stop_speed = feel.stop_speed;
+  f.water_level = s.m.water_level;
+  f.water_friction = feel.water_friction;
+  if (ps.powerups[kQ3PowerFlight]) f.extra[f.extra_count++] = kQ3FlightFriction;
+  if (ps.move_type == kQ3MoveSpectator) f.extra[f.extra_count++] = kQ3SpectatorFriction;
+  f.seconds = s.seconds;
+  q3_put(ps.velocity, ge::gen3::apply_friction(q3_vec(ps.velocity), f));
 }
 
-Wish wish_of(Vec3f velocity) {
-  Wish w{velocity};
-  w.speed = sh::normalize(w.dir);
-  return w;
-}
+Wish wish_of(Vec3f velocity) { return ge::gen3::move_wish(velocity); }
 
-// The wish's pull: speed is added along the wish's direction until the velocity's part along it
-// reaches the wish speed. Only that part is measured, so a wish held to the side of a fast
-// velocity keeps adding: the strafe jump.
+// The wish's pull and the air's (the kit's): only the velocity's part along the wish is
+// measured, so a wish held to the side of a fast velocity keeps adding: the strafe jump.
 void pull(Q3Step& s, const Wish& wish, float accel) {
-  float* const velocity = s.ps.velocity;
-  const float room = wish.speed - sh::dot(q3_vec(velocity), wish.dir);
-  if (room <= 0) return;
-  const float offered = accel * s.seconds * wish.speed;
-  const Vec3f gain = wish.dir * (offered > room ? room : offered);
-  for (int axis = 0; axis < 3; ++axis) velocity[axis] += gain[axis];
+  q3_put(s.ps.velocity, ge::gen3::pull(q3_vec(s.ps.velocity), wish, accel, s.seconds));
 }
 
-// The air's pull, by the feel: its own rate, and under a feel that holds the wish (`air_wish_cap`)
-// the gain measured against the held wish while the rate still takes the whole one, so a wish
-// held to the side of the velocity keeps adding however fast the player goes.
 void air_pull(Q3Step& s, const Wish& wish) {
   const Q3Feel& feel = s.m.feel;
-  if (feel.air_wish_cap <= 0 || wish.speed <= feel.air_wish_cap) {
-    pull(s, wish, feel.air_accelerate);
-    return;
-  }
-  Q3PlayerState& ps = s.ps;
-  const float room = feel.air_wish_cap - sh::dot(q3_vec(ps.velocity), wish.dir);
-  if (room <= 0) return;
-  float gain = feel.air_accelerate * wish.speed * s.seconds;
-  if (gain > room) gain = room;
-  q3_put(ps.velocity, sh::mad(q3_vec(ps.velocity), gain, wish.dir));
+  q3_put(s.ps.velocity, ge::gen3::air_pull(q3_vec(s.ps.velocity), wish, feel.air_accelerate,
+                                           feel.air_wish_cap, s.seconds));
 }
 
-// What a command's three wishes are worth in speed: the state's speed at full deflection of the
-// largest, whatever the others are, so a diagonal runs no faster.
+// What a command's three wishes are worth in speed (the kit's): a diagonal runs no faster.
 float command_scale(const Q3PlayerState& ps, const Q3Command& cmd) {
-  int largest = 0, squares = 0;
-  const int wishes[] = {static_cast<int>(cmd.forward_move), static_cast<int>(cmd.right_move),
-                        static_cast<int>(cmd.up_move)};
-  for (const int part : wishes) {
-    largest = std::max(largest, std::abs(part));
-    squares += part * part;
-  }
-  if (largest == 0) return 0;
-  const float full = 127.0f * sh::root_of(static_cast<float>(squares));
-  return static_cast<float>(ps.speed) * static_cast<float>(largest) / full;
+  return ge::gen3::command_scale(ps.speed, cmd.forward_move, cmd.right_move, cmd.up_move);
 }
 
-// Which of eight ways the wish runs against the view, for the legs' turn: counted from straight
-// ahead round by the left. Rows by the side wish (left, none, right), columns by the forward one
-// (back, none, ahead); the middle is no wish at all.
-constexpr int32_t kNoWay = -1;
-constexpr int32_t kWay[3][3] = {{3, 2, 1}, {4, kNoWay, 0}, {5, 6, 7}};
-
+// Which of eight ways the wish runs against the view, for the legs' turn (the kit's).
 void set_movement_dir(Q3Step& s) {
-  const auto sign = [](int v) { return (v > 0) - (v < 0); };
-  int32_t& way = s.ps.movement_dir;
-  const int32_t wished = kWay[sign(s.m.cmd.right_move) + 1][sign(s.m.cmd.forward_move) + 1];
-  if (wished != kNoWay)
-    way = wished;
-  else if (way == 2 || way == 6)
-    way += way == 2 ? -1 : 1;  // still after a sidestep: the nearest diagonal ahead
+  s.ps.movement_dir =
+      ge::gen3::move_way(s.ps.movement_dir, s.m.cmd.right_move, s.m.cmd.forward_move);
 }
 
 // The jump: 270 up, once a press. A press held from before is no jump, and its up wish is
@@ -148,15 +95,10 @@ bool check_water_jump(Q3Step& s) {
   Q3PlayerState& ps = s.ps;
   if (ps.move_time) return false;
   if (s.m.water_level != 2) return false;
-  Vec3f flat{s.forward.x, s.forward.y, 0};
-  sh::normalize(flat);
-  Vec3f spot = sh::mad(q3_vec(ps.origin), 30, flat);
-  spot.z += 4;
-  int32_t cont = s.world.contents(s.world.ctx, spot, ps.client);
-  if (!(cont & kQ3Solid)) return false;
-  spot.z += 16;
-  cont = s.world.contents(s.world.ctx, spot, ps.client);
-  if (cont) return false;
+  if (!ge::gen3::bank_ahead(q3_vec(ps.origin), s.forward, kQ3Solid, [&s](Vec3f spot) {
+        return s.world.contents(s.world.ctx, spot, s.ps.client);
+      }))
+    return false;
   q3_put(ps.velocity, s.forward * 200.0f);
   ps.velocity[2] = s.m.feel.water_jump;
   ps.move_flags |= kQ3MfTimeWaterJump;
@@ -178,13 +120,9 @@ void water_jump_move(Q3Step& s) {
 // The wish in three dimensions (swimming, flying): the view's forward and right by the command,
 // and the up wish straight up.
 Vec3f wish_3d(const Q3Step& s, float scale) {
-  const auto f = static_cast<float>(s.m.cmd.forward_move);
-  const auto r = static_cast<float>(s.m.cmd.right_move);
-  Vec3f wish{scale * s.forward.x * f + scale * s.right.x * r,
-             scale * s.forward.y * f + scale * s.right.y * r,
-             scale * s.forward.z * f + scale * s.right.z * r};
-  wish.z += scale * static_cast<float>(s.m.cmd.up_move);
-  return wish;
+  return ge::gen3::wish_3d(s.forward, s.right, scale, static_cast<float>(s.m.cmd.forward_move),
+                           static_cast<float>(s.m.cmd.right_move),
+                           static_cast<float>(s.m.cmd.up_move));
 }
 
 void water_move(Q3Step& s) {
@@ -206,12 +144,8 @@ void water_move(Q3Step& s) {
   pull(s, wish, s.m.feel.water_accelerate);
 
   // Up a slope under water at the speed it had.
-  if (s.ground_plane && sh::dot(q3_vec(ps.velocity), s.ground.normal) < 0) {
-    const float vel = sh::length(q3_vec(ps.velocity));
-    Vec3f v = q3_clip_velocity(q3_vec(ps.velocity), s.ground.normal, kQ3Overclip);
-    sh::normalize(v);
-    q3_put(ps.velocity, v * vel);
-  }
+  if (s.ground_plane && sh::dot(q3_vec(ps.velocity), s.ground.normal) < 0)
+    q3_put(ps.velocity, ge::gen3::along_plane(q3_vec(ps.velocity), s.ground.normal, kQ3Overclip));
   q3_carry(s, sh::CollideMedium::water, false);
 }
 
@@ -240,13 +174,7 @@ void air_move(Q3Step& s) {
   set_movement_dir(s);
 
   // The wish lies flat.
-  s.forward.z = 0;
-  s.right.z = 0;
-  sh::normalize(s.forward);
-  sh::normalize(s.right);
-  const Vec3f wishvel{s.forward.x * fmove + s.right.x * smove,
-                      s.forward.y * fmove + s.right.y * smove, 0};
-  Wish wish = wish_of(wishvel);
+  Wish wish = wish_of(ge::gen3::flat_wish(s.forward, s.right, fmove, smove));
   wish.speed *= scale;
   air_pull(s, wish);
 
@@ -260,18 +188,12 @@ void air_move(Q3Step& s) {
 // the rungs, climbing by the view or the up move, gravity holding still when neither asks.
 void ladder_move(Q3Step& s) {
   Q3PlayerState& ps = s.ps;
-  const float speed = sh::length(q3_vec(ps.velocity));
-  if (speed < 1) {
-    ps.velocity[0] = 0;
-    ps.velocity[1] = 0;
-  } else {
-    const Q3Feel& feel = s.m.feel;
-    const float control = speed < feel.stop_speed ? feel.stop_speed : speed;
-    float newspeed = speed - control * feel.friction * s.seconds;
-    if (newspeed < 0) newspeed = 0;
-    newspeed /= speed;
-    for (float& part : ps.velocity) part *= newspeed;
-  }
+  ge::gen3::Friction rungs;  // the ground's brakes, the climb counted as speed
+  rungs.ground = true;
+  rungs.friction = s.m.feel.friction;
+  rungs.stop_speed = s.m.feel.stop_speed;
+  rungs.seconds = s.seconds;
+  q3_put(ps.velocity, ge::gen3::apply_friction(q3_vec(ps.velocity), rungs));
   const Q3Command& cmd = s.m.cmd;
   const float scale = command_scale(ps, cmd);
   Vec3f ahead{s.forward.x, s.forward.y, 0}, side{s.right.x, s.right.y, 0};
@@ -328,29 +250,16 @@ void walk_move(Q3Step& s) {
   set_movement_dir(s);
 
   // The wish lies on the ground plane, so a slope is run at full speed.
-  s.forward.z = 0;
-  s.right.z = 0;
-  s.forward = q3_clip_velocity(s.forward, s.ground.normal, kQ3Overclip);
-  s.right = q3_clip_velocity(s.right, s.ground.normal, kQ3Overclip);
-  sh::normalize(s.forward);
-  sh::normalize(s.right);
-  const Vec3f wishvel{s.forward.x * fmove + s.right.x * smove,
-                      s.forward.y * fmove + s.right.y * smove,
-                      s.forward.z * fmove + s.right.z * smove};
-  Wish wish = wish_of(wishvel);
+  Wish wish = wish_of(
+      ge::gen3::ground_wish(s.forward, s.right, s.ground.normal, kQ3Overclip, fmove, smove));
   wish.speed *= scale;
 
-  if (ps.move_flags & kQ3MfDucked) {
-    if (wish.speed > static_cast<float>(ps.speed) * kQ3DuckScale)
-      wish.speed = static_cast<float>(ps.speed) * kQ3DuckScale;
-  }
+  if (ps.move_flags & kQ3MfDucked)
+    ge::gen3::cap_wish(wish, static_cast<float>(ps.speed) * kQ3DuckScale);
   // Wading: slower by the depth, down to the swimmer's share at the eyes.
-  if (s.m.water_level) {
-    float water_scale = static_cast<float>(s.m.water_level) / 3.0f;
-    water_scale = 1.0f - (1.0f - s.m.feel.swim_scale) * water_scale;
-    if (wish.speed > static_cast<float>(ps.speed) * water_scale)
-      wish.speed = static_cast<float>(ps.speed) * water_scale;
-  }
+  if (s.m.water_level)
+    ge::gen3::cap_wish(wish, static_cast<float>(ps.speed) *
+                                 ge::gen3::wade_scale(s.m.water_level, s.m.feel.swim_scale));
 
   // On a slick surface, or just knocked back, the ground holds no better than the air.
   const bool loose =
@@ -359,10 +268,7 @@ void walk_move(Q3Step& s) {
   if (loose) ps.velocity[2] -= static_cast<float>(ps.gravity) * s.seconds;
 
   // Along the ground plane at the speed it had, so a slope neither slows nor speeds it.
-  const float vel = sh::length(q3_vec(ps.velocity));
-  Vec3f v = q3_clip_velocity(q3_vec(ps.velocity), s.ground.normal, kQ3Overclip);
-  sh::normalize(v);
-  q3_put(ps.velocity, v * vel);
+  q3_put(ps.velocity, ge::gen3::along_plane(q3_vec(ps.velocity), s.ground.normal, kQ3Overclip));
 
   if (ps.velocity[0] == 0 && ps.velocity[1] == 0) return;  // standing still
   q3_carry(s, sh::CollideMedium::ground, false);
@@ -370,44 +276,26 @@ void walk_move(Q3Step& s) {
 
 // A corpse on the ground slows by 20 a step.
 void dead_move(Q3Step& s) {
-  if (!s.walking) return;
-  Q3PlayerState& ps = s.ps;
-  float forward = sh::length(q3_vec(ps.velocity));
-  forward -= 20;
-  if (forward <= 0) {
-    q3_put(ps.velocity, {});
-  } else {
-    Vec3f v = q3_vec(ps.velocity);
-    sh::normalize(v);
-    q3_put(ps.velocity, v * forward);
-  }
+  if (s.walking) q3_put(s.ps.velocity, ge::gen3::corpse_slow(q3_vec(s.ps.velocity)));
 }
 
 void noclip_move(Q3Step& s) {
   Q3PlayerState& ps = s.ps;
   ps.view_height = kQ3ViewStand;
 
-  const float speed = sh::length(q3_vec(ps.velocity));
-  if (speed < 1) {
-    q3_put(ps.velocity, {});
-  } else {
-    float drop = 0;
-    const float fric = kQ3Friction * 1.5f;
-    const float control = speed < kQ3StopSpeed ? kQ3StopSpeed : speed;
-    drop += control * fric * s.seconds;
-    float newspeed = speed - drop;
-    if (newspeed < 0) newspeed = 0;
-    newspeed /= speed;
-    q3_put(ps.velocity, q3_vec(ps.velocity) * newspeed);
-  }
+  ge::gen3::Friction drift;  // half again the ground's, stopping wholly
+  drift.ground = true;
+  drift.friction = kQ3Friction * 1.5f;
+  drift.stop_speed = kQ3StopSpeed;
+  drift.stop_all = true;
+  drift.seconds = s.seconds;
+  q3_put(ps.velocity, ge::gen3::apply_friction(q3_vec(ps.velocity), drift));
 
   const float scale = command_scale(ps, s.m.cmd);
   const auto fmove = static_cast<float>(s.m.cmd.forward_move);
   const auto smove = static_cast<float>(s.m.cmd.right_move);
-  Vec3f wishvel{s.forward.x * fmove + s.right.x * smove, s.forward.y * fmove + s.right.y * smove,
-                s.forward.z * fmove + s.right.z * smove};
-  wishvel.z += static_cast<float>(s.m.cmd.up_move);
-  Wish wish = wish_of(wishvel);
+  Wish wish = wish_of(
+      ge::gen3::wish_3d(s.forward, s.right, 1, fmove, smove, static_cast<float>(s.m.cmd.up_move)));
   wish.speed *= scale;
   pull(s, wish, kQ3Accelerate);
   q3_put(ps.origin, sh::mad(q3_vec(ps.origin), s.seconds, q3_vec(ps.velocity)));
