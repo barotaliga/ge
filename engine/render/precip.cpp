@@ -250,7 +250,7 @@ void encode_precip_sim(const Precip& sf, const gpu::PipelineSet& pipelines, Fram
   // Only the particles drawn fly: the rest lie where they were, and the box's wrap brings each
   // back round the eye the step it is drawn again. A clear day dispatches nothing.
   wgpu::ComputePassEncoder pass = rec.compute(encoder, "precip.sim");
-  if (sf.drawn > 0) {
+  if (sf.drawn > 0 && !sf.flown_aside) {
     pass.SetPipeline(pipelines.compute(sf.p_sim));
     pass.SetBindGroup(0, sf.sim_group);
     pass.DispatchWorkgroups((sf.drawn + kGroup - 1) / kGroup);

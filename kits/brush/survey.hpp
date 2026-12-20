@@ -56,8 +56,10 @@ char cell_char(Cell c);
 // `reach`: the first sky (Cell::sky) or wall (Cell::solid) it enters, Cell::empty when neither is
 // within reach. The 38 and 46 families keep no sky leaves (their sky is a wall's face): there a
 // wall entered through a sky face (one marked in the leaf just left whose box, widened by a pace,
-// holds the point) is the sky.
-Cell march(const Map& map, const double from[3], const double dir[3], double reach, double step);
+// holds the point) is the sky. `sky_faces` reads sky faces so in every family: a 29 map whose
+// compiler folded its sky brushes into the solid (no sky leaf left) has its sky only as faces too.
+Cell march(const Map& map, const double from[3], const double dir[3], double reach, double step,
+           bool sky_faces = false);
 
 // THE CLEAR LINE: whether the segment from `from` to `to` (map units, z up) crosses no solid leaf
 // of the world model's tree: the segment cut at every node plane it crosses, each piece sent down

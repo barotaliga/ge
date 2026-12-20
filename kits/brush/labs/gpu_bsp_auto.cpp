@@ -2,6 +2,7 @@
 //
 // ge:summary The gpu-bsp lab's overview picture of a map and the views it picks by itself
 // ge:keywords lab bsp overview auto-views open-air widest-way back-off gpu-bsp fill-tri
+// ge:keywords moon-view best-moon-view moon-through-sky-faces framed-moon
 // ge:skill brush labs
 #include "brush/labs/gpu_bsp_auto.hpp"
 
@@ -11,6 +12,7 @@
 #include <vector>
 
 #include "brush/read.hpp"
+#include "brush/survey.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "lab/labs/liquid_scene.hpp"
@@ -317,6 +319,114 @@ std::vector<View> auto_views(const ba::Scene& s, size_t map, const std::string& 
     }
   }
   return out;
+}
+
+namespace {
+
+// A standing eye over a floor: 46 units over it, as a player's eye is (map units, z up).
+constexpr float kEyeOverFloorU = 46;
+// How far the moon's rays are marched, map units, and their pace.
+constexpr double kMoonReachU = 8192, kMoonPaceU = 8;
+// The rings round the moon's way: its disc and a margin (all sky), and the frame round it.
+constexpr double kClearRad = 0.05, kFrameRad = 0.35;
+constexpr int kClearRays = 8, kFrameRays = 16;
+// A moon lower than this sits behind the far land's crags: no view of it is offered (degrees).
+constexpr double kMoonLowestDeg = 15;
+
+// The unit way `rad` off the unit `d` at the ring's `turn` (0..1), map units.
+void ring_dir(const double d[3], double rad, double turn, double out[3]) {
+  // Two ways square to d: across it level, then up along it.
+  double a[3] = {-d[1], d[0], 0};
+  double al = ge::core::hypot(a[0], a[1]);
+  if (al < 1e-9) a[0] = 1, a[1] = 0, al = 1;
+  for (double& v : a) v /= al;
+  const double b[3] = {d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2],
+                       d[0] * a[1] - d[1] * a[0]};
+  const double ca = ge::core::libm::cos(2 * kPi * turn), sa = ge::core::libm::sin(2 * kPi * turn);
+  const double cr = ge::core::libm::cos(rad), sr = ge::core::libm::sin(rad);
+  double len = 0;
+  for (int k = 0; k < 3; ++k) {
+    out[k] = cr * d[k] + sr * (ca * a[k] + sa * b[k]);
+    len += out[k] * out[k];
+  }
+  len = std::sqrt(len);
+  for (int k = 0; k < 3; ++k) out[k] /= len;
+}
+
+// The share of a ring's rays from `eye` that reach the sky.
+double sky_share(const ge::brush::Map& m, const double eye[3], const double d[3], double rad,
+                 int rays) {
+  int sky = 0;
+  for (int i = 0; i < rays; ++i) {
+    double r[3];
+    ring_dir(d, rad, double(i) / rays, r);
+    if (ge::brush::march(m, eye, r, kMoonReachU, kMoonPaceU, true) == ge::brush::Cell::sky) ++sky;
+  }
+  return double(sky) / rays;
+}
+
+}  // namespace
+
+bool moon_view(const ba::Scene& s, const ba::SkyPick& sky, size_t map, const std::string& name,
+               View* out) {
+  if (!sky.night || sky.moon_elevation < kMoonLowestDeg) return false;
+  constexpr double kDeg = kPi / 180;
+  // The moon's way in map units (x, y level, z up) from its world heading and height.
+  const double h = sky.moon_azimuth * kDeg, e = sky.moon_elevation * kDeg;
+  const double d[3] = {ge::core::libm::sin(h) * ge::core::libm::cos(e),
+                       ge::core::libm::cos(h) * ge::core::libm::cos(e), ge::core::libm::sin(e)};
+  const ge::brush::Map& m = s.map;
+  const double start[3] = {s.start[0] / ge::brush::kUnitM, s.start[2] / ge::brush::kUnitM,
+                           s.start[1] / ge::brush::kUnitM};
+  const double span = std::max(s.maxs[0] - s.mins[0], s.maxs[2] - s.mins[2]) / ge::brush::kUnitM;
+  bool found = false;
+  double best = 0, eye[3] = {0, 0, 0};
+  for (const auto& p : ge::brush::open_spots(m, 96, 60000)) {
+    if (ge::brush::cell_at(m, p.data()) != ge::brush::Cell::empty) continue;
+    // Down to the floor under the spot (at most 96 units: the spot below takes the rest).
+    float q[3] = {p[0], p[1], p[2]};
+    bool floor = false;
+    for (int i = 0; i < 12 && !floor; ++i) {
+      q[2] -= 8;
+      floor = ge::brush::cell_at(m, q) == ge::brush::Cell::solid;
+    }
+    if (!floor) continue;
+    float at[3] = {q[0], q[1], q[2] + 8 + kEyeOverFloorU};
+    if (ge::brush::cell_at(m, at) != ge::brush::Cell::empty) continue;
+    const double from[3] = {at[0], at[1], at[2]};
+    if (ge::brush::march(m, from, d, kMoonReachU, kMoonPaceU, true) != ge::brush::Cell::sky)
+      continue;
+    const double clear = sky_share(m, from, d, kClearRad, kClearRays);
+    if (clear < 1) continue;
+    // Framed: about half of the wider ring in the walls; then near the start.
+    const double frame = sky_share(m, from, d, kFrameRad, kFrameRays);
+    const double near =
+        ge::core::hypot(from[0] - start[0], from[1] - start[1]) / std::max(span, 1.0);
+    const double score = 1 - 2 * std::fabs(frame - 0.5) - 0.2 * near;
+    if (!found || score > best) {
+      found = true;
+      best = score;
+      for (int k = 0; k < 3; ++k) eye[k] = from[k];
+    }
+  }
+  if (!found) return false;
+  View v;
+  v.id = name + "-moon";
+  v.title = name + ": the moon";
+  v.caption =
+      "The map's best view of its moon: from the standing eye that sees it through a sky "
+      "face with its disc clear and the walls framing it.";
+  v.map = map;
+  v.eye[0] = eye[0] * ge::brush::kUnitM;
+  v.eye[1] = eye[2] * ge::brush::kUnitM;
+  v.eye[2] = eye[1] * ge::brush::kUnitM;
+  v.heading = h;
+  v.pitch = e;
+  v.aimed = true;
+  v.body = ge::render::SkyBody::moon;
+  v.lens = 0.8;
+  *out = v;
+  return true;
 }
 
 }  // namespace ge::brush::labs
