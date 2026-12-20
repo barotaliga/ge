@@ -2,7 +2,7 @@
 // and the exchange with Dawn; metal_side_fx.cpp: MetalFX's scalers). Apple builds only: included
 // after metal-cpp's headers, and nothing outside engine/gpu/native includes it.
 //
-// ge:summary The Metal side path's device, images and scalers, shared by its source files
+// ge:summary The Metal side path's device, images, scalers and interpolators, shared by its files
 // ge:keywords gpu native-side-path metal metal-cpp metalfx metal_side impl
 // ge:skill gpu
 // ge:test tests/gpu_metal_side_test.cpp
@@ -38,6 +38,8 @@ MTL::PixelFormat pixel_format(MetalSide::Format f);
 uint32_t bytes_per_pixel(MetalSide::Format f);
 // The MetalFX scalers the device runs, as `NativeCaps::upscaler` names them (metal_side_fx.cpp).
 std::string metalfx_on(MTL::Device* device);
+// The frame generation the device runs, as `NativeCaps::frame_gen` names it (metal_side_fx.cpp).
+std::string frame_gen_on(MTL::Device* device);
 
 struct Image {
   uint32_t width = 0;
@@ -59,6 +61,14 @@ struct Scaler {
   NS::SharedPtr<MTLFX::SpatialScaler> spatial;
   NS::SharedPtr<MTLFX::TemporalScaler> temporal;
   NS::SharedPtr<MTL::Texture> depth;  // Depth32Float at the render size
+};
+
+// A MetalFX frame interpolator (metal_side_fx.cpp) and the depth texture the packed depth image is
+// unpacked into each frame.
+struct Interpolator {
+  MetalSide::InterpolatorDesc desc;
+  NS::SharedPtr<MTLFX::FrameInterpolator> fi;
+  NS::SharedPtr<MTL::Texture> depth;  // Depth32Float at the frame's size
 };
 
 // A rasterization rate map (metal_side_rate.cpp): the map, its parameters for the resolve, and the
@@ -87,6 +97,7 @@ struct MetalSide::Impl {
   std::vector<metal::Image> images;
   std::vector<NS::SharedPtr<MTL::RenderPipelineState>> pipelines;
   std::vector<metal::Scaler> scalers;
+  std::vector<metal::Interpolator> interpolators;
   // The pass that writes a temporal scaler's depth from a packed depth image (made at the first).
   NS::SharedPtr<MTL::RenderPipelineState> unpack_depth;
   NS::SharedPtr<MTL::DepthStencilState> unpack_state;  // always passes, writes

@@ -11,6 +11,7 @@
 // ge:summary Tests for the native Metal device beside Dawn and the IOSurface it shares
 // ge:keywords test gpu native-side-path metal iosurface shared-event mesh-shaders metal_side
 // ge:keywords metalfx upscale temporal-scaler spatial-scaler rasterization-rate-map vrs
+// ge:keywords frame-generation frame-interpolator
 // ge:skill gpu testing
 #include <cstdint>
 #include <cstdio>
@@ -274,6 +275,71 @@ TEST(metalfx_temporal_scaler_resolves_jittered_frames_into_the_output) {
     frame.reset = i == 0;
     CHECK(side->upscale(scaler, frame, &why));
   }
+  std::vector<uint8_t> px;
+  CHECK(side->read_back(output, &px, &why));
+  if (px.size() != size_t{64} * 64 * 4) return;
+  const uint8_t* m = middle(px, 64, 64);
+  CHECK(near(m[0], 255, 16) && near(m[1], 128, 20) && near(m[2], 0, 16));
+}
+
+TEST(the_frame_interpolator_refuses_what_it_cannot_make) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "metal") return;
+  std::string why;
+  auto side = Side::open(*d, &why);
+  if (!side) return;
+  Side::InterpolatorDesc desc;
+  desc.width = 32;
+  desc.height = 0;  // no pixels
+  CHECK(side->make_interpolator(desc, &why) == 0);
+  CHECK(!why.empty());
+  CHECK(!side->interpolate(1, Side::InterpolateFrame{}, &why));  // no such interpolator
+  if (side->caps().frame_gen.empty()) {
+    desc.height = 32;  // before macOS 26: refused with the reason
+    why.clear();
+    CHECK(side->make_interpolator(desc, &why) == 0);
+    CHECK(why.find("macOS 26") != std::string::npos);
+  }
+}
+
+TEST(the_frame_interpolator_makes_the_frame_between_two_still_ones) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "metal") return;
+  std::string why;
+  auto side = Side::open(*d, &why);
+  if (!side || side->caps().frame_gen != "metalfx") return;  // macOS 26 and later
+  Side::InterpolatorDesc desc;
+  desc.width = desc.height = 64;
+  desc.colour = desc.output = Side::Format::rgba8;
+  const Side::InterpolatorId fi = side->make_interpolator(desc, &why);
+  CHECK(fi != 0);
+  if (fi == 0) return;
+  const Side::ImageId previous = side->make_image(64, 64, &why);
+  const Side::ImageId colour = side->make_image(64, 64, &why);
+  const Side::ImageId depth = side->make_image(64, 64, &why);  // packed: all bytes 0 is depth 0
+  const Side::ImageId motion = side->make_image(64, 64, &why, Side::Format::rg16f);
+  const Side::ImageId output = side->make_image(64, 64, &why);
+  const float orange[4] = {1.0f, 0.5f, 0.0f, 1.0f};
+  const float zero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+  CHECK(side->clear(previous, orange, &why) && side->clear(colour, orange, &why));
+  CHECK(side->clear(depth, zero, &why) && side->clear(motion, zero, &why));
+  CHECK(side->clear(output, zero, &why));
+  Side::InterpolateFrame frame;
+  frame.previous = previous;
+  frame.colour = colour;
+  frame.depth = depth;
+  frame.motion = motion;
+  frame.output = output;
+  frame.aspect = 1.0f;
+  // The same image twice is refused as the output.
+  frame.output = colour;
+  CHECK(!side->interpolate(fi, frame, &why));
+  frame.output = output;
+  for (int i = 0; i < 3; ++i) {
+    frame.reset = i == 0;
+    CHECK(side->interpolate(fi, frame, &why));
+  }
+  // Nothing moved between two orange frames: the frame between them is orange too.
   std::vector<uint8_t> px;
   CHECK(side->read_back(output, &px, &why));
   if (px.size() != size_t{64} * 64 * 4) return;
