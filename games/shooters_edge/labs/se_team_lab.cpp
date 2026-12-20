@@ -55,6 +55,7 @@
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooter/trace.hpp"
+#include "shooterbots/hotspots.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -147,37 +148,28 @@ void run(gl::Lab& lab) {
   std::string error;
   std::vector<uint8_t> bytes;
   std::string name = "halls";
+  // A file read whole; false (the lab failed with the next step) when it does not open.
+  const auto read_arg = [&](const std::string& path, const char* next, std::string& text) {
+    std::FILE* in = std::fopen(path.c_str(), "rb");
+    if (!in) lab.fail("se-team: cannot read " + path, next);
+    char buf[4096];
+    for (size_t got = 0; in && (got = std::fread(buf, 1, sizeof buf, in)) > 0;)
+      text.append(buf, got);
+    if (in) std::fclose(in);
+    return in != nullptr;
+  };
+  std::string text;
   ge::classic::Locs locs;  // the place names: --locs's file, else the game's (its adapter's)
   if (!lab.arg("locs").empty()) {
-    std::FILE* lf = std::fopen(lab.arg("locs").c_str(), "rb");
-    if (!lf) {
-      lab.fail("se-team: cannot read " + lab.arg("locs"),
-               "next: pass --locs=<a .loc file that exists>, or leave it out to name places off "
-               "the items");
+    if (!read_arg(lab.arg("locs"), "next: pass --locs=<a .loc file that exists>, or leave it out", text))
       return;
-    }
-    std::string text;
-    char buf[4096];
-    size_t got = 0;
-    while ((got = std::fread(buf, 1, sizeof buf, lf)) > 0) text.append(buf, got);
-    std::fclose(lf);
     if (ge::classic::parse_locs(text, locs) > 0) locs.from = lab.arg("locs");
   }
   ge::shooterbots::ViewBook view_book;  // where people look (--viewbook: the `viewbook` feature's)
-  if (!lab.arg("viewbook").empty()) {
-    std::FILE* vf = std::fopen(lab.arg("viewbook").c_str(), "rb");
-    if (!vf) {
-      lab.fail(
-          "se-team: cannot read " + lab.arg("viewbook"),
-          "next: pass --viewbook=<a view book that exists> (shooterbots/view_book.hpp), or leave "
-          "it out");
+  if (text.clear(); !lab.arg("viewbook").empty()) {
+    if (!read_arg(lab.arg("viewbook"), "next: pass --viewbook=<a view book that exists>, or leave it out",
+                  text))
       return;
-    }
-    std::string text;
-    char buf[4096];
-    size_t got = 0;
-    while ((got = std::fread(buf, 1, sizeof buf, vf)) > 0) text.append(buf, got);
-    std::fclose(vf);
     if (ge::shooterbots::parse_view_book(text, view_book) > 0) view_book.from = lab.arg("viewbook");
   }
   if (!basedir.empty()) {
@@ -209,8 +201,15 @@ void run(gl::Lab& lab) {
              "next: run tests/shooters_edge_baseline_mod_test.cpp");
     return;
   }
+  cn::TeamMatchOptions o;  // (--hotspots: a .hot file, or a folder of <map>.hot) the server's
+  if (std::string hot = lab.arg("hotspots"); text.clear(), !hot.empty()) {
+    if (std::filesystem::is_directory(hot)) hot += "/" + name + ".hot";
+    if (!read_arg(hot, "next: --hotspots=<a .hot file or a folder holding <map>.hot>", text))
+      return;
+    if (!ge::shooterbots::read_hotspots(text, o.hot, error))
+      return lab.fail("se-team: " + hot + ": " + error, "next: secli hotspots build");
+  }
   const In in = {{"map", name}, {"minutes", lab.arg("minutes")}, {"seed", lab.arg("seed")}};
-  cn::TeamMatchOptions o;
   o.map = bytes;
   o.map_name = name;
   if (basedir.empty()) o.entities = cn::kTeamHallsEntities;
@@ -1112,6 +1111,8 @@ void run(gl::Lab& lab) {
   lab.metric("team.push-joins", static_cast<double>(r.teams[0].joins + r.teams[1].joins), "count");
   lab.metric("team.spam-rockets",
              static_cast<double>(r.teams[0].spam_shots + r.teams[1].spam_shots), "count");
+  lab.metric("team.hot-rockets", static_cast<double>(r.teams[0].hot_shots + r.teams[1].hot_shots),
+             "count");
   // The team messages: the first lines in the report, all of them as a file.
   {
     std::string all;
@@ -1940,6 +1941,7 @@ const gl::LabSpec kSpec{
         {"save", "", "also write the recording to this path (ending in z, .mvdz: packed)"},
         {"viewbook", "",
          "where people look on the map (shooterbots/view_book.hpp), for the `viewbook` feature"},
+        {"hotspots", "", "the server's hot file (or a folder of <map>.hot) for `hotspam`"},
         {"locs", "",
          "the map's place names (a .loc file); else the game folder's locs/<map>.loc, else the "
          "items'"},

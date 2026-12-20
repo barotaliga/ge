@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -21,6 +22,7 @@
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/mind.hpp"
 #include "bot/brain/packs.hpp"
+#include "bot/brain/spam.hpp"
 #include "core/num_text.hpp"
 #include "progs/text.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
@@ -194,6 +196,16 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
     t.map_error = file + "'s nav: " + error;
     say(t, "bots: " + t.map_error);
     return false;
+  }
+  if (!t.cfg.hotspots.empty()) {  // (`hotspam`) the server's hot file, when one is on this disk
+    const std::string hot_file = t.cfg.hotspots + "/" + name + ".hot";
+    std::ifstream in(hot_file, std::ios::binary);
+    sb::HotSpots hot;
+    std::string why, text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (in && !sb::read_hotspots(text, hot, why)) say(t, "bots: " + hot_file + ": " + why);
+    nav->hot_targets = sb::hot_spam_targets(hot);
+    if (!nav->hot_targets.empty())
+      say(t, "bots: " + std::to_string(nav->hot_targets.size()) + " hot spots from " + hot_file);
   }
   t.nav = std::move(nav);
   t.maps++;

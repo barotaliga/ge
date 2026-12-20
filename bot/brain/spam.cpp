@@ -2,7 +2,7 @@
 //
 // ge:summary Rockets at the ways in: a holder's at the spots near his area, anyone's at news
 // ge:keywords spam spam_init spam_plan spam_fire teleport-destination power-spawn
-// ge:keywords spam_news_look spam_news_fire
+// ge:keywords spam_news_look spam_news_fire hot_spam_targets
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_team_test.cpp
 #include "bot/brain/spam.hpp"
@@ -86,6 +86,25 @@ void spam_init(Fighter& f, const char* entities) {
       f.spam_spots.push_back({it.at.x, it.at.y, it.at.z + 8});
 }
 
+std::vector<sh::Vec3f> hot_spam_targets(const HotSpots& hot) {
+  std::vector<HotPoint> points;
+  for (const HotEvent& e : hot.events) {
+    if (e.kind != HotKind::hit && e.kind != HotKind::kill) continue;
+    HotPoint p;
+    p.at = e.at;
+    p.kill = e.kind == HotKind::kill;
+    p.weight = p.kill ? kKillWeight : static_cast<float>(e.damage);
+    points.push_back(p);
+  }
+  std::vector<sh::Vec3f> out;
+  for (const HotSpot& spot : cluster_points(points, kHotMerge)) {
+    if (out.size() >= kHotMost) break;
+    if (spot.count < kHotLeast) continue;
+    out.push_back({spot.at.x, spot.at.y, spot.at.z - 20});  // the floor: the blast at the feet
+  }
+  return out;
+}
+
 bool spam_plan(Fighter& f, const ge::shooterbots::BotView& s, const Stats& st, double t) {
   f.spam_node = f.spam_spot = -1;
   const int32_t area = f.mind.claim;
@@ -142,6 +161,7 @@ bool spam_fire(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
   f.spam_fired = t;
   f.stats.spam_shots++;
   f.team->stats.spam_shots++;
+  f.team->stats.hot_shots += static_cast<size_t>(f.spam_spot) >= f.spam_hot;
   return true;
 }
 
@@ -330,6 +350,12 @@ bool spam_news_fire(Fighter& f, const ge::shooterbots::BotView& s, int me, const
   }
   f.stats.spam_shots++;
   if (f.team) f.team->stats.spam_shots++;
+  if (f.team && f.show_on)
+    for (size_t k = f.spam_hot; k < f.spam_spots.size(); k++)
+      if (dist(f.spam_spots[k], f.news_spot) < 1) {
+        f.team->stats.hot_shots++;
+        break;
+      }
   return true;
 }
 
