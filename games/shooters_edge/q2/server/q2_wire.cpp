@@ -45,7 +45,7 @@ void q2_signon_parts(Q2Wire& w, const RulesCommon& c, int slot, const Q2WireOpti
     o.i32(opt.protocol);  // the viewer's: 34, or a later one with its tail below
     o.i32(0x10000 + opt.server_count);
     o.u8(opt.attract_loop);
-    o.str("");
+    o.str(opt.game_dir);
     o.i16(opt.show.empty() ? slot : -1);
     o.str(opt.show.empty() ? w.sent[kCsName] : opt.show);
   }
@@ -308,7 +308,7 @@ void q2_signon_raw(Q2Wire& w, const Q2Raw& raw, int slot, const Q2WireOptions& o
     o.i32(opt.protocol == kQ2Protocol && opt.ext > 0 ? 3433 + opt.ext : opt.protocol);
     o.i32(0x10000 + opt.server_count);
     o.u8(opt.attract_loop);
-    o.str("");
+    o.str(opt.game_dir);
     o.i16(opt.show.empty() ? slot : -1);
     o.str(opt.show.empty() ? w.sent[kCsName] : opt.show);
   }

@@ -46,7 +46,7 @@ endif()
 # `bot_q2`: Quake II's (q2/squad_q2.hpp): the Quake II network client and its mirror
 # (q2/mirror.hpp), its nav walked by the shooter kit's Quake II move.
 if(TARGET shooters_edge_q2_netclient)
-  add_library(bot_q2 STATIC q2/mirror.cpp q2/squad_q2.cpp)
+  add_library(bot_q2 STATIC q2/ctf_q2.cpp q2/mirror.cpp q2/squad_q2.cpp)
   target_link_libraries(bot_q2 PUBLIC bot_squad shooters_edge_q2_netclient)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q2)
   list(APPEND SEBOT_GAMES q2)

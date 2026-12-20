@@ -1339,3 +1339,207 @@ What the lean does besides the view (read)
 Same in both kinds? (read)
 - No. The limit (28) and the shape of the rule are the same; the times, the trace direction and
   box, the forbidding states and what blocks firing differ, as above.
+
+## Round 8
+
+## 41
+
+Kind numbers (read; the same in single player and multiplayer)
+- 0 still, 1 interpolated, 2 linear, 3 linear for a duration then resting, 4 linear for a
+  duration then back (new, see below), 5 sine, 6 gravity, 7 low gravity, 8 floating, 9 paused,
+  10 accelerate, 11 decelerate.
+- So the arena game's sine (4) and gravity (5) move up by one: the new kind 4 sits between them,
+  and the other new kinds follow gravity. The kind is sent in 8 bits, for the place and for the
+  angles alike.
+
+Where the thing is at a time (read; t = (time - start) in milliseconds times 0.001, in seconds)
+- Still, interpolated and paused: at the base.
+- Linear: base + t times delta.
+- Linear for a duration: as linear, with the time clamped to start + duration first, and t not
+  below 0 (so it rests at the base before the start and at the end point after).
+- Sine: base + sin(2 pi (time - start) / duration) times delta, as in the arena game.
+- Gravity: linear, minus 0.5 times 800 times t squared on z.
+- Low gravity: the same with 0.3 times 800 = 240 in place of 800.
+- Floating: linear, minus 0.5 times 160 times t on z (t, not t squared: it sinks at a steady
+  rate on top of the linear move).
+- Accelerate: the time is clamped to start + duration (it is not clamped below the start). The
+  rate a = |delta| / (duration in seconds); the place is base + (a / 2) t squared along the unit
+  direction of delta. It starts at rest and reaches |delta| after the duration.
+- Decelerate: the time is clamped to start + duration. The place is base + t times delta -
+  (a / 2) t squared along the unit direction of delta, with the same a. It starts at |delta| and
+  stops at the end.
+- Linear for a duration then back (4): has no case at all, for the place or the rate, in either
+  kind. Evaluating it is the "unknown kind" fault: the level stops with an error that prints the
+  start time, not the kind. (read) It is defined but unusable.
+
+How fast it moves at a time (read)
+- Still and interpolated: 0. Linear: delta. Sine: cos(same angle) times 0.5 times delta (the arena
+  game's scale, kept). Linear for a duration: 0 after the end, else delta (before the start it
+  reports delta).
+- Gravity: delta minus 800 t on z. Low gravity: 240 in place of 800.
+- Floating: delta minus 160 t on z (this does not match its place, whose fall is 80 units a
+  second; kept as a quirk). (derived from the two formulas)
+- Accelerate: 0 after the end, else delta times t squared. Decelerate: 0 after the end, else delta
+  times t. Neither is the true rate of its place (units do not match); quirks. (derived)
+- Paused and kind 4 have no case for the rate: the same fault as above.
+
+Precision and order (read)
+- Every number is single precision. t is the whole-millisecond difference converted and times
+  0.001; then the formulas above in the order given (gravity: the linear part first, then the
+  fall subtracted). Gravity's 800 is a fixed number in both kinds; no setting is read.
+- Use (read): items lying in the world use the paused kind; client-side effects switch to paused
+  when they come to rest.
+
+## 42
+
+Order (read; both kinds)
+- The world's entity (the first block of the entity text) is read first; with no entity text at
+  all the level stops with an error (printed: "no entities"). Then each block in turn.
+- Each entity takes a free entity number first, then every key is applied through the field
+  table. Field-table keys match ignoring case, and a repeated key is applied each time, so the
+  last value is kept.
+- Then the drop keys are checked (below); a dropped entity is freed.
+- Then the origin is copied to both the base and the current place, and the spawn is called:
+  the item table first (exact classname, case kept), then the class table.
+
+Drop keys (read)
+- Single player game type (2): "notsingle" not 0 drops it.
+- Team game types (3 and up): "notteam" not 0 drops it.
+- Any other game type: "notfree" not 0 drops it.
+- There is no game-type list key, no per-game drop key and no skill key in either kind (the arena
+  game's ones are gone).
+- The helpers a class's spawn uses to read a key by name (string, whole number, number) match the
+  name with case KEPT and take the FIRST occurrence, unlike the field table (first-key-wins there,
+  last-key-wins for fields). (read)
+- An item marked as a team item is freed without a word unless the game type is capture the flag
+  (4) or the objective game (5); in multiplayer, capture the flag or any type from 5 up.
+
+Unknown class (printed)
+- "<classname> doesn't have a spawn function" and the entity is freed. A block with no classname
+  prints a "NULL classname" error line and is freed.
+
+After the spawn (read)
+- If the entity's number is at or above the client slots (128 in single player, 64 in
+  multiplayer) and it has a script-name key (matched ignoring case), its script block is read
+  (43) and its spawn event is run at once.
+
+Classes that free themselves (read; each took a number first, then gives it back during spawn)
+- Always: the null info point, lights (both kinds of light entity), map models, and light
+  surfaces.
+- Only when unnamed (no targetname): path corners and plane waypoints. Vis helpers: the single one
+  when it has no target, the multiple one when it has no targetname.
+- AI markers, AI effects and AI triggers free themselves outside single player.
+
+Delayed spawns (read; single player characters)
+- A character class reads "skin" (default empty), "head" (default "default") and "aiteam"
+  (default -1) when its spawn runs, then waits: it first thinks 4 server frames later (100 ms
+  each) plus 100 ms times ((number of characters already waiting + 1) / 3, whole division), so they
+  come in threes.
+- When it thinks, it waits again while an earlier waiting character has not come in yet or the
+  player is not in the game, and at most 3 come in during one frame.
+- Spawn flag 1: the character comes in inactive until alerted.
+
+Other (read)
+- Multiplayer's world entity also reads its spawn flags into the world's flags.
+- Freeing and reusing numbers: as in the arena game.
+
+## 43
+
+Files (read)
+- Entity scripts: "maps/<map>.script", or the file named by the setting "g_scriptName" when set
+  (it is cleared after use). (seen) Multiplayer adds "_cp" before the extension in its two
+  checkpoint game types (7 and 8).
+- Character scripts: "maps/<map>.ai", or the setting "ai_scriptName", with the same rule. (seen)
+  Single player only: multiplayer never loads them.
+- A missing file means no scripts, no error. "g_scriptDebug" prints each action as it runs. (seen)
+
+Two runners (read)
+- Entity scripts and character scripts have two separate runners of the same shape, each with its
+  own event list and its own action list.
+
+Words (read)
+- The same tokenizer as the rest of the text formats: // and /* */ comments, double quotes keep a
+  word with spaces, words end at white space.
+- A brace counts only as a word's first character, so braces need white space round them.
+- Event and action names match ignoring case.
+
+Blocks (read)
+- The file is a list of: a name, then { events }.
+- The name is matched ignoring case against the entity's script-name key (entity runner) or the
+  character's name (character runner).
+- Only the FIRST block whose name matches is used; reading stops at its closing brace. Blocks that
+  do not match are skipped event by event.
+
+Events in a block (read)
+- An event is: the event name, then any words up to {, which become its argument (joined with
+  single spaces), then { actions }. An unknown event name is a fault.
+- An action is: the action name, then the rest of that line as its argument. A word that held
+  spaces is quoted again. An unknown action is a fault.
+- Character blocks also accept an attributes entry in place of an event. Their state-change event's
+  argument is checked against the state names. Character arguments are capped at 64 characters.
+- At most 64 events per block, and a fixed cap of actions per event; both are faults.
+- While reading, the first word of a play-sound action's argument is cached, and a found-secret
+  action counts toward the level's secret total, in both runners.
+
+Faults (printed; each ends the level with the line number)
+- "'}' expected, end of script found (line N)"
+- "'}' found, but not expected (line N)"
+- "'{' found, NAME expected (line N)"
+- unknown event, unknown action, too many events, too many actions, each with the line.
+
+Event lists (read)
+- Entity runner, in order: spawn, trigger, pain, death, activate, stopcam.
+- Character runner, in order: spawn, playerstart, enemysight, sight, enemydead, trigger, pain,
+  death, activate, enemysightcorpse, friendlysightcorpse, avoiddanger, blocked, statechange,
+  bulletimpact, inspectbodystart, inspectbodyend, inspectsoundstart, inspectsoundend,
+  attacksound, fakedeath, bulletimpactsound, inspectfriendlycombatstart, painenemy,
+  forced_mg42_unmount.
+
+Matching a fired event (read)
+- The fired name is matched ignoring case to the list. An unknown fired name prints a developer
+  note when cheats are on, and nothing runs.
+- Among the block's events, the FIRST in file order with that event and a matching argument runs.
+- An event written with no argument matches any fired argument.
+- Most events with an argument match by text, ignoring case (trigger, activate, and most
+  character events). Spawn, death and stopcam have no match rule: any argument matches.
+- Pain matches by range: it is fired with "after before" (health after and before the hit) and
+  matches when after < N <= before, N being the script's number (the hit took health across N).
+
+Starting an event (read; both runners)
+- The runner's place (event, action index, time of the last change, run id) is saved; the new
+  event is set (action index 0, change time now, run id + 1) and run at once.
+- If it finishes in that same call, the saved place is put back and the earlier event carries on
+  where it was.
+- If not, the earlier event is dropped for good. Firing the event that is already running behaves
+  the same way: it restarts.
+
+Running (read)
+- Each action reports done or not yet. Done: move to the next action, record the change time as
+  now, and go on in the same frame. Not yet: stop, and call the same action again next frame.
+- When the actions run out, the event ends and nothing runs until the next event.
+- Entity runner: called every frame, before the entity thinks, for every entity at or above the
+  client slots. It does not run while a load of a saved game is pending or while the mission
+  statistics screen is up.
+- Character runner: called once per character in its AI frame (live characters only), and for the
+  player's own block every frame. It does nothing when the setting "aicast_scripts" is 0. (seen)
+- Characters have a pause time: until it passes, the character runner does nothing, except for an
+  event that is just being started (started events always run their first call). A forced event
+  clears the pause for that one start, then puts it back. Fights, cover and pain set it (1 to 4
+  seconds).
+- While a saved game is being loaded, only the player's spawn event may run.
+
+Waiting a time (read)
+- Done once change time + the duration (ms) < now, strictly; a missing duration is a fault.
+
+Running another block's event (read; the trigger action, "name event")
+- First a character of that name is looked for: its trigger event is fired with the argument, and
+  the action is done.
+- Otherwise the first entity with that script name (searching up from the client slots) gets its
+  trigger event, and the action is done, unless that entity is the one running the action and its
+  run id changed (it started a new event of its own): then the action reports not yet, so the new
+  event takes over.
+- No such name: a fault ("trigger has unknown name").
+
+Same in both kinds? (read)
+- The entity runner is the same in both kinds; multiplayer has a different action list and the
+  checkpoint file name. The character runner is single player only.

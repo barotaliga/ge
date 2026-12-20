@@ -756,11 +756,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| pl.models | models | player figure: skeletal body.mds with body skin, or md3 head/upper/lower parts with skins, from models/players/<model>/ | game | missing | rank 1: the files are chosen (games/shooters_edge/rtcw/defs/rtcw_figure_files.hpp: skins, models, accessories, scale, fallbacks; every shipped character opens), not yet drawn |
+| pl.models | models | player figure: skeletal body.mds with body skin, or md3 head/upper/lower parts with skins, from models/players/<model>/ | game | missing | rank 1: chosen (rtcw_figure_files.hpp), loaded through the kit's readers (rtcw_figure_load.hpp: 130 of 130 campaign characters, 130 of 138 under the multiplayer reader) and posed with every accessory on its tag (rtcw_figure_pose.hpp; lab rtcw-figures, flat colours); not yet drawn in a map or textured |
 | pl.animcfg | animcfg | wolfanim.cfg animation list per model, read through the shared animation parser | game | done | games/shooters_edge/rtcw/defs/rtcw_anim_table.hpp (all 34 shipped tables match the original's reader) |
 | pl.animscript | animscript | wolfanim.script (default models/players/default.script) chooses animations by state, conditions and events, as the shared animation script does on the server | game | done | games/shooters_edge/rtcw/defs/rtcw_anim_script.hpp (read and looked up; all 34 shipped scripts match the original's reader) |
 | pl.conditions | conditions | client-side animation conditions updated each frame (weapon, movement, firing, crouch, underwater) | game | missing | rank 2: no RTCW player figure |
-| pl.head | head | separate head model with skins, eye blinks (cg_blinktime) and talking | game | missing | rank 2: head skin, model, hat and mouths chosen (rtcw_figure_files.hpp); not drawn, no blinks |
+| pl.head | head | separate head model with skins, eye blinks (cg_blinktime) and talking | game | missing | rank 2: head, hat and mouths loaded and hung on tag_head and tag_mouth, the h_blink surface shown only while blinking (rtcw_figure_pose.hpp); no blink clock, no talking frames |
 | pl.torso_legs | torso legs | torso and legs swing to the view yaw (cg_swingSpeed) | game | missing | rank 2: no RTCW player figure |
 | pl.helmets | helmets | helmet (hat) that can be shot off and falls | game | missing | rank 2: no RTCW player figure |
 | pl.armor_parts | SP: armor parts | armour plates of heavy casts (protosoldier, supersoldier, heinrich, dark) drawn and shot off | game | missing | rank 2: no RTCW player figure |

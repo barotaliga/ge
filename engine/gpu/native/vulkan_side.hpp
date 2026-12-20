@@ -15,7 +15,7 @@
 // ge:summary Native Vulkan device beside Dawn: images it draws, shared with Dawn's frame
 // ge:keywords gpu native-side-path vulkan shared-image external-memory opaque-fd vulkan_side
 // ge:keywords shared-texture-memory import begin-access clear read-back mesh-pipeline draw_mesh
-// ge:keywords shared-fence semaphore give_back end-access per-frame-exchange
+// ge:keywords shared-fence semaphore give_back end-access per-frame-exchange write_image
 // ge:keywords storage-buffer push-constants make_buffer meshlet-draw
 // ge:keywords variable-rate-shading vrs shading-rate fragment-shading-rate
 // ge:keywords async-compute compute-queue compute_pipeline dispatch ticket read_buffer
@@ -166,6 +166,15 @@ class VulkanSide {
   // that the native half drew what it was told, before any sharing.
   bool read_back(ImageId image, std::vector<uint8_t>* rgba, std::string* why);
 
+  // `rgba` written over the whole image from the host, row after row in its format (4 bytes a
+  // pixel, 8 for an HDR image), and waited for: a frame Dawn drew reaching the side path where the
+  // two cannot share an image (copied out of Dawn's texture first; the window surface's native
+  // presenter, gpu/surface.hpp).
+  bool write_image(ImageId image, std::span<const uint8_t> rgba, std::string* why);
+  // The image's memory freed once the side path's queues are idle (a frame's image remade at a new
+  // size); its id answers as no image after. Not while Dawn holds it.
+  void drop_image(ImageId image);
+
   // The image handed to Dawn: a Dawn texture over the same memory (imported at the first share,
   // the same texture after), access begun, ready to sample or copy. Where both sides have shared
   // semaphores the hand-over is fenced: the side path's release signals a semaphore Dawn imports
@@ -216,6 +225,9 @@ class VulkanSide {
   // `shown`, the swap chain image's pixels as presented, in RGBA order (a test's check).
   bool present(PresenterId presenter, ImageId image, std::string* why,
                std::vector<uint8_t>* shown = nullptr);
+  // The swap chain and its surface let go once the queue is idle, so the window can take another
+  // (a resize remakes the presenter); its id answers as no presenter after.
+  void drop_presenter(PresenterId presenter);
 
   struct Impl;
 

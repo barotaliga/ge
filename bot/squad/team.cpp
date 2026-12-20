@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -21,6 +22,7 @@
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/mind.hpp"
 #include "bot/brain/packs.hpp"
+#include "bot/brain/spam.hpp"
 #include "core/num_text.hpp"
 #include "progs/text.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
@@ -195,6 +197,16 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
     say(t, "bots: " + t.map_error);
     return false;
   }
+  if (!t.cfg.hotspots.empty()) {  // (`hotspam`) the server's hot file, when one is on this disk
+    const std::string hot_file = t.cfg.hotspots + "/" + name + ".hot";
+    std::ifstream in(hot_file, std::ios::binary);
+    sb::HotSpots hot;
+    std::string why, text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (in && !sb::read_hotspots(text, hot, why)) say(t, "bots: " + hot_file + ": " + why);
+    nav->hot_targets = sb::hot_spam_targets(hot);
+    if (!nav->hot_targets.empty())
+      say(t, "bots: " + std::to_string(nav->hot_targets.size()) + " hot spots from " + hot_file);
+  }
   t.nav = std::move(nav);
   t.maps++;
   say(t, "bots: on " + file + ": " + std::to_string(t.nav->nav.graph.nodes.size()) +
@@ -341,10 +353,12 @@ void answer_query(BotTeam& t, BotSeat& s, const std::string& print, double now) 
   }
 }
 
-// The slots on the bot's own team, as its client's user infos say (people too).
+// The slots on the bot's own team, as its client's user infos say (people too). A bot that joined
+// with no team plays a free for all (a duel, a rocket arena's line): its only friend is itself.
 uint32_t friends_of(const SquadClient& c) {
   uint32_t bits = 0;
   const std::string ours = c.team();
+  if (ours.empty()) return c.slot() >= 0 ? 1u << static_cast<uint32_t>(c.slot()) : 0u;
   for (int i = 0; i < 32; i++)
     if (c.present(i) && c.team_of(i) == ours) bits |= 1u << static_cast<uint32_t>(i);
   return bits;
@@ -413,13 +427,23 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
       bt::mind_obituary(f, plain(prints[s.heard]), s.mirror->s.sv.time);
     }
     bt::packs_obituary(f, s.mirror->s, plain(prints[s.heard]), s.mirror->s.sv.time);
+    sebot::brain::arena_print(s.arena, prints[s.heard]);
     bt::key_obituary(f, s.mirror->s, plain(prints[s.heard]), s.mirror->s.sv.time);
   }
   // Its shots led on the round trip; hitscan not, where the server rewinds it.
   f.bot.lag_s = static_cast<float>(c.latency());  // live: the server's answers, smoothed
   f.bot.rewound = c.rewound();
   f.hurt_from = s.mirror->hurt_from;  // the hits its client was told of
+  const std::vector<std::string>& centres = c.centres();
+  for (; s.arena_centred < centres.size(); s.arena_centred++)
+    sebot::brain::arena_centre(s.arena, centres[s.arena_centred]);
   sh::MoveCmd cmd = bt::fighter_command(f, s.mirror->s, c.slot(), bt::kPilotMsec);
+  // A rocket arena's line and countdown: waiting unseen, then no shot before the round is on.
+  sebot::brain::arena_command(s.arena, cmd);
+  if (s.arena.phase != s.arena_said) {
+    s.arena_said = s.arena.phase;
+    say(t, s.name + ": arena " + sebot::brain::arena_phase_name(s.arena.phase));
+  }
   if (s.work) {  // the way bot's command after the fighter's; stuck with no way out, a new start
     sb::party_work_command(*s.work, f, t.nav->nav, s.mirror->s, me, s.mirror->s.sv.time,
                            t.round.people, cmd);

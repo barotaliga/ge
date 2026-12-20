@@ -125,6 +125,34 @@ bool ctf_target(const CtfView& v, const std::vector<CtfMember>& team, size_t me,
   return false;
 }
 
+// THE FLAG CALLS, on teamsays and the voice: its own taking of their flag and its capture, its
+// flag taken by an enemy it sees, a dropped flag of either side touched home. A mate who
+// said the same words just before keeps it quiet (team_say); a call the team's pace holds back
+// waits until it can be said, and gives way to a newer one.
+void ctf_calls(Fighter& f, sh::Vec3f me, double t) {
+  const CtfView& v = *f.ctf;
+  const auto call = [&](const char* text, sh::Vec3f at) {
+    f.ctf_call = text;
+    f.ctf_call_at = at;
+  };
+  if (v.theirs.state == CtfFlagState::carried && f.ctf_theirs_was != CtfFlagState::carried &&
+      v.theirs.carrier == f.slot + 1)
+    call("i have the flag", me);
+  else if (v.theirs.state == CtfFlagState::home && f.ctf_theirs_was == CtfFlagState::carried &&
+           f.ctf_role == CtfRole::carry)
+    call("captured", me);  // it carried it, and it went home: a capture
+  else if (v.theirs.state == CtfFlagState::home && f.ctf_theirs_was == CtfFlagState::dropped)
+    call("their flag is back", v.theirs.base);
+  if (v.ours.state == CtfFlagState::carried && f.ctf_ours_was != CtfFlagState::carried &&
+      v.ours.at_known)
+    call("enemy has our flag", v.ours.at);
+  else if (v.ours.state == CtfFlagState::home && f.ctf_ours_was == CtfFlagState::dropped)
+    call("our flag is back", v.ours.base);  // touched home (carried home was their capture)
+  f.ctf_ours_was = v.ours.state;
+  f.ctf_theirs_was = v.theirs.state;
+  if (!f.ctf_call.empty() && team_say(f, t, f.ctf_call, &f.ctf_call_at)) f.ctf_call.clear();
+}
+
 bool ctf_goal(Fighter& f, const BotView& s, const Stats& st, sh::Vec3f me, double t,
               ge::ai::Why* why) {
   (void)st;
@@ -149,6 +177,7 @@ bool ctf_goal(Fighter& f, const BotView& s, const Stats& st, sh::Vec3f me, doubl
     }
     team.push_back(m);
   }
+  ctf_calls(f, me, t);
   const CtfRole r = ctf_role(*f.ctf, team, mine);
   if (r != f.ctf_role) f.stats.ctf_roles[static_cast<int>(r)]++;
   f.ctf_role = r;

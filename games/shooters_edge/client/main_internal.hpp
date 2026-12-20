@@ -331,6 +331,9 @@ struct MainEarly {
 // frame's stages: each a default or a constant to begin with.
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): fields by subject
 struct MainLate {
+  // vid_sidepresent: the Vulkan side device whose swap chain shows the frames (null: Dawn's).
+  // Declared before the surface, which lets go of its presenter first.
+  std::unique_ptr<ge::gpu::VulkanSide> side;
   ge::gpu::Surface surface;  // vid_hdr on an HDR display: a 16-bit float swap chain
   double frame_gpu_ms = 0;
   ge::ui::DrawList overlay;

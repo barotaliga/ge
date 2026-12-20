@@ -121,6 +121,10 @@ void Surface::configure(Device& device, uint32_t width, uint32_t height, bool vs
   height_ = height;
   if (vsync) unlocked_ = false;  // vsync on ends an unlocked run
   vsync_ = vsync;
+  if (side_) {
+    side_configure();
+    return;
+  }
   if (width == 0 || height == 0) return;  // minimised: nothing to present to
   mode_ = wgpu::PresentMode::Fifo;
   if (!vsync) {
@@ -151,6 +155,7 @@ void Surface::configure(Device& device, uint32_t width, uint32_t height, bool vs
 wgpu::TextureView Surface::acquire(Device& device) {
   current_ = nullptr;
   if (width_ == 0 || height_ == 0) return nullptr;
+  if (side_) return side_acquire() ? current_.CreateView() : nullptr;
   wgpu::SurfaceTexture st;
   surface_.GetCurrentTexture(&st);
   switch (st.status) {
@@ -172,7 +177,12 @@ wgpu::TextureView Surface::acquire(Device& device) {
   }
 }
 
-void Surface::present() {
+void Surface::present(std::vector<uint8_t>* shown) {
+  if (side_) {
+    if (current_) side_present(shown);
+    current_ = nullptr;
+    return;
+  }
 #if !defined(__EMSCRIPTEN__)
   surface_.Present();  // the browser shows the canvas itself when the frame's task returns
 #endif

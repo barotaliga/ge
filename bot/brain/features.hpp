@@ -704,6 +704,16 @@ namespace ge::shooterbots {
 //   `map_weights`, `ItemWorth`): an item the winning side takes more of across people's
 //   recordings weighs more (share / 0.5, held to 0.7..1.6), by duel or team. dm2 4on4 seeds 1-4,
 //   red with it: red-blue +5.0 a match against -6.0 without, red won 3 of 4. Judging.
+// - `hotspam`: A HOLDER'S BLIND ROCKETS AT THE MAP'S RECORDED FIGHTS (spam.hpp
+//   `hot_spam_targets`, M80b): the spots where the games recorded on the server (its
+//   `hotspots/<map>.hot`) saw most hits and kills join the spots a holder fires at and the
+//   show-up spots. Nothing without the file. On: head to head over the real files of 14 recorded
+//   matches, +5.0 frags a match on dm2 (seeds 1-12) and +1.4 on e1m2 (1-6), about 2.5 and 0.7
+//   such rockets a match. The numbers: docs/goals/M80b.md.
+// - `duelhunt`: A DUEL'S QUIET BROKEN (mind.cpp `duel_quiet`): in a duel, with the best armour not
+//   its own and no news of the enemy for 30 s, the enemy is believed on it and the push is called
+//   there, as a person who has not seen the other for half a minute goes to where he must be.
+//   Judging.
 // - `runupkeys`, `underway`: judging, in no preset. The numbers: docs/goals/M18r.md.
 enum class Feature : uint8_t {
   calm,
@@ -898,9 +908,11 @@ enum class Feature : uint8_t {
   pressface,
   shotplace,
   itemworth,
+  hotspam,
+  duelhunt,
   trial,
 };
-constexpr size_t kFeatures = 193;
+constexpr size_t kFeatures = 195;
 // The feature's name as a command line or a console writes it ("swimaim").
 const char* feature_name(Feature f);
 

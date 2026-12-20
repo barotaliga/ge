@@ -258,6 +258,42 @@
       "name": "(file scope)",
       "level": "fail",
       "why": "struct, numbers: data the game's wire fixes and our reader must match bit for bit: the entity and player field tables (each field's word and width, in the order the protocol sends them) and the 32 common change vectors of 10 bytes each that a recording's entity deltas index by number; proved by reading and rewriting the game's own recordings byte for byte. The copyright line the data carries is in the file's header"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_sp_items.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "numbers: data the game fixes and our module must match: the single player item rows in the order their numbers go on the wire (an entity's item and the pickup event carry the row), with each row's quantities, skill amounts, sounds and model paths that the packs and recordings name; held row by row by tests/rtcw_sp_items_test.cpp. The copyright line the data carries is in the file's header"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_sp_weapons.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct, numbers: data the game fixes and our module must match: each weapon's ammunition row (most carried, clip, reload, ready and next-shot times, heat and cooling) indexed by the weapon numbers the wire carries, the numbers the campaign is played and recorded by; held by tests/rtcw_sp_items_test.cpp. The copyright line the data carries is in the file's header"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_cast_table.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct, numbers: data the game fixes and our module must match: the eighteen characters' starting attributes, sound script names, sides, skins, weapons, boxes and marks, in the order their numbers go into a player state, the numbers the campaign's casts are played by; held by tests/rtcw_cast_test.cpp. The copyright line the data carries is in the file's header"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_mp_weapons.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct, numbers: data the game fixes and our module must match: each multiplayer weapon's ammunition row (most carried, clip, reload, ready and next-shot times, heat and cooling, its other mode and the lists its clip and reserve are kept in) indexed by the weapon numbers the wire carries, the numbers multiplayer is played and recorded by; held by tests/rtcw_hands_test.cpp against the game's own weapon step. The copyright line the data carries is in the file's header"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_hands_sp.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "numbers: data the game fixes and our weapon step must match: each single player weapon's handling (how slowly a turn spreads its aim, the spread one shot adds, the rifles' kick away from the campaign, which guns add a random part), the numbers the aim's spread and every recorded shot follow; held line by line by tests/rtcw_hands_test.cpp against the game's own weapon step. The copyright line the data carries is in the file's header"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_hands_mp.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: data the game fixes and our weapon step must match: each multiplayer weapon's handling (how slowly a turn spreads its aim, the spread one shot adds, the rifles' kick away from the campaign, which guns add a random part), the numbers the aim's spread and every recorded shot follow; held line by line by tests/rtcw_hands_test.cpp against the game's own weapon step. The copyright line the data carries is in the file's header"
     }
   ]
 }

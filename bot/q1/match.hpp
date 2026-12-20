@@ -38,6 +38,7 @@
 #include "shooter/vec.hpp"
 #include "shooterbots/aim.hpp"
 #include "shooterbots/bot_arsenal.hpp"
+#include "shooterbots/hotspots.hpp"
 #include "shooterbots/net.hpp"
 #include "shooterbots/temper.hpp"
 #include "shooterbots/traits.hpp"
@@ -81,6 +82,9 @@ struct TeamMatchOptions {
   std::string entities;    // in place of the map's entity text (empty: the map's own)
   ge::classic::Locs locs;  // the map's place names, `from` where (none: named off its items)
   sb::ViewBook view_book;  // where people look on the map (none: the bots' own calm view)
+  // The server's hot file for the map (shooterbots/hotspots.hpp; no events: none), its fights the
+  // `hotspam` feature's blind rockets go to.
+  sb::HotSpots hot;
   const ge::progs::Progs* progs = nullptr;  // the baseline mod, compiled
   TeamSide teams[2] = {TeamSide("red", 4), TeamSide("blue", 13)};
   int frames = 46154;  // server frames of 13 ms (ten minutes)
@@ -300,6 +304,7 @@ struct TeamTotals {
   int64_t fetch_end[5] = {};  // the rest's ends: role, gone, time, death, retreat
   int64_t lost_seen = 0, retakes = 0, spam_shots = 0;  // areas worked out lost, retaken; spam
   int64_t pushes = 0, joins = 0;                       // pushes on the base called, and joined
+  int64_t hot_shots = 0;  // (`hotspam`) spam rockets at the hot file's spots
   int64_t rushes_strong = 0, rush_strength_flips = 0;  // the quad's rushes (shooterbots/team.hpp)
 };
 
