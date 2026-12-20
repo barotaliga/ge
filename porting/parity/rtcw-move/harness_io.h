@@ -87,6 +87,7 @@ typedef struct RtcwOracleHost {
 /* The harness library's entry points (dlsym'd by the recorder). */
 typedef int ( *RtcwOracleInitFn )( const RtcwOracleHost *host, int state_size, int move_size );
 typedef void ( *RtcwOracleMoveFn )( RtcwOracleState *ps, RtcwOracleMove *m );
+typedef void ( *RtcwOracleWeaponFn )( RtcwOracleState *ps, RtcwOracleMove *m, int part );
 
 #ifdef __cplusplus
 }

@@ -13,8 +13,9 @@ animation events play nothing and its conditions are written and never read back
 RTCW_MP builds it against the multiplayer release (its pmove_t carries the server settings and
 the mounted gun's record).
 */
-#include "q_shared.h"
-#include "bg_public.h"
+/* The reference's move, compiled into this file so its weapon step and its aim's spread (its own
+file's) can be run alone (rtcw_oracle_weapon, below). It brings the game's headers with it. */
+#include "bg_pmove.c"
 
 #include "harness_io.h"
 
@@ -64,10 +65,13 @@ static int host_contents( const vec3_t point, int passEntityNum ) {
 	return host.contents( host.ctx, point, passEntityNum );
 }
 
+/* The server's snap of a vector, which the end of each move asks for: each axis to the nearest
+whole number, halves to even, as the machine's rounding mode leaves them. */
 void trap_SnapVector( float *v ) {
-	v[0] = (float)(int)rint( v[0] ); /* never called: Pmove snaps by SnapVector's own macro */
-	v[1] = (float)(int)rint( v[1] );
-	v[2] = (float)(int)rint( v[2] );
+	int axis;
+	for ( axis = 0; axis < 3; axis++ ) {
+		v[axis] = (float)lrint( v[axis] );
+	}
 }
 
 /* The multiplayer release reads one console variable this way (whether to print events): unset. */
@@ -217,8 +221,8 @@ EXPORT int rtcw_oracle_init( const RtcwOracleHost *h, int state_size, int move_s
 	return (int)sizeof( playerState_t );
 }
 
-EXPORT void rtcw_oracle_move( RtcwOracleState *o, RtcwOracleMove *m ) {
-	int i;
+/* The record of one call into the reference's: the state, the commands, the settings. */
+static void move_in( RtcwOracleState *o, const RtcwOracleMove *m ) {
 	state_in( o );
 	memset( &pmv, 0, sizeof( pmv ) );
 	pmv.ps = &ps;
@@ -241,6 +245,11 @@ EXPORT void rtcw_oracle_move( RtcwOracleState *o, RtcwOracleMove *m ) {
 	pmv.engineerChargeTime = host.engineer_charge_ms;
 	pmv.medicChargeTime = host.medic_charge_ms;
 #endif
+}
+
+EXPORT void rtcw_oracle_move( RtcwOracleState *o, RtcwOracleMove *m ) {
+	int i;
+	move_in( o, m );
 	Pmove( &pmv );
 	state_out( o );
 	m->touch_count = pmv.numtouch;
@@ -252,4 +261,19 @@ EXPORT void rtcw_oracle_move( RtcwOracleState *o, RtcwOracleMove *m ) {
 	m->water_type = pmv.watertype;
 	m->water_level = pmv.waterlevel;
 	m->xy_speed = pmv.xyspeed;
+}
+
+/* THE WEAPON ALONE: `part` 0 runs the weapon step as the move runs it, 1 the aim's spread after
+it. The step's length comes in `m->fixed_msec` (the recorder clamps it as the move does) and the
+water's depth in `m->water_level`. */
+EXPORT void rtcw_oracle_weapon( RtcwOracleState *o, RtcwOracleMove *m, int part ) {
+	static void ( *const parts[2] )( void ) = { PM_Weapon, PM_AdjustAimSpreadScale };
+	move_in( o, m );
+	memset( &pml, 0, sizeof( pml ) );
+	pml.msec = m->fixed_msec;
+	pml.frametime = m->fixed_msec * 0.001;
+	pmv.waterlevel = m->water_level;
+	pm = &pmv;
+	parts[part & 1]();
+	state_out( o );
 }

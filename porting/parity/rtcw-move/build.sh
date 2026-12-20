@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the move's oracle library (porting/parity/rtcw-move/README.md): the reference checkout's
 # move, item and animation tables and math with harness.c, compiled natively with the flags the
-# reference's own build uses for its game modules, the floating-point contraction off.
+# reference's own build uses for its game modules, the floating-point contraction off. harness.c
+# includes the move's own file (bg_pmove.c), so its weapon step can be run alone.
 #
 #   porting/parity/rtcw-move/build.sh [sp|mp] [REFERENCE_CHECKOUT] [OUT_DIR]
 set -euo pipefail
@@ -19,7 +20,7 @@ mkdir -p "$out/$release"
 flags=(-O1 -fPIC -fvisibility=hidden -fsigned-char -fno-strict-aliasing -ffp-contract=off
   -fno-builtin -fno-fast-math -w -DGAMEDLL "${defs[@]}" "-I$src" "-I$here")
 objs=()
-for f in "$here/harness.c" "$src/bg_pmove.c" "$src/bg_slidemove.c" "$src/bg_misc.c" \
+for f in "$here/harness.c" "$src/bg_slidemove.c" "$src/bg_misc.c" \
   "$src/bg_animation.c" "$src/q_math.c" "$src/q_shared.c"; do
   o="$out/$release/$(basename "${f%.c}").o"
   cc "${flags[@]}" -c "$f" -o "$o"
