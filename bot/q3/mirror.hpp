@@ -25,6 +25,8 @@
 // - THE FRAGS: the client's own score off its state, everyone's from the scoreboard the client
 //   asks for now and then (`Q3ClientMirror::scores`).
 //
+// - THE FLAGS in capture the flag (`SquadMirror::ctf`, bot/q3/ctf_q3.hpp).
+//
 // Not yet: sounds (the game sends events, not sounds), and another player's weapon.
 //
 // ge:summary A fighter's world rebuilt from what its Quake III Arena client was sent
@@ -67,7 +69,9 @@ struct Q3ClientMirror : SquadMirror {
   Q3SolidWorld solids;
   ge::classic::Q3World world;
   Q3Predict ahead;
-  std::vector<int> item_models;  // an item's row -> its model's index
+  std::vector<int> item_models;          // an item's row -> its model's index
+  std::array<sh::Vec3f, 2> ctf_bases{};  // the flags' bases, red's and blue's (bot/q3/ctf_q3.hpp)
+  bool have_ctf_bases = false;
   int player_model = 0, rocket_model = 0, grenade_model = 0;
   int32_t solids_of = -1;  // the snapshot `solids` was filled from
   double last_now = -1;

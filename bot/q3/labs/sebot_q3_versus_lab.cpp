@@ -12,6 +12,7 @@
 // ge:keywords lab sebot q3 benchmark versus botlib addbot frags ping sebot-q3-versus
 // ge:skill bots labs
 // ge:test tests/bot_q3_squad_test.cpp
+#include <algorithm>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -62,6 +63,8 @@ std::vector<std::string> split(std::string text, char by) {
   return out;
 }
 
+constexpr const char* kTeamNames[] = {"free", "red", "blue", "spectator"};
+
 void run(gl::Lab& lab) {
   fs::path root(lab.arg("root"));
   const bool hall = root.empty();
@@ -77,6 +80,7 @@ void run(gl::Lab& lab) {
   c.created["g_gametype"] = std::to_string(gametype);
   c.created["fraglimit"] = "0";
   c.created["timelimit"] = "0";
+  c.created["capturelimit"] = "0";
   c.created["bot_minplayers"] = "0";
 
   const double ping_ms = lab.arg_num("ping");
@@ -157,7 +161,7 @@ void run(gl::Lab& lab) {
   count();
 
   gl::LabTable table{
-      "Every player's score at the end on " + c.map, {"player", "side", "score"}, {}};
+      "Every player's score at the end on " + c.map, {"player", "side", "team", "score"}, {}};
   int joined = 0;
   for (int slot = 0; slot < c.maxclients; slot++) {
     if (serve.game->clients[slot].pers.connected != sv::Q3Connected::yes) continue;
@@ -166,10 +170,20 @@ void run(gl::Lab& lab) {
     table.rows.push_back(
         {ge::gen3::clean_text(ge::gen3::info_get(serve.game->user_info[slot], "name")),
          q3bot ? "Quake III Arena's bot" : "sebot",
+         kTeamNames[std::clamp(serve.game->clients[slot].sess.team, 0, 3)],
          std::to_string(serve.game->clients[slot].ps.persistant[gc::kQ3PersScore])});
   }
   lab.table(table);
   const double minutes = seconds / 60;
+  if (gametype == gc::kQ3GameCaptureTheFlag) {
+    // The team scores are the captures; the sebots play red.
+    const int ours_caps = serve.game->level.team_scores[gc::kQ3TeamRed];
+    const int theirs_caps = serve.game->level.team_scores[gc::kQ3TeamBlue];
+    lab.metric("sebots.captures", ours_caps, "captures");
+    lab.metric("q3bots.captures", theirs_caps, "captures");
+    lab.note("captures on " + c.map + ": sebots " + std::to_string(ours_caps) +
+             ", Quake III Arena's bots " + std::to_string(theirs_caps));
+  }
   lab.metric("sebots.frags", ours_frags, "frags");
   lab.metric("q3bots.frags", theirs_frags, "frags");
   lab.metric("sebots.per_minute", ours_frags / minutes, "frags/min");
@@ -206,7 +220,9 @@ const gl::LabSpec kSpec{
      {"sebots", "1", "sebots joining"},
      {"skill", "expert", "the sebots' skill: novice, average, expert, perfect"},
      {"q3bots", "", "Quake III Arena's bots, name and skill 1-5, comma separated (\"sarge 4\")"},
-     {"gametype", "0", "g_gametype: 0 free for all (1 against 1 is a duel), 3 team deathmatch"},
+     {"gametype", "0",
+      "g_gametype: 0 free for all (1 against 1 is a duel), 3 team deathmatch, 4 capture the flag "
+      "(captures counted; play a flag map such as q3ctf1)"},
      {"ping", "40", "each sebot's round trip to the server, ms"},
      {"seed", "1", "the sebots' hands' seed"},
      {"root", "", "a folder holding the game's baseq3 with its packs (none: the hall)"},

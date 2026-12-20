@@ -1134,7 +1134,8 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
       why->fact("item", near);
       why->choose(f.items[static_cast<size_t>(near)].label.c_str(), "worth having, by its way");
     }
-  } else if (!escaping && !team_goal(f, s, st, self.origin, t, c, why)) {
+  } else if (!escaping && !ctf_goal(f, s, st, self.origin, t, why) &&
+             !team_goal(f, s, st, self.origin, t, c, why)) {
     // A foe is never chased into a trap (a pit no way on foot leads back out of): he lets it go
     // unless he is in that trap already.
     const sb::NavGraph& cg = *f.bot.pilot.pilot.g;
@@ -1228,8 +1229,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   // (`earlob`) a throw under way keeps the lob up
   if (!(f.hid && !seen_now) && !f.lob_on) choose_weapon(f, st, range, t, why, true, f.hid);
   hide_launcher(f, st, seen_now, t, why);
-  // A blast jump on the way next: its launcher in hand for it (a rocket jump's, a grenade
-  // jump's).
+  // A blast jump on the way next: its launcher in hand for it (a rocket's or a grenade's).
   const sb::Pilot& pl = f.bot.pilot.pilot;
   if ((pl.set.jumper.rockets || pl.set.jumper.grenades || pl.set.jumper.combos ||
        pl.set.jumper.escapes) &&

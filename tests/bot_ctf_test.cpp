@@ -1,0 +1,128 @@
+// CAPTURE THE FLAG'S SPLIT (bot/brain/ctf.hpp): a team of four by the flags' states: the carrier
+// takes the flag home, the nearest member touches a dropped flag of its own, two chase a carrier
+// of its own flag, one keeps the base, and the rest go for the enemy flag or escort a mate who
+// carries it; every member works out the same split, and two or fewer keep no base.
+//
+// ge:summary Tests capture the flag's split of parts and where each part sends a member
+// ge:keywords test ctf capture-the-flag ctf_role ctf_target carrier escort defend recover
+// ge:skill bots testing
+#include <vector>
+
+#include "bot/brain/ctf.hpp"
+#include "check.hpp"
+
+namespace sb = ge::shooterbots;
+namespace sh = ge::shooter;
+
+namespace {
+
+// Our base at x 0, theirs at x 2000; four members along the line.
+sb::CtfView view() {
+  sb::CtfView v;
+  v.on = true;
+  v.ours.base = v.ours.at = {0, 0, 0};
+  v.theirs.base = v.theirs.at = {2000, 0, 0};
+  return v;
+}
+std::vector<sb::CtfMember> team(std::vector<float> xs) {
+  std::vector<sb::CtfMember> t;
+  for (size_t i = 0; i < xs.size(); i++)
+    t.push_back({{xs[i], 0, 0}, static_cast<int32_t>(i + 1), true});
+  return t;
+}
+std::vector<sb::CtfRole> roles(const sb::CtfView& v, const std::vector<sb::CtfMember>& t) {
+  std::vector<sb::CtfRole> r;
+  for (size_t i = 0; i < t.size(); i++) r.push_back(sb::ctf_role(v, t, i));
+  return r;
+}
+int count(const std::vector<sb::CtfRole>& r, sb::CtfRole k) {
+  int n = 0;
+  for (sb::CtfRole x : r) n += x == k;
+  return n;
+}
+
+}  // namespace
+
+TEST(with_both_flags_home_one_keeps_the_base_and_the_rest_attack) {
+  const auto t = team({100, 600, 1200, 1800});
+  const auto r = roles(view(), t);
+  CHECK(r[0] == sb::CtfRole::defend);
+  CHECK(count(r, sb::CtfRole::attack) == 3);
+  sh::Vec3f to;
+  CHECK(sb::ctf_target(view(), t, 3, r[3], to) && to.x == 2000);
+}
+
+TEST(members_that_see_no_mates_still_agree_on_one_keeper) {
+  // Each member sees only itself: the far one by number keeps the base, the rest attack.
+  std::vector<sb::CtfRole> r;
+  const std::vector<float> xs = {1800, 100, 600};
+  for (size_t me = 0; me < xs.size(); me++) {
+    auto t = team(xs);
+    for (size_t i = 0; i < t.size(); i++) t[i].known = i == me;
+    r.push_back(sb::ctf_role(view(), t, me));
+  }
+  CHECK(r[0] == sb::CtfRole::defend);
+  CHECK(count(r, sb::CtfRole::attack) == 2);
+}
+TEST(two_or_fewer_keep_no_base) {
+  const auto r = roles(view(), team({100, 600}));
+  CHECK(count(r, sb::CtfRole::attack) == 2);
+}
+
+TEST(the_carrier_runs_home_and_the_others_escort_or_keep_the_base) {
+  sb::CtfView v = view();
+  v.theirs.state = sb::CtfFlagState::carried;
+  v.theirs.carrier = 3;  // the third member
+  const auto t = team({100, 600, 1200, 1800});
+  const auto r = roles(v, t);
+  CHECK(r[2] == sb::CtfRole::carry);
+  CHECK(r[0] == sb::CtfRole::defend);
+  CHECK(r[1] == sb::CtfRole::escort && r[3] == sb::CtfRole::escort);
+  sh::Vec3f to;
+  CHECK(sb::ctf_target(v, t, 2, r[2], to) && to.x == 0);
+  CHECK(sb::ctf_target(v, t, 1, r[1], to) && to.x == 1200);  // to the carrier
+}
+
+TEST(a_dropped_flag_of_its_own_is_touched_by_the_nearest) {
+  sb::CtfView v = view();
+  v.ours.state = sb::CtfFlagState::dropped;
+  v.ours.at = {1150, 0, 0};
+  const auto r = roles(v, team({100, 600, 1200, 1800}));
+  CHECK(r[2] == sb::CtfRole::recover);
+  CHECK(count(r, sb::CtfRole::recover) == 1);
+}
+
+TEST(two_chase_the_carrier_of_its_own_flag_in_a_team_of_four) {
+  sb::CtfView v = view();
+  v.ours.state = sb::CtfFlagState::carried;
+  v.ours.at = {700, 0, 0};
+  v.ours.carrier = 20;  // an enemy
+  const auto t = team({100, 600, 1200, 1800});
+  const auto r = roles(v, t);
+  CHECK(r[1] == sb::CtfRole::recover && r[2] == sb::CtfRole::recover);
+  // Out of sight, he is met on the way to his base.
+  v.ours.at_known = false;
+  sh::Vec3f to;
+  CHECK(sb::ctf_target(v, t, 1, sb::CtfRole::recover, to) && to.x == 2000);
+}
+
+TEST(the_carrier_with_its_own_flag_away_hunts_that_carrier_when_known) {
+  sb::CtfView v = view();
+  v.theirs.state = sb::CtfFlagState::carried;
+  v.theirs.carrier = 1;
+  v.ours.state = sb::CtfFlagState::carried;
+  v.ours.carrier = 20;
+  v.ours.at = {900, 0, 0};
+  const auto t = team({500, 1000});
+  sh::Vec3f to;
+  CHECK(sb::ctf_role(v, t, 0) == sb::CtfRole::carry);
+  CHECK(sb::ctf_target(v, t, 0, sb::CtfRole::carry, to) && to.x == 900);
+  v.ours.at_known = false;  // not known: home, to wait for it
+  CHECK(sb::ctf_target(v, t, 0, sb::CtfRole::carry, to) && to.x == 0);
+}
+
+TEST(no_match_no_part) {
+  sb::CtfView v = view();
+  v.on = false;
+  CHECK(sb::ctf_role(v, team({0, 1}), 0) == sb::CtfRole::none);
+}
