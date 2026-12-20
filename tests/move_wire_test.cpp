@@ -161,3 +161,22 @@ TEST(a_long_command_is_split_in_equal_pieces_under_the_cap) {
   CHECK(wev.has(mv::kJumped));
   CHECK(std::fabs(row[1] - a.pos.y) < 1e-9 && std::fabs(row[2] - a.pos.z) < 1e-9);
 }
+
+TEST(the_lean_rides_the_row_and_its_keys_ride_the_command) {
+  mv::MoveState s;
+  s.lean = -17.25;
+  double row[mv::kWireFields];
+  mv::pack_body(s, row);
+  CHECK_MSG(mv::unpack_body(row).lean == -17.25,
+            "the lean did not survive the body's row; read kits/move/wire.cpp (skill: move)");
+  for (int8_t key = -1; key <= 1; ++key) {
+    mv::MoveCmd cmd;
+    cmd.lean = key;
+    cmd.lean_barred = key == 0;
+    uint8_t bytes[mv::kWireCmdBytes];
+    mv::pack_cmd(cmd, 10, bytes);
+    const mv::MoveCmd got = mv::unpack_cmd(bytes, nullptr);
+    CHECK_MSG(got.lean == key && got.lean_barred == (key == 0),
+              "the lean's keys changed on the wire; read kits/move/wire.cpp (skill: move)");
+  }
+}
