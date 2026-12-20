@@ -56,7 +56,7 @@ endif()
 # (q3/mirror.hpp), its nav walked by the game's own ground and air. The game's own bots stay in the
 # game: this is the shared bots joining its servers.
 if(TARGET shooters_edge_q3_netclient)
-  add_library(bot_q3 STATIC q3/mirror.cpp q3/squad_q3.cpp)
+  add_library(bot_q3 STATIC q3/ctf_q3.cpp q3/mirror.cpp q3/squad_q3.cpp)
   target_link_libraries(bot_q3 PUBLIC bot_squad shooters_edge_q3_netclient)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q3)
   list(APPEND SEBOT_GAMES q3)
