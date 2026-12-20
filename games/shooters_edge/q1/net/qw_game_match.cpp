@@ -234,72 +234,6 @@ void lobby_words(Game& g) {
   sv::announce_flush(g.room->announcer, g.rules->out, g.rules->sv.time);
 }
 
-// A game module's companions outside deathmatch (Quake II's): `addbot [skill]` and `removebot` from
-// the window's player (slot 0), the leader they escort. A single-player game turns cooperative for
-// the first and back for the last one leaving. False when the line is not theirs.
-bool mate_words(Game& g, int slot, const std::string& line) {
-  const size_t space = line.find(' ');
-  const std::string word = line.substr(0, space);
-  if ((word != "addbot" && word != "removebot") || !g.qw || g.host == nullptr || slot != 0)
-    return false;
-  const ge::console::Cvar* dm = g.rules->cvars.find("deathmatch");
-  const cl::ClientModule* cm = g.rules ? cl::client_module(g.rules.calls->form) : nullptr;
-  if (cm == nullptr || cm->companions == nullptr || (dm != nullptr && dm->on())) return false;
-  QwServer& cs = *g.qw;
-  if (!g.mates) g.mates = cm->companions(g.settings.seed);
-  cl::Companions& p = *g.mates;
-  const ge::console::Cvar* coop = g.rules->cvars.find("coop");
-  if (word == "removebot") {
-    const int last = p.last();
-    if (last < 0) {
-      client_print(cs, slot, 2, "There is no companion to send away.\n");
-      return true;
-    }
-    qw_drop(cs, last, "left the game");  // off the rules too
-    p.forget(last);
-    if (p.turned_coop && p.size() == 0) {
-      g.rules.console("coop 0");
-      p.turned_coop = false;
-      client_print(cs, slot, 2, "You play alone again.\n");
-    }
-    return true;
-  }
-  sb::AimSkill skill = sb::AimSkill::average;
-  bool helper = false;
-  std::string bad;
-  const std::string named = space == std::string::npos ? "" : line.substr(space + 1);
-  if (!cl::companion_words(named, skill, helper, bad)) {
-    client_print(cs, slot, 2,
-                 "addbot: unknown word \"" + bad +
-                     "\" (use novice, average or expert, and escort or helper)\n");
-    return true;
-  }
-  const bool turned = coop == nullptr || !coop->on();
-  if (turned) g.rules.console("coop 1");
-  uint32_t held = 0;
-  for (int i = 0; i < sh::kMaxClients; i++)
-    if (cs.clients[i].state != ConnState::free) held |= 1u << i;
-  std::string error;
-  const int at = p.add(g.rules, g.map->spec, skill, held, error, helper);
-  if (at < 0 || !qw_add_local(cs, at, p.name(at), error)) {
-    if (at > 0) {
-      g.rules.drop(at);
-      p.forget(at);
-    }
-    if (turned) g.rules.console("coop 0");
-    client_print(cs, slot, 2, "addbot: " + error + "\n");
-    return true;
-  }
-  if (turned) {
-    p.turned_coop = true;
-    client_print(cs, slot, 2, "The game is cooperative while you have company.\n");
-  }
-  client_print(cs, slot, 2,
-               p.name(at) + " (" + sb::aim_skill_name(skill) + (helper ? ", helper" : "") +
-                   ") joins the game\n");
-  return true;
-}
-
 // The admin's view of the game (qw_referee.hpp); none (`qw` null) while a mod's program plays.
 QwRefereeGame referee_game(Game& g) {
   if (!g.qw || !g.progs_crc.empty() || !g.module.empty() || !g.native_library.empty()) return {};
@@ -374,7 +308,7 @@ bool room_words(void* ctx, int slot, const std::string& line) {
       qw_set_info(*g.qw, slot, "team", name);
     return true;
   }
-  if (!g.room) return mate_words(g, slot, line);
+  if (!g.room) return false;
   cl::Room& r = *g.room;
   QwServer& cs = *g.qw;
   const size_t space = line.find(' ');

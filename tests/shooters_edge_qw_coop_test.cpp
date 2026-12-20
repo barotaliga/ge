@@ -1,11 +1,12 @@
 // Tests: coop over the network (q1/net/qw_coop.hpp): a client joins the window's coop campaign as
-// a server's, sees the window's player and its companions, enters the campaign and is carried
+// a server's, sees the window's player, enters the campaign and is carried
 // onto the next map with everyone; a coop game takes eight players; without coop or a port nobody
 // may join.
 //
 // ge:summary Tests: a client joins the window's coop campaign and follows it to the next map
 // ge:keywords test coop co-op coop-join campaign-door qw_coop sv_port most-players
 // ge:skill net shooter testing
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -93,15 +94,14 @@ struct Coop {
   gn::Transport port, client_port;
   cl::Listen l;
   se::QwClientEnd visitor;
-  explicit Coop(int companions, bool coop = true, bool ours = false,
-                ge::account::Service* accounts = nullptr, bool native = false,
-                std::vector<std::string> remix = {}) {
+  std::vector<se::QwClientEnd*> others;  // more clients, ticked with the visitor
+  explicit Coop(bool coop = true, bool ours = false, ge::account::Service* accounts = nullptr,
+                bool native = false, std::vector<std::string> remix = {}) {
     if (!ours) CHECK_MSG(sv::build_campaign_stub(stub, error), error);
     gn::open_sim_transport(port, net, gn::sim_address(0, kPort));
     gn::open_sim_transport(client_port, net, gn::sim_address(1, kClientPort));
     cl::ListenOptions opt = se::listen_options();
     opt.console = {"deathmatch 0", coop ? "coop 1" : "coop 0"};
-    opt.companions = companions;
     opt.transport = &port;
     opt.player = "host";
     opt.remix_info = std::move(remix);  // what the window's remix tells (remix_info_lines)
@@ -127,6 +127,7 @@ struct Coop {
       g_unix = kUnix0 + now;
       gn::sim_advance(net, now);
       se::client_tick(visitor, now);
+      for (se::QwClientEnd* o : others) se::client_tick(*o, now);
       cl::listen_frame(l, {});
     }
   }
@@ -135,23 +136,21 @@ struct Coop {
 }  // namespace
 
 TEST(a_client_joins_the_windows_coop_game_and_enters_the_campaign) {
-  Coop g(1);
+  Coop g;
   CHECK(g.l.door != nullptr);
   for (int f = 0; f < 400 && g.visitor.stage != se::ClientStage::active; f++) g.run(1);
   CHECK_MSG(g.visitor.stage == se::ClientStage::active, g.visitor.refused);
-  // Slot 0 the host, 1 his companion, 2 the visitor: all three in the campaign's world.
-  CHECK(g.l.server->clients[0].active && g.l.server->clients[1].active &&
-        g.l.server->clients[2].active);
-  CHECK(cl::q1_campaign(g.l)->players[2].active &&
-        cl::q1_campaign(g.l)->players[2].name == "visitor");
+  // Slot 0 the host, 1 the visitor: both in the campaign's world.
+  CHECK(g.l.server->clients[0].active && g.l.server->clients[1].active);
+  CHECK(cl::q1_campaign(g.l)->players[1].active &&
+        cl::q1_campaign(g.l)->players[1].name == "visitor");
   CHECK(se::info_get(g.visitor.userinfos[0], "name") == "host");
   CHECK(se::info_get(g.visitor.userinfos[0], "*bot").empty());
-  CHECK(!se::info_get(g.visitor.userinfos[1], "*bot").empty());  // the companion: a bot
   CHECK(g.l.door_calls->joined(g.l.door) == 1);
 }
 
 TEST(a_joined_client_is_carried_onto_the_next_map_with_everyone) {
-  Coop g(1);
+  Coop g;
   int frames = 0;
   while (!g.l.map_changed && frames < 400) {
     g.run(1);
@@ -159,18 +158,18 @@ TEST(a_joined_client_is_carried_onto_the_next_map_with_everyone) {
   }
   CHECK_MSG(g.l.map_changed && g.l.failed.empty(), g.l.failed);
   CHECK(cl::q1_campaign(g.l)->history.back() == "change second");
-  CHECK(g.l.server->clients[2].active);  // the campaign carried him, before he signed on again
+  CHECK(g.l.server->clients[1].active);  // the campaign carried him, before he signed on again
   g.run(120);
   CHECK_MSG(g.visitor.stage == se::ClientStage::active, g.visitor.refused);
   CHECK(g.visitor.models.size() > 1 && g.visitor.models[1] == "maps/second.bsp");
-  CHECK(cl::q1_campaign(g.l)->players[2].active && g.l.server->clients[2].active);
+  CHECK(cl::q1_campaign(g.l)->players[1].active && g.l.server->clients[1].active);
   CHECK(g.l.door_calls->joined(g.l.door) == 1);
 }
 
 // The door is on sv_protocol hybrid: our client joins through the node, takes the entities as
 // snapshots and is carried onto the next map with everyone; a classic one joins plainly (above).
 TEST(our_client_joins_the_coop_game_through_the_node_and_is_carried_on) {
-  Coop g(1, true, false, nullptr, true);
+  Coop g(true, false, nullptr, true);
   for (int f = 0; f < 400 && g.visitor.stage != se::ClientStage::active; f++) g.run(1);
   CHECK_MSG(g.visitor.stage == se::ClientStage::active, g.visitor.refused);
   CHECK(g.visitor.tunnel != nullptr && gn::tunnel_joined(*g.visitor.tunnel));
@@ -185,14 +184,14 @@ TEST(our_client_joins_the_coop_game_through_the_node_and_is_carried_on) {
   CHECK_MSG(g.visitor.stage == se::ClientStage::active, g.visitor.refused);
   CHECK(g.visitor.models.size() > 1 && g.visitor.models[1] == "maps/second.bsp");
   CHECK(g.visitor.tunnel != nullptr && gn::tunnel_joined(*g.visitor.tunnel));
-  CHECK(cl::q1_campaign(g.l)->players[2].active && g.l.server->clients[2].active);
+  CHECK(cl::q1_campaign(g.l)->players[1].active && g.l.server->clients[1].active);
 }
 
 // A remixed campaign in coop tells everyone who joins its remix in the server info, as a match
 // does, so our client plays it as the host does (`remix_told`), through the node or not.
 TEST(a_remixed_coop_game_tells_its_remix_to_whoever_joins) {
   for (const bool native : {false, true}) {
-    Coop g(1, true, false, nullptr, native,
+    Coop g(true, false, nullptr, native,
            {"serverinfo cr_enabled 1", "serverinfo cr_items q2", "serverinfo cr_monsters q2"});
     for (int f = 0; f < 400 && g.visitor.stage != se::ClientStage::active; f++) g.run(1);
     CHECK_MSG(g.visitor.stage == se::ClientStage::active, g.visitor.refused);
@@ -204,38 +203,52 @@ TEST(a_remixed_coop_game_tells_its_remix_to_whoever_joins) {
 }
 
 TEST(a_coop_game_takes_eight_players_and_refuses_the_ninth) {
-  Coop g(7);  // the host and seven companions
-  g.run(30);
-  CHECK(g.visitor.stage != se::ClientStage::active);
-  CHECK_MSG(g.visitor.refused.find("full") != std::string::npos, g.visitor.refused);
-  CHECK(!cl::q1_campaign(g.l)->players[8].active);
+  Coop g;  // the host, the visitor and seven more: one too many
+  std::array<gn::Transport, 7> ports;
+  std::array<se::QwClientEnd, 7> more;
+  for (size_t k = 0; k < more.size(); k++) {
+    gn::open_sim_transport(ports[k], g.net,
+                           gn::sim_address(static_cast<uint16_t>(2 + k), kClientPort));
+    se::ClientConfig cc;
+    cc.name = "guest" + std::to_string(k);
+    se::client_start(more[k], ports[k], gn::sim_address(0, kPort), cc, 0);
+    g.others.push_back(&more[k]);
+  }
+  g.run(400);
+  int in = g.visitor.stage == se::ClientStage::active ? 1 : 0, full = 0;
+  for (const se::QwClientEnd& c : more) {
+    in += c.stage == se::ClientStage::active ? 1 : 0;
+    full += c.refused.find("full") != std::string::npos ? 1 : 0;
+  }
+  if (g.visitor.refused.find("full") != std::string::npos) full++;
+  CHECK_MSG(in == 7 && full == 1,
+            std::to_string(in) + " joined, " + std::to_string(full) + " told the game is full");
+  CHECK(g.l.door_calls->joined(g.l.door) == 7);
+  g.others.clear();
 }
 
 TEST(a_campaign_without_coop_lets_nobody_join) {
-  Coop g(0, false);
+  Coop g(false);
   CHECK(g.l.door == nullptr);
   g.run(30);
   CHECK(g.visitor.stage != se::ClientStage::active);
 }
 
 TEST(a_client_joins_our_campaign_in_coop_on_a_free_coop_start) {
-  Coop g(1, true, true);
+  Coop g(true, true);
   for (int f = 0; f < 400 && g.visitor.stage != se::ClientStage::active; f++) g.run(1);
   CHECK_MSG(g.visitor.stage == se::ClientStage::active, g.visitor.refused);
   g.run(72);
   const sv::RulesCommon& s = *g.l.server;
-  CHECK(s.clients[2].active && s.sv.edicts[3].health == 100);
-  // The visitor on a start of his own, on neither of the others'. The companion (a bot) has
-  // walked to its leader's shoulder by now (36 units off him, as a companion stands), so the
-  // pair is only held apart as two bodies: beside each other, never one in the other.
+  CHECK(s.clients[1].active && s.sv.edicts[2].health == 100);
+  // The visitor on a coop start of his own, not on the host's start.
   const auto apart = [&](int a, int b, float by) {
     const ge::shooter::Vec3f p = s.sv.edicts[static_cast<size_t>(a)].origin,
                              q = s.sv.edicts[static_cast<size_t>(b)].origin;
     const float dx = p.x - q.x, dy = p.y - q.y;
     return dx * dx + dy * dy > by * by;
   };
-  CHECK(apart(1, 3, 40) && apart(2, 3, 40));
-  CHECK(apart(1, 2, 30));
+  CHECK(apart(1, 2, 40));
   CHECK(sv::qc_of(cl::q1_campaign(g.l)->server)->q.faults == 0);
 }
 
@@ -261,7 +274,7 @@ TEST(a_client_logs_in_on_the_windows_coop_game) {
       &fresh_n);
   f[0] = 7;
   const std::string code = ga::make_code(own.store, 1, g_unix, f).code;
-  Coop g(0, true, false, &own);
+  Coop g(true, false, &own);
   CHECK(g.l.door != nullptr);
   for (int f2 = 0; f2 < 400 && g.visitor.stage != se::ClientStage::active; f2++) g.run(1);
   CHECK_MSG(g.visitor.stage == se::ClientStage::active, g.visitor.refused);

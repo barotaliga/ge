@@ -36,7 +36,7 @@
 // macros and codes filled (`--locs="x,y,z,name;..."` the places it names, `--locdraw=1` their
 // markers).
 // `--server="coop 1"` gives the server those lines before the map starts: with the packs' own
-// program, a coop game in which `--say="addbot"` seats a companion beside the player.
+// program, a coop game (its companions are sebot clients, which this lab starts none of).
 //
 // `--remix=<install>` turns classic remix on with that install the other full game, so `--map` may
 // name one of its maps: its walls in its own textures, its items the played game's; with
@@ -423,7 +423,7 @@ const gl::LabSpec kSpec{
       "who fight in the warmup"},
      {"server", "",
       "with --game: the server's lines before the map starts, ';' between (`coop 1`: a coop "
-      "game, where `--say=addbot` seats a companion)"}},
+      "game)"}},
     "--size=480,270",
     run,
 };

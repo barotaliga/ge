@@ -10,7 +10,7 @@
 //   the one view the reader plays, a recording of its format begun, its next frame, and the
 //   player a multiview recording follows, and what its entities fly as by their effect bits.
 // - **The listen server** (listen.cpp): its own events, its blasts' and hits' look, its world's
-//   effects once a rules frame, its companions.
+//   effects once a rules frame.
 // - **The player's view**: the held weapon, the HUD's snapshot and the field of view its rules
 //   keep themselves, and a recording's held weapon.
 //
@@ -94,7 +94,6 @@ struct Effect;
 enum class DemoRead : uint8_t;
 
 class GameRecording;
-class Companions;
 struct ConvertStream;
 struct ReplayFace;
 enum class DemoFormat : uint8_t;
@@ -252,9 +251,6 @@ struct ClientModule {
   bool (*item_turns)(std::string_view model) = nullptr;
   // Its rules' weapons' view models in their weapon order (remix's renamed looks, `sv_wear`).
   void (*held_view_models)(std::vector<std::string_view>& out) = nullptr;
-  // Its rules seat companions of their own (`addbot` in a single-player or coop game): a party
-  // of them, its hands seeded off `seed` (companions.hpp); null: its rules seat none.
-  std::unique_ptr<Companions> (*companions)(uint32_t seed) = nullptr;
   // ITS WORDS: its rules answer the console's game words themselves (`help` alone, `inven`, ...:
   // net/game_commands.cpp sends them on); false: Quake's impulses stand in where there are some.
   bool rules_words = false;

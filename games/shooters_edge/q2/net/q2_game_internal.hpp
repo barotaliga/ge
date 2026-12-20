@@ -46,7 +46,6 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/content/web_downloads.hpp"
 #include "shooters_edge/classic/content/web_serve.hpp"
-#include "shooters_edge/client/companions.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/client/listen.hpp"
@@ -147,9 +146,6 @@ struct Game {
   // is slot 0, a seat with no connection the window moves; a map the rules ask for is read by the
   // window (`host->asked`) and handed back (`host_change`).
   cl::ListenHost* host = nullptr;
-  // The window's companions outside deathmatch (client/companions.hpp, the rules' client row's):
-  // `addbot` turns a single-player game cooperative for the first one.
-  std::unique_ptr<cl::Companions> mates;
   std::vector<sh::Packet> host_moves;       // the window's player's moves for the next frame
   std::string host_asked;                   // the map last asked of the window, until it comes
   std::shared_ptr<cl::LoadedMap> supplied;  // the map the window read for the change under way
@@ -215,9 +211,6 @@ void host_bind(Game& g);
 void sync_host(Game& g);
 void host_tap(void* ctx, const sv::RulesCommon& rules);
 void take_host_moves(Game& g, std::vector<sh::Packet>& out);
-// The companions onto a level just started: made afresh on it when the rules carried the players,
-// sent away on a new game.
-void mates_follow(Game& g, bool same_rules);
 
 }  // namespace detail::q2_game
 

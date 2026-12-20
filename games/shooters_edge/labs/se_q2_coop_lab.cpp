@@ -498,7 +498,7 @@ void run(gl::Lab& lab) {
                "multiview branch); read the reason above. Skill: replay.");
     if (!e.turned_coop)
       lab.fail("the companion did not turn the single-player game co-op",
-               "Check q2/net/q2_game_host.cpp's mate_words. Skill: bots.");
+               "Check client/listen.cpp's listen_company_port. Skill: bots.");
     std::unique_ptr<cl::LoadedMap> m = cl::load_named_map(files, first, error);
     br::Map read;
     if (m && br::read_bsp(m->file, &read, &error))

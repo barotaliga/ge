@@ -37,73 +37,15 @@ bool deathmatch(const Game& g) {
   return dm != nullptr && dm->on();
 }
 
-// Companions outside deathmatch: `addbot [skill] [escort|helper]` seats one beside the window's
-// player, its leader; `removebot` sends the last away. A single-player game turns cooperative for
-// the first and back for the last one leaving.
-void mate_words(Game& g, bool add, const std::string& named) {
-  const cl::ClientModule* cm = cl::client_module(g.rules.calls->form);
-  if (cm == nullptr || cm->companions == nullptr) {
-    tell(g, "This game has no companions.\n");
-    return;
-  }
-  if (!g.mates) g.mates = cm->companions(static_cast<uint32_t>(g.cfg.seed));
-  cl::Companions& p = *g.mates;
-  if (!add) {
-    const int last = p.last();
-    if (last < 0) {
-      tell(g, "There is no companion to send away.\n");
-      return;
-    }
-    g.rules.drop(last);
-    p.forget(last);
-    if (p.turned_coop && p.size() == 0) {
-      g.rules.console("coop 0");
-      p.turned_coop = false;
-      tell(g, "You play alone again.\n");
-    }
-    return;
-  }
-  sb::AimSkill skill = sb::AimSkill::average;
-  bool helper = false;
-  std::string bad;
-  if (!cl::companion_words(named, skill, helper, bad)) {
-    tell(g, "addbot: unknown word \"" + bad +
-                "\" (use novice, average or expert, and escort or helper)\n");
-    return;
-  }
-  const ge::console::Cvar* coop = g.rules->cvars.find("coop");
-  const bool turned = coop == nullptr || !coop->on();
-  if (turned) g.rules.console("coop 1");
-  uint32_t held = 1u;  // the window's player
-  if (g.net)
-    for (int i = 0; i < sh::kMaxClients; i++)
-      if (g.net->clients[i].stage != Q2Slot::free) held |= 1u << i;
-  std::string error;
-  const int at = p.add(g.rules, g.map->spec, skill, held, error, helper);
-  if (at < 0) {
-    if (turned) g.rules.console("coop 0");
-    tell(g, "addbot: " + error + "\n");
-    return;
-  }
-  if (turned) {
-    p.turned_coop = true;
-    tell(g, "The game is cooperative while you have company.\n");
-  }
-  tell(g, p.name(at) + " (" + sb::aim_skill_name(skill) + (helper ? ", helper" : "") +
-              ") joins the game\n");
-}
-
-// `addbot [words]` and `removebot`: in deathmatch the server's bot seats, else companions.
+// `addbot [words]` and `removebot`: in deathmatch the server's bot seats. Outside it the words are
+// not the game's: a companion is a sebot client (the window starts it, bot_children.hpp).
 bool host_words(void* g, const std::string& line) {
   Game& game = of(g);
   const size_t sp = line.find(' ');
   const std::string word = line.substr(0, sp);
   if (word != "addbot" && word != "removebot") return false;
   const std::string rest = sp == std::string::npos ? std::string() : line.substr(sp + 1);
-  if (!deathmatch(game)) {
-    mate_words(game, word == "addbot", rest);
-    return true;
-  }
+  if (!deathmatch(game)) return false;
   if (word == "removebot") {
     const int slot = bots::bot_seats_last(game.bots);
     if (slot < 0) {
@@ -188,25 +130,6 @@ void host_tap(void* ctx, const sv::RulesCommon& rules) {
 void take_host_moves(Game& g, std::vector<sh::Packet>& out) {
   out.insert(out.end(), g.host_moves.begin(), g.host_moves.end());
   g.host_moves.clear();
-  if (!g.mates || g.mates->size() == 0) return;
-  const int msec = static_cast<int>(ge::core::num::round(g.rules->sv.set.mintic * 1000));
-  g.mates->packets(g.rules, msec, out);
-}
-
-void mates_follow(Game& g, bool same_rules) {
-  if (!g.mates || g.mates->size() == 0) return;
-  cl::Companions& p = *g.mates;
-  std::vector<int> gone;
-  std::string error;
-  if (same_rules) p.enter(g.rules, g.map->spec, true, gone, error);
-  for (int i = p.last(); !same_rules && i > 0; i = p.last()) {
-    gone.push_back(i);
-    p.forget(i);
-  }
-  for (const int i : gone)
-    if ((*g.rules).clients[i].active) g.rules.drop(i);
-  if (p.size() == 0) p.turned_coop = false;
-  if (same_rules && !gone.empty()) tell(g, error + " Your companions leave.\n");
 }
 
 }  // namespace detail::q2_game

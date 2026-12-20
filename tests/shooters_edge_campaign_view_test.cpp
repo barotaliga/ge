@@ -5,13 +5,11 @@
 // eight characters a second, the completed time; and the listen client running the campaign host
 // on the campaign stub (games/shooters_edge/q1/server/test_mod.hpp): its clock, the statistics a
 // joining client is sent, the messages read after a frame, the next map read ahead and entered
-// when the program changes level, and which game the server's lines ask for; in coop, the party
-// of companions seated, carried through the level change and let go.
+// when the program changes level, and which game the server's lines ask for.
 //
 // ge:summary Tests: the campaign's client messages, typed text, and the listen client's campaign
 // ge:keywords test campaign intermission finale cutscene sellscreen cdtrack killedmonster
 // ge:keywords foundsecret setangle typed-text listen_campaign level-change wants_campaign
-// ge:keywords coop party companions addbot removebot
 // ge:skill shooter testing
 #include <cmath>
 #include <memory>
@@ -29,7 +27,6 @@
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/client/q1_campaign.hpp"
-#include "shooters_edge/q1/client/q1_coop_party.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
@@ -235,50 +232,6 @@ TEST(a_map_entered_is_seen_from_the_spawn_s_facing_before_its_first_frame) {
   CHECK_MSG(cl::listen_change(l, stub_map("second"), error), error);
   CHECK_MSG(std::fabs(l.view.y - 135) < 0.01f,
             "entered looking along yaw " + std::to_string(l.view.y) + ", the spawn faces 135");
-}
-
-TEST(a_coop_campaign_seats_companions_carries_them_and_lets_them_go) {
-  ge::progs::Progs stub;
-  std::string error;
-  CHECK_MSG(sv::build_campaign_stub(stub, error), error);
-  cl::Listen l;
-  cl::ListenOptions opt;
-  opt.console = {"deathmatch 0", "coop 1", "teamplay 1"};
-  opt.companions = 2;
-  CHECK_MSG(cl::listen_start(l, stub, stub_map("first"), opt, error), error);
-  CHECK(cl::q1_party(l) != nullptr && cl::party_size(*cl::q1_party(l)) == 2);
-  CHECK(l.server->clients[1].active && l.server->clients[2].active);
-  CHECK(cl::q1_campaign(l)->players[1].active && cl::q1_campaign(l)->players[2].active);
-  // The level change at 1.5 s carries them: on the next map, still seated, made afresh on it.
-  l.next = stub_map("second");
-  int frames = 0;
-  while (!l.map_changed && frames < 400) {
-    cl::listen_frame(l, {});
-    frames++;
-  }
-  CHECK_MSG(l.map_changed && l.failed.empty(), l.failed);
-  CHECK(cl::party_size(*cl::q1_party(l)) == 2);
-  CHECK(l.server->clients[1].active && l.server->clients[2].active);
-  CHECK(cl::q1_party(l)->graph_of == "second");
-  cl::listen_frame(l, {});
-  CHECK(cl::listen_lobby(l, "removebot"));
-  CHECK(cl::party_size(*cl::q1_party(l)) == 1 && !l.server->clients[2].active);
-  CHECK(cl::listen_lobby(l, "addbot expert"));
-  CHECK(cl::party_size(*cl::q1_party(l)) == 1 + 1 &&
-        cl::q1_party(l)->mates[2]->skill == ge::shooterbots::AimSkill::expert);
-  CHECK(!cl::q1_party(l)->mates[2]->work);  // an escort by default
-  // A helper (shooterbots/party.hpp): it works the map near the people, the exit left to them.
-  CHECK(cl::listen_lobby(l, "addbot helper"));
-  CHECK(cl::party_size(*cl::q1_party(l)) == 3 && cl::q1_party(l)->mates[3] &&
-        cl::q1_party(l)->mates[3]->work);
-  CHECK(l.prints.back().find("helper") != std::string::npos);
-  for (int i = 0; i < 72; i++) cl::listen_frame(l, {});
-  CHECK(l.failed.empty());
-  CHECK(cl::q1_party(l)->round.people.exit_held &&
-        cl::q1_party(l)->round.people.humans.size() == 1);
-  CHECK(cl::q1_party(l)->mates[3]->work->way.stats.plans > 0);
-  CHECK(cl::listen_lobby(l, "addbot average spy"));
-  CHECK(l.prints.back().find("unknown word \"spy\"") != std::string::npos);
 }
 
 TEST(a_campaigns_next_map_with_nowhere_to_read_it_from_fails_with_a_reason) {

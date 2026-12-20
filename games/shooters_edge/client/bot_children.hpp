@@ -49,6 +49,9 @@ struct BotChildren {
 // sebot's path beside the running window.
 std::string sebot_program(const BotChildren& b);
 bool sebot_installed(const BotChildren& b);
+// What the player is told when a bot is asked for and sebot is not there.
+inline constexpr const char* kSebotMissing =
+    "Bots are a program of their own, sebot, and it is not installed beside the game.";
 
 // The arguments a bot started for `place` at `skill` on `team` is given (argv[0] sebot's path).
 std::vector<std::string> bot_child_args(const BotChildren& b, const BotPlace& place,

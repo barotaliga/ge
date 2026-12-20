@@ -341,26 +341,6 @@ void vote_map_over(Game& g) {
 // deathmatch) keep it in their own server, so a level change starts the next map on the same
 // server rather than a new one; the players stay seated through it. A lobby's game and a map
 // without brushes make new rules as before.
-// The companions follow onto the campaign's next level (seated, made afresh on its nav); new
-// rules (a new game, deathmatch) send them away, as a map no companion can walk does.
-void mates_follow(Game& g, bool same_rules) {
-  if (!g.mates || g.mates->size() == 0) return;
-  cl::Companions& p = *g.mates;
-  std::vector<int> gone;
-  std::string error;
-  if (same_rules) p.enter(g.rules, g.map->spec, false, gone, error);
-  for (int i = p.last(); !same_rules && i > 0; i = p.last()) {
-    if (g.qw) g.qw->clients[i].rules_active = false;  // never on the new rules
-    gone.push_back(i);
-    p.forget(i);
-  }
-  for (const int i : gone)
-    if (g.qw) qw_drop(*g.qw, i, "left the game");
-  if (p.size() == 0) p.turned_coop = false;
-  if (same_rules && !gone.empty() && g.qw)
-    client_print(*g.qw, 0, 2, error + " Your companions leave.\n");
-}
-
 bool keeps_campaign(const Game& g, const cl::LoadedMap& next) {
   if (g.room || next.spec.brushes == nullptr) return false;
   const sv::GameModule* m = sv::rules_module(g.rules);
@@ -381,7 +361,6 @@ bool next_level_on_same_rules(Game& g, std::shared_ptr<cl::LoadedMap> map, std::
   g.map = std::move(map);
   g.changes++;
   g.failed.clear();
-  mates_follow(g, true);
   host_bind(g);
   return true;
 }
@@ -436,7 +415,6 @@ bool move_to(Game& g, const std::string& name, bool match_over, std::string& err
     cl::room_enter(*g.room, g.rules, g.map->spec);
     g.applied.fill(nullptr);
   }
-  mates_follow(g, false);
   host_bind(g);
   return true;
 }

@@ -125,7 +125,6 @@ bool coop_on(const Listen& l);
 
 // A companion seated now (in a campaign; a single-player one turns cooperative for it); false with
 // the line printed when it cannot be.
-bool seat_companion(Listen& l, sb::AimSkill skill, bool helper = false);
 
 void close_door(Listen& l);
 
