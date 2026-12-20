@@ -394,12 +394,14 @@ bool moon_view(const ba::Scene& s, const ba::SkyPick& sky, size_t map, const std
     float at[3] = {q[0], q[1], q[2] + 8 + kEyeOverFloorU};
     if (ge::brush::cell_at(m, at) != ge::brush::Cell::empty) continue;
     const double from[3] = {at[0], at[1], at[2]};
-    if (ge::brush::march(m, from, d, kMoonReachU, kMoonPaceU, true) != ge::brush::Cell::sky) continue;
+    if (ge::brush::march(m, from, d, kMoonReachU, kMoonPaceU, true) != ge::brush::Cell::sky)
+      continue;
     const double clear = sky_share(m, from, d, kClearRad, kClearRays);
     if (clear < 1) continue;
     // Framed: about half of the wider ring in the walls; then near the start.
     const double frame = sky_share(m, from, d, kFrameRad, kFrameRays);
-    const double near = ge::core::hypot(from[0] - start[0], from[1] - start[1]) / std::max(span, 1.0);
+    const double near =
+        ge::core::hypot(from[0] - start[0], from[1] - start[1]) / std::max(span, 1.0);
     const double score = 1 - 2 * std::fabs(frame - 0.5) - 0.2 * near;
     if (!found || score > best) {
       found = true;
@@ -411,8 +413,9 @@ bool moon_view(const ba::Scene& s, const ba::SkyPick& sky, size_t map, const std
   View v;
   v.id = name + "-moon";
   v.title = name + ": the moon";
-  v.caption = "The map's best view of its moon: from the standing eye that sees it through a sky "
-              "face with its disc clear and the walls framing it.";
+  v.caption =
+      "The map's best view of its moon: from the standing eye that sees it through a sky "
+      "face with its disc clear and the walls framing it.";
   v.map = map;
   v.eye[0] = eye[0] * ge::brush::kUnitM;
   v.eye[1] = eye[2] * ge::brush::kUnitM;

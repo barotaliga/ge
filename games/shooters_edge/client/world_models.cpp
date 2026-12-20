@@ -705,8 +705,8 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     }
     // A brush item in the classic look: its own map's light, as the games drew it (a model of
     // its own file takes no dynamic light, and its faces keep the light they were built with).
-    if (in_place.own_light_items && k.is == ModelKind::Is::brush &&
-        k.own_lit != ModelKind::kNone && !p.infra_red && !p.full_bright && fullbright == 0) {
+    if (in_place.own_light_items && k.is == ModelKind::Is::brush && k.own_lit != ModelKind::kNone &&
+        !p.infra_red && !p.full_bright && fullbright == 0) {
       g.model = k.own_lit;
       const double level =
           in_place.soft_light ? std::pow(double(k.own_level), 2.2) : double(k.own_level);
