@@ -131,6 +131,12 @@ bool bind_map(QwServer& s, const sv::RulesRunner& rules, std::string& error) {
   }
   s.statics_known = static_cast<int>(qc.statics.size());
   sv::clear_frame(qc.out);
+  if (qc.sv.num_edicts > qc.sv.set.max_edicts) {
+    error = "qw_start: the map holds " + std::to_string(qc.sv.num_edicts) +
+            " entities, more than the " + std::to_string(qc.sv.set.max_edicts) +
+            " this server keeps; a game whose maps need more plays through its own rules";
+    return false;
+  }
   s.baselines.assign(static_cast<size_t>(qc.sv.set.max_edicts), EntityState{});
   for (int e = 0; e < qc.sv.num_edicts; e++) {
     s.baselines[static_cast<size_t>(e)].number = e;
