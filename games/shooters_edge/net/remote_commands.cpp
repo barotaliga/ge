@@ -258,8 +258,13 @@ void add_remote_commands(ge::console::Console& con, Remote& r) {
                                          : "You aren't looking for a ranked game.");
           return;
         }
+        const NetModule* game = window_module(r);
+        if (game == nullptr || game->ladder == nullptr) {
+          c.print("This game has no ranked games.");
+          return;
+        }
         std::string said;
-        remote_ranked(r, kLadderFolder, a[1], a.size() > 2 ? a[2] : "", said);
+        remote_ranked(r, game->ladder, a[1], a.size() > 2 ? a[2] : "", said);
         c.print(said);
       });
   con.set_command_related("ranked", "lobby");

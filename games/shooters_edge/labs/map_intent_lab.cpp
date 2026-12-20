@@ -42,6 +42,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/jump_finder.hpp"
 #include "bot/q1/match.hpp"
 #include "brush/compile/compile.hpp"
 #include "brush/compile/plan.hpp"
@@ -51,7 +52,6 @@
 #include "lab/raster.hpp"
 #include "shooter/bsp_world.hpp"
 #include "shooter/intent_draft.hpp"
-#include "shooterbots/jump_finder.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_scan.hpp"

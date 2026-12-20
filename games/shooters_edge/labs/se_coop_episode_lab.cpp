@@ -1,5 +1,5 @@
 // LAB `se-coop-episode`: can a co-op party play an episode through, start to finish? Our campaign
-// in coop on a chain of maps (games/shooters_edge/q1/bots/q1_coop_episode.hpp): a fighter leads,
+// in coop on a chain of maps (games/bot/q1/runs/q1_coop_episode.hpp): a fighter leads,
 // finding each map's way out by its own entities (way_through.hpp), and the companions keep beside
 // him. With
 // `--game` (the player's own release zip, pack or folder) the maps are the pack's, from `--first`
@@ -26,13 +26,13 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/runs/q1_coop_episode.hpp"
+#include "bot/q1/runs/q1_coop_run.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "progs/file.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
-#include "shooters_edge/q1/bots/q1_coop_episode.hpp"
-#include "shooters_edge/q1/bots/q1_coop_run.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "vfs/pak.hpp"
 
@@ -289,7 +289,7 @@ const gl::LabSpec kSpec{
     "se-coop-episode",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/q1/bots/q1_coop_episode.hpp, way_through.hpp and companion.hpp: our "
+    "games/bot/q1/runs/q1_coop_episode.hpp, way_through.hpp and companion.hpp: our "
     "campaign "
     "in coop over a chain of maps",
     "bots",

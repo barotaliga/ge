@@ -6,10 +6,10 @@
 #include "bot/squad/team_nav.hpp"
 
 #include "ai/path.hpp"
-#include "shooterbots/buttons.hpp"
-#include "shooterbots/features.hpp"
-#include "shooterbots/floor_trap.hpp"
-#include "shooterbots/knowledge.hpp"
+#include "bot/brain/buttons.hpp"
+#include "bot/brain/features.hpp"
+#include "bot/brain/floor_trap.hpp"
+#include "bot/brain/knowledge.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 

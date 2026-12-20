@@ -19,15 +19,15 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/knowledge.hpp"
+#include "bot/q1/runs/q1_fight_run.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "nav_top.hpp"
-#include "shooterbots/knowledge.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
-#include "shooters_edge/q1/bots/q1_fight_run.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
 
 namespace {
@@ -301,7 +301,7 @@ const gl::LabSpec kSpec{
     "se-bots",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "kits/shooterbots/fighter.hpp (the mode, the goal, the weapon, the trigger) through "
+    "bot/brain/fighter.hpp (the mode, the goal, the weapon, the trigger) through "
     "fight_run.hpp on the baseline mod over the server's arena",
     "bots",
     "Do the fighters play the baseline mod's deathmatch like players: do they score, die, pick "

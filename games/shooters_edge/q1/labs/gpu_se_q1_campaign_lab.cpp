@@ -19,7 +19,7 @@
 // `--classes` keeps the rows of those names alone.
 //
 // THE PARTY (`--party=1,2,3`): each map played again by a party of that many bots in co-op
-// (coop_episode.hpp's partners, kits/shooterbots/party.hpp: each stop to the nearest bot, the
+// (coop_episode.hpp's partners, bot/brain/party.hpp: each stop to the nearest bot, the
 // exit once nothing is left for any), so the table says how much sooner two or three clear it; a
 // party's picture draws each bot's track in its own colour. With `--beside=1` the leader plays as a
 // person would and the others are helpers beside him (a hosted game's `addbot helper`): a second
@@ -55,6 +55,8 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/runs/q1_coop_episode.hpp"
+#include "bot/q1/runs/q1_coop_run.hpp"
 #include "brush/read.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
@@ -62,8 +64,6 @@
 #include "progs/file.hpp"
 #include "shooters_edge/classicenhance/source.hpp"
 #include "shooters_edge/livemap/route.hpp"
-#include "shooters_edge/q1/bots/q1_coop_episode.hpp"
-#include "shooters_edge/q1/bots/q1_coop_run.hpp"
 #include "shooters_edge/server/bsp_map.hpp"
 #include "vfs/pak.hpp"
 
@@ -663,7 +663,7 @@ const gl::LabSpec kSpec{
     "se-q1-campaign",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "games/shooters_edge/q1/bots/q1_coop_episode.hpp and way_through.hpp (`complete`): Quake's "
+    "games/bot/q1/runs/q1_coop_episode.hpp and way_through.hpp (`complete`): Quake's "
     "campaign "
     "at 100% by a bot alone",
     "bots",

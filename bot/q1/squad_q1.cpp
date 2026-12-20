@@ -9,8 +9,8 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/map_nav.hpp"
 #include "bot/q1/mirror.hpp"
-#include "shooterbots/map_nav.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/profiles/items.hpp"

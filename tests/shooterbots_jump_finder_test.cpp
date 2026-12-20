@@ -1,4 +1,4 @@
-// The jump finder (kits/shooterbots/jump_finder.hpp): a ledge just inside a rocket jump's reach
+// The jump finder (bot/brain/jump_finder.hpp): a ledge just inside a rocket jump's reach
 // is found by its calculated arc; one past any reach is not; a ramp in front of a ledge too high
 // for a plain jump lifts a running jump onto it; the reach and the arc as calculated; the finder is
 // the same twice.
@@ -9,11 +9,11 @@
 #include <cmath>
 #include <vector>
 
+#include "bot/brain/jump_finder.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/pmove.hpp"
-#include "shooterbots/jump_finder.hpp"
 
 namespace sh = ge::shooter;
 

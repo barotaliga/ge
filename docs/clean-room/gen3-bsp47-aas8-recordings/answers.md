@@ -724,3 +724,378 @@ own leading bit, and the third has none. That is 12 lists of 16 in all.
       and "No challenge for address." for none. (printed)
     - Bad challenge, multiplayer: the third generation's single message "No or bad challenge
       for address." (printed)
+
+## Round 5
+
+## 33
+
+The compressed vertex model is the arena vertex model with its vertex frames split in two: a few
+full "base" frames and many small "compressed" frames that are offsets from a base frame.
+
+Header, frames, tag names (read)
+- The header is exactly as you measured: the arena model's fields in the arena model's order, with
+  magic `IDPC` and version 2. A file with any other version is refused, printing that the model
+  "has wrong version" (printed). A file with no frames is refused.
+- The frame record is the arena model's 56-byte frame (bounds min and max, local origin, radius,
+  a 16-byte name).
+- Tag names are stored once for the whole model: tag count records of 64 bytes (a name padded with
+  zeros). A tag is found by comparing its name.
+
+Tags (read)
+- Tags are stored per frame for every tag, as in the arena model: frame count times tag count
+  records, all the tags of frame 0 first, then all of frame 1, and so on. Asking for a frame past
+  the last one gives the last frame.
+- The 12-byte record is three signed 16-bit position words, then three signed 16-bit angle words.
+- Position: each word times 1/64 of a unit (the arena model's position scale). So your tag at rest
+  sits at 7/64, 0, 12654/64 = 0.109, 0, 197.7 units. (derived)
+- Angles: each word times 360/32700 degrees, in the order pitch, yaw, roll. They become three axes
+  by the usual turn of the third generation (the one its entities use for their angles): yaw about
+  the up axis, then pitch, then roll; the axes come out as forward, left and up (the second axis
+  is the negated "right" of that turn). With all three angles 0 the axes are +X, +Y, +Z.
+- Between two frames: the positions are blended linearly by the fraction, the three axes are
+  blended linearly the same way, and each blended axis is then scaled back to length 1 (no
+  re-orthogonalising).
+
+Surfaces (read)
+- The first word of a surface, 7, is the in-memory kind number the exporter left there; the reader
+  overwrites it and never checks it. Treat it as "any value"; a strict reader may accept only 7,
+  which every shipped file has. (measured: you saw 7 in the shipped files)
+- After the 64-byte name come the 14 words exactly as you listed them; every offset is from the
+  surface's own start, and the surface's end offset leads to the next surface.
+- The shader record is the arena model's 68 bytes: a 64-byte material name and a 32-bit index
+  that the reader fills in itself (the stored value is ignored).
+- Triangles (three 32-bit vertex indices) and texture coordinates (two floats a vertex) are as in
+  the arena model. The vertex and triangle limits are the arena model's.
+- The surface name is lowercased on load. If its third character from the end is an underscore
+  (a name ending in "_1", "_2", ...) those last two characters are cut off, so a lower-detail
+  file's surfaces carry the same names as the full one's and one skin fits every detail level.
+
+Base frame positions (read)
+- 8 bytes a vertex, exactly the arena model's vertex: three signed 16-bit words times 1/64 of a
+  unit, then a 16-bit packed normal. The normal's high byte is the latitude, its low byte the
+  longitude, each times 360/256 degrees; the direction is x = cos(lat)·sin(lng),
+  y = sin(lat)·sin(lng), z = cos(lng).
+
+Compressed positions (read)
+- 4 bytes a vertex: one little-endian 32-bit word.
+  - bits 0-7: x offset, bits 8-15: y offset, bits 16-23: z offset. Each is the unsigned byte
+    minus 127, times 0.05 of a unit, so an offset reaches from -6.35 to +6.40 units in steps of
+    0.05 (byte 127 is no offset).
+  - bits 24-31: a normal index into a fixed table of 256 directions. This normal replaces the base
+    frame's normal for this vertex; it is not added to it.
+- The position of a vertex in a frame is the base frame's position plus the offset.
+
+The 256-direction table (derived; built by the rule below and checked against the reference's
+table: every component agrees within 7e-7, the reference's values being this construction rounded
+to 6 decimals)
+- The directions lie on 15 rings around the +Z axis. A ring is given by its angle from +Z
+  (90° is the equator), and the points of a ring are spread evenly in azimuth starting at
+  azimuth 0 (+X) and turning toward +Y. Each direction is
+  (sin a·cos b, sin a·sin b, cos a) for ring angle a and azimuth b. There is no point at either pole.
+- The rings, in table order (ring angle, number of points, the indices they fill):
+  - 90° (equator), 32 points, 0-31
+  - 101.25°, 28 points, 32-59
+  - 112.5°, 24 points, 60-83
+  - 123.75°, 20 points, 84-103
+  - 135°, 16 points, 104-119
+  - 146.25°, 12 points, 120-131
+  - 157.5°, 8 points, 132-139
+  - 168.75°, 4 points, 140-143
+  - 78.75°, 28 points, 144-171
+  - 67.5°, 24 points, 172-195
+  - 56.25°, 20 points, 196-215
+  - 45°, 16 points, 216-231
+  - 33.75°, 12 points, 232-243
+  - 22.5°, 8 points, 244-251
+  - 11.25°, 4 points, 252-255
+  So the equator first, then the rings below it going down, then the rings above it going up; a
+  ring k steps of 11.25° away from the equator has 32 - 4·|k| points, and point j of a ring of n
+  points is at azimuth 360°·j/n.
+
+Frames with no compressed frame (read)
+- Each frame has a 16-bit base frame index and a 16-bit compressed frame index. A compressed index
+  of -1 means the frame has no compressed frame: its base frame is drawn exactly, positions and
+  the base frame's own normals. If the surface's compressed frame count is 0, no frame looks up a
+  compressed frame at all.
+- In the shipped files the frames that are themselves base frames are the ones marked -1 (the
+  exporter makes a new base frame wherever an offset would not fit). (derived from how the
+  indices are used; not counted over the files)
+
+Blending two frames (read)
+- Positions: blend the two base positions by the fraction, then add each frame's compressed offset
+  (if it has one) scaled by that frame's own weight (1 - fraction for the old frame, fraction for
+  the new). Normals: take each frame's normal (the table's when it has a compressed frame, else the
+  base frame's), blend linearly, then scale to length 1.
+
+Finding the file and its levels of detail (read)
+- A model is always asked for by its arena model name (ending ".md3"). Up to three detail levels
+  are looked for, from the lowest (level 2) up to the full one (level 0): level 0 is the name
+  itself, level 1 and 2 add "_1" and "_2" before the extension (head_1.md3, head_2.md3).
+- For each level, with the setting "r_compressModels" (seen) at its default 0, the same name with
+  ".mdc" in place of ".md3" is tried first, then the ".md3" itself. The file's magic decides how
+  it is read (`IDP3` as the arena model, `IDPC` as this one); anything else is skipped.
+- Missing levels are filled as in the arena model (a missing higher level reuses the next lower
+  level found), and the level is picked as in the arena model (projected radius against
+  "r_lodscale" and "r_lodbias" (seen)).
+- One oddity: any model whose path contains "sherman" or "mg42" gets every frame's radius set to
+  256 and its bounds set to -128..128 in each axis (so those models are never culled as off
+  screen). (read)
+- Frame numbers asked for past the end are wrapped or clamped as in the arena model. (read)
+
+## 36
+
+What the loader does with each line (read)
+- A skin name that does not end in ".skin" is not a file: it is one material for every surface.
+- A skin file is read as a stream of words, not by lines. A word ends at whitespace or a comma.
+  A word in double quotes runs to the next double quote (it may hold spaces and commas; the
+  quotes are dropped). Comments of both kinds, "//" to the end of the line and "/*" to "*/", are
+  skipped between words. After the first word of an entry, one comma right after it is skipped
+  if present. Reading stops at the end of the file or at an empty word.
+- Each entry starts with a key word, which is lowercased:
+  - It contains "tag_": the entry is only that word; nothing else is read for it. These are the
+    exporter's tag lines (`tag_head,` with nothing after the comma).
+  - Else it contains "md3_": the entry names a model. The key word is kept whole (up to 64
+    characters) as the model's kind, and the next word is the model's path, kept as written (no
+    extension added, nothing resolved here).
+  - Else it contains "playerscale": the next word is a number, a uniform scale for the character.
+  - Otherwise the key is a surface name and the next word is the material for that surface.
+- So a line with no comma works the same as one with a comma: `playerscale 1.25` is two words.
+  But a line with only one word takes the first word of the next line as its value (except the
+  "tag_" lines). (derived)
+- A surface is matched to a skin entry by exact name, both lowercased; a surface with no entry
+  gets the default material. A skin file with no surface entries at all is refused (the default
+  skin is used instead), except one whose name contains both "loper" and "upper" (one creature's
+  upper body has only tags).
+
+What the game does with the model entries (read)
+- The game asks a skin for a kind by name (compared without case) and gets the path back.
+- "md3_part" is the body part itself, not something hung on a tag: in a lower, upper or head skin
+  it names the part's model file, relative to the character's folder ("models/players/<name>/"),
+  used instead of the default "lower.md3", "upper.md3" or "head.md3". With the skeletal body
+  ("body_<skin>.skin") a lower-body "md3_part" makes the game use vertex models instead.
+- "playerscale" is read from the lower (or whole-body) skin only. It scales the lower part's
+  three axes, and the scale carries through the tags to the torso, head and everything hung on
+  them. No entry means no scaling.
+- The accessories, each hung on a named tag of a part:
+  - "md3_beltr", from the lower skin: on the lower part's tag "tag_bright"
+  - "md3_beltl", from the lower skin: on the lower part's tag "tag_bleft"
+  - "md3_belt", from the upper skin: on the torso's tag "tag_ubelt"
+  - "md3_back", from the upper skin: on the torso's tag "tag_back"
+  - "md3_weapon", from the upper skin: on the torso's tag "tag_weapon" (a weapon that is part of
+    the character)
+  - "md3_weapon2", from the upper skin: on the torso's tag "tag_weapon2"
+  - "md3_hat", from the head skin: on the head's tag "tag_mouth"; not drawn when the character
+    has been shot in the head
+  - "md3_hat2" and "md3_hat3", from the head skin: also on the head's tag "tag_mouth"
+  The first eight of these, in the order listed, can each be hidden by a bit of a hide mask the
+  animation scripts set on the player (bit 0 for "md3_beltr" up to bit 7 for "md3_hat2"); "md3_hat3"
+  cannot be hidden. Each accessory takes the torso's rotation before being placed on its tag.
+- Entries "md3_animscript0" to "md3_animscript7" are looked for in the upper skin too, but the
+  reference's handling of them is broken (every one lands in the same slot, and the tag name it
+  builds is malformed); no shipped skin uses them. (read, and measured below)
+- How an accessory's path is resolved, relative to the character's folder:
+  - If the path contains ".md3", it is the model file: "<folder>/<path>".
+  - Otherwise it names a skin: "<folder>/<path>.skin" is loaded and becomes the accessory's skin.
+    If that skin has an "md3_part" entry, the model is "<folder>/acc/<that entry>"; if not (or the
+    skin is missing) the model is "<folder>/<path>.md3".
+  So `md3_hat, "acc/cap.md3"` loads the cap directly, and `md3_hat, "acc/radio"` loads the skin
+  acc/radio.skin, which names its model under acc/.
+- The model files themselves are then found as in 33 (".mdc" tried before ".md3", detail levels).
+
+Measured in the shipped data (first pack: 396 skin files)
+- Model kinds that appear, counting commented-out lines too: "md3_part" 227, "md3_hat" 137,
+  "md3_beltr" 68, "md3_beltl" 60, "md3_back" 29, "md3_hat2" 20, "md3_weapon" 12, "md3_weapon2" 9,
+  and "playerscale" 9 (values 1.1 to 1.3, written with a space and no comma). No "md3_hat3" and no
+  "md3_animscript" entries.
+- Paths are quoted; commented-out entries use "//"; tag lines are written as `tag_head,` with no
+  value.
+
+## 34
+
+All numbers are little-endian; "word" is a 32-bit integer, "float" a 32-bit float, "short" a
+signed 16-bit integer. Every offset in the header is from the start of the file; every offset in
+a surface is from the start of that surface. (read)
+
+Header, 120 bytes (read)
+- magic `MDSW`, version word (must be 4, otherwise refused, printing that the model "has wrong
+  version" (printed)), the 64-byte model name.
+- two floats: a detail scale and a detail bias for this model (used in 35's level of detail).
+- frame count, bone count, offset of the frames, offset of the bone records, the torso parent
+  bone's index, surface count, offset of the first surface, tag count, offset of the tags, offset
+  of the end. A file with no frames is refused ("has no frames" (printed)).
+- Your body decodes as: scale 1.0, bias 0.0, 776 frames, 70 bones, frames at 120, bones at 692312,
+  torso parent bone 1, 8 surfaces at 697912, 17 tags at 772180, end 773404. The sizes below add up
+  exactly: 120 + 776 x (52 + 70 x 12) = 692312, + 70 x 80 = 697912, and 772180 + 17 x 72 = 773404.
+  (derived)
+- The order in every shipped file is header, frames, bone records, surfaces, tags. (measured)
+- Measured over all 34 skeletal files (first pack and the multiplayer pack): scale is 1.0 in all;
+  bias is 0.0 in 29 and -1.0 in 5.
+
+Frame record: 52 bytes, then 12 bytes for each bone (read)
+- bounds min (3 floats), bounds max (3 floats), local origin (3 floats), radius (float): the same
+  meaning as the arena model's frame, covering every surface at full detail.
+- the root position (3 floats): where the root bone sits in this frame (35).
+- then one 12-byte record per bone, in bone order: four shorts of rotation, of which the first
+  three are pitch, yaw, roll, each short times 360/65536 degrees; the fourth is unused (0 in every
+  shipped file (measured)); then two shorts, pitch and yaw of the direction from the bone's parent
+  to the bone, each times 360/65536 degrees.
+- All of these angles are in the model's own space, not relative to the parent (35).
+
+Bone record: 80 bytes (read)
+- 64-byte name, parent index word (-1 for a root), torso weight float, distance from the parent
+  float (units), flags word: bit 0 set means the bone is a tag point (no vertices hang on it; it
+  only gives a tag's place). No other flag bit is set in the shipped files. (measured)
+- A parent always has a lower index than its child, so bone order is a parent-first order. One
+  shipped body has two roots (bones 0 and 1); all others have one. (measured)
+- Torso weights seen: 0 for the legs, pelvis and lower spine; on one body 0.3, 0.55 and 0.85 up
+  the spine, then 1.0 for the neck, head, arms and the tags on them. Every bone with a torso
+  weight above 0 has the torso parent bone among its ancestors. (measured)
+
+Tag record: 72 bytes (read)
+- 64-byte name, a float, the bone index the tag sits on (that bone carries the tag flag).
+- The float is a torso weight that the reference never uses: posing a tag takes the weight from
+  its bone's record. The two differ on 167 tags in the shipped files (on one body the tag at the
+  back reads 0.85 while its bone reads 1.0). (read; measured)
+
+Surface (read)
+- A 176-byte header: a kind word (8 in every shipped surface; never checked by the reader), a
+  64-byte name, a 64-byte material name, a material index word (filled in by the reader), the
+  smallest vertex count to keep at low detail, a word holding the negated offset of this surface
+  from the start of the file (it leads back to the header), vertex count, vertex offset,
+  triangle count, triangle offset, collapse map offset, bone reference count, bone reference
+  offset, end offset (the next surface follows at the end offset).
+- The material name is empty in every shipped surface, so the material always comes from a skin
+  (36). The surface names are already lower case. (measured)
+- The parts follow the header in the order vertices, triangles, collapse map, bone references.
+  (measured)
+- The vertex and triangle counts are held to the renderer's per-batch limits, as for the arena
+  model; going over them is an error that ends the level (it is not a quiet refusal).
+
+Vertex: 32 bytes, then 20 bytes per weight (read)
+- normal (3 floats), texture coordinates (2 floats), weight count word, then a word and a float
+  that the renderer ignores (a parent index and a distance meant for keeping a vertex at a fixed
+  distance; constant within each shipped surface (measured)).
+- then each weight: bone index word, weight float, offset (3 floats).
+- The bone index is an index into the model's bone records, used directly (not an index into the
+  surface's bone reference list).
+- Up to 5 weights a vertex in the shipped files, and each vertex's weights sum to 1 within 0.001.
+  (measured)
+- Vertices are variable-sized, so they can only be walked one after another.
+
+Triangles: three index words each, into the surface's vertices. (read)
+
+Collapse map: one word per vertex. Entry i names the vertex that vertex i merges into when it is
+dropped. In every shipped surface each entry is lower than its own index (entry 0 is 0), so the
+vertices are stored in the order they are dropped from last to first. (read; measured)
+
+Bone references: a list of bone index words, the bones this surface needs posed: every bone a
+weight uses and all their ancestors (with the torso parent whenever a torso-weighted bone is in
+it). The list is not sorted in 105 of the 150 shipped surfaces. (read; measured)
+
+How the file is found (read)
+- A model asked for by a name containing ".mds" is read from that file; if its magic is `MDSW` it
+  is read as above. There are no detail-level files for this kind. (The game asks for the body as
+  "body.mds" in the character's folder, and uses vertex models if that is missing.)
+
+## 35
+
+What the game hands in (read)
+- Two frame pairs: a legs pair (old frame, new frame, fraction) and a torso pair (old frame, new
+  frame, fraction), plus three torso axes. The torso axes are the torso's turn relative to the
+  legs (the game builds them from its torso angles minus its legs angles, by the standard turn).
+  Where a pair's two frames are the same frame, its fraction is taken as 0. Below, "back" is
+  1 - fraction-toward-new for a pair.
+
+A bone's rotation for the frame (read)
+- Each angle of a pair is blended along the short way: d = new - old wrapped into -180..180
+  degrees, angle = new - back x d (per component, pitch, yaw and roll separately).
+- Torso weight w from the bone record:
+  - w = 0: the legs pair only.
+  - w = 1: the torso pair only.
+  - between: the legs angles L (from the legs pair) and the torso angles T (from the torso pair),
+    then, per component, d = T - L, wrapped into -180..180 only if its size is over 180, and the
+    angle is L + w x d.
+- The three angles become the bone's three axes (forward, left, up) by the standard turn of the
+  third generation (as in 33's tags). This is the bone's rotation in model space: it is not
+  combined with the parent's rotation.
+
+A bone's position for the frame (read)
+- A root bone (parent -1) sits at the frame's root position, blended linearly between the legs
+  pair's two frames (always the legs pair, whatever its torso weight).
+- Any other bone sits at its parent's position plus its distance from the parent times a unit
+  direction. The direction comes from the two offset angles, pitch p and yaw y:
+  (cos p x cos y, cos p x sin y, -sin p).
+- Blending: the old and new directions of a pair are blended linearly by the fraction and scaled
+  back to length 1. For w = 1 the torso pair's direction is used, for w = 0 the legs pair's. For w
+  between, the legs pair's direction and the torso pair's direction (each blended first) are
+  blended linearly by w and scaled back to length 1.
+- So only the root carries a stored position; every other bone's place follows from its parent's
+  place, its fixed distance and the stored direction. Posing must go parent before child (bone
+  index order works, see 34).
+
+The torso turn (read)
+- After every needed bone has its rotation and position, each bone with w > 0 is turned about the
+  torso parent bone's position p (that bone's position as worked out above, before any turn).
+- Let F, L, U be the three torso axes handed in, and define for any vector x:
+  M(x) = w x (x0 x F + x1 x L + x2 x U) + (1 - w) x x.
+  That is a linear blend between the vector turned by the torso axes and the vector unchanged; it
+  is not renormalised, so for a partial weight it is not a pure rotation.
+- An ordinary bone: every point it places (see vertices below) is moved from P to M(P - p) + p.
+  Its position t becomes M(t - p) + p.
+- A tag bone (flag bit 0): its position becomes M(t - p) + p, and each of its three axes a becomes
+  M(a).
+
+Placing a vertex (read)
+- For each weight: take the bone's three axes (after the torso turn, see below) as the rows of a
+  3x3 matrix R, so that R times a vector gives (forward . v, left . v, up . v). The weight's point
+  is R x offset + the bone's position. The vertex is the sum of the weight's points each times its
+  weight.
+- Note the form: each axis is dotted with the offset (the rows are the axes). Building
+  offset0 x forward + offset1 x left + offset2 x up instead would be the transposed turn and
+  would place the shipped vertices wrongly. (measured: on one body's first frame, the points
+  that a multi-weight vertex's weights give lie 0.5 units apart on average with the rows form,
+  and 15.5 units apart with the transposed form)
+- For a torso-weighted bone the torso turn applies to the weight's point: M(R x offset + t - p) + p.
+  (This is what the reference's combined matrix gives.)
+- The normal is the first weight's bone only: R x normal, with that bone's R (after the torso
+  turn), not blended over the weights and not rescaled.
+- Texture coordinates are used as stored.
+
+A tag's place (read)
+- Tags are found by exact name (case matters), searching from a starting tag index the caller
+  gives (so a caller can ask for the next tag with the same name); the found index is returned. A
+  missing tag gives a zero place and zero axes, and -1.
+- The tag's bone and all its ancestors are posed as above (both frame pairs and the torso turn,
+  with the bone record's torso weight). The tag's place is that bone's position and its axes are
+  the bone's three axes (forward, left, up), all in the model's space. The game then puts a model
+  on it as on any tag, using the body entity (the one body carries both pairs, so its tags reflect
+  legs and torso alike).
+
+Level of detail and the collapse map (read)
+- Worked out per surface each time it is drawn, from a factor f between 0 and 1:
+  - single player only: a full-detail flag the game can set gives f = 1 and nothing else applies.
+  - the projected radius: the new legs frame's radius, around the entity's origin plus that
+    frame's local origin, projected as for the arena model (0 when the centre is behind the eye,
+    at most 1). If it is 0, f = 1; otherwise f = projected radius x "r_lodscale" (seen) x the
+    model's detail scale.
+  - a forced-low-detail flag the game can set halves f; a dead-body flag multiplies it by 0.8.
+  - f is reduced by 0.25 x "r_lodbias" (seen) + the model's detail bias, then clamped to 0..1.
+- The kept vertex count n is the vertex count times f, rounded down. With the dead-body flag f is
+  first raised to at least 0.35 and the surface's smallest count is not applied; otherwise n is
+  raised to the surface's smallest count. n is never more than the vertex count.
+- Vertices 0 to n-1 are kept. For each vertex i from n upward, in order, its target is the target
+  of the vertex its collapse entry names (that entry is lower than i, so its target is already
+  known; a kept vertex is its own target). Every triangle's corners are replaced by their targets,
+  and a triangle with two equal corners is dropped. Only the first n vertices are placed. With
+  n equal to the vertex count the triangles are used as stored.
+- The model's detail bias of -1.0 (5 files) therefore keeps those models at full detail unless
+  "r_lodbias" is raised. (derived)
+
+Other drawing rules (read)
+- Culling is the arena model's (the two legs frames' spheres, then their merged boxes); the sphere
+  test is skipped when the game has scaled the entity.
+- Single player: a surface named "h_blink" is drawn only while the game has set the entity's blink
+  flag (eyelids drawn over the open eyes). Multiplayer has no such surface rule: while the blink
+  flag is set, a surface takes the skin entry named "<surface name>_b" if the skin has one.
+- Materials: a surface takes the skin's entry of the same name (36); with no skin it takes the
+  material named in the surface, which is empty in the shipped files.

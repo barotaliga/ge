@@ -1,7 +1,7 @@
 ---
 title: Every guard that reads the static world is blind to a platform over lava; teach it the movers
 date: 2026-11-27
-scope: kits/shooterbots/brink.cpp, kits/shooterbots/keyboard.cpp, kits/shooterbots/buttons.cpp, kits/shooterbots/way_hands.cpp, kits/shooterbots/pilot_jump.cpp
+scope: bot/brain/brink.cpp, bot/brain/keyboard.cpp, bot/brain/buttons.cpp, bot/brain/way_hands.cpp, bot/brain/pilot_jump.cpp
 concepts: [brink, ferry, moving-platform, lava, poke, dodge, unwedge, floor-plate, button-pressed, pillar, ride]
 ---
 

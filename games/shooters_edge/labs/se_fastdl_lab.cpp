@@ -101,8 +101,9 @@ WebRun fetch_over_https(const std::vector<uint8_t>& map, const std::string& file
   }
   wd::WebConfig cfg;
   cfg.base_folder = folder;
+  cfg.referer_scheme = folder == "qw" ? "quake" : "quake2";
   cfg.filelists = false;
-  cfg.kinds = wd::quake_web_kinds();
+  cfg.kinds = folder == "qw" ? wd::quake_web_kinds() : wd::quake2_web_kinds();
   wd::WebDownloads h;
   // The address as a server with no settings but its port tells it, and its certificate's digest.
   wd::web_connect(h, cfg, "https://{server}:" + std::to_string(server.listener.local.port) + "/", 1,

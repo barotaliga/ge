@@ -172,6 +172,11 @@ std::vector<std::string> quake_web_kinds() {
           "pcx", "png", "spr", "tga", "txt", "wad", "wav"};
 }
 
+std::vector<std::string> quake2_web_kinds() {
+  return {"bsp", "dm2", "ent", "jpg", "loc", "md2", "md3", "ogg",
+          "pcx", "png", "sp2", "tga", "txt", "wal", "wav"};
+}
+
 std::string web_base(const std::string& text) {
   // `github:<owner>/<repo>[@<ref>][/<folder>]` or `https://github.com/<owner>/<repo>[/tree/<ref>
   // [/<folder>]]`: the raw files' address, the default branch (`HEAD`) when no ref is named.
@@ -297,7 +302,7 @@ void web_connect(WebDownloads& h, const WebConfig& cfg, const std::string& dlser
   h.on = true;
   h.game_in_base = set;
   h.base = url;
-  h.referer = cfg.referer_scheme + "://" + server;
+  h.referer = cfg.referer_scheme.empty() ? std::string() : cfg.referer_scheme + "://" + server;
   h.said.push_back("[HTTP] Download server at " + url);
 }
 

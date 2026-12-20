@@ -1,7 +1,7 @@
 ---
 title: A campaign bot change is judged on two seeds per map, and a stall is read off the plan log
 date: 2026-11-22
-scope: kits/shooterbots/way_through.cpp, kits/shooterbots/tour.cpp, kits/shooterbots/map_nav.cpp, kits/shooterbots/nav.cpp
+scope: bot/brain/way_through.cpp, bot/brain/tour.cpp, bot/brain/map_nav.cpp, kits/shooterbots/nav.cpp
 concepts: [campaign, tour, complete, seed, stood-still, hopeful, hatch-drop, dead-node, swim]
 ---
 

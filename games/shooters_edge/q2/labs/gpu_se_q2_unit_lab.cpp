@@ -1,8 +1,8 @@
 // LAB `se-q2-unit`: A UNIT OF QUAKE II'S CAMPAIGN PLAYED START TO END BY A SCRIPT
-// (q2/bots/q2_unit.hpp). A fighter plays Quake II's single-player game on its own rules from the
-// unit's first map, finding each map's way out off its entities alone (the exit, else the button,
-// key or trigger that opens the way, else a place not seen yet), through every level change of the
-// unit until an exit leads out of it. God mode is on: the run is about the way through.
+// (bot/q2/runs/q2_unit.hpp). A fighter plays Quake II's single-player game on its own rules from
+// the unit's first map, finding each map's way out off its entities alone (the exit, else the
+// button, key or trigger that opens the way, else a place not seen yet), through every level change
+// of the unit until an exit leads out of it. God mode is on: the run is about the way through.
 //
 // THE TABLE, a map a row: how long he took and where its exit led; the keys on the map and the ones
 // he took; the objectives and secrets the level counts and those found; the help messages; the
@@ -33,6 +33,7 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q2/runs/q2_unit.hpp"
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
@@ -44,7 +45,6 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/livemap/route.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q2/bots/q2_unit.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "vfs/pak.hpp"
 
@@ -485,7 +485,8 @@ void run(gl::Lab& lab) {
              std::to_string(m.helper_left_items), std::to_string(m.helper_strand_kills)});
       for (const std::string& line : m.plan) notes.emplace_back(m.name, line);
       if (!lab.arg("track").empty()) {
-        // The track holds a point every 0.2 s (q2/bots/q2_unit.hpp); --track=1 notes one a second.
+        // The track holds a point every 0.2 s (bot/q2/runs/q2_unit.hpp); --track=1 notes one a
+        // second.
         const size_t every = static_cast<size_t>(std::max(1.0, lab.arg_num("track") * 5 + 0.5));
         for (size_t i = 0; i < m.track.size(); i += every)
           tracks.emplace_back(m.name, "track " +
@@ -556,7 +557,7 @@ const gl::LabSpec kSpec{
     "se-q2-unit",
     gl::LabKind::drive,
     "game:shooters_edge",
-    "q2/bots/q2_unit.hpp: a unit of Quake II's campaign played start to end by a script on "
+    "bot/q2/runs/q2_unit.hpp: a unit of Quake II's campaign played start to end by a script on "
     "Quake II's own rules",
     "bots",
     "Can a script with nothing but each map's entities play a unit of Quake II's campaign from "
@@ -574,7 +575,7 @@ const gl::LabSpec kSpec{
      {"complete", "", "any value: the 100% run (every monster and secret, then the exit)"},
      {"partners", "0",
       "0..3 partners beside him in co-op, the map's work split among them "
-      "(kits/shooterbots/party.hpp); each partner's track in its own colour"},
+      "(bot/brain/party.hpp); each partner's track in its own colour"},
      {"each", "0",
       "with --game, 1: every map of the campaign on its own, in the order a playthrough first "
       "enters it (read off the maps' level changes), as if arrived from the map before it"},

@@ -335,6 +335,10 @@ void q2_client_start(Q2ClientEnd& c, gn::Transport& t, const gn::Address& server
                      const Q2ClientConfig& cfg, double now) {
   c = Q2ClientEnd{};
   c.cfg = cfg;
+  // The web downloads in Quake II's own terms: its folder, its address scheme, its kinds of file.
+  c.cfg.http.base_folder = "baseq2";
+  c.cfg.http.referer_scheme = "quake2";
+  c.cfg.http.kinds = ge::classic::content::quake2_web_kinds();
   c.transport = &t;
   c.outer = &t;
   c.server = server;

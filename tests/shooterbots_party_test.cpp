@@ -1,4 +1,4 @@
-// A party of bots splitting a campaign map's work (kits/shooterbots/party.hpp): each stop to
+// A party of bots splitting a campaign map's work (bot/brain/party.hpp): each stop to
 // the nearest bot, a stop a bot is on kept by him, a held stop skipped by the others, the people's
 // leash, what one bot saw or walked through told to the rest, and what heals left to a hurt person,
 // a member stranded far from everyone asking for a new start, a lift taken one at a time, and a
@@ -12,10 +12,10 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/party.hpp"
 #include "check.hpp"
 #include "shooter/rules_world.hpp"
 #include "shooter/server.hpp"
-#include "shooterbots/party.hpp"
 
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;

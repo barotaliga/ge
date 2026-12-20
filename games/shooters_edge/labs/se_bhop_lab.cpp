@@ -44,6 +44,10 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/features.hpp"
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/pilot.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "bot/squad/team_nav.hpp"
 #include "brush/compile/compile.hpp"
 #include "brush/compile/plan.hpp"
@@ -52,14 +56,10 @@
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
-#include "shooterbots/features.hpp"
-#include "shooterbots/fighter.hpp"
 #include "shooterbots/hops.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooterbots/pilot.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/hop_course.hpp"
 #include "shooters_edge/q1/bots/q1_maps.hpp"
@@ -732,9 +732,9 @@ const gl::LabSpec kSpec{
     "se-bhop",
     gl::LabKind::drive,
     "game:shooters_edge",
-    "kits/shooterbots/pilot.cpp's hop and kits/shooterbots/bot.cpp's air view under the "
+    "bot/brain/pilot.cpp's hop and bot/brain/bot.cpp's air view under the "
     "fighter's "
-    "hands (kits/shooterbots/fighter.hpp) on the hop course "
+    "hands (bot/brain/fighter.hpp) on the hop course "
     "(games/shooters_edge/labs/hop_course.hpp), read by kits/shooterbots/hops.hpp",
     "bots",
     "How well does each bot bunny hop a practice course, section by section, against people?",

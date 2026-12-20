@@ -33,13 +33,13 @@
 #include <thread>
 #include <vector>
 
+#include "bot/brain/handles.hpp"
 #include "bot/brain/nets.hpp"
 #include "bot/squad/feed.hpp"
 #include "bot/squad/squad_games.hpp"
 #include "bot/squad/team.hpp"
 #include "bot/squad/team_view.hpp"
 #include "lab/png.hpp"
-#include "shooterbots/handles.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 

@@ -1,4 +1,4 @@
-// ROCKET JUMPS READ OFF A TRACK (kits/shooterbots/rocket_jumps.hpp): the pilot flies a running
+// ROCKET JUMPS READ OFF A TRACK (bot/brain/rocket_jumps.hpp): the pilot flies a running
 // flip onto a block and a standing one in a shallow room (as the pilot test does), its track and
 // rockets kept; the reader finds each one jump, a flip, running or standing as flown, at the
 // pitch fired, landed on the block's top, and the keys of a turn strafed into it; a rocket gone
@@ -10,11 +10,11 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/rocket_jumps.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooterbots/nav.hpp"
-#include "shooterbots/rocket_jumps.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 
 namespace sh = ge::shooter;
 

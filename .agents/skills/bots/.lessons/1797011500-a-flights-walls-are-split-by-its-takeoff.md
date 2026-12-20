@@ -1,7 +1,7 @@
 ---
 title: A fast flight's walls are split by how it took off before the air's steering is blamed
 date: 2026-11-14
-scope: kits/shooterbots/pilot.cpp, kits/shooterbots/pilot_hop.cpp, kits/shooterbots/pilot_recipes.cpp, kits/shooterbots/bot.cpp
+scope: bot/brain/pilot.cpp, bot/brain/pilot_hop.cpp, bot/brain/pilot_recipes.cpp, bot/brain/bot.cpp
 concepts: [hop, wall, takeoff, recipes, aimland, hopside, trace, flights, line, crash]
 ---
 

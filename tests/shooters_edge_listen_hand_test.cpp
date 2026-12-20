@@ -22,12 +22,12 @@
 #include <vector>
 #include "audio/synth.hpp"
 #include "audio/wav.hpp"
+#include "bot/brain/party.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "golden.hpp"
 #include "progs/vm.hpp"
 #include "save/file.hpp"
-#include "shooterbots/party.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/controls.hpp"
 #include "shooters_edge/client/demo.hpp"

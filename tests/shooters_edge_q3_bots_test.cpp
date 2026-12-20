@@ -12,12 +12,12 @@
 #include <string_view>
 #include <vector>
 
+#include "bot/runs/pilot_run.hpp"
 #include "check.hpp"
 #include "gen3/text.hpp"
 #include "shooterbots/item_tables.hpp"
 #include "shooters_edge/bots/bot_module.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/client/lobby_room.hpp"
 #include "shooters_edge/q3/bots/q3_arsenal.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"

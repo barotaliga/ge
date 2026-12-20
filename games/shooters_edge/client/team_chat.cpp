@@ -13,6 +13,7 @@
 #include "console/cfg.hpp"
 #include "console/clock_macros.hpp"
 #include "shooters_edge/classic/protocol/wire.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 
 #include <algorithm>
@@ -352,9 +353,16 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
 void team_frame(con::Console& c, TeamChat& chat, const hud::Status& status, std::string_view map,
                 int64_t bonuses, const DemoState* state) {
   chat.joined = state != nullptr;
-  // The game, for scripts' `game`: the stream's own protocol, else the game loaded.
+  // The game, for scripts' `game`: the stream's own (QuakeWorld's protocol 28 says `qw`, though
+  // Quake's module reads it; Quake II's 34 `q2`), else the module reading it, else the game loaded.
+  std::string stream;
   if (state != nullptr)
-    chat.game = state->protocol == 34 ? "q2" : state->protocol == 28 ? "qw" : "q1";
+    stream = state->protocol == 34      ? "q2"
+             : state->protocol == 28    ? "qw"
+             : state->module != nullptr ? state->module->id
+                                        : "";
+  if (!stream.empty())
+    chat.game = std::move(stream);
   else if (const con::Cvar* base = c.cvars().find("fs_basegame"); base != nullptr)
     chat.game = base->value;
   // A strict ruleset's match keeps the events that would script a reaction quiet (triggers_quiet).

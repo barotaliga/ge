@@ -20,12 +20,12 @@
 #include <utility>
 #include <vector>
 
+#include "bot/brain/party.hpp"
 #include "bot/q2/squad_q2.hpp"
 #include "bot/squad/company.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
-#include "shooterbots/party.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"

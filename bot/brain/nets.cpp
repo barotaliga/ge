@@ -10,8 +10,8 @@
 #include <iterator>
 #include <vector>
 
+#include "bot/brain/where.hpp"
 #include "shooterbots/net_view.hpp"
-#include "shooterbots/where.hpp"
 
 namespace shooters_edge::net {
 

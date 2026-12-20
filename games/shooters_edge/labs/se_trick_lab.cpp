@@ -9,7 +9,7 @@
 //
 // ONE BOT, an expert's pilot through an expert's keyboard as in a match (shooterbots/fighter.hpp
 // `fighter_pilot`, `--features` over the expert's preset), runs each section from its start to its
-// exit (bots/pilot_run.hpp `run_route`, no server: the lab watches the triggers itself), up to
+// exit (bot/runs/pilot_run.hpp `run_route`, no server: the lab watches the triggers itself), up to
 // `--tries` times, each try a new seed, until one gets through. Every command's box is checked
 // against every teleporter's: the first touched ends the try.
 //
@@ -43,6 +43,10 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/features.hpp"
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/map_nav.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
@@ -51,14 +55,10 @@
 #include "lab/plot.hpp"
 #include "lab/raster.hpp"
 #include "progs/entity_text.hpp"
-#include "shooterbots/features.hpp"
-#include "shooterbots/fighter.hpp"
-#include "shooterbots/map_nav.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooterbots/nav_gaps.hpp"
 #include "shooterbots/traits.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/labs/nav_top.hpp"
@@ -272,7 +272,7 @@ constexpr int kRimAcross = 6;       // each rim node's nearest crossings tried, 
 constexpr float kSpot = 96;         // landings this near one taken are the same spot
 constexpr float kHopLand = 48;      // a hop comes down within this across of its landing node
 constexpr float kHopCost_s = 0.2f;  // and costs its flight and this (a miss is a fall)
-constexpr int kPilotMsec = 13;      // the pilot's command (bots/pilot_run.hpp)
+constexpr int kPilotMsec = 13;      // the pilot's command (bot/runs/pilot_run.hpp)
 void prove_pits(const sh::MoveWorld& world, sb::NavGraph& g, const std::vector<Trigger>& triggers,
                 const sb::NavJumper& jumper, int& tried, int& kept, bool strafed, float fastest) {
   ge::ai::Search search;
@@ -1017,7 +1017,7 @@ const gl::LabSpec kSpec{
     gl::LabKind::drive,
     "game:shooters_edge",
     "one bot on a trick map's course (games/shooters_edge/labs/se_trick_lab.cpp, "
-    "bots/pilot_run.hpp)",
+    "bot/runs/pilot_run.hpp)",
     "bots",
     "Can one bot run a trick map from start to finish, how fast, and where does it fail?",
     {

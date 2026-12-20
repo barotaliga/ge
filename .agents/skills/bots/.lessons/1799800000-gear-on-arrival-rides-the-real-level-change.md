@@ -1,7 +1,7 @@
 ---
 title: Gear on arrival rides the program's own level change, never hand-written parms
 date: 2026-11-27
-scope: games/shooters_edge/q1/bots/q1_arrival_gear.cpp, games/shooters_edge/q1/bots/q1_coop_episode.cpp
+scope: games/shooters_edge/q1/bots/q1_arrival_gear.cpp, bot/q1/runs/q1_coop_episode.cpp
 concepts: [arrival-gear, spawn-parms, set-change-parms, touch, mission-pack, q2-campaign-order]
 ---
 

@@ -1,4 +1,4 @@
-// The fighter's climb out of the water at an edge (kits/shooterbots/fighter.hpp): tried a few
+// The fighter's climb out of the water at an edge (bot/brain/fighter.hpp): tried a few
 // seconds, then the view is the aim's a while, then tried again. A hover sat on hangar1's lip over
 // the bot's pool was never shot while the climb held the view on the edge for ten minutes.
 //
@@ -7,8 +7,8 @@
 // ge:skill shooterbots testing
 #include <cstdint>
 
+#include "bot/brain/fighter.hpp"
 #include "check.hpp"
-#include "shooterbots/fighter.hpp"
 
 namespace sb = ge::shooterbots;
 

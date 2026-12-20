@@ -1,7 +1,7 @@
 ---
 title: Judge co-op helpers with the stand-in mortal, and count what they take from him
 date: 2026-11-28
-scope: kits/shooterbots/party.cpp, kits/shooterbots/fighter_items.cpp, games/shooters_edge/q1/bots/q1_coop_episode.cpp, games/shooters_edge/q2/bots/q2_unit.cpp
+scope: bot/brain/party.cpp, bot/brain/fighter_items.cpp, bot/q1/runs/q1_coop_episode.cpp, bot/q2/runs/q2_unit.cpp
 concepts: [party, helper, co-op, heal, health, armour, share, god, mortal, left-to-people, party-leave-items]
 ---
 

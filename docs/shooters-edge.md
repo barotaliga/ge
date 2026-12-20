@@ -1317,7 +1317,7 @@ everyone, itself among them, another weapon taken up otherwise. The exit is HIS:
 exit's box are closed to the companion's routes and goals and any step into it is turned back, and
 when he has stood a moment within 640 units of an exit it goes to stand beside it, faces him and
 jumps now and then to show him the way out. While he stands still it fidgets as a person does
-(`kits/shooterbots/idle.hpp`: spins, looks at an item in sight, glances at him, hops round him,
+(`bot/brain/idle.hpp`: spins, looks at an item in sight, glances at him, hops round him,
 jumps, sways), stopping a human moment after he moves on. It reads
 only what its client is sent, like every bot here, and its personality's traits set its moves and
 its patience.
@@ -2124,7 +2124,7 @@ recorded for `ge why`, and its play is measured against people's input logs with
 so a change to a bot is shown before and after: frags, deaths, items held and humanness.
 
 **Bots as a team (M18r7).** With `teamplay 1` the bots of one team share a plan
-(`kits/shooterbots/team.hpp`), redone every half second, built on how a team game is
+(`bot/brain/team.hpp`), redone every half second, built on how a team game is
 won: equipment and survival before frags, the best armour's area held, the quad timed and taken
 before the other team, the quad carried to where the enemy was last called out, items left to
 the teammate who needs them, backpacks taken to stack ammunition, and no shot fired across a
@@ -2225,7 +2225,7 @@ reaction plus 100 ms (a quick player, trait 8) to 200 ms (a slow one, trait 2) a
 it steps across the line to him, left and right, turning back at drawn times (an expert's dodge
 trait 8 every 0.2 to 0.6 s, seldom running straight; a 2 every 0.45 to 1.35 s, half the key, half
 the time straight at him), and never to a side the player's box would leave the floor, meet a wall
-or stand in a liquid on (`kits/shooterbots/dodge.hpp`). Not on a jump the route proved, a lift, at a
+or stand in a liquid on (`bot/brain/dodge.hpp`). Not on a jump the route proved, a lift, at a
 door or in the water. Every bot's hit rate fell from 30 % to 27 % on e1m2 with it. Standing (on an
 item, waiting for one), or holding its area, a bot with nobody in sight watches the ways in
 (`shooterbots/watch.hpp`): for each of the area's entries in the map plan, the first node of the way in it

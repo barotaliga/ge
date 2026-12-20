@@ -138,6 +138,8 @@ const NetModule q1_net_module{
     .id = "q1",
     .name = "Quake",
     .server_game = &qw_game,
+    .served_id = "qw",
+    .served_name = "QuakeWorld",
     .tv_port = kTvPort,
     .tv_open = &q1_tv_open,
     .port = kPortServer,
@@ -145,6 +147,7 @@ const NetModule q1_net_module{
     .connect_second = "Second argument to connect is ignored.",
     .record_ext = "qwd",
     .base_folder = "qw",
+    .ladder = kGameFolder,  // the seats its servers offer (qw_login.cpp)
     .record_tail = &record_tail,
     .record_stopped = &record_stopped,
     .login_by_message = false,

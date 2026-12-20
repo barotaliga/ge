@@ -1,7 +1,7 @@
 ---
 title: Re-judge an old switch on today's build; split a loss by who holds the view before building
 date: 2026-11-19
-scope: kits/shooterbots/features.cpp, kits/shooterbots/bot.cpp, kits/shooterbots/pilot.cpp
+scope: bot/brain/features.cpp, bot/brain/bot.cpp, bot/brain/pilot.cpp
 concepts: [features, judging, re-judge, aimhop, circleview, aimground, verdict, head-to-head, flights-by-takeoff, view-writer]
 ---
 

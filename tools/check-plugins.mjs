@@ -327,20 +327,14 @@ const GAME_DEFAULTS = [
   ["a fallback naming a game", new RegExp(`(?:\\?[^:;]*:\\s*|value_or\\(\\s*)(?:\\w+::${GAME_WORD}|${GAME_TEXT})\\s*[;)]`)],
   ["a fallback naming a game", /\bgame_or_quake\b/],
 ];
+// A function's last word naming a game (its `return` right before the function's closing brace):
+// what every other case falls back to.
+const LAST_RETURN = new RegExp(`^\\s*return\\s+(?:\\w+::${GAME_WORD}|${GAME_TEXT})\\s*;`);
 const SHARED_SKIP = new Set(["q1", "q2", "q3", "labs", "bots", "assets", "content", "mods"]);
 const KNOWN_DEFAULTS = [
-  ["classic/content/web_downloads.hpp", 'base_folder = "baseq2"', "M106a (Quake II's folder as every game's web downloads' default)"],
-  ["classic/content/web_downloads.hpp", 'referer_scheme = "quake2"', "M106a (Quake II's scheme as every game's web downloads' default)"],
-  ["classic/protocol/masters.hpp", "family = MasterFamily::qw", "M106a (QuakeWorld's heartbeats when no family is named)"],
-  ["client/demo_convert.hpp", 'game = "id1"', "M106a (Quake's folder for a converted recording's server data)"],
-  ["client/team_chat.cpp", '? "qw" : "q1"', "M106a (a stream of no known protocol reads as Quake's)"],
-  ["cli/hotspots.cpp", '? "q3" : "q1"', "M106a (a hot-spots file of no known game reads as Quake's)"],
-  ["hub/main.cpp", '? "q3" : "q1"', "M106a (a demo of no known format reads as Quake's)"],
-  ["net/remote_internal.hpp", 'kLadderFolder = "id1"', "M106a (the ranked games' ladders kept under Quake's folder)"],
-  ["server/bin/main.cpp", 'ids = "q1"', "M93g (sesv: no fs_basegame means QuakeWorld)"],
-  ["server/bin/main.cpp", ': "qw";', "M93g (sesv: no module means QuakeWorld)"],
   ["classic/flash_blend.hpp", "game = FlashGame::quake", "not a default: the flash is Quake's and QuakeWorld's alone (its enum names only those two)"],
   ["classic/weapon_predict.hpp", "WeaponRules::quake", "not a default: the prediction is Quake's and its mission packs' alone (its enum names only those)"],
+  ["classic/weapon_predict.cpp", "R::quake", "not a default: the prediction is Quake's and its mission packs' alone (its enum names only those)"],
   ["client/remix.cpp", 'kVoice = "q3"', "not a default: the one game with an announcer and awards, which remix lends the others"],
   ["client/remix_voice.cpp", 'kVoiceGame = "q3"', "not a default: the one game with an announcer and awards, which remix lends the others"],
 ];
@@ -348,9 +342,11 @@ const knownSeen = new Set();
 for (const f of files(SE)) {
   const rel = f.slice(SE.length + 1);
   if (!/\.(cpp|hpp|h)$/.test(f) || SHARED_SKIP.has(rel.split("/")[0])) continue;
-  readFileSync(join(ROOT, f), "utf8").split("\n").forEach((line, i) => {
+  const lines = readFileSync(join(ROOT, f), "utf8").split("\n");
+  lines.forEach((line, i) => {
     const code = line.replace(/\/\/.*$/, "");
-    const hit = GAME_DEFAULTS.find(([, re]) => re.test(code));
+    const last = LAST_RETURN.test(code) && /^\}/.test(lines[i + 1] ?? "");
+    const hit = last ? ["a fallback naming a game (a function's last return)"] : GAME_DEFAULTS.find(([, re]) => re.test(code));
     if (!hit) return;
     const k = KNOWN_DEFAULTS.findIndex(([p, snip]) => p === rel && code.includes(snip));
     if (k >= 0) return void knownSeen.add(k);
