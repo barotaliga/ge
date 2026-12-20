@@ -36,7 +36,7 @@
 namespace ge::shooterbots {
 struct Fighter;
 struct NavSettings;
-}
+}  // namespace ge::shooterbots
 #include "shooterbots/bot_arsenal.hpp"
 #include "shooterbots/map_book.hpp"
 #include "shooters_edge/net/client_stage.hpp"

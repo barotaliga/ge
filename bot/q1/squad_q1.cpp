@@ -10,9 +10,9 @@
 #include <vector>
 
 #include "bot/q1/mirror.hpp"
+#include "shooterbots/map_nav.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/net/protocol.hpp"
-#include "shooterbots/map_nav.hpp"
 #include "shooters_edge/profiles/items.hpp"
 #include "shooters_edge/q1/bots/q1_arsenal.hpp"
 #include "shooters_edge/q1/bots/q1_maps.hpp"

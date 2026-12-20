@@ -274,8 +274,8 @@ int listen_bot_port(Listen& l, std::string& said) {
 int listen_company_port(Listen& l, std::string& said) {
   said.clear();
   const ge::console::Cvar* dm = l.server != nullptr ? l.server->cvars.find("deathmatch") : nullptr;
-  if (!l.match || l.campaign_host || l.rules == nullptr || (!l.port && l.opt.transport == nullptr) ||
-      (dm != nullptr && dm->on())) {
+  if (!l.match || l.campaign_host || l.rules == nullptr ||
+      (!l.port && l.opt.transport == nullptr) || (dm != nullptr && dm->on())) {
     said = "Companions join a single-player or co-op game: start one first.";
     return 0;
   }
