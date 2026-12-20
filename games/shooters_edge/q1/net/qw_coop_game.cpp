@@ -1,7 +1,7 @@
 // The dedicated coop server (qw_coop_game.hpp).
 //
 // ge:summary The dedicated coop server: the campaign, its companions, the door, the status
-// ge:keywords dedicated-coop coop-server sv_coop sv_coop_bots campaign companions status
+// ge:keywords dedicated-coop coop-server sv_coop campaign status
 // ge:skill net shooter
 // ge:test tests/shooters_edge_coop_server_test.cpp
 #include "shooters_edge/q1/net/qw_coop_game.hpp"
@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 
-#include "core/num.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/classic/coop.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
@@ -25,11 +24,7 @@ namespace {
 namespace gs = ge::server;
 namespace cl = shooters_edge::client;
 namespace sh = ge::shooter;
-namespace sb = ge::shooterbots;
 namespace sv = shooters_edge::server;
-
-// A companion's move length: the campaign's frame, ms.
-const int kMsec = static_cast<int>(ge::core::num::round(sv::kCampaignStep * 1000));
 
 std::string rule(const gs::ServerConfig& c, const char* name, const char* fallback) {
   const auto it = c.rules.find(name);
@@ -52,14 +47,11 @@ bool load_map(void* ctx, const std::string& name, sv::MapSpec& out, std::string&
   return true;
 }
 
-// The campaign moved maps: the map's sets, and the companions made afresh on it.
+// The campaign moved maps: the map's sets.
 void entered(CoopGame& g) {
   if (g.entered == g.campaign.history.size() || !g.campaign.server) return;
   g.entered = g.campaign.history.size();
   if (g.map && g.map->from_file) sv::use_map_sets(*g.campaign.server, g.map->bsp);
-  std::string error;
-  cl::party_enter(g.party, g.campaign, g.campaign.map, error);
-  if (!error.empty()) g.failed = error;
 }
 
 }  // namespace
@@ -96,12 +88,6 @@ std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& erro
     registered = g->content.registered;
     if (start_map) g->first_map = g->content.first_map;
   }
-  g->bots = std::atoi(rule(c, "sv_coop_bots", "0").c_str());
-  if (g->bots < 0 || g->bots > cl::kPartyMost) {
-    error = "sv_coop_bots " + std::to_string(g->bots) + ": 0 to " + std::to_string(cl::kPartyMost) +
-            " companions";
-    return nullptr;
-  }
   sv::CampaignOptions co;
   co.server.seed = c.seed;
   co.server.loop.max_edicts = 1024;
@@ -125,10 +111,6 @@ std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& erro
   if (!sv::campaign_new_game(g->campaign, *g->program, co, g->first_map, error)) return nullptr;
   g->entered = g->campaign.history.size();
   if (g->map && g->map->from_file) sv::use_map_sets(*g->campaign.server, g->map->bsp);
-  g->party.seed = c.seed;
-  for (int i = 0; i < g->bots; i++)
-    if (cl::party_add(g->party, g->campaign, g->campaign.map, sb::AimSkill::average, error) < 0)
-      return nullptr;
   return g;
 }
 
@@ -136,20 +118,13 @@ bool coop_serve(CoopGame& g, ge::net::Transport& port, std::string& error) {
   const cl::CampaignDoor& d = qw_coop();
   g.door =
       d.open(&g.campaign, port, g.hostname, g.seed, cl::kPartyMost + 1, nullptr, nullptr, error);
-  if (g.door == nullptr) return false;
-  for (int i = 0; i < sh::kMaxClients; i++)
-    if (const auto& m = g.party.mates[static_cast<size_t>(i)])
-      if (!d.seat(g.door, i, m->name, true, error)) return false;
-  return true;
+  return g.door != nullptr;
 }
 
 void coop_frame(CoopGame& g) {
   if (!g.campaign.server) return;
-  g.party.packets.clear();
-  cl::party_packets(g.party, *g.campaign.server, kMsec, g.party.packets);
   std::string error;
-  if (!sv::campaign_frame(g.campaign, g.party.packets.data(),
-                          static_cast<int>(g.party.packets.size()), error)) {
+  if (!sv::campaign_frame(g.campaign, nullptr, 0, error)) {
     g.failed = error;
     return;
   }
@@ -163,20 +138,15 @@ void coop_frame(CoopGame& g) {
 
 void coop_net_frame(CoopGame& g, int64_t now_us) {
   if (!g.campaign.server || g.door == nullptr) return;
-  g.party.packets.clear();
-  cl::party_packets(g.party, *g.campaign.server, kMsec, g.party.packets);
   std::string error;
-  if (!qw_coop().frame(g.door, g.party.packets.data(), static_cast<int>(g.party.packets.size()),
-                       now_us, error)) {
+  if (!qw_coop().frame(g.door, nullptr, 0, now_us, error)) {
     g.failed = error;
     return;
   }
   entered(g);
 }
 
-int coop_seated(const CoopGame& g) {
-  return cl::party_size(g.party) + (g.door != nullptr ? qw_coop().joined(g.door) : 0);
-}
+int coop_seated(const CoopGame& g) { return g.door != nullptr ? qw_coop().joined(g.door) : 0; }
 
 uint64_t coop_hash(const CoopGame& g) {
   return g.campaign.server ? sh::server_hash(g.campaign.server->sv) : 0;
@@ -188,7 +158,6 @@ std::string coop_status(const CoopGame& g) {
   const ge::console::Cvar* skill =
       g.campaign.server ? g.campaign.server->cvars.find("skill") : nullptr;
   out += " coop=1 skill=" + (skill ? skill->value : std::string("?"));
-  out += " bots=" + std::to_string(cl::party_size(g.party));
   out += " joined=" + std::to_string(g.door != nullptr ? qw_coop().joined(g.door) : 0);
   if (g.door == nullptr) out += " offline";
   return out;

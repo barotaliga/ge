@@ -165,8 +165,6 @@ constexpr gs::GameRule kEndpointRules[] = {
     // The coop campaign in place of a match (qw_coop_game.hpp): the endpoint's, never a mod's.
     {"sv_coop", "Whether the server plays the game folder's campaign in coop, not a match.",
      nullptr, "0: a match (the default); 1: the campaign in coop"},
-    {"sv_coop_bots", "The companion bots playing beside the players in coop.", nullptr,
-     "0: none (the default); 1..7: that many"},
     {"skill", "The monsters' skill for everyone in coop.", nullptr,
      "0: easy; 1: normal (the default); 2: hard; 3: nightmare"},
     {"sv_friendlyfire", "Whether one player's shots harm another in coop.", nullptr,

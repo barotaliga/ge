@@ -33,7 +33,7 @@
 // match.
 //
 // COOP (`sv_coop 1`, a dedicated server only): the game folder's campaign in coop in place of a
-// match, with `sv_coop_bots` companions, listed as coop (qw_coop_game.hpp).
+// match, listed as coop (qw_coop_game.hpp); companions join it as sebot clients.
 //
 // A LISTEN SERVER is the same game in the window's process (client/listen.hpp's `ListenHost` in
 // `ServerConfig::host`): the window's program, map and lines, its player slot 0 (a local seat
