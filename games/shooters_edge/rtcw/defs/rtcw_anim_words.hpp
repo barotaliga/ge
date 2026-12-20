@@ -17,6 +17,7 @@
 // ge:test tests/rtcw_anim_table_test.cpp
 #pragma once
 
+#include "gen3/oob.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_built.hpp"
 
 #include <cstddef>
@@ -111,15 +112,8 @@ inline bool same(std::string_view a, std::string_view b) {
   return true;
 }
 
-// A whole number as the game reads one: blanks skipped, a sign, then digits; 0 when none.
-inline int32_t whole(std::string_view s) {
-  size_t i = 0;
-  while (i < s.size() && (s[i] == ' ' || (s[i] >= '\t' && s[i] <= '\r'))) ++i;
-  bool minus = false;
-  if (i < s.size() && (s[i] == '+' || s[i] == '-')) minus = s[i++] == '-';
-  uint32_t v = 0;
-  while (i < s.size() && s[i] >= '0' && s[i] <= '9') v = v * 10u + uint32_t(s[i++] - '0');
-  return minus ? int32_t(0u - v) : int32_t(v);
-}
+// A whole number as the game reads one: blanks skipped, a sign, then digits; 0 when none (the
+// kit's reader of a C library number).
+inline int32_t whole(std::string_view s) { return gen3::packet_number(s); }
 
 }  // namespace ge::classic::rtcw_anim

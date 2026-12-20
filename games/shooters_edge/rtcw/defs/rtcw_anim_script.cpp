@@ -140,6 +140,17 @@ struct Define {
   std::array<uint32_t, 2> bits{};
 };
 
+// A bit condition's values are terms: a phrase (its words joined by single spaces) closed by a
+// joint (`and`, `minus` or its synonym `not`), a comma, or the line's end. A `none` anywhere sets
+// the unused bit at once and is no word of a phrase; `none,` also ends the condition, dropping the
+// phrase it interrupts.
+enum class Close : uint8_t { kAnd, kMinus, kComma, kLine, kNoneComma };
+
+struct Term {
+  std::string phrase;
+  Close close = Close::kLine;
+};
+
 class Reader {
  public:
   Reader(std::string_view text, RtcwRelease release, RtcwAnimTable& table, RtcwAnimScript& out)
@@ -178,6 +189,8 @@ class Reader {
     }
   }
   Names conds() const { return Names(kConds).first(size_t(rtcw_conds(release_))); }
+  Term term(std::array<uint32_t, 2>& result);
+  bool phrase_bits(int cond, const std::string& phrase, std::array<uint32_t, 2>& pool);
   bool bits(int cond, std::array<uint32_t, 2>& result);
   bool conditions(RtcwAnimItem& item);
   bool commands(RtcwAnimItem& item);
@@ -196,79 +209,85 @@ class Reader {
   RtcwAnimList* list_ = nullptr;
 };
 
-// The bits of one bit condition's values, to a comma or the line's end. The values gather: each
-// adds its bit to `gathered`, which is then added to (or, after MINUS, taken from) the result.
-bool Reader::bits(int cond, std::array<uint32_t, 2>& result) {
-  result[0] = 0;  // the shipped game clears only the first word
-  std::array<uint32_t, 2> gathered{};
-  std::string value;
-  bool minus = false;
-  for (bool end = false; !end;) {
-    std::string_view word = w_.word(true);
-    std::string token(word);
+Term Reader::term(std::array<uint32_t, 2>& result) {
+  Term t;
+  for (;;) {
+    const std::string_view word = w_.word(true);
     if (word.empty()) {
       w_.back();
-      end = true;
-      if (value.empty()) break;
+      return t;
     }
-    if (token == ",") end = true;
-    if (same(token, "none")) {
+    if (word == ",") {
+      t.close = Close::kComma;
+      return t;
+    }
+    const bool none = same(word, "none"), none_comma = same(word, "none,");
+    if (none || none_comma) {
       set_bit(result, 0);
-      continue;
+      if (none) continue;
+      t.close = Close::kNoneComma;
+      return t;
     }
-    if (same(token, "none,")) {
-      set_bit(result, 0);
-      end = true;
-      continue;
+    if (same(word, "and") || same(word, "minus") || same(word, "not")) {
+      t.close = same(word, "and") ? Close::kAnd : Close::kMinus;
+      return t;
     }
-    if (same(token, "not")) token = "minus";
-    const bool joint = same(token, "and") || same(token, "minus");
-    if (!end && !joint) {
-      if (token.back() == ',') {
-        end = true;
-        token.pop_back();
-      }
-      if (!value.empty()) value += ' ';
-      value += token;
+    const bool comma = word.back() == ',';
+    if (!t.phrase.empty()) t.phrase += ' ';
+    t.phrase += word.substr(0, word.size() - (comma ? 1 : 0));
+    if (comma) {
+      t.close = Close::kComma;
+      return t;
     }
-    if (!joint && !end) continue;
-    if (value.empty()) {
-      if (end)
-        return fail("a condition ends before its value; next: name a value before the comma");
-      if (same(token, "minus")) {
-        minus = true;
+  }
+}
+
+// The bits a phrase names, into `pool`: `all` and a define replace the pool, a value's own name
+// adds its bit to it (names gather until an `all` or a define).
+bool Reader::phrase_bits(int cond, const std::string& phrase, std::array<uint32_t, 2>& pool) {
+  if (same(phrase, "all")) {
+    pool = {~0u, ~0u};
+    return true;
+  }
+  for (const Define& d : defines_[size_t(cond)]) {
+    if (same(d.name, phrase)) {
+      pool = d.bits;
+      return true;
+    }
+  }
+  const int n = find(values_of(cond), phrase);
+  if (n < 0)
+    return fail("'" + phrase + "' is no value of " + std::string(kConds[cond]) +
+                " and no define; next: spell it as the game names it, or define it");
+  set_bit(pool, n);
+  return true;
+}
+
+// One bit condition's values folded into `result`: each term's bits added, or taken away once a
+// `minus` has been read (it holds for the rest of the condition).
+bool Reader::bits(int cond, std::array<uint32_t, 2>& result) {
+  result[0] = 0;  // the shipped game clears only the first word
+  std::array<uint32_t, 2> pool{};
+  bool take_away = false;
+  for (;;) {
+    const Term t = term(result);
+    if (t.close == Close::kNoneComma) return true;
+    if (t.phrase.empty()) {
+      if (t.close == Close::kLine) return true;
+      if (t.close == Close::kMinus) {
+        take_away = true;
         continue;
       }
-      return fail("'" + token + "' where a value was due; next: name a value before it");
+      if (t.close == Close::kComma)
+        return fail("a condition ends before its value; next: name a value before the comma");
+      return fail("'and' where a value was due; next: name a value before it");
     }
-    if (same(value, "all")) {
-      gathered = {~0u, ~0u};
-    } else {
-      int found = -1;
-      const std::vector<Define>& defs = defines_[size_t(cond)];
-      for (size_t i = 0; i < defs.size() && found < 0; ++i)
-        if (same(defs[i].name, value)) found = int(i);
-      if (found >= 0) {
-        gathered = defs[size_t(found)].bits;
-      } else {
-        const int n = find(values_of(cond), value);
-        if (n < 0)
-          return fail("'" + value + "' is no value of " + std::string(kConds[cond]) +
-                      " and no define; next: spell it as the game names it, or define it");
-        set_bit(gathered, n);
-      }
-    }
-    if (minus) {
-      result[0] &= ~gathered[0];
-      result[1] &= ~gathered[1];
-    } else {
-      result[0] |= gathered[0];
-      result[1] |= gathered[1];
-    }
-    value.clear();
-    if (same(token, "minus")) minus = true;
+    if (!phrase_bits(cond, t.phrase, pool)) return false;
+    for (size_t i = 0; i < 2; ++i)
+      result[i] = take_away ? result[i] & ~pool[i] : result[i] | pool[i];
+    if (t.close == Close::kMinus) take_away = true;
+    if (t.close == Close::kComma || t.close == Close::kLine) return true;
   }
-  return true;
 }
 
 bool Reader::conditions(RtcwAnimItem& item) {
