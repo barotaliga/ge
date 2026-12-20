@@ -1,11 +1,13 @@
-// MetalFX's scalers on the Metal side path (M105f; metal_side.hpp § METALFX): the scalers made for
-// a pair of sizes and formats, refused where the GPU or MetalFX will not take them, and one frame
-// through a scaler over side images, after the packed depth is written into the depth texture a
-// temporal scaler reads. Apple builds with metal-cpp only (metal_side.cpp holds the stubs).
+// MetalFX on the Metal side path (M105f, M105i; metal_side.hpp § METALFX, § FRAME GENERATION):
+// the scalers made for a pair of sizes and formats, refused where the GPU or MetalFX will not take
+// them, and one frame through a scaler over side images, after the packed depth is written into
+// the depth texture a temporal scaler reads; the frame interpolator, which makes the frame between
+// two drawn ones the same way. Apple builds with metal-cpp only (metal_side.cpp holds the stubs).
 //
-// ge:summary MetalFX spatial and temporal scalers over the Metal side path's shared images
+// ge:summary MetalFX scalers and frame interpolator over the Metal side path's shared images
 // ge:keywords gpu native-side-path metal metalfx upscale temporal-scaler spatial-scaler
-// ge:keywords make_scaler unpack-depth jitter motion-vectors metal_side
+// ge:keywords make_scaler unpack-depth jitter motion-vectors metal_side frame-generation
+// ge:keywords frame-interpolator make_interpolator interpolate
 // ge:skill gpu
 // ge:test tests/gpu_metal_side_test.cpp
 #if defined(GE_GPU_NATIVE_METAL)
@@ -85,7 +87,38 @@ bool make_unpack(MetalSide::Impl& m, std::string* why) {
   return true;
 }
 
+// Write the packed depth image into the depth texture MetalFX reads.
+void encode_unpack(MetalSide::Impl& m, MTL::CommandBuffer* cb, MTL::Texture* depth,
+                   MTL::Texture* packed) {
+  MTL::RenderPassDescriptor* rp = MTL::RenderPassDescriptor::renderPassDescriptor();
+  MTL::RenderPassDepthAttachmentDescriptor* da = rp->depthAttachment();
+  da->setTexture(depth);
+  da->setLoadAction(MTL::LoadActionDontCare);
+  da->setStoreAction(MTL::StoreActionStore);
+  MTL::RenderCommandEncoder* enc = cb->renderCommandEncoder(rp);
+  enc->setRenderPipelineState(m.unpack_depth.get());
+  enc->setDepthStencilState(m.unpack_state.get());
+  enc->setFragmentTexture(packed, 0);
+  enc->drawPrimitives(MTL::PrimitiveTypeTriangle, NS::UInteger{0}, NS::UInteger{3});
+  enc->endEncoding();
+}
+
+// A private Depth32Float texture MetalFX reads, written by the unpacking pass.
+NS::SharedPtr<MTL::Texture> make_depth(MTL::Device* device, uint32_t width, uint32_t height,
+                                       MTL::TextureUsage usage) {
+  MTL::TextureDescriptor* td = MTL::TextureDescriptor::texture2DDescriptor(
+      MTL::PixelFormatDepth32Float, width, height, false);
+  td->setUsage(MTL::TextureUsageRenderTarget | usage);
+  td->setStorageMode(MTL::StorageModePrivate);
+  return NS::TransferPtr(device->newTexture(td));
+}
+
 }  // namespace
+
+std::string metal::frame_gen_on(MTL::Device* device) {
+  // The class is looked up at run time: before macOS 26 it is missing and the answer is false.
+  return MTLFX::FrameInterpolatorDescriptor::supportsDevice(device) ? "metalfx" : std::string{};
+}
 
 std::string metal::metalfx_on(MTL::Device* device) {
   if (MTLFX::TemporalScalerDescriptor::supportsDevice(device)) return "metalfx";
@@ -135,11 +168,8 @@ MetalSide::ScalerId MetalSide::make_scaler(const ScalerDesc& d, std::string* why
     s.temporal = NS::TransferPtr(desc->newTemporalScaler(m.device.get()));
     if (s.temporal) {
       s.temporal->setDepthReversed(d.depth_reversed);
-      MTL::TextureDescriptor* td = MTL::TextureDescriptor::texture2DDescriptor(
-          MTL::PixelFormatDepth32Float, d.in_width, d.in_height, false);
-      td->setUsage(MTL::TextureUsageRenderTarget | s.temporal->depthTextureUsage());
-      td->setStorageMode(MTL::StorageModePrivate);
-      s.depth = NS::TransferPtr(m.device->newTexture(td));
+      s.depth =
+          make_depth(m.device.get(), d.in_width, d.in_height, s.temporal->depthTextureUsage());
     }
   } else {
     NS::SharedPtr<MTLFX::SpatialScalerDescriptor> desc =
@@ -199,17 +229,7 @@ bool MetalSide::upscale(ScalerId which, const UpscaleFrame& f, std::string* why)
           s.spatial->encodeToCommandBuffer(cb);
           return;
         }
-        MTL::RenderPassDescriptor* rp = MTL::RenderPassDescriptor::renderPassDescriptor();
-        MTL::RenderPassDepthAttachmentDescriptor* da = rp->depthAttachment();
-        da->setTexture(s.depth.get());
-        da->setLoadAction(MTL::LoadActionDontCare);
-        da->setStoreAction(MTL::StoreActionStore);
-        MTL::RenderCommandEncoder* enc = cb->renderCommandEncoder(rp);
-        enc->setRenderPipelineState(m.unpack_depth.get());
-        enc->setDepthStencilState(m.unpack_state.get());
-        enc->setFragmentTexture(depth->texture.get(), 0);
-        enc->drawPrimitives(MTL::PrimitiveTypeTriangle, NS::UInteger{0}, NS::UInteger{3});
-        enc->endEncoding();
+        encode_unpack(m, cb, s.depth.get(), depth->texture.get());
         MTLFX::TemporalScaler* t = s.temporal.get();
         t->setColorTexture(colour->texture.get());
         t->setDepthTexture(s.depth.get());
@@ -223,6 +243,93 @@ bool MetalSide::upscale(ScalerId which, const UpscaleFrame& f, std::string* why)
         t->setMotionVectorScaleY(f.motion_scale_y);
         t->setReset(f.reset);
         t->encodeToCommandBuffer(cb);
+      },
+      why);
+}
+
+MetalSide::InterpolatorId MetalSide::make_interpolator(const InterpolatorDesc& d,
+                                                       std::string* why) {
+  Impl& m = *impl_;
+  if (d.colour == Format::rg16f || d.output == Format::rg16f || d.width == 0 || d.height == 0) {
+    *why = "A MetalFX frame interpolator takes RGBA frames of a size.";
+    return 0;
+  }
+  if (m.caps.frame_gen != "metalfx") {
+    *why = "This Mac has no MetalFX frame interpolator (it needs macOS 26).";
+    return 0;
+  }
+  NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();
+  metal::Interpolator in;
+  in.desc = d;
+  NS::SharedPtr<MTLFX::FrameInterpolatorDescriptor> desc =
+      NS::TransferPtr(MTLFX::FrameInterpolatorDescriptor::alloc()->init());
+  desc->setColorTextureFormat(metal::pixel_format(d.colour));
+  desc->setOutputTextureFormat(metal::pixel_format(d.output));
+  desc->setDepthTextureFormat(MTL::PixelFormatDepth32Float);
+  desc->setMotionTextureFormat(MTL::PixelFormatRG16Float);
+  desc->setInputWidth(d.width);
+  desc->setInputHeight(d.height);
+  desc->setOutputWidth(d.width);
+  desc->setOutputHeight(d.height);
+  in.fi = NS::TransferPtr(desc->newFrameInterpolator(m.device.get()));
+  if (in.fi) {
+    in.fi->setDepthReversed(d.depth_reversed);
+    in.depth = make_depth(m.device.get(), d.width, d.height, in.fi->depthTextureUsage());
+  }
+  pool->release();
+  if (!in.fi || !in.depth) {
+    *why = "MetalFX refused a frame interpolator for this size and these formats.";
+    return 0;
+  }
+  m.interpolators.push_back(std::move(in));
+  return static_cast<InterpolatorId>(m.interpolators.size());
+}
+
+bool MetalSide::interpolate(InterpolatorId which, const InterpolateFrame& f, std::string* why) {
+  Impl& m = *impl_;
+  if (which == 0 || which > m.interpolators.size()) {
+    *why = "That frame interpolator is not the side path's.";
+    return false;
+  }
+  metal::Interpolator& in = m.interpolators[which - 1];
+  const InterpolatorDesc& d = in.desc;
+  Image* previous = m.get(f.previous);
+  Image* colour = m.get(f.colour);
+  Image* depth = m.get(f.depth);
+  Image* motion = m.get(f.motion);
+  Image* output = m.get(f.output);
+  const auto ours = [&](const Image* im, Format format) {
+    return im != nullptr && !im->handed_over && im->width == d.width && im->height == d.height &&
+           im->format == format;
+  };
+  if (!ours(previous, d.colour) || !ours(colour, d.colour) || !ours(depth, Format::rgba8) ||
+      !ours(motion, Format::rg16f) || !ours(output, d.output) || output == colour ||
+      output == previous) {
+    *why = "The interpolator's images are not the side path's, or not its size and formats.";
+    return false;
+  }
+  if ((!m.unpack_depth || !m.unpack_state) && !make_unpack(m, why)) return false;
+  return m.run(
+      {previous, colour, depth, motion, output},
+      [&](MTL::CommandBuffer* cb) {
+        encode_unpack(m, cb, in.depth.get(), depth->texture.get());
+        MTLFX::FrameInterpolator* fi = in.fi.get();
+        fi->setPrevColorTexture(previous->texture.get());
+        fi->setColorTexture(colour->texture.get());
+        fi->setDepthTexture(in.depth.get());
+        fi->setMotionTexture(motion->texture.get());
+        fi->setOutputTexture(output->texture.get());
+        fi->setMotionVectorScaleX(f.motion_scale_x);
+        fi->setMotionVectorScaleY(f.motion_scale_y);
+        fi->setJitterOffsetX(f.jitter_x);
+        fi->setJitterOffsetY(f.jitter_y);
+        fi->setDeltaTime(f.delta_time);
+        fi->setNearPlane(f.near_plane);
+        fi->setFarPlane(f.far_plane);
+        fi->setFieldOfView(f.fov_y_degrees);
+        fi->setAspectRatio(f.aspect);
+        fi->setShouldResetHistory(f.reset);
+        fi->encodeToCommandBuffer(cb);
       },
       why);
 }

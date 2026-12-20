@@ -14,6 +14,7 @@
 // ge:summary Native GPU capabilities beside Dawn: mesh shaders, VRS, async compute, sharing
 // ge:keywords gpu native-side-path vulkan mesh-shaders variable-rate-shading vrs async-compute
 // ge:keywords external-memory shared-semaphore compute-queue native_caps probe_native metalfx
+// ge:keywords frame-generation frame_gen
 // ge:skill gpu
 // ge:test tests/gpu_native_caps_test.cpp
 #pragma once
@@ -42,6 +43,9 @@ struct NativeCaps {
   // The platform's own upscalers ("metalfx": MetalFX's spatial and temporal scalers;
   // "metalfx-spatial": the spatial one alone); empty: none (M105f).
   std::string upscaler;
+  // The platform's own frame generation ("metalfx": MetalFX's frame interpolator, macOS 26 and
+  // iOS 26 on Apple silicon); empty: none (M105i).
+  std::string frame_gen;
   // The vendors' upscalers opened on the side device, Vulkan's or Direct3D 12's
   // (gpu/native/vendor_upscaler.hpp: "dlss", "xess"; space-separated; empty: none ran), and why
   // each other one linked did not ("dlss: <reason>"; "; " between).

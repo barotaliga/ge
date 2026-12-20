@@ -126,8 +126,13 @@ ModernVerdict modern_verdict(const ModernInputs& in, ModernFeature f) {
         v.support = Support::not_built;
         v.why = "Frame generation needs the native presenter, which is not built yet.";
       } else {
-        v.support = Support::not_built;
-        v.why = "Frame generation is not built yet.";
+        // MetalFX's frame interpolator runs on the side path (MetalSide::interpolate); the frame
+        // loop does not present its frames yet.
+        v = native_verdict(v, in.native, in.native.frame_gen == "metalfx",
+                           "This Mac has no MetalFX frame interpolator (it needs macOS 26).",
+                           "Frame generation is not yet presented by the window.",
+                           "Frame generation needs the native side path, which this build does "
+                           "not have.");
       }
       break;
     case ModernFeature::low_latency:
