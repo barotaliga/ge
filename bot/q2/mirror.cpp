@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "bot/brain/ctf_map.hpp"
 #include "bot/brain/map_nav.hpp"
 #include "bot/q2/ctf_q2.hpp"
 #include "shooter/entity.hpp"
@@ -170,7 +171,7 @@ bool Q2ClientMirror::start(const SquadMap& sm, std::string& error) {
     return false;
   }
   map = sm.spec.brushes.get();
-  have_ctf_bases = q2_ctf_bases(*map, ctf_bases);
+  have_ctf_bases = ge::shooterbots::ctf_bases(*map, ctf_bases);
   ctf = {};
   tracer = std::make_unique<ge::brush::BrushTracer>(*map);
   const ge::brush::Model& w = map->models[0];
