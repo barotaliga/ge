@@ -680,3 +680,47 @@ own leading bit, and the third has none. That is 12 lists of 16 in all.
 - The reference also holds an older ammunition form (an index list with byte offsets) in both
   kinds, but it is compiled out and never reaches the wire. (read)
 - Nothing else differs from the shape in the question. (read)
+
+## Round 4
+
+## 32
+
+- Multiplayer: packed, exactly as the kit does it. The client builds the text "connect", a space,
+  a double quote, the info string and a closing double quote (no trailing zero byte). It sends
+  it as a connectionless packet: four 0xFF bytes, then that text, with every byte from offset 12
+  onward packed. Offset 12 is the four marker bytes plus "connect " with its space, so the packing
+  starts at the opening quote. The packed part is a 2-byte big-endian count of the unpacked bytes,
+  then the adaptive prefix code bit stream (empty tree at the start, a new byte sent as the
+  not-yet-seen code plus its 8 bits), whole bytes at the end. The packer and unpacker are
+  identical to the third generation's (compared line for line). The server reads a connectionless
+  packet's first word after the marker: if the 7 bytes at offset 4 are "connect", it unpacks
+  from offset 12 in place, then reads the packet as a text line and splits it into words like
+  any other connectionless command. The info string is the second word. (read)
+- Single player: plain, not packed. The client sends a normal connectionless text packet: four
+  0xFF bytes, then connect, a space and the info string in double quotes. The single player
+  server never unpacks any connectionless packet: it reads the text line straight away. A packed
+  connect sent to a single player server would therefore be read as garbage and refused. A kit
+  client must send plain text to single player and packed to multiplayer, and a kit server of
+  each kind must read accordingly. (read)
+- The rest of the handshake is the same in both kinds and the same as the third generation:
+  "getchallenge" (plain), then "challengeResponse" and the challenge number, then connect, then
+  "connectResponse" (plain, no arguments). The info string carries the keys "protocol" (49
+  single player, 60 multiplayer), "qport" and "challenge", added by the client to its user info.
+  The server takes them from the info string, so the protocol number's place is that key in both
+  kinds. (read, seen)
+- Differences in the answers: (read, printed)
+  - Multiplayer's "challengeResponse" may carry a second number after the challenge. It does so
+    only when the server's setting "sv_onlyVisibleClients" is nonzero, and the number is that
+    value. A client reads it when present and otherwise takes 0. The client only uses it to hide
+    players it cannot see. A reader must accept one or two numbers.
+  - Refusals are "print" packets (the word print, a newline, the text), as in the third
+    generation. Their wording differs:
+    - Protocol mismatch, single player: "Server uses protocol version 49." (printed)
+    - Protocol mismatch, multiplayer: "ERROR: Protocol Mismatch Between Client and Server.The
+      server you are attempting to join is running an incompatible version of the game."
+      (printed). When the client's protocol is above 59, the text is preceded by the tag
+      "[err_prot]" (printed).
+    - Bad challenge, single player: two separate messages, "Bad challenge." for a wrong number
+      and "No challenge for address." for none. (printed)
+    - Bad challenge, multiplayer: the third generation's single message "No or bad challenge
+      for address." (printed)

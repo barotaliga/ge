@@ -6,7 +6,7 @@
 //
 // ge:summary Test: the server end over a toy game: addresses, handshake, refusals, single player
 // ge:keywords test server-end handshake challenge connect refusal single-player rcon this_machine
-// ge:keywords on_own_network toy-game wire-limits
+// ge:keywords on_own_network toy-game wire-limits connect-plain
 // ge:skill gen3 net testing
 #include <cstdint>
 #include <span>
@@ -71,6 +71,10 @@ struct WideRecords : ToyRecords {
 };
 struct WideGame : ToyGame {
   using Records = WideRecords;
+};
+// A game whose connect comes as plain text.
+struct PlainGame : ToyGame {
+  static constexpr bool kConnectPacked = false;
 };
 
 }  // namespace
@@ -219,4 +223,30 @@ TEST(a_game_s_limits_size_its_slots_and_strings) {
   gn::ServerEnd<ToyGame> toy;
   CHECK(toy.game.strings.size() == size_t(gn::kConfigStrings));
   CHECK(toy.slots.empty() || toy.slots[0].channel.longest == gn::kMaxMessage);
+}
+
+TEST(a_game_with_a_plain_connect_reads_it_unpacked_and_no_other) {
+  gn::ServerEnd<PlainGame> end;
+  gn::ServerConfig config;
+  config.max_clients = 2;
+  std::vector<std::vector<uint8_t>> out;
+  gn::server_start(end, config, [&](const ge::net::Address&, std::span<const uint8_t> d) {
+    out.emplace_back(d.begin(), d.end());
+  });
+  const auto last = [&] {
+    gn::OobPacket p;
+    return out.empty() || !gn::read_oob(out.back(), p, false) ? std::string() : p.line;
+  };
+  const auto info = [&](const ge::net::Address& from) {
+    gn::server_receive(end, from, gn::oob_text("getchallenge"), 0);
+    gn::OobPacket answer;
+    gn::read_oob(out.back(), answer, false);
+    return "\\protocol\\7\\challenge\\" + std::string(answer.word(1)) + "\\qport\\5\\name\\toy";
+  };
+  const ge::net::Address a = ge::net::ipv4(1, 2, 3, 4, 27960), b = ge::net::ipv4(1, 2, 3, 5, 27960);
+  gn::server_receive(end, a, gn::oob_connect_plain(info(a)), 0);
+  CHECK(last() == "connectResponse" && end.slots[0].state == gn::SlotState::connected);
+  // A packed connect is read as it is: its info is not there, so no seat.
+  gn::server_receive(end, b, gn::oob_connect(info(b)), 0);
+  CHECK(last() != "connectResponse" && end.slots[1].state == gn::SlotState::free);
 }

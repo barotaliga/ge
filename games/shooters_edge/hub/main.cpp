@@ -96,7 +96,7 @@ ge::hub::HubSpec spec() {
   };
   s.demo_files = shooters_edge::client::demo_files;
   s.file_needs = shooters_edge::client::content_needs;
-  // Playing a map in the page: what a match on it with bots draws from (client/play_content.hpp).
+  // Playing a map in the page: what a match on it draws from (client/play_content.hpp).
   s.map_files = [](std::string_view map, const ge::vfs::SearchPath& files,
                    std::vector<std::string>& names, std::string& error) {
     shooters_edge::client::SearchPath sp;

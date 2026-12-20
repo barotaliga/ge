@@ -213,6 +213,8 @@ using Send = std::function<void(const ge::net::Address& to, std::span<const uint
 //   static constexpr int kSinglePlayerGame;      the server info's `g_gametype` of single player
 //   static bool stock_pack(std::string_view);    a pack of the game itself, never sent
 //   static void read_command_keyed(BitReader&, uint32_t key, const Command& from, Command& to);
+//   static constexpr bool kConnectPacked;        optional: false when its connect comes as plain
+//                                                text, never unpacked (absent: packed)
 //
 // A challenge handed to an address, remembered until its connect.
 struct ServerChallenge {

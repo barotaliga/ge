@@ -1,6 +1,6 @@
 // Quake III Arena's own bot brain: the weapon rows it weighs, the rows its chat reads, a name as
 // bots speak it, its field of view, how keen what it holds makes it to fight, and a seat without
-// the game's bot folder handed to the shared bots; a flag game's leader's orders, an order
+// the game's bot folder refused; a flag game's leader's orders, an order
 // taken up again and the line for what a bot is doing; a map's own rules for its crusher; a trap
 // floor's shape; the `bot_report` line, the put-off figures loaded when a bot joins a game under
 // way, and the bots' settings.
@@ -424,8 +424,8 @@ sv::RulesRunner hall_rules(sv::MapSpec& spec) {
 
 #if SE_BUILT_Q1 && SE_BUILT_Q2  // Quake's and Quake II's weapons
 // Without the game's bot folder no mind is made: the seat says why, a think stands still looking
-// where it was turned, the bot is played by the shared bots and says so, and a mind left after its
-// brains are gone is let go quietly.
+// where it was turned, `addbot` is refused in a player's words, and a mind left after its brains
+// are gone is let go quietly.
 // Another game's weapon in a slot is fought as the folder weapon whose shot it is nearest: a
 // nail as the plasma gun, pellets as the shotgun, a cut as the gauntlet, a lobbed grenade as the
 // grenade launcher, a big slow ball as the rocket launcher.
@@ -477,7 +477,7 @@ TEST(a_worn_weapon_is_fought_like_the_weapon_whose_shot_is_nearest) {
 }
 #endif
 
-TEST(without_a_bot_folder_the_shared_bots_play_the_seat) {
+TEST(without_a_bot_folder_the_seat_is_refused) {
   sv::MapSpec spec;
   sv::RulesRunner r = hall_rules(spec);
   sv::Q3Server& s = *sv::q3_of(r);
@@ -496,9 +496,8 @@ TEST(without_a_bot_folder_the_shared_bots_play_the_seat) {
   CHECK(character);
   cl::Room room;
   room.lobby.phase = sv::LobbyPhase::match;
-  const int slot = cl::room_add_bot(room, r, spec, call, error);
-  CHECK_MSG(slot > 0, error);
-  CHECK(!room.seats.bots[static_cast<size_t>(slot)]->brain);
+  CHECK(cl::room_add_bot(room, r, spec, call, error) < 0);
+  CHECK_MSG(error.find("bot files") != std::string::npos, error);
   bool refused = s.game.printed.find("Fatal") != std::string::npos;
   for (const std::string& line : s.console)
     refused = refused || line.find("Fatal") != std::string::npos;

@@ -47,6 +47,7 @@
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
 #include "shooters_edge/q3/labs/gpu_q3_figure_stage.hpp"
+#include "shooters_edge/q3/labs/q3_lab_bots.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
@@ -341,6 +342,7 @@ void run(gl::Lab& lab) {
   sv::Q3Server& s = *sv::q3_of(rules);
   rules.connect(0, "Walker", false, false);
   cl::Room room;
+  shooters_edge::labs::lab_stand_in(room.seats);  // the hall has no bot files
   room.lobby.phase = sv::LobbyPhase::match;
   cl::room_enter(room, rules, spec);
   // The person stands where he spawned, turning slowly and pulling the trigger every other
