@@ -382,6 +382,7 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
   if (!thinking(s)) return {};
   bt::Fighter& f = *s.fighter;
   s.mirror->update();
+  f.ctf = &s.mirror->ctf;
   const int me = c.slot() + 1;  // its entity
   if (t.cfg.coop.empty()) {
     f.bot.senses.friends = friends_of(c);

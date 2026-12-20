@@ -27,6 +27,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/ctf.hpp"
 #include "bot/squad/squad_map.hpp"
 #include "net/transport.hpp"
 #include "shooter/pmove.hpp"
@@ -62,6 +63,7 @@ struct SquadMirror {
   bool baselines = false;  // entities the frame left out stand at their baselines
   bool at_rest = false;    // the frame read not at all: every entity at its baseline (the nav's)
   std::vector<sh::Vec3f> hurt_from;  // where this tick's hits on the player came from
+  ge::shooterbots::CtfView ctf;      // the flags, in a capture-the-flag match the game reads
   virtual ~SquadMirror() = default;
   // Ready on `map` (the file the server named, read from the player's packs). False (and `error`,
   // with the next step) when the client's lists do not fit the map: the file is not the server's.
