@@ -354,7 +354,8 @@ int run(int argc, char** argv) {
       if (!std::filesystem::exists(path, ec)) {
         const ge::classic::content::Profile* row =
             ge::classic::content::find_profile(cfg.game->content);
-        path = basedir + "/" + std::string(row != nullptr ? row->base_dir : "id1") + "/" + v;
+        path = basedir;
+        path.append("/").append(row != nullptr ? row->base_dir : "id1").append("/").append(v);
       }
       (move ? cfg.net : cfg.where) =
           move ? sn::open_move_net(path, said) : sn::open_where_net(path, said);

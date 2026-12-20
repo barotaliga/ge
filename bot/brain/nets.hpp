@@ -10,7 +10,8 @@
 // own pilot or rules, and `said` says why; a good one says what the bots now do with it.
 //
 // ge:summary The trained move net and where head a sebot squad plays with, read from their files
-// ge:keywords trained-net where-head genet net-file bot-net sebot brain open_move_net open_where_net
+// ge:keywords trained-net where-head genet net-file bot-net sebot brain
+// ge:keywords open_move_net open_where_net
 // ge:skill bots shooterbots
 // ge:test tests/bot_nets_test.cpp
 #pragma once
