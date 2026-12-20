@@ -52,6 +52,7 @@
 #include <string_view>
 #include <vector>
 
+#include "gen3/pick.hpp"
 #include "replay/commands.hpp"
 #include "server/match.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
@@ -107,6 +108,7 @@ struct Q3Serve {
   // Each entity's reach, worked out again when its link count moved.
   std::vector<Q3Reach> reach;
   std::vector<int32_t> reach_link;
+  ge::gen3::Picked picked;           // the last view's pick, kept so it does not allocate again
   std::vector<uint8_t> forget_drop;  // a slot whose old client the rules already heard leave
   // What the rules asked of the program that owns the server, a console line each, and what they
   // printed.
