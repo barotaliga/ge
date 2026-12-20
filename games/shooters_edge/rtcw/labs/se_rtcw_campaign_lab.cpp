@@ -37,6 +37,7 @@
 
 #include "brush/read.hpp"
 #include "lab/lab.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_run.hpp"
@@ -233,10 +234,12 @@ struct WalkHost {
 void spawn_maps(lab::Lab& l, const Files& files) {
   lab::LabTable table{"Each map's entities spawned for the campaign",
                       {"map", "blocks", "spawned", "items", "scripted", "with a block", "left out",
-                       "gone", "no class", "commands", "cannot run"},
+                       "gone", "no class", "commands", "cannot run", "casts", "with an ai block"},
                       {}};
-  std::map<std::string, int> missing;  // class without a spawn -> blocks
+  std::map<std::string, int> missing;     // class without a spawn -> blocks
+  std::map<std::string, int> characters;  // character -> casts set up
   int64_t spawned = 0, no_class = 0, maps = 0, all_commands = 0, all_refused = 0;
+  int64_t all_casts = 0, all_with_ai = 0;
   for (const auto& [path, text] : files) {
     if (!ends_with(path, ".ents")) continue;
     const std::string stem = path.substr(5, path.size() - 5 - 5);
@@ -261,9 +264,21 @@ void spawn_maps(lab::Lab& l, const Files& files) {
                                   script != files.end() ? script->first : std::string(),
                                   script != files.end() ? script->second : std::string());
     for (const std::string& n : file.names()) names.push_back(lower(n));
-    int items = 0, scripted = 0, found = 0, commands = 0, refused = 0;
+    const auto ai = files.find("maps/" + stem + ".ai");
+    const sv::RtcwScriptFile ai_file(sv::RtcwScriptKind::kCast,
+                                     ai != files.end() ? ai->first : std::string(),
+                                     ai != files.end() ? ai->second : std::string());
+    int items = 0, scripted = 0, found = 0, commands = 0, refused = 0, casts = 0, with_ai = 0;
     for (const sv::RtcwSpEntity& e : level.entities) {
       items += e.item != 0;
+      if (ge::classic::rtcw_cast_for_class(e.class_name) != ge::classic::RtcwCastCharacter::kNone) {
+        const sv::RtcwScriptRead block = ai_file.read(e.ai_name);
+        const bool has = block.fault.empty() && block.found;
+        const sv::RtcwCastSetup cast = sv::rtcw_cast_setup(e, has ? &block.block : nullptr);
+        ++casts;
+        with_ai += has ? 1 : 0;
+        ++characters[std::string(ge::classic::rtcw_cast_row(cast.character).name)];
+      }
       if (!e.scripted) continue;
       ++scripted;
       if (std::find(names.begin(), names.end(), lower(e.script_name)) == names.end()) continue;
@@ -283,15 +298,18 @@ void spawn_maps(lab::Lab& l, const Files& files) {
     }
     all_commands += commands;
     all_refused += refused;
+    all_casts += casts;
+    all_with_ai += with_ai;
     for (const std::string& n : level.notes) ++missing[n];
     ++maps;
     spawned += static_cast<int64_t>(level.entities.size());
     no_class += static_cast<int64_t>(level.notes.size());
-    table.rows.push_back(
-        {stem, std::to_string(blocks.size()), std::to_string(level.entities.size()),
-         std::to_string(items), std::to_string(scripted), std::to_string(found),
-         std::to_string(level.dropped), std::to_string(level.gone),
-         std::to_string(level.notes.size()), std::to_string(commands), std::to_string(refused)});
+    table.rows.push_back({stem, std::to_string(blocks.size()),
+                          std::to_string(level.entities.size()), std::to_string(items),
+                          std::to_string(scripted), std::to_string(found),
+                          std::to_string(level.dropped), std::to_string(level.gone),
+                          std::to_string(level.notes.size()), std::to_string(commands),
+                          std::to_string(refused), std::to_string(casts), std::to_string(with_ai)});
   }
   if (maps == 0) return;
   l.table(table);
@@ -300,6 +318,11 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   l.metric("entities-without-class", static_cast<double>(no_class), "count");
   l.metric("entity-commands-read", static_cast<double>(all_commands), "count");
   l.metric("entity-commands-broken", static_cast<double>(all_refused), "count");
+  l.metric("casts-set-up", static_cast<double>(all_casts), "count");
+  l.metric("casts-with-an-ai-block", static_cast<double>(all_with_ai), "count");
+  lab::LabTable kinds{"The characters the campaign's maps set up", {"character", "casts"}, {}};
+  for (const auto& [name, count] : characters) kinds.rows.push_back({name, std::to_string(count)});
+  l.table(kinds);
 }
 
 void run(lab::Lab& l) {

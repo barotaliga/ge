@@ -270,6 +270,12 @@
       "name": "(file scope)",
       "level": "fail",
       "why": "struct, numbers: data the game fixes and our module must match: each weapon's ammunition row (most carried, clip, reload, ready and next-shot times, heat and cooling) indexed by the weapon numbers the wire carries, the numbers the campaign is played and recorded by; held by tests/rtcw_sp_items_test.cpp. The copyright line the data carries is in the file's header"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_cast_table.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct, numbers: data the game fixes and our module must match: the eighteen characters' starting attributes, sound script names, sides, skins, weapons, boxes and marks, in the order their numbers go into a player state, the numbers the campaign's casts are played by; held by tests/rtcw_cast_test.cpp. The copyright line the data carries is in the file's header"
     }
   ]
 }

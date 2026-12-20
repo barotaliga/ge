@@ -40,6 +40,8 @@
 // ge:test tests/rtcw_script_test.cpp
 #pragma once
 
+#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
+
 #include <array>
 #include <cstdint>
 #include <span>
@@ -219,32 +221,9 @@ enum class RtcwCastAction : uint8_t {
   kCount
 };
 
-// A character's attributes, in the order the attributes block and the `aiattributes` key name them.
-enum class RtcwCastAttribute : uint8_t {
-  kRunningSpeed,
-  kWalkingSpeed,
-  kCrouchingSpeed,
-  kFov,
-  kYawSpeed,
-  kLeader,
-  kAimSkill,
-  kAimAccuracy,
-  kAttackSkill,
-  kReactionTime,
-  kAttackCrouch,
-  kIdleCrouch,
-  kAggression,
-  kTactical,
-  kCamper,
-  kAlertness,
-  kStartingHealth,
-  kHearingScale,
-  kHearingScaleNotPvs,
-  kInnerDetectionRadius,
-  kPainThresholdScale,
-  kCount
-};
-inline constexpr int kRtcwCastAttributes = static_cast<int>(RtcwCastAttribute::kCount);
+// A character's attributes (`rtcw_cast_table.hpp`).
+using ge::classic::kRtcwCastAttributes;
+using ge::classic::RtcwCastAttribute;
 
 inline constexpr int kRtcwScriptEventsMost = 64;   // events in one block
 inline constexpr int kRtcwScriptActionsMost = 63;  // actions in one event

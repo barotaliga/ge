@@ -118,27 +118,27 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.team_CTF_bluespawn | team_CTF_bluespawn | allied respawn spot; flags invulnerable startactive | game | missing | rank 3:  |
 | ent.team_WOLF_objective | team_WOLF_objective | objective marker for team spawn choice | game | missing | rank 3:  |
 | ent.team_WOLF_checkpoint | team_WOLF_checkpoint | capture-and-hold flagpole calling map script functions; flag spawnpoint | game | missing | rank 3:  |
-| ent.ai_soldier | ai_soldier | spawns an AI soldier cast (see AI characters); skin, head, ainame; flags TriggerSpawn NoRevive | game | missing | rank 1:  |
-| ent.ai_american | ai_american | spawns an American cast | game | missing | rank 1:  |
-| ent.ai_zombie | ai_zombie | spawns a zombie; flags TriggerSpawn NoRevive PortalZombie | game | missing | rank 1:  |
-| ent.ai_warzombie | ai_warzombie | spawns a warrior zombie; flags TriggerSpawn NoRevive PortalZombie | game | missing | rank 1:  |
-| ent.ai_venom | ai_venom | spawns a venom gunner | game | missing | rank 1:  |
-| ent.ai_loper | ai_loper | spawns a loper (box 32 wide, 48 tall) | game | missing | rank 1:  |
-| ent.ai_boss_helga | ai_boss_helga | spawns the Helga boss | game | missing | rank 1:  |
-| ent.ai_boss_heinrich | ai_boss_heinrich | spawns the Heinrich boss (box 64 wide, 180 tall) | game | missing | rank 1:  |
-| ent.ai_eliteguard | ai_eliteguard | spawns an elite guard | game | missing | rank 1:  |
-| ent.ai_stimsoldier_dual | ai_stimsoldier_dual | spawns a stim soldier with dual guns | game | missing | rank 1:  |
-| ent.ai_stimsoldier_rocket | ai_stimsoldier_rocket | spawns a stim soldier with a rocket launcher | game | missing | rank 1:  |
-| ent.ai_stimsoldier_tesla | ai_stimsoldier_tesla | spawns a stim soldier with a tesla gun | game | missing | rank 1:  |
-| ent.ai_supersoldier | ai_supersoldier | spawns a super soldier | game | missing | rank 1:  |
-| ent.ai_protosoldier | ai_protosoldier | spawns a proto soldier | game | missing | rank 1:  |
-| ent.ai_frogman | ai_frogman | spawns a frogman | game | missing | rank 2:  |
-| ent.ai_blackguard | ai_blackguard | spawns a black guard | game | missing | rank 1:  |
-| ent.ai_partisan | ai_partisan | spawns a partisan (friendly) | game | missing | rank 2:  |
-| ent.ai_civilian | ai_civilian | spawns a civilian | game | missing | rank 2:  |
+| ent.ai_soldier | ai_soldier | spawns an AI soldier cast (see AI characters); skin, head, ainame; flags TriggerSpawn NoRevive | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_american | ai_american | spawns an American cast | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_zombie | ai_zombie | spawns a zombie; flags TriggerSpawn NoRevive PortalZombie | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_warzombie | ai_warzombie | spawns a warrior zombie; flags TriggerSpawn NoRevive PortalZombie | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_venom | ai_venom | spawns a venom gunner | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_loper | ai_loper | spawns a loper (box 32 wide, 48 tall) | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_boss_helga | ai_boss_helga | spawns the Helga boss | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_boss_heinrich | ai_boss_heinrich | spawns the Heinrich boss (box 64 wide, 180 tall) | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_eliteguard | ai_eliteguard | spawns an elite guard | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_stimsoldier_dual | ai_stimsoldier_dual | spawns a stim soldier with dual guns | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_stimsoldier_rocket | ai_stimsoldier_rocket | spawns a stim soldier with a rocket launcher | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_stimsoldier_tesla | ai_stimsoldier_tesla | spawns a stim soldier with a tesla gun | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_supersoldier | ai_supersoldier | spawns a super soldier | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_protosoldier | ai_protosoldier | spawns a proto soldier | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_frogman | ai_frogman | spawns a frogman | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_blackguard | ai_blackguard | spawns a black guard | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_partisan | ai_partisan | spawns a partisan (friendly) | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_civilian | ai_civilian | spawns a civilian | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
 | ent.ai_marker | ai_marker | a named spot AI scripts send casts to; flag NODROP (not dropped to floor) | game | missing | rank 1:  |
 | ent.ai_effect | ai_effect | an effect spot used by the named AI (e.g. Heinrich's or the zombie's effects) | game | missing | rank 2:  |
-| ent.ai_trigger | ai_trigger | a volume only the player fires, running a trigger event in the named AI's script; wait -1 once; flag Startoff | game | missing | rank 1:  |
+| ent.ai_trigger | ai_trigger | a volume only the player fires, running a trigger event in the named AI's script; wait -1 once; flag Startoff | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
 | ent.props_box | props_box_32 / 48 / 64 | pushable boxes of that size | game | missing | rank 3:  |
 | ent.props_smokedust | props_smokedust | a puff of smoke and dust, health pieces 16 | game | missing | rank 3:  |
 | ent.props_dust | props_dust | a dust stream along a target or its angles; flag WHITE | game | missing | rank 3:  |
@@ -548,29 +548,29 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| ai.attributes | aiattributes key | a cast's attributes overridden per entity by name: RUNNING_SPEED WALKING_SPEED CROUCHING_SPEED FOV YAW_SPEED LEADER AIM_SKILL AIM_ACCURACY ATTACK_SKILL REACTION_TIME ATTACK_CROUCH IDLE_CROUCH AGGRESSION TACTICAL CAMPER ALERTNESS STARTING_HEALTH HEARING_SCALE HEARING_SCALE_NOT_PVS INNER_DETECTION_RADIUS PAIN_THRESHOLD_SCALE | game | missing | rank 1:  |
+| ai.attributes | aiattributes key | a cast's attributes overridden per entity by name: RUNNING_SPEED WALKING_SPEED CROUCHING_SPEED FOV YAW_SPEED LEADER AIM_SKILL AIM_ACCURACY ATTACK_SKILL REACTION_TIME ATTACK_CROUCH IDLE_CROUCH AGGRESSION TACTICAL CAMPER ALERTNESS STARTING_HEALTH HEARING_SCALE HEARING_SCALE_NOT_PVS INNER_DETECTION_RADIUS PAIN_THRESHOLD_SCALE | game | done | rtcw/server/rtcw_cast.cpp (rtcw_cast_apply_attributes: the key, then the cast block) |
 | ai.skill_scale | skill scaling | AI aim and reactions scale with g_gameskill (skill over max) | game | missing | rank 1:  |
-| ai.soldier | Soldier (ai_soldier) | 220/90/80, fov 90, turn 200, aim 0.5/0.5, attack 0.75, reaction 0.5, crouch-fire 0.4, aggression 0.5, tactics 0.8, health 100; Nazi; infantryss/default; MP40 and stick grenades; catches and throws back grenades; starts relaxed | game | missing | rank 1:  |
-| ai.american | American (ai_american) | as the soldier with aim 0.7/0.7, crouch-fire 0.3; allied; american/default; Thompson and pineapples | game | missing | rank 1:  |
-| ai.zombie | Zombie (ai_zombie) | 200/60/80, turn 350, reaction 0.1, aggression 1, health 180; monster; zombie/default; flame breath (4 s), spirit skull attack (6 s build-up, a skull a second), melee; no reload; starts alert; PortalZombie flag makes it climb out of a portal | game | missing | rank 1:  |
-| ai.warzombie | Warrior Zombie (ai_warzombie) | 250 run, turn 350, health 180; monster; warrior/crypt2; melee, sight roar, a guarding defence stance that deflects bullets; crouch height 10 | game | missing | rank 1:  |
-| ai.venom | Venom (ai_venom) | 110/100/80, aim 0.7/0.7, aggression 0.9, tactics 0.2, health 240; Nazi; venom/default; flamethrower; immune to flames; walks forward only | game | missing | rank 1:  |
-| ai.loper | Loper (ai_loper) | 220/70/220, reaction 0.8, aggression 1, health 500; monster; loper/default; large box 32 tall; leap (range 200, 10 damage, launch 750-1050 speed), melee 20 within 48, ground electric blast 20; humming electric loop sound | game | missing | rank 1:  |
-| ai.eliteguard | Elite Guard (ai_eliteguard) | 230/90/100, aim 0.5/1.0, attack 0.9, reaction 0.3, tactics 1, health 120; Nazi; eliteguard/default; silenced Luger; catches grenades | game | missing | rank 1:  |
-| ai.stim_dual | Stim Soldier, dual guns (ai_stimsoldier_dual) | 170/100/90, turn 150, aim 0.7/1.0, attack 0.9, reaction 0.6, aggression 0.9, health 300; Nazi; stim/default; large box 64 tall; monster attack 2 = a jet-pack fly jump and hover; no reload | game | missing | rank 1:  |
-| ai.stim_rocket | Stim Soldier, rocket (ai_stimsoldier_rocket) | as above; MP40 and a hand rocket (monster attack 1) | game | missing | rank 1:  |
-| ai.stim_tesla | Stim Soldier, tesla (ai_stimsoldier_tesla) | as above; MP40 and a tesla gun | game | missing | rank 1:  |
-| ai.supersoldier | Super Soldier (ai_supersoldier) | 170/100/90, aim 0.7/1.0, aggression 1, health 300, pain threshold 2; Nazi; supersoldier/default; Venom gun; immune to flame and tesla; knives do nothing | game | missing | rank 1:  |
-| ai.blackguard | Black Guard (ai_blackguard) | 220/90/100, turn 300, aim 0.5/0.8, attack 0.9, reaction 0.3, tactics 1, health 120; Nazi; blackguard/default; FG42 and scope, stick grenades, a kick (25 within melee range); flips and rolls; helmet stops the first headshot kill | game | missing | rank 1:  |
-| ai.protosoldier | Protosoldier (ai_protosoldier) | 170/100/90, turn 230, reaction 0.2, health 300, pain threshold 2; Nazi; protosoldier/default; Venom gun; immune to flame and tesla; walks forward only | game | missing | rank 1:  |
-| ai.frogman | Frogman (ai_frogman) | 170/100/90, health 200; Nazi; frogman/default; no weapons by default | game | missing | rank 2:  |
-| ai.helga | Helga, the beast (ai_boss_helga) | 140/90/80, aggression 1, health 100 (map sets more), pain threshold 3; monster; beast/default; box 90 tall; melee and a spirit attack (8 s build-up, a spirit a second); walks forward only | game | missing | rank 1:  |
-| ai.heinrich | Heinrich (ai_boss_heinrich) | 170/100/90, turn 130, health 2000, pain threshold 5; Nazi; heinrich/default; box 72; sword lunge (170 range, 50-69), knockback swing (150, 60-79), side slash, stomp; raises the dead and spawns spirits; immune to flame | game | missing | rank 1:  |
-| ai.partisan | Partisan (ai_partisan) | 220/90/80, turn 300, aim 0.7/0.7, health 100; allied; partisan/default; Thompson | game | missing | rank 2:  |
-| ai.civilian | Civilian (ai_civilian) | as the partisan; neutral; civilian/default; unarmed | game | missing | rank 2:  |
-| ai.flags | character flags | catch grenade, no flame damage, no tesla damage, no reload, flip / roll / dive animations, stand idle 2, walk forward only, no pain, no avoid, no headlook, explicit routing to markers, corpse sighting (sharing what a dead friend saw) | game | missing | rank 1:  |
-| ai.spawnflags | TriggerSpawn / NoRevive | TriggerSpawn waits for a use before appearing (and waits for room); NoRevive keeps zombies down | game | missing | rank 1:  |
-| ai.skin_head | skin and head keys | a cast's body and head skins chosen per entity, falling back to the default | game | missing | rank 2:  |
+| ai.soldier | Soldier (ai_soldier) | 220/90/80, fov 90, turn 200, aim 0.5/0.5, attack 0.75, reaction 0.5, crouch-fire 0.4, aggression 0.5, tactics 0.8, health 100; Nazi; infantryss/default; MP40 and stick grenades; catches and throws back grenades; starts relaxed | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.american | American (ai_american) | as the soldier with aim 0.7/0.7, crouch-fire 0.3; allied; american/default; Thompson and pineapples | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.zombie | Zombie (ai_zombie) | 200/60/80, turn 350, reaction 0.1, aggression 1, health 180; monster; zombie/default; flame breath (4 s), spirit skull attack (6 s build-up, a skull a second), melee; no reload; starts alert; PortalZombie flag makes it climb out of a portal | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.warzombie | Warrior Zombie (ai_warzombie) | 250 run, turn 350, health 180; monster; warrior/crypt2; melee, sight roar, a guarding defence stance that deflects bullets; crouch height 10 | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.venom | Venom (ai_venom) | 110/100/80, aim 0.7/0.7, aggression 0.9, tactics 0.2, health 240; Nazi; venom/default; flamethrower; immune to flames; walks forward only | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.loper | Loper (ai_loper) | 220/70/220, reaction 0.8, aggression 1, health 500; monster; loper/default; large box 32 tall; leap (range 200, 10 damage, launch 750-1050 speed), melee 20 within 48, ground electric blast 20; humming electric loop sound | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.eliteguard | Elite Guard (ai_eliteguard) | 230/90/100, aim 0.5/1.0, attack 0.9, reaction 0.3, tactics 1, health 120; Nazi; eliteguard/default; silenced Luger; catches grenades | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.stim_dual | Stim Soldier, dual guns (ai_stimsoldier_dual) | 170/100/90, turn 150, aim 0.7/1.0, attack 0.9, reaction 0.6, aggression 0.9, health 300; Nazi; stim/default; large box 64 tall; monster attack 2 = a jet-pack fly jump and hover; no reload | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.stim_rocket | Stim Soldier, rocket (ai_stimsoldier_rocket) | as above; MP40 and a hand rocket (monster attack 1) | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.stim_tesla | Stim Soldier, tesla (ai_stimsoldier_tesla) | as above; MP40 and a tesla gun | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.supersoldier | Super Soldier (ai_supersoldier) | 170/100/90, aim 0.7/1.0, aggression 1, health 300, pain threshold 2; Nazi; supersoldier/default; Venom gun; immune to flame and tesla; knives do nothing | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.blackguard | Black Guard (ai_blackguard) | 220/90/100, turn 300, aim 0.5/0.8, attack 0.9, reaction 0.3, tactics 1, health 120; Nazi; blackguard/default; FG42 and scope, stick grenades, a kick (25 within melee range); flips and rolls; helmet stops the first headshot kill | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.protosoldier | Protosoldier (ai_protosoldier) | 170/100/90, turn 230, reaction 0.2, health 300, pain threshold 2; Nazi; protosoldier/default; Venom gun; immune to flame and tesla; walks forward only | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.frogman | Frogman (ai_frogman) | 170/100/90, health 200; Nazi; frogman/default; no weapons by default | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.helga | Helga, the beast (ai_boss_helga) | 140/90/80, aggression 1, health 100 (map sets more), pain threshold 3; monster; beast/default; box 90 tall; melee and a spirit attack (8 s build-up, a spirit a second); walks forward only | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.heinrich | Heinrich (ai_boss_heinrich) | 170/100/90, turn 130, health 2000, pain threshold 5; Nazi; heinrich/default; box 72; sword lunge (170 range, 50-69), knockback swing (150, 60-79), side slash, stomp; raises the dead and spawns spirits; immune to flame | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.partisan | Partisan (ai_partisan) | 220/90/80, turn 300, aim 0.7/0.7, health 100; allied; partisan/default; Thompson | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.civilian | Civilian (ai_civilian) | as the partisan; neutral; civilian/default; unarmed | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.flags | character flags | catch grenade, no flame damage, no tesla damage, no reload, flip / roll / dive animations, stand idle 2, walk forward only, no pain, no avoid, no headlook, explicit routing to markers, corpse sighting (sharing what a dead friend saw) | game | partial | rank 1: rtcw_cast_table.hpp holds the starting marks and corpse sharing; their effects are missing |
+| ai.spawnflags | TriggerSpawn / NoRevive | TriggerSpawn waits for a use before appearing (and waits for room); NoRevive keeps zombies down | game | partial | rank 1: rtcw_cast_setup reads both flags; waiting for a use and staying down are missing |
+| ai.skin_head | skin and head keys | a cast's body and head skins chosen per entity, falling back to the default | game | done | rtcw/server/rtcw_cast.cpp (skin and head with their fallbacks) |
 | ai.headshot_scale | head damage scale | a character's head can be armoured (helmets) by a head damage scale | game | missing | rank 2:  |
 
 ## AI behaviours
