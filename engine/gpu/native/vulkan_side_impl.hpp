@@ -276,6 +276,7 @@ struct VulkanSide::Impl {
   X(vkCmdPipelineBarrier) \
   X(vkCmdClearColorImage) \
   X(vkCmdCopyImageToBuffer) \
+  X(vkCmdCopyBufferToImage) \
   X(vkQueueSubmit) \
   X(vkQueueWaitIdle) \
   X(vkCreateImageView) \

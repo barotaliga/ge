@@ -708,7 +708,11 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   sb::DodgeSkill dodge_k;
   FightMode mode = FightMode::roam;
   Role role = Role::free;
-  CtfRole ctf_role = CtfRole::none;          // its part in capture the flag (ctf.hpp)
+  CtfRole ctf_role = CtfRole::none;                // its part in capture the flag (ctf.hpp)
+  CtfFlagState ctf_ours_was = CtfFlagState::home;  // the flags as it last saw them, for its calls
+  CtfFlagState ctf_theirs_was = CtfFlagState::home;
+  std::string ctf_call;  // a flag call not yet said (the team's pace held it back)
+  sh::Vec3f ctf_call_at{};
   sb::Temper temper = sb::Temper::balanced;  // when it takes a fight (shooterbots/temper.hpp)
   sb::AimSkill skill = sb::AimSkill::expert;
   bool outmatched = false;   // turned from the fight in sight: armour, a weapon or the team first
