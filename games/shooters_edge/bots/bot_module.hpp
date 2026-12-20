@@ -1,12 +1,11 @@
-// THE BOTS' MODULE TABLE: what each classic game built into Shooter's Edge answers for the shared
-// bots (bot_seats.hpp's seats on a server, the dedicated server's and the listen game's), so they
-// never name a game. One row a module (`games/shooters_edge/<id>/bots/<id>_module.cpp`), written
+// THE BOTS' MODULE TABLE: what each classic game built into Shooter's Edge answers for the bots a
+// server seats itself (bot_seats.hpp's seats, the dedicated server's and the listen game's), so
+// the seats never name a game. One row a module (`games/shooters_edge/<id>/bots/<id>_module.cpp`), written
 // from SE_GAMES at configure time (`bot_modules.cpp.in`), as the server's table is
 // (server/game_module.hpp).
 //
 // - **Its rules**: which runners are its own (`runs`).
-// - **Its arsenal**: the weapons, items and words its bots read (`arsenal`), and the move its maps'
-//   nav is walked with (`nav_move`; none for clip hulls, Quake's, walked with the programs' move).
+// - **Its arsenal**: the weapons, items and words its bots read (`arsenal`).
 // - **Its view**: how its rules hold a seat's view (`seat_view`), so a bot's command turns with it.
 // - **Its bots by name** (both optional): the words after `addbot` read as the game's own call
 //   (`call`: Quake III Arena's roster name and skill 1 to 5), and a bot seated with the player info
@@ -17,17 +16,16 @@
 //   fewer (`wish`); whoever seats the bots adds and lets them go.
 // - **Its own bots' brain** (optional): a game whose players expect its own bots (Quake III
 //   Arena's) makes a seated bot's mind itself (`brain`) and the seats ask that mind for the bot's
-//   command each frame in place of the shared fighter's; the seating stays the seats'. A module
-//   that cannot make one for a bot (no bot map for the map, say) answers null and the shared
-//   fighter plays it.
+//   command each frame; the seating stays the seats'. A module that cannot make one for a bot (its
+//   bot files missing, say) answers null and the bot is refused.
 // - **Its bots as guests** (optional): the classic remix's `cr_bots` names a game whose own bots
 //   play another game's match (Quake III Arena's on Quake's rules); that game's row makes the
 //   seated bot's mind on the other game's rules (`guest`), reading its own game's files through
 //   the seats' guest files.
 //
-// ge:summary The bots' module table: each built game's arsenal, nav move and seat view
+// ge:summary The bots' module table: each built game's arsenal, seat view and own minds
 // ge:keywords bot-module module-table se_games modular-build bot_module bot_modules seat_view
-// ge:keywords nav_move arsenal bot-call addbot-words bot-wish fill-server own-brain bot-brain
+// ge:keywords arsenal bot-call addbot-words bot-wish fill-server own-brain bot-brain
 // ge:keywords guest-bots cr-bots guest-files
 // ge:skill bots shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
@@ -100,10 +98,6 @@ struct BotModule {
   bool (*runs)(const server::RulesRunner& rules);
   // The arsenal its bots read on its rules.
   const ge::shooterbots::BotArsenal& (*arsenal)(const server::RulesRunner& rules);
-  // The move its maps' nav is walked with on `rules`, which also says its maps of brushes are
-  // walked (null: its maps are clip hulls, walked with the programs' own move; a map of brushes
-  // under its rules plays without bots).
-  ge::shooter::MoveSettings (*nav_move)(const server::RulesRunner& rules) = nullptr;
   // How its rules hold `slot`'s view now (null: the client is handed its view).
   SeatView (*seat_view)(const server::RulesRunner& rules, int slot) = nullptr;
   // The words after `addbot` read as a bot of its own (null: novice, average or expert); false

@@ -428,7 +428,6 @@ bool start_map(Listen& l, std::string& error) {
   const bool lobby = l.opt.lobby && !wants_campaign(l.opt);
   h->lobby = lobby;
   h->lobby_settings = l.opt.lobby_settings;
-  h->bots_background = l.opt.bots_background;
   h->guest_bots = l.opt.guest_bots;
   h->guest_bots_dir = l.opt.guest_bots_dir;
   h->player = l.opt.player;

@@ -1418,7 +1418,7 @@ clean room). The `port-game` skill walks these steps and routes each to the skil
 13. **Its bots**: its rows in `bots/`; the bots its original shipped, in `server/` over its
    generation kit's bot library behind the game seam `cr_bots` runs them through (`q3/bots`,
    `q3/server/q3_bot_*`); and its module for the standalone bots, `bot/<id>/` over its headless
-   network client (`docs/sebot.md` § A game's module). Labs as `se-q3-bots`.
+   network client (`docs/sebot.md` § A game's module). Labs as `se-q3-brain` and `sebot-q3-versus`.
 14. **Its recordings and its network**: readers and playback in `client/` (`q3/client/q3_demo_*`),
    the protocol, conversion and TV in `net/` (`q3/net/q3_net_client`, `q3_net_server`,
    `q3_demo_convert`, `q3_tv*`): its demos played, converted (M18w) and sent to TV; our client
