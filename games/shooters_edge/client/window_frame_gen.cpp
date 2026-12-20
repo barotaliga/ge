@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "core/output.hpp"
+#include "prof/zones.hpp"
 
 namespace shooters_edge::client {
 
@@ -21,7 +22,6 @@ namespace out = ge::core::output;
 namespace gr = ge::render;
 
 constexpr double kFarM = 10000;            // the interpolator's far plane (the depth's is infinite)
-constexpr double kSecondMostS = 0.025;     // the longest wait before the drawn frame's present
 constexpr double kIntervalMostS = 0.1;     // a longer gap is a hitch, not the frame rate
 constexpr double kIntervalFollow = 0.125;  // how fast the smoothed interval follows
 
@@ -121,6 +121,7 @@ void frame_gen_show(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameV
     fv.fov_y_degrees = static_cast<float>(view.fov_y * 57.29577951308232);
     fv.aspect = static_cast<float>(g.fg.width) / static_cast<float>(std::max(1u, g.fg.height));
     std::string why;
+    GE_ZONE("framegen.make");  // the images handed to MetalFX and back, the frame made
     made = gr::run_frame_gen(device, g.fg, fv, &why);
     if (!made && !why.empty()) say_once(g, why);
   } else if (!g.on_plain) {
@@ -131,6 +132,7 @@ void frame_gen_show(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameV
     if (!g.on_plain) gr::advance_frame_gen(g.fg);
     return;
   }
+  GE_ZONE("framegen.show");
   const wgpu::TextureView& source =
       g.on_plain ? g.plain.view : (made ? gr::frame_gen_made(g.fg) : gr::frame_gen_drawn(g.fg));
   wgpu::CommandEncoder e = device.device.CreateCommandEncoder();
@@ -145,8 +147,7 @@ void frame_gen_second(ge::gpu::Device& device, WindowFrameGen& g,
                       const std::function<wgpu::TextureView()>& acquire,
                       const std::function<void()>& present) {
   if (!std::exchange(g.pending, false)) return;
-  const double wait = std::min(g.interval_s * 0.5, kSecondMostS);
-  std::this_thread::sleep_for(std::chrono::duration<double>(wait));
+  GE_ZONE("framegen.second");
   if (const wgpu::TextureView target = acquire()) {
     wgpu::CommandEncoder e = device.device.CreateCommandEncoder();
     gr::encode_frame_gen_show(device, g.fg, g.pipelines, e, gr::frame_gen_drawn(g.fg), target);

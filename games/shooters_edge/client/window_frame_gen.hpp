@@ -14,9 +14,11 @@
 //   this one and shows the made frame in the surface's image, or the drawn one when none was made
 //   (the first frame, a new world or size, a menu or the console up, an unpaced timedemo,
 //   vid_framegen 0).
-// - THE SECOND PRESENT (`frame_gen_second`, in the window's present): half the last drawn frame's
-//   time after the made frame was presented, the drawn frame shown in a newly acquired image and
-//   presented. The cost: the drawn frame reaches the screen about half a frame later.
+// - THE SECOND PRESENT (`frame_gen_second`, in the window's acquire): the next frame's input,
+//   step and 2D are made while the made frame is on the screen; then, before that frame acquires
+//   its own image, the drawn frame is shown in one and presented. No time is spent waiting: the
+//   next frame's work spaces the two presents. The cost: the drawn frame reaches the screen that
+//   much later (about half a frame when the CPU's part and the GPU's are alike).
 //
 // ge:summary The window's frame generation: vid_framegen, the shared target, two presents a frame
 // ge:keywords vid_framegen frame-generation frame_gen metalfx interpolator open_frame_gen
@@ -50,7 +52,7 @@ struct WindowFrameGen {
   bool on_plain = false;  // this frame went into `plain`
   bool said = false;      // a failure logged once
   WGPUTextureView bound = nullptr;  // the world depth target the pack reads
-  uint64_t shown_ns = 0;            // the last drawn frame's first present
+  uint64_t shown_ns = 0;            // when the last drawn frame was shown
   double interval_s = 1.0 / 60.0;   // between two drawn frames, smoothed
 };
 
@@ -79,8 +81,8 @@ void frame_gen_pack(ge::gpu::Device& device, WindowFrameGen& g,
 // surface's image) and submitted.
 void frame_gen_show(ge::gpu::Device& device, WindowFrameGen& g, const ge::render::FrameView& view,
                     const wgpu::TextureView& target);
-// In the window's present, after the first: with a made frame shown, half a drawn frame's time
-// later the drawn frame shown in an image from `acquire` and given to `present`.
+// In the window's acquire, before the frame's own image: with a made frame shown last frame, the
+// drawn frame shown in an image from `acquire` and given to `present`.
 void frame_gen_second(ge::gpu::Device& device, WindowFrameGen& g,
                       const std::function<wgpu::TextureView()>& acquire,
                       const std::function<void()>& present);

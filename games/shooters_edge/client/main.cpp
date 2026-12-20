@@ -559,6 +559,11 @@ int run_main(int argc, char** argv) {
   // sees each one: the acquire timed (framestats' image wait; one that blocked marks a refresh
   // for vid_vsync_lagfix), and after the present the gate told and the frame's cost given.
   const auto acquire_frame = [&] {
+    // vid_framegen: last frame's made frame is on the screen; its drawn one goes up first.
+    if (late.frame_gen)
+      cl::frame_gen_second(
+          *device, *late.frame_gen, [&] { return surface.acquire(*device); },
+          [&] { surface.present(); });
     GE_ZONE("frame.acquire");
     const uint64_t before = ge::platform::now_ns();
     wgpu::TextureView view = surface.acquire(*device);
@@ -570,8 +575,6 @@ int run_main(int argc, char** argv) {
     GE_ZONE("frame.present");
     const uint64_t submit_ns = ge::platform::now_ns();
     surface.present();
-    if (late.frame_gen)  // a made frame shown: the drawn one half a frame later
-      cl::frame_gen_second(*device, *late.frame_gen, acquire_frame, [&] { surface.present(); });
     gate.submitted(*device);
     shooters_edge::client::late_start_cost(pacing, frame_start_ns, submit_ns,
                                            std::exchange(frame_gpu_ms, 0.0));
