@@ -693,7 +693,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | missing | rank 2: no RTCW client effects |
 | fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | missing | rank 1: no RTCW client effects |
 | fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | missing | rank 2: no RTCW client effects |
-| fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | missing | rank 2: no RTCW client effects |
+| fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | missing | rank 2: the list is read (rtcw_gib_models in rtcw_figure_files.hpp); no effect yet |
 | fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | missing | rank 2: no RTCW client effects |
 | fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | missing | rank 2: no RTCW client effects |
 | fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | missing | rank 2: no RTCW client effects |
@@ -756,11 +756,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| pl.models | models | player figure: skeletal body.mds with body skin, or md3 head/upper/lower parts with skins, from models/players/<model>/ | game | missing | rank 1: no RTCW player figure |
+| pl.models | models | player figure: skeletal body.mds with body skin, or md3 head/upper/lower parts with skins, from models/players/<model>/ | game | missing | rank 1: the files are chosen (games/shooters_edge/rtcw/defs/rtcw_figure_files.hpp: skins, models, accessories, scale, fallbacks; every shipped character opens), not yet drawn |
 | pl.animcfg | animcfg | wolfanim.cfg animation list per model, read through the shared animation parser | game | done | games/shooters_edge/rtcw/defs/rtcw_anim_table.hpp (all 34 shipped tables match the original's reader) |
 | pl.animscript | animscript | wolfanim.script (default models/players/default.script) chooses animations by state, conditions and events, as the shared animation script does on the server | game | done | games/shooters_edge/rtcw/defs/rtcw_anim_script.hpp (read and looked up; all 34 shipped scripts match the original's reader) |
 | pl.conditions | conditions | client-side animation conditions updated each frame (weapon, movement, firing, crouch, underwater) | game | missing | rank 2: no RTCW player figure |
-| pl.head | head | separate head model with skins, eye blinks (cg_blinktime) and talking | game | missing | rank 2: no RTCW player figure |
+| pl.head | head | separate head model with skins, eye blinks (cg_blinktime) and talking | game | missing | rank 2: head skin, model, hat and mouths chosen (rtcw_figure_files.hpp); not drawn, no blinks |
 | pl.torso_legs | torso legs | torso and legs swing to the view yaw (cg_swingSpeed) | game | missing | rank 2: no RTCW player figure |
 | pl.helmets | helmets | helmet (hat) that can be shot off and falls | game | missing | rank 2: no RTCW player figure |
 | pl.armor_parts | SP: armor parts | armour plates of heavy casts (protosoldier, supersoldier, heinrich, dark) drawn and shot off | game | missing | rank 2: no RTCW player figure |
