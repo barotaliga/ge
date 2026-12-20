@@ -271,26 +271,28 @@ TEST(a_command_sends_its_releases_values_keyed) {
   CHECK(r.read_bits(1) == 0 && r.read_bits(32) == 1300 && r.read_bits(1) == 0);
 }
 
-TEST(a_damaged_count_keeps_the_old_record) {
+// Multiplayer cuts a count past its table to the table's size, as the original reader does, so
+// the record reads on (here every field unchanged) and nothing is marked damaged.
+TEST(a_count_past_the_table_is_cut_to_it) {
   uint8_t buf[16] = {};
   ge::gen3::BitWriter w{buf};
   w.write_bits(0, 1);
   w.write_bits(1, 1);
   w.write_byte(200);  // more fields than the table has
-  ge::gen3::BitReader r{std::span<const uint8_t>(buf, w.size())};
+  ge::gen3::BitReader r{std::span<const uint8_t>(buf, sizeof(buf))};
   const cn::RtcwEntityState from = soldier();
   cn::RtcwEntityState got;
-  CHECK(cn::rtcw_read_entity(RtcwRelease::kMulti, r, from, got, 37));
-  CHECK(r.damaged && ge::gen3::same_bits(got, from));
+  CHECK(cn::rtcw_read_entity(RtcwRelease::kMulti, r, from, got, from.number));
+  CHECK(!r.damaged && ge::gen3::same_bits(got, from));
 
   uint8_t buf2[16] = {};
   ge::gen3::BitWriter w2{buf2};
   w2.write_byte(79);
-  ge::gen3::BitReader r2{std::span<const uint8_t>(buf2, w2.size())};
+  ge::gen3::BitReader r2{std::span<const uint8_t>(buf2, sizeof(buf2))};
   const cn::RtcwPlayerState old = runner();
   cn::RtcwPlayerState p;
   cn::rtcw_read_player(RtcwRelease::kMulti, r2, &old, p);
-  CHECK(r2.damaged && ge::gen3::same_bits(p, old));
+  CHECK(!r2.damaged && ge::gen3::same_bits(p, old));
 }
 
 }  // namespace
