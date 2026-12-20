@@ -29,12 +29,12 @@ void add_air_cvars(con::Cvars& cvars, AirCvars& out) {
       {"sv_wind", out.wind, -1, 60,
        "How fast the wind blows on average, in metres a second, over the floors and aloft where "
        "the clouds drift.",
-       "-1: the map's own (a breeze of 4 over the floors, its sky's wind aloft; the default); "
+       "-1: the map's own (a breeze of 4 over the floors, its sky's wind aloft, the default); "
        "0..60: that speed everywhere",
        &out.wind},
       {"sv_wind_dir", out.wind_from, -1, 360,
        "The bearing the wind blows from, in degrees clockwise from the map's +z.",
-       "-1: the map's own (210 over the floors, its sky's aloft; the default); 0..360: that "
+       "-1: the map's own (210 over the floors, its sky's aloft, the default); 0..360: that "
        "bearing everywhere",
        &out.wind_from},
       {"sv_gust", out.gust, 0, 1, "The gusts' strength, the speed's deviation over its mean.",
