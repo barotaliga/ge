@@ -158,12 +158,6 @@
       "why": "struct: the loopback table of tests/shooters_edge_q3_net_server_test.cpp and tests/shooters_edge_q3_net_test.cpp built again over the kit's ends for this game's two releases; ours is the older side: the Quake III Arena module's tests were in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took their shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
     },
     {
-      "file": "tests/rtcw_net_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "why": "struct: the loopback table of tests/shooters_edge_q3_net_server_test.cpp and tests/shooters_edge_q3_net_test.cpp built again over the kit's ends for this game's two releases; ours is the older side: the Quake III Arena module's tests were in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took their shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
-    },
-    {
       "file": "games/shooters_edge/q3/net/q3_net_client.cpp",
       "name": "(file scope)",
       "level": "fail",
