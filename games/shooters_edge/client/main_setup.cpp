@@ -202,7 +202,6 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
   listen_opt.files = &files;
   listen_opt.remix = &remix;          // a campaign's own map changes read through it (cr_monsters)
   listen_opt.bots_background = true;  // no frame waits for the bots' nav (bots/bot_seats.hpp)
-  listen_opt.bots_by_sebot = true;    // the BOTS row starts sebot beside the game (M100g)
   if (const ge::console::Cvar* n = console.cvars().find("name"); n != nullptr && !n->value.empty())
     listen_opt.player = n->value;
   cl::take_console_settings(listen_opt, listen.opt);  // the lobby, sv_port, sv_hostname, sv_login
