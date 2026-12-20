@@ -218,3 +218,39 @@ the lean along the view's right axis). What the move still needs is how the lean
     reloading, swimming, on a ladder, mounted gun, dead, in the air, moving faster than a speed)?
     Does the lean change the player's box, the movement or the aim, or only the view? Are both
     kinds (single player, multiplayer) the same?
+
+## Round 8: paths, spawning a map's entities, level scripts (for the kit)
+
+The kit is taking three pieces every game on this technology needs. Paths: the arena game's
+trajectory record gives a place and a rate at a time for these kinds: still, interpolated (rests
+at its base), linear, linear for a duration then resting, a sine swing of one turn a duration, and
+gravity (linear, falling 800 units a second squared). Spawning: a map's entity text is read into
+entities, each key onto the game's field table, the item table tried before the class table, and
+some keys drop an entity for a game type. Scripts: the next game's levels carry script files the
+arena game has none of.
+
+41. Which trajectory kinds does the next game add or change, for each kind (single player,
+    multiplayer)? For each added kind give where the thing is and how fast it moves at a time
+    (from the record's start time, duration, base and delta), what happens before the start and
+    after the duration ends, and whether a kind's numbers are taken in single or double precision
+    and in which order. Does gravity's kind keep the arena game's 800, or read something else? Are
+    the kinds' numbers in the record the arena game's, with the new ones after them (give the
+    numbers)?
+42. How does spawning a map's entities differ from the arena game's, for each kind? In
+    particular: the keys that drop an entity for a game type or a skill (their names, the values
+    that drop it, and in which kind each exists); whether the item table is still tried before the
+    class table; which classes free themselves at once (so take no lasting entity number) and
+    whether they take a number first; what happens when a key repeats (which value is kept),
+    keys read for every entity before its class's spawn runs (and their defaults); entities
+    spawned later than the rest (a second pass, a delay); and what is reported for an unknown
+    class.
+43. The level script files: where each is found (path and name per map, per kind), and their text
+    form: how they are split into words (comments, braces, quotes, case), how a block is named and
+    which entity or character it belongs to, how an event inside a block is named and given an
+    argument, how an event is matched (exact text, case, a missing argument), and in what order
+    the actions of an event run. What does an action report back to the runner (done, ask again
+    next frame, and anything else), and what does the runner do with each? How do waiting a time,
+    running another block's event, and an event started while another runs (the same block, or
+    the same event again) behave? What is reported for a fault, and with which line? Are the
+    entity scripts and the character scripts run by one runner with different action lists, or
+    two different runners? Leave out what each action does in the game.
