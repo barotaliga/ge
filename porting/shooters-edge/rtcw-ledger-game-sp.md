@@ -687,9 +687,9 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiac.godmode | godmode <on/off> | make the character invulnerable | game | missing | rank 2:  |
 | aiac.accum | accum <buffer_index> <command> <parameter> | eight per-character counters: inc, set, random, bitset, bitreset, abort_if_less_than, abort_if_greater_than, abort_if_not_equal, abort_if_equal, abort_if_bitset, abort_if_not_bitset | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
 | aiac.spawncast | spawncast <classname> <targetname> <ainame> | spawn a character at a marker | game | missing | rank 2:  |
-| aiac.missionfailed | missionfailed <time> | the mission fails: the failed screen after a delay | game | missing | rank 1:  |
-| aiac.objectivemet | objectivemet / missionsuccess <num_objective> | mark an objective done; when all needed are met the level is won | game | missing | rank 1:  |
-| aiac.objectivesneeded | objectivesneeded <num_objectives> | how many objectives the level needs | game | missing | rank 1:  |
+| aiac.missionfailed | missionfailed <time> | the mission fails: the failed screen after a delay | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp (rtcw_mission_failed) |
+| aiac.objectivemet | objectivemet / missionsuccess <num_objective> | mark an objective done; when all needed are met the level is won | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp (rtcw_mission_objective) |
+| aiac.objectivesneeded | objectivesneeded <num_objectives> | how many objectives the level needs | game | done | rtcw/server/rtcw_campaign.hpp |
 | aiac.noaidamage | noaidamage <on/off> | the character takes no damage from other AI | game | missing | rank 2:  |
 | aiac.print | print <text> | print text to the console (developer aid) | game | missing | rank 3:  |
 | aiac.facetargetangles | facetargetangles <targetname> | turn to a marker's angles | game | missing | rank 2:  |
@@ -697,7 +697,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiac.mount | mount <targetname> | get on a mounted gun | game | missing | rank 2:  |
 | aiac.unmount | unmount | get off a mounted gun | game | missing | rank 2:  |
 | aiac.savepersistant | savepersistant <next_mapname> | save the player's state to carry into the next map | game | missing | rank 1:  |
-| aiac.changelevel | changelevel <mapname> [exitTime] <persistent> <silent> | end the level and load the next, keeping the player's state if persistent, with or without the stats screen | game | missing | rank 1:  |
+| aiac.changelevel | changelevel <mapname> [exitTime] <persistent> <silent> | end the level and load the next, keeping the player's state if persistent, with or without the stats screen | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp (rtcw_change_level_read, rtcw_mission_change_level) |
 | aiac.endgame | endgame | end the campaign (the last level): the engine's end-game command shows the credits | game | missing | rank 1:  |
 | aiac.teleport | teleport <targetname> | move the character (or the player) to a marker | game | missing | rank 2:  |
 | aiac.foundsecret | foundsecret | count a secret found (the player's block) | game | missing | rank 1:  |
@@ -817,19 +817,19 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| end.objectives_needed | objectives needed | a script sets how many objectives the level has (up to 8) | game | missing | rank 1:  |
-| end.objective_met | objective met | sets the objective's bit on the player and g_objectiveN to 1 (read-only cvar the notebook reads); held while the player is dead | game | missing | rank 1:  |
+| end.objectives_needed | objectives needed | a script sets how many objectives the level has (up to 8) | game | done | rtcw/server/rtcw_campaign.hpp (RtcwMission::needed) |
+| end.objective_met | objective met | sets the objective's bit on the player and g_objectiveN to 1 (read-only cvar the notebook reads); held while the player is dead | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp marks it once, holds while the player is dead; the g_objectiveN setting is missing |
 | end.exit_trigger | exit brush | an ai_trigger with ainame player and target endmap: looking at it shows the exit hint when every objective is met, the no-exit hint otherwise | game | missing | rank 1:  |
-| end.changelevel | changelevel | refused with objectivesnotcomplete if objectives are left; else optionally saves the persistent state, plays the l_complete_1 music unless silent, fades screen and sound over the exit time (8 s by default), freezes the player, then starts the next map with spmap (spdevmap with cheats) | game | missing | rank 1:  |
-| end.gamefinished | changelevel gamefinished | the keyword that ends the campaign: no objective check, no music, then the engine's end-game (credits) | game | missing | rank 1:  |
+| end.changelevel | changelevel | refused with objectivesnotcomplete if objectives are left; else optionally saves the persistent state, plays the l_complete_1 music unless silent, fades screen and sound over the exit time (8 s by default), freezes the player, then starts the next map with spmap (spdevmap with cheats) | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp reads it, refuses with objectives missing, fades and leaves after the delay; the persistent save is missing |
+| end.gamefinished | changelevel gamefinished | the keyword that ends the campaign: no objective check, no music, then the engine's end-game (credits) | game | done | rtcw/server/rtcw_campaign.hpp (credits: no objective check, no music) |
 | end.endgame | endgame | the same end of the campaign straight away | game | missing | rank 1:  |
-| end.missionfailed | mission failed | fail music, fade over the given seconds, the failure text, then the map restarts and the last save loads; the player may still look and move | game | missing | rank 1:  |
-| end.stats | mission stats | a config string the client's stats screen reads: hours, minutes and seconds played, objectives met of needed, secrets found of total, treasure found of total, attempts | game | missing | rank 1:  |
+| end.missionfailed | mission failed | fail music, fade over the given seconds, the failure text, then the map restarts and the last save loads; the player may still look and move | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp fades, notices and restarts after the delay; loading the save is missing |
+| end.stats | mission stats | a config string the client's stats screen reads: hours, minutes and seconds played, objectives met of needed, secrets found of total, treasure found of total, attempts | game | done | rtcw/server/rtcw_campaign.hpp (rtcw_mission_stats: the line and whether the level can be left) |
 | end.stats_freeze | stats screen freeze | while g_missionStats holds a value the player's movement and buttons are ignored | game | missing | rank 2:  |
-| end.secrets | secrets | each foundsecret in the AI scripts adds one to the level's total when parsed; running it counts one found | game | missing | rank 1:  |
-| end.treasure | treasure | each treasure item placed adds one to the total; picking one up counts one found | game | missing | rank 1:  |
-| end.playtime | play time | the player's time on the level, aged each save and stats update, kept across loads (g_totalPlayTime) and reset on a new level | game | missing | rank 2:  |
-| end.attempts | attempts | starts at 1 on a new level, one more for each load | game | missing | rank 2:  |
-| end.reload_states | reload states | g_reloading's states: next map waiting, next map, failed, end game; checked each frame after the delay | game | missing | rank 1:  |
+| end.secrets | secrets | each foundsecret in the AI scripts adds one to the level's total when parsed; running it counts one found | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp counts the total off the blocks read (the lab: 42 on the campaign maps); found counts come with the frame |
+| end.treasure | treasure | each treasure item placed adds one to the total; picking one up counts one found | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp counts the treasure placed (the lab: 67); pickups come with the frame |
+| end.playtime | play time | the player's time on the level, aged each save and stats update, kept across loads (g_totalPlayTime) and reset on a new level | game | partial | rank 2: rtcw/server/rtcw_campaign.hpp ages it in steps past a second, not while leaving; kept across loads with saves |
+| end.attempts | attempts | starts at 1 on a new level, one more for each load | game | partial | rank 2: rtcw/server/rtcw_campaign.hpp shows attempts + 1; counting loads comes with saves |
+| end.reload_states | reload states | g_reloading's states: next map waiting, next map, failed, end game; checked each frame after the delay | game | done | rtcw/server/rtcw_campaign.hpp (RtcwLeaving and rtcw_mission_tick, the mark cleared 1100 ms after a load) |
 | end.episode | episode | g_episode follows the player's mission level for the notebook's debriefing tabs | game | missing | rank 2:  |
 | end.intermission | multiplayer intermission | the Quake III-style intermission, scoreboard and limits are built in but never run in single player | game | missing | rank 3: unused in single player |
