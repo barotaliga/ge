@@ -11,8 +11,8 @@ include_guard(GLOBAL)
 
 # THE PIN. Moving it: change the release and the hash together, then rerun
 # tests/gpu_metal_side_test.cpp on a Mac.
-set(GE_METAL_CPP_RELEASE "macOS15_iOS18")
-set(GE_METAL_CPP_SHA256 "0433df1e0ab13c2b0becbd78665071e3fa28381e9714a3fce28a497892b8a184")
+set(GE_METAL_CPP_RELEASE "26")
+set(GE_METAL_CPP_SHA256 "4df3c078b9aadcb516212e9cb03004cbc5ce9a3e9c068fa3144d021db585a3a4")
 
 set(GE_DEPS_DIR "${PROJECT_SOURCE_DIR}/.cache/deps" CACHE PATH
   "Where prebuilt dependencies are downloaded and unpacked")
