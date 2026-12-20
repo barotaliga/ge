@@ -1,0 +1,164 @@
+// RETURN TO CASTLE WOLFENSTEIN'S PLAYER MOVE: its records, numbers and world. One command moves
+// one player through a world, as the game's server and its predicting client both run it.
+//
+// The state is two records: what the client is told (`RtcwPlayerState`, rtcw_state.hpp) and what
+// only the server keeps between commands (`RtcwMoveKeep` here: the old and outside events, the
+// sprint's tiredness, the jump's time, the fire button's release, the spread as a fraction, each
+// weapon's heat, the lean's hold). The world is the caller's (`RtcwWorld`: a trace and the
+// contents at a point), so the same move runs over a map's brushes, a server's entities and a
+// test's course. The game's single player server traces a player as the capsule its box stands
+// for; its multiplayer server traces the box.
+//
+// The move's own dice (the breath a jump lets out, the weapon's spread kicking up) come from the
+// caller (`RtcwMove::dice`), so a recording repeats and a test can hold them.
+//
+// ge:summary Return to Castle Wolfenstein's move: its records, numbers, world and the server's keep
+// ge:keywords rtcw rtcw-move player-move move-keep sprint stamina lean ladder crouch weapon-time
+// ge:keywords rtcw_move rtcw_world rtcw_trace rtcw_move_keep run-speed-scale sprint-speed-scale
+// ge:keywords capsule-trace dice
+// ge:skill classic shooter move
+// ge:test tests/rtcw_move_test.cpp
+#pragma once
+
+#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
+
+#include <cstdint>
+
+#include "shooter/vec.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_release.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_state.hpp"
+
+namespace ge::classic {
+
+using ge::shooter::Vec3f;
+
+// The move's kinds (`RtcwPlayerState::move_type`).
+enum RtcwMoveType : int32_t {  // NOLINT(performance-enum-size): a 32-bit state field
+  kRtcwMoveNormal = 0,
+  kRtcwMoveNoclip = 1,
+  kRtcwMoveSpectator = 2,  // flies, stopped by walls
+  kRtcwMoveDead = 3,
+  kRtcwMoveFreeze = 4,
+  kRtcwMoveIntermission = 5,
+};
+
+// The command's buttons and weapon buttons.
+inline constexpr int32_t kRtcwButtonAttack = 1, kRtcwButtonTalk = 2, kRtcwButtonUseHoldable = 4,
+                         kRtcwButtonGesture = 8, kRtcwButtonWalking = 16, kRtcwButtonSprint = 32,
+                         kRtcwButtonActivate = 64, kRtcwButtonAny = 128;
+inline constexpr int32_t kRtcwWeaponAttack2 = 1, kRtcwWeaponZoom = 2, kRtcwWeaponQuickGrenade = 4,
+                         kRtcwWeaponReload = 8, kRtcwWeaponLeanLeft = 16, kRtcwWeaponLeanRight = 32;
+inline constexpr int32_t kRtcwWeaponDrop = 64;  // multiplayer: drop the weapon
+
+// The move's flags (`RtcwPlayerState::move_flags`).
+inline constexpr int32_t kRtcwFlagDucked = 1, kRtcwFlagJumpHeld = 2, kRtcwFlagLadder = 4,
+                         kRtcwFlagBackwardsJump = 8, kRtcwFlagBackwardsRun = 16,
+                         kRtcwFlagTimeLand = 32, kRtcwFlagTimeKnockback = 64,
+                         kRtcwFlagTimeWaterJump = 256, kRtcwFlagRespawned = 512,
+                         kRtcwFlagUseItemHeld = 1024, kRtcwFlagFollow = 4096,
+                         kRtcwFlagScoreboard = 8192, kRtcwFlagLimbo = 16384;
+// Single player: no wishes, buttons or kick are taken (a scripted scene); multiplayer: the
+// grapple's pull, which nothing sets.
+inline constexpr int32_t kRtcwFlagIgnoreInput = 2048;
+// Single player: the hold after a saved game loads; multiplayer: the player locked in place.
+inline constexpr int32_t kRtcwFlagTimeLoad = 32768;
+
+// The stats the move reads (`RtcwPlayerState::stats`).
+inline constexpr int kRtcwStatHealth = 0, kRtcwStatHoldable = 1, kRtcwStatArmor = 2,
+                     kRtcwStatKeys = 3, kRtcwStatDeadYaw = 4, kRtcwStatMaxHealth = 6,
+                     kRtcwStatPlayerClass = 7;
+
+// The surface flag a ladder's faces carry: a player facing one and pressing on climbs.
+inline constexpr int32_t kRtcwSurfLadder = 0x8;
+
+// A spawned player's body, the same in both releases.
+inline constexpr float kRtcwBoxHalf = 18, kRtcwBoxLow = -24, kRtcwBoxHigh = 48;
+inline constexpr float kRtcwViewStand = 40, kRtcwViewCrouch = 16, kRtcwViewDead = -16;
+inline constexpr float kRtcwRunSpeedScale = 0.8f, kRtcwSprintSpeedScale = 1.1f,
+                       kRtcwCrouchSpeedScale = 0.25f;
+inline constexpr int32_t kRtcwSprintFull = 20000;  // the stamina a rested player has, ms
+inline constexpr int32_t kRtcwDefaultGravity = 800, kRtcwDefaultSpeed = 320;
+inline constexpr int kRtcwMaxTouch = 32;
+
+// One trace's answer, as the world gives it.
+struct RtcwTrace {
+  bool all_solid = false, start_solid = false;
+  float fraction = 1;
+  Vec3f end;
+  Vec3f normal;  // the plane hit
+  int32_t surface_flags = 0;
+  int32_t contents = 0;
+  int32_t entity = kRtcwEntityNone;  // the entity hit: kRtcwEntityWorld for the map
+};
+
+// The world a move collides through: the box from `start` to `end` against everything `mask`
+// names but the entity `pass` (the player itself), and the contents at a point.
+struct RtcwWorld {
+  void* ctx = nullptr;
+  RtcwTrace (*trace)(void* ctx, Vec3f start, Vec3f mins, Vec3f maxs, Vec3f end, int32_t pass,
+                     int32_t mask) = nullptr;
+  int32_t (*contents)(void* ctx, Vec3f point, int32_t pass) = nullptr;
+};
+
+// What the server keeps of a player between commands and never sends.
+struct RtcwMoveKeep {
+  int32_t old_event_sequence = 0;
+  int32_t external_event = 0, external_event_parm = 0, external_event_time = 0;
+  int32_t item = 0, holding = 0;
+  int32_t ping = 0;
+  int32_t move_frame_count = 0;
+  int32_t entity_event_sequence = 0;
+  int32_t sprint_exert_time = 0;  // ms: when sprinting last tired the player
+  int32_t jump_time = 0;          // ms: when the last jump went
+  int32_t weapon_anim_timer = 0;
+  int32_t released_fire = 0;   // the fire button has come up since the last shot
+  float aim_spread_float = 0;  // the spread before it is rounded for the client
+  int32_t last_fire_time = 0;
+  int32_t quick_grenade_time = 0;
+  int32_t lean_stop_time = 0;  // ms: a lean stopped by a wall stays stopped until then
+  int32_t weapon_heats[kRtcwMaxWeapons] = {};
+  int32_t venom_time = 0;
+  int32_t accuracy_show = 0, accuracy_hide = 0;  // single player
+  int32_t identify_client = 0;                   // multiplayer
+};
+
+// The move's dice: a whole number 0..0x7fff a throw.
+struct RtcwDice {
+  void* ctx = nullptr;
+  int32_t (*roll)(void* ctx) = nullptr;
+};
+
+// The server's settings the move reads.
+struct RtcwMoveRules {
+  RtcwRelease release = RtcwRelease::kSingle;
+  int32_t game_type = kRtcwGameSingle;
+  bool reloading = false;  // the campaign's level-load hold: no weapon goes off
+  int32_t soldier_charge_ms = 0, engineer_charge_ms = 0, medic_charge_ms = 0,
+          lieutenant_charge_ms = 0;
+};
+
+struct RtcwMove {
+  // In.
+  RtcwCommand cmd{}, old_cmd{};
+  int32_t trace_mask = kRtcwMaskPlayerSolid;
+  bool no_footsteps = false;
+  bool no_weapon_clips = false;  // the server's setting: weapons fire from the ammo, no clips
+  bool gauntlet_hit = false;
+  int32_t fixed_msec = 0;  // above 0: steps of this length
+  RtcwDice dice{};
+  // Out, of the last step run.
+  int32_t touch_count = 0;
+  int32_t touch[kRtcwMaxTouch] = {};
+  Vec3f mins, maxs;
+  int32_t water_type = 0;
+  int32_t water_level = 0;
+  float xy_speed = 0;
+};
+
+// An angle in degrees as a command's 16-bit turn.
+inline int32_t rtcw_angle_to_short(float degrees) {
+  return static_cast<int32_t>(degrees * 65536 / 360) & 65535;
+}
+
+}  // namespace ge::classic

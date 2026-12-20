@@ -158,12 +158,6 @@
       "why": "struct: the loopback table of tests/shooters_edge_q3_net_server_test.cpp and tests/shooters_edge_q3_net_test.cpp built again over the kit's ends for this game's two releases; ours is the older side: the Quake III Arena module's tests were in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took their shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
     },
     {
-      "file": "tests/rtcw_net_test.cpp",
-      "name": "TEST",
-      "level": "warn",
-      "why": "struct: the loopback table of tests/shooters_edge_q3_net_server_test.cpp and tests/shooters_edge_q3_net_test.cpp built again over the kit's ends for this game's two releases; ours is the older side: the Quake III Arena module's tests were in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took their shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
-    },
-    {
       "file": "games/shooters_edge/q3/net/q3_net_client.cpp",
       "name": "(file scope)",
       "level": "fail",
@@ -210,6 +204,42 @@
       "name": "(file scope)",
       "level": "warn",
       "why": "struct: contents bits named after the kit's (gen3/contents.hpp) and the masks over them, as games/shooters_edge/q3/defs/q3_defs.hpp names its own; ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/q3/defs/q3_move_scenarios.cpp",
+      "name": "course_brushes",
+      "level": "fail",
+      "why": "struct, numbers, translation: games/shooters_edge/rtcw/defs/rtcw_move_scenarios.cpp lays its course out on this one's plan (the floor, the pools, the stairs' rises, the ramps, the floors, the tunnel, the tower, the pillar, the crate) so both games' moves are recorded over the same kinds of ground; ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/q3/defs/q3_move_scenarios.cpp",
+      "name": "best_strafe_yaw",
+      "level": "fail",
+      "why": "struct: the best air-strafe angle worked out the same way for RtCW's recording (rtcw_move_scenarios.cpp); ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/q3/defs/q3_move_scenarios.cpp",
+      "name": "strafe_jump",
+      "level": "fail",
+      "why": "struct: the strafe-jumping script driven the same way in RtCW's recording (rtcw_move_scenarios.cpp); ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/q3/defs/q3_move_scenarios.cpp",
+      "name": "scripted",
+      "level": "fail",
+      "why": "struct: runs over the stairs, ramps, floors and tunnel scripted alike in RtCW's recording (rtcw_move_scenarios.cpp ground); ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/q3/defs/q3_move_scenarios.cpp",
+      "name": "step",
+      "level": "fail",
+      "why": "struct: one recorded command (fill the move, step it, fold the state into the hash, write a line) as RtCW's recording does it (rtcw_move_scenarios.cpp Rec::step); ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "porting/parity/q3-move/recorder.cpp",
+      "name": "main",
+      "level": "fail",
+      "why": "translation: the recorder's main (load the reference's move, check its records, build the course, record, compare or write) as porting/parity/rtcw-move/recorder.cpp does it for RtCW's natively built move; ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
     }
   ]
 }
