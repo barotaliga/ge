@@ -2,7 +2,7 @@
 title: Rules with no program keep a figure's frame in the world row; read it there, and filter a held skin by the look
 date: 2026-12-20
 scope: games/shooters_edge/client/world_fx_scene.cpp, games/shooters_edge/client/world_draw.cpp, engine/render/viewmodel.wgsl, kits/brush/app/casters.cpp
-concepts: [own-shadow, placed_of, world-row, frame, held-weapon, viewmodel-filter, crisp, caster-fade, hold_casters, speck-size]
+concepts: [own-shadow, placed-of, world-row, frame, held-weapon, viewmodel-filter, crisp, caster-fade, hold-casters, speck-size]
 ---
 
 `field_named(l, e, "frame")` reads only a program's fields: Quake II's rules have no program VM, so
