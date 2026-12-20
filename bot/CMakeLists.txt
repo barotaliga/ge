@@ -93,6 +93,12 @@ foreach(id IN LISTS SEBOT_GAMES)
   target_link_libraries(bot_games PUBLIC bot_${id})
 endforeach()
 target_link_libraries(bot_games PUBLIC bot_squad)
+
+# `bot_company`: sebot companions in the window's own single-player game, for the tests and labs
+# (squad/company.hpp): the window's listen server beside them, so never part of `sebot`.
+add_library(bot_company STATIC squad/company.cpp)
+target_link_libraries(bot_company PUBLIC bot_games shooters_edge_client)
+set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_company)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_games)
 
 # `sebot` on disk at the build's root (build/<preset>/sebot), beside `se` and `sesv`: `sebot
