@@ -32,7 +32,8 @@
 // ge:summary packet's packed info, info string keys
 // ge:keywords q3 oob out-of-band connectionless getchallenge challengeresponse connect
 // ge:keywords connectresponse print disconnect handshake qport challenge info-string userinfo
-// ge:keywords oob_text oob_connect oob_connect_plain connect_packed read_oob packet_info_value packet_info_set tokenize line_words
+// ge:keywords oob_text oob_connect oob_connect_plain connect_packed read_oob
+// ge:keywords packet_info_value packet_info_set tokenize line_words
 // ge:skill gen3 net
 // ge:test tests/gen3_oob_test.cpp
 #pragma once
