@@ -192,12 +192,6 @@
       "name": "TEST",
       "level": "fail",
       "why": "struct, numbers: a linked entity found by a box and lost once unlinked, the kit's space test shape as tests/shooters_edge_q3_space_test.cpp's; ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
-    },
-    {
-      "file": "games/shooters_edge/rtcw/defs/rtcw_contents.hpp",
-      "name": "(file scope)",
-      "level": "warn",
-      "why": "struct: contents bits named after the kit's (gen3/contents.hpp) and the masks over them, as games/shooters_edge/q3/defs/q3_defs.hpp names its own; ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
     }
   ]
 }
