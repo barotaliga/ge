@@ -268,7 +268,6 @@ const SHAPE = [
 const KNOWN_GAPS = {
   // Return to Castle Wolfenstein: the module has its defs only; each seam comes with its system.
   rtcw: {
-    "net/": "M77 (built as the game's systems land)",
     "hud/": "M77 (built as the game's systems land)",
     "menu/": "M77 (built as the game's systems land)",
     "bots/": "M77 (built as the game's systems land)",
