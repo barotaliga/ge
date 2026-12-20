@@ -103,14 +103,15 @@ void add_listen_cvars(console::Cvars& cvars, const ListenTargets& t) {
               .kind = console::CvarKind::text,
               .values = "\"\": anyone joins (the default); TEXT: that password"},
              &t.password);
-  cvars.bind({.name = "sv_open_port",
-              .fallback = "0",
-              .help = "Whether your home router is asked (by PCP, NAT-PMP or UPnP) to forward the "
-                      "port of the match you host, so friends anywhere can join at the address "
-                      "the console then shows.",
-              .kind = console::CvarKind::integer,
-              .values = "0: the router is left alone (the default); 1: the port is opened"},
-             &t.open_port);
+  cvars.bind(
+      {.name = "sv_open_port",
+       .fallback = "0",
+       .help = "Whether your home router is asked (by PCP, NAT-PMP or UPnP) to forward the "
+               "match you host from the internet, so friends anywhere can join at the address "
+               "the console then shows.",
+       .kind = console::CvarKind::integer,
+       .values = "0: the router is left alone (the default); 1: the port is opened"},
+      &t.open_port);
   cvars.bind({.name = "sv_gateway",
               .fallback = "",
               .help = "The home router that sv_open_port asks to open the port.",
