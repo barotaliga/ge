@@ -84,7 +84,7 @@ TEST(the_test_mod_plays_a_match_to_its_time_limit) {
   CHECK(hooks(r, sv::HookId::client_connect) == 4);
   CHECK(hooks(r, sv::HookId::set_new_parms) == 4);
   CHECK(hooks(r, sv::HookId::timeofday) == 1);
-  CHECK(hooks(r, sv::HookId::start_frame) == r.frames);
+  CHECK(hooks(r, sv::HookId::start_frame) == r.frames + 1);  // once more as the map loads
   CHECK(hooks(r, sv::HookId::player_post_think) == 4 * static_cast<int64_t>(r.frames));
   CHECK(!r.missiles.empty());
   CHECK(builtin_calls(r, "findradius") > 0);
