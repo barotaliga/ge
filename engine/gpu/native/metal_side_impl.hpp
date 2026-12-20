@@ -39,7 +39,7 @@ uint32_t bytes_per_pixel(MetalSide::Format f);
 // The MetalFX scalers the device runs, as `NativeCaps::upscaler` names them (metal_side_fx.cpp).
 std::string metalfx_on(MTL::Device* device);
 // The frame generation the device runs, as `NativeCaps::frame_gen` names it (metal_side_fx.cpp).
-std::string frame_gen_on(MTL::Device* device);
+std::string frame_gen_on(MTL::Device* device, std::string* why);
 
 struct Image {
   uint32_t width = 0;
