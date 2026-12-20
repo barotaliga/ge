@@ -2,21 +2,22 @@
 // stays, loser goes"), read off what any player is told, so a bot keeps the manners a person does.
 //
 // What the server says, and what the bot makes of it:
-// - a line in the middle of the screen that ends in a count after a blank line ("Ragna\n\n7",
-//   "New challenger: Ragna\n\n7"): the bot is one of the two in the arena and the round is about to
-//   start. It may take its place but does not fire (nobody can be hurt yet, and a person does not
-//   waste a rocket on the countdown).
+// - a line in the middle of the screen that ends in a count on a line of its own ("Ragna\n\n7",
+//   "New challenger: Ragna\n\n7", "Mallo's Team vs. Ragna's Team\n7"): the bot is one of the two
+//   in the arena and the round is about to start. It may take its place but does not fire
+//   (nobody can be hurt yet, and a person does not waste a rocket on the countdown).
 // - "FIGHT!" in the middle of the screen: the round is on; the bot fights as in any duel.
-// - a round's end in the prints ("has failed", "has been defeated"): the bot holds its fire until
-//   it is told of the next round, and if it lost it is back in line.
+// - a round's end, in the prints or the middle of the screen ("has failed", "has been defeated",
+//   "has won the match", "has won the round", "had 66 health and 34 armor left"): the bot holds
+//   its fire until it is told of the next round, and if it lost it is back in line.
 // - the arena's lines in the prints ("is next in line", " vs. ", "is the new challenger"): the
 //   server plays rounds; a bot not told of a round of its own is in the line.
 // In the line a player waits unseen, unhurt and unarmed and watches the fight: the bot stands
 // still, looks where its fighter would, and presses nothing.
 //
 // Nothing here reads a game or a map: the words are the arena's own on every server the bots have
-// met it on (the original Rocket Arena and the arena mode of the modern QuakeWorld servers), so a
-// game module only hands over its client's lines.
+// met it on (the original Rocket Arena, the arena mode of the modern QuakeWorld servers, Rocket
+// Arena 2 and Rocket Arena 3), so a game module only hands over its client's lines.
 //
 // ge:summary A rocket arena's rounds read off the server's lines: in line, the countdown, the
 // ge:summary fight; the bot waits, holds fire, then duels
