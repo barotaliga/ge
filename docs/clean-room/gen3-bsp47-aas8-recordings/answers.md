@@ -607,3 +607,76 @@ Results are given per question; "the rebuild" means that script.
   distance times (1 + steepness x 19) times the area's factor, then rounding up to a whole
   number, at least 1, with the precision detail of 24. (read, measured)
 - The rebuild used exactly that for all runs and matched the stored times (24, 25). (measured)
+
+## Round 3
+
+No recordings ship (answer 17's last line), so these come from reading the writer and the reader
+of both kinds. Each kind's reader was checked against its own writer. Where a fact repeats
+answers 17 and 20, it was read again for this round and still holds.
+
+## 28
+
+- The frame's head is as the kit has it, in both kinds: the entity number in 10 bits, a remove
+  bit (1 = removed, nothing follows), then a changed bit (0 = no change, nothing follows, the
+  entity stays as its base). (read)
+- Body, multiplayer: a count byte (how many leading fields of the table the delta covers), then
+  for each covered field a changed bit, and the value after a set bit. Fields past the count are
+  copied from the base. A count above the table's length is cut down to the length when read
+  (the writer never sends one). (read)
+- Body, single player: no count byte. One bit for the form, then either the full change vector
+  (1) or a 5-bit row index into the fixed table of 32 common vectors (0), as answer 17 says. Then
+  the values of the changed fields in table order. There is no per-field changed bit in front of
+  each value: the vector already says which fields changed. (read)
+- Zero bit: in BOTH kinds every entity value sent starts with a bit that says whether it is zero
+  (0 = the field becomes 0, nothing more), for floats and integers alike. Then a float is a 0 bit
+  and 13 bits (the whole number plus 4096) or a 1 bit and 32 bits, and an integer is its field's
+  width. (read)
+- Both kinds' entity tables have 71 fields in the same order. Two widths differ: the second
+  field is 32 bits in single player and 24 in multiplayer, and the last field (the 71st) is 6
+  bits in single player and 4 in multiplayer. The tables are the game's to hand in. (read)
+
+## 29
+
+- Multiplayer: a count byte, then a changed bit for each covered field and the value after a set
+  bit. Fields past the count are copied from the base. There is no length check on this count
+  when read. (read)
+- Single player: no count and no change vector. Every field of the table gets its own changed
+  bit, in table order, and the value follows each set bit. (read)
+- No zero bit on any player field, in either kind. A float is a 0 bit and 13 bits (plus 4096) or
+  a 1 bit and 32 bits, and an integer is its field's width. (read)
+- The player tables differ: 76 fields in single player, 77 in multiplayer. The multiplayer table
+  has one extra field after the 41st, and its last field is a different one from single
+  player's. The tables are the game's to hand in. (read)
+
+## 30
+
+Identical in both kinds: three groups, in this order. (read)
+
+1. Guarded by one leading "any of these changed" bit. If that bit is 1, four lists follow, each
+   with its own changed bit, then (if set) a 16-bit mask and the changed entries in ascending
+   order:
+   - list 1 (stats): 16 entries, signed 16 bits each.
+   - list 2 (persistent counters): 16 entries, signed 16 bits.
+   - list 3 (holdable items): 16 entries, signed 16 bits.
+   - list 4 (power-ups): 16 entries, 32 bits each.
+2. Guarded by its own leading "any ammunition changed" bit. If that bit is 1, four lists of 16
+   entries (ammunition 0-15, 16-31, 32-47, 48-63), each with its own changed bit, then a 16-bit
+   mask and the changed entries as signed 16-bit values.
+3. No leading bit. Four lists of 16 entries (ammunition in the clip 0-15, ... 48-63), whose four
+   changed bits are always written; each set bit is followed by a 16-bit mask and the changed
+   entries as signed 16-bit values.
+
+So the kit's single "any list changed" bit covers only the first group. The second group has its
+own leading bit, and the third has none. That is 12 lists of 16 in all.
+
+## 31
+
+- In both kinds a player frame is always sent whole: it has no remove or no-change head of its
+  own, and with no base it is read against an all-zero player. (read)
+- Single player's entity frame: the 32-row table of common vectors (answer 17) must be held for
+  reading. Its writer only uses rows 0 to 30, and a reader should accept all 32. (read)
+- Multiplayer entity: the count cut-down of 28. Single player entity: nothing beyond the
+  change-vector body. (read)
+- The reference also holds an older ammunition form (an index list with byte offsets) in both
+  kinds, but it is compiled out and never reaches the wire. (read)
+- Nothing else differs from the shape in the question. (read)

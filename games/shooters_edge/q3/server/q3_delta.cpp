@@ -141,9 +141,11 @@ constexpr ge::gen3::ListGroup kPlayerLists[] = {
     {uint16_t(offsetof(Q3PlayerState, ammo) / 4), 16},
     {uint16_t(offsetof(Q3PlayerState, powerups) / 4), 32},
 };
+constexpr ge::gen3::ListSection kPlayerSections[] = {{kPlayerLists, true}};
 constexpr ge::gen3::EntityFrame kEntityFrame{
     kEntityFields, uint16_t(offsetof(Q3EntityState, number) / 4), kQ3EntityBits};
-constexpr ge::gen3::PlayerFrame kPlayerFrame{kPlayerFields, nullptr, kPlayerLists};
+constexpr ge::gen3::PlayerFrame kPlayerFrame{kPlayerFields, ge::gen3::Body::counted, nullptr,
+                                             kPlayerSections};
 
 // A command's values after its time, in wire order: how to take each from a command, how to put
 // it back, and how many bits it travels in. Writing and reading walk the one table.

@@ -202,7 +202,6 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
   listen_opt.files = &files;
   listen_opt.remix = &remix;          // a campaign's own map changes read through it (cr_monsters)
   listen_opt.bots_background = true;  // no frame waits for the bots' nav (bots/bot_seats.hpp)
-  listen_opt.bots_by_sebot = true;    // the BOTS row starts sebot beside the game (M100g)
   if (const ge::console::Cvar* n = console.cvars().find("name"); n != nullptr && !n->value.empty())
     listen_opt.player = n->value;
   cl::take_console_settings(listen_opt, listen.opt);  // the lobby, sv_port, sv_hostname, sv_login
@@ -331,8 +330,9 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
 
 // Where a bot of the window's plays (bot_children.hpp): the server joined, else the deathmatch
 // the window hosts, on the port others join, else on a loopback port opened for the bots when
-// `open` (an `addbot`), else, in Quake's campaign, as a companion on its coop door; what kept it
-// from opening in `said`.
+// `open` (an `addbot`), else, in Quake's campaign or Quake II's single player, as a companion
+// (the game turned cooperative for it); what kept it from opening in `said` (sebot missing too:
+// a companion is sebot's alone).
 cl::BotPlace bot_place(MainEarly& early, bool open, std::string& said) {
   cl::BotPlace p;
   const sn::Remote& r = early.remote;
@@ -343,21 +343,36 @@ cl::BotPlace bot_place(MainEarly& early, bool open, std::string& said) {
     p.server = r.server_name;
   } else if (l.server != nullptr && l.campaign_host != nullptr) {
     // A campaign: the companion joins its coop door (Quake's alone yet: sebot plays its monsters).
-    // Without sebot, the campaign seats its own (until that goes, M100i).
     const cl::ClientModule* m = cl::listen_module(l);
-    if (m == nullptr || std::string_view(m->id) != "q1" || !cl::sebot_installed(early.bot_children))
+    if (m == nullptr || std::string_view(m->id) != "q1") return p;
+    if (open && !cl::sebot_installed(early.bot_children)) {
+      said = cl::kSebotMissing;
       return p;
+    }
     if (!open && early.bot_children.pids.empty()) return p;  // `removebot`: none of sebot's here
     const int port = open ? cl::listen_coop_port(l, said) : l.bot_port;
     if (port <= 0) return p;
     p.game = m->id;
     p.server = "127.0.0.1:" + std::to_string(port);
     p.coop = "escort";
+  } else if (l.server != nullptr && l.campaign_host == nullptr &&
+             cl::listen_setting(l.opt, "deathmatch", "1") == "0") {
+    // Quake II's single player, its rules' own game: the companion joins it turned cooperative.
+    const cl::ClientModule* m = cl::listen_module(l);
+    if (m == nullptr || std::string_view(m->id) != "q2") return p;
+    if (open && !cl::sebot_installed(early.bot_children)) {
+      said = cl::kSebotMissing;
+      return p;
+    }
+    if (!open && early.bot_children.pids.empty()) return p;  // `removebot`: none of sebot's here
+    const int port = open ? cl::listen_company_port(l, said) : l.bot_port;
+    if (port <= 0) return p;
+    p.game = m->id;
+    p.server = "127.0.0.1:" + std::to_string(port);
+    p.coop = "escort";
   } else if (l.server != nullptr && l.campaign_host == nullptr) {
     const cl::ClientModule* m = cl::listen_module(l);
-    if (m == nullptr || std::string_view(m->id) == "q3" ||
-        cl::listen_setting(l.opt, "deathmatch", "1") == "0")
-      return p;
+    if (m == nullptr || std::string_view(m->id) == "q3") return p;
     if (!l.opt.guest_bots.empty()) return p;  // `cr_bots`: the server seats another game's bots
     int port = l.opt.port > 0 ? l.opt.port : l.bot_port;
     if (open) port = cl::listen_bot_port(l, said);
@@ -391,7 +406,7 @@ void start_joined_bots(MainEarly& early) {
 void start_due_bots(MainEarly& early) {
   start_joined_bots(early);
   cl::Listen& l = early.listen;
-  if (l.bots_due <= 0 || !l.match) return;
+  if (l.bots_due <= 0 || (!l.match && !l.campaign_host)) return;
   std::string said;
   const cl::BotPlace place = bot_place(early, true, said);
   if (place.server.empty()) {
@@ -399,8 +414,9 @@ void start_due_bots(MainEarly& early) {
     l.bots_due = 0;
     return;
   }
+  const std::string add = l.bots_due_skill.empty() ? "addbot" : "addbot " + l.bots_due_skill;
   for (; l.bots_due > 0; l.bots_due--) {
-    if (!cl::bot_children_word(early.bot_children, place, "addbot", said)) break;
+    if (!cl::bot_children_word(early.bot_children, place, add, said)) break;
     if (!said.empty()) early.console.print(said);
     if (!cl::sebot_installed(early.bot_children)) {  // said once, not for every bot asked
       l.bots_due = 0;

@@ -27,11 +27,14 @@
 // with the zero bit. An entity equal to its `from` is not written at all unless forced. The reader
 // is handed the number (the caller read it to pick the record to delta from).
 //
-// A PLAYER'S FRAME (`PlayerFrame`): no number, always written: the covered count in a byte and the
-// counted fields (or a change vector), no zero bit; then one bit for "any of the lists changed",
-// and when set each of the game's lists in turn (a list's changed bit, its mask, its entries).
+// A PLAYER'S FRAME (`PlayerFrame`): no number, always written: its body (the counted fields, a
+// change vector, or every field of the table behind its changed bit with no count), no zero bit;
+// then the game's list SECTIONS in turn: a guarded section spends one bit for "any of its lists
+// changed" and, when set, its lists; an unguarded one always sends its lists. A list is its
+// changed bit, its mask and its entries.
 //
-// DAMAGE: a count above the table's size sets the reader's `damaged`; the record is then `from`.
+// DAMAGE: a count above the table's size sets the reader's `damaged` and the record is then
+// `from`, or, for a frame that cuts it (`cut_count`), is taken as the table's size.
 //
 // A CHANGED VALUE (a command's): one bit, and when it is set the value in its bits XORed with a
 // key (0: plain); read back as its sent bits alone. A TIME goes as a 1 bit and 8 bits when it is
@@ -43,6 +46,7 @@
 // ge:keywords write_time read_time same_bits record_words snapshot change-vector
 // ge:keywords write_vector_fields read_vector_fields common-vectors entity-frame player-frame
 // ge:keywords write_entity_frame read_entity_frame write_player_frame read_player_frame list-group
+// ge:keywords list-section every-field cut-count
 // ge:skill gen3 net
 // ge:test tests/gen3_delta_test.cpp
 #pragma once
@@ -121,24 +125,37 @@ void write_list(BitWriter& w, const int32_t* from, const int32_t* to, int entry_
 // Read over the old list in `to`; `wide`: entries of 32 bits, else signed 16.
 void read_list(BitReader& r, int32_t* to, bool wide);
 
+// A frame's body: a count byte and the counted fields; a change vector (the game's common
+// vectors in `vectors`); or every field of the table behind its changed bit, with no count.
+enum class Body : uint8_t { counted, vector, every };
+
 // An entity record's frame: its table (every word but the number), the number's word and bits,
-// and the game's common vectors when its body is a change vector (null: a count and the fields).
+// its body (`every` is not an entity's), and whether a count past the table is cut to it.
 struct EntityFrame {
   std::span<const Field> fields;
   uint16_t number_word = 0;
   int number_bits = 0;
+  Body body = Body::counted;
   const ChangeVectors* vectors = nullptr;
+  bool cut_count = false;
 };
 // One of a player record's lists: its first word and its entries' bits (16: signed, 32: whole).
 struct ListGroup {
   uint16_t word;
   int8_t entry_bits;
 };
-// A player record's frame: its table, its body's form as an entity's, and its lists in wire order.
+// A run of lists, behind one "any of these changed" bit when `guarded`.
+struct ListSection {
+  std::span<const ListGroup> lists;
+  bool guarded = true;
+};
+// A player record's frame: its table, its body, and its list sections in wire order.
 struct PlayerFrame {
   std::span<const Field> fields;
+  Body body = Body::counted;
   const ChangeVectors* vectors = nullptr;
-  std::span<const ListGroup> lists;
+  std::span<const ListSection> sections;
+  bool cut_count = false;
 };
 
 // `to` against `from`, the number first; null `to`: `from` removed. `words`: the record's size.

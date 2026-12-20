@@ -2,13 +2,12 @@
 // server core. Offline and on the network with nobody connected it is one digest; it is listed at
 // the rendezvous and joined behind a router; a classic client connects and plays; the settings
 // reach the endpoint; a whole session replays to the bit; the mod's own rules come in as settings
-// and every setting explains itself, each game's names for them; sv_entities_max and sv_protocol;
-// with only bots on, the match rests until a person joins.
+// and every setting explains itself, each game's names for them; sv_entities_max and sv_protocol.
 //
 // ge:summary Test: Shooter's Edge's dedicated server on the core: one digest, a client plays, its
 // ge:summary settings
 // ge:keywords test classic-game dedicated-server classic-client simulated-network serve net_frame
-// ge:keywords rendezvous settings sv_protocol sv_bots_rest rest people
+// ge:keywords rendezvous settings sv_protocol
 // ge:skill net shooter testing
 
 #include <cstdio>
@@ -304,49 +303,6 @@ TEST(classic_game_a_client_connects_and_plays) {
   CHECK(game_state != nullptr);
 }
 
-// Only bots on a server people can join (`sv_bots_rest`, the core's): the match rests (the rules'
-// state stands still) while the port is still read, and a person connecting wakes it.
-TEST(classic_game_with_only_bots_rests_until_a_person_joins) {
-  ServerConfig c = arena();
-  c.bots = 2;
-  gn::SimNetwork net = gn::make_sim_network(c.seed, gn::LinkConditions{});
-  gn::Transport port, client_port;
-  gn::open_sim_transport(port, net, gn::sim_address(0, kPort));
-  gn::open_sim_transport(client_port, net, gn::sim_address(1, kClientPort));
-  Server s;
-  std::string error;
-  CHECK_MSG(server_open(s, se::qw_game(), c, &port, nullptr, error), error);
-  if (!s.state) return;
-  CHECK(s.game->game_speed && s.game->people != nullptr);
-  for (int f = 0; f < 40; f++) {
-    gn::sim_advance(net, s.now_us);
-    server_frame(s);
-  }
-  CHECK(s.resting);
-  CHECK(s.game->people(s.state) == 0 && s.game->seated(s.state) == 2);
-  const uint64_t still = s.game->hash(s.state);
-  for (int f = 0; f < 60; f++) {
-    gn::sim_advance(net, s.now_us);
-    server_frame(s);
-  }
-  CHECK(s.game->hash(s.state) == still);  // no rules frame ran
-  se::ClientConfig cc;
-  cc.name = "visitor";
-  cc.files = {"skins/base.pcx"};
-  se::QwClientEnd client;
-  se::client_start(client, client_port, gn::sim_address(0, kPort), cc,
-                   static_cast<double>(s.now_us) / 1e6);
-  for (int f = 0; f < 400; f++) {
-    gn::sim_advance(net, s.now_us);
-    se::client_tick(client, s.now_us);
-    server_frame(s);
-  }
-  CHECK(client.stage == se::ClientStage::active);
-  CHECK(!s.resting && s.game->people(s.state) == 1);
-  CHECK(s.game->hash(s.state) != still);  // the match runs again
-  server_close(s);
-}
-
 TEST(classic_game_the_settings_reach_the_endpoint) {
   {
     ServerConfig c = arena();
@@ -357,14 +313,6 @@ TEST(classic_game_the_settings_reach_the_endpoint) {
     Session right;
     run_session(right, c, 600, "secret");
     CHECK(right.client.stage == se::ClientStage::active);
-  }
-  {
-    ServerConfig c = arena();
-    c.bots = 8;  // every slot: none left for a player
-    Server s;
-    std::string error;
-    CHECK(!server_open(s, se::qw_game(), c, nullptr, nullptr, error));
-    CHECK_MSG(error.find("keep the bots under sv_maxclients") != std::string::npos, error);
   }
   {
     ServerConfig c = arena();

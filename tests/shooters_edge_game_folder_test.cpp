@@ -288,7 +288,7 @@ TEST(the_campaign_commands_go_with_the_campaign) {
 
 // A game whose own rules keep the campaign (Quake II's runner) and no single-player program:
 // NEW GAME and COOPERATIVE start its game with deathmatch 0, coop off or on, from its first map;
-// `save` and `load` (Quake II's own saves), and `coopgame` seats its companions (1 by default).
+// `save` and `load` (Quake II's own saves), and `coopgame` asks for its companions (1 by default).
 TEST(a_game_whose_rules_keep_the_campaign_has_new_game_and_coopgame) {
   ge::console::Console con;
   cl::Listen listen;
@@ -327,11 +327,11 @@ std::unique_ptr<cl::LoadedMap> stub_map(const std::string& name) {
 
 }  // namespace
 
-// The campaign running as a game without coop (MULTIPLAYER > NEW GAME's COOPERATIVE once ran it
-// so): `addbot` seats a companion and turns it cooperative, `removebot` makes it single player
-// again, and `coopgame` starts a new game in coop, not a change of map, so the companions it asks
-// for sit beside the player and `addbot` seats more.
-TEST(coopgame_in_a_running_campaign_starts_a_coop_game_that_takes_bots) {
+// `coopgame` in a running campaign starts a new game in coop, not a change of map, and asks the
+// window for the companions it names (sebot clients joining through the coop door,
+// `Listen::bots_due`); `addbot` typed to the campaign itself is refused, since companions are
+// sebot's alone, and `newgame` is single player with none asked for.
+TEST(coopgame_in_a_running_campaign_starts_a_coop_game_and_asks_for_its_companions) {
   ge::console::Console con;
   cl::Listen listen;
   cl::SearchPath files;
@@ -343,34 +343,20 @@ TEST(coopgame_in_a_running_campaign_starts_a_coop_game_that_takes_bots) {
   cl::campaign_commands(con, listen, files, c, next_map, load_ask);
   listen.opt.console = {"deathmatch 0"};
   CHECK_MSG(cl::start_map(listen, c, stub_map("first"), error), error);
-  CHECK(listen.campaign_host != nullptr);
-  CHECK(cl::listen_lobby(listen, "addbot"));
-  CHECK(listen.campaign_host->companions() == 1);
-  CHECK(listen.server->cvars.find("coop")->on());
-  CHECK(cl::listen_lobby(listen, "removebot"));
-  CHECK(listen.campaign_host->companions() == 0 && !listen.server->cvars.find("coop")->on());
+  CHECK(listen.campaign_host != nullptr && listen.bots_due == 0);
+  CHECK(cl::listen_lobby(listen, "addbot"));  // refused: no in-process companion
+  CHECK(!listen.server->cvars.find("coop")->on() && !listen.server->clients[1].active);
 
-  con.execute("coopgame 2 first");
+  con.execute("coopgame 2 expert first");
   CHECK(next_map == "first" && listen.opt.new_game);
   CHECK_MSG(cl::start_map(listen, c, stub_map("first"), error), error);
   CHECK(!listen.opt.new_game);
-  CHECK(listen.campaign_host->companions() == 2);
-  CHECK(listen.server->clients[1].active && listen.server->clients[2].active);
-  CHECK(cl::listen_lobby(listen, "addbot expert"));
-  CHECK(listen.campaign_host->companions() == 3);
+  CHECK(listen.server->cvars.find("coop")->on());
+  CHECK(listen.bots_due == 2 && listen.bots_due_skill == "expert");
 
-  // A map asked for in the coop game is a change of map: the party comes along.
-  CHECK_MSG(cl::start_map(listen, c, stub_map("second"), error), error);
-  CHECK(listen.campaign_host->companions() == 3);
-
-  // `newgame` is a new single-player game: coop off, the companions let go; `addbot` then seats
-  // one in it as in any single-player game.
   con.execute("newgame");
   CHECK_MSG(cl::start_map(listen, c, stub_map("start"), error), error);
-  CHECK(listen.campaign_host->companions() == 0);
-  CHECK(!listen.server->cvars.find("coop")->on());
-  CHECK(cl::listen_lobby(listen, "addbot"));
-  CHECK(listen.campaign_host->companions() == 1 && listen.companion_coop);
+  CHECK(!listen.server->cvars.find("coop")->on() && listen.bots_due == 0);
 }
 
 TEST(each_game_keeps_its_own_install_and_reads_as_its_edition) {

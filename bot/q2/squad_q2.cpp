@@ -60,7 +60,12 @@ class Q2SquadClient final : public SquadClient {
     for (dc::DemoPrint& p : c.news.prints) said.push_back(std::move(p.text));
     c.news.prints.clear();
   }
-  void command(const std::string& line) override { q2_client_command(c, line); }
+  void command(const std::string& line) override {
+    if (line == "disconnect")
+      q2_client_stop(c);  // said out of the reliable queue, three times: a goodbye that arrives
+    else
+      q2_client_command(c, line);
+  }
   ClientStage stage() const override { return c.stage; }
   const std::string& refused() const override { return c.refused; }
   bool in_game() const override {
@@ -196,6 +201,10 @@ bool nav_move(const SquadClient& c, sh::MoveSettings& out) {
 // tall plat held a bot under it for the rest of a match).
 void fighter_setup(ge::shooterbots::Fighter& f) { f.bot.pilot.pilot.set.under_plat = true; }
 
+void coop_nav(ge::shooterbots::NavSettings& set) {
+  set = ge::shooterbots::q2_campaign_nav_settings();
+}
+
 const SquadGame kQ2{
     .id = "q2",
     .name = "Quake II",
@@ -203,6 +212,8 @@ const SquadGame kQ2{
     .arsenal = &arsenal,
     .book = &book,
     .start_class = "info_player_deathmatch",
+    .coop_nav = &coop_nav,
+    .leave = "disconnect",
     .nav_move = &nav_move,
     .content = "q2",
     .join = &join,

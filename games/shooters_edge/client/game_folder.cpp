@@ -366,8 +366,8 @@ namespace {
 
 // NEW GAME and `coopgame` for a game whose own rules keep the campaign (GameContent's
 // `rules_campaign`): the multiplayer program's game on the first map with `deathmatch` 0, `coop`
-// off or on; a new game each time (`ListenOptions::new_game`). `coopgame` seats its companions
-// once the game has started (q2/client/q2_party.hpp), `addbot` and `removebot` after.
+// off or on; a new game each time (`ListenOptions::new_game`). `coopgame` asks for its companions
+// (sebot clients the window starts once the game runs), `addbot` and `removebot` after.
 void rules_campaign_commands(ge::console::Console& con, Listen& listen, const GameContent& content,
                              std::string& next_map) {
   using CArgs = ge::console::Args;
@@ -589,16 +589,16 @@ bool start_map(Listen& listen, const GameContent& content, std::unique_ptr<Loade
   // are the new game's); else a level change keeps it (q1/net/qw_game.hpp).
   const bool fresh = content.rules_campaign && listen.opt.new_game;
   listen.opt.new_game = false;
-  if (fresh) {  // the new game's companions seated once it runs (`coopgame <bots>`)
-    // A campaign has no lobby (its companions are the game's own, q2/client/q2_party.hpp): the
-    // server starts without one, and sv_lobby stays as the player set it for the next match.
+  if (fresh) {  // the new game's companions join once it runs (`coopgame <bots>`)
+    // A campaign has no lobby (its companions join as sebot clients): the server starts without
+    // one, and sv_lobby stays as the player set it for the next match.
     const bool lobby = listen.opt.lobby;
     listen.opt.lobby = false;
     const bool started = listen_start(listen, content.progs, std::move(map), listen.opt, error);
     listen.opt.lobby = lobby;
     if (!started) return false;
-    const std::string add = "addbot " + std::string(sb::aim_skill_name(listen.opt.companion_skill));
-    for (int k = 0; k < listen.opt.companions; k++) listen_lobby(listen, add);
+    listen.bots_due = std::min(listen.opt.companions, kPartyMost);  // sebot children (listen.hpp)
+    listen.bots_due_skill = sb::aim_skill_name(listen.opt.companion_skill);
     return true;
   }
   if (listen.campaign_host || listen.progs != &content.progs)

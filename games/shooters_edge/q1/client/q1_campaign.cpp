@@ -1,7 +1,7 @@
 // Quake's campaign host for the listen (q1_campaign.hpp states what it does).
 //
-// ge:summary Quake's campaign host: the campaign's frames, saves, text saves and co-op party
-// ge:keywords q1-campaign campaign_options campaign-host load-ahead text-save companions
+// ge:summary Quake's campaign host: the campaign's frames, saves and text saves
+// ge:keywords q1-campaign campaign_options campaign-host load-ahead text-save
 // ge:skill shooter progs
 // ge:test tests/shooters_edge_listen_test.cpp
 #include "shooters_edge/q1/client/q1_campaign.hpp"
@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "shooters_edge/client/listen_internal.hpp"
-#include "shooters_edge/q1/client/q1_coop_party.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
 #include "shooters_edge/q1/server/campaign_save.hpp"
 #include "shooters_edge/q1/server/q1_save.hpp"
@@ -25,7 +24,6 @@ namespace {
 
 struct Q1Campaign final : CampaignHost {
   sv::Campaign c;
-  std::unique_ptr<Party> party;  // the companions (null when none was ever seated)
 
   sv::RulesRunner& rules() override { return c.server; }
   size_t maps_started() const override { return c.history.size(); }
@@ -52,39 +50,6 @@ struct Q1Campaign final : CampaignHost {
     return sv::q1_save_text(c, out, error);
   }
   void* game() override { return &c; }
-
-  int companions() const override { return party ? party_size(*party) : 0; }
-  const std::string* companion(int slot) const override {
-    if (!party || slot < 0 || slot >= sh::kMaxClients) return nullptr;
-    const std::unique_ptr<PartyMate>& m = party->mates[static_cast<size_t>(slot)];
-    return m ? &m->name : nullptr;
-  }
-  int add_companion(const sv::MapSpec& map, sb::AimSkill skill, bool helper, uint32_t seed,
-                    std::string& error) override {
-    if (!party) {
-      party = std::make_unique<Party>();
-      party->seed = seed;
-    }
-    return party_add(*party, c, map, skill, error, helper);
-  }
-  int remove_companion() override {
-    int last = 0;
-    for (int i = 1; party && i < sh::kMaxClients; i++)
-      if (party->mates[static_cast<size_t>(i)]) last = i;
-    if (!party || !party_remove(*party, c)) return -1;
-    return last;
-  }
-  void clear_companions() override { party.reset(); }
-  void enter(const sv::MapSpec& map, std::string& error) override {
-    if (party) party_enter(*party, c, map, error);
-  }
-  void companion_packets(const sv::RulesCommon& s, int msec,
-                         std::vector<sh::Packet>& out) override {
-    if (!party || party_size(*party) == 0) return;
-    party_packets(*party, s, msec, out);
-    for (const int slot : party->stranded)  // a helper stuck: a new start (party.hpp)
-      c.server.client_command(slot, "kill");
-  }
 };
 
 // The campaign's options as the listen plays it: its seed, its files, the remix and the
@@ -176,11 +141,6 @@ sv::Campaign* q1_campaign(Listen& l) {
 const sv::Campaign* q1_campaign(const Listen& l) {
   const auto* h = dynamic_cast<const Q1Campaign*>(l.campaign_host.get());
   return h != nullptr ? &h->c : nullptr;
-}
-
-Party* q1_party(Listen& l) {
-  auto* h = dynamic_cast<Q1Campaign*>(l.campaign_host.get());
-  return h != nullptr ? h->party.get() : nullptr;
 }
 
 }  // namespace shooters_edge::client

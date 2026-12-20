@@ -1,10 +1,11 @@
 // LAB `se-q2-coop-sweep`: QUAKE II'S CAMPAIGN IN CO-OP, EVERY MAP. Two players (the window's own
-// and a companion seated by `addbot`) play each map of the campaign in co-op on the window's listen
-// server, the way NEW GAME's COOPERATIVE starts it: both come in, the companion dies and comes
-// back, leaves and joins again, each player takes every key lying on the map, the player walks into
-// an exit, and the window enters the level it names (`listen_change`) with both carried. The maps
-// are found by their exits, from `--first` on (every `target_changelevel` a trigger fires), so
-// the sweep follows the campaign's own graph, units and returns alike, to its end.
+// and a sebot companion joining as `addbot` starts one, bot/squad/company.hpp) play each map of the
+// campaign in co-op on the window's listen server, the way NEW GAME's COOPERATIVE starts it: both
+// come in, the companion dies and comes back, leaves and joins again, each player takes every key
+// lying on the map, the player walks into an exit, and the window enters the level it names
+// (`listen_change`) with both carried. The maps are found by their exits, from `--first` on (every
+// `target_changelevel` a trigger fires), so the sweep follows the campaign's own graph, units and
+// returns alike, to its end.
 //
 // The table: a map a row: both in, the death and the return, the leave and the rejoin, the keys
 // both took of those lying out, the exit taken and whether both came into the next level alive.
@@ -39,6 +40,8 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q2/squad_q2.hpp"
+#include "bot/squad/company.hpp"
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
@@ -198,8 +201,8 @@ bool alive(const cl::Listen& l, int slot) {
   return s != nullptr && l.server->clients[size_t(slot)].active && s->players[size_t(slot)].alive;
 }
 
-void frames(cl::Listen& l, int n) {
-  for (int i = 0; i < n && l.server != nullptr; i++) cl::listen_frame(l, {});
+void frames(shooters_edge::net::Company& c, cl::Listen& l, int n) {
+  for (int i = 0; i < n && l.server != nullptr; i++) shooters_edge::net::company_frame(c, l, {});
 }
 
 // One map played in co-op from a new game: the steps of the row, then out by `exit`.
@@ -216,12 +219,14 @@ Row sweep(const cl::SearchPath& files, const std::string& name, const MapFacts& 
   cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.console = {"deathmatch 0", "coop 1"};
   if (pack) opt.files = &files;  // a mission pack's folder plays its rules (`q2_pack_of_folder`)
+  shooters_edge::net::Company company;  // the sebot companion's network, outliving the game
+  shooters_edge::net::company_open(company, shooters_edge::net::squad_q2(), files, opt);
   cl::Listen l;
   if (!cl::listen_start(l, progs(), std::move(map), opt, error)) {
     r.problem = error;
     return r;
   }
-  frames(l, 30);
+  frames(company, l, 30);
   sv::Q2Server* s = sv::q2_of(*l.rules);
   if (s == nullptr) {
     r.problem = "not on Quake II's rules";
@@ -235,25 +240,39 @@ Row sweep(const cl::SearchPath& files, const std::string& name, const MapFacts& 
   // takes the co-op spots of that name as it would coming in from there (a map whose only start
   // has no such spots near it would put it on the first player's head).
   if (!enter.empty()) s->spawn_name = ge::classic::level_string(enter).spawn;
-  cl::listen_lobby(l, "addbot expert");
-  frames(l, 20);
-  r.both_in = alive(l, 0) && alive(l, 1);
+  // The window's `addbot expert`: a sebot companion joins over the network.
+  int mate =
+      -1;  // the companion's slot (a new one each time it joins: the last one's held a while)
+  const auto join = [&] {
+    if (!shooters_edge::net::company_add(company, l, "expert", "escort", error) ||
+        !shooters_edge::net::company_wait(company, l))
+      return false;
+    mate = shooters_edge::net::company_seat(company, 0)->c->slot();
+    return mate > 0;
+  };
+  if (!join()) {
+    r.problem = "the companion did not join: " + error;
+    return r;
+  }
+  frames(company, l, 20);
+  r.both_in = alive(l, 0) && alive(l, mate);
   // The companion dies and comes back (a button pressed, as a bot does). `kill` is refused in
   // the first 5 s after a spawn, so it is asked again until it takes.
   for (int i = 0; i < 1200 && !r.died; i++) {
-    if (i % 72 == 0) l.rules->client_command(1, "kill");
-    frames(l, 1);
-    r.died = !alive(l, 1);
+    if (i % 72 == 0) l.rules->client_command(mate, "kill");
+    frames(company, l, 1);
+    r.died = !alive(l, mate);
   }
-  for (int i = 0; i < 1200 && !alive(l, 1); i++) frames(l, 1);
-  r.back = alive(l, 1);
+  for (int i = 0; i < 1200 && !alive(l, mate); i++) frames(company, l, 1);
+  r.back = alive(l, mate);
   // It leaves and joins again.
-  cl::listen_lobby(l, "removebot");
-  frames(l, 10);
-  r.left = !l.server->clients[1].active;
-  cl::listen_lobby(l, "addbot expert");
-  frames(l, 20);
-  r.rejoined = alive(l, 1);
+  shooters_edge::net::company_remove(company);
+  const size_t gone = static_cast<size_t>(mate);
+  for (int i = 0; i < 720 && l.server->clients[gone].active; i++) frames(company, l, 1);
+  r.left = !l.server->clients[gone].active;
+  r.rejoined = join();
+  frames(company, l, 20);
+  r.rejoined = r.rejoined && alive(l, mate);
   // Every key lying out, taken by each in turn. A key the rules took away at the start (one that
   // starts inside a solid: xhangar2's red key in its door) is no one's to take, in co-op or alone:
   // counted apart.
@@ -271,10 +290,10 @@ Row sweep(const cl::SearchPath& files, const std::string& name, const MapFacts& 
     }
     r.keys++;
     bool both = true;
-    for (int slot = 0; slot < 2; slot++) {
+    for (const int slot : {0, mate}) {
       for (int i = 0; i < 8 && s->players[size_t(slot)].body.counts[item] == 0; i++) {
         put_at(*s, slot, at);
-        frames(l, 1);
+        frames(company, l, 1);
       }
       both = both && s->players[size_t(slot)].body.counts[item] > 0;
     }
@@ -305,7 +324,7 @@ Row sweep(const cl::SearchPath& files, const std::string& name, const MapFacts& 
     }
     sh::MoveCmd press;
     press.buttons = (i / 8) % 2 == 0 ? sh::kButtonAttack : 0;
-    cl::listen_frame(l, s->intermission_at > 0 ? press : walk);
+    shooters_edge::net::company_frame(company, l, s->intermission_at > 0 ? press : walk);
   }
   // An exit to no map is the campaign's end: the game is over, its show plays (The Reckoning's
   // `xout.cin+victory.pcx`).
@@ -325,11 +344,14 @@ Row sweep(const cl::SearchPath& files, const std::string& name, const MapFacts& 
     r.problem = "entering " + r.next + ": " + error;
     return r;
   }
-  frames(l, 40);
+  frames(company, l, 40);
+  for (int i = 0; i < 1200 && l.server != nullptr && !alive(l, mate); i++) frames(company, l, 1);
   const sv::Q2Server* now = sv::q2_of(*l.rules);
-  r.carried = now != nullptr && alive(l, 0) && alive(l, 1);
-  if (now != nullptr)
-    for (int slot = 0; slot < 2; slot++) r.came_in[slot] = where(*now, slot);
+  r.carried = now != nullptr && alive(l, 0) && alive(l, mate);
+  if (now != nullptr) {
+    r.came_in[0] = where(*now, 0);
+    r.came_in[1] = where(*now, mate);
+  }
   return r;
 }
 

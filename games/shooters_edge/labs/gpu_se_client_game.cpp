@@ -570,7 +570,7 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
       if (!line.empty()) lab.note("centre: " + line);
   }
   // `--botinfo="model cyborg;skin oni911"`: those user info keys on every player but you (the
-  // companions `--say=addbot` seated), as if each had set them.
+  // bots `--say=addbot` seated in the lobby), as if each had set them.
   const std::string botinfo = lab.arg("botinfo");
   for (size_t a = 0; a < botinfo.size() && l.server != nullptr;) {
     const size_t b = std::min(botinfo.find(';', a), botinfo.size());

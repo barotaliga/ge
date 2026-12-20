@@ -335,26 +335,17 @@ TEST(the_windows_bots_join_a_game_played_alone_on_a_loopback_port) {
   CHECK(cl::listen_bot_port(l, said) == port && l.opt.port == 0);  // nobody else may join
 }
 
-// The window's BOTS row with `bots_by_sebot`: the server seats none, and the match keeps the count
-// for the window to start as sebot children; without it the server seats them as before, and so
-// it does when classic remix's `cr_bots` names another game's bots (the server seats those guests).
+// The window's BOTS row: the server seats none, and the match keeps the count for the window to
+// start as sebot children; classic remix's `cr_bots` naming another game's bots seats those guests.
 TEST(the_windows_bots_row_is_left_to_sebot_children) {
   const auto three = [](cl::ListenOptions& o) { o.bots = 3; };
   cl::Listen by_sebot;
-  if (!start(by_sebot, {}, nullptr, nullptr, 0, "", [&](cl::ListenOptions& o) {
-        three(o);
-        o.bots_by_sebot = true;
-      }))
-    return;
+  if (!start(by_sebot, {}, nullptr, nullptr, 0, "", three)) return;
   CHECK_MSG(by_sebot.bots_due == 3 && by_sebot.match->config.bots == 0,
             std::to_string(by_sebot.bots_due));
-  cl::Listen seated;
-  if (!start(seated, {}, nullptr, nullptr, 0, "", three)) return;
-  CHECK(seated.bots_due == 0 && seated.match->config.bots == 3);
   cl::Listen guests;
   if (!start(guests, {}, nullptr, nullptr, 0, "", [&](cl::ListenOptions& o) {
         three(o);
-        o.bots_by_sebot = true;
         o.guest_bots = "q3";
       }))
     return;

@@ -8,10 +8,11 @@
 // after, both ways; the pictures show each map from above (its floors, the single-player starts in
 // green, the co-op starts in blue, where the player came in, ringed in red).
 //
-// THE COMPANION: a single-player game on the first map, `addbot expert` (q2/client/q2_party.hpp:
-// the game turns co-op for it), and the player walking the map by a simple rule (straight on, a
-// quarter turn left when a wall stops him) for `--frames`. The table gives how far apart they kept
-// and the scores; the picture draws both walks over the floors, closed in on them.
+// THE COMPANION: a single-player game on the first map, `addbot expert` (a sebot companion joining
+// over the network, bot/squad/company.hpp: the game turns co-op for it), and the player walking the
+// map by a simple rule (straight on, a quarter turn left when a wall stops him) for `--frames`. The
+// table gives how far apart they kept and the scores; the picture draws both walks over the floors,
+// closed in on them.
 //
 // Without `--game` the maps are our own: two floored halls of brushes, each with a start and a
 // co-op start, in a pack, so CI needs no game data and the counts are a digest. With
@@ -20,7 +21,7 @@
 //
 // ge:summary Lab: Quake II's co-op game across a level change: the body carried, the starts
 // ge:keywords lab se-q2-coop q2 coop co-op level-change carried-body coop-start
-// ge:keywords keeps-campaign listen_change coopgame companion addbot escort q2-party
+// ge:keywords keeps-campaign listen_change coopgame companion addbot escort sebot company
 // ge:skill shooter labs bots
 // ge:test tests/shooters_edge_listen_test.cpp
 #include <algorithm>
@@ -34,6 +35,8 @@
 #include <utility>
 #include <vector>
 
+#include "bot/q2/squad_q2.hpp"
+#include "bot/squad/company.hpp"
 #include "brush/map.hpp"
 #include "brush/read.hpp"
 #include "brush/write.hpp"
@@ -207,22 +210,26 @@ Escorted escort(const cl::SearchPath& files, const std::string& first, int frame
   cl::ListenOptions opt = shooters_edge::net::game_listen_options("q2");
   opt.files = &files;  // Quake II's own server reads its maps here
   opt.console = {"deathmatch 0", "coop 0"};
+  shooters_edge::net::Company company;  // declared before the game: it outlives its goodbye
+  shooters_edge::net::company_open(company, shooters_edge::net::squad_q2(), files, opt);
   cl::Listen l;
   if (!cl::listen_start(l, progs, std::move(map), opt, error)) return out;
-  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  for (int i = 0; i < 30; i++) shooters_edge::net::company_frame(company, l, {});
   if (sv::q2_of(*l.rules) == nullptr) {
     error = first + " did not play on Quake II's rules (no brushes?)";
     return out;
   }
-  cl::listen_lobby(l, "addbot expert");
-  for (int i = 0; i < 4; i++) cl::listen_frame(l, {});
+  // The window's `addbot expert`: a sebot companion joins the game, turned cooperative for it.
+  if (!shooters_edge::net::company_add(company, l, "expert", "escort", error)) return out;
   out.turned_coop = l.server->cvars.find("coop")->on();
-  out.seated = l.server->clients[1].active;
-  if (!out.seated) {
-    error = "the companion was not seated:";
+  out.seated = shooters_edge::net::company_wait(company, l);
+  const shooters_edge::net::BotSeat* seat = shooters_edge::net::company_seat(company, 0);
+  if (!out.seated || seat == nullptr) {
+    error = "the companion did not join:";
     for (const std::string& line : l.prints) error += " " + line;
     return out;
   }
+  const size_t mate_ent = static_cast<size_t>(seat->c->slot()) + 1;
   out.player = {{}, {255, 210, 60}, "PLAYER"};
   out.mate = {{}, {230, 90, 230}, "COMPANION"};
   // Recorded from the first step into a scratch folder of its own.
@@ -240,10 +247,10 @@ Escorted escort(const cl::SearchPath& files, const std::string& first, int frame
     sh::MoveCmd cmd;
     cmd.forward = 300;
     l.view.y = yaw;
-    cl::listen_frame(l, cmd);
+    shooters_edge::net::company_frame(company, l, cmd);
     cl::record_tick(rec, l, 1, con);
     if (l.server == nullptr) break;
-    const sh::Vec3f me = l.server->sv.edicts[1].origin, mate = l.server->sv.edicts[2].origin;
+    const sh::Vec3f me = l.server->sv.edicts[1].origin, mate = l.server->sv.edicts[mate_ent].origin;
     if (f % 24 == 23) {  // a wall stopped him: a quarter turn left
       const float dx = me.x - last.x, dy = me.y - last.y;
       if (dx * dx + dy * dy < 24 * 24) yaw += 90;
@@ -264,14 +271,15 @@ Escorted escort(const cl::SearchPath& files, const std::string& first, int frame
   if (rec.on) {
     cl::record_close(rec);
     out.replayed = {{}, {80, 220, 230}, "RECORDED"};
-    out.recorded = read_back(path, 1, out.replayed, out.multiview, out.record_error);
+    out.recorded = read_back(path, static_cast<int>(mate_ent) - 1, out.replayed, out.multiview,
+                             out.record_error);
   }
   std::error_code ec;
   std::filesystem::remove_all(scratch, ec);
   const sv::Q2Server* sq = sv::q2_of(*l.rules);
   out.player_score = sq->players[0].frags;
-  out.mate_score = sq->players[1].frags;
-  out.mate_health = sq->players[1].body.health;
+  out.mate_score = sq->players[mate_ent - 1].frags;
+  out.mate_health = sq->players[mate_ent - 1].body.health;
   out.ok = true;
   return out;
 }
@@ -490,7 +498,7 @@ void run(gl::Lab& lab) {
                "multiview branch); read the reason above. Skill: replay.");
     if (!e.turned_coop)
       lab.fail("the companion did not turn the single-player game co-op",
-               "Check q2/net/q2_game_host.cpp's mate_words. Skill: bots.");
+               "Check client/listen.cpp's listen_company_port. Skill: bots.");
     std::unique_ptr<cl::LoadedMap> m = cl::load_named_map(files, first, error);
     br::Map read;
     if (m && br::read_bsp(m->file, &read, &error))

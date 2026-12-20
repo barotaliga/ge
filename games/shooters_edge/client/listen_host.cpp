@@ -1,10 +1,9 @@
 // The listen server's host side (listen.hpp), shared by its files: the server's events and sounds
-// taken in, the match closed and caught up, logins opened, a map started, the campaign's maps,
-// entry and companions, the door to other players.
+// taken in, the match closed and caught up, logins opened, a map started, the campaign's maps and
+// entry, the door to other players.
 //
-// ge:summary The listen server's host side: events taken, a map started, the campaign and its
-// ge:summary companions
-// ge:keywords listen-server take_events start_map campaign_map seat_companion open_logins catch_up
+// ge:summary The listen server's host side: events taken, a map started, the campaign, the door
+// ge:keywords listen-server take_events start_map campaign_map open_logins catch_up
 // ge:keywords close_door
 // ge:skill shooter progs
 // ge:test tests/shooters_edge_listen_test.cpp
@@ -451,13 +450,13 @@ bool start_map(Listen& l, std::string& error) {
     c.rendezvous = l.opt.rendezvous;  // registered and listed there (sv_visibility)
     c.visibility = l.opt.visibility;
   }
-  // The bots beside the player in a match (a campaign's companions are its party's), as many as
+  // The bots beside the player in a match (a campaign's companions are `companions`), as many as
   // the slots after the player's hold.
   c.bots = wants_campaign(l.opt) ? 0 : std::clamp(l.opt.bots, 0, std::max(0, c.maxclients - 1));
   l.bots_due = 0;
   // The window starts them as sebot children, unless classic remix's `cr_bots` names another
   // game's own bots: the server seats those as guests (bots/bot_guest.hpp).
-  if (c.bots > 0 && l.opt.bots_by_sebot && l.opt.guest_bots.empty()) {
+  if (c.bots > 0 && l.opt.guest_bots.empty()) {
     l.bots_due = c.bots;
     c.bots = 0;
   }
@@ -546,9 +545,6 @@ void campaign_entered(Listen& l) {
   l.server = l.rules->common;
   l.maps_started = l.campaign_host->maps_started();
   if (l.map->from_file) sv::use_map_sets(*l.server, l.map->bsp);
-  std::string error;
-  l.campaign_host->enter(l.map->spec, error);
-  if (!error.empty()) say(l, error);
   entered(l);
   // The console's banner for the level: a rule and its title (the window keeps a line that starts
   // with a blank one out of the HUD's feed).
@@ -558,37 +554,6 @@ void campaign_entered(Listen& l) {
 bool coop_on(const Listen& l) {
   const ge::console::Cvar* v = l.server ? l.server->cvars.find("coop") : nullptr;
   return v != nullptr && v->on();
-}
-
-bool seat_companion(Listen& l, sb::AimSkill skill, bool helper) {
-  const bool turned = !coop_on(l);
-  if (turned) {
-    l.campaign_host->set_coop(true);
-    if (!coop_on(l)) {
-      say(l, "This game has no room for a companion.");
-      return false;
-    }
-  }
-  std::string error;
-  const int slot = l.campaign_host->add_companion(l.map->spec, skill, helper, l.opt.seed, error);
-  if (slot < 0) {
-    if (turned) l.campaign_host->set_coop(false);
-    say(l, "addbot: " + error);
-    return false;
-  }
-  const std::string name = *l.campaign_host->companion(slot);
-  if (l.door != nullptr && !l.door_calls->seat(l.door, slot, name, true, error)) {
-    l.campaign_host->remove_companion();
-    if (turned) l.campaign_host->set_coop(false);
-    say(l, "addbot: " + error);
-    return false;
-  }
-  if (turned) {
-    l.companion_coop = true;
-    say(l, "The game is cooperative while you have company.");
-  }
-  say(l, name + " (" + sb::aim_skill_name(skill) + (helper ? ", helper" : "") + ") joins the game");
-  return true;
 }
 
 void close_door(Listen& l) {

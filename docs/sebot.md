@@ -139,7 +139,10 @@ split the map between them, and one stuck where nothing leads out asks for a new
 In the window, `addbot` during Quake's single-player campaign starts such a companion: the game
 turns cooperative, its coop door opens on a free port on this computer, and a `sebot --coop=escort`
 child joins there (`addbot helper` starts a helper). When the last companion leaves (`removebot`), the game is single player again;
-it cannot be saved while one is with you.
+it cannot be saved while one is with you. Quake II's single-player game does the same on its own
+port. `coopgame N` and `sv_coop 1` start N companions so once the game runs. Companions are sebot's
+alone: without it installed, `addbot` says so, and the games seat none of their own. In a companion's game the nav is built on the campaign's grid from the people's start
+(`SquadGame::coop_nav`, `coop_start_class`).
 
 ## Settings: `bot.cfg`
 

@@ -1,11 +1,11 @@
 // games/shooters_edge/q1/net/qw_game: the dedicated server's players and maps. The server's place
 // in its info; spectator slots and the pings; the name and chat guards; a map read from a pack and
 // played with its entity file; a mod folder's own program and a mission pack's maps on the baseline
-// mod; the mod's changelevel takes the players along; bots are players every client sees.
+// mod; the mod's changelevel takes the players along.
 //
-// ge:summary Test: the dedicated server's players and maps: spectators, guards, packs, mods, bots
+// ge:summary Test: the dedicated server's players and maps: spectators, guards, packs, mods
 // ge:keywords test classic-game dedicated-server spectator ping name-guard pack-map entity-file
-// ge:keywords mod-folder mission-pack changelevel bots
+// ge:keywords mod-folder mission-pack changelevel
 // ge:skill net shooter testing
 
 #include <cstdio>
@@ -75,7 +75,13 @@ struct Session {
   uint64_t digest = 1469598103934665603ull;
   int look_at = -1;    // a frame whose status is kept
   std::string looked;  // its status
+  // A player who takes a slot first (`held`): the visitor joins after him.
+  bool held = false;
+  gn::Transport holder_port;
+  se::QwClientEnd holder;
 };
+
+constexpr int kHolderLead = 150;  // frames the holder has to sit down before the visitor comes
 
 // The core's server on the simulated network, one classic client joining at once, `frames`
 // frames; the digest folds every frame's hash and the client's end.
@@ -92,10 +98,28 @@ void run_session(Session& r, const ServerConfig& c, int frames, const std::strin
   cc.name = "visitor";
   cc.files = {"skins/base.pcx"};
   cc.password = password;
-  se::client_start(r.client, r.client_port, gn::sim_address(0, kPort), cc, 0);
+  if (r.held) {
+    gn::open_sim_transport(r.holder_port, r.net, gn::sim_address(2, kClientPort));
+    se::ClientConfig hc;
+    hc.name = "holder";
+    hc.files = cc.files;
+    se::client_start(r.holder, r.holder_port, gn::sim_address(0, kPort), hc, 0);
+  } else {
+    se::client_start(r.client, r.client_port, gn::sim_address(0, kPort), cc, 0);
+  }
   for (int f = 0; f < frames; f++) {
     const int64_t now = r.s.now_us;
     gn::sim_advance(r.net, now);
+    if (r.held) {
+      se::client_tick(r.holder, now);
+      if (f == kHolderLead)
+        se::client_start(r.client, r.client_port, gn::sim_address(0, kPort), cc,
+                         static_cast<double>(now) / 1e6);
+      if (f < kHolderLead) {
+        server_frame(r.s);
+        continue;
+      }
+    }
     if (f == ready_at) se::client_command(r.client, "ready");
     for (const auto& [at, line] : lines)
       if (f == at) se::client_command(r.client, line);
@@ -118,10 +142,10 @@ TEST(classic_game_spectator_slots_and_the_pings) {
     ServerConfig c = arena();
     c.maxclients = 1;
     c.max_spectators = 1;
-    c.bots = 1;  // the one player slot taken
     c.rules["sv_fullspectate"] = "1";
     Session r;
-    run_session(r, c, 500);
+    r.held = true;  // the one player slot taken
+    run_session(r, c, 500 + kHolderLead);
     CHECK(r.client.stage == se::ClientStage::active);
     bool told = false;
     for (const std::string& p : r.client.oob_prints)
@@ -131,21 +155,23 @@ TEST(classic_game_spectator_slots_and_the_pings) {
     CHECK(told);
     c.rules["sv_fullspectate"] = "0";
     Session refused;
-    run_session(refused, c, 300);
+    refused.held = true;
+    run_session(refused, c, 300 + kHolderLead);
     CHECK(refused.client.stage != se::ClientStage::active);
   }
   {  // A VIP slot (sv_maxvipspectators): a VIP word seats the visitor beside the full server.
     ServerConfig c = arena();
     c.maxclients = 1;
-    c.bots = 1;
     c.rules["sv_maxvipspectators"] = "1";
     c.rules["sv_vippassword"] = "gold";
     c.rules["sv_fullspectate"] = "1";
     Session vip;
-    run_session(vip, c, 500, "gold");
+    vip.held = true;
+    run_session(vip, c, 500 + kHolderLead, "gold");
     CHECK(vip.client.stage == se::ClientStage::active);
     Session plain;
-    run_session(plain, c, 300);
+    plain.held = true;
+    run_session(plain, c, 300 + kHolderLead);
     CHECK(plain.client.stage != se::ClientStage::active);
   }
   {
@@ -406,27 +432,5 @@ TEST(classic_game_the_mod_s_changelevel_takes_the_players_along) {
   CHECK_MSG(server_status(r.s).find("seated=1") != std::string::npos, server_status(r.s));
   Session again;
   run_session(again, c, 900);
-  CHECK(r.digest == again.digest);
-}
-
-TEST(classic_game_bots_are_players_every_client_sees) {
-  ServerConfig c = arena();
-  c.bots = 2;
-  Session r;
-  run_session(r, c, 600);
-  CHECK_MSG(r.opened, r.error);
-  CHECK(r.client.stage == se::ClientStage::active);
-  const std::string status = server_status(r.s);
-  CHECK_MSG(status.find("seated=3") != std::string::npos, status);
-  CHECK_MSG(status.find("bots=2") != std::string::npos, status);
-  int bots = 0, teamed = 0;
-  for (const std::string& info : r.client.userinfos) {
-    bots += info.find("\\*bot\\1") != std::string::npos ? 1 : 0;
-    teamed += info.find("\\team\\") != std::string::npos ? 1 : 0;
-  }
-  CHECK_MSG(bots == 2, std::to_string(bots) + " bots in the client's scoreboard");
-  CHECK_MSG(teamed == 3, std::to_string(teamed) + " seats with a team");
-  Session again;
-  run_session(again, c, 600);
   CHECK(r.digest == again.digest);
 }

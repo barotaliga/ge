@@ -86,7 +86,7 @@ void read_streams(Listen& l, const sv::RulesCommon& s, bool clear = true) {
   if (!clear) return;  // the door routes them to the clients, then empties them
   sv::MessageSink& sink = l.server->out;
   sink.all.clear();
-  for (auto& one : sink.one) one.clear();  // the companions' streams: nobody reads them
+  for (auto& one : sink.one) one.clear();  // the other slots' streams: nobody reads them
 }
 
 // The door's view of each frame, before it routes it: what the player sees, hears and reads.
@@ -96,10 +96,9 @@ void door_tap(void* ctx, const sv::RulesCommon& s) {
   read_streams(l, s, false);
 }
 
-// A coop campaign served to others: the door opened on the port, the player and the companions
-// its local seats. A failure is printed and the game stays the window's alone.
-// `loopback`: a port on this computer alone (the window's companions, `listen_coop_port`) when
-// the game opens none to others.
+// A coop campaign served to others: the door opened on the port, the player its local seat. A
+// failure is printed and the game stays the window's alone. `loopback`: a port on this computer
+// alone (the window's companions, `listen_coop_port`) when the game opens none to others.
 void open_door(Listen& l, int loopback = 0) {
   const ListenOptions& o = l.opt;
   const bool home = loopback > 0 && o.port <= 0 && o.transport == nullptr;
@@ -138,11 +137,7 @@ void open_door(Listen& l, int loopback = 0) {
                                      !l.door_calls->logins(l.door, c, error))))
     say(l, "coop: logins are off: " + error);
   l.net_s = 0;
-  bool seated = l.door_calls->seat(l.door, 0, o.player, false, error);
-  for (int i = 1; seated && i < sh::kMaxClients; i++)
-    if (const std::string* name = l.campaign_host->companion(i))
-      seated = l.door_calls->seat(l.door, i, *name, true, error);
-  if (!seated) {
+  if (!l.door_calls->seat(l.door, 0, o.player, false, error)) {
     say(l, "coop: others cannot join: " + error);
     close_door(l);
     return;
@@ -271,6 +266,40 @@ int listen_bot_port(Listen& l, std::string& said) {
   return port;
 }
 
+int listen_company_port(Listen& l, std::string& said) {
+  said.clear();
+  const ge::console::Cvar* dm = l.server != nullptr ? l.server->cvars.find("deathmatch") : nullptr;
+  if (!l.match || l.campaign_host || l.rules == nullptr ||
+      (!l.port && l.opt.transport == nullptr) || (dm != nullptr && dm->on())) {
+    said = "Companions join a single-player or co-op game: start one first.";
+    return 0;
+  }
+  if (!coop_on(l)) {  // single player turns cooperative while the companions play
+    l.rules->console("coop 1");
+    if (!coop_on(l)) {
+      said = "This game has no room for a companion.";
+      return 0;
+    }
+    l.companion_coop = true;
+    say(l, "The game is cooperative while you have company.");
+  }
+  if (l.opt.transport != nullptr) return l.opt.transport->local.port;  // a test's network
+  if (l.port->kind != ge::net::TransportKind::none) {  // `removebot` finds them on it
+    l.bot_port = l.port->local.port;
+    return l.bot_port;
+  }
+  const int port = free_port(l.bot_port > 0 ? l.bot_port : 27500, "127.0.0.1");
+  std::string error;
+  if (port == 0 || !ge::net::open_udp_transport(
+                       *l.port, ge::net::ipv4(127, 0, 0, 1, static_cast<uint16_t>(port)), &error)) {
+    said = "The companions found no free port on this computer to join on" +
+           (error.empty() ? std::string(".") : ": " + error);
+    return 0;
+  }
+  l.bot_port = port;
+  return port;
+}
+
 int listen_coop_port(Listen& l, std::string& said) {
   said.clear();
   if (!l.campaign_host || l.server == nullptr || l.opt.door == nullptr) {
@@ -368,8 +397,8 @@ bool listen_campaign(Listen& l, const pg::Progs& progs, std::unique_ptr<LoadedMa
   l.companion_coop = false;
   l.door_company = false;
   campaign_entered(l);
-  for (int k = 0; k < opt.companions && k < kPartyMost; k++)
-    if (!seat_companion(l, opt.companion_skill)) break;
+  l.bots_due = std::min(opt.companions, kPartyMost);  // sebot children, once the door is open
+  l.bots_due_skill = sb::aim_skill_name(opt.companion_skill);
   open_door(l);
   l.map_changed = false;
   return true;
@@ -418,15 +447,7 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
   for (int i = 0; i < 3; i++) p.cmds[i] = l.cmds[i];
   if (l.campaign_host) {
     const sh::Packet* sent = &p;
-    int count = 1;
-    if (l.campaign_host->companions() > 0) {  // the companions' packets after the player's
-      std::vector<sh::Packet>& ps = l.packets;
-      ps.clear();
-      ps.push_back(p);
-      l.campaign_host->companion_packets(*l.server, cmd.msec, ps);
-      sent = ps.data();
-      count = static_cast<int>(ps.size());
-    }
+    const int count = 1;
     if (l.door != nullptr) {  // the endpoint's frame: the network's moves, then the local seats'
       l.net_s += l.campaign_host->step();
       const auto now_us = static_cast<int64_t>(ge::core::num::round(l.net_s * 1e6));
@@ -441,7 +462,7 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
       if (l.companion_coop && l.door_calls->joined != nullptr) {
         if (l.door_calls->joined(l.door) > 0) {
           l.door_company = true;
-        } else if (l.door_company && l.campaign_host->companions() == 0) {
+        } else if (l.door_company) {
           l.campaign_host->set_coop(false);
           l.companion_coop = false;
           l.door_company = false;
@@ -478,6 +499,18 @@ void listen_frame(Listen& l, sh::MoveCmd cmd) {
       ge::server::server_accounts_reports(*l.accounts, *l.match, unix_now(l));
     }
     if (catch_up(l)) entered(l);  // the lobby's restart into the match: a new server
+    if (l.companion_coop && l.server != nullptr) {  // company that joined over the network
+      int joined = 0;
+      for (int i = 1; i < sh::kMaxClients; i++) joined += l.server->clients[i].active ? 1 : 0;
+      if (joined > 0) {
+        l.door_company = true;
+      } else if (l.door_company) {
+        l.rules->console("coop 0");
+        l.companion_coop = false;
+        l.door_company = false;
+        say(l, "You play alone again.");
+      }
+    }
   }
   sv::RulesCommon& s = *l.server;
   l.frames++;

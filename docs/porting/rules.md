@@ -32,7 +32,7 @@ companions, and saves.
 | Shell | `games/shooters_edge/q1/server/campaign.hpp`, `campaign_episodes.hpp`, `campaign_save.hpp`, `q1_save.hpp` | The campaign host: maps in a chain, episodes, saves on `engine/save`, the classic text save |
 | Shell | `games/shooters_edge/sim/mod_api.hpp`, `mod_host.hpp` | A C++ mod's hooks and services over the program seam |
 | Shell | `games/shooters_edge/profiles/arsenal.hpp`, `items.hpp`, `words.hpp` | A game's weapons and armour, items and server words as data rows |
-| Shell | `kits/shooterbots/companion.hpp`, `client/coop_mode.hpp`, `q1/client/q1_coop_party.hpp` | Co-op: companions, the mode, the party carried map to map |
+| Shell | `client/coop_mode.hpp` | Co-op: the mode; companions are standalone bots (`bot/`, `docs/sebot.md` § Co-op) |
 
 ## Each game's
 

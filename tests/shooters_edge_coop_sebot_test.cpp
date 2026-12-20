@@ -4,11 +4,13 @@
 // joins beside him: it takes him for its leader, keeps at his shoulder and shoots the rifleman
 // that comes for him; helpers plan their way through. And the window's
 // campaign: single player turned cooperative for a companion, its coop door opened for a sebot
-// client (client/listen.hpp's `listen_coop_port`), the window's player its leader.
+// client (client/listen.hpp's `listen_coop_port`), the window's player its leader, the game single
+// player again once it leaves; a recording of the campaign takes the companion in.
 //
 // ge:summary Tests: a sebot client as a co-op campaign's companion at the person's shoulder
 // ge:keywords test coop co-op sebot companion escort leader dedicated-coop campaign
 // ge:skill bots testing
+// test-links: bot_company
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -16,16 +18,23 @@
 
 #include "bot/q1/squad_q1.hpp"
 #include "bot/squad/beside.hpp"
+#include "bot/squad/company.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "net/sim_network.hpp"
 #include "progs/entity_text.hpp"
+#include "progs/vm.hpp"
+#include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/listen_record.hpp"
+#include "shooters_edge/q1/client/q1_campaign.hpp"
 #include "shooters_edge/q1/net/qw_client.hpp"
 #include "shooters_edge/q1/net/qw_coop_game.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
+#include "shooters_edge/q1/server/qc_server.hpp"
 #include "shooters_edge/server/baseline_mod.hpp"
+#include "vfs/pak.hpp"
 
 namespace {
 
@@ -106,7 +115,6 @@ struct DedicatedRig {
     c.map = "halls";
     c.seed = 7;
     c.rules["sv_coop"] = "1";
-    c.rules["sv_coop_bots"] = "0";
     c.rules["skill"] = "1";
     g = se::coop_open(c, error, &campaign_mod(), army ? &army_supply : &halls_supply);
     CHECK_MSG(g != nullptr, error);
@@ -201,57 +209,96 @@ TEST(a_sebot_companion_shoots_the_monster_that_comes_for_the_person) {
             "the rifleman still stands");
 }
 
-TEST(the_window_s_campaign_opens_its_coop_door_for_a_sebot_companion) {
-  std::string error;
-  gn::SimNetwork net = gn::make_sim_network(1, gn::LinkConditions{});
-  gn::Transport port;
-  gn::open_sim_transport(port, net, gn::sim_address(0, kPort));
+// The window's campaign on the halls, its port on the company's network (bot/squad/company.hpp).
+struct WindowRig {
+  cl::SearchPath files;
+  se::Company company;
   cl::Listen l;
-  cl::ListenOptions opt = se::listen_options();
-  opt.transport = &port;
-  std::unique_ptr<cl::LoadedMap> map = halls_supply("halls");
-  CHECK_MSG(map != nullptr, error);
-  if (!map) return;
-  CHECK_MSG(cl::listen_start(l, campaign_mod(), std::move(map), opt, error), error);
-  if (l.campaign_host == nullptr) return;
-  std::string said;
-  CHECK_MSG(cl::listen_coop_port(l, said) == kPort, said);
+  bool up = false;
+
+  WindowRig() {
+    std::string error;
+    std::vector<uint8_t> pak;
+    CHECK_MSG(ge::vfs::write_pak({{"maps/halls.bsp", coop_halls()}}, &pak, &error), error);
+    CHECK(cl::add_archive(files, "pak0.pak", pak, error));
+    cl::ListenOptions opt = se::listen_options();
+    opt.console = {"deathmatch 0"};
+    se::company_open(company, se::squad_q1(), files, opt);
+    std::unique_ptr<cl::LoadedMap> map = halls_supply("halls");
+    CHECK(map != nullptr);
+    if (!map) return;
+    CHECK_MSG(cl::listen_start(l, campaign_mod(), std::move(map), opt, error), error);
+    up = l.campaign_host != nullptr && l.server != nullptr;
+  }
+  ~WindowRig() {
+    while (se::company_remove(company)) {
+    }
+    if (up) cl::listen_stop(l);
+  }
+  void run(int n) {
+    for (int f = 0; f < n && l.server != nullptr; f++) se::company_frame(company, l, {});
+  }
+};
+
+TEST(the_window_s_campaign_opens_its_coop_door_for_a_sebot_companion) {
+  WindowRig w;
+  if (!w.up) return;
+  cl::Listen& l = w.l;
+  const sv::QcServer& q = *sv::qc_of(cl::q1_campaign(l)->server);
+  const int coop_global = q.q.layout->g.coop;
+  const std::string alone = cl::listen_save_problem(l);
+  std::string error;
+  CHECK_MSG(se::company_add(w.company, l, "expert", "escort", error), error);
   CHECK(l.door != nullptr && l.companion_coop);
-  se::Beside bots;
-  se::BesideConfig bc;
-  bc.game = &se::squad_q1();
-  bc.net = &net;
-  bc.server = gn::sim_address(0, kPort);
-  bc.sides = {{"", 4, 1}};
-  bc.coop = "escort";
-  bc.read_file = [](const std::string&, const std::string& path) {
-    return path == "maps/halls.bsp" ? coop_halls() : std::vector<uint8_t>{};
-  };
-  CHECK_MSG(se::beside_start(bots, bc, error), error);
-  if (bots.sides.empty()) return;
-  const ge::shooter::MoveCmd idle;
-  const auto now_us = [&] { return static_cast<int64_t>(l.net_s * 1e6); };
-  for (int f = 0; f < 3000 && se::beside_on_map(bots) < 1; f++) {
-    gn::sim_advance(net, now_us());
-    cl::listen_frame(l, idle);
-    se::beside_tick(bots, now_us());
-  }
-  CHECK(se::beside_on_map(bots) == 1);
-  for (int f = 0; f < 400; f++) {
-    gn::sim_advance(net, now_us());
-    cl::listen_frame(l, idle);
-    se::beside_tick(bots, now_us());
-  }
-  const auto& seat = *bots.sides[0]->seats[0];
-  CHECK(seat.fighter != nullptr && seat.fighter->escort.leader == 0);
-  CHECK(!cl::listen_save_problem(l).empty());  // no saving while the companion is with you
-  se::beside_stop(bots);  // the companion says goodbye: the game is single player again
-  for (int f = 0; f < 200 && l.companion_coop; f++) {
-    gn::sim_advance(net, now_us());
-    cl::listen_frame(l, idle);
-  }
+  CHECK(l.server->cvars.find("coop")->on() && !l.server->cvars.find("deathmatch")->on());
+  CHECK(se::company_wait(w.company, l));
+  w.run(400);
+  if (coop_global >= 0) CHECK(ge::progs::global_float(q.q.vm, coop_global) == 1.0f);
+  const se::BotSeat* seat = se::company_seat(w.company, 0);
+  CHECK(seat != nullptr && seat->fighter != nullptr && seat->fighter->escort.leader == 0);
+  CHECK(cl::listen_save_problem(l).find("companion") != std::string::npos);  // no saving now
+  CHECK(se::company_remove(w.company));  // it says goodbye: the game is single player again
+  for (int f = 0; f < 200 && l.companion_coop; f++) w.run(1);
   CHECK(!l.companion_coop && !l.server->cvars.find("coop")->on());
-  cl::listen_stop(l);
+  if (coop_global >= 0) CHECK(ge::progs::global_float(q.q.vm, coop_global) == 0.0f);
+  CHECK(cl::listen_save_problem(l) == alone);
+  CHECK(!l.prints.empty() && l.prints.back() == "You play alone again.\n");
+}
+
+// `record` in the window's campaign, then a companion: the recording is a multiview one, and the
+// companion comes into it named, with his own frames, so a viewer can follow his view.
+TEST(a_campaign_s_recording_takes_in_a_sebot_companion_named_and_followed) {
+  WindowRig w;
+  if (!w.up) return;
+  cl::Listen& l = w.l;
+  cl::ListenRecorder r;
+  cl::record_listen_begin(r, l, 0);
+  std::vector<uint8_t> bytes;
+  int played = 0;
+  const auto frame = [&] {
+    if (l.server == nullptr || l.map_changed) return;
+    w.run(1);
+    if (l.server == nullptr || l.map_changed) return;
+    played++;
+    cl::record_listen_frame(r, l);
+    bytes.insert(bytes.end(), r.ready.begin(), r.ready.end());
+    r.ready.clear();
+  };
+  for (int i = 0; i < 3; i++) frame();
+  std::string error;
+  CHECK_MSG(se::company_add(w.company, l, "expert", "escort", error), error);
+  for (int i = 0; i < 3000 && se::company_on_map(w.company) < 1; i++) frame();
+  for (int i = 0; i < 8; i++) frame();
+  cl::record_listen_end(r);
+  bytes.insert(bytes.end(), r.ready.begin(), r.ready.end());
+  cl::Demo d;
+  CHECK_MSG(cl::open_demo(bytes, d, error), error);
+  CHECK(d.state.format == cl::DemoFormat::multiview);
+  int frames = 0;
+  while (cl::next_frame(d, error) == cl::DemoRead::frame) frames++;
+  CHECK_MSG(played >= 8 && frames >= played, std::to_string(played) + " " + std::to_string(frames));
+  CHECK(d.state.names.size() > 1 && !d.state.names[1].empty());
+  CHECK(d.state.players.size() > 1 && d.state.players[1].present);
 }
 
 TEST(a_sebot_helper_works_the_level_s_way_through_among_the_people) {
