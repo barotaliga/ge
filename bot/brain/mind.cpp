@@ -39,21 +39,30 @@ constexpr float kGiveNear = 600;      // an item is left to a teammate in sight 
 constexpr float kHolderArmour = 100, kHolderRockets = 25, kHolderBoxNear = 800;
 constexpr double kDenyFresh_s = 2;
 constexpr float kDenyNear = 800;
-constexpr float kQuadNear = 800;     // a teammate this near the quad has it covered
-constexpr float kSafeNear = 250;     // a holder this near his item calls it safe
-constexpr float kHelpNear = 700;     // help is called by a key item this near, enemies as near
-constexpr double kHelpSeen_s = 2;    // an enemy seen this lately is about
-constexpr float kCovered = 700;      // a key area a teammate is this near is his, not the enemy's
-constexpr double kLostFresh_s = 8;   // an enemy in the base this lately makes it the enemy's
-constexpr float kBaseReach = 600;    // an enemy this near the base's item is in the base
-constexpr float kPushStrong = 130;   // strength to call a push; to join one, 0.8 of it
-constexpr float kStageOut = 400;     // a gather spot at least this far from the base's item
-constexpr float kGatherNear = 350;   // a mate this near the gather spot has gathered
-constexpr double kGather_s = 8;      // the gather waits this long at most
-constexpr double kPush_s = 30;       // a push lasts this long at most
-constexpr float kPlaceLink = 400;    // `placeheard`: points of one name this near are one place
-constexpr double kPushGap_s = 25;    // one player calls a push no oftener than this
-constexpr double kDuelQuiet_s = 30;  // (`duelhunt`) a duel this long with no news of the enemy
+constexpr float kQuadNear = 800;      // a teammate this near the quad has it covered
+constexpr float kSafeNear = 250;      // a holder this near his item calls it safe
+constexpr float kHelpNear = 700;      // help is called by a key item this near, enemies as near
+constexpr double kHelpSeen_s = 2;     // an enemy seen this lately is about
+constexpr float kCovered = 700;       // a key area a teammate is this near is his, not the enemy's
+constexpr double kLostFresh_s = 8;    // an enemy in the base this lately makes it the enemy's
+constexpr float kBaseReach = 600;     // an enemy this near the base's item is in the base
+constexpr float kPushStrong = 130;    // strength to call a push; to join one, 0.8 of it
+constexpr float kStageOut = 400;      // a gather spot at least this far from the base's item
+constexpr float kGatherNear = 350;    // a mate this near the gather spot has gathered
+constexpr double kGather_s = 8;       // the gather waits this long at most
+constexpr double kPush_s = 30;        // a push lasts this long at most
+constexpr float kPlaceLink = 400;     // `placeheard`: points of one name this near are one place
+constexpr double kPushGap_s = 25;     // one player calls a push no oftener than this
+constexpr double kDuelQuiet_s = 15;   // (`duelhunt`) a duel this long with no news of the enemy
+constexpr double kDuelWiden_s = 15;   // and the held area's reach grows by its own size this often
+constexpr float kDuelWidest = 4;      // to at most this many times it
+constexpr float kDuelGeared = 0.75f;  // and geared: each armour of its area this share worn
+constexpr double kDaringBest_s = 10;  // the wait cut by the map's best armour worn
+constexpr double kDaringAmmo_s = 5;   // and by `kDaringRockets` with the launcher
+constexpr double kDaringMega_s = 5;   // and by health over `kDaringHealth`
+constexpr float kDaringRockets =
+    10;  // (Niclas: "mega health and ra and 10+ rockets: anyone hunts")
+constexpr float kDaringHealth = 150;
 constexpr double kPushClear_s = 4;   // on the base with no enemy seen this long: the push is over
 constexpr double kFetchAhead_s = 5;  // the taker goes for an armour due this soon
 constexpr double kFetch_s = 30;      // and holds the trip this long at most
@@ -354,14 +363,80 @@ bool base_lost(const Fighter& f, int32_t ra, sh::Vec3f at, double t) {
   return in(mn.enemy_at, mn.enemy_t) || in(mn.sighted_at, mn.sighted_t);
 }
 
-// (`duelhunt`) In a duel, the best armour not its own and no news of the enemy for
-// `kDuelQuiet_s`: the enemy is believed on it, as if seen there. Two holders of a duel each on
-// their own items otherwise never met (dm6 seeds 3 and 4: ten minutes 0 to 0, no shot fired).
+// (`duelhunt`) A small game: a duel or a 2on2 (Niclas 2026-12-20: "this should also apply to
+// 2on2"). In one, the best armour not its own and no news of the enemy for `kDuelQuiet_s`: the
+// enemy is believed on it, as if seen there. Two holders of a duel each on their own items
+// otherwise never met (dm6 seeds 3 and 4: ten minutes 0 to 0, no shot fired).
+bool duelling(const Fighter& f) {
+  return f.features[sb::Feature::duelhunt] && f.team && f.team->members.size() <= 2;
+}
+
+// (`duelhunt`) The time since the last news of the enemy, s.
+double duel_quiet_s(const Fighter& f, double t) {
+  return t - std::max(f.mind.enemy_t, f.mind.sighted_t);
+}
+
 bool duel_quiet(const Fighter& f, int32_t ra, sh::Vec3f at, double t) {
-  const Mind& mn = f.mind;
-  if (!f.features[sb::Feature::duelhunt] || !f.team || f.team->members.size() != 1) return false;
-  if (mn.claim == ra || dist(at, f.items[static_cast<size_t>(ra)].at) < kSafeNear) return false;
-  return t - std::max(mn.enemy_t, mn.sighted_t) > kDuelQuiet_s;
+  if (!duelling(f) || f.mind.claim == ra) return false;
+  if (dist(at, f.items[static_cast<size_t>(ra)].at) < kSafeNear) return false;
+  return duel_quiet_s(f, t) > kDuelQuiet_s;
+}
+
+// What an armour item gives (its kind's share of its amount), 0 for anything else.
+float armour_gives(ItemKind k) {
+  return k == ItemKind::armor1   ? fighter_parts::protection(0.3f, 100)
+         : k == ItemKind::armor2 ? fighter_parts::protection(0.6f, 150)
+         : k == ItemKind::armor3 ? fighter_parts::protection(0.8f, 200)
+                                 : 0;
+}
+
+// The map's best armour worn (its kind, to `kDuelGeared` of what it gives).
+bool best_worn(const Fighter& f, const Stats& st) {
+  const int32_t best = best_armour(f);
+  if (best < 0) return false;
+  const ItemKind k = f.items[static_cast<size_t>(best)].kind;
+  const float share = k == ItemKind::armor3 ? 0.8f : 0.6f;
+  return st.armortype >= share - 0.01f &&
+         fighter_parts::protection(st.armortype, st.armor) >= kDuelGeared * armour_gives(k);
+}
+
+// (`duelhunt`) Geared: the gear its camped area offers taken (Niclas 2026-12-20: "once their
+// camped area has given them full gear; that can be ya too"): every weapon within the held
+// area's first reach of its item carried, and every armour there worn to `kDuelGeared` of what it
+// gives.
+bool duel_geared(const Fighter& f, const Stats& st) {
+  if (f.mind.claim < 0) return false;
+  const sh::Vec3f home = f.items[static_cast<size_t>(f.mind.claim)].at;
+  const float worn = fighter_parts::protection(st.armortype, st.armor);
+  for (const ItemSpot& it : f.items) {
+    if (dist(it.at, home) > kLeash * 0.6f) continue;
+    if (worn < kDuelGeared * armour_gives(it.kind)) return false;
+    if (it.kind == ItemKind::weapon && (st.items & it.weapon) == 0) return false;
+  }
+  return true;
+}
+
+// (`duelhunt`) DARING (Niclas 2026-12-20): how long a geared player waits on its area with no news
+// before it hunts: `kDuelQuiet_s` ("no point camping more than 15 seconds"), cut by the map's best
+// armour ("the player with ra will start hunting directly. He feels invigorated"), by rockets
+// ("the more ammo the more daring") and by a mega's health, never under 0.
+double hunt_wait_s(const Stats& st, bool best) {
+  double wait = kDuelQuiet_s;
+  if (best) wait -= kDaringBest_s;
+  if (has_launcher(st) && launcher_rounds(st) >= kDaringRockets) wait -= kDaringAmmo_s;
+  if (st.health >= kDaringHealth) wait -= kDaringMega_s;
+  return std::max(0.0, wait);
+}
+
+// (`duelhunt`) Out hunting, its area left: geared (its area's gear taken) and quiet its wait; or
+// with the best armour, a mega's health and `kDaringRockets` ("with mega health and ra and 10+
+// rockets anyone will go on a hunt"). A player without the best armour waits the longest.
+bool duel_hunting(const Fighter& f, const Stats& st, double t) {
+  if (!duelling(f)) return false;
+  const bool best = best_worn(f, st);
+  const bool stacked = best && st.health >= kDaringHealth && has_launcher(st) &&
+                       launcher_rounds(st) >= kDaringRockets;
+  return (stacked || duel_geared(f, st)) && duel_quiet_s(f, t) >= hunt_wait_s(st, best);
 }
 
 // The place to gather at before a push on the base round item `ra`: of the places outside the
@@ -1194,6 +1269,7 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
   }
   // An aggressive player holds nothing: he goes where the frags are.
   if (r == Role::free && mn.claim >= 0 && !ge::shooterbots::selfish(f.traits)) r = Role::hold;
+  if (r == Role::hold && duel_hunting(f, st, t)) r = Role::free;
   // the team's plan over its own plan (above): take an item together, or camp one or two.
   if (mn.plan == Plan::take && t - mn.plan_t >= kTake_s) mn.plan = Plan::none;
   if (mn.plan == Plan::camp && t - mn.plan_t >= kCamp_s) mn.plan = Plan::none;
@@ -1566,6 +1642,14 @@ int32_t rush_detour(Fighter& f, const Stats& st, double t, int32_t quad) {
     best_v = v;
   }
   return best;
+}
+
+float hold_reach(const Fighter& f, double t) {
+  const float base = kLeash * 0.6f;
+  if (!duelling(f)) return base;
+  const double over = duel_quiet_s(f, t) - kDuelQuiet_s;
+  return over <= 0 ? base
+                   : base * std::min(kDuelWidest, 1.f + static_cast<float>(over / kDuelWiden_s));
 }
 
 }  // namespace ge::shooterbots

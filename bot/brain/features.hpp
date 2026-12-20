@@ -710,10 +710,14 @@ namespace ge::shooterbots {
 //   show-up spots. Nothing without the file. On: head to head over the real files of 14 recorded
 //   matches, +5.0 frags a match on dm2 (seeds 1-12) and +1.4 on e1m2 (1-6), about 2.5 and 0.7
 //   such rockets a match. The numbers: docs/goals/M80b.md.
-// - `duelhunt`: A DUEL'S QUIET BROKEN (mind.cpp `duel_quiet`): in a duel, with the best armour not
-//   its own and no news of the enemy for 30 s, the enemy is believed on it and the push is called
-//   there, as a person who has not seen the other for half a minute goes to where he must be.
-//   Judging.
+// - `duelhunt`: NO CAMPING IN A DUEL OR A 2ON2 (mind.cpp, spam.cpp; Niclas 2026-12-20): with no
+// news
+//   of the enemy for 15 s a holder's area widens (`hold_reach`, once more every 15 s); geared
+//   (every weapon and armour its area offers taken) it leaves the area to hunt once quiet its wait
+//   (`hunt_wait_s`: 15 s, cut by the map's best armour worn, 10+ rockets and a mega's health), and
+//   anyone with the best armour, a mega's health and 10+ rockets hunts at once (`duel_hunting`);
+//   without the best armour it calls the push on it (`duel_quiet`); the show-up rocket's gap
+//   shortens past 25 rockets (`show_gap_s`). On (Niclas's rule). The numbers: docs/goals/M80b.md.
 // - `runupkeys`, `underway`: judging, in no preset. The numbers: docs/goals/M18r.md.
 enum class Feature : uint8_t {
   calm,
