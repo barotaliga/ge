@@ -33,6 +33,7 @@
 #include <thread>
 #include <vector>
 
+#include "bot/brain/nets.hpp"
 #include "bot/squad/feed.hpp"
 #include "bot/squad/squad_games.hpp"
 #include "bot/squad/team.hpp"
@@ -187,6 +188,9 @@ void usage() {
       "  [--voice=1|0: the bots' voice to each other, at the pace of speech] [--say-gap=0: s\n"
       "  between one bot's teamsays] [--coop=escort|helper: a co-op campaign's companions, at the\n"
       "  first player's shoulder or working the level near the people]\n"
+      "  [--net=<file.genet: a trained net the bots move with>] [--where=<file.genet: a trained\n"
+      "  where head they choose the key area to hold with>] (a path not found as given is read\n"
+      "  under <basedir>/<the game's folder>)\n"
       "bot.cfg (--config, else ./bot.cfg, else <basedir>/<the game's folder>/bot.cfg): one flag\n"
       "a line without\n"
       "the dashes ('count 4', 'skills expert,average'); the command line wins over it.\n"
@@ -343,6 +347,18 @@ int run(int argc, char** argv) {
       cfg.voice = v != "0";
     } else if (flag(a, "say-gap", v)) {
       cfg.say_gap_s = std::atof(v.c_str());
+    } else if (flag(a, "net", v) || flag(a, "where", v)) {
+      const bool move = flag(a, "net", v);
+      std::string path = v, said;
+      std::error_code ec;
+      if (!std::filesystem::exists(path, ec)) {
+        const ge::classic::content::Profile* row =
+            ge::classic::content::find_profile(cfg.game->content);
+        path = basedir + "/" + std::string(row != nullptr ? row->base_dir : "id1") + "/" + v;
+      }
+      (move ? cfg.net : cfg.where) =
+          move ? sn::open_move_net(path, said) : sn::open_where_net(path, said);
+      std::fprintf(stderr, "sebot: %s\n", said.c_str());
     } else if (flag(a, "coop", v)) {
       if (v != "escort" && v != "helper") {
         std::fprintf(stderr, "sebot: --coop is escort or helper, not '%s'\n", v.c_str());
