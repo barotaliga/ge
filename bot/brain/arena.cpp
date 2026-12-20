@@ -53,8 +53,9 @@ int countdown_of(const std::string& text) {
 void arena_print(ArenaWatch& w, const std::string& text) {
   const std::string t = plain_trim(text);
   if (t.empty()) return;
-  if (has(t, "is next in line") || t == "vs." || has(t, " vs. ") || has(t, "is the new challenger") ||
-      has(t, "The new challenger is") || has(t, "The new winner is")) {
+  if (has(t, "is next in line") || t == "vs." || has(t, " vs. ") ||
+      has(t, "is the new challenger") || has(t, "The new challenger is") ||
+      has(t, "The new winner is")) {
     w.arena = true;
     if (w.phase == ArenaPhase::none) w.phase = ArenaPhase::line;
   }
