@@ -37,6 +37,7 @@
 
 #include "brush/read.hpp"
 #include "lab/lab.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_entity.hpp"
@@ -232,14 +233,15 @@ struct WalkHost {
 
 // Every map's entity lump spawned for the campaign, checked against its script's blocks.
 void spawn_maps(lab::Lab& l, const Files& files) {
-  lab::LabTable table{"Each map's entities spawned for the campaign",
-                      {"map", "blocks", "spawned", "items", "scripted", "with a block", "left out",
-                       "gone", "no class", "commands", "cannot run", "casts", "with an ai block"},
-                      {}};
+  lab::LabTable table{
+      "Each map's entities spawned for the campaign",
+      {"map", "blocks", "spawned", "items", "scripted", "with a block", "left out", "gone",
+       "no class", "commands", "cannot run", "casts", "with an ai block", "secrets", "treasure"},
+      {}};
   std::map<std::string, int> missing;     // class without a spawn -> blocks
   std::map<std::string, int> characters;  // character -> casts set up
   int64_t spawned = 0, no_class = 0, maps = 0, all_commands = 0, all_refused = 0;
-  int64_t all_casts = 0, all_with_ai = 0;
+  int64_t all_casts = 0, all_with_ai = 0, all_secrets = 0, all_treasure = 0;
   for (const auto& [path, text] : files) {
     if (!ends_with(path, ".ents")) continue;
     const std::string stem = path.substr(5, path.size() - 5 - 5);
@@ -269,6 +271,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
                                      ai != files.end() ? ai->first : std::string(),
                                      ai != files.end() ? ai->second : std::string());
     int items = 0, scripted = 0, found = 0, commands = 0, refused = 0, casts = 0, with_ai = 0;
+    int32_t secrets = 0;
     for (const sv::RtcwSpEntity& e : level.entities) {
       items += e.item != 0;
       if (ge::classic::rtcw_cast_for_class(e.class_name) != ge::classic::RtcwCastCharacter::kNone) {
@@ -277,6 +280,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
         const sv::RtcwCastSetup cast = sv::rtcw_cast_setup(e, has ? &block.block : nullptr);
         ++casts;
         with_ai += has ? 1 : 0;
+        secrets += has ? block.block.secrets : 0;
         ++characters[std::string(ge::classic::rtcw_cast_row(cast.character).name)];
       }
       if (!e.scripted) continue;
@@ -285,6 +289,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
       ++found;
       // every command of its block read against the spawned level
       const sv::RtcwScriptRead read = file.read(e.script_name);
+      secrets += read.block.secrets;
       for (const sv::RtcwScriptEvent& ev : read.block.events) {
         for (const sv::RtcwScriptAction& a : ev.actions) {
           sv::RtcwEntityCommand command;
@@ -299,6 +304,13 @@ void spawn_maps(lab::Lab& l, const Files& files) {
     all_commands += commands;
     all_refused += refused;
     all_casts += casts;
+    // the player is a cast too: its block holds most of a level's secrets
+    const sv::RtcwScriptRead player = ai_file.read("player");
+    secrets += player.found ? player.block.secrets : 0;
+    sv::RtcwMission mission;
+    sv::rtcw_mission_count(mission, level, secrets);
+    all_secrets += mission.secrets;
+    all_treasure += mission.treasure;
     all_with_ai += with_ai;
     for (const std::string& n : level.notes) ++missing[n];
     ++maps;
@@ -309,7 +321,8 @@ void spawn_maps(lab::Lab& l, const Files& files) {
                           std::to_string(scripted), std::to_string(found),
                           std::to_string(level.dropped), std::to_string(level.gone),
                           std::to_string(level.notes.size()), std::to_string(commands),
-                          std::to_string(refused), std::to_string(casts), std::to_string(with_ai)});
+                          std::to_string(refused), std::to_string(casts), std::to_string(with_ai),
+                          std::to_string(mission.secrets), std::to_string(mission.treasure)});
   }
   if (maps == 0) return;
   l.table(table);
@@ -320,6 +333,8 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   l.metric("entity-commands-broken", static_cast<double>(all_refused), "count");
   l.metric("casts-set-up", static_cast<double>(all_casts), "count");
   l.metric("casts-with-an-ai-block", static_cast<double>(all_with_ai), "count");
+  l.metric("secrets", static_cast<double>(all_secrets), "count");
+  l.metric("treasure", static_cast<double>(all_treasure), "count");
   lab::LabTable kinds{"The characters the campaign's maps set up", {"character", "casts"}, {}};
   for (const auto& [name, count] : characters) kinds.rows.push_back({name, std::to_string(count)});
   l.table(kinds);
