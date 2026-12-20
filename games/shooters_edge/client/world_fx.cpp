@@ -677,13 +677,13 @@ void begin_own_shots(const FxScene& l, FxState& s) {
   const ge::camera::Vec3 f = ge::camera::look_forward(l.pose.yaw, l.pose.pitch);
   const sh::Vec3f eye = {float(l.pose.eye.x * u), float(l.pose.eye.z * u), float(l.pose.eye.y * u)};
   const sh::Vec3f forward = {float(f.x), float(f.z), float(f.y)};
-  // The modern look: from the muzzle the hand drew (hand_fx gives it).
-  if (s.held != nullptr && l.own > 0 && !s.held->classic) {
+  // The modern look with r_viewmodel_shots: from the muzzle the hand drew (hand_fx gives it).
+  if (s.held != nullptr && l.own > 0 && !s.held->classic && s.held->shots) {
     own_shots_toward(s.own_shots, eye, forward);
     return;
   }
-  sh::Vec3f shift{0, 0, 0};
-  if (s.held != nullptr && l.own > 0) {
+  sh::Vec3f shift{0, 0, 0};  // r_viewmodel_shots 0 in the modern look: where the game has them
+  if (s.held != nullptr && l.own > 0 && (s.held->classic || s.held->shots)) {
     double units[3];
     view::gun_shift_units(*s.held, view::gun_lens_k(*s.held, l.pose.fov_y), units);
     const float v[3] = {float(units[0]), float(units[1]), float(units[2])};
