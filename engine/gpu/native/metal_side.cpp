@@ -104,7 +104,7 @@ NativeCaps probe_metal() {
   caps.share_memory = true;      // IOSurface
   caps.share_semaphores = true;  // MTLSharedEvent
   caps.upscaler = metal::metalfx_on(device);
-  caps.frame_gen = metal::frame_gen_on(device);
+  caps.frame_gen = metal::frame_gen_on(device, &caps.frame_gen_why);
   device->release();
   pool->release();
   return caps;

@@ -543,6 +543,10 @@ int run_main(int argc, char** argv) {
   bool vsync_applied = pacing.in_force().vsync;
   int32_t latency_applied = pacing.in_force().latency;
   surface.configure(*device, static_cast<uint32_t>(w), static_cast<uint32_t>(h), vsync_applied);
+  // vid_sidepresent: the frames moved onto the Vulkan side device's swap chain, before the title
+  // world is made at the surface's format (the side's frame is RGBA8, RGBA16Float for HDR).
+  late.side = cl::open_side_present(*device, *window, win.side_present, picture.classic, win.hdr,
+                                    pacing.in_force().latency == 1, surface);
   ge::platform::set_swap_images(*window, ge::platform::swap_images(pacing.settings));
   pacing.present = surface.present_mode();
   // Every frame the player watches is acquired and presented through these two, so the pacing

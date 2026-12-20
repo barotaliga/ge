@@ -276,6 +276,24 @@
       "name": "(file scope)",
       "level": "fail",
       "why": "struct, numbers: data the game fixes and our module must match: the eighteen characters' starting attributes, sound script names, sides, skins, weapons, boxes and marks, in the order their numbers go into a player state, the numbers the campaign's casts are played by; held by tests/rtcw_cast_test.cpp. The copyright line the data carries is in the file's header"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_mp_weapons.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct, numbers: data the game fixes and our module must match: each multiplayer weapon's ammunition row (most carried, clip, reload, ready and next-shot times, heat and cooling, its other mode and the lists its clip and reserve are kept in) indexed by the weapon numbers the wire carries, the numbers multiplayer is played and recorded by; held by tests/rtcw_hands_test.cpp against the game's own weapon step. The copyright line the data carries is in the file's header"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_hands_sp.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "numbers: data the game fixes and our weapon step must match: each single player weapon's handling (how slowly a turn spreads its aim, the spread one shot adds, the rifles' kick away from the campaign, which guns add a random part), the numbers the aim's spread and every recorded shot follow; held line by line by tests/rtcw_hands_test.cpp against the game's own weapon step. The copyright line the data carries is in the file's header"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_hands_mp.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "numbers: data the game fixes and our weapon step must match: each multiplayer weapon's handling (how slowly a turn spreads its aim, the spread one shot adds, the rifles' kick away from the campaign, which guns add a random part), the numbers the aim's spread and every recorded shot follow; held line by line by tests/rtcw_hands_test.cpp against the game's own weapon step. The copyright line the data carries is in the file's header"
     }
   ]
 }

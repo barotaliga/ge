@@ -298,7 +298,7 @@ TEST(the_frame_interpolator_refuses_what_it_cannot_make) {
     desc.height = 32;  // before macOS 26: refused with the reason
     why.clear();
     CHECK(side->make_interpolator(desc, &why) == 0);
-    CHECK(why.find("macOS 26") != std::string::npos);
+    CHECK(why == side->caps().frame_gen_why);
   }
 }
 
@@ -307,7 +307,18 @@ TEST(the_frame_interpolator_makes_the_frame_between_two_still_ones) {
   if (!d || d->report.backend != "metal") return;
   std::string why;
   auto side = Side::open(*d, &why);
-  if (!side || side->caps().frame_gen != "metalfx") return;  // macOS 26 and later
+  if (!side) return;
+  // Apple silicon on macOS 26 has the interpolator: a refusal there is a failure, not a skip.
+  const ge::gpu::NativeCaps& caps = side->caps();
+  if (caps.frame_gen != "metalfx") {
+    CHECK(!caps.frame_gen_why.empty());
+    if (caps.device.rfind("Apple", 0) == 0 && caps.frame_gen_why == ge::gpu::kFrameGenRefused) {
+      std::printf("frame interpolator missing on %s: %s\n", caps.device.c_str(),
+                  caps.frame_gen_why.c_str());
+      CHECK(false);
+    }
+    return;  // before macOS 26
+  }
   Side::InterpolatorDesc desc;
   desc.width = desc.height = 64;
   desc.colour = desc.output = Side::Format::rgba8;

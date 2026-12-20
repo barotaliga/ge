@@ -144,6 +144,18 @@ port. `coopgame N` and `sv_coop 1` start N companions so once the game runs. Com
 alone: without it installed, `addbot` says so, and the games seat none of their own. In a companion's game the nav is built on the campaign's grid from the people's start
 (`SquadGame::coop_nav`, `coop_start_class`).
 
+## Rocket Arena
+
+On an arena server (one duel at a time out of a line of players, "winner stays, loser goes") the
+bots join with no team (`--team ""`, a free for all: a bot's only friend is itself) and keep the
+arena's manners, read by `bot/brain/arena.hpp` off the lines every client is told: a count in the
+middle of the screen after a blank line means the bot is in the arena and the round is about to
+start, so it takes its place but never fires; "FIGHT!" starts the round, which it fights as any
+duel; a round's end ("has failed", "has been defeated") holds its fire until it is told of the
+next. A bot told of no round of its own is in the line: it stands still, presses nothing and
+watches. The reader names no game, so each game's module only hands over its client's centre
+lines (`SquadClient::centres`). Row M100l.
+
 ## Settings: `bot.cfg`
 
 `sebot` reads `bot.cfg` (`--config=<file>`, else `bot.cfg` in the working folder, else in

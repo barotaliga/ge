@@ -45,6 +45,7 @@
 #include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_pose.hpp"
 #include "vfs/search.hpp"
@@ -283,6 +284,14 @@ int armed_stand(const cl::RtcwFigure& f, const std::string& weapon) {
   return own >= 0 ? own : first_stand(f);
 }
 
+// The armour a character's folder wears: the heavy casts' sets.
+cl::RtcwArmourSet armour_of(const std::string& model) {
+  if (model == "protosoldier") return cl::RtcwArmourSet::kProto;
+  if (model == "supersoldier") return cl::RtcwArmourSet::kSuper;
+  if (model == "heinrich") return cl::RtcwArmourSet::kHeinrich;
+  return cl::RtcwArmourSet::kNone;
+}
+
 std::vector<std::string> split(const std::string& s) {
   std::vector<std::string> out;
   size_t at = 0;
@@ -363,7 +372,8 @@ void run(lab::Lab& l) {
     }
   }
   const bool flash = l.arg("flash") == "1";
-  int armed = 0;
+  const int32_t damage = int32_t(l.arg_num("damage"));
+  int armed = 0, plated = 0;
   const int rows = int((names.size() + kColumns - 1) / kColumns);
   const int columns = int(std::min<size_t>(names.size(), kColumns));
   lab::Picture sheet = lab::create_picture(columns * kPanelW, rows * 2 * kPanelH, {24, 26, 32});
@@ -397,6 +407,13 @@ void run(lab::Lab& l) {
         weapon = "-";
       }
     }
+    cl::RtcwArmour armour;
+    if (armour_of(model) != cl::RtcwArmourSet::kNone &&
+        cl::load_rtcw_armour(find, armour_of(model), model, &armour) > 0) {
+      pose.armour = &armour;
+      pose.damage = damage;
+      ++plated;
+    }
     pose.legs_clip = pose.torso_clip = !clip_name.empty()
                                            ? cl::rtcw_clip_index(fig.table, clip_name)
                                        : pose.weapon ? armed_stand(fig, weapon)
@@ -429,18 +446,21 @@ void run(lab::Lab& l) {
   }
   l.table(drawn);
   l.metric("armed", double(armed), "count");
+  l.metric("armoured", double(plated), "count");
   l.shot(
       {"sheet",
        mp ? "RTCW MULTIPLAYER CHARACTERS" : "RTCW CHARACTERS",
        "Characters loaded from the packs through the kit's readers and posed on a clip of "
        "their own tables: each surface textured with its skin's picture, from the front (top) and "
        "35 degrees round (bottom).",
-       "heads on necks, belts and packs on their hips and backs, weapons in the right hand at "
+       "heads on necks, belts and packs on their hips and backs, armour plates on the heavy "
+       "casts' limbs, weapons in the right hand at "
        "their own size, bodies standing on the floor line, no surface flung away from the body",
        {{"release", mp ? "mp" : "sp"},
         {"clip", clip_name.empty() ? "standing" : clip_name},
         {"ms", std::to_string(ms)},
         {"flash", flash ? "1" : "0"},
+        {"damage", std::to_string(damage)},
         {"content", content.empty() ? "fixture" : "packs"}}},
       sheet);
   if (!content.empty() && loaded == 0)
@@ -464,6 +484,7 @@ const lab::LabSpec kSpec{
         {"ms", "400", "how far into the clip, ms"},
         {"weapons", "", "weapon folder a character, in order (- none; empty: the sheet's)"},
         {"flash", "0", "1: each weapon's flash shown"},
+        {"damage", "0", "the heavy casts' damage bits (each plate whole, cracked or broken)"},
     },
     "",
     run,

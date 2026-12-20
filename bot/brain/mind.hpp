@@ -223,6 +223,10 @@ bool mind_obituary(Fighter& f, const std::string& line, double t);
 // the last 12; `best_item` reads them while it retreats to heal).
 void mind_danger(Fighter& f, ge::shooter::Vec3f at, double t);
 
+// How far from its area a holder goes for items: 0.6 of the leash; (`duelhunt`) in a duel quiet
+// past 15 s, that once more every 15 s, up to four times (the camped area widened as nobody shows).
+float hold_reach(const Fighter& f, double t);
+
 // The role and the calls, every `kPlan_s`, off its own beliefs (`me` is its entity).
 // The plan's role is recorded on `why` as the decision `role` (the quad's due, the rush's lead,
 // its place among the nearest, the hold) when a trace asks.

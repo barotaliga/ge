@@ -1,14 +1,18 @@
 // THE MOVE'S RECORDER (porting/parity/rtcw-move/README.md): loads the reference's own move, built
 // natively as a library (build.sh, harness.c), steps the scenarios of
 // games/shooters_edge/rtcw/defs/rtcw_move_scenarios through it, and writes the release's golden
-// table. The library asks this host for every trace and point's contents (the course our own move
-// runs over), every sine, cosine, arc tangent and square root (our libm, in double), and every
-// random number (the scenario's dice). `--check` compares with the kept table instead of
-// writing it.
+// table. `hands` steps the weapon's scenarios (rtcw_hands_scenarios) through the single player
+// library's weapon step alone and writes tests/golden/rtcw_hands_sp.txt; `hands-mp` the
+// multiplayer scenarios through the multiplayer library (rtcw_hands_mp.txt). The library asks this
+// host for every trace and point's contents (the course our own move runs over), every sine,
+// cosine, arc tangent and square root (our libm, in double), and every random number (the
+// scenario's dice).
+// `--check` compares with the kept table instead of writing it.
 //
-//   rtcw_move_recorder <sp|mp> <harness.so> <golden.txt> [--every=N] [--check]
+//   rtcw_move_recorder <sp|mp|hands|hands-mp> <harness.so> <golden.txt> [--every=N] [--check]
 #include <dlfcn.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -19,6 +23,7 @@
 
 #include "core/libm/libm.hpp"
 #include "harness_io.h"
+#include "shooters_edge/rtcw/defs/rtcw_hands_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 
 namespace {
@@ -31,6 +36,9 @@ struct Host {
   std::string printed;
   bool failed = false;
   RtcwOracleMoveFn move = nullptr;
+  RtcwOracleWeaponFn weapon = nullptr;
+  RtcwOracleInitFn init = nullptr;
+  RtcwOracleHost host{};
 };
 Host g_host;
 
@@ -213,8 +221,11 @@ void oracle_step(void*, gc::RtcwPlayerState& ps, gc::RtcwMoveKeep& keep, gc::Rtc
   io.gauntlet_hit = m.gauntlet_hit;
   io.fixed = m.fixed_msec > 0;
   io.fixed_msec = m.fixed_msec;
+  io.auto_reload = m.auto_reload;
+  io.block_center_view_time = keep.block_center_view_time;
   g_host.move(&o, &io);
   map_state<false>(ps, keep, o);
+  keep.block_center_view_time = io.block_center_view_time;
   m.touch_count = io.touch_count;
   for (int i = 0; i < gc::kRtcwMaxTouch; ++i) m.touch[i] = io.touch[i];
   v3(m.mins, io.mins);
@@ -224,18 +235,67 @@ void oracle_step(void*, gc::RtcwPlayerState& ps, gc::RtcwMoveKeep& keep, gc::Rtc
   m.xy_speed = io.xy_speed;
 }
 
+// The weapon alone: the rules the library was set up with follow the scenario's.
+void oracle_hands(gc::RtcwPlayerState& ps, gc::RtcwMoveKeep& keep, const gc::RtcwMove& m,
+                  const gc::RtcwMoveRules& rules, int32_t msec, int32_t water_level, int part) {
+  RtcwOracleHost& h = g_host.host;
+  if (rules.game_type != h.gametype || int(rules.reloading) != h.reloading ||
+      rules.soldier_charge_ms != h.soldier_charge_ms ||
+      rules.engineer_charge_ms != h.engineer_charge_ms ||
+      rules.medic_charge_ms != h.medic_charge_ms ||
+      rules.lieutenant_charge_ms != h.lieutenant_charge_ms) {
+    h.gametype = rules.game_type;
+    h.reloading = rules.reloading;
+    h.soldier_charge_ms = rules.soldier_charge_ms;
+    h.engineer_charge_ms = rules.engineer_charge_ms;
+    h.medic_charge_ms = rules.medic_charge_ms;
+    h.lieutenant_charge_ms = rules.lieutenant_charge_ms;
+    g_host.init(&g_host.host, sizeof(RtcwOracleState), sizeof(RtcwOracleMove));
+  }
+  g_host.dice = m.dice;
+  RtcwOracleState o{};
+  map_state<true>(ps, keep, o);
+  RtcwOracleMove io{};
+  io.cmd = command_out(m.cmd);
+  io.old_cmd = command_out(m.old_cmd);
+  io.no_weapon_clips = m.no_weapon_clips;
+  io.gauntlet_hit = m.gauntlet_hit;
+  io.fixed_msec = msec;
+  io.water_level = water_level;
+  io.auto_reload = m.auto_reload;
+  io.block_center_view_time = keep.block_center_view_time;
+  g_host.weapon(&o, &io, part);
+  map_state<false>(ps, keep, o);
+  keep.block_center_view_time = io.block_center_view_time;
+}
+
+void oracle_hands_step(void*, gc::RtcwPlayerState& ps, gc::RtcwMoveKeep& keep,
+                       const gc::RtcwMove& m, const gc::RtcwMoveRules& rules, int32_t msec,
+                       int32_t water_level) {
+  oracle_hands(ps, keep, m, rules, msec, water_level, 0);
+}
+
+void oracle_hands_spread(void*, gc::RtcwPlayerState& ps, gc::RtcwMoveKeep& keep,
+                         const gc::RtcwMove& m, const gc::RtcwMoveRules& rules) {
+  const int32_t msec = std::clamp(m.cmd.server_time - ps.command_time, 1, 200);
+  oracle_hands(ps, keep, m, rules, msec, 0, 1);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   if (argc < 4) {
-    std::fprintf(stderr,
-                 "usage: rtcw_move_recorder <sp|mp> <harness.so> <golden.txt> [--every=N] "
-                 "[--check]\n");
+    std::fprintf(
+        stderr,
+        "usage: rtcw_move_recorder <sp|mp|hands|hands-mp> <harness.so> <golden.txt> [--every=N] "
+        "[--check]\n");
     return 2;
   }
-  const bool multi = std::strcmp(argv[1], "mp") == 0;
+  const bool hands_mp = std::strcmp(argv[1], "hands-mp") == 0;
+  const bool multi = std::strcmp(argv[1], "mp") == 0 || hands_mp;
+  const bool hands = std::strcmp(argv[1], "hands") == 0 || hands_mp;
   const gc::RtcwRelease release = multi ? gc::RtcwRelease::kMulti : gc::RtcwRelease::kSingle;
-  int every = 8;
+  int every = hands ? 4 : 8;
   bool check = false;
   for (int i = 4; i < argc; ++i) {
     if (std::strncmp(argv[i], "--every=", 8) == 0) every = std::atoi(argv[i] + 8);
@@ -252,7 +312,9 @@ int main(int argc, char** argv) {
   }
   auto init = reinterpret_cast<RtcwOracleInitFn>(dlsym(lib, "rtcw_oracle_init"));
   g_host.move = reinterpret_cast<RtcwOracleMoveFn>(dlsym(lib, "rtcw_oracle_move"));
-  if (!init || !g_host.move) {
+  g_host.weapon = reinterpret_cast<RtcwOracleWeaponFn>(dlsym(lib, "rtcw_oracle_weapon"));
+  g_host.init = init;
+  if (!init || !g_host.move || !g_host.weapon) {
     std::fprintf(stderr, "recorder: %s lacks the harness's entry points\n", argv[2]);
     return 2;
   }
@@ -276,16 +338,23 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "recorder: the harness was built with other records (harness_io.h)\n");
     return 2;
   }
+  g_host.host = host;
 
-  std::string error;
-  auto course = gc::rtcw_move_course(&error);
-  if (!course) {
-    std::fprintf(stderr, "recorder: the course could not be built: %s\n", error.c_str());
-    return 2;
+  std::vector<std::string> theirs;
+  if (hands) {
+    const gc::RtcwHandsStepper stepper{nullptr, oracle_hands_step, oracle_hands_spread};
+    theirs = hands_mp ? gc::rtcw_hands_recording_mp(stepper, every)
+                      : gc::rtcw_hands_recording(stepper, every);
+  } else {
+    std::string error;
+    auto course = gc::rtcw_move_course(&error);
+    if (!course) {
+      std::fprintf(stderr, "recorder: the course could not be built: %s\n", error.c_str());
+      return 2;
+    }
+    const gc::RtcwWorld world = course->world(release);
+    theirs = gc::rtcw_move_recording(world, release, {nullptr, oracle_step, nullptr}, every);
   }
-  const gc::RtcwWorld world = course->world(release);
-  const std::vector<std::string> theirs =
-      gc::rtcw_move_recording(world, release, {nullptr, oracle_step, nullptr}, every);
   if (g_host.failed) return 2;
   std::printf("recorder: %zu lines\n", theirs.size());
 
@@ -305,6 +374,18 @@ int main(int argc, char** argv) {
     return differ || kept.size() != theirs.size() ? 1 : 0;
   }
   std::ofstream out(argv[3]);
+  if (hands) {
+    out << "# Return to Castle Wolfenstein's " << (multi ? "multiplayer" : "single player")
+        << " weapon step and aim spread over the\n"
+           "# recorded scenarios (games/shooters_edge/rtcw/defs/rtcw_hands_scenarios): scenario,\n"
+           "# command, the hash of every state so far, weapon, its state, time, delay, fuse, "
+           "clip,\n"
+           "# reserve, heat, spread, hands' animation, events, entity flags, spin-up, raw "
+           "spread.\n";
+    for (const std::string& l : theirs) out << l << '\n';
+    std::printf("recorder: wrote %s\n", argv[3]);
+    return 0;
+  }
   out << "# Return to Castle Wolfenstein's " << (multi ? "multiplayer" : "single player")
       << " move over the recorded scenarios\n"
          "# (games/shooters_edge/rtcw/defs/rtcw_move_scenarios): scenario, command, the hash of\n"

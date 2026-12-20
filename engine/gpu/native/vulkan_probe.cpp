@@ -219,6 +219,7 @@ std::string native_line(const NativeCaps& caps) {
   if (!caps.latency.empty()) s += " latency-marks=" + caps.latency;
   if (!caps.upscaler.empty()) s += " upscaler=" + caps.upscaler;
   if (!caps.frame_gen.empty()) s += " frame-gen=" + caps.frame_gen;
+  if (!caps.frame_gen_why.empty()) s += " (no frame-gen: " + caps.frame_gen_why + ")";
   if (!caps.vendor_upscalers.empty()) s += " vendor-upscalers=" + caps.vendor_upscalers;
   return s;
 }

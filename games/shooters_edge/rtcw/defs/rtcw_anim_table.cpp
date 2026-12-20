@@ -9,7 +9,7 @@
 // ge:test tests/rtcw_anim_table_test.cpp
 #include "shooters_edge/rtcw/defs/rtcw_anim_table.hpp"
 
-#include <charconv>
+#include <cstdlib>
 #include <string>
 
 #include "shooters_edge/rtcw/defs/rtcw_anim_words.hpp"
@@ -28,14 +28,11 @@ constexpr size_t kLegsFirst = 105;
 constexpr size_t kTorsoFirst = 47;
 constexpr size_t kLastFixedClip = 129;  // the head frames are counted past this clip's end
 
-// A number as the game reads a decimal: what parses of it, else 0.
+// A number as the game reads a decimal (leading space and a sign taken, then what parses of it,
+// else 0): the C library's own decimal reader, which every platform's library carries.
 double decimal(std::string_view s) {
-  size_t i = 0;
-  while (i < s.size() && (s[i] == ' ' || (s[i] >= '\t' && s[i] <= '\r'))) ++i;
-  if (i < s.size() && s[i] == '+') ++i;
-  double v = 0;
-  std::from_chars(s.data() + i, s.data() + s.size(), v);
-  return v;
+  const std::string text(s);
+  return std::strtod(text.c_str(), nullptr);
 }
 
 bool fail(std::string* why, const Words& w, const std::string& what) {

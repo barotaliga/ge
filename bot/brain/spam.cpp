@@ -41,6 +41,15 @@ bool clear(const ge::shooterbots::BotView& s, sh::Vec3f from, sh::Vec3f to) {
   return sh::trace_move(s.sv, from, {}, {}, to, sh::kTraceNoMonsters, -1).fraction >= 1;
 }
 
+// (`duelhunt`) In a duel or a 2on2, the show-up rocket's gap shortens with the rockets carried
+// (Niclas 2026-12-20: "the more rockets, the more spamming rockets at entries where players
+// usually are seen"): `kShowGap_s` up to `kShowRockets`, down to half of it at twice that.
+double show_gap_s(const Fighter& f, const Stats& st) {
+  if (!f.features[Feature::duelhunt] || !f.team || f.team->members.size() > 2) return kShowGap_s;
+  const double rockets = std::max(1.0, static_cast<double>(launcher_rounds(st)));
+  return kShowGap_s * std::clamp(kShowRockets / rockets, 0.5, 1.0);
+}
+
 // The map's own spots (teleporters' exits, the powers' spawns): the hot file's after them are
 // fired at only from where the holder stands (`show_spot`), never walked out for.
 size_t own_spots(const Fighter& f) { return std::min(f.spam_hot, f.spam_spots.size()); }
@@ -255,7 +264,7 @@ void spam_news_look(Fighter& f, const ge::shooterbots::BotView& s, int me, const
   const sh::Vec3f eye{me_at.x, me_at.y, me_at.z + 22};
   // (`spamshow`) No news: a show-up spot ahead, now and then, with no one in sight.
   const auto show = [&] {
-    if (t - f.spam_fired < kShowGap_s) return gate(6);
+    if (t - f.spam_fired < show_gap_s(f, st)) return gate(6);
     for (const sb::Contact& c : f.bot.senses.contacts)
       if (c.visible) return gate(7);
     sh::Vec3f spot;
