@@ -22,6 +22,7 @@ record), never included.
 | `gen3/text.hpp` | Numbers read and written as the games read them, info texts (`info_get`, `info_set`, `info_remove`), names compared and cleaned, words split |
 | `gen3/lines.hpp` | A server's console line run: commands between semicolons, `vstr` chains (`run_line`) |
 | `gen3/script_reader.hpp/.cpp` | Script files read as tokens through their preprocessor (`ScriptReader`) |
+| `gen3/words.hpp/.cpp` | Plain text files read word by word (level scripts, arena and bot lists): quoted runs, comments, the rest of a line (`WordReader`) |
 | `gen3/info_lists.hpp/.cpp` | Brace blocks of key and value (`read_info_lists`, `info_value`) |
 | `gen3/keys.hpp/.cpp` | Key numbers and their names both ways (`key_name`, `key_number`) |
 | `gen3/bits.hpp/.cpp` | The bit stream every in-band message is written in: values low bits first, whole bytes as fixed prefix codes (`BitWriter`, `BitReader`) |
