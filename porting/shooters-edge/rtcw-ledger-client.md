@@ -1600,7 +1600,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| demo.file | demos/<name>.dm_49 (SP), .dm_60 (MP) | A demo file is named for the protocol: SP 49, MP 60 (the MP pre-release demo build used 50) | game | missing | rank 1: the kit reads both releases' recordings over rtcw records (checked by rewriting three of the original's recordings byte for byte); the game's reader and its file names come with its client |
+| demo.file | demos/<name>.dm_49 (SP), .dm_60 (MP) | A demo file is named for the protocol: SP 49, MP 60 (the MP pre-release demo build used 50) | game | done | games/shooters_edge/rtcw/client/rtcw_demo.hpp (both releases over the kit's reader; three of the original's recordings read whole, tests/rtcw_demo_test.cpp); the extension is rtcw/defs/rtcw_release.hpp rtcw_demo_extension |
 | demo.blocks | demo block layout | Each block: server message sequence, length, the message bytes; -1 -1 ends the file | engine | done | kits/gen3/demo_file.hpp (verify: matched by name) |
 | demo.autoname | record with no name | Picks the first free demoNNNN | engine | done | games/shooters_edge/client/listen_record.cpp (verify: matched by name) |
 | demo.gamestate | record writes the game state first | A recording starts with the current config strings and baselines so it plays from the start | engine | done | kits/gen3/demo_file.hpp (verify: matched by name) |
