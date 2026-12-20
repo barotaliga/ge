@@ -37,9 +37,12 @@ void add_lobby_commands(ge::console::Console& con, Listen& l, const LobbyElsewhe
   // (client/bot_children.hpp), whether the window hosts the match or starts a server for it.
   con.cvars().bind({.name = "cl_bots",
                     .fallback = "0",
-                    .help = "The bots that join a match you host when it opens (0..31), each one "
-                            "a sebot beside the game; takes effect with the next map.",
-                    .kind = ge::console::CvarKind::integer},
+                    .help = "How many bots join a match you host when it opens, each one a sebot "
+                            "beside the game; takes effect with the next map.",
+                    .kind = ge::console::CvarKind::integer,
+                    .min = 0,
+                    .max = 31,
+                    .values = "0: none (the default); 1..31: that many bots"},
                    &l.opt.bots);
   con.cvars().bind({.name = "sv_packrules",
                     .fallback = "0",
