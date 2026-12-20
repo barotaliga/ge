@@ -143,7 +143,7 @@ void qw_sheet_from_info(gs::SettingsSheet& sheet, const std::string& info) {
   put(row("teamplay", "Teamplay", "", or_zero(get("teamplay")),
           match ? "1: team frags count, friendly fire hurts; 2: no friendly fire; 3: no friendly "
                   "fire, armor still hit; 4: friendly fire hurts armor and health"
-                : "0: every player for himself; 1..N: that team mode",
+                : "0: no teams, everyone plays alone; 1..N: that team mode",
           change, match ? "tp|" : "", "The team rules."));
   put(row("timelimit", "Time limit", "", or_zero(get("timelimit")),
           "0: no limit; 1..30: that many minutes", change, match ? "timeup1|timedown1" : "",
