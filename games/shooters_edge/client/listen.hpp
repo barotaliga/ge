@@ -27,13 +27,10 @@
 // a campaign is a new game.
 //
 // A SAVE (`listen_save`, `listen_load`): the campaign's whole running game (its host's save)
-// written to bytes and read back as the game playing, so it plays on as if
-// never stopped.
+// written to bytes and read back as the game playing, so it plays on as if never stopped.
 //
-// THE PARTY (a campaign in coop): the companions are sebot clients (`sebot --coop=escort`, started
-// by the window: bot_children.hpp) joining through the campaign's door as anyone else would
-// (`listen_coop_port`, `CampaignDoor`); `ListenOptions::companions` asks for that many once the
-// game starts (`Listen::bots_due`).
+// THE PARTY (a campaign in coop): sebot clients (`--coop=escort`, the window's children) joining
+// through the campaign's door (`listen_coop_port`); `ListenOptions::companions` asks for some.
 //
 // THE LOBBY (`ListenOptions::lobby`, a match only): the server's (q1/net/qw_game.hpp). Every
 // map opens in warmup with the player and the bots seated in `room` (lobby_room.hpp); the player is
