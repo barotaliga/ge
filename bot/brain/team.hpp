@@ -62,6 +62,7 @@ struct TeamStats {
   int64_t fetch_end[5] = {};  // how the others ended: a role, believed gone, the time, death; and
                               // thinks a taker backing off left it to a nearer enemy (not an end)
   int64_t spam_shots = 0;     // rockets fired at a spot enemies come in by
+  int64_t hot_shots = 0;      // (`hotspam`) of them at a spot from the server's hot file
   // the quad's rushes begun strong (the launcher, kRushStrongArmour); (`rushstrong`) the thinks
   // whose mate came ahead or fell behind by strength
   int64_t rushes_strong = 0, rush_strength_flips = 0;

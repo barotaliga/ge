@@ -464,9 +464,10 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   std::vector<double> last_seen_t = std::vector<double>(33, -1e9);   // and when last in sight
   std::vector<sh::Vec3f> last_seen_at = std::vector<sh::Vec3f>(33);  // and where (packs.hpp)
   std::vector<sb::HeardSound> heard;                                 // this frame's sounds taken in
-  std::vector<sh::Vec3f> spam_spots;     // where enemies come in by (spam.hpp)
-  std::vector<int32_t> spam_from;        // per spot, the node near its area it is fired from
-  std::vector<FoeRead> foes;             // each enemy as believed, by entity (temper.hpp)
+  std::vector<sh::Vec3f> spam_spots;  // where enemies come in by (spam.hpp)
+  std::vector<int32_t> spam_from;     // per spot, the node near its area it is fired from
+  size_t spam_hot = SIZE_MAX;  // (`hotspam`) the first spot from the server's hot file (none)
+  std::vector<FoeRead> foes;   // each enemy as believed, by entity (temper.hpp)
   std::vector<ButtonSpot> button_spots;  // the map's buttons (buttons.hpp)
   std::vector<ExitSpot> exits;           // the map's exits (buttons.hpp `exits_init`)
   // The doors only something else opens (a named door, a secret door), and where each rests:
