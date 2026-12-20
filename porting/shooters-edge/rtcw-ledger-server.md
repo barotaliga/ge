@@ -524,21 +524,21 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | snap.pvs | cluster visibility | an entity is sent when one of its clusters is visible from the eye's cluster | engine | done | kits/gen3/sight.hpp |
 | snap.areas | areas joined by open doors | an entity is sent only when its area is connected to the eye's through open area portals | engine | done | kits/gen3/sight.hpp |
 | snap.areamask | the area mask | the client is told which areas it must not draw | engine | done | kits/gen3/sight.hpp |
-| snap.noclient | no-client flag (1) | the entity is never sent | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
-| snap.visdummy | vis-dummy flag (4) | an entity seen through a stand-in: the stand-in's sight sends its master instead | game | missing | rank 2:  |
-| snap.visdummy_multi | vis-dummy-multiple flag (0x400) | a stand-in that may send several masters | game | missing | rank 2:  |
+| snap.noclient | no-client flag (1) | the entity is never sent | engine | done | kits/gen3/pick.hpp; flags in games/shooters_edge/rtcw/server/rtcw_pick.cpp |
+| snap.visdummy | vis-dummy flag (4) | an entity seen through a stand-in: the stand-in's sight sends its master instead | game | done | games/shooters_edge/rtcw/server/rtcw_pick.cpp over kits/gen3/pick.hpp (stand-in: its other-entity number) |
+| snap.visdummy_multi | vis-dummy-multiple flag (0x400) | a stand-in that may send several masters | game | done | games/shooters_edge/rtcw/server/rtcw_pick.cpp over kits/gen3/pick.hpp (every entity naming it) |
 | snap.bot | bot flag (8) | marks a bot client | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
 | snap.castai | SP: AI cast flag (0x10) | an AI cast's client gets no snapshots at all | game | missing | rank 1:  |
-| snap.broadcast | broadcast flag (0x20) | the entity is sent to every client whatever it sees | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
-| snap.portal | portal flag (0x40) | a seen portal adds what is visible from its far point (origin2), recursively | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
+| snap.broadcast | broadcast flag (0x20) | the entity is sent to every client whatever it sees | engine | done | kits/gen3/pick.hpp; flags in games/shooters_edge/rtcw/server/rtcw_pick.cpp |
+| snap.portal | portal flag (0x40) | a seen portal adds what is visible from its far point (origin2), recursively | engine | done | kits/gen3/pick.hpp (no range); games/shooters_edge/rtcw/server/rtcw_pick.cpp |
 | snap.current_origin | use-current-origin flag (0x80) | sight is judged from the entity's current origin | game | missing | rank 3:  |
 | snap.nofootsteps | no-footsteps flag (0x100) | the entity makes no footstep sounds | game | missing | rank 3:  |
 | snap.capsule | capsule flag (0x200) | the entity collides as a capsule, not a box | engine | missing | rank 1: no capsule traces in the kit |
-| snap.singleclient | single-client flag (0x800) | sent only to one client | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
+| snap.singleclient | single-client flag (0x800) | sent only to one client | engine | done | kits/gen3/pick.hpp; flags in games/shooters_edge/rtcw/server/rtcw_pick.cpp |
 | snap.noserverinfo | no-server-info flag (0x1000) | not sent to any client (server-side only) | game | missing | rank 2:  |
-| snap.notsingleclient | not-single-client flag (0x2000) | sent to everyone but one client | engine | missing | rank 1: in q3 module: lift to kit (games/shooters_edge/q3/net/q3_serve.cpp) |
-| snap.camera | viewing-camera effect | only portal entities are considered while a client views through a camera | game | missing | rank 2:  |
-| snap.sp_local_events | SP: local player sees events | in the single player game the local client is also sent unseen entities with events this frame and live players, hidden | game | missing | rank 2:  |
+| snap.notsingleclient | not-single-client flag (0x2000) | sent to everyone but one client | engine | done | kits/gen3/pick.hpp; flags in games/shooters_edge/rtcw/server/rtcw_pick.cpp |
+| snap.camera | viewing-camera effect | only portal entities are considered while a client views through a camera | game | done | games/shooters_edge/rtcw/server/rtcw_pick.cpp (the player entity's viewing-camera flag) over kits/gen3/pick.hpp |
+| snap.sp_local_events | SP: local player sees events | in the single player game the local client is also sent unseen entities with events this frame and live players, hidden | game | done | games/shooters_edge/rtcw/server/rtcw_pick.cpp (unseen sends; the caller marks the snapshot's copy no-draw) |
 | snap.self | the client's own entity | always in its own snapshot | engine | done | kits/gen3/server_end.hpp (the game hands the list) |
 | snap.rate | rate and snaps pacing | snapshots paced by the client's rate and snaps; MP uses sv_dl_maxRate while downloading | engine | done | kits/gen3/server_end.hpp; the download pace is MP's: missing in the note of sv_dl_maxRate |
 | snap.not_active | empty snapshots before play | clients not yet in the game get an empty snapshot once a second | engine | done | kits/gen3/server_end.hpp |
