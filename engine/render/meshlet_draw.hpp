@@ -90,7 +90,9 @@ bool create_dawn_meshlets(gpu::Device& device, const Meshlets& meshlets,
                           DawnMeshletMesh& out, std::string* why, bool depth = false);
 
 // Record a pass clearing `target` to `clear_rgba` (and a mesh made with depth, `depth` to 1) and
-// drawing the visible meshlets over it (the view goes up by a queue write before the pass).
+// drawing the visible meshlets over it (the view goes up by a queue write before the pass). A null
+// `clear_rgba` keeps what both targets hold: drawing over a frame another pass began, such as the
+// side device's colour and depth taken in (render/side_image_in.hpp).
 void draw_dawn_meshlets(gpu::Device& device, DawnMeshletMesh& d, wgpu::CommandEncoder& encoder,
                         const wgpu::TextureView& target, const MeshletView& view,
                         const float clear_rgba[4], const wgpu::TextureView& depth = {});
