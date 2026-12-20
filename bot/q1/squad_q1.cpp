@@ -43,6 +43,7 @@ class QwSquadClient final : public SquadClient {
   int slot() const override { return c.playernum; }
   double now() const override { return c.now; }
   const std::vector<std::string>& prints() const override { return c.prints; }
+  const std::vector<std::string>& centres() const override { return c.centerprints; }
   bool present(int i) const override { return i >= 0 && i < 32 && !c.userinfos[i].empty(); }
   std::string name_of(int i) const override {
     return present(i) ? info_get(c.userinfos[i], "name") : std::string();

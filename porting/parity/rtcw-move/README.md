@@ -28,6 +28,19 @@ move to the bit, in both releases. This folder is how that claim is checked, and
 So the golden table is the reference's arithmetic, and the move in `rtcw/defs`, once it is
 written, is held to it on every compiler and OS by `tests/rtcw_move_test.cpp`.
 
+4. **The weapon alone** (`record.sh hands`). `harness.c` includes `bg_pmove.c` itself, so its
+   `rtcw_oracle_weapon` can run the single player weapon step (`PM_Weapon`) or the aim's spread
+   after it without the rest of the move, with the frame's time taken from the command as
+   `Pmove` takes it and the water's depth given. The recorder steps
+   `rtcw_hands_scenarios.cpp` (every weapon, fuses, two pistols, water, lean, zoom, heat, items,
+   no clips, the cast's weapons, idle hands, the spread, seeded random commands) through it into
+   `tests/golden/rtcw_hands_sp.txt`, a line every fourth command; `tests/rtcw_hands_test.cpp`
+   holds `rtcw_hands_sp.cpp` to every line. `record.sh hands-mp` does the same for multiplayer
+   (`rtcw_hands_recording_mp` through the multiplayer library into `rtcw_hands_mp.txt`), the
+   player's automatic reload passed in and the rifle's block on centring the view passed back.
+   The scenario's rules (the game type, the load hold, the class charges) set the library up again
+   when they change.
+
 ## Running it
 
 ```sh
@@ -35,10 +48,13 @@ cmake --build build/debug --target ge_classic   # what the recorder links agains
 porting/parity/rtcw-move/record.sh              # both releases; the reference checkout at ../rtcw
 porting/parity/rtcw-move/record.sh sp --check   # compare only, write nothing
 porting/parity/rtcw-move/record.sh mp --every=1 # a line a command
+porting/parity/rtcw-move/record.sh hands        # the weapon step alone
+porting/parity/rtcw-move/record.sh hands-mp     # multiplayer's weapon step alone
 make golden-rtcw-move                           # the same as the first, from the root Makefile
 ```
 
-No game data is needed. Last run: 2605 lines a release, two runs alike to the byte.
+No game data is needed. Last run: 2605 lines a release, two runs alike to the byte; the weapon
+step's 8527 (single player) and 14566 (multiplayer) lines, ours matching every one.
 
 ## What the reference does that the move must keep
 

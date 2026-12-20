@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include <cmath>
+#include "core/libm/libm.hpp"
 #include "gen3/figure.hpp"
 #include "morph/blend.hpp"
 #include "morph/tags.hpp"
@@ -146,6 +147,45 @@ void add_body(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose,
   }
 }
 
+// A part's own turn of `degrees` about its forward axis.
+Place rolled(float degrees) {
+  const double r = double(degrees) * (3.14159265358979323846 / 180.0);
+  const float s = float(core::libm::sin(r)), c = float(core::libm::cos(r));
+  Place p;
+  p.axis = {{{1, 0, 0}, {0, c, s}, {0, -s, c}}};
+  return p;
+}
+
+// A tag of a model on its first frame, hung on `at` with the child's own turn; `at` turned so
+// when the model lacks the tag.
+Place rolled_tag(const gen3::LodModel& lod, std::string_view name, const Place& at, float degrees) {
+  morph::TagPose tag;
+  if (lod.levels.empty() || !morph::tag_between(lod.levels[0], name, 0, 0, 0, &tag)) tag = Place{};
+  return morph::hung_on(at, tag, rolled(degrees));
+}
+
+void add_weapon(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose,
+                RtcwPosedFigure* out) {
+  const RtcwHeldWeapon& w = *pose.weapon;
+  if (w.gun.levels.empty()) return;
+  const morph::FramePair rest{};
+  Place at = f.files.skeletal ? body_tag(f, fr, "tag_weapon")
+                              : tag_of(f.torso, "tag_weapon", fr.torso_frames, fr.torso);
+  if (f.files.scale[0] != 0) {
+    for (size_t i = 0; i < 3; ++i) {
+      const float undo = 1.0f / f.files.scale[i];
+      for (float& c : at.axis[i]) c *= undo;
+    }
+  }
+  add_frames(w.gun, rest, at, nullptr, "weapon", pose, out);
+  if (!w.barrel.levels.empty())
+    add_frames(w.barrel, rest, rolled_tag(w.gun, "tag_barrel", at, pose.barrel_roll), nullptr,
+               "barrel", pose, out);
+  if (pose.flash && !w.flash.levels.empty())
+    add_frames(w.flash, rest, rolled_tag(w.gun, "tag_flash", at, pose.flash_roll), nullptr, "flash",
+               pose, out);
+}
+
 }  // namespace
 
 morph::FramePair rtcw_clip_frames(const RtcwClip& clip, int32_t ms) {
@@ -243,6 +283,7 @@ void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosed
     }
     add_frames(hung.model, rest, at, hung.has_skin ? &hung.skin : nullptr, h.tag, pose, out);
   }
+  if (pose.weapon != nullptr) add_weapon(f, fr, pose, out);
 }
 
 }  // namespace ge::classic

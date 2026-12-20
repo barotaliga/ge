@@ -8,6 +8,8 @@
 // ge:test tests/rtcw_figure_pose_test.cpp
 #include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
 
+#include <algorithm>
+
 #include <cstdint>
 #include <span>
 #include <utility>
@@ -141,6 +143,39 @@ bool load_rtcw_figure(const gen3::LodFind& find, std::string_view model, std::st
       out->has_table = true;
     }
   }
+  return true;
+}
+
+namespace {
+
+// `path` cut at its first dot, then `tail` (`.md3` included), as the game names a model's parts.
+std::string with_tail(std::string_view path, std::string_view tail) {
+  return std::string(path.substr(0, std::min(path.find('.'), path.size()))) + std::string(tail);
+}
+
+}  // namespace
+
+bool load_rtcw_weapon(const gen3::LodFind& find, const RtcwWeaponNames& names, bool skeletal_figure,
+                      RtcwHeldWeapon* out, std::string* why) {
+  *out = RtcwHeldWeapon{};
+  std::string unused;
+  if (skeletal_figure && !names.skeletal.empty() &&
+      read_lod(find, names.skeletal, &out->gun, &unused)) {
+    out->gun_path = names.skeletal;
+  } else {
+    out->gun = gen3::LodModel{};
+    if (names.third_person.empty()) {
+      *why = "the weapon names no third-person model";
+      return false;
+    }
+    if (!read_lod(find, names.third_person, &out->gun, why)) return false;
+    out->gun_path = names.third_person;
+  }
+  if (!read_lod(find, with_tail(names.third_person, "_flash.md3"), &out->flash, &unused))
+    out->flash = gen3::LodModel{};
+  if (names.spun_barrel &&
+      !read_lod(find, with_tail(names.third_person, "_barrel.md3"), &out->barrel, &unused))
+    out->barrel = gen3::LodModel{};
   return true;
 }
 

@@ -90,6 +90,12 @@ class SquadClient {
   virtual double now() const = 0;            // the network's clock, s
   // The server's prints, every line in order.
   virtual const std::vector<std::string>& prints() const = 0;
+  // The lines the server put in the middle of its screen, in order (none where a game's client
+  // keeps none).
+  virtual const std::vector<std::string>& centres() const {
+    static const std::vector<std::string> none;
+    return none;
+  }
   // A slot's player: whether one is there, his name and team, whether he watches; his frags.
   virtual bool present(int slot) const = 0;
   virtual std::string name_of(int slot) const = 0;

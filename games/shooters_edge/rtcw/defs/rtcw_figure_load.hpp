@@ -22,12 +22,18 @@
 // - **What fails**: the opener refusing the character, or a file it chose that does not read
 //   (said with the file's name). An accessory whose model does not read is left off, as the game
 //   leaves an unregistered model off, and named in `notes`.
+// - **The weapon in the hand** (`load_rtcw_weapon`): the item's third-person model, or, for a
+//   skeletal figure, the item's skeletal model when it names one that reads (the multiplayer
+//   items' `ss_` models, hung by the skeletal body's tag). The flash is the third-person model's
+//   name with `_flash`, the turning barrel (the Venom's) with `_barrel`, both off the third-person
+//   name even when the skeletal gun is drawn. A flash or barrel that does not read is left off.
 //
 // A load-time call: a character's files are read whole, a few hundred kilobytes.
 //
 // ge:summary Loads a Return to Castle Wolfenstein character: skins, models and table via the kit
 // ge:keywords rtcw figure character load_rtcw_figure skin-file mds mdc md3 lod bone-model
-// ge:keywords wolfanim animation-table accessory head body lodfind
+// ge:keywords wolfanim animation-table accessory head body lodfind held-weapon load_rtcw_weapon
+// ge:keywords weapon-flash venom-barrel ss_-model
 // ge:skill classic morph gen3
 // ge:test tests/rtcw_figure_pose_test.cpp
 #pragma once
@@ -78,5 +84,22 @@ RtcwFigureLookup rtcw_figure_lookup(const gen3::LodFind& find);
 bool load_rtcw_figure(const gen3::LodFind& find, std::string_view model, std::string_view skin,
                       std::string_view head_skin, RtcwFigureFallback fallback, RtcwRelease release,
                       RtcwFigure* out, std::string* why);
+
+// The weapon a figure holds in the world (not the view's own model).
+struct RtcwWeaponNames {
+  std::string third_person;  // the item's third-person model (models/weapons2/mp40/mp40.md3)
+  std::string skeletal;      // its skeletal figures' model; empty: none
+  bool spun_barrel = false;  // a barrel that turns on the gun
+};
+
+struct RtcwHeldWeapon {
+  gen3::LodModel gun, barrel, flash;  // a part with no levels is not drawn
+  std::string gun_path;               // the gun model read
+};
+
+// The weapon `names` gives, for a skeletal figure or not (above); false, with why, when the gun
+// does not read.
+bool load_rtcw_weapon(const gen3::LodFind& find, const RtcwWeaponNames& names, bool skeletal_figure,
+                      RtcwHeldWeapon* out, std::string* why);
 
 }  // namespace ge::classic

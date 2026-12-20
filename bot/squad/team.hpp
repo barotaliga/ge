@@ -62,6 +62,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/arena.hpp"
 #include "bot/brain/features.hpp"
 #include "bot/brain/fighter.hpp"
 #include "bot/brain/party.hpp"
@@ -153,6 +154,9 @@ struct BotSeat {
   size_t heard = 0;                            // its client's prints read so far
   double answered_at[3] = {-1e9, -1e9, -1e9};  // each chat query last answered (chat_queries.hpp)
   size_t printed = 0;                          // its client's prints already in the team's log
+  size_t arena_centred = 0;                    // its client's centre lines read for the arena
+  sebot::brain::ArenaWatch arena;              // a rocket arena's rounds (brain/arena.hpp)
+  sebot::brain::ArenaPhase arena_said = sebot::brain::ArenaPhase::none;  // the phase last logged
   int64_t commands = 0;
   int last_health = 0;  // its health at the last tick (a fall to 0 is a death, logged)
   int64_t deaths = 0;

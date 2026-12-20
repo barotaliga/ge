@@ -54,6 +54,7 @@ typedef struct RtcwOracleMove {
 	/* in */
 	RtcwOracleCommand cmd, old_cmd;
 	int trace_mask, no_footsteps, no_weapon_clips, gauntlet_hit, fixed, fixed_msec;
+	int auto_reload, block_center_view_time; /* multiplayer's extension record (the second: in and out) */
 	/* out */
 	int touch_count, touch[kOracleTouch];
 	float mins[3], maxs[3];
