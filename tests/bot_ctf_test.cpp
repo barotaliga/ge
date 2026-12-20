@@ -52,6 +52,18 @@ TEST(with_both_flags_home_one_keeps_the_base_and_the_rest_attack) {
   CHECK(sb::ctf_target(view(), t, 3, r[3], to) && to.x == 2000);
 }
 
+TEST(members_that_see_no_mates_still_agree_on_one_keeper) {
+  // Each member sees only itself: the far one by number keeps the base, the rest attack.
+  std::vector<sb::CtfRole> r;
+  const std::vector<float> xs = {1800, 100, 600};
+  for (size_t me = 0; me < xs.size(); me++) {
+    auto t = team(xs);
+    for (size_t i = 0; i < t.size(); i++) t[i].known = i == me;
+    r.push_back(sb::ctf_role(view(), t, me));
+  }
+  CHECK(r[0] == sb::CtfRole::defend);
+  CHECK(count(r, sb::CtfRole::attack) == 2);
+}
 TEST(two_or_fewer_keep_no_base) {
   const auto r = roles(view(), team({100, 600}));
   CHECK(count(r, sb::CtfRole::attack) == 2);

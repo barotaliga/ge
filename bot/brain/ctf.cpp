@@ -77,8 +77,18 @@ CtfRole ctf_role(const CtfView& v, const std::vector<CtfMember>& team, size_t me
   if (v.ours.state == CtfFlagState::carried &&
       take(carrier_at(v.ours, team), left >= 4 ? size_t{2} : size_t{1}))
     return CtfRole::recover;
-  // The base kept in a team big enough to spare one.
-  if (left >= 3 && take(v.ours.base, 1)) return CtfRole::defend;
+  // The base kept in a team big enough to spare one: the nearest when every member left is seen,
+  // else the lowest number, so members that see different mates still agree on one keeper.
+  if (left >= 3) {
+    bool all_known = true;
+    size_t lowest = team.size();
+    for (size_t i = 0; i < team.size(); i++) {
+      if (out[i]) continue;
+      all_known &= team[i].known;
+      if (lowest == team.size() || team[i].entity < team[lowest].entity) lowest = i;
+    }
+    if (all_known ? take(v.ours.base, 1) : lowest == me) return CtfRole::defend;
+  }
   return v.theirs.state == CtfFlagState::carried ? CtfRole::escort : CtfRole::attack;
 }
 

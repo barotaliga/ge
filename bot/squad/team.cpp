@@ -887,7 +887,10 @@ std::string bot_team_report(const BotTeam& t) {
     if (f.goal_item >= 0 && static_cast<size_t>(f.goal_item) < f.items.size())
       goal = bt::item_call(f.items[static_cast<size_t>(f.goal_item)]);
     r += "h" + std::to_string(c.health()) + " a" + std::to_string(c.armour()) + " " +
-         bt::fight_mode_name(f.mode) + "/" + bt::role_name(f.role) + " goal " + goal + " at " +
+         bt::fight_mode_name(f.mode) + "/" + bt::role_name(f.role) +
+         (f.ctf != nullptr && f.ctf->on ? std::string(" ctf ") + sb::ctf_role_name(f.ctf_role)
+                                        : std::string()) +
+         " goal " + goal + " at " +
          (f.locs ? ge::classic::loc_name_at(*f.locs, at) : std::string("?")) + " frags " +
          std::to_string(c.frags(c.slot())) + "\n";
   }
