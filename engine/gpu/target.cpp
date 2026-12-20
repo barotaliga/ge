@@ -134,6 +134,21 @@ Image Readback::take() {
   return img;
 }
 
+void Readback::take_bytes(std::vector<uint8_t>& bytes) {
+  if (!mapped_) {
+    bytes.clear();
+    return;
+  }
+  const size_t texel = half_ ? 8 : 4;
+  const size_t row = size_t{width_} * texel;
+  bytes.resize(row * height_);
+  const auto* src = static_cast<const uint8_t*>(buffer_.GetConstMappedRange());
+  for (uint32_t y = 0; y < height_; ++y)
+    std::memcpy(&bytes[size_t{y} * row], src + size_t{y} * row_bytes_, row);
+  buffer_.Unmap();
+  mapped_ = false;
+}
+
 void Readback::take_into(Image& img) {
   if (!mapped_) {
     img.width = img.height = 0;

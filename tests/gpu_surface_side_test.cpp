@@ -93,3 +93,39 @@ TEST(the_surface_shows_its_frames_through_the_side_devices_swap_chain) {
   CHECK(!surface.acquire(*d));
   CHECK(d->errors.load() == 0);
 }
+
+// An HDR frame: drawn in RGBA16Float, past SDR white kept on an scRGB swap chain and clamped on
+// an 8-bit one, whichever the headless window offers.
+TEST(an_hdr_frame_goes_through_the_side_swap_chain_unclamped_where_the_window_has_scrgb) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "vulkan") return;
+  std::string why;
+  auto side = ge::gpu::VulkanSide::open(*d, &why);
+  if (!side || !side->can_present()) return;
+  ge::gpu::Surface surface;
+  CHECK(surface.present_by_side(*d, *side, ge::platform::NativeWindow{}, false, &why, true));
+  CHECK(surface.hdr());
+  CHECK(surface.format() == wgpu::TextureFormat::RGBA16Float);
+  surface.configure(*d, 8, 4, true);
+  const ge::gpu::PresentInfo* info = side->presenter_info(surface.side_presenter());
+  CHECK(info != nullptr);
+  const wgpu::TextureView view = surface.acquire(*d);
+  CHECK(static_cast<bool>(view));
+  if (!view || info == nullptr) return;
+  clear(*d, view, 2.0, 0.5, 0.25);  // red twice SDR white
+  std::vector<uint8_t> shown;
+  surface.present(&shown);
+  if (info->colour == ge::gpu::PresentColour::scrgb) {
+    CHECK(shown.size() == size_t{8} * 4 * 8);  // half floats: 2.0 is 0x4000, 0.5 is 0x3800
+    if (shown.size() >= 8) {
+      CHECK(shown[0] == 0x00 && shown[1] == 0x40 && shown[2] == 0x00 && shown[3] == 0x38);
+    }
+  } else {
+    CHECK(shown.size() == size_t{8} * 4 * 4);  // clamped at white, the rest kept
+    if (shown.size() >= 4) {
+      CHECK(shown[0] == 255 && shown[3] == 255);
+      CHECK(shown[1] >= 127 && shown[1] <= 128 && shown[2] >= 63 && shown[2] <= 64);
+    }
+  }
+  CHECK(d->errors.load() == 0);
+}

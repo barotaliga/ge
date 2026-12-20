@@ -10,11 +10,12 @@
 // device's own swap chain instead of Dawn's (gpu/native/vulkan_side.hpp), so the features that need
 // the moment of the present (Reflex and Anti-Lag marks, frame generation, HDR on Vulkan) have it.
 // Dawn's swap chain lets go of the window; `acquire` hands out an RGBA8 texture of the window's
-// size, and `present` takes it to the side device: copied into a shared side image in Dawn's
-// queue where the two devices share images, read back and written in (a stall a frame) where
-// they cannot, then presented. A resize remakes the side's image and swap chain. The rest of
-// the frame does not change, except that pipelines are made for `format()` after the switch.
-// The side device must outlive the surface.
+// size (RGBA16Float in linear light for HDR, shown in scRGB where the window offers it and
+// clamped into the 8-bit chain where not), and `present` takes it to the side device: copied into a
+// shared side image in Dawn's queue where the two devices share images, read back and written in (a
+// stall a frame) where they cannot, then presented. A resize remakes the side's image and swap
+// chain. The rest of the frame does not change, except that pipelines are made for `format()` after
+// the switch. The side device must outlive the surface.
 //
 // ge:summary The window surface: made from native handles, configured, acquired, presented
 // ge:keywords gpu surface swapchain present vsync fifo mailbox configure acquire resize
@@ -69,10 +70,12 @@ class Surface {
   // From now on the window's frames go through `side`'s own swap chain on `window`, at the size
   // configured (or configured next), the vsync asked for, and with Reflex or Anti-Lag where the
   // driver has one and `low_latency` asks. Works without `create` (a test's headless window,
-  // `Kind::none`). False with `why` in a player's words, Dawn's swap chain kept, where it cannot:
-  // the side device cannot present here, or the surface is HDR (not on this path yet).
+  // `Kind::none`). With `hdr` (or a surface made HDR), the frame is RGBA16Float in linear light
+  // and the side's swap chain scRGB where the window has it (`VulkanSide::presenter_info` says).
+  // False with `why` in a player's words, Dawn's swap chain kept, where the side device cannot
+  // present here.
   bool present_by_side(Device& device, VulkanSide& side, const platform::NativeWindow& window,
-                       bool low_latency, std::string* why);
+                       bool low_latency, std::string* why, bool hdr = false);
   bool by_side() const { return side_ != nullptr; }
   // The side presenter, for `VulkanSide::latency_sleep` and `latency_mark` (0 off the side).
   VulkanSide::PresenterId side_presenter() const;
