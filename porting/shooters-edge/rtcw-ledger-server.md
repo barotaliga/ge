@@ -587,24 +587,24 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | cm.areaportals | area portals | areas joined and split by doors | engine | done | kits/brush/areas.hpp |
 | cm.cvars | cm_noAreas, cm_noCurves, cm_playerCurveClip | debug settings of the collision model | engine | missing | rank 3: in q3 module |
 | c.solid | contents solid (1) | blocks everything | engine | done | kits/gen3/contents.hpp |
-| c.lightgrid | contents lightgrid (4) | the volume the light grid covers | engine | missing | rank 3:  |
+| c.lightgrid | contents lightgrid (4) | the volume the light grid covers | engine | done | games/shooters_edge/rtcw/defs/rtcw_contents.hpp (with the masks; MASK_SHOT takes clip-shot in single player) |
 | c.lava | contents lava (8) | lava | engine | done | kits/gen3/contents.hpp |
 | c.slime | contents slime (0x10) | slime | engine | done | kits/gen3/contents.hpp |
 | c.water | contents water (0x20) | water | engine | done | kits/gen3/contents.hpp |
 | c.fog | contents fog (0x40) | a fog volume | engine | done | kits/gen3/contents.hpp |
-| c.missileclip | contents missileclip (0x80) | blocks missiles only | game | missing | rank 2:  |
-| c.item | contents item (0x100) | an item's box | game | missing | rank 2:  |
-| c.ai_nosight | SP: contents ai_nosight (0x1000) | AI cannot see through it | game | missing | rank 2:  |
-| c.clipshot | SP: contents clipshot (0x2000) | blocks shots only | game | missing | rank 2:  |
-| c.mover | contents mover (0x4000) | a moving brush | game | missing | rank 2:  |
+| c.missileclip | contents missileclip (0x80) | blocks missiles only | game | done | games/shooters_edge/rtcw/defs/rtcw_contents.hpp (with the masks; MASK_SHOT takes clip-shot in single player) |
+| c.item | contents item (0x100) | an item's box | game | done | games/shooters_edge/rtcw/defs/rtcw_contents.hpp (with the masks; MASK_SHOT takes clip-shot in single player) |
+| c.ai_nosight | SP: contents ai_nosight (0x1000) | AI cannot see through it | game | done | games/shooters_edge/rtcw/defs/rtcw_contents.hpp (with the masks; MASK_SHOT takes clip-shot in single player) |
+| c.clipshot | SP: contents clipshot (0x2000) | blocks shots only | game | done | games/shooters_edge/rtcw/defs/rtcw_contents.hpp (with the masks; MASK_SHOT takes clip-shot in single player) |
+| c.mover | contents mover (0x4000) | a moving brush | game | done | games/shooters_edge/rtcw/defs/rtcw_contents.hpp (with the masks; MASK_SHOT takes clip-shot in single player) |
 | c.areaportal | contents areaportal (0x8000) | marks an area portal brush | engine | done | kits/brush/areas.hpp |
 | c.playerclip | contents playerclip (0x10000) | blocks players | engine | done | kits/gen3/contents.hpp |
 | c.monsterclip | contents monsterclip (0x20000) | blocks AI | engine | done | kits/gen3/contents.hpp |
 | c.teleporter | contents teleporter (0x40000) | a teleporter (bot routes) | engine | done | kits/gen3/contents.hpp |
 | c.jumppad | contents jumppad (0x80000) | a jump pad (bot routes) | engine | done | kits/gen3/contents.hpp |
 | c.clusterportal | contents clusterportal (0x100000) | splits bot clusters | engine | missing | rank 2:  |
-| c.donotenter | contents donotenter (0x200000) | bots keep out | engine | missing | rank 2:  |
-| c.donotenter_large | contents donotenter_large (0x400000) | large AI keep out (the bit Q3 uses for bot clip) | game | missing | rank 2: the kit names this bit bot clip |
+| c.donotenter | contents donotenter (0x200000) | bots keep out | engine | done | games/shooters_edge/rtcw/defs/rtcw_contents.hpp (with the masks; MASK_SHOT takes clip-shot in single player) |
+| c.donotenter_large | contents donotenter_large (0x400000) | large AI keep out (the bit Q3 uses for bot clip) | game | done | games/shooters_edge/rtcw/defs/rtcw_contents.hpp (with the masks; MASK_SHOT takes clip-shot in single player) |
 | c.origin | contents origin (0x1000000) | marks a brush entity's origin brush | engine | missing | rank 3:  |
 | c.body | contents body (0x2000000) | a living body | engine | done | kits/gen3/contents.hpp |
 | c.corpse | contents corpse (0x4000000) | a dead body | engine | done | kits/gen3/contents.hpp |

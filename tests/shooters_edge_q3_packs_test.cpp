@@ -22,7 +22,7 @@
 #include "shooters_edge/q3/net/q3_remote.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
-#include "shooters_edge/q3/server/q3_server_message.hpp"
+#include "shooters_edge/q3/net/q3_server_message.hpp"
 #include "temp_dir.hpp"
 #include "vfs/zip.hpp"
 

@@ -27,14 +27,22 @@
 //   borders pushed out by the box, and its back, which never stops a move.
 // - **What is reported**: the plane hit as stored (a patch facet's own plane for a line; for a
 //   box the facet's plane pushed out by the box's corner), the surface flags and the texture of
-//   the brush side or the patch, and the contents of the brush or the patch.
+//   the brush side or the patch, and the contents of the brush or the patch (unless the tracer
+//   keeps a held solid's contents quiet: a sweep that never leaves a brush, a patch holding the
+//   box).
+// - **A capsule** (`trace_capsule`) walks the tree, lists the position test's leaves and meets a
+//   patch as a line exactly as its box would; everywhere a plane is pushed out by the box's corner
+//   it is pushed out by the radius instead and met by the nearer half sphere, and the bounds a
+//   position test holds against a brush's are the capsule's.
 //
 // ge:summary The brush trace by Quake III's rules: centred box, tree walk, brush clip, position
 // ge:summary test
 // ge:keywords trace q3 rules sweep clip brush patch facet position-test epsilon offset
 // ge:keywords symmetric-box centred signbits brush-model leaf-surfaces brush-bounds
+// ge:keywords capsule sphere half-sphere radius
 // ge:skill brush
 // ge:test tests/brush_trace_q3_test.cpp
+#include <cmath>
 #include <cstring>
 
 #include "brush/crossing.hpp"
@@ -74,9 +82,13 @@ struct BrushTracer::SweepQ3 {
   float span[4] = {};     // the box's reach in the tree: along each axis, and across a slant
   float lo[3], hi[3];     // the bounds of all the move sweeps
   bool point = false;
+  // A capsule's (`trace_capsule`): its radius, and its half spheres' centres from the middle.
+  bool capsule = false;
+  float radius = 0;
+  float offset[3] = {};
 
   SweepQ3(BrushTracer& tracer, const float start[3], const float end[3], const float mins[3],
-          const float maxs[3], int32_t mask_in)
+          const float maxs[3], int32_t mask_in, const float* axis)
       : t(tracer),
         m(*tracer.map_),
         mask(mask_in),
@@ -95,20 +107,42 @@ struct BrushTracer::SweepQ3 {
     for (int bits = 0; bits < 8; ++bits) {
       for (int k = 0; k < 3; ++k) corner[bits][k] = ((bits >> k) & 1) != 0 ? high[k] : low[k];
     }
+    if (axis) shape_capsule(axis);
   }
 
-  patch_clip::Move move() const { return {from, to, corner}; }
+  // The box becomes the capsule it stands for, and the bounds its sweep's.
+  void shape_capsule(const float axis[3]) {
+    capsule = true;
+    radius = high[0] > high[2] ? high[2] : high[0];
+    const float along = high[2] - radius;
+    for (int k = 0; k < 3; ++k) {
+      offset[k] = axis[k] * along;
+      const bool rising = from[k] < to[k];
+      const float reach = std::fabs(offset[k]);
+      lo[k] = (rising ? from[k] : to[k]) - reach - radius;
+      hi[k] = (rising ? to[k] : from[k]) + reach + radius;
+    }
+  }
 
-  // The solid the box stands in: the trace ends where it started.
-  void held_by(int32_t contents) {
+  patch_clip::Move move() const { return {from, to, corner, capsule ? offset : nullptr, radius}; }
+
+  // The solid the box stands in: the trace ends where it started. `told`: its contents reported.
+  void held_by(int32_t contents, bool told = true) {
     r.start_solid = r.all_solid = true;
     r.fraction = 0;
-    r.contents = contents;
+    if (told) r.contents = contents;
   }
 
-  // How far in front of a brush side's plane, pushed out by the box, a point of the move is.
+  // How far in front of a brush side's plane, pushed out by the box, a point of the move is. A
+  // capsule pushes it out by its radius and meets it with its nearer half sphere.
   float ahead(const BrushSide& side, const float at[3]) const {
     const Plane& p = m.planes[side.plane];
+    if (capsule) {
+      const bool lower = dot3(p.n, offset) > 0;
+      float q[3];
+      for (int k = 0; k < 3; ++k) q[k] = lower ? at[k] - offset[k] : at[k] + offset[k];
+      return dot3(q, p.n) - (p.d + radius);
+    }
     return dot3(at, p.n) - (p.d - dot3(corner[t.plane_bits_[side.plane]], p.n));
   }
 
@@ -152,7 +186,7 @@ struct BrushTracer::SweepQ3 {
     if (s.clear || b.sides == 0) return;
     if (s.starts_in) {
       r.start_solid = true;
-      if (s.ends_in) held_by(b.contents);
+      if (s.ends_in) held_by(b.contents, t.held_contents_);
     } else if (s.hits_before(r.fraction)) {
       const BrushSide& lead = sides[s.lead];
       r.fraction = s.slab.enter;
@@ -209,7 +243,7 @@ struct BrushTracer::SweepQ3 {
       const Surface& s = m.surfaces[surfaces.at(k)];
       if (s.patch < 0 || !fresh_patch(uint32_t(s.patch))) continue;
       if (!patch_clip::inside(m.patch_solids[size_t(s.patch)], move(), kRules)) continue;
-      held_by(m.textures[s.texture].contents);
+      held_by(m.textures[s.texture].contents, t.held_contents_);
       return;
     }
   }
@@ -318,9 +352,9 @@ void BrushTracer::init_parts() {
 }
 
 Trace BrushTracer::trace_q3(const float start[3], const float end[3], const float mins[3],
-                            const float maxs[3], int32_t mask, uint32_t model) {
+                            const float maxs[3], int32_t mask, uint32_t model, const float* axis) {
   const Map& m = *map_;
-  SweepQ3 s(*this, start, end, mins, maxs, mask);
+  SweepQ3 s(*this, start, end, mins, maxs, mask, axis);
   if (model >= m.models.size() || m.leaves.empty()) return s.r;
   const Model& md = m.models[model];
   const bool tree = model_has_tree(model);

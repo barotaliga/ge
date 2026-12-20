@@ -16,7 +16,7 @@
 
 #include "check.hpp"
 #include "golden.hpp"
-#include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/net/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 
 namespace {

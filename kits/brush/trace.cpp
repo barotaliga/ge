@@ -282,12 +282,25 @@ BrushTracer::BrushTracer(const Map& map, TraceRules rules)
 
 Trace BrushTracer::trace(const float start[3], const float end[3], const float mins[3],
                          const float maxs[3], int32_t mask, uint32_t model) {
+  return trace_by_rules(start, end, mins, maxs, mask, model, nullptr);
+}
+
+Trace BrushTracer::trace_capsule(const float start[3], const float end[3], const float mins[3],
+                                 const float maxs[3], int32_t mask, uint32_t model,
+                                 const float axis[3]) {
+  static constexpr float kUp[3] = {0, 0, 1};
+  return trace_by_rules(start, end, mins, maxs, mask, model, axis ? axis : kUp);
+}
+
+Trace BrushTracer::trace_by_rules(const float start[3], const float end[3], const float mins[3],
+                                  const float maxs[3], int32_t mask, uint32_t model,
+                                  const float* axis) {
   if (++pass_ == 0) {  // the stamps wrapped: start them again
     for (uint32_t& s : stamp_) s = 0;
     for (uint32_t& s : patch_stamp_) s = 0;
     pass_ = 1;
   }
-  return rules_ == TraceRules::q3 ? trace_q3(start, end, mins, maxs, mask, model)
+  return rules_ == TraceRules::q3 ? trace_q3(start, end, mins, maxs, mask, model, axis)
                                   : trace_q2(start, end, mins, maxs, mask, model);
 }
 

@@ -9,7 +9,7 @@
 // ge:keywords q3 delta field-table entity-fields player-fields changed-fields small-float keyed
 // ge:skill net shooter
 // ge:test tests/shooters_edge_q3_delta_test.cpp
-#include "shooters_edge/q3/server/q3_delta.hpp"
+#include "shooters_edge/q3/net/q3_delta.hpp"
 
 #include <algorithm>
 #include <cstddef>
