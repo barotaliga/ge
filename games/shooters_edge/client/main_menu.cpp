@@ -211,11 +211,13 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
     cl::screens_frame(game_cvars.screens,  // F1: the layout; ESCAPE puts it away first
                       ge::input::key_held(held, 58) ? (bench.active ? 2 : 1) : 0,
                       menu_host.screen_up, picture.view_size, !con_keys.held, &controls);
-    // Nothing loaded in a game whose menu stays (`menu_stays`): closed, it opens again.
+    // Nothing loaded in a game whose menu stays (`menu_stays`): closed, it opens again. A game's
+    // start does not hold it back: the start's console is let go once the menu is up
+    // (game_start.hpp), so waiting on it left the console's backdrop up for the whole hold.
     const bool idle = adapter.game != nullptr && adapter.game->menu_stays && !listen.map &&
                       !remote.active && !bench.active && !play_ask && !attract_asked &&
-                      !cl::cinematic_on(listen.film) && !game_start.loading && next_map.empty() &&
-                      load_ask.empty() && folder_ask.empty();
+                      !cl::cinematic_on(listen.film) && next_map.empty() && load_ask.empty() &&
+                      folder_ask.empty();
     menu_host.stays = idle;
     // A benchmark's Escape stops the run (below) and opens nothing.
     const bool at_start = !first_pictures.valid() && std::exchange(menu_at_start, false) &&
