@@ -218,6 +218,40 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
   return true;
 }
 
+// The rosters, one a side the server seated bots on, in slot order: made again when a bot's side
+// is not the one its roster was made for (`force`: always).
+void seat_sides(BotTeam& t, bool force) {
+  bool moved = force;
+  for (const auto& o : t.seats)
+    if (o->set_up && o->c->team() != o->side) moved = true;
+  if (!moved) return;
+  t.team.name = t.cfg.team;
+  t.team.members.clear();
+  for (auto& side : t.sides) side->members.clear();
+  for (auto& o : t.seats) {
+    if (!o->set_up) continue;
+    o->side = o->c->team();
+    bt::Team* team = &t.team;
+    if (!o->side.empty() && o->side != t.team.name) {
+      team = nullptr;
+      for (auto& side : t.sides)
+        if (side->name == o->side) team = side.get();
+      if (team == nullptr) {
+        team = t.sides.emplace_back(std::make_unique<bt::Team>()).get();
+        team->name = o->side;
+      }
+    }
+    team->members.push_back(o->fighter.get());
+    o->fighter->team = team;
+  }
+  t.team.say_gap_s = t.cfg.say_gap_s;
+  bt::team_init(t.team);
+  for (auto& side : t.sides) {
+    side->say_gap_s = t.cfg.say_gap_s;
+    bt::team_init(*side);
+  }
+}
+
 void set_up(BotTeam& t, BotSeat& s) {
   const SquadClient& c = *s.c;
   std::string error;
@@ -257,17 +291,9 @@ void set_up(BotTeam& t, BotSeat& s) {
   s.said_ready = false;
   s.level = c.level();
   s.heard = c.prints().size();
-  // The team's roster: every bot set up, in slot order.
-  t.team.members.clear();
-  for (auto& o : t.seats)
-    if (o->set_up) {
-      t.team.members.push_back(o->fighter.get());
-      o->fighter->team = &t.team;
-    }
-  t.team.name = t.cfg.team;
-  t.team.say_gap_s = t.cfg.say_gap_s;
   s.fighter->voiced = t.cfg.voice;
-  bt::team_init(t.team);
+  s.side.clear();
+  seat_sides(t, true);
   if (t.nav->plan_made && !t.plan_said) {
     t.plan_said = true;
     std::string text = bt::plan_text(t.nav->plan, s.fighter->items);
@@ -296,7 +322,7 @@ bool thinking(const BotSeat& s) {
 void share_sight(BotTeam& t, const BotSeat& s) {
   const bt::Fighter& f = *s.fighter;
   for (auto& o : t.seats) {
-    if (o.get() == &s || !thinking(*o)) continue;
+    if (o.get() == &s || !thinking(*o) || o->fighter->team != f.team) continue;
     bt::Fighter& m = *o->fighter;
     const double now = o->mirror->s.sv.time;
     const sh::Vec3f me = o->mirror->s.sv.edicts[static_cast<size_t>(o->c->slot()) + 1].origin;
@@ -323,11 +349,15 @@ void share_sight(BotTeam& t, const BotSeat& s) {
 void voice_heard(BotTeam& t) {
   std::vector<sebot::brain::VoiceTalk> heard;
   sebot::brain::voice_tick(t.voice, static_cast<double>(t.now_us) / 1e6, heard);
-  for (const sebot::brain::VoiceTalk& h : heard)
+  for (const sebot::brain::VoiceTalk& h : heard) {
+    const bt::Team* side = nullptr;  // the speaker's: the voice reaches only its own side
+    for (const auto& o : t.seats)
+      if (o->index == h.seat && o->fighter) side = o->fighter->team;
     for (auto& o : t.seats)
-      if (o->index != h.seat && thinking(*o))
+      if (o->index != h.seat && thinking(*o) && o->fighter->team == side)
         bt::mind_hear(*o->fighter, h.from, h.text, o->mirror->s.sv.time, h.has_at ? &h.at : nullptr,
                       true);
+  }
 }
 
 // A player's chat line that asks every client what it is (`f_version`, `f_server`, ...) is
@@ -415,7 +445,7 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
     helper_round(t, s);
     sb::party_leave_items(f, s.mirror->s, me, t.round.people);
   }
-  t.team.friends = f.bot.senses.friends;
+  if (f.team != nullptr) f.team->friends = f.bot.senses.friends;
   const std::vector<std::string>& prints = c.prints();
   for (; s.heard < prints.size(); s.heard++) {
     std::string who, words;
@@ -704,6 +734,7 @@ void bot_team_tick(BotTeam& t, int64_t now_us) {
   t.now_us = now_us;
   t.ticks++;
   for (auto& s : t.seats) s->c->tick(now_us);
+  seat_sides(t, false);
   if (t.cfg.voice) voice_heard(t);
   // The server's lines, once (the first bot's client hears everything said to all).
   if (!t.seats.empty()) {

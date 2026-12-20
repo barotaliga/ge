@@ -2,11 +2,12 @@
 // qc_server.hpp). An assembled mod logs every hook it has with dprint: connecting (SetNewParms,
 // ClientConnect, PutClientInServer; a spectator's SpectatorConnect), a frame (each player's
 // pre-think and post-think as its packet is read, then StartFrame; a spectator's think),
-// leaving, ClientKill; the client command routing (the server's fixed commands never reach the
-// mod, GE_ClientCommand before UserCmd, the overridable commands after a mod declines them,
-// "Bad user command"), chat through ChatMessage, the info-change hooks, the console's ConsoleCmd
-// with argv reading the console's words, and the pause hooks (GE_ShouldPause may refuse,
-// GE_PausedTic each paused frame, the server unpausing once the last player leaves).
+// leaving, ClientKill; StartFrame once as a map loads, before its entities spawn; the client
+// command routing (the server's fixed commands never reach the mod, GE_ClientCommand before
+// UserCmd, the overridable commands after a mod declines them, "Bad user command"), chat through
+// ChatMessage, the info-change hooks, the console's ConsoleCmd with argv reading the console's
+// words, and the pause hooks (GE_ShouldPause may refuse, GE_PausedTic each paused frame, the server
+// unpausing once the last player leaves).
 //
 // ge:summary Tests: every hook's order and arguments, client command routing, chat, info, console
 // ge:keywords test qc hooks order client-command usercmd ge_clientcommand chatmessage
@@ -195,6 +196,14 @@ TEST(a_frame_runs_each_packets_thinks_then_start_frame) {
   sv::qc_frame(*h.fx.s, p, 2);
   CHECK(h.since(m) ==
         (Lines{"PlayerPreThink ann", "PlayerPostThink ann", "SpectatorThink bob", "StartFrame "}));
+}
+
+TEST(a_map_runs_start_frame_once_before_its_entities_spawn) {
+  // A multiplayer program may copy its settings into globals in StartFrame and read them in its
+  // spawn functions (a capture the flag mod's flags stay only under deathmatch).
+  Hooks h;
+  CHECK(!h.fx.s->console.empty() && h.fx.s->console.front() == "StartFrame ");
+  CHECK(!h.fx.s->hook_log.empty() && h.fx.s->hook_log.front().hook == sv::HookId::start_frame);
 }
 
 TEST(leaving_and_kill) {

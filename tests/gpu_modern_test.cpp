@@ -75,6 +75,11 @@ TEST(frame_generation_follows_the_probed_interpolator) {
   auto v = ge::gpu::modern_verdict(mac, ModernFeature::frame_generation);
   CHECK(v.support == Support::not_here);  // an older macOS: no frame interpolator
   CHECK(v.why.find("macOS 26") != std::string_view::npos);
+  mac.native.frame_gen_why = ge::gpu::kFrameGenRefused;  // macOS 26, but MetalFX said no
+  v = ge::gpu::modern_verdict(mac, ModernFeature::frame_generation);
+  CHECK(v.support == Support::not_here);
+  CHECK(v.why == ge::gpu::kFrameGenRefused);
+  mac.native.frame_gen_why.clear();
   mac.native.frame_gen = "metalfx";
   v = ge::gpu::modern_verdict(mac, ModernFeature::frame_generation);
   CHECK(v.support == Support::not_built);  // the window does not present its frames yet

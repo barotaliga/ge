@@ -115,9 +115,31 @@ NS::SharedPtr<MTL::Texture> make_depth(MTL::Device* device, uint32_t width, uint
 
 }  // namespace
 
-std::string metal::frame_gen_on(MTL::Device* device) {
-  // The class is looked up at run time: before macOS 26 it is missing and the answer is false.
-  return MTLFX::FrameInterpolatorDescriptor::supportsDevice(device) ? "metalfx" : std::string{};
+std::string metal::frame_gen_on(MTL::Device* device, std::string* why) {
+  // The class is looked up at run time: before macOS 26 it is missing.
+  if (_MTLFX_PRIVATE_CLS(MTLFXFrameInterpolatorDescriptor) == nullptr) {
+    *why = kFrameGenTooOld;
+    return {};
+  }
+  if (MTLFX::FrameInterpolatorDescriptor::supportsDevice(device)) return "metalfx";
+  // The device check can answer no where a trial interpolator is made: the trial decides.
+  NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();
+  NS::SharedPtr<MTLFX::FrameInterpolatorDescriptor> desc =
+      NS::TransferPtr(MTLFX::FrameInterpolatorDescriptor::alloc()->init());
+  desc->setColorTextureFormat(MTL::PixelFormatRGBA8Unorm);
+  desc->setOutputTextureFormat(MTL::PixelFormatRGBA8Unorm);
+  desc->setDepthTextureFormat(MTL::PixelFormatDepth32Float);
+  desc->setMotionTextureFormat(MTL::PixelFormatRG16Float);
+  desc->setInputWidth(64);
+  desc->setInputHeight(64);
+  desc->setOutputWidth(64);
+  desc->setOutputHeight(64);
+  const NS::SharedPtr<MTLFX::FrameInterpolator> trial =
+      NS::TransferPtr(desc->newFrameInterpolator(device));
+  pool->release();
+  if (trial) return "metalfx";
+  *why = kFrameGenRefused;
+  return {};
 }
 
 std::string metal::metalfx_on(MTL::Device* device) {
@@ -255,7 +277,7 @@ MetalSide::InterpolatorId MetalSide::make_interpolator(const InterpolatorDesc& d
     return 0;
   }
   if (m.caps.frame_gen != "metalfx") {
-    *why = "This Mac has no MetalFX frame interpolator (it needs macOS 26).";
+    *why = m.caps.frame_gen_why.empty() ? kFrameGenTooOld : m.caps.frame_gen_why;
     return 0;
   }
   NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();

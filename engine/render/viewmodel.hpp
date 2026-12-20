@@ -116,6 +116,7 @@ struct HeldDraw {
   double white_lux = 0;            // lx on white that the held unit's 1 is (0: the eye's white)
   bool hide_flame = true;          // leave out the model's own flash (`HeldModel::flame`)
   bool hide_hands = false;         // leave out the hands holding it (`HeldModel::hand`)
+  bool smooth = false;  // its skin read between the four nearest texels (false: the texel hit)
   // The share of the gun drawn: below 1 a see-through ghost, its pixels screen-door dithered by a
   // pattern that moves frame to frame, so the frame's TAA-U averages it to a see-through gun in an
   // opaque pass (a game's preview of a weapon not yet in hand); a ghost also takes a faint cool
@@ -143,7 +144,8 @@ struct GpuHeldDraw {
   float now[12];   // the placement's three rows
   float last[12];  // a frame ago
   float lens[4];   // 1 / tan(x / 2), 1 / tan(y / 2), the gun's near plane (m), the depth floor
-  // frame a, frame b, model, flags (1: lamps, 2: hide the flame, 4: the hands, 8: a liquid)
+  // frame a, frame b, model, flags (1: lamps, 2: hide the flame, 4: the hands, 8: a liquid,
+  // 16: the skin smooth)
   uint32_t info[4];
   float mix[4];      // the share between the frames, outdoor, white (lx; 0: the eye's), floor
   float ambient[4];  // rgb; gloss

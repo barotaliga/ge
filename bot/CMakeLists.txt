@@ -37,7 +37,7 @@ set(SEBOT_GAMES "")
 # `bot_q1`: QuakeWorld's (q1/squad_q1.hpp): the QuakeWorld network client and its mirror
 # (q1/mirror.hpp).
 if(TARGET shooters_edge_q1_netclient)
-  add_library(bot_q1 STATIC q1/mirror.cpp q1/squad_q1.cpp)
+  add_library(bot_q1 STATIC q1/ctf_q1.cpp q1/mirror.cpp q1/squad_q1.cpp)
   target_link_libraries(bot_q1 PUBLIC bot_squad shooters_edge_q1_netclient)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q1)
   list(APPEND SEBOT_GAMES q1)
