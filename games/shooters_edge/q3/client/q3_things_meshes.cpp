@@ -32,8 +32,8 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   const Figure* look = figure_of(*f.fx, fig.client);
   if (look == nullptr) {
     // No figure was read for the viewer: the weapon in their hands is drawn all the same, at
-    // rest.
-    if (fig.own && eyes_.through == nullptr) {
+    // rest (in front of the eye alone, whatever a mirror or a portal shows).
+    if (fig.own) {
       const float roll = q3_barrel_angle(memory_[fig.entity].barrel, scene.time_ms, fig.firing);
       add_own_weapon(f, scene, fig, nullptr, {}, roll);
     }
@@ -88,10 +88,10 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
     add_carried_flags(f, fig);
     add_mark(f, fig);
     const float roll = q3_barrel_angle(memory.barrel, scene.time_ms, fig.firing);
-    if (fig.own && eyes_.through == nullptr) {
-      add_own_weapon(f, scene, fig, &look->files.table, pose, roll);
-      return;
-    }
+    // The gun in the viewer's hands stays in front of his eyes while a mirror or a portal shows
+    // his figure.
+    if (fig.own) add_own_weapon(f, scene, fig, &look->files.table, pose, roll);
+    if (fig.own && eyes_.through == nullptr) return;
     add_worn_figure(f, scene, fig, *worn, memory);
     return;
   }
@@ -158,8 +158,13 @@ void Q3Things::add_figure(const ThingsFrame& f, const Q3Scene& scene, const Q3Sc
   if (eyes_.through != nullptr && on.shown == 0) copies *= 2;
   // The viewer's own is drawn from his eyes only under v_body, or dead under v_deathcam (its limp
   // body the camera's).
-  const bool own_hidden =
-      fig.own && eyes_.through == nullptr && !own_body && !(limp && f.fx->own_body);
+  const bool own_view = fig.own && !own_body && !(limp && f.fx->own_body);
+  const bool own_hidden = own_view && eyes_.through == nullptr;
+  // A mirror or a portal in view shows his figure, and the gun in his hands stays in front of his
+  // eyes all the same (the frame's own view alone draws it).
+  if (own_view && eyes_.through != nullptr)
+    add_own_weapon(f, scene, fig, &look->files.table, pose,
+                   q3_barrel_angle(memory.barrel, scene.time_ms, fig.firing));
   if (own_hidden || !fits(need.times(copies))) {
     // Not drawn, yet its barrel's clock runs on.
     const float roll = q3_barrel_angle(memory.barrel, scene.time_ms, fig.firing);

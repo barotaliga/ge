@@ -23,13 +23,14 @@
 // - **The scale**: the skin's `playerscale` (0: none) scales the legs' three axes, so every part
 //   hung on them is scaled with them; the figure is then lowered by 24 units times one less the
 //   scale, so a scaled figure still stands on the ground.
-// - **The head** hangs on the torso's `tag_head` (on a skeletal body, the body's), on its first
-//   frame: a figure that is not talking.
+// - **The head** hangs on the torso's `tag_head` (on a skeletal body, the body's), on the pair
+//   `head_frames` names (rtcw_figure_head.hpp moves it as the figure talks; frame 0 by default).
 // - **What hangs where**: the left belt slot on the legs' `tag_bright`, the right one on
 //   `tag_bleft` (the slots are named for the lines that fill them, the tags the other way round);
 //   the belt on the torso's `tag_ubelt`, the back on `tag_back`, the two weapons on `tag_weapon`
-//   and `tag_weapon2`; the hat and the two mouth pieces on the head's `tag_mouth`. Each on its
-//   first frame. A tag the parent lacks hangs the piece at the parent's own place.
+//   and `tag_weapon2`; the hat and the two mouth pieces on the head's `tag_mouth`, moving with the
+//   face. Each on its first frame. A tag the parent lacks hangs the piece at the parent's own
+//   place.
 // - **The weapon in the hand** (`RtcwFigurePose::weapon`, rtcw_figure_load.hpp) hangs on the
 //   torso's `tag_weapon` (a skeletal body's), on its first frame, with the figure's scale taken
 //   back off each of its axes, so a scaled figure holds a weapon of the weapon's own size. A
@@ -72,6 +73,7 @@ struct RtcwFigurePose {
   int legs_clip = -1, torso_clip = -1;  // clips of the figure's table; -1: frame 0
   int32_t legs_ms = 0, torso_ms = 0;    // since each began
   bool blink = false;
+  morph::FramePair head_frames;            // the face's frames (rtcw_figure_head.hpp)
   const RtcwHeldWeapon* weapon = nullptr;  // nothing in the hand
   bool flash = false;
   float flash_roll = 0, barrel_roll = 0;  // degrees

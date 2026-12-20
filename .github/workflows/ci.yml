@@ -516,6 +516,11 @@ jobs:
       - run: >-
           cmake --build build/release-q1 --target shooters_edge shooters_edge_dedicated
           shooters_edge_setv shooters_edge_hub_bin shooters_edge_cli
+      # The same with Return to Castle Wolfenstein's module alone (SE_GAMES=rtcw, docs/goals/M77d.md):
+      # a game on the third-generation kit and no classic protocol module, so the shell's client
+      # links everything it reads itself.
+      - run: cmake --preset release -B build/release-q1 -DSE_GAMES=rtcw
+      - run: cmake --build build/release-q1 --target shooters_edge shooters_edge_dedicated
       - run: ccache --show-stats
 
   # Clang's front end over what a pull request changes (tools/clang-syntax.mjs): -fsyntax-only with
