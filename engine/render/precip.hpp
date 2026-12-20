@@ -115,6 +115,9 @@ struct Precip {
   PrecipShelter shelter;
   std::vector<uint8_t>
       uniform;  // this frame's parameters as uploaded (the side's flight reads them)
+  // The flight runs on the side device (render/precip_side.hpp) and its particles are handed into
+  // `particles`: the frame's "precip.sim" pass keeps its row and dispatches nothing.
+  bool flown_aside = false;
 };
 
 // The particles (spread through the box round the origin; the first frame wraps them round the
