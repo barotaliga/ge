@@ -47,7 +47,7 @@ RtcwAnimPlayed run_drawn(const RtcwAnimScript& script, const RtcwAnimTable& tabl
 
 }  // namespace
 
-int32_t rtcw_play_clip(const RtcwAnimTable& table, RtcwRelease release, int clip, int part,
+int32_t rtcw_play_clip(const RtcwAnimTable& table, RtcwRelease release, int clip, int8_t part,
                        int32_t force_ms, bool set_timer, bool is_continue, bool force,
                        RtcwAnimBody* body) {
   int32_t duration = force_ms;
@@ -74,7 +74,7 @@ int32_t rtcw_run_command(const RtcwAnimTable& table, RtcwRelease release,
   const int32_t duration = command.duration[0] + kCommandMs;
   bool legs_took = false;
   for (size_t i = 0; i < 2; ++i) {
-    const int part = command.part[i];
+    const int8_t part = command.part[i];  // -1: a word that names no part
     if (!part) continue;
     const bool played = rtcw_play_clip(table, release, command.clip[i], part, duration, set_timer,
                                        is_continue, force, body) > -1;

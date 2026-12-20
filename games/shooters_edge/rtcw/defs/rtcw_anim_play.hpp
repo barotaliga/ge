@@ -64,8 +64,9 @@ struct RtcwAnimPlayed {
   const RtcwAnimCommand* command = nullptr;  // the command run (its sound to play), or none
 };
 
-// Plays `clip` on `part` (RtcwBodyPart); `force_ms` 0 takes the clip's own duration.
-int32_t rtcw_play_clip(const RtcwAnimTable& table, RtcwRelease release, int clip, int part,
+// Plays `clip` on `part` (an RtcwBodyPart; -1 plays nothing); `force_ms` 0 takes the clip's own
+// duration.
+int32_t rtcw_play_clip(const RtcwAnimTable& table, RtcwRelease release, int clip, int8_t part,
                        int32_t force_ms, bool set_timer, bool is_continue, bool force,
                        RtcwAnimBody* body);
 

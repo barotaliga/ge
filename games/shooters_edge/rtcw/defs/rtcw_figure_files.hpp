@@ -49,6 +49,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -74,7 +75,7 @@ struct RtcwFigureLookup {
 };
 
 // The accessory slots, in the order the game numbers them.
-enum class RtcwAcc : int {
+enum class RtcwAcc : uint8_t {
   kBeltLeft,
   kBeltRight,
   kBelt,
@@ -94,7 +95,7 @@ struct RtcwPiece {
 };
 
 // What the game does when a character's body will not open.
-enum class RtcwFigureFallback {
+enum class RtcwFigureFallback : uint8_t {
   kTeam,          // keep the skin, take the default model
   kSinglePlayer,  // keep the model, take the skin `default` (when the head held)
   kOther,         // the default model, skin and head
