@@ -342,7 +342,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   // A client recording's model list may grow after its level started: the world made again
   // (and `r_reload`'s, read from the files again).
   const bool remade = bench_map && (cl::remake_asked(playback, render_words.reload_asked) ||
-                                    cl::figures_due(world.get(), demo_load, ds));
+                                    cl::figures_due(world.get(), demo_load, ds, paced));
   if (bench_map && (ds.models.size() > bench_models || remade)) {
     const cl::SearchPath& from = bench_folder.path ? *bench_folder.path : files;
     // A timedemo's grown list alone: the models read again in the world drawn, the map kept (a
@@ -368,7 +368,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                       lines, hud.centre, &chat_lines))
       hud.centre_until = t + picture.centre_time;  // scr_centertime
     for (size_t i = 0; i < lines.size(); ++i) tell(lines[i], t, chat_lines[i]);
-    voice.frame(remix, cl::demo_voice_standing(ds, voice.clock));  // cr_announcer, cr_awards
+    voice.own_hits = bench_fx_state.own_hits;  // cr_hitsound where the server reports no hits
+    voice.frame(remix, cl::demo_voice_standing(ds, voice.clock));  // cr_announcer, cr_hurt...
   }
   // No level of the demo's yet, or no frame has placed the eye in it (it would look at the level
   // from the map's origin, outside it): the last frame stays (a joined game's world is its own).
@@ -431,6 +432,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   if (watching && bench_map)  // the live map under the HUD: watching, never playing
     slm::watch_frame(live_map, bench_folder.path ? *bench_folder.path : files, bench_map->file, ds,
                      overlay, w, h, playback.bar_bottom_px);
+  if (own_eyes) voice.draw_hurt(overlay, w, h);  // cr_hurt's blood on his view, under the HUD
   se::Status hud_status = cl::demo_status(ds, t);
   if (bench_map) cl::demo_liquid(hud_status, ds, bench_map->bsp.world);  // off the level
   if (drawn_remote) cl::team_frame(console, chat, hud_status, ds.map, ds.bonuses, &ds);

@@ -51,6 +51,18 @@ struct Q3ViewKick {
 // the harder. The blood it leaves on the view is as large as the kick.
 float q3_blow_kick(int32_t damage, int32_t health);
 
+// Where a blow came from on the view, for the blood it leaves there: across, -1 left .. 1 right,
+// and up, -1 below .. 1 above (both 0: a blow with no way, in the middle).
+struct Q3BlowPlace {
+  float side = 0, up = 0;
+};
+// The place of a blow the state's two bytes give (the way it went, a byte a 255th of a turn; both
+// 255: no way), seen from the view at `view_angles` (degrees).
+Q3BlowPlace q3_blow_place(int32_t yaw_byte, int32_t pitch_byte, ge::shooter::Vec3f view_angles);
+
+// The two bytes the state tells a blow going along `way` (map units) by, a 256th of a turn each.
+void q3_blow_bytes(ge::shooter::Vec3f way, int32_t& yaw_byte, int32_t& pitch_byte);
+
 // A blow of `damage` from the way the state's two bytes give (toward whoever struck; both 255: no
 // way), taken at `health`, as the view at `view_angles` (degrees) feels it.
 Q3ViewKick q3_blow(int32_t yaw_byte, int32_t pitch_byte, int32_t damage, int32_t health,

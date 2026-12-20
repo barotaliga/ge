@@ -4,7 +4,9 @@
 //
 // ge:summary Tests classic remix's voice: the count down, the lead, the limits, awards on and off
 // ge:keywords cr_announcer cr_awards remix-voice remix_voice_frame voice_game test
+// ge:keywords cr_hurt cr_hitsound remix_hurt_frame remix_hit_frame
 // ge:skill shooter audio
+#include <cmath>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -13,6 +15,7 @@
 #include "check.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_hurt.hpp"
 #include "shooters_edge/client/remix_voice_q3.hpp"
 
 // Quake III Arena's voice, awards and medals: the test goes with that game's module.
@@ -332,4 +335,108 @@ TEST(the_awards_are_judged_from_the_player_s_numbers) {
   s.time_ms = s.played_ms = 2000, s.score = 2;
   cl::remix_awards_frame(warm, s);
   CHECK(n(s.awards, gc::Q3Award::excellent) == 0);
+}
+
+// `cr_hurt` and `cr_hitsound`: the player's own switches, Quake III Arena's alone, taken in Quake
+// and Quake II while the remix is on, kept by the player when a server tells its remix.
+TEST(cr_hurt_and_cr_hitsound_are_the_player_s_own) {
+  ge::console::Cvars cvars;
+  cl::RemixSettings s;
+  cl::bind_remix(cvars, &s);
+  for (const char* name : {"cr_hurt", "cr_hitsound"}) {
+    const ge::console::Cvar* v = cvars.find(name);
+    CHECK(v != nullptr && (v->flags & ge::console::kServer) == 0);
+  }
+  cvars.set("cr_hurt", "q3", ge::console::Source::local);
+  cvars.set("cr_hitsound", "q3", ge::console::Source::local);
+  CHECK(s.hurt == "q3" && s.hitsound == "q3");
+  CHECK(cl::remix_parts(s)[12] == "q3" && cl::remix_parts(s)[13] == "q3");
+  cl::RemixFiles r;
+  r.state.on = true;
+  r.played = "q1";
+  CHECK(cl::remix_dress(r, s, "q1"));
+  CHECK(r.hurt == "q3" && r.hitsound == "q3");
+  CHECK(cl::remix_info_lines(r).size() == 1);  // no server tells them: only cr_enabled
+  CHECK(cl::remix_dress(r, s, "q3") && r.hurt.empty() && r.hitsound.empty());  // its own already
+  r.state.on = false;
+  CHECK(!cl::remix_dress(r, s, "q1") || r.hurt.empty());
+
+  cl::ServerRemix server;
+  server.follow(std::vector<std::pair<std::string, std::string>>{{"cr_enabled", "1"}});
+  const cl::RemixSettings& played = server.of(s);
+  CHECK(played.enabled && played.hurt == "q3" && played.hitsound == "q3");
+}
+
+namespace {
+
+cl::VoiceStanding hurt_at(int32_t ms) {
+  cl::VoiceStanding s;
+  s.seen = true;
+  s.level = 1;
+  s.time_ms = ms;
+  s.health = 100;
+  s.eye = {0, 0, 22};
+  s.view_angles = {0, 0, 0};  // looking along +x
+  return s;
+}
+
+}  // namespace
+
+// A blow splashes the blood toward its side, as large as it was hard, gone after half a second;
+// a health lost with no blow told splashes in the middle.
+TEST(cr_hurt_splashes_toward_the_blow) {
+  cl::RemixHurt h;
+  cl::VoiceStanding s = hurt_at(1000);
+  cl::remix_hurt_frame(h, s);
+  CHECK(h.since_ms == 0);  // the first frame heard: nothing
+  const auto blow = [&](int32_t ms, ge::shooter::Vec3f from, int32_t cost) {
+    s.time_ms = ms;
+    s.blows++;
+    s.blow_from = from;
+    s.blow_cost = cost;
+    s.health -= cost;
+    cl::remix_hurt_frame(h, s);
+  };
+  blow(2000, {0, 200, 22}, 10);  // from the left (+y)
+  CHECK(h.since_ms == 2000 && h.kick >= 5 && h.kick <= 10);
+  const float left = h.side;
+  blow(3000, {0, -200, 22}, 10);  // from the right
+  CHECK(left != 0 && h.side == -left);
+  CHECK(std::abs(h.up) < 0.01f);
+  blow(4000, {0, 0, 222}, 60);  // from above, hard
+  CHECK(h.up != 0 && h.kick == 10);
+
+  ge::ui::DrawList dl;
+  h.picture.width = h.picture.height = 4;
+  h.picture.rgba.assign(64, 255);
+  dl.begin(640, 480);
+  cl::draw_remix_hurt(dl, 640, 480, h);
+  CHECK(dl.size() == 1);
+  s.time_ms = 4600;
+  cl::remix_hurt_frame(h, s);
+  dl.begin(640, 480);
+  cl::draw_remix_hurt(dl, 640, 480, h);
+  CHECK(dl.size() == 0);  // faded
+
+  s.time_ms = 5000;
+  s.health -= 20;  // lost with no blow told
+  cl::remix_hurt_frame(h, s);
+  CHECK(h.since_ms == 5000 && h.side == 0 && h.up == 0);
+  s.level = 2, s.time_ms = 100;  // a new level
+  cl::remix_hurt_frame(h, s);
+  CHECK(h.since_ms == 0);
+}
+
+// The beep once a frame the hits rise: the server's count where it reports one, else the blood
+// the player's shots raised; silent on a new level.
+TEST(cr_hitsound_beeps_when_the_hits_rise) {
+  cl::RemixHits h;
+  CHECK(!cl::remix_hit_frame(h, 1, 0, 0));
+  CHECK(!cl::remix_hit_frame(h, 1, 0, 0));
+  CHECK(cl::remix_hit_frame(h, 1, 0, 1));   // blood off his aim
+  CHECK(!cl::remix_hit_frame(h, 1, 0, 1));  // nothing new
+  CHECK(cl::remix_hit_frame(h, 1, 1, 2));   // the server reports: its count alone from here
+  CHECK(!cl::remix_hit_frame(h, 1, 1, 5));
+  CHECK(cl::remix_hit_frame(h, 1, 3, 5));
+  CHECK(!cl::remix_hit_frame(h, 2, 0, 0));  // a new level
 }

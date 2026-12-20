@@ -341,9 +341,9 @@ ModelLoad demo_models(const DemoState& s, MapLoad& load) {
   return {s.models, {}, demo_vweps(s), load.figures};
 }
 
-bool figures_due(const WorldDraw* world, const MapLoad& load, const DemoState& s) {
+bool figures_due(const WorldDraw* world, const MapLoad& load, const DemoState& s, bool behind) {
   if (world == nullptr || busy(load) || !world_wants_figures(*world)) return false;
-  if (!figures_moment(load.figures, s)) return false;
+  if (!figures_moment(load.figures, s, behind)) return false;
   return demo_figures(s) != load.figures;
 }
 

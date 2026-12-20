@@ -7,8 +7,11 @@
 // a frame ago drove it (along that nail's flight); else the player whose aim runs through the
 // wound fired it (the viewer's own eye and aim first, then each other player's facing): a blade's
 // cut when he stands within arm's reach, a pellet's otherwise; nobody: a pellet's, from the eye. A
-// blast that goes off near another player bleeds him too (Quake sends no blood for it);
-// the viewer's own body does not spray into his eyes.
+// blast that goes off near another player bleeds him too (Quake sends no blood for it).
+// THE VIEWER'S OWN BLOOD stays out of his eyes: while the eye is his own (not a chase view or a
+// demo's free one), a blow on his own body and his own wounds throw no spray and no falling drops,
+// which would hang before the lens and flicker as he moves (`own_body_hit`); the walls, the floor
+// and the pools under him still take his blood.
 //
 // The blood on the faces stays for r_blood_time and darkens as it dries. What falls under the
 // wound GATHERS INTO A POOL on the floor: a drop near a pool still there runs into it and the pool
@@ -29,6 +32,7 @@
 // ge:keywords blood r_blood gore splatter spray decal wound by-weapon blast-blood bleed_fx
 // ge:keywords blood_blow splash floor-pool blood-pool gather drip run-down r_blood_time
 // ge:keywords exit-wound entry-wound through-and-through back-spatter boot-print bloody-footprints
+// ge:keywords own-blood own_body_hit eye_is_own
 // ge:keywords tread_blood let_drop land_drops blood-trail gib-blood r_blood_gibs burst
 // ge:keywords body-burst ceiling-drip note_gib_piece step_gib_blood
 // ge:skill render shooter detail
@@ -59,6 +63,10 @@ constexpr float kOwnSpread = 0.12f;   // and the share of the range a pellet's s
 constexpr float kBladeReachU = 80;    // a striker this near cut it
 constexpr float kBlastBleedU = 160;   // a player this near a blast bleeds
 constexpr float kChestU = 8;          // a body's middle over its origin
+constexpr double kOwnEyeM = 0.6;      // the camera this near the player's eye: his own eyes
+constexpr float kOwnBoxU = 24;        // a blow this near his origin across is on his own body,
+constexpr float kOwnBelowU = 32;      // down to his feet
+constexpr float kOwnAboveU = 48;      // and up over his head
 constexpr double kFloorUp = 0.7;      // a face turned up past this is a floor (pools)
 constexpr double kWallUp = 0.35;      // one turned less than this up or down is a wall (drips)
 constexpr double kPoolMaxM = 2.0;     // a pool grows no wider, m (its box; the blood ~70 % of it)
@@ -117,6 +125,33 @@ sh::Vec3f facing(float pitch, float yaw) {
 }
 
 }  // namespace
+
+bool eye_is_own(const FxScene& l) {
+  if (l.own <= 0) return false;
+  const PlayerState& me = l.me;
+  const ge::camera::Vec3 eye = engine_point(
+      {me.origin.x + me.view_ofs.x, me.origin.y + me.view_ofs.y, me.origin.z + me.view_ofs.z});
+  const double dx = l.pose.eye.x - eye.x, dy = l.pose.eye.y - eye.y, dz = l.pose.eye.z - eye.z;
+  return dx * dx + dy * dy + dz * dz <= kOwnEyeM * kOwnEyeM;
+}
+
+namespace {
+
+bool on_own_body(const FxScene& l, const sh::Vec3f& at) {
+  const sh::Vec3f& o = l.me.origin;
+  return std::abs(at.x - o.x) <= kOwnBoxU && std::abs(at.y - o.y) <= kOwnBoxU &&
+         at.z >= o.z - kOwnBelowU && at.z <= o.z + kOwnAboveU;
+}
+
+}  // namespace
+
+bool own_body_hit(const FxScene& l, const sh::Vec3f& at) {
+  return eye_is_own(l) && on_own_body(l, at);
+}
+
+bool own_shot_blood(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at) {
+  return l.own > 0 && !l.me.dead && !on_own_body(l, at) && own_aim_at(l, eye_map, at);
+}
 
 bool own_aim_at(const FxScene& l, const sh::Vec3f& eye_map, const sh::Vec3f& at) {
   if (l.own == 0) return false;
@@ -429,7 +464,7 @@ void bleed_fx(const FxScene& l, FxState& s, const Effect& e, const double p[3],
     h.through = wound(s, out.models, e.at, p, from, std::clamp(h.count, 1, 8), t, cut, h.exit);
   }
   blood_light_at(s, p, h.light);
-  fx::blood_spray(h, s.seed++, &out.births);
+  if (!own_body_hit(l, e.at)) fx::blood_spray(h, s.seed++, &out.births);  // not before his lens
   // A round through the body throws its spatter out of the exit, onto what is behind.
   splatter(s, b.by, h.through ? h.exit : p, b.dir, h.count, t);
 }
@@ -462,7 +497,7 @@ void blast_blood(const FxScene& l, FxState& s, const sh::Vec3f& boom, double t, 
   }
 }
 
-void let_drop(FxState& s, const double at[3], double t, FxFrame& out) {
+void let_drop(FxState& s, const double at[3], double t, FxFrame& out, bool shown) {
   if (!s.receivers) return;
   const ge::detail::Receivers& rec = s.receivers->receivers;
   const ge::detail::Vec3 from{at[0], at[1], at[2]};
@@ -473,7 +508,7 @@ void let_drop(FxState& s, const double at[3], double t, FxFrame& out) {
   h.by = fx::BloodBy::drip;
   h.floor_y = hit.hit ? hit.at.y : -1e9;
   blood_light_at(s, at, h.light);
-  fx::blood_spray(h, s.seed++, &out.births);
+  if (shown) fx::blood_spray(h, s.seed++, &out.births);
   if (!hit.hit) return;
   ge::detail::Vec3 n = ge::detail::normal_of(*rec.mesh, hit.tri);
   if (n.y < 0) n = {-n.x, -n.y, -n.z};

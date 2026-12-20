@@ -6,7 +6,7 @@
 //
 // ge:summary Test: the gen3 delta codec over a test record: fields, floats, zero bit, lists, keys
 // ge:keywords test delta field-table small-float zero-bit list-mask keyed time covered_fields
-// ge:keywords change-vector common-vectors
+// ge:keywords change-vector common-vectors entity-frame player-frame list-group
 // ge:skill gen3 net testing
 #include <bit>
 #include <cstdint>
@@ -190,4 +190,80 @@ TEST(a_change_vector_naming_a_row_past_the_table_marks_the_reader_damaged) {
   const Record from{};
   gn::read_vector_fields(r, kFields, kCommon, gn::record_words(from), gn::record_words(out), true);
   CHECK(r.damaged);
+}
+
+namespace {
+
+// An entity of the test record and a number; a player of the test record and two lists.
+struct Entity {
+  int32_t number = 0;
+  Record r;
+};
+constexpr gn::Field kEntityFields[] = {
+    {"time", 1, 32}, {"x", 2, 0}, {"y", 3, 0}, {"flags", 4, 8}, {"delta", 5, -8}};
+constexpr gn::EntityFrame kEntityFrame{kEntityFields, 0, 10};
+const gn::EntityFrame kVectorFrame{kEntityFields, 0, 10, &kCommon};
+
+struct Player {
+  Record r;
+  int32_t stats[gn::kListEntries] = {};
+  int32_t powerups[gn::kListEntries] = {};
+};
+constexpr gn::ListGroup kLists[] = {{5, 16}, {5 + gn::kListEntries, 32}};
+constexpr gn::PlayerFrame kPlayerFrame{kFields, nullptr, kLists};
+
+}  // namespace
+
+TEST(an_entity_frame_is_its_number_a_remove_bit_and_its_body) {
+  for (const gn::EntityFrame* frame : {&kEntityFrame, &kVectorFrame}) {
+    const Entity from{7, {100, 1.5f, 2, 7, -3}};
+    Entity to = from;
+    to.r.x = 4, to.r.y = 0.25f;
+    uint8_t buf[256] = {};
+    gn::BitWriter w{buf};
+    gn::write_entity_frame(w, *frame, from, &to, false);
+    gn::write_entity_frame(w, *frame, from, &from, false);  // unchanged: nothing
+    const size_t after_same = w.bit;
+    gn::write_entity_frame(w, *frame, from, &from, true);  // forced: number and two 0 bits
+    CHECK(w.bit > after_same);  // the bytes are prefix coded: no fixed width
+    gn::write_entity_frame<Entity>(w, *frame, from, nullptr, false);  // removed
+    gn::BitReader r{{buf, w.size()}};
+    Entity got;
+    CHECK(r.read_bits(10) == 7 && gn::read_entity_frame(r, *frame, from, got, 7));
+    CHECK(gn::same_bits(got, to));
+    CHECK(r.read_bits(10) == 7 && gn::read_entity_frame(r, *frame, from, got, 7));
+    CHECK(gn::same_bits(got, from));
+    CHECK(r.read_bits(10) == 7 && !gn::read_entity_frame(r, *frame, from, got, 7));
+    CHECK(!r.damaged);
+  }
+  // A count past the table: damaged, and the record is the old one with the number read.
+  uint8_t buf[8] = {};
+  gn::BitWriter w{buf};
+  w.write_bits(0, 1), w.write_bits(1, 1), w.write_byte(9);
+  gn::BitReader r{{buf, w.size()}};
+  const Entity from{3, {1, 2, 3, 4, 5}};
+  Entity got;
+  CHECK(gn::read_entity_frame(r, kEntityFrame, from, got, 4) && r.damaged);
+  CHECK(got.number == 4 && gn::same_bits(got.r, from.r));
+}
+
+TEST(a_player_frame_sends_its_fields_then_its_lists_behind_one_bit) {
+  Player from;
+  from.r = {100, 1.5f, 2, 7, -3};
+  Player to = from;
+  to.r.flags = 9;
+  uint8_t buf[512] = {};
+  gn::BitWriter w{buf};
+  gn::write_player_frame(w, kPlayerFrame, from, to);
+  const size_t no_lists = w.bit;
+  to.stats[3] = -5, to.powerups[15] = 0x12345678;
+  gn::write_player_frame(w, kPlayerFrame, from, to);
+  CHECK(w.bit > 2 * no_lists);
+  gn::BitReader r{{buf, w.size()}};
+  Player got;
+  gn::read_player_frame(r, kPlayerFrame, from, got);
+  CHECK(got.r.flags == 9 && got.stats[3] == 0);
+  Player again = from;  // read over the old record itself
+  gn::read_player_frame(r, kPlayerFrame, again, again);
+  CHECK(gn::same_bits(again, to) && !r.damaged);
 }

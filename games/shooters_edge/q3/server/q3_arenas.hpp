@@ -50,7 +50,8 @@ std::vector<std::string> q3_arena_limits(const Q3Arena& arena);
 // The ladder's skill as the arena's bots play it: `sp_skill` held to 1..5.
 float q3_ladder_skill(float sp_skill);
 
-// One of an arena's bots: the words after `addbot`, and when it joins, ms into the level.
+// One of an arena's bots: the words after `addbot`, its delay last (it connects as the level
+// starts, so every game knows its figure, and enters the world `join_ms` into the level).
 struct Q3ArenaBot {
   std::string words;
   int32_t join_ms = 0;

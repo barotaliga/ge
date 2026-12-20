@@ -9,6 +9,8 @@
 #include "shooter/entity.hpp"
 #include "shooter/pmove.hpp"
 #include "shooterbots/map_nav.hpp"
+#include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
+#include "shooters_edge/q2/defs/q2_poses.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
 #include "shooters_edge/q2/server/q2_items.hpp"
 
@@ -51,6 +53,24 @@ const std::string& name_at(const std::vector<std::string>& list, int i) {
   return i > 0 && static_cast<size_t>(i) < list.size() ? list[static_cast<size_t>(i)] : none;
 }
 
+// A monster's figure (its kind by its model, q2_monster_kinds.hpp): flagged as one, solid while it
+// stands and fights, down on a frame of its deaths (q2_poses.hpp; a kind of the packs by the one it
+// looks like). Its body is left out of the mirror's traces: its box is the server's to clip.
+void mark_monster(sh::Edict& x, const std::string& model, int frame) {
+  namespace ro = ge::classic::roster;
+  for (const ro::Kind& k : ro::kKinds) {
+    if (k.model == nullptr || model != k.model) continue;
+    bool down = false;
+    if (const ge::classic::SqMonsterPoses* p = ge::classic::sq_monster_poses(ro::looks_like(k)))
+      for (const ge::classic::SqSpan& d : p->death)
+        down = down || (!d.none() && frame >= d.first && frame <= d.last);
+    x.flags |= sh::kFlagMonster;
+    x.solid = down ? sh::kSolidNot : sh::kSolidSlidebox;
+    x.health = down ? 0 : 1;
+    return;
+  }
+}
+
 void put(Q2ClientMirror& m, int e, const dc::DemoEntity& d) {
   sh::Server& sv = m.s.sv;
   sh::Edict& x = sv.edicts[static_cast<size_t>(e)];
@@ -81,6 +101,7 @@ void put(Q2ClientMirror& m, int e, const dc::DemoEntity& d) {
   } else {
     x.mins = kItemMins;
     x.maxs = kItemMaxs;
+    if (e > sv.set.maxclients) mark_monster(x, name, d.frame);
   }
   x.size = x.maxs - x.mins;
   x.absmin = x.origin + x.mins;

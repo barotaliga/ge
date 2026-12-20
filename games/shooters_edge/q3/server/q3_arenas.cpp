@@ -93,7 +93,8 @@ std::vector<Q3ArenaBot> q3_arena_bots(const Q3Arena& arena, float skill) {
     const size_t space = arena.bots.find(' ', from);
     const size_t stop = space == std::string::npos ? arena.bots.size() : space;
     if (stop > from) {
-      out.push_back({arena.bots.substr(from, stop - from) + " " + shown + " free", at});
+      out.push_back(
+          {arena.bots.substr(from, stop - from) + " " + shown + " free " + std::to_string(at), at});
       at += kNextJoinMs;
     }
     from = stop + 1;

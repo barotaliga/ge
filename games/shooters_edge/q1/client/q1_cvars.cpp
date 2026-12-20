@@ -113,6 +113,21 @@ void add_q1_cvars(con::Console& c, GameCvarValues& /*v*/, const GameBindings& b)
                               "off keeps the settings it made; its binds and aliases go at the "
                               "next start"},
                    b.nquake);
+  // Its players write the glyph escapes in echo and chat (console/markup.hpp: ^ before a letter
+  // for the second set, $0..$9 the gold digits, $x20 a space), as nQuake's welcome and help do:
+  // the engine's setting, on while Quake is loaded.
+  static bool escapes = true;
+  c.cvars().bind({.name = "con_escapes",
+                  .fallback = "1",
+                  .flags = con::kArchive,
+                  .help = "Whether echo and chat read the glyph escapes: ^ before a letter for "
+                          "the glyph sheet's second set, $0 to $9 for the gold digits, $xHH for "
+                          "any cell.",
+                  .kind = con::CvarKind::boolean,
+                  .values = "0: text is kept as typed; 1: the escapes are read (Quake's default)",
+                  .overlap = con::Overlap::same,
+                  .related = "con_colorcodes echo say"},
+                 &escapes);
   // Its ambience of water and sky (sound/ambience.hpp): how loud, and how fast it swells and fades.
   c.cvars().bind({.name = "ambient_level",
                   .fallback = "0.3",

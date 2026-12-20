@@ -56,7 +56,7 @@ record), never included.
 | `gen3/botmap.hpp/.cpp`, `botmap_space`, `botmap_areas`, `botmap_ways`, `botmap_movers`, `botmap_clusters` | The bot map built from any map file over a body record: the grown space, the areas, the ways (movers and blast jumps through the game's `BlastGear`: which items are worth one, the blast's reach), the clusters; the one a match plays on (shipped, kept by checksum, or built) |
 | `gen3/contents.hpp` | This generation's brush contents bits (solid, liquids, clips, pads, bodies); a game names them as its own |
 | `gen3/client_message.hpp/.cpp` | A client's message: the head, reliable commands, the moves' key; moves through the game's keyed command codec (`write_client_moves`, `read_client_moves`, `move_key`) |
-| `gen3/delta.hpp/.cpp` | The delta codec: a record as the fields that changed, by a table the game hands in; lists of 16 (or 32-bit entries), keyed values, times, and the change-vector form with a game's table of common vectors (`Field`, `write_fields`, `read_fields`, `write_vector_fields`, `ChangeVectors`, `same_bits`) |
+| `gen3/delta.hpp/.cpp` | The delta codec: a record as the fields that changed, by a table the game hands in; lists of 16 (or 32-bit entries), keyed values, times, the change-vector form with a game's table of common vectors, and the entity and player frames round them (number, remove bit, body; fields, then the lists behind one bit) (`Field`, `write_fields`, `read_fields`, `write_vector_fields`, `ChangeVectors`, `EntityFrame`, `PlayerFrame`, `ListGroup`, `same_bits`) |
 | `gen3/oob.hpp/.cpp` | Connectionless packets: the handshake, words of a line, the packet's info strings (`read_oob`, `OobPacket`, `packet_info_value`) |
 
 ## A game on the kit
@@ -66,7 +66,7 @@ and records; the kit never includes the game. What a game hands in:
 
 | Part | What the game hands in |
 | --- | --- |
-| The delta codec | Its field tables (entity, player state, command), as data (`Field`) |
+| The delta codec | Its field tables (entity, player state, command) and frames (the number's word and bits, the body's form, the player's lists), as data (`Field`, `EntityFrame`, `PlayerFrame`) |
 | Server and client messages, the recording, the broadcast | A `Records` struct: its entity and player state types, their width and codec functions; its wire limits when they differ from the kit's (`static constexpr WireLimits kLimits`: config strings, reliable commands, message bytes; read by `limits_of<Records>()`); the broadcast adds its most players |
 | The server and client ends | A game struct `G`: the records, its keyed move codec, its protocol number, most seats, single-player game type, own packs (`PackGame`) and, for the client, the player's `command_time` |
 | The entity space | Its entity's link record and wire state (number, model, solid), its trace with `surface_flags`, its marks; the map half through the `Collide` seam |
