@@ -153,6 +153,7 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/view_from.hpp"
 #include "shooters_edge/client/window_cvars.hpp"
+#include "shooters_edge/client/window_frame_gen.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/hud/art.hpp"
@@ -547,6 +548,11 @@ int run_main(int argc, char** argv) {
   // world is made at the surface's format (the side's frame is RGBA8, RGBA16Float for HDR).
   late.side = cl::open_side_present(*device, *window, win.side_present, picture.classic, win.hdr,
                                     pacing.in_force().latency == 1, surface);
+  // vid_framegen: MetalFX's frames made between the drawn ones, before any world is made (every
+  // world's last passes then write the interpolator's RGBA8, window_frame_gen.hpp).
+  late.frame_gen = cl::open_frame_gen(*device, win.frame_gen, picture.classic, late.side != nullptr,
+                                      surface.hdr(), surface.format());
+  cl::set_world_frame_gen(late.frame_gen.get());
   ge::platform::set_swap_images(*window, ge::platform::swap_images(pacing.settings));
   pacing.present = surface.present_mode();
   // Every frame the player watches is acquired and presented through these two, so the pacing
@@ -564,13 +570,15 @@ int run_main(int argc, char** argv) {
     GE_ZONE("frame.present");
     const uint64_t submit_ns = ge::platform::now_ns();
     surface.present();
+    if (late.frame_gen)  // a made frame shown: the drawn one half a frame later
+      cl::frame_gen_second(*device, *late.frame_gen, acquire_frame, [&] { surface.present(); });
     gate.submitted(*device);
     shooters_edge::client::late_start_cost(pacing, frame_start_ns, submit_ns,
                                            std::exchange(frame_gpu_ms, 0.0));
   };
-  cl::WorldDrawPtr title =
-      cl::make_title_world(*device, static_cast<uint32_t>(w), static_cast<uint32_t>(h),
-                           surface.format(), picture, error);
+  cl::WorldDrawPtr title = cl::make_title_world(
+      *device, static_cast<uint32_t>(w), static_cast<uint32_t>(h),
+      cl::world_format(late.frame_gen.get(), surface.format()), picture, error);
   if (!title) {
     out::error("shooters_edge: the title did not load: " + error + "; see docs/rendering.md");
     return 1;

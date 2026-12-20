@@ -7,6 +7,7 @@
 // ge:summary The window's console settings: the engine's and scr_levelstats
 // ge:keywords window-cvars scr_levelstats level-stats vid_hdr open_surface follow_display_hdr
 // ge:keywords vid_sidepresent native-presenter side-present open_side_present vulkan-side
+// ge:keywords vid_framegen frame-generation
 // ge:skill platform shooter
 #pragma once
 
@@ -27,6 +28,7 @@ struct WindowCvars : ge::platform::WindowCvars {
   double host_framerate = 0;  // host_framerate: game seconds a frame (0: the real time)
   double print_speed = 8;     // scr_printspeed: a finale's characters a second
   bool side_present = false;  // vid_sidepresent: frames shown by the Vulkan side device, at start
+  bool frame_gen = false;     // vid_framegen: a frame made between two drawn (window_frame_gen.hpp)
 };
 
 // The engine's window cvars and scr_levelstats over `w` (it must outlive `con`).
