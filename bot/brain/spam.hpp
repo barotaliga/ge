@@ -62,6 +62,7 @@ constexpr double kNews_s = 8;           // news of an enemy this old still makes
 constexpr float kNewsNear = 1000;       // and this near beyond it
 constexpr int kNewsShots = 3;           // rockets a piece of news is worth
 constexpr double kShowGap_s = 4;        // (`spamshow`) a rocket at a show-up spot this often
+constexpr double kShowRockets = 25;     // (`duelhunt`) rockets past this shorten the gap
 constexpr double kShowAgain_s = 10;     // and the same spot not again within this
 constexpr double kShowAhead = 60;       // and only one this near the way it runs, degrees
 constexpr double kRaiseGap_s = 0.5;     // and the launcher raised for it no sooner after a switch
