@@ -418,6 +418,8 @@ bool open_program(Game& g, const std::string& mod, std::string& error) {
 
 void* create(const gs::ServerConfig& c, std::string& error) {
   auto g = std::make_unique<Game>();
+  g->masters.family =
+      ge::classic::protocol::MasterFamily::qw;  // its own heartbeats, `setmaster` before any frame
   g->settings = c;
   std::string folders;  // sv_mod's game folders, the packages taken out
   if (!load_packages(*g, c, folders, error)) return nullptr;

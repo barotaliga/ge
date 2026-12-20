@@ -96,6 +96,8 @@ bool take_host_load(Game& g, std::string& error) {
 
 void* create(const gs::ServerConfig& c, std::string& error) {
   auto g = std::make_unique<Game>();
+  g->masters.family =
+      ge::classic::protocol::MasterFamily::q2;  // its own heartbeats, `setmaster` before any frame
   const ge::classic::content::Profile* q2 = ge::classic::content::find_profile("q2");
   if (q2 == nullptr) {
     error = "this build has no content row for Quake II, so its game folder is unknown";
