@@ -242,6 +242,44 @@ TEST(the_weapon_hangs_on_tag_weapon_at_its_own_size_and_its_flash_on_the_gun) {
   CHECK_MSG(why.find("none.md3") != std::string::npos, why);
 }
 
+TEST(the_lopers_spinner_turns_on_tag_spinner_and_stops_when_dead) {
+  CHECK_BITS(cl::rtcw_spinner_yaw(1000, false), -300.0f);
+  CHECK_BITS(cl::rtcw_spinner_yaw(1000, true), 0.0f);
+
+  const Files guard_files = guard(0);
+  Files files;
+  for (const auto& [name, bytes] : guard_files)
+    files["models/players/loper/" + name.substr(name.rfind('/') + 1)] = bytes;
+  mo::BoneModel b = body();
+  b.tags.push_back({"tag_spinner", 1});
+  files["models/players/loper/body.mds"] = mo::write_bone_model(b);
+  files["models/players/loper/spinner.mdc"] = mo::write_model3(piece(5, "blades"));
+
+  cl::RtcwFigure fig;
+  std::string why;
+  CHECK_MSG(cl::load_rtcw_figure(finder(files), "loper", "default", "default",
+                                 cl::RtcwFigureFallback::kSinglePlayer, cl::RtcwRelease::kSingle,
+                                 &fig, &why),
+            why);
+  CHECK(!fig.spinner.levels.empty());
+  cl::RtcwFigurePose pose;
+  pose.spinner_yaw = 90;
+  cl::RtcwPosedFigure posed;
+  cl::pose_rtcw_figure(fig, pose, &posed);
+  const cl::RtcwMesh* sp = mesh(posed, "spinner", "blades");
+  // On the spine's tag, 10 up; a quarter turn takes its x side round to y.
+  CHECK(sp != nullptr && near(sp->positions[2], 10));
+  CHECK(near(sp->positions[3], 0) && near(sp->positions[4], 5));
+
+  // A figure from any other folder carries none.
+  cl::RtcwFigure guard_fig;
+  CHECK_MSG(cl::load_rtcw_figure(finder(guard_files), "guard", "default", "default",
+                                 cl::RtcwFigureFallback::kSinglePlayer, cl::RtcwRelease::kSingle,
+                                 &guard_fig, &why),
+            why);
+  CHECK(guard_fig.spinner.levels.empty());
+}
+
 TEST(a_chosen_file_that_does_not_read_fails_the_load_with_its_name) {
   Files files = guard(0);
   files["models/players/guard/body.mds"] = text("not a body");
