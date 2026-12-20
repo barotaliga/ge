@@ -36,6 +36,8 @@
 //   turning barrel hangs on the gun's `tag_barrel`, rolled `barrel_roll` degrees about the gun's
 //   forward axis; with `flash` the flash hangs on the gun's `tag_flash`, rolled `flash_roll`
 //   degrees (the game rolls it by up to ten degrees either way, at random, each frame).
+// - **Armour** (`RtcwFigurePose::armour`): each plate in the form `damage` picks, on its tag of
+//   the torso (a skeletal body's), on its first frame, scaled with the figure.
 // - **Materials**: a surface takes the material its part's skin names (the first pair naming it),
 //   else none (the default); a part with no skin takes its model's own. A skeletal body is
 //   dressed by the legs' skin. The surface `h_blink` (eyelids over the eyes) is drawn only while
@@ -58,6 +60,7 @@
 
 #include "morph/bone_model.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_anim_table.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
 
 namespace ge::classic {
@@ -72,13 +75,15 @@ struct RtcwFigurePose {
   const RtcwHeldWeapon* weapon = nullptr;  // nothing in the hand
   bool flash = false;
   float flash_roll = 0, barrel_roll = 0;  // degrees
+  const RtcwArmour* armour = nullptr;     // a heavy cast's plates (rtcw_figure_armour.hpp)
+  int32_t damage = 0;                     // the cast's damage bits
 };
 
 // One surface as drawn: its vertices in the figure's space.
 struct RtcwMesh {
-  std::string
-      part;  // "body", "legs", "torso", "head", the accessory's tag, "weapon", "barrel", "flash"
-  std::string surface;                    // as the model names it
+  std::string part;     // "body", "legs", "torso", "head", the accessory's tag, "weapon", "barrel",
+                        // "flash", "armour"
+  std::string surface;  // as the model names it
   std::string material;                   // empty: the default
   std::vector<float> positions, normals;  // xyz a vertex
   std::vector<float> st;                  // two a vertex
