@@ -757,8 +757,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
 | pl.models | models | player figure: skeletal body.mds with body skin, or md3 head/upper/lower parts with skins, from models/players/<model>/ | game | missing | rank 1: no RTCW player figure |
-| pl.animcfg | animcfg | wolfanim.cfg animation list per model, read through the shared animation parser | game | missing | rank 1: no RTCW player figure |
-| pl.animscript | animscript | wolfanim.script (default models/players/default.script) chooses animations by state, conditions and events, as the shared animation script does on the server | game | missing | rank 1: no RTCW player figure |
+| pl.animcfg | animcfg | wolfanim.cfg animation list per model, read through the shared animation parser | game | done | games/shooters_edge/rtcw/defs/rtcw_anim_table.hpp (all 34 shipped tables match the original's reader) |
+| pl.animscript | animscript | wolfanim.script (default models/players/default.script) chooses animations by state, conditions and events, as the shared animation script does on the server | game | done | games/shooters_edge/rtcw/defs/rtcw_anim_script.hpp (read and looked up; all 34 shipped scripts match the original's reader) |
 | pl.conditions | conditions | client-side animation conditions updated each frame (weapon, movement, firing, crouch, underwater) | game | missing | rank 2: no RTCW player figure |
 | pl.head | head | separate head model with skins, eye blinks (cg_blinktime) and talking | game | missing | rank 2: no RTCW player figure |
 | pl.torso_legs | torso legs | torso and legs swing to the view yaw (cg_swingSpeed) | game | missing | rank 2: no RTCW player figure |
