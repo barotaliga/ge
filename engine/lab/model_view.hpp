@@ -10,8 +10,12 @@
 //   (`axis_cam`). Azimuth 0 looks at the model's front (from +z toward -z), 90 from its right (+x).
 // - `draw_shape` fills one panel of a picture: drawn `supersample` times larger and averaged down,
 //   each pixel's depth tested, each vertex lit (a key light over the right shoulder, a fill and
-//   an ambient) and the light shared across its triangle; faces turned away are not drawn. The
-//   edges are drawn depth-tested over the faces; the bones on top of everything.
+//   an ambient) and the light shared across its triangle; faces turned away are not drawn. A
+//   triangle whose first vertex's material has a base colour picture (`Material::texture`, into
+//   `Model::images`) and whose shape has uv takes each pixel's colour from the picture
+//   (perspective-correct, repeating, bilinear) times the material's rgb, under the same light; a
+//   texel with alpha under one half is not drawn (cut-outs). The edges are drawn depth-tested
+//   over the faces; the bones on top of everything.
 // - `lod_groups` reads a model's levels of detail from its meshes' names: `<name>.lod<N>` or
 //   `<name>_lod<N>` is level N of `<name>`; a mesh with no suffix is level 0.
 // - `region_of` finds where a joint's skin is in a pose (the vertices it moves most), for a
@@ -23,6 +27,7 @@
 // ge:summary The labs' CPU model view: a posed model drawn z-buffered, shaded, wired and boned
 // ge:keywords lab model-view model render raster z-buffer perspective orthographic turntable
 // ge:keywords orbit close-up detail wireframe bones lod lod-groups supersample shape_of draw_shape
+// ge:keywords textured uv base-colour cut-out alpha-test bilinear
 // ge:skill labs assets
 // ge:test tests/lab_model_view_test.cpp
 #pragma once
@@ -42,6 +47,7 @@ namespace ge::lab {
 struct Shape {
   std::vector<float> pos, nrm;        // xyz a vertex
   std::vector<uint8_t> part;          // a vertex's material
+  std::vector<float> uv;              // two a vertex (u right, v down); empty: none, untextured
   std::vector<uint8_t> top;           // a vertex's joint of the largest weight
   std::vector<uint32_t> idx;          // three a triangle
   std::vector<assets::Affine> bones;  // every joint's global, for the skeleton

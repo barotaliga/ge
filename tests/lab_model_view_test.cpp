@@ -1,9 +1,11 @@
 // engine/lab's model view, sheets and reference sheets over the test model: a shape posed from
 // a clip, the levels of detail read off the meshes' names, a joint's region, the camera framing
-// the whole box, faces turned away left undrawn, and a reference file parsed and laid out.
+// the whole box, faces turned away left undrawn, a material's picture drawn through uv with its
+// cut-outs, and a reference file parsed and laid out.
 //
 // ge:summary Tests the labs' model view, the model sheets and the reference sheets
 // ge:keywords test lab model-view shape lod region orbit framing reference parse_refs sheet
+// ge:keywords textured uv cut-out
 // ge:skill labs testing
 #include <cmath>
 #include <filesystem>
@@ -47,7 +49,80 @@ ViewStyle plain() {
   return s;
 }
 
+// A 1 m square facing +z, its uv across it, of material 0; and a model whose material 0 has a
+// picture four texels wide: red, red, blue, blue, the last alpha `last_alpha`.
+Shape square(bool uv) {
+  Shape s;
+  s.pos = {-0.5f, 0, 0, 0.5f, 0, 0, 0.5f, 1, 0, -0.5f, 1, 0};
+  s.nrm = {0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1};
+  s.part = {0, 0, 0, 0};
+  s.top = {0, 0, 0, 0};
+  if (uv) s.uv = {0, 1, 1, 1, 1, 0, 0, 0};
+  s.idx = {0, 1, 2, 0, 2, 3};
+  return s;
+}
+a::Model pictured(int32_t texture, uint8_t last_alpha) {
+  a::Model m;
+  m.materials.push_back({});
+  m.materials[0].texture = texture;
+  a::Image im;
+  im.width = 4;
+  im.height = 1;
+  im.rgba = {230, 20, 20, 255, 230, 20, 20, 255, 20, 20, 230, 255, 20, 20, 230, last_alpha};
+  m.images.push_back(im);
+  return m;
+}
+Picture draw_square(const a::Model& m, const Shape& s) {
+  Picture p = create_picture(64, 64, kBack);
+  draw_shape(p, 0, 0, 64, 64, axis_cam(shape_box(s), "front"), m, s, plain());
+  return p;
+}
+// Pixels whose red (blue) is well over their blue (red).
+void reds_and_blues(const Picture& p, int* reds, int* blues) {
+  *reds = *blues = 0;
+  for (size_t i = 0; i + 3 < p.rgba.size(); i += 4) {
+    *reds += p.rgba[i] > p.rgba[i + 2] + 60 ? 1 : 0;
+    *blues += p.rgba[i + 2] > p.rgba[i] + 60 ? 1 : 0;
+  }
+}
+
 }  // namespace
+
+TEST(a_material_picture_colours_the_faces_through_uv) {
+  const Picture tex = draw_square(pictured(0, 255), square(true));
+  int reds = 0, blues = 0;
+  reds_and_blues(tex, &reds, &blues);
+  CHECK_MSG(reds > 300 && blues > 300, std::to_string(reds) + " red, " + std::to_string(blues));
+  CHECK_MSG(std::abs(reds - blues) <= reds / 10,
+            std::to_string(reds) + " red against " + std::to_string(blues) + " blue");
+  // Without uv, or without a picture, the square is its material's plain colour, byte for byte
+  // as before pictures were drawn.
+  const Picture plain_sq = draw_square(pictured(-1, 255), square(false));
+  CHECK(draw_square(pictured(0, 255), square(false)).rgba == plain_sq.rgba);
+  CHECK(draw_square(pictured(-1, 255), square(true)).rgba == plain_sq.rgba);
+  CHECK(draw_square(pictured(5, 255), square(true)).rgba == plain_sq.rgba);
+  reds_and_blues(plain_sq, &reds, &blues);
+  CHECK(reds == 0 && blues == 0);
+}
+
+TEST(a_texel_under_half_alpha_is_not_drawn) {
+  const int whole = drawn(draw_square(pictured(0, 255), square(true)), 0, 0, 64, 64);
+  const int cut = drawn(draw_square(pictured(0, 0), square(true)), 0, 0, 64, 64);
+  // The last texel is a quarter of the square; bilinear blends it into its neighbours, so the
+  // hole is an eighth to a quarter of it.
+  CHECK_MSG(cut < whole * 15 / 16 && cut > whole * 5 / 8,
+            std::to_string(cut) + " of " + std::to_string(whole) + " px drawn");
+}
+
+TEST(a_shape_keeps_its_meshes_uv) {
+  a::Model m = a::make_test_model();
+  CHECK(shape_at(m, -1, 0).uv.empty());
+  a::Mesh& first = m.meshes[0];
+  first.uv.assign(size_t{first.vertex_count()} * 2, 0.25f);
+  const Shape s = shape_at(m, -1, 0);
+  CHECK(s.uv.size() == s.part.size() * 2);
+  CHECK(s.uv[0] == 0.25f && s.uv[1] == 0.25f);
+}
 
 TEST(a_shape_is_every_vertex_posed) {
   const a::Model m = a::make_test_model();
