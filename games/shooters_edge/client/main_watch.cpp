@@ -79,6 +79,7 @@
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/home_preset.hpp"
 #include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/host_local.hpp"
 #include "shooters_edge/client/hud_overlays.hpp"
 #include "shooters_edge/client/install_ask.hpp"
 #include "shooters_edge/client/install_configs.hpp"
@@ -288,11 +289,22 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   }
   if (step == cl::TimedemoStep::new_level) {
     std::vector<std::string> lines;
-    told.follow(ds.serverinfo), remix_sync();  // its server's remix: the level read from it
+    // Its server's remix: the level read from it. The window's own server of a game whose matches
+    // are its own plays the player's own remix (sent as its settings, host_dedicated.hpp), which
+    // its info never names: the player's settings go on standing.
+    // The level itself is the game's own: its server does the remix.
+    const bool own_server = drawn_remote && adapter.game != nullptr && adapter.game->module_rules &&
+                            cl::local_is(cl::local_server(), remote.server_name);
+    if (own_server)
+      told.on = false;
+    else
+      told.follow(ds.serverinfo);
+    remix_sync();
     cl::cancel_load(demo_load);  // the last level's reads may hold the folder replaced here
     const cl::SearchPath& from =
-        remix.state.on ? remix.files
-                       : cl::demo_folder(bench_folder, args.basedir, args.game, ds, files, lines);
+        remix.state.on && !own_server
+            ? remix.files
+            : cl::demo_folder(bench_folder, args.basedir, args.game, ds, files, lines);
     for (const std::string& line : lines)  // a server joined plays from what the window has
       if (!drawn_remote) console.print("playdemo: " + line);
     if (locs_fetched) places.map.clear();  // the same map, with the file it just fetched
@@ -489,6 +501,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   const double fx_dt =  // the demo's own clock: it stands while the demo is held
       cl::playback_fx_step(playback, !drawn_remote && bench.paced && !tv_watch.on, wall);
   const double fx_t = playback.fx_t;
+  // A joined game's effects are born on this clock, so the world is drawn on it too: the wall
+  // clock runs ahead of it by every moment spent outside this stage (the menu before the join),
+  // and an explosion drawn on the wall clock would be over before its first frame.
+  if (drawn_remote) view.time_s = fx_t;
   // His own shots from the gun he moved, while the view is his eyes (own_shots.hpp).
   bench_fx_state.held = (watching && live_map.fly.p < 1) || demo_eyes.behind > 0 || own_behind > 0
                             ? nullptr

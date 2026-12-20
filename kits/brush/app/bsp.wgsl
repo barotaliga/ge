@@ -192,7 +192,8 @@ struct Light {
   // xyz: the way an aimed light points; w: its cone's edge's cosine (-2: lit all round)
   spot: vec4f,
   // x: its moving casters' cube's row in their atlas (-1: none); y: its source's radius, m (how
-  // soft its shadows are); z: 1 when it throws a figure's shadow; w: the nearest a caster comes to
+  // soft its shadows are); z: 1 when it throws a figure's shadow (with a row: the share of them
+  // shown, 0..1, as they fade in and out); w: the nearest a caster comes to
   // it, m (with a row)
   more: vec4f,
 };
@@ -1786,19 +1787,27 @@ fn bent_casters(l: Light, w: Through, p: vec3f, far: f32, row: i32, spin: vec2f)
 // `soft_shadow` for a point `p` whose path from `l` crosses a pool (`w`): the walls' cube along the
 // straight line (they stand still, and the pool's own walls hide the same either way), the
 // moving casters along the bent path.
+// The figures' part comes in by the light's share of them (more.z with a row: casters.hpp's
+// hold_casters), so a light that starts or stops throwing them fades them in or out.
 fn shadow_across(p: vec3f, cube_far: f32, l: Light, spin: vec2f, w: Through, rays: bool) -> vec2f {
   let q = p - l.pos.xyz;
+  var r = vec2f(1.0);
   if (!w.crosses || (rays && traced_light(l))) {
-    return soft_shadow(q, cube_far, l, spin, rays);
+    r = soft_shadow(q, cube_far, l, spin, rays);
+  } else {
+    var walls = l;
+    walls.more.x = -1.0;
+    let world = soft_shadow(q, cube_far, walls, spin, rays).x;
+    if (l.more.x < 0.0 || world <= 0.0) {
+      return vec2f(world);
+    }
+    let far = select(max(l.pos.w, 1e-3), cube_far, l.info.x >= 0.0);
+    r = vec2f(world, world * bent_casters(l, w, p, far, i32(l.more.x), spin));
   }
-  var walls = l;
-  walls.more.x = -1.0;
-  let world = soft_shadow(q, cube_far, walls, spin, rays).x;
-  if (l.more.x < 0.0 || world <= 0.0) {
-    return vec2f(world);
+  if (l.more.x >= 0.0) {
+    r.y = mix(r.x, r.y, clamp(l.more.z, 0.0, 1.0));
   }
-  let far = select(max(l.pos.w, 1e-3), cube_far, l.info.x >= 0.0);
-  return vec2f(world, world * bent_casters(l, w, p, far, i32(l.more.x), spin));
+  return r;
 }
 
 // A capsule's share of the light along the bent path: the far half from `p` to the crossing, its

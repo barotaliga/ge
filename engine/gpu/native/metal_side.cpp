@@ -104,7 +104,7 @@ NativeCaps probe_metal() {
   caps.share_memory = true;      // IOSurface
   caps.share_semaphores = true;  // MTLSharedEvent
   caps.upscaler = metal::metalfx_on(device);
-  caps.frame_gen = metal::frame_gen_on(device);
+  caps.frame_gen = metal::frame_gen_on(device, &caps.frame_gen_why);
   device->release();
   pool->release();
   return caps;
@@ -276,7 +276,7 @@ bool MetalSide::read_back(ImageId which, std::vector<uint8_t>* rgba, std::string
                               MTL::Size(im->width, im->height, 1), buffer.get(), 0, row, size);
         blit->endEncoding();
       },
-      why);
+      why, /*wait=*/true);
   if (!ok) return false;
   const auto* p = static_cast<const uint8_t*>(buffer->contents());
   rgba->assign(p, p + size);

@@ -478,6 +478,35 @@ TEST(the_remix_wants_two_full_games_and_cr_enabled) {
   CHECK(no.why.find("next:") == std::string::npos && no.why.find('`') == std::string::npos);
 }
 
+// A game whose matches are its own server's (Quake III Arena) is played remixed with another full
+// game's parts, but is never the other game itself: its maps are not mounted by the remix.
+TEST(a_game_on_its_own_server_is_remixed_but_never_the_other_game) {
+  cl::RemixSettings s;
+  s.enabled = true;
+  const std::vector<cl::KnownGame> q3_and_q1 = {{"q1", "/games/one", cl::Edition::full},
+                                                {"q3", "/games/three", cl::Edition::full}};
+  const cl::RemixState on = cl::remix_check(s, "q3", q3_and_q1);
+  CHECK(on.on && on.other == "q1" && on.other_basedir == "/games/one");
+  const cl::RemixState off = cl::remix_check(s, "q1", q3_and_q1);
+  CHECK(!off.on && off.why.find("second classic game") != std::string::npos);
+  // Its server takes the parts by its own settings, each "" while off, so it goes back to its own.
+  cl::RemixFiles r;
+  for (const auto& [name, value] : cl::own_server_remix(r)) CHECK_MSG(value.empty(), name);
+  CHECK(cl::own_server_remix(r).size() == 3);
+#if SE_REMIX_Q1_Q3
+  r.state = on;
+  r.arms = pf::remix_arms("q3", "q1");
+  r.physics = pf::remix_physics("q3", "q1");
+  r.body = "q1";
+  const std::vector<std::pair<std::string, std::string>> set = cl::own_server_remix(r);
+  CHECK(set[0] == std::make_pair(std::string("sv_wear"), std::string("q1")));
+  CHECK(set[1] == std::make_pair(std::string("sv_physics"), std::string("q1")));
+  CHECK(set[2] == std::make_pair(std::string("sv_body"), std::string("q1")));
+  r.mod_rules = true;  // a mod's own rules keep their weapons
+  CHECK(cl::own_server_remix(r)[0].second.empty());
+#endif
+}
+
 TEST(cr_items_names_whose_items_a_map_gets) {
   ge::console::Cvars cvars;
   cl::RemixSettings s;

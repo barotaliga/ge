@@ -67,9 +67,9 @@ TEST(each_game_is_described_in_its_own_pass) {
   cl::add_game_cvars(c, v, q1, {});
   const con::ManualSource s = cl::describe_games(c, v, {}, start, q1);
   CHECK(s.programs.size() == 1 && s.programs[0].id == "se");
-  // Quake, QuakeWorld, Quake II and Quake III Arena, then the mission packs, each taking in its
-  // game's rows.
-  CHECK(s.games.size() == 9);
+  // Quake, QuakeWorld, Quake II, Quake III Arena and Return to Castle Wolfenstein, then the
+  // mission packs, each taking in its game's rows.
+  CHECK(s.games.size() == 10);
   bool arena = false, team_arena = false;
   for (const con::ManualName& g : s.games) {
     arena = arena || g.id == "q3";

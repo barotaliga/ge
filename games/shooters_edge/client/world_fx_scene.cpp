@@ -95,8 +95,18 @@ void fx_scene(const Listen& l, const ViewState& v, FxScene& out) {
     const sh::Edict& ed = lp->server->sv.edicts[size_t(e)];
     m.entity = e;
     m.modelindex = ed.modelindex;
-    m.frame = int(field_named(*lp, e, "frame"));
-    m.skin = int(field_named(*lp, e, "skin"));
+    if (program_vm(*lp) != nullptr) {
+      m.frame = int(field_named(*lp, e, "frame"));
+      m.skin = int(field_named(*lp, e, "skin"));
+    } else if (size_t(e) < lp->server->world.entities.size()) {
+      // Rules of our own (no program): the world row holds the frame (as place_models reads it),
+      // so the own figure's shadow runs its animation rather than standing on frame 0.
+      const sv::WorldEntity& row = lp->server->world.entities[size_t(e)];
+      m.frame = row.frame;
+      m.skin = row.skin;
+      if (row.carried_model > 0 && row.carried_model < int(lp->server->models.size()))
+        m.carried = row.carried_model;
+    }
     m.origin = ed.origin;
     m.angles = ed.angles;
     return m;

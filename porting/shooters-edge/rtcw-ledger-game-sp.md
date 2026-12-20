@@ -582,13 +582,13 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aib.aas_routes | routes over the bot map | casts route over the map's .aas areas and route cache through the bot library, without jump pads, rocket jumps, strafe jumps or lava | engine | missing | rank 1: kits/gen3 reads version 8 bot maps and route caches and routes over them; the casts' use of them is not built |
 | aib.bot_move | moving along a route | the bot library's move to a goal (walk, ladders, doors, elevators) drives the cast | engine | missing | rank 1: kits/gen3/bot_move.hpp moves over version 5 maps; needs the version 8 map first, then a check against this game's travel types |
 | aib.states | alert states | relaxed, query (heard or glimpsed something), alert, combat; each with its own idle and walk animations | game | missing | rank 1:  |
-| aib.sight | sight | field of view per character, line of sight, long-range alertness, an inner radius (512) that starts combat at once, reaction time before acting | game | missing | rank 1:  |
+| aib.sight | sight | field of view per character, line of sight, long-range alertness, an inner radius (512) that starts combat at once, reaction time before acting | game | partial | rank 1: rtcw/server/rtcw_cast_sight checks the view's width by mood, range, the load grace and five lines of sight through liquids; the inner radius, reaction time and the visibility list are missing |
 | aib.hearing | hearing | casts hear gunfire by weapon (knife, Sten, silencer 64; .30 rifles 128; pistols 700; MP40, Thompson, Venom, Panzerfaust, flamethrower, tesla, monsters 1000; FG42 and grenades 1500; Mauser and sniper 2000; dynamite 3000), doors (open 256, kicked open 768, locked 128, kicked locked 512), footsteps, scaled by hearing and outside-view scale | game | missing | rank 1:  |
 | aib.bullet_awareness | bullets heard passing | a cast notices bullets passing near it or hitting near it and inspects the impact | game | missing | rank 2:  |
 | aib.idle | idle | stand, crouch-idle by chance, look about | game | missing | rank 2:  |
 | aib.inspect_friendly | inspect a friend | goes to see a friend who is in combat or calling | game | missing | rank 2:  |
 | aib.inspect_sound | inspect a sound | goes to where a sound was heard | game | missing | rank 1:  |
-| aib.inspect_body | inspect a body | goes to a friend's corpse; corpse sighting shares what the dead friend saw | game | missing | rank 2:  |
+| aib.inspect_body | inspect a body | goes to a friend's corpse; corpse sighting shares what the dead friend saw | game | partial | rank 2: rtcw/server/rtcw_cast_seen marks a dead or fighting friend for inspection; going there is missing |
 | aib.chase_goal | follow a leader | follows a leader (an ally following the player, a marker) at a distance, idling when near | game | missing | rank 1:  |
 | aib.orders | player orders allies | activating a friendly cast makes it follow or stay (with its follow, stay or deny line) | game | missing | rank 2:  |
 | aib.door_marker | use doors | uses trigger_aidoor markers to open and pass doors | game | missing | rank 1:  |
@@ -628,15 +628,15 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiev.blocks | per-character blocks | an ainame block holds event lines, each with an optional parameter and a braced list of actions; the parser reports missing braces and unknown words as errors | game | done | rtcw/server/rtcw_script.hpp (RtcwScriptFile): blocks, events, actions, attributes, faults by line |
 | aiev.spawn | spawn | run as each character is spawned | game | missing | rank 1:  |
 | aiev.playerstart | playerstart | run when the player presses the start arrow on the briefing | game | missing | rank 1:  |
-| aiev.enemysight | enemysight [name] | an enemy seen for the first time (once only), filtered by its name | game | missing | rank 1:  |
-| aiev.sight | sight [name] | a non-enemy seen for the first time (once only) | game | missing | rank 1:  |
+| aiev.enemysight | enemysight [name] | an enemy seen for the first time (once only), filtered by its name | game | partial | rank 1: rtcw/server/rtcw_cast_seen takes enemies (inner radius, alert, a friend's) and calls it once a body; calling it from the frame is missing |
+| aiev.sight | sight [name] | a non-enemy seen for the first time (once only) | game | partial | rank 1: rtcw/server/rtcw_cast_seen says when a sighting calls it; calling it from the frame is missing |
 | aiev.enemydead | enemydead [name] | the character's enemy has died | game | missing | rank 1:  |
 | aiev.trigger | trigger <name> | another script triggered this character by an identifier | game | missing | rank 1:  |
 | aiev.pain | pain [health] | the character was hurt; a number answers when the hit took the health from above it to at or below it | game | missing | rank 1:  |
 | aiev.death | death [name] | the character died, filtered by the killer's name | game | missing | rank 1:  |
 | aiev.activate | activate [name] | someone used the character (the player pressing use on an ally) | game | missing | rank 1:  |
-| aiev.enemysightcorpse | enemysightcorpse [name] | an enemy's corpse seen for the first time | game | missing | rank 2:  |
-| aiev.friendlysightcorpse | friendlysightcorpse | a friend's corpse seen for the first time | game | missing | rank 2:  |
+| aiev.enemysightcorpse | enemysightcorpse [name] | an enemy's corpse seen for the first time | game | partial | rank 2: rtcw/server/rtcw_cast_seen says when a sighting calls it; calling it from the frame is missing |
+| aiev.friendlysightcorpse | friendlysightcorpse | a friend's corpse seen for the first time | game | partial | rank 2: rtcw/server/rtcw_cast_seen says when a sighting calls it (once a level); calling it from the frame is missing |
 | aiev.avoiddanger | avoiddanger [what] | the character is moving away from danger (a grenade, flames) | game | missing | rank 2:  |
 | aiev.blocked | blocked [name] | the character's path is blocked by someone | game | missing | rank 2:  |
 | aiev.statechange | statechange [old new] | the character's alert state changed (relaxed, query, alert, combat) | game | missing | rank 1:  |
