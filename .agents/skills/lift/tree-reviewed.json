@@ -234,6 +234,24 @@
       "name": "main",
       "level": "fail",
       "why": "translation: the recorder's main (load the reference's move, check its records, build the course, record, compare or write) as porting/parity/rtcw-move/recorder.cpp does it for RtCW's natively built move; ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/q3/defs/q3_move_moves.cpp",
+      "name": "check_water_jump",
+      "level": "fail",
+      "why": "struct: the same third-generation move written for two games of one family, each from its own game's behaviour and held to its own goldens; ours is the older side: the Quake III Arena module's move was in the tree before the RtCW move (2026-12-20), which is built on the same kit pieces and took the shape of this step, as GPL-3.0-or-later code may take GPL-2.0-or-later code (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/q3/defs/q3_move_carry.cpp",
+      "name": "q3_find_ground",
+      "level": "fail",
+      "why": "translation: the same third-generation move written for two games of one family, each from its own game's behaviour and held to its own goldens; ours is the older side: the Quake III Arena module's move was in the tree before the RtCW move (2026-12-20), which is built on the same kit pieces and took the shape of this step, as GPL-3.0-or-later code may take GPL-2.0-or-later code (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/q3/defs/q3_move_moves.cpp",
+      "name": "walk_move",
+      "level": "fail",
+      "why": "translation: the same third-generation move written for two games of one family, each from its own game's behaviour and held to its own goldens; ours is the older side: the Quake III Arena module's move was in the tree before the RtCW move (2026-12-20), which is built on the same kit pieces and took the shape of this step, as GPL-3.0-or-later code may take GPL-2.0-or-later code (lift skill \u00a7 1)"
     }
   ]
 }
