@@ -200,3 +200,21 @@ them as that game does.
     sit), and which collision questions use it (a moving box or point against it, a point inside
     it, an entity's contacts). Is the capsule's geometry the arena game's own (the same routines
     its collision code already has), and does anything differ in either kind?
+
+## Round 7: leaning round a corner (for the shared character move)
+
+The shared move gets an optional lean: the player tilts the view sideways round a corner without
+stepping. The eye's shift is known already (the view rolls by half the lean, and the eye moves by
+the lean along the view's right axis). What the move still needs is how the lean itself evolves.
+
+39. How does the lean grow while the player holds a lean key, and fall back when the key is let
+    go: its rate (units per second, or per frame at what frame rate), whether it eases or moves at
+    a constant speed, and what happens when both keys are held or the player switches sides. Give
+    the limit, and whether it differs crouching, moving or in the air. Is the lean carried in the
+    player state, and in what units and precision (how it is sent)?
+40. What stops or shortens the lean: is a trace run from the eye toward the leaned point (which
+    box, which contents mask), and how is the lean cut when the trace hits (to the hit's fraction,
+    minus a margin)? Which weapons, stances or states forbid leaning or reset it (firing, scoped,
+    reloading, swimming, on a ladder, mounted gun, dead, in the air, moving faster than a speed)?
+    Does the lean change the player's box, the movement or the aim, or only the view? Are both
+    kinds (single player, multiplayer) the same?
