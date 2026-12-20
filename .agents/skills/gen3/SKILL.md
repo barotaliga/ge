@@ -35,6 +35,7 @@ record), never included.
 | `gen3/client_end.hpp/.cpp`, `client_end_impl.hpp` | A client end: the handshake's steps, messages out with moves repeated, the server's stream in, events, a pack fetched, a recording of what it plays; over the same game `G` (plus its keyed move writer and the player's `command_time`), instantiated by the game in one file |
 | `gen3/space.hpp`, `space_impl.hpp` | The entity space: sectors, links (the box a predicting client reads), box queries, traces and contents through the map and the entities together; over a game `G` (its entity's link record, its trace, its marks), the map's half a `Collide` seam, instantiated by the game in one file |
 | `gen3/brush_collide.hpp`, `brush_collide_impl.hpp` | The space's map half over a brush tracer: brush models moved and turned, boxes by the space's own clip, the version 38 ladder bit; the game's trace also names `surface_flags` |
+| `gen3/pick.hpp` | What a client is sent: the snapshot's entities picked by its eyes and portals, the flag word (the game's bits in `PickRules`), camera mode, stand-ins, entities sent unseen, the cap (`sight_pick` over a `PickEnt` reader and `SightLook`) |
 | `gen3/sight.hpp/.cpp` | A server's sight: areas joined while doors between them are open (each opening counted), an entity's areas and clusters, what an eye sees, the areas' mask a client is sent |
 | `gen3/aas.hpp/.cpp`, `aas_sample`, `aas_route`, `aas_detours` | The bot map (`.aas`, versions 4, 5 and 8; `aas_marks` says which area bits mean what in each): the file read, checked and written, a point's area; a body's line, the areas a line crosses, entities linked into areas; routes by clusters and portals and the `tfl` bits a way needs; detour spots. Plain code: the game keeps its names as aliases |
 | `gen3/aas_cache.hpp/.cpp` | The route cache shipped beside a version 8 bot map (`.rcd`): read, checked against its bot map by counts and CRCs, written; its area and portal tables seed the routes (`aas_cache_seed`), its rows say which areas see which (`aas_cache_sees`) |
@@ -80,7 +81,7 @@ and records; the kit never includes the game. What a game hands in:
 scope (`template bool ge::gen3::read_server_message<Q3Records>(...);`). Everyone else includes
 the declaring header. The game keeps its old names as aliases (`using Q3ServerStream =
 ge::gen3::ServerStream<Q3Records>`), so its callers do not change. Quake III Arena's instantiating
-files are the pattern: `q3/server/q3_server_message.cpp`, `q3_space.cpp`, `q3_brush_collide.cpp`,
+files are the pattern: `q3/net/q3_server_message.cpp`, `q3_space.cpp`, `q3_brush_collide.cpp`,
 `q3/net/q3_net_server.cpp`, `q3_net_client.cpp`, `q3_tv.cpp` and `q3/client/q3_demo_dm68.cpp`.
 A game whose releases differ on the wire (Return to Castle Wolfenstein's single player and
 multiplayer) keeps one set of records and one `Records` template over the release

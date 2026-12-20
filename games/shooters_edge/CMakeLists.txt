@@ -131,9 +131,9 @@ set(se_netclient_q1 q1/net/qw_client q1/net/qw_client_downloads q1/net/qw_client
     q1/net/qw_client_signon q1/net/qw_checksum_table q1/net/qw_delta q1/net/qw_ext q1/net/qw_mapsum
     q1/net/qw_native_ents q1/net/qw_svc q1/net/qw_wire q1/net/qw_client_record)
 set(se_netclient_q3 q3/net/q3_net_client q3/net/q3_packs
-    q3/server/q3_server_message
-    q3/server/q3_delta q3/net/q3_predict q3/net/q3_predict_solids q3/server/q3_space
-    q3/server/q3_brush_collide)
+    q3/net/q3_server_message
+    q3/net/q3_delta q3/net/q3_predict q3/net/q3_predict_solids q3/net/q3_space
+    q3/net/q3_brush_collide)
 set(se_netclient_q2 q2/net/q2_client q2/net/q2_client_connect q2/net/q2_checksum_table q2/net/q2_net
     q2/net/q2_net_ext q2/net/q2_proto_in q2/net/q2_predict q2/net/q2_native_ents q2/net/q2_fetch
     q2/client/q2_demo_dm2 q2/client/q2_demo_dm2_frames q2/client/q2_demo_dm2_temp

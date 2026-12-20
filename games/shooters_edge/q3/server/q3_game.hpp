@@ -44,27 +44,14 @@
 #include <vector>
 
 #include "shooters_edge/q3/defs/q3_arms.hpp"
+#include "shooters_edge/q3/defs/q3_config_strings.hpp"
+#include "shooters_edge/q3/defs/q3_entity.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/defs/q3_worn_items.hpp"
-#include "shooters_edge/q3/server/q3_entity.hpp"
-#include "shooters_edge/q3/server/q3_space.hpp"
+#include "shooters_edge/q3/net/q3_space.hpp"
 
 namespace shooters_edge::server {
-
-// The numbered texts every client keeps (`Q3Game::config`).
-inline constexpr int kQ3CsServerInfo = 0, kQ3CsSystemInfo = 1, kQ3CsMusic = 2, kQ3CsMessage = 3,
-                     kQ3CsMotd = 4, kQ3CsWarmup = 5, kQ3CsScores1 = 6, kQ3CsScores2 = 7,
-                     kQ3CsVoteTime = 8, kQ3CsVoteString = 9, kQ3CsVoteYes = 10, kQ3CsVoteNo = 11,
-                     kQ3CsTeamVoteTime = 12, kQ3CsTeamVoteString = 14, kQ3CsTeamVoteYes = 16,
-                     kQ3CsTeamVoteNo = 18, kQ3CsGameVersion = 20, kQ3CsLevelStartTime = 21,
-                     kQ3CsIntermission = 22, kQ3CsFlagStatus = 23, kQ3CsShaderState = 24,
-                     kQ3CsBotInfo = 25, kQ3CsItems = 27, kQ3CsModels = 32;
-inline constexpr int kQ3MaxModels = 256, kQ3MaxSounds = 256, kQ3MaxLocations = 64;
-inline constexpr int kQ3CsSounds = kQ3CsModels + kQ3MaxModels;
-inline constexpr int kQ3CsPlayers = kQ3CsSounds + kQ3MaxSounds;
-inline constexpr int kQ3CsLocations = kQ3CsPlayers + gc::kQ3MaxClients;
-inline constexpr int kQ3CsCount = 1024;
 
 inline constexpr int32_t kQ3FrameMs = 100;  // the step most timers are counted in
 inline constexpr int kQ3BodyQueue = 8;

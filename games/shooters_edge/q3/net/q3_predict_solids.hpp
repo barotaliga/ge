@@ -10,7 +10,7 @@
 // player run ahead who stands on a brush model is carried by as far as the model's path goes
 // on to the time of the move (`q3_solid_carries`), the way the server lifts him with it.
 //
-// The traces are the server's own (q3/server/q3_space.hpp's seam over the brush tracer): the
+// The traces are the server's own (q3/net/q3_space.hpp's seam over the brush tracer): the
 // map first, then each solid, the nearest hit kept, a start inside one kept whatever follows.
 //
 // ge:summary The doors, lifts and other players a Quake III Arena client's own moves collide with
@@ -24,8 +24,8 @@
 #include <vector>
 
 #include "shooters_edge/q3/defs/q3_move.hpp"
-#include "shooters_edge/q3/server/q3_server_message.hpp"
-#include "shooters_edge/q3/server/q3_space.hpp"
+#include "shooters_edge/q3/net/q3_server_message.hpp"
+#include "shooters_edge/q3/net/q3_space.hpp"
 
 namespace shooters_edge::net {
 

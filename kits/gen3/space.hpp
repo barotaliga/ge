@@ -31,6 +31,10 @@
 //   box holds the point (a box entity counts as a body), each read at the place its wire state
 //   names (`s.origin`, `s.angles`), not where the rules moved it this frame.
 // - **Contact** (`space_contact`): whether a box in the world touches an entity's brushes or box.
+// - **Capsules** (`space_trace_capsule`, `space_clip_capsule_to_entity`, `space_contact_capsule`):
+// the box stands for its capsule
+//   against the map and every brush model (`Collide::sweep_capsule`); against an entity that is a
+//   box it is still a box, box against box.
 //
 // THE GAME comes in as `G` (its contract is above `Space`); the templates are defined in
 // space_impl.hpp: a game includes it in one file and instantiates them.
@@ -38,7 +42,7 @@
 // ge:summary The entity space: sectors, links, box queries, traces and contents through the map
 // ge:summary and the entities together, over a game's entity and trace records
 // ge:keywords entity-space sector link unlink entities-in-box trace clip-to-entities collide
-// ge:keywords point-contents entity-contact solid-encoding sweep-box box-contents
+// ge:keywords point-contents entity-contact solid-encoding sweep-box box-contents capsule
 // ge:skill gen3 shooter
 // ge:test tests/gen3_space_test.cpp
 #pragma once
@@ -76,6 +80,10 @@ struct Collide {
   bool (*sees)(void* ctx, sh::Vec3f a, sh::Vec3f b) = nullptr;
   // The contents bit the map's ladders carry (0: none; Quake II's maps have them).
   int32_t ladder = 0;
+  // `sweep` with the box standing for its capsule (kits/brush's `trace_capsule`; turned with the
+  // model). Left unset, a capsule is swept as its box.
+  Trace (*sweep_capsule)(void* ctx, sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins, sh::Vec3f maxs,
+                         int32_t model, sh::Vec3f origin, sh::Vec3f angles, int32_t mask) = nullptr;
 };
 
 inline constexpr int kSectorDepth = 4;
@@ -143,6 +151,11 @@ template <class G>
 typename G::Trace space_trace(const Space<G>& space, const typename G::Ent* ents, sh::Vec3f start,
                               sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f end, int32_t pass,
                               int32_t mask);
+// `space_trace` with the box standing for its capsule (above).
+template <class G>
+typename G::Trace space_trace_capsule(const Space<G>& space, const typename G::Ent* ents,
+                                      sh::Vec3f start, sh::Vec3f mins, sh::Vec3f maxs,
+                                      sh::Vec3f end, int32_t pass, int32_t mask);
 template <class G>
 int32_t space_point_contents(const Space<G>& space, const typename G::Ent* ents, sh::Vec3f point,
                              int32_t pass);
@@ -153,7 +166,14 @@ typename G::Trace space_clip_to_entity(const Space<G>& space, const typename G::
                                        sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins,
                                        sh::Vec3f maxs, int32_t mask);
 template <class G>
+typename G::Trace space_clip_capsule_to_entity(const Space<G>& space, const typename G::Ent& e,
+                                               sh::Vec3f start, sh::Vec3f end, sh::Vec3f mins,
+                                               sh::Vec3f maxs, int32_t mask);
+template <class G>
 bool space_contact(const Space<G>& space, sh::Vec3f mins, sh::Vec3f maxs, const typename G::Ent& e);
+template <class G>
+bool space_contact_capsule(const Space<G>& space, sh::Vec3f mins, sh::Vec3f maxs,
+                           const typename G::Ent& e);
 // Whether the map lets `a` and `b` see each other (`Collide::sees`).
 template <class G>
 bool space_sees(const Space<G>& space, sh::Vec3f a, sh::Vec3f b) {

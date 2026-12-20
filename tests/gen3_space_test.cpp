@@ -1,7 +1,8 @@
 // The kit's entity space (gen3/space.hpp) over a toy game in an empty world: the box a predicting
 // client reads written at link time, a box query listing what it meets, a trace stopped by the
 // nearer of two boxes and passing the one it is told to, a start inside a box, the contents at a
-// point, and an unlinked entity gone from every query.
+// point, an unlinked entity gone from every query, and a capsule trace asking the map's capsule
+// sweep while a box entity stays a box.
 //
 // ge:summary Test: the entity space over a toy game: links, box queries, traces, point contents
 // ge:keywords test entity-space sector link unlink trace pass-entity point-contents toy-game
@@ -142,4 +143,35 @@ TEST(contents_at_a_point_count_a_box_as_a_body_until_it_is_unlinked) {
   gn::space_unlink(w.space, e);
   CHECK(!e.r.linked);
   CHECK(gn::space_point_contents(w.space, w.ents, {0, 0, 10}, ToyGame::kEntityNone) == 0);
+}
+
+TEST(a_capsule_trace_asks_the_maps_capsule_sweep_and_meets_boxes_as_boxes) {
+  World w;
+  w.body(1, {100, 0, 0});
+  // Without a capsule sweep the map sweeps the box: the body stops both alike.
+  const ToyTrace box = gn::space_trace(w.space, w.ents, {0, 0, 0}, {}, {}, {400, 0, 0},
+                                       ToyGame::kEntityNone, ToyGame::kBody);
+  const ToyTrace plain = gn::space_trace_capsule(w.space, w.ents, {0, 0, 0}, {}, {}, {400, 0, 0},
+                                                 ToyGame::kEntityNone, ToyGame::kBody);
+  CHECK(plain.entity == 1);
+  CHECK_BITS(plain.fraction, box.fraction);
+  // A map with one: its answer, and the body still a box past it.
+  w.space.map.sweep_capsule = [](void*, sh::Vec3f, sh::Vec3f end, sh::Vec3f, sh::Vec3f, int32_t,
+                                 sh::Vec3f, sh::Vec3f, int32_t) {
+    ToyTrace t;
+    t.fraction = 0.75f;
+    t.contents = 99;
+    t.end = end;
+    return t;
+  };
+  const ToyTrace near = gn::space_trace_capsule(w.space, w.ents, {0, 0, 0}, {}, {}, {400, 0, 0},
+                                                ToyGame::kEntityNone, ToyGame::kBody);
+  CHECK(near.entity == 1);
+  CHECK_BITS(near.fraction, box.fraction);
+  const ToyTrace walls = gn::space_trace_capsule(w.space, w.ents, {0, 0, 0}, {}, {}, {400, 0, 0},
+                                                 ToyGame::kEntityNone, ToyGame::kSolid);
+  CHECK(walls.entity == ToyGame::kEntityWorld && walls.contents == 99);
+  CHECK(gn::space_trace(w.space, w.ents, {0, 0, 0}, {}, {}, {400, 0, 0}, ToyGame::kEntityNone,
+                        ToyGame::kSolid)
+            .fraction == 1);
 }

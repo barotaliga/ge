@@ -1,0 +1,51 @@
+// RETURN TO CASTLE WOLFENSTEIN'S ENTITY SPACE: the kit's space (kits/gen3/space.hpp) over the
+// server's entity (`RtcwEnt`) and trace, and the map's half over the kit's brush tracer
+// (gen3/brush_collide.hpp). The sectors, linking, the box query, the traces and the contents at a
+// point are the kit's; rtcw_space.cpp instantiates them, and callers call the kit's functions on
+// a `RtcwSpace` (the pattern of a game on the kit: a contract, the types named, nothing wrapped).
+//
+// Not yet: an entity flagged `kRtcwSvCapsule` is traced as its box (the kit has no capsule yet).
+//
+// ge:summary Return to Castle Wolfenstein's entity space: the kit's space over the server's entity
+// ge:keywords rtcw rtcw-space entity-space sector link trace point-contents brush-collide
+// ge:keywords rtcwspacegame rtcw_brush_collide
+// ge:skill shooter classic gen3
+// ge:test tests/rtcw_space_test.cpp
+#pragma once
+
+#include <cstdint>
+
+#include "gen3/space.hpp"
+#include "shooters_edge/rtcw/server/rtcw_entity.hpp"
+
+namespace ge::brush {
+class BrushTracer;
+}
+
+namespace shooters_edge::server {
+
+// What the kit's space reads of the server.
+struct RtcwSpaceGame {
+  using Ent = RtcwEnt;
+  using Trace = RtcwTrace;
+  static constexpr int kMaxEntities = gc::kRtcwMaxEntities;
+  static constexpr int kEntityNone = gc::kRtcwEntityNone;
+  static constexpr int kEntityWorld = gc::kRtcwEntityWorld;
+  static constexpr int32_t kBody = gc::kRtcwBody;
+  static constexpr int32_t kSolid = gc::kRtcwSolid;
+  static constexpr int32_t kSolidBrushModel = shooters_edge::server::kRtcwSolidBrushModel;
+  static sh::Vec3f sent_origin(const RtcwEnt& e) {
+    return {e.s.origin[0], e.s.origin[1], e.s.origin[2]};
+  }
+  static sh::Vec3f sent_angles(const RtcwEnt& e) {
+    return {e.s.angles[0], e.s.angles[1], e.s.angles[2]};
+  }
+};
+
+using RtcwCollide = ge::gen3::Collide<RtcwTrace>;
+using RtcwSpace = ge::gen3::Space<RtcwSpaceGame>;
+
+// The map's half over `tracer`, which must outlive what it is given to.
+RtcwCollide rtcw_brush_collide(ge::brush::BrushTracer& tracer);
+
+}  // namespace shooters_edge::server

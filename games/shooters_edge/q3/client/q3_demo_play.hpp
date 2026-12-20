@@ -50,7 +50,7 @@
 
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
-#include "shooters_edge/q3/server/q3_server_message.hpp"
+#include "shooters_edge/q3/net/q3_server_message.hpp"
 
 namespace shooters_edge::client {
 

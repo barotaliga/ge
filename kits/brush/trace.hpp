@@ -34,6 +34,7 @@
 // ge:keywords point-contents mask contents surface plane head-node leaf-brushes collision
 // ge:keywords extended-contents extended-limits v46 patch curve facet surface-flags symmetric-box
 // ge:keywords trace-rules rules q2 q3 map_rules set_rules remix physics
+// ge:keywords capsule sphere trace_capsule held-contents set_held_contents
 // ge:skill brush
 // ge:test tests/brush_trace_test.cpp
 #pragma once
@@ -84,6 +85,21 @@ class BrushTracer {
   // contents share a bit with `mask`.
   Trace trace(const float start[3], const float end[3], const float mins[3], const float maxs[3],
               int32_t mask, uint32_t model = 0);
+  // THE CAPSULE the box (mins, maxs) stands for, swept the same way (Quake III's rules only; under
+  // Quake II's the box is swept). About the box's middle: its radius the smaller of the half width
+  // in x and the half height (y is not read), its two half spheres' centres `axis` times (half
+  // height − radius) either side of the middle, `axis` the capsule's up in the model's frame
+  // (null: straight up). Each side's plane is pushed out by the radius and met by the half sphere
+  // nearer it: the lower one (the middle minus the offset) when the plane's normal leans along
+  // the offset, else the upper one. The swept bounds a brush's are held against are the middle's
+  // reach widened by the offset's size and the radius on each axis.
+  Trace trace_capsule(const float start[3], const float end[3], const float mins[3],
+                      const float maxs[3], int32_t mask, uint32_t model = 0,
+                      const float axis[3] = nullptr);
+  // Whether, by Quake III's rules, a sweep that never leaves a brush and a position test a patch
+  // holds report that solid's contents (on by default; off, they leave the contents as found: 0).
+  void set_held_contents(bool told) { held_contents_ = told; }
+  bool held_contents() const { return held_contents_; }
   // The contents at `p`, the same under any rules. 38: the contents of the leaf `p` falls in,
   // through model `model`'s tree. 46: the OR of the contents of the brushes of that leaf, or of
   // the model, that hold `p`.
@@ -106,12 +122,15 @@ class BrushTracer {
   Trace trace_q2(const float start[3], const float end[3], const float mins[3], const float maxs[3],
                  int32_t mask, uint32_t model);
   Trace trace_q3(const float start[3], const float end[3], const float mins[3], const float maxs[3],
-                 int32_t mask, uint32_t model);
+                 int32_t mask, uint32_t model, const float* axis);
+  Trace trace_by_rules(const float start[3], const float end[3], const float mins[3],
+                       const float maxs[3], int32_t mask, uint32_t model, const float* axis);
   int32_t contents_brushes(const float p[3], uint32_t model) const;
   // Whether the model is walked from a head node (else its own brushes and surfaces are read).
   bool model_has_tree(uint32_t model) const { return map_->family != Family::v46 || model == 0; }
   const Map* map_;
   TraceRules rules_;
+  bool held_contents_ = true;
   std::vector<uint32_t> stamp_;  // a brush's last trace
   uint32_t pass_ = 0;
   std::vector<int32_t> stack_;  // the position test's nodes

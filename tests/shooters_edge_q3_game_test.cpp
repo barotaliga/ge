@@ -21,7 +21,7 @@
 #include "check.hpp"
 #include "shooter/hit_rules.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
-#include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/net/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 
