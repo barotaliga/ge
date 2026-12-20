@@ -15,7 +15,7 @@
 #include "shooters_edge/q3/net/q3_serve_level.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/net/q3_sight.hpp"
-#include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/net/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 
 using namespace shooters_edge::net;

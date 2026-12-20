@@ -9,10 +9,10 @@
 #include "bot/brain/map_nav.hpp"
 #include "shooter/entity.hpp"
 #include "shooter/pmove.hpp"
+#include "shooters_edge/q2/defs/q2_item_table.hpp"
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/defs/q2_poses.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
-#include "shooters_edge/q2/server/q2_items.hpp"
+#include "shooters_edge/q2/defs/q2_weapon_table.hpp"
 
 namespace shooters_edge::net {
 

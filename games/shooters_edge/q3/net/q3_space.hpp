@@ -20,7 +20,7 @@
 #include "shooter/turned.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
-#include "shooters_edge/q3/server/q3_entity.hpp"
+#include "shooters_edge/q3/defs/q3_entity.hpp"
 
 namespace shooters_edge::server {
 

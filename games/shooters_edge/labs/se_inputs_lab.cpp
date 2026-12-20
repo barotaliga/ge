@@ -66,7 +66,7 @@
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "shooters_edge/q3/net/q3_serve_tv.hpp"
 #include "shooters_edge/q3/net/q3_tv.hpp"
-#include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/net/q3_brush_collide.hpp"
 #include "ui/raster.hpp"
 
 namespace {

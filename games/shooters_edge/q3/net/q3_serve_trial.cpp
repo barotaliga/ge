@@ -15,7 +15,7 @@
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_level.hpp"
-#include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/net/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 
 namespace shooters_edge::net {

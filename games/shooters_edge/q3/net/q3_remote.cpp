@@ -30,7 +30,7 @@
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/net/q3_packs.hpp"
 #include "shooters_edge/q3/net/q3_server_sheet.hpp"
-#include "shooters_edge/q3/server/q3_brush_collide.hpp"
+#include "shooters_edge/q3/net/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_worn_arms.hpp"
 #include "vfs/search.hpp"

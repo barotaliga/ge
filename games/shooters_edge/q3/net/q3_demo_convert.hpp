@@ -36,7 +36,7 @@
 #include <vector>
 
 #include "shooters_edge/q3/net/q3_tv.hpp"
-#include "shooters_edge/q3/server/q3_server_message.hpp"
+#include "shooters_edge/q3/net/q3_server_message.hpp"
 
 namespace shooters_edge::client {
 struct LiveEye;

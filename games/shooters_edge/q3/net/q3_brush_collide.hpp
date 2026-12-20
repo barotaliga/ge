@@ -9,7 +9,7 @@
 // ge:test tests/shooters_edge_q3_space_test.cpp
 #pragma once
 
-#include "shooters_edge/q3/server/q3_space.hpp"
+#include "shooters_edge/q3/net/q3_space.hpp"
 
 namespace ge::brush {
 class BrushTracer;
