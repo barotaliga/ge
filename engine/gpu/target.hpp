@@ -68,6 +68,9 @@ class Readback {
   Image take();
   // The same into `img`, reusing its storage (a frame's capture allocates nothing once warm).
   void take_into(Image& img);
+  // The texels as stored, rows packed (an RGBA16Float target's 8 bytes a texel undecoded: the
+  // window's HDR frame handed to the side device); unmaps like `take`.
+  void take_bytes(std::vector<uint8_t>& bytes);
 
  private:
   wgpu::Buffer buffer_;

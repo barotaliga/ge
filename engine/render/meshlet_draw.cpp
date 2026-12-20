@@ -212,15 +212,17 @@ void draw_dawn_meshlets(gpu::Device& device, DawnMeshletMesh& d, wgpu::CommandEn
 
   wgpu::RenderPassColorAttachment colour{};
   colour.view = target;
-  colour.loadOp = wgpu::LoadOp::Clear;
+  colour.loadOp = clear_rgba != nullptr ? wgpu::LoadOp::Clear : wgpu::LoadOp::Load;
   colour.storeOp = wgpu::StoreOp::Store;
-  colour.clearValue = {clear_rgba[0], clear_rgba[1], clear_rgba[2], clear_rgba[3]};
+  if (clear_rgba != nullptr) {
+    colour.clearValue = {clear_rgba[0], clear_rgba[1], clear_rgba[2], clear_rgba[3]};
+  }
   wgpu::RenderPassDescriptor rp{};
   rp.colorAttachmentCount = 1;
   rp.colorAttachments = &colour;
   wgpu::RenderPassDepthStencilAttachment depth_attachment{};
   depth_attachment.view = depth;
-  depth_attachment.depthLoadOp = wgpu::LoadOp::Clear;
+  depth_attachment.depthLoadOp = clear_rgba != nullptr ? wgpu::LoadOp::Clear : wgpu::LoadOp::Load;
   depth_attachment.depthStoreOp = wgpu::StoreOp::Store;
   depth_attachment.depthClearValue = 1.0f;
   if (d.depth) rp.depthStencilAttachment = &depth_attachment;

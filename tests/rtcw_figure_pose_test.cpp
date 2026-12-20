@@ -129,6 +129,13 @@ TEST(a_clip_reaches_its_frames_after_its_lead_in_and_loops) {
   c.loop_frames = 0;
   p = cl::rtcw_clip_frames(c, 2000);
   CHECK(p.from == 13 && p.to == 13);
+  // A frame longer than a fifth of a second is never waited for whole: the clock lets no frame
+  // stand further ahead than that, so the next one shows at once when its time comes.
+  c.frame_ms = 250;
+  c.initial_ms = 250;
+  c.loop_frames = 2;
+  p = cl::rtcw_clip_frames(c, 250);
+  CHECK(p.from == 10 && p.to == 11 && near(p.part, 1.0f));
 }
 
 TEST(a_skeletal_figure_loads_through_the_kit_and_hangs_its_parts) {

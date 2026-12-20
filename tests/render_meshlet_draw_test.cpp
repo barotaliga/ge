@@ -29,6 +29,7 @@
 #include "render/meshlet_draw.hpp"
 #include "render/meshlets.hpp"
 #include "render/side_depth.hpp"
+#include "render/side_image_in.hpp"
 
 namespace {
 
@@ -400,4 +401,118 @@ TEST(the_meshlet_pass_with_depth_keeps_the_nearest_surface_on_both_paths_and_daw
   // And what Dawn takes from it is that depth, exactly.
   CHECK(copied(side_depth) == side_depth);
   CHECK(d->errors.load() == 0);
+}
+
+TEST(a_side_mesh_shader_pass_composes_into_dawns_frame_with_its_depth) {
+  auto d = ge::test::test_device();
+  if (!d || d->report.backend != "vulkan") return;
+  std::string why;
+  auto side = VulkanSide::open(*d, &why);
+  if (!side || !side->caps().mesh_shaders) return;
+  // The far sphere drawn by the side device's mesh shader (green), the near one by Dawn (red) into
+  // the same frame after the side's colour and depth are taken in; the picture must equal the
+  // frame Dawn draws alone, both spheres its own, the nearer surface winning either way.
+  constexpr uint32_t kSize = 64;
+  const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+  const float far_centre[3] = {0.0f, 0.0f, 0.0f};
+  const float near_centre[3] = {0.7f, 0.0f, 1.0f};
+  std::vector<float> far_pos, near_pos;
+  std::vector<uint32_t> far_idx, near_idx;
+  sphere(far_centre, 12, 16, far_pos, far_idx);
+  sphere(near_centre, 12, 16, near_pos, near_idx);
+  const r::Meshlets far_ms = r::build_meshlets(far_pos, far_idx, 32, 24);
+  const r::Meshlets near_ms = r::build_meshlets(near_pos, near_idx, 32, 24);
+  r::MeshletView green = camera();
+  r::MeshletView red = camera();
+  red.colour[0] = 1.0f;
+  red.colour[1] = 0.0f;
+
+  const auto frame_depth = [&] {
+    return r::make_texture(*d, "test.frame.depth", kSize, kSize, 1,
+                           wgpu::TextureFormat::Depth32Float,
+                           wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::CopySrc);
+  };
+  r::DawnMeshletMesh near_mesh, far_mesh;
+  CHECK(r::create_dawn_meshlets(*d, near_ms, near_pos, wgpu::TextureFormat::RGBA8Unorm, near_mesh,
+                                &why, true));
+  CHECK(r::create_dawn_meshlets(*d, far_ms, far_pos, wgpu::TextureFormat::RGBA8Unorm, far_mesh,
+                                &why, true));
+
+  // Dawn alone: the far sphere cleared in, the near one drawn over it.
+  ge::gpu::Target alone = ge::gpu::create_target(*d, "test.alone", kSize, kSize);
+  {
+    const wgpu::Texture depth = frame_depth();
+    wgpu::CommandEncoder enc = d->device.CreateCommandEncoder();
+    r::draw_dawn_meshlets(*d, far_mesh, enc, alone.view, green, black, depth.CreateView());
+    const wgpu::CommandBuffer cb = enc.Finish();
+    d->queue.Submit(1, &cb);
+    wgpu::CommandEncoder enc2 = d->device.CreateCommandEncoder();
+    r::draw_dawn_meshlets(*d, near_mesh, enc2, alone.view, red, nullptr, depth.CreateView());
+    const wgpu::CommandBuffer cb2 = enc2.Finish();
+    d->queue.Submit(1, &cb2);
+  }
+  const ge::gpu::Image want = ge::gpu::read_now(*d, alone);
+
+  // The side's far sphere, its colour and depth taken into the frame (shared or host copy).
+  r::SideMeshletMesh side_mesh;
+  CHECK(r::create_side_meshlets(*side, far_ms, far_pos, side_mesh, &why, true));
+  const VulkanSide::ImageId colour = side->make_image(kSize, kSize, &why);
+  const VulkanSide::ImageId depth =
+      side->make_image(kSize, kSize, &why, ge::gpu::SideImageUse::depth);
+  CHECK(r::draw_side_meshlets(side_mesh, colour, green, black, &why, depth));
+  r::SideImageIn colour_in, depth_in;
+  const wgpu::Texture colour_t = r::take_side_image(*d, *side, colour, kSize, kSize,
+                                                    ge::gpu::SideImageUse::draw, colour_in, &why);
+  const wgpu::Texture depth_t = r::take_side_image(*d, *side, depth, kSize, kSize,
+                                                   ge::gpu::SideImageUse::depth, depth_in, &why);
+  CHECK(colour_t && depth_t);
+  if (!colour_t || !depth_t) return;
+  if (d->report.software) CHECK(!colour_in.shared && !depth_in.shared);  // lavapipe cannot share
+
+  // The frame's colour target, which the side's colour is copied into before Dawn draws over it.
+  ge::gpu::Target composed;
+  composed.name = "test.composed";
+  composed.texture =
+      r::make_texture(*d, "test.composed", kSize, kSize, 1, wgpu::TextureFormat::RGBA8Unorm,
+                      wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::CopySrc |
+                          wgpu::TextureUsage::CopyDst);
+  composed.view = composed.texture.CreateView();
+  composed.width = kSize;
+  composed.height = kSize;
+  const wgpu::Texture composed_depth = frame_depth();
+  r::SideDepthCopy copy;
+  r::create_side_depth_copy(*d, copy);
+  wgpu::CommandEncoder enc = d->device.CreateCommandEncoder();
+  wgpu::TexelCopyTextureInfo src{};
+  src.texture = colour_t;
+  wgpu::TexelCopyTextureInfo dst{};
+  dst.texture = composed.texture;
+  const wgpu::Extent3D size{kSize, kSize, 1};
+  enc.CopyTextureToTexture(&src, &dst, &size);
+  r::copy_side_depth(*d, copy, enc, depth_t.CreateView(), composed_depth.CreateView());
+  const wgpu::CommandBuffer cb = enc.Finish();
+  d->queue.Submit(1, &cb);
+  wgpu::CommandEncoder enc2 = d->device.CreateCommandEncoder();
+  r::draw_dawn_meshlets(*d, near_mesh, enc2, composed.view, red, nullptr,
+                        composed_depth.CreateView());
+  const wgpu::CommandBuffer cb2 = enc2.Finish();
+  d->queue.Submit(1, &cb2);
+  CHECK(r::return_side_image(*d, *side, colour, colour_in, &why));
+  CHECK(r::return_side_image(*d, *side, depth, depth_in, &why));
+  const ge::gpu::Image got = ge::gpu::read_now(*d, composed);
+  CHECK(d->errors.load() == 0);
+
+  // Both spheres show, and the composed frame is Dawn's own, an edge pixel here and there aside.
+  CHECK(got.rgba.size() == want.rgba.size());
+  if (got.rgba.size() != want.rgba.size()) return;
+  size_t reds = 0, greens = 0, apart = 0;
+  for (size_t i = 0; i + 3 < got.rgba.size(); i += 4) {
+    reds += got.rgba[i] > 128 && got.rgba[i + 1] < 64;
+    greens += got.rgba[i + 1] > 128 && got.rgba[i] < 64;
+    apart += got.rgba[i] != want.rgba[i] || got.rgba[i + 1] != want.rgba[i + 1] ||
+             got.rgba[i + 2] != want.rgba[i + 2];
+  }
+  CHECK(reds > 300);
+  CHECK(greens > 300);
+  CHECK(apart <= (reds + greens) / 100);
 }

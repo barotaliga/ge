@@ -24,7 +24,6 @@ const std::array<sh::Vec3f, 2> kBases = {sh::Vec3f{-1000, 0, 0}, sh::Vec3f{1000,
 // A client's state on a capture the flag server: pictures 1..6 the flags', models 1..3.
 dc::DemoState state(int joined_stat, int red_picture, int blue_picture) {
   dc::DemoState st;
-  st.serverinfo = {{"hostname", "ctf"}, {"ctf", "1"}};
   st.images = {"", "i_ctf1", "i_ctf1d", "i_ctf1t", "i_ctf2", "i_ctf2d", "i_ctf2t", "i_ctfj"};
   st.models = {"", "players/male/tris.md2", "players/male/flag1.md2", "players/male/flag2.md2"};
   if (joined_stat != 0) st.q2_stats[static_cast<size_t>(joined_stat)] = 7;
@@ -58,7 +57,7 @@ TEST(no_view_before_a_side_or_off_the_mod) {
   q2_read_ctf(state(0, 1, 4), kBases, true, v);
   CHECK(!v.on);
   dc::DemoState st = state(22, 1, 4);
-  st.serverinfo = {{"ctf", "0"}};
+  st.images = {"", "i_health"};  // no flag pictures: not the mod
   q2_read_ctf(st, kBases, true, v);
   CHECK(!v.on);
 }
