@@ -90,6 +90,36 @@
       "name": "deal_layer",
       "level": "fail",
       "why": "struct: ours is the older side: kits/mountain/app/cloud_field.cpp was added 2026-10-23 (#113) and the brush sky's twin 2026-10-29 (#167); git blame dates both to the cloud field's commit because the sky copied it. MPL-2.0 code a GPL directory took, which MPL-2.0 allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/q3/server/q3_delta.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct, translation: the field tables in wire order: ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/q3/server/q3_server_message.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct: the kit's explicit instantiations for this game's records, the one instantiating file every game on gen3 writes (gen3 skill); ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/q2/net/q2_net.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct: explicit template instantiations for this game's records, a list of lines any game on a shared template writes; ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/q3/net/q3_net_server.cpp",
+      "name": "(file scope)",
+      "level": "fail",
+      "why": "struct: the kit's explicit instantiations for this game's records (gen3 skill); ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "tests/shooters_edge_q3_delta_test.cpp",
+      "name": "TEST",
+      "level": "warn",
+      "why": "struct: a delta round trip (write, read back, compare), the shape every wire test takes; ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
     }
   ]
 }
