@@ -767,7 +767,7 @@ void server_receive(ServerEnd<G>& end, const ge::net::Address& from,
                     std::span<const uint8_t> datagram, int32_t now_ms) {
   if (is_out_of_band(datagram)) {
     OobPacket packet;
-    if (!read_oob(datagram, packet)) return;
+    if (!read_oob(datagram, packet, connect_packed<G>())) return;
     // SINGLE PLAYER: a server running the single-player game is nobody else's to find or join;
     // the person on this machine, who started it, plays it.
     const bool single = read_int(packet_info_value(end.game.strings[kCsServerInfo],

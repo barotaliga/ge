@@ -429,7 +429,8 @@ void client_frame(ClientEnd<G>& end, int32_t now_ms) {
       packet_info_set(info, "protocol", std::to_string(G::kProtocol));
       packet_info_set(info, "qport", std::to_string(end.config.qport));
       packet_info_set(info, "challenge", std::to_string(end.challenge));
-      client_end_detail::put(end, oob_connect(info));
+      client_end_detail::put(end,
+                             connect_packed<G>() ? oob_connect(info) : oob_connect_plain(info));
       return;
     }
     default:

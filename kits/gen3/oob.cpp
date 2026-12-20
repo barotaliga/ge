@@ -82,6 +82,12 @@ std::vector<uint8_t> oob_text(std::string_view text) {
   return out;
 }
 
+std::vector<uint8_t> oob_connect_plain(std::string_view info) {
+  std::string text = "connect \"";
+  text.append(info).append("\"");
+  return oob_text(text);
+}
+
 std::vector<uint8_t> oob_connect(std::string_view info) {
   std::vector<uint8_t> out = oob_text("connect ");
   std::string quoted;
