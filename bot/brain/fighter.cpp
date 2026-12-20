@@ -453,7 +453,7 @@ bool team_goal(Fighter& f, const ge::shooterbots::BotView& s, const Stats& st, s
       }
       // The item gone and back soon, or there: wait on it; else the items near it.
       const int32_t i = best_item(f, s, st, me, t, false, nullptr, nullptr);
-      if (i >= 0 && dist(at(i), at(area)) < kLeash * 0.6f) {
+      if (i >= 0 && dist(at(i), at(area)) < hold_reach(f, t)) {
         go_item(f, s, i);
       } else {
         go_item(f, s, area);

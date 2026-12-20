@@ -238,12 +238,23 @@ static void move_in( RtcwOracleState *o, const RtcwOracleMove *m ) {
 	pmv.pointcontents = host_contents;
 #ifdef RTCW_MP
 	memset( &pmext, 0, sizeof( pmext ) );
+	pmext.bAutoReload = m->auto_reload;
+	pmext.blockCenterViewTime = m->block_center_view_time;
 	pmv.pmext = &pmext;
 	pmv.gametype = host.gametype;
 	pmv.ltChargeTime = host.lieutenant_charge_ms;
 	pmv.soldierChargeTime = host.soldier_charge_ms;
 	pmv.engineerChargeTime = host.engineer_charge_ms;
 	pmv.medicChargeTime = host.medic_charge_ms;
+#endif
+}
+
+/* What the multiplayer move leaves in its extension record. */
+static void extension_out( RtcwOracleMove *m ) {
+#ifdef RTCW_MP
+	m->block_center_view_time = pmext.blockCenterViewTime;
+#else
+	(void)m;
 #endif
 }
 
@@ -261,6 +272,7 @@ EXPORT void rtcw_oracle_move( RtcwOracleState *o, RtcwOracleMove *m ) {
 	m->water_type = pmv.watertype;
 	m->water_level = pmv.waterlevel;
 	m->xy_speed = pmv.xyspeed;
+	extension_out( m );
 }
 
 /* THE WEAPON ALONE: `part` 0 runs the weapon step as the move runs it, 1 the aim's spread after
@@ -276,4 +288,5 @@ EXPORT void rtcw_oracle_weapon( RtcwOracleState *o, RtcwOracleMove *m, int part 
 	pm = &pmv;
 	parts[part & 1]();
 	state_out( o );
+	extension_out( m );
 }

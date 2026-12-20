@@ -186,6 +186,21 @@ void add_weapon(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose
                pose, out);
 }
 
+void add_armour(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose,
+                RtcwPosedFigure* out) {
+  const RtcwArmour& a = *pose.armour;
+  const int plates = rtcw_armour_plates(a.set);
+  const morph::FramePair rest{};
+  for (int i = 0; i < plates; ++i) {
+    const size_t slot = size_t(rtcw_armour_slot(a.set, i, pose.damage));
+    if (slot >= a.slots.size() || a.slots[slot].levels.empty()) continue;
+    const std::string_view tag = rtcw_armour_tag(a.set, i);
+    const Place at =
+        f.files.skeletal ? body_tag(f, fr, tag) : tag_of(f.torso, tag, fr.torso_frames, fr.torso);
+    add_frames(a.slots[slot], rest, at, nullptr, "armour", pose, out);
+  }
+}
+
 }  // namespace
 
 morph::FramePair rtcw_clip_frames(const RtcwClip& clip, int32_t ms) {
@@ -284,6 +299,7 @@ void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosed
     add_frames(hung.model, rest, at, hung.has_skin ? &hung.skin : nullptr, h.tag, pose, out);
   }
   if (pose.weapon != nullptr) add_weapon(f, fr, pose, out);
+  if (pose.armour != nullptr) add_armour(f, fr, pose, out);
 }
 
 }  // namespace ge::classic

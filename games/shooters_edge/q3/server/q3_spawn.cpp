@@ -22,6 +22,7 @@
 // ge:test tests/shooters_edge_q3_game_test.cpp
 #include <cstdlib>
 
+#include "gen3/spawn_text.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
@@ -30,165 +31,59 @@ namespace shooters_edge::server {
 
 namespace {
 
-constexpr size_t kTokenChars = 1024;
-constexpr size_t kSpawnVars = 64;
-constexpr size_t kSpawnVarChars = 4096;
-
-struct Cursor {
-  std::string_view text;
-  size_t pos = 0;
-  bool ended = false;  // the text ran out while looking for a token
-};
-
-// The next token: a quoted text, or a run of bytes above a space. Bytes up to a space (and those
-// with the high bit, read as negative) separate; `//` to the line's end and `/* */` are skipped.
-// False when the text ran out before one.
-bool next_token(Cursor& c, std::string& token) {
-  using ge::gen3::text_detail::at;
-  token.clear();
-  if (c.ended) return false;
-  size_t i = c.pos;
-  int ch = 0;
-  for (;;) {
-    while ((ch = at(c.text, i)) <= ' ') {
-      if (!ch) {
-        c.ended = true;
-        return false;
-      }
-      ++i;
-    }
-    if (ch == '/' && at(c.text, i + 1) == '/') {
-      i += 2;
-      while (at(c.text, i) && at(c.text, i) != '\n') ++i;
-    } else if (ch == '/' && at(c.text, i + 1) == '*') {
-      i += 2;
-      while (at(c.text, i) && (at(c.text, i) != '*' || at(c.text, i + 1) != '/')) ++i;
-      if (at(c.text, i)) i += 2;
-    } else {
-      break;
-    }
-  }
-  if (ch == '"') {
-    ++i;
-    for (;;) {
-      ch = at(c.text, i++);
-      if (ch == '"' || !ch) break;
-      if (token.size() < kTokenChars) token += static_cast<char>(ch);
-    }
-    c.pos = i < c.text.size() ? i : c.text.size();
-    return true;
-  }
-  do {
-    if (token.size() < kTokenChars) token += static_cast<char>(ch);
-    ++i;
-    ch = at(c.text, i);
-  } while (ch > 32);
-  if (token.size() == kTokenChars) token.clear();
-  c.pos = i;
-  return true;
-}
-
 void fault(Q3Game& g, std::string text) {
   if (g.fault.empty()) g.fault = "the map's entity text is damaged: " + std::move(text);
 }
 
-// One block's keys and values into `g.spawn_vars`: false at the text's end.
-bool read_vars(Q3Game& g, Cursor& c) {
-  g.spawn_vars.clear();
-  size_t chars = 0;
-  std::string key, value;
-  if (!next_token(c, key)) return false;
-  if (key.empty() || key[0] != '{') {
-    fault(g, "found '" + key + "' where an entity should open with {");
-    return false;
-  }
-  for (;;) {
-    if (!next_token(c, key)) {
-      fault(g, "the text ends inside an entity");
-      return false;
-    }
-    if (!key.empty() && key[0] == '}') break;
-    if (!next_token(c, value)) {
-      fault(g, "the text ends inside an entity");
-      return false;
-    }
-    if (!value.empty() && value[0] == '}') {
-      fault(g, "the key '" + key + "' has no value");
-      return false;
-    }
-    chars += key.size() + value.size() + 2;
-    if (g.spawn_vars.size() == kSpawnVars || chars > kSpawnVarChars) {
-      fault(g, "an entity has more keys than the 64, or more text than the 4096 bytes, one may");
-      return false;
-    }
-    g.spawn_vars.emplace_back(key, value);
-  }
-  return true;
+// One block's keys and values into `g.spawn_vars` (the kit's reader): false at the text's end
+// or on damage, which is noted.
+bool read_vars(Q3Game& g, ge::gen3::SpawnCursor& c) {
+  std::string why;
+  const ge::gen3::SpawnBlock b = ge::gen3::read_spawn_block(c, g.spawn_vars, why);
+  if (b == ge::gen3::SpawnBlock::damaged) fault(g, std::move(why));
+  return b == ge::gen3::SpawnBlock::read;
 }
 
 // A map's text value kept for the match, `\n` a line break.
 std::string_view keep_value(Q3Game& g, std::string_view value) {
-  std::string out;
-  for (size_t i = 0; i < value.size(); ++i) {
-    if (value[i] == '\\') {
-      ++i;
-      out += i < value.size() && value[i] == 'n' ? '\n' : '\\';
-    } else {
-      out += value[i];
-    }
-  }
-  return q3_keep(g, out);
+  return q3_keep(g, ge::gen3::spawn_value(value));
 }
 
-void set_field(Q3Game& g, Q3Ent& e, std::string_view key, std::string_view value) {
-  const auto is = [&](std::string_view name) { return ge::gen3::same_text(key, name); };
-  if (is("classname")) {
-    e.class_name = keep_value(g, value);
-  } else if (is("origin")) {
-    ge::gen3::scan_floats(value, e.s.origin);
-  } else if (is("model")) {
-    e.model = keep_value(g, value);
-  } else if (is("model2")) {
-    e.model2 = keep_value(g, value);
-  } else if (is("spawnflags")) {
-    e.spawn_flags = ge::gen3::read_int(value);
-  } else if (is("speed")) {
-    e.speed = ge::gen3::read_float(value);
-  } else if (is("target")) {
-    e.target = keep_value(g, value);
-  } else if (is("targetname")) {
-    e.target_name = keep_value(g, value);
-  } else if (is("message")) {
-    e.message = keep_value(g, value);
-  } else if (is("team")) {
-    e.team = keep_value(g, value);
-  } else if (is("wait")) {
-    e.wait = ge::gen3::read_float(value);
-  } else if (is("random")) {
-    e.random = ge::gen3::read_float(value);
-  } else if (is("count")) {
-    e.count = ge::gen3::read_int(value);
-  } else if (is("health")) {
-    e.health = ge::gen3::read_int(value);
-  } else if (is("dmg")) {
-    e.damage = ge::gen3::read_int(value);
-  } else if (is("angles")) {
-    ge::gen3::scan_floats(value, e.s.angles);
-  } else if (is("angle")) {
-    e.s.angles[0] = 0;
-    e.s.angles[1] = ge::gen3::read_float(value);
-    e.s.angles[2] = 0;
-  } else if (is("targetShaderName")) {
-    e.shader_name = keep_value(g, value);
-  } else if (is("targetShaderNewName")) {
-    e.shader_new_name = keep_value(g, value);
-  }
-}
+using Field = ge::gen3::SpawnField<Q3Ent, Q3Game>;
 
-struct Class {
-  std::string_view name;
-  void (*spawn)(Q3Game&, Q3Ent&);
+// The keys every entity knows, written into it before its class reads the rest.
+constexpr Field kFields[] = {
+    {"classname", [](Q3Game& g, Q3Ent& e, std::string_view v) { e.class_name = keep_value(g, v); }},
+    {"origin", [](Q3Game&, Q3Ent& e, std::string_view v) { ge::gen3::scan_floats(v, e.s.origin); }},
+    {"model", [](Q3Game& g, Q3Ent& e, std::string_view v) { e.model = keep_value(g, v); }},
+    {"model2", [](Q3Game& g, Q3Ent& e, std::string_view v) { e.model2 = keep_value(g, v); }},
+    {"spawnflags",
+     [](Q3Game&, Q3Ent& e, std::string_view v) { e.spawn_flags = ge::gen3::read_int(v); }},
+    {"speed", [](Q3Game&, Q3Ent& e, std::string_view v) { e.speed = ge::gen3::read_float(v); }},
+    {"target", [](Q3Game& g, Q3Ent& e, std::string_view v) { e.target = keep_value(g, v); }},
+    {"targetname",
+     [](Q3Game& g, Q3Ent& e, std::string_view v) { e.target_name = keep_value(g, v); }},
+    {"message", [](Q3Game& g, Q3Ent& e, std::string_view v) { e.message = keep_value(g, v); }},
+    {"team", [](Q3Game& g, Q3Ent& e, std::string_view v) { e.team = keep_value(g, v); }},
+    {"wait", [](Q3Game&, Q3Ent& e, std::string_view v) { e.wait = ge::gen3::read_float(v); }},
+    {"random", [](Q3Game&, Q3Ent& e, std::string_view v) { e.random = ge::gen3::read_float(v); }},
+    {"count", [](Q3Game&, Q3Ent& e, std::string_view v) { e.count = ge::gen3::read_int(v); }},
+    {"health", [](Q3Game&, Q3Ent& e, std::string_view v) { e.health = ge::gen3::read_int(v); }},
+    {"dmg", [](Q3Game&, Q3Ent& e, std::string_view v) { e.damage = ge::gen3::read_int(v); }},
+    {"angles", [](Q3Game&, Q3Ent& e, std::string_view v) { ge::gen3::scan_floats(v, e.s.angles); }},
+    {"angle",
+     [](Q3Game&, Q3Ent& e, std::string_view v) {
+       e.s.angles[0] = 0;
+       e.s.angles[1] = ge::gen3::read_float(v);
+       e.s.angles[2] = 0;
+     }},
+    {"targetShaderName",
+     [](Q3Game& g, Q3Ent& e, std::string_view v) { e.shader_name = keep_value(g, v); }},
+    {"targetShaderNewName",
+     [](Q3Game& g, Q3Ent& e, std::string_view v) { e.shader_new_name = keep_value(g, v); }},
 };
+
+using Class = ge::gen3::SpawnClass<Q3Game, Q3Ent>;
 
 constexpr Class kClasses[] = {
     {"info_player_start", q3_sp_player_start},
@@ -254,32 +149,29 @@ bool spawn_by_class(Q3Game& g, Q3Ent& e) {
     q3_spawn_item(g, e, item);
     return true;
   }
-  for (const Class& c : kClasses)
-    if (c.name == e.class_name) {
-      c.spawn(g, e);
-      return true;
-    }
+  if (const Class* c = ge::gen3::find_spawn_class(std::span<const Class>(kClasses), e.class_name)) {
+    c->spawn(g, e);
+    return true;
+  }
   q3_print(g,
            "No rule makes anything of a map entity of class " + std::string(e.class_name) + ".\n");
   return false;
 }
+
+// The single-player type reads `notfree` too, and every type the game's own `notq3a`.
+constexpr std::string_view kAlwaysDropped[] = {"notq3a"};
+constexpr ge::gen3::SpawnDrops kDrops{.single_type = gc::kQ3GameSinglePlayer,
+                                      .team_from = gc::kQ3GameTeam,
+                                      .single_reads_free = true,
+                                      .always = kAlwaysDropped};
 
 constexpr std::string_view kGameTypeNames[gc::kQ3GameTypeCount] = {
     "ffa", "tournament", "single", "team", "ctf", "oneflag", "obelisk", "harvester"};
 
 void spawn_from_vars(Q3Game& g) {
   Q3Ent& e = q3_spawn(g);
-  for (const auto& [key, value] : g.spawn_vars) set_field(g, e, key, value);
-
-  int32_t flag = 0;
-  if (g.set.game_type == gc::kQ3GameSinglePlayer) {
-    q3_spawn_int(g, "notsingle", "0", flag);
-    if (flag) return q3_free(g, e);
-  }
-  q3_spawn_int(g, g.set.game_type >= gc::kQ3GameTeam ? "notteam" : "notfree", "0", flag);
-  if (flag) return q3_free(g, e);
-  q3_spawn_int(g, "notq3a", "0", flag);
-  if (flag) return q3_free(g, e);
+  ge::gen3::apply_spawn_fields(std::span<const Field>(kFields), g.spawn_vars, g, e);
+  if (ge::gen3::spawn_dropped(g.spawn_vars, g.set.game_type, kDrops)) return q3_free(g, e);
 
   std::string_view only;
   if (q3_spawn_text(g, "gametype", {}, only) && g.set.game_type >= 0 &&
@@ -329,31 +221,19 @@ void spawn_world(Q3Game& g) {
 
 bool q3_spawn_text(const Q3Game& g, std::string_view key, std::string_view fallback,
                    std::string_view& out) {
-  for (const auto& [k, v] : g.spawn_vars)
-    if (ge::gen3::same_text(key, k)) {
-      out = v;
-      return true;
-    }
-  out = fallback;
-  return false;
+  return ge::gen3::spawn_text(g.spawn_vars, key, fallback, out);
 }
 
 bool q3_spawn_float(const Q3Game& g, std::string_view key, std::string_view fallback, float& out) {
-  std::string_view s;
-  const bool present = q3_spawn_text(g, key, fallback, s);
-  out = ge::gen3::read_float(s);
-  return present;
+  return ge::gen3::spawn_float(g.spawn_vars, key, fallback, out);
 }
 
 bool q3_spawn_int(const Q3Game& g, std::string_view key, std::string_view fallback, int32_t& out) {
-  std::string_view s;
-  const bool present = q3_spawn_text(g, key, fallback, s);
-  out = ge::gen3::read_int(s);
-  return present;
+  return ge::gen3::spawn_int(g.spawn_vars, key, fallback, out);
 }
 
 void q3_spawn_entities(Q3Game& g, std::string_view text) {
-  Cursor c{text};
+  ge::gen3::SpawnCursor c{text};
   g.spawning = true;
   g.spawn_vars.clear();
   if (!read_vars(g, c)) {

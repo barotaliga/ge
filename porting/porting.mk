@@ -35,7 +35,9 @@ golden-q3-move:
 	porting/parity/q3-move/record.sh $(ARGS) $(Q3)
 
 # Rewrites tests/golden/rtcw_move_sp.txt and rtcw_move_mp.txt from Return to Castle Wolfenstein's
-# own move, built natively as a library the recorder loads (porting/parity/rtcw-move/README.md).
+# own move, built natively as a library the recorder loads (porting/parity/rtcw-move/README.md);
+# ARGS=hands rewrites tests/golden/rtcw_hands_sp.txt from its weapon step alone (ARGS=hands-mp:
+# rtcw_hands_mp.txt).
 # Needs a built ge_classic and the reference checkout beside this one (RTCW=path).
 RTCW ?= ../rtcw
 golden-rtcw-move:

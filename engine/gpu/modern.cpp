@@ -128,8 +128,9 @@ ModernVerdict modern_verdict(const ModernInputs& in, ModernFeature f) {
       } else {
         // MetalFX's frame interpolator runs on the side path (MetalSide::interpolate); the frame
         // loop does not present its frames yet.
-        v = native_verdict(v, in.native, in.native.frame_gen == "metalfx",
-                           "This Mac has no MetalFX frame interpolator (it needs macOS 26).",
+        const char* lack =
+            in.native.frame_gen_why == kFrameGenRefused ? kFrameGenRefused : kFrameGenTooOld;
+        v = native_verdict(v, in.native, in.native.frame_gen == "metalfx", lack,
                            "Frame generation is not yet presented by the window.",
                            "Frame generation needs the native side path, which this build does "
                            "not have.");
