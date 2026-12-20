@@ -588,7 +588,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aib.idle | idle | stand, crouch-idle by chance, look about | game | missing | rank 2:  |
 | aib.inspect_friendly | inspect a friend | goes to see a friend who is in combat or calling | game | missing | rank 2:  |
 | aib.inspect_sound | inspect a sound | goes to where a sound was heard | game | missing | rank 1:  |
-| aib.inspect_body | inspect a body | goes to a friend's corpse; corpse sighting shares what the dead friend saw | game | missing | rank 2:  |
+| aib.inspect_body | inspect a body | goes to a friend's corpse; corpse sighting shares what the dead friend saw | game | partial | rank 2: rtcw/server/rtcw_cast_seen marks a dead or fighting friend for inspection; going there is missing |
 | aib.chase_goal | follow a leader | follows a leader (an ally following the player, a marker) at a distance, idling when near | game | missing | rank 1:  |
 | aib.orders | player orders allies | activating a friendly cast makes it follow or stay (with its follow, stay or deny line) | game | missing | rank 2:  |
 | aib.door_marker | use doors | uses trigger_aidoor markers to open and pass doors | game | missing | rank 1:  |
@@ -628,15 +628,15 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiev.blocks | per-character blocks | an ainame block holds event lines, each with an optional parameter and a braced list of actions; the parser reports missing braces and unknown words as errors | game | done | rtcw/server/rtcw_script.hpp (RtcwScriptFile): blocks, events, actions, attributes, faults by line |
 | aiev.spawn | spawn | run as each character is spawned | game | missing | rank 1:  |
 | aiev.playerstart | playerstart | run when the player presses the start arrow on the briefing | game | missing | rank 1:  |
-| aiev.enemysight | enemysight [name] | an enemy seen for the first time (once only), filtered by its name | game | missing | rank 1:  |
-| aiev.sight | sight [name] | a non-enemy seen for the first time (once only) | game | missing | rank 1:  |
+| aiev.enemysight | enemysight [name] | an enemy seen for the first time (once only), filtered by its name | game | partial | rank 1: rtcw/server/rtcw_cast_seen takes enemies (inner radius, alert, a friend's) and calls it once a body; calling it from the frame is missing |
+| aiev.sight | sight [name] | a non-enemy seen for the first time (once only) | game | partial | rank 1: rtcw/server/rtcw_cast_seen says when a sighting calls it; calling it from the frame is missing |
 | aiev.enemydead | enemydead [name] | the character's enemy has died | game | missing | rank 1:  |
 | aiev.trigger | trigger <name> | another script triggered this character by an identifier | game | missing | rank 1:  |
 | aiev.pain | pain [health] | the character was hurt; a number answers when the hit took the health from above it to at or below it | game | missing | rank 1:  |
 | aiev.death | death [name] | the character died, filtered by the killer's name | game | missing | rank 1:  |
 | aiev.activate | activate [name] | someone used the character (the player pressing use on an ally) | game | missing | rank 1:  |
-| aiev.enemysightcorpse | enemysightcorpse [name] | an enemy's corpse seen for the first time | game | missing | rank 2:  |
-| aiev.friendlysightcorpse | friendlysightcorpse | a friend's corpse seen for the first time | game | missing | rank 2:  |
+| aiev.enemysightcorpse | enemysightcorpse [name] | an enemy's corpse seen for the first time | game | partial | rank 2: rtcw/server/rtcw_cast_seen says when a sighting calls it; calling it from the frame is missing |
+| aiev.friendlysightcorpse | friendlysightcorpse | a friend's corpse seen for the first time | game | partial | rank 2: rtcw/server/rtcw_cast_seen says when a sighting calls it (once a level); calling it from the frame is missing |
 | aiev.avoiddanger | avoiddanger [what] | the character is moving away from danger (a grenade, flames) | game | missing | rank 2:  |
 | aiev.blocked | blocked [name] | the character's path is blocked by someone | game | missing | rank 2:  |
 | aiev.statechange | statechange [old new] | the character's alert state changed (relaxed, query, alert, combat) | game | missing | rank 1:  |
