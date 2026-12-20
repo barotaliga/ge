@@ -19,7 +19,6 @@ namespace ge::classic::content {
 namespace {
 
 constexpr std::string_view kPlayers = "models/players/";
-constexpr int kLevels = 3;
 
 bool held(const SearchPath& files, const std::string& name) {
   std::vector<uint8_t> store;
@@ -103,23 +102,10 @@ bool open_first(const SearchPath& files, std::initializer_list<std::string> name
 
 bool open_q3_model(const SearchPath& files, const std::string& name, Q3Model& out,
                    std::string& error) {
-  out.levels.clear();
-  error.clear();
-  const size_t dot = name.rfind('.');
-  const std::string stem = name.substr(0, dot);
-  for (int level = 0; level < kLevels; ++level) {
-    const std::string file = level == 0 ? name : stem + "_" + std::to_string(level) + ".md3";
-    std::vector<uint8_t> store;
-    const std::span<const uint8_t> bytes = find_file(files, file, store);
-    if (bytes.empty()) break;
-    morph::Model model;
-    if (!morph::read_model(bytes, file, &model, &error)) {
-      out.levels.clear();
-      return false;
-    }
-    out.levels.push_back(std::move(model));
-  }
-  return !out.levels.empty();
+  const gen3::LodFind find = [&files](const std::string& file, std::vector<uint8_t>& store) {
+    return find_file(files, file, store);
+  };
+  return gen3::open_lod_model(find, name, out, error);
 }
 
 std::vector<std::string> q3_skin_file_names(const Q3FigureAsk& ask, std::string_view part) {

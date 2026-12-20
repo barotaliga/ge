@@ -153,7 +153,15 @@ std::vector<std::string> pictures(const gc::Ctx& ctx, sb::HotSpots& h, const fs:
   std::vector<std::string> out;
 #if SE_HOT_MAP
   namespace lv = shooters_edge::livemap;
-  const std::string id = h.game == "quake2" ? "q2" : h.game == "quake3" ? "q3" : "q1";
+  const std::string id = h.game == "quake"    ? "q1"
+                         : h.game == "quake2" ? "q2"
+                         : h.game == "quake3" ? "q3"
+                                              : "";
+  if (id.empty()) {
+    why = "the hot spots name no game this program plays (game " +
+          (h.game.empty() ? std::string("unset") : h.game) + ")";
+    return out;
+  }
   cl::SearchPath files;
   if (!game_files(ctx, id, files, why)) return out;
   std::vector<uint8_t> pal_store, bsp_store;

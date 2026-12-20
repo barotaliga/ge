@@ -49,7 +49,8 @@ constexpr ModSetting kModSettings[] = {
     {"skill", "1", "The monsters' skill.",
      "0: easy; 1: normal (the default); 2: hard; 3: nightmare", con::CvarKind::number, false},
     {"teamplay", "0", "The team rules as the mod reads them.",
-     "0: every player for himself (the default); 1..N: that team mode, as the mod numbers them",
+     "0: no teams, everyone plays alone (the default); 1..N: that team mode, as the mod numbers "
+     "them",
      con::CvarKind::number, true, false, "deathmatch team"},
     {"coop", "0", "Whether a single-player program plays its cooperative game.",
      "0: not cooperative (the default); 1: cooperative, with deathmatch 0", con::CvarKind::number,

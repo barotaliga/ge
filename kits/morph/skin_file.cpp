@@ -68,7 +68,35 @@ class Words {
 
 }  // namespace
 
-SkinFile read_skin_file(std::string_view text) {
+namespace {
+
+std::string lower(std::string s) {
+  std::transform(s.begin(), s.end(), s.begin(),
+                 [](unsigned char c) { return char(c >= 'A' && c <= 'Z' ? c + 32 : c); });
+  return s;
+}
+
+constexpr size_t kKindCap = 64;  // a model's kind is cut here
+
+// A decimal number at the word's start (a sign, digits, a point, digits); 0 when none.
+float gen_number(std::string_view w) {
+  size_t i = 0;
+  double sign = 1;
+  if (i < w.size() && (w[i] == '-' || w[i] == '+')) sign = w[i++] == '-' ? -1 : 1;
+  double whole = 0, part = 0, place = 1;
+  for (; i < w.size() && w[i] >= '0' && w[i] <= '9'; ++i) whole = whole * 10 + (w[i] - '0');
+  if (i < w.size() && w[i] == '.') {
+    for (++i; i < w.size() && w[i] >= '0' && w[i] <= '9'; ++i) {
+      part = part * 10 + (w[i] - '0');
+      place *= 10;
+    }
+  }
+  return float(sign * (whole + part / place));
+}
+
+}  // namespace
+
+SkinFile read_skin_file(std::string_view text, SkinRead how) {
   SkinFile skin;
   Words words(text);
   std::string name, material;
@@ -76,12 +104,28 @@ SkinFile read_skin_file(std::string_view text) {
     words.comma();
     if (name.find("tag_") != std::string::npos) continue;
     words.next(material);
+    name = lower(std::move(name));
+    if (how.models && name.find("md3_") != std::string::npos) {
+      name.resize(std::min(name.size(), kKindCap));
+      skin.models.push_back({name, material});
+      continue;
+    }
+    if (how.models && name.find("playerscale") != std::string::npos) {
+      skin.scale = gen_number(material);
+      continue;
+    }
     name.resize(std::min(name.size(), kNameCap));
-    std::transform(name.begin(), name.end(), name.begin(),
-                   [](unsigned char c) { return char(c >= 'A' && c <= 'Z' ? c + 32 : c); });
     skin.pairs.push_back({name, material});
   }
   return skin;
+}
+
+std::string_view skin_model(const SkinFile& skin, std::string_view kind) {
+  const std::string want = lower(std::string(kind));
+  for (const SkinFile::Hung& h : skin.models) {
+    if (h.kind == want) return h.path;
+  }
+  return {};
 }
 
 std::string_view surface_material(const Surface& surface, const SkinFile* skin, int skin_number) {

@@ -25,11 +25,11 @@ ge::brush::Entity entity(std::vector<std::pair<std::string, std::string>> pairs)
 
 TEST(game_of_reads_the_records_key) {
   ge::net::Status s;
-  CHECK(sh::hub_game_of(s) == "q1");
+  CHECK(sh::hub_game_of(s).empty());  // none named: no game told, never Quake
   s.keys = {{"fraglimit", "20"}, {"*game", "q2"}};
   CHECK(sh::hub_game_of(s) == "q2");
   s.keys = {{"*game", "../q9"}};
-  CHECK(sh::hub_game_of(s) == "q1");
+  CHECK(sh::hub_game_of(s).empty());
 }
 
 TEST(still_view_prefers_the_intermission_spot) {

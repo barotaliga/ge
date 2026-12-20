@@ -65,6 +65,11 @@ struct NetPlayer {
 // The protocol's copy of a move state, and the move state a client starts from.
 NetPlayer quantize_player(const MoveState& s);
 MoveState unquantize_player(const NetPlayer& n, const MoveSettings& set);
+// The crouch a state starts in, which the protocol does not carry: a body that crouches
+// (`MoveSettings::body`, classic remix's `cr_player_collision`) is taken as crouched where its
+// standing box is not free, as under a roof a crouch went under (the server keeps it crouched
+// there whatever the keys say). Elsewhere the first command crouches it again or not.
+void acked_crouch(MoveState& s, const MoveSettings& set, const MoveWorld& world);
 
 // What the server would send of player slot `slot` after its frame, and the ms since it last ran
 // that player's command (at most 255).

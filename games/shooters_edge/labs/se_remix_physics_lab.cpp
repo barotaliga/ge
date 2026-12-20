@@ -14,6 +14,9 @@
 // THE COLLISION'S PLACES: half a unit over the floor (does the body stand?), rising 12 over the
 // floor into a ledge 28 high and 24 over into one 40 high (does it climb?): a collision set is
 // known by its answers, whatever body runs it. The three sets' own numbers stand beside them.
+// THE BOXES (`cr_player_collision`): each game's rules giving their players each game's standing,
+// crouched and dead boxes (shooter/body_boxes.hpp); a gap 31 wide only the narrower box fits
+// through, and roofs 44 and 32 high only a crouched box fits under.
 // The harm a fall does is the rules' (the classic arena's `sv_falldamage`), held by
 // tests/shooters_edge_remix_test.cpp, not here.
 //
@@ -25,6 +28,7 @@
 // ge:keywords lab se-remix-physics cr_physics classic-remix movement-feel strafe-jump bunny-hop
 // ge:keywords sv_physics pm_airaccel pm_airwish pm_swimscale run-speed air-gain swim-speed
 // ge:keywords stair-jump double-jump pm_collision air-step collision-set pairing q1 q2 q3
+// ge:keywords cr_player_collision sv_body body-boxes crouch player-box gap roof
 // ge:skill shooter labs
 // ge:test tests/shooters_edge_remix_test.cpp
 // A build without the games it compares has no such lab (the three games' moves side by side;
@@ -46,11 +50,13 @@
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
+#include "shooter/body_boxes.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/settings.hpp"
 #include "shooter/world.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
+#include "shooters_edge/q1/defs/q1_move.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
@@ -76,6 +82,11 @@ constexpr float kFloorHalf = 4088;
 
 constexpr std::string_view kGames[] = {"q1", "q2", "q3"};
 
+// A solid box laid on the floor: a wall beside a gap, or a roof over a passage.
+struct Slab {
+  float lo[3], hi[3];
+};
+
 // The floor, written and read back as a map of brushes.
 struct Floor {
   br::Map map;
@@ -84,7 +95,8 @@ struct Floor {
   std::string error;
 
   // `ledge`: a step that high fills the floor's +x half (its edge at x 0): a stair, or a wall.
-  explicit Floor(bool pool, float ledge = 0) {
+  // `slabs`: more solid boxes on the floor.
+  explicit Floor(bool pool, float ledge = 0, std::span<const Slab> slabs = {}) {
     br::BrushWorld w;
     w.models.resize(1);
     const float lo[3] = {-kFloorHalf, -kFloorHalf, -16}, hi[3] = {kFloorHalf, kFloorHalf, 0};
@@ -99,6 +111,8 @@ struct Floor {
     const float water_lo[3] = {-kFloorHalf, -kFloorHalf, 0},
                 water_hi[3] = {kFloorHalf, kFloorHalf, kPoolTop};
     if (pool) w.models[0].push_back(br::box_brush(water_lo, water_hi, sh::kSqWater, "world/water"));
+    for (const Slab& slab : slabs)
+      w.models[0].push_back(br::box_brush(slab.lo, slab.hi, sh::kSqSolid, "world/floor"));
     std::vector<uint8_t> bytes;
     ok = br::write_brush_world(w, &bytes, &error) && br::read_bsp(bytes, &map, &error);
     if (ok) tracer = std::make_unique<br::BrushTracer>(map);
@@ -114,11 +128,11 @@ struct Floor {
 };
 
 // What the hands hold for one command: the view's yaw (degrees), the forward and side keys
-// (-1, 0 or 1) and the jump.
+// (-1, 0 or 1), the jump and the crouch (down on the up axis).
 struct Hands {
   double yaw = 0;
   int forward = 0, side = 0;
-  bool jump = false;
+  bool jump = false, crouch = false;
 };
 
 // ONE GAME'S BODY, WEARING A PHYSICS: placed, stepped a command at a time and read, whichever
@@ -141,12 +155,19 @@ struct Q1Body : Body {
   sh::MoveWorld world;
   sh::MoveState s;
 
-  Q1Body(const Floor& f, std::span<const std::string_view> lines, std::string& error)
+  // `body`: the boxes `cr_player_collision` hands the players (the server line `sv_body`), run by
+  // Quake's own move (the one that crouches a body); null: the rules' own box.
+  Q1Body(const Floor& f, std::span<const std::string_view> lines, const sh::BodyBoxes* body,
+         std::string& error)
       : world(f.solids()) {
     for (const std::string_view line : lines) {
       if (line.starts_with("set ")) continue;  // the rules' own (sv_falldamage)
       const size_t sp = line.find(' ');
       if (!sh::set_setting(set, line.substr(0, sp), line.substr(sp + 1), error)) return;
+    }
+    if (body != nullptr) {
+      set.move.body = body;
+      ge::classic::q1_plays(set.move);
     }
     wish = std::min(400.0, double(set.move.maxspeed));
     cap = set.move.air_wish_cap;
@@ -165,6 +186,7 @@ struct Q1Body : Body {
     c.forward = int16_t(400 * h.forward);
     c.side = int16_t(400 * h.side);
     c.buttons = h.jump ? sh::kButtonJump : 0;
+    c.up = int16_t(h.crouch ? -400 : 0);
     sh::player_move(s, c, set.move, world);
   }
   Vec3f origin() const override { return s.origin; }
@@ -178,8 +200,9 @@ struct Q2Body : Body {
   pr::MoveFeel feel;
   gc::Q2Move pm;
 
-  Q2Body(const Floor& f, const pr::MoveFeel& worn) : feel(worn) {
+  Q2Body(const Floor& f, const pr::MoveFeel& worn, const sh::BodyBoxes* body) : feel(worn) {
     brushes.tracer = f.tracer.get();
+    if (body != nullptr) feel.body = static_cast<uint8_t>(sh::body_number(body));
     wish = std::min(400.0, double(feel.max_speed));
     // The body's air: the strafing rule at 10 with an air acceleration set, else 1 by the whole
     // wish.
@@ -201,7 +224,7 @@ struct Q2Body : Body {
     c.angles[1] = int16_t(int(std::floor(h.yaw * 65536 / 360 + 0.5)) & 0xffff);
     c.forward = int16_t(400 * h.forward);
     c.side = int16_t(400 * h.side);
-    c.up = h.jump ? gc::kSqJumpUp : 0;
+    c.up = h.jump ? gc::kSqJumpUp : h.crouch ? int16_t(-gc::kSqJumpUp) : 0;
     pm.cmd = c;
     gc::q2_move(pm, brushes.world());
     pm.changed = false;
@@ -221,9 +244,11 @@ struct Q2Body : Body {
 struct Q3Body : Body {
   gc::Q3BrushWorld brushes;
   const pr::Q3Physics* worn;
+  const sh::BodyBoxes* body;
   gc::Q3PlayerState ps{};
 
-  Q3Body(const Floor& f, const pr::Q3Physics* physics) : worn(physics) {
+  Q3Body(const Floor& f, const pr::Q3Physics* physics, const sh::BodyBoxes* boxes)
+      : worn(physics), body(boxes) {
     brushes.tracer = f.tracer.get();
     const gc::Q3Feel feel = worn != nullptr ? worn->feel : gc::Q3Feel{};
     wish = worn != nullptr ? worn->speed : 320;
@@ -241,11 +266,12 @@ struct Q3Body : Body {
       m.feel = worn->feel;
       m.collision = sh::collision_by_number(worn->collision);
     }
+    m.body = body;
     m.cmd.server_time = ps.command_time + msec;
     m.cmd.angles[1] = int(std::floor(h.yaw * 65536 / 360 + 0.5)) & 0xffff;
     m.cmd.forward_move = int8_t(127 * h.forward);
     m.cmd.right_move = int8_t(127 * h.side);
-    m.cmd.up_move = h.jump ? int8_t{127} : int8_t{0};
+    m.cmd.up_move = h.jump ? int8_t{127} : h.crouch ? int8_t{-127} : int8_t{0};
     gc::q3_move(ps, m, brushes.world());
   }
   Vec3f origin() const override { return {ps.origin[0], ps.origin[1], ps.origin[2]}; }
@@ -257,20 +283,21 @@ struct Q3Body : Body {
 const sh::CollisionSet& set_of(std::string_view physics) { return *sh::collision_set(physics); }
 
 // `body`'s game on `f` wearing `physics`, the floor traced by the rules that go with the set
-// played, as a server sets them when the map starts.
+// played, as a server sets them when the map starts. `boxes`: the boxes the players take
+// (`cr_player_collision`); null: the rules' own.
 std::unique_ptr<Body> make_body(Floor& f, std::string_view body, std::string_view physics,
-                                std::string& error) {
+                                std::string& error, const sh::BodyBoxes* boxes = nullptr) {
   f.tracer->set_rules(set_of(physics).trace_rules);
   if (body == "q1") {
     const pr::RemixPhysics* worn = pr::remix_physics("q1", physics);
     return std::make_unique<Q1Body>(
-        f, worn != nullptr ? worn->lines : std::span<const std::string_view>(), error);
+        f, worn != nullptr ? worn->lines : std::span<const std::string_view>(), boxes, error);
   }
   if (body == "q2") {
     const pr::MoveFeel* worn = pr::q2_feel_as(physics);
-    return std::make_unique<Q2Body>(f, worn != nullptr ? *worn : pr::MoveFeel{});
+    return std::make_unique<Q2Body>(f, worn != nullptr ? *worn : pr::MoveFeel{}, boxes);
   }
-  return std::make_unique<Q3Body>(f, pr::q3_physics_as(physics));
+  return std::make_unique<Q3Body>(f, pr::q3_physics_as(physics), boxes);
 }
 
 std::string label_of(std::string_view body, std::string_view physics) {
@@ -440,6 +467,101 @@ void sets_table(gl::Lab& lab) {
   lab.table(table);
 }
 
+// THE BOXES (`cr_player_collision`): each game's rules handing their players each game's boxes.
+// Through a gap 31 wide only Quake III Arena's box (30 across) fits; under a roof 44 high only a
+// crouched box fits (Quake II's 28 tall, Quake III Arena's 40), and under one 32 high only Quake
+// II's. Quake's box never crouches. Each run starts 60 short of the slabs and holds the keys for
+// four seconds; it passed when the box came out the far side.
+constexpr float kGap = 31, kRoofHigh = 44, kRoofLow = 32;
+constexpr float kSlabFar = 64;  // the slabs run from x 0 to here
+constexpr double kPassS = 4;
+
+bool passes(Body& b, bool crouch) {
+  b.place({-60, 0, 24.5f}, {});
+  Hands h;
+  h.forward = 1;
+  h.crouch = crouch;
+  for (int i = 0; i * kMsec * 0.001 < kPassS; ++i) b.step(h, kMsec);
+  return b.origin().x > kSlabFar + 20;
+}
+
+// Each game's three boxes from the side, one panel apart: the standing box's outline, the crouched
+// box's and the dead box's, so the gap and the roofs above read against them.
+void boxes_shot(gl::Lab& lab) {
+  if (!lab.wants("boxes")) return;
+  gl::LineChart c;
+  c.spikes = false;
+  c.frame = {"THE PLAYERS' BOXES BY GAME",
+             "standing, crouched and dead, from the side; panels 80 apart",
+             "across (units)",
+             "height over the feet (units)",
+             960,
+             420};
+  const sh::BodyBoxes* bodies[] = {&sh::kQ1Body, &sh::kQ2Body, &sh::kQ3Body};
+  for (int n = 0; n < 3; ++n) {
+    const sh::BodyBoxes& b = *bodies[n];
+    const double x0 = n * 80.0;
+    const auto outline = [&](const char* what, float top) {
+      const double l = x0 - b.half, r = x0 + b.half, t = top - b.bottom;
+      c.traces.push_back(
+          {std::string(pr::physics_game(b.id)) + ", " + what, {l, r, r, l, l}, {0, 0, t, t, 0}});
+    };
+    outline("standing", b.stand_top);
+    if (b.crouches) outline("crouched", b.crouch_top);
+    if (b.dead_top != b.stand_top) outline("dead", b.dead_top);
+  }
+  c.rules = {kRoofLow, kRoofHigh};
+  const gl::Chart ch = gl::line_chart(c);
+  lab.shot({"boxes",
+            ch.title,
+            "Quake's, Quake II's and Quake III Arena's player boxes as the rules hand them under "
+            "cr_player_collision: the standing box, the crouched box (Quake has none) and the "
+            "dead box (Quake's is the standing one). The dashed lines are the roofs of the box "
+            "run: 32 and 44 over the floor.",
+            "Quake III Arena's box is two units narrower; only crouched boxes fit under 44, only "
+            "Quake II's under 32",
+            {}},
+           gl::to_picture(ch.plot));
+}
+
+void boxes_table(gl::Lab& lab, std::string& error) {
+  const float far_wall = kFloorHalf - 8;
+  const Slab gap[] = {{{0, kGap / 2, 0}, {kSlabFar, far_wall, 1024}},
+                      {{0, -far_wall, 0}, {kSlabFar, -kGap / 2, 1024}}};
+  const Slab high[] = {{{0, -far_wall, kRoofHigh}, {kSlabFar, far_wall, 1024}}};
+  const Slab low[] = {{{0, -far_wall, kRoofLow}, {kSlabFar, far_wall, 1024}}};
+  Floor gap_floor(false, 0, gap), high_floor(false, 0, high), low_floor(false, 0, low);
+  if (!gap_floor.ok || !high_floor.ok || !low_floor.ok) {
+    lab.fail("se-remix-physics: the gap or a roof did not build: " + gap_floor.error +
+                 high_floor.error + low_floor.error,
+             "Read the brush writer's reason above. Skill: brush.");
+    return;
+  }
+  gl::LabTable table{"THE BOXES UNDER CR_PLAYER_COLLISION",
+                     {"rules", "boxes", "through a gap 31 wide", "standing under a roof 44 high",
+                      "crouched under a roof 44 high", "crouched under a roof 32 high"},
+                     {}};
+  for (const std::string_view rules : kGames)
+    for (const std::string_view body : kGames) {
+      const sh::BodyBoxes* boxes = sh::body_boxes(body);
+      const auto fresh = [&](Floor& f) { return make_body(f, rules, rules, error, boxes); };
+      const bool through = passes(*fresh(gap_floor), false);
+      const bool standing = passes(*fresh(high_floor), false);
+      const bool crouched_high = passes(*fresh(high_floor), true);
+      const bool crouched_low = passes(*fresh(low_floor), true);
+      const std::string key = "box." + std::string(rules) + "." + std::string(body);
+      lab.metric(
+          key,
+          (through ? 1 : 0) + (standing ? 2 : 0) + (crouched_high ? 4 : 0) + (crouched_low ? 8 : 0),
+          "bits");
+      table.rows.push_back({std::string(pr::physics_game(rules)),
+                            std::string(pr::physics_game(body)) + "'s", yes_no(through),
+                            yes_no(standing), yes_no(crouched_high), yes_no(crouched_low)});
+    }
+  lab.table(table);
+  boxes_shot(lab);
+}
+
 void run(gl::Lab& lab) {
   Floor floor(false), pool(true), near_ledge(false, 28), far_ledge(false, 40);
   if (!floor.ok || !pool.ok || !near_ledge.ok || !far_ledge.ok) {
@@ -550,6 +672,7 @@ void run(gl::Lab& lab) {
   }
   lab.table(places);
   sets_table(lab);
+  boxes_table(lab, error);
 
   for (const std::string_view physics : kGames) {
     const std::string whose = std::string(pr::physics_game(physics));
@@ -663,7 +786,8 @@ const gl::LabSpec kSpec{
     "cr_physics (games/shooters_edge/profiles/remix_arsenal.hpp, shooter/collision_sets.hpp)",
     "shooter",
     "Does each game's body, wearing another game's physics by cr_physics, run, strafe-jump, swim, "
-    "climb and collide like that game?",
+    "climb and collide like that game? And does each game's box (cr_player_collision) fit where "
+    "that game's player would?",
     {},
     "",
     run,

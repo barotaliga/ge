@@ -16,11 +16,11 @@
 // no place in the target's entity list and is dropped.
 //
 // THE SIGNON: the level's start (`serverinfo`) becomes the server data (protocol 28, the game
-// folder `ConvertOptions::game`, the level's title and the movement settings of a deathmatch
-// server), the server info stuffed as `fullserverinfo` (most clients, deathmatch or coop off the
-// game type, the map), the model and sound lists in chunks, then what the source sent before its
-// first frame (the baselines, the statics, the light styles, the names) as records of time 0, and
-// a stuffed `skins`, after which a client draws.
+// folder `ConvertOptions::game`, `id1` when it names none, the level's title and the movement
+// settings of a deathmatch server), the server info stuffed as `fullserverinfo` (most clients,
+// deathmatch or coop off the game type, the map), the model and sound lists in chunks, then what
+// the source sent before its first frame (the baselines, the statics, the light styles, the names)
+// as records of time 0, and a stuffed `skins`, after which a client draws.
 //
 // A FRAME is a block that carries the server's time (`time`): one record to everyone of its
 // milliseconds since the last frame (at least 1; a gap over 255 is written as records of 255
@@ -65,6 +65,11 @@
 namespace shooters_edge::client {
 
 namespace {
+
+// The game folder the target names: the one asked for, else Quake's own.
+std::string game_folder(const DemoConvert& c) {
+  return c.options.game.empty() ? std::string("id1") : c.options.game;
+}
 
 // The target's record kinds.
 constexpr int kRecSingle = 4, kRecStats = 5, kRecAll = 6;
@@ -237,7 +242,7 @@ struct SingleConvert final : ConvertStream {
     sd.u8(11);  // serverdata: protocol, server count, game folder, time, title, movement
     sd.i32(28);
     sd.i32(static_cast<int32_t>(c.notes.levels));
-    sd.str(c.options.game);
+    sd.str(game_folder(c));
     sd.f32(0);
     sd.str(title);
     static constexpr float kMove[10] = {800, 100, 320, 500, 10, 10, 10, 4, 4, 1};
@@ -246,7 +251,7 @@ struct SingleConvert final : ConvertStream {
     sd.str("fullserverinfo \"\\maxclients\\" + std::to_string(max_clients) + "\\deathmatch\\" +
            std::to_string(game_type != 0 ? 1 : 0) + "\\coop\\" +
            std::to_string(game_type == 0 && max_clients > 1 ? 1 : 0) + "\\*gamedir\\" +
-           c.options.game + "\\map\\" + map + "\"\n");
+           game_folder(c) + "\\map\\" + map + "\"\n");
     record(out, 0, kRecAll, 0, sd);
     name_lists(out, 46, sounds);  // soundlist
     name_lists(out, 45, models);  // modellist
@@ -767,7 +772,7 @@ struct SingleConvert final : ConvertStream {
   // the level's start).
   void write_level(DemoConvert& c, std::vector<uint8_t>& out) {
     ClientLevel l;
-    l.game = c.options.game;
+    l.game = game_folder(c);
     l.title = title;
     l.player = pov;
     l.server_count = static_cast<int>(c.notes.levels);
@@ -776,7 +781,7 @@ struct SingleConvert final : ConvertStream {
     l.server_info = "\\maxclients\\" + std::to_string(max_clients) + "\\deathmatch\\" +
                     std::to_string(level_game_type != 0 ? 1 : 0) + "\\coop\\" +
                     std::to_string(level_game_type == 0 && max_clients > 1 ? 1 : 0) +
-                    "\\*gamedir\\" + c.options.game + "\\map\\" + map;
+                    "\\*gamedir\\" + game_folder(c) + "\\map\\" + map;
     rec.level(out, level_base, l, c.notes);
     clock = level_base;
     level_pending = false;
