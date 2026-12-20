@@ -466,6 +466,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   std::vector<sb::HeardSound> heard;                                 // this frame's sounds taken in
   std::vector<sh::Vec3f> spam_spots;  // where enemies come in by (spam.hpp)
   std::vector<int32_t> spam_from;     // per spot, the node near its area it is fired from
+  const std::vector<sh::Vec3f>* hot_camps = nullptr;  // (`hotcamp`) the file's camping spots
   size_t spam_hot = SIZE_MAX;  // (`hotspam`) the first spot from the server's hot file (none)
   std::vector<FoeRead> foes;   // each enemy as believed, by entity (temper.hpp)
   std::vector<ButtonSpot> button_spots;  // the map's buttons (buttons.hpp)

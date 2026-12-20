@@ -718,6 +718,10 @@ namespace ge::shooterbots {
 //   anyone with the best armour, a mega's health and 10+ rockets hunts at once (`duel_hunting`);
 //   without the best armour it calls the push on it (`duel_quiet`); the show-up rocket's gap
 //   shortens past 25 rockets (`show_gap_s`). On (Niclas's rule). The numbers: docs/goals/M80b.md.
+// - `hotcamp`: A DUEL'S OR A 2ON2'S HOLDER WAITS WHERE THE KILLS ARE MADE FROM (spam.hpp
+//   `hold_camp`, M80b): its item gone, at the hot file's attack spot nearest it; never in a 4on4,
+//   whose holders keep their items. On (Niclas's rule; small gains). The numbers:
+//   docs/goals/M80b.md.
 // - `runupkeys`, `underway`: judging, in no preset. The numbers: docs/goals/M18r.md.
 enum class Feature : uint8_t {
   calm,
@@ -914,9 +918,10 @@ enum class Feature : uint8_t {
   itemworth,
   hotspam,
   duelhunt,
+  hotcamp,
   trial,
 };
-constexpr size_t kFeatures = 195;
+constexpr size_t kFeatures = 196;
 // The feature's name as a command line or a console writes it ("swimaim").
 const char* feature_name(Feature f);
 

@@ -455,7 +455,7 @@ bool team_goal(Fighter& f, const ge::shooterbots::BotView& s, const Stats& st, s
       const int32_t i = best_item(f, s, st, me, t, false, nullptr, nullptr);
       if (i >= 0 && dist(at(i), at(area)) < hold_reach(f, t)) {
         go_item(f, s, i);
-      } else {
+      } else if (!hold_camp(f, area, t)) {
         go_item(f, s, area);
       }
       note("hold", "on the area it claimed");
