@@ -16,7 +16,7 @@ the game's own letters, and the text a player reads. Settings and commands are t
 | Engine | `engine/ui/`, `engine/charset/` | The 2D layer, menus as a model and a view, bitmap fonts |
 | Engine | `engine/camera/` | The first-person rig and its cvars (`fov`, `v_bob`, `v_kick`, `v_landdip`) |
 | Engine | `engine/capture/screenshot.hpp`, `gallery.hpp` | Screenshots and the gallery |
-| Shooter kit | `genres/shooter/controls.hpp`, `mouse_feel.hpp`, `demo_transport.hpp`, `quick_weapon.hpp`, `weapon_groups.hpp`, `weapon_lines.hpp` | Any shooter's keys and mouse, the mouse's feel, the demo transport, the quick weapon, weapon groups |
+| Shooter kit | `genres/shooter/controls.hpp`, `mouse_feel.hpp`, `demo_transport.hpp`, `quick_weapon.hpp`, `weapon_groups.hpp` | Any shooter's keys and mouse, the mouse's feel, the demo transport, the quick weapon, weapon groups |
 | Classic plugin | `games/shooters_edge/classic/app/look.hpp` | The picture's settings with a game's defaults (`picture.md`) |
 | Shell | `games/shooters_edge/client/game_adapter.hpp` | THE ADAPTER: one table of calls (mods, programs, maps, textures, models, pictures, sounds, configs, place names, menu, modes, held weapons, demos) the window, console, menus and labs ask a game's files through |
 | Shell | `games/shooters_edge/client/cvar_layers.hpp` | The window's cvar layers: engine, shooter, classic, shell, `game:<id>` swapped on load; `GameBindings` binding each game's spellings into the window's structs |

@@ -17,6 +17,7 @@
 #include "check.hpp"
 #include "shooter/body_boxes.hpp"
 #include "shooter/brush_hull.hpp"
+#include "shooter/predict.hpp"
 #include "shooter/recording.hpp"
 #include "shooters_edge/q1/defs/q1_move.hpp"
 
@@ -169,6 +170,30 @@ TEST(a_crouched_quake_iii_body_passes_under_a_low_roof_and_stands_beyond_it) {
   CHECK(w.s.origin.x > 420);
   w.step(room.world, 0, 0, 10);
   CHECK(!w.s.ducked);
+}
+
+TEST(a_prediction_from_under_the_low_roof_starts_crouched) {
+  // The wire carries no crouch: a player the server holds crouched under the roof is predicted
+  // from a state that says only where he is; his standing box does not fit there, so he starts
+  // crouched and walks on under the roof, keys let go or not.
+  const LowRoof room;
+  Walker w(&sh::kQ3Body, 300);
+  w.step(room.world, 0, -400, 5);
+  CHECK(w.s.ducked);
+  const sh::NetPlayer acked = sh::quantize_player(w.s);
+  sh::MoveCmd cmds[30];
+  for (sh::MoveCmd& c : cmds) {
+    c.msec = 13;
+    c.forward = 400;
+  }
+  const sh::MoveState ahead = sh::predict_player(acked, cmds, 30, w.set, room.world, nullptr);
+  CHECK(ahead.ducked);
+  CHECK_MSG(ahead.origin.x > 310, std::to_string(ahead.origin.x));
+  // In the open the state starts standing, as before.
+  Walker open(&sh::kQ3Body, -800);
+  const sh::MoveState out =
+      sh::predict_player(sh::quantize_player(open.s), cmds, 1, open.set, room.world, nullptr);
+  CHECK(!out.ducked);
 }
 
 TEST(standing_a_quake_iii_body_stops_at_the_low_roof) {

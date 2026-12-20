@@ -10,6 +10,7 @@
 #include <algorithm>
 
 #include "core/num.hpp"
+#include "shooter/body_boxes.hpp"
 #include "shooter/client.hpp"
 
 namespace ge::shooter {
@@ -179,9 +180,17 @@ void mover_motion(const MoverTrack& t, size_t entity, Vec3f& velocity, float& re
   reach = mover_reach(o.last, velocity, stops, 1 + o.rest_count);
 }
 
+void acked_crouch(MoveState& s, const MoveSettings& set, const MoveWorld& world) {
+  const BodyBoxes* b = set.body;
+  if (b == nullptr || !b->crouches || s.type != MoveType::normal) return;
+  const Vec3f mins{-b->half, -b->half, b->bottom}, stand{b->half, b->half, b->stand_top};
+  s.ducked = !box_free(world, s.origin, mins, stand);
+}
+
 MoveState predict_player(const NetPlayer& acked, const MoveCmd* cmds, int count,
                          const MoveSettings& set, const MoveWorld& world, MoveState* each) {
   MoveState s = unquantize_player(acked, set);
+  acked_crouch(s, set, world);
   for (int i = 0; i < count; i++) {
     run_command(s, cmds[i], set, world);
     if (each != nullptr) each[i] = s;
@@ -200,6 +209,7 @@ int other_msec(double arrival_s, int state_msec, double now_s, double latency_s)
 MoveState predict_other(const NetPlayer& state, MoveCmd last_cmd, int msec, const MoveSettings& set,
                         const MoveWorld& world) {
   MoveState s = unquantize_player(state, set);
+  acked_crouch(s, set, world);
   last_cmd.msec = static_cast<uint8_t>(msec);
   run_command(s, last_cmd, set, world);
   return s;

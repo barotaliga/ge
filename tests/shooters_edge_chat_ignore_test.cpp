@@ -53,7 +53,6 @@ TEST(the_lists_drop_a_frames_lines) {
   cl::DemoState s = room();
   cl::add_qw_ignore(c, g, s);
   c.execute("ignore bob");
-  c.execute("ignore_no_weapon 1");
   c.run();
   std::vector<cl::DemoPrint> prints{{3, "bob: hi\n"},
                                     {3, "bobby: hi\n"},
@@ -61,8 +60,9 @@ TEST(the_lists_drop_a_frames_lines) {
                                     {3, "(bob): go\n"},
                                     {1, "bob died\n"}};
   cl::drop_ignored(g, s, prints, 0);
-  CHECK(prints.size() == 3);
-  CHECK(prints[0].text == "bobby: hi\n" && prints[1].text == "(bob): go\n");
+  CHECK(prints.size() == 4);  // a server line stays
+  CHECK(prints[0].text == "bobby: hi\n" && prints[1].text == "no weapon.\n" &&
+        prints[2].text == "(bob): go\n");
   s.levels = 1;  // a new level: the flags go
   std::vector<cl::DemoPrint> again{{3, "bob: hi\n"}};
   cl::drop_ignored(g, s, again, 1);
