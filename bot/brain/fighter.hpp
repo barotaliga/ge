@@ -50,6 +50,7 @@
 #include "bot/brain/bot.hpp"
 #include "bot/brain/bot_view.hpp"
 #include "bot/brain/companion.hpp"
+#include "bot/brain/ctf.hpp"
 #include "bot/brain/dodge.hpp"
 #include "bot/brain/features.hpp"
 #include "bot/brain/mind.hpp"
@@ -268,6 +269,7 @@ inline constexpr const char* kPassReasons[21] = {"not known there",
                                                  "taken on the way"};
 
 struct FighterStats {
+  int64_t ctf_roles[kCtfRoles] = {};  // the parts it took in capture the flag (ctf.hpp)
   int64_t commands = 0, shots = 0, switches = 0, pickups = 0, respawns = 0;
   int64_t goal_changes = 0;  // its item goal changed (the commitment's measure)
   int64_t shot_waits = 0;    // rocket jumps whose shot waited for the jump key (`shotjump`)
@@ -462,9 +464,10 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   std::vector<double> last_seen_t = std::vector<double>(33, -1e9);   // and when last in sight
   std::vector<sh::Vec3f> last_seen_at = std::vector<sh::Vec3f>(33);  // and where (packs.hpp)
   std::vector<sb::HeardSound> heard;                                 // this frame's sounds taken in
-  std::vector<sh::Vec3f> spam_spots;     // where enemies come in by (spam.hpp)
-  std::vector<int32_t> spam_from;        // per spot, the node near its area it is fired from
-  std::vector<FoeRead> foes;             // each enemy as believed, by entity (temper.hpp)
+  std::vector<sh::Vec3f> spam_spots;  // where enemies come in by (spam.hpp)
+  std::vector<int32_t> spam_from;     // per spot, the node near its area it is fired from
+  size_t spam_hot = SIZE_MAX;  // (`hotspam`) the first spot from the server's hot file (none)
+  std::vector<FoeRead> foes;   // each enemy as believed, by entity (temper.hpp)
   std::vector<ButtonSpot> button_spots;  // the map's buttons (buttons.hpp)
   std::vector<ExitSpot> exits;           // the map's exits (buttons.hpp `exits_init`)
   // The doors only something else opens (a named door, a secret door), and where each rests:
@@ -556,6 +559,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   ge::ai::Why* why = nullptr;
   Team* team = nullptr;                     // its side (team.hpp); null in a free-for-all
   const ge::shooter::Locs* locs = nullptr;  // the map's place names (none: no names)
+  const CtfView* ctf = nullptr;   // the flags as its client holds them (ctf.hpp); null none
   const MapPlan* plan = nullptr;  // the map's team plan (map_plan.hpp; none: the items alone)
   // The map's traps (map_nav.hpp: nodes no way on foot leads back from), never a goal; null none.
   const std::vector<uint8_t>* trap = nullptr;
@@ -705,6 +709,11 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   sb::DodgeSkill dodge_k;
   FightMode mode = FightMode::roam;
   Role role = Role::free;
+  CtfRole ctf_role = CtfRole::none;                // its part in capture the flag (ctf.hpp)
+  CtfFlagState ctf_ours_was = CtfFlagState::home;  // the flags as it last saw them, for its calls
+  CtfFlagState ctf_theirs_was = CtfFlagState::home;
+  std::string ctf_call;  // a flag call not yet said (the team's pace held it back)
+  sh::Vec3f ctf_call_at{};
   sb::Temper temper = sb::Temper::balanced;  // when it takes a fight (shooterbots/temper.hpp)
   sb::AimSkill skill = sb::AimSkill::expert;
   bool outmatched = false;   // turned from the fight in sight: armour, a weapon or the team first

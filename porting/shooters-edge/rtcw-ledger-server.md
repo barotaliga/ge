@@ -533,7 +533,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | snap.portal | portal flag (0x40) | a seen portal adds what is visible from its far point (origin2), recursively | engine | done | kits/gen3/pick.hpp (no range); games/shooters_edge/rtcw/server/rtcw_pick.cpp |
 | snap.current_origin | use-current-origin flag (0x80) | sight is judged from the entity's current origin | game | missing | rank 3:  |
 | snap.nofootsteps | no-footsteps flag (0x100) | the entity makes no footstep sounds | game | missing | rank 3:  |
-| snap.capsule | capsule flag (0x200) | the entity collides as a capsule, not a box | engine | missing | rank 1: no capsule traces in the kit |
+| snap.capsule | capsule flag (0x200) | the entity collides as a capsule, not a box | engine | done | games/shooters_edge/rtcw/server/rtcw_space.hpp: the flag clips no entity as a capsule in either release; the player's move traces as one (cm.capsule) |
 | snap.singleclient | single-client flag (0x800) | sent only to one client | engine | done | kits/gen3/pick.hpp; flags in games/shooters_edge/rtcw/server/rtcw_pick.cpp |
 | snap.noserverinfo | no-server-info flag (0x1000) | not sent to any client (server-side only) | game | missing | rank 2:  |
 | snap.notsingleclient | not-single-client flag (0x2000) | sent to everyone but one client | engine | done | kits/gen3/pick.hpp; flags in games/shooters_edge/rtcw/server/rtcw_pick.cpp |
@@ -583,7 +583,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | bsp.models | 2048 inline models | the most brush models a map holds | engine | done | kits/brush |
 | cm.patches | curved patches collide | patch surfaces become collision facets | engine | done | kits/brush (patches as solids) |
 | cm.brushes | brush traces | box and point traces against brushes | engine | done | kits/brush, kits/gen3/brush_collide.hpp |
-| cm.capsule | capsule traces | traces and contact with a capsule shape (players and AI) | engine | missing | rank 1:  |
+| cm.capsule | capsule traces | traces and contact with a capsule shape (players and AI) | engine | done | kits/brush trace_capsule and kits/gen3 space_trace_capsule; games/shooters_edge/rtcw/server/rtcw_space.cpp (contents unset when held), tests/rtcw_space_test.cpp |
 | cm.areaportals | area portals | areas joined and split by doors | engine | done | kits/brush/areas.hpp |
 | cm.cvars | cm_noAreas, cm_noCurves, cm_playerCurveClip | debug settings of the collision model | engine | missing | rank 3: in q3 module |
 | c.solid | contents solid (1) | blocks everything | engine | done | kits/gen3/contents.hpp |
@@ -691,7 +691,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 |---|---|---|---|---|---|
 | gm.native | native game modules | qagame, cgame and ui are native libraries loaded by the engine, not bytecode | engine | missing | rank 1: our model is a built-in native host as Quake II's (games/shooters_edge/q2/server/q2_native.hpp, docs/porting/rules.md); none for this game |
 | gm.core | the Q3-shared calls | print, error, milliseconds, cvars, arguments, files, console commands, locate and link entities, traces, point contents, area portals, PVS, config strings, user info, server commands, snapshots, usercmds, bot library | engine | done | kits/gen3/module_core.cpp, mod_bots_calls.cpp |
-| gm.capsule | capsule trace calls | traces and contact tests with a capsule | engine | missing | rank 1:  |
+| gm.capsule | capsule trace calls | traces and contact tests with a capsule | engine | done | games/shooters_edge/rtcw/server/rtcw_space.cpp instantiates space_trace_capsule, space_clip_capsule_to_entity, space_contact_capsule |
 | gm.getTag | get tag | where a tag of an entity's model is | game | missing | rank 2:  |
 | gm.modelinfo | SP: get model info | the animation data a model carries | game | missing | rank 2:  |
 | gm.movespeeds | SP: move speeds from the client | the client's measured animation move speeds | game | missing | rank 2:  |

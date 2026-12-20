@@ -71,6 +71,8 @@ void team_fighter_setup(TeamNav& tn, bt::Fighter& f, const sb::BotView& seen, in
     }
   }
   f.locs = &tn.locs;
+  if (f.spam_hot = f.spam_spots.size(); f.features[sb::Feature::hotspam])
+    f.spam_spots.insert(f.spam_spots.end(), tn.hot_targets.begin(), tn.hot_targets.end());
   if (!tn.plan_made) {
     bt::PlanSettings ps;
     ps.order = bt::opening_order_of(seen.map_name);  // the map's written opening, if it has one

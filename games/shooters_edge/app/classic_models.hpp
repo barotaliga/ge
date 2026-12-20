@@ -10,7 +10,8 @@
 //   own colours and anything else in the palette's own (`kShirtRow`, `kPantsRow` as its tints).
 //   One render model a skin: a model's skins (the three armours) are three models.
 // - A BRUSH ITEM (`morph_from_brush`): the item map's world faces as one frame, each face's texture
-//   copied (tiled as the face tiles it) into a rect of its own skin, so the morph pass draws it.
+//   copied (tiled as the face tiles it) into a rect of its own skin, so the morph pass draws it;
+//   for the classic look its faces darkened by the item map's own light (`morph_from_brush_lit`).
 // - A SPRITE (`sprite_frames_of`): each frame through the palette, index 255 clear, its origin
 //   where the file puts it; a texel a map unit.
 // - THE ANIMATION (`Groups`): the entity's `frame` (or `skin`) names a group; a group of more than
@@ -22,6 +23,7 @@
 //
 // ge:summary Classic models, sprites and brush items as the engine's morph meshes and sprites
 // ge:keywords classic-models mdl spr brush-item morph_from_alias morph_from_brush sprite_frames_of
+// ge:keywords morph_from_brush_lit own-lightmap item-box-light health-box ammo-box
 // ge:keywords palette tint shirt pants fullbright glow skin frame-group light-probe light_under
 // ge:keywords entity-pose items armour health weapons flames frames_between frame-lerp
 // ge:keywords player-skin player_skin skin_of_indices skins-pcx reversed-rows
@@ -149,6 +151,14 @@ Look choose_figure(const SkinChoice& choice, std::string_view model, std::string
 // An item map's world model as one frame, its faces' textures in its skin.
 ge::render::MorphModel morph_from_brush(const ge::brush::Map& item,
                                         std::span<const uint8_t> palette);
+// THE ITEM IN ITS OWN LIGHT (the classic look's brush items: a health box, an ammo crate): the
+// same, each face's texels darkened by the item map's own light on that face (its lightmap's mean,
+// a face with none at full light), so the box looks as the originals drew it whatever the floor
+// under it; `most` the brightest face's light, in the lightmap's units (1: as painted), which a
+// texel of that face shows at and every other face's are scaled under (gamma 2.2, as the games
+// darkened a texel by its light).
+ge::render::MorphModel morph_from_brush_lit(const ge::brush::Map& item,
+                                            std::span<const uint8_t> palette, double* most);
 // A sprite's frames, a texel a map unit.
 std::vector<ge::render::SpriteFrame> sprite_frames_of(const ge::morph::Sprite& sprite,
                                                       std::span<const uint8_t> palette);

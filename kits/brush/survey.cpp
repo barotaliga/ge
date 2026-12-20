@@ -36,7 +36,8 @@ bool sky_face_near(const Map& map, const Leaf& l, const float p[3], float pad) {
 
 }  // namespace
 
-Cell march(const Map& map, const double from[3], const double dir[3], double reach, double step) {
+Cell march(const Map& map, const double from[3], const double dir[3], double reach, double step,
+           bool sky_faces) {
   if (map.leaves.empty() || step <= 0) return Cell::empty;
   const float start[3] = {float(from[0]), float(from[1]), float(from[2])};
   uint32_t last = leaf_at(map, start);
@@ -50,7 +51,7 @@ Cell march(const Map& map, const double from[3], const double dir[3], double rea
     const Cell c = leaf_cell(map, map.leaves[li]);
     if (c == Cell::sky) return Cell::sky;
     if (c == Cell::solid) {
-      const bool face_sky = map.family == Family::v38 || map.family == Family::v46;
+      const bool face_sky = sky_faces || map.family == Family::v38 || map.family == Family::v46;
       const bool sky = face_sky && last < map.leaves.size() &&
                        sky_face_near(map, map.leaves[last], p, float(step));
       return sky ? Cell::sky : Cell::solid;

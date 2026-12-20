@@ -24,18 +24,32 @@
 // `kSpamGap_s`; never at a spot a teammate is near or with one in the line, never nearer than
 // `kSpamNear` (its own blast).
 //
+// SPOTS THE MAP'S RECORDED GAMES NAME (`hotspam`): where people were hit and killed most in the
+// games recorded on this server (`hotspots/<map>.hot`, kits/shooterbots/hotspots.hpp) is where
+// enemies stand and run through, so a holder's blind rockets go there too: the victims' ends of
+// the file's hits and kills merged within `kHotMerge` into spots (`hot_spam_targets`), the
+// heaviest `kHotMost` with `kHotLeast` hits or more, each fired at on its floor. They join the
+// show-up spots, fired at from where the holder stands and taken up to `kHotAhead` off the way
+// it runs; nobody walks out of his area for one (a first try that walked out for them too lost
+// its side frags on dm2). A map with no file plays as before. Not a place to keep away from: a
+// place to put rockets in.
+//
 // Deterministic: pure functions of the fighter's beliefs, the map and the server's state.
 //
 // ge:summary An expert holder fires rockets at teleporter exits and power spawns near his area
 // ge:keywords spam rocket-spam area-control teleport-exit power-spawn hold leash spam_plan
 // ge:keywords spam_fire spam_init spam-at-news unsafe-area ways-in rockets-to-spare aggression
-// ge:keywords spam_news_look spam_news_fire
+// ge:keywords spam_news_look spam_news_fire hotspam hot_spam_targets hot-file danger-spots
+// ge:keywords blind-rockets guard defensive
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_team_test.cpp
 #pragma once
 
+#include <vector>
+
 #include "bot/brain/fighter.hpp"
 #include "shooter/usercmd.hpp"
+#include "shooterbots/hotspots.hpp"
 
 namespace ge::shooterbots {
 
@@ -52,6 +66,15 @@ constexpr double kShowAgain_s = 10;     // and the same spot not again within th
 constexpr double kShowAhead = 60;       // and only one this near the way it runs, degrees
 constexpr double kRaiseGap_s = 0.5;     // and the launcher raised for it no sooner after a switch
 constexpr double kRaiseHold_s = 2;      // nor lowered again (`hide`) within this of the raise
+constexpr float kHotMerge = 160;        // (`hotspam`) victims' ends this near are one spot, units
+constexpr size_t kHotMost = 8;          // and at most this many spots a map
+constexpr double kHotAhead = 110;       // and one this near the way it runs, degrees
+constexpr int32_t kHotLeast = 6;        // each with this many hits and kills at least
+
+// (`hotspam`) The spots a map's hot file names for blind rockets: where its recorded games' hits
+// and kills landed most (the victims' ends, weighted by the damage, a kill `kKillWeight`), merged
+// within `kHotMerge`, the heaviest first, the floor under each (the file keeps player origins).
+std::vector<ge::shooter::Vec3f> hot_spam_targets(const HotSpots& hot);
 
 // The map's spots worth a rocket (teleporters' exits, the powers' spawns), off its entity text.
 void spam_init(Fighter& f, const char* entities);

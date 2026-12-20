@@ -3,6 +3,8 @@
 // ge:skill bots net shooter
 #include "bot/q3/mirror.hpp"
 
+#include "bot/q3/ctf_q3.hpp"
+
 #include <algorithm>
 #include <cstdlib>
 #include <span>
@@ -242,6 +244,8 @@ bool Q3ClientMirror::start(const SquadMap& sm, std::string& error) {
   s.world.max_clients = set.maxclients;
   s.world.entities.assign(s.sv.edicts.size(), sh::WorldEntity{});
 
+  have_ctf_bases = q3_ctf_bases(*map, ctf_bases);
+  ctf = {};
   ahead = Q3Predict{};
   ahead.solids = &solids;
   ahead.world = world;
@@ -352,6 +356,7 @@ void Q3ClientMirror::update() {
     show(w, sv.edicts[static_cast<size_t>(e)]);
     w.shot = shots[static_cast<size_t>(e)];
   }
+  q3_read_ctf(st, now_ms, ctf_bases, have_ctf_bases, ctf);
 }
 
 }  // namespace shooters_edge::net

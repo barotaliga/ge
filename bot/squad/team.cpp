@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -21,6 +22,7 @@
 #include "bot/brain/map_nav.hpp"
 #include "bot/brain/mind.hpp"
 #include "bot/brain/packs.hpp"
+#include "bot/brain/spam.hpp"
 #include "core/num_text.hpp"
 #include "progs/text.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
@@ -194,6 +196,16 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
     t.map_error = file + "'s nav: " + error;
     say(t, "bots: " + t.map_error);
     return false;
+  }
+  if (!t.cfg.hotspots.empty()) {  // (`hotspam`) the server's hot file, when one is on this disk
+    const std::string hot_file = t.cfg.hotspots + "/" + name + ".hot";
+    std::ifstream in(hot_file, std::ios::binary);
+    sb::HotSpots hot;
+    std::string why, text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (in && !sb::read_hotspots(text, hot, why)) say(t, "bots: " + hot_file + ": " + why);
+    nav->hot_targets = sb::hot_spam_targets(hot);
+    if (!nav->hot_targets.empty())
+      say(t, "bots: " + std::to_string(nav->hot_targets.size()) + " hot spots from " + hot_file);
   }
   t.nav = std::move(nav);
   t.maps++;
@@ -382,6 +394,7 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
   if (!thinking(s)) return {};
   bt::Fighter& f = *s.fighter;
   s.mirror->update();
+  f.ctf = &s.mirror->ctf;
   const int me = c.slot() + 1;  // its entity
   if (t.cfg.coop.empty()) {
     f.bot.senses.friends = friends_of(c);
@@ -886,7 +899,10 @@ std::string bot_team_report(const BotTeam& t) {
     if (f.goal_item >= 0 && static_cast<size_t>(f.goal_item) < f.items.size())
       goal = bt::item_call(f.items[static_cast<size_t>(f.goal_item)]);
     r += "h" + std::to_string(c.health()) + " a" + std::to_string(c.armour()) + " " +
-         bt::fight_mode_name(f.mode) + "/" + bt::role_name(f.role) + " goal " + goal + " at " +
+         bt::fight_mode_name(f.mode) + "/" + bt::role_name(f.role) +
+         (f.ctf != nullptr && f.ctf->on ? std::string(" ctf ") + sb::ctf_role_name(f.ctf_role)
+                                        : std::string()) +
+         " goal " + goal + " at " +
          (f.locs ? ge::classic::loc_name_at(*f.locs, at) : std::string("?")) + " frags " +
          std::to_string(c.frags(c.slot())) + "\n";
   }

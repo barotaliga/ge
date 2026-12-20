@@ -7,6 +7,7 @@
 // ge:test tests/rtcw_space_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_space.hpp"
 
+#include "brush/trace.hpp"
 #include "gen3/brush_collide_impl.hpp"
 #include "gen3/space_impl.hpp"
 
@@ -33,10 +34,20 @@ template sv::RtcwTrace ge::gen3::space_clip_to_entity(const sv::RtcwSpace&, cons
                                                       int32_t);
 template bool ge::gen3::space_contact(const sv::RtcwSpace&, sh::Vec3f, sh::Vec3f,
                                       const sv::RtcwEnt&);
+template sv::RtcwTrace ge::gen3::space_trace_capsule(const sv::RtcwSpace&, const sv::RtcwEnt*,
+                                                     sh::Vec3f, sh::Vec3f, sh::Vec3f, sh::Vec3f,
+                                                     int32_t, int32_t);
+template sv::RtcwTrace ge::gen3::space_clip_capsule_to_entity(const sv::RtcwSpace&,
+                                                              const sv::RtcwEnt&, sh::Vec3f,
+                                                              sh::Vec3f, sh::Vec3f, sh::Vec3f,
+                                                              int32_t);
+template bool ge::gen3::space_contact_capsule(const sv::RtcwSpace&, sh::Vec3f, sh::Vec3f,
+                                              const sv::RtcwEnt&);
 
 namespace shooters_edge::server {
 
 RtcwCollide rtcw_brush_collide(ge::brush::BrushTracer& tracer) {
+  tracer.set_held_contents(false);
   return ge::gen3::brush_collide<RtcwSpaceGame>(tracer);
 }
 

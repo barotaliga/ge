@@ -92,41 +92,9 @@ bool refused(std::string* why, std::string_view what) {
   return false;
 }
 
-// Whole turns taken off `a - b` until it is within half a turn either way.
-float apart(float a, float b) {
-  float d = a - b;
-  if (!(std::fabs(d) < 3.6e6f)) return 0;
-  while (d > 180) d -= 360;
-  while (d < -180) d += 360;
-  return d;
-}
-
-// An angle brought into one turn on the 65536 steps a view's angle is sent in.
-float on_steps(float degrees) {
-  const int steps = int(double(degrees) * (65536 / 360.0)) & 65535;
-  return float((360.0 / 65536) * steps);
-}
-
-Q3Axes axes_of(const float angles[3]) {
-  const shooter::ViewAxes v = shooter::angle_vectors({angles[0], angles[1], angles[2]});
-  return {{{v.forward.x, v.forward.y, v.forward.z},
-           {0.0f - v.right.x, 0.0f - v.right.y, 0.0f - v.right.z},
-           {v.up.x, v.up.y, v.up.z}}};
-}
-
-// Moves the part on to its next frame; false when its clip has no frame time.
-bool next_frame(const Q3Clip& clip, Q3PartClock& part, int32_t now_ms, float speed) {
-  part.before = part.frame;
-  part.before_at = part.frame_at;
-  if (clip.frame_ms == 0) return false;
-  part.frame_at = now_ms < part.clip_from ? part.clip_from : part.before_at + clip.frame_ms;
-  const int32_t steps = (part.frame_at - part.clip_from) / clip.frame_ms;
-  bool held = false;
-  part.frame = q3_clip_frame(clip, int32_t(float(steps) * speed), &held);
-  // A clip that holds its last frame, and one the clock has run past, may change at once.
-  if (held || now_ms > part.frame_at) part.frame_at = now_ms;
-  return true;
-}
+float apart(float a, float b) { return gen3::angle_apart(a, b); }
+float on_steps(float degrees) { return gen3::on_angle_steps(degrees); }
+Q3Axes axes_of(const float angles[3]) { return gen3::figure_axes(angles); }
 
 }  // namespace
 
@@ -195,63 +163,24 @@ bool read_q3_anim_table(std::string_view text, Q3AnimTable* out, std::string* wh
 }
 
 int32_t q3_clip_frame(const Q3Clip& clip, int32_t step, bool* held) {
-  *held = false;
-  if (step >= clip.count) {
-    if (clip.repeat != 0) {
-      step = clip.count - clip.repeat + (step - clip.count) % clip.repeat;
-    } else {
-      step = clip.count - 1;
-      *held = true;
-    }
-  }
-  return clip.backwards ? clip.first + clip.count - 1 - step : clip.first + step;
+  return gen3::clip_frame(clip, step, held);
 }
 
 void q3_reset_part(const Q3AnimTable& table, Q3PartClock& part, int32_t anim, int32_t now_ms) {
   const int32_t which = anim & ~kQ3AnimToggle;
   if (which < 0 || which >= kQ3AnimCount) return;
-  const Q3Clip& clip = table.clips[size_t(which)];
-  part.playing = anim;
-  part.frame_at = part.before_at = now_ms;
-  part.clip_from = now_ms + clip.lead_ms;
-  part.frame = part.before = clip.first;
+  gen3::reset_part(table.clips[size_t(which)], part, anim, now_ms);
 }
 
 void q3_run_part(const Q3AnimTable& table, Q3PartClock& part, int32_t anim, int32_t now_ms,
                  float speed) {
   const int32_t which = anim & ~kQ3AnimToggle;
   if (which < 0 || which >= kQ3AnimCount) return;
-  const Q3Clip& clip = table.clips[size_t(which)];
-  if (anim != part.playing) {
-    part.playing = anim;
-    part.clip_from = part.frame_at + clip.lead_ms;
-  }
-  if (now_ms >= part.frame_at && !next_frame(clip, part, now_ms, speed)) return;
-  // A frame more than a fifth of a second ahead is a clock that jumped back.
-  if (part.frame_at > now_ms + 200) part.frame_at = now_ms;
-  if (part.before_at > now_ms) part.before_at = now_ms;
-  const int32_t span = part.frame_at - part.before_at;
-  part.back = span == 0 ? 0.0f : float(1.0 - double(float(now_ms - part.before_at) / float(span)));
+  gen3::run_part(table.clips[size_t(which)], part, anim, now_ms, speed);
 }
 
 void q3_swing(float to, float slack, float limit, float rate, int32_t frame_ms, Q3Swing& swing) {
-  if (!swing.turning) {
-    const float behind = apart(swing.angle, to);
-    swing.turning = behind > slack || behind < -slack;
-    if (!swing.turning) return;
-  }
-  const float left = apart(to, swing.angle);
-  const float reach = std::fabs(left);
-  const float pace = double(reach) < double(slack) * 0.5 ? 0.5f : reach < slack ? 1.0f : 2.0f;
-  float step = float(frame_ms) * pace * rate;
-  if (step >= reach) {
-    step = reach;
-    swing.turning = false;
-  }
-  swing.angle = on_steps(swing.angle + (left < 0 ? -step : step));
-  const float still = apart(to, swing.angle);
-  if (still > limit) swing.angle = on_steps(to - (limit - 1));
-  if (still < -limit) swing.angle = on_steps(to + (limit - 1));
+  gen3::swing(to, slack, limit, rate, frame_ms, swing);
 }
 
 void q3_figure_hurt(Q3FigureMemory& memory, int32_t now_ms) {
@@ -331,19 +260,7 @@ Q3FigurePose q3_pose_figure(const Q3AnimTable& table, const Q3FigureInput& in,
 
 Q3FigurePlaces q3_place_figure(const Q3FigurePose& pose, const morph::Model& legs,
                                const morph::Model& torso, const std::array<float, 3>& origin) {
-  Q3FigurePlaces at;
-  at.legs.origin = origin;
-  at.legs.axis = pose.legs;
-  morph::TagPose tag, own;
-  morph::tag_between(legs, "tag_torso", pose.legs_before, pose.legs_frame, 1.0f - pose.legs_back,
-                     &tag);
-  own.axis = pose.torso;
-  at.torso = morph::hung_on(at.legs, tag, own);
-  morph::tag_between(torso, "tag_head", pose.torso_before, pose.torso_frame, 1.0f - pose.torso_back,
-                     &tag);
-  own.axis = pose.head;
-  at.head = morph::hung_on(at.torso, tag, own);
-  return at;
+  return gen3::place_figure(pose, legs, torso, origin);
 }
 
 }  // namespace ge::classic
