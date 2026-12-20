@@ -308,11 +308,9 @@ struct ListenOptions {
   int port = 0;
   int maxclients = 32;
   // A match opens with this many bots beside the player (cl_bots; a campaign's companions are
-  // `companions`'), as many as the slots after the player's hold.
-  int bots = 0;
-  // The window's own: a Quake or Quake II deathmatch's `bots` join as `sebot` children
+  // `companions`'), as many as the slots after the player's hold: `sebot` children
   // (bot_children.hpp) once the match opens (`Listen::bots_due`), none seated by the server.
-  bool bots_by_sebot = false;
+  int bots = 0;
   // 1: the home router is asked to forward `port` while others may join (sv_open_port,
   // `listen_router`).
   int open_port = 0;
@@ -384,7 +382,7 @@ struct Listen {
   // 0 none): the bots are `sebot` children joining as players do, and a match started again
   // opens it again, so nobody but this computer reaches the match.
   int bot_port = 0;
-  // Bots the match asked for (`ListenOptions::bots` with `bots_by_sebot`), or companions a new
+  // Bots the match asked for (`ListenOptions::bots`), or companions a new
   // game did (`ListenOptions::companions`), not yet started; their skill ("": sebot's default).
   int bots_due = 0;
   std::string bots_due_skill;

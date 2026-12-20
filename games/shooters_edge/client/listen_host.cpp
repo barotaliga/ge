@@ -456,7 +456,7 @@ bool start_map(Listen& l, std::string& error) {
   l.bots_due = 0;
   // The window starts them as sebot children, unless classic remix's `cr_bots` names another
   // game's own bots: the server seats those as guests (bots/bot_guest.hpp).
-  if (c.bots > 0 && l.opt.bots_by_sebot && l.opt.guest_bots.empty()) {
+  if (c.bots > 0 && l.opt.guest_bots.empty()) {
     l.bots_due = c.bots;
     c.bots = 0;
   }
