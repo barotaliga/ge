@@ -225,7 +225,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | oob.getchallenge.auth | getchallenge through the authorize server | a non-LAN challenge is first checked with the authorize server (getIpAuthorize); a time-out lets the client in | engine | not-taken | our design: no CD-key authorization; challenges are answered at once (kits/gen3/server_end.hpp) |
 | oob.connect | connect "<userinfo>" | joins with protocol, qport and challenge in the user info | engine | done | kits/gen3/oob.hpp, server_end_impl.hpp |
 | oob.connect.mp_huff | MP: connect compressed | MP's connect packet is Huffman-compressed from byte 12 | engine | done | kits/gen3/adaptive.cpp, oob.cpp |
-| oob.connect.sp_plain | SP: connect plain | SP's connect user info travels uncompressed | game | missing | rank 1: the SP protocol needs a plain connect beside the compressed one |
+| oob.connect.sp_plain | SP: connect plain | SP's connect user info travels uncompressed | game | done | games/shooters_edge/rtcw/net/rtcw_net.hpp (kConnectPacked false for single player; the kit's option) |
 | oob.ipAuthorize | ipAuthorize <challenge> <demo/accept/unknown/deny> | the authorize server's answer about a client's CD key | engine | not-taken | our design: no authorize server |
 | oob.rcon | rcon <password> <command> | runs a console command on the server, the output sent back as print packets | engine | done | kits/gen3/server_end.hpp (rcon, rcon_gap 500 ms) |
 | oob.disconnect | disconnect | a client or server says the connection is over | engine | done | kits/gen3/oob.hpp |
@@ -269,12 +269,12 @@ Starting missing count, 2026-12-19, against main `6800740`: 391 (169 at rank 1, 
 | wire.float | small-integer floats | a float that is a whole number in a 13-bit range goes in 13 bits, else 32 | engine | done | kits/gen3/delta.hpp |
 | wire.arrays | stats, persistant, holdable, powerups masks | 16-entry arrays sent with a 16-bit mask of changed entries; powerups as 32-bit values | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (kit lists) |
 | wire.ammo | ammo and ammoclip arrays | 64-entry arrays sent in 4 groups of 16 shorts, each group with its own mask | game | done | games/shooters_edge/rtcw/server/rtcw_delta.cpp (kit lists) |
-| wire.configstrings | 2048 config strings | the number of config strings the game state holds | engine | missing | rank 1: messages and recordings take the game's limits (kits/gen3/server_message.hpp WireLimits, rtcw kLimits); the kit's server and client ends still fixed |
-| wire.reliable | 256 reliable commands | unacknowledged server commands held before a drop (SP stores 384-character commands) | engine | missing | rank 2: the stream holds 256 (rtcw kLimits); the kit's server and client ends still 64 |
+| wire.configstrings | 2048 config strings | the number of config strings the game state holds | engine | done | kits/gen3 ends take the game's WireLimits; games/shooters_edge/rtcw/net/rtcw_net.hpp (both releases, joined the original multiplayer server) |
+| wire.reliable | 256 reliable commands | unacknowledged server commands held before a drop (SP stores 384-character commands) | engine | done | kits/gen3 ends hold kReliableCommandsOf the game's records (256); games/shooters_edge/rtcw/net/rtcw_net.hpp |
 | wire.snapshot_entities | 2048 snapshot entities | the server's ring of entities kept for deltas (Q3 1024); 256 a snapshot | engine | missing | rank 2: kits/gen3 kSnapshotEntities is 256 a snapshot; ring size differs |
 | wire.gamestate_chars | 16000 game state characters | the room for config string text in a game state | engine | done | kits/gen3 (same limit) |
 | wire.backup | 32 packet backup, 32 commands a packet | the snapshot history and usercmds a packet | engine | done | kits/gen3/client_message.hpp |
-| wire.msglen | 32768-byte messages | the longest message (Q3: 16384) | engine | missing | rank 2: recordings take 32768 (rtcw kLimits); the kit's ends and channel still 16384 |
+| wire.msglen | 32768-byte messages | the longest message (Q3: 16384) | engine | done | kits/gen3 ends and channel take the game's message size (32768); games/shooters_edge/rtcw/net/rtcw_net.hpp |
 | wire.gentity_bits | 10 entity bits | entity numbers in 10 bits (1024 entities) | engine | done | kits/gen3/delta.hpp |
 | wire.clients | SP: 128 clients / MP: 64 | the client slots (SP counts AI casts as clients; 64 single player casts) | game | missing | rank 2: the game sets the slot count |
 | wire.areabytes | 32 area bytes | the area mask a snapshot carries | engine | done | kits/gen3/sight.hpp |
