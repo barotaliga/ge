@@ -1,8 +1,8 @@
 // LAB `rtcw-figures`: Return to Castle Wolfenstein's characters loaded from the game's own packs
 // through the kit's readers (rtcw_figure_load.hpp) and posed on a clip of their own table
 // (rtcw_figure_pose.hpp): how many of the characters the packs ship load, and a sheet of a few of
-// them drawn on the CPU, each surface in the mean colour of the picture its skin names (until the
-// labs' model view draws pictures), seen from the front and a quarter round.
+// them drawn on the CPU, each surface textured with the picture its skin names, seen from the
+// front and a quarter round.
 //
 // `--content` is the game's base folder (its `.pk3` files, read in name order, the other
 // program's packs left out: `mp_` ones for the campaign, `sp_` ones for multiplayer); with none,
@@ -15,7 +15,7 @@
 // in the game. The packs stay on the player's own disk: the report names files and counts.
 //
 // ge:summary Lab: Return to Castle Wolfenstein's characters loaded from the packs and posed
-// ge:keywords lab rtcw figure character load pose skeletal mds mdc sheet flat-colour
+// ge:keywords lab rtcw figure character load pose skeletal mds mdc sheet textured
 // ge:skill classic labs
 // ge:test tests/rtcw_figure_pose_test.cpp
 #include <algorithm>
@@ -34,7 +34,6 @@
 #include "assets/model.hpp"
 #include "assets/tga.hpp"
 #include "brush/jpeg.hpp"
-#include "core/libm/libm.hpp"
 #include "lab/lab.hpp"
 #include "lab/model_view.hpp"
 #include "lab/raster.hpp"
@@ -146,6 +145,7 @@ void fixture(Files& files) {
   for (const auto& o : at) {
     mo::BoneModel::Vertex v;
     v.normal = {1, 0, 0};
+    v.st = {o[1] < 0 ? 0.0f : 1.0f, o[2] < 0 ? 1.0f : 0.0f};  // the picture once over the body
     v.first_weight = uint32_t(s.weights.size());
     v.weight_count = 1;
     s.weights.push_back({1, 1, {o[0], o[1], o[2]}});
@@ -159,8 +159,17 @@ void fixture(Files& files) {
   const std::string dir = "models/players/guard/";
   const auto text = [](const std::string& t) { return std::vector<uint8_t>(t.begin(), t.end()); };
   files[dir + "body.mds"] = mo::write_bone_model(b);
-  files[dir + "body_default.skin"] = text("u_body,body.tga\nmd3_beltr,belt.md3\n");
+  files[dir + "body_default.skin"] = text("u_body," + dir + "body.tga\nmd3_beltr,belt.md3\n");
   files[dir + "head_default.skin"] = text("h_head,head.tga\n");
+  ge::assets::Image check;  // the body's picture: 4 x 4 squares of two greens, so uv shows
+  check.width = 4;
+  check.height = 4;
+  for (int y = 0; y < 4; ++y)
+    for (int x = 0; x < 4; ++x)
+      for (uint8_t c : (x + y) % 2 ? std::array<uint8_t, 4>{60, 110, 60, 255}
+                                   : std::array<uint8_t, 4>{150, 190, 120, 255})
+        check.rgba.push_back(c);
+  files[dir + "body.tga"] = ge::assets::encode_tga(check);
   files[dir + "head.mdc"] = mo::write_model3(triangle(6, "h_head"));
   files[dir + "belt.md3"] = mo::write_model3(triangle(3, "belt"));
   files[dir + "wolfanim.cfg"] =
@@ -195,10 +204,11 @@ std::string head_for(const Files& files, const std::string& model, const std::st
   return "default";
 }
 
-// The mean colour of the picture a material names (its `.tga`, else its `.jpg`), linear; grey
-// when the packs give none.
-std::array<float, 3> mean_colour(const Files& files, const std::string& material) {
+// The picture a material names (its `.tga`, else its `.jpg`); none when the packs give neither.
+// Models name theirs with either slash (the multiplayer helmets with backslashes).
+std::optional<ge::assets::Image> picture(const Files& files, const std::string& material) {
   std::string stem = lower(material);
+  std::replace(stem.begin(), stem.end(), '\\', '/');
   if (ends(stem, ".tga") || ends(stem, ".jpg")) stem.resize(stem.size() - 4);
   std::optional<ge::assets::Image> image;
   if (auto it = files.find(stem + ".tga"); it != files.end())
@@ -206,17 +216,8 @@ std::array<float, 3> mean_colour(const Files& files, const std::string& material
   if (!image)
     if (auto it = files.find(stem + ".jpg"); it != files.end())
       image = ge::brush::decode_jpeg(it->second);
-  if (!image || image->rgba.empty()) return {0.4f, 0.4f, 0.4f};
-  double sum[3] = {0, 0, 0}, n = 0;
-  for (size_t i = 0; i + 3 < image->rgba.size(); i += 4) {
-    if (image->rgba[i + 3] < 128) continue;
-    for (int k = 0; k < 3; ++k) sum[k] += image->rgba[i + size_t(k)];
-    n += 1;
-  }
-  if (n == 0) return {0.4f, 0.4f, 0.4f};
-  std::array<float, 3> out{};
-  for (int k = 0; k < 3; ++k) out[size_t(k)] = float(ge::core::libm::pow(sum[k] / n / 255.0, 2.2));
-  return out;
+  if (image && image->rgba.empty()) image.reset();
+  return image;
 }
 
 // A posed figure as the model view's shape (x ahead, z up in the figure; the view's y up and z
@@ -232,8 +233,12 @@ void to_shape(const Files& files, const cl::RtcwPosedFigure& posed, lab::Shape* 
       if (model->materials.size() >= 255) continue;
       ge::assets::Material mat;
       mat.name = m.material;
-      const std::array<float, 3> c = mean_colour(files, m.material);
-      std::copy(c.begin(), c.end(), mat.rgb);
+      if (std::optional<ge::assets::Image> image = picture(files, m.material)) {
+        mat.texture = int32_t(model->images.size());
+        model->images.push_back(std::move(*image));
+      } else {
+        for (float& c : mat.rgb) c = 0.4f;  // grey where the packs give no picture
+      }
       it = index.emplace(m.material, uint8_t(model->materials.size())).first;
       model->materials.push_back(mat);
     }
@@ -245,6 +250,10 @@ void to_shape(const Files& files, const cl::RtcwPosedFigure& posed, lab::Shape* 
       for (float c : {n[1], n[2], n[0]}) shape->nrm.push_back(c);
       shape->part.push_back(it->second);
       shape->top.push_back(0);
+    }
+    for (size_t v = 0; v + 1 < m.st.size(); v += 2) {
+      shape->uv.push_back(m.st[v]);
+      shape->uv.push_back(m.st[v + 1]);
     }
     for (uint32_t i : m.indices) shape->idx.push_back(base + i);
   }
@@ -380,18 +389,19 @@ void run(lab::Lab& l) {
                           std::to_string(posed.meshes.size()), std::to_string(triangles)});
   }
   l.table(drawn);
-  l.shot({"sheet",
-          mp ? "RTCW MULTIPLAYER CHARACTERS" : "RTCW CHARACTERS",
-          "Characters loaded from the packs through the kit's readers and posed on a clip of "
-          "their own tables: each surface in its picture's mean colour, from the front (top) and "
-          "35 degrees round (bottom).",
-          "heads on necks, belts and packs on their hips and backs, bodies standing on the floor "
-          "line, no surface flung away from the body",
-          {{"release", mp ? "mp" : "sp"},
-           {"clip", clip_name.empty() ? "standing" : clip_name},
-           {"ms", std::to_string(ms)},
-           {"content", content.empty() ? "fixture" : "packs"}}},
-         sheet);
+  l.shot(
+      {"sheet",
+       mp ? "RTCW MULTIPLAYER CHARACTERS" : "RTCW CHARACTERS",
+       "Characters loaded from the packs through the kit's readers and posed on a clip of "
+       "their own tables: each surface textured with its skin's picture, from the front (top) and "
+       "35 degrees round (bottom).",
+       "heads on necks, belts and packs on their hips and backs, bodies standing on the floor "
+       "line, no surface flung away from the body",
+       {{"release", mp ? "mp" : "sp"},
+        {"clip", clip_name.empty() ? "standing" : clip_name},
+        {"ms", std::to_string(ms)},
+        {"content", content.empty() ? "fixture" : "packs"}}},
+      sheet);
   if (!content.empty() && loaded == 0)
     l.fail("rtcw-figures: no character loaded", "next: read the table of failures");
 }

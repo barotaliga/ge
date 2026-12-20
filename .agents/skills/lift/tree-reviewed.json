@@ -186,6 +186,18 @@
       "name": "TEST",
       "level": "fail",
       "why": "struct: a run of CHECK lines over the shared test harness; ours is the newer side (2026-12-20; tests/shooters_edge_classicenhance_pipeline_test.cpp TEST, older): a GPL-3.0-or-later test in the shape of lower-tier tests, which a higher tier may take (lift skill \u00a7 1)"
+    },
+    {
+      "file": "tests/rtcw_figure_pose_test.cpp",
+      "name": "body",
+      "level": "fail",
+      "why": "struct, translation: the shared kit's skeletal model filled the way its own reader test fills one (bones, a frame, weighted vertices, tags), the one way to build that kit structure; the GPL-2.0-or-later side is the older (tests/morph_bone_model_test.cpp) and GPL-2.0-or-later code is allowed into a GPL-3.0-or-later module (lift skill \u00a7 1)"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/labs/rtcw_figures_lab.cpp",
+      "name": "fixture",
+      "level": "fail",
+      "why": "struct, translation: the shared kit's skeletal model filled the way its own reader test fills one (bones, a frame, weighted vertices, tags), the one way to build that kit structure; the GPL-2.0-or-later side is the older (tests/morph_bone_model_test.cpp) and GPL-2.0-or-later code is allowed into a GPL-3.0-or-later module (lift skill \u00a7 1)"
     }
   ]
 }

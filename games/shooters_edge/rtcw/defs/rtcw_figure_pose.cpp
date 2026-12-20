@@ -7,6 +7,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_figure_pose.hpp"
 
 #include <array>
+#include <span>
 #include <string_view>
 
 #include <cmath>
@@ -37,13 +38,18 @@ void put(const Place& at, const float* p, std::vector<float>* out) {
                    p[2] * at.axis[2][k]);
 }
 
-// A direction the same way, brought back to unit length (the axes carry the scale).
-void turn(const Place& at, const float* d, std::vector<float>* out) {
-  float v[3];
-  for (int k = 0; k < 3; ++k)
-    v[k] = d[0] * at.axis[0][k] + d[1] * at.axis[1][k] + d[2] * at.axis[2][k];
-  const float length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-  for (float c : v) out->push_back(length > 0 ? c / length : c);
+// A normal carried the same way: through the axes alone (no origin), then rescaled to unit
+// length, since the axes carry the figure's scale.
+void put_normal(const Place& where, const float* normal, std::vector<float>* into) {
+  Place turned_only = where;
+  turned_only.origin = {};
+  const size_t first = into->size();
+  put(turned_only, normal, into);
+  const std::span<float> got(into->data() + first, 3);
+  const float span_sq = got[0] * got[0] + got[1] * got[1] + got[2] * got[2];
+  if (span_sq <= 0) return;
+  const float shrink = 1.0f / std::sqrt(span_sq);
+  for (float& c : got) c *= shrink;
 }
 
 // The material a surface named `name` with its own `materials` is drawn with.
@@ -76,7 +82,7 @@ void add_frames(const gen3::LodModel& lod, const morph::FramePair& frames, const
     for (uint32_t i = 0; i < s.vertex_count; ++i) {
       const size_t v = size_t(s.first_vertex) + i;
       put(at, &blended.positions[3 * v], &mesh.positions);
-      turn(at, &blended.directions[3 * v], &mesh.normals);
+      put_normal(at, &blended.directions[3 * v], &mesh.normals);
       mesh.st.push_back(m.st[2 * v]);
       mesh.st.push_back(m.st[2 * v + 1]);
     }
@@ -132,7 +138,7 @@ void add_body(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose,
         &f.legs_skin);
     for (size_t v = 0; v < keep; ++v) {
       put(fr.legs, &positions[3 * v], &mesh.positions);
-      turn(fr.legs, &normals[3 * v], &mesh.normals);
+      put_normal(fr.legs, &normals[3 * v], &mesh.normals);
       mesh.st.push_back(s.vertices[v].st[0]);
       mesh.st.push_back(s.vertices[v].st[1]);
     }
