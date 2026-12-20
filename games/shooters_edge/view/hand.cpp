@@ -151,6 +151,17 @@ void add_view_cvars(con::Cvars& c, ViewSettings& out) {
           .kind = con::CvarKind::boolean,
           .values = "0: the weapon alone; 1: hands and arms (the default)"},
          &out.hands);
+  c.bind({.name = "r_viewmodel_shots",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "Whether your own rockets, grenades, nails and bolts are drawn leaving the "
+                  "barrel of the weapon in your hands, easing onto their true path a few steps "
+                  "out. Only the look: where they fly and what they hit do not change.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: drawn where the game fires them, near your eye; 1: from the barrel (the "
+                    "default)",
+          .related = "r_viewmodel r_viewmodel_x r_viewmodel_y r_viewmodel_z vid_classic"},
+         &out.shots);
   c.bind({.name = "r_viewmodel_switch",
           .fallback = "0.2",
           .flags = con::kArchive,

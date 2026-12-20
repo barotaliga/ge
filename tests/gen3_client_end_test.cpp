@@ -4,7 +4,7 @@
 //
 // ge:summary Test: the client end against the server end over a toy game: way in, commands, moves
 // ge:keywords test client-end server-end handshake gamestate server-command config-string usercmd
-// ge:keywords disconnect toy-game
+// ge:keywords disconnect toy-game connect-plain
 // ge:skill gen3 net testing
 #include <cstdint>
 #include <deque>
@@ -86,17 +86,24 @@ struct ToyGame {
   }
 };
 
+// The same game sending its connect as plain text.
+struct PlainGame : ToyGame {
+  static constexpr bool kConnectPacked = false;
+};
+
 const ge::net::Address kServer = ge::net::ipv4(1, 2, 3, 4, 27960);
 const ge::net::Address kClient = ge::net::ipv4(5, 6, 7, 8, 27960);
 
 // A server end and a client end with the datagrams between them, stepped 50 ms at a time.
-struct Pair {
-  gn::ServerEnd<ToyGame> server;
-  gn::ClientEnd<ToyGame> client;
+template <class G = ToyGame>
+struct PairOf {
+  gn::ServerEnd<G> server;
+  gn::ClientEnd<G> client;
   std::deque<std::vector<uint8_t>> up, down;
+  std::vector<std::vector<uint8_t>> sent;  // every datagram the client sent
   int32_t now = 0;
 
-  Pair() {
+  PairOf() {
     gn::server_start(server, {}, [this](const ge::net::Address&, std::span<const uint8_t> d) {
       down.emplace_back(d.begin(), d.end());
     });
@@ -108,6 +115,7 @@ struct Pair {
     config.info = "\\name\\toy\\rate\\25000\\snaps\\20";
     gn::client_start(client, config, [this](const ge::net::Address&, std::span<const uint8_t> d) {
       up.emplace_back(d.begin(), d.end());
+      sent.emplace_back(d.begin(), d.end());
     });
     gn::client_connect(client, kServer, now);
   }
@@ -127,6 +135,7 @@ struct Pair {
     return false;
   }
 };
+using Pair = PairOf<>;
 
 }  // namespace
 
@@ -169,4 +178,17 @@ TEST(a_move_puts_the_client_in_the_game_and_leaving_is_told) {
   CHECK(pair.client.stage == gn::ClientStage::idle);
   pair.step();
   CHECK(pair.server.slots[0].state == gn::SlotState::zombie);
+}
+
+TEST(a_game_that_sends_its_connect_plain_still_gets_in) {
+  PairOf<PlainGame> pair;
+  pair.step(6);
+  CHECK(pair.client.stage == gn::ClientStage::primed);
+  bool plain = false;
+  for (const std::vector<uint8_t>& d : pair.sent) {
+    const std::string text(d.begin(), d.end());
+    plain = plain || (text.compare(4, 9, "connect \"") == 0 &&
+                      text.find("\\name\\toy") != std::string::npos);
+  }
+  CHECK(plain);  // the info went as it is
 }
