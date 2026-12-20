@@ -38,13 +38,13 @@
 #include "shooters_edge/q3/defs/q3_move_scenarios.hpp"
 #include "shooters_edge/q3/defs/q3_player_entity.hpp"
 #include "shooters_edge/q3/labs/q3_lab_maps.hpp"
+#include "shooters_edge/q3/net/q3_brush_collide.hpp"
 #include "shooters_edge/q3/server/q3_aas.hpp"
 #include "shooters_edge/q3/server/q3_aas_move.hpp"
 #include "shooters_edge/q3/server/q3_bot_goals.hpp"
 #include "shooters_edge/q3/server/q3_bot_hands.hpp"
 #include "shooters_edge/q3/server/q3_bot_move.hpp"
 #include "shooters_edge/q3/server/q3_bot_settings.hpp"
-#include "shooters_edge/q3/server/q3_brush_collide.hpp"
 
 namespace {
 

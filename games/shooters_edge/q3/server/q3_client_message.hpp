@@ -11,7 +11,7 @@
 #include <span>
 
 #include "gen3/client_message.hpp"
-#include "shooters_edge/q3/server/q3_delta.hpp"
+#include "shooters_edge/q3/net/q3_delta.hpp"
 
 namespace shooters_edge::net {
 

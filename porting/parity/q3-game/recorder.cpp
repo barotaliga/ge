@@ -25,8 +25,8 @@
 #include "core/libm/libm.hpp"
 #include "gen3/text.hpp"
 #include "progs/qvm.hpp"
-#include "shooters_edge/q3/server/q3_brush_collide.hpp"
-#include "shooters_edge/q3/server/q3_delta.hpp"
+#include "shooters_edge/q3/net/q3_brush_collide.hpp"
+#include "shooters_edge/q3/net/q3_delta.hpp"
 #include "shooters_edge/q3/server/q3_rules.hpp"
 #include "shooters_edge/q3/server/q3_scenarios.hpp"
 

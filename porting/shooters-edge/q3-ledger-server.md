@@ -289,21 +289,21 @@ Each is four 0xFF bytes and plain text. `getservers`, `getserversResponse` and `
 | `delta.oob-plain` | connectionless text | Plain bytes, no prefix code | done | kits/gen3/oob.cpp |
 | `delta.connect-packed` | the connect packet | From byte 12 on packed with the adaptive code, unpacked by the server before it reads the line | done | kits/gen3/adaptive.cpp |
 | `delta.string` | strings | Up to 1024 characters with the end (8192 for a big string); a byte above 127 and a percent sign become a full stop | done | kits/gen3/bits.cpp |
-| `delta.entity.count` | entity state: 51 fields | A fixed table ordered by how often a field changes; widths 0 (float), 8, 10, 16, 19, 24, 32 bits | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.entity.number` | entity number | 10 bits before the delta; 1023 ends a snapshot's list | done | games/shooters_edge/q3/server/q3_delta.cpp, kits/gen3/server_message_impl.hpp |
-| `delta.entity.remove` | the remove bit | A 1 bit after the number removes the entity | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.entity.nochange` | the no-change bit | A 0 bit says nothing changed (written only when forced); an unchanged entity is otherwise left out | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.entity.last-changed` | the field count byte | How many leading fields of the table the delta covers: up to the last that changed | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.entity.zero` | the zero bit | A changed entity field first says whether its new value is zero; a zero sends nothing more | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.float.small` | floats as small integers | A float that is a whole number from -4096 to 4095 goes as a 0 bit and 13 bits (the number plus 4096); any other as a 1 bit and its 32 bits | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.int` | integer fields | The table's bit count; a negative count in the player's table means signed | done | games/shooters_edge/q3/server/q3_delta.cpp |
+| `delta.entity.count` | entity state: 51 fields | A fixed table ordered by how often a field changes; widths 0 (float), 8, 10, 16, 19, 24, 32 bits | done | games/shooters_edge/q3/net/q3_delta.cpp |
+| `delta.entity.number` | entity number | 10 bits before the delta; 1023 ends a snapshot's list | done | games/shooters_edge/q3/net/q3_delta.cpp, kits/gen3/server_message_impl.hpp |
+| `delta.entity.remove` | the remove bit | A 1 bit after the number removes the entity | done | games/shooters_edge/q3/net/q3_delta.cpp |
+| `delta.entity.nochange` | the no-change bit | A 0 bit says nothing changed (written only when forced); an unchanged entity is otherwise left out | done | games/shooters_edge/q3/net/q3_delta.cpp |
+| `delta.entity.last-changed` | the field count byte | How many leading fields of the table the delta covers: up to the last that changed | done | games/shooters_edge/q3/net/q3_delta.cpp |
+| `delta.entity.zero` | the zero bit | A changed entity field first says whether its new value is zero; a zero sends nothing more | done | games/shooters_edge/q3/net/q3_delta.cpp |
+| `delta.float.small` | floats as small integers | A float that is a whole number from -4096 to 4095 goes as a 0 bit and 13 bits (the number plus 4096); any other as a 1 bit and its 32 bits | done | games/shooters_edge/q3/net/q3_delta.cpp |
+| `delta.int` | integer fields | The table's bit count; a negative count in the player's table means signed | done | games/shooters_edge/q3/net/q3_delta.cpp |
 | `delta.baseline` | baselines | An entity new to a client is a delta from its baseline, taken after the level settled | done | kits/gen3/server_message_impl.hpp, games/shooters_edge/q3/net/q3_serve.cpp |
-| `delta.player.count` | player state: 48 fields | A fixed table; a count byte, then a changed bit a field; no zero bit | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.player.arrays` | the four lists | One bit for any change; then for stats, persistant values, ammo and powerups a bit, a 16-bit mask of the entries that changed, and those entries (16 bits each; powerups 32) | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.player.always` | the player's state is always sent | From zeros when the snapshot has no base | done | games/shooters_edge/q3/server/q3_delta.cpp, kits/gen3/server_message_impl.hpp |
-| `delta.usercmd.time` | a command's time | A 1 bit and 8 bits when under 256 ms past the one before, else a 0 bit and 32 bits | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.usercmd.fields` | a command's fields | Three angles (16 bits), forward, right, up (8), buttons (16), weapon (8), each behind a changed bit | done | games/shooters_edge/q3/server/q3_delta.cpp |
-| `delta.usercmd.keyed` | keyed commands | A client's moves: one bit for any change, each value XORed with a key that starts from the command's time | done | games/shooters_edge/q3/server/q3_delta.cpp |
+| `delta.player.count` | player state: 48 fields | A fixed table; a count byte, then a changed bit a field; no zero bit | done | games/shooters_edge/q3/net/q3_delta.cpp |
+| `delta.player.arrays` | the four lists | One bit for any change; then for stats, persistant values, ammo and powerups a bit, a 16-bit mask of the entries that changed, and those entries (16 bits each; powerups 32) | done | games/shooters_edge/q3/net/q3_delta.cpp |
+| `delta.player.always` | the player's state is always sent | From zeros when the snapshot has no base | done | games/shooters_edge/q3/net/q3_delta.cpp, kits/gen3/server_message_impl.hpp |
+| `delta.usercmd.time` | a command's time | A 1 bit and 8 bits when under 256 ms past the one before, else a 0 bit and 32 bits | done | games/shooters_edge/q3/net/q3_delta.cpp |
+| `delta.usercmd.fields` | a command's fields | Three angles (16 bits), forward, right, up (8), buttons (16), weapon (8), each behind a changed bit | done | games/shooters_edge/q3/net/q3_delta.cpp |
+| `delta.usercmd.keyed` | keyed commands | A client's moves: one bit for any change, each value XORed with a key that starts from the command's time | done | games/shooters_edge/q3/net/q3_delta.cpp |
 | `delta.usercmd.key` | the key | The level's checksum feed, XOR the server message acknowledged, XOR a hash of the server command acknowledged | done | kits/gen3/client_message.cpp |
 | `delta.changevectors` | field statistics | The count of sends per player-state field `changeVectors` prints | not-taken | our design: the reference counts nothing for it |
 

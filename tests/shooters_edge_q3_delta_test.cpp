@@ -1,4 +1,4 @@
-// Quake III Arena's deltas (q3/server/q3_delta.hpp): entities, the player's state and commands
+// Quake III Arena's deltas (q3/net/q3_delta.hpp): entities, the player's state and commands
 // written to the bytes the game's own program writes for the same records (measured) and read
 // back to the records; a seeded run of 200 entity deltas held by its digest, measured the same
 // way; and a field count past the table's end marked as damage.
@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
-#include "shooters_edge/q3/server/q3_delta.hpp"
+#include "shooters_edge/q3/net/q3_delta.hpp"
 
 namespace {
 

@@ -10,7 +10,7 @@
 // ge:skill shooter classic gen3
 // ge:test tests/shooters_edge_q3_space_test.cpp
 
-#include "shooters_edge/q3/server/q3_space.hpp"
+#include "shooters_edge/q3/net/q3_space.hpp"
 
 #include "gen3/space_impl.hpp"
 

@@ -18,7 +18,7 @@
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/q2/bots/q2_arsenal.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
-#include "shooters_edge/q2/server/q2_combat.hpp"
+#include "shooters_edge/q2/defs/q2_weapon_table.hpp"
 
 namespace shooters_edge::net {
 

@@ -5,7 +5,6 @@
 #include "shooters_edge/q3/net/q3_serve.hpp"
 
 #include <algorithm>
-#include <bitset>
 #include <cstdio>
 #include <cstdlib>
 
@@ -22,7 +21,6 @@ namespace {
 
 namespace gc = ge::classic;
 namespace sv = shooters_edge::server;
-using ge::shooter::Vec3f;
 
 constexpr int32_t kSettleMs = 100;
 constexpr int kSettleFrames = 3;
@@ -282,6 +280,19 @@ int32_t ping_of(const Q3ServerSlot& slot) {
   return std::clamp(int32_t(total / count), 0, 999);
 }
 
+// Who an entity is sent to: the game's flag bits, a portal's range, the snapshot's cap.
+constexpr ge::gen3::PickRules kQ3Pick = {.flags = {.to_nobody = sv::kQ3SvNoClient,
+                                                   .to_one = sv::kQ3SvSingleClient,
+                                                   .to_all_but_one = sv::kQ3SvNotSingleClient,
+                                                   .client_mask = sv::kQ3SvClientMask,
+                                                   .to_everyone = sv::kQ3SvBroadcast,
+                                                   .portal = sv::kQ3SvPortal,
+                                                   .stand_in = 0,
+                                                   .stand_in_many = 0},
+                                         .portal_range = true,
+                                         .unseen = false,
+                                         .cap = kQ3SnapshotEntities};
+
 const Q3Reach& reach_of(Q3Serve& s, int number) {
   const sv::Q3Ent& e = s.game->ents[number];
   if (s.reach_link[size_t(number)] != e.r.link_count) {
@@ -485,53 +496,30 @@ bool q3_serve_view(Q3Serve& serve, int slot, Q3View& view) {
   if (g.set.team_arena)
     std::rotate(view.player.stats + 2, view.player.stats + 7, view.player.stats + 8);
   view.entities.clear();
-  view.eyes = 0;
-  std::fill(std::begin(view.areas), std::end(view.areas), uint8_t(0xff));
   // The player the state is of: his own entity is never sent, his client rebuilds it.
-  const int32_t self = view.player.client;
-  std::bitset<gc::kQ3MaxEntities> sent, looked_through;
-  // Eyes still to look from: the player's own, then each portal's far point as it is seen.
-  std::vector<Vec3f> eyes;
-  eyes.push_back({view.player.origin[0], view.player.origin[1],
-                  view.player.origin[2] + float(view.player.view_height)});
-  for (size_t at = 0; at < eyes.size(); at++) {
-    const Vec3f from = eyes[at];
-    const Q3Eye eye = q3_sight_eye(serve.sight, from);
-    view.area_bytes = q3_sight_show(serve.sight, eye, view.areas);
-    view.eyes++;
-    for (int n = 0; n < g.level.entity_count; n++) {
-      sv::Q3Ent& e = g.ents[n];
-      if (!e.r.linked || n == self || sent[size_t(n)]) continue;
-      const int32_t flags = e.r.sv_flags;
-      if (flags & sv::kQ3SvNoClient) continue;
-      if ((flags & sv::kQ3SvSingleClient) && e.r.single_client != self) continue;
-      if ((flags & sv::kQ3SvNotSingleClient) && e.r.single_client == self) continue;
-      if ((flags & sv::kQ3SvClientMask) &&
-          (self >= 32 || (uint32_t(e.r.single_client) & (1u << uint32_t(self))) == 0))
-        continue;
-      if (!(flags & sv::kQ3SvBroadcast)) {
-        if (!q3_sight_sees(serve.sight, eye, reach_of(serve, n))) continue;
-      }
-      e.s.number = n;
-      sent[size_t(n)] = true;
-      if (!(flags & sv::kQ3SvPortal) || (flags & sv::kQ3SvBroadcast)) continue;
-      if (looked_through[size_t(n)]) continue;
-      if (e.s.generic1 != 0) {
-        const float dx = e.s.origin[0] - from.x, dy = e.s.origin[1] - from.y,
-                    dz = e.s.origin[2] - from.z;
-        const float range = float(e.s.generic1);
-        if (dx * dx + dy * dy + dz * dz > range * range) continue;
-      }
-      looked_through[size_t(n)] = true;
-      eyes.push_back({e.s.origin2[0], e.s.origin2[1], e.s.origin2[2]});
-    }
-  }
-  for (int n = 0; n < g.level.entity_count; n++) {
-    if (!sent[size_t(n)]) continue;
-    if (int(view.entities.size()) == kQ3SnapshotEntities) {
-      serve.entities_kept_back++;
-      continue;
-    }
+  ge::gen3::PickEye first;
+  first.self = view.player.client;
+  first.at = {view.player.origin[0], view.player.origin[1],
+              view.player.origin[2] + float(view.player.view_height)};
+  const auto read = [&g](int32_t n) {
+    const sv::Q3Ent& e = g.ents[n];
+    ge::gen3::PickEnt p;
+    p.linked = e.r.linked;
+    p.flags = e.r.sv_flags;
+    p.single_client = e.r.single_client;
+    p.portal_range = e.s.generic1;
+    p.origin = {e.s.origin[0], e.s.origin[1], e.s.origin[2]};
+    p.far = {e.s.origin2[0], e.s.origin2[1], e.s.origin2[2]};
+    return p;
+  };
+  const ge::gen3::SightLook look{
+      serve.sight, [&serve](int32_t n) -> const Q3Reach& { return reach_of(serve, n); }};
+  ge::gen3::sight_pick(kQ3Pick, first, g.level.entity_count, read, look, view.areas, serve.picked);
+  view.eyes = serve.picked.eyes;
+  view.area_bytes = serve.picked.area_bytes;
+  serve.entities_kept_back += serve.picked.kept_back;
+  for (const int32_t n : serve.picked.numbers) {
+    g.ents[n].s.number = n;
     view.entities.push_back(g.ents[n].s);
   }
   return true;

@@ -10,9 +10,9 @@
 
 #include "check.hpp"
 #include "shooters_edge/q3/defs/q3_body.hpp"
+#include "shooters_edge/q3/defs/q3_entity.hpp"
 #include "shooters_edge/q3/net/q3_predict.hpp"
 #include "shooters_edge/q3/net/q3_predict_trial.hpp"
-#include "shooters_edge/q3/server/q3_entity.hpp"
 
 namespace cn = shooters_edge::net;
 
