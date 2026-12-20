@@ -84,6 +84,24 @@ TEST(a_rounds_end_holds_until_the_next) {
   CHECK(w.phase == br::ArenaPhase::countdown);
 }
 
+TEST(a_number_on_its_own_line_under_the_names_counts_down) {
+  br::ArenaWatch w;
+  br::arena_print(w, "Mallo's Team vs. Ragna's Team");
+  br::arena_centre(w, "Mallo's Team vs. Ragna's Team\n5");
+  CHECK(w.phase == br::ArenaPhase::countdown);
+  CHECK(w.count == 5);
+  br::arena_centre(w, "FIGHT!");
+  CHECK(w.phase == br::ArenaPhase::fight);
+  br::arena_print(w, "Ragna's Team has won the match!");
+  CHECK(w.phase == br::ArenaPhase::line);
+  br::arena_centre(w, "FIGHT!");
+  br::arena_print(w, "Ragna had 66 health and 34 armor left");
+  CHECK(w.phase == br::ArenaPhase::line);
+  br::arena_centre(w, "FIGHT!");
+  br::arena_centre(w, "Ragna's Team has won the round!");  // Rocket Arena 2's, centred
+  CHECK(w.phase == br::ArenaPhase::line);
+}
+
 TEST(a_name_ending_in_a_number_is_no_countdown) {
   br::ArenaWatch w;
   br::arena_centre(w, "player2");

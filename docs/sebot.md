@@ -148,13 +148,27 @@ alone: without it installed, `addbot` says so, and the games seat none of their 
 
 On an arena server (one duel at a time out of a line of players, "winner stays, loser goes") the
 bots join with no team (`--team ""`, a free for all: a bot's only friend is itself) and keep the
-arena's manners, read by `bot/brain/arena.hpp` off the lines every client is told: a count in the
-middle of the screen after a blank line means the bot is in the arena and the round is about to
-start, so it takes its place but never fires; "FIGHT!" starts the round, which it fights as any
-duel; a round's end ("has failed", "has been defeated") holds its fire until it is told of the
-next. A bot told of no round of its own is in the line: it stands still, presses nothing and
-watches. The reader names no game, so each game's module only hands over its client's centre
-lines (`SquadClient::centres`). Row M100l.
+arena's manners, read by `bot/brain/arena.hpp` off the lines every client is told: a count on a
+line of its own under a line in the middle of the screen means the bot is in the arena and the
+round is about to start, so it takes its place but never fires; "FIGHT!" starts the round, which it
+fights as any duel; a round's end ("has failed", "has been defeated", "has won the round", "has
+won the match") holds its fire until it is told of the next. A bot told of no round of its own is
+in the line: it stands still, presses nothing and watches. The reader names no game, so each
+game's module only hands over its client's centre lines (`SquadClient::centres`).
+
+Getting into an arena is each mod's own, so each game's module walks its door:
+
+- **QuakeWorld's Rocket Arena** seats a player in the line on joining.
+- **Rocket Arena 2** (Quake II, `bot/q2/arena_q2.hpp`) draws its menu into the status bar's text,
+  one line each, every line but the chosen one in the green characters. A bot walks it with the
+  inventory's keys (`invnext`, `invprev`, `invuse`), one key and then a wait for the menu to come
+  back changed: the message of the day (`Continue`), `Start New Team`, then the first duel arena
+  (`<name> T:<teams>`; a pickup arena only takes its pickup teams).
+- **Rocket Arena 3** (Quake III Arena, `bot/q3/arena_q3.hpp`) refuses a client without its client
+  version and names the one it wants, so the bot connects again with it; then `start`, and the
+  arena and team joins, which the server takes only scrambled with a key it hands each client.
+
+Row M100l.
 
 ## Settings: `bot.cfg`
 
