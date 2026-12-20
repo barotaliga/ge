@@ -80,6 +80,7 @@ void start_signon(Q2NetServer& s, int slot) {
   opt.attract_loop = 0;
   opt.protocol = c.protocol;
   opt.minor = c.minor;
+  opt.game_dir = s.cfg.game_dir;
   opt.hit_reports = c.told_hits;   // our own client draws the hit marker from it
   opt.quake_looks = c.told_looks;  // and Quake's looks of Quake's weapons under classic remix
   if (s.native != nullptr) {       // an extended game's level (sv::Q2Raw::ext) goes on the wire

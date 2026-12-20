@@ -95,14 +95,15 @@ inline std::unique_ptr<Rig> rig(const cn::Q2NetConfig& cfg, const char* conditio
   return r;
 }
 
-// A client from host `host` (0: a host of its own).
-inline cn::Q2ClientEnd& join(Rig& r, cn::Q2ClientConfig cfg, uint32_t host = 0) {
+// A client from host `host` (0: a host of its own), its qport its own unless `qport` names one.
+inline cn::Q2ClientEnd& join(Rig& r, cn::Q2ClientConfig cfg, uint32_t host = 0,
+                             uint16_t qport = 0) {
   const int n = static_cast<int>(r.clients.size());
   r.ct.push_back(std::make_unique<gn::Transport>());
   gn::open_sim_transport(*r.ct.back(), r.net,
                          gn::sim_address(host != 0 ? host : uint32_t(n + 1), uint16_t(27901 + n)));
   r.clients.push_back(std::make_unique<cn::Q2ClientEnd>());
-  cfg.qport = static_cast<uint16_t>(100 + n);
+  cfg.qport = qport != 0 ? qport : static_cast<uint16_t>(100 + n);
   cn::q2_client_start(*r.clients.back(), *r.ct.back(), gn::sim_address(0, cn::kPortQ2), cfg,
                       static_cast<double>(r.now) / 1e6);
   return *r.clients.back();

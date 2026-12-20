@@ -297,6 +297,9 @@ int c_box_edicts(const float* mins, const float* maxs, NativeEntityHead** list, 
   for (int i = 1; i < n; i++) {
     if (h.linked[size_t(i)] != want) continue;
     NativeEntityHead* e = h.entity(i);
+    // Made not solid since it was linked (a flag carried off its base): out of the lists until
+    // linked again, or the carrier would take it on every frame.
+    if (e->solid == native::kSolidNot) continue;
     if (!touches(mins, maxs, e)) continue;
     if (count == most) {
       h.s->console.push_back("MAXCOUNT");

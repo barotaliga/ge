@@ -29,6 +29,7 @@
 #include <iostream>
 #include <memory>
 #include <mutex>
+#include <random>
 #include <string>
 #include <thread>
 #include <vector>
@@ -181,7 +182,8 @@ void usage() {
       "  [--feed=<file: the match as JSON lines>] [--feed-every=5] [--control=<file: lines\n"
       "  appended to it are console lines>] [--out=<match folder>] [--seconds=<n>] [--until-end]\n"
       "  [--report=10] [--parent=<pid: the bots leave when that process ends>]\n"
-      "  [--no-ready] [--paths=0|1] [--seed=1] [--qport=2100] [--view=<file.mp4>] [--view-fps=10] "
+      "  [--no-ready] [--paths=0|1] [--seed=1] [--qport=<random>] [--view=<file.mp4>] "
+      "[--view-fps=10] "
       "[--view-size=1280x720]\n"
       "  [--snapshot=<file.png>] [--snapshot-every=5] [--locs=<folder with locs/>]\n"
       "  [--hotspots=<folder of the server's <map>.hot: default <basedir>/<game "
@@ -208,6 +210,10 @@ void usage() {
 
 int run(int argc, char** argv) {
   sn::BotTeamConfig cfg;
+  // Each program its own qports, as a player's client picks one at random: a server knows a
+  // client by its host and qport, so two programs on one host with the same ones would take each
+  // other's packets (`--qport` sets them).
+  cfg.first_qport = static_cast<uint16_t>(2048 + std::random_device{}() % 28000u);
   double seconds = 0, report_s = 10, view_fps = 10, snapshot_every = 5;
   bool until_end = false, named = false;
   long parent = 0;  // --parent: the process whose end ends this one (0: none)

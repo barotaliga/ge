@@ -348,15 +348,18 @@ void lag_tick(const Q2NetServer& s, Q2NetClient& c) {
 // The slot a packet is from: a held one first, then a zombie (whose packets are read for their
 // acknowledgements alone), so a client that connects again from the same port is its new slot.
 // Protocol 34's qport is a word after the header; 35's and 36's a byte, or none when it is 0 (the
-// client then known by its port).
+// client then known by its port). The client at the packet's very address wins over one known by
+// its qport alone, so two programs on one host that chose the same qport keep their own slots; a
+// qport alone still finds a client whose router moved its port.
 int find_client(const Q2NetServer& s, const gn::Address& from, const uint8_t* data, size_t size) {
-  int zombie = -1;
+  int zombie = -1, moved = -1, moved_zombie = -1;
   for (int i = 0; i < sh::kMaxClients; i++) {
     const Q2NetClient& c = s.clients[i];
     if (c.stage == Q2Slot::free || c.stage == Q2Slot::dummy || !gn::same_host(c.address, from))
       continue;
-    bool match = c.address.port == from.port;  // no qport: known by its port
-    if (c.ch.carried) {  // through the node: its carried address alone, the header has no qport
+    const bool same_port = c.address.port == from.port;
+    bool match = same_port;  // no qport: known by its port
+    if (c.ch.carried) {      // through the node: its carried address alone, the header has no qport
       match = c.address == from;
     } else if (c.protocol == kQ2NetProtocol) {
       uint16_t qport = 0;
@@ -365,10 +368,17 @@ int find_client(const Q2NetServer& s, const gn::Address& from, const uint8_t* da
       match = size > 8 && data[8] == (c.qport & 0xFFu);
     }
     if (!match) continue;
-    if (q2_held(c)) return i;
-    if (zombie < 0) zombie = i;
+    if (same_port) {
+      if (q2_held(c)) return i;
+      if (zombie < 0) zombie = i;
+    } else if (q2_held(c)) {
+      if (moved < 0) moved = i;
+    } else if (moved_zombie < 0) {
+      moved_zombie = i;
+    }
   }
-  return zombie;
+  if (moved >= 0) return moved;
+  return zombie >= 0 ? zombie : moved_zombie;
 }
 
 int64_t frame_of(const Q2NetServer& s) {
