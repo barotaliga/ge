@@ -1,5 +1,5 @@
 // client/play_content.hpp: the files a match on a map draws from, named after a headless start
-// with bots: the map, the server's models and sounds, the basics and the pictures; a map the
+// the map, the server's models and sounds, the basics and the pictures; a map the
 // files lack refused.
 //
 // ge:summary Test: the files a match on a map needs, for the hub's Play page

@@ -83,6 +83,7 @@ struct ViewSettings {
   double idle_exertion = 1;         // r_viewmodel_idle_exertion
   bool centre = true;               // r_viewmodel_center
   bool hands = true;                // r_viewmodel_hands
+  bool shots = true;                // r_viewmodel_shots: his own shots drawn from its muzzle
   int hand = 0;      // Quake II's `hand` (user info): 1 left, 2 in the middle (no weapon drawn)
   int gun = 1;       // Quake II's `cl_gun`: 0 or -1 none, 1 by `hand`, 2 always right, 3 left
   double alpha = 1;  // Quake II's `r_viewmodel_alpha`: how solid the weapon is drawn, 0..1

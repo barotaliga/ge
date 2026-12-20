@@ -301,20 +301,16 @@ void hold_limits(const sv::RulesRunner& rules) {
   rules.console("timelimit 0");
 }
 
-// The room: the lobby, the seated fighters (`ServerConfig::bots`), the bots the rules want
-// (`bot_minplayers`). With none of them none is opened until `asked` (a deathmatch's first
-// `addbot`).
+// The room: the lobby, the seated guests (`ServerConfig::bots` under `cr_bots`), the bots the
+// rules want (`bot_minplayers`). With none of them none is opened until `asked` (a deathmatch's
+// first `addbot`).
 bool open_room(Game& g, std::string& error, bool asked) {
   const gs::ServerConfig& c = g.settings;
   if (c.bots == 0 && c.lobby == 0 && !asked && !bots::bot_seats_wanted(g.rules)) return true;
   g.room = std::make_unique<cl::Room>();
   cl::Room& r = *g.room;
   r.map = &g.map->spec;
-  cl::room_seats_open(r, c, "id1", g.host, g.remix, g.files(), g.rules->console);  // net, cr_bots
-  // The window's own server builds the bots' nav on a thread of its own, so adding one (or a map
-  // change with bots in) never holds the picture for seconds; elsewhere it is built at once and a
-  // run stays the same frame by frame.
-  r.seats.background = g.host != nullptr && g.host->bots_background;
+  cl::room_seats_open(r, c, g.host, g.remix, g.files(), g.rules->console);  // cr_bots
   r.lobby.settings.humans = 1;  // bots alone warm up until a player joins
   r.lobby.settings.countdown_s = c.countdown_s;
   r.lobby.settings.intermission_s = c.intermission_s;
@@ -325,12 +321,11 @@ bool open_room(Game& g, std::string& error, bool asked) {
     gs::lobby_join(r.lobby, 0, g.host->player, false, g.rules->sv.time);
   }
   if (c.lobby == 0) r.lobby.phase = gs::LobbyPhase::match;
-  // The bots walk clip hulls, and a map of brushes only under its own game module's rules (Quake
-  // II's, Quake III Arena's); a remix's map of brushes plays without them.
-  const int bots = bots::bot_seats_walk(g.rules, g.map->spec) ? c.bots : 0;
-  if (bots < c.bots)
-    g.rules->console.push_back("The bots do not play this kind of map yet, so the match has none.");
-  for (int i = 0; i < bots; i++)
+  if (c.bots > 0 && r.seats.guest_game.empty())  // the shared bots are sebot's, not the server's
+    g.rules->console.push_back(std::to_string(c.bots) +
+                               " bots: bots are a program of their own, sebot, that joins the "
+                               "server as a player, so the server seats none");
+  for (int i = 0; i < c.bots && !r.seats.guest_game.empty(); i++)
     if (cl::room_add_bot(r, g.rules, g.map->spec, sb::AimSkill::average, error) < 0) {
       std::string why = std::to_string(c.bots) + " bots: ";
       why.append(error).append(" (keep the bots under sv_maxclients)");

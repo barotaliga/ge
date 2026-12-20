@@ -57,8 +57,7 @@ void add_chat_shape(Console& con, ChatShape& s) {
           .min = 0,
           .max = 2,
           .values = "0: no time (the default); 1: hours and minutes; 2: seconds too while you "
-                    "watch or before the match",
-          .related = "con_clock"},
+                    "watch or before the match"},
          &s.stamps);
 }
 

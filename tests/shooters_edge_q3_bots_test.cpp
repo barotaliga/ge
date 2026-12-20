@@ -1,9 +1,10 @@
 // Quake III Arena's bots: its row of the bots' module table answers for its rules, its arsenal
 // reads the game's weapons and items, its rules' entities reach the loop's pool the bots read, and
-// bots seated on its rules walk, pick up and fight on the recorded matches' hall.
+// `addbot`, `bot_minplayers` and the delay seat its bots by the roster (each given a still
+// stand-in mind: the hall has no bot files), and without bot files `addbot` is refused.
 //
 // ge:summary Tests Quake III Arena's bots: module row, arsenal, pool, roster, addbot, a match
-// ge:keywords q3 q3-bots bot-module q3_arsenal bot-seats pool mirror_pool jump-pad pad_launch
+// ge:keywords q3 q3-bots bot-module q3_arsenal bot-seats pool mirror_pool roster stand-in
 // ge:skill bots shooter
 #include <algorithm>
 #include <memory>
@@ -14,7 +15,6 @@
 #include "check.hpp"
 #include "gen3/text.hpp"
 #include "shooterbots/item_tables.hpp"
-#include "shooterbots/nav.hpp"
 #include "shooters_edge/bots/bot_module.hpp"
 #include "shooters_edge/bots/bot_seats.hpp"
 #include "shooters_edge/bots/pilot_run.hpp"
@@ -58,6 +58,20 @@ name  Husk
 }
 )";
 
+// A mind that stands still: the hall has no bot files for the game's own minds.
+struct Still : bt::BotBrain {
+  sh::MoveCmd think(const sv::RulesRunner&, int, int msec, const sh::Vec3f*) override {
+    sh::MoveCmd c;
+    c.msec = static_cast<uint8_t>(msec);
+    return c;
+  }
+};
+
+// A room whose bots stand still in place of the game's own minds.
+void stand_in(cl::Room& room) {
+  room.seats.stand_in = [](const sv::RulesRunner&, int) { return std::make_unique<Still>(); };
+}
+
 std::unique_ptr<Hall> started(bool take_view = true) {
   auto h = std::make_unique<Hall>();
   std::string error;
@@ -83,9 +97,6 @@ TEST(the_bots_module_table_answers_for_quake_iii_arenas_rules) {
   const bt::BotModule* m = bt::bot_module_of(h->rules);
   CHECK(m != nullptr);
   CHECK(std::string(m->id) == std::string("q3"));
-  const sh::MoveSettings move = m->nav_move(h->rules);
-  CHECK(move.maxspeed == 320.f);
-  CHECK(move.friction == 6.f);
 }
 
 TEST(quake_iii_arenas_arsenal_reads_its_weapons_and_items) {
@@ -127,88 +138,18 @@ TEST(quake_iii_arenas_entities_reach_the_pool_the_bots_read) {
   CHECK(t.ent == 0);
 }
 
-// The hall's jump pad names its landing (a `target_position` up in the air): the nav has a way
-// from inside the pad to a floor out of it, toward where it throws.
-TEST(the_nav_flies_a_jump_pad_to_where_it_throws) {
-  const std::unique_ptr<Hall> h = started();
-  bt::BotSeats seats;
-  std::string error;
-  CHECK_MSG(bt::bot_seats_add(seats, h->rules, h->spec, sb::AimSkill::expert, 0, error) > 0, error);
-  CHECK(seats.nav != nullptr);
-  const sb::NavGraph& g = seats.nav->graph;
-  const ge::brush::Model& pad = h->hall->map.models[1];
-  const auto in_pad = [&](sh::Vec3f o) {
-    return o.x + 16 > pad.mins[0] && o.x - 16 < pad.maxs[0] && o.y + 16 > pad.mins[1] &&
-           o.y - 16 < pad.maxs[1];
-  };
-  const sh::Vec3f mid{(pad.mins[0] + pad.maxs[0]) * 0.5f, (pad.mins[1] + pad.maxs[1]) * 0.5f, 0};
-  const sh::Vec3f toward = sh::Vec3f{300, 0, 0} - mid;  // the target's place across
-  int thrown = 0;
-  for (const sb::NavNode& n : g.nodes) {
-    if (!in_pad(n.origin)) continue;
-    for (int32_t k = n.first_link; k < n.first_link + n.links; k++) {
-      const sb::NavLink& l = g.links[static_cast<size_t>(k)];
-      const sh::Vec3f to = g.nodes[static_cast<size_t>(l.to)].origin;
-      if (!l.teleport || in_pad(to)) continue;
-      thrown += (to.x - mid.x) * toward.x + (to.y - mid.y) * toward.y > 0;
-    }
-  }
-  CHECK(thrown > 0);
-}
-
-TEST(bots_seated_on_quake_iii_arenas_rules_walk_pick_up_and_fight) {
-  const std::unique_ptr<Hall> h = started();
-  bt::BotSeats seats;
-  std::string error;
-  for (int i = 0; i < 3; i++)
-    CHECK_MSG(bt::bot_seats_add(seats, h->rules, h->spec, sb::AimSkill::expert, 0, error) > 0,
-              error);
-  const sv::Q3Server& s = *sv::q3_of(h->rules);
-  const sh::Vec3f start = gc::q3_vec(s.game.clients[1].ps.origin);
-  float moved = 0;
-  const int frames = 40 * 1000 / bt::kPilotMsec;  // 40 s
-  for (int f = 0; f < frames; f++) {
-    std::vector<sh::Packet> packets;
-    bt::bot_seats_packets(seats, h->rules, bt::kPilotMsec, packets);
-    h->rules.frame(packets.data(), static_cast<int>(packets.size()));
-    const sh::Vec3f at = gc::q3_vec(s.game.clients[1].ps.origin);
-    moved = std::max(moved, sh::length(at - start));
-  }
-  CHECK(moved > 200);
-  int64_t pickups = 0, shots = 0;
-  int score = 0;
-  for (int slot = 1; slot <= 3; slot++) {
-    pickups += seats.bots[static_cast<size_t>(slot)]->fighter.stats.pickups;
-    shots += seats.bots[static_cast<size_t>(slot)]->fighter.stats.shots;
-    score += s.game.clients[slot].ps.persistant[gc::kQ3PersScore];
-  }
-  CHECK(pickups > 0);
-  CHECK(shots > 0);
-  CHECK(score != 0);
-}
-
-// The window's own server: the rules as it makes them (its clients keep their view), a map of
-// brushes the bots walk, `addbot` taken as a match, and two bots seated through its room fight.
-TEST(the_windows_room_seats_bots_on_quake_iii_arenas_rules) {
+// Without the game's bot files its own bots have no mind, and nothing plays them in their place:
+// `addbot` is refused, saying why.
+TEST(addbot_without_the_games_bot_files_is_refused) {
   const std::unique_ptr<Hall> h = started(false);
-  CHECK(bt::bot_seats_walk(h->rules, h->spec));
   CHECK(bt::bot_seats_match(h->rules));
-  cl::Room room;
-  room.lobby.phase = sv::LobbyPhase::match;
+  bt::BotCall call;
   std::string error;
-  for (int i = 0; i < 2; i++)
-    CHECK_MSG(cl::room_add_bot(room, h->rules, h->spec, sb::AimSkill::expert, error) > 0, error);
-  const sv::Q3Server& s = *sv::q3_of(h->rules);
-  const sh::Vec3f start = gc::q3_vec(s.game.clients[1].ps.origin);
-  float moved = 0;
-  for (int f = 0; f < 20 * 1000 / bt::kPilotMsec; f++) {
-    std::vector<sh::Packet> packets;
-    cl::room_packets(room, h->rules, bt::kPilotMsec, packets);
-    h->rules.frame(packets.data(), static_cast<int>(packets.size()));
-    moved = std::max(moved, sh::length(gc::q3_vec(s.game.clients[1].ps.origin) - start));
-  }
-  CHECK(moved > 200);
-  CHECK(room.seats.bots[1]->fighter.stats.shots + room.seats.bots[2]->fighter.stats.shots > 0);
+  CHECK_MSG(bt::bot_seats_call(h->rules, "rook 3", call, error), error);
+  bt::BotSeats seats;
+  CHECK(bt::bot_seats_add(seats, h->rules, h->spec, call, 0, error) < 0);
+  CHECK_MSG(error.find("bot files") != std::string::npos, error);
+  CHECK(bt::bot_seats_count(seats) == 0);
 }
 
 // `addbot` on the game's own rules: a roster name and a skill of 1 to 5, the player info the bot
@@ -225,6 +166,7 @@ TEST(addbot_seats_a_quake_iii_arena_bot_by_name_and_skill) {
   CHECK(call.name == "Rook the Bold");
   CHECK(call.skill == sb::AimSkill::average);
   cl::Room room;
+  stand_in(room);
   room.lobby.phase = sv::LobbyPhase::match;
   const int slot = cl::room_add_bot(room, h->rules, h->spec, call, error);
   CHECK_MSG(slot > 0, error);
@@ -279,6 +221,7 @@ TEST(bot_minplayers_fills_the_room_and_lets_bots_go) {
   h->rules.console("bot_minplayers 2");
   CHECK(bt::bot_seats_wanted(h->rules));
   cl::Room room;
+  stand_in(room);
   room.lobby.phase = sv::LobbyPhase::match;
   room.map = &h->spec;
   auto run = [&](int seconds) {
@@ -311,6 +254,7 @@ TEST(bot_minplayers_fills_the_room_and_lets_bots_go) {
 TEST(addbot_with_a_delay_connects_at_once_and_enters_when_it_is_due) {
   const std::unique_ptr<Hall> h = started(false);
   cl::Room room;
+  stand_in(room);
   room.lobby.phase = sv::LobbyPhase::match;
   room.map = &h->spec;
   bt::BotCall call;
@@ -364,6 +308,7 @@ TEST(the_lists_read_are_counted_and_a_full_server_turns_a_bot_away) {
   std::string error;
   CHECK_MSG(h->rules.start(h->spec, error), error);
   cl::Room room;
+  stand_in(room);
   room.lobby.phase = sv::LobbyPhase::match;
   room.map = &h->spec;
   bt::BotCall call;

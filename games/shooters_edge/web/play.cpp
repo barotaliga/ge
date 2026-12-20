@@ -92,7 +92,6 @@ int play_in_page(const ge::web::ViewerArgs& args, const cl::SearchPath& files,
   ge::audio::Synth synth;
   cl::ListenHearing heard(synth);
   ge::web::audio_open();
-  for (int i = 0; i < args.bots; i++) cl::listen_lobby(l, "addbot average");
   cl::listen_lobby(l, "warmup");
   cl::listen_lobby(l, "ready");
 
