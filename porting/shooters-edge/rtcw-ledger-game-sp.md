@@ -579,7 +579,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
 | aib.casts_as_clients | casts are clients | every AI cast takes a client slot and moves with the player's own move code; thinks every aicast_thinktime ms | game | missing | rank 1:  |
-| aib.aas_routes | routes over the bot map | casts route over the map's .aas areas and route cache through the bot library, without jump pads, rocket jumps, strafe jumps or lava | engine | missing | rank 1: kits/gen3/aas.hpp reads bot map versions 4 and 5 only; this game's version 8 files and its route cache files (maps/*.rcd) are not read |
+| aib.aas_routes | routes over the bot map | casts route over the map's .aas areas and route cache through the bot library, without jump pads, rocket jumps, strafe jumps or lava | engine | missing | rank 1: kits/gen3 reads version 8 bot maps and route caches and routes over them; the casts' use of them is not built |
 | aib.bot_move | moving along a route | the bot library's move to a goal (walk, ladders, doors, elevators) drives the cast | engine | missing | rank 1: kits/gen3/bot_move.hpp moves over version 5 maps; needs the version 8 map first, then a check against this game's travel types |
 | aib.states | alert states | relaxed, query (heard or glimpsed something), alert, combat; each with its own idle and walk animations | game | missing | rank 1:  |
 | aib.sight | sight | field of view per character, line of sight, long-range alertness, an inner radius (512) that starts combat at once, reaction time before acting | game | missing | rank 1:  |

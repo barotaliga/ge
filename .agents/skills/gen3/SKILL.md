@@ -81,6 +81,11 @@ the declaring header. The game keeps its old names as aliases (`using Q3ServerSt
 ge::gen3::ServerStream<Q3Records>`), so its callers do not change. Quake III Arena's instantiating
 files are the pattern: `q3/server/q3_server_message.cpp`, `q3_space.cpp`, `q3_brush_collide.cpp`,
 `q3/net/q3_net_server.cpp`, `q3_net_client.cpp`, `q3_tv.cpp` and `q3/client/q3_demo_dm68.cpp`.
+A game whose releases differ on the wire (Return to Castle Wolfenstein's single player and
+multiplayer) keeps one set of records and one `Records` template over the release
+(`RtcwRecords<RtcwRelease::kSingle>`, `rtcw/server/rtcw_server_message.hpp`), each release
+instantiated in the same one file. Its tables are proved on the original's own recordings: every
+message read is written again byte for byte (`rewrite_server_message`; lesson of 2026-12-19).
 A forward declaration of an aliased name (`struct Q3ServerStream;`) breaks: declare the kit
 template and the records struct, then the alias. A function that a seam points at by address
 from another file stays a plain function in the instantiating file and forwards to the template.
