@@ -421,7 +421,9 @@ struct VulkanSide::Impl {
   }
 
   vk_side::Image* get(ImageId id) {
-    return id == 0 || id > images.size() ? nullptr : &images[id - 1];
+    return id == 0 || id > images.size() || images[id - 1].image == VK_NULL_HANDLE
+               ? nullptr
+               : &images[id - 1];
   }
 
   // One command buffer recorded by `record`, submitted, and waited on.
