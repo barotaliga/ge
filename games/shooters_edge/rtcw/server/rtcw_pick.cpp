@@ -1,7 +1,7 @@
 // What a Return to Castle Wolfenstein client is sent: the game's entities and eye handed to the
 // kit's pick (rtcw_pick.hpp).
 //
-// ge:summary What a Return to Castle Wolfenstein client is sent: entities and eye for the kit's pick
+// ge:summary What a Return to Castle Wolfenstein client is sent: entities and eye for the pick
 // ge:keywords rtcw rtcw-pick snapshot-entities lean eye sent-unseen
 // ge:skill net gen3 classic
 // ge:test tests/rtcw_pick_test.cpp
