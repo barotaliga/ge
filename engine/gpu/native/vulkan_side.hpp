@@ -15,7 +15,7 @@
 // ge:summary Native Vulkan device beside Dawn: images it draws, shared with Dawn's frame
 // ge:keywords gpu native-side-path vulkan shared-image external-memory opaque-fd vulkan_side
 // ge:keywords shared-texture-memory import begin-access clear read-back mesh-pipeline draw_mesh
-// ge:keywords shared-fence semaphore give_back end-access per-frame-exchange
+// ge:keywords shared-fence semaphore give_back end-access per-frame-exchange write_image
 // ge:keywords storage-buffer push-constants make_buffer meshlet-draw
 // ge:keywords variable-rate-shading vrs shading-rate fragment-shading-rate
 // ge:keywords async-compute compute-queue compute_pipeline dispatch ticket read_buffer
@@ -165,6 +165,11 @@ class VulkanSide {
   // The image's pixels read back on the side path itself (RGBA8, row after row): a test's check
   // that the native half drew what it was told, before any sharing.
   bool read_back(ImageId image, std::vector<uint8_t>* rgba, std::string* why);
+
+  // `rgba` written over the whole image from the host, row after row in its format (4 bytes a
+  // pixel, 8 for an HDR image), and waited for: a frame Dawn drew reaching the side path where the
+  // two cannot share an image (copied out of Dawn's texture first; render/side_present.hpp).
+  bool write_image(ImageId image, std::span<const uint8_t> rgba, std::string* why);
 
   // The image handed to Dawn: a Dawn texture over the same memory (imported at the first share,
   // the same texture after), access begun, ready to sample or copy. Where both sides have shared
