@@ -7,6 +7,8 @@
 // - the awards (`cr_awards q3`): a word for each medal the player is given. With `cr_awards` off
 //   the awards are not given, so no word is said of them; with `cr_announcer` off the awards are
 //   still given (their medals shown) and nothing is said.
+// - the blood on the view and the hit beep (`cr_hurt q3`, `cr_hitsound q3`, remix_hurt.hpp), from
+//   the same numbers: the blows the player takes and the hits he deals.
 //
 // Every mode tells the voice the same few numbers each frame (`VoiceStanding`): the match hosted
 // here (`listen_voice_standing`), a server joined and a demo played. `remix_voice_frame` holds them
@@ -18,7 +20,7 @@
 // ge:summary from any mode's scores
 // ge:keywords cr_announcer cr_awards remix-voice announcer voice lead-change frag-limit time-limit
 // ge:keywords count-down prepare fight award medal voice_standing listen_voice_standing
-// ge:keywords open_voice_files remix_voice_frame
+// ge:keywords open_voice_files remix_voice_frame cr_hurt cr_hitsound
 // ge:skill shooter audio
 // ge:test tests/shooters_edge_remix_voice_test.cpp
 #pragma once
@@ -32,6 +34,7 @@
 
 #include "audio/synth.hpp"
 #include "console/console.hpp"
+#include "shooter/vec.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/menu_sound.hpp"
@@ -51,6 +54,7 @@ using VoiceAwards = std::array<int32_t, kVoiceAwards>;
 // What a mode tells the voice of the player it follows, each frame.
 struct VoiceStanding {
   bool in_game = false;    // a match the voice follows
+  bool seen = false;       // the player's own numbers below are known (a match or a campaign)
   int level = 0;           // the level now: a new one starts the voice afresh
   int32_t time_ms = 0;     // the match's clock (the server's time)
   int32_t played_ms = 0;   // since the level began
@@ -71,6 +75,16 @@ struct VoiceStanding {
   bool melee = false, precise = false;
   int32_t precise_rounds = -1;
   int64_t hits = 0;
+  // The blows the player took (`cr_hurt`, remix_hurt.hpp): how many his game told with their way
+  // (a count that only rises within a level), the newest one's cost (armour and health) and where
+  // it came from (map units); his health, his eye and his view (pitch down, yaw, roll; degrees),
+  // for a blow's size and side.
+  int64_t blows = 0;
+  int32_t blow_cost = 0;
+  ge::shooter::Vec3f blow_from{};
+  int32_t health = 0;
+  bool dead = false;
+  ge::shooter::Vec3f eye{}, view_angles{};
 };
 
 // What the match the window hosts tells the voice of its own player (slot 0): the frags off the
@@ -113,12 +127,20 @@ class VoiceSpeaker {
   VoiceSpeaker(const VoiceSpeaker&) = delete;
   VoiceSpeaker& operator=(const VoiceSpeaker&) = delete;
   // `now` judged for its awards while `r` names them (`RemixFiles::awards`) and told to the voice
-  // while `r` names one (`RemixFiles::voice`), its words played; each forgotten while off.
+  // while `r` names one (`RemixFiles::voice`), its words played; its blows splashed on the view
+  // while `r` names the blood (`RemixFiles::hurt`) and its hits beeped while `r` names the beep
+  // (`RemixFiles::hitsound`); each forgotten while off.
   void frame(const RemixFiles& r, const VoiceStanding& now);
   // The medal on show over a `w` by `h` screen (none while the awards are off).
   void draw(ge::ui::DrawList& dl, int w, int h) const;
+  // The blood on the view over a `w` by `h` screen (none while `cr_hurt` is off): drawn under the
+  // status bar and the menus, as Quake III Arena draws it.
+  void draw_hurt(ge::ui::DrawList& dl, int w, int h) const;
 
   DemoVoiceClock clock;  // a demo's or a joined server's level start (demo_voice_standing)
+  // The blood the player's own shots raised so far (world_fx's FxState::own_hits), set by the
+  // window before each `frame`: the hit beep's count where the server reports no hits.
+  int64_t own_hits = 0;
 
  private:
   MenuSounds out_;

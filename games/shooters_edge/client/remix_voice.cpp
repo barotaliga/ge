@@ -4,6 +4,7 @@
 // ge:summary Classic remix's voice: the words a frame says, the hosted match's standing
 // ge:summary and the install its words are read from
 // ge:keywords cr_announcer remix-voice listen_voice_standing open_voice_files lobby count-down
+// ge:keywords cr_hurt cr_hitsound
 // ge:skill shooter audio
 // ge:test tests/shooters_edge_remix_voice_test.cpp
 #include "shooters_edge/client/remix_voice.hpp"
@@ -38,6 +39,8 @@ constexpr std::string_view kVoiceGame = "q3";
 
 #if SE_BUILT_Q3
 namespace gc = ge::classic;
+
+constexpr std::string_view kHitSound = "feedback/hit.wav";  // cr_hitsound's beep
 
 int32_t place_of(const VoiceStanding& s) { return gc::q3_place(s.score, s.best_other, s.others); }
 #endif
@@ -108,8 +111,25 @@ void remix_awards_frame(RemixAwards& a, VoiceStanding& now) {
 
 VoiceStanding listen_voice_standing(const Listen& l) {
   VoiceStanding s;
-  if (l.server == nullptr || l.rules == nullptr || !l.match) return s;
+  if (l.server == nullptr) return s;
   const sv::RulesCommon& c = *l.server;
+  // The player himself, in a match or a campaign: his blows and his hits (`cr_hurt`,
+  // `cr_hitsound`).
+  const PlayerState me = player_state(l);
+  s.seen = true;
+  s.level = l.entries;
+  s.time_ms = ms_of(c.sv.time);
+  s.hits = l.hits;
+  s.health = static_cast<int32_t>(std::ceil(me.health));
+  s.dead = me.dead;
+  s.eye = me.origin + me.view_ofs;
+  s.view_angles = me.v_angle;
+  s.blows = static_cast<int64_t>(l.blows.size());
+  if (!l.blows.empty()) {
+    s.blow_cost = l.blows.back().armor + l.blows.back().blood;
+    s.blow_from = l.blows.back().from;
+  }
+  if (l.rules == nullptr || !l.match) return s;
   ge::server::LobbyPhase phase = ge::server::LobbyPhase::match;
   if (l.room != nullptr) {
     phase = l.room->lobby.phase;
@@ -121,8 +141,6 @@ VoiceStanding listen_voice_standing(const Listen& l) {
     m->match_phase(*l.rules, phase);
   }
   s.in_game = true;
-  s.level = l.entries;
-  s.time_ms = ms_of(c.sv.time);
   s.played_ms = s.time_ms;
   s.warm_up = phase == ge::server::LobbyPhase::warmup || phase == ge::server::LobbyPhase::countdown;
   s.ending = phase == ge::server::LobbyPhase::intermission;
@@ -141,7 +159,6 @@ VoiceStanding listen_voice_standing(const Listen& l) {
   s.melee = !quake2 && mine.weapon == kQ1Axe;
   s.precise = quake2 && mine.held == int32_t(1) << kQ2Railgun;
   s.precise_rounds = quake2 ? static_cast<int32_t>(mine.stock[kQ2Slugs]) : -1;
-  s.hits = l.hits;
   for (int i = 0; i < sh::kMaxClients; i++) {
     const sh::WorldClient& w = c.world.clients[size_t(i)];
     if (!w.active || w.spectator) continue;
@@ -192,9 +209,19 @@ VoiceStanding demo_voice_standing(const DemoState& ds, DemoVoiceClock& clock) {
   } else if (clock.starts > 0 && ds.time - clock.counted > kCountDownLostS) {
     clock.starts = -1;
   }
-  s.in_game = true;
+  s.in_game = s.seen = true;
   s.level = ds.levels;
   s.time_ms = ms_of(ds.time);
+  // The followed player himself: his blows (Quake's damage message) and his health.
+  s.health = ds.stats[kStatHealth];
+  s.dead = s.health <= 0;
+  s.eye = ds.eye;
+  s.view_angles = ds.angles;
+  s.blows = ds.blows_taken;
+  if (!ds.blows.empty()) {
+    s.blow_cost = ds.blows.back().armor + ds.blows.back().blood;
+    s.blow_from = ds.blows.back().from;
+  }
   s.played_ms = ms_of(ds.time - clock.start);
   s.ending = ds.intermission;
   s.warm_up = clock.starts > 0;
@@ -268,13 +295,19 @@ void VoiceSpeaker::frame(const RemixFiles& r, const VoiceStanding& now) {
   VoiceParts& p = *parts_;
   if (r.voice.empty()) p.voice = {};
   if (r.awards.empty()) p.awards = {}, p.medals.show = {};
-  if (r.voice.empty() && r.awards.empty()) return;
+  if (r.hurt.empty()) p.hurt.since_ms = 0, p.hurt.heard = false;
+  if (r.hitsound.empty()) p.hits = {};
+  if (r.voice.empty() && r.awards.empty() && r.hurt.empty() && r.hitsound.empty()) return;
   if (opened_for_ != basedir_) {
     opened_for_ = basedir_;
     if (std::string why; !open_voice_files(files_, base_, played_, basedir_, why))
       console_.print(why);
     read_medal_pictures(p.medals, files_);
+    read_hurt_picture(p.hurt, files_);
   }
+  if (!r.hurt.empty()) remix_hurt_frame(p.hurt, now);
+  if (!r.hitsound.empty() && remix_hit_frame(p.hits, now.level, now.hits, own_hits))
+    out_.play_named(kHitSound, adapter_of(r.hitsound), files_);
   VoiceStanding judged = now;
   if (!r.awards.empty()) {
     const gc::Q3AwardCounts before = p.awards.counts;
@@ -290,10 +323,15 @@ void VoiceSpeaker::frame(const RemixFiles& r, const VoiceStanding& now) {
 void VoiceSpeaker::draw(ge::ui::DrawList& dl, int w, int h) const {
   draw_remix_medal(dl, w, h, parts_->medals);
 }
+
+void VoiceSpeaker::draw_hurt(ge::ui::DrawList& dl, int w, int h) const {
+  draw_remix_hurt(dl, w, h, parts_->hurt);
+}
 #else
-// Without Quake III Arena there is no voice of its to speak nor medals of its to show.
+// Without Quake III Arena there is no voice of its to speak, nor medals, blood or beep of its.
 void VoiceSpeaker::frame(const RemixFiles&, const VoiceStanding&) {}
 void VoiceSpeaker::draw(ge::ui::DrawList&, int, int) const {}
+void VoiceSpeaker::draw_hurt(ge::ui::DrawList&, int, int) const {}
 #endif
 
 }  // namespace shooters_edge::client

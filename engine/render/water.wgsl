@@ -174,9 +174,11 @@ fn fs_main(in: VertexOut) -> FragmentOut {
       sun_seen = 1.0 - m.a;
     } else {
       // Off the mirror's picture (the view tilted down at the water: the reflected rays climb out
-      // of the mirror's top): the room's walls, lit as the room is, no sun; where the room round
-      // the eye is drawn (r_reflections_probe), the ray marched on through it instead.
-      let room = vec3f(white_luminance() * body.emission.w * kRoomAlbedo);
+      // of the mirror's top): the map along the mirror's edge row, what lies just past it, else
+      // the room's walls lit as the room is; no sun. Where the room round the eye is drawn
+      // (r_reflections_probe), the ray marched on through it instead.
+      let flat = vec3f(white_luminance() * body.emission.w * kRoomAlbedo);
+      let room = select(flat, m.rgb, m.a > -1.5);
       let cube = probe_along(room_probe, linear_clamp, in.rel, r, kWaterProbeReach);
       seen = vec4f(mix(room, cube.rgb, cube.a), 1.0);
       sun_seen = 0.0;

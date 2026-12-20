@@ -2,15 +2,18 @@
 // run's tilt by the classic layer's stride view (classic/stride_view.hpp).
 //
 // ge:summary Quake III Arena's view in motion: the stride, the run's tilt, a blow's kick
-// ge:keywords q3 view bob run-tilt damage-kick dead-view q3_view_motion q3_blow
+// ge:keywords q3 view bob run-tilt damage-kick dead-view q3_view_motion q3_blow q3_blow_place
+// ge:keywords damage-side q3_blow_bytes
 // ge:skill shooter camera
 // ge:test tests/shooters_edge_q3_view_test.cpp
 #include "shooters_edge/q3/defs/q3_view.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 #include "core/libm/libm.hpp"
 #include "shooters_edge/classic/stride_view.hpp"
+#include "shooters_edge/q3/defs/q3_player_entity.hpp"
 
 namespace ge::classic {
 namespace {
@@ -28,7 +31,41 @@ float blow_share(int32_t since) {
   return std::max(0.0f, 1.0f - float(since - kOutMs) / float(kBackMs));
 }
 
+constexpr double kTurn = 6.283185307179586;
+
+// A pair of coordinates read off axes turned by `degrees` in their plane.
+struct Pair {
+  double u, v;
+};
+Pair spin(double u, double v, double degrees) {
+  const double r = degrees * (kTurn / 360.0);
+  const double c = core::libm::cos(r), s = core::libm::sin(r);
+  return {u * c + v * s, v * c - u * s};
+}
+
 }  // namespace
+
+// A unit step back along the blow's heading is seen from the view by taking the view's yaw, pitch
+// and roll off it in turn; the side is what is then to the left against what is ahead, the height
+// what is up against how far it lies out along the floor of the view.
+Q3BlowPlace q3_blow_place(int32_t yaw_byte, int32_t pitch_byte, sh::Vec3f view) {
+  if (yaw_byte == kNoWay && pitch_byte == kNoWay) return {};
+  const double per_byte = 360.0 / 255.0;
+  const Pair tipped = spin(-1, 0, pitch_byte * per_byte);      // ahead, up
+  const Pair swung = spin(tipped.u, 0, -yaw_byte * per_byte);  // ahead, left
+  const Pair unyawed = spin(swung.u, swung.v, view.y);         // ahead, left
+  const Pair unpitched = spin(unyawed.u, tipped.v, -view.x);   // ahead, up
+  const Pair unrolled = spin(unyawed.v, unpitched.v, view.z);  // left, up
+  const double out = std::max(std::sqrt(unpitched.u * unpitched.u + unrolled.u * unrolled.u), 0.1);
+  return {static_cast<float>(std::clamp(-unrolled.u / std::max(unpitched.u, 0.1), -1.0, 1.0)),
+          static_cast<float>(std::clamp(unrolled.v / out, -1.0, 1.0))};
+}
+
+void q3_blow_bytes(sh::Vec3f way, int32_t& yaw_byte, int32_t& pitch_byte) {
+  const sh::Vec3f toward = q3_to_angles(way);
+  yaw_byte = static_cast<int32_t>(toward.y / 360.0f * 256.0f) & 255;
+  pitch_byte = static_cast<int32_t>(toward.x / 360.0f * 256.0f) & 255;
+}
 
 float q3_blow_kick(int32_t damage, int32_t health) {
   const float scale = health < 40 ? 1.0f : 40.0f / float(health);

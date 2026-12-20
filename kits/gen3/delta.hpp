@@ -21,6 +21,18 @@
 // A LIST of 16 entries (a player's stats and the like): one bit for "changed", then a 16-bit mask
 // of the entries that changed and those entries.
 //
+// AN ENTITY'S FRAME (`EntityFrame`): its number in the game's bits, then a 1 bit removes it; else
+// a 0 bit says nothing changed and a 1 bit that the body follows: the covered count in a byte and
+// the counted fields (or, with the game's `vectors`, a change vector and its values), each field
+// with the zero bit. An entity equal to its `from` is not written at all unless forced. The reader
+// is handed the number (the caller read it to pick the record to delta from).
+//
+// A PLAYER'S FRAME (`PlayerFrame`): no number, always written: the covered count in a byte and the
+// counted fields (or a change vector), no zero bit; then one bit for "any of the lists changed",
+// and when set each of the game's lists in turn (a list's changed bit, its mask, its entries).
+//
+// DAMAGE: a count above the table's size sets the reader's `damaged`; the record is then `from`.
+//
 // A CHANGED VALUE (a command's): one bit, and when it is set the value in its bits XORed with a
 // key (0: plain); read back as its sent bits alone. A TIME goes as a 1 bit and 8 bits when it is
 // less than 256 past the one before (a wrapping 32-bit difference), else a 0 bit and 32 bits.
@@ -29,7 +41,8 @@
 // ge:keywords delta field-table netfield changed-fields small-float zero-bit covered_fields
 // ge:keywords write_fields read_fields write_list read_list keyed write_changed read_changed
 // ge:keywords write_time read_time same_bits record_words snapshot change-vector
-// ge:keywords write_vector_fields read_vector_fields common-vectors
+// ge:keywords write_vector_fields read_vector_fields common-vectors entity-frame player-frame
+// ge:keywords write_entity_frame read_entity_frame write_player_frame read_player_frame list-group
 // ge:skill gen3 net
 // ge:test tests/gen3_delta_test.cpp
 #pragma once
@@ -107,6 +120,62 @@ void read_vector_fields(BitReader& r, std::span<const Field> fields, const Chang
 void write_list(BitWriter& w, const int32_t* from, const int32_t* to, int entry_bits);
 // Read over the old list in `to`; `wide`: entries of 32 bits, else signed 16.
 void read_list(BitReader& r, int32_t* to, bool wide);
+
+// An entity record's frame: its table (every word but the number), the number's word and bits,
+// and the game's common vectors when its body is a change vector (null: a count and the fields).
+struct EntityFrame {
+  std::span<const Field> fields;
+  uint16_t number_word = 0;
+  int number_bits = 0;
+  const ChangeVectors* vectors = nullptr;
+};
+// One of a player record's lists: its first word and its entries' bits (16: signed, 32: whole).
+struct ListGroup {
+  uint16_t word;
+  int8_t entry_bits;
+};
+// A player record's frame: its table, its body's form as an entity's, and its lists in wire order.
+struct PlayerFrame {
+  std::span<const Field> fields;
+  const ChangeVectors* vectors = nullptr;
+  std::span<const ListGroup> lists;
+};
+
+// `to` against `from`, the number first; null `to`: `from` removed. `words`: the record's size.
+void write_entity_frame(BitWriter& w, const EntityFrame& frame, const int32_t* from,
+                        const int32_t* to, bool force);
+// The frame after the number read into `to` (`words` long; it may be `from`); false when it
+// removes the entity (`to` is left for the game to clear).
+bool read_entity_frame(BitReader& r, const EntityFrame& frame, const int32_t* from, int32_t* to,
+                       size_t words, int number);
+// Every field and list of `to` against `from`.
+void write_player_frame(BitWriter& w, const PlayerFrame& frame, const int32_t* from,
+                        const int32_t* to);
+// The reverse, into `to` (`words` long), which starts as a copy of `from`.
+void read_player_frame(BitReader& r, const PlayerFrame& frame, const int32_t* from, int32_t* to,
+                       size_t words);
+
+// The same over a game's records.
+template <class Entity>
+void write_entity_frame(BitWriter& w, const EntityFrame& frame, const Entity& from,
+                        const Entity* to, bool force) {
+  write_entity_frame(w, frame, record_words(from), to ? record_words(*to) : nullptr, force);
+}
+template <class Entity>
+bool read_entity_frame(BitReader& r, const EntityFrame& frame, const Entity& from, Entity& to,
+                       int number) {
+  return read_entity_frame(r, frame, record_words(from), record_words(to), sizeof(Entity) / 4,
+                           number);
+}
+template <class Player>
+void write_player_frame(BitWriter& w, const PlayerFrame& frame, const Player& from,
+                        const Player& to) {
+  write_player_frame(w, frame, record_words(from), record_words(to));
+}
+template <class Player>
+void read_player_frame(BitReader& r, const PlayerFrame& frame, const Player& from, Player& to) {
+  read_player_frame(r, frame, record_words(from), record_words(to), sizeof(Player) / 4);
+}
 
 // A value behind its changed bit, XORed with `key` (0: plain).
 void write_changed(BitWriter& w, uint32_t key, int32_t from, int32_t to, int bits);
