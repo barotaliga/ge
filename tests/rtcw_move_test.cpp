@@ -1,11 +1,10 @@
 // Tests: Return to Castle Wolfenstein's move's course and recorded scenarios
 // (games/shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp). The course lands a spawned player on its
 // floor in either release's world (the capsule and the box), its ladder's faces say they are
-// rungs, and each release's golden table, recorded from the game's own move
-// (porting/parity/rtcw-move), has a line for every line the scripts write, in order, so a script
-// changed without recording the table again fails here.
+// rungs, and our move (games/shooters_edge/rtcw/defs/rtcw_move.hpp) writes every line of each
+// release's golden table, recorded from the game's own move (porting/parity/rtcw-move).
 //
-// ge:summary Tests of Return to Castle Wolfenstein's move's course and golden tables' shape
+// ge:summary Tests of Return to Castle Wolfenstein's move against its golden tables
 // ge:keywords rtcw rtcw-move scenarios course golden capsule ladder recording
 // ge:skill classic testing
 // test-links: ge_classic
@@ -20,8 +19,38 @@ using namespace ge::classic;
 
 namespace {
 
-void stand_still(void*, RtcwPlayerState&, RtcwMoveKeep&, RtcwMove&, const RtcwWorld&,
-                 const RtcwMoveRules&) {}
+// Our move, the exertion voice kept across every scenario as the game keeps it for the process.
+void ours_step(void* ctx, RtcwPlayerState& ps, RtcwMoveKeep& keep, RtcwMove& m,
+               const RtcwWorld& world, const RtcwMoveRules& rules) {
+  m.voice = static_cast<RtcwExertVoice*>(ctx);
+  rtcw_move(ps, keep, m, world, rules);
+}
+
+// Every line of `ours` against the golden table `file`, the first difference named.
+void match_golden(const std::vector<std::string>& ours, const std::string& file,
+                  const std::string& record) {
+  const auto rows = ge::test::golden_words(file.c_str());
+  CHECK_MSG(rows.size() == ours.size(), file + " has " + std::to_string(rows.size()) +
+                                            " lines and the scripts write " +
+                                            std::to_string(ours.size()) +
+                                            "; next: porting/parity/rtcw-move/record.sh " + record);
+  size_t differ = 0;
+  for (size_t i = 0; i < rows.size() && i < ours.size(); ++i) {
+    std::string kept;
+    for (const std::string& w : rows[i]) kept += (kept.empty() ? "" : " ") + w;
+    if (kept == ours[i]) continue;
+    if (differ++ != 0) continue;
+    std::string why = file;
+    why += " line " + std::to_string(i);
+    why += " differs:\n  kept ";
+    why += kept;
+    why += "\n  ours ";
+    why += ours[i];
+    why += "\n  next: the first command since the line before it; step it by hand in both";
+    CHECK_MSG(false, why);
+  }
+  CHECK_MSG(differ == 0, std::to_string(differ) + " lines differ in all");
+}
 
 }  // namespace
 
@@ -52,30 +81,24 @@ TEST(rtcw_move_course_lands_a_player_in_both_worlds) {
   CHECK(crate.entity == kRtcwCourseCrate);
 }
 
-TEST(rtcw_move_golden_tables_have_a_line_for_every_scripted_line) {
+TEST(rtcw_move_matches_the_games_own_single_player_move) {
   std::string why;
   auto course = rtcw_move_course(&why);
   CHECK_MSG(course != nullptr, why);
   if (!course) return;
-  const struct {
-    RtcwRelease release;
-    const char* golden;
-  } tables[] = {{RtcwRelease::kSingle, "tests/golden/rtcw_move_sp.txt"},
-                {RtcwRelease::kMulti, "tests/golden/rtcw_move_mp.txt"}};
-  for (const auto& table : tables) {
-    const std::vector<std::string> lines = rtcw_move_recording(
-        course->world(table.release), table.release, {nullptr, stand_still, nullptr});
-    const auto rows = ge::test::golden_words(table.golden);
-    CHECK_MSG(rows.size() == lines.size(),
-              std::string(table.golden) + " has " + std::to_string(rows.size()) +
-                  " lines and the scripts write " + std::to_string(lines.size()) +
-                  "; next: porting/parity/rtcw-move/record.sh");
-    for (size_t i = 0; i < rows.size() && i < lines.size(); ++i) {
-      const std::string head = lines[i].substr(0, lines[i].find(' ', lines[i].find(' ') + 1));
-      CHECK_MSG(rows[i].size() == 27 && rows[i][0] + " " + rows[i][1] == head,
-                std::string(table.golden) + " line " + std::to_string(i) + " is not '" + head +
-                    " ...'; next: porting/parity/rtcw-move/record.sh");
-      if (rows[i].size() != 27 || rows[i][0] + " " + rows[i][1] != head) break;
-    }
-  }
+  RtcwExertVoice voice;
+  match_golden(rtcw_move_recording(course->world(RtcwRelease::kSingle), RtcwRelease::kSingle,
+                                   {&voice, ours_step, nullptr}),
+               "tests/golden/rtcw_move_sp.txt", "sp");
+}
+
+TEST(rtcw_move_matches_the_games_own_multiplayer_move) {
+  std::string why;
+  auto course = rtcw_move_course(&why);
+  CHECK_MSG(course != nullptr, why);
+  if (!course) return;
+  RtcwExertVoice voice;
+  match_golden(rtcw_move_recording(course->world(RtcwRelease::kMulti), RtcwRelease::kMulti,
+                                   {&voice, ours_step, nullptr}),
+               "tests/golden/rtcw_move_mp.txt", "mp");
 }

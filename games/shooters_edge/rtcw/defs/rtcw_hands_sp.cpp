@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <limits>
 
+#include "shooters_edge/rtcw/defs/rtcw_anim_script.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
@@ -305,7 +306,7 @@ struct Hands {
     if (from == to) return;
     const bool other_mode = to == rtcw_sp_weapon_alternate(from);
     ps.weapon_time += change_time(to, other_mode, true);
-    if (anim.weapon != nullptr) anim.weapon(anim.ctx, ps.client, to);
+    if (anim.condition != nullptr) anim.condition(anim.ctx, ps.client, kRtcwCondWeapons, to);
     body(kRtcwBodyRaiseWeapon, false, false);
     start(other_mode ? kRtcwHandsAltTo : kRtcwHandsRaise);
   }
@@ -636,6 +637,16 @@ void rtcw_aim_spread_sp(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove&
   if (keep.aim_spread_float < 0) keep.aim_spread_float = 0;
   if (keep.aim_spread_float > 255) keep.aim_spread_float = 255;
   ps.aim_spread = to_whole(keep.aim_spread_float);
+}
+
+int32_t rtcw_left_to_fire_sp(const RtcwPlayerState& ps, bool no_weapon_clips) {
+  const int32_t w = ps.weapon;
+  if (no_weapon_clips) return ps.ammo[ammo_slot(w)];
+  int32_t slot = clip_slot(w);
+  if (w == kRtcwWeaponAkimbo &&
+      !right_hand_turn(w, ps.ammo_clip[kRtcwWeaponAkimbo], ps.ammo_clip[kRtcwWeaponColt]))
+    slot = kRtcwWeaponColt;
+  return ps.ammo_clip[slot];
 }
 
 }  // namespace ge::classic
