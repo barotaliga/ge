@@ -236,6 +236,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     choice.casters.clear();
   }
   d.frame_lights.clear();
+  d.frame_steady.clear();
+  d.frame_fade.clear();
   // The fires' lights swell and dim with their flames' puffs (bsp_flames.hpp's fire_flicker).
   FireLook look;
   look.bonfires = o.bonfires;
@@ -340,6 +342,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       set4(g.spot, 0, -1, 0, -2);
     if (slot >= 0) casters.push_back(d.frame_lights.size());
     d.frame_lights.push_back(g);
+    d.frame_steady.push_back(offer.dynamic ? 0 : 1);
+    d.frame_fade.push_back(float(fade));
   }
   // Every held slot's six faces, so the jobs buffer always says what its cubes hold.
   for (int k = 0; k < d.cube_slots; ++k) {
@@ -390,6 +394,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       const bool walls = d.dynamic_cubes[i][0] >= 0;
       set4(g.more, -1, kPointSourceM, walls ? 1 : 0, 0);
       d.frame_lights.push_back(g);
+      d.frame_steady.push_back(0);
+      d.frame_fade.push_back(1);
     }
   }
   // Options::lightmap_saturation: the lights toward a grey of their brightest channel as well (the
@@ -412,12 +418,23 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
     bool runs_known = true;
     for (const CasterBox& b : d.caster_boxes) runs_known = runs_known && b.count > 0;
     // Only the lights that throw a figure's shadow get a cube of the casters, the moment's first.
-    for (const size_t c : caster_order(d.frame_lights, casters, dynamic_first, d.caster_boxes,
-                                       view.eye, size_t(cast_by + 1) / 2)) {
+    // Each faded in and out over kCasterFadeS (casters.hpp's hold_casters); the map's first frame
+    // that shadows (no cube held yet) has them whole at once, as its cubes are.
+    const std::vector<size_t> ranked = caster_order(
+        d.frame_lights, casters, dynamic_first, d.caster_boxes, view.eye, size_t(cast_by + 1) / 2);
+    const double step = any_held ? dt / kCasterFadeS : 1.0;
+    for (const HeldCaster& h :
+         hold_casters(d.caster_held, d.frame_lights, d.frame_steady, ranked, cast_by, step)) {
       if (d.caster_lights >= cast_by) break;
+      const size_t c = h.light;
       GpuLight& g = d.frame_lights[c];
       const int n = d.caster_lights++;
       g.more[0] = float(n);
+      // z: the share of its figures' shadows shown (bsp.wgsl's shadow_across). Over the
+      // lightmaps a map's light hides what its lightmap holds, never its faded colour, so its
+      // cube's fade counts here too.
+      const float cube_fade = overlay && g.colour[3] < 0.5f ? d.frame_fade[c] : 1.0f;
+      g.more[2] = h.weight * cube_fade;
       const CasterCones cones = caster_cones(g, d.caster_boxes, kSearchWiden);
       g.more[3] = cones.nearest;
       for (int k = 0; k < kCasterCones; ++k)
@@ -450,6 +467,8 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
         d.frame_jobs[size_t(kMaxShadowed) * 6 + kOrthos + size_t(n) * 6 + size_t(f)] =
             cube_face_job(g.pos, f);
     }
+  } else {
+    d.caster_held.clear();
   }
   // The sun's map and the zenith's over the whole map.
   const double centre[3] = {(s.mins[0] + s.maxs[0]) / 2, (s.mins[1] + s.maxs[1]) / 2,

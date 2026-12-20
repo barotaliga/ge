@@ -816,7 +816,10 @@ struct BspDraw {
   // This frame's (prepare_bsp).
   GpuBsp staged{};
   std::vector<GpuLight> frame_lights;
-  std::vector<GpuJob> frame_jobs;  // every slot's six cube faces, then the orthographic maps
+  std::vector<uint8_t> frame_steady;    // by frame light: 1 the map's, 0 the moment's
+  std::vector<float> frame_fade;        // by frame light: its share shown (its cube's fade)
+  std::vector<CasterHold> caster_held;  // the lights throwing the figures' shadows, faded
+  std::vector<GpuJob> frame_jobs;       // every slot's six cube faces, then the orthographic maps
   int shadowed = 0;
   // THE SHADOW MAPS KEPT: the world they see does not move, so a light's cube is drawn when the
   // light takes a slot (or moves) and kept while it holds it, and an orthographic map when its

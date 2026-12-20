@@ -10,6 +10,7 @@
 // ge:skill brush testing
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "brush/app/casters.hpp"
@@ -265,4 +266,41 @@ TEST(a_box_is_in_every_cube_face_any_of_it_reaches_within_the_reach) {
   // Wholly past the reach: in no face.
   const ba::CasterBox far{{10, 0, 10}, {11, 2, 11}};
   for (int f = 0; f < 6; ++f) CHECK(!ba::box_in_face(far, pos, reach, f));
+}
+
+TEST(a_steady_light_fades_its_figures_shadow_in_and_out_rather_than_popping) {
+  std::vector<ba::GpuLight> lights{light_at(0, 2, 1, 10, 1, 0), light_at(0, 2, 3, 10, 1, 6)};
+  for (ba::GpuLight& g : lights) g.more[2] = 1;  // both shadowed
+  const std::vector<uint8_t> steady{1, 1};
+  std::vector<ba::CasterHold> held;
+  const std::vector<size_t> first{0, 1};
+  // A frame a quarter of the fade: the wanted light comes in a quarter at a time.
+  std::vector<ba::HeldCaster> got = ba::hold_casters(held, lights, steady, first, 1, 0.25);
+  CHECK(got.size() == 1);
+  CHECK(got[0].light == 0);
+  CHECK(near(got[0].weight, 0.25));
+  got = ba::hold_casters(held, lights, steady, first, 1, 0.25);
+  CHECK(near(got[0].weight, 0.5));
+  // Light 1 is now wanted most: light 0 keeps the one row while it fades out.
+  const std::vector<size_t> second{1, 0};
+  got = ba::hold_casters(held, lights, steady, second, 1, 0.25);
+  CHECK(got.size() == 1);
+  CHECK(got[0].light == 0);
+  CHECK(near(got[0].weight, 0.25));
+  got = ba::hold_casters(held, lights, steady, second, 1, 0.25);
+  CHECK(got.size() == 1);
+  CHECK(got[0].light == 1);  // light 0 gone: the row passes on, fading in
+  CHECK(near(got[0].weight, 0.25));
+}
+
+TEST(a_moments_light_casts_whole_at_once) {
+  std::vector<ba::GpuLight> lights{light_at(0, 2, 1, 10, 1, 0)};
+  lights[0].more[2] = 1;
+  const std::vector<uint8_t> steady{0};
+  std::vector<ba::CasterHold> held;
+  const std::vector<size_t> ranked{0};
+  const std::vector<ba::HeldCaster> got = ba::hold_casters(held, lights, steady, ranked, 4, 0.1);
+  CHECK(got.size() == 1);
+  CHECK(near(got[0].weight, 1));
+  CHECK(held.empty());
 }
