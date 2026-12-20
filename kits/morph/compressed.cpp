@@ -65,13 +65,25 @@ int nearest_normal(const float n[3]) {
 std::array<float, 3> compressed_normal(int index) { return normal_table()[size_t(index & 255)]; }
 
 std::array<std::array<float, 3>, 3> tag_axes(float pitch, float yaw, float roll) {
-  const auto sine = [](float deg) { return float(core::libm::sin(double(deg) * kPi / 180.0)); };
-  const auto cosine = [](float deg) { return float(core::libm::cos(double(deg) * kPi / 180.0)); };
-  const float sp = sine(pitch), cp = cosine(pitch), sy = sine(yaw), cy = cosine(yaw);
-  const float sr = sine(roll), cr = cosine(roll);
-  return {{{cp * cy, cp * sy, -sp},
-           {sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, sr * cp},
-           {cr * sp * cy + sr * sy, cr * sp * sy - sr * cy, cr * cp}}};
+  // Each unit axis is rolled about x, pitched about y (a positive pitch tips x down) and turned
+  // about z by the yaw, in that order.
+  struct Turn {
+    float s, c;
+  };
+  const auto turn_of = [](float deg) {
+    const double rad = double(deg) * kPi / 180.0;
+    return Turn{float(core::libm::sin(rad)), float(core::libm::cos(rad))};
+  };
+  const Turn r = turn_of(roll), p = turn_of(pitch), y = turn_of(yaw);
+  std::array<std::array<float, 3>, 3> out{};
+  for (size_t i = 0; i < 3; ++i) {
+    std::array<float, 3> v{};
+    v[i] = 1;
+    v = {v[0], r.c * v[1] - r.s * v[2], r.s * v[1] + r.c * v[2]};
+    v = {p.c * v[0] + p.s * v[2], v[1], p.c * v[2] - p.s * v[0]};
+    out[i] = {y.c * v[0] - y.s * v[1], y.s * v[0] + y.c * v[1], v[2]};
+  }
+  return out;
 }
 
 bool read_model_compressed(std::span<const uint8_t> bytes, const std::string& where, Model* out,
@@ -270,7 +282,8 @@ Split split_frames(const Model& m, const Surface& p) {
       for (uint32_t v = p.first_vertex; fits && v < p.first_vertex + p.vertex_count; v++) {
         uint32_t w = 0;
         for (size_t a = 0; a < 3; a++) {
-          const float d = fr.positions[v * 3 + a] - at64(base.positions[v * 3 + a]);
+          const size_t at = size_t{v} * 3 + a;
+          const float d = fr.positions[at] - at64(base.positions[at]);
           const int q = round_int(double(d) / double(kCompressedStep)) + kCompressedZero;
           if (q < 0 || q > 255) fits = false;
           w |= uint32_t(std::clamp(q, 0, 255)) << (8 * a);
@@ -309,6 +322,7 @@ std::vector<uint8_t> write_model_compressed(const Model& m) {
     parts.push_back(std::move(whole));
   }
   std::vector<Split> splits;
+  splits.reserve(parts.size());
   for (const Surface& p : parts) splits.push_back(split_frames(m, p));
   constexpr int kHead = 112, kFrame = 56, kTagName = 64, kTag = 12, kSurf = 124, kMaterial = 68;
   const auto size_of = [&](const Surface& p, const Split& s) {
@@ -397,7 +411,8 @@ std::vector<uint8_t> write_model_compressed(const Model& m) {
     for (const int f : s.bases) {
       const Frame& fr = m.frames[size_t(f)];
       for (uint32_t v = p.first_vertex; v < p.first_vertex + p.vertex_count; v++) {
-        for (size_t a = 0; a < 3; a++) put16(b, round_int(double(fr.positions[v * 3 + a]) * 64));
+        for (size_t a = 0; a < 3; a++)
+          put16(b, round_int(double(fr.positions[size_t{v} * 3 + a]) * 64));
         put16(b, v < fr.packed_normals.size() ? int(fr.packed_normals[v]) : 0);
       }
     }
