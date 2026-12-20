@@ -1,0 +1,80 @@
+// A RETURN TO CASTLE WOLFENSTEIN CHARACTER POSED: a loaded figure (rtcw_figure_load.hpp) on the
+// frames its clips reach at a moment, every part hung where the game hangs it, as plain meshes a
+// picture or a lab draws (positions in the figure's own space: its origin, x ahead, z up).
+//
+//   classic::RtcwFigurePose pose;
+//   pose.legs_clip = classic::rtcw_clip_index(figure.table, "stand_pistol");
+//   pose.torso_clip = pose.legs_clip;
+//   pose.legs_ms = pose.torso_ms = 400;
+//   classic::RtcwPosedFigure posed;
+//   classic::pose_rtcw_figure(figure, pose, &posed);
+//
+// - **A clip's frames at a moment** (`rtcw_clip_frames`): a clip begun at 0 reaches its first
+//   frame after its lead-in (`initial_ms`), then a frame every `frame_ms`. Before the first frame
+//   both frames are the first. Past its frames a clip that loops goes round its last
+//   `loop_frames`; one that does not holds its last frame. The pair is the frame shown last and
+//   the one coming, and how far the moment is between them.
+// - **The body**: a skeletal body is posed from the legs' pair and the torso's pair at once
+//   (morph/bone_model.hpp), the torso not turned against the legs; a body of two models plays the
+//   legs model on the legs' pair and hangs the torso model on its `tag_torso`, turned with it.
+// - **The scale**: the skin's `playerscale` (0: none) scales the legs' three axes, so every part
+//   hung on them is scaled with them; the figure is then lowered by 24 units times one less the
+//   scale, so a scaled figure still stands on the ground.
+// - **The head** hangs on the torso's `tag_head` (on a skeletal body, the body's), on its first
+//   frame: a figure that is not talking.
+// - **What hangs where**: the left belt slot on the legs' `tag_bright`, the right one on
+//   `tag_bleft` (the slots are named for the lines that fill them, the tags the other way round);
+//   the belt on the torso's `tag_ubelt`, the back on `tag_back`, the two weapons on `tag_weapon`
+//   and `tag_weapon2`; the hat and the two mouth pieces on the head's `tag_mouth`. Each on its
+//   first frame. A tag the parent lacks hangs the piece at the parent's own place.
+// - **Materials**: a surface takes the material its part's skin names (the first pair naming it),
+//   else none (the default); a part with no skin takes its model's own. A skeletal body is
+//   dressed by the legs' skin. The surface `h_blink` (eyelids over the eyes) is drawn only while
+//   the figure blinks (`RtcwFigurePose::blink`).
+// - **Detail**: every part at its full level.
+//
+// ge:summary A Return to Castle Wolfenstein character posed at a moment: clip frames, parts hung
+// ge:keywords rtcw figure pose pose_rtcw_figure rtcw_clip_frames clip frame-pair loop tag_head
+// ge:keywords tag_torso playerscale accessory belt hat blink h_blink skeletal mds mesh
+// ge:skill classic morph
+// ge:test tests/rtcw_figure_pose_test.cpp
+#pragma once
+
+#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "morph/bone_model.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_anim_table.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
+
+namespace ge::classic {
+
+// Clip `clip`'s frames `ms` after it began (above).
+morph::FramePair rtcw_clip_frames(const RtcwClip& clip, int32_t ms);
+
+struct RtcwFigurePose {
+  int legs_clip = -1, torso_clip = -1;  // clips of the figure's table; -1: frame 0
+  int32_t legs_ms = 0, torso_ms = 0;    // since each began
+  bool blink = false;
+};
+
+// One surface as drawn: its vertices in the figure's space.
+struct RtcwMesh {
+  std::string part;                       // "body", "legs", "torso", "head" or the accessory's tag
+  std::string surface;                    // as the model names it
+  std::string material;                   // empty: the default
+  std::vector<float> positions, normals;  // xyz a vertex
+  std::vector<float> st;                  // two a vertex
+  std::vector<uint32_t> indices;          // three a triangle
+};
+
+struct RtcwPosedFigure {
+  std::vector<RtcwMesh> meshes;
+};
+
+void pose_rtcw_figure(const RtcwFigure& figure, const RtcwFigurePose& pose, RtcwPosedFigure* out);
+
+}  // namespace ge::classic

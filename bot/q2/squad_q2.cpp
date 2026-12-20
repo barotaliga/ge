@@ -13,6 +13,7 @@
 
 #include "bot/brain/fighter.hpp"
 #include "bot/brain/map_nav.hpp"
+#include "bot/q2/ctf_q2.hpp"
 #include "bot/q2/mirror.hpp"
 #include "shooter/pmove.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
@@ -38,6 +39,8 @@ std::string lower(std::string s) {
   return s;
 }
 
+std::string side_name(int side) { return side == 1 ? "red" : side == 2 ? "blue" : ""; }
+
 class Q2SquadClient final : public SquadClient {
  public:
   Q2ClientEnd c;
@@ -55,6 +58,7 @@ class Q2SquadClient final : public SquadClient {
     c.news.stopped.clear();
     c.news.voice.clear();
     if (!pending.empty()) q2_client_command(c, std::exchange(pending, std::string()));
+    ask_side(now_us);
     ask_inventory(now_us);
     q2_client_tick(c, now_us);
     for (dc::DemoPrint& p : c.news.prints) said.push_back(std::move(p.text));
@@ -87,9 +91,12 @@ class Q2SquadClient final : public SquadClient {
   std::string name_of(int i) const override {
     return present(i) ? st().names[static_cast<size_t>(i)] : std::string();
   }
-  // A team is a look: the slot's model and skin.
+  // A team is a look: the slot's model and skin; in capture the flag the side its skin shows.
   std::string team_of(int i) const override {
-    return present(i) ? lower(st().looks[static_cast<size_t>(i)]) : std::string();
+    if (!present(i)) return {};
+    const std::string& look = st().looks[static_cast<size_t>(i)];
+    if (q2_ctf_on(st())) return side_name(q2_ctf_side_of_look(look));
+    return lower(look);
   }
   bool spectator(int) const override { return false; }
   int frags(int i) const override {
@@ -97,7 +104,21 @@ class Q2SquadClient final : public SquadClient {
     if (st().scores_told) return st().frags[static_cast<size_t>(i)];
     return i == st().player ? st().q2_stats[kStatFrags] : 0;
   }
-  std::string team() const override { return team_name; }
+  std::string team() const override {
+    return q2_ctf_on(st()) ? side_name(q2_ctf_side(st())) : team_name;
+  }
+
+  // Capture the flag's side ("red", "blue"), asked for with the mod's `team` command and again
+  // while it is not seated there (the mod opens its menu to a player who has none).
+  static constexpr int64_t kSideAgain_us = 6'000'000;
+  int64_t side_at = -kSideAgain_us;
+  void ask_side(int64_t now_us) {
+    if (c.stage != ClientStage::active || !q2_ctf_on(st())) return;
+    if (team_name != "red" && team_name != "blue") return;
+    if (side_name(q2_ctf_side(st())) == team_name || now_us - side_at < kSideAgain_us) return;
+    side_at = now_us;
+    q2_client_command(c, "team " + team_name);
+  }
   int health() const override { return st().stats[dc::kStatHealth]; }
   int armour() const override { return st().stats[dc::kStatArmour]; }
   std::string weapon() const override {
