@@ -29,24 +29,11 @@ int32_t footstep_for_surface(const Q3Step& s) {
 
 // The water level at the feet (a unit over the box's bottom), the waist and the eyes.
 void set_water_level(Q3Step& s) {
-  Q3PlayerState& ps = s.ps;
-  Q3Move& m = s.m;
-  m.water_level = 0;
-  m.water_type = 0;
-  Vec3f point{ps.origin[0], ps.origin[1], ps.origin[2] + static_cast<float>(kQ3BoxMinZ) + 1.0f};
-  int32_t cont = s.world.contents(s.world.ctx, point, ps.client);
-  if (!(cont & kQ3MaskWater)) return;
-  const int32_t sample2 = ps.view_height - kQ3BoxMinZ;
-  const int32_t sample1 = sample2 / 2;
-  m.water_type = cont;
-  m.water_level = 1;
-  point.z = ps.origin[2] + static_cast<float>(kQ3BoxMinZ) + static_cast<float>(sample1);
-  cont = s.world.contents(s.world.ctx, point, ps.client);
-  if (!(cont & kQ3MaskWater)) return;
-  m.water_level = 2;
-  point.z = ps.origin[2] + static_cast<float>(kQ3BoxMinZ) + static_cast<float>(sample2);
-  cont = s.world.contents(s.world.ctx, point, ps.client);
-  if (cont & kQ3MaskWater) m.water_level = 3;
+  const ge::gen3::WaterDepth d = ge::gen3::water_depth(
+      q3_vec(s.ps.origin), static_cast<float>(kQ3BoxMinZ), s.ps.view_height, kQ3MaskWater,
+      [&s](Vec3f point) { return s.world.contents(s.world.ctx, point, s.ps.client); });
+  s.m.water_level = d.level;
+  s.m.water_type = d.type;
 }
 
 // The box and the view height: standing, ducked (a negative up wish, or no room to stand), dead.
@@ -574,18 +561,8 @@ void q3_view_angles(Q3PlayerState& ps, const Q3Command& cmd) {
   const bool corpse = ps.move_type != kQ3MoveSpectator && ps.stats[kQ3StatHealth] <= 0;
   if (between_maps || corpse) return;
 
-  constexpr float kDegreesATurn = 360.0f / 65536;
-  constexpr int32_t kSteepest = 16000;
-  const auto wrapped = [&](int axis) {
-    const uint32_t sum =
-        static_cast<uint32_t>(cmd.angles[axis]) + static_cast<uint32_t>(ps.delta_angles[axis]);
-    return static_cast<int32_t>(static_cast<int16_t>(sum));
-  };
-  const int32_t pitch = std::clamp(wrapped(0), -kSteepest, kSteepest);
-  if (pitch != wrapped(0)) ps.delta_angles[0] = pitch - cmd.angles[0];
-  ps.view_angles[0] = static_cast<float>(pitch) * kDegreesATurn;
-  ps.view_angles[1] = static_cast<float>(wrapped(1)) * kDegreesATurn;
-  ps.view_angles[2] = static_cast<float>(wrapped(2)) * kDegreesATurn;
+  const ge::gen3::ViewTurn turn = ge::gen3::view_turn(cmd.angles, ps.delta_angles);
+  std::ranges::copy(turn.angles, ps.view_angles);
 }
 
 // A command is moved in slices no longer than the fixed step (66 ms without one), each to its

@@ -23,7 +23,7 @@
 #include <cstdlib>
 
 #include "brush/trace.hpp"
-#include "core/libm/libm.hpp"
+#include "gen3/body_move.hpp"
 #include "shooter/ladder.hpp"
 #include "shooters_edge/q3/defs/q3_arms.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -33,50 +33,14 @@ namespace ge::classic {
 namespace sh = ge::shooter;
 
 namespace detail::q3_move {
-// Degrees to radians, as a float product of float pi.
-constexpr float kRadians = 3.14159265358979323846f * 2 / 360;
-static_assert(std::bit_cast<uint32_t>(kRadians) == 0x3C8EFA35u);
-
-inline float sin_of(float radians) {
-  return static_cast<float>(core::libm::sin(static_cast<double>(radians)));
-}
-inline float cos_of(float radians) {
-  return static_cast<float>(core::libm::cos(static_cast<double>(radians)));
-}
-
-// A turn's sine and cosine, from degrees.
-struct Turn {
-  float sin, cos;
-};
-inline Turn turn_of(float degrees) {
-  const float radians = degrees * kRadians;
-  return {sin_of(radians), cos_of(radians)};
-}
-
-// The view's axes from its angles (pitch, yaw, roll in degrees): forward by the pitch and the
-// yaw, then right and up rolled about it. The roll's products with the pitch's sine come first,
-// which is the order the floats are held to.
+// The view's axes and the snap to whole units: the kit's (gen3/body_move.hpp).
 inline void view_axes(const float angles[3], Vec3f& forward, Vec3f& right, Vec3f& up) {
-  const Turn pitch = turn_of(angles[0]), yaw = turn_of(angles[1]), roll = turn_of(angles[2]);
-  const float tipped = roll.sin * pitch.sin, lifted = roll.cos * pitch.sin;
-  forward = {pitch.cos * yaw.cos, pitch.cos * yaw.sin, -pitch.sin};
-  right = {roll.cos * yaw.sin - tipped * yaw.cos, -(tipped * yaw.sin) - roll.cos * yaw.cos,
-           -(roll.sin * pitch.cos)};
-  up = {lifted * yaw.cos + roll.sin * yaw.sin, lifted * yaw.sin - roll.sin * yaw.cos,
-        roll.cos * pitch.cos};
+  const ge::shooter::ViewAxes a = ge::gen3::view_axes(angles);
+  forward = a.forward;
+  right = a.right;
+  up = a.up;
 }
-
-inline float snap_whole(float v) {
-  if (!(v > -8388608.0f && v < 8388608.0f)) return v;  // whole already (or not a number)
-  const auto whole = static_cast<int32_t>(v);
-  const float d = v - static_cast<float>(whole);
-  int32_t r = whole;
-  if (d > 0.5f || (d == 0.5f && (whole & 1)))
-    ++r;
-  else if (d < -0.5f || (d == -0.5f && (whole & 1)))
-    --r;
-  return static_cast<float>(r);
-}
+using ge::gen3::snap_whole;
 
 // The animations. A torso or legs animation restarts by flipping its toggle bit; the legs wait
 // for their timer unless forced.
@@ -104,11 +68,8 @@ inline void force_legs(Q3PlayerState& ps, int32_t anim) {
   start_legs(ps, anim);
 }
 
-// A wish: the way the player wants to go, and how fast.
-struct Wish {
-  Vec3f dir;
-  float speed = 0;
-};
+// A wish: the way the player wants to go, and how fast (the kit's).
+using Wish = ge::gen3::MoveWish;
 
 void friction(Q3Step& s);
 void pull(Q3Step& s, const Wish& wish, float accel);
