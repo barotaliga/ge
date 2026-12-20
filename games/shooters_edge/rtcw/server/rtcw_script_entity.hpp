@@ -48,18 +48,19 @@
 namespace shooters_edge::server {
 
 // What a command's option words switched on.
-enum RtcwEntityCommandFlag : uint16_t {
-  kRtcwCommandAccel = 0x001,
-  kRtcwCommandDeccel = 0x002,
-  kRtcwCommandWait = 0x004,
-  kRtcwCommandTurn = 0x008,         // gotomarker: turn to the target's angles on the way
-  kRtcwCommandLooping = 0x010,      // playanim looping / playsound on the looping channel
-  kRtcwCommandForever = 0x020,      // playanim looping forever
-  kRtcwCommandUntilMarker = 0x040,  // playanim looping while a move lasts
-  kRtcwCommandMoveTime = 0x080,     // faceangles over the last move's time
-  kRtcwCommandNoDisplay = 0x100,    // missionsuccess without the note on the screen
-  kRtcwCommandOptions = 0x200,      // playanim had words past its two frames
-};
+inline constexpr uint16_t kRtcwCommandAccel = 0x001;
+inline constexpr uint16_t kRtcwCommandDeccel = 0x002;
+inline constexpr uint16_t kRtcwCommandWait = 0x004;
+inline constexpr uint16_t kRtcwCommandTurn =
+    0x008;  // gotomarker: turn to the target's angles on the way
+inline constexpr uint16_t kRtcwCommandLooping =
+    0x010;  // playanim looping / playsound on the looping channel
+inline constexpr uint16_t kRtcwCommandForever = 0x020;      // playanim looping forever
+inline constexpr uint16_t kRtcwCommandUntilMarker = 0x040;  // playanim looping while a move lasts
+inline constexpr uint16_t kRtcwCommandMoveTime = 0x080;     // faceangles over the last move's time
+inline constexpr uint16_t kRtcwCommandNoDisplay =
+    0x100;  // missionsuccess without the note on the screen
+inline constexpr uint16_t kRtcwCommandOptions = 0x200;  // playanim had words past its two frames
 
 // Whom a `trigger` reaches.
 enum class RtcwTriggerTarget : uint8_t { kNone, kCast, kEntity };
@@ -68,7 +69,7 @@ struct RtcwEntityCommand {
   uint8_t op = 0;       // RtcwEntityAction
   int32_t target = -1;  // the entity named, as an index into the level's entities; -1 none
   RtcwTriggerTarget reaches = RtcwTriggerTarget::kNone;
-  uint16_t flags = 0;    // RtcwEntityCommandFlag
+  uint16_t flags = 0;    // the kRtcwCommand bits
   std::string name;      // the sound, music, camera, tag, event or text the command carries
   float speed = 0.0f;    // gotomarker: units a second; mu_fade: the volume
   float angles[3] = {};  // faceangles

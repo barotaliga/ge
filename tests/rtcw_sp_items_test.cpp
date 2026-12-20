@@ -81,22 +81,25 @@ TEST(rtcw_sp_items_give_by_skill_and_share_ammunition) {
 }
 
 TEST(rtcw_sp_weapon_rows_and_pairs) {
-  CHECK(rtcw_sp_weapon(kRtcwWeaponMp40).clip_most == 32);
-  CHECK(rtcw_sp_weapon(kRtcwWeaponMp40).ammo_most == 300);
-  CHECK(rtcw_sp_weapon(kRtcwWeaponVenom).heat_most_ms == 5000);
-  CHECK(rtcw_sp_weapon(kRtcwWeaponSten).cool_per_s == 300);
-  CHECK(rtcw_sp_weapon(kRtcwWeaponGarand).ammo_most == 10);
-  CHECK(rtcw_sp_weapon(kRtcwWeaponGauntlet).clip_most == 999);
-  CHECK(rtcw_sp_weapon(kRtcwWeaponMortar).ammo_most == 0);  // no row past the gauntlet
-  CHECK(rtcw_sp_weapon(-1).death == kRtcwDeathUnknown);
-  CHECK(rtcw_sp_weapon(kRtcwWeaponTesla).death == kRtcwDeathTesla);
+  const RtcwSpWeapon mp40 = rtcw_sp_weapon(kRtcwWeaponMp40);
+  CHECK(mp40.clip_most == 32 && mp40.ammo_most == 300);
+  CHECK(rtcw_sp_weapon(kRtcwWeaponVenom).heat_most_ms == 5000 &&
+        rtcw_sp_weapon(kRtcwWeaponSten).cool_per_s == 300);
+  CHECK(rtcw_sp_weapon(kRtcwWeaponGarand).ammo_most == 10 &&
+        rtcw_sp_weapon(kRtcwWeaponGauntlet).clip_most == 999);
+  // no row past the gauntlet, and none for a number outside the table
+  CHECK(rtcw_sp_weapon(kRtcwWeaponMortar).ammo_most == 0);
+  CHECK(rtcw_sp_weapon(-1).death == kRtcwDeathUnknown &&
+        rtcw_sp_weapon(kRtcwWeaponTesla).death == kRtcwDeathTesla);
   CHECK(kRtcwDeathBat == 70 && kRtcwWeaponCount == 32);
+  // five pairs of modes, each leading back to where it started
+  int paired = 0;
   for (int32_t w = 0; w < kRtcwWeaponCount; ++w) {
     const RtcwWeapon other = rtcw_sp_weapon_alternate(w);
-    if (other != kRtcwWeaponNone) {
-      CHECK(rtcw_sp_weapon_alternate(other) == w);
-    }
+    if (other == kRtcwWeaponNone) continue;
+    paired += rtcw_sp_weapon_alternate(other) == w ? 1 : 100;
   }
-  CHECK(rtcw_sp_weapon_alternate(kRtcwWeaponLuger) == kRtcwWeaponSilencer);
-  CHECK(rtcw_sp_weapon_alternate(kRtcwWeaponMp40) == kRtcwWeaponNone);
+  CHECK(paired == 10);
+  CHECK(rtcw_sp_weapon_alternate(kRtcwWeaponLuger) == kRtcwWeaponSilencer &&
+        rtcw_sp_weapon_alternate(kRtcwWeaponMp40) == kRtcwWeaponNone);
 }

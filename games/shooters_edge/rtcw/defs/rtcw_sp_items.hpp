@@ -30,57 +30,57 @@ namespace ge::classic {
 
 enum RtcwItemKind : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kRtcwItemBad = 0,
-  kRtcwItemWeapon,
-  kRtcwItemAmmo,
-  kRtcwItemArmor,
-  kRtcwItemHealth,
-  kRtcwItemPowerup,   // on at once, for a while
-  kRtcwItemHoldable,  // carried and used later
-  kRtcwItemKey,
-  kRtcwItemTreasure,   // counted for the level's tally
-  kRtcwItemClipboard,  // picked up, it opens a page
-  kRtcwItemTeam,       // a flag
+  kRtcwItemWeapon = 1,
+  kRtcwItemAmmo = 2,
+  kRtcwItemArmor = 3,
+  kRtcwItemHealth = 4,
+  kRtcwItemPowerup = 5,   // on at once, for a while
+  kRtcwItemHoldable = 6,  // carried and used later
+  kRtcwItemKey = 7,
+  kRtcwItemTreasure = 8,   // counted for the level's tally
+  kRtcwItemClipboard = 9,  // picked up, it opens a page
+  kRtcwItemTeam = 10,      // a flag
 };
 
 enum RtcwPower : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kRtcwPowerNone = 0,
-  kRtcwPowerQuad,
-  kRtcwPowerBattlesuit,
-  kRtcwPowerHaste,
-  kRtcwPowerInvis,
-  kRtcwPowerRegen,
-  kRtcwPowerFlight,
-  kRtcwPowerInvulnerable,
-  kRtcwPowerNofatigue,  // stamina that does not run down
-  kRtcwPowerRedflag,
-  kRtcwPowerBlueflag,
-  kRtcwPowerBall,
-  kRtcwPowerCount,
+  kRtcwPowerQuad = 1,
+  kRtcwPowerBattlesuit = 2,
+  kRtcwPowerHaste = 3,
+  kRtcwPowerInvis = 4,
+  kRtcwPowerRegen = 5,
+  kRtcwPowerFlight = 6,
+  kRtcwPowerInvulnerable = 7,
+  kRtcwPowerNofatigue = 8,  // stamina that does not run down
+  kRtcwPowerRedflag = 9,
+  kRtcwPowerBlueflag = 10,
+  kRtcwPowerBall = 11,
+  kRtcwPowerCount = 12,
 };
 
 enum RtcwHoldable : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kRtcwHoldNone = 0,
-  kRtcwHoldWine,
-  kRtcwHoldStamina,
-  kRtcwHoldBook1,
-  kRtcwHoldBook2,
-  kRtcwHoldBook3,
-  kRtcwHold11,
-  kRtcwHold12,
-  kRtcwHold13,
-  kRtcwHold14,
-  kRtcwHoldCount,
+  kRtcwHoldWine = 1,
+  kRtcwHoldStamina = 2,
+  kRtcwHoldBook1 = 3,
+  kRtcwHoldBook2 = 4,
+  kRtcwHoldBook3 = 5,
+  kRtcwHold11 = 6,
+  kRtcwHold12 = 7,
+  kRtcwHold13 = 8,
+  kRtcwHold14 = 9,
+  kRtcwHoldCount = 10,
 };
 
 enum RtcwKey : int32_t {  // NOLINT(performance-enum-size): 32 bits in the game's state
   kRtcwKeyNone = 0,
-  kRtcwKeyBinocs,
-  kRtcwKeyCount,
+  kRtcwKeyBinocs = 1,
+  kRtcwKeyCount = 2,
   // a mover's lock, past the keys a player can carry
-  kRtcwKeyUnlockedEnt,
-  kRtcwKeyLockedTarget,
-  kRtcwKeyLockedEnt,
-  kRtcwKeyLockedTriggered,
+  kRtcwKeyUnlockedEnt = 3,
+  kRtcwKeyLockedTarget = 4,
+  kRtcwKeyLockedEnt = 5,
+  kRtcwKeyLockedTriggered = 6,
 };
 
 struct RtcwSpItem {
