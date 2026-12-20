@@ -710,6 +710,10 @@ namespace ge::shooterbots {
 //   show-up spots. Nothing without the file. On: head to head over the real files of 14 recorded
 //   matches, +5.0 frags a match on dm2 (seeds 1-12) and +1.4 on e1m2 (1-6), about 2.5 and 0.7
 //   such rockets a match. The numbers: docs/goals/M80b.md.
+// - `duelhunt`: A DUEL'S QUIET BROKEN (mind.cpp `duel_quiet`): in a duel, with the best armour not
+//   its own and no news of the enemy for 30 s, the enemy is believed on it and the push is called
+//   there, as a person who has not seen the other for half a minute goes to where he must be.
+//   Judging.
 // - `runupkeys`, `underway`: judging, in no preset. The numbers: docs/goals/M18r.md.
 enum class Feature : uint8_t {
   calm,
@@ -905,9 +909,10 @@ enum class Feature : uint8_t {
   shotplace,
   itemworth,
   hotspam,
+  duelhunt,
   trial,
 };
-constexpr size_t kFeatures = 194;
+constexpr size_t kFeatures = 195;
 // The feature's name as a command line or a console writes it ("swimaim").
 const char* feature_name(Feature f);
 

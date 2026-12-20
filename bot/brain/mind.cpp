@@ -53,6 +53,7 @@ constexpr double kGather_s = 8;      // the gather waits this long at most
 constexpr double kPush_s = 30;       // a push lasts this long at most
 constexpr float kPlaceLink = 400;    // `placeheard`: points of one name this near are one place
 constexpr double kPushGap_s = 25;    // one player calls a push no oftener than this
+constexpr double kDuelQuiet_s = 30;  // (`duelhunt`) a duel this long with no news of the enemy
 constexpr double kPushClear_s = 4;   // on the base with no enemy seen this long: the push is over
 constexpr double kFetchAhead_s = 5;  // the taker goes for an armour due this soon
 constexpr double kFetch_s = 30;      // and holds the trip this long at most
@@ -351,6 +352,16 @@ bool base_lost(const Fighter& f, int32_t ra, sh::Vec3f at, double t) {
     return t - when < kLostFresh_s && dist(p, there) < kBaseReach;
   };
   return in(mn.enemy_at, mn.enemy_t) || in(mn.sighted_at, mn.sighted_t);
+}
+
+// (`duelhunt`) In a duel, the best armour not its own and no news of the enemy for
+// `kDuelQuiet_s`: the enemy is believed on it, as if seen there. Two holders of a duel each on
+// their own items otherwise never met (dm6 seeds 3 and 4: ten minutes 0 to 0, no shot fired).
+bool duel_quiet(const Fighter& f, int32_t ra, sh::Vec3f at, double t) {
+  const Mind& mn = f.mind;
+  if (!f.features[sb::Feature::duelhunt] || !f.team || f.team->members.size() != 1) return false;
+  if (mn.claim == ra || dist(at, f.items[static_cast<size_t>(ra)].at) < kSafeNear) return false;
+  return t - std::max(mn.enemy_t, mn.sighted_t) > kDuelQuiet_s;
 }
 
 // The place to gather at before a push on the base round item `ra`: of the places outside the
@@ -1221,7 +1232,8 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
     std::string name;
     sh::Vec3f spot;
     if (mn.push_item < 0 && f.teamwork != MapSense::novice && strong >= kPushStrong && ra >= 0 &&
-        reachable(f, ra) && t - mn.push_said_at >= kPushGap_s && base_lost(f, ra, at, t) &&
+        reachable(f, ra) && t - mn.push_said_at >= kPushGap_s &&
+        (base_lost(f, ra, at, t) || duel_quiet(f, ra, at, t)) &&
         gather_spot(f, ra, at, name, spot)) {
       Said a;
       a.kind = SayKind::attack;
