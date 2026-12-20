@@ -62,3 +62,26 @@ TEST(a_surface_is_drawn_with_its_skins_pair_or_its_own_list) {
   CHECK(mo::surface_material(head, nullptr, -1) == "models/c");
   CHECK(mo::surface_material(bare, nullptr, 3).empty());
 }
+
+TEST(a_game_that_asks_reads_models_and_a_scale_beside_the_surfaces) {
+  const std::string text =
+      "u_body,models/players/x/body.tga\n"
+      "//md3_back, \"acc/backpack.md3\"md3_part, \"head.md3\"\n"
+      "MD3_Hat, \"acc/helmet.md3\"\n"
+      "md3_beltr, \"acc/pouch\"\n"
+      "playerscale 1.25\n"
+      "tag_head,\n"
+      "h_head,models/players/x/head.tga\n";
+  const mo::SkinFile skin = mo::read_skin_file(text, {.models = true});
+  CHECK(skin.pairs.size() == 2 && skin.pairs[1].surface == "h_head");
+  // The comment runs to the line's end, so the `md3_part` written after it on that line is gone.
+  CHECK(skin.models.size() == 2);
+  CHECK(skin.models[0].kind == "md3_hat" && skin.models[0].path == "acc/helmet.md3");
+  CHECK(mo::skin_model(skin, "MD3_BELTR") == "acc/pouch");
+  CHECK(mo::skin_model(skin, "md3_part").empty());
+  CHECK(skin.scale == 1.25f);
+  // Without the ask they are surfaces like any other pair.
+  const mo::SkinFile plain = mo::read_skin_file(text);
+  CHECK(plain.models.empty() && plain.scale == 0 && plain.pairs.size() == 5);
+  CHECK(plain.pairs[1].surface == "md3_hat");
+}

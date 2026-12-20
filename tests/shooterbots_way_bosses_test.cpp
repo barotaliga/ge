@@ -1,4 +1,4 @@
-// The way through's shot breakables and doors (kits/shooterbots/way_bosses.hpp): a power box
+// The way through's shot breakables and doors (bot/brain/way_bosses.hpp): a power box
 // whose relay removes a fast push (hangar1's duct, a 500 units/s current into a turning fan, ends
 // only when the box is shot) is found through its relays, and a slow push or one nothing removes is
 // not; a door a shot opens is one of the fighter's shot doors, a breakable or a trigger is not.
@@ -11,10 +11,10 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/entities.hpp"
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/way_bosses.hpp"
 #include "check.hpp"
-#include "shooterbots/entities.hpp"
-#include "shooterbots/fighter.hpp"
-#include "shooterbots/way_bosses.hpp"
 
 namespace sb = ge::shooterbots;
 

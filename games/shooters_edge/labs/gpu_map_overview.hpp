@@ -13,12 +13,12 @@
 #include <utility>
 #include <vector>
 
+#include "bot/brain/jump_finder.hpp"
 #include "brush/compile/plan.hpp"
 #include "brush/map.hpp"
 #include "core/libm/libm.hpp"
 #include "overview/plate.hpp"
 #include "shooter/bsp_world.hpp"
-#include "shooterbots/jump_finder.hpp"
 #include "shooters_edge/livemap/icons.hpp"
 #include "ui/draw.hpp"
 #include "ui/font.hpp"

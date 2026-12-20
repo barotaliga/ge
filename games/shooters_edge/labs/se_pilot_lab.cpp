@@ -1,4 +1,4 @@
-// LAB `se-pilot`: does the pilot (kits/shooterbots/pilot.hpp) play a nav route the way the graph
+// LAB `se-pilot`: does the pilot (bot/brain/pilot.hpp) play a nav route the way the graph
 // proved it, through the same player move, and does it look like hands did it? On the nav course
 // each route is played with plain hands and with human hands over a few seeds: the time against
 // the route's proven time, the jumps and run-ups, and every trail drawn from above, coloured by
@@ -18,13 +18,13 @@
 #include <vector>
 
 #include "ai/human.hpp"
+#include "bot/brain/pilot.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "nav_top.hpp"
-#include "shooterbots/pilot.hpp"
-#include "shooters_edge/bots/pilot_run.hpp"
 #include "shooters_edge/sim/arena.hpp"
 
 namespace {
@@ -300,8 +300,8 @@ const gl::LabSpec kSpec{
     "se-pilot",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "kits/shooterbots/pilot.hpp (pilot_step, pilot_source) on the nav course and on the "
-    "server's arena (games/shooters_edge/bots/pilot_run.hpp)",
+    "bot/brain/pilot.hpp (pilot_step, pilot_source) on the nav course and on the "
+    "server's arena (games/bot/runs/pilot_run.hpp)",
     "bots",
     "Does the pilot play a nav route through the player move about as fast as the graph proved "
     "it, jump, strafe jump, ride the plat and handle a shut door, and do its human hands press "

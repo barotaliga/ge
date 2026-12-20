@@ -13,6 +13,7 @@
 #include "console/console.hpp"
 #include "console/ruleset.hpp"
 #include "shooters_edge/classic/rulesets.hpp"
+#include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/team_chat.hpp"
 
@@ -285,6 +286,9 @@ TEST(the_match_runs_f_mapend_and_the_countdowns) {
       "alias f_mapend \"echo end\"; alias f_countdownstart \"echo count\";"
       "alias f_countdownbreak \"echo break\"");
   cl::DemoState s;
+  cl::ClientModule quake{};  // the recording's module names its game (`$game`)
+  quake.id = "q1";
+  s.module = &quake;
   s.names[0] = "me";
   s.names[1] = "Zed";
   s.names[2] = "amy";

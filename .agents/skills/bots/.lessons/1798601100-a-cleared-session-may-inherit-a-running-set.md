@@ -1,7 +1,7 @@
 ---
 title: A cleared session may inherit a set still running, and a split keeps a report's metric order
 date: 2026-11-21
-scope: games/shooters_edge/labs/se_team_lab.cpp, games/shooters_edge/labs/team_items.cpp, kits/shooterbots/fighter_goto.cpp, kits/shooterbots/knowledge.cpp, tests/shooters_edge_fight_test.cpp
+scope: games/shooters_edge/labs/se_team_lab.cpp, games/shooters_edge/labs/team_items.cpp, bot/brain/fighter_goto.cpp, bot/brain/knowledge.cpp, tests/shooters_edge_fight_test.cpp
 concepts: [set, background-run, handoff, line-cap, split, metric-order, digest, ab, own-pickup, belief, fight-test]
 ---
 

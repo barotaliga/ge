@@ -11,10 +11,10 @@
 #include <utility>
 #include <vector>
 
+#include "bot/brain/fighter.hpp"
+#include "bot/brain/map_nav.hpp"
 #include "bot/q2/mirror.hpp"
 #include "shooter/pmove.hpp"
-#include "shooterbots/fighter.hpp"
-#include "shooterbots/map_nav.hpp"
 #include "shooters_edge/bots/bot_table.hpp"
 #include "shooters_edge/q2/bots/q2_arsenal.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"

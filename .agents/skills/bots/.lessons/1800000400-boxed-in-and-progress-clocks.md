@@ -1,7 +1,7 @@
 ---
 title: Boxed in by the graph, longer ways out are proven against the live world; progress clocks were a wash
 date: 2026-11-30
-scope: kits/shooterbots/nav_breakout.cpp, kits/shooterbots/way_parts.cpp, kits/shooterbots/way_through.cpp
+scope: bot/brain/nav_breakout.cpp, bot/brain/way_parts.cpp, bot/brain/way_through.cpp
 concepts: [boxed-in, break-out, nav-append-links, give-up-clock, campaign-finishes, chaotic-runs]
 ---
 

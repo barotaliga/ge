@@ -9,11 +9,11 @@
 // ge:summary Tests: rockets out of a lava pit proven, linked, keyed and flown by the pilot
 // ge:keywords test escape lava pit rocket-escape prove_escape nav_add_escapes escape_back_keys
 // ge:skill shooter testing
+#include "bot/brain/escape.hpp"
+#include "bot/brain/pilot.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/pmove.hpp"
-#include "shooterbots/escape.hpp"
-#include "shooterbots/pilot.hpp"
 
 namespace sh = ge::shooter;
 

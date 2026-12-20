@@ -76,8 +76,8 @@ namespace shooters_edge::client {
 
 struct ConvertOptions {
   // The game folder the target's server data names (the multiplayer formats'): the folder a
-  // player's client opens the recording's files from.
-  std::string game = "id1";
+  // player's client opens the recording's files from ("": the format's own game's base folder).
+  std::string game;
   // Leave out the target's end (its disconnect): a broadcast that loops a recording starts it
   // again rather than ending it.
   bool no_end = false;

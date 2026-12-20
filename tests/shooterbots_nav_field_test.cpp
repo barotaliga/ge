@@ -1,4 +1,4 @@
-// THE FIELDS TO A GOAL (kits/shooterbots/nav_field.hpp): times and ways off a hand-made graph, a
+// THE FIELDS TO A GOAL (bot/brain/nav_field.hpp): times and ways off a hand-made graph, a
 // door only a button opens taken as an errand (the press, the way back through it), refused when
 // the door shuts before the way reaches it, a door anyone opens crossed at its penalty, a rocket
 // jump taken only by a jumper who takes it, and a field kept once built.
@@ -9,8 +9,8 @@
 #include <cmath>
 #include <vector>
 
+#include "bot/brain/nav_field.hpp"
 #include "check.hpp"
-#include "shooterbots/nav_field.hpp"
 
 namespace sh = ge::shooter;
 

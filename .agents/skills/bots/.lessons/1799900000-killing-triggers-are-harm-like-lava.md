@@ -1,7 +1,7 @@
 ---
 title: A trigger that kills through god mode is harm like lava, and the brink guard must see it
 date: 2026-11-27
-scope: kits/shooterbots/map_nav.cpp, kits/shooterbots/brink.cpp
+scope: bot/brain/map_nav.cpp, bot/brain/brink.cpp
 concepts: [harm, trigger-hurt, god-mode, rboss, nav, brink, nav-hurt-at, trigger-push, func-rotating]
 ---
 

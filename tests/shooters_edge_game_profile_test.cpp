@@ -10,9 +10,9 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/ears.hpp"
+#include "bot/brain/knowledge.hpp"
 #include "check.hpp"
-#include "shooterbots/ears.hpp"
-#include "shooterbots/knowledge.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q1/bots/q1_arsenal.hpp"

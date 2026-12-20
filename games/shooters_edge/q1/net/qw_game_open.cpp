@@ -40,7 +40,7 @@ constexpr gs::GameRule kModRules[] = {
     {"deathmatch", "The match's rules as the mod reads them.", nullptr,
      "0: no deathmatch, the mod's own game; 1..N: that deathmatch mode, as the mod numbers them"},
     {"teamplay", "The team rules as the mod reads them.", nullptr,
-     "0: every player for himself; 1..N: that team mode, as the mod numbers them"},
+     "0: no teams, everyone plays alone; 1..N: that team mode, as the mod numbers them"},
     {"fraglimit", "The frags a player needs to end the match.", nullptr,
      "0: no limit; 1..N: that many frags"},
     {"timelimit", "The match's length in minutes.", nullptr,
@@ -413,6 +413,8 @@ bool open_program(Game& g, const std::string& mod, std::string& error) {
 
 void* create(const gs::ServerConfig& c, std::string& error) {
   auto g = std::make_unique<Game>();
+  g->masters.family =
+      ge::classic::protocol::MasterFamily::qw;  // its own heartbeats, `setmaster` before any frame
   g->settings = c;
   std::string folders;  // sv_mod's game folders, the packages taken out
   if (!load_packages(*g, c, folders, error)) return nullptr;

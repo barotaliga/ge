@@ -1,4 +1,4 @@
-// GAP JUMPS READ OFF A TRACK (kits/shooterbots/gap_jumps.hpp): the move itself flies a jump over
+// GAP JUMPS READ OFF A TRACK (bot/brain/gap_jumps.hpp): the move itself flies a jump over
 // a pit of lava 320 across at a hopper's speed (read as a speed jump over harm, a run's reach
 // short of it), the same jump at a run's speed falls in (no gap jump: it landed in the pit), a
 // hop on the flat at the same speed has no gap under it, and a jump inside a blast jump's frames
@@ -11,11 +11,11 @@
 #include <utility>
 #include <vector>
 
+#include "bot/brain/gap_jumps.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/pmove.hpp"
-#include "shooterbots/gap_jumps.hpp"
 
 namespace sh = ge::shooter;
 

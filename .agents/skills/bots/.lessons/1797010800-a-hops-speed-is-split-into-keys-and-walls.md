@@ -1,7 +1,7 @@
 ---
 title: A hop's speed is split command by command into the keys' and the walls' share, and its trips timed against a recorded player
 date: 2026-11-01
-scope: kits/shooterbots/pilot.cpp, kits/shooterbots/bot.cpp, kits/shooterbots/hops.cpp, games/shooters_edge/labs/se_moves_lab.cpp, games/shooters_edge/labs/se_hop_lab.cpp, games/shooters_edge/labs/se_team_lab.cpp
+scope: bot/brain/pilot.cpp, bot/brain/bot.cpp, kits/shooterbots/hops.cpp, games/shooters_edge/labs/se_moves_lab.cpp, games/shooters_edge/labs/se_hop_lab.cpp, games/shooters_edge/labs/se_team_lab.cpp
 concepts: [bunny-hop, hop-speed, air-accelerate, walls, lintel, stairs, airwalk, view-lag, trace, se-moves, se-hop]
 ---
 

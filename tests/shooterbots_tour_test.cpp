@@ -13,9 +13,9 @@
 #include <vector>
 
 #include "ai/path.hpp"
+#include "bot/brain/tour.hpp"
 #include "check.hpp"
 #include "core/prng.hpp"
-#include "shooterbots/tour.hpp"
 
 namespace sb = ge::shooterbots;
 

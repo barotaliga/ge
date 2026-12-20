@@ -110,6 +110,10 @@ struct NetModule {
   const char* name;  // "Quake II", as players read it
   // Its own protocol's server game, which the dedicated server runs.
   const ge::server::ServerGame& (*server_game)();
+  // That server's game as the dedicated server's manual names it, when it is not the module's:
+  // Quake's serves QuakeWorld ("qw", "QuakeWorld"); null: `id` and `name`.
+  const char* served_id = nullptr;
+  const char* served_name = nullptr;
   int tv_port;  // its TV face's port when none is given
   // Its TV node opened into `out` with the line it says on starting (`said`); false with what
   // failed (`error`) and what to do (`next`).
@@ -122,6 +126,9 @@ struct NetModule {
   const char* connect_second;  // what `connect` says of a second argument
   const char* record_ext;      // its recordings' extension ("dm2")
   const char* base_folder;     // its base game's folder ("baseq2"), a match report's game folder
+  // Its ranked games' ladder: the game its servers offer seats on ("baseq2"; `ranked`); null:
+  // it has no ranked games.
+  const char* ladder = nullptr;
   // A recording's last bytes (Quake II's: a block of length -1), and the line `stop` says.
   std::vector<uint8_t> (*record_tail)();
   std::string (*record_stopped)(const std::string& path, int64_t bytes);

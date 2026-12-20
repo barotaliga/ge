@@ -1,7 +1,7 @@
 ---
 title: Count the deaths by cause and place, and against people's, before building a fix for each
 date: 2026-11-19
-scope: kits/shooterbots/brink.cpp, kits/shooterbots/keyboard.cpp, kits/shooterbots/nav.cpp, kits/shooterbots/pilot_gaps.cpp, games/shooters_edge/labs/team_set.cpp
+scope: bot/brain/brink.cpp, bot/brain/keyboard.cpp, kits/shooterbots/nav.cpp, bot/brain/pilot_gaps.cpp, games/shooters_edge/labs/team_set.cpp
 concepts: [lava-deaths, brink, lip, gap-tricks, deaths-tsv, yardstick, obituaries, features-all, judging]
 ---
 

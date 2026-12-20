@@ -262,7 +262,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 endif()  # se_rules_built
 
-# Its bots (bots/): the pilot (kits/shooterbots/pilot.hpp) played on the game's maps, on the nav
+# Its bots (bots/): the pilot (bot/brain/pilot.hpp) played on the game's maps, on the nav
 # course through the move and on the arena through the server's bot slots, for the tests and the
 # `se-pilot` lab (skills: shooter, bots).
 # The bots' TABLES (`shooters_edge_bot_tables`): each arsenal, the team's words, the map book and its

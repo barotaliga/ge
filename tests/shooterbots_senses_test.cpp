@@ -22,13 +22,13 @@
 #include <string>
 #include <vector>
 
+#include "bot/runs/duel_run.hpp"
 #include "check.hpp"
 #include "golden.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/server.hpp"
 #include "shooter_loop_bench.hpp"
 #include "shooterbots/aim.hpp"
-#include "shooters_edge/bots/duel_run.hpp"
 
 namespace sh = ge::shooter;
 
@@ -268,7 +268,7 @@ TEST(a_watched_run_replays_to_the_bit_and_matches_its_golden) {
   }
   if (env_set("GE_GOLDEN_WRITE")) {
     std::ofstream out(ge::test::root_path(kGolden));
-    out << "# kits/shooterbots/bot.hpp watched on the arena, novice and expert aim, seed 3, "
+    out << "# bot/brain/bot.hpp watched on the arena, novice and expert aim, seed 3, "
            "1200 "
            "frames: both players' origins, the seer's view and its sight folded "
            "(tests/shooterbots_senses_test.cpp)\n";

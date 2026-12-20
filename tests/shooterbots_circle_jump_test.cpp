@@ -7,12 +7,12 @@
 // ge:skill shooter bots
 #include <vector>
 
+#include "bot/brain/circle_jump.hpp"
 #include "check.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/pmove.hpp"
-#include "shooterbots/circle_jump.hpp"
 
 namespace sh = ge::shooter;
 

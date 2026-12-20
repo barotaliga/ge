@@ -1,5 +1,5 @@
 // LAB `se-coop`: does a co-op companion play beside a person rather than for him? Our campaign in
-// coop on the coop hall (games/shooters_edge/q1/bots/q1_coop_run.hpp): a scripted leader walks his
+// coop on the coop hall (games/bot/q1/runs/q1_coop_run.hpp): a scripted leader walks his
 // tour (waits, walks to a shut door and waits by it, walks into the monsters' room and stands
 // there, walks back and waits) and one companion a skill in `--skills` plays beside him. Pictured:
 // the hall from above with both trails, the monsters, where each fell and the button; each
@@ -21,13 +21,13 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/idle.hpp"
+#include "bot/q1/runs/q1_coop_run.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "nav_top.hpp"
-#include "shooterbots/idle.hpp"
-#include "shooters_edge/q1/bots/q1_coop_run.hpp"
 #include "shooters_edge/q1/server/mod_match.hpp"
 
 namespace {
@@ -313,8 +313,8 @@ const gl::LabSpec kSpec{
     "se-coop",
     gl::LabKind::scenario,
     "game:shooters_edge",
-    "kits/shooterbots/companion.hpp (escort_think, escort_command) and "
-    "kits/shooterbots/idle.hpp through coop_run.hpp: our campaign in coop on the coop hall",
+    "bot/brain/companion.hpp (escort_think, escort_command) and "
+    "bot/brain/idle.hpp through coop_run.hpp: our campaign in coop on the coop hall",
     "bots",
     "Does a co-op companion keep close to the person it plays with, clear only what comes for "
     "him, press the buttons he needs, and fidget like a person while he waits, rather than play "

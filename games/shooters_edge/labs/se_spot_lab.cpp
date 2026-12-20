@@ -40,6 +40,8 @@
 #include <utility>
 #include <vector>
 
+#include "bot/brain/knowledge.hpp"
+#include "bot/brain/map_nav.hpp"
 #include "bot/q1/match.hpp"
 #include "brush/write.hpp"
 #include "core/libm/libm.hpp"
@@ -50,8 +52,6 @@
 #include "progs/entity_text.hpp"
 #include "shooter/hull.hpp"
 #include "shooter/world.hpp"
-#include "shooterbots/knowledge.hpp"
-#include "shooterbots/map_nav.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"

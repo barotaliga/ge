@@ -1,7 +1,7 @@
 ---
 title: A countdown button is pressed last, and a death can be what opens a door
 date: 2026-11-27
-scope: kits/shooterbots/buttons.cpp, kits/shooterbots/way_gates.cpp, kits/shooterbots/way_through.cpp, games/shooters_edge/q2/bots/q2_unit.cpp
+scope: bot/brain/buttons.cpp, bot/brain/way_gates.cpp, bot/brain/way_through.cpp, bot/q2/runs/q2_unit.cpp
 concepts: [button-dooms, killbox, countdown, evacuate, deathtarget, gate-dead, triggered, biggun, god-mode]
 ---
 

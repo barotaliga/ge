@@ -1,4 +1,4 @@
-// The way's gates and the buttons that end a map (kits/shooterbots/way_gates.hpp,
+// The way's gates and the buttons that end a map (bot/brain/way_gates.hpp,
 // buttons.hpp): a trigger that waits to be made live wakes when the monster whose death fires its
 // name dies (biggun's boss arms the strip by the only door north; the bot, never told, stood south
 // of it until the base blew up), and a button whose relays reach a killbox or a blast no one lives
@@ -15,13 +15,13 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/buttons.hpp"
+#include "bot/brain/entities.hpp"
+#include "bot/brain/map_nav.hpp"
+#include "bot/brain/way_gates.hpp"
 #include "check.hpp"
 #include "shooter/rules_world.hpp"
 #include "shooter/server.hpp"
-#include "shooterbots/buttons.hpp"
-#include "shooterbots/entities.hpp"
-#include "shooterbots/map_nav.hpp"
-#include "shooterbots/way_gates.hpp"
 
 namespace sh = ge::shooter;
 namespace sb = ge::shooterbots;

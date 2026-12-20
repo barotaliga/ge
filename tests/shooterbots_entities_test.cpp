@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "bot/brain/entities.hpp"
 #include "check.hpp"
-#include "shooterbots/entities.hpp"
 
 namespace sb = ge::shooterbots;
 

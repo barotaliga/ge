@@ -37,6 +37,7 @@
 #include <vector>
 
 #include "assets/pcx.hpp"
+#include "bot/brain/jump_finder.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/app/overview_floors.hpp"
 #include "brush/compile/compile.hpp"
@@ -52,7 +53,6 @@
 #include "overview/plate.hpp"
 #include "shooter/bsp_world.hpp"
 #include "shooter/intent_draft.hpp"
-#include "shooterbots/jump_finder.hpp"
 #include "shooterbots/nav.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/labs/gpu_map_overview.hpp"

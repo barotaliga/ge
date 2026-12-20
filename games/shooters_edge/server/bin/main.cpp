@@ -52,20 +52,20 @@ std::string from_self(const std::string& dir, const char* argv0) {
   return (std::filesystem::path(ge::server::self_dir(argv0)) / p).lexically_normal().string();
 }
 
-// Which classic game the server serves (`fs_basegame`): "" or q1 is QuakeWorld's own, any other
-// word a game module's (net_module.hpp) when this build holds it; false after saying why. `-game
+// Which classic game the server serves (`fs_basegame`): a game module's (net_module.hpp) when this
+// build holds it, "" the home game's (the first SE_GAMES names); false after saying why. `-game
 // <folder>` is passed on as the engine's `--mod=<folder>`, and `fs_basedir_<id>` as
 // `--root=<folder>` when no `--root` is given; every other word as it stands.
 bool pick_game(int argc, char** argv, std::vector<char*>& rest, std::vector<std::string>& owned,
                bool& help, const shooters_edge::net::NetModule*& module) {
   const std::string id = plus_value(argc, argv, "fs_basegame");
   module = nullptr;
-  if (!id.empty() && id != "q1") {
+  if (!id.empty()) {
     module = shooters_edge::net::net_module(id);
     if (module == nullptr) {
-      std::string ids = "q1";
+      std::string ids;
       for (const shooters_edge::net::NetModule* m : shooters_edge::net::net_modules())
-        ids.append(", ").append(m->id);
+        ids.append(ids.empty() ? "" : ", ").append(m->id);
       std::fprintf(stderr,
                    "sesv: fs_basegame %s is no game in this build; next: +set fs_basegame "
                    "with one of %s\n",
@@ -117,10 +117,6 @@ int main(int argc, char** argv) {
         "<folder>]: fs_basegame q2 serves Quake II's rules on its own protocol, q3 Quake III "
         "Arena's on its own, fs_basedir_<id> is its install (when no --root); -game runs a mod's "
         "folder over the base game\n");
-#ifdef NDEBUG
-  // A release build's server is found where the game's players look; a debug build's nowhere.
-  if (module != nullptr && module->release_defaults != nullptr) module->release_defaults();
-#endif
   const shooters_edge::net::NetModule* served =
       module != nullptr ? module : shooters_edge::net::home_net_module();
   if (served == nullptr) {
@@ -128,14 +124,22 @@ int main(int argc, char** argv) {
                stderr);
     return 1;
   }
+#ifdef NDEBUG
+  // A release build's server is found where the game's players look; a debug build's nowhere.
+  if (served->release_defaults != nullptr) served->release_defaults();
+#endif
   const ge::server::ServerGame& game = served->server_game();
   // The reference manual (`--manual=PATH`): the server's games, this run's pass and its own flags.
   ge::console::ManualInfo manual;
   manual.program = {"sesv", "Dedicated server", {}, {}};
-  manual.games = {{"qw", "QuakeWorld", {}, {}}};
+  // Each game by the name its server plays under (Quake's: QuakeWorld).
+  const auto served_id = [](const shooters_edge::net::NetModule& m) {
+    return std::string(m.served_id != nullptr ? m.served_id : m.id);
+  };
   for (const shooters_edge::net::NetModule* m : shooters_edge::net::net_modules())
-    manual.games.push_back({m->id, m->name, {}, {}});
-  manual.pass = module != nullptr ? module->id : "qw";
+    manual.games.push_back(
+        {served_id(*m), m->served_name != nullptr ? m->served_name : m->name, {}, {}});
+  manual.pass = served_id(*served);
   manual.flags = {
       {"-game", "<folder>", "Run a mod's folder over the base game (the same as --mod=<folder>)."}};
   // The rules' own settings (deathmatch, coop...), which the console hands to the game's rules.

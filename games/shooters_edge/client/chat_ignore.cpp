@@ -50,7 +50,6 @@ void add_qw_ignore(con::Console& c, QwIgnore& g, const DemoState& s) {
     con::add_chat_ignore(c, g.lists);
   }
   con::CvarLayer shooter(c.cvars(), kLayerShooter);
-  ge::shooter::add_weapon_line_cvars(c.cvars(), g.lines);
   con::add_re_triggers(c, g.triggers);
   g.con = &c;
   g.chat.con = &c;
@@ -184,10 +183,7 @@ void drop_ignored(QwIgnore& g, DemoState& s, std::vector<DemoPrint>& prints, dou
   std::vector<bool> gone(prints.size(), false);
   for (size_t i = 0; i < prints.size(); ++i) {
     DemoPrint& p = prints[i];
-    if (p.level == kHighLevel) {
-      gone[i] = ge::shooter::weapon_line_hidden(g.lines, p.text);
-      continue;
-    }
+    if (p.level == kHighLevel) continue;  // a server line: never a chat line
     const con::ChatLine line = chat_line_of(s, p);
     gone[i] = con::chat_ignored(g.lists, r, line) ||
               (line.kind == con::ChatKind::team && con::chat_tag_hidden(g.lists, p.text));

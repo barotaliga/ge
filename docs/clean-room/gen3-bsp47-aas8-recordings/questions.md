@@ -135,3 +135,45 @@ a connectionless packet whose info part is packed, and the kit's server unpacks 
     how), or sent as plain connectionless text, and how does that kind's server read it? Anything
     else about the connect request or its answer that differs from the kit's handshake (the
     challenge, the protocol number's place, the answer's words)?
+
+## Round 5: models (the compressed vertex model, the skeletal model, skin files)
+
+The kit reads the arena vertex model (magic `IDP3`, version 15). The next game ships two more
+model kinds, and the kit must read both, refuse a damaged file, and pose them. What we measured
+from the shipped files (no program run):
+- The compressed vertex model (magic `IDPC`, version 2; 664 files in the first pack, 38 in the
+  multiplayer pack): its header has the arena model's fields in the arena model's order (name, flags,
+  frames, tags, surfaces, skins, then the offsets of frames, tag names, tags, surfaces, end). A
+  frame record is 56 bytes. A tag name record is 64 bytes. A tag record is 12 bytes, read as six
+  16-bit words (one tag on a model at rest reads 7, 0, 12654, 0, 0, 0). A surface opens with the
+  32-bit word 7, a 64-byte name, then 14 words: flags, compressed frame count, base frame count,
+  shader count, vertex count, triangle count, then offsets of triangles (12 bytes each), shaders
+  (68 bytes each), texture coordinates (8 bytes a vertex), base frame positions (8 bytes a vertex a
+  base frame), compressed positions (4 bytes a vertex a compressed frame), a 16-bit word a frame
+  naming a base frame, a 16-bit word a frame naming a compressed frame or -1, and the end.
+- The skeletal model (magic `MDSW`, version 4; 34 files, every character body): its header has a
+  64-byte name, then a float (1.0), then words that look like counts and offsets (for one body:
+  0, 776, 70, 120, 692312, 1, 8, 697912, 17, 772180, 773404, then floats).
+- Skin files hold lines such as `md3_part, "head.md3"` where the other lines name a material.
+
+33. The compressed vertex model: how is a frame's position built from its base frame and its
+    compressed frame (the 4-byte word's parts, their scale and offset, the normal's encoding and any
+    table of directions it indexes)? Which frames have no compressed frame, and what is drawn for
+    them? How is the 12-byte tag decoded into a place and three axes (the units of each word, the
+    angle order and the turn they make)? Are tags stored once per frame for every tag, as in the
+    arena model? Anything else that differs from the arena model (the surface word 7, the shader
+    record, LODs, how a file asked for by its arena model name is found)?
+34. The skeletal model: the whole layout of the file (header fields, the frame record, the bone
+    record, the per-frame bone record and how its rotation and offset are packed, the surface
+    record, the vertex and its weights, the collapse map, the triangles, the tags and the bone each
+    hangs on, the torso parent bone), and what each count and offset means.
+35. Posing the skeletal model: how is a bone's place built for a frame (from its parent, the
+    packed angles and offset; which bones carry an offset), how are the legs frame and the torso
+    frame combined (which bones take which frame, the torso parent's part), how are two frames
+    blended (each frame's fraction, positions and rotations), how is a vertex placed from its
+    weights, how is a tag's place and axes worked out, and how does the collapse map drop vertices
+    for a level of detail (what picks the level)?
+36. Skin files: which lines name a model hung on a tag rather than a material, what the name before
+    the comma means (which tag it is hung on, or another rule), and how the model path is resolved
+    (relative to what, which extension is tried). How does the game read the rest of a skin file
+    (comments, quotes, a line with no comma)?

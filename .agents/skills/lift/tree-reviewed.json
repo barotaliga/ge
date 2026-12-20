@@ -144,6 +144,18 @@
       "name": "(file scope)",
       "level": "fail",
       "why": "struct: an enum of bit flags and a struct of plain fields with defaults, the shape games/shooters_edge/q2/server/q2_wire.hpp's file scope also has (names blanked, the runs are declarations: type, name, = value;); a declaration idiom, no routine shared, and GPL-2.0-or-later code a GPL-3.0 directory may take"
+    },
+    {
+      "file": "tests/rtcw_anim_table_test.cpp",
+      "name": "TEST",
+      "level": "fail",
+      "why": "struct: a run of CHECK lines over the shared test harness; ours is the newer side (2026-12-20; tests/shooters_edge_q3_dedicated_test.cpp and tests/shooters_edge_classicenhance_pipeline_test.cpp TEST, older): a GPL-3.0-or-later test in the shape of lower-tier tests, which a higher tier may take (lift skill \u00a7 1)"
+    },
+    {
+      "file": "tests/rtcw_anim_script_test.cpp",
+      "name": "TEST",
+      "level": "fail",
+      "why": "struct: a run of CHECK lines over the shared test harness; ours is the newer side (2026-12-20; tests/shooters_edge_classicenhance_pipeline_test.cpp TEST, older): a GPL-3.0-or-later test in the shape of lower-tier tests, which a higher tier may take (lift skill \u00a7 1)"
     }
   ]
 }

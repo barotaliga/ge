@@ -6,9 +6,9 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "bot/brain/map_nav.hpp"
 #include "shooter/entity.hpp"
 #include "shooter/pmove.hpp"
-#include "shooterbots/map_nav.hpp"
 #include "shooters_edge/q2/defs/q2_monster_kinds.hpp"
 #include "shooters_edge/q2/defs/q2_poses.hpp"
 #include "shooters_edge/q2/server/q2_combat.hpp"
@@ -66,7 +66,7 @@ void mark_monster(sh::Edict& x, const std::string& model, int frame) {
         down = down || (!d.none() && frame >= d.first && frame <= d.last);
     x.flags |= sh::kFlagMonster;
     x.solid = down ? sh::kSolidNot : sh::kSolidSlidebox;
-    x.health = down ? 0 : 1;
+    x.health = down ? 0.f : 1.f;
     return;
   }
 }

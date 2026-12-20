@@ -18,6 +18,9 @@
 // first round 5 s after the start, then every 300 s, one master a frame in turn; each beat is the
 // connectionless `heartbeat`, a newline and the status text. Quitting sends `shutdown` to each.
 //
+// NONE (MasterFamily::none, until a game's server names its family): no list is kept and nothing
+// is sent; `setmaster` says "This server reports to no masters.".
+//
 // ge:summary Classic master lists and heartbeats: setmaster, heartbeat, shutdown, for qw and q2
 // ge:keywords setmaster heartbeat master-server masters shutdown public classic-master
 // ge:keywords qw-heartbeat q2-heartbeat nomaster listmasters masters_list_text
@@ -35,7 +38,7 @@
 
 namespace ge::classic::protocol {
 
-enum class MasterFamily : uint8_t { qw, q2 };
+enum class MasterFamily : uint8_t { none, qw, q2 };
 
 inline constexpr int kMostMasters = 8;
 inline constexpr double kBeatEvery = 300;   // s between heartbeats (rounds)
@@ -49,15 +52,15 @@ struct MasterSend {
 };
 
 struct Masters {
-  MasterFamily family = MasterFamily::qw;
-  std::vector<net::Address> list;  // at most kMostMasters
-  std::vector<std::string> names;  // each as `setmaster` was given it (Quake II's)
-  std::vector<double> heard_s;     // when each last acknowledged a heartbeat (-1: never)
-  int64_t sequence = 0;            // Quake's heartbeats so far (its number in the next is + 1)
-  double last_s = -1e9;            // when the last heartbeat (round) started
-  bool now = false;                // a heartbeat (round) asked for at the next frame
-  bool is_public = false;          // Quake II: `public` (setmaster turns it on)
-  size_t round_next = 0;           // Quake II: the next master of the round under way
+  MasterFamily family = MasterFamily::none;  // the game's server names its own
+  std::vector<net::Address> list;            // at most kMostMasters
+  std::vector<std::string> names;            // each as `setmaster` was given it (Quake II's)
+  std::vector<double> heard_s;               // when each last acknowledged a heartbeat (-1: never)
+  int64_t sequence = 0;    // Quake's heartbeats so far (its number in the next is + 1)
+  double last_s = -1e9;    // when the last heartbeat (round) started
+  bool now = false;        // a heartbeat (round) asked for at the next frame
+  bool is_public = false;  // Quake II: `public` (setmaster turns it on)
+  size_t round_next = 0;   // Quake II: the next master of the round under way
   bool in_round = false;
 };
 
