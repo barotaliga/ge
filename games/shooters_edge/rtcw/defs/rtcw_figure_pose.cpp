@@ -262,8 +262,8 @@ void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosed
     add_frames(f.legs, fr.legs_frames, fr.legs, &f.legs_skin, "legs", pose, out);
     add_frames(f.torso, fr.torso_frames, fr.torso, &f.torso_skin, "torso", pose, out);
   }
-  add_frames(f.head.model, rest, fr.head, f.head.has_skin ? &f.head.skin : nullptr, "head", pose,
-             out);
+  add_frames(f.head.model, pose.head_frames, fr.head, f.head.has_skin ? &f.head.skin : nullptr,
+             "head", pose, out);
 
   // Each slot: its parent (0 legs, 1 torso, 2 head) and its tag.
   struct Hang {
@@ -288,7 +288,7 @@ void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosed
     const Hang& h = kHang[i];
     Place at;
     if (h.parent == 2) {
-      at = tag_of(f.head.model, h.tag, rest, fr.head);
+      at = tag_of(f.head.model, h.tag, pose.head_frames, fr.head);
     } else if (f.files.skeletal) {
       at = body_tag(f, fr, h.tag);
     } else if (h.parent == 0) {

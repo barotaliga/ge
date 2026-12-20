@@ -53,6 +53,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "console/cvar.hpp"
@@ -131,7 +132,9 @@ struct RemixState {
 };
 
 // The classic games this computer knows: the played one at `played_basedir`, the others from
-// their `fs_basedir_<id>` in `base` (installs.hpp), each with its edition.
+// their `fs_basedir_<id>` in `base` (installs.hpp), each with its edition; a game whose matches
+// are its own server's (Quake III Arena) too, though only a game the remix mounts is the other
+// game (`remix_check`).
 std::vector<KnownGame> known_games(const BaseGame& base, std::string_view played,
                                    const std::string& played_basedir);
 
@@ -284,6 +287,12 @@ bool rules_keep_own(const GameContent& content, const RemixFiles& r, const Liste
 // `own` with `sv_wear` naming the game worn; then the lines of the physics taken (`cr_physics`)
 // and `sv_body` naming the boxes (`cr_player_collision`).
 std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::string>& own);
+
+// The settings a game whose matches are its own server's (Quake III Arena) takes `r`'s parts by
+// from the next map, as name and value: `sv_wear` (the weapons worn, `cr_items`), `sv_physics`
+// (`cr_physics`) and `sv_body` (`cr_player_collision`), each "" while off or the game's own, so a
+// server still running goes back to its own when the remix is turned off.
+std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFiles& r);
 
 // What the window's match tells everyone who joins (`remix_info_lines`) and whose bots play its
 // bots as guests (`cr_bots`), with that game's install among `base`'s for `played` at `basedir`.

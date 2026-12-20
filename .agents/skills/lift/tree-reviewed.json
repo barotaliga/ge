@@ -234,6 +234,12 @@
       "name": "main",
       "level": "fail",
       "why": "translation: the recorder's main (load the reference's move, check its records, build the course, record, compare or write) as porting/parity/rtcw-move/recorder.cpp does it for RtCW's natively built move; ours is the older side: the Quake III Arena module's code was in the tree before the RtCW module existed (2026-12-19), and the GPL-3.0-or-later RtCW module took its shape, which GPL-2.0-or-later allows (lift skill \u00a7 1)"
+    },
+    {
+      "file": "engine/console/funcs.cpp",
+      "name": "Console::builtin_func_docs",
+      "level": "fail",
+      "why": "struct: ours is the older side (2026-12-18; games/shooters_edge/profiles/game_profile.hpp file scope, its table of game rows, 2026-12-20): both are tables of designated initializers of short texts and switches, no code; MPL-2.0 code a GPL directory's shape met, which MPL-2.0 allows (lift skill \u00a7 1)"
     }
   ]
 }

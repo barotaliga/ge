@@ -554,6 +554,19 @@ bool load_map(QcServer& s, const MapSpec& map, std::string& error) {
       write_rules(s);
       *pg::entity_field(vm, 0, s.q.layout->f.model) =
           static_cast<uint32_t>(pg::engine_string(vm, s.models[1].c_str()));
+      // The multiplayer form runs StartFrame once before any entity spawns, so a program that
+      // copies its settings (deathmatch, teamplay) into globals there has them while its spawn
+      // functions decide what stays: a capture-the-flag mod's flags remove themselves otherwise.
+      // The single-player form has `deathmatch` as an engine global and no such call.
+      if (!s.q.layout->single_player && s.q.hooks.start_frame != sh::kNoFunc) {
+        note_hook(s, HookId::start_frame, 0);
+        sim::run_qc(s.q, s.q.hooks.start_frame);
+        if (s.map_stopped) {
+          sim::leave_qc(s.q);
+          error = "load_map: " + s.stop_reason;
+          return false;
+        }
+      }
     }
     int e = 0;
     if (i > 0) {

@@ -85,7 +85,7 @@ constexpr std::string_view form_name(ProgramForm f) {
   return "unknown";
 }
 
-struct GameProfile {
+struct GameProfile {    // NOLINT(clang-analyzer-optin.performance.Padding): one a game
   std::string_view id;  // the content row's id (shooters_edge/classic/content/profile.hpp)
   std::span<const ProgramFile> multiplayer_programs;    // looked for in order
   std::span<const ProgramFile> single_player_programs;  // looked for in order
@@ -209,6 +209,8 @@ inline constexpr std::string_view kQ2Held[] = {
 inline constexpr std::string_view kQ2Groups[] = {"8 7 6", "10", "3 2", "9 5 4", "1", "11"};
 
 inline constexpr std::string_view kQ3Demos[] = {".dm_68", ".dm_67", ".dm_66", ".ged", ".geds"};
+// Return to Castle Wolfenstein's recordings: single player's protocol first, then multiplayer's.
+inline constexpr std::string_view kRtcwDemos[] = {".dm_49", ".dm_60"};
 
 inline constexpr GameProfile kGameProfiles[] = {
     {.id = "q1",
@@ -281,6 +283,33 @@ inline constexpr GameProfile kGameProfiles[] = {
      .menu_stays = true,
      .attract = "",
      .default_sound = "feedback/hit.wav",
+     .arena_rules = "",
+     .palette_look = false,
+     .skin_fullbrights = false,
+     .board_frag_boxes = false,
+     .module_rules = true,
+     .conspeed = "3",
+     .conspeed_screen = 1,
+     .player_model = ""},
+    // Return to Castle Wolfenstein: its rules are its module's own (no program file), and the
+    // module picks the start map for single player or multiplayer, so there is no fallback here.
+    {.id = "rtcw",
+     .multiplayer_programs = {},
+     .single_player_programs = {},
+     .fallback_map = "",
+     .demo_extensions = kRtcwDemos,
+     .demo_folder = "demos/",
+     .tables = {},
+     .held_weapons = {},
+     .pack_held_weapons = {},
+     .arsenal = {},
+     .words = {},
+     .episode_maps = {},
+     .weapon_groups = {},
+     .rules_campaign = false,
+     .menu_stays = true,
+     .attract = "",
+     .default_sound = "",
      .arena_rules = "",
      .palette_look = false,
      .skin_fullbrights = false,

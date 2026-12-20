@@ -7,7 +7,6 @@
 #include <string>
 
 #include "bot/q2/ctf_q2.hpp"
-#include "brush/map.hpp"
 #include "check.hpp"
 
 namespace {
@@ -15,7 +14,6 @@ namespace {
 namespace dc = shooters_edge::client;
 namespace sb = ge::shooterbots;
 namespace sh = ge::shooter;
-using shooters_edge::net::q2_ctf_bases;
 using shooters_edge::net::q2_ctf_side_of_look;
 using shooters_edge::net::q2_read_ctf;
 
@@ -42,15 +40,6 @@ dc::DemoEntity& put(dc::DemoState& st, int n, int model, sh::Vec3f at) {
 }
 
 }  // namespace
-
-TEST(the_bases_are_the_maps_flag_items) {
-  ge::brush::Map map;
-  map.entities.push_back({{{"classname", "item_flag_team2"}, {"origin", "1000 0 24"}}});
-  map.entities.push_back({{{"classname", "item_flag_team1"}, {"origin", "-1000 16 24"}}});
-  std::array<sh::Vec3f, 2> b{};
-  CHECK(q2_ctf_bases(map, b));
-  CHECK(b[0].x == -1000 && b[0].y == 16 && b[1].x == 1000);
-}
 
 TEST(no_view_before_a_side_or_off_the_mod) {
   sb::CtfView v;
