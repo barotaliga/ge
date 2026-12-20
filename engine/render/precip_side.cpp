@@ -1,7 +1,7 @@
 // The precip flight on the side device: its pipeline from the build's SPIR-V, the buffers, the
-// submit with the frame's parameters and the read-back.
+// submit with the frame's parameters, the hand-over into the frame's buffer and the read-back.
 //
-// ge:summary The precip flight on the native side device: pipeline, buffers, submit, read-back
+// ge:summary The precip flight on the native side device: pipeline, buffers, submit, hand-over
 // ge:keywords render precip async-compute side-path vulkan particles flight spirv dispatch
 // ge:skill render gpu
 // ge:test tests/render_precip_side_test.cpp
@@ -63,6 +63,20 @@ bool fly_precip_side(PrecipSide& s, const Precip& precip, std::string* why) {
   const gpu::VulkanSide::BufferId buffers[2] = {s.params, s.particles};
   s.flight = s.side->dispatch(s.pipeline, groups, why, buffers);
   return s.flight != 0;
+}
+
+bool hand_precip_side(gpu::Device& device, PrecipSide& s, Precip& precip, std::string* why) {
+  if (!land(s, why)) return false;
+  std::vector<uint8_t> bytes;
+  if (!s.side->read_buffer(s.particles, &bytes, why)) return false;
+  const size_t size = size_t{s.count} * 4 * sizeof(float);
+  if (bytes.size() < size || !precip.particles || precip.particles.GetSize() < size) {
+    *why = "The side's particles do not fit the frame's buffer.";
+    return false;
+  }
+  device.queue.WriteBuffer(precip.particles, 0, bytes.data(), size);
+  precip.flown_aside = true;
+  return true;
 }
 
 bool read_precip_side(PrecipSide& s, std::vector<float>* out, std::string* why) {
