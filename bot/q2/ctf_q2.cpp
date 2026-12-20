@@ -63,8 +63,9 @@ bool q2_ctf_bases(const ge::brush::Map& map, std::array<sh::Vec3f, 2>& out) {
 }
 
 bool q2_ctf_on(const dc::DemoState& st) {
-  for (const auto& [k, value] : st.serverinfo)
-    if (k == "ctf") return !value.empty() && value != "0";
+  // A client is sent no server info: the mod's flag pictures on the picture list say it plays.
+  for (const std::string& name : st.images)
+    if (name == kFlagPicture[0] || name == kFlagPicture[1]) return true;
   return false;
 }
 

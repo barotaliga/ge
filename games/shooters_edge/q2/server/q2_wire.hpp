@@ -115,6 +115,9 @@ struct Q2WireOptions {
   // The viewer's protocol: 34, or a later one (35 or 36, q2_wire_ext.cpp) with its minor version.
   int protocol = kQ2Protocol;
   int minor = 0;
+  // The game folder the server data names (a mod's, `ctf`; "" the base game), so a client reads
+  // the mod's maps and models from it.
+  std::string game_dir;
   // A CINEMATIC OR PICTURE LEVEL (a `.cin` or `.pcx` shown between maps): the file. The signon
   // is the server data alone, naming no player slot (-1) and the file as the level; protocol 36
   // says the state 5 (a cinematic, minor 1023 on) or 3 (a picture). Empty: a game.

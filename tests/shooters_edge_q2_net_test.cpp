@@ -492,6 +492,24 @@ TEST(a_fourth_client_from_one_address_is_refused) {
   CHECK_MSG(other.stage == cn::ClientStage::active, other.refused);
 }
 
+// Two programs on one host that chose the same qport: each packet goes to the client at its very
+// address, so both play on (the qport alone would hand the second's packets to the first).
+TEST(two_clients_of_one_host_with_one_qport_keep_their_own_slots) {
+  auto r = rig({});
+  cn::Q2ClientConfig cfg;
+  cfg.brain = forward;
+  cn::Q2ClientEnd& a = join(*r, cfg, 50, 77);
+  run(*r, 80);
+  cn::Q2ClientEnd& b = join(*r, cfg, 50, 77);
+  run(*r, 200);
+  CHECK_MSG(a.stage == cn::ClientStage::active, a.refused);
+  CHECK_MSG(b.stage == cn::ClientStage::active, b.refused);
+  CHECK(cn::q2_net_clients(r->server) == 2);
+  const int64_t a_frames = a.frames;
+  run(*r, 100);
+  CHECK(a.frames > a_frames + 5);
+}
+
 // sv_redirect: a newcomer to a full server is told so and sent on to another, where he plays; with
 // a leading "!" every newcomer is sent on, full or not.
 TEST(a_full_server_sends_a_newcomer_on_to_its_redirect) {
