@@ -54,7 +54,12 @@ class QwSquadClient final : public SquadClient {
     return present(i) && !info_get(c.userinfos[i], "*spectator").empty();
   }
   int frags(int i) const override { return i >= 0 && i < 32 ? c.frags[i] : 0; }
-  std::string team() const override { return c.cfg.team; }
+  // The side the server seated it on (a mod that picks sides writes it into the user info), else
+  // the one it asked for.
+  std::string team() const override {
+    const std::string seated = present(c.playernum) ? team_of(c.playernum) : std::string();
+    return seated.empty() ? c.cfg.team : seated;
+  }
   int health() const override { return c.stats[cs::kStatHealth]; }
   int armour() const override { return c.stats[cs::kStatArmour]; }
   std::string weapon() const override {

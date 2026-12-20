@@ -46,6 +46,7 @@
 #include <string>
 #include <vector>
 
+#include "bot/q1/ctf_q1.hpp"
 #include "bot/squad/squad_client.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooter/rules_world.hpp"
@@ -82,6 +83,8 @@ struct ClientMirror : SquadMirror {
   // starts on that entity (his pickup, his spawn, his cry, his shot) is the slot's player's, so it
   // is heard as his even while his figure is out of sight.
   std::vector<int> figure_slot;
+
+  Q1Ctf ctf_read;  // capture the flag's bases and the mod's words read so far (ctf_q1.hpp)
 
   bool start(const SquadMap& map, std::string& error) override;
   void update() override;

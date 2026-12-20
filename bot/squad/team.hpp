@@ -156,7 +156,8 @@ struct BotSeat {
   int64_t commands = 0;
   int last_health = 0;  // its health at the last tick (a fall to 0 is a death, logged)
   int64_t deaths = 0;
-  int impulse = 0;  // `impulse N` from the console: sent on its next command (a mod's own menu)
+  int impulse = 0;   // `impulse N` from the console: sent on its next command (a mod's own menu)
+  std::string side;  // the side its roster was made for (the server's seat, read live)
 };
 
 struct BotTeam {
@@ -164,7 +165,11 @@ struct BotTeam {
   const SquadGame* game = nullptr;
   gn::Address server;
   std::vector<std::unique_ptr<BotSeat>> seats;
+  // The bots' roster on the side they asked for. A server that seats players on sides itself (a
+  // capture the flag mod balancing the teams) may split one squad: the bots it puts on another
+  // side get a roster of their own there (`sides`), and nothing is shared across.
   bt::Team team;
+  std::vector<std::unique_ptr<bt::Team>> sides;
 
   // The map the team is on.
   std::string map;  // its file ("maps/e1m2.bsp"); "" before the first is loaded
