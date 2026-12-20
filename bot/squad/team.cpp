@@ -16,6 +16,7 @@
 
 #include "core/num_text.hpp"
 #include "progs/text.hpp"
+#include "shooterbots/buttons.hpp"
 #include "shooterbots/companion.hpp"
 #include "shooterbots/foe_ledger.hpp"
 #include "shooterbots/knowledge.hpp"
@@ -178,6 +179,8 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
     cl::open_locations(m.files, name, nav->given);
   }
   sb::NavSettings set;
+  const bool coop = !t.cfg.coop.empty();
+  if (coop && t.game->coop_nav != nullptr) t.game->coop_nav(set);
   set.client_view = true;
   if (t.game->nav_move != nullptr && !t.game->nav_move(c, nav->nav.move)) {
     t.map_error = file + "'s nav: the server has not said how its players move yet";
@@ -185,8 +188,9 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
     return false;
   }
   nav->book = &t.game->book();
-  if (!bt::build_map_nav(sb::BotView(rest->s), t.loaded->spec, t.game->book(), t.game->start_class,
-                         nav->nav, error, set)) {
+  if (!bt::build_map_nav(sb::BotView(rest->s), t.loaded->spec, t.game->book(),
+                         coop ? t.game->coop_start_class : t.game->start_class, nav->nav, error,
+                         set)) {
     t.map_error = file + "'s nav: " + error;
     say(t, "bots: " + t.map_error);
     return false;
@@ -223,6 +227,9 @@ void set_up(BotTeam& t, BotSeat& s) {
   if (!t.cfg.coop.empty()) {  // a companion waits in the water for a parked lift
     s.fighter->bot.pilot.pilot.set.swim_waits = true;
     if (t.nav->nav.swim.leading > 0) s.fighter->swim = &t.nav->nav.swim;
+    // The exits' boxes (from the map file's brushes: a client is sent no brush model's bounds).
+    sb::exits_init(*s.fighter, t.nav->nav.graph, s.mirror->s, t.loaded->spec.entities.c_str(),
+                   &t.loaded->spec);
   }
   s.work.reset();
   if (t.cfg.coop == "helper") {
@@ -380,9 +387,14 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
     helper_round(t, s);
     sb::party_work_plan(*s.work, f, t.nav->nav, s.mirror->s, me, s.mirror->s.sv.time,
                         t.round.people);
-  } else if (f.escort.leader < 0) {  // a companion once its leader is on the map
-    const int leader = coop_leader(t, c);
-    if (leader >= 0) bt::escort_init(f, s.mirror->s, c.slot(), leader);
+  } else {  // an escort: once its leader is on the map, by his side; what heals left to people
+    f.bot.senses.friends = ~0u;
+    if (f.escort.leader < 0) {
+      const int leader = coop_leader(t, c);
+      if (leader >= 0) bt::escort_init(f, s.mirror->s, c.slot(), leader);
+    }
+    helper_round(t, s);
+    sb::party_leave_items(f, s.mirror->s, me, t.round.people);
   }
   t.team.friends = f.bot.senses.friends;
   const std::vector<std::string>& prints = c.prints();
@@ -819,7 +831,7 @@ void bot_team_command(BotTeam& t, const std::string& line_in) {
 }
 
 bool bot_team_stop(BotTeam& t, std::string& error) {
-  for (auto& s : t.seats) s->c->command("drop");
+  for (auto& s : t.seats) s->c->command(t.game->leave);
   for (int i = 0; i < 3; i++)
     for (auto& s : t.seats) s->c->tick(t.now_us + static_cast<int64_t>(i + 1) * 13000);
   if (t.cfg.out.empty()) return true;

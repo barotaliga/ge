@@ -331,8 +331,8 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
 
 // Where a bot of the window's plays (bot_children.hpp): the server joined, else the deathmatch
 // the window hosts, on the port others join, else on a loopback port opened for the bots when
-// `open` (an `addbot`), else, in Quake's campaign, as a companion on its coop door; what kept it
-// from opening in `said`.
+// `open` (an `addbot`), else, in Quake's campaign or Quake II's single player, as a companion
+// (the game turned cooperative for it); what kept it from opening in `said`.
 cl::BotPlace bot_place(MainEarly& early, bool open, std::string& said) {
   cl::BotPlace p;
   const sn::Remote& r = early.remote;
@@ -353,11 +353,22 @@ cl::BotPlace bot_place(MainEarly& early, bool open, std::string& said) {
     p.game = m->id;
     p.server = "127.0.0.1:" + std::to_string(port);
     p.coop = "escort";
+  } else if (l.server != nullptr && l.campaign_host == nullptr &&
+             cl::listen_setting(l.opt, "deathmatch", "1") == "0") {
+    // Quake II's single player, its rules' own game: the companion joins it turned cooperative.
+    // Without sebot, the game seats its own (until that goes, M100i).
+    const cl::ClientModule* m = cl::listen_module(l);
+    if (m == nullptr || std::string_view(m->id) != "q2" || !cl::sebot_installed(early.bot_children))
+      return p;
+    if (!open && early.bot_children.pids.empty()) return p;  // `removebot`: none of sebot's here
+    const int port = open ? cl::listen_company_port(l, said) : l.bot_port;
+    if (port <= 0) return p;
+    p.game = m->id;
+    p.server = "127.0.0.1:" + std::to_string(port);
+    p.coop = "escort";
   } else if (l.server != nullptr && l.campaign_host == nullptr) {
     const cl::ClientModule* m = cl::listen_module(l);
-    if (m == nullptr || std::string_view(m->id) == "q3" ||
-        cl::listen_setting(l.opt, "deathmatch", "1") == "0")
-      return p;
+    if (m == nullptr || std::string_view(m->id) == "q3") return p;
     if (!l.opt.guest_bots.empty()) return p;  // `cr_bots`: the server seats another game's bots
     int port = l.opt.port > 0 ? l.opt.port : l.bot_port;
     if (open) port = cl::listen_bot_port(l, said);

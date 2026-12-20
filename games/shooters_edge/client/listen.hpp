@@ -503,6 +503,11 @@ int listen_bot_port(Listen& l, std::string& said);
 // others join on, else on a loopback port (from 27500). 0, with why in `said`, when no campaign
 // runs or it takes no companion.
 int listen_coop_port(Listen& l, std::string& said);
+// The port the window's companions join a game it hosts outside a campaign (Quake II's single
+// player, its rules' own game): single player turned cooperative for them (`companion_coop`, back
+// once the last who joined leaves), the game's own port opened on this computer as for bots
+// (listen_bot_port). 0 (and `said`) in deathmatch, or without a free port.
+int listen_company_port(Listen& l, std::string& said);
 
 // Each frame in the window: the home router asked to forward the port others join on while a match
 // or a coop campaign is open to them and `sv_open_port` is 1 (none: the forward taken down), what

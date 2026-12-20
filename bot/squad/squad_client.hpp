@@ -35,6 +35,7 @@
 
 namespace ge::shooterbots {
 struct Fighter;
+struct NavSettings;
 }
 #include "shooterbots/bot_arsenal.hpp"
 #include "shooterbots/map_book.hpp"
@@ -134,6 +135,11 @@ struct SquadGame {
   const ge::shooterbots::BotArsenal& (*arsenal)() = nullptr;
   const ge::shooterbots::MapBook& (*book)() = nullptr;
   const char* start_class = "info_player_deathmatch";
+  // A companion's game (`BotTeamConfig::coop`): the class its people start at, and the grid its
+  // levels' nav is built on (null: the deathmatch one).
+  const char* coop_start_class = "info_player_start";
+  void (*coop_nav)(ge::shooterbots::NavSettings& set) = nullptr;
+  const char* leave = "drop";  // the command a client leaves the server with
   // The move the map's nav is walked with on the server `c` joined (null: the kit's).
   bool (*nav_move)(const SquadClient& c, sh::MoveSettings& out) = nullptr;
   // The player's packs are opened by the game's content row (classic/content/profile.hpp: its base

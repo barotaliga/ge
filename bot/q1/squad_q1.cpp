@@ -12,6 +12,7 @@
 #include "bot/q1/mirror.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/net/protocol.hpp"
+#include "shooterbots/map_nav.hpp"
 #include "shooters_edge/profiles/items.hpp"
 #include "shooters_edge/q1/bots/q1_arsenal.hpp"
 #include "shooters_edge/q1/bots/q1_maps.hpp"
@@ -103,6 +104,8 @@ std::unique_ptr<SquadClient> join(const SeatJoin& j) {
 const ge::shooterbots::BotArsenal& arsenal() { return bots::first_arsenal(); }
 const ge::shooterbots::MapBook& book() { return bots::quake_maps(); }
 
+void coop_nav(ge::shooterbots::NavSettings& set) { set = ge::shooterbots::campaign_nav_settings(); }
+
 const SquadGame kQ1{
     .id = "q1",
     .name = "QuakeWorld",
@@ -110,6 +113,7 @@ const SquadGame kQ1{
     .arsenal = &arsenal,
     .book = &book,
     .start_class = "info_player_deathmatch",
+    .coop_nav = &coop_nav,
     .nav_move = nullptr,
     .content = "q1",
     .join = &join,
