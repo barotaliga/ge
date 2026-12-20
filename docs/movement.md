@@ -298,13 +298,43 @@ sv_jumphold 1        // hold jump to keep hopping
 line named by file and line, and the labs take it as `--cfg=<file>` (applied before `--set`), so
 a cfg and the same `--set` give the same digest (`tests/move_cvars_test.cpp`).
 
+## Leaning round a corner
+
+`move/lean.hpp`, off unless a game sets `lean_limit`. The eye tilts sideways while the body stays
+put, so a player can look past a wall's edge without stepping out:
+
+- **The keys** (`MoveCmd::lean`, -1 left and +1 right, both held 0) count only while the stick asks
+  for no move forward or back and no jump; crouching is allowed. A game's own reasons (a mounted
+  gun, a weapon firing, a held object) set `lean_barred`, which counts as no key.
+- **A constant speed, no easing**: the limit over `lean_grow_time` a second toward the side asked
+  (switching sides crosses at that speed), held to the limit; with no key, the limit over
+  `lean_back_time` back to upright, stopping there. The stance, the speed and the ground change
+  nothing.
+- **The wall's cut**: while a key counts, a box (`lean_box_half`, `lean_box_low`, `lean_box_high`
+  about the eye) is swept from the eye toward the leaned eye with the world's own trace, and the
+  lean is multiplied by the share of the way it went; a box that starts inside something gives no
+  lean. The way is the view's right turned by its roll plus the lean's (`lean_roll` at the limit),
+  or, with `lean_dip` set, the view's right with its height part replaced by the dip (down on
+  either side, so the trace looks a little under the eye's line).
+- **The body**: while the lean is not 0 the step drops the command's sideways move (no strafing
+  while leaned); the hull never changes. The step runs the lean first, in every mode.
+- **On the wire**: the lean is a field of the body's row and its keys and bar are buttons of the
+  command's bytes, so a predicting client leans as the server does. The view's own roll is not
+  sent; a game that rolls the view in its commands carries it.
+- **What it leaves to the game**: what leaning does to firing, reloads, the muzzle point, the held
+  weapon's tilt, the figure's animation and the crosshair.
+
+The `move-lean` lab charts the lean over a press and a release for two tunings, in the open and
+beside a wall, and the lean a wall or a shelf allows by its distance, level and dipped.
+
 ## What a camera reads
 
 The camera (M26) reads the body and never writes it: `MoveState::grounded`, the plan speed
 (`flat_length(vel)`) for the bob, the vertical speed for the landing dip, `crouch` (0..1) and
 `eye_height(spec, crouch)` for the view height, and the step's `MoveEvents`: `kLanded` with its
 `impact`, `kJumped`, `kSteppedUp` / `kSteppedDown` with `stepped` (the height the view smooths
-over), `kSlideStart`. A teleport is the game's to report.
+over), `kSlideStart`. With a lean, `lean_shift(spec, s, cmd)` is the eye's move off upright and
+`lean_view_roll(spec, s)` the roll it adds. A teleport is the game's to report.
 
 ## Water
 
@@ -367,6 +397,7 @@ world's trace.
 | --- | --- |
 | `move-strafe` | How much speed does each row let a strafe jumper gain, at which angle, at which step rate? The classic row's speed over a run (a run, straight hops, the strafe jumper two ways), every row strafe jumping, the gain of one step of air against the wish's angle with the best angle marked, the paths from above, and the end speed by step rate |
 | `move-predict` | Played over each network preset, how far does a predicted body stray from the server's? Each scenario's hand on the client's prediction, every command's error and drawn gap against the server's body, one box a preset; a knock-back the client could not predict charted (server, prediction, drawn); a long frame on the stairs stepped whole and split under the cap |
+| `move-lean` | How fast does a lean grow and return, and how far does a wall or a shelf let it go? The lean over a press and a release for two tunings, in the open and beside a wall; the lean reached by the wall's distance, a wall, a shelf level and dipped |
 | `move-trace` | What does each scenario do? The feet and the top of the head from the side with the world's solids (or from above when the path turns), take-offs, landings, bounces, ladders, slides and walking off marked, the moving solids drawn where they start; every row's running jump; a table of every run's numbers and digest. `--preset` and `--set` retune a run |
 
 ## Decisions

@@ -38,6 +38,8 @@ namespace cp = ge::classic::protocol;
 constexpr int32_t kMoveGapMs = 8;         // 125 moves a second at most, as the game's own client
 constexpr int32_t kLoadingGapMs = 50;     // while the level loads: the server hears the client
 constexpr int32_t kScoresEveryMs = 4000;  // a glance at the scoreboard
+constexpr int32_t kSideAgainMs = 6000;    // a side asked again while not seated on it (the server
+                                          // refuses a change within 5 s of the last)
 constexpr int kFullPush = 400;            // the squad's axis at a full key
 constexpr char kNameMark = '\x19';        // sets a speaker's name off from what he says
 
@@ -87,7 +89,9 @@ class Q3SquadClient final : public SquadClient {
   uint64_t snapshots_seen = 0;
   int32_t server_time = 0;  // the server time now, by this client's clock
   double latency_s = 0.1;
-  int side_asked = -1;  // the level whose side was last asked for
+  int side_asked = -1;      // the level whose side was last asked for
+  int32_t side_ask_ms = 0;  // when it was last asked for: asked again while the server has not
+                            // seated it (a side asked too soon after joining is refused)
   std::array<int32_t, 64> scores{};
   bool scores_told = false;
   bool recording_kept = false;
@@ -167,9 +171,13 @@ class Q3SquadClient final : public SquadClient {
     }
     server_time = std::max(end.stream.newest.server_time + (now - snapshot_ms), move_time);
     if (end.stage == Q3ClientStage::active) {
-      // A team game's side, asked for once a level.
-      if (side_asked != levels && team_game() && (team_name == "red" || team_name == "blue")) {
+      // A team game's side, asked for at each level and again while it is not where it asked.
+      const int me = slot();
+      const bool seated = me >= 0 && present(me) && side_name(side_of(me)) == team_name;
+      if (team_game() && (team_name == "red" || team_name == "blue") &&
+          (side_asked != levels || (!seated && now - side_ask_ms >= kSideAgainMs))) {
         side_asked = levels;
+        side_ask_ms = now;
         q3_client_command(end, "team " + team_name);
       }
       if (now - scores_ms >= kScoresEveryMs) {

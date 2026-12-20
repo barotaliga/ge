@@ -104,6 +104,7 @@ NativeCaps probe_metal() {
   caps.share_memory = true;      // IOSurface
   caps.share_semaphores = true;  // MTLSharedEvent
   caps.upscaler = metal::metalfx_on(device);
+  caps.frame_gen = metal::frame_gen_on(device);
   device->release();
   pool->release();
   return caps;
@@ -394,6 +395,14 @@ MetalSide::ScalerId MetalSide::make_scaler(const ScalerDesc&, std::string* why) 
   return 0;
 }
 bool MetalSide::upscale(ScalerId, const UpscaleFrame&, std::string* why) {
+  *why = "This build has no Metal side path.";
+  return false;
+}
+MetalSide::InterpolatorId MetalSide::make_interpolator(const InterpolatorDesc&, std::string* why) {
+  *why = "This build has no Metal side path.";
+  return 0;
+}
+bool MetalSide::interpolate(InterpolatorId, const InterpolateFrame&, std::string* why) {
   *why = "This build has no Metal side path.";
   return false;
 }

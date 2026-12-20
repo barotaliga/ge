@@ -1,7 +1,8 @@
 // THE NATIVE SIDE PATH'S METAL DEVICE (M105m; docs/rendering.md § What Dawn does not reach): the
 // Mac's half of the side path, the same contract as the Vulkan device (`vulkan_side.hpp`). A Metal
 // device on the GPU Dawn draws on, for the passes Dawn cannot draw (mesh shaders, rasterization
-// rate maps, MetalFX's scalers: `make_scaler`, `upscale`, in metal_side_fx.cpp). What it draws
+// rate maps, MetalFX's scalers and frame interpolator: `make_scaler`, `upscale`,
+// `make_interpolator`, `interpolate`, in metal_side_fx.cpp). What it draws
 // reaches Dawn's frame as an IOSurface: the side path allocates the surface, draws into a texture
 // over it, and hands it over; Dawn imports the surface (`share`) and reads it like any texture,
 // with no copy.
@@ -19,7 +20,8 @@
 // ge:keywords gpu native-side-path metal metal-cpp iosurface shared-event shared-texture-memory
 // ge:keywords mesh-shaders draw_mesh rasterization-rate-map metalfx metal_side give_back
 // ge:keywords upscale temporal-scaler spatial-scaler make_scaler variable-rate-shading
-// ge:keywords make_rate_map rate_map_size
+// ge:keywords make_rate_map rate_map_size frame-generation frame-interpolator make_interpolator
+// ge:keywords interpolate
 // ge:skill gpu
 // ge:test tests/gpu_metal_side_test.cpp
 #pragma once
@@ -126,6 +128,36 @@ class MetalSide {
     bool reset = false;  // a cut: the history starts over
   };
   bool upscale(ScalerId scaler, const UpscaleFrame& frame, std::string* why);
+
+  // FRAME GENERATION (M105i): MetalFX's frame interpolator (macOS 26 and iOS 26 on Apple silicon,
+  // `caps().frame_gen`) makes the frame halfway between two drawn ones from the newer frame, the
+  // one before it, the newer frame's depth and its motion. Made for one size and pair of formats:
+  // a resize makes a new one. 0 with `why` where the GPU or the OS has none, or MetalFX refuses.
+  using InterpolatorId = uint32_t;
+  struct InterpolatorDesc {
+    uint32_t width = 0, height = 0;   // every image's size (the output size of the frame)
+    Format colour = Format::rgba16f;  // both drawn frames' format (not RG16F)
+    Format output = Format::rgba16f;  // the made frame's format (not RG16F)
+    bool depth_reversed = true;       // 1 at the near plane, 0 at the far (the engine's)
+  };
+  InterpolatorId make_interpolator(const InterpolatorDesc& desc, std::string* why);
+
+  // One frame made between `previous` and `colour` into `output`. `depth` and `motion` are the
+  // newer frame's, packed and scaled as `UpscaleFrame` says; the camera's planes, vertical field
+  // of view (degrees) and aspect let MetalFX place what the motion does not cover, and
+  // `delta_time` is the seconds between the two drawn frames. The side path waits on Dawn's fences
+  // for every image, runs the interpolator, and signals the fence `share` hands the output over
+  // behind.
+  struct InterpolateFrame {
+    ImageId previous = 0, colour = 0, depth = 0, motion = 0, output = 0;
+    float motion_scale_x = 1.0f, motion_scale_y = 1.0f;
+    float jitter_x = 0.0f, jitter_y = 0.0f;  // the newer frame's jitter, pixels (x right, y down)
+    float delta_time = 1.0f / 60.0f;
+    float near_plane = 0.1f, far_plane = 1000.0f;
+    float fov_y_degrees = 75.0f, aspect = 16.0f / 9.0f;
+    bool reset = false;  // a cut: no history between the two
+  };
+  bool interpolate(InterpolatorId interpolator, const InterpolateFrame& frame, std::string* why);
 
   // The image handed to Dawn: a Dawn texture over the same IOSurface (imported at the first share,
   // the same texture after), access begun behind the side path's last signal. A null texture with

@@ -117,6 +117,21 @@ const Knob kKnobs[] = {
         &MoveSpec::ladder_jump),
     num("ladderprobe", "L", "how far ahead of the body a ladder is found", 0, kInf, L,
         &MoveSpec::ladder_probe),
+    num("leanlimit", "L", "the farthest the eye leans sideways (0: no lean)", 0, kInf, L,
+        &MoveSpec::lean_limit),
+    num("leangrowtime", "s", "upright to the lean's limit", 0, 10, N, &MoveSpec::lean_grow_time),
+    num("leanbacktime", "s", "the lean's limit back to upright", 0, 10, N,
+        &MoveSpec::lean_back_time),
+    num("leanboxhalf", "L", "half width of the box the lean sweeps", 0, kInf, L,
+        &MoveSpec::lean_box_half),
+    num("leanboxlow", "L", "the lean box's bottom about the eye", -kInf, kInf, L,
+        &MoveSpec::lean_box_low),
+    num("leanboxhigh", "L", "the lean box's top about the eye", -kInf, kInf, L,
+        &MoveSpec::lean_box_high),
+    num("leandip", "share", "the lean trace's drop per unit sideways", -1, 1, N,
+        &MoveSpec::lean_dip),
+    num("leanroll", "rad", "the view's roll at the lean's limit", -1.6, 1.6, N,
+        &MoveSpec::lean_roll),
 };
 
 bool is_sep(char c) { return c == ',' || c == ' ' || c == '\t' || c == '\n'; }
