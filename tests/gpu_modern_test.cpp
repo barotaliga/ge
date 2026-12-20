@@ -68,6 +68,19 @@ TEST(metalfx_follows_the_probed_scalers) {
   CHECK(v.why.find("temporal") != std::string_view::npos);
 }
 
+TEST(frame_generation_follows_the_probed_interpolator) {
+  ModernInputs mac = machine("metal");
+  mac.native.probed = true;
+  mac.native.api = "metal";
+  auto v = ge::gpu::modern_verdict(mac, ModernFeature::frame_generation);
+  CHECK(v.support == Support::not_here);  // an older macOS: no frame interpolator
+  CHECK(v.why.find("macOS 26") != std::string_view::npos);
+  mac.native.frame_gen = "metalfx";
+  v = ge::gpu::modern_verdict(mac, ModernFeature::frame_generation);
+  CHECK(v.support == Support::not_built);  // the window does not present its frames yet
+  CHECK(v.why.find("presented") != std::string_view::npos);
+}
+
 TEST(hdr_needs_metal_or_d3d12) {
   CHECK(
       ge::gpu::modern_verdict(machine("vulkan"), ModernFeature::hdr).why.find("native presenter") !=

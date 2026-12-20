@@ -54,6 +54,12 @@ inline constexpr int kRtcwEntityWorld = kRtcwMaxEntities - 2;
 // The animation numbers on the wire (with the toggle bit that restarts the same animation).
 inline constexpr int kRtcwAnimBits = 10;
 
+// The entity types and flag bits the server reads when it picks what a client is sent.
+inline constexpr int32_t kRtcwTypePlayer = 1;
+inline constexpr int32_t kRtcwFlagDead = 0x1;
+inline constexpr int32_t kRtcwFlagNoDraw = 0x80;            // carries events or sounds, no model
+inline constexpr int32_t kRtcwFlagViewingCamera = 0x40000;  // the player watches a camera
+
 // One client frame's wish.
 struct RtcwCommand {
   int32_t server_time = 0;     // ms: the server time this command was made for
