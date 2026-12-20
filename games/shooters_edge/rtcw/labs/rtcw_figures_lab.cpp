@@ -22,8 +22,6 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <map>
 #include <optional>
 #include <set>
@@ -39,8 +37,13 @@
 #include "lab/raster.hpp"
 #include "morph/bone_model.hpp"
 #include "morph/write.hpp"
+#include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/load_order.hpp"
+#include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_pose.hpp"
+#include "vfs/search.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
@@ -48,9 +51,11 @@ namespace {
 namespace cl = ge::classic;
 namespace lab = ge::lab;
 namespace mo = ge::morph;
+namespace ct = ge::classic::content;
 namespace fs = std::filesystem;
 
-using Files = std::map<std::string, std::vector<uint8_t>>;
+// The game's files as the game itself finds them: its packs on the content layer's search path.
+using Files = ct::SearchPath;
 
 constexpr double kUnitM = 0.0254;  // a model unit, metres
 constexpr int kPanelW = 220, kPanelH = 300, kColumns = 6;
@@ -62,50 +67,29 @@ std::string lower(std::string s) {
 
 bool starts(const std::string& s, const std::string& head) { return s.rfind(head, 0) == 0; }
 
-bool ends(const std::string& s, const std::string& end) {
-  return s.size() >= end.size() && s.compare(s.size() - end.size(), end.size(), end) == 0;
-}
-
 ge::gen3::LodFind finder(const Files& files) {
-  return [&files](const std::string& name, std::vector<uint8_t>&) -> std::span<const uint8_t> {
-    const auto it = files.find(lower(name));
-    return it == files.end() ? std::span<const uint8_t>() : std::span<const uint8_t>(it->second);
+  return [&files](const std::string& name, std::vector<uint8_t>& store) {
+    return ct::find_file(files, name, store);
   };
 }
 
 // Every file under `models/` of the release's packs, by lower-case path, a later pack's over an
 // earlier one's.
-bool load_packs(lab::Lab& l, const std::string& dir, cl::RtcwRelease release, Files& files) {
-  std::vector<fs::path> packs;
-  std::error_code ec;
-  for (const auto& e : fs::directory_iterator(dir, ec)) {
-    const std::string name = lower(e.path().filename().string());
-    if (!e.is_regular_file() || !ends(name, ".pk3")) continue;
-    if (starts(name, release == cl::RtcwRelease::kSingle ? "mp_" : "sp_")) continue;
-    packs.push_back(e.path());
-  }
-  std::sort(packs.begin(), packs.end());
-  if (packs.empty()) {
-    l.fail("rtcw-figures: no .pk3 in " + dir, "next: point --content at the game's base folder");
+bool load_packs(lab::Lab& l, const std::string& dir, bool multiplayer, Files& files) {
+  const ct::Profile* rtcw = ct::find_profile("rtcw");
+  const fs::path folder = fs::path(dir).lexically_normal();
+  const fs::path base = folder.filename().empty() ? folder.parent_path() : folder;
+  std::string error;
+  if (rtcw == nullptr ||
+      !ge::vfs::add_game(&files.vfs, base.parent_path().string(), base.filename().string(), &error,
+                         ct::load_order_of(*rtcw, multiplayer).layout)) {
+    l.fail("rtcw-figures: " + dir + " does not open as the game's folder: " + error,
+           "next: point --content at the game's base folder (its .pk3 files)");
     return false;
   }
-  for (const fs::path& p : packs) {
-    std::ifstream in(p, std::ios::binary);
-    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)),
-                               std::istreambuf_iterator<char>());
-    ge::vfs::Zip zip;
-    std::string error;
-    if (bytes.empty() || !ge::vfs::read_zip(bytes, &zip, &error)) {
-      l.fail("rtcw-figures: " + p.string() + " does not read as a zip: " + error,
-             "next: check the pack is whole");
-      return false;
-    }
-    for (const ge::vfs::ZipEntry& e : zip.entries) {
-      const std::string path = lower(e.name);
-      if (!starts(path, "models/")) continue;
-      std::vector<uint8_t> file;
-      if (ge::vfs::zip_unpack(bytes, e, &file, &error)) files[path] = std::move(file);
-    }
+  if (ct::archive_paths(files).empty()) {
+    l.fail("rtcw-figures: no .pk3 in " + dir, "next: point --content at the game's base folder");
+    return false;
   }
   return true;
 }
@@ -126,7 +110,8 @@ mo::Model triangle(float size, const char* surface) {
   return m;
 }
 
-void fixture(Files& files) {
+void fixture(Files& path) {
+  std::map<std::string, std::vector<uint8_t>> files;
   mo::BoneModel b;
   b.bones = {{"pelvis", -1, 0, 0, false}, {"spine", 0, 1, 30, false}};
   for (int f = 0; f < 2; f++) {
@@ -174,50 +159,45 @@ void fixture(Files& files) {
   files[dir + "belt.md3"] = mo::write_model3(triangle(3, "belt"));
   files[dir + "wolfanim.cfg"] =
       text("VERSION 2\nSKELETAL\nSTARTANIMS\nstand 0 2 2 4 0\nENDANIMS\n");
+  std::vector<std::pair<std::string, std::vector<uint8_t>>> entries(files.begin(), files.end());
+  std::string error;
+  ct::add_archive(path, "fixture.pk3", ge::vfs::write_stored_zip(entries), error);
 }
 
 // The characters the packs ship: model and body skin, a skin each `body_` (or `lower_`) file.
 std::vector<std::pair<std::string, std::string>> shipped(const Files& files) {
-  std::set<std::pair<std::string, std::string>> out;
-  for (const auto& [path, bytes] : files) {
-    if (!starts(path, "models/players/") || !ends(path, ".skin")) continue;
-    const std::string rest = path.substr(15);
-    const size_t slash = rest.find('/');
-    if (slash == std::string::npos) continue;
-    const std::string model = rest.substr(0, slash), file = rest.substr(slash + 1);
-    for (const std::string head : {"body_", "lower_"})
-      if (starts(file, head) && file.find('/') == std::string::npos)
-        out.insert({model, file.substr(head.size(), file.size() - head.size() - 5)});
+  std::vector<std::pair<std::string, std::string>> out;
+  for (const std::string& model : ct::folders_in(files, "models/players/")) {
+    const std::string dir = "models/players/" + model + "/";
+    std::set<std::string> skins;
+    for (const std::string& path : ct::files_in(files, dir, ".skin")) {
+      const std::string file = path.substr(dir.size());
+      for (const std::string head : {"body_", "lower_"})
+        if (starts(file, head))
+          skins.insert(file.substr(head.size(), file.size() - head.size() - 5));
+    }
+    for (const std::string& skin : skins) out.push_back({model, skin});
   }
-  return {out.begin(), out.end()};
+  return out;
 }
 
 // The head skin a character is shown with: its own skin's, else the default, else the first the
 // folder ships (the casts name theirs; the files carry no default for some).
 std::string head_for(const Files& files, const std::string& model, const std::string& skin) {
-  const std::string dir = "models/players/" + model + "/head_";
-  if (files.count(dir + skin + ".skin")) return skin;
-  if (files.count(dir + "default.skin")) return "default";
-  const auto it = files.lower_bound(dir);
-  if (it != files.end() && starts(it->first, dir) && ends(it->first, ".skin"))
-    return it->first.substr(dir.size(), it->first.size() - dir.size() - 5);
+  const std::string dir = "models/players/" + model + "/";
+  std::vector<uint8_t> store;
+  if (!ct::find_file(files, dir + "head_" + skin + ".skin", store).empty()) return skin;
+  if (!ct::find_file(files, dir + "head_default.skin", store).empty()) return "default";
+  for (const std::string& path : ct::files_in(files, dir, ".skin"))
+    if (starts(path, dir + "head_"))
+      return path.substr(dir.size() + 5, path.size() - dir.size() - 10);
   return "default";
 }
 
-// The picture a material names (its `.tga`, else its `.jpg`); none when the packs give neither.
-// Models name theirs with either slash (the multiplayer helmets with backslashes).
+// The picture a material names, as the game finds it (a `.tga` name read from its `.jpg` when the
+// packs keep that, either slash); none when the packs give neither.
 std::optional<ge::assets::Image> picture(const Files& files, const std::string& material) {
-  std::string stem = lower(material);
-  std::replace(stem.begin(), stem.end(), '\\', '/');
-  if (ends(stem, ".tga") || ends(stem, ".jpg")) stem.resize(stem.size() - 4);
-  std::optional<ge::assets::Image> image;
-  if (auto it = files.find(stem + ".tga"); it != files.end())
-    image = ge::assets::decode_tga(it->second);
-  if (!image)
-    if (auto it = files.find(stem + ".jpg"); it != files.end())
-      image = ge::brush::decode_jpeg(it->second);
-  if (image && image->rgba.empty()) image.reset();
-  return image;
+  return ct::open_picture(files, material);
 }
 
 // A posed figure as the model view's shape (x ahead, z up in the figure; the view's y up and z
@@ -294,7 +274,7 @@ void run(lab::Lab& l) {
   const std::string content = l.arg("content");
   if (content.empty()) {
     fixture(files);
-  } else if (!load_packs(l, content, release, files)) {
+  } else if (!load_packs(l, content, mp, files)) {
     return;
   }
   const ge::gen3::LodFind find = finder(files);
