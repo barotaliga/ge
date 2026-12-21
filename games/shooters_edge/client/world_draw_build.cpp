@@ -299,6 +299,22 @@ void set_world_hdr(double sdr_white, double headroom) {
   g_hdr_room = headroom;
 }
 
+void set_world_frame_gen(WindowFrameGen* fg) { g_frame_gen = fg; }
+
+void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
+                const shooters_edge::view::HandFrame* held, double dt,
+                const ge::ui::DrawList& overlay, const wgpu::TextureView& target) {
+  // vid_framegen: the frame drawn into a shared image, then the frame made between it and the last
+  // one (or it) shown in `target`. A warm-up frame (no target) shows nothing.
+  if (g_frame_gen == nullptr || !target) {
+    draw_world_into(d, f, view, fx, held, dt, overlay, target);
+    return;
+  }
+  const wgpu::TextureView into = frame_gen_target(d, *g_frame_gen, f.targets, f.out_w, f.out_h);
+  draw_world_into(d, f, view, fx, held, dt, overlay, into);
+  frame_gen_show(d, *g_frame_gen, view, target);
+}
+
 void hear_worlds_on(ge::audio::Synth* synth, const UnderEar* under) {
   g_ear = synth;
   g_under = under;

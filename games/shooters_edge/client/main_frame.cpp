@@ -107,6 +107,7 @@
 #include "shooters_edge/client/view.hpp"
 #include "shooters_edge/client/view_from.hpp"
 #include "shooters_edge/client/window_cvars.hpp"
+#include "shooters_edge/client/window_frame_gen.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/hud/art.hpp"
@@ -312,6 +313,11 @@ FrameEnd main_frame(MainRun& r) {
   // the pointer. Over a played demo it pauses it, the demo's frame the backdrop, and closing it
   // plays on (as it was: a demo paused by hand stays paused).
   const bool was_open = game_menu.open();
+  if (shooters_edge::client::WindowFrameGen* fg = r.late.frame_gen.get()) {  // vid_framegen
+    fg->want = win.frame_gen;  // a frame made only paced, with no menu or console over the world
+    fg->allowed = vsync && !was_open && !con_view.open();
+    fg->refresh_hz = pacing.refresh;  // none made where the drawn frames keep up with it
+  }
   const bool watched = bench.active && bench.paced;
   if (const FrameEnd end = menu_frame(
           r, MenuFrame{demo_before, joined_before, map_before, t, wall, was_open, watched});

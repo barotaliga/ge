@@ -5,7 +5,7 @@
 // ge:keywords add_window_cvars scr_levelstats scr_showpause host_framerate slow-motion
 // ge:keywords scr_printspeed
 // ge:keywords vid_restart showturtle turtle slow-frame
-// ge:keywords vid_sidepresent native-presenter side-present open_side_present
+// ge:keywords vid_sidepresent native-presenter side-present open_side_present vid_framegen
 // ge:skill platform shooter
 #include "shooters_edge/client/window_cvars.hpp"
 
@@ -85,6 +85,24 @@ void add_window_cvars(ge::console::Console& con, WindowCvars& w) {
                                   "chain where the graphics card has one",
                         .related = "vid_lowlatency"},
                        &w.side_present),
+      "0");
+  // vid_framegen: the side device and the worlds' format are chosen at start; turned off it stops
+  // making frames at once. Held off by classic mode: the original showed every frame it drew.
+  ge::classic::classic_mode(
+      con.cvars().bind({.name = "vid_framegen",
+                        .fallback = "0",
+                        .flags = ge::console::kArchive,
+                        .help = "Whether the graphics card makes a frame between every two the "
+                                "game draws, so motion looks twice as smooth. It needs an Apple "
+                                "graphics chip with MetalFX frame interpolation (macOS 26 or "
+                                "later) and is not used with HDR. Each drawn frame reaches the "
+                                "screen about half a frame later, a small extra input delay. "
+                                "Turning it on takes effect when the game starts again.",
+                        .kind = ge::console::CvarKind::boolean,
+                        .values = "0: every frame as drawn (the default); 1: a made frame "
+                                  "between every two drawn ones where the graphics chip can",
+                        .related = "vid_vsync"},
+                       &w.frame_gen),
       "0");
   // vid_restart: the window applies its video settings the moment they change, so a typed one is
   // refused and says why (a server's stuffed one is dropped quietly).

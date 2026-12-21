@@ -551,7 +551,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
                            console);  // r_speeds
   if (!paced && bench.skip == 0) cl::record_span(*world, bench.passes);
   if (bench_shown_ns == frame_ns) {
-    shot_copy.frame(*device, surface.frame_target(), shots, console);
+    shot_copy.frame(*device, cl::shown_target(r.late.frame_gen.get(), surface), shots, console);
     if (paced) {
       present_frame();
     } else {

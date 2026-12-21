@@ -126,6 +126,7 @@
 #include "shooters_edge/client/view_behind.hpp"
 #include "shooters_edge/client/view_from.hpp"
 #include "shooters_edge/client/window_cvars.hpp"
+#include "shooters_edge/client/window_frame_gen.hpp"
 #include "shooters_edge/client/window_log.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
@@ -335,6 +336,8 @@ struct MainLate {
   // Declared before the surface, which lets go of its presenter first.
   std::unique_ptr<ge::gpu::VulkanSide> side;
   ge::gpu::Surface surface;  // vid_hdr on an HDR display: a 16-bit float swap chain
+  // vid_framegen: MetalFX's frames made between the drawn ones (null: off or not here).
+  std::unique_ptr<shooters_edge::client::WindowFrameGen> frame_gen;
   double frame_gpu_ms = 0;
   ge::ui::DrawList overlay;
   // The map's place names, read as it starts and made in the game (client/place_names.hpp).
