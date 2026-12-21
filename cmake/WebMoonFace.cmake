@@ -1,4 +1,5 @@
-# Run by ge_add_web_viewer after the link (cmake -P, in the viewer's folder): the moon's face a web
+# Run once a viewer folder by ge_add_web_viewer's `<game>_viewer_moon` target (cmake -P, in that
+# folder), never after a viewer's link, where two would write it at once: the moon's face a web
 # build leaves out of the wasm (render/moon.hpp § A web build), written beside the viewer as
 # `moon.data`, the table's base64 lines from SOURCE (render/moon_data.cpp) joined into one text,
 # with its gzip copy. The page fetches it the first night the moon is up.
