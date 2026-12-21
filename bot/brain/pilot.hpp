@@ -118,6 +118,9 @@ struct PilotSettings {
   float gap_past = 0;
   // `lipjump`: a hop on the ground about to run off its floor jumps there (pilot.cpp).
   bool lip_jump = false;
+  // `lavalip`: on a jump's run over lava or slime, a lip ahead brakes or jumps at any speed (a slow
+  // run past the start fell off dm2's lip by the rocket launcher, seven units past the takeoff).
+  bool lava_lip = false;
   // `airgap`: a gap's jump forecast and flown strafed across (the air's gain), not forward held.
   bool gap_strafe = false;
   // `pilotcast`: a hop's jump at a gap judged by a copy of this pilot flying it on a copy of the

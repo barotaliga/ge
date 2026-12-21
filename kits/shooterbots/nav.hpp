@@ -225,6 +225,7 @@ struct NavLink {
   bool brink_side =
       false;  // a walk or drop whose side step falls into lava or slime (`nav_mark_side_harm`)
   bool gap = false;  // a jump over a gap at a hopper's speed (`speed` past a run's; nav_gaps.hpp)
+  bool hot = false;  // a blast jump the server's hot file recorded (`NavJumper::hot`)
   // A climb up a ladder (a game's, unproven: the move it is proven on has no ladders): faced at
   // `face` (degrees, into the ladder), forward held with the view up, until over its top.
   bool ladder = false;
@@ -249,6 +250,7 @@ struct NavJumper {
   bool scripts = true;   // the scripted ways taken (a game's switch)
   bool escapes = false;  // the rockets out of a pit's liquid (`NavLink::escape`) taken
   bool gaps = false;     // the jumps over a gap at a hopper's speed (`NavLink::gap`) taken
+  bool hot = true;       // the blast jumps a hot file recorded (`NavLink::hot`) taken
   // A hopper not yet at a gap's speed takes a gap whose takeoff the route reaches this long or
   // more after setting off (room to hop up to the speed on the way); negative: never.
   float gap_build_s = -1;
@@ -271,6 +273,7 @@ struct NavJumper {
     if (l.escape >= 0) return escapes;
     if (l.gap) return gaps && l.level <= level;
     if (!nav_blast(l.kind)) return true;
+    if (l.hot && !hot) return false;
     if (l.combo) return combos && l.level <= level;
     return (l.kind == NavKind::rocket ? rockets : grenades) && l.level <= level;
   }
@@ -391,6 +394,7 @@ struct NavExtraLink {
   bool teleport = false;  // a teleporter's (NavLink::teleport)
   int32_t escape = -1;    // a rocket out of a pit's liquid (NavLink::escape)
   bool gap = false;       // a jump over a gap at a hopper's speed (NavLink::gap)
+  bool hot = false;       // a blast jump a hot file recorded (NavLink::hot)
   bool ladder = false;    // a climb up a ladder (NavLink::ladder)
   float face = 0;         // and the heading into its face (NavLink::face)
 };
@@ -638,6 +642,7 @@ struct NavTrick {
   float run = 320;     // the run at the shot, units/s (0: standing)
   uint8_t level = 0;   // the least level that makes it (`NavLink::level`)
   bool combo = false;  // people laid a grenade and fired a rocket on it (`NavLink::combo`)
+  bool hot = false;    // read off the server's hot file, not the game's book (`NavLink::hot`)
 };
 struct NavTrickSettings {
   float near = 64;   // a takeoff node within this of people's takeoff, units

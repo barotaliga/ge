@@ -1097,6 +1097,7 @@ void nav_add_links(NavGraph& g, std::span<const NavExtraLink> extra) {
       l.teleport = e.teleport;
       l.escape = e.escape;
       l.gap = e.gap;
+      l.hot = e.hot;
       l.ladder = e.ladder;
       l.face = e.face;
       links.push_back(l);
@@ -1788,6 +1789,7 @@ NavTrickCounts nav_add_tricks(const MoveWorld& world, const MoveSettings& move, 
           NavExtraLink l{starts[x].n, at,   NavKind::rocket, pr.time_s + set.cost_s, speed,
                          tr.back,     pitch};
           l.level = tr.level;
+          l.hot = tr.hot;
           extra.push_back(l);
           out.held++;
           out.flips += tr.back;

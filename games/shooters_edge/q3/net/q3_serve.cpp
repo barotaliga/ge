@@ -50,9 +50,10 @@ std::string Q3Serve::rules_connect(int slot, std::string info, bool first) {
   game->user_info[slot] = std::move(info);
   return sv::q3_client_connect(*game, slot, first, false);
 }
-void Q3Serve::rules_begin(int slot, bool fresh) {
+void Q3Serve::rules_begin(int slot, ge::gen3::ServeBegin how) {
   sv::q3_client_begin(*game, slot);
-  if (fresh && size_t(slot) < command_time.size()) command_time[size_t(slot)] = -1;
+  if (how != ge::gen3::ServeBegin::again && size_t(slot) < command_time.size())
+    command_time[size_t(slot)] = -1;
 }
 void Q3Serve::rules_move(int slot, const gc::Q3Command& cmd,
                          std::vector<ge::replay::PlayerCommand>& kept) {

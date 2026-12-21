@@ -384,7 +384,8 @@ struct TeamMatchReport {
   std::vector<sh::Vec3f> nav_points;  // every node's origin (a picture's floor)
   std::vector<uint8_t> nav_reached;   // beside it: reached from the first spawn (1) or not
   int64_t movers = 0, teleport_links = 0;
-  int64_t closed_links = 0;                // links into water cut (nav_close_entries)
+  int64_t hot_jump_links = 0;  // (`hotjumps`) the hot file's rocket jumps the nav proved
+  int64_t closed_links = 0;    // links into water cut (nav_close_entries)
   int64_t swim_wet = 0, swim_leading = 0;  // the swim field's wet cells, and those with a way out
   int64_t dives = 0;        // pockets only the water reaches, each with a field to dive in by
   double nav_build_ms = 0;  // measured

@@ -669,8 +669,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
     jumper.rockets = (st.items & arsenal.launcher) != 0 && afford && f.features[sb::Feature::rj];
     jumper.grenades = (st.items & arsenal.lob) != 0 && (st.items & arsenal.launcher) == 0 &&
                       afford && f.features[sb::Feature::gj];
-    // Combos (a grenade laid, a rocket on it as it bursts): both launchers, a rocket for each, and
-    // the health for both blasts.
+    // Combos: both launchers, a rocket for each, the health for both blasts. (`hotjumps`) below.
     jumper.combos = (st.items & arsenal.launcher) != 0 && (st.items & arsenal.lob) != 0 &&
                     rockets >= 2 && st.health + st.armor >= kComboHealth && afford &&
                     f.features[sb::Feature::rj] && f.features[sb::Feature::gj];
@@ -679,6 +678,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
     jumper.cuts_all = f.features[sb::Feature::jumpcuts] ||
                       f.features[sb::Feature::giveup];  // jumps missed twice kept off
     jumper.scripts = f.features[sb::Feature::routes];   // the map's scripted ways to key items
+    jumper.hot = f.features[sb::Feature::hotjumps] && hot_jump_ok(f, st.health + st.armor);
     // The map's gap tricks (shooterbots/nav_gaps.hpp): a hopper's, out of its hop, and planned only
     // while it already moves near a gap's speed (a slow one would walk up to it and give it up).
     const float across_speed =
@@ -900,7 +900,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
     return;
   }
 
-  const sb::Contact* c = sb::freshest(f.bot.senses, eye);
+  const sb::Contact* c = ctf_foe(f, sb::freshest(f.bot.senses, eye));  // its flag's carrier first
   const bool seen_now = c && c->visible;
   if (seen_now) {  // where it saw an enemy itself (the push reads it, mind.hpp)
     f.mind.sighted_at = at_of(c->seen);
@@ -927,7 +927,8 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   const bool unreached = f.unreached_at >= 0 && t - f.unreached_at > kOutReach_s;
   if (unreached) f.stats.out_reach++;
   const bool engage =
-      c && !unreached && (cornered || sb::takes_fight(f.temper, f.edge, mine, theirs));
+      c && !unreached &&
+      (cornered || ctf_fight(f, c) || sb::takes_fight(f.temper, f.edge, mine, theirs));
   // (`itemfirst`) A key item of its own to have: its goal a key item there, or back within its run
   // and kItemDueSpare_s, and the enemy not heard firing the launcher or the arc (a key item he
   // would drop is worth the fight). Experts leave a fight to time an item: no chase, and the
@@ -1151,9 +1152,8 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
     } else if (f.mode == FightMode::roam && button_poke(f, s, me, t)) {
       go_to(f, f.button_spots[static_cast<size_t>(f.poke)].node);  // a novice's whim
     } else {
-      // Outmatched, anything that evens the odds will do, away from the enemy.
-      // Weak with nobody about, it recovers too, rather than walk into the next fight for the
-      // item worth most.
+      // Outmatched, anything that evens the odds will do, away from the enemy. Weak with nobody
+      // about, it recovers too, rather than walk into the next fight for the item worth most.
       const bool heal =
           (f.mode == FightMode::retreat && !f.outmatched) || (f.mode == FightMode::roam && weak);
       // Committed: the goal held while nothing new has happened and its item is still to be had;

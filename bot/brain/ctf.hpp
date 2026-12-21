@@ -32,6 +32,7 @@ class Why;
 namespace ge::shooterbots {
 
 struct BotView;
+struct Contact;
 struct Fighter;
 struct Stats;
 
@@ -79,5 +80,12 @@ void ctf_calls(Fighter& f, ge::shooter::Vec3f me, double t);
 
 bool ctf_goal(Fighter& f, const BotView& s, const Stats& st, ge::shooter::Vec3f me, double t,
               ge::ai::Why* why);
+
+// The foe it fights in a capture the flag match: an enemy carrying its flag, seen now, before
+// every other (people go for the carrier whoever else is in sight); else `c`, the freshest.
+const Contact* ctf_foe(const Fighter& f, const Contact* c);
+// A fight it takes whatever the odds: the foe carries its flag, or the foe is at its own flag's
+// base (kCtfHome) and it is not carrying theirs. False outside capture the flag.
+bool ctf_fight(const Fighter& f, const Contact* c);
 
 }  // namespace ge::shooterbots

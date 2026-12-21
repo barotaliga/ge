@@ -210,4 +210,31 @@ bool ctf_goal(Fighter& f, const BotView& s, const Stats& st, sh::Vec3f me, doubl
   return true;
 }
 
+namespace {
+
+constexpr float kCtfHome = 800;  // a foe this near its own flag's base is fought there
+
+bool carries_ours(const CtfView& v, const Contact& c) {
+  return v.ours.state == CtfFlagState::carried && c.ent >= 1 && c.ent == v.ours.carrier;
+}
+
+}  // namespace
+
+const Contact* ctf_foe(const Fighter& f, const Contact* c) {
+  if (f.ctf == nullptr || !f.ctf->on) return c;
+  for (const Contact& o : f.bot.senses.contacts)
+    if (o.visible && carries_ours(*f.ctf, o)) return &o;
+  return c;
+}
+
+bool ctf_fight(const Fighter& f, const Contact* c) {
+  if (c == nullptr || f.ctf == nullptr || !f.ctf->on) return false;
+  const CtfView& v = *f.ctf;
+  if (carries_ours(v, *c)) return true;
+  if (v.theirs.state == CtfFlagState::carried && v.theirs.carrier == f.slot + 1) return false;
+  const sh::Vec3f at{static_cast<float>(c->seen.x), static_cast<float>(c->seen.y),
+                     static_cast<float>(c->seen.z)};
+  return c->visible && apart(at, v.ours.base) < kCtfHome;
+}
+
 }  // namespace ge::shooterbots

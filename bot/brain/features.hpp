@@ -725,6 +725,11 @@ namespace ge::shooterbots {
 // - `quadrunner`: A 4ON4 TEAM'S QUAD RUNNER (mind.cpp `quad_runner`, Niclas 2026-12-20): the
 //   team's best player by aim, moves and timing claims no area, roams, and always goes for the
 //   quad when it is due. On (Niclas's rule). The numbers: docs/goals/M80b.md.
+// - `hotjumps`: THE ROCKET JUMPS THE SERVER'S HOT FILE RECORDED (spam.hpp `hot_tricks`, M80b):
+//   proven by the nav as the book's tricks are, taken as any rocket jump (`NavJumper::hot`). The
+//   numbers: docs/goals/M80b.md.
+// - `lavalip`: a jump's run over lava or slime brakes at the lip, or jumps when its flight lands,
+//   at any speed (pilot_jump.cpp; the lip's own rule asks a hop's 200 units/s).
 // - `runupkeys`, `underway`: judging, in no preset. The numbers: docs/goals/M18r.md.
 enum class Feature : uint8_t {
   calm,
@@ -923,9 +928,11 @@ enum class Feature : uint8_t {
   duelhunt,
   hotcamp,
   quadrunner,
+  hotjumps,
+  lavalip,
   trial,
 };
-constexpr size_t kFeatures = 197;
+constexpr size_t kFeatures = 199;
 // The feature's name as a command line or a console writes it ("swimaim").
 const char* feature_name(Feature f);
 
