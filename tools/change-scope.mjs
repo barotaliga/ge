@@ -39,7 +39,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
-// What no build, test or package reads (ci.yml's gates job counts prose the same way).
+// What no build, test or package reads (ci.yml's scope job counts prose the same way).
 const PROSE = /^(docs\/|\.agents\/|\.changes\/|porting\/.*\.md$|[^/]*\.md$|LICENSE$|\.gitignore$)/;
 const CXX = /\.(cpp|hpp|h)$/;
 // Offline programs no build, test or package reads: the bots' net trainer (PyTorch, run by hand).

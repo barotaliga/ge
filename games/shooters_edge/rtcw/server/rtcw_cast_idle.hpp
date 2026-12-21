@@ -30,9 +30,11 @@
 //   as `inspectbodyend` (a denial hands the character back to its script, idle); a living friend
 //   is seen at once. Then it stays and looks round.
 //
+// - **Cannot get there**: it faces the first point of the route from the friend towards it that it
+//   sees (rtcw_campaign_way.hpp), found once a look into a friend; until then, the friend.
+//
 // Not yet: the cover a timid character (aggression under 0.3) takes from a fighting friend (cover
-// comes with the fights), facing the first point of the route that it sees when it cannot get
-// there (it faces the friend), dangers, doors, a leader to keep near, reloading, and swimming.
+// comes with the fights), dangers, doors, a leader to keep near, reloading, and swimming.
 //
 // ge:summary Return to Castle Wolfenstein's character at rest: the idle look, the head look, and
 // ge:summary going to see a friend
@@ -65,6 +67,10 @@ struct RtcwIdle {
   bool no_head_look = false;  // its script turned head look off
   int32_t inspect = -1;       // the friend it looks into, -1
   bool on_way = false;        // it was on its way to the friend
+  // Where it faces when it cannot get to the friend: the first point of the route it sees, once
+  // found (`route_seen`), else the friend.
+  ge::shooter::Vec3f route_at;
+  bool route_seen = false;
 };
 
 // How far (0 to 1) a 512-unit line from the character's eye along `yaw` (degrees) gets.

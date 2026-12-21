@@ -9,6 +9,8 @@
 // ge:keywords cached_surface relief normal height roughness
 // ge:skill classicenhance testing
 #include <filesystem>
+#include <fstream>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -31,6 +33,54 @@ void picture(const fs::path& path, int w, int h, uint8_t v) {
 }
 
 }  // namespace
+
+TEST(a_packs_digest_is_kept_by_its_file_for_the_next_run) {
+  const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_kept";
+  ge::test::clear_dir(root);
+  fs::create_directories(root);
+  const fs::path file = root / "pak0.pk3";
+  const std::vector<uint8_t> pack = {9, 8, 7, 6, 5};
+  {
+    std::ofstream out(file, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(pack.data()), std::streamsize(pack.size()));
+  }
+  const std::span<const uint8_t> packs[] = {pack};
+  const std::string paths[] = {file.string()};
+  const std::string real = ge::assets::sha256_hex(pack);
+  const fs::path dir = ge::classic::pack_dir(root, ge::classic::set_key(std::span(&real, 1)));
+  CHECK(ge::classic::write_record(dir, "textures", "k"));
+  CHECK(ge::classic::find_cache(packs, paths, root) == dir);
+  CHECK(fs::exists(root / "pack-digests.tsv"));
+  // The kept line is what the next run reads: one that names another digest finds its cache.
+  const std::string other(64, 'a');
+  std::string text;
+  {
+    std::ifstream in(root / "pack-digests.tsv");
+    std::getline(in, text);
+  }
+  const size_t at = text.find(real);
+  CHECK(at != std::string::npos);
+  text.replace(at, real.size(), other);
+  {
+    std::ofstream out(root / "pack-digests.tsv", std::ios::trunc);
+    out << text << '\n';
+  }
+  const fs::path kept = ge::classic::pack_dir(root, ge::classic::set_key(std::span(&other, 1)));
+  CHECK(ge::classic::write_record(kept, "textures", "k"));
+  CHECK(ge::classic::find_cache(packs, paths, root) == kept);
+  // A file of another size is digested again.
+  const std::vector<uint8_t> grown = {9, 8, 7, 6, 5, 4};
+  {
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(grown.data()), std::streamsize(grown.size()));
+  }
+  const std::span<const uint8_t> grown_packs[] = {grown};
+  const std::string grown_sha = ge::assets::sha256_hex(grown);
+  const fs::path grown_dir =
+      ge::classic::pack_dir(root, ge::classic::set_key(std::span(&grown_sha, 1)));
+  CHECK(ge::classic::write_record(grown_dir, "textures", "k"));
+  CHECK(ge::classic::find_cache(grown_packs, paths, root) == grown_dir);
+}
 
 TEST(textures_and_skins_come_back_at_a_multiple_of_the_packs_size) {
   const fs::path root = fs::temp_directory_path() / "shooters_edge_classicenhance_cached";
