@@ -182,3 +182,19 @@ TEST(a_link_that_names_no_server_is_closed) {
   CHECK(got.op == net::WsOp::close);
   CHECK(r.w.stats.refused == 1);
 }
+
+// A connection that never asks for its upgrade is let go, so it cannot hold a page's place.
+TEST(a_link_that_never_upgrades_is_dropped) {
+  Rig r(true);
+  if (!r.ok) {
+    ge::test::skip("no loopback socket here");
+    return;
+  }
+  CHECK(net::tcp_connect(r.page, net::loopback_v4(r.w.listener.local.port), nullptr));
+  CHECK(r.run([&] { return r.w.links.size() == 1; }));
+  const int64_t opened = r.w.links[0].opened_us;
+  ws_forward_update(r.w, opened + net::kWsHandshakeWait_us);
+  CHECK(r.w.links.size() == 1 && r.w.stats.refused == 0);
+  ws_forward_update(r.w, opened + net::kWsHandshakeWait_us + 1);
+  CHECK(r.w.links.empty() && r.w.stats.refused == 1);
+}

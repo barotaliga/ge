@@ -22,6 +22,8 @@ namespace {
 constexpr int64_t kLeastCap = int64_t{64} << 20;
 constexpr uint64_t kTailMost = 65557;  // the end record and the longest comment it may carry
 constexpr size_t kHeadBytes = 12;
+constexpr double kWholeMost = 9007199254740992.0;  // 2^53: past it a number is no count at all
+constexpr double kPagesMost = 1000000;
 
 uint32_t le(std::span<const uint8_t> b, size_t at, int width) {
   uint32_t v = 0;
@@ -55,8 +57,8 @@ uint64_t decimal(std::string_view s) {
 
 uint64_t whole_number(const core::FlatJson& j, const std::string& key) {
   const core::JsonValue* v = field(j, key);
-  if (!v || v->kind != core::JsonValue::Kind::number || v->number <= 0) return 0;
-  return static_cast<uint64_t>(v->number);
+  if (!v || v->kind != core::JsonValue::Kind::number || !(v->number > 0)) return 0;
+  return static_cast<uint64_t>(std::min(v->number, kWholeMost));
 }
 
 // Days since 1970-01-01 as a civil date (the proleptic Gregorian calendar).
@@ -500,7 +502,7 @@ bool parse_hub_page(WebIndex& l, std::string_view json, std::string& why) {
     return false;
   }
   l.title = l.source.item + "'s demos";
-  l.feed.of = std::max(static_cast<int>(count->number), 1);
+  l.feed.of = static_cast<int>(std::clamp(count->number, 1.0, kPagesMost));
   for (size_t i = 0; field(j, row_key("demos", i, "sha256")) != nullptr; ++i) {
     if (std::optional<WebRecording> r = hub_row(j, i, l.source.files)) {
       push_recording(l, std::move(*r));
