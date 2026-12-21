@@ -6,12 +6,14 @@
 // builds the same bits; a vertex is the shader's 48 bytes.
 //
 // ge:summary Test: the far land's kinds, keep-out, snow line, mesh, horizons and determinism
-// ge:keywords test far-land kinds keep-out snowline lapse horizon build_far_land far_height
+// ge:keywords test far-land far-land-build kinds keep-out snowline lapse horizon build_far_land
+// ge:keywords far_height
 // ge:skill render testing
 #include <cmath>
 #include <cstring>
 #include <set>
 #include <string>
+#include <utility>
 
 #include "check.hpp"
 #include "render/far_land.hpp"
@@ -104,6 +106,27 @@ TEST(the_mesh_is_its_grid_faces_up_and_builds_the_same_bits) {
   CHECK(std::memcmp(a.vertices.data(), b.vertices.data(),
                     a.vertices.size() * sizeof(gr::FarVertex)) == 0);
   CHECK(a.indices == b.indices);
+}
+
+// Built beside the load, the mesh is build_far_land's, bit for bit; a build is taken once.
+TEST(a_mesh_built_on_a_thread_is_the_same_mesh) {
+  const gr::FarLandKind& k = *gr::find_far_land("alps");
+  const gr::FarSite s = site();
+  gr::FarLandBuild build;
+  CHECK(!build.started() && !build.ready() && build.wait().vertices.empty());
+  build.start(k, s, 64, 40);
+  CHECK(build.started());
+  const gr::FarMesh& got = build.wait();
+  CHECK(build.ready());
+  const gr::FarMesh want = gr::build_far_land(k, s, 64, 40);
+  CHECK(got.vertices.size() == want.vertices.size() && got.indices == want.indices);
+  CHECK(std::memcmp(got.vertices.data(), want.vertices.data(),
+                    want.vertices.size() * sizeof(gr::FarVertex)) == 0);
+  build.start(k, s, 32, 20);  // started again: the old one waited for and dropped
+  gr::FarLandBuild moved = std::move(build);
+  CHECK(moved.started() && moved.wait().bearings == 32);
+  moved.reset();
+  CHECK(!moved.started());
 }
 
 TEST(a_valley_under_the_ranges_sees_a_raised_horizon) {
