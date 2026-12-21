@@ -90,6 +90,7 @@ struct RtcwScript {
   RtcwScriptCounters counters{};
   int32_t pause_until = 0;  // a cast's: its run does not go on through this time
   bool player = false;      // a cast's: the player's own run
+  int32_t tag = -1;         // the caller's own number for the script (its index in a list)
 };
 
 // The event's index in the block that answers `kind` with `params`, or -1 (the kit's match by
