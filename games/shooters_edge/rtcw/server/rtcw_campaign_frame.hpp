@@ -62,6 +62,7 @@
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_idle.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_join.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_mood.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_move.hpp"
@@ -142,6 +143,7 @@ struct RtcwCampaign {
   std::array<RtcwCastMove, kRtcwWatchSlots> moves{};
   std::array<RtcwBotWorld, 2> worlds;
   std::array<RtcwBlock, kRtcwWatchSlots> blocks{};
+  std::array<RtcwIdle, kRtcwWatchSlots> idles{};
   RtcwBlockShared block_shared;
   // Each joined character's command this frame, by client slot, for the game's move to run;
   // `cast_fresh` marks the slots given one this frame.
