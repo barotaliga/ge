@@ -577,7 +577,12 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
   // While the window fetches the level's map itself it makes no move, so the server holds the
   // player out of the level; it hears from the window all the same.
   const bool fetching_map = q.repo.state == ge::shooter::MapRepoState::running;
-  if (end.stage >= Q3ClientStage::primed && !r.standing && !fetching_map &&
+  // Nor on the step a level is told: what the window lacks of it is settled below, and a move
+  // sent first would put the player in the level before its map is in.
+  const bool level_told = std::any_of(end.events.begin(), end.events.end(), [](const auto& e) {
+    return e.kind == Q3ClientEvent::Kind::game_state;
+  });
+  if (end.stage >= Q3ClientStage::primed && !r.standing && !fetching_map && !level_told &&
       now_ms - q.move_ms >= gap) {
     q.move_ms = now_ms;
     const Q3Command move = hands_move(r, q, now_ms);

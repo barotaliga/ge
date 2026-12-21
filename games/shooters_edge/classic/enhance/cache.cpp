@@ -11,6 +11,7 @@
 #include <sstream>
 
 #include "assets/sha256.hpp"
+#include "shooters_edge/classic/content/put_file.hpp"
 
 namespace ge::classic {
 
@@ -92,21 +93,7 @@ bool write_record(const fs::path& dir, const std::string& stage, const std::stri
 }
 
 bool write_whole(const fs::path& path, std::span<const uint8_t> bytes) {
-  std::error_code ec;
-  fs::create_directories(path.parent_path(), ec);
-  const fs::path tmp = path.string() + ".part";
-  {
-    std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-    if (!f) return false;
-    f.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
-    if (!f) return false;
-  }
-  fs::rename(tmp, path, ec);
-  if (ec) {
-    fs::remove(tmp, ec);
-    return false;
-  }
-  return true;
+  return !content::put_file(path, bytes);
 }
 
 bool write_text(const fs::path& path, const std::string& text) {

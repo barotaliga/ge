@@ -699,7 +699,7 @@ void encode_material_draw(gpu::Device& device, MaterialDraw& d, const gpu::Pipel
     colour.view = d.colour.view;
     colour.loadOp = over ? wgpu::LoadOp::Load : wgpu::LoadOp::Clear;
     colour.storeOp = wgpu::StoreOp::Store;
-    colour.clearValue = {0, 0, 0, 1};
+    colour.clearValue = {d.clear[0], d.clear[1], d.clear[2], 1};
     wgpu::RenderPassDepthStencilAttachment depth{};
     depth.view = d.depth_view;
     depth.depthLoadOp = wgpu::LoadOp::Clear;
