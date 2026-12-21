@@ -24,10 +24,10 @@
 //   stands in for one by its name, alpha and all: `textures/<map>/<name>` first, then
 //   `textures/<name>`, `.png` before `.tga`, a `*` in the name written `#`. A later game's
 //   pictures live in other files of its own and its adapter finds them by the texture names.
+// - **material_options**: a game's own reading of a 46 map's scripts (surface words, colour bits).
 // - **list_demos**, **find_demo** and **open_demo**: the recordings in the game's files, a demo
 //   found by a name (with the game's demo extensions tried in order when it has none) or a path,
 //   and its bytes opened for playback (client/demo.hpp, the formats told by their first bytes).
-//
 // - **open_model**: a model the server names ("progs/armor.mdl") read into a shared FORM the
 //   window draws (kits/morph's `Model`, a sprite, a brush item), with a picture with alpha for
 //   each skin the files hold one for (`progs/player.mdl_0.png`, or `.tga`); an `.iqm` baked.
@@ -71,6 +71,7 @@
 #include "assets/image.hpp"
 #include "audio/pcm.hpp"
 #include "brush/map.hpp"
+#include "brush/material.hpp"
 #include "brush/pictures.hpp"
 #include "console/console.hpp"
 #include "morph/model.hpp"
@@ -137,6 +138,12 @@ struct GameAdapter {
                                                      const SearchPath& files, std::string_view map,
                                                      std::span<const uint8_t> map_file,
                                                      std::vector<uint8_t>& store) = nullptr;
+  // How the map `map`'s material scripts are read: `options` holds the shell's (the look's, and
+  // the rules `content::material_rules_of_map` gives); the game changes what it reads otherwise
+  // (its surface words, colour bits, compression, the rules its programs' files ask). null: the
+  // shell's as they stand.
+  void (*material_options)(const GameAdapter& self, const SearchPath& files, std::string_view map,
+                           ge::brush::MaterialOptions& options) = nullptr;
   // The model `name` read into its form. False with `error` "" when the files do not hold it,
   // else with the reason.
   bool (*open_model)(const GameAdapter& self, const SearchPath& files, const std::string& name,
