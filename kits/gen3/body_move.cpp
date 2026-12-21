@@ -180,6 +180,37 @@ Vec3f along_plane(Vec3f velocity, Vec3f normal, float overclip) {
   return v * speed;
 }
 
+Vec3f grip_pull(Vec3f velocity, const MoveWish& wish, float accel, float seconds, bool grounded,
+                float grip) {
+  const float room = wish.speed - sh::dot(velocity, wish.dir);
+  if (room <= 0) return velocity;
+  float gain = accel * seconds * wish.speed;
+  if (gain > room) gain = room;
+  if (grounded) {
+    gain = static_cast<float>(static_cast<double>(gain) * (1.0 / static_cast<double>(grip)));
+    if (gain > room) gain = room;
+  }
+  return velocity + wish.dir * gain;
+}
+
+SlopeTurn slope_keep(Vec3f velocity, Vec3f normal, float overclip, SlopeKeep keep) {
+  const float speed = sh::length(velocity);
+  Vec3f v = sh::q3_clip_velocity(velocity, normal, overclip);
+  SlopeTurn out;
+  if (keep == SlopeKeep::across && v.x == 0 && v.y == 0) {
+    out.velocity = v;
+    out.stopped = true;
+    return out;
+  }
+  if (keep != SlopeKeep::ahead || sh::dot(v, velocity) > 0) {
+    sh::normalize(v);
+    v = v * speed;
+  }
+  out.velocity = v;
+  out.stopped = keep == SlopeKeep::ahead && v.x == 0 && v.y == 0;
+  return out;
+}
+
 int32_t move_way(int32_t was, int32_t right, int32_t forward) {
   // Rows by the side wish (left, none, right), columns by the forward one (back, none, ahead);
   // the middle is no wish at all.

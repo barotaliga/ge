@@ -36,14 +36,14 @@ int countdown_of(const std::string& text) {
   size_t start = end + 1;
   while (start > 0 && text[start - 1] >= '0' && text[start - 1] <= '9') start--;
   if (start == end + 1 || end + 1 - start > 2) return 0;
-  // A blank line before the number: two line ends, nothing but spaces between them.
+  // The number on a line of its own (Quake's mod leaves a blank line before it, Quake III's not).
   size_t k = start;
   int ends = 0;
   while (k > 0 && (text[k - 1] == '\n' || text[k - 1] == ' ' || text[k - 1] == '\r')) {
     ends += text[k - 1] == '\n' ? 1 : 0;
     k--;
   }
-  if (ends < 2) return 0;
+  if (ends < 1) return 0;
   const int n = std::stoi(text.substr(start, end + 1 - start));
   return n >= 1 && n <= 30 ? n : 0;
 }
@@ -60,7 +60,9 @@ void arena_print(ArenaWatch& w, const std::string& text) {
     if (w.phase == ArenaPhase::none) w.phase = ArenaPhase::line;
   }
   // A round's end: hold until told of the next one.
-  if (w.arena && (has(t, "has failed") || has(t, "has been defeated")) &&
+  if (w.arena &&
+      (has(t, "has failed") || has(t, "has been defeated") || has(t, "has won the match") ||
+       has(t, "has won the round") || (has(t, " health and ") && has(t, " armor left"))) &&
       w.phase != ArenaPhase::none)
     w.phase = ArenaPhase::line;
 }
@@ -78,7 +80,9 @@ void arena_centre(ArenaWatch& w, const std::string& text) {
     w.arena = true;
     w.phase = ArenaPhase::countdown;
     w.count = n;
+    return;
   }
+  arena_print(w, text);  // a round's end told in the middle of the screen
 }
 
 void arena_command(const ArenaWatch& w, ge::shooter::MoveCmd& cmd) {

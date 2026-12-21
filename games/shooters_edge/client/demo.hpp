@@ -466,6 +466,7 @@ struct DemoState {
   // names by number, the player state's 32 stats as sent, the last screen the server put up (a
   // scoreboard's or the help computer's program) and the last inventory's counts by item number.
   std::string status_bar;
+  std::string status_bar_slots;  // the bar's slots as written, a NUL after each write
   std::vector<std::string> item_names;
   std::array<int16_t, 32> q2_stats{};
   std::string layout;

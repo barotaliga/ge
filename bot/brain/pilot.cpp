@@ -1862,7 +1862,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     because = "a moving platform's lip ahead: no jump off it";
   } else if (p.set.lip_jump && p.mode == PilotMode::hop && s.onground && !w.jump &&
              !p.jump_pressed && !platform_ahead && s.world != nullptr && speed > kLipSpeed &&
-             lip_ahead(*s.world, s.origin, s.velocity, msec)) {
+             lip_ahead(*s.world, s.origin, s.velocity, msec) && !deep_drop_here(p, s)) {
     w.jump = true;
     because = "at a lip: jump";
     p.stats.lip_jumps++;
@@ -1881,8 +1881,12 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     const JumpFlight f = p.set.pilot_cast
                              ? hop_cast(p, s, msec)
                              : fly_jump(*s.world, move, s.origin, s.velocity, aim, msec);
-    const bool lip = lip_ahead(*s.world, s.origin, s.velocity, msec);
-    if ((!f.landed || f.end.z < s.origin.z - kStepHeight - 8) && !lip) {
+    const bool drop = deep_drop_here(p, s);
+    const bool lip = lip_ahead(*s.world, s.origin, s.velocity, msec) && !drop;
+    if (drop) {
+      w.jump = false;
+      because = "the way's drop ahead: stepped off, not jumped";
+    } else if ((!f.landed || f.end.z < s.origin.z - kStepHeight - 8) && !lip) {
       w.jump = false;
       because = "a hop that falls in a pit: run on";
     } else if (lip && speed > kLipSpeed) {

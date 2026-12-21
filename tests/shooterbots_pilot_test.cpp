@@ -464,3 +464,30 @@ TEST(a_jump_that_lands_from_off_its_line_is_taken_not_lined_up_again) {
               ups_off, ups_on, flown);
   CHECK_MSG(ups_on <= ups_off, "jumpfly lined up more often than without it");
 }
+
+TEST(a_hop_steps_off_a_deep_narrow_drop_on_its_way_and_walks_on_from_its_foot) {
+  // A slab 192 over the floor with a well 112 across through it (a ladder well's size): the way
+  // to a point on the floor under the slab hops east along the slab, steps off into the well and
+  // walks back west under it. Jumped at its lip, the hop flew the well and landed on its far rim;
+  // its foot's way followed from up there walked the hopper round the rim for good.
+  const FlipRoom room({FlipRoom::box({-512, -128, -64}, {512, 128, 0}),
+                       FlipRoom::box({-512, -128, 192}, {0, 128, 256}),
+                       FlipRoom::box({112, -128, 192}, {512, 128, 256}),
+                       FlipRoom::box({0, -128, 192}, {112, -48, 256}),
+                       FlipRoom::box({0, 48, 192}, {112, 128, 256})},
+                      {-512, -128, -64}, {512, 128, 512}, {-448, 0, 280});
+  sb::PilotSettings set;
+  set.hop = true;
+  set.lip_jump = true;
+  for (const sb::PilotHands hands : {sb::PilotHands::none, sb::PilotHands::practised}) {
+    const pr::RunResult r =
+        pr::run_route(room.world, room.g, {-448, 0, 280}, {-384, 0, 24}, hands, 1, set);
+    int lip_jumps_up_top = 0;
+    for (size_t i = 0; i < r.because.size(); i++)
+      if (r.trail[i].z > 200 && std::string(r.because[i]) == "at a lip: jump") lip_jumps_up_top++;
+    const std::string who = hands == sb::PilotHands::none ? "no hands" : "practised hands";
+    CHECK_MSG(r.arrived, who + ": the hopper did not reach the floor under the slab");
+    CHECK_MSG(lip_jumps_up_top == 0,
+              who + ": the well's lip was jumped " + std::to_string(lip_jumps_up_top) + " times");
+  }
+}

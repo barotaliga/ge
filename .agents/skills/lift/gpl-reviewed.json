@@ -74,12 +74,6 @@
       "why": "numbers: the 8x8 DCT's cosine basis scaled by 2^13 and the JPEG standard's tables, values of a formula and a standard"
     },
     {
-      "file": "engine/capture/mp4.cpp",
-      "name": "le32",
-      "level": "warn",
-      "why": "struct: four bytes written little-endian by shifts, an idiom"
-    },
-    {
       "file": "engine/charset/pixel.cpp",
       "name": "segment",
       "level": "fail",
@@ -126,12 +120,6 @@
       "name": "inflate_blocks",
       "level": "warn",
       "why": "struct: DEFLATE's fixed code lengths (8, 9, 7, 8 by symbol range; 5 for distances) and block header bits, fixed by RFC 1951"
-    },
-    {
-      "file": "engine/core/inflate.cpp",
-      "name": "inflate_gzip",
-      "level": "warn",
-      "why": "struct: the gzip trailer's little-endian words read by shifts, an idiom"
     },
     {
       "file": "engine/core/solar.cpp",
@@ -512,22 +500,10 @@
       "why": "struct: UTF-8's lead-byte masks (0x80, 0xe0/0xc0, 0xf0/0xe0, 0xf8/0xf0) and the 6-bit continuation, in the order RFC 3629 gives them; any UTF-8 codec holds them"
     },
     {
-      "file": "engine/vfs/lha.cpp",
-      "name": "u32",
-      "level": "warn",
-      "why": "struct: four bytes read little-endian by shifts and ors, an idiom"
-    },
-    {
       "file": "engine/vfs/search_commands.cpp",
       "name": "file_count",
       "level": "warn",
       "why": "struct: a switch over our three source kinds returning each one's own entry count; a switch of names"
-    },
-    {
-      "file": "engine/vfs/zip.cpp",
-      "name": "u32",
-      "level": "warn",
-      "why": "struct: four bytes read little-endian by shifts and ors, an idiom"
     },
     {
       "file": "engine/viewmodel/raster.cpp",

@@ -1,6 +1,6 @@
 # The move's oracle: Return to Castle Wolfenstein's own move, built as a library
 
-`games/shooters_edge/rtcw/defs/rtcw_move*` will claim to be Return to Castle Wolfenstein's player
+`games/shooters_edge/rtcw/defs/rtcw_move*` claims to be Return to Castle Wolfenstein's player
 move to the bit, in both releases. This folder is how that claim is checked, and where
 `tests/golden/rtcw_move_sp.txt` and `tests/golden/rtcw_move_mp.txt` come from.
 
@@ -15,6 +15,10 @@ move to the bit, in both releases. This folder is how that claim is checked, and
    the truth here (Quake III Arena's oracle runs a bytecode module instead, `../q3-move`).
    `harness.c` copies a player state and a command in, runs `Pmove`, and copies them out; its
    records are `harness_io.h`, which both sides read.
+   Every file is compiled with `float_pi.h` included first: the system's `math.h` defines
+   `M_PI` as a double, which the reference's shared header would keep instead of its own float
+   constant; the shipped modules saw the float one (their math header had none), and the
+   direction a body moved in, turned into a yaw, differs between the two.
 2. **The host** (`recorder.cpp`). The recorder loads the library and steps every scenario of
    `games/shooters_edge/rtcw/defs/rtcw_move_scenarios.cpp` through it. The library asks the host
    for every trace and point's contents (the course our move runs over: the capsule in single
@@ -25,8 +29,7 @@ move to the bit, in both releases. This folder is how that claim is checked, and
 3. **The table**. One line every eighth command with a hash folded over every command's whole
    player state, the server's keep and the outputs. The library's lines are the golden table.
 
-So the golden table is the reference's arithmetic, and the move in `rtcw/defs`, once it is
-written, is held to it on every compiler and OS by `tests/rtcw_move_test.cpp`.
+So the golden table is the reference's arithmetic, and the move in `rtcw/defs` is held to it on every compiler and OS by `tests/rtcw_move_test.cpp`.
 
 4. **The weapon alone** (`record.sh hands`). `harness.c` includes `bg_pmove.c` itself, so its
    `rtcw_oracle_weapon` can run the single player weapon step (`PM_Weapon`) or the aim's spread

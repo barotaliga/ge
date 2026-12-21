@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <utility>
 
+#include "gen3/level_script.hpp"
 #include "gen3/text.hpp"
 #include "gen3/words.hpp"
 
@@ -215,12 +216,6 @@ std::span<const Named> actions_of(RtcwScriptKind k) {
   return kCastActions;
 }
 
-// Appends `word` to `text` after a space (when `text` holds any), keeping at most `most` bytes.
-void append_cut(std::string& text, std::string_view word, size_t most) {
-  if (!text.empty() && text.size() < most) text += ' ';
-  if (text.size() < most) text.append(word.substr(0, most - text.size()));
-}
-
 // The words of an action's kept text, read as the run reads them.
 std::vector<std::string> words_of(const std::string& text) {
   std::vector<std::string> out;
@@ -230,59 +225,55 @@ std::vector<std::string> words_of(const std::string& text) {
   return out;
 }
 
-// The walk over a file for one name (`name` empty walks every block in the skipping mode and only
-// gathers the names and the frame's faults).
+// The walk over a file's frame: the blocks' names, the frame's faults, and a cast file's
+// attributes blocks. Those are words in any layout (name and value pairs up to a lone '}',
+// unknown names passed over), so the walk reads them itself and blanks them out of `text`
+// (newlines kept, so every line keeps its number) before the kit reads the events.
 class Walk {
  public:
-  Walk(RtcwScriptKind kind, const std::string& path, const std::string& text)
-      : kind_(kind), path_(path), reader_(text) {}
+  Walk(RtcwScriptKind kind, const std::string& path, std::string& text)
+      : kind_(kind), path_(path), text_(text), reader_(text) {}
 
+  // `name`'s attributes into `out.block` (`out.found` when the file has the block).
   RtcwScriptRead run(std::string_view name, std::vector<std::string>* names) {
     RtcwScriptRead out;
+    RtcwScriptBlock elsewhere;
+    RtcwScriptBlock* into = &elsewhere;
     bool want_name = true;
-    bool inside = false;
-    int bracket = 0;
+    int depth = 0;
     std::string w;
     for (;;) {
+      const size_t before = reader_.position();
       if (!next(w)) {
         if (!want_name) fail(out, "the file ends inside a block: a '}' is missing");
         break;
       }
-      if (w[0] == '}') {
-        if (inside) break;
-        if (want_name) {
-          fail(out, "a '}' where a block's name was due");
+      if (want_name) {
+        if (w[0] == '{' || w[0] == '}') {
+          fail(out, "a '" + w.substr(0, 1) + "' where a block's name was due");
           break;
         }
-        want_name = true;
-      } else if (w[0] == '{') {
-        if (want_name) {
-          fail(out, "a '{' where a block's name was due");
-          break;
-        }
-      } else if (want_name) {
         if (names) remember(*names, w);
-        if (!name.empty() && ge::gen3::same_text(name, w)) {
-          inside = true;
+        into = &elsewhere;
+        if (!out.found && !name.empty() && ge::gen3::same_text(name, w)) {
           out.found = true;
           out.block.name = w;
+          into = &out.block;
         }
         want_name = false;
-      } else if (inside) {
-        if (!event(out, w)) break;
-      } else {
-        bool shut = false;
-        while (next(w)) {
-          if (w[0] == '{') {
-            ++bracket;
-          } else if (w[0] == '}' && !--bracket) {
-            shut = true;
-            break;
-          }
-        }
-        if (!shut) {
-          fail(out, "the file ends inside a block: a '}' is missing");
+      } else if (w[0] == '{') {
+        ++depth;
+      } else if (w[0] == '}') {
+        if (--depth < 0) {
+          fail(out, "a '}' before the block's '{'");
           break;
+        }
+        want_name = depth == 0;
+      } else if (depth == 1 && kind_ == RtcwScriptKind::kCast &&
+                 ge::gen3::same_text(w, "attributes")) {
+        attributes(*into);
+        for (size_t i = before; i < reader_.position() && i < text_.size(); ++i) {
+          if (text_[i] != '\n') text_[i] = ' ';
         }
       }
     }
@@ -302,80 +293,11 @@ class Walk {
 
   void fail(RtcwScriptRead& out, std::string_view what) {
     if (!out.fault.empty()) return;
-    out.fault = path_ + " line " + std::to_string(reader_.line()) + ": " + std::string(what);
-    if (out.found) out.fault += " (in the block '" + out.block.name + "')";
-    out.fault += ". Fix the script there: the map does not load until it reads.";
+    out.fault = path_ + " line " + std::to_string(reader_.line()) + ": " + std::string(what) +
+                ". Fix the script there: the map does not load until it reads.";
   }
 
-  // One event of the entity's block (`w` its name): false on a fault.
-  bool event(RtcwScriptRead& out, std::string w) {
-    RtcwScriptBlock& b = out.block;
-    if (kind_ == RtcwScriptKind::kCast && ge::gen3::same_text(w, "attributes")) {
-      attributes(b);
-      return true;
-    }
-    const int kind = rtcw_script_event_of(kind_, w);
-    if (kind < 0) {
-      fail(out, "unknown event '" + w + "'");
-      return false;
-    }
-    if (static_cast<int>(b.events.size()) >= kRtcwScriptEventsMost) {
-      fail(out, "more than 64 events in one block");
-      return false;
-    }
-    if (kind_ == RtcwScriptKind::kCast &&
-        kind == static_cast<int>(RtcwCastEvent::kFriendlySightCorpse)) {
-      b.corpse_sharing_off = true;
-    }
-    RtcwScriptEvent& e = b.events.emplace_back();
-    e.kind = static_cast<uint8_t>(kind);
-    e.line = reader_.line();
-    const size_t most = rtcw_script_text_most(kind_);
-    for (;;) {
-      if (!next(w)) {
-        fail(out, "the file ends inside an event: a '{' is missing");
-        return false;
-      }
-      if (w[0] == '{') break;
-      if (kind_ == RtcwScriptKind::kCast && kind == static_cast<int>(RtcwCastEvent::kStateChange) &&
-          w.size() > 1 && !is_state(w)) {
-        fail(out, "unknown state '" + w + "' (RELAXED, QUERY, ALERT or COMBAT)");
-        return false;
-      }
-      append_cut(e.params, w, most);
-    }
-    for (;;) {
-      if (!next(w)) {
-        fail(out, "the file ends inside an event: a '}' is missing");
-        return false;
-      }
-      if (w[0] == '}') break;
-      const int op = rtcw_script_action_of(kind_, w);
-      if (op < 0) {
-        fail(out, "unknown action '" + w + "'");
-        return false;
-      }
-      if (kind_ == RtcwScriptKind::kCast && op == static_cast<int>(RtcwCastAction::kFoundSecret))
-        ++b.secrets;
-      RtcwScriptAction& a = e.actions.emplace_back();
-      a.op = static_cast<uint8_t>(op);
-      a.name = w;
-      a.line = reader_.line();
-      while (reader_.next(w, false) && !w.empty()) {
-        const bool spaced = w.find(' ') != std::string::npos;
-        append_cut(a.text, spaced ? "\"" + w : w, most);
-        if (spaced && a.text.size() < most) a.text += '"';
-      }
-      a.words = words_of(a.text);
-      if (static_cast<int>(e.actions.size()) > kRtcwScriptActionsMost) {
-        fail(out, "more than 63 actions in one event");
-        return false;
-      }
-    }
-    return true;
-  }
-
-  // A cast block's attributes: name and value pairs up to a lone '}'; unknown names passed over.
+  // Name and value pairs up to a lone '}'; unknown names (the block's '{' too) passed over.
   void attributes(RtcwScriptBlock& b) {
     std::string w;
     while (next(w) && w != "}") {
@@ -387,17 +309,77 @@ class Walk {
     }
   }
 
-  static bool is_state(std::string_view w) {
-    for (std::string_view s : kCastStates) {
-      if (ge::gen3::same_text(s, w)) return true;
-    }
-    return false;
-  }
-
   RtcwScriptKind kind_;
   const std::string& path_;
+  std::string& text_;
   ge::gen3::WordReader reader_;
 };
+
+// The kit's words for a kind (a cast file's attributes blocks are blanked out before it reads).
+struct KitWords {
+  std::vector<ge::gen3::ScriptEventKind> events;
+  std::vector<std::string_view> actions;
+  ge::gen3::ScriptWords words;
+
+  explicit KitWords(RtcwScriptKind k) {
+    for (std::string_view e : events_of(k)) events.push_back({e, ge::gen3::ScriptMatch::text});
+    for (const Named& n : actions_of(k)) actions.push_back(n.name);
+    words.events = events;
+    words.actions = actions;
+    words.max_events = kRtcwScriptEventsMost;
+    words.max_actions = kRtcwScriptActionsMost;
+    words.max_argument = rtcw_script_text_most(k);
+  }
+};
+
+const KitWords& kit_words(RtcwScriptKind k) {
+  static const KitWords entity(RtcwScriptKind::kEntity), cast(RtcwScriptKind::kCast);
+  return k == RtcwScriptKind::kEntity ? entity : cast;
+}
+
+// The first word of a statechange's argument that names no state (one letter passes), or "".
+std::string unknown_state(const std::string& params) {
+  for (const std::string& w : words_of(params)) {
+    if (w.size() <= 1) continue;
+    bool known = false;
+    for (std::string_view st : kCastStates) known = known || ge::gen3::same_text(st, w);
+    if (!known) return w;
+  }
+  return {};
+}
+
+// The kit's block in the game's terms; false with `what` on a word the game refuses.
+bool from_kit(RtcwScriptKind kind, const ge::gen3::ScriptBlock& kit, RtcwScriptBlock& b,
+              std::string& what) {
+  const auto actions = actions_of(kind);
+  const bool cast = kind == RtcwScriptKind::kCast;
+  for (const ge::gen3::ScriptEvent& ke : kit.events) {
+    if (cast && ke.event == static_cast<int32_t>(RtcwCastEvent::kStateChange)) {
+      const std::string bad = unknown_state(ke.argument);
+      if (!bad.empty()) {
+        what = "unknown state '" + bad + "' (RELAXED, QUERY, ALERT or COMBAT)";
+        return false;
+      }
+    }
+    if (cast && ke.event == static_cast<int32_t>(RtcwCastEvent::kFriendlySightCorpse))
+      b.corpse_sharing_off = true;
+    RtcwScriptEvent& e = b.events.emplace_back();
+    e.kind = static_cast<uint8_t>(ke.event);
+    e.params = ke.argument;
+    for (const ge::gen3::ScriptAction& ka : ke.actions) {
+      const Named& n = actions[static_cast<size_t>(ka.action)];
+      RtcwScriptAction& a = e.actions.emplace_back();
+      a.op = n.value;
+      a.name = std::string(n.name);
+      a.text = ka.argument;
+      a.words = words_of(a.text);
+      a.line = ka.line;
+      if (cast && a.op == static_cast<uint8_t>(RtcwCastAction::kFoundSecret)) ++b.secrets;
+    }
+    if (!e.actions.empty()) e.line = e.actions.front().line;
+  }
+  return true;
+}
 
 }  // namespace
 
@@ -405,13 +387,24 @@ RtcwScriptFile::RtcwScriptFile(RtcwScriptKind kind, std::string path, std::strin
     : kind_(kind), path_(std::move(path)), text_(std::move(text)) {}
 
 RtcwScriptRead RtcwScriptFile::read(std::string_view name) const {
-  Walk walk(kind_, path_, text_);
-  return walk.run(name, nullptr);
+  std::string events = text_;
+  Walk walk(kind_, path_, events);
+  RtcwScriptRead out = walk.run(name, nullptr);
+  if (!out.fault.empty()) return out;
+  ge::gen3::ScriptBlock kit;
+  std::string what;
+  if (ge::gen3::read_script_block(events, name, kit_words(kind_).words, kit, what) &&
+      from_kit(kind_, kit, out.block, what)) {
+    return out;
+  }
+  out.fault = path_ + ": " + what + ". Fix the script there: the map does not load until it reads.";
+  return out;
 }
 
 std::vector<std::string> RtcwScriptFile::names() const {
   std::vector<std::string> names;
-  Walk walk(kind_, path_, text_);
+  std::string text = text_;
+  Walk walk(kind_, path_, text);
   walk.run({}, &names);
   return names;
 }
@@ -427,7 +420,8 @@ std::vector<std::string> RtcwScriptFile::faults() const {
   };
   std::vector<std::string> names;
   {
-    Walk walk(kind_, path_, text_);
+    std::string text = text_;
+    Walk walk(kind_, path_, text);
     keep(walk.run({}, &names).fault);
   }
   for (const std::string& n : names) keep(read(n).fault);

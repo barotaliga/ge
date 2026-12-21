@@ -124,6 +124,34 @@ struct RtcwMoveKeep {
   int32_t block_center_view_time = 0;  // multiplayer, ms: a scoped shot holds the view off-centre
 };
 
+// What the body's animation is asked (an animation script, rtcw_anim_play.hpp, answers): an event
+// played, a condition told (`condition` an `RtcwAnimCond`, rtcw_anim_script.hpp), the clips for a
+// way of moving (`movetype` an `RtcwMovetype`; the answer below 0 when the script holds none) and
+// the distance between footfalls of the legs' clip at a speed (below 0: the clip sets none, and the
+// footsteps keep the move's own beat). Unset: the body has no script and nothing plays.
+struct RtcwBodyAnim {
+  void* ctx = nullptr;
+  void (*event)(void* ctx, RtcwPlayerState& ps, int32_t event, bool keep_going,
+                bool force) = nullptr;
+  void (*condition)(void* ctx, int32_t client, int32_t condition, int32_t value) = nullptr;
+  int32_t (*move)(void* ctx, RtcwPlayerState& ps, int32_t movetype) = nullptr;
+  float (*footstep_gap)(void* ctx, const RtcwPlayerState& ps, float xy_speed) = nullptr;
+};
+
+// The breath a running player lets out, which the game keeps once for every player it moves:
+// at most one every half second of command time, never the same of the three twice running.
+struct RtcwExertVoice {
+  int32_t last_time = 0;
+  int32_t last = 0;
+};
+
+// Multiplayer's mounted gun as the player holds it: the view turns at most 300 degrees a second
+// and stays within the gun's arcs about the way it points (degrees).
+struct RtcwMountedGun {
+  float vertical_arc = 0, horizontal_arc = 0;
+  float center[3] = {};
+};
+
 // The move's dice: a whole number 0..0x7fff a throw.
 struct RtcwDice {
   void* ctx = nullptr;
@@ -149,6 +177,9 @@ struct RtcwMove {
   bool auto_reload = false;  // multiplayer: the player's own setting to reload an empty clip
   int32_t fixed_msec = 0;    // above 0: steps of this length
   RtcwDice dice{};
+  RtcwBodyAnim anim{};
+  RtcwExertVoice* voice = nullptr;  // the server's; none: no breath is heard
+  RtcwMountedGun gun{};
   // Out, of the last step run.
   int32_t touch_count = 0;
   int32_t touch[kRtcwMaxTouch] = {};
@@ -157,6 +188,15 @@ struct RtcwMove {
   int32_t water_level = 0;
   float xy_speed = 0;
 };
+
+// THE MOVE. One command run on `ps`: cut into steps no longer than `m.fixed_msec` (66 ms without
+// one), each moved through `world` by the release's own rules (rtcw_move.cpp): the view and the
+// lean, the duck, the ground, the ladder, the one way of moving that applies (flying, the
+// ladder, a jump out of water, swimming, walking, falling), the stamina, the weapon in the hands
+// (rtcw_hands.hpp), the footsteps and the splashes, the velocity snapped whole. A command older
+// than the state is dropped; one more than a second ahead moves only its last second.
+void rtcw_move(RtcwPlayerState& ps, RtcwMoveKeep& keep, RtcwMove& m, const RtcwWorld& world,
+               const RtcwMoveRules& rules);
 
 // An angle in degrees as a command's 16-bit turn.
 inline int32_t rtcw_angle_to_short(float degrees) {
