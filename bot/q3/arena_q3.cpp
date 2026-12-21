@@ -5,6 +5,7 @@
 // ge:skill bots net
 #include "bot/q3/arena_q3.hpp"
 
+#include <algorithm>
 #include <cstdlib>
 #include <vector>
 
@@ -15,6 +16,8 @@ namespace {
 constexpr int32_t kFirstBias = 5667;   // added to a character's first letter
 constexpr int32_t kSecondBias = 1060;  // and to its second
 constexpr int32_t kAskAgainMs = 3000;  // a join asked again while the server has not answered
+constexpr int kRocketArena = 0;        // an arena's kind in the `arenas` list: a duel out of a line
+constexpr int kClanArena = 1;          // two teams of any size, no line
 
 // One letter of the scramble: 32-bit sums, wrapped as the server's own arithmetic wraps.
 char letter(int64_t sum, int32_t key) {
@@ -81,25 +84,52 @@ std::string ra3_version_of_refusal(std::string_view refusal) {
   return std::string(v.substr(0, dot)) + "." + minor + " " + patch;
 }
 
-int ra3_arena_of(std::string_view arenas_command) {
+int ra3_arena_of(std::string_view arenas_command, bool clan) {
   if (!starts(arenas_command, "arenas")) return -1;
   const std::vector<std::string> w = words(arenas_command.substr(7));
   if (w.empty()) return -1;
   const int count = std::atoi(w[0].c_str());
-  int first = -1;
+  const int wanted = clan ? kClanArena : kRocketArena;
+  int first = -1, duel = -1;
   // Each arena: its name, its kind, its players, its teams.
   for (int a = 0; a < count && 1 + static_cast<size_t>(a) * 4 + 1 < w.size(); a++) {
     if (first < 0) first = a;
-    if (std::atoi(w[1 + static_cast<size_t>(a) * 4 + 1].c_str()) == 0) return a;
+    const int kind = std::atoi(w[1 + static_cast<size_t>(a) * 4 + 1].c_str());
+    if (kind == wanted) return a;
+    if (kind == kRocketArena && duel < 0) duel = a;
   }
-  return first;
+  return duel >= 0 ? duel : first;
+}
+
+int ra3_team_of(std::string_view teams_command, int slot) {
+  if (!starts(teams_command, "teams")) return -1;
+  const std::vector<std::string> w = words(teams_command.substr(6));
+  if (w.empty()) return -1;
+  const int count = std::atoi(w[0].c_str());
+  // Each team: its name, its players, its wins, its id.
+  std::vector<int> ids, players;
+  for (int k = 0; k < count && 1 + static_cast<size_t>(k) * 4 + 3 < w.size(); k++) {
+    const size_t at = 1 + static_cast<size_t>(k) * 4;
+    const int id = std::atoi(w[at + 3].c_str());
+    if (id == 0) return 0;  // a new team: a rocket arena's, for a bot playing alone
+    ids.push_back(id);
+    players.push_back(std::atoi(w[at + 1].c_str()));
+  }
+  if (ids.empty()) return -1;
+  const int fewest = *std::min_element(players.begin(), players.end());
+  std::vector<int> tied;
+  for (size_t k = 0; k < ids.size(); k++)
+    if (players[k] == fewest) tied.push_back(ids[k]);
+  return tied[static_cast<size_t>(std::max(slot, 0)) % tied.size()];
 }
 
 void Ra3Door::hear(std::string_view command) {
+  // Kept, and read when the bot asks: whether it plays alone or in a team is known by then.
   if (starts(command, "arenas")) {
-    if (arena < 0) arena = ra3_arena_of(command);
+    arenas = command;
   } else if (starts(command, "teams")) {
     in_arena = true;
+    teams = command;
   }
 }
 
@@ -109,6 +139,7 @@ std::string Ra3Door::next(int32_t now_ms) {
     started = true;
     return "start";
   }
+  if (arena < 0 && !arenas.empty()) arena = ra3_arena_of(arenas, clan);
   if (key == 0 || arena < 0 || now_ms - asked_ms < kAskAgainMs) return {};
   if (!in_arena) {
     asked_ms = now_ms;
@@ -117,7 +148,8 @@ std::string Ra3Door::next(int32_t now_ms) {
   if (!teamed) {
     teamed = true;
     asked_ms = now_ms;
-    return ra3_scramble("jointeam", key) + " 0";
+    team = std::max(0, ra3_team_of(teams, slot));
+    return ra3_scramble("jointeam", key) + " " + std::to_string(team);
   }
   return {};
 }

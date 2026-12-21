@@ -25,7 +25,8 @@ namespace ge::shooterbots {
 
 namespace {
 
-constexpr size_t kDangerKept = 12;  // the danger spots kept (mind_danger)
+constexpr float kArenaSearched = 96;  // a rocket arena's search spot this near: the next one
+constexpr size_t kDangerKept = 12;    // the danger spots kept (mind_danger)
 
 constexpr int32_t kItQuad = 4194304;  // the quad's IT_ bit (games/shooters_edge/rules)
 constexpr double kHelp_s = 6;         // a call for help holds this long
@@ -1225,11 +1226,18 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
 
   // A rocket arena's round: no item to hold (everyone starts with all of them), the foe to find.
   // An item goal from before the round (the lobby's, past the arena's walls) given up with it.
+  // A search's spot come to with nobody there: the next spot of the arena (knowledge.hpp
+  // `explore_node`), or it would stand there for the rest of the round.
   if (f.arena_round) {
     mn.claim = -1;
-    if (f.goal_item >= 0) {
+    const sb::NavGraph& g = *f.bot.pilot.pilot.g;
+    const bool searched =
+        f.goal_node >= 0 && static_cast<size_t>(f.goal_node) < g.nodes.size() &&
+        dist(g.nodes[static_cast<size_t>(f.goal_node)].origin, at) < kArenaSearched;
+    if (f.goal_item >= 0 || searched) {
       f.goal_item = -1;
       f.goal_node = -1;
+      f.explore_node = -1;
     }
   }
 

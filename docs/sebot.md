@@ -172,6 +172,12 @@ Getting into an arena is each mod's own, so each game's module walks its door:
 - **Rocket Arena 3** (Quake III Arena, `bot/q3/arena_q3.hpp`) refuses a client without its client
   version and names the one it wants, so the bot connects again with it; then `start`, and the
   arena and team joins, which the server takes only scrambled with a key it hands each client.
+  A bot playing alone goes to a rocket arena (a duel out of a line) and makes a team of its own;
+  a bot of a team (`--team`, the default) goes to a clan arena where the map has one (two sides,
+  every round to the last one standing) and joins the side with fewer players, so a squad splits
+  evenly. Each player's info carries its arena and its side there (the side keyed, but the same
+  for everyone on it), and only those on the bot's own side are its friends. A survivor that
+  reaches the spot it was searching picks another, so a round ends in a big arena too.
 
 Row M100l.
 
