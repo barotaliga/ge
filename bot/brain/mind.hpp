@@ -46,6 +46,7 @@
 
 #include "ai/why.hpp"
 #include "bot/brain/bot_view.hpp"
+#include "bot/brain/features.hpp"
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
 #include "shooterbots/net.hpp"

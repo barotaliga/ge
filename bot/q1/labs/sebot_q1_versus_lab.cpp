@@ -27,6 +27,7 @@
 #include "bot/brain/knowledge.hpp"
 #include "bot/q1/squad_q1.hpp"
 #include "bot/squad/team.hpp"
+#include "core/libm/libm.hpp"
 #include "core/num_text.hpp"
 #include "lab/chart.hpp"
 #include "lab/lab.hpp"
@@ -40,6 +41,7 @@ namespace {
 
 namespace fs = std::filesystem;
 namespace gl = ge::lab;
+namespace lm = ge::core::libm;
 namespace gn = ge::net;
 namespace gs = ge::server;
 namespace cn = shooters_edge::net;
@@ -135,8 +137,8 @@ double off_aim(const Body& from, sh::Vec3f to) {
   const double n = std::sqrt(double(d.x) * d.x + double(d.y) * d.y + double(d.z) * d.z);
   if (n < 1) return 0;
   const double c =
-      (std::cos(p) * std::cos(y) * d.x + std::cos(p) * std::sin(y) * d.y + std::sin(p) * d.z) / n;
-  return std::acos(std::clamp(c, -1.0, 1.0)) / k;
+      (lm::cos(p) * lm::cos(y) * d.x + lm::cos(p) * lm::sin(y) * d.y + lm::sin(p) * d.z) / n;
+  return lm::acos(std::clamp(c, -1.0, 1.0)) / k;
 }
 // The way its pilot is on: the mode, the link under way and its two ends, the goal's node.
 std::string way_of(const ge::shooterbots::Fighter* f) {

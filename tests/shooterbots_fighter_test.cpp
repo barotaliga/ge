@@ -19,6 +19,7 @@
 #include "shooterbots/bot_arsenal.hpp"
 
 namespace sb = ge::shooterbots;
+namespace fp = ge::shooterbots::fighter_parts;
 
 TEST(the_climb_has_the_view_for_its_try_then_the_aim_for_its_rest) {
   double since = -1, rest = -1;
@@ -70,25 +71,25 @@ struct Armed {
 
 TEST(a_gun_first_in_a_small_match_until_one_that_fights_is_his) {
   Armed a;
-  CHECK(sb::arms_first(a.f, a.st));
+  CHECK(fp::arms_first(a.f, a.st));
   CHECK(sb::small_habit(a.f, sb::Feature::routetime));
   a.f.mind.players = 8;  // a 4on4 keeps its team's plan
-  CHECK(!sb::arms_first(a.f, a.st));
+  CHECK(!fp::arms_first(a.f, a.st));
   CHECK(!sb::small_habit(a.f, sb::Feature::routetime));
   a.f.mind.players = 2;
   a.st.items = 3;
-  CHECK(!sb::arms_first(a.f, a.st));
+  CHECK(!fp::arms_first(a.f, a.st));
 }
 
 TEST(a_gun_that_stays_is_worth_nothing_to_whoever_has_it) {
   Armed a;
   a.f.items[0].stays = true;
-  CHECK(sb::item_value(a.f.items[0], a.st) > 0);
-  CHECK(!sb::gun_had(a.f, a.st, 0));
+  CHECK(fp::item_value(a.f.items[0], a.st) > 0);
+  CHECK(!fp::gun_had(a.f, a.st, 0));
   a.st.items = 3;
-  CHECK(sb::item_value(a.f.items[0], a.st) == 0);
-  CHECK(sb::gun_had(a.f, a.st, 0));
+  CHECK(fp::item_value(a.f.items[0], a.st) == 0);
+  CHECK(fp::gun_had(a.f, a.st, 0));
   a.f.items[0].stays = false;  // one that goes when taken: its ammunition is worth the step
-  CHECK(sb::item_value(a.f.items[0], a.st) > 0);
-  CHECK(!sb::gun_had(a.f, a.st, 0));
+  CHECK(fp::item_value(a.f.items[0], a.st) > 0);
+  CHECK(!fp::gun_had(a.f, a.st, 0));
 }
