@@ -50,7 +50,7 @@ std::string RtcwServe<R>::rules_connect(int slot, std::string info, bool first) 
   return sv::rtcw_rules_connect(rules, slot, std::move(info), first);
 }
 template <RtcwRelease R>
-void RtcwServe<R>::rules_begin(int slot, bool /*fresh*/) {
+void RtcwServe<R>::rules_begin(int slot, ge::gen3::ServeBegin /*how*/) {
   sv::rtcw_rules_begin(rules, slot);
 }
 

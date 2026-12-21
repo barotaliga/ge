@@ -85,6 +85,8 @@ struct RtcwServe
   Player rules_player(int slot) const { return rules.game.clients[size_t(slot)]; }
   ge::gen3::PickEye rules_eye(const Player& player) const;
   std::vector<server::RtcwDoor>& rules_doors() { return rules.doors; }
+  // The campaign's release sends a body it cannot see (its own, an event of this frame): not drawn.
+  void rules_unseen(Entity& copy) { copy.flags |= ge::classic::kRtcwFlagNoDraw; }
 
   // A level and its clock.
   void rules_start(bool restart, uint32_t seed, const std::string& server_info);
@@ -98,7 +100,7 @@ struct RtcwServe
   int rules_seats() const;
   bool rules_has(int slot) const;
   std::string rules_connect(int slot, std::string info, bool first);
-  void rules_begin(int slot, bool fresh);
+  void rules_begin(int slot, ge::gen3::ServeBegin how);
   void rules_move(int slot, const ge::classic::RtcwCommand& cmd,
                   std::vector<ge::replay::PlayerCommand>& kept);
   void rules_words(int slot, const std::vector<std::string_view>& words);
