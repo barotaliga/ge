@@ -82,3 +82,20 @@ TEST(a_side_by_its_skin) {
   CHECK(q2_ctf_side_of_look("female/ctf_b") == 2);
   CHECK(q2_ctf_side_of_look("male/grunt") == 0);
 }
+
+TEST(the_bots_own_carrying_is_read_off_its_blinking_flag_and_kept) {
+  sb::CtfView v;
+  dc::DemoState st = state(22, 1, 6);  // red: blue's flag taken
+  st.player = 4;
+  q2_read_ctf(st, kBases, true, v);
+  CHECK(v.theirs.state == sb::CtfFlagState::carried && v.theirs.carrier == -1);
+  st.q2_stats[21] = 4;  // the status bar shows blue's flag: the bot holds it
+  q2_read_ctf(st, kBases, true, v);
+  CHECK(v.theirs.carrier == 5);
+  st.q2_stats[21] = 0;  // the blink's dark half: still its own
+  q2_read_ctf(st, kBases, true, v);
+  CHECK(v.theirs.carrier == 5);
+  st.q2_stats[19] = 4;  // home again: no carrier
+  q2_read_ctf(st, kBases, true, v);
+  CHECK(v.theirs.state == sb::CtfFlagState::home && v.theirs.carrier == -1);
+}

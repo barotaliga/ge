@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "bot/brain/map_nav.hpp"
+#include "bot/q3/arena_q3.hpp"
 #include "bot/q3/mirror.hpp"
 #include "net/transport.hpp"
 #include "shooter/pmove.hpp"
@@ -79,8 +80,9 @@ class Q3SquadClient final : public SquadClient {
   Q3ClientEnd end;
   gn::Transport* socket = nullptr;
   int64_t now_us = 0;
-  std::vector<std::string> said;  // every line, in order
-  std::string team_name;          // as it joined
+  std::vector<std::string> said;     // every line, in order
+  std::vector<std::string> centred;  // every centre print, colours off, lines kept
+  std::string team_name;             // as it joined
   std::string refusal;
   std::function<sh::MoveCmd()> brain;
   gc::Q3WeaponHand hand;
@@ -95,6 +97,10 @@ class Q3SquadClient final : public SquadClient {
   std::array<int32_t, 64> scores{};
   bool scores_told = false;
   bool recording_kept = false;
+  Q3ClientConfig joined;  // how it joined, kept for a join again with what a refusal asked for
+  gn::Address server;
+  std::string version_asked;  // the client version a Rocket Arena server's refusal named
+  Ra3Door door;
 
   int32_t ms() const { return static_cast<int32_t>(now_us / 1000); }
   const std::string& config(int i) const { return end.stream.game.strings[static_cast<size_t>(i)]; }
@@ -108,7 +114,9 @@ class Q3SquadClient final : public SquadClient {
   void hear(const std::string& command) {
     const std::string line = q3_squad_line(command);
     if (!line.empty()) said.push_back(line);
+    if (command.compare(0, 3, "cp ") == 0) centred.push_back(plain(said_part(command, 3)));
     if (command.compare(0, 7, "scores ") == 0) read_scores(command);
+    door.hear(command);
   }
 
   void read_scores(const std::string& line) {
@@ -147,6 +155,9 @@ class Q3SquadClient final : public SquadClient {
           levels++;
           scores_told = false;
           hand = {};
+          door.level();
+          door.on = server_info("gamename") == "arena" &&
+                    server_info("g_version").compare(0, 4, "RA3 ") == 0;
           break;
         case Q3ClientEvent::Kind::command:
           hear(e.text);
@@ -164,6 +175,7 @@ class Q3SquadClient final : public SquadClient {
     }
     end.events.clear();
     end.notes.clear();
+    rejoin_with_version();
     if (end.snapshots != snapshots_seen) {
       snapshots_seen = end.snapshots;
       snapshot_ms = now;
@@ -180,6 +192,11 @@ class Q3SquadClient final : public SquadClient {
         side_ask_ms = now;
         q3_client_command(end, "team " + team_name);
       }
+      // A Rocket Arena server's door: start, then the scrambled joins keyed by its own `ec`.
+      if (door.on && me >= 0) {
+        door.key = std::atoi(cp::info_get(player_info(me), "ec").c_str());
+        if (const std::string say = door.next(now); !say.empty()) q3_client_command(end, say);
+      }
       if (now - scores_ms >= kScoresEveryMs) {
         scores_ms = now;
         q3_client_command(end, "score");
@@ -192,6 +209,19 @@ class Q3SquadClient final : public SquadClient {
       move_time = m.server_time;
       q3_client_move(end, m, now);
     }
+  }
+  // A Rocket Arena server refuses a client that does not name the mod's client version and names
+  // its own: join again, once, saying it.
+  void rejoin_with_version() {
+    if (!version_asked.empty() || end.stage >= Q3ClientStage::connected) return;
+    version_asked = ra3_version_of_refusal(refusal);
+    if (version_asked.empty()) return;
+    cp::info_set(joined.info, "cg_version", version_asked);
+    refusal.clear();
+    q3_client_start(end, joined, [this](const gn::Address& to, std::span<const uint8_t> d) {
+      gn::transport_send(*socket, to, d.data(), d.size(), now_us);
+    });
+    q3_client_connect(end, server, ms());
   }
   void command(const std::string& line) override { q3_client_command(end, line); }
   ClientStage stage() const override {
@@ -224,6 +254,7 @@ class Q3SquadClient final : public SquadClient {
   int slot() const override { return end.stream.has_game ? end.stream.game.client : -1; }
   double now() const override { return static_cast<double>(server_time) * 0.001; }
   const std::vector<std::string>& prints() const override { return said; }
+  const std::vector<std::string>& centres() const override { return centred; }
   bool present(int i) const override { return i >= 0 && i < 64 && !player_info(i).empty(); }
   std::string name_of(int i) const override {
     return present(i) ? plain(cp::info_get(player_info(i), "n")) : std::string();
@@ -330,6 +361,8 @@ std::unique_ptr<SquadClient> join(const SeatJoin& j) {
     q3_client_record(q->end);
     q->recording_kept = true;
   }
+  q->joined = cc;
+  q->server = j.server;
   q3_client_connect(q->end, j.server, 0);
   return q;
 }

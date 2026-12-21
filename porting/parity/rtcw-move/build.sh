@@ -18,7 +18,8 @@ case "$release" in
 esac
 mkdir -p "$out/$release"
 flags=(-O1 -fPIC -fvisibility=hidden -fsigned-char -fno-strict-aliasing -ffp-contract=off
-  -fno-builtin -fno-fast-math -w -DGAMEDLL "${defs[@]}" "-I$src" "-I$here")
+  -fno-builtin -fno-fast-math -w -DGAMEDLL "${defs[@]}" "-I$src" "-I$here"
+  -include "$here/float_pi.h")
 objs=()
 for f in "$here/harness.c" "$src/bg_slidemove.c" "$src/bg_misc.c" \
   "$src/bg_animation.c" "$src/q_math.c" "$src/q_shared.c"; do
