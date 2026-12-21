@@ -86,6 +86,47 @@ TEST(an_install_s_configs_run_in_its_bundled_client_s_order) {
   CHECK_MSG(joined(again.seen) == "default,preset,main,preset,own", joined(again.seen));
 }
 
+TEST(what_default_cfg_sets_is_the_game_s_default_and_the_player_s_choice_stands_over_it) {
+  const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_defaults";
+  ge::test::clear_dir(root);
+  write(root / "id1" / "pak0.pak", "");
+  write(root / kGame / "default.cfg", "always_run 0\nnick Shipped\n");
+  const fs::path own = cl::settings_dir(root.string(), kGame) / "config.cfg";
+  const auto make = [&root](Marks& m) {
+    m.con.cvars().add({.name = "always_run", .fallback = "1", .flags = ge::console::kArchive});
+    m.con.cvars().add({.name = "nick", .fallback = "player", .flags = ge::console::kArchive});
+    m.con.set_search_path(cl::config_dirs(root.string(), kGame, first()));
+  };
+  const auto value = [](const Marks& m, const char* name) {
+    return m.con.cvars().find(name)->value;
+  };
+  // The game's own values are in force, and none of them is saved as the player's.
+  Marks fresh;
+  make(fresh);
+  cl::start_configs(fresh.con, root.string(), kGame, first(), {});
+  CHECK(value(fresh, "always_run") == "0");
+  CHECK(value(fresh, "nick") == "Shipped");
+  const std::string untouched = fresh.con.save_text({.binds = false});
+  CHECK_MSG(untouched.find("always_run") == std::string::npos, untouched);
+  CHECK_MSG(untouched.find("nick") == std::string::npos, untouched);
+  // The player's choice is kept, the setting's registered default among them.
+  fresh.con.execute("always_run 1\n");
+  write(own, fresh.con.save_text({.binds = false}));
+  Marks again;
+  make(again);
+  cl::start_configs(again.con, root.string(), kGame, first(), {});
+  CHECK(value(again, "always_run") == "1");
+  CHECK(value(again, "nick") == "Shipped");
+  // The game loaded in a running window: its default.cfg leaves the player's choice alone.
+  fs::remove(own);
+  Marks running;
+  make(running);
+  running.con.execute("always_run 1\n");
+  cl::run_game_settings(running.con, root.string(), kGame, first(), {});
+  CHECK(value(running, "always_run") == "1");
+  CHECK(value(running, "nick") == "Shipped");
+}
+
 TEST(q2_s_install_runs_its_client_s_order) {
   const ge::classic::content::Profile& two = ge::classic::content::kProfiles[1];
   const std::string base(two.base_dir);
