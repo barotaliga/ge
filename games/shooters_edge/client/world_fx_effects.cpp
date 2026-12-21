@@ -255,12 +255,13 @@ void step_fx_effects(const FxScene& l, FxState& s, double t, FxFrame& out) {
       continue;
     if (l.game_fx->shots_enhanced_only && !s.on.blood && sent->kind == EffectKind::blood) continue;
     if (l.game_fx->shots_enhanced_only && sent->flash >= 0) continue;  // its cases alone
-    // A round sent as its line: where it struck (round_cut), or nothing.
+    // A round sent as its line: where it struck (round_cut), or nothing. A trail sent as one (the
+    // bubbles a shot leaves under water) is no round: its own branch cuts it (wet_cut).
     Effect cut;
     if (sent->line && sent->kind == EffectKind::beam) {
       cut = beam_cut(l, s, *sent);
       sent = &cut;
-    } else if (sent->line) {
+    } else if (sent->line && sent->kind != EffectKind::named_trail) {
       if (!round_cut(l, s, *sent, cut)) continue;
       sent = &cut;
     }
