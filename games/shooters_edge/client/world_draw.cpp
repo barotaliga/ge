@@ -556,9 +556,10 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                              f.area_fog_made ? &f.area_fog.volume_view : nullptr);
     }
     // The far land shows through the sky faces where our sky does (the modern look's own sky), at
-    // the skies' top stop.
-    const bool far =
-        o.mode == ba::Mode::v2 && !o.pack_sky && !f.own_sky && look::far_land_at(f.stops.skies);
+    // the skies' top stop, and never under a 46 map's own sky (encode_far_land is skipped there).
+    const bool map_sky = f.materials && materials_own_sky(*f.materials) && !f.own_sky;
+    const bool far = o.mode == ba::Mode::v2 && !o.pack_sky && !f.own_sky && !map_sky &&
+                     look::far_land_at(f.stops.skies);
     if (far && f.far_later != nullptr) {
       gr::set_far_land(d, f.far, *f.far_later, f.far_later_site,
                        gr::build_far_land(*f.far_later, f.far_later_site));
