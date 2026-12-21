@@ -16,7 +16,9 @@
 #include "render/clouds.hpp"
 #include "render/frame.hpp"
 #include "render/marks.hpp"
+#include "render/moon_maps.hpp"
 #include "render/sky.hpp"
+#include "render/stars.hpp"
 
 namespace {
 
@@ -69,6 +71,16 @@ TEST(a_decal_atlas_made_empty_is_filled_once_the_bake_is_done) {
   r::wait_bakes();
   CHECK(r::mark_atlas_baked() && later.atlas_ready());
   CHECK(&later.atlas_later() == now.atlas);  // the same table, filled later
+}
+
+// The sky's star cells are worked once a process: every sky made after uploads the same bytes.
+TEST(the_star_cells_are_worked_once_and_every_sky_uploads_them) {
+  r::start_bakes();
+  r::wait_bakes();
+  const std::vector<uint8_t>& once = r::star_texture_bytes();
+  CHECK(&once == &r::star_texture_bytes());
+  CHECK(once.size() == size_t{6} * r::kStarCells * r::kStarCells * r::kStarSlots * 4);
+  r::prepare_moon_maps();  // made already by the thread: returns at once
 }
 
 TEST(a_sky_made_with_faces_later_has_none_until_asked) {

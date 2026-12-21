@@ -479,8 +479,73 @@ std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& bo
 
 std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& book,
                                           const FacePictures& pictures, bool light_played) {
-  // A picture is asked for once: the plain materials ask whether theirs is there before it is read.
+  return material_pictures(map, book, pictures, light_played, {});
+}
+
+namespace {
+
+// What a texture of a 46 map is drawn as: hidden by the map's own mark, nothing (no material,
+// or a refused one), or a face.
+enum class Pick : uint8_t { marked, none, face };
+
+Pick pick_face(const Map& map, const MaterialBook& book, const Texture& t, const MaterialFiles& has,
+               bool light_played, MaterialFace* face) {
+  // The map's own mark: a face the compiler kept for the game alone (a clip, a hint).
+  if (map.family == Family::v46 && (t.flags & kNotDrawn) != 0) return Pick::marked;
+  const Material* scripted = book.find(t.name);
+  std::optional<Material> plain;
+  if (scripted == nullptr) plain = plain_material(t.name, Lit::by_lightmap, true, has);
+  const Material* m = scripted != nullptr && !scripted->refused() ? scripted
+                      : plain                                     ? &*plain
+                                                                  : nullptr;
+  if (m == nullptr) return Pick::none;  // refused, or no picture of the name: the scene's check
+  *face = material_face(*m, has);
+  if (light_played && face->glow_played) face->glow.clear();
+  if (light_played && (looked_through(*m) || face->light_under)) face->kind = FaceKind::hidden;
+  return Pick::face;
+}
+
+// The pictures the faces of `map` will ask for, found by asking as if every picture were there
+// (one that is not may make a face ask for others: those are read when asked), each name once.
+std::vector<std::string> pictures_asked(const Map& map, const MaterialBook& book,
+                                        bool light_played) {
+  std::vector<std::string> names;
+  std::map<std::string, bool, std::less<>> seen;
+  const auto ask = [&](std::string_view name) {
+    if (name.empty() || seen.find(name) != seen.end()) return;
+    seen.emplace(std::string(name), true);
+    names.emplace_back(name);
+  };
+  MaterialFiles every;
+  every.has_picture = [&ask](std::string_view name) {
+    ask(name);
+    return true;
+  };
+  for (const Texture& t : map.textures) {
+    MaterialFace face;
+    if (pick_face(map, book, t, every, light_played, &face) != Pick::face) continue;
+    ask(face.picture);
+    for (const FaceLayer& layer : face.layers) ask(layer.picture);
+    ask(face.glow);
+    ask(face.reflection);
+  }
+  return names;
+}
+
+}  // namespace
+
+std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& book,
+                                          const FacePictures& pictures, bool light_played,
+                                          const FacePictureBatch& batch) {
+  // A picture is asked for once: the plain materials ask whether theirs is there before it is
+  // read. With a batch, the pictures the faces will ask for are read first, side by side.
   std::map<std::string, std::optional<assets::Image>, std::less<>> read;
+  if (batch) {
+    std::vector<std::string> names = pictures_asked(map, book, light_played);
+    std::vector<std::optional<assets::Image>> got = batch(names);
+    for (size_t i = 0; i < names.size() && i < got.size(); ++i)
+      read.emplace(std::move(names[i]), std::move(got[i]));
+  }
   const FacePictures once = [&](std::string_view name, assets::Image* out) {
     auto it = read.find(name);
     if (it == read.end()) {
@@ -494,37 +559,25 @@ std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& bo
     return true;
   };
   MaterialFiles has;
-  has.has_picture = [&once](std::string_view name) {
+  has.has_picture = [&read, &once](std::string_view name) {
+    const auto it = read.find(name);
+    if (it != read.end()) return it->second.has_value();
     assets::Image unused;
     return once(name, &unused);
   };
   std::vector<MapPicture> out;
   out.reserve(map.textures.size());
   for (const Texture& t : map.textures) {
-    if (map.family == Family::v46 && (t.flags & kNotDrawn) != 0) {
-      // The map's own mark: a face the compiler kept for the game alone (a clip, a hint).
-      MapPicture never;
-      never.name = t.name;
-      never.hidden = true;
-      out.push_back(std::move(never));
+    MaterialFace face;
+    const Pick pick = pick_face(map, book, t, has, light_played, &face);
+    if (pick == Pick::face) {
+      out.push_back(face_picture(t.name, face, once));
       continue;
     }
-    const Material* scripted = book.find(t.name);
-    std::optional<Material> plain;
-    if (scripted == nullptr) plain = plain_material(t.name, Lit::by_lightmap, true, has);
-    const Material* m = scripted != nullptr && !scripted->refused() ? scripted
-                        : plain                                     ? &*plain
-                                                                    : nullptr;
-    if (m == nullptr) {  // refused, or no picture of the name: the scene's check
-      MapPicture none;
-      none.name = t.name;
-      out.push_back(std::move(none));
-      continue;
-    }
-    MaterialFace face = material_face(*m, has);
-    if (light_played && face.glow_played) face.glow.clear();
-    if (light_played && (looked_through(*m) || face.light_under)) face.kind = FaceKind::hidden;
-    out.push_back(face_picture(t.name, face, once));
+    MapPicture entry;
+    entry.name = t.name;
+    entry.hidden = pick == Pick::marked;
+    out.push_back(std::move(entry));
   }
   return out;
 }
