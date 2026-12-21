@@ -7,6 +7,7 @@
 #include "shooters_edge/rtcw/server/rtcw_cast_join.hpp"
 
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 
 namespace shooters_edge::server {
 
@@ -80,7 +81,19 @@ void rtcw_cast_seat(RtcwGame& game, int32_t slot, int32_t spawner, const RtcwCas
   const sh::Vec3f maxs = {setup.maxs[0], setup.maxs[1], setup.maxs[2]};
 
   gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  // The client spawn's speeds, scales and view heights, as every client gets them.
+  const gc::RtcwPlayerState spawned = gc::rtcw_spawn_state(origin);
   ps = gc::RtcwPlayerState{};
+  ps.command_time = game.level_time;
+  ps.gravity = spawned.gravity;
+  ps.speed = spawned.speed;
+  ps.ground_entity = spawned.ground_entity;
+  ps.run_speed_scale = spawned.run_speed_scale;
+  ps.sprint_speed_scale = spawned.sprint_speed_scale;
+  ps.sprint_time = spawned.sprint_time;
+  ps.stand_view_height = spawned.stand_view_height;
+  ps.crouch_view_height = spawned.crouch_view_height;
+  ps.dead_view_height = spawned.dead_view_height;
   ps.client = slot;
   put(origin, ps.origin);
   put(angles, ps.view_angles);

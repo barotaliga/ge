@@ -114,7 +114,8 @@ Mover::R Mover::in_goal_area(const BotGoal& goal) {
   r.travel = static_cast<int32_t>(swimming ? Travel::swim : Travel::walk);
   sh::Vec3f dir = flat_to(goal.origin, ms.origin);
   if (swimming) dir.z = goal.origin.z - ms.origin.z;
-  const float speed = approach_speed(400, 400, 4, sh::normalize(dir), 100);
+  const float d = sh::normalize(dir);
+  const float speed = goal.no_slow_approach ? 400 : approach_speed(400, 400, 4, d, 100);
   check_blocked(dir, true, r);
   move(dir, speed < 10 ? 0 : speed);
   r.dir = dir;
@@ -224,6 +225,51 @@ void Mover::on_ground_or_swimming(const BotGoal& goal, int32_t allowed, R& r) {
   r.flags |= kept & (botmr::kOnElevator | botmr::kOnBob);
   r.travel = w.kind;
   r.flags |= spot_flags;
+  sh::Vec3f target;
+  if (ms.look_ahead && !(r.flags & (botmr::kMovementView | botmr::kSwimView)) &&
+      look_along(w, goal, allowed, target)) {
+    r.look = to_angles(target - ms.origin);
+    r.flags |= botmr::kLookAhead;
+  }
+}
+
+// Where to look along the route from way `w`'s end: the goal once the route enters its area, or
+// the end of the first way more than 120 time units nearer the goal than `w`'s end. Followed
+// only while the time to the goal shrinks.
+bool Mover::look_along(const AasWay& w, const BotGoal& goal, int32_t allowed, sh::Vec3f& target) {
+  constexpr int32_t kNearer = 120;
+  constexpr int kMostWays = 64;  // a bound beside the shrinking time
+  if (w.area == goal.area) {
+    target = goal.origin;
+    return true;
+  }
+  int32_t first_time = 0, first_way = 0;
+  if (!aas_route(lib.routes, w.area, &w.end, goal.area, allowed, first_time, first_way))
+    return false;
+  int32_t area = w.area, last_area = ms.area, last_time = first_time;
+  sh::Vec3f at = w.end;
+  for (int i = 0; i < kMostWays; ++i) {
+    const int32_t n = way_to_goal(at, area, goal.area, last_area, Avoid{}, goal, allowed, allowed,
+                                  nullptr, nullptr);
+    if (!n) return false;
+    const AasWay& next = way(n);
+    if (next.area == goal.area) {
+      target = goal.origin;
+      return true;
+    }
+    int32_t time = 0, first = 0;
+    if (!aas_route(lib.routes, next.area, &next.end, goal.area, allowed, time, first)) return false;
+    if (first_time - time > kNearer) {
+      target = next.end;
+      return true;
+    }
+    if (time >= last_time) return false;  // no nearer: a loop ends here
+    last_time = time;
+    last_area = area;
+    area = next.area;
+    at = next.end;
+  }
+  return false;
 }
 
 // In the air: find the way being finished, a jump pad used unknowingly included.

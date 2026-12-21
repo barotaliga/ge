@@ -1,7 +1,9 @@
 // Return to Castle Wolfenstein served (rtcw/net/rtcw_serve.hpp, rtcw/server/rtcw_game_rules.hpp):
 // a client of each release joins a server on a small hall, appears at the map's spot and walks
 // until a crate (a brush model the level linked) stops it; the snapshots it is sent hold the
-// server's player. In multiplayer it first watches from the intermission spot, then picks a side.
+// server's player. In multiplayer it first watches from the intermission spot, then picks a side,
+// a crate set on a path stands where the path takes it, and a seated character's command runs
+// through the player move.
 //
 // ge:summary Test: Return to Castle Wolfenstein served: a client joins, appears, walks into a
 // ge:summary crate, picks a side in multiplayer
@@ -20,6 +22,7 @@
 #include "check.hpp"
 #include "net/address.hpp"
 #include "net/transport.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
 
@@ -191,4 +194,67 @@ TEST(a_multiplayer_client_watches_until_it_picks_a_side) {
   CHECK(std::fabs(t.player().origin[0] + 128) < 1 && std::fabs(t.player().origin[1]) < 1);
   CHECK(t.serve.rules.game.ents[0].s.type == gc::kRtcwTypePlayer);
   walks_into_the_crate(t, 0);
+}
+
+TEST(a_crate_on_a_path_is_followed_and_the_player_walks_after_it) {
+  Table<gc::RtcwRelease::kMulti> t;
+  t.run(1500);
+  g3::client_command(t.client, "team r 0 3 0 0");
+  t.run(500);
+  sv::RtcwEnt* crate = nullptr;
+  for (sv::RtcwEnt& e : t.serve.rules.game.ents)
+    if (e.r.linked && e.s.model == 1) crate = &e;
+  CHECK(crate != nullptr);
+  if (crate == nullptr) return;
+  // Two hundred along x in a second, from now, then resting there.
+  crate->s.pos.kind = gc::kRtcwTrLinearStop;
+  crate->s.pos.time = t.serve.rules.game.level_time;
+  crate->s.pos.duration = 1000;
+  crate->s.pos.delta[0] = 200;
+  t.run(1500);
+  CHECK_MSG(std::fabs(crate->r.origin.x - 200) < 0.01f,
+            "the crate stands at x " + std::to_string(crate->r.origin.x));
+  t.forward = 127;
+  t.run(3000);
+  // The crate's near face now at 424.
+  const float x = t.player().origin[0];
+  CHECK_MSG(x > 300 && x <= 424 - gc::kRtcwBoxHalf + 0.5f,
+            "the player stopped at x " + std::to_string(x));
+}
+
+TEST(a_seated_characters_command_runs_through_the_player_move) {
+  Table<gc::RtcwRelease::kSingle> t;
+  t.run(1500);
+  // A character seated in slot 1 by hand, as the campaign's seat leaves one, facing +x.
+  sv::RtcwGameRules& r = t.serve.rules;
+  gc::RtcwPlayerState& ps = r.game.clients[1];
+  ps = gc::rtcw_spawn_state({-200, 200, 40});
+  ps.client = 1;
+  ps.command_time = r.game.level_time;
+  sv::RtcwEnt& e = r.game.ents[1];
+  e.s.number = 1;
+  e.s.type = gc::kRtcwTypePlayer;
+  e.r.origin = {-200, 200, 40};
+  e.r.mins = {-gc::kRtcwBoxHalf, -gc::kRtcwBoxHalf, -24};
+  e.r.maxs = {gc::kRtcwBoxHalf, gc::kRtcwBoxHalf, 48};
+  e.r.contents = gc::kRtcwBody;
+  e.r.sv_flags = sv::kRtcwSvBot | sv::kRtcwSvCast;
+  g3::space_link(r.space, e);
+  // Its command each frame: straight ahead.
+  for (int i = 0; i < 40; ++i) {
+    r.game.level_time += 50;
+    gc::RtcwCommand& cmd = r.campaign.cast_commands[1];
+    cmd = gc::RtcwCommand{};
+    cmd.server_time = r.game.level_time;
+    cmd.forward_move = 127;
+    r.campaign.cast_fresh[1] = true;
+    sv::rtcw_rules_run_casts(r);
+    CHECK(!r.campaign.cast_fresh[1]);
+  }
+  CHECK_MSG(ps.origin[0] > -100, "the character stands at x " + std::to_string(ps.origin[0]));
+  CHECK(std::fabs(ps.origin[1] - 200) < 1);
+  CHECK(ps.ground_entity == gc::kRtcwEntityWorld);
+  // Its entity follows, linked where it stands, still one of the cast.
+  CHECK(e.r.linked && std::fabs(e.r.origin.x - ps.origin[0]) < 0.01f);
+  CHECK((e.r.sv_flags & sv::kRtcwSvCast) != 0);
 }

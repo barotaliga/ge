@@ -13,7 +13,11 @@
 // marks, lights, unused path corners), how many have no class (named in the notes), and how many
 // commands their script blocks hold and how many of those cannot run: they name something the map
 // lacks or miss a word the game needs (each named in the notes with its file and line). The
-// shipped scripts hold a few such commands in branches the maps never take.
+// shipped scripts hold a few such commands in branches the maps never take. With the maps' bot
+// maps there too (`maps/<map>_b0.aas`, `_b1.aas`: the small box's and the large box's), every
+// marker goto in a character's block (`gotomarker`, `walktomarker`, `crouchtomarker`) is tried
+// once from where the character spawns: the table counts, a map, the gotos, those whose marker the
+// map lacks and those the bot library finds a first move for.
 //
 // The team game's maps (`maps/mp_*`) are left out: their scripts use the multiplayer release's
 // own actions, which come with its rules.
@@ -28,10 +32,12 @@
 // ge:skill shooter labs
 // ge:test tests/rtcw_script_test.cpp
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -39,6 +45,7 @@
 #include "lab/lab.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_run.hpp"
@@ -108,8 +115,8 @@ bool load(lab::Lab& l, const std::string& content, Files& files) {
     for (const ge::vfs::ZipEntry& e : zip.entries) {
       const std::string path = lower(e.name);
       const bool bsp = ends_with(path, ".bsp");
-      if (path.rfind("maps/", 0) != 0 ||
-          (!ends_with(path, ".script") && !ends_with(path, ".ai") && !bsp))
+      if (path.rfind("maps/", 0) != 0 || (!ends_with(path, ".script") && !ends_with(path, ".ai") &&
+                                          !bsp && !ends_with(path, ".aas")))
         continue;
       if (path.rfind("maps/mp_", 0) == 0)
         continue;  // the team game's maps: their own actions (M77i)
@@ -232,6 +239,85 @@ struct WalkHost {
 };
 
 // Every map's entity lump spawned for the campaign, checked against its script's blocks.
+// A map's bot maps read on first use, with a bot library over each.
+struct BotWorlds {
+  std::array<std::unique_ptr<ge::gen3::Aas>, 2> aas;
+  std::array<std::unique_ptr<ge::gen3::BotLib>, 2> lib;
+  std::array<bool, 2> tried{};
+};
+
+ge::gen3::BotLib* world(BotWorlds& w, const Files& files, const std::string& stem, size_t i,
+                        lab::Lab& l) {
+  if (!w.tried[i]) {
+    w.tried[i] = true;
+    const auto f = files.find("maps/" + stem + (i == 0 ? "_b0.aas" : "_b1.aas"));
+    if (f == files.end()) return nullptr;
+    auto aas = std::make_unique<ge::gen3::Aas>();
+    std::string error;
+    const auto* bytes = reinterpret_cast<const uint8_t*>(f->second.data());
+    if (!ge::gen3::aas_read({bytes, f->second.size()}, *aas, error)) {
+      l.note(f->first + " does not read: " + error);
+      return nullptr;
+    }
+    w.lib[i] =
+        std::make_unique<ge::gen3::BotLib>(ge::gen3::bot_lib(*aas, ge::gen3::bot_settings()));
+    w.aas[i] = std::move(aas);
+  }
+  return w.lib[i].get();
+}
+
+// How far above its spawner a character is seated (the maps sink spawners into the floor).
+constexpr float kSeatRise = 9;
+
+struct GotoTally {
+  int64_t gotos = 0, no_marker = 0, routed = 0, no_map = 0;
+};
+
+// Every marker goto of one character's block tried once from where it spawns.
+void try_gotos(const sv::RtcwSpLevel& level, const sv::RtcwSpEntity& e,
+               const sv::RtcwScriptBlock& block, const sv::RtcwCastSetup& cast, BotWorlds& worlds,
+               const Files& files, const std::string& stem, lab::Lab& l, GotoTally& tally) {
+  using CA = sv::RtcwCastAction;
+  for (const sv::RtcwScriptEvent& ev : block.events) {
+    for (const sv::RtcwScriptAction& a : ev.actions) {
+      const auto op = static_cast<CA>(a.op);
+      if ((op != CA::kGotoMarker && op != CA::kWalkToMarker && op != CA::kCrouchToMarker) ||
+          a.words.empty())
+        continue;
+      ++tally.gotos;
+      const auto marker = std::find_if(
+          level.entities.begin(), level.entities.end(), [&](const sv::RtcwSpEntity& m) {
+            return m.spawn == sv::kRtcwSpawnAiMarker && lower(m.target_name) == lower(a.words[0]);
+          });
+      if (marker == level.entities.end()) {
+        ++tally.no_marker;
+        continue;
+      }
+      const size_t i = ge::classic::rtcw_cast_row(cast.character).large ? 1 : 0;
+      ge::gen3::BotLib* lib = world(worlds, files, stem, i, l);
+      if (lib == nullptr) {
+        ++tally.no_map;
+        continue;
+      }
+      sv::RtcwCastThink think;
+      sv::RtcwCastMove move;
+      sv::RtcwMoveBody body;
+      body.slot = 1;
+      body.origin = {e.origin[0], e.origin[1], e.origin[2] + kSeatRise};
+      body.think_s = 0.05f;
+      body.running_speed =
+          cast.attributes[static_cast<size_t>(ge::classic::RtcwCastAttribute::kRunningSpeed)];
+      body.on_ground = true;
+      sv::RtcwMoveGoal goal;
+      goal.at = {marker->origin[0], marker->origin[1], marker->origin[2]};
+      goal.entity = marker->number;
+      goal.marker = true;
+      goal.area = sv::rtcw_cast_goal_area(*worlds.aas[i], nullptr, 0, goal.at);
+      if (!sv::rtcw_cast_move_to(*lib, think, move, body, goal).failure) ++tally.routed;
+    }
+  }
+}
+
 void spawn_maps(lab::Lab& l, const Files& files) {
   lab::LabTable table{
       "Each map's entities spawned for the campaign",
@@ -242,6 +328,10 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   std::map<std::string, int> characters;  // character -> casts set up
   int64_t spawned = 0, no_class = 0, maps = 0, all_commands = 0, all_refused = 0;
   int64_t all_casts = 0, all_with_ai = 0, all_secrets = 0, all_treasure = 0;
+  GotoTally all_gotos;
+  lab::LabTable goto_table{"Each map's marker gotos tried once over its bot maps",
+                           {"map", "gotos", "no marker", "no bot map", "a first move"},
+                           {}};
   for (const auto& [path, text] : files) {
     if (!ends_with(path, ".ents")) continue;
     const std::string stem = path.substr(5, path.size() - 5 - 5);
@@ -272,6 +362,8 @@ void spawn_maps(lab::Lab& l, const Files& files) {
                                      ai != files.end() ? ai->second : std::string());
     int items = 0, scripted = 0, found = 0, commands = 0, refused = 0, casts = 0, with_ai = 0;
     int32_t secrets = 0;
+    BotWorlds worlds;
+    GotoTally gotos;
     for (const sv::RtcwSpEntity& e : level.entities) {
       items += e.item != 0;
       if (ge::classic::rtcw_cast_for_class(e.class_name) != ge::classic::RtcwCastCharacter::kNone) {
@@ -282,6 +374,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
         with_ai += has ? 1 : 0;
         secrets += has ? block.block.secrets : 0;
         ++characters[std::string(ge::classic::rtcw_cast_row(cast.character).name)];
+        if (has) try_gotos(level, e, block.block, cast, worlds, files, stem, l, gotos);
       }
       if (!e.scripted) continue;
       ++scripted;
@@ -302,6 +395,14 @@ void spawn_maps(lab::Lab& l, const Files& files) {
       }
     }
     all_commands += commands;
+    if (worlds.lib[0] != nullptr || worlds.lib[1] != nullptr) {
+      goto_table.rows.push_back({stem, std::to_string(gotos.gotos), std::to_string(gotos.no_marker),
+                                 std::to_string(gotos.no_map), std::to_string(gotos.routed)});
+      all_gotos.gotos += gotos.gotos;
+      all_gotos.no_marker += gotos.no_marker;
+      all_gotos.no_map += gotos.no_map;
+      all_gotos.routed += gotos.routed;
+    }
     all_refused += refused;
     all_casts += casts;
     // the player is a cast too: its block holds most of a level's secrets
@@ -338,6 +439,11 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   lab::LabTable kinds{"The characters the campaign's maps set up", {"character", "casts"}, {}};
   for (const auto& [name, count] : characters) kinds.rows.push_back({name, std::to_string(count)});
   l.table(kinds);
+  if (goto_table.rows.empty()) return;
+  l.table(goto_table);
+  l.metric("marker-gotos", static_cast<double>(all_gotos.gotos), "count");
+  l.metric("marker-gotos-without-marker", static_cast<double>(all_gotos.no_marker), "count");
+  l.metric("marker-gotos-moved", static_cast<double>(all_gotos.routed), "count");
 }
 
 void run(lab::Lab& l) {
@@ -351,7 +457,7 @@ void run(lab::Lab& l) {
   // The maps: every stem with a script file of either kind.
   std::map<std::string, std::pair<const std::string*, const std::string*>> maps;
   for (const auto& [path, text] : files) {
-    if (ends_with(path, ".ents")) continue;
+    if (ends_with(path, ".ents") || ends_with(path, ".aas")) continue;
     const bool ai = ends_with(path, ".ai");
     const std::string stem = path.substr(5, path.size() - 5 - (ai ? 3 : 7));
     (ai ? maps[stem].second : maps[stem].first) = &text;

@@ -731,6 +731,10 @@ namespace ge::shooterbots {
 //   numbers: docs/goals/M80b.md.
 // - `lavalip`: a jump's run over lava or slime brakes at the lip, or jumps when its flight lands,
 //   at any speed (pilot_jump.cpp; the lip's own rule asks a hop's 200 units/s).
+// - `runupbrink`: the brink guard (brink.hpp) also has a jump's run-up while it does not press
+//   the jump (fighter_parts.hpp `brink_feet_free`). dm2: the run-ups to the launcher's lava gap
+//   overshot its takeoff, 7 units from the lip. Duel seeds 1-12 +3.1 frags a match head to head,
+//   its side's lava deaths 5.3 -> 2.8 and 4.2 -> 2.8; 4on4 seeds 1-6 +3.3. On.
 // - `runupkeys`, `underway`: judging, in no preset. The numbers: docs/goals/M18r.md.
 enum class Feature : uint8_t {
   calm,
@@ -931,9 +935,10 @@ enum class Feature : uint8_t {
   quadrunner,
   hotjumps,
   lavalip,
+  runupbrink,
   trial,
 };
-constexpr size_t kFeatures = 199;
+constexpr size_t kFeatures = 200;
 // The feature's name as a command line or a console writes it ("swimaim").
 const char* feature_name(Feature f);
 

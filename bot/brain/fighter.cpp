@@ -1947,10 +1947,7 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   f.brink_note = -1;
   if (!dead && f.features[sb::Feature::brink]) {
     const sh::Edict& d = s.sv.edicts[static_cast<size_t>(me)];
-    const sb::PilotMode pm = f.bot.pilot.pilot.mode;
-    const bool free_feet = pm == sb::PilotMode::walk || pm == sb::PilotMode::strafe ||
-                           pm == sb::PilotMode::hop || pm == sb::PilotMode::idle ||
-                           pm == sb::PilotMode::arrived || pm == sb::PilotMode::wait;
+    const bool free_feet = brink_feet_free(f, cmd);
     // A flight the pilot proved lands safe (a gap trick's, or a hop by one) is not braked.
     if (free_feet && d.waterlevel == 0 && !f.bot.pilot.pilot.brink_free) {
       const sb::BrinkGuard bg =

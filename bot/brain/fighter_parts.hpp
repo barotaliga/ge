@@ -80,5 +80,15 @@ void noroute_watch(Fighter& f, sh::Vec3f me, double t, int32_t no_route_to, int3
 inline bool route_lost(const Fighter& f, int32_t i, double t) {
   return i >= 0 && i == f.noroute_item && t < f.noroute_until;
 }
+// Whether the brink guard (brink.hpp) has the feet: walking, strafing, hopping, standing or
+// waiting; and (`runupbrink`) a jump's run-up not pressing the jump this command, so a run that
+// overshoots its takeoff (dm2's launcher gap, its takeoff 7 units from the lip) is braked there.
+inline bool brink_feet_free(const Fighter& f, const sh::MoveCmd& cmd) {
+  const PilotMode pm = f.bot.pilot.pilot.mode;
+  if (pm == PilotMode::run_up)
+    return f.features[Feature::runupbrink] && (cmd.buttons & sh::kButtonJump) == 0;
+  return pm == PilotMode::walk || pm == PilotMode::strafe || pm == PilotMode::hop ||
+         pm == PilotMode::idle || pm == PilotMode::arrived || pm == PilotMode::wait;
+}
 
 }  // namespace ge::shooterbots::fighter_parts
