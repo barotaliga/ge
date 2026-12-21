@@ -487,6 +487,7 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
   // Its shots led on the round trip; hitscan not, where the server rewinds it.
   f.bot.lag_s = static_cast<float>(c.latency());  // live: the server's answers, smoothed
   f.bot.rewound = c.rewound();
+  f.weapons_stay = c.weapons_stay();
   f.hurt_from = s.mirror->hurt_from;  // the hits its client was told of
   const std::vector<std::string>& centres = c.centres();
   for (; s.arena_centred < centres.size(); s.arena_centred++)

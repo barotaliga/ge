@@ -766,7 +766,7 @@ void mind_hear(Fighter& f, const std::string& from, const std::string& text, dou
       const int32_t i = item_named(f, s.item, pp);
       if (i >= 0) {
         ItemSpot& it = f.items[static_cast<size_t>(i)];
-        it.present = it.confirmed = false;
+        it.present = it.confirmed = it.stays;
         it.timed = f.timing != MapSense::novice;
         double back = it.respawn_s * (it.timed ? 1.0 : kGuessLate);
         if (f.timing == MapSense::average && key_item(it)) back += (draw(f) - 0.5) * 10;
@@ -788,7 +788,7 @@ void mind_hear(Fighter& f, const std::string& from, const std::string& text, dou
       const int32_t i = item_named(f, s.item, nullptr);
       if (i >= 0) {
         ItemSpot& it = f.items[static_cast<size_t>(i)];
-        it.present = it.confirmed = false;
+        it.present = it.confirmed = it.stays;
         it.timed = true;
         it.back_at = t + s.secs;
       }
@@ -1697,6 +1697,10 @@ int32_t rush_detour(Fighter& f, const Stats& st, double t, int32_t quad) {
 bool small_match(const Fighter& f) {
   if (!f.team) return false;
   return f.mind.players > 0 ? f.mind.players <= kSmallMatch : f.team->members.size() <= 2;
+}
+
+bool small_habit(const Fighter& f, Feature x) {
+  return f.features[x] || (f.features[Feature::armfirst] && small_match(f));
 }
 
 float hold_reach(const Fighter& f, double t) {

@@ -615,6 +615,8 @@ EntityState entity_state(const QwServer& s, int e);
 // Player `about`'s state as client `to` is sent it (`to` -1: as any other player sees it: no
 // weapon frame, his command and the time since it).
 PlayerState player_state(const QwServer& s, int about, int to);
+// Whether the player in `slot` may see any of entity `e`'s box from his eye (the map's sets).
+bool entity_seen(const QwServer& s, int slot, int e);
 // The entities client `slot` sees now (its sight and its count's limit), by number, on its grid.
 void visible_entities(const QwServer& s, int slot, std::vector<EntityState>& out);
 // The look bytes of a state: see-through as share x 254 (0 when solid), size x 16 (1..255, 16

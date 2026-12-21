@@ -99,6 +99,10 @@ bool mirror_start(ClientMirror& m, const std::vector<sh::BrushModel>& models, co
 // The world as the client holds it now (see the header).
 void mirror_update(ClientMirror& m, const QwClientEnd& c);
 
+// Whether the rules a server's info names leave a taken weapon lying for the next player:
+// deathmatch 2, 3 (duels and 2on2) and 5, and a cooperative game.
+bool q1_weapons_stay(const std::string& serverinfo);
+
 // The box a classic item stands in, off its model's name: the brush-model boxes (health,
 // ammunition) from their corner, a powerup about its middle, anything else on its floor.
 void item_box(const std::string& model, sh::Vec3f& mins, sh::Vec3f& maxs);

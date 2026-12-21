@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_bsp_map_test.cpp
 #include "shooters_edge/server/bsp_map.hpp"
 
+#include <algorithm>
 #include <cstring>
 
 #include "brush/read.hpp"
@@ -39,6 +40,54 @@ bool map_sets(void* ctx, sh::Vec3f from, sh::Vec3f to, bool see) {
   const br::Map& m = map.map;
   const int32_t a = cluster_at(map, from), b = cluster_at(map, to);
   return see ? br::cluster_sees(m, a, b) : br::cluster_hears(m, a, b);
+}
+
+// How far round the eye the rows are joined: an eye on a leaf's edge, or predicted a little further
+// than the server has it, sees from both sides.
+constexpr float kEyeSlack = 8;
+
+void clusters_of_box(BspMap& b, const float lo[3], const float hi[3], uint32_t h) {
+  uint32_t leaves[64];
+  const uint32_t found = br::box_leaves(b.map, lo, hi, leaves, 64);
+  BoxMemo& m = b.boxes;
+  int n = 0;
+  for (uint32_t i = 0; i < std::min(found, 64u); i++) {
+    const int32_t c = b.map.leaves[leaves[i]].cluster;
+    if (c < 0 || std::find(m.cluster[h], m.cluster[h] + n, c) != m.cluster[h] + n) continue;
+    if (n == BoxMemo::kMost) {
+      n++;
+      break;
+    }
+    m.cluster[h][n++] = c;
+  }
+  m.count[h] = static_cast<uint8_t>(found > 64 ? BoxMemo::kMost + 1 : n);
+}
+
+bool box_seen(void* ctx, sh::Vec3f eye, sh::Vec3f lo, sh::Vec3f hi) {
+  BspMap& b = *static_cast<BspMap*>(ctx);
+  if (b.eye.seen.empty() || std::memcmp(b.eye.key, &eye, sizeof b.eye.key) != 0) {
+    const float at[3] = {eye.x, eye.y, eye.z};
+    br::clusters_seen_from(b.map, at, kEyeSlack, b.eye.seen);
+    std::memcpy(b.eye.key, &eye, sizeof b.eye.key);
+  }
+  const float box[6] = {lo.x, lo.y, lo.z, hi.x, hi.y, hi.z};
+  uint32_t k[6];
+  std::memcpy(k, box, sizeof k);
+  uint32_t h = 0;
+  for (const uint32_t v : k) h = (h ^ v) * 0x9e3779b1u;
+  h >>= 22;
+  BoxMemo& m = b.boxes;
+  if (!m.held[h] || std::memcmp(m.key[h], k, sizeof k) != 0) {
+    clusters_of_box(b, box, box + 3, h);
+    std::memcpy(m.key[h], k, sizeof k);
+    m.held[h] = true;
+  }
+  if (m.count[h] > BoxMemo::kMost) return true;
+  const std::vector<uint8_t>& seen = b.eye.seen;
+  return std::any_of(m.cluster[h], m.cluster[h] + m.count[h], [&](int32_t c) {
+    const size_t at = static_cast<size_t>(c) >> 3;
+    return at >= seen.size() || (seen[at] >> (c & 7) & 1) != 0;
+  });
 }
 
 }  // namespace
@@ -85,6 +134,7 @@ bool bsp_file_bounds(std::span<const uint8_t> bytes, sh::Vec3f& mins, sh::Vec3f&
 
 void use_map_sets(RulesCommon& s, const BspMap& map) {
   s.vis = &map_sets;
+  s.vis_box = &box_seen;
   s.vis_ctx = const_cast<BspMap*>(&map);
 }
 

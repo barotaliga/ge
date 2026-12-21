@@ -23,6 +23,7 @@ namespace {
 
 constexpr float kOwnPickup = 64;   // an item gone this near the player is its own pickup, units
 constexpr double kOwnLag_s = 0.3;  // a view this old may still send the item it took
+constexpr double kNotThisLife_s = 3600;  // `ItemSpot::stays`: a weapon owned, not back this life
 constexpr float kOwnReach =
     112;  // a gain on the bar is an item this near (a think at a run), units
 constexpr float kExploreFar = 600;  // a novice explores to a node at least this far, units
@@ -232,6 +233,7 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
     pack_now |= v.modelindex > 0 && static_cast<size_t>(v.modelindex) < s.models.size() &&
                 s.models[static_cast<size_t>(v.modelindex)] == "progs/backpack.mdl" &&
                 dist(v.origin, self) < kOwnReach;
+  for (ItemSpot& it : f.items) it.stays = f.weapons_stay && it.kind == ItemKind::weapon;
   const Stats was = f.bar;
   f.bar = st;
   if (was.health > 0 && st.health > 0) {
@@ -258,7 +260,7 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
         case ItemKind::armor3:
           return st.armor > was.armor;
         case ItemKind::weapon:
-          return (new_bits & it.weapon) != 0 || (new_bits == 0 && ammo);
+          return (new_bits & it.weapon) != 0 || (new_bits == 0 && ammo && !it.stays);
         case ItemKind::quad:
         case ItemKind::pent:
           return new_bits != 0;
@@ -331,7 +333,7 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
         it.known = true;
         news.learned = static_cast<int32_t>(i);
       }
-    } else if (looks && it.present) {
+    } else if (looks && it.present && !it.stays) {
       // Gone from its spot in sight: taken now (seen going, or its own pickup), or found gone.
       // Seen going only when it was there at the last look (one found gone is not timed).
       const bool saw_it_go = it.watched;
@@ -355,6 +357,12 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
       it.timed = false;
     }
     it.watched = looks && sent;
+    // One that stays is there for whoever lacks it, whoever took it; its owner gets nothing there.
+    if (it.stays) {
+      it.present = it.confirmed = (st.items & it.weapon) == 0;
+      it.timed = false;
+      it.back_at = it.present ? t : t + kNotThisLife_s;
+    }
   }
   return news;
 }

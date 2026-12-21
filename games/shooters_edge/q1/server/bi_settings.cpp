@@ -114,6 +114,11 @@ void bi_cvar_set(pg::Vm& vm) {
     console_print(s, std::string("cvar_set: variable ") + name + " not found");
     return;
   }
+  // THE LOOP'S STEP IS THE SERVER'S: a mod that asks for the shortest step (Frogbot's `sv_mintic
+  // 0.001`: "a frame every pass of the loop") means its game to keep to real time, and here the
+  // loop passes once a step. Taken as asked, each 13 ms frame moved the game on 1 ms, thirteen
+  // times too slow, and every player's moves were cut to 1 ms.
+  if (std::strcmp(name, "sv_mintic") == 0 || std::strcmp(name, "sv_maxtic") == 0) return;
   s.cvars.set(name, value, ge::console::Source::code);
   apply_settings(s);
 }

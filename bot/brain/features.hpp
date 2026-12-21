@@ -723,6 +723,13 @@ namespace ge::shooterbots {
 //   `hold_camp`, M80b): its item gone, at the hot file's attack spot nearest it; never in a 4on4,
 //   whose holders keep their items. On (Niclas's rule; small gains). The numbers:
 //   docs/goals/M80b.md.
+// - `armfirst`: A GUN FIRST IN A DUEL OR A 2ON2 (fighter_items.cpp `arms_first`): from the spawn
+//   until a gun that fights is his (the super nailgun, either launcher, the lightning gun) he
+//   goes to the quickest one by his run to it, away from the enemy, his feet on the way under fire
+//   too, and hunts no one; ammunition of guns he lacks is worth nothing to him. His goals there are
+//   `routetime`'s, `noroute`'s and `nogoal`'s (`small_habit`). People come back to a real gun in
+//   2.7 s at the middle of their duels (dm4, dm6), bots took 20: now 4.9. Head to head on dm4 and
+//   dm6, twelve seeds each way: +3.7 frags a 10-minute duel. The numbers: docs/goals/M100.md.
 // - `quadrunner`: A 4ON4 TEAM'S QUAD RUNNER (mind.cpp `quad_runner`, Niclas 2026-12-20): the
 //   team's best player by aim, moves and timing claims no area, roams, and always goes for the
 //   quad when it is due. On (Niclas's rule). The numbers: docs/goals/M80b.md.
@@ -936,9 +943,10 @@ enum class Feature : uint8_t {
   hotjumps,
   lavalip,
   runupbrink,
+  armfirst,
   trial,
 };
-constexpr size_t kFeatures = 200;
+constexpr size_t kFeatures = 201;
 // The feature's name as a command line or a console writes it ("swimaim").
 const char* feature_name(Feature f);
 

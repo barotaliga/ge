@@ -217,6 +217,7 @@ void run(gl::Lab& lab) {
   o.client_fed = lab.arg_num("client-fed") != 0;
   o.latency_ms = lab.arg_num("latency");
   o.antilag = lab.arg_num("antilag") != 0;
+  o.deathmatch = static_cast<int>(lab.arg_num("deathmatch"));
   o.lead_lag = lab.arg_num("lead") != 0;
   {
     // A weapon drill: its name in the hit table, the mod's bit for it (qw_hits.hpp's order).
@@ -1985,8 +1986,8 @@ const gl::LabSpec kSpec{
          "ms one way between every client and the server, jitter a tenth of it (50: a round trip "
          "of about 100 ms, a server across an ocean); 0: a LAN"},
         {"lead", "1", "0: the fighters do not lead their shots on the round trip (as on a LAN)"},
-        {"antilag", "0",
-         "1: the server rewinds hitscan to what the shooter saw, as KTX servers do"},
+        {"antilag", "0", "1: the server rewinds hitscan to what the shooter saw, as KTX does"},
+        {"deathmatch", "1", "the mode: 1 weapons go and come back, 3 they stay (a duel's)"},
         {"drill", "",
          "a weapon drill: every player holds only this weapon, its ammunition topped up "
          "(scattergun, double, spiker, heavy, grenades, rockets, arc); empty: a normal match"},

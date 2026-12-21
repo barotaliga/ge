@@ -236,6 +236,8 @@ The benchmarks hold `sebot` against each game's best-known bots, on our server, 
 faster than real time. `sebot-q3-versus` (`bot/q3/labs/`) seats Quake III Arena's own bots by
 `addbot` and joins the sebots over links of a set ping, in a duel, a free for all or team
 deathmatch, and counts each side's frags; a sweep over maps, skills and seeds sums its metrics.
+`sebot-q1-versus` (`bot/q1/labs/`) does it for a QuakeWorld mod with bots of its own (Frogbot):
+the mod's program on our server, its settings and key presses given as flags, one duel a run.
 When sebot loses a benchmark, why the other bot plays that part better is found out and its
 behaviour built into `bot/`, never its code. Where the other bot's licence is not one this tree's
 tier can take, a reader in a separate session writes the behaviour down and the implementer works
