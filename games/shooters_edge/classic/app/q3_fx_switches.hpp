@@ -79,6 +79,9 @@ struct Q3FxSwitches {
   // `r_lodCurveError` how far a curved patch keeps its detail, `r_subdivisions` how far a curved
   // patch's grid may stray from its curve, in map units (finer below the default 4).
   int32_t map_bright_bits = 2, bright_bits = 1;
+  // The classic picture's materials brightened as they are read (MaterialLook::picture_gamma), for
+  // a game whose brightness setting works on its pictures and not on the display; 1 leaves them.
+  float picture_gamma = 1;
   float curve_error = 250;
   float subdivisions = 4;
   // `r_vertexLight`: every surface lit by its corners' stored colours, no lightmap, each material
