@@ -87,6 +87,17 @@ TEST(the_carrier_runs_home_and_the_others_escort_or_keep_the_base) {
   CHECK(sb::ctf_target(v, t, 1, r[1], to) && to.x == 1200);  // to the carrier
 }
 
+TEST(an_escort_that_cannot_see_the_carrier_meets_him_at_home) {
+  // Not after the flag's last seen place (the stand he took it from): stood on, it is empty.
+  sb::CtfView v = view();
+  v.theirs.state = sb::CtfFlagState::carried;
+  v.theirs.carrier = 3;
+  auto t = team({100, 600, 1200, 1800});
+  t[2].known = false;
+  sh::Vec3f to;
+  CHECK(sb::ctf_target(v, t, 3, sb::CtfRole::escort, to) && to.x == 0);
+}
+
 TEST(a_dropped_flag_of_its_own_is_touched_by_the_nearest) {
   sb::CtfView v = view();
   v.ours.state = sb::CtfFlagState::dropped;

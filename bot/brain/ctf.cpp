@@ -103,9 +103,15 @@ bool ctf_target(const CtfView& v, const std::vector<CtfMember>& team, size_t me,
       }
       out = v.ours.base;
       return true;
-    case CtfRole::escort:
-      out = carrier_at(v.theirs, team);
+    case CtfRole::escort: {
+      // A mate out of sight takes their flag home: met there (where he waits while its own flag
+      // is away). After the flag's last seen place instead, escorts stood on the empty stand he
+      // took it from for half a minute.
+      bool seen = false;
+      for (const CtfMember& m : team) seen |= m.entity == v.theirs.carrier && m.known;
+      out = seen ? carrier_at(v.theirs, team) : v.ours.base;
       return true;
+    }
     case CtfRole::defend:
       out = v.ours.base;
       return true;
