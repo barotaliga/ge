@@ -9,11 +9,13 @@
 //   use. Doors sharing a `team` move as one, led by the first. A door that nothing names keeps no
 //   key; one named by anything but an AI door trigger or an invisible user is locked to that
 //   (only its named users open it); `key -1` is locked for good.
-// - **Use** (`rtcw_door_activate`): what a character does when its move touched a door. A door
+// - **Use** (`rtcw_door_use`): a character's move touched a door, or the player used one. A door
 //   at rest and not already in use opens, unless locked or the user lacks its key; the team's
 //   lead is the one used. Opening starts 50 ms on (the user's move ran before the clock moved).
 //   A swinging door that would open into its user (the user stands on the side it swings to)
-//   swings the other way.
+//   swings the other way. Used softly (`RtcwDoorManner`) it swings at half speed, both ways;
+//   kicked, it opens at twice its speed and shuts as usual. A door that always makes its noise
+//   (a cell's iron one, `type` 5) and a sliding one keep their speed however they are used.
 // - **The frame** (`rtcw_doors_frame`, after the movers moved): each lead whose path has run out
 //   reaches its end: an opened door waits `wait` (2 s; never with -1) and then shuts, a shut one
 //   rests. A toggle door waits for the next use.
@@ -44,6 +46,13 @@ namespace shooters_edge::server {
 
 enum class RtcwDoorState : uint8_t { kShut, kOpening, kOpen, kShutting };
 
+// How a door is used: plainly, softly (its user holds walk), or by a kick.
+enum class RtcwDoorManner : uint8_t { kPlain, kSoft, kKicked };
+
+// What came of a use: it opens, it is locked to this user, or it had no effect (no door, one
+// already moving or in use, or an open one).
+enum class RtcwDoorUse : uint8_t { kNothing, kLocked, kOpens };
+
 // What locks a door: nothing, the one key a player carries, being named by another entity, or
 // for good.
 inline constexpr int32_t kRtcwDoorKeyNone = 0, kRtcwDoorKeyCount = 2, kRtcwDoorKeyUnset = 3,
@@ -55,8 +64,10 @@ struct RtcwDoorPart {
   int32_t next = -1;  // the team's next part, -1 after the last
   bool swings = false;
   bool toggle = false, crusher = false;
-  bool no_flip = false;     // swinging: always the way it was built, whoever uses it
-  bool stays_open = false;  // swinging: once opened it never reaches its end (and is never used)
+  bool no_flip = false;       // swinging: always the way it was built, whoever uses it
+  bool stays_open = false;    // swinging: once opened it never reaches its end (and is never used)
+  bool always_heard = false;  // swinging: used softly or kicked, it still opens as if plainly
+  RtcwDoorManner manner = RtcwDoorManner::kPlain;  // how it was last used, until shut again
   RtcwDoorState state = RtcwDoorState::kShut;
   float shut[3] = {}, open[3] = {};  // sliding: the two places
   float axis[3] = {};                // swinging: the axis it turns about
@@ -100,9 +111,9 @@ void rtcw_doors_finish(RtcwDoors& doors, RtcwEnt* ents,
                        const std::vector<const RtcwSpawnPairs*>& all, int32_t level_ms);
 
 // A character's (or the player's) use of `entity` with its body at `user_at`, holding `keys`
-// (the keys stat). True when the door starts to open.
-bool rtcw_door_activate(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const float user_at[3],
-                        int32_t keys, int32_t level_ms);
+// (the keys stat).
+RtcwDoorUse rtcw_door_use(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const float user_at[3],
+                          int32_t keys, RtcwDoorManner manner, int32_t level_ms);
 
 // The lead `lead` moved this frame without being blocked: each part whose path ran out reaches
 // its end, and doors due to shut start shutting.
