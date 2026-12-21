@@ -1199,6 +1199,19 @@ shareware or demo install never counts), so a game loaded on its own keeps its o
   their brushes (`sh::Server::model_solids`); Quake II's rules run on a classic map by giving its
   point tree's cells brushes (`brush/cells.hpp`). An item keeps the middle of its floor where it
   was (`profiles::item_foot`), and the map's textures are read by its own game's adapter.
+- **Quake III Arena's maps and its own server**: its map in Quake or Quake II has its pads turned
+  into pushes that reach the same height, its teleporters' landings and its movers written with
+  the played game's words and its own defaults (`client/remix_arena_map.hpp`), and is drawn by its
+  materials in either look under the played game's own figures. Quake's or Quake II's map in Quake
+  III Arena is read by that game's server (`q3/server/q3_foreign_map.hpp`: pads aimed, doors that
+  touch teamed, landings raised, single-player things left out), which finds it in the install
+  `fs_basedir_<id>` names while `cr_enabled` is on, and its players, items and shots are lit from
+  the map's floors (`brush/light_probe.hpp`'s `floor_light_grid`). Quake III Arena's own bots join
+  there too: their bot map is built from the other game's map file and kept, as for any map
+  without one (`kits/gen3/botmap.hpp`). What a brush or a face means (glass, ladders, currents, no
+  marks) is carried between the families' bits by `brush/rule_bits.hpp`.
+- **Three games installed**: a map is looked for in the played game, then in each other full game
+  (`RemixState::other`, then `more`).
 - **The balance** (`profiles::RemixBalance`): the weapons a map gets are weighed by tier against
   the rest of its weapons: fewer than `cr_items_strong_min` strong ones and the best weak one is raised
   to the strong kind the map has fewest of; more than `cr_items_strong_share` of them strong and the

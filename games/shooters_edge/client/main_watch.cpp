@@ -292,7 +292,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     // Its server's remix: the level read from it. The window's own server of a game whose matches
     // are its own plays the player's own remix (sent as its settings, host_dedicated.hpp), which
     // its info never names: the player's settings go on standing.
-    // The level itself is the game's own: its server does the remix.
+    // A level of the game's own is read as it is: its server does the remix.
     const bool own_server = drawn_remote && adapter.game != nullptr && adapter.game->module_rules &&
                             cl::local_is(cl::local_server(), remote.server_name);
     if (own_server)
@@ -301,16 +301,20 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       told.follow(ds.serverinfo);
     remix_sync();
     cl::cancel_load(demo_load);  // the last level's reads may hold the folder replaced here
-    const cl::SearchPath& from =
+    const cl::SearchPath& own =
         remix.state.on && !own_server
-            ? remix.files
+            ? files
             : cl::demo_folder(bench_folder, args.basedir, args.game, ds, files, lines);
     for (const std::string& line : lines)  // a server joined plays from what the window has
       if (!drawn_remote) console.print("playdemo: " + line);
+    bench_map = cl::load_remixed_map(own, ds.map, &remix, error);
+    // While the remix is on, the other games' files too, whoever serves the level: another game's
+    // map, its players' figure, its sounds.
+    const cl::SearchPath& from =
+        remix.state.on && !remix.files.vfs.sources.empty() ? remix.files : own;
     if (locs_fetched) places.map.clear();  // the same map, with the file it just fetched
     locs_fetched = false;
     cl::map_started(places, adapter, from, ds.map);  // its place names, from where it played
-    bench_map = cl::load_named_map(from, ds.map, error);
     if (!bench_map) {
       if (!end_bench("the demo's map " + ds.map + ": " + error, t)) return exit_with(1);
       return kNextFrame;
@@ -356,7 +360,10 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   const bool remade = bench_map && (cl::remake_asked(playback, render_words.reload_asked) ||
                                     cl::figures_due(world.get(), demo_load, ds, paced));
   if (bench_map && (ds.models.size() > bench_models || remade)) {
-    const cl::SearchPath& from = bench_folder.path ? *bench_folder.path : files;
+    const bool others = !bench_map->from_game.empty() && !remix.files.vfs.sources.empty();
+    const cl::SearchPath& from = others              ? remix.files
+                                 : bench_folder.path ? *bench_folder.path
+                                                     : files;
     // A timedemo's grown list alone: the models read again in the world drawn, the map kept (a
     // played one reads the whole world on a thread while the last stays drawn).
     std::string grow_error;

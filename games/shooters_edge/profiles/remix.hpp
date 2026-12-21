@@ -21,7 +21,7 @@
 //   (Quake's small and mega health, its large ammunition boxes); a reading needs them
 //   all, the readings are tried in order (a variant's before the plain one), and the spawn's bits
 //   replace them. The bits above (which skills and modes the item is left out of) mean the same in
-//   both games and are kept.
+//   Quake and Quake II and are kept.
 // - **Not an item** (no prefix of `kItemPrefixes`): kept as it is (spawn points, lights, doors).
 //   An item its game does not read is dropped and counted, so a map never spawns a class the rules
 //   do not know.
@@ -39,14 +39,19 @@
 #include <string_view>
 
 #include "shooters_edge/classic/item_roles.hpp"
+#include "shooters_edge/profiles/built_games.hpp"
+#if SE_BUILT_Q3
+#include "shooters_edge/q3/defs/q3_item_roles.hpp"
+#endif
 
 namespace shooters_edge::profiles {
 
 // The spawnflags bits that say an item's variant; the rest are kept through a remix.
 inline constexpr int32_t kItemBits = ge::classic::kVariantBits;
 
-// The class names that are items, in either game: an item its game does not read is dropped.
-inline constexpr std::string_view kItemPrefixes[] = {"weapon_", "item_", "ammo_", "key_"};
+// The class names that are items, in every game: an item its game does not read is dropped.
+inline constexpr std::string_view kItemPrefixes[] = {"weapon_", "item_", "ammo_", "key_",
+                                                     "holdable_"};
 
 using ge::classic::GameItems;
 using ge::classic::ItemReading;
@@ -226,6 +231,9 @@ inline constexpr ItemSpawn kQ2Spawns[] = {
 inline constexpr GameItems kGameItems[] = {
     {"q1", kQ1Reads, kQ1Spawns},
     {"q2", kQ2Reads, kQ2Spawns},
+#if SE_BUILT_Q3
+    ge::classic::kQ3GameItems,
+#endif
 };
 
 // The items of `game`, or nullptr.
@@ -332,6 +340,13 @@ inline constexpr PoolItem kPoolItems[] = {
     {"q2", "q1", "item_health", "health", -1, 10},
     {"q2", "q1", "item_health_large", "health", -1, 25},
     {"q2", "q1", "item_armor_shard", "armour", -1, 2},
+    {"q3", "q1", "item_health_small", "health", -1, 5},
+    {"q3", "q1", "item_health", "health", -1, 25},
+    {"q3", "q1", "item_health_large", "health", -1, 50},
+    {"q3", "q1", "item_armor_shard", "armour", -1, 5},
+    {"q3", "q2", "item_health_small", "health", -1, 5},
+    {"q3", "q2", "item_health", "health", -1, 25},
+    {"q3", "q2", "item_health_large", "health", -1, 50},
     {"q1", "q2", "item_health", "health", 1, 15},
     {"q1", "q2", "item_health", "health", 0, 25},
 };
@@ -383,6 +398,7 @@ inline constexpr ItemFoot kItemFeet[] = {
     {"q1", "item_artifact_", {0, 0, -24}},
     {"q1", "", {0, 0, 0}},
     {"q2", "", {0, 0, -15}},
+    {"q3", "", {0, 0, -15}},
 };
 inline constexpr float kFootLift = 1;
 
@@ -465,7 +481,7 @@ inline const PackSpawn* pack_spawn(std::string_view from, std::string_view to,
                                    std::string_view class_name, int32_t spawnflags,
                                    const RemixPacks& packs);
 
-// Whether `class_name` is an item in either game (`kItemPrefixes`).
+// Whether `class_name` is an item in any game (`kItemPrefixes`).
 inline bool is_item_class(std::string_view class_name) {
   for (std::string_view p : kItemPrefixes)
     if (class_name.substr(0, p.size()) == p) return true;

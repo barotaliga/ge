@@ -96,6 +96,7 @@ struct Q3Settings {
   gc::Q3Feel feel{};
   float worn_speed = 0;
   const ge::shooter::CollisionSet* collision = nullptr;
+  bool remixed = false;  // the level is another game's map (classic remix), as clients are told
   // Another game's boxes for the players' body (the server's `sv_body`, read as a map starts;
   // shooter/body_boxes.hpp): standing, crouched and dead; null: the game's own.
   const ge::shooter::BodyBoxes* body = nullptr;

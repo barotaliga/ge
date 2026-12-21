@@ -317,8 +317,11 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   // A 46 map is read for one look. One read for the modern look has no classic picture to show
   // (its materials' stages were never made): it stays in the modern look until the window has
   // made it again (`look_stale`), as one read for the classic picture stays in that below.
-  const look::Look lk = f.materials && !materials_classic(*f.materials) ? look::Look::modern
-                                                                        : look::look_of(*f.picture);
+  // One another game plays has no classic picture to wait for, and is drawn in either look.
+  const bool waits = f.materials && materials_map(*f.materials) &&
+                     !materials_classic(*f.materials) &&
+                     look::look_of(f.made) != look::Look::classic;
+  const look::Look lk = waits ? look::Look::modern : look::look_of(*f.picture);
   const int p = lk == look::Look::classic ? 0 : 1;
   f.stops = look::custom_stops(*f.picture);
   f.on = f.picture->ce;
@@ -635,8 +638,8 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // Quake's classic look (not a 46 map's, not Quake II's): the effects' specks stepped by the
     // classic rules, each frame's handed to the pool as opaque squares that live that frame alone
     // (app/classic_particles.hpp); every other look flies them as thrown.
-    const bool quake_specks = lk == look::Look::classic && !f.materials &&
-                              f.picture->q2fx.part_shape < 0 && f.speck_palette.size() >= 768;
+    const bool quake_specks = lk == look::Look::classic && f.picture->q2fx.part_shape < 0 &&
+                              f.speck_palette.size() >= 768;
     if (quake_specks) {
       // Under vid_ref gl in the palette the 3D-card renderer uploaded (raised to its gamma).
       const bool gl = !f.picture->software() && f.speck_gamma > 0;
@@ -665,7 +668,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     // (not a 46 map's) as their renderers drew it (classic_specks.hpp: the software renderer's
     // square by `vid_ref`, the 3D card's dot times Quake II's gl_partscale / 2). The modern look
     // flies every game's specks at their own size: grown with depth, its sparks read as blobs.
-    const bool classic_specks = lk == look::Look::classic && !f.materials;
+    const bool classic_specks = lk == look::Look::classic;
     if (classic_specks) {
       const double forward[3] = {std::sin(view.heading) * std::cos(view.pitch),
                                  std::sin(view.pitch),

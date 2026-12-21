@@ -424,7 +424,7 @@ void q3_remote_world(Remote& r, const ge::brush::Map* level) {
   fresh.collision = q.predict.collision;
   fresh.body = q.predict.body;
   q.predict = fresh;
-  if (level == nullptr || level->family != ge::brush::Family::v46) return;
+  if (level == nullptr || level->models.empty()) return;
   const ge::shooter::CollisionSet* worn = q.predict.collision;
   q.tracer = std::make_shared<ge::brush::BrushTracer>(
       *level, worn != nullptr ? worn->trace_rules : ge::brush::TraceRules::q3);

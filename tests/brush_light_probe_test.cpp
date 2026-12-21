@@ -47,6 +47,30 @@ TEST(every_rooms_floor_is_found_under_a_point_over_it) {
   }
 }
 
+// The grid made of the floors' light: a point in the open holds the light under it, one in solid
+// none, and it is read as a stored one is.
+TEST(a_grid_of_the_floors_light_is_lit_in_the_open_and_dark_in_solid) {
+  const br::Map map = fixture_map();
+  const br::LightProbe probe = br::make_light_probe(map);
+  const br::LightGrid grid = br::floor_light_grid(probe, map);
+  CHECK(grid.points.size() ==
+        size_t(grid.count[0]) * size_t(grid.count[1]) * size_t(grid.count[2]) * 8);
+  size_t lit = 0, dark = 0, i = 0;
+  for (int z = 0; z < grid.count[2]; ++z)
+    for (int y = 0; y < grid.count[1]; ++y)
+      for (int x = 0; x < grid.count[0]; ++x, i += 8) {
+        const float at[3] = {grid.origin[0] + float(x) * grid.cell[0],
+                             grid.origin[1] + float(y) * grid.cell[1],
+                             grid.origin[2] + float(z) * grid.cell[2]};
+        const bool solid = map.leaves[br::leaf_at(map, at)].solid;
+        const bool stored = grid.points[i] + grid.points[i + 1] + grid.points[i + 2] != 0;
+        CHECK(!(solid && stored));
+        (stored ? lit : dark)++;
+      }
+  CHECK(lit > 0 && dark > 0);
+  CHECK(br::floor_light_grid({}, map).points.empty());
+}
+
 TEST(nothing_is_found_outside_the_map_or_above_its_reach) {
   const br::Map map = fixture_map();
   const br::LightProbe probe = br::make_light_probe(map);

@@ -40,6 +40,8 @@
 #include "shooters_edge/classic/content/fs_words.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/hot_append.hpp"
+#include "shooters_edge/client/installs.hpp"
+#include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/net/native.hpp"
 #include "shooters_edge/net/protocol.hpp"
@@ -123,7 +125,12 @@ struct Game {
   int32_t reserved = 0;    // sv_privateclients
   std::string reserved_password;  // sv_privatepassword
   std::string keywords;           // sv_keywords
-  std::string mod;                // the mod folder ("" the base game alone)
+  // Classic remix (`cr_enabled`): the installs of the games whose maps are played when this game's
+  // files hold none by the name (`fs_basedir_q1`, `fs_basedir_q2`), with their mission packs' maps
+  // while `cr_expansions`.
+  bool remix = false, remix_packs = true;
+  std::string installs[2];
+  std::string mod;  // the mod folder ("" the base game alone)
   // The map packs levels were played out of, by the alias clients fetch them under
   // (q3_packs.hpp `ge::gen3::map_pack_alias`, ".pk3" on): kept while the server runs, since a pack
   // going down to a client is sent from these bytes; replaced only when the pack itself changed.
@@ -152,11 +159,23 @@ struct Game {
   double now_s = 0;
 };
 
+// The games whose maps are played beside this one's while classic remix is on.
+std::vector<client::KnownGame> other_games(const Game& g);
+
 // The game's files as the rules and their bots read them, each name read kept for the level's
-// packs (`tell_packs`).
+// packs (`tell_packs`). While classic remix is on, a map file they lack is the other game's that
+// `map` finds: the bots build their bot map from it.
 inline std::function<bool(std::string_view, std::string&)> recorded_reader(Game& g) {
   return [&g, files = gc::content::file_reader(g.files)](std::string_view name, std::string& out) {
-    if (!files(name, out)) return false;
+    if (!files(name, out)) {
+      std::vector<uint8_t> other;
+      if (!g.remix || !name.starts_with("maps/") || !name.ends_with(".bsp") ||
+          !client::find_other_map(other_games(g), g.remix_packs,
+                                  std::string(name.substr(5, name.size() - 9)), other))
+        return false;
+      out.assign(other.begin(), other.end());
+      return true;
+    }
     if (std::find(g.read.begin(), g.read.end(), name) == g.read.end()) g.read.emplace_back(name);
     return true;
   };

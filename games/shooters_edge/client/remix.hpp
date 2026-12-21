@@ -56,6 +56,7 @@
 #include <utility>
 #include <vector>
 
+#include "brush/map.hpp"
 #include "console/cvar.hpp"
 #include "shooter/body_boxes.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -125,10 +126,11 @@ struct KnownGame {
 
 struct RemixState {
   bool on = false;
-  std::string other;          // the other full game's profile id ("" when off)
-  std::string other_basedir;  // its install
-  bool expansions = true;     // cr_expansions: the other game's mission packs mounted too
-  std::string why;            // when off but enabled: what is missing, in the game's words
+  std::string other;            // the other full game's profile id ("" when off)
+  std::string other_basedir;    // its install
+  std::vector<KnownGame> more;  // the full games past it, their maps playable too
+  bool expansions = true;       // cr_expansions: the other game's mission packs mounted too
+  std::string why;              // when off but enabled: what is missing, in the game's words
 };
 
 // The classic games this computer knows: the played one at `played_basedir`, the others from
@@ -182,15 +184,16 @@ bool remix_entities(std::string_view text, std::string_view from, std::string_vi
 // The line the console prints for a rewrite, in the game's words.
 std::string remix_line(const RemixReport& r, std::string_view to);
 
-// THE OTHER GAME'S FILES while the remix is on: its search path, opened from its install, with
-// the played game's own mounted over it, so another game's map reads its own wall textures and
-// sky while every model, sound and picture the played game's rules name is the played game's.
+// THE OTHER GAMES' FILES while the remix is on: the search path of the other game, opened from its
+// install, over those of every further full game (`RemixState::more`), with the played game's own
+// mounted over them all, so another game's map reads its own wall textures and sky while every
+// model, sound and picture the played game's rules name is the played game's.
 // The window keeps one and opens it again when the settings or the game change (`open_remix`).
 struct RemixFiles {
   RemixState state;
-  std::string played;              // the played game's profile id
-  SearchPath files;                // the other game's, the played game's over it (empty while off)
-  size_t other_sources = 0;        // how many of `files`' first sources are the other game's
+  std::string played;        // the played game's profile id
+  SearchPath files;          // the other games', the played game's over them (empty while off)
+  size_t other_sources = 0;  // how many of `files`' first sources are the other games'
   profiles::RemixBalance balance;  // the settings' (the window copies them before a load)
   std::string pack;  // the played game's mission pack folder, lower case ("" the base game)
   // The other game's weapons and armour the played game's rules wear (`cr_items`,
@@ -291,7 +294,9 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
 // The settings a game whose matches are its own server's (Quake III Arena) takes `r`'s parts by
 // from the next map, as name and value: `sv_wear` (the weapons worn, `cr_items`), `sv_physics`
 // (`cr_physics`) and `sv_body` (`cr_player_collision`), each "" while off or the game's own, so a
-// server still running goes back to its own when the remix is turned off.
+// server still running goes back to its own when the remix is turned off; then `cr_enabled`,
+// `cr_expansions` and, while on, each other full game's install (`fs_basedir_<id>`), whose maps the
+// server plays when its own files hold no map by the name.
 std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFiles& r);
 // The same from the player's settings as they stand now (`s`) and the `games` this computer knows
 // (`known_games`), nothing opened: a map asked for inside such a match goes straight to the
@@ -410,16 +415,30 @@ std::string_view voice_game(std::string_view asked, const RemixState& state,
 bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
                 const std::string& basedir, const std::string& game, std::string& error);
 
+// The console's line for a remix opened: whose maps can be played too.
+std::string remix_on_line(const RemixState& state);
+
 // The remix `s` asks for checked against the games the window knows (`base`, installs.hpp) and
 // opened into `r` (`remix_check`, `open_remix`); the console's line about it, "" when none.
 std::string open_remix_for(RemixFiles& r, const RemixSettings& s, const BaseGame& base,
                            std::string_view played, const std::string& basedir,
                            const std::string& game);
 
-// The map `name`: the played game's own from `files`, else (the remix on) the other game's from
+// The file of the map `name` out of the first of the `others` that holds one, its base game before
+// its mission packs (`expansions`, `cr_expansions`), into `bytes`; false when none does. Nothing
+// stays open: for a server that plays another game's map now and then (Quake III Arena's own,
+// q3/net/q3_dedicated.hpp), where a window keeps `RemixFiles` open.
+bool find_other_map(std::span<const KnownGame> others, bool expansions, const std::string& name,
+                    std::vector<uint8_t>& bytes);
+
+// The game whose maps are of `family`: "q1", "q2" or "q3" ("" for a family no game here has).
+std::string_view game_of_family(ge::brush::Family family);
+
+// The map `name`: the played game's own from `files`, else (the remix on) another game's from
 // `remix->files`, its items made the played game's (`said`: the line saying so). A map of brushes
-// Quake plays is played on its programs' rules, traced through its brushes; a map of
-// clip hulls Quake II would play is refused for now in the game's words.
+// Quake plays is played on its programs' rules, traced through its brushes; a map of clip hulls
+// another game plays is given brushes (brush/cells.hpp). Quake III Arena's own server makes the
+// entities its own (q3/server/q3_map_level.hpp), so a map for it keeps its text here.
 std::unique_ptr<LoadedMap> load_remixed_map(const SearchPath& files, const std::string& name,
                                             const RemixFiles* remix, std::string& error,
                                             std::string* said = nullptr);
