@@ -292,14 +292,26 @@ std::vector<KnownGame> known_games(const BaseGame& base, std::string_view played
     g.id = std::string(p.id);
     g.basedir = p.id == played ? played_basedir : base.dir(p.id);
     std::string found, why;
-    if (g.basedir.empty() || !remixes(p) || !check_game_folder(g.basedir, &found, &why, p))
-      continue;
+    // Every game installed, its matches its own server's or not (Quake III Arena's: played, it
+    // takes the other game's parts by its server's settings; installed, it lends its announcer
+    // and its bots); `remix_check` keeps the other game to one whose maps the remix can mount.
+    if (g.basedir.empty() || !check_game_folder(g.basedir, &found, &why, p)) continue;
     g.basedir = found;
     g.edition = edition_of(found, p);
     out.push_back(std::move(g));
   }
   return out;
 }
+
+namespace {
+
+// Whether the game `id`'s files and maps may be the other game's (game_folder.hpp's `remixes`).
+bool remixed_in(std::string_view id) {
+  const ge::classic::content::Profile* p = ge::classic::content::find_profile(id);
+  return p != nullptr && remixes(*p);
+}
+
+}  // namespace
 
 RemixState remix_check(const RemixSettings& s, std::string_view played,
                        std::span<const KnownGame> games) {
@@ -310,7 +322,7 @@ RemixState remix_check(const RemixSettings& s, std::string_view played,
   for (const KnownGame& g : games) {
     if (g.id == played) {
       played_full = played_full || g.edition == Edition::full;
-    } else if (g.edition == Edition::full && other == nullptr) {
+    } else if (g.edition == Edition::full && other == nullptr && remixed_in(g.id)) {
       other = &g;
     }
   }
@@ -457,6 +469,19 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
   // Quake II's sounds on rules of another game: its footsteps too, at each stride of a run.
   if (r.heard == "q2" && r.played != "q2") lines.emplace_back("set g_footsteps 1");
   return lines;
+}
+
+std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFiles& r) {
+  const bool dressed = r.state.on && !r.mod_rules;
+  const std::string_view wear = !dressed             ? std::string_view()
+                                : r.arms != nullptr  ? r.arms->items
+                                : r.looks != nullptr ? r.looks->items
+                                                     : std::string_view();
+  const std::string_view physics =
+      r.state.on && r.physics != nullptr ? r.physics->physics : std::string_view();
+  return {{"sv_wear", std::string(wear)},
+          {"sv_physics", std::string(physics)},
+          {"sv_body", std::string(r.state.on ? r.body : std::string_view())}};
 }
 
 std::vector<std::string> remix_info_lines(const RemixFiles& r) {

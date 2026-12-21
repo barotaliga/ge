@@ -110,6 +110,7 @@ struct MetalSide::Impl {
                        const float clear_rgba[4], metal::RateMap& rate, std::string* why);
 
   ~Impl() {
+    if (last) last->waitUntilCompleted();  // the GPU done with the images before they go
     for (metal::Image& im : images) {
       if (im.surface != nullptr) CFRelease(im.surface);
     }
@@ -119,9 +120,26 @@ struct MetalSide::Impl {
     return which == 0 || which > images.size() ? nullptr : &images[which - 1];
   }
 
-  // One command buffer: wait on the images' events, record, signal `done`, commit and wait.
+  // The last command buffer committed, kept to read its status at the next one (and waited on
+  // before the images go).
+  NS::SharedPtr<MTL::CommandBuffer> last;
+
+  // Whether the last command buffer failed on the GPU; it does not wait for one still running.
+  bool last_failed(std::string* why) {
+    if (!last || last->status() != MTL::CommandBufferStatusError) return false;
+    last.reset();
+    *why = "The Metal side path's commands failed on the GPU.";
+    return true;
+  }
+
+  // One command buffer: wait on the images' events, record, signal `done` and commit. The CPU
+  // waits for the GPU only when `wait` asks (a read-back); otherwise Dawn's access to the images
+  // begins behind `done`, so the GPU keeps the order and the CPU goes on to the next frame. A
+  // failure of a command buffer that was not waited on is reported by the next call.
   template <class Record>
-  bool run(std::initializer_list<metal::Image*> ims, Record&& record, std::string* why) {
+  bool run(std::initializer_list<metal::Image*> ims, Record&& record, std::string* why,
+           bool wait = false) {
+    if (last_failed(why)) return false;
     NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();
     MTL::CommandBuffer* cb = queue->commandBuffer();
     for (metal::Image* im : ims) {
@@ -132,15 +150,19 @@ struct MetalSide::Impl {
     record(cb);
     cb->encodeSignalEvent(done.get(), ++done_value);
     cb->commit();
-    cb->waitUntilCompleted();
-    const bool ok = cb->status() == MTL::CommandBufferStatusCompleted;
+    last = NS::RetainPtr(cb);
+    bool ok = true;
+    if (wait) {
+      cb->waitUntilCompleted();
+      ok = cb->status() == MTL::CommandBufferStatusCompleted;
+    }
     pool->release();
     if (!ok) *why = "The Metal side path's commands failed on the GPU.";
     return ok;
   }
   template <class Record>
-  bool run(metal::Image* im, Record&& record, std::string* why) {
-    return run({im}, std::forward<Record>(record), why);
+  bool run(metal::Image* im, Record&& record, std::string* why, bool wait = false) {
+    return run({im}, std::forward<Record>(record), why, wait);
   }
 
   // A render pass over the image's texture, cleared to `rgba`.

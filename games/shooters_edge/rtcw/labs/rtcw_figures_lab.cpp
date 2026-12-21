@@ -36,6 +36,7 @@
 #include "assets/model.hpp"
 #include "assets/tga.hpp"
 #include "brush/jpeg.hpp"
+#include "core/prng.hpp"
 #include "lab/lab.hpp"
 #include "lab/model_view.hpp"
 #include "lab/raster.hpp"
@@ -46,6 +47,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_head.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_pose.hpp"
 #include "vfs/search.hpp"
@@ -292,6 +294,76 @@ cl::RtcwArmourSet armour_of(const std::string& model) {
   return cl::RtcwArmourSet::kNone;
 }
 
+// One character's face: its head frames, then talking to a made voice (above).
+void faces(lab::Lab& l, const Files& files, const ge::gen3::LodFind& find, const std::string& name,
+           cl::RtcwFigureFallback fallback, cl::RtcwRelease release) {
+  const size_t slash = name.find('/');
+  const std::string model = name.substr(0, slash);
+  const std::string skin = slash == std::string::npos ? "default" : name.substr(slash + 1);
+  cl::RtcwFigure fig;
+  std::string why;
+  if (!cl::load_rtcw_figure(find, model, skin, head_for(files, model, skin), fallback, release,
+                            &fig, &why) ||
+      fig.head.model.levels.empty()) {
+    l.note("no face drawn: " + name + ": " + why);
+    return;
+  }
+  const int frames = int(fig.head.model.levels[0].frames.size());
+  constexpr int kFace = 110, kAcross = 8, kRowsDrawn = 3;
+  lab::Picture sheet = lab::create_picture(kAcross * kFace, kRowsDrawn * kFace, {24, 26, 32});
+  const auto draw_face = [&](int x, int y, const mo::FramePair& at, bool blink,
+                             const std::string& label) {
+    cl::RtcwFigurePose pose;
+    pose.head_frames = at;
+    pose.blink = blink;
+    cl::RtcwPosedFigure posed;
+    cl::pose_rtcw_figure(fig, pose, &posed);
+    std::erase_if(posed.meshes,
+                  [](const cl::RtcwMesh& m) { return m.part != "head" && m.part != "tag_mouth"; });
+    lab::Shape shape;
+    ge::assets::Model look;
+    to_shape(files, posed, &shape, &look);
+    const ge::assets::Box box = lab::shape_box(shape);
+    const lab::ViewCam cam = lab::orbit_cam(box, 20, 5, 30, 0.95, 1.0);
+    lab::draw_shape(sheet, x, y, kFace, kFace, cam, look, shape, lab::ViewStyle{}, box.min[1]);
+    lab::draw_text(sheet, x + 3, y + 3, label, {230, 230, 230});
+  };
+  for (int k = 0; k < 2 * kAcross; ++k) {
+    const int frame = std::min(k, frames - 1);
+    draw_face((k % kAcross) * kFace, (k / kAcross) * kFace, {frame, frame, 0}, false,
+              std::to_string(frame));
+  }
+  // Talking: a voice swelling and falling over two seconds, the face stepped every 10 ms.
+  cl::RtcwHeadClock clock;
+  ge::core::Rng rng = ge::core::make_rng(77);
+  const auto draw = [&rng]() { return int32_t(ge::core::next(rng) * 32768.0); };
+  int blinks = 0, shown = 0;
+  for (int32_t now = 10; now <= 2000 && shown < kAcross; now += 10) {
+    const int32_t phase = (now / 10) % 50;
+    const int32_t voice = phase < 25 ? phase * 10 : (50 - phase) * 10;
+    cl::RtcwHeadNow at = cl::step_rtcw_head(
+        clock, {.now = now, .voice = voice, .first = fig.table.head_clips[0].first}, draw);
+    at.frames.from = std::min(at.frames.from, frames - 1);
+    at.frames.to = std::min(at.frames.to, frames - 1);
+    blinks += at.blink ? 1 : 0;
+    if (now % 250 == 0) {
+      draw_face(shown * kFace, 2 * kFace, at.frames, at.blink,
+                std::to_string(now) + "ms" + (at.blink ? " blink" : ""));
+      ++shown;
+    }
+  }
+  l.metric("head-frames", double(frames), "count");
+  l.metric("blink-steps", double(blinks), "count");
+  l.shot({"faces",
+          "RTCW FACE: " + name,
+          "The head's frames (top two rows: the neutral and the happy mouths, closed to wide), "
+          "then the face talking to a made voice through the game's face clock, every 250 ms.",
+          "mouths opening across each row, the talking strip's mouths following the voice, eyes "
+          "shut where it says blink, the face never torn from its frames",
+          {{"face", name}}},
+         sheet);
+}
+
 std::vector<std::string> split(const std::string& s) {
   std::vector<std::string> out;
   size_t at = 0;
@@ -463,6 +535,8 @@ void run(lab::Lab& l) {
         {"damage", std::to_string(damage)},
         {"content", content.empty() ? "fixture" : "packs"}}},
       sheet);
+  const std::string face = l.arg("face");
+  faces(l, files, find, face.empty() ? names.front() : face, fallback, release);
   if (!content.empty() && loaded == 0)
     l.fail("rtcw-figures: no character loaded", "next: read the table of failures");
 }
@@ -485,6 +559,7 @@ const lab::LabSpec kSpec{
         {"weapons", "", "weapon folder a character, in order (- none; empty: the sheet's)"},
         {"flash", "0", "1: each weapon's flash shown"},
         {"damage", "0", "the heavy casts' damage bits (each plate whole, cracked or broken)"},
+        {"face", "", "model/skin whose face is drawn (empty: the sheet's first)"},
     },
     "",
     run,

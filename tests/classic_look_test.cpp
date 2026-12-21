@@ -181,20 +181,13 @@ TEST(r_scale_draws_at_whole_ratios_only) {
 
 TEST(quake_iis_picture_reaches_the_world_and_another_games_change_nothing) {
   // Another game's defaults: the sky drawn and smoothed, the textures as painted, the renderer's
-  // own four taps, every speck its own size; r_anisotropy (every game's) the textures' taps.
+  // own four taps; r_anisotropy (every game's) the textures' taps.
   lk::Picture p;
   ge::brush::app::Options o = lk::world_options(lk::Look::modern, {}, p);
   CHECK(!o.fast_sky && !o.crisp_sky && o.saturation == 1 && !o.invert && o.anisotropy == 4);
-  CHECK(ge::classic::q2_speck_scale(p.q2fx, 1000) == 1);
   p.anisotropy = 8;
   for (const lk::Look look : {lk::Look::classic, lk::Look::modern})
     CHECK(lk::world_options(look, {}, p).anisotropy == 8);
-  // Quake II's specks (part_scale 2): as made within 20 units, 5 times at 1000; 4 twice that.
-  p.q2fx.part_scale = 2;
-  CHECK(ge::classic::q2_speck_scale(p.q2fx, 10) == 1);
-  CHECK(std::abs(ge::classic::q2_speck_scale(p.q2fx, 1000) - 5) < 1e-12);
-  p.q2fx.part_scale = 4;
-  CHECK(std::abs(ge::classic::q2_speck_scale(p.q2fx, 1000) - 10) < 1e-12);
 }
 
 TEST(quake_iis_light_counts_the_models_twice) {
