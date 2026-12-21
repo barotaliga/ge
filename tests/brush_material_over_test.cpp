@@ -127,7 +127,7 @@ TEST(a_frames_records_fit_what_the_device_binds) {
   const uint64_t small = 100 * sizeof(ba::StageRecord) + 7;
   CHECK(records_room(scene, meshes, true, small) == 100);
   scene.portals.resize(1);
-  CHECK(records_room(scene, meshes, true, open) > 2 * 1000 * each);
+  CHECK(records_room(scene, meshes, true, open) > std::size_t{2000} * each);
   CHECK(records_room(scene, meshes, true, small) == 100);
 }
 
