@@ -32,6 +32,8 @@ record), never included.
 | `gen3/server_message.hpp/.cpp`, `server_message_impl.hpp` | A server's message: game state, server commands, snapshots, downloads, what a client keeps (`ServerStream`), over the game's `Records` (entity and player state, their codecs); the templates are instantiated by the game in one file |
 | `gen3/packs.hpp/.cpp` | Packs told to clients: ids (MD4 words, `brush/md4.hpp`), the pure claim and judge, the system info's pairs, map pack aliases, a pack sent in blocks; the game's `PackGame` (own packs, program files, which reads count) |
 | `gen3/server_end.hpp/.cpp`, `server_end_impl.hpp` | A server end: the handshake and refusals, slots, the game state, commands until acknowledged, snapshots as deltas, the remote console, client messages into events; over the game `G` (records, move, protocol, seats, single-player type, own packs, keyed move codec), instantiated by the game in one file |
+| `gen3/serve.hpp`, `serve_impl.hpp` | A match served: the rules behind the server end, levels (settle frames, baselines, clients connected again, seated players back in), frames on the game's step, the rules' asks carried, each client's view by its eyes and the game's pick, restarts, the menu's pause and resting; over a CRTP derived type `D` that answers the rules' table of calls (`Serve<D, G, Text>`, `ServeView`, `serve_pair`), instantiated by the game in one file |
+| `gen3/spots.hpp` | A level's start spots: the walk over a class through the game's find (`each_of_class`) and whether a body's box on a spot meets a player (`space_spot_free`); the game keeps its own pick |
 | `gen3/client_end.hpp/.cpp`, `client_end_impl.hpp` | A client end: the handshake's steps, messages out with moves repeated, the server's stream in, events, a pack fetched, a recording of what it plays; over the same game `G` (plus its keyed move writer and the player's `command_time`), instantiated by the game in one file |
 | `gen3/space.hpp`, `space_impl.hpp` | The entity space: sectors, links (the box a predicting client reads), box queries, traces and contents through the map and the entities together; over a game `G` (its entity's link record, its trace, its marks), the map's half a `Collide` seam, instantiated by the game in one file |
 | `gen3/brush_collide.hpp`, `brush_collide_impl.hpp` | The space's map half over a brush tracer: brush models moved and turned, boxes by the space's own clip, the version 38 ladder bit; the game's trace also names `surface_flags` |
@@ -81,6 +83,7 @@ and records; the kit never includes the game. What a game hands in:
 | The bot library and the bot map | Its body record (`BotSettings::body`), its move numbers (`AasPhysics`), its world each frame, its `BlastGear`; the contents bits named as its own |
 | Module hosting | Its own table of call numbers per module (rules, client game, menus); `ModuleCore` and `ScreenModule` answer the calls they share |
 | The browser's answers | Its heartbeat word; the master port stays the game's |
+| The served match | A type deriving from `Serve<D, G, Text>` that answers the rules' calls (`rules_start`, `rules_connect`, `rules_move`, the asks read and emptied, the world's entities and players, its info and system pairs, a slot's score and name), its transport (`serve_end`, `serve_admit`, `pump_in`, `pump_out`), its settings (`config.frame_ms`, seed, host name) and its `kPick`; seated players (bots, a campaign's characters) come back through `rejoin` and send commands as clients do |
 
 **One file instantiates each template.** A part over a game's types keeps its definitions in an
 `_impl.hpp`. Only the game's one file includes it, followed by explicit instantiations at global
@@ -88,7 +91,7 @@ scope (`template bool ge::gen3::read_server_message<Q3Records>(...);`). Everyone
 the declaring header. The game keeps its old names as aliases (`using Q3ServerStream =
 ge::gen3::ServerStream<Q3Records>`), so its callers do not change. Quake III Arena's instantiating
 files are the pattern: `q3/net/q3_server_message.cpp`, `q3_space.cpp`, `q3_brush_collide.cpp`,
-`q3/net/q3_net_server.cpp`, `q3_net_client.cpp`, `q3_tv.cpp` and `q3/client/q3_demo_dm68.cpp`.
+`q3/net/q3_net_server.cpp`, `q3_serve.cpp` (a class template: `template struct ge::gen3::Serve<...>;`), `q3_net_client.cpp`, `q3_tv.cpp` and `q3/client/q3_demo_dm68.cpp`.
 A game whose releases differ on the wire (Return to Castle Wolfenstein's single player and
 multiplayer) keeps one set of records and one `Records` template over the release
 (`RtcwRecords<RtcwRelease::kSingle>`, `rtcw/server/rtcw_server_message.hpp`), each release
