@@ -183,7 +183,7 @@ sv::RtcwCollide nothing_there() {
 }  // namespace
 
 // Characters join a frame at a time into client slots, the awake one's spawn event runs, and once
-// in it sees the player.
+// in it sees the player and goes into combat.
 TEST(casts_join_and_look) {
   sv::RtcwGame game;
   sv::rtcw_game_begin(game, gc::kRtcwGameSingle, 1);
@@ -235,6 +235,10 @@ TEST(casts_join_and_look) {
   CHECK(c.minds[1].seen[0].seen_at == 450);
   CHECK(c.minds[0].seen[1].seen_at == 450);
   CHECK(c.minds[1].seen[2].seen_at == 0);  // fritz is asleep
+  // Hans holds the player as an enemy from the first sighting and looks out: into combat.
+  CHECK(c.minds[1].state == gc::RtcwCastState::kCombat);
+  CHECK(c.moods[1].enemy == 0 && c.moods[1].last_enemy == 0);
+  CHECK(c.minds[2].state == gc::RtcwCastState::kRelaxed);
 }
 
 // Out of single player the step does nothing.

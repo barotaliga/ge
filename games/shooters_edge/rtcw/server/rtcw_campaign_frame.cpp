@@ -69,12 +69,18 @@ class Host {
     if (arrive(owner(s).number)) s.status.flags &= ~kRtcwScriptMoving;
   }
 
-  // Script event `kind` with `params` to the script of client slot `slot`, when it has one.
-  void cast_event(int32_t slot, RtcwCastEvent kind, std::string_view params) {
+  // Script event `kind` with `params` to the script of client slot `slot`, when it has one:
+  // whether the script answers it, and whether it denied the action that asked.
+  RtcwMoodAnswer cast_event(int32_t slot, RtcwCastEvent kind, std::string_view params) {
     const int32_t at = c_.script_of[static_cast<size_t>(slot)];
-    if (at < 0) return;
-    rtcw_script_event(c_.scripts[static_cast<size_t>(at)].script, static_cast<uint8_t>(kind),
-                      params, game_.level_time, *this);
+    bool& denied = c_.denied[static_cast<size_t>(slot)];
+    denied = false;
+    if (at < 0) return {};
+    RtcwScript& s = c_.scripts[static_cast<size_t>(at)].script;
+    const auto k = static_cast<uint8_t>(kind);
+    const bool found = rtcw_script_answer(s, k, params) >= 0;
+    rtcw_script_event(s, k, params, game_.level_time, *this);
+    return {found, denied};
   }
 
   // A backup while moving: the entity stops where it is now.
@@ -194,6 +200,9 @@ class Host {
       case RtcwCastAction::kMissionFailed:
         rtcw_mission_failed(c_.mission, a.text, game_.level_time);
         return true;
+      case RtcwCastAction::kDeny:
+        c_.denied[static_cast<size_t>(owner(s).number)] = true;
+        return true;
       case RtcwCastAction::kChangeLevel: {
         RtcwFade fade;
         rtcw_mission_change_level(c_.mission, rtcw_change_level_read(a.text), player_alive(),
@@ -310,6 +319,10 @@ RtcwWatchBody watch_body(const RtcwGame& game, const RtcwCampaign& c, int32_t sl
     b.fov = attribute(A::kFov);
     b.alertness = attribute(A::kAlertness);
     b.inner_radius = attribute(A::kInnerDetectionRadius);
+    const RtcwMood& m = c.moods[static_cast<size_t>(slot)];
+    b.fought = m.last_enemy >= 0;
+    b.has_enemy = m.enemy >= 0;
+    b.blind_until = m.script_blind_until;
   }
   if (!b.in_use) return b;
   b.health = ps.stats[gc::kRtcwStatHealth];
@@ -331,30 +344,59 @@ std::string_view name_of(const RtcwCampaign& c, int32_t slot) {
   return at < 0 ? std::string_view{} : std::string_view{c.casts[static_cast<size_t>(at)].name};
 }
 
-struct WatchCalls {
+struct MoodCalls {
+  RtcwGame* game;
   RtcwCampaign* c;
   Host* host;
+};
+
+RtcwMoodHost mood_host(MoodCalls& calls) {
+  RtcwMoodHost h;
+  h.ctx = &calls;
+  h.event = [](void* ctx, int32_t slot, RtcwCastEvent kind, std::string_view params) {
+    return static_cast<MoodCalls*>(ctx)->host->cast_event(slot, kind, params);
+  };
+  h.name = [](void* ctx, int32_t slot) { return name_of(*static_cast<MoodCalls*>(ctx)->c, slot); };
+  h.sight_sound = [](void* ctx, int32_t) { ++static_cast<MoodCalls*>(ctx)->c->waiting; };
+  h.turned = [](void* ctx, int32_t, gc::RtcwCastState, gc::RtcwCastState) {
+    ++static_cast<MoodCalls*>(ctx)->c->waiting;  // the change's animation
+    return 0;
+  };
+  h.still = [](void* ctx, int32_t slot) {
+    gc::RtcwPlayerState& ps =
+        static_cast<MoodCalls*>(ctx)->game->clients[static_cast<size_t>(slot)];
+    ps.legs_timer = 0;
+    ps.torso_timer = 0;
+  };
+  return h;
+}
+
+struct WatchCalls {
+  RtcwCampaign* c;
+  RtcwMoodHost mood;
+  int32_t time;
 };
 
 void watch_call(void* ctx, const RtcwWatchCall& call) {
   auto& w = *static_cast<WatchCalls*>(ctx);
   switch (call.kind) {
     case RtcwWatchCallKind::kSight:
-      w.host->cast_event(call.slot, RtcwCastEvent::kSight, name_of(*w.c, call.about));
+      w.mood.event(w.mood.ctx, call.slot, RtcwCastEvent::kSight, name_of(*w.c, call.about));
       break;
     case RtcwWatchCallKind::kEnemySight:
-      w.host->cast_event(call.slot, RtcwCastEvent::kEnemySight, name_of(*w.c, call.about));
+      w.mood.event(w.mood.ctx, call.slot, RtcwCastEvent::kEnemySight, name_of(*w.c, call.about));
       break;
     case RtcwWatchCallKind::kEnemySightCorpse:
-      w.host->cast_event(call.slot, RtcwCastEvent::kEnemySightCorpse, name_of(*w.c, call.about));
+      w.mood.event(w.mood.ctx, call.slot, RtcwCastEvent::kEnemySightCorpse,
+                   name_of(*w.c, call.about));
       break;
     case RtcwWatchCallKind::kFriendSightCorpse:
-      w.host->cast_event(call.slot, RtcwCastEvent::kFriendlySightCorpse, "");
+      w.mood.event(w.mood.ctx, call.slot, RtcwCastEvent::kFriendlySightCorpse, "");
       break;
     case RtcwWatchCallKind::kGoAlert:
-      // The state's change and its `statechange` event come with the characters' moods.
-      w.c->minds[static_cast<size_t>(call.slot)].state = gc::RtcwCastState::kAlert;
-      ++w.c->waiting;
+      rtcw_cast_turn(call.slot, w.c->minds[static_cast<size_t>(call.slot)],
+                     w.c->moods[static_cast<size_t>(call.slot)], gc::RtcwCastState::kAlert, w.time,
+                     w.mood);
       break;
     case RtcwWatchCallKind::kTellFriend:
       ++w.c->waiting;  // an animation
@@ -363,18 +405,62 @@ void watch_call(void* ctx, const RtcwWatchCall& call) {
 }
 
 // The sight pass over the joined characters and the player.
-void watch(RtcwGame& game, RtcwCampaign& c, Host& host) {
+void watch(RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bodies,
+           const RtcwMoodHost& mood) {
   if (game.space == nullptr) return;
-  std::array<RtcwWatchBody, kRtcwWatchSlots> bodies;
-  for (int32_t s = 0; s < kRtcwWatchSlots; ++s)
-    bodies[static_cast<size_t>(s)] = watch_body(game, c, s);
   const SightOver over{game.space, game.ents.data()};
-  WatchCalls calls{&c, &host};
+  WatchCalls calls{&c, mood, game.level_time};
   RtcwWatchFrame f;
   f.time = game.level_time;
   f.elapsed_ms = game.level_time - game.previous_time;
   rtcw_watch_frame(sight_world(over), bodies, c.minds, c.watch, c.rng, f,
                    RtcwWatchHost{&calls, &watch_call});
+}
+
+// Each awake living character looks out: a query runs on; otherwise what it is aware of may change
+// its mood, it holds the nearest enemy, and in combat with none it goes alert. Looking into a
+// friend, a sound or an impact waits on the characters' moves.
+void look_out(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bodies,
+              const RtcwMoodHost& host) {
+  using S = gc::RtcwCastState;
+  for (int32_t s = 1; s < kRtcwWatchSlots; ++s) {
+    const RtcwWatchBody& b = bodies[static_cast<size_t>(s)];
+    if (!b.in_use || b.inactive || b.health <= 0) continue;
+    const RtcwCampaignCast& cast = c.casts[static_cast<size_t>(c.cast_in[static_cast<size_t>(s)])];
+    RtcwWatchMind& mind = c.minds[static_cast<size_t>(s)];
+    RtcwMood& mood = c.moods[static_cast<size_t>(s)];
+    if (mind.state == S::kQuery) {
+      RtcwQueryNow q;
+      if (mood.enemy >= 0) {
+        const RtcwSeen& seen = mind.seen[static_cast<size_t>(mood.enemy)];
+        q.in_sight = seen.direct_at != 0 && seen.direct_at == seen.direct_checked_at;
+      }
+      q.legs_timer = game.clients[static_cast<size_t>(s)].legs_timer;
+      rtcw_cast_query(s, mind, mood, q, game.level_time, host);
+      continue;
+    }
+    RtcwLookFrom from;
+    from.slot = s;
+    from.reaction_s =
+        cast.setup.attributes[static_cast<size_t>(gc::RtcwCastAttribute::kReactionTime)];
+    const RtcwLook look = rtcw_cast_look(from, bodies, c.minds, mood, game.level_time, host);
+    switch (look.out) {
+      case RtcwLookOut::kEnemies:
+        mood.enemy = look.who[0];
+        mood.last_enemy = mood.enemy;
+        continue;
+      case RtcwLookOut::kQuery:
+        continue;
+      case RtcwLookOut::kInspect:
+      case RtcwLookOut::kHeard:
+      case RtcwLookOut::kImpact:
+        ++c.waiting;
+        break;
+      case RtcwLookOut::kNothing:
+        break;
+    }
+    if (mind.state >= S::kCombat) rtcw_cast_turn(s, mind, mood, S::kAlert, game.level_time, host);
+  }
 }
 
 }  // namespace
@@ -425,7 +511,13 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
   rtcw_mission_age(c.mission, game.level_time);
   c.leave = rtcw_mission_tick(c.mission, game.level_time);
   Host host(game, c);
-  watch(game, c, host);
+  MoodCalls calls{&game, &c, &host};
+  const RtcwMoodHost mood = mood_host(calls);
+  std::array<RtcwWatchBody, kRtcwWatchSlots> bodies;
+  for (int32_t s = 0; s < kRtcwWatchSlots; ++s)
+    bodies[static_cast<size_t>(s)] = watch_body(game, c, s);
+  watch(game, c, bodies, mood);
+  look_out(game, c, bodies, mood);
   for (int32_t s = 1; s < kRtcwWatchSlots; ++s) {
     const int32_t at = c.cast_in[static_cast<size_t>(s)];
     if (at < 0) continue;
