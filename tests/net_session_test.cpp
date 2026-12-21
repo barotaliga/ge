@@ -356,7 +356,7 @@ TEST(session_kick_removes_and_bans) {
   w.run(500);
   CHECK(w.count(w.clients[2]->log, "refused -1 banned join") == 1);
   CHECK(session_player_count(w.host, false) == 2);
-  // Nor does a client started again, on another port of the same machine.
+  // Nor does a client started again, from the same machine on another port.
   CHECK(w.host.banned_addresses.size() == 1);
   w.host.banned_addresses[0].port ^= 1;
   w.run(1500);
