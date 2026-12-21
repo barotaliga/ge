@@ -264,6 +264,11 @@ struct Water {
     bool from_under = false;  // this frame's: its underside is drawn, the eye in the air under it
     // m: a volume's lowest hull floor (an eye under it is not in it); open water has none
     double floor = -1e300;
+    // This frame's: its surface may be on the screen (its box, grown by what its waves, its
+    // splashes and its shore reach past it, meets the frustum). Drawn only then: a pool behind the
+    // camera costs no copy of the scene, no grid and no full-screen shore band.
+    bool seen = true;
+    double tall = 0;               // m: its waves' significant height
     float veil[4] = {0, 0, 0, 0};  // the fog a view under it looks through (water::Optics)
     double mss =
         0;  // the surface's mean square slope: the laid waves', the detail's and the tail's

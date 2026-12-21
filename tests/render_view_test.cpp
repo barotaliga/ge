@@ -140,3 +140,34 @@ TEST(aim_at_looks_at_the_real_sun_or_the_moon) {
   aim_at(v, SkyBody::sun);
   CHECK(v.heading == 3.0 && v.pitch == -0.1);
 }
+
+TEST(a_box_is_in_view_when_any_of_it_may_be_on_the_screen) {
+  FrameView v;
+  v.eye[0] = 100;
+  v.eye[1] = 5;
+  v.eye[2] = -40;
+  v.fov_y = 1.0;
+  const double lo[3] = {110, 0, -34}, hi[3] = {120, 2, -20};
+  int in = 0, out = 0;
+  for (int k = 0; k < 72; ++k) {
+    v.heading = k * 3.14159265358979 / 36;
+    v.pitch = 0.3 * std::sin(k * 1.7);
+    v.roll = k % 3 == 0 ? 0.4 : 0;
+    const ge::render::CameraMatrices c = camera_matrices(v, 1.6);
+    const bool seen = ge::render::box_in_view(c, v.eye, lo, hi);
+    (seen ? in : out) += 1;
+    // Never said to be out while a point of it projects onto the screen.
+    for (int i = 0; i < 5 * 5 * 5 && !seen; ++i) {
+      const double t[3] = {(i % 5) / 4.0, (i / 5 % 5) / 4.0, (i / 25) / 4.0};
+      float p[4] = {0, 0, 0, 1}, q[4];
+      for (int a = 0; a < 3; ++a)
+        p[a] = static_cast<float>(lo[a] + (hi[a] - lo[a]) * t[a] - v.eye[a]);
+      ge::render::transform(c.view_proj, p, q);
+      CHECK(!(q[3] > 0 && std::fabs(q[0]) < q[3] && std::fabs(q[1]) < q[3]));
+    }
+  }
+  CHECK(in > 8 && out > 36);  // it fills a part of the round, and is behind the eye for most
+  // The eye inside it sees it whichever way it looks.
+  const double round_lo[3] = {90, 0, -50}, round_hi[3] = {110, 10, -30};
+  CHECK(ge::render::box_in_view(camera_matrices(v, 1.6), v.eye, round_lo, round_hi));
+}
