@@ -367,6 +367,27 @@ bool base_lost(const Fighter& f, int32_t ra, sh::Vec3f at, double t) {
 // 2on2"). In one, the best armour not its own and no news of the enemy for `kDuelQuiet_s`: the
 // enemy is believed on it, as if seen there. Two holders of a duel each on their own items
 // otherwise never met (dm6 seeds 3 and 4: ten minutes 0 to 0, no shot fired).
+// (`quadrunner`) THE QUAD RUNNER (Niclas 2026-12-20: "4on4 still needs a quad runner at least";
+// "some teammates do have the role of quad runner or just general roamer, usually the good
+// players"): in a match bigger than a 2on2, the team's best player by aim, moves and timing claims
+// no area, roams, and is always one of those who go for the quad when it is due.
+double runner_worth(const Fighter& f) {
+  return sb::mean_aim(f.traits) + f.traits[sb::Trait::moves] + f.traits[sb::Trait::timing];
+}
+
+bool quad_runner(const Fighter& f) {
+  if (!f.features[sb::Feature::quadrunner] || !f.team || small_match(f) ||
+      f.teamwork == MapSense::novice)
+    return false;
+  const double mine = runner_worth(f);
+  for (const Fighter* m : f.team->members) {
+    if (m == &f || m == nullptr) continue;
+    const double theirs = runner_worth(*m);
+    if (theirs > mine || (theirs == mine && m->slot < f.slot)) return false;
+  }
+  return true;
+}
+
 bool duelling(const Fighter& f) { return f.features[sb::Feature::duelhunt] && small_match(f); }
 
 // (`duelhunt`) The time since the last news of the enemy, s.
@@ -1100,6 +1121,8 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
   const bool quad_mine = (st.items & kItQuad) != 0;
   const float strong = fighter_strength(st);
   const int32_t q = first_of(f, ItemKind::quad);
+  const bool runner = q >= 0 && quad_runner(f);
+  if (runner && mn.claim >= 0 && f.role != Role::hold) mn.claim = -1;
   // The areas worth holding: the best armour's, the launcher's and the quad's; on a map whose best
   // armour no way leads to, the best armour a way does lead to (a team holds an armour, not the
   // mega health: holding the mega draws both teams' hurt players into one room), the mega's only
@@ -1187,7 +1210,7 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
     } else if (pick < 0 && reachable(f, ra) && !taken(ra) && strong >= kHoldStrong) {
       pick = ra;
     }
-    if (pick >= 0 && (opening || strong >= kHoldStrong)) {
+    if (pick >= 0 && !runner && (opening || strong >= kHoldStrong)) {
       mn.claim = pick;
       mn.claimed_said = false;
     }
@@ -1262,7 +1285,7 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
                             : 2;
     // (`shareclock`) its own trip to an armour or the launcher kept: the rush is a mate's.
     const bool fetching = share && (mn.fetch >= 0 || mn.rl_fetch >= 0);
-    if ((ahead < rushers && !fetching) || held) r = Role::rush;
+    if ((ahead < rushers && !fetching) || held || runner) r = Role::rush;
     rush_ahead = ahead;
     rush_held = held;
   }
@@ -1275,7 +1298,8 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
     mind_say(f, t, c, at);
   }
   // An aggressive player holds nothing: he goes where the frags are.
-  if (r == Role::free && mn.claim >= 0 && !ge::shooterbots::selfish(f.traits)) r = Role::hold;
+  if (r == Role::free && mn.claim >= 0 && !runner && !ge::shooterbots::selfish(f.traits))
+    r = Role::hold;
   if (r == Role::hold && duel_hunting(f, st, t)) r = Role::free;
   // the team's plan over its own plan (above): take an item together, or camp one or two.
   if (mn.plan == Plan::take && t - mn.plan_t >= kTake_s) mn.plan = Plan::none;

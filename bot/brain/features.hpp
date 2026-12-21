@@ -722,6 +722,9 @@ namespace ge::shooterbots {
 //   `hold_camp`, M80b): its item gone, at the hot file's attack spot nearest it; never in a 4on4,
 //   whose holders keep their items. On (Niclas's rule; small gains). The numbers:
 //   docs/goals/M80b.md.
+// - `quadrunner`: A 4ON4 TEAM'S QUAD RUNNER (mind.cpp `quad_runner`, Niclas 2026-12-20): the
+//   team's best player by aim, moves and timing claims no area, roams, and always goes for the
+//   quad when it is due. On (Niclas's rule). The numbers: docs/goals/M80b.md.
 // - `runupkeys`, `underway`: judging, in no preset. The numbers: docs/goals/M18r.md.
 enum class Feature : uint8_t {
   calm,
@@ -919,9 +922,10 @@ enum class Feature : uint8_t {
   hotspam,
   duelhunt,
   hotcamp,
+  quadrunner,
   trial,
 };
-constexpr size_t kFeatures = 196;
+constexpr size_t kFeatures = 197;
 // The feature's name as a command line or a console writes it ("swimaim").
 const char* feature_name(Feature f);
 
