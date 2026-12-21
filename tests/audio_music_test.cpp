@@ -105,6 +105,54 @@ TEST(music_plays_left_and_right_pauses_in_place_and_stops) {
   CHECK(m.take_error().find("could not be opened") != std::string::npos);
 }
 
+// The player asked for more than it plays at once: a pause and a resume with no frame between, or
+// while the file decodes; the level's sounds taking every voice; and a track played once by hand
+// asked for again to loop.
+TEST(music_is_one_pair_of_voices_whatever_is_asked_and_is_never_stolen) {
+  const std::string path = write_track();
+  audio::Synth synth;
+  audio::MusicPlayer m;
+  const float lo = 4000.0f / 32768 * audio::kMusicLevel;
+  m.play(path, false);
+  m.pause();
+  until_sounding(m, synth);  // decoded while paused: ready, and silent
+  render(synth, 4800);
+  CHECK(synth.stats().samples == 0);
+  m.frame(synth);
+  render(synth, 48000);
+  m.resume();
+  m.frame(synth);
+  auto [l, r] = render(synth, 9600);  // from its start, not from where the clock was
+  CHECK_MSG(near(l, lo) && synth.stats().samples == 2, std::to_string(l));
+  m.pause();
+  m.resume();
+  m.frame(synth);
+  std::tie(l, r) = render(synth, 4800);
+  CHECK_MSG(near(l, lo) && synth.stats().samples == 2, std::to_string(l));
+
+  m.gain(0.1f);  // far quieter than what is played over it
+  m.frame(synth);
+  audio::Pcm silent;
+  silent.rate = 48000;
+  silent.samples.assign(480000, 0.0f);
+  for (int i = 0; i < 2 * audio::kMaxSamples; i++) synth.sample(silent, {});
+  std::tie(l, r) = render(synth, 4800);
+  CHECK_MSG(l > 0.004f && l < 0.03f, std::to_string(l));
+  synth.sample_stop_all(0.01f, m.bus());
+
+  m.gain(1);
+  m.play(path, true);  // the same file, to loop now
+  m.frame(synth);
+  render(synth, 96000);  // past its end
+  m.frame(synth);
+  std::tie(l, r) = render(synth, 4800);
+  CHECK_MSG(std::fabs(l) > 0.05f && m.sounding(), std::to_string(l));
+  m.stop();
+  m.frame(synth);
+  render(synth, 48000);
+  m.frame(synth);
+}
+
 TEST(music_from_flac_spreads_a_mono_file_on_both_sides) {
   const std::vector<uint8_t> b = audio::flac_encode(std::vector<int32_t>(100, 16384), 1, 22050, 16);
   audio::MusicTrack t;
