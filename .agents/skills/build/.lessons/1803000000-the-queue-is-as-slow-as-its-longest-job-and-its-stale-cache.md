@@ -16,3 +16,7 @@ main's runs, which saved it, queue behind one another (save it from a job that o
 The audit was slow in its data, not its language: objects and string sets per function. Typed
 arrays, posting lists and a bit-parallel common subsequence took the same verdicts from minutes to
 one, and memory from 5 GB to under 2, which is what let the three run side by side.
+
+A workflow file GitHub refuses runs no job and says only `failure` at once under the file's path:
+`actionlint` (`pip install --target <scratch> actionlint-py`) names the line. The one met here:
+`runner` is not readable in a job's `env:`, where `matrix` is.
