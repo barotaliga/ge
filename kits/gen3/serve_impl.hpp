@@ -8,6 +8,7 @@
 #pragma once
 
 #include <algorithm>
+#include <concepts>
 #include <cstdio>
 #include <cstdlib>
 
@@ -202,7 +203,9 @@ void Serve<D, G, Text>::take_events() {
         break;
       case EventKind::began:
         if (!known) break;
-        d().rules_begin(n, true);
+        d().rules_begin(
+            n, n < 64 && ((resume_left >> n) & 1U) != 0 ? ServeBegin::resumed : ServeBegin::first);
+        if (n < 64) resume_left &= ~(uint64_t{1} << n);
         d().rules_move(n, e.move, commands);
         break;
       case EventKind::move:
@@ -305,6 +308,18 @@ void Serve<D, G, Text>::serve_open(int max_entities, int max_clients) {
 template <class D, class G, class Text>
 bool Serve<D, G, Text>::serve_level(std::string_view name, std::string_view text,
                                     const ge::brush::Map* map) {
+  return level_from(name, text, map, false);
+}
+
+template <class D, class G, class Text>
+bool Serve<D, G, Text>::serve_level_resumed(std::string_view name, std::string_view text,
+                                            const ge::brush::Map* map) {
+  return level_from(name, text, map, true);
+}
+
+template <class D, class G, class Text>
+bool Serve<D, G, Text>::level_from(std::string_view name, std::string_view text,
+                                   const ge::brush::Map* map, bool resumed) {
   auto& end = d().serve_end();
   if (running) d().rules_end();
   running = false;
@@ -314,9 +329,30 @@ bool Serve<D, G, Text>::serve_level(std::string_view name, std::string_view text
   entities = text;
   sight.map = map;
   d().rules_fault().clear();
+  resume_left = 0;
   if (!start_rules(false)) {
     if (fault.empty()) fault = d().rules_fault();
     return false;
+  }
+  if (resumed) {
+    // The save laid over the settled level, the clock moved to its time: the one jump it makes.
+    int32_t saved_ms = time;
+    if constexpr (requires(D& game, int32_t& ms) {
+                    { game.rules_restore(ms) } -> std::convertible_to<bool>;
+                  }) {
+      if (!d().rules_restore(saved_ms)) {
+        if (fault.empty())
+          fault = d().rules_fault().empty() ? "the save could not be restored" : d().rules_fault();
+        return false;
+      }
+    } else {
+      fault = "this game keeps no saves: a level cannot be resumed from one";
+      return false;
+    }
+    time = saved_ms;
+    std::fill(reach_link.begin(), reach_link.end(), -1);
+    serve_carry();
+    resume_left = ~uint64_t{0};
   }
   fill_game_state();
   // Whoever is in comes along; the rules may no longer want one.
@@ -345,6 +381,7 @@ template <class D, class G, class Text>
 void Serve<D, G, Text>::serve_restart() {
   if (!running) return;
   restart_at = 0;
+  resume_left = 0;
   auto& end = d().serve_end();
   d().rules_end();
   server_restart(end, next_id++);
@@ -361,7 +398,7 @@ void Serve<D, G, Text>::serve_restart() {
       continue;
     }
     if (slot.state == SlotState::active) {
-      d().rules_begin(int(n), false);
+      d().rules_begin(int(n), ServeBegin::again);
       d().rules_move(int(n), slot.last_move, commands);
     }
   }

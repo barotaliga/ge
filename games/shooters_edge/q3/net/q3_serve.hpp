@@ -108,7 +108,7 @@ struct Q3Serve : ge::gen3::Serve<Q3Serve, Q3EndGame, server::Q3ClientText> {
   bool rules_has(int slot) const;
   void rules_forget(int slot);
   std::string rules_connect(int slot, std::string info, bool first);
-  void rules_begin(int slot, bool fresh);
+  void rules_begin(int slot, ge::gen3::ServeBegin how);
   void rules_move(int slot, const ge::classic::Q3Command& cmd,
                   std::vector<ge::replay::PlayerCommand>& kept);
   void rules_words(int slot, const std::vector<std::string_view>& words);

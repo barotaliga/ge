@@ -59,6 +59,10 @@ namespace ge::gen3 {
 // The two numbered texts the server writes itself.
 inline constexpr int kServeServerInfo = 0, kServeSystemInfo = 1;
 
+// How a player is begun: by his first move (`first`), again by a restart (`again`), or by his
+// first move in a level resumed from a save (`resumed`: the save says where and how he is).
+enum class ServeBegin : uint8_t { first, again, resumed };
+
 // One `\\key\\value` pair added to an info text.
 inline void serve_pair(std::string& info, std::string_view key, std::string_view value) {
   info += '\\';
@@ -81,7 +85,8 @@ struct ServeView {
 //   rules_start(restart, seed, server_info)  rules_end()  rules_frame(level_ms)
 //   rules_seats() -> int   rules_has(slot) -> bool   rules_forget(slot)
 //   rules_connect(slot, info, first) -> refusal ("" lets in)
-//   rules_begin(slot, fresh) (fresh: a first move; not when a restart begins him again)
+//   rules_begin(slot, how) (ServeBegin: a first move, begun again by a restart, or the first move
+//   of a level resumed from a save, where the game places him from its restored state)
 //   rules_move(slot, command, kept)   rules_words(slot, words)   rules_info(slot, info)
 //   rules_gone(slot)   rules_console(words) -> bool (known)   rules_phase() -> LobbyPhase
 //   What they asked, read and emptied here: rules_changed() (text numbers), rules_text(n),
@@ -97,9 +102,10 @@ struct ServeView {
 //   rules_name(slot), rules_set_ping(slot, ms). The transport: serve_end() -> ServerEnd<G>& (and
 //   const), serve_admit() (the transport's say on a client asking in, a function the served match
 //   sets), pump_in(now_us), pump_out(now_us). Its settings: `config.frame_ms` (the rules' step),
-//   `config.seed`, `config.host_name`, `config.keywords`, `config.version`. And `D::kPick`, the
-//   game's PickRules. The templates are defined in serve_impl.hpp: a game includes it in the one
-//   file that holds its calls.
+//   `config.seed`, `config.host_name`, `config.keywords`, `config.version`. Optional:
+//   `rules_restore(level_ms) -> bool` for a game that keeps saves (`serve_level_resumed`). And
+//   `D::kPick`, the game's PickRules. The templates are defined in serve_impl.hpp: a game includes
+//   it in the one file that holds its calls.
 //
 // `D` the game's served match (it derives from this), `G` its end's game (server_end.hpp),
 // `Text` a line the rules send a client (its `client` and `text`).
@@ -128,6 +134,8 @@ struct Serve {
   std::vector<int32_t> reach_link;
   Picked picked;                     // the last view's pick, kept so it does not allocate again
   std::vector<uint8_t> forget_drop;  // a slot whose old client the rules already heard leave
+  // A level resumed from a save: the slots whose next begin is the one the save describes.
+  uint64_t resume_left = 0;
   // What the rules asked of the program that owns the server, a console line each, and what they
   // printed.
   std::vector<std::string> asked;
@@ -152,6 +160,12 @@ struct Serve {
   // Starts `name`: its entity text `text` and visibility `map` (null: everything is seen); the
   // game's collision is set before. False with `fault` when the rules cannot start on it.
   bool serve_level(std::string_view name, std::string_view text, const ge::brush::Map* map);
+  // The same level started, then a save laid over it: once the settle frames have run the game's
+  // `rules_restore(level_ms)` replaces its state (entities, players, its seated players, the
+  // campaign's) and names the saved level time. The clock jumps to it, this once; baselines are
+  // taken after; each player's first begin is `ServeBegin::resumed`. False with `fault` when the
+  // restore fails or the game keeps no saves (it has no `rules_restore`).
+  bool serve_level_resumed(std::string_view name, std::string_view text, const ge::brush::Map* map);
   void serve_restart();
   ge::server::LobbyPhase serve_phase() const;
   // The rules' settings were changed by their owner: the two texts written again, told if moved.
@@ -180,6 +194,8 @@ struct Serve {
   const SightReach& reach_of(int number);
   void fill_game_state();
   bool start_rules(bool restart);
+  bool level_from(std::string_view name, std::string_view text, const ge::brush::Map* map,
+                  bool resumed);
 };
 
 // A slot's ping: the mean time its acknowledged snapshots took, 999 with none.
