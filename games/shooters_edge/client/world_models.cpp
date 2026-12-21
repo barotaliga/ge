@@ -324,6 +324,25 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
   }
 }
 
+// The modern look's light on a brush item (Quake's health and ammo boxes, its exploding crates)
+// never under the classic look's (InPlace::own_light_items): the item map's own light, the level
+// its brightest face was built with (`own`, already at the frame's brightness and tint), is the
+// least it is lit by, so a box in a dark corner reads as it did at r_quality 0 instead of going
+// black where the floor's light is low. The shading's form is kept: both parts are raised alike.
+void lift_to_own_light(gr::MorphDraw& g, const float own[3]) {
+  for (int c = 0; c < 3; c++) {
+    const float now = g.ambient[c] / kAmbientShare;  // the light it stands in, both shares off
+    if (!(own[c] > now)) continue;
+    if (now <= 0) {
+      g.ambient[c] = kAmbientShare * own[c];
+      g.shade[c] = kShadeShare * own[c];
+      continue;
+    }
+    g.ambient[c] *= own[c] / now;
+    g.shade[c] *= own[c] / now;
+  }
+}
+
 void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
                     std::span<const Placed> placed, const gr::FrameView& view, double brightness,
                     double minlight, bool smooth, const InPlace& in_place,
@@ -665,6 +684,13 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
         // models by encode_morph).
         g.self_shadow = shade.self_shadow;
       }
+    }
+    if (!in_place.own_light_items && !in_place.soft_light && k.is == ModelKind::Is::brush &&
+        k.own_lit != ModelKind::kNone && !p.infra_red && !p.full_bright && fullbright == 0) {
+      float own[3];
+      for (int c = 0; c < 3; c++)
+        own[c] = float(k.own_level * brightness * in_place.light * p.colormod[c]);
+      lift_to_own_light(g, own);
     }
     if (in_place.soft_light && !p.infra_red && fullbright == 0) {
       // The software renderers' model light, in their light levels (128 shows a texel as painted):
