@@ -320,8 +320,8 @@ TEST(record_and_stop_write_a_file_that_plays_by_name) {
     const ge::console::CvarLayer layer(con.cvars(), "game:test");
     con.add_command_own("record", "record_next");
   }
-  con.execute("record");
-  CHECK_MSG(r.on && r.path == (fs::path(files.folder) / "demo0001.geds").string(), r.path);
+  con.execute("record");  // demo0000 kept no level, so it left no file and its name is free again
+  CHECK_MSG(r.on && r.path == (fs::path(files.folder) / "demo0000.geds").string(), r.path);
   con.execute("stop");
   con.execute("record named");
   CHECK_MSG(r.on && r.path == (fs::path(files.folder) / "named.geds").string(), r.path);
@@ -429,6 +429,42 @@ TEST(a_disconnect_from_the_hosted_game_closes_its_recording) {
   CHECK(l.server == nullptr);
   CHECK(!r.on && !r.file.is_open());
   CHECK_MSG(con.output().back().find("1 level,") != std::string::npos, con.output().back());
+  std::error_code ec;
+  fs::remove_all(root, ec);
+}
+
+// `record` then `stop` before any level played (the map still loading in the window): no empty
+// file left behind to tell the player to watch; the line says nothing was kept.
+TEST(a_recording_stopped_before_a_level_played_leaves_no_file) {
+  const fs::path root = fs::temp_directory_path() / "ge_listen_record_empty_test";
+  std::error_code stale;
+  fs::remove_all(root, stale);
+  fs::create_directories(root / "id1");
+  {
+    std::vector<uint8_t> pak;
+    std::string error;
+    CHECK_MSG(ge::vfs::write_pak({{"maps/halls.bsp", halls()}}, &pak, &error), error);
+    std::ofstream(root / "id1" / "pak0.pak", std::ios::binary)
+        .write(reinterpret_cast<const char*>(pak.data()), static_cast<std::streamsize>(pak.size()));
+  }
+  cl::SearchPath files;
+  std::string error;
+  CHECK_MSG(cl::open_game_dir(root.string(), "", files, error), error);
+  cl::Listen l;
+  if (!start(l, files)) return;
+  ge::console::Console con;
+  cl::ListenRecorder r;
+  cl::RecordSettings s;
+  cl::add_record_commands(con, r, l, files, s);
+  con.execute("record early");
+  CHECK(r.on);
+  const std::string path = r.path;
+  con.execute("stop");
+  CHECK(!r.on && !r.file.is_open());
+  CHECK(!fs::exists(path));
+  CHECK_MSG(con.output().back().find("nothing was kept") != std::string::npos &&
+                con.output().back().find("playdemo") == std::string::npos,
+            con.output().back());
   std::error_code ec;
   fs::remove_all(root, ec);
 }

@@ -139,7 +139,7 @@ bool record_open_file(ListenRecorder& r, const Listen& l, const SearchPath& file
 // listen's lobby and handed to match_auto_frame.
 void listen_match_frame(ListenRecorder& r, const Listen& l, ge::console::Console& console);
 // The level being recorded added to the series and the file closed; the line to print ("" when
-// none was on).
+// none was on). A recording that kept no level (stopped while the map still loaded) leaves no file.
 std::string record_close(ListenRecorder& r);
 // After the window's server frames (`frames` of them): a hosted match's own recording started or
 // ended (`match`); a frame recorded; at a map change or a restart the level added to the series and

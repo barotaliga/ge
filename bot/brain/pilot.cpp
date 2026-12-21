@@ -1466,9 +1466,10 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         replan(p, s);
         because = "waited too long at an open door: round its leaf";
       } else if ((door ? p.wait_s > p.set.wait_s
-                       : p.wait_s > kStillWaits * p.set.wait_s && now_m != nullptr &&
-                             now_m->absmin.x == p.wait_at.x && now_m->absmin.y == p.wait_at.y &&
-                             now_m->absmin.z == p.wait_at.z) &&
+                       : p.wait_s > (rest != nullptr && rest->top_called ? 1 : kStillWaits) *
+                                        p.set.wait_s &&
+                             now_m != nullptr && now_m->absmin.x == p.wait_at.x &&
+                             now_m->absmin.y == p.wait_at.y && now_m->absmin.z == p.wait_at.z) &&
                  !is_barred(p, l.mover)) {
         // A ridden mover too, still all the long wait: hip1m5's sinking pillar opens to a shot
         // fired from beyond it, so he stood at it for minutes.

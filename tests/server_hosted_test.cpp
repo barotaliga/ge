@@ -8,9 +8,11 @@
 // ge:skill net testing
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include "check.hpp"
@@ -91,6 +93,27 @@ TEST(a_hosted_run_steps_by_the_hosts_clock_and_quits_like_the_dedicated_server) 
   CHECK(!run.console("echo too late"));
   CHECK(run.close() == 0);
   CHECK(run.server() == nullptr);
+  std::filesystem::remove_all(root);
+}
+
+// The end line's wall time is the whole run's, from its start: paced frames move the next
+// frame's due, never the start the end line measures from.
+TEST(the_end_line_counts_the_whole_runs_wall_time) {
+  const std::string root = empty_root("ge_hosted_wall");
+  Printed out;
+  HostedRun run;
+  std::string error;
+  CHECK_MSG(run.open({"--offline", "--root=" + root}, sample_game(), out.sink(), error), error);
+  std::this_thread::sleep_for(std::chrono::milliseconds(300));
+  CHECK(run.step(Clock::now()));  // every frame due by now is paced and run
+  CHECK(run.console("quit"));
+  CHECK(!run.step(Clock::now() + std::chrono::seconds(1)));
+  double wall = -1;
+  for (const std::string& l : out.lines)
+    if (const size_t at = l.find(", wall "); l.rfind("done: ", 0) == 0 && at != std::string::npos)
+      wall = std::strtod(l.c_str() + at + 7, nullptr);
+  CHECK_MSG(wall >= 0.29, "the end line's wall time is " + std::to_string(wall) + " s");
+  CHECK(run.close() == 0);
   std::filesystem::remove_all(root);
 }
 

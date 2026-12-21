@@ -155,6 +155,7 @@ void use_lead(RtcwDoors& doors, RtcwEnt* ents, RtcwDoorPart& lead, const float u
       }
       put_team(doors, ents, lead.entity, RtcwDoorState::kOpening, now + kStartLate);
       doors.portals.push_back({lead.entity, true});
+      ++doors.opened;
       break;
     case RtcwDoorState::kOpen:
       if (lead.toggle) {

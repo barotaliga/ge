@@ -219,6 +219,11 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
     if ((p.set.under_plat || (p.set.ride_out_from_under && !rest->sinks)) &&
         !aboard(p, s, l.mover) && under_raised(p, s, l.mover))
       return true;
+    // A floor that sinks only when called, standing raised and still: nothing brings it down to
+    // him (e3m2's lift, whose trigger is in its car at the top), so the ride waits, and the wait
+    // bars it after one `wait_s` (pilot.cpp) instead of six.
+    if (rest->top_called && up > kRideRest && silent(p, l.mover) && !aboard(p, s, l.mover))
+      return true;
     return p.set.floor_swim && s.waterlevel >= 2 && (up > kRideRest || up < -kRideRest) &&
            s.origin.z + kPlayerMins.z < now->absmax.z - kStandUp;
   }
@@ -234,6 +239,15 @@ bool mover_in_way(const Pilot& p, const PilotSense& s, const NavLink& l, int32_t
     // a mover 7.4 -> 5.0 %; head to head the side with it +16 and +19 u/s, +2.4 frags a match.
     const float up = now->absmin.z - rest->absmin.z;
     const bool away = up > kRideRest || up < -kRideRest;
+    // A floor that sinks only when called, standing raised and still well clear over the node, its
+    // box held at rest (the nav, built without it, laid its pit's floor there): the pit's floor is
+    // walked under it (e3m2's lift by the gold key's hall, called only from its top: the way on
+    // from the bottom crosses its shaft, and he waited there for it to come down for good).
+    if (rest->top_called && up > kRideRest && silent(p, l.mover) &&
+        nb.origin.z + kPlayerMins.z < rest->absmax.z - kStepHeight &&
+        now->absmin.z > nb.origin.z + kPlayerMaxs.z + kStepHeight &&
+        (na.mover != l.mover || now->absmin.z > s.origin.z + kPlayerMaxs.z + kStepHeight))
+      return false;
     // A node it holds where it stands now, away from its rest, is filled by it: bunk1's floor that
     // sinks, half way down its pit, came down onto him there and stalled on him for good.
     if (nb.mover == l.mover && away && !aboard(p, s, l.mover) &&

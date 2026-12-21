@@ -578,3 +578,13 @@ TEST(a_deathmatch_says_its_stats_at_the_intermission_with_the_bots_named) {
   CHECK(std::any_of(report.players.begin(), report.players.end(),
                     [](const ge::net::ReportPlayer& p) { return p.name == "botty" && p.bot; }));
 }
+
+// A server with no network (sesv --offline) never opens the match: a map change ends nothing, and
+// does not reach for the rules the match was never given (a crash on `map` there before).
+TEST(a_map_change_on_a_server_with_no_network_ends_no_match) {
+  cn::Q2Match m;
+  cn::q2_match_map_change(m, false, 0);
+  cn::q2_match_map_change(m, true, 0);
+  ge::net::MatchReport report;
+  CHECK(!cn::q2_match_report(m, report));
+}

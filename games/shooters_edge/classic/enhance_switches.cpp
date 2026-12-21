@@ -251,7 +251,7 @@ void bind_switches(console::Cvars& cvars, Switches* values, console::Overlap ove
       {"r_upscaler", "r_textures_upscale scr_upscale"},
       {"s_upscale", "scr_upscale r_textures_upscale"},
       {"r_beams", "cl_fakeshaft"},
-      {"r_explosions", "r_explosionlight r_trails"},
+      {"r_explosions", "r_trails"},
       {"r_flames", "r_drawflame r_flicker r_bonfires"},
       {"r_teleports", "r_teleports_lit r_teleports_view r_warps"},
       {"r_teleports_lit", "r_teleports"},

@@ -117,7 +117,8 @@ void q2_match_open(Q2Match& m, Q2NetServer& net, sv::RulesRunner& rules,
 // After a rules frame: the seats kept to the clients, the lobby and the timeout ticked and said,
 // overtime, the warmup's hold, and the countdown's restart asked of the rules. `map` the map on.
 void q2_match_frame(Q2Match& m, const std::string& map, double now);
-// A map change about to happen: the match over unless it is a restart.
+// A map change about to happen: the match over unless it is a restart. A match never opened (a
+// server with no network) has nothing to end.
 void q2_match_map_change(Q2Match& m, bool restart, double now);
 // The match that just ended, once (net/report.hpp): false when none is waiting.
 bool q2_match_report(Q2Match& m, ge::net::MatchReport& out);
