@@ -186,7 +186,7 @@ void lay_vertices(Loading& L) {
       kind = a < 0.5f ? kGlassThin : kGlass;
     const bool glass = kind == kGlass || kind == kGlassThin;  // drawn as painted, no lightmap
     const Placed& p = placed[sf.texture];
-    const bool mapped = L.by_lightmap(sf) && !glass;
+    const bool mapped = L.by_lightmap(sf) && !glass && !field;  // a field is its own light
     const LmPlace* lp = mapped ? &lm_at[size_t(sf.lightmap)] : nullptr;
     const Lightmap* lmap = mapped ? &m.lightmaps[size_t(sf.lightmap)] : nullptr;
     // A face lit by its vertices (a 46 map's): its luxel blocks, a triangle each.
@@ -282,6 +282,11 @@ void lay_vertices(Loading& L) {
         s.warp_reach = float(source.warp_reach);
       }
     }
+    // A glowing field's foot and top, up the map: it fades out toward its top (draw_data.hpp).
+    float foot = 1e30f, crest = -1e30f;
+    if (field)
+      for (const Vertex& x : corners)
+        foot = std::min(foot, x.pos[2]), crest = std::max(crest, x.pos[2]);
     for (uint32_t c = 0; c < uint32_t(corners.size()); ++c) {
       const uint32_t v = cut ? lo : made_from[c];
       const Vertex& x = corners[c];
@@ -309,6 +314,7 @@ void lay_vertices(Loading& L) {
                                                           kind != kHidden && kind != kWarpGlass &&
                                                           kind != kWarpGlassThin && a >= 0 && a < 1)
           d.lm[1] = a;
+        if (field && kind == kTele) d.lm[1] = tele_below_top(x.pos[2], foot, crest);
       }
       d.rect[0] = float(p.x);
       d.rect[1] = float(p.y);
