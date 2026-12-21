@@ -119,8 +119,9 @@ struct WorldDraw {
   size_t listed = 0;  // the server's model list's length the models were read for
   ba::BspDraw bsp;
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)
-  // A far land the classic look read the map without: its mesh built the first frame that draws
-  // it (a switch to the modern look), so a classic load never pays for it.
+  // A far land the map was read without (the classic look, or a 46 map's own sky over it): its
+  // mesh built the first frame that draws it (a switch to the modern look, the title's sky), so
+  // such a load never pays for it.
   const gr::FarLandKind* far_later = nullptr;
   gr::FarSite far_later_site;
   ba::SkyPick sky;
@@ -270,7 +271,7 @@ struct WorldRead {
   const gr::FarLandKind* far_kind = nullptr;
   gr::FarSite far_site;
   gr::FarMesh far_mesh;
-  bool far_later = false;  // the mesh left to the first frame that draws it (the classic look)
+  bool far_later = false;  // the mesh left to the first frame that draws it (see WorldDraw)
 };
 
 // One frame drawn into `target` (draw_world's work; draw_world puts frame generation round it).
