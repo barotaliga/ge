@@ -120,6 +120,9 @@ std::array<float, 2> stage_coords(const Q3BannerLayer& layer, const float pos[3]
       case br::MoveKind::scale:
         affine(move.scale[0], 0, 0, move.scale[1], 0, 0);
         break;
+      case br::MoveKind::swap:  // s from t, t from 1 - s
+        affine(0, -1, 1, 0, 0, 1);
+        break;
       case br::MoveKind::scroll:
         affine(1, 0, 0, 1, wrap(move.scroll[0] * static_cast<float>(t)),
                wrap(move.scroll[1] * static_cast<float>(t)));

@@ -40,6 +40,16 @@ TEST(a_jump_down_off_the_ledge_over_a_sunk_door_is_not_held_by_it) {
   CHECK(pp::leaf_in_way(ledge, far_floor, true, kShutLo, kShutHi));
 }
 
+TEST(a_walk_a_step_down_off_a_plat_over_a_gate_sunk_beside_it_is_not_held_by_it) {
+  // e3m2's gate beside the plat (lip 24): open, its top stands 25 over the floor beyond and 9
+  // over the plat's top.
+  constexpr Vec3f lo{417, 577, -85}, hi{543, 607, 25};
+  const Vec3f plat{499, 638, 40}, beyond{520, 584, 24};
+  CHECK(!pp::leaf_in_way(plat, beyond, false, lo, hi));
+  // From the floor beyond, its top is more than a step up.
+  CHECK(pp::leaf_in_way(beyond, plat, false, lo, hi));
+}
+
 TEST(a_jump_up_past_a_door_standing_over_the_take_off_is_held) {
   const Vec3f low{712, -648, 840}, ledge{680, -840, 952};
   CHECK(pp::leaf_in_way(low, ledge, true, kSunkLo, kSunkHi));

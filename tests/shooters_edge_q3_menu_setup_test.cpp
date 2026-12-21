@@ -151,6 +151,27 @@ TEST(system_setup_is_four_pages_reached_by_tabs_in_place_of_each_other) {
   CHECK(w.con.cvars().find("r_mode")->value == "6");
 }
 
+// BRIGHTNESS is the game's own r_gamma, a spelling of our gamma with values of its own (one over
+// ours): the row is live, reads in the game's values, writes ours and resets with the page.
+TEST(brightness_is_the_games_r_gamma_read_and_written_through_our_gamma) {
+  World w;
+  w.con.cvars().add({.name = "gamma", .fallback = "1", .min = 0.3, .max = 1.5});
+  CHECK(w.con.cvars().add_inverse_synonym("r_gamma", "gamma"));
+  w.con.cvars().set("gamma", "0.5", ge::console::Source::local);
+  sm::GameMenu g;
+  g.add_cvars(w.con);
+  g.set_table(sm::q3_menu());
+  sm::Host host{.console = &w.con, .table = &sm::q3_menu()};
+  g.show(host, "display");
+  Menu& m = g.main();
+  Item* row = m.page("display")->find("r_gamma");
+  CHECK(row != nullptr && !row->disabled);
+  CHECK(row != nullptr && row->value == 2);  // our 0.5 is the game's 2, the brightest
+  row->value = 1.25;
+  sm::apply_event({.kind = EventKind::changed, .page = "display", .item = "r_gamma"}, m, host);
+  CHECK(w.con.cvars().find("gamma")->number == 0.8);
+}
+
 // SKIRMISH opens GAME SERVER for a match against bots here: the rows only a server for others
 // needs are away, and MULTIPLAYER's way in puts them back where they stood.
 TEST(skirmish_hosts_without_the_rows_a_server_for_others_needs) {

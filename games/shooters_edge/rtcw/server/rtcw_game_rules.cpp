@@ -211,8 +211,11 @@ struct RtcwPushes {
   void crush(RtcwEnt& /*victim*/, RtcwEnt& /*by*/) const {}
   void fault(const char* what) const { r.fault = what; }
   static bool push_search() { return true; }
-  // A mover is its own team until the movers' teams are read.
-  static int32_t next_part(const RtcwEnt& /*e*/) { return -1; }
+  // A door's team moves as one; any other mover is its own team.
+  int32_t next_part(const RtcwEnt& e) const {
+    const RtcwDoorPart* door = rtcw_door_of(r.door_parts, e.s.number);
+    return door ? door->next : -1;
+  }
   void part_move(const RtcwEnt& part, sh::Vec3f& move, sh::Vec3f& amove) const {
     move = path_at(part.s.pos, r.game.level_time) - part.r.origin;
     amove = path_at(part.s.apos, r.game.level_time) - part.r.angles;
@@ -225,7 +228,9 @@ struct RtcwPushes {
     stand_mover(r, part, path_at(part.s.pos, r.game.level_time),
                 path_at(part.s.apos, r.game.level_time));
   }
-  void blocked(RtcwEnt& /*lead*/, RtcwEnt& /*obstacle*/) const {}
+  void blocked(RtcwEnt& lead, RtcwEnt& /*obstacle*/) const {
+    rtcw_door_blocked(r.door_parts, r.game.ents.data(), lead.s.number, r.game.level_time);
+  }
 };
 
 // Movers on a path (a script's gotomarker, a door) move to where the path is now, carrying their
@@ -236,9 +241,23 @@ void follow_paths(RtcwGameRules& r) {
     RtcwEnt& e = r.game.ents[size_t(n)];
     if (e.s.type != kTypeMover || !e.r.linked) continue;
     if (e.s.pos.kind == gc::kRtcwTrStationary && e.s.apos.kind == gc::kRtcwTrStationary) continue;
+    const RtcwDoorPart* door = rtcw_door_of(r.door_parts, n);
+    if (door && door->lead != n) continue;  // its lead moves it
     g3::Push<RtcwSpaceGame, RtcwPushes> push(r.space, r.game.ents.data(), game);
     if (g3::push_team(push, e)) stand_mover(r, e, e.r.origin, e.r.angles);
   }
+}
+
+// The doors' changes: each part whose path changed placed where it is now, and the leads that
+// opened or shut told to the server's sight.
+void settle_doors(RtcwGameRules& r) {
+  for (const int32_t n : r.door_parts.moved) {
+    RtcwEnt& e = r.game.ents[size_t(n)];
+    stand_mover(r, e, path_at(e.s.pos, r.game.level_time), path_at(e.s.apos, r.game.level_time));
+  }
+  r.door_parts.moved.clear();
+  for (const RtcwDoorPortal& p : r.door_parts.portals) r.doors.push_back({p.entity, p.open});
+  r.door_parts.portals.clear();
 }
 
 // The player's entity written from its state and linked where it stands.
@@ -389,7 +408,14 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
             {e.angles[0], e.angles[1], e.angles[2]});
       r.entity_count = std::max(r.entity_count, e.number + 1);
       link_brush(r, e.number, e.pairs);
+      if (rtcw_door_spawn(r.door_parts, r.game.ents[size_t(e.number)], e.pairs))
+        g3::space_link(r.space, r.game.ents[size_t(e.number)]);
     }
+    std::vector<const RtcwSpawnPairs*> named(size_t(r.entity_count), nullptr);
+    for (const RtcwSpEntity& e : r.level.entities)
+      if (e.number >= 0 && e.number < r.entity_count) named[size_t(e.number)] = &e.pairs;
+    rtcw_doors_finish(r.door_parts, r.game.ents.data(), named, time);
+    settle_doors(r);
     const RtcwScriptFile entity_file(RtcwScriptKind::kEntity, "maps/" + set.map_name + ".script",
                                      set.entity_script);
     const RtcwScriptFile cast_file(RtcwScriptKind::kCast, "maps/" + set.map_name + ".ai",
@@ -453,6 +479,8 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
     rtcw_rules_run_casts(r);
   }
   follow_paths(r);
+  rtcw_doors_frame(r.door_parts, r.game.ents.data(), r.game.level_time);
+  settle_doors(r);
   for (int slot = 0; slot < int(r.seats.size()); ++slot)
     if (r.seats[size_t(slot)].state == RtcwSeatState::kPlaying) show_player(r, slot, true);
 }

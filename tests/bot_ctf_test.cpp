@@ -259,3 +259,12 @@ TEST(a_foe_at_its_base_is_fought_unless_it_carries_theirs) {
   v.theirs.state = sb::CtfFlagState::home;
   CHECK(!sb::ctf_fight(f, &c));
 }
+
+TEST(a_member_with_only_its_starting_gun_arms_first_unless_it_carries_or_recovers) {
+  CHECK(sb::ctf_arms_first(sb::CtfRole::attack, 1.0f));  // the blaster
+  CHECK(sb::ctf_arms_first(sb::CtfRole::escort, 1.1f));  // the shotgun
+  CHECK(sb::ctf_arms_first(sb::CtfRole::defend, 1.0f));
+  CHECK(!sb::ctf_arms_first(sb::CtfRole::attack, 2.0f));  // the launcher
+  CHECK(!sb::ctf_arms_first(sb::CtfRole::carry, 1.0f));
+  CHECK(!sb::ctf_arms_first(sb::CtfRole::recover, 1.0f));
+}

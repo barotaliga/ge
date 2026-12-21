@@ -274,7 +274,11 @@ bool leaf_in_way(Vec3f a, Vec3f b, bool leap, Vec3f lo, Vec3f hi) {
     if (b[i] < wlo[i]) wlo[i] = b[i];
     if (b[i] > whi[i]) whi[i] = b[i];
   }
-  if (leap) wlo.z = a.z;  // the take-off's height: a jumper rises from it
+  // The take-off's height: a jumper rises from it, and a walker a step down off a higher floor
+  // steps over a door sunk to within a step of that floor (e3m2's gate beside the plat, lip 24:
+  // open, its top stands 9 over the plat's and 25 over the floor beyond). Walked down further,
+  // the way's floor is the lower end's.
+  if (leap || (a.z > b.z && a.z - b.z <= kStepOver)) wlo.z = a.z;
   return boxes_meet(wlo + kPlayerMins + Vec3f{0, 0, kStepOver}, whi + kPlayerMaxs, lo, hi);
 }
 

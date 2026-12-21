@@ -168,9 +168,12 @@ bool parse(int argc, const char* const* argv, Args* a, std::string* bad) {
       a->cases = s.substr(8);
     } else if (s.rfind("--rules=", 0) == 0) {
       a->rules = s.substr(8);
-      if (a->rules != "q2" && a->rules != "q3") {
-        *bad = "--rules takes q2 or q3, the game whose collision rules trace the map, as " + s +
-               " does not";
+      if (a->rules != "q2" && a->rules != "q3" && a->rules != "rtcw-single" &&
+          a->rules != "rtcw-multi") {
+        *bad =
+            "--rules takes q2 or q3 (trace: the game whose collision rules trace the map), or "
+            "q3, rtcw-single or rtcw-multi (material: the rules the scripts are read by), as " +
+            s + " does not";
         return false;
       }
     } else if (s == "--patches") {
@@ -702,7 +705,8 @@ int trace_cmd(const Args& a, std::ostream& out) {
                   "cannot open " + a.cases + "; next: pass --cases=<a file of T and C lines>");
     }
     BrushTracer tracer(m);
-    if (!a.rules.empty()) tracer.set_rules(a.rules == "q3" ? TraceRules::q3 : TraceRules::q2);
+    if (a.rules == "q2" || a.rules == "q3")
+      tracer.set_rules(a.rules == "q3" ? TraceRules::q3 : TraceRules::q2);
     rules = tracer.rules();
     std::string line;
     while (std::getline(in, line)) {
@@ -890,7 +894,8 @@ int material_cmd(const Args& a, std::ostream& out) {
   if (a.words.empty())
     return fail(out, 2,
                 "material needs a script; next: material <file.shader>... [--name=<material>] "
-                "[--pictures=<list>] [--videos=<list>] [--no-join] [--no-add] [--out=<file>]");
+                "[--pictures=<list>] [--videos=<list>] [--no-join] [--no-add] [--out=<file>] "
+                "[--rules=q3|rtcw-single|rtcw-multi]");
   std::vector<ScriptFile> scripts;
   for (const std::string& path : a.words) {
     std::vector<uint8_t> bytes;
@@ -915,6 +920,8 @@ int material_cmd(const Args& a, std::ostream& out) {
   MaterialOptions options;
   options.merge_layers = !a.no_join;
   options.merge_add = !a.no_add;
+  if (a.rules == "rtcw-single") options.rules = MaterialRules::rtcw_single;
+  if (a.rules == "rtcw-multi") options.rules = MaterialRules::rtcw_multi;
   const MaterialBook book = read_materials(scripts, files, options);
 
   if (!a.name.empty()) {
@@ -978,7 +985,8 @@ int bsp_main(int argc, const char* const* argv, std::ostream& out) {
            "\"grid <map> --out=<file>\","
            "\"picture <file.jpg|.tga|.png>... [--out=<file>]\","
            "\"material <file.shader>... [--name=<material>] [--pictures=<list>] "
-           "[--videos=<list>] [--no-join] [--no-add] [--out=<file>]\","
+           "[--videos=<list>] [--no-join] [--no-add] [--out=<file>] "
+           "[--rules=q3|rtcw-single|rtcw-multi]\","
            "\"import <map> [--out=<file.map>]\","
            "\"export <file.map|file.plan> [--out=<file.bsp>] [--version=29] [--textures=<dir>] "
            "[--no-light]\"],\"flags\":[\"--root=<dir>\",\"--game=<name>[,<mod>...]\"]}\n";

@@ -1,0 +1,55 @@
+// A SINGLE PLAYER CHARACTER'S WAY OVER THE LEVEL, as the campaign step runs it over the game's
+// state: the straight run at what it chases (rtcw_cast_run.hpp) and the look for what blocks it
+// after a move over its bot map (rtcw_cast_block.hpp), both trials of its body in the level's
+// entity space as the capsule a single player body is.
+//
+// - **The straight run** (`rtcw_campaign_run_straight`): tried on the ground, by a slow runner or
+//   along a clear line to what it chases; a client, an entity that is not a mover at rest and a
+//   scripted mover stop the trial.
+// - **The blocked look** (`rtcw_campaign_look_blocked`): the blockers are the player, the joined
+//   characters (by their slot's keep), scripted movers and other entities; the route times are
+//   the character's bot map's; a character asked to step aside searches with no goal; the script
+//   hears `blocked` naming the blocker. Stepping aside takes its hands (a jump when its move stood
+//   it on an obstacle) and its view.
+//
+// ge:summary Return to Castle Wolfenstein's character way: the straight run and the blocked look
+// ge:keywords rtcw cast straight-run blocked avoid step-aside campaign-frame
+// ge:skill shooter
+// ge:test tests/rtcw_campaign_frame_test.cpp
+#pragma once
+
+#include <cstdint>
+
+#include "gen3/bot_hands.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_move.hpp"
+
+namespace shooters_edge::server {
+
+// The straight run at what the character in `slot` chases (`of`: what its hands are made from),
+// when it tries one and its trial is taken: then `hands` run at it and it looks along the run.
+bool rtcw_campaign_run_straight(const RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
+                                int32_t slot, const RtcwHandsOf& of, ge::gen3::BotHands& hands);
+
+// The character's script hearing `blocked` naming the client in `entity`: true when it takes it.
+struct RtcwBlockedEar {
+  void* ctx = nullptr;
+  bool (*heard)(void* ctx, int32_t slot, int32_t entity) = nullptr;
+};
+
+// After a move over its bot map towards `goal` (`on_obstacle`: the move stood it on one), the
+// look of the character in `slot` for what blocks it.
+void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
+                                int32_t slot, const RtcwHandsOf& of, const RtcwMoveGoal& goal,
+                                bool on_obstacle, RtcwBlockedEar ear);
+
+// The character in `entity` asked to make way (its search has no goal): true when it found
+// somewhere, which it then walks to for a second.
+bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity);
+
+// What a character finds in the brush mover `entity` it touched (rtcw_cast_uses).
+RtcwTouchedMover rtcw_campaign_touched_mover(const RtcwGame& game, int32_t entity);
+
+}  // namespace shooters_edge::server
