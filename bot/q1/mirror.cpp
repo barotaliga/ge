@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "bot/brain/ctf_map.hpp"
 #include "shooter/entity.hpp"
 #include "shooter/pmove.hpp"
 #include "shooter/predict.hpp"
@@ -391,9 +392,16 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
 }
 
 bool ClientMirror::start(const SquadMap& map, std::string& error) {
+  ctf_read = {};
+  ctf_read.prints_read = c->prints.size();  // the words said before this map are not its
+  ctf_read.have_bases = ge::shooterbots::ctf_bases(map.map, ctf_read.bases);
+  ctf = {};
   return mirror_start(*this, map.spec.models, *c, error);
 }
 
-void ClientMirror::update() { mirror_update(*this, *c); }
+void ClientMirror::update() {
+  mirror_update(*this, *c);
+  q1_read_ctf(*c, ctf_read, ctf);
+}
 
 }  // namespace shooters_edge::net

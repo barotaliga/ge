@@ -74,6 +74,29 @@ std::vector<size_t> caster_order(std::span<const GpuLight> lights,
                                  std::span<const CasterBox> boxes, const double eye[3],
                                  size_t moment_most);
 
+// THE FIGURES' SHADOWS FADE IN AND OUT: a light that comes to throw them (or stops) does so over
+// kCasterFadeS, never from one frame to the next. A light of the map is known from frame to frame
+// by its place; one of the moment's (a flash, a shot going by) throws them whole while it lasts.
+// A light fading out keeps its row of the casters' cube until it is gone, and a light that wants a
+// row waits for one; a light no longer drawn (or no longer with a walls' cube) is gone at once.
+inline constexpr double kCasterFadeS = 0.4;
+struct CasterHold {
+  float at[3];
+  float weight = 0;  // its figures' shadows' share shown, 0..1
+};
+struct HeldCaster {
+  size_t light = 0;  // index into the frame's lights
+  float weight = 1;
+};
+// The lights given a casters' row this frame with their shares: `ranked` (caster_order's) wants
+// its first `most`, `steady` says which of `lights` are the map's (1) and which the moment's (0),
+// and every share moves by `step` (the frame's time over kCasterFadeS; 1 or more: at once).
+// `held` is last frame's and becomes this frame's.
+std::vector<HeldCaster> hold_casters(std::vector<CasterHold>& held,
+                                     std::span<const GpuLight> lights,
+                                     std::span<const uint8_t> steady,
+                                     std::span<const size_t> ranked, int most, double step);
+
 // A caster as a vertical capsule: the ends of its axis and its radius, world m.
 struct Capsule {
   double a[3], b[3];

@@ -111,7 +111,7 @@ fn held_vertex(vid: u32, k: u32) -> VertexOut {
   out.position = vec4f(p.xy * d.lens.xy + (jitter + lift) * p.z, d.lens.z, p.z);
   // The model's own flash (flag 1) and the hands holding it (flag 2), each clipped away when the
   // draw hides it (info.w 2 and 4).
-  if (((d.info.w >> 1u) & tri) != 0u) {
+  if (((d.info.w >> 1u) & 3u & tri) != 0u) {
     out.position = vec4f(0.0, 0.0, -1.0, 1.0);
   }
   return out;
@@ -172,7 +172,7 @@ fn vs_wet(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) -> W
   let under = d.liquid.x - seen_at(d, base.view).y;
   out.under = under;
   let tri = flags[models[d.info.z].more.x + vid / 3u];
-  let hidden = ((d.info.w >> 1u) & tri) != 0u;
+  let hidden = ((d.info.w >> 1u) & 3u & tri) != 0u;
   if (d.liquid.x < 0.0 && under > 0.0 && !hidden) {
     let wave = sin(kRippleRate * frame.time.x + kRippleDown * under + kRippleAlong * base.held.z);
     let side = d.liquid.z * min(under / kRippleFull, 1.0) * wave;
@@ -266,15 +266,35 @@ fn tone(s: ptr<function, Shade>, knee: f32, most: f32) {
   (*s).specular *= k;
 }
 
+// The skin at `uv` (0..1, wrapped) in its atlas rectangle `rect`: the texel it falls in, or
+// (`filtered`) between the four nearest texels' centres, wrapping round the skin's edges.
+fn skin_texel(rect: vec4u, uv: vec2f, filtered: bool) -> vec4f {
+  let size = vec2i(rect.zw);
+  let at = uv * vec2f(rect.zw);
+  if (!filtered) {
+    let t = clamp(vec2i(at), vec2i(0), size - 1);
+    return textureLoad(atlas, vec2i(rect.xy) + t, 0);
+  }
+  let f = at - 0.5;
+  let base = vec2i(floor(f));
+  let w = f - floor(f);
+  let p0 = (base % size + size) % size;
+  let p1 = (p0 + 1) % size;
+  let o = vec2i(rect.xy);
+  let a = textureLoad(atlas, o + p0, 0);
+  let b = textureLoad(atlas, o + vec2i(p1.x, p0.y), 0);
+  let c = textureLoad(atlas, o + vec2i(p0.x, p1.y), 0);
+  let e = textureLoad(atlas, o + p1, 0);
+  return mix(mix(a, b, w.x), mix(c, e, w.x), w.y);
+}
+
 fn held_colour(in: VertexOut) -> vec3f {
   let d = draws[in.draw];
   let m = models[d.info.z];
   var base = in.attr;
   var shine = 1.0;
   if (m.rect.z > 0u) {
-    let at = fract(in.attr.xy) * vec2f(m.rect.zw);
-    let t = clamp(vec2u(at), vec2u(0u), m.rect.zw - 1u);
-    let c = textureLoad(atlas, vec2i(m.rect.xy + t), 0);
+    let c = skin_texel(m.rect, fract(in.attr.xy), (d.info.w & 16u) != 0u);
     base = srgb_decode(c.rgb);
     if (c.a > 0.75) {
       return base;

@@ -201,7 +201,28 @@ void add_armour(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose
   }
 }
 
+// The loper's spinner on the legs' `tag_spinner`, turned about its own up axis.
+void add_spinner(const RtcwFigure& f, const Frame& fr, const RtcwFigurePose& pose,
+                 RtcwPosedFigure* out) {
+  const double r = double(pose.spinner_yaw) * (3.14159265358979323846 / 180.0);
+  const float s = float(core::libm::sin(r)), c = float(core::libm::cos(r));
+  Place yawed;
+  yawed.axis = {{{c, s, 0}, {-s, c, 0}, {0, 0, 1}}};
+  morph::TagPose tag;
+  bool found = false;
+  if (f.files.skeletal)
+    found = morph::bone_tag(f.body, fr.bones, "tag_spinner", 0, &tag) >= 0;
+  else if (!f.legs.levels.empty())
+    found = morph::tag_between(f.legs.levels[0], "tag_spinner", fr.legs_frames.from,
+                               fr.legs_frames.to, fr.legs_frames.part, &tag);
+  if (!found) tag = Place{};
+  add_frames(f.spinner, morph::FramePair{}, morph::hung_on(fr.legs, tag, yawed), nullptr, "spinner",
+             pose, out);
+}
+
 }  // namespace
+
+float rtcw_spinner_yaw(int32_t ms, bool dead) { return dead ? 0.0f : -(float(ms) * 0.3f); }
 
 morph::FramePair rtcw_clip_frames(const RtcwClip& clip, int32_t ms) {
   morph::FramePair out;
@@ -262,8 +283,8 @@ void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosed
     add_frames(f.legs, fr.legs_frames, fr.legs, &f.legs_skin, "legs", pose, out);
     add_frames(f.torso, fr.torso_frames, fr.torso, &f.torso_skin, "torso", pose, out);
   }
-  add_frames(f.head.model, rest, fr.head, f.head.has_skin ? &f.head.skin : nullptr, "head", pose,
-             out);
+  add_frames(f.head.model, pose.head_frames, fr.head, f.head.has_skin ? &f.head.skin : nullptr,
+             "head", pose, out);
 
   // Each slot: its parent (0 legs, 1 torso, 2 head) and its tag.
   struct Hang {
@@ -288,7 +309,7 @@ void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosed
     const Hang& h = kHang[i];
     Place at;
     if (h.parent == 2) {
-      at = tag_of(f.head.model, h.tag, rest, fr.head);
+      at = tag_of(f.head.model, h.tag, pose.head_frames, fr.head);
     } else if (f.files.skeletal) {
       at = body_tag(f, fr, h.tag);
     } else if (h.parent == 0) {
@@ -300,6 +321,7 @@ void pose_rtcw_figure(const RtcwFigure& f, const RtcwFigurePose& pose, RtcwPosed
   }
   if (pose.weapon != nullptr) add_weapon(f, fr, pose, out);
   if (pose.armour != nullptr) add_armour(f, fr, pose, out);
+  if (!f.spinner.levels.empty()) add_spinner(f, fr, pose, out);
 }
 
 }  // namespace ge::classic

@@ -14,7 +14,8 @@
 // ge:summary A body's move: view turns and axes, water depth, friction, the wish and the pull
 // ge:keywords gen3 body-move player-move friction accelerate air-accelerate strafe-jump wish
 // ge:keywords command-scale view-angles view-axes delta-angles water-level water-jump wade
-// ge:keywords slope along-plane movement-dir snap corpse noclip grip grip-pull slope-keep
+// ge:keywords slope along-plane movement-dir snap corpse noclip step-size step-event
+// ge:keywords grip grip-pull slope-keep
 // ge:skill gen3 move
 // ge:test tests/gen3_body_move_test.cpp
 #pragma once
@@ -173,6 +174,15 @@ SlopeTurn slope_keep(Vec3f velocity, Vec3f normal, float overclip, SlopeKeep kee
 // Which of eight ways the wish runs against the view, for the legs' turn: counted from straight
 // ahead round by the left; with no wish, `was`, a sidestep's turned to the nearest way ahead.
 int32_t move_way(int32_t was, int32_t right, int32_t forward);
+
+// How big a step up the view smooths: 0 for a rise of 2 units or less, then 1 under 7, 2 under
+// 11, 3 under 15 and 4 above; the game sends its own event for each size.
+inline int32_t step_size_class(float rise) {
+  if (!(rise > 2)) return 0;
+  if (rise < 7) return 1;
+  if (rise < 11) return 2;
+  return rise < 15 ? 3 : 4;
+}
 
 // A corpse on the ground slows by `slow` units a second each step.
 Vec3f corpse_slow(Vec3f velocity, float slow = 20);

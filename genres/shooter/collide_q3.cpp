@@ -17,7 +17,8 @@
 // The step. Only where the slide met something, and while still rising only off ground that is
 // within a step below and flat enough: up as far as there is room (18 at most), the slide again
 // from there, back down by as much as it rose, the velocity turned along what it lands on.
-// Under water the box only slides.
+// Under water the box only slides. Under `kCollideFullStep` the step rises a whole step or not
+// at all: the raised box must stand free where it is put, and it comes back down a whole step.
 //
 // The ground. A quarter unit under the box. A box in a solid looks for a free place a unit
 // round it. A player rising at more than 10 off the plane is thrown off it; a plane steeper than
@@ -25,7 +26,7 @@
 //
 // ge:summary Quake III Arena's collision set: the slide, the step up, the ground check
 // ge:keywords q3 q3-move collision slide clip-planes crease overclip step-slide step-events
-// ge:keywords find-ground all-solid jitter steep kick-off collision-set q3_collision
+// ge:keywords find-ground all-solid jitter steep kick-off collision-set q3_collision full-step
 // ge:skill shooter move
 // ge:test tests/classic_q3_move_test.cpp
 #include "brush/trace.hpp"
@@ -188,11 +189,17 @@ void step_slide(CollideBody& b, bool gravity) {
 
   Vec3f up = start_o;
   up.z += kStep;
-  tr = b.sweep(start_o, up);
-  if (tr.all_solid) return;  // no room to step up
-
-  const float step_size = tr.end.z - start_o.z;
-  b.origin = tr.end;
+  float step_size = kStep;
+  if (b.options & kCollideFullStep) {
+    tr = b.sweep(up, up);
+    if (tr.all_solid) return;  // the raised box is not free
+    b.origin = up;
+  } else {
+    tr = b.sweep(start_o, up);
+    if (tr.all_solid) return;  // no room to step up
+    step_size = tr.end.z - start_o.z;
+    b.origin = tr.end;
+  }
   b.velocity = start_v;
   slide(b, gravity);
   b.blocked = first;

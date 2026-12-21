@@ -77,7 +77,7 @@ GpuHeldDraw pack_held_draw(const HeldDraw& d, const FrameView& view, uint32_t wi
   g.info[1] = static_cast<uint32_t>(std::max(d.frame_b, 0));
   g.info[2] = d.model;
   g.info[3] = (d.lamps ? 1u : 0u) | (d.hide_flame ? 2u : 0u) | (d.hide_hands ? 4u : 0u) |
-              (d.liquid.on ? 8u : 0u);
+              (d.liquid.on ? 8u : 0u) | (d.smooth ? 16u : 0u);
   g.mix[0] = d.blend;
   g.mix[1] = d.outdoor;
   g.mix[2] = static_cast<float>(d.white_lux);

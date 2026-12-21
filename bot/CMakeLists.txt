@@ -37,7 +37,7 @@ set(SEBOT_GAMES "")
 # `bot_q1`: QuakeWorld's (q1/squad_q1.hpp): the QuakeWorld network client and its mirror
 # (q1/mirror.hpp).
 if(TARGET shooters_edge_q1_netclient)
-  add_library(bot_q1 STATIC q1/mirror.cpp q1/squad_q1.cpp)
+  add_library(bot_q1 STATIC q1/ctf_q1.cpp q1/mirror.cpp q1/squad_q1.cpp)
   target_link_libraries(bot_q1 PUBLIC bot_squad shooters_edge_q1_netclient)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q1)
   list(APPEND SEBOT_GAMES q1)
@@ -46,7 +46,7 @@ endif()
 # `bot_q2`: Quake II's (q2/squad_q2.hpp): the Quake II network client and its mirror
 # (q2/mirror.hpp), its nav walked by the shooter kit's Quake II move.
 if(TARGET shooters_edge_q2_netclient)
-  add_library(bot_q2 STATIC q2/ctf_q2.cpp q2/mirror.cpp q2/squad_q2.cpp)
+  add_library(bot_q2 STATIC q2/arena_q2.cpp q2/ctf_q2.cpp q2/mirror.cpp q2/squad_q2.cpp)
   target_link_libraries(bot_q2 PUBLIC bot_squad shooters_edge_q2_netclient)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q2)
   list(APPEND SEBOT_GAMES q2)
@@ -56,7 +56,7 @@ endif()
 # (q3/mirror.hpp), its nav walked by the game's own ground and air. The game's own bots stay in the
 # game: this is the shared bots joining its servers.
 if(TARGET shooters_edge_q3_netclient)
-  add_library(bot_q3 STATIC q3/ctf_q3.cpp q3/mirror.cpp q3/squad_q3.cpp)
+  add_library(bot_q3 STATIC q3/arena_q3.cpp q3/ctf_q3.cpp q3/mirror.cpp q3/squad_q3.cpp)
   target_link_libraries(bot_q3 PUBLIC bot_squad shooters_edge_q3_netclient)
   set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_q3)
   list(APPEND SEBOT_GAMES q3)

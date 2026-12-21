@@ -159,3 +159,10 @@ TEST(a_slope_keeps_speed_by_the_games_rule) {
   CHECK(kept.velocity.y == turned.y && kept.velocity.z == turned.z && !kept.stopped);
   CHECK(ge::shooter::length(kept.velocity) < 1);
 }
+
+TEST(a_step_up_is_sized_for_the_view) {
+  CHECK(ge::gen3::step_size_class(0) == 0 && ge::gen3::step_size_class(2) == 0);
+  CHECK(ge::gen3::step_size_class(2.5f) == 1 && ge::gen3::step_size_class(6.9f) == 1);
+  CHECK(ge::gen3::step_size_class(7) == 2 && ge::gen3::step_size_class(11) == 3);
+  CHECK(ge::gen3::step_size_class(15) == 4 && ge::gen3::step_size_class(18) == 4);
+}

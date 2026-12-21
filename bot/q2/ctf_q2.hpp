@@ -5,7 +5,7 @@
 // - **The match**: the mod's flag pictures are on the picture list (a client is sent no server
 //   info); the bot's side is the joined-team picture the mod shows it (stat 22 red, 23 blue), none
 //   until it has joined one (`team red`).
-// - **The bases**: the map's `item_flag_team1` (red) and `item_flag_team2` (blue).
+// - **The bases**: the map's `item_flag_team1` (red) and `item_flag_team2` (blue) (ctf_map.hpp).
 // - **Each flag's state**: the picture each side's flag stat names (17 red, 19 blue): `i_ctf1`
 //   home, `i_ctf1d` dropped, `i_ctf1t` taken (`2` for blue's). A picture that blinks off after a
 //   capture keeps the state last read.
@@ -26,13 +26,9 @@
 #include <string>
 
 #include "bot/brain/ctf.hpp"
-#include "brush/map.hpp"
 #include "shooters_edge/client/demo.hpp"
 
 namespace shooters_edge::net {
-
-// The two bases off the map's entities, red's then blue's; false when either is missing.
-bool q2_ctf_bases(const ge::brush::Map& map, std::array<ge::shooter::Vec3f, 2>& out);
 
 // Whether the server plays capture the flag (the mod's flag pictures named).
 bool q2_ctf_on(const shooters_edge::client::DemoState& st);

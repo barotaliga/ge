@@ -86,6 +86,9 @@ inline constexpr uint32_t kCollideKeepGround =
     4;  // the ground persists: found by a slide, not asked
 inline constexpr uint32_t kCollideSamePlane = 8;  // a plane met twice pushes the velocity off it (a
                                                   // trace that stops short can meet it again)
+inline constexpr uint32_t kCollideFullStep = 16;  // a step rises a whole step or not at all (the
+                                                  // raised box must stand free), and comes back
+                                                  // down a whole step
 
 struct CollideBody {
   // The box: in and out.

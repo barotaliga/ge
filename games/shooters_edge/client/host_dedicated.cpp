@@ -125,7 +125,9 @@ void add_window_dedicated(
     const profiles::GameProfile* const* game, const std::string* folder,
     std::function<const ge::server::ServerGame*(std::string_view id)> own_server,
     std::function<int(std::string_view id)> game_port,
-    std::function<void(const std::string& server, int bots)> sebot_bots) {
+    std::function<void(const std::string& server, int bots)> sebot_bots,
+    std::function<std::vector<std::pair<std::string, std::string>>()> remix,
+    std::function<bool(const std::string& address)> joined) {
   if (prefs.empty() || root == nullptr || game == nullptr) return;
   DedicatedHost host;
   host.program = gs::program_path(gs::self_dir(nullptr), "sesv");
@@ -134,6 +136,8 @@ void add_window_dedicated(
   host.own_server = std::move(own_server);
   host.game_port = std::move(game_port);
   host.sebot_bots = std::move(sebot_bots);
+  host.remix = std::move(remix);
+  host.joined = std::move(joined);
   host.now = [root, game, folder](DedicatedHost& h) {
     h.root = *root;
     const profiles::GameProfile& loaded = *game != nullptr ? **game : profiles::q1_game();
@@ -187,7 +191,8 @@ void host_local_match(ge::console::Console& c, const DedicatedHost& host,
     for (const auto& [name, value] : rules)
       map_line.append(" ").append(name).append(" \"").append(value).append("\"");
     local.run.console(map_line);
-    c.insert("connect 127.0.0.1:" + std::to_string(local.port) + "\n");
+    const std::string there = "127.0.0.1:" + std::to_string(local.port);
+    if (!host.joined || !host.joined(there)) c.insert("connect " + there + "\n");
     return;
   }
   DedicatedHost h = host;
@@ -221,6 +226,13 @@ void host_match(ge::console::Console& c, const DedicatedHost& host, const ge::co
     return;
   }
   std::vector<std::pair<std::string, std::string>> rules;
+  // The window's remix first (a game whose matches are its server's), the rules asked after it.
+  if (host.only && host.remix)
+    for (auto& [name, value] : host.remix()) {
+      bool asked = false;
+      for (size_t i = 2; i + 1 < a.size(); i += 2) asked = asked || a[i] == name;
+      if (!asked) rules.emplace_back(std::move(name), std::move(value));
+    }
   for (size_t i = 2; i + 1 < a.size(); i += 2) rules.emplace_back(a[i], a[i + 1]);
   const bool single = word != "map";
   if (const gs::ServerGame* own = local_game(host); own != nullptr) {

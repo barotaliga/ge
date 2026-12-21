@@ -109,15 +109,6 @@ inline constexpr int32_t kRtcwMpEventNoItem = 33, kRtcwMpEventNoAmmo = 34,
                          kRtcwMpEventNoFireUnderwater = 44, kRtcwMpEventFireMountedGun = 45,
                          kRtcwMpEventUseItem0 = 46, kRtcwMpEventSpinUp = 103;
 
-// What the body's animation is asked (by an animation script, rtcw_anim_play.hpp): an event
-// played, and the weapon told to its conditions. Unset: the body has no script and nothing plays.
-struct RtcwBodyAnim {
-  void* ctx = nullptr;
-  void (*event)(void* ctx, RtcwPlayerState& ps, int32_t event, bool keep_going,
-                bool force) = nullptr;
-  void (*weapon)(void* ctx, int32_t client, int32_t weapon) = nullptr;
-};
-
 // One step of the hands: `msec` long, with the water `water_level` deep about the player.
 void rtcw_hands_step_sp(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove& m,
                         const RtcwMoveRules& rules, const RtcwBodyAnim& anim, int32_t msec,
@@ -143,6 +134,16 @@ inline void rtcw_aim_spread(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwM
     rtcw_aim_spread_mp(ps, keep, m);
   else
     rtcw_aim_spread_sp(ps, keep, m);
+}
+
+// What the weapon in the hands has left to fire: its clip (single player's pair of colts: the
+// hand whose turn it is), or its reserve when the server has weapons fire from it.
+int32_t rtcw_left_to_fire_sp(const RtcwPlayerState& ps, bool no_weapon_clips);
+int32_t rtcw_left_to_fire_mp(const RtcwPlayerState& ps, bool no_weapon_clips);
+inline int32_t rtcw_left_to_fire(const RtcwPlayerState& ps, const RtcwMove& m,
+                                 const RtcwMoveRules& rules) {
+  return rules.release == RtcwRelease::kMulti ? rtcw_left_to_fire_mp(ps, m.no_weapon_clips)
+                                              : rtcw_left_to_fire_sp(ps, m.no_weapon_clips);
 }
 
 // An event added to the player's own (the four most recent kept).
