@@ -47,36 +47,14 @@ void pull(Step& s, const g3::MoveWish& wish, float accel) {
                                 s.ps.ground_entity != kRtcwEntityNone, s.ps.friction));
 }
 
-// The yaw a direction points along, in degrees within one turn; straight up or down is none.
-constexpr float kWholeTurn = 360;
-float yaw_of(Vec3f dir) {
-  if (dir.x == 0) {
-    if (dir.y == 0) return 0;
-    return dir.y > 0 ? kWholeTurn / 4 : kWholeTurn * 3 / 4;
-  }
-  const double radians = core::libm::atan2(dir.y, dir.x);
-  const auto yaw = static_cast<float>(radians * (kWholeTurn / 2) / static_cast<double>(kPi));
-  return yaw < 0 ? yaw + kWholeTurn : yaw;
-}
-
 // The legs face the way the body went this step, within 75 degrees of the view (backward runs
 // measured from behind); a body standing or barely moving faces the view.
 void face_legs(Step& s) {
   RtcwPlayerState& ps = s.ps;
   const RtcwCommand& cmd = s.m.cmd;
-  const Vec3f moved = vec(ps.origin) - s.previous_origin;
-  const bool wish = cmd.forward_move != 0 || cmd.right_move != 0;
-  const float speed = wish && ps.ground_entity != kRtcwEntityNone ? sh::length(moved) : 0;
-  if (speed == 0 || !(speed > s.seconds * 5)) {
-    ps.movement_dir = 0;
-    return;
-  }
-  Vec3f dir = moved;
-  sh::normalize(dir);
-  auto turn = static_cast<int32_t>(half_turn(yaw_of(dir) - ps.view_angles[1]));
-  if (cmd.forward_move < 0) turn = static_cast<int32_t>(half_turn(static_cast<float>(turn + 180)));
-  if (std::abs(turn) > 75) turn = turn > 0 ? 75 : -75;
-  ps.movement_dir = turn;  // within a byte's range already
+  ps.movement_dir =
+      g3::legs_turn(vec(ps.origin) - s.previous_origin, s.seconds, ps.view_angles[1],
+                    cmd.forward_move, cmd.right_move, ps.ground_entity != kRtcwEntityNone);
 }
 
 // A jump off the ground: not too soon after the last (single player always, multiplayer off the
@@ -191,11 +169,8 @@ float command_scale(Step& s, RtcwCommand& cmd) {
     cmd.right_move = std::clamp<int8_t>(cmd.right_move, -64, 64);
   }
   const int32_t f = wide(cmd.forward_move), r = wide(cmd.right_move), u = wide(cmd.up_move);
-  const int32_t largest = std::max({std::abs(f), std::abs(r), std::abs(u)});
-  if (largest == 0) return 0;
-  const float total = sh::root_of(static_cast<float>(f * f + r * r + u * u));
-  const float part = static_cast<float>(s.ps.speed) * static_cast<float>(largest);
-  return carried_speed(s, static_cast<float>(static_cast<double>(part) / (127.0 * total)));
+  const float worth = g3::command_scale_wide(s.ps.speed, f, r, u);
+  return worth == 0 ? 0 : carried_speed(s, worth);
 }
 
 void walk_move(Step& s) {
@@ -225,9 +200,7 @@ void walk_move(Step& s) {
   if (ps.move_flags & kRtcwFlagDucked) g3::cap_wish(wish, speed * ps.crouch_speed_scale);
   if (s.m.water_level) {  // wading slows the walk toward the swim
     const float swim = s.m.water_type == kRtcwSlime ? kSlimeSwimScale : kSwimScale;
-    auto depth = static_cast<float>(s.m.water_level / 3.0);
-    depth = static_cast<float>(1.0 - (1.0 - static_cast<double>(swim)) * depth);
-    g3::cap_wish(wish, speed * depth);
+    g3::cap_wish(wish, speed * g3::wade_scale_wide(s.m.water_level, swim));
   }
   const bool slick = slick_underfoot(s);
   pull(s, wish, slick ? kAirAccelerate : kAccelerate);
