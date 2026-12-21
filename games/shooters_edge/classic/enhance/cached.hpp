@@ -43,6 +43,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -60,6 +61,12 @@ std::filesystem::path find_cache(std::span<const uint8_t> pack,
 // The same for a set of packs, first to last (the full game's pak0, pak1 ...), keyed as the
 // pipeline keys them (cache.hpp's `set_key`), so the full game finds its own cache.
 std::filesystem::path find_cache(std::span<const std::span<const uint8_t>> packs,
+                                 const std::filesystem::path& root = {});
+// The same, each pack's file on disk beside it (`paths`, "" for one held only in memory): a
+// digest worked out once is kept in the root's `pack-digests.tsv` by the file's path, size, write
+// time and a probe of its ends, so a later run finds the cache without reading the packs through.
+std::filesystem::path find_cache(std::span<const std::span<const uint8_t>> packs,
+                                 std::span<const std::string> paths,
                                  const std::filesystem::path& root = {});
 // The enhanced cache a game reads for the packs its search path mounts (`find_cache` under `root`,
 // the default root when empty): the mission pack's cache laid over the base game's when it was
