@@ -465,14 +465,23 @@ std::string record_close(ListenRecorder& r) {
   const std::string kept = r.on ? level_end(r) : std::string();
   r.on = false;
   r.file.close();
+  const bool failed = !kept.empty() && kept.rfind("record: ", 0) == 0 &&
+                      kept.find(" kept in ") == std::string::npos;
+  if (r.entries == 0) {  // stopped before a level played (a map still loading): no file to watch
+    std::error_code ec;
+    fs::remove(r.path, ec);
+    const std::string none =
+        "record: nothing was kept, as no level played while it recorded. "
+        "Start a map, then type \"record " +
+        fs::path(r.path).stem().string() + "\" again.";
+    return failed ? kept + "\n" + none : none;
+  }
   const long kib = std::lround(static_cast<double>(r.written) / 1024);
   std::string line = "recorded " + r.path + ": " + std::to_string(r.entries) +
                      (r.entries == 1 ? " level, " : " levels, ") + std::to_string(r.total_frames) +
                      " frames, " + std::to_string(kib) + " KiB. Type \"playdemo " +
                      std::filesystem::path(r.path).stem().string() + "\" to watch it.";
-  if (!kept.empty() && kept.rfind("record: ", 0) == 0 &&
-      kept.find(" kept in ") == std::string::npos)
-    line = kept + "\n" + line;
+  if (failed) line = kept + "\n" + line;
   return line;
 }
 

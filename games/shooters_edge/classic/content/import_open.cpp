@@ -173,8 +173,13 @@ bool open_tree(const std::string& path, Tree* out, std::string* error, const std
     out->image_stamp = stamp_of(path);
   } else if (fs::is_directory(path, ec)) {
     const fs::path top(path);
-    for (auto it = fs::recursive_directory_iterator(
-             top, fs::directory_options::skip_permission_denied, ec);
+    // A folder linked in (a game folder kept on another disk) is walked like one of its own; the
+    // depth below stops a link that loops.
+    for (auto it =
+             fs::recursive_directory_iterator(top,
+                                              fs::directory_options::skip_permission_denied |
+                                                  fs::directory_options::follow_directory_symlink,
+                                              ec);
          it != fs::recursive_directory_iterator(); it.increment(ec)) {
       if (ec) break;
       if (it.depth() >= 6) it.disable_recursion_pending();
