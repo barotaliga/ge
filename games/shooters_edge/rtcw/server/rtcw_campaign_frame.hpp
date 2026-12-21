@@ -28,6 +28,9 @@
 // - **After a client's move** (`rtcw_campaign_moved`, called by the game after each single player
 //   move, the player's and each character's): rtcw_cast_block.hpp's after-move half; the brush
 //   movers a character is to use are left in `uses` for the game to use and clear.
+// - **What characters hear** (`rtcw_campaign_bullet`, `rtcw_campaign_noise`, called by the game
+//   when a bullet flies and a noise is made): rtcw_cast_hear.hpp over the joined characters, whose
+//   look-out then has them look into it (rtcw_campaign_think.hpp).
 // - **The characters' commands**: last, every awake living joined character turns its view
 //   towards where it wants to look and makes its client's command (rtcw_cast_hands.hpp), left in
 //   `cast_commands` for the game's move to run, from the hands its move left (its stride and the
@@ -45,7 +48,7 @@
 // ge:summary Return to Castle Wolfenstein's campaign step over the game: scripts started and run
 // ge:keywords rtcw campaign campaign-frame rtcw_campaign_frame rtcw_campaign_start level-script
 // ge:keywords gotomarker trigger missionsuccess missionfailed spawn-event script-frame cast-join
-// ge:keywords sight-pass gotocast followcast
+// ge:keywords sight-pass gotocast followcast bullet-impact audible-event
 // ge:skill shooter
 // ge:test tests/rtcw_campaign_frame_test.cpp
 #pragma once
@@ -58,10 +61,12 @@
 #include <vector>
 
 #include "core/prng.hpp"
+#include "gen3/aas_cache.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_idle.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_join.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_mood.hpp"
@@ -107,11 +112,17 @@ struct RtcwCampaignCast {
 struct RtcwBotMaps {
   std::span<const uint8_t> small, large;
 };
+// Their route caches' bytes (`maps/<map>_b0.rcd`, `_b1.rcd`), whose area sight finds the first
+// point of a route a character sees; empty or not made for its bot map, that look is not taken.
+struct RtcwRouteCaches {
+  std::span<const uint8_t> small, large;
+};
 
-// A bot map read and the bot library over it.
+// A bot map read, the bot library over it and its route cache.
 struct RtcwBotWorld {
   std::unique_ptr<ge::gen3::Aas> aas;
   std::unique_ptr<ge::gen3::BotLib> lib;
+  std::unique_ptr<ge::gen3::AasCache> routes;  // none when not given or not made for it
 };
 
 // A brush mover a character's move touched, for the game to use as the character (doors open).
@@ -144,6 +155,7 @@ struct RtcwCampaign {
   std::array<RtcwBotWorld, 2> worlds;
   std::array<RtcwBlock, kRtcwWatchSlots> blocks{};
   std::array<RtcwIdle, kRtcwWatchSlots> idles{};
+  std::array<RtcwHearing, kRtcwWatchSlots> hearings{};
   RtcwBlockShared block_shared;
   // Each joined character's command this frame, by client slot, for the game's move to run;
   // `cast_fresh` marks the slots given one this frame.
@@ -157,7 +169,7 @@ struct RtcwCampaign {
 // script files, and every scripted entity sent its `spawn` event.
 void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLevel& level,
                          const RtcwScriptFile& entity_file, const RtcwScriptFile& cast_file,
-                         const RtcwBotMaps& maps = {});
+                         const RtcwBotMaps& maps = {}, const RtcwRouteCaches& routes = {});
 
 // One frame of the campaign at `game.level_time`.
 void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign);
@@ -167,5 +179,23 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign);
 // use go into `uses`. Single player only.
 void rtcw_campaign_moved(RtcwGame& game, RtcwCampaign& campaign, int32_t slot,
                          std::span<const int32_t> touched);
+
+// A bullet `from` fired from `start` struck or ended at `end`: the characters who hear it
+// (rtcw_cast_hear.hpp) and whose script does not deny `bulletimpact` will look into it.
+struct RtcwShot {
+  int32_t from = 0;
+  ge::shooter::Vec3f start, end;
+};
+void rtcw_campaign_bullet(RtcwGame& game, RtcwCampaign& campaign, const RtcwShot& shot);
+
+// A noise of `range` that `from` made at `at` (a footstep, a door, a blast): the characters who
+// hear it will look into it. A source marked not to be targeted makes none.
+struct RtcwNoise {
+  int32_t from = 0;
+  ge::shooter::Vec3f at;
+  float range = 0;
+  bool not_target = false;
+};
+void rtcw_campaign_noise(RtcwGame& game, RtcwCampaign& campaign, const RtcwNoise& noise);
 
 }  // namespace shooters_edge::server

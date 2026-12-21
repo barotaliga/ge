@@ -11,9 +11,11 @@
 //   the character's bot map's; a character asked to step aside searches with no goal; the script
 //   hears `blocked` naming the blocker. Stepping aside takes its hands (a jump when its move stood
 //   it on an obstacle) and its view.
+// - **The first point seen** (`rtcw_campaign_first_seen`): where a character looks when it cannot
+//   get to what it looks into.
 //
 // ge:summary Return to Castle Wolfenstein's character way: the straight run and the blocked look
-// ge:keywords rtcw cast straight-run blocked avoid step-aside campaign-frame
+// ge:keywords rtcw cast straight-run blocked avoid step-aside campaign-frame first-seen
 // ge:skill shooter
 // ge:test tests/rtcw_campaign_frame_test.cpp
 #pragma once
@@ -48,6 +50,13 @@ void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const Rtc
 // The character in `entity` asked to make way (its search has no goal): true when it found
 // somewhere, which it then walks to for a second.
 bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity);
+
+// The first point of the route from `from` towards `viewer` that the character's bot map's route
+// cache says it sees from there (gen3's bot_first_seen, with the ways a character may use): false
+// when it has no bot map or route cache, or there is none.
+bool rtcw_campaign_first_seen(RtcwCampaign& c, const RtcwCampaignCast& cast,
+                              ge::shooter::Vec3f from, ge::shooter::Vec3f viewer,
+                              ge::shooter::Vec3f& at);
 
 // What a character finds in the brush mover `entity` it touched (rtcw_cast_uses).
 RtcwTouchedMover rtcw_campaign_touched_mover(const RtcwGame& game, int32_t entity);

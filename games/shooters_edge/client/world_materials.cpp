@@ -184,6 +184,7 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
   MaterialsReadPtr r(new MaterialsRead);
   r->classic = classic;
   r->look = look;
+  if (!classic) r->look.picture_gamma = 1;  // the modern frame's light is graded whole
   // The modern look's pictures are made without the light its played stages add.
   r->pictures = cc::map_textures(files, name, file, r->store, !classic);
   br::MaterialOptions options;
@@ -216,6 +217,7 @@ ba::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& on, bool colo
   look.display_bits = std::clamp(on.bright_bits, 0, 2);
   look.light_bits = std::max(0, on.map_bright_bits - look.display_bits);
   look.light_scale = 1.0f / float(1 << look.display_bits);
+  look.picture_gamma = on.picture_gamma;
   look.patch_detail = on.curve_error;
   look.vertex_light = on.vertex_light;
   look.detail_stages = on.detail_stages;
