@@ -84,6 +84,7 @@ sb::PilotSettings fighter_pilot(const sb::Features& features, const sb::Traits& 
   ps.jump_fly = features[sb::Feature::jumpfly];
   ps.gap_past = features[sb::Feature::gappast] ? bt_gap_past : 0;
   ps.lip_jump = features[sb::Feature::lipjump];
+  ps.lava_lip = features[sb::Feature::lavalip];
   ps.gap_strafe = features[sb::Feature::airgap];
   ps.pilot_cast = features[sb::Feature::pilotcast];
   ps.gap_circle = features[sb::Feature::gapbuild];
