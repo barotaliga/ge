@@ -2580,7 +2580,8 @@ draws one quad a slot with a dead one folded away in the vertex stage. The draw 
 the ring's live window: each slot's death is known when it is written (the sim only ages a
 particle or ends it early), so the window's tail steps past the slots whose time has come and
 a quiet pool draws a few quads, not 16384 (in slot order, two draws where the window wraps,
-so the unsorted blend lands as before). The flight is gravity
+so the unsorted blend lands as before). The sim steps that same window and nothing else, and a
+pool with nothing alive runs no sim at all. The flight is gravity
 times the particle's `fall` (1 a grain, about a tenth a fine that drifts), an exponential drag
 toward the still air, and the ground off the terrain's heights: a grain coming down on the
 snow is gone, a fine one settles and fades, and one under the snow and rising flies on (a ski
