@@ -21,10 +21,13 @@
 //   degrees) throws the hook, if the line to the end is clear; it holds fire while the hook flies
 //   or pulls, and lets go when it is pulled close to the end and gets no closer, or when the hook
 //   has been gone or stuck for 0.4 seconds; leaving that way lets the hook go.
+// - **A game's options**: a goal run past at full speed (`BotGoal::no_slow_approach`) and a view
+//   along the route round the next corner (`BotMoveState::look_ahead`, `BotMoveResult::look`).
 //
 // ge:summary The bots moving to a goal: the next way, each kind's hands, blocked
 // ge:keywords bot-move move-to-goal travel-types elevator func-bob rocket-jump avoid-spots
-// ge:keywords bot_move_to_goal bot_move_in_direction movement-view-target botlib
+// ge:keywords bot_move_to_goal bot_move_in_direction movement-view-target botlib look-ahead
+// ge:keywords no-slow-approach
 // ge:skill gen3 bots
 // ge:test tests/shooters_edge_q3_aas_test.cpp
 #pragma once
@@ -80,7 +83,7 @@ inline constexpr int32_t kBarrierJump = 1, kOnGround = 2, kSwimming = 4, kAgains
 namespace botmr {
 inline constexpr int32_t kMovementView = 1, kSwimView = 2, kWaiting = 4, kMovementViewSet = 8,
                          kMovementWeapon = 16, kOnObstacle = 32, kOnBob = 64, kOnElevator = 128,
-                         kBlockedBySpot = 256;
+                         kBlockedBySpot = 256, kLookAhead = 512;
 inline constexpr int32_t kElevatorUp = 1, kWaitForBob = 2, kBadGrapplePath = 4, kInSolid = 8;
 }  // namespace botmr
 // How a bot moves in a direction (bits).
@@ -102,6 +105,9 @@ struct BotGoal {
   int32_t area = 0;
   sh::Vec3f mins, maxs;
   int32_t entity = 0, number = 0, flags = 0, item = 0;
+  // Run past the goal instead of stopping on it: in the goal's own area the bot goes at full
+  // speed, without the slow approach over the last 100 units.
+  bool no_slow_approach = false;
 };
 
 // One bot's moving state: the inputs the game sets each frame, then what the moving keeps.
@@ -120,6 +126,9 @@ struct BotMoveState {
   // The hook on a grapple way: the flat distance to the way's end last frame, and the clock when
   // the hook was last seen flying or pulling (0: not on such a way).
   float grapple_distance = 0, grapple_seen = 0;
+  // LOOK AHEAD (a game turns it on): after a move along a way that set no view of its own, the
+  // result also names a view along the route (`BotMoveResult::look`, botmr::kLookAhead).
+  bool look_ahead = false;
 };
 
 // The game's per-frame inputs (`flags`: only on ground, teleported, water jump, walk and grapple
@@ -140,6 +149,11 @@ struct BotMoveResult {
   int32_t flags = 0;    // botmr bits
   int32_t weapon = 0;   // the weapon the move uses (a weapon jump)
   sh::Vec3f dir, view;  // `view`: the angles the move wants, with kMovementView
+  // With kLookAhead: the angles to look along, round the next corner. At the goal when the way
+  // ends in the goal's area or the route reaches it; else at the end of the first way on the route
+  // that is more than 120 time units nearer the goal than the bot's way's end. The route is
+  // followed only while the time to the goal shrinks.
+  sh::Vec3f look;
 };
 
 // Moves the bot one frame towards `goal`, using what `allowed` (tfl bits) lets it.

@@ -703,7 +703,8 @@ namespace ge::shooterbots {
 // - `itemworth`: AN EXPERT'S ITEM WEIGHTS TAKE THE MAP BOOK'S WINNERS' SHARES (knowledge.cpp
 //   `map_weights`, `ItemWorth`): an item the winning side takes more of across people's
 //   recordings weighs more (share / 0.5, held to 0.7..1.6), by duel or team. dm2 4on4 seeds 1-4,
-//   red with it: red-blue +5.0 a match against -6.0 without, red won 3 of 4. Judging.
+//   red with it: red-blue +5.0 a match against -6.0 without, red won 3 of 4; dm6 duel +5.1/+0.0,
+//   e1m2 4on4 +25.0/+4.0 (red/blue with it, 12-21). On.
 // - `hotspam`: A HOLDER'S BLIND ROCKETS AT THE MAP'S RECORDED FIGHTS (spam.hpp
 //   `hot_spam_targets`, M80b): the spots where the games recorded on the server (its
 //   `hotspots/<map>.hot`) saw most hits and kills join the spots a holder fires at and the
