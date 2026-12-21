@@ -4,16 +4,25 @@
 // ge:keywords where_view where_pick where_kind where-head
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_where_test.cpp
-#include "bot/brain/where.hpp"
+#include "shooterbots/where.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <fstream>
 #include <iterator>
 #include <vector>
 
 #include "core/libm/libm.hpp"
 
+// The shipped where head's bytes (kits/shooterbots/CMakeLists.txt, cmake/EmbedBinary.cmake).
+extern const unsigned char shooterbots_where_net[];
+extern const std::size_t shooterbots_where_net_size;
+
 namespace ge::shooterbots {
+
+std::span<const uint8_t> where_net_shipped() {
+  return {shooterbots_where_net, shooterbots_where_net_size};
+}
 
 int where_kind(std::string_view call) {
   for (int i = 0; i < kWhereKinds; i++)
