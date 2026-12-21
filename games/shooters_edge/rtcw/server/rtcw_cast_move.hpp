@@ -64,11 +64,13 @@
 namespace shooters_edge::server {
 
 // What a character does as it thinks.
-enum class RtcwCastFunc : uint8_t { kIdle, kChase, kChaseIdle };
+enum class RtcwCastFunc : uint8_t { kIdle, kChase, kChaseIdle, kInspectFriend };
 // How it carries itself: its own way, walking or crouching.
 enum class RtcwStride : uint8_t { kOwn, kWalk, kCrouch };
 
 inline constexpr int32_t kRtcwNever = std::numeric_limits<int32_t>::min() / 2;
+// How long into the level a character still waits for another to join (ms).
+inline constexpr int32_t kRtcwJoinWaitMs = 3000;
 // How near a character's chase of another comes, and how near its script's goto counts as there.
 inline constexpr float kRtcwReachCast = 64;
 

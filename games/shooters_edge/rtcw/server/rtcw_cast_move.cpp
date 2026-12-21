@@ -28,7 +28,6 @@ struct GotoReach {
 constexpr GotoReach kGoto{8, 32, 64, 500};
 
 // A chased character not in the level is waited for until this level time.
-constexpr int32_t kJoinWaitMs = 3000;
 
 // Slowing near: only reaches under this slow the pace.
 constexpr float kSlowReach = 48;
@@ -143,7 +142,7 @@ void rtcw_cast_turned(RtcwCastThink& t, RtcwCastMove& m, int32_t now) {
 RtcwChaseStep rtcw_cast_chase_step(const RtcwCastThink& t, const RtcwChaseNow& now) {
   using S = RtcwChaseStep;
   if (t.follow < 0) return S::kIdle;
-  if (!now.ready) return now.waits && now.now < kJoinWaitMs ? S::kHold : S::kIdle;
+  if (!now.ready) return now.waits && now.now < kRtcwJoinWaitMs ? S::kHold : S::kIdle;
   if (t.is_goto && now.now > t.asked_until) return S::kIdle;
   if (!(t.slow && now.distance < t.reach && now.grounded)) return S::kMove;
   return now.scripted ? S::kIdle : S::kHold;

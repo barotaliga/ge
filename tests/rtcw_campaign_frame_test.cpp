@@ -5,6 +5,7 @@
 //
 // ge:summary Tests of Return to Castle Wolfenstein's campaign step: start, frames, moves, triggers
 // ge:keywords rtcw campaign-frame gotomarker trigger objectivemet spawn-event followcast
+// ge:keywords inspect-friendly inspectbodyend stand-idle2
 // ge:skill shooter testing
 #include <memory>
 #include <string>
@@ -240,6 +241,9 @@ TEST(casts_join_and_look) {
   CHECK(c.minds[1].seen[2].seen_at == 0);  // fritz is asleep
   // Hans holds the player as an enemy from the first sighting and looks out: into combat.
   CHECK(c.minds[1].state == gc::RtcwCastState::kCombat);
+  // Holding an enemy he leaves his second idle and his head stops looking round; fritz keeps his.
+  CHECK((game.clients[1].entity_flags & (sv::kRtcwFlagStandIdleTwo | sv::kRtcwFlagHeadLook)) == 0);
+  CHECK((game.clients[2].entity_flags & sv::kRtcwFlagStandIdleTwo) != 0);
   // The player's move touches the world and hans: hans sees the player at once, nothing to use.
   game.level_time = 470;
   const int32_t touched[] = {gc::kRtcwEntityWorld, 1};
@@ -269,6 +273,73 @@ TEST(casts_join_and_look) {
   game.level_time = 550;
   sv::rtcw_campaign_frame(game, c);
   CHECK(c.thinks[1].func == sv::RtcwCastFunc::kChase && c.thinks[1].follow == 0);
+}
+
+namespace {
+
+const char* kFriendScript = R"(hans
+{
+	inspectbodyend karl
+	{
+		objectivemet 1
+	}
+}
+)";
+
+const std::vector<sv::RtcwSpawnPairs> kFriends = {
+    {{"classname", "worldspawn"}},
+    {{"classname", "ai_soldier"}, {"ainame", "hans"}, {"origin", "0 0 0"}, {"angle", "0"}},
+    {{"classname", "ai_soldier"}, {"ainame", "karl"}, {"origin", "100 0 0"}, {"angle", "180"}},
+    {{"classname", "info_player_start"}, {"origin", "-500 0 0"}},
+};
+
+}  // namespace
+
+// A character that sees a friend lying dead goes to see it, its script waiting meanwhile; coming
+// within reach its script hears `inspectbodyend`.
+TEST(cast_goes_to_see_a_dead_friend) {
+  sv::RtcwGame game;
+  sv::rtcw_game_begin(game, gc::kRtcwGameSingle, 1);
+  auto space = std::make_unique<sv::RtcwSpace>();
+  ge::gen3::space_clear(*space, nothing_there());
+  game.space = space.get();
+  const sv::RtcwSpLevel level = sv::rtcw_sp_spawn_level(kFriends, gc::kRtcwGameSingle);
+  for (const sv::RtcwSpEntity& e : level.entities) game.sp[static_cast<size_t>(e.number)] = e;
+  sv::RtcwEnt& player = game.ents[0];
+  player.s.type = gc::kRtcwTypePlayer;
+  player.r.origin = {-500, 0, 0};
+  game.clients[0].stats[gc::kRtcwStatHealth] = 100;
+  const sv::RtcwScriptFile entities(sv::RtcwScriptKind::kEntity, "maps/t.script", "");
+  const sv::RtcwScriptFile casts(sv::RtcwScriptKind::kCast, "maps/t.ai", kFriendScript);
+  sv::RtcwCampaign c;
+  sv::rtcw_campaign_start(game, c, level, entities, casts);
+  CHECK(c.faults.empty());
+  const auto frame = [&](int32_t time) {
+    game.previous_time = game.level_time;
+    game.level_time = time;
+    sv::rtcw_campaign_frame(game, c);
+  };
+  for (const int32_t t : {100, 350, 400}) frame(t);
+  CHECK(c.casts[0].slot == 1 && c.casts[1].slot == 2);
+  // Soldiers stand in their second idle from the start.
+  CHECK((game.clients[1].entity_flags & sv::kRtcwFlagStandIdleTwo) != 0);
+  game.clients[2].stats[gc::kRtcwStatHealth] = 0;
+  game.clients[1].ground_entity = gc::kRtcwEntityWorld;
+  int32_t time = 400;
+  while (c.thinks[1].func != sv::RtcwCastFunc::kInspectFriend && time < 3000) frame(time += 50);
+  CHECK_MSG(c.thinks[1].func == sv::RtcwCastFunc::kInspectFriend, std::to_string(time));
+  CHECK(c.idles[1].inspect == 2 && c.thinks[1].follow == 2);
+  CHECK(c.minds[1].state == gc::RtcwCastState::kAlert);
+  CHECK((c.minds[1].seen[2].marks & sv::kRtcwSeenInspected) != 0);
+  CHECK(c.scripts[static_cast<size_t>(c.casts[0].script)].script.pause_until == time + 4000);
+  CHECK(c.mission.met == 0u);
+  // Its move brings it within reach on the ground: its script hears it reached the body.
+  frame(time += 50);
+  CHECK(c.idles[1].on_way);
+  game.clients[1].origin[0] = 50;
+  frame(time + 50);
+  CHECK(c.mission.met == 1u);
+  CHECK(c.thinks[1].func == sv::RtcwCastFunc::kInspectFriend && !c.idles[1].on_way);
 }
 
 // Out of single player the step does nothing.
