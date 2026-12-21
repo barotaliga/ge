@@ -335,7 +335,8 @@ bool remix_sync(MainRun& r, bool starting) {
   const bool same_files = open == remix_open && remix_for == args.basedir;
   if (!same_files || cl::remix_parts(asked) != remix_items ||
       (starting && remix.mod_rules != cl::rules_keep_own(game_content, remix, listen.opt))) {
-    if (cl::busy(r.loader)) return false;  // it may read the other game's files: next frame
+    // A world being read may hold the other game's files: next frame.
+    if (cl::busy(r.loader) || cl::busy(r.demo_load)) return false;
     remix_items = cl::remix_parts(asked);
     if (!same_files) {
       remix_open = open;
@@ -395,7 +396,7 @@ bool remix_wear(MainRun& r, const cl::RemixSettings& asked, bool reopened, bool 
   picture.all_figures = remix.figure != nullptr ? std::string(remix.figure->folder) : "";
   if (!starting) {
     // The figures are the world's: it is made again behind the game, the last one drawn until then.
-    if (picture.all_figures != figures_before) r.render_words.reload_asked = true;
+    if (picture.all_figures != figures_before) r.early.render_words.reload_asked = true;
     if (!r.late.told.on) {
       cl::listen_remix(listen);
       // A game whose matches are its own server's: that one told, when it is this window's.

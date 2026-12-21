@@ -292,17 +292,18 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     // Its server's remix: the level read from it. The window's own server of a game whose matches
     // are its own plays the player's own remix (sent as its settings, host_dedicated.hpp), which
     // its info never names: the player's settings go on standing.
-    // The level itself is the game's own: its server does the remix.
+    // The level is the game's own either way, its files lying over the other game's; the figures
+    // its players wear come from the other's.
     const bool own_server = drawn_remote && adapter.game != nullptr && adapter.game->module_rules &&
                             cl::local_is(cl::local_server(), remote.server_name);
     if (own_server)
       told.on = false;
     else
       told.follow(ds.serverinfo);
+    cl::cancel_load(demo_load);  // the last level's reads may hold the files replaced here
     remix_sync(true);
-    cl::cancel_load(demo_load);  // the last level's reads may hold the folder replaced here
     const cl::SearchPath& from =
-        remix.state.on && !own_server
+        remix.state.on
             ? remix.files
             : cl::demo_folder(bench_folder, args.basedir, args.game, ds, files, lines);
     for (const std::string& line : lines)  // a server joined plays from what the window has
@@ -354,9 +355,9 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   // The server's remix changed during the level (a server joined, or in a recording): worn from the
   // next frame (main_asks.cpp's `remix_sync`), the sounds here once it is.
   if (told.on && told.info != ds.serverinfo) told.follow(ds.serverinfo);
-  const cl::SearchPath& level_files = told.on && remix.state.on ? remix.files
-                                      : bench_folder.path       ? *bench_folder.path
-                                                                : files;
+  const cl::SearchPath& level_files = remix.state.on      ? remix.files
+                                      : bench_folder.path ? *bench_folder.path
+                                                          : files;
   if (paced && bench_map && hearing.heard() != remix.heard)
     hearing.level(ds, level_files, &bench_map->bsp.map, remix.heard, remix.heard_theirs());
   // A client recording's model list may grow after its level started: the world made again
