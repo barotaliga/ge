@@ -430,9 +430,14 @@ TEST(the_server_consoles_words_reach_the_server_this_machine_started) {
   r.own_server = true;
   CHECK(q3_own_server_line(r, "addbot sarge 4 red"));
   CHECK(q3_own_server_line(r, "botlist"));
+  // The match's settings and its restart are the host's to type as well.
+  CHECK(q3_own_server_line(r, "timelimit 7"));
+  CHECK(q3_own_server_line(r, "g_gravity"));
+  CHECK(q3_own_server_line(r, "map_restart"));
   CHECK(!q3_own_server_line(r, "say hello"));
   CHECK(!q3_own_server_line(r, "addbotx"));
-  CHECK(ran == std::vector<std::string>({"addbot sarge 4 red", "botlist"}));
+  CHECK(ran == std::vector<std::string>(
+                   {"addbot sarge 4 red", "botlist", "timelimit 7", "g_gravity", "map_restart"}));
 }
 
 TEST(the_games_packet_rate_and_time_nudge_reach_the_end) {

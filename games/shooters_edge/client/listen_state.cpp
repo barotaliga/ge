@@ -140,8 +140,18 @@ bool model_shown(const Listen& l, int entity) {
   return l.server != nullptr && l.server->sv.edicts[static_cast<size_t>(entity)].modelindex > 0;
 }
 
+namespace {
+
+// The program's field `name`; null when the rules are the game's own, with no program (a save of
+// Quake II loaded from the title).
+const pg::Def* program_field(const Listen& l, const char* name) {
+  return l.progs != nullptr ? pg::find_field(*l.progs, name) : nullptr;
+}
+
+}  // namespace
+
 float field_named(const Listen& l, int entity, const char* name) {
-  const pg::Def* d = pg::find_field(*l.progs, name);
+  const pg::Def* d = program_field(l, name);
   if (d == nullptr) return 0;
   const pg::Vm* vm = program_vm(l);
   if (vm == nullptr) return 0;
@@ -149,7 +159,7 @@ float field_named(const Listen& l, int entity, const char* name) {
 }
 
 std::string_view string_field_named(const Listen& l, int entity, const char* name) {
-  const pg::Def* d = pg::find_field(*l.progs, name);
+  const pg::Def* d = program_field(l, name);
   if (d == nullptr) return {};
   const pg::Vm* vm = program_vm(l);
   if (vm == nullptr) return {};
@@ -159,7 +169,7 @@ std::string_view string_field_named(const Listen& l, int entity, const char* nam
 }
 
 bool vector_field_named(const Listen& l, int entity, const char* name, float out[3]) {
-  const pg::Def* d = pg::find_field(*l.progs, name);
+  const pg::Def* d = program_field(l, name);
   if (d == nullptr) return false;
   const pg::Vm* vm = program_vm(l);
   if (vm == nullptr) return false;
@@ -169,7 +179,7 @@ bool vector_field_named(const Listen& l, int entity, const char* name, float out
 }
 
 void set_field_named(Listen& l, int entity, const char* name, float value) {
-  const pg::Def* d = pg::find_field(*l.progs, name);
+  const pg::Def* d = program_field(l, name);
   if (d == nullptr) return;
   pg::Vm* vm = program_vm(l);
   if (vm == nullptr) return;

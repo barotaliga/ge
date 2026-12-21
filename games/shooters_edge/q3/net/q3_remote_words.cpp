@@ -166,13 +166,19 @@ void sweep(ge::console::Console& c, Remote& r, bool lan, const std::vector<gn::A
 }  // namespace
 
 bool q3_own_server_line(Remote& r, const std::string& line) {
-  static constexpr std::string_view kServerWords[] = {"addbot",     "botlist",      "forceteam",
-                                                      "entitylist", "addip",        "removeip",
-                                                      "listip",     "abort_podium", "game_memory"};
+  static constexpr std::string_view kServerWords[] = {
+      "addbot",   "botlist",      "forceteam",   "entitylist",   "addip",  "removeip",
+      "listip",   "abort_podium", "game_memory", "map_restart",  "devmap", "spmap",
+      "spdevmap", "timelimit",    "fraglimit",   "capturelimit", "dmflags"};
+  // What every one of the game's other settings begins with.
+  static constexpr std::string_view kSettings[] = {"g_", "sv_", "bot_", "pmove_"};
   if (!r.own_server || r.ignore.con == nullptr) return false;
   const std::string_view word = std::string_view(line).substr(0, line.find_first_of(" \t"));
-  if (std::find(std::begin(kServerWords), std::end(kServerWords), word) == std::end(kServerWords))
-    return false;
+  const bool known =
+      std::find(std::begin(kServerWords), std::end(kServerWords), word) != std::end(kServerWords) ||
+      std::any_of(std::begin(kSettings), std::end(kSettings),
+                  [word](std::string_view start) { return word.starts_with(start); });
+  if (!known) return false;
   r.ignore.con->execute("hostline " + line);
   return true;
 }

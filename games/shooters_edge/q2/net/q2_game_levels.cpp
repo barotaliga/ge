@@ -121,6 +121,10 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->host = static_cast<cl::ListenHost*>(c.host);
   if (g->host != nullptr) {
     if (g->host->files != nullptr) g->files = *g->host->files;
+    // The folder the window's files are of: a mission pack's rules play its maps.
+    if (const std::string own = std::filesystem::path(g->files.folder).filename().string();
+        mod.empty() && !own.empty())
+      g->folder = own;
   } else if (!cl::open_game_dir(c.root, g->folder, g->files, error, *q2)) {
     return nullptr;
   }

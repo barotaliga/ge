@@ -528,6 +528,27 @@ TEST(the_series_config_keeps_the_player_s_binds_never_a_game_s_defaults) {
   CHECK(q1.con.binds().changes().empty());
 }
 
+// Another game or mission pack loaded: its default.cfg names the player, sets a mouse speed and a
+// crosshair; the player's own, saved in the series' config, stand over them as at a start.
+TEST(a_game_switched_to_leaves_the_players_name_and_mouse_speed) {
+  const fs::path root = fs::temp_directory_path() / "ge_se_install_configs_switch";
+  ge::test::clear_dir(root);
+  write(root / "id1" / "default.cfg", "name Player\nsensitivity 3\ncrosshair 1\n");
+  const fs::path series = root / "series" / "config.cfg";
+  fs::create_directories(series.parent_path());
+  write(series, "name anna\nsensitivity 1.5\n");
+  Marks m;
+  for (const char* name : {"name", "sensitivity", "crosshair"})
+    m.con.cvars().add({.name = name, .fallback = "0", .flags = ge::console::kArchive});
+  m.con.set_search_path(cl::config_dirs(root.string(), "id1", first()));
+  cl::SeriesConfig config;
+  config.files = {series};
+  (void)cl::run_game_settings(m.con, root.string(), "id1", first(), config);
+  CHECK_MSG(m.con.cvars().find("name")->value == "anna", m.con.cvars().find("name")->value);
+  CHECK(m.con.cvars().find("sensitivity")->number == 1.5);
+  CHECK(m.con.cvars().find("crosshair")->value == "1");  // the game's own, where he has none
+}
+
 // A key the player bound to a game's own spelling of a held button (Quake II's and Quake III's
 // `+moveup`, their jump) is saved in our words (`+jump`), so Quake, whose `+moveup` only swims
 // up, still jumps on it; a key bound to a word of our own is saved as it is.

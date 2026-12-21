@@ -233,6 +233,12 @@ struct ReloadGlobal {
   void operator()() const { f(); }
 };
 
+// The series' config as the loaded game reads it (install_configs.hpp).
+struct SeriesNow {
+  std::function<client::SeriesConfig()> f;
+  client::SeriesConfig operator()() const { return f(); }
+};
+
 struct HeldNames {
   std::function<std::span<const std::basic_string_view<char> >(bool)> f;
   std::span<const std::basic_string_view<char> > operator()(bool a0) const { return f(a0); }
@@ -521,6 +527,7 @@ struct MainRun {
   OpenFolder open_folder;
   SaveSettings save_settings;
   ReloadGlobal reload_global;
+  SeriesNow series_now;
   HeldNames held_names;
   SwitchStep switch_step;
   RemixNow remix_now;

@@ -715,6 +715,7 @@ void make_report(Q2Match& m, const std::string& map) {
 // intermission when the rules reach a limit, else when the map changes under the match.
 void match_end(Q2Match& m) {
   m.end_said = true;
+  if (number(m, "deathmatch") == 0) return;  // a level left, alone or in coop, is no match's end
   say_result(m);
   if (!keep_stats(m)) return;
   std::vector<int> slots;  // every player on the map, one who never fired or was hit too

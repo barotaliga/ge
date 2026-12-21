@@ -310,6 +310,21 @@ void run_defaults(con::Console& c, const fs::path& root, const std::string& game
     c.binds().set(con::BindMode::game, kScreenshotKey, "screenshot");
 }
 
+// The series' config run by `series.outside`; a session with a config of its own (`-config`): that.
+void run_series_files(con::Console& c, const SeriesConfig& series) {
+  if (!c.config_file().empty()) {
+    run_path(c, c.config_file());
+    return;
+  }
+  const auto run = [&] {
+    for (const fs::path& f : series.files) run_path(c, f);
+  };
+  if (series.outside)
+    series.outside(run);
+  else
+    run();
+}
+
 // Whether default.cfg runs (`fs_default`): the command line's `+set fs_default` first, as it runs
 // only after the configs, else the setting as it stands (on when it is not registered).
 bool defaults_wanted(const con::Console& c, const std::vector<std::string>& sets) {
@@ -341,8 +356,7 @@ std::vector<fs::path> config_dirs(const std::string& basedir, const std::string&
 }
 
 bool run_game_settings(con::Console& c, const std::string& basedir, const std::string& game,
-                       const ge::classic::content::Profile& content,
-                       const std::function<void(std::span<const fs::path>)>& under_player) {
+                       const ge::classic::content::Profile& content, const SeriesConfig& series) {
   const fs::path root = basedir.empty() ? fs::path(".") : fs::path(basedir);
   const fs::path own = settings_dir(basedir, game) / con::kConfigFile;
   ConfigsRun out;
@@ -354,12 +368,13 @@ bool run_game_settings(con::Console& c, const std::string& basedir, const std::s
     const std::vector<con::BindChange> mine = c.binds().changes();
     c.drop_default_aliases();  // the last game's own aliases go; the player's stay
     run_defaults(c, root, game, content, load_order_of(content), out);
-    if (under_player) under_player({&own, 1});  // a preset's binds among the game's defaults
+    if (series.under_player) series.under_player({&own, 1});  // a preset's binds: game defaults
     c.binds().keep_defaults();
     c.keep_alias_defaults();
     c.binds().apply(mine);
-  } else if (under_player) {
-    under_player({&own, 1});
+    run_series_files(c, series);  // the player's settings over the pack's own, as at a start
+  } else if (series.under_player) {
+    series.under_player({&own, 1});
   }
   const bool ran = run_path(c, own);
   ge::classic::register_game_config(c);
@@ -378,13 +393,7 @@ void run_global_settings(con::Console& c, const std::string& basedir, const std:
   const ge::classic::ClassicModeQuiet same_size;  // the window keeps its size (video_modes.hpp)
   const KeptKeys console_keys = keep_console_keys(c);
   ge::classic::put_back_defaults(c);
-  const auto run_series = [&] {
-    for (const fs::path& f : series.files) run_path(c, f);
-  };
-  if (series.outside)
-    series.outside(run_series);
-  else
-    run_series();
+  run_series_files(c, series);
   run_path(c, settings_dir(basedir, game) / con::kConfigFile);
   restore_console_keys(c, console_keys);
 }

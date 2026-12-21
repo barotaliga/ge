@@ -257,6 +257,34 @@ bool listen_campaign_word(Listen& l, const std::string& line) {
   return false;
 }
 
+bool listen_setting_word(Listen& l, const std::string& line, std::string& said) {
+  const std::string word = line.substr(0, line.find_first_of(" \t"));
+  const ge::console::Cvars* settings = l.server != nullptr ? &l.server->cvars
+                                       : l.ahead           ? &l.ahead->cvars
+                                                           : nullptr;
+  const ge::console::Cvar* v = settings != nullptr ? settings->find(word) : nullptr;
+  if (v == nullptr) return false;
+  const size_t at = line.find_first_not_of(" \t", word.size());
+  if (at == std::string::npos) {
+    said = "\"" + v->name + "\" is \"" + v->value + "\"";
+    return true;
+  }
+  set_line(l.opt.console, word, line.substr(at));  // the next map's too
+  if (l.server != nullptr) l.rules->console(line);
+  return true;
+}
+
+bool listen_pause_word(Listen& l, const std::string& line, std::string& said) {
+  if (line.substr(0, line.find_first_of(" \t")) != "pause" || l.server == nullptr ||
+      l.rules == nullptr || l.rules->calls == nullptr || !l.rules->calls->own_words)
+    return false;
+  if (listen_players(l) > 1)
+    said = "You can only pause a game you play alone.";
+  else
+    l.rules->pause(0, !l.server->paused);
+  return true;
+}
+
 bool listen_unknown_word(Listen& l, const std::string& line) {
   return listen_campaign_word(l, line) || listen_rules_word(l, line);
 }

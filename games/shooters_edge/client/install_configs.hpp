@@ -93,11 +93,13 @@ void run_global_settings(ge::console::Console& con, const std::string& basedir,
 // loaded, and its own config over them (`config.<game>.cfg`, classic/game_configs.hpp); false when
 // there are none. Where the loaded game has `fs_autoexec` (Quake II) and it is
 // on, each game folder's autoexec.cfg (the base's, then the mod's) and postexec.cfg run after.
-// `under_player` (as SeriesConfig's) is given the game's own saved file before it runs.
-bool run_game_settings(
-    ge::console::Console& con, const std::string& basedir, const std::string& game,
-    const ge::classic::content::Profile& content,
-    const std::function<void(std::span<const std::filesystem::path>)>& under_player = {});
+// The game's default.cfg runs first, and the series' config (`series`, or the session's own
+// `-config` file) over it as at a start: a pack's default.cfg sets a name, a mouse speed and a
+// crosshair of its own, which are never the player's. `series.under_player` is given the game's own
+// saved file before it runs.
+bool run_game_settings(ge::console::Console& con, const std::string& basedir,
+                       const std::string& game, const ge::classic::content::Profile& content,
+                       const SeriesConfig& series = {});
 
 // The startup over `con` (its search path set to `config_dirs` first by the caller), with the
 // command line's words `plus` (from the first `+` word on).

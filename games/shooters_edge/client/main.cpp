@@ -409,14 +409,16 @@ int run_main(int argc, char** argv) {
   // A game's own config over the series' (classic/game_configs.hpp): cfg_save_game,
   // cfg_load_game, cfg_reset_game; when it goes away the series' settings are read again, by the
   // game loaded now.
+  const auto series_now = [&]() -> cl::SeriesConfig {
+    return {series,
+            [&](const std::function<void()>& run) {
+              cl::without_game_cvars(console, game_cvars, sp::game_or_home(args.profile), bindings,
+                                     run);
+            },
+            {}};
+  };
   const auto reload_global = [&] {
-    const sp::GameProfile& game = sp::game_or_home(args.profile);
-    cl::run_global_settings(console, args.basedir, args.game,
-                            {series,
-                             [&](const std::function<void()>& run) {
-                               cl::without_game_cvars(console, game_cvars, game, bindings, run);
-                             },
-                             {}});
+    cl::run_global_settings(console, args.basedir, args.game, series_now());
   };
   const ge::classic::GameConfigHost game_configs{
       .reload_global = [&reload_global](ge::console::Console&) { reload_global(); },
@@ -923,6 +925,7 @@ int run_main(int argc, char** argv) {
                     .open_folder = {by_ref(open_folder)},
                     .save_settings = {by_ref(save_settings)},
                     .reload_global = {by_ref(reload_global)},
+                    .series_now = {by_ref(series_now)},
                     .held_names = {by_ref(held_names)},
                     .switch_step = {by_ref(switch_step)},
                     .remix_now = {by_ref(remix_now)},

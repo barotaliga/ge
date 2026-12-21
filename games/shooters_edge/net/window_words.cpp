@@ -117,10 +117,18 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
                   });
   con.set_command_related("v_cshift", "gamma");
 
-  // Any other line the window does not know goes to Quake II's rules (`use Railgun`, `drop`).
+  // Any other line the window does not know: a setting of its own server's, `pause`, or a word for
+  // Quake II's rules (`use Railgun`, `drop`).
   con.set_unknown([&, first](const CArgs& a) {
     if (first != nullptr && *first && (*first)(a.raw)) return true;
-    return remote_rules_word(remote, a.raw) || client::listen_unknown_word(listen, a.raw);
+    if (remote_rules_word(remote, a.raw)) return true;
+    std::string said;
+    if (!remote.active && (client::listen_setting_word(listen, a.raw, said) ||
+                           client::listen_pause_word(listen, a.raw, said))) {
+      if (!said.empty()) con.print(said);
+      return true;
+    }
+    return client::listen_unknown_word(listen, a.raw);
   });
 
   // The vote on a setting (engine/server/vote.hpp): to the server joined, else the window's own.

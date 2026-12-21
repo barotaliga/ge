@@ -608,6 +608,13 @@ bool listen_rules_word(Listen& l, const std::string& line);
 // 0's own command; false for any other line or game. On any Quake server (deathmatch too), `tell`
 // and `ping` go to it as slot 0's.
 bool listen_campaign_word(Listen& l, const std::string& line);
+// A line that names a setting of the server the window runs (`timelimit 10`, `skill`), or, with
+// none running, of the game's next one: with a value it is set, there and for the next maps; alone,
+// `said` is what it holds. False for any other line.
+bool listen_setting_word(Listen& l, const std::string& line, std::string& said);
+// `pause` in a game whose rules read the player's own words (Quake II's, Quake III's): the game
+// stops, or goes on. With someone else in it, `said` is why not. False for any other line or game.
+bool listen_pause_word(Listen& l, const std::string& line, std::string& said);
 // A console line the window does not know, to the hosted game: the level's commands and the
 // campaign's first (listen_campaign_word), then the rules' own words (listen_rules_word). In that
 // order, since Quake II's rules say any word they do not know as chat, `changelevel` included.
