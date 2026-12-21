@@ -28,6 +28,10 @@
 // - A LINE (a rail, a bolt held from the gun): its start moves by the shift whole
 //   (`own_line_shift`, kept from the frame the line first showed: to the muzzle in the modern
 //   look).
+// - A HELD BEAM's chain of models (the classic bolt, `own_held_root`): from the muzzle itself in
+// the
+//   modern look, moved by the gun's shift in the classic; worked out afresh every frame, so it
+//   stays on the gun as the player turns.
 // - Forgotten when not seen for a frame (`own_shots_end`); a missile's number reused far from where
 //   it was is a new missile.
 //
@@ -96,6 +100,8 @@ float own_shot_share(float d);
 // The shift of the start of the player's own line `key` (a rail's, a bolt's) starting at `from`:
 // as it was the frame the line first showed (the gun's shift, or to the muzzle).
 ge::shooter::Vec3f own_line_shift(OwnShots& o, int32_t key, const ge::shooter::Vec3f& from);
+// Where the player's own held beam starts this frame, `root` where the game has it.
+ge::shooter::Vec3f own_held_root(const OwnShots& o, const ge::shooter::Vec3f& root);
 // The frame ends: what was not seen this frame is forgotten.
 void own_shots_end(OwnShots& o);
 

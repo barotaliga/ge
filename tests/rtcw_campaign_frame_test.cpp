@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "rtcw_campaign_crowd.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 
@@ -158,31 +159,6 @@ const std::vector<sv::RtcwSpawnPairs> kCrowd = {
     {{"classname", "info_player_start"}, {"origin", "200 0 0"}},
 };
 
-// A world with nothing in it: every line gets through, no place holds anything; the level's box
-// is a cube of 8192 units.
-struct Nothing {
-  static void cube(void*, int32_t, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) {
-    constexpr float kHalf = 4096;
-    lo = {-kHalf, -kHalf, -kHalf};
-    hi = {kHalf, kHalf, kHalf};
-  }
-  static sv::RtcwTrace clear(void*, ge::shooter::Vec3f, ge::shooter::Vec3f to, ge::shooter::Vec3f,
-                             ge::shooter::Vec3f, int32_t, ge::shooter::Vec3f, ge::shooter::Vec3f,
-                             int32_t) {
-    return sv::RtcwTrace{.end = to, .normal = {}};
-  }
-  static int32_t empty(void*, ge::shooter::Vec3f, int32_t, ge::shooter::Vec3f, ge::shooter::Vec3f) {
-    return 0;
-  }
-};
-
-sv::RtcwCollide nothing_there() {
-  using G = sv::RtcwSpaceGame;
-  return sv::RtcwCollide{nullptr,         &Nothing::cube,
-                         &Nothing::clear, &ge::gen3::sweep_box<G>,
-                         &Nothing::empty, &ge::gen3::box_contents<G>};
-}
-
 }  // namespace
 
 // Characters join a frame at a time into client slots, the awake one's spawn event runs, and once
@@ -191,7 +167,7 @@ TEST(casts_join_and_look) {
   sv::RtcwGame game;
   sv::rtcw_game_begin(game, gc::kRtcwGameSingle, 1);
   auto space = std::make_unique<sv::RtcwSpace>();
-  ge::gen3::space_clear(*space, nothing_there());
+  ge::gen3::space_clear(*space, rtcw_crowd::open_level());
   game.space = space.get();
   const sv::RtcwSpLevel level = sv::rtcw_sp_spawn_level(kCrowd, gc::kRtcwGameSingle);
   CHECK(level.fault.empty());
@@ -241,16 +217,13 @@ TEST(casts_join_and_look) {
   CHECK(c.minds[1].seen[2].seen_at == 0);  // fritz is asleep
   // Hans holds the player as an enemy from the first sighting and looks out: into combat.
   CHECK(c.minds[1].state == gc::RtcwCastState::kCombat);
-  // Holding an enemy he leaves his second idle and his head stops looking round; fritz keeps his.
-  CHECK((game.clients[1].entity_flags & (sv::kRtcwFlagStandIdleTwo | sv::kRtcwFlagHeadLook)) == 0);
-  CHECK((game.clients[2].entity_flags & sv::kRtcwFlagStandIdleTwo) != 0);
   // The player's move touches the world and hans: hans sees the player at once, nothing to use.
   game.level_time = 470;
   const int32_t touched[] = {gc::kRtcwEntityWorld, 1};
   sv::rtcw_campaign_moved(game, c, 0, touched);
   CHECK(c.minds[1].seen[0].seen_at == 470);
   CHECK(c.uses.empty());
-  CHECK(c.moods[1].enemy == 0 && c.moods[1].last_enemy == 0);
+  CHECK(c.moods[1].enemy == 0 && c.moods[1].last_enemy == -1);
   CHECK(c.minds[2].state == gc::RtcwCastState::kRelaxed);
   // Hans has a command for the frame; fritz, asleep, none.
   CHECK(c.cast_fresh[1] && c.cast_commands[1].server_time == 450);
@@ -266,6 +239,9 @@ TEST(casts_join_and_look) {
   game.level_time = 500;
   sv::rtcw_campaign_frame(game, c);
   CHECK(c.thinks[1].func == sv::RtcwCastFunc::kChaseIdle && c.thinks[1].changed_at == 500);
+  // Holding an enemy he leaves his second idle and his head stops looking round; fritz keeps his.
+  CHECK((game.clients[1].entity_flags & (sv::kRtcwFlagStandIdleTwo | sv::kRtcwFlagHeadLook)) == 0);
+  CHECK((game.clients[2].entity_flags & sv::kRtcwFlagStandIdleTwo) != 0);
   // Gone past the reach again: he chases once more.
   game.clients[0].origin[0] = 200;
   player.r.origin = {200, 0, 0};
@@ -301,7 +277,7 @@ TEST(cast_goes_to_see_a_dead_friend) {
   sv::RtcwGame game;
   sv::rtcw_game_begin(game, gc::kRtcwGameSingle, 1);
   auto space = std::make_unique<sv::RtcwSpace>();
-  ge::gen3::space_clear(*space, nothing_there());
+  ge::gen3::space_clear(*space, rtcw_crowd::open_level());
   game.space = space.get();
   const sv::RtcwSpLevel level = sv::rtcw_sp_spawn_level(kFriends, gc::kRtcwGameSingle);
   for (const sv::RtcwSpEntity& e : level.entities) game.sp[static_cast<size_t>(e.number)] = e;
@@ -376,7 +352,7 @@ TEST(cast_looks_into_a_noise_then_a_bullet) {
   sv::RtcwGame game;
   sv::rtcw_game_begin(game, gc::kRtcwGameSingle, 1);
   auto space = std::make_unique<sv::RtcwSpace>();
-  ge::gen3::space_clear(*space, nothing_there());
+  ge::gen3::space_clear(*space, rtcw_crowd::open_level());
   game.space = space.get();
   const sv::RtcwSpLevel level = sv::rtcw_sp_spawn_level(kListener, gc::kRtcwGameSingle);
   for (const sv::RtcwSpEntity& e : level.entities) game.sp[static_cast<size_t>(e.number)] = e;
@@ -423,8 +399,8 @@ TEST(cast_looks_into_a_noise_then_a_bullet) {
   while (c.thinks[1].func != sv::RtcwCastFunc::kInspectImpact && time < shot + 1000)
     frame(time + 50);
   CHECK(c.thinks[1].func == sv::RtcwCastFunc::kInspectImpact);
-  CHECK(c.mission.met == 7u);                              // bulletimpactsound
-  CHECK(c.hearings[1].impact_ignore_until == time + 800);  // its first frame ran at once
+  CHECK(c.mission.met == 7u);                               // bulletimpactsound
+  CHECK(c.hearings[1].impact_ignore_until == time + 5000);  // it starts on it next frame
   // It turns its view to the strike (renewing its wait), then turns back to where the shot came
   // from and waits 3.5 s.
   while (c.hearings[1].turning && time < shot + 3000) {

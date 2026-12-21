@@ -39,7 +39,10 @@
 //   is a static brush, a button, a prop or a leading tram car that can be broken (health under
 //   999).
 //
-// Not yet: the danger it averts and the enemy it keeps in sight (fights), the leader a follower
+// - **Running from a danger** (rtcw_cast_danger.hpp), the search tries every way, goal or not, and
+//   the best end is the one furthest from the danger.
+//
+// Not yet: the enemy it keeps in sight (fights), the leader a follower
 // heads for while it steps aside (it searches with no goal), and swimming.
 //
 // ge:summary Return to Castle Wolfenstein's character blocked on its way: the look, the step aside
@@ -94,7 +97,9 @@ struct RtcwAvoidAsk {
   int32_t now = 0;
   bool has_goal = false;
   ge::shooter::Vec3f goal;
-  bool wide = false;  // blocked by an entity: both sides
+  bool wide = false;    // blocked by an entity: both sides
+  bool averts = false;  // it runs from a danger at `danger`: any way, the furthest from it
+  ge::shooter::Vec3f danger;
 };
 
 // What the search and the look ask of the game.
@@ -133,6 +138,8 @@ struct RtcwBlockNow {
   int32_t goal_entity = -1;  // the entity it heads for, -1
   bool has_goal = false;
   ge::shooter::Vec3f goal;
+  bool averts = false;  // it runs from a danger at `danger`
+  ge::shooter::Vec3f danger;
 };
 
 // Of what a blocked run touched, the blocker: an entity number, or -1.

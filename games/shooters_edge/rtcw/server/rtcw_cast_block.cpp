@@ -179,7 +179,7 @@ bool rtcw_cast_avoid(RtcwBlock& b, RtcwBlockShared& shared, const RtcwAvoidAsk& 
   if (shared.searched_at == ask.now) return false;
   shared.searched_at = ask.now;
 
-  const bool anywhere = !ask.has_goal;
+  const bool anywhere = ask.averts || !ask.has_goal;
   const Fan fan = anywhere ? kAnywhere : kTowardGoal;
   const int32_t side = anywhere || ask.now % kSidePeriodMs < kSidePeriodMs / 2 ? 1 : -1;
   const int32_t last = ask.wide ? fan.out : 0;
@@ -196,8 +196,8 @@ bool rtcw_cast_avoid(RtcwBlock& b, RtcwBlockShared& shared, const RtcwAvoidAsk& 
         gc::rtcw_angle_to_short(ask.ps.view_angles[1] + static_cast<float>(turn * side));
     const RtcwPredict p =
         rtcw_cast_predict(ask.ps, cmd, kHeading.runs, kHeading.run_ms, -1, host.run);
-    const float score =
-        ask.has_goal ? kGoalScore - distance(p.end, ask.goal) : distance(p.end, from);
+    float score = distance(p.end, ask.averts ? ask.danger : from);
+    if (ask.has_goal && !ask.averts) score = kGoalScore - distance(p.end, ask.goal);
     if (score <= best || p.ground == gc::kRtcwEntityNone) continue;
     if (ask.has_goal && host.travel(host.ctx, p.end) >= route + kHeading.route_slack) continue;
     best = score;
@@ -260,6 +260,8 @@ bool rtcw_cast_blocked(RtcwBlock& b, RtcwBlockShared& shared, const RtcwBlockNow
     ask.has_goal = now.has_goal;
     ask.goal = now.goal;
     ask.wide = blocker >= kRtcwGameClients;
+    ask.averts = now.averts;
+    ask.danger = now.danger;
     sh::Vec3f to;
     if (!rtcw_cast_avoid(b, shared, ask, host, rng, to)) return false;
     b.steer_yaw = ge::gen3::yaw_of(to - origin_of(now.ps));

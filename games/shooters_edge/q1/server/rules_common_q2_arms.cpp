@@ -455,6 +455,16 @@ bool q2_weapon_frame(A& q) {
   return true;
 }
 
+// The view model's frame while `w` is shown afresh (ammunition taken): a Quake II weapon already in
+// hand stays on its hand's frame (its frame 0 is the bottom of its raise, out of sight); anything
+// else rests on 0.
+float q2_hand_frame(A& q, float w) {
+  if (!on(q.g(g_q2_arms))) return 0;
+  const int32_t me = q.self();
+  const int a = arm_of(q, w);
+  return a >= 0 && q.f(me, f_q2_arm) == static_cast<float>(a + 1) ? q.f(me, f_q2_frame) : 0.0f;
+}
+
 bool q2_arsenal(A& q) {
   for (int slot = 1; slot <= 8; slot++)
     if (arm_of(q, weapon_of_rank(static_cast<float>(slot))) >= 0) return true;
@@ -619,6 +629,7 @@ void q2_sound_later(A& q) {
 // Quake II is not in this build (SE_GAMES): no slot holds one of its weapons and no sound set is
 // its, so its hand, footsteps and missiles are never asked for; their calls do nothing.
 bool q2_weapon_frame(A& /*q*/) { return false; }
+float q2_hand_frame(A& /*q*/, float /*w*/) { return 0; }
 bool q2_arsenal(A& /*q*/) { return false; }
 void q2_weapon_precache(A& /*q*/) {}
 void q2_footsteps(A& /*q*/) {}

@@ -11,6 +11,9 @@
 //   the character's bot map's; a character asked to step aside searches with no goal; the script
 //   hears `blocked` naming the blocker. Stepping aside takes its hands (a jump when its move stood
 //   it on an obstacle) and its view.
+// - **The run at an enemy** (`rtcw_campaign_run_at`): when a line reaches it and a trial of the
+//   body, holding one way, touches it. Close to an enemy that stands still with a corner between
+//   them, it sidles too, right for two seconds in six and left for the rest.
 // - **The first point seen** (`rtcw_campaign_first_seen`): where a character looks when it cannot
 //   get to what it looks into.
 //
@@ -27,6 +30,7 @@
 #include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_move.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_sight.hpp"
 
 namespace shooters_edge::server {
 
@@ -34,6 +38,22 @@ namespace shooters_edge::server {
 // when it tries one and its trial is taken: then `hands` run at it and it looks along the run.
 bool rtcw_campaign_run_straight(const RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
                                 int32_t slot, const RtcwHandsOf& of, ge::gen3::BotHands& hands);
+
+// The run straight at the client in `enemy`, when its trial is taken: then `hands` run at it and it
+// looks along the run.
+bool rtcw_campaign_run_at(const RtcwGame& game, RtcwCampaign& c, int32_t slot,
+                          const RtcwHandsOf& of, int32_t enemy, ge::gen3::BotHands& hands);
+
+// Where the character in `slot` gets in `frame_ms` with the last command it made, stopping on the
+// client `hit`.
+RtcwPredict rtcw_campaign_carry_on(const RtcwGame& game, const RtcwCampaign& c, int32_t slot,
+                                   int32_t frame_ms, int32_t hit);
+
+// The level's entity space as sight reads it (`game.space` there, and `game` outliving it).
+RtcwSightWorld rtcw_campaign_sight(const RtcwGame& game);
+
+// Whether `entity` is a prop (a chair, a crate) not broken yet.
+bool rtcw_campaign_live_prop(const RtcwGame& game, int32_t entity);
 
 // The character's script hearing `blocked` naming the client in `entity`: true when it takes it.
 struct RtcwBlockedEar {
@@ -50,6 +70,11 @@ void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const Rtc
 // The character in `entity` asked to make way (its search has no goal): true when it found
 // somewhere, which it then walks to for a second.
 bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity);
+
+// The end of the way off the character in `slot` finds, with no goal, furthest from the danger it
+// runs from: false when it finds none, or searched just now.
+bool rtcw_campaign_way_off(const RtcwGame& game, RtcwCampaign& c, int32_t slot,
+                           ge::shooter::Vec3f& at);
 
 // The first point of the route from `from` towards `viewer` that the character's bot map's route
 // cache says it sees from there (gen3's bot_first_seen, with the ways a character may use): false
