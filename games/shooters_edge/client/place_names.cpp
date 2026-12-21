@@ -143,25 +143,23 @@ std::string fill_place_codes(const PlaceNames& p, std::string_view text) {
   return out;
 }
 
-void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& adapter,
-                        const SearchPath& files, const WhereAmI& where) {
-  p.where = where;
-  con::Cvars& v = con.cvars();
-  p.load = &v.add({.name = "tp_loadlocs",
-                   .fallback = "1",
-                   .flags = con::kArchive,
-                   .help = "Whether each map's place names are read when it starts.",
-                   .kind = con::CvarKind::boolean,
-                   .values = "0: not read; 1: read (the default)",
-                   .related = "locations_loadfile"});
-  p.range = &v.add({.name = "loc_dist",
-                    .fallback = adapter.game != nullptr ? adapter.game->place_range : "500",
-                    .flags = con::kArchive,
-                    .help = "How far a place name reaches from its point, in units.",
-                    .kind = con::CvarKind::number,
-                    .min = 0,
-                    .values = "0: no limit; NUMBER: a point farther than this is no place"});
-  p.trace = &v.add(
+PlaceCvars add_place_cvars(con::Cvars& v, std::string_view range) {
+  PlaceCvars out;
+  out.load = &v.add({.name = "tp_loadlocs",
+                     .fallback = "1",
+                     .flags = con::kArchive,
+                     .help = "Whether each map's place names are read when it starts.",
+                     .kind = con::CvarKind::boolean,
+                     .values = "0: not read; 1: read (the default)",
+                     .related = "locations_loadfile"});
+  out.range = &v.add({.name = "loc_dist",
+                      .fallback = range,
+                      .flags = con::kArchive,
+                      .help = "How far a place name reaches from its point, in units.",
+                      .kind = con::CvarKind::number,
+                      .min = 0,
+                      .values = "0: no limit; NUMBER: a point farther than this is no place"});
+  out.trace = &v.add(
       {.name = "loc_trace",
        .fallback = "0",
        .flags = con::kArchive,
@@ -169,13 +167,26 @@ void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& ada
            "Whether a named place behind a wall is passed over when the game says where you are.",
        .kind = con::CvarKind::boolean,
        .values = "0: the nearest place, walls or not (the default); 1: only places in sight"});
-  p.draw = &v.add({.name = "loc_draw",
-                   .fallback = "0",
-                   .flags = con::kArchive,
-                   .help = "Whether a marker stands at every named place within reach, the nearest "
-                           "bobbing in a white light.",
-                   .kind = con::CvarKind::boolean,
-                   .values = "0: none (the default); 1: drawn"});
+  out.draw =
+      &v.add({.name = "loc_draw",
+              .fallback = "0",
+              .flags = con::kArchive,
+              .help = "Whether a marker stands at every named place within reach, the nearest "
+                      "bobbing in a white light.",
+              .kind = con::CvarKind::boolean,
+              .values = "0: none (the default); 1: drawn"});
+  return out;
+}
+
+void add_place_commands(con::Console& con, PlaceNames& p, const GameAdapter& adapter,
+                        const SearchPath& files, const WhereAmI& where) {
+  p.where = where;
+  const PlaceCvars cv = add_place_cvars(
+      con.cvars(), adapter.game != nullptr ? adapter.game->place_range : std::string_view("500"));
+  p.load = cv.load;
+  p.range = cv.range;
+  p.trace = cv.trace;
+  p.draw = cv.draw;
   // The place macros, in every game (Quake II's client brought them): where the player is and
   // where the view looks, `unknown` when no place is within reach or no game is playing. Team
   // macros (console.hpp): a strict ruleset keeps scripts from acting on them.

@@ -159,6 +159,24 @@ std::string fun_characters(std::string_view text, bool chat) {
   return out;
 }
 
+// Before the player's config runs (the window calls it ahead of add_team_chat): a saved value of
+// a setting no one has registered yet is left out of the config as gone.
+void add_team_chat_cvars(con::Cvars& v) {
+  v.add({.name = "cl_parseSay",
+         .fallback = "1",
+         .flags = con::kArchive,
+         .help = "Whether the % codes in what you say, such as %h for your health, are filled in.",
+         .kind = con::CvarKind::boolean,
+         .values = "0: left as typed; 1: filled in (the default)"});
+  v.add({.name = "cl_floodprot",
+         .fallback = "0",
+         .flags = con::kArchive,
+         .help = "Whether you are kept from sending more chat than a server allows.",
+         .kind = con::CvarKind::number,
+         .min = 0,
+         .values = "0: no check (the default); 1..N: held to 4 lines in 4 seconds"});
+}
+
 void add_team_chat(con::Console& c, TeamChat& chat) {
   add_team_macros(c, chat);  // $health, $bestweapon, $location and the rest (team_macros.hpp)
   add_game_values(c,
@@ -187,20 +205,7 @@ void add_team_chat(con::Console& c, TeamChat& chat) {
                                                                 : chat.status.t - chat.level_from);
       },
       con::MacroKind::plain, "The level's time, as 4:05 (0:00 before a level).");
-  auto& v = c.cvars();
-  v.add({.name = "cl_parseSay",
-         .fallback = "1",
-         .flags = con::kArchive,
-         .help = "Whether the % codes in what you say, such as %h for your health, are filled in.",
-         .kind = con::CvarKind::boolean,
-         .values = "0: left as typed; 1: filled in (the default)"});
-  v.add({.name = "cl_floodprot",
-         .fallback = "0",
-         .flags = con::kArchive,
-         .help = "Whether you are kept from sending more chat than a server allows.",
-         .kind = con::CvarKind::number,
-         .min = 0,
-         .values = "0: no check (the default); 1..N: held to 4 lines in 4 seconds"});
+  add_team_chat_cvars(c.cvars());
   for (const char* cmd : {"say", "say_team"})
     c.add_command(cmd,
                   std::string(cmd) + " <words>: " +

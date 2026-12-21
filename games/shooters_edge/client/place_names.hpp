@@ -95,6 +95,17 @@ struct PlaceNames {
 void map_started(PlaceNames& p, const GameAdapter& adapter, const SearchPath& files,
                  const std::string& map);
 
+// The place settings (tp_loadlocs, loc_dist at `range` units by default, loc_trace, loc_draw),
+// registered once: a window registers them before the player's config runs, so their saved
+// values are kept; add_place_commands then finds them.
+struct PlaceCvars {
+  const ge::console::Cvar* load = nullptr;
+  const ge::console::Cvar* range = nullptr;
+  const ge::console::Cvar* trace = nullptr;
+  const ge::console::Cvar* draw = nullptr;
+};
+PlaceCvars add_place_cvars(ge::console::Cvars& cvars, std::string_view range);
+
 // The place commands and cvars above (`p`, `adapter`, `files` and `where` outlive `con`).
 void add_place_commands(ge::console::Console& con, PlaceNames& p, const GameAdapter& adapter,
                         const SearchPath& files, const WhereAmI& where);

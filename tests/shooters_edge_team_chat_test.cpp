@@ -18,6 +18,7 @@
 #include "shooters_edge/client/team_chat.hpp"
 
 namespace cl = shooters_edge::client;
+namespace con = ge::console;
 namespace hud = shooters_edge::hud;
 using ge::console::Console;
 
@@ -504,4 +505,29 @@ TEST(every_game_value_and_function_says_what_it_reads) {
     CHECK_MSG(!d.help.empty(), "$" + d.name + " has no help: give add_macro its words");
   for (const ge::console::ValueDoc& d : f.con.game_func_docs())
     CHECK_MSG(!d.help.empty(), d.name + "() has no help: give add_game_func its words");
+}
+
+// A window registers the codes' and the place names' settings before the player's config runs: a
+// saved config's values of them are kept (a setting registered after it would be left out as gone).
+TEST(chat_and_place_settings_registered_before_the_config_keep_their_saved_values) {
+  con::Console was(false);
+  cl::add_team_chat_cvars(was.cvars());
+  cl::add_place_cvars(was.cvars(), "500");
+  for (const char* line : {"cl_floodprot 2", "cl_parseSay 0", "loc_dist 300", "loc_draw 1",
+                           "loc_trace 1", "tp_loadlocs 0"})
+    was.execute(line);
+  const std::string saved = was.save_text();
+
+  con::Console next(false);
+  cl::add_team_chat_cvars(next.cvars());
+  const cl::PlaceCvars places = cl::add_place_cvars(next.cvars(), "500");
+  next.append(saved, con::Source::local, con::Origin{"config.cfg", 1});
+  next.run();
+  CHECK(next.cvars().find("cl_floodprot")->number == 2);
+  CHECK(next.cvars().find("cl_parsesay")->number == 0);
+  CHECK(places.range->number == 300 && places.draw->number == 1 && places.trace->number == 1);
+  CHECK(places.load->number == 0);
+  // Registered again by the commands' own calls: the same settings, the values kept.
+  CHECK(cl::add_place_cvars(next.cvars(), "500").draw == places.draw);
+  CHECK(places.draw->number == 1);
 }
