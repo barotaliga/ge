@@ -162,6 +162,7 @@ struct WorldDraw {
   // and slime), read on the first frame that draws them.
   gr::Fog area_fog;
   bool area_fog_made = false, area_fog_read = false, area_fog_cut = true;
+  double area_fog_gain = 1;  // the hour's gain on the liquids' hazes they were read at
   int area_fog_liquids = 0;  // the lava and slime switches the volumes were read with (bits 1, 2)
   std::vector<gr::FogVolume> area_fogs;
   ba::HazeLids area_fog_lids;  // area_fogs as drawn: lowered under the doors over them

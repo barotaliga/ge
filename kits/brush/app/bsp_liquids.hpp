@@ -23,6 +23,7 @@
 // ge:keywords bsp brush liquids water lava slime body volume hull v2 add_bsp_liquids
 // ge:keywords pool-site pool_site wind-exposure shelter still-pool depth room-light light_rooms
 // ge:keywords water-pace pool-pace r_water_speed relay_liquid_pace slow-water
+// ge:keywords pool_in_view mirror-pick
 // ge:skill brush water render
 #pragma once
 
@@ -159,6 +160,10 @@ void relay_liquid_pace(gpu::Device& device, render::Water& water, const LiquidWo
 // glow as a share of `rows.lava_emissivity`, the fumes' height as a share of the rows' (0: none).
 void relay_liquid_amounts(render::Liquids& liquids, const LiquidRows& rows, double lava_bright,
                           double slime_fumes);
+// The light the slime bodies give off staged at `gain` times the rows' where it stood at `was`
+// times (bsp_sky.hpp's `own_light_gain`); the melt's goes by relay_liquid_amounts' `lava_bright`,
+// which is staged whole each frame, and the fumes take theirs in the frame's own light already.
+void relay_own_light(render::Liquids& liquids, double was, double gain);
 // The room's light round the pools (each its bed's light off the lightmaps, else `rows.room`),
 // floored like the walls (bsp_draw.hpp's `minlight`, in the lightmaps' units, times the
 // renderer's brightness): sqrt(light^2 + (minlight brightness)^2).
@@ -171,5 +176,11 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
 // metres): the water body whose box holds it, or the nearest over it (a flooded passage beyond
 // the top's box); -1 in the air or in lava or slime. render/water.hpp's `prepare_water` takes it.
 int eye_water_body(const Map& map, const LiquidWorld& world, const double eye[3]);
+// How much of the view a pool fills (its solid angle, sr, about): the plane y = `level` over
+// `box` (x0, z0, x1, z1, m) sampled where the map holds liquid just under it, each part counted
+// where `view_proj` (camera-relative metres to clip) shows it and no wall stands between it and
+// `eye` (m). 0: out of sight. Which pool a frame's one planar mirror is worth drawing for.
+double pool_in_view(const Map& map, const float box[4], double level, const float view_proj[16],
+                    const double eye[3]);
 
 }  // namespace ge::brush::app

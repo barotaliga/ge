@@ -648,7 +648,7 @@ endif()
 if(TARGET ge_gamecli)
   # `bots train` reads recordings through Quake's server game: without Quake, no such command.
   if(q1 IN_LIST se_module_dirs)
-    set(se_bots_train cli/bots_train.cpp)
+    set(se_bots_train cli/bots_train.cpp cli/bots_refine.cpp)
   else()
     set(se_bots_train cli/bots_train_none.cpp)
   endif()

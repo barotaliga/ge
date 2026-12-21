@@ -106,6 +106,10 @@
 #include "shooters_edge/client/xray.hpp"
 #include "shooters_edge/view/hand.hpp"
 
+namespace ge::brush::app {
+struct FrameFog;
+}
+
 namespace shooters_edge::client {
 
 struct Q3Scene;  // a game module's own (q3/client/q3_scene.hpp)
@@ -633,6 +637,9 @@ struct FxFrame {
   std::span<const std::string> q3_figures, q3_skins;
   // The map materials the rules swap now, as the server sends them ("" none; 46 maps).
   std::string_view material_swaps;
+  // The fog that grows with distance, for the classic picture (brush/app/distance_fog.hpp; null:
+  // none). Read while the frame is drawn and never kept, as `q3` above.
+  const ge::brush::app::FrameFog* distance_fog = nullptr;
   // The game's own figures where they stand (FxScene::game_bodies): burnt in lava, fumed in slime.
   std::vector<Placed> game_bodies;
 };
