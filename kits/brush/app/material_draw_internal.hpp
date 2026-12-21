@@ -42,12 +42,19 @@ struct GpuFrame {
   // metres a map unit) and Frame::screen (1 over the frame's width and height).
   float area[4];
   float screen[4];
+  // material.wgsl's Frame::distance (distance_fog.hpp): the air's fog, then the sky's own. Each its
+  // colour and density, then its form (FogForm's number), its start, 1 over its length and the
+  // measure (FogMeasure's number).
+  float distance[2][2][4];
 };
 
 // How a draw's colour gives way to the flat fog of the frame it is played over, by its blend
 // (material_scene.hpp's `StageFog::flat`): 0 not at all, 1 laid over (toward the fog's colour),
 // 2 laid over premultiplied (toward the fog's colour times its alpha), 3 added or lifting what is
 // there (toward nothing), 4 multiplying what is there (toward 1).
+// In the classic picture `flat` says which distance fog the draw's colour turns toward instead:
+// kAirFog, kSkyFog, or 0 none.
+inline constexpr uint32_t kAirFog = 5, kSkyFog = 6;
 uint32_t flat_fade(const MaterialDraw::State& state);
 // The frame's two bind groups, made again when what they read is new (the morph store sent).
 void make_frame_groups(gpu::Device& device, MaterialDraw& d);

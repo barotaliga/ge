@@ -15,6 +15,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -23,6 +24,7 @@
 #include "audio/wav.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/import.hpp"
+#include "shooters_edge/classic/content/put_file.hpp"
 #include "temp_dir.hpp"
 #include "vfs/disc.hpp"
 #include "vfs/lha.hpp"
@@ -304,6 +306,28 @@ TEST(import_takes_a_games_mission_packs_in_beside_it) {
   content::ImportReport again;
   CHECK(content::import_game(src.string(), data.string(), &again, &error));
   CHECK(again.unchanged && again.packs.size() == 2 && again.packs[0]->name == "Scourge of Armagon");
+}
+
+TEST(two_writers_of_one_file_each_leave_it_whole) {
+  // Two windows started at once take the same game in: neither fails and the file is one's own.
+  const fs::path file = fresh("two_writers") / "id1/pak0.pak";
+  constexpr int kWriters = 4;
+  std::vector<int> failed(kWriters, 0);
+  std::vector<std::thread> writers;
+  writers.reserve(kWriters);
+  for (int w = 0; w < kWriters; w++)
+    writers.emplace_back([&, w] {
+      const std::vector<uint8_t> bytes(1 << 20, uint8_t('a' + w));
+      for (int i = 0; i < 20; i++) failed[size_t(w)] += content::put_file(file, bytes) ? 1 : 0;
+    });
+  for (std::thread& t : writers) t.join();
+  for (const int f : failed) CHECK(f == 0);
+  std::ifstream in(file, std::ios::binary);
+  const std::string kept((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  CHECK(kept.size() == size_t(1) << 20 && kept.find_first_not_of(kept[0]) == std::string::npos);
+  int files = 0;
+  for (const auto& e : fs::directory_iterator(file.parent_path())) files += e.exists() ? 1 : 0;
+  CHECK(files == 1);  // no temporary file left behind
 }
 
 TEST(import_tells_a_pack_two_games_name_alike_by_the_base_folder_beside_it) {
