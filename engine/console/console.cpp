@@ -279,9 +279,10 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
     std::vector<std::string> w = tokenize(line);
     const bool seta = w.size() >= 2 && lower(w[0]) == "seta";
     // A default the player chose (Cvar::default_chosen) is the only `set` a save writes.
-    if (w.size() == 3 && w[0] == "set")
+    const bool chosen = w.size() == 3 && w[0] == "set";
+    if (chosen)
       if (Cvar* c = cvars_.find(w[1]); c != nullptr) c->default_chosen = true;
-    const std::string name = seta ? w[1] : w.empty() ? std::string() : w[0];
+    const std::string name = seta || chosen ? w[1] : w.empty() ? std::string() : w[0];
     std::string scope, base;
     const bool scoped = cvars_.split_scoped(name, scope, base);
     // Left out: a game's own value of a setting no game has (`seta q1:r_old 1`), in either file;
@@ -294,8 +295,8 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
     if (left_out) {
       // Held, not lost: a setting the game registers after this file ran takes its saved value
       // then (Cvars::hold_saved); one it never registers is gone, and the next save drops it.
-      const size_t value_at = seta ? 2 : 1;
-      if (!scoped && w.size() > value_at) cvars_.hold_saved(name, w[value_at]);
+      const size_t value_at = seta || chosen ? 2 : 1;
+      if (!scoped && w.size() > value_at) cvars_.hold_saved(name, w[value_at], chosen);
       gone.append(gone.empty() ? "" : ", ").append(lower(name));
       ++dropped;
       out += "\n";  // the line kept as an empty one, so later lines keep their numbers

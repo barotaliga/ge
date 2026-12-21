@@ -360,8 +360,10 @@ Cvar& Cvars::make(const CvarSpec& spec, CvarTarget target) {
   // SAVED VALUES HELD: the saved config's value for a name it met before the code registered it.
   if (const auto held = held_.find(c->name); held != held_.end()) {
     if (!kept) {
-      store(*c, held->second);
+      store(*c, held->second.value);
       c->explicit_set = true;
+      c->said = c->value;
+      c->default_chosen = held->second.chosen;
     }
     held_.erase(held);
   }
@@ -369,8 +371,8 @@ Cvar& Cvars::make(const CvarSpec& spec, CvarTarget target) {
   return *c;
 }
 
-void Cvars::hold_saved(std::string_view name, std::string_view value) {
-  held_.insert_or_assign(lower(name), std::string(value));
+void Cvars::hold_saved(std::string_view name, std::string_view value, bool chosen) {
+  held_.insert_or_assign(lower(name), Held{std::string(value), chosen});
 }
 
 bool Cvars::holds_saved(std::string_view name) const { return held_.count(lower(name)) != 0; }
@@ -391,6 +393,8 @@ void Cvars::define(Cvar& c, const CvarSpec& spec, CvarTarget target) {
   c.explicit_set = false;
   c.has_latched = false;
   c.latched.clear();
+  c.shipped.reset();
+  c.said.reset();
   if (c.kind == CvarKind::boolean) {
     c.min = 0;
     c.max = 1;
@@ -541,6 +545,7 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
       return set_scoped(scope_, c->name, value, source);
     if (!scope_.empty() && c->scoped.count(scope_) != 0) {
       c->common = std::string(value);
+      mark_said(*c, value);
       mark_archived(*c, extra_flags);
       return SetResult::same;
     }
@@ -576,6 +581,7 @@ SetResult Cvars::set(std::string_view name, std::string_view value, Source sourc
     c = &add(
         {.name = name, .fallback = "", .flags = kCreated | extra_flags, .kind = CvarKind::text});
     store(*c, value);
+    if (source != Source::code) mark_said(*c, c->value);
     return SetResult::changed;
   }
   mark_archived(*c, extra_flags);
@@ -591,6 +597,7 @@ SetResult Cvars::set(Cvar& c, std::string_view value, Source source) {
   if (c.lock && !locking_) {
     // LOCKS: whatever asks, the lock decides; the value asked for is the player's, kept for later.
     c.lock->wanted = std::string(value);
+    if (source != Source::code) mark_said(c, value);
     if (c.lock->fixed)
       return same_value(value, c.lock->value) ? SetResult::same : SetResult::locked;
     double v = 0;
@@ -615,6 +622,7 @@ SetResult Cvars::set(Cvar& c, std::string_view value, Source source) {
   c.implied_by.clear();
   if (source != Source::code) c.explicit_set = true;
   if ((c.flags & kLatch) != 0 && source != Source::code) {
+    mark_said(c, value);
     c.below = std::string(value);
     if (value == c.value) {
       c.has_latched = false;
@@ -627,6 +635,7 @@ SetResult Cvars::set(Cvar& c, std::string_view value, Source source) {
   }
   const uint32_t before = c.revision;
   store(c, value);
+  if (source != Source::code && !c.lock) mark_said(c, c.value);
   c.below = c.value;
   if (!c.scoped.empty() && !applying_) {
     // Typed: the common value, and the loaded scope's own given up for it (SCOPES).
@@ -790,7 +799,14 @@ void Cvars::apply_meta(const Meta& meta) {
   --meta_depth_;
 }
 
-SetResult Cvars::reset(Cvar& c, Source source) { return set(c, c.fallback, source); }
+SetResult Cvars::reset(Cvar& c, Source source) {
+  const SetResult r = set(c, std::string(c.shipped ? *c.shipped : c.fallback), source);
+  if (set_result_text(r, c.name).empty()) {  // done: the player asks for nothing of their own now
+    c.said.reset();
+    c.default_chosen = false;
+  }
+  return r;
+}
 
 int Cvars::apply_latched() {
   int moved = 0;

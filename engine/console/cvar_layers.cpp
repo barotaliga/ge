@@ -11,6 +11,7 @@
 // ge:test tests/console_cvar_layers_test.cpp
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -88,9 +89,12 @@ int Cvars::drop_layer(std::string_view layer) {
     while (!c->earlier.empty() && c->earlier.back().layer == key) {
       std::shared_ptr<Cvar> was = std::move(c->earlier.back().was);
       // One setting (`same`): a value the player set stays, under the earlier range and default.
-      const bool keep = c->earlier.back().how == Overlap::same && c->explicit_set;
+      // One only the game's own files gave it goes with the game.
+      const bool keep = c->earlier.back().how == Overlap::same && c->explicit_set &&
+                        !left_by_files(*c, player_value(*c, scope_));
       const std::string value = c->value;
-      const std::string fallback = c->fallback;
+      const std::string fallback = c->shipped ? *c->shipped : c->fallback;
+      const std::optional<std::string> said = c->said;
       const bool chosen = c->default_chosen;
       std::vector<CvarEarlier> rest = std::move(c->earlier);
       rest.pop_back();
@@ -105,6 +109,11 @@ int Cvars::drop_layer(std::string_view layer) {
         store(*c, value);
         c->explicit_set = true;
         c->default_chosen = chosen || (c->value == c->fallback && c->fallback != fallback);
+        c->shipped.reset();
+        c->said = said;
+      } else if (left_by_files(*c, player_value(*c, scope_))) {
+        put_back(*c);
+        c->shipped.reset();
       }
       c->revision = revision + 1;
       write_fields(*c);
@@ -122,6 +131,68 @@ int Cvars::drop_layer(std::string_view layer) {
   const size_t names = synonyms_.size();
   std::erase_if(synonyms_, [&key](const Synonym& s) { return s.layer == key; });
   return touched + static_cast<int>(names - synonyms_.size());
+}
+
+// THE GAME'S OWN DEFAULTS (cvar.hpp).
+
+const std::string& player_value(const Cvar& c, const std::string& scope) {
+  if (!c.scoped.empty() && c.scoped.count(scope) != 0) return c.common;
+  if (c.lock) return c.lock->wanted;
+  if ((c.flags & kUserInfo) != 0) return c.value;
+  return !c.implied_by.empty() ? c.below : c.has_latched ? c.latched : c.value;
+}
+
+bool left_by_files(const Cvar& c, std::string_view value) {
+  // As numbers when both are, else to the letter: a name's capitals are the player's.
+  const auto is = [value](const std::optional<std::string>& said) {
+    double x = 0, y = 0;
+    return said && (*said == value || (parse_number(*said, x) && parse_number(value, y) && x == y));
+  };
+  return is(c.shipped) && !is(c.said);
+}
+
+void Cvars::mark_said(Cvar& c, std::string_view text) {
+  if (applying_) return;  // a scope's own value, not the common one
+  if (defaults_) {
+    c.shipped = std::string(text);
+  } else if (config_) {
+    c.said = std::string(text);
+  }
+}
+
+void Cvars::put_back(Cvar& c) {
+  c.explicit_set = false;
+  c.spelled.clear();
+  if ((c.flags & kCreated) != 0 && meta(c.name) == nullptr) {
+    remove_created(c.name);  // the last game's own variable: gone with it
+  } else if (!c.scoped.empty() && c.scoped.count(scope_) != 0) {
+    c.common = c.fallback;
+  } else if (c.lock) {
+    set(c, std::string(c.fallback), Source::code);
+  } else if (!c.implied_by.empty()) {
+    c.below = c.fallback;
+  } else if ((c.flags & kLatch) != 0) {
+    c.below = c.fallback;
+    c.has_latched = c.value != c.fallback;
+    c.latched = c.has_latched ? c.fallback : std::string();
+  } else {
+    store(c, std::string(c.fallback));
+    c.below = c.value;
+  }
+}
+
+void Cvars::begin_defaults() {
+  for (auto& c : all_) {
+    if (!c->shipped && !c->said) continue;
+    const std::string value = player_value(*c, scope_);
+    if (!c->retired && left_by_files(*c, value))
+      put_back(*c);
+    else if (c->explicit_set && c->shipped && value == c->fallback && *c->shipped != value)
+      c->default_chosen = true;  // the player's choice over that game's: said still
+    c->shipped.reset();
+    c->said.reset();
+  }
+  defaults_ = true;
 }
 
 // SCOPES (cvar.hpp).
