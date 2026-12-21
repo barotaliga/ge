@@ -346,8 +346,11 @@ void reset_defaults(Host& host) {
   }
   for (const Entry& e : table_of(host).entries) {
     if (e.target != Target::client) continue;
-    if (ge::console::Cvar* c = host.console->cvars().find(cvar_of(e)))
-      host.console->cvars().reset(*c, ge::console::Source::local);
+    ge::console::Cvars& cv = host.console->cvars();
+    ge::console::Cvar* c = cv.find(cvar_of(e));
+    if (const ge::console::Synonym* s = c == nullptr ? cv.synonym(cvar_of(e)) : nullptr)
+      c = s->target;  // the game's spelling with its own values: ours under it
+    if (c != nullptr) cv.reset(*c, ge::console::Source::local);
   }
 }
 
