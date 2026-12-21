@@ -21,8 +21,10 @@ description: "Use for CMake, presets, the Makefile, compiler flags, adding a dep
   plugin's or game's own build file reaches only its directory's code in `ge test --affected`,
   `ge digest --affected` and precheck; a change to the root's, `cmake/`'s or `tests/`'s reaches
   everything.
-- `CMakePresets.json`: `debug` (ASan + UBSan) and `release`. Ninja generator,
-  `build/<preset>/`.
+- `CMakePresets.json`: `debug` (ASan + UBSan at `-O1 -g1`, linked at a fixed address on Linux:
+  the labs run at half the time and memory) and `release`. Ninja generator, `build/<preset>/`. To
+  step in a debugger, `cmake --preset debug -DGE_DEBUGGER=ON` (unoptimized, full debug
+  information; it rebuilds the whole tree, and `=OFF` puts it back).
 - `Makefile`: names the everyday calls. The logic lives in CMake.
 
 ## One game, and only what a change reaches
@@ -139,8 +141,8 @@ commit hash with a stamp file (`cmake/Quic.cmake`'s picotls). Include such libra
 
 - The debug test executables are ASan and static: link only those a task reaches (`make test
   T=<regex>`, precheck does the same), and when the disk is short delete the linked tests (they
-  relink from the kept objects). With almost no room, a CPU-only change builds with `-DGE_GPU=OFF
-  -DCMAKE_CXX_FLAGS_DEBUG=-g0` and only its targets; say in the report that the full build was not
+  relink from the kept objects). With almost no room, a CPU-only change builds with `-DGE_GPU=OFF`
+  and only its targets; say in the report that the full build was not
   run.
 - The compiler cache outlives a container only through `tools/ccache-share.sh` (200 MB parts
   behind a manifest: the shared folder drops a file past about 500 MB); a warm debug build is a

@@ -478,6 +478,27 @@ build, ms a 1/60 s step with 8 workers asked (the one-thread time beside it):
 At the smallest grids the pool doubled the step; at 32² it was a wash within the container's
 noise (±5%, and wider at these sizes). Where: `engine/water/flow.cpp`.
 
+## The sanitizer build
+
+The debug preset (ASan + UBSan) compiled at `-O0 -g`; it compiles this tree at `-O1 -g1` now, and on
+Linux links its programs at a fixed address. Each check UBSan inserts holds pointers to its source
+line, and in a position-independent program each pointer is a relocation applied at every start:
+47 million of them in the `labs` program, 1.1 GB of the file. Measured in the 4-core container, one
+lab at its smoke flags at a time, every digest unchanged (all 376 labs):
+
+| | Before | After |
+| --- | --- | --- |
+| `se-senses` | 30.1 s, 2.6 GB | 15.8 s, 1.5 GB |
+| `se-pilot` | 19.6 s, 2.6 GB | 12.2 s, 1.5 GB |
+| `se-q2-unit` | 29.8 s, 2.5 GB | 9.8 s, 1.4 GB |
+| `se-bhop` | 226 s | 80 s |
+| `labs` on disk | 4.0 GB | 2.0 GB |
+| `build/debug` without the tests | 33 GB (some tests linked) | about 10 GB |
+
+Every lab once, four side by side, takes 10 minutes. A compile costs about a quarter more
+(22.7 to 28.0 s over 12 files). Where: `CMakeLists.txt` (`GE_SANITIZE`, `GE_DEBUGGER`),
+`tools/precheck.sh`.
+
 ## The load monitor
 
 Does the run use the machine, or does most of it sit idle? `ge load --seeds=38` answers that for

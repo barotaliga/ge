@@ -375,8 +375,8 @@ jobs:
           key: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-${{ github.sha }}
           restore-keys: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-
       - run: ccache --zero-stats
-      # The debug row keeps line tables only (-g1): ASan's stacks still name file and line, and
-      # each test executable is about a tenth of the 1 GB it is with full debug information.
+      # The tree's own code is at -O1 -g1 in a sanitizer build (CMakeLists.txt, GE_DEBUGGER); the
+      # debug row gives the dependencies line tables only too, which keeps the executables small.
       - run: >-
           cmake --preset ${{ matrix.preset }}
           ${{ matrix.preset == 'debug' && '-DCMAKE_CXX_FLAGS_DEBUG=-g1 -DCMAKE_C_FLAGS_DEBUG=-g1' || '' }}
