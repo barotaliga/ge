@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "core/math.hpp"
@@ -191,8 +192,20 @@ void add_camera_cvars(con::Cvars& c, CameraCvars& out, const CameraDefaults& d) 
       {"v_body_neck", "v_body v_body_ahead"},
       {"v_body_hide", "v_body"},
       {"v_breath", "v_motion v_body"}};
-  for (const auto& [word, related] : kRelated)
-    if (auto* cvar = c.find(word)) cvar->related = related;
+  // Only the names this game registered: a first-person game has no follow rows (v_shake), so its
+  // help never points at a setting it lacks.
+  for (const auto& [word, related] : kRelated) {
+    auto* cvar = c.find(word);
+    if (cvar == nullptr) continue;
+    std::string kept;
+    for (std::string_view rest = related; !rest.empty();) {
+      const size_t sp = rest.find(' ');
+      const std::string_view name = rest.substr(0, sp);
+      if (c.find(name) != nullptr) kept.append(kept.empty() ? "" : " ").append(name);
+      rest = sp == std::string_view::npos ? std::string_view{} : rest.substr(sp + 1);
+    }
+    cvar->related = kept;
+  }
 }
 
 CameraSettings camera_settings(const CameraCvars& v) {

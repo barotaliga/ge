@@ -124,6 +124,8 @@ TEST(a_coach_steps_down_leaves_or_takes_a_seat) {
 
 TEST(an_administrator_names_and_removes_a_coach) {
   Room r;
+  CHECK(r.say(0, "coach blue 99999999999", true));  // past any slot: nobody, never a throw
+  CHECK(r.heard("Name a spectator to coach"));
   CHECK(r.say(0, "coach blue fay", true) && sv::coach_team(r.c, 9) == sv::Team::blue);
   CHECK(r.say(0, "uncoach blue") && r.heard("Only the referee can take a coach off."));
   CHECK(r.say(0, "uncoach blue", true) && r.c.coach[1] == -1);

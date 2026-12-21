@@ -49,6 +49,8 @@ std::string quoted(const Teams& t, Team team) { return "'" + teams_name(t, team)
 int find_slot(const std::array<std::string, kLobbySeats>* names, std::string_view word) {
   if (names == nullptr || word.empty()) return -1;
   if (std::all_of(word.begin(), word.end(), [](char ch) { return ch >= '0' && ch <= '9'; })) {
+    // A slot is at most two digits: a longer number names nobody (and would overflow an int).
+    if (word.size() > 2) return -1;
     const int n = std::stoi(std::string(word));
     return n >= 0 && n < kLobbySeats && !(*names)[static_cast<size_t>(n)].empty() ? n : -1;
   }

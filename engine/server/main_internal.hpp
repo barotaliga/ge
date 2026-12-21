@@ -204,6 +204,7 @@ struct ServerRun {
   int64_t poll_frames = 1;    // the commands file, the typed lines and the map change, this often
   uint64_t created_seen = 0;  // ServerCfg::sets at the last created-settings sync
   std::chrono::steady_clock::time_point start;       // the next frame's due on the wall clock
+  std::chrono::steady_clock::time_point began_run;   // when the loop began, for the end line
   std::chrono::steady_clock::time_point last_began;  // when the previous frame began
   std::string map_seen;                              // the map sv_mapcmd last ran after
   TerminalLines* terminal = nullptr;
