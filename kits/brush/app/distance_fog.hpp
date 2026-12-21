@@ -32,9 +32,8 @@
 //
 //   view.distance.scene = {.on = true, .eye = {x, y, z}, .fog = near_and_far};
 //
-// - With a fog of the scene's own its sky takes the sky's fog, or without one the air's on a cube
-// as
-//   far as the scene's view reaches; with none nothing in the scene is fogged, its sky neither.
+// - With a fog of the scene's own its sky takes the sky's fog, or without one the air's on a
+//   cube as far as the scene's view reaches; with none nothing there is fogged, its sky neither.
 // - Linear air still hides the sky, in the scene too.
 //
 // Only the classic picture reads it: a draw played over another frame stands in that frame's own
