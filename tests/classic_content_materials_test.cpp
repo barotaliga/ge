@@ -197,4 +197,13 @@ TEST(each_content_row_names_its_material_rules) {
   CHECK(ct::material_rules_of(*rtcw, true) == br::MaterialRules::rtcw_multi);
   CHECK(ct::material_rules_of(*q3, true) == br::MaterialRules::q3);
   CHECK(ct::material_rules_of(ct::q1_profile(), false) == br::MaterialRules::q3);
+  // A map's own name says which program's rules: `mp_` after any folder, in any case.
+  CHECK(ct::multiplayer_map("mp_beach"));
+  CHECK(ct::multiplayer_map("maps/MP_Beach.bsp"));
+  CHECK(!ct::multiplayer_map("escape1"));
+  CHECK(!ct::multiplayer_map("maps/escape_mp"));
+  CHECK(!ct::multiplayer_map("mp"));
+  CHECK(ct::material_rules_of_map(*rtcw, "maps/mp_beach.bsp") == br::MaterialRules::rtcw_multi);
+  CHECK(ct::material_rules_of_map(*rtcw, "escape1") == br::MaterialRules::rtcw_single);
+  CHECK(ct::material_rules_of_map(*q3, "mp_beach") == br::MaterialRules::q3);
 }
