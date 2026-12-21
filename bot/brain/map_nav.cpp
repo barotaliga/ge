@@ -141,6 +141,38 @@ bool sink_lift(const sb::EntityBlock& b, const ModelBox& bm) {
   return bm.maxs.x - bm.mins.x >= kSinkWide && bm.maxs.y - bm.mins.y >= kSinkWide;
 }
 
+// Whether sinking floor `b` (model box `bm`, its way down `way`) is called only from its top:
+// every caller is a trigger over its car that a rider at the bottom stands under (e3m2's lift by
+// the gold key's hall: its trigger fills the car at the top). A button, or a trigger anywhere
+// else, may be reached from below.
+bool called_from_top(const ge::shooter::MapSpec& spec, const std::vector<sb::EntityBlock>& blocks,
+                     const sb::EntityBlock& b, const ModelBox& bm, float way) {
+  constexpr float kFloor = 32;  // a car's floor within this over its box's bottom, units
+  const char* name = sb::block_value(b, "targetname");
+  if (name == nullptr) return false;
+  const float zlo = bm.mins.z - way;
+  const float reach =
+      std::min(bm.maxs.z - way, zlo + kFloor) + (sh::kPlayerMaxs.z - sh::kPlayerMins.z);
+  int callers = 0;
+  for (const sb::EntityBlock& t : blocks) {
+    const char* tg = sb::block_value(t, "target");
+    if (tg == nullptr || std::strcmp(tg, name) != 0) continue;
+    callers++;
+    const char* cn = sb::block_value(t, "classname");
+    const char* tm = sb::block_value(t, "model");
+    if (cn == nullptr || tm == nullptr || tm[0] != '*' || sb::block_value(t, "targetname") ||
+        (std::strcmp(cn, "trigger_multiple") != 0 && std::strcmp(cn, "trigger_once") != 0))
+      return false;
+    const int tk = std::atoi(tm + 1);
+    if (tk <= 0 || static_cast<size_t>(tk) >= model_count(spec)) return false;
+    const ModelBox tb = model_box(spec, tk);
+    const bool over = tb.maxs.x > bm.mins.x && tb.mins.x < bm.maxs.x && tb.maxs.y > bm.mins.y &&
+                      tb.mins.y < bm.maxs.y;
+    if (!over || tb.mins.z <= reach) return false;
+  }
+  return callers > 0;
+}
+
 // The edict the mod made of inline model `model`, or -1.
 int edict_of(const ge::shooterbots::BotView& s, const char* model) {
   for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
@@ -892,6 +924,8 @@ std::vector<sb::NavMover> movers_of(const ge::shooterbots::BotView& s,
       mv.travel = {0, 0, way};
       mv.ride_s = 1 + way / (speed > 0 ? speed : 100.f);
       mv.sinks = true;
+      mv.top_called =
+          an != nullptr && std::atoi(an) == -2 && called_from_top(spec, blocks, b, bm, way);
     }
     if (train && (!spec.brushes || tracer != nullptr)) {
       // A MOVING PLATFORM: its path corners from its target round the chain, its model's lowest
