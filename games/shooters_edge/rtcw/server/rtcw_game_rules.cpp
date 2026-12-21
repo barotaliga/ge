@@ -394,7 +394,8 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
                                      set.entity_script);
     const RtcwScriptFile cast_file(RtcwScriptKind::kCast, "maps/" + set.map_name + ".ai",
                                    set.cast_script);
-    rtcw_campaign_start(r.game, r.campaign, r.level, entity_file, cast_file);
+    rtcw_campaign_start(r.game, r.campaign, r.level, entity_file, cast_file,
+                        RtcwBotMaps{set.bot_small, set.bot_large});
   } else {
     int32_t next = kRtcwSpFirstEntity;
     for (const ge::brush::Entity& b : blocks) {
@@ -426,6 +427,12 @@ void rtcw_rules_run_casts(RtcwGameRules& r) {
     RtcwEnt& e = r.game.ents[size_t(slot)];
     const bool seated = e.s.type == gc::kRtcwTypePlayer && (e.r.sv_flags & kRtcwSvCast) != 0;
     if (!seated || !e.r.linked) continue;
+    const int32_t owner = slot < kRtcwWatchSlots ? r.campaign.cast_in[size_t(slot)] : -1;
+    if (owner != r.cast_owner[size_t(slot)]) {
+      r.cast_owner[size_t(slot)] = owner;
+      r.cast_keep[size_t(slot)] = {};
+      r.cast_last[size_t(slot)] = {};
+    }
     const gc::RtcwCommand& cmd = r.campaign.cast_commands[size_t(slot)];
     move_body(r, slot, cmd, r.cast_last[size_t(slot)], r.cast_keep[size_t(slot)]);
     r.cast_last[size_t(slot)] = cmd;

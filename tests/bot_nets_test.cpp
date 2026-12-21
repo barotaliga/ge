@@ -1,5 +1,6 @@
 // The trained nets a sebot squad plays with (bot/brain/nets.hpp): a missing file, a net of another
-// view and a good one, each read as `sebot --net` and `--where` read them.
+// view and a good one, each read as `sebot --net` and `--where` read them; the where head shipped
+// with sebot.
 //
 // ge:summary Tests: sebot's move net and where head files: missing, wrong view, good
 // ge:keywords trained-net where-head genet sebot test open_move_net open_where_net
@@ -56,4 +57,13 @@ TEST(sebot_reads_its_move_net_and_where_head_from_their_files) {
   CHECK(sn::open_where_net((root / "good.genet").string(), said) == nullptr &&
         said.find("another version") != std::string::npos);
   fs::remove_all(root);
+}
+
+// The where head that ships with sebot is compiled in and fits the head its brain reads: a head
+// retrained for another view must be shipped with the brain that reads it.
+TEST(sebot_ships_a_where_head_that_fits) {
+  std::string said;
+  const auto net = sn::built_in_where_net(said);
+  CHECK_MSG(net != nullptr, said);
+  CHECK_MSG(said.find("hold with the head") != std::string::npos, said);
 }

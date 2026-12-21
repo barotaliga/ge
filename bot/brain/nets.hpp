@@ -11,7 +11,7 @@
 //
 // ge:summary The trained move net and where head a sebot squad plays with, read from their files
 // ge:keywords trained-net where-head genet net-file bot-net sebot brain
-// ge:keywords open_move_net open_where_net
+// ge:keywords open_move_net open_where_net built_in_where_net shipped-net
 // ge:skill bots shooterbots
 // ge:test tests/bot_nets_test.cpp
 #pragma once
@@ -39,5 +39,8 @@ std::shared_ptr<const ge::shooterbots::Net> open_move_net(const std::string& pat
                                                           std::string& said);
 std::shared_ptr<const ge::shooterbots::Net> open_where_net(const std::string& path,
                                                            std::string& said);
+// The where head that ships with the bots (bot/brain/nets/where.genet, compiled in): trained on
+// QuakeWorld's recorded matches, the one sebot plays QuakeWorld with unless told otherwise.
+std::shared_ptr<const ge::shooterbots::Net> built_in_where_net(std::string& said);
 
 }  // namespace shooters_edge::net

@@ -10,6 +10,7 @@
 // ge:keywords rtcw serve served-match lab client join wander snapshot entities campaign-scripts
 // ge:skill labs net shooter
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <deque>
 #include <filesystem>
@@ -77,11 +78,13 @@ struct Level {
   std::string name;
   const br::Map* map = nullptr;
   std::string entity_script, cast_script;
+  std::vector<uint8_t> bot_small, bot_large;
 };
 
 struct Run {
   bool active = false;
   int snapshots = 0, most_entities = 0, brush_models = 0, spots = 0, scripts = 0;
+  int casts = 0, casts_walked = 0;  // characters seated; those that left their spot by 32
   double distance = 0;
   std::string fault, end;  // the fault that stopped it; where the player ended
   gl::Trace path;
@@ -98,11 +101,13 @@ Run serve_one(const Level& level, double seconds) {
   gn::open_pipe_transport(socket, gn::DatagramPipe{wire_send, wire_receive, &wire});
   auto serve = std::make_unique<cn::RtcwServe<kRelease>>();
   cn::RtcwServeConfig config;
-  config.server.max_clients = 8;
+  config.host.server.max_clients = 8;
   config.rules.game_type =
       kRelease == gc::RtcwRelease::kSingle ? gc::kRtcwGameSingle : gc::kRtcwGameObjective;
   config.rules.entity_script = level.entity_script;
   config.rules.cast_script = level.cast_script;
+  config.rules.bot_small = level.bot_small;
+  config.rules.bot_large = level.bot_large;
   std::string error;
   if (!cn::rtcw_serve_open(*serve, socket, config, error)) {
     out.fault = error;
@@ -130,6 +135,8 @@ Run serve_one(const Level& level, double seconds) {
   float yaw = 0;
   int held = 0;
   float last_x = 0, last_y = 0;
+  std::array<bool, cn::kRtcwMaxClients> seen{};
+  std::array<ge::shooter::Vec3f, cn::kRtcwMaxClients> first{};
   const int steps = static_cast<int>(seconds * 100);
   for (int i = 0; i < steps; ++i) {
     now_us += 10'000;
@@ -160,6 +167,12 @@ Run serve_one(const Level& level, double seconds) {
       g3::client_move(client, move, now);
     }
     client.events.clear();
+    for (size_t slot = 1; slot < seen.size(); ++slot) {
+      const sv::RtcwEnt& e = serve->rules.game.ents[slot];
+      if (seen[slot] || !e.r.linked || (e.r.sv_flags & sv::kRtcwSvCast) == 0) continue;
+      seen[slot] = true;
+      first[slot] = e.r.origin;
+    }
     const gc::RtcwPlayerState& ps = serve->rules.game.clients[0];
     if (serve->rules.seats[0].state != sv::RtcwSeatState::kPlaying ||
         ps.move_type != gc::kRtcwMoveNormal)
@@ -180,6 +193,13 @@ Run serve_one(const Level& level, double seconds) {
     }
   }
   out.active = client.stage == g3::ClientStage::active;
+  for (size_t slot = 1; slot < seen.size(); ++slot) {
+    if (!seen[slot]) continue;
+    ++out.casts;
+    const ge::shooter::Vec3f at = serve->rules.game.ents[slot].r.origin;
+    const float dx = at.x - first[slot].x, dy = at.y - first[slot].y;
+    out.casts_walked += dx * dx + dy * dy > 32.0f * 32.0f ? 1 : 0;
+  }
   const gc::RtcwPlayerState& ps = serve->rules.game.clients[0];
   out.end = "side " + std::to_string(serve->rules.seats[0].team) + ", move type " +
             std::to_string(ps.move_type) + ", at " + to_fixed(ps.origin[0], 0) + " " +
@@ -248,10 +268,19 @@ std::string text_of(const content::SearchPath& files, const std::string& path) {
   return {bytes.begin(), bytes.end()};
 }
 
+std::vector<uint8_t> bytes_of(const content::SearchPath& files, const std::string& path) {
+  std::vector<uint8_t> store;
+  const auto bytes = content::find_file(files, path, store);
+  return {bytes.begin(), bytes.end()};
+}
+
 void report(gl::Lab& lab, gl::LabTable& table, const std::string& name, const char* release,
             const Run& r) {
   if (!r.fault.empty()) lab.note("rtcw-serve: " + name + ": " + r.fault);
   lab.note("rtcw-serve: " + name + ": the player ended " + r.end);
+  if (r.casts > 0)
+    lab.note("rtcw-serve: " + name + ": " + std::to_string(r.casts) + " characters seated, " +
+             std::to_string(r.casts_walked) + " walked 32 units or more from where they appeared");
   table.rows.push_back({name, release, r.active ? "yes" : "no", std::to_string(r.snapshots),
                         std::to_string(r.most_entities), std::to_string(r.brush_models),
                         std::to_string(r.spots), std::to_string(r.scripts),
@@ -284,7 +313,7 @@ void run(gl::Lab& lab) {
        "distance (u)"},
       {}};
   const br::Map hall = hall_map();
-  const Level hall_level{"hall", &hall, {}, {}};
+  const Level hall_level{"hall", &hall, {}, {}, {}, {}};
   const Run sp = serve_one<gc::RtcwRelease::kSingle>(hall_level, seconds);
   const Run mp = serve_one<gc::RtcwRelease::kMulti>(hall_level, seconds);
   report(lab, table, "hall-sp", "single player", sp);
@@ -323,10 +352,12 @@ void run(gl::Lab& lab) {
       lab.note(std::string("rtcw-serve: ").append(name).append(" did not read: ").append(error));
       continue;
     }
-    Level level{name, &map, {}, {}};
+    Level level{name, &map, {}, {}, {}, {}};
     if (!mp_map) {
       level.entity_script = text_of(files, "maps/" + name + ".script");
       level.cast_script = text_of(files, "maps/" + name + ".ai");
+      level.bot_small = bytes_of(files, "maps/" + name + "_b0.aas");
+      level.bot_large = bytes_of(files, "maps/" + name + "_b1.aas");
     }
     const Run r = mp_map ? serve_one<gc::RtcwRelease::kMulti>(level, seconds)
                          : serve_one<gc::RtcwRelease::kSingle>(level, seconds);
