@@ -371,6 +371,11 @@ bool MetalSide::give_back(ImageId which, Device& dawn, std::string* why) {
   return true;
 }
 
+void MetalSide::take_gpu_time(double* ms, uint32_t* buffers) {
+  *ms = static_cast<double>(impl_->gpu_time->ns.exchange(0, std::memory_order_relaxed)) / 1e6;
+  *buffers = impl_->gpu_time->buffers.exchange(0, std::memory_order_relaxed);
+}
+
 #else  // no Metal in this build
 
 struct MetalSide::Impl {
@@ -427,6 +432,10 @@ void MetalSide::rate_map_size(RateMapId, uint32_t* width, uint32_t* height) cons
 bool MetalSide::read_back(ImageId, std::vector<uint8_t>*, std::string*) { return false; }
 wgpu::Texture MetalSide::share(ImageId, Device&, std::string*) { return {}; }
 bool MetalSide::give_back(ImageId, Device&, std::string*) { return false; }
+void MetalSide::take_gpu_time(double* ms, uint32_t* buffers) {
+  *ms = 0;
+  *buffers = 0;
+}
 
 #endif
 
