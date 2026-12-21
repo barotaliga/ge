@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <limits>
 #include <string>
 #include <utility>
 
@@ -23,7 +25,7 @@ namespace gr = ge::render;
 constexpr double kFarM = 10000;            // the interpolator's far plane (the depth's is infinite)
 constexpr double kIntervalMostS = 0.1;     // a longer gap is a hitch, not the frame rate
 constexpr double kIntervalFollow = 0.125;  // how fast the smoothed interval follows
-constexpr double kSlowerThanRefresh = 1.25;    // drawn frames this many refreshes apart: make
+constexpr double kSlowerThanRefresh = 1.25;    // made frames must show this many times the frames
 constexpr uint64_t kRetestNs = 5'000'000'000;  // made frames this long, then the rate learnt again
 constexpr int kRetestFrames = 16;              // frames shown alone to learn it
 
@@ -103,6 +105,14 @@ void frame_gen_pack(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameT
   g.packed = true;
 }
 
+bool frame_gen_pays(double alone_s, double side_s, double refresh_hz) {
+  if (alone_s <= 0) return false;
+  const double cap = refresh_hz > 0 ? refresh_hz : std::numeric_limits<double>::infinity();
+  const double alone = std::min(1 / alone_s, cap);
+  const double with = std::min(2 / (alone_s + std::max(0.0, side_s)), cap);
+  return with > kSlowerThanRefresh * alone;
+}
+
 bool frame_gen_worth(WindowFrameGen& g, double gap_s, uint64_t now_ns) {
   if (g.refresh_hz <= 0) return true;  // no refresh known: always worth it
   // The drawn rate is learnt from frames shown alone only: with made frames between, the drawn
@@ -118,7 +128,8 @@ bool frame_gen_worth(WindowFrameGen& g, double gap_s, uint64_t now_ns) {
     g.retest = kRetestFrames;
     return false;
   }
-  const bool worth = g.alone_s * g.refresh_hz > kSlowerThanRefresh;
+  const double side_ms = std::isnan(g.fg.side_gpu_ms) ? 0 : g.fg.side_gpu_ms;
+  const bool worth = frame_gen_pays(g.alone_s, side_ms * 1e-3, g.refresh_hz);
   if (worth && !g.made_last) g.decided_ns = now_ns;
   return worth;
 }

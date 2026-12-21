@@ -229,3 +229,25 @@ TEST(frames_are_made_only_while_the_drawn_ones_are_slower_than_the_display) {
   CHECK(!worth);
   CHECK(alone > 16);
 }
+
+TEST(frames_are_made_only_where_they_show_more_than_the_interpolator_costs) {
+  // The Mac at 1440p: drawn 21.3 ms apart alone, the interpolator 5.5 ms, 120 Hz: about 75 shown
+  // frames a second against 47, so made.
+  CHECK(cl::frame_gen_pays(0.0213, 0.0055, 120));
+  CHECK(!cl::frame_gen_pays(0.0083, 0, 120));   // already at the refresh
+  CHECK(!cl::frame_gen_pays(0.010, 0.010, 0));  // the interpolator as dear as the scene
+  CHECK(cl::frame_gen_pays(0.033, 0.005, 0));   // no refresh known: by the cost alone
+  CHECK(!cl::frame_gen_pays(0, 0.005, 120));    // nothing learnt yet
+  // With the interpolator's time known, a scene it would barely double is shown alone.
+  cl::WindowFrameGen g;
+  g.refresh_hz = 240;
+  g.fg.side_gpu_ms = 12;
+  bool worth = true;
+  uint64_t now = 0;
+  for (int i = 0; i < 40; ++i) {  // drawn 16 ms apart: 2 / 28 ms = 71 against 62 a second
+    now += 16'000'000;
+    worth = cl::frame_gen_worth(g, 0.016, now);
+    g.made_last = worth;
+  }
+  CHECK(!worth);
+}

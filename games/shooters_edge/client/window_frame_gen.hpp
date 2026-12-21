@@ -59,8 +59,9 @@ struct WindowFrameGen {
   WGPUTextureView bound = nullptr;  // the world depth target the pack reads
   uint64_t shown_ns = 0;            // when the last drawn frame was shown
   double interval_s = 1.0 / 60.0;   // between two drawn frames, smoothed
-  // NOT ABOVE THE DISPLAY'S RATE (`frame_gen_worth`): frames are made only while the frames
-  // drawn alone come slower than the display's refresh (the window sets `refresh_hz`; 0 unknown).
+  // ONLY WHERE IT PAYS (`frame_gen_worth`): frames are made only while they show more frames
+  // than drawing alone, by the display's refresh (the window sets `refresh_hz`; 0 unknown) and
+  // the interpolator's GPU time.
   double refresh_hz = 0;
   double alone_s = 0;       // between two drawn frames shown alone, smoothed (0: none yet)
   bool made_last = false;   // the last drawn frame had a made frame before it
@@ -96,11 +97,17 @@ const wgpu::TextureView& frame_gen_target(ge::gpu::Device& device, WindowFrameGe
 void frame_gen_pack(ge::gpu::Device& device, WindowFrameGen& g,
                     const ge::render::FrameTargets& targets, ge::render::FrameRecorder& rec,
                     wgpu::CommandEncoder& encoder);
-// Whether this drawn frame gets a made frame before it, by the display's refresh: only while the
-// frames drawn alone come more than a quarter slower than the refresh, learnt again every few
-// seconds of made frames by a short run shown alone. `gap_s` is the time since the last drawn
+// Whether this drawn frame gets a made frame before it: only while making frames shows a quarter
+// more frames than drawing alone (`frame_gen_pays`, with the interpolator's GPU time from the
+// side path, `FrameGen::side_gpu_ms`), learnt again every few seconds of made frames by a short
+// run shown alone. `gap_s` is the time since the last drawn
 // frame was shown; always true where the refresh is unknown.
 bool frame_gen_worth(WindowFrameGen& g, double gap_s, uint64_t now_ns);
+// The rule behind it: frames drawn alone `alone_s` apart show min(1 / alone_s, refresh) a
+// second; with a made frame between each two, each drawn frame also waits the interpolator's
+// `side_s`, so min(2 / (alone_s + side_s), refresh). Worth it when the second beats the first
+// by a quarter (`refresh_hz` 0: no cap).
+bool frame_gen_pays(double alone_s, double side_s, double refresh_hz);
 // The window's acquire, first: while frames may be made (`want` and `allowed`, the hooks set),
 // the stand-in (`width` x `height` in `format`) and no image asked for; else an empty view and the
 // window acquires its image itself.
