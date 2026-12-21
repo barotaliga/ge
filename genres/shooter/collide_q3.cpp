@@ -76,8 +76,8 @@ struct Course {
   }
 };
 
-// True when a plane rising by `rise` is too steep to stand on: against the float 0.7, or under
-// `kCollideWalkWide` against 0.7 in double.
+// True when the ground found under the body, rising by `rise`, is too steep to stand on: against
+// the float 0.7, or under `kCollideWalkWide` against 0.7 in double.
 bool too_steep(const CollideBody& b, float rise) {
   if (b.options & kCollideWalkWide) return static_cast<double>(rise) < 0.7;
   return rise < kMinWalk;
@@ -192,9 +192,11 @@ void step_slide(CollideBody& b, bool gravity) {
   Vec3f down = start_o;
   down.z -= kStep;
   CollideTrace tr = b.sweep(start_o, down);
-  // Still rising: step only off ground that is near and flat enough.
+  // Still rising: step only off ground that is near and flat enough, its rise held against 0.7
+  // in double (a rise of exactly the float 0.7 is too steep here, in every game of the set).
   const Vec3f straight_up{0, 0, 1};
-  if (b.velocity.z > 0 && (tr.fraction == 1.0f || too_steep(b, dot(tr.normal, straight_up))))
+  if (b.velocity.z > 0 &&
+      (tr.fraction == 1.0f || static_cast<double>(dot(tr.normal, straight_up)) < 0.7))
     return;
 
   Vec3f up = start_o;
