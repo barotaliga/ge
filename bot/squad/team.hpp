@@ -160,6 +160,8 @@ struct BotSeat {
   int64_t commands = 0;
   int last_health = 0;  // its health at the last tick (a fall to 0 is a death, logged)
   int64_t deaths = 0;
+  sh::Vec3f pinned_at{};     // (`pinned`) where it stood when its keys last moved it
+  double pinned_since = -1;  // since when, s on the server's clock
   int impulse = 0;   // `impulse N` from the console: sent on its next command (a mod's own menu)
   std::string side;  // the side its roster was made for (the server's seat, read live)
 };
