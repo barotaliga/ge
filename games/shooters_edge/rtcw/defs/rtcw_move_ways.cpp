@@ -43,16 +43,8 @@ void set_velocity(Step& s, Vec3f v) { put(s.ps.velocity, v); }
 
 // The pull toward the wish, on the ground divided by the body's grip.
 void pull(Step& s, const g3::MoveWish& wish, float accel) {
-  Vec3f v = velocity_of(s);
-  const float room = wish.speed - sh::dot(v, wish.dir);
-  if (room <= 0) return;
-  float gain = accel * s.seconds * wish.speed;
-  if (gain > room) gain = room;
-  if (s.ps.ground_entity != kRtcwEntityNone)
-    gain =
-        static_cast<float>(static_cast<double>(gain) * (1.0 / static_cast<double>(s.ps.friction)));
-  if (gain > room) gain = room;
-  set_velocity(s, v + wish.dir * gain);
+  set_velocity(s, g3::grip_pull(velocity_of(s), wish, accel, s.seconds,
+                                s.ps.ground_entity != kRtcwEntityNone, s.ps.friction));
 }
 
 // The yaw a direction points along, in degrees within one turn; straight up or down is none.
@@ -247,22 +239,13 @@ void walk_move(Step& s) {
     ps.entity_flags &= ~kEfBreath;
   if (!s.multi() && (ps.entity_flags & kEfCigarette)) ps.entity_flags |= kEfBreath;
 
-  const Vec3f v = velocity_of(s);
-  if (s.multi()) {  // a body left with no speed across the ground keeps the clipped rest
-    const Vec3f clipped = sh::q3_clip_velocity(v, s.ground.normal, kOverclip);
-    set_velocity(s, clipped.x == 0 && clipped.y == 0
-                        ? clipped
-                        : g3::along_plane(v, s.ground.normal, kOverclip));
-  } else {  // the speed is kept only along a slope that does not turn the body back
-    const float was = sh::length(v);
-    Vec3f along = sh::q3_clip_velocity(v, s.ground.normal, kOverclip);
-    if (sh::dot(along, v) > 0) {
-      sh::normalize(along);
-      along = along * was;
-    }
-    set_velocity(s, along);
-  }
-  if (ps.velocity[0] == 0 && ps.velocity[1] == 0) return;
+  // Multiplayer keeps the clipped rest of a body left with no speed across the ground; single
+  // player keeps the speed only along a slope that does not turn the body back.
+  const g3::SlopeTurn turn =
+      g3::slope_keep(velocity_of(s), s.ground.normal, kOverclip,
+                     s.multi() ? g3::SlopeKeep::across : g3::SlopeKeep::ahead);
+  set_velocity(s, turn.velocity);
+  if (turn.stopped) return;
   carry(s, false);
   face_legs(s);
 }
