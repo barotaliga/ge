@@ -2,6 +2,7 @@
 //
 // ge:summary Return to Castle Wolfenstein's campaign doors: spawn, teams, locks, use, waits, the
 // ge:summary blocked turn back
+// ge:keywords rtcw door func_door func_door_rotating door-path door-reach door-blocked
 // ge:skill shooter
 // ge:test tests/rtcw_game_doors_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
@@ -15,7 +16,7 @@ namespace {
 
 constexpr int32_t kStartLate = 50;     // ms: a use's move ran before the clock moved
 constexpr int32_t kLeaveAlone = 2000;  // ms: characters leave a blocked swinging door be
-constexpr int32_t kKeyBit = 1;     // the one key's stat bit is 1 << its number
+constexpr int32_t kKeyBit = 1;         // the one key's stat bit is 1 << its number
 
 // Spawn flags.
 constexpr int32_t kStartOpen = 1, kToggle = 2, kCrusher = 4, kSwingRoll = 4, kSwingPitch = 8,
@@ -86,9 +87,15 @@ void put(RtcwDoors& doors, RtcwDoorPart& p, RtcwEnt& e, RtcwDoorState state, int
         set_stationary(pos, p.shut, time);
         p.in_use = false;
         break;
-      case RtcwDoorState::kOpen: set_stationary(pos, p.open, time); break;
-      case RtcwDoorState::kOpening: set_run(pos, p.shut, p.open, p.open_ms, time); break;
-      case RtcwDoorState::kShutting: set_run(pos, p.open, p.shut, p.shut_ms, time); break;
+      case RtcwDoorState::kOpen:
+        set_stationary(pos, p.open, time);
+        break;
+      case RtcwDoorState::kOpening:
+        set_run(pos, p.shut, p.open, p.open_ms, time);
+        break;
+      case RtcwDoorState::kShutting:
+        set_run(pos, p.open, p.shut, p.shut_ms, time);
+        break;
     }
   } else {
     const float zero[3] = {};
@@ -101,7 +108,9 @@ void put(RtcwDoors& doors, RtcwDoorPart& p, RtcwEnt& e, RtcwDoorState state, int
         set_stationary(apos, now, time);
         break;
       }
-      case RtcwDoorState::kOpening: set_run(apos, zero, turned, p.open_ms, time); break;
+      case RtcwDoorState::kOpening:
+        set_run(apos, zero, turned, p.open_ms, time);
+        break;
       case RtcwDoorState::kShutting:
         set_run(apos, turned, zero, p.open_ms, time);
         p.in_use = false;
@@ -154,7 +163,8 @@ void use_lead(RtcwDoors& doors, RtcwEnt* ents, RtcwDoorPart& lead, const float u
         lead.shut_at = now + lead.wait_ms;
       }
       break;
-    default: break;
+    default:
+      break;
   }
 }
 
@@ -219,13 +229,14 @@ bool rtcw_door_spawn(RtcwDoors& doors, RtcwEnt& e, const RtcwSpawnPairs& pairs) 
       for (int i = 0; i < 3; ++i) std::swap(p.shut[i], p.open[i]);
       if (back != 0) std::swap(speed, back);
     }
-    const float length = sh::length(sh::Vec3f{p.open[0] - p.shut[0], p.open[1] - p.shut[1],
-                                              p.open[2] - p.shut[2]});
+    const float length =
+        sh::length(sh::Vec3f{p.open[0] - p.shut[0], p.open[1] - p.shut[1], p.open[2] - p.shut[2]});
     p.open_ms = p.shut_ms = ms_over(length, speed);
     if (back != 0) p.shut_ms = ms_over(length, back);
   } else {
-    const float speed = number_of(pairs, "speed", 0);
-    p.open_ms = p.shut_ms = speed > 0 ? int32_t(speed) : speed < 0 ? 1 : int32_t(kDefaults.swing_ms);
+    float speed = number_of(pairs, "speed", 0);
+    if (speed == 0) speed = kDefaults.swing_ms;  // a swinging door's speed is its time in ms
+    p.open_ms = p.shut_ms = int32_t(speed) <= 0 ? 1 : int32_t(speed);
     p.degrees = number_of(pairs, "degrees", 0);
     if (p.degrees == 0) p.degrees = kDefaults.degrees;
     if ((flags & kSwingBack) != 0) p.degrees = -p.degrees;

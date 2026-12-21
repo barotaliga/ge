@@ -21,7 +21,8 @@ struct Hall {
   std::vector<sv::RtcwSpawnPairs> pairs = std::vector<sv::RtcwSpawnPairs>(16);
   sv::RtcwDoors doors;
 
-  void door(int32_t n, sv::RtcwSpawnPairs p, ge::shooter::Vec3f mins, ge::shooter::Vec3f maxs) {
+  void door(int32_t n, const sv::RtcwSpawnPairs& p, ge::shooter::Vec3f mins,
+            ge::shooter::Vec3f maxs) {
     sv::RtcwEnt& e = ents[size_t(n)];
     e.s.number = n;
     e.r.mins = mins;
@@ -33,6 +34,7 @@ struct Hall {
   }
   void finish() {
     std::vector<const sv::RtcwSpawnPairs*> all;
+    all.reserve(pairs.size());
     for (const sv::RtcwSpawnPairs& p : pairs) all.push_back(&p);
     sv::rtcw_doors_finish(doors, ents.data(), all, 0);
   }
@@ -59,8 +61,7 @@ const float kNowhere[3] = {0, 0, 0};
 
 TEST(rtcw_door_slides_its_size_less_the_lip_and_shuts_after_its_wait) {
   Hall h;
-  h.door(1, {{"classname", "func_door"}, {"angle", "0"}, {"speed", "100"}}, {0, 0, 0},
-         {64, 8, 96});
+  h.door(1, {{"classname", "func_door"}, {"angle", "0"}, {"speed", "100"}}, {0, 0, 0}, {64, 8, 96});
   h.finish();
   const sv::RtcwDoorPart& p = *sv::rtcw_door_of(h.doors, 1);
   CHECK(p.open[0] == 56.0f);  // 64 wide, 8 of lip left
@@ -72,8 +73,10 @@ TEST(rtcw_door_slides_its_size_less_the_lip_and_shuts_after_its_wait) {
     int32_t now;
     sv::RtcwDoorState state;
   };
-  const Step steps[] = {{1600, sv::RtcwDoorState::kOpening}, {1610, sv::RtcwDoorState::kOpen},
-                        {3600, sv::RtcwDoorState::kOpen},    {3610, sv::RtcwDoorState::kShutting},
+  const Step steps[] = {{1600, sv::RtcwDoorState::kOpening},
+                        {1610, sv::RtcwDoorState::kOpen},
+                        {3600, sv::RtcwDoorState::kOpen},
+                        {3610, sv::RtcwDoorState::kShutting},
                         {4170, sv::RtcwDoorState::kShut}};
   for (const Step& s : steps) {
     h.frame(s.now);

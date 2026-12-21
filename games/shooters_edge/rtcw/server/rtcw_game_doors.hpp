@@ -64,8 +64,8 @@ struct RtcwDoorPart {
   int32_t open_ms = 1, shut_ms = 1;  // how long each way takes
   int32_t wait_ms = 2000;            // at open before shutting; kRtcwDoorStays never
   int32_t key = kRtcwDoorKeyUnset;
-  bool in_use = false;     // opened by a use and not yet shut again
-  int32_t shut_at = 0;     // level ms when an open door starts to shut (0: not set)
+  bool in_use = false;      // opened by a use and not yet shut again
+  int32_t shut_at = 0;      // level ms when an open door starts to shut (0: not set)
   int32_t leave_until = 0;  // level ms until which characters should not try it
   std::string name, team;
 };
