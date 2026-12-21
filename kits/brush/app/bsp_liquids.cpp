@@ -317,6 +317,12 @@ void relay_liquid_amounts(render::Liquids& liquids, const LiquidRows& rows, doub
   }
 }
 
+void relay_own_light(render::Liquids& liquids, double was, double gain) {
+  const auto k = static_cast<float>(gain / was);
+  for (render::Liquids::Slot& slot : liquids.bodies)
+    for (int c = 0; c < 3; ++c) slot.staged.glow[c] *= k;
+}
+
 void light_rooms(render::Water& water, render::Liquids& liquids, const LiquidWorld& lw,
                  const LiquidRows& rows, double minlight, double brightness) {
   const double m = minlight * brightness;
