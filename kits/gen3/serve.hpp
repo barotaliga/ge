@@ -103,7 +103,8 @@ struct ServeView {
 //   const), serve_admit() (the transport's say on a client asking in, a function the served match
 //   sets), pump_in(now_us), pump_out(now_us). Its settings: `config.frame_ms` (the rules' step),
 //   `config.seed`, `config.host_name`, `config.keywords`, `config.version`. Optional:
-//   `rules_restore(level_ms) -> bool` for a game that keeps saves (`serve_level_resumed`). And
+//   `rules_restore(level_ms) -> bool` for a game that keeps saves (`serve_level_resumed`);
+//   `rules_unseen(copy)` marks a snapshot's copy of an entity its pick rules send unseen. And
 //   `D::kPick`, the game's PickRules. The templates are defined in serve_impl.hpp: a game includes
 //   it in the one file that holds its calls.
 //

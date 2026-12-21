@@ -2,7 +2,7 @@
 // settle frames and the baselines, the clock's one jump, each player's resumed begin) and a game
 // that keeps no saves refused. The records are Quake III Arena's; the rules are a few vectors.
 //
-// ge:summary Tests a level resumed from a save in the kit's served match: restore, clock, begins
+// ge:summary Tests the kit's served match on a toy game: a level resumed from a save, unseen copies
 // ge:keywords serve resume save restore serve_level_resumed resumed-begin clock-jump baseline
 // ge:skill gen3 net
 #include <functional>
@@ -40,7 +40,9 @@ struct ToyServe : g3::Serve<ToyServe<Saves>, Q3EndGame, Line> {
   } config;
   Q3ServerEnd end;
   std::function<std::string(int, const std::string&)> admit;
-  static constexpr g3::PickRules kPick = {};
+  // Entity 7 stands in for nobody: never shown, but the game names it to be sent unseen.
+  static constexpr g3::PickRules kPick = {
+      .flags = {.stand_in = 0x100}, .portal_range = false, .unseen = true, .cap = 64};
 
   std::vector<ge::classic::Q3EntityState> ents = std::vector<ge::classic::Q3EntityState>(kEnts);
   std::vector<uint8_t> linked = std::vector<uint8_t>(kEnts);
@@ -57,7 +59,7 @@ struct ToyServe : g3::Serve<ToyServe<Saves>, Q3EndGame, Line> {
   int32_t saved_ms = 0;
   int restored_at_frames = -1;  // how many frames had run when the restore came
 
-  void rules_start(bool, uint32_t, std::string) {
+  void rules_start(bool, uint32_t, const std::string&) {
     std::fill(linked.begin(), linked.end(), 0);
     linked[1] = 1;  // the map's own thing
   }
@@ -66,14 +68,14 @@ struct ToyServe : g3::Serve<ToyServe<Saves>, Q3EndGame, Line> {
   int rules_seats() const { return kSeats; }
   bool rules_has(int slot) const { return has[slot]; }
   void rules_forget(int slot) { has[slot] = false; }
-  std::string rules_connect(int slot, std::string, bool) {
+  std::string rules_connect(int slot, const std::string&, bool) {
     has[slot] = true;
     return {};
   }
   void rules_begin(int, g3::ServeBegin how) { begins.push_back(how); }
   void rules_move(int, const ge::classic::Q3Command&, std::vector<ge::replay::PlayerCommand>&) {}
   void rules_words(int, const std::vector<std::string_view>&) {}
-  void rules_info(int, std::string) {}
+  void rules_info(int, const std::string&) {}
   void rules_gone(int slot) { has[slot] = false; }
   bool rules_console(const std::vector<std::string_view>&) { return false; }
   ge::server::LobbyPhase rules_phase() const { return ge::server::LobbyPhase::match; }
@@ -92,7 +94,13 @@ struct ToyServe : g3::Serve<ToyServe<Saves>, Q3EndGame, Line> {
   int32_t rules_link_count(int) const { return 1; }
   void rules_bounds(int, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) const { lo = hi = {}; }
   ge::classic::Q3EntityState& rules_state(int n) { return ents[size_t(n)]; }
-  g3::PickEnt rules_pick(int) const { return {}; }
+  g3::PickEnt rules_pick(int n) const {
+    g3::PickEnt p;
+    p.linked = linked[size_t(n)] != 0;
+    p.unseen = n == 7;
+    if (n == 7) p.flags = 0x100;
+    return p;
+  }
   ge::classic::Q3PlayerState rules_player(int) const { return {}; }
   g3::PickEye rules_eye(const ge::classic::Q3PlayerState&) const { return {}; }
   void rules_info_pairs(std::string& info) const { g3::serve_pair(info, "status", "playing"); }
@@ -107,6 +115,7 @@ struct ToyServe : g3::Serve<ToyServe<Saves>, Q3EndGame, Line> {
   Q3ServerEnd& serve_end() { return end; }
   const Q3ServerEnd& serve_end() const { return end; }
   std::function<std::string(int, const std::string&)>& serve_admit() { return admit; }
+  void rules_unseen(ge::classic::Q3EntityState& copy) { copy.flags |= 0x40; }
   void pump_in(int64_t) {}
   void pump_out(int64_t) {}
 
@@ -202,4 +211,21 @@ TEST(a_damaged_save_or_a_game_without_saves_is_refused) {
   open_toy(none);
   CHECK(!none.serve_level_resumed("toy", "", nullptr));
   CHECK(none.fault.find("keeps no saves") != std::string::npos);
+}
+
+TEST(an_entity_sent_unseen_is_marked_on_the_snapshot_s_copy_only) {
+  ToyServe<true> s;
+  open_toy(s);
+  CHECK(s.serve_level("toy", "", nullptr));
+  s.has[0] = true;
+  s.linked[6] = s.linked[7] = 1;
+  ToyServe<true>::View view;
+  CHECK(s.serve_view(0, view));
+  bool saw6 = false, saw7 = false;
+  for (const ge::classic::Q3EntityState& e : view.entities) {
+    if (e.number == 6) saw6 = (e.flags & 0x40) == 0;
+    if (e.number == 7) saw7 = (e.flags & 0x40) != 0;
+  }
+  CHECK(saw6 && saw7);
+  CHECK((s.ents[7].flags & 0x40) == 0);  // the rules' own entity is untouched
 }

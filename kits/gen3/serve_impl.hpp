@@ -452,6 +452,13 @@ bool Serve<D, G, Text>::serve_view(int slot, View& view) {
     auto& state = d().rules_state(n);
     state.number = n;
     view.entities.push_back(state);
+    // Sent though not seen: the game marks the copy (not drawn; its events and sounds still play).
+    if constexpr (requires(D& game, typename G::Records::Entity& copy) {
+                    game.rules_unseen(copy);
+                  }) {
+      if (std::binary_search(picked.unseen.begin(), picked.unseen.end(), n))
+        d().rules_unseen(view.entities.back());
+    }
   }
   return true;
 }
