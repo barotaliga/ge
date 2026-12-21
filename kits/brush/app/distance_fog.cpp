@@ -2,7 +2,7 @@
 // which stages take it, how far a view reaches.
 //
 // ge:summary The distance fog's words, its share by distance, its stages, a view's reach
-// ge:keywords distance-fog distance_fog fog_share stage_takes_fog sky_reach visible-leaves
+// ge:keywords distance-fog distance_fog view_fog fog_share stage_takes_fog sky_reach visible-leaves
 // ge:skill brush render
 // ge:test tests/brush_distance_fog_test.cpp
 #include "brush/app/distance_fog.hpp"
@@ -19,6 +19,17 @@ DistanceFog distance_fog(const FogVars& words) {
   std::copy_n(words.colour, 3, fog.colour);
   (words.linear ? fog.end : fog.density) = words.value;
   return fog;
+}
+
+ViewFog view_fog(const FrameFog& frame, bool scene) {
+  ViewFog out;
+  out.air = scene ? frame.scene.fog : frame.air;
+  // Linear air hides the sky; a sky scene has it to itself.
+  out.draws_sky = frame.air.form != FogForm::linear && scene == frame.scene.on;
+  if (!out.draws_sky || !out.air.on()) return out;
+  out.near_sky = frame.sky.on();
+  out.sky = out.near_sky ? frame.sky : frame.air;
+  return out;
 }
 
 float fog_share(const DistanceFog& fog, float distance) {

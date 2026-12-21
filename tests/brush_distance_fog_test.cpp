@@ -52,6 +52,41 @@ TEST(a_linear_fog_is_whole_at_its_end_and_an_exponential_one_never) {
   CHECK(ba::fog_share(fog, 5000) < 1);
 }
 
+TEST(linear_air_hides_the_sky_and_exponential_air_lays_a_fog_over_it) {
+  ba::FrameFog frame;
+  CHECK(ba::view_fog(frame, false).draws_sky);
+  frame.sky.form = ba::FogForm::exponential;
+  CHECK(!ba::view_fog(frame, false).sky.on());  // only while the air has one
+  frame.air.form = ba::FogForm::exponential;
+  frame.air.density = 0.5f;
+  CHECK(ba::view_fog(frame, false).near_sky);
+  frame.sky = {};
+  const ba::ViewFog lent = ba::view_fog(frame, false);
+  CHECK(!lent.near_sky && lent.sky.density == 0.5f);
+  frame.air.form = ba::FogForm::linear;
+  CHECK(!ba::view_fog(frame, false).draws_sky && ba::view_fog(frame, false).air.on());
+}
+
+TEST(a_sky_scene_has_the_sky_to_itself_in_a_fog_of_its_own) {
+  ba::FrameFog frame;
+  frame.air.form = ba::FogForm::exponential;
+  frame.air.density = 0.5f;
+  frame.scene.on = true;
+  CHECK(!ba::view_fog(frame, false).draws_sky && ba::view_fog(frame, false).air.on());
+  // No fog of its own: nothing in it is fogged, its sky neither.
+  CHECK(ba::view_fog(frame, true).draws_sky);
+  CHECK(!ba::view_fog(frame, true).air.on() && !ba::view_fog(frame, true).sky.on());
+  frame.scene.fog.form = ba::FogForm::linear;
+  frame.scene.fog.end = 512;
+  const ba::ViewFog own = ba::view_fog(frame, true);
+  CHECK(own.air.end == 512 && own.sky.density == 0.5f && !own.near_sky);
+  frame.sky.form = ba::FogForm::exponential;
+  frame.sky.density = 0.1f;
+  CHECK(ba::view_fog(frame, true).near_sky && ba::view_fog(frame, true).sky.density == 0.1f);
+  frame.air.form = ba::FogForm::linear;
+  CHECK(!ba::view_fog(frame, true).draws_sky);
+}
+
 TEST(a_material_without_fog_keeps_it_for_the_stages_that_ask) {
   br::Material m;
   m.stages.resize(2);

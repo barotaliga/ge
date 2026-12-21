@@ -23,12 +23,27 @@
 //   air's, on a cube as far as the view reaches (`sky_reach`). The sky box's six pictures take
 //   none.
 //
+// THE SKY SCENE (`FrameFog::scene`): a small model of the far land somewhere in the map, drawn
+// behind everything: each frame the world is drawn from its point first, turned as the eye is, then
+// the frame's own view goes over it with the depth started again. The sky is drawn in that first
+// view alone; in it the air's fog is the scene's own, whose colour the frame starts as, and nothing
+// but the world's own surfaces stands there (its doors, figures and lights do not), every area
+// open.
+//
+//   view.distance.scene = {.on = true, .eye = {x, y, z}, .fog = near_and_far};
+//
+// - With a fog of the scene's own its sky takes the sky's fog, or without one the air's on a cube
+// as
+//   far as the scene's view reaches; with none nothing in the scene is fogged, its sky neither.
+// - Linear air still hides the sky, in the scene too.
+//
 // Only the classic picture reads it: a draw played over another frame stands in that frame's own
 // fog (`MaterialView::flat_fog`).
 //
 // ge:summary The classic picture's distance fog: its two forms, the passes that take it, the sky
 // ge:keywords distance-fog fog global-fog linear-fog exponential-fog fogvars skyfogvars map_fog
 // ge:keywords sky_fog no_fog fog_on fog-measure from-eye quality-0 classic-picture far-plane
+// ge:keywords sky-scene sky-portal skybox-view second-view
 // ge:skill brush render
 // ge:test tests/brush_distance_fog_test.cpp
 #pragma once
@@ -55,11 +70,28 @@ struct DistanceFog {
 // How far a point is: the straight line from the eye, or the depth straight ahead of it.
 enum class FogMeasure : uint8_t { from_eye, ahead };
 
-// A frame's: the air's, and the sky's own (none: the air's lies over the sky too).
+// The far land drawn behind a frame, seen from its own point in the map.
+struct SkyScene {
+  bool on = false;
+  float eye[3] = {};  // map units
+  DistanceFog fog;    // its own, in place of the air's; none: nothing in it is fogged
+};
+
+// A frame's: the air's, and the sky's own (none: the air's lies over the sky too), read only while
+// the air has one.
 struct FrameFog {
   DistanceFog air, sky;
   FogMeasure measure = FogMeasure::from_eye;
+  SkyScene scene;
 };
+
+// The fogs one view of a frame is drawn in, and whether its sky is drawn: the sky scene's view
+// (`scene`), or any other. `near_sky`: the sky's fog is its own, on the near cube (kSkyFogReach).
+struct ViewFog {
+  DistanceFog air, sky;
+  bool draws_sky = true, near_sky = false;
+};
+ViewFog view_fog(const FrameFog& frame, bool scene);
 
 // Half the side of the cube a sky with a fog of its own is drawn on, map units.
 inline constexpr float kSkyFogReach = 8;

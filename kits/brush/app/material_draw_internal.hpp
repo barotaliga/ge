@@ -58,6 +58,9 @@ inline constexpr uint32_t kAirFog = 5, kSkyFog = 6;
 uint32_t flat_fade(const MaterialDraw::State& state);
 // The frame's two bind groups, made again when what they read is new (the morph store sent).
 void make_frame_groups(gpu::Device& device, MaterialDraw& d);
+// The frame's records, vertices and indices made with room for `views` views, each the most one
+// stages; the groups that read them are the caller's to make again.
+void make_view_room(gpu::Device& device, MaterialDraw& d, uint32_t views);
 
 // One draw of a stage: its pipeline's state and what its colour is to the frame.
 struct StagePart {

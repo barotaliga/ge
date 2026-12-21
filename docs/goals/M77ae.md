@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **Distance fog in the 46 family's classic picture**: the fog of a map's whole air, handed in each frame, mixed into every pass of the world, its models and what moves by how far each point lies, linear or exponential
 Exit: `brush/app/distance_fog.hpp` (`DistanceFog`, `FrameFog`, `distance_fog`, `fog_share`, `stage_takes_fog`, `sky_reach`); `MaterialView::distance`; `FrameThings::distance_fog` and `FxFrame::distance_fog` from a game's module to the window's classic picture; a material's `no_fog` and a stage's `fog_on` obeyed; Quake III Arena's pictures unchanged
 Labs: `q3-look` (`--fog`, `--sky-fog`, `--fog-ahead`)
