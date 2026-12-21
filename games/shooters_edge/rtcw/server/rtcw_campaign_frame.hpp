@@ -20,6 +20,10 @@
 //   was, flags and all, so a move it started beside the script goes on as the entity's path alone,
 //   with nothing waiting on its arrival. Last, the characters due join: each is seated in its
 //   client slot (`rtcw_cast_seat`), its script made, and, unless it waits asleep, sent `spawn`.
+// - **The characters' commands**: last, every awake living joined character turns its view
+//   towards where it wants to look and makes its client's command (rtcw_cast_hands.hpp), left in
+//   `cast_commands` for the game's move to run; the commands stand still until the characters'
+//   moves land.
 // - **The entity commands it does**: `gotomarker` (rtcw_script_mover.hpp: a brush mover or any
 //   other entity; beside the script, or held until it arrives), `trigger` (the named cast, the
 //   player, or the scripted entity gets the event; the trigger holds when it changed its own
@@ -45,6 +49,7 @@
 #include "core/prng.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_join.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_mood.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_watch.hpp"
@@ -62,6 +67,13 @@ struct RtcwCampaignScript {
   // An entity script's commands, one per action, in order; `first[e]` is event e's first.
   std::vector<RtcwEntityCommand> commands;
   std::vector<int32_t> first;
+};
+
+// What a joined character's hands keep between frames.
+struct RtcwCastDrive {
+  ge::shooter::Vec3f view, ideal;  // where it looks, where it wants to
+  RtcwPace pace;
+  ge::gen3::BotHands hands;
 };
 
 // One character of the level, from its spawner to its slot.
@@ -92,6 +104,11 @@ struct RtcwCampaign {
   RtcwWatchCursor watch;
   std::array<RtcwMood, kRtcwWatchSlots> moods{};
   std::array<bool, kRtcwWatchSlots> denied{};  // the slot's script denied the last action asked
+  std::array<RtcwCastDrive, kRtcwWatchSlots> drives{};
+  // Each joined character's command this frame, by client slot, for the game's move to run;
+  // `cast_fresh` marks the slots given one this frame.
+  std::array<gc::RtcwCommand, kRtcwGameClients> cast_commands{};
+  std::array<bool, kRtcwGameClients> cast_fresh{};
 };
 
 // The level's scripts set up from its spawned entities (`level`, already in `game.sp`) and its two
