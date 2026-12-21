@@ -19,7 +19,11 @@
 //   (the single player server traces the player's capsule, the multiplayer one its box), then the
 //   player written as the entity others see (defs/rtcw_player_entity.hpp) and linked again.
 // - **A frame** (`rtcw_rules_frame`): the level's time advances, the campaign's step runs (single
-//   player), then each player's entity is written once more, snapped whole, as the frame ends.
+//   player), the movers move (a team as one, put back whole when blocked), the doors whose run
+//   ended reach their end or start to shut, then each player's entity is written once more,
+//   snapped whole, as the frame ends.
+// - **Doors** (single player): the map's sliding and swinging doors (rtcw_game_doors.hpp) opened
+//   by the characters' uses the campaign leaves after their moves; a blocked door turns back.
 //
 // What the rules ask of the server is left for it to read and empty: changed texts (by number),
 // lines to clients and clients to drop, doors that opened or shut, console lines, what they
@@ -44,6 +48,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
 #include "shooters_edge/rtcw/server/rtcw_space.hpp"
 
 namespace shooters_edge::server {
@@ -118,6 +123,8 @@ struct RtcwGameRules {
     none.fill(-1);
     return none;
   }();
+  // Single player: the level's doors (rtcw_game_doors.hpp).
+  RtcwDoors door_parts;
   std::vector<RtcwSpot> spots;
   int entity_count = 0;  // one past the highest entity number in use
   ge::core::Rng dice = ge::core::make_rng(1);
