@@ -260,6 +260,16 @@ TEST(a_seated_characters_command_runs_through_the_player_move) {
   // Its entity follows, linked where it stands, still one of the cast.
   CHECK(e.r.linked && std::fabs(e.r.origin.x - ps.origin[0]) < 0.01f);
   CHECK((e.r.sv_flags & sv::kRtcwSvCast) != 0);
+  // Another of the cast seated in the slot: its move state starts afresh.
+  CHECK(r.cast_owner[1] == -1);
+  r.campaign.cast_in[1] = 3;
+  r.game.level_time += 50;
+  r.campaign.cast_commands[1] = gc::RtcwCommand{};
+  r.campaign.cast_commands[1].server_time = r.game.level_time;
+  r.campaign.cast_fresh[1] = true;
+  sv::rtcw_rules_run_casts(r);
+  CHECK(r.cast_owner[1] == 3);
+  CHECK(r.cast_last[1].forward_move == 0);
 }
 
 TEST(a_crate_on_a_path_shoves_the_player_out_of_its_way) {
