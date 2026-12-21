@@ -558,23 +558,31 @@ int run_main(int argc, char** argv) {
   // Every frame the player watches is acquired and presented through these two, so the pacing
   // sees each one: the acquire timed (framestats' image wait; one that blocked marks a refresh
   // for vid_vsync_lagfix), and after the present the gate told and the frame's cost given.
-  const auto acquire_frame = [&] {
-    // vid_framegen: last frame's made frame is on the screen; its drawn one goes up first.
-    if (late.frame_gen)
-      cl::frame_gen_second(
-          *device, *late.frame_gen, [&] { return surface.acquire(*device); },
-          [&] { surface.present(); });
+  const auto acquire_image = [&](bool timed) {
     GE_ZONE("frame.acquire");
     const uint64_t before = ge::platform::now_ns();
     wgpu::TextureView view = surface.acquire(*device);
-    ge::platform::acquired(pacing, before, ge::platform::now_ns());
+    if (timed) ge::platform::acquired(pacing, before, ge::platform::now_ns());
     return view;
+  };
+  if (late.frame_gen) {  // vid_framegen: the images asked for after the scene
+                         // (window_frame_gen.hpp)
+    late.frame_gen->acquire = acquire_image;
+    late.frame_gen->present = [&] { surface.present(); };
+  }
+  const auto acquire_frame = [&] {
+    if (late.frame_gen)
+      if (wgpu::TextureView stand =
+              cl::frame_gen_stand_in(*device, *late.frame_gen, static_cast<uint32_t>(w),
+                                     static_cast<uint32_t>(h), surface.format()))
+        return stand;
+    return acquire_image(true);
   };
   uint64_t frame_start_ns = 0;  // the late start's measures (late_start.hpp)
   const auto present_frame = [&] {
     GE_ZONE("frame.present");
     const uint64_t submit_ns = ge::platform::now_ns();
-    surface.present();
+    if (!cl::frame_gen_presented(late.frame_gen.get())) surface.present();
     gate.submitted(*device);
     shooters_edge::client::late_start_cost(pacing, frame_start_ns, submit_ns,
                                            std::exchange(frame_gpu_ms, 0.0));
@@ -606,7 +614,7 @@ int run_main(int argc, char** argv) {
     const wgpu::TextureView target = acquire_frame();
     if (!target) return;
     cl::draw_world(*device, *title, cl::title_view(t), {}, nullptr, dt, overlay, target);
-    shot_copy.frame(*device, surface.frame_target(), shots, console);
+    shot_copy.frame(*device, cl::shown_target(late.frame_gen.get(), surface), shots, console);
     present_frame();
   };
   title_frame(0, 0, "LOADING", 0);

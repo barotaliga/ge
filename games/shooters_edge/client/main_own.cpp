@@ -436,7 +436,7 @@ FrameEnd own_frame(MainRun& r, const OwnFrame& f) {
                                        console, w, h);  // gpustats, r_quality auto
   ge::render::speeds_frame(r.early.speeds_watch, r.early.speeds, cl::world_stats(*world), wall,
                            console);  // r_speeds
-  shot_copy.frame(*device, surface.frame_target(), shots, console);
+  shot_copy.frame(*device, cl::shown_target(r.late.frame_gen.get(), surface), shots, console);
   present_frame();
   ++presented;
   if (const int asked = std::exchange(render_words.refresh_asked, 0); asked > 0)

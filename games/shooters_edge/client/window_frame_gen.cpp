@@ -1,14 +1,13 @@
 // The window's frame generation (window_frame_gen.hpp).
 //
 // ge:summary The window's frame generation: opened at start, a frame's target, pack, show, present
-// ge:keywords vid_framegen frame-generation open_frame_gen frame_gen_show frame_gen_second
+// ge:keywords vid_framegen frame-generation open_frame_gen frame_gen_show frame_gen_stand_in
 // ge:skill render shooter
 #include "shooters_edge/client/window_frame_gen.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <string>
-#include <thread>
 #include <utility>
 
 #include "core/output.hpp"
@@ -68,7 +67,6 @@ wgpu::TextureFormat world_format(const WindowFrameGen* fg, wgpu::TextureFormat s
 const wgpu::TextureView& frame_gen_target(ge::gpu::Device& device, WindowFrameGen& g,
                                           const gr::FrameTargets& targets, uint32_t width,
                                           uint32_t height) {
-  if (std::exchange(g.pending, false)) gr::advance_frame_gen(g.fg);  // a second present missed
   g.packed = false;
   g.on_plain = false;
   if (targets.depth_view && targets.motion_view) {
@@ -125,6 +123,28 @@ bool frame_gen_worth(WindowFrameGen& g, double gap_s, uint64_t now_ns) {
   return worth;
 }
 
+wgpu::TextureView frame_gen_stand_in(ge::gpu::Device& device, WindowFrameGen& g, uint32_t width,
+                                     uint32_t height, wgpu::TextureFormat format) {
+  g.late = false;
+  if (!g.want || !g.allowed || !g.acquire || !g.present || width == 0 || height == 0) return {};
+  if (g.stand.width != width || g.stand.height != height || g.stand.format != format)
+    g.stand = ge::gpu::create_target(device, "frame generation's stand-in", width, height, format);
+  g.late = true;
+  return g.stand.view;
+}
+
+namespace {
+
+void show_in(ge::gpu::Device& device, WindowFrameGen& g, const wgpu::TextureView& source,
+             const wgpu::TextureView& target) {
+  wgpu::CommandEncoder e = device.device.CreateCommandEncoder();
+  gr::encode_frame_gen_show(device, g.fg, g.pipelines, e, source, target);
+  const wgpu::CommandBuffer c = e.Finish();
+  device.queue.Submit(1, &c);
+}
+
+}  // namespace
+
 void frame_gen_show(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameView& view,
                     const wgpu::TextureView& target) {
   const auto now = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -136,8 +156,9 @@ void frame_gen_show(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameV
     if (gap > 0 && gap < kIntervalMostS) g.interval_s += (gap - g.interval_s) * kIntervalFollow;
   }
   g.shown_ns = now;
+  const bool late = std::exchange(g.late, false) && target && target.Get() == g.stand.view.Get();
   bool made = false;
-  const bool may = !g.on_plain && g.packed && g.allowed && g.want;
+  const bool may = late && !g.on_plain && g.packed && g.allowed && g.want;
   if (may && frame_gen_worth(g, gap, now)) {
     gr::FrameGenView fv;
     fv.delta_time = static_cast<float>(g.interval_s);
@@ -152,36 +173,42 @@ void frame_gen_show(ge::gpu::Device& device, WindowFrameGen& g, const gr::FrameV
   } else if (!g.on_plain) {
     gr::reset_frame_gen(g.fg);  // the next made frame starts from a drawn one shown alone
   }
-  if (!target) {  // no image to show in: the frame is kept for the next one alone
-    gr::reset_frame_gen(g.fg);
-    if (!g.on_plain) gr::advance_frame_gen(g.fg);
-    return;
-  }
-  GE_ZONE("framegen.show");
-  const wgpu::TextureView& source =
-      g.on_plain ? g.plain.view : (made ? gr::frame_gen_made(g.fg) : gr::frame_gen_drawn(g.fg));
-  wgpu::CommandEncoder e = device.device.CreateCommandEncoder();
-  gr::encode_frame_gen_show(device, g.fg, g.pipelines, e, source, target);
-  const wgpu::CommandBuffer c = e.Finish();
-  device.queue.Submit(1, &c);
-  g.pending = made;
   g.made_last = made;
-  if (!made && !g.on_plain) gr::advance_frame_gen(g.fg);
+  const wgpu::TextureView& drawn = g.on_plain ? g.plain.view : gr::frame_gen_drawn(g.fg);
+  g.stand_shown = late;
+  if (!late) {
+    if (target) {
+      GE_ZONE("framegen.show");
+      show_in(device, g, drawn, target);
+    } else {  // no image to show in: the frame is kept for the next one alone
+      gr::reset_frame_gen(g.fg);
+    }
+  } else {
+    // The images asked for only now, the scene already submitted: the made frame, then the drawn.
+    GE_ZONE("framegen.show");
+    if (made) {
+      if (const wgpu::TextureView image = g.acquire(true)) {
+        show_in(device, g, gr::frame_gen_made(g.fg), image);
+        g.present();
+      }
+    }
+    if (const wgpu::TextureView image = g.acquire(!made)) {
+      show_in(device, g, drawn, image);
+      g.present();
+    }
+    show_in(device, g, drawn, g.stand.view);  // kept for a screenshot of this frame
+    g.shown_inside = true;
+  }
+  if (!g.on_plain) gr::advance_frame_gen(g.fg);
 }
 
-void frame_gen_second(ge::gpu::Device& device, WindowFrameGen& g,
-                      const std::function<wgpu::TextureView()>& acquire,
-                      const std::function<void()>& present) {
-  if (!std::exchange(g.pending, false)) return;
-  GE_ZONE("framegen.second");
-  if (const wgpu::TextureView target = acquire()) {
-    wgpu::CommandEncoder e = device.device.CreateCommandEncoder();
-    gr::encode_frame_gen_show(device, g.fg, g.pipelines, e, gr::frame_gen_drawn(g.fg), target);
-    const wgpu::CommandBuffer c = e.Finish();
-    device.queue.Submit(1, &c);
-    present();
-  }
-  gr::advance_frame_gen(g.fg);
+bool frame_gen_presented(WindowFrameGen* g) {
+  return g != nullptr && std::exchange(g->shown_inside, false);
+}
+
+ge::gpu::Target shown_target(const WindowFrameGen* g, const ge::gpu::Surface& surface) {
+  if (g != nullptr && g->stand_shown && g->stand.texture) return g->stand;
+  return surface.frame_target();
 }
 
 }  // namespace shooters_edge::client

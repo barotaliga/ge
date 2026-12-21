@@ -1,11 +1,12 @@
 // The window's frame generation (games/shooters_edge/client/window_frame_gen.hpp). On any adapter:
 // off, in classic mode, with HDR or the side presenter it is not opened and the worlds keep the
 // surface's format; a frame drawn while the shared images are not there goes into the plain target
-// and is shown in the surface's image as drawn, with no second present. On a Mac with MetalFX's
-// interpolator: the second frame is a made one, and the drawn one follows in a second present.
+// and is shown as drawn: in the surface's image when the window acquired it, or, with the stand-in,
+// in one image asked for after the scene and presented once. On a Mac with MetalFX's interpolator:
+// the second frame is a made one, presented, and the drawn one follows in a second image.
 //
 // ge:summary Tests for the window's frame generation: refusals, the plain frame, two presents
-// ge:keywords test vid_framegen frame-generation open_frame_gen frame_gen_show frame_gen_second
+// ge:keywords test vid_framegen frame-generation open_frame_gen frame_gen_show frame_gen_stand_in
 // ge:skill render testing
 #include <cstdint>
 #include <memory>
@@ -125,35 +126,53 @@ TEST(frame_generation_stays_closed_where_the_window_cannot_use_it) {
   CHECK(d->errors.load() == 0);
 }
 
+// The window's hooks, counted: every acquire hands out `image`.
+struct Hooks {
+  int acquired = 0, timed = 0, presented = 0;
+  void set(cl::WindowFrameGen& g, const wgpu::Texture& image) {
+    g.acquire = [this, image](bool first) {
+      ++acquired;
+      timed += first ? 1 : 0;
+      return image.CreateView();
+    };
+    g.present = [this] { ++presented; };
+  }
+};
+
 TEST(a_frame_without_the_shared_images_is_shown_as_drawn_with_one_present) {
   auto d = ge::test::test_device();
   if (!d) return;
   cl::WindowFrameGen g;
   r::create_frame_gen_passes(*d, g.pipelines, kBgra, g.fg);
   CHECK(g.pipelines.finish(*d));
-  g.want = g.allowed = true;
+  const wgpu::Texture surface = surface_texture(*d, 8, 4);
+  Hooks hooks;
+  hooks.set(g, surface);
   const r::FrameTargets none;  // a world with no depth target (a 46 map's classic picture)
+  // Nothing over the world: the stand-in, the image asked for after the scene, one present.
+  g.want = g.allowed = true;
+  const wgpu::TextureView stand = cl::frame_gen_stand_in(*d, g, 8, 4, kBgra);
+  CHECK(stand && g.late);
   const wgpu::TextureView& into = cl::frame_gen_target(*d, g, none, 8, 4);
   CHECK(g.on_plain && g.plain.width == 8 && g.plain.height == 4);
   draw_frame(*d, g, none, into);
   CHECK(!g.packed);
-  const wgpu::Texture surface = surface_texture(*d, 8, 4);
-  cl::frame_gen_show(*d, g, r::FrameView{}, surface.CreateView());
-  CHECK(!g.pending);
+  cl::frame_gen_show(*d, g, r::FrameView{}, stand);
+  CHECK(hooks.acquired == 1 && hooks.timed == 1 && hooks.presented == 1);
   CHECK(orange_bgra(read_bytes(*d, surface, 8, 4)));
-  int acquired = 0, presented = 0;
-  cl::frame_gen_second(
-      *d, g,
-      [&] {
-        ++acquired;
-        return surface.CreateView();
-      },
-      [&] { ++presented; });
-  CHECK(acquired == 0 && presented == 0);
+  CHECK(g.stand_shown && orange_bgra(read_bytes(*d, g.stand.texture, 8, 4)));
+  CHECK(cl::frame_gen_presented(&g) && !cl::frame_gen_presented(&g));
+  // A menu up: no stand-in; the window's own image, presented by the window.
+  g.allowed = false;
+  CHECK(!cl::frame_gen_stand_in(*d, g, 8, 4, kBgra) && !g.late);
+  draw_frame(*d, g, none, cl::frame_gen_target(*d, g, none, 8, 4));
+  cl::frame_gen_show(*d, g, r::FrameView{}, surface.CreateView());
+  CHECK(hooks.acquired == 1 && hooks.presented == 1 && !g.stand_shown);
+  CHECK(!cl::frame_gen_presented(&g));
   CHECK(d->errors.load() == 0);
 }
 
-TEST(on_a_mac_the_made_frame_is_shown_and_the_drawn_one_presented_after_it) {
+TEST(on_a_mac_the_made_frame_is_presented_and_the_drawn_one_after_it) {
   auto d = ge::test::test_device();
   if (!d || d->report.backend != "metal") return;
   std::unique_ptr<cl::WindowFrameGen> g = cl::open_frame_gen(*d, true, false, false, false, kBgra);
@@ -161,17 +180,20 @@ TEST(on_a_mac_the_made_frame_is_shown_and_the_drawn_one_presented_after_it) {
   g->allowed = true;
   const r::FrameTargets targets = r::create_targets(*d, "framegen.window.test", 64, 64);
   const wgpu::Texture surface = surface_texture(*d, 64, 64);
-  int presented = 0;
+  Hooks hooks;
+  hooks.set(*g, surface);
   for (int n = 0; n < 2; ++n) {  // nothing moves: depth and motion cleared by create_targets
+    const wgpu::TextureView stand = cl::frame_gen_stand_in(*d, *g, 64, 64, kBgra);
+    CHECK(stand);
     const wgpu::TextureView into = cl::frame_gen_target(*d, *g, targets, 64, 64);
     CHECK(!g->on_plain);
     draw_frame(*d, *g, targets, into);
     CHECK(g->packed);
-    cl::frame_gen_show(*d, *g, r::FrameView{}, surface.CreateView());
-    CHECK(g->pending == (n == 1));  // the first drawn frame has none before it
+    cl::frame_gen_show(*d, *g, r::FrameView{}, stand);
+    CHECK(g->made_last == (n == 1));  // the first drawn frame has none before it
+    CHECK(hooks.presented == 1 + (2 * n) && hooks.timed == n + 1);
     CHECK(middle_orange(read_bytes(*d, surface, 64, 64), 64, 64));
-    cl::frame_gen_second(*d, *g, [&] { return surface.CreateView(); }, [&] { ++presented; });
-    CHECK(presented == n);
+    CHECK(cl::frame_gen_presented(g.get()));
   }
   CHECK(d->errors.load() == 0);
 }

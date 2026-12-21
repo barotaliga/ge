@@ -11,18 +11,23 @@
 //   `frame_gen_target` (one of the two shared images); `frame_gen_pack` hands the frame's depth and
 //   motion over in the same encoder when the frame is drawn at the window's size (no r_scale
 //   under 1); after the submit `frame_gen_show` makes the frame between the last drawn one and
-//   this one and shows the made frame in the surface's image, or the drawn one when none was made
-//   (the first frame, a new world or size, a menu or the console up, an unpaced timedemo,
-//   vid_framegen 0, or a window that already draws at the display's refresh: `frame_gen_worth`).
-// - THE SECOND PRESENT (`frame_gen_second`, in the window's acquire): the next frame's input,
-//   step and 2D are made while the made frame is on the screen; then, before that frame acquires
-//   its own image, the drawn frame is shown in one and presented. No time is spent waiting: the
-//   next frame's work spaces the two presents. The cost: the drawn frame reaches the screen that
-//   much later (about half a frame when the CPU's part and the GPU's are alike).
+//   this one, or none (the first frame, a new world or size, a menu or the console up, an unpaced
+//   timedemo, vid_framegen 0, or a window that already draws at the display's refresh:
+//   `frame_gen_worth`).
+// - THE IMAGES COME LAST: while frames may be made (vid_framegen 1, paced, nothing over the
+//   world), the window's acquire hands out a stand-in (`frame_gen_stand_in`) instead of the
+//   surface's image, so the frame's scene is encoded and submitted before any image is asked
+//   for. `frame_gen_show` then acquires, shows and presents the made frame, then acquires, shows
+//   and presents the drawn one, back to back, and the window's own present is skipped
+//   (`frame_gen_presented`). Asked for earlier, an image would wait on the display while the
+//   two last frames are still up, and the scene would start a refresh or two late. The cost: the
+//   drawn frame reaches the screen one made frame later (about half a frame). The stand-in keeps
+//   the drawn frame for a screenshot (`shown_target`).
 //
 // ge:summary The window's frame generation: vid_framegen, the shared target, two presents a frame
 // ge:keywords vid_framegen frame-generation frame_gen metalfx interpolator open_frame_gen
-// ge:keywords world_format frame_gen_target frame_gen_pack frame_gen_show frame_gen_second
+// ge:keywords world_format frame_gen_target frame_gen_pack frame_gen_show frame_gen_stand_in
+// ge:keywords late-acquire shown_target frame_gen_presented
 // ge:skill render shooter
 #pragma once
 
@@ -32,6 +37,7 @@
 
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
+#include "gpu/surface.hpp"
 #include "gpu/target.hpp"
 #include "render/frame.hpp"
 #include "render/frame_gen.hpp"
@@ -48,7 +54,6 @@ struct WindowFrameGen {
   bool want = false;                  // vid_framegen now (0: each drawn frame shown alone)
   bool allowed = false;   // this frame may make one (the window: paced, no menu or console)
   bool packed = false;    // this frame's depth and motion were handed over
-  bool pending = false;   // a made frame was shown: the drawn one waits for the second present
   bool on_plain = false;  // this frame went into `plain`
   bool said = false;      // a failure logged once
   WGPUTextureView bound = nullptr;  // the world depth target the pack reads
@@ -61,6 +66,14 @@ struct WindowFrameGen {
   bool made_last = false;   // the last drawn frame had a made frame before it
   uint64_t decided_ns = 0;  // when making frames began, or the rate was last learnt again
   int retest = 0;           // frames left to show alone while the rate is learnt again
+  // THE IMAGES COME LAST: the window sets the two hooks once; `timed` is the frame's first
+  // acquire (the one the pacing times).
+  std::function<wgpu::TextureView(bool timed)> acquire;
+  std::function<void()> present;
+  ge::gpu::Target stand;      // the stand-in handed out by the acquire; then the drawn frame
+  bool late = false;          // this frame's image is the stand-in
+  bool shown_inside = false;  // `frame_gen_show` presented this frame (the window skips its own)
+  bool stand_shown = false;   // the last frame shown is in `stand` (the surface's was presented)
 };
 
 // vid_framegen at start, after the surface's first `configure` and vid_sidepresent: the side
@@ -88,15 +101,21 @@ void frame_gen_pack(ge::gpu::Device& device, WindowFrameGen& g,
 // seconds of made frames by a short run shown alone. `gap_s` is the time since the last drawn
 // frame was shown; always true where the refresh is unknown.
 bool frame_gen_worth(WindowFrameGen& g, double gap_s, uint64_t now_ns);
+// The window's acquire, first: while frames may be made (`want` and `allowed`, the hooks set),
+// the stand-in (`width` x `height` in `format`) and no image asked for; else an empty view and the
+// window acquires its image itself.
+wgpu::TextureView frame_gen_stand_in(ge::gpu::Device& device, WindowFrameGen& g, uint32_t width,
+                                     uint32_t height, wgpu::TextureFormat format);
 // After the world's frame was submitted: the frame between the last drawn one and this one made
-// (when allowed and packed) and the made frame, else the drawn one, drawn into `target` (the
-// surface's image) and submitted.
+// (when the frame's image is the stand-in and the frame was packed). With the stand-in, the made
+// frame and the drawn one each shown in an image from `acquire` and given to `present`; else the
+// drawn frame shown in `target` (the surface's image), which the window presents.
 void frame_gen_show(ge::gpu::Device& device, WindowFrameGen& g, const ge::render::FrameView& view,
                     const wgpu::TextureView& target);
-// In the window's acquire, before the frame's own image: with a made frame shown last frame, the
-// drawn frame shown in an image from `acquire` and given to `present`.
-void frame_gen_second(ge::gpu::Device& device, WindowFrameGen& g,
-                      const std::function<wgpu::TextureView()>& acquire,
-                      const std::function<void()>& present);
+// The window's present: whether this frame was already presented by `frame_gen_show` (cleared).
+bool frame_gen_presented(WindowFrameGen* g);
+// What a screenshot of the frame just shown copies: the stand-in when the surface's images were
+// presented inside the frame, else the surface's image.
+ge::gpu::Target shown_target(const WindowFrameGen* g, const ge::gpu::Surface& surface);
 
 }  // namespace shooters_edge::client
