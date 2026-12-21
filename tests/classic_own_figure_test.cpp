@@ -96,6 +96,23 @@ TEST(its_picture_carries_the_two_dyes) {
   }
 }
 
+// Open sky lights a figure to twice his picture: painted brighter than the game's walls he
+// bleaches.
+TEST(its_picture_is_as_dark_as_the_games_walls) {
+  const cl::OwnFigure& f = warden();
+  double sum = 0;
+  size_t own = 0;
+  for (size_t i = 0; i < f.marks.size(); i++) {
+    const uint8_t* c = &f.picture.rgba[i * 4];
+    const bool unread = c[0] == 28 && c[1] == 24 && c[2] == 22;
+    if ((f.marks[i] & 0xc0) == cl::kOwnShirt || (f.marks[i] & 0xc0) == cl::kOwnPants || unread)
+      continue;
+    sum += 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    own++;
+  }
+  CHECK(own > 0 && sum / double(own) > 30 && sum / double(own) < 55);
+}
+
 TEST(a_figure_far_off_is_drawn_from_a_smaller_picture) {
   const cl::OwnFigure& f = warden();
   if (f.marks.empty()) return;

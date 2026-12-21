@@ -109,6 +109,10 @@ figure by one colour from the floor). Its alpha is not see-through; it marks wha
 | 128 to 143 | the pants' colour, the same |
 | 0 | no triangle reads it: left out where the picture is halved for figures far off |
 
+Paint it DARK, as the game's walls are: a mean of 30 to 55 of 255 over the texels of its own colour.
+Open sky lights a figure to about twice his picture, so steel painted as bright as steel is comes out
+white.
+
 Each dyed region covers at least a twentieth of the picture and shows from the front, the back and
 both sides, the shirt above the belt and the pants below it: that is how teams are told apart.
 Colours are the game's own rows, so a dyed region is painted as tones only.

@@ -5,5 +5,5 @@ source body.py 653ae19ab1fdbdaf
 source rig.py 91238197b683b272
 source moves.py ac3b4244e4ae157e
 source charts.py 5bf46edad853227a
-source paint.py 94829838572e3dba
+source paint.py 79696b1ad571d773
 blender 5.2.2 LTS

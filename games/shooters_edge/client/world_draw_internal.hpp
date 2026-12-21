@@ -116,7 +116,7 @@ struct WorldDraw {
   // reads the grown list the same way.
   std::filesystem::path models_cache;
   const ge::classic::OwnFigure* own_figure = nullptr;  // r_player_model's, as the models were read
-  std::unique_ptr<ModelMemo> models_memo;  // the files the models were read from, kept
+  std::unique_ptr<ModelMemo> models_memo;              // the files the models were read from, kept
   size_t listed = 0;  // the server's model list's length the models were read for
   ba::BspDraw bsp;
   gr::FarLand far;  // the land round the map, seen through its sky faces (r_farland)

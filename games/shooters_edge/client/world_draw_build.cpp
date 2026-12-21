@@ -493,8 +493,7 @@ bool world_stale(const WorldDraw& f) {
          a.light_sources != b.light_sources || a.light_accents != b.light_accents ||
          ((b.light_sources > 0 || b.light_accents > 0) &&
           (look::look_of(a) == look::Look::classic) != (look::look_of(b) == look::Look::classic)) ||
-         a.bloom != b.bloom || a.far_land != b.far_land ||
-         a.player_model != b.player_model ||
+         a.bloom != b.bloom || a.far_land != b.far_land || a.player_model != b.player_model ||
          // A 46 map's light is made grey as its materials are read (r_colored_lights).
          (f.materials && look::lights_coloured(a, ge::brush::Family::v46) !=
                              look::lights_coloured(b, ge::brush::Family::v46)) ||

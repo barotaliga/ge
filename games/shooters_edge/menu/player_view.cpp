@@ -110,11 +110,10 @@ void PlayerView::set_files(const ge::vfs::SearchPath* files, std::span<const uin
 
 void PlayerView::set_look(const FigureLook& look) {
   if (look == look_) return;
-  const bool models = look.q2 != look_.q2 || look.vweps != look_.vweps ||
-                      look.weapon != look_.weapon || look.skin != look_.skin ||
-                      look.picture != look_.picture || look.mesh != look_.mesh ||
-                      look.model != look_.model || look.model_skin != look_.model_skin ||
-                      look.own != look_.own;
+  const bool models =
+      look.q2 != look_.q2 || look.vweps != look_.vweps || look.weapon != look_.weapon ||
+      look.skin != look_.skin || look.picture != look_.picture || look.mesh != look_.mesh ||
+      look.model != look_.model || look.model_skin != look_.model_skin || look.own != look_.own;
   look_ = look;
   dirty_ = true;
   if (!models && own_ != nullptr) dye_own();
@@ -151,8 +150,8 @@ bool PlayerView::load_own(const gc::OpenModel& open) {
 void PlayerView::dye_own() {
   for (gc::ModelArt* a : {&body_, &weapon_}) {
     if (!a->ok || !a->model.skins.empty()) continue;
-    a->picture = gc::dyed_picture(*own_, palette_, std::max(0, look_.top),
-                                  std::max(0, look_.bottom));
+    a->picture =
+        gc::dyed_picture(*own_, palette_, std::max(0, look_.top), std::max(0, look_.bottom));
     a->pw = own_->picture.width;
     a->ph = own_->picture.height;
   }

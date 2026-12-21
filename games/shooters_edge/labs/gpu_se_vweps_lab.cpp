@@ -244,7 +244,9 @@ void real(gl::Lab& lab, const std::string& folder) {
     pics.push_back(draw(s, row, eye, mid, 64));
   }
   const std::vector<std::pair<std::string, std::string>> params = {
-      {"map", map_name}, {"look", look.classic ? "classic" : "modern"}, {"figure", look.player_model}};
+      {"map", map_name},
+      {"look", look.classic ? "classic" : "modern"},
+      {"figure", look.player_model}};
   lab.shot({"row-plain", "R_DRAWVWEPS 0: EVERY FIGURE ITS OWN GUN",
             "Eight players on " + map_name +
                 ", left to right holding the axe, shotgun, super shotgun, nailgun, super "

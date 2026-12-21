@@ -229,6 +229,10 @@ def lit(rgb, kind, light, n_fine, n_mesh, sky, metalness):
     return rgb, light
 
 
+# The painted colours taken down to the level of the game's walls: open sky lights a figure to twice
+# his picture, which bleached steel painted as bright as steel is.
+DEEP = 0.62
+
 METAL_OF = {b.IRON: 1.0, b.EDGE: 1.0, b.PLATE: 0.7, b.BRASS: 1.0, b.GUNMETAL: 0.8, b.MAIL: 0.5}
 
 
@@ -258,4 +262,6 @@ def look(part, p, n_mesh, solid):
     # A step of the ramp a tone, the rounding hidden by a fine grain.
     grain = noise(q, 0.21, 5) - 0.5
     step = np.clip(np.rint(0.6 + 15.2 * light + 0.9 * grain), 0, 15).astype(np.uint8)
-    return srgb(rgb), kind, step
+    out = srgb(rgb)
+    out[kind != GLOW] *= DEEP
+    return out, kind, step
