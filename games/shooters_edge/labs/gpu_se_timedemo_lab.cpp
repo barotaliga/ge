@@ -45,7 +45,6 @@
 #include <string>
 #include <vector>
 
-#include "brush/write.hpp"
 #include "console/console.hpp"
 #include "core/libm/libm.hpp"
 #include "core/output.hpp"
@@ -69,9 +68,9 @@
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/hud/layout.hpp"
 #include "shooters_edge/labs/staged.hpp"
+#include "shooters_edge/labs/timedemo_fixture.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
-#include "shooters_edge/q1/client/q1_demo_write.hpp"
 #include "vfs/pak.hpp"
 
 namespace {
@@ -91,19 +90,6 @@ std::string fixed(double v, int places) {
   char b[48];
   std::snprintf(b, sizeof b, "%.*f", places, v);
   return b;
-}
-
-// The halls and a demo of a walk round the hall, in a pack.
-bool fixture_pack(const std::string& format, std::vector<uint8_t>& out, std::string& error) {
-  std::vector<uint8_t> bsp;
-  if (!ge::brush::write_bsp(ge::brush::sample_fixture(), ge::brush::Family::v29, &bsp, &error))
-    return false;
-  const cl::DemoScript s = cl::loop_script("halls", {256, 192, 24}, 120, 600);
-  std::vector<uint8_t> demo = format == "client"      ? cl::write_client_demo(s)
-                              : format == "multiview" ? cl::write_multiview_demo(s)
-                              : format == "match" ? cl::write_multiview_match(cl::highlight_match())
-                                                  : cl::write_single_demo(s);
-  return ge::vfs::write_pak({{"maps/halls.bsp", bsp}, {"demo1.dem", demo}}, &out, &error);
 }
 
 // `--particles=sample`: a mod's own effects (engine/particles/effect.hpp) in a pack of their own
@@ -532,13 +518,14 @@ void run(gl::Lab& lab) {
         "this build has no Quake (SE_GAMES), whose recording the fixture is: nothing timed; "
         "pass --basedir and --game for a built game's demo");
     return;
-#endif
+#else
     std::vector<uint8_t> pak;
-    if (!fixture_pack(lab.arg("format"), pak, error) ||
+    if (!shooters_edge::labs::timedemo_fixture_pack(lab.arg("format"), pak, error) ||
         !cl::add_archive(files, "pak0.pak", std::move(pak), error)) {
       lab.fail(error, "Read the reason above. Skill: shooter.");
       return;
     }
+#endif
   } else if (!cl::open_game_dir(basedir, lab.arg("game"), files, error)) {
     lab.fail(error, "Pass --basedir=<the folder that holds the game folder>. Skill: shooter.");
     return;
