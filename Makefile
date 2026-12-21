@@ -212,6 +212,20 @@ $(addprefix run\:,$(ONE_GAMES)): run\:%:
 	@$(MAKE) --no-print-directory build:$*
 	$(ONE_GAME_DIR)/se $(ARGS)
 
+# Shooter's Edge with one game's module and no other, every binary that game has (GAME=q1, q3 or
+# rtcw), release, so no shared file comes to need a module's code: the merge queue's `se-alone`
+# jobs (ci.yml), whose compiler cache cache.yml fills by the same target. Without Quake there is no
+# `sebot`; Return to Castle Wolfenstein has no classic protocol module, so its shell's client links
+# everything it reads itself.
+SE_ALONE_q1 := shooters_edge shooters_edge_dedicated shooters_edge_setv sebot shooters_edge_hub_bin
+SE_ALONE_q3 := shooters_edge shooters_edge_dedicated shooters_edge_setv shooters_edge_hub_bin shooters_edge_cli
+SE_ALONE_rtcw := shooters_edge shooters_edge_dedicated
+.PHONY: se-alone
+se-alone:
+	@[ -n "$(SE_ALONE_$(GAME))" ] || { echo "make se-alone: GAME='$(GAME)' names no game built alone; next: make se-alone GAME=q1 (or q3, rtcw)" >&2; exit 1; }
+	cmake --preset release -B build/release-alone-$(GAME) -DSE_GAMES=$(GAME)
+	cmake --build build/release-alone-$(GAME) --target $(SE_ALONE_$(GAME))
+
 # The command lines on RUN_PRESET: make cli builds ge (engine/cli), Shooter's Edge's player CLI
 # (secli, engine/gamecli) and the standalone bots (sebot, bot/, docs/sebot.md) at
 # build/$(RUN_PRESET)/; make sebot builds sebot alone.
@@ -444,18 +458,19 @@ similarity:
 
 # Every MPL-2.0 file against every GPL source in .agents/skills/lift/gpl-sources.json, fetched
 # into .cache/gpl-sources/ (CI's gpl-audit job; precheck when the change reaches MPL C or C++).
+# AUDIT_HTML=1 also writes each of the three audits' pages, <target>.html (CI keeps them).
 gpl-audit:
-	node tools/similarity.mjs audit --fetch $(ARGS)
+	node tools/similarity.mjs audit --fetch $(if $(AUDIT_HTML),--html=$@.html) $(ARGS)
 
 # Every file of our GPL directories against the same sources: a rewrite must not be traceable to
 # what it was written from (lift skill § 7; CI's gpl-audit job, precheck on the changed files).
 gpl-trace:
-	node tools/similarity.mjs audit --fetch --side=gpl $(ARGS)
+	node tools/similarity.mjs audit --fetch --side=gpl $(if $(AUDIT_HTML),--html=$@.html) $(ARGS)
 
 # Our own code across the licence line: MPL-2.0 files against our GPL directories, GPL-2.0 against
 # GPL-3.0 (lift skill § The tree audit; CI's gpl-audit job whole, precheck on the changed files).
 gpl-tree:
-	node tools/similarity.mjs tree $(ARGS)
+	node tools/similarity.mjs tree $(if $(AUDIT_HTML),--html=$@.html) $(ARGS)
 
 # The ge command line (engine/cli, skill: agent-interface), the tool game repos run:
 #   make ge ARGS="new ../snow-racer"     scaffold a game repo against this engine's version

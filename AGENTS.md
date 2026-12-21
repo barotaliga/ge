@@ -344,7 +344,8 @@ cheap, and the queue's combined tree needs them) and `clang-syntax`: Clang's fro
 changed files with the tree's warnings and -Werror, no build (`tools/clang-syntax.mjs`), which
 catches what GCC lets through and Apple Clang refuses; the merge queue adds the Linux GCC release
 compile (`linux-gcc`: what a narrow change reaches by `tools/change-scope.mjs`, everything
-otherwise) and the same Clang check after it. THE
+otherwise) and the same Clang check after it, and beside it Shooter's Edge with each game alone
+(`se-alone`), all on the compiler cache `cache.yml` saves after each merge. THE
 MATRIX RUNS ON MAIN: every push to main runs Windows (MSVC: its warnings, its CRT) and macOS (Apple
 Clang on arm64: another compiler and ISA), each building everything and running the whole suite,
 so the goldens and the labs' digests are held on both, plus the Linux GCC release row and
