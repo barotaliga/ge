@@ -110,6 +110,10 @@ int32_t rtcw_sp_find_item_by_pickup(std::string_view name);
 int32_t rtcw_sp_find_item_by_name(std::string_view name);
 // The weapon's item (the last row tagged with it), or 0.
 int32_t rtcw_sp_find_weapon_item(int32_t weapon);
+// The slot of a player state's `ammo` and `ammo_clip` lists that weapon's rounds and clip are
+// counted in (its item's `ammo_of` and `clip_of`); 0 for a weapon with no item.
+int32_t rtcw_sp_ammo_slot(int32_t weapon);
+int32_t rtcw_sp_clip_slot(int32_t weapon);
 // The first powerup or flag with `power`, holdable with `holdable`, key with `key`, or ammo
 // filling `weapon`'s ammunition; 0 when none.
 int32_t rtcw_sp_find_power_item(int32_t power);

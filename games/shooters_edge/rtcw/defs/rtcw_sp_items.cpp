@@ -212,6 +212,14 @@ int32_t rtcw_sp_find_weapon_item(int32_t weapon) {
   return found;
 }
 
+int32_t rtcw_sp_ammo_slot(int32_t weapon) {
+  return rtcw_sp_items()[static_cast<size_t>(rtcw_sp_find_weapon_item(weapon))].ammo_of;
+}
+
+int32_t rtcw_sp_clip_slot(int32_t weapon) {
+  return rtcw_sp_items()[static_cast<size_t>(rtcw_sp_find_weapon_item(weapon))].clip_of;
+}
+
 int32_t rtcw_sp_find_power_item(int32_t power) {
   return first_row([&](const RtcwSpItem& it) {
     return (it.kind == kRtcwItemPowerup || it.kind == kRtcwItemTeam) && it.tag == power;
