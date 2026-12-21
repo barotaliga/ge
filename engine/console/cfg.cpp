@@ -189,10 +189,11 @@ bool Console::remove_file(std::string_view name) const {
 namespace {
 
 // The value `v` has in the layers `keep` accepts (SAVING ONE PART), its flags and its default
-// there; false when no accepted layer defines it.
+// there, and whether that default is the player's choice (Cvar::default_chosen); false when no
+// accepted layer defines it.
 bool value_in(const Cvar& v, const std::function<bool(std::string_view)>& keep,
-              const std::string& scope, std::string* value, uint32_t* flags,
-              std::string* fallback) {
+              const std::string& scope, std::string* value, uint32_t* flags, std::string* fallback,
+              bool* chosen) {
   // A meta's value is not the player's: the value under it is saved.
   const auto live = [&v, scope] {
     // Under the loaded scope's own value, the common one is the setting's (cvar.hpp § SCOPES).
@@ -205,6 +206,7 @@ bool value_in(const Cvar& v, const std::function<bool(std::string_view)>& keep,
     *value = live();
     *flags = v.flags;
     *fallback = v.fallback;
+    *chosen = v.explicit_set && v.default_chosen;
     return true;
   }
   const Cvar* def = &v;  // the definition looked at, the live one first
@@ -217,6 +219,9 @@ bool value_in(const Cvar& v, const std::function<bool(std::string_view)>& keep,
       *flags = def->flags;
       *fallback = def->fallback;
       *value = current && (!met_same || v.explicit_set) ? live() : def->value;
+      const Cvar& said = current ? v : *def;
+      *chosen = said.explicit_set &&
+                (said.default_chosen || (current && met_same && v.fallback != def->fallback));
       return true;
     }
     if (i == 0) return false;
@@ -271,14 +276,17 @@ std::string Console::save_text(const SaveScope& scope) const {
   for (const Cvar* v : cvars_.sorted()) {
     std::string value, fallback;
     uint32_t flags = 0;
+    bool chosen = false;
     // A cheat is never written: the file is read before any server allows cheats, so it would
     // only be refused there, a warning at every start.
-    if (!value_in(*v, scope.layers, cvars_.scope(), &value, &flags, &fallback) ||
+    if (!value_in(*v, scope.layers, cvars_.scope(), &value, &flags, &fallback, &chosen) ||
         (flags & (kArchive | kCheat)) != kArchive)
       continue;
     // A setting at its default is left out, so a later default reaches it; a variable a `seta`
-    // made (or archived) has no default of the code's and is always kept.
-    if (scope.setting_changes && value == fallback && (flags & kCreated) == 0 &&
+    // made (or archived) has no default of the code's and is always kept, and a default the
+    // player chose over a game's own is said with `set`, which is how it is known when read back.
+    chosen = chosen && value == fallback;
+    if (scope.setting_changes && value == fallback && !chosen && (flags & kCreated) == 0 &&
         !v->archived_by_seta)
       continue;
     // A setting the code archives is written by its name alone, so a name no game has any more
@@ -295,7 +303,7 @@ std::string Console::save_text(const SaveScope& scope) const {
         typed != nullptr && typed->whole() && typed->target == v && typed->layer == v->layer;
     const std::string& as = as_typed ? v->spelled : v->name;
     if ((flags & kUserInfo) == 0)
-      out += (by_name ? "" : "seta ") + as + " " + saved(value) + "\n";
+      out += (!by_name ? "seta " : chosen ? "set " : "") + as + " " + saved(value) + "\n";
     else
       info += ((flags & kCreated) != 0 ? "setinfo "
                : by_name               ? ""

@@ -186,6 +186,10 @@ struct Cvar {
   std::string below;
   std::string implied_by;
   bool explicit_set = false;
+  // The player chose the default of the setting's home layer while a game with a default of its
+  // own (`same`) was loaded: the save keeps saying it, as `set <name> <value>`, whatever game is
+  // loaded then, or that game would come back with its own default.
+  bool default_chosen = false;
   // LAYERS (above): who registered it, the fields a `same` layer added, what it replaced, and
   // whether its layer was dropped (hidden from every lookup until registered again).
   std::string layer;

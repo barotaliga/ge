@@ -277,6 +277,9 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
     at = end + 1;
     std::vector<std::string> w = tokenize(line);
     const bool seta = w.size() >= 2 && lower(w[0]) == "seta";
+    // A default the player chose (Cvar::default_chosen) is the only `set` a save writes.
+    if (w.size() == 3 && w[0] == "set")
+      if (Cvar* c = cvars_.find(w[1]); c != nullptr) c->default_chosen = true;
     const std::string name = seta ? w[1] : w.empty() ? std::string() : w[0];
     std::string scope, base;
     const bool scoped = cvars_.split_scoped(name, scope, base);

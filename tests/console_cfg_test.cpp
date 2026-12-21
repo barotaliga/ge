@@ -11,6 +11,7 @@
 
 #include "check.hpp"
 #include "console/cfg.hpp"
+#include "console/cfg_tidy.hpp"
 
 using namespace ge::console;
 
@@ -453,4 +454,50 @@ TEST(con_synonyms_picks_which_names_work_and_which_a_save_writes) {
   c.execute("r_viewmodelsize 0.7");
   CHECK(c.cvars().find("r_viewmodel_size")->value == "0.6");
   CHECK(!c.problems().empty());
+}
+
+// A SHARED SETTING PUT AT THE SHARED DEFAULT where the game has its own: said in the shared file,
+// or the game's default would come back; and still said by a game that has none of its own.
+TEST(the_shared_default_chosen_over_a_games_own_is_saved_and_stays) {
+  const auto shared_layers = [](std::string_view l) { return !l.starts_with("game:"); };
+  const SaveScope shared{.binds = false, .layers = shared_layers};
+  const auto add_shared = [](Cvars& v) {
+    const CvarLayer l(v, "engine");
+    v.add({.name = "r_picmip", .fallback = "0", .flags = kArchive});
+    v.add({.name = "r_plain", .fallback = "0", .flags = kArchive});
+  };
+  const auto add_game = [](Cvars& v) {
+    const CvarLayer l(v, "game:second");
+    v.add({.name = "r_picmip", .fallback = "1", .flags = kArchive, .overlap = Overlap::same});
+  };
+  // The game with its own default: unset it says nothing, set to the shared one it does.
+  Console a;
+  add_shared(a.cvars());
+  add_game(a.cvars());
+  CHECK(a.save_text(shared).find("r_picmip") == std::string::npos);
+  a.execute("r_picmip 0; r_plain 0");
+  const std::string saved = a.save_text(shared);
+  CHECK_MSG(saved.find("\nset r_picmip \"0\"") != std::string::npos, saved);
+  CHECK_MSG(saved.find("r_plain") == std::string::npos, saved);  // its default either way
+  // The next start of the same game, through the file as it is laid out on disk.
+  const std::string file = saved_pretty(a, saved);
+  Console b;
+  add_shared(b.cvars());
+  b.append(file, Source::local, Origin{"shared.cfg", 1});
+  b.run();
+  add_game(b.cvars());
+  CHECK(b.cvars().find("r_picmip")->value == "0");
+  CHECK_MSG(b.save_text(shared) == saved, b.save_text(shared));
+  // A game with no default of its own: the line stays, for the game that has one.
+  Console c;
+  add_shared(c.cvars());
+  c.append(file, Source::local, Origin{"shared.cfg", 1});
+  c.run();
+  CHECK_MSG(c.save_text(shared) == saved, c.save_text(shared));
+  // The game left without a restart: the same.
+  a.cvars().drop_layer("game:second");
+  CHECK_MSG(a.save_text(shared) == saved, a.save_text(shared));
+  // Another value is written as any other.
+  a.execute("r_picmip 2");
+  CHECK(a.save_text(shared).find("\nr_picmip \"2\"") != std::string::npos);
 }

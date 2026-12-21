@@ -90,6 +90,8 @@ int Cvars::drop_layer(std::string_view layer) {
       // One setting (`same`): a value the player set stays, under the earlier range and default.
       const bool keep = c->earlier.back().how == Overlap::same && c->explicit_set;
       const std::string value = c->value;
+      const std::string fallback = c->fallback;
+      const bool chosen = c->default_chosen;
       std::vector<CvarEarlier> rest = std::move(c->earlier);
       rest.pop_back();
       const uint32_t revision = c->revision;
@@ -102,6 +104,7 @@ int Cvars::drop_layer(std::string_view layer) {
       if (keep) {
         store(*c, value);
         c->explicit_set = true;
+        c->default_chosen = chosen || (c->value == c->fallback && c->fallback != fallback);
       }
       c->revision = revision + 1;
       write_fields(*c);

@@ -100,7 +100,8 @@ again revives it at the same address) and what it replaced or set aside comes ba
 A command has synonyms too (`Console::add_command_synonym(name, target)`, registered in the
 cvars' current layer); `Console::drop_layer` takes a layer's cvars, setting synonyms and command
 synonyms away together. When the layer of a `same` row is dropped, a value the player set stays (one setting) and an unset
-one goes back to the earlier layer's default. The same layer registering a name twice gets the
+one goes back to the earlier layer's default. A player's value equal to the first layer's default, but not to
+the loaded game's, is saved as `set <name> <value>` (`Cvar::default_chosen`), and stays saved while any game is loaded. The same layer registering a name twice gets the
 first, as it always did. Clashes are never printed to a player; a test fails on them. The rule
 for placing a setting and declaring a name, and another game's spelling of one of ours as a
 synonym, is `docs/porting-games.md` § One name, one meaning.
