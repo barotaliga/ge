@@ -273,10 +273,22 @@ void console_lines(void* g, std::vector<std::string>& out) {
   if (game.qw) qw_pov_lines(*game.qw, out);
 }
 
-// A server console line the core does not know: the rules' own (`map`, a mod's words).
+// A server console line the core does not know: the endpoint's admin words (users, status, kick,
+// the aids; qw_admin.hpp), then the rules' own (`map`, a mod's words).
 bool console_line(void* g, const std::string& line) {
   Game& game = *static_cast<Game*>(g);
   if (!game.coop && masters_line(game, line)) return true;
+  std::string answer;
+  if (game.qw && qw_admin(*game.qw, line, answer)) {
+    size_t at = 0;
+    while (at < answer.size()) {
+      const size_t end = answer.find('\n', at);
+      game.repo_said.push_back(answer.substr(at, end == std::string::npos ? end : end - at));
+      if (end == std::string::npos) break;
+      at = end + 1;
+    }
+    return true;
+  }
   if (game.coop || !game.rules) return false;
   return game.rules.console(line);
 }
