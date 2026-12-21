@@ -156,6 +156,9 @@ struct SquadGame {
   std::unique_ptr<SquadClient> (*join)(const SeatJoin& j) = nullptr;
   // The game's own settings of a bot's fighter, once it is set up for a level (null: the kit's).
   void (*fighter_setup)(ge::shooterbots::Fighter& f) = nullptr;
+  // The game's own features over a skill's, under bot.cfg's ("+noroute"; "" none): a behaviour
+  // judged in that game alone.
+  const char* features = "";
 };
 
 }  // namespace shooters_edge::net

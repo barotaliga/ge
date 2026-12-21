@@ -605,6 +605,9 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // into `bridges`) until `bridge_until`.
   double noroute_until = -1e9, bridge_until = -1e9;
   int32_t noroute_item = -1, bridge_button = -1, bridge_k = -1;
+  // And with it a pilot found idle on no route plans anew from where it stands (fighter.cpp's
+  // "a goal no way leads to"): a bot whose jumps up were all missed stood there for good.
+  bool noroute_on() const { return features[sb::Feature::noroute]; }
   int32_t objective = -1;   // a goal set from outside (way_through.hpp): taken before any item
   int32_t mega_watch = -1;  // the mega it took, its timer waiting on its health (knowledge.hpp)
   int32_t goal_node = -1;

@@ -35,7 +35,7 @@ bool flying(const MoveState& s) { return s.type == MoveType::fly; }
 void categorize(Mover& m) {
   MoveState& s = m.s;
   // The water level: the feet + 1, the box's middle, the eyes.
-  s.waterlevel = water_level(m.world, s.origin, &s.watertype);
+  s.waterlevel = water_level(m.world, s.origin, m.set, &s.watertype);
 
   CollideBody& b = hand_over(m);
   collision_of(m).find_ground(b);
@@ -335,7 +335,8 @@ void spectator_move(Mover& m, const MoveCmd& cmd, const ViewAxes& ax) {
 
 }  // namespace
 
-int water_level(const MoveWorld& world, Vec3f origin, int* watertype) {
+namespace {
+int water_level_at(const MoveWorld& world, Vec3f origin, float waist, float eyes, int* watertype) {
   int level = 0;
   if (watertype) *watertype = kContentsEmpty;
   Vec3f p = {origin.x, origin.y, origin.z + (kPlayerMins.z + 1)};
@@ -343,16 +344,25 @@ int water_level(const MoveWorld& world, Vec3f origin, int* watertype) {
   if (c <= kContentsWater) {
     if (watertype) *watertype = c;
     level = 1;
-    p.z = origin.z + (kPlayerMins.z + kPlayerMaxs.z) * 0.5f;
+    p.z = origin.z + waist;
     c = water_contents(world, p);
     if (c <= kContentsWater) {
       level = 2;
-      p.z = origin.z + 22;
+      p.z = origin.z + eyes;
       c = water_contents(world, p);
       if (c <= kContentsWater) level = 3;
     }
   }
   return level;
+}
+}  // namespace
+
+int water_level(const MoveWorld& world, Vec3f origin, int* watertype) {
+  return water_level_at(world, origin, (kPlayerMins.z + kPlayerMaxs.z) * 0.5f, 22, watertype);
+}
+
+int water_level(const MoveWorld& world, Vec3f origin, const MoveSettings& set, int* watertype) {
+  return water_level_at(world, origin, set.water_waist, set.water_eyes, watertype);
 }
 
 MoveResult player_move(MoveState& s, const MoveCmd& cmd, const MoveSettings& set,

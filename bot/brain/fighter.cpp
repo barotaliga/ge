@@ -641,7 +641,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   // (`noroute`) The node the pilot found no route to on its last steps (-1: it had one) and the
   // item it was going for, read before this think's goal hands the pilot a plan again.
   const bool no_route = f.bot.pilot.pilot.mode == sb::PilotMode::idle &&
-                        f.bot.pilot.pilot.route.empty() && f.goal_node >= 0;
+                        f.bot.pilot.pilot.route.empty() && f.goal_node >= 0 && f.noroute_on();
   const int32_t no_route_to = no_route ? f.goal_node : -1;
   const int32_t no_route_item = no_route ? f.goal_item : -1;
   watch_bridges(f, s, me);
@@ -1198,7 +1198,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   // A goal no way leads to any more (the way there was a drop, or a teleporter): the nearest item
   // there is a way to and that is not underfoot, so the player never stands planning in vain.
   if (!escaping && f.lost_to < 0 && f.reach_at >= 0 && f.objective < 0 &&
-      (f.goal_node < 0 || !f.reach.reached(f.goal_node))) {
+      (f.goal_node < 0 || !f.reach.reached(f.goal_node) || no_route_to >= 0)) {
     int32_t pick = -1;
     float best = 0;
     for (size_t i = 0; i < f.items.size(); i++) {
