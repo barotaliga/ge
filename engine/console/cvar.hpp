@@ -56,7 +56,7 @@
 // ge:keywords level implied explicit restore include cycle meta_members cvar-layer layer drop_layer
 // ge:keywords overlap clash same-name one-name-one-meaning own same game-scope per-game-cvar shadow
 // ge:keywords set-aside retired lock unlock locked held-value clamp clamp-range ruleset
-// ge:keywords competition-lock begin_defaults keep_defaults shipped-default default.cfg
+// ge:keywords competition-lock begin_defaults keep_defaults shipped-default default-cfg
 // ge:skill console
 // ge:test tests/console_cvar_test.cpp
 #pragma once
