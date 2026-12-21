@@ -24,13 +24,10 @@
 //   stands in for one by its name, alpha and all: `textures/<map>/<name>` first, then
 //   `textures/<name>`, `.png` before `.tga`, a `*` in the name written `#`. A later game's
 //   pictures live in other files of its own and its adapter finds them by the texture names.
-// - **material_options**: how a 46 map's material scripts are read, over what the shell sets
-//   (the rules the content row and the map's name ask, `content::material_rules_of_map`): a
-//   game's own surface words, colour bits and compression, or rules its search path decides.
+// - **material_options**: a game's own reading of a 46 map's scripts (surface words, colour bits).
 // - **list_demos**, **find_demo** and **open_demo**: the recordings in the game's files, a demo
 //   found by a name (with the game's demo extensions tried in order when it has none) or a path,
 //   and its bytes opened for playback (client/demo.hpp, the formats told by their first bytes).
-//
 // - **open_model**: a model the server names ("progs/armor.mdl") read into a shared FORM the
 //   window draws (kits/morph's `Model`, a sprite, a brush item), with a picture with alpha for
 //   each skin the files hold one for (`progs/player.mdl_0.png`, or `.tga`); an `.iqm` baked.
