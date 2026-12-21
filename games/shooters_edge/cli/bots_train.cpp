@@ -36,6 +36,7 @@
 #include "shooters_edge/classic/locs.hpp"
 #include "shooters_edge/cli/archive_source.hpp"
 #include "shooters_edge/cli/bots_keys.hpp"
+#include "shooters_edge/cli/bots_refine.hpp"
 #include "shooters_edge/cli/spec.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_rows.hpp"
@@ -1063,7 +1064,7 @@ int cmd_train(gc::Ctx& ctx) {
 }  // namespace
 
 std::vector<gc::Command> bots_train_commands() {
-  return {
+  std::vector<gc::Command> out = {
       {"bots train", "<recording|folder|archive:item|url>...",
        "new recordings read into the bots' training store and the net trained again on them and "
        "a share of the older ones",
@@ -1073,10 +1074,12 @@ std::vector<gc::Command> bots_train_commands() {
        "bots train --keys reads every player of a multiview recording",
        "bots keys demos/paired --out=keys.genet", "shooters_edge", cmd_keys},
   };
+  for (const gc::Command& c : bots_refine_commands()) out.push_back(c);
+  return out;
 }
 
 std::vector<gc::CommandFlags> bots_train_flags() {
-  return {
+  std::vector<gc::CommandFlags> out = {
       {"bots train",
        {{"store", "<dir>", "the training store (default: bottrain)"},
         {"out", "<file.genet>", "where the net goes (default: <store>/bot.genet)"},
@@ -1132,6 +1135,8 @@ std::vector<gc::CommandFlags> bots_train_flags() {
         {"lr", "<rate>", "passed to the trainer"},
         {"device", "<auto|cpu|mps|cuda>", "passed to the trainer"}}},
   };
+  for (gc::CommandFlags& f : bots_refine_flags()) out.push_back(std::move(f));
+  return out;
 }
 
 }  // namespace shooters_edge::cli

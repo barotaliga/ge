@@ -11,6 +11,7 @@
 
 #include "brush/app/bsp_flames.hpp"
 #include "brush/app/bsp_liquids.hpp"
+#include "brush/app/bsp_sky.hpp"
 #include "brush/app/bsp_views.hpp"
 #include "brush/survey.hpp"
 #include "core/prng.hpp"
@@ -98,6 +99,7 @@ struct WorldExtras {
   // to the draw as the frame is prepared.
   std::vector<std::pair<int, int>> rung;
   std::vector<ba::Kind> liquid_kinds;  // each liquid slot's: kLava or kSlime
+  double own_light = 1;  // the gain the liquids' own light stands staged at (own_light_gain)
   gr::Flames flames;
   std::vector<gr::Flame> fires;
   std::vector<gr::Flame> mark_fires;  // this frame's hot marks' (burn_extras)
@@ -326,7 +328,11 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
     x.pace = options.water_pace;
     ba::relay_liquid_pace(d, x.water, x.world, x.pace);
   }
-  ba::relay_liquid_amounts(x.liquids, x.rows, options.lava_bright, options.slime_fumes);
+  // The liquids' own light, as bright against the rooms by day as by night.
+  const double gain = ba::own_light_gain(view);
+  if (gain != x.own_light) ba::relay_own_light(x.liquids, x.own_light, gain);
+  x.own_light = gain;
+  ba::relay_liquid_amounts(x.liquids, x.rows, options.lava_bright * gain, options.slime_fumes);
   ba::light_rooms(x.water, x.liquids, x.world, x.rows, options.minlight, options.brightness);
   // The caustics and the shafts only where the sun reaches the water (found again as it moves).
   const double sun[3] = {uniforms.sun[0], uniforms.sun[1], uniforms.sun[2]};

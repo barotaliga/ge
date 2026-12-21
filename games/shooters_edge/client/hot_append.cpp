@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "shooterbots/hotspots.hpp"
+#include "shooters_edge/classic/content/put_file.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/demo_hotspots.hpp"
 
@@ -33,20 +34,6 @@ bool read_bytes(const fs::path& p, std::vector<uint8_t>& out) {
   if (!in) return false;
   out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
   return true;
-}
-
-// Written beside the file and moved over it, so a reader never meets half a file.
-bool write_text(const fs::path& p, const std::string& text) {
-  fs::path part = p;
-  part += ".part";
-  {
-    std::ofstream out(part, std::ios::binary | std::ios::trunc);
-    out.write(text.data(), static_cast<std::streamsize>(text.size()));
-    if (!out) return false;
-  }
-  std::error_code ec;
-  fs::rename(part, p, ec);
-  return !ec;
 }
 
 // THE WORKER: one thread, started with the first job, that reads the recordings handed to it one
@@ -179,7 +166,7 @@ bool append_hotspots(std::vector<uint8_t> bytes, const std::string& name, const 
     }
     into.map = h.map;
     if (!sb::merge_hotspots(into, h)) continue;  // read before
-    if (!write_text(file, sb::write_hotspots(into))) {
+    if (ge::classic::content::put_file(file, sb::write_hotspots(into))) {
       error = "cannot write " + file.string() + ": check the folder and the disk";
       return false;
     }
