@@ -32,6 +32,16 @@ const ge::gen3::PathKinds& kinds() {
   return k;
 }
 
+ge::gen3::Path kit_path(const cl::RtcwTrajectory& path) {
+  ge::gen3::Path p;
+  p.kind = kinds().of(path.kind);
+  p.time = path.time;
+  p.duration = path.duration;
+  p.base = {path.base[0], path.base[1], path.base[2]};
+  p.delta = {path.delta[0], path.delta[1], path.delta[2]};
+  return p;
+}
+
 // The angles' path to `to` over `ms`: each angle the short way round at a steady rate.
 cl::RtcwTrajectory turn_to(const float from[3], const float to[3], int32_t ms, int32_t now) {
   cl::RtcwTrajectory t;
@@ -52,16 +62,14 @@ cl::RtcwTrajectory turn_to(const float from[3], const float to[3], int32_t ms, i
 }  // namespace
 
 void rtcw_path_at(const cl::RtcwTrajectory& path, int32_t ms, float out[3]) {
-  ge::gen3::Path p;
-  p.kind = kinds().of(path.kind);
-  p.time = path.time;
-  p.duration = path.duration;
-  p.base = {path.base[0], path.base[1], path.base[2]};
-  p.delta = {path.delta[0], path.delta[1], path.delta[2]};
-  const ge::shooter::Vec3f at = ge::gen3::path_at(p, ms);
+  const ge::shooter::Vec3f at = ge::gen3::path_at(kit_path(path), ms);
   out[0] = at.x;
   out[1] = at.y;
   out[2] = at.z;
+}
+
+ge::shooter::Vec3f rtcw_path_rate_at(const cl::RtcwTrajectory& path, int32_t ms) {
+  return ge::gen3::path_rate_at(kit_path(path), ms);
 }
 
 RtcwGoto rtcw_goto_start(const RtcwGotoFrom& from, int32_t now) {
