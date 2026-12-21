@@ -259,7 +259,39 @@ bool floor_door(const sb::EntityBlock& b, const ModelBox& bm, const std::vector<
                 int e) {
   const char* cn = sb::block_value(b, "classname");
   return cn && std::strcmp(cn, "func_door") == 0 && !start_open(b) && plate(bm) && e >= 0 &&
-         static_cast<size_t>(e) < named.size() && named[static_cast<size_t>(e)];
+         static_cast<size_t>(e) < named.size() && named[static_cast<size_t>(e)] &&
+         !sink_lift(b, bm);
+}
+
+// A TRAP DOOR: floor door `door` (its block) whose name a touch trigger lying on its top fires
+// (e3m4's plate over the pit of water, slid away by the trigger over it): stepped on, it opens
+// under whoever steps on, so the drop through it is always open to a walker.
+bool trap_door(const ge::shooter::MapSpec& spec, const std::vector<sb::EntityBlock>& blocks,
+               const sb::EntityBlock& door) {
+  const char* name = sb::block_value(door, "targetname");
+  const char* dm = sb::block_value(door, "model");
+  if (name == nullptr || dm == nullptr || dm[0] != '*') return false;
+  const int dk = std::atoi(dm + 1);
+  if (dk <= 0 || static_cast<size_t>(dk) >= model_count(spec)) return false;
+  const ModelBox db = model_box(spec, dk);
+  constexpr float kOnTop = 56;  // the trigger's bottom at most this over the door's top, units
+  for (const sb::EntityBlock& t : blocks) {
+    const char* cn = sb::block_value(t, "classname");
+    const char* tg = sb::block_value(t, "target");
+    const char* tm = sb::block_value(t, "model");
+    if (cn == nullptr || tg == nullptr || tm == nullptr || tm[0] != '*' ||
+        std::strcmp(tg, name) != 0 || sb::block_value(t, "targetname") != nullptr ||
+        sb::block_value(t, "health") != nullptr ||
+        (std::strcmp(cn, "trigger_multiple") != 0 && std::strcmp(cn, "trigger_once") != 0))
+      continue;
+    const int tk = std::atoi(tm + 1);
+    if (tk <= 0 || static_cast<size_t>(tk) >= model_count(spec)) continue;
+    const ModelBox tb = model_box(spec, tk);
+    if (tb.maxs.x > db.mins.x && tb.mins.x < db.maxs.x && tb.maxs.y > db.mins.y &&
+        tb.mins.y < db.maxs.y && tb.maxs.z >= db.maxs.z && tb.mins.z <= db.maxs.z + kOnTop)
+      return true;
+  }
+  return false;
 }
 
 // A SLIDE-OUT BRIDGE: a named plate drawn resting in its slot (not started open), sliding level
@@ -1413,63 +1445,6 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
     }
     out.world.count = count;
   }
-  // The drops through each floor door, from the nodes that walk onto the ones it alone holds up
-  // to the highest node under each (a straight fall in the map's own solids, the door left out).
-  out.hatches.clear();
-  if (out.hatch_drops) {
-    std::vector<sb::NavExtraLink> drops;
-    std::vector<int> door_of;
-    std::vector<sh::Vec3f> rest_of;
-    const int32_t count = out.world.count;
-    out.world.count = 1;
-    for (const NavBridge& br : out.bridges) {
-      if (!br.floor) continue;
-      std::vector<uint8_t> on(out.graph.nodes.size(), 0);
-      for (const int32_t n : br.nodes) on[static_cast<size_t>(n)] = 1;
-      for (const int32_t n : br.own) {
-        const sh::Vec3f o = out.graph.nodes[static_cast<size_t>(n)].origin;
-        int32_t under = -1;
-        for (size_t m = 0; m < out.graph.nodes.size(); m++) {
-          const sh::Vec3f u = out.graph.nodes[m].origin;
-          if (on[m] || u.z > o.z - kHatchDrop || std::fabs(u.x - o.x) > kHatchAcross ||
-              std::fabs(u.y - o.y) > kHatchAcross)
-            continue;
-          if (under >= 0 && u.z <= out.graph.nodes[static_cast<size_t>(under)].origin.z) continue;
-          if (sh::player_trace(out.world, o, u).fraction < 1) continue;
-          under = static_cast<int32_t>(m);
-        }
-        if (under < 0) continue;
-        const float fall = o.z - out.graph.nodes[static_cast<size_t>(under)].origin.z;
-        for (size_t a = 0; a < out.graph.nodes.size(); a++) {
-          if (on[a]) continue;
-          const sb::NavNode& na = out.graph.nodes[a];
-          for (int32_t k = 0; k < na.links; k++) {
-            const sb::NavLink& l =
-                out.graph.links[static_cast<size_t>(na.first_link) + static_cast<size_t>(k)];
-            if (l.to != n || l.kind != sb::NavKind::walk) continue;
-            drops.push_back(
-                {static_cast<int32_t>(a), under, sb::NavKind::drop, l.time_s + 0.2f + fall / 800});
-            door_of.push_back(br.ent);
-            rest_of.push_back(br.spawn);
-          }
-        }
-      }
-    }
-    out.world.count = count;
-    sb::nav_add_links(out.graph, drops);
-    for (size_t k = 0; k < drops.size(); k++) {
-      const sb::NavNode& na = out.graph.nodes[static_cast<size_t>(drops[k].from)];
-      for (int32_t j = na.links - 1; j >= 0; j--) {
-        const size_t li = static_cast<size_t>(na.first_link) + static_cast<size_t>(j);
-        const sb::NavLink& l = out.graph.links[li];
-        if (l.to == drops[k].to && l.kind == sb::NavKind::drop) {
-          out.hatches.push_back(
-              {static_cast<int32_t>(li), drops[k].from, drops[k].to, door_of[k], rest_of[k]});
-          break;
-        }
-      }
-    }
-  }
   out.teleport_links = static_cast<int64_t>(teleports.size());
   // SCRIPTED ROUTES to key items (the book's, shooterbots/map_book.hpp): each proven by the move
   // from the node at its entry to the node at its end and added as one link; one that does not hold
@@ -1567,6 +1542,78 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   out.swim_nav = sb::nav_add_swim(out.world, graph, out.wet, swim_set);
   out.wet.resize(graph.nodes.size(), 1);   // every swim node is wet
   out.harm.resize(graph.nodes.size(), 0);  // and none harms
+  // The drops through each floor door, from the nodes that walk onto the ones it alone holds up
+  // to the highest node under each (a straight fall in the map's own solids, the door left out),
+  // after the water's nodes: under e3m4's trap door lies a pool, its cells the only nodes there.
+  out.hatches.clear();
+  if (out.hatch_drops) {
+    std::vector<sb::NavExtraLink> drops;
+    std::vector<int> door_of;
+    std::vector<sh::Vec3f> rest_of;
+    std::vector<uint8_t> trap_of;
+    const int32_t count = out.world.count;
+    out.world.count = 1;
+    for (const NavBridge& br : out.bridges) {
+      if (!br.floor) continue;
+      bool trap = false;
+      for (const sb::EntityBlock& b : blocks) {
+        const char* bmodel = sb::block_value(b, "model");
+        if (bmodel != nullptr && edict_of(s, bmodel) == br.ent) trap = trap_door(spec, blocks, b);
+      }
+      std::vector<uint8_t> on(out.graph.nodes.size(), 0);
+      for (const int32_t n : br.nodes) on[static_cast<size_t>(n)] = 1;
+      for (const int32_t n : br.own) {
+        const sh::Vec3f o = out.graph.nodes[static_cast<size_t>(n)].origin;
+        int32_t under = -1;
+        for (size_t m = 0; m < out.graph.nodes.size(); m++) {
+          const sh::Vec3f u = out.graph.nodes[m].origin;
+          if (on[m] || out.harm[m] || u.z > o.z - kHatchDrop ||
+              std::fabs(u.x - o.x) > kHatchAcross || std::fabs(u.y - o.y) > kHatchAcross)
+            continue;
+          if (under >= 0 && u.z <= out.graph.nodes[static_cast<size_t>(under)].origin.z) continue;
+          if (sh::player_trace(out.world, o, u).fraction < 1) continue;
+          under = static_cast<int32_t>(m);
+        }
+        if (under < 0) continue;
+        const float fall = o.z - out.graph.nodes[static_cast<size_t>(under)].origin.z;
+        // A trap door's own node drops on its own: stood on, the door goes out from under it.
+        if (trap) {
+          drops.push_back({n, under, sb::NavKind::drop, 0.5f + fall / 800});
+          door_of.push_back(br.ent);
+          rest_of.push_back(br.spawn);
+          trap_of.push_back(1);
+        }
+        for (size_t a = 0; a < out.graph.nodes.size(); a++) {
+          if (on[a]) continue;
+          const sb::NavNode& na = out.graph.nodes[a];
+          for (int32_t k = 0; k < na.links; k++) {
+            const sb::NavLink& l =
+                out.graph.links[static_cast<size_t>(na.first_link) + static_cast<size_t>(k)];
+            if (l.to != n || l.kind != sb::NavKind::walk) continue;
+            drops.push_back(
+                {static_cast<int32_t>(a), under, sb::NavKind::drop, l.time_s + 0.2f + fall / 800});
+            door_of.push_back(br.ent);
+            rest_of.push_back(br.spawn);
+            trap_of.push_back(trap ? 1 : 0);
+          }
+        }
+      }
+    }
+    out.world.count = count;
+    sb::nav_add_links(out.graph, drops);
+    for (size_t k = 0; k < drops.size(); k++) {
+      const sb::NavNode& na = out.graph.nodes[static_cast<size_t>(drops[k].from)];
+      for (int32_t j = na.links - 1; j >= 0; j--) {
+        const size_t li = static_cast<size_t>(na.first_link) + static_cast<size_t>(j);
+        const sb::NavLink& l = out.graph.links[li];
+        if (l.to == drops[k].to && l.kind == sb::NavKind::drop) {
+          out.hatches.push_back({static_cast<int32_t>(li), drops[k].from, drops[k].to, door_of[k],
+                                 rest_of[k], trap_of[k] != 0});
+          break;
+        }
+      }
+    }
+  }
   // The map's main part: the most a start spot reaches.
   const auto find_main = [&] {
     out.main_n = 0;
@@ -1741,6 +1788,18 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
   out.side_brink_links = sb::nav_mark_side_harm(graph, out.world);
   if (set.beams) out.side_brink_links += sb::nav_mark_beams(graph, out.world);
   sb::nav_room(graph);  // the room either side a walker strays into (pilot.hpp's lane)
+  // The hatches' links found again: every later `nav_add_links` rebuilt the link table, so the
+  // index each was given when it was added names some other link by now.
+  for (MapNav::Hatch& h : out.hatches) {
+    const sb::NavNode& na = graph.nodes[static_cast<size_t>(h.from)];
+    h.link = -1;
+    for (int32_t k = 0; k < na.links && h.link < 0; k++) {
+      const int32_t li = na.first_link + k;
+      const sb::NavLink& l = graph.links[static_cast<size_t>(li)];
+      if (l.to == h.to && l.kind == sb::NavKind::drop) h.link = li;
+    }
+  }
+  std::erase_if(out.hatches, [](const MapNav::Hatch& h) { return h.link < 0; });
   out.build_ms =
       std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
   if (graph.nodes.empty()) {

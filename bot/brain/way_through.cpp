@@ -1078,8 +1078,8 @@ void way_plan(WayThrough& w, Fighter& f, const MapNav& nav, const ge::shooterbot
     if (plat && locked_moved(w, s, k)) w.locked_at[k] = {1e9f, 1e9f, 1e9f};
   }
   w.hatch_shut.clear();  // the drops through a floor door still resting over its hole
-  for (const MapNav::Hatch& h : nav.hatches)
-    if (dist(s.sv.edicts[static_cast<size_t>(h.door)].origin, h.rest) < 1)
+  for (const MapNav::Hatch& h : nav.hatches)  // (a trap door opens under him: never shut)
+    if (!h.trap && dist(s.sv.edicts[static_cast<size_t>(h.door)].origin, h.rest) < 1)
       w.hatch_shut.push_back(h.link);
   way_car_shut(w, f.bot.pilot.pilot);  // and an elevator's, away
   const bool closed_now = way_closed_floors(w, nav, s);
