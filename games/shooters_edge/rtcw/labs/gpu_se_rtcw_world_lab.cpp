@@ -35,6 +35,7 @@
 #include "lab/raster.hpp"
 #include "shooters_edge/app/look.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/world_draw.hpp"
@@ -42,6 +43,7 @@
 #include "shooters_edge/labs/gpu_world_views.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_surface_words.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "ui/draw.hpp"
 
@@ -112,16 +114,28 @@ void run(gl::Lab& lab) {
     lab.fail("se-rtcw-world: " + error, "next: name a map the packs hold (--map=escape1)");
     return;
   }
-  // The map's materials as the world reads them: each one the scripts define but refuse is drawn as
-  // the stand-in picture, so each is listed with why.
+  // The map's faces' materials as the world reads them: each one the scripts define but refuse is
+  // drawn as the stand-in picture, so each is listed with why.
   {
-    const ge::classic::content::MaterialSet set = ge::classic::content::open_materials(files);
+    // Read by the game's own rules and surface words for the program the map belongs to.
+    ge::brush::MaterialOptions options;
+    if (const ge::classic::content::Profile* row = ge::classic::content::find_profile("rtcw"))
+      options.rules = ge::classic::content::material_rules_of(*row, multiplayer);
+    options.surface_words = ge::classic::rtcw_surface_words(
+        multiplayer ? ge::classic::RtcwRelease::kMulti : ge::classic::RtcwRelease::kSingle);
+    const ge::classic::content::MaterialSet set =
+        ge::classic::content::open_materials(files, options, map_name);
     gl::LabTable refused{
         "The map's materials drawn as the stand-in picture", {"material", "why"}, {}};
     const ge::brush::MaterialFiles has = ge::classic::content::material_files(files);
     std::set<std::string> seen;
     int missing = 0;
-    for (const ge::brush::Texture& t : map->bsp.map.textures) {
+    // Only what a face draws: the brushes' own (clip, caulk, hint) are never drawn.
+    std::set<uint32_t> drawn;
+    for (const ge::brush::Surface& face : map->bsp.map.surfaces) drawn.insert(face.texture);
+    for (const uint32_t index : drawn) {
+      if (index >= map->bsp.map.textures.size()) continue;
+      const ge::brush::Texture& t = map->bsp.map.textures[index];
       if (!seen.insert(ge::brush::material_key(t.name)).second) continue;
       const ge::brush::Material* m = set.book.find(t.name);
       if (m != nullptr && m->refused()) {
