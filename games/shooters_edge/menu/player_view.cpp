@@ -113,12 +113,48 @@ void PlayerView::set_look(const FigureLook& look) {
   const bool models = look.q2 != look_.q2 || look.vweps != look_.vweps ||
                       look.weapon != look_.weapon || look.skin != look_.skin ||
                       look.picture != look_.picture || look.mesh != look_.mesh ||
-                      look.model != look_.model || look.model_skin != look_.model_skin;
+                      look.model != look_.model || look.model_skin != look_.model_skin ||
+                      look.own != look_.own;
   look_ = look;
   dirty_ = true;
+  if (!models && own_ != nullptr) dye_own();
   if (models) {
     loaded_ = false;
     fire_s_ = -1;
+  }
+}
+
+bool PlayerView::load_own(const gc::OpenModel& open) {
+  std::string error;  // the world's read says it (r_player_model)
+  own_ = gc::own_figure(look_.own, &error);
+  if (own_ == nullptr) return false;
+  const size_t w = static_cast<size_t>(std::max(0, look_.weapon));
+  const auto stand_in = [&](const std::string& path, gc::ModelArt& into) {
+    bool wears = false;
+    into = {};
+    into.ok = gc::own_figure_model(*own_, path, open, into.model, &wears);
+    into.palette = palette_;
+    if (wears) into.model.skins.clear();  // the figure's picture is drawn (dye_own)
+    return into.ok;
+  };
+  if (!look_.vweps) {
+    stand_in("progs/player.mdl", body_);
+  } else {
+    const std::string listed(gc::kFixedVweps[std::min(w + 1, gc::kFixedVweps.size() - 1)]);
+    if (!stand_in("progs/" + listed + ".mdl", weapon_)) weapon_ = {};
+    stand_in(weapon_.ok ? "progs/vwplayer.mdl" : "progs/player.mdl", body_);
+  }
+  dye_own();
+  return body_.ok;
+}
+
+void PlayerView::dye_own() {
+  for (gc::ModelArt* a : {&body_, &weapon_}) {
+    if (!a->ok || !a->model.skins.empty()) continue;
+    a->picture = gc::dyed_picture(*own_, palette_, std::max(0, look_.top),
+                                  std::max(0, look_.bottom));
+    a->pw = own_->picture.width;
+    a->ph = own_->picture.height;
   }
 }
 
@@ -129,6 +165,7 @@ void PlayerView::load() {
   body_ = {};
   weapon_ = {};
   weapon_wears_skin_ = false;
+  own_ = nullptr;
   idle_.clear();
   attack_.clear();
   dirty_ = true;
@@ -204,9 +241,10 @@ void PlayerView::load() {
     idle_ = frames_named(body_.model, "stand");
     attack_ = frames_named(body_.model, "attack");
   } else {
-    if (!gc::read_model_art(read, palette_, "progs/player.mdl", &body_)) return;
+    const bool own = load_own(open);
+    if (!own && !gc::read_model_art(read, palette_, "progs/player.mdl", &body_)) return;
     const Moves mv = kQuakeMoves[std::min(w, kQuakeMoves.size() - 1)];
-    if (look_.vweps) {
+    if (!own && look_.vweps) {
       gc::FigureParts parts;
       const bool cut = gc::figure_parts(body_.model, parts);
       const auto stand_in = [&](const std::string& path, gc::ModelArt& into, bool* wears) {
@@ -230,6 +268,7 @@ void PlayerView::load() {
     // The skin worn: skins/<name>.pcx, else base's, else the model's own.
     const std::string name = lower(look_.skin.empty() ? "base" : look_.skin);
     for (const std::string& path : {"skins/" + name + ".pcx", std::string("skins/base.pcx")}) {
+      if (own) break;  // laid out for the game's figure
       std::vector<uint8_t> store;
       const std::span<const uint8_t> bytes = read(path, store);
       ge::assets::IndexedImage pic;

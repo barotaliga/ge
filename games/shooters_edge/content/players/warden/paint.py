@@ -257,5 +257,5 @@ def look(part, p, n_mesh, solid):
     rgb, light = lit(rgb, kind, light, n, n_mesh, sky, metal)
     # A step of the ramp a tone, the rounding hidden by a fine grain.
     grain = noise(q, 0.21, 5) - 0.5
-    step = np.clip(np.rint(14.4 - 15.2 * light + 0.9 * grain), 0, 15).astype(np.uint8)
+    step = np.clip(np.rint(0.6 + 15.2 * light + 0.9 * grain), 0, 15).astype(np.uint8)
     return srgb(rgb), kind, step

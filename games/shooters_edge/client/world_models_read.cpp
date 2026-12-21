@@ -38,6 +38,7 @@
 #include "shooters_edge/classic/enhance/shells.hpp"
 #include "shooters_edge/classic/figure_parts.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/classic/shot_glow.hpp"
 #include "shooters_edge/classic/vweps.hpp"
 #include "shooters_edge/client/model_shadow.hpp"
@@ -450,6 +451,24 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
     out.form = ModelForm::morph;
     return ge::classic::vwep_stand_in(path, *figure, parts, open, out.morph, &skin);
   };
+  // A figure of our own (r_player_model) stands in for the game's, and for every visible weapon
+  // made from it, even where the files hold one (theirs is placed in the game's figure's hands).
+  // Its one picture is a skin-only model, listed the first time a kind wears it.
+  uint32_t own_picture = ModelKind::kNone;
+  const auto own_stand_in = [&](const std::string& path, OpenedModel& out, bool& wears) {
+    if (load.own_figure == nullptr || own_player != kPlayerModel) return false;
+    const ge::classic::OpenModel open = [&](std::string_view at, mo::Model& model) {
+      OpenedModel o;
+      std::string error;
+      if (!game.open_model(game, files, std::string(at), o, error) || o.form != ModelForm::morph)
+        return false;
+      model = std::move(o.morph);
+      return true;
+    };
+    out = {};
+    out.form = ModelForm::morph;
+    return ge::classic::own_figure_model(*load.own_figure, path, open, out.morph, &wears);
+  };
   // The game's materials, read the first time a name is one (a glow shot's).
   std::optional<ge::classic::content::MaterialSet> book;
   const auto shot_glow = [&](const std::string& name) {
@@ -478,11 +497,13 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
     OpenedModel& read_now = *fresh;
     const OpenedModel* kept = nullptr;
     std::string error;
-    if (load.memo != nullptr)
+    bool wears_own = false;  // our own figure's picture
+    const bool from_own = own_stand_in(name, read_now, wears_own);
+    if (load.memo != nullptr && !from_own)
       if (const auto it = load.memo->opened.find(name); it != load.memo->opened.end())
         kept = it->second.get();
-    if (kept != nullptr) {
-      // Read at the level's start or an earlier growth of the list.
+    if (kept != nullptr || from_own) {
+      // Read at the level's start or an earlier growth of the list, or our own figure's.
     } else if (const int made = own ? made_case(name) : -1; made >= 0) {  // the spent cases
       read_now.form = ModelForm::morph;
       read_now.morph = ge::classic::casing_model(static_cast<ge::classic::Casing>(made), palette);
@@ -520,7 +541,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
         continue;
       }
     }
-    if (kept == nullptr && load.memo != nullptr && skin_of[i].empty()) {
+    if (kept == nullptr && load.memo != nullptr && skin_of[i].empty() && !from_own) {
       kept = fresh.get();
       load.memo->opened.emplace(name, std::move(fresh));
     }
@@ -543,6 +564,17 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
         k.resting = models::resting_frames(frame_names);
       }
       if (name.size() > 1 && name[0] == '#') k.carried = name.substr(1);
+      if (wears_own) {
+        if (own_picture == ModelKind::kNone) {
+          own_picture = uint32_t(morphs.size());
+          gr::MorphSkin& skin = morphs.emplace_back().skin;
+          skin.width = uint32_t(load.own_figure->picture.width);
+          skin.height = uint32_t(load.own_figure->picture.height);
+          skin.rgba = load.own_figure->picture.rgba;
+          skin.marks = load.own_figure->marks;
+        }
+        k.worn = own_picture;
+      }
       k.first = uint32_t(morphs.size());
       k.frames = models::frame_groups(model);
       k.skins = models::skin_groups(model);
@@ -591,7 +623,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
       } else {
         k.ragdoll = nullptr;
       }
-      if (!load.cache.empty() && !model.skins.empty() && !any_stand_in) {
+      if (!load.cache.empty() && !model.skins.empty() && !any_stand_in && !wears_own) {
         std::vector<ge::assets::Image> big;
         const std::string stem = ge::classic::model_name(skin_of[i].empty() ? name : skin_of[i]);
         const uint32_t sw = uint32_t(model.skins[0].width), sh = uint32_t(model.skins[0].height);
@@ -619,7 +651,8 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
         // no arms (held out, the held weapon's hands are there; at the sides, they flicker at the
         // view's edges as he runs). Quake's player also drops his gun and the hands his arms
         // leave behind, pieces of their own; Quake II's weapon is a model of its own.
-        const mo::Model unarmed = k.player ? ge::classic::largest_piece(ge::classic::without_arms(
+        const mo::Model unarmed = wears_own  ? load.own_figure->unarmed
+                                  : k.player ? ge::classic::largest_piece(ge::classic::without_arms(
                                                  ge::classic::largest_piece(model), kArms))
                                            : ge::classic::without_arms(model, kFigureArms);
         if (unarmed.indices.size() < model.indices.size()) {

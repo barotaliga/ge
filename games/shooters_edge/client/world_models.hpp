@@ -75,6 +75,10 @@ namespace shooters_edge::effects {
 struct LightWay;  // effects.hpp
 }  // namespace shooters_edge::effects
 
+namespace ge::classic {
+struct OwnFigure;  // classic/own_figure.hpp
+}  // namespace ge::classic
+
 namespace shooters_edge::client {
 
 struct Burning;  // client/burning.hpp: each body's burn, drawn on its skin
@@ -287,6 +291,9 @@ struct ModelLoad {
   std::span<const std::string> listed{};
   // The reads kept from the last time (none: every file opened afresh).
   ModelMemo* memo = nullptr;
+  // A figure of our own drawn for Quake's players and all that is made from it (r_player_model,
+  // shooters_edge/classic/own_figure.hpp); null: the game's own. Kept past the read.
+  const ge::classic::OwnFigure* own_figure = nullptr;
 };
 
 // THE VISIBLE WEAPONS LOADED (shooters_edge/classic/vweps.hpp): entry `i` of the server's list is
@@ -344,7 +351,9 @@ struct ModelKind {
   // for each frame of the game's figure, by the frames' names (app/figure_frames.hpp); empty: the
   // same frame.
   std::vector<int> frame_map;
-  uint32_t worn = ~0u;  // a weapon of a figure's folder: the skin-only model its picture is in
+  // The skin-only model its picture is in: a weapon of a figure's folder, or a model a figure of
+  // our own stands in for (ModelLoad::own_figure: one picture for them all).
+  uint32_t worn = ~0u;
   // A Quake player's figure from another game: its folder's `weapon.md2` (an index into the
   // figure kinds, in its own picture), drawn in its hand on the same frame; kNone: none.
   uint32_t held = kNone;

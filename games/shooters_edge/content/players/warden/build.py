@@ -4,7 +4,7 @@
 # gun and one of its axe, one texture whose alpha says what dyes it, and a clip a family of frames.
 #
 # THE TEXTURE'S ALPHA: 255 plain, 254 glows, 64 + a step 0..15 the shirt's colour, 128 + a step the
-# trousers' (step 0 the ramp's lightest).
+# trousers' (step 0 the ramp's darkest).
 #
 # ge:summary Builds the warden player figure: meshes cut down, unwrapped, painted, skinned, exported
 # ge:keywords player-figure warden blender builder ge-asset decimate unwrap bake glb clips dye-alpha
@@ -212,7 +212,7 @@ def make(pool):
         for dye, mark in ((paint.SHIRT, 64), (paint.PANTS, 128)):
             on = kind == dye
             out[on, 3] = mark + step[on]
-            x = (15 - step[on].astype(np.float32)) / 15
+            x = step[on].astype(np.float32) / 15
             ramp = np.asarray(PLAIN_DYE[dye])[None] * (0.05 + 1.35 * x**1.6)[:, None]
             out[on, :3] = np.rint(paint.srgb(ramp) * 255)
         picture[r[s], c[s]] = out
