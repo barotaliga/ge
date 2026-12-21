@@ -155,14 +155,41 @@ TEST(the_carrier_calls_its_taking_and_its_capture_and_a_seen_taker_is_called) {
   CHECK(f.outbox.empty());
   v.theirs.state = sb::CtfFlagState::carried;
   v.theirs.carrier = 3;
-  sb::ctf_calls(f, {0, 0, 0}, 2);
+  sb::ctf_calls(f, {0, 0, 0}, 1.1);
   CHECK(f.outbox.size() == 1 && f.outbox.back() == "i have the flag");
   f.ctf_role = sb::CtfRole::carry;
   v.theirs.state = sb::CtfFlagState::home;
   v.ours.state = sb::CtfFlagState::carried;
   v.ours.at_known = true;
-  sb::ctf_calls(f, {0, 0, 0}, 3);  // two calls at once: the newer (its flag taken) is said
+  sb::ctf_calls(f, {0, 0, 0}, 1.2);  // two calls at once: the newer (its flag taken) is said
   CHECK(f.outbox.size() == 2 && f.outbox.back() == "enemy has our flag");
+}
+
+TEST(a_carrier_that_saw_nothing_for_a_while_calls_no_capture) {
+  // Dead between: the flag it carried was dropped and returned while it lay there (QuakeWorld's
+  // mod tells a return as it tells a capture: home again), so no "captured".
+  sb::Team tm;
+  tm.say_gap_s = 0;
+  sb::Fighter f;
+  f.slot = 2;
+  f.team = &tm;
+  f.features.set(sb::Feature::talk, true);
+  sb::CtfView v = view();
+  f.ctf = &v;
+  sb::ctf_calls(f, {0, 0, 0}, 0.9);
+  v.theirs.state = sb::CtfFlagState::carried;
+  v.theirs.carrier = 3;
+  sb::ctf_calls(f, {0, 0, 0}, 1);
+  CHECK(f.outbox.size() == 1);
+  f.ctf_role = sb::CtfRole::carry;
+  v.theirs.state = sb::CtfFlagState::home;
+  v.theirs.carrier = -1;
+  sb::ctf_calls(f, {0, 0, 0}, 9);
+  CHECK_MSG(f.outbox.size() == 1, "a call made off a gap in its watch of the flags");
+  v.theirs.state = sb::CtfFlagState::carried;  // and once watched again, its calls are made
+  v.theirs.carrier = 3;
+  sb::ctf_calls(f, {0, 0, 0}, 9.1);
+  CHECK(f.outbox.size() == 2 && f.outbox.back() == "i have the flag");
 }
 
 TEST(the_bases_are_the_maps_flag_items) {

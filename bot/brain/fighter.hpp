@@ -713,7 +713,8 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   CtfRole ctf_role = CtfRole::none;                // its part in capture the flag (ctf.hpp)
   CtfFlagState ctf_ours_was = CtfFlagState::home;  // the flags as it last saw them, for its calls
   CtfFlagState ctf_theirs_was = CtfFlagState::home;
-  std::string ctf_call;  // a flag call not yet said (the team's pace held it back)
+  double ctf_calls_at = -1;  // when it last looked at them for its calls, s
+  std::string ctf_call;      // a flag call not yet said (the team's pace held it back)
   sh::Vec3f ctf_call_at{};
   sb::Temper temper = sb::Temper::balanced;  // when it takes a fight (shooterbots/temper.hpp)
   sb::AimSkill skill = sb::AimSkill::expert;
