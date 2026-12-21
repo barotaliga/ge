@@ -358,9 +358,9 @@ struct MainLate {
   OwnHandFire own_hand;        // the fire on a gun the game draws itself (Quake III's)
   bool world_current = false;  // the world is the server's map's (not the last map's)
   HeldState in_hand;
-  ServerRemix told;  // a server's or a demo's remix, not the player's own (remix.hpp)
+  ServerRemix told;          // a server's or a demo's remix, not the player's own (remix.hpp)
   RemixPlayed remix_played;  // the cr_ settings the map played started with (remix_live.hpp)
-  std::string worn_said;                          // the last worn_line printed (worn_news)
+  std::string worn_said;     // the last worn_line printed (worn_news)
   std::pair<bool, bool> remix_open{false, true};  // cr_enabled and cr_expansions as opened
   std::string remix_for;
   std::string remix_off;     // why the remix is off though cr_enabled is on

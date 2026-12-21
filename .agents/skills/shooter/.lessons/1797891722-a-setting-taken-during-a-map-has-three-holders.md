@@ -2,7 +2,7 @@
 title: A server setting taken during a map is held in three places, and a client that predicts is one of them
 date: 2026-12-21
 scope: games/shooters_edge/client/remix_live.hpp, games/shooters_edge/q3/net/q3_remote.cpp, games/shooters_edge/q2/net, games/shooters_edge/q1/net
-concepts: [remix, cr_physics, prediction, serverinfo, mid-map]
+concepts: [remix, cr-physics, prediction, serverinfo, mid-map]
 ---
 
 Changing the players' physics while a match runs means the rules' own settings, the map tracer's

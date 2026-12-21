@@ -153,8 +153,7 @@ void listen_remix(Listen& l) {
     const ge::console::Cvar* v = l.server->cvars.find(name);
     return v != nullptr ? v->fallback : std::string();
   };
-  const std::vector<std::string> lines =
-      changed_lines(l.remix_on, has, l.opt.console, value_of);
+  const std::vector<std::string> lines = changed_lines(l.remix_on, has, l.opt.console, value_of);
   for (const std::string& line : has) {  // what the match had, to go back to
     const Line set = line_of(line);
     if (set.info || last_line(l.remix_on, set) != nullptr) continue;

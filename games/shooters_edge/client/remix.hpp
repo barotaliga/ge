@@ -327,9 +327,9 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r);
 // names none.
 RemixSettings remix_told(std::span<const std::pair<std::string, std::string>> info);
 // The window's choice between the two: while a server joined or a demo plays (`follow` at each
-// of its levels and when its info changes), the remix its server tells (a change during a level too), with the player's own blood on the view and hit
-// beep (`cr_hurt`, `cr_hitsound`: his alone, no server tells them); else (`on` false) the player's
-// own settings.
+// of its levels and when its info changes), the remix its server tells (a change during a level
+// too), with the player's own blood on the view and hit beep (`cr_hurt`, `cr_hitsound`: his alone,
+// no server tells them); else (`on` false) the player's own settings.
 struct ServerRemix {
   mutable RemixSettings told;  // `of` sets the player's own parts in it
   bool on = false;

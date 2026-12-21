@@ -54,9 +54,9 @@ namespace shooters_edge::net {
 // player's own gravity share, is no setting). One changed during a map is told by its name in the
 // server info (`qw_tell_settings`).
 inline constexpr std::array<std::string_view, 9> kMoveVars = {
-    "sv_gravity",    "sv_stopspeed",     "sv_maxspeed",        "sv_spectatormaxspeed",
-    "sv_accelerate", "sv_airaccelerate", "sv_wateraccelerate", "sv_friction",
-    "sv_waterfriction"};
+    "sv_gravity",           "sv_stopspeed",  "sv_maxspeed",
+    "sv_spectatormaxspeed", "sv_accelerate", "sv_airaccelerate",
+    "sv_wateraccelerate",   "sv_friction",   "sv_waterfriction"};
 
 namespace svc {
 constexpr uint8_t bad = 0, nop = 1, disconnect = 2, updatestat = 3, sound = 6, print = 8;

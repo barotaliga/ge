@@ -303,9 +303,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     cl::cancel_load(demo_load);  // the last level's reads may hold the files replaced here
     remix_sync(true);
     const cl::SearchPath& from =
-        remix.state.on
-            ? remix.files
-            : cl::demo_folder(bench_folder, args.basedir, args.game, ds, files, lines);
+        remix.state.on ? remix.files
+                       : cl::demo_folder(bench_folder, args.basedir, args.game, ds, files, lines);
     for (const std::string& line : lines)  // a server joined plays from what the window has
       if (!drawn_remote) console.print("playdemo: " + line);
     if (locs_fetched) places.map.clear();  // the same map, with the file it just fetched

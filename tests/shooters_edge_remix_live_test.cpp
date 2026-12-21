@@ -68,9 +68,8 @@ bool open_q1(cl::Listen& l) {
   std::vector<uint8_t> bsp;
   std::string error;
   CHECK_MSG(br::write_bsp(f, br::Family::v29, &bsp, &error), error);
-  CHECK_MSG(
-      cl::listen_start(l, baseline(), load(bsp), shooters_edge::net::listen_options(), error),
-      error);
+  CHECK_MSG(cl::listen_start(l, baseline(), load(bsp), shooters_edge::net::listen_options(), error),
+            error);
   return l.rules != nullptr;
 }
 

@@ -54,7 +54,7 @@ struct Vm;
 namespace ge::brush {
 class BrushTracer;
 struct Map;
-}
+}  // namespace ge::brush
 
 namespace shooters_edge::server {
 

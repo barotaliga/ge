@@ -2,7 +2,7 @@
 title: Classic remix in a recipe needs the other game taken in by a run of its own, and a figure needs a player in view
 date: 2026-12-21
 scope: games/shooters_edge/client/remix.cpp, .agents/skills/window-recipes
-concepts: [recipe, remix, cr_enabled, take-in, cam_chase, hostline]
+concepts: [recipe, remix, cr-enabled, take-in, cam-chase, hostline]
 ---
 
 `fs_basedir_q1` set beside `--game=q2` is not enough: the console says a second game must be loaded
