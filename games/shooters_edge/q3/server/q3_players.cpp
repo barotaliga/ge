@@ -28,6 +28,7 @@
 #include <bit>
 #include <utility>
 
+#include "gen3/spots.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_body.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
@@ -59,14 +60,14 @@ constexpr int32_t kStartHoldMs = 100;
 constexpr uint32_t kRealWeapons = (1u << static_cast<uint32_t>(gc::kQ3TeamArenaWeaponCount)) - 2u;
 
 bool would_telefrag(Q3Game& g, const Q3Ent& spot) {
-  const sh::Vec3f at = gc::q3_vec(spot.s.origin);
-  int32_t touch[gc::kQ3MaxEntities];
-  const int count = q3_entities_in_box(g.space, g.ents, at + body_mins(g), at + body_maxs(g), touch,
-                                       gc::kQ3MaxEntities);
-  for (int i = 0; i < count; ++i)
-    if (g.ents[touch[i]].is_client) return true;
-  return false;
+  return !ge::gen3::space_spot_free(g.space, g.ents, gc::q3_vec(spot.s.origin), body_mins(g),
+                                    body_maxs(g), [](const Q3Ent& e) { return e.is_client; });
 }
+
+// The map's entities of a class, through the rules' own find.
+const auto find_in = [](const Q3Game& g) {
+  return [&g](int32_t after, std::string_view match) { return q3_find_class(g, after, match); };
+};
 
 int32_t use_spot(const Q3Game& g, int32_t spot, sh::Vec3f& origin, sh::Vec3f& angles) {
   origin = gc::q3_vec(g.ents[spot].s.origin);
@@ -259,9 +260,11 @@ int32_t q3_select_spawn_point(Q3Game& g, sh::Vec3f avoid, sh::Vec3f& origin, sh:
   };
   Spot free[gc::kQ3MaxEntities];
   int found = 0;
-  for (int32_t at = q3_find_class(g, -1, kStart); at >= 0; at = q3_find_class(g, at, kStart))
+  ge::gen3::each_of_class(find_in(g), kStart, [&](int32_t at) {
     if (!would_telefrag(g, g.ents[at]))
       free[found++] = {sh::length(gc::q3_vec(g.ents[at].s.origin) - avoid), at};
+    return true;
+  });
   if (!found) {
     // Every start would telefrag: the first one all the same.
     const int32_t first = q3_find_class(g, -1, kStart);
@@ -380,8 +383,10 @@ int32_t q3_select_team_spawn_point(Q3Game& g, int32_t team, bool fresh, sh::Vec3
   const std::string_view start = kStarts[team - gc::kQ3TeamRed][fresh];
   int32_t open[kDrawnAmong];
   int found = 0;
-  for (int32_t at = -1; found < kDrawnAmong && (at = q3_find_class(g, at, start)) >= 0;)
+  ge::gen3::each_of_class(find_in(g), start, [&](int32_t at) {
     if (!would_telefrag(g, g.ents[at])) open[found++] = at;
+    return found < kDrawnAmong;
+  });
   // Somebody on every one of them: the first all the same.
   const int32_t spot = found ? open[g.rand.next() % found] : q3_find_class(g, -1, start);
   if (spot < 0) return q3_select_spawn_point(g, {}, origin, angles);
