@@ -1,0 +1,151 @@
+// RETURN TO CASTLE WOLFENSTEIN SERVED: the game's rules (server/rtcw_game_rules.hpp) behind the
+// kit's served match (gen3/serve.hpp) on a transport, one type per release. The kit does the
+// server's whole round (levels and their baselines, frames, what each client is sent, restarts,
+// the menu's pause); this file hands it the rules' calls, the release's pick rules and a host.
+//
+// THE PATTERN FOR A GAME ON THE KIT'S SERVED MATCH. A game writes its rules over its own state, a
+// host that puts the kit's server end on a transport, and one type deriving from `Serve` whose
+// calls are each a line onto the rules; it instantiates the kit's templates once
+// (rtcw_serve.cpp, with gen3/serve_impl.hpp). Program entry points are the kit's own
+// (`serve_level`, `serve_frame`, `serve_view`), called on the type.
+//
+// - **The host** (`RtcwHost`): the server end on a socket, every datagram read each pass. The
+//   classic protocol only (no native link offered yet).
+// - **What a client is sent**: the release's flags (rtcw_pick.hpp). The campaign's release sends
+//   a player's own body and an entity's event of this frame though unseen: its server takes only
+//   the player on this machine, which is when the game does so.
+// - **A level** (`rtcw_serve_level`): the map's name, entity text, collision and visibility; in
+//   single player also its two script files.
+//
+// ge:summary Return to Castle Wolfenstein served: its rules behind the kit's served match, a host
+// ge:summary on a transport, each release's pick rules
+// ge:keywords rtcw serve served-match host rules-calls pick-rules unseen level frame
+// ge:keywords rtcw_serve_open rtcw_serve_level
+// ge:skill net shooter gen3
+// ge:test tests/rtcw_serve_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "gen3/pick.hpp"
+#include "gen3/serve.hpp"
+#include "net/transport.hpp"
+#include "replay/commands.hpp"
+#include "server/match.hpp"
+#include "shooters_edge/rtcw/net/rtcw_net.hpp"
+#include "shooters_edge/rtcw/server/rtcw_entity.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_pick.hpp"
+
+namespace shooters_edge::net {
+
+template <RtcwRelease kRelease>
+struct RtcwHost {
+  ge::gen3::ServerEnd<RtcwEndGame<kRelease>> end;
+  ge::net::Transport* socket = nullptr;
+  int64_t now_us = 0;
+};
+
+struct RtcwServeConfig {
+  ge::gen3::ServerConfig server;
+  server::RtcwRulesSettings rules;  // max_clients is taken from server
+  int32_t frame_ms = 50;            // the rules' step: twenty a second
+  uint32_t seed = 1;
+  std::string host_name = "Shooter's Edge";
+  std::string keywords, version;
+};
+
+template <RtcwRelease kRelease>
+struct RtcwServe
+    : ge::gen3::Serve<RtcwServe<kRelease>, RtcwEndGame<kRelease>, server::RtcwClientText> {
+  using Entity = ge::classic::RtcwEntityState;
+  using Player = ge::classic::RtcwPlayerState;
+
+  RtcwServeConfig config;
+  RtcwHost<kRelease> host;
+  server::RtcwGameRules rules;
+  server::RtcwCollide collide;
+
+  static constexpr ge::gen3::PickRules kPick = {
+      .flags = {.to_nobody = server::kRtcwSvNoClient,
+                .to_one = server::kRtcwSvSingleClient,
+                .to_all_but_one = server::kRtcwSvNotSingleClient,
+                .client_mask = 0,
+                .to_everyone = server::kRtcwSvBroadcast,
+                .portal = server::kRtcwSvPortal,
+                .stand_in = server::kRtcwSvVisDummy,
+                .stand_in_many = server::kRtcwSvVisDummyMultiple},
+      .portal_range = false,
+      .unseen = kRelease == RtcwRelease::kSingle,
+      .cap = server::kRtcwSnapshotCap};
+
+  // The rules' calls (gen3/serve.hpp names each).
+  void rules_start(bool restart, uint32_t seed, const std::string& server_info);
+  void rules_end();
+  void rules_frame(int32_t level_ms);
+  int rules_seats() const;
+  bool rules_has(int slot) const;
+  void rules_forget(int slot);
+  std::string rules_connect(int slot, std::string info, bool first);
+  void rules_begin(int slot, bool fresh);
+  void rules_move(int slot, const ge::classic::RtcwCommand& cmd,
+                  std::vector<ge::replay::PlayerCommand>& kept);
+  void rules_words(int slot, const std::vector<std::string_view>& words);
+  void rules_info(int slot, std::string info);
+  void rules_gone(int slot);
+  bool rules_console(const std::vector<std::string_view>& words);
+  ge::server::LobbyPhase rules_phase() const;
+  std::vector<int32_t>& rules_changed() { return rules.texts_changed; }
+  const std::string& rules_text(int32_t n) const { return rules.texts[size_t(n)]; }
+  std::vector<server::RtcwClientText>& rules_out() { return rules.out; }
+  std::vector<server::RtcwClientText>& rules_drops() { return rules.drops; }
+  void rules_out_read() {}
+  std::vector<server::RtcwDoor>& rules_doors() { return rules.doors; }
+  std::string& rules_printed() { return rules.printed; }
+  std::vector<std::string>& rules_console_lines() { return rules.console; }
+  std::string& rules_fault() { return rules.fault; }
+  int rules_entity_max() const { return ge::classic::kRtcwMaxEntities; }
+  int rules_entity_count() const { return rules.entity_count; }
+  bool rules_linked(int n) const { return rules.game.ents[size_t(n)].r.linked; }
+  int32_t rules_link_count(int n) const { return rules.game.ents[size_t(n)].r.link_count; }
+  void rules_bounds(int n, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) const;
+  Entity& rules_state(int n) { return rules.game.ents[size_t(n)].s; }
+  ge::gen3::PickEnt rules_pick(int n) const;
+  Player rules_player(int slot) const { return rules.game.clients[size_t(slot)]; }
+  ge::gen3::PickEye rules_eye(const Player& player) const;
+  void rules_info_pairs(std::string& info) const;
+  void rules_system_pairs(std::string& info) const;
+  bool rules_no_info(int slot) const;
+  bool rules_warmup_opens() const { return false; }
+  void rules_warmup_until(int32_t) {}
+  bool rules_console_line(const std::string&, const std::vector<std::string>&) { return false; }
+  int32_t rules_score(int slot) const { return rules.game.clients[size_t(slot)].persistant[0]; }
+  const std::string& rules_name(int slot) const { return rules.seats[size_t(slot)].name; }
+  void rules_set_ping(int, int32_t) {}
+  ge::gen3::ServerEnd<RtcwEndGame<kRelease>>& serve_end() { return host.end; }
+  const ge::gen3::ServerEnd<RtcwEndGame<kRelease>>& serve_end() const { return host.end; }
+  std::function<std::string(int, const std::string&)>& serve_admit() { return host.end.admit; }
+  void pump_in(int64_t now_us);
+  void pump_out(int64_t now_us);
+};
+
+using RtcwSpServe = RtcwServe<RtcwRelease::kSingle>;
+using RtcwMpServe = RtcwServe<RtcwRelease::kMulti>;
+
+// The server end opened on `socket` with no level yet. False with `error` when it cannot be.
+template <RtcwRelease kRelease>
+bool rtcw_serve_open(RtcwServe<kRelease>& serve, ge::net::Transport& socket,
+                     const RtcwServeConfig& config, std::string& error);
+// Starts `map_name`: `entities` its entity text, `collide` the collision it is played through
+// (it must outlive the level), `map` its visibility (null: everything is seen). The map's script
+// files are `config.rules`' (single player). False with `serve.fault` when the rules cannot start.
+template <RtcwRelease kRelease>
+bool rtcw_serve_level(RtcwServe<kRelease>& serve, std::string_view map_name,
+                      std::string_view entities, const server::RtcwCollide& collide,
+                      const ge::brush::Map* map);
+
+}  // namespace shooters_edge::net

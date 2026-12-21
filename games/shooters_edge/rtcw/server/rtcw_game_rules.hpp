@@ -1,0 +1,134 @@
+// THE GAME'S RULES ON THE SERVER, for both releases: what a served match (net/rtcw_serve.hpp) puts
+// a level, a client and a command to. They hold the level's state (`RtcwGame`), its entity space,
+// and in single player the campaign beside it; they know no connection.
+//
+// - **A level** (`rtcw_rules_start`): the game made ready for the release's game type, the map's
+//   entity text read. Single player spawns it by the campaign's table (`rtcw_sp_spawn_level`),
+//   puts each entity's single-player half in `game.sp`, and starts the campaign on the map's two
+//   script files; multiplayer numbers its brush-model blocks from the first entity past the
+//   clients. Either way every block with a brush model is linked into the space with that model,
+//   so players collide with doors, crates and walls of brushes; triggers are linked unsent. The
+//   spots players appear at are read from the text by class.
+// - **A client** (`rtcw_rules_connect`, `rtcw_rules_begin`): connected with its info (its name
+//   told everyone as the player's text), then begun. In single player the player appears at the
+//   level's start (the one marked initial, else one nobody stands on, picked by the dice); in
+//   multiplayer a new client watches from the intermission spot until it picks a side
+//   (`team r|b|s`, typed), then appears at one of its side's spots. Nine units above the spot,
+//   facing its angles.
+// - **A command** (`rtcw_rules_move`): the player's move (defs/rtcw_move.hpp) through the space
+//   (the single player server traces the player's capsule, the multiplayer one its box), then the
+//   player written as the entity others see (defs/rtcw_player_entity.hpp) and linked again.
+// - **A frame** (`rtcw_rules_frame`): the level's time advances, the campaign's step runs (single
+//   player), then each player's entity is written once more, snapped whole, as the frame ends.
+//
+// What the rules ask of the server is left for it to read and empty: changed texts (by number),
+// lines to clients and clients to drop, doors that opened or shut, console lines, what they
+// printed, and a fault when the level cannot run.
+//
+// ge:summary Return to Castle Wolfenstein's rules on the server: level start, clients, commands,
+// ge:summary the frame with the campaign's step
+// ge:keywords rtcw rules game-rules level-start spawn-spot connect begin team move frame
+// ge:keywords campaign-step brush-model player-text limbo spectator
+// ge:skill shooter net
+// ge:test tests/rtcw_serve_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/prng.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_release.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game.hpp"
+#include "shooters_edge/rtcw/server/rtcw_space.hpp"
+
+namespace shooters_edge::server {
+
+struct RtcwRulesSettings {
+  gc::RtcwRelease release = gc::RtcwRelease::kSingle;
+  int32_t game_type = gc::kRtcwGameSingle;
+  int32_t skill = 1;
+  int max_clients = 64;
+  std::string map_name;
+  // Single player: the map's entity script (`maps/<map>.script`) and cast script (`.ai`).
+  std::string entity_script, cast_script;
+};
+
+// A line the rules send a client (-1: everyone).
+struct RtcwClientText {
+  int client = -1;
+  std::string text;
+};
+
+// A door that opened or shut, for the server's sight.
+struct RtcwDoor {
+  int32_t entity = 0;
+  bool open = false;
+};
+
+// Where a player may appear: its class's spot.
+struct RtcwSpot {
+  std::string class_name;
+  sh::Vec3f origin, angles;
+  int32_t spawnflags = 0;
+};
+
+enum class RtcwSeatState : uint8_t { kEmpty, kConnected, kPlaying };
+
+// The sides of a multiplayer match (and the kept value that says which one a player is on).
+inline constexpr int32_t kRtcwTeamFree = 0, kRtcwTeamAxis = 1, kRtcwTeamAllies = 2,
+                         kRtcwTeamSpectator = 3;
+inline constexpr int kRtcwKeptTeam = 3;
+
+struct RtcwSeat {
+  RtcwSeatState state = RtcwSeatState::kEmpty;
+  std::string info, name;
+  int32_t team = kRtcwTeamFree;
+  gc::RtcwMoveKeep keep;
+  gc::RtcwCommand last;
+};
+
+// Text numbers the rules write: when the level began, and each player's text.
+inline constexpr int32_t kRtcwTextLevelStart = 13;
+constexpr int32_t rtcw_player_text(gc::RtcwRelease release) {
+  return release == gc::RtcwRelease::kSingle ? 544 : 576;
+}
+
+struct RtcwGameRules {
+  RtcwRulesSettings set;
+  RtcwGame game;
+  RtcwSpace space;
+  RtcwCampaign campaign;
+  RtcwSpLevel level;  // single player: what the map spawned
+  std::vector<RtcwSeat> seats;
+  std::vector<RtcwSpot> spots;
+  int entity_count = 0;  // one past the highest entity number in use
+  ge::core::Rng dice = ge::core::make_rng(1);
+  gc::RtcwExertVoice voice;
+  // What the server reads and empties.
+  std::vector<std::string> texts;
+  std::vector<int32_t> texts_changed;
+  std::vector<RtcwClientText> out, drops;
+  std::vector<RtcwDoor> doors;
+  std::vector<std::string> console;
+  std::string printed, fault;
+};
+
+// A level on `entities` (the map's entity text) through `map` (its collision), at the server's
+// clock `time` (ms). False with `r.fault` when it cannot start.
+bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCollide& map,
+                      int32_t time, uint32_t seed);
+void rtcw_rules_end(RtcwGameRules& r);
+void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms);
+// "" lets the client in; else why not, in a player's words.
+std::string rtcw_rules_connect(RtcwGameRules& r, int slot, std::string info, bool first);
+void rtcw_rules_begin(RtcwGameRules& r, int slot);
+void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd);
+void rtcw_rules_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words);
+void rtcw_rules_info(RtcwGameRules& r, int slot, std::string info);
+void rtcw_rules_gone(RtcwGameRules& r, int slot);
+
+}  // namespace shooters_edge::server
