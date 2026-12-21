@@ -448,8 +448,8 @@ std::vector<uint8_t> dyed_picture(const OwnFigure& figure, std::span<const uint8
     const int row = std::clamp(region == kOwnShirt ? top : bottom, 0, 13);
     const int step = figure.marks[i] & 15;
     // The rows from 8 up are stored bright to dark.
-    const size_t index = size_t(row * 16 + (row < 8 ? step : 15 - step));
-    std::copy_n(&palette[index * 3], 3, &out[i * 4]);
+    const int colour = row * 16 + (row < 8 ? step : 15 - step);
+    std::copy_n(palette.begin() + ptrdiff_t{colour} * 3, 3, out.begin() + ptrdiff_t(i) * 4);
   }
   return out;
 }
