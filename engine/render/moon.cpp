@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <mutex>
 
 namespace ge::render {
 
@@ -152,17 +153,24 @@ MoonTexture create_moon_texture(gpu::Device& device) {
   return t;
 }
 
-void upload_moon_texture(MoonTexture& t) {
-  const std::vector<uint8_t>& top = moon_albedo();
-  const uint32_t levels = moon_levels();
-  t.generation = moon_face_generation();
+namespace {
+
+// The face's mips as the copy's padded rows, level by level: worked once for each face (a fetched
+// face bumps the generation), so a map's load only uploads them.
+struct MoonMips {
+  uint32_t generation = 0;
+  bool made = false;
+  std::vector<std::vector<uint8_t>> levels;  // each row padded to 256 bytes, as a copy's must be
+};
+
+std::vector<std::vector<uint8_t>> moon_mips(const std::vector<uint8_t>& top, uint32_t levels) {
+  std::vector<std::vector<uint8_t>> out;
   // Each level the box filter of the one above (the map is linear light already).
   std::vector<double> level(top.begin(), top.end());
   uint32_t w = kMoonMapWidth, h = kMoonMapHeight;
   for (uint32_t mip = 0; mip < levels; ++mip) {
-    // A row is padded to 256 bytes, as a copy's rows must be.
     const uint32_t row = (w + 255u) / 256u * 256u;
-    std::vector<uint8_t> bytes(static_cast<size_t>(row) * h, 0);
+    std::vector<uint8_t>& bytes = out.emplace_back(static_cast<size_t>(row) * h, 0);
     for (uint32_t y = 0; y < h; ++y) {
       for (uint32_t x = 0; x < w; ++x) {
         const double v = level[static_cast<size_t>(y) * w + x];
@@ -170,14 +178,6 @@ void upload_moon_texture(MoonTexture& t) {
             static_cast<uint8_t>(std::lround(std::clamp(v, 0.0, 255.0)));
       }
     }
-    wgpu::TexelCopyTextureInfo dst{};
-    dst.texture = t.texture;
-    dst.mipLevel = mip;
-    wgpu::TexelCopyBufferLayout layout{};
-    layout.bytesPerRow = row;
-    layout.rowsPerImage = h;
-    const wgpu::Extent3D size{w, h, 1};
-    t.queue.WriteTexture(&dst, bytes.data(), bytes.size(), &layout, &size);
     if (mip + 1 == levels) break;
     const uint32_t nw = std::max(1u, w / 2), nh = std::max(1u, h / 2);
     std::vector<double> next(static_cast<size_t>(nw) * nh);
@@ -194,6 +194,36 @@ void upload_moon_texture(MoonTexture& t) {
     level.swap(next);
     w = nw;
     h = nh;
+  }
+  return out;
+}
+
+}  // namespace
+
+void upload_moon_texture(MoonTexture& t) {
+  const uint32_t levels = moon_levels();
+  t.generation = moon_face_generation();
+  static std::mutex lock;
+  static MoonMips mips;
+  const std::lock_guard<std::mutex> hold(lock);
+  if (!mips.made || mips.generation != t.generation) {
+    mips.levels = moon_mips(moon_albedo(), levels);
+    mips.generation = t.generation;
+    mips.made = true;
+  }
+  uint32_t w = kMoonMapWidth, h = kMoonMapHeight;
+  for (uint32_t mip = 0; mip < levels; ++mip) {
+    const std::vector<uint8_t>& bytes = mips.levels[mip];
+    wgpu::TexelCopyTextureInfo dst{};
+    dst.texture = t.texture;
+    dst.mipLevel = mip;
+    wgpu::TexelCopyBufferLayout layout{};
+    layout.bytesPerRow = (w + 255u) / 256u * 256u;
+    layout.rowsPerImage = h;
+    const wgpu::Extent3D size{w, h, 1};
+    t.queue.WriteTexture(&dst, bytes.data(), bytes.size(), &layout, &size);
+    w = std::max(1u, w / 2);
+    h = std::max(1u, h / 2);
   }
 }
 

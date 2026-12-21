@@ -50,6 +50,9 @@ struct MoonMaps {
   wgpu::Texture albedo, colour;
   wgpu::TextureView albedo_view, colour_view;  // 2D-array views, a layer a kind
 };
+// Decodes the maps and works their mips, once a process (render/bakes.hpp calls it early, off the
+// load's thread); create_moon_maps then only uploads them.
+void prepare_moon_maps();
 MoonMaps create_moon_maps(gpu::Device& device);
 
 }  // namespace ge::render
