@@ -1,5 +1,5 @@
 // The `se-roles` lab: who held what in a recorded team match, and the team's plan over time
-// (bot/brain/roles.hpp): every player's track read off a multiview recording, the map's
+// (shooterbots/roles.hpp): every player's track read off a multiview recording, the map's
 // key items as the areas, each player's role every 0.5 s and each team's plan, as a table and a
 // timeline. With no recording it runs a made-up match of two teams (the smoke).
 //
@@ -22,15 +22,15 @@
 #include <vector>
 
 #include "bot/brain/match_strategy.hpp"
-#include "bot/brain/roles.hpp"
-#include "bot/brain/where.hpp"
 #include "brush/read.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
+#include "shooterbots/roles.hpp"
 #include "shooterbots/team_talk.hpp"
+#include "shooterbots/where.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"
@@ -931,7 +931,7 @@ const gl::LabSpec kSpec{
     "se-roles",
     gl::LabKind::sim,
     "game:shooters_edge",
-    "bot/brain/roles.hpp (games/shooters_edge/labs/se_roles_lab.cpp)",
+    "shooterbots/roles.hpp (games/shooters_edge/labs/se_roles_lab.cpp)",
     "bots",
     "Who held which key area in a recorded team match, what was each team's plan (take, camp "
     "or free) over time, and which match strategy did each side follow (hold, retake, trade, "

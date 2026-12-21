@@ -60,6 +60,10 @@ void where_view(const WhereSeen& seen, std::span<float, kWhereInputs> out);
 // Whether `net` was trained on this view (its version, inputs and answers).
 bool where_net_fits(const Net& net);
 
+// The where head that ships with the bots (kits/shooterbots/nets/where.genet, compiled in): the
+// net sebot plays with when given none, and the one a server refining its own starts from.
+std::span<const uint8_t> where_net_shipped();
+
 // The where head in the .genet file at `path`; null, with why in `error`, when it does not read
 // or was trained on another view.
 std::shared_ptr<const Net> where_net_load(const std::string& path, std::string& error);

@@ -3,3 +3,7 @@
 # arsenals, the maps' book, hot spots, people's hops, and the trained nets' rows and weights, on
 # engine/ai's hands (skills: shooterbots, bots). The brain that plays them is bot/brain (sebot).
 ge_add_genre(shooterbots ENGINE core ai prof PLUGINS shooter brush)
+# The where head that ships with the bots and that a server refining its own starts from
+# (where.hpp `where_net_shipped`), compiled in.
+include(${PROJECT_SOURCE_DIR}/cmake/EmbedBinary.cmake)
+ge_embed_binary(ge_shooterbots shooterbots_where_net ${CMAKE_CURRENT_SOURCE_DIR}/nets/where.genet)
