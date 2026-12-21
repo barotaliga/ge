@@ -85,6 +85,7 @@ struct Run {
   bool active = false;
   int snapshots = 0, most_entities = 0, brush_models = 0, spots = 0, scripts = 0;
   int casts = 0, casts_walked = 0;  // characters seated; those that left their spot by 32
+  int doors = 0, door_teams = 0, doors_locked = 0;  // the level's doors: parts, teams, locked
   double distance = 0;
   std::string fault, end;  // the fault that stopped it; where the player ended
   gl::Trace path;
@@ -200,6 +201,11 @@ Run serve_one(const Level& level, double seconds) {
     const float dx = at.x - first[slot].x, dy = at.y - first[slot].y;
     out.casts_walked += dx * dx + dy * dy > 32.0f * 32.0f ? 1 : 0;
   }
+  for (const sv::RtcwDoorPart& d : serve->rules.door_parts.parts) {
+    ++out.doors;
+    out.door_teams += d.lead == d.entity ? 1 : 0;
+    out.doors_locked += d.lead == d.entity && d.key >= sv::kRtcwDoorKeyNamed ? 1 : 0;
+  }
   const gc::RtcwPlayerState& ps = serve->rules.game.clients[0];
   out.end = "side " + std::to_string(serve->rules.seats[0].team) + ", move type " +
             std::to_string(ps.move_type) + ", at " + to_fixed(ps.origin[0], 0) + " " +
@@ -281,6 +287,10 @@ void report(gl::Lab& lab, gl::LabTable& table, const std::string& name, const ch
   if (r.casts > 0)
     lab.note("rtcw-serve: " + name + ": " + std::to_string(r.casts) + " characters seated, " +
              std::to_string(r.casts_walked) + " walked 32 units or more from where they appeared");
+  if (r.doors > 0)
+    lab.note("rtcw-serve: " + name + ": " + std::to_string(r.doors) + " door parts in " +
+             std::to_string(r.door_teams) + " doors, " + std::to_string(r.doors_locked) +
+             " of them locked or opened only by what names them");
   table.rows.push_back({name, release, r.active ? "yes" : "no", std::to_string(r.snapshots),
                         std::to_string(r.most_entities), std::to_string(r.brush_models),
                         std::to_string(r.spots), std::to_string(r.scripts),
