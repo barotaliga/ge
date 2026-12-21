@@ -373,7 +373,8 @@ void demo_fx_scene(const DemoState& s, const DemoFx& fx, const LoadedMap* map,
       out.own >= 1 && static_cast<size_t>(out.own) <= count ? &players[out.own - 1] : nullptr;
   out.me = PlayerState{};
   out.me.entity = out.own;
-  out.me.origin = s.eye;
+  out.me.origin = s.eye - sh::Vec3f{0, 0, s.view_height};
+  out.me.view_ofs = {0, 0, s.view_height};
   out.me.health = static_cast<float>(s.stats[kStatHealth]);
   out.me.dead = out.me.health <= 0;
   out.me_effects = own ? own->effects : 0;

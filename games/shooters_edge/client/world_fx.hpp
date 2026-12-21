@@ -564,6 +564,7 @@ struct FxFrame {
   bool rules_blend = false;
   double apart[4] = {0, 0, 0, 0}, damage[4] = {0, 0, 0, 0};
   std::vector<Placed> models;  // the entities with a model (world_models.hpp)
+  int own_entity = 1;          // the player whose eyes these are (FxScene::own), 0 none
   // The blood on each wounded body's skin this frame (r_blood), by entity: its wounds' soaked
   // patches and the runs down from them (render/morph.hpp's MorphBlood).
   std::vector<std::pair<int, ge::render::MorphBlood>> bloodied;
