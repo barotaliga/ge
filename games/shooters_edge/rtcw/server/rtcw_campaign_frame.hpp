@@ -160,6 +160,16 @@ struct RtcwHold {
   ge::shooter::Vec3f at;    // its place
 };
 
+// What a character keeps of the grenades it throws and kicks back (times are ms of level time).
+struct RtcwToss {
+  int32_t flushed_at = 0;  // it last set about flushing its enemy out, or may from 3 s later
+  int32_t throws = 0;      // the grenade it takes in hand to throw, 0 while it looks for a throw
+  int32_t grenade = -1;    // the entity it went to kick back
+  int32_t bursts = 0;      // when that one does
+  bool foot_back = false;  // it is about to kick
+  bool kicked = false;
+};
+
 struct RtcwCampaign {
   RtcwMission mission;
   std::vector<RtcwCampaignScript> scripts;      // the entities' (by number), then the casts'
@@ -191,6 +201,9 @@ struct RtcwCampaign {
   std::array<RtcwCover, kRtcwWatchSlots> covers{};
   std::array<RtcwDanger, kRtcwWatchSlots> dangers{};
   std::array<RtcwLife, kRtcwWatchSlots> lives{};
+  std::array<RtcwToss, kRtcwWatchSlots> tosses{};
+  int32_t flushed_at = 0;     // ms: anyone last set about flushing an enemy out
+  int32_t kicked_at = 0;      // ms: anyone last went for a grenade, or gave one up
   int32_t spot_asked_at = 0;  // ms: one character a frame looks for a spot to attack from
   RtcwBlockShared block_shared;
   int32_t player_buttons = 0;  // of the player's last command: the game leaves them here

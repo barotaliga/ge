@@ -20,7 +20,9 @@
 // - **Its script waits** (rtcw_campaign_frame.hpp, rtcw_campaign_orders.hpp): a goto it had not
 //   started, or was sent on, holds until the danger is over; a `wait` lets it go meanwhile.
 //
-// Not yet: throwing a grenade back, and diving away from one.
+// - **An enemy's grenade** may be kicked back instead (rtcw_campaign_grenade.hpp).
+//
+// Not yet: diving away from one.
 //
 // ge:summary Return to Castle Wolfenstein's characters in danger: frightened, and running from it
 // ge:keywords rtcw cast avoid-danger avoiddanger danger missile grenade flamethrower on-fire

@@ -380,6 +380,17 @@ void try_fears(const sv::RtcwCastSetup& cast, const sv::RtcwScriptBlock* block, 
       });
 }
 
+// Who carries grenades to flush an enemy out with, and who is trained to kick one back.
+struct GrenadeTally {
+  int64_t carry = 0, kick = 0;
+
+  void add(const sv::RtcwCastSetup& cast) {
+    carry += std::ranges::any_of(
+        cast.weapons, [](const sv::RtcwCastWeapon& w) { return sv::rtcw_cast_grenade(w.weapon); });
+    kick += (cast.flags & ge::classic::kRtcwCastCatchesGrenades) != 0 ? 1 : 0;
+  }
+};
+
 // What each character does when a hit kills it, and how many scripts answer a hurt or a death.
 struct DeathTally {
   int64_t rises = 0, drops = 0, targets = 0, pains = 0, deaths = 0;
@@ -510,6 +521,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   SeenTally all_seen;
   FearTally fears;
   DeathTally deaths;
+  GrenadeTally grenades;
   ge::core::Rng dice = ge::core::make_rng(1);
   lab::LabTable goto_table{
       "Each map's gotos: markers tried once over its bot maps, characters looked up",
@@ -561,6 +573,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
         ++characters[std::string(ge::classic::rtcw_cast_row(cast.character).name)];
         if (has) try_gotos(level, e, block.block, cast, worlds, files, stem, l, gotos);
         try_first_seen(level, e, cast, worlds, files, stem, l, seen);
+        grenades.add(cast);
         try_fears(cast, has ? &block.block : nullptr, fears);
         try_death(e, cast, has ? &block.block : nullptr, dice, deaths);
       }
@@ -641,6 +654,8 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   l.metric("fear-a-flamethrower", static_cast<double>(fears.flames), "count");
   l.metric("fear-a-lit-grenade", static_cast<double>(fears.grenades), "count");
   l.metric("avoiddanger-events", static_cast<double>(fears.hears), "count");
+  l.metric("carry-a-grenade", static_cast<double>(grenades.carry), "count");
+  l.metric("kick-grenades-back", static_cast<double>(grenades.kick), "count");
   l.metric("rise-again", static_cast<double>(deaths.rises), "count");
   l.metric("drop-a-weapon", static_cast<double>(deaths.drops), "count");
   l.metric("use-targets-at-death", static_cast<double>(deaths.targets), "count");
