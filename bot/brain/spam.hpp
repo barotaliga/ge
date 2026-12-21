@@ -91,9 +91,9 @@ std::vector<NavTrick> hot_tricks(const HotSpots& hot);
 constexpr float kHotJumpTwosLife = 150;  // (`hotjumps`) in a 2on2: health and armour at least
 
 // (`hotjumps`) Whether a bot with `life` (health and armour) takes the hot file's rocket jumps:
-// never in a duel (dm6, 24 seeds: the side taking them lost 6.5 frags a match, on 2 jumps), in a
-// 2on2 (`small_match`) only with `kHotJumpTwosLife`, in a team game on the jump's own terms
-// (`NavJumper`).
+// never in a duel (dm6, 24 seeds: the side taking them lost 4 to 7 frags a match, proven from a
+// run or standing), in a 2on2 (`small_match`) only with `kHotJumpTwosLife`, in a team game on the
+// jump's own terms (`NavJumper`).
 bool hot_jump_ok(const Fighter& f, float life);
 
 constexpr float kCampNear = 420;    // (`hotcamp`) a camping spot this near a held item is its
