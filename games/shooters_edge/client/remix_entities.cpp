@@ -21,6 +21,7 @@
 #include "brush/read.hpp"
 #include "progs/entity_text.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/hosted_movers.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_folder.hpp"
 #include "shooters_edge/client/held.hpp"
@@ -592,6 +593,12 @@ std::unique_ptr<LoadedMap> load_remixed_map(const SearchPath& files, const std::
     return nullptr;
   }
   if (cells) {
+    std::string moved;
+    if (!ge::classic::hosted_movers(text, *cells, remix->state.other, remix->played, moved, why)) {
+      error = "Classic remix could not read " + name + "'s doors and buttons: " + why;
+      return nullptr;
+    }
+    text = std::move(moved);
     if (!ge::brush::parse_entities(text, &cells->entities, &why)) {
       error = "Classic remix could not read " + name + "'s items: " + why;
       return nullptr;
