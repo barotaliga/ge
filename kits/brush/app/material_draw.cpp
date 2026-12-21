@@ -397,17 +397,20 @@ size_t records_of(const SceneMaterial& m, bool over) {
 namespace detail::material_draw {
 
 void make_view_room(gpu::Device& device, MaterialDraw& d, uint32_t views) {
+  const auto room = [&](const char* name, uint64_t each, size_t stride, wgpu::BufferUsage use,
+                        wgpu::Buffer& into) {
+    const uint64_t held = each * views;
+    into = r::make_buffer(device, name, held * stride, use);
+    return held;
+  };
+  using enum wgpu::BufferUsage;
   d.views_room = views;
-  d.record_room = uint32_t(d.view_records * views);
-  d.own_vertex_room = d.view_vertices * views;
-  d.own_index_room = d.view_indices * views;
-  d.records = r::make_buffer(device, "material.records", d.record_room * sizeof(StageRecord),
-                             wgpu::BufferUsage::Storage);
-  d.own_vertices =
-      r::make_buffer(device, "material.own.vertices", d.own_vertex_room * sizeof(SceneVertex),
-                     wgpu::BufferUsage::Vertex);
-  d.own_indices = r::make_buffer(device, "material.own.indices",
-                                 d.own_index_room * sizeof(uint32_t), wgpu::BufferUsage::Index);
+  d.record_room =
+      uint32_t(room("material.records", d.view_records, sizeof(StageRecord), Storage, d.records));
+  d.own_vertex_room =
+      room("material.own.vertices", d.view_vertices, sizeof(SceneVertex), Vertex, d.own_vertices);
+  d.own_index_room =
+      room("material.own.indices", d.view_indices, sizeof(uint32_t), Index, d.own_indices);
 }
 
 // The frame's groups, a view each. The classic picture reads no white: the scene's own white
