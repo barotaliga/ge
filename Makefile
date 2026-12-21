@@ -336,7 +336,7 @@ fmt:
 
 # A batch of files a core: one process over the whole tree takes a core for a minute.
 fmt-check:
-	@printf '%s\n' $(SOURCES) | xargs -n 100 -P "$$(nproc 2>/dev/null || sysctl -n hw.ncpu)" clang-format --dry-run --Werror
+	@git ls-files --cached --others --exclude-standard '*.cpp' '*.hpp' | xargs -n 100 -P "$$(nproc 2>/dev/null || sysctl -n hw.ncpu)" clang-format --dry-run --Werror
 
 # clang-tidy's bug-finding checks, in parallel. BASE=origin/main lints only what the change since
 # that ref can reach (CI's lint on a pull request): make lint BASE=origin/main.
