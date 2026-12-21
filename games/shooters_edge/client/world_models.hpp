@@ -558,6 +558,11 @@ struct InPlace {
   bool own_light_items = false;
 };
 
+// The modern look's light on a brush item never under the classic look's: `own` (the item map's
+// own light at the frame's brightness and tint, per channel) is the least `g` is lit by, its
+// ambient and shade raised alike so the shading keeps its form (world_models.cpp).
+void lift_to_own_light(ge::render::MorphDraw& g, const float own[3]);
+
 // `ragdolls` (v_ragdoll; null: off, every body dropped): a figure of the table that starts to die
 // falls limp in its world (ragdolls.hpp), and what it carries is not drawn while it lies.
 // `dynamic` is the frame's dynamic lights (a muzzle's flash, a rocket's glow, an explosion, a
