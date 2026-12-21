@@ -3,13 +3,14 @@
 // voice: agent
 //
 // ge:summary archive_files_of over an item's metadata, an archive's members; a blocking HTTP GET
-// ge:keywords internet-archive metadata files download sha1 proxy tar zip members
+// ge:keywords internet-archive metadata files download sha1 proxy tar zip members url links
 // ge:skill agent-interface shooterbots
 // ge:test tests/shooters_edge_cli_archive_source_test.cpp
 #include "shooters_edge/cli/archive_source.hpp"
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <chrono>
 #include <cstdlib>
 #include <thread>
@@ -190,6 +191,130 @@ bool recordings_in(const std::string& name, std::vector<uint8_t> bytes,
     out.push_back(std::move(r));
   }
   return true;
+}
+
+namespace {
+
+// A link's `%XX` escapes undone (a bad escape kept as it is).
+std::string unescape_url(std::string_view s) {
+  // Each "%hh" pair read as one byte by from_chars; a '%' not followed by two hex digits stays.
+  std::string out;
+  out.reserve(s.size());
+  while (!s.empty()) {
+    const size_t mark = s.find('%');
+    out.append(s.substr(0, mark));
+    if (mark == std::string_view::npos) break;
+    unsigned byte = 0;
+    const std::string_view pair = s.substr(mark + 1, 2);
+    const auto [end, fault] = std::from_chars(pair.data(), pair.data() + pair.size(), byte, 16);
+    if (pair.size() == 2 && fault == std::errc{} && end == pair.data() + 2) {
+      out.push_back(static_cast<char>(byte));
+      s.remove_prefix(mark + 3);
+    } else {
+      out.push_back('%');
+      s.remove_prefix(mark + 1);
+    }
+  }
+  return out;
+}
+
+// A path's `.` and `..` segments folded away (the leading `/` kept, never climbing above it).
+std::string fold_dots(std::string_view path) {
+  std::vector<std::string_view> kept;
+  size_t at = 1;
+  while (at <= path.size()) {
+    size_t end = path.find('/', at);
+    if (end == std::string_view::npos) end = path.size();
+    const std::string_view part = path.substr(at, end - at);
+    const bool last = end == path.size();
+    if (part == "..") {
+      if (!kept.empty()) kept.pop_back();
+      if (last) kept.emplace_back();
+    } else if (part == ".") {
+      if (last) kept.emplace_back();
+    } else {
+      kept.push_back(part);
+    }
+    at = end + 1;
+  }
+  std::string out;
+  for (const std::string_view k : kept) out.append("/").append(k);
+  return out.empty() ? "/" : out;
+}
+
+// `link` read against the page's address `base`; "" for a link a run never follows (another
+// scheme, an anchor alone).
+std::string resolve_link(std::string link, const std::string& base) {
+  if (const size_t hash = link.find('#'); hash != std::string::npos) link.resize(hash);
+  if (link.empty()) return {};
+  const size_t scheme_end = base.find("://");
+  if (scheme_end == std::string::npos) return {};
+  const size_t host_end = std::min(base.find_first_of("/?#", scheme_end + 3), base.size());
+  const std::string origin = base.substr(0, host_end);
+  if (link.find("://") != std::string::npos) {
+    if (!url_source(link)) return {};
+  } else if (link.rfind("//", 0) == 0) {
+    link = base.substr(0, scheme_end + 1) + link;
+  } else if (link[0] == '/') {
+    link = origin + link;
+  } else if (link.find(':') != std::string::npos && link.find(':') < link.find('/')) {
+    return {};  // mailto:, javascript: and the like
+  } else {
+    std::string dir = base.substr(host_end);
+    dir.resize(std::min(dir.find_first_of("?#"), dir.size()));
+    dir.resize(dir.rfind('/') == std::string::npos ? 0 : dir.rfind('/') + 1);
+    link = origin + (dir.empty() ? "/" : dir) + link;
+  }
+  // The path's dots folded; the host and the query left as they are.
+  const size_t from = link.find("://") + 3;
+  const size_t path_at = std::min(link.find('/', from), link.size());
+  const size_t query_at = std::min(link.find('?', path_at), link.size());
+  if (path_at == link.size()) return link + "/";
+  return link.substr(0, path_at) + fold_dots(link.substr(path_at, query_at - path_at)) +
+         link.substr(query_at);
+}
+
+}  // namespace
+
+bool url_source(std::string_view word) {
+  const std::string w = lower(word.substr(0, 8));
+  return w.rfind("http://", 0) == 0 || w.rfind("https://", 0) == 0;
+}
+
+bool looks_like_page(const std::vector<uint8_t>& bytes) {
+  size_t at = 0;
+  while (at < bytes.size() &&
+         (bytes[at] == ' ' || bytes[at] == '\t' || bytes[at] == '\r' || bytes[at] == '\n' ||
+          bytes[at] == 0xEF || bytes[at] == 0xBB || bytes[at] == 0xBF))
+    at++;
+  if (at >= bytes.size() || bytes[at] != '<') return false;
+  const std::string head = lower(std::string_view(reinterpret_cast<const char*>(bytes.data()) + at,
+                                                  std::min<size_t>(bytes.size() - at, 4096)));
+  return head.find("<!doctype html") != std::string::npos ||
+         head.find("<html") != std::string::npos || head.find("<a ") != std::string::npos;
+}
+
+std::vector<std::string> page_links_of(std::string_view page, const std::string& base) {
+  std::vector<std::string> out;
+  const std::string text = lower(page);
+  for (size_t at = text.find("href="); at != std::string::npos; at = text.find("href=", at + 5)) {
+    size_t from = at + 5, to;
+    if (from < page.size() && (page[from] == '"' || page[from] == '\'')) {
+      to = page.find(page[from], from + 1);
+      from++;
+    } else {
+      to = page.find_first_of(" \t\r\n>", from);
+    }
+    if (to == std::string_view::npos) break;
+    const std::string url = resolve_link(unescape_html(page.substr(from, to - from)), base);
+    if (url.empty()) continue;
+    const size_t path_at = url.find('/', url.find("://") + 3);
+    const std::string path = url.substr(path_at, url.find('?', path_at) - path_at);
+    if (archive_wanted(unescape_url(path.substr(path.rfind('/') + 1)))) out.push_back(url);
+  }
+  std::sort(out.begin(), out.end());
+  out.erase(std::unique(out.begin(), out.end()), out.end());
+  return out;
 }
 
 ArchiveNet archive_net(const std::string& proxy) {
