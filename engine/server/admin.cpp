@@ -44,6 +44,18 @@ std::string address_of(const Features& f, int seat) {
   return gn::to_string(a);
 }
 
+// The /64 an IPv6 player comes from: one home has all of it and takes a new address at will.
+std::string ipv6_network_of(const gn::Address& a) {
+  std::string out;
+  char part[8];
+  for (int i = 0; i < 8; i += 2) {
+    std::snprintf(part, sizeof part,
+                  "%x:", static_cast<unsigned>(a.bytes[i] << 8 | a.bytes[i + 1]));
+    out += part;
+  }
+  return out + ":/64";
+}
+
 // The address as a ban pattern names it: the IPv4 address a simulated one maps to, no port.
 std::string ban_pattern_of(const Features& f, int seat) {
   gn::Address a;
@@ -53,6 +65,8 @@ std::string ban_pattern_of(const Features& f, int seat) {
     gn::sim_to_ipv4(a, b);
   else if (a.family == gn::Family::ipv4)
     std::copy(a.bytes, a.bytes + 4, b);
+  else if (a.family == gn::Family::ipv6)
+    return ipv6_network_of(a);
   else
     return "";
   char out[20];
@@ -233,7 +247,7 @@ void bans_attach(void* self, Features& f) {
             c.print("ban: " + args[2] + " is not a number of minutes");
             return;
           }
-          line += " +" + std::to_string(static_cast<int64_t>(minutes * 60));
+          line += " +" + std::to_string(static_cast<int64_t>(std::clamp(minutes * 60, 1.0, 1e12)));
         }
         std::string out;
         ban_command(a->bans, line, now_s(*fs), out);
