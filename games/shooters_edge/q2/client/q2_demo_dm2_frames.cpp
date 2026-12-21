@@ -49,8 +49,18 @@ void set_string(Demo& d, int index, std::string text) {
     put(s.images, index - cs.images, std::move(text));
   } else if (index == cs.max_clients - 1) {  // the air acceleration, just before the slots
     s.air_accelerate = static_cast<float>(std::atof(text.c_str()));
-  } else if (index == kCsStatusBar) {
-    s.status_bar = std::move(text);
+  } else if (index >= kCsStatusBar && index < cs.max_clients - 1) {
+    // The bar's program is one text over the slots up to the air acceleration's, 64 bytes
+    // each: a long one at the first slot runs on into the next, and a server may write a later
+    // slot alone to change the text from there on (a menu drawn in the bar, line by line).
+    const size_t at = static_cast<size_t>(index - kCsStatusBar) * 64;
+    const size_t room = static_cast<size_t>(cs.max_clients - 1 - kCsStatusBar) * 64;
+    std::string& raw = s.status_bar_slots;
+    const size_t n = std::min(text.size(), room - at - 1);
+    if (raw.size() < at + n + 1) raw.resize(at + n + 1, '\0');
+    raw.replace(at, n, text, 0, n);
+    raw[at + n] = '\0';
+    s.status_bar = raw.substr(0, raw.find('\0'));
   } else if (index >= cs.skins - 256 && index < cs.skins) {
     put(s.item_names, index - (cs.skins - 256), std::move(text));
   } else if (index >= cs.skins && index < cs.skins + 32) {
@@ -80,6 +90,7 @@ void server_data(Demo& d, DemoMsg& m) {
   s.sky.clear();
   s.item_names.assign(1, "");
   s.status_bar.clear();
+  s.status_bar_slots.clear();
   s.air_accelerate = 0;
   s.layout.clear();
   s.inventory.clear();

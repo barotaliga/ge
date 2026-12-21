@@ -13,6 +13,7 @@
 
 #include "bot/brain/fighter.hpp"
 #include "bot/brain/map_nav.hpp"
+#include "bot/q2/arena_q2.hpp"
 #include "bot/q2/ctf_q2.hpp"
 #include "bot/q2/mirror.hpp"
 #include "shooter/pmove.hpp"
@@ -49,6 +50,9 @@ class Q2SquadClient final : public SquadClient {
   std::string team_name;          // as it joined
   std::string pending;            // a weapon's `use` the brain asked for, sent next tick
   std::function<sh::MoveCmd()> brain;
+  std::vector<std::string> centred;  // every centre print, in order
+  Ra2Door door;                      // Rocket Arena 2's menus walked (arena_q2.hpp)
+  int door_level = -1;
 
   const dc::DemoState& st() const { return d.state; }
 
@@ -63,6 +67,16 @@ class Q2SquadClient final : public SquadClient {
     q2_client_tick(c, now_us);
     for (dc::DemoPrint& p : c.news.prints) said.push_back(std::move(p.text));
     c.news.prints.clear();
+    if (!c.news.centre.empty()) centred.push_back(std::exchange(c.news.centre, std::string()));
+    if (st().levels != door_level) {  // a new level: the door again, if the server plays arena
+      door_level = st().levels;
+      door.level();
+      door.on = st().game == "arena";
+    }
+    if (c.stage == ClientStage::active) {
+      const std::string key = door.next(st().status_bar, static_cast<int32_t>(now_us / 1000));
+      if (!key.empty()) q2_client_command(c, key);
+    }
   }
   void command(const std::string& line) override {
     if (line == "disconnect")
@@ -85,6 +99,7 @@ class Q2SquadClient final : public SquadClient {
   int slot() const override { return st().player; }
   double now() const override { return c.now; }
   const std::vector<std::string>& prints() const override { return said; }
+  const std::vector<std::string>& centres() const override { return centred; }
   bool present(int i) const override {
     return i >= 0 && i < 32 && !st().names[static_cast<size_t>(i)].empty();
   }

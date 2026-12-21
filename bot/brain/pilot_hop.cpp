@@ -156,7 +156,13 @@ float hop_follow(Pilot& p, Vec3f at, int32_t end) {
   auto off = [&](size_t k) {
     return off_segment(at, node(g, p.route[k]).origin, node(g, p.route[k + 1]).origin);
   };
-  while (p.k + 2 <= static_cast<size_t>(end) && off(p.k + 1) <= off(p.k)) p.k++;
+  // (`dropstep`: not past a deep drop's foot while still up at its top: followed from up there,
+  // the tunnel's way under q2ctf1's ladder well walked him onto the well's rim.)
+  auto up_top = [&](size_t k) {
+    return deep_drop(g, p.route[k], p.route[k + 1]) &&
+           at.z > node(g, p.route[k + 1]).origin.z + kDeepDrop;
+  };
+  while (p.k + 2 <= static_cast<size_t>(end) && !up_top(p.k) && off(p.k + 1) <= off(p.k)) p.k++;
   float f = 0;
   const Vec3f a = node(g, p.route[p.k]).origin, b = node(g, p.route[p.k + 1]).origin;
   off_segment(at, a, b, &f);

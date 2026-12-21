@@ -19,6 +19,7 @@
 #include <initializer_list>
 #include <limits>
 
+#include "shooters_edge/rtcw/defs/rtcw_anim_script.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 
@@ -316,7 +317,7 @@ struct Hands {
     if (from == to) return;
     const bool other_mode = to == row_of(from).alternate;
     ps.weapon_time += change_time(to, other_mode, true);
-    if (anim.weapon != nullptr) anim.weapon(anim.ctx, ps.client, to);
+    if (anim.condition != nullptr) anim.condition(anim.ctx, ps.client, kRtcwCondWeapons, to);
     body(kRtcwBodyRaiseWeapon, false, false);
     start(other_mode ? kRtcwHandsAltTo : kRtcwHandsRaise);
   }
@@ -645,6 +646,11 @@ void rtcw_aim_spread_mp(RtcwPlayerState& ps, RtcwMoveKeep& keep, const RtcwMove&
   if (keep.aim_spread_float < 0) keep.aim_spread_float = 0;
   if (keep.aim_spread_float > 255) keep.aim_spread_float = 255;
   ps.aim_spread = to_whole(keep.aim_spread_float);
+}
+
+int32_t rtcw_left_to_fire_mp(const RtcwPlayerState& ps, bool no_weapon_clips) {
+  const RtcwMpWeaponRow& row = row_of(ps.weapon);
+  return no_weapon_clips ? ps.ammo[row.ammo_of] : ps.ammo_clip[row.clip_of];
 }
 
 }  // namespace ge::classic

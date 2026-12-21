@@ -27,13 +27,16 @@
 //   items' `ss_` models, hung by the skeletal body's tag). The flash is the third-person model's
 //   name with `_flash`, the turning barrel (the Venom's) with `_barrel`, both off the third-person
 //   name even when the skeletal gun is drawn. A flash or barrel that does not read is left off.
+// - **The loper's spinner**: a figure from the `loper` or `sealoper` folder (any case) also reads
+//   the folder's `spinner.md3`, the part that turns under its body (rtcw_figure_pose.hpp); one
+//   that does not read is left off and named in `notes`. Only the loper's files hold one.
 //
 // A load-time call: a character's files are read whole, a few hundred kilobytes.
 //
 // ge:summary Loads a Return to Castle Wolfenstein character: skins, models and table via the kit
 // ge:keywords rtcw figure character load_rtcw_figure skin-file mds mdc md3 lod bone-model
 // ge:keywords wolfanim animation-table accessory head body lodfind held-weapon load_rtcw_weapon
-// ge:keywords weapon-flash venom-barrel ss_-model
+// ge:keywords weapon-flash venom-barrel ss_-model loper spinner sealoper
 // ge:skill classic morph gen3
 // ge:test tests/rtcw_figure_pose_test.cpp
 #pragma once
@@ -70,6 +73,7 @@ struct RtcwFigure {
   morph::SkinFile legs_skin, torso_skin;
   RtcwHung head;
   std::array<RtcwHung, kRtcwAccSlots> acc;  // a slot with no model has no levels
+  gen3::LodModel spinner;                   // the loper's; no levels for every other figure
   RtcwAnimTable table;
   bool has_table = false;
   std::vector<std::string> notes;  // what was left off, and why
