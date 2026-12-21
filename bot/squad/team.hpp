@@ -68,6 +68,7 @@
 #include "bot/brain/party.hpp"
 #include "bot/brain/team.hpp"
 #include "bot/brain/voice.hpp"
+#include "bot/brain/warmup.hpp"
 #include "bot/squad/squad_client.hpp"
 #include "bot/squad/squad_map.hpp"
 #include "bot/squad/team_nav.hpp"
@@ -156,6 +157,7 @@ struct BotSeat {
   size_t printed = 0;                          // its client's prints already in the team's log
   size_t arena_centred = 0;                    // its client's centre lines read for the arena
   sebot::brain::ArenaWatch arena;              // a rocket arena's rounds (brain/arena.hpp)
+  sebot::brain::WarmupShow warmup;             // before a lobby's match (brain/warmup.hpp)
   sebot::brain::ArenaPhase arena_said = sebot::brain::ArenaPhase::none;  // the phase last logged
   int64_t commands = 0;
   int last_health = 0;  // its health at the last tick (a fall to 0 is a death, logged)

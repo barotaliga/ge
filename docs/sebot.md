@@ -144,6 +144,15 @@ port. `coopgame N` and `sv_coop 1` start N companions so once the game runs. Com
 alone: without it installed, `addbot` says so, and the games seat none of their own. In a companion's game the nav is built on the campaign's grid from the people's start
 (`SquadGame::coop_nav`, `coop_start_class`).
 
+## The warm-up show
+
+While a server's lobby waits for its match (Quake and Quake II; `SquadClient::lobby_waits`), a bot
+with no foe in hand shows off as people do (`bot/brain/warmup.hpp`): it arms itself, runs laps of
+the map, hops, flies some hops facing back, takes the map's rocket jumps, and now and then rocket
+jumps for the fun of it. It steers the fighter through its `objective` and lets go at once when a
+foe comes or the match starts. A campaign's companion and an arena's bots do not do it.
+`labs sebot-q1-team --warmup=1` counts the laps and jumps.
+
 ## Rocket Arena
 
 On an arena server (one duel at a time out of a line of players, "winner stays, loser goes") the

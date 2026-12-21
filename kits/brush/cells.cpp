@@ -276,6 +276,11 @@ CellCount cells_as_brushes(Map& map) {
     w.path.clear();
     w.node(model.head_node);
   }
+  for (Model& model : map.models)  // the file's boxes stand a unit inside the brushes
+    for (size_t a = 0; a < 3; ++a) {
+      model.mins[a] -= 1;
+      model.maxs[a] += 1;
+    }
   return w.count;
 }
 

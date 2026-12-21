@@ -33,6 +33,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -143,6 +144,20 @@ ba::DistanceFog fog_named(const std::string& text) {
   return ba::distance_fog(words);
 }
 
+// The far land drawn behind the frame (ba::SkyScene): `at` its point, `x y z` ("" none), and `air`
+// its own fog, `red green blue near far` ("" none).
+ba::SkyScene scene_named(const std::string& at, const std::string& air) {
+  ba::SkyScene scene;
+  if (std::sscanf(at.c_str(), "%f %f %f", &scene.eye[0], &scene.eye[1], &scene.eye[2]) != 3)
+    return scene;
+  scene.on = true;
+  ba::DistanceFog& f = scene.fog;
+  if (std::sscanf(air.c_str(), "%f %f %f %f %f", &f.colour[0], &f.colour[1], &f.colour[2], &f.start,
+                  &f.end) == 5)
+    f.form = ba::FogForm::linear;
+  return scene;
+}
+
 void run(gl::Lab& lab) {
   const std::string basedir = lab.arg("basedir");
   const std::string orig = lab.arg("orig");
@@ -197,6 +212,7 @@ void run(gl::Lab& lab) {
   fog.air = fog_named(lab.arg("fog"));
   fog.sky = fog_named(lab.arg("sky-fog"));
   if (lab.arg_num("fog-ahead") != 0) fog.measure = ba::FogMeasure::ahead;
+  fog.scene = scene_named(lab.arg("sky-scene"), lab.arg("scene-fog"));
   for (View& v : views) {
     v.eye.distance = fog;
     v.eye.models = placed;
@@ -669,6 +685,8 @@ const gl::LabSpec kSpec{
      {"fog", "", "distance fog over the classic picture: `red green blue far` (or a density <= 1)"},
      {"sky-fog", "", "with --fog of a density: the sky's own, `red green blue density`"},
      {"fog-ahead", "0", "1: the fog's distance straight ahead, not from the eye"},
+     {"sky-scene", "", "the far land drawn behind the frame, from its point in the map: `x y z`"},
+     {"scene-fog", "", "with --sky-scene: its own fog, `red green blue near far`"},
      {"width", "640", "the frame's width, px"},
      {"height", "480", "the frame's height, px"},
      {"picmip", "1", "the texture-detail setting: sides halved this many times"}},

@@ -419,6 +419,7 @@ bool frame(Demo& d, DemoMsg& m, std::string& error) {
   }
   std::fill(std::begin(s.stats), std::end(s.stats), 0);
   std::copy(v.stats, v.stats + s.q2_stats.size(), s.q2_stats.begin());  // the bar reads 32
+  if ((v.stats[kSeqFlashes] & 1) != 0) s.hurts++;
   s.stats[kStatHealth] = v.stats[kSeqHealth];
   s.stats[kStatAmmo] = v.stats[kSeqAmmo];
   s.stats[kStatArmour] = v.stats[kSeqArmour];

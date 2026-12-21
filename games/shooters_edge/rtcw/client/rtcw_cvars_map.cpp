@@ -2,6 +2,7 @@
 //
 // ge:summary Return to Castle Wolfenstein's map light settings registered and bound
 // ge:keywords rtcw add_rtcw_map_cvars r_overbrightbits r_mapoverbrightbits r_ignorehwgamma
+// ge:keywords r_gamma
 // ge:skill console render
 // ge:test tests/rtcw_cvars_map_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
@@ -53,6 +54,15 @@ void add_rtcw_map_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
   v.on_change("r_ignorehwgamma", share);
   if (const con::Cvar* bits = v.find("r_overBrightBits")) share(*bits);
 
+  v.bind({.name = "r_gamma",
+          .fallback = "1.3",
+          .flags = con::kArchive,
+          .help = "How bright the materials' pictures are made, from the next map on.",
+          .min = 0.5,
+          .max = 3,
+          .values = "0.5..3: 1 as painted, more is brighter (1.3 the default); the classic look's",
+          .related = "r_overBrightBits"},
+         &on.picture_gamma);
   v.bind({.name = "r_ambientScale",
           .fallback = "0.5",
           .flags = con::kCheat,

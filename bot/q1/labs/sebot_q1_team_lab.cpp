@@ -154,6 +154,10 @@ void run(gl::Lab& lab) {
     return;
   }
 
+  // The lobby's warmup all the way: the bots' show (bot/brain/warmup.hpp) instead of a match.
+  const bool warms = lab.arg("warmup") == "1";
+  if (warms) cn::qw_set_serverinfo(*server, "status", "Standby");
+
   const int64_t end_us = static_cast<int64_t>(lab.arg_num("minutes") * 60e6);
   gl::LineChart ch;
   ch.frame = {"Team frags on " + name,
@@ -209,7 +213,22 @@ void run(gl::Lab& lab) {
     lab.fail(std::to_string(joined) + " of " + std::to_string(2 * size) +
                  " sebots were set up in the match at the end",
              "Read the teams' reports above and bot/q1/squad_q1.cpp's join. Skill: bots.");
-  if (red_frags + blue_frags == 0 && minutes >= 1)
+  if (warms) {
+    int laps = 0, jumps = 0, fun = 0, backs = 0;
+    for (const cn::BotTeam* t : {&red, &blue}) {
+      for (const auto& s : t->seats) {
+        laps += s->warmup.laps;
+        fun += s->warmup.play_jumps;
+        jumps += s->fighter ? s->fighter->bot.pilot.pilot.stats.rocket_jumps : 0;
+        backs += s->warmup.back_hops;
+      }
+    }
+    lab.metric("warmup.laps", laps, "laps");
+    lab.metric("warmup.rocket_jumps", jumps, "jumps");
+    lab.metric("warmup.play_jumps", fun, "jumps");
+    lab.metric("warmup.back_hops", backs, "hops");
+  }
+  if (!warms && red_frags + blue_frags == 0 && minutes >= 1)
     lab.fail("no frags in " + fixed(minutes, 1) + " minutes",
              "Run with --minutes=2 and read each bot's line (bot_team_report). Skill: bots.");
   if (!cn::bot_team_stop(red, error)) lab.note("red's stop: " + error);
@@ -230,6 +249,8 @@ const gl::LabSpec kSpec{
      {"red-features", "", "red's features over its skill (\"+noroute,-dodge\")"},
      {"blue-features", "", "blue's features over its skill"},
      {"ping", "40", "each sebot's round trip to the server, ms"},
+     {"warmup", "0",
+      "1: the server's lobby waits all along, so the bots put on their warm-up show"},
      {"seed", "1", "the mod's seed and red's hands' seed (blue's is 1000 more)"},
      {"basedir", "", "a folder holding a game folder: play one of its maps (none: the halls)"},
      {"game", "id1", "the game folder under --basedir"},
