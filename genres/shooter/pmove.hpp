@@ -194,9 +194,9 @@ struct MoveResult {
 };
 
 // How deep a player standing at `origin` is in water, as Quake's move works it out: 0 dry, 1 the
-// feet (one unit over the box's bottom), 2 the box's middle, 3 the eyes (22 over the origin); and the
-// water's contents at the feet (`kContentsEmpty` when dry). A client reads its own player's depth
-// off its prediction with it even when no command has run since the server's state.
+// feet (one unit over the box's bottom), 2 the box's middle, 3 the eyes (22 over the origin); and
+// the water's contents at the feet (`kContentsEmpty` when dry). A client reads its own player's
+// depth off its prediction with it even when no command has run since the server's state.
 int water_level(const MoveWorld& world, Vec3f origin, int* watertype = nullptr);
 // The same, read at a game's own heights (`MoveSettings::water_waist`, `water_eyes`).
 int water_level(const MoveWorld& world, Vec3f origin, const MoveSettings& set,
