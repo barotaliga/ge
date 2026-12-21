@@ -336,7 +336,7 @@ bool wave_numbers(Reader& line, Wave& w) {
 
 // A kind of coordinate move: its word, and how the rest of its line fills the move (null: the
 // word is all of it). `notes` is the reader the script's own place is told from.
-struct MoveWord {  // NOLINT(clang-analyzer-optin.performance.Padding): fields in row order
+struct MoveWord {         // NOLINT(clang-analyzer-optin.performance.Padding): fields in row order
   std::string_view word;  // lower case
   MoveKind kind;
   bool (*fill)(Reader& line, Reader& notes, CoordMove& m);

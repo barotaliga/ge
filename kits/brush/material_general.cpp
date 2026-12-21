@@ -353,7 +353,7 @@ Went no_compress(Reader& r) {
   return Went::on;
 }
 
-struct GeneralWord {  // NOLINT(clang-analyzer-optin.performance.Padding): fields in row order
+struct GeneralWord {      // NOLINT(clang-analyzer-optin.performance.Padding): fields in row order
   std::string_view word;  // lower case
   bool prefix;
   Went (*read)(Reader&);
