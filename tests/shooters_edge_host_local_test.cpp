@@ -77,3 +77,32 @@ TEST(the_windows_own_server_ending_by_itself_is_said_and_closed) {
   CHECK(printed(con, "Your game's server has ended."));
   fs::remove_all(root);
 }
+
+TEST(the_administrators_words_reach_the_windows_own_server_and_no_other) {
+  const fs::path root = fs::temp_directory_path() / "ge_host_local_admin";
+  fs::remove_all(root);
+  fs::create_directories(root / "base");
+  ge::server::SpawnAsk ask;
+  ask.root = root.string();
+  ask.port = 27933;
+  ask.extra = {"--offline"};
+  cl::LocalServer s;
+  std::string error;
+  CHECK_MSG(cl::local_start(s, ask, ge::server::sample_game(), error), error);
+  ge::console::Console con(false);
+  con.add_command("status", "status: as before",
+                  [](ge::console::Console& c, const ge::console::Args&) { c.print("before"); });
+  std::string joined;
+  cl::add_local_admin(con, s, [&joined] { return joined; });
+  con.run_now("status");  // on no server: the word it stood over
+  CHECK(printed(con, "before"));
+  joined = "10.0.0.1:27933";
+  con.run_now("kick someone");  // another's server: never this one's console
+  CHECK(printed(con, "kick: you are not hosting a match."));
+  joined = "127.0.0.1:27933";
+  con.run_now("sv echo from-the-window");
+  cl::local_frame(s, con);
+  CHECK(printed(con, "from-the-window"));
+  // Left running: the server closes with `s`, its last lines said to nobody.
+  fs::remove_all(root);
+}

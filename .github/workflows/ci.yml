@@ -30,8 +30,8 @@
 # Speed: every ctest runs its cases in parallel (CTEST_PARALLEL_LEVEL; the labs' smoke pass is
 # cut into slices for it), every row compiles through ccache (Linux, macOS and Windows; restored
 # on every run, saved only from main so pull requests do not churn the cache; the packaging jobs
-# read the test rows' caches), and the lint checks only
-# what the change can reach (tools/lint.sh).
+# read the test rows' caches; the Linux ones the queue reads are cache.yml's, saved minutes after
+# each merge), and the lint checks only what the change can reach (tools/lint.sh).
 name: ci
 
 on:
@@ -43,7 +43,7 @@ on:
   merge_group:
   # THE DAILY RUN: main's whole matrix at 05:00 in Stockholm, every row, the lint over the whole
   # tree and the whole packaging, never cancelled. Cron speaks UTC and Sweden changes its clocks,
-  # so both 03:00 (summer) and 04:00 (winter) fire, and the gates keep the one that is 05:00 there
+  # so both 03:00 (summer) and 04:00 (winter) fire, and `scope` keeps the one that is 05:00 there
   # that day (the other cancels itself, which the main-red issue ignores).
   schedule:
     - cron: "0 3 * * *"
@@ -59,11 +59,11 @@ env:
 # WHERE EACH CHECK RUNS. Linux is checked before every push by `make precheck` (GCC debug+ASan:
 # the build, the lint, the shaders, the tests and the digests the change reaches), so:
 #   - a pull request runs the cheap gates only (and the whole matrix if labelled `full-ci`);
-#   - the merge queue runs the gates and compiles Linux GCC release (`linux-gcc`), so a group
-#     lands in about ten minutes;
+#   - the merge queue runs the gates and compiles Linux GCC release (`linux-gcc`, and beside it
+#     Shooter's Edge with each game alone, `se-alone`), so a group lands in about ten minutes;
 #   - a PUSH TO MAIN runs the platforms precheck cannot: macOS (Apple Clang, arm64) and Windows
 #     (MSVC), each building everything and running the whole suite, plus the Linux GCC release
-#     row (whose compiler cache the queue's compile restores); the package when the push reaches
+#     row; the package when the push reaches
 #     what `ge new` grows or the build;
 #   - THE DAILY RUN (a schedule) runs everything: every Linux row, the lint over the whole tree,
 #     the whole packaging.
@@ -75,7 +75,7 @@ env:
 #   - a draft runs nothing (marking it ready for review runs it);
 #   - a label runs only the gates (no-changelog changes their answer), in a group of its own so it
 #     never cancels the run already going; only `full-ci` runs the matrix;
-#   - each queue run's gates cancel the queue runs whose group GitHub has thrown away (a PR ahead
+#   - each queue run's `scope` job cancels the queue runs whose group GitHub has thrown away (a PR ahead
 #     failed or left, so the queue rebuilt its groups), which would otherwise run to the end;
 #   - every heavy job has a timeout near twice its usual time, so a hung runner frees up.
 # The daily run has a group of its own and is never cancelled either.
@@ -84,8 +84,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'schedule' && github.event_name != 'push' }}
 
 jobs:
-  # The cheap gates, on every run, and the decision what else runs.
-  gates:
+  # What the change touches and which jobs run: every other job waits for this one alone, so it
+  # does nothing else (the cheap gates run beside the heavy jobs, not before them).
+  scope:
     if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -102,6 +103,7 @@ jobs:
       rows: ${{ steps.scope.outputs.rows }}
       compile: ${{ steps.scope.outputs.compile }}
       skip: ${{ steps.scope.outputs.skip }}
+      alone: ${{ steps.alone.outputs.games }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -242,8 +244,7 @@ jobs:
           # (about 100 under ASan, two at a time) passed its 150-minute limit.
           ROWS_DEBUG='{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"tests"},{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"labs","quarter":1},{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"labs","quarter":2},{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"labs","quarter":3},{"os":"ubuntu-24.04","cxx":"g++","preset":"debug","part":"labs","quarter":4}'
           ROWS_LINUX="$ROWS_DEBUG"',{"os":"ubuntu-24.04","cxx":"clang++","preset":"release"},{"os":"ubuntu-24.04-arm","cxx":"g++","preset":"release"}'
-          # Main's push: macOS and the GCC release row (it saves the cache the queue's compile
-          # reads). The daily run and `full-ci`: every row.
+          # Main's push: macOS and the GCC release row. The daily run and `full-ci`: every row.
           if [ "$FULL" = true ]; then ROWS="[$ROW_MAC,$ROW_GCC,$ROWS_LINUX]"; else ROWS="[$ROW_MAC,$ROW_GCC]"; fi
           {
             echo "code=$CODE"
@@ -254,28 +255,46 @@ jobs:
             echo "rows=$ROWS"
           } >> "$GITHUB_OUTPUT"
           echo "event $EVENT, code $CODE, full $FULL, matrix $MATRIX, package $PACKAGE, scaffold $SCAFFOLD, rows $ROWS"
-      - if: steps.scope.outputs.skip != 'true'
-        run: make fmt-check
+      # The games `se-alone` builds by themselves. Quake's holds none of the other modules' files,
+      # so a change that stays inside them, another game or tests cannot move it (`se_shared`,
+      # tools/change-scope.mjs).
+      - name: The games built alone
+        id: alone
+        if: steps.scope.outputs.compile == 'true'
+        env:
+          BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          if node tools/change-scope.mjs --base="$BASE" --github-output | grep -qx se_shared=true; then
+            echo 'games=["q1","q3","rtcw"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'games=["q3","rtcw"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  # The cheap gates, on every run.
+  gates:
+    needs: scope
+    if: needs.scope.outputs.skip != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: make fmt-check
       # tools/agents-index.mjs and tools/skill-lessons.mjs: plain Node, no npm install.
-      - if: steps.scope.outputs.skip != 'true'
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - if: steps.scope.outputs.skip != 'true'
-        run: make agents-check
-      - if: steps.scope.outputs.skip != 'true'
-        run: make libm-check
+      - run: make agents-check
+      - run: make libm-check
       # Shooter's Edge's licence for every SE_GAMES subset, in CMake's script mode (seconds).
-      - if: steps.scope.outputs.skip != 'true'
-        run: make se-games-check
+      - run: make se-games-check
       # tools/release.py's tests, and every fragment valid (docs/publishing.md).
-      - if: steps.scope.outputs.skip != 'true'
-        run: make release-check
+      - run: make release-check
       # The map SDK's Python tests (no ge is built here, so its real builds skip).
-      - if: steps.scope.outputs.skip != 'true'
-        run: make mapsdk-check
+      - run: make mapsdk-check
       - name: A shipped change carries a fragment
-        if: steps.scope.outputs.skip != 'true' && github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'no-changelog')
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'no-changelog')
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -291,8 +310,8 @@ jobs:
 
   test:
     name: test (${{ matrix.os }}, ${{ matrix.cxx }}, ${{ matrix.preset }}${{ matrix.part && format(', {0}{1}', matrix.part, matrix.quarter && format(' {0}/4', matrix.quarter) || '') || '' }})
-    needs: gates
-    if: needs.gates.outputs.code == 'true' && needs.gates.outputs.matrix == 'true'
+    needs: scope
+    if: needs.scope.outputs.code == 'true' && needs.scope.outputs.matrix == 'true'
     runs-on: ${{ matrix.os }}
     # The debug+ASan row's jobs take 90-110 minutes each through a cold compiler cache; the release rows a quarter of one through a warm
     # compiler cache, and 75 minutes through a cold one (a row main has not finished lately); a
@@ -301,7 +320,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.gates.outputs.rows) }}
+        include: ${{ fromJSON(needs.scope.outputs.rows) }}
     env:
       CXX: ${{ matrix.cxx }}
       CMAKE_C_COMPILER_LAUNCHER: ccache
@@ -310,7 +329,7 @@ jobs:
       CCACHE_BASEDIR: ${{ github.workspace }}
       # The debug preset's ASan objects fill about 1.1 GB; at 500 MB the row evicted most of what
       # main saved and hit 20%.
-      CCACHE_MAXSIZE: ${{ matrix.preset == 'debug' && '1500M' || '800M' }}
+      CCACHE_MAXSIZE: ${{ matrix.preset == 'debug' && '1500M' || (startsWith(matrix.os, 'ubuntu') && '1200M' || '800M') }}
     steps:
       # The debug row's 1,200 ASan test executables outgrow the runner's free disk (ld died of a
       # bus error 300 links from the end): the image's Android, .NET, Haskell and CodeQL kits,
@@ -398,10 +417,11 @@ jobs:
 
       - if: ${{ !cancelled() }}
         run: ccache --show-stats
-      # Main's push saves each row's cache. The debug row never runs on a push, so the daily run's
+      # Main's push saves each row's cache, but the Linux release row's: cache.yml has saved that by
+      # then. The debug row never runs on a push, so the daily run's
       # tests job saves it (it builds everything); without that each daily run compiled cold.
       - if: >-
-          ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          ${{ !cancelled() && ((github.event_name == 'push' && github.ref == 'refs/heads/main' && runner.os != 'Linux') ||
           (github.event_name == 'schedule' && matrix.preset == 'debug' && matrix.part == 'tests')) }}
         uses: actions/cache/save@v4
         with:
@@ -428,13 +448,12 @@ jobs:
 
   # Linux GCC, compile only, on every queued group that changes more than prose, `skip-ci`
   # included: the release preset with the tree's -Werror, through main's compiler cache (all of
-  # it, or what a narrow change reaches: the scope step below), then
-  # Shooter's Edge's binaries again without Quake II's module. No pull request row builds with
+  # it, or what a narrow change reaches: the build step below). No pull request row builds with
   # GCC, so without this a GCC-only warning (a missing break, a missing field initializer) lands
   # on main and breaks every thread's precheck.
   linux-gcc:
-    needs: gates
-    if: needs.gates.outputs.compile == 'true'
+    needs: scope
+    if: needs.scope.outputs.compile == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -443,28 +462,14 @@ jobs:
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_MAXSIZE: 800M
+      CCACHE_MAXSIZE: 1200M
+      BASE: ${{ github.event.merge_group.base_sha }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0  # the queue's base, for the Clang check's changed files
-      - name: The week, for the apt cache's key
-        id: week
-        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
-        with:
-          path: .cache/apt
-          key: apt-ubuntu-24.04-${{ hashFiles('tools/setup-ubuntu.sh') }}-${{ steps.week.outputs.week }}
-          restore-keys: apt-ubuntu-24.04-
-      - name: Install the platform's and the GPU's Linux packages
-        timeout-minutes: 15
-        run: sudo tools/setup-ubuntu.sh --cache-dir=.cache/apt
-      - uses: actions/cache@v4
-        with:
-          path: .cache/deps
-          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/*.cmake') }}
-          restore-keys: deps-${{ runner.os }}-${{ runner.arch }}-
-      # The test job's GCC release row, as main last saved it.
+      - uses: ./.github/actions/linux-setup
+      # What cache.yml saved for the newest main it has compiled.
       - uses: actions/cache/restore@v4
         with:
           path: .cache/ccache
@@ -477,51 +482,61 @@ jobs:
       # compiles its own files and every file that includes one, and links the programs and the
       # tests those are in: a change to Quake III Arena's module builds no other game's tests.
       # Anything else is WIDE and builds everything, as every push to main and the daily run do.
-      - name: How much the queued change needs built
-        id: scope
-        env:
-          BASE: ${{ github.event.merge_group.base_sha }}
+      # The Clang check's directory is configured meanwhile (a minute on one core), after the
+      # release preset has unpacked the dependencies both read.
+      - name: Build what the change needs, and configure for the Clang check beside it
         run: |
-          node tools/change-scope.mjs --base="$BASE" | tee -a "$GITHUB_STEP_SUMMARY"
-          node tools/change-scope.mjs --base="$BASE" --github-output >> "$GITHUB_OUTPUT"
-      - name: Build everything (a wide change)
-        if: steps.scope.outputs.scope != 'narrow'
-        run: cmake --build --preset release
-      - name: Build what the change reaches (a narrow change)
-        if: steps.scope.outputs.scope == 'narrow'
-        env:
-          BASE: ${{ github.event.merge_group.base_sha }}
-        run: |
-          node tools/change-scope.mjs --base="$BASE" --targets --build=build/release --link-tests > "$RUNNER_TEMP/targets.txt"
-          echo "$(wc -l < "$RUNNER_TEMP/targets.txt") targets"
-          if [ -s "$RUNNER_TEMP/targets.txt" ]; then xargs ninja -C build/release < "$RUNNER_TEMP/targets.txt"; fi
+          node tools/change-scope.mjs --base="$BASE" | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/scope.txt"
+          cmake --preset clang > "$RUNNER_TEMP/clang.log" 2>&1 &
+          clang=$!
+          if grep -q '^narrow' "$RUNNER_TEMP/scope.txt"; then
+            node tools/change-scope.mjs --base="$BASE" --targets --build=build/release --link-tests > "$RUNNER_TEMP/targets.txt"
+            echo "$(wc -l < "$RUNNER_TEMP/targets.txt") targets"
+            if [ -s "$RUNNER_TEMP/targets.txt" ]; then xargs ninja -C build/release < "$RUNNER_TEMP/targets.txt"; fi
+          else
+            cmake --build --preset release
+          fi
+          wait "$clang" || { cat "$RUNNER_TEMP/clang.log"; exit 1; }
       # Clang's warnings over what the queued change reaches, every generated header now built
       # (tools/clang-syntax.mjs): GCC has passed these files, the macOS build on main has not.
-      - run: make clang-syntax HEADERS=build/release BASE=${{ github.event.merge_group.base_sha }}
-      # Shooter's Edge with Quake II's module left out (SE_GAMES=q1, docs/goals/M60.md): every
-      # binary of the game still links, so no shared file comes to need a module's code. The
-      # shared sources come from the cache the build above just filled. A change that stays
-      # inside game modules, another game or tests cannot move this build (it holds none of
-      # those files), so it runs only when the game's shared code or anything below it is reached.
-      - if: steps.scope.outputs.se_shared == 'true'
-        run: cmake --preset release -B build/release-q1 -DSE_GAMES=q1
-      - if: steps.scope.outputs.se_shared == 'true'
-        run: >-
-          cmake --build build/release-q1 --target shooters_edge shooters_edge_dedicated
-          shooters_edge_setv sebot shooters_edge_hub_bin
-      # The same with Quake III Arena's module alone (SE_GAMES=q3, docs/goals/M65g.md): its rows
-      # of the module tables link with Quake's and Quake II's left out (docs/goals/M73.md), so no
-      # module leans on another and the shared code needs none. Without Quake there is no `sebot`.
-      - run: cmake --preset release -B build/release-q1 -DSE_GAMES=q3
-      - run: >-
-          cmake --build build/release-q1 --target shooters_edge shooters_edge_dedicated
-          shooters_edge_setv shooters_edge_hub_bin shooters_edge_cli
-      # The same with Return to Castle Wolfenstein's module alone (SE_GAMES=rtcw, docs/goals/M77d.md):
-      # a game on the third-generation kit and no classic protocol module, so the shell's client
-      # links everything it reads itself.
-      - run: cmake --preset release -B build/release-q1 -DSE_GAMES=rtcw
-      - run: cmake --build build/release-q1 --target shooters_edge shooters_edge_dedicated
-      - run: ccache --show-stats
+      - run: make clang-syntax HEADERS=build/release BASE="$BASE"
+      - if: ${{ !cancelled() }}
+        run: ccache --show-stats
+
+  # Shooter's Edge with one game's module and no other (SE_GAMES, docs/goals/M60.md, M65g.md,
+  # M73.md, M77d.md), each game on a runner of its own: every binary of the game still links, so no
+  # shared file comes to need a module's code and no module leans on another. `make se-alone`
+  # names what each builds.
+  se-alone:
+    needs: scope
+    if: needs.scope.outputs.compile == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        game: ${{ fromJSON(needs.scope.outputs.alone || '["q3"]') }}
+    env:
+      CXX: g++
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 1200M
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/linux-setup
+      # This game's own cache (cache.yml), or the whole build's: the engine's objects are the same.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/ccache
+          key: ccache-se-alone-${{ matrix.game }}-${{ github.sha }}
+          restore-keys: |
+            ccache-se-alone-${{ matrix.game }}-
+            ccache-ubuntu-24.04-g++-release-
+      - run: ccache --zero-stats
+      - run: make se-alone GAME=${{ matrix.game }}
+      - if: ${{ !cancelled() }}
+        run: ccache --show-stats
 
   # Clang's front end over what a pull request changes (tools/clang-syntax.mjs): -fsyntax-only with
   # the tree's warnings and -Werror, in a directory that is only configured (no compile, no link),
@@ -530,30 +545,15 @@ jobs:
   # bool). A file that needs a header only a whole build generates is left to the queue's run of
   # the same check, after its GCC build (`linux-gcc`).
   clang-syntax:
-    needs: gates
-    if: needs.gates.outputs.code == 'true' && github.event_name == 'pull_request'
+    needs: scope
+    if: needs.scope.outputs.code == 'true' && github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: The week, for the apt cache's key
-        id: week
-        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
-        with:
-          path: .cache/apt
-          key: apt-ubuntu-24.04-${{ hashFiles('tools/setup-ubuntu.sh') }}-${{ steps.week.outputs.week }}
-          restore-keys: apt-ubuntu-24.04-
-      - name: Install the platform's and the GPU's Linux packages
-        timeout-minutes: 15
-        run: sudo tools/setup-ubuntu.sh --cache-dir=.cache/apt
-      - uses: actions/cache/restore@v4
-        with:
-          path: .cache/deps
-          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/*.cmake') }}
-          restore-keys: deps-${{ runner.os }}-${{ runner.arch }}-
+      - uses: ./.github/actions/linux-setup
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -562,8 +562,8 @@ jobs:
   # MSVC on main after every push (and under `full-ci`): its warnings (/W4 /WX) and its CRT are
   # where Linux-built changes break most. A pull request that fears them labels itself `full-ci`.
   windows:
-    needs: gates
-    if: needs.gates.outputs.code == 'true' && needs.gates.outputs.matrix == 'true'
+    needs: scope
+    if: needs.scope.outputs.code == 'true' && needs.scope.outputs.matrix == 'true'
     runs-on: windows-2025
     # Through a cold compiler cache the build alone passes an hour, and a row that never finishes
     # never saves a cache for the next one.
@@ -643,8 +643,8 @@ jobs:
   # else builds it, so a missing include or a desktop-only GPU call broke it unseen. In the queue
   # and on main, where the full matrix runs; Emscripten is cached with the other dependencies.
   web:
-    needs: gates
-    if: needs.gates.outputs.code == 'true' && (needs.gates.outputs.compile == 'true' || needs.gates.outputs.matrix == 'true')
+    needs: scope
+    if: needs.scope.outputs.code == 'true' && (needs.scope.outputs.compile == 'true' || needs.scope.outputs.matrix == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -678,8 +678,8 @@ jobs:
   # change to the lint's rules lints them all. `make precheck` runs both before every push (the
   # lint and the shaders do not depend on the platform), so here only under `full-ci`.
   lint:
-    needs: gates
-    if: needs.gates.outputs.code == 'true' && needs.gates.outputs.full == 'true'
+    needs: scope
+    if: needs.scope.outputs.code == 'true' && needs.scope.outputs.full == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -688,28 +688,12 @@ jobs:
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_MAXSIZE: 800M
+      CCACHE_MAXSIZE: 1200M
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: The week, for the apt cache's key
-        id: week
-        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-      # The test row's apt cache (the same image): tools/setup-ubuntu.sh, above.
-      - uses: actions/cache@v4
-        with:
-          path: .cache/apt
-          key: apt-ubuntu-24.04-${{ hashFiles('tools/setup-ubuntu.sh') }}-${{ steps.week.outputs.week }}
-          restore-keys: apt-ubuntu-24.04-
-      - name: Install the platform's Linux packages
-        timeout-minutes: 15
-        run: sudo tools/setup-ubuntu.sh --cache-dir=.cache/apt
-      - uses: actions/cache@v4
-        with:
-          path: .cache/deps
-          key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/*.cmake') }}
-          restore-keys: deps-${{ runner.os }}-${{ runner.arch }}-
+      - uses: ./.github/actions/linux-setup
       # The same compiler and preset as the g++ release row: share its cache.
       - uses: actions/cache/restore@v4
         with:
@@ -731,12 +715,12 @@ jobs:
   # The installed package consumed on Windows and macOS (Linux too under `full-ci`), and ge
   # growing a new repo when the change reaches it: on main when a push reaches them, daily.
   packaging:
-    needs: gates
-    if: needs.gates.outputs.code == 'true' && needs.gates.outputs.package == 'true'
+    needs: scope
+    if: needs.scope.outputs.code == 'true' && needs.scope.outputs.package == 'true'
     uses: ./.github/workflows/packaging.yml
     with:
-      linux: ${{ needs.gates.outputs.full == 'true' }}
-      scaffold: ${{ needs.gates.outputs.scaffold == 'true' }}
+      linux: ${{ needs.scope.outputs.full == 'true' }}
+      scaffold: ${{ needs.scope.outputs.scaffold == 'true' }}
 
   # THE ENGINE STAYS FREE OF GPL CODE: every MPL-2.0 file of the tree against every GPL source in
   # .agents/skills/lift/gpl-sources.json, function by function (tools/similarity.mjs audit, lift
@@ -746,8 +730,8 @@ jobs:
   # every event the gates run on: it reads the whole tree, so a change anywhere can only be judged
   # with all of it.
   gpl-audit:
-    needs: gates
-    if: needs.gates.outputs.skip != 'true'
+    needs: scope
+    if: needs.scope.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
@@ -761,14 +745,13 @@ jobs:
         with:
           path: .cache/gpl-sources
           key: gpl-sources-${{ hashFiles('.agents/skills/lift/gpl-sources.json') }}
-      - run: make gpl-audit ARGS="--html=gpl-audit.html"
-      # Our GPL directories against the same sources: a rewrite that traces back to what it was
-      # written from fails, unless it is listed as open under its roadmap row (lift skill § 7).
-      - if: always()
-        run: make gpl-trace ARGS="--html=gpl-trace.html"
-      # Our own code across the licence line, whole (precheck runs it on the changed files).
-      - if: always()
-        run: make gpl-tree ARGS="--html=gpl-tree.html"
+      # The three audits side by side, a core and under 3 GB each, every one finished whatever the
+      # others say (-k), each one's output whole (-O): our MPL files against the GPL sources; our
+      # GPL directories against the same sources (a rewrite that traces back to what it was written
+      # from fails, unless it is listed as open under its roadmap row, lift skill § 7); and our own
+      # code across the licence line (precheck runs all three on the changed files).
+      - run: node tools/similarity.mjs fetch
+      - run: make -j3 -k -Otarget gpl-audit gpl-trace gpl-tree AUDIT_HTML=1
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -781,7 +764,7 @@ jobs:
 
   # The one check the ruleset requires: every job above passed, or was skipped by the rules.
   required:
-    needs: [gates, gpl-audit, test, linux-gcc, clang-syntax, windows, web, lint, packaging]
+    needs: [scope, gates, gpl-audit, test, linux-gcc, se-alone, clang-syntax, windows, web, lint, packaging]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10

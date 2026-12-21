@@ -10,7 +10,8 @@
 //   the way across each new texel), the player's texture-detail setting halves the sides of a
 //   picture whose material allows it (a 2 x 2 box, sums shifted down, never rounded), and the
 //   smaller levels are the same box again down to 1 x 1. A picture without levels is drawn from
-//   its one level.
+//   its one level. A game that brightens its pictures rather than its display does it at the kept
+//   size, before the smaller levels (`MaterialLook::picture_gamma`).
 // - **THE MAP'S LIGHT IS STORED DARK**: lightmap texels and vertex colours are shifted up
 //   `MaterialLook::light_bits` (a channel past 255 brings all three down together, so the hue
 //   holds). A curved patch's colours are blended from its control points AFTER the shift.
@@ -54,7 +55,7 @@
 // ge:keywords round-down resample overbright light-bits lightmap vertex-colour run sort stage
 // ge:keywords stage-record wave-table tcmod turbulence scroll rotate stretch prepare_picture
 // ge:keywords build_material_scene fill_stage wave_value fog fog-pass fog-volume fog_factor deform
-// ge:keywords deformvertexes autosprite sprite_quad bulge q3
+// ge:keywords deformvertexes autosprite sprite_quad bulge q3 picture_gamma brightness
 // ge:skill brush render
 // ge:test tests/brush_material_scene_test.cpp
 #pragma once
@@ -84,6 +85,11 @@ struct MaterialLook {
   float light_scale = 0.5f;
   int display_bits = 1;       // the finished frame shifted up this many bits, clamped at 255
   uint32_t most_side = 4096;  // no picture side is kept larger
+  // A picture's colours brightened as it is made, c to 255 (c / 255)^(1 / picture_gamma), held to
+  // 0.5 to 3, its alpha as it was; 1 leaves every byte. Pictures with smaller levels, and one
+  // without that was shrunk to its kept size; never the map's light, a vertex's colour, the fog
+  // or a video's frame. Apart from the display's own gamma, which grades the whole frame.
+  float picture_gamma = 1;
   // A curved patch's column is drawn while its level of detail is at most this over the
   // distance to the patch (`patch_columns`); below 0 only the columns that always stay are.
   float patch_detail = 250;
@@ -397,7 +403,8 @@ struct StageDeform {
 // depth[3]) and the eye's (`eye_depth`), by whether the eye is `outside` the fog. `fade`: how
 // the stage's own colour gives way at each vertex (FogFade's number). `flat`: how the draw's
 // colour gives way to the flat fog of a frame it is played over (material_draw_internal.hpp's
-// `flat_fade`), set for each draw whether or not it lies in a fog volume.
+// `flat_fade`), or in the classic picture which distance fog it takes; set for each draw whether
+// or not it lies in a fog volume.
 struct StageFog {
   float distance[4] = {};
   float depth[4] = {};

@@ -206,21 +206,26 @@ std::vector<uint8_t> moon_kind_colour(int kind) {
   return decode(colour_png(kind), kMoonColourWidth, kMoonColourHeight, 3);
 }
 
-MoonMaps create_moon_maps(gpu::Device& device) {
-  const int kinds = static_cast<int>(moon_kinds().size());
-  MoonMaps m;
-  // A map that does not decode is drawn at its mean, as the kind's tint alone. The maps are
-  // decoded and their mips worked once a process (about 0.1 s): every world's sky uploads them.
-  static const Prepared albedo =
-      prepare_array(kMoonMapsWidth, kMoonMapsHeight, kinds, 1, [](int k) {
+namespace {
+
+// The maps decoded and their mips worked once a process (about 0.1 s; render/bakes.hpp starts
+// them early): every world's sky only uploads them. A map that does not decode is drawn at its
+// mean, as the kind's tint alone.
+const Prepared& albedo_prepared() {
+  static const Prepared albedo = prepare_array(
+      kMoonMapsWidth, kMoonMapsHeight, static_cast<int>(moon_kinds().size()), 1, [](int k) {
         std::vector<uint8_t> map = moon_kind_map(k);
         if (map.empty())
           map.assign(static_cast<size_t>(kMoonMapsWidth) * kMoonMapsHeight,
                      static_cast<uint8_t>(kMoonMapMean));
         return map;
       });
-  static const Prepared colour =
-      prepare_array(kMoonColourWidth, kMoonColourHeight, kinds, 4, [](int k) {
+  return albedo;
+}
+
+const Prepared& colour_prepared() {
+  static const Prepared colour = prepare_array(
+      kMoonColourWidth, kMoonColourHeight, static_cast<int>(moon_kinds().size()), 4, [](int k) {
         const std::vector<uint8_t> rgb = moon_kind_colour(k);
         const size_t n = static_cast<size_t>(kMoonColourWidth) * kMoonColourHeight;
         std::vector<uint8_t> rgba(n * 4, 128);
@@ -229,6 +234,21 @@ MoonMaps create_moon_maps(gpu::Device& device) {
         }
         return rgba;
       });
+  return colour;
+}
+
+}  // namespace
+
+void prepare_moon_maps() {
+  (void)albedo_prepared();
+  (void)colour_prepared();
+}
+
+MoonMaps create_moon_maps(gpu::Device& device) {
+  const int kinds = static_cast<int>(moon_kinds().size());
+  MoonMaps m;
+  const Prepared& albedo = albedo_prepared();
+  const Prepared& colour = colour_prepared();
   m.albedo = upload_array(device, "sky.moon_maps", albedo, wgpu::TextureFormat::R8Unorm);
   m.colour = upload_array(device, "sky.moon_colours", colour, wgpu::TextureFormat::RGBA8Unorm);
   m.albedo_view = array_view(m.albedo, kinds);

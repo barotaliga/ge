@@ -46,7 +46,7 @@ description: "Use for CMake, presets, the Makefile, compiler flags, adding a dep
   from an empty tree in 18 steps where it took 2,345, and no test links both games. A library
   reached through no header is named in the test, `// test-links: <target>` (`testing` skill).
 - **Who uses it**: precheck's build step (`PRECHECK_WIDE=1` turns it off) and the merge queue's
-  `linux-gcc` compile, which also skips the `SE_GAMES=q1` build when the change stays inside game
+  `linux-gcc` compile, and `se-alone` skips the `SE_GAMES=q1` build when the change stays inside game
   modules, another game or tests (`se_shared=false`). `make build`, every push to main, the daily
   run and `full-ci` build everything: main's runs are the only ones on Windows and macOS, and a
   push there may answer for commits whose own runs were replaced, so they are never narrowed.
@@ -162,18 +162,20 @@ commit hash with a stamp file (`cmake/Quic.cmake`'s picotls). Include such libra
 
 ## CI (`.github/workflows/ci.yml`)
 
-Jobs: `gates` (clang-format, `tools/check-agents.sh`, libm, release-check, the changeset rule,
-and the decision what else runs), `clang-syntax` (Clang's warnings on a pull request's changed
-files, below), `linux-gcc` (the queue's compile), `lint` (clang-tidy), `test`
+Jobs: `scope` (the decision what runs, half a minute; every job waits for it alone, so nothing slow
+goes in it), `gates` (clang-format, `tools/check-agents.sh`, libm, release-check, the changeset
+rule, beside the heavy jobs), `gpl-audit` (the three licence audits side by side), `clang-syntax`
+(Clang's warnings on a pull request's changed files, below), `linux-gcc` (the queue's compile),
+`se-alone` (Shooter's Edge with one game's module, a runner a game, `make se-alone GAME=q3`), `lint` (clang-tidy), `test`
 (macOS Clang and Linux GCC release; in the daily run and under `full-ci` also Linux x64 GCC debug
 and Clang release, and Linux arm64 GCC), `windows` (MSVC), `packaging`
 (`packaging.yml`, called), and `required`, the ONE check the ruleset requires. `fail-fast:
 false`, so one row's golden failure shows alongside the others.
 
 - **The matrix runs on main, not on pull requests** (Niclas, 2026-11-12): Linux is `make
-  precheck`'s, run in the container before every push, so a pull request runs `gates` only and the
-  merge queue adds `linux-gcc`; a push to main runs `windows`, the macOS and Linux GCC release
-  rows (that row saves the cache `linux-gcc` restores) and `packaging` when the push reaches
+  precheck`'s, run in the container before every push, so a pull request runs the gates, the audits and `clang-syntax` only and the
+  merge queue adds `linux-gcc` and `se-alone`; a push to main runs `windows`, the macOS and Linux GCC release
+  rows and `packaging` when the push reaches
   `engine/cli`, `engine/play`, `engine/lab`, the templates or the build. A change to prose alone
   runs `gates` only. `full-ci` on a pull request runs everything the daily run does. `required` passes when every job passed or was
   skipped by the rules, so a skipped row never leaves a check pending: a new job joins its
@@ -188,10 +190,16 @@ false`, so one row's golden failure shows alongside the others.
   cancels itself; every row, the whole-tree lint, the whole packaging, in a concurrency group of
   its own that nothing cancels); a draft runs nothing until it is marked ready; a label other than
   `full-ci` runs the gates alone, in its own concurrency group, so it never cancels the run going;
-  each queue run's gates cancel the queue runs whose group ref is gone (the queue rebuilt), so
+  each queue run's `scope` cancels the queue runs whose group ref is gone (the queue rebuilt), so
   nobody cancels stale queue runs by hand any more; the heavy jobs time out at about twice their
   usual time. GitHub cannot cap a job kind by count (a concurrency group cancels its pending
   job), so there is no cap on macOS or Windows jobs.
+- **The queue's compiler cache is `cache.yml`'s.** Every push to main compiles there what the queue
+  compiles (`linux-gcc`'s build and each `se-alone` game) and saves it within minutes, because
+  ci.yml's own runs on main wait for one another and lag several merges behind. The caches share
+  the repository's 10 GB, so each row keeps its two newest. A size limit a build fills
+  (`ccache --show-stats`: cleanups above zero, size at the limit) evicts what the next run needs:
+  raise it. Linux jobs share their setup, `.github/actions/linux-setup`.
 - **Kept fast**: ctest runs four cases at
   once (`CTEST_PARALLEL_LEVEL`; `make test` uses every core), the labs' smoke pass is
   `GE_LABS_SHARDS` (12) CTest cases (`labs_smoke_1`..`_12`, `labs --all --smoke --shard=I/N`) and

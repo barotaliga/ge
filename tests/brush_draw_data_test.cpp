@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "brush/app/draw_data.hpp"
@@ -1025,6 +1026,59 @@ TEST(a_pad_teleporter_gets_a_column_kept_apart_from_the_faces) {
     CHECK(v.kind == ba::kTele);
     const double dx = v.pos[0] - at[0], dz = v.pos[2] - at[2];
     CHECK(std::abs(std::sqrt(dx * dx + dz * dz) - 20 * ge::brush::kUnitM) < 1e-4);
+  }
+}
+
+TEST(a_46_maps_teleporter_field_carries_the_way_down_from_its_top) {
+  // The field's corners say how far below its top they lie, so it fades out up there; read
+  // without the fields, the same faces are plain ones.
+  namespace br = ge::brush;
+  br::Fixture f = br::sample_fixture();
+  f.rooms[1].wall = "models/mapobjects/teleporter/energy";  // the east door's walls
+  std::vector<uint8_t> file;
+  std::string error;
+  CHECK_MSG(br::write_bsp(f, br::Family::v46, &file, &error), error);
+  ba::Pack pack;
+  pack.bytes = file;
+  pack.files.push_back({"maps/hall.bsp", 0, uint32_t(file.size())});
+  // With the lightmaps the writer gave them, then lit by their vertices, as a placed model's faces
+  // are (the pad and its column are one): each face's page is -1.
+  const auto word = [&](size_t at) {
+    uint32_t w = 0;
+    std::memcpy(&w, &pack.bytes[at], 4);
+    return w;
+  };
+  const size_t faces = word(8 + 8 * 13), faces_size = word(12 + 8 * 13);
+  for (const auto& [fields, by_vertices] : {std::pair{false, false}, {true, false}, {true, true}}) {
+    for (size_t at = faces; by_vertices && at + 104 <= faces + faces_size; at += 104)
+      std::memset(&pack.bytes[at + 28], 0xff, 4);
+    br::ReadOptions read;
+    read.portal_fields = fields;
+    ba::Scene s;
+    CHECK_MSG(
+        ba::load_scene(pack, "maps/hall.bsp", grey_palette(), &s, &error, {}, {}, nullptr, read),
+        error);
+    int tops = 0, feet = 0, marked = 0;
+    for (size_t si = 0; si < s.map.surfaces.size(); ++si) {
+      if (!br::portal_field_name(s.map.textures[s.map.surfaces[si].texture].name)) continue;
+      const auto [first, count] = s.face_runs[si];
+      float foot = 1e30f, top = -1e30f;
+      for (uint32_t i = first; i < first + count; ++i) {
+        const float y = s.vertices[s.indices[i]].pos[1];
+        foot = std::min(foot, y), top = std::max(top, y);
+      }
+      for (uint32_t i = first; i < first + count; ++i) {
+        const ba::DrawVertex& v = s.vertices[s.indices[i]];
+        CHECK((v.kind == ba::kTele) == fields);
+        if (v.kind != ba::kTele) continue;
+        ++marked;
+        CHECK(v.lm[0] == -1 && (v.styles & ba::kTeleGlowMark) != 0);
+        if (top - foot < 1e-3f) continue;
+        if (v.pos[1] == top) ++tops, CHECK(v.lm[1] == -1);
+        if (v.pos[1] == foot) ++feet, CHECK(v.lm[1] == -2);
+      }
+    }
+    CHECK((marked > 0) == fields && (tops > 0) == fields && (feet > 0) == fields);
   }
 }
 
