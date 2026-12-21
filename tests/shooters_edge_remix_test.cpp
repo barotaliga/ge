@@ -507,6 +507,29 @@ TEST(a_game_on_its_own_server_is_remixed_but_never_the_other_game) {
 #endif
 }
 
+#if SE_REMIX_Q1_Q3
+// The settings a map asked for inside a running match sends are the ones typed since it started,
+// not the ones the window last opened its files for.
+TEST(a_running_match_s_next_map_takes_the_remix_settings_as_they_stand_now) {
+  const std::vector<cl::KnownGame> games = {{"q1", "/games/one", cl::Edition::full},
+                                            {"q3", "/games/three", cl::Edition::full}};
+  cl::RemixSettings s;
+  for (const auto& [name, value] : cl::own_server_remix(s, "q3", games, false))
+    CHECK_MSG(value.empty(), name);
+  s.enabled = true;
+  s.physics = "q1";
+  const auto physics = [&](bool mod_rules) {
+    for (const auto& [name, value] : cl::own_server_remix(s, "q3", games, mod_rules))
+      if (name == "sv_physics") return value;
+    return std::string("missing");
+  };
+  CHECK(physics(false) == "q1");
+  CHECK(physics(true).empty());  // a mod keeps its own
+  s.physics = "q3";
+  CHECK(physics(false).empty());
+}
+#endif
+
 TEST(cr_items_names_whose_items_a_map_gets) {
   ge::console::Cvars cvars;
   cl::RemixSettings s;

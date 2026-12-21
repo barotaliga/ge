@@ -20,8 +20,10 @@
 #include "brush/trace.hpp"
 #include "core/num_text.hpp"
 #include "gen3/oob.hpp"
+#include "shooter/collision_sets.hpp"
 #include "shooters_edge/net/match_record.hpp"
 #include "shooters_edge/net/net_module.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
 #include "shooters_edge/q3/client/q3_loading.hpp"
@@ -412,13 +414,20 @@ void q3_remote_world(Remote& r, const ge::brush::Map* level) {
   Q3Remote& q = q3_remote(r);
   q.tracer.reset();
   q.solids.reset();
-  Q3Predict fresh;
+  Q3Predict fresh;  // what the server told of the level stays
   fresh.fixed_msec = q.predict.fixed_msec;
   fresh.no_footsteps = q.predict.no_footsteps;
+  fresh.game_type = q.predict.game_type;
   fresh.worn = q.predict.worn;
+  fresh.worn_items = q.predict.worn_items;
+  fresh.feel = q.predict.feel;
+  fresh.collision = q.predict.collision;
+  fresh.body = q.predict.body;
   q.predict = fresh;
   if (level == nullptr || level->family != ge::brush::Family::v46) return;
-  q.tracer = std::make_shared<ge::brush::BrushTracer>(*level, ge::brush::TraceRules::q3);
+  const ge::shooter::CollisionSet* worn = q.predict.collision;
+  q.tracer = std::make_shared<ge::brush::BrushTracer>(
+      *level, worn != nullptr ? worn->trace_rules : ge::brush::TraceRules::q3);
   q.solids = std::make_shared<Q3SolidWorld>();
   q.solids->map = server::q3_brush_collide(*q.tracer);
   q.predict.solids = q.solids.get();
@@ -687,6 +696,11 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
         q.predict.fixed_msec = std::atoi(ge::gen3::packet_info_value(system, "pmove_msec").c_str());
       q.predict.worn = nullptr;
       q.predict.worn_items = nullptr;
+      if (const auto* physics = shooters_edge::profiles::q3_physics_as(
+              ge::gen3::packet_info_value(system, "sv_physics"))) {
+        q.predict.feel = physics->feel;
+        q.predict.collision = ge::shooter::collision_by_number(physics->collision);
+      }
       q.predict.body = ge::shooter::body_boxes(ge::gen3::packet_info_value(system, "sv_body"));
       if (const auto* wear =
               shooters_edge::server::q3_wear(ge::gen3::packet_info_value(system, "sv_wear"))) {

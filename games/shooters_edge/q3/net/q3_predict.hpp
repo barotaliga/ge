@@ -70,6 +70,10 @@ struct Q3Predict {
   // Another game's armour, health and ammunition in the items' places, so a pickup runs ahead by
   // its rule (q3/defs/q3_worn_items.hpp); null: the game's own.
   const ge::classic::Q3WornItems* worn_items = nullptr;
+  // Another game's physics under the body (the server's `sv_physics`, its system info): its
+  // ground, air and water and its collision set (null: the game's own).
+  ge::classic::Q3Feel feel{};
+  const ge::shooter::CollisionSet* collision = nullptr;
   // Another game's boxes for the body (the server's `sv_body`, its system info), so the guess
   // stands, crouches and fits where the server's move does; null: the game's own.
   const ge::shooter::BodyBoxes* body = nullptr;
