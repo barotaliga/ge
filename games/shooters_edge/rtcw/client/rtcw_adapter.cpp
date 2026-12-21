@@ -29,6 +29,7 @@
 #include <utility>
 #include <vector>
 
+#include "gen3/screen_parts.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
@@ -53,49 +54,15 @@ constexpr BackLayer kSmokeLayers[] = {{1.5, 0.75, 0.025, 0.05, 0.3f}, {0.5, 0.25
 // The logo's place on the 640 x 480 screen: from 192 across and 70 down, 256 by 128.
 constexpr int kLogoX = 192, kLogoY = 70, kLogoW = 256, kLogoH = 128;
 
-// Channel `c` of `img` at (s, t) in its own repeats, between its four nearest texels.
-float texel_mix(const ge::assets::Image& img, double s, double t, int c) {
-  const double x = s * img.width - 0.5, y = t * img.height - 0.5;
-  const double fx = std::floor(x), fy = std::floor(y);
-  const auto wrap = [](int64_t v, int n) { return int(((v % n) + n) % n); };
-  const int left = wrap(int64_t(fx), img.width), right = wrap(int64_t(fx) + 1, img.width);
-  const int top = wrap(int64_t(fy), img.height), low = wrap(int64_t(fy) + 1, img.height);
-  const auto px = [&](int tx, int ty) {
-    return float(img.rgba[(size_t(ty) * size_t(img.width) + size_t(tx)) * 4 + size_t(c)]);
-  };
-  const auto ax = float(x - fx), ay = float(y - fy);
-  const float upper = px(left, top) + (px(right, top) - px(left, top)) * ax;
-  const float lower = px(left, low) + (px(right, low) - px(left, low)) * ax;
-  return upper + (lower - upper) * ay;
-}
-
 bool usable(const ge::assets::Image& img) {
   return img.width > 0 && img.height > 0 &&
          img.rgba.size() >= size_t(img.width) * size_t(img.height) * 4;
 }
 
-// The console's colours: white lines, chat green, a team's cyan, a whisper magenta, a dark foot.
-ge::ui::ConsoleStyle console_style() {
-  ge::ui::ConsoleStyle st;
-  const ge::ui::Color white = ge::ui::hex(0xffffff);
-  st.kinds = {white,
-              white,
-              ge::ui::hex(0x00ff00),
-              ge::ui::hex(0x00ffff),
-              ge::ui::hex(0xff00ff),
-              ge::ui::hex(0x00ff00),
-              white,
-              ge::ui::hex(0xffff00)};
-  st.input = white;
-  st.cursor = white;
-  st.edge = ge::ui::hex(0x000000, 0.6f);
-  st.edge_px = 2;
-  st.list_fill = ge::ui::hex(0x000000, 0.9f);
-  st.list_lit = ge::ui::hex(0x404040);
-  st.notify_band = ge::ui::hex(0x000000, 0.0f);  // the game writes its notices on the view
-  st.image_focus_y = 0;
-  st.cursor_glyph = 11;  // the sheet's box cell
-  return st;
+// A content picture as the screen's image; none when it did not open or holds nothing.
+std::optional<ge::ui::Image> as_ui(std::optional<ge::assets::Image> pic) {
+  if (!pic || !usable(*pic)) return std::nullopt;
+  return ge::ui::Image{.width = pic->width, .height = pic->height, .rgba = std::move(pic->rgba)};
 }
 
 struct ConsolePictures {
@@ -121,8 +88,8 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
   out.menu.console_glyphs.width = sheet->width;
   out.menu.console_glyphs.height = sheet->height;
   out.menu.console_glyphs.rgba = std::move(sheet->rgba);
-  out.menu.console_style = console_style();
-  out.menu.console_glyph_width = 0.5f;  // its console's letters: half as wide as tall
+  out.menu.console_style = ge::gen3::console_style(ge::ui::hex(0x000000, 0.6f));  // a dark foot
+  out.menu.console_glyph_width = ge::gen3::kConsoleGlyphWidth;
   ge::ui::Image still;
   rtcw_console_back(layers->smoke, layers->logo, 0, still);
   out.menu.pictures.emplace("conback", std::move(still));
@@ -132,20 +99,17 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
   return out;
 }
 
+// Its ten marks, each drawn over 24 pixels of the 640 x 480 screen.
 bool crosshairs(const GameAdapter&, const SearchPath& files, CrosshairMarks& out) {
-  constexpr float kDrawnSize = 24;
-  for (char c = 'a'; c <= 'j'; c++) {
-    std::optional<ge::assets::Image> mark =
-        ge::classic::content::open_picture(files, std::string("gfx/2d/crosshair") + c + ".tga");
-    if (!mark || !usable(*mark)) break;
-    ge::ui::Image& into = out.marks.emplace_back();
-    into.width = mark->width;
-    into.height = mark->height;
-    into.rgba = std::move(mark->rgba);
-  }
-  if (out.marks.empty()) return false;
-  out.density = static_cast<float>(out.marks[0].width) / kDrawnSize;
-  return true;
+  ge::gen3::CrosshairSet set;
+  const bool found = ge::gen3::crosshair_marks(
+      [&files](const std::string& path) {
+        return as_ui(ge::classic::content::open_picture(files, path));
+      },
+      24, set);
+  out.marks = std::move(set.marks);
+  out.density = set.density;
+  return found;
 }
 
 bool no_held_weapons(const GameAdapter&, const SearchPath&,
@@ -203,12 +167,13 @@ void rtcw_console_back(const ge::assets::Image& smoke, const ge::assets::Image& 
         if (!has_smoke) break;
         const double s = u * l.across + whole(l.drift_s * time_s);
         const double t = v * l.down + whole(l.drift_t * time_s);
-        for (int c = 0; c < 3; ++c) sum[c] += texel_mix(smoke, s, t, c) * l.bright;
+        for (int c = 0; c < 3; ++c) sum[c] += ge::gen3::sample_picture(smoke, s, t, c) * l.bright;
       }
       if (has_logo && x >= kLogoX && x < kLogoX + kLogoW && y >= kLogoY && y < kLogoY + kLogoH) {
         const double ls = (x - kLogoX + 0.5) / kLogoW, lt = (y - kLogoY + 0.5) / kLogoH;
-        const float a = texel_mix(logo, ls, lt, 3) / 255.0f;
-        for (int c = 0; c < 3; ++c) sum[c] = sum[c] * (1 - a) + texel_mix(logo, ls, lt, c) * a;
+        const float a = ge::gen3::sample_picture(logo, ls, lt, 3) / 255.0f;
+        for (int c = 0; c < 3; ++c)
+          sum[c] = sum[c] * (1 - a) + ge::gen3::sample_picture(logo, ls, lt, c) * a;
       }
       uint8_t* px = &out.rgba[(size_t(y) * kBackWidth + size_t(x)) * 4];
       for (int c = 0; c < 3; ++c) px[c] = uint8_t(std::min(255.0f, sum[c] + 0.5f));
