@@ -98,7 +98,7 @@ Run serve_one(const Level& level, double seconds) {
   gn::open_pipe_transport(socket, gn::DatagramPipe{wire_send, wire_receive, &wire});
   auto serve = std::make_unique<cn::RtcwServe<kRelease>>();
   cn::RtcwServeConfig config;
-  config.server.max_clients = 8;
+  config.host.server.max_clients = 8;
   config.rules.game_type =
       kRelease == gc::RtcwRelease::kSingle ? gc::kRtcwGameSingle : gc::kRtcwGameObjective;
   config.rules.entity_script = level.entity_script;
