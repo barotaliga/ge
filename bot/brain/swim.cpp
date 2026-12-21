@@ -45,7 +45,8 @@ float out_time(const MoveWorld& world, const MoveSettings& set, Vec3f from, Vec3
 }
 
 // A walk off a dry node at `from` toward the water at `to` (below it), run on the move: its time
-// when it is swimming (waist deep or more) within `near` across of `to` within `seconds`, else -1.
+// when it is swimming (waist deep or more) within `near` of `to`, across and up, within `seconds`,
+// else -1.
 float fall_in_time(const MoveWorld& world, const MoveSettings& set, Vec3f from, Vec3f to,
                    float near, float seconds) {
   MoveState s;
@@ -62,7 +63,11 @@ float fall_in_time(const MoveWorld& world, const MoveSettings& set, Vec3f from, 
     c.forward = d.x * d.x + d.y * d.y > 12 * 12 ? 320 : 0;  // over the water: let it fall
     run_command(s, c, set, world);
     const Vec3f e = s.origin - to;
-    if (s.waterlevel >= 2 && e.x * e.x + e.y * e.y < near * near)
+    // At its cell, not only over it (`sinkin`): q2ctf1's well, its top cell in that column
+    // 160 units under the surface, was "reached" on landing in 0.7 s; from the surface the swim
+    // down cost more than out, along the ledge and off it again, and swimmers went round that
+    // loop for a minute.
+    if (s.waterlevel >= 2 && e.x * e.x + e.y * e.y < near * near && std::fabs(e.z) < near)
       return static_cast<float>(i + 1) * 0.013f;
   }
   return -1;
