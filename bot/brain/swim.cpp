@@ -236,12 +236,53 @@ SwimNavCounts nav_add_swim(const MoveWorld& world, NavGraph& g, std::span<const 
   g.swim_nz = nz;
   g.swim_node.assign(n, -1);
   g.swim_first = static_cast<int32_t>(floors);
+  // The water a swimmer can be in, and how far each cell of it lies from air: from the cells a
+  // swimmer rises out of into air, breadth first through the water (`breath_reach`).
+  std::vector<uint8_t> swum(n, 0);
+  for (int32_t k = 0; k < nz; k++)
+    for (int32_t j = 0; j < ny; j++)
+      for (int32_t i = 0; i < nx; i++) swum[index(i, j, k)] = swum_at(world, centre(i, j, k));
+  constexpr uint16_t kFar = 0xffff;
+  std::vector<uint16_t> to_air(n, kFar);
+  std::vector<int32_t> queue;
+  for (int32_t k = 0; k < nz; k++)
+    for (int32_t j = 0; j < ny; j++)
+      for (int32_t i = 0; i < nx; i++) {
+        const size_t c = index(i, j, k);
+        if (!swum[c]) continue;
+        const Vec3f up = centre(i, j, k) + Vec3f{0, 0, cell};
+        if (k + 1 < nz && swum[index(i, j, k + 1)]) continue;
+        if (water_contents(world, up) != kContentsEmpty) continue;  // the head out in air
+        to_air[c] = 0;
+        queue.push_back(static_cast<int32_t>(c));
+      }
+  static const int32_t kNear[6][3] = {{1, 0, 0},  {-1, 0, 0}, {0, 1, 0},
+                                      {0, -1, 0}, {0, 0, 1},  {0, 0, -1}};
+  for (size_t q = 0; q < queue.size(); q++) {
+    const auto c = static_cast<size_t>(queue[q]);
+    const auto i = static_cast<int32_t>(c % static_cast<size_t>(nx));
+    const auto j = static_cast<int32_t>((c / static_cast<size_t>(nx)) % static_cast<size_t>(ny));
+    const auto k = static_cast<int32_t>(c / (static_cast<size_t>(nx) * static_cast<size_t>(ny)));
+    for (const auto& s : kNear) {
+      const int32_t a = i + s[0], b = j + s[1], e = k + s[2];
+      if (a < 0 || b < 0 || e < 0 || a >= nx || b >= ny || e >= nz) continue;
+      const size_t d = index(a, b, e);
+      if (!swum[d] || to_air[d] != kFar) continue;
+      to_air[d] = static_cast<uint16_t>(to_air[c] + 1);
+      queue.push_back(static_cast<int32_t>(d));
+    }
+  }
+  const auto breath_cells = static_cast<int32_t>(set.breath_reach / cell);
   // The swim nodes, in cell order.
   for (int32_t k = 0; k < nz; k++)
     for (int32_t j = 0; j < ny; j++)
       for (int32_t i = 0; i < nx; i++) {
         const Vec3f c = centre(i, j, k);
-        if (!swum_at(world, c)) continue;
+        if (!swum[index(i, j, k)]) continue;
+        if (to_air[index(i, j, k)] > breath_cells) {
+          out.breathless++;
+          continue;
+        }
         NavNode node;
         node.origin = c;
         node.col = node.row = -1;
