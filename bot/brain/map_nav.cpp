@@ -1661,7 +1661,8 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
       }
       // The hot file's: rocket jumps only (a grenade jump is the book's bridges' way in).
       sb::NavTrickSettings hs;
-      out.hot_tricks_made = sb::nav_add_tricks(out.world, out.move, graph, out.hot_tricks, back, hs);
+      out.hot_tricks_made =
+          sb::nav_add_tricks(out.world, out.move, graph, out.hot_tricks, back, hs);
     }
   }
   // The traps: nodes no way on foot leads back from to the main part's core (a room a rocket jump
