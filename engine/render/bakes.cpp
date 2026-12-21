@@ -13,6 +13,8 @@
 #include "render/blackbody.hpp"
 #include "render/clouds.hpp"
 #include "render/marks.hpp"
+#include "render/moon_maps.hpp"
+#include "render/stars.hpp"
 
 namespace ge::render {
 
@@ -51,6 +53,8 @@ void start_bakes() {
     noise_baked.store(true, std::memory_order_release);
     (void)mark_atlas();
     atlas_baked.store(true, std::memory_order_release);
+    (void)star_texture_bytes();
+    prepare_moon_maps();
   });
 }
 
