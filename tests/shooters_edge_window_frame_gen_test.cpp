@@ -9,6 +9,7 @@
 // ge:keywords test vid_framegen frame-generation open_frame_gen frame_gen_show frame_gen_stand_in
 // ge:skill render testing
 #include <cstdint>
+#include <cstring>
 #include <memory>
 #include <vector>
 
@@ -52,11 +53,10 @@ std::vector<uint8_t> read_bytes(ge::gpu::Device& d, const wgpu::Texture& t, uint
                                    }));
   if (!mapped) return {};
   const auto* p = static_cast<const uint8_t*>(buffer.GetConstMappedRange(0, bd.size));
-  std::vector<uint8_t> out;
-  for (uint32_t y = 0; y < h; ++y) {
-    const size_t at = size_t{y} * row;
-    out.insert(out.end(), p + at, p + at + (size_t{w} * 4));
-  }
+  const size_t line = size_t{w} * 4;
+  std::vector<uint8_t> out(line * h);  // sized first: GCC 13 at -O3 misreads insert in a loop
+  for (uint32_t y = 0; y < h; ++y)
+    std::memcpy(out.data() + (y * line), p + (size_t{y} * row), line);
   return out;
 }
 
