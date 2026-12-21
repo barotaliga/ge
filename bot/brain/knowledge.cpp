@@ -26,6 +26,10 @@ constexpr double kOwnLag_s = 0.3;  // a view this old may still send the item it
 constexpr float kOwnReach =
     112;  // a gain on the bar is an item this near (a think at a run), units
 constexpr float kExploreFar = 600;  // a novice explores to a node at least this far, units
+// A rocket arena's round: the foe looked for at a node this far off at least and at most, units
+// (an arena is a room or two; the nodes past it are other arenas the walk never reaches).
+constexpr float kArenaSearchNear = 256;
+constexpr float kArenaSearchFar = 1400;
 
 float dist(sh::Vec3f a, sh::Vec3f b) {
   const sh::Vec3f d = a - b;
@@ -406,6 +410,7 @@ void item_glance_offer(Fighter& f, const sb::BotView& s, int me, sh::Vec3f eye, 
 }
 
 bool item_in_mind(const Fighter& f, int32_t i) {
+  if (f.arena_round) return false;  // a rocket arena's round: nothing on the floor to go for
   const ItemSpot& it = f.items[static_cast<size_t>(i)];
   return it.known || it.in_sight;
 }
@@ -426,6 +431,20 @@ int32_t explore_node(Fighter& f, sh::Vec3f me) {
     return f.explore_node;
   // A new far node: draws off the fighter's own stream until one is reachable and far enough.
   if (g.nodes.empty()) return -1;
+  if (f.arena_round) {
+    // In an arena's round: a node of the arena it stands in, read from a drawn start on (a draw
+    // over the whole map seldom lands in one room), so it walks the arena to find its foe.
+    const size_t n = g.nodes.size();
+    const size_t from = ge::core::pick_index(f.rng, n);
+    for (size_t k = 0; k < n; k++) {
+      const auto c = static_cast<int32_t>((from + k) % n);
+      const float d = dist(g.nodes[static_cast<size_t>(c)].origin, me);
+      if (ok(c) && d >= kArenaSearchNear && d <= kArenaSearchFar) {
+        f.explore_node = c;
+        return c;
+      }
+    }
+  }
   for (int k = 0; k < 64; k++) {
     const auto c = static_cast<int32_t>(ge::core::pick_index(f.rng, g.nodes.size()));
     if (ok(c) && dist(g.nodes[static_cast<size_t>(c)].origin, me) >= kExploreFar) {

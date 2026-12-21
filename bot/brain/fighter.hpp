@@ -746,6 +746,9 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   int8_t side_was = 0;     // the side key's sign last sent (footwork.hpp `fighter_keys`)
   int8_t side_gap = 0;     // commands still held with no side key
   bool hunts = false;      // every monster a foe (companion.hpp `hunt_init`)
+  // A rocket arena's round on (arena.hpp, set by the squad each command): nothing on the floor is
+  // worth going for and the arena is all it can reach, so it holds no item and looks for its foe.
+  bool arena_round = false;
 };
 
 // `gapbuild`: a hopper plans a gap trick slower than a gap's speed when the route reaches the
