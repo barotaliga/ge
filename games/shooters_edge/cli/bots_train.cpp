@@ -1019,7 +1019,7 @@ std::vector<gc::Command> bots_train_commands() {
        "bots train --keys reads every player of a multiview recording",
        "bots keys demos/paired --out=keys.genet", "shooters_edge", cmd_keys},
   };
-  for (gc::Command& c : bots_refine_commands()) out.push_back(std::move(c));
+  for (const gc::Command& c : bots_refine_commands()) out.push_back(c);
   return out;
 }
 

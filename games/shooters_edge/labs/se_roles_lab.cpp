@@ -22,15 +22,15 @@
 #include <vector>
 
 #include "bot/brain/match_strategy.hpp"
-#include "shooterbots/roles.hpp"
-#include "shooterbots/where.hpp"
 #include "brush/read.hpp"
 #include "core/num_text.hpp"
 #include "lab/lab.hpp"
 #include "lab/raster.hpp"
 #include "shooterbots/net.hpp"
 #include "shooterbots/net_view.hpp"
+#include "shooterbots/roles.hpp"
 #include "shooterbots/team_talk.hpp"
+#include "shooterbots/where.hpp"
 #include "shooters_edge/bots/talk.hpp"
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/client/files.hpp"

@@ -46,10 +46,10 @@
 
 #include "ai/why.hpp"
 #include "bot/brain/bot_view.hpp"
-#include "shooterbots/roles.hpp"
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
 #include "shooterbots/net.hpp"
+#include "shooterbots/roles.hpp"
 #include "shooterbots/team_talk.hpp"
 
 namespace ge::shooterbots {

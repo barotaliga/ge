@@ -128,8 +128,9 @@ int cmd_refine(gc::Ctx& ctx) {
       std::vector<uint8_t> bytes;
       std::string why;
       if (!archive_fetch(word, net, kRefineMost, bytes, why)) {
-        skipped.push_back(json_str(word + ": " + why));
-        text += "  skipped " + word + ": " + why + "\n";
+        why.insert(0, word + ": ");
+        skipped.push_back(json_str(why));
+        text += "  skipped " + why + "\n";
         continue;
       }
       one(word, std::move(bytes));

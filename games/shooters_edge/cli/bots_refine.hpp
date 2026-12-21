@@ -6,7 +6,7 @@
 // when it does better on the newest. The folder is the one a server keeps (`nets/` in its game
 // folder), so a head grown here is the one sebot plays with beside that server.
 //
-// ge:summary secli bots refine: recordings, folders or URLs refine the where head as sv_botnets does
+// ge:summary secli bots refine: recordings, folders or URLs refine the where head like sv_botnets
 // ge:keywords secli bots-refine where-head nets-folder refine_where server-learns m82o m82p urls
 // ge:skill agent-interface shooterbots
 // ge:test tests/shooters_edge_net_refine_test.cpp

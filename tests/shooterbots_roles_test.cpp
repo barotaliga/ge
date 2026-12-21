@@ -7,9 +7,9 @@
 // ge:skill shooterbots testing
 #include <vector>
 
-#include "shooterbots/roles.hpp"
 #include "check.hpp"
 #include "core/libm/libm.hpp"
+#include "shooterbots/roles.hpp"
 
 namespace sb = ge::shooterbots;
 

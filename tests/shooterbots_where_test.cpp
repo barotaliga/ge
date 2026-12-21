@@ -7,8 +7,8 @@
 // ge:skill shooterbots testing
 #include <array>
 
-#include "shooterbots/where.hpp"
 #include "check.hpp"
+#include "shooterbots/where.hpp"
 
 namespace sb = ge::shooterbots;
 

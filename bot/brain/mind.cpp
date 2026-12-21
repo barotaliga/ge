@@ -15,9 +15,9 @@
 #include "bot/brain/knowledge.hpp"
 #include "bot/brain/map_plan.hpp"
 #include "bot/brain/team.hpp"
-#include "shooterbots/where.hpp"
 #include "core/prng.hpp"
 #include "shooterbots/senses.hpp"
+#include "shooterbots/where.hpp"
 
 namespace sb = ge::shooterbots;
 
