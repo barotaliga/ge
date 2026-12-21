@@ -110,6 +110,50 @@ std::vector<sh::Vec3f> hot_camp_spots(const HotSpots& hot) {
   return out;
 }
 
+std::vector<NavTrick> hot_tricks(const HotSpots& hot) {
+  struct Jump {
+    sh::Vec3f from, to;
+    int made = 0;
+  };
+  std::vector<Jump> jumps;
+  for (const HotEvent& e : hot.events) {
+    if (e.kind != HotKind::jump || e.what != "rocket") continue;
+    Jump* same = nullptr;
+    for (Jump& j : jumps)
+      if (dist(j.from * (1.0f / static_cast<float>(j.made)), e.from) < kHotJumpMerge &&
+          dist(j.to * (1.0f / static_cast<float>(j.made)), e.at) < kHotJumpMerge) {
+        same = &j;
+        break;
+      }
+    if (!same) same = &jumps.emplace_back();
+    same->from = same->from + e.from;  // sums: the mean is the sum over `made`
+    same->to = same->to + e.at;
+    same->made++;
+  }
+  std::stable_sort(jumps.begin(), jumps.end(),
+                   [](const Jump& a, const Jump& b) { return a.made > b.made; });
+  std::vector<NavTrick> out;
+  for (const Jump& j : jumps) {
+    if (j.made < kHotJumpLeast || out.size() >= 2 * kHotJumpMost) break;
+    const float share = 1.0f / static_cast<float>(j.made);
+    for (const bool back : {false, true}) {
+      NavTrick t;
+      t.from = j.from * share;
+      t.to = j.to * share;
+      t.back = back;
+      t.pitch = kHotJumpPitch;
+      t.level = 1;
+      t.hot = true;
+      out.push_back(t);
+    }
+  }
+  return out;
+}
+
+bool hot_jump_ok(const Fighter& f, float life) {
+  return f.mind.players > 2 && (!small_match(f) || life >= kHotJumpTwosLife);
+}
+
 bool hold_camp(Fighter& f, int32_t area, double t) {
   if (!f.hot_camps || !f.features[Feature::hotcamp] || area < 0 || !f.bot.pilot.pilot.g ||
       !small_match(f))

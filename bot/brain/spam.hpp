@@ -77,6 +77,25 @@ constexpr int32_t kHotLeast = 6;        // each with this many hits and kills at
 // within `kHotMerge`, the heaviest first, the floor under each (the file keeps player origins).
 std::vector<ge::shooter::Vec3f> hot_spam_targets(const HotSpots& hot);
 
+constexpr float kHotJumpMerge = 96;  // (`hotjumps`) rocket jumps this near at both ends are one
+constexpr int kHotJumpLeast = 2;     // and one people made this often at least
+constexpr size_t kHotJumpMost = 24;  // at most this many a map, the most made first
+constexpr float kHotJumpPitch = 50;  // the shot tried first, degrees down (the file keeps none)
+
+// (`hotjumps`) The rocket jumps a map's hot file recorded, as tricks for the nav to prove
+// (`nav_add_tricks`): the takeoffs and the landings merged within `kHotJumpMerge` at both ends,
+// those made `kHotJumpLeast` times or more, the most made first, each tried forward and as the
+// flip (the file keeps no shot, run or flip) at the middle level, marked `hot`.
+std::vector<NavTrick> hot_tricks(const HotSpots& hot);
+
+constexpr float kHotJumpTwosLife = 150;  // (`hotjumps`) in a 2on2: health and armour at least
+
+// (`hotjumps`) Whether a bot with `life` (health and armour) takes the hot file's rocket jumps:
+// never in a duel (dm6, 24 seeds: the side taking them lost 6.5 frags a match, on 2 jumps), in a
+// 2on2 (`small_match`) only with `kHotJumpTwosLife`, in a team game on the jump's own terms
+// (`NavJumper`).
+bool hot_jump_ok(const Fighter& f, float life);
+
 constexpr float kCampNear = 420;    // (`hotcamp`) a camping spot this near a held item is its
 constexpr double kCampDuel_s = 5;   // in a duel left for the item this long before it is due
 constexpr double kCampTwos_s = 15;  // in a 2on2 (an item kept more: back to it sooner)
