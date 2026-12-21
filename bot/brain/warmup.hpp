@@ -29,6 +29,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "bot/brain/fighter.hpp"
@@ -62,5 +63,8 @@ void warmup_plan(WarmupShow& w, ge::shooterbots::Fighter& f, ge::shooter::Vec3f 
                  bool waits, double t);
 void warmup_command(WarmupShow& w, const ge::shooterbots::Fighter& f, ge::shooter::Vec3f at,
                     bool onground, float health, double t, int msec, ge::shooter::MoveCmd& cmd);
+
+// Its part of a bot's line in the report ("" with nothing shown yet); `rocket_jumps` the pilot's.
+std::string warmup_report(const WarmupShow& w, int rocket_jumps);
 
 }  // namespace sebot::brain

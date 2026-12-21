@@ -988,12 +988,7 @@ std::string bot_team_report(const BotTeam& t) {
          " goal " + goal + " at " +
          (f.locs ? ge::classic::loc_name_at(*f.locs, at) : std::string("?")) + " frags " +
          std::to_string(c.frags(c.slot()));
-    if (const sebot::brain::WarmupShow& w = s.warmup; w.laps + w.play_jumps + w.back_hops > 0) {
-      r += " warm-up: " + std::to_string(w.laps) + " laps, " + std::to_string(w.play_jumps) +
-           " rocket jumps for fun, " + std::to_string(f.bot.pilot.pilot.stats.rocket_jumps) +
-           " of the map's, " + std::to_string(w.back_hops) + " back hops";
-    }
-    r += "\n";
+    r += sebot::brain::warmup_report(s.warmup, f.bot.pilot.pilot.stats.rocket_jumps) + "\n";
   }
   return r;
 }

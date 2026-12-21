@@ -217,4 +217,11 @@ void warmup_command(WarmupShow& w, const sb::Fighter& f, sh::Vec3f at, bool ongr
   sb::turn_axes(cmd.forward, cmd.side, from, cmd.angles.y);
 }
 
+std::string warmup_report(const WarmupShow& w, int rocket_jumps) {
+  if (w.laps + w.play_jumps + w.back_hops == 0) return "";
+  return " warm-up: " + std::to_string(w.laps) + " laps, " + std::to_string(w.play_jumps) +
+         " rocket jumps for fun, " + std::to_string(rocket_jumps) + " of the map's, " +
+         std::to_string(w.back_hops) + " back hops";
+}
+
 }  // namespace sebot::brain
