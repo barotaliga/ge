@@ -194,7 +194,7 @@ void client_upload_start(QwClientEnd& c, std::vector<uint8_t> picture) {
 
 sh::MoveSettings client_move_settings(const QwClientEnd& c) {
   sh::MoveSettings m = c.told_move;
-  float v[kMoveVars.size()];
+  float v[kMoveVars.size()] = {};
   for (size_t i = 0; i < kMoveVars.size(); i++) v[i] = c.movevars_told[i].value_or(c.movevars[i]);
   m.gravity = v[0];
   m.stopspeed = v[1];
