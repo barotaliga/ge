@@ -48,7 +48,7 @@ br::WorldBrush box(float x0, float y0, float z0, float x1, float y1, float z1) {
 // `quake`: the hall as one of Quake's maps, with two of its teleporters (the second named).
 std::shared_ptr<const br::Map> hall(bool quake = false) {
   br::BrushWorld w;
-  w.models.resize(quake ? 11 : 9);
+  w.models.resize(quake ? 13 : 9);
   w.models[0].push_back(box(-1024, -256, -16, 1024, 256, 0));
   w.models[1].push_back(box(400, -48, 0, 496, 48, 136));      // the plat, raised
   w.models[2].push_back(box(-300, -256, 0, -290, 256, 128));  // the door
@@ -108,6 +108,15 @@ std::shared_ptr<const br::Map> hall(bool quake = false) {
   if (quake) {
     w.models[9].push_back(box(-700, 100, 0, -660, 140, 64));
     w.models[10].push_back(box(-700, -140, 0, -660, -100, 64));
+    w.models[11].push_back(box(500, 240, 32, 532, 256, 64));  // a button in the north wall
+    w.entities.push_back(entity({{"classname", "func_button"},
+                                 {"model", "*11"},
+                                 {"angle", "90"},
+                                 {"target", "spring"},
+                                 {"wait", "1"}}));
+    w.models[12].push_back(box(600, 240, 32, 632, 256, 64));  // one that slides out, at the player
+    w.entities.push_back(
+        entity({{"classname", "func_button"}, {"model", "*12"}, {"angle", "270"}, {"wait", "-1"}}));
     w.entities.push_back(
         entity({{"classname", "trigger_teleport"}, {"model", "*9"}, {"target", "out1"}}));
     w.entities.push_back(entity({{"classname", "trigger_teleport"},
@@ -456,6 +465,34 @@ TEST(on_one_of_quakes_maps_its_teleporters_take_the_player_as_quake_does) {
   place(*h, -680, -120, 24);
   run(*h, 4);
   CHECK(h->p().move.origin[0] / 8 == -680);
+}
+
+// A player who walks into a Quake map's button presses it, and it slides in by its own size less
+// its lip: 16 deep, 4 left out.
+TEST(on_one_of_quakes_maps_a_button_walked_into_goes_in_by_its_own_size) {
+  auto h = open_hall("1", 10, true);
+  run(*h, 40);
+  place(*h, 516, 200, 24);
+  run(*h, 30, 200, 90);
+  const sv::Q2Entity& b = h->e("func_button");
+  CHECK_MSG(b.state != 0, std::to_string(h->p().move.origin[1] / 8.0));
+  CHECK_MSG(std::abs(b.open.y - b.closed.y - 12) < 0.01f, std::to_string(b.open.y - b.closed.y));
+}
+
+// A button that slides out at the player pushes them back and arrives, where Quake II's own would
+// stop against them and never fire.
+TEST(on_one_of_quakes_maps_a_button_pushes_the_player_in_its_way) {
+  auto h = open_hall("1", 10, true);
+  run(*h, 40);
+  place(*h, 616, 200, 24);
+  sv::Q2Entity* out = nullptr;
+  for (sv::Q2Entity& e : h->s().entities)
+    if (e.model == "*12") out = &e;
+  CHECK(out != nullptr);
+  run(*h, 30, 200, 90);
+  run(*h, 80);
+  CHECK_MSG(std::abs(out->origin.y + 12) < 0.1f, std::to_string(out->origin.y));
+  CHECK(float(h->p().move.origin[1]) / 8 < 216);  // pushed off its face at 224
 }
 
 TEST(a_named_light_switches_its_style) {

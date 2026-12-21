@@ -9,9 +9,12 @@
 // material that says its stage is as bright as the light allows is then drawn twice as bright as
 // it would be with the ramp in use.
 //
+// `r_gamma` (1.3) BRIGHTENS THE PICTURES, NOT THE FRAME: every material's picture is made brighter
+// as it is read, and the map's stored light, the models' and the fog's colours stay as they are.
+//
 // ge:summary Return to Castle Wolfenstein's map light settings: overbright bits, model light
 // ge:keywords rtcw add_rtcw_map_cvars r_overbrightbits r_mapoverbrightbits r_ignorehwgamma
-// ge:keywords r_ambientscale r_directedscale overbright map-light brightness
+// ge:keywords r_gamma r_ambientscale r_directedscale overbright map-light brightness
 // ge:skill console render
 // ge:test tests/rtcw_cvars_map_test.cpp
 #pragma once

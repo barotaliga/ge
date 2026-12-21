@@ -32,7 +32,12 @@ namespace {
 // An entity's type when it is a brush that moves, and when it is anything else.
 constexpr int32_t kTypeGeneral = 0, kTypeItem = 2, kTypeMissile = 3, kTypeMover = 4;
 constexpr int32_t kRtcwFlagMoverStop = 0x10000000;  // a mover that carries only its riders
-constexpr float kDoorHeard = 256;                   // how far a swinging door opened is heard
+// How far a door is heard: a swinging one opened or kicked open, one found locked by a hand or by
+// a kick.
+constexpr float kDoorHeard = 256, kDoorKickHeard = 768, kLockHeard = 128, kLockKickHeard = 512;
+constexpr float kReach = 96;       // how far ahead of the eye a player uses or kicks things
+constexpr int32_t kKickMs = 1000;  // a kick, from its start until the next may start
+constexpr int32_t kSurfaceNoImpact = 0x10;
 constexpr int32_t kDoorsQuietMs = 4000;  // no door is heard while the level's clock is this young
 constexpr float kAboveSpot = 9;          // a player appears this far above the spot's point
 
@@ -378,12 +383,71 @@ void hear_move(RtcwGameRules& r, int slot, int32_t events_before, int32_t button
     make_noise(r, slot, {ps.origin[0], ps.origin[1], ps.origin[2]}, gc::kRtcwStepHeard);
 }
 
-// A door `user` opened, as a noise: a swinging one alone creaks loud enough.
-void hear_door(RtcwGameRules& r, int32_t entity, int32_t user) {
+// A door used by `user` in `manner`, with what the characters hear of it: a swinging one opening
+// (at its hinge), or one found locked (at `locked_at`).
+void use_door(RtcwGameRules& r, int32_t entity, int32_t user, RtcwDoorManner manner,
+              sh::Vec3f locked_at) {
+  const sh::Vec3f at = r.game.ents[size_t(user)].r.origin;
+  const float user_at[3] = {at.x, at.y, at.z};
+  const RtcwDoorUse came = rtcw_door_use(r.door_parts, r.game.ents.data(), entity, user_at,
+                                         r.game.clients[size_t(user)].stats[gc::kRtcwStatKeys],
+                                         manner, r.game.level_time);
+  const bool kicked = manner == RtcwDoorManner::kKicked;
+  // A character lets a locked door be without a sound; only a player's hand or foot rattles it.
+  const bool player = (r.game.ents[size_t(user)].r.sv_flags & kRtcwSvCast) == 0;
+  if (came == RtcwDoorUse::kLocked && player && manner != RtcwDoorManner::kSoft)
+    make_noise(r, user, locked_at, kicked ? kLockKickHeard : kLockHeard);
   const RtcwDoorPart* part = rtcw_door_of(r.door_parts, entity);
-  if (part == nullptr || !part->swings || r.game.level_time <= kDoorsQuietMs) return;
-  const float(&at)[3] = r.game.ents[size_t(part->lead)].s.origin;
-  make_noise(r, user, {at[0], at[1], at[2]}, kDoorHeard);
+  if (came != RtcwDoorUse::kOpens || !part->swings || r.game.level_time <= kDoorsQuietMs) return;
+  const RtcwDoorManner heard = rtcw_door_of(r.door_parts, part->lead)->manner;
+  if (heard == RtcwDoorManner::kSoft) return;
+  const float(&hinge)[3] = r.game.ents[size_t(part->lead)].s.origin;
+  make_noise(r, user, {hinge[0], hinge[1], hinge[2]},
+             heard == RtcwDoorManner::kKicked ? kDoorKickHeard : kDoorHeard);
+}
+
+// What lies ahead of the eye of the player in `slot`, no further than it reaches.
+RtcwTrace reach_of(const RtcwGameRules& r, int slot) {
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const auto way = sh::angle_vectors({ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
+  const float(&at)[3] = r.game.ents[size_t(slot)].s.pos.base;
+  const sh::Vec3f eye =
+      sh::Vec3f{at[0], at[1], at[2] + float(ps.view_height)} + way.right * ps.lean;
+  return g3::space_trace(r.space, r.game.ents.data(), eye, {}, {}, eye + way.forward * kReach, slot,
+                         gc::kRtcwSolid | gc::kRtcwBody | gc::kRtcwCorpse | gc::kRtcwTrigger);
+}
+
+// Single player: the player's activate button went down in `cmd`.
+void use_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
+  const RtcwTrace ahead = reach_of(r, slot);
+  if ((ahead.surface_flags & kSurfaceNoImpact) != 0) return;
+  if (rtcw_door_of(r.door_parts, ahead.entity) == nullptr) return;
+  const bool soft = (cmd.buttons & gc::kRtcwButtonWalking) != 0;
+  const float(&at)[3] = r.game.ents[size_t(ahead.entity)].s.origin;
+  use_door(r, ahead.entity, slot, soft ? RtcwDoorManner::kSoft : RtcwDoorManner::kPlain,
+           {at[0], at[1], at[2]});
+  settle_doors(r);
+}
+
+// Single player: the player's leg, thrown out by `cmd` or still on its way back.
+void kick_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
+  RtcwSeat& seat = r.seats[size_t(slot)];
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const int32_t now = r.game.level_time;
+  if (cmd.kick != 0 && ps.stats[gc::kRtcwStatHealth] > 0 && ps.lean == 0 &&
+      now >= seat.kick_until) {
+    seat.kick_until = now + kKickMs;
+    ps.persistant[kRtcwKeptKick] = 1;
+    const RtcwTrace ahead = reach_of(r, slot);
+    const RtcwDoorPart* door = rtcw_door_of(r.door_parts, ahead.entity);
+    if (ahead.fraction < 1 && (ahead.surface_flags & kSurfaceNoImpact) == 0 && door &&
+        door->swings) {
+      use_door(r, ahead.entity, slot, RtcwDoorManner::kKicked, ahead.end);
+      settle_doors(r);
+    }
+  }
+  if (ps.persistant[kRtcwKeptKick] != 0)
+    ps.persistant[kRtcwKeptKick] = seat.kick_until < now ? 0 : 22 - (seat.kick_until - now) / 50;
 }
 
 // Single player, after a client's move with its body linked where it ends: the campaign looks at
@@ -393,12 +457,7 @@ void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched)
   rtcw_campaign_moved(r.game, r.campaign, slot, touched);
   for (const RtcwUse& use : r.campaign.uses) {
     if (use.user < 0 || use.user >= kRtcwGameClients) continue;
-    const sh::Vec3f at = r.game.ents[size_t(use.user)].r.origin;
-    const float user_at[3] = {at.x, at.y, at.z};
-    if (rtcw_door_activate(r.door_parts, r.game.ents.data(), use.entity, user_at,
-                           r.game.clients[size_t(use.user)].stats[gc::kRtcwStatKeys],
-                           r.game.level_time))
-      hear_door(r, use.entity, use.user);
+    use_door(r, use.entity, use.user, RtcwDoorManner::kPlain, {});
   }
   r.campaign.uses.clear();
   settle_doors(r);
@@ -573,8 +632,11 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
     move_body(r, slot, cmd, seat.last, seat.keep, touched);
     show_player(r, slot, true);
+    if (r.game.single()) kick_ahead(r, slot, cmd);
     hear_move(r, slot, events, cmd.buttons);
     after_move(r, slot, touched);
+    if (r.game.single() && (cmd.buttons & ~seat.last.buttons & gc::kRtcwButtonActivate) != 0)
+      use_ahead(r, slot, cmd);
   }
   seat.last = cmd;
 }
