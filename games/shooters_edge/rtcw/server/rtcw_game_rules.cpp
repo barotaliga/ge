@@ -238,6 +238,28 @@ std::string player_text(const RtcwSeat& seat) {
          "\\model\\multi\\head\\default\\c1\\4\\hc\\100\\w\\0\\l\\0";
 }
 
+// One client's command through the player move; its own body is out of the space while it
+// moves, so it never stops itself (the caller links it again where it ends).
+void move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd, const gc::RtcwCommand& last,
+               gc::RtcwMoveKeep& keep) {
+  const bool single = r.set.release == gc::RtcwRelease::kSingle;
+  MoveCtx ctx{&r, single};
+  const gc::RtcwWorld world{&ctx, move_trace, move_contents};
+  gc::RtcwMoveRules rules = gc::rtcw_move_rules(r.set.release);
+  rules.game_type = r.set.game_type;
+  gc::RtcwMove m;
+  m.cmd = cmd;
+  m.old_cmd = last;
+  m.dice = {&r.dice, roll};
+  m.voice = &r.voice;
+  // Every move runs at the server's gravity (the map's, in single player) and walking speed.
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  ps.gravity = single ? int32_t(r.level.gravity) : gc::kRtcwDefaultGravity;
+  ps.speed = gc::kRtcwDefaultSpeed;
+  g3::space_unlink(r.space, r.game.ents[size_t(slot)]);
+  gc::rtcw_move(ps, keep, m, world, rules);
+}
+
 }  // namespace
 
 bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCollide& map,
@@ -314,10 +336,34 @@ void rtcw_rules_end(RtcwGameRules& r) {
       g3::space_unlink(r.space, r.game.ents[size_t(slot)]);
 }
 
+// The characters' commands the campaign made this frame, each through the same move as a
+// player's; the body keeps the flags its seat gave it, and stays out of the space while it waits.
+void rtcw_rules_run_casts(RtcwGameRules& r) {
+  for (int slot = 1; slot < kRtcwGameClients; ++slot) {
+    if (!r.campaign.cast_fresh[size_t(slot)]) continue;
+    r.campaign.cast_fresh[size_t(slot)] = false;
+    RtcwEnt& e = r.game.ents[size_t(slot)];
+    const bool seated = e.s.type == gc::kRtcwTypePlayer && (e.r.sv_flags & kRtcwSvCast) != 0;
+    if (!seated || !e.r.linked) continue;
+    const gc::RtcwCommand& cmd = r.campaign.cast_commands[size_t(slot)];
+    move_body(r, slot, cmd, r.cast_last[size_t(slot)], r.cast_keep[size_t(slot)]);
+    r.cast_last[size_t(slot)] = cmd;
+    const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+    gc::rtcw_player_to_entity(r.game.clients[size_t(slot)], r.cast_keep[size_t(slot)], e.s,
+                              r.set.release, true);
+    e.r.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
+    for (int i = 0; i < 3; ++i) e.s.origin[i] = ps.origin[i];
+    g3::space_link(r.space, e);
+  }
+}
+
 void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   r.game.previous_time = r.game.level_time;
   r.game.level_time = level_ms;
-  if (r.game.single()) rtcw_campaign_frame(r.game, r.campaign);
+  if (r.game.single()) {
+    rtcw_campaign_frame(r.game, r.campaign);
+    rtcw_rules_run_casts(r);
+  }
   follow_paths(r);
   for (int slot = 0; slot < int(r.seats.size()); ++slot)
     if (r.seats[size_t(slot)].state == RtcwSeatState::kPlaying) show_player(r, slot, true);
@@ -357,26 +403,11 @@ void rtcw_rules_begin(RtcwGameRules& r, int slot) {
 
 void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
   RtcwSeat& seat = r.seats[size_t(slot)];
-  if (seat.state != RtcwSeatState::kPlaying) {
-    seat.last = cmd;
-    return;
+  if (seat.state == RtcwSeatState::kPlaying) {
+    move_body(r, slot, cmd, seat.last, seat.keep);
+    show_player(r, slot, true);
   }
-  const bool single = r.set.release == gc::RtcwRelease::kSingle;
-  MoveCtx ctx{&r, single};
-  const gc::RtcwWorld world{&ctx, move_trace, move_contents};
-  gc::RtcwMoveRules rules = gc::rtcw_move_rules(r.set.release);
-  rules.game_type = r.set.game_type;
-  gc::RtcwMove m;
-  m.cmd = cmd;
-  m.old_cmd = seat.last;
-  m.dice = {&r.dice, roll};
-  m.voice = &r.voice;
-  // The player's own body is out of the space while it moves, so it never stops itself.
-  RtcwEnt& self = r.game.ents[size_t(slot)];
-  g3::space_unlink(r.space, self);
-  gc::rtcw_move(r.game.clients[size_t(slot)], seat.keep, m, world, rules);
   seat.last = cmd;
-  show_player(r, slot, true);
 }
 
 void rtcw_rules_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words) {

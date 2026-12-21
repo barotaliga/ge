@@ -33,6 +33,7 @@
 // ge:test tests/rtcw_serve_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -104,6 +105,10 @@ struct RtcwGameRules {
   RtcwCampaign campaign;
   RtcwSpLevel level;  // single player: what the map spawned
   std::vector<RtcwSeat> seats;
+  // Single player: each seated character's move state and last command, by client slot (the
+  // campaign fills `campaign.cast_commands`; the frame runs them through the player's move).
+  std::array<gc::RtcwMoveKeep, kRtcwGameClients> cast_keep{};
+  std::array<gc::RtcwCommand, kRtcwGameClients> cast_last{};
   std::vector<RtcwSpot> spots;
   int entity_count = 0;  // one past the highest entity number in use
   ge::core::Rng dice = ge::core::make_rng(1);
@@ -123,6 +128,9 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
                       int32_t time, uint32_t seed);
 void rtcw_rules_end(RtcwGameRules& r);
 void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms);
+// Single player, within the frame: each character's command the campaign made this frame
+// (`campaign.cast_fresh`) run through the player move, its entity linked where it ends.
+void rtcw_rules_run_casts(RtcwGameRules& r);
 // "" lets the client in; else why not, in a player's words.
 std::string rtcw_rules_connect(RtcwGameRules& r, int slot, std::string info, bool first);
 void rtcw_rules_begin(RtcwGameRules& r, int slot);
