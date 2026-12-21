@@ -282,6 +282,7 @@ struct Mover {
   };
   R travel(const AasWay& w, bool air);
   R in_goal_area(const BotGoal& goal);
+  bool look_along(const AasWay& w, const BotGoal& goal, int32_t allowed, sh::Vec3f& target);
   bool on_entity(R& r);
 
   int32_t mover_way(int32_t n) const;
