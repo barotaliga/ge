@@ -20,21 +20,6 @@ sh::Vec3f rtcw_eye(const gc::RtcwPlayerState& ps) {
   return eye;
 }
 
-g3::PickRules rtcw_pick_rules(bool unseen) {
-  g3::PickRules rules;
-  rules.flags.to_nobody = kRtcwSvNoClient;
-  rules.flags.to_one = kRtcwSvSingleClient;
-  rules.flags.to_all_but_one = kRtcwSvNotSingleClient;
-  rules.flags.to_everyone = kRtcwSvBroadcast;
-  rules.flags.portal = kRtcwSvPortal;
-  rules.flags.stand_in = kRtcwSvVisDummy;
-  rules.flags.stand_in_many = kRtcwSvVisDummyMultiple;
-  rules.portal_range = false;
-  rules.unseen = unseen;
-  rules.cap = kRtcwSnapshotCap;
-  return rules;
-}
-
 g3::PickEnt rtcw_pick_ent(const RtcwEnt& e, int32_t server_time) {
   g3::PickEnt p;
   p.linked = e.r.linked;

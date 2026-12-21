@@ -1,0 +1,194 @@
+// Return to Castle Wolfenstein served (rtcw/net/rtcw_serve.hpp, rtcw/server/rtcw_game_rules.hpp):
+// a client of each release joins a server on a small hall, appears at the map's spot and walks
+// until a crate (a brush model the level linked) stops it; the snapshots it is sent hold the
+// server's player. In multiplayer it first watches from the intermission spot, then picks a side.
+//
+// ge:summary Test: Return to Castle Wolfenstein served: a client joins, appears, walks into a
+// ge:summary crate, picks a side in multiplayer
+// ge:keywords test rtcw serve served-match rules spawn-spot brush-model team spectator walk
+// ge:skill net shooter testing
+#include <cmath>
+#include <deque>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "brush/map.hpp"
+#include "brush/read.hpp"
+#include "brush/trace.hpp"
+#include "brush/write.hpp"
+#include "check.hpp"
+#include "net/address.hpp"
+#include "net/transport.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/rtcw/net/rtcw_serve.hpp"
+
+namespace {
+
+namespace br = ge::brush;
+namespace cn = shooters_edge::net;
+namespace gc = ge::classic;
+namespace gn = ge::net;
+namespace g3 = ge::gen3;
+namespace sv = shooters_edge::server;
+
+struct Mail {
+  gn::Address from;
+  std::vector<uint8_t> bytes;
+};
+
+// The datagrams between one server and one client, carried by hand.
+struct Wire {
+  gn::Address server_at = gn::loopback_v4(27960), client_at = gn::loopback_v4(27961);
+  std::deque<Mail> to_server, to_client;
+};
+
+bool wire_send(void* ctx, const gn::Address& /*to*/, const uint8_t* data, size_t size) {
+  auto& w = *static_cast<Wire*>(ctx);
+  w.to_client.push_back({w.server_at, {data, data + size}});
+  return true;
+}
+
+int wire_receive(void* ctx, uint8_t* buffer, size_t capacity, gn::Address& from) {
+  auto& w = *static_cast<Wire*>(ctx);
+  if (w.to_server.empty()) return -1;
+  const Mail mail = std::move(w.to_server.front());
+  w.to_server.pop_front();
+  const size_t n = std::min(capacity, mail.bytes.size());
+  std::copy_n(mail.bytes.begin(), n, buffer);
+  from = mail.from;
+  return int(n);
+}
+
+// A hall 1024 square with a floor at 0 and a crate (brush model 1) 64 on a side at x 256.
+br::Map hall_map() {
+  br::BrushWorld world;
+  world.models.resize(2);
+  const float floor_lo[3] = {-512, -512, -16}, floor_hi[3] = {512, 512, 0};
+  world.models[0].push_back(br::box_brush(floor_lo, floor_hi));
+  const float crate_lo[3] = {224, -32, 0}, crate_hi[3] = {288, 32, 64};
+  world.models[1].push_back(br::box_brush(crate_lo, crate_hi));
+  std::vector<uint8_t> bytes;
+  std::string why;
+  br::Map map;
+  CHECK_MSG(br::write_brush_world(world, &bytes, &why, br::Family::v46), why);
+  CHECK_MSG(br::read_bsp(bytes, &map, &why), why);
+  return map;
+}
+
+constexpr const char* kEntities =
+    "{\n\"classname\" \"worldspawn\"\n}\n"
+    "{\n\"classname\" \"info_player_start\"\n\"origin\" \"0 0 24\"\n\"angle\" \"0\"\n}\n"
+    "{\n\"classname\" \"info_player_intermission\"\n\"origin\" \"-256 0 128\"\n}\n"
+    "{\n\"classname\" \"team_CTF_redspawn\"\n\"origin\" \"-128 0 24\"\n\"angle\" \"0\"\n}\n"
+    "{\n\"classname\" \"func_static\"\n\"model\" \"*1\"\n}\n";
+
+template <gc::RtcwRelease kRelease>
+struct Table {
+  using End = cn::RtcwEndGame<kRelease>;
+  br::Map map = hall_map();
+  std::unique_ptr<br::BrushTracer> tracer = std::make_unique<br::BrushTracer>(map);
+  Wire wire;
+  gn::Transport socket;
+  cn::RtcwServe<kRelease> serve;
+  g3::ClientEnd<End> client;
+  int64_t now_us = 1'000'000;
+  int snapshots = 0;
+  int8_t forward = 0;
+
+  Table() {
+    CHECK(gn::open_pipe_transport(socket, gn::DatagramPipe{wire_send, wire_receive, &wire}));
+    cn::RtcwServeConfig config;
+    config.server.max_clients = 8;
+    config.rules.game_type =
+        kRelease == gc::RtcwRelease::kSingle ? gc::kRtcwGameSingle : gc::kRtcwGameObjective;
+    std::string error;
+    CHECK_MSG(cn::rtcw_serve_open(serve, socket, config, error), error);
+    CHECK_MSG(cn::rtcw_serve_level(serve, "hall", kEntities, sv::rtcw_brush_collide(*tracer), &map),
+              serve.fault);
+    g3::ClientConfig cc;
+    cc.qport = 2001;
+    cc.info = "\\name\\BJ\\rate\\25000\\snaps\\20";
+    g3::client_start(client, cc, [this](const gn::Address&, std::span<const uint8_t> d) {
+      wire.to_server.push_back({wire.client_at, {d.begin(), d.end()}});
+    });
+    g3::client_connect(client, wire.server_at, int32_t(now_us / 1000));
+  }
+
+  void run(int ms) {
+    for (int t = 0; t < ms; t += 10) {
+      now_us += 10'000;
+      const int32_t now = int32_t(now_us / 1000);
+      serve.serve_frame(now_us);
+      while (!wire.to_client.empty()) {
+        const Mail mail = std::move(wire.to_client.front());
+        wire.to_client.pop_front();
+        g3::client_receive(client, mail.from, mail.bytes, now);
+        for (const g3::ClientEvent& e : client.events)
+          snapshots += e.kind == g3::ClientEvent::Kind::snapshot ? 1 : 0;
+        client.events.clear();
+      }
+      g3::client_frame(client, now);
+      if (client.stage >= g3::ClientStage::primed) {
+        gc::RtcwCommand move{};
+        move.server_time = client.stream.newest.server_time;
+        move.forward_move = forward;
+        g3::client_move(client, move, now);
+      }
+      client.events.clear();
+    }
+  }
+
+  const gc::RtcwPlayerState& player() const { return serve.rules.game.clients[0]; }
+};
+
+template <gc::RtcwRelease kRelease>
+void walks_into_the_crate(Table<kRelease>& t, float start_y) {
+  t.forward = 127;
+  t.run(3000);
+  const gc::RtcwPlayerState& ps = t.player();
+  CHECK(ps.move_type == gc::kRtcwMoveNormal);
+  CHECK(ps.ground_entity == gc::kRtcwEntityWorld);
+  CHECK(std::fabs(ps.origin[1] - start_y) < 1);
+  // The crate's near face at 224, the body's half width 18 in front of it.
+  CHECK_MSG(ps.origin[0] > 150 && ps.origin[0] <= 224 - gc::kRtcwBoxHalf + 0.5f,
+            "the player stopped at x " + std::to_string(ps.origin[0]));
+  // What the client was told is where the server holds the player.
+  const gc::RtcwPlayerState& told = t.client.stream.newest.player;
+  CHECK(std::fabs(told.origin[0] - ps.origin[0]) < 40);
+  CHECK(t.snapshots > 40);
+}
+
+}  // namespace
+
+TEST(a_campaign_player_appears_at_the_start_and_walks_into_a_crate) {
+  Table<gc::RtcwRelease::kSingle> t;
+  t.run(1500);
+  CHECK(t.client.stage == g3::ClientStage::active);
+  const gc::RtcwPlayerState& ps = t.player();
+  CHECK(t.serve.rules.seats[0].state == sv::RtcwSeatState::kPlaying);
+  CHECK(std::fabs(ps.origin[0]) < 1 && std::fabs(ps.origin[1]) < 1);
+  // Nine above the spot, then down onto the floor (the capsule rests an eighth above it).
+  CHECK_MSG(ps.origin[2] >= 24 && ps.origin[2] < 24.25f,
+            "standing at z " + std::to_string(ps.origin[2]));
+  // The crate was linked as a brush model.
+  int crates = 0;
+  for (const sv::RtcwEnt& e : t.serve.rules.game.ents) crates += e.r.linked && e.s.model == 1;
+  CHECK(crates == 1);
+  walks_into_the_crate(t, 0);
+}
+
+TEST(a_multiplayer_client_watches_until_it_picks_a_side) {
+  Table<gc::RtcwRelease::kMulti> t;
+  t.run(1500);
+  CHECK(t.client.stage == g3::ClientStage::active);
+  CHECK(t.player().move_type == gc::kRtcwMoveSpectator);
+  CHECK(t.serve.rules.game.ents[0].s.type == gc::kRtcwTypeInvisible);
+  g3::client_command(t.client, "team r 0 3 0 0");
+  t.run(500);
+  CHECK(t.serve.rules.seats[0].team == sv::kRtcwTeamAxis);
+  CHECK(t.player().persistant[sv::kRtcwKeptTeam] == sv::kRtcwTeamAxis);
+  CHECK(std::fabs(t.player().origin[0] + 128) < 1 && std::fabs(t.player().origin[1]) < 1);
+  CHECK(t.serve.rules.game.ents[0].s.type == gc::kRtcwTypePlayer);
+  walks_into_the_crate(t, 0);
+}

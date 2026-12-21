@@ -1,0 +1,201 @@
+// Return to Castle Wolfenstein served (rtcw_serve.hpp): the rules' calls the kit's served match
+// makes, the host on a socket, both releases instantiated.
+//
+// ge:summary Return to Castle Wolfenstein served: the rules' calls, the host, both releases
+// ge:keywords rtcw serve rules-calls host pick level frame
+// ge:skill net shooter gen3
+// ge:test tests/rtcw_serve_test.cpp
+#include "shooters_edge/rtcw/net/rtcw_serve.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "gen3/serve_impl.hpp"
+#include "shooters_edge/server/match_rules.hpp"
+
+namespace shooters_edge::net {
+
+namespace gc = ge::classic;
+namespace sv = shooters_edge::server;
+using ge::gen3::serve_pair;
+
+template <RtcwRelease R>
+void RtcwServe<R>::rules_start(bool /*restart*/, uint32_t seed,
+                               const std::string& /*server_info*/) {
+  sv::rtcw_rules_start(rules, this->entities, collide, this->time, seed);
+}
+template <RtcwRelease R>
+void RtcwServe<R>::rules_end() {
+  sv::rtcw_rules_end(rules);
+}
+template <RtcwRelease R>
+void RtcwServe<R>::rules_frame(int32_t level_ms) {
+  sv::rtcw_rules_frame(rules, level_ms);
+}
+template <RtcwRelease R>
+int RtcwServe<R>::rules_seats() const {
+  return rules.set.max_clients;
+}
+template <RtcwRelease R>
+bool RtcwServe<R>::rules_has(int slot) const {
+  return size_t(slot) < rules.seats.size() &&
+         rules.seats[size_t(slot)].state != sv::RtcwSeatState::kEmpty;
+}
+template <RtcwRelease R>
+void RtcwServe<R>::rules_forget(int slot) {
+  rules.seats[size_t(slot)].state = sv::RtcwSeatState::kEmpty;
+}
+template <RtcwRelease R>
+std::string RtcwServe<R>::rules_connect(int slot, std::string info, bool first) {
+  return sv::rtcw_rules_connect(rules, slot, std::move(info), first);
+}
+template <RtcwRelease R>
+void RtcwServe<R>::rules_begin(int slot, ge::gen3::ServeBegin /*how*/) {
+  sv::rtcw_rules_begin(rules, slot);
+}
+
+// The command run now, and kept as a recording's commands track holds it.
+template <RtcwRelease R>
+void RtcwServe<R>::rules_move(int slot, const gc::RtcwCommand& cmd,
+                              std::vector<ge::replay::PlayerCommand>& kept) {
+  const int32_t before = rules.seats[size_t(slot)].last.server_time;
+  sv::rtcw_rules_move(rules, slot, cmd);
+  ge::replay::PlayerCommand c;
+  c.player = uint32_t(slot);
+  c.msec = before <= 0 ? 0u : uint32_t(std::clamp(cmd.server_time - before, 0, 1000));
+  c.buttons = cmd.buttons;
+  for (int k = 0; k < 3; ++k) c.view[k] = float(cmd.angles[k] & 65535) * 360.0f / 65536.0f;
+  c.move[0] = cmd.forward_move;
+  c.move[1] = cmd.right_move;
+  c.move[2] = cmd.up_move;
+  c.select = cmd.weapon;
+  const int32_t weapon = rules.game.clients[size_t(slot)].weapon;
+  c.weapon = weapon > 0 ? uint32_t(weapon) : 0u;
+  kept.push_back(c);
+}
+
+template <RtcwRelease R>
+void RtcwServe<R>::rules_words(int slot, const std::vector<std::string_view>& words) {
+  sv::rtcw_rules_typed(rules, slot, words);
+}
+template <RtcwRelease R>
+void RtcwServe<R>::rules_info(int slot, std::string info) {
+  sv::rtcw_rules_info(rules, slot, std::move(info));
+}
+template <RtcwRelease R>
+void RtcwServe<R>::rules_gone(int slot) {
+  sv::rtcw_rules_gone(rules, slot);
+}
+template <RtcwRelease R>
+bool RtcwServe<R>::rules_console(const std::vector<std::string_view>& /*words*/) {
+  return false;
+}
+template <RtcwRelease R>
+ge::server::LobbyPhase RtcwServe<R>::rules_phase() const {
+  return ge::server::LobbyPhase::match;
+}
+
+template <RtcwRelease R>
+void RtcwServe<R>::rules_bounds(int n, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) const {
+  lo = rules.game.ents[size_t(n)].r.absmin;
+  hi = rules.game.ents[size_t(n)].r.absmax;
+}
+template <RtcwRelease R>
+ge::gen3::PickEnt RtcwServe<R>::rules_pick(int n) const {
+  return sv::rtcw_pick_ent(rules.game.ents[size_t(n)], rules.game.level_time);
+}
+template <RtcwRelease R>
+ge::gen3::PickEye RtcwServe<R>::rules_eye(const Player& player) const {
+  ge::gen3::PickEye eye;
+  eye.self = player.client;
+  eye.at = sv::rtcw_eye(player);
+  eye.camera = (rules.game.ents[size_t(player.client)].s.flags & gc::kRtcwFlagViewingCamera) != 0;
+  return eye;
+}
+
+// The rules' settings, as a browser is told them.
+template <RtcwRelease R>
+void RtcwServe<R>::rules_info_pairs(std::string& info) const {
+  serve_pair(info, "g_gametype", std::to_string(rules.set.game_type));
+  serve_pair(info, "sv_maxclients", std::to_string(rules.set.max_clients));
+  serve_pair(info, "protocol", std::to_string(gc::rtcw_protocol(R)));
+  serve_pair(info, "g_gameskill", std::to_string(rules.set.skill));
+  serve_pair(info, "gamename", "main");
+  serve_pair(info, "status", sv::phase_status(this->serve_phase()));
+}
+template <RtcwRelease R>
+void RtcwServe<R>::rules_system_pairs(std::string& info) const {
+  serve_pair(info, "sv_cheats", "0");
+}
+template <RtcwRelease R>
+bool RtcwServe<R>::rules_no_info(int slot) const {
+  return slot < rules.set.max_clients &&
+         (rules.game.ents[size_t(slot)].r.sv_flags & sv::kRtcwSvNoServerInfo) != 0;
+}
+
+// Every datagram waiting on the socket read by the server end, then its timers.
+template <RtcwRelease R>
+void RtcwServe<R>::pump_in(int64_t now_us) {
+  host.now_us = now_us;
+  uint8_t bytes[16384];
+  ge::net::Address from;
+  const int32_t now_ms = int32_t(now_us / 1000);
+  for (;;) {
+    const int size = ge::net::transport_receive(*host.socket, bytes, sizeof bytes, from, now_us);
+    if (size <= 0) break;
+    ge::gen3::server_receive(host.end, from, std::span<const uint8_t>(bytes, size_t(size)), now_ms);
+  }
+  ge::gen3::server_frame(host.end, now_ms);
+}
+template <RtcwRelease R>
+void RtcwServe<R>::pump_out(int64_t now_us) {
+  host.now_us = now_us;
+}
+
+template <RtcwRelease R>
+bool rtcw_serve_open(RtcwServe<R>& serve, ge::net::Transport& socket, const RtcwServeConfig& config,
+                     std::string& error) {
+  if (config.server.max_clients < 1 || config.server.max_clients > kRtcwMaxClients) {
+    error = "a server takes 1 to " + std::to_string(kRtcwMaxClients) + " players";
+    return false;
+  }
+  serve.config = config;
+  serve.rules.set = config.rules;
+  serve.rules.set.release = R;
+  serve.rules.set.max_clients = config.server.max_clients;
+  serve.host.socket = &socket;
+  RtcwHost<R>* h = &serve.host;
+  ge::gen3::server_start(serve.host.end, config.server,
+                         [h](const ge::net::Address& to, std::span<const uint8_t> datagram) {
+                           ge::net::transport_send(*h->socket, to, datagram.data(), datagram.size(),
+                                                   h->now_us);
+                         });
+  serve.serve_open(gc::kRtcwMaxEntities, kRtcwMaxClients);
+  return true;
+}
+
+template <RtcwRelease R>
+bool rtcw_serve_level(RtcwServe<R>& serve, std::string_view map_name, std::string_view entities,
+                      const server::RtcwCollide& collide, const ge::brush::Map* map) {
+  serve.collide = collide;
+  serve.rules.set.map_name = std::string(map_name);
+  return serve.serve_level(map_name, entities, map);
+}
+
+template struct RtcwServe<RtcwRelease::kSingle>;
+template struct RtcwServe<RtcwRelease::kMulti>;
+template bool rtcw_serve_open(RtcwSpServe&, ge::net::Transport&, const RtcwServeConfig&,
+                              std::string&);
+template bool rtcw_serve_open(RtcwMpServe&, ge::net::Transport&, const RtcwServeConfig&,
+                              std::string&);
+template bool rtcw_serve_level(RtcwSpServe&, std::string_view, std::string_view,
+                               const server::RtcwCollide&, const ge::brush::Map*);
+template bool rtcw_serve_level(RtcwMpServe&, std::string_view, std::string_view,
+                               const server::RtcwCollide&, const ge::brush::Map*);
+
+}  // namespace shooters_edge::net
+
+template struct ge::gen3::Serve<shooters_edge::net::RtcwSpServe, shooters_edge::net::RtcwSpEndGame,
+                                shooters_edge::server::RtcwClientText>;
+template struct ge::gen3::Serve<shooters_edge::net::RtcwMpServe, shooters_edge::net::RtcwMpEndGame,
+                                shooters_edge::server::RtcwClientText>;
