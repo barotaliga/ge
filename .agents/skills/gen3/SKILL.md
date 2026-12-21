@@ -85,6 +85,8 @@ and records; the kit never includes the game. What a game hands in:
 | Module hosting | Its own table of call numbers per module (rules, client game, menus); `ModuleCore` and `ScreenModule` answer the calls they share |
 | The browser's answers | Its heartbeat word; the master port stays the game's |
 | The served match | A type deriving from `Serve<D, G, Text>` that answers the rules' calls (`rules_start`, `rules_connect`, `rules_move`, the asks read and emptied, the world's entities and players, its info and system pairs, a slot's score and name), its transport (`serve_end`, `serve_admit`, `pump_in`, `pump_out`), its settings (`config.frame_ms`, seed, host name) and its `kPick`; seated players (bots, a campaign's characters) come back through `rejoin` and send commands as clients do |
+| A mover's push | A game value whose members keep its places (`body_at`, `body_push`, `body_put`), the view's turn, the ground, what may be pushed, the stop flag and the crush, and for a team the chain, each part's move, the frame lost and the blocked call (`gen3/push.hpp`; Quake III Arena's `Q3Pushes`) |
+| The ends on a socket with the native link | Nothing more than its end game: `Gen3Host<EG>` and `Gen3Join<EG>` (`games/shooters_edge/net/gen3_host.hpp`, the shell's, header-only) put the server and client ends on a transport, offer the link in the handshake and honour `sv_protocol`; the game keeps its own names as aliases (`using Q3Host = Gen3Host<Q3EndGame>`) |
 
 **One file instantiates each template.** A part over a game's types keeps its definitions in an
 `_impl.hpp`. Only the game's one file includes it, followed by explicit instantiations at global
