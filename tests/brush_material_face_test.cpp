@@ -11,6 +11,8 @@
 // ge:keywords test brush material face material-face cutout window glow hidden face-light
 // ge:skill brush testing
 #include <cstdint>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -508,6 +510,44 @@ TEST(every_texture_of_a_map_gets_one_entry) {
   CHECK(out[5].rgba == out[0].rgba);
   CHECK(asked == 1);
   CHECK(out[6].hidden && out[6].rgba.empty());
+}
+
+TEST(pictures_read_first_in_a_batch_make_the_same_entries) {
+  br::Map map;
+  map.family = br::Family::v46;
+  for (const char* name : {"textures/t/wall", "textures/t/flame", "textures/t/unscripted",
+                           "textures/t/missing", "textures/t/grate", "textures/t/WALL"}) {
+    br::Texture t;
+    t.name = name;
+    map.textures.push_back(t);
+  }
+  const std::vector<br::MapPicture> alone = br::material_pictures(map, book(), picture);
+  size_t batched = 0;
+  const br::FacePictureBatch batch = [&batched](std::span<const std::string> names) {
+    batched += names.size();
+    std::vector<std::optional<ge::assets::Image>> got(names.size());
+    for (size_t i = 0; i < names.size(); ++i) {
+      ge::assets::Image img;
+      if (picture(names[i], &img)) got[i] = std::move(img);
+    }
+    return got;
+  };
+  int asked = 0;  // one at a time, after the batch: only what it was not given
+  const br::FacePictures after = [&asked](std::string_view name, ge::assets::Image* out) {
+    ++asked;
+    return picture(name, out);
+  };
+  const std::vector<br::MapPicture> first = br::material_pictures(map, book(), after, false, batch);
+  CHECK(batched > 0);
+  CHECK(asked == 0);
+  CHECK(first.size() == alone.size());
+  for (size_t i = 0; i < first.size() && i < alone.size(); ++i) {
+    CHECK(first[i].name == alone[i].name);
+    CHECK(first[i].rgba == alone[i].rgba);
+    CHECK(first[i].hidden == alone[i].hidden);
+    CHECK(first[i].light == alone[i].light);
+    CHECK(first[i].glow == alone[i].glow);
+  }
 }
 
 TEST(pictures_laid_over_the_first_or_multiplied_in_are_made_part_of_the_one) {

@@ -128,6 +128,9 @@ struct TeamChat {
   bool demo = false;          // a recording is played (scripts' `demo`: the window sets it)
 };
 
+// The settings the codes read (cl_parseSay, cl_floodprot), registered once: a window registers
+// them before the player's config runs, so their saved values are kept.
+void add_team_chat_cvars(ge::console::Cvars& cvars);
 // The `say`/`say_team` commands and every setting the codes read, on `con` (`chat` outlives it).
 void add_team_chat(ge::console::Console& con, TeamChat& chat);
 

@@ -25,6 +25,7 @@
 #include "brush/srgb.hpp"
 #include "brush/survey.hpp"
 #include "core/libm/libm.hpp"
+#include "core/parallel.hpp"
 
 namespace ge::brush::app::detail::draw_data {
 
@@ -164,11 +165,13 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
     own[n_tex + r] = reflections[r]->reflection;
     for (size_t at = 3; at < own[n_tex + r].size(); at += 4) own[n_tex + r][at] = 0;  // no glow
   }
-  for (size_t i = 0; i < m.textures.size() && i < mips.size(); ++i) {
+  // Each texture alone, side by side (a source's own readers are asked on one thread, in order).
+  std::vector<uint8_t> shines(n_tex, 0);
+  const auto own_one = [&](size_t i) {
     const MapPicture& p = mips[i];
     if (p.rgba.empty() || p.rgba_width == 0 || p.rgba_height == 0 ||
         p.rgba.size() != size_t(p.rgba_width) * p.rgba_height * 4)
-      continue;
+      return;
     const auto [w, h] = L.size_of(i);
     // An enhanced copy of the picture's own file (TextureSource::replace, by `MapPicture::file`,
     // 1, 2, 4 or 8 times its size): its colour from there, its cut, glow and shine the picture's.
@@ -187,7 +190,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
     std::vector<uint8_t> rgba(size_t(tw) * th * 4), cover(size_t(tw) * th);
     const bool lights = p.glow.size() == size_t(p.rgba_width) * p.rgba_height;  // its glow marks
     const bool shine = !lights && p.shine.size() == size_t(p.rgba_width) * p.rgba_height;
-    shines_of[i] = shine;
+    shines[i] = shine ? 1 : 0;
     for (uint32_t y = 0; y < th; ++y) {
       const uint32_t sy = uint32_t((uint64_t(y) * 2 + 1) * p.rgba_height / (uint64_t(th) * 2));
       for (uint32_t x = 0; x < tw; ++x) {
@@ -212,7 +215,14 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
     if (uk != 0 && source.surface && source.surface(source.user, p.file, tw, th, &relief) &&
         relief.size() == size_t(tw) * th * 4)
       own_surface[i] = std::move(relief);
-  }
+  };
+  const size_t owned = std::min(m.textures.size(), mips.size());
+  ge::core::parallel_bands(owned,
+                           source.replace || source.surface ? 1 : ge::core::default_workers(),
+                           [&](size_t begin, size_t end) {
+                             for (size_t i = begin; i < end; ++i) own_one(i);
+                           });
+  for (size_t i = 0; i < owned; ++i) shines_of[i] = shines[i] != 0;
   for (size_t i = 0; i < m.textures.size() && source.replace; ++i) {
     if (i >= mips.size() || !mips[i].level[0] || !own[i].empty()) continue;
     // The sky and the liquids are left to the pack whatever their names: the map says which they
@@ -318,7 +328,8 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
                                [](const std::vector<uint8_t>& v) { return v.empty(); });
     std::vector<std::vector<std::vector<uint8_t>>> index_of(
         indexed ? placed.size() : 0, std::vector<std::vector<uint8_t>>(levels));
-    for (size_t i = 0; i < placed.size(); ++i) {
+    // Each texture's levels alone, side by side.
+    const auto levels_of = [&](size_t i) {
       const Placed& p = placed[i];
       const bool replaced = !own[i].empty();
       if (replaced) rgba[i][0] = std::move(own[i]);
@@ -346,7 +357,10 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
           }
         }
       }
-    }
+    };
+    ge::core::parallel_bands(placed.size(), [&](size_t begin, size_t end) {
+      for (size_t i = begin; i < end; ++i) levels_of(i);
+    });
     for (size_t i = 0; i < n_tex && source.lamps; ++i)
       if (m.textures[i].lamp > 0 && !m.textures[i].sky) mark_lamp(rgba[i]);
     if (s.sky_texture < placed.size() && !rgba[s.sky_texture][0].empty())
@@ -362,7 +376,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       for (int c = 0; c < 256; ++c)
         ramp[c] = uint8_t(std::clamp(
             std::floor(std::pow((c + 1) / 256.0, source.box_gamma) * 255.0 + 0.5), 0.0, 255.0));
-      for (size_t i = 0; i < placed.size(); ++i) {
+      const auto box_of = [&](size_t i) {
         const Placed& p = placed[i];
         box[i][0] = rgba[i][0];
         for (size_t at = 0; at < box[i][0].size(); ++at)
@@ -374,7 +388,10 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
           // the marks a texel's alpha carries stay the level's own
           for (size_t at = 3; at < box[i][k].size(); at += 4) box[i][k][at] = rgba[i][k][at];
         }
-      }
+      };
+      ge::core::parallel_bands(placed.size(), [&](size_t begin, size_t end) {
+        for (size_t i = begin; i < end; ++i) box_of(i);
+      });
       s.box_row = s.textures.height;
       s.textures.height *= 2;
     }
