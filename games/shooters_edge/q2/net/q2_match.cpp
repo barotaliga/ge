@@ -730,6 +730,7 @@ void match_end(Q2Match& m) {
 
 void q2_match_map_change(Q2Match& m, bool restart, double now) {
   (void)now;
+  if (m.rules == nullptr) return;  // never opened: a server with no network has no match
   const bool match_over = !restart;
   if (match_over) {
     gs::timeout_map_over(m.timeout);
