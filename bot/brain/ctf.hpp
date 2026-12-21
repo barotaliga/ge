@@ -71,6 +71,12 @@ CtfRole ctf_role(const CtfView& v, const std::vector<CtfMember>& team, size_t me
 bool ctf_target(const CtfView& v, const std::vector<CtfMember>& team, size_t me, CtfRole r,
                 ge::shooter::Vec3f& out);
 
+// A member that holds no weapon better than its starting ones (`arms`, temper.hpp's: the best
+// loaded weapon's, kCtfArmed) arms itself first: its part waits while the usual goals take it to
+// a weapon, unless it carries their flag or goes after its own (a carrier is not let through for
+// a weapon). Bots that ran at the enemy flag with the starting gun died with it in hand.
+bool ctf_arms_first(CtfRole r, float arms);
+
 // The fighter's capture-the-flag goal, ahead of the team's usual ones: false when no capture
 // the flag is played (`Fighter::ctf` unset or off) or its part has no goal now.
 // Member `f`'s flag calls since it last looked (its own taking and capture, its flag taken by a
