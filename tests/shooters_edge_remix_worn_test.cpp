@@ -205,7 +205,7 @@ TEST(the_classic_games_map_plays_on_q2_rules_with_q2_items) {
 }
 
 // The players' bodies (M18u6): `cr_physics` gives the played game's move the other game's physics
-// by server lines from the next map: the classic rules' settings Quake II's run, friction, air,
+// by server lines: the classic rules' settings Quake II's run, friction, air,
 // landing, the stair jump and water (each line one the settings take) and the arena's harm from a
 // fall, Quake II's `sv_physics q1`.
 TEST(cr_physics_sets_the_other_games_physics_by_server_lines) {
@@ -238,7 +238,7 @@ TEST(cr_physics_sets_the_other_games_physics_by_server_lines) {
   CHECK(std::find(lines.begin(), lines.end(), "set sv_falldamage 1") != lines.end());
   CHECK(cl::worn_line(r).ends_with(
       "move as " + std::string(ge::classic::content::find_profile("q2")->what) + "'s."));
-  // Quake II's rules take Quake's from the next map.
+  // Quake II's rules take Quake's.
   cvars.set("cr_physics", "q1", ge::console::Source::local);
   cl::RemixFiles q;
   q.state = state;

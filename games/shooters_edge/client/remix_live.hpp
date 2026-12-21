@@ -75,6 +75,12 @@ std::vector<std::string> changed_lines(
 // (over a mod's own rules, `cr_over_mods`' physics alone), then the server info that tells them.
 std::vector<std::string> listen_remix_lines(const Listen& l);
 
+// The lines that take a running server of a game whose matches are its own server's (Quake III
+// Arena) from the physics `had` to those `r` now names; the rest of its remix waits for a map
+// (remix.hpp's `own_server_remix`).
+std::vector<std::string> own_server_changes(const RemixFiles& r,
+                                            const profiles::RemixPhysics* had);
+
 // The match or campaign played given the remix its options now hold, as far as it has changed since
 // the map started or the last call; the match keeps it for its next maps.
 void listen_remix(Listen& l);

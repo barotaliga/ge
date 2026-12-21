@@ -79,6 +79,7 @@
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/home_preset.hpp"
 #include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/host_local.hpp"
 #include "shooters_edge/client/hud_overlays.hpp"
 #include "shooters_edge/client/install_ask.hpp"
 #include "shooters_edge/client/install_configs.hpp"
@@ -379,6 +380,7 @@ bool remix_wear(MainRun& r, const cl::RemixSettings& asked, bool reopened, bool 
   const auto held = [&] { return std::tuple(remix.worn, remix.looks, remix.arms); };
   const auto held_before = held();
   const std::string figures_before = picture.all_figures;
+  const auto* physics_before = remix.physics;
   const bool dressed = cl::remix_dress(remix, asked, args.profile);
   cl::tell_remix(listen.opt, remix, base, args.profile, args.basedir);  // info, cr_bots
   if (!dressed && !reopened) return true;
@@ -394,7 +396,14 @@ bool remix_wear(MainRun& r, const cl::RemixSettings& asked, bool reopened, bool 
   if (!starting) {
     // The figures are the world's: it is made again behind the game, the last one drawn until then.
     if (picture.all_figures != figures_before) r.render_words.reload_asked = true;
-    if (!r.late.told.on) cl::listen_remix(listen);
+    if (!r.late.told.on) {
+      cl::listen_remix(listen);
+      // A game whose matches are its own server's: that one told, when it is this window's.
+      if (cl::LocalServer& own = cl::local_server();
+          adapter.game != nullptr && adapter.game->module_rules && cl::local_running(own))
+        for (const std::string& line : cl::own_server_changes(remix, physics_before))
+          own.run.console(line);
+    }
   }
   if (const std::string news = cl::worn_news(remix, worn_said); !news.empty()) console.print(news);
   return true;

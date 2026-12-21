@@ -517,6 +517,25 @@ float q3_timescale_fade(float now, float end, float speed, double game_s) {
   return std::max(now - by, end);
 }
 
+namespace {
+
+// Whose physics the server's players move by (its `sv_physics`, told in the system info as the
+// level starts and whenever it changes): the run ahead's too, its map traced by that set's rules.
+void follow_physics(Q3Remote& q, const std::string& system) {
+  std::string told = ge::gen3::packet_info_value(system, "sv_physics");
+  if (told == q.physics) return;
+  q.physics = std::move(told);
+  const auto* worn = shooters_edge::profiles::q3_physics_as(q.physics);
+  q.predict.feel = worn != nullptr ? worn->feel : ge::classic::Q3Feel{};
+  q.predict.collision =
+      worn != nullptr ? ge::shooter::collision_by_number(worn->collision) : nullptr;
+  if (q.tracer != nullptr)
+    q.tracer->set_rules(q.predict.collision != nullptr ? q.predict.collision->trace_rules
+                                                       : ge::brush::TraceRules::q3);
+}
+
+}  // namespace
+
 RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& said) {
   Q3Remote& q = q3_remote(r);
   Q3ClientEnd& end = q.join->end;
@@ -696,11 +715,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
         q.predict.fixed_msec = std::atoi(ge::gen3::packet_info_value(system, "pmove_msec").c_str());
       q.predict.worn = nullptr;
       q.predict.worn_items = nullptr;
-      if (const auto* physics = shooters_edge::profiles::q3_physics_as(
-              ge::gen3::packet_info_value(system, "sv_physics"))) {
-        q.predict.feel = physics->feel;
-        q.predict.collision = ge::shooter::collision_by_number(physics->collision);
-      }
+      q.physics.clear();  // the run ahead was made anew: `follow_physics` reads it again
       q.predict.body = ge::shooter::body_boxes(ge::gen3::packet_info_value(system, "sv_body"));
       if (const auto* wear =
               shooters_edge::server::q3_wear(ge::gen3::packet_info_value(system, "sv_wear"))) {
@@ -771,6 +786,7 @@ RemoteStep q3_remote_step(Remote& r, double wall_s, std::vector<std::string>& sa
     }
   }
   end.events.clear();
+  follow_physics(q, end.stream.game.strings[size_t(kQ3CsSystemInfo)]);
   if (q.repo.state == ge::shooter::MapRepoState::running && q3_repo_step(r, q, said) && !gone)
     ask_packs(end.stream.game.strings[size_t(kQ3CsSystemInfo)]);
   tell_fetch(r, q);

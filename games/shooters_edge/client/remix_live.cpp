@@ -136,6 +136,13 @@ std::vector<std::string> listen_remix_lines(const Listen& l) {
   return lines;
 }
 
+std::vector<std::string> own_server_changes(const RemixFiles& r,
+                                            const profiles::RemixPhysics* had) {
+  if (r.physics == had) return {};
+  const std::string_view now = r.physics != nullptr ? r.physics->physics : std::string_view();
+  return {"set sv_physics \"" + std::string(now) + "\""};
+}
+
 void listen_remix(Listen& l) {
   if (l.rules == nullptr || l.server == nullptr) return;
   std::vector<std::string> has = listen_remix_lines(l);

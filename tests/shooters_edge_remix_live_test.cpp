@@ -11,6 +11,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "progs/vm.hpp"
@@ -19,6 +20,7 @@
 #include "shooters_edge/client/listen.hpp"
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/client/remix_live.hpp"
+#include "shooters_edge/net/module_listen.hpp"
 #include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q1/net/qw_game.hpp"
 #include "shooters_edge/q2/server/q2_server.hpp"
@@ -252,4 +254,15 @@ TEST(a_joined_servers_remix_leaves_the_players_own_map_as_it_was) {
   CHECK(told.on && told.of(own).items == "q3" && told.of(own).hitsound == "q3");
   told.follow({{"cr_enabled", "1"}, {"cr_items", "q3"}, {"cr_sounds", "q2"}});
   CHECK(told.of(own).sounds == "q2" && told.info.size() == 3);
+}
+
+TEST(a_games_own_server_is_told_the_physics_alone_and_only_when_they_change) {
+  cl::RemixFiles r;
+  CHECK(cl::own_server_changes(r, nullptr).empty());
+  const shooters_edge::profiles::RemixPhysics quake{"q3", "q1", {}};
+  r.physics = &quake;
+  CHECK(cl::own_server_changes(r, &quake).empty());
+  CHECK(cl::own_server_changes(r, nullptr) == std::vector<std::string>{"set sv_physics \"q1\""});
+  r.physics = nullptr;
+  CHECK(cl::own_server_changes(r, &quake) == std::vector<std::string>{"set sv_physics \"\""});
 }

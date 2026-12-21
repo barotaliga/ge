@@ -291,9 +291,10 @@ bool rules_keep_own(const GameContent& content, const RemixFiles& r, const Liste
 std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::string>& own);
 
 // The settings a game whose matches are its own server's (Quake III Arena) takes `r`'s parts by
-// from the next map, as name and value: `sv_wear` (the weapons worn, `cr_items`), `sv_physics`
-// (`cr_physics`) and `sv_body` (`cr_player_collision`), each "" while off or the game's own, so a
-// server still running goes back to its own when the remix is turned off.
+// for a map, as name and value: `sv_wear` (the weapons worn, `cr_items`), `sv_physics`
+// (`cr_physics`, taken during a map too: `own_server_changes`, client/remix_live.hpp) and `sv_body`
+// (`cr_player_collision`), each "" while off or the game's own, so a server still running goes back
+// to its own when the remix is turned off.
 std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFiles& r);
 // The same from the player's settings as they stand now (`s`) and the `games` this computer knows
 // (`known_games`), nothing opened: a map asked for inside such a match goes straight to the
