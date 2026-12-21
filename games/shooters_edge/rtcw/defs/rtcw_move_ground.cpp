@@ -89,7 +89,7 @@ CollideBody& hand_over(Step& s) {
   b.seconds = s.seconds;
   b.fall = static_cast<float>(ps.gravity) * s.seconds;
   b.timed = ps.move_time != 0;
-  b.options = 0;
+  b.options = sh::kCollideWalkWide;
   b.ground = !s.ground_plane ? CollideGround::none
              : s.walking     ? CollideGround::walk
                              : CollideGround::steep;
@@ -254,7 +254,7 @@ void carry(Step& s, bool gravity, bool slide_only) {
   const float start_z = ps.origin[2];
   CollideBody& b = hand_over(s);
   // A slide alone, or the slide and a whole step up or none (the set's ground medium steps).
-  b.options = sh::kCollideFullStep;
+  b.options = sh::kCollideFullStep | sh::kCollideWalkWide;
   sh::q3_collision().move(b, slide_only ? sh::CollideMedium::water : sh::CollideMedium::ground,
                           gravity);
   put(ps.origin, b.origin);

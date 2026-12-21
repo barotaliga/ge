@@ -53,6 +53,7 @@
 #include <vector>
 
 #include "gen3/pick.hpp"
+#include "gen3/serve.hpp"
 #include "replay/commands.hpp"
 #include "server/match.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
@@ -73,63 +74,80 @@ struct Q3ServeConfig {
 };
 
 // What one client sees now.
-struct Q3View {
-  ge::classic::Q3PlayerState player = {};
-  std::vector<Q3EntityState> entities;
-  uint8_t areas[ge::gen3::kAreaBytes] = {};
-  int area_bytes = 0;
-  int eyes = 0;  // 1, and one more for each portal looked through
-};
+using Q3View = ge::gen3::ServeView<Q3Records>;
 
-struct Q3Serve {
+// The kit's served match (gen3/serve.hpp) with Quake III Arena's rules in it: the generic state
+// (levels, clock, sight, asks, counters) is the base's; the rules, the transport and the calls
+// the base makes on them are here, defined in q3_serve.cpp.
+struct Q3Serve : ge::gen3::Serve<Q3Serve, Q3EndGame, server::Q3ClientText> {
   Q3ServeConfig config;
   Q3Host host;
   std::unique_ptr<server::Q3Game> game;
   server::Q3Collide collide;
-  Q3Sight sight;
-  bool running = false;
-  // ONLY BOTS LEFT (the core's `sv_bots_rest`): the level's clock stands and no frame of the
-  // rules runs; the port is still read, so the next person's connection is taken.
-  bool resting = false;
-  // THE MENU'S PAUSE: the slot whose window asked it (`menupause 1`; -1: none), and whether the
-  // match stands for it now (only that one person in). Standing, the clock is held as resting.
-  int held_by = -1;
-  bool paused = false;
-  // The game's speed (the core's `timescale`), told in the system info: a client's clock follows.
-  double timescale = 1;
-  std::string map_name;
-  std::string entities;     // the level's entity text, for a restart
-  int32_t time = 0;         // the level clock, ms
-  int64_t residual_us = 0;  // clock passed that no frame has run yet
-  int64_t last_us = -1;
-  int32_t next_id = 1;
-  int32_t restart_at = 0;  // the level time a restart asked with a wait runs at (0: none waits)
-  uint32_t starts = 0;
-  // Each entity's reach, worked out again when its link count moved.
-  std::vector<Q3Reach> reach;
-  std::vector<int32_t> reach_link;
-  ge::gen3::Picked picked;           // the last view's pick, kept so it does not allocate again
-  std::vector<uint8_t> forget_drop;  // a slot whose old client the rules already heard leave
-  // What the rules asked of the program that owns the server, a console line each, and what they
-  // printed.
-  std::vector<std::string> asked;
-  std::string printed;
-  // With `keep_told`: every line the rules told a client (or everyone, -1) since whoever reads
-  // them last cleared them (the broadcast, q3_serve_tv.hpp).
-  bool keep_told = false;
-  std::vector<server::Q3ClientText> told;
-  // Every player's command the rules were handed in the last `q3_serve_frame`, in order, for a
-  // recording's commands track (`ServerGame::tv_commands`): its length the time since that
-  // player's command before (0 for a player's first), the angles in degrees as the client sent
-  // them, the moves as sent (127 full), the weapon wanted as the choice. Started over each frame.
-  std::vector<ge::replay::PlayerCommand> commands;
   std::vector<int32_t> command_time;  // each slot's last command's server time (-1: none yet)
-  std::string fault;                  // the rules could not go on: the match is stopped
-  // Players the server seats itself (its bots, q3_serve_bots.hpp), let in again once a level or a
-  // restart has let the clients in: true at a restart. Unset: none.
-  std::function<void(bool restart)> rejoin;
-  int phase_told = -1;  // the match's phase last put in the server info (`status`)
-  uint64_t frames = 0, snapshots = 0, entities_sent = 0, entities_kept_back = 0, restarts = 0;
+
+  // Who an entity is sent to: the game's flag bits, a portal's range, the snapshot's cap.
+  static constexpr ge::gen3::PickRules kPick = {
+      .flags = {.to_nobody = server::kQ3SvNoClient,
+                .to_one = server::kQ3SvSingleClient,
+                .to_all_but_one = server::kQ3SvNotSingleClient,
+                .client_mask = server::kQ3SvClientMask,
+                .to_everyone = server::kQ3SvBroadcast,
+                .portal = server::kQ3SvPortal,
+                .stand_in = 0,
+                .stand_in_many = 0},
+      .portal_range = true,
+      .unseen = false,
+      .cap = kQ3SnapshotEntities};
+
+  // The rules' table of calls the kit's served match makes (gen3/serve.hpp names each).
+  void rules_start(bool restart, uint32_t seed, std::string server_info);
+  void rules_end();
+  void rules_frame(int32_t level_ms);
+  int rules_seats() const;
+  bool rules_has(int slot) const;
+  void rules_forget(int slot);
+  std::string rules_connect(int slot, std::string info, bool first);
+  void rules_begin(int slot, bool fresh);
+  void rules_move(int slot, const ge::classic::Q3Command& cmd,
+                  std::vector<ge::replay::PlayerCommand>& kept);
+  void rules_words(int slot, const std::vector<std::string_view>& words);
+  void rules_info(int slot, std::string info);
+  void rules_gone(int slot);
+  bool rules_console(const std::vector<std::string_view>& words);
+  ge::server::LobbyPhase rules_phase() const;
+  std::vector<int32_t>& rules_changed();
+  const std::string& rules_text(int32_t n) const;
+  std::vector<server::Q3ClientText>& rules_out();
+  std::vector<server::Q3ClientText>& rules_drops();
+  void rules_out_read();
+  std::vector<server::Q3Game::PortalChange>& rules_doors();
+  std::string& rules_printed();
+  std::vector<std::string>& rules_console_lines();
+  std::string& rules_fault();
+  int rules_entity_max() const;
+  int rules_entity_count() const;
+  bool rules_linked(int n) const;
+  int32_t rules_link_count(int n) const;
+  void rules_bounds(int n, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) const;
+  Q3EntityState& rules_state(int n);
+  ge::gen3::PickEnt rules_pick(int n) const;
+  ge::classic::Q3PlayerState rules_player(int slot) const;
+  ge::gen3::PickEye rules_eye(const ge::classic::Q3PlayerState& player) const;
+  void rules_info_pairs(std::string& info) const;
+  void rules_system_pairs(std::string& info) const;
+  bool rules_no_info(int slot) const;
+  bool rules_warmup_opens() const;
+  void rules_warmup_until(int32_t level_ms);
+  bool rules_console_line(const std::string& line, const std::vector<std::string>& words);
+  int32_t rules_score(int slot) const;
+  const std::string& rules_name(int slot) const;
+  void rules_set_ping(int slot, int32_t ms);
+  Q3ServerEnd& serve_end() { return host.end; }
+  const Q3ServerEnd& serve_end() const { return host.end; }
+  std::function<std::string(int, const std::string&)>& serve_admit() { return host.admit; }
+  void pump_in(int64_t now_us);
+  void pump_out(int64_t now_us);
 };
 
 // The server end opened on `socket` with no level yet: clients may connect and are sent nothing

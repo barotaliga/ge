@@ -707,6 +707,8 @@ bool bot_team_start(BotTeam& t, const BotTeamConfig& cfg, std::string& error) {
         !sb::apply_traits(cfg.traits[static_cast<size_t>(k) % cfg.traits.size()], s->traits, error))
       return false;
     s->features = sb::features_of(s->skill);
+    if (*t.game->features != '\0' && !sb::apply_features(t.game->features, s->features, error))
+      return false;
     if (!cfg.features.empty() &&
         !sb::apply_features(cfg.features[static_cast<size_t>(k) % cfg.features.size()], s->features,
                             error)) {

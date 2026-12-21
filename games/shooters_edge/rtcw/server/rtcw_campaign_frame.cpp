@@ -69,6 +69,14 @@ class Host {
     if (arrive(owner(s).number)) s.status.flags &= ~kRtcwScriptMoving;
   }
 
+  // Script event `kind` with `params` to the script of client slot `slot`, when it has one.
+  void cast_event(int32_t slot, RtcwCastEvent kind, std::string_view params) {
+    const int32_t at = c_.script_of[static_cast<size_t>(slot)];
+    if (at < 0) return;
+    rtcw_script_event(c_.scripts[static_cast<size_t>(at)].script, static_cast<uint8_t>(kind),
+                      params, game_.level_time, *this);
+  }
+
   // A backup while moving: the entity stops where it is now.
   void stop_moving(RtcwScript& s) {
     RtcwEnt& e = game_.ents[static_cast<size_t>(owner(s).number)];
@@ -84,7 +92,10 @@ class Host {
   int32_t reached(RtcwTriggerTarget reaches, int32_t target) const {
     if (reaches == RtcwTriggerTarget::kCast && target < 0) return c_.script_of[0];
     if (reaches == RtcwTriggerTarget::kNone || target < 0) return -1;
-    return c_.script_of[static_cast<size_t>(c_.number_of[static_cast<size_t>(target)])];
+    const int32_t number = c_.number_of[static_cast<size_t>(target)];
+    const int32_t cast = c_.cast_of[static_cast<size_t>(number)];
+    if (cast >= 0) return c_.casts[static_cast<size_t>(cast)].script;  // -1 until it joins
+    return c_.script_of[static_cast<size_t>(number)];
   }
 
   // The script a cast's trigger names: a cast by its exact name, else a scripted entity by its
@@ -201,6 +212,171 @@ class Host {
   int depth_ = 0;
 };
 
+// A script for entity `number` from its read block, at the end of the campaign's list: its
+// index, or -1 when there is no block (a fault in it goes to the campaign's faults).
+int32_t add_script(RtcwCampaign& c, const RtcwSpLevel* level, RtcwScriptKind kind,
+                   const std::string& name, int32_t number, const RtcwScriptRead& read) {
+  if (!read.fault.empty()) c.faults.push_back(read.fault);
+  if (!read.found || !read.fault.empty() || number < 0) return -1;
+  RtcwCampaignScript& cs = c.scripts.emplace_back();
+  cs.number = number;
+  cs.script.kind = kind;
+  cs.script.name = name;
+  cs.script.player = kind == RtcwScriptKind::kCast && name == "player";
+  cs.script.tag = static_cast<int32_t>(c.scripts.size() - 1);
+  cs.script.events = read.block.events;
+  cs.script.shape = read.block.kit;
+  if (kind == RtcwScriptKind::kEntity) {
+    for (const RtcwScriptEvent& ev : cs.script.events) {
+      cs.first.push_back(static_cast<int32_t>(cs.commands.size()));
+      for (const RtcwScriptAction& a : ev.actions) {
+        RtcwEntityCommand& command = cs.commands.emplace_back();
+        std::string fault;
+        if (!rtcw_entity_command_read(a, *level, command, fault)) command.op = kUnread;
+      }
+    }
+  }
+  c.script_of[static_cast<size_t>(number)] = cs.script.tag;
+  return cs.script.tag;
+}
+
+// The joins due this frame: each joined character seated, its script made and sent `spawn`
+// unless it waits asleep.
+void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
+  std::vector<RtcwCastJoin> joined;
+  rtcw_cast_queue_frame(c.queue, game.level_time, game.ents[0].s.type == gc::kRtcwTypePlayer,
+                        joined);
+  for (const RtcwCastJoin& j : joined) {
+    const int32_t at = c.cast_of[static_cast<size_t>(j.spawner)];
+    RtcwCampaignCast& cast = c.casts[static_cast<size_t>(at)];
+    if (j.slot < 0) {
+      c.faults.push_back(cast.name +
+                         ": no client slot is free for it (the level holds more "
+                         "characters than the 31 a level can)");
+      continue;
+    }
+    rtcw_cast_seat(game, j.slot, j.spawner, cast.setup);
+    cast.slot = j.slot;
+    c.cast_in[static_cast<size_t>(j.slot)] = at;
+    c.minds[static_cast<size_t>(j.slot)] = RtcwWatchMind{};
+    c.minds[static_cast<size_t>(j.slot)].state = cast.setup.state;
+    cast.script = add_script(c, nullptr, RtcwScriptKind::kCast, cast.name, j.slot, cast.read);
+    if (!cast.setup.inactive) host.cast_event(j.slot, RtcwCastEvent::kSpawn, "");
+  }
+}
+
+// What the sight pass asks of the entity space.
+struct SightOver {
+  const RtcwSpace* space;
+  const RtcwEnt* ents;
+};
+
+RtcwSightWorld sight_world(const SightOver& over) {
+  RtcwSightWorld w;
+  w.ctx = &over;
+  w.trace = [](const void* ctx, sh::Vec3f a, sh::Vec3f b, int32_t pass, int32_t mask) {
+    const auto& o = *static_cast<const SightOver*>(ctx);
+    return ge::gen3::space_trace(*o.space, o.ents, a, {}, {}, b, pass, mask);
+  };
+  w.contents = [](const void* ctx, sh::Vec3f p, int32_t pass) {
+    const auto& o = *static_cast<const SightOver*>(ctx);
+    return ge::gen3::space_point_contents(*o.space, o.ents, p, pass);
+  };
+  w.joined = [](const void* ctx, sh::Vec3f a, sh::Vec3f b) {
+    return ge::gen3::space_sees(*static_cast<const SightOver*>(ctx)->space, a, b);
+  };
+  return w;
+}
+
+// Slot `slot` as the sight pass reads it.
+RtcwWatchBody watch_body(const RtcwGame& game, const RtcwCampaign& c, int32_t slot) {
+  RtcwWatchBody b;
+  const RtcwEnt& e = game.ents[static_cast<size_t>(slot)];
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  const int32_t at = c.cast_in[static_cast<size_t>(slot)];
+  if (slot == 0) {
+    b.in_use = e.s.type == gc::kRtcwTypePlayer;
+    b.named = true;
+    b.team = static_cast<int32_t>(gc::RtcwCastTeam::kAllies);
+  } else if (at >= 0) {
+    const RtcwCampaignCast& cast = c.casts[static_cast<size_t>(at)];
+    using A = gc::RtcwCastAttribute;
+    const auto attribute = [&](A a) { return cast.setup.attributes[static_cast<size_t>(a)]; };
+    b.in_use = true;
+    b.thinks = true;
+    b.inactive = cast.setup.inactive;
+    b.named = !cast.name.empty();
+    b.team = ps.team;
+    b.fov = attribute(A::kFov);
+    b.alertness = attribute(A::kAlertness);
+    b.inner_radius = attribute(A::kInnerDetectionRadius);
+  }
+  if (!b.in_use) return b;
+  b.health = ps.stats[gc::kRtcwStatHealth];
+  b.body.number = slot;
+  b.body.origin = e.r.origin;
+  b.body.mins = e.r.mins;
+  b.body.maxs = e.r.maxs;
+  b.body.view_height = static_cast<float>(ps.view_height);
+  b.velocity = to_vec(ps.velocity);
+  b.eye = e.r.origin + sh::Vec3f{0, 0, b.body.view_height};
+  b.view = to_vec(ps.view_angles);
+  return b;
+}
+
+// The name a script event about slot `slot` gives.
+std::string_view name_of(const RtcwCampaign& c, int32_t slot) {
+  if (slot == 0) return "player";
+  const int32_t at = c.cast_in[static_cast<size_t>(slot)];
+  return at < 0 ? std::string_view{} : std::string_view{c.casts[static_cast<size_t>(at)].name};
+}
+
+struct WatchCalls {
+  RtcwCampaign* c;
+  Host* host;
+};
+
+void watch_call(void* ctx, const RtcwWatchCall& call) {
+  auto& w = *static_cast<WatchCalls*>(ctx);
+  switch (call.kind) {
+    case RtcwWatchCallKind::kSight:
+      w.host->cast_event(call.slot, RtcwCastEvent::kSight, name_of(*w.c, call.about));
+      break;
+    case RtcwWatchCallKind::kEnemySight:
+      w.host->cast_event(call.slot, RtcwCastEvent::kEnemySight, name_of(*w.c, call.about));
+      break;
+    case RtcwWatchCallKind::kEnemySightCorpse:
+      w.host->cast_event(call.slot, RtcwCastEvent::kEnemySightCorpse, name_of(*w.c, call.about));
+      break;
+    case RtcwWatchCallKind::kFriendSightCorpse:
+      w.host->cast_event(call.slot, RtcwCastEvent::kFriendlySightCorpse, "");
+      break;
+    case RtcwWatchCallKind::kGoAlert:
+      // The state's change and its `statechange` event come with the characters' moods.
+      w.c->minds[static_cast<size_t>(call.slot)].state = gc::RtcwCastState::kAlert;
+      ++w.c->waiting;
+      break;
+    case RtcwWatchCallKind::kTellFriend:
+      ++w.c->waiting;  // an animation
+      break;
+  }
+}
+
+// The sight pass over the joined characters and the player.
+void watch(RtcwGame& game, RtcwCampaign& c, Host& host) {
+  if (game.space == nullptr) return;
+  std::array<RtcwWatchBody, kRtcwWatchSlots> bodies;
+  for (int32_t s = 0; s < kRtcwWatchSlots; ++s)
+    bodies[static_cast<size_t>(s)] = watch_body(game, c, s);
+  const SightOver over{game.space, game.ents.data()};
+  WatchCalls calls{&c, &host};
+  RtcwWatchFrame f;
+  f.time = game.level_time;
+  f.elapsed_ms = game.level_time - game.previous_time;
+  rtcw_watch_frame(sight_world(over), bodies, c.minds, c.watch, c.rng, f,
+                   RtcwWatchHost{&calls, &watch_call});
+}
+
 }  // namespace
 
 void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLevel& level,
@@ -208,43 +384,32 @@ void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLev
   RtcwCampaign& c = campaign;
   c = RtcwCampaign{};
   c.script_of.assign(game.ents.size(), -1);
+  c.cast_of.assign(game.ents.size(), -1);
+  c.cast_in.fill(-1);
   c.number_of.reserve(level.entities.size());
   for (const RtcwSpEntity& e : level.entities) c.number_of.push_back(e.number);
   int32_t block_secrets = 0;
-  const auto add = [&](RtcwScriptKind kind, const std::string& name, int32_t number,
-                       const RtcwScriptRead& read) {
-    if (!read.fault.empty()) c.faults.push_back(read.fault);
-    if (!read.found || !read.fault.empty() || number < 0) return;
-    block_secrets += read.block.secrets;
-    RtcwCampaignScript& cs = c.scripts.emplace_back();
-    cs.number = number;
-    cs.script.kind = kind;
-    cs.script.name = name;
-    cs.script.player = kind == RtcwScriptKind::kCast && name == "player";
-    cs.script.tag = static_cast<int32_t>(c.scripts.size() - 1);
-    cs.script.events = read.block.events;
-    cs.script.shape = read.block.kit;
-    if (kind == RtcwScriptKind::kEntity) {
-      for (const RtcwScriptEvent& ev : cs.script.events) {
-        cs.first.push_back(static_cast<int32_t>(cs.commands.size()));
-        for (const RtcwScriptAction& a : ev.actions) {
-          RtcwEntityCommand& command = cs.commands.emplace_back();
-          std::string fault;
-          if (!rtcw_entity_command_read(a, level, command, fault)) command.op = kUnread;
-        }
-      }
-    }
-    c.script_of[static_cast<size_t>(number)] = static_cast<int32_t>(c.scripts.size() - 1);
-  };
   for (const RtcwSpEntity& e : level.entities) {
-    if (e.scripted)
-      add(RtcwScriptKind::kEntity, e.script_name, e.number, entity_file.read(e.script_name));
+    if (!e.scripted) continue;
+    const RtcwScriptRead read = entity_file.read(e.script_name);
+    if (add_script(c, &level, RtcwScriptKind::kEntity, e.script_name, e.number, read) >= 0)
+      block_secrets += read.block.secrets;
   }
   c.entity_scripts = static_cast<int32_t>(c.scripts.size());
-  add(RtcwScriptKind::kCast, "player", 0, cast_file.read("player"));
+  const RtcwScriptRead player = cast_file.read("player");
+  if (add_script(c, &level, RtcwScriptKind::kCast, "player", 0, player) >= 0)
+    block_secrets += player.block.secrets;
   for (const RtcwSpEntity& e : level.entities) {
     if (gc::rtcw_cast_for_class(e.class_name) == gc::RtcwCastCharacter::kNone) continue;
-    add(RtcwScriptKind::kCast, e.ai_name, e.number, cast_file.read(e.ai_name));
+    RtcwCampaignCast& cast = c.casts.emplace_back();
+    cast.spawner = e.number;
+    cast.name = e.ai_name;
+    cast.read = cast_file.read(e.ai_name);
+    const bool readable = cast.read.found && cast.read.fault.empty();
+    if (readable) block_secrets += cast.read.block.secrets;
+    cast.setup = rtcw_cast_setup(e, readable ? &cast.read.block : nullptr);
+    c.cast_of[static_cast<size_t>(e.number)] = static_cast<int32_t>(c.casts.size() - 1);
+    rtcw_cast_queue_add(c.queue, e.number, game.level_time);
   }
   rtcw_mission_count(c.mission, level, block_secrets);
   Host host(game, c);
@@ -260,11 +425,23 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
   rtcw_mission_age(c.mission, game.level_time);
   c.leave = rtcw_mission_tick(c.mission, game.level_time);
   Host host(game, c);
+  watch(game, c, host);
+  for (int32_t s = 1; s < kRtcwWatchSlots; ++s) {
+    const int32_t at = c.cast_in[static_cast<size_t>(s)];
+    if (at < 0) continue;
+    const RtcwCampaignCast& cast = c.casts[static_cast<size_t>(at)];
+    if (cast.script < 0 || game.clients[static_cast<size_t>(s)].stats[gc::kRtcwStatHealth] <= 0)
+      continue;
+    RtcwScript& script = c.scripts[static_cast<size_t>(cast.script)].script;
+    rtcw_script_frame_begins(script);
+    rtcw_script_run(script, game.level_time, host);
+  }
   for (int32_t i = 0; i < c.entity_scripts; ++i) {
     RtcwScript& s = c.scripts[static_cast<size_t>(i)].script;
     rtcw_script_frame_begins(s);
     rtcw_script_run(s, game.level_time, host);
   }
+  join_casts(game, c, host);
 }
 
 }  // namespace shooters_edge::server

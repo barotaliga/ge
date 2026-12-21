@@ -6,6 +6,7 @@
 // ge:summary Tests of Return to Castle Wolfenstein's campaign step: start, frames, moves, triggers
 // ge:keywords rtcw campaign-frame gotomarker trigger objectivemet spawn-event
 // ge:skill shooter testing
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -127,6 +128,113 @@ TEST(level_runs) {
   CHECK(car.s.pos.kind == gc::kRtcwTrStationary);
   CHECK(lift.counters[1] == 7);
   CHECK(lift.status.run.event == -1);
+}
+
+namespace {
+
+const char* kCrowdScript = R"(player
+{
+	trigger hello
+	{
+		objectivemet 1
+	}
+}
+hans
+{
+	spawn
+	{
+		trigger player hello
+	}
+}
+)";
+
+const std::vector<sv::RtcwSpawnPairs> kCrowd = {
+    {{"classname", "worldspawn"}},
+    {{"classname", "ai_soldier"}, {"ainame", "hans"}, {"origin", "0 0 0"}, {"angle", "0"}},
+    {{"classname", "ai_soldier"}, {"ainame", "fritz"}, {"origin", "0 300 0"}, {"spawnflags", "1"}},
+    {{"classname", "info_player_start"}, {"origin", "200 0 0"}},
+};
+
+// A world with nothing in it: every line gets through, no place holds anything; the level's box
+// is a cube of 8192 units.
+struct Nothing {
+  static void cube(void*, int32_t, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) {
+    constexpr float kHalf = 4096;
+    lo = {-kHalf, -kHalf, -kHalf};
+    hi = {kHalf, kHalf, kHalf};
+  }
+  static sv::RtcwTrace clear(void*, ge::shooter::Vec3f, ge::shooter::Vec3f to, ge::shooter::Vec3f,
+                             ge::shooter::Vec3f, int32_t, ge::shooter::Vec3f, ge::shooter::Vec3f,
+                             int32_t) {
+    return sv::RtcwTrace{.end = to, .normal = {}};
+  }
+  static int32_t empty(void*, ge::shooter::Vec3f, int32_t, ge::shooter::Vec3f, ge::shooter::Vec3f) {
+    return 0;
+  }
+};
+
+sv::RtcwCollide nothing_there() {
+  using G = sv::RtcwSpaceGame;
+  return sv::RtcwCollide{nullptr,         &Nothing::cube,
+                         &Nothing::clear, &ge::gen3::sweep_box<G>,
+                         &Nothing::empty, &ge::gen3::box_contents<G>};
+}
+
+}  // namespace
+
+// Characters join a frame at a time into client slots, the awake one's spawn event runs, and once
+// in it sees the player.
+TEST(casts_join_and_look) {
+  sv::RtcwGame game;
+  sv::rtcw_game_begin(game, gc::kRtcwGameSingle, 1);
+  auto space = std::make_unique<sv::RtcwSpace>();
+  ge::gen3::space_clear(*space, nothing_there());
+  game.space = space.get();
+  const sv::RtcwSpLevel level = sv::rtcw_sp_spawn_level(kCrowd, gc::kRtcwGameSingle);
+  CHECK(level.fault.empty());
+  for (const sv::RtcwSpEntity& e : level.entities) game.sp[static_cast<size_t>(e.number)] = e;
+  sv::RtcwEnt& player = game.ents[0];
+  player.s.type = gc::kRtcwTypePlayer;
+  player.r.origin = {200, 0, 0};
+  player.r.mins = {-18, -18, -24};
+  player.r.maxs = {18, 18, 48};
+  game.clients[0].view_height = 40;
+  game.clients[0].view_angles[1] = 180;
+  game.clients[0].stats[gc::kRtcwStatHealth] = 100;
+  const sv::RtcwScriptFile entities(sv::RtcwScriptKind::kEntity, "maps/t.script", "");
+  const sv::RtcwScriptFile casts(sv::RtcwScriptKind::kCast, "maps/t.ai", kCrowdScript);
+  sv::RtcwCampaign c;
+  sv::rtcw_campaign_start(game, c, level, entities, casts);
+  CHECK(c.faults.empty());
+  CHECK(c.casts.size() == size_t{2});
+  const int32_t spawner = c.casts[0].spawner;
+  struct Step {
+    int32_t time;
+    int32_t hans_slot, fritz_slot;
+    uint32_t met;
+  };
+  const Step steps[] = {{100, -1, -1, 0}, {350, -1, -1, 0}, {400, 1, 2, 1}};
+  for (const Step& s : steps) {
+    game.previous_time = game.level_time;
+    game.level_time = s.time;
+    sv::rtcw_campaign_frame(game, c);
+    CHECK(c.casts[0].slot == s.hans_slot);
+    CHECK(c.casts[1].slot == s.fritz_slot);
+    CHECK(c.mission.met == s.met);  // hans's spawn event reached the player's script
+  }
+  const sv::RtcwEnt& hans = game.ents[1];
+  CHECK(hans.s.number == 1 && hans.s.type == gc::kRtcwTypePlayer);
+  CHECK(hans.r.origin.z == 9.0f && hans.r.linked);
+  CHECK(!game.ents[2].r.linked);  // fritz waits asleep for his script
+  CHECK(game.ents[static_cast<size_t>(spawner)].r.contents == 0);  // the spawner is gone
+  CHECK(game.clients[1].stats[gc::kRtcwStatHealth] > 0);
+  // The next frame's pass: the player sees hans, hans (looking the player's way) sees the player.
+  game.previous_time = game.level_time;
+  game.level_time = 450;
+  sv::rtcw_campaign_frame(game, c);
+  CHECK(c.minds[1].seen[0].seen_at == 450);
+  CHECK(c.minds[0].seen[1].seen_at == 450);
+  CHECK(c.minds[1].seen[2].seen_at == 0);  // fritz is asleep
 }
 
 // Out of single player the step does nothing.

@@ -254,6 +254,7 @@ const SquadGame kQ2{
     .content = "q2",
     .join = &join,
     .fighter_setup = &fighter_setup,
+    .features = "+noroute",
 };
 
 }  // namespace
