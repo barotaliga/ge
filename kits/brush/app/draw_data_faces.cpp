@@ -186,7 +186,7 @@ void lay_vertices(Loading& L) {
       kind = a < 0.5f ? kGlassThin : kGlass;
     const bool glass = kind == kGlass || kind == kGlassThin;  // drawn as painted, no lightmap
     const Placed& p = placed[sf.texture];
-    const bool mapped = L.by_lightmap(sf) && !glass;
+    const bool mapped = L.by_lightmap(sf) && !glass && !field;  // a field is its own light
     const LmPlace* lp = mapped ? &lm_at[size_t(sf.lightmap)] : nullptr;
     const Lightmap* lmap = mapped ? &m.lightmaps[size_t(sf.lightmap)] : nullptr;
     // A face lit by its vertices (a 46 map's): its luxel blocks, a triangle each.

@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "brush/app/draw_data.hpp"
@@ -1040,7 +1041,17 @@ TEST(a_46_maps_teleporter_field_carries_the_way_down_from_its_top) {
   ba::Pack pack;
   pack.bytes = file;
   pack.files.push_back({"maps/hall.bsp", 0, uint32_t(file.size())});
-  for (const bool fields : {false, true}) {
+  // With the lightmaps the writer gave them, then lit by their vertices, as a placed model's faces
+  // are (the pad and its column are one): each face's page is -1.
+  const auto word = [&](size_t at) {
+    uint32_t w = 0;
+    std::memcpy(&w, &pack.bytes[at], 4);
+    return w;
+  };
+  const size_t faces = word(8 + 8 * 13), faces_size = word(12 + 8 * 13);
+  for (const auto& [fields, by_vertices] : {std::pair{false, false}, {true, false}, {true, true}}) {
+    for (size_t at = faces; by_vertices && at + 104 <= faces + faces_size; at += 104)
+      std::memset(&pack.bytes[at + 28], 0xff, 4);
     br::ReadOptions read;
     read.portal_fields = fields;
     ba::Scene s;
