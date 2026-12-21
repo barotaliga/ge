@@ -455,7 +455,7 @@ bool team_goal(Fighter& f, const ge::shooterbots::BotView& s, const Stats& st, s
       const int32_t i = best_item(f, s, st, me, t, false, nullptr, nullptr);
       if (i >= 0 && dist(at(i), at(area)) < hold_reach(f, t)) {
         go_item(f, s, i);
-      } else {
+      } else if (!hold_camp(f, area, t)) {
         go_item(f, s, area);
       }
       note("hold", "on the area it claimed");
@@ -742,7 +742,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
     // swim or climb out of): it heads for the nearest node outside what it can reach, swimming up
     // as well as across.
     // A pocket it came into for an item still there (the launcher's room a dive leads into) is no
-    // pit: it is left once the item is taken, or another goal outside it wins.
+    // pit (left once the item is taken), nor is a rocket arena's room while a round is on in it.
     const bool wanted_here = f.goal_item >= 0 &&
                              f.items[static_cast<size_t>(f.goal_item)].present &&
                              f.items[static_cast<size_t>(f.goal_item)].node >= 0 &&
@@ -753,7 +753,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
     const bool trapped = f.trap == nullptr ||
                          (f.reach_from >= 0 && static_cast<size_t>(f.reach_from) < f.trap->size() &&
                           (*f.trap)[static_cast<size_t>(f.reach_from)]);
-    const bool pool = !was_diving && !wanted_here && f.reach_at >= 0 &&
+    const bool pool = !was_diving && !wanted_here && !f.arena_round && f.reach_at >= 0 &&
                       static_cast<size_t>(f.reach_n) * 4 < g.nodes.size() && trapped;
     const bool swim = self.waterlevel >= 2;
     sh::Vec3f way;

@@ -6,13 +6,17 @@
 // ge:summary Tests: the swim field over a pool: every wet cell leads out, the way ends at the exit
 // ge:keywords test swim water pool build_swim swim_next swim_wet flow-field exit
 // ge:skill shooter testing
+#include <string>
+
 #include "bot/brain/swim.hpp"
+#include "bot/runs/pilot_run.hpp"
 #include "check.hpp"
 #include "shooter/brush_hull.hpp"
 
 namespace sh = ge::shooter;
 
 namespace sb = ge::shooterbots;
+namespace pr = shooters_edge::bots;
 
 namespace {
 
@@ -219,4 +223,38 @@ TEST(water_over_open_air_is_left_by_sinking_out_of_its_bottom) {
   ge::ai::Search search;
   CHECK_MSG(!sb::nav_route(g, wet, 0, search).nodes.empty(),
             "no route out of the hanging water down onto the floor under it");
+}
+
+TEST(a_well_is_swum_down_to_its_floor) {
+  // A water well 96 across and 192 deep in the ground, the way to its floor straight down from
+  // the dry edge: the run's sense tells the pilot it is in the water (unset, it walked "into the
+  // water" for 20 s, sinking), and it swims down to the floor in about a second.
+  const std::vector<sh::Brush> brushes = {
+      box(sh::kContentsSolid, {-512, -512, -256}, {512, 512, -192}),
+      box(sh::kContentsSolid, {-512, -512, -192}, {-48, 512, 0}),
+      box(sh::kContentsSolid, {48, -512, -192}, {512, 512, 0}),
+      box(sh::kContentsSolid, {-48, -512, -192}, {48, -48, 0}),
+      box(sh::kContentsSolid, {-48, 48, -192}, {48, 512, 0}),
+      box(sh::kContentsWater, {-48, -48, -192}, {48, 48, -8})};
+  sh::HullData point = sh::build_point_hull(brushes);
+  sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.solids[0].mins = {-512, -512, -256};
+  world.solids[0].maxs = {512, 512, 256};
+  world.count = 1;
+  sb::NavGraph g;
+  sb::build_nav(world, {}, sh::MoveSettings{}, sb::NavSettings{}, g);
+  std::vector<uint8_t> wet(g.nodes.size(), 0);  // the well's floor under its water
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    const sh::Vec3f o = g.nodes[n].origin;
+    wet[n] = sh::water_contents(world, {o.x, o.y, o.z - 10}) == sh::kContentsWater ? 1 : 0;
+  }
+  sb::nav_add_swim(world, g, wet);
+  const pr::RunResult r =
+      pr::run_route(world, g, {-112, 0, 24}, {0, 0, -168}, sb::PilotHands::none, 1);
+  CHECK_MSG(r.arrived, "the well's floor was not reached (" + std::to_string(r.time_s) +
+                           " s, a route of " + std::to_string(r.route.size()) + " nodes)");
+  CHECK_MSG(r.time_s < 4, "the well took " + std::to_string(r.time_s) + " s to swim down");
 }

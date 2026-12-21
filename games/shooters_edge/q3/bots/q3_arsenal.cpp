@@ -152,6 +152,11 @@ Q3Arsenal make_q3() {
     a.short_of[k] = shorts[k];
   }
   a.read = q3_read;
+  // Every armour takes two thirds of a hit (the mirror's `armour_type`): the shard, the yellow and
+  // the red by the points each gives.
+  a.armour[0] = {0.66f, 5};
+  a.armour[1] = {0.66f, 50};
+  a.armour[2] = {0.66f, 100};
   a.monster = no_monster;
   a.heard = &shooters_edge::profiles::kQ1Tables;
   a.fire_sounds = built_fire_sounds();

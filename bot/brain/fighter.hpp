@@ -466,6 +466,7 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   std::vector<sb::HeardSound> heard;                                 // this frame's sounds taken in
   std::vector<sh::Vec3f> spam_spots;  // where enemies come in by (spam.hpp)
   std::vector<int32_t> spam_from;     // per spot, the node near its area it is fired from
+  const std::vector<sh::Vec3f>* hot_camps = nullptr;  // (`hotcamp`) the file's camping spots
   size_t spam_hot = SIZE_MAX;  // (`hotspam`) the first spot from the server's hot file (none)
   std::vector<FoeRead> foes;   // each enemy as believed, by entity (temper.hpp)
   std::vector<ButtonSpot> button_spots;  // the map's buttons (buttons.hpp)
@@ -746,6 +747,9 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   int8_t side_was = 0;     // the side key's sign last sent (footwork.hpp `fighter_keys`)
   int8_t side_gap = 0;     // commands still held with no side key
   bool hunts = false;      // every monster a foe (companion.hpp `hunt_init`)
+  // A rocket arena's round on (arena.hpp, set by the squad each command): nothing on the floor is
+  // worth going for and the arena is all it can reach, so it holds no item and looks for its foe.
+  bool arena_round = false;
 };
 
 // `gapbuild`: a hopper plans a gap trick slower than a gap's speed when the route reaches the

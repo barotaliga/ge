@@ -230,6 +230,11 @@ Q2Arsenal make_q2(gc::Q2Pack pack) {
     }
   }
   a.read = q2_read;
+  // The jacket, the combat and the body armour: the points each item gives (it is worn to twice
+  // that).
+  a.armour[0] = {0.3f, 25};
+  a.armour[1] = {0.6f, 50};
+  a.armour[2] = {0.8f, 100};
   a.monster = q2_monster;
   a.heard = &shooters_edge::profiles::kQ1Tables;  // as before the seam; its own words next
   a.fire_sounds = built_fire_sounds();

@@ -145,6 +145,7 @@ struct Mind {  // NOLINT(clang-analyzer-optin.performance.Padding): one a bot, r
   double pack_answered = -1e9;  // the call (its `pack_t`) this player said `coming` to
   bool pack_rl = false;         // a launcher in it
   double enemy_t = -1e9;
+  int players = 0;  // in the match (spectators left out), counted at each plan; 0 not yet
   double help_until = -1e9;
   double told_t = -1e9;        // when it was pointed at `told`
   double next_plan = 0;        // its own planning clock
@@ -222,6 +223,11 @@ bool mind_obituary(Fighter& f, const std::string& line, double t);
 // sighting placed him, then his obituary), an area called lost, where a mate called for help (kept
 // the last 12; `best_item` reads them while it retreats to heal).
 void mind_danger(Fighter& f, ge::shooter::Vec3f at, double t);
+
+// (`duelhunt`) A duel or a 2on2: at most `kSmallMatch` players in the match (before the first
+// count, a squad of two or fewer). Every game the bots play counts its players the same way.
+inline constexpr int kSmallMatch = 4;
+bool small_match(const Fighter& f);
 
 // How far from its area a holder goes for items: 0.6 of the leash; (`duelhunt`) in a duel quiet
 // past 15 s, that once more every 15 s, up to four times (the camped area widened as nobody shows).

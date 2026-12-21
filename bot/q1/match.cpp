@@ -161,6 +161,7 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
   tn.given = opt.locs;
   if (!opt.view_book.entries.empty()) tn.view_book = &opt.view_book;
   tn.hot_targets = sb::hot_spam_targets(opt.hot);
+  tn.hot_camps = sb::hot_camp_spots(opt.hot);
   bt::MapNav& nav = tn.nav;
   if (!bt::build_map_nav(q, map->spec, bt::quake_maps(), "info_player_deathmatch", nav, r.error)) {
     r.error = "run_team_match: " + r.error;
@@ -1090,6 +1091,7 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
     r.teams[t].joins = ts.joins;
     r.teams[t].spam_shots = ts.spam_shots;
     r.teams[t].hot_shots = ts.hot_shots;
+    r.teams[t].hot_camps = ts.hot_camps;
     r.teams[t].rushes_strong = ts.rushes_strong;
     r.teams[t].rush_strength_flips = ts.rush_strength_flips;
   }
