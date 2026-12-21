@@ -1,9 +1,10 @@
-// Return to Castle Wolfenstein's character moves: the chase going idle, the pace slowing near a
-// reach, the script's goto from its start to its end, a stride's goto, and a move that finds no
-// bot map, or walks straight at a marker by hand.
+// Return to Castle Wolfenstein's character moves: the chase going idle or standing by, standing
+// by, the pace slowing near a reach, the script's goto from its start to its end, a goto to a
+// character, a stride's goto, and a move that finds no bot map, or walks straight at a marker by
+// hand.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's character moves
-// ge:keywords rtcw cast move chase gotomarker test
+// ge:keywords rtcw cast move chase gotomarker gotocast chase-idle test
 // ge:skill shooter
 #include <cstdint>
 
@@ -20,22 +21,27 @@ bool near(float a, float b) { return a - b < 0.01f && b - a < 0.01f; }
 
 }  // namespace
 
-TEST(rtcw_cast_move_the_chase_goes_idle) {
+TEST(rtcw_cast_move_the_chase_goes_idle_or_stands_by) {
+  using C = sv::RtcwChaseStep;
   struct Step {
     int32_t follow, now, asked_until;
     float distance;
-    bool slow, is_goto, grounded;
-    sv::RtcwChaseStep step;
+    bool slow, is_goto, grounded, scripted, ready, waits;
+    C step;
   };
   // Reach 8.
   const Step steps[] = {
-      {-1, 100, 0, 100, true, false, true, sv::RtcwChaseStep::kIdle},   // nothing chased
-      {70, 100, 200, 100, true, true, true, sv::RtcwChaseStep::kMove},  // asked, far
-      {70, 300, 200, 100, true, true, true, sv::RtcwChaseStep::kIdle},  // no longer asked
-      {70, 300, 0, 100, true, false, true, sv::RtcwChaseStep::kMove},   // no goto: no ask
-      {70, 100, 200, 5, true, true, true, sv::RtcwChaseStep::kIdle},    // within reach
-      {70, 100, 200, 5, true, true, false, sv::RtcwChaseStep::kMove},   // in the air
-      {70, 100, 200, 5, false, true, true, sv::RtcwChaseStep::kMove},   // not stopping
+      {-1, 100, 0, 100, true, false, true, false, true, false, C::kIdle},  // nothing chased
+      {70, 100, 200, 100, true, true, true, true, true, false, C::kMove},  // asked, far
+      {70, 300, 200, 100, true, true, true, true, true, false, C::kIdle},  // no longer asked
+      {70, 300, 0, 100, true, false, true, false, true, false, C::kMove},  // no goto: no ask
+      {70, 100, 200, 5, true, true, true, true, true, false, C::kIdle},    // the script's: there
+      {70, 100, 0, 5, true, false, true, false, true, false, C::kHold},    // else: stands by
+      {70, 100, 200, 5, true, true, false, true, true, false, C::kMove},   // in the air
+      {70, 100, 200, 5, false, true, true, true, true, false, C::kMove},   // not stopping
+      {3, 2000, 0, 100, true, false, true, false, false, true, C::kHold},  // not joined yet
+      {3, 3000, 0, 100, true, false, true, false, false, true, C::kIdle},  // too late
+      {3, 100, 0, 100, true, false, true, false, false, false, C::kIdle},  // not a character
   };
   for (const Step& st : steps) {
     sv::RtcwCastThink t;
@@ -44,8 +50,71 @@ TEST(rtcw_cast_move_the_chase_goes_idle) {
     t.slow = st.slow;
     t.is_goto = st.is_goto;
     t.asked_until = st.asked_until;
-    CHECK(sv::rtcw_cast_chase_step(t, {st.now, st.distance, st.grounded}) == st.step);
+    const sv::RtcwChaseNow now{st.now, st.distance, st.grounded, st.scripted, st.ready, st.waits};
+    CHECK(sv::rtcw_cast_chase_step(t, now) == st.step);
   }
+}
+
+TEST(rtcw_cast_move_standing_by_waits_chases_again_or_stays) {
+  using C = sv::RtcwChaseIdleStep;
+  struct Step {
+    int32_t follow, now, asked_until;
+    float distance;
+    bool is_goto, ready;
+    C step;
+  };
+  // Reach 64.
+  const Step steps[] = {
+      {-1, 100, 0, 10, false, true, C::kIdle},   // nothing to stand by
+      {2, 100, 0, 10, false, false, C::kWait},   // not in the level
+      {2, 300, 200, 10, true, true, C::kWait},   // a goto no longer asked
+      {2, 100, 0, 100, false, true, C::kChase},  // gone past the reach
+      {2, 100, 0, 30, false, true, C::kStay},
+  };
+  for (const Step& st : steps) {
+    sv::RtcwCastThink t;
+    sv::RtcwCastMove m;
+    sv::rtcw_cast_chase_idle_start(t, m, st.follow, sv::kRtcwReachCast);
+    CHECK(t.func == sv::RtcwCastFunc::kChaseIdle);
+    t.is_goto = st.is_goto;
+    t.asked_until = st.asked_until;
+    sv::RtcwChaseNow now;
+    now.now = st.now;
+    now.distance = st.distance;
+    now.ready = st.ready;
+    CHECK(sv::rtcw_cast_chase_idle_step(t, now) == st.step);
+  }
+}
+
+TEST(rtcw_cast_move_a_goto_to_a_character_chases_within_64) {
+  sv::RtcwCastThink t;
+  sv::RtcwCastMove m;
+  sv::RtcwScriptStatus status;
+  t.changed_at = 50;
+  sv::RtcwGotoNow now;
+  now.cast = true;
+  // Already within 64: done at once.
+  now.now = 1000;
+  now.marker = 5;
+  now.to_marker = 60;
+  CHECK(sv::rtcw_cast_goto(t, m, status, now) == sv::RtcwGotoOut::kDone);
+  // Far: a slowing chase to 64 that is not a goto (it goes on when the script stops asking).
+  now.to_marker = 300;
+  CHECK(sv::rtcw_cast_goto(t, m, status, now) == sv::RtcwGotoOut::kStarted);
+  CHECK(t.func == sv::RtcwCastFunc::kChase && t.follow == 5 && t.slow && t.reach == 64);
+  CHECK(!t.is_goto && status.goto_entity == 5 && status.goto_id == 50);
+  // Chasing the one named: going until within the reach.
+  now.chasing_named = true;
+  now.to_chased = 100;
+  CHECK(sv::rtcw_cast_goto(t, m, status, now) == sv::RtcwGotoOut::kGoing);
+  now.to_chased = 50;
+  CHECK(sv::rtcw_cast_goto(t, m, status, now) == sv::RtcwGotoOut::kDone);
+  CHECK(t.func == sv::RtcwCastFunc::kIdle);
+  // Nobody of that name.
+  sv::RtcwScriptStatus fresh;
+  now.chasing_named = false;
+  now.marker = -1;
+  CHECK(sv::rtcw_cast_goto(t, m, fresh, now) == sv::RtcwGotoOut::kNoMarker);
 }
 
 TEST(rtcw_cast_move_the_pace_slows_near_the_reach) {

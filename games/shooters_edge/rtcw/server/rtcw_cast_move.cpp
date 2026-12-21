@@ -27,6 +27,9 @@ struct GotoReach {
 };
 constexpr GotoReach kGoto{8, 32, 64, 500};
 
+// A chased character not in the level is waited for until this level time.
+constexpr int32_t kJoinWaitMs = 3000;
+
 // Slowing near: only reaches under this slow the pace.
 constexpr float kSlowReach = 48;
 
@@ -125,10 +128,32 @@ void rtcw_cast_chase_start(RtcwCastThink& t, int32_t entity, float reach, bool s
   t.is_goto = false;
 }
 
+void rtcw_cast_chase_idle_start(RtcwCastThink& t, RtcwCastMove& m, int32_t entity, float reach) {
+  forget_ways(m);
+  t.func = RtcwCastFunc::kChaseIdle;
+  t.follow = entity;
+  t.reach = reach;
+}
+
+void rtcw_cast_turned(RtcwCastThink& t, RtcwCastMove& m, int32_t now) {
+  forget_ways(m);
+  t.changed_at = now;
+}
+
 RtcwChaseStep rtcw_cast_chase_step(const RtcwCastThink& t, const RtcwChaseNow& now) {
-  const bool asked = !t.is_goto || now.now <= t.asked_until;
-  const bool arrived = t.slow && now.distance < t.reach && now.grounded;
-  return t.follow >= 0 && asked && !arrived ? RtcwChaseStep::kMove : RtcwChaseStep::kIdle;
+  using S = RtcwChaseStep;
+  if (t.follow < 0) return S::kIdle;
+  if (!now.ready) return now.waits && now.now < kJoinWaitMs ? S::kHold : S::kIdle;
+  if (t.is_goto && now.now > t.asked_until) return S::kIdle;
+  if (!(t.slow && now.distance < t.reach && now.grounded)) return S::kMove;
+  return now.scripted ? S::kIdle : S::kHold;
+}
+
+RtcwChaseIdleStep rtcw_cast_chase_idle_step(const RtcwCastThink& t, const RtcwChaseNow& now) {
+  using S = RtcwChaseIdleStep;
+  if (t.follow < 0) return S::kIdle;
+  if (!now.ready || (t.is_goto && now.now > t.asked_until)) return S::kWait;
+  return now.distance > t.reach ? S::kChase : S::kStay;
 }
 
 float rtcw_cast_pace_for_distance(RtcwStride stride, bool crouching, float distance, float reach,
@@ -168,11 +193,13 @@ RtcwGotoOut rtcw_cast_goto(RtcwCastThink& t, RtcwCastMove& m, RtcwScriptStatus& 
     return RtcwGotoOut::kGoing;
   }
   if (now.marker < 0) return RtcwGotoOut::kNoMarker;
-  if (now.to_marker < kGoto.slowing) return RtcwGotoOut::kDone;
+  if (now.to_marker < (now.cast ? kRtcwReachCast : kGoto.slowing)) return RtcwGotoOut::kDone;
   status.goto_entity = now.marker;
-  const bool slow = !now.nostop;
-  rtcw_cast_chase_start(t, now.marker, slow ? kGoto.slowing : kGoto.nostop, slow);
-  t.is_goto = true;
+  const bool slow = now.cast || !now.nostop;
+  float reach = slow ? kGoto.slowing : kGoto.nostop;
+  if (now.cast) reach = kRtcwReachCast;
+  rtcw_cast_chase_start(t, now.marker, reach, slow);
+  t.is_goto = !now.cast;
   t.asked_until = std::numeric_limits<int32_t>::max();
   status.goto_id = t.changed_at;
   return RtcwGotoOut::kStarted;

@@ -7,9 +7,16 @@
 //   (walk or crouch) back to its own.
 // - **The chase** (`rtcw_cast_chase_step`): it goes idle when it has nothing to chase, when its
 //   script has stopped asking for the goto (the ask is renewed every frame it runs: half a second),
-//   or when, slowing near, it is within reach and on the ground. Going idle by its own turn marks
-//   the think as changed then; the script's goto holds only while that mark is the one it started
-//   under. Idle forgets the ways given up on and any enemy it held.
+//   or when, slowing near, it is within reach and on the ground: then, unless it was its script's
+//   goto, it stands by what it chased (`rtcw_cast_chase_idle_step`) instead. It stands by too while
+//   a character it chases has not joined yet early in the level (the first 3 seconds); later it
+//   gives up. Any change of what it does by its own turn marks the think as changed then and
+//   forgets the ways given up on; the script's goto holds only while that mark is the one it
+//   started under. Idle forgets any enemy it held.
+// - **Standing by** (`rtcw_cast_chase_idle_step`): it goes idle with nothing to stand by, waits
+//   while that is not in the level or a goto's ask has run out, and chases it again (slowing) once
+//   it is further than the reach; otherwise it stays and faces its last enemy, else the character
+//   it stands by.
 // - **Slowing near** (`rtcw_cast_pace_for_distance`): with a reach under 48, the pace falls with
 //   the distance left past the reach, over what it covers in a fifth of a second walking or
 //   crouching and three tenths running: from a fifth (three tenths crouching) up to full.
@@ -19,6 +26,11 @@
 //   name (any case) among the markers: none is a fault, within 8 is done at once, else the chase
 //   starts (reach 8 slowing, 32 with `nostop`) and the goto waits. `walktomarker` and
 //   `crouchtomarker` walk or crouch for the frame while it is not done, or, stopping, still moving.
+// - **To a character** (`gotocast`, `walktocast`, `crouchtocast`): the same with the character of
+//   that exact name (`player` the player) and the name its spawner bore (a character keeps it): a
+//   chase slowing to within 64, done within 64, not a goto (the chase goes on when the script stops
+//   asking); walking or crouching while not done. `followcast` starts that chase and is done at
+//   once: within reach the follower stands by.
 // - **A move** (`rtcw_cast_move_to`): the goal is an 8-unit box round the point, in the area a
 //   move to that character last found it in (within a tenth of a second) or else the point's area
 //   (searched a little upwards and round about when the point lies in none). A new goal point, or
@@ -35,6 +47,7 @@
 //
 // ge:summary Return to Castle Wolfenstein's character moves: the chase, script gotos, bot moves
 // ge:keywords rtcw cast move chase gotomarker walktomarker crouchtomarker move-to-pos
+// ge:keywords gotocast walktocast crouchtocast followcast chase-idle
 // ge:keywords speed-scale slow-approach bot-map
 // ge:skill shooter
 // ge:test tests/rtcw_cast_move_test.cpp
@@ -51,11 +64,13 @@
 namespace shooters_edge::server {
 
 // What a character does as it thinks.
-enum class RtcwCastFunc : uint8_t { kIdle, kChase };
+enum class RtcwCastFunc : uint8_t { kIdle, kChase, kChaseIdle };
 // How it carries itself: its own way, walking or crouching.
 enum class RtcwStride : uint8_t { kOwn, kWalk, kCrouch };
 
 inline constexpr int32_t kRtcwNever = std::numeric_limits<int32_t>::min() / 2;
+// How near a character's chase of another comes, and how near its script's goto counts as there.
+inline constexpr float kRtcwReachCast = 64;
 
 struct RtcwCastThink {
   RtcwCastFunc func = RtcwCastFunc::kIdle;
@@ -89,14 +104,24 @@ void rtcw_cast_think_begins(RtcwCastThink& t);
 // Goes idle; `turned`: by its own turn, which marks the think as changed.
 void rtcw_cast_idle(RtcwCastThink& t, RtcwCastMove& m, int32_t now, bool turned);
 void rtcw_cast_chase_start(RtcwCastThink& t, int32_t entity, float reach, bool slow);
+// Stands by `entity` within `reach`.
+void rtcw_cast_chase_idle_start(RtcwCastThink& t, RtcwCastMove& m, int32_t entity, float reach);
+// Marks the think as changed by its own turn at `now`.
+void rtcw_cast_turned(RtcwCastThink& t, RtcwCastMove& m, int32_t now);
 
 struct RtcwChaseNow {
   int32_t now = 0;
   float distance = 0;  // to the entity chased
   bool grounded = false;
+  bool scripted = false;  // it is the script's goto entity
+  bool ready = true;      // it is in the level
+  bool waits = false;     // a character, which may still join early in the level
 };
-enum class RtcwChaseStep : uint8_t { kIdle, kMove };
+// kHold: it stands by what it chased.
+enum class RtcwChaseStep : uint8_t { kIdle, kMove, kHold };
 RtcwChaseStep rtcw_cast_chase_step(const RtcwCastThink& t, const RtcwChaseNow& now);
+enum class RtcwChaseIdleStep : uint8_t { kIdle, kWait, kChase, kStay };
+RtcwChaseIdleStep rtcw_cast_chase_idle_step(const RtcwCastThink& t, const RtcwChaseNow& now);
 
 struct RtcwSpeeds {
   float run = 0, walk = 0, crouch = 0;
@@ -113,9 +138,10 @@ struct RtcwGotoNow {
   int32_t now = 0;
   bool chasing_named = false;  // the entity its goto chases bears the name asked
   float to_chased = 0;         // the distance to it
-  int32_t marker = -1;         // the marker of that name (-1: none)
+  int32_t marker = -1;         // the marker (or character) of that name (-1: none)
   float to_marker = 0;
   bool nostop = false;
+  bool cast = false;  // to a character
 };
 enum class RtcwGotoOut : uint8_t { kDone, kGoing, kStarted, kNoMarker };
 RtcwGotoOut rtcw_cast_goto(RtcwCastThink& t, RtcwCastMove& m, RtcwScriptStatus& status,

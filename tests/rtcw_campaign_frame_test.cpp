@@ -4,7 +4,7 @@
 // player, a move the entity waits for arrives in later frames, and an objective is met.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's campaign step: start, frames, moves, triggers
-// ge:keywords rtcw campaign-frame gotomarker trigger objectivemet spawn-event
+// ge:keywords rtcw campaign-frame gotomarker trigger objectivemet spawn-event followcast
 // ge:skill shooter testing
 #include <memory>
 #include <string>
@@ -144,6 +144,7 @@ hans
 	spawn
 	{
 		trigger player hello
+		followcast player
 	}
 }
 )";
@@ -242,6 +243,24 @@ TEST(casts_join_and_look) {
   // Hans has a command for the frame; fritz, asleep, none.
   CHECK(c.cast_fresh[1] && c.cast_commands[1].server_time == 450);
   CHECK(!c.cast_fresh[2] && !c.cast_fresh[0]);
+  // Hans's script had him follow the player: a slowing chase to 64. Once he stands within it on
+  // the ground he stands by, and faces the player when he has no enemy.
+  CHECK(c.thinks[1].func == sv::RtcwCastFunc::kChase && c.thinks[1].follow == 0);
+  CHECK(c.thinks[1].slow && c.thinks[1].reach == 64);
+  game.clients[0].origin[0] = 40;
+  player.r.origin = {40, 0, 0};
+  game.clients[1].ground_entity = gc::kRtcwEntityWorld;
+  game.previous_time = game.level_time;
+  game.level_time = 500;
+  sv::rtcw_campaign_frame(game, c);
+  CHECK(c.thinks[1].func == sv::RtcwCastFunc::kChaseIdle && c.thinks[1].changed_at == 500);
+  // Gone past the reach again: he chases once more.
+  game.clients[0].origin[0] = 200;
+  player.r.origin = {200, 0, 0};
+  game.previous_time = game.level_time;
+  game.level_time = 550;
+  sv::rtcw_campaign_frame(game, c);
+  CHECK(c.thinks[1].func == sv::RtcwCastFunc::kChase && c.thinks[1].follow == 0);
 }
 
 // Out of single player the step does nothing.
