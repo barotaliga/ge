@@ -70,6 +70,12 @@ inline constexpr uint32_t kTeleLitMark = 0x01000000u;
 // A teleporter's face whose field is a glow the room shows through (a 46 map's pad column, as its
 // own material draws it), marked in the same word's top byte (bsp.wgsl's fs_over_modern).
 inline constexpr uint32_t kTeleGlowMark = 0x02000000u;
+// How far down such a field a corner at height `z` lies, as its vertex's second lightmap number
+// carries it: -1 at the field's top, -2 at its foot (and all over a level one). The field fades
+// out over the top of that way (bsp.wgsl's kTeleFadeShare), so the column has no hard rim.
+inline float tele_below_top(float z, float foot, float top) {
+  return top > foot ? -1 - (top - z) / (top - foot) : -2;
+}
 inline uint32_t tele_lit(const float rgb[3]) {
   uint32_t w = kTeleLitMark;
   for (int k = 0; k < 3; ++k) {
@@ -81,7 +87,8 @@ inline uint32_t tele_lit(const float rgb[3]) {
 
 // One vertex: engine metres, the texture's texels, the lightmap atlas's uv (its first style's
 // layer; with none -1 -1, -2 -2 a lit map's plain face left dark, a liquid's face its map marks a
-// third or two thirds opaque -1 and that opacity), the normal, the texture's rectangle in the atlas
+// third or two thirds opaque -1 and that opacity, a glowing teleporter field's -1 and
+// `tele_below_top`), the normal, the texture's rectangle in the atlas
 // (mip 0 texels: x, y, w, h), its kind, the map vertex it was made from, its place in the rebaked
 // atlas (rebake.hpp; −1 when there is none), its face's light styles (four bytes, the first in the
 // low byte, 255 past the last; the k-th style's lightmap is layer k of the atlas; a teleporter's

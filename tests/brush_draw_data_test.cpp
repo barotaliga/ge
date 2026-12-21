@@ -1028,6 +1028,49 @@ TEST(a_pad_teleporter_gets_a_column_kept_apart_from_the_faces) {
   }
 }
 
+TEST(a_46_maps_teleporter_field_carries_the_way_down_from_its_top) {
+  // The field's corners say how far below its top they lie, so it fades out up there; read
+  // without the fields, the same faces are plain ones.
+  namespace br = ge::brush;
+  br::Fixture f = br::sample_fixture();
+  f.rooms[1].wall = "models/mapobjects/teleporter/energy";  // the east door's walls
+  std::vector<uint8_t> file;
+  std::string error;
+  CHECK_MSG(br::write_bsp(f, br::Family::v46, &file, &error), error);
+  ba::Pack pack;
+  pack.bytes = file;
+  pack.files.push_back({"maps/hall.bsp", 0, uint32_t(file.size())});
+  for (const bool fields : {false, true}) {
+    br::ReadOptions read;
+    read.portal_fields = fields;
+    ba::Scene s;
+    CHECK_MSG(
+        ba::load_scene(pack, "maps/hall.bsp", grey_palette(), &s, &error, {}, {}, nullptr, read),
+        error);
+    int tops = 0, feet = 0, marked = 0;
+    for (size_t si = 0; si < s.map.surfaces.size(); ++si) {
+      if (!br::portal_field_name(s.map.textures[s.map.surfaces[si].texture].name)) continue;
+      const auto [first, count] = s.face_runs[si];
+      float foot = 1e30f, top = -1e30f;
+      for (uint32_t i = first; i < first + count; ++i) {
+        const float y = s.vertices[s.indices[i]].pos[1];
+        foot = std::min(foot, y), top = std::max(top, y);
+      }
+      for (uint32_t i = first; i < first + count; ++i) {
+        const ba::DrawVertex& v = s.vertices[s.indices[i]];
+        CHECK((v.kind == ba::kTele) == fields);
+        if (v.kind != ba::kTele) continue;
+        ++marked;
+        CHECK(v.lm[0] == -1 && (v.styles & ba::kTeleGlowMark) != 0);
+        if (top - foot < 1e-3f) continue;
+        if (v.pos[1] == top) ++tops, CHECK(v.lm[1] == -1);
+        if (v.pos[1] == foot) ++feet, CHECK(v.lm[1] == -2);
+      }
+    }
+    CHECK((marked > 0) == fields && (tops > 0) == fields && (feet > 0) == fields);
+  }
+}
+
 TEST(a_46_maps_flame_faces_become_a_fire_when_the_read_asks) {
   // A torch's flame picture is hidden and stood as a fire of the modern look at its foot; a wall
   // of fire and a team's coloured flame keep their own picture.
