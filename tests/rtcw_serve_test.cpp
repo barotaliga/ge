@@ -2,8 +2,8 @@
 // a client of each release joins a server on a small hall, appears at the map's spot and walks
 // until a crate (a brush model the level linked) stops it; the snapshots it is sent hold the
 // server's player. In multiplayer it first watches from the intermission spot, then picks a side,
-// a crate set on a path stands where the path takes it, and a seated character's command runs
-// through the player move.
+// a crate set on a path stands where the path takes it and shoves the player out of its way, and a
+// seated character's command runs through the player move.
 //
 // ge:summary Test: Return to Castle Wolfenstein served: a client joins, appears, walks into a
 // ge:summary crate, picks a side in multiplayer
@@ -257,4 +257,28 @@ TEST(a_seated_characters_command_runs_through_the_player_move) {
   // Its entity follows, linked where it stands, still one of the cast.
   CHECK(e.r.linked && std::fabs(e.r.origin.x - ps.origin[0]) < 0.01f);
   CHECK((e.r.sv_flags & sv::kRtcwSvCast) != 0);
+}
+
+TEST(a_crate_on_a_path_shoves_the_player_out_of_its_way) {
+  Table<gc::RtcwRelease::kMulti> t;
+  t.run(1500);
+  g3::client_command(t.client, "team r 0 3 0 0");
+  t.run(500);
+  CHECK(std::fabs(t.player().origin[0] + 128) < 1);
+  sv::RtcwEnt* crate = nullptr;
+  for (sv::RtcwEnt& e : t.serve.rules.game.ents)
+    if (e.r.linked && e.s.model == 1) crate = &e;
+  CHECK(crate != nullptr);
+  if (crate == nullptr) return;
+  // Four hundred towards the player in two seconds: its far face ends at x -176.
+  crate->s.pos.kind = gc::kRtcwTrLinearStop;
+  crate->s.pos.time = t.serve.rules.game.level_time;
+  crate->s.pos.duration = 2000;
+  crate->s.pos.delta[0] = -200;
+  t.run(2500);
+  CHECK_MSG(std::fabs(crate->r.origin.x + 400) < 0.01f,
+            "the crate stands at x " + std::to_string(crate->r.origin.x));
+  const float x = t.player().origin[0];
+  CHECK_MSG(x <= -176 - gc::kRtcwBoxHalf + 0.5f, "the player stands at x " + std::to_string(x));
+  CHECK(std::fabs(t.player().origin[1]) < 1);
 }
