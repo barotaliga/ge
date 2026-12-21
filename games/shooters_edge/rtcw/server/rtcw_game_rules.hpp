@@ -27,6 +27,11 @@
 //   After every single player move (the player's and each character's, its body linked where it
 //   ends) the campaign is shown what the move touched (`rtcw_campaign_moved`), and each door it
 //   leaves in `campaign.uses` is used as that character at once.
+// - **What a player reaches** (single player): the activate button going down uses what lies within
+//   96 units straight ahead of the eye (a trigger in between stops the reach), softly while walk
+//   is held; the kick, once a second and never while leaning, kicks it, which only a swinging
+//   door minds. What opens and what is found locked are noises the campaign's characters hear, a
+//   soft use none.
 //
 // What the rules ask of the server is left for it to read and empty: changed texts (by number),
 // lines to clients and clients to drop, doors that opened or shut, console lines, what they
@@ -35,7 +40,7 @@
 // ge:summary Return to Castle Wolfenstein's rules on the server: level start, clients, commands,
 // ge:summary the frame with the campaign's step
 // ge:keywords rtcw rules game-rules level-start spawn-spot connect begin team move frame
-// ge:keywords campaign-step brush-model player-text limbo spectator
+// ge:keywords campaign-step brush-model player-text limbo spectator use-key kick reach
 // ge:skill shooter net
 // ge:test tests/rtcw_serve_test.cpp
 #pragma once
@@ -97,6 +102,8 @@ enum class RtcwSeatState : uint8_t { kEmpty, kConnected, kPlaying };
 inline constexpr int32_t kRtcwTeamFree = 0, kRtcwTeamAxis = 1, kRtcwTeamAllies = 2,
                          kRtcwTeamSpectator = 3;
 inline constexpr int kRtcwKeptTeam = 3;
+// The kept value that says how far through its kick a player is (0: not kicking), by 50 ms.
+inline constexpr int kRtcwKeptKick = 15;
 
 struct RtcwSeat {
   RtcwSeatState state = RtcwSeatState::kEmpty;
@@ -104,6 +111,7 @@ struct RtcwSeat {
   int32_t team = kRtcwTeamFree;
   gc::RtcwMoveKeep keep;
   gc::RtcwCommand last;
+  int32_t kick_until = 0;  // level ms: the leg is out, and no other kick starts, until then
 };
 
 // Text numbers the rules write: when the level began, and each player's text.
