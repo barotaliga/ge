@@ -93,7 +93,9 @@ left out of `SE_GAMES`):
    game's numbers or assets: shared code and remix that read another game's `defs/` sit under
    `#if SE_BUILT_<ID>` with a call that does nothing in its place, and a test or lab that stages
    another game's files goes with that game (it includes the game's header, or says
-   `// needs-module: shooters_edge/<id>`; a single case inside a test sits under `#if SE_BUILT_<ID>`).
+   `// needs-module: shooters_edge/<id>`; a single case inside a test sits under `#if SE_BUILT_<ID>`,
+   and its file names none of that game's headers but `defs/`, or a build without the game drops the
+   whole file: `tools/check-plugins.mjs` refuses one that does).
    Each game is built and tested alone with `cmake --preset release -B build/strict-<id>
    -DSE_GAMES=<id>`.
 5. **A game's code of a higher licence tier stays in its module** (a version 3 game's whole module,
