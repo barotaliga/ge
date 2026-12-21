@@ -558,12 +558,18 @@ RtcwCastEar think_ear(ThinkCalls& calls) {
     f.time = t.game->level_time;
     rtcw_watch_sees(bodies, t.c->minds, viewer, seen, t.c->rng, f, RtcwWatchHost{&w, &watch_call});
   };
+  e.alert = [](void* ctx, int32_t slot) {
+    auto& t = *static_cast<ThinkCalls*>(ctx);
+    return rtcw_cast_turn(slot, t.c->minds[static_cast<size_t>(slot)],
+                          t.c->moods[static_cast<size_t>(slot)], gc::RtcwCastState::kAlert,
+                          t.game->level_time, t.mood);
+  };
   return e;
 }
 
 // Each awake living character looks out: a query runs on; otherwise what it is aware of may change
-// its mood, it holds the nearest enemy, it is asked to look into a friend, and in combat with
-// none it goes alert. Looking into a sound or an impact waits on the fights.
+// its mood, it holds the nearest enemy, it is asked to look into a friend, a noise or a bullet
+// (not while it fights), and in combat with none it goes alert.
 void look_out(RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bodies,
               const RtcwMoodHost& host, const RtcwCastEar& ear) {
   using S = gc::RtcwCastState;
@@ -599,8 +605,10 @@ void look_out(RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bo
         rtcw_campaign_inspect_asked(game, c, cast, s, look.who[0], ear);
         break;
       case RtcwLookOut::kHeard:
+        if (mind.state < S::kCombat) rtcw_campaign_noise_heard(game, c, cast, s, ear);
+        break;
       case RtcwLookOut::kImpact:
-        ++c.waiting;
+        if (mind.state < S::kCombat) rtcw_campaign_impact_heard(game, c, cast, s, ear);
         break;
       case RtcwLookOut::kNothing:
         break;
@@ -674,10 +682,11 @@ void drive_casts(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatc
 
 void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLevel& level,
                          const RtcwScriptFile& entity_file, const RtcwScriptFile& cast_file,
-                         const RtcwBotMaps& maps) {
+                         const RtcwBotMaps& maps, const RtcwRouteCaches& routes) {
   RtcwCampaign& c = campaign;
   c = RtcwCampaign{};
   const std::array<std::span<const uint8_t>, 2> bytes{maps.small, maps.large};
+  const std::array<std::span<const uint8_t>, 2> caches{routes.small, routes.large};
   for (size_t i = 0; i < bytes.size(); ++i) {
     if (bytes[i].empty()) continue;
     auto aas = std::make_unique<ge::gen3::Aas>();
@@ -688,6 +697,15 @@ void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLev
     }
     c.worlds[i].lib =
         std::make_unique<ge::gen3::BotLib>(ge::gen3::bot_lib(*aas, ge::gen3::bot_settings()));
+    if (!caches[i].empty()) {
+      auto cache = std::make_unique<ge::gen3::AasCache>();
+      if (!ge::gen3::aas_cache_read(caches[i], *cache, error) ||
+          !ge::gen3::aas_cache_fits(*cache, *aas, true, error))
+        c.faults.push_back("the level's route cache " + std::to_string(i) +
+                           " is not taken: " + error);
+      else
+        c.worlds[i].routes = std::move(cache);
+    }
     c.worlds[i].aas = std::move(aas);
   }
   c.script_of.assign(game.ents.size(), -1);
@@ -814,6 +832,82 @@ void rtcw_campaign_moved(RtcwGame& game, RtcwCampaign& campaign, int32_t slot,
                rtcw_cast_uses(rtcw_campaign_touched_mover(game, e))) {
       c.uses.push_back({e, slot});
     }
+  }
+}
+
+namespace {
+
+// The side the client in `slot` is on: the player the allies'.
+int32_t team_of(const RtcwGame& game, int32_t slot) {
+  return slot == 0 ? static_cast<int32_t>(gc::RtcwCastTeam::kAllies)
+                   : game.clients[static_cast<size_t>(slot)].team;
+}
+
+// Whether two places are joined by sight (every place is, with no space).
+bool sight_joined(const RtcwGame& game, sh::Vec3f a, sh::Vec3f b) {
+  return game.space == nullptr || ge::gen3::space_sees(*game.space, a, b);
+}
+
+// The joined living character in `slot`, unless its script blinds it: its cast, else null.
+const RtcwCampaignCast* listener(const RtcwGame& game, const RtcwCampaign& c, int32_t slot) {
+  const int32_t at = c.cast_in[static_cast<size_t>(slot)];
+  if (at < 0 || game.clients[static_cast<size_t>(slot)].stats[gc::kRtcwStatHealth] <= 0 ||
+      c.moods[static_cast<size_t>(slot)].script_blind_until > game.level_time)
+    return nullptr;
+  return &c.casts[static_cast<size_t>(at)];
+}
+
+}  // namespace
+
+void rtcw_campaign_bullet(RtcwGame& game, RtcwCampaign& campaign, const RtcwShot& shot) {
+  if (!game.single()) return;
+  RtcwCampaign& c = campaign;
+  Host host(game, c);
+  for (int32_t s = 1; s < kRtcwWatchSlots; ++s) {
+    const RtcwCampaignCast* cast = listener(game, c, s);
+    if (s == shot.from || cast == nullptr || cast->setup.inactive ||
+        c.minds[static_cast<size_t>(s)].state >= gc::RtcwCastState::kCombat)
+      continue;
+    RtcwHearing& h = c.hearings[static_cast<size_t>(s)];
+    if (h.impact_ignore_until > game.level_time) continue;
+    RtcwBulletEar ear;
+    ear.origin = to_vec(game.clients[static_cast<size_t>(s)].origin);
+    ear.inner =
+        cast->setup.attributes[static_cast<size_t>(gc::RtcwCastAttribute::kInnerDetectionRadius)];
+    const bool near = sh::length(shot.end - ear.origin) <= ear.inner;
+    if (!rtcw_cast_hears_bullet(ear, shot.start, shot.end,
+                                near && sight_joined(game, ear.origin, shot.end)))
+      continue;
+    if (host.cast_event(s, RtcwCastEvent::kBulletImpact, "").denied) continue;
+    c.moods[static_cast<size_t>(s)].impact_at =
+        game.level_time + rtcw_cast_hear_delay(RtcwHeard::kBullet, c.rng);
+    h.impact_start = shot.start;
+    h.impact_end = shot.end;
+    h.impact_from = shot.from;
+  }
+}
+
+void rtcw_campaign_noise(RtcwGame& game, RtcwCampaign& campaign, const RtcwNoise& noise) {
+  if (!game.single() || noise.not_target) return;
+  RtcwCampaign& c = campaign;
+  const bool client = noise.from >= 0 && noise.from < kRtcwWatchSlots;
+  for (int32_t s = 1; s < kRtcwWatchSlots; ++s) {
+    const RtcwCampaignCast* cast = listener(game, c, s);
+    if (s == noise.from || cast == nullptr) continue;
+    if (client && c.minds[static_cast<size_t>(noise.from)].state < gc::RtcwCastState::kCombat &&
+        !rtcw_cast_may_turn(team_of(game, s), team_of(game, noise.from)))
+      continue;
+    using A = gc::RtcwCastAttribute;
+    RtcwNoiseEar ear;
+    ear.origin = game.ents[static_cast<size_t>(s)].r.origin;
+    ear.scale = cast->setup.attributes[static_cast<size_t>(A::kHearingScale)];
+    ear.unseen_scale = cast->setup.attributes[static_cast<size_t>(A::kHearingScaleNotPvs)];
+    if (!rtcw_cast_hears_noise(ear, noise.at, noise.range,
+                               sight_joined(game, noise.at, ear.origin)))
+      continue;
+    c.moods[static_cast<size_t>(s)].heard_at =
+        game.level_time + rtcw_cast_hear_delay(RtcwHeard::kNoise, c.rng);
+    c.hearings[static_cast<size_t>(s)].noise_at = noise.at;
   }
 }
 
