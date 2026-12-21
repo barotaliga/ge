@@ -669,8 +669,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
     jumper.rockets = (st.items & arsenal.launcher) != 0 && afford && f.features[sb::Feature::rj];
     jumper.grenades = (st.items & arsenal.lob) != 0 && (st.items & arsenal.launcher) == 0 &&
                       afford && f.features[sb::Feature::gj];
-    // Combos (a grenade laid, a rocket on it as it bursts): both launchers, a rocket for each, and
-    // the health for both blasts.
+    // Combos: both launchers, a rocket for each, the health for both blasts. (`hotjumps`) below.
     jumper.combos = (st.items & arsenal.launcher) != 0 && (st.items & arsenal.lob) != 0 &&
                     rockets >= 2 && st.health + st.armor >= kComboHealth && afford &&
                     f.features[sb::Feature::rj] && f.features[sb::Feature::gj];
@@ -679,6 +678,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
     jumper.cuts_all = f.features[sb::Feature::jumpcuts] ||
                       f.features[sb::Feature::giveup];  // jumps missed twice kept off
     jumper.scripts = f.features[sb::Feature::routes];   // the map's scripted ways to key items
+    jumper.hot = f.features[sb::Feature::hotjumps] && hot_jump_ok(f, st.health + st.armor);
     // The map's gap tricks (shooterbots/nav_gaps.hpp): a hopper's, out of its hop, and planned only
     // while it already moves near a gap's speed (a slow one would walk up to it and give it up).
     const float across_speed =

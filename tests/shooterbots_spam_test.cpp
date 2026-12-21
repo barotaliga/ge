@@ -2,6 +2,7 @@
 // `hot_spam_targets`): the victims' ends of a hot file's hits and kills merged into spots, the
 // heaviest first, a spot with too few hits left out, the world's deaths and the attackers' ends
 // never a spot, each spot on the floor under the players' origins.
+// The rocket jumps it recorded again and again as the nav's tricks (`hot_tricks`).
 //
 // ge:summary Tests: the hot file's fights as a holder's blind rocket spots
 // ge:keywords test hotspam hot_spam_targets hot-file danger-spots spam blind-rockets
@@ -56,3 +57,29 @@ TEST(the_heaviest_fights_are_the_spots_and_a_few_hits_are_none) {
 }
 
 TEST(a_map_with_no_file_has_no_spots) { CHECK(sb::hot_spam_targets(sb::HotSpots{}).empty()); }
+
+// (`hotjumps`, `hot_tricks`) The file's rocket jumps made again and again are tricks for the nav,
+// each tried forward and as the flip; one made once, and a grenade jump, are none.
+TEST(the_rocket_jumps_people_make_again_are_the_nav_s_tricks) {
+  sb::HotSpots h;
+  auto jump = [&](float fx, float tx, const char* kind) {
+    sb::HotEvent e;
+    e.kind = sb::HotKind::jump;
+    e.from = {fx, 0, 24};
+    e.at = {tx, 300, 200};
+    e.what = kind;
+    h.events.push_back(e);
+  };
+  jump(100, 400, "rocket");
+  jump(120, 420, "rocket");
+  jump(110, 410, "rocket");
+  jump(2000, 2300, "rocket");  // once
+  jump(3000, 3300, "grenade");
+  jump(3010, 3310, "grenade");
+  const std::vector<sb::NavTrick> tricks = sb::hot_tricks(h);
+  CHECK(tricks.size() == 2);
+  CHECK(!tricks[0].back && tricks[1].back);
+  CHECK(tricks[0].hot && tricks[0].level == 1);
+  CHECK(tricks[0].from.x == 110 && tricks[0].to.x == 410);  // the mean of the three
+  CHECK(sb::hot_tricks(sb::HotSpots{}).empty());
+}

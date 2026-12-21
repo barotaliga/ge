@@ -190,6 +190,14 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
     return false;
   }
   nav->book = &t.game->book();
+  sb::HotSpots hot;  // (`hotspam`, `hotjumps`) the server's hot file, when one is on this disk
+  const std::string hot_file = t.cfg.hotspots.empty() ? "" : t.cfg.hotspots + "/" + name + ".hot";
+  if (!hot_file.empty()) {
+    std::ifstream in(hot_file, std::ios::binary);
+    std::string why, text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (in && !sb::read_hotspots(text, hot, why)) say(t, "bots: " + hot_file + ": " + why);
+    nav->nav.hot_tricks = sb::hot_tricks(hot);
+  }
   if (!bt::build_map_nav(sb::BotView(rest->s), t.loaded->spec, t.game->book(),
                          coop ? t.game->coop_start_class : t.game->start_class, nav->nav, error,
                          set)) {
@@ -197,16 +205,12 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
     say(t, "bots: " + t.map_error);
     return false;
   }
-  if (!t.cfg.hotspots.empty()) {  // (`hotspam`) the server's hot file, when one is on this disk
-    const std::string hot_file = t.cfg.hotspots + "/" + name + ".hot";
-    std::ifstream in(hot_file, std::ios::binary);
-    sb::HotSpots hot;
-    std::string why, text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    if (in && !sb::read_hotspots(text, hot, why)) say(t, "bots: " + hot_file + ": " + why);
+  if (!hot_file.empty()) {
     nav->hot_targets = sb::hot_spam_targets(hot);
     nav->hot_camps = sb::hot_camp_spots(hot);
     if (!nav->hot_targets.empty())
-      say(t, "bots: " + std::to_string(nav->hot_targets.size()) + " hot spots from " + hot_file);
+      say(t, "bots: " + std::to_string(nav->hot_targets.size()) + " hot spots and " +
+                 std::to_string(nav->nav.hot_tricks_made.held) + " rocket jumps from " + hot_file);
   }
   t.nav = std::move(nav);
   t.maps++;

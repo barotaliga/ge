@@ -1622,7 +1622,7 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
       base = base.substr(slash + 1);
     if (const size_t dot = base.rfind(".bsp"); dot != std::string::npos) base.resize(dot);
     const std::vector<sb::NavTrick> tricks = sb::nav_tricks(sb::rocket_tricks(book, base));
-    if (!tricks.empty() && out.main_n > 0) {
+    if ((!tricks.empty() || !out.hot_tricks.empty()) && out.main_n > 0) {
       std::vector<uint8_t> main(graph.nodes.size());
       for (size_t n = 0; n < main.size(); n++)
         main[n] = out.main.reached(static_cast<int32_t>(n)) && !out.wet[n] ? 1 : 0;
@@ -1652,11 +1652,17 @@ bool build_map_nav(const ge::shooterbots::BotView& s, const ge::shooter::MapSpec
         ts.land = 160;
         ts.takeoffs = 8;
       }
-      out.tricks_made = sb::nav_add_tricks(out.world, out.move, graph, tricks, back, ts);
-      ts.rockets = false;
-      ts.combos = false;
-      ts.near = 8;  // from the bridge's own takeoff
-      out.bridged_grenades = sb::nav_add_tricks(out.world, out.move, graph, bridged, back, ts);
+      if (!tricks.empty()) {
+        out.tricks_made = sb::nav_add_tricks(out.world, out.move, graph, tricks, back, ts);
+        ts.rockets = false;
+        ts.combos = false;
+        ts.near = 8;  // from the bridge's own takeoff
+        out.bridged_grenades = sb::nav_add_tricks(out.world, out.move, graph, bridged, back, ts);
+      }
+      // The hot file's: rocket jumps only (a grenade jump is the book's bridges' way in).
+      sb::NavTrickSettings hs;
+      out.hot_tricks_made =
+          sb::nav_add_tricks(out.world, out.move, graph, out.hot_tricks, back, hs);
     }
   }
   // The traps: nodes no way on foot leads back from to the main part's core (a room a rocket jump

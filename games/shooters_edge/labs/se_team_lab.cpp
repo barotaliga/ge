@@ -1112,6 +1112,7 @@ void run(gl::Lab& lab) {
              "count");
   lab.metric("team.hot-camps", static_cast<double>(r.teams[0].hot_camps + r.teams[1].hot_camps),
              "count");
+  lab.metric("team.hot-jumps", static_cast<double>(r.hot_jump_links), "count");
   // The team messages: the first lines in the report, all of them as a file.
   {
     std::string all;

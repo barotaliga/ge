@@ -368,8 +368,8 @@ bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Wan
   // turned to line up again with the momentum still on), a plain jump's run jumps there at T: a
   // person never runs off a lip without the jump (a beam's end was run off lining up again).
   if (plain && !off_line_onto && p.set.lip_jump && s.onground && !p.jump_pressed &&
-      speed > kLipSpeed && s.world != nullptr && shot_view_ready(p) &&
-      lip_ahead(*s.world, s.origin, s.velocity, msec)) {
+      (speed > kLipSpeed || (p.set.lava_lip && over_harm(*p.g, S, T))) && s.world != nullptr &&
+      shot_view_ready(p) && lip_ahead(*s.world, s.origin, s.velocity, msec)) {
     // Over lava or slime, a run that came in off the jump's line (a route planned again at the
     // lip, the run still carrying the last one's way) jumps only when its flight lands by T, and
     // otherwise brakes at the lip: dm4's jump to the ledge over its lava, taken by every bot right

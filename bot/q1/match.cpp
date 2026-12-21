@@ -163,6 +163,7 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
   tn.hot_targets = sb::hot_spam_targets(opt.hot);
   tn.hot_camps = sb::hot_camp_spots(opt.hot);
   bt::MapNav& nav = tn.nav;
+  nav.hot_tricks = sb::hot_tricks(opt.hot);
   if (!bt::build_map_nav(q, map->spec, bt::quake_maps(), "info_player_deathmatch", nav, r.error)) {
     r.error = "run_team_match: " + r.error;
     return r;
@@ -173,6 +174,7 @@ TeamMatchReport run_team_match(const TeamMatchOptions& opt) {
   ge::ai::Search& best = nav.main;  // what the map's main part reaches
   const int32_t best_n = nav.main_n;
   r.teleport_links = nav.teleport_links;
+  r.hot_jump_links = nav.hot_tricks_made.held;
   r.closed_links = nav.closed_links;
   r.swim_wet = swim.wet;
   r.swim_leading = swim.leading;

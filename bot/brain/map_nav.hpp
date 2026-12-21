@@ -162,6 +162,10 @@ struct MapNav {
   // back on foot to the main part (a single-player map is run forward: a ledge a rocket jump
   // reaches leads on, and nobody comes back for it).
   bool one_way_tricks = false;
+  // THE HOT FILE'S ROCKET JUMPS (`hot_tricks`, set before `build_map_nav`; spam.hpp `hot_tricks`):
+  // proven as the book's are, after them, into rocket links marked `hot` (`hot_tricks_made`).
+  std::vector<ge::shooterbots::NavTrick> hot_tricks;
+  ge::shooterbots::NavTrickCounts hot_tricks_made;
   struct Hatch {
     int32_t link = -1, from = -1, to = -1;
     int door = -1;            // the floor door's edict
