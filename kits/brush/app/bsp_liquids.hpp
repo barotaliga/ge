@@ -23,6 +23,7 @@
 // ge:keywords bsp brush liquids water lava slime body volume hull v2 add_bsp_liquids
 // ge:keywords pool-site pool_site wind-exposure shelter still-pool depth room-light light_rooms
 // ge:keywords water-pace pool-pace r_water_speed relay_liquid_pace slow-water
+// ge:keywords pool_in_view mirror-pick
 // ge:skill brush water render
 #pragma once
 
@@ -171,5 +172,11 @@ void add_bsp_liquids(gpu::Device& device, render::Water& water, render::Liquids&
 // metres): the water body whose box holds it, or the nearest over it (a flooded passage beyond
 // the top's box); -1 in the air or in lava or slime. render/water.hpp's `prepare_water` takes it.
 int eye_water_body(const Map& map, const LiquidWorld& world, const double eye[3]);
+// How much of the view a pool fills (its solid angle, sr, about): the plane y = `level` over
+// `box` (x0, z0, x1, z1, m) sampled where the map holds liquid just under it, each part counted
+// where `view_proj` (camera-relative metres to clip) shows it and no wall stands between it and
+// `eye` (m). 0: out of sight. Which pool a frame's one planar mirror is worth drawing for.
+double pool_in_view(const Map& map, const float box[4], double level, const float view_proj[16],
+                    const double eye[3]);
 
 }  // namespace ge::brush::app
