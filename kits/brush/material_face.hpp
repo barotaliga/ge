@@ -39,6 +39,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -153,5 +154,16 @@ std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& bo
 // is in the frame once, and a face that is `looked_through` or has `light_under` is hidden.
 std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& book,
                                           const FacePictures& pictures, bool light_played);
+
+// Many pictures read at once, each answer (none: not there) the one `FacePictures` gives for the
+// same name: a caller that can read them side by side does so here.
+using FacePictureBatch =
+    std::function<std::vector<std::optional<assets::Image>>(std::span<const std::string> names)>;
+
+// The same, the pictures the faces will ask for read first through `batch` (one it did not
+// answer is asked of `pictures`): the same entries.
+std::vector<MapPicture> material_pictures(const Map& map, const MaterialBook& book,
+                                          const FacePictures& pictures, bool light_played,
+                                          const FacePictureBatch& batch);
 
 }  // namespace ge::brush
