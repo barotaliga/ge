@@ -1193,6 +1193,16 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
     if (mind_say(f, t, c, at)) mn.claimed_said = true;
   }
 
+  // A rocket arena's round: no item to hold (everyone starts with all of them), the foe to find.
+  // An item goal from before the round (the lobby's, past the arena's walls) given up with it.
+  if (f.arena_round) {
+    mn.claim = -1;
+    if (f.goal_item >= 0) {
+      f.goal_item = -1;
+      f.goal_node = -1;
+    }
+  }
+
   // The role.
   Role r = Role::free;
   int rush_ahead = -1;
@@ -1270,6 +1280,7 @@ void mind_plan(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stat
   // An aggressive player holds nothing: he goes where the frags are.
   if (r == Role::free && mn.claim >= 0 && !ge::shooterbots::selfish(f.traits)) r = Role::hold;
   if (r == Role::hold && duel_hunting(f, st, t)) r = Role::free;
+  if (f.arena_round) r = Role::free;
   // the team's plan over its own plan (above): take an item together, or camp one or two.
   if (mn.plan == Plan::take && t - mn.plan_t >= kTake_s) mn.plan = Plan::none;
   if (mn.plan == Plan::camp && t - mn.plan_t >= kCamp_s) mn.plan = Plan::none;

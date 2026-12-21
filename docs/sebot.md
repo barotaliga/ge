@@ -156,6 +156,11 @@ won the match") holds its fire until it is told of the next. A bot told of no ro
 in the line: it stands still, presses nothing and watches. The reader names no game, so each
 game's module only hands over its client's centre lines (`SquadClient::centres`).
 
+In a round the fighter knows it is in an arena (`Fighter::arena_round`): everyone starts with every
+weapon, so it wants no item on the floor and holds no area; the arena's room is all it can reach
+from there, which is no pit to climb out of; and with its foe out of sight it walks the room it
+stands in (nodes no further than an arena is wide) until they meet.
+
 Getting into an arena is each mod's own, so each game's module walks its door:
 
 - **QuakeWorld's Rocket Arena** seats a player in the line on joining.

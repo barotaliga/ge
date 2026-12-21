@@ -315,6 +315,37 @@ class Walk {
   ge::gen3::WordReader reader_;
 };
 
+// How an event's argument answers a fired one.
+ge::gen3::ScriptMatch match_of(RtcwScriptKind kind, size_t event) {
+  using ge::gen3::ScriptMatch;
+  if (kind == RtcwScriptKind::kEntity) {
+    switch (static_cast<RtcwEntityEvent>(event)) {
+      case RtcwEntityEvent::kTrigger:
+      case RtcwEntityEvent::kActivate:
+        return ScriptMatch::text;
+      case RtcwEntityEvent::kPain:
+        return ScriptMatch::range;
+      default:
+        return ScriptMatch::any;
+    }
+  }
+  switch (static_cast<RtcwCastEvent>(event)) {
+    case RtcwCastEvent::kSpawn:
+    case RtcwCastEvent::kPlayerStart:
+    case RtcwCastEvent::kFriendlySightCorpse:
+    case RtcwCastEvent::kBulletImpact:
+    case RtcwCastEvent::kFakeDeath:
+    case RtcwCastEvent::kBulletImpactSound:
+    case RtcwCastEvent::kInspectFriendlyCombatStart:
+    case RtcwCastEvent::kForcedMg42Unmount:
+      return ScriptMatch::any;
+    case RtcwCastEvent::kPain:
+      return ScriptMatch::range;
+    default:
+      return ScriptMatch::text;
+  }
+}
+
 // The kit's words for a kind (a cast file's attributes blocks are blanked out before it reads).
 struct KitWords {
   std::vector<ge::gen3::ScriptEventKind> events;
@@ -322,7 +353,8 @@ struct KitWords {
   ge::gen3::ScriptWords words;
 
   explicit KitWords(RtcwScriptKind k) {
-    for (std::string_view e : events_of(k)) events.push_back({e, ge::gen3::ScriptMatch::text});
+    const auto names = events_of(k);
+    for (size_t i = 0; i < names.size(); ++i) events.push_back({names[i], match_of(k, i)});
     for (const Named& n : actions_of(k)) actions.push_back(n.name);
     words.events = events;
     words.actions = actions;
@@ -395,6 +427,7 @@ RtcwScriptRead RtcwScriptFile::read(std::string_view name) const {
   std::string what;
   if (ge::gen3::read_script_block(events, name, kit_words(kind_).words, kit, what) &&
       from_kit(kind_, kit, out.block, what)) {
+    out.block.kit = std::move(kit);
     return out;
   }
   out.fault = path_ + ": " + what + ". Fix the script there: the map does not load until it reads.";
@@ -426,6 +459,10 @@ std::vector<std::string> RtcwScriptFile::faults() const {
   }
   for (const std::string& n : names) keep(read(n).fault);
   return out;
+}
+
+const ge::gen3::ScriptWords& rtcw_script_words(RtcwScriptKind kind) {
+  return kit_words(kind).words;
 }
 
 int rtcw_script_event_of(RtcwScriptKind kind, std::string_view name) {
