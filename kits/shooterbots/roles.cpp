@@ -4,7 +4,7 @@
 // ge:keywords roles holding area-held team-plan camp take free window
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_roles_test.cpp
-#include "bot/brain/roles.hpp"
+#include "shooterbots/roles.hpp"
 
 #include <algorithm>
 

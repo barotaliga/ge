@@ -7,8 +7,10 @@
 
 #include <algorithm>
 #include <chrono>
+#include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace shooters_edge::client {
@@ -87,6 +89,49 @@ void local_frame(LocalServer& s, ge::console::Console& con) {
     con.print(shown);
   }
   s.lines.clear();
+}
+
+void add_local_admin(ge::console::Console& con, LocalServer& s,
+                     const std::function<std::string()>& joined) {
+  using Con = ge::console::Console;
+  using Args = ge::console::Args;
+  struct Word {
+    const char* name;
+    const char* help;  // for a window whose games add no such word of their own
+  };
+  static constexpr Word kWords[] = {
+      {"status", "status: Lists every player in the match you host."},
+      {"users", "users: Lists the players in the match you host."},
+      {"kick", "kick <name>: Removes a player from the match you host."},
+      {"clientkick", "clientkick <slot>: Removes the player in that slot of the match you host."},
+      {"sv", "sv <line>: Sends a line to the server's console."},
+  };
+  for (const Word& w : kWords) {
+    const std::string name = w.name;
+    Con::Command before;
+    if (const auto it = con.commands().find(name); it != con.commands().end()) before = it->second;
+    con.add_command(
+        name, before.help.empty() ? w.help : before.help,
+        [&s, joined, name, was = before.fn](Con& c, const Args& a) {
+          if (local_is(s, joined())) {
+            const std::string rest = a.rest(0);
+            std::string line = name == "users" ? "status" : name;
+            if (name == "sv")
+              line = rest;
+            else if (!rest.empty() && name != "users")
+              line += " " + rest;
+            if (!line.empty()) s.run.console(line);  // answered by the window's next frame
+            return;
+          }
+          if (was)
+            was(c, a);
+          else
+            c.print(name + ": you are not hosting a match.");
+        },
+        before.flags);
+    con.set_command_values(name, before.values);
+    con.set_command_related(name, before.related);
+  }
 }
 
 }  // namespace shooters_edge::client

@@ -7,10 +7,12 @@
 // ge:summary Test: a Quake II server and client fetch a map they lack from a map repository
 // ge:keywords test sv_map_repo cl_map_repo map-repository maprepo q2-server changelevel loopback
 // ge:skill net shooter testing
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "brush/write.hpp"
@@ -60,6 +62,11 @@ bool printed(const cn::Q2ClientEnd& c, const std::string& part) {
     if (p.find(part) != std::string::npos) return true;
   return false;
 }
+
+// The web server and the fetch are real sockets while the game's clock is simulated: a millisecond
+// of real time a step keeps a fetch's silence limit (30 simulated seconds) from passing before a
+// busy machine has moved its bytes.
+void let_the_sockets_work() { std::this_thread::sleep_for(std::chrono::milliseconds(1)); }
 
 }  // namespace
 
@@ -126,6 +133,7 @@ TEST(a_q2_server_and_its_client_fetch_a_map_they_lack_from_the_repository) {
     for (int f = 0; f < most && !until(); f++) {
       gn::sim_advance(net, s.now_us);
       gn::file_server_step(web, static_cast<double>(s.now_us) / 1e6);
+      let_the_sockets_work();
       cn::q2_client_tick(client, s.now_us);
       gs::server_frame(s);
     }

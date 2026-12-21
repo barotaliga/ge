@@ -11,7 +11,6 @@
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
-#include <fstream>
 #include <map>
 #include <system_error>
 #include <utility>
@@ -19,6 +18,7 @@
 #include "core/json_read.hpp"
 #include "mod/sha256.hpp"
 #include "shooter/map_repo.hpp"
+#include "shooters_edge/classic/content/put_file.hpp"
 #include "shooters_edge/client/demo_archive.hpp"
 #include "vfs/zip.hpp"
 
@@ -693,19 +693,6 @@ bool source_fetch_step(SourceFetch& f, double now_s) {
 
 namespace {
 
-bool write_file(const std::filesystem::path& to, std::span<const uint8_t> bytes) {
-  const std::filesystem::path part = to.string() + ".part";
-  {
-    std::ofstream out(part, std::ios::binary);
-    out.write(reinterpret_cast<const char*>(bytes.data()),
-              static_cast<std::streamsize>(bytes.size()));
-    if (!out) return false;
-  }
-  std::error_code ec;
-  std::filesystem::rename(part, to, ec);
-  return !ec;
-}
-
 void hold(ge::tv::Node& node, const std::string& key, const std::string& name,
           const std::filesystem::path& path, uint64_t bytes) {
   ge::tv::LibraryFile f;
@@ -759,7 +746,7 @@ bool source_hold_add(SourceHold& h, ge::tv::Node& node, const SourceListing& l,
       const std::vector<uint8_t> bytes = ge::tv::playlist_entries_bytes(p.list);
       p.entries_key = ge::mod::sha256_hex(bytes.data(), bytes.size());
       const std::filesystem::path file = std::filesystem::path(h.cache) / (p.entries_key + ".list");
-      if (!write_file(file, bytes)) {
+      if (ge::classic::content::put_file(file, bytes)) {
         error = "the cache folder " + h.cache + " cannot be written; give --cache=<a folder>";
         return false;
       }
@@ -815,7 +802,7 @@ void source_hold_step(SourceHold& h, ge::tv::Node& node, double now_s,
     }
     const std::string& key = f.recording.key;
     const std::filesystem::path at = std::filesystem::path(h.cache) / key;
-    if (f.state == SourceState::done && write_file(at, f.bytes)) {
+    if (f.state == SourceState::done && !ge::classic::content::put_file(at, f.bytes)) {
       hold(node, key, name_of(f.recording), at, f.bytes.size());
       h.fetched++;
       h.bytes += f.bytes.size();

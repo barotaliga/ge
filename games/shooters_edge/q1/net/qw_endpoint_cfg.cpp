@@ -20,6 +20,7 @@
 #include "server/status.hpp"
 #include "server/web_files.hpp"
 #include "shooters_edge/client/hot_append.hpp"
+#include "shooters_edge/client/net_refine.hpp"
 #include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/net/native.hpp"
 
@@ -196,7 +197,8 @@ std::span<const gs::GameRule> endpoint_rules() {
           std::span<const gs::GameRule>(gs::kWebFilesRules),
           std::span<const gs::GameRule>(kEndpointRules),
           std::span<const gs::GameRule>(kMapRepoRules),
-          std::span<const gs::GameRule>(shooters_edge::client::kHotRules)})
+          std::span<const gs::GameRule>(shooters_edge::client::kHotRules),
+          std::span<const gs::GameRule>(shooters_edge::client::kNetRules)})
       for (const gs::GameRule& r : t) out.push_back(r);
     return out;
   }();
@@ -210,7 +212,10 @@ int endpoint_entities_max(const gs::ServerConfig& c) {
 }
 
 std::string qw_recorded(void*, const gs::ServerConfig& c, const std::string& path) {
-  return shooters_edge::client::hot_recorded(c, "id1", path);
+  std::string said = shooters_edge::client::hot_recorded(c, "id1", path);
+  const std::string net = shooters_edge::client::net_recorded(c, "id1", path);
+  if (!net.empty()) said += (said.empty() ? "" : "\n") + net;
+  return said;
 }
 
 bool is_endpoint_rule(const std::string& name) {
