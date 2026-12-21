@@ -10,19 +10,22 @@
 //   event, in entity number order, at the level's time.
 // - **A frame** (`rtcw_campaign_frame`): the mission's play time ages and its leaving mark moves
 //   on; the sight pass runs over the player and the joined characters in the entity space
-//   (rtcw_cast_watch.hpp: its script events go to the scripts at once, going alert sets the
-//   mood); each living joined character's script runs on, then each scripted entity's, in number
-//   order: each keeps what its run stood at as the frame began, carries on a move under way, and
-//   runs on (rtcw_script_run.hpp). Nothing runs while the mission's figures are on the screen. An
-//   event that runs to its end at once (most `spawn` events) puts the run back as it was, flags
-//   and all, so a move it started beside the script goes on as the entity's path alone, with
-//   nothing waiting on its arrival. Last, the characters due join: each is seated in its client
-//   slot (`rtcw_cast_seat`), its script made, and, unless it waits asleep, sent `spawn`.
+//   (rtcw_cast_watch.hpp: its script events go to the scripts at once, a friend's alarm changes
+//   the mood); each awake living character looks out (rtcw_cast_mood.hpp: a query runs on, or the
+//   look-out changes its mood and holds the nearest enemy it is aware of; leaving combat with none
+//   it goes alert); each living joined character's script runs on, then each scripted entity's,
+//   in number order: each keeps what its run stood at as the frame began, carries on a move under
+//   way, and runs on (rtcw_script_run.hpp). Nothing runs while the mission's figures are on the
+//   screen. An event that runs to its end at once (most `spawn` events) puts the run back as it
+//   was, flags and all, so a move it started beside the script goes on as the entity's path alone,
+//   with nothing waiting on its arrival. Last, the characters due join: each is seated in its
+//   client slot (`rtcw_cast_seat`), its script made, and, unless it waits asleep, sent `spawn`.
 // - **The entity commands it does**: `gotomarker` (rtcw_script_mover.hpp: a brush mover or any
 //   other entity; beside the script, or held until it arrives), `trigger` (the named cast, the
 //   player, or the scripted entity gets the event; the trigger holds when it changed its own
 //   run), `missionsuccess`, `missionfailed` and the run's own actions. A cast's `trigger`,
-//   `objectivemet`, `missionfailed` and `changelevel` too. Every other command finishes at once
+//   `objectivemet`, `missionfailed`, `changelevel` and `deny` (the event that asked is denied)
+//   too. Every other command finishes at once
 //   and is counted in `waiting` until the step that does it lands (the cast's moves and fights,
 //   sounds, animations, cameras).
 //
@@ -43,6 +46,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_join.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_mood.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_watch.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
@@ -86,6 +90,8 @@ struct RtcwCampaign {
   RtcwCastQueue queue;
   std::array<RtcwWatchMind, kRtcwWatchSlots> minds{};
   RtcwWatchCursor watch;
+  std::array<RtcwMood, kRtcwWatchSlots> moods{};
+  std::array<bool, kRtcwWatchSlots> denied{};  // the slot's script denied the last action asked
 };
 
 // The level's scripts set up from its spawned entities (`level`, already in `game.sp`) and its two
