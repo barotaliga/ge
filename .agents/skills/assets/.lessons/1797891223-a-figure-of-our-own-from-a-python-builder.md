@@ -20,3 +20,7 @@ the renderer the halved copies as skins of their own and pick one by the texels 
 
 What stands in for one model must be cleared for the next one read: `wears_own` left set put the
 figure's picture on every backpack. Film a kill, not only a posed row: the pack drops there.
+
+Paint for the game's light, not for a render: open sky lights a figure several times over, so a
+picture at a render's brightness bleaches white on dm3. Hold its mean to the game's walls (30 to 55
+of 255; `classic_own_figure_test` checks it) and look at it once outdoors.
