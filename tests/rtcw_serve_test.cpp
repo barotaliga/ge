@@ -66,10 +66,13 @@ int wire_receive(void* ctx, uint8_t* buffer, size_t capacity, gn::Address& from)
   return int(n);
 }
 
-// A hall 1024 square with a floor at 0 and a crate (brush model 1) 64 on a side at x 256.
+// A hall 1024 square with a floor at 0, a crate (brush model 1) 64 on a side at x 256, and a
+// sliding door (brush model 2) at the far side, out of everyone's way.
 br::Map hall_map() {
   br::BrushWorld world;
-  world.models.resize(2);
+  world.models.resize(3);
+  const float door_lo[3] = {-64, -420, 0}, door_hi[3] = {64, -412, 96};
+  world.models[2].push_back(br::box_brush(door_lo, door_hi));
   const float floor_lo[3] = {-512, -512, -16}, floor_hi[3] = {512, 512, 0};
   world.models[0].push_back(br::box_brush(floor_lo, floor_hi));
   const float crate_lo[3] = {224, -32, 0}, crate_hi[3] = {288, 32, 64};
@@ -87,7 +90,8 @@ constexpr const char* kEntities =
     "{\n\"classname\" \"info_player_start\"\n\"origin\" \"0 0 24\"\n\"angle\" \"0\"\n}\n"
     "{\n\"classname\" \"info_player_intermission\"\n\"origin\" \"-256 0 128\"\n}\n"
     "{\n\"classname\" \"team_CTF_redspawn\"\n\"origin\" \"-128 0 24\"\n\"angle\" \"0\"\n}\n"
-    "{\n\"classname\" \"func_static\"\n\"model\" \"*1\"\n}\n";
+    "{\n\"classname\" \"func_static\"\n\"model\" \"*1\"\n}\n"
+    "{\n\"classname\" \"func_door\"\n\"model\" \"*2\"\n\"angle\" \"0\"\n}\n";
 
 template <gc::RtcwRelease kRelease>
 struct Table {
@@ -270,6 +274,23 @@ TEST(a_seated_characters_command_runs_through_the_player_move) {
   sv::rtcw_rules_run_casts(r);
   CHECK(r.cast_owner[1] == 3);
   CHECK(r.cast_last[1].forward_move == 0);
+  // A door the campaign leaves for the character to use after its move is used as it: it opens
+  // (128 wide, 8 of lip left) and the frames carry it there.
+  CHECK(r.door_parts.parts.size() == 1);
+  const int32_t door = r.door_parts.parts[0].entity;
+  r.campaign.uses.push_back({door, 1});
+  r.game.level_time += 50;
+  r.campaign.cast_commands[1].server_time = r.game.level_time;
+  r.campaign.cast_fresh[1] = true;
+  sv::rtcw_rules_run_casts(r);
+  CHECK(r.campaign.uses.empty());
+  CHECK(r.door_parts.opened == 1);
+  r.campaign.cast_in[1] = -1;  // the hand-made cast is no campaign character's
+  for (int i = 0; i < 60 && sv::rtcw_door_of(r.door_parts, door)->state != sv::RtcwDoorState::kOpen;
+       ++i)
+    t.run(100);
+  CHECK(sv::rtcw_door_of(r.door_parts, door)->state == sv::RtcwDoorState::kOpen);
+  CHECK(std::fabs(r.game.ents[size_t(door)].r.origin.x - 120) < 0.01f);
 }
 
 TEST(a_crate_on_a_path_shoves_the_player_out_of_its_way) {

@@ -206,6 +206,17 @@ std::string no_catalog_note(const Ctx& ctx) {
 }
 
 // The cvar `name` for a change, or a refusal.
+// A number or an integer setting refuses a value that is not wholly a number: the console reads
+// "abc" as 0 and clamps it into the range, which a command line must not do silently. Returns
+// the refusal's exit code, or 0 when the value may be set.
+int refuse_not_a_number(Ctx& ctx, const con::Cvar& v, const std::string& value,
+                        const std::string& next) {
+  if (v.kind != con::CvarKind::number && v.kind != con::CvarKind::integer) return 0;
+  double x = 0;
+  if (con::parse_number(value, x)) return 0;
+  return refuse(ctx, 2, v.name + " takes a number, not '" + value + "'", next);
+}
+
 con::Cvar* settable(Ctx& ctx, Player& p, const std::string& name, int& rc) {
   con::Cvar* v = p.console->cvars().find(name);
   if (v == nullptr && p.have_catalog) {
@@ -335,6 +346,11 @@ int cmd_settings_set(Ctx& ctx) {
   int rc = 0;
   con::Cvar* v = settable(ctx, p, ctx.words[0], rc);
   if (v == nullptr && rc != 0) return rc;
+  if (v != nullptr) {
+    rc = refuse_not_a_number(ctx, *v, ctx.words[1],
+                             std::string(ctx.spec.cli) + " settings get " + v->name);
+    if (rc != 0) return rc;
+  }
   const std::string before = v ? v->value : "";
   const con::SetResult r = v ? p.console->cvars().set(*v, ctx.words[1], con::Source::local)
                              : p.console->cvars().set(ctx.words[0], ctx.words[1],
@@ -442,6 +458,10 @@ int cmd_server_set(Ctx& ctx) {
   }
   if (value.find_first_of("\"\n\r") != std::string::npos)
     return refuse(ctx, 2, "a value may not hold a quote or a line break", "write it without one");
+  if (const int rc =
+          refuse_not_a_number(ctx, *v, value, std::string(ctx.spec.cli) + " server settings");
+      rc != 0)
+    return rc;
   const std::string before = v->value;
   const con::SetResult r = s.console->cvars().set(*v, value, con::Source::code);
   if (r != con::SetResult::changed && r != con::SetResult::same && r != con::SetResult::latched)

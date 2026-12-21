@@ -340,8 +340,9 @@ std::string player_text(const RtcwSeat& seat) {
 
 // One client's command through the player move; its own body is out of the space while it
 // moves, so it never stops itself (the caller links it again where it ends).
+// What the move touched is left in `touched`.
 void move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd, const gc::RtcwCommand& last,
-               gc::RtcwMoveKeep& keep) {
+               gc::RtcwMoveKeep& keep, std::vector<int32_t>& touched) {
   const bool single = r.set.release == gc::RtcwRelease::kSingle;
   MoveCtx ctx{&r, single};
   const gc::RtcwWorld world{&ctx, move_trace, move_contents};
@@ -358,6 +359,24 @@ void move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd, const gc:
   ps.speed = gc::kRtcwDefaultSpeed;
   g3::space_unlink(r.space, r.game.ents[size_t(slot)]);
   gc::rtcw_move(ps, keep, m, world, rules);
+  touched.assign(m.touch, m.touch + m.touch_count);
+}
+
+// Single player, after a client's move with its body linked where it ends: the campaign looks at
+// what it touched, and the doors its characters are to use are used as them.
+void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched) {
+  if (!r.game.single()) return;
+  rtcw_campaign_moved(r.game, r.campaign, slot, touched);
+  for (const RtcwUse& use : r.campaign.uses) {
+    if (use.user < 0 || use.user >= kRtcwGameClients) continue;
+    const sh::Vec3f at = r.game.ents[size_t(use.user)].r.origin;
+    const float user_at[3] = {at.x, at.y, at.z};
+    rtcw_door_activate(r.door_parts, r.game.ents.data(), use.entity, user_at,
+                       r.game.clients[size_t(use.user)].stats[gc::kRtcwStatKeys],
+                       r.game.level_time);
+  }
+  r.campaign.uses.clear();
+  settle_doors(r);
 }
 
 }  // namespace
@@ -460,7 +479,8 @@ void rtcw_rules_run_casts(RtcwGameRules& r) {
       r.cast_last[size_t(slot)] = {};
     }
     const gc::RtcwCommand& cmd = r.campaign.cast_commands[size_t(slot)];
-    move_body(r, slot, cmd, r.cast_last[size_t(slot)], r.cast_keep[size_t(slot)]);
+    std::vector<int32_t> touched;
+    move_body(r, slot, cmd, r.cast_last[size_t(slot)], r.cast_keep[size_t(slot)], touched);
     r.cast_last[size_t(slot)] = cmd;
     const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
     gc::rtcw_player_to_entity(r.game.clients[size_t(slot)], r.cast_keep[size_t(slot)], e.s,
@@ -468,6 +488,7 @@ void rtcw_rules_run_casts(RtcwGameRules& r) {
     e.r.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
     for (int i = 0; i < 3; ++i) e.s.origin[i] = ps.origin[i];
     g3::space_link(r.space, e);
+    after_move(r, slot, touched);
   }
 }
 
@@ -520,8 +541,10 @@ void rtcw_rules_begin(RtcwGameRules& r, int slot) {
 void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
   RtcwSeat& seat = r.seats[size_t(slot)];
   if (seat.state == RtcwSeatState::kPlaying) {
-    move_body(r, slot, cmd, seat.last, seat.keep);
+    std::vector<int32_t> touched;
+    move_body(r, slot, cmd, seat.last, seat.keep, touched);
     show_player(r, slot, true);
+    after_move(r, slot, touched);
   }
   seat.last = cmd;
 }

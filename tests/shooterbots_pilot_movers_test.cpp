@@ -117,6 +117,10 @@ TEST(a_ride_whose_plat_stands_raised_over_its_rider_is_waited_for_off_its_shaft_
   g.movers[0].sinks = true;
   s.movers = movers;
   CHECK(!pp::mover_in_way(p, s, l, 0, 1));
+  // One only a trigger in its car at the top calls (e3m2's lift): nothing brings it down to him,
+  // so the ride waits, and the wait bars it.
+  g.movers[0].top_called = true;
+  CHECK(pp::mover_in_way(p, s, l, 0, 1));
 }
 
 }  // namespace

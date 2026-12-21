@@ -57,6 +57,22 @@ TEST(the_defaults_leave_the_reference_rows_as_they_were_cut) {
   CHECK(c.settings.motion == 1 && c.settings.shake == 1 && c.settings.fov_h == 0);
 }
 
+// A game without the follow rows never names one in a Related line.
+TEST(related_names_only_the_settings_the_game_registered) {
+  con::Console console;
+  cam::CameraCvars v;
+  cam::CameraDefaults d;
+  d.follow_rows = false;
+  cam::add_camera_cvars(console.cvars(), v, d);
+  CHECK(console.cvars().find("v_shake") == nullptr);
+  const con::Cvar* motion = console.cvars().find("v_motion");
+  CHECK(motion != nullptr && motion->related == "v_idlescale");
+  cam::CameraCvars all;
+  con::Console full;
+  cam::add_camera_cvars(full.cvars(), all, {});
+  CHECK(full.cvars().find("v_motion")->related == "v_shake v_idlescale");
+}
+
 TEST(a_cfg_sets_every_camera_setting_through_the_world_unit) {
   con::Console console;
   cam::CameraCvars v;

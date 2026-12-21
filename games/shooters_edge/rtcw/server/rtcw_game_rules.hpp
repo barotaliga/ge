@@ -24,6 +24,9 @@
 //   snapped whole, as the frame ends.
 // - **Doors** (single player): the map's sliding and swinging doors (rtcw_game_doors.hpp) opened
 //   by the characters' uses the campaign leaves after their moves; a blocked door turns back.
+//   After every single player move (the player's and each character's, its body linked where it
+//   ends) the campaign is shown what the move touched (`rtcw_campaign_moved`), and each door it
+//   leaves in `campaign.uses` is used as that character at once.
 //
 // What the rules ask of the server is left for it to read and empty: changed texts (by number),
 // lines to clients and clients to drop, doors that opened or shut, console lines, what they

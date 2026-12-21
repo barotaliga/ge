@@ -193,6 +193,21 @@ TEST(import_copies_a_store_install_and_its_music_files) {
   CHECK(fs::exists(data / "q1/music/track03.flac"));
 }
 
+// An install whose game folder is a link to a folder elsewhere (kept on another disk) is taken in
+// as if the folder were its own.
+TEST(import_follows_a_game_folder_that_is_a_link) {
+  const fs::path src = fresh("linked"), elsewhere = fresh("linked_elsewhere"),
+                 data = fresh("linked_data");
+  save(elsewhere / "pak0.pak", pak("start"));
+  std::error_code ec;
+  fs::create_directory_symlink(elsewhere, src / "id1", ec);
+  if (ec) return;  // a system that makes no links (Windows without the right) has nothing to show
+  content::ImportReport r;
+  std::string error;
+  CHECK_MSG(content::import_game(src.string(), data.string(), &r, &error), error);
+  CHECK(fs::exists(data / "q1/id1/pak0.pak"));
+}
+
 TEST(import_takes_the_words_by_key_out_of_the_releases_archive) {
   // A release whose program prints keys ($qc_got_item) keeps the words in an archive beside the
   // base folder: only that file is taken, loose under the base folder.

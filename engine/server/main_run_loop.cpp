@@ -177,6 +177,7 @@ void ServerRun::loop_begin() {
   // (pace.hpp).
   start = std::chrono::steady_clock::now();
   last_began = start;
+  began_run = start;
   // The console log brought to its settings each frame (a change closes and opens it again).
   g_log_prefix = &kConsoleLogPrefix;
   created_seen = cfg.sets;
@@ -369,7 +370,7 @@ int ServerRun::frame() {
 
 int ServerRun::loop_end() {
   const double wall =
-      std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+      std::chrono::duration<double>(std::chrono::steady_clock::now() - began_run).count();
   const double step = s.frame_s;
   say(stdout, "done: %lld frames, server time %.3f s, wall %.2f s, digest %016llx\n",
       static_cast<long long>(s.frame), server_time(s), wall,
