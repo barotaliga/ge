@@ -21,6 +21,7 @@
 // ge:summary A game's material scripts read from its files into one book, in the game's order
 // ge:keywords open_materials material_files materials shader-scripts scripts material-book
 // ge:keywords has_picture has_video listing-order content-layer q3 map-pack pack-scripts
+// ge:keywords material_rules_of rtcw material-rules
 // ge:skill classic brush
 // ge:test tests/classic_content_materials_test.cpp
 #pragma once
@@ -31,6 +32,7 @@
 
 #include "brush/material.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 
 namespace ge::classic::content {
 
@@ -47,5 +49,9 @@ struct MaterialSet {
 // "maps/q3ctfx.bsp", "" any open pack's). A game with no script gives an empty book.
 MaterialSet open_materials(const SearchPath& files, const brush::MaterialOptions& options = {},
                            std::string_view map = {});
+
+// The rules a content row's scripts are read by (brush::MaterialRules): Return to Castle
+// Wolfenstein's by its program (`multiplayer`), every other row's by the first rules.
+brush::MaterialRules material_rules_of(const Profile& content, bool multiplayer);
 
 }  // namespace ge::classic::content

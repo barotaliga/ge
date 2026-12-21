@@ -83,6 +83,7 @@ struct Builder {
   uint32_t picture(const Picture& p) {
     switch (p.kind) {
       case PictureKind::white:
+      case PictureKind::dynamic_light:  // white until the renderer draws a light's falloff
         return kWhitePicture;
       case PictureKind::video:  // its frames are the game's to hand in; white when it has none
         return video(p.name);

@@ -24,6 +24,9 @@
 // ge:skill brush
 #include "brush/material.hpp"
 
+#include <iterator>
+#include <optional>
+
 #include "brush/material_internal.hpp"
 
 namespace ge::brush {
@@ -221,6 +224,177 @@ const Material* MaterialBook::find_part_read(std::string_view name) const {
   return named(part_read_, name);
 }
 
+namespace {
+
+// Where each name a lookup can reach is read from, and the counts of definitions.
+struct Pick {
+  std::string key;
+  size_t name_at, body_at;
+};
+struct Picks {
+  std::vector<Pick> winners;  // one a key, in any order
+  int definitions = 0, unreachable = 0;
+  int found = 0;  // winners of names that a definition carries (the rest: paths only named)
+};
+
+bool reachable(std::string_view name) {
+  return name.find('.') == std::string_view::npos && name.size() <= kLongestName;
+}
+
+// The first definition of every file but the last listed, then every definition of the joined
+// text in its order; the first that carries a name wins (MaterialRules::q3).
+Picks walked_picks(std::string_view chars, std::span<const size_t> starts) {
+  std::vector<Found> tried;
+  for (size_t i = 0; i + 1 < starts.size(); ++i) {
+    Cursor c(chars, starts[i]);
+    const std::string_view name = c.word();
+    if (!name.empty()) tried.push_back({c.word_at(), c.at(), name});
+  }
+  for (Cursor c(chars, 0);;) {
+    const std::string_view name = c.word();
+    if (name.empty()) break;
+    tried.push_back({c.word_at(), c.at(), name});
+    c.skip_block();
+  }
+  std::vector<size_t> places;
+  places.reserve(tried.size());
+  for (const Found& f : tried) places.push_back(f.name_at);
+  std::sort(places.begin(), places.end());
+  places.erase(std::unique(places.begin(), places.end()), places.end());
+
+  Picks out;
+  out.definitions = int(places.size());
+  std::vector<size_t> lost;  // places no lookup names
+  for (const Found& f : tried) {
+    if (!reachable(f.name)) {
+      lost.push_back(f.name_at);
+      continue;
+    }
+    std::string key = material_key(f.name);
+    const bool held = std::any_of(out.winners.begin(), out.winners.end(),
+                                  [&](const Pick& w) { return w.key == key; });
+    if (!held) out.winners.push_back({std::move(key), f.name_at, f.body_at});
+  }
+  std::sort(lost.begin(), lost.end());
+  lost.erase(std::unique(lost.begin(), lost.end()), lost.end());
+  out.unreachable = int(lost.size());
+  return out;
+}
+
+constexpr size_t kBuckets = 4096;
+
+// A word's bucket: its bytes in lower case up to the first '.', '\\' counted as '/', each byte
+// (signed) times its index plus 119, summed and cut to 12 bits.
+size_t bucket_of(std::string_view word) {
+  int64_t sum = 0;
+  for (size_t i = 0; i < word.size(); ++i) {
+    char c = lower(word[i]);
+    if (c == '.') break;
+    if (c == '\\') c = '/';
+    sum += int64_t(static_cast<signed char>(c)) * int64_t(i + 119);
+  }
+  return size_t(sum & int64_t(kBuckets - 1));
+}
+
+bool same_name(std::string_view word, std::string_view key) {
+  if (word.size() != key.size()) return false;
+  for (size_t i = 0; i < key.size(); ++i)
+    if (lower(word[i]) != key[i]) return false;
+  return true;
+}
+
+// Every word of the joined text in an index a name is looked up in (MaterialRules::rtcw_single
+// and rtcw_multi; material.hpp says how). A definition counts where a word is followed by `{` and
+// follows a closing brace, starts a file or holds a '/' (a path: a sky's pictures named before a
+// stage are found as one). Every other path in the index is looked up too, since a lookup of it
+// finds that word and is refused.
+Picks indexed_picks(std::string_view chars, std::span<const size_t> starts) {
+  struct Word {
+    size_t at, end;
+    std::string_view text;
+  };
+  std::vector<Word> words;
+  for (Cursor c(chars, 0);;) {
+    const std::string_view w = c.word();
+    if (w.empty()) break;
+    words.push_back({c.word_at(), c.at(), w});
+  }
+  const size_t n = words.size();
+
+  // The index: a lone `{` skips the next word, or the braced run that word opens.
+  std::vector<std::vector<uint32_t>> buckets(kBuckets);
+  for (size_t i = 0; i < n;) {
+    if (words[i].text != "{") {
+      buckets[bucket_of(words[i].text)].push_back(uint32_t(i));
+      ++i;
+      continue;
+    }
+    int depth = 0;
+    size_t j = i + 1;
+    do {
+      if (j >= n) break;
+      if (words[j].text == "{")
+        ++depth;
+      else if (words[j].text == "}")
+        --depth;
+      ++j;
+    } while (depth != 0);
+    i = j;
+  }
+
+  Picks out;
+  std::vector<std::string> keys, paths;
+  size_t file = 0;  // the next file start to pass
+  for (size_t i = 0; i < n; ++i) {
+    bool starts_file = false;
+    while (file < starts.size() && starts[file] <= words[i].at) starts_file = true, ++file;
+    const std::string_view name = words[i].text;
+    const bool usable = reachable(name) && name.find('\\') == std::string_view::npos;
+    const bool path = usable && name.find('/') != std::string_view::npos;
+    const bool opened = i + 1 < n && words[i + 1].text == "{" && name != "}";
+    if (!opened || (!path && !starts_file && (i == 0 || words[i - 1].text != "}"))) {
+      if (path) paths.push_back(material_key(name));
+      continue;
+    }
+    ++out.definitions;
+    if (!usable) {
+      ++out.unreachable;
+      continue;
+    }
+    keys.push_back(material_key(name));
+  }
+  std::sort(keys.begin(), keys.end());
+  keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+  std::sort(paths.begin(), paths.end());
+  paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
+  std::vector<std::string> named_only;
+  std::set_difference(paths.begin(), paths.end(), keys.begin(), keys.end(),
+                      std::back_inserter(named_only));
+  const size_t defined = keys.size();
+  keys.insert(keys.end(), std::make_move_iterator(named_only.begin()),
+              std::make_move_iterator(named_only.end()));
+
+  for (size_t k = 0; k < keys.size(); ++k) {
+    std::string& key = keys[k];
+    const std::vector<uint32_t>& bucket = buckets[bucket_of(key)];
+    // First recorded first, then the rest latest first.
+    const auto equal = [&](uint32_t w) { return same_name(words[w].text, key); };
+    std::optional<uint32_t> won;
+    if (!bucket.empty() && equal(bucket.front())) won = bucket.front();
+    for (size_t b = bucket.size(); !won && b-- > 1;)
+      if (equal(bucket[b])) won = bucket[b];
+    if (!won) {
+      if (k < defined) ++out.unreachable;
+      continue;
+    }
+    if (k < defined) ++out.found;
+    out.winners.push_back({std::move(key), words[*won].at, words[*won].end});
+  }
+  return out;
+}
+
+}  // namespace
+
 MaterialBook read_materials(std::span<const ScriptFile> scripts, const MaterialFiles& files,
                             const MaterialOptions& options) {
   MaterialBook book;
@@ -234,53 +408,28 @@ MaterialBook read_materials(std::span<const ScriptFile> scripts, const MaterialF
   for (size_t i = count; i-- > 0;) starts[i] = text.add(scripts[i].name, scripts[i].text);
   const std::string_view chars = text.chars();
 
-  // Every place a lookup tries, in the order it tries them.
-  std::vector<Found> tried;
-  for (size_t i = 0; i + 1 < count; ++i) {
-    Cursor c(chars, starts[i]);
-    const std::string_view name = c.word();
-    if (!name.empty()) tried.push_back({c.word_at(), c.at(), name});
+  Picks picks;
+  if (options.rules == MaterialRules::q3) {
+    picks = walked_picks(chars, starts);
+    picks.found = int(picks.winners.size());
+  } else {
+    std::vector<size_t> in_text(starts);  // the files' starts in the joined text's order
+    std::sort(in_text.begin(), in_text.end());
+    picks = indexed_picks(chars, in_text);
   }
-  std::vector<size_t> places;
-  for (Cursor c(chars, 0);;) {
-    const std::string_view name = c.word();
-    if (name.empty()) break;
-    tried.push_back({c.word_at(), c.at(), name});
-    c.skip_block();
-  }
-  places.reserve(tried.size());
-  for (const Found& f : tried) places.push_back(f.name_at);
-  std::sort(places.begin(), places.end());
-  places.erase(std::unique(places.begin(), places.end()), places.end());
-  book.definitions = int(places.size());
+  book.definitions = picks.definitions;
+  book.unreachable = picks.unreachable;
+  book.shadowed = book.definitions - book.unreachable - picks.found;
 
-  std::vector<std::pair<std::string, size_t>> winners;  // key, index into `tried`
-  std::vector<size_t> lost;                             // places no lookup names
-  for (size_t i = 0; i < tried.size(); ++i) {
-    const std::string_view name = tried[i].name;
-    if (name.find('.') != std::string_view::npos || name.size() > kLongestName) {
-      lost.push_back(tried[i].name_at);
-      continue;
-    }
-    std::string key = material_key(name);
-    const bool held =
-        std::any_of(winners.begin(), winners.end(), [&](const auto& w) { return w.first == key; });
-    if (!held) winners.emplace_back(std::move(key), i);
-  }
-  std::sort(lost.begin(), lost.end());
-  lost.erase(std::unique(lost.begin(), lost.end()), lost.end());
-  book.unreachable = int(lost.size());
-  book.shadowed = book.definitions - book.unreachable - int(winners.size());
-
-  std::sort(winners.begin(), winners.end());
-  book.materials_.reserve(winners.size());
-  for (const auto& [key, at] : winners) {
-    const Found& f = tried[at];
+  std::sort(picks.winners.begin(), picks.winners.end(),
+            [](const Pick& a, const Pick& b) { return a.key < b.key; });
+  book.materials_.reserve(picks.winners.size());
+  for (Pick& pick : picks.winners) {
     Material m;
-    m.name = key;
-    m.file = std::string(text.file_at(f.name_at));
-    m.line = text.line_at(f.name_at);
-    Reader reader{text, Cursor(chars, f.body_at), files, m};
+    m.name = std::move(pick.key);
+    m.file = std::string(text.file_at(pick.name_at));
+    m.line = text.line_at(pick.name_at);
+    Reader reader{text, Cursor(chars, pick.body_at), files, m, &options};
     definition(reader);
     if (m.refused()) {
       if (!m.stages.empty()) {

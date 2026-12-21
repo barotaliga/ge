@@ -35,6 +35,7 @@
 // ge:keywords material shader script shader-script stage layer blend blendfunc rgbgen alphagen
 // ge:keywords tcgen tcmod deform deformvertexes skyparms fogparms surfaceparm sort cull animmap
 // ge:keywords read_materials material_book plain_material default_material material_text q3
+// ge:keywords material_rules rtcw shader-index surface-words fogvars nofog
 // ge:skill brush
 // ge:test tests/brush_material_test.cpp
 #pragma once
@@ -104,9 +105,20 @@ enum class AlphaFrom : uint8_t {
   wave,
   portal,  // fades with distance: the material's `portal_range`
   constant,
+  // By how far the vertex normal points along the entity's rise direction (straight up; a
+  // model's own up): the stage's `fade_alpha` at the middle of `fade_low .. fade_high`, falling to
+  // 0 at both ends, times the entity's alpha on a model.
+  normal_z_fade,
 };
 
-enum class CoordsFrom : uint8_t { unset, lightmap, texture, environment, vector };
+enum class CoordsFrom : uint8_t {
+  unset,
+  lightmap,
+  texture,
+  environment,
+  vector,
+  fire_rise_environment,  // an environment map seen from along the entity's rise direction
+};
 
 // One step of a layer's texture-coordinate animation, applied in the order written.
 enum class MoveKind : uint8_t {
@@ -118,6 +130,7 @@ enum class MoveKind : uint8_t {
   stretch,
   rotate,
   entity_translate,
+  swap,  // the axes swapped: s becomes t, t becomes 1 - s
 };
 struct CoordMove {
   MoveKind kind = MoveKind::none;
@@ -130,18 +143,20 @@ struct CoordMove {
 };
 
 enum class PictureKind : uint8_t {
-  file,      // `name`, found as the game finds a picture (a .tga name may be a .jpg file)
-  white,     // plain white
-  lightmap,  // the surface's own lightmap (white where it has none)
-  video,     // `name` is a video that plays into the layer
-  stand_in,  // the picture drawn for a missing one
+  file,           // `name`, found as the game finds a picture (a .tga name may be a .jpg file)
+  white,          // plain white
+  lightmap,       // the surface's own lightmap (white where it has none)
+  video,          // `name` is a video that plays into the layer
+  stand_in,       // the picture drawn for a missing one
+  dynamic_light,  // the renderer's own picture of a dynamic light's falloff
 };
 struct Picture {
   PictureKind kind = PictureKind::file;
-  std::string name;     // as the script wrote it
-  bool clamp = false;   // edges clamped, not repeated
-  bool mipmaps = true;  // as the material stood when the word was read
-  bool picmip = true;   // the player's texture-detail setting may shrink it
+  std::string name;      // as the script wrote it
+  bool clamp = false;    // edges clamped, not repeated
+  bool mipmaps = true;   // as the material stood when the word was read
+  bool picmip = true;    // the player's texture-detail setting may shrink it
+  bool picmip2 = false;  // shrunk by the second texture-detail setting instead (character skins)
 };
 
 // One texture of a stage: its picture or frames, where its coordinates come from, their moves.
@@ -175,6 +190,8 @@ struct Stage {
   Wave colour_wave, alpha_wave;
   uint8_t constant[4] = {};  // ColourFrom::constant (r g b) and AlphaFrom::constant (a)
   FogFade fog_fade = FogFade::none;
+  bool fog_on = false;  // drawn fogged on a material with `no_fog` (`fog on`)
+  float fade_alpha = 1, fade_low = -1, fade_high = 1;  // AlphaFrom::normal_z_fade
 
   bool blended() const { return src != Factor::unset || dst != Factor::unset; }
 };
@@ -219,6 +236,18 @@ struct Sun {
   float colour[3] = {};
   float intensity = 0, degrees = 0, elevation = 0;
 };
+
+// A colour and a number a material sets for the whole map: the sky's fog (`value` its density),
+// the map's fog and the fog under water (`value` a far distance when `linear`, else a density).
+struct FogVars {
+  bool set = false;
+  float colour[3] = {};
+  float value = 0;
+  bool linear = false;
+};
+
+// Whether a material's pictures may be stored compressed when the player's setting asks it.
+enum class Compress : uint8_t { as_set, allow, never };
 
 struct Material {
   std::string name;       // as looked up: lower case, no extension
@@ -268,6 +297,15 @@ struct Material {
   // mean colour the compile's light also takes when no light picture is named.
   std::string editor_image;
 
+  // Words of the second third-family generation (MaterialRules::rtcw_single and rtcw_multi).
+  bool no_fog = false;   // its stages drawn unfogged, but those with Stage::fog_on
+  bool picmip2 = false;  // its pictures shrunk by the second texture-detail setting
+  Compress compress = Compress::as_set;
+  FogVars sky_fog, map_fog, water_fog;
+  std::string sun_material;  // the material the map's sun is drawn with ("": none named)
+  // The light grid's ambient and directed parts scaled by these for the map; 0: not given.
+  float light_grid_ambient = 0, light_grid_directed = 0;
+
   bool refused() const { return !fault.empty(); }
   // The stages a renderer draws: the leading run of active ones.
   int drawn() const;
@@ -281,6 +319,30 @@ struct ScriptFile {
   std::string name;  // "scripts/sky.shader"
   std::string text;
 };
+
+// A word of `surfaceparm` and the surface flags and contents it sets: a game's own numbers.
+struct SurfaceWord {
+  std::string_view word;  // lower case
+  uint32_t surface, contents;
+};
+// Quake III Arena's surface words: the table a material reads when its options name none.
+std::span<const SurfaceWord> q3_surface_words();
+
+// Which game's rules read the scripts: which definition a name finds, and which words a
+// definition may hold.
+// - `q3`: as the file comment above says.
+// - `rtcw_single` and `rtcw_multi` (Return to Castle Wolfenstein's two programs): every word of
+//   the joined text is put in an index of 4096 buckets, but those a lone `{` skips (it skips one
+//   more word, or a whole braced run when that word is `{`); a bucket's words are walked first
+//   recorded first, then latest first; the first word equal to the name (no case) wins, and a
+//   winner not followed by `{` is refused. Brace faults hide no later name. A definition named
+//   with `\` is never found; a path the index holds that no definition carries (a sky's
+//   picture) is a refused material of that name. They add the general words `nofog`,
+//   `skyfogvars`, `fogvars`, `waterfogvars`, `sunshader`, `lightgridmulamb`, `lightgridmuldir`,
+//   `allowcompress`, `nocompress` (and `picmip2` single player, `nomipmap` multiplayer), the stage
+//   words `map16`, `map32`, `mapcomp`, `mapnocomp`, `animmapcomp`, `animmapnocomp`, `fog`, `map
+//   $dlight`, `map *white`, `alphaGen normalzfade`, `tcGen firerisenv`, `tcMod swap`.
+enum class MaterialRules : uint8_t { q3, rtcw_single, rtcw_multi };
 
 // What the reader asks of the game's files.
 struct MaterialFiles {
@@ -299,6 +361,13 @@ struct MaterialOptions {
   bool vertex_light = false;
   // A game's pace for each material read (Material::pace); null: every material at its own.
   std::function<float(const Material&)> pace_of = nullptr;
+  MaterialRules rules = MaterialRules::q3;
+  std::span<const SurfaceWord> surface_words = {};  // empty: q3_surface_words()
+  // What `map16`/`map32` and `mapcomp`/`mapnocomp` (and their animated forms) choose by: the
+  // frame's colour depth, whether the driver offers compressed pictures, the player's setting.
+  int colour_bits = 32;
+  bool compression_offered = false;
+  int compressed_textures = 0;
 };
 
 // The material's own clock when the clock it is drawn by reads `seconds`: run at its pace, and

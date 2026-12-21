@@ -187,3 +187,14 @@ TEST(a_game_with_no_script_has_an_empty_book) {
   CHECK(set.scripts.empty() && set.book.materials().empty());
   CHECK(set.book.find("textures/t/wall") == nullptr);
 }
+
+TEST(each_content_row_names_its_material_rules) {
+  const ct::Profile* rtcw = ct::find_profile("rtcw");
+  const ct::Profile* q3 = ct::find_profile("q3");
+  CHECK(rtcw != nullptr && q3 != nullptr);
+  if (rtcw == nullptr || q3 == nullptr) return;
+  CHECK(ct::material_rules_of(*rtcw, false) == br::MaterialRules::rtcw_single);
+  CHECK(ct::material_rules_of(*rtcw, true) == br::MaterialRules::rtcw_multi);
+  CHECK(ct::material_rules_of(*q3, true) == br::MaterialRules::q3);
+  CHECK(ct::material_rules_of(ct::q1_profile(), false) == br::MaterialRules::q3);
+}
