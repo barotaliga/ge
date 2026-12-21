@@ -205,13 +205,13 @@ bool rtcw_cast_retreats(const RtcwFighter& f, ge::core::Rng& rng) {
 
 bool rtcw_cast_stands(const RtcwFighter& f) {
   if (f.enemy == nullptr) return true;
-  const auto* p = std::find_if(kPressing.begin(), kPressing.end(), [&](const Pressing& row) {
+  for (const Pressing& row : kPressing) {
     const bool his =
         row.only[0] == C::kNone || row.only[0] == f.character || row.only[1] == f.character;
-    return row.weapon == f.weapon && his;
-  });
-  if (p == kPressing.end()) return true;
-  return enemy_apart(f) <= p->most && f.enemy_pain_at >= f.now - kHurtMs;
+    if (row.weapon == f.weapon && his)
+      return enemy_apart(f) <= row.most && f.enemy_pain_at >= f.now - kHurtMs;
+  }
+  return true;
 }
 
 float rtcw_cast_accuracy(const RtcwFighter& f) {

@@ -61,10 +61,10 @@ constexpr std::array<Special, 18> kSpecials{{
 }};
 
 const Special* special_of(C character, int32_t weapon) {
-  const auto* it = std::find_if(kSpecials.begin(), kSpecials.end(), [&](const Special& s) {
-    return s.character == character && s.weapon == weapon;
-  });
-  return it == kSpecials.end() ? nullptr : it;
+  for (const Special& s : kSpecials) {
+    if (s.character == character && s.weapon == weapon) return &s;
+  }
+  return nullptr;
 }
 
 // A loper's leap: any time to get out of trouble; on the way to an enemy 4.5 s apart, past 200
@@ -141,9 +141,10 @@ float rtcw_cast_arms_range(const RtcwArms& arms, const gc::RtcwPlayerState& ps,
       !rtcw_cast_holds(ps, gc::kRtcwWeaponPanzerfaust))
     return kTeslaFar;
   if (const Special* s = special_of(now.character, weapon)) return s->range;
-  const auto* it = std::find_if(kReaches.begin(), kReaches.end(),
-                                [&](const Reach& r) { return r.weapon == weapon; });
-  return it == kReaches.end() ? kReach : it->range;
+  for (const Reach& r : kReaches) {
+    if (r.weapon == weapon) return r.range;
+  }
+  return kReach;
 }
 
 bool rtcw_cast_arms_loaded(const gc::RtcwPlayerState& ps, int32_t weapon) {
