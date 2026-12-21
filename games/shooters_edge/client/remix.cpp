@@ -484,6 +484,18 @@ std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFil
           {"sv_body", std::string(r.state.on ? r.body : std::string_view())}};
 }
 
+std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixSettings& s,
+                                                                  std::string_view played,
+                                                                  std::span<const KnownGame> games,
+                                                                  bool mod_rules) {
+  RemixFiles r;
+  r.played = std::string(played);
+  r.mod_rules = mod_rules;
+  r.state = remix_check(s, played, games);
+  remix_dress(r, s, played);
+  return own_server_remix(r);
+}
+
 std::vector<std::string> remix_info_lines(const RemixFiles& r) {
   std::vector<std::string> out;
   if (!r.state.on) return out;

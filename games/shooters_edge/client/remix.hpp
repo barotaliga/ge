@@ -293,6 +293,14 @@ std::vector<std::string> worn_lines(const RemixFiles& r, const std::vector<std::
 // (`cr_physics`) and `sv_body` (`cr_player_collision`), each "" while off or the game's own, so a
 // server still running goes back to its own when the remix is turned off.
 std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixFiles& r);
+// The same from the player's settings as they stand now (`s`) and the `games` this computer knows
+// (`known_games`), nothing opened: a map asked for inside such a match goes straight to the
+// running server, so what the window last opened may be older than the settings. `mod_rules` is
+// RemixFiles::mod_rules.
+std::vector<std::pair<std::string, std::string>> own_server_remix(const RemixSettings& s,
+                                                                  std::string_view played,
+                                                                  std::span<const KnownGame> games,
+                                                                  bool mod_rules);
 
 // What the window's match tells everyone who joins (`remix_info_lines`) and whose bots play its
 // bots as guests (`cr_bots`), with that game's install among `base`'s for `played` at `basedir`.
