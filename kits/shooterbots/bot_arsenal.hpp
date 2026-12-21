@@ -110,6 +110,13 @@ struct BotArsenal {
   int32_t heavy = 0;              // the heavy spray (a map's lesser key weapon)
   int launcher_ammo = -1;         // the launcher's ammunition (stocked before the launcher is had)
   float ammo_max[kMaxAmmo] = {};  // the most of each a player carries (a backpack is no use then)
+  // The armours by tier (the item kinds `armor1`, `armor2`, `armor3`): the share of a hit each
+  // takes (`Stats::armortype` when worn) and the points its item gives. Quake's are the defaults; a
+  // game whose armour takes one share whatever its tier (Quake III's) gives every tier that share.
+  struct ArmourTier {
+    float share = 0, gives = 0;
+  };
+  ArmourTier armour[3] = {{0.3f, 100}, {0.6f, 150}, {0.8f, 200}};
   // The map's items by class name (shooterbots/item_tables.hpp): what a bot learns of a map's
   // entities.
   const ge::shooterbots::ItemTables* tables = nullptr;

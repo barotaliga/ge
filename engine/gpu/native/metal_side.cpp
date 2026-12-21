@@ -322,6 +322,7 @@ wgpu::Texture MetalSide::share(ImageId which, Device& dawn, std::string* why) {
     begin.signaledValueCount = 1;
     begin.signaledValues = &signalled;
   }
+  GE_ZONE("metal.begin_access");
   if (!m.done_fence || !im->dawn_texture ||
       im->shared.BeginAccess(im->dawn_texture, &begin) != wgpu::Status::Success ||
       dawn.errors.load() != errors) {
@@ -340,9 +341,12 @@ bool MetalSide::give_back(ImageId which, Device& dawn, std::string* why) {
     return false;
   }
   wgpu::SharedTextureMemoryEndAccessState state{};
-  if (im->shared.EndAccess(im->dawn_texture, &state) != wgpu::Status::Success) {
-    *why = "The game's renderer would not end its use of the side path's image.";
-    return false;
+  {
+    GE_ZONE("metal.end_access");
+    if (im->shared.EndAccess(im->dawn_texture, &state) != wgpu::Status::Success) {
+      *why = "The game's renderer would not end its use of the side path's image.";
+      return false;
+    }
   }
   bool ok = true;
   for (size_t i = 0; i < state.fenceCount; ++i) {
@@ -359,11 +363,17 @@ bool MetalSide::give_back(ImageId which, Device& dawn, std::string* why) {
   }
   if (!ok) {
     // A fence the side path cannot wait on: keep off the image until Dawn's queue is idle.
+    GE_ZONE("metal.give_back_idle");
     wait(dawn, dawn.queue.OnSubmittedWorkDone(wgpu::CallbackMode::WaitAnyOnly,
                                               [](wgpu::QueueWorkDoneStatus, wgpu::StringView) {}));
   }
   im->handed_over = false;
   return true;
+}
+
+void MetalSide::take_gpu_time(double* ms, uint32_t* buffers) {
+  *ms = static_cast<double>(impl_->gpu_time->ns.exchange(0, std::memory_order_relaxed)) / 1e6;
+  *buffers = impl_->gpu_time->buffers.exchange(0, std::memory_order_relaxed);
 }
 
 #else  // no Metal in this build
@@ -422,6 +432,10 @@ void MetalSide::rate_map_size(RateMapId, uint32_t* width, uint32_t* height) cons
 bool MetalSide::read_back(ImageId, std::vector<uint8_t>*, std::string*) { return false; }
 wgpu::Texture MetalSide::share(ImageId, Device&, std::string*) { return {}; }
 bool MetalSide::give_back(ImageId, Device&, std::string*) { return false; }
+void MetalSide::take_gpu_time(double* ms, uint32_t* buffers) {
+  *ms = 0;
+  *buffers = 0;
+}
 
 #endif
 

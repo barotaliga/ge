@@ -15,6 +15,7 @@
 // ge:keywords gen3 body-move player-move friction accelerate air-accelerate strafe-jump wish
 // ge:keywords command-scale view-angles view-axes delta-angles water-level water-jump wade
 // ge:keywords slope along-plane movement-dir snap corpse noclip step-size step-event
+// ge:keywords grip grip-pull slope-keep
 // ge:skill gen3 move
 // ge:test tests/gen3_body_move_test.cpp
 #pragma once
@@ -146,8 +147,27 @@ Vec3f pull(Vec3f velocity, const MoveWish& wish, float accel, float seconds);
 // `cap` 0, or a wish within it: `pull`.
 Vec3f air_pull(Vec3f velocity, const MoveWish& wish, float accel, float cap, float seconds);
 
+// The ground's pull for a body with a grip of its own (`grip`, 1 for a plain body): `pull`'s gain,
+// capped to the room, then on the ground (`grounded`) divided by the grip (worked in double and
+// rounded to float) and capped to the room again. Off the ground it is `pull`.
+Vec3f grip_pull(Vec3f velocity, const MoveWish& wish, float accel, float seconds, bool grounded,
+                float grip);
+
 // The velocity turned onto a plane at the speed it had, so a slope neither slows nor speeds it.
 Vec3f along_plane(Vec3f velocity, Vec3f normal, float overclip);
+
+// How a walk keeps its speed on a slope. `always`: `along_plane`. `ahead`: only when the turned
+// velocity still points the way the body went (a float dot above zero); otherwise the turned
+// velocity is kept as it is; either way a velocity with nothing across the ground stops the walk.
+// `across`: when nothing is left across the ground (the turned
+// velocity's x and y both exactly zero) the turned velocity is kept as it is and the walk stops;
+// otherwise the speed is kept.
+enum class SlopeKeep : uint8_t { always, ahead, across };
+struct SlopeTurn {
+  Vec3f velocity;
+  bool stopped = false;  // nothing across the ground: the walk ends here, no slide
+};
+SlopeTurn slope_keep(Vec3f velocity, Vec3f normal, float overclip, SlopeKeep keep);
 
 // THE REST.
 
