@@ -360,8 +360,9 @@ bool flooded_way_swum(float length, sb::SwimNavCounts& c) {
 
 TEST(no_way_under_water_is_longer_than_a_breath) {
   sb::SwimNavCounts c;
-  CHECK_MSG(flooded_way_swum(800, c), "a flooded way of 800 is not swum");
+  CHECK_MSG(flooded_way_swum(200, c), "a flooded way of 200 is not swum");
   CHECK(c.breathless == 0);
-  CHECK_MSG(!flooded_way_swum(2800, c), "a flooded way of 2800 (no air on it) is on the graph");
+  // 1200 across under shafts 320 deep: its middle too far from air for a breath.
+  CHECK_MSG(!flooded_way_swum(1200, c), "a flooded way of 1200 (no air on it) is on the graph");
   CHECK(c.breathless > 0);
 }

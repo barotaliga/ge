@@ -1,7 +1,8 @@
 // THE FIGHTER IN THE WATER: its air, the dive it swims and when it gives one up, and the way it
 // swims this command. The fighter (fighter.hpp) steers along the answer.
 // - AIR: the time its head has been under. Past `kAir_s`, under OPEN water (nothing solid between
-//   its head and the water's top within `kSurfaceLook`), it swims straight up, takes a breath at
+//   its head and the water's top within `kSurfaceLook`, straight up or up a gap to the side within
+//   `kAirReach`: `air_near`), it swims straight up, takes a breath at
 //   the surface for `kBreathe_s` and goes on as it was going: a person comes up for air, he does
 //   not give his swim up. Not out by the rise's time and `kRiseSlack_s` (a ledge's lip, a grate),
 //   it gives the rise up for `kSurfaceRetry_s` and takes the shorter way out. Under a ceiling, a
@@ -18,7 +19,7 @@
 // ge:keywords water swim dive air drowning give-up dive_off dive-wet-s under_since water_way
 // ge:keywords swim-field pool-floor stall
 // ge:skill shooterbots bots
-// ge:test tests/shooters_edge_team_test.cpp
+// ge:test tests/bot_water_test.cpp
 #pragma once
 
 #include "bot/brain/fighter.hpp"
@@ -31,9 +32,48 @@ constexpr float kSurfaceLook = 320;    // open water's top looked for this far o
 constexpr float kRise = 100;           // a swimmer rises about this fast, units/s
 constexpr double kRiseSlack_s = 2;     // out of the water this long past the rise's time, or not
 constexpr double kSurfaceRetry_s = 6;  // a rise given up is not tried again for this long
+constexpr float kAirReach = 128;       // air up a gap this far to the side of the head is found too
 constexpr double kDiveMost_s = 8;      // no dive whose swim is longer than this
 constexpr double kDiveLate_s = 3;      // a dive this far behind its swim's time is given up
 constexpr double kDiveRetry_s = 30;    // and not tried again for this long
+
+// The nearest air over the water about a swimmer whose head is at `head`: straight up, else up
+// a column within `kAirReach` to the side (rings of 32 units, eight ways round) that the head
+// reaches through water, nothing solid between. `contents(p)` reads the world's contents at a
+// point (sh::kContents*). False when there is none: no air within reach, or a ceiling everywhere.
+// A narrow gap beside a flooded way's ceiling drowned bots that looked only straight up.
+template <class Contents>
+bool air_near(const Contents& contents, sh::Vec3f head, sh::Vec3f& at) {
+  constexpr float kWays[8][2] = {{1, 0},  {0.7071f, 0.7071f},   {0, 1},  {-0.7071f, 0.7071f},
+                                 {-1, 0}, {-0.7071f, -0.7071f}, {0, -1}, {0.7071f, -0.7071f}};
+  float best = 1e30f;
+  for (int ring = 0; ring * 32 <= static_cast<int>(kAirReach); ring++) {
+    const auto r = static_cast<float>(ring * 32);
+    for (int w = 0; w < (ring == 0 ? 1 : 8); w++) {
+      const sh::Vec3f side{head.x + kWays[w][0] * r, head.y + kWays[w][1] * r, head.z};
+      bool open = true;  // the way across at the head's height: through water or air
+      for (int k = 1; k * 16 <= ring * 32 && open; k++) {
+        const float u = static_cast<float>(k * 16) / r;
+        open = contents(sh::Vec3f{head.x + (side.x - head.x) * u, head.y + (side.y - head.y) * u,
+                                  head.z}) != sh::kContentsSolid;
+      }
+      if (!open || r >= best) continue;
+      for (int step = 1; step * 8 <= static_cast<int>(kSurfaceLook); step++) {
+        const auto up = static_cast<float>(step * 8);
+        if (r + up >= best) break;
+        const sh::Vec3f p{side.x, side.y, side.z + up};
+        const int c = contents(p);
+        if (c == sh::kContentsSolid) break;  // a ceiling over this column
+        if (c == sh::kContentsEmpty) {
+          best = r + up;
+          at = p;
+          break;
+        }
+      }
+    }
+  }
+  return best < 1e30f;
+}
 
 // One command's look at the water for player entity `me` at time `t`, `msec` long: the air clock,
 // the dive kept or given up (on `why` when non-null). True with `way` the point to swim at when it
