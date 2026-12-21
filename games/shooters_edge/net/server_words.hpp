@@ -17,7 +17,8 @@
 
 namespace shooters_edge::net {
 
-// QuakeWorld's: the masters, then the rules' own (q1/server/commands.cpp's console lines).
+// QuakeWorld's: the masters, then the rules' own (q1/server/commands.cpp's console lines)
+// and the administrator's.
 inline constexpr ge::server::GameWord kQwServerWords[] = {
     {"map", "map <name>: start a new match on that map"},
     {"changelevel", "changelevel <name>: Goes on to that map, keeping the players.", nullptr,
@@ -27,14 +28,80 @@ inline constexpr ge::server::GameWord kQwServerWords[] = {
     {"localinfo",
      "localinfo <key> <value>: Sets a value the server's rules read and players never see.",
      nullptr, "serverinfo"},
-    {"floodprot",
-     "floodprot <lines> <seconds> <wait>: Sets how fast a player may chat: that many lines in that "
-     "many seconds, or they wait.",
-     nullptr, "cl_floodprot"},
     {"setmaster", "setmaster <address>...: Sets the master servers the server is listed on.",
      nullptr, "heartbeat"},
     {"heartbeat", "heartbeat: Tells the master servers about the server now.", nullptr,
      "setmaster"},
+    // The administrator's (q1/net/qw_admin.hpp), as rcon runs them.
+    {"status", "status: Lists every player on the server, with their id, ping, address and aids.",
+     nullptr, "users"},
+    {"users", "users: Lists the players on the server, with their user ids and aids.", nullptr,
+     "status user"},
+    {"user", "user <id|name>: Prints a player's user info.", nullptr, "users"},
+    {"kick", "kick <id|name>: Removes a player from the server; they may come back.", nullptr,
+     "addip"},
+    {"snap", "snap <id|name>: Asks a player for a screenshot of their screen.", nullptr,
+     "snapall sv_snap_maxsize"},
+    {"snapall", "snapall: Asks every player for a screenshot of their screen.", nullptr,
+     "snap sv_snap_maxsize"},
+    {"speedjump",
+     "speedjump [<id|name> on|off|<share>]: Gives a player the easy jump or takes it back; alone, "
+     "lists who has it.",
+     nullptr, "aimhelp rjump pm_speedjump"},
+    {"aimhelp",
+     "aimhelp [<id|name> on|off]: Gives a player the aim help or takes it back; alone, lists who "
+     "has it.",
+     nullptr, "rjump speedjump"},
+    {"rjump",
+     "rjump [<id|name> on|off]: Gives a player the rocket jump helper or takes it back; alone, "
+     "lists who has it.",
+     nullptr, "aimhelp speedjump sv_rjump"},
+    {"god", "god <id|name>: Turns a player's godmode on or off, on a server that allows cheats.",
+     nullptr, "give"},
+    {"give",
+     "give <id|name> <item> <count>: Gives a player a weapon (2 to 8), ammo or health, on a server "
+     "that allows cheats.",
+     nullptr, "god"},
+    {"fraglogfile", "fraglogfile: Starts writing every frag to a file, or stops."},
+    {"sv_gamedir",
+     "sv_gamedir [<folder>]: Prints the game folder the server's info names, or names another.",
+     nullptr, "serverinfo"},
+    {"addip",
+     "addip <address> [ban|safe] [+seconds]: Bans an address, or keeps it safe from bans, for good "
+     "or for that many seconds.",
+     nullptr, "removeip listip writeip"},
+    {"removeip", "removeip <address>: Lifts an address's ban.", nullptr, "addip listip"},
+    {"listip", "listip: Lists the banned addresses.", nullptr, "addip removeip"},
+    {"writeip", "writeip: Saves the banned addresses to the ban file.", nullptr, "addip listip"},
+    {"vip_addip",
+     "vip_addip <address> [+seconds]: Lets an address in on the places kept for guests.", nullptr,
+     "vip_removeip vip_listip vip_writeip"},
+    {"vip_removeip", "vip_removeip <address>: Takes away an address's right to a guest's place.",
+     nullptr, "vip_addip vip_listip"},
+    {"vip_listip", "vip_listip: Lists the addresses let in on the places kept for guests.", nullptr,
+     "vip_addip"},
+    {"vip_writeip", "vip_writeip: Saves the guests' addresses to their file.", nullptr,
+     "vip_addip"},
+    {"blackhole_addip",
+     "blackhole_addip <address> [+seconds]: Ignores everything sent from an address, for good or "
+     "for that many seconds.",
+     nullptr, "blackhole_removeip blackhole_listip addip"},
+    {"blackhole_removeip", "blackhole_removeip <address>: Stops ignoring an address.", nullptr,
+     "blackhole_addip blackhole_listip"},
+    {"blackhole_listip", "blackhole_listip: Lists the addresses being ignored.", nullptr,
+     "blackhole_addip blackhole_removeip"},
+    {"filtercmd_add",
+     "filtercmd_add <word> [action]: Says what happens when a player sends that word.", nullptr,
+     "filtercmd_remove filtercmd_list"},
+    {"filtercmd_remove", "filtercmd_remove <word>: Stops filtering a word.", nullptr,
+     "filtercmd_add filtercmd_list"},
+    {"filtercmd_list", "filtercmd_list: Lists the filtered words.", nullptr, "filtercmd_add"},
+    {"lrcon_add", "lrcon_add <word>: Lets the limited remote console run that word.", nullptr,
+     "lrcon_del lrcon_list"},
+    {"lrcon_del", "lrcon_del <word>: Takes a word from the limited remote console.", nullptr,
+     "lrcon_add lrcon_list"},
+    {"lrcon_list", "lrcon_list: Lists the words the limited remote console may run.", nullptr,
+     "lrcon_add lrcon_del"},
 };
 
 // Quake II's: the relay, the admin's words and lists, the files, saves, the masters, the map's
