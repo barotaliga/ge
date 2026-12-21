@@ -12,10 +12,13 @@
 // - MENUS: the shell's own pages until the game's own come.
 // - RECORDINGS: found where the game keeps them (`demos/<name>.dm_49` in single player, `.dm_60`
 //   in multiplayer) and listed; none opens yet, in words a player reads.
+// - MATERIALS: a map's scripts read with the game's surface words (a multiplayer map, `mp_*`,
+//   without the two the campaign alone reads), compressed pictures offered and on (the game's
+//   default), at a full colour depth.
 //
 // ge:summary Return to Castle Wolfenstein's adapter: shared parts, its console and crosshairs
 // ge:keywords rtcw rtcw_adapter game-adapter pictures console console-back smoke bigchars
-// ge:keywords crosshairs held-weapons open-demo recording dm_49 dm_60
+// ge:keywords crosshairs held-weapons open-demo recording dm_49 dm_60 material_options surface-words
 // ge:skill shooter
 // ge:test tests/rtcw_adapter_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
@@ -35,12 +38,15 @@
 #include "shooters_edge/client/adapter_parts.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/profiles/game_profile.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_surface_words.hpp"
 
 namespace shooters_edge::client {
 
 namespace {
 
 constexpr int kBackWidth = 640, kBackHeight = 238;
+// The frame's colour depth the material scripts choose their pictures by (`map32` over `map16`).
+constexpr int kFullColourBits = 32;
 
 // One layer of the console's material: the picture's repeats across and down the background, its
 // drift in repeats a second, and its brightness.
@@ -129,6 +135,16 @@ bool no_recording_yet(const GameAdapter&, std::vector<uint8_t>, Demo& out, std::
   return false;
 }
 
+void material_options(const GameAdapter&, const SearchPath&, std::string_view map,
+                      ge::brush::MaterialOptions& options) {
+  const bool multiplayer = map.rfind("mp_", 0) == 0;
+  options.surface_words = ge::classic::rtcw_surface_words(
+      multiplayer ? ge::classic::RtcwRelease::kMulti : ge::classic::RtcwRelease::kSingle);
+  options.colour_bits = kFullColourBits;
+  options.compression_offered = true;
+  options.compressed_textures = 1;
+}
+
 const GameAdapter kAdapter{.game = profiles::find_game("rtcw"),
                            .pitch_down = true,
                            .list_mods = parts::list_mods,
@@ -136,6 +152,7 @@ const GameAdapter kAdapter{.game = profiles::find_game("rtcw"),
                            .list_maps = parts::list_maps,
                            .map_info = parts::map_info,
                            .map_textures = parts::map_textures,
+                           .material_options = material_options,
                            .open_model = parts::open_model,
                            .open_sound = parts::open_sound,
                            .pictures = console_pictures,
