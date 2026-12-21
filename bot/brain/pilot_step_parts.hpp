@@ -108,6 +108,15 @@ inline bool lip(const Pilot& p, const NavLink& l) {
   return l.brink || (p.set.brink_side && l.brink_side);
 }
 
+// `dropstep`: a drop deeper than a jump rises (units) is the route's own way down: stepped off,
+// never jumped across, and its far end not followed until the player is down it.
+constexpr float kDeepDrop = 64;
+inline bool deep_drop(const NavGraph& g, int32_t a, int32_t b) {
+  const NavLink* l = link_of(g, a, b);
+  return l != nullptr && l->kind == NavKind::drop &&
+         node(g, a).origin.z - node(g, b).origin.z > kDeepDrop;
+}
+
 // Whether a hop runs on into a gap trick: a hopper at its speed, or one building it (`gapbuild`;
 // the takeoff's look, `gap_takeoff`, still gives the gap up when no jump from the lip lands).
 inline bool hops_gaps(const Pilot& p) { return p.set.jumper.gaps || p.set.jumper.gap_build_s >= 0; }
@@ -157,6 +166,7 @@ float route_heading(const Pilot& p, Vec3f at, float fallback);
 float lip_crossing(const MoveWorld& world, Vec3f o, float vh, float way);
 void strafe_across(Pilot& p, float vh, float off, Want& w, float dt);
 bool lip_ahead(const MoveWorld& world, Vec3f o, Vec3f v, int msec);
+bool deep_drop_here(const Pilot& p, const PilotSense& s);
 bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Want& w, Vec3f& target,
                    const char*& because, bool flip = false, int msec = 13, bool plain = false,
                    bool still = false);
