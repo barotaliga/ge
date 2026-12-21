@@ -145,6 +145,14 @@ render::Clouds clouds_of(const SkyPick& pick, double top_y, double t);
 // eye's adaptation.
 void dress_sky(render::FrameView& view, const SkyPick& pick, double top_y, double t);
 
+// THE GLOW OF THE MAP'S OWN LIQUIDS BY DAY: what the light a lava or a slime gives off (and the
+// haze over it) is multiplied by under `view`, dressed. Those glows are set in cd/m^2 against the
+// rooms the eye is adapted to at night; by day the exposure is keyed on the sun, some thousands of
+// times brighter, and the melt went grey under it while the rooms, lit by the map's own light,
+// stayed as they were. The day's white face over the night's room keeps the melt as bright against
+// its room at every hour; 1 by night.
+double own_light_gain(const render::FrameView& view);
+
 // THE FAR LAND for a map named `map` under `pick` (r_farland's `word`): "auto" deals a kind off the
 // name among those that suit the sky's type (the Earth's air one of the Earth's eight; the dust's
 // the desert's; an alien, violet, toxic or nebula air the violet meadows; a hellish or ashen one

@@ -11,11 +11,13 @@
 // ge:keywords test sv_map_repo sv_maprepo cl_map_repo map-repository q3-server map-change loopback
 // ge:skill net shooter testing
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <span>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "brush/write.hpp"
@@ -84,6 +86,11 @@ std::vector<uint8_t> hall() {
   return bytes;
 }
 
+// The web server and the fetch are real sockets while the game's clock is simulated: a millisecond
+// of real time a step keeps a fetch's silence limit (30 simulated seconds) from passing before a
+// busy machine has moved its bytes.
+void let_the_sockets_work() { std::this_thread::sleep_for(std::chrono::milliseconds(1)); }
+
 }  // namespace
 
 TEST(a_q3_server_fetches_a_map_it_lacks_from_its_map_repository) {
@@ -127,6 +134,7 @@ TEST(a_q3_server_fetches_a_map_it_lacks_from_its_map_repository) {
       const int32_t now = int32_t(s.now_us / 1000);
       gn::sim_advance(net, s.now_us);
       gn::file_server_step(web, double(s.now_us) / 1e6);
+      let_the_sockets_work();
       q3_join_frame(*join, s.now_us);
       for (const Q3ClientEvent& e : join->end.events)
         if (e.kind == Q3ClientEvent::Kind::snapshot)
@@ -239,10 +247,16 @@ TEST(our_window_fetches_the_levels_map_from_the_servers_repository_itself) {
     return std::any_of(said.begin(), said.end(),
                        [](const std::string& l) { return l.starts_with("playing on "); });
   };
+  // The repository answers nothing for the first steps: however long the map takes, the player is
+  // not in the level before it.
+  constexpr int kSilent = 100;
   for (int f = 0; f < 40000 && !playing(); f++) {
     const int64_t before = s.now_us;
     gn::sim_advance(net, s.now_us);
-    gn::file_server_step(web, double(s.now_us) / 1e6);
+    if (f >= kSilent) {
+      gn::file_server_step(web, double(s.now_us) / 1e6);
+      let_the_sockets_work();
+    }
     gs::server_frame(s);
     if (!remote.active) break;
     remote_step(remote, double(s.now_us - before) * 1e-6, said);

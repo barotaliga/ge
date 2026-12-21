@@ -6,17 +6,12 @@
 // ge:test tests/bot_nets_test.cpp
 #include "bot/brain/nets.hpp"
 
-#include <cstddef>
 #include <fstream>
 #include <iterator>
 #include <vector>
 
-#include "bot/brain/where.hpp"
 #include "shooterbots/net_view.hpp"
-
-// The shipped where head's bytes (bot/CMakeLists.txt, cmake/EmbedBinary.cmake).
-extern const unsigned char sebot_where_net[];
-extern const std::size_t sebot_where_net_size;
+#include "shooterbots/where.hpp"
 
 namespace shooters_edge::net {
 
@@ -80,7 +75,7 @@ std::shared_ptr<const sb::Net> where_net_from(std::span<const uint8_t> bytes,
 }
 
 std::shared_ptr<const sb::Net> built_in_where_net(std::string& said) {
-  return where_net_from({sebot_where_net, sebot_where_net_size}, "(built in)", said);
+  return where_net_from(sb::where_net_shipped(), "(built in)", said);
 }
 
 std::shared_ptr<const sb::Net> open_move_net(const std::string& path, std::string& said) {
