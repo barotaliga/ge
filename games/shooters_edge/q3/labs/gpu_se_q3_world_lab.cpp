@@ -119,6 +119,9 @@
 
 namespace {
 
+// A standing player's eye over the origin, where a view is taken from.
+constexpr float kStandingEye = ge::classic::kQ3ViewStand;
+
 namespace cc = ge::classic::content;
 namespace cl = shooters_edge::client;
 namespace gl = ge::lab;
@@ -943,7 +946,7 @@ void run(gl::Lab& lab) {
 
   std::vector<lm::View> views;
   if (!orig.empty()) {
-    views = lm::views_of(lab, orig, map_name, float(ge::classic::kQ3ViewStand));
+    views = lm::views_of(lab, orig, map_name, kStandingEye);
     if (views.empty()) {
       lab.fail("se-q3-world: " + orig + " holds no view" +
                    (map_name.empty() ? std::string() : " of " + map_name),
@@ -968,8 +971,7 @@ void run(gl::Lab& lab) {
     return;
   }
   if (views.empty())
-    views = lm::starts_of(map->bsp.map, map_name, int(lab.arg_num("views")),
-                          float(ge::classic::kQ3ViewStand));
+    views = lm::starts_of(map->bsp.map, map_name, int(lab.arg_num("views")), kStandingEye);
   // `--pitch`: every view looks this far down (degrees), for the own body below the eye.
   if (!lab.arg("pitch").empty())
     for (lm::View& v : views) v.eye.pitch = float(lab.arg_num("pitch"));

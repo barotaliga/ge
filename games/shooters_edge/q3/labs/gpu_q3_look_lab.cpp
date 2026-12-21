@@ -73,6 +73,9 @@
 
 namespace {
 
+// A standing player's eye over the origin, where a view is taken from.
+constexpr float kStandingEye = ge::classic::kQ3ViewStand;
+
 namespace cc = ge::classic::content;
 namespace br = ge::brush;
 namespace ba = ge::brush::app;
@@ -142,7 +145,7 @@ void run(gl::Lab& lab) {
 
   std::vector<View> views;
   if (!orig.empty()) {
-    views = views_of(lab, orig, map_name, float(ge::classic::kQ3ViewStand));
+    views = views_of(lab, orig, map_name, kStandingEye);
     if (views.empty()) {
       lab.fail("q3-look: " + orig + " holds no view" +
                    (map_name.empty() ? std::string() : " of " + map_name),
@@ -168,8 +171,7 @@ void run(gl::Lab& lab) {
              "next: name a map the install holds (--map=q3dm1)");
     return;
   }
-  if (views.empty())
-    views = starts_of(map, map_name, int(lab.arg_num("views")), float(ge::classic::kQ3ViewStand));
+  if (views.empty()) views = starts_of(map, map_name, int(lab.arg_num("views")), kStandingEye);
   // The doors, lifts and other brush models, each where its entity stands at rest.
   std::vector<ba::PlacedModel> placed;
   if (lab.arg_num("models") != 0) placed = ge::classic::app::q3_rest_models(map);

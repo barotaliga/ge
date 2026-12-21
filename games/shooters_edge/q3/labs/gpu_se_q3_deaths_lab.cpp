@@ -63,6 +63,9 @@
 
 namespace {
 
+// A standing player's eye over the origin, where a view is taken from.
+constexpr float kStandingEye = ge::classic::kQ3ViewStand;
+
 namespace cc = ge::classic::content;
 namespace cl = shooters_edge::client;
 namespace gc = ge::classic;
@@ -314,8 +317,7 @@ void run(gl::Lab& lab) {
              "next: name one of the game's own maps (--map=q3dm1)");
     return;
   }
-  const std::vector<lm::View> views =
-      lm::starts_of(map->bsp.map, map_name, 1, float(ge::classic::kQ3ViewStand));
+  const std::vector<lm::View> views = lm::starts_of(map->bsp.map, map_name, 1, kStandingEye);
   if (views.empty()) {
     lab.fail("se-q3-deaths: " + map_name + " has no place to stand",
              "next: name a map with player starts");
