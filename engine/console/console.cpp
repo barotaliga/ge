@@ -440,8 +440,8 @@ std::string Console::expand_text(std::string_view text) const {
         expanded_team_ = true;
         ++team_reads_;
       }
-    } else if (const Cvar* c = cvars_.find(key); c != nullptr) {
-      out = c->value;
+    } else if (auto value = cvars_.value_of(key)) {  // a setting, by any name it has
+      out = std::move(*value);
     } else {
       return false;
     }

@@ -341,7 +341,7 @@ void Console::add_save_part(std::string_view name, std::function<std::string()> 
 std::string describe(const Console& c, std::string_view name) {
   const std::string n = lower(name);
   if (const Cvar* v = c.cvars().find(n)) {
-    std::string s = v->name + " \"" + v->value + "\" (default \"" + v->fallback + "\", " +
+    std::string s = v->name + " \"" + v->value + "\" (default \"" + v->game_default() + "\", " +
                     range_text(*v) + ", flags " + flags_text(v->flags) + ")";
     if (!v->help.empty()) s += ": " + v->help;
     if (!v->implied_by.empty()) {

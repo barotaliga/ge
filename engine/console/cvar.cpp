@@ -800,12 +800,37 @@ void Cvars::apply_meta(const Meta& meta) {
 }
 
 SetResult Cvars::reset(Cvar& c, Source source) {
-  const SetResult r = set(c, std::string(c.shipped ? *c.shipped : c.fallback), source);
+  const SetResult r = set(c, std::string(c.game_default()), source);
   if (set_result_text(r, c.name).empty()) {  // done: the player asks for nothing of their own now
     c.said.reset();
     c.default_chosen = false;
   }
   return r;
+}
+
+SetResult Cvars::reset(std::string_view name, Source source) {
+  if (Cvar* c = find(name); c != nullptr) return reset(*c, source);
+  const Synonym* s = synonym(name);
+  if (s == nullptr || s->target == nullptr) return SetResult::unknown;
+  if (s->part >= 0) {
+    const std::vector<std::string> w = words_of(s->target->game_default());
+    const auto k = static_cast<size_t>(s->part);
+    return set(name, k < w.size() ? w[k] : "0", source);
+  }
+  if (s->parts.empty()) return reset(*s->target, source);
+  SetResult out = SetResult::same;
+  for (const SynonymPart& p : s->parts)
+    if (const SetResult r = reset(*p.target, source);
+        r != SetResult::same && (out == SetResult::same || out == SetResult::changed))
+      out = r;
+  return out;
+}
+
+std::optional<std::string> Cvars::value_of(std::string_view name) const {
+  if (const Cvar* c = find(name); c != nullptr) return c->value;
+  if (const Synonym* s = synonym(name); s != nullptr && s->target != nullptr)
+    return synonym_value(*s);
+  return std::nullopt;
 }
 
 int Cvars::apply_latched() {

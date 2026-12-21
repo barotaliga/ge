@@ -212,7 +212,9 @@ struct Cvar {
 
   bool on() const { return number != 0; }
   int32_t integer() const;
-  bool is_default() const { return value == fallback; }
+  // Its default now: what the loaded game's own files gave it, else the registered one.
+  const std::string& game_default() const { return shipped ? *shipped : fallback; }
+  bool is_default() const { return value == game_default(); }
 };
 
 // Another name for a cvar (SYNONYMS above).
@@ -337,6 +339,11 @@ class Cvars {
   SetResult set(Cvar& cvar, std::string_view value, Source source);
   // Back to its default: what the loaded game's own files gave it, else the fallback.
   SetResult reset(Cvar& cvar, Source source);
+  // The same by any name a line may set: a synonym puts back what it names (a split one each of
+  // its settings, a part one its word alone).
+  SetResult reset(std::string_view name, Source source);
+  // What `name` reads as: a cvar's value, or a synonym's in its own values; none for neither.
+  std::optional<std::string> value_of(std::string_view name) const;
   // A cvar `set` made (kCreated) taken away, as if never set; false when `name` is none or code
   // registered it.
   bool remove_created(std::string_view name);

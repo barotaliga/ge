@@ -171,6 +171,46 @@ TEST(toggle_steps_through_its_values) {
   CHECK(c.output().back() == "\"crosshair\" is \"9\", can't cycle");
 }
 
+// A game's spelling with its own values, unit or words is a setting to every command that changes
+// or reads one, though `find` does not answer it.
+TEST(commands_reach_a_setting_by_a_games_own_spelling) {
+  Console c;
+  Cvars& cv = c.cvars();
+  cv.add({.name = "scr_draw2d", .fallback = "2"});
+  cv.add({.name = "gamma", .fallback = "1"});
+  cv.add({.name = "flood", .fallback = "10 1 4"});
+  cv.add({.name = "gun_x", .fallback = "1"});
+  cv.add({.name = "gun_y", .fallback = "2"});
+  cv.add_mapped_synonym("cg_draw2D", "scr_draw2d", {{"0", "0"}, {"1", "2"}});
+  cv.add_inverse_synonym("r_gamma", "gamma");
+  cv.add_synonym("flood_per", "flood", 1);
+  cv.add_split_synonym("gun_offset", {{"gun_x", 1}, {"gun_y", -1}});
+
+  c.execute("toggle cg_draw2D");
+  CHECK_MSG(cv.find("scr_draw2d")->value == "0", cv.find("scr_draw2d")->value);
+  c.execute("toggle cg_draw2D");
+  CHECK_MSG(cv.find("scr_draw2d")->value == "2", cv.find("scr_draw2d")->value);
+  c.execute("r_gamma 2; inc r_gamma 2");  // its own 2 + 2, ours a quarter
+  CHECK_MSG(cv.find("gamma")->value == "0.25", cv.find("gamma")->value);
+  c.execute("inc flood_per 6");
+  CHECK_MSG(cv.find("flood")->value == "10 7 4", cv.find("flood")->value);
+
+  c.execute(
+      "cg_draw2D 0; echo $cg_draw2D $r_gamma $flood_per; if_exists cvar cg_draw2D \"echo yes\"");
+  const size_t n = c.output().size();
+  CHECK_MSG(n >= 2 && c.output()[n - 2] == "0 4 7", c.output()[n - 2]);
+  CHECK(c.output().back() == "yes");
+
+  c.execute("flood \"20 7 4\"; gun_offset \"5 6\"");
+  c.execute("reset cg_draw2D; reset r_gamma; reset flood_per; reset gun_offset");
+  CHECK(cv.find("scr_draw2d")->value == "2" && cv.find("gamma")->value == "1");
+  CHECK_MSG(cv.find("flood")->value == "20 1 4", cv.find("flood")->value);
+  CHECK(cv.find("gun_x")->value == "1" && cv.find("gun_y")->value == "2");
+  c.clear_output();
+  c.execute("reset cg_nothing");
+  CHECK(!c.output().empty());
+}
+
 TEST(a_games_own_meaning_of_a_command_runs_in_place_of_ours_while_its_layer_is_loaded) {
   Console c;
   c.cvars().add({.name = "a", .fallback = "0"});

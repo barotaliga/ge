@@ -161,10 +161,10 @@ void answer_body(std::vector<std::string>& out, std::string_view help, std::stri
 std::vector<std::string> cvar_answer(const Cvar& cvar, std::string_view shown_name, int detail) {
   const std::string name = shown_name.empty() ? cvar.name : std::string(shown_name);
   std::vector<std::string> out;
-  out.push_back(
-      "\"" + name + "\" is \"" + cvar.value + "\"" +
-      (cvar.is_default() ? std::string(" (default)") : " (default \"" + cvar.fallback + "\")") +
-      (cvar.has_latched ? " (latched \"" + cvar.latched + "\")" : std::string()));
+  out.push_back("\"" + name + "\" is \"" + cvar.value + "\"" +
+                (cvar.is_default() ? std::string(" (default)")
+                                   : " (default \"" + cvar.game_default() + "\")") +
+                (cvar.has_latched ? " (latched \"" + cvar.latched + "\")" : std::string()));
   answer_body(out, cvar.help, cvar.values, cvar.related, cvar.value, true, detail);
   return out;
 }

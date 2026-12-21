@@ -210,6 +210,52 @@ TEST(http_body_by_length_chunks_and_close) {
   close(s);
 }
 
+TEST(http_words_before_the_answer_are_read_past) {
+  Server s;
+  if (!open(s)) return;
+  s.replies = {
+      "HTTP/1.1 103 Early Hints\r\nLink: </a.css>\r\n\r\nHTTP/1.1 100 Continue\r\n\r\n"
+      "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nreal",
+  };
+  double now = 0;
+  HttpFetch f;
+  http_start(f, url_of(s, "/a"), {}, now);
+  CHECK(run(f, s, now));
+  CHECK_MSG(f.state == HttpState::done, f.error);
+  CHECK(f.status == 200 && text(f.body) == "real");
+  close(s);
+}
+
+TEST(http_chunks_across_reads_and_one_over_the_cap) {
+  Server s;
+  if (!open(s)) return;
+  std::string body, sent = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
+  for (int i = 0; i < 400; ++i) {
+    const std::string piece(4096, static_cast<char>('a' + i % 26));
+    body += piece;
+    sent += "1000\r\n" + piece + "\r\n";
+  }
+  s.replies = {sent + "0\r\n\r\n",
+               "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nWiki\r\nffffff\r\n",
+               "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nnot hex\r\n"};
+  double now = 0;
+  HttpFetch f;
+  http_start(f, url_of(s, "/big"), {}, now);
+  CHECK(run(f, s, now));
+  CHECK_MSG(f.state == HttpState::done, f.error);
+  CHECK(text(f.body) == body);
+
+  HttpOptions small;
+  small.most_bytes = 1000;
+  http_start(f, url_of(s, "/over"), small, now);  // told by the chunk's size, its bytes unread
+  CHECK(run(f, s, now));
+  CHECK_MSG(f.error == "Maximum file size exceeded", f.error);
+  http_start(f, url_of(s, "/odd"), {}, now);
+  CHECK(run(f, s, now));
+  CHECK_MSG(f.error == "Transferred a partial file", f.error);
+  close(s);
+}
+
 TEST(http_redirects_404_and_failures) {
   Server s;
   if (!open(s)) return;

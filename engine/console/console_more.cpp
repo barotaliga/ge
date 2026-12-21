@@ -359,7 +359,10 @@ void register_more_commands(Console& con) {
                     int put_back = 0;
                     for (Cvar* v : c.cvars().sorted()) {
                       if ((v->flags & kReadOnly) != 0 || v->name == "game") continue;
-                      if (v->is_default()) continue;
+                      if (v->is_default()) {  // the player's word on it is taken back too
+                        c.cvars().reset(*v, a.source);
+                        continue;
+                      }
                       const std::string why =
                           set_result_text(c.cvars().reset(*v, a.source), v->name);
                       if (why.empty())
