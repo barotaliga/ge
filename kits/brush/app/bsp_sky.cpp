@@ -375,6 +375,20 @@ void dress_sky(render::FrameView& v, const SkyPick& p, double top_y, double t) {
   v.style.nebula /= std::max(p.sky_seen, 1.0);
 }
 
+double own_light_gain(const render::FrameView& view) {
+  if (view.adapt_cd > 0) return 1;  // the eye is on the rooms
+  const double up = view.sun_elevation;
+  double lux = render::twilight_lux(std::min(up, -1e-6));
+  if (up > 0) {
+    // A clear day's level face: the sun through the air's mass, and a sky a fifth of it over the
+    // horizon's own light.
+    const double s = std::sin(up);
+    const double air = 1 / (s + 0.50572 * std::pow(up / kDeg + 6.07995, -1.6364));
+    lux += 1.2 * render::kSunLux * view.weather.sun_pass * s * std::pow(0.8, air);
+  }
+  return std::max(1.0, lux / (kPi * kRoomCd));
+}
+
 const render::FarLandKind* far_land_for(const SkyPick& pick, std::string_view map,
                                         std::string_view word, bool* known) {
   if (known != nullptr) *known = true;

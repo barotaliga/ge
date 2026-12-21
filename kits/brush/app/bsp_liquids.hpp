@@ -159,6 +159,10 @@ void relay_liquid_pace(gpu::Device& device, render::Water& water, const LiquidWo
 // glow as a share of `rows.lava_emissivity`, the fumes' height as a share of the rows' (0: none).
 void relay_liquid_amounts(render::Liquids& liquids, const LiquidRows& rows, double lava_bright,
                           double slime_fumes);
+// The light the slime bodies give off staged at `gain` times the rows' where it stood at `was`
+// times (bsp_sky.hpp's `own_light_gain`); the melt's goes by relay_liquid_amounts' `lava_bright`,
+// which is staged whole each frame, and the fumes take theirs in the frame's own light already.
+void relay_own_light(render::Liquids& liquids, double was, double gain);
 // The room's light round the pools (each its bed's light off the lightmaps, else `rows.room`),
 // floored like the walls (bsp_draw.hpp's `minlight`, in the lightmaps' units, times the
 // renderer's brightness): sqrt(light^2 + (minlight brightness)^2).

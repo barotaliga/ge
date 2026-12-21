@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # CI's cheap gates on this tree, before the push (`make precheck`): the checks that cost the most
-# CI rounds, each a minute or less here, cheapest first. A red gate does not stop the ones after
+# CI rounds, each a minute or less here, those that need no build side by side. A red gate does not stop the ones after
 # it, so one round shows everything to fix; only a failed build stops (nothing after it can run).
 # Each red gate's whole log is printed, up to 400 lines (every lint finding in every file).
 #
@@ -16,11 +16,11 @@
 #                    its transcript: `tools/licence-guard.mjs sweep`) changed code only of
 #                    that licence
 #      gpl-audit     when the change reaches C or C++: the changed MPL-2.0 files against the GPL
-#                    sources (about 20 s; whole, `make gpl-audit`, about four minutes, when the
+#                    sources (about 20 s; whole, `make gpl-audit`, about a minute, when the
 #                    audit or its lists change; CI's gpl-audit job runs it whole)
 #      gpl-trace     when the change reaches C or C++ in a GPL directory: the changed files against
 #                    the sources they were written from (about 20 s; whole, `make gpl-trace`,
-#                    about four minutes, when the audit or its lists change)
+#                    about a minute, when the audit or its lists change)
 #      gpl-tree      when the change reaches C or C++: the changed files against our own code on
 #                    the other side of the licence line (`make gpl-tree`, about 15 s; CI runs it whole)
 #   5. build         a NARROW change (tools/change-scope.mjs: C++ in one game module, game,
@@ -89,21 +89,53 @@ gate() {
   echo "precheck: $name ok ($((SECONDS - t)) s)"
 }
 
-gate fmt-check make -s fmt-check || true
-gate agents-check make -s agents-check || true
-gate libm-check make -s libm-check || true
-gate se-games-check make -s se-games-check || true
-gate release python3 tools/release.py check || true
-gate mapsdk env MAPSDK_BUILD=0 python3 -m unittest discover -s tools/mapsdk -p 'test_*.py' || true
+# The gates that need no build run SIDE BY SIDE: `spawn` starts one (its output, result and time in
+# files of its own), `reap` waits for them all and reports each as `gate` does, in the order started.
+spawned=()
+spawn() {
+  local name="$1" one="$build/precheck-gate-$1"
+  shift
+  spawned+=("$name")
+  rm -f "$one.rc"
+  {
+    local t=$SECONDS rc=0
+    "$@" >"$one.log" 2>&1 || rc=$?
+    echo "$rc $((SECONDS - t))" >"$one.rc"
+  } &
+}
+replay() { cat "$1.log" && return "$2"; }
+reap() {
+  wait
+  local name rc took
+  for name in ${spawned[@]+"${spawned[@]}"}; do
+    rc=1 took=0
+    read -r rc took <"$build/precheck-gate-$name.rc" || true
+    if ((rc == 0)); then
+      cat "$build/precheck-gate-$name.log" >>"$log"
+      echo "precheck: $name ok ($took s)"
+    else
+      gate "$name" replay "$build/precheck-gate-$name" "$rc" || true
+    fi
+    rm -f "$build/precheck-gate-$name.log" "$build/precheck-gate-$name.rc"
+  done
+  spawned=()
+}
 
-# A change no build reads (prose as ci.yml's gates job counts it, the gates' own Node and Python
-# tools, .gitignore) stops at the gates above: building 10 GB to test it proves nothing more.
+spawn fmt-check make -s fmt-check
+spawn agents-check make -s agents-check
+spawn libm-check make -s libm-check
+spawn se-games-check make -s se-games-check
+spawn release python3 tools/release.py check
+spawn mapsdk env MAPSDK_BUILD=0 python3 -m unittest discover -s tools/mapsdk -p 'test_*.py'
+
+# A change no build reads (prose as ci.yml's scope job counts it, the workflows, the Makefile, the
+# gates' own Node and Python tools, this script, .gitignore) stops at the gates above: building 10 GB to test it proves nothing more.
 # A stale local base makes the lint and the reach read main's own newer files as this change's.
 if [[ "$base" == origin/* ]] && ! git fetch -q origin "${base#origin/}" 2>/dev/null; then
   echo "precheck: could not fetch $base; the change is measured against the local copy." >&2
 fi
 merge_base="$(git merge-base "$base" HEAD 2>/dev/null || echo HEAD)"
-gate_only='^(docs/|\.agents/|\.changes/|porting/.*\.md$|[^/]*\.md$|LICENSE$|\.gitignore$|tools/[^/]*\.(mjs|py)$|tools/mapsdk/)'
+gate_only='^(docs/|\.agents/|\.changes/|porting/.*\.md$|[^/]*\.md$|LICENSE$|\.gitignore$|\.github/|Makefile$|tools/precheck\.sh$|tools/[^/]*\.(mjs|py)$|tools/mapsdk/)'
 # The list is taken whole first: under pipefail, grep -q quitting at its first match would kill
 # the listing with SIGPIPE and fail the pipe, and the build would be skipped.
 touched="$(git diff --name-only "$merge_base" --; git ls-files --others --exclude-standard)"
@@ -111,26 +143,34 @@ touched="$(git diff --name-only "$merge_base" --; git ls-files --others --exclud
 # the reads in this session's transcript recorded first (the read hook misses a session started
 # above this checkout), then the change held to them.
 node tools/licence-guard.mjs sweep || true
-gate lift-check node tools/lift.mjs check --base="$base" || true
+spawn lift-check node tools/lift.mjs check --base="$base"
 changed_cxx="$({ grep -E '\.(c|h|cc|cpp|hpp|inc|inl)$' <<<"$touched" || true; } | while read -r f; do if [[ -f "$f" ]]; then echo "$f"; fi; done | paste -sd, -)"
 # The GPL audit: the changed MPL-2.0 files against every GPL source, and every MPL-2.0 file when
-# the audit itself changes (its tool, its lists, the sources' manifest).
+# the audit itself changes (its tool, its lists, the sources' manifest). The sources are fetched
+# once, before the audits that read them start together (under 3 GB each on the whole tree).
+if [[ -n "$changed_cxx" ]] || grep -Eq '^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then
+  gate gpl-sources node tools/similarity.mjs fetch || true
+fi
 if grep -Eq '^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then
-  gate gpl-audit make -s gpl-audit || true
+  spawn gpl-audit make -s gpl-audit
 elif [[ -n "$changed_cxx" ]]; then
-  gate gpl-audit node tools/similarity.mjs audit --fetch --ours="$changed_cxx" || true
+  spawn gpl-audit node tools/similarity.mjs audit --fetch --ours="$changed_cxx"
 fi
 # Our GPL-side rewrites against the sources they port: far enough that none traces back.
 if grep -Eq '^tools/(similarity|code-tokens)\.mjs$|^\.agents/skills/lift/' <<<"$touched"; then
-  gate gpl-trace make -s gpl-trace || true
-elif [[ -n "$changed_cxx" ]] && node tools/similarity.mjs side --ours="$changed_cxx" | grep -q .; then
-  gate gpl-trace node tools/similarity.mjs audit --fetch --side=gpl --ours="$(node tools/similarity.mjs side --ours="$changed_cxx")" || true
+  spawn gpl-trace make -s gpl-trace
+elif [[ -n "$changed_cxx" ]]; then
+  gpl_side="$(node tools/similarity.mjs side --ours="$changed_cxx")"
+  if [[ -n "$gpl_side" ]]; then
+    spawn gpl-trace node tools/similarity.mjs audit --fetch --side=gpl --ours="$gpl_side"
+  fi
 fi
 if grep -Eq '^tools/(similarity|code-tokens)\.mjs$' <<<"$touched"; then
-  gate gpl-tree make -s gpl-tree || true # the tool itself changed: the whole tree, as CI runs it
+  spawn gpl-tree make -s gpl-tree # the tool itself changed: the whole tree, as CI runs it
 elif [[ -n "$changed_cxx" ]]; then
-  gate gpl-tree node tools/similarity.mjs tree --ours="$changed_cxx" || true
+  spawn gpl-tree node tools/similarity.mjs tree --ours="$changed_cxx"
 fi
+reap
 if ! grep -Evq "$gate_only" <<<"$touched"; then
   if ((${#failed[@]})); then
     echo "precheck: red: ${failed[*]} (each above; every gate's output in $log). Fix them, then" \

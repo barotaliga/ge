@@ -9,9 +9,11 @@
 //
 // ge:summary The window's own in-process server for a game whose matches are its server's
 // ge:keywords host-local hosted-run local-server in-window listen module-rules quake3 loopback
+// ge:keywords add_local_admin status users kick clientkick own-server
 // ge:skill net
 #pragma once
 
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -23,10 +25,11 @@
 namespace shooters_edge::client {
 
 struct LocalServer {
-  ge::server::HostedRun run;
+  std::vector<std::pair<std::string, bool>> lines;  // printed since the last frame (error or not)
   int port = 0;
   bool loopback = false;  // a single-player arena's: on 127.0.0.1 alone, never a match others join
-  std::vector<std::pair<std::string, bool>> lines;  // printed since the last frame (error or not)
+  // Last, so destroyed first: one still running prints its closing lines into `lines`.
+  ge::server::HostedRun run;
 };
 
 // The window's one.
@@ -46,6 +49,13 @@ bool local_is(const LocalServer& s, const std::string& address);
 
 // Its frames due by now, and the lines it printed said on `con`; an ended run closed and said.
 void local_frame(LocalServer& s, ge::console::Console& con);
+
+// The administrator's words typed in the window (`status`, `users`, `kick`, `clientkick` and
+// `sv <line>`) run on this window's own server's console while `joined` (the server the window is
+// on, "" none) is that server; `users` runs its `status`. Anywhere else each word is what it was
+// before, so add these after the words they stand over.
+void add_local_admin(ge::console::Console& con, LocalServer& s,
+                     const std::function<std::string()>& joined);
 
 // Ended as the dedicated server ends (its recordings written); nothing when none runs.
 void local_stop(LocalServer& s);

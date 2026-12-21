@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -19,6 +20,7 @@
 
 #include "assets/sha256.hpp"
 #include "shooters_edge/classic/content/import_internal.hpp"
+#include "shooters_edge/classic/content/put_file.hpp"
 #include "vfs/disc.hpp"
 #include "vfs/lha.hpp"
 #include "vfs/pak.hpp"
@@ -56,25 +58,28 @@ bool read_whole(const fs::path& p, std::vector<uint8_t>* out, std::string* error
   return true;
 }
 
-bool write_whole(const fs::path& p, std::span<const uint8_t> bytes, std::string* error) {
+constexpr auto kLeftBehind = std::chrono::hours(1);  // no write of a pack takes this long
+
+// The temporary files an earlier program left beside `to` when it was stopped halfway.
+void clear_left_behind(const fs::path& to) {
+  const std::string head = to.filename().string() + ".part";
+  const auto now = fs::file_time_type::clock::now();
   std::error_code ec;
-  fs::create_directories(p.parent_path(), ec);
-  const fs::path part = p.string() + ".part";
-  {
-    std::ofstream o(part, std::ios::binary);
-    o.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
-    if (!o) {
-      *error = "could not write " + p.string() +
-               "; check that the game's data folder can be written and the disk has room";
-      return false;
-    }
+  for (fs::directory_iterator it(to.parent_path(), ec), end; !ec && it != end; it.increment(ec)) {
+    if (!it->path().filename().string().starts_with(head)) continue;
+    std::error_code one;
+    const fs::file_time_type at = fs::last_write_time(it->path(), one);
+    if (!one && now - at > kLeftBehind) fs::remove(it->path(), one);
   }
-  fs::rename(part, p, ec);
-  if (ec) {
-    *error = "could not put " + p.string() + " in place (" + ec.message() + ")";
-    return false;
-  }
-  return true;
+}
+
+bool write_whole(const fs::path& p, std::span<const uint8_t> bytes, std::string* error) {
+  clear_left_behind(p);
+  const std::error_code ec = put_file(p, bytes);
+  if (!ec) return true;
+  *error = "could not write " + p.string() + " (" + ec.message() +
+           "); check that the game's data folder can be written and the disk has room";
+  return false;
 }
 
 std::string parent_of(std::string_view p) {

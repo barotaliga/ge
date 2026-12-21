@@ -43,6 +43,7 @@
 #include "shooters_edge/labs/gpu_world_views.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
+#include "shooters_edge/rtcw/client/rtcw_cvars_map.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "ui/draw.hpp"
 
@@ -174,6 +175,7 @@ void run(gl::Lab& lab) {
     shooters_edge::look::Picture picture;
     picture.classic = l.classic;
     ge::console::Console con;
+    cl::add_rtcw_map_cvars(con.cvars(), picture.q3fx);  // the game's own light, in both looks
     if (!l.classic) {
       shooters_edge::look::add_picture_cvars(con, picture);
       shooters_edge::menu::add_quality(con);
