@@ -3,11 +3,13 @@
 // until a crate (a brush model the level linked) stops it; the snapshots it is sent hold the
 // server's player. In multiplayer it first watches from the intermission spot, then picks a side,
 // a crate set on a path stands where the path takes it and shoves the player out of its way, and a
-// seated character's command runs through the player move.
+// seated character's command runs through the player move. A client that asks for the engine's
+// native link is carried on it; a server set to the native protocol alone turns a plain one away.
 //
 // ge:summary Test: Return to Castle Wolfenstein served: a client joins, appears, walks into a
 // ge:summary crate, picks a side in multiplayer
 // ge:keywords test rtcw serve served-match rules spawn-spot brush-model team spectator walk
+// ge:keywords native-link sv-protocol
 // ge:skill net shooter testing
 #include <cmath>
 #include <deque>
@@ -21,6 +23,7 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "net/address.hpp"
+#include "net/sim_network.hpp"
 #include "net/transport.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
@@ -102,7 +105,7 @@ struct Table {
   Table() {
     CHECK(gn::open_pipe_transport(socket, gn::DatagramPipe{wire_send, wire_receive, &wire}));
     cn::RtcwServeConfig config;
-    config.server.max_clients = 8;
+    config.host.server.max_clients = 8;
     config.rules.game_type =
         kRelease == gc::RtcwRelease::kSingle ? gc::kRtcwGameSingle : gc::kRtcwGameObjective;
     std::string error;
@@ -281,4 +284,71 @@ TEST(a_crate_on_a_path_shoves_the_player_out_of_its_way) {
   const float x = t.player().origin[0];
   CHECK_MSG(x <= -176 - gc::kRtcwBoxHalf + 0.5f, "the player stands at x " + std::to_string(x));
   CHECK(std::fabs(t.player().origin[1]) < 1);
+}
+
+namespace {
+
+// A multiplayer server on the hall over a simulated network, and one client joining it through
+// the shared host's join, asking for the native link or not. Returns the client's last stage.
+struct Linked {
+  br::Map map = hall_map();
+  std::unique_ptr<br::BrushTracer> tracer = std::make_unique<br::BrushTracer>(map);
+  gn::SimNetwork net = gn::make_sim_network(1, {});
+  gn::Transport socket, mine;
+  std::unique_ptr<cn::RtcwMpServe> serve = std::make_unique<cn::RtcwMpServe>();
+  std::unique_ptr<cn::Gen3Join<cn::RtcwMpEndGame>> join =
+      std::make_unique<cn::Gen3Join<cn::RtcwMpEndGame>>();
+  uint64_t snapshots = 0;
+
+  Linked(const std::string& protocol, bool native) {
+    const gn::Address at = gn::sim_address(0, 27960);
+    gn::open_sim_transport(socket, net, at);
+    gn::open_sim_transport(mine, net, gn::sim_address(1, 27960));
+    cn::RtcwServeConfig config;
+    config.host.server.max_clients = 4;
+    config.host.protocol = protocol;
+    config.rules.game_type = gc::kRtcwGameObjective;
+    std::string error;
+    CHECK_MSG(cn::rtcw_serve_open(*serve, socket, config, error), error);
+    CHECK_MSG(
+        cn::rtcw_serve_level(*serve, "hall", kEntities, sv::rtcw_brush_collide(*tracer), &map),
+        serve->fault);
+    g3::ClientConfig cc;
+    cc.qport = 2002;
+    cc.info = "\\name\\Blazko\\rate\\25000\\snaps\\20";
+    cn::gen3_join_start(*join, mine, cc, at, native, 7, 0);
+    for (int64_t now_us = 0; now_us < 3'000'000;) {
+      now_us += 10'000;
+      gn::sim_advance(net, now_us);
+      serve->serve_frame(now_us);
+      cn::gen3_join_frame(*join, now_us);
+      for (const g3::ClientEvent& e : join->end.events)
+        snapshots += e.kind == g3::ClientEvent::Kind::snapshot ? 1 : 0;
+      join->end.events.clear();
+      if (join->end.stage >= g3::ClientStage::primed) {
+        gc::RtcwCommand move{};
+        move.server_time = join->end.stream.newest.server_time;
+        g3::client_move(join->end, move, int32_t(now_us / 1000));
+      }
+      cn::gen3_join_flush(*join, now_us);
+    }
+  }
+};
+
+}  // namespace
+
+TEST(a_client_asking_for_the_native_link_is_carried_on_it) {
+  Linked hybrid("", true);
+  CHECK(hybrid.join->end.stage == g3::ClientStage::active);
+  CHECK(hybrid.snapshots > 20);
+  CHECK(cn::gen3_host_carried(hybrid.serve->host, 0));
+  CHECK(hybrid.serve->host.offers >= 1);
+  // A plain client still joins the same server on the classic wire.
+  Linked plain("", false);
+  CHECK(plain.join->end.stage == g3::ClientStage::active);
+  CHECK(!cn::gen3_host_carried(plain.serve->host, 0));
+  // A server on the native protocol alone turns the plain one away.
+  Linked native_only("native", false);
+  CHECK(native_only.join->end.stage != g3::ClientStage::active);
+  CHECK(native_only.serve->host.refused_classic >= 1);
 }
