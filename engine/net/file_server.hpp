@@ -86,6 +86,7 @@ struct FileConn {
   std::shared_ptr<TlsStream> tls;
   std::string in;  // the request's bytes so far (plain)
   double opened_s = 0, moved_s = 0;
+  uint64_t gone = 0;  // `stream.sent` when it last moved
   bool answered = false;
   std::shared_ptr<const std::vector<uint8_t>> file;  // the body being sent (null: none)
   size_t at = 0, end = 0;                            // ... these bytes of it, from `at`

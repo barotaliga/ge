@@ -6,6 +6,7 @@
 // ge:test tests/console_cfg_test.cpp
 #include "console/cfg.hpp"
 
+#include <algorithm>
 #include <filesystem>
 #include <functional>
 
@@ -103,6 +104,11 @@ const std::vector<std::string>* line_words(StartStep::Kind kind,
 void start(Console& c, std::span<const StartStep> order, const std::vector<std::string>& args) {
   std::vector<std::string> sets, rest;
   split_command_line(args, sets, rest);
+  // The files before the keep_defaults step are the game's own (cvar.hpp § THE GAME'S OWN
+  // DEFAULTS).
+  if (std::any_of(order.begin(), order.end(),
+                  [](const StartStep& s) { return s.kind == StartStep::Kind::keep_defaults; }))
+    c.cvars().begin_defaults();
   for (const StartStep& step : order) {
     if (step.kind == StartStep::Kind::file) {
       exec_if_there(c, step.file);
@@ -111,6 +117,7 @@ void start(Console& c, std::span<const StartStep> order, const std::vector<std::
     } else if (step.kind == StartStep::Kind::keep_defaults) {
       c.binds().keep_defaults();  // what the shipped files left: a save holds only the rest
       c.keep_alias_defaults();
+      c.cvars().keep_defaults();
     } else if (step.run) {
       step.run();  // the program's own
     }
@@ -189,22 +196,19 @@ bool Console::remove_file(std::string_view name) const {
 namespace {
 
 // The value `v` has in the layers `keep` accepts (SAVING ONE PART), its flags and its default
-// there; false when no accepted layer defines it.
+// there, whether that default is the player's choice (Cvar::default_chosen), and whether only the
+// loaded game's own files gave it the value (`left`); false when no accepted layer defines it.
 bool value_in(const Cvar& v, const std::function<bool(std::string_view)>& keep,
-              const std::string& scope, std::string* value, uint32_t* flags,
-              std::string* fallback) {
-  // A meta's value is not the player's: the value under it is saved.
-  const auto live = [&v, scope] {
-    // Under the loaded scope's own value, the common one is the setting's (cvar.hpp § SCOPES).
-    if (!v.scoped.empty() && v.scoped.count(scope) != 0) return v.common;
-    if (v.lock) return v.lock->wanted;  // the player's own value under a lock (cvar.hpp § LOCKS)
-    if ((v.flags & kUserInfo) != 0) return v.value;
-    return !v.implied_by.empty() ? v.below : v.has_latched ? v.latched : v.value;
-  };
+              const std::string& scope, std::string* value, uint32_t* flags, std::string* fallback,
+              bool* chosen, bool* left) {
+  // The loaded game's own default: what its files gave the setting, else what it registered.
+  const std::string& loaded = v.shipped ? *v.shipped : v.fallback;
   if (!keep) {
-    *value = live();
+    *value = player_value(v, scope);
     *flags = v.flags;
     *fallback = v.fallback;
+    *chosen = v.explicit_set && (v.default_chosen || loaded != v.fallback);
+    *left = left_by_files(v, *value);
     return true;
   }
   const Cvar* def = &v;  // the definition looked at, the live one first
@@ -216,7 +220,10 @@ bool value_in(const Cvar& v, const std::function<bool(std::string_view)>& keep,
     if (!same_over && keep(def->layer)) {
       *flags = def->flags;
       *fallback = def->fallback;
-      *value = current && (!met_same || v.explicit_set) ? live() : def->value;
+      *value = current && (!met_same || v.explicit_set) ? player_value(v, scope) : def->value;
+      const Cvar& said = current ? v : *def;
+      *chosen = said.explicit_set && (said.default_chosen || (current && loaded != def->fallback));
+      *left = left_by_files(said, *value);
       return true;
     }
     if (i == 0) return false;
@@ -271,14 +278,20 @@ std::string Console::save_text(const SaveScope& scope) const {
   for (const Cvar* v : cvars_.sorted()) {
     std::string value, fallback;
     uint32_t flags = 0;
+    bool chosen = false, left = false;
     // A cheat is never written: the file is read before any server allows cheats, so it would
     // only be refused there, a warning at every start.
-    if (!value_in(*v, scope.layers, cvars_.scope(), &value, &flags, &fallback) ||
+    if (!value_in(*v, scope.layers, cvars_.scope(), &value, &flags, &fallback, &chosen, &left) ||
         (flags & (kArchive | kCheat)) != kArchive)
       continue;
+    // What the game's own files set is that game's default, not the player's (cvar.hpp § THE
+    // GAME'S OWN DEFAULTS): left out, or the next game would take it.
+    if (scope.setting_changes && left) continue;
     // A setting at its default is left out, so a later default reaches it; a variable a `seta`
-    // made (or archived) has no default of the code's and is always kept.
-    if (scope.setting_changes && value == fallback && (flags & kCreated) == 0 &&
+    // made (or archived) has no default of the code's and is always kept, and a default the
+    // player chose over a game's own is said with `set`, which is how it is known when read back.
+    chosen = chosen && value == fallback;
+    if (scope.setting_changes && value == fallback && !chosen && (flags & kCreated) == 0 &&
         !v->archived_by_seta)
       continue;
     // A setting the code archives is written by its name alone, so a name no game has any more
@@ -295,10 +308,10 @@ std::string Console::save_text(const SaveScope& scope) const {
         typed != nullptr && typed->whole() && typed->target == v && typed->layer == v->layer;
     const std::string& as = as_typed ? v->spelled : v->name;
     if ((flags & kUserInfo) == 0)
-      out += (by_name ? "" : "seta ") + as + " " + saved(value) + "\n";
+      out += (!by_name ? "seta " : chosen ? "set " : "") + as + " " + saved(value) + "\n";
     else
       info += ((flags & kCreated) != 0 ? "setinfo "
-               : by_name               ? ""
+               : by_name               ? (chosen ? "set " : "")
                                        : "seta ") +
               v->name + " " + saved(value) + "\n";
   }
@@ -328,7 +341,7 @@ void Console::add_save_part(std::string_view name, std::function<std::string()> 
 std::string describe(const Console& c, std::string_view name) {
   const std::string n = lower(name);
   if (const Cvar* v = c.cvars().find(n)) {
-    std::string s = v->name + " \"" + v->value + "\" (default \"" + v->fallback + "\", " +
+    std::string s = v->name + " \"" + v->value + "\" (default \"" + v->game_default() + "\", " +
                     range_text(*v) + ", flags " + flags_text(v->flags) + ")";
     if (!v->help.empty()) s += ": " + v->help;
     if (!v->implied_by.empty()) {

@@ -6,6 +6,7 @@
 // ge:test tests/assets_tga_test.cpp
 #include "assets/tga.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 
@@ -82,6 +83,11 @@ bool decode(std::span<const uint8_t> b, Image& img, std::string* why) {
   }
   const size_t in_px = (size_t(depth) + 7) / 8;
   const size_t count = size_t(w) * size_t(h);
+  // A damaged size is refused before its memory is asked for: a run packs at most 128 pixels.
+  const size_t left = b.size() - std::min(at, b.size());
+  if (count > (packed ? left / (1 + in_px) * 128 : left / in_px))
+    return fail(why, "the pixels run out before a picture of " + std::to_string(w) + " x " +
+                         std::to_string(h) + " is whole");
   std::vector<uint8_t> px(count * 4);
   const auto put = [&](size_t i, const uint8_t* p) -> bool {
     if (!mapped) {
@@ -96,8 +102,6 @@ bool decode(std::span<const uint8_t> b, Image& img, std::string* why) {
   size_t i = 0;
   while (i < count) {
     if (!packed) {
-      if (at + in_px > b.size())
-        return fail(why, "the pixels run out at pixel " + std::to_string(i));
       if (!put(i, &b[at]))
         return fail(why, "pixel " + std::to_string(i) + " names a colour past the map");
       at += in_px, ++i;

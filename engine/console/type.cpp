@@ -265,7 +265,7 @@ std::vector<std::string> type_answer(const Console& c, std::string_view name,
   }
   if (const Cvar* v = c.cvars().find(n)) {
     out.push_back(v->name + " is a setting: " + in_quotes(v->value) + " (default " +
-                  in_quotes(v->fallback) + ").");
+                  in_quotes(v->game_default()) + ").");
     out.push_back(cat({"It takes ", range_text(*v), "."}));
     // Its values and what each does, the one it holds now marked (help's lines).
     std::vector<ValueEntry> values;

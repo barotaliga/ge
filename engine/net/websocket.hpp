@@ -23,6 +23,7 @@ namespace ge::net {
 
 inline constexpr size_t kWsMostFrame = size_t{1} << 20;  // a bigger frame drops the link
 inline constexpr size_t kWsMostHandshake = 8192;
+inline constexpr int64_t kWsHandshakeWait_us = 10000000;  // not whole by then: the link drops
 
 std::string base64(std::span<const uint8_t> bytes);
 // The `Sec-WebSocket-Accept` for a client's `Sec-WebSocket-Key`.

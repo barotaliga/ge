@@ -43,6 +43,7 @@ bool write_file(const fs::path& path, const std::vector<uint8_t>& bytes) {
   std::ofstream f(path, std::ios::binary | std::ios::trunc);
   if (!f) return false;
   f.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+  f.close();  // a full disk may show only here
   return static_cast<bool>(f);
 }
 
