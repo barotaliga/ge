@@ -160,8 +160,9 @@ enum : uint16_t {
   kRdFlags = 1 << 14,
 };
 
-// The stats the status bar's program draws as its big numbers.
-constexpr int kSeqHealth = 1, kSeqAmmo = 3, kSeqArmour = 5;
+// The stats the status bar's program draws as its big numbers, and the one that says which of them
+// a blow just took from.
+constexpr int kSeqHealth = 1, kSeqAmmo = 3, kSeqArmour = 5, kSeqFlashes = 15;
 // The entity events (the event byte) and the sound channels they play on.
 constexpr int kSqTeleporterBit = 131072;  // an entity's effect: the pad's fountain
 constexpr int kEvItemRespawn = 1, kEvFootstep = 2, kEvFallShort = 3, kEvFall = 4, kEvFallFar = 5,

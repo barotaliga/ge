@@ -31,7 +31,19 @@ function(ge_add_web_viewer game)
   add_custom_command(TARGET ${target} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -DNAME=${target}.js -P ${PROJECT_SOURCE_DIR}/cmake/WebGzip.cmake
     COMMAND ${CMAKE_COMMAND} -DNAME=${target}.wasm -P ${PROJECT_SOURCE_DIR}/cmake/WebGzip.cmake
-    COMMAND ${CMAKE_COMMAND} -DSOURCE=${PROJECT_SOURCE_DIR}/engine/render/moon_data.cpp
-            -P ${PROJECT_SOURCE_DIR}/cmake/WebMoonFace.cmake
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/${game}_viewer VERBATIM)
+  # The moon's face once a folder, by a target of its own: a game's viewers link side by side into
+  # one folder, and written after each link, one viewer packed the file while the other rewrote it.
+  set(folder ${CMAKE_BINARY_DIR}/${game}_viewer)
+  if(NOT TARGET ${game}_viewer_moon)
+    set(table ${PROJECT_SOURCE_DIR}/engine/render/moon_data.cpp)
+    set(script ${PROJECT_SOURCE_DIR}/cmake/WebMoonFace.cmake)
+    file(MAKE_DIRECTORY ${folder})
+    add_custom_command(OUTPUT ${folder}/moon.data ${folder}/moon.data.gz
+      COMMAND ${CMAKE_COMMAND} -DSOURCE=${table} -P ${script}
+      DEPENDS ${table} ${script}
+      WORKING_DIRECTORY ${folder} VERBATIM)
+    add_custom_target(${game}_viewer_moon DEPENDS ${folder}/moon.data ${folder}/moon.data.gz)
+  endif()
+  add_dependencies(${target} ${game}_viewer_moon)
 endfunction()

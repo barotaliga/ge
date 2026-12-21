@@ -30,6 +30,7 @@
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/net/remote_sheet.hpp"
 #include "shooters_edge/net/window_words.hpp"
+#include "shooters_edge/profiles/remix_arsenal.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
 #include "shooters_edge/q3/client/q3_demo_dm68.hpp"
 #include "shooters_edge/q3/client/q3_demo_play.hpp"
@@ -534,6 +535,43 @@ TEST(what_the_run_ahead_did_is_heard_at_once_and_once) {
             std::to_string(q3_remote(ahead.remote).heard_ahead));
   CHECK(q3_remote(ahead.remote).predict.misses == 0);
 }
+
+#if SE_REMIX_Q1_Q3
+// Another game's physics under the players (`sv_physics q1`, classic remix's `cr_physics`): the
+// match served takes it with the next map and tells the window, which runs ahead by it. Quake's
+// ground brakes at 4 where the game's own brakes at 6, so a run let go slides on for longer.
+TEST(the_match_served_moves_the_players_by_another_games_physics_and_the_window_foresees_it) {
+  const auto pace_after_letting_go = [](const char* physics) {
+    Session s;
+    const std::string folder = "ge_q3_remote_physics_" + std::string(physics);
+    if (!s.open(game_folder(folder.c_str(), true), true)) return -1.0;
+    CHECK(q3_dedicated_game().console(
+        s.server.state,
+        std::string("map hall sv_physics \"") + physics + "\" sv_body \"" + physics + "\""));
+    s.run(3);
+    Q3Remote& q = q3_remote(s.remote);
+    CHECK(q.join != nullptr);
+    if (!q.join) return -1.0;
+    br::Map map;
+    std::string error;
+    CHECK_MSG(br::read_bsp(floor_bsp(), &map, &error), error);
+    net_module("q3")->remote_world(s.remote, &map);
+    const bool worn = *physics != '\0';
+    CHECK((q.predict.collision != nullptr) == worn && (q.predict.body != nullptr) == worn);
+    CHECK(q.predict.feel.friction == (worn ? 4 : 6));
+    s.run(1);
+    s.remote.hands.forward = 320;
+    s.run(1);
+    s.remote.hands.forward = 0;
+    s.run(0.2);
+    const auto& v = q.predict.state.velocity;
+    CHECK_MSG(q.predict.misses == 0, std::to_string(q.predict.worst_miss));
+    return std::hypot(double(v[0]), double(v[1]));
+  };
+  const double own = pace_after_letting_go(""), quake = pace_after_letting_go("q1");
+  CHECK_MSG(own >= 0 && quake > own + 30, std::to_string(own) + " " + std::to_string(quake));
+}
+#endif
 
 #if SE_BUILT_Q1  // Quake's weapons worn
 // Another game's weapons in the slots (`sv_wear q1`: Quake's shotgun in the machinegun's, a shot
