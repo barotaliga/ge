@@ -17,7 +17,10 @@
 // maps there too (`maps/<map>_b0.aas`, `_b1.aas`: the small box's and the large box's), every
 // marker goto in a character's block (`gotomarker`, `walktomarker`, `crouchtomarker`) is tried
 // once from where the character spawns: the table counts, a map, the gotos, those whose marker the
-// map lacks and those the bot library finds a first move for.
+// map lacks and those the bot library finds a first move for. Their route caches (`_b0.rcd`,
+// `_b1.rcd`) are taken when made for the bot map, and for every character the first point of the
+// route from the player's start towards it that it sees is looked for: what it faces when it hears
+// the player there and cannot get to the noise.
 //
 // The team game's maps (`maps/mp_*`) are left out: their scripts use the multiplayer release's
 // own actions, which come with its rules.
@@ -42,6 +45,9 @@
 #include <vector>
 
 #include "brush/read.hpp"
+#include "gen3/aas_cache.hpp"
+#include "gen3/aas_route.hpp"
+#include "gen3/bot_seen_route.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
@@ -115,8 +121,9 @@ bool load(lab::Lab& l, const std::string& content, Files& files) {
     for (const ge::vfs::ZipEntry& e : zip.entries) {
       const std::string path = lower(e.name);
       const bool bsp = ends_with(path, ".bsp");
-      if (path.rfind("maps/", 0) != 0 || (!ends_with(path, ".script") && !ends_with(path, ".ai") &&
-                                          !bsp && !ends_with(path, ".aas")))
+      if (path.rfind("maps/", 0) != 0 ||
+          (!ends_with(path, ".script") && !ends_with(path, ".ai") && !bsp &&
+           !ends_with(path, ".aas") && !ends_with(path, ".rcd")))
         continue;
       if (path.rfind("maps/mp_", 0) == 0)
         continue;  // the team game's maps: their own actions (M77i)
@@ -240,9 +247,11 @@ struct WalkHost {
 
 // Every map's entity lump spawned for the campaign, checked against its script's blocks.
 // A map's bot maps read on first use, with a bot library over each.
+// Each with its route cache when the map has one made for it.
 struct BotWorlds {
   std::array<std::unique_ptr<ge::gen3::Aas>, 2> aas;
   std::array<std::unique_ptr<ge::gen3::BotLib>, 2> lib;
+  std::array<std::unique_ptr<ge::gen3::AasCache>, 2> routes;
   std::array<bool, 2> tried{};
 };
 
@@ -261,6 +270,16 @@ ge::gen3::BotLib* world(BotWorlds& w, const Files& files, const std::string& ste
     }
     w.lib[i] =
         std::make_unique<ge::gen3::BotLib>(ge::gen3::bot_lib(*aas, ge::gen3::bot_settings()));
+    const auto r = files.find("maps/" + stem + (i == 0 ? "_b0.rcd" : "_b1.rcd"));
+    if (r != files.end()) {
+      auto cache = std::make_unique<ge::gen3::AasCache>();
+      const auto* cb = reinterpret_cast<const uint8_t*>(r->second.data());
+      if (ge::gen3::aas_cache_read({cb, r->second.size()}, *cache, error) &&
+          ge::gen3::aas_cache_fits(*cache, *aas, true, error))
+        w.routes[i] = std::move(cache);
+      else
+        l.note(r->first + " is not taken: " + error);
+    }
     w.aas[i] = std::move(aas);
   }
   return w.lib[i].get();
@@ -268,6 +287,39 @@ ge::gen3::BotLib* world(BotWorlds& w, const Files& files, const std::string& ste
 
 // How far above its spawner a character is seated (the maps sink spawners into the floor).
 constexpr float kSeatRise = 9;
+
+// The first point of the route from the player's start towards each character's spawn that the
+// character sees: what it looks at when it hears the player there and cannot get to it.
+struct SeenTally {
+  int64_t caches = 0, asked = 0, routed = 0, found = 0;
+};
+
+void try_first_seen(const sv::RtcwSpLevel& level, const sv::RtcwSpEntity& e,
+                    const sv::RtcwCastSetup& cast, BotWorlds& worlds, const Files& files,
+                    const std::string& stem, lab::Lab& l, SeenTally& tally) {
+  const auto start =
+      std::find_if(level.entities.begin(), level.entities.end(),
+                   [](const sv::RtcwSpEntity& p) { return p.class_name == "info_player_start"; });
+  if (start == level.entities.end()) return;
+  const size_t i = ge::classic::rtcw_cast_row(cast.character).large ? 1 : 0;
+  ge::gen3::BotLib* lib = world(worlds, files, stem, i, l);
+  if (lib == nullptr || worlds.routes[i] == nullptr) return;
+  ++tally.asked;
+  const ge::shooter::Vec3f from{start->origin[0], start->origin[1], start->origin[2]};
+  const ge::shooter::Vec3f viewer{e.origin[0], e.origin[1], e.origin[2] + kSeatRise};
+  const int32_t area = ge::gen3::bot_way_area(*lib, from);
+  const int32_t goal = ge::gen3::bot_way_area(*lib, viewer);
+  int32_t time = 0, way = 0;
+  if (area != 0 && goal != 0 &&
+      (area == goal ||
+       ge::gen3::aas_route(lib->routes, area, &from, goal, sv::rtcw_cast_ways(), time, way)))
+    ++tally.routed;
+  ge::shooter::Vec3f at;
+  if (ge::gen3::bot_first_seen(
+          *lib, *worlds.routes[i], {start->origin[0], start->origin[1], start->origin[2]},
+          {e.origin[0], e.origin[1], e.origin[2] + kSeatRise}, sv::rtcw_cast_ways(), at))
+    ++tally.found;
+}
 
 struct GotoTally {
   int64_t gotos = 0, no_marker = 0, routed = 0, no_map = 0, to_cast = 0, no_cast = 0;
@@ -347,6 +399,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   int64_t spawned = 0, no_class = 0, maps = 0, all_commands = 0, all_refused = 0;
   int64_t all_casts = 0, all_with_ai = 0, all_secrets = 0, all_treasure = 0;
   GotoTally all_gotos;
+  SeenTally all_seen;
   lab::LabTable goto_table{
       "Each map's gotos: markers tried once over its bot maps, characters looked up",
       {"map", "gotos", "no marker", "no bot map", "a first move", "to a character",
@@ -384,6 +437,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
     int32_t secrets = 0;
     BotWorlds worlds;
     GotoTally gotos;
+    SeenTally seen;
     for (const sv::RtcwSpEntity& e : level.entities) {
       items += e.item != 0;
       if (ge::classic::rtcw_cast_for_class(e.class_name) != ge::classic::RtcwCastCharacter::kNone) {
@@ -395,6 +449,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
         secrets += has ? block.block.secrets : 0;
         ++characters[std::string(ge::classic::rtcw_cast_row(cast.character).name)];
         if (has) try_gotos(level, e, block.block, cast, worlds, files, stem, l, gotos);
+        try_first_seen(level, e, cast, worlds, files, stem, l, seen);
       }
       if (!e.scripted) continue;
       ++scripted;
@@ -425,6 +480,10 @@ void spawn_maps(lab::Lab& l, const Files& files) {
       all_gotos.routed += gotos.routed;
       all_gotos.to_cast += gotos.to_cast;
       all_gotos.no_cast += gotos.no_cast;
+      all_seen.caches += (worlds.routes[0] != nullptr) + (worlds.routes[1] != nullptr);
+      all_seen.asked += seen.asked;
+      all_seen.routed += seen.routed;
+      all_seen.found += seen.found;
     }
     all_refused += refused;
     all_casts += casts;
@@ -469,6 +528,10 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   l.metric("marker-gotos-moved", static_cast<double>(all_gotos.routed), "count");
   l.metric("character-gotos", static_cast<double>(all_gotos.to_cast), "count");
   l.metric("character-gotos-without-character", static_cast<double>(all_gotos.no_cast), "count");
+  l.metric("route-caches-taken", static_cast<double>(all_seen.caches), "count");
+  l.metric("first-seen-asked", static_cast<double>(all_seen.asked), "count");
+  l.metric("first-seen-routed", static_cast<double>(all_seen.routed), "count");
+  l.metric("first-seen-found", static_cast<double>(all_seen.found), "count");
 }
 
 void run(lab::Lab& l) {
@@ -482,7 +545,7 @@ void run(lab::Lab& l) {
   // The maps: every stem with a script file of either kind.
   std::map<std::string, std::pair<const std::string*, const std::string*>> maps;
   for (const auto& [path, text] : files) {
-    if (ends_with(path, ".ents") || ends_with(path, ".aas")) continue;
+    if (ends_with(path, ".ents") || ends_with(path, ".aas") || ends_with(path, ".rcd")) continue;
     const bool ai = ends_with(path, ".ai");
     const std::string stem = path.substr(5, path.size() - 5 - (ai ? 3 : 7));
     (ai ? maps[stem].second : maps[stem].first) = &text;
