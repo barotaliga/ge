@@ -56,6 +56,9 @@ struct RtcwRulesSettings {
   std::string map_name;
   // Single player: the map's entity script (`maps/<map>.script`) and cast script (`.ai`).
   std::string entity_script, cast_script;
+  // Single player: the map's two bot maps (`maps/<map>_b0.aas` small, `_b1.aas` large), which the
+  // characters walk over; empty leaves them standing.
+  std::vector<uint8_t> bot_small, bot_large;
 };
 
 // A line the rules send a client (-1: everyone).

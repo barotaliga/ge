@@ -394,7 +394,8 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
                                      set.entity_script);
     const RtcwScriptFile cast_file(RtcwScriptKind::kCast, "maps/" + set.map_name + ".ai",
                                    set.cast_script);
-    rtcw_campaign_start(r.game, r.campaign, r.level, entity_file, cast_file);
+    rtcw_campaign_start(r.game, r.campaign, r.level, entity_file, cast_file,
+                        RtcwBotMaps{set.bot_small, set.bot_large});
   } else {
     int32_t next = kRtcwSpFirstEntity;
     for (const ge::brush::Entity& b : blocks) {
