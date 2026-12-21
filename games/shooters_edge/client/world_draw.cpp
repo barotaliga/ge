@@ -814,7 +814,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
                                 .lamps = f.bsp.frame_lights,
                                 .placed = f.scene.lights};
     const bool modern = o.mode != ba::Mode::classic;
-    prepare_models(d, f.models, f.scene.map, drawn, view, o.brightness, o.minlight,
+    // The classic look's models have no floor of light, as its walls have none (the games lit a
+    // thing in a dark corner as dark as the floor under it).
+    prepare_models(d, f.models, f.scene.map, drawn, view, o.brightness, modern ? o.minlight : 0,
                    !o.crisp && f.picture->ce.smooth, in_place, lights, o.dynamic_strength,
                    &f.burning, fx.bloodied, f.picture->ce.ragdolls ? &limp : nullptr,
                    modern ? &way : nullptr);

@@ -578,7 +578,8 @@ struct InPlace {
 
 // The modern look's light on a brush item never under the classic look's: `own` (the item map's
 // own light at the frame's brightness and tint, per channel) is the least `g` is lit by, its
-// ambient and shade raised alike so the shading keeps its form (world_models.cpp).
+// ambient and shade raised alike so the shading keeps its form, its brightest face (ambient and
+// shade together) lit as `own` (world_models.cpp).
 void lift_to_own_light(ge::render::MorphDraw& g, const float own[3]);
 
 // `ragdolls` (v_ragdoll; null: off, every body dropped): a figure of the table that starts to die

@@ -24,14 +24,15 @@
 //   nets/<when>.genet        every net trained, and `bot.genet` (or `--out`) the last
 //   nets.tsv                 a line a net: when, the file, the view, rows, recordings new and old
 //   pending.tsv / archive.tsv  read but not yet trained (moved to trained.tsv by the training);
-//                            the archive's files already fetched (item/name, key)
+//                            the files already fetched from the web (item/name or the address, key)
 // FROM THE INTERNET ARCHIVE: a word `archive:<item>` reads that item's .qwd and .ged files one at a
 // time (cli/archive_source.hpp), each kept only in memory and its SHA-1 checked, so the disk holds
 // the rows alone; `archive:<item>/<folder>` only that folder's (any depth, inside an archive in the
-// item too). A local folder is read with all its subfolders. `--most=<n>` reads at most n new
-// recordings in a run (a job a day takes the next n), `--proxy=<host:port>` names the web proxy
-// (default the https_proxy setting). A recording's key is a hash of its bytes, so a file renamed or
-// copied twice is read once.
+// item too). A web address (`https://...`) is a recording, a zip of them, or a page whose links
+// to them are read the same way, one level deep. A local folder is read with all its subfolders.
+// `--most=<n>` reads at most n new recordings in a run (a job a day takes the next n),
+// `--proxy=<host:port>` names the web proxy (default the https_proxy setting). A recording's key is
+// a hash of its bytes, so a file renamed or copied twice is read once.
 //
 // THE MAPS: the install's `maps/<name>.bsp` (`--fs_basedir_q1`); `--map-dirs=<dir,dir>` searches
 // folders and subfolders for one it lacks: `<name>.bsp`, or any archive the engine reads named for

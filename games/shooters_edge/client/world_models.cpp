@@ -328,19 +328,21 @@ void create_models(ge::gpu::Device& d, ge::gpu::PipelineSet& pipelines, WorldMod
 // The modern look's light on a brush item (Quake's health and ammo boxes, its exploding crates)
 // never under the classic look's (InPlace::own_light_items): the item map's own light, the level
 // its brightest face was built with (`own`, already at the frame's brightness and tint), is the
-// least it is lit by, so a box in a dark corner reads as it did at r_quality 0 instead of going
-// black where the floor's light is low. The shading's form is kept: both parts are raised alike.
+// least its face turned full to the light is lit by, so a box in a dark corner reads as it did at
+// r_quality 0 instead of going black where the floor's light is low, and no brighter than its
+// brightest face there. The shading's form is kept: both parts are raised alike.
 void lift_to_own_light(gr::MorphDraw& g, const float own[3]) {
+  constexpr float kWhole = kAmbientShare + kShadeShare;  // a face turned full to the light
   for (int c = 0; c < 3; c++) {
-    const float now = g.ambient[c] / kAmbientShare;  // the light it stands in, both shares off
-    if (!(own[c] > now)) continue;
-    if (now <= 0) {
-      g.ambient[c] = kAmbientShare * own[c];
-      g.shade[c] = kShadeShare * own[c];
+    const float lit = g.ambient[c] + g.shade[c];  // its brightest face
+    if (!(own[c] > lit)) continue;
+    if (lit <= 0) {
+      g.ambient[c] = own[c] * kAmbientShare / kWhole;
+      g.shade[c] = own[c] * kShadeShare / kWhole;
       continue;
     }
-    g.ambient[c] *= own[c] / now;
-    g.shade[c] *= own[c] / now;
+    g.ambient[c] *= own[c] / lit;
+    g.shade[c] *= own[c] / lit;
   }
 }
 

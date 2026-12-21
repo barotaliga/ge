@@ -249,6 +249,38 @@ TEST(a_picture_comes_down_to_a_power_of_two_and_boxes_down_to_one_texel) {
   CHECK(ba::prepare_picture(img, true, true, look).width <= 2);
 }
 
+TEST(a_picture_is_brightened_at_its_kept_size_before_its_smaller_levels) {
+  // 4 x 1: 16, 64, 128, 200 in each colour, the alpha the same numbers.
+  ge::assets::Image img;
+  img.width = 4, img.height = 1;
+  const uint8_t bright[4] = {30, 88, 150, 212}, plain[4] = {16, 64, 128, 200};
+  for (const uint8_t c : plain) img.rgba.insert(img.rgba.end(), 4, c);
+  ba::MaterialLook look;
+  look.picture_gamma = 1.3f;
+  const ba::ScenePicture made = ba::prepare_picture(img, true, false, look);
+  CHECK(made.levels.size() == 3);
+  if (made.levels.size() != 3) return;
+  for (size_t i = 0; i < 4; ++i) {
+    for (size_t k = 0; k < 3; ++k) CHECK(made.levels[0][i * 4 + k] == bright[i]);
+    CHECK(made.levels[0][i * 4 + 3] == plain[i]);
+  }
+  // The smaller level averages the brightened texels and is not brightened again.
+  CHECK(made.levels[1][0] == (30 + 88) / 2 && made.levels[1][3] == (16 + 64) / 2);
+  // Without smaller levels it is left, unless it had to be shrunk.
+  CHECK(ba::prepare_picture(img, false, false, look).levels[0] == img.rgba);
+  look.most_side = 2;
+  const ba::ScenePicture shrunk = ba::prepare_picture(img, false, false, look);
+  CHECK(shrunk.width == 2 && shrunk.levels[0][0] > (16 + 64) / 2);
+  CHECK(shrunk.levels[0][3] == (16 + 64) / 2);
+  // At 1 every byte stays; past the ends the setting is held.
+  look = {};
+  CHECK(ba::prepare_picture(img, true, false, look).levels[0] == img.rgba);
+  look.picture_gamma = 9;
+  const ba::ScenePicture most = ba::prepare_picture(img, true, false, look);
+  look.picture_gamma = 3;
+  CHECK(most.levels == ba::prepare_picture(img, true, false, look).levels);
+}
+
 TEST(stored_light_is_lifted_with_its_hue_kept) {
   const uint8_t dim[3] = {10, 20, 30}, bright[3] = {100, 50, 200};
   uint8_t out[3];
