@@ -5,7 +5,8 @@
 // lab that includes it stays in a build without Quake and times a built game's own demo there.
 //
 // ge:summary The se-timedemo lab's fixture pack (halls + a demo), built only with Quake
-// ge:keywords lab se-timedemo fixture timedemo-fixture halls demo-pack single-game-build se_built_q1
+// ge:keywords lab se-timedemo fixture timedemo-fixture halls demo-pack
+// ge:keywords single-game-build se_built_q1
 // ge:skill labs shooter
 #pragma once
 
