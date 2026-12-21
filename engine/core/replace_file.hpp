@@ -10,7 +10,7 @@
 // a byte is written. The folder must exist.
 //
 // ge:summary A file replaced whole or left as it was: written beside, checked, renamed over
-// ge:keywords replace-file atomic-write rename temp-file disk-full config-write crash-safe owner-only
+// ge:keywords replace-file atomic-write rename temp-file disk-full config-write crash-safe
 // ge:skill write-code
 // ge:test tests/core_replace_file_test.cpp
 #pragma once
