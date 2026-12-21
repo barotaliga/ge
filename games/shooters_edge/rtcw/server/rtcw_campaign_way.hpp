@@ -71,6 +71,11 @@ void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const Rtc
 // somewhere, which it then walks to for a second.
 bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity);
 
+// The end of the way off the character in `slot` finds, with no goal, furthest from the danger it
+// runs from: false when it finds none, or searched just now.
+bool rtcw_campaign_way_off(const RtcwGame& game, RtcwCampaign& c, int32_t slot,
+                           ge::shooter::Vec3f& at);
+
 // The first point of the route from `from` towards `viewer` that the character's bot map's route
 // cache says it sees from there (gen3's bot_first_seen, with the ways a character may use): false
 // when it has no bot map or route cache, or there is none.

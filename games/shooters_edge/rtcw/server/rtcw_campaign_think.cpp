@@ -13,6 +13,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
@@ -639,6 +640,7 @@ void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast
                          int32_t slot, const RtcwCastEar& ear) {
   Ear e{&ear, &c};
   const RtcwThinker t{game, c, cast, slot, ear};
+  if (rtcw_campaign_turns_from_danger(t)) return;
   const RtcwCastFunc func = t.think().func;
   switch (func) {
     case RtcwCastFunc::kIdle:
@@ -668,6 +670,8 @@ void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast
       return rtcw_campaign_hunt(t);
     case RtcwCastFunc::kAmbush:
       return rtcw_campaign_ambush(t);
+    case RtcwCastFunc::kAvoidDanger:
+      return rtcw_campaign_avoid_danger(t);
   }
   if (t.think().func == func &&
       rtcw_cast_head_looks(t.mood().enemy >= 0, t.attribute(gc::RtcwCastAttribute::kTactical),

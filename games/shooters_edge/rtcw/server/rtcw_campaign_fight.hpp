@@ -70,7 +70,8 @@ void rtcw_campaign_turn_to(const RtcwThinker& t, RtcwCastFunc func);
 RtcwThinker rtcw_campaign_other(const RtcwThinker& t, int32_t slot);
 // Whether it sees the client in `of`, long enough to act on it; `direct`: with its own eyes.
 bool rtcw_campaign_aware(const RtcwThinker& t, int32_t of, bool direct);
-// A client as if it stood at `at`; `top` other than 0 is the top of its box.
+// A client (or, as a viewer, any entity) as if it stood at `at`; `top` other than 0 is the top of
+// its box.
 struct RtcwWho {
   int32_t slot = 0;
   ge::shooter::Vec3f at;

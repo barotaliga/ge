@@ -31,6 +31,10 @@
 //   when a bullet flies and a noise is made; `rtcw_campaign_fired`, when a client fires):
 //   rtcw_cast_hear.hpp over the joined characters, whose look-out then has them look into it
 //   (rtcw_campaign_think.hpp).
+// - **What characters run from** (rtcw_campaign_danger.hpp): once everyone has looked, the weapons
+// in
+//   others' hands and fire on themselves; and the missiles under way, which the game reports each
+//   frame (`rtcw_campaign_missile`).
 // - **The characters' commands**: last, every awake living joined character turns its view
 //   towards where it wants to look and makes its client's command (rtcw_cast_hands.hpp), left in
 //   `cast_commands` for the game's move to run, from the hands its move left (its stride and the
@@ -69,6 +73,7 @@
 #include "shooters_edge/rtcw/server/rtcw_cast_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_cover.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
@@ -175,8 +180,10 @@ struct RtcwCampaign {
   std::array<RtcwFight, kRtcwWatchSlots> fights{};
   std::array<RtcwHold, kRtcwWatchSlots> holds{};
   std::array<RtcwCover, kRtcwWatchSlots> covers{};
+  std::array<RtcwDanger, kRtcwWatchSlots> dangers{};
   int32_t spot_asked_at = 0;  // ms: one character a frame looks for a spot to attack from
   RtcwBlockShared block_shared;
+  int32_t player_buttons = 0;  // of the player's last command: the game leaves them here
   // Each joined character's command this frame, by client slot, for the game's move to run;
   // `cast_fresh` marks the slots given one this frame.
   std::array<gc::RtcwCommand, kRtcwGameClients> cast_commands{};
@@ -217,6 +224,18 @@ struct RtcwNoise {
   bool not_target = false;
 };
 void rtcw_campaign_noise(RtcwGame& game, RtcwCampaign& campaign, const RtcwNoise& noise);
+
+// A missile under way, reported by the game each frame it flies or lies: the characters near where
+// it will burst run from it. One that will not burst is not reported.
+struct RtcwMissile {
+  int32_t entity = 0;
+  ge::shooter::Vec3f at;         // where it is
+  ge::shooter::Vec3f bursts_at;  // where it will be then
+  int32_t bursts_ms = 0;         // the level time it bursts
+  float range = 0;               // its blast's radius
+  std::string_view name;         // what scripts call it: `grenade`, `rocket`, `dynamite`
+};
+void rtcw_campaign_missile(RtcwGame& game, RtcwCampaign& campaign, const RtcwMissile& missile);
 
 // The client in `slot` fired `weapon` this frame: its shot is heard as far as that weapon's is,
 // and a character's special attack waits from now.

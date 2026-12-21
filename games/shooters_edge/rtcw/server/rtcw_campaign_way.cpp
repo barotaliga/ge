@@ -139,6 +139,9 @@ bool search_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity, sh::Vec
   ask.ps = game.clients[static_cast<size_t>(entity)];
   ask.cmd = c.cast_commands[static_cast<size_t>(entity)];
   ask.now = game.level_time;
+  const RtcwDanger& d = c.dangers[static_cast<size_t>(entity)];
+  ask.averts = d.on(game.level_time);
+  ask.danger = d.at;
   return rtcw_cast_avoid(c.blocks[static_cast<size_t>(entity)], c.block_shared, ask, host, c.rng,
                          at);
 }
@@ -267,6 +270,8 @@ void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const Rtc
   now.goal_entity = goal.entity;
   now.has_goal = true;
   now.goal = goal.at;
+  now.averts = c.dangers[static_cast<size_t>(slot)].on(game.level_time);
+  now.danger = c.dangers[static_cast<size_t>(slot)].at;
   sh::Vec3f dir;
   if (!rtcw_cast_blocked(c.blocks[static_cast<size_t>(slot)], c.block_shared, now, host, c.rng,
                          dir))
@@ -274,6 +279,10 @@ void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const Rtc
   if (on_obstacle) ge::gen3::bot_act(hands, ge::gen3::botact::kJump);
   ge::gen3::bot_move(hands, dir, kRtcwStepAsideSpeed);
   c.drives[static_cast<size_t>(slot)].ideal = ge::gen3::to_angles(dir);
+}
+
+bool rtcw_campaign_way_off(const RtcwGame& game, RtcwCampaign& c, int32_t slot, sh::Vec3f& at) {
+  return game.space != nullptr && search_aside(game, c, slot, at);
 }
 
 bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity) {

@@ -38,8 +38,16 @@
 
 namespace shooters_edge::server {
 
-// Finds where to hide from the client in `from_slot` at `from`: its cover's place.
+// Finds where to hide from what stands in `from_slot` (a client, or the entity it runs from) at
+// `from`: its cover's place. With nowhere to hide from the danger it runs from, a way off.
 bool rtcw_campaign_find_cover(const RtcwThinker& t, int32_t from_slot, ge::shooter::Vec3f from);
+
+void rtcw_campaign_take_place(const RtcwThinker& t, ge::shooter::Vec3f at);
+// A move over its bot map to `at`, where the client in `entity` stands (-1: none): false when it
+// failed.
+bool rtcw_campaign_move_to(const RtcwThinker& t, ge::shooter::Vec3f at, int32_t entity);
+// Slows it to stop `reach` short of a place `left` away.
+void rtcw_campaign_slow_for(const RtcwThinker& t, float left, float reach);
 
 // Hides from its enemy at `from`, to think of cover again `least` to `least + spread` ms on: false
 // when there is nowhere to.

@@ -33,11 +33,6 @@ sh::Vec3f place_of(const RtcwThinker& t, int32_t slot) {
   return t.ear.bodies[static_cast<size_t>(slot)].body.origin;
 }
 
-void take_place(const RtcwThinker& t, sh::Vec3f at) {
-  t.cover().place = at;
-  t.cover().has_place = true;
-}
-
 // Whether the character standing at `at` would be seen by the client in `viewer` at `from`.
 bool seen_there(const RtcwThinker& t, int32_t viewer, sh::Vec3f from, sh::Vec3f at) {
   return rtcw_campaign_sees_from(t, {viewer, from}, {t.slot, at});
@@ -70,31 +65,13 @@ bool threatens(const RtcwThinker& t, int32_t enemy) {
   return rtcw_campaign_can_hit(it, t.slot) || rtcw_campaign_aware(it, t.slot, true);
 }
 
-bool move_to(const RtcwThinker& t, sh::Vec3f at, int32_t entity) {
-  RtcwBotWorld& w = t.bots();
-  if (w.lib == nullptr) return false;
-  RtcwMoveGoal goal;
-  goal.at = at;
-  goal.entity = entity;
-  goal.area = rtcw_cast_goal_area(
-      *w.aas, entity > 0 ? &t.c.moves[static_cast<size_t>(entity)] : nullptr, t.now(), at);
-  return rtcw_campaign_move_over_map(t, goal);
-}
-
-void pace_for(const RtcwThinker& t, float left, float reach) {
-  t.think().pace =
-      rtcw_cast_pace_for_distance(t.think().stride, t.fight().crouch_until > t.now(), left, reach,
-                                  {t.attribute(A::kRunningSpeed), t.attribute(A::kWalkingSpeed),
-                                   t.attribute(A::kCrouchingSpeed)});
-}
-
 // Its run to its place this frame, `left` to go; the place is given up when the run is a bad one.
 RtcwPredict run_to_place(const RtcwThinker& t, float left, int32_t ahead_ms) {
   constexpr int32_t kStaysMs = 2000, kStaysSpreadMs = 2000;
   constexpr float kSlowsWithin = 64;
   RtcwCover& v = t.cover();
   t.fight().cover_at = soon(t, kStaysMs, kStaysSpreadMs);
-  if (!move_to(t, v.place, -1)) {
+  if (!rtcw_campaign_move_to(t, v.place, -1)) {
     ge::gen3::bot_reset_avoid_ways(t.c.moves[t.at()].ms);
     v.has_place = false;
   }
@@ -104,7 +81,7 @@ RtcwPredict run_to_place(const RtcwThinker& t, float left, int32_t ahead_ms) {
   if (bumps || rtcw_cast_closes_in(t.origin(), next.end, place_of(t, t.mood().enemy)))
     v.has_place = false;
   else if (left < kSlowsWithin)
-    pace_for(t, left, 0);
+    rtcw_campaign_slow_for(t, left, 0);
   return next;
 }
 
@@ -168,7 +145,7 @@ void stop_early(const RtcwThinker& t, sh::Vec3f end) {
   if (v.settled || seen_there(t, enemy, from, end) || seen_there(t, enemy, from, t.origin()) ||
       rtcw_cast_point_area(*t.bots().aas, end) == 0)
     return;
-  take_place(t, end);
+  rtcw_campaign_take_place(t, end);
   v.settled = true;
 }
 
@@ -273,7 +250,7 @@ bool ambush_looks(const RtcwThinker& t, bool there) {
     }
     if (w.lib == nullptr || !rtcw_campaign_aware(t, e, false)) continue;
     const ge::gen3::BotHands kept = w.lib->hands[t.at()];
-    if (move_to(t, place_of(t, e), e)) {
+    if (rtcw_campaign_move_to(t, place_of(t, e), e)) {
       m.enemy = e;
       rtcw_campaign_go_after(t);
       return true;
@@ -283,23 +260,22 @@ bool ambush_looks(const RtcwThinker& t, bool there) {
   return false;
 }
 
-}  // namespace
+// Nowhere hides it from the danger it runs from: the way off that takes it furthest from it, looked
+// for now and then, its last place kept meanwhile.
+bool gets_away(const RtcwThinker& t, int32_t from) {
+  constexpr int32_t kRestMs = 750;
+  RtcwDanger& d = t.c.dangers[t.at()];
+  if (d.entity != from || d.until <= t.now()) return false;
+  if (d.sidestep_at > t.now() - kRestMs) return true;
+  sh::Vec3f at;
+  if (!rtcw_campaign_way_off(t.game, t.c, t.slot, at)) return false;
+  rtcw_campaign_take_place(t, at);
+  d.sidestep_at = t.now();
+  return true;
+}
 
-bool rtcw_campaign_find_cover(const RtcwThinker& t, int32_t from_slot, sh::Vec3f from) {
-  constexpr float kAboveCrouch = 4;
-  RtcwCover& v = t.cover();
-  v.ducks = false;
-  if (t.c.holds[t.at()].still_until > t.now()) return false;
-  const gc::RtcwPlayerState& ps = t.ps();
-  if (t.fight().crouch_until < t.now() &&
-      rtcw_campaign_hits_from(t, from_slot, t.origin(), ps.stand_view_height) &&
-      !rtcw_campaign_hits_from(t, from_slot, t.origin(), ps.crouch_view_height) &&
-      !rtcw_campaign_sees_from(t, {from_slot, place_of(t, from_slot)},
-                               {t.slot, t.origin(), ps.crouch_max_z + kAboveCrouch})) {
-    take_place(t, t.origin());
-    v.ducks = true;
-    return true;
-  }
+// The place on its bot map that hides it from what stands in `from_slot` at `from`.
+bool hides_on_map(const RtcwThinker& t, int32_t from_slot, sh::Vec3f from) {
   RtcwBotWorld& w = t.bots();
   if (w.lib == nullptr || w.routes == nullptr) return false;
   Hiding asks{&t, from_slot, from, {}};
@@ -316,8 +292,51 @@ bool rtcw_campaign_find_cover(const RtcwThinker& t, int32_t from_slot, sh::Vec3f
   hide.taken = {&Hiding::taken, &asks};
   sh::Vec3f floor;
   if (ge::gen3::bot_hiding_area(*w.lib, *w.routes, hide, w.hide, floor) == 0) return false;
-  take_place(t, floor);
+  rtcw_campaign_take_place(t, floor);
   return true;
+}
+
+}  // namespace
+
+void rtcw_campaign_take_place(const RtcwThinker& t, sh::Vec3f at) {
+  t.cover().place = at;
+  t.cover().has_place = true;
+}
+
+bool rtcw_campaign_move_to(const RtcwThinker& t, sh::Vec3f at, int32_t entity) {
+  RtcwBotWorld& w = t.bots();
+  if (w.lib == nullptr) return false;
+  RtcwMoveGoal goal;
+  goal.at = at;
+  goal.entity = entity;
+  goal.area = rtcw_cast_goal_area(
+      *w.aas, entity > 0 ? &t.c.moves[static_cast<size_t>(entity)] : nullptr, t.now(), at);
+  return rtcw_campaign_move_over_map(t, goal);
+}
+
+void rtcw_campaign_slow_for(const RtcwThinker& t, float left, float reach) {
+  t.think().pace =
+      rtcw_cast_pace_for_distance(t.think().stride, t.fight().crouch_until > t.now(), left, reach,
+                                  {t.attribute(A::kRunningSpeed), t.attribute(A::kWalkingSpeed),
+                                   t.attribute(A::kCrouchingSpeed)});
+}
+
+bool rtcw_campaign_find_cover(const RtcwThinker& t, int32_t from_slot, sh::Vec3f from) {
+  constexpr float kAboveCrouch = 4;
+  RtcwCover& v = t.cover();
+  v.ducks = false;
+  if (t.c.holds[t.at()].still_until > t.now()) return false;
+  const gc::RtcwPlayerState& ps = t.ps();
+  if (from_slot < kRtcwWatchSlots && t.fight().crouch_until < t.now() &&
+      rtcw_campaign_hits_from(t, from_slot, t.origin(), ps.stand_view_height) &&
+      !rtcw_campaign_hits_from(t, from_slot, t.origin(), ps.crouch_view_height) &&
+      !rtcw_campaign_sees_from(t, {from_slot, place_of(t, from_slot)},
+                               {t.slot, t.origin(), ps.crouch_max_z + kAboveCrouch})) {
+    rtcw_campaign_take_place(t, t.origin());
+    v.ducks = true;
+    return true;
+  }
+  return hides_on_map(t, from_slot, from) || gets_away(t, from_slot);
 }
 
 bool rtcw_campaign_hide(const RtcwThinker& t, sh::Vec3f from, int32_t least, int32_t spread) {
@@ -388,8 +407,9 @@ void rtcw_campaign_hunt(const RtcwThinker& t) {
         ideal = {0, yaw, ideal.z};
       break;
     case RtcwHuntStep::kGo:
-      if (!move_to(t, to, m.enemy)) return rtcw_campaign_go_idle(t.game, t.c, t.cast, t.slot, true);
-      pace_for(t, sh::length(to - t.origin()), kReach);
+      if (!rtcw_campaign_move_to(t, to, m.enemy))
+        return rtcw_campaign_go_idle(t.game, t.c, t.cast, t.slot, true);
+      rtcw_campaign_slow_for(t, sh::length(to - t.origin()), kReach);
       break;
   }
   rtcw_campaign_idle_reload(t);
@@ -397,7 +417,7 @@ void rtcw_campaign_hunt(const RtcwThinker& t) {
 
 void rtcw_campaign_ambush_from(const RtcwThinker& t, sh::Vec3f from) {
   if (rtcw_campaign_find_cover(t, t.mood().enemy, from)) return rtcw_campaign_ambush_start(t, from);
-  take_place(t, t.origin());
+  rtcw_campaign_take_place(t, t.origin());
   rtcw_campaign_ambush_start(t, t.origin());
 }
 
@@ -434,7 +454,7 @@ void rtcw_campaign_ambush(const RtcwThinker& t) {
     if (!v.settled && (next.touch_count > 0 ||
                        !rtcw_campaign_sees_from(t, {t.slot, next.end}, {m.enemy, v.watch}))) {
       v.settled = true;
-      take_place(t, t.origin());
+      rtcw_campaign_take_place(t, t.origin());
     }
   } else {
     rtcw_campaign_move_aside(t);
@@ -468,7 +488,7 @@ bool rtcw_campaign_to_attack_spot(const RtcwThinker& t) {
     }
   }
   if (v.spot_until <= t.now()) return false;
-  if (!move_to(t, v.spot, -1)) {
+  if (!rtcw_campaign_move_to(t, v.spot, -1)) {
     v.spot_until = 0;
     return false;
   }

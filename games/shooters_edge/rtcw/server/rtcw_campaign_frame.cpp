@@ -10,6 +10,7 @@
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_orders.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_think.hpp"
@@ -270,6 +271,9 @@ class Host {
       return true;
     }
     const int32_t slot = owner(s).number;
+    // one running from a danger goes on once it is over
+    if (s.status.goto_id < 0 && c_.dangers[static_cast<size_t>(slot)].until > game_.level_time)
+      return false;
     const gc::RtcwPlayerState& ps = game_.clients[static_cast<size_t>(slot)];
     const sh::Vec3f at = to_vec(ps.origin);
     const std::string& name = a.words[0];
@@ -380,6 +384,7 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
     c.idles[static_cast<size_t>(j.slot)] = RtcwIdle{};
     c.hearings[static_cast<size_t>(j.slot)] = RtcwHearing{};
     c.holds[static_cast<size_t>(j.slot)] = RtcwHold{};
+    c.dangers[static_cast<size_t>(j.slot)] = RtcwDanger{};
     c.arms[static_cast<size_t>(j.slot)] = RtcwArms{};
     gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(j.slot)];
     c.arms[static_cast<size_t>(j.slot)].weapon = ps.weapon;
@@ -741,6 +746,7 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
   ThinkCalls think{&game, &c, &host, mood, bodies};
   const RtcwCastEar ear = think_ear(think);
   host.listen(&ear);
+  rtcw_campaign_dangers(game, c, ear);
   think_casts(game, c, host, ear, mood);
   for (int32_t i = 0; i < c.entity_scripts; ++i) {
     RtcwScript& s = c.scripts[static_cast<size_t>(i)].script;
@@ -835,6 +841,17 @@ const RtcwCampaignCast* listener(const RtcwGame& game, const RtcwCampaign& c, in
 }
 
 }  // namespace
+
+void rtcw_campaign_missile(RtcwGame& game, RtcwCampaign& campaign, const RtcwMissile& missile) {
+  if (!game.single()) return;
+  Host host(game, campaign);
+  MoodCalls calls{&game, &campaign, &host};
+  std::array<RtcwWatchBody, kRtcwWatchSlots> bodies;
+  for (int32_t s = 0; s < kRtcwWatchSlots; ++s)
+    bodies[static_cast<size_t>(s)] = watch_body(game, campaign, s);
+  ThinkCalls think{&game, &campaign, &host, mood_host(calls), bodies};
+  rtcw_campaign_missile_seen(game, campaign, missile, think_ear(think));
+}
 
 void rtcw_campaign_bullet(RtcwGame& game, RtcwCampaign& campaign, const RtcwShot& shot) {
   if (!game.single()) return;

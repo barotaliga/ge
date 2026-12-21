@@ -351,7 +351,11 @@ bool rtcw_campaign_aware(const RtcwThinker& t, int32_t of, bool direct) {
 
 bool rtcw_campaign_sees_from(const RtcwThinker& t, RtcwWho viewer, RtcwWho seen) {
   if (t.game.space == nullptr) return false;
-  RtcwSightBody from = body_of(t, viewer.slot).body, to = body_of(t, seen.slot).body;
+  RtcwSightBody from, to = body_of(t, seen.slot).body;
+  if (viewer.slot < kRtcwWatchSlots)
+    from = body_of(t, viewer.slot).body;
+  else
+    from.number = viewer.slot;
   from.origin = viewer.at;
   to.origin = seen.at;
   if (seen.top != 0) to.maxs.z = seen.top;

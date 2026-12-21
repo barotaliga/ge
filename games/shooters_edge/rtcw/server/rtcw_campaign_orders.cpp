@@ -228,6 +228,10 @@ bool wait(const RtcwOrder& o, std::string& fault) {
     return true;
   }
   constexpr int32_t kForeverMs = 10000;  // stands so long at a time
+  if (o.c.dangers[static_cast<size_t>(o.slot)].until > o.game.level_time) {
+    o.c.holds[static_cast<size_t>(o.slot)].still_until = 0;  // it may run from its danger
+    return false;
+  }
   const Wait w = read_wait(o.action);
   const int32_t now = o.game.level_time;
   const int32_t began = o.script.status.run.changed_ms;

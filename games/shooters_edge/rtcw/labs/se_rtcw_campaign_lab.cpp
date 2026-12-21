@@ -21,8 +21,10 @@
 // `_b1.rcd`) are taken when made for the bot map, and for every character the first point of the
 // route from the player's start towards it that it sees is looked for: what it faces when it hears
 // the player there and cannot get to the noise. So is where it would hide from a player standing at
-// the start and from where it would attack one, by the route cache's sight alone. The orders that
-// name a weapon or its rounds are counted, and each whose name no item has is noted.
+// the start and from where it would attack one, by the route cache's sight alone. Counted too are
+// the characters that run, while they fight, from the player's flamethrower and from a lit grenade
+// in its hand, and the script events that hear of a danger first. The orders that name a weapon or
+// its rounds are counted, and each whose name no item has is noted.
 //
 // The team game's maps (`maps/mp_*`) are left out: their scripts use the multiplayer release's
 // own actions, which come with its rules.
@@ -55,6 +57,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_entity.hpp"
@@ -341,6 +344,40 @@ void try_first_seen(const sv::RtcwSpLevel& level, const sv::RtcwSpEntity& e,
     ++tally.attacks;
 }
 
+// Who runs from the player's flamethrower and from a grenade about to burst, while it fights, and
+// how many scripts hear of a danger first.
+struct FearTally {
+  int64_t flames = 0, grenades = 0, hears = 0;
+};
+
+void try_fears(const sv::RtcwCastSetup& cast, const sv::RtcwScriptBlock* block, FearTally& tally) {
+  using A = ge::classic::RtcwCastAttribute;
+  constexpr int32_t kNow = 1000;
+  constexpr float kApart = 200;
+  sv::RtcwWary who;
+  who.tactical = cast.attributes[static_cast<size_t>(A::kTactical)];
+  who.aggression = cast.attributes[static_cast<size_t>(A::kAggression)];
+  who.state = ge::classic::RtcwCastState::kCombat;
+  who.flame_proof = (cast.flags & ge::classic::kRtcwCastFlameProof) != 0;
+  who.origin = {kApart, 0, 0};
+  who.of_client = true;
+  who.seen_at = kNow;
+  sv::RtcwThreat flames;
+  sv::rtcw_cast_carried({.weapon = ge::classic::kRtcwWeaponFlamethrower}, flames);
+  flames.aim = {1, 0, 0};
+  tally.flames += sv::rtcw_cast_fears(flames, who, {}, kNow) ? 1 : 0;
+  sv::RtcwThreat grenade;
+  sv::rtcw_cast_carried({.weapon = ge::classic::kRtcwWeaponGrenadePineapple, .fuse_ms = 1},
+                        grenade);
+  grenade.aim = {1, 0, 0};
+  tally.grenades += sv::rtcw_cast_fears(grenade, who, {}, kNow) ? 1 : 0;
+  if (block == nullptr) return;
+  tally.hears +=
+      std::count_if(block->events.begin(), block->events.end(), [](const sv::RtcwScriptEvent& ev) {
+        return ev.kind == static_cast<uint8_t>(sv::RtcwCastEvent::kAvoidDanger);
+      });
+}
+
 struct GotoTally {
   int64_t gotos = 0, no_marker = 0, routed = 0, no_map = 0, to_cast = 0, no_cast = 0;
   int64_t arms = 0, no_arms = 0;  // orders that name a weapon, and those no item answers
@@ -434,6 +471,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   int64_t all_casts = 0, all_with_ai = 0, all_secrets = 0, all_treasure = 0;
   GotoTally all_gotos;
   SeenTally all_seen;
+  FearTally fears;
   lab::LabTable goto_table{
       "Each map's gotos: markers tried once over its bot maps, characters looked up",
       {"map", "gotos", "no marker", "no bot map", "a first move", "to a character",
@@ -484,6 +522,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
         ++characters[std::string(ge::classic::rtcw_cast_row(cast.character).name)];
         if (has) try_gotos(level, e, block.block, cast, worlds, files, stem, l, gotos);
         try_first_seen(level, e, cast, worlds, files, stem, l, seen);
+        try_fears(cast, has ? &block.block : nullptr, fears);
       }
       if (!e.scripted) continue;
       ++scripted;
@@ -559,6 +598,9 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   lab::LabTable kinds{"The characters the campaign's maps set up", {"character", "casts"}, {}};
   for (const auto& [name, count] : characters) kinds.rows.push_back({name, std::to_string(count)});
   l.table(kinds);
+  l.metric("fear-a-flamethrower", static_cast<double>(fears.flames), "count");
+  l.metric("fear-a-lit-grenade", static_cast<double>(fears.grenades), "count");
+  l.metric("avoiddanger-events", static_cast<double>(fears.hears), "count");
   if (goto_table.rows.empty()) return;
   l.table(goto_table);
   l.metric("marker-gotos", static_cast<double>(all_gotos.gotos), "count");
