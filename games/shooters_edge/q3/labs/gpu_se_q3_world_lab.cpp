@@ -94,6 +94,7 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_materials.hpp"
+#include "shooters_edge/labs/gpu_world_views.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
@@ -109,7 +110,6 @@
 #include "shooters_edge/q3/defs/q3_trajectory.hpp"
 #include "shooters_edge/q3/labs/gpu_q3_arena_stage.hpp"
 #include "shooters_edge/q3/labs/gpu_q3_figure_stage.hpp"
-#include "shooters_edge/q3/labs/gpu_q3_views.hpp"
 #include "shooters_edge/q3/net/q3_space.hpp"
 #include "shooters_edge/q3/server/q3_game.hpp"
 #include "shooters_edge/q3/server/q3_server.hpp"
@@ -118,6 +118,9 @@
 #include "vfs/zip.hpp"
 
 namespace {
+
+// A standing player's eye over the origin, where a view is taken from.
+constexpr float kStandingEye = ge::classic::kQ3ViewStand;
 
 namespace cc = ge::classic::content;
 namespace cl = shooters_edge::client;
@@ -130,18 +133,12 @@ using gl::Det;
 // through the camera's own seam, at the frame's own near plane.
 ge::render::FrameView frame_view(const ge::brush::app::MaterialView& eye, double seconds,
                                  cl::OwnBodyCut* body = nullptr) {
-  const auto radians = [](float degrees) { return double(degrees) * (std::numbers::pi / 180.0); };
+  if (body == nullptr) return lm::frame_view(eye, seconds);
   ge::render::FrameView view;
   view.time_s = seconds;
-  ge::camera::Pose pose;
-  pose.near_m = view.near_m;
-  pose.eye = cl::engine_point({eye.eye[0], eye.eye[1], eye.eye[2]});
-  pose.yaw = cl::engine_heading(eye.yaw);
-  pose.pitch = cl::engine_pitch(eye.pitch);
-  pose.roll = radians(eye.roll);
-  pose.fov_y = radians(eye.fov_y);
+  ge::camera::Pose pose = lm::eye_pose(eye);
   // v_body: the eye moved as a head on its neck, the figure below it cut at the neck.
-  if (body != nullptr) *body = cl::place_own_body(cl::own_body_build("q3"), pose);
+  *body = cl::place_own_body(cl::own_body_build("q3"), pose);
   ge::camera::to_frame_view(pose, view);
   return view;
 }
@@ -949,7 +946,7 @@ void run(gl::Lab& lab) {
 
   std::vector<lm::View> views;
   if (!orig.empty()) {
-    views = lm::views_of(lab, orig, map_name);
+    views = lm::views_of(lab, orig, map_name, kStandingEye);
     if (views.empty()) {
       lab.fail("se-q3-world: " + orig + " holds no view" +
                    (map_name.empty() ? std::string() : " of " + map_name),
@@ -973,7 +970,8 @@ void run(gl::Lab& lab) {
              "next: name one of the game's own maps (--map=q3dm1)");
     return;
   }
-  if (views.empty()) views = lm::starts_of(map->bsp.map, map_name, int(lab.arg_num("views")));
+  if (views.empty())
+    views = lm::starts_of(map->bsp.map, map_name, int(lab.arg_num("views")), kStandingEye);
   // `--pitch`: every view looks this far down (degrees), for the own body below the eye.
   if (!lab.arg("pitch").empty())
     for (lm::View& v : views) v.eye.pitch = float(lab.arg_num("pitch"));
