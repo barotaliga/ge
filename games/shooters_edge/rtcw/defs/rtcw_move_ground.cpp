@@ -2,12 +2,12 @@
 // world, the ground under the feet and what landing on it does, the ladder in front, the
 // footsteps and the breath, the splashes.
 //
-// THE CARRY. The slide is the shooter's collision set's (shooter/collision_sets.hpp: the slide
-// along up to five planes, gravity through the middle of the step); the step up a ledge is the
-// game's own: where the slide met something, and while still rising only off near, flat ground,
-// the box is tried standing a full step higher where it is (no room there: no step), slides again
-// from there and is pushed back down a full step, the velocity turned along what it lands on. A
-// step taller than two units is heard (single player: not by the dead).
+// THE CARRY is the shooter's collision set's (shooter/collision_sets.hpp: the slide along up to
+// five planes, gravity through the middle of the step) with its full step (`kCollideFullStep`):
+// where the slide met something, and while still rising only off near, flat ground, the box is
+// tried standing a full step higher where it is (no room there: no step), slides again from there
+// and is pushed back down a full step, the velocity turned along what it lands on. A step is heard
+// by its size (the kit's `step_size_class`; single player: not by the dead).
 //
 // THE GROUND is the set's look a quarter unit under the feet (multiplayer's mounted gun: a whole
 // unit), with the game's consequences: a cast running fast off a ledge it can step down keeps its
@@ -27,6 +27,7 @@
 #include <cmath>
 
 #include "core/libm/libm.hpp"
+#include "gen3/body_move.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_anim_script.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_internal.hpp"
@@ -34,6 +35,7 @@
 namespace ge::classic::detail::rtcw_move {
 
 namespace sh = ge::shooter;
+namespace g3 = ge::gen3;
 using sh::CollideBody;
 using sh::CollideFound;
 using sh::CollideGround;
@@ -95,19 +97,8 @@ CollideBody& hand_over(Step& s) {
   return b;
 }
 
-// The set's slide from where the state stands; true when it met anything.
-bool slide(Step& s, bool gravity) {
-  CollideBody& b = hand_over(s);
-  sh::q3_collision().move(b, sh::CollideMedium::water, gravity);
-  put(s.ps.origin, b.origin);
-  put(s.ps.velocity, b.velocity);
-  return b.blocked != 0;
-}
-
 void hear_step(Step& s, float rise) {
-  if (rise <= 2) return;
-  const int32_t size = rise < 7 ? 0 : rise < 11 ? 1 : rise < 15 ? 2 : 3;
-  s.event(kEvStep4 + size);
+  if (const int32_t size = g3::step_size_class(rise); size > 0) s.event(kEvStep4 + size - 1);
 }
 
 // Multiplayer's mounted gun looks a whole unit under the feet; the rest is the set's look.
@@ -260,26 +251,16 @@ void touch(RtcwMove& m, int32_t entity) {
 
 void carry(Step& s, bool gravity, bool slide_only) {
   RtcwPlayerState& ps = s.ps;
-  const Vec3f start_o = vec(ps.origin);
-  const Vec3f start_v = vec(ps.velocity);
-  if (!slide(s, gravity) || slide_only) return;
-
-  // Still rising: a step only off ground that is near and flat enough.
-  const RtcwTrace below = s.trace(start_o, {start_o.x, start_o.y, start_o.z - kStep});
-  if (ps.velocity[2] > 0 && (below.fraction == 1.0f || static_cast<double>(below.normal.z) < 0.7))
-    return;
-  const Vec3f raised{start_o.x, start_o.y, start_o.z + kStep};
-  if (s.trace(raised, raised).all_solid) return;  // no room a step up
-
-  put(ps.origin, raised);
-  put(ps.velocity, start_v);
-  slide(s, gravity);
-  const Vec3f top = vec(ps.origin);
-  const RtcwTrace down = s.trace(top, {top.x, top.y, top.z - kStep});
-  if (!down.all_solid) put(ps.origin, down.end);
-  if (down.fraction < 1.0f)
-    put(ps.velocity, sh::q3_clip_velocity(vec(ps.velocity), down.normal, kOverclip));
-  if (s.multi() || !(ps.entity_flags & kEfDead)) hear_step(s, ps.origin[2] - start_o.z);
+  const float start_z = ps.origin[2];
+  CollideBody& b = hand_over(s);
+  // A slide alone, or the slide and a whole step up or none (the set's ground medium steps).
+  b.options = sh::kCollideFullStep;
+  sh::q3_collision().move(b, slide_only ? sh::CollideMedium::water : sh::CollideMedium::ground,
+                          gravity);
+  put(ps.origin, b.origin);
+  put(ps.velocity, b.velocity);
+  if (b.stepped && (s.multi() || !(ps.entity_flags & kEfDead)))
+    hear_step(s, ps.origin[2] - start_z);
 }
 
 void find_ground(Step& s) {

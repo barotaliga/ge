@@ -282,3 +282,47 @@ TEST(a_quake_ii_swimmer_climbs_out_onto_a_bank_over_the_water) {
   CHECK_MSG(climbs(-1), "a Quake II swimmer stayed in the pool under a bank 16 over the water");
   CHECK_MSG(!climbs(4), "read at Quake's water heights, the swimmer climbed out all the same");
 }
+
+TEST(a_fall_into_water_reaches_the_cell_it_is_linked_to) {
+  // A high ledge over a deep pool with a shelf just under the surface beside it: the column
+  // under the shelf has its top wet cell far down. A walk off the ledge lands on the shelf,
+  // waist deep, over that cell but 200 units above it; linked as "in" (it was), the swim from
+  // the surface down cost more than climbing out and dropping in again, and bots went round.
+  const std::vector<sh::Brush> brushes = {
+      box(sh::kContentsSolid, {-512, -512, -384}, {512, 512, -320}),
+      box(sh::kContentsSolid, {-512, -512, -320}, {-48, 512, 128}),
+      box(sh::kContentsSolid, {48, -512, -320}, {512, 512, 128}),
+      box(sh::kContentsSolid, {-48, -512, -320}, {48, -48, 128}),
+      box(sh::kContentsSolid, {-48, 48, -320}, {48, 512, 128}),
+      box(sh::kContentsSolid, {0, -48, -160}, {48, 48, -32}),
+      box(sh::kContentsWater, {-48, -48, -320}, {48, 48, 8})};
+  sh::HullData point = sh::build_point_hull(brushes);
+  sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.solids[0].mins = {-512, -512, -384};
+  world.solids[0].maxs = {512, 512, 256};
+  world.count = 1;
+  sb::NavGraph g;
+  sb::build_nav(world, {}, sh::MoveSettings{}, sb::NavSettings{}, g);
+  std::vector<uint8_t> wet(g.nodes.size(), 0);
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    const sh::Vec3f o = g.nodes[n].origin;
+    wet[n] = sh::water_contents(world, {o.x, o.y, o.z - 10}) == sh::kContentsWater ? 1 : 0;
+  }
+  const sb::SwimNavCounts c = sb::nav_add_swim(world, g, wet);
+  CHECK_MSG(c.falls > 0, "no walk off the ledge into the pool was proven");
+  int deep = 0;
+  for (int32_t a = 0; a < g.swim_first; a++) {
+    const sb::NavNode& n = g.nodes[static_cast<size_t>(a)];
+    if (n.wet) continue;  // the pool's floor, under the water
+    for (int32_t l = n.first_link; l < n.first_link + n.links; l++) {
+      const sb::NavLink& k = g.links[static_cast<size_t>(l)];
+      if (k.to >= g.swim_first && g.nodes[static_cast<size_t>(k.to)].origin.z < -100) deep++;
+    }
+  }
+  CHECK_MSG(deep == 0,
+            std::to_string(deep) +
+                " links off the dry ground land in cells far under where the fall stops");
+}

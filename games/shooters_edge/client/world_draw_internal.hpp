@@ -67,6 +67,7 @@
 #include "shooters_edge/client/picture_files.hpp"
 #include "shooters_edge/client/room_ear.hpp"
 #include "shooters_edge/client/screen_2d.hpp"
+#include "shooters_edge/client/window_frame_gen.hpp"
 #include "shooters_edge/client/world_extras.hpp"
 #include "shooters_edge/client/world_materials.hpp"
 #include "shooters_edge/client/world_tele_view.hpp"
@@ -272,6 +273,11 @@ struct WorldRead {
   bool far_later = false;  // the mesh left to the first frame that draws it (the classic look)
 };
 
+// One frame drawn into `target` (draw_world's work; draw_world puts frame generation round it).
+void draw_world_into(ge::gpu::Device& d, WorldDraw& f, ge::render::FrameView view,
+                     const FxFrame& fx, const shooters_edge::view::HandFrame* held, double dt,
+                     const ge::ui::DrawList& overlay, const wgpu::TextureView& target);
+
 namespace detail::world_draw {
 
 inline ge::audio::Synth* g_ear =
@@ -281,6 +287,8 @@ inline const UnderEar* g_under =
     nullptr;  // its muffle under water's settings (null: never muffled)
 
 inline double g_hdr_white = 0, g_hdr_room = 1;  // set_world_hdr's
+
+inline WindowFrameGen* g_frame_gen = nullptr;  // set_world_frame_gen's (vid_framegen)
 
 // Everything sized to the targets: made at create and again at a resize.
 // The modern frame's own passes (world_draw_build.cpp), made at the load or by make_modern_late.

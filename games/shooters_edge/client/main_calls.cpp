@@ -391,7 +391,7 @@ shooters_edge::client::LoadWindow window_at(MainRun& r, double t) {
   cl::LoadWindow at{device.get(),
                     static_cast<uint32_t>(w),
                     static_cast<uint32_t>(h),
-                    surface.format(),
+                    cl::world_format(r.late.frame_gen.get(), surface.format()),
                     &picture,
                     weapons,
                     &files,

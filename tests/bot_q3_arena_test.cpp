@@ -1,7 +1,7 @@
 // Rocket Arena 3's door as a bot's client meets it (bot/q3/arena_q3.hpp).
 //
 // ge:summary Tests for Rocket Arena 3's door: the scramble, the refusal's version, the joins
-// ge:keywords q3 rocket-arena ra3 scramble moveto jointeam test
+// ge:keywords q3 rocket-arena ra3 scramble moveto jointeam clan-arena test
 // ge:skill bots
 #include <string>
 
@@ -12,6 +12,7 @@ namespace {
 
 using shooters_edge::net::ra3_arena_of;
 using shooters_edge::net::ra3_scramble;
+using shooters_edge::net::ra3_team_of;
 using shooters_edge::net::ra3_version_of_refusal;
 using shooters_edge::net::Ra3Door;
 
@@ -34,6 +35,41 @@ TEST(the_first_one_on_one_arena_is_chosen) {
   CHECK(ra3_arena_of("arenas 1 \"Big Room\" 1 0 0") == 0);
   CHECK(ra3_arena_of("arenas 0") == -1);
   CHECK(ra3_arena_of("teams 1 \"Create a Team\" 0 0 0") == -1);
+}
+
+TEST(a_bot_of_a_team_goes_to_the_clan_arena) {
+  const char* list = "arenas 2 \"Evolution\" 0 3 1 \"Theatre Of Pain\" 1 0 0";
+  CHECK(ra3_arena_of(list, true) == 1);
+  CHECK(ra3_arena_of(list, false) == 0);
+  CHECK(ra3_arena_of("arenas 1 \"Evolution\" 0 0 0", true) == 0);  // none: the duel arena
+}
+
+TEST(a_clan_arenas_side_is_the_one_with_fewer_players) {
+  CHECK(ra3_team_of("teams 2 \"Red Team\" 2 0 1 \"Blue Team\" 1 0 2", 0) == 2);
+  CHECK(ra3_team_of("teams 2 \"Red Team\" 1 3 1 \"Blue Team\" 2 1 2", 5) == 1);
+  // An even split is shared out by the slot, so bots joining at once fill both sides.
+  CHECK(ra3_team_of("teams 2 \"Red Team\" 0 0 1 \"Blue Team\" 0 0 2", 0) == 1);
+  CHECK(ra3_team_of("teams 2 \"Red Team\" 0 0 1 \"Blue Team\" 0 0 2", 1) == 2);
+  // A rocket arena's list offers a new team, which a bot playing alone takes.
+  CHECK(ra3_team_of("teams 2 \"Create a Team\" 0 0 0 \"Mallo\" 1 0 3", 1) == 0);
+  CHECK(ra3_team_of("arenas 0", 0) == -1);
+}
+
+TEST(the_door_joins_a_clan_arena_by_the_sides_id) {
+  Ra3Door d;
+  d.on = true;
+  d.clan = true;
+  d.slot = 3;
+  d.key = 1971;
+  CHECK(d.next(0) == "start");
+  d.hear("arenas 2 \"Evolution\" 0 3 1 \"Theatre Of Pain\" 1 0 0");
+  CHECK(d.next(10) == "TXKOIETRBHSW 1");
+  d.hear("teams 2 \"Red Team\" 2 0 1 \"Blue Team\" 1 0 2");
+  CHECK(d.next(5000) == ra3_scramble("jointeam", 1971) + " 2");
+  CHECK(d.team == 2);
+  d.level();
+  CHECK(d.clan);
+  CHECK(d.slot == 3);
 }
 
 TEST(the_door_starts_then_joins_an_arena_then_a_team) {

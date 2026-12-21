@@ -406,6 +406,25 @@ int coop_leader(const BotTeam& t, const SquadClient& c) {
   return -1;
 }
 
+// (`pinned`) Held fast: its keys down for kPinned_s and the server moving it not a unit (q2ctf1's
+// swinging door opened into a bot rounding a mate, his own touch held it open, and he stood in
+// its leaf 40 s until shot). A new start, as a person stuck in the map takes one.
+constexpr double kPinned_s = 5;
+constexpr float kPinnedMove = 1;
+bool pinned(BotSeat& s, sh::Vec3f at, const sh::MoveCmd& cmd, int health, double now) {
+  const sh::Vec3f d = at - s.pinned_at;
+  const bool still = d.x * d.x + d.y * d.y + d.z * d.z <= kPinnedMove * kPinnedMove;
+  if (health <= 0 || (cmd.forward == 0 && cmd.side == 0) || !still || s.pinned_since < 0 ||
+      now < s.pinned_since) {
+    s.pinned_at = at;
+    s.pinned_since = now;
+    return false;
+  }
+  if (now - s.pinned_since < kPinned_s) return false;
+  s.pinned_since = -1;  // one new start a hold
+  return true;
+}
+
 // The helpers' round for this tick, once for the squad (party.hpp): the people are every player
 // who is none of its seats, the helpers its seats with a way through.
 void helper_round(BotTeam& t, const BotSeat& s) {
@@ -483,6 +502,9 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
                            t.round.people))
       c.command("kill");
   }
+  if (pinned(s, s.mirror->s.sv.edicts[static_cast<size_t>(me)].origin, cmd, c.health(),
+             s.mirror->s.sv.time))
+    c.command("kill");
   if (s.impulse != 0) {  // one asked for at the console goes before the fighter's own
     cmd.impulse = static_cast<uint8_t>(s.impulse);
     s.impulse = 0;

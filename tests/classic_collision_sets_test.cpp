@@ -462,3 +462,28 @@ TEST(a_whole_step_or_none_under_the_full_step_switch) {
   sh::q3_collision().move(open, sh::CollideMedium::ground, false);
   CHECK(open.stepped && open.origin.x > 100 - 15 && std::fabs(open.origin.z - 32) < 0.2f);
 }
+
+namespace {
+
+// Ground a little under the feet whose rise is exactly the float 0.7 (a hair under 0.7).
+sh::CollideTrace hair_under(void*, Vec3f start, Vec3f end) {
+  sh::CollideTrace t;
+  t.fraction = 0.5f;
+  t.end = start + (end - start) * 0.5f;
+  t.normal = {0, 0.71414286f, 0.7f};
+  t.entity = 0;
+  return t;
+}
+
+}  // namespace
+
+TEST(the_walkable_compare_in_double_under_the_wide_switch) {
+  sh::CollideBody b;
+  b.trace = &hair_under;
+  b.origin = {0, 0, 24};
+  sh::q3_collision().find_ground(b);
+  CHECK(b.ground == sh::CollideGround::walk);
+  b.options = sh::kCollideWalkWide;
+  sh::q3_collision().find_ground(b);
+  CHECK(b.ground == sh::CollideGround::steep && b.found == sh::CollideFound::steep);
+}

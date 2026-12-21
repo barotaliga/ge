@@ -194,6 +194,8 @@ class Q3SquadClient final : public SquadClient {
       }
       // A Rocket Arena server's door: start, then the scrambled joins keyed by its own `ec`.
       if (door.on && me >= 0) {
+        door.clan = !team_name.empty();
+        door.slot = me;
         door.key = std::atoi(cp::info_get(player_info(me), "ec").c_str());
         if (const std::string say = door.next(now); !say.empty()) q3_client_command(end, say);
       }
@@ -260,7 +262,16 @@ class Q3SquadClient final : public SquadClient {
     return present(i) ? plain(cp::info_get(player_info(i), "n")) : std::string();
   }
   std::string team_of(int i) const override {
-    return present(i) ? std::string(side_name(side_of(i))) : std::string();
+    if (!present(i)) return {};
+    if (door.on) return arena_side(i);
+    return side_name(side_of(i));
+  }
+  // On a Rocket Arena 3 server: the player's arena and its team there, as its info says (a team's
+  // number comes keyed, the same for everyone on it), so a clan arena's side are friends and a
+  // duel's two players are not.
+  std::string arena_side(int i) const {
+    const std::string& info = player_info(i);
+    return "arena " + cp::info_get(info, "a") + " team " + cp::info_get(info, "t");
   }
   bool spectator(int i) const override { return present(i) && side_of(i) == gc::kQ3TeamSpectator; }
   int frags(int i) const override {
@@ -270,6 +281,7 @@ class Q3SquadClient final : public SquadClient {
   // Its side in a team game; in any other its squad's name, which no player's side matches.
   std::string team() const override {
     const int me = slot();
+    if (door.on && me >= 0 && present(me)) return arena_side(me);
     return team_game() && me >= 0 && present(me) ? team_of(me) : team_name;
   }
   int health() const override { return end.stream.newest.player.stats[gc::kQ3StatHealth]; }

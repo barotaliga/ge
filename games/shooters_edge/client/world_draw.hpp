@@ -115,6 +115,10 @@ bool remake_world_models(ge::gpu::Device& device, WorldDraw& w, const SearchPath
 void set_world_hdr(double sdr_white, double headroom);
 
 void resize_world(ge::gpu::Device& device, WorldDraw& w, uint32_t width, uint32_t height);
+// vid_framegen (window_frame_gen.hpp): every world's frame from now on drawn into its shared
+// image and shown through it, the made frames between; null: drawn into the caller's target.
+struct WindowFrameGen;
+void set_world_frame_gen(WindowFrameGen* fg);
 // The models it draws (world_models.hpp): their shapes, for where a warp's ash lands.
 const WorldModels& world_models(const WorldDraw& w);
 // The same as cam_chase's camera stops at them (view_behind.hpp's `BehindMover`): each one

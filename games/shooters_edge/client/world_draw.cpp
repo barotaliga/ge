@@ -303,9 +303,9 @@ ThingsMuzzle world_own_muzzle(const WorldDraw* w) {
   return w != nullptr && w->materials ? materials_own_muzzle(*w->materials) : ThingsMuzzle{};
 }
 
-void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
-                const shooters_edge::view::HandFrame* held, double dt,
-                const ge::ui::DrawList& overlay, const wgpu::TextureView& target) {
+void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFrame& fx,
+                     const shooters_edge::view::HandFrame* held, double dt,
+                     const ge::ui::DrawList& overlay, const wgpu::TextureView& target) {
   GE_ZONE("world");
   // A 46 map is read for one look. One read for the modern look has no classic picture to show
   // (its materials' stages were never made): it stays in the modern look until the window has
@@ -963,6 +963,11 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     } else if (upscale) {
       gr::encode_taa(d, f.taa, f.pipelines, f.rec, e, f.frame);
     }
+    if (g_frame_gen != nullptr && !metalfx) {  // vid_framegen: the 3D passes submitted alone, so
+      const wgpu::CommandBuffer world3d = e.Finish();  // never waiting on the last made frame
+      d.queue.Submit(1, &world3d);
+      e = d.device.CreateCommandEncoder();
+    }
     const int input = upscale && !metalfx ? f.taa.written : 0;
     // The classic post reads no bloom (its share compiled out): none is made for it.
     if (p == 0)
@@ -984,6 +989,8 @@ void draw_world(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const FxFr
     if (tris) encode_bsp_tris(f, e, target);
     if (ui && (xray || tris)) gr::encode_ui(f.ui, f.pipelines, f.rec, e, target);
     if (f.has_map) ba::end_bsp_pages(d, f.bsp, e);
+    if (g_frame_gen != nullptr)
+      frame_gen_pack(d, *g_frame_gen, f.targets, f.rec, e);  // vid_framegen
     f.rec.end_frame(e);
     c = e.Finish();
   }
