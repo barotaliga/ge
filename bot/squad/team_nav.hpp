@@ -57,6 +57,7 @@ struct TeamNav {
   // (`hotspam`) the spots the server's hot file for the map names for blind rockets (spam.hpp
   // `hot_spam_targets`; empty: no file), added to every fighter's spam spots.
   std::vector<sh::Vec3f> hot_targets;
+  std::vector<sh::Vec3f> hot_camps;  // the file's camping spots (`hot_camp_spots`)
   std::vector<std::unique_ptr<TeamDive>> dives;
   std::vector<int32_t> item_dive;  // each item's dive, -1 none
   bool dives_made = false;

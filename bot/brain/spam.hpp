@@ -77,6 +77,24 @@ constexpr int32_t kHotLeast = 6;        // each with this many hits and kills at
 // within `kHotMerge`, the heaviest first, the floor under each (the file keeps player origins).
 std::vector<ge::shooter::Vec3f> hot_spam_targets(const HotSpots& hot);
 
+constexpr float kCampNear = 420;    // (`hotcamp`) a camping spot this near a held item is its
+constexpr double kCampDuel_s = 5;   // in a duel left for the item this long before it is due
+constexpr double kCampTwos_s = 15;  // in a 2on2 (an item kept more: back to it sooner)
+constexpr size_t kCampMost = 16;    // at most this many camping spots a map
+
+// (`hotcamp`) The camping spots a map's hot file names: attackers' ends with `kCampKills` kills or
+// more, merged within `kHotMerge`, the heaviest first. Their speed is not asked: QuakeWorld's
+// players fire on the move (the files' spots average 230-320 units/s), so `is_camp`'s slow
+// attacker finds one spot on dm6 and none on dm2 or e1m2.
+std::vector<ge::shooter::Vec3f> hot_camp_spots(const HotSpots& hot);
+
+// (`hotcamp`) A holder waiting on its item away, by the match's size (Niclas 2026-12-20: "4on4
+// should not leave its good items of course. But 2on2 and duels should ... 2on2 should keep it
+// more than duels"): in a duel or a 2on2 (`small_match`), its item gone and not due within
+// `kCampDuel_s` (a duel) or `kCampTwos_s` (a 2on2), to the hot file's camping spot nearest the
+// item within `kCampNear`, where the kills are made from; false (the item waited on) otherwise.
+bool hold_camp(Fighter& f, int32_t area, double t);
+
 // The map's spots worth a rocket (teleporters' exits, the powers' spawns), off its entity text.
 void spam_init(Fighter& f, const char* entities);
 

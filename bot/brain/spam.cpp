@@ -14,8 +14,10 @@
 #include <vector>
 
 #include "bot/brain/entities.hpp"
+#include "bot/brain/fighter_parts.hpp"
 #include "bot/brain/knowledge.hpp"
 #include "bot/brain/map_plan.hpp"
+#include "bot/brain/mind.hpp"
 #include "bot/brain/team.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
@@ -45,7 +47,7 @@ bool clear(const ge::shooterbots::BotView& s, sh::Vec3f from, sh::Vec3f to) {
 // (Niclas 2026-12-20: "the more rockets, the more spamming rockets at entries where players
 // usually are seen"): `kShowGap_s` up to `kShowRockets`, down to half of it at twice that.
 double show_gap_s(const Fighter& f, const Stats& st) {
-  if (!f.features[Feature::duelhunt] || !f.team || f.team->members.size() > 2) return kShowGap_s;
+  if (!f.features[Feature::duelhunt] || !small_match(f)) return kShowGap_s;
   const double rockets = std::max(1.0, static_cast<double>(launcher_rounds(st)));
   return kShowGap_s * std::clamp(kShowRockets / rockets, 0.5, 1.0);
 }
@@ -98,6 +100,32 @@ void spam_init(Fighter& f, const char* entities) {
   for (const ItemSpot& it : f.items)
     if (it.kind == ItemKind::quad || it.kind == ItemKind::pent)
       f.spam_spots.push_back({it.at.x, it.at.y, it.at.z + 8});
+}
+
+std::vector<sh::Vec3f> hot_camp_spots(const HotSpots& hot) {
+  const std::vector<HotPoint> points = layer_points(hot, HotLayer::attack);
+  std::vector<sh::Vec3f> out;
+  for (const HotSpot& spot : cluster_points(points, kHotMerge))
+    if (out.size() < kCampMost && spot.kills >= kCampKills) out.push_back(spot.at);
+  return out;
+}
+
+bool hold_camp(Fighter& f, int32_t area, double t) {
+  if (!f.hot_camps || !f.features[Feature::hotcamp] || area < 0 || !f.bot.pilot.pilot.g ||
+      !small_match(f))
+    return false;
+  const ItemSpot& it = f.items[static_cast<size_t>(area)];
+  const double leave_s = f.mind.players > 2 ? kCampTwos_s : kCampDuel_s;
+  if (it.present || it.back_at - t < leave_s) return false;
+  const sh::Vec3f* best = nullptr;
+  for (const sh::Vec3f& c : *f.hot_camps)
+    if (dist(c, it.at) < kCampNear && (!best || dist(c, it.at) < dist(*best, it.at))) best = &c;
+  if (!best) return false;
+  const int32_t node = sb::nav_nearest(*f.bot.pilot.pilot.g, *best);
+  if (node < 0) return false;
+  fighter_parts::go_to(f, node);
+  if (f.team) f.team->stats.hot_camps++;
+  return true;
 }
 
 std::vector<sh::Vec3f> hot_spam_targets(const HotSpots& hot) {

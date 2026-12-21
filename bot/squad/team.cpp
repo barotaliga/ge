@@ -204,6 +204,7 @@ bool load_map(BotTeam& t, const SquadClient& c, const std::string& file) {
     std::string why, text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     if (in && !sb::read_hotspots(text, hot, why)) say(t, "bots: " + hot_file + ": " + why);
     nav->hot_targets = sb::hot_spam_targets(hot);
+    nav->hot_camps = sb::hot_camp_spots(hot);
     if (!nav->hot_targets.empty())
       say(t, "bots: " + std::to_string(nav->hot_targets.size()) + " hot spots from " + hot_file);
   }
