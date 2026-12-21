@@ -70,26 +70,33 @@ struct RtcwServe
   server::RtcwGameRules rules;
   server::RtcwCollide collide;
 
-  static constexpr ge::gen3::PickRules kPick = {
-      .flags = {.to_nobody = server::kRtcwSvNoClient,
-                .to_one = server::kRtcwSvSingleClient,
-                .to_all_but_one = server::kRtcwSvNotSingleClient,
-                .client_mask = 0,
-                .to_everyone = server::kRtcwSvBroadcast,
-                .portal = server::kRtcwSvPortal,
-                .stand_in = server::kRtcwSvVisDummy,
-                .stand_in_many = server::kRtcwSvVisDummyMultiple},
-      .portal_range = false,
-      .unseen = kRelease == RtcwRelease::kSingle,
-      .cap = server::kRtcwSnapshotCap};
+  static constexpr ge::gen3::PickRules kPick =
+      server::rtcw_pick_rules(kRelease == RtcwRelease::kSingle);
 
-  // The rules' calls (gen3/serve.hpp names each).
+  // The rules' calls (gen3/serve.hpp names each), grouped by what they answer.
+  // Entities and sight: the game state read straight off `rules.game`.
+  int rules_entity_max() const { return ge::classic::kRtcwMaxEntities; }
+  int rules_entity_count() const { return rules.entity_count; }
+  Entity& rules_state(int n) { return rules.game.ents[size_t(n)].s; }
+  bool rules_linked(int n) const { return rules.game.ents[size_t(n)].r.linked; }
+  int32_t rules_link_count(int n) const { return rules.game.ents[size_t(n)].r.link_count; }
+  void rules_bounds(int n, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) const;
+  ge::gen3::PickEnt rules_pick(int n) const;
+  Player rules_player(int slot) const { return rules.game.clients[size_t(slot)]; }
+  ge::gen3::PickEye rules_eye(const Player& player) const;
+  std::vector<server::RtcwDoor>& rules_doors() { return rules.doors; }
+
+  // A level and its clock.
   void rules_start(bool restart, uint32_t seed, const std::string& server_info);
-  void rules_end();
   void rules_frame(int32_t level_ms);
+  void rules_end();
+  ge::server::LobbyPhase rules_phase() const;
+  bool rules_warmup_opens() const { return false; }
+  void rules_warmup_until(int32_t) {}
+
+  // Seats: a client's way in, its commands and words, its way out.
   int rules_seats() const;
   bool rules_has(int slot) const;
-  void rules_forget(int slot);
   std::string rules_connect(int slot, std::string info, bool first);
   void rules_begin(int slot, bool fresh);
   void rules_move(int slot, const ge::classic::RtcwCommand& cmd,
@@ -97,35 +104,27 @@ struct RtcwServe
   void rules_words(int slot, const std::vector<std::string_view>& words);
   void rules_info(int slot, std::string info);
   void rules_gone(int slot);
-  bool rules_console(const std::vector<std::string_view>& words);
-  ge::server::LobbyPhase rules_phase() const;
-  std::vector<int32_t>& rules_changed() { return rules.texts_changed; }
-  const std::string& rules_text(int32_t n) const { return rules.texts[size_t(n)]; }
-  std::vector<server::RtcwClientText>& rules_out() { return rules.out; }
-  std::vector<server::RtcwClientText>& rules_drops() { return rules.drops; }
-  void rules_out_read() {}
-  std::vector<server::RtcwDoor>& rules_doors() { return rules.doors; }
-  std::string& rules_printed() { return rules.printed; }
-  std::vector<std::string>& rules_console_lines() { return rules.console; }
-  std::string& rules_fault() { return rules.fault; }
-  int rules_entity_max() const { return ge::classic::kRtcwMaxEntities; }
-  int rules_entity_count() const { return rules.entity_count; }
-  bool rules_linked(int n) const { return rules.game.ents[size_t(n)].r.linked; }
-  int32_t rules_link_count(int n) const { return rules.game.ents[size_t(n)].r.link_count; }
-  void rules_bounds(int n, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) const;
-  Entity& rules_state(int n) { return rules.game.ents[size_t(n)].s; }
-  ge::gen3::PickEnt rules_pick(int n) const;
-  Player rules_player(int slot) const { return rules.game.clients[size_t(slot)]; }
-  ge::gen3::PickEye rules_eye(const Player& player) const;
-  void rules_info_pairs(std::string& info) const;
-  void rules_system_pairs(std::string& info) const;
-  bool rules_no_info(int slot) const;
-  bool rules_warmup_opens() const { return false; }
-  void rules_warmup_until(int32_t) {}
-  bool rules_console_line(const std::string&, const std::vector<std::string>&) { return false; }
+  void rules_forget(int slot);
   int32_t rules_score(int slot) const { return rules.game.clients[size_t(slot)].persistant[0]; }
   const std::string& rules_name(int slot) const { return rules.seats[size_t(slot)].name; }
   void rules_set_ping(int, int32_t) {}
+  bool rules_no_info(int slot) const;
+
+  // Words the rules hand out: numbered texts, lines to clients, the console.
+  std::vector<int32_t>& rules_changed() { return rules.texts_changed; }
+  const std::string& rules_text(int32_t n) const { return rules.texts[size_t(n)]; }
+  std::vector<server::RtcwClientText>& rules_out() { return rules.out; }
+  void rules_out_read() {}
+  std::vector<server::RtcwClientText>& rules_drops() { return rules.drops; }
+  std::string& rules_printed() { return rules.printed; }
+  std::string& rules_fault() { return rules.fault; }
+  bool rules_console(const std::vector<std::string_view>& words);
+  std::vector<std::string>& rules_console_lines() { return rules.console; }
+  bool rules_console_line(const std::string&, const std::vector<std::string>&) { return false; }
+  void rules_info_pairs(std::string& info) const;
+  void rules_system_pairs(std::string& info) const;
+
+  // The host the kit's round runs on.
   ge::gen3::ServerEnd<RtcwEndGame<kRelease>>& serve_end() { return host.end; }
   const ge::gen3::ServerEnd<RtcwEndGame<kRelease>>& serve_end() const { return host.end; }
   std::function<std::string(int, const std::string&)>& serve_admit() { return host.end.admit; }
