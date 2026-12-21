@@ -2421,7 +2421,7 @@ fn finish_lit(in: Frag, f: ModernFace, e: vec3f) -> vec3f {
   if (frame != 0u && frame <= arrayLength(&frames)) {
     let rect = frames[frame - 1u];
     let r = f.nm * (2.0 * dot(f.nm, to_eye)) - to_eye;
-    let seen = texel(vec2f(0.5 + r.z * 0.5, 0.5 - r.y * 0.5) * rect.zw, rect, 0.0).rgb;
+    let seen = bilinear(vec2f(0.5 + r.z * 0.5, 0.5 - r.y * 0.5) * rect.zw, rect, 0u).rgb;
     let laid = srgb_to_linear(linear_to_srgb(seen) * f.finish);
     // unlit, it shows as a face the map left at full light does
     c += lit_face(laid, select(vec3f(bsp.veil.w), e, (in.marks & 4u) != 0u));

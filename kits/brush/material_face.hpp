@@ -56,13 +56,15 @@ enum class FaceKind : uint8_t { solid, cutout, window, hidden };
 
 // One picture of a face made of several: how it joins what is under it, and how many times it
 // repeats across the picture the face is sized by.
-enum class FaceJoin : uint8_t { over, by_alpha, multiplied, added };
+// `by_clear` covers where the picture's alpha is clear, and shows what is under it where it is
+// solid.
+enum class FaceJoin : uint8_t { over, by_alpha, by_clear, multiplied, added };
 struct FaceLayer {
   std::string picture;
   FaceJoin join = FaceJoin::over;
   float repeats[2] = {1, 1};
   bool shines = false;           // its stage is the face's shine (MaterialFace::shine)
-  bool over_reflection = false;  // its stage multiplies the face's reflection too
+  bool over_reflection = false;  // its stage lies over the face's reflection, or multiplies it
 };
 
 struct MaterialFace {
@@ -85,7 +87,8 @@ struct MaterialFace {
   bool glow_played = false;
   // Light the material adds BEFORE the stage that paints the face, where that stage leaves
   // holes (a cutout, a window): a swirl behind a teleporter's turning rings, a glow under a
-  // grate. `picture` cannot hold it (it lies under the face, in its holes); a renderer that
+  // grate. Or a picture that runs under one lit by its vertices: a stone head with a fire inside.
+  // `picture` cannot hold it (it lies under the face, in its holes); a renderer that
   // plays stages over its frame plays such a material whole and leaves the face out.
   bool light_under = false;
   // THE SHINE: a stage that multiplies its picture into the light under it and adds that light
@@ -99,8 +102,14 @@ struct MaterialFace {
   // pictures, `FaceLayer::over_reflection`; by the map's light, `reflection_lit`). A renderer of
   // one picture cannot hold it (it moves with the eye) nor play it over its frame (it is under the
   // multiplies): it draws `reflection` by the view and lays it as the material does.
+  // A metal is the same with the reflection first: its material's first stage, whole, and every
+  // picture blended or multiplied over it (`layers[0].over_reflection`). What shows of the
+  // reflection is then what those pictures let through.
   std::string reflection;  // the picture; "" none
   bool reflection_lit = false;
+  // How many times the picture repeats across all the view can mirror (the script's scale; under
+  // 1 only that part of it shows, larger): `face_picture` writes the picture as it is then seen.
+  float reflection_repeats[2] = {1, 1};
 };
 
 // `files` says which pictures are there (a sky whose far box is not in the files is read from

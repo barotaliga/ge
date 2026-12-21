@@ -59,8 +59,8 @@ struct MapPicture {
   // (material_face.hpp's MaterialFace::shine and ::reflection): the highlight and the reflection
   // are laid times this, 255 their whole colour. Never with `glow`.
   // - `reflection`: the picture laid by the view's reflection (RGBA8, `reflection_width` x
-  //   `reflection_height`; empty: none), `reflection_name` its file, lit by the map's light when
-  //   `reflection_lit`.
+  //   `reflection_height`; empty: none), `reflection_name` its file and how it was
+  //   repeated (faces of one name share one), lit by the map's light when `reflection_lit`.
   std::vector<uint8_t> shine;
   std::string reflection_name;
   std::vector<uint8_t> reflection;

@@ -108,6 +108,29 @@ TEST(light_added_while_the_frame_is_scaled_by_the_colour_is_two_draws) {
   CHECK(is(p.part[1], Factor::src_alpha, Factor::one, OverColour::light));
 }
 
+// A frame's records: a mesh by the widest material but a sky's (no mesh is drawn by one), and
+// never more than the device binds at once, or its buffer is refused and nothing is drawn.
+TEST(a_frames_records_fit_what_the_device_binds) {
+  using ba::detail::material_draw::records_room;
+  ba::MaterialScene scene;
+  scene.materials.resize(2);
+  scene.materials[0].material.stages.resize(1);
+  scene.materials[1].material.stages.resize(4);
+  scene.materials[1].material.sky = true;
+  scene.runs.resize(1);
+  ba::MeshRoom meshes;
+  const uint64_t open = uint64_t(1) << 32;
+  const size_t none = records_room(scene, meshes, true, open);
+  meshes.meshes = 1000;
+  const size_t each = ba::detail::material_draw::records_of(scene.materials[0], true);
+  CHECK(records_room(scene, meshes, true, open) == none + 1000 * each);
+  const uint64_t small = 100 * sizeof(ba::StageRecord) + 7;
+  CHECK(records_room(scene, meshes, true, small) == 100);
+  scene.portals.resize(1);
+  CHECK(records_room(scene, meshes, true, open) > 2 * 1000 * each);
+  CHECK(records_room(scene, meshes, true, small) == 100);
+}
+
 // How each draw of a stage gives way to the frame's flat fog (material_draw_internal.hpp's
 // `flat_fade`), by the blend its part draws with.
 uint32_t flat_of(const ba::OverPart& part) {

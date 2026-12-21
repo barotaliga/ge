@@ -76,9 +76,11 @@ struct FogRows {
   // A 46 map's fog brushes (Map::fogs), each by its material's colour and depth in `book` (null:
   // none): a uniform fog glowing its own colour, as thick at its depth as the game's opaque. The
   // game's fog is a flat colour, never lit, so the room's light takes only `brush_albedo` of it
-  // (the rest of its colour would come out redder under warm lamps).
+  // (the rest of its colour would come out redder under warm lamps). Its glow is set, as the
+  // liquids' are, against the rooms the eye is adapted to at night: whoever draws it by day
+  // multiplies it by `own_light_gain`.
   const MaterialBook* book = nullptr;
-  double brush_glow = 6000;   // cd/m2 a metre of extinction, at the colour's full white
+  double brush_glow = 5;      // cd/m2 a metre of extinction, at the colour's full white
   double brush_albedo = 0.1;  // the share of the colour it scatters of the light round it
 };
 

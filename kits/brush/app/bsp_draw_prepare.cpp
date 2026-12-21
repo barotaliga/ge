@@ -9,6 +9,7 @@
 
 #include "brush/app/atlas_pages.hpp"
 #include "brush/app/bsp_draw_internal.hpp"
+#include "brush/app/bsp_sky.hpp"
 
 namespace ge::brush::app {
 
@@ -179,8 +180,11 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
         to.push_back(l);
       }
     };
-    scaled(d.lava, o.lava_lights ? o.lava_glow : 0, d.lava_points);
-    scaled(d.slime, o.slime_glow, d.slime_points);
+    // By day as many times brighter as the eye is darker than by the rooms' light, as their
+    // surfaces are drawn (bsp_sky.hpp's `own_light_gain`).
+    const double own = own_light_gain(view);
+    scaled(d.lava, o.lava_lights ? o.lava_glow * own : 0, d.lava_points);
+    scaled(d.slime, o.slime_glow * own, d.slime_points);
     // The dynamic lights as point lights of the classic's brightness: the radius its reach.
     for (const DynamicLight& dl : d.dynamic) {
       PointLight l;

@@ -87,6 +87,11 @@ uint32_t shown(const MaterialScene& scene, const SceneRun& run, const Layer& lay
                const std::vector<uint32_t>& frames, float seconds);
 const MaterialSwap* swap_of(const MaterialView& view, const MaterialScene& scene, uint32_t row);
 size_t records_of(const SceneMaterial& m, bool over);
+// The records one frame may stage, both views of a scene with a portal: the most its runs, its
+// meshes, its swaps and its moving lights come to, and never over the `most_bytes` a device binds
+// at once (a buffer past it is refused, and the picture stands still).
+size_t records_room(const MaterialScene& scene, const MeshRoom& meshes, bool over,
+                    uint64_t most_bytes);
 
 }  // namespace detail::material_draw
 

@@ -155,7 +155,10 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
     f.area_fog_liquids = liquids;
     f.area_fogs = ba::bsp_fog(f.scene, rows);
     if (f.materials)
-      for (const gr::FogVolume& v : materials_brush_fogs(*f.materials)) f.area_fogs.push_back(v);
+      for (gr::FogVolume v : materials_brush_fogs(*f.materials)) {
+        for (double& c : v.glow) c *= gain;
+        f.area_fogs.push_back(v);
+      }
     f.area_fog_read = true;
     f.area_fog_lids = {};
   }

@@ -392,6 +392,33 @@ size_t records_of(const SceneMaterial& m, bool over) {
   return (stages + 1) * (m.material.sky ? 5 : 1) + (m.sky_box ? 6 : 0);
 }
 
+size_t records_room(const MaterialScene& scene, const MeshRoom& meshes, bool over,
+                    uint64_t most_bytes) {
+  // A record a drawn stage of every run and one for its fog, and six more for a sky's box.
+  size_t most = 1;
+  for (const SceneRun& run : scene.runs) most += records_of(scene.materials[run.material], over);
+  // And the meshes that are not the map, each drawn by any material the scene holds but a sky's,
+  // which no mesh is drawn by (`stage_mesh`).
+  size_t widest = 0;
+  for (const SceneMaterial& m : scene.materials)
+    if (!m.material.sky) widest = std::max(widest, records_of(m, over));
+  most += size_t(meshes.meshes) * widest;
+  // And the runs a swap draws by another material (`MaterialView::swaps`): the widest of those
+  // added for the map's swaps, as many runs as the scene has.
+  size_t widest_added = 0;
+  for (const auto& [name, row] : scene.entity_materials)
+    widest_added = std::max(widest_added, records_of(scene.materials[row], over));
+  if (widest_added > 0)
+    most += std::min<size_t>(scene.runs.size(), kSwappedRunsRoom) * widest_added;
+  // The lights that move: a draw a light a run it reaches, some sixty runs a light.
+  if (!over) most += size_t(std::min<uint32_t>(meshes.lights, uint32_t(kMostMovingLights))) * 64;
+  if (over) most += scene.portals.size();  // their windows
+  if (!scene.portals.empty()) most *= 2;   // the view through one is staged too
+  // Every mesh by the widest material is far over what a frame comes to, so a device that binds
+  // less than that much at once gets what it can bind; past it a frame leaves draws out.
+  return std::max<size_t>(std::min<size_t>(most, size_t(most_bytes / sizeof(StageRecord))), 1);
+}
+
 }  // namespace detail::material_draw
 
 namespace detail::material_draw {
@@ -467,35 +494,17 @@ void create_material_draw(gpu::Device& device, gpu::PipelineSet& pipelines, Mate
   for (wgpu::Buffer& frame : d.frames) {
     frame = r::make_buffer(device, "material.frame", sizeof(GpuFrame), wgpu::BufferUsage::Uniform);
   }
-  // A scene with a portal draws two views a frame: everything a frame stages has room for both.
-  const size_t views = scene.portals.empty() ? 1 : 2;
-  // A record a drawn stage of every run and one for its fog, and six more for a sky's box: the
-  // most a frame stages.
-  size_t most = 1;
   d.model_runs.clear();
   for (size_t r = 0; r < scene.runs.size(); ++r) {
     const SceneRun& run = scene.runs[r];
-    const SceneMaterial& m = scene.materials[run.material];
-    most += records_of(m, d.over);
     if (d.model_runs.size() <= run.model) d.model_runs.resize(size_t(run.model) + 1);
     d.model_runs[run.model].push_back(uint32_t(r));
   }
-  // And the meshes that are not the map, each drawn by any material the scene holds.
-  size_t widest = 0;
-  for (const SceneMaterial& m : scene.materials) widest = std::max(widest, records_of(m, d.over));
-  most += size_t(meshes.meshes) * widest;
-  // And the runs a swap draws by another material (`MaterialView::swaps`): the widest of those
-  // added for the map's swaps, as many runs as the scene has.
-  size_t widest_added = 0;
-  for (const auto& [name, row] : scene.entity_materials)
-    widest_added = std::max(widest_added, records_of(scene.materials[row], d.over));
-  if (widest_added > 0)
-    most += std::min<size_t>(scene.runs.size(), kSwappedRunsRoom) * widest_added;
-  // The lights that move: a draw a light a run it reaches, some sixty runs a light.
   d.light_room = d.over ? 0 : std::min<uint32_t>(meshes.lights, uint32_t(kMostMovingLights));
-  most += size_t(d.light_room) * 64;
-  if (d.over) most += scene.portals.size();  // their windows
-  most *= views;
+  // A scene with a portal draws two views a frame: everything a frame stages has room for both.
+  const size_t views = scene.portals.empty() ? 1 : 2;
+  const size_t most =
+      records_room(scene, meshes, d.over, device.limits.maxStorageBufferBindingSize);
   d.record_room = uint32_t(most);
   d.records = r::make_buffer(device, "material.records", most * sizeof(StageRecord),
                              wgpu::BufferUsage::Storage);
