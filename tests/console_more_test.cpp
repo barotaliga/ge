@@ -178,7 +178,7 @@ TEST(commands_reach_a_setting_by_a_games_own_spelling) {
   Cvars& cv = c.cvars();
   cv.add({.name = "scr_draw2d", .fallback = "2"});
   cv.add({.name = "gamma", .fallback = "1"});
-  cv.add({.name = "flood", .fallback = "10 1 4"});
+  cv.add({.name = "flood", .fallback = "10 1 4", .kind = CvarKind::text});
   cv.add({.name = "gun_x", .fallback = "1"});
   cv.add({.name = "gun_y", .fallback = "2"});
   cv.add_mapped_synonym("cg_draw2D", "scr_draw2d", {{"0", "0"}, {"1", "2"}});

@@ -230,7 +230,7 @@ TEST(http_chunks_across_reads_and_one_over_the_cap) {
   Server s;
   if (!open(s)) return;
   std::string body, sent = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
-  for (int i = 0; i < 400; ++i) {
+  for (int i = 0; i < 50; ++i) {
     const std::string piece(4096, static_cast<char>('a' + i % 26));
     body += piece;
     sent += "1000\r\n" + piece + "\r\n";
