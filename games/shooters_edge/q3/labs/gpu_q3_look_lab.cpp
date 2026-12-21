@@ -126,6 +126,23 @@ std::vector<ba::MovingLight> lights_of(const std::string& text, bool placed) {
   return out;
 }
 
+// The distance fog `text` names (brush/app/distance_fog.hpp), `red green blue far` or, a value of
+// 1 or less, `red green blue density`; "" none.
+ba::DistanceFog fog_named(const std::string& text) {
+  br::FogVars words;
+  float* const into[4] = {&words.colour[0], &words.colour[1], &words.colour[2], &words.value};
+  const char* at = text.c_str();
+  for (float* to : into) {
+    char* end = nullptr;
+    *to = float(std::strtod(at, &end));
+    if (end == at) return {};
+    at = *end == ',' ? end + 1 : end;
+  }
+  words.set = true;
+  words.linear = words.value > 1;
+  return ba::distance_fog(words);
+}
+
 void run(gl::Lab& lab) {
   const std::string basedir = lab.arg("basedir");
   const std::string orig = lab.arg("orig");
@@ -176,7 +193,12 @@ void run(gl::Lab& lab) {
   std::vector<ba::PlacedModel> placed;
   if (lab.arg_num("models") != 0) placed = ge::classic::app::q3_rest_models(map);
   const std::vector<ba::PortalPlace> portals = ge::classic::app::q3_rest_portals(map);
+  ba::FrameFog fog;
+  fog.air = fog_named(lab.arg("fog"));
+  fog.sky = fog_named(lab.arg("sky-fog"));
+  if (lab.arg_num("fog-ahead") != 0) fog.measure = ba::FogMeasure::ahead;
   for (View& v : views) {
+    v.eye.distance = fog;
     v.eye.models = placed;
     v.eye.portals = portals;
   }
@@ -644,6 +666,9 @@ const gl::LabSpec kSpec{
       "the game's frame"},
      {"torso", "", "the same for its torso (stand, gesture, attack, drop, raise)"},
      {"move", "0", "with --legs: which of eight ways it moves, 0 ahead, round by eighths"},
+     {"fog", "", "distance fog over the classic picture: `red green blue far` (or a density <= 1)"},
+     {"sky-fog", "", "with --fog of a density: the sky's own, `red green blue density`"},
+     {"fog-ahead", "0", "1: the fog's distance straight ahead, not from the eye"},
      {"width", "640", "the frame's width, px"},
      {"height", "480", "the frame's height, px"},
      {"picmip", "1", "the texture-detail setting: sides halved this many times"}},

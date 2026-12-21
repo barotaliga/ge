@@ -29,6 +29,7 @@
 // - **Fog**: a run lying in a fog volume is covered, after its stages, by one more draw of the
 //   fog's colour through the fog picture (where its material takes one); its blended stages fade
 //   at their vertices.
+// - **The fog that grows with distance** (distance_fog.hpp) turns each stage's own colour.
 // - **Deforms** are the vertex shader's; a sprite material's faces are rebuilt each frame.
 // - **Out of sight, not drawn** (`run_drawn`): the world's surfaces the eye's place cannot see
 //   (`MaterialView::sight`) and those wholly off the picture are left out, and curved patches
@@ -66,6 +67,7 @@
 #include <tuple>
 #include <vector>
 
+#include "brush/app/distance_fog.hpp"
 #include "brush/app/material_light.hpp"
 #include "brush/app/material_lines.hpp"
 #include "brush/app/material_morph_draw.hpp"
@@ -189,6 +191,9 @@ struct MaterialView {
   // height, the volume's column read at a pixel's place on it.
   float area_fog[2] = {};
   float area_screen[2] = {};
+  // The fog that grows with distance (distance_fog.hpp), of the classic picture alone: a draw
+  // played over another frame stands in that frame's own.
+  FrameFog distance;
 };
 
 // A DRAW OVER ANOTHER FRAME (material_over.hpp): made with this, a draw fills no picture of its
@@ -316,6 +321,7 @@ struct MaterialDraw {
   uint32_t record_room = 0;
   uint32_t sky_faces_drawn = 0;  // of the last frame prepared
   float far_units = 0;           // the last frame's own view's far plane (its depth is 1 there)
+  float clear[3] = {};           // what the last frame prepared starts as (a linear fog's colour)
   uint32_t fog_passes = 0, sprites_drawn = 0;
   uint32_t meshes_drawn = 0;     // meshes that are not the map
   uint32_t light_draws = 0;      // draws of a moving light over a run

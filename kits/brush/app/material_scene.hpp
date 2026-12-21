@@ -397,7 +397,8 @@ struct StageDeform {
 // depth[3]) and the eye's (`eye_depth`), by whether the eye is `outside` the fog. `fade`: how
 // the stage's own colour gives way at each vertex (FogFade's number). `flat`: how the draw's
 // colour gives way to the flat fog of a frame it is played over (material_draw_internal.hpp's
-// `flat_fade`), set for each draw whether or not it lies in a fog volume.
+// `flat_fade`), or in the classic picture which distance fog it takes; set for each draw whether
+// or not it lies in a fog volume.
 struct StageFog {
   float distance[4] = {};
   float depth[4] = {};
