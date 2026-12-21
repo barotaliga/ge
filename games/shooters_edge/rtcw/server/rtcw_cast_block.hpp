@@ -31,6 +31,14 @@
 // - **Asked to step aside** (`RtcwBlock::aside_until`): a character asked walks to the end it
 //   found for a second, whatever it does.
 //
+// - **After a client's move** (the player's or a character's): a character it touched and is
+//   aware of (directly seen, by its reaction) sees it at once; one of its side standing still
+//   (under 5), not keeping its place and not already asked within the next 0.1 s is asked to step
+//   aside (`rtcw_cast_makes_way`) and walks for a second to where its search, with no goal, found.
+//   A character touching a brush mover uses it (`rtcw_cast_uses`), as doors are opened, unless it
+//   is a static brush, a button, a prop or a leading tram car that can be broken (health under
+//   999).
+//
 // Not yet: the danger it averts and the enemy it keeps in sight (fights), the leader a follower
 // heads for while it steps aside (it searches with no goal), and swimming.
 //
@@ -135,7 +143,27 @@ int32_t rtcw_cast_blocker(const RtcwBlockNow& now, const RtcwPredict& run,
 bool rtcw_cast_blocked(RtcwBlock& b, RtcwBlockShared& shared, const RtcwBlockNow& now,
                        const RtcwBlockHost& host, ge::core::Rng& rng, ge::shooter::Vec3f& dir);
 
-// The speed it steps aside at.
+// Whether bodies of sides `a` and `b` are friends: one side, or a neutral not held as an enemy
+// (`held`: the first holds the second as one).
+bool rtcw_cast_same_side(int32_t a, int32_t b, bool held);
+
+// Whether a character of the mover's side (`same_side`) standing at `speed` is asked to step
+// aside from the mover at `now`.
+bool rtcw_cast_makes_way(const RtcwBlock& other, bool same_side, float speed, int32_t now);
+
+// What a character touching a brush mover finds: its class and its health.
+struct RtcwTouchedMover {
+  bool brush = false;  // a mover with a brush model
+  bool fixed = false;  // a static brush or a button
+  bool prop = false;
+  bool tram = false;  // a leading tram car (one that can be broken)
+  int32_t health = 0;
+};
+// Whether it uses it.
+bool rtcw_cast_uses(const RtcwTouchedMover& m);
+
+// The speed it steps aside at, and how long one asked walks aside.
 inline constexpr float kRtcwStepAsideSpeed = 200;
+inline constexpr int32_t kRtcwAsideMs = 1000;
 
 }  // namespace shooters_edge::server

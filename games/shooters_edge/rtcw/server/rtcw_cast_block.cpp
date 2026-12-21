@@ -8,6 +8,7 @@
 
 #include "core/libm/libm.hpp"
 #include "gen3/angles.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 
@@ -37,7 +38,7 @@ struct Others {
   int32_t asked_lately_ms;
   int32_t aside_ms;
 };
-constexpr Others kOthers{10, 500, 1000};
+constexpr Others kOthers{10, 500, kRtcwAsideMs};
 
 // The search's rest: a fixed part and a random part, and the random grace taken off.
 struct Rest {
@@ -69,6 +70,15 @@ struct Steer {
   int32_t spread_ms;
 };
 constexpr Steer kFromEntity{100, 200}, kFromClient{300, 400};
+
+// Made way for: the speed it stands under, and the slack on an asking under way.
+struct Way {
+  float standing;
+  int32_t asking_slack_ms;
+};
+constexpr Way kWay{5, 100};
+// The health under which a tram car is a prop.
+constexpr int32_t kTramPropHealth = 999;
 
 // The swap of the fan's side: every half of this period.
 constexpr int32_t kSidePeriodMs = 1000;
@@ -259,6 +269,22 @@ bool rtcw_cast_blocked(RtcwBlock& b, RtcwBlockShared& shared, const RtcwBlockNow
   const double yaw = static_cast<double>(b.steer_yaw) * (ge::gen3::kPi / 180.0);
   dir = {static_cast<float>(core::libm::cos(yaw)), static_cast<float>(core::libm::sin(yaw)), 0};
   return true;
+}
+
+bool rtcw_cast_same_side(int32_t a, int32_t b, bool held) {
+  if (a == b) return true;
+  const auto neutral = static_cast<int32_t>(gc::RtcwCastTeam::kNeutral);
+  return (a == neutral || b == neutral) && !held;
+}
+
+bool rtcw_cast_makes_way(const RtcwBlock& other, bool same_side, float speed, int32_t now) {
+  if (!same_side || other.keeps_place || speed >= kWay.standing) return false;
+  return other.aside_until < now + kWay.asking_slack_ms;
+}
+
+bool rtcw_cast_uses(const RtcwTouchedMover& m) {
+  if (!m.brush || m.fixed || m.prop) return false;
+  return !m.tram || m.health >= kTramPropHealth;
 }
 
 }  // namespace shooters_edge::server
