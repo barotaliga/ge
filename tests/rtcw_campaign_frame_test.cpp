@@ -144,6 +144,7 @@ hans
 	spawn
 	{
 		trigger player hello
+		noavoid
 		followcast player
 	}
 }
@@ -227,6 +228,7 @@ TEST(casts_join_and_look) {
   CHECK(hans.s.number == 1 && hans.s.type == gc::kRtcwTypePlayer);
   CHECK(hans.r.origin.z == 9.0f && hans.r.linked);
   CHECK(game.ents[2].r.linked);  // fritz waits asleep for his script, standing there solid
+  CHECK(c.blocks[1].keeps_place && !c.blocks[2].keeps_place);      // hans is asked to step aside
   CHECK(game.ents[static_cast<size_t>(spawner)].r.contents == 0);  // the spawner is gone
   CHECK(game.clients[1].stats[gc::kRtcwStatHealth] > 0);
   // The next frame's pass: the player sees hans, hans (looking the player's way) sees the player.

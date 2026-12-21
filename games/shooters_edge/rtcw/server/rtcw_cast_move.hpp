@@ -168,7 +168,8 @@ struct RtcwMoveGoal {
 };
 struct RtcwMoveOut {
   bool failure = false;
-  bool view_set = false;  // `ideal` is where it now wants to look
+  bool view_set = false;     // `ideal` is where it now wants to look
+  bool on_obstacle = false;  // the move stands it on an obstacle
   ge::shooter::Vec3f ideal;
 };
 
