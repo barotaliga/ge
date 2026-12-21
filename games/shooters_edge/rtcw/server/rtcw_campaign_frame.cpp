@@ -915,4 +915,63 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
   drive_casts(game, c, bodies);
 }
 
+namespace {
+
+// The mover in `slot` touched the client `other`: when it is aware of it, the other sees it, and
+// a character of its side standing still makes way.
+void touched_client(RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bodies,
+                    int32_t slot, int32_t other, const RtcwWatchHost& host) {
+  const RtcwWatchBody& me = bodies[static_cast<size_t>(slot)];
+  const RtcwWatchBody& it = bodies[static_cast<size_t>(other)];
+  if (!it.in_use) return;
+  RtcwMood& mood = c.moods[static_cast<size_t>(slot)];
+  const RtcwSeen& seen = c.minds[static_cast<size_t>(slot)].seen[static_cast<size_t>(other)];
+  float reaction = 0;
+  if (me.thinks) {
+    const RtcwCampaignCast& cast =
+        c.casts[static_cast<size_t>(c.cast_in[static_cast<size_t>(slot)])];
+    reaction = cast.setup.attributes[static_cast<size_t>(gc::RtcwCastAttribute::kReactionTime)];
+  }
+  const sh::Vec3f to = other == mood.enemy ? it.body.origin : seen.seen_pos;
+  const float apart = sh::length(to - me.body.origin);
+  if (!rtcw_cast_aware(seen, reaction, mood.attack_count, apart, game.level_time, true)) return;
+  if (me.thinks && mood.enemy >= 0 && bodies[static_cast<size_t>(mood.enemy)].health <= 0)
+    mood.enemy = -1;  // touching anything ends looking over a body
+  RtcwWatchFrame f;
+  f.time = game.level_time;
+  rtcw_watch_sees(bodies, c.minds, other, slot, c.rng, f, host);
+  const bool held = (c.minds[static_cast<size_t>(slot)].seen[static_cast<size_t>(other)].marks &
+                     kRtcwSeenEnemy) != 0;
+  if (!it.thinks || !rtcw_cast_same_side(me.team, it.team, held)) return;
+  if (rtcw_cast_makes_way(c.blocks[static_cast<size_t>(other)], true, sh::length(it.velocity),
+                          game.level_time))
+    rtcw_campaign_ask_aside(game, c, other);
+}
+
+}  // namespace
+
+void rtcw_campaign_moved(RtcwGame& game, RtcwCampaign& campaign, int32_t slot,
+                         std::span<const int32_t> touched) {
+  if (!game.single() || slot < 0 || slot >= kRtcwWatchSlots || touched.empty()) return;
+  RtcwCampaign& c = campaign;
+  Host host(game, c);
+  MoodCalls calls{&game, &c, &host};
+  WatchCalls watch{&c, mood_host(calls), game.level_time};
+  const RtcwWatchHost seen_host{&watch, &watch_call};
+  std::array<RtcwWatchBody, kRtcwWatchSlots> bodies;
+  for (int32_t s = 0; s < kRtcwWatchSlots; ++s)
+    bodies[static_cast<size_t>(s)] = watch_body(game, c, s);
+  const int32_t ground = game.clients[static_cast<size_t>(slot)].ground_entity;
+  const bool character = bodies[static_cast<size_t>(slot)].thinks;
+  for (const int32_t e : touched) {
+    if (e == ground || e < 0 || e == gc::kRtcwEntityWorld) continue;
+    if (e < kRtcwWatchSlots) {
+      touched_client(game, c, bodies, slot, e, seen_host);
+    } else if (character && e >= kRtcwGameClients && e < static_cast<int32_t>(game.sp.size()) &&
+               rtcw_cast_uses(rtcw_campaign_touched_mover(game, e))) {
+      c.uses.push_back({e, slot});
+    }
+  }
+}
+
 }  // namespace shooters_edge::server

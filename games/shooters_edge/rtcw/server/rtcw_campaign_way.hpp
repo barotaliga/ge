@@ -22,6 +22,7 @@
 
 #include "gen3/bot_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_move.hpp"
 
@@ -43,5 +44,12 @@ struct RtcwBlockedEar {
 void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
                                 int32_t slot, const RtcwHandsOf& of, const RtcwMoveGoal& goal,
                                 bool on_obstacle, RtcwBlockedEar ear);
+
+// The character in `entity` asked to make way (its search has no goal): true when it found
+// somewhere, which it then walks to for a second.
+bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity);
+
+// What a character finds in the brush mover `entity` it touched (rtcw_cast_uses).
+RtcwTouchedMover rtcw_campaign_touched_mover(const RtcwGame& game, int32_t entity);
 
 }  // namespace shooters_edge::server
