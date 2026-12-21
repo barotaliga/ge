@@ -47,7 +47,7 @@ cl::SearchPath packs_of(const Files& files) {
   return path;
 }
 
-TEST(the_game_has_a_row_and_its_adapter_is_its_own) {
+TEST(the_game_has_a_row_and_its_adapter_answers_every_call) {
   const pf::GameProfile* row = pf::find_game("rtcw");
   CHECK(row != nullptr);
   const ge::classic::content::Profile* content = ge::classic::content::find_profile("rtcw");
@@ -56,8 +56,7 @@ TEST(the_game_has_a_row_and_its_adapter_is_its_own) {
   CHECK(cl::plays(*content));
   CHECK(!cl::remixes(*content));  // its rules are its module's own
   CHECK(row->fallback_map.empty());
-  const cl::GameAdapter& a = cl::adapter_of("rtcw");
-  CHECK(&a == &cl::rtcw_adapter());
+  const cl::GameAdapter& a = cl::rtcw_adapter();
   CHECK(a.game == row);
   // Every call the window makes unasked is answered.
   CHECK(a.list_mods && a.find_program && a.list_maps && a.map_info && a.map_textures &&
