@@ -129,6 +129,11 @@ struct MoveSettings {
   // of the origin at `waterjump_lip` up and open at `waterjump_open` up (24, 8, 32; Quake II's
   // 30, 4, 20: a lip more than 20 over a chest-deep swimmer's origin is no way out there).
   float waterjump_reach = 24, waterjump_lip = 8, waterjump_open = 32;
+  // Where the water levels are read over the origin (`water_level`): the second at `water_waist`
+  // (the box's middle, 4; Quake II's -1, Quake III's 1), the third at `water_eyes` (22; Quake
+  // III's 26). Quake II's swimmer floats five units higher than Quake's, and its water jump onto a
+  // bank needs that height: read at Quake's, no way out of q2dm1's railgun pool was proven.
+  float water_waist = 4, water_eyes = 22;
   // THE COLLISION the move runs over (collision.hpp): another game's slide, step and ground
   // check, with that set's own switches. Null: Quake's own, under the switches above.
   const CollisionSet* collision = nullptr;
@@ -188,11 +193,14 @@ struct MoveResult {
   bool ladder = false;  // the command held a ladder's rungs (shooter/ladder.hpp)
 };
 
-// How deep a player standing at `origin` is in water, as the move works it out: 0 dry, 1 the feet
-// (one unit over the box's bottom), 2 the box's middle, 3 the eyes (22 over the origin); and the
-// water's contents at the feet (`kContentsEmpty` when dry). A client reads its own player's depth
-// off its prediction with it even when no command has run since the server's state.
+// How deep a player standing at `origin` is in water, as Quake's move works it out: 0 dry, 1 the
+// feet (one unit over the box's bottom), 2 the box's middle, 3 the eyes (22 over the origin); and
+// the water's contents at the feet (`kContentsEmpty` when dry). A client reads its own player's
+// depth off its prediction with it even when no command has run since the server's state.
 int water_level(const MoveWorld& world, Vec3f origin, int* watertype = nullptr);
+// The same, read at a game's own heights (`MoveSettings::water_waist`, `water_eyes`).
+int water_level(const MoveWorld& world, Vec3f origin, const MoveSettings& set,
+                int* watertype = nullptr);
 
 // One command of at most 50 ms (`run_command` splits a longer one).
 MoveResult player_move(MoveState& state, const MoveCmd& cmd, const MoveSettings& settings,
