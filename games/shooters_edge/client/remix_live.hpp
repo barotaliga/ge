@@ -15,7 +15,7 @@
 // `remix_sync`), the running server is given the lines that differ (`listen_remix`), and the
 // console says which of the settings changed wait (`remix_waits_line`).
 //
-// ge:summary Classic remix changed during a map: what applies at once, what waits, the server's lines
+// ge:summary Classic remix changed during a map: what applies at once, what waits, server lines
 // ge:keywords remix live-settings live_remix remix_waits_line listen_remix changed_lines mid-map
 // ge:keywords cr_physics cr_sounds cr_player cr_enabled next-map waits
 // ge:skill shooter classicenhance
