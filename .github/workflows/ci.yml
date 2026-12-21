@@ -329,7 +329,7 @@ jobs:
       CCACHE_BASEDIR: ${{ github.workspace }}
       # The debug preset's ASan objects fill about 1.1 GB; at 500 MB the row evicted most of what
       # main saved and hit 20%.
-      CCACHE_MAXSIZE: ${{ matrix.preset == 'debug' && '1500M' || (runner.os == 'Linux' && '1200M' || '800M') }}
+      CCACHE_MAXSIZE: ${{ matrix.preset == 'debug' && '1500M' || (startsWith(matrix.os, 'ubuntu') && '1200M' || '800M') }}
     steps:
       # The debug row's 1,200 ASan test executables outgrow the runner's free disk (ld died of a
       # bus error 300 links from the end): the image's Android, .NET, Haskell and CodeQL kits,
