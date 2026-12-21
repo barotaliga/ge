@@ -106,6 +106,16 @@ TEST(a_bot_team_joins_a_server_sets_up_readies_and_takes_console_lines) {
   bool ready_line = false;
   for (const std::string& l : team.log) ready_line |= l.find(": ready") != std::string::npos;
   CHECK(ready_line);
+  // While it waits they show off (bot/brain/warmup.hpp); the match on, each has its own way back.
+  int shown = 0;
+  for (int i = 0; i < 20; i++) {
+    run(100);
+    for (const auto& s : team.seats) shown += s->warmup.on ? 1 : 0;
+  }
+  CHECK(shown > 0);
+  cn::qw_set_serverinfo(*server, "status", "20 min left");
+  run(100);
+  for (const auto& s : team.seats) CHECK(!s->warmup.on);
 
   // One bot's setting: that bot alone set up again.
   cn::bot_team_command(team, "bot2 skill novice");

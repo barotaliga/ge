@@ -14,12 +14,6 @@
       "why": "numbers: the lab's own map picture (its pixel size and the jumper levels it draws); layout literals of ours, no routine shared"
     },
     {
-      "file": "games/shooters_edge/q2/server/q2_quake_arms.cpp",
-      "name": "sq_quake_body",
-      "level": "warn",
-      "why": "struct: Quake's carrying limits written into a Quake II body when Quake's arms are worn, one ammo slot a line (Quake's own caps); a record filled field by field, which any later game's own ammo caps read like under renaming"
-    },
-    {
       "file": "games/shooters_edge/q3/defs/q3_video_modes.hpp",
       "name": "(file scope)",
       "level": "fail",

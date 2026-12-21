@@ -439,6 +439,10 @@ struct Listen {
   const void* events_sink = nullptr;
   int64_t bonuses = 0;  // the items he took (the server's `bf`), since the window opened
   int64_t hits = 0;     // the blows he dealt that the rules report (`te_damage_dealt`): hit markers
+  // Quake II's rules frames in which he was hurt (not a mega health counting down), since the
+  // window opened, and the last one counted.
+  int64_t hurts = 0;
+  int64_t q2_hurt_frame = -1;
   double cshift[4] = {130, 80, 50, 0};  // v_cshift: the tint in open air (red, green, blue, of 255)
   // The sounds the server started for the player (the protocol's sound message to slot 0) since
   // the window last played them (listen_sound.hpp empties it), and the map's looping sounds.

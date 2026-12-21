@@ -78,8 +78,9 @@ struct VoiceStanding {
   // The blows the player took (`cr_hurt`, remix_hurt.hpp): how many his game told with their way
   // (a count that only rises within a level), the newest one's cost (armour and health) and where
   // it came from (map units); his health, his eye and his view (pitch down, yaw, roll; degrees),
-  // for a blow's size and side.
-  int64_t blows = 0;
+  // for a blow's size and side. `hurts` counts the frames a game that tells no way (Quake II) says
+  // he was hurt in: a health that falls without one was counted down (a mega health's), no blow.
+  int64_t blows = 0, hurts = 0;
   int32_t blow_cost = 0;
   ge::shooter::Vec3f blow_from{};
   int32_t health = 0;
