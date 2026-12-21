@@ -286,7 +286,9 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   if (elsewhere) heard_here.stop();  // a demo or a server joined is heard instead
   const bool remix_ready =
       cl::remix_waits(listen.map != nullptr, !next_map.empty()) || remix_sync();
-  if (!next_map.empty() && !loader.map.valid() && !elsewhere && remix_ready) {  // remix first
+  // A map asked for while a game is copied in waits for its files (the switch keeps it).
+  if (!next_map.empty() && !loader.map.valid() && !elsewhere && remix_ready &&
+      !copy_in.running()) {  // remix first
     cl::load_map(loader, files, next_map, t);
     next_map.clear();
     // The console put away (it stays down, full, while the map loads): the new level is played,

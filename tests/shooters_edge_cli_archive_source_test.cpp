@@ -114,6 +114,37 @@ TEST(a_folder_keeps_its_files_at_any_depth_and_inside_archives) {
   CHECK(cli::archive_in_folder(in_dir_tar, "qw"));
 }
 
+TEST(web_addresses_are_told_from_paths_and_pages_from_recordings) {
+  CHECK(cli::url_source("https://example.org/demos/"));
+  CHECK(cli::url_source("HTTP://example.org/a.qwd"));
+  CHECK(!cli::url_source("demos/new"));
+  CHECK(!cli::url_source("archive:qw-demos"));
+  const auto bytes = [](std::string_view s) { return std::vector<uint8_t>(s.begin(), s.end()); };
+  CHECK(cli::looks_like_page(bytes("\n<!DOCTYPE html><html><body></body></html>")));
+  CHECK(cli::looks_like_page(bytes("<a href=\"x.qwd\">x</a>")));
+  CHECK(!cli::looks_like_page(bytes("PK\x03\x04 zip")));
+  CHECK(!cli::looks_like_page(std::vector<uint8_t>{0x1a, 0x00, '<', 'a', ' '}));
+}
+
+TEST(a_pages_links_to_recordings_are_read_against_its_address) {
+  const std::string page =
+      "<html><a href=\"?C=N;O=D\">Name</a> <a href=\"/demos/\">Parent</a>"
+      "<a href=\"duel%201.qwd\">duel 1</a><A HREF='../old/pack.zip'>pack</A>"
+      "<a href=/srv/x.ged>x</a> <a href=\"//mirror.example.net/b.QWD#top\">b</a>"
+      "<a href=\"https://other.example.com/c.qwd?dl=1&amp;v=2\">c</a>"
+      "<a href=\"notes.txt\">notes</a><a href=\"mailto:a@b.qwd\">m</a>"
+      "<a href=\"duel%201.qwd\">again</a><a href=\"./sub/./d.mvd\">mvd</a></html>";
+  const std::vector<std::string> links =
+      cli::page_links_of(page, "https://example.org/demos/2006/index.html?sort=1");
+  CHECK(links.size() == size_t{5});
+  CHECK(links[0] == "https://example.org/demos/2006/duel%201.qwd");
+  CHECK(links[1] == "https://example.org/demos/old/pack.zip");
+  CHECK(links[2] == "https://example.org/srv/x.ged");
+  CHECK(links[3] == "https://mirror.example.net/b.QWD");
+  CHECK(links[4] == "https://other.example.com/c.qwd?dl=1&v=2");
+  CHECK(cli::page_links_of("<a href=\"a.qwd\">", "http://host")[0] == "http://host/a.qwd");
+}
+
 TEST(the_proxy_named_wins_over_the_environment) {
   CHECK(cli::archive_net("127.0.0.1:3128").proxy == std::string("127.0.0.1:3128"));
 }

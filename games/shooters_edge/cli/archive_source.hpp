@@ -15,6 +15,9 @@
 //   (`recordings_in`: every `.qwd` and `.ged` inside).
 // - A FOLDER: `archive:<item>/<folder>` keeps the files under that folder of the item, at any
 //   depth, or under that folder inside an archive in the item (`archive_in_folder`).
+// - A WEB ADDRESS: `http://...` or `https://...` names a recording, a zip of them, or a web page
+//   of links (a folder listing, a demo site's page): the page's links to files a run reads
+//   (`page_links_of`, one level, no deeper) are fetched like the rest.
 // - THE NETWORK: the proxy from `--proxy`, else the environment's `https_proxy` (`HTTPS_PROXY`);
 //   the trusted roots are the system's (or the file `SSL_CERT_FILE` names, net/tls_stream.hpp).
 //
@@ -22,7 +25,7 @@
 //
 // ge:summary Recordings from an Internet Archive item: the index from its metadata, a file fetched
 // ge:keywords internet-archive archive-org metadata download stream recordings index bots-train
-// ge:keywords qwd ged sha1 proxy
+// ge:keywords qwd ged sha1 proxy url web-page listing links
 // ge:skill agent-interface shooterbots
 // ge:test tests/shooters_edge_cli_archive_source_test.cpp
 #pragma once
@@ -75,6 +78,15 @@ std::string archive_file_url(const std::string& item, const std::string& name,
 // zip.
 bool recordings_in(const std::string& name, std::vector<uint8_t> bytes,
                    std::vector<ArchiveRecording>& out, std::string& error);
+// Whether `word` is a web address a run fetches (`http://` or `https://`, any case).
+bool url_source(std::string_view word);
+// Whether fetched bytes are a web page (HTML) rather than a recording or a zip.
+bool looks_like_page(const std::vector<uint8_t>& bytes);
+// A web page's links to files a run reads (archive_wanted on the link's last path segment, its
+// escapes undone), each read against the page's own address `base` (absolute, `//host/...`,
+// `/path` and relative links, `.` and `..` folded), without duplicates, sorted.
+std::vector<std::string> page_links_of(std::string_view page, const std::string& base);
+
 // The network setup: `proxy` when given, else the environment's.
 ArchiveNet archive_net(const std::string& proxy);
 
