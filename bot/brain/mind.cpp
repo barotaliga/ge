@@ -15,7 +15,7 @@
 #include "bot/brain/knowledge.hpp"
 #include "bot/brain/map_plan.hpp"
 #include "bot/brain/team.hpp"
-#include "bot/brain/where.hpp"
+#include "shooterbots/where.hpp"
 #include "core/prng.hpp"
 #include "shooterbots/senses.hpp"
 

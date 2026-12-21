@@ -46,7 +46,7 @@
 
 #include "ai/why.hpp"
 #include "bot/brain/bot_view.hpp"
-#include "bot/brain/roles.hpp"
+#include "shooterbots/roles.hpp"
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
 #include "shooterbots/net.hpp"

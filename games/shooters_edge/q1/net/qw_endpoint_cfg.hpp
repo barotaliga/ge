@@ -25,7 +25,8 @@ std::span<const ge::server::GameRule> endpoint_rules();
 int endpoint_entities_max(const ge::server::ServerConfig& c);
 bool is_endpoint_rule(const std::string& name);
 // `ServerGame::recorded`: with `sv_hotspots`, a finished recording added to its map's hot spots
-// in `<root>/id1/hotspots/` (client/hot_append.hpp); the line the server prints.
+// in `<root>/id1/hotspots/` (client/hot_append.hpp); with `sv_botnets`, the bots' where head in
+// `<root>/id1/nets/` refined on it (client/net_refine.hpp); the lines the server prints.
 std::string qw_recorded(void* game, const ge::server::ServerConfig& c, const std::string& path);
 // The endpoint's own settings from the rules: false with `error` on a value out of range.
 bool endpoint_settings(const ge::server::ServerConfig& c, ServerConfig& cfg, std::string& error);

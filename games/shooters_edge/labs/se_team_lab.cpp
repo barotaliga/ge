@@ -44,7 +44,7 @@
 #include "bot/brain/fighter.hpp"
 #include "bot/brain/knowledge.hpp"
 #include "bot/brain/team.hpp"
-#include "bot/brain/where.hpp"
+#include "shooterbots/where.hpp"
 #include "bot/q1/match.hpp"
 #include "bot/runs/pilot_run.hpp"
 #include "brush/write.hpp"
