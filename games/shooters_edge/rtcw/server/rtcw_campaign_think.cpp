@@ -13,6 +13,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_idle.hpp"
 
 namespace shooters_edge::server {
@@ -200,6 +201,9 @@ void look_round(RtcwGame& game, RtcwCampaign& c, int32_t slot, bool may_pick) {
                       now, c.rng, {&lines, yaw_line});
 }
 
+// A character not aggressive past this goes to a noise crouching.
+constexpr float kCrouchingAggression = 0.8F;
+
 float attribute_of(const RtcwCampaignCast& cast, gc::RtcwCastAttribute a) {
   return cast.setup.attributes[static_cast<size_t>(a)];
 }
@@ -253,8 +257,13 @@ void inspect_friend(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cas
       return rtcw_campaign_go_idle(game, c, cast, slot, true);
     case RtcwInspectStep::kMove:
       if (!way_to(game, c, cast, slot, f, ear)) {
-        const sh::Vec3f dir = game.ents[static_cast<size_t>(f)].r.origin - to_vec(ps.origin);
-        c.drives[static_cast<size_t>(slot)].ideal = ge::gen3::to_angles(dir);
+        const sh::Vec3f origin = to_vec(ps.origin);
+        const sh::Vec3f at = game.ents[static_cast<size_t>(f)].r.origin;
+        if (!idle.route_seen) {
+          idle.route_seen = rtcw_campaign_first_seen(c, cast, at, origin, idle.route_at);
+          if (!idle.route_seen) idle.route_at = at;
+        }
+        c.drives[static_cast<size_t>(slot)].ideal = ge::gen3::to_angles(idle.route_at - origin);
       }
       break;
     case RtcwInspectStep::kBody:
@@ -272,6 +281,139 @@ void inspect_friend(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cas
   }
   look_round(game, c, slot, true);
 }
+// The character's script waits until `until` (ms) while it looks into something.
+void pause_script(RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t until) {
+  if (cast.script >= 0) c.scripts[static_cast<size_t>(cast.script)].script.pause_until = until;
+}
+
+// Script event `kind` heard at once, its script's wait set aside for it.
+RtcwMoodAnswer forced_event(RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot,
+                            RtcwCastEvent kind, const Ear& ear) {
+  RtcwScript* script =
+      cast.script >= 0 ? &c.scripts[static_cast<size_t>(cast.script)].script : nullptr;
+  const int32_t paused = script != nullptr ? script->pause_until : 0;
+  if (script != nullptr) script->pause_until = 0;
+  const RtcwMoodAnswer a = ear.ear->event(ear.ear->ctx, slot, kind, rtcw_campaign_name_of(c, slot));
+  if (script != nullptr) script->pause_until = paused;
+  return a;
+}
+
+// A character that never had an enemy faces as it spawned.
+void look_home(const RtcwGame& game, RtcwCampaign& c, int32_t slot) {
+  const RtcwMood& mood = c.moods[static_cast<size_t>(slot)];
+  if (mood.enemy >= 0 || mood.last_enemy >= 0) return;
+  const float* a = game.ents[static_cast<size_t>(slot)].s.angles;
+  c.drives[static_cast<size_t>(slot)].ideal = {a[0], a[1], a[2]};
+}
+
+// Whether two places are joined by sight (every place is, with no space).
+bool joined(const RtcwGame& game, sh::Vec3f a, sh::Vec3f b) {
+  return game.space == nullptr || ge::gen3::space_sees(*game.space, a, b);
+}
+
+// A character looking into a bullet: it faces the strike, then the shot's start as it goes
+// alert, then waits; it ends idle.
+void inspect_impact(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot,
+                    const Ear& ear) {
+  RtcwHearing& h = c.hearings[static_cast<size_t>(slot)];
+  RtcwCastDrive& d = c.drives[static_cast<size_t>(slot)];
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  const sh::Vec3f origin = to_vec(ps.origin);
+  const int32_t now = game.level_time;
+  bool facing = false;
+  if (h.turning) {
+    d.ideal = ge::gen3::to_angles(h.impact_end - origin);
+    const float off = d.ideal.y - d.view.y;
+    facing = off > -1 && off < 1;
+  }
+  switch (rtcw_cast_impact_step(h, facing, now)) {
+    case RtcwImpactStep::kTurn:
+      pause_script(c, cast, h.wait_until);
+      return;
+    case RtcwImpactStep::kLookBack: {
+      d.ideal = ge::gen3::to_angles(h.impact_start - origin);
+      if (c.minds[static_cast<size_t>(slot)].state < gc::RtcwCastState::kAlert) {
+        if (!ear.ear->alert(ear.ear->ctx, slot)) {
+          look_home(game, c, slot);
+          pause_script(c, cast, 0);
+          rtcw_campaign_go_idle(game, c, cast, slot, false);
+          return;
+        }
+        if (c.thinks[static_cast<size_t>(slot)].func != RtcwCastFunc::kInspectImpact) return;
+      }
+      if (ps.legs_timer != 0) h.wait_until = now + ps.legs_timer;
+      pause_script(c, cast, h.wait_until);
+      break;
+    }
+    case RtcwImpactStep::kWatch:
+      break;
+    case RtcwImpactStep::kDone:
+      look_home(game, c, slot);
+      rtcw_campaign_go_idle(game, c, cast, slot, false);
+      return;
+  }
+  if (c.moods[static_cast<size_t>(slot)].enemy >= 0)
+    rtcw_campaign_go_idle(game, c, cast, slot, false);  // the fight is held for now
+}
+
+// A character looking into a noise: it goes there (or looks at the first point of the route it
+// sees), its script hears `inspectsoundend`, and it looks round until its wait is over.
+void inspect_noise(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot,
+                   Ear& ear) {
+  RtcwHearing& h = c.hearings[static_cast<size_t>(slot)];
+  RtcwCastDrive& d = c.drives[static_cast<size_t>(slot)];
+  RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  const sh::Vec3f origin = to_vec(ps.origin);
+  RtcwNoiseNow now;
+  now.now = game.level_time;
+  now.distance = sh::length(h.noise_at - origin);
+  now.settled = ps.ground_entity != gc::kRtcwEntityNone;
+  now.has_enemy = c.moods[static_cast<size_t>(slot)].enemy >= 0;
+  switch (rtcw_cast_noise_step(h, now, d.ideal.y, c.rng)) {
+    case RtcwNoiseStep::kFight:
+      rtcw_campaign_go_idle(game, c, cast, slot, false);  // the fight is held for now
+      return;
+    case RtcwNoiseStep::kMove: {
+      if (attribute_of(cast, gc::RtcwCastAttribute::kAggression) <= kCrouchingAggression) {
+        t.stride = RtcwStride::kCrouch;
+        t.stride_frame = true;
+      }
+      RtcwBotWorld& w = c.worlds[static_cast<size_t>(cast.world)];
+      RtcwMoveGoal goal;
+      goal.at = h.noise_at;
+      if (w.lib != nullptr) {
+        goal.area = rtcw_cast_goal_area(*w.aas, nullptr, game.level_time, goal.at);
+        if (move_over_map(game, c, cast, slot, goal, ear)) return;
+      }
+      sh::Vec3f at;
+      if (rtcw_campaign_first_seen(c, cast, h.noise_at, origin, at)) {
+        h.looking = true;
+        d.ideal = ge::gen3::to_angles(at - origin);
+        return;
+      }
+      look_home(game, c, slot);
+      rtcw_campaign_go_idle(game, c, cast, slot, false);
+      return;
+    }
+    case RtcwNoiseStep::kArrived:
+      if (forced_event(c, cast, slot, RtcwCastEvent::kInspectSoundEnd, ear).denied)
+        rtcw_campaign_go_idle(game, c, cast, slot, false);
+      return;
+    case RtcwNoiseStep::kLook:
+      return;
+    case RtcwNoiseStep::kDone:
+      look_home(game, c, slot);
+      rtcw_campaign_go_idle(game, c, cast, slot, false);
+      return;
+  }
+}
+
+// Whether a character doing `f` may start looking into a bullet, or into a noise.
+bool rests(RtcwCastFunc f) {
+  return f == RtcwCastFunc::kIdle || f == RtcwCastFunc::kChase || f == RtcwCastFunc::kChaseIdle;
+}
+
 // A character standing by what it chased: idle, waiting, chasing it again, or facing.
 void chase_idle(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot) {
   RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
@@ -390,9 +532,16 @@ void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast
     case RtcwCastFunc::kInspectFriend:
       inspect_friend(game, c, cast, slot, e);
       break;
+    case RtcwCastFunc::kInspectImpact:
+      inspect_impact(game, c, cast, slot, e);
+      break;
+    case RtcwCastFunc::kInspectNoise:
+      inspect_noise(game, c, cast, slot, e);
+      break;
   }
   step_aside(game, c, cast, slot, e);
-  if (rtcw_cast_head_looks(c.moods[static_cast<size_t>(slot)].enemy >= 0,
+  if (t.func != RtcwCastFunc::kInspectImpact &&
+      rtcw_cast_head_looks(c.moods[static_cast<size_t>(slot)].enemy >= 0,
                            attribute_of(cast, gc::RtcwCastAttribute::kTactical),
                            c.idles[static_cast<size_t>(slot)].no_head_look))
     game.clients[static_cast<size_t>(slot)].entity_flags |= kRtcwFlagHeadLook;
@@ -421,6 +570,49 @@ void rtcw_campaign_inspect_asked(RtcwGame& game, RtcwCampaign& c, const RtcwCamp
   rtcw_cast_chase_start(t, friend_slot, kRtcwInspectReach, false);
   t.func = RtcwCastFunc::kInspectFriend;
   rtcw_cast_turned(t, c.moves[static_cast<size_t>(slot)], game.level_time);
+}
+
+void rtcw_campaign_impact_heard(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
+                                int32_t slot, const RtcwCastEar& ear) {
+  RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
+  if (!rests(t.func)) return;
+  RtcwHearing& h = c.hearings[static_cast<size_t>(slot)];
+  rtcw_cast_impact_start(h, game.level_time);
+  pause_script(c, cast, h.wait_until);
+  if (!ear.event(ear.ctx, slot, RtcwCastEvent::kBulletImpactSound, "").found)
+    ++c.waiting;  // its animation
+  const sh::Vec3f origin = to_vec(game.clients[static_cast<size_t>(slot)].origin);
+  if (!joined(game, h.impact_start, origin) && h.impact_from >= 0) {
+    sh::Vec3f at;
+    if (rtcw_campaign_first_seen(c, cast, game.ents[static_cast<size_t>(h.impact_from)].r.origin,
+                                 origin, at))
+      h.impact_start = at;
+  }
+  RtcwCastMove& m = c.moves[static_cast<size_t>(slot)];
+  rtcw_cast_idle(t, m, game.level_time, false);
+  t.func = RtcwCastFunc::kInspectImpact;
+  rtcw_cast_turned(t, m, game.level_time);
+}
+
+void rtcw_campaign_noise_heard(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
+                               int32_t slot, const RtcwCastEar& ear) {
+  RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
+  if (!rests(t.func) && t.func != RtcwCastFunc::kInspectNoise) return;
+  c.moods[static_cast<size_t>(slot)].heard_at = 0;
+  const Ear e{&ear, &c};
+  const RtcwMoodAnswer a = forced_event(c, cast, slot, RtcwCastEvent::kInspectSoundStart, e);
+  if (a.denied) return;
+  if (c.minds[static_cast<size_t>(slot)].state < gc::RtcwCastState::kAlert)
+    ear.alert(ear.ctx, slot);
+  if (!a.found) ++c.waiting;  // its animation
+  RtcwHearing& h = c.hearings[static_cast<size_t>(slot)];
+  h.wait_until = game.level_time + kRtcwInspectScriptWaitMs;
+  pause_script(c, cast, h.wait_until);
+  h.looking = false;
+  RtcwCastMove& m = c.moves[static_cast<size_t>(slot)];
+  rtcw_cast_idle(t, m, game.level_time, false);
+  t.func = RtcwCastFunc::kInspectNoise;
+  rtcw_cast_turned(t, m, game.level_time);
 }
 
 }  // namespace shooters_edge::server
