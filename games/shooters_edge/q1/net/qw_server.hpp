@@ -172,7 +172,9 @@ struct ServerConfig {
   // Every file name in the server's game folder (lower case), for `listskins`; unset: none.
   std::function<std::vector<std::string>()> list_files;
   std::string hostname = "Shooter's Edge";
-  std::string gamedir = "edge";  // the game directory serverdata names
+  // The game folder serverdata names: a mod's own, or the one every QuakeWorld server without a mod
+  // names (any other makes a client leave its own folder and look for that one).
+  std::string gamedir = "qw";
   std::string password, spectator_password;
   std::string rcon_password;  // the remote console's (qw_admin.hpp; empty: none offered)
   std::string ban_file;

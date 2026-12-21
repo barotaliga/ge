@@ -119,6 +119,11 @@ TEST(a_spectators_view_reaches_every_viewer_whole_through_a_tv_node) {
   CHECK_MSG(r.watcher.client.stage == cn::ClientStage::active,
             std::string("the watcher is at ") + cn::client_stage_name(r.watcher.client.stage));
   CHECK(r.watcher.client.full_frames + r.watcher.client.delta_frames > 500);
+  // It names the game's own player and eyes models, so a server's check of them tells no one off,
+  // and it is told the game folder a server without a mod names.
+  const std::string& seat = r.server.clients[r.watcher.client.playernum].userinfo;
+  CHECK(cn::info_get(seat, "pmodel") == "13845" && cn::info_get(seat, "emodel") == "6967");
+  CHECK(r.watcher.client.gamedir == "qw");
   cn::watcher_stop(r.watcher);
   r.feed();
   tv::tv_end(r.node);

@@ -224,9 +224,9 @@ bool keep_fetched_pack(ge::classic::content::SearchPath& files, const std::strin
 }
 
 // Whether the server's game folder `gamedir` is the window's own game: none named, the game's own
-// or its base folder, or a folder the install does not hold (our own server names `edge` when it
-// runs no mod): then what it sends is kept in, and read from, the game the window plays, so the
-// level finds it. Only a mod the player has is a folder of its own.
+// or its base folder, or a folder the install does not hold (a QuakeWorld server with no
+// mod names `qw`, which few hold): then what it sends is kept in, and read from, the game the
+// window plays, so the level finds it. Only a mod the player has is a folder of its own.
 static bool own_game_dir(const std::string& basedir, const std::string& gamedir,
                          const std::string& game, std::string_view base) {
   if (gamedir.empty() || gamedir == game || gamedir == base) return true;
