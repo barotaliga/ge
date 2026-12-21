@@ -41,17 +41,20 @@ std::unique_ptr<WindowFrameGen> open_frame_gen(ge::gpu::Device& device, bool on,
                                                bool side_present, bool hdr,
                                                wgpu::TextureFormat surface_format) {
   if (!on) return nullptr;
+  // What keeps the frames as drawn before the side device is asked, first match wins.
+  const std::pair<bool, const char*> held[] = {
+      {classic, "classic mode (vid_classic 1) shows the frames as drawn"},
+      {hdr, "the interpolator makes 8-bit frames and vid_hdr shows 16-bit ones"},
+      {side_present, "vid_sidepresent shows the frames through the Vulkan swap chain"},
+  };
   std::string why;
-  if (classic) {
-    why = "classic mode (vid_classic 1) shows the frames as drawn";
-  } else if (hdr) {
-    why = "the interpolator makes 8-bit frames and vid_hdr shows 16-bit ones";
-  } else if (side_present) {
-    why = "vid_sidepresent shows the frames through the Vulkan swap chain";
-  } else {
-    auto g = std::make_unique<WindowFrameGen>();
-    if (gr::create_frame_gen(device, g->pipelines, surface_format, g->fg, &why) &&
-        g->pipelines.finish(device)) {
+  for (const auto& [when, words] : held)
+    if (when && why.empty()) why = words;
+  std::unique_ptr<WindowFrameGen> g;
+  if (why.empty()) {
+    g = std::make_unique<WindowFrameGen>();
+    const bool made = gr::create_frame_gen(device, g->pipelines, surface_format, g->fg, &why);
+    if (made && g->pipelines.finish(device)) {
       g->want = true;
       out::info("shooters_edge: frame generation on (MetalFX's frame interpolator)");
       return g;
