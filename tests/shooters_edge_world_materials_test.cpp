@@ -206,6 +206,9 @@ TEST(quake_iii_arenas_light_settings_make_the_look_a_map_is_read_with) {
   const ge::brush::app::MaterialLook plain;
   CHECK(look.light_bits == plain.light_bits && look.display_bits == plain.display_bits);
   CHECK(look.light_scale == plain.light_scale && look.patch_detail == plain.patch_detail);
+  CHECK(look.picture_gamma == 1);
+  on.picture_gamma = 1.3f;
+  CHECK(sc::q3_material_look(on).picture_gamma == 1.3f);
   // Nothing past white on the screen: the map's two bits go into its light, white is white.
   on.bright_bits = 0;
   look = sc::q3_material_look(on);
