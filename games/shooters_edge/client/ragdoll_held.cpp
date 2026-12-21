@@ -1,7 +1,7 @@
 // The gun and the axe of a limp body found at death and kept out of the map (ragdoll_held.hpp).
 //
-// ge:summary v_ragdoll: the held pieces' grips found, and each turned out of a surface about its grip
-// ge:keywords ragdoll held_pieces keep_held_out grip turn-out
+// ge:summary v_ragdoll: the held pieces' grips found, and each turned out of a surface
+// ge:keywords ragdoll held_pieces keep_held_out grip turned-about-its-grip
 // ge:skill shooter
 // ge:test tests/shooters_edge_own_rig_test.cpp
 #include "shooters_edge/client/ragdoll_held.hpp"

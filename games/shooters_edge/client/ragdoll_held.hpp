@@ -4,7 +4,7 @@
 // turned about its GRIP (where it touches the body) until neither of its ends is past the surface
 // it met, then moved out by the little that is left.
 //
-// ge:summary v_ragdoll: a limp body's gun and axe kept out of the floor and the walls about the grip
+// ge:summary v_ragdoll: a limp body's gun and axe kept out of the floor and the walls
 // ge:keywords ragdoll held-piece weapon gun grip keep_held_out floor
 // ge:skill shooter
 // ge:test tests/shooters_edge_own_rig_test.cpp
