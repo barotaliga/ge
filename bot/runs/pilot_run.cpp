@@ -107,6 +107,7 @@ RunResult run_route(const sh::MoveWorld& world, const sb::NavGraph& g, sh::Vec3f
     s.origin = st.origin;
     s.velocity = st.velocity;
     s.onground = st.ground >= 0;
+    s.waterlevel = st.waterlevel;
     s.maxspeed = st.maxspeed;
     s.world = &world;
   };

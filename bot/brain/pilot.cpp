@@ -120,6 +120,7 @@ constexpr float kEscapeAt = 16;
 constexpr float kEscapeDepth = 4;  // the swim to the takeoff rises to this under its height
 constexpr float kEscapeRise_s = 0.3f;
 constexpr float kEscapeGiveUp_s = 3;
+constexpr float kSwimOver = 16;   // (`swimdown`) this near over a node under him: straight down
 constexpr float kSwimPitch = 70;  // a swimmer's view pitched at most this far, degrees
 constexpr float kSwimRise = 16;   // the next node this much higher: jump held to rise, units
 // A script's keys are pressed in full only with the view within ~14 degrees of the way (the cos).
@@ -1173,6 +1174,16 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         pitch = pitch > kSwimPitch ? kSwimPitch : pitch < -kSwimPitch ? -kSwimPitch : pitch;
         w.pitch = pitch;
         w.jump = dz > kSwimRise;
+        // (`swimdown`) Down as up is swum: with the down key, not the pitch alone. Pitched at
+        // most kSwimPitch at a node under him, the view's level part carried a swimmer past it,
+        // the yaw at it swung round, and he circled down q2ctf1's water well for half a minute.
+        if (dz < -kSwimRise && flat < -dz) {
+          w.duck = true;
+          if (flat < kSwimOver) {
+            w.yaw = p.yaw;
+            w.forward = 0;
+          }
+        }
         because = "swimming the route";
       } else {
         because = "into the water";
