@@ -1,0 +1,26 @@
+# What every Linux x64 job of ci.yml and cache.yml needs before it configures: the platform's
+# packages (tools/setup-ubuntu.sh, its .debs cached by the script's hash and the week, so a new
+# week takes the image's updates) and the pinned dependencies (Dawn's archive, SDL's source).
+name: Linux setup
+description: The Linux packages and the pinned dependencies, both from the cache
+runs:
+  using: composite
+  steps:
+    - name: The week, for the apt cache's key
+      id: week
+      shell: bash
+      run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v4
+      with:
+        path: .cache/apt
+        key: apt-ubuntu-24.04-${{ hashFiles('tools/setup-ubuntu.sh') }}-${{ steps.week.outputs.week }}
+        restore-keys: apt-ubuntu-24.04-
+    # apt can hang on a mirror: ten minutes is ten times its usual minute.
+    - name: Install the platform's and the GPU's Linux packages
+      shell: bash
+      run: sudo timeout 600 tools/setup-ubuntu.sh --cache-dir=.cache/apt
+    - uses: actions/cache@v4
+      with:
+        path: .cache/deps
+        key: deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cmake/*.cmake') }}
+        restore-keys: deps-${{ runner.os }}-${{ runner.arch }}-
