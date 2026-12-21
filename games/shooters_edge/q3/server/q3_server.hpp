@@ -43,6 +43,7 @@
 #include <string_view>
 #include <vector>
 
+#include "brush/trace.hpp"
 #include "shooters_edge/q3/defs/q3_hand.hpp"
 #include "shooters_edge/q3/server/q3_arenas.hpp"
 #include "shooters_edge/q3/server/q3_bot_roster.hpp"
@@ -184,6 +185,11 @@ bool q3_team_arena_folder(std::string_view folder);
 // own named `disable_<item class>` that is not 0 (`set disable_weapon_bfg 1`); and whose weapons
 // the slots fire (`sv_wear`, q3_worn_arms.hpp).
 void q3_read_item_settings(const ge::console::Cvars& cvars, Q3Settings& set);
+// Whose physics and boxes the players' bodies take (`sv_physics`, `sv_body`), read as a map
+// starts by every server that holds the rules; the map is then traced by `q3_trace_rules`.
+void q3_read_physics(const ge::console::Cvars& cvars, Q3Settings& set);
+// The trace's rules that go with the collision set the bodies wear, whatever family the map is.
+ge::brush::TraceRules q3_trace_rules(const Q3Settings& set);
 // After the rules' frames: a setting the rules turned off once it did its work (the entity
 // table's one listing) is set back to 0 where the console shows it.
 void q3_settle_settings(ge::console::Cvars& cvars, const Q3Settings& set);

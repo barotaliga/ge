@@ -59,6 +59,7 @@ void ammo_spend(A& q, float w, float n);
 // common_q2_arms: Quake II's weapons whole, when the arsenal's rows name them
 bool q2_arsenal(A& q);
 bool q2_weapon_frame(A& q);
+float q2_hand_frame(A& q, float w);
 void q2_weapon_precache(A& q);
 bool q2_obituary(A& q, int32_t targ, int32_t attacker);
 void q2_footsteps(A& q);

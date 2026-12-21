@@ -229,7 +229,11 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
         early.joined_bots_at = server;
         early.joined_bots_due = bots;
       },
-      [&remix] { return cl::own_server_remix(remix); },  // cr_ on the game's own server
+      [&early, &args, &base, &remix] {  // cr_ on the game's own server, as set right now
+        return cl::own_server_remix(early.remix_settings, args.profile,
+                                    cl::known_games(base, args.profile, args.basedir),
+                                    remix.mod_rules);
+      },
       [&early](const std::string& address) {
         return early.remote.active && early.remote.server_name == address;
       });

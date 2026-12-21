@@ -124,6 +124,7 @@ VoiceStanding listen_voice_standing(const Listen& l) {
   s.dead = me.dead;
   s.eye = me.origin + me.view_ofs;
   s.view_angles = me.v_angle;
+  s.hurts = l.hurts;
   s.blows = static_cast<int64_t>(l.blows.size());
   if (!l.blows.empty()) {
     s.blow_cost = l.blows.back().armor + l.blows.back().blood;
@@ -217,6 +218,7 @@ VoiceStanding demo_voice_standing(const DemoState& ds, DemoVoiceClock& clock) {
   s.dead = s.health <= 0;
   s.eye = ds.eye;
   s.view_angles = ds.angles;
+  s.hurts = ds.hurts;
   s.blows = ds.blows_taken;
   if (!ds.blows.empty()) {
     s.blow_cost = ds.blows.back().armor + ds.blows.back().blood;
