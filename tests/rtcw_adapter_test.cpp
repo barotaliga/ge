@@ -58,6 +58,8 @@ TEST(the_game_has_a_row_and_its_adapter_answers_every_call) {
   CHECK(row->fallback_map.empty());
   const cl::GameAdapter& a = cl::rtcw_adapter();
   CHECK(a.game == row);
+  // The client module row finds it by the game's id.
+  CHECK(&cl::adapter_of("rtcw") == &cl::rtcw_adapter());
   // Every call the window makes unasked is answered.
   CHECK(a.list_mods && a.find_program && a.list_maps && a.map_info && a.map_textures &&
         a.open_model && a.open_sound && a.pictures && a.find_config && a.open_locations &&
