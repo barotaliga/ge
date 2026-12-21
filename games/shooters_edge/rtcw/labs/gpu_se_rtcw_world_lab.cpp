@@ -171,7 +171,9 @@ void run(gl::Lab& lab) {
         cl::create_world_draw(d, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, picture, {},
                               error, {}, cl::rtcw_adapter());
     if (!world) {
-      lab.fail("se-rtcw-world: no world of " + map_name + " in the " + l.id + " look: " + error,
+      std::string what = "se-rtcw-world: no world of ";
+      what.append(map_name).append(" in the ").append(l.id).append(" look: ").append(error);
+      lab.fail(what,
                "Read the gpu: lines above (games/shooters_edge/client/world_materials.cpp). "
                "Skill: render.");
       return;
