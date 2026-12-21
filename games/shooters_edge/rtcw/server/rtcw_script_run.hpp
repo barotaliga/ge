@@ -13,8 +13,12 @@
 //   entity's next frames. Every start counts up the run's id, so a caller can tell whether the
 //   entity's run changed under it.
 // - **A frame** carries the run on: actions are tried in order from the one that held; one that is
-//   not finished holds the rest until a later frame. A move or an animation the script started
-//   goes on every frame first, whether an event runs or not.
+//   not finished holds the rest until a later frame. The matching, the run's place and the walk
+//   over the actions are the generation's level script runner (gen3/level_script.hpp:
+//   `script_find_event`, `ScriptRunner`, `script_run`, `script_waited`); the gate before a frame
+//   (a held world, a paused cast, the player's run while a save loads) and the side trip's
+//   return (a cast keeps its cleared goal) are this game's. A move or an animation the script
+//   started goes on every frame first, whether an event runs or not.
 // - **The run's own actions**, the same for every entity: `wait <ms>` (finished once more than that
 //   has passed since the action started), `accum <n> <op> <m>` (eight counters an entity; `inc`,
 //   `set`, `random`, `bitset`, `bitreset`, and the six `abort_if_` tests that end the event when
@@ -59,10 +63,9 @@ using RtcwScriptCounters = std::array<int32_t, kRtcwScriptCounters>;
 
 // Where a run stands. Copied whole by an event that finishes at once and by backup and restore.
 struct RtcwScriptStatus {
-  int32_t event = -1;        // the event running (an index into the block's events), -1 none
-  int32_t head = 0;          // the action being tried
-  int32_t change_time = 0;   // when that action started (ms of game time)
-  int32_t id = 0;            // counts every event started
+  // The kit's runner: the event running (-1 none), the action being tried, when that action
+  // started (ms of game time), and the run id that counts every event started.
+  ge::gen3::ScriptRunner run;
   uint32_t flags = 0;        // RtcwScriptFlag bits
   int32_t goto_id = -1;      // a cast's: the marker or cast a move chases
   int32_t goto_entity = -1;  // a cast's: the entity it chases
@@ -80,6 +83,7 @@ struct RtcwScript {
   RtcwScriptKind kind = RtcwScriptKind::kEntity;
   std::string name;                     // the scriptname or ainame
   std::vector<RtcwScriptEvent> events;  // the block's events (none: nothing runs)
+  ge::gen3::ScriptBlock shape;          // the same block as the kit read it (RtcwScriptBlock::kit)
   RtcwScriptStatus status;
   RtcwScriptStatus at_frame;  // `status` as the frame began (what a backup keeps)
   RtcwScriptStatus backup;
@@ -88,8 +92,11 @@ struct RtcwScript {
   bool player = false;      // a cast's: the player's own run
 };
 
-// The event's index in the block that answers `kind` with `params`, or -1.
-int rtcw_script_answer(const RtcwScript& s, uint8_t kind, std::string_view params);
+// The event's index in the block that answers `kind` with `params`, or -1 (the kit's match by
+// the kind's rules, rtcw_script_words).
+inline int rtcw_script_answer(const RtcwScript& s, uint8_t kind, std::string_view params) {
+  return ge::gen3::script_find_event(s.shape, rtcw_script_words(s.kind), kind, params);
+}
 
 // `accum`'s words on `counters`: true when the event must end here (an `abort_if_` held). A fault
 // (a missing word, a counter out of range, an unknown op, `random 0`) goes to `fault`.
@@ -119,7 +126,7 @@ void rtcw_script_event(RtcwScript& s, uint8_t kind, std::string_view params, int
 // cast member is always done.
 inline bool rtcw_script_trigger_done(const RtcwScript& self, int32_t id_before, bool target_is_self,
                                      bool target_is_cast) {
-  const bool same = self.status.id == id_before;
+  const bool same = self.status.run.run_id == id_before;
   if (self.kind == RtcwScriptKind::kCast) return same;
   return target_is_cast || !target_is_self || same;
 }
@@ -139,8 +146,8 @@ inline bool is(const RtcwScript& s, const RtcwScriptAction& a, RtcwEntityAction 
 
 // Ends the running event at its last action (an `abort_if_` held).
 inline void end_event(RtcwScript& s) {
-  s.status.head =
-      static_cast<int32_t>(s.events[static_cast<size_t>(s.status.event)].actions.size());
+  s.status.run.action =
+      static_cast<int32_t>(s.events[static_cast<size_t>(s.status.run.event)].actions.size()) - 1;
 }
 
 int32_t read_whole(std::string_view word);
@@ -174,7 +181,7 @@ bool rtcw_script_own(RtcwScript& s, const RtcwScriptAction& a, int32_t time, Hos
   if (is(s, a, RtcwEntityAction::kRestoreScript, RtcwCastAction::kRestoreScript)) {
     s.status = s.backup;
     if (entity) {
-      s.status.change_time = time;
+      s.status.run.changed_ms = time;
     } else {
       s.status.goto_id = -1;
       s.status.goto_entity = -1;
@@ -186,10 +193,10 @@ bool rtcw_script_own(RtcwScript& s, const RtcwScriptAction& a, int32_t time, Hos
       host.fault(s.name + ": wait must have a duration");
       return true;
     }
-    return s.status.change_time + rtcw_script_detail::read_whole(a.words[0]) < time;
+    return ge::gen3::script_waited(s.status.run, rtcw_script_detail::read_whole(a.words[0]), time);
   }
   if (entity && a.op == static_cast<uint8_t>(RtcwEntityAction::kResetScript)) {
-    return time != s.status.change_time;
+    return time != s.status.run.changed_ms;
   }
   handled = false;
   return false;
@@ -202,14 +209,14 @@ enum class RtcwScriptGate : uint8_t { kGo, kOver, kHold };
 template <class Host>
 RtcwScriptGate rtcw_script_gate(RtcwScript& s, int32_t time, Host& host, bool force) {
   const auto over = [&s] {
-    s.status.event = -1;
+    s.status.run.event = -1;
     return RtcwScriptGate::kOver;
   };
   if (s.kind == RtcwScriptKind::kCast) {
     // a cast: idle, empty, waiting on the save to load, or paused
-    if (s.status.event < 0) return RtcwScriptGate::kOver;
+    if (s.status.run.event < 0) return RtcwScriptGate::kOver;
     if (s.events.empty()) return over();
-    const bool spawning = s.events[static_cast<size_t>(s.status.event)].kind ==
+    const bool spawning = s.events[static_cast<size_t>(s.status.run.event)].kind ==
                           static_cast<uint8_t>(RtcwCastEvent::kSpawn);
     if (s.player && !spawning && host.loading()) return RtcwScriptGate::kHold;
     return force || time > s.pause_until ? RtcwScriptGate::kGo : RtcwScriptGate::kOver;
@@ -218,45 +225,38 @@ RtcwScriptGate rtcw_script_gate(RtcwScript& s, int32_t time, Host& host, bool fo
   if (host.held()) return RtcwScriptGate::kHold;
   if (s.events.empty()) return over();
   if (s.status.flags & (kRtcwScriptMoving | kRtcwScriptAnimating)) host.carry_on(s);
-  return s.status.event < 0 ? RtcwScriptGate::kOver : RtcwScriptGate::kGo;
+  return s.status.run.event < 0 ? RtcwScriptGate::kOver : RtcwScriptGate::kGo;
 }
-
-namespace rtcw_script_detail {
-
-// The bookkeeping after an action finishes: the next action starts its clock now, and a cast's
-// next action is a first call with no goal.
-inline void next_action(RtcwScript& s, int32_t time) {
-  s.status.head += 1;
-  s.status.change_time = time;
-  if (s.kind != RtcwScriptKind::kCast) return;
-  s.status.flags |= kRtcwScriptFirstCall;
-  s.status.goto_id = -1;
-  s.status.goto_entity = -1;
-}
-
-}  // namespace rtcw_script_detail
 
 template <class Host>
 bool rtcw_script_run(RtcwScript& s, int32_t time, Host& host, bool force) {
   const RtcwScriptGate gate = rtcw_script_gate(s, time, host, force);
   if (gate != RtcwScriptGate::kGo) return gate == RtcwScriptGate::kOver;
-  const int32_t running = s.status.event;
-  const auto& list = s.events[static_cast<size_t>(running)].actions;
-  for (; static_cast<size_t>(s.status.head) < list.size();
-       rtcw_script_detail::next_action(s, time)) {
-    const RtcwScriptAction& step = list[static_cast<size_t>(s.status.head)];
-    bool shared = false;
-    const bool finished =
-        rtcw_script_own(s, step, time, host, shared) || (!shared && host.act(s, step));
-    if (finished) continue;
-    // a cast whose action carries on next frame is no longer on its first call, unless the
-    // action moved it to another event
-    if (s.kind == RtcwScriptKind::kCast && s.status.event == running)
-      s.status.flags &= ~kRtcwScriptFirstCall;
-    return false;
-  }
-  s.status.event = -1;
-  return true;
+  const int32_t running = s.status.run.event;
+  bool held = false;
+  ge::gen3::script_run(
+      s.status.run, s.shape, time, [&](const ge::gen3::ScriptAction&, ge::gen3::ScriptRunner& r) {
+        const RtcwScriptAction& step =
+            s.events[static_cast<size_t>(r.event)].actions[static_cast<size_t>(r.action)];
+        bool shared = false;
+        const bool finished =
+            rtcw_script_own(s, step, time, host, shared) || (!shared && host.act(s, step));
+        if (s.kind != RtcwScriptKind::kCast) {
+          held = !finished;
+        } else if (finished) {
+          // the next action is a first call with no goal
+          s.status.flags |= kRtcwScriptFirstCall;
+          s.status.goto_id = -1;
+          s.status.goto_entity = -1;
+        } else {
+          held = true;
+          // carrying on next frame: no longer a first call, unless the action
+          // moved the cast to another event
+          if (s.status.run.event == running) s.status.flags &= ~kRtcwScriptFirstCall;
+        }
+        return finished;
+      });
+  return !held && s.status.run.event < 0;
 }
 
 template <class Host>
@@ -265,23 +265,21 @@ void rtcw_script_event(RtcwScript& s, uint8_t kind, std::string_view params, int
   const int index = rtcw_script_answer(s, kind, params);
   if (index < 0) return;
   const RtcwScriptStatus before = s.status;
-  s.status.event = index;
-  s.status.head = 0;
-  s.status.change_time = time;
-  s.status.id = before.id + 1;
+  s.status.run.event = index;
+  s.status.run.action = 0;
+  s.status.run.changed_ms = time;
+  s.status.run.run_id = before.run.run_id + 1;
   if (s.kind == RtcwScriptKind::kCast) {
     s.status.goto_id = -1;
     s.status.goto_entity = -1;
     s.status.flags |= kRtcwScriptFirstCall;
   }
   if (!rtcw_script_run(s, time, host, true)) return;
+  // ended in this call: the earlier run carries on (a cast keeps its cleared goal)
   if (s.kind == RtcwScriptKind::kEntity) {
     s.status = before;
   } else {
-    s.status.head = before.head;
-    s.status.change_time = before.change_time;
-    s.status.event = before.event;
-    s.status.id = before.id;
+    s.status.run = before.run;
     s.status.flags = before.flags;
   }
 }

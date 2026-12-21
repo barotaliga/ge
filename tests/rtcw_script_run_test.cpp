@@ -55,6 +55,7 @@ RtcwScript load(RtcwScriptKind kind, const char* text, const char* name) {
   s.kind = kind;
   s.name = name;
   s.events = r.block.events;
+  s.shape = r.block.kit;
   return s;
 }
 
@@ -87,22 +88,22 @@ TEST(an_event_that_finishes_hands_back_the_earlier_run) {
   Host h;
   RtcwScript s = load(RtcwScriptKind::kEntity, kDoor, "door");
   sv::rtcw_script_event(s, ev(RtcwEntityEvent::kTrigger), "OPEN", 1000, h);
-  CHECK(s.status.event == 0);
-  CHECK(s.status.head == 1);
-  CHECK(s.status.id == 1);
+  CHECK(s.status.run.event == 0);
+  CHECK(s.status.run.action == 1);
+  CHECK(s.status.run.run_id == 1);
   CHECK(h.done.size() == 1);
   // A side trip that finishes leaves the waiting run as it was, id included.
   sv::rtcw_script_event(s, ev(RtcwEntityEvent::kTrigger), "quick", 1100, h);
-  CHECK(s.status.event == 0 && s.status.head == 1 && s.status.id == 1);
+  CHECK(s.status.run.event == 0 && s.status.run.action == 1 && s.status.run.run_id == 1);
   CHECK(h.done.back() == "print fast");
   // An unknown name starts nothing.
   sv::rtcw_script_event(s, ev(RtcwEntityEvent::kTrigger), "close", 1100, h);
-  CHECK(s.status.id == 1);
+  CHECK(s.status.run.run_id == 1);
   // The wait finishes only once more than 500 ms have passed since it began (1000).
   CHECK(!sv::rtcw_script_run(s, 1500, h));
   CHECK(sv::rtcw_script_run(s, 1550, h));
   CHECK(h.done.back() == "alertentity door_b");
-  CHECK(s.status.event == -1);
+  CHECK(s.status.run.event == -1);
 }
 
 TEST(pain_answers_when_its_health_is_crossed) {
@@ -165,7 +166,7 @@ TEST(resetscript_holds_one_frame_then_the_event_goes_on) {
   RtcwScript s =
       load(RtcwScriptKind::kEntity, "r { trigger go { print a\nresetscript\nprint b\n} }", "r");
   sv::rtcw_script_event(s, ev(RtcwEntityEvent::kTrigger), "go", 100, h);
-  CHECK(h.done.size() == 1 && s.status.head == 1);
+  CHECK(h.done.size() == 1 && s.status.run.action == 1);
   CHECK(!sv::rtcw_script_run(s, 100, h));
   CHECK(sv::rtcw_script_run(s, 150, h));
   CHECK(h.done.back() == "print b");
@@ -195,7 +196,7 @@ TEST(backup_keeps_the_frames_start_and_restore_returns_to_it) {
   CHECK(h.stopped == 1);
   CHECK(h.done.back() == "print aside");
   // Restored to the move's event, its action started again now.
-  CHECK(s.status.event == 0 && s.status.head == 0 && s.status.change_time == 50);
+  CHECK(s.status.run.event == 0 && s.status.run.action == 0 && s.status.run.changed_ms == 50);
   CHECK((s.status.flags & sv::kRtcwScriptMoving) != 0);
 }
 
@@ -205,7 +206,7 @@ TEST(a_held_world_runs_no_entity_script) {
   h.held_world = true;
   sv::rtcw_script_event(s, ev(RtcwEntityEvent::kTrigger), "quick", 0, h);
   CHECK(h.done.empty());
-  CHECK(s.status.event == 1);  // started, held until the world goes on
+  CHECK(s.status.run.event == 1);  // started, held until the world goes on
   h.held_world = false;
   CHECK(sv::rtcw_script_run(s, 50, h));
   CHECK(h.done.size() == 1);
@@ -232,12 +233,12 @@ TEST(a_casts_run_pauses_and_marks_first_calls) {
   RtcwScript s = load(RtcwScriptKind::kCast, text, "player");
   s.player = true;
   sv::rtcw_script_event(s, static_cast<uint8_t>(RtcwCastEvent::kTrigger), "hold", 0, h);
-  CHECK(s.status.event == 1);
+  CHECK(s.status.run.event == 1);
   CHECK((s.status.flags & sv::kRtcwScriptFirstCall) == 0);
   // A paused run reports nothing left and does not go on; forced, it does.
   s.pause_until = 100;
   CHECK(sv::rtcw_script_run(s, 50, h));
-  CHECK(s.status.event == 1);
+  CHECK(s.status.run.event == 1);
   // The player's run holds every event but spawn while a game loads.
   h.loading_game = true;
   CHECK(!sv::rtcw_script_run(s, 200, h));
@@ -245,19 +246,19 @@ TEST(a_casts_run_pauses_and_marks_first_calls) {
   // A named cast event with no name answers any name.
   sv::rtcw_script_event(s, static_cast<uint8_t>(RtcwCastEvent::kEnemySight), "nazi3", 300, h);
   CHECK(h.done.back() == "print seen");
-  CHECK(s.status.event == 1);
+  CHECK(s.status.run.event == 1);
 }
 
 TEST(a_trigger_that_changed_its_own_run_stops_there) {
   RtcwScript cast;
   cast.kind = RtcwScriptKind::kCast;
-  cast.status.id = 4;
+  cast.status.run.run_id = 4;
   CHECK(sv::rtcw_script_trigger_done(cast, 4, false, true));
-  cast.status.id = 5;  // its run changed under the trigger, whoever it reached
+  cast.status.run.run_id = 5;  // its run changed under the trigger, whoever it reached
   CHECK(!sv::rtcw_script_trigger_done(cast, 4, false, false));
   RtcwScript entity;
   entity.kind = RtcwScriptKind::kEntity;
-  entity.status.id = 9;
+  entity.status.run.run_id = 9;
   CHECK(!sv::rtcw_script_trigger_done(entity, 8, true, false));  // triggered itself
   CHECK(sv::rtcw_script_trigger_done(entity, 8, false, false));  // another entity
   CHECK(sv::rtcw_script_trigger_done(entity, 8, false, true));   // a cast member

@@ -41,6 +41,7 @@
 // ge:test tests/rtcw_script_test.cpp
 #pragma once
 
+#include "gen3/level_script.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 
 #include <array>
@@ -256,6 +257,7 @@ struct RtcwScriptBlock {
   std::array<float, kRtcwCastAttributes> attribute{};
   bool corpse_sharing_off = false;  // a `friendlysightcorpse` event is in the block
   int32_t secrets = 0;              // `foundsecret` actions read
+  ge::gen3::ScriptBlock kit;        // the same events as the kit read them: the run's shape
 };
 
 // One entity's block read: `found` false and no fault when the file has none of its name.
@@ -285,6 +287,11 @@ class RtcwScriptFile {
   std::string path_;
   std::string text_;
 };
+
+// A kind's events, actions and caps as the kit's reader and runner take them, each event with
+// the rule its argument answers by: `trigger` and `activate` (and a cast's named events) the same
+// name, `pain` a health crossed (`"<after> <before>"`), the rest anything.
+const ge::gen3::ScriptWords& rtcw_script_words(RtcwScriptKind kind);
 
 // An event's or action's name looked up in a kind's table: -1 when unknown.
 int rtcw_script_event_of(RtcwScriptKind kind, std::string_view name);
