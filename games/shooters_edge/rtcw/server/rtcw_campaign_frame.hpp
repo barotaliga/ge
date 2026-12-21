@@ -3,16 +3,21 @@
 // entities think.
 //
 // - **The start** (`rtcw_campaign_start`): every scripted entity's block from the map's entity
-//   script and every cast's (and the player's) block from its cast script become scripts, each
-//   entity action read once into its command (rtcw_script_entity.hpp) with its names found; the
-//   level's secrets and treasure are counted; then every scripted entity gets its `spawn` event,
-//   in entity number order, at the level's time.
+//   script and the player's block from the cast script become scripts, each entity action read
+//   once into its command (rtcw_script_entity.hpp) with its names found; every character is set
+//   up from its spawner and its block (rtcw_cast.hpp) and queued to join (rtcw_cast_join.hpp);
+//   the level's secrets and treasure are counted; then every scripted entity gets its `spawn`
+//   event, in entity number order, at the level's time.
 // - **A frame** (`rtcw_campaign_frame`): the mission's play time ages and its leaving mark moves
-//   on; then each scripted entity, in number order, keeps what its run stood at as the frame
-//   began, carries on a move under way, and runs on (rtcw_script_run.hpp). Nothing runs while the
-//   mission's figures are on the screen. An event that runs to its end at once (most `spawn`
-//   events) puts the run back as it was, flags and all, so a move it started beside the script
-//   goes on as the entity's path alone, with nothing waiting on its arrival.
+//   on; the sight pass runs over the player and the joined characters in the entity space
+//   (rtcw_cast_watch.hpp: its script events go to the scripts at once, going alert sets the
+//   mood); each living joined character's script runs on, then each scripted entity's, in number
+//   order: each keeps what its run stood at as the frame began, carries on a move under way, and
+//   runs on (rtcw_script_run.hpp). Nothing runs while the mission's figures are on the screen. An
+//   event that runs to its end at once (most `spawn` events) puts the run back as it was, flags
+//   and all, so a move it started beside the script goes on as the entity's path alone, with
+//   nothing waiting on its arrival. Last, the characters due join: each is seated in its client
+//   slot (`rtcw_cast_seat`), its script made, and, unless it waits asleep, sent `spawn`.
 // - **The entity commands it does**: `gotomarker` (rtcw_script_mover.hpp: a brush mover or any
 //   other entity; beside the script, or held until it arrives), `trigger` (the named cast, the
 //   player, or the scripted entity gets the event; the trigger holds when it changed its own
@@ -23,17 +28,22 @@
 //
 // ge:summary Return to Castle Wolfenstein's campaign step over the game: scripts started and run
 // ge:keywords rtcw campaign campaign-frame rtcw_campaign_frame rtcw_campaign_start level-script
-// ge:keywords gotomarker trigger missionsuccess missionfailed spawn-event script-frame
+// ge:keywords gotomarker trigger missionsuccess missionfailed spawn-event script-frame cast-join
+// ge:keywords sight-pass
 // ge:skill shooter
 // ge:test tests/rtcw_campaign_frame_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
 
 #include "core/prng.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_join.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_watch.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_entity.hpp"
@@ -50,6 +60,16 @@ struct RtcwCampaignScript {
   std::vector<int32_t> first;
 };
 
+// One character of the level, from its spawner to its slot.
+struct RtcwCampaignCast {
+  int32_t spawner = -1;  // the spawner's entity number
+  int32_t slot = -1;     // its client slot once joined
+  int32_t script = -1;   // its script once joined (none: no block)
+  std::string name;      // its `ainame`
+  RtcwCastSetup setup;
+  RtcwScriptRead read;  // its block in the cast script
+};
+
 struct RtcwCampaign {
   RtcwMission mission;
   std::vector<RtcwCampaignScript> scripts;      // the entities' (by number), then the casts'
@@ -60,6 +80,12 @@ struct RtcwCampaign {
   int32_t waiting = 0;                          // commands finished at once, their step not in yet
   std::vector<std::string> faults;              // scripts that could not go on
   ge::core::Rng rng = ge::core::make_rng(1);
+  std::vector<RtcwCampaignCast> casts;             // in spawn order
+  std::vector<int32_t> cast_of;                    // by spawner number: its cast, -1 for none
+  std::array<int32_t, kRtcwWatchSlots> cast_in{};  // by client slot: its cast, -1 for none
+  RtcwCastQueue queue;
+  std::array<RtcwWatchMind, kRtcwWatchSlots> minds{};
+  RtcwWatchCursor watch;
 };
 
 // The level's scripts set up from its spawned entities (`level`, already in `game.sp`) and its two
