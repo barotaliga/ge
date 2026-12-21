@@ -116,3 +116,10 @@ TEST(the_legs_way_the_corpse_and_the_snap) {
   CHECK(g3::snap_whole(2.5f) == 2 && g3::snap_whole(3.5f) == 4 && g3::snap_whole(-2.5f) == -2);
   CHECK(g3::snap_whole(2.6f) == 3 && g3::snap_whole(-0.4f) == 0);
 }
+
+TEST(a_step_up_is_sized_for_the_view) {
+  CHECK(ge::gen3::step_size_class(0) == 0 && ge::gen3::step_size_class(2) == 0);
+  CHECK(ge::gen3::step_size_class(2.5f) == 1 && ge::gen3::step_size_class(6.9f) == 1);
+  CHECK(ge::gen3::step_size_class(7) == 2 && ge::gen3::step_size_class(11) == 3);
+  CHECK(ge::gen3::step_size_class(15) == 4 && ge::gen3::step_size_class(18) == 4);
+}

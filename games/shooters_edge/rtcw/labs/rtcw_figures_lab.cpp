@@ -41,6 +41,7 @@
 #include "lab/model_view.hpp"
 #include "lab/raster.hpp"
 #include "morph/bone_model.hpp"
+#include "morph/read.hpp"
 #include "morph/write.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/load_order.hpp"
@@ -255,6 +256,17 @@ void to_shape(const Files& files, const cl::RtcwPosedFigure& posed, lab::Shape* 
 
 // The clip a figure is shown standing on: its first `stand` clip, else its first `idle`, `relaxed`
 // or `alert` one, else its first that is not a death, a fall or a jump.
+// A table of legs and torso clips with no standing clip of its own (the loper's): its idle legs
+// and standing torso; -1 when it lacks either.
+int part_stand(const cl::RtcwFigure& f, bool torso) {
+  for (const char* head : {"stand", "idle", "relaxed", "alert"})
+    for (const cl::RtcwClip& c : f.table.clips)
+      if (starts(c.name, head)) return -1;
+  const int at = cl::rtcw_clip_index(f.table, torso ? "torso_stand" : "legs_idle");
+  return at >= 0 && cl::rtcw_clip_index(f.table, torso ? "legs_idle" : "torso_stand") >= 0 ? at
+                                                                                           : -1;
+}
+
 int first_stand(const cl::RtcwFigure& f) {
   for (const char* head : {"stand", "idle", "relaxed", "alert"})
     for (size_t i = 0; i < f.table.clips.size(); ++i)
@@ -292,6 +304,48 @@ cl::RtcwArmourSet armour_of(const std::string& model) {
   if (model == "supersoldier") return cl::RtcwArmourSet::kSuper;
   if (model == "heinrich") return cl::RtcwArmourSet::kHeinrich;
   return cl::RtcwArmourSet::kNone;
+}
+
+// Every model in the packs read by the kit's readers: the vertex models (`.md3`, compressed
+// `.mdc`) and the skeletal ones (`.mds`), each counted, each refusal listed with why.
+void every_model(lab::Lab& l, const Files& files) {
+  lab::LabTable refused{"Models in the packs that did not read", {"file", "why"}, {}};
+  std::map<std::string, std::array<int, 2>> kinds;  // extension: files, read
+  std::vector<uint8_t> store;
+  for (const ge::vfs::Listed& f : ge::vfs::list(files.vfs)) {
+    const std::string name(f.name);
+    const size_t dot = name.rfind('.');
+    if (dot == std::string::npos) continue;
+    const std::string ext = name.substr(dot + 1);
+    if (ext != "md3" && ext != "mdc" && ext != "mds") continue;
+    std::array<int, 2>& count = kinds[ext];
+    ++count[0];
+    const std::span<const uint8_t> bytes = ct::find_file(files, name, store);
+    std::string why;
+    bool ok = false;
+    if (ext == "mds") {
+      mo::BoneModel body;
+      ok = mo::read_bone_model(bytes, name, &body, &why);
+    } else {
+      mo::Model model;
+      ok = mo::read_model(bytes, name, &model, &why);
+    }
+    if (ok)
+      ++count[1];
+    else if (refused.rows.size() < 40)
+      refused.rows.push_back({name, why});
+  }
+  lab::LabTable read{"Every model in the packs", {"kind", "files", "read"}, {}};
+  int all = 0, ok = 0;
+  for (const auto& [ext, count] : kinds) {
+    read.rows.push_back({ext, std::to_string(count[0]), std::to_string(count[1])});
+    all += count[0];
+    ok += count[1];
+  }
+  l.table(read);
+  if (!refused.rows.empty()) l.table(refused);
+  l.metric("models", double(all), "count");
+  l.metric("models-read", double(ok), "count");
 }
 
 // One character's face: its head frames, then talking to a made voice (above).
@@ -445,7 +499,7 @@ void run(lab::Lab& l) {
   }
   const bool flash = l.arg("flash") == "1";
   const int32_t damage = int32_t(l.arg_num("damage"));
-  int armed = 0, plated = 0;
+  int armed = 0, plated = 0, spinners = 0;
   const int rows = int((names.size() + kColumns - 1) / kColumns);
   const int columns = int(std::min<size_t>(names.size(), kColumns));
   lab::Picture sheet = lab::create_picture(columns * kPanelW, rows * 2 * kPanelH, {24, 26, 32});
@@ -466,6 +520,8 @@ void run(lab::Lab& l) {
     }
     cl::RtcwFigurePose pose;
     pose.legs_ms = pose.torso_ms = ms;
+    pose.spinner_yaw = cl::rtcw_spinner_yaw(ms, false);
+    if (!fig.spinner.levels.empty()) ++spinners;
     cl::RtcwHeldWeapon held;
     std::string weapon = i < weapons.size() ? weapons[i] : "-";
     if (weapon != "-" && !weapon.empty()) {
@@ -490,6 +546,10 @@ void run(lab::Lab& l) {
                                            ? cl::rtcw_clip_index(fig.table, clip_name)
                                        : pose.weapon ? armed_stand(fig, weapon)
                                                      : first_stand(fig);
+    if (clip_name.empty() && !pose.weapon && part_stand(fig, false) >= 0) {
+      pose.legs_clip = part_stand(fig, false);
+      pose.torso_clip = part_stand(fig, true);
+    }
     cl::RtcwPosedFigure posed;
     cl::pose_rtcw_figure(fig, pose, &posed);
     lab::Shape shape;
@@ -518,6 +578,7 @@ void run(lab::Lab& l) {
   }
   l.table(drawn);
   l.metric("armed", double(armed), "count");
+  l.metric("spinners", double(spinners), "count");
   l.metric("armoured", double(plated), "count");
   l.shot(
       {"sheet",
@@ -537,6 +598,7 @@ void run(lab::Lab& l) {
       sheet);
   const std::string face = l.arg("face");
   faces(l, files, find, face.empty() ? names.front() : face, fallback, release);
+  every_model(l, files);
   if (!content.empty() && loaded == 0)
     l.fail("rtcw-figures: no character loaded", "next: read the table of failures");
 }

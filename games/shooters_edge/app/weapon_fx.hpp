@@ -163,7 +163,7 @@ Light motor_light(const double at[3], const double dir[3], uint32_t seed, double
 // energy ball's burst leaves a large one that cools slowly; a blaster's bolt a smaller one that
 // cools quickly. All light the room while they glow (`mark_glows`), as the bolt's burnt line and
 // melt do, and burn a little and then smoke as they cool (render/mark_fire.hpp).
-inline constexpr ge::render::GlowMark kSlugMark{0.32, 3.0};
+inline constexpr ge::render::GlowMark kSlugMark{0.5, 5.0};
 inline constexpr ge::render::GlowMark kEnergyBallMark{1.9, 7.0};
 inline constexpr ge::render::GlowMark kBoltMark{0.18, 1.8};
 

@@ -14,6 +14,7 @@
 // ge:keywords ground-entity jump-animation water-jump touch
 // ge:skill classic shooter move
 // ge:test tests/classic_q3_move_test.cpp
+#include "gen3/body_move.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooters_edge/q3/defs/q3_move_step.hpp"
 
@@ -125,17 +126,9 @@ void q3_carry(Q3Step& s, sh::CollideMedium medium, bool falling) {
   s.m.met |= kQ3MetClimbed;
 
   // The view smooths a step by its height.
-  const float delta = ps.origin[2] - from_z;
-  if (delta > 2) {
-    if (delta < 7)
-      s.event(kQ3EvStep4);
-    else if (delta < 11)
-      s.event(kQ3EvStep8);
-    else if (delta < 15)
-      s.event(kQ3EvStep12);
-    else
-      s.event(kQ3EvStep16);
-  }
+  constexpr int32_t kStepEvents[] = {kQ3EvStep4, kQ3EvStep8, kQ3EvStep12, kQ3EvStep16};
+  const int32_t size = ge::gen3::step_size_class(ps.origin[2] - from_z);
+  if (size > 0) s.event(kStepEvents[size - 1]);
 }
 
 void q3_find_ground(Q3Step& s) {

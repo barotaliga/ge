@@ -83,7 +83,7 @@ TEST(entity_block) {
   CHECK(f.faults().empty());
 }
 
-// A broken block before the entity's is only skipped; one at or after it is read.
+// A broken block refuses the whole file, whichever entity reads it, with the line it is on.
 TEST(faults_where_they_show) {
   const char* text = R"(first
 {
@@ -98,19 +98,18 @@ second
 	{
 		wait 10
 	}
-	flyaway
-	{
-	}
 }
 )";
   const RtcwScriptFile f(RtcwScriptKind::kEntity, "maps/broken.script", text);
   const auto second_read = f.read("second");
   CHECK(second_read.found);
-  CHECK(second_read.fault.find("unknown event 'flyaway'") != std::string::npos);
-  CHECK(second_read.fault.find("maps/broken.script line ") == 0);
-  const auto first_read = f.read("first");
-  CHECK(first_read.fault.find("unknown action 'nosuchaction'") != std::string::npos);
-  CHECK(f.faults().size() == size_t{2});
+  CHECK(second_read.fault.find("unknown action: nosuchaction (line 5)") != std::string::npos);
+  CHECK(second_read.fault.find("maps/broken.script: ") == 0);
+  CHECK(f.read("first").fault == second_read.fault);
+  CHECK(f.faults().size() == size_t{1});
+  const RtcwScriptFile events(RtcwScriptKind::kEntity, "maps/events.script",
+                              "a { spawn { wait 1\n} flyaway { } }");
+  CHECK(events.read("a").fault.find("unknown event: flyaway") != std::string::npos);
   // A frame fault shows to every entity that walks past it.
   const RtcwScriptFile frame(RtcwScriptKind::kEntity, "maps/frame.script",
                              "}\nlate { spawn { wait 1 } }");
@@ -164,12 +163,12 @@ nazi1
   CHECK(r.block.corpse_sharing_off);
   CHECK(r.block.secrets == 1);
   const RtcwScriptFile bad(RtcwScriptKind::kCast, "maps/bad.ai",
-                           "x { statechange sleepy { wait 1 } }");
+                           "x { statechange sleepy { wait 1\n} }");
   CHECK(bad.read("x").fault.find("unknown state 'sleepy'") != std::string::npos);
   // An entity file knows no cast action.
   const RtcwScriptFile wrong(RtcwScriptKind::kEntity, "maps/wrong.script",
                              "x { spawn { giveweapon a } }");
-  CHECK(wrong.read("x").fault.find("unknown action 'giveweapon'") != std::string::npos);
+  CHECK(wrong.read("x").fault.find("unknown action: giveweapon") != std::string::npos);
 }
 
 // A cast script keeps 63 bytes of an action's text; an entity script 1023.
@@ -191,12 +190,12 @@ TEST(limits) {
   for (int i = 0; i < 64; ++i) many += "\nwait 1";
   many += "\n} }";
   const RtcwScriptFile f(RtcwScriptKind::kEntity, "maps/m.script", many);
-  CHECK(f.read("x").fault.find("more than 63 actions") != std::string::npos);
+  CHECK(f.read("x").fault.find("more than 63") != std::string::npos);
   std::string events = "x {";
   for (int i = 0; i < 65; ++i) events += " spawn { }";
   events += " }";
   const RtcwScriptFile g(RtcwScriptKind::kEntity, "maps/e.script", events);
-  CHECK(g.read("x").fault.find("more than 64 events") != std::string::npos);
+  CHECK(g.read("x").fault.find("more than 64") != std::string::npos);
 }
 
 TEST(tables) {

@@ -68,6 +68,19 @@ bool part_skin(const gen3::LodFind& find, const std::string& path, morph::SkinFi
   return path.empty() || read_skin(find, path, out);
 }
 
+// The folders whose figures carry a spinner, named in any case.
+bool spins(std::string_view model) {
+  const auto same = [model](std::string_view name) {
+    if (model.size() != name.size()) return false;
+    for (size_t i = 0; i < name.size(); ++i) {
+      const char c = model[i];
+      if ((c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c) != name[i]) return false;
+    }
+    return true;
+  };
+  return same("loper") || same("sealoper");
+}
+
 }  // namespace
 
 RtcwFigureLookup rtcw_figure_lookup(const gen3::LodFind& find) {
@@ -128,6 +141,15 @@ bool load_rtcw_figure(const gen3::LodFind& find, std::string_view model, std::st
     if (!read_lod(find, piece.model, &hung.model, &note)) {
       hung = RtcwHung{};
       out->notes.push_back(note + " (accessory left off)");
+    }
+  }
+
+  if (spins(files.model)) {
+    std::string note, path = "models/players/";
+    path.append(files.model).append("/spinner.md3");
+    if (!read_lod(find, path, &out->spinner, &note)) {
+      out->spinner = gen3::LodModel{};
+      out->notes.push_back(note + " (spinner left off)");
     }
   }
 

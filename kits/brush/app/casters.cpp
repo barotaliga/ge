@@ -100,6 +100,64 @@ std::vector<size_t> caster_order(std::span<const GpuLight> lights,
   return out;
 }
 
+std::vector<HeldCaster> hold_casters(std::vector<CasterHold>& held,
+                                     std::span<const GpuLight> lights,
+                                     std::span<const uint8_t> steady,
+                                     std::span<const size_t> ranked, int most, double step) {
+  const size_t rows = size_t(std::max(most, 0));
+  const size_t wants = std::min(rows, ranked.size());
+  const auto wanted = [&](size_t c) {
+    return std::find(ranked.begin(), ranked.begin() + std::ptrdiff_t(wants), c) !=
+           ranked.begin() + std::ptrdiff_t(wants);
+  };
+  // A light that can throw the figures' shadows: one with a walls' cube, or one of the moment's
+  // over the lightmaps (caster_lights' rule).
+  const auto usable = [&](size_t c) {
+    const GpuLight& g = lights[c];
+    return g.more[2] > 0.5f && (g.info[0] >= 0 || g.info[2] >= 0.5f);
+  };
+  const auto is_steady = [&](size_t c) { return c < steady.size() && steady[c] != 0; };
+  std::vector<uint8_t> taken(lights.size(), 0);
+  const auto find_light = [&](const float at[3]) {
+    for (size_t c = 0; c < lights.size(); ++c)
+      if (!taken[c] && is_steady(c) && std::fabs(lights[c].pos[0] - at[0]) < 1e-3f &&
+          std::fabs(lights[c].pos[1] - at[1]) < 1e-3f &&
+          std::fabs(lights[c].pos[2] - at[2]) < 1e-3f)
+        return c;
+    return lights.size();
+  };
+  const auto f = float(std::max(step, 0.0));
+  std::vector<HeldCaster> out;
+  std::vector<CasterHold> next;
+  // Last frame's lights still drawn: toward whole while wanted, toward gone while not.
+  for (const CasterHold& h : held) {
+    if (out.size() >= rows) break;
+    const size_t c = find_light(h.at);
+    if (c >= lights.size() || !usable(c)) continue;
+    const float w = std::clamp(h.weight + (wanted(c) ? f : -f), 0.0f, 1.0f);
+    if (w <= 0) continue;
+    taken[c] = 1;
+    out.push_back({c, w});
+    next.push_back({{h.at[0], h.at[1], h.at[2]}, w});
+  }
+  // The wanted ones not yet held, the first first, while rows are free.
+  for (size_t k = 0; k < wants && out.size() < rows; ++k) {
+    const size_t c = ranked[k];
+    if (taken[c]) continue;
+    taken[c] = 1;
+    if (!is_steady(c)) {
+      out.push_back({c, 1});
+      continue;
+    }
+    const float w = std::min(f, 1.0f);
+    if (w <= 0) continue;
+    out.push_back({c, w});
+    next.push_back({{lights[c].pos[0], lights[c].pos[1], lights[c].pos[2]}, w});
+  }
+  held = std::move(next);
+  return out;
+}
+
 std::vector<Capsule> shadow_capsules(std::span<const CasterBox> boxes, const double eye[3]) {
   std::vector<std::pair<double, size_t>> near;
   for (size_t i = 0; i < boxes.size(); ++i)
