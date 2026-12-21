@@ -70,6 +70,26 @@ float far_from(const MaterialScene& scene, const float at[3]) {
   return float(std::sqrt(far_sq)) + 64.0f;
 }
 
+// A distance fog as the frame's block holds it (GpuFrame::distance).
+void fill_distance_fog(const DistanceFog& fog, FogMeasure measure, float out[2][4]) {
+  std::copy_n(fog.colour, 3, out[0]);
+  out[0][3] = fog.density;
+  out[1][0] = float(fog.form);
+  out[1][1] = fog.start;
+  out[1][2] = 1.0f / std::max(fog.end - fog.start, 1e-3f);
+  out[1][3] = float(measure);
+}
+
+// What a draw of a material's gives way to (StageFog::flat): over another frame its flat fog by the
+// draw's blend, in the classic picture the distance fog when the pass is `fogged`.
+uint32_t fade_of(const MaterialDraw& d, const MaterialView& view, const Material& m,
+                 const MaterialDraw::State& state, bool fogged) {
+  if (d.over) return flat_fade(state);
+  if (!fogged) return 0;
+  if (m.sky && view.distance.sky.on()) return kSkyFog;
+  return view.distance.air.on() ? kAirFog : 0;
+}
+
 // Stages one mesh that is not the map for a view: its vertices and indices into the frame's
 // own buffers, a draw a stage of its material, and the fog's pass where it lies in fog.
 void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, const PlacedMesh& mesh,
@@ -160,7 +180,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
     for (int p = 0; p < count; ++p) {
       call.pipeline = pipe(parts[p].state);
       record.over = parts[p].over;
-      record.fog.flat = flat_fade(parts[p].state);
+      record.fog.flat = fade_of(d, view, m, parts[p].state, stage_takes_fog(m, s));
       call.under = record.over >= uint32_t(OverColour::under_blend);
       keep(record);
     }
@@ -172,7 +192,7 @@ void stage_mesh(MaterialDraw& d, const MaterialView& view, const Pass& pass, con
     call.second_picture = kWhitePicture;
     StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(mesh.fog)], fog, clock);
     cover.over = own_light;
-    cover.fog.flat = flat_fade(fog_state(m, d.over));
+    cover.fog.flat = fade_of(d, view, m, fog_state(m, d.over), stage_takes_fog(m, m.drawn() - 1));
     keep(cover);
     ++d.fog_passes;
   }
@@ -231,7 +251,7 @@ void stage_run_lights(MaterialDraw& d, const MaterialView& view, const Pass& pas
       call.from = 2;
       d.calls.push_back(call);
       StageRecord lit = fill_light_pass(m, view.seconds, at, light.radius, light.colour);
-      lit.fog.flat = flat_fade(light_state(m, light.additive));
+      lit.fog.flat = fade_of(d, view, m, light_state(m, light.additive), false);
       keep(lit);
       ++d.light_draws;
     }
@@ -256,11 +276,26 @@ void walk_lights(MaterialDraw& d, const MaterialView& view, const Pass& pass,
   }
 }
 
+// Half the side of the cube a sky's cloud layers are drawn on in the classic picture: near for a
+// sky with a fog of its own, else as far as the frame's own view reaches where the air's fog reads
+// it.
+float cloud_reach(const MaterialView& view, const Pass& pass, const SceneSight& sight,
+                  float box_units) {
+  if (view.distance.sky.on()) return kSkyFogReach;
+  if (!view.distance.air.on() || view.sight == nullptr || pass.frame != 0) return box_units;
+  const float reach =
+      sky_reach(*view.sight, pass.eye.at, view.areas, {sight.planes, size_t(sight.plane_count)});
+  return reach > 0 ? std::max(reach / 1.75f, kSkyFogReach) : box_units;
+}
+
 // Stages one view's draws and records after whatever the frame holds already.
 void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, const Pass& pass) {
   const MaterialScene& scene = *d.scene;
   const float* eye = pass.eye.at;
-  const float far_units = far_from(scene, eye);
+  // Under air that hides everything past its end the view stops there.
+  const bool hidden_sky = !d.over && view.distance.air.form == FogForm::linear;
+  const float reach = far_from(scene, eye);
+  const float far_units = hidden_sky ? std::min(reach, view.distance.air.end) : reach;
   float rows[4][4];
   eye_clip_rows(pass.eye, view, far_units, rows);
   if (pass.frame == 0) d.far_units = far_units;
@@ -291,6 +326,11 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       frame.screen[0] = view.area_screen[0];
       frame.screen[1] = view.area_screen[1];
     }
+  }
+  if (!d.over) {
+    const DistanceFog* fogs[2] = {&view.distance.air, &view.distance.sky};
+    for (size_t k = 0; k < 2; ++k)
+      fill_distance_fog(*fogs[k], view.distance.measure, frame.distance[k]);
   }
   const uint32_t own_light = d.over ? uint32_t(OverColour::light) : 0;
   device.queue.WriteBuffer(d.frames[pass.frame], 0, &frame, sizeof frame);
@@ -359,7 +399,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
     const StageFog* fogged = in_fog ? &fog : nullptr;
     const bool fog_pass = in_fog && m.fog_pass != FogPass::none;
     if (m.sky) {
-      if (place != nullptr || sky_runs++ >= d.sky_room) continue;
+      if (hidden_sky || place != nullptr || sky_runs++ >= d.sky_room) continue;
       SkyFace faces[6];
       sky_faces(scene, run, eye, faces);
       const float box_units = far_units / 1.75f;  // its corners inside the far plane
@@ -381,16 +421,18 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           box.unfloored = 1;
           box.at_far = 1;
           box.over = own_light;
-          box.fog.flat = flat_fade(kSkyBoxState);
+          box.fog.flat = fade_of(d, view, m, kSkyBoxState, false);
           box.layers[0].coords = 1;
           keep(box);
         }
       }
-      // The cloud layers: every face but the one underfoot.
+      // The cloud layers: every face but the one underfoot, on a cube whose distance only a fog
+      // reads.
+      const float cloud_units = d.over ? box_units : cloud_reach(view, pass, sight, box_units);
       for (int f = 0; f < 5 && m.cloud_height != 0 && m.drawn() > 0; ++f) {
         if (!faces[f].drawn) continue;
         const auto [first, count] =
-            stage_sky_face(d, f, faces[f], eye, box_units, true, m.cloud_height);
+            stage_sky_face(d, f, faces[f], eye, cloud_units, true, m.cloud_height);
         for (int s = 0; s < m.drawn(); ++s) {
           const Stage& stage = m.stages[size_t(s)];
           MaterialDraw::Call call;
@@ -412,7 +454,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
             call.pipeline = pipe(parts[p].state);
             d.calls.push_back(call);
             layer.over = parts[p].over;
-            layer.fog.flat = flat_fade(parts[p].state);
+            layer.fog.flat = fade_of(d, view, m, parts[p].state, stage_takes_fog(m, s));
             keep(layer);
           }
         }
@@ -427,7 +469,8 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
           StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, view.seconds);
           cover.at_far = 1;
           cover.over = own_light;
-          cover.fog.flat = flat_fade(fog_state(m, d.over));
+          cover.fog.flat =
+              fade_of(d, view, m, fog_state(m, d.over), stage_takes_fog(m, m.drawn() - 1));
           keep(cover);
           ++d.fog_passes;
         }
@@ -522,10 +565,11 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
         call.pipeline = pipe(parts[p].state);
         d.calls.push_back(call);
         record.over = parts[p].over;
-        record.fog.flat = flat_fade(parts[p].state);
+        record.fog.flat = fade_of(d, view, m, parts[p].state, stage_takes_fog(m, s));
         keep(record);
       }
     }
+    const uint32_t lights_before = d.light_draws;
     if (!d.lights.empty() && !sprites && takes_moving_lights(m)) {
       stage_run_lights(d, view, pass, run, m, place, first, count, from, keep, pipe);
     }
@@ -539,7 +583,9 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       d.calls.push_back(call);
       StageRecord cover = fill_fog_pass(m, scene.fogs[size_t(run.fog)], fog, clock);
       cover.over = own_light;
-      cover.fog.flat = flat_fade(fog_state(m, d.over));
+      // A light's pass leaves the fog on for the cover after it, whatever the stages asked.
+      cover.fog.flat = fade_of(d, view, m, fog_state(m, d.over),
+                               d.light_draws != lights_before || stage_takes_fog(m, m.drawn() - 1));
       keep(cover);
       ++d.fog_passes;
     }
@@ -603,6 +649,10 @@ void prepare_material_draw(gpu::Device& device, MaterialDraw& d, const MaterialV
   d.runs_listed = d.runs_hidden = d.faces_hidden = 0;
   d.portal_calls = 0;
   d.portal_drawn = -1;
+  const DistanceFog& air = view.distance.air;
+  for (int k = 0; k < 3; ++k) {
+    d.clear[k] = air.form == FogForm::linear ? std::clamp(air.colour[k], 0.0f, 1.0f) : 0.0f;
+  }
   // The world's runs and each placed model's, then in drawing order: by the material's place,
   // a placed model before the world, an earlier model before a later one, then by fog.
   d.items.clear();

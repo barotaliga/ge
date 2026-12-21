@@ -30,6 +30,9 @@ TEST(the_display_takes_no_share_of_the_light_until_its_ramp_is_used) {
   CHECK(on.bright_bits == 0);
   c.execute("r_mapOverBrightBits 3");
   CHECK(on.map_bright_bits == 3);
+  CHECK(on.picture_gamma == 1.3f);
+  c.execute("r_gamma 1");
+  CHECK(on.picture_gamma == 1);
 }
 
 }  // namespace

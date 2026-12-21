@@ -258,6 +258,20 @@ TEST(a_seated_characters_command_runs_through_the_player_move) {
     sv::rtcw_rules_run_casts(r);
     CHECK(!r.campaign.cast_fresh[1]);
   }
+  // Its steps are noises the others may hear; it makes none holding walk.
+  CHECK(r.noises > 0);
+  const int32_t noises = r.noises;
+  for (int i = 0; i < 20; ++i) {
+    r.game.level_time += 50;
+    gc::RtcwCommand& cmd = r.campaign.cast_commands[1];
+    cmd = gc::RtcwCommand{};
+    cmd.server_time = r.game.level_time;
+    cmd.forward_move = -127;
+    cmd.buttons = gc::kRtcwButtonWalking;
+    r.campaign.cast_fresh[1] = true;
+    sv::rtcw_rules_run_casts(r);
+  }
+  CHECK(r.noises == noises);
   CHECK_MSG(ps.origin[0] > -100, "the character stands at x " + std::to_string(ps.origin[0]));
   CHECK(std::fabs(ps.origin[1] - 200) < 1);
   CHECK(ps.ground_entity == gc::kRtcwEntityWorld);
@@ -291,6 +305,45 @@ TEST(a_seated_characters_command_runs_through_the_player_move) {
     t.run(100);
   CHECK(sv::rtcw_door_of(r.door_parts, door)->state == sv::RtcwDoorState::kOpen);
   CHECK(std::fabs(r.game.ents[size_t(door)].r.origin.x - 120) < 0.01f);
+}
+
+TEST(the_player_uses_the_door_ahead_and_only_within_reach) {
+  Table<gc::RtcwRelease::kSingle> t;
+  t.run(1500);
+  sv::RtcwGameRules& r = t.serve.rules;
+  int32_t door = -1;
+  for (const sv::RtcwDoorPart& p : r.door_parts.parts) door = p.entity;
+  CHECK(door >= 0);
+  if (door < 0) return;
+  gc::RtcwPlayerState& ps = r.game.clients[0];
+  const auto press = [&](float y, uint8_t buttons, int8_t kick) {
+    ps.origin[0] = 0, ps.origin[1] = y;
+    for (const uint8_t held : {uint8_t(0), buttons}) {
+      gc::RtcwCommand cmd;
+      cmd.server_time = ps.command_time + 50;
+      cmd.angles[1] = gc::rtcw_angle_to_short(-90) - ps.delta_angles[1];
+      cmd.buttons = held;
+      cmd.kick = held != 0 || buttons == 0 ? kick : int8_t(0);
+      sv::rtcw_rules_move(r, 0, cmd);
+    }
+  };
+  press(-280, gc::kRtcwButtonActivate, 0);  // 132 short of it
+  CHECK(r.door_parts.opened == 0 && r.door_parts.refused == 0);
+  // A foot does nothing to a sliding door, but the leg is out for a second.
+  press(-360, 0, 1);
+  CHECK(r.door_parts.opened == 0 && ps.persistant[sv::kRtcwKeptKick] == 2);
+  sv::RtcwDoorPart& part = *sv::rtcw_door_of(r.door_parts, door);
+  part.key = sv::kRtcwDoorKeyLocked;
+  const int32_t before = r.noises;
+  press(-360, gc::kRtcwButtonActivate | gc::kRtcwButtonWalking, 0);
+  CHECK(r.door_parts.refused == 1 && r.noises == before);  // tried softly: no one hears
+  press(-360, gc::kRtcwButtonActivate, 0);
+  CHECK(r.door_parts.refused == 2 && r.noises == before + 1);
+  part.key = sv::kRtcwDoorKeyNone;
+  press(-360, gc::kRtcwButtonActivate, 0);
+  CHECK(r.door_parts.opened == 1 && part.state == sv::RtcwDoorState::kOpening);
+  t.run(1500);
+  CHECK(ps.persistant[sv::kRtcwKeptKick] == 0);
 }
 
 TEST(a_crate_on_a_path_shoves_the_player_out_of_its_way) {

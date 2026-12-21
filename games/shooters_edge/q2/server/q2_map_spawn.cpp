@@ -41,8 +41,12 @@ void spawn_one(Q2Server& s, Q2Entity& e, Class c) {
   }
   // A brush model's size as its movers measure their travel: a unit wider on every side than the
   // map's bounds (Quake II holds a map's models by bounds spread so), so a door slides 2 units
-  // further than its brushes are wide.
-  const sh::Vec3f size = e.maxs - e.mins + sh::Vec3f{2, 2, 2};
+  // further than its brushes are wide. On one of Quake's maps a door slides by its brushes' own
+  // size, as it does there.
+  const float spread =
+      s.map->family == ge::brush::Family::v29 || s.map->family == ge::brush::Family::bsp2 ? 0.0f
+                                                                                          : 2.0f;
+  const sh::Vec3f size = e.maxs - e.mins + sh::Vec3f{spread, spread, spread};
   const auto span = [&](sh::Vec3f d) {
     return (d.x < 0 ? -d.x : d.x) * size.x + (d.y < 0 ? -d.y : d.y) * size.y +
            (d.z < 0 ? -d.z : d.z) * size.z;

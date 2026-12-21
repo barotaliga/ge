@@ -6,8 +6,10 @@
 //   it came from, as large as it was hard (q3/defs/q3_view.hpp's `q3_blow_kick`: the damage
 //   weighed by the health left), fading out over half a second. It hangs eight units before the
 //   eye, so it is drawn on the screen as large as that is in a 90 degree view. A blow whose way is
-//   told (Quake's damage message: where it came from) is placed by it; a health lost with no blow
-//   told (Quake II's) splashes in the middle, as Quake III Arena's own does for a blow with no way.
+//   told (Quake's damage message: where it came from) is placed by it; one told without its way
+//   (Quake II's) splashes in the middle, as Quake III Arena's own does for a blow with no way. A
+//   health that only counts down (a mega health's, 200 to 100) is no blow and splashes nothing,
+//   while a blow taken above 100 health does.
 // - **The hit beep** (`remix_hit_frame`): Quake III Arena's `feedback/hit.wav`, once in a frame the
 //   player's shots hurt someone. The hits are the ones a server reports (Quake II's damage dealt,
 //   counted in `VoiceStanding::hits`) where it reports them; else the blood the player's own shots
@@ -32,8 +34,7 @@
 
 namespace shooters_edge::client {
 
-inline constexpr int32_t kHurtShownMs = 500;      // the splash fades out over this long
-inline constexpr int32_t kHurtToldAfterMs = 200;  // health lost this soon after a told blow: its
+inline constexpr int32_t kHurtShownMs = 500;  // the splash fades out over this long
 
 // The splash on show and what it was judged from.
 struct RemixHurt {
@@ -43,8 +44,7 @@ struct RemixHurt {
   int32_t time_ms = 0;     // the last frame's
   bool heard = false;      // `before` holds a frame of this level
   VoiceStanding before;
-  int32_t told_ms = -100000;  // when the last told blow came
-  ge::ui::Image picture;      // Quake III Arena's blood picture
+  ge::ui::Image picture;  // Quake III Arena's blood picture
 };
 
 // The blows `now` holds since the frame before judged: the newest one's splash put on show. A new

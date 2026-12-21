@@ -381,7 +381,7 @@ void weapon_show(A& q) {
   q.set_f(me, q.L.f.items, items - band(items, kItShells | kItNails | kItRockets | kItCells));
   q.set_f(me, q.L.f.items, bor(q.f(me, q.L.f.items), ammo_bit(q, q.f(me, q.L.f.weapon))));
   q.set_i(me, q.L.f.weaponmodel, weapon_model(q, q.f(me, q.L.f.weapon)));
-  q.set_f(me, q.L.f.weaponframe, 0);
+  q.set_f(me, q.L.f.weaponframe, q2_hand_frame(q, q.f(me, q.L.f.weapon)));
 }
 
 void weapon_set(A& q, float w) {

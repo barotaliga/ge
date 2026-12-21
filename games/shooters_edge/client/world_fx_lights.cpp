@@ -132,7 +132,6 @@ void turn_own(const FxScene& l, FxState& s, HeldBeam& b, FxFrame& out) {
                 l.bodies, l.own, from, to, n))
     return;
   cross_edge(l, b, from, {to.x - from.x, to.y - from.y, to.z - from.z});
-  b.map_from = from;
   b.map_to = to;
   put(engine_point(from), b.shot.from);
   put(engine_point(to), b.shot.to);
@@ -263,10 +262,12 @@ void step_fx_lights(const FxScene& l, FxState& s, double t, double dt, FxFrame& 
     // turned to a fresh roll every frame (the bolt's crackle).
     Chain c;
     c.modelindex = b.listed >= 0 ? b.listed : l.effect_models + static_cast<int>(b.model);
-    // The player's own (the held beam, entity 1) leaves the gun he moved (own_shots.hpp).
-    const sh::Vec3f root =
-        b.entity == 1 && s.own_shots.on ? b.map_from + s.own_shots.shift : b.map_from;
-    place_chain(root, b.map_to, c, roll, segment, out.models);
+    // The player's own starts at his origin under the drawn eye, so the first link is hidden by the
+    // gun and the bolt comes out at its tip; or from the gun's muzzle (own_shots.hpp).
+    if (l.own > 0 && b.entity == l.own && !b.grapple)
+      b.map_from =
+          own_held_root(s.own_shots, map_point(l.pose.eye) - sh::Vec3f{0, 0, l.me.view_ofs.z});
+    place_chain(b.map_from, b.map_to, c, roll, segment, out.models);
   }
   burns_of(s, t, out.burns);
   // The marks still glowing light the room round them (render/marks.hpp's mark_glows).

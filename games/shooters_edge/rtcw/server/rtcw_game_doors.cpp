@@ -27,6 +27,8 @@ struct Defaults {
 };
 constexpr Defaults kDefaults;
 
+constexpr int32_t kIronDoor = 5;  // the `type` of a cell's door, whose noise nothing softens
+
 std::string_view value_of(const RtcwSpawnPairs& pairs, std::string_view key) {
   for (const auto& [k, v] : pairs)
     if (k == key) return v;
@@ -75,6 +77,13 @@ void set_run(gc::RtcwTrajectory& t, const float from[3], const float to[3], int3
   }
 }
 
+// How long a swinging part takes to open (or to shut) by how it was used.
+int32_t swing_ms(const RtcwDoorPart& p, bool opening) {
+  if (p.manner == RtcwDoorManner::kSoft) return p.open_ms * 2;
+  if (p.manner == RtcwDoorManner::kKicked && opening) return std::max(p.open_ms / 2, 1);
+  return p.open_ms;
+}
+
 // One part put in `state` from `time`: its paths, as the two-position mover rules say.
 void put(RtcwDoors& doors, RtcwDoorPart& p, RtcwEnt& e, RtcwDoorState state, int32_t time) {
   p.state = state;
@@ -109,10 +118,10 @@ void put(RtcwDoors& doors, RtcwDoorPart& p, RtcwEnt& e, RtcwDoorState state, int
         break;
       }
       case RtcwDoorState::kOpening:
-        set_run(apos, zero, turned, p.open_ms, time);
+        set_run(apos, zero, turned, swing_ms(p, true), time);
         break;
       case RtcwDoorState::kShutting:
-        set_run(apos, turned, zero, p.open_ms, time);
+        set_run(apos, turned, zero, swing_ms(p, false), time);
         p.in_use = false;
         break;
     }
@@ -243,6 +252,7 @@ bool rtcw_door_spawn(RtcwDoors& doors, RtcwEnt& e, const RtcwSpawnPairs& pairs) 
     if ((flags & kSwingBack) != 0) p.degrees = -p.degrees;
     const int axis = (flags & kSwingRoll) != 0 ? 2 : (flags & kSwingPitch) != 0 ? 0 : 1;
     p.axis[axis] = 1;
+    p.always_heard = int32_t(number_of(pairs, "type", 0)) == kIronDoor;
     p.no_flip = (flags & kNoFlipCheck) != 0;
     p.stays_open = (flags & kStaysOpen) != 0;
   }
@@ -293,23 +303,31 @@ void rtcw_doors_finish(RtcwDoors& doors, RtcwEnt* ents,
     if (p.lead == p.entity) put_team(doors, ents, p.entity, RtcwDoorState::kShut, level_ms);
 }
 
-bool rtcw_door_activate(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const float user_at[3],
-                        int32_t keys, int32_t level_ms) {
+RtcwDoorUse rtcw_door_use(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const float user_at[3],
+                          int32_t keys, RtcwDoorManner manner, int32_t level_ms) {
   RtcwDoorPart* p = rtcw_door_of(doors, entity);
   const RtcwEnt& e = ents[entity];
   const bool resting =
       e.s.pos.kind == gc::kRtcwTrStationary && e.s.apos.kind == gc::kRtcwTrStationary;
-  if (p == nullptr || !resting || p->in_use || p->key >= kRtcwDoorKeyNamed ||
-      (p->key > kRtcwDoorKeyNone && p->key < kRtcwDoorKeyCount &&
-       (keys & (kKeyBit << p->key)) == 0)) {
+  if (p == nullptr || !resting || p->in_use) {
     ++doors.refused;
-    return false;
+    return RtcwDoorUse::kNothing;
+  }
+  const bool keyed = p->key > kRtcwDoorKeyNone && p->key < kRtcwDoorKeyCount;
+  if (p->key >= kRtcwDoorKeyNamed || (keyed && (keys & (kKeyBit << p->key)) == 0)) {
+    ++doors.refused;
+    return RtcwDoorUse::kLocked;
   }
   RtcwDoorPart& lead = *rtcw_door_of(doors, p->lead);
   lead.in_use = true;
-  const bool was_shut = lead.state == RtcwDoorState::kShut;
+  if (lead.state != RtcwDoorState::kShut) {
+    use_lead(doors, ents, lead, user_at, level_ms);
+    return RtcwDoorUse::kNothing;
+  }
+  for (RtcwDoorPart* part = &lead; part; part = rtcw_door_of(doors, part->next))
+    part->manner = part->always_heard ? RtcwDoorManner::kPlain : manner;
   use_lead(doors, ents, lead, user_at, level_ms);
-  return was_shut;
+  return RtcwDoorUse::kOpens;
 }
 
 void rtcw_doors_frame(RtcwDoors& doors, RtcwEnt* ents, int32_t level_ms) {

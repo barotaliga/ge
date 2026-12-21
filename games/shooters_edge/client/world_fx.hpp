@@ -106,6 +106,10 @@
 #include "shooters_edge/client/xray.hpp"
 #include "shooters_edge/view/hand.hpp"
 
+namespace ge::brush::app {
+struct FrameFog;
+}
+
 namespace shooters_edge::client {
 
 struct Q3Scene;  // a game module's own (q3/client/q3_scene.hpp)
@@ -564,6 +568,7 @@ struct FxFrame {
   bool rules_blend = false;
   double apart[4] = {0, 0, 0, 0}, damage[4] = {0, 0, 0, 0};
   std::vector<Placed> models;  // the entities with a model (world_models.hpp)
+  int own_entity = 1;          // the player whose eyes these are (FxScene::own), 0 none
   // The blood on each wounded body's skin this frame (r_blood), by entity: its wounds' soaked
   // patches and the runs down from them (render/morph.hpp's MorphBlood).
   std::vector<std::pair<int, ge::render::MorphBlood>> bloodied;
@@ -633,6 +638,9 @@ struct FxFrame {
   std::span<const std::string> q3_figures, q3_skins;
   // The map materials the rules swap now, as the server sends them ("" none; 46 maps).
   std::string_view material_swaps;
+  // The fog that grows with distance, for the classic picture (brush/app/distance_fog.hpp; null:
+  // none). Read while the frame is drawn and never kept, as `q3` above.
+  const ge::brush::app::FrameFog* distance_fog = nullptr;
   // The game's own figures where they stand (FxScene::game_bodies): burnt in lava, fumed in slime.
   std::vector<Placed> game_bodies;
 };
