@@ -31,6 +31,7 @@
 #include "net/transport.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
 
 namespace {
@@ -242,26 +243,6 @@ br::Map hall_map() {
 }
 
 // The multiplayer program's packs: the first pack and the `mp_` packs, in name order.
-bool open_multiplayer(const std::string& root, content::SearchPath& out, std::string& error) {
-  namespace fs = std::filesystem;
-  const fs::path base =
-      fs::exists(fs::path(root) / "main") ? fs::path(root) / "main" : fs::path(root);
-  std::vector<fs::path> packs;
-  std::error_code ec;
-  for (const fs::directory_entry& e : fs::directory_iterator(base, ec)) {
-    const std::string name = e.path().filename().string();
-    if (name == "pak0.pk3" || (name.rfind("mp_pak", 0) == 0 && e.path().extension() == ".pk3"))
-      packs.push_back(e.path());
-  }
-  std::sort(packs.begin(), packs.end());
-  for (const fs::path& pack : packs) {
-    std::ifstream in(pack, std::ios::binary);
-    std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
-    if (!content::add_archive(out, pack.filename().string(), std::move(bytes), error)) return false;
-  }
-  return !packs.empty();
-}
-
 std::string text_of(const content::SearchPath& files, const std::string& path) {
   std::vector<uint8_t> store;
   const auto bytes = content::find_file(files, path, store);
@@ -334,7 +315,7 @@ void run(gl::Lab& lab) {
     lab.table(table);
     return;
   }
-  open_multiplayer(root, multi, error);
+  shooters_edge::labs::rtcw_lab_files(root, true, multi, error);
   const std::string maps = lab.arg("maps");
   std::vector<std::string> names;
   for (size_t at = 0; at <= maps.size();) {

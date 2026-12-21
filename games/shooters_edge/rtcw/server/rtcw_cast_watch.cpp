@@ -53,6 +53,9 @@ class Pass {
     }
   }
 
+  // A sighting out of the pass.
+  void sees(int32_t v, int32_t t) { sighted(v, t); }
+
   // The round from `cursor`, which is left where the next frame goes on.
   void round(RtcwWatchCursor& cursor, int32_t budget) {
     int32_t made = 0;
@@ -232,6 +235,13 @@ void rtcw_watch_frame(const RtcwSightWorld& world, std::span<const RtcwWatchBody
   Pass pass(world, bodies, minds, rng, frame, host);
   pass.player_first();
   pass.round(cursor, budget);
+}
+
+void rtcw_watch_sees(std::span<const RtcwWatchBody> bodies, std::span<RtcwWatchMind> minds,
+                     int32_t viewer, int32_t seen, ge::core::Rng& rng, const RtcwWatchFrame& frame,
+                     const RtcwWatchHost& host) {
+  const RtcwSightWorld none;
+  Pass(none, bodies, minds, rng, frame, host).sees(viewer, seen);
 }
 
 }  // namespace shooters_edge::server

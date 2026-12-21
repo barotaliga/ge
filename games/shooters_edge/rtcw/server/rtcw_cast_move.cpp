@@ -271,6 +271,7 @@ RtcwMoveOut rtcw_cast_move_to(ge::gen3::BotLib& lib, RtcwCastThink& t, RtcwCastM
     ge::gen3::bot_move(hands, {}, 0);
     return out;
   }
+  out.on_obstacle = (r.flags & ge::gen3::botmr::kOnObstacle) != 0;
   if (r.flags & (ge::gen3::botmr::kMovementView | ge::gen3::botmr::kSwimView)) {
     out.view_set = true;
     out.ideal = r.view;

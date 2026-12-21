@@ -270,6 +270,7 @@ inline constexpr const char* kPassReasons[21] = {"not known there",
 
 struct FighterStats {
   int64_t ctf_roles[kCtfRoles] = {};  // the parts it took in capture the flag (ctf.hpp)
+  int64_t ctf_arming = 0;             // thinks its flag part waited for a weapon (ctf_arms_first)
   int64_t commands = 0, shots = 0, switches = 0, pickups = 0, respawns = 0;
   int64_t goal_changes = 0;  // its item goal changed (the commitment's measure)
   int64_t shot_waits = 0;    // rocket jumps whose shot waited for the jump key (`shotjump`)
