@@ -194,8 +194,9 @@ void usage() {
       "  between one bot's teamsays] [--coop=escort|helper: a co-op campaign's companions, at the\n"
       "  first player's shoulder or working the level near the people]\n"
       "  [--net=<file.genet: a trained net the bots move with>] [--where=<file.genet: a trained\n"
-      "  where head they choose the key area to hold with; QuakeWorld's default is the one built\n"
-      "  in, off: their own rules>] (a path not found as given is read under <basedir>/<the\n"
+      "  where head they choose the key area to hold with; QuakeWorld's default is the server's\n"
+      "  own nets/where.genet beside it, else the one built in; off: their own rules>] (a path\n"
+      "  not found as given is read under <basedir>/<the\n"
       "  game's folder>)\n"
       "bot.cfg (--config, else ./bot.cfg, else <basedir>/<the game's folder>/bot.cfg): one flag\n"
       "a line without\n"
@@ -388,10 +389,21 @@ int run(int argc, char** argv) {
       return 2;
     }
   }
-  // QuakeWorld's bots choose where to hold with the shipped where head unless told otherwise.
+  // QuakeWorld's bots choose where to hold with the where head unless told otherwise: the server's
+  // own when sebot runs beside it and it refines one (`sv_botnets`: <game
+  // folder>/nets/where.genet), else the shipped one.
   if (!where_given && std::strcmp(cfg.game->id, "q1") == 0) {
     std::string said;
-    cfg.where = sn::built_in_where_net(said);
+    const ge::classic::content::Profile* row =
+        ge::classic::content::find_profile(cfg.game->content);
+    const std::string own =
+        basedir + "/" + std::string(row != nullptr ? row->base_dir : "id1") + "/nets/where.genet";
+    std::error_code ec;
+    if (std::filesystem::exists(own, ec)) cfg.where = sn::open_where_net(own, said);
+    if (!cfg.where) {
+      if (!said.empty()) std::fprintf(stderr, "sebot: %s\n", said.c_str());
+      cfg.where = sn::built_in_where_net(said);
+    }
     std::fprintf(stderr, "sebot: %s\n", said.c_str());
   }
   if (!cfg.out.empty()) {

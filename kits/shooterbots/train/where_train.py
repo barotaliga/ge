@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The offline trainer of the bots' where head (bot/brain/where.hpp): rows in, a .genet out.
+"""The offline trainer of the bots' where head (kits/shooterbots/where.hpp): rows in, a .genet out.
 
 The rows come from the se-roles lab over people's multiview team recordings, one file each:
 

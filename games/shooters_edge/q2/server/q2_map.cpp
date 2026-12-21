@@ -112,6 +112,15 @@ void map_use_targets(Q2Server& s, int e, int activator) {
   fire_targets(s, e, activator, 0);
 }
 
+// Whether a mover stops against a body in its way instead of pushing it: a button, and a turning
+// mover told to (32). On one of Quake's maps a button pushes, as it does there: some slide toward
+// the player who touches them.
+bool stops_at_bodies(const Q2Server& s, const Q2Entity& e) {
+  if (class_of(e) == kButton)
+    return s.map->family != ge::brush::Family::v29 && s.map->family != ge::brush::Family::bsp2;
+  return class_of(e) == kRotating && (e.spawnflags & 32) != 0;
+}
+
 // A mover's share of its tenth's push when the rules run past 10 frames a second (`sv_fps`):
 // the move a 10 Hz frame makes (`left`, rounded to eighths as that frame's is) is spread over the
 // tenth's frames, the last one taking what is left, and the step and a blocked push's harm come at
@@ -140,8 +149,7 @@ int split_push(Q2Server& s, Q2Entity& e, bool& step) {
     e.origin = e.origin + move;
     e.angles = e.angles + turn;
   } else {
-    const bool stop_type =
-        class_of(e) == kButton || (class_of(e) == kRotating && (e.spawnflags & 32) != 0);
+    const bool stop_type = stops_at_bodies(s, e);
     const int by = push(s, e, move, turn, stop_type);
     if (by != -1) return by;
   }
@@ -211,8 +219,7 @@ void map_frame(Q2Server& s) {
       }
       continue;
     }
-    const bool stop_type =
-        class_of(e) == kButton || (class_of(e) == kRotating && (e.spawnflags & 32) != 0);
+    const bool stop_type = stops_at_bodies(s, e);
     const int by = push(s, e, eighths(e.velocity * kStep), e.avelocity * kStep, stop_type);
     if (by != -1)
       held(by);

@@ -50,7 +50,6 @@ inline Q3Server& of(void* r) { return *static_cast<Q3Server*>(r); }
 
 void bind_rules(con::Cvars& c, Q3Settings& set);
 void add_settings(Q3Server& s);
-void wear_physics(Q3Server& s);
 std::string info_text(const ClientInfo& c);
 void set_pair(ClientInfo& c, const std::string& key, const std::string& value);
 bool seated(const Q3Server& s, int slot);

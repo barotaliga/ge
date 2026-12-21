@@ -68,6 +68,11 @@ TEST(the_29_cells_made_brushes_stop_a_box_where_its_clip_hull_does) {
   std::printf("  %u brushes, %u sides, %u bevels, %u planes bound nothing\n", n.brushes, n.sides,
               n.bevels, n.dropped);
   CHECK(n.brushes > 0);
+  for (size_t i = 0; i < cells.models.size(); ++i)  // the file's boxes a unit inside the brushes
+    for (int k = 0; k < 3; ++k) {
+      CHECK(cells.models[i].mins[k] == hulls.models[i].mins[k] - 1);
+      CHECK(cells.models[i].maxs[k] == hulls.models[i].maxs[k] + 1);
+    }
   br::BrushTracer a(cells);
   for (const br::FixtureRoom& r : br::sample_fixture().rooms) {
     const float mid[3] = {float(r.min[0] + r.max[0]) / 2, float(r.min[1] + r.max[1]) / 2,

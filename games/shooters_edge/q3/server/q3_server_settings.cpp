@@ -23,6 +23,23 @@ void bind_rules(con::Cvars& c, Q3Settings& set) {
                  "hitting players those weapons bring, from the next map (classic remix).",
          .kind = con::CvarKind::text,
          .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's"});
+  c.add({.name = "sv_physics",
+         .fallback = "",
+         .flags = con::kServer,
+         .help = "Whose physics the players' bodies take (running, friction, the air, swimming, "
+                 "the slide along walls, the steps climbed and the ground found), from the next "
+                 "map (classic remix).",
+         .kind = con::CvarKind::text,
+         .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's"});
+  c.add({.name = "sv_body",
+         .fallback = "",
+         .flags = con::kServer,
+         .help = "Whose boxes the players stand, crouch and lie dead in, so they fit through the "
+                 "gaps and under the ceilings that game's players would, from the next map "
+                 "(classic remix).",
+         .kind = con::CvarKind::text,
+         .values = "\"\": the game's own (the default); q1: Quake's, which never crouches; q2: "
+                   "Quake II's"});
   c.add({.name = "bot_enable",
          .fallback = "1",
          .flags = con::kServer | con::kLatch,
@@ -416,36 +433,6 @@ void add_settings(Q3Server& s) {
           .values = "8 by default",
           .related = "sv_fps"},
          &set.max_clients);
-  c.add({.name = "sv_physics",
-         .fallback = "",
-         .flags = con::kServer,
-         .help = "Whose physics the players' bodies take (running, friction, the air, swimming, "
-                 "the slide along walls, the steps climbed and the ground found), from the next "
-                 "map (classic remix).",
-         .kind = con::CvarKind::text,
-         .values = "\"\": the game's own (the default); q1: Quake's; q2: Quake II's"});
-  c.add({.name = "sv_body",
-         .fallback = "",
-         .flags = con::kServer,
-         .help = "Whose boxes the players stand, crouch and lie dead in, so they fit through the "
-                 "gaps and under the ceilings that game's players would, from the next map "
-                 "(classic remix).",
-         .kind = con::CvarKind::text,
-         .values = "\"\": the game's own (the default); q1: Quake's, which never crouches; q2: "
-                   "Quake II's"});
-}
-
-// The physics the players take from this map on (`sv_physics`), and the trace's rules that go
-// with its collision set, whatever family the map is.
-void wear_physics(Q3Server& s) {
-  Q3Settings& set = s.game.set;
-  const profiles::Q3Physics* worn = profiles::q3_physics_as(s.cvars.find("sv_physics")->value);
-  set.feel = worn != nullptr ? worn->feel : gc::Q3Feel{};
-  set.worn_speed = worn != nullptr ? static_cast<float>(worn->speed) : 0;
-  set.collision = worn != nullptr ? sh::collision_by_number(worn->collision) : nullptr;
-  s.tracer->set_rules((set.collision != nullptr ? *set.collision : sh::q3_collision()).trace_rules);
-  set.body = sh::body_boxes(s.cvars.find("sv_body")->value);
-  if (set.body == &sh::kQ3Body) set.body = nullptr;  // the game's own
 }
 
 // THE PLAYERS' INFO: the pairs the host keeps, as the one text the rules read.
