@@ -112,6 +112,12 @@ struct RtcwGameRules {
   // campaign fills `campaign.cast_commands`; the frame runs them through the player's move).
   std::array<gc::RtcwMoveKeep, kRtcwGameClients> cast_keep{};
   std::array<gc::RtcwCommand, kRtcwGameClients> cast_last{};
+  // The campaign's cast each slot's move state belongs to: a slot seated anew starts afresh.
+  std::array<int32_t, kRtcwGameClients> cast_owner = [] {
+    std::array<int32_t, kRtcwGameClients> none{};
+    none.fill(-1);
+    return none;
+  }();
   std::vector<RtcwSpot> spots;
   int entity_count = 0;  // one past the highest entity number in use
   ge::core::Rng dice = ge::core::make_rng(1);
