@@ -19,6 +19,8 @@
 // from there, back down by as much as it rose, the velocity turned along what it lands on.
 // Under water the box only slides. Under `kCollideFullStep` the step rises a whole step or not
 // at all: the raised box must stand free where it is put, and it comes back down a whole step.
+// Under `kCollideWalkWide` the walkable compare (the rising step's ground, the ground found) is
+// made against 0.7 in double.
 //
 // The ground. A quarter unit under the box. A box in a solid looks for a free place a unit
 // round it. A player rising at more than 10 off the plane is thrown off it; a plane steeper than
@@ -73,6 +75,13 @@ struct Course {
     return {q3_clip_velocity(now, plane, kOverclip), q3_clip_velocity(end, plane, kOverclip)};
   }
 };
+
+// True when a plane rising by `rise` is too steep to stand on: against the float 0.7, or under
+// `kCollideWalkWide` against 0.7 in double.
+bool too_steep(const CollideBody& b, float rise) {
+  if (b.options & kCollideWalkWide) return static_cast<double>(rise) < 0.7;
+  return rise < kMinWalk;
+}
 
 // True when `v` runs clear of `plane` (a tenth or more off it).
 bool leaves(Vec3f v, Vec3f plane) { return dot(v, plane) >= kLeaves; }
@@ -185,7 +194,8 @@ void step_slide(CollideBody& b, bool gravity) {
   CollideTrace tr = b.sweep(start_o, down);
   // Still rising: step only off ground that is near and flat enough.
   const Vec3f straight_up{0, 0, 1};
-  if (b.velocity.z > 0 && (tr.fraction == 1.0f || dot(tr.normal, straight_up) < 0.7f)) return;
+  if (b.velocity.z > 0 && (tr.fraction == 1.0f || too_steep(b, dot(tr.normal, straight_up))))
+    return;
 
   Vec3f up = start_o;
   up.z += kStep;
@@ -243,7 +253,7 @@ void find_ground(CollideBody& b) {
     b.found = CollideFound::thrown;
     return;
   }
-  if (tr.normal.z < kMinWalk) {
+  if (too_steep(b, tr.normal.z)) {
     b.found = CollideFound::steep;
     b.ground = CollideGround::steep;
     return;

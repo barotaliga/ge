@@ -273,7 +273,6 @@ const KNOWN_GAPS = {
     "bots/": "M77 (built as the game's systems land)",
     "net rows": "M77 (built as the game's systems land)",
     "server rows": "M77 (built as the game's systems land)",
-    "client rows": "M77 (built as the game's systems land)",
     "bots rows": "M77 (built as the game's systems land)",
     "cvars": "M77 (built as the game's systems land)",
     "net cvars": "M77 (built as the game's systems land)",
