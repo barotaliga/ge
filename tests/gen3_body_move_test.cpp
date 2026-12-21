@@ -123,3 +123,36 @@ TEST(a_step_up_is_sized_for_the_view) {
   CHECK(ge::gen3::step_size_class(7) == 2 && ge::gen3::step_size_class(11) == 3);
   CHECK(ge::gen3::step_size_class(15) == 4 && ge::gen3::step_size_class(18) == 4);
 }
+
+TEST(the_wide_worth_and_wade_round_once) {
+  using ge::gen3::command_scale_wide;
+  CHECK(command_scale_wide(320, 0, 0, 0) == 0);
+  CHECK(command_scale_wide(320, 127, 0, 0) == static_cast<float>(40640.0 / (127.0 * 127.0)));
+  const float wide = command_scale_wide(320, 127, 127, 0);
+  CHECK(std::fabs(wide - ge::gen3::command_scale(320, 127, 127, 0)) < 1e-5f);
+  CHECK(ge::gen3::wade_scale_wide(0, 0.5f) == 1);
+  CHECK(ge::gen3::wade_scale_wide(3, 0.5f) == 0.5f);
+  CHECK(ge::gen3::wade_scale_wide(1, 0.5f) == static_cast<float>(1.0 - 0.5 * double(1.0f / 3.0f)));
+}
+
+TEST(the_legs_turn_toward_where_the_body_went) {
+  using ge::gen3::legs_turn;
+  // Ahead, half left of the view, square left (held to 75), and nothing off the ground, with no
+  // wish, or when the body barely moved.
+  CHECK(legs_turn({10, 0, 0}, 0.05f, 0, 127, 0, true) == 0);
+  CHECK(legs_turn({10, 10, 0}, 0.05f, 0, 127, 127, true) == 45);
+  CHECK(legs_turn({0, 10, 0}, 0.05f, 0, 0, -127, true) == 75);
+  CHECK(legs_turn({0, -10, 0}, 0.05f, 0, 0, 127, true) == -75);
+  CHECK(legs_turn({10, 10, 0}, 0.05f, 0, 127, 0, false) == 0);
+  CHECK(legs_turn({10, 10, 0}, 0.05f, 0, 0, 0, true) == 0);
+  CHECK(legs_turn({0.1f, 0.1f, 0}, 0.05f, 0, 127, 0, true) == 0);
+  // The view's yaw is taken off, wrapping round the circle; the 16-bit circle leaves 15 a hair
+  // short, which the cut toward zero makes 14.
+  CHECK(legs_turn({10, 10, 0}, 0.05f, 30, 127, 0, true) == 14);
+  CHECK(legs_turn({10, -1, 0}, 0.05f, 350, 127, 0, true) == 4);
+  // Backing straight away from the view the turn is measured from behind: about none.
+  const int32_t back = legs_turn({-10, 0, 0}, 0.05f, 0, -127, 0, true);
+  CHECK(back >= -1 && back <= 1);
+  CHECK(legs_turn({-10, -10, 0}, 0.05f, 0, -127, 0, true) == 44 ||
+        legs_turn({-10, -10, 0}, 0.05f, 0, -127, 0, true) == 45);
+}

@@ -15,6 +15,7 @@
 // ge:keywords gen3 body-move player-move friction accelerate air-accelerate strafe-jump wish
 // ge:keywords command-scale view-angles view-axes delta-angles water-level water-jump wade
 // ge:keywords slope along-plane movement-dir snap corpse noclip step-size step-event
+// ge:keywords legs-turn wide-precision
 // ge:skill gen3 move
 // ge:test tests/gen3_body_move_test.cpp
 #pragma once
@@ -116,6 +117,9 @@ MoveWish move_wish(Vec3f velocity);
 // What a command's three wishes are worth: `speed` at full deflection (127) of the largest,
 // whatever the others are, so a diagonal runs no faster; 0 with no wish.
 float command_scale(int32_t speed, int32_t forward, int32_t right, int32_t up);
+// The same worth in double where a game works it so: the length rounded to float, the speed times
+// the largest in float, then divided by 127 x the length in double and rounded once.
+float command_scale_wide(int32_t speed, int32_t forward, int32_t right, int32_t up);
 
 // The wished velocity from the view's axes and the command's forward and side wishes:
 // - flat: the axes laid level (each made level and unit in place), the wish on them;
@@ -134,6 +138,9 @@ inline void cap_wish(MoveWish& w, float cap) {
 }
 // The share of the run left wading at `water_level` (0..3) down to `swim_scale` over the eyes.
 float wade_scale(int32_t water_level, float swim_scale);
+// The same share in double where a game works it so: the depth (level / 3) rounded to float, the
+// share worked in double and rounded once.
+float wade_scale_wide(int32_t water_level, float swim_scale);
 
 // THE PULL.
 
@@ -170,5 +177,13 @@ Vec3f corpse_slow(Vec3f velocity, float slow = 20);
 // A float rounded to a whole number, halves to even, a zero result +0: the move's last act on
 // each part of the velocity, so a velocity sent whole predicts the same.
 float snap_whole(float v);
+
+// How far the legs turn from the view toward where the body really went this step, in whole
+// degrees within +-`limit`: the yaw of the origin's change `moved` against `view_yaw`, wrapped to
+// +-180 on the 16-bit circle and cut toward zero; walking backwards (`forward` below zero) it is
+// measured from behind. 0 off the ground, with no forward or side wish, or when the body moved no
+// more than 5 units a second.
+int32_t legs_turn(Vec3f moved, float seconds, float view_yaw, int32_t forward, int32_t right,
+                  bool grounded, int32_t limit = 75);
 
 }  // namespace ge::gen3

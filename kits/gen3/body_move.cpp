@@ -106,6 +106,18 @@ float command_scale(int32_t speed, int32_t forward, int32_t right, int32_t up) {
   return static_cast<float>(speed) * static_cast<float>(largest) / full;
 }
 
+float command_scale_wide(int32_t speed, int32_t forward, int32_t right, int32_t up) {
+  int32_t largest = 0, squares = 0;
+  for (const int32_t part : {forward, right, up}) {
+    largest = std::max(largest, std::abs(part));
+    squares += part * part;
+  }
+  if (largest == 0) return 0;
+  const float total = sh::root_of(static_cast<float>(squares));
+  const float part = static_cast<float>(speed) * static_cast<float>(largest);
+  return static_cast<float>(static_cast<double>(part) / (127.0 * static_cast<double>(total)));
+}
+
 Vec3f flat_wish(Vec3f& forward, Vec3f& right, float fmove, float smove) {
   forward.z = 0;
   right.z = 0;
@@ -137,6 +149,12 @@ Vec3f wish_3d(Vec3f forward, Vec3f right, float scale, float fmove, float smove,
 float wade_scale(int32_t water_level, float swim_scale) {
   const float depth = static_cast<float>(water_level) / 3.0f;
   return 1.0f - (1.0f - swim_scale) * depth;
+}
+
+float wade_scale_wide(int32_t water_level, float swim_scale) {
+  const auto depth = static_cast<float>(static_cast<double>(water_level) / 3.0);
+  return static_cast<float>(1.0 -
+                            (1.0 - static_cast<double>(swim_scale)) * static_cast<double>(depth));
 }
 
 Vec3f pull(Vec3f velocity, const MoveWish& wish, float accel, float seconds) {
@@ -192,6 +210,39 @@ float snap_whole(float v) {
   else if (d < -0.5f || (d == -0.5f && (whole & 1)))
     --r;
   return static_cast<float>(r);
+}
+
+namespace {
+
+// An angle wrapped onto the 16-bit circle and then to (-180, 180].
+float wrap_half_turn(float angle) {
+  const auto steps = static_cast<int32_t>(static_cast<double>(angle) * (65536 / 360.0)) & 65535;
+  auto wrapped = static_cast<float>((360.0 / 65536) * steps);
+  if (wrapped > 180) wrapped -= 360;
+  return wrapped;
+}
+
+}  // namespace
+
+int32_t legs_turn(Vec3f moved, float seconds, float view_yaw, int32_t forward, int32_t right,
+                  bool grounded, int32_t limit) {
+  if (!grounded || (forward == 0 && right == 0)) return 0;
+  const float len = sh::length(moved);
+  if (len == 0 || !(len > seconds * 5)) return 0;
+  sh::normalize(moved);
+  float yaw = 0;
+  if (moved.x == 0) {
+    yaw = moved.y > 0 ? 90.0f : moved.y < 0 ? 270.0f : 0.0f;
+  } else {
+    constexpr float kPi = 3.14159265358979323846f;
+    yaw = static_cast<float>(
+        ge::core::libm::atan2(static_cast<double>(moved.y), static_cast<double>(moved.x)) * 180 /
+        static_cast<double>(kPi));
+    if (yaw < 0) yaw += 360;
+  }
+  auto turn = static_cast<int32_t>(wrap_half_turn(yaw - view_yaw));
+  if (forward < 0) turn = static_cast<int32_t>(wrap_half_turn(static_cast<float>(turn + 180)));
+  return std::clamp(turn, -limit, limit);
 }
 
 }  // namespace ge::gen3
