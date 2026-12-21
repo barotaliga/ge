@@ -90,9 +90,9 @@ def mix(a, c, t):
     return a + (c - a) * t
 
 
-BARE = tone((0.300, 0.298, 0.300))
-DULL = tone((0.115, 0.115, 0.122))
-RUST = tone((0.200, 0.072, 0.026))
+BARE = tone((0.255, 0.240, 0.222))
+DULL = tone((0.062, 0.060, 0.062))
+RUST = tone((0.150, 0.050, 0.018))
 SOOT = tone((0.020, 0.018, 0.017))
 MUD = tone((0.085, 0.062, 0.042))
 
@@ -120,7 +120,7 @@ def colours(part, p, n, m, sharp, sky):
         scratch = np.maximum(scratch, smooth(0.030, 0.008, line) * smooth(0.52, 0.66, cloud(p, 6.0, seed + 11 + i, 2)))
 
     def metal(sel, base, bright, rust_share):
-        c = mix(base, bright, 0.35 * (mid[sel] - 0.35) + 0.12 * (fine[sel] - 0.5) + 0.75 * ridge[sel] + 0.45 * scratch[sel])
+        c = mix(base, bright, 0.45 * (mid[sel] - 0.40) + 0.14 * (fine[sel] - 0.5) + 0.75 * ridge[sel] + 0.45 * scratch[sel])
         r = smooth(0.50, 0.72, big[sel] * 0.55 + mid[sel] * 0.45 + 0.20 * groove[sel] - 0.18 * ridge[sel] + rust_share)
         r = r * (0.55 + 0.45 * grit[sel])
         c = mix(c, RUST * (0.6 + 0.8 * fine[sel])[:, None], 0.8 * r)
@@ -130,7 +130,7 @@ def colours(part, p, n, m, sharp, sky):
     for k in np.unique(m):
         s = m == k
         if k in (b.IRON, b.EDGE):
-            rgb[s] = metal(s, DULL if k == b.IRON else DULL * 1.5, BARE * (1.0 if k == b.IRON else 1.25), -0.02 if k == b.IRON else -0.08)
+            rgb[s] = metal(s, DULL if k == b.IRON else DULL * 1.5, BARE * (1.0 if k == b.IRON else 1.25), 0.06 if k == b.IRON else -0.04)
         elif k == b.MAIL:
             # Rings: rows a little under a centimetre, every other one set over.
             a = np.arctan2(p[s, 1], p[s, 0]) * 17.0
@@ -177,15 +177,15 @@ def colours(part, p, n, m, sharp, sky):
             # Paint over iron, chipped along every edge and worn off in patches.
             chip = smooth(0.42, 0.54, 0.55 * ridge[s] + 0.42 * smooth(0.55, 0.72, cloud(p[s], 3.2, seed + 61)) + 0.55 * scratch[s]
                           + 0.25 * smooth(0.60, 0.74, cloud(p[s], 1.3, seed + 62)))
-            under = metal(s, DULL * 1.1, BARE, -0.02)
+            under = metal(s, DULL * 1.1, BARE, 0.07)
             rgb[s] = mix(under, SOOT, 0.35 * smooth(0.0, 0.5, chip) * smooth(1.0, 0.5, chip))
             paint = chip < 0.5
             kind[np.flatnonzero(s)[paint]] = SHIRT
-            light[s] = 0.56 + 0.22 * (mid[s] - 0.45) + 0.10 * (fine[s] - 0.5) + 0.20 * ridge[s] - 0.34 * groove[s] - 0.20 * smooth(0.5, 0.72, big[s])
+            light[s] = 0.50 + 0.34 * (mid[s] - 0.45) + 0.12 * (fine[s] - 0.5) + 0.20 * ridge[s] - 0.40 * groove[s] - 0.34 * smooth(0.42, 0.70, big[s])
         elif k in (b.QUILT, b.COWL, b.TROUSER):
             u, w = p[s] @ unit((0.15, 0.75, 0.65)), p[s] @ unit((0.2, -0.65, 0.75))
             weave = 0.5 * np.sin(u * 9.0) * np.sin(w * 9.0)
-            l = 0.50 + 0.34 * (mid[s] - 0.45) + 0.07 * weave + 0.08 * (grit[s] - 0.5) + 0.22 * ridge[s] - 0.30 * groove[s]
+            l = 0.45 + 0.40 * (mid[s] - 0.45) + 0.07 * weave + 0.08 * (grit[s] - 0.5) + 0.22 * ridge[s] - 0.30 * groove[s]
             if k == b.QUILT:
                 # Diamond stitching sunk into the padding.
                 a = np.arctan2(p[s, 1] - np.sign(p[s, 1]) * 30, p[s, 0]) if part.name == "gambeson" else u * 0.2
@@ -197,7 +197,7 @@ def colours(part, p, n, m, sharp, sky):
                 l = l - 0.05
                 patch = smooth(0.60, 0.66, cloud(p[s], 7.0, seed + 71, 2))
                 l = l - 0.13 * patch
-            l = l - 0.22 * smooth(0.52, 0.75, big[s])
+            l = l - 0.30 * smooth(0.45, 0.72, big[s])
             light[s] = l
             kind[s] = PANTS if k == b.TROUSER else SHIRT
             rgb[s] = tone((0.10, 0.08, 0.06)) * (l * 2)[:, None]

@@ -50,6 +50,9 @@ def band(surface, edge, thick, r=0.25, under=None):
     return np.hypot(np.maximum(a, 0), np.maximum(b, 0)) + np.minimum(np.maximum(a, b), 0) - r
 
 
+WORN = 60.0  # a plate `under` which the body fills: a lump to the mesh, a plate to the eye
+
+
 def rolled(surface, edge, r):
     return np.hypot(surface, edge) - r
 
@@ -238,7 +241,7 @@ def pauldron_left(p):
         s = egg(f, at, r) + dents(p, 5.0, 0.6, 21 + i)
         drop = f[:, 2] - at[2]
         e = np.maximum(-drop - 0.6 * i - 0.010 * f[:, 0] ** 2, at[1] - 11.5 + 0.8 * i - f[:, 1])
-        c.add(band(s, e, 0.75, 0.3), PLATE if i == 0 else IRON)
+        c.add(band(s, e, 0.75, 0.3, WORN), PLATE if i == 0 else IRON)
         c.add(rolled(s, e + 0.5, 0.95), EDGE)
         for xx in (-8.5, 8.5):
             c.add(ball(f, (xx, at[1] + 4.5, at[2] + 8.6 - 0.5 * i), 0.85), BRASS, fine=True)
@@ -248,11 +251,11 @@ def pauldron_left(p):
     e = np.maximum(np.maximum(z - top, 149 - z), 11.0 - y)
     e = np.maximum(e, np.abs(x) - 10.5)
     s2 = s - 0.10 * (z - 150)
-    c.add(band(s2, e, 0.8, 0.3), PLATE)
+    c.add(band(s2, e, 0.8, 0.3, 2.0), PLATE)
     c.add(rolled(s2, np.where(z > 150, e + 0.4, 5), 0.95), EDGE)
     # A spine of iron down the first lame.
     s = egg(f, (0, 0, 0), (15.4, 14.4, 13.0))
-    c.add(band(s - 0.4, np.maximum(np.abs(f[:, 0]) - 1.7, np.maximum(-f[:, 2] + 1, -f[:, 1] - 8)), 1.0, 0.4), IRON)
+    c.add(band(s - 0.4, np.maximum(np.abs(f[:, 0]) - 1.7, np.maximum(-f[:, 2] + 1, -f[:, 1] - 8)), 1.0, 0.4, WORN), IRON)
     # One corner of the last lame is broken away.
     c.carve(ball(f, (10.0, 16.5, -13.0), 5.2) + 1.2 * noise(p, 1.8, 9), EDGE)
     return c.done()
@@ -321,7 +324,7 @@ def arm_right(p):
     # The couter sits where the elbow points: behind and out.
     g = np.stack([t, (f[:, 1] - f[:, 2]) * 0.7071, (f[:, 1] + f[:, 2]) * 0.7071], 1)
     k = egg(g, (-1.0, 2.2, 0), (6.8, 6.6, 7.2)) + dents(p, 3.5, 0.4, 42)
-    c.add(band(k, np.maximum(-g[:, 1] + 1.0, -9), 0.7, 0.3), IRON)
+    c.add(band(k, np.maximum(-g[:, 1] + 1.0, -9), 0.7, 0.3, WORN), IRON)
     c.add(rolled(k, -g[:, 1] + 1.4, 0.85), EDGE)
     c.add(ball(g, (-1.0, 8.9, 0), 1.3), BRASS)
     return c.done()
@@ -528,14 +531,14 @@ def boot(p, side):
     c.add(np.maximum(np.maximum(outline - 0.5, np.abs(z - 2.0) - 2.0), x + 2.0) - 0.2, SOLE)
     # The iron toe, the straps over the instep, the cuff.
     toe = foot - 0.8 + dents(p, 3.0, 0.4, 112)
-    c.add(band(toe, np.maximum(12.0 + 0.05 * y * y - x, 2.6 - z), 0.65, 0.3), IRON)
+    c.add(band(toe, np.maximum(12.0 + 0.05 * y * y - x, 2.6 - z), 0.65, 0.3, WORN), IRON)
     c.add(rolled(toe, np.maximum(12.0 + 0.05 * y * y - x + 0.4, 2.6 - z), 0.75), EDGE)
     whole = join(shaft, foot, 3.0)
     for n0, at in (((1, 0, 0.15), 6.8), ((0.75, 0, 0.75), 11.5)):
         w = np.abs(dot(f, unit(n0)) - at) - 1.2
-        c.add(band(whole - 0.5, np.maximum(w, 3.0 - z), 0.6, 0.25), STRAP)
+        c.add(band(whole - 0.5, np.maximum(w, 3.0 - z), 0.6, 0.25, WORN), STRAP)
     c.add(box(f, (7.0, 6.3, 6.4), (1.6, 0.9, 1.5), 0.4), BRASS)
-    c.add(band(shaft - 0.7, np.abs(z - 20.8) - 2.0, 0.8, 0.5), STRAP)
+    c.add(band(shaft - 0.7, np.abs(z - 20.8) - 2.0, 0.8, 0.5, WORN), STRAP)
     return c.done()
 
 
@@ -642,7 +645,7 @@ PARTS = [
     Part("gambeson", gambeson, (-20, -52, 99), (20, 52, 158), 0.8, 760, ["spine", "chest", "upper_l", "upper_r", "fore_l", "fore_r"]),
     Part("cuirass", cuirass, (-22, -26, 98), (24, 26, 153), 0.6, 1000, ["chest", "spine"]),
     Part("strap", strap, (-24, -26, 98), (26, 26, 152), 0.5, 420, ["chest", "spine"]),
-    Part("pauldron_left", pauldron_left, (-18, 6, 128), (18, 46, 164), 0.5, 620, ["upper_l", "chest"]),
+    Part("pauldron_left", pauldron_left, (-18, 6, 128), (18, 46, 164), 0.5, 680, ["upper_l", "chest"]),
     Part("mantle", mantle, (-20, -44, 126), (20, -4, 166), 0.6, 520, ["upper_r", "chest"]),
     Part("arm_left", arm_left, (-12, 30, 90), (14, 66, 134), 0.45, 420, ["fore_l"]),
     Part("arm_right", arm_right, (-13, -66, 90), (14, -28, 134), 0.45, 440, ["fore_r"]),
@@ -654,7 +657,7 @@ PARTS = [
     Part("cloth_back", lambda p: cloth(p, 1), (-26, -18, 46), (-8, 18, 103), 0.5, 220, ["pelvis", "cloth_b"]),
     *pair("tasset", tasset, (-14, 2, 68), (22, 32, 104), 0.5, 260, ["pelvis", "thigh"]),
     *pair("greave", greave, (-14, 1, 14), (18, 27, 64), 0.5, 420, ["shin"]),
-    *pair("boot", boot, (-14, 5, -1), (24, 29, 27), 0.5, 420, ["foot", "shin"]),
+    *pair("boot", boot, (-14, 5, -1), (24, 29, 27), 0.5, 480, ["foot", "shin"]),
 ]
 GUN = Part("gun", gun, (-37, -7, -13), (60, 7, 14), 0.45, 1100, ["gun"])
 AXE = Part("axe", axe, (-16, -5, -30), (22, 5, 58), 0.45, 520, ["axe"])

@@ -20,6 +20,7 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 
 import body  # noqa: E402
+import charts  # noqa: E402
 import ge_asset  # noqa: E402
 import moves  # noqa: E402
 import paint  # noqa: E402
@@ -89,28 +90,28 @@ def cut_down(i, p, q, share):
 def unwrap(p, t, size):
     """Texture coordinates a triangle corner (T x 3 x 2), the charts packed by their size. `size`: a
     share a triangle's chart is scaled by."""
+    uv, of, count = charts.charts(p, t)
+    scale = np.bincount(of, size) / np.bincount(of)
+    uv = uv * scale[of][:, None, None] / 1000
+    # A point apart for each chart it is in, so the charts are the mesh's loose parts.
+    corner, tri = np.unique(t.astype(np.int64) + of[:, None] * len(p), return_inverse=True)
     me = bpy.data.meshes.new("all")
-    me.from_pydata(p.tolist(), [], t.tolist())
+    me.from_pydata(p[corner % len(p)].tolist(), [], tri.reshape(-1, 3).tolist())
     ob = bpy.data.objects.new("all", me)
     bpy.context.scene.collection.objects.link(ob)
     bpy.context.view_layer.objects.active = ob
     ob.select_set(True)
+    me.uv_layers.new(name="uv").data.foreach_set("uv", uv.ravel())
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.0, area_weight=0.6, correct_aspect=False, scale_to_bounds=False)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    uv = np.empty(len(me.loops) * 2, dtype=np.float32)
-    me.uv_layers.active.data.foreach_get("uv", uv)
-    uv = uv.reshape(-1, 3, 2) * size[:, None, None]
-    me.uv_layers.active.data.foreach_set("uv", uv.ravel())
-    bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=3.0 / SIZE, shape_method="CONCAVE")
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=2.5 / SIZE, shape_method="CONCAVE")
     bpy.ops.object.mode_set(mode="OBJECT")
-    uv = np.empty(len(me.loops) * 2, dtype=np.float32)
-    me.uv_layers.active.data.foreach_get("uv", uv)
+    got = np.empty(len(me.loops) * 2, dtype=np.float32)
+    me.uv_layers.active.data.foreach_get("uv", got)
     bpy.data.objects.remove(ob)
-    return uv.reshape(-1, 3, 2)
+    print(f"warden: {count} charts")
+    return got.reshape(-1, 3, 2)
 
 
 def normals(p, t):
@@ -190,7 +191,7 @@ def make(pool):
     # The face is looked at most, the soles least.
     share = np.ones(len(t), dtype=np.float32)
     for i, part in enumerate(ALL):
-        k = {"helm": 1.35, "cuirass": 1.1, "gun": 1.0, "trousers": 0.85, "boot_l": 0.9, "boot_r": 0.9, "axe": 0.9}.get(part.name, 1.0)
+        k = {"helm": 1.5, "cuirass": 1.1, "gun": 1.0, "trousers": 0.85, "boot_l": 0.9, "boot_r": 0.9, "axe": 0.9}.get(part.name, 1.0)
         share[part_t == i] = k
     uv = unwrap(p, t, share)
     n = normals(p, t)
