@@ -103,9 +103,10 @@ struct SwimNavSettings {
   int exit_tries = 3;      // cells tried for a dry node's climb out
   float fall_across = 96;  // a dry node with no climb out falls into water this near across
   // No cell farther than this from air (a cell a swimmer rises out into air from), units: a way
-  // under water at most twice this long, about 9 s of a swim against the 12 s a breath lasts
-  // (ctf1's flooded way between the bases, 2500 under, drowned the bots that took it).
-  float breath_reach = 1000;
+  // under water at most twice this long, about 6 s of a swim against the 12 s a breath lasts, so
+  // a fight or a wrong turn on the way leaves air to spare (ctf1's flooded way between the bases,
+  // 2500 under, drowned the bots that took it; at 1000, its 880 deep shafts down to it still did).
+  float breath_reach = 600;
   MoveSettings move;  // the move the climbs out and the falls in are proven on (the game's)
 };
 struct SwimNavCounts {

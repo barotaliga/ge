@@ -40,19 +40,13 @@ bool water_way(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, 
   if (!f.surfacing && f.features[sb::Feature::surface] && body.waterlevel >= 3 &&
       f.under_since >= 0 && t - f.under_since > kAir_s && t >= f.surface_retry) {
     const sh::Vec3f head{body.origin.x, body.origin.y, body.origin.z + 22};
-    for (int step = 1; step * 8 <= static_cast<int>(kSurfaceLook); step++) {
-      const auto up = static_cast<float>(step * 8);
-      const sh::Vec3f p{head.x, head.y, head.z + up};
-      const int c = sh::world_contents(s.sv, p);
-      if (c == sh::kContentsSolid) break;  // a ceiling: no air straight up
-      if (c == sh::kContentsEmpty) {
-        f.surfacing = true;
-        f.surface_at = {p.x, p.y, p.z};
-        f.breathe_until = -1;
-        f.surface_by = t + up / kRise + kRiseSlack_s;  // out by then, or the rise is given up
-        f.stats.surfaced++;
-        break;
-      }
+    sh::Vec3f p;
+    if (air_near([&](sh::Vec3f q) { return sh::world_contents(s.sv, q); }, head, p)) {
+      f.surfacing = true;
+      f.surface_at = p;
+      f.breathe_until = -1;
+      f.surface_by = t + dist(p, head) / kRise + kRiseSlack_s;  // out by then, or given up
+      f.stats.surfaced++;
     }
   }
   if (f.surfacing) {
