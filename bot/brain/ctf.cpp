@@ -13,6 +13,7 @@
 #include "ai/why.hpp"
 #include "bot/brain/fighter.hpp"
 #include "bot/brain/fighter_parts.hpp"
+#include "bot/brain/foe_ledger.hpp"
 #include "bot/brain/team.hpp"
 
 namespace ge::shooterbots {
@@ -21,7 +22,8 @@ namespace sh = ge::shooter;
 
 namespace {
 
-constexpr float kCtfPull = 1500;  // a dropped flag pulls every member this near
+constexpr float kCtfArmed = 1.15f;  // arms above a starting gun's (shotgun 1.1, blaster 1)
+constexpr float kCtfPull = 1500;    // a dropped flag pulls every member this near
 
 float apart(sh::Vec3f a, sh::Vec3f b) {
   const float x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
@@ -122,6 +124,10 @@ CtfRole ctf_role(const CtfView& v, const std::vector<CtfMember>& team, size_t me
   return v.theirs.state == CtfFlagState::carried ? CtfRole::escort : CtfRole::attack;
 }
 
+bool ctf_arms_first(CtfRole r, float arms) {
+  return arms < kCtfArmed && r != CtfRole::carry && r != CtfRole::recover && r != CtfRole::none;
+}
+
 bool ctf_target(const CtfView& v, const std::vector<CtfMember>& team, size_t me, CtfRole r,
                 sh::Vec3f& out) {
   switch (r) {
@@ -200,7 +206,6 @@ void ctf_calls(Fighter& f, sh::Vec3f me, double t) {
 
 bool ctf_goal(Fighter& f, const BotView& s, const Stats& st, sh::Vec3f me, double t,
               ge::ai::Why* why) {
-  (void)st;
   (void)t;
   if (f.ctf == nullptr || !f.ctf->on || f.slot < 0) return false;
   // The team as this member's client sees it: itself and every mate it was told of.
@@ -226,6 +231,10 @@ bool ctf_goal(Fighter& f, const BotView& s, const Stats& st, sh::Vec3f me, doubl
   const CtfRole r = ctf_role(*f.ctf, team, mine);
   if (r != f.ctf_role) f.stats.ctf_roles[static_cast<int>(r)]++;
   f.ctf_role = r;
+  if (ctf_arms_first(r, own_might(st).arms)) {
+    f.stats.ctf_arming++;
+    return false;
+  }
   sh::Vec3f to;
   if (!ctf_target(*f.ctf, team, mine, r, to)) return false;
   // At the base it keeps, the usual goals near it stand (items, the ways in).

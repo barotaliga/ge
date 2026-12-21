@@ -15,7 +15,9 @@
 //   the mood); each awake living character looks out (rtcw_cast_mood.hpp: a query runs on, or the
 //   look-out changes its mood and holds the nearest enemy it is aware of; leaving combat with none
 //   it goes alert); each awake living joined character thinks unless it queries or is paused (its
-//   chase moves it on over its bot map, rtcw_cast_move.hpp) and its script runs on; then each
+//   chase moves it on over its bot map, rtcw_cast_move.hpp, looking for what blocks it after each
+//   move and stepping aside, rtcw_campaign_way.hpp; asked to make way it walks aside, chasing or
+//   idle) and its script runs on; then each
 //   scripted entity's script,
 //   in number order: each keeps what its run stood at as the frame began, carries on a move under
 //   way, and runs on (rtcw_script_run.hpp). Nothing runs while the mission's figures are on the
@@ -33,7 +35,7 @@
 //   run), `missionsuccess`, `missionfailed` and the run's own actions. A cast's `trigger`,
 //   `objectivemet`, `missionfailed`, `changelevel`, `deny` (the event that asked is denied),
 //   `gotomarker`, `walktomarker`, `crouchtomarker`, `gotocast` (`runtocast`), `walktocast`,
-//   `crouchtocast` and `followcast` too. Every other command finishes at once
+//   `crouchtocast`, `followcast`, `noavoid` and `avoid` too. Every other command finishes at once
 //   and is counted in `waiting` until the step that does it lands (the cast's other moves, fights,
 //   sounds, animations, cameras).
 //
@@ -55,6 +57,7 @@
 #include "core/prng.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_join.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_mood.hpp"
@@ -129,6 +132,8 @@ struct RtcwCampaign {
   std::array<RtcwCastThink, kRtcwWatchSlots> thinks{};
   std::array<RtcwCastMove, kRtcwWatchSlots> moves{};
   std::array<RtcwBotWorld, 2> worlds;
+  std::array<RtcwBlock, kRtcwWatchSlots> blocks{};
+  RtcwBlockShared block_shared;
   // Each joined character's command this frame, by client slot, for the game's move to run;
   // `cast_fresh` marks the slots given one this frame.
   std::array<gc::RtcwCommand, kRtcwGameClients> cast_commands{};
