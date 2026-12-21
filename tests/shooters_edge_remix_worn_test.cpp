@@ -334,7 +334,7 @@ TEST(q2_rules_wear_the_classic_games_things_with_cr_items) {
   CHECK(cl::worn_arsenal(s, state, "q2") == nullptr);  // no arsenal: the rules name in code
   const std::vector<std::string> lines = cl::worn_lines(r, {"set deathmatch 1"});
   CHECK(lines.size() == 2 && lines[1] == "set sv_wear \"q1\"");
-  CHECK(cl::worn_line(r).find("From the next map") == 0);
+  CHECK(cl::worn_line(r).starts_with("The weapons and armour are "));
 
   const auto start = [&](bool wear) {
     sv::RulesRunner run = sv::q2_runner(sv::make_q2_server({}));

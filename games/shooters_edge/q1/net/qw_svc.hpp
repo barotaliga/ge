@@ -40,13 +40,23 @@
 // ge:test tests/shooters_edge_qw_messages_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooters_edge/q1/net/qw_delta.hpp"
 
 namespace shooters_edge::net {
+
+// The move's settings the server data carries to a client as numbers, in its order (its tenth, a
+// player's own gravity share, is no setting). One changed during a map is told by its name in the
+// server info (`qw_tell_settings`).
+inline constexpr std::array<std::string_view, 9> kMoveVars = {
+    "sv_gravity",    "sv_stopspeed",     "sv_maxspeed",        "sv_spectatormaxspeed",
+    "sv_accelerate", "sv_airaccelerate", "sv_wateraccelerate", "sv_friction",
+    "sv_waterfriction"};
 
 namespace svc {
 constexpr uint8_t bad = 0, nop = 1, disconnect = 2, updatestat = 3, sound = 6, print = 8;

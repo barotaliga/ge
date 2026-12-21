@@ -94,6 +94,7 @@ struct RemixSettings {
   profiles::RemixBalance
       balance;             // cr_items_strong_min, cr_items_strong_share, cr_items_pool_radius
   bool expansions = true;  // cr_expansions: the mission packs' maps and items taken too
+  bool operator==(const RemixSettings&) const = default;
 };
 
 // The parts the remix swaps, as the window compares them: cr_items, cr_player, cr_physics,
@@ -106,9 +107,10 @@ inline RemixParts remix_parts(const RemixSettings& s) {
           s.bots,     s.collision, s.hurt,      s.hitsound};
 }
 
-// A remix setting changed while a map is played waits for the next map: the HUD and the held
-// weapons switch when the map's items do, not before. With no map in play (the title), or a map
-// asked for this frame, the change is taken at once.
+// While a map is played only the parts that need no map started apply at once, the rest waiting
+// for the next map (`live_remix`, client/remix_live.hpp): the HUD and the held weapons switch when
+// the map's items do, not before. With no map in play (the title), or a map asked for this frame,
+// every change is taken.
 inline bool remix_waits(bool map_in_play, bool map_asked) { return map_in_play && !map_asked; }
 
 // `cr_enabled`, `cr_items`, `cr_player`, `cr_player_collision`, `cr_physics`, `cr_sounds`,
@@ -316,14 +318,16 @@ std::vector<std::string> remix_info_lines(const RemixFiles& r);
 // names none.
 RemixSettings remix_told(std::span<const std::pair<std::string, std::string>> info);
 // The window's choice between the two: while a server joined or a demo plays (`follow` at each
-// of its levels), the remix its server tells, with the player's own blood on the view and hit
+// of its levels and when its info changes), the remix its server tells (a change during a level too), with the player's own blood on the view and hit
 // beep (`cr_hurt`, `cr_hitsound`: his alone, no server tells them); else (`on` false) the player's
 // own settings.
 struct ServerRemix {
   mutable RemixSettings told;  // `of` sets the player's own parts in it
   bool on = false;
-  void follow(std::span<const std::pair<std::string, std::string>> info) {
-    told = remix_told(info);
+  std::vector<std::pair<std::string, std::string>> info;  // what `told` was read from
+  void follow(const std::vector<std::pair<std::string, std::string>>& now) {
+    told = remix_told(now);
+    info = now;
     on = true;
   }
   const RemixSettings& of(const RemixSettings& own) const {

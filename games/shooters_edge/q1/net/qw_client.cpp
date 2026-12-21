@@ -7,6 +7,9 @@
 // ge:test tests/shooters_edge_qw_server_test.cpp
 #include "shooters_edge/q1/net/qw_client.hpp"
 
+#include <cmath>
+#include <cstdlib>
+
 #include "shooters_edge/q1/net/qw_client_internal.hpp"
 
 namespace shooters_edge::net {
@@ -22,6 +25,15 @@ void read_told_move(QwClientEnd& c) {
   if (info_pairs(c.serverinfo, pairs))
     for (const auto& [key, value] : pairs) sh::take_told(told, key, value);
   c.told_move = told.move;
+  // Another engine's server may name these keys for people to read, its server data the truth.
+  const bool ours = !info_get(c.serverinfo, "*ge_ext").empty();
+  for (size_t i = 0; i < kMoveVars.size(); i++) {
+    const std::string value = ours ? info_get(c.serverinfo, std::string(kMoveVars[i])) : "";
+    char* end = nullptr;
+    const float v = std::strtof(value.c_str(), &end);
+    c.movevars_told[i].reset();
+    if (!value.empty() && *end == '\0' && std::isfinite(v)) c.movevars_told[i] = v;
+  }
 }
 
 std::string hex32(uint32_t v) {
@@ -182,7 +194,8 @@ void client_upload_start(QwClientEnd& c, std::vector<uint8_t> picture) {
 
 sh::MoveSettings client_move_settings(const QwClientEnd& c) {
   sh::MoveSettings m = c.told_move;
-  const float* v = c.movevars;
+  float v[kMoveVars.size()];
+  for (size_t i = 0; i < kMoveVars.size(); i++) v[i] = c.movevars_told[i].value_or(c.movevars[i]);
   m.gravity = v[0];
   m.stopspeed = v[1];
   m.maxspeed = v[2];

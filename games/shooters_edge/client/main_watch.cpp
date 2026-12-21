@@ -299,7 +299,7 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
       told.on = false;
     else
       told.follow(ds.serverinfo);
-    remix_sync();
+    remix_sync(true);
     cl::cancel_load(demo_load);  // the last level's reads may hold the folder replaced here
     const cl::SearchPath& from =
         remix.state.on && !own_server
@@ -351,12 +351,20 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
     }
     return kNextFrame;
   }
+  // The server's remix changed during the level (a server joined, or in a recording): worn from the
+  // next frame (main_asks.cpp's `remix_sync`), the sounds here once it is.
+  if (told.on && told.info != ds.serverinfo) told.follow(ds.serverinfo);
+  const cl::SearchPath& level_files = told.on && remix.state.on ? remix.files
+                                      : bench_folder.path       ? *bench_folder.path
+                                                                : files;
+  if (paced && bench_map && hearing.heard() != remix.heard)
+    hearing.level(ds, level_files, &bench_map->bsp.map, remix.heard, remix.heard_theirs());
   // A client recording's model list may grow after its level started: the world made again
   // (and `r_reload`'s, read from the files again).
   const bool remade = bench_map && (cl::remake_asked(playback, render_words.reload_asked) ||
                                     cl::figures_due(world.get(), demo_load, ds, paced));
   if (bench_map && (ds.models.size() > bench_models || remade)) {
-    const cl::SearchPath& from = bench_folder.path ? *bench_folder.path : files;
+    const cl::SearchPath& from = level_files;
     // A timedemo's grown list alone: the models read again in the world drawn, the map kept (a
     // played one reads the whole world on a thread while the last stays drawn).
     std::string grow_error;

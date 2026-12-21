@@ -24,6 +24,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 #include "capture/build_info.hpp"
@@ -95,6 +96,7 @@
 #include "shooters_edge/client/place_seen.hpp"
 #include "shooters_edge/client/present.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/client/remix_live.hpp"
 #include "shooters_edge/client/remix_pictures.hpp"
 #include "shooters_edge/client/remix_video.hpp"
 #include "shooters_edge/client/render_words.hpp"
@@ -311,42 +313,53 @@ bool end_bench(MainRun& r, const std::string& why, double now_s, bool by_player)
   return back_to_listen();
 }
 
-bool remix_sync(MainRun& r) {
+bool remix_sync(MainRun& r, bool starting) {
   auto& args = r.args;
   auto& base = r.base;
   auto& console = r.early.console;
   auto& game_content = r.late.game_content;
   auto& listen = r.early.listen;
-  auto& loader = r.loader;
   auto& remix = r.late.remix;
   auto& remix_for = r.late.remix_for;
   auto& remix_items = r.late.remix_items;
   auto& remix_off = r.late.remix_off;
   auto& remix_open = r.late.remix_open;
-  auto& remix_settings = r.early.remix_settings;
-  auto& remix_now = r.remix_now;
-  auto& remix_wear = r.remix_wear;
-  remix.balance = remix_settings.balance;  // the next map read weighs by them
-  const auto open = std::pair(remix_now().enabled, remix_now().expansions);
+  const bool theirs = r.late.told.on;
+  const cl::RemixSettings& now = r.remix_now();
+  cl::RemixPlayed& played = r.late.remix_played;
+  if (!starting && played.current(now, theirs)) return true;
+  const cl::RemixSettings asked = starting ? now : cl::live_remix(played.of(theirs).taken, now);
+  if (starting) remix.balance = r.early.remix_settings.balance;  // the next map read weighs by them
+  const auto open = std::pair(asked.enabled, asked.expansions);
   const bool same_files = open == remix_open && remix_for == args.basedir;
-  if (same_files && cl::remix_parts(remix_now()) == remix_items &&
-      remix.mod_rules == cl::rules_keep_own(game_content, remix, listen.opt))
-    return true;
-  if (cl::busy(loader)) return false;  // its threads may read the other game's files: next frame
-  remix_items = cl::remix_parts(remix_now());
-  // A cr_ setting changed while the remix is off takes nothing: the console says why.
-  if (same_files && !remix.state.on) return console.print(cl::remix_off_line(remix_off)), true;
-  if (same_files) return remix_wear(false);
-  remix_open = open;
-  remix_for = args.basedir;
-  if (const std::string said =
-          cl::open_remix_for(remix, remix_now(), base, args.profile, args.basedir, args.game);
-      !said.empty())
-    console.print(said), remix_off = remix.state.on ? "" : said;
-  return remix_wear(true);
+  if (!same_files || cl::remix_parts(asked) != remix_items ||
+      (starting && remix.mod_rules != cl::rules_keep_own(game_content, remix, listen.opt))) {
+    if (cl::busy(r.loader)) return false;  // it may read the other game's files: next frame
+    remix_items = cl::remix_parts(asked);
+    if (!same_files) {
+      remix_open = open;
+      remix_for = args.basedir;
+      if (const std::string said =
+              cl::open_remix_for(remix, asked, base, args.profile, args.basedir, args.game);
+          !said.empty())
+        console.print(said), remix_off = remix.state.on ? "" : said;
+    }
+    // A cr_ setting changed while the remix is off takes nothing: the console says why.
+    if (same_files && !remix.state.on)
+      console.print(cl::remix_off_line(remix_off));
+    else
+      remix_wear(r, asked, !same_files, starting);
+  }
+  if (!starting && !theirs && remix.state.on)
+    if (const std::string waits =
+            cl::remix_waits_line(played.of(theirs).taken, played.of(theirs).seen, now);
+        !waits.empty())
+      console.print(waits);
+  played.take(now, theirs, starting);
+  return true;
 }
 
-bool remix_wear(MainRun& r, bool reopened) {
+bool remix_wear(MainRun& r, const cl::RemixSettings& asked, bool reopened, bool starting) {
   auto& adapter = r.adapter;
   auto& args = r.args;
   auto& base = r.base;
@@ -362,18 +375,27 @@ bool remix_wear(MainRun& r, bool reopened) {
   auto& remix = r.late.remix;
   auto& weapons = r.late.weapons;
   auto& worn_said = r.late.worn_said;
-  auto& remix_now = r.remix_now;
-  remix.mod_rules = cl::rules_keep_own(game_content, remix, listen.opt);
-  const bool dressed = cl::remix_dress(remix, remix_now(), args.profile);
+  if (starting) remix.mod_rules = cl::rules_keep_own(game_content, remix, listen.opt);
+  const auto held = [&] { return std::tuple(remix.worn, remix.looks, remix.arms); };
+  const auto held_before = held();
+  const std::string figures_before = picture.all_figures;
+  const bool dressed = cl::remix_dress(remix, asked, args.profile);
   cl::tell_remix(listen.opt, remix, base, args.profile, args.basedir);  // info, cr_bots
   if (!dressed && !reopened) return true;
   for (auto& sc : game_cvars.screens) sc->remix_reset(remix);  // read again from the files
   pictures_enhanced = !picture.ce.pictures;                    // the pictures read again (cr_menu)
   cl::wear_lines(listen.opt, remix, game_content.arsenal);
   listen.opt.files = remix.from_files() ? &remix.files : &files;
-  in_hand = {};
-  in_hand.hand.at_eye = cl::load_worn_held(adapter, remix, files, model_dirs, weapons);
+  if (starting || held() != held_before) {  // the gun in his hand stays there during a map
+    in_hand = {};
+    in_hand.hand.at_eye = cl::load_worn_held(adapter, remix, files, model_dirs, weapons);
+  }
   picture.all_figures = remix.figure != nullptr ? std::string(remix.figure->folder) : "";
+  if (!starting) {
+    // The figures are the world's: it is made again behind the game, the last one drawn until then.
+    if (picture.all_figures != figures_before) r.render_words.reload_asked = true;
+    if (!r.late.told.on) cl::listen_remix(listen);
+  }
   if (const std::string news = cl::worn_news(remix, worn_said); !news.empty()) console.print(news);
   return true;
 }

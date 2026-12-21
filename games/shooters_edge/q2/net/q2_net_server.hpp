@@ -321,6 +321,10 @@ struct Q2NetClient {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
   bool tag_sent = false;             // and was told it
   bool told_feel = false;            // agreed the move's feel (`*ge_ext` bit 64)
   std::vector<uint8_t> feel_sent;    // the feel's message last sent (empty: none yet)
+  // The rules' server info keys as his signon told them, and the rules' count then: one changed
+  // during the map (classic remix's `cr_`) is stuffed to him as the signon's are.
+  std::vector<std::pair<std::string, std::string>> info_sent;
+  uint32_t info_seen = 0;
   bool told_voice = false;           // agreed voice (`*ge_ext` bit 128)
   bool told_frames = false;          // agreed every rules frame (`*ge_ext` bit 256)
   bool told_hits = false;            // agreed the damage it dealt (`*ge_ext` bit 1024)
