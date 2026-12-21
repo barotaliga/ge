@@ -2,6 +2,7 @@
 //
 // ge:summary The window's 46 maps read and drawn: the classic picture, the stages over the frame
 // ge:keywords world-materials q3 v46 read_materials create_materials classic-picture material-over
+// ge:keywords material-rules material_options
 // ge:skill render brush classic
 #include "shooters_edge/client/world_materials.hpp"
 
@@ -28,8 +29,10 @@
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/world_films.hpp"
 #include "shooters_edge/client/world_models.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 
 namespace shooters_edge::client {
 
@@ -175,7 +178,7 @@ bool films_play(const WorldMaterials& w) {
 
 MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
                                 std::span<const uint8_t> file, bool classic, float flame_pace,
-                                const ba::MaterialLook& look) {
+                                const ba::MaterialLook& look, const GameAdapter* game) {
   bool known = false;
   if (br::family_of(file, &known) != br::Family::v46 || !known) return nullptr;
   MaterialsReadPtr r(new MaterialsRead);
@@ -198,6 +201,10 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
     };
   else
     options.pace_of = [flame_of](const br::Material& m) { return modern_pace(m, flame_of(m)); };
+  if (game != nullptr && game->game != nullptr) {
+    options.rules = cc::material_rules_of_map(profiles::content_of(*game->game), name);
+    if (game->material_options != nullptr) game->material_options(*game, files, name, options);
+  }
   r->set = cc::open_materials(files, options, name);
   return r;
 }

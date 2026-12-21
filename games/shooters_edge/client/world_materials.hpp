@@ -63,6 +63,7 @@ namespace shooters_edge::client {
 
 struct FxFrame;
 struct FigureBox;
+struct GameAdapter;
 
 // THE READ, on any thread.
 struct MaterialsRead;
@@ -73,10 +74,13 @@ using MaterialsReadPtr = std::unique_ptr<MaterialsRead, MaterialsReadDeleter>;
 
 // What `file` (the map `name`) asks of its materials, for the classic picture or the modern
 // look, its flames played at `flame_pace` (1 as scripted), its light and curves as `look` says;
-// null when it is not a 46 map.
+// null when it is not a 46 map. `game`: the game whose map it is, its scripts read by the rules
+// its content row and the map's name ask (`content::material_rules_of_map`) and its adapter's
+// `material_options`; null: the first rules.
 MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
                                 std::span<const uint8_t> file, bool classic, float flame_pace,
-                                const ge::brush::app::MaterialLook& look = {});
+                                const ge::brush::app::MaterialLook& look = {},
+                                const GameAdapter* game = nullptr);
 // The look Quake III Arena's own settings ask of a map read now (Q3FxSwitches: the map's light
 // and the frame's brightened past white, the curves' detail).
 // `coloured` false: every light grey (r_colored_lights, look.hpp's `lights_coloured`).

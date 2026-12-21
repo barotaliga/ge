@@ -2,11 +2,12 @@
 // materials; a 46 map read for either look gives a picture for each of its textures and its
 // scene reads; the loaded game's things are made with the scene of either look; a frame's eye is
 // turned into a map's (units, degrees, both fields of view); a frame's doors and lifts stand
-// where its entities have them, in their order, and one no entity holds is left out.
+// where its entities have them, in their order, and one no entity holds is left out; a game's
+// adapter is asked how its map's scripts are read, over the rules its content row gives.
 //
 // ge:summary Tests for the window's 46 maps: the read for each look, the eye's conversion
 // ge:keywords test shooters-edge world-materials read_materials materials_view v46 classic-picture
-// ge:keywords place_brush_models doors lifts placed-model
+// ge:keywords place_brush_models doors lifts placed-model material_options material-rules
 // ge:skill render brush testing
 #include <cmath>
 #include <memory>
@@ -19,9 +20,11 @@
 #include "brush/write.hpp"
 #include "check.hpp"
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/world_materials.hpp"
 #include "shooters_edge/client/world_models.hpp"
 #include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/profiles/game_profile.hpp"
 #include "shooters_edge/q3/defs/q3_set_fixture.hpp"
 #include "vfs/zip.hpp"
 
@@ -65,7 +68,41 @@ std::unique_ptr<sc::WorldThings> make_no_things(const sc::ThingsRead& read) {
   return std::make_unique<NoThings>();
 }
 
+// What a game's adapter was asked about its map's scripts.
+std::string options_map;
+ge::brush::MaterialRules options_rules = ge::brush::MaterialRules::rtcw_multi;
+int options_asked = 0;
+
+void note_options(const sc::GameAdapter&, const cc::SearchPath&, std::string_view map,
+                  ge::brush::MaterialOptions& options) {
+  ++options_asked;
+  options_map = map;
+  options_rules = options.rules;
+  options.colour_bits = 16;
+}
+
 }  // namespace
+
+TEST(a_games_adapter_is_asked_how_its_maps_scripts_are_read) {
+  Set set;
+  CHECK(open(set));
+  const shooters_edge::profiles::GameProfile* q3 = shooters_edge::profiles::find_game("q3");
+  CHECK(q3 != nullptr);
+  if (q3 == nullptr) return;
+  sc::GameAdapter game;
+  game.game = q3;
+  game.material_options = note_options;
+  sc::MaterialsReadPtr read =
+      sc::read_materials(set.files, cc::kFixtureMap, set.map_file, true, 1.0f, {}, &game);
+  CHECK(read != nullptr);
+  CHECK(options_asked == 1);
+  CHECK(options_map == cc::kFixtureMap);
+  CHECK(options_rules == ge::brush::MaterialRules::q3);
+  // No game: the first rules, and no adapter asked.
+  read = sc::read_materials(set.files, cc::kFixtureMap, set.map_file, true, 1.0f);
+  CHECK(read != nullptr);
+  CHECK(options_asked == 1);
+}
 
 TEST(a_map_of_another_family_asks_nothing_of_its_materials) {
   std::vector<uint8_t> file;

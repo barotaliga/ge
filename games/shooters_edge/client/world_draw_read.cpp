@@ -241,7 +241,8 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   r->materials = read_materials(
       files, map.name, map.file, look::look_of(picture) == look::Look::classic,
       picture.q3fx.flame_pace,
-      q3_material_look(picture.q3fx, look::lights_coloured(picture, ge::brush::Family::v46)));
+      q3_material_look(picture.q3fx, look::lights_coloured(picture, ge::brush::Family::v46)),
+      &map_game);
   const std::vector<ge::brush::MapPicture> pictures =
       r->materials ? std::vector<ge::brush::MapPicture>{}
                    : map_game.map_textures(map_game, files, map.name, map.file, picture_store);
