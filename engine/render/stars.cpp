@@ -202,16 +202,10 @@ StarMap star_map(const std::vector<Star>& stars) {
   return m;
 }
 
-StarTexture create_star_texture(gpu::Device& device) {
+namespace {
+
+std::vector<uint8_t> star_bytes() {
   const StarMap m = star_map(star_catalogue());
-  const auto w = static_cast<uint32_t>(6 * kStarCells), h = static_cast<uint32_t>(kStarCells);
-  StarTexture t;
-  wgpu::TextureDescriptor td{};
-  td.label = "sky.stars";
-  td.size = {w, h, static_cast<uint32_t>(kStarSlots)};
-  td.format = wgpu::TextureFormat::RGBA8Unorm;
-  td.usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
-  t.texture = device.device.CreateTexture(&td);
   std::vector<uint8_t> bytes(m.cells.size() * 4);
   auto byte = [](double v) { return static_cast<uint8_t>(std::lround(std::clamp(v, 0.0, 255.0))); };
   for (size_t i = 0; i < m.cells.size(); ++i) {
@@ -221,6 +215,26 @@ StarTexture create_star_texture(gpu::Device& device) {
     bytes[i * 4 + 2] = byte((c.mag + 2) * 20);
     bytes[i * 4 + 3] = byte((c.bv + 0.5) * 70);
   }
+  return bytes;
+}
+
+}  // namespace
+
+const std::vector<uint8_t>& star_texture_bytes() {
+  static const std::vector<uint8_t> bytes = star_bytes();
+  return bytes;
+}
+
+StarTexture create_star_texture(gpu::Device& device) {
+  const std::vector<uint8_t>& bytes = star_texture_bytes();
+  const auto w = static_cast<uint32_t>(6 * kStarCells), h = static_cast<uint32_t>(kStarCells);
+  StarTexture t;
+  wgpu::TextureDescriptor td{};
+  td.label = "sky.stars";
+  td.size = {w, h, static_cast<uint32_t>(kStarSlots)};
+  td.format = wgpu::TextureFormat::RGBA8Unorm;
+  td.usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst;
+  t.texture = device.device.CreateTexture(&td);
   wgpu::TexelCopyTextureInfo dst{};
   dst.texture = t.texture;
   wgpu::TexelCopyBufferLayout layout{};

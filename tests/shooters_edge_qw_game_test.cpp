@@ -572,3 +572,19 @@ TEST(classic_game_the_server_s_place_is_in_its_info) {
   CHECK_MSG(info.find("\\watervis\\1") != std::string::npos, info);
   CHECK_MSG(info.find("\\sv_safestrafe\\2") != std::string::npos, info);  // the client predicts
 }
+
+TEST(classic_game_the_server_console_answers_the_admin_words) {
+  Session r;
+  run_session(r, arena(), 600);
+  CHECK(r.client.stage == se::ClientStage::active);
+  std::vector<std::string> said;
+  r.s.game->console_lines(r.s.state, said);  // what the start said
+  said.clear();
+  CHECK(r.s.game->console(r.s.state, "users"));
+  CHECK(r.s.game->console(r.s.state, "status"));
+  r.s.game->console_lines(r.s.state, said);
+  int named = 0;
+  for (const std::string& l : said) named += l.find("visitor") != std::string::npos ? 1 : 0;
+  CHECK_MSG(named == 2, std::to_string(named) + " lines name the player");
+  CHECK(r.s.game->console(r.s.state, "kick visitor"));
+}

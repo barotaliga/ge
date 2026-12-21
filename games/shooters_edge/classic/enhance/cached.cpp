@@ -80,6 +80,61 @@ std::string pack_digest(std::span<const uint8_t> pack) {
   return sha;
 }
 
+// A pack's digest kept on disk across runs (the root's kDigestsFile, a line a pack): the file's
+// path, size, write time and probe, then the digest. A full game's first pack is hundreds of
+// megabytes; hashing it at every start was most of a map's first load.
+constexpr const char* kDigestsFile = "pack-digests.tsv";
+constexpr size_t kDigestsKept = 64;
+
+struct KeptDigest {
+  uint64_t size = 0;
+  int64_t time = 0;
+  uint64_t probe = 0;
+  std::string sha256;
+  std::string path;
+};
+
+std::vector<KeptDigest> read_kept_digests(const fs::path& base) {
+  std::vector<KeptDigest> out;
+  std::ifstream in(base / kDigestsFile);
+  KeptDigest d;
+  while (in >> d.size >> d.time >> d.probe >> d.sha256 && std::getline(in, d.path)) {
+    if (!d.path.empty() && d.path.front() == '\t') d.path.erase(0, 1);
+    if (d.sha256.size() == 64 && !d.path.empty()) out.push_back(d);
+  }
+  return out;
+}
+
+// Written beside and renamed over, so a reader never sees half a file.
+void write_kept_digests(const fs::path& base, const std::vector<KeptDigest>& kept) {
+  const fs::path to = base / kDigestsFile;
+  fs::path tmp = to;
+  tmp += ".tmp";
+  {
+    std::ofstream out(tmp, std::ios::trunc);
+    if (!out) return;
+    for (const KeptDigest& d : kept)
+      out << d.size << '\t' << d.time << '\t' << d.probe << '\t' << d.sha256 << '\t' << d.path
+          << '\n';
+    if (!out) return;
+  }
+  std::error_code ec;
+  fs::rename(tmp, to, ec);
+  if (ec) fs::remove(tmp, ec);
+}
+
+// The file's size and write time, or false when it cannot be read.
+bool file_stamp(const std::string& path, uint64_t* size, int64_t* time) {
+  std::error_code ec;
+  const uintmax_t n = fs::file_size(path, ec);
+  if (ec) return false;
+  const fs::file_time_type t = fs::last_write_time(path, ec);
+  if (ec) return false;
+  *size = uint64_t(n);
+  *time = int64_t(t.time_since_epoch().count());
+  return true;
+}
+
 // Whether any folder under the cache root holds a finished textures' or pictures' stage: with none,
 // no pack's folder can, so a game that was never enhanced hashes nothing to find that out.
 bool any_enhanced(const fs::path& base) {
@@ -108,13 +163,51 @@ fs::path find_cache(std::span<const uint8_t> pack, const fs::path& root) {
 }
 
 fs::path find_cache(std::span<const std::span<const uint8_t>> packs, const fs::path& root) {
+  return find_cache(packs, {}, root);
+}
+
+fs::path find_cache(std::span<const std::span<const uint8_t>> packs,
+                    std::span<const std::string> paths, const fs::path& root) {
   const fs::path base = root.empty() ? default_cache_root() : root;
   if (base.empty() || packs.empty() || packs[0].empty() || !any_enhanced(base)) return {};
-  // Each pack's digest on its own worker: a full game's packs are hundreds of megabytes.
+  // A pack whose file is as it was when its digest was kept takes the kept digest.
   std::vector<std::string> digests(packs.size());
+  std::vector<KeptDigest> kept =
+      paths.empty() ? std::vector<KeptDigest>{} : read_kept_digests(base);
+  std::vector<KeptDigest> stamps(packs.size());
+  for (size_t i = 0; i < packs.size() && i < paths.size(); ++i) {
+    KeptDigest& st = stamps[i];
+    if (paths[i].empty() || !file_stamp(paths[i], &st.size, &st.time) || st.size != packs[i].size())
+      continue;
+    st.path = paths[i];
+    st.probe = probe_of(packs[i]);
+    for (const KeptDigest& d : kept)
+      if (d.path == st.path && d.size == st.size && d.time == st.time && d.probe == st.probe)
+        digests[i] = d.sha256;
+  }
+  // Each pack left on its own worker: a full game's packs are hundreds of megabytes.
   core::parallel_bands(packs.size(), [&](size_t lo, size_t hi) {
-    for (size_t i = lo; i < hi; ++i) digests[i] = pack_digest(packs[i]);
+    for (size_t i = lo; i < hi; ++i)
+      if (digests[i].empty()) digests[i] = pack_digest(packs[i]);
   });
+  bool added = false;
+  for (size_t i = 0; i < packs.size(); ++i) {
+    KeptDigest& st = stamps[i];
+    if (st.path.empty() || st.sha256 == digests[i]) continue;
+    const auto same = std::find_if(kept.begin(), kept.end(), [&](const KeptDigest& d) {
+      return d.path == st.path && d.sha256 == digests[i] && d.size == st.size &&
+             d.time == st.time && d.probe == st.probe;
+    });
+    if (same != kept.end()) continue;
+    std::erase_if(kept, [&](const KeptDigest& d) { return d.path == st.path; });
+    st.sha256 = digests[i];
+    kept.push_back(st);
+    added = true;
+  }
+  if (added) {
+    if (kept.size() > kDigestsKept) kept.erase(kept.begin(), kept.end() - kDigestsKept);
+    write_kept_digests(base, kept);
+  }
   const fs::path dir = pack_dir(base, set_key(digests));
   // A cache that holds either the textures or the pictures (a run of one stage alone) is found.
   const bool any = !recorded_key(dir, "textures").empty() || !recorded_key(dir, "pictures").empty();
@@ -284,6 +377,20 @@ bool cached_sound(const fs::path& dir, std::string_view name, std::vector<uint8_
   return true;
 }
 
+namespace {
+
+// Each pack's file on disk, found by its bytes among the search path's sources ("" when none).
+std::vector<std::string> pack_paths(const classic::content::SearchPath& path,
+                                    std::span<const std::span<const uint8_t>> packs) {
+  std::vector<std::string> out(packs.size());
+  for (size_t i = 0; i < packs.size(); ++i)
+    for (const vfs::Source& s : path.vfs.sources)
+      if (!s.bytes.empty() && s.bytes.data() == packs[i].data()) out[i] = s.path;
+  return out;
+}
+
+}  // namespace
+
 std::filesystem::path content_cache(const classic::content::SearchPath& path,
                                     const std::filesystem::path& root) {
   const std::vector<std::span<const uint8_t>> base = classic::content::content_packs(path);
@@ -291,10 +398,10 @@ std::filesystem::path content_cache(const classic::content::SearchPath& path,
   const std::vector<std::span<const uint8_t>> laid =
       classic::content::content_packs_with_mission(path);
   if (laid.size() > base.size()) {
-    const std::filesystem::path dir = find_cache(laid, root);
+    const std::filesystem::path dir = find_cache(laid, pack_paths(path, laid), root);
     if (!dir.empty()) return dir;
   }
-  return find_cache(base, root);
+  return find_cache(base, pack_paths(path, base), root);
 }
 
 }  // namespace ge::classic
