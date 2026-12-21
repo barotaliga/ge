@@ -81,8 +81,12 @@ void link_brush(RtcwGameRules& r, int32_t number, const RtcwSpawnPairs& pairs) {
   e.s.type = starts_with(class_name, "func_") || starts_with(class_name, "script_mover")
                  ? kTypeMover
                  : kTypeGeneral;
-  if (starts_with(class_name, "trigger_")) e.r.sv_flags |= kRtcwSvNoClient;
   g3::space_set_brush_model(r.space, e, index);
+  // A trigger's brushes only touch: it holds the trigger's contents, and is never sent.
+  if (starts_with(class_name, "trigger_")) {
+    e.r.contents = gc::kRtcwTrigger;
+    e.r.sv_flags |= kRtcwSvNoClient;
+  }
   r.entity_count = std::max(r.entity_count, number + 1);
 }
 
