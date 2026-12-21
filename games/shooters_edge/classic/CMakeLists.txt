@@ -44,6 +44,9 @@ target_link_libraries(ge_classic PUBLIC ge_core ge_assets ge_audio ge_console ge
                       ge_overview ge_save ge_server ge_ui ge_vfs ge_viewmodel
                       ge_shooter ge_shooterbots ge_brush ge_morph ge_progs ge_gen3)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS ge_classic)
+# Our own player figures where the tree is, for a game run from somewhere else (own_figure.cpp).
+set_source_files_properties(own_figure.cpp PROPERTIES COMPILE_DEFINITIONS
+                            "SE_PLAYERS_DIR=\"${PROJECT_SOURCE_DIR}/games/shooters_edge/content/players\"")
 # SE_BUILT_<ID> for every game with a defs/: 1 when its defs are in this build, 0 when not, so a
 # defs header read in a build without its game stops the compile (<id>/defs/<id>_built.hpp) and a
 # remix row of that game sits under `#if SE_BUILT_<ID>` (profiles/built_games.hpp). Every game's
