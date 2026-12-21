@@ -35,12 +35,14 @@ constexpr const char* kColours[] = {
     "unset",  "identity_lighting", "identity", "entity",        "one_minus_entity", "exact_vertex",
     "vertex", "one_minus_vertex",  "wave",     "diffuse_light", "constant"};
 constexpr const char* kAlphas[] = {
-    "identity",         "as_colour",      "entity", "one_minus_entity", "vertex",
-    "one_minus_vertex", "specular_light", "wave",   "portal",           "constant"};
-constexpr const char* kCoords[] = {"unset", "lightmap", "texture", "environment", "vector"};
-constexpr const char* kMoves[] = {"none",  "transform", "turbulence", "scroll",
-                                  "scale", "stretch",   "rotate",     "entity_translate"};
-constexpr const char* kPictures[] = {"file", "white", "lightmap", "video", "stand_in"};
+    "identity",       "as_colour", "entity", "one_minus_entity", "vertex",       "one_minus_vertex",
+    "specular_light", "wave",      "portal", "constant",         "normal_z_fade"};
+constexpr const char* kCoords[] = {"unset",       "lightmap", "texture",
+                                   "environment", "vector",   "fire_rise_environment"};
+constexpr const char* kMoves[] = {"none",    "transform", "turbulence",       "scroll", "scale",
+                                  "stretch", "rotate",    "entity_translate", "swap"};
+constexpr const char* kPictures[] = {"file",  "white",    "lightmap",
+                                     "video", "stand_in", "dynamic_light"};
 constexpr const char* kFades[] = {"none", "colour", "colour_and_alpha", "alpha"};
 constexpr const char* kCombines[] = {"none", "modulate", "add"};
 constexpr const char* kDeforms[] = {"none",       "wave",        "normals",
@@ -89,6 +91,7 @@ void move(Out& o, const CoordMove& m) {
   switch (m.kind) {
     case MoveKind::none:
     case MoveKind::entity_translate:
+    case MoveKind::swap:
       break;
     case MoveKind::transform:
       o << " " << m.matrix[0][0] << " " << m.matrix[0][1] << " " << m.matrix[1][0] << " "
@@ -124,7 +127,7 @@ void layer(Out& o, int index, const Layer& l) {
     if (p.kind == PictureKind::video) o << " " << p.name;
     if (p.kind != PictureKind::file) continue;
     o << " " << p.name << (p.clamp ? " clamp" : " repeat") << (p.mipmaps ? "" : " no-mipmaps")
-      << (p.picmip ? "" : " no-picmip");
+      << (p.picmip ? "" : " no-picmip") << (p.picmip2 ? " picmip2" : "");
   }
   o << "; coords " << name_of(l.coords, kCoords);
   if (l.coords == CoordsFrom::vector)
@@ -161,6 +164,9 @@ void stage(Out& o, int index, const Stage& s, bool two_layers) {
     wave(o, s.alpha_wave);
   }
   if (s.alpha == AlphaFrom::constant) o << " " << int(s.constant[3]);
+  if (s.alpha == AlphaFrom::normal_z_fade)
+    o << " " << s.fade_alpha << " " << s.fade_low << " " << s.fade_high;
+  if (s.fog_on) o << "; fog-on";
   if (s.fog_fade != FogFade::none) o << "; fog-fade " << name_of(s.fog_fade, kFades);
   o << "\n";
   layer(o, 0, s.layers[0]);
@@ -228,6 +234,22 @@ std::string material_text(const Material& m) {
     o << "  sun " << m.sun.colour[0] << " " << m.sun.colour[1] << " " << m.sun.colour[2]
       << "; intensity " << m.sun.intensity << "; degrees " << m.sun.degrees << "; elevation "
       << m.sun.elevation << "\n";
+  constexpr const char* kCompress[] = {"as-set", "allow", "never"};
+  if (m.no_fog || m.picmip2 || m.compress != Compress::as_set)
+    o << "  flags2" << (m.no_fog ? " no-fog" : "") << (m.picmip2 ? " picmip2" : "") << " compress "
+      << name_of(m.compress, kCompress) << "\n";
+  const auto vars = [&o](std::string_view said, const FogVars& v) {
+    if (!v.set) return;
+    o << "  " << said << " " << v.colour[0] << " " << v.colour[1] << " " << v.colour[2] << "; "
+      << v.value << (v.linear ? " far" : " density") << "\n";
+  };
+  vars("sky-fog", m.sky_fog);
+  vars("map-fog", m.map_fog);
+  vars("water-fog", m.water_fog);
+  if (!m.sun_material.empty()) o << "  sun-material " << m.sun_material << "\n";
+  if (m.light_grid_ambient != 0 || m.light_grid_directed != 0)
+    o << "  light-grid ambient " << m.light_grid_ambient << "; directed " << m.light_grid_directed
+      << "\n";
   for (const Deform& d : m.deforms) deform(o, d);
   for (size_t i = 0; i < m.stages.size(); ++i)
     stage(o, int(i), m.stages[i], i == 0 && m.combine != Combine::none);

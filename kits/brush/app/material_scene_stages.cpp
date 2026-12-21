@@ -209,6 +209,9 @@ void fill_colour(const Stage& s, float seconds, const MaterialLook& look, const 
     case AlphaFrom::portal:
       r->alpha_mode = 2;
       break;
+    case AlphaFrom::normal_z_fade:  // drawn at its peak until the renderer reads the normal
+      alpha(255.0f * clamped(s.fade_alpha), 0);
+      break;
   }
 }
 
@@ -230,6 +233,7 @@ void fill_layer(const Layer& layer, float seconds, StageLayer* out) {
       out->coords = 2;
       break;
     case CoordsFrom::environment:
+    case CoordsFrom::fire_rise_environment:  // seen from the eye until the renderer turns it
       out->coords = 3;
       break;
     case CoordsFrom::vector:
@@ -255,6 +259,9 @@ void fill_layer(const Layer& layer, float seconds, StageLayer* out) {
         break;
       case MoveKind::scale:
         to = affine(move.scale[0], 0, 0, move.scale[1], 0, 0);
+        break;
+      case MoveKind::swap:  // s from t, t from 1 - s
+        to = affine(0, -1, 1, 0, 0, 1);
         break;
       case MoveKind::scroll: {
         // Whole turns are dropped so the coordinates stay small.
