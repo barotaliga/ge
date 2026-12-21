@@ -15,7 +15,8 @@
 //   cursor the glyph sheet's box cell (11); the foot a 2 px line in the colour the game names.
 //   A glyph is half as wide as it is tall (`kConsoleGlyphWidth`).
 //
-// ge:summary The screen pieces every game on the third technology shares: crosshair marks, a picture sampled, console colours
+// ge:summary The screen pieces every game on the third technology shares: crosshair marks,
+// ge:summary a picture sampled, the console colours
 // ge:keywords gen3 crosshair crosshair-marks crosshair-density sample-picture bilinear wrap
 // ge:keywords console console-style console-colours glyph-width
 // ge:skill gen3
