@@ -133,43 +133,29 @@ bool RtcwServe<R>::rules_no_info(int slot) const {
          (rules.game.ents[size_t(slot)].r.sv_flags & sv::kRtcwSvNoServerInfo) != 0;
 }
 
-// Every datagram waiting on the socket read by the server end, then its timers.
+// Every datagram that came read by the server end through the host, then its timers.
 template <RtcwRelease R>
 void RtcwServe<R>::pump_in(int64_t now_us) {
-  host.now_us = now_us;
-  uint8_t bytes[16384];
-  ge::net::Address from;
-  const int32_t now_ms = int32_t(now_us / 1000);
-  for (;;) {
-    const int size = ge::net::transport_receive(*host.socket, bytes, sizeof bytes, from, now_us);
-    if (size <= 0) break;
-    ge::gen3::server_receive(host.end, from, std::span<const uint8_t>(bytes, size_t(size)), now_ms);
-  }
-  ge::gen3::server_frame(host.end, now_ms);
+  gen3_host_frame(host, now_us);
 }
 template <RtcwRelease R>
 void RtcwServe<R>::pump_out(int64_t now_us) {
-  host.now_us = now_us;
+  gen3_host_flush(host, now_us);
 }
 
 template <RtcwRelease R>
 bool rtcw_serve_open(RtcwServe<R>& serve, ge::net::Transport& socket, const RtcwServeConfig& config,
                      std::string& error) {
-  if (config.server.max_clients < 1 || config.server.max_clients > kRtcwMaxClients) {
+  const int max_clients = config.host.server.max_clients;
+  if (max_clients < 1 || max_clients > kRtcwMaxClients) {
     error = "a server takes 1 to " + std::to_string(kRtcwMaxClients) + " players";
     return false;
   }
   serve.config = config;
   serve.rules.set = config.rules;
   serve.rules.set.release = R;
-  serve.rules.set.max_clients = config.server.max_clients;
-  serve.host.socket = &socket;
-  RtcwHost<R>* h = &serve.host;
-  ge::gen3::server_start(serve.host.end, config.server,
-                         [h](const ge::net::Address& to, std::span<const uint8_t> datagram) {
-                           ge::net::transport_send(*h->socket, to, datagram.data(), datagram.size(),
-                                                   h->now_us);
-                         });
+  serve.rules.set.max_clients = max_clients;
+  if (!gen3_host_open(serve.host, socket, config.host, error)) return false;
   serve.serve_open(gc::kRtcwMaxEntities, kRtcwMaxClients);
   return true;
 }

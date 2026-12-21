@@ -9,8 +9,9 @@
 // (rtcw_serve.cpp, with gen3/serve_impl.hpp). Program entry points are the kit's own
 // (`serve_level`, `serve_frame`, `serve_view`), called on the type.
 //
-// - **The host** (`RtcwHost`): the server end on a socket, every datagram read each pass. The
-//   classic protocol only (no native link offered yet).
+// - **The host** (`RtcwHost`): the shared host (net/gen3_host.hpp) on the release's end game: the
+//   server end on a socket, every datagram read each pass, the engine's native link offered beside
+//   the classic wire as `sv_protocol` says (`config.host.protocol`).
 // - **What a client is sent**: the release's flags (rtcw_pick.hpp). The campaign's release sends
 //   a player's own body and an entity's event of this frame though unseen: its server takes only
 //   the player on this machine, which is when the game does so.
@@ -36,6 +37,7 @@
 #include "net/transport.hpp"
 #include "replay/commands.hpp"
 #include "server/match.hpp"
+#include "shooters_edge/net/gen3_host.hpp"
 #include "shooters_edge/rtcw/net/rtcw_net.hpp"
 #include "shooters_edge/rtcw/server/rtcw_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
@@ -43,16 +45,14 @@
 
 namespace shooters_edge::net {
 
+// The shared host: the server end on a socket, with the engine's native link beside the classic
+// wire as sv_protocol says.
 template <RtcwRelease kRelease>
-struct RtcwHost {
-  ge::gen3::ServerEnd<RtcwEndGame<kRelease>> end;
-  ge::net::Transport* socket = nullptr;
-  int64_t now_us = 0;
-};
+using RtcwHost = Gen3Host<RtcwEndGame<kRelease>>;
 
 struct RtcwServeConfig {
-  ge::gen3::ServerConfig server;
-  server::RtcwRulesSettings rules;  // max_clients is taken from server
+  Gen3HostConfig host;
+  server::RtcwRulesSettings rules;  // max_clients is taken from host.server
   int32_t frame_ms = 50;            // the rules' step: twenty a second
   uint32_t seed = 1;
   std::string host_name = "Shooter's Edge";
@@ -129,7 +129,7 @@ struct RtcwServe
   // The host the kit's round runs on.
   ge::gen3::ServerEnd<RtcwEndGame<kRelease>>& serve_end() { return host.end; }
   const ge::gen3::ServerEnd<RtcwEndGame<kRelease>>& serve_end() const { return host.end; }
-  std::function<std::string(int, const std::string&)>& serve_admit() { return host.end.admit; }
+  std::function<std::string(int, const std::string&)>& serve_admit() { return host.admit; }
   void pump_in(int64_t now_us);
   void pump_out(int64_t now_us);
 };

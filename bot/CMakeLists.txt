@@ -23,6 +23,9 @@ target_link_libraries(bot_brain PUBLIC ge_shooter ge_shooterbots ge_brush ge_ai 
 target_compile_options(bot_brain PUBLIC "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:SHELL:-iquote ${PROJECT_SOURCE_DIR}>")
 target_include_directories(bot_brain PUBLIC "$<$<CXX_COMPILER_ID:MSVC>:${PROJECT_SOURCE_DIR}>")
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_brain)
+# The where head that ships with the bots (brain/nets.hpp `built_in_where_net`), compiled in.
+include(${PROJECT_SOURCE_DIR}/cmake/EmbedBinary.cmake)
+ge_embed_binary(bot_brain sebot_where_net ${CMAKE_CURRENT_SOURCE_DIR}/brain/nets/where.genet)
 
 add_library(bot_squad STATIC squad/beside.cpp squad/feed.cpp squad/squad_map.cpp squad/team.cpp squad/team_areas.cpp
                              squad/team_nav.cpp squad/team_view.cpp)

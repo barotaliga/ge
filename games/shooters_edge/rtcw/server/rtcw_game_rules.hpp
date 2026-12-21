@@ -56,6 +56,9 @@ struct RtcwRulesSettings {
   std::string map_name;
   // Single player: the map's entity script (`maps/<map>.script`) and cast script (`.ai`).
   std::string entity_script, cast_script;
+  // Single player: the map's two bot maps (`maps/<map>_b0.aas` small, `_b1.aas` large), which the
+  // characters walk over; empty leaves them standing.
+  std::vector<uint8_t> bot_small, bot_large;
 };
 
 // A line the rules send a client (-1: everyone).
@@ -109,6 +112,12 @@ struct RtcwGameRules {
   // campaign fills `campaign.cast_commands`; the frame runs them through the player's move).
   std::array<gc::RtcwMoveKeep, kRtcwGameClients> cast_keep{};
   std::array<gc::RtcwCommand, kRtcwGameClients> cast_last{};
+  // The campaign's cast each slot's move state belongs to: a slot seated anew starts afresh.
+  std::array<int32_t, kRtcwGameClients> cast_owner = [] {
+    std::array<int32_t, kRtcwGameClients> none{};
+    none.fill(-1);
+    return none;
+  }();
   std::vector<RtcwSpot> spots;
   int entity_count = 0;  // one past the highest entity number in use
   ge::core::Rng dice = ge::core::make_rng(1);

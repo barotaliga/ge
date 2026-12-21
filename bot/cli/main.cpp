@@ -23,6 +23,7 @@
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -193,8 +194,9 @@ void usage() {
       "  between one bot's teamsays] [--coop=escort|helper: a co-op campaign's companions, at the\n"
       "  first player's shoulder or working the level near the people]\n"
       "  [--net=<file.genet: a trained net the bots move with>] [--where=<file.genet: a trained\n"
-      "  where head they choose the key area to hold with>] (a path not found as given is read\n"
-      "  under <basedir>/<the game's folder>)\n"
+      "  where head they choose the key area to hold with; QuakeWorld's default is the one built\n"
+      "  in, off: their own rules>] (a path not found as given is read under <basedir>/<the\n"
+      "  game's folder>)\n"
       "bot.cfg (--config, else ./bot.cfg, else <basedir>/<the game's folder>/bot.cfg): one flag\n"
       "a line without\n"
       "the dashes ('count 4', 'skills expert,average'); the command line wins over it.\n"
@@ -258,6 +260,7 @@ int run(int argc, char** argv) {
     return 2;
   }
   std::vector<std::string> args;
+  bool where_given = false;  // --where named (a file, or off)
   {
     std::error_code ec;
     if (config.empty() && std::filesystem::exists("bot.cfg", ec)) config = "bot.cfg";
@@ -357,8 +360,11 @@ int run(int argc, char** argv) {
       cfg.voice = v != "0";
     } else if (flag(a, "say-gap", v)) {
       cfg.say_gap_s = std::atof(v.c_str());
+    } else if (flag(a, "where", v) && v == "off") {
+      where_given = true;  // their own rules, not the shipped head
     } else if (flag(a, "net", v) || flag(a, "where", v)) {
       const bool move = flag(a, "net", v);
+      if (!move) where_given = true;
       std::string path = v, said;
       std::error_code ec;
       if (!std::filesystem::exists(path, ec)) {
@@ -381,6 +387,12 @@ int run(int argc, char** argv) {
       std::fprintf(stderr, "sebot: unknown argument '%s'; next: --help\n", a.c_str());
       return 2;
     }
+  }
+  // QuakeWorld's bots choose where to hold with the shipped where head unless told otherwise.
+  if (!where_given && std::strcmp(cfg.game->id, "q1") == 0) {
+    std::string said;
+    cfg.where = sn::built_in_where_net(said);
+    std::fprintf(stderr, "sebot: %s\n", said.c_str());
   }
   if (!cfg.out.empty()) {
     std::error_code ec;
