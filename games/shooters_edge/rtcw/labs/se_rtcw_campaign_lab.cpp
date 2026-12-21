@@ -20,7 +20,8 @@
 // map lacks and those the bot library finds a first move for. Their route caches (`_b0.rcd`,
 // `_b1.rcd`) are taken when made for the bot map, and for every character the first point of the
 // route from the player's start towards it that it sees is looked for: what it faces when it hears
-// the player there and cannot get to the noise.
+// the player there and cannot get to the noise. The orders that name a weapon or its rounds are
+// counted, and each whose name no item has is noted.
 //
 // The team game's maps (`maps/mp_*`) are left out: their scripts use the multiplayer release's
 // own actions, which come with its rules.
@@ -49,6 +50,7 @@
 #include "gen3/aas_route.hpp"
 #include "gen3/bot_seen_route.hpp"
 #include "lab/lab.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_move.hpp"
@@ -323,6 +325,7 @@ void try_first_seen(const sv::RtcwSpLevel& level, const sv::RtcwSpEntity& e,
 
 struct GotoTally {
   int64_t gotos = 0, no_marker = 0, routed = 0, no_map = 0, to_cast = 0, no_cast = 0;
+  int64_t arms = 0, no_arms = 0;  // orders that name a weapon, and those no item answers
 };
 
 // Whether the level has a character of exactly that name (`player` the player).
@@ -349,6 +352,19 @@ void try_gotos(const sv::RtcwSpLevel& level, const sv::RtcwSpEntity& e,
         ++tally.to_cast;
         const std::string name = op == CA::kFollowCast || a.words.empty() ? a.text : a.words[0];
         if (!has_character(level, name)) ++tally.no_cast;
+        continue;
+      }
+      const bool names_first = op == CA::kSetAmmo || op == CA::kSetClip;
+      if (names_first || op == CA::kGiveWeapon || op == CA::kTakeWeapon ||
+          op == CA::kSelectWeapon) {
+        ++tally.arms;
+        const std::string name = names_first && !a.words.empty() ? a.words[0] : a.text;
+        const bool all = op == CA::kTakeWeapon && lower(name) == "all";
+        if (!all && ge::classic::rtcw_sp_find_item_by_name(name) == 0) {
+          ++tally.no_arms;
+          l.note("maps/" + stem + ".ai:" + std::to_string(a.line) + ": " + a.name + " " + a.text +
+                 ": no item has that name");
+        }
         continue;
       }
       if ((op != CA::kGotoMarker && op != CA::kWalkToMarker && op != CA::kCrouchToMarker) ||
@@ -480,6 +496,8 @@ void spawn_maps(lab::Lab& l, const Files& files) {
       all_gotos.routed += gotos.routed;
       all_gotos.to_cast += gotos.to_cast;
       all_gotos.no_cast += gotos.no_cast;
+      all_gotos.arms += gotos.arms;
+      all_gotos.no_arms += gotos.no_arms;
       all_seen.caches += (worlds.routes[0] != nullptr) + (worlds.routes[1] != nullptr);
       all_seen.asked += seen.asked;
       all_seen.routed += seen.routed;
@@ -528,6 +546,8 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   l.metric("marker-gotos-moved", static_cast<double>(all_gotos.routed), "count");
   l.metric("character-gotos", static_cast<double>(all_gotos.to_cast), "count");
   l.metric("character-gotos-without-character", static_cast<double>(all_gotos.no_cast), "count");
+  l.metric("weapon-orders", static_cast<double>(all_gotos.arms), "count");
+  l.metric("weapon-orders-without-item", static_cast<double>(all_gotos.no_arms), "count");
   l.metric("route-caches-taken", static_cast<double>(all_seen.caches), "count");
   l.metric("first-seen-asked", static_cast<double>(all_seen.asked), "count");
   l.metric("first-seen-routed", static_cast<double>(all_seen.routed), "count");

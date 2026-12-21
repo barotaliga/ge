@@ -1,6 +1,12 @@
 // A SINGLE PLAYER CHARACTER'S THINK, as the campaign step runs it over the game's state: what the
 // character does this frame (rests, chases, stands by, goes to see a friend) and its hands.
 //
+// - **The look** (rtcw_cast_mood.hpp): at rest it looks for enemies first, and fights the nearest
+//   (rtcw_campaign_fight.hpp), or a further one its weapon can hit at once; one whose last known
+//   place it stands on is passed over. Chasing it looks while it holds no enemy, standing by at
+//   each think's end, and it shoots at the one it holds without leaving its way; looking into
+//   something it turns to fight. Friends, noises and bullets are looked into as the look says. At
+//   rest in combat with no one left it goes alert, and an enemy lost for 5 seconds is gone after.
 // - **At rest**: a character that fought looks round or faces its last enemy (rtcw_cast_idle.hpp),
 //   and steps aside when asked.
 // - **Chasing** and **standing by** (rtcw_cast_move.hpp): the straight run when it is taken, else a
@@ -27,13 +33,14 @@
 //
 // ge:summary Return to Castle Wolfenstein's character think over the game: rest, chase, stand by,
 // ge:summary go to see a friend, look into a bullet or a noise
-// ge:keywords rtcw cast think idle chase chase-idle inspect-friendly campaign-frame headlook
+// ge:keywords rtcw cast think idle look-out chase chase-idle inspect-friendly headlook
 // ge:keywords inspect-bullet-impact inspect-audible-event
 // ge:skill shooter
 // ge:test tests/rtcw_campaign_frame_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
@@ -41,14 +48,43 @@
 namespace shooters_edge::server {
 
 // What a character's think asks of the rest of the step: its script hearing an event (whether
-// it answers, and whether it denied what asked), one character seeing another at once, and a
-// character going alert (false when the change is refused).
+// it answers, and whether it denied what asked), one character seeing another at once, a
+// character's mood turning (false when the change is refused), and its look; `bodies` are the
+// slots as the frame began.
 struct RtcwCastEar {
   void* ctx = nullptr;
   RtcwMoodAnswer (*event)(void* ctx, int32_t slot, RtcwCastEvent kind,
                           std::string_view params) = nullptr;
   void (*sees)(void* ctx, int32_t viewer, int32_t seen) = nullptr;
-  bool (*alert)(void* ctx, int32_t slot) = nullptr;
+  bool (*turn)(void* ctx, int32_t slot, gc::RtcwCastState to) = nullptr;
+  RtcwLook (*look)(void* ctx, int32_t slot) = nullptr;
+  std::span<const RtcwWatchBody> bodies;
+};
+
+// One character as it thinks: its records in the campaign by their slot.
+struct RtcwThinker {
+  RtcwGame& game;
+  RtcwCampaign& c;
+  const RtcwCampaignCast& cast;
+  int32_t slot;
+  const RtcwCastEar& ear;
+
+  size_t at() const { return static_cast<size_t>(slot); }
+  int32_t now() const { return game.level_time; }
+  gc::RtcwPlayerState& ps() const { return game.clients[at()]; }
+  RtcwCastThink& think() const { return c.thinks[at()]; }
+  RtcwCastDrive& drive() const { return c.drives[at()]; }
+  RtcwMood& mood() const { return c.moods[at()]; }
+  RtcwWatchMind& mind() const { return c.minds[at()]; }
+  RtcwFight& fight() const { return c.fights[at()]; }
+  RtcwArms& arms() const { return c.arms[at()]; }
+  const RtcwSeen& seen(int32_t of) const { return mind().seen[static_cast<size_t>(of)]; }
+  RtcwBotWorld& bots() const { return c.worlds[static_cast<size_t>(cast.world)]; }
+  ge::shooter::Vec3f origin() const { return {ps().origin[0], ps().origin[1], ps().origin[2]}; }
+  float attribute(gc::RtcwCastAttribute a) const {
+    return cast.setup.attributes[static_cast<size_t>(a)];
+  }
+  bool marked(uint32_t flag) const { return (cast.setup.flags & flag) != 0; }
 };
 
 // The name a script event about client slot `slot` gives (`player`, a character's name, or none).
@@ -58,16 +94,25 @@ std::string_view rtcw_campaign_name_of(const RtcwCampaign& c, int32_t slot);
 RtcwHandsOf rtcw_campaign_hands_of(const RtcwGame& game, const RtcwCampaign& c,
                                    const RtcwCampaignCast& cast, int32_t slot);
 
-// The flags the character in `slot` starts its think with: its head stops looking round, and
-// holding an enemy it leaves its second idle.
-void rtcw_campaign_think_begins(RtcwGame& game, const RtcwCampaign& c, int32_t slot);
+// The flags the character starts its think with: its head stops looking round, and holding an
+// enemy it leaves its second idle.
+void rtcw_campaign_think_begins(const RtcwThinker& t);
 
 // One think of the character in `slot`.
 void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
                          int32_t slot, const RtcwCastEar& ear);
 
-// The look-out asked the character in `slot` to look into the friend in `friend_slot`.
-void rtcw_campaign_inspect_asked(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
+// What a look found beside enemies, looked into: true when the character's think ends there.
+bool rtcw_campaign_look_into(const RtcwThinker& t, const RtcwLook& look);
+
+// A move over its bot map towards `goal`, then its look for what blocks it: false when it failed.
+bool rtcw_campaign_move_over_map(const RtcwThinker& t, const RtcwMoveGoal& goal);
+// Asked to step aside, it moves to where it found to go: true while it is asked.
+bool rtcw_campaign_move_aside(const RtcwThinker& t);
+
+// The look asked the character in `slot` to look into the friend in `friend_slot`: true when it
+// does.
+bool rtcw_campaign_inspect_asked(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
                                  int32_t slot, int32_t friend_slot, const RtcwCastEar& ear);
 
 // The look-out asked the character in `slot` to look into the noise it heard (its hearing's

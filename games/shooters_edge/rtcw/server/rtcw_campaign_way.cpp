@@ -184,6 +184,69 @@ bool rtcw_campaign_run_straight(const RtcwGame& game, RtcwCampaign& c, const Rtc
   return true;
 }
 
+bool rtcw_campaign_run_at(const RtcwGame& game, RtcwCampaign& c, int32_t slot,
+                          const RtcwHandsOf& of, int32_t enemy, ge::gen3::BotHands& hands) {
+  constexpr int32_t kFrames = 5, kFrameMs = 2000;
+  constexpr float kStill = 50, kCornerGap = 10;
+  constexpr int32_t kSidleMs = 6000, kSidleRightMs = 2000;
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  if (game.space == nullptr || ps.ground_entity == gc::kRtcwEntityNone) return false;
+  const sh::Vec3f origin = to_vec(ps.origin);
+  const RtcwEnt& foe = game.ents[static_cast<size_t>(enemy)];
+  const auto reaches = [&](sh::Vec3f mins, sh::Vec3f maxs) {
+    return ge::gen3::space_trace(*game.space, game.ents.data(), origin, mins, maxs, foe.r.origin,
+                                 slot, gc::kRtcwMaskPlayerSolid)
+               .entity == enemy;
+  };
+  if (!reaches({}, {})) return false;
+  sh::Vec3f dir = foe.r.origin - origin;
+  const float away = sh::normalize(dir);
+  dir.z = 0;
+  RunWorld w{&game, of, ps.weapon};
+  const RtcwRunHost host = run_host(w);
+  const gc::RtcwCommand cmd = host.command(host.ctx, dir, kRtcwRunSpeed);
+  if (rtcw_cast_predict(ps, cmd, kFrames, kFrameMs, enemy, host).stop != RtcwRunStop::kReached)
+    return false;
+  ge::gen3::bot_move(hands, dir, kRtcwRunSpeed);
+  c.drives[static_cast<size_t>(slot)].ideal = ge::gen3::to_angles(dir);
+  // the two boxes' half diagonals and a little
+  constexpr float kHalfDiagonal = 1.41421356F;
+  const float touching = kCornerGap + kHalfDiagonal * (ps.maxs[0] + foe.r.maxs.x);
+  const bool still = sh::length(to_vec(game.clients[static_cast<size_t>(enemy)].velocity)) < kStill;
+  if (still && away < touching && !reaches(to_vec(ps.mins), to_vec(ps.maxs)))
+    ge::gen3::bot_act(hands, game.level_time % kSidleMs < kSidleRightMs ? ge::gen3::botact::kRight
+                                                                        : ge::gen3::botact::kLeft);
+  return true;
+}
+
+RtcwPredict rtcw_campaign_carry_on(const RtcwGame& game, const RtcwCampaign& c, int32_t slot,
+                                   int32_t frame_ms, int32_t hit) {
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  RtcwPredict out;
+  out.end = to_vec(ps.origin);
+  if (game.space == nullptr) return out;
+  RunWorld w{&game, {}, ps.weapon};
+  return rtcw_cast_predict(ps, c.cast_commands[static_cast<size_t>(slot)], 1, frame_ms, hit,
+                           run_host(w));
+}
+
+RtcwSightWorld rtcw_campaign_sight(const RtcwGame& game) {
+  RtcwSightWorld w;
+  w.ctx = &game;
+  w.trace = [](const void* ctx, sh::Vec3f a, sh::Vec3f b, int32_t pass, int32_t mask) {
+    const auto& g = *static_cast<const RtcwGame*>(ctx);
+    return ge::gen3::space_trace(*g.space, g.ents.data(), a, {}, {}, b, pass, mask);
+  };
+  w.contents = [](const void* ctx, sh::Vec3f p, int32_t pass) {
+    const auto& g = *static_cast<const RtcwGame*>(ctx);
+    return ge::gen3::space_point_contents(*g.space, g.ents.data(), p, pass);
+  };
+  w.joined = [](const void* ctx, sh::Vec3f a, sh::Vec3f b) {
+    return ge::gen3::space_sees(*static_cast<const RtcwGame*>(ctx)->space, a, b);
+  };
+  return w;
+}
+
 void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
                                 int32_t slot, const RtcwHandsOf& of, const RtcwMoveGoal& goal,
                                 bool on_obstacle, RtcwBlockedEar ear) {
@@ -227,6 +290,20 @@ bool rtcw_campaign_first_seen(RtcwCampaign& c, const RtcwCampaignCast& cast, sh:
   return ge::gen3::bot_first_seen(*w.lib, *w.routes, from, viewer, rtcw_cast_ways(), at);
 }
 
+namespace {
+
+bool is_prop(const RtcwSpEntity& e) {
+  return e.spawn >= kRtcwSpawnPropsBox32 && e.spawn <= kRtcwSpawnPropsDecorationScale;
+}
+
+}  // namespace
+
+bool rtcw_campaign_live_prop(const RtcwGame& game, int32_t entity) {
+  if (entity < kRtcwGameClients || entity >= static_cast<int32_t>(game.sp.size())) return false;
+  const RtcwSpEntity& e = game.sp[static_cast<size_t>(entity)];
+  return is_prop(e) && e.health > 0;
+}
+
 RtcwTouchedMover rtcw_campaign_touched_mover(const RtcwGame& game, int32_t entity) {
   const RtcwEnt& e = game.ents[static_cast<size_t>(entity)];
   const RtcwSpEntity& sp = game.sp[static_cast<size_t>(entity)];
@@ -234,7 +311,7 @@ RtcwTouchedMover rtcw_campaign_touched_mover(const RtcwGame& game, int32_t entit
   RtcwTouchedMover m;
   m.brush = e.s.type == kMoverType && e.s.model > 0;
   m.fixed = sp.spawn == kRtcwSpawnFuncStatic || sp.spawn == kRtcwSpawnFuncButton;
-  m.prop = sp.spawn >= kRtcwSpawnPropsBox32 && sp.spawn <= kRtcwSpawnPropsDecorationScale;
+  m.prop = is_prop(sp);
   m.tram = sp.spawn == kRtcwSpawnFuncTramcar && (sp.spawnflags & kTramLeader) != 0;
   m.health = sp.health;
   return m;

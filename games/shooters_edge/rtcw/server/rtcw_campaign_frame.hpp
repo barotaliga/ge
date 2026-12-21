@@ -12,12 +12,11 @@
 // - **A frame** (`rtcw_campaign_frame`): the mission's play time ages and its leaving mark moves
 //   on; the sight pass runs over the player and the joined characters in the entity space
 //   (rtcw_cast_watch.hpp: its script events go to the scripts at once, a friend's alarm changes
-//   the mood); each awake living character looks out (rtcw_cast_mood.hpp: a query runs on, or the
-//   look-out changes its mood and holds the nearest enemy it is aware of; leaving combat with none
-//   it goes alert); each awake living joined character thinks unless it queries or is paused (its
-//   chase moves it on over its bot map, rtcw_cast_move.hpp, looking for what blocks it after each
-//   move and stepping aside, rtcw_campaign_way.hpp; asked to make way it walks aside, chasing or
-//   idle) and its script runs on; then each
+//   the mood); each awake living joined character thinks (rtcw_campaign_think.hpp): in query it
+//   does only that, taking up the fight when it ends in combat; else, unless it is paused, it does
+//   what it is at (rest, chase, fight: rtcw_campaign_fight.hpp), looking out as part of it, what it
+//   turns to starting on the next frame; then its script runs on, which may hold it in its place
+//   or send it back there (rtcw_campaign_orders.hpp); then each
 //   scripted entity's script,
 //   in number order: each keeps what its run stood at as the frame began, carries on a move under
 //   way, and runs on (rtcw_script_run.hpp). Nothing runs while the mission's figures are on the
@@ -29,8 +28,9 @@
 //   move, the player's and each character's): rtcw_cast_block.hpp's after-move half; the brush
 //   movers a character is to use are left in `uses` for the game to use and clear.
 // - **What characters hear** (`rtcw_campaign_bullet`, `rtcw_campaign_noise`, called by the game
-//   when a bullet flies and a noise is made): rtcw_cast_hear.hpp over the joined characters, whose
-//   look-out then has them look into it (rtcw_campaign_think.hpp).
+//   when a bullet flies and a noise is made; `rtcw_campaign_fired`, when a client fires):
+//   rtcw_cast_hear.hpp over the joined characters, whose look-out then has them look into it
+//   (rtcw_campaign_think.hpp).
 // - **The characters' commands**: last, every awake living joined character turns its view
 //   towards where it wants to look and makes its client's command (rtcw_cast_hands.hpp), left in
 //   `cast_commands` for the game's move to run, from the hands its move left (its stride and the
@@ -41,9 +41,10 @@
 //   run), `missionsuccess`, `missionfailed` and the run's own actions. A cast's `trigger`,
 //   `objectivemet`, `missionfailed`, `changelevel`, `deny` (the event that asked is denied),
 //   `gotomarker`, `walktomarker`, `crouchtomarker`, `gotocast` (`runtocast`), `walktocast`,
-//   `crouchtocast`, `followcast`, `noavoid` and `avoid` too. Every other command finishes at once
-//   and is counted in `waiting` until the step that does it lands (the cast's other moves, fights,
-//   sounds, animations, cameras).
+//   `crouchtocast`, `followcast`, `noavoid`, `avoid` and `headlook` too, and the orders about its
+//   weapons, its fight and its waiting (rtcw_campaign_orders.hpp). Every other command finishes at
+//   once and is counted in `waiting` until the step that does it lands (sounds, animations,
+//   cameras).
 //
 // ge:summary Return to Castle Wolfenstein's campaign step over the game: scripts started and run
 // ge:keywords rtcw campaign campaign-frame rtcw_campaign_frame rtcw_campaign_start level-script
@@ -64,7 +65,9 @@
 #include "gen3/aas_cache.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_idle.hpp"
@@ -131,6 +134,14 @@ struct RtcwUse {
   int32_t user = 0;  // the character's slot
 };
 
+// A character held where it stands by its script's `wait`.
+struct RtcwHold {
+  int32_t still_until = 0;  // ms: it does not move through this time
+  int32_t back_until = 0;   // ms: it goes back to its place through this time
+  bool goes_back = false;   // this frame it does
+  ge::shooter::Vec3f at;    // its place
+};
+
 struct RtcwCampaign {
   RtcwMission mission;
   std::vector<RtcwCampaignScript> scripts;      // the entities' (by number), then the casts'
@@ -156,6 +167,9 @@ struct RtcwCampaign {
   std::array<RtcwBlock, kRtcwWatchSlots> blocks{};
   std::array<RtcwIdle, kRtcwWatchSlots> idles{};
   std::array<RtcwHearing, kRtcwWatchSlots> hearings{};
+  std::array<RtcwArms, kRtcwWatchSlots> arms{};
+  std::array<RtcwFight, kRtcwWatchSlots> fights{};
+  std::array<RtcwHold, kRtcwWatchSlots> holds{};
   RtcwBlockShared block_shared;
   // Each joined character's command this frame, by client slot, for the game's move to run;
   // `cast_fresh` marks the slots given one this frame.
@@ -197,5 +211,9 @@ struct RtcwNoise {
   bool not_target = false;
 };
 void rtcw_campaign_noise(RtcwGame& game, RtcwCampaign& campaign, const RtcwNoise& noise);
+
+// The client in `slot` fired `weapon` this frame: its shot is heard as far as that weapon's is,
+// and a character's special attack waits from now.
+void rtcw_campaign_fired(RtcwGame& game, RtcwCampaign& campaign, int32_t slot, int32_t weapon);
 
 }  // namespace shooters_edge::server

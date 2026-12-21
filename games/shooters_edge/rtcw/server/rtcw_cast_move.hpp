@@ -70,7 +70,9 @@ enum class RtcwCastFunc : uint8_t {
   kChaseIdle,
   kInspectFriend,
   kInspectImpact,
-  kInspectNoise
+  kInspectNoise,
+  kBattle,      // it stands and shoots
+  kBattleChase  // it goes after its enemy, shooting as it can
 };
 // How it carries itself: its own way, walking or crouching.
 enum class RtcwStride : uint8_t { kOwn, kWalk, kCrouch };

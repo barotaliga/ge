@@ -1,0 +1,69 @@
+// A SINGLE PLAYER CHARACTER'S FIGHT, as the campaign step runs it over the game's state: how it
+// takes up a fight, stands and shoots, and goes after an enemy it cannot hit.
+//
+// - **Taking it up** (`rtcw_campaign_battle_start`): a keen croucher that could hit crouched may
+//   fight crouched. Facing its enemy it may choose a monster's attack; one it cannot hit with
+//   sends it after the enemy, and one the game has no move for yet is put away and another
+//   weapon chosen. A character left with nothing but a monster's attack does not start.
+// - **Standing** (`rtcw_campaign_battle`): it goes into combat, moves off when asked aside or when
+//   its enemy's last place is within 100, reloads an empty clip, and else shoots. Holding a weapon
+//   for near work past its reach, or unable to hit while its weapon is ready and its script lets
+//   it move, it goes after the enemy.
+// - **Going after** (`rtcw_campaign_battle_chase`): it stands and fights again as soon as it can
+//   hit; one that presses on shoots on its way. It turns to another enemy it can hit. It runs
+//   straight when it can (rtcw_campaign_way.hpp), else over its bot map to where it last saw the
+//   enemy, starting at half its pace, crouched if it crouches at all. About to come into the
+//   enemy's sight it rises and aims. Where the enemy was and is no longer, it goes idle for now.
+// - **Shooting** (`rtcw_campaign_attack`): a rifle, a sniper's weapon or a rocket is not fired on
+//   the move; held in its place by its script and unable to hit, it ducks unless standing helps.
+// - **Between fights** (`rtcw_campaign_idle_reload`): a clip under three quarters is refilled.
+// - **A shot** (`rtcw_campaign_fired`, called by the game): noted against its weapon's wait, and
+//   heard by the level's characters as far as that weapon carries.
+//
+// Not yet: cover, ambushes, hunting past the last place seen, grenades, rolls and dives, spots to
+// attack from, and the monsters' own moves.
+//
+// ge:summary Return to Castle Wolfenstein's character fight over the game: start, stand, chase
+// ge:keywords rtcw cast battle battle-start battle-chase attack reload weapon-choice trigger
+// ge:keywords stop-and-attack pursue campaign-frame shot-noise
+// ge:skill shooter
+// ge:test tests/rtcw_campaign_fight_test.cpp
+#pragma once
+
+#include <cstdint>
+
+#include "gen3/bot_hands.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_think.hpp"
+
+namespace shooters_edge::server {
+
+// Takes up the fight with its enemy: false when it has none or nothing to fight with.
+bool rtcw_campaign_battle_start(const RtcwThinker& t);
+// Fights the enemy it holds, else goes idle.
+void rtcw_campaign_fight_or_idle(const RtcwThinker& t);
+// Its frame standing and shooting, and going after its enemy.
+void rtcw_campaign_battle(const RtcwThinker& t);
+void rtcw_campaign_battle_chase(const RtcwThinker& t);
+
+// Shoots at its enemy if it can now, whatever it does.
+void rtcw_campaign_attack(const RtcwThinker& t);
+void rtcw_campaign_idle_reload(const RtcwThinker& t);
+// Looks where a shot at its enemy should go: false when it may not aim.
+bool rtcw_campaign_aim(const RtcwThinker& t);
+// Whether its weapon would hit the client in `enemy` from where it stands (asked once a frame).
+bool rtcw_campaign_can_hit(const RtcwThinker& t, int32_t enemy);
+// Whether it may as well stand where it is: it can hit its enemy, or its enemy neither knows of it
+// nor could hit it.
+bool rtcw_campaign_holds_ground(const RtcwThinker& t);
+
+// The start of its think: a dead enemy let go, whether it is hurt or crouches, a weapon it can
+// fire.
+void rtcw_campaign_fight_begins(const RtcwThinker& t);
+// Marks the client in `slot` hurt when its health fell since the last call.
+void rtcw_campaign_mark_pain(const RtcwGame& game, RtcwCampaign& c, int32_t slot);
+
+// Its fight put in its hands for the frame's command.
+void rtcw_campaign_fight_hands(const RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
+                               int32_t slot, ge::gen3::BotHands& hands, RtcwHandsOf& of);
+
+}  // namespace shooters_edge::server

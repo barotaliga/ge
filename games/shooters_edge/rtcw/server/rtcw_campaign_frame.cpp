@@ -10,6 +10,8 @@
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_orders.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_think.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
@@ -35,6 +37,9 @@ sh::Vec3f to_vec(const float v[3]) { return {v[0], v[1], v[2]}; }
 class Host {
  public:
   Host(RtcwGame& game, RtcwCampaign& campaign) : game_(game), c_(campaign) {}
+
+  // The think's ear, for the orders that ask it.
+  void listen(const RtcwCastEar* ear) { ear_ = ear; }
 
   bool held() const { return c_.mission.leaving != RtcwLeaving::kNone; }
   bool loading() const { return false; }
@@ -234,9 +239,16 @@ class Host {
         return true;
       }
       default:
-        ++c_.waiting;
-        return true;
+        return order(s, a);
     }
+  }
+
+  bool order(const RtcwScript& s, const RtcwScriptAction& a) {
+    bool done = true;
+    std::string bad;
+    if (!rtcw_campaign_order({game_, c_, s, a, owner(s).number, ear_}, done, bad)) ++c_.waiting;
+    if (!bad.empty()) fault(s.name + ": " + a.name + ": " + bad);
+    return done;
   }
 
   // The marker named `name` (any case), -1.
@@ -247,23 +259,6 @@ class Host {
         return static_cast<int32_t>(n);
     }
     return -1;
-  }
-
-  // The character of exactly that name in the level (`player` the player): its slot, -1.
-  int32_t cast_named(std::string_view name) const {
-    if (name == "player") return game_.ents[0].s.type == gc::kRtcwTypePlayer ? 0 : -1;
-    for (int32_t slot = 1; slot < kRtcwWatchSlots; ++slot) {
-      const int32_t at = c_.cast_in[static_cast<size_t>(slot)];
-      if (at >= 0 && c_.casts[static_cast<size_t>(at)].name == name) return slot;
-    }
-    return -1;
-  }
-
-  // An entity's target name; a character's is its spawner's (the player has none).
-  std::string_view target_name_of(int32_t number) const {
-    if (number >= kRtcwWatchSlots) return game_.sp[static_cast<size_t>(number)].target_name;
-    const int32_t at = number > 0 ? c_.cast_in[static_cast<size_t>(number)] : -1;
-    return at >= 0 ? std::string_view(c_.casts[static_cast<size_t>(at)].target_name) : "";
   }
 
   // `gotomarker`, `walktomarker`, `crouchtomarker`: the character sent to a marker; with `to_cast`,
@@ -284,10 +279,10 @@ class Host {
     now.nostop = !to_cast && a.text.find(" nostop") != std::string::npos;
     const int32_t chased = s.status.goto_entity;
     if (chased >= 0) {
-      now.chasing_named = ge::gen3::same_text(target_name_of(chased), name);
+      now.chasing_named = ge::gen3::same_text(rtcw_campaign_target_name(game_, c_, chased), name);
       now.to_chased = sh::length(game_.ents[static_cast<size_t>(chased)].r.origin - at);
     }
-    now.marker = to_cast ? cast_named(name) : marker_named(name);
+    now.marker = to_cast ? rtcw_campaign_cast_named(game_, c_, name) : marker_named(name);
     if (now.marker >= 0)
       now.to_marker = sh::length(game_.ents[static_cast<size_t>(now.marker)].r.origin - at);
     RtcwCastThink& t = c_.thinks[static_cast<size_t>(slot)];
@@ -314,7 +309,7 @@ class Host {
 
   // `followcast`: the character chases another, standing by it within reach; done at once.
   bool follow_cast(RtcwScript& s, const RtcwScriptAction& a) {
-    const int32_t followed = cast_named(a.text);
+    const int32_t followed = rtcw_campaign_cast_named(game_, c_, a.text);
     if (followed < 0) {
       fault(s.name + ": " + a.name + ": no character is named " + a.text);
       return true;
@@ -327,6 +322,7 @@ class Host {
  private:
   RtcwGame& game_;
   RtcwCampaign& c_;
+  const RtcwCastEar* ear_ = nullptr;
   int depth_ = 0;
 };
 
@@ -382,6 +378,14 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
     c.thinks[static_cast<size_t>(j.slot)] = RtcwCastThink{};
     c.moves[static_cast<size_t>(j.slot)] = RtcwCastMove{};
     c.idles[static_cast<size_t>(j.slot)] = RtcwIdle{};
+    c.hearings[static_cast<size_t>(j.slot)] = RtcwHearing{};
+    c.holds[static_cast<size_t>(j.slot)] = RtcwHold{};
+    c.arms[static_cast<size_t>(j.slot)] = RtcwArms{};
+    gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(j.slot)];
+    c.arms[static_cast<size_t>(j.slot)].weapon = ps.weapon;
+    c.fights[static_cast<size_t>(j.slot)] = RtcwFight{};
+    c.fights[static_cast<size_t>(j.slot)].health_last = ps.stats[gc::kRtcwStatHealth];
+    rtcw_cast_arms_give(ps, cast.setup);
     if ((cast.setup.flags & gc::kRtcwCastIdleTwo) != 0)
       game.clients[static_cast<size_t>(j.slot)].entity_flags |= kRtcwFlagStandIdleTwo;
     RtcwCastDrive& d = c.drives[static_cast<size_t>(j.slot)];
@@ -391,29 +395,6 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
     cast.script = add_script(c, nullptr, RtcwScriptKind::kCast, cast.name, j.slot, cast.read);
     if (!cast.setup.inactive) host.cast_event(j.slot, RtcwCastEvent::kSpawn, "");
   }
-}
-
-// What the sight pass asks of the entity space.
-struct SightOver {
-  const RtcwSpace* space;
-  const RtcwEnt* ents;
-};
-
-RtcwSightWorld sight_world(const SightOver& over) {
-  RtcwSightWorld w;
-  w.ctx = &over;
-  w.trace = [](const void* ctx, sh::Vec3f a, sh::Vec3f b, int32_t pass, int32_t mask) {
-    const auto& o = *static_cast<const SightOver*>(ctx);
-    return ge::gen3::space_trace(*o.space, o.ents, a, {}, {}, b, pass, mask);
-  };
-  w.contents = [](const void* ctx, sh::Vec3f p, int32_t pass) {
-    const auto& o = *static_cast<const SightOver*>(ctx);
-    return ge::gen3::space_point_contents(*o.space, o.ents, p, pass);
-  };
-  w.joined = [](const void* ctx, sh::Vec3f a, sh::Vec3f b) {
-    return ge::gen3::space_sees(*static_cast<const SightOver*>(ctx)->space, a, b);
-  };
-  return w;
 }
 
 // Slot `slot` as the sight pass reads it.
@@ -524,12 +505,11 @@ void watch_call(void* ctx, const RtcwWatchCall& call) {
 void watch(RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bodies,
            const RtcwMoodHost& mood) {
   if (game.space == nullptr) return;
-  const SightOver over{game.space, game.ents.data()};
   WatchCalls calls{&c, mood, game.level_time};
   RtcwWatchFrame f;
   f.time = game.level_time;
   f.elapsed_ms = game.level_time - game.previous_time;
-  rtcw_watch_frame(sight_world(over), bodies, c.minds, c.watch, c.rng, f,
+  rtcw_watch_frame(rtcw_campaign_sight(game), bodies, c.minds, c.watch, c.rng, f,
                    RtcwWatchHost{&calls, &watch_call});
 }
 
@@ -540,11 +520,13 @@ struct ThinkCalls {
   RtcwCampaign* c;
   Host* host;
   RtcwMoodHost mood;
+  std::span<const RtcwWatchBody> bodies;  // as the frame began
 };
 
 RtcwCastEar think_ear(ThinkCalls& calls) {
   RtcwCastEar e;
   e.ctx = &calls;
+  e.bodies = calls.bodies;
   e.event = [](void* ctx, int32_t slot, RtcwCastEvent kind, std::string_view params) {
     return static_cast<ThinkCalls*>(ctx)->host->cast_event(slot, kind, params);
   };
@@ -558,84 +540,77 @@ RtcwCastEar think_ear(ThinkCalls& calls) {
     f.time = t.game->level_time;
     rtcw_watch_sees(bodies, t.c->minds, viewer, seen, t.c->rng, f, RtcwWatchHost{&w, &watch_call});
   };
-  e.alert = [](void* ctx, int32_t slot) {
+  e.turn = [](void* ctx, int32_t slot, gc::RtcwCastState to) {
     auto& t = *static_cast<ThinkCalls*>(ctx);
-    return rtcw_cast_turn(slot, t.c->minds[static_cast<size_t>(slot)],
-                          t.c->moods[static_cast<size_t>(slot)], gc::RtcwCastState::kAlert,
-                          t.game->level_time, t.mood);
+    const auto at = static_cast<size_t>(slot);
+    return rtcw_cast_turn(slot, t.c->minds[at], t.c->moods[at], to, t.game->level_time, t.mood);
+  };
+  e.look = [](void* ctx, int32_t slot) {
+    auto& t = *static_cast<ThinkCalls*>(ctx);
+    const auto at = static_cast<size_t>(slot);
+    const RtcwCampaignCast& cast = t.c->casts[static_cast<size_t>(t.c->cast_in[at])];
+    RtcwLookFrom from;
+    from.slot = slot;
+    from.reaction_s =
+        cast.setup.attributes[static_cast<size_t>(gc::RtcwCastAttribute::kReactionTime)];
+    return rtcw_cast_look(from, t.bodies, t.c->minds, t.c->moods[at], t.game->level_time, t.mood);
   };
   return e;
 }
 
-// Each awake living character looks out: a query runs on; otherwise what it is aware of may change
-// its mood, it holds the nearest enemy, it is asked to look into a friend, a noise or a bullet
-// (not while it fights), and in combat with none it goes alert.
-void look_out(RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bodies,
-              const RtcwMoodHost& host, const RtcwCastEar& ear) {
-  using S = gc::RtcwCastState;
-  for (int32_t s = 1; s < kRtcwWatchSlots; ++s) {
-    const RtcwWatchBody& b = bodies[static_cast<size_t>(s)];
-    if (!b.in_use || b.inactive || b.health <= 0) continue;
-    const RtcwCampaignCast& cast = c.casts[static_cast<size_t>(c.cast_in[static_cast<size_t>(s)])];
-    RtcwWatchMind& mind = c.minds[static_cast<size_t>(s)];
-    RtcwMood& mood = c.moods[static_cast<size_t>(s)];
-    if (mind.state == S::kQuery) {
-      RtcwQueryNow q;
-      if (mood.enemy >= 0) {
-        const RtcwSeen& seen = mind.seen[static_cast<size_t>(mood.enemy)];
-        q.in_sight = seen.direct_at != 0 && seen.direct_at == seen.direct_checked_at;
-      }
-      q.legs_timer = game.clients[static_cast<size_t>(s)].legs_timer;
-      rtcw_cast_query(s, mind, mood, q, game.level_time, host);
-      continue;
-    }
-    RtcwLookFrom from;
-    from.slot = s;
-    from.reaction_s =
-        cast.setup.attributes[static_cast<size_t>(gc::RtcwCastAttribute::kReactionTime)];
-    const RtcwLook look = rtcw_cast_look(from, bodies, c.minds, mood, game.level_time, host);
-    switch (look.out) {
-      case RtcwLookOut::kEnemies:
-        mood.enemy = look.who[0];
-        mood.last_enemy = mood.enemy;
-        continue;
-      case RtcwLookOut::kQuery:
-        continue;
-      case RtcwLookOut::kInspect:
-        rtcw_campaign_inspect_asked(game, c, cast, s, look.who[0], ear);
-        break;
-      case RtcwLookOut::kHeard:
-        if (mind.state < S::kCombat) rtcw_campaign_noise_heard(game, c, cast, s, ear);
-        break;
-      case RtcwLookOut::kImpact:
-        if (mind.state < S::kCombat) rtcw_campaign_impact_heard(game, c, cast, s, ear);
-        break;
-      case RtcwLookOut::kNothing:
-        break;
-    }
-    if (mind.state >= S::kCombat) rtcw_cast_turn(s, mind, mood, S::kAlert, game.level_time, host);
+// A character in query for a frame: it looks at its enemy, never ducking, and takes up the fight
+// when the query ends in combat.
+void query(const RtcwThinker& t, const RtcwMoodHost& host) {
+  RtcwQueryNow q;
+  t.fight().crouch_until = 0;
+  if (const int32_t enemy = t.mood().enemy; enemy >= 0) {
+    const RtcwSeen& seen = t.seen(enemy);
+    q.in_sight = seen.direct_at != 0 && seen.direct_at == seen.direct_checked_at;
+    q.enemy_fired = t.c.arms[static_cast<size_t>(enemy)].last_fired_at > t.mood().query_began;
+    rtcw_campaign_aim(t);
   }
+  q.legs_timer = t.ps().legs_timer;
+  if (rtcw_cast_query(t.slot, t.mind(), t.mood(), q, t.now(), host)) rtcw_campaign_battle_start(t);
 }
 
-// Each joined, awake, living character thinks: unless it queries or is paused, what it does runs,
-// then its script.
-void think_casts(RtcwGame& game, RtcwCampaign& c, Host& host, const RtcwCastEar& ear) {
+// A character its script holds sent back to its place, this frame's own way set aside.
+void go_back(const RtcwThinker& t) {
+  RtcwHold& h = t.c.holds[t.at()];
+  if (!h.goes_back) return;
+  h.goes_back = false;
+  const RtcwBotWorld& w = t.bots();
+  if (w.lib == nullptr) return;
+  RtcwMoveGoal goal;
+  goal.at = h.at;
+  goal.area = rtcw_cast_goal_area(*w.aas, nullptr, t.now(), goal.at);
+  rtcw_campaign_move_over_map(t, goal);
+}
+
+// Each joined, awake, living character thinks: a query runs on alone; else, unless it is paused,
+// what it does runs, then its script.
+void think_casts(RtcwGame& game, RtcwCampaign& c, Host& host, const RtcwCastEar& ear,
+                 const RtcwMoodHost& mood) {
+  rtcw_campaign_mark_pain(game, c, 0);
   for (int32_t s = 1; s < kRtcwWatchSlots; ++s) {
     const int32_t at = c.cast_in[static_cast<size_t>(s)];
     if (at < 0) continue;
     const RtcwCampaignCast& cast = c.casts[static_cast<size_t>(at)];
     if (cast.setup.inactive || game.clients[static_cast<size_t>(s)].stats[gc::kRtcwStatHealth] <= 0)
       continue;
-    rtcw_cast_think_begins(c.thinks[static_cast<size_t>(s)]);
-    rtcw_campaign_think_begins(game, c, s);
-    if (c.minds[static_cast<size_t>(s)].state == gc::RtcwCastState::kQuery ||
-        c.moods[static_cast<size_t>(s)].pause_until >= game.level_time)
+    const RtcwThinker t{game, c, cast, s, ear};
+    rtcw_campaign_think_begins(t);
+    if (t.mind().state == gc::RtcwCastState::kQuery) {
+      query(t, mood);
       continue;
+    }
+    if (t.mood().pause_until >= game.level_time) continue;
     rtcw_campaign_think(game, c, cast, s, ear);
-    if (cast.script < 0) continue;
-    RtcwScript& script = c.scripts[static_cast<size_t>(cast.script)].script;
-    rtcw_script_frame_begins(script);
-    rtcw_script_run(script, game.level_time, host);
+    if (cast.script >= 0) {
+      RtcwScript& script = c.scripts[static_cast<size_t>(cast.script)].script;
+      rtcw_script_frame_begins(script);
+      rtcw_script_run(script, game.level_time, host);
+    }
+    go_back(t);
   }
 }
 
@@ -649,7 +624,6 @@ void drive_casts(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatc
     if (!b.in_use || b.inactive || b.health <= 0) continue;
     const RtcwCampaignCast& cast = c.casts[static_cast<size_t>(c.cast_in[static_cast<size_t>(s)])];
     const auto attribute = [&](A a) { return cast.setup.attributes[static_cast<size_t>(a)]; };
-    const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(s)];
     const RtcwWatchMind& mind = c.minds[static_cast<size_t>(s)];
     RtcwCastDrive& d = c.drives[static_cast<size_t>(s)];
     const RtcwCastThink& t = c.thinks[static_cast<size_t>(s)];
@@ -664,8 +638,8 @@ void drive_casts(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatc
       ge::gen3::bot_hands_reset(d.hands);
     }
     d.hands.view = d.view;
-    d.hands.weapon = ps.weapon;
-    if (t.stride == RtcwStride::kCrouch) d.hands.actions |= ge::gen3::botact::kCrouch;
+    if (t.stride == RtcwStride::kCrouch || c.fights[static_cast<size_t>(s)].crouched)
+      d.hands.actions |= ge::gen3::botact::kCrouch;
     d.pace.scale = t.pace;
     d.pace.walk = t.stride == RtcwStride::kWalk;
     rtcw_cast_pace(d.pace, d.hands.speed, (d.hands.actions & ge::gen3::botact::kCrouch) != 0,
@@ -673,6 +647,7 @@ void drive_casts(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatc
     d.hands.speed = d.pace.speed;
     RtcwHandsOf of = rtcw_campaign_hands_of(game, c, cast, s);
     of.walk = d.pace.walk;
+    rtcw_campaign_fight_hands(game, c, cast, s, d.hands, of);
     c.cast_commands[static_cast<size_t>(s)] = rtcw_cast_command(d.hands, of);
     c.cast_fresh[static_cast<size_t>(s)] = true;
   }
@@ -761,10 +736,10 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
   for (int32_t s = 0; s < kRtcwWatchSlots; ++s)
     bodies[static_cast<size_t>(s)] = watch_body(game, c, s);
   watch(game, c, bodies, mood);
-  ThinkCalls think{&game, &c, &host, mood};
+  ThinkCalls think{&game, &c, &host, mood, bodies};
   const RtcwCastEar ear = think_ear(think);
-  look_out(game, c, bodies, mood, ear);
-  think_casts(game, c, host, ear);
+  host.listen(&ear);
+  think_casts(game, c, host, ear, mood);
   for (int32_t i = 0; i < c.entity_scripts; ++i) {
     RtcwScript& s = c.scripts[static_cast<size_t>(i)].script;
     rtcw_script_frame_begins(s);
