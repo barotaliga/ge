@@ -23,7 +23,6 @@
 #include <cstdlib>
 #include <initializer_list>
 
-#include "core/libm/libm.hpp"
 #include "gen3/body_move.hpp"
 #include "shooter/collision_sets.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_anim_script.hpp"
@@ -35,8 +34,6 @@ namespace sh = ge::shooter;
 namespace g3 = ge::gen3;
 
 namespace {
-
-constexpr float kPi = 3.14159265358979323846f;
 
 Vec3f velocity_of(const Step& s) { return vec(s.ps.velocity); }
 void set_velocity(Step& s, Vec3f v) { put(s.ps.velocity, v); }
