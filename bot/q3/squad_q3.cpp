@@ -376,6 +376,8 @@ bool nav_move(const SquadClient&, sh::MoveSettings& out) {
   out = ge::shooterbots::q2_nav_move(0);
   out.maxspeed = static_cast<float>(gc::kQ3DefaultSpeed);
   out.friction = gc::kQ3Friction;
+  out.water_waist = 1;  // its water levels read at its own heights (its eyes 26 up)
+  out.water_eyes = 26;
   return true;
 }
 

@@ -1754,6 +1754,7 @@ sh::MoveSettings q2_nav_move(float air_accelerate) {
   m.waterjump_reach = 30;
   m.waterjump_lip = 4;
   m.waterjump_open = 20;
+  m.water_waist = -1;  // a swimmer's middle read just under the origin: it floats higher
   if (air_accelerate == 0) {
     m.air_accel = 1;
     m.air_wish_cap = 0;

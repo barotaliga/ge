@@ -36,7 +36,7 @@ float out_time(const MoveWorld& world, const MoveSettings& set, Vec3f from, Vec3
   s.origin = from;
   const int steps = static_cast<int>(seconds * 1000 / 13);
   for (int i = 0; i < steps; i++) {
-    run_command(s, swim_out(s, to, 13), set, world);
+    run_command(s, swim_out(s, to, 13, &set), set, world);
     const Vec3f d = s.origin - to;
     if (d.x * d.x + d.y * d.y < 24 * 24 && std::fabs(d.z) < 24)
       return static_cast<float>(i + 1) * 0.013f;
@@ -75,7 +75,7 @@ bool proven_out(const MoveWorld& world, const MoveSettings& set, Vec3f from, Vec
 
 }  // namespace
 
-MoveCmd swim_out(const MoveState& s, Vec3f exit, int msec) {
+MoveCmd swim_out(const MoveState& s, Vec3f exit, int msec, const MoveSettings* set) {
   MoveCmd c;
   c.msec = static_cast<uint8_t>(msec);
   const float dx = exit.x - s.origin.x, dy = exit.y - s.origin.y;
@@ -89,6 +89,9 @@ MoveCmd swim_out(const MoveState& s, Vec3f exit, int msec) {
   if (s.waterlevel == 0) c.angles.x = 0;
   c.forward = 320;
   if (s.waterlevel >= 3) c.buttons = kButtonJump;
+  const float bank = exit.z + kPlayerMins.z;  // the floor the exit node stands on
+  if (set != nullptr && s.waterlevel == 2 && bank > s.origin.z + set->waterjump_open)
+    c.buttons = kButtonJump;
   return c;
 }
 

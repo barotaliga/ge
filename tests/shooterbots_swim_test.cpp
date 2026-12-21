@@ -1,13 +1,16 @@
 // THE WAY OUT OF THE WATER: a pool beside a ledge whose top is a node the field leads to. Every
 // wet cell of the pool has a way out; following `swim_next` from the pool's far deep corner ends
 // on the ledge's node; a point in the solid ground or in the dry air
-// above the ledge is in no wet cell; and the field is the same twice.
+// above the ledge is in no wet cell; and the field is the same twice. A Quake II swimmer climbs a
+// bank 16 over the water (it floats higher, and rises to the surface first); read at Quake's water
+// heights, it never does.
 //
 // ge:summary Tests: the swim field over a pool: every wet cell leads out, the way ends at the exit
 // ge:keywords test swim water pool build_swim swim_next swim_wet flow-field exit
 // ge:skill shooter testing
 #include <string>
 
+#include "bot/brain/map_nav.hpp"
 #include "bot/brain/swim.hpp"
 #include "bot/runs/pilot_run.hpp"
 #include "check.hpp"
@@ -257,4 +260,25 @@ TEST(a_well_is_swum_down_to_its_floor) {
   CHECK_MSG(r.arrived, "the well's floor was not reached (" + std::to_string(r.time_s) +
                            " s, a route of " + std::to_string(r.route.size()) + " nodes)");
   CHECK_MSG(r.time_s < 4, "the well took " + std::to_string(r.time_s) + " s to swim down");
+}
+
+// Quake II's bank (q2dm1's railgun pool: the water 16 under the floor it climbs onto). Its water
+// levels read at its own heights, a swimmer rising to the surface jumps out within two seconds;
+// read at Quake's, it floats five units too low for its water jump and stays in.
+TEST(a_quake_ii_swimmer_climbs_out_onto_a_bank_over_the_water) {
+  const Pool p(16);
+  const auto climbs = [&](float waist) {
+    sh::MoveSettings set = sb::q2_nav_move(0);
+    set.water_waist = waist;
+    sh::MoveState s;
+    s.origin = {260, 0, -60};
+    const sh::Vec3f bank{170, 0, 24};
+    for (int i = 0; i < 160; i++) {
+      sh::run_command(s, sb::swim_out(s, bank, 13, &set), set, p.world);
+      if (s.origin.x < 200 && s.origin.z > 20 && s.waterlevel == 0) return true;
+    }
+    return false;
+  };
+  CHECK_MSG(climbs(-1), "a Quake II swimmer stayed in the pool under a bank 16 over the water");
+  CHECK_MSG(!climbs(4), "read at Quake's water heights, the swimmer climbed out all the same");
 }

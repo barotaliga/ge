@@ -112,13 +112,16 @@ double raw_value(const ItemSpot& it, const Stats& st) {
   bool uses = false;
   for (const BotWeapon& w : arsenal.weapons) uses |= w.ammo == a && (st.items & w.bit) != 0;
   const float have = ammo_of(st, a);
+  // Full is the game's own most a player carries where it is under kAmmoMax: a box at that is
+  // left lying (Quake II's 50 slugs, grenades and rockets), so a bot that wanted it stood on it.
+  const float most = a < kMaxAmmo && arsenal.ammo_max[a] > 0 ? arsenal.ammo_max[a] : kAmmoMax;
+  const float full = std::fmin(kAmmoMax, most), stock = std::fmin(kRocketsStock, most);
   // Rockets are stocked for the launcher still to come, as people stock them: worth something to
   // a player who has neither launcher yet.
   if (a == arsenal.launcher_ammo && !uses)
-    return have >= kRocketsStock ? 1
-                                 : std::fmax(1.0, kRocketsStockWorth * (1 - have / kRocketsStock));
-  if (!uses || have >= kAmmoMax) return 1;
-  const double fill = 30.0 * (kAmmoMax - have) / kAmmoMax;
+    return have >= stock ? 1 : std::fmax(1.0, kRocketsStockWorth * (1 - have / kRocketsStock));
+  if (!uses || have >= full) return 1;
+  const double fill = 30.0 * (full - have) / full;
   // Rockets for a launcher in hand running dry are worth half the launcher: it is no use without.
   if (a == arsenal.launcher_ammo && (st.items & arsenal.launcher) != 0 && have < kRocketsLow)
     return std::fmax(fill, 0.5 * kLauncherWorth * (1.0 - have / kRocketsLow));

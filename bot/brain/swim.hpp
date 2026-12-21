@@ -66,7 +66,10 @@ struct SwimSettings {
 // origin): the view on it, level while chest deep, pitched up with jump held while the head is
 // under, pitched down while only the feet are wet, forward; `msec` long. The proof of an exit and
 // a bot's last leg out both use it, so what is proven is what is done.
-MoveCmd swim_out(const MoveState& s, Vec3f exit, int msec);
+// With the move's `set`, a bank whose floor is over what its water jump climbs from here (more
+// than `waterjump_open` over the origin) is swum up to, jump held, as a person rises to the
+// surface before he climbs: Quake II's bank is out of a level swimmer's reach.
+MoveCmd swim_out(const MoveState& s, Vec3f exit, int msec, const MoveSettings* set = nullptr);
 
 // Fills `f` over the water of `world` inside the graph's bounds; `exits` marks the nav nodes a
 // swimmer may leave the water at (its size the graph's node count).

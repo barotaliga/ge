@@ -1162,7 +1162,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         MoveState ms;
         ms.origin = me;
         ms.waterlevel = s.waterlevel;
-        const MoveCmd out = swim_out(ms, B, msec);
+        const MoveCmd out = swim_out(ms, B, msec, &g.move);
         w.pitch = out.angles.x;
         w.jump = (out.buttons & kButtonJump) != 0;
         w.forward = 1;
