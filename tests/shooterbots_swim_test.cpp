@@ -302,3 +302,42 @@ TEST(a_fall_into_water_reaches_the_cell_it_is_linked_to) {
             std::to_string(deep) +
                 " links off the dry ground land in cells far under where the fall stops");
 }
+
+// Two shafts of water, open to the air at their tops, joined at the bottom by a flooded way
+// `length` long: a way a breath swims (up to twice `breath_reach`) is on the graph, a longer one
+// (ctf1's between the bases, 2500 under, drowned the bots) is not.
+bool flooded_way_swum(float length, sb::SwimNavCounts& c) {
+  const float h = length * 0.5f;
+  const std::vector<sh::Brush> brushes = {
+      box(sh::kContentsSolid, {-h - 512, -256, -384}, {h + 512, 256, -320}),
+      box(sh::kContentsSolid, {-h - 512, -256, -320}, {-h - 96, 256, 256}),
+      box(sh::kContentsSolid, {h + 96, -256, -320}, {h + 512, 256, 256}),
+      box(sh::kContentsSolid, {-h - 96, -256, -320}, {h + 96, -48, 256}),
+      box(sh::kContentsSolid, {-h - 96, 48, -320}, {h + 96, 256, 256}),
+      box(sh::kContentsSolid, {-h, -48, -192}, {h, 48, 256}),
+      box(sh::kContentsWater, {-h - 96, -48, -320}, {-h, 48, 0}),
+      box(sh::kContentsWater, {h, -48, -320}, {h + 96, 48, 0}),
+      box(sh::kContentsWater, {-h, -48, -320}, {h, 48, -192})};
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.count = 1;
+  sb::NavGraph g;
+  g.lo = {-h - 512, -256, -384};
+  g.hi = {h + 512, 256, 256};
+  c = sb::nav_add_swim(world, g, {});
+  const int32_t a = sb::nav_nearest(g, {-h - 48, 0, -24});
+  const int32_t b = sb::nav_nearest(g, {h + 48, 0, -24});
+  ge::ai::Search search;
+  return a >= 0 && b >= 0 && a != b && !sb::nav_route(g, a, b, search).nodes.empty();
+}
+
+TEST(no_way_under_water_is_longer_than_a_breath) {
+  sb::SwimNavCounts c;
+  CHECK_MSG(flooded_way_swum(800, c), "a flooded way of 800 is not swum");
+  CHECK(c.breathless == 0);
+  CHECK_MSG(!flooded_way_swum(2800, c), "a flooded way of 2800 (no air on it) is on the graph");
+  CHECK(c.breathless > 0);
+}

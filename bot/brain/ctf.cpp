@@ -137,6 +137,15 @@ bool ctf_target(const CtfView& v, const std::vector<CtfMember>& team, size_t me,
 // waits until it can be said, and gives way to a newer one.
 void ctf_calls(Fighter& f, sh::Vec3f me, double t) {
   const CtfView& v = *f.ctf;
+  // Dead, or on an item's errand, it saw none of the flags' moves in between: a flag it carried
+  // seen home again may be one dropped and returned (QuakeWorld's carrier died, and "captured"
+  // was called), so the flags are taken as they stand, and no call made off that gap.
+  const bool fresh = f.ctf_calls_at >= 0 && t - f.ctf_calls_at < 0.5;
+  f.ctf_calls_at = t;
+  if (!fresh) {
+    f.ctf_ours_was = v.ours.state;
+    f.ctf_theirs_was = v.theirs.state;
+  }
   const auto call = [&](const char* text, sh::Vec3f at) {
     f.ctf_call = text;
     f.ctf_call_at = at;

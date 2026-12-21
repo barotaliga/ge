@@ -99,10 +99,15 @@ struct SwimNavSettings {
   float prove_s = 2.5f;    // a climb out proven within this long, s
   int exit_tries = 3;      // cells tried for a dry node's climb out
   float fall_across = 96;  // a dry node with no climb out falls into water this near across
-  MoveSettings move;       // the move the climbs out and the falls in are proven on (the game's)
+  // No cell farther than this from air (a cell a swimmer rises out into air from), units: a way
+  // under water at most twice this long, about 9 s of a swim against the 12 s a breath lasts
+  // (ctf1's flooded way between the bases, 2500 under, drowned the bots that took it).
+  float breath_reach = 1000;
+  MoveSettings move;  // the move the climbs out and the falls in are proven on (the game's)
 };
 struct SwimNavCounts {
   int64_t cells = 0, cell_links = 0, floor_links = 0, exits = 0, falls = 0, sinks = 0, proofs = 0;
+  int64_t breathless = 0;  // water cells left out: too far from air (`breath_reach`)
 };
 // Adds the water of `world` inside the graph's bounds to `g` as above; `wet_floor` marks the floor
 // nodes standing in water (one byte a node of `g` as it was). Call once, after every other node.
