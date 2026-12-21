@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <chrono>
 #include <cstdlib>
 #include <thread>
@@ -196,20 +197,24 @@ namespace {
 
 // A link's `%XX` escapes undone (a bad escape kept as it is).
 std::string unescape_url(std::string_view s) {
-  const auto digit = [](char c) {
-    return c >= '0' && c <= '9'   ? c - '0'
-           : c >= 'a' && c <= 'f' ? c - 'a' + 10
-           : c >= 'A' && c <= 'F' ? c - 'A' + 10
-                                  : -1;
-  };
+  // Each "%hh" pair read as one byte by from_chars; a '%' not followed by two hex digits stays.
   std::string out;
-  for (size_t i = 0; i < s.size(); ++i)
-    if (s[i] == '%' && i + 2 < s.size() && digit(s[i + 1]) >= 0 && digit(s[i + 2]) >= 0) {
-      out += static_cast<char>(digit(s[i + 1]) * 16 + digit(s[i + 2]));
-      i += 2;
+  out.reserve(s.size());
+  while (!s.empty()) {
+    const size_t mark = s.find('%');
+    out.append(s.substr(0, mark));
+    if (mark == std::string_view::npos) break;
+    unsigned byte = 0;
+    const std::string_view pair = s.substr(mark + 1, 2);
+    const auto [end, fault] = std::from_chars(pair.data(), pair.data() + pair.size(), byte, 16);
+    if (pair.size() == 2 && fault == std::errc{} && end == pair.data() + 2) {
+      out.push_back(static_cast<char>(byte));
+      s.remove_prefix(mark + 3);
     } else {
-      out += s[i];
+      out.push_back('%');
+      s.remove_prefix(mark + 1);
     }
+  }
   return out;
 }
 
