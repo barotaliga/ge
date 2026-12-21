@@ -20,6 +20,7 @@
 #include "capture/still.hpp"
 #include "check.hpp"
 #include "console/console.hpp"
+#include "temp_dir.hpp"
 
 namespace {
 
@@ -137,7 +138,7 @@ TEST(the_text_is_the_lines_one_a_line) {
 TEST(debugshot_saves_the_picture_and_its_notes_and_copies_them) {
   const std::filesystem::path dir =
       std::filesystem::temp_directory_path() / "ge_capture_debugshot_test";
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
   gc::DebugShot shot;
   Clipboard clip;
   int started = 0;
@@ -164,6 +165,7 @@ TEST(debugshot_saves_the_picture_and_its_notes_and_copies_them) {
   // The file: the same PNG the clipboard got, the notes inside it as its Comment and beside it.
   std::ifstream in(dir / "rail_bug.png", std::ios::binary);
   const std::vector<uint8_t> file{std::istreambuf_iterator<char>(in), {}};
+  in.close();  // Windows deletes no file that is open
   CHECK(file == clip.png);
   const std::string bytes(file.begin(), file.end());
   CHECK(bytes.find("iTXtComment") != std::string::npos);
@@ -172,6 +174,7 @@ TEST(debugshot_saves_the_picture_and_its_notes_and_copies_them) {
   CHECK_MSG(gc::decode_still(file, why).has_value(), why);  // still a PNG every reader takes
   std::ifstream words(dir / "rail_bug.txt", std::ios::binary);
   const std::string text{std::istreambuf_iterator<char>(words), {}};
+  words.close();
   CHECK(text == clip.text);
   // Unnamed: by the time, a second in the same second numbered.
   for (int i = 0; i < 2; ++i) {
@@ -185,7 +188,7 @@ TEST(debugshot_saves_the_picture_and_its_notes_and_copies_them) {
   for (const auto& e : std::filesystem::directory_iterator(dir))
     pictures += e.path().extension() == ".png" ? 1 : 0;
   CHECK(pictures == 3);
-  std::filesystem::remove_all(dir);
+  ge::test::clear_dir(dir);
 }
 
 TEST(debugshot_with_no_folder_copies_and_says_it_was_not_saved) {
