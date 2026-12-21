@@ -269,6 +269,11 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
     c.cast_in[static_cast<size_t>(j.slot)] = at;
     c.minds[static_cast<size_t>(j.slot)] = RtcwWatchMind{};
     c.minds[static_cast<size_t>(j.slot)].state = cast.setup.state;
+    c.moods[static_cast<size_t>(j.slot)] = RtcwMood{};
+    RtcwCastDrive& d = c.drives[static_cast<size_t>(j.slot)];
+    d = RtcwCastDrive{};
+    d.view = d.ideal = to_vec(game.clients[static_cast<size_t>(j.slot)].view_angles);
+    d.hands.view = d.view;
     cast.script = add_script(c, nullptr, RtcwScriptKind::kCast, cast.name, j.slot, cast.read);
     if (!cast.setup.inactive) host.cast_event(j.slot, RtcwCastEvent::kSpawn, "");
   }
@@ -463,6 +468,44 @@ void look_out(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBo
   }
 }
 
+// Each awake living character turns its view and makes its command for the frame.
+void drive_casts(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bodies) {
+  using A = gc::RtcwCastAttribute;
+  c.cast_fresh.fill(false);
+  const float think_s = static_cast<float>(game.level_time - game.previous_time) / 1000;
+  for (int32_t s = 1; s < kRtcwWatchSlots; ++s) {
+    const RtcwWatchBody& b = bodies[static_cast<size_t>(s)];
+    if (!b.in_use || b.inactive || b.health <= 0) continue;
+    const RtcwCampaignCast& cast = c.casts[static_cast<size_t>(c.cast_in[static_cast<size_t>(s)])];
+    const auto attribute = [&](A a) { return cast.setup.attributes[static_cast<size_t>(a)]; };
+    const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(s)];
+    const RtcwWatchMind& mind = c.minds[static_cast<size_t>(s)];
+    const RtcwMood& mood = c.moods[static_cast<size_t>(s)];
+    RtcwCastDrive& d = c.drives[static_cast<size_t>(s)];
+    const bool combat = mind.state >= gc::RtcwCastState::kCombat;
+    rtcw_cast_turn_view(d.view, d.ideal, {attribute(A::kYawSpeed), combat, think_s, false});
+    ge::gen3::bot_hands_reset(d.hands);
+    d.hands.view = d.view;
+    d.hands.weapon = ps.weapon;
+    rtcw_cast_pace(d.pace, d.hands.speed, (d.hands.actions & ge::gen3::botact::kCrouch) != 0,
+                   attribute(A::kRunningSpeed), attribute(A::kWalkingSpeed));
+    d.hands.speed = d.pace.speed;
+    RtcwHandsOf of;
+    of.now = game.level_time;
+    of.view = d.view;
+    of.ideal = d.ideal;
+    for (int i = 0; i < 3; ++i) of.delta_angles[i] = ps.delta_angles[i];
+    of.state = mind.state;
+    of.can_crouch = attribute(A::kAttackCrouch) != 0;
+    of.on_ground = ps.ground_entity != gc::kRtcwEntityNone;
+    of.walk = d.pace.walk;
+    of.has_enemy = mood.enemy >= 0;
+    of.pause_until = mood.pause_until;
+    c.cast_commands[static_cast<size_t>(s)] = rtcw_cast_command(d.hands, of);
+    c.cast_fresh[static_cast<size_t>(s)] = true;
+  }
+}
+
 }  // namespace
 
 void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLevel& level,
@@ -534,6 +577,9 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
     rtcw_script_run(s, game.level_time, host);
   }
   join_casts(game, c, host);
+  for (int32_t s = 0; s < kRtcwWatchSlots; ++s)
+    bodies[static_cast<size_t>(s)] = watch_body(game, c, s);
+  drive_casts(game, c, bodies);
 }
 
 }  // namespace shooters_edge::server

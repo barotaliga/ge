@@ -239,6 +239,9 @@ TEST(casts_join_and_look) {
   CHECK(c.minds[1].state == gc::RtcwCastState::kCombat);
   CHECK(c.moods[1].enemy == 0 && c.moods[1].last_enemy == 0);
   CHECK(c.minds[2].state == gc::RtcwCastState::kRelaxed);
+  // Hans has a command for the frame; fritz, asleep, none.
+  CHECK(c.cast_fresh[1] && c.cast_commands[1].server_time == 450);
+  CHECK(!c.cast_fresh[2] && !c.cast_fresh[0]);
 }
 
 // Out of single player the step does nothing.
