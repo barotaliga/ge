@@ -342,6 +342,108 @@ TEST(cast_goes_to_see_a_dead_friend) {
   CHECK(c.thinks[1].func == sv::RtcwCastFunc::kInspectFriend && !c.idles[1].on_way);
 }
 
+namespace {
+
+const char* kEarScript = R"(hans
+{
+	inspectsoundstart hans
+	{
+		objectivemet 1
+	}
+	bulletimpactsound
+	{
+		objectivemet 2
+	}
+	bulletimpact
+	{
+		objectivemet 3
+	}
+}
+)";
+
+const std::vector<sv::RtcwSpawnPairs> kListener = {
+    {{"classname", "worldspawn"}},
+    {{"classname", "ai_soldier"}, {"ainame", "hans"}, {"origin", "0 0 0"}, {"angle", "0"}},
+    {{"classname", "info_player_start"}, {"origin", "-1500 0 0"}},
+};
+
+}  // namespace
+
+// A character hears a noise beside it: its script hears `inspectsoundstart`, it goes alert, looks
+// round until its wait is over and faces as it spawned. Then a bullet strikes near it: its script
+// hears `bulletimpact` and `bulletimpactsound`, it faces the strike, then where the shot came from.
+TEST(cast_looks_into_a_noise_then_a_bullet) {
+  sv::RtcwGame game;
+  sv::rtcw_game_begin(game, gc::kRtcwGameSingle, 1);
+  auto space = std::make_unique<sv::RtcwSpace>();
+  ge::gen3::space_clear(*space, nothing_there());
+  game.space = space.get();
+  const sv::RtcwSpLevel level = sv::rtcw_sp_spawn_level(kListener, gc::kRtcwGameSingle);
+  for (const sv::RtcwSpEntity& e : level.entities) game.sp[static_cast<size_t>(e.number)] = e;
+  sv::RtcwEnt& player = game.ents[0];
+  player.s.type = gc::kRtcwTypePlayer;
+  player.r.origin = {-1500, 0, 0};
+  game.clients[0].stats[gc::kRtcwStatHealth] = 100;
+  const sv::RtcwScriptFile entities(sv::RtcwScriptKind::kEntity, "maps/t.script", "");
+  const sv::RtcwScriptFile casts(sv::RtcwScriptKind::kCast, "maps/t.ai", kEarScript);
+  sv::RtcwCampaign c;
+  sv::rtcw_campaign_start(game, c, level, entities, casts);
+  CHECK(c.faults.empty());
+  int32_t time = 0;
+  const auto frame = [&](int32_t t) {
+    time = t;
+    game.previous_time = game.level_time;
+    game.level_time = t;
+    sv::rtcw_campaign_frame(game, c);
+  };
+  for (const int32_t t : {100, 350, 400}) frame(t);
+  CHECK(c.casts[0].slot == 1);
+  game.clients[1].ground_entity = gc::kRtcwEntityWorld;
+  // A noise from the player beside hans: heard, looked into 200 to 499 ms later.
+  sv::rtcw_campaign_noise(game, c, {0, {40, 0, 0}, 512, false});
+  CHECK(c.moods[1].heard_at >= 600 && c.moods[1].heard_at <= 899);
+  while (c.thinks[1].func != sv::RtcwCastFunc::kInspectNoise && time < 1500) frame(time + 50);
+  CHECK_MSG(c.thinks[1].func == sv::RtcwCastFunc::kInspectNoise, std::to_string(time));
+  CHECK(c.mission.met == 1u && c.moods[1].heard_at == 0);
+  CHECK(c.minds[1].state == gc::RtcwCastState::kAlert);
+  const int32_t until = time + 4000;
+  CHECK(c.hearings[1].wait_until == until);
+  CHECK(c.scripts[static_cast<size_t>(c.casts[0].script)].script.pause_until == until);
+  // Already there: it looks round.
+  frame(time + 50);
+  CHECK(c.thinks[1].func == sv::RtcwCastFunc::kInspectNoise && c.drives[1].ideal.y != 0.0f);
+  CHECK(c.hearings[1].hunt_look_at > time);
+  while (time <= until) frame(time + 50);
+  CHECK(c.thinks[1].func == sv::RtcwCastFunc::kIdle && c.drives[1].ideal.y == 0.0f);
+  // A shot from the player strikes beside hans.
+  sv::rtcw_campaign_bullet(game, c, {0, {-1500, 0, 0}, {100, 30, 0}});
+  CHECK(c.mission.met == 5u);  // bulletimpact
+  CHECK(c.moods[1].impact_at >= time + 100 && c.moods[1].impact_at <= time + 299);
+  const int32_t shot = time;
+  while (c.thinks[1].func != sv::RtcwCastFunc::kInspectImpact && time < shot + 1000)
+    frame(time + 50);
+  CHECK(c.thinks[1].func == sv::RtcwCastFunc::kInspectImpact);
+  CHECK(c.mission.met == 7u);                              // bulletimpactsound
+  CHECK(c.hearings[1].impact_ignore_until == time + 800);  // its first frame ran at once
+  // It turns its view to the strike (renewing its wait), then turns back to where the shot came
+  // from and waits 3.5 s.
+  while (c.hearings[1].turning && time < shot + 3000) {
+    CHECK(c.hearings[1].wait_until == time + 1000);
+    frame(time + 50);
+  }
+  CHECK_MSG(!c.hearings[1].turning, std::to_string(c.drives[1].view.y));
+  if (c.hearings[1].look_back) frame(time + 50);
+  CHECK(!c.hearings[1].look_back);
+  CHECK(c.drives[1].ideal.y == 180.0f);
+  CHECK(c.hearings[1].wait_until == time + 3500);
+  // A second shot meanwhile goes unheeded.
+  sv::rtcw_campaign_bullet(game, c, {0, {-1500, 0, 0}, {100, 30, 0}});
+  CHECK(c.mission.met == 7u);
+  const int32_t wait = c.hearings[1].wait_until;
+  while (time <= wait) frame(time + 50);
+  CHECK(c.thinks[1].func == sv::RtcwCastFunc::kIdle && c.drives[1].ideal.y == 0.0f);
+}
+
 // Out of single player the step does nothing.
 TEST(team_game_skips) {
   sv::RtcwGame game;

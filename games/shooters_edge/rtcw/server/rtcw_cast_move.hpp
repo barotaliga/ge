@@ -64,7 +64,14 @@
 namespace shooters_edge::server {
 
 // What a character does as it thinks.
-enum class RtcwCastFunc : uint8_t { kIdle, kChase, kChaseIdle, kInspectFriend };
+enum class RtcwCastFunc : uint8_t {
+  kIdle,
+  kChase,
+  kChaseIdle,
+  kInspectFriend,
+  kInspectImpact,
+  kInspectNoise
+};
 // How it carries itself: its own way, walking or crouching.
 enum class RtcwStride : uint8_t { kOwn, kWalk, kCrouch };
 
