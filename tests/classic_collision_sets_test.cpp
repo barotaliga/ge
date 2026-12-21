@@ -487,3 +487,19 @@ TEST(the_walkable_compare_in_double_under_the_wide_switch) {
   sh::q3_collision().find_ground(b);
   CHECK(b.ground == sh::CollideGround::steep && b.found == sh::CollideFound::steep);
 }
+
+TEST(a_rising_step_off_ground_of_exactly_the_float_rise_does_not_step) {
+  // The rising check holds the rise against 0.7 in double whatever the switches: the float 0.7 is
+  // a hair under it, so the body does not step up off that ground while it still rises.
+  for (uint32_t options : {0u, sh::kCollideWalkWide}) {
+    sh::CollideBody b;
+    b.trace = &hair_under;
+    b.options = options;
+    b.origin = {0, 0, 24};
+    b.velocity = {0, -200, 100};
+    sh::q3_collision().move(b, sh::CollideMedium::ground, false);
+    CHECK_MSG(!b.stepped,
+              "rising off ground of rise 0.7f: no step; read genres/shooter/collide_q3.cpp "
+              "step_slide (skill: shooter)");
+  }
+}

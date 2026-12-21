@@ -89,8 +89,8 @@ inline constexpr uint32_t kCollideSamePlane = 8;  // a plane met twice pushes th
 inline constexpr uint32_t kCollideFullStep = 16;  // a step rises a whole step or not at all (the
                                                   // raised box must stand free), and comes back
                                                   // down a whole step
-inline constexpr uint32_t kCollideWalkWide = 32;  // the walkable compare (a normal's rise against
-                                                  // 0.7) in double, not against the float 0.7
+inline constexpr uint32_t kCollideWalkWide = 32;  // the ground found walkable by its rise against
+                                                  // 0.7 in double, not against the float 0.7
 
 struct CollideBody {
   // The box: in and out.
