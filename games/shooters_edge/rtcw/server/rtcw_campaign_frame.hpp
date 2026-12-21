@@ -7,13 +7,16 @@
 //   once into its command (rtcw_script_entity.hpp) with its names found; every character is set
 //   up from its spawner and its block (rtcw_cast.hpp) and queued to join (rtcw_cast_join.hpp);
 //   the level's secrets and treasure are counted; then every scripted entity gets its `spawn`
-//   event, in entity number order, at the level's time.
+//   event, in entity number order, at the level's time. The level's two bot maps, when given, are
+//   read with a bot library over each; each character moves over its box's.
 // - **A frame** (`rtcw_campaign_frame`): the mission's play time ages and its leaving mark moves
 //   on; the sight pass runs over the player and the joined characters in the entity space
 //   (rtcw_cast_watch.hpp: its script events go to the scripts at once, a friend's alarm changes
 //   the mood); each awake living character looks out (rtcw_cast_mood.hpp: a query runs on, or the
 //   look-out changes its mood and holds the nearest enemy it is aware of; leaving combat with none
-//   it goes alert); each living joined character's script runs on, then each scripted entity's,
+//   it goes alert); each awake living joined character thinks unless it queries or is paused (its
+//   chase moves it on over its bot map, rtcw_cast_move.hpp) and its script runs on; then each
+//   scripted entity's script,
 //   in number order: each keeps what its run stood at as the frame began, carries on a move under
 //   way, and runs on (rtcw_script_run.hpp). Nothing runs while the mission's figures are on the
 //   screen. An event that runs to its end at once (most `spawn` events) puts the run back as it
@@ -22,15 +25,15 @@
 //   client slot (`rtcw_cast_seat`), its script made, and, unless it waits asleep, sent `spawn`.
 // - **The characters' commands**: last, every awake living joined character turns its view
 //   towards where it wants to look and makes its client's command (rtcw_cast_hands.hpp), left in
-//   `cast_commands` for the game's move to run; the commands stand still until the characters'
-//   moves land.
+//   `cast_commands` for the game's move to run, from the hands its move left (its stride and the
+//   pace its chase slowed to, its view locked where a way set it).
 // - **The entity commands it does**: `gotomarker` (rtcw_script_mover.hpp: a brush mover or any
 //   other entity; beside the script, or held until it arrives), `trigger` (the named cast, the
 //   player, or the scripted entity gets the event; the trigger holds when it changed its own
 //   run), `missionsuccess`, `missionfailed` and the run's own actions. A cast's `trigger`,
-//   `objectivemet`, `missionfailed`, `changelevel` and `deny` (the event that asked is denied)
-//   too. Every other command finishes at once
-//   and is counted in `waiting` until the step that does it lands (the cast's moves and fights,
+//   `objectivemet`, `missionfailed`, `changelevel`, `deny` (the event that asked is denied),
+//   `gotomarker`, `walktomarker` and `crouchtomarker` too. Every other command finishes at once
+//   and is counted in `waiting` until the step that does it lands (the cast's other moves, fights,
 //   sounds, animations, cameras).
 //
 // ge:summary Return to Castle Wolfenstein's campaign step over the game: scripts started and run
@@ -43,6 +46,8 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -52,6 +57,7 @@
 #include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_join.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_mood.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_watch.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
@@ -84,6 +90,19 @@ struct RtcwCampaignCast {
   std::string name;      // its `ainame`
   RtcwCastSetup setup;
   RtcwScriptRead read;  // its block in the cast script
+  int32_t world = 0;    // its bot map: 0 the small box's, 1 the large box's
+};
+
+// The level's two bot maps' bytes (`maps/<map>_b0.aas`, `_b1.aas`): the small box's and the
+// large box's. Either may be empty: its characters then stand where they are.
+struct RtcwBotMaps {
+  std::span<const uint8_t> small, large;
+};
+
+// A bot map read and the bot library over it.
+struct RtcwBotWorld {
+  std::unique_ptr<ge::gen3::Aas> aas;
+  std::unique_ptr<ge::gen3::BotLib> lib;
 };
 
 struct RtcwCampaign {
@@ -105,6 +124,9 @@ struct RtcwCampaign {
   std::array<RtcwMood, kRtcwWatchSlots> moods{};
   std::array<bool, kRtcwWatchSlots> denied{};  // the slot's script denied the last action asked
   std::array<RtcwCastDrive, kRtcwWatchSlots> drives{};
+  std::array<RtcwCastThink, kRtcwWatchSlots> thinks{};
+  std::array<RtcwCastMove, kRtcwWatchSlots> moves{};
+  std::array<RtcwBotWorld, 2> worlds;
   // Each joined character's command this frame, by client slot, for the game's move to run;
   // `cast_fresh` marks the slots given one this frame.
   std::array<gc::RtcwCommand, kRtcwGameClients> cast_commands{};
@@ -114,7 +136,8 @@ struct RtcwCampaign {
 // The level's scripts set up from its spawned entities (`level`, already in `game.sp`) and its two
 // script files, and every scripted entity sent its `spawn` event.
 void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLevel& level,
-                         const RtcwScriptFile& entity_file, const RtcwScriptFile& cast_file);
+                         const RtcwScriptFile& entity_file, const RtcwScriptFile& cast_file,
+                         const RtcwBotMaps& maps = {});
 
 // One frame of the campaign at `game.level_time`.
 void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign);

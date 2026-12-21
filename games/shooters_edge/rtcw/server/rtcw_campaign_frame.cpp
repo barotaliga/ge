@@ -200,6 +200,12 @@ class Host {
       case RtcwCastAction::kMissionFailed:
         rtcw_mission_failed(c_.mission, a.text, game_.level_time);
         return true;
+      case RtcwCastAction::kGotoMarker:
+        return cast_goto(s, a, RtcwStride::kOwn);
+      case RtcwCastAction::kWalkToMarker:
+        return cast_goto(s, a, RtcwStride::kWalk);
+      case RtcwCastAction::kCrouchToMarker:
+        return cast_goto(s, a, RtcwStride::kCrouch);
       case RtcwCastAction::kDeny:
         c_.denied[static_cast<size_t>(owner(s).number)] = true;
         return true;
@@ -213,6 +219,47 @@ class Host {
         ++c_.waiting;
         return true;
     }
+  }
+
+  // The marker named `name` (any case), -1.
+  int32_t marker_named(std::string_view name) const {
+    for (size_t n = 0; n < game_.sp.size(); ++n) {
+      const RtcwSpEntity& e = game_.sp[n];
+      if (e.spawn == kRtcwSpawnAiMarker && ge::gen3::same_text(e.target_name, name))
+        return static_cast<int32_t>(n);
+    }
+    return -1;
+  }
+
+  // `gotomarker`, `walktomarker`, `crouchtomarker`: the character sent to a marker.
+  bool cast_goto(RtcwScript& s, const RtcwScriptAction& a, RtcwStride stride) {
+    if (a.words.empty()) {
+      fault(s.name + ": " + a.name + " must name a marker");
+      return true;
+    }
+    const int32_t slot = owner(s).number;
+    const gc::RtcwPlayerState& ps = game_.clients[static_cast<size_t>(slot)];
+    const sh::Vec3f at = to_vec(ps.origin);
+    const std::string& name = a.words[0];
+    RtcwGotoNow now;
+    now.now = game_.level_time;
+    now.nostop = a.text.find(" nostop") != std::string::npos;
+    const int32_t chased = s.status.goto_entity;
+    if (chased >= 0) {
+      now.chasing_named =
+          ge::gen3::same_text(game_.sp[static_cast<size_t>(chased)].target_name, name);
+      now.to_chased = sh::length(game_.ents[static_cast<size_t>(chased)].r.origin - at);
+    }
+    now.marker = marker_named(name);
+    if (now.marker >= 0)
+      now.to_marker = sh::length(game_.ents[static_cast<size_t>(now.marker)].r.origin - at);
+    RtcwCastThink& t = c_.thinks[static_cast<size_t>(slot)];
+    const RtcwGotoOut out = rtcw_cast_goto(t, c_.moves[static_cast<size_t>(slot)], s.status, now);
+    if (out == RtcwGotoOut::kNoMarker)
+      fault(s.name + ": " + a.name + ": no marker is named " + name);
+    if (stride == RtcwStride::kOwn)
+      return out == RtcwGotoOut::kDone || out == RtcwGotoOut::kNoMarker;
+    return rtcw_cast_goto_stride(t, out, stride, now.nostop, sh::length(to_vec(ps.velocity)) != 0);
   }
 
  private:
@@ -270,6 +317,8 @@ void join_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
     c.minds[static_cast<size_t>(j.slot)] = RtcwWatchMind{};
     c.minds[static_cast<size_t>(j.slot)].state = cast.setup.state;
     c.moods[static_cast<size_t>(j.slot)] = RtcwMood{};
+    c.thinks[static_cast<size_t>(j.slot)] = RtcwCastThink{};
+    c.moves[static_cast<size_t>(j.slot)] = RtcwCastMove{};
     RtcwCastDrive& d = c.drives[static_cast<size_t>(j.slot)];
     d = RtcwCastDrive{};
     d.view = d.ideal = to_vec(game.clients[static_cast<size_t>(j.slot)].view_angles);
@@ -468,6 +517,90 @@ void look_out(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBo
   }
 }
 
+// What a character's body gives its move.
+RtcwMoveBody move_body(const RtcwGame& game, const RtcwCampaignCast& cast, int32_t slot) {
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  RtcwMoveBody b;
+  b.slot = slot;
+  b.origin = to_vec(ps.origin);
+  b.velocity = to_vec(ps.velocity);
+  b.view = to_vec(ps.view_angles);
+  b.view_height = static_cast<float>(ps.view_height);
+  b.think_s = static_cast<float>(game.level_time - game.previous_time) / 1000;
+  b.running_speed =
+      cast.setup.attributes[static_cast<size_t>(gc::RtcwCastAttribute::kRunningSpeed)];
+  b.on_ground = ps.ground_entity != gc::kRtcwEntityNone;
+  b.ducked = (ps.move_flags & gc::kRtcwFlagDucked) != 0;
+  b.knocked = (ps.move_flags & gc::kRtcwFlagTimeKnockback) != 0 && ps.move_time > 0;
+  b.water_jump = (ps.move_flags & gc::kRtcwFlagTimeWaterJump) != 0 && ps.move_time > 0;
+  return b;
+}
+
+// A chasing character's frame: it goes idle, or moves towards what it chases over its bot map.
+void chase(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot) {
+  using A = gc::RtcwCastAttribute;
+  RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
+  if (t.func != RtcwCastFunc::kChase) return;
+  RtcwCastMove& m = c.moves[static_cast<size_t>(slot)];
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  const sh::Vec3f origin = to_vec(ps.origin);
+  const int32_t follow = t.follow;
+  sh::Vec3f dest;
+  float distance = 0;
+  if (follow >= 0) {
+    dest = follow < kRtcwGameClients ? to_vec(game.clients[static_cast<size_t>(follow)].origin)
+                                     : game.ents[static_cast<size_t>(follow)].r.origin;
+    distance = sh::length(dest - origin);
+  }
+  const RtcwChaseNow now{game.level_time, distance, ps.ground_entity != gc::kRtcwEntityNone};
+  if (rtcw_cast_chase_step(t, now) == RtcwChaseStep::kIdle) {
+    rtcw_cast_idle(t, m, game.level_time, true);
+    c.moods[static_cast<size_t>(slot)].enemy = -1;
+    return;
+  }
+  RtcwBotWorld& w = c.worlds[static_cast<size_t>(cast.world)];
+  if (w.lib != nullptr) {
+    RtcwMoveGoal goal;
+    goal.at = game.ents[static_cast<size_t>(follow)].r.origin;
+    goal.entity = follow;
+    goal.marker = game.sp[static_cast<size_t>(follow)].spawn == kRtcwSpawnAiMarker;
+    RtcwCastMove* of =
+        follow > 0 && follow < kRtcwWatchSlots ? &c.moves[static_cast<size_t>(follow)] : nullptr;
+    goal.area = rtcw_cast_goal_area(*w.aas, of, game.level_time, goal.at);
+    const RtcwMoveOut out = rtcw_cast_move_to(*w.lib, t, m, move_body(game, cast, slot), goal);
+    if (!out.failure && of != nullptr && goal.area != 0) {
+      of->area = goal.area;
+      of->area_at = game.level_time;
+    }
+    if (out.view_set) c.drives[static_cast<size_t>(slot)].ideal = out.ideal;
+  }
+  const auto attribute = [&](A a) { return cast.setup.attributes[static_cast<size_t>(a)]; };
+  rtcw_cast_chase_slows(
+      t, distance, false,
+      {attribute(A::kRunningSpeed), attribute(A::kWalkingSpeed), attribute(A::kCrouchingSpeed)});
+}
+
+// Each joined, awake, living character thinks: unless it queries or is paused, what it does runs
+// (a chase), then its script.
+void think_casts(RtcwGame& game, RtcwCampaign& c, Host& host) {
+  for (int32_t s = 1; s < kRtcwWatchSlots; ++s) {
+    const int32_t at = c.cast_in[static_cast<size_t>(s)];
+    if (at < 0) continue;
+    const RtcwCampaignCast& cast = c.casts[static_cast<size_t>(at)];
+    if (cast.setup.inactive || game.clients[static_cast<size_t>(s)].stats[gc::kRtcwStatHealth] <= 0)
+      continue;
+    rtcw_cast_think_begins(c.thinks[static_cast<size_t>(s)]);
+    if (c.minds[static_cast<size_t>(s)].state == gc::RtcwCastState::kQuery ||
+        c.moods[static_cast<size_t>(s)].pause_until >= game.level_time)
+      continue;
+    chase(game, c, cast, s);
+    if (cast.script < 0) continue;
+    RtcwScript& script = c.scripts[static_cast<size_t>(cast.script)].script;
+    rtcw_script_frame_begins(script);
+    rtcw_script_run(script, game.level_time, host);
+  }
+}
+
 // Each awake living character turns its view and makes its command for the frame.
 void drive_casts(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBody> bodies) {
   using A = gc::RtcwCastAttribute;
@@ -482,11 +615,22 @@ void drive_casts(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatc
     const RtcwWatchMind& mind = c.minds[static_cast<size_t>(s)];
     const RtcwMood& mood = c.moods[static_cast<size_t>(s)];
     RtcwCastDrive& d = c.drives[static_cast<size_t>(s)];
+    const RtcwCastThink& t = c.thinks[static_cast<size_t>(s)];
     const bool combat = mind.state >= gc::RtcwCastState::kCombat;
+    if (t.view_locked) d.ideal = t.lock;
     rtcw_cast_turn_view(d.view, d.ideal, {attribute(A::kYawSpeed), combat, think_s, false});
-    ge::gen3::bot_hands_reset(d.hands);
+    ge::gen3::BotLib* lib = c.worlds[static_cast<size_t>(cast.world)].lib.get();
+    if (lib != nullptr) {
+      d.hands = lib->hands[static_cast<size_t>(s)];
+      ge::gen3::bot_hands_reset(lib->hands[static_cast<size_t>(s)]);
+    } else {
+      ge::gen3::bot_hands_reset(d.hands);
+    }
     d.hands.view = d.view;
     d.hands.weapon = ps.weapon;
+    if (t.stride == RtcwStride::kCrouch) d.hands.actions |= ge::gen3::botact::kCrouch;
+    d.pace.scale = t.pace;
+    d.pace.walk = t.stride == RtcwStride::kWalk;
     rtcw_cast_pace(d.pace, d.hands.speed, (d.hands.actions & ge::gen3::botact::kCrouch) != 0,
                    attribute(A::kRunningSpeed), attribute(A::kWalkingSpeed));
     d.hands.speed = d.pace.speed;
@@ -499,6 +643,7 @@ void drive_casts(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatc
     of.can_crouch = attribute(A::kAttackCrouch) != 0;
     of.on_ground = ps.ground_entity != gc::kRtcwEntityNone;
     of.walk = d.pace.walk;
+    of.view_held = t.view_locked;
     of.has_enemy = mood.enemy >= 0;
     of.pause_until = mood.pause_until;
     c.cast_commands[static_cast<size_t>(s)] = rtcw_cast_command(d.hands, of);
@@ -509,9 +654,23 @@ void drive_casts(const RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatc
 }  // namespace
 
 void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLevel& level,
-                         const RtcwScriptFile& entity_file, const RtcwScriptFile& cast_file) {
+                         const RtcwScriptFile& entity_file, const RtcwScriptFile& cast_file,
+                         const RtcwBotMaps& maps) {
   RtcwCampaign& c = campaign;
   c = RtcwCampaign{};
+  const std::array<std::span<const uint8_t>, 2> bytes{maps.small, maps.large};
+  for (size_t i = 0; i < bytes.size(); ++i) {
+    if (bytes[i].empty()) continue;
+    auto aas = std::make_unique<ge::gen3::Aas>();
+    std::string error;
+    if (!ge::gen3::aas_read(bytes[i], *aas, error)) {
+      c.faults.push_back("the level's bot map " + std::to_string(i) + " cannot be read: " + error);
+      continue;
+    }
+    c.worlds[i].lib =
+        std::make_unique<ge::gen3::BotLib>(ge::gen3::bot_lib(*aas, ge::gen3::bot_settings()));
+    c.worlds[i].aas = std::move(aas);
+  }
   c.script_of.assign(game.ents.size(), -1);
   c.cast_of.assign(game.ents.size(), -1);
   c.cast_in.fill(-1);
@@ -537,6 +696,7 @@ void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLev
     const bool readable = cast.read.found && cast.read.fault.empty();
     if (readable) block_secrets += cast.read.block.secrets;
     cast.setup = rtcw_cast_setup(e, readable ? &cast.read.block : nullptr);
+    cast.world = gc::rtcw_cast_row(cast.setup.character).large ? 1 : 0;
     c.cast_of[static_cast<size_t>(e.number)] = static_cast<int32_t>(c.casts.size() - 1);
     rtcw_cast_queue_add(c.queue, e.number, game.level_time);
   }
@@ -553,6 +713,9 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
   RtcwCampaign& c = campaign;
   rtcw_mission_age(c.mission, game.level_time);
   c.leave = rtcw_mission_tick(c.mission, game.level_time);
+  for (RtcwBotWorld& w : c.worlds)
+    if (w.lib != nullptr)
+      ge::gen3::bot_start_frame(*w.lib, static_cast<float>(game.level_time) / 1000);
   Host host(game, c);
   MoodCalls calls{&game, &c, &host};
   const RtcwMoodHost mood = mood_host(calls);
@@ -561,16 +724,7 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
     bodies[static_cast<size_t>(s)] = watch_body(game, c, s);
   watch(game, c, bodies, mood);
   look_out(game, c, bodies, mood);
-  for (int32_t s = 1; s < kRtcwWatchSlots; ++s) {
-    const int32_t at = c.cast_in[static_cast<size_t>(s)];
-    if (at < 0) continue;
-    const RtcwCampaignCast& cast = c.casts[static_cast<size_t>(at)];
-    if (cast.script < 0 || game.clients[static_cast<size_t>(s)].stats[gc::kRtcwStatHealth] <= 0)
-      continue;
-    RtcwScript& script = c.scripts[static_cast<size_t>(cast.script)].script;
-    rtcw_script_frame_begins(script);
-    rtcw_script_run(script, game.level_time, host);
-  }
+  think_casts(game, c, host);
   for (int32_t i = 0; i < c.entity_scripts; ++i) {
     RtcwScript& s = c.scripts[static_cast<size_t>(i)].script;
     rtcw_script_frame_begins(s);

@@ -15,7 +15,9 @@
 // The queue says who joins, when, and in which slot. **The seat** (`rtcw_cast_seat`) is the one
 // place a joined character is written into the game: its client (standing 9 units above its
 // spawner, which maps sink into the floor, facing the spawner's way, at the view height of 40,
-// with the character's box, crouch, friction, side, health and weapons) and its entity (numbered
+// with the speeds, run and sprint scales, stamina and view heights every client spawns with, and
+// the character's box, crouch, friction, side, health and weapons; its clock at the level's time)
+// and its entity (numbered
 // as its slot, a body of the cast, linked into the entity space unless it waits asleep for its
 // script); the spawner's own rows are cleared. Slot 0 is never seated: it is the player's.
 //

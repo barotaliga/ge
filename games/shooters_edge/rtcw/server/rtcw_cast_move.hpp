@@ -1,0 +1,159 @@
+// A SINGLE PLAYER CHARACTER'S MOVES: how a character of the campaign gets somewhere over the
+// level's bot map, and how its script sends it to a marker.
+//
+// - **What it thinks** (`RtcwCastThink`): a character either stands idle or chases an entity (a
+//   marker its script named), within a reach and with or without slowing near it. Each think begins
+//   with its pace back at full, any view lock let go, and a stride its script set for one frame
+//   (walk or crouch) back to its own.
+// - **The chase** (`rtcw_cast_chase_step`): it goes idle when it has nothing to chase, when its
+//   script has stopped asking for the goto (the ask is renewed every frame it runs: half a second),
+//   or when, slowing near, it is within reach and on the ground. Going idle by its own turn marks
+//   the think as changed then; the script's goto holds only while that mark is the one it started
+//   under. Idle forgets the ways given up on and any enemy it held.
+// - **Slowing near** (`rtcw_cast_pace_for_distance`): with a reach under 48, the pace falls with
+//   the distance left past the reach, over what it covers in a fifth of a second walking or
+//   crouching and three tenths running: from a fifth (three tenths crouching) up to full.
+// - **The script's goto** (`rtcw_cast_goto`): if the character is already chasing the marker of
+//   that name under the same think, the goto is done once it is within reach slowing, or within 64
+//   not stopping, and it goes idle; otherwise the ask is renewed. Else the marker is looked up by
+//   name (any case) among the markers: none is a fault, within 8 is done at once, else the chase
+//   starts (reach 8 slowing, 32 with `nostop`) and the goto waits. `walktomarker` and
+//   `crouchtomarker` walk or crouch for the frame while it is not done, or, stopping, still moving.
+// - **A move** (`rtcw_cast_move_to`): the goal is an 8-unit box round the point, in the area a
+//   move to that character last found it in (within a tenth of a second) or else the point's area
+//   (searched a little upwards and round about when the point lies in none). A new goal point, or
+//   a character slower than 100, forgets the ways given up on; chasing without slowing, it runs
+//   into the goal at full speed. The bot library moves it with the
+//   character's ways (no jump pads, weapon jumps, ramp, strafe or double jumps, no lava); a failed
+//   move forgets those ways and stands still. A good move to another character keeps that
+//   character's area for the next mover; when the way sets the view it is locked there (the
+//   character moves once facing it), otherwise, unless it fired this frame, it looks at the goal
+//   while barely moving, else along its velocity, else along its move; where the route turns a
+//   corner ahead it swings that view towards the corner by up to 45 degrees and looks half as far
+//   up or down as the route (unless it moves only forward). Told to
+//   route by hand to a marker, it walks straight at it, slowing inside 64.
+//
+// ge:summary Return to Castle Wolfenstein's character moves: the chase, script gotos, bot moves
+// ge:keywords rtcw cast move chase gotomarker walktomarker crouchtomarker move-to-pos
+// ge:keywords speed-scale slow-approach bot-map
+// ge:skill shooter
+// ge:test tests/rtcw_cast_move_test.cpp
+#pragma once
+
+#include <cstdint>
+#include <limits>
+
+#include "gen3/aas.hpp"
+#include "gen3/bot_move.hpp"
+#include "shooter/vec.hpp"
+#include "shooters_edge/rtcw/server/rtcw_script_run.hpp"
+
+namespace shooters_edge::server {
+
+// What a character does as it thinks.
+enum class RtcwCastFunc : uint8_t { kIdle, kChase };
+// How it carries itself: its own way, walking or crouching.
+enum class RtcwStride : uint8_t { kOwn, kWalk, kCrouch };
+
+inline constexpr int32_t kRtcwNever = std::numeric_limits<int32_t>::min() / 2;
+
+struct RtcwCastThink {
+  RtcwCastFunc func = RtcwCastFunc::kIdle;
+  int32_t changed_at = 0;  // ms: when it last changed what it does by its own turn
+  int32_t follow = -1;     // the entity chased
+  float reach = 0;
+  bool slow = false;  // slows near it and stops within reach
+  bool is_goto = false;
+  int32_t asked_until = 0;  // ms: a goto runs while its script asks
+  RtcwStride stride = RtcwStride::kOwn;
+  bool stride_frame = false;  // the stride holds for this frame only
+  float pace = 1;
+  bool view_locked = false;
+  ge::shooter::Vec3f lock;  // the angles a locked view keeps
+};
+
+// What a character's moving keeps between frames.
+struct RtcwCastMove {
+  ge::gen3::BotMoveState ms;
+  ge::shooter::Vec3f went;  // the last goal point
+  bool has_went = false;
+  // Where a move to this character last found it, and when.
+  int32_t area = 0;
+  int32_t area_at = kRtcwNever;
+};
+
+// The area a point lies in, else one a short line from it reaches (upwards, then round about).
+int32_t rtcw_cast_point_area(const ge::gen3::Aas& aas, ge::shooter::Vec3f p);
+
+void rtcw_cast_think_begins(RtcwCastThink& t);
+// Goes idle; `turned`: by its own turn, which marks the think as changed.
+void rtcw_cast_idle(RtcwCastThink& t, RtcwCastMove& m, int32_t now, bool turned);
+void rtcw_cast_chase_start(RtcwCastThink& t, int32_t entity, float reach, bool slow);
+
+struct RtcwChaseNow {
+  int32_t now = 0;
+  float distance = 0;  // to the entity chased
+  bool grounded = false;
+};
+enum class RtcwChaseStep : uint8_t { kIdle, kMove };
+RtcwChaseStep rtcw_cast_chase_step(const RtcwCastThink& t, const RtcwChaseNow& now);
+
+struct RtcwSpeeds {
+  float run = 0, walk = 0, crouch = 0;
+};
+// The pace for `distance` left to a reach of `reach`.
+float rtcw_cast_pace_for_distance(RtcwStride stride, bool crouching, float distance, float reach,
+                                  const RtcwSpeeds& speeds);
+
+// The pace a chase slows to with `distance` left: only a slowing chase with a reach under 48.
+void rtcw_cast_chase_slows(RtcwCastThink& t, float distance, bool crouching,
+                           const RtcwSpeeds& speeds);
+
+struct RtcwGotoNow {
+  int32_t now = 0;
+  bool chasing_named = false;  // the entity its goto chases bears the name asked
+  float to_chased = 0;         // the distance to it
+  int32_t marker = -1;         // the marker of that name (-1: none)
+  float to_marker = 0;
+  bool nostop = false;
+};
+enum class RtcwGotoOut : uint8_t { kDone, kGoing, kStarted, kNoMarker };
+RtcwGotoOut rtcw_cast_goto(RtcwCastThink& t, RtcwCastMove& m, RtcwScriptStatus& status,
+                           const RtcwGotoNow& now);
+// Whether a stride's goto (`walktomarker`, `crouchtomarker`) is done, given the goto's answer;
+// the stride is set for the frame when it is not.
+bool rtcw_cast_goto_stride(RtcwCastThink& t, RtcwGotoOut out, RtcwStride stride, bool nostop,
+                           bool moving);
+
+struct RtcwMoveBody {
+  int32_t slot = 0;
+  ge::shooter::Vec3f origin, velocity, view;
+  float view_height = 0, think_s = 0, running_speed = 0;
+  bool on_ground = false, ducked = false, knocked = false, water_jump = false;
+  bool fired = false;          // it fired this frame: its view stays on its aim
+  bool route_by_hand = false;  // it walks straight at markers
+  bool walk_forward = false;   // it moves only forward: it never looks round corners
+};
+struct RtcwMoveGoal {
+  ge::shooter::Vec3f at;
+  int32_t entity = -1;
+  int32_t area = 0;
+  bool marker = false;
+};
+struct RtcwMoveOut {
+  bool failure = false;
+  bool view_set = false;  // `ideal` is where it now wants to look
+  ge::shooter::Vec3f ideal;
+};
+
+// The ways a character may use.
+int32_t rtcw_cast_ways();
+// The goal area for a move to `at` chasing `entity`, given that entity's move when it is a
+// character (null otherwise).
+int32_t rtcw_cast_goal_area(const ge::gen3::Aas& aas, const RtcwCastMove* of, int32_t now,
+                            ge::shooter::Vec3f at);
+// One move towards `goal`; the hands it leaves are `lib.hands[body.slot]`.
+RtcwMoveOut rtcw_cast_move_to(ge::gen3::BotLib& lib, RtcwCastThink& t, RtcwCastMove& m,
+                              const RtcwMoveBody& body, const RtcwMoveGoal& goal);
+
+}  // namespace shooters_edge::server
