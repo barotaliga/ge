@@ -15,13 +15,16 @@
 #include <Foundation/Foundation.hpp>
 #include <Metal/Metal.hpp>
 #include <MetalFX/MetalFX.hpp>
+#include <atomic>
 #include <cstdint>
 #include <initializer_list>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "gpu/native/metal_side.hpp"
+#include "prof/zones.hpp"
 
 namespace ge::gpu::metal {
 
@@ -120,6 +123,15 @@ struct MetalSide::Impl {
     return which == 0 || which > images.size() ? nullptr : &images[which - 1];
   }
 
+  // The GPU time of the side path's command buffers finished since the last take_gpu_time, in
+  // ns and buffers, added by each buffer's completed handler (on Metal's own thread; shared, so a
+  // handler that runs after the side is gone still has it).
+  struct GpuTime {
+    std::atomic<uint64_t> ns{0};
+    std::atomic<uint32_t> buffers{0};
+  };
+  std::shared_ptr<GpuTime> gpu_time = std::make_shared<GpuTime>();
+
   // The last command buffer committed, kept to read its status at the next one (and waited on
   // before the images go).
   NS::SharedPtr<MTL::CommandBuffer> last;
@@ -139,6 +151,7 @@ struct MetalSide::Impl {
   template <class Record>
   bool run(std::initializer_list<metal::Image*> ims, Record&& record, std::string* why,
            bool wait = false) {
+    GE_ZONE("metal.run");
     if (last_failed(why)) return false;
     NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();
     MTL::CommandBuffer* cb = queue->commandBuffer();
@@ -147,9 +160,20 @@ struct MetalSide::Impl {
       for (const auto& [event, value] : im->waits) cb->encodeWait(event.get(), value);
       im->waits.clear();
     }
-    record(cb);
+    {
+      GE_ZONE("metal.record");
+      record(cb);
+    }
     cb->encodeSignalEvent(done.get(), ++done_value);
-    cb->commit();
+    cb->addCompletedHandler([time = gpu_time](MTL::CommandBuffer* done_cb) {
+      const double s = done_cb->GPUEndTime() - done_cb->GPUStartTime();
+      if (s > 0) time->ns.fetch_add(static_cast<uint64_t>(s * 1e9), std::memory_order_relaxed);
+      time->buffers.fetch_add(1, std::memory_order_relaxed);
+    });
+    {
+      GE_ZONE("metal.commit");
+      cb->commit();
+    }
     last = NS::RetainPtr(cb);
     bool ok = true;
     if (wait) {

@@ -48,6 +48,8 @@ if(GE_GPU)
     # MetalFX (macOS 13, iOS 16) linked weakly: where it is missing its classes are nil and the
     # probe finds no scaler.
     target_link_libraries(ge_gpu PRIVATE "-weak_framework MetalFX")
+    # The side path's hand-overs and commits are profile zones (framegen.* in a window's profile).
+    target_link_libraries(ge_gpu PRIVATE ge_prof)
   endif()
   find_path(GE_VULKAN_INCLUDE vulkan/vulkan_core.h)
   if(GE_VULKAN_INCLUDE AND NOT EMSCRIPTEN AND NOT APPLE)

@@ -9,6 +9,10 @@
 
 #include <string>
 
+#include "core/num_text.hpp"
+#include "core/output.hpp"
+#include "prof/zones.hpp"
+
 #include "render/frame_gen_show.wgsl.hpp"
 #include "render/metalfx_pack.wgsl.hpp"
 
@@ -36,6 +40,25 @@ bool give_back_all(gpu::Device& device, FrameGen& fg, std::string* why) {
   ok = fg.side->give_back(fg.depth, device, why) && ok;
   ok = fg.side->give_back(fg.motion, device, why) && ok;
   return fg.side->give_back(fg.output, device, why) && ok;
+}
+
+// Every this many frames with side work, a line with the side path's mean GPU time a frame.
+constexpr uint32_t kSideGpuLogFrames = 600;
+
+void take_side_gpu_time(FrameGen& fg) {
+  double ms = 0;
+  uint32_t buffers = 0;
+  fg.side->take_gpu_time(&ms, &buffers);
+  if (buffers == 0) return;
+  fg.side_gpu_ms = ms;
+  fg.side_gpu_sum += ms;
+  if (++fg.side_gpu_frames < kSideGpuLogFrames) return;
+  core::output::info("framegen: the side path's GPU time is " +
+                     core::num::to_fixed(fg.side_gpu_sum / fg.side_gpu_frames, 2) +
+                     " ms a frame (mean of " + std::to_string(fg.side_gpu_frames) +
+                     " frames), beside the game renderer's own GPU span");
+  fg.side_gpu_sum = 0;
+  fg.side_gpu_frames = 0;
 }
 
 void make_views(FrameGen& fg) {
@@ -176,11 +199,15 @@ void encode_frame_gen_inputs(FrameGen& fg, const gpu::PipelineSet& pipelines, Fr
 
 bool run_frame_gen(gpu::Device& device, FrameGen& fg, const FrameGenView& view, std::string* why) {
   fg.made = false;
+  take_side_gpu_time(fg);
   if (!fg.previous) {  // nothing to make a frame from yet; the drawn one is shown alone
     fg.previous = true;
     return false;
   }
-  if (!give_back_all(device, fg, why)) return false;
+  {
+    GE_ZONE("framegen.give_back");
+    if (!give_back_all(device, fg, why)) return false;
+  }
   Side::InterpolateFrame f;
   f.previous = fg.frame[1 - fg.current];
   f.colour = fg.frame[fg.current];
@@ -196,8 +223,13 @@ bool run_frame_gen(gpu::Device& device, FrameGen& fg, const FrameGenView& view, 
   f.far_plane = view.far_plane;
   f.fov_y_degrees = view.fov_y_degrees;
   f.aspect = view.aspect;
-  const bool made = fg.side->interpolate(fg.interpolator, f, why);
+  bool made = false;
+  {
+    GE_ZONE("framegen.interpolate");
+    made = fg.side->interpolate(fg.interpolator, f, why);
+  }
   std::string share_why;
+  GE_ZONE("framegen.share");
   const bool shared = share_all(device, fg, &share_why);
   if (shared) make_views(fg);
   if (!shared && made) *why = share_why;
