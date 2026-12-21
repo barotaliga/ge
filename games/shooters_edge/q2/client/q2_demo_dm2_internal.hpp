@@ -81,7 +81,8 @@ enum : uint8_t {
   kGeSheet = 120,       // and a part of the settings sheet (q2/net/q2_votes.hpp)
   kGeArsenal = 118,     // and the weapons held and the ammunition (q2/net/q2_net_server.hpp)
   kGeMoved = 117,       // and the newest of the player's moves through the node run
-  kGeMatch = 116,       // and the match's phase (net/ge_ext.hpp)
+  kGeMatch = 114,       // and the match's phase (net/ge_ext.hpp)
+  kGeMatchKept = 116,   // the same as recordings hold it; never sent (a frame's id, q2_proto_in)
   kGeScores = 115,      // and every player's frags (net/ge_ext.hpp)
 };
 

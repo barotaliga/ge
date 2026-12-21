@@ -347,6 +347,24 @@ TEST(our_client_is_told_every_player_s_frags_and_a_stock_one_is_not) {
   CHECK(cn::q2_demo(o).state.frags[1] == 7 && cn::q2_demo(k).state.frags[1] == 0);
 }
 
+// A player who dies standing still is sent a frame whose view's roll and figures alone moved. The
+// later protocols keep those flags in the top bits of the frame's id, which made it one of our own
+// messages' number: he was dropped from the server the moment he died.
+TEST(a_player_who_dies_standing_still_stays_on_the_server) {
+  auto r = rig({});
+  cn::Q2ClientConfig cfg;
+  cfg.name = "eve";
+  cfg.protocol = 36;
+  cfg.ask_match = true;
+  cn::Q2ClientEnd& c = join(*r, cfg);
+  run(*r, 200);
+  CHECK_MSG(c.stage == cn::ClientStage::active && c.protocol == 36, c.refused);
+  cn::q2_client_command(c, "kill");
+  run(*r, 60);
+  CHECK_MSG(c.stage == cn::ClientStage::active, c.refused);
+  CHECK(r->server.game->players[0].frags == -1);
+}
+
 TEST(a_frame_carries_the_count_held_back_before_it) {
   auto r = rig({});
   run(*r, 20);

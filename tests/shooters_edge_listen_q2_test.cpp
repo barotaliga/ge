@@ -151,6 +151,30 @@ TEST(the_eye_rides_a_q2_lift_up_smoothly) {
                                       std::to_string(mean) + " m a frame");
 }
 
+// A player who hosts reads what a joined client reads: the rules' answer to a command, his own chat
+// and the obituary, each once.
+TEST(a_q2_host_reads_the_answers_to_his_commands_and_the_chat) {
+  cl::Listen l;
+  if (!open_lift_hall(l, "300 300 24")) return;
+  cl::listen_cheats(l, true);
+  for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+  const auto read = [&](const char* line, const std::string& words) {
+    l.prints.clear();
+    l.print_levels.clear();
+    CHECK_MSG(cl::listen_rules_word(l, line), line);
+    std::string all;
+    for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
+    for (const std::string& p : l.prints) all += p;
+    const size_t at = all.find(words);
+    CHECK_MSG(at != std::string::npos, std::string(line) + " answered: \"" + all + "\"");
+    CHECK_MSG(at == std::string::npos || all.find(words, at + 1) == std::string::npos,
+              std::string(line) + " answered twice: \"" + all + "\"");
+  };
+  read("god", "godmode ON");
+  read("say hello", "hello");
+  read("notarget", "notarget ON");
+}
+
 // Quake II's rules roll the view as he sidesteps, a tenth at a time; the window eases each
 // tenth's roll across it, so the drawn roll leans a little every window frame.
 TEST(the_view_rolls_smoothly_as_he_sidesteps_on_q2_s_rules) {

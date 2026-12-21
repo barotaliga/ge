@@ -203,6 +203,7 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
   if (game.host != nullptr) {  // the window's player: slot 0, a seat with no connection
     game.net->local_seat = 0;
     game.net->local_tap = host_tap;
+    game.net->local_print = host_print;
     game.net->local_ctx = game.host;
   }
   for (std::string& line : game.said) game.net->log.push_back(std::move(line));

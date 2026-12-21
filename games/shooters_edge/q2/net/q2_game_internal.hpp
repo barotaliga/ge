@@ -210,6 +210,7 @@ gs::LobbyPhase phase(const void* g);
 void host_bind(Game& g);
 void sync_host(Game& g);
 void host_tap(void* ctx, const sv::RulesCommon& rules);
+void host_print(void* ctx, int level, const std::string& text);
 void take_host_moves(Game& g, std::vector<sh::Packet>& out);
 
 }  // namespace detail::q2_game
