@@ -83,6 +83,7 @@ struct RtcwDoors {
   std::vector<int32_t> moved;    // entities whose paths changed, for the rules to place
   std::vector<RtcwDoorPortal> portals;
   int32_t refused = 0;  // uses that hit no door or a locked one
+  int32_t opened = 0;   // doors opened by a use
 };
 
 // The part an entity is, or nullptr.
