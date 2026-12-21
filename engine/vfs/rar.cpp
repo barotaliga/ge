@@ -10,6 +10,7 @@
 #include <archive.h>
 #include <archive_entry.h>
 
+#include <algorithm>
 #include <cstring>
 #include <memory>
 
@@ -244,7 +245,8 @@ bool rar_unpack(std::span<const uint8_t> bytes, size_t index, std::vector<uint8_
     return false;
   }
   if (archive_entry_size_is_set(e) != 0 && archive_entry_size(e) > 0) {
-    out.reserve(static_cast<size_t>(archive_entry_size(e)));
+    // The header's word for it: a damaged one is not worth its memory up front.
+    out.reserve(std::min(static_cast<size_t>(archive_entry_size(e)), bytes.size() * 16));
   }
   uint8_t chunk[1 << 16];
   for (;;) {
