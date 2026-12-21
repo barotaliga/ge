@@ -76,6 +76,7 @@ enum RtcwScriptFlag : uint8_t {
   kRtcwScriptAnimating = 1u << 1,       // an entity's animation under way (`playanim`)
   kRtcwScriptWaitingRestore = 1u << 2,  // backed up, waiting for `restorescript`
   kRtcwScriptFirstCall = 1u << 3,       // a cast's action tried for the first time
+  kRtcwScriptUnharmed = 1u << 4,        // no other cast harms it (`noaidamage`)
 };
 
 // One entity's or cast member's script: its block's events and its run.

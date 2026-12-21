@@ -57,7 +57,9 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_danger.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_entity.hpp"
@@ -378,6 +380,41 @@ void try_fears(const sv::RtcwCastSetup& cast, const sv::RtcwScriptBlock* block, 
       });
 }
 
+// What each character does when a hit kills it, and how many scripts answer a hurt or a death.
+struct DeathTally {
+  int64_t rises = 0, drops = 0, targets = 0, pains = 0, deaths = 0;
+};
+
+void try_death(const sv::RtcwSpEntity& e, const sv::RtcwCastSetup& cast,
+               const sv::RtcwScriptBlock* block, ge::core::Rng& rng, DeathTally& tally) {
+  constexpr int32_t kTake = 10;
+  sv::RtcwLife life;
+  life.last = cast.no_revive;
+  sv::RtcwFatal hit;
+  hit.character = cast.character;
+  hit.now = 1;
+  hit.take = kTake;
+  tally.rises += sv::rtcw_cast_falls(life, hit, rng).fall == sv::RtcwFall::kWaits ? 1 : 0;
+  ge::classic::RtcwPlayerState ps;
+  for (const sv::RtcwCastWeapon& w : cast.weapons) {
+    const auto n = static_cast<int32_t>(w.weapon);
+    ps.weapons[n / 32] |= static_cast<int32_t>(1U << (n % 32));
+  }
+  sv::rtcw_cast_arms_give(ps, cast);
+  const auto dropped = [&](const sv::RtcwCastWeapon& w) {
+    return sv::rtcw_cast_dropped(cast.character, ps, static_cast<int32_t>(w.weapon)) != 0;
+  };
+  tally.drops += std::any_of(cast.weapons.begin(), cast.weapons.end(), dropped) ? 1 : 0;
+  tally.targets += e.target.empty() ? 0 : 1;
+  if (block == nullptr) return;
+  using Event = sv::RtcwCastEvent;
+  for (const sv::RtcwScriptEvent& ev : block->events) {
+    const auto kind = static_cast<Event>(ev.kind);
+    tally.pains += kind == Event::kPain || kind == Event::kPainEnemy ? 1 : 0;
+    tally.deaths += kind == Event::kDeath || kind == Event::kFakeDeath ? 1 : 0;
+  }
+}
+
 struct GotoTally {
   int64_t gotos = 0, no_marker = 0, routed = 0, no_map = 0, to_cast = 0, no_cast = 0;
   int64_t arms = 0, no_arms = 0;  // orders that name a weapon, and those no item answers
@@ -472,6 +509,8 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   GotoTally all_gotos;
   SeenTally all_seen;
   FearTally fears;
+  DeathTally deaths;
+  ge::core::Rng dice = ge::core::make_rng(1);
   lab::LabTable goto_table{
       "Each map's gotos: markers tried once over its bot maps, characters looked up",
       {"map", "gotos", "no marker", "no bot map", "a first move", "to a character",
@@ -523,6 +562,7 @@ void spawn_maps(lab::Lab& l, const Files& files) {
         if (has) try_gotos(level, e, block.block, cast, worlds, files, stem, l, gotos);
         try_first_seen(level, e, cast, worlds, files, stem, l, seen);
         try_fears(cast, has ? &block.block : nullptr, fears);
+        try_death(e, cast, has ? &block.block : nullptr, dice, deaths);
       }
       if (!e.scripted) continue;
       ++scripted;
@@ -601,6 +641,11 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   l.metric("fear-a-flamethrower", static_cast<double>(fears.flames), "count");
   l.metric("fear-a-lit-grenade", static_cast<double>(fears.grenades), "count");
   l.metric("avoiddanger-events", static_cast<double>(fears.hears), "count");
+  l.metric("rise-again", static_cast<double>(deaths.rises), "count");
+  l.metric("drop-a-weapon", static_cast<double>(deaths.drops), "count");
+  l.metric("use-targets-at-death", static_cast<double>(deaths.targets), "count");
+  l.metric("pain-events", static_cast<double>(deaths.pains), "count");
+  l.metric("death-events", static_cast<double>(deaths.deaths), "count");
   if (goto_table.rows.empty()) return;
   l.table(goto_table);
   l.metric("marker-gotos", static_cast<double>(all_gotos.gotos), "count");
