@@ -124,7 +124,7 @@ TEST(server_ports_two_servers_from_one_process_each_with_its_own_cfg) {
   ge::test::clear_dir(root);
 }
 
-// `mod` to one the match cannot start under (its server.cfg asks for more bots than seats): the
+// `mod` to one the match cannot start under (its server.cfg names a map the game lacks): the
 // server says so and plays on under the mods it had, rather than end.
 TEST(server_a_mod_that_does_not_start_leaves_the_server_up_on_the_mods_before) {
   const std::string program = sample_server();
@@ -134,7 +134,7 @@ TEST(server_a_mod_that_does_not_start_leaves_the_server_up_on_the_mods_before) {
   }
   const fs::path root = game_folder("ge_server_mod_back");
   write(root / "good" / "server.cfg", "sv_maxclients 6\n");
-  write(root / "broken" / "server.cfg", "sv_maxclients 2\nset sv_bots 5\n");
+  write(root / "broken" / "server.cfg", "sv_maxclients 2\nsv_map nowhere\n");
   const fs::path commands = root / "console.txt", log = root / "host.log";
   write(commands, "");
   long pid = 0;
