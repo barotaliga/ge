@@ -142,8 +142,14 @@ void prepare_area_fog(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& vie
   // The hazes over lava and slime belong to those liquids' looks (r_lava, r_slime): read again
   // when either switch turns.
   const int liquids = (f.picture->ce.lava ? 1 : 0) | (f.picture->ce.slime ? 2 : 0);
-  if (on && (!f.area_fog_read || liquids != f.area_fog_liquids)) {
+  // Their own light goes by the hour, as the liquids' does (its day's, read again when it turns).
+  const double gain = ba::own_light_gain(view);
+  const bool turned = std::abs(gain - f.area_fog_gain) > 0.05 * f.area_fog_gain;
+  if (on && (!f.area_fog_read || liquids != f.area_fog_liquids || turned)) {
     ba::FogRows rows;
+    for (double& c : rows.lava_glow) c *= gain;
+    for (double& c : rows.slime_glow) c *= gain;
+    f.area_fog_gain = gain;
     rows.lava = f.picture->ce.lava;
     rows.slime = f.picture->ce.slime;
     f.area_fog_liquids = liquids;

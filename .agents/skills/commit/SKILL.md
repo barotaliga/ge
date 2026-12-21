@@ -104,7 +104,7 @@ itself. Never cancel a `merge_group` run to free runners: it ejects
 every entry queued behind it.
 
 **`skip-ci`**: a PR labelled `skip-ci` runs no CI on the PR, and in the queue only the Linux GCC
-compile (`linux-gcc`, no tests: GCC's -Werror is what merged changes break), so it merges within
+compiles (`linux-gcc` and `se-alone`, no tests: GCC's -Werror is what merged changes break), so it merges within
 minutes of being armed. Any thread may label its own PR so, once `make precheck` is green and the
 branch is clean against main: the precheck is then the only build and test it had. Every push to
 main runs macOS, Windows and the Linux GCC release row, and nothing cancels it (a push that lands
