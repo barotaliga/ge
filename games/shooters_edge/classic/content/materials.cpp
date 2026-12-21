@@ -99,4 +99,9 @@ MaterialSet open_materials(const SearchPath& files, const brush::MaterialOptions
   return out;
 }
 
+brush::MaterialRules material_rules_of(const Profile& content, bool multiplayer) {
+  if (content.id != "rtcw") return brush::MaterialRules::q3;
+  return multiplayer ? brush::MaterialRules::rtcw_multi : brush::MaterialRules::rtcw_single;
+}
+
 }  // namespace ge::classic::content

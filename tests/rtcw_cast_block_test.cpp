@@ -10,6 +10,7 @@
 #include <string>
 
 #include "check.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
 
@@ -229,4 +230,53 @@ TEST(rtcw_cast_block_one_search_a_frame_on_the_ground) {
   ask.ps.ground_entity = gc::kRtcwEntityNone;
   CHECK(!sv::rtcw_cast_avoid(air, shared, ask, host_of(f), rng, at));  // in the air
   CHECK(air.search_after == 0);
+}
+
+TEST(rtcw_cast_block_after_a_move_sides_making_way_and_movers_used) {
+  constexpr auto kAllies = static_cast<int32_t>(gc::RtcwCastTeam::kAllies);
+  constexpr auto kNazi = static_cast<int32_t>(gc::RtcwCastTeam::kNazi);
+  constexpr auto kNeutral = static_cast<int32_t>(gc::RtcwCastTeam::kNeutral);
+  struct Side {
+    int32_t a, b;
+    bool held, friends;
+  };
+  const Side sides[] = {{kNazi, kNazi, true, true},
+                        {kNazi, kAllies, false, false},
+                        {kNeutral, kAllies, false, true},
+                        {kAllies, kNeutral, true, false}};
+  for (const Side& st : sides) CHECK(sv::rtcw_cast_same_side(st.a, st.b, st.held) == st.friends);
+
+  struct Way {
+    float speed;
+    int32_t aside_until;
+    bool same, keeps, makes;
+  };
+  const Way ways[] = {{0, 0, true, false, true},     {4, 0, true, false, true},
+                      {6, 0, true, false, false},    {0, 0, false, false, false},
+                      {0, 0, true, true, false},     {0, 10099, true, false, true},
+                      {0, 10100, true, false, false}};
+  for (const Way& st : ways) {
+    sv::RtcwBlock other;
+    other.aside_until = st.aside_until;
+    other.keeps_place = st.keeps;
+    CHECK(sv::rtcw_cast_makes_way(other, st.same, st.speed, 10000) == st.makes);
+  }
+
+  struct Use {
+    int32_t health;
+    bool brush, fixed, prop, tram, uses;
+  };
+  const Use uses[] = {{0, true, false, false, false, true}, {0, false, false, false, false, false},
+                      {0, true, true, false, false, false}, {0, true, false, true, false, false},
+                      {0, true, false, false, true, false}, {500, true, false, false, true, false},
+                      {999, true, false, false, true, true}};
+  for (const Use& st : uses) {
+    sv::RtcwTouchedMover m;
+    m.brush = st.brush;
+    m.fixed = st.fixed;
+    m.prop = st.prop;
+    m.tram = st.tram;
+    m.health = st.health;
+    CHECK(sv::rtcw_cast_uses(m) == st.uses);
+  }
 }

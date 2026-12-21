@@ -138,10 +138,6 @@ Went clamp_time(Reader& r) {
   return Went::on;
 }
 
-struct SurfaceWord {
-  std::string_view word;
-  uint32_t surface, contents;
-};
 constexpr SurfaceWord kSurfaceWords[] = {
     {"water", 0, 0x20},
     {"slime", 0, 0x10},
@@ -177,10 +173,18 @@ constexpr SurfaceWord kSurfaceWords[] = {
     {"dust", 0x40000, 0},
 };
 
+}  // namespace detail::material
+
+std::span<const SurfaceWord> q3_surface_words() { return kSurfaceWords; }
+
+namespace detail::material {
+
 // A name the table does not hold is a map compiler's own word: nothing is set, nothing said.
 Went surface_word(Reader& r) {
   const std::string_view word = r.cur.word(true);
-  for (const SurfaceWord& row : kSurfaceWords) {
+  std::span<const SurfaceWord> table = kSurfaceWords;
+  if (r.options != nullptr && !r.options->surface_words.empty()) table = r.options->surface_words;
+  for (const SurfaceWord& row : table) {
     if (!is_word(word, row.word)) continue;
     r.out.surface_flags |= row.surface;
     r.out.contents |= row.contents;
@@ -275,10 +279,85 @@ Went sort(Reader& r) {
   return Went::on;
 }
 
-struct GeneralWord {
+// `( r g b ) value` into `into`; a vector that does not read, or no value, is noted and the
+// word set aside. `linear` decides when the value is a far distance (`into.linear`); null: the
+// sky's, a density of at most 1.
+Went fog_vars(Reader& r, std::string_view said, FogVars& into, bool (*linear)(float, bool)) {
+  float colour[3] = {};
+  if (!vector_of(r, colour, 3)) {
+    r.cur.skip_line();
+    return Went::on;
+  }
+  const std::string_view word = r.cur.word(true);
+  if (word.empty()) {
+    r.note(std::string(said) + " gives no value");
+    return Went::on;
+  }
+  const float value = number(word);
+  const bool multi = r.rules() == MaterialRules::rtcw_multi;
+  if (linear == nullptr && value > 1) {  // the sky's: a density, at most 1
+    r.note(std::string(said) + "' density is above 1: the word is set aside");
+    return Went::on;
+  }
+  if (said == "waterfogvars" && value == 0) return Went::on;  // no fog under water
+  into.set = true;
+  for (int i = 0; i < 3; ++i) into.colour[i] = colour[i];
+  into.value = value;
+  into.linear = linear != nullptr && linear(value, multi);
+  return Went::on;
+}
+
+Went sky_fog_vars(Reader& r) { return fog_vars(r, "skyfogvars", r.out.sky_fog, nullptr); }
+// The map's fog: a far distance from 1 (multiplayer: above 1), else a density.
+Went map_fog_vars(Reader& r) {
+  return fog_vars(r, "fogvars", r.out.map_fog,
+                  [](float v, bool multi) { return multi ? v > 1 : v >= 1; });
+}
+// The fog under water: a far distance above 1, else a density.
+Went water_fog_vars(Reader& r) {
+  return fog_vars(r, "waterfogvars", r.out.water_fog, [](float v, bool) { return v > 1; });
+}
+
+Went sun_material(Reader& r) {
+  const std::string_view word = r.cur.word(true);
+  if (word.empty())
+    r.note("sunshader names no material");
+  else
+    r.out.sun_material = std::string(word);
+  return Went::on;
+}
+
+// A light grid multiplier: only a value above 0 is taken.
+Went grid_scale(Reader& r, float& into) {
+  const std::string_view word = r.cur.word(true);
+  if (!word.empty() && number(word) > 0) into = number(word);
+  return Went::on;
+}
+Went grid_ambient(Reader& r) { return grid_scale(r, r.out.light_grid_ambient); }
+Went grid_directed(Reader& r) { return grid_scale(r, r.out.light_grid_directed); }
+
+Went no_fog(Reader& r) {
+  r.out.no_fog = true;
+  return Went::on;
+}
+Went picmip2(Reader& r) {
+  r.out.picmip2 = true;
+  return Went::on;
+}
+Went allow_compress(Reader& r) {
+  r.out.compress = Compress::allow;
+  return Went::on;
+}
+Went no_compress(Reader& r) {
+  r.out.compress = Compress::never;
+  return Went::on;
+}
+
+struct GeneralWord {      // NOLINT(clang-analyzer-optin.performance.Padding): fields in row order
   std::string_view word;  // lower case
   bool prefix;
   Went (*read)(Reader&);
+  uint8_t rules = takes::kAll;  // the rules that take the word (`takes`)
 };
 constexpr GeneralWord kGeneralWords[] = {
     {"qer_editorimage", false, editor_image},
@@ -293,7 +372,9 @@ constexpr GeneralWord kGeneralWords[] = {
     {"q3map", true, rest_of_line},  // a map compiler's words
     {"surfaceparm", false, surface_word},
     {"nomipmaps", false, no_mipmaps},
+    {"nomipmap", false, no_mipmaps, takes::kWolfMulti},
     {"nopicmip", false, no_picmip},
+    {"picmip2", false, picmip2, takes::kWolfSingle},
     {"polygonoffset", false, polygon_offset},
     {"entitymergable", false, entity_mergable},
     {"fogparms", false, fog},
@@ -302,6 +383,15 @@ constexpr GeneralWord kGeneralWords[] = {
     {"light", false, light},
     {"cull", false, cull},
     {"sort", false, sort},
+    {"nofog", false, no_fog, takes::kWolf},
+    {"skyfogvars", false, sky_fog_vars, takes::kWolf},
+    {"fogvars", false, map_fog_vars, takes::kWolf},
+    {"waterfogvars", false, water_fog_vars, takes::kWolf},
+    {"sunshader", false, sun_material, takes::kWolf},
+    {"lightgridmulamb", false, grid_ambient, takes::kWolf},
+    {"lightgridmuldir", false, grid_directed, takes::kWolf},
+    {"allowcompress", false, allow_compress, takes::kWolf},
+    {"nocompress", false, no_compress, takes::kWolf},
 };
 
 }  // namespace detail::material
@@ -327,8 +417,10 @@ void definition(Reader& r) {
       continue;
     }
     const GeneralWord* known = nullptr;
+    const uint8_t bit = rules_bit(r.rules());
     for (const GeneralWord& row : kGeneralWords)
-      if (known == nullptr && is_word(word, row.word, row.prefix)) known = &row;
+      if (known == nullptr && (row.rules & bit) != 0 && is_word(word, row.word, row.prefix))
+        known = &row;
     if (known == nullptr) {
       r.refuse("unknown word " + quoted(word));
       return;

@@ -129,19 +129,22 @@ bool block_heard(void* ctx, int32_t entity) {
 }
 
 // Another character asked to step aside: its own search, with no goal.
-bool block_ask(void* ctx, int32_t entity, sh::Vec3f& at) {
-  const auto& w = *static_cast<const BlockWorld*>(ctx);
-  RtcwCampaign& c = *w.c;
-  RunWorld run{w.game, {}, 0};
+// The search of the character in `entity` for somewhere to step aside to, with no goal.
+bool search_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity, sh::Vec3f& at) {
+  RunWorld run{&game, {}, 0};
   RtcwBlockHost host;
-  host.ctx = ctx;
   host.run = run_host(run);
   RtcwAvoidAsk ask;
-  ask.ps = w.game->clients[static_cast<size_t>(entity)];
+  ask.ps = game.clients[static_cast<size_t>(entity)];
   ask.cmd = c.cast_commands[static_cast<size_t>(entity)];
-  ask.now = w.game->level_time;
+  ask.now = game.level_time;
   return rtcw_cast_avoid(c.blocks[static_cast<size_t>(entity)], c.block_shared, ask, host, c.rng,
                          at);
+}
+
+bool block_ask(void* ctx, int32_t entity, sh::Vec3f& at) {
+  const auto& w = *static_cast<const BlockWorld*>(ctx);
+  return search_aside(*w.game, *w.c, entity, at);
 }
 
 }  // namespace
@@ -207,6 +210,26 @@ void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const Rtc
   if (on_obstacle) ge::gen3::bot_act(hands, ge::gen3::botact::kJump);
   ge::gen3::bot_move(hands, dir, kRtcwStepAsideSpeed);
   c.drives[static_cast<size_t>(slot)].ideal = ge::gen3::to_angles(dir);
+}
+
+bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity) {
+  RtcwBlock& b = c.blocks[static_cast<size_t>(entity)];
+  if (game.space == nullptr || !search_aside(game, c, entity, b.aside_at)) return false;
+  b.aside_until = game.level_time + kRtcwAsideMs;
+  return true;
+}
+
+RtcwTouchedMover rtcw_campaign_touched_mover(const RtcwGame& game, int32_t entity) {
+  const RtcwEnt& e = game.ents[static_cast<size_t>(entity)];
+  const RtcwSpEntity& sp = game.sp[static_cast<size_t>(entity)];
+  constexpr int32_t kTramLeader = 8;
+  RtcwTouchedMover m;
+  m.brush = e.s.type == kMoverType && e.s.model > 0;
+  m.fixed = sp.spawn == kRtcwSpawnFuncStatic || sp.spawn == kRtcwSpawnFuncButton;
+  m.prop = sp.spawn >= kRtcwSpawnPropsBox32 && sp.spawn <= kRtcwSpawnPropsDecorationScale;
+  m.tram = sp.spawn == kRtcwSpawnFuncTramcar && (sp.spawnflags & kTramLeader) != 0;
+  m.health = sp.health;
+  return m;
 }
 
 }  // namespace shooters_edge::server

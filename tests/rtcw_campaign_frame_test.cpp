@@ -240,6 +240,12 @@ TEST(casts_join_and_look) {
   CHECK(c.minds[1].seen[2].seen_at == 0);  // fritz is asleep
   // Hans holds the player as an enemy from the first sighting and looks out: into combat.
   CHECK(c.minds[1].state == gc::RtcwCastState::kCombat);
+  // The player's move touches the world and hans: hans sees the player at once, nothing to use.
+  game.level_time = 470;
+  const int32_t touched[] = {gc::kRtcwEntityWorld, 1};
+  sv::rtcw_campaign_moved(game, c, 0, touched);
+  CHECK(c.minds[1].seen[0].seen_at == 470);
+  CHECK(c.uses.empty());
   CHECK(c.moods[1].enemy == 0 && c.moods[1].last_enemy == 0);
   CHECK(c.minds[2].state == gc::RtcwCastState::kRelaxed);
   // Hans has a command for the frame; fritz, asleep, none.

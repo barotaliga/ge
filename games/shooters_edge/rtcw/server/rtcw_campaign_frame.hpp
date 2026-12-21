@@ -25,6 +25,9 @@
 //   was, flags and all, so a move it started beside the script goes on as the entity's path alone,
 //   with nothing waiting on its arrival. Last, the characters due join: each is seated in its
 //   client slot (`rtcw_cast_seat`), its script made, and, unless it waits asleep, sent `spawn`.
+// - **After a client's move** (`rtcw_campaign_moved`, called by the game after each single player
+//   move, the player's and each character's): rtcw_cast_block.hpp's after-move half; the brush
+//   movers a character is to use are left in `uses` for the game to use and clear.
 // - **The characters' commands**: last, every awake living joined character turns its view
 //   towards where it wants to look and makes its client's command (rtcw_cast_hands.hpp), left in
 //   `cast_commands` for the game's move to run, from the hands its move left (its stride and the
@@ -110,6 +113,12 @@ struct RtcwBotWorld {
   std::unique_ptr<ge::gen3::BotLib> lib;
 };
 
+// A brush mover a character's move touched, for the game to use as the character (doors open).
+struct RtcwUse {
+  int32_t entity = 0;
+  int32_t user = 0;  // the character's slot
+};
+
 struct RtcwCampaign {
   RtcwMission mission;
   std::vector<RtcwCampaignScript> scripts;      // the entities' (by number), then the casts'
@@ -138,6 +147,8 @@ struct RtcwCampaign {
   // `cast_fresh` marks the slots given one this frame.
   std::array<gc::RtcwCommand, kRtcwGameClients> cast_commands{};
   std::array<bool, kRtcwGameClients> cast_fresh{};
+  // What characters' moves left to use; the game uses and clears them.
+  std::vector<RtcwUse> uses;
 };
 
 // The level's scripts set up from its spawned entities (`level`, already in `game.sp`) and its two
@@ -148,5 +159,11 @@ void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLev
 
 // One frame of the campaign at `game.level_time`.
 void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign);
+
+// After the move of the client in `slot` (the player or a character) touched `touched` (its
+// move's touches): touched characters see it and may make way, touched brush movers it is to
+// use go into `uses`. Single player only.
+void rtcw_campaign_moved(RtcwGame& game, RtcwCampaign& campaign, int32_t slot,
+                         std::span<const int32_t> touched);
 
 }  // namespace shooters_edge::server

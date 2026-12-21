@@ -160,16 +160,23 @@ const MenuTable& table_of(const Host& host) {
   return host.table != nullptr ? *host.table : classic_menu();
 }
 
+// A row's name may be the loaded game's spelling of one of ours with its own values (Quake III's
+// r_gamma, one over our gamma): `find` does not answer such a synonym, so the row asks for it by
+// name and reads it in the game's values.
 bool host_knows(const Host& host, std::string_view name) {
   if (host.console != nullptr &&
-      (host.console->cvars().find(name) != nullptr || host.console->has_command(name)))
+      (host.console->cvars().find(name) != nullptr ||
+       host.console->cvars().synonym(name) != nullptr || host.console->has_command(name)))
     return true;
   return host.server != nullptr && host.server->find(name) != nullptr;
 }
 
 std::string host_value(const Host& host, std::string_view name) {
-  if (host.console != nullptr)
-    if (const ge::console::Cvar* c = host.console->cvars().find(name)) return c->value;
+  if (host.console != nullptr) {
+    const ge::console::Cvars& cv = host.console->cvars();
+    if (const ge::console::Cvar* c = cv.find(name)) return c->value;
+    if (const ge::console::Synonym* s = cv.synonym(name)) return cv.synonym_value(*s);
+  }
   if (host.server != nullptr)
     if (const ge::console::Cvar* c = host.server->find(name)) return c->value;
   return {};
