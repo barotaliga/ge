@@ -113,7 +113,7 @@ TEST(account_host_logs_carry_on_after_a_cut_line) {
     CHECK_MSG(ga::host_open(h, dir, bind, ga::HashCost{8, 1}, kT0, error), error);
     CHECK(h.warning.find("friends.log: its last line was cut short") != std::string::npos);
     CHECK(h.warning.find("reports.log: its last line was cut short") != std::string::npos);
-    const auto me = static_cast<uint64_t>(10 + round);
+    const auto me = 10 + static_cast<uint64_t>(round);
     ga::friend_block(h.svc.friends, me, 3);
     for (uint64_t was = 10; was <= me; was++) CHECK(ga::blocks(h.svc.friends, was, 3));
     ga::host_close(h);
