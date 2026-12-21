@@ -21,7 +21,7 @@
 // ge:summary A game's material scripts read from its files into one book, in the game's order
 // ge:keywords open_materials material_files materials shader-scripts scripts material-book
 // ge:keywords has_picture has_video listing-order content-layer q3 map-pack pack-scripts
-// ge:keywords material_rules_of rtcw material-rules
+// ge:keywords material_rules_of rtcw material-rules multiplayer_map material_rules_of_map
 // ge:skill classic brush
 // ge:test tests/classic_content_materials_test.cpp
 #pragma once
@@ -53,5 +53,11 @@ MaterialSet open_materials(const SearchPath& files, const brush::MaterialOptions
 // The rules a content row's scripts are read by (brush::MaterialRules): Return to Castle
 // Wolfenstein's by its program (`multiplayer`), every other row's by the first rules.
 brush::MaterialRules material_rules_of(const Profile& content, bool multiplayer);
+// Whether the map `map` ("mp_beach", "maps/MP_Beach.bsp") is a multiplayer one by its name: it
+// starts `mp_` in any case, after any folder.
+bool multiplayer_map(std::string_view map);
+// The rules the map `map`'s materials are read by: `material_rules_of` with the multiplayer
+// program's when `multiplayer_map` says so.
+brush::MaterialRules material_rules_of_map(const Profile& content, std::string_view map);
 
 }  // namespace ge::classic::content

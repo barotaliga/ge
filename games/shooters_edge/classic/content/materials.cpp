@@ -104,4 +104,15 @@ brush::MaterialRules material_rules_of(const Profile& content, bool multiplayer)
   return multiplayer ? brush::MaterialRules::rtcw_multi : brush::MaterialRules::rtcw_single;
 }
 
+bool multiplayer_map(std::string_view map) {
+  if (const size_t slash = map.find_last_of("/\\"); slash != std::string_view::npos)
+    map.remove_prefix(slash + 1);
+  return map.size() >= 3 && (map[0] == 'm' || map[0] == 'M') && (map[1] == 'p' || map[1] == 'P') &&
+         map[2] == '_';
+}
+
+brush::MaterialRules material_rules_of_map(const Profile& content, std::string_view map) {
+  return material_rules_of(content, multiplayer_map(map));
+}
+
 }  // namespace ge::classic::content
