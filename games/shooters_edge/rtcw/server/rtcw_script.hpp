@@ -9,12 +9,12 @@
 // - **Words**: the generation's plain word reader (gen3/words.hpp): white space, `//` and `/* */`
 //   comments skipped, a double-quoted word may hold spaces. An action's words are the rest of its
 //   line; everything else crosses lines.
-// - **A block is read for one entity at a time**, as the game asks for it: the file is walked from
-//   the top, the first block whose name equals the entity's (without regard to case) is read, the
-//   blocks before it only skipped event by event (their words are not checked). So a fault in a
-//   block after the entity's, or in a block of a name no entity has, never shows; a fault in the
-//   frame (a `}` or `{` where a name was due, the end of the file inside a block) shows to every
-//   entity that walks past it. `faults()` walks every block of the file, for a check of the whole.
+// - **A block is read for one entity at a time**, as the game asks for it, by the generation's
+//   level script reader (gen3/level_script.hpp) with this game's events, actions and limits: the
+//   file is read from the top up to the first block whose name equals the entity's (without regard
+//   to case), every block on the way checked word by word. So a fault in a block at or before the
+//   entity's refuses the file for that entity, named by its line; one after it never shows.
+//   `faults()` reads every block of the file, for a check of the whole.
 // - **An event**: its name (refused when unknown to the file's kind), then words up to the `{`
 //   joined by single spaces as its PARAMETERS (an entity script keeps up to 1023 bytes, a cast
 //   script 63: longer text is cut), then actions up to the `}`. At most 64 events a block and 63
@@ -24,10 +24,11 @@
 //   quotes, cut at the same lengths as the event's; the action's WORDS are that text read again,
 //   so a cut text reads as the run will read it.
 // - **A cast block's `attributes { NAME value ... }`** sets the character's attributes by name
-//   (`RUNNING_SPEED` ... `PAIN_THRESHOLD_SCALE`, `RtcwCastAttribute`); unknown names are passed
-//   over. A cast's `statechange` event names states (`RELAXED`, `QUERY`, `ALERT`, `COMBAT`): any
-//   other word longer than one letter is refused. A `friendlysightcorpse` event turns the cast's
-//   sharing of corpses seen off; each `foundsecret` action read adds one secret to the level.
+//   (`RUNNING_SPEED` ... `PAIN_THRESHOLD_SCALE`, `RtcwCastAttribute`), in any layout across lines;
+//   unknown names are passed over. It is read here and blanked out before the events are read. A
+//   cast's `statechange` event names states (`RELAXED`, `QUERY`, `ALERT`, `COMBAT`): any other word
+//   longer than one letter is refused. A `friendlysightcorpse` event turns the cast's sharing of
+//   corpses seen off; each `foundsecret` action read adds one secret to the level.
 //
 // The tables are the single player release's; the multiplayer release's entity scripts name a
 // few actions of their own (`remove`, the objective pictures), read with its rules.
