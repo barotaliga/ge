@@ -18,7 +18,8 @@
 //
 // ge:summary Return to Castle Wolfenstein's adapter: shared parts, its console and crosshairs
 // ge:keywords rtcw rtcw_adapter game-adapter pictures console console-back smoke bigchars
-// ge:keywords crosshairs held-weapons open-demo recording dm_49 dm_60 material_options surface-words
+// ge:keywords crosshairs held-weapons open-demo recording dm_49 dm_60
+// ge:keywords material_options surface-words
 // ge:skill shooter
 // ge:test tests/rtcw_adapter_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
