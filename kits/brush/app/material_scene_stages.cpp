@@ -351,7 +351,7 @@ void brighten(Texels& t, float gamma) {
   const double power = 1.0 / double(std::clamp(gamma, 0.5f, 3.0f));
   std::array<uint8_t, 256> to;
   for (size_t c = 0; c < to.size(); ++c) {
-    to[c] = uint8_t(255.0 * core::libm::pow(double(c) / 255.0, power) + 0.5);
+    to[c] = uint8_t(std::lround(255.0 * core::libm::pow(double(c) / 255.0, power)));
   }
   for (size_t i = 0; i + 3 < t.size(); i += 4) {
     for (size_t k = 0; k < 3; ++k) t[i + k] = to[t[i + k]];
