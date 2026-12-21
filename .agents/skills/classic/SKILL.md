@@ -50,7 +50,7 @@ a new pure game links only `shooter`.
   view: `labs q3-look --basedir=<install> --map=<name> [--orig=<folder>]`. The `se-q3-world`
   lab (`q3/labs/gpu_se_q3_world_lab.cpp`) draws the same views through the window's own frame
   (`client/world_materials.hpp`) in both looks, with the same flags; the two labs share their
-  views and scoring (`q3/labs/gpu_q3_views.hpp`), and with neither `--basedir` nor `--orig` both
+  views and scoring (`labs/gpu_world_views.hpp`), and with neither `--basedir` nor `--orig` both
   run on the set built in memory (`content/q3_set_fixture.hpp`: a 46 map with a scripted flame
   and a mirror). `app/q3_map_places.hpp` stands a 46 map's doors, lifts and portal cameras at
   rest from its entities.

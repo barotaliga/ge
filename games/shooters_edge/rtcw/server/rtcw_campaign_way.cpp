@@ -1,0 +1,235 @@
+// Return to Castle Wolfenstein's character way over the game (rtcw_campaign_way.hpp).
+//
+// ge:summary Return to Castle Wolfenstein's character way: the straight run and the blocked look
+// ge:keywords rtcw cast straight-run blocked avoid step-aside
+// ge:skill shooter
+// ge:test tests/rtcw_campaign_frame_test.cpp
+#include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
+
+#include "gen3/aas_route.hpp"
+#include "gen3/angles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_run.hpp"
+
+namespace shooters_edge::server {
+
+namespace {
+
+namespace sh = ge::shooter;
+namespace gc = ge::classic;
+
+sh::Vec3f to_vec(const float v[3]) { return {v[0], v[1], v[2]}; }
+
+// The straight run's trial over the level's space: the capsule a single player body is, the
+// character's hands making each command.
+struct RunWorld {
+  const RtcwGame* game;
+  RtcwHandsOf of;
+  int32_t weapon;
+};
+
+gc::RtcwTrace run_trace(void* ctx, sh::Vec3f start, sh::Vec3f mins, sh::Vec3f maxs, sh::Vec3f end,
+                        int32_t pass, int32_t mask) {
+  const RtcwGame& game = *static_cast<const RunWorld*>(ctx)->game;
+  const RtcwTrace t = ge::gen3::space_trace_capsule(*game.space, game.ents.data(), start, mins,
+                                                    maxs, end, pass, mask);
+  gc::RtcwTrace out;
+  out.all_solid = t.all_solid;
+  out.start_solid = t.start_solid;
+  out.fraction = t.fraction;
+  out.end = t.end;
+  out.normal = t.normal;
+  out.surface_flags = t.surface_flags;
+  out.contents = t.contents;
+  out.entity = t.entity;
+  return out;
+}
+
+int32_t run_contents(void* ctx, sh::Vec3f point, int32_t pass) {
+  const RtcwGame& game = *static_cast<const RunWorld*>(ctx)->game;
+  return ge::gen3::space_point_contents(*game.space, game.ents.data(), point, pass);
+}
+
+// A mover's entity type.
+constexpr int32_t kMoverType = 4;
+
+bool run_stops(void* ctx, int32_t entity) {
+  const RtcwGame& game = *static_cast<const RunWorld*>(ctx)->game;
+  if (entity < kRtcwGameClients) return true;
+  const RtcwEnt& e = game.ents[static_cast<size_t>(entity)];
+  if (e.s.type != kMoverType || e.s.pos.kind != gc::kRtcwTrStationary) return true;
+  return game.sp[static_cast<size_t>(entity)].spawn == kRtcwSpawnScriptMover;
+}
+
+gc::RtcwCommand run_command(void* ctx, sh::Vec3f dir, float speed) {
+  const auto& w = *static_cast<const RunWorld*>(ctx);
+  ge::gen3::BotHands h;
+  ge::gen3::bot_hands_reset(h);
+  ge::gen3::bot_move(h, dir, speed);
+  h.view = w.of.view;
+  h.weapon = w.weapon;
+  return rtcw_cast_command(h, w.of);
+}
+
+// The trials' host over the level.
+RtcwRunHost run_host(RunWorld& w) {
+  return {&w, {&w, run_trace, run_contents}, run_stops, run_command};
+}
+
+// The blocked look over the level: the character's bot map for route times to its goal, the
+// level's characters and entities as blockers, and the script's ear.
+struct BlockWorld {
+  const RtcwGame* game;
+  RtcwCampaign* c;
+  RtcwBotWorld* bots;
+  int32_t goal_area;
+  int32_t slot;
+  RtcwBlockedEar ear;
+};
+
+int32_t block_travel(void* ctx, sh::Vec3f from) {
+  const auto& w = *static_cast<const BlockWorld*>(ctx);
+  if (w.bots->lib == nullptr || w.goal_area == 0) return 0;
+  const int32_t area = rtcw_cast_point_area(*w.bots->aas, from);
+  int32_t time = 0, way = 0;
+  if (area == 0 || !ge::gen3::aas_route(w.bots->lib->routes, area, &from, w.goal_area,
+                                        rtcw_cast_ways(), time, way))
+    return 0;
+  return time;
+}
+
+RtcwBlockHost::Blocker block_blocker(void* ctx, int32_t entity) {
+  using Kind = RtcwBlockHost::Blocker::Kind;
+  const auto& w = *static_cast<const BlockWorld*>(ctx);
+  const RtcwGame& game = *w.game;
+  RtcwBlockHost::Blocker b;
+  if (entity >= kRtcwGameClients) {
+    b.origin = game.ents[static_cast<size_t>(entity)].r.origin;
+    b.kind = game.sp[static_cast<size_t>(entity)].spawn == kRtcwSpawnScriptMover
+                 ? Kind::kScriptMover
+                 : Kind::kEntity;
+    return b;
+  }
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(entity)];
+  b.origin = to_vec(ps.origin);
+  b.velocity = to_vec(ps.velocity);
+  b.kind = Kind::kPlayer;
+  b.named = entity == 0;
+  if (entity > 0 && entity < kRtcwWatchSlots && w.c->cast_in[static_cast<size_t>(entity)] >= 0) {
+    b.kind = Kind::kCharacter;
+    b.named = true;
+    b.block = &w.c->blocks[static_cast<size_t>(entity)];
+  }
+  return b;
+}
+
+bool block_heard(void* ctx, int32_t entity) {
+  const auto& w = *static_cast<const BlockWorld*>(ctx);
+  return w.ear.heard(w.ear.ctx, w.slot, entity);
+}
+
+// Another character asked to step aside: its own search, with no goal.
+// The search of the character in `entity` for somewhere to step aside to, with no goal.
+bool search_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity, sh::Vec3f& at) {
+  RunWorld run{&game, {}, 0};
+  RtcwBlockHost host;
+  host.run = run_host(run);
+  RtcwAvoidAsk ask;
+  ask.ps = game.clients[static_cast<size_t>(entity)];
+  ask.cmd = c.cast_commands[static_cast<size_t>(entity)];
+  ask.now = game.level_time;
+  return rtcw_cast_avoid(c.blocks[static_cast<size_t>(entity)], c.block_shared, ask, host, c.rng,
+                         at);
+}
+
+bool block_ask(void* ctx, int32_t entity, sh::Vec3f& at) {
+  const auto& w = *static_cast<const BlockWorld*>(ctx);
+  return search_aside(*w.game, *w.c, entity, at);
+}
+
+}  // namespace
+
+bool rtcw_campaign_run_straight(const RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
+                                int32_t slot, const RtcwHandsOf& of, ge::gen3::BotHands& hands) {
+  using A = gc::RtcwCastAttribute;
+  const RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  if (game.space == nullptr) return false;
+  const sh::Vec3f origin = to_vec(ps.origin);
+  const sh::Vec3f at = game.ents[static_cast<size_t>(t.follow)].r.origin;
+  const float running = cast.setup.attributes[static_cast<size_t>(A::kRunningSpeed)];
+  const bool grounded = ps.ground_entity != gc::kRtcwEntityNone;
+  if (!grounded) return false;
+  bool clear = false;
+  if (running >= kRtcwRunSlowRunner) {
+    const RtcwTrace line = ge::gen3::space_trace(*game.space, game.ents.data(), origin, {}, {}, at,
+                                                 slot, gc::kRtcwMaskPlayerSolid);
+    clear = line.entity == t.follow || line.fraction == 1;
+  }
+  if (!rtcw_cast_run_tries(grounded, running, clear)) return false;
+  sh::Vec3f dir;
+  const float distance = rtcw_cast_run_way(origin, at, false, dir);
+  RunWorld w{&game, of, ps.weapon};
+  const RtcwRunHost host = run_host(w);
+  RtcwRunGoal goal;
+  goal.entity = t.follow;
+  goal.at = at;
+  goal.marker = game.sp[static_cast<size_t>(t.follow)].spawn == kRtcwSpawnAiMarker;
+  const RtcwRunTrial trial = rtcw_cast_run_trial(ps, goal, false, host);
+  if (!rtcw_cast_run_taken(trial, distance, static_cast<float>(ps.speed), ps.run_speed_scale))
+    return false;
+  ge::gen3::bot_move(hands, dir, kRtcwRunSpeed);
+  c.drives[static_cast<size_t>(slot)].ideal = ge::gen3::to_angles(dir);
+  return true;
+}
+
+void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast,
+                                int32_t slot, const RtcwHandsOf& of, const RtcwMoveGoal& goal,
+                                bool on_obstacle, RtcwBlockedEar ear) {
+  RtcwBotWorld& bots = c.worlds[static_cast<size_t>(cast.world)];
+  if (game.space == nullptr || bots.lib == nullptr) return;
+  ge::gen3::BotHands& hands = bots.lib->hands[static_cast<size_t>(slot)];
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  RunWorld run{&game, of, ps.weapon};
+  BlockWorld w{&game, &c, &bots, goal.area, slot, ear};
+  const RtcwBlockHost host{&w, run_host(run), block_travel, block_blocker, block_ask, block_heard};
+  RtcwBlockNow now;
+  now.ps = ps;
+  now.cmd = rtcw_cast_command(hands, of);
+  now.last_cmd = c.cast_commands[static_cast<size_t>(slot)];
+  now.now = game.level_time;
+  now.self = slot;
+  now.follow = c.thinks[static_cast<size_t>(slot)].follow;
+  now.goal_entity = goal.entity;
+  now.has_goal = true;
+  now.goal = goal.at;
+  sh::Vec3f dir;
+  if (!rtcw_cast_blocked(c.blocks[static_cast<size_t>(slot)], c.block_shared, now, host, c.rng,
+                         dir))
+    return;
+  if (on_obstacle) ge::gen3::bot_act(hands, ge::gen3::botact::kJump);
+  ge::gen3::bot_move(hands, dir, kRtcwStepAsideSpeed);
+  c.drives[static_cast<size_t>(slot)].ideal = ge::gen3::to_angles(dir);
+}
+
+bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity) {
+  RtcwBlock& b = c.blocks[static_cast<size_t>(entity)];
+  if (game.space == nullptr || !search_aside(game, c, entity, b.aside_at)) return false;
+  b.aside_until = game.level_time + kRtcwAsideMs;
+  return true;
+}
+
+RtcwTouchedMover rtcw_campaign_touched_mover(const RtcwGame& game, int32_t entity) {
+  const RtcwEnt& e = game.ents[static_cast<size_t>(entity)];
+  const RtcwSpEntity& sp = game.sp[static_cast<size_t>(entity)];
+  constexpr int32_t kTramLeader = 8;
+  RtcwTouchedMover m;
+  m.brush = e.s.type == kMoverType && e.s.model > 0;
+  m.fixed = sp.spawn == kRtcwSpawnFuncStatic || sp.spawn == kRtcwSpawnFuncButton;
+  m.prop = sp.spawn >= kRtcwSpawnPropsBox32 && sp.spawn <= kRtcwSpawnPropsDecorationScale;
+  m.tram = sp.spawn == kRtcwSpawnFuncTramcar && (sp.spawnflags & kTramLeader) != 0;
+  m.health = sp.health;
+  return m;
+}
+
+}  // namespace shooters_edge::server

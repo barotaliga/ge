@@ -53,14 +53,18 @@
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "shooters_edge/client/world_materials.hpp"
+#include "shooters_edge/labs/gpu_world_views.hpp"
 #include "shooters_edge/q3/client/q3_adapter.hpp"
 #include "shooters_edge/q3/client/q3_scene.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_set_fixture.hpp"
-#include "shooters_edge/q3/labs/gpu_q3_views.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
+
+// A standing player's eye over the origin, where a view is taken from.
+constexpr float kStandingEye = ge::classic::kQ3ViewStand;
 
 namespace cc = ge::classic::content;
 namespace cl = shooters_edge::client;
@@ -80,20 +84,7 @@ constexpr float kAside = 40;      // and to its left
 constexpr float kPushBack = 220;  // units a second the first blast throws it back
 constexpr float kPushUp = 160;    // and up
 
-ge::render::FrameView frame_view(const ge::brush::app::MaterialView& eye, double seconds) {
-  const auto radians = [](float degrees) { return double(degrees) * (std::numbers::pi / 180.0); };
-  ge::render::FrameView view;
-  view.time_s = seconds;
-  ge::camera::Pose pose;
-  pose.near_m = view.near_m;
-  pose.eye = cl::engine_point({eye.eye[0], eye.eye[1], eye.eye[2]});
-  pose.yaw = cl::engine_heading(eye.yaw);
-  pose.pitch = cl::engine_pitch(eye.pitch);
-  pose.roll = radians(eye.roll);
-  pose.fov_y = radians(eye.fov_y);
-  ge::camera::to_frame_view(pose, view);
-  return view;
-}
+using lm::frame_view;
 
 // The scene at `now_ms`: the figure side on to the eye, alive until kKillMs, then dying; a
 // rocket's burst at its chest then, another by the corpse at kAgainMs.
@@ -326,7 +317,7 @@ void run(gl::Lab& lab) {
              "next: name one of the game's own maps (--map=q3dm1)");
     return;
   }
-  const std::vector<lm::View> views = lm::starts_of(map->bsp.map, map_name, 1);
+  const std::vector<lm::View> views = lm::starts_of(map->bsp.map, map_name, 1, kStandingEye);
   if (views.empty()) {
     lab.fail("se-q3-deaths: " + map_name + " has no place to stand",
              "next: name a map with player starts");

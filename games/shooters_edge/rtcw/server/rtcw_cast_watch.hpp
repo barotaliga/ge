@@ -125,4 +125,10 @@ void rtcw_watch_frame(const RtcwSightWorld& world, std::span<const RtcwWatchBody
                       std::span<RtcwWatchMind> minds, RtcwWatchCursor& cursor, ge::core::Rng& rng,
                       const RtcwWatchFrame& frame, const RtcwWatchHost& host);
 
+// Viewer `viewer` sees `seen` at once, out of the pass (a body that touched it): the sighting as
+// the pass makes one, its script events, marks, friend's calls and sharing included.
+void rtcw_watch_sees(std::span<const RtcwWatchBody> bodies, std::span<RtcwWatchMind> minds,
+                     int32_t viewer, int32_t seen, ge::core::Rng& rng, const RtcwWatchFrame& frame,
+                     const RtcwWatchHost& host);
+
 }  // namespace shooters_edge::server

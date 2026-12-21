@@ -144,6 +144,7 @@ hans
 	spawn
 	{
 		trigger player hello
+		noavoid
 		followcast player
 	}
 }
@@ -227,6 +228,7 @@ TEST(casts_join_and_look) {
   CHECK(hans.s.number == 1 && hans.s.type == gc::kRtcwTypePlayer);
   CHECK(hans.r.origin.z == 9.0f && hans.r.linked);
   CHECK(game.ents[2].r.linked);  // fritz waits asleep for his script, standing there solid
+  CHECK(c.blocks[1].keeps_place && !c.blocks[2].keeps_place);      // hans is asked to step aside
   CHECK(game.ents[static_cast<size_t>(spawner)].r.contents == 0);  // the spawner is gone
   CHECK(game.clients[1].stats[gc::kRtcwStatHealth] > 0);
   // The next frame's pass: the player sees hans, hans (looking the player's way) sees the player.
@@ -238,6 +240,12 @@ TEST(casts_join_and_look) {
   CHECK(c.minds[1].seen[2].seen_at == 0);  // fritz is asleep
   // Hans holds the player as an enemy from the first sighting and looks out: into combat.
   CHECK(c.minds[1].state == gc::RtcwCastState::kCombat);
+  // The player's move touches the world and hans: hans sees the player at once, nothing to use.
+  game.level_time = 470;
+  const int32_t touched[] = {gc::kRtcwEntityWorld, 1};
+  sv::rtcw_campaign_moved(game, c, 0, touched);
+  CHECK(c.minds[1].seen[0].seen_at == 470);
+  CHECK(c.uses.empty());
   CHECK(c.moods[1].enemy == 0 && c.moods[1].last_enemy == 0);
   CHECK(c.minds[2].state == gc::RtcwCastState::kRelaxed);
   // Hans has a command for the frame; fritz, asleep, none.
