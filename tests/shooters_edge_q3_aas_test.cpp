@@ -10,6 +10,7 @@
 // ge:summary Tests Quake III Arena's bot map: written and read back, a point's area, damage refused
 // ge:keywords q3 aas bot-map test q3_aas_read q3_aas_bytes q3_aas_area_at refusal q3_aas_route
 // ge:skill bots shooter testing
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -552,4 +553,65 @@ TEST(a_detour_spot_is_a_patch_of_portal_areas_on_the_way) {
   CHECK(spots.size() == 2 && spots[1].out > 0 && spots[1].on > 0);
   CHECK(ge::gen3::aas_detours(routes, start, 1, 6, sv::q3tfl::kDefault, 1).size() <= 1);
   CHECK(ge::gen3::aas_detours(routes, start, 0, 6, sv::q3tfl::kDefault, 32).empty());
+}
+
+// A goal in the bot's own area is walked at slower and slower over the last 100 units; a goal run
+// past (no_slow_approach) is gone at full speed.
+TEST(a_goal_run_past_is_approached_at_full_speed) {
+  const sv::Q3Aas a = two_rooms();
+  for (const bool run_past : {false, true}) {
+    sv::Q3BotLib lib = ge::gen3::bot_lib(a, ge::gen3::bot_settings());
+    sv::Q3BotMoveState ms;
+    sv::Q3BotMoveInit init;
+    init.origin = {40, 0, 24};
+    init.think_time = 0.1f;
+    init.flags = sv::q3mfl::kOnGround;
+    ge::gen3::bot_move_begin(ms, init);
+    sv::Q3BotGoal goal;
+    goal.origin = {64, 0, 24};
+    goal.area = 2;
+    goal.no_slow_approach = run_past;
+    const sv::Q3BotMoveResult r = ge::gen3::bot_move_to_goal(lib, ms, &goal, sv::q3tfl::kDefault);
+    CHECK(!r.failure && !r.blocked);
+    // 24 units left: four times that, 96, unless run past.
+    const float speed = lib.hands[0].speed;
+    CHECK_MSG(run_past ? speed == 400.0f : speed == 96.0f, std::to_string(speed));
+  }
+}
+
+// LOOK AHEAD: after a move along a way, a view round the corner: the goal once the route enters
+// its area, else the end of the first way well nearer the goal; only when the game asks for it.
+TEST(a_bot_looks_ahead_along_its_route_when_asked) {
+  const auto look_from = [](const sv::Q3Aas& a, sh::Vec3f goal_at, int32_t goal_area, bool asked,
+                            sv::Q3BotMoveResult& r) {
+    sv::Q3BotLib lib = ge::gen3::bot_lib(a, ge::gen3::bot_settings());
+    sv::Q3BotMoveState ms;
+    ms.look_ahead = asked;
+    sv::Q3BotMoveInit init;
+    init.origin = {64, 0, 24};
+    init.think_time = 0.1f;
+    init.flags = sv::q3mfl::kOnGround;
+    ge::gen3::bot_move_begin(ms, init);
+    sv::Q3BotGoal goal;
+    goal.origin = goal_at;
+    goal.area = goal_area;
+    r = ge::gen3::bot_move_to_goal(lib, ms, &goal, sv::q3tfl::kDefault);
+  };
+  sv::Q3BotMoveResult r;
+  // Three rooms: the next way after the bot's enters the goal's room, so the view is at the goal.
+  const sv::Q3Aas three = row_of_rooms(3, {});
+  look_from(three, {320, 64, 24}, 3, true, r);
+  CHECK(!r.failure && (r.flags & sv::q3mr::kLookAhead));
+  const float yaw = std::atan2(64.0f, 320.0f - 64.0f) * 57.2957795f;
+  CHECK_MSG(std::abs(r.look.y - yaw) < 0.05f, std::to_string(r.look.y));
+  look_from(three, {320, 64, 24}, 3, false, r);
+  CHECK(!(r.flags & sv::q3mr::kLookAhead));
+  // A long row: the view is a way's end straight down the row, well short of the goal.
+  const sv::Q3Aas row = row_of_rooms(9, {});
+  look_from(row, {1100, 0, 24}, 9, true, r);
+  CHECK(r.flags & sv::q3mr::kLookAhead);
+  CHECK_MSG(std::abs(r.look.y) < 0.01f, std::to_string(r.look.y));
+  // In the goal's own room there is no way, and no look ahead.
+  look_from(two_rooms(), {100, 0, 24}, 2, true, r);
+  CHECK(!(r.flags & sv::q3mr::kLookAhead));
 }
