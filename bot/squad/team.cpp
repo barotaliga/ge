@@ -467,6 +467,7 @@ sh::MoveCmd brain(BotTeam& t, BotSeat& s) {
   const std::vector<std::string>& centres = c.centres();
   for (; s.arena_centred < centres.size(); s.arena_centred++)
     sebot::brain::arena_centre(s.arena, centres[s.arena_centred]);
+  f.arena_round = s.arena.phase == sebot::brain::ArenaPhase::fight;
   sh::MoveCmd cmd = bt::fighter_command(f, s.mirror->s, c.slot(), bt::kPilotMsec);
   // A rocket arena's line and countdown: waiting unseen, then no shot before the round is on.
   sebot::brain::arena_command(s.arena, cmd);
