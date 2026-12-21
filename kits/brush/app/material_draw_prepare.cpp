@@ -280,21 +280,6 @@ void walk_lights(MaterialDraw& d, const MaterialView& view, const Pass& pass,
   }
 }
 
-// Half the side of the cube a sky's cloud layers are drawn on in the classic picture: near for a
-// sky with a fog of its own, else as far as the view reaches where the air's fog reads
-// it.
-float cloud_reach(const MaterialView& view, const Pass& pass, const SceneSight& sight,
-                  float box_units) {
-  if (pass.fog.near_sky) return kSkyFogReach;
-  if (!pass.fog.sky.on() || view.sight == nullptr || pass.frame == 1) return box_units;
-  // Every area lies open to the sky scene.
-  const std::span<const uint8_t> areas =
-      pass.frame == kSceneFrame ? std::span<const uint8_t>() : view.areas;
-  const float reach =
-      sky_reach(*view.sight, pass.eye.at, areas, {sight.planes, size_t(sight.plane_count)});
-  return reach > 0 ? std::max(reach / 1.75f, kSkyFogReach) : box_units;
-}
-
 // Stages one view's draws and records after whatever the frame holds already.
 void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, const Pass& pass) {
   const MaterialScene& scene = *d.scene;
@@ -437,7 +422,7 @@ void stage_pass(gpu::Device& device, MaterialDraw& d, const MaterialView& view, 
       }
       // The cloud layers: every face but the one underfoot, on a cube whose distance only a fog
       // reads.
-      const float cloud_units = d.over ? box_units : cloud_reach(view, pass, sight, box_units);
+      const float cloud_units = pass.fog.sky.on() ? kSkyFogReach : box_units;
       for (int f = 0; f < 5 && m.cloud_height != 0 && m.drawn() > 0; ++f) {
         if (!faces[f].drawn) continue;
         const auto [first, count] =

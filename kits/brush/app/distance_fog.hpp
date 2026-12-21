@@ -19,9 +19,8 @@
 // - **The colour** is the frame's before the display's brightening, as every stage's is.
 // - **The sky**: `linear` air hides it: it is not drawn, the frame starts as the fog's colour, and
 //   nothing past the fog's end is drawn. Under exponential air the sky's clouds take the sky's own
-//   fog when one is given (`sky`), on a cube round the eye `kSkyFogReach` units to a face, else the
-//   air's, on a cube as far as the view reaches (`sky_reach`). The sky box's six pictures take
-//   none.
+//   fog when one is given (`sky`), on a cube round the eye `kSkyFogReach` units to a face, else
+//   none: the air's never lies over the sky. The sky box's six pictures take none.
 //
 // THE SKY SCENE (`FrameFog::scene`): a small model of the far land somewhere in the map, drawn
 // behind everything: each frame the world is drawn from its point first, turned as the eye is, then
@@ -32,8 +31,8 @@
 //
 //   view.distance.scene = {.on = true, .eye = {x, y, z}, .fog = near_and_far};
 //
-// - With a fog of the scene's own its sky takes the sky's fog, or without one the air's on a
-//   cube as far as the scene's view reaches; with none nothing there is fogged, its sky neither.
+// - With a fog of the scene's own its sky takes the sky's fog where one is given; with none nothing
+//   there is fogged, its sky neither.
 // - Linear air still hides the sky, in the scene too.
 //
 // Only the classic picture reads it: a draw played over another frame stands in that frame's own
@@ -48,10 +47,8 @@
 #pragma once
 
 #include <cstdint>
-#include <span>
 
 #include "brush/app/material_scene.hpp"
-#include "brush/map.hpp"
 #include "brush/material.hpp"
 
 namespace ge::brush::app {
@@ -76,8 +73,7 @@ struct SkyScene {
   DistanceFog fog;    // its own, in place of the air's; none: nothing in it is fogged
 };
 
-// A frame's: the air's, and the sky's own (none: the air's lies over the sky too), read only while
-// the air has one.
+// A frame's: the air's, and the sky's own (none: a clear sky), read only while the air has one.
 struct FrameFog {
   DistanceFog air, sky;
   FogMeasure measure = FogMeasure::from_eye;
@@ -85,14 +81,14 @@ struct FrameFog {
 };
 
 // The fogs one view of a frame is drawn in, and whether its sky is drawn: the sky scene's view
-// (`scene`), or any other. `near_sky`: the sky's fog is its own, on the near cube (kSkyFogReach).
+// (`scene`), or any other.
 struct ViewFog {
   DistanceFog air, sky;
-  bool draws_sky = true, near_sky = false;
+  bool draws_sky = true;
 };
 ViewFog view_fog(const FrameFog& frame, bool scene);
 
-// Half the side of the cube a sky with a fog of its own is drawn on, map units.
+// Half the side of the cube a sky in a fog is drawn on, map units.
 inline constexpr float kSkyFogReach = 8;
 
 // A material's fog words as a fog: linear from the eye to its far distance, or its density. Words
@@ -102,11 +98,5 @@ DistanceFog distance_fog(const FogVars& words);
 float fog_share(const DistanceFog& fog, float distance);
 // Whether stage `stage` of a material takes the distance fog.
 bool stage_takes_fog(const Material& m, int stage);
-
-// How far the view reaches from `eye`: to the farthest corner of the box round every leaf in its
-// sight (the map's visibility and `areas`, as `potentially_visible` reads them, and the view's four
-// edges, each a plane whose dot with a point less its fourth is negative outside). 0: no leaf seen.
-float sky_reach(const Map& map, const float eye[3], std::span<const uint8_t> areas,
-                std::span<const float[4]> edges);
 
 }  // namespace ge::brush::app
