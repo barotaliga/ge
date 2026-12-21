@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "core/libm/libm.hpp"
+#include "gen3/screen_parts.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/client/adapter_parts.hpp"
@@ -60,23 +61,6 @@ namespace {
 struct ConsoleLayers {
   ge::assets::Image under, over;
 };
-
-// `img` at (s, t) in its own repeats (1 a whole picture), between its four nearest texels;
-// channel `c`.
-float sampled(const ge::assets::Image& img, double s, double t, int c) {
-  const double x = s * img.width - 0.5, y = t * img.height - 0.5;
-  const double fx = std::floor(x), fy = std::floor(y);
-  const auto wrap = [](int64_t v, int n) { return int(((v % n) + n) % n); };
-  const int x0 = wrap(int64_t(fx), img.width), x1 = wrap(int64_t(fx) + 1, img.width);
-  const int y0 = wrap(int64_t(fy), img.height), y1 = wrap(int64_t(fy) + 1, img.height);
-  const auto at = [&](int tx, int ty) {
-    return float(img.rgba[(size_t(ty) * size_t(img.width) + size_t(tx)) * 4 + size_t(c)]);
-  };
-  const auto ax = float(x - fx), ay = float(y - fy);
-  const float top = at(x0, y0) + (at(x1, y0) - at(x0, y0)) * ax;
-  const float low = at(x0, y1) + (at(x1, y1) - at(x0, y1)) * ax;
-  return top + (low - top) * ay;
-}
 
 // The background at `time_s` of the wall clock.
 void console_back_at(const ConsoleLayers& l, double time_s, ge::ui::Image& out) {
@@ -108,38 +92,13 @@ void console_back_at(const ConsoleLayers& l, double time_s, ge::ui::Image& out) 
       const double s_over = 2 * (u + across0 + (across1 - across0) * u) + over_slide_s;
       uint8_t* px = &out.rgba[(size_t(y) * kWidth + size_t(x)) * 4];
       for (int c = 0; c < 3; ++c) {
-        float value = sampled(l.under, s_under, v, c);
-        if (over) value += sampled(l.over, s_over, t_over, c);
+        float value = ge::gen3::sample_picture(l.under, s_under, v, c);
+        if (over) value += ge::gen3::sample_picture(l.over, s_over, t_over, c);
         px[c] = uint8_t(std::min(255.0f, value + 0.5f));
       }
       px[3] = 255;
     }
   }
-}
-
-// The console's colours: white lines, chat green, a team's cyan, a whisper magenta (the colours
-// the game's chat is said in), a red line under it.
-ge::ui::ConsoleStyle console_style() {
-  ge::ui::ConsoleStyle st;
-  const ge::ui::Color white = ge::ui::hex(0xffffff);
-  st.kinds = {white,
-              white,
-              ge::ui::hex(0x00ff00),
-              ge::ui::hex(0x00ffff),
-              ge::ui::hex(0xff00ff),
-              ge::ui::hex(0x00ff00),
-              white,
-              ge::ui::hex(0xffff00)};
-  st.input = white;
-  st.cursor = white;
-  st.edge = ge::ui::hex(0xff0000);
-  st.edge_px = 2;
-  st.list_fill = ge::ui::hex(0x000000, 0.9f);
-  st.list_lit = ge::ui::hex(0x404040);
-  st.notify_band = ge::ui::hex(0x000000, 0.0f);  // the game writes its notices on the view
-  st.image_focus_y = 0;
-  st.cursor_glyph = 11;  // the sheet's box cell
-  return st;
 }
 
 ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bool enhance,
@@ -157,8 +116,8 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
   out.menu.console_glyphs.width = sheet->width;
   out.menu.console_glyphs.height = sheet->height;
   out.menu.console_glyphs.rgba = std::move(sheet->rgba);
-  out.menu.console_style = console_style();
-  out.menu.console_glyph_width = 0.5f;  // its console's letters: half as wide as tall
+  out.menu.console_style = ge::gen3::console_style(ge::ui::hex(0xff0000));  // a red foot
+  out.menu.console_glyph_width = ge::gen3::kConsoleGlyphWidth;
   auto layers = std::make_shared<ConsoleLayers>();
   layers->under = std::move(*under);
   if (over) layers->over = std::move(*over);
@@ -174,18 +133,19 @@ ClassicPictures console_pictures(const GameAdapter&, const SearchPath& files, bo
 // Quake III Arena's ten crosshairs (gfx/2d/crosshaira to crosshairj), each drawn over 24 pixels of
 // a 640x480 screen at its default cg_crosshairSize.
 bool crosshairs(const GameAdapter&, const SearchPath& files, CrosshairMarks& out) {
-  constexpr float kDrawnSize = 24;
-  for (char c = 'a'; c <= 'j'; c++) {
-    std::optional<ge::assets::Image> mark =
-        ge::classic::content::open_picture(files, std::string("gfx/2d/crosshair") + c + ".tga");
-    if (!mark || mark->width <= 0 || mark->height <= 0) break;
-    ge::ui::Image& into = out.marks.emplace_back();
-    into.width = mark->width;
-    into.height = mark->height;
-    into.rgba = std::move(mark->rgba);
-  }
-  if (out.marks.empty()) return false;
-  out.density = static_cast<float>(out.marks[0].width) / kDrawnSize;
+  const auto open = [&](const std::string& path) -> std::optional<ge::ui::Image> {
+    std::optional<ge::assets::Image> pic = ge::classic::content::open_picture(files, path);
+    if (!pic) return std::nullopt;
+    ge::ui::Image into;
+    into.width = pic->width;
+    into.height = pic->height;
+    into.rgba = std::move(pic->rgba);
+    return into;
+  };
+  ge::gen3::CrosshairSet set;
+  if (!ge::gen3::crosshair_marks(open, 24, set)) return false;
+  out.marks = std::move(set.marks);
+  out.density = set.density;
   return true;
 }
 

@@ -254,22 +254,16 @@
       "why": "translation: the same third-generation move written for two games of one family, each from its own game's behaviour and held to its own goldens; ours is the older side: the Quake III Arena module's move was in the tree before the RtCW move (2026-12-20), which is built on the same kit pieces and took the shape of this step, as GPL-3.0-or-later code may take GPL-2.0-or-later code (lift skill \u00a7 1)"
     },
     {
-      "file": "games/shooters_edge/q3/client/q3_adapter.cpp",
+      "file": "kits/gen3/screen_parts.cpp",
       "name": "console_style",
       "level": "fail",
-      "why": "struct: the window's adapter pieces the third-generation games share (the console's colours, the ten crosshair pictures read by letter, a picture sampled between texels and repeated); ours is the older side: the Quake III Arena adapter was in the tree before the RtCW adapter (2026-12-21), which took these pieces as GPL-3.0-or-later code may take GPL-2.0-or-later code (lift skill \u00a7 1); lifting them into kits/gen3 for both is a roadmap row"
+      "why": "struct: the screen pieces the third-generation games share (the console's colours, a picture sampled between texels and repeated), moved from the Quake III Arena adapter into kits/gen3 by M77t; ours is the older side: the Quake III Arena adapter had them before the RtCW adapter (2026-12-21), which took them as GPL-3.0-or-later code may take GPL-2.0-or-later code (lift skill \u00a7 1); the entry goes when the RtCW adapter calls the kit's pieces instead of its own copies"
     },
     {
-      "file": "games/shooters_edge/q3/client/q3_adapter.cpp",
-      "name": "crosshairs",
+      "file": "kits/gen3/screen_parts.hpp",
+      "name": "sample_picture",
       "level": "fail",
-      "why": "struct: the window's adapter pieces the third-generation games share (the console's colours, the ten crosshair pictures read by letter, a picture sampled between texels and repeated); ours is the older side: the Quake III Arena adapter was in the tree before the RtCW adapter (2026-12-21), which took these pieces as GPL-3.0-or-later code may take GPL-2.0-or-later code (lift skill \u00a7 1); lifting them into kits/gen3 for both is a roadmap row"
-    },
-    {
-      "file": "games/shooters_edge/q3/client/q3_adapter.cpp",
-      "name": "sampled",
-      "level": "fail",
-      "why": "struct, translation: the window's adapter pieces the third-generation games share (the console's colours, the ten crosshair pictures read by letter, a picture sampled between texels and repeated); ours is the older side: the Quake III Arena adapter was in the tree before the RtCW adapter (2026-12-21), which took these pieces as GPL-3.0-or-later code may take GPL-2.0-or-later code (lift skill \u00a7 1); lifting them into kits/gen3 for both is a roadmap row"
+      "why": "struct, translation: the screen pieces the third-generation games share (the console's colours, a picture sampled between texels and repeated), moved from the Quake III Arena adapter into kits/gen3 by M77t; ours is the older side: the Quake III Arena adapter had them before the RtCW adapter (2026-12-21), which took them as GPL-3.0-or-later code may take GPL-2.0-or-later code (lift skill \u00a7 1); the entry goes when the RtCW adapter calls the kit's pieces instead of its own copies"
     }
   ]
 }
