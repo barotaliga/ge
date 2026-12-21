@@ -653,12 +653,12 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     if (speck != 1)
       for (gr::Particle& q : f.lit_births)
         if (q.grow <= 0) q.size *= speck;
-    // Each speck sized by its depth in front of the eye: in the classic look of Quake and Quake II
+    // Each speck sized by its depth in front of the eye in the classic look of Quake and Quake II
     // (not a 46 map's) as their renderers drew it (classic_specks.hpp: the software renderer's
-    // square by `vid_ref`, the 3D card's dot times Quake II's gl_partscale / 2); in the modern look
-    // by Quake II's gl_partscale.
+    // square by `vid_ref`, the 3D card's dot times Quake II's gl_partscale / 2). The modern look
+    // flies every game's specks at their own size: grown with depth, its sparks read as blobs.
     const bool classic_specks = lk == look::Look::classic && !f.materials;
-    if (classic_specks || f.picture->q2fx.part_scale > 0) {
+    if (classic_specks) {
       const double forward[3] = {std::sin(view.heading) * std::cos(view.pitch),
                                  std::sin(view.pitch),
                                  std::cos(view.heading) * std::cos(view.pitch)};
@@ -671,8 +671,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
         for (int k = 0; k < 3; ++k) depth += (q.p[k] - view.eye[k]) * forward[k];
         const double units = depth / ge::brush::kUnitM;
         const double scale =
-            !classic_specks ? ge::classic::q2_speck_scale(f.picture->q2fx, units)
-            : soft          ? ge::classic::classic_speck_scale(true, units, f.w, focal_px)
+            soft ? ge::classic::classic_speck_scale(true, units, f.w, focal_px)
             : quake_specks
                 ? ge::classic::quake_gl_dot_scale(units)
                 : ge::classic::classic_speck_scale(false, units, f.w, focal_px) * gl_share;
@@ -705,12 +704,13 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       gr::emit_particles(f.particles, f.fire_births);
     }
     f.particles.settings.glow = static_cast<float>(look::effects_glow(lk, *f.picture));
-    // Quake II's gl_partshape and gl_partstyle (-1 and 0 in another game: the engine's own).
-    // Quake's classic look: the software renderer's square, the 3D card's round dot.
+    // Quake II's classic look: its own round dot (gl_partshape; -1 in another game: the engine's
+    // own). Quake's classic look: the software renderer's square, the 3D card's round dot. The
+    // modern look: the engine's capsule, streaked along each speck's flight, in every game.
     f.particles.settings.shape =
         quake_specks
             ? (f.picture->software() ? gr::ParticleShape::square : gr::ParticleShape::sharp_dot)
-        : f.picture->q2fx.part_shape < 0
+        : !classic_specks || f.picture->q2fx.part_shape < 0
             ? gr::ParticleShape::capsule
             : static_cast<gr::ParticleShape>(f.picture->q2fx.part_shape + 1);
     gr::prepare_particles(d, f.particles, dt, view, f.w, f.h);
@@ -860,6 +860,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     const FxSwitches on = fx_switches(*f.picture);
     gr::HeldDraw draw =
         held_draw(f, *held, view, on.muzzles || (held->arc && on.beams), fx.held_shown, lights);
+    // Its skin filtered as the world's textures are (r_texturemode; vid_ref gl's look and the
+    // modern one: between texels), crisp where they are (vid_ref soft).
+    draw.smooth = !o.crisp;
     if (f.extras) {
       // Wading: the part of the gun under the water is seen through its surface, lit as the gun is.
       const float lit = std::clamp(std::max({draw.light.ambient[0], draw.light.ambient[1],

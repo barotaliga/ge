@@ -1,8 +1,7 @@
-// Return to Castle Wolfenstein's level scripts run: which event answers, and the counters
-// (rtcw_script_run.hpp).
+// Return to Castle Wolfenstein's level scripts run: the counters (rtcw_script_run.hpp).
 //
-// ge:summary Return to Castle Wolfenstein's script run: event answers and the accum counters
-// ge:keywords rtcw script-answer accum counters abort_if bitset random pain-range
+// ge:summary Return to Castle Wolfenstein's script run: the accum counters
+// ge:keywords rtcw accum counters abort_if bitset random
 // ge:skill shooter progs
 // ge:test tests/rtcw_script_run_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_script_run.hpp"
@@ -17,74 +16,7 @@ int32_t read_whole(std::string_view word) { return ge::gen3::read_int(word); }
 
 }  // namespace rtcw_script_detail
 
-namespace {
-
 using rtcw_script_detail::read_whole;
-
-// How an event's parameters answer an event sent to it.
-enum class Answer : uint8_t { kAny, kSameName, kNameOrEmpty, kHealthCrossed };
-
-Answer answer_of(RtcwScriptKind kind, uint8_t event) {
-  if (kind == RtcwScriptKind::kEntity) {
-    switch (static_cast<RtcwEntityEvent>(event)) {
-      case RtcwEntityEvent::kTrigger:
-      case RtcwEntityEvent::kActivate:
-        return Answer::kSameName;
-      case RtcwEntityEvent::kPain:
-        return Answer::kHealthCrossed;
-      default:
-        return Answer::kAny;
-    }
-  }
-  switch (static_cast<RtcwCastEvent>(event)) {
-    case RtcwCastEvent::kSpawn:
-    case RtcwCastEvent::kPlayerStart:
-    case RtcwCastEvent::kFriendlySightCorpse:
-    case RtcwCastEvent::kBulletImpact:
-    case RtcwCastEvent::kFakeDeath:
-    case RtcwCastEvent::kBulletImpactSound:
-    case RtcwCastEvent::kInspectFriendlyCombatStart:
-    case RtcwCastEvent::kForcedMg42Unmount:
-      return Answer::kAny;
-    case RtcwCastEvent::kPain:
-      return Answer::kHealthCrossed;
-    default:
-      return Answer::kNameOrEmpty;
-  }
-}
-
-// `"<after> <before>"`: true when `threshold` lies in (after, before].
-bool crossed(std::string_view sent, int32_t threshold) {
-  size_t space = sent.find(' ');
-  const int32_t after = read_whole(sent.substr(0, space));
-  const int32_t before = space == std::string_view::npos ? 0 : read_whole(sent.substr(space + 1));
-  return threshold > after && threshold <= before;
-}
-
-}  // namespace
-
-int rtcw_script_answer(const RtcwScript& s, uint8_t kind, std::string_view params) {
-  for (size_t i = 0; i < s.events.size(); ++i) {
-    const RtcwScriptEvent& e = s.events[i];
-    if (e.kind != kind) continue;
-    if (e.params.empty()) return static_cast<int>(i);
-    switch (answer_of(s.kind, kind)) {
-      case Answer::kAny:
-      case Answer::kNameOrEmpty:
-        if (answer_of(s.kind, kind) == Answer::kAny || ge::gen3::same_text(e.params, params)) {
-          return static_cast<int>(i);
-        }
-        break;
-      case Answer::kSameName:
-        if (ge::gen3::same_text(e.params, params)) return static_cast<int>(i);
-        break;
-      case Answer::kHealthCrossed:
-        if (crossed(params, read_whole(e.params))) return static_cast<int>(i);
-        break;
-    }
-  }
-  return -1;
-}
 
 bool rtcw_script_accum(RtcwScriptCounters& counters, std::span<const std::string> words,
                        ge::core::Rng& rng, std::string& fault) {

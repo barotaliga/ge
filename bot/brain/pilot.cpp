@@ -120,6 +120,7 @@ constexpr float kEscapeAt = 16;
 constexpr float kEscapeDepth = 4;  // the swim to the takeoff rises to this under its height
 constexpr float kEscapeRise_s = 0.3f;
 constexpr float kEscapeGiveUp_s = 3;
+constexpr float kSwimOver = 16;   // (`swimdown`) this near over a node under him: straight down
 constexpr float kSwimPitch = 70;  // a swimmer's view pitched at most this far, degrees
 constexpr float kSwimRise = 16;   // the next node this much higher: jump held to rise, units
 // A script's keys are pressed in full only with the view within ~14 degrees of the way (the cos).
@@ -1173,6 +1174,16 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         pitch = pitch > kSwimPitch ? kSwimPitch : pitch < -kSwimPitch ? -kSwimPitch : pitch;
         w.pitch = pitch;
         w.jump = dz > kSwimRise;
+        // (`swimdown`) Down as up is swum: with the down key, not the pitch alone. Pitched at
+        // most kSwimPitch at a node under him, the view's level part carried a swimmer past it,
+        // the yaw at it swung round, and he circled down q2ctf1's water well for half a minute.
+        if (dz < -kSwimRise && flat < -dz) {
+          w.duck = true;
+          if (flat < kSwimOver) {
+            w.yaw = p.yaw;
+            w.forward = 0;
+          }
+        }
         because = "swimming the route";
       } else {
         because = "into the water";
@@ -1862,7 +1873,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     because = "a moving platform's lip ahead: no jump off it";
   } else if (p.set.lip_jump && p.mode == PilotMode::hop && s.onground && !w.jump &&
              !p.jump_pressed && !platform_ahead && s.world != nullptr && speed > kLipSpeed &&
-             lip_ahead(*s.world, s.origin, s.velocity, msec)) {
+             lip_ahead(*s.world, s.origin, s.velocity, msec) && !deep_drop_here(p, s)) {
     w.jump = true;
     because = "at a lip: jump";
     p.stats.lip_jumps++;
@@ -1881,8 +1892,12 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     const JumpFlight f = p.set.pilot_cast
                              ? hop_cast(p, s, msec)
                              : fly_jump(*s.world, move, s.origin, s.velocity, aim, msec);
-    const bool lip = lip_ahead(*s.world, s.origin, s.velocity, msec);
-    if ((!f.landed || f.end.z < s.origin.z - kStepHeight - 8) && !lip) {
+    const bool drop = deep_drop_here(p, s);
+    const bool lip = lip_ahead(*s.world, s.origin, s.velocity, msec) && !drop;
+    if (drop) {
+      w.jump = false;
+      because = "the way's drop ahead: stepped off, not jumped";
+    } else if ((!f.landed || f.end.z < s.origin.z - kStepHeight - 8) && !lip) {
       w.jump = false;
       because = "a hop that falls in a pit: run on";
     } else if (lip && speed > kLipSpeed) {

@@ -273,6 +273,14 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   if (next_map.empty() && !listen.pending_map.empty() && !cl::busy(loader) &&
       !cl::cinematic_holds(listen.film))
     next_map = listen.pending_map;
+  // A game whose matches are its own server's, joined to one (the window's, after its first map):
+  // the map asked for is that server's next, the window's own changed to it or started on it
+  // (host_dedicated.hpp), never read here behind the match played.
+  if (!next_map.empty() && remote.active && !bench.active && adapter.game != nullptr &&
+      adapter.game->module_rules) {
+    console.execute("hostdedicated " + next_map);
+    next_map.clear();
+  }
   const bool elsewhere = bench.active || remote.active || bench_map;  // the world is theirs
   if (!elsewhere) told.on = false;   // the player's own cr_ settings again
   if (elsewhere) heard_here.stop();  // a demo or a server joined is heard instead

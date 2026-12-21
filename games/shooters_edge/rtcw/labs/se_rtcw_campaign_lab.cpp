@@ -215,7 +215,7 @@ struct WalkHost {
         const uint8_t ev = t.kind == sv::RtcwScriptKind::kCast
                                ? static_cast<uint8_t>(sv::RtcwCastEvent::kTrigger)
                                : static_cast<uint8_t>(sv::RtcwEntityEvent::kTrigger);
-        const int32_t id_before = s.status.id;
+        const int32_t id_before = s.status.run.run_id;
         ++depth;
         sv::rtcw_script_event(t, ev, a.words[1], 0, *this);
         --depth;
@@ -381,6 +381,7 @@ void run(lab::Lab& l) {
         s.name = name;
         s.player = kind == sv::RtcwScriptKind::kCast && lower(name) == "player";
         s.events = r.block.events;
+        s.shape = r.block.kit;
         for (const auto& e : s.events) {
           ++map_events;
           for (const auto& a : e.actions) {

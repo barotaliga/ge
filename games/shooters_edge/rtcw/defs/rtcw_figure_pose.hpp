@@ -23,13 +23,14 @@
 // - **The scale**: the skin's `playerscale` (0: none) scales the legs' three axes, so every part
 //   hung on them is scaled with them; the figure is then lowered by 24 units times one less the
 //   scale, so a scaled figure still stands on the ground.
-// - **The head** hangs on the torso's `tag_head` (on a skeletal body, the body's), on its first
-//   frame: a figure that is not talking.
+// - **The head** hangs on the torso's `tag_head` (on a skeletal body, the body's), on the pair
+//   `head_frames` names (rtcw_figure_head.hpp moves it as the figure talks; frame 0 by default).
 // - **What hangs where**: the left belt slot on the legs' `tag_bright`, the right one on
 //   `tag_bleft` (the slots are named for the lines that fill them, the tags the other way round);
 //   the belt on the torso's `tag_ubelt`, the back on `tag_back`, the two weapons on `tag_weapon`
-//   and `tag_weapon2`; the hat and the two mouth pieces on the head's `tag_mouth`. Each on its
-//   first frame. A tag the parent lacks hangs the piece at the parent's own place.
+//   and `tag_weapon2`; the hat and the two mouth pieces on the head's `tag_mouth`, moving with the
+//   face. Each on its first frame. A tag the parent lacks hangs the piece at the parent's own
+//   place.
 // - **The weapon in the hand** (`RtcwFigurePose::weapon`, rtcw_figure_load.hpp) hangs on the
 //   torso's `tag_weapon` (a skeletal body's), on its first frame, with the figure's scale taken
 //   back off each of its axes, so a scaled figure holds a weapon of the weapon's own size. A
@@ -38,6 +39,10 @@
 //   degrees (the game rolls it by up to ten degrees either way, at random, each frame).
 // - **Armour** (`RtcwFigurePose::armour`): each plate in the form `damage` picks, on its tag of
 //   the torso (a skeletal body's), on its first frame, scaled with the figure.
+// - **The loper's spinner** (`RtcwFigure::spinner`): on the legs' `tag_spinner` (a skeletal
+//   body's), on its first frame, turned `spinner_yaw` degrees about its up axis. It turns as the
+//   clock runs (`rtcw_spinner_yaw`: 0.3 degrees a millisecond, backwards) and a dead loper's stops
+//   back at its rest, as in the game.
 // - **Materials**: a surface takes the material its part's skin names (the first pair naming it),
 //   else none (the default); a part with no skin takes its model's own. A skeletal body is
 //   dressed by the legs' skin. The surface `h_blink` (eyelids over the eyes) is drawn only while
@@ -48,6 +53,7 @@
 // ge:keywords rtcw figure pose pose_rtcw_figure rtcw_clip_frames clip frame-pair loop tag_head
 // ge:keywords tag_torso playerscale accessory belt hat blink h_blink skeletal mds mesh
 // ge:keywords tag_weapon held-weapon tag_flash tag_barrel muzzle-flash barrel-roll unscale
+// ge:keywords loper spinner tag_spinner rtcw_spinner_yaw
 // ge:skill classic morph
 // ge:test tests/rtcw_figure_pose_test.cpp
 #pragma once
@@ -72,17 +78,22 @@ struct RtcwFigurePose {
   int legs_clip = -1, torso_clip = -1;  // clips of the figure's table; -1: frame 0
   int32_t legs_ms = 0, torso_ms = 0;    // since each began
   bool blink = false;
+  morph::FramePair head_frames;            // the face's frames (rtcw_figure_head.hpp)
   const RtcwHeldWeapon* weapon = nullptr;  // nothing in the hand
   bool flash = false;
   float flash_roll = 0, barrel_roll = 0;  // degrees
   const RtcwArmour* armour = nullptr;     // a heavy cast's plates (rtcw_figure_armour.hpp)
   int32_t damage = 0;                     // the cast's damage bits
+  float spinner_yaw = 0;                  // degrees (rtcw_spinner_yaw)
 };
+
+// The loper's spinner's turn `ms` into the game's clock, in degrees; 0 for a dead loper.
+float rtcw_spinner_yaw(int32_t ms, bool dead);
 
 // One surface as drawn: its vertices in the figure's space.
 struct RtcwMesh {
   std::string part;     // "body", "legs", "torso", "head", the accessory's tag, "weapon", "barrel",
-                        // "flash", "armour"
+                        // "flash", "armour", "spinner"
   std::string surface;  // as the model names it
   std::string material;                   // empty: the default
   std::vector<float> positions, normals;  // xyz a vertex

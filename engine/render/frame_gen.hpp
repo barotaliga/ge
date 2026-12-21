@@ -27,6 +27,7 @@
 #pragma once
 
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 
@@ -52,6 +53,11 @@ struct FrameGen {
   uint32_t current = 0;   // the frame slot the game draws into now
   bool previous = false;  // whether the other slot holds the last drawn frame
   bool made = false;      // whether `output` holds a made frame
+  // The side path's GPU time (its command buffers finished since the last run_frame_gen), ms;
+  // NaN before any has finished. The game renderer's GPU span does not include it.
+  double side_gpu_ms = std::numeric_limits<double>::quiet_NaN();
+  double side_gpu_sum = 0;  // over the made frames since the last log line
+  uint32_t side_gpu_frames = 0;
 };
 
 // The side device, the pack and the show pipelines (added to the manifest); `surface_format` is

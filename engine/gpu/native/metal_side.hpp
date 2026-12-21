@@ -167,6 +167,11 @@ class MetalSide {
   // next command buffer on it waits on Dawn's end-of-access events.
   bool give_back(ImageId image, Device& dawn, std::string* why);
 
+  // The GPU time of the side path's command buffers that finished since the last call (ms, from
+  // each buffer's GPU start to end; the game renderer's own GPU span does not count them) and how
+  // many there were. 0 and 0 where there is no Metal.
+  void take_gpu_time(double* ms, uint32_t* buffers);
+
   struct Impl;
 
  private:

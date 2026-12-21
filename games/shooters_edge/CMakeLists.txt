@@ -504,6 +504,9 @@ target_link_libraries(shooters_edge_client PUBLIC shooters_edge_server shooters_
 # kQ2Replay in q2/net/q2_tv.cpp), and that library links the client: the two are a cycle, said
 # here so CMake repeats them on the link line, as a one-pass linker (GNU ld) needs.
 target_link_libraries(shooters_edge_client PUBLIC shooters_edge_classic)
+# The client reads recordings and sends voice through the clients' shared base (demo streams,
+# the voice sender), which a build with no classic protocol module would otherwise never link.
+target_link_libraries(shooters_edge_client PUBLIC shooters_edge_netbase)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS shooters_edge_client)
 # The QuakeWorld bundle's configs, the pack `cfg_nquake` lays under the player's settings
 # (q1/client/nquake.hpp; q1/client/nq/README.md says which files and their licence).

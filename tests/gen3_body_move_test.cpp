@@ -13,6 +13,7 @@
 
 #include "check.hpp"
 #include "gen3/body_move.hpp"
+#include "shooter/collision_sets.hpp"
 
 namespace g3 = ge::gen3;
 using ge::shooter::Vec3f;
@@ -115,4 +116,53 @@ TEST(the_legs_way_the_corpse_and_the_snap) {
   CHECK(near(g3::corpse_slow({30, 0, 0}).x, 10));
   CHECK(g3::snap_whole(2.5f) == 2 && g3::snap_whole(3.5f) == 4 && g3::snap_whole(-2.5f) == -2);
   CHECK(g3::snap_whole(2.6f) == 3 && g3::snap_whole(-0.4f) == 0);
+}
+
+TEST(the_grip_divides_the_grounds_pull_and_the_room_caps_it_twice) {
+  using ge::gen3::grip_pull;
+  const ge::gen3::MoveWish wish{{1, 0, 0}, 320};
+  // 10 x 0.05 x 320 = 160 offered; a grip of 2 halves it on the ground, not in the air.
+  CHECK(grip_pull({}, wish, 10, 0.05f, true, 2).x == 80);
+  CHECK(grip_pull({}, wish, 10, 0.05f, false, 2).x == 160);
+  // A grip under 1 widens the gain past the room, which caps it again.
+  CHECK(grip_pull({200, 0, 0}, wish, 10, 0.05f, true, 0.5f).x == 320);
+  // A plain grip is the plain pull.
+  const ge::shooter::Vec3f v{13.25f, -7, 0};
+  const auto a = grip_pull(v, wish, 10, 0.008f, true, 1);
+  const auto b = ge::gen3::pull(v, wish, 10, 0.008f);
+  CHECK(a.x == b.x && a.y == b.y && a.z == b.z);
+}
+
+TEST(a_slope_keeps_speed_by_the_games_rule) {
+  using ge::gen3::slope_keep;
+  using ge::gen3::SlopeKeep;
+  const ge::shooter::Vec3f ramp{0, -0.6f, 0.8f};
+  const ge::shooter::Vec3f up_it{0, 300, 0};
+  const auto always = slope_keep(up_it, ramp, 1.001f, SlopeKeep::always);
+  const auto plain = ge::gen3::along_plane(up_it, ramp, 1.001f);
+  CHECK(always.velocity.y == plain.y && always.velocity.z == plain.z && !always.stopped);
+  CHECK(slope_keep(up_it, ramp, 1.001f, SlopeKeep::ahead).velocity.y == plain.y);
+  // Straight into a flat floor: nothing left across it. The turned velocity is kept (its small
+  // rise stays) and the walk stops under both rules that ask.
+  const ge::shooter::Vec3f down{0, 0, -100};
+  const ge::shooter::Vec3f floor{0, 0, 1};
+  const auto across = slope_keep(down, floor, 1.001f, SlopeKeep::across);
+  CHECK(across.stopped && across.velocity.x == 0 && across.velocity.y == 0);
+  CHECK(across.velocity.z > 0 && across.velocity.z < 0.2f);
+  const auto ahead = slope_keep(down, floor, 1.001f, SlopeKeep::ahead);
+  CHECK(ahead.stopped && ahead.velocity.z == across.velocity.z);
+  // Square into a slope the turned velocity points back the way it came: the ahead rule keeps it
+  // unscaled, a crawl off the face.
+  const ge::shooter::Vec3f into = ramp * -300.0f;
+  const auto kept = slope_keep(into, ramp, 1.001f, SlopeKeep::ahead);
+  const auto turned = ge::shooter::q3_clip_velocity(into, ramp, 1.001f);
+  CHECK(kept.velocity.y == turned.y && kept.velocity.z == turned.z && !kept.stopped);
+  CHECK(ge::shooter::length(kept.velocity) < 1);
+}
+
+TEST(a_step_up_is_sized_for_the_view) {
+  CHECK(ge::gen3::step_size_class(0) == 0 && ge::gen3::step_size_class(2) == 0);
+  CHECK(ge::gen3::step_size_class(2.5f) == 1 && ge::gen3::step_size_class(6.9f) == 1);
+  CHECK(ge::gen3::step_size_class(7) == 2 && ge::gen3::step_size_class(11) == 3);
+  CHECK(ge::gen3::step_size_class(15) == 4 && ge::gen3::step_size_class(18) == 4);
 }

@@ -46,11 +46,10 @@ std::vector<uint8_t> read_bytes(ge::gpu::Device& d, const wgpu::Texture& t, uint
                                    }));
   if (!mapped) return {};
   const auto* p = static_cast<const uint8_t*>(buffer.GetConstMappedRange(0, bd.size));
-  std::vector<uint8_t> out;
-  for (uint32_t y = 0; y < h; ++y) {
-    const size_t at = size_t{y} * row;
-    out.insert(out.end(), p + at, p + at + (size_t{w} * bpp));
-  }
+  const size_t packed = size_t{w} * bpp;
+  std::vector<uint8_t> out(packed * h);
+  for (uint32_t y = 0; y < h; ++y)
+    std::memcpy(out.data() + (size_t{y} * packed), p + (size_t{y} * row), packed);
   return out;
 }
 

@@ -110,6 +110,7 @@ void run(gl::Lab& lab) {
   bc.bots = static_cast<int>(lab.arg_num("sebots"));
   bc.team = teams ? "red" : "bots";
   bc.skills = {lab.arg("skill")};
+  if (const std::string f = lab.arg("features"); !f.empty()) bc.features = {f};
   bc.basedir = root.string();
   bc.seed = static_cast<uint32_t>(lab.arg_num("seed"));
   bc.address = gn::sim_address(0, kPortQ3);
@@ -223,6 +224,7 @@ const gl::LabSpec kSpec{
      {"gametype", "0",
       "g_gametype: 0 free for all (1 against 1 is a duel), 3 team deathmatch, 4 capture the flag "
       "(captures counted; play a flag map such as q3ctf1)"},
+     {"features", "", "the sebots' features over their skill's (\"-duelhunt,+hotspam\")"},
      {"ping", "40", "each sebot's round trip to the server, ms"},
      {"seed", "1", "the sebots' hands' seed"},
      {"root", "", "a folder holding the game's baseq3 with its packs (none: the hall)"},

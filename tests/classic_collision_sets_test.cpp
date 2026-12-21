@@ -16,6 +16,7 @@
 // ge:keywords test collision-set pairing cr_physics ground-reach air-step overbounce steep
 // ge:keywords trace-rules margin remix q1 q2 q3
 // ge:skill classic shooter testing
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -360,4 +361,104 @@ TEST(the_steep_plane_only_quake3s_set_keeps) {
     CHECK_MSG(b.body.found == sh::CollideFound::steep, std::string(id));
     CHECK(b.body.ground == (id == "q3" ? sh::CollideGround::steep : sh::CollideGround::none));
   }
+}
+
+namespace {
+
+// A world of upright boxes for the step's cases: the box swept against each, grown by the
+// player's box, by the slab test; a start inside one is in a solid.
+struct Blocks {
+  struct Block {
+    Vec3f lo, hi;
+  };
+  std::vector<Block> blocks;
+  static sh::CollideTrace sweep(void* ctx, Vec3f start, Vec3f end) {
+    const auto& self = *static_cast<const Blocks*>(ctx);
+    const Vec3f mins = sh::kPlayerMins, maxs = sh::kPlayerMaxs;
+    sh::CollideTrace best;
+    best.end = end;
+    for (const Block& k : self.blocks) {
+      const Vec3f lo{k.lo.x - maxs.x, k.lo.y - maxs.y, k.lo.z - maxs.z};
+      const Vec3f hi{k.hi.x - mins.x, k.hi.y - mins.y, k.hi.z - mins.z};
+      bool inside = true;
+      for (int i = 0; i < 3; ++i) inside = inside && start[i] > lo[i] && start[i] < hi[i];
+      if (inside) {
+        best.start_solid = best.all_solid = true;
+        best.fraction = 0;
+        best.end = start;
+        return best;
+      }
+      float enter = 0, leave = 1;
+      int axis = -1;
+      float sign = 0;
+      bool miss = false;
+      for (int i = 0; i < 3 && !miss; ++i) {
+        const float d = end[i] - start[i];
+        if (d == 0) {
+          miss = start[i] <= lo[i] || start[i] >= hi[i];
+          continue;
+        }
+        float t0 = (lo[i] - start[i]) / d, t1 = (hi[i] - start[i]) / d;
+        float s = -1;
+        if (t0 > t1) {
+          std::swap(t0, t1);
+          s = 1;
+        }
+        if (t0 > enter) {
+          enter = t0;
+          axis = i;
+          sign = s;
+        }
+        leave = std::min(leave, t1);
+        miss = enter >= leave;
+      }
+      if (miss || axis < 0 || enter >= best.fraction) continue;
+      const float len = length(end - start);
+      best.fraction = std::max(0.0f, enter - 0.125f / len);
+      best.normal = {};
+      best.normal[axis] = sign;
+      best.end = start + (end - start) * best.fraction;
+      best.entity = 0;
+    }
+    return best;
+  }
+};
+
+// The floor at 0, a step 8 high from x 100 on, and a ceiling 10 over the standing box's head
+// short of the step. Quake III Arena's own step rises the 10 there is room for and climbs; a set
+// told to rise a whole step or not at all finds the raised box in the ceiling and stays below.
+sh::CollideBody step_body(Blocks& w, uint32_t options) {
+  w.blocks = {{{-512, -512, -16}, {512, 512, 0}},
+              {{100, -512, 0}, {512, 512, 8}},
+              {{-512, -512, 66}, {90, 512, 128}}};
+  sh::CollideBody b;
+  b.ctx = &w;
+  b.trace = &Blocks::sweep;
+  b.origin = {100 - 17, 0, 24.0625f};
+  b.velocity = {300, 0, 0};
+  b.seconds = 0.1f;
+  b.options = options;
+  b.settle = true;
+  sh::q3_collision().find_ground(b);
+  return b;
+}
+
+}  // namespace
+
+TEST(a_whole_step_or_none_under_the_full_step_switch) {
+  Blocks w;
+  sh::CollideBody own = step_body(w, 0);
+  CHECK(own.ground == sh::CollideGround::walk);
+  sh::q3_collision().move(own, sh::CollideMedium::ground, false);
+  CHECK(own.stepped && own.origin.x > 100 - 15 && std::fabs(own.origin.z - 32) < 0.2f);
+
+  sh::CollideBody full = step_body(w, sh::kCollideFullStep);
+  sh::q3_collision().move(full, sh::CollideMedium::ground, false);
+  CHECK(!full.stepped && full.origin.x < 100 - 15 && full.origin.z == 24.0625f);
+
+  // With the ceiling gone the whole step is taken, up 18 and back down 18 onto the step.
+  sh::CollideBody open = step_body(w, sh::kCollideFullStep);
+  w.blocks.pop_back();
+  sh::q3_collision().move(open, sh::CollideMedium::ground, false);
+  CHECK(open.stepped && open.origin.x > 100 - 15 && std::fabs(open.origin.z - 32) < 0.2f);
 }

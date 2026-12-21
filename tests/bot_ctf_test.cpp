@@ -6,9 +6,11 @@
 // ge:summary Tests capture the flag's split of parts and where each part sends a member
 // ge:keywords test ctf capture-the-flag ctf_role ctf_target carrier escort defend recover
 // ge:skill bots testing
+#include <array>
 #include <vector>
 
 #include "bot/brain/ctf.hpp"
+#include "bot/brain/ctf_map.hpp"
 #include "bot/brain/fighter.hpp"
 #include "bot/brain/team.hpp"
 #include "check.hpp"
@@ -85,6 +87,17 @@ TEST(the_carrier_runs_home_and_the_others_escort_or_keep_the_base) {
   CHECK(sb::ctf_target(v, t, 1, r[1], to) && to.x == 1200);  // to the carrier
 }
 
+TEST(an_escort_that_cannot_see_the_carrier_meets_him_at_home) {
+  // Not after the flag's last seen place (the stand he took it from): stood on, it is empty.
+  sb::CtfView v = view();
+  v.theirs.state = sb::CtfFlagState::carried;
+  v.theirs.carrier = 3;
+  auto t = team({100, 600, 1200, 1800});
+  t[2].known = false;
+  sh::Vec3f to;
+  CHECK(sb::ctf_target(v, t, 3, sb::CtfRole::escort, to) && to.x == 0);
+}
+
 TEST(a_dropped_flag_of_its_own_is_touched_by_the_nearest) {
   sb::CtfView v = view();
   v.ours.state = sb::CtfFlagState::dropped;
@@ -150,4 +163,13 @@ TEST(the_carrier_calls_its_taking_and_its_capture_and_a_seen_taker_is_called) {
   v.ours.at_known = true;
   sb::ctf_calls(f, {0, 0, 0}, 3);  // two calls at once: the newer (its flag taken) is said
   CHECK(f.outbox.size() == 2 && f.outbox.back() == "enemy has our flag");
+}
+
+TEST(the_bases_are_the_maps_flag_items) {
+  ge::brush::Map map;
+  map.entities.push_back({{{"classname", "item_flag_team2"}, {"origin", "1000 0 24"}}});
+  map.entities.push_back({{{"classname", "item_flag_team1"}, {"origin", "-1000 16 24"}}});
+  std::array<sh::Vec3f, 2> b{};
+  CHECK(ge::shooterbots::ctf_bases(map, b));
+  CHECK(b[0].x == -1000 && b[0].y == 16 && b[1].x == 1000);
 }

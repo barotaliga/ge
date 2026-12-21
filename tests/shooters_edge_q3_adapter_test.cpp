@@ -36,7 +36,7 @@ TEST(the_game_has_a_row_and_the_window_plays_it) {
   CHECK(content != nullptr);
   if (content != nullptr) {
     CHECK(cl::plays(*content));
-    CHECK(!cl::remixes(*content));  // its matches are its own server's: nothing to remix yet
+    CHECK(!cl::remixes(*content));  // its matches are its own server's: never the other game
   }
   CHECK(cl::remixes(ge::classic::content::q1_profile()));
   // Its rules are the module's own, its matches its own server's: no program, no first map.

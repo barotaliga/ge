@@ -432,6 +432,13 @@ void noroute_watch(Fighter& f, sh::Vec3f me, double t, int32_t no_route_to, int3
     f.poke = -1;
     f.goal_node = -1;  // the goal planned again, over the bridge now out
   }
+  // A rocket arena's search (knowledge.hpp `explore_node`) to a node the pilot finds no way to:
+  // another node at the next think.
+  if (f.arena_round && item < 0 && no_route_to >= 0 && no_route_to == f.explore_node) {
+    f.explore_node = -1;
+    f.goal_node = -1;
+    return;
+  }
   if (item < 0 || no_route_to < 0) return;
   f.stats.noroute++;
   const sb::NavGraph& g = *p.g;
