@@ -123,6 +123,26 @@ void Reverb::control() {
   norm_ = std::sqrt(mean / (0.0472f * kRate * decay_));
 }
 
+bool Reverb::gone_dry() const { return dry(target_) && wet_ < 1e-5f && echo_ > 0.99999f; }
+
+void Reverb::rest() {
+  for (auto& line : line_) std::fill(line.begin(), line.end(), 0.0f);
+  std::fill(early_.begin(), early_.end(), 0.0f);
+  for (auto& d : diffuse_) std::fill(d.begin(), d.end(), 0.0f);
+  lp_.fill(0);
+  tap_lp_.fill(0);
+  quiet_ = unsent_ = 0;
+  resting_ = true;
+}
+
+// A dry room whose tail has died stops running, its lines cleared for the next.
+void Reverb::stop() {
+  rest();
+  active_ = resting_ = false;
+  echo_ = 1;
+  tap_gain_.fill(0);
+}
+
 void Reverb::process(const float* in, float* l, float* r, int n) {
   if (!active_) return;
   const int esize = static_cast<int>(early_.size());
@@ -130,6 +150,14 @@ void Reverb::process(const float* in, float* l, float* r, int n) {
   for (int f = 0; f < n; ++f) {
     if (ctl_ == 0) control();
     if (++ctl_ == kControl) ctl_ = 0;
+    const float sent = in[f] < 0 ? -in[f] : in[f];
+    if (resting_ && sent < kSilent) {
+      if (ctl_ != 0 || !gone_dry()) continue;
+      stop();
+      return;
+    }
+    resting_ = false;
+    if (sent > sent_) sent_ = sent;
     early_[static_cast<size_t>(early_write_)] = in[f];
     float el = 0, er = 0;
     for (size_t k = 0; k < kEarlyTaps; ++k) {
@@ -180,22 +208,18 @@ void Reverb::process(const float* in, float* l, float* r, int n) {
     if (a > peak_) peak_ = a;
     if (b > peak_) peak_ = b;
     if (ctl_ == 0) {
-      // A dry room whose tail has died stops running, its lines cleared for the next.
-      if (dry(target_) && peak_ < kSilent && wet_ < 1e-5f && echo_ > 0.99999f) {
-        if (++quiet_ > kRate / kControl / 2) {
-          active_ = false;
-          echo_ = 1;
-          for (auto& line : line_) std::fill(line.begin(), line.end(), 0.0f);
-          std::fill(early_.begin(), early_.end(), 0.0f);
-          for (auto& d : diffuse_) std::fill(d.begin(), d.end(), 0.0f);
-          lp_.fill(0);
-          tap_lp_.fill(0);
-          tap_gain_.fill(0);
-          return;
-        }
-      } else {
-        quiet_ = 0;
+      const int half_second = kRate / kControl / 2;  // longer than any line
+      quiet_ = peak_ < kSilent ? quiet_ + 1 : 0;
+      unsent_ = sent_ < kSilent ? unsent_ + 1 : 0;
+      if (quiet_ > half_second && gone_dry()) {
+        stop();
+        return;
       }
+      // Nothing sent and nothing heard: the lines are left alone until something is sent. Left
+      // ringing they would fall into numbers too small for a CPU to multiply at speed, and
+      // silence would cost more than sound.
+      if (quiet_ > half_second && unsent_ > half_second) rest();
+      sent_ = 0;
       peak_ = 0;
     }
   }
