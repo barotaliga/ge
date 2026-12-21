@@ -27,6 +27,7 @@ GUN = {
     "hl": (24, 24, -22), "hlr": (0, 10, 0), "hl_free": (0,),
     "er": (-0.5, -0.75, -0.55), "el": (0.0, 0.75, -0.8),
     "flap": (0, 0), "limp": (0,),  # limp 1: hands and feet hang as their limbs do
+    "clutch": (0,),  # 1: the weapon goes where the right hand does, not the hand where it is
 }
 AXE = dict(
     GUN,
@@ -288,8 +289,8 @@ def falls():
                 gun=(44, -34, 7), gunr=(-70, 2, 84), gunin=(0, 0, 1), axe=(-70, -58, 4), axer=(20, 0, 90), axein=(0, 0, 1),
                 hr=(-20, -50, 7), hrr=(-60, 0, 90), hl=(-24, 18, 32), hlr=(-60, 0, 0), er=(0, -0.8, -0.2), el=(-0.2, 0.9, -0.2))
     out["deathe"] = curve({
-        0: plus(with_(g, **LET_GO), pel=(-8, 0, 6), pelr=(0, 26, 0), spr=(0, -22, 0), head=(0, -20, 0), fl=(12, 0, 16, 0, 20, 0), fr=(26, 0, 14, 20, 30, 0),
-                hr=(16, -4, 14), hl=(12, 6, 14), gun=(6, 6, 8), gunr=(30, 20, 40), flap=(40, 0)),
+        0: plus(g, pel=(-8, 0, 6), pelr=(0, 26, 0), spr=(0, -22, 0), head=(0, -20, 0), fl=(12, 0, 16, 0, 20, 0), fr=(26, 0, 14, 20, 30, 0),
+                gun=(3, 3, 8), gunr=(14, 16, 18), flap=(40, 0)),
         2: with_(lie, pel=(-14, 0, -26), pelr=(6, 44, -4), spr=(0, -34, 2), head=(-6, -30, 0), fl=(46, 20, 46, 20, 50, 0), fr=(50, -16, 40, -16, 50, 0),
                  hr=(38, -36, 88), hl=(36, 40, 92), gun=(46, -10, 66), gunr=(-20, 30, 50), flap=(30, 0), limp=(0.3,), axe=(-54, -30, 60), axer=(-40, 20, 20)),
         4: with_(lie, pel=(-6, 2, -82), pelr=(12, 62, -6), spr=(2, -16, 4), head=(-10, -36, 0), fl=(48, 26, 32, 40, 60, 0), fr=(52, -8, 28, -30, 60, 0),
@@ -309,6 +310,12 @@ def falls():
                  fl=(34, 24, 14, 26, 30, 0), axe=(34, -46, 34), axer=(90, -60, 60), gun=(-54, 34, 40), gunr=(80, 20, 80), limp=(0.4,)),
         6: with_(lie, spr=(-6, 12, 0), head=(-20, -18, 0), fr=(62, -8, 26, -40, 76, 0)),
         8: lie}, 9)
+    # The right hand clutches its weapon while the body goes down and lets it go near the floor: a
+    # body that turns limp a third of the way through (../SPEC.md) falls with it in the hand.
+    for name, last in {"axdeth": 3, "deatha": 4, "deathb": 3, "deathc": 5, "deathd": 3, "deathe": 3}.items():
+        for i, q in enumerate(out[name]):
+            q["holds"] = "axe" if name == "axdeth" else "gun"
+            q["clutch"] = (1.0 if i <= last else 0.45 if i == last + 1 else 0.0,)
     return out
 
 

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.hpp"
@@ -41,9 +42,9 @@ TEST(its_frames_are_the_games_in_the_games_order) {
   const mo::Model& m = warden().body;
   CHECK(m.frames.size() == 143);
   if (m.frames.size() != 143) return;
-  const std::pair<size_t, const char*> named[] = {{0, "axrun1"},   {12, "stand1"}, {17, "axstnd1"},
-                                                  {41, "axdeth1"}, {102, "deathe9"}, {103, "nailatt1"},
-                                                  {107, "rockatt1"}, {113, "shotatt1"}, {142, "axattd6"}};
+  const std::pair<size_t, const char*> named[] = {
+      {0, "axrun1"},     {12, "stand1"},    {17, "axstnd1"},   {41, "axdeth1"}, {102, "deathe9"},
+      {103, "nailatt1"}, {107, "rockatt1"}, {113, "shotatt1"}, {142, "axattd6"}};
   for (const auto& [at, name] : named) CHECK_MSG(m.frames[at].name == name, m.frames[at].name);
   for (size_t i = 0; i < m.frames.size(); i++)
     CHECK(m.frames[i].group == int(i) && m.frames[i].interval == 0);
@@ -53,9 +54,10 @@ TEST(it_stands_in_the_players_box_and_lies_down_dead) {
   const cl::OwnFigure& f = warden();
   if (f.body.frames.size() != 143) return;
   const mo::Frame& stand = f.body.frames[f.parts.stand];
-  CHECK(std::fabs(stand.min[2] + 24) < 1.0f);           // the soles on the floor
-  CHECK(stand.max[2] > 26 && stand.max[2] < 32);        // the head inside the box
-  for (const size_t last : {size_t{49}, size_t{60}, size_t{69}, size_t{84}, size_t{93}, size_t{102}}) {
+  CHECK(std::fabs(stand.min[2] + 24) < 1.0f);     // the soles on the floor
+  CHECK(stand.max[2] > 26 && stand.max[2] < 32);  // the head inside the box
+  for (const size_t last :
+       {size_t{49}, size_t{60}, size_t{69}, size_t{84}, size_t{93}, size_t{102}}) {
     const mo::Frame& dead = f.body.frames[last];
     CHECK_MSG(dead.max[2] < 8 && dead.min[2] > -27, dead.name);  // down, and not under the floor
   }
@@ -92,10 +94,33 @@ TEST(its_picture_carries_the_two_dyes) {
     if (region == cl::kOwnShirt) CHECK(rgba[i * 4] == 4 * 16 + step);
     if (region == cl::kOwnPants) CHECK(rgba[i * 4] == 13 * 16 + 15 - step);
   }
-  ge::assets::Image half = f.picture;
-  std::vector<uint8_t> marks = f.marks;
-  cl::halve_own_picture(half, marks);
-  CHECK(half.width * 2 == f.picture.width && marks.size() * 4 == f.marks.size());
+}
+
+TEST(a_figure_far_off_is_drawn_from_a_smaller_picture) {
+  const cl::OwnFigure& f = warden();
+  if (f.marks.empty()) return;
+  // Each half the one before, the dyes kept: the shirt's and the pants' shares and mean tones.
+  const auto dye = [](const std::vector<uint8_t>& marks, uint8_t region) {
+    double n = 0, tone = 0;
+    for (const uint8_t m : marks)
+      if ((m & 0xf0) == region) n++, tone += m & 15;
+    return std::pair{n / double(marks.size()), n > 0 ? tone / n : 0};
+  };
+  int width = f.picture.width;
+  for (const cl::OwnPicture& p : f.smaller) {
+    width /= 2;
+    CHECK(p.image.width == width && p.marks.size() == size_t(width) * size_t(p.image.height));
+    CHECK(p.image.rgba.size() == p.marks.size() * 4);
+    for (const uint8_t region : {cl::kOwnShirt, cl::kOwnPants}) {
+      const auto [share, tone] = dye(p.marks, region);
+      const auto [was, tone_was] = dye(f.marks, region);
+      CHECK(std::fabs(share - was) < 0.05 && std::fabs(tone - tone_was) < 0.5);
+    }
+  }
+  // Close by the whole picture, across a hall the smallest, a step for each doubling between.
+  CHECK(f.texels_a_metre > 200 && f.texels_a_metre < 900);
+  CHECK(cl::own_picture_step(400, 400) == 0 && cl::own_picture_step(400, 200) == 1);
+  CHECK(cl::own_picture_step(400, 100) == 2 && cl::own_picture_step(400, 5) == 3);
 }
 
 TEST(it_stands_in_for_what_is_made_from_the_figure) {
@@ -111,7 +136,9 @@ TEST(it_stands_in_for_what_is_made_from_the_figure) {
   CHECK(cl::own_figure_model(f, "progs/h_player.mdl", kNoPack, m, &own) && own);
   CHECK(m.frames.size() == 1 && std::fabs(m.frames[0].min[2]) < 1e-3f);
   CHECK(!cl::own_figure_model(f, "progs/w_rock.mdl", kNoPack, m, &own));  // no pickup in the pack
-  CHECK(!cl::own_figure_model(f, "progs/armor.mdl", kNoPack, m, &own));
+  // The game's other models keep their own pictures.
+  own = true;
+  CHECK(!cl::own_figure_model(f, "progs/armor.mdl", kNoPack, m, &own) && !own);
   CHECK(f.unarmed.vertex_count() < f.body.vertex_count() && f.unarmed.frames.size() == 143);
 }
 

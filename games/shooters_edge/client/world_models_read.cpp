@@ -9,6 +9,7 @@
 
 #include "prof/zones.hpp"
 #include "shooters_edge/client/burning.hpp"
+#include "shooters_edge/client/own_rig.hpp"
 #include "shooters_edge/client/ragdoll_gore.hpp"
 #include "shooters_edge/client/ragdoll_rigs.hpp"
 
@@ -453,7 +454,8 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
   };
   // A figure of our own (r_player_model) stands in for the game's, and for every visible weapon
   // made from it, even where the files hold one (theirs is placed in the game's figure's hands).
-  // Its one picture is a skin-only model, listed the first time a kind wears it.
+  // Its one picture is a skin-only model, listed the first time a kind wears it, its smaller
+  // copies after it.
   uint32_t own_picture = ModelKind::kNone;
   const auto own_stand_in = [&](const std::string& path, OpenedModel& out, bool& wears) {
     if (load.own_figure == nullptr || own_player != kPlayerModel) return false;
@@ -499,6 +501,8 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
     std::string error;
     bool wears_own = false;  // our own figure's picture
     const bool from_own = own_stand_in(name, read_now, wears_own);
+    // What the memo keeps it by: the game's own and each figure's stand-in apart.
+    const std::string kept_as = from_own ? name + "@" + load.own_figure->name : name;
     if (load.memo != nullptr && !from_own)
       if (const auto it = load.memo->opened.find(name); it != load.memo->opened.end())
         kept = it->second.get();
@@ -567,13 +571,18 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
       if (wears_own) {
         if (own_picture == ModelKind::kNone) {
           own_picture = uint32_t(morphs.size());
-          gr::MorphSkin& skin = morphs.emplace_back().skin;
-          skin.width = uint32_t(load.own_figure->picture.width);
-          skin.height = uint32_t(load.own_figure->picture.height);
-          skin.rgba = load.own_figure->picture.rgba;
-          skin.marks = load.own_figure->marks;
+          const auto list = [&](const ge::assets::Image& image, const std::vector<uint8_t>& marks) {
+            gr::MorphSkin& skin = morphs.emplace_back().skin;
+            skin.width = uint32_t(image.width);
+            skin.height = uint32_t(image.height);
+            skin.rgba = image.rgba;
+            skin.marks = marks;
+          };
+          list(load.own_figure->picture, load.own_figure->marks);
+          for (const ge::classic::OwnPicture& p : load.own_figure->smaller) list(p.image, p.marks);
         }
         k.worn = own_picture;
+        k.worn_texels_m = load.own_figure->texels_a_metre;
       }
       k.first = uint32_t(morphs.size());
       k.frames = models::frame_groups(model);
@@ -585,7 +594,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
       k.synced = model.synced;
       bool any_stand_in = false;
       for (size_t s = 0; s < std::max<size_t>(1, model.skins.size()); s++) {
-        morphs.push_back(made_morph(load.memo, name, model, palette, s));
+        morphs.push_back(made_morph(load.memo, kept_as, model, palette, s));
         if (!m.skin_fullbrights) models::plain_fullbrights(morphs.back().skin);
         if (s == 0) k.glow_share = models::glow_colour(morphs.back().skin, k.glow_rgb);
         if (s < opened.skins.size() && opened.skins[s].width > 0) {
@@ -605,10 +614,17 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
         k.death_step = death_steps(frame_names);
         k.death_length = death_lengths(frame_names);
         k.spare = uint32_t(model.frames.size());
-        // Its bones from its own frames, once a model across maps (ragdoll_rigs.hpp).
+        // Its bones: our own figure's skeleton, else from its own frames, once a model across maps
+        // (ragdoll_rigs.hpp).
+        if (from_own) {
+          k.rig = own_rig(*load.own_figure, model);
+          k.pieces = own_pieces(*load.own_figure, model);
+        }
         RigLater* rig_kept = nullptr;
-        if (load.memo != nullptr) rig_kept = &load.memo->rigs[name];
-        if (rig_kept != nullptr && rig_kept->valid()) {
+        if (load.memo != nullptr) rig_kept = &load.memo->rigs[kept_as];
+        if (k.rig.valid()) {
+          // Known already.
+        } else if (rig_kept != nullptr && rig_kept->valid()) {
           k.rig = *rig_kept;
         } else {
           k.rig = ragdoll_rig_later(morphs[k.first], k.spare);
@@ -653,8 +669,8 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
         // leave behind, pieces of their own; Quake II's weapon is a model of its own.
         const mo::Model unarmed = wears_own  ? load.own_figure->unarmed
                                   : k.player ? ge::classic::largest_piece(ge::classic::without_arms(
-                                                 ge::classic::largest_piece(model), kArms))
-                                           : ge::classic::without_arms(model, kFigureArms);
+                                                   ge::classic::largest_piece(model), kArms))
+                                             : ge::classic::without_arms(model, kFigureArms);
         if (unarmed.indices.size() < model.indices.size()) {
           k.unarmed = uint32_t(morphs.size());
           for (size_t s = 0; s < std::max<size_t>(1, unarmed.skins.size()); s++)

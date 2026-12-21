@@ -354,6 +354,10 @@ struct ModelKind {
   // The skin-only model its picture is in: a weapon of a figure's folder, or a model a figure of
   // our own stands in for (ModelLoad::own_figure: one picture for them all).
   uint32_t worn = ~0u;
+  // A figure of our own's picture: its texels a metre, its smaller copies the models after `worn`
+  // (ge::classic::own_picture_step picks one by how large the figure is on the screen). 0: one
+  // alone.
+  double worn_texels_m = 0;
   // A Quake player's figure from another game: its folder's `weapon.md2` (an index into the
   // figure kinds, in its own picture), drawn in its hand on the same frame; kNone: none.
   uint32_t held = kNone;
@@ -365,6 +369,9 @@ struct ModelKind {
   const ge::ragdoll::Shape* ragdoll = nullptr;
   // Its bones derived from its own frames (ragdoll_rigs.hpp; null or not `derived`: `ragdoll`).
   RigLater rig;
+  // A figure of our own (own_rig.hpp, `rig` its skeleton): the piece each vertex is in, 0 the body,
+  // another number each thing it holds or carries; empty: all body.
+  std::vector<uint8_t> pieces;
   std::vector<uint8_t> death_step, death_length;
   uint32_t spare = kNone;
 };
@@ -545,6 +552,8 @@ struct InPlace {
   double light = 1;
   bool flat = false, roll_hack = false;
   int self = 0;
+  // The view's height, pixels (0: not told): how large a figure stands in the picture.
+  uint32_t view_px = 0;
   // The models' ground shadows (model_shadow.hpp's mode: 0 none, 1 under each, 2 fading).
   int shadows = 0;
   // gl_flashblend: each of the moment's lights drawn as a glow disc

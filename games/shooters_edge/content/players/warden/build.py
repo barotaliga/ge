@@ -203,7 +203,7 @@ def make(pool):
             jobs.append((i, pt[piece], nn[piece]))
             spots.append(piece)
     picture = np.zeros((SIZE, SIZE, 4), dtype=np.uint8)
-    picture[:, :] = (28, 24, 22, 255)
+    picture[:, :] = (28, 24, 22, 0)  # read by no triangle
     for s, (rgb, kind, step) in zip(spots, pool.map(painted, jobs)):
         out = np.empty((len(s), 4), dtype=np.uint8)
         out[:, :3] = np.rint(np.clip(rgb, 0, 1) * 255)
@@ -217,6 +217,23 @@ def make(pool):
             out[on, :3] = np.rint(paint.srgb(ramp) * 255)
         picture[r[s], c[s]] = out
     return p, t, uv, part_p, part_t, picture
+
+
+def kept_up(m, points, grip):
+    """A weapon still in a falling hand, turned about its grip until no point of it is below the
+    floor, then raised by what is left."""
+    at = (m @ grip)[:3]
+    for _ in range(40):
+        world = points @ m.T
+        low = world[np.argmin(world[:, 2]), :3]
+        away = low - at
+        level = np.hypot(away[0], away[1])
+        if low[2] >= 0.3 or level < 5:
+            break
+        # Up about the level line square to the way its lowest point lies.
+        axis = np.array([away[1], -away[0], 0]) / level
+        m = rig.about(rig.axis_turn(axis, 0.05), at) @ m
+    return rig.mat(np.eye(3), (0, 0, max(0.3 - (points @ m.T)[:, 2].min(), 0))) @ m
 
 
 def solved_frames(p, part_p, w):
@@ -233,11 +250,14 @@ def solved_frames(p, part_p, w):
             low = z[figure].min()
             # Lying, it rests on the floor; falling, it only never sinks through.
             lift = -low if low < 0 or q["limp"][0] > 0.95 else 0.0
+            clutched = q["holds"] if q["clutch"][0] > 0 else None
             for b in bones:
-                if b not in ("gun", "axe") or q[b + "in"][2] < 0.5:
+                if b not in ("gun", "axe") or b == clutched or q[b + "in"][2] < 0.5:
                     m[b] = rig.mat(np.eye(3), (0, 0, lift)) @ m[b]
             for i, b in carried.items():
-                if q[b + "in"][2] >= 0.5:
+                if b == clutched:
+                    m[b] = kept_up(m[b], h[part_p == i], np.append(q["gr_" + b][:3], 1))
+                elif q[b + "in"][2] >= 0.5:
                     low = z[part_p == i].min()
                     m[b] = rig.mat(np.eye(3), (0, 0, max(0.3 - low, 0))) @ m[b]
         out.append((name, m))

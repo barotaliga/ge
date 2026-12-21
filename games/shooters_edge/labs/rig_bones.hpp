@@ -259,11 +259,23 @@ inline ge::lab::Picture rig_bones_picture(const client::WorldModels& m) {
         body = &b, rig = r;
   }
   if (body == nullptr || body->mesh->positions[0].size() != body->skin.verts.size() * 3) return {};
-  const std::vector<float>& first = body->mesh->positions[0];
+  std::vector<float> first;  // the rig's rest: the first frame, or a figure of our own's stand
+  for (const d::Vec3& p : rig->rest)
+    first.insert(first.end(), {float(p.x), float(p.y), float(p.z)});
   const std::vector<uint32_t>& tri = body->mesh->indices;
   std::vector<d::Vec3> rest(body->skin.verts.size()), at(body->skin.verts.size());
   for (size_t i = 0; i < rest.size(); i++) rest[i] = d::vert(first, i);
-  ge::ragdoll::pose_skin(body->body, body->skin, at, {});
+  // The body as it was last drawn, from its spare frame: a gun it holds is turned out of the floor
+  // there, not in the points.
+  const size_t drawn = body->spare + body->slot * 2 + body->flip;
+  if (body->written > 0 && drawn < body->mesh->positions.size() &&
+      body->mesh->positions[drawn].size() == at.size() * 3)
+    for (size_t i = 0; i < at.size(); i++) {
+      const d::Vec3 p = d::vert(body->mesh->positions[drawn], i);
+      at[i] = {p.x + body->place[0], p.y + body->place[1], p.z + body->place[2]};
+    }
+  else
+    ge::ragdoll::pose_skin(body->body, body->skin, at, {});
   const std::vector<d::Bend> bends = d::bends_of(*rig, *body->mesh, body->spare, body->body);
   const int bends_h = 32 + int(bends.size()) * d::kBendRow;
   gl::Picture pic = gl::create_picture(4 * d::kPanel, d::kPanel + bends_h, {24, 26, 30});

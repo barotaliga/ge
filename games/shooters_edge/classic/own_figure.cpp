@@ -6,15 +6,18 @@
 #include "shooters_edge/classic/own_figure.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <numbers>
 #include <system_error>
 #include <utility>
 
 #include "assets/gltf.hpp"
+#include "assets/pose.hpp"
 #include "morph/carry.hpp"
 #include "morph/skeletal.hpp"
 
@@ -99,15 +102,174 @@ bool lay_frames(mo::Model& m, std::string* error) {
   return true;
 }
 
+// Where a joint of the skeleton is: the start of the bone `bone`, `out_m` metres past it (away from
+// the start of the bone `from`, as the figure is bound), moving with `bone`.
+struct JointRow {
+  std::string_view bone, from;
+  double out_m;
+};
+constexpr JointRow kJoints[size_t(OwnJoint::count)] = {
+    {"pelvis", "", 0},          {"spine", "", 0},   {"neck", "", 0},    {"head", "", 0},
+    {"head", "neck", 0.2},  // the crown: straight up off the neck
+    {"thigh_r", "", 0},         {"shin_r", "", 0},  {"foot_r", "", 0},  {"thigh_l", "", 0},
+    {"shin_l", "", 0},          {"foot_l", "", 0},  {"upper_r", "", 0}, {"fore_r", "", 0},
+    {"hand_r", "fore_r", 0.08}, {"upper_l", "", 0}, {"fore_l", "", 0},  {"hand_l", "fore_l", 0.08},
+};
+
+// The limb a bone belongs to.
+OwnLimb limb_of(std::string_view bone) {
+  const bool right = bone.ends_with("_r");
+  if (bone == "head" || bone == "neck") return OwnLimb::head;
+  if (bone == "spine" || bone == "chest" || bone.starts_with("pauld")) return OwnLimb::chest;
+  if (bone.starts_with("thigh")) return right ? OwnLimb::thigh_r : OwnLimb::thigh_l;
+  if (bone.starts_with("shin") || bone.starts_with("foot"))
+    return right ? OwnLimb::shin_r : OwnLimb::shin_l;
+  if (bone.starts_with("upper")) return right ? OwnLimb::upper_r : OwnLimb::upper_l;
+  if (bone.starts_with("fore") || bone.starts_with("hand"))
+    return right ? OwnLimb::fore_r : OwnLimb::fore_l;
+  return OwnLimb::pelvis;  // the belt's plates and cloth
+}
+
+// The skeleton's joints in every frame, posed as `mo::bake_skeletal` poses the skin.
+bool take_skeleton(const assets::Model& m, OwnSkeleton& out, std::string* error) {
+  std::array<size_t, size_t(OwnJoint::count)> bone{};
+  std::array<std::array<float, 3>, size_t(OwnJoint::count)> bound_at{};
+  const auto index = [&](std::string_view name) {
+    size_t i = 0;
+    while (i < m.joints.size() && m.joints[i].name != name) i++;
+    return i;
+  };
+  const auto start = [&](size_t joint) {
+    const float zero[3] = {0, 0, 0};
+    std::array<float, 3> at{};
+    assets::transform_point(assets::invert(m.joints[joint].inverse_bind), zero, at.data());
+    return at;
+  };
+  for (size_t j = 0; j < bone.size(); j++) {
+    bone[j] = index(kJoints[j].bone);
+    if (bone[j] >= m.joints.size()) {
+      *error = "no bone named " + std::string(kJoints[j].bone) +
+               "; next: name the skeleton's bones as content/players/SPEC.md lists them";
+      return false;
+    }
+    bound_at[j] = start(bone[j]);
+    const size_t from = kJoints[j].from.empty() ? m.joints.size() : index(kJoints[j].from);
+    if (from >= m.joints.size()) continue;
+    const std::array<float, 3> a = start(from);
+    std::array<float, 3>& p = bound_at[j];
+    float len = 0;
+    for (size_t c = 0; c < 3; c++) len += (p[c] - a[c]) * (p[c] - a[c]);
+    const float k = len > 0 ? float(kJoints[j].out_m) / std::sqrt(len) : 0;
+    for (size_t c = 0; c < 3; c++) p[c] += (p[c] - a[c]) * k;
+  }
+  std::vector<assets::Trs> local(m.joints.size());
+  std::vector<assets::Affine> global(m.joints.size()), palette(m.joints.size());
+  for (const FrameFamily& family : kOwnFamilies) {
+    const assets::Clip* clip = nullptr;
+    for (const assets::Clip& c : m.clips)
+      if (c.name == family.name) clip = &c;
+    if (clip == nullptr) {
+      *error = "no clip named " + std::string(family.name);
+      return false;
+    }
+    for (int k = 0; k < family.count; k++) {
+      assets::sample_clip(m, *clip, std::min(clip->duration_s(), k / kOwnFps), false, local);
+      assets::pose_globals(m, local, global);
+      assets::skin_palette(m, global, palette);
+      OwnSkeleton::Pose& pose = out.frames.emplace_back();
+      for (size_t j = 0; j < bone.size(); j++) {
+        float p[3];
+        assets::transform_point(palette[bone[j]], bound_at[j].data(), p);
+        // The engine's frame into the game's, as the skin's bake turns it.
+        pose[j] = {float(double(p[2]) * kOwnUnitsAMetre), float(-double(p[0]) * kOwnUnitsAMetre),
+                   float(double(p[1]) * kOwnUnitsAMetre + kOwnFloor)};
+      }
+    }
+  }
+  return true;
+}
+
+// `from` halved a side: each texel the four's colour in the kind (plain, glowing, a dye) most of
+// them are, its step theirs. A texel nothing reads (`used` 0) counts for nothing, so a chart's edge
+// keeps its colour. `used` is halved with it.
+OwnPicture halved(const OwnPicture& from, std::vector<uint8_t>& used) {
+  OwnPicture to;
+  const int w = from.image.width, h = from.image.height;
+  to.image.width = std::max(1, w / 2);
+  to.image.height = std::max(1, h / 2);
+  const size_t n = size_t(to.image.width) * size_t(to.image.height);
+  to.image.rgba.assign(n * 4, 255);
+  to.marks.assign(n, kOwnPlain);
+  std::vector<uint8_t> kept(n, 0);
+  const auto kind = [](uint8_t mark) { return mark >= kOwnShirt ? mark & 0xf0 : int(mark); };
+  for (size_t i = 0; i < n; i++) {
+    const int x = int(i % size_t(to.image.width)) * 2, y = int(i / size_t(to.image.width)) * 2;
+    std::array<size_t, 4> four{};
+    for (int k = 0; k < 4; k++)
+      four[size_t(k)] =
+          size_t(std::min(y + k / 2, h - 1)) * size_t(w) + size_t(std::min(x + k % 2, w - 1));
+    int most = 0, of = kOwnPlain;
+    for (const size_t f : four) {
+      if (used[f] == 0) continue;
+      const auto same = int(std::count_if(four.begin(), four.end(), [&](size_t g) {
+        return used[g] != 0 && kind(from.marks[g]) == kind(from.marks[f]);
+      }));
+      if (same > most) most = same, of = kind(from.marks[f]);
+    }
+    std::array<int, 4> sum{};  // red, green, blue, the step
+    for (const size_t f : four) {
+      if (most > 0 && (used[f] == 0 || kind(from.marks[f]) != of)) continue;
+      for (size_t c = 0; c < 3; c++) sum[c] += from.image.rgba[f * 4 + c];
+      sum[3] += of >= kOwnShirt ? from.marks[f] & 15 : 0;
+    }
+    const int share = most > 0 ? most : 4;
+    for (size_t c = 0; c < 3; c++) to.image.rgba[i * 4 + c] = uint8_t((sum[c] + share / 2) / share);
+    to.marks[i] = uint8_t(of + (sum[3] + share / 2) / share);
+    kept[i] = most > 0 ? 1 : 0;
+  }
+  used = std::move(kept);
+  return to;
+}
+
 void take_picture(const assets::Image& in, OwnFigure& out) {
   out.picture = in;
-  out.marks.assign(size_t(in.width) * size_t(in.height), kOwnPlain);
-  for (size_t i = 0; i < out.marks.size(); i++) {
+  const size_t n = size_t(in.width) * size_t(in.height);
+  out.marks.assign(n, kOwnPlain);
+  std::vector<uint8_t> used(n, 1);
+  for (size_t i = 0; i < n; i++) {
     uint8_t& a = out.picture.rgba[i * 4 + 3];
     const bool dyed = (a & 0xf0) == kOwnShirt || (a & 0xf0) == kOwnPants;
     out.marks[i] = dyed ? a : a == kAlphaGlow ? kOwnGlow : kOwnPlain;
+    used[i] = a != 0 ? 1 : 0;
     a = 255;
   }
+  OwnPicture whole{out.picture, out.marks};
+  for (size_t k = 0; k < kOwnSmaller; k++)
+    out.smaller[k] = halved(k == 0 ? whole : out.smaller[k - 1], used);
+}
+
+// How many of the picture's texels a metre of the standing figure's skin takes, on the whole.
+double texels_over(const OwnFigure& f) {
+  const std::vector<float>& at = f.body.frames[f.parts.stand].positions;
+  double texels = 0, area = 0;
+  for (size_t t = 0; t + 2 < f.body.indices.size(); t += 3) {
+    std::array<std::array<double, 3>, 2> side{};
+    std::array<std::array<double, 2>, 2> flat{};
+    const size_t o = f.body.indices[t];
+    for (size_t e = 0; e < 2; e++) {
+      const size_t v = f.body.indices[t + e + 1];
+      for (size_t c = 0; c < 3; c++)
+        side[e][c] = double(at[v * 3 + c] - at[o * 3 + c]) / kOwnUnitsAMetre;
+      flat[e][0] = double(f.body.st[v * 2] - f.body.st[o * 2]) * f.picture.width;
+      flat[e][1] = double(f.body.st[v * 2 + 1] - f.body.st[o * 2 + 1]) * f.picture.height;
+    }
+    const double x = side[0][1] * side[1][2] - side[0][2] * side[1][1];
+    const double y = side[0][2] * side[1][0] - side[0][0] * side[1][2];
+    const double z = side[0][0] * side[1][1] - side[0][1] * side[1][0];
+    area += std::sqrt(x * x + y * y + z * z);
+    texels += std::abs(flat[0][0] * flat[1][1] - flat[0][1] * flat[1][0]);
+  }
+  return area > 0 ? std::sqrt(texels / area) : 0;
 }
 
 // The head as a gib: its standing frame's, over on its side, its lowest point on the floor.
@@ -202,9 +364,13 @@ bool make_own_figure(const assets::Model& model, std::string_view name, OwnFigur
   }
   if (out->parts.rear_hand.empty() || out->parts.front_hand.empty())
     return fail("nothing held by hand_r or hand_l; next: weight the hands to those bones");
+  for (size_t v = 0; v < piece.size(); v++)
+    out->skeleton.limbs.push_back(piece[v] == kBody ? limb_of(held_by[v]) : OwnLimb::pelvis);
+  if (!take_skeleton(model, out->skeleton, &why)) return fail(why);
   out->unarmed = mo::keep_vertices(out->body, trunk);
   out->head = fallen_head(out->body, of_head, out->parts.stand);
   take_picture(model.images.front(), *out);
+  out->texels_a_metre = texels_over(*out);
   return true;
 }
 
@@ -243,19 +409,33 @@ const OwnFigure* own_figure(std::string_view name, std::string* error) {
 
 bool own_figure_model(const OwnFigure& figure, std::string_view path, const OpenModel& open,
                       morph::Model& out, bool* wears_own) {
-  *wears_own = true;
+  *wears_own = false;
   if (path == "progs/player.mdl") {
     out = figure.body;
+    *wears_own = true;
     return true;
   }
   if (path == "progs/h_player.mdl") {
     out = figure.head;
-    return !out.indices.empty();
+    *wears_own = !out.indices.empty();
+    return *wears_own;
   }
   std::string skin_of;
   if (!vwep_stand_in(path, figure.body, figure.parts, open, out, &skin_of)) return false;
   *wears_own = skin_of == "progs/player.mdl";
   return true;
+}
+
+int own_picture_step(double texels_a_metre, double px_a_metre) {
+  // A third of a step finer than a texel a pixel: sharper, for a sparkle too faint to see.
+  constexpr double kFiner = 1.26;
+  int step = 0;
+  double texels = texels_a_metre;
+  while (step < int(kOwnSmaller) && texels > px_a_metre * kFiner * std::numbers::sqrt2) {
+    texels /= 2;
+    step++;
+  }
+  return step;
 }
 
 std::vector<uint8_t> dyed_picture(const OwnFigure& figure, std::span<const uint8_t> palette,
@@ -272,32 +452,6 @@ std::vector<uint8_t> dyed_picture(const OwnFigure& figure, std::span<const uint8
     std::copy_n(&palette[index * 3], 3, &out[i * 4]);
   }
   return out;
-}
-
-void halve_own_picture(assets::Image& picture, std::vector<uint8_t>& marks) {
-  assets::Image half;
-  half.width = std::max(1, picture.width / 2);
-  half.height = std::max(1, picture.height / 2);
-  half.rgba.resize(size_t(half.width) * size_t(half.height) * 4);
-  std::vector<uint8_t> kept(size_t(half.width) * size_t(half.height));
-  const auto at = [&](int x, int y) {
-    return size_t(std::min(y, picture.height - 1)) * size_t(picture.width) +
-           size_t(std::min(x, picture.width - 1));
-  };
-  for (int y = 0; y < half.height; y++)
-    for (int x = 0; x < half.width; x++) {
-      const size_t to = size_t(y) * size_t(half.width) + size_t(x);
-      const size_t from[4] = {at(2 * x, 2 * y), at(2 * x + 1, 2 * y), at(2 * x, 2 * y + 1),
-                              at(2 * x + 1, 2 * y + 1)};
-      for (size_t c = 0; c < 4; c++) {
-        int sum = 2;
-        for (const size_t f : from) sum += picture.rgba[f * 4 + c];
-        half.rgba[to * 4 + c] = uint8_t(sum / 4);
-      }
-      kept[to] = marks[from[0]];
-    }
-  picture = std::move(half);
-  marks = std::move(kept);
 }
 
 }  // namespace ge::classic

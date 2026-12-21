@@ -32,6 +32,7 @@
 
 #include "ragdoll/derive.hpp"
 #include "render/morph.hpp"
+#include "shooters_edge/client/ragdoll_held.hpp"
 
 namespace shooters_edge::client {
 
@@ -52,12 +53,14 @@ const ge::ragdoll::Rig* rig_now(const RigLater& later);
 // The body a figure falls as, from its mesh `verts` (world m) over `tris` as it stood at death in
 // `frame`: `rig`'s bones fitted to it (`shape` the rig's) and its skin bound by part, or with no
 // rig (`rig` null) `shape` fitted and bound by the nearest bone along the skin; every ball at least
-// `least_m`.
+// `least_m`. `held` (with a rig) is what the figure holds or carries: the bones are laid on the
+// body alone, and each piece goes stiff with the limb whose skin it is nearest (a gun in the hand
+// with the hand, one slung with the back).
 ge::ragdoll::Body figure_body(const ge::ragdoll::Shape& shape, const ge::ragdoll::Rig* rig,
                               std::span<const ge::core::Vec3> verts, std::span<const uint32_t> tris,
                               const ge::ragdoll::Frame& frame, const ge::core::Vec3& velocity,
                               const ge::ragdoll::Settings& settings, double least_m,
-                              ge::ragdoll::Skin& skin);
+                              ge::ragdoll::Skin& skin, std::span<const HeldPiece> held = {});
 
 // Whether a figure of `verts` vertices drawn at `scale` (its pose's, 1: the file's size) may fall
 // as `rig`.

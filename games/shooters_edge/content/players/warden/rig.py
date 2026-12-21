@@ -290,6 +290,16 @@ def solve(q):
         m["hand_" + side] = about(rh, wr, end)
         half = blend([ch[:3, :3], ru], [0.62, 0.38])
         m["pauld_" + side] = about(half, sh, a)
+    # A weapon clutched in the right hand of a falling body: laid in the fist as it is held alive.
+    clutch = float(q["clutch"][0])
+    if clutch > 0:
+        w = q["holds"]
+        r0, p0 = turn(*q["gr_" + w][3:]), np.asarray(q["gr_" + w][:3], dtype=np.float64)
+        hr = m["hand_r"][:3, :3] @ hand_bind("r")
+        rw = hr @ r0.T
+        spot = (m["hand_r"] @ np.append(joint("hand_r"), 1))[:3]
+        r = blend([m[w][:3, :3], rw], [1 - clutch, clutch])
+        m[w] = mat(r, (1 - clutch) * m[w][:3, 3] + clutch * (spot + hr @ GRIP_AT - rw @ p0))
     # The legs.
     swing = {}
     for side in "lr":

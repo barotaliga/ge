@@ -70,18 +70,31 @@ footprint as far as it can, nothing through the floor.
   weapon of the game is laid in them, in every frame: its grip in the right hand, pointing as `gun`
   points, resting on the left hand. So `gun` points where the figure aims, both hands are on it in
   every living frame, and they stay about as far apart as they stand in `stand1` (33 to 55 cm). In a
-  death they may let go: the weapon then follows `gun`.
+  death the right hand keeps its weapon for the first half (the gun, or the axe in `axdeth`) and
+  then lets it go, never through the floor: a body that turns limp a third of the way through its
+  death (`v_ragdoll_start`) then falls with the weapon in its hand. A weapon let go follows `gun`.
 
 ## Bones
 
-Up to 255, four to a vertex. Names the game reads: `hand_l`, `hand_r`, `head` (a gibbed player's
-head is cut out by it) and any that start with `pauld`, `upper`, `fore` and `hand` (left out of
-your own body when you look down). The rest are the maker's: `warden` has 26 (the trunk, the limbs,
-hanging cloth front and back, tassets, shoulder plates, the gun and the axe).
+Up to 255, four to a vertex. The game reads these by name; `_l` and `_r` are the figure's own left
+and right, and a bone's head is its joint:
 
-**Limp bodies.** With ragdolls on, a body falls by bones found from how the vertices move together
-across the 143 frames. Plates that ride one bone stay stiff; cloth between two bends. Weight a
-limb's plates to one bone and blend only at joints, and the body falls well.
+| Bone | Joint |
+| --- | --- |
+| `pelvis`, `spine`, `neck`, `head` | the hips' middle, the waist, the neck, the skull's foot |
+| `thigh_`, `shin_`, `foot_` | the hip, the knee, the ankle |
+| `upper_`, `fore_`, `hand_` | the shoulder, the elbow, the wrist |
+
+A gibbed player's head is cut out by `head`; what starts with `pauld`, `upper`, `fore` or `hand` is
+left out of your own body when you look down. The rest are the maker's: `warden` has 26 (the trunk,
+the limbs, hanging cloth front and back, tassets, shoulder plates, the gun and the axe).
+
+**Limp bodies.** With ragdolls on (`v_ragdoll`), a killed figure falls on this skeleton: the joints
+above are the limp body's, each bends as far as the 143 frames bend it and a little more, a vertex
+goes with the limb it weighs most to, and the gun and the axe go stiffly with the limb they touch.
+Of the maker's own bones, `chest` and `pauld...` go with the chest and all others with the hips.
+So weight a limb's plates to one bone,
+blend only at joints, and pose the deaths within what a living joint can do.
 
 ## Texture
 
@@ -94,6 +107,7 @@ figure by one colour from the floor). Its alpha is not see-through; it marks wha
 | 254 | glows in the dark |
 | 64 to 79 | the shirt's colour, 64 the darkest of its sixteen tones, 79 the lightest |
 | 128 to 143 | the pants' colour, the same |
+| 0 | no triangle reads it: left out where the picture is halved for figures far off |
 
 Each dyed region covers at least a twentieth of the picture and shows from the front, the back and
 both sides, the shirt above the belt and the pants below it: that is how teams are told apart.
@@ -111,3 +125,5 @@ is a lighter build of the same design, not this file.
 `tests/classic_own_figure_test.cpp` holds a figure to the counts, the box, the lying deaths, the
 hands and the dyes; the `se-vweps` lab (`--game=<base>/id1 --figure=<name>`) draws every weapon in
 its hands on a real map, plain and carried, and through runs, shots, pains and deaths.
+`tests/shooters_edge_own_rig_test.cpp` holds the limp body to the skeleton and the weapon to the
+hand, and the `se-deaths` lab (`--cvars="v_ragdoll 1; r_player_model <name>"`) films a death.
