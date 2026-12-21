@@ -11,7 +11,8 @@
 //   back, every part's trajectory starts a frame later, and the lead's `blocked` is told what
 //   was in the way. A part that swings or bobs is never stopped: it crushes instead. A move
 //   that ran its time out calls the part's `reached`.
-// - **Carried or shoved** (`carry`): moved by the part's own move plus the shift its turn gives a
+// - **Carried or shoved** (the kit's push, `gen3/push.hpp`, over `Q3Pushes`): moved by the part's
+// own move plus the shift its turn gives a
 //   point at that arm; a player's view turns with it. If the new place is inside something, it
 //   is put back, and that is fine too when the old place is free.
 // - **Two ends** (`Q3MoverAt`): a door, a lift and a button rest at `pos1`, go to `pos2` when
@@ -36,6 +37,7 @@
 #include <algorithm>
 #include <span>
 
+#include "gen3/push.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 #include "shooters_edge/q3/defs/q3_move.hpp"
@@ -78,151 +80,70 @@ void crush(Q3Game& g, Q3Ent& victim, const Q3Ent& by, int32_t damage) {
             {.damage = damage, .means = gc::kQ3MeansCrush, .inflictor = n, .attacker = n});
 }
 
-// THE PUSH.
+// THE PUSH: the kit's (gen3/push.hpp), over the rules' places.
 
-// What a push moved, kept to put it back.
-struct Moved {
-  int32_t slot;
-  float origin[3], angles[3];
-  int32_t yaw_turn;
-};
-struct Push {
-  explicit Push(Q3Game& game) : g(game) {}
+void door_blocked(Q3Game& g, Q3Ent& door, Q3Ent& other);
+
+struct Q3Pushes {
   Q3Game& g;
-  int count = 0;
-  int32_t obstacle = -1;
-  Moved moved[gc::kQ3MaxEntities];  // filled as far as `count`
-};
-
-// Whether `e`, where it stands, is inside something.
-bool stuck(Q3Game& g, const Q3Ent& e) {
-  const float* place = e.is_client ? g.client_of(e).ps.origin : e.s.pos.base;
-  const sh::Vec3f at = gc::q3_vec(place);
-  const int32_t mask = e.clip_mask ? e.clip_mask : gc::kQ3MaskSolid;
-  return q3_trace(g.space, g.ents, at, e.r.mins, e.r.maxs, at, e.s.number, mask).start_solid;
-}
-
-// How far a turn of `amove` carries a point at `arm` from the pivot.
-sh::Vec3f swing(sh::Vec3f arm, sh::Vec3f amove) {
-  const float turn[3] = {amove.x, amove.y, amove.z};
-  const sh::ViewAxes to = gc::q3_view_axes(turn);
-  return to.forward * arm.x - to.right * arm.y + to.up * arm.z - arm;
-}
-
-// Moves `check` with `pusher`. False when it cannot be moved and cannot stay.
-bool carry(Push& push, Q3Ent& check, const Q3Ent& pusher, sh::Vec3f move, sh::Vec3f amove) {
-  Q3Game& g = push.g;
-  const bool rides = check.s.ground_entity == pusher.s.number;
-  // A mover that stops at what it meets still carries what stands on it.
-  if (!rides && (pusher.s.flags & gc::kQ3EfMoverStop)) return false;
-  if (push.count == gc::kQ3MaxEntities) {
-    q3_fault(g, "a mover's team moved more things in one frame than there are entities");
-    return false;
+  static float* place(Q3Game& g, Q3Ent& e) {
+    return e.is_client ? g.client_of(e).ps.origin : e.s.pos.base;
   }
-  gc::Q3PlayerState* ps = check.is_client ? &g.client_of(check).ps : nullptr;
-  float* const place = ps ? ps->origin : check.s.pos.base;
-  const sh::Vec3f from = gc::q3_vec(place);
-  Moved& was = push.moved[push.count++];
-  was.slot = check.s.number;
-  was.yaw_turn = ps ? ps->delta_angles[kYaw] : 0;
-  std::ranges::copy(check.s.apos.base, was.angles);
-  gc::q3_put(was.origin, from);
-
-  const sh::Vec3f shift = swing(from - pusher.r.origin, amove);
-  gc::q3_put(check.s.pos.base, gc::q3_vec(check.s.pos.base) + move + shift);
-  if (ps) {
-    gc::q3_put(ps->origin, from + move + shift);
-    ps->delta_angles[kYaw] += gc::q3_angle_to_short(amove[kYaw]);  // his view turns with it
-  }
-  if (!rides) check.s.ground_entity = -1;  // it may have gone over an edge
-  if (!stuck(g, check)) {
-    check.r.origin = gc::q3_vec(place);
-    q3_link(g.space, check);
-    return true;
-  }
-  // Left where it was, when it can be: a rider a trapdoor slides from under.
-  gc::q3_put(check.s.pos.base, from);
-  std::ranges::copy(was.angles, check.s.apos.base);
-  if (ps) gc::q3_put(ps->origin, from);
-  if (stuck(g, check)) return false;
-  --push.count;
-  check.s.ground_entity = -1;
-  return true;
-}
-
-void put_back(Push& push) {
-  Q3Game& g = push.g;
-  for (int i = push.count; i-- > 0;) {
-    const Moved& was = push.moved[i];
-    Q3Ent& e = g.ents[was.slot];
-    std::ranges::copy(was.origin, e.s.pos.base);
-    std::ranges::copy(was.angles, e.s.apos.base);
-    if (e.is_client) {
-      gc::Q3PlayerState& ps = g.client_of(e).ps;
-      std::ranges::copy(was.origin, ps.origin);
-      ps.delta_angles[kYaw] = was.yaw_turn;
-    }
-    q3_link(g.space, e);
-  }
-}
-
-// One part's move for the frame. False when something would not give way (`push.obstacle`):
-// everything the push moved is back where it was.
-bool push_part(Push& push, Q3Ent& pusher, sh::Vec3f move, sh::Vec3f amove) {
-  Q3Game& g = push.g;
-  const Q3Shared& box = pusher.r;
-  // (mins, maxs): the part's box where it ends; (swept_mins, swept_maxs): all it passes through.
-  sh::Vec3f mins, maxs, swept_mins, swept_maxs;
-  if (const sh::Vec3f still{}; !(box.angles == still) || !(amove == still)) {
-    // Turned, or turning: a ball round its pivot holds it.
-    sh::Vec3f corner;
-    for (int i = 0; i < 3; ++i) corner[i] = std::max(mag(box.maxs[i]), mag(box.mins[i]));
-    const float radius = sh::length(corner);
-    for (int i = 0; i < 3; ++i) {
-      const float middle = box.origin[i] + move[i];
-      mins[i] = middle - radius, maxs[i] = middle + radius;
-      swept_mins[i] = mins[i] - move[i], swept_maxs[i] = maxs[i] - move[i];
-    }
-  } else {
-    swept_mins = box.absmin, swept_maxs = box.absmax;
-    mins = box.absmin + move, maxs = box.absmax + move;
-    for (int i = 0; i < 3; ++i) (move[i] > 0 ? swept_maxs : swept_mins)[i] += move[i];
-  }
-
-  // Everything near, the part itself left out; then the part where it ends.
-  int32_t near[gc::kQ3MaxEntities];
-  q3_unlink(g.space, pusher);
-  const int found =
-      q3_entities_in_box(g.space, g.ents, swept_mins, swept_maxs, near, gc::kQ3MaxEntities);
-  pusher.r.angles = pusher.r.angles + amove;
-  pusher.r.origin = pusher.r.origin + move;
-  q3_link(g.space, pusher);
-
-  const auto clear_of_end = [&](const Q3Ent& e) {
-    for (int i = 0; i < 3; ++i)
-      if (e.r.absmin[i] >= maxs[i] || e.r.absmax[i] <= mins[i]) return true;
-    return !stuck(g, e);
-  };
-  const bool crushes = pusher.s.pos.kind == gc::kQ3TrSine || pusher.s.apos.kind == gc::kQ3TrSine;
-  for (const int32_t n : std::span(near).first(static_cast<size_t>(found))) {
-    Q3Ent& check = g.ents[n];
-    const sh::Vec3f arm = gc::q3_vec(check.s.pos.base) - pusher.r.origin;
-    if (q3_mine_meets_mover(g, check, pusher, move + swing(arm, amove))) continue;
+  bool pushable(Q3Ent& check, const Q3Ent& pusher, sh::Vec3f by) {
+    if (q3_mine_meets_mover(g, check, pusher, by)) return false;
     const int32_t kind = check.s.type;
-    const bool movable =
-        check.physics_object || kind == gc::kQ3KindPlayer || kind == gc::kQ3KindItem;
-    if (!movable) continue;
-    if (check.s.ground_entity != pusher.s.number && clear_of_end(check)) continue;
-    if (carry(push, check, pusher, move, amove)) continue;
-    if (!crushes) {
-      push.obstacle = n;
-      put_back(push);
-      return false;
-    }
-    crush(g, check, pusher, kCrushDamage);
+    return check.physics_object || kind == gc::kQ3KindPlayer || kind == gc::kQ3KindItem;
   }
-  return true;
-}
+  sh::Vec3f body_at(const Q3Ent& e) const {
+    return gc::q3_vec(e.is_client ? g.client_of(e).ps.origin : e.s.pos.base);
+  }
+  void body_push(Q3Ent& e, sh::Vec3f move, sh::Vec3f shift) {
+    const sh::Vec3f from = body_at(e);
+    gc::q3_put(e.s.pos.base, gc::q3_vec(e.s.pos.base) + move + shift);
+    if (e.is_client) gc::q3_put(g.client_of(e).ps.origin, from + move + shift);
+  }
+  void body_put(Q3Ent& e, sh::Vec3f at) {
+    gc::q3_put(e.s.pos.base, at);
+    if (e.is_client) gc::q3_put(g.client_of(e).ps.origin, at);
+  }
+  int32_t turn_view(Q3Ent& e, float yaw) {
+    if (!e.is_client) return 0;
+    int32_t& turn = g.client_of(e).ps.delta_angles[kYaw];
+    const int32_t was = turn;
+    turn += gc::q3_angle_to_short(yaw);  // his view turns with it
+    return was;
+  }
+  void set_view_turn(Q3Ent& e, int32_t turn) {
+    if (e.is_client) g.client_of(e).ps.delta_angles[kYaw] = turn;
+  }
+  static int32_t clip_mask(const Q3Ent& e) { return e.clip_mask ? e.clip_mask : gc::kQ3MaskSolid; }
+  static int32_t ground_of(const Q3Ent& e) { return e.s.ground_entity; }
+  static void lose_ground(Q3Ent& e) { e.s.ground_entity = -1; }
+  static bool stops(const Q3Ent& pusher) { return (pusher.s.flags & gc::kQ3EfMoverStop) != 0; }
+  // A part that swings or bobs is never stopped.
+  static bool crushes(const Q3Ent& pusher) {
+    return pusher.s.pos.kind == gc::kQ3TrSine || pusher.s.apos.kind == gc::kQ3TrSine;
+  }
+  void crush(Q3Ent& victim, Q3Ent& by) { server::crush(g, victim, by, kCrushDamage); }
+  void fault(const char* what) { q3_fault(g, what); }
+  int32_t next_part(const Q3Ent& e) const { return e.team_chain; }
+  void part_move(const Q3Ent& part, sh::Vec3f& move, sh::Vec3f& amove) const {
+    amove = gc::q3_at(part.s.apos, g.level.time) - part.r.angles;
+    move = gc::q3_at(part.s.pos, g.level.time) - part.r.origin;
+  }
+  // The whole team loses the frame.
+  void lose_frame(Q3Ent& part) {
+    const int32_t lost = g.level.time - g.level.previous_time;
+    for (gc::Q3Trajectory* path : {&part.s.pos, &part.s.apos}) path->time += lost;
+    part.r.angles = gc::q3_at(part.s.apos, g.level.time);
+    part.r.origin = gc::q3_at(part.s.pos, g.level.time);
+    q3_link(g.space, part);
+  }
+  void blocked(Q3Ent& lead, Q3Ent& obstacle) {
+    if (lead.blocked == Q3Blocked::door) door_blocked(g, lead, obstacle);
+  }
+};
+using Q3Push = ge::gen3::Push<Q3SpaceGame, Q3Pushes>;
 
 // TWO ENDS.
 
@@ -511,25 +432,9 @@ void q3_run_mover(Q3Game& g, Q3Ent& lead) {
   };
   if (!at_rest(lead)) {
     // Every part must be able to move before any `reached` runs.
-    Push push(g);
-    bool blocked = false;
-    for (int32_t n = q3_num(g, lead); n >= 0 && !blocked; n = g.ents[n].team_chain) {
-      Q3Ent& part = g.ents[n];
-      const sh::Vec3f amove = gc::q3_at(part.s.apos, level.time) - part.r.angles;
-      const sh::Vec3f move = gc::q3_at(part.s.pos, level.time) - part.r.origin;
-      blocked = !push_part(push, part, move, amove);
-    }
-    if (blocked) {
-      // The whole team loses the frame.
-      const int32_t lost = level.time - level.previous_time;
-      each_part(g, lead, [&](Q3Ent& part) {
-        for (gc::Q3Trajectory* path : {&part.s.pos, &part.s.apos}) path->time += lost;
-        part.r.angles = gc::q3_at(part.s.apos, level.time);
-        part.r.origin = gc::q3_at(part.s.pos, level.time);
-        q3_link(g.space, part);
-      });
-      if (lead.blocked == Q3Blocked::door) door_blocked(g, lead, g.ents[push.obstacle]);
-    } else {
+    Q3Pushes pushes{g};
+    Q3Push push(g.space, g.ents, pushes);
+    if (ge::gen3::push_team(push, lead)) {
       each_part(g, lead, [&](Q3Ent& part) {
         const gc::Q3Trajectory& path = part.s.pos;
         if (path.kind != gc::kQ3TrLinearStop || level.time < path.time + path.duration) return;
