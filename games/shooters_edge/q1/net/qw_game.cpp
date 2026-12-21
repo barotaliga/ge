@@ -290,7 +290,10 @@ bool console_line(void* g, const std::string& line) {
     return true;
   }
   if (game.coop || !game.rules) return false;
-  return game.rules.console(line);
+  const size_t before = game.rules->console.size();
+  if (game.rules.console(line)) return true;
+  game.rules->console.resize(before);  // its own "Unknown command": the server's console says so
+  return false;
 }
 
 // The match that just ended, once (tally.hpp).

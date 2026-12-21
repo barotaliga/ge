@@ -587,4 +587,9 @@ TEST(classic_game_the_server_console_answers_the_admin_words) {
   for (const std::string& l : said) named += l.find("visitor") != std::string::npos ? 1 : 0;
   CHECK_MSG(named == 2, std::to_string(named) + " lines name the player");
   CHECK(r.s.game->console(r.s.state, "kick visitor"));
+  // A word nobody knows is left to the server's own console to answer, once.
+  said.clear();
+  CHECK(!r.s.game->console(r.s.state, "nosuchword"));
+  r.s.game->console_lines(r.s.state, said);
+  for (const std::string& l : said) CHECK_MSG(l.find("nosuchword") == std::string::npos, l);
 }
