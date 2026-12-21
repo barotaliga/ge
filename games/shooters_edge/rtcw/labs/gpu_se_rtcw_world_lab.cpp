@@ -43,7 +43,6 @@
 #include "shooters_edge/labs/gpu_world_views.hpp"
 #include "shooters_edge/menu/quality.hpp"
 #include "shooters_edge/rtcw/client/rtcw_adapter.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_surface_words.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "ui/draw.hpp"
 
@@ -117,12 +116,13 @@ void run(gl::Lab& lab) {
   // The map's faces' materials as the world reads them: each one the scripts define but refuse is
   // drawn as the stand-in picture, so each is listed with why.
   {
-    // Read by the game's own rules and surface words for the program the map belongs to.
+    // Read as the window reads them: the game's own rules for the program the map belongs to,
+    // then the adapter's options (its surface words, compressed pictures).
     ge::brush::MaterialOptions options;
     if (const ge::classic::content::Profile* row = ge::classic::content::find_profile("rtcw"))
       options.rules = ge::classic::content::material_rules_of(*row, multiplayer);
-    options.surface_words = ge::classic::rtcw_surface_words(
-        multiplayer ? ge::classic::RtcwRelease::kMulti : ge::classic::RtcwRelease::kSingle);
+    const cl::GameAdapter& game = cl::rtcw_adapter();
+    game.material_options(game, files, map_name, options);
     const ge::classic::content::MaterialSet set =
         ge::classic::content::open_materials(files, options, map_name);
     gl::LabTable refused{

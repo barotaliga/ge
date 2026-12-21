@@ -8,6 +8,7 @@
 
 #include "gen3/aas_route.hpp"
 #include "gen3/angles.hpp"
+#include "gen3/bot_seen_route.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_run.hpp"
 
@@ -217,6 +218,13 @@ bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t enti
   if (game.space == nullptr || !search_aside(game, c, entity, b.aside_at)) return false;
   b.aside_until = game.level_time + kRtcwAsideMs;
   return true;
+}
+
+bool rtcw_campaign_first_seen(RtcwCampaign& c, const RtcwCampaignCast& cast, sh::Vec3f from,
+                              sh::Vec3f viewer, sh::Vec3f& at) {
+  RtcwBotWorld& w = c.worlds[static_cast<size_t>(cast.world)];
+  if (w.lib == nullptr || w.routes == nullptr) return false;
+  return ge::gen3::bot_first_seen(*w.lib, *w.routes, from, viewer, rtcw_cast_ways(), at);
 }
 
 RtcwTouchedMover rtcw_campaign_touched_mover(const RtcwGame& game, int32_t entity) {
