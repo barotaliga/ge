@@ -13,6 +13,7 @@
 
 #include "brush/read.hpp"
 #include "gen3/oob.hpp"
+#include "gen3/push.hpp"
 #include "gen3/server_message.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
@@ -28,7 +29,8 @@ namespace g3 = ge::gen3;
 namespace {
 
 // An entity's type when it is a brush that moves, and when it is anything else.
-constexpr int32_t kTypeGeneral = 0, kTypeMover = 4;
+constexpr int32_t kTypeGeneral = 0, kTypeItem = 2, kTypeMissile = 3, kTypeMover = 4;
+constexpr int32_t kRtcwFlagMoverStop = 0x10000000;  // a mover that carries only its riders
 constexpr float kAboveSpot = 9;  // a player appears this far above the spot's point
 
 bool starts_with(std::string_view s, std::string_view head) {
@@ -139,24 +141,103 @@ const RtcwSpot* pick_spot(RtcwGameRules& r, std::string_view class_name, bool in
   return free[size_t(ge::core::int_in(r.dice, 0, int32_t(free.size()) - 1))];
 }
 
-// Movers on a path (a script's gotomarker, a door) stand where the path is now, linked there.
+sh::Vec3f path_at(const gc::RtcwTrajectory& path, int32_t ms) {
+  float at[3];
+  rtcw_path_at(path, ms, at);
+  return {at[0], at[1], at[2]};
+}
+
+// A mover's place and angles written where the space and the wire read them (the paths keep
+// their bases), and linked there.
+void stand_mover(RtcwGameRules& r, RtcwEnt& e, sh::Vec3f origin, sh::Vec3f angles) {
+  e.r.origin = origin;
+  e.r.angles = angles;
+  for (int i = 0; i < 3; ++i) e.s.origin[i] = origin[i], e.s.angles[i] = angles[i];
+  g3::space_link(r.space, e);
+}
+
+// What the kit's push (gen3/push.hpp) asks of the game: players and the cast, items and missiles
+// are pushed; a client's place is its player state's, any other's its path's base.
+struct RtcwPushes {
+  RtcwGameRules& r;
+  bool client(const RtcwEnt& e) const {
+    return e.s.number < kRtcwGameClients && e.s.type == gc::kRtcwTypePlayer;
+  }
+  gc::RtcwPlayerState& ps(const RtcwEnt& e) const { return r.game.clients[size_t(e.s.number)]; }
+  bool pushable(RtcwEnt& check, const RtcwEnt& /*pusher*/, sh::Vec3f /*by*/) const {
+    const int32_t type = check.s.type;
+    return type == gc::kRtcwTypePlayer || type == kTypeItem || type == kTypeMissile;
+  }
+  sh::Vec3f body_at(const RtcwEnt& e) const {
+    const float* at = client(e) ? ps(e).origin : e.s.pos.base;
+    return {at[0], at[1], at[2]};
+  }
+  void body_put(RtcwEnt& e, sh::Vec3f at) const {
+    for (int i = 0; i < 3; ++i) {
+      e.s.pos.base[i] = at[i];
+      if (client(e)) ps(e).origin[i] = at[i];
+    }
+  }
+  void body_push(RtcwEnt& e, sh::Vec3f move, sh::Vec3f shift) const {
+    body_put(e, body_at(e) + move + shift);
+  }
+  int32_t turn_view(RtcwEnt& e, float yaw) const {
+    if (!client(e)) return 0;
+    int32_t& turn = ps(e).delta_angles[1];
+    const int32_t was = turn;
+    turn += int32_t(yaw * 65536.0f / 360.0f) & 65535;
+    return was;
+  }
+  void set_view_turn(RtcwEnt& e, int32_t turn) const {
+    if (client(e)) ps(e).delta_angles[1] = turn;
+  }
+  int32_t clip_mask(const RtcwEnt& e) const {
+    if (!client(e)) return gc::kRtcwMaskSolid;
+    return ps(e).stats[gc::kRtcwStatHealth] > 0 ? gc::kRtcwMaskPlayerSolid : gc::kRtcwMaskDeadSolid;
+  }
+  int32_t ground_of(const RtcwEnt& e) const {
+    return client(e) ? ps(e).ground_entity : e.s.ground_entity;
+  }
+  void lose_ground(RtcwEnt& e) const {
+    e.s.ground_entity = gc::kRtcwEntityNone;
+    if (client(e)) ps(e).ground_entity = gc::kRtcwEntityNone;
+  }
+  static bool stops(const RtcwEnt& pusher) { return (pusher.s.flags & kRtcwFlagMoverStop) != 0; }
+  // A part that swings or bobs never stops for what is in its way.
+  static bool crushes(const RtcwEnt& pusher) {
+    return pusher.s.pos.kind == gc::kRtcwTrSine || pusher.s.apos.kind == gc::kRtcwTrSine;
+  }
+  // The blow comes with the rules' damage; until then the crushed stay where they are.
+  void crush(RtcwEnt& /*victim*/, RtcwEnt& /*by*/) const {}
+  void fault(const char* what) const { r.fault = what; }
+  static bool push_search() { return true; }
+  // A mover is its own team until the movers' teams are read.
+  static int32_t next_part(const RtcwEnt& /*e*/) { return -1; }
+  void part_move(const RtcwEnt& part, sh::Vec3f& move, sh::Vec3f& amove) const {
+    move = path_at(part.s.pos, r.game.level_time) - part.r.origin;
+    amove = path_at(part.s.apos, r.game.level_time) - part.r.angles;
+  }
+  // Blocked: the whole team loses the frame, its paths shifted by it.
+  void lose_frame(RtcwEnt& part) const {
+    const int32_t lost = r.game.level_time - r.game.previous_time;
+    part.s.pos.time += lost;
+    part.s.apos.time += lost;
+    stand_mover(r, part, path_at(part.s.pos, r.game.level_time),
+                path_at(part.s.apos, r.game.level_time));
+  }
+  void blocked(RtcwEnt& /*lead*/, RtcwEnt& /*obstacle*/) const {}
+};
+
+// Movers on a path (a script's gotomarker, a door) move to where the path is now, carrying their
+// riders and shoving what is in their way; one that is blocked loses the frame.
 void follow_paths(RtcwGameRules& r) {
+  RtcwPushes game{r};
   for (int32_t n = int32_t(r.seats.size()); n < r.entity_count; ++n) {
     RtcwEnt& e = r.game.ents[size_t(n)];
-    if (e.s.type != kTypeMover) continue;
-    const bool moving = e.s.pos.kind != gc::kRtcwTrStationary;
-    const bool turning = e.s.apos.kind != gc::kRtcwTrStationary;
-    if (!moving && !turning) continue;
-    float at[3], turned[3];
-    rtcw_path_at(e.s.pos, r.game.level_time, at);
-    rtcw_path_at(e.s.apos, r.game.level_time, turned);
-    const sh::Vec3f origin{at[0], at[1], at[2]}, angles{turned[0], turned[1], turned[2]};
-    if (origin == e.r.origin && angles == e.r.angles) continue;
-    e.r.origin = origin;
-    e.r.angles = angles;
-    // The space traces a model where its state says it stands; the paths keep their bases.
-    for (int i = 0; i < 3; ++i) e.s.origin[i] = at[i], e.s.angles[i] = turned[i];
-    if (e.r.linked) g3::space_link(r.space, e);
+    if (e.s.type != kTypeMover || !e.r.linked) continue;
+    if (e.s.pos.kind == gc::kRtcwTrStationary && e.s.apos.kind == gc::kRtcwTrStationary) continue;
+    g3::Push<RtcwSpaceGame, RtcwPushes> push(r.space, r.game.ents.data(), game);
+    if (g3::push_team(push, e)) stand_mover(r, e, e.r.origin, e.r.angles);
   }
 }
 
