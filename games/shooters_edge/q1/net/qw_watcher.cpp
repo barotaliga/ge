@@ -27,7 +27,8 @@ void watcher_start(QwWatcher& w, gn::Transport& t, const gn::Address& server, Cl
   cfg.spectator = true;
   w.camera = QwFollow{};
   // A server compares every joiner's player and eyes models with its own and tells everyone when
-  // they differ. A watcher with no game files draws no players, so it names the game's own.
+  // they differ. A watcher with no game files draws no players, so it names the ones
+  // QuakeWorld ships, which its servers hold.
   if (!cfg.read_file) {
     cfg.extra_info.emplace_back("pmodel", "13845");
     cfg.extra_info.emplace_back("emodel", "6967");
