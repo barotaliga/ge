@@ -13,6 +13,7 @@
 #include "brush/app/material_scene.hpp"
 
 #include "brush/app/material_scene_internal.hpp"
+#include "core/libm/libm.hpp"
 
 namespace ge::brush::app {
 
@@ -344,6 +345,19 @@ void fill_deforms(const Material& m, float seconds, StageRecord* r) {
 // A sprite surface's faces: every four of its vertices, in their order, with the six corners
 // its triangles name in the file's own order.
 
+// Every texel's colours through the brightness table of `gamma` (MaterialLook::picture_gamma).
+void brighten(Texels& t, float gamma) {
+  if (gamma == 1) return;
+  const double power = 1.0 / double(std::clamp(gamma, 0.5f, 3.0f));
+  std::array<uint8_t, 256> to;
+  for (size_t c = 0; c < to.size(); ++c) {
+    to[c] = uint8_t(255.0 * core::libm::pow(double(c) / 255.0, power) + 0.5);
+  }
+  for (size_t i = 0; i + 3 < t.size(); i += 4) {
+    for (size_t k = 0; k < 3; ++k) t[i + k] = to[t[i + k]];
+  }
+}
+
 }  // namespace detail::material_scene
 
 ScenePicture prepare_picture(const assets::Image& src, bool mipmaps, bool picmip,
@@ -373,7 +387,9 @@ ScenePicture prepare_picture(const assets::Image& src, bool mipmaps, bool picmip
     want_w = std::max(want_w / 2, 1u);
     want_h = std::max(want_h / 2, 1u);
   }
+  const bool shrunk = w > want_w || h > want_h;
   while (w > want_w || h > want_h) halve(texels, w, h);
+  if (mipmaps || shrunk) brighten(texels, look.picture_gamma);
   out.width = w;
   out.height = h;
   out.levels.push_back(texels);
