@@ -72,12 +72,26 @@ inline bool pick(std::string_view word, const Named<T> (&table)[N], T* out) {
 
 enum class Went : uint8_t { on, refused };
 
+// Which rules take a word: a row's mask against the reader's rules.
+namespace takes {
+inline constexpr uint8_t kQ3 = 1, kWolfSingle = 2, kWolfMulti = 4;
+inline constexpr uint8_t kWolf = kWolfSingle | kWolfMulti, kAll = kQ3 | kWolf;
+}  // namespace takes
+inline uint8_t rules_bit(MaterialRules rules) {
+  return rules == MaterialRules::q3            ? takes::kQ3
+         : rules == MaterialRules::rtcw_single ? takes::kWolfSingle
+                                               : takes::kWolfMulti;
+}
+
 // One definition being read.
 struct Reader {
   const ScriptText& text;
   Cursor cur;
   const MaterialFiles& files;
   Material& out;
+  const MaterialOptions* options = nullptr;  // null: the defaults
+
+  MaterialRules rules() const { return options ? options->rules : MaterialRules::q3; }
 
   std::string place() const { return text.where(cur.word_at()); }
 

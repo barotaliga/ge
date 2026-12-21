@@ -21,6 +21,7 @@ Picture picture_of(const Reader& r, std::string_view name, bool clamp) {
   p.clamp = clamp;
   p.mipmaps = !r.out.no_mipmaps;
   p.picmip = !r.out.no_picmip;
+  p.picmip2 = r.out.picmip2;
   return p;
 }
 
@@ -38,12 +39,15 @@ Went missing_picture(Reader& r, std::string_view name) {
   return r.refuse("the picture " + quoted(name) + " is not in the files");
 }
 
-Went map(Reader& r, StageDraft& d) {
-  const std::string_view name = r.cur.word(true);
-  if (name.empty()) return r.refuse("map names no picture");
+bool wolf(const Reader& r) { return r.rules() != MaterialRules::q3; }
+
+// `map`'s picture, `name` read: the renderer's own names, else a file that must be there.
+Went map_named(Reader& r, StageDraft& d, std::string_view name) {
   Picture p = picture_of(r, name, false);
-  if (is_word(name, "$whiteimage")) {
+  if (is_word(name, "$whiteimage") || (wolf(r) && is_word(name, "*white"))) {
     p.kind = PictureKind::white;
+  } else if (wolf(r) && is_word(name, "$dlight")) {
+    p.kind = PictureKind::dynamic_light;
   } else if (is_word(name, "$lightmap")) {
     p.kind = PictureKind::lightmap;
     d.stage.layers[0].lightmap = true;
@@ -53,6 +57,32 @@ Went map(Reader& r, StageDraft& d) {
   set_picture(d, std::move(p));
   return Went::on;
 }
+
+Went map(Reader& r, StageDraft& d) {
+  const std::string_view name = r.cur.word(true);
+  if (name.empty()) return r.refuse("map names no picture");
+  return map_named(r, d, name);
+}
+
+// A `map` the frame or the driver chooses: taken as `map` when `chosen`, else its picture is
+// read and set aside.
+Went map_if(Reader& r, StageDraft& d, bool chosen, std::string_view said) {
+  const std::string_view name = r.cur.word(true);
+  if (name.empty()) return r.refuse(std::string(said) + " names no picture");
+  return chosen ? map_named(r, d, name) : Went::on;
+}
+bool compressed(const Reader& r) {
+  return r.options != nullptr && r.options->compression_offered &&
+         r.options->compressed_textures != 0;
+}
+bool uncompressed(const Reader& r) {
+  return r.options == nullptr || !r.options->compression_offered;
+}
+int colour_bits(const Reader& r) { return r.options != nullptr ? r.options->colour_bits : 32; }
+Went map16(Reader& r, StageDraft& d) { return map_if(r, d, colour_bits(r) == 16, "map16"); }
+Went map32(Reader& r, StageDraft& d) { return map_if(r, d, colour_bits(r) > 16, "map32"); }
+Went map_comp(Reader& r, StageDraft& d) { return map_if(r, d, compressed(r), "mapcomp"); }
+Went map_no_comp(Reader& r, StageDraft& d) { return map_if(r, d, uncompressed(r), "mapnocomp"); }
 
 Went clamp_map(Reader& r, StageDraft& d) {
   const std::string_view name = r.cur.word(true);
@@ -75,6 +105,28 @@ Went anim_map(Reader& r, StageDraft& d) {
     if (!r.has_picture(name)) return missing_picture(r, name);
     put_frame(d, size_t(layer.animated++), picture_of(r, name, false));
   }
+}
+
+Went anim_map_comp(Reader& r, StageDraft& d) {
+  if (compressed(r)) return anim_map(r, d);
+  r.cur.skip_line();
+  return Went::on;
+}
+Went anim_map_no_comp(Reader& r, StageDraft& d) {
+  if (uncompressed(r)) return anim_map(r, d);
+  r.cur.skip_line();
+  return Went::on;
+}
+
+// `fog on` draws the stage fogged on a material with `nofog`; any other word, `off`.
+Went fog_switch(Reader& r, StageDraft& d) {
+  const std::string_view word = r.cur.word(true);
+  if (word.empty()) {
+    r.note("fog says neither on nor off");
+    return Went::on;
+  }
+  d.stage.fog_on = is_word(word, "on");
+  return Went::on;
 }
 
 // A video that does not play leaves the stage as it was (with no picture, if it had none).
@@ -238,6 +290,11 @@ Went alpha_gen(Reader& r, StageDraft& d) {
   } else if (is_word(from, "const")) {
     s.constant[3] = channel(255.0 * real(r.cur.word(true)));
     s.alpha = AlphaFrom::constant;
+  } else if (wolf(r) && is_word(from, "normalzfade")) {
+    // `[alpha] [low high]`: what the line gives, the rest at 1, -1 and 1.
+    s.alpha = AlphaFrom::normal_z_fade;
+    s.fade_alpha = 1, s.fade_low = -1, s.fade_high = 1;
+    values(r, {&s.fade_alpha, &s.fade_low, &s.fade_high});
   } else if (!pick(from, kAlphas, &s.alpha)) {
     r.note("unknown alphaGen " + quoted(from) + ": the source is kept");
   } else if (s.alpha == AlphaFrom::portal) {
@@ -260,6 +317,8 @@ Went tc_gen(Reader& r, StageDraft& d) {
   const std::string_view from = r.cur.word(true);
   if (from.empty()) {
     r.note("tcGen names no source");
+  } else if (wolf(r) && is_word(from, "firerisenv")) {
+    layer.coords = CoordsFrom::fire_rise_environment;
   } else if (is_word(from, "vector")) {
     vector_of(r, layer.vectors[0], 3);
     vector_of(r, layer.vectors[1], 3);
@@ -277,10 +336,11 @@ bool wave_numbers(Reader& line, Wave& w) {
 
 // A kind of coordinate move: its word, and how the rest of its line fills the move (null: the
 // word is all of it). `notes` is the reader the script's own place is told from.
-struct MoveWord {
+struct MoveWord {         // NOLINT(clang-analyzer-optin.performance.Padding): fields in row order
   std::string_view word;  // lower case
   MoveKind kind;
   bool (*fill)(Reader& line, Reader& notes, CoordMove& m);
+  uint8_t rules = takes::kAll;
 };
 constexpr MoveWord kMoveWords[] = {
     {"scroll", MoveKind::scroll,
@@ -306,15 +366,17 @@ constexpr MoveWord kMoveWords[] = {
                             &m.translate[0], &m.translate[1]});
      }},
     {"entitytranslate", MoveKind::entity_translate, nullptr},
+    {"swap", MoveKind::swap, nullptr, takes::kWolf},
 };
 
 // One coordinate move off its own line of words (already joined by single spaces). A kind the
 // table lacks, or a line short of one of its numbers, is a move that does nothing.
 CoordMove move_of(Reader& r, std::string_view line) {
-  Reader on_line{r.text, Cursor(line, 0), r.files, r.out};
+  Reader on_line{r.text, Cursor(line, 0), r.files, r.out, r.options};
   const std::string_view kind = on_line.cur.word(true);
+  const uint8_t bit = rules_bit(r.rules());
   for (const MoveWord& w : kMoveWords) {
-    if (!is_word(kind, w.word)) continue;
+    if ((w.rules & bit) == 0 || !is_word(kind, w.word)) continue;
     CoordMove m;
     m.kind = w.kind;
     if (w.fill == nullptr || w.fill(on_line, r, m)) return m;
@@ -344,9 +406,17 @@ Went depth_write(Reader&, StageDraft& d) {
 struct StageWord {
   std::string_view word;  // lower case
   Went (*read)(Reader&, StageDraft&);
+  uint8_t rules = takes::kAll;
 };
 constexpr StageWord kStageWords[] = {
     {"map", map},
+    {"map16", map16, takes::kWolf},
+    {"map32", map32, takes::kWolf},
+    {"mapcomp", map_comp, takes::kWolf},
+    {"mapnocomp", map_no_comp, takes::kWolf},
+    {"animmapcomp", anim_map_comp, takes::kWolf},
+    {"animmapnocomp", anim_map_no_comp, takes::kWolf},
+    {"fog", fog_switch, takes::kWolf},
     {"clampmap", clamp_map},
     {"animmap", anim_map},
     {"videomap", video_map},
@@ -384,8 +454,9 @@ Went stage(Reader& r) {
     if (word.empty()) return r.refuse("a stage has no closing '}'");
     if (word.front() == '}') break;
     const StageWord* known = nullptr;
+    const uint8_t bit = rules_bit(r.rules());
     for (const StageWord& row : kStageWords)
-      if (known == nullptr && is_word(word, row.word)) known = &row;
+      if (known == nullptr && (row.rules & bit) != 0 && is_word(word, row.word)) known = &row;
     if (known == nullptr) return r.refuse("unknown stage word " + quoted(word));
     if (known->read(r, draft) == Went::refused) return Went::refused;
   }
