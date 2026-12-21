@@ -67,6 +67,9 @@ struct RtcwRulesSettings {
   // Single player: the map's two bot maps (`maps/<map>_b0.aas` small, `_b1.aas` large), which the
   // characters walk over; empty leaves them standing.
   std::vector<uint8_t> bot_small, bot_large;
+  // Single player: the bot maps' route caches (`maps/<map>_b0.rcd`, `_b1.rcd`), which let a
+  // character that cannot reach a noise look towards it; empty, it does not.
+  std::vector<uint8_t> route_small, route_large;
 };
 
 // A line the rules send a client (-1: everyone).
@@ -128,6 +131,7 @@ struct RtcwGameRules {
   }();
   // Single player: the level's doors (rtcw_game_doors.hpp).
   RtcwDoors door_parts;
+  int32_t noises = 0;  // single player: steps, landings and doors the characters could hear
   std::vector<RtcwSpot> spots;
   int entity_count = 0;  // one past the highest entity number in use
   ge::core::Rng dice = ge::core::make_rng(1);

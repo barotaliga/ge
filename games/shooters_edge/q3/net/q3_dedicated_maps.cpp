@@ -133,6 +133,8 @@ bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
   g.cvars.apply_latched();
   g.serve.host.end.game_folder = g.mod;
   sv::q3_read_item_settings(g.cvars, g.serve.game->set);
+  if (!g.serve.game->module)
+    sv::q3_read_physics(g.cvars, g.serve.game->set);  // a mod moves its own
   g.serve.game->set.keeps_log = !g.log.name.empty();  // the file is opened as the match logs
   g.read.clear();  // the level's packs are those it reads from here on
   tell_packs(g, fresh->name);
@@ -198,6 +200,8 @@ bool change_map(Game& g, const std::string& name) {
 void same_map(Game& g) {
   g.cvars.apply_latched();
   sv::q3_read_item_settings(g.cvars, g.serve.game->set);
+  if (!g.serve.game->module)
+    sv::q3_read_physics(g.cvars, g.serve.game->set);  // a mod moves its own
   g.serve.game->set.keeps_log = !g.log.name.empty();  // the file is opened as the match logs
   g.read.clear();
   tell_packs(g, g.level->name);

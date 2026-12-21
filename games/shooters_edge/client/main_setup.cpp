@@ -79,6 +79,7 @@
 #include "shooters_edge/client/held.hpp"
 #include "shooters_edge/client/home_preset.hpp"
 #include "shooters_edge/client/host_dedicated.hpp"
+#include "shooters_edge/client/host_local.hpp"
 #include "shooters_edge/client/hud_overlays.hpp"
 #include "shooters_edge/client/install_ask.hpp"
 #include "shooters_edge/client/install_configs.hpp"
@@ -228,7 +229,11 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
         early.joined_bots_at = server;
         early.joined_bots_due = bots;
       },
-      [&remix] { return cl::own_server_remix(remix); },  // cr_ on the game's own server
+      [&early, &args, &base, &remix] {  // cr_ on the game's own server, as set right now
+        return cl::own_server_remix(early.remix_settings, args.profile,
+                                    cl::known_games(base, args.profile, args.basedir),
+                                    remix.mod_rules);
+      },
       [&early](const std::string& address) {
         return early.remote.active && early.remote.server_name == address;
       });
@@ -468,6 +473,9 @@ void add_client_commands(MainEarly& early) {
   sn::add_server_commands(console, listen, remote);  // users, status, rcon, cmd, score, inven
   sn::add_window_words(console, con_view, listen, remote, next_map,
                        &word_first);  // map, sv, chat ...
+  // The same words on the window's own server, for a game whose matches run on it.
+  cl::add_local_admin(console, cl::local_server(),
+                      [&remote] { return remote.active ? remote.server_name : std::string(); });
   word_first = [&](const std::string& l) { return cl::playback_pause_word(playback, bench, l); };
   cl::add_playback_commands(console, playback, bench);
   slm::add_live_map_cvars(console.cvars(), live_map.settings);

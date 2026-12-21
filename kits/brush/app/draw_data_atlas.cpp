@@ -516,6 +516,7 @@ void place_lightmaps(Loading& L) {
   const auto by_vertices = [&](const Surface& sf) {
     if (!paged || m.vertex_rgba.size() < m.vertices.size() * 4 || sf.count == 0) return false;
     if (sf.kind == SurfaceKind::sky || sf.kind == SurfaceKind::liquid) return false;
+    if (m.textures[sf.texture].portal) return false;  // a teleporter's field is its own light
     const FaceLight l = L.light_of(sf);
     return l == FaceLight::vertices || (l == FaceLight::map && sf.lightmap < 0);
   };

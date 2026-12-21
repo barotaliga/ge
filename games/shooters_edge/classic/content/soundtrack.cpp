@@ -16,6 +16,7 @@
 
 #include "assets/sha256.hpp"
 #include "audio/flac.hpp"
+#include "shooters_edge/classic/content/put_file.hpp"
 
 namespace ge::classic::content {
 
@@ -58,18 +59,6 @@ std::vector<uint8_t> pcm_bytes(const Samples& s) {
   return out;
 }
 
-bool write_file(const fs::path& p, std::span<const uint8_t> bytes) {
-  const fs::path part = p.string() + ".part";
-  {
-    std::ofstream o(part, std::ios::binary);
-    o.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
-    if (!o) return false;
-  }
-  std::error_code ec;
-  fs::rename(part, p, ec);
-  return !ec;
-}
-
 bool write_manifest(const fs::path& dir, const std::vector<StoredTrack>& tracks) {
   std::string text =
       "# The soundtrack as this game keeps it: one line a track (see the classic content layer's\n"
@@ -80,8 +69,7 @@ bool write_manifest(const fs::path& dir, const std::vector<StoredTrack>& tracks)
             " pcm=" + t.pcm_sha256 + " from=" + t.from + " source=" + t.source_sha256 +
             " known=" + (t.known.empty() ? "-" : t.known) + "\n";
   }
-  return write_file(dir / "tracks.txt",
-                    std::span(reinterpret_cast<const uint8_t*>(text.data()), text.size()));
+  return !put_file(dir / "tracks.txt", text);
 }
 
 uint16_t le16(const uint8_t* p) { return uint16_t(p[0] | p[1] << 8); }
@@ -377,7 +365,7 @@ bool store_track(const std::string& game_dir, std::string_view game, int track,
                           {"GAME", std::string(game)},
                           {"SOURCE", t.from},
                           {"SOURCE_SHA256", t.source_sha256}});
-  if (!write_file(dir / t.file, flac)) {
+  if (put_file(dir / t.file, flac)) {
     *error = "could not write " + (dir / t.file).string() +
              "; check that the game's data folder can be written and the disk has room";
     return false;
