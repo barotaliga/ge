@@ -469,6 +469,9 @@ int run_main(int argc, char** argv) {
                       return static_cast<double>(ge::platform::now_ns() - first_ns) * 1e-9;
                     }});  // $com_date, $com_time, $com_uptime, $random
   cl::bind_remix(console.cvars(), &remix_settings);
+  // Settings whose commands come later, registered now so the config's saved values are kept.
+  cl::add_team_chat_cvars(console.cvars());
+  cl::add_place_cvars(console.cvars(), sp::game_or_home(args.profile).place_range);
   cl::start_configs_told(console, args.basedir, args.game, content_row(), args.plus,
                          {series, outside, nquake.under(console)});
   std::string base_seen = cl::set_base_game(console.cvars(), chosen);  // last opened (installs.hpp)
