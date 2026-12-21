@@ -270,10 +270,21 @@ ge::gen3::BotLib* world(BotWorlds& w, const Files& files, const std::string& ste
 constexpr float kSeatRise = 9;
 
 struct GotoTally {
-  int64_t gotos = 0, no_marker = 0, routed = 0, no_map = 0;
+  int64_t gotos = 0, no_marker = 0, routed = 0, no_map = 0, to_cast = 0, no_cast = 0;
 };
 
-// Every marker goto of one character's block tried once from where it spawns.
+// Whether the level has a character of exactly that name (`player` the player).
+bool has_character(const sv::RtcwSpLevel& level, const std::string& name) {
+  if (name == "player") return true;
+  return std::any_of(level.entities.begin(), level.entities.end(), [&](const sv::RtcwSpEntity& c) {
+    return ge::classic::rtcw_cast_for_class(c.class_name) !=
+               ge::classic::RtcwCastCharacter::kNone &&
+           c.ai_name == name;
+  });
+}
+
+// Every marker goto of one character's block tried once from where it spawns; its gotos to other
+// characters (and follows) checked for a character of that name.
 void try_gotos(const sv::RtcwSpLevel& level, const sv::RtcwSpEntity& e,
                const sv::RtcwScriptBlock& block, const sv::RtcwCastSetup& cast, BotWorlds& worlds,
                const Files& files, const std::string& stem, lab::Lab& l, GotoTally& tally) {
@@ -281,6 +292,13 @@ void try_gotos(const sv::RtcwSpLevel& level, const sv::RtcwSpEntity& e,
   for (const sv::RtcwScriptEvent& ev : block.events) {
     for (const sv::RtcwScriptAction& a : ev.actions) {
       const auto op = static_cast<CA>(a.op);
+      if (op == CA::kGotoCast || op == CA::kWalkToCast || op == CA::kCrouchToCast ||
+          op == CA::kFollowCast) {
+        ++tally.to_cast;
+        const std::string name = op == CA::kFollowCast || a.words.empty() ? a.text : a.words[0];
+        if (!has_character(level, name)) ++tally.no_cast;
+        continue;
+      }
       if ((op != CA::kGotoMarker && op != CA::kWalkToMarker && op != CA::kCrouchToMarker) ||
           a.words.empty())
         continue;
@@ -329,9 +347,11 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   int64_t spawned = 0, no_class = 0, maps = 0, all_commands = 0, all_refused = 0;
   int64_t all_casts = 0, all_with_ai = 0, all_secrets = 0, all_treasure = 0;
   GotoTally all_gotos;
-  lab::LabTable goto_table{"Each map's marker gotos tried once over its bot maps",
-                           {"map", "gotos", "no marker", "no bot map", "a first move"},
-                           {}};
+  lab::LabTable goto_table{
+      "Each map's gotos: markers tried once over its bot maps, characters looked up",
+      {"map", "gotos", "no marker", "no bot map", "a first move", "to a character",
+       "no such character"},
+      {}};
   for (const auto& [path, text] : files) {
     if (!ends_with(path, ".ents")) continue;
     const std::string stem = path.substr(5, path.size() - 5 - 5);
@@ -397,11 +417,14 @@ void spawn_maps(lab::Lab& l, const Files& files) {
     all_commands += commands;
     if (worlds.lib[0] != nullptr || worlds.lib[1] != nullptr) {
       goto_table.rows.push_back({stem, std::to_string(gotos.gotos), std::to_string(gotos.no_marker),
-                                 std::to_string(gotos.no_map), std::to_string(gotos.routed)});
+                                 std::to_string(gotos.no_map), std::to_string(gotos.routed),
+                                 std::to_string(gotos.to_cast), std::to_string(gotos.no_cast)});
       all_gotos.gotos += gotos.gotos;
       all_gotos.no_marker += gotos.no_marker;
       all_gotos.no_map += gotos.no_map;
       all_gotos.routed += gotos.routed;
+      all_gotos.to_cast += gotos.to_cast;
+      all_gotos.no_cast += gotos.no_cast;
     }
     all_refused += refused;
     all_casts += casts;
@@ -444,6 +467,8 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   l.metric("marker-gotos", static_cast<double>(all_gotos.gotos), "count");
   l.metric("marker-gotos-without-marker", static_cast<double>(all_gotos.no_marker), "count");
   l.metric("marker-gotos-moved", static_cast<double>(all_gotos.routed), "count");
+  l.metric("character-gotos", static_cast<double>(all_gotos.to_cast), "count");
+  l.metric("character-gotos-without-character", static_cast<double>(all_gotos.no_cast), "count");
 }
 
 void run(lab::Lab& l) {

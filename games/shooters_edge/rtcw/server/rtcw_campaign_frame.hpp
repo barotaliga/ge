@@ -32,14 +32,15 @@
 //   player, or the scripted entity gets the event; the trigger holds when it changed its own
 //   run), `missionsuccess`, `missionfailed` and the run's own actions. A cast's `trigger`,
 //   `objectivemet`, `missionfailed`, `changelevel`, `deny` (the event that asked is denied),
-//   `gotomarker`, `walktomarker` and `crouchtomarker` too. Every other command finishes at once
+//   `gotomarker`, `walktomarker`, `crouchtomarker`, `gotocast` (`runtocast`), `walktocast`,
+//   `crouchtocast` and `followcast` too. Every other command finishes at once
 //   and is counted in `waiting` until the step that does it lands (the cast's other moves, fights,
 //   sounds, animations, cameras).
 //
 // ge:summary Return to Castle Wolfenstein's campaign step over the game: scripts started and run
 // ge:keywords rtcw campaign campaign-frame rtcw_campaign_frame rtcw_campaign_start level-script
 // ge:keywords gotomarker trigger missionsuccess missionfailed spawn-event script-frame cast-join
-// ge:keywords sight-pass
+// ge:keywords sight-pass gotocast followcast
 // ge:skill shooter
 // ge:test tests/rtcw_campaign_frame_test.cpp
 #pragma once
@@ -84,10 +85,11 @@ struct RtcwCastDrive {
 
 // One character of the level, from its spawner to its slot.
 struct RtcwCampaignCast {
-  int32_t spawner = -1;  // the spawner's entity number
-  int32_t slot = -1;     // its client slot once joined
-  int32_t script = -1;   // its script once joined (none: no block)
-  std::string name;      // its `ainame`
+  int32_t spawner = -1;     // the spawner's entity number
+  int32_t slot = -1;        // its client slot once joined
+  int32_t script = -1;      // its script once joined (none: no block)
+  std::string name;         // its `ainame`
+  std::string target_name;  // its spawner's, which it keeps
   RtcwCastSetup setup;
   RtcwScriptRead read;  // its block in the cast script
   int32_t world = 0;    // its bot map: 0 the small box's, 1 the large box's

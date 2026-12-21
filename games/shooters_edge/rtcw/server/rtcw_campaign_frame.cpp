@@ -6,6 +6,7 @@
 // ge:test tests/rtcw_campaign_frame_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 
+#include "gen3/angles.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
@@ -206,6 +207,14 @@ class Host {
         return cast_goto(s, a, RtcwStride::kWalk);
       case RtcwCastAction::kCrouchToMarker:
         return cast_goto(s, a, RtcwStride::kCrouch);
+      case RtcwCastAction::kGotoCast:
+        return cast_goto(s, a, RtcwStride::kOwn, true);
+      case RtcwCastAction::kWalkToCast:
+        return cast_goto(s, a, RtcwStride::kWalk, true);
+      case RtcwCastAction::kCrouchToCast:
+        return cast_goto(s, a, RtcwStride::kCrouch, true);
+      case RtcwCastAction::kFollowCast:
+        return follow_cast(s, a);
       case RtcwCastAction::kDeny:
         c_.denied[static_cast<size_t>(owner(s).number)] = true;
         return true;
@@ -231,10 +240,29 @@ class Host {
     return -1;
   }
 
-  // `gotomarker`, `walktomarker`, `crouchtomarker`: the character sent to a marker.
-  bool cast_goto(RtcwScript& s, const RtcwScriptAction& a, RtcwStride stride) {
+  // The character of exactly that name in the level (`player` the player): its slot, -1.
+  int32_t cast_named(std::string_view name) const {
+    if (name == "player") return game_.ents[0].s.type == gc::kRtcwTypePlayer ? 0 : -1;
+    for (int32_t slot = 1; slot < kRtcwWatchSlots; ++slot) {
+      const int32_t at = c_.cast_in[static_cast<size_t>(slot)];
+      if (at >= 0 && c_.casts[static_cast<size_t>(at)].name == name) return slot;
+    }
+    return -1;
+  }
+
+  // An entity's target name; a character's is its spawner's (the player has none).
+  std::string_view target_name_of(int32_t number) const {
+    if (number >= kRtcwWatchSlots) return game_.sp[static_cast<size_t>(number)].target_name;
+    const int32_t at = number > 0 ? c_.cast_in[static_cast<size_t>(number)] : -1;
+    return at >= 0 ? std::string_view(c_.casts[static_cast<size_t>(at)].target_name) : "";
+  }
+
+  // `gotomarker`, `walktomarker`, `crouchtomarker`: the character sent to a marker; with `to_cast`,
+  // `gotocast`, `walktocast`, `crouchtocast`: to another character.
+  bool cast_goto(RtcwScript& s, const RtcwScriptAction& a, RtcwStride stride,
+                 bool to_cast = false) {
     if (a.words.empty()) {
-      fault(s.name + ": " + a.name + " must name a marker");
+      fault(s.name + ": " + a.name + (to_cast ? " must name a character" : " must name a marker"));
       return true;
     }
     const int32_t slot = owner(s).number;
@@ -243,23 +271,37 @@ class Host {
     const std::string& name = a.words[0];
     RtcwGotoNow now;
     now.now = game_.level_time;
-    now.nostop = a.text.find(" nostop") != std::string::npos;
+    now.cast = to_cast;
+    now.nostop = !to_cast && a.text.find(" nostop") != std::string::npos;
     const int32_t chased = s.status.goto_entity;
     if (chased >= 0) {
-      now.chasing_named =
-          ge::gen3::same_text(game_.sp[static_cast<size_t>(chased)].target_name, name);
+      now.chasing_named = ge::gen3::same_text(target_name_of(chased), name);
       now.to_chased = sh::length(game_.ents[static_cast<size_t>(chased)].r.origin - at);
     }
-    now.marker = marker_named(name);
+    now.marker = to_cast ? cast_named(name) : marker_named(name);
     if (now.marker >= 0)
       now.to_marker = sh::length(game_.ents[static_cast<size_t>(now.marker)].r.origin - at);
     RtcwCastThink& t = c_.thinks[static_cast<size_t>(slot)];
     const RtcwGotoOut out = rtcw_cast_goto(t, c_.moves[static_cast<size_t>(slot)], s.status, now);
     if (out == RtcwGotoOut::kNoMarker)
-      fault(s.name + ": " + a.name + ": no marker is named " + name);
+      fault(s.name + ": " + a.name +
+            (to_cast ? ": no character is named " : ": no marker is named ") + name);
     if (stride == RtcwStride::kOwn)
       return out == RtcwGotoOut::kDone || out == RtcwGotoOut::kNoMarker;
+    if (to_cast) return rtcw_cast_goto_stride(t, out, stride, true, false);
     return rtcw_cast_goto_stride(t, out, stride, now.nostop, sh::length(to_vec(ps.velocity)) != 0);
+  }
+
+  // `followcast`: the character chases another, standing by it within reach; done at once.
+  bool follow_cast(RtcwScript& s, const RtcwScriptAction& a) {
+    const int32_t followed = cast_named(a.text);
+    if (followed < 0) {
+      fault(s.name + ": " + a.name + ": no character is named " + a.text);
+      return true;
+    }
+    rtcw_cast_chase_start(c_.thinks[static_cast<size_t>(owner(s).number)], followed, kRtcwReachCast,
+                          true);
+    return true;
   }
 
  private:
@@ -536,27 +578,100 @@ RtcwMoveBody move_body(const RtcwGame& game, const RtcwCampaignCast& cast, int32
   return b;
 }
 
-// A chasing character's frame: it goes idle, or moves towards what it chases over its bot map.
+// Whether a client slot holds the player or a joined character.
+bool slot_in(const RtcwGame& game, const RtcwCampaign& c, int32_t slot) {
+  if (slot == 0) return game.ents[0].s.type == gc::kRtcwTypePlayer;
+  return c.cast_in[static_cast<size_t>(slot)] >= 0;
+}
+
+// The entity a character's script goes to, -1.
+int32_t goto_entity_of(const RtcwCampaign& c, const RtcwCampaignCast& cast) {
+  return cast.script >= 0 ? c.scripts[static_cast<size_t>(cast.script)].script.status.goto_entity
+                          : -1;
+}
+
+// A character standing by what it chased: idle, waiting, chasing it again, or facing.
+void chase_idle(RtcwGame& game, RtcwCampaign& c, int32_t slot) {
+  RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
+  RtcwCastMove& m = c.moves[static_cast<size_t>(slot)];
+  const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
+  const sh::Vec3f origin = to_vec(ps.origin);
+  const int32_t follow = t.follow;
+  RtcwChaseNow now;
+  now.now = game.level_time;
+  if (follow >= 0) {
+    now.ready = follow >= kRtcwGameClients || slot_in(game, c, follow);
+    now.distance = sh::length(game.ents[static_cast<size_t>(follow)].r.origin - origin);
+  }
+  RtcwMood& mood = c.moods[static_cast<size_t>(slot)];
+  switch (rtcw_cast_chase_idle_step(t, now)) {
+    case RtcwChaseIdleStep::kIdle:
+      rtcw_cast_idle(t, m, game.level_time, true);
+      mood.enemy = -1;
+      return;
+    case RtcwChaseIdleStep::kWait:
+      return;
+    case RtcwChaseIdleStep::kChase:
+      rtcw_cast_chase_start(t, follow, t.reach, true);
+      rtcw_cast_turned(t, m, game.level_time);
+      return;
+    case RtcwChaseIdleStep::kStay:
+      break;
+  }
+  if (mood.enemy >= 0) return;  // its fight takes its view
+  sh::Vec3f& ideal = c.drives[static_cast<size_t>(slot)].ideal;
+  if (mood.last_enemy >= 0) {
+    const RtcwSeen& seen =
+        c.minds[static_cast<size_t>(slot)].seen[static_cast<size_t>(mood.last_enemy)];
+    const sh::Vec3f dir = seen.seen_pos - origin;
+    if (sh::length(dir) < 1)
+      ideal.x = 0;
+    else
+      ideal = ge::gen3::to_angles(dir);
+  } else if (follow < kRtcwGameClients) {
+    sh::Vec3f dir = game.ents[static_cast<size_t>(follow)].r.origin - origin;
+    dir.z +=
+        static_cast<float>(game.clients[static_cast<size_t>(follow)].view_height - ps.view_height);
+    ideal = ge::gen3::to_angles(dir);
+  }
+}
+
+// A chasing character's frame: it goes idle, stands by, or moves towards what it chases over its
+// bot map.
 void chase(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_t slot) {
   using A = gc::RtcwCastAttribute;
   RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
+  if (t.func == RtcwCastFunc::kChaseIdle) return chase_idle(game, c, slot);
   if (t.func != RtcwCastFunc::kChase) return;
   RtcwCastMove& m = c.moves[static_cast<size_t>(slot)];
   const gc::RtcwPlayerState& ps = game.clients[static_cast<size_t>(slot)];
   const sh::Vec3f origin = to_vec(ps.origin);
   const int32_t follow = t.follow;
-  sh::Vec3f dest;
+  RtcwChaseNow now;
+  now.now = game.level_time;
+  now.grounded = ps.ground_entity != gc::kRtcwEntityNone;
   float distance = 0;
   if (follow >= 0) {
-    dest = follow < kRtcwGameClients ? to_vec(game.clients[static_cast<size_t>(follow)].origin)
-                                     : game.ents[static_cast<size_t>(follow)].r.origin;
+    const bool client = follow < kRtcwGameClients;
+    const sh::Vec3f dest = client ? to_vec(game.clients[static_cast<size_t>(follow)].origin)
+                                  : game.ents[static_cast<size_t>(follow)].r.origin;
     distance = sh::length(dest - origin);
+    now.scripted = follow == goto_entity_of(c, cast);
+    now.ready = !client || slot_in(game, c, follow);
+    now.waits = client;
   }
-  const RtcwChaseNow now{game.level_time, distance, ps.ground_entity != gc::kRtcwEntityNone};
-  if (rtcw_cast_chase_step(t, now) == RtcwChaseStep::kIdle) {
-    rtcw_cast_idle(t, m, game.level_time, true);
-    c.moods[static_cast<size_t>(slot)].enemy = -1;
-    return;
+  now.distance = distance;
+  switch (rtcw_cast_chase_step(t, now)) {
+    case RtcwChaseStep::kIdle:
+      rtcw_cast_idle(t, m, game.level_time, true);
+      c.moods[static_cast<size_t>(slot)].enemy = -1;
+      return;
+    case RtcwChaseStep::kHold:
+      rtcw_cast_chase_idle_start(t, m, follow, t.reach);
+      rtcw_cast_turned(t, m, game.level_time);
+      return;
+    case RtcwChaseStep::kMove:
+      break;
   }
   RtcwBotWorld& w = c.worlds[static_cast<size_t>(cast.world)];
   if (w.lib != nullptr) {
@@ -692,6 +807,7 @@ void rtcw_campaign_start(RtcwGame& game, RtcwCampaign& campaign, const RtcwSpLev
     RtcwCampaignCast& cast = c.casts.emplace_back();
     cast.spawner = e.number;
     cast.name = e.ai_name;
+    cast.target_name = e.target_name;
     cast.read = cast_file.read(e.ai_name);
     const bool readable = cast.read.found && cast.read.fault.empty();
     if (readable) block_secrets += cast.read.block.secrets;
