@@ -64,10 +64,11 @@
 #include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/labs/gpu_world_views.hpp"
+#include "shooters_edge/q3/defs/q3_move.hpp"
 #include "shooters_edge/q3/defs/q3_set_fixture.hpp"
 #include "shooters_edge/q3/labs/gpu_q3_figure_stage.hpp"
 #include "shooters_edge/q3/labs/gpu_q3_modern_view.hpp"
-#include "shooters_edge/q3/labs/gpu_q3_views.hpp"
 #include "vfs/zip.hpp"
 
 namespace {
@@ -141,7 +142,7 @@ void run(gl::Lab& lab) {
 
   std::vector<View> views;
   if (!orig.empty()) {
-    views = views_of(lab, orig, map_name);
+    views = views_of(lab, orig, map_name, float(ge::classic::kQ3ViewStand));
     if (views.empty()) {
       lab.fail("q3-look: " + orig + " holds no view" +
                    (map_name.empty() ? std::string() : " of " + map_name),
@@ -167,7 +168,8 @@ void run(gl::Lab& lab) {
              "next: name a map the install holds (--map=q3dm1)");
     return;
   }
-  if (views.empty()) views = starts_of(map, map_name, int(lab.arg_num("views")));
+  if (views.empty())
+    views = starts_of(map, map_name, int(lab.arg_num("views")), float(ge::classic::kQ3ViewStand));
   // The doors, lifts and other brush models, each where its entity stands at rest.
   std::vector<ba::PlacedModel> placed;
   if (lab.arg_num("models") != 0) placed = ge::classic::app::q3_rest_models(map);

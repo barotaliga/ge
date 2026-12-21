@@ -1,9 +1,9 @@
-// The views a Quake III lab draws a map from, and two frames compared (gpu_q3_views.hpp).
+// The views a world lab draws a map from, and two frames compared (gpu_world_views.hpp).
 //
-// ge:summary Quake III labs' views read from the original frames' folder or the map's starts
-// ge:keywords lab view views_of starts_of parted brightness flat-json png
+// ge:summary World labs' views read from the original frames' folder or the map's starts
+// ge:keywords lab view views_of starts_of frame_view parted brightness flat-json png
 // ge:skill classic labs
-#include "shooters_edge/q3/labs/gpu_q3_views.hpp"
+#include "shooters_edge/labs/gpu_world_views.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -11,11 +11,14 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <numbers>
 #include <system_error>
 #include <utility>
 
 #include "assets/image.hpp"
+#include "camera/to_view.hpp"
 #include "core/json_read.hpp"
+#include "shooters_edge/client/view.hpp"
 
 namespace ge::classic::labs {
 
@@ -33,7 +36,8 @@ std::string slurp(const fs::path& path) {
 }  // namespace
 
 // The views of `folder`: every <name>.json with its <name>.png, in name order.
-std::vector<View> views_of(gl::Lab& lab, const std::string& folder, const std::string& only_map) {
+std::vector<View> views_of(gl::Lab& lab, const std::string& folder, const std::string& only_map,
+                           float standing_eye) {
   std::vector<View> out;
   std::vector<fs::path> files;
   std::error_code ec;
@@ -46,7 +50,7 @@ std::vector<View> views_of(gl::Lab& lab, const std::string& folder, const std::s
     std::string error;
     if (!ge::core::read_flat(slurp(file), json, error, true)) {
       lab.fail(file.string() + " is not a view: " + error,
-               "next: write it again with porting/parity/q3-look/shots.sh");
+               "next: write it again with the game's shots script");
       continue;
     }
     const auto number = [&](const std::string& key, double fallback) {
@@ -59,11 +63,11 @@ std::vector<View> views_of(gl::Lab& lab, const std::string& folder, const std::s
     if (v.map.empty() || (!only_map.empty() && v.map != only_map)) continue;
     for (int k = 0; k < 3; ++k) {
       v.eye.eye[k] = float(number("state.eye." + std::to_string(k), 0));
-      v.origin[size_t(k)] =
-          float(number("state.origin." + std::to_string(k), v.eye.eye[k] - (k == 2 ? 26 : 0)));
+      v.origin[size_t(k)] = float(
+          number("state.origin." + std::to_string(k), v.eye.eye[k] - (k == 2 ? standing_eye : 0)));
       v.velocity[size_t(k)] = float(number("state.velocity." + std::to_string(k), 0));
     }
-    v.eye_height = float(number("state.viewheight", 26));
+    v.eye_height = float(number("state.viewheight", standing_eye));
     v.dead = number("state.health", 100) <= 0;
     v.eye.pitch = float(number("state.angles.0", 0));
     v.eye.yaw = float(number("state.angles.1", 0));
@@ -84,7 +88,8 @@ std::vector<View> views_of(gl::Lab& lab, const std::string& folder, const std::s
 }
 
 // The first `most` places a player starts at in `map`, as views from a standing eye.
-std::vector<View> starts_of(const br::Map& map, const std::string& name, int most) {
+std::vector<View> starts_of(const br::Map& map, const std::string& name, int most,
+                            float standing_eye) {
   std::vector<View> out;
   for (const char* kind : {"info_player_deathmatch", "info_player_start"}) {
     for (const br::Entity& e : map.entities) {
@@ -99,7 +104,8 @@ std::vector<View> starts_of(const br::Map& map, const std::string& name, int mos
         at = end;
       }
       for (size_t k = 0; k < 3; ++k) v.origin[k] = v.eye.eye[k];
-      v.eye.eye[2] += 26;  // a standing player's eye over his feet
+      v.eye.eye[2] += standing_eye;
+      v.eye_height = standing_eye;
       v.eye.yaw = float(std::strtod(e.get("angle").c_str(), nullptr));
       out.push_back(std::move(v));
     }
@@ -111,11 +117,32 @@ std::vector<View> starts_of(const br::Map& map, const std::string& name, int mos
     v.id = name + "-1";
     for (int k = 0; k < 3; ++k) {
       v.eye.eye[k] = (map.models[0].mins[k] + map.models[0].maxs[k]) / 2;
-      v.origin[size_t(k)] = v.eye.eye[k] - (k == 2 ? 26 : 0);
+      v.origin[size_t(k)] = v.eye.eye[k] - (k == 2 ? standing_eye : 0);
     }
+    v.eye_height = standing_eye;
     out.push_back(std::move(v));
   }
   return out;
+}
+
+ge::camera::Pose eye_pose(const ge::brush::app::MaterialView& eye) {
+  namespace cl = shooters_edge::client;
+  const auto radians = [](float degrees) { return double(degrees) * (std::numbers::pi / 180.0); };
+  ge::camera::Pose pose;
+  pose.near_m = ge::render::FrameView{}.near_m;
+  pose.eye = cl::engine_point({eye.eye[0], eye.eye[1], eye.eye[2]});
+  pose.yaw = cl::engine_heading(eye.yaw);
+  pose.pitch = cl::engine_pitch(eye.pitch);
+  pose.roll = radians(eye.roll);
+  pose.fov_y = radians(eye.fov_y);
+  return pose;
+}
+
+ge::render::FrameView frame_view(const ge::brush::app::MaterialView& eye, double seconds) {
+  ge::render::FrameView view;
+  view.time_s = seconds;
+  ge::camera::to_frame_view(eye_pose(eye), view);
+  return view;
 }
 
 // How far two frames part at each pixel: black within 4 levels, amber within 16, red beyond.
