@@ -205,6 +205,7 @@ bool write_map_pack(const std::string& dir, const NamedFiles& files, std::string
   {
     std::ofstream file(tmp, std::ios::binary | std::ios::trunc);
     file.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    file.close();  // a full disk may show only here
     if (!file)
       return fail(error,
                   "vfs: could not write " + tmp.string() + "; next: check the folder is writable");

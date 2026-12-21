@@ -20,6 +20,7 @@
 #include "console/lex.hpp"
 #include "console/words.hpp"
 #include "core/output.hpp"
+#include "core/replace_file.hpp"
 #include "core/safe_path.hpp"
 
 namespace ge::console {
@@ -718,20 +719,14 @@ bool Console::write_file(std::string_view name, std::string_view text) const {
   if (!config_.empty() && name == kConfigFile) {
     std::error_code ec;
     if (config_.has_parent_path()) std::filesystem::create_directories(config_.parent_path(), ec);
-    std::ofstream out(config_, std::ios::binary);
-    if (!out) return false;
-    out << text;
-    return static_cast<bool>(out);
+    return core::replace_file(config_, text);
   }
   if (writer_) return writer_(name, text);
   const std::filesystem::path dir = search_.empty() ? std::filesystem::path(".") : search_[0];
   std::error_code ec;
   const std::filesystem::path path = dir / std::filesystem::path(std::string(name));
   std::filesystem::create_directories(path.parent_path(), ec);  // a folder in the name made too
-  std::ofstream out(path, std::ios::binary);
-  if (!out) return false;
-  out << text;
-  return static_cast<bool>(out);
+  return core::replace_file(path, text);
 }
 
 bool Console::exec_file(std::string_view name, Source source, const Origin& from) {

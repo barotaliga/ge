@@ -78,6 +78,10 @@ struct StarTexture {
   wgpu::Texture texture;
   wgpu::TextureView view;
 };
+// The texture's bytes ([slot][row][face * kStarCells + col], four a cell): the catalogue never
+// changes, so they are worked once a process (render/bakes.hpp starts them early) and every
+// world's sky only uploads them.
+const std::vector<uint8_t>& star_texture_bytes();
 StarTexture create_star_texture(gpu::Device& device);
 
 // ── The table's bake (the `stars` lab) ──

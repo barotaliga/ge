@@ -183,6 +183,17 @@ TEST(a_hub_page_names_each_demo_by_server_and_time) {
   CHECK(l.recordings.size() == 1 && l.recordings[0].key == hash);
 }
 
+// Numbers no page or clock has are held to what the listing can count.
+TEST(a_hub_page_of_impossible_numbers_reads) {
+  gt::WebIndex l = listing_of("hub:hub.example.org");
+  std::string why;
+  const std::string json = R"({"pages":1e300,"demos":[{"sha256":")" + std::string(64, 'a') +
+                           R"(","kind":"demo","file":"/d","start":1e300,"size":1e300}]})";
+  CHECK(gt::parse_hub_page(l, json, why));
+  CHECK(l.feed.of == 1000000);
+  CHECK(l.recordings.size() == 1 && l.recordings[0].bytes == uint64_t{1} << 53);
+}
+
 TEST(a_hub_page_with_no_demos_is_refused) {
   gt::WebIndex l = listing_of("hub:hub.example.org");
   std::string why;

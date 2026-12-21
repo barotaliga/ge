@@ -146,7 +146,12 @@ bool Stills::make(Entry& e, const std::string& game, const std::string& map) {
   if (std::ofstream out(part, std::ios::binary); out) {
     out.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
     out.close();
-    fs::rename(part, file, ec);
+    if (out) {
+      fs::rename(part, file, ec);
+    } else {  // a full disk: no half picture is kept
+      fs::remove(part, ec);
+      ec = std::make_error_code(std::errc::io_error);
+    }
   }
   if (ec)
     std::fprintf(stderr, "hub: the still %s was not kept: %s; next: check --stills=%s\n",
