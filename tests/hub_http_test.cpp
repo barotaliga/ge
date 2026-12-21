@@ -236,7 +236,7 @@ TEST(http_lets_go_of_a_client_that_stopped_reading) {
   for (int i = 0; i < 400; ++i) http_update(s, p, spec, now += 1000);
   http_update(s, p, spec, now += kReadStallUs / 2);
   CHECK(s.conns.size() == 1);
-  http_update(s, p, spec, now += kReadStallUs);
+  http_update(s, p, spec, now + kReadStallUs);
   CHECK(s.conns.empty());
   tcp_close(c);
   http_close(s);

@@ -93,7 +93,7 @@ int Cvars::drop_layer(std::string_view layer) {
       const bool keep = c->earlier.back().how == Overlap::same && c->explicit_set &&
                         !left_by_files(*c, player_value(*c, scope_));
       const std::string value = c->value;
-      const std::string fallback = c->shipped ? *c->shipped : c->fallback;
+      const std::string fallback = c->shipped.value_or(c->fallback);
       const std::optional<std::string> said = c->said;
       const bool chosen = c->default_chosen;
       std::vector<CvarEarlier> rest = std::move(c->earlier);
@@ -187,7 +187,7 @@ void Cvars::begin_defaults() {
     const std::string value = player_value(*c, scope_);
     if (!c->retired && left_by_files(*c, value))
       put_back(*c);
-    else if (c->explicit_set && c->shipped && value == c->fallback && *c->shipped != value)
+    else if (c->explicit_set && value == c->fallback && c->shipped.value_or(value) != value)
       c->default_chosen = true;  // the player's choice over that game's: said still
     c->shipped.reset();
     c->said.reset();
