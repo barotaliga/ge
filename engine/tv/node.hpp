@@ -80,6 +80,9 @@ enum class Msg : uint8_t {
                   // description and entries (how many, each as in `playlist`; none for a long
                   // one), then its count, its length in ms and the key its entries are fetched by
                   // ("": they came here)
+  part = 14,      // down: a piece of a message above that no one link message holds (a library's
+                  // long list, a big header); the byte after the kind is 1 while more follow, and
+                  // the pieces joined are that message whole
 };
 
 // What a viewer's hello says it is.
@@ -87,6 +90,8 @@ enum class Role : uint8_t { viewer = 0, relay = 1, files = 2 };
 
 // The largest piece of a block one message carries: under engine/net's biggest reliable message.
 inline constexpr size_t kPiece = size_t{60} * 1024;
+// The largest message a viewer joins from `part`s.
+inline constexpr size_t kMostJoined = size_t{16} << 20;
 
 struct Config {
   std::string name = "tv";  // in the chat lines it passes up for its viewers
@@ -121,7 +126,9 @@ struct Viewer {
   bool fetch_missing = false;  // the asked file is not here: say so
   bool want_playlist = false;  // a `playlist` came
   bool want_shelf = false;     // a `shelf` came
-  std::string waiting;         // a `get` for a file the node fetches first (`Node::remote`)
+  std::vector<uint8_t> big;    // a message going out as `part`s, sent from `big_at`
+  size_t big_at = 0;
+  std::string waiting;  // a `get` for a file the node fetches first (`Node::remote`)
 };
 
 struct ChatLine {
@@ -191,6 +198,7 @@ struct Watch {
   bool keep = true;             // keep the stream (a relay passes it on instead)
   std::vector<uint8_t> stream;  // the header and every whole block so far: a replay file
   std::vector<uint8_t> piece;   // a block's pieces joined so far
+  std::vector<uint8_t> parts;   // a big message's `part`s joined so far
   bool have_header = false;
   bool ended = false;
   int64_t blocks = 0;

@@ -399,13 +399,13 @@ void Console::past_sleep(const std::function<void()>& work) {
   wake_s_ = std::max(wake, wake_s_);
 }
 
-int Console::execute(std::string_view text, Source source) {
+int Console::execute(std::string_view text, Source source, const Origin& where) {
   if (sleeping()) {  // a recipe's `sleep` holds the buffer: the host's line runs now, past it
     int n = 0;
-    past_sleep([&] { n = execute(text, source); });
+    past_sleep([&] { n = execute(text, source, where); });
     return n;
   }
-  append(text, source);
+  append(text, source, where);
   int n = 0;
   int frames = 0;
   while (pending() && frames++ < kMaxFrames) n += run();
@@ -690,7 +690,8 @@ void Console::with_files(Reader read, const std::function<void()>& run) {
 }
 
 bool operators_words(Source source, const Origin& from) {
-  return source != Source::server && (from.file.empty() || from.file == kCommandLine);
+  return source != Source::server && !from.remote &&
+         (from.file.empty() || from.file == kCommandLine);
 }
 
 bool Console::read_file(std::string_view name, std::string& text) const {

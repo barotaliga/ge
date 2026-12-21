@@ -147,6 +147,9 @@ struct ProxyConfig {
   int max_sessions = 64;
   int64_t idle_us = 15000000;
   int64_t retry_us = 500000, open_timeout_us = 10000000;
+  // The far proxy unheard this long (it acks many times a second): it is asked again for the
+  // session, which it opens anew when it was restarted or let the session go.
+  int64_t far_silent_us = 3000000;
   uint64_t seed = 0;
   Tap tap;  // every game datagram passed on, when set
 };
@@ -159,6 +162,7 @@ struct NearClient {
   bool opened = false, refused = false;
   std::string why;
   int64_t since_us = 0, last_us = 0, next_open_us = 0;
+  int64_t heard_us = 0;  // the far proxy's last word on this session
   // The newest datagram the client sent while its session was still opening, passed on the
   // moment it opens: a game that sends its first datagram once and repeats it only seconds
   // later joins through the proxy without waiting for that repeat. One is enough: what a game
