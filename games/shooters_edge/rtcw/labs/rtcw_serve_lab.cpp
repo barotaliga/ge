@@ -79,13 +79,14 @@ struct Level {
   std::string name;
   const br::Map* map = nullptr;
   std::string entity_script, cast_script;
-  std::vector<uint8_t> bot_small, bot_large;
+  std::vector<uint8_t> bot_small, bot_large, route_small, route_large;
 };
 
 struct Run {
   bool active = false;
   int snapshots = 0, most_entities = 0, brush_models = 0, spots = 0, scripts = 0;
   int casts = 0, casts_walked = 0;  // characters seated; those that left their spot by 32
+  int noises = 0, casts_heard = 0;  // steps, landings and doors; characters who heard one
   int doors = 0, door_teams = 0, doors_locked = 0, doors_opened = 0,
       uses_refused = 0;  // the level's doors: parts, teams, locked
   double distance = 0;
@@ -111,6 +112,8 @@ Run serve_one(const Level& level, double seconds) {
   config.rules.cast_script = level.cast_script;
   config.rules.bot_small = level.bot_small;
   config.rules.bot_large = level.bot_large;
+  config.rules.route_small = level.route_small;
+  config.rules.route_large = level.route_large;
   std::string error;
   if (!cn::rtcw_serve_open(*serve, socket, config, error)) {
     out.fault = error;
@@ -139,6 +142,7 @@ Run serve_one(const Level& level, double seconds) {
   int held = 0;
   float last_x = 0, last_y = 0;
   std::array<bool, cn::kRtcwMaxClients> seen{};
+  std::array<bool, sv::kRtcwWatchSlots> heard{};
   std::array<ge::shooter::Vec3f, cn::kRtcwMaxClients> first{};
   const int steps = static_cast<int>(seconds * 100);
   for (int i = 0; i < steps; ++i) {
@@ -172,6 +176,7 @@ Run serve_one(const Level& level, double seconds) {
     client.events.clear();
     for (size_t slot = 1; slot < seen.size(); ++slot) {
       const sv::RtcwEnt& e = serve->rules.game.ents[slot];
+      if (slot < heard.size() && serve->rules.campaign.moods[slot].heard_at > 0) heard[slot] = true;
       if (seen[slot] || !e.r.linked || (e.r.sv_flags & sv::kRtcwSvCast) == 0) continue;
       seen[slot] = true;
       first[slot] = e.r.origin;
@@ -203,6 +208,8 @@ Run serve_one(const Level& level, double seconds) {
     const float dx = at.x - first[slot].x, dy = at.y - first[slot].y;
     out.casts_walked += dx * dx + dy * dy > 32.0f * 32.0f ? 1 : 0;
   }
+  out.noises = serve->rules.noises;
+  out.casts_heard = static_cast<int>(std::count(heard.begin(), heard.end(), true));
   for (const sv::RtcwDoorPart& d : serve->rules.door_parts.parts) {
     ++out.doors;
     out.door_teams += d.lead == d.entity ? 1 : 0;
@@ -270,7 +277,9 @@ void report(gl::Lab& lab, gl::LabTable& table, const std::string& name, const ch
   lab.note("rtcw-serve: " + name + ": the player ended " + r.end);
   if (r.casts > 0)
     lab.note("rtcw-serve: " + name + ": " + std::to_string(r.casts) + " characters seated, " +
-             std::to_string(r.casts_walked) + " walked 32 units or more from where they appeared");
+             std::to_string(r.casts_walked) +
+             " walked 32 units or more from where they appeared; " + std::to_string(r.noises) +
+             " noises made, heard by " + std::to_string(r.casts_heard) + " of them");
   if (r.doors > 0)
     lab.note("rtcw-serve: " + name + ": " + std::to_string(r.doors) + " door parts in " +
              std::to_string(r.door_teams) + " doors, " + std::to_string(r.doors_locked) +
@@ -309,7 +318,7 @@ void run(gl::Lab& lab) {
        "distance (u)"},
       {}};
   const br::Map hall = hall_map();
-  const Level hall_level{"hall", &hall, {}, {}, {}, {}};
+  const Level hall_level{"hall", &hall, {}, {}, {}, {}, {}, {}};
   const Run sp = serve_one<gc::RtcwRelease::kSingle>(hall_level, seconds);
   const Run mp = serve_one<gc::RtcwRelease::kMulti>(hall_level, seconds);
   report(lab, table, "hall-sp", "single player", sp);
@@ -348,12 +357,14 @@ void run(gl::Lab& lab) {
       lab.note(std::string("rtcw-serve: ").append(name).append(" did not read: ").append(error));
       continue;
     }
-    Level level{name, &map, {}, {}, {}, {}};
+    Level level{name, &map, {}, {}, {}, {}, {}, {}};
     if (!mp_map) {
       level.entity_script = text_of(files, "maps/" + name + ".script");
       level.cast_script = text_of(files, "maps/" + name + ".ai");
       level.bot_small = bytes_of(files, "maps/" + name + "_b0.aas");
       level.bot_large = bytes_of(files, "maps/" + name + "_b1.aas");
+      level.route_small = bytes_of(files, "maps/" + name + "_b0.rcd");
+      level.route_large = bytes_of(files, "maps/" + name + "_b1.rcd");
     }
     const Run r = mp_map ? serve_one<gc::RtcwRelease::kMulti>(level, seconds)
                          : serve_one<gc::RtcwRelease::kSingle>(level, seconds);

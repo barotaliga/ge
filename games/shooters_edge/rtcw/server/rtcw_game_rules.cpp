@@ -16,6 +16,7 @@
 #include "gen3/push.hpp"
 #include "gen3/server_message.hpp"
 #include "gen3/text.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_move_noise.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
@@ -31,7 +32,9 @@ namespace {
 // An entity's type when it is a brush that moves, and when it is anything else.
 constexpr int32_t kTypeGeneral = 0, kTypeItem = 2, kTypeMissile = 3, kTypeMover = 4;
 constexpr int32_t kRtcwFlagMoverStop = 0x10000000;  // a mover that carries only its riders
-constexpr float kAboveSpot = 9;  // a player appears this far above the spot's point
+constexpr float kDoorHeard = 256;                   // how far a swinging door opened is heard
+constexpr int32_t kDoorsQuietMs = 4000;  // no door is heard while the level's clock is this young
+constexpr float kAboveSpot = 9;          // a player appears this far above the spot's point
 
 bool starts_with(std::string_view s, std::string_view head) {
   return s.size() >= head.size() && s.substr(0, head.size()) == head;
@@ -362,6 +365,27 @@ void move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd, const gc:
   touched.assign(m.touch, m.touch + m.touch_count);
 }
 
+void make_noise(RtcwGameRules& r, int32_t from, sh::Vec3f at, float range) {
+  ++r.noises;
+  rtcw_campaign_noise(r.game, r.campaign, {.from = from, .at = at, .range = range});
+}
+
+// Single player: what the move of the client in `slot` made its state's events say, as noises.
+void hear_move(RtcwGameRules& r, int slot, int32_t events_before, int32_t buttons) {
+  if (!r.game.single()) return;
+  const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  for (int32_t n = gc::rtcw_move_noises(ps, events_before, buttons); n > 0; --n)
+    make_noise(r, slot, {ps.origin[0], ps.origin[1], ps.origin[2]}, gc::kRtcwStepHeard);
+}
+
+// A door `user` opened, as a noise: a swinging one alone creaks loud enough.
+void hear_door(RtcwGameRules& r, int32_t entity, int32_t user) {
+  const RtcwDoorPart* part = rtcw_door_of(r.door_parts, entity);
+  if (part == nullptr || !part->swings || r.game.level_time <= kDoorsQuietMs) return;
+  const float(&at)[3] = r.game.ents[size_t(part->lead)].s.origin;
+  make_noise(r, user, {at[0], at[1], at[2]}, kDoorHeard);
+}
+
 // Single player, after a client's move with its body linked where it ends: the campaign looks at
 // what it touched, and the doors its characters are to use are used as them.
 void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched) {
@@ -371,9 +395,10 @@ void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched)
     if (use.user < 0 || use.user >= kRtcwGameClients) continue;
     const sh::Vec3f at = r.game.ents[size_t(use.user)].r.origin;
     const float user_at[3] = {at.x, at.y, at.z};
-    rtcw_door_activate(r.door_parts, r.game.ents.data(), use.entity, user_at,
-                       r.game.clients[size_t(use.user)].stats[gc::kRtcwStatKeys],
-                       r.game.level_time);
+    if (rtcw_door_activate(r.door_parts, r.game.ents.data(), use.entity, user_at,
+                           r.game.clients[size_t(use.user)].stats[gc::kRtcwStatKeys],
+                           r.game.level_time))
+      hear_door(r, use.entity, use.user);
   }
   r.campaign.uses.clear();
   settle_doors(r);
@@ -440,7 +465,8 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
     const RtcwScriptFile cast_file(RtcwScriptKind::kCast, "maps/" + set.map_name + ".ai",
                                    set.cast_script);
     rtcw_campaign_start(r.game, r.campaign, r.level, entity_file, cast_file,
-                        RtcwBotMaps{set.bot_small, set.bot_large});
+                        RtcwBotMaps{set.bot_small, set.bot_large},
+                        RtcwRouteCaches{set.route_small, set.route_large});
   } else {
     int32_t next = kRtcwSpFirstEntity;
     for (const ge::brush::Entity& b : blocks) {
@@ -480,6 +506,7 @@ void rtcw_rules_run_casts(RtcwGameRules& r) {
     }
     const gc::RtcwCommand& cmd = r.campaign.cast_commands[size_t(slot)];
     std::vector<int32_t> touched;
+    const int32_t events = r.game.clients[size_t(slot)].event_sequence;
     move_body(r, slot, cmd, r.cast_last[size_t(slot)], r.cast_keep[size_t(slot)], touched);
     r.cast_last[size_t(slot)] = cmd;
     const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
@@ -488,6 +515,7 @@ void rtcw_rules_run_casts(RtcwGameRules& r) {
     e.r.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
     for (int i = 0; i < 3; ++i) e.s.origin[i] = ps.origin[i];
     g3::space_link(r.space, e);
+    hear_move(r, slot, events, cmd.buttons);
     after_move(r, slot, touched);
   }
 }
@@ -542,8 +570,10 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
   RtcwSeat& seat = r.seats[size_t(slot)];
   if (seat.state == RtcwSeatState::kPlaying) {
     std::vector<int32_t> touched;
+    const int32_t events = r.game.clients[size_t(slot)].event_sequence;
     move_body(r, slot, cmd, seat.last, seat.keep, touched);
     show_player(r, slot, true);
+    hear_move(r, slot, events, cmd.buttons);
     after_move(r, slot, touched);
   }
   seat.last = cmd;
