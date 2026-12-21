@@ -20,6 +20,7 @@
 #include "console/cfg.hpp"
 #include "console/console.hpp"
 #include "console/lex.hpp"
+#include "core/safe_path.hpp"
 
 namespace ge::console {
 
@@ -387,6 +388,11 @@ void register_more_commands(Console& con) {
       [](Console& c, const Args& a) {
         if (a.size() != 2) {
           c.error("writemanual needs a file name.", "writemanual <file>");
+          return;
+        }
+        if (!operators_words(a.source, a.where) && !core::stays_inside(a[1])) {
+          c.error("couldn't write " + a[1] + ": the name leads out of the game's folders",
+                  "name a file inside them, without a drive, a leading / or ..");
           return;
         }
         std::string error;

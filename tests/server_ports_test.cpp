@@ -124,6 +124,46 @@ TEST(server_ports_two_servers_from_one_process_each_with_its_own_cfg) {
   ge::test::clear_dir(root);
 }
 
+// `mod` to one the match cannot start under (its server.cfg asks for more bots than seats): the
+// server says so and plays on under the mods it had, rather than end.
+TEST(server_a_mod_that_does_not_start_leaves_the_server_up_on_the_mods_before) {
+  const std::string program = sample_server();
+  if (program.empty()) {
+    std::printf("skipped: no gesample beside the tests (make build makes it)\n");
+    return;
+  }
+  const fs::path root = game_folder("ge_server_mod_back");
+  write(root / "good" / "server.cfg", "sv_maxclients 6\n");
+  write(root / "broken" / "server.cfg", "sv_maxclients 2\nset sv_bots 5\n");
+  const fs::path commands = root / "console.txt", log = root / "host.log";
+  write(commands, "");
+  long pid = 0;
+  std::string error;
+  CHECK_MSG(gs::spawn_detached({program, "--root=" + root.string(), "--port=27663", "--mod=good",
+                                "--commands=" + commands.string(), "--status=0"},
+                               "", log.string(), pid, error),
+            error);
+  const uint32_t protocol = gs::sample_game().protocol;
+  ge::net::Advert a;
+  CHECK_MSG(gs::server_answers(27663, protocol, 20000, &a), "no answer: " + read(log));
+  CHECK(a.max_players == 6);
+  write(commands, "mod broken\n");
+  bool told = false;
+  for (int i = 0; i < 100 && !told; i++) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    told = read(log).find("mod: broken did not start: ") != std::string::npos;
+  }
+  CHECK_MSG(told, read(log));
+  CHECK_MSG(gs::server_answers(27663, protocol, 5000, &a), "the server is gone: " + read(log));
+  CHECK_MSG(a.max_players == 6, std::to_string(a.max_players));
+  CHECK_MSG(read(log).find("mod: good (read ") != std::string::npos, read(log));
+  write(commands, "mod broken\nquit\n");
+  for (int i = 0; i < 100 && gs::process_alive(pid); i++)
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  if (gs::process_alive(pid)) gs::process_stop(pid, 1000, error);
+  ge::test::clear_dir(root);
+}
+
 TEST(server_ports_refusals_and_explain) {
   const std::string program = sample_server();
   if (program.empty()) {
