@@ -18,6 +18,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
+#include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_server_message.hpp"
 
 namespace shooters_edge::server {
@@ -136,6 +137,27 @@ const RtcwSpot* pick_spot(RtcwGameRules& r, std::string_view class_name, bool in
       if ((s->spawnflags & 1) != 0) return s;
   if (free.empty()) return all.front();
   return free[size_t(ge::core::int_in(r.dice, 0, int32_t(free.size()) - 1))];
+}
+
+// Movers on a path (a script's gotomarker, a door) stand where the path is now, linked there.
+void follow_paths(RtcwGameRules& r) {
+  for (int32_t n = int32_t(r.seats.size()); n < r.entity_count; ++n) {
+    RtcwEnt& e = r.game.ents[size_t(n)];
+    if (e.s.type != kTypeMover) continue;
+    const bool moving = e.s.pos.kind != gc::kRtcwTrStationary;
+    const bool turning = e.s.apos.kind != gc::kRtcwTrStationary;
+    if (!moving && !turning) continue;
+    float at[3], turned[3];
+    rtcw_path_at(e.s.pos, r.game.level_time, at);
+    rtcw_path_at(e.s.apos, r.game.level_time, turned);
+    const sh::Vec3f origin{at[0], at[1], at[2]}, angles{turned[0], turned[1], turned[2]};
+    if (origin == e.r.origin && angles == e.r.angles) continue;
+    e.r.origin = origin;
+    e.r.angles = angles;
+    // The space traces a model where its state says it stands; the paths keep their bases.
+    for (int i = 0; i < 3; ++i) e.s.origin[i] = at[i], e.s.angles[i] = turned[i];
+    if (e.r.linked) g3::space_link(r.space, e);
+  }
 }
 
 // The player's entity written from its state and linked where it stands.
@@ -296,6 +318,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   r.game.previous_time = r.game.level_time;
   r.game.level_time = level_ms;
   if (r.game.single()) rtcw_campaign_frame(r.game, r.campaign);
+  follow_paths(r);
   for (int slot = 0; slot < int(r.seats.size()); ++slot)
     if (r.seats[size_t(slot)].state == RtcwSeatState::kPlaying) show_player(r, slot, true);
 }
