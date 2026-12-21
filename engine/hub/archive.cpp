@@ -93,6 +93,7 @@ bool write_file(const fs::path& p, std::span<const uint8_t> bytes) {
     if (!f) return false;
     f.write(reinterpret_cast<const char*>(bytes.data()),
             static_cast<std::streamsize>(bytes.size()));
+    f.close();  // a full disk may show only here
     if (!f) return false;
   }
   fs::rename(tmp, p, ec);

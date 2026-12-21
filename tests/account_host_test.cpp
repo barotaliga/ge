@@ -99,3 +99,24 @@ TEST(account_host_opens_on_loopback) {
   ga::host_close(again);
   ge::test::clear_dir(dir);
 }
+
+// A log line cut short by a stop is taken off the file, so what is logged after it reads back.
+TEST(account_host_logs_carry_on_after_a_cut_line) {
+  const std::string dir = fresh_dir("ge_account_host_cut_test");
+  gn::Address bind;
+  CHECK(gn::parse_address("127.0.0.1:0", bind));
+  std::string error;
+  for (int round = 0; round < 3; round++) {
+    for (const char* log : {"/friends.log", "/reports.log"})
+      std::ofstream(dir + log, std::ios::app | std::ios::binary) << "ask 9";
+    ga::Host h;
+    CHECK_MSG(ga::host_open(h, dir, bind, ga::HashCost{8, 1}, kT0, error), error);
+    CHECK(h.warning.find("friends.log: its last line was cut short") != std::string::npos);
+    CHECK(h.warning.find("reports.log: its last line was cut short") != std::string::npos);
+    const auto me = static_cast<uint64_t>(10 + round);
+    ga::friend_block(h.svc.friends, me, 3);
+    for (uint64_t was = 10; was <= me; was++) CHECK(ga::blocks(h.svc.friends, was, 3));
+    ga::host_close(h);
+  }
+  ge::test::clear_dir(dir);
+}
