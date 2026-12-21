@@ -8,9 +8,11 @@
 // ge:skill net testing
 #include "hub/http.hpp"
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "check.hpp"
@@ -98,16 +100,23 @@ TEST(hub_reads_its_flags) {
 
 namespace {
 
+// What has come on `c`, added to `got`; a real wait when nothing has: loopback bytes land when the
+// system gets to them, which on a busy machine is later than any number of tries in a row.
+void take(TcpStream& c, std::string& got) {
+  tcp_pump(c);
+  std::vector<uint8_t> bytes;
+  tcp_take_bytes(c, bytes);
+  if (bytes.empty()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  got.append(bytes.begin(), bytes.end());
+}
+
 std::string fetch_until(TcpStream& c, HttpServer& s, const Poller& p, const HubSpec& spec,
                         const std::string& want, int64_t& now) {
   std::string got;
-  for (int i = 0; i < 400 && got.find(want) == std::string::npos; i++) {
+  for (int i = 0; i < 900 && got.find(want) == std::string::npos; i++) {
     now += 10000;
     http_update(s, p, spec, now);
-    tcp_pump(c);
-    std::vector<uint8_t> bytes;
-    tcp_take_bytes(c, bytes);
-    got.append(bytes.begin(), bytes.end());
+    take(c, got);
   }
   return got;
 }
@@ -188,10 +197,7 @@ TEST(http_serves_an_answer_larger_than_the_streams_backlog_whole) {
        i++) {
     now += 1000;
     http_update(s, p, spec, now);
-    tcp_pump(c);
-    std::vector<uint8_t> bytes;
-    tcp_take_bytes(c, bytes);
-    got.append(bytes.begin(), bytes.end());
+    take(c, got);
   }
   const size_t head = got.find("\r\n\r\n");
   CHECK(got.rfind("HTTP/1.1 200 OK", 0) == 0 && head != std::string::npos);

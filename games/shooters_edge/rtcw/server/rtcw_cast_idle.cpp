@@ -95,6 +95,7 @@ bool rtcw_cast_head_looks(bool has_enemy, float tactical, bool no_head_look) {
 bool rtcw_cast_inspect_start(RtcwIdle& idle, int32_t friend_slot, RtcwSeen& seen,
                              const RtcwInspectAsk& ask) {
   seen.marks &= ~kRtcwSeenInspect;
+  idle.route_seen = false;
   if (ask.fighting || ask.dead) seen.marks |= kRtcwSeenInspected;
   if (!ask.dead && ask.denied) {
     seen.marks |= kRtcwSeenInspected;
