@@ -458,6 +458,15 @@ class Cvars {
   std::vector<CvarChange>* noting() const { return changes_; }
   bool reading_config() const { return config_; }
 
+  // SAVED VALUES HELD (Console's read of a saved config): a value the saved config gives a name
+  // no code has registered yet is held, not dropped, and given to the setting when the code
+  // registers it (as the player's own value, set by the config), so a setting a game registers
+  // after its configs ran keeps its saved value. A later hold of the name replaces the earlier;
+  // a name never registered is never made, so the next save leaves it out.
+  void hold_saved(std::string_view name, std::string_view value);
+  // Whether a saved value waits for `name` to be registered.
+  bool holds_saved(std::string_view name) const;
+
   // Every cvar, sorted by name (a fresh vector: for listing, not for a frame).
   std::vector<const Cvar*> sorted() const;
   std::vector<Cvar*> sorted();
@@ -490,6 +499,7 @@ class Cvars {
   bool cheats_held_ = false;
   Watch watch_;
   std::vector<CvarChange>* changes_ = nullptr;  // UNDO: where moved values are noted, or null
+  std::map<std::string, std::string, std::less<>> held_;  // SAVED VALUES HELD, by name
 };
 
 // Registers into `layer` while it lives, then gives the registry back its layer before.

@@ -273,8 +273,8 @@ TEST(a_setting_no_game_has_drops_out_of_the_next_save) {
   CHECK(next.problems().empty());
   CHECK_MSG(next.output().size() == 1 &&
                 next.output()[0] ==
-                    "config.cfg: 2 settings the game no longer has were left out: r_bloom, "
-                    "id1:r_bloom.",
+                    "config.cfg: 2 settings the game has not registered were held until it does "
+                    "(or dropped at the next save): r_bloom, id1:r_bloom.",
             next.output().empty() ? std::string() : next.output()[0]);
   CHECK(next.cvars().find("cl_bob")->number == 1);
   CHECK(next.cvars().find("my_counter")->value == "3");
@@ -298,11 +298,31 @@ TEST(an_older_saved_config_leaves_out_the_settings_no_game_has) {
   CHECK(c.cvars().find("r_glow")->number == 0.25);
   CHECK_MSG(c.output().size() == 1 &&
                 c.output()[0] ==
-                    "config.cfg: 2 settings the game no longer has were left out: r_bloom, "
-                    "cl_oldthing.",
+                    "config.cfg: 2 settings the game has not registered were held until it does "
+                    "(or dropped at the next save): r_bloom, cl_oldthing.",
             c.output().empty() ? std::string() : c.output()[0]);
   CHECK(c.problems().empty());
   CHECK(c.save_text().find("r_bloom") == std::string::npos);
+}
+
+// A setting the game registers after its saved config ran keeps its saved value: the value is
+// held as the config is read and given to the setting when the game registers it.
+TEST(a_setting_registered_after_the_saved_config_keeps_its_value) {
+  Console c;
+  c.cvars().add({.name = "r_glow", .fallback = "1", .flags = kArchive});
+  const std::string saved =
+      std::string(kSavedHeader) + "\nunbindall\nr_glow \"0.25\"\nloc_draw \"1\"\ncl_late \"7\"\n";
+  use_files(c, {{"config.cfg", saved}});
+  start(c, client_order(c), {});
+  CHECK(c.cvars().find("loc_draw") == nullptr && c.cvars().holds_saved("loc_draw"));
+  // Registered late, as a game's module may: the saved value, as the player's own.
+  const Cvar& late = c.cvars().add({.name = "loc_draw", .fallback = "0", .flags = kArchive});
+  CHECK(late.number == 1 && late.explicit_set && !c.cvars().holds_saved("loc_draw"));
+  CHECK(c.cvars().find("r_glow")->number == 0.25);
+  // Saved again: the late one kept, the one never registered dropped.
+  const std::string again = c.save_text();
+  CHECK_MSG(again.find("\nloc_draw \"1\"\n") != std::string::npos, again);
+  CHECK_MSG(again.find("cl_late") == std::string::npos, again);
 }
 
 TEST(related_names_come_from_the_stored_list_the_words_and_the_family) {

@@ -288,6 +288,10 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
                           : seta ? older && gone_name(name)
                                  : !older && w.size() >= 2 && gone_name(name);
     if (left_out) {
+      // Held, not lost: a setting the game registers after this file ran takes its saved value
+      // then (Cvars::hold_saved); one it never registers is gone, and the next save drops it.
+      const size_t value_at = seta ? 2 : 1;
+      if (!scoped && w.size() > value_at) cvars_.hold_saved(name, w[value_at]);
       gone.append(gone.empty() ? "" : ", ").append(lower(name));
       ++dropped;
       out += "\n";  // the line kept as an empty one, so later lines keep their numbers
@@ -295,12 +299,13 @@ std::string Console::without_gone_settings(std::string_view text, const Origin& 
     }
     out.append(line).append("\n");
   }
-  // Said once, in the scrollback alone: nothing for the player to do, the next save drops them.
+  // Said once, in the scrollback alone: nothing for the player to do. A setting registered later
+  // takes its held value; the next save drops the rest.
   if (dropped > 0)
     print_quiet(where.file + ": " + std::to_string(dropped) +
-                (dropped == 1 ? " setting the game no longer has was"
-                              : " settings the game no longer has were") +
-                " left out: " + gone + ".");
+                (dropped == 1 ? " setting the game has not registered was"
+                              : " settings the game has not registered were") +
+                " held until it does (or dropped at the next save): " + gone + ".");
   return out;
 }
 

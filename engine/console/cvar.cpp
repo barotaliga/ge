@@ -357,9 +357,23 @@ Cvar& Cvars::make(const CvarSpec& spec, CvarTarget target) {
   }
   if (kept) store(*c, keep);
   if (!kept) c->below = c->value;
+  // SAVED VALUES HELD: the saved config's value for a name it met before the code registered it.
+  if (const auto held = held_.find(c->name); held != held_.end()) {
+    if (!kept) {
+      store(*c, held->second);
+      c->explicit_set = true;
+    }
+    held_.erase(held);
+  }
   c->revision = 0;
   return *c;
 }
+
+void Cvars::hold_saved(std::string_view name, std::string_view value) {
+  held_.insert_or_assign(lower(name), std::string(value));
+}
+
+bool Cvars::holds_saved(std::string_view name) const { return held_.count(lower(name)) != 0; }
 
 // The spec's text, kind, range and field on `c`, at its default (no value of its own).
 void Cvars::define(Cvar& c, const CvarSpec& spec, CvarTarget target) {
