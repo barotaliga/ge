@@ -171,6 +171,7 @@ struct MapNav {
     int door = -1;            // the floor door's edict
     ge::shooter::Vec3f rest;  // where it rests (shut)
     bool trap = false;        // a trap door: a trigger on its top opens it under the walker
+    ge::shooterbots::NavKind kind = ge::shooterbots::NavKind::drop;  // or a swim up from below
   };
   std::vector<Hatch> hatches;
   int64_t teleport_links = 0, closed_links = 0, harm_links = 0;
