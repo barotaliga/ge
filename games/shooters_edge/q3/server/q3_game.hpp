@@ -91,6 +91,8 @@ struct Q3Settings {
   // Another game's physics under the players (the server's `sv_physics`, read as a map starts):
   // the body's numbers, the running speed in place of `speed` (0: `speed`) and the collision set
   // (null: the game's own). The fall's harm stays the rules' own.
+  // `physics` is that game's id ("": the game's own), as clients are told it.
+  std::string_view physics;
   gc::Q3Feel feel{};
   float worn_speed = 0;
   const ge::shooter::CollisionSet* collision = nullptr;
