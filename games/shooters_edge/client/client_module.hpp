@@ -42,6 +42,10 @@ namespace ge::brush {
 struct Map;
 }  // namespace ge::brush
 
+namespace ge::brush::app {
+struct FrameFog;
+}
+
 namespace ge::console {
 class Console;
 struct Args;
@@ -107,6 +111,9 @@ struct FrameThings {
   // its skin in `skins`.
   std::span<const std::string> figures, skins;
   std::string_view material_swaps;  // the map materials the rules swap now (46 maps)
+  // The fog that grows with distance now, in the classic picture of a 46 map
+  // (brush/app/distance_fog.hpp); null: none. It lives as long as the frame.
+  const ge::brush::app::FrameFog* distance_fog = nullptr;
 };
 
 // A BROADCAST WATCHED THROUGH ONE PLAYER'S EYE (`ClientModule::live_eye`): the growing stream
