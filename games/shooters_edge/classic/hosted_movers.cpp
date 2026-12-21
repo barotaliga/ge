@@ -94,7 +94,8 @@ std::string text_of(const std::vector<Entity>& entities) {
   std::string out;
   for (const Entity& e : entities) {
     out += "{\n";
-    for (const auto& [k, v] : e.pairs) out += '"' + k + "\" \"" + v + "\"\n";
+    for (const auto& [k, v] : e.pairs)
+      out.append("\"").append(k).append("\" \"").append(v).append("\"\n");
     out += "}\n";
   }
   return out;
