@@ -184,6 +184,13 @@ TEST(settings_set_get_reset) {
   CHECK(j["ok"].boolean == false);
   CHECK(j["next"].text.find("server set sv_gravity") != std::string::npos);
   CHECK(run(s, {"settings", "set", "sensitivity"}, out) == 2);
+  // A word for a number is refused, never read as 0 and clamped; the value stays as it was.
+  CHECK(run(s, {"settings", "set", "sensitivity", "abc", "--json"}, out) == 2);
+  CHECK(ge::core::read_flat(out, j, error));
+  CHECK(j["error"].text.find("takes a number") != std::string::npos);
+  CHECK(run(s, {"settings", "get", "sensitivity", "--json"}, out) == 0);
+  CHECK(ge::core::read_flat(out, j, error));
+  CHECK(j["result.value"].text == "20");
   // list --changed: the two moved off their defaults.
   CHECK(run(s, {"settings", "list", "--changed", "--json"}, out) == 0);
   CHECK(ge::core::read_flat(out, j, error, true));
@@ -243,6 +250,7 @@ TEST(server_settings_and_set) {
   CHECK(run(s, {"server", "set", "sv_hostname", "Friday frags"}, out) == 0);
   CHECK(run(s, {"server", "set", "fraglimit", "50"}, out) == 0);
   CHECK(run(s, {"server", "set", "sv_motd", "hi"}, out) == 0);
+  CHECK(run(s, {"server", "set", "sv_maxclients", "many"}, out) == 2);  // a word for a number
   const std::string cfg = slurp(root / "base" / kServerFile);
   CHECK_MSG(cfg ==
                 "// the base\nsv_hostname \"Friday frags\"\nfraglimit \"50\"\nsv_maxclients 6\n"

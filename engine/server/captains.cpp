@@ -63,6 +63,8 @@ int find_player(const TeamsCaller& who, std::string_view word) {
   if (who.names == nullptr || word.empty()) return -1;
   const auto& names = *who.names;
   if (std::all_of(word.begin(), word.end(), [](char c) { return c >= '0' && c <= '9'; })) {
+    // A slot is at most two digits: a longer number names nobody (and would overflow an int).
+    if (word.size() > 2) return -1;
     const int n = std::stoi(std::string(word));
     return n >= 0 && n < kLobbySeats && !names[static_cast<size_t>(n)].empty() ? n : -1;
   }

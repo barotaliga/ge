@@ -93,6 +93,8 @@ TEST(a_captain_renames_invites_picks_and_removes) {
   r.t.moves.clear();
   r.t.settings.allow_pick = true;
   r.names[6] = "eve";
+  CHECK(r.say(0, "pick 99999999999"));  // a number past any slot names nobody, never throws
+  CHECK(r.t.moves.empty());
   CHECK(r.say(0, "pick eve"));
   CHECK(r.t.moves.size() == 1 && r.t.moves[0].slot == 6);
   CHECK(r.heard("ana picked eve for team 'Wolves'."));

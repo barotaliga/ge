@@ -396,8 +396,10 @@ std::string related_names(const Cvars& cvars, const Console* c, std::string_view
       i = end;
     }
   };
-  words(stored, [&](std::string_view w) { add(std::string(w)); });
-  for (const std::string_view text : {help, values})
+  // Names are lower case, so the texts are read lower-cased: a game's camelCase spelling
+  // (cg_tracerLength) is one name, never cut apart at its capitals.
+  words(lower(stored), [&](std::string_view w) { add(std::string(w)); });
+  for (const std::string& text : {lower(help), lower(values)})
     words(text, [&](std::string_view w) {
       if (w.find('_') == std::string_view::npos && (w.empty() || w.front() != '+')) return;
       if (const std::string n(w); known(n)) add(n);
