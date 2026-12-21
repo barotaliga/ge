@@ -272,6 +272,7 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
     eye.models = f.placed_brushes;
   }
   eye.swaps = materials_swaps(*f.materials, fx.material_swaps);
+  if (fx.distance_fog != nullptr) eye.distance = *fx.distance_fog;
   classic_view_switches(f, eye);
   prepare_materials_classic(d, *f.materials, f.scene.map, eye, gamma, &fx, placed);
   say_overdraw(f, view.time_s);

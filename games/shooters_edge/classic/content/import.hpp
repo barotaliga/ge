@@ -26,7 +26,7 @@
 // another archive, programs, saves, configs, demos or loose maps. The words-by-key table
 // (`localization/loc_english.txt`) is taken out of the release's `*.kpf` beside the base folder
 // and kept loose in it. A file already there with the same size and SHA-256 is left alone; one
-// that differs is replaced (each written through a `.part` file).
+// that differs is replaced (each through a file of its own, put_file.hpp).
 //
 // **Taken in once** (`<data>/<profile id>/taken.txt`, or `taken-<pack folders>.txt` for a source
 // of packs alone, beside it): a finished take-in writes the source's
