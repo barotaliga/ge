@@ -258,6 +258,20 @@ TEST(a_seated_characters_command_runs_through_the_player_move) {
     sv::rtcw_rules_run_casts(r);
     CHECK(!r.campaign.cast_fresh[1]);
   }
+  // Its steps are noises the others may hear; it makes none holding walk.
+  CHECK(r.noises > 0);
+  const int32_t noises = r.noises;
+  for (int i = 0; i < 20; ++i) {
+    r.game.level_time += 50;
+    gc::RtcwCommand& cmd = r.campaign.cast_commands[1];
+    cmd = gc::RtcwCommand{};
+    cmd.server_time = r.game.level_time;
+    cmd.forward_move = -127;
+    cmd.buttons = gc::kRtcwButtonWalking;
+    r.campaign.cast_fresh[1] = true;
+    sv::rtcw_rules_run_casts(r);
+  }
+  CHECK(r.noises == noises);
   CHECK_MSG(ps.origin[0] > -100, "the character stands at x " + std::to_string(ps.origin[0]));
   CHECK(std::fabs(ps.origin[1] - 200) < 1);
   CHECK(ps.ground_entity == gc::kRtcwEntityWorld);

@@ -1,9 +1,9 @@
 // The version 46 fixture writer: the compile laid out in seventeen lumps; a shader a texture
-// (`textures/fixture/<name>`, or the name itself when it starts `textures/`); every face a polygon
-// whose vertices carry their own texture coordinates (64 texels a texture), lightmap coordinates on
-// a 128 × 128 page and normal, fanned in the mesh-vertex list; the faces' lightmaps packed into
-// pages by shelves; uncompressed cluster rows; and, when the fixture names a vault room, a curved
-// patch of 5 × 3 control points under its ceiling, lit on its own block of a page.
+// (`textures/fixture/<name>`, or the name itself when it starts `textures/` or `models/`); every
+// face a polygon whose vertices carry their own texture coordinates (64 texels a texture), lightmap
+// coordinates on a 128 × 128 page and normal, fanned in the mesh-vertex list; the faces' lightmaps
+// packed into pages by shelves; uncompressed cluster rows; and, when the fixture names a vault
+// room, a curved patch of 5 × 3 control points under its ceiling, lit on its own block of a page.
 //
 // ge:summary Writes a fixture as a version 46 map: shaders, vertices, meshverts, pages, a patch
 // ge:keywords write v46 fixture shader vertex meshvert face polygon patch vault lightmap page
@@ -90,7 +90,10 @@ bool write_v46(const Fixture& fx, const Compiled& c, Out* out, std::string* err)
   if (vault) names.emplace_back("vault");
   for (const std::string& name : names) {
     // The surface flags from the name as the fixture spells it: `sky...` the sky.
-    shaders.name(name.starts_with("textures/") ? name : "textures/fixture/" + name, 64);
+    shaders.name(name.starts_with("textures/") || name.starts_with("models/")
+                     ? name
+                     : "textures/fixture/" + name,
+                 64);
     shaders.i32(name.rfind("sky", 0) == 0 ? 0x4 : 0);
     shaders.i32(1);
   }

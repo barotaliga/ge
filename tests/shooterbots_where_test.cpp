@@ -1,4 +1,4 @@
-// The where head (bot/brain/where.hpp): the view lays out each kind's distance, mates and
+// The where head (shooterbots/where.hpp): the view lays out each kind's distance, mates and
 // standing within, then the one-hots, as the trainer reads them; a net trained on another view is
 // refused; the pick is the best score, with its share.
 //
@@ -7,8 +7,8 @@
 // ge:skill shooterbots testing
 #include <array>
 
-#include "bot/brain/where.hpp"
 #include "check.hpp"
+#include "shooterbots/where.hpp"
 
 namespace sb = ge::shooterbots;
 
