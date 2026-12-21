@@ -35,6 +35,7 @@
 //        [--fail=<coverage>] [--warn=<coverage>]
 //   node tools/similarity.mjs audit [--fetch] [--side=mpl|gpl] [--ours=<path>,...]
 //   node tools/similarity.mjs tree [--ours=<path>,...]
+//   node tools/similarity.mjs fetch      clone every source of the manifest, and nothing else
 //   node tools/similarity.mjs selftest
 //
 // `audit` holds one side of the tree against every source in gpl-sources.json: the MPL-2.0 side
@@ -150,29 +151,35 @@ function makeUnit(file, name, toks, comments) {
   for (let t = 0; t < toks.length; t++) {
     const { k, v } = toks[t];
     if (k === "i" && toks[t + 1]?.v === "::") { t++; continue; } // ns::f -> f
-    if (k === "o" && (v === "{" || v === "}")) { skeleton.push(v); continue; }
+    if (k === "o" && (v === "{" || v === "}")) { skeleton.push(id(v)); continue; }
     if (k === "i" && DROP.has(v)) continue;
-    if (k === "i" && SKEL.has(v)) skeleton.push(v);
-    else if (k === "i" && toks[t + 1]?.v === "(" && !CTRL.has(v)) skeleton.push("call");
-    let s, nm, id = null;
+    if (k === "i" && SKEL.has(v)) skeleton.push(id(v));
+    else if (k === "i" && toks[t + 1]?.v === "(" && !CTRL.has(v)) skeleton.push(id("call"));
+    let s, nm, ident = -1;
     if (k === "i" && ZERO.has(v)) s = nm = "0";
     else if (k === "i" && ONE.has(v)) s = nm = "1";
     else if (k === "i" && KEEP.has(v)) s = nm = v;
     else if (k === "i" && TYPES.has(v)) s = nm = "T";
-    else if (k === "i") { s = "I"; nm = fold(v); id = v; }
+    else if (k === "i") { s = "I"; nm = fold(v); ident = id(v); }
     else if (k === "n") {
       s = nm = "#" + v;
       if (distinctive(v)) numbers.push(v);
     } else if (k === "o" && v === "->") s = nm = ".";
     else s = nm = v;
-    struct.push(s); names.push(nm); idents.push(id);
+    // names holds the folded name, so two identifiers fold alike exactly where names agrees
+    struct.push(id(s)); names.push(id(nm)); idents.push(ident);
   }
   const line = toks[0]?.line ?? 1;
   const lastLine = toks[toks.length - 1]?.line ?? line;
-  const words = name === "(file scope)" ? comments.map((c) => c.w)
-    : comments.filter((c) => c.line >= line - 3 && c.line <= lastLine).map((c) => c.w);
-  const st = struct.map(id), nm = names.map(id);
-  return { file, name, line, struct: st, names: nm, hs: hashes(st, K), hn: hashes(nm, MML.names), idents, skeleton: skeleton.map(id), numbers, words };
+  const near = name === "(file scope)" ? comments : comments.slice(lineAt(comments, line - 3), lineAt(comments, lastLine + 1));
+  return { file, name, line, struct: Int32Array.from(struct), names: Int32Array.from(names), idents: Int32Array.from(idents),
+    skeleton: Int32Array.from(skeleton), words: Int32Array.from(near, (c) => id(c.w)), numbers };
+}
+// The first comment word at or after a line (the words come in line order).
+function lineAt(comments, line) {
+  let lo = 0, hi = comments.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (comments[m].line < line) lo = m + 1; else hi = m; }
+  return lo;
 }
 // The hash of the k tokens starting at each position (FNV-1a over token ids).
 function hashes(seq, k) {
@@ -180,9 +187,34 @@ function hashes(seq, k) {
   for (let p = 0; p < out.length; p++) {
     let h = 2166136261, g = 5381;
     for (let q = 0; q < k; q++) { h = Math.imul(h ^ seq[p + q], 16777619); g = (Math.imul(g, 33) + seq[p + q]) | 0; }
-    out[p] = (h >>> 0) * 4294967296 + (g >>> 0); // two 32-bit hashes in one exact double
+    out[p] = (h >>> 0) * 4294967296 + (g >>> 0); // two 32-bit hashes in one double
   }
   return out;
+}
+// Numbers the runs met, 0, 1, 2, ...: a run is then an index into plain arrays, not a Map's key.
+class Runs {
+  constructor(room = 1 << 16) { this.n = 0; this.keys = new Float64Array(room); this.at = new Int32Array(room).fill(-1); }
+  add(h) {
+    if (this.n * 2 >= this.keys.length) this.grow();
+    const mask = this.keys.length - 1;
+    let p = (Math.imul((h / 4294967296) | 0, -1640531535) ^ (h % 4294967296)) & mask;
+    for (; this.at[p] >= 0; p = (p + 1) & mask) if (this.keys[p] === h) return this.at[p];
+    this.keys[p] = h;
+    return (this.at[p] = this.n++);
+  }
+  grow() {
+    const { keys, at } = this;
+    const next = new Runs(keys.length * 2);
+    const mask = next.keys.length - 1;
+    for (let q = 0; q < keys.length; q++) {
+      if (at[q] < 0) continue;
+      let p = (Math.imul((keys[q] / 4294967296) | 0, -1640531535) ^ (keys[q] % 4294967296)) & mask;
+      while (next.at[p] >= 0) p = (p + 1) & mask;
+      next.keys[p] = keys[q]; next.at[p] = at[q];
+    }
+    this.keys = next.keys; this.at = next.at;
+  }
+  of(seq, k) { return Int32Array.from(hashes(seq, k), (h) => this.add(h)); }
 }
 // A constant that could identify its source: not a small integer, a power of two, a round decimal
 // or a common fraction, which any code is full of.
@@ -220,60 +252,103 @@ const interned = new Map();
 const id = (s) => { let v = interned.get(s); if (v === undefined) interned.set(s, (v = interned.size)); return v; };
 
 // ---- greedy string tiling: maximal common runs, longest first, each token in one tile at most --
-// ha, hb: each side's hashes of mml tokens; ea: our side's hashes of K tokens, for the evidence.
+// ha, hb: each side's runs of mml tokens, numbered by one Runs; ea: our side's runs of K tokens, for
+// the evidence. Only a run that cannot be extended to the left can be the longest, so the work is
+// over those SEGMENTS: taken longest first, and where a taken tile covers a part of one, what is
+// left of it on either side goes back at its own length.
+let heads = new Int32Array(0), nexts = new Int32Array(0); // our scratch: run -> its places in b
+let stamp = new Int32Array(0), stamped = 0; // our scratch: the runs a tile has counted
 function tiles(a, b, mml, ha, hb, ea, common = null) {
   if (a.length < mml || b.length < mml) return [];
-  const ma = new Uint8Array(a.length), mb = new Uint8Array(b.length);
-  const at = new Map();
-  for (let j = 0; j < hb.length; j++) { let l = at.get(hb[j]); if (!l) at.set(hb[j], (l = [])); l.push(j); }
-  const aKeys = ha;
-  const out = [];
-  for (;;) {
-    let best = mml, found = [];
-    for (let i = 0; i < aKeys.length; i++) {
-      if (ma[i]) continue;
-      const l = at.get(aKeys[i]);
-      if (!l) continue;
-      for (const j of l) {
-        if (mb[j]) continue;
-        let n = 0;
-        while (i + n < a.length && j + n < b.length && a[i + n] === b[j + n] && !ma[i + n] && !mb[j + n]) n++;
-        if (n > best) { best = n; found = [[i, j, n]]; } else if (n === best) found.push([i, j, n]);
-      }
+  let top = 0;
+  for (let j = 0; j < hb.length; j++) if (hb[j] > top) top = hb[j];
+  if (heads.length <= top) heads = new Int32Array(2 * top + 2).fill(-1);
+  if (nexts.length < hb.length) nexts = new Int32Array(2 * hb.length);
+  for (let j = hb.length - 1; j >= 0; j--) { nexts[j] = heads[hb[j]]; heads[hb[j]] = j; }
+  const byLength = new Map(); // length -> segments [i, j]
+  let longest = 0;
+  const put = (i, j, n) => {
+    if (n < mml) return;
+    let l = byLength.get(n); if (!l) byLength.set(n, (l = [])); l.push([i, j]);
+    if (n > longest) longest = n;
+  };
+  for (let i = 0; i < ha.length; i++) {
+    if (ha[i] >= heads.length) continue;
+    for (let j = heads[ha[i]]; j >= 0; j = nexts[j]) {
+      if (i > 0 && j > 0 && a[i - 1] === b[j - 1]) continue; // a longer run holds it
+      let n = mml;
+      while (i + n < a.length && j + n < b.length && a[i + n] === b[j + n]) n++;
+      put(i, j, n);
     }
-    let any = false;
-    for (const [i, j, n] of found) {
-      let free = true;
-      for (let q = 0; q < n && free; q++) if (ma[i + q] || mb[j + q]) free = false;
-      if (!free) continue;
+  }
+  for (let j = 0; j < hb.length; j++) heads[hb[j]] = -1;
+  const out = [];
+  if (!longest) return out;
+  const ma = new Uint8Array(a.length), mb = new Uint8Array(b.length);
+  // What no tile covers of the segment (i, j, n): whole, or its free parts put back.
+  const free = (i, j, n) => {
+    let from = 0, whole = true;
+    for (let q = 0; q < n; q++) if (ma[i + q] || mb[j + q]) { whole = false; put(i + from, j + from, q - from); from = q + 1; }
+    if (!whole) put(i + from, j + from, n - from);
+    return whole;
+  };
+  for (let n = longest; n >= mml; n--) {
+    const at = byLength.get(n);
+    if (!at) continue;
+    at.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+    for (const [i, j] of at) {
+      if (!free(i, j, n)) continue;
       ma.fill(1, i, i + n); mb.fill(1, j, j + n);
       // A tile counts by its evidence: the distinct 10-token runs in it that are not idioms (common
       // across many functions of either side). A switch of `case X: return "x";` repeats one run;
       // a cross product is in every code base. Each counts for little; a copied routine for its length.
-      const seen = new Set();
-      for (let q = i; q + K <= i + n; q++) if (!common?.has(ea[q])) seen.add(ea[q]);
-      const weight = seen.size ? Math.min(n, seen.size + K - 1) : 0;
-      if (weight >= mml && new Set(a.slice(i, i + n)).size >= 5) out.push([i, j, n, weight]);
-      any = true;
+      let seen = 0;
+      stamped++;
+      for (let q = i; q + K <= i + n; q++) {
+        const g = ea[q];
+        if (common?.[g]) continue;
+        if (g >= stamp.length) { const wide = new Int32Array(2 * g + 2); wide.set(stamp); stamp = wide; }
+        if (stamp[g] !== stamped) { stamp[g] = stamped; seen++; }
+      }
+      const weight = seen ? Math.min(n, seen + K - 1) : 0;
+      if (weight >= mml && new Set(a.subarray(i, i + n)).size >= 5) out.push([i, j, n, weight]);
     }
-    if (!any) break;
   }
   return out;
 }
+// The length of the longest common subsequence, 32 steps of `a` at a time (bit-parallel: a zero bit
+// of `v` is a step where the length grows).
 function lcs(a, b) {
   if (!a.length || !b.length) return 0;
-  let prev = new Uint16Array(b.length + 1), cur = new Uint16Array(b.length + 1);
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
-    [prev, cur] = [cur, prev];
+  const w = (a.length + 31) >> 5;
+  const where = new Map(); // token -> its places in a, a bit each
+  for (let i = 0; i < a.length; i++) { let m = where.get(a[i]); if (!m) where.set(a[i], (m = new Uint32Array(w))); m[i >> 5] |= 1 << (i & 31); }
+  const v = new Uint32Array(w).fill(0xffffffff);
+  for (let j = 0; j < b.length; j++) {
+    const m = where.get(b[j]);
+    if (!m) continue;
+    let carry = 0;
+    for (let q = 0; q < w; q++) {
+      const u = (v[q] & m[q]) >>> 0;
+      const sum = v[q] + u + carry;
+      carry = sum > 0xffffffff ? 1 : 0;
+      v[q] = (sum | (v[q] & ~m[q])) >>> 0;
+    }
   }
-  return prev[b.length];
+  let n = 0;
+  for (let i = 0; i < a.length; i++) if (!(v[i >> 5] & (1 << (i & 31)))) n++;
+  return n;
 }
-const grams = (words, n) => { const s = new Set(); for (let i = 0; i + n <= words.length; i++) s.add(words.slice(i, i + n).join(" ")); return s; };
+
+// What only a scored unit needs, made the first time: its runs of names, its comment phrases.
+const nameRunsMet = new Runs();
+const nameRuns = (u) => (u.hn ??= nameRunsMet.of(u.names, MML.names));
+const phrases = (u) => (u.phrases ??= new Set(hashes(u.words, 5)));
 
 // One pair's scores, ours against one source function.
 function score(o, s, common) {
   const r = {};
+  nameRuns(o); nameRuns(s);
   const st = tiles(o.struct, s.struct, MML.struct, o.hs, s.hs, o.hs, common);
   const sm = st.reduce((n, t) => n + t[3], 0);
   const cov = (m, a, b) => Math.max(m / Math.max(a, 1), b >= 40 ? m / b : 0);
@@ -283,9 +358,9 @@ function score(o, s, common) {
   const pairs = new Map(); let total = 0, same = 0;
   for (const [i, j, n] of st) for (let q = 0; q < n; q++) {
     const a = o.idents[i + q], b = s.idents[j + q];
-    if (a === null || b === null) continue;
+    if (a < 0 || b < 0) continue;
     total++;
-    if (fold(a) === fold(b)) same++;
+    if (o.names[i + q] === s.names[j + q]) same++;
     let m = pairs.get(a); if (!m) pairs.set(a, (m = new Map())); m.set(b, (m.get(b) ?? 0) + 1);
   }
   let agree = 0;
@@ -298,8 +373,8 @@ function score(o, s, common) {
   r.names = cov(nm, o.names.length, s.names.length);
   r.namesTokens = nm;
   r.numbers = commonRun(o.numbers, s.numbers);
-  const cg = grams(s.words, 5);
-  r.comments = [...grams(o.words, 5)].filter((g) => cg.has(g)).length;
+  r.comments = 0;
+  for (const g of phrases(s)) if (phrases(o).has(g)) r.comments++;
   const ls = lcs(o.skeleton, s.skeleton);
   r.skeleton = o.skeleton.length >= T.skeletonSteps && s.skeleton.length >= T.skeletonSteps
     ? (2 * ls) / (o.skeleton.length + s.skeleton.length) : 0;
@@ -329,70 +404,117 @@ function verdict(r) {
 
 // ---- the comparison ---------------------------------------------------------------------------
 const COMMON = 8; // a struct run in this many functions is an idiom
-function gramSet(seq, k) { const s = new Set(); for (let i = 0; i + k <= seq.length; i++) s.add(seq.slice(i, i + k).join(",")); return s; }
-const hashSet = (u) => new Set(u.hs);
+const distinct = (seq, k) => new Set(hashes(seq, k));
+const numberRuns = (l) => { const s = new Set(); for (let i = 0; i + 3 <= l.length; i++) s.add(l.slice(i, i + 3).join(",")); return s; };
+const structRuns = new Runs(); // every struct run of either side, numbered
+const runsOf = (u) => (u.hs ??= structRuns.of(u.struct, K));
+// Which units hold each run: a list per run number, laid end to end. `popular`: a run more units
+// hold says nothing, so its list is left empty.
+function holders(srcUnits, twins, popular) {
+  const seen = new Int32Array(structRuns.n).fill(-1), count = new Int32Array(structRuns.n + 1);
+  const each = (f) => { // each distinct run of each unit that is not a twin
+    seen.fill(-1);
+    srcUnits.forEach((u, n) => { if (!twins[n]) for (const g of u.hs) if (seen[g] !== n) { seen[g] = n; f(g, n); } });
+  };
+  each((g) => count[g]++);
+  const from = new Int32Array(structRuns.n + 1);
+  for (let g = 0; g < structRuns.n; g++) from[g + 1] = from[g] + (count[g] > popular ? 0 : count[g]);
+  const list = new Int32Array(from[structRuns.n]), at = from.slice();
+  each((g, n) => { if (count[g] <= popular) list[at[g]++] = n; });
+  return { from, list };
+}
+// The `k` units of `list` with the highest count, highest first, the earlier in the list on a tie.
+function nearest(list, count, k) {
+  if (list.length > k * 8) { // most fall below the k-th so far: kept in order as they come
+    const top = [];
+    for (const n of list) {
+      const c = count[n];
+      if (top.length === k && c <= count[top[k - 1]]) continue;
+      let q = top.length;
+      while (q > 0 && count[top[q - 1]] < c) q--;
+      top.splice(q, 0, n);
+      if (top.length > k) top.pop();
+    }
+    return top;
+  }
+  return list.toSorted((a, b) => count[b] - count[a]).slice(0, k);
+}
 // `wide` adds the candidates by rarest runs (the audits against outside sources, where forks hold
 // near-copies); the tree audit and a plain compare keep the ten nearest.
 export function compare(ourUnits, srcUnits, pick = null, wide = false) {
-  const index = new Map(); // struct gram -> source units holding it
-  const numIndex = new Map();
-  const skelIndex = new Map(); // control-flow runs: how a translated routine is still found
+  const popular = Math.max(25, srcUnits.length / 20);
+  for (const u of srcUnits) runsOf(u);
+  for (const u of ourUnits) runsOf(u);
   // A source often holds one function twice (two builds of one game side by side): only the first
   // copy is a candidate, so the copies do not crowd the nearest different functions out.
-  const twins = new Set();
+  const twins = new Uint8Array(srcUnits.length), firsts = new Map();
+  const same = (x, y) => x.length === y.length && x.every((v, i) => v === y[i]);
+  const numIndex = new Map();
+  const skelIndex = new Map(); // control-flow runs: how a translated routine is still found
   srcUnits.forEach((u, n) => {
-    const twin = u.struct.join(",");
-    if (twins.has(twin)) return;
-    twins.add(twin);
-    for (const g of hashSet(u)) { let l = index.get(g); if (!l) index.set(g, (l = [])); l.push(n); }
-    for (const g of gramSet(u.numbers, 3)) { let l = numIndex.get(g); if (!l) numIndex.set(g, (l = [])); l.push(n); }
-    for (const g of gramSet(u.skeleton, 8)) { let l = skelIndex.get(g); if (!l) skelIndex.set(g, (l = [])); l.push(n); }
+    const key = `${u.struct.length},${u.hs[0]},${u.hs[u.hs.length - 1]},${u.hs[u.hs.length >> 1]}`;
+    const alike = firsts.get(key);
+    if (alike?.some((m) => same(srcUnits[m].struct, u.struct))) { twins[n] = 1; return; }
+    if (alike) alike.push(n); else firsts.set(key, [n]);
+    for (const g of numberRuns(u.numbers)) { let l = numIndex.get(g); if (!l) numIndex.set(g, (l = [])); l.push(n); }
+    for (const g of distinct(u.skeleton, 8)) { let l = skelIndex.get(g); if (!l) skelIndex.set(g, (l = [])); l.push(n); }
   });
-  const popular = Math.max(25, srcUnits.length / 20);
+  const held = holders(srcUnits, twins, popular);
   // Idioms: a struct run found in many functions is how the language is written, not evidence of
   // copying. A source counts each run once per function NAME: a routine a game keeps in four places
   // (two builds, a client and a server) is still one routine of that game, not an idiom, while a
   // vector sum written out in forty differently named functions is.
-  const freq = new Map();
-  for (const u of ourUnits) for (const g of hashSet(u)) freq.set(g, (freq.get(g) ?? 0) + 1);
-  const named = new Map(); // run -> names of the source functions holding it
+  const freq = new Int32Array(structRuns.n), last = new Int32Array(structRuns.n).fill(-1);
+  ourUnits.forEach((u, n) => { for (const g of u.hs) if (last[g] !== n) { last[g] = n; freq[g]++; } });
   // A fork (`fork`, the manifest's `forkOf`) counts only for runs no original game holds, its own
   // code: forks keep a game's routine under names of their own, and counted in they would turn the
   // routine itself into an idiom, so that listing a fork hid the traces to the game it came from.
-  const count = (u, g) => { let n = named.get(g); if (!n) named.set(g, (n = new Set())); n.add(u.name); };
-  for (const u of srcUnits) if (!u.fork) for (const g of hashSet(u)) count(u, g);
-  const games = new Set(named.keys());
-  for (const u of srcUnits) if (u.fork) for (const g of hashSet(u)) if (!games.has(g)) count(u, g);
-  for (const [g, n] of named) freq.set(g, (freq.get(g) ?? 0) + n.size);
-  const common = new Set([...freq].filter(([, n]) => n >= COMMON).map(([g]) => g));
+  const named = Map.groupBy(srcUnits, (u) => u.name);
+  const inGame = new Uint8Array(structRuns.n);
+  for (const fork of [false, true]) {
+    let n = 0;
+    last.fill(-1);
+    for (const alike of named.values()) {
+      for (const u of alike) if (!!u.fork === fork) for (const g of u.hs) if (last[g] !== n && !(fork && inGame[g])) { last[g] = n; freq[g]++; }
+      n++;
+    }
+    if (!fork) for (const u of srcUnits) if (!u.fork) for (const g of u.hs) inGame[g] = 1;
+  }
+  const common = freq.map((n) => (n >= COMMON ? 1 : 0));
   const results = [];
+  const votes = new Int32Array(srcUnits.length), rare = new Float64Array(srcUnits.length), met = [];
   for (const o of ourUnits) {
     if (pick && !pick(o)) continue; // the idioms above still count every unit of ours
-    const votes = new Map(), rare = new Map();
-    const vote = (ix, gs, w) => {
-      for (const g of gs) {
-        const l = ix.get(g);
-        if (!l || l.length > popular) continue;
-        const share = w / l.length; // a run few source functions hold says more than one many do
-        for (const n of l) { votes.set(n, (votes.get(n) ?? 0) + w); rare.set(n, (rare.get(n) ?? 0) + share); }
+    met.length = 0;
+    const vote = (l, w) => {
+      if (!l || !l.length || l.length > popular) return;
+      const share = w / l.length; // a run few source functions hold says more than one many do
+      for (let q = 0; q < l.length; q++) {
+        const n = l[q];
+        if (!votes[n]) { met.push(n); rare[n] = 0; }
+        votes[n] += w; rare[n] += share;
       }
     };
-    vote(index, hashSet(o), 1);
-    vote(skelIndex, gramSet(o.skeleton, 8), 1);
-    vote(numIndex, gramSet(o.numbers, 3), 2);
+    for (const g of new Set(o.hs)) vote(held.list.subarray(held.from[g], held.from[g + 1]), 1);
+    for (const g of distinct(o.skeleton, 8)) vote(skelIndex.get(g), 1);
+    for (const g of numberRuns(o.numbers)) vote(numIndex.get(g), 2);
     // Candidates by two counts: the ten that share the most runs, and the twelve that share the
     // rarest (each run weighed by how few source functions hold it), two of one name at most there:
     // forks keep a routine under its name, and near-copies of one function would crowd the rest out.
-    const cands = new Set([...votes.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map((e) => e[0]));
-    const taken = new Map();
-    let more = wide ? 12 : 0;
-    for (const [n] of more ? [...rare.entries()].sort((a, b) => b[1] - a[1]) : []) {
-      const had = taken.get(srcUnits[n].name) ?? 0;
-      if (had >= 2 && srcUnits[n].name !== "(file scope)") continue;
-      taken.set(srcUnits[n].name, had + 1);
-      cands.add(n);
-      if (--more === 0) break;
+    const cands = new Set(nearest(met, votes, 10));
+    for (let some = 48; wide; some *= 8) { // the first few nearly always hold the twelve
+      const near = nearest(met, rare, some), picked = [], taken = new Map();
+      for (const n of near) {
+        const { name } = srcUnits[n], had = taken.get(name) ?? 0;
+        if (had >= 2 && name !== "(file scope)") continue;
+        taken.set(name, had + 1);
+        if (picked.push(n) === 12) break;
+      }
+      if (picked.length < 12 && near.length < met.length) continue;
+      for (const n of picked) cands.add(n);
+      break;
     }
+    for (const n of met) votes[n] = 0;
     let best = null;
     for (const n of cands) {
       const r = score(o, srcUnits[n], common);
@@ -550,11 +672,18 @@ function sideFiles(gplSide) {
       return (side.get(d) === "MPL-2.0") !== gplSide;
     });
 }
+const cacheDir = (args) => resolve(args.cache ?? join(ROOT, ".cache/gpl-sources"));
+const sourceDir = (src, args) => join(cacheDir(args), `${src.name}@${src.commit.slice(0, 12)}`);
+// Every source in the cache, before audits that run side by side: two would clone into one place.
+function fetchAll(args) {
+  for (const src of manifestSources()) if (!existsSync(join(sourceDir(src, args), ".git"))) fetchSource(src, sourceDir(src, args));
+  return 0;
+}
 function audit(args) {
-  const cache = resolve(args.cache ?? join(ROOT, ".cache/gpl-sources"));
+  const cache = cacheDir(args);
   const srcUnits = [];
   for (const src of manifestSources()) {
-    const dir = join(cache, `${src.name}@${src.commit.slice(0, 12)}`);
+    const dir = sourceDir(src, args);
     if (!existsSync(join(dir, ".git"))) {
       if (!("fetch" in args)) {
         console.error(`similarity audit: ${src.name} is not in ${relative(ROOT, cache) || cache}; next: add --fetch to clone it at ${src.commit.slice(0, 12)}`);
@@ -848,6 +977,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
   if (cmd === "compare") process.exit(run(args));
   else if (cmd === "audit") process.exit(audit(args));
   else if (cmd === "tree") process.exit(tree(args));
+  else if (cmd === "fetch") process.exit(fetchAll(args));
   else if (cmd === "side") { // the files of --ours on the GPL side, comma-separated (precheck)
     const list = (args.ours ?? "").split(",").filter((f) => f && EXT.test(f) && existsSync(join(ROOT, f)) && !NOT_OURS.some((x) => f.startsWith(x)) && licenceOf(join(ROOT, f)).side !== "MPL-2.0");
     if (list.length) console.log(list.join(","));

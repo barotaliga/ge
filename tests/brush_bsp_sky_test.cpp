@@ -244,3 +244,24 @@ TEST(the_maps_own_sun_stands_where_its_sky_names_it_by_day) {
   const double was = night.sun_elevation;
   CHECK(night.night && !ba::sun_at_maps(night, 0, 60) && night.sun_elevation == was);
 }
+
+TEST(the_liquids_own_light_keeps_up_with_the_day) {
+  // At night the glows stand as set; by day they rise with the sun's light on a white face, or the
+  // lava goes grey against it (a map with no sky or a bright one, and the hour set to noon).
+  const auto gain = [](const ba::SkyPick& p) {
+    ge::render::FrameView v;
+    ba::dress_sky(v, p, 100, 0);
+    return ba::own_light_gain(v);
+  };
+  ba::SkyPick night = ba::pick_sky(ba::SkyColours{}, "end");
+  const ba::SkyPick day = night;
+  ba::night_over(night, "end");
+  CHECK(gain(night) == 1);
+  CHECK(gain(day) > 1500 && gain(day) < 6000);
+  ba::SkyPick noon = night, dusk = night;
+  ba::at_hour(noon, night, 12);
+  CHECK(gain(noon) > gain(day));
+  dusk.night = false;
+  dusk.sun_elevation = -5;
+  CHECK(gain(dusk) >= 1 && gain(dusk) < 0.05 * gain(day));
+}

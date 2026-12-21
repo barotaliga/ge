@@ -9,10 +9,12 @@
 // ge:keywords test sv_map_repo cl_map_repo map-repository maprepo vote-map loopback qw-server
 // ge:skill net shooter testing
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <map>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "brush/write.hpp"
@@ -45,6 +47,11 @@ bool printed(const se::QwClientEnd& c, const std::string& part) {
     if (p.find(part) != std::string::npos) return true;
   return false;
 }
+
+// The web server and the fetch are real sockets while the game's clock is simulated: a millisecond
+// of real time a step keeps a fetch's silence limit (30 simulated seconds) from passing before a
+// busy machine has moved its bytes.
+void let_the_sockets_work() { std::this_thread::sleep_for(std::chrono::milliseconds(1)); }
 
 }  // namespace
 
@@ -115,6 +122,7 @@ TEST(a_server_and_its_client_fetch_a_map_they_lack_from_the_repository) {
       const int64_t now = s.now_us;
       gn::sim_advance(net, now);
       gn::file_server_step(web, static_cast<double>(now) / 1e6);
+      let_the_sockets_work();
       se::client_tick(client, now);
       gs::server_frame(s);
     }
