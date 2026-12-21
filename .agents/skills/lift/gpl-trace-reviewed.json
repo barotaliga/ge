@@ -260,6 +260,12 @@
       "why": "struct, numbers: data the game's wire fixes and our reader must match bit for bit: the entity and player field tables (each field's word and width, in the order the protocol sends them) and the 32 common change vectors of 10 bytes each that a recording's entity deltas index by number; proved by reading and rewriting the game's own recordings byte for byte. The copyright line the data carries is in the file's header"
     },
     {
+      "file": "games/shooters_edge/rtcw/defs/rtcw_surface_words.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "comments: data the game fixes and our reader must match: the words the game's material scripts write and the surface and contents bits each sets, the bits the compiled maps carry; held by tests/rtcw_surface_words_test.cpp. The copyright line the data carries is in the file's header"
+    },
+    {
       "file": "games/shooters_edge/rtcw/defs/rtcw_sp_items.cpp",
       "name": "(file scope)",
       "level": "fail",

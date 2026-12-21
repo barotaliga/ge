@@ -12,6 +12,8 @@
 // ge:test tests/brush_srgb_test.cpp
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 #include "core/libm/libm.hpp"
@@ -33,8 +35,16 @@ inline double srgb_decode(double stored) {
   if (stored <= kSrgb.toe) return stored / kSrgb.toe_slope;
   return core::libm::pow((stored + kSrgb.offset) / kSrgb.scale, kSrgb.power);
 }
-// A stored byte in linear light.
-inline double srgb_decode(uint8_t stored) { return srgb_decode(stored / 255.0); }
+// A stored byte in linear light: the curve above at each of the 256 values, worked out once, so
+// a loop over a picture's texels costs a load a channel and not a power (the same bits).
+inline double srgb_decode(uint8_t stored) {
+  static const std::array<double, 256> table = [] {
+    std::array<double, 256> t{};
+    for (int i = 0; i < 256; ++i) t[size_t(i)] = srgb_decode(i / 255.0);
+    return t;
+  }();
+  return table[stored];
+}
 
 // Linear light (0..1) as it is stored.
 inline double srgb_encode(double linear) {

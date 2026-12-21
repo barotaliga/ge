@@ -255,7 +255,8 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   if (std::string why; !cl::load_held_fire(held_fire, &why, held_names(in_hand.hand.at_eye)))
     out::error("shooters_edge: " + why + "; next: fix the weapon's fire in its table");
   fx_palette_read = false;
-  next_map = game_content.first_map;
+  // A map typed while the game was copied in or switched (`map e1m1` at the console) is kept.
+  if (next_map.empty()) next_map = game_content.first_map;
   game_menu.set_game(basedir);
   shooters_edge::net::browse_for(game_menu.servers(), adapter.game->id, &basedir);
   cl::list_demos(game_menu.demos(), files.vfs, adapter.game->demo_extensions,

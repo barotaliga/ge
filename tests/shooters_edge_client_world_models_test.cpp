@@ -19,7 +19,7 @@ TEST(a_brush_item_in_a_dark_corner_is_lifted_to_its_own_light) {
   const float own[3] = {0.8f, 0.8f, 0.8f};
   cl::lift_to_own_light(g, own);
   for (int c = 0; c < 3; c++) {
-    CHECK(std::abs((g.ambient[c] / 0.75f) - (0.8f)) < 1e-5);
+    CHECK(std::abs((g.ambient[c] + g.shade[c]) - (0.8f)) < 1e-5);  // its brightest face
     CHECK(std::abs((g.shade[c] / g.ambient[c]) - (0.8f)) < 1e-5);  // the form kept
   }
 }

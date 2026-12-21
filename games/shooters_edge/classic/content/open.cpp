@@ -22,6 +22,7 @@
 #include "brush/read.hpp"
 #include "brush/wal.hpp"
 #include "core/output.hpp"
+#include "core/parallel.hpp"
 #include "morph/read.hpp"
 #include "morph/skeletal.hpp"
 #include "shooters_edge/classic/content/materials.hpp"
@@ -62,42 +63,100 @@ std::optional<assets::Image> stand_in(const SearchPath& files, std::span<const s
   return std::nullopt;
 }
 
-std::optional<assets::Image> open_picture(const SearchPath& files, std::string_view name,
-                                          std::string* found, std::string* why) {
-  if (why != nullptr) why->clear();
+namespace {
+
+// The files a picture by `name` is looked for as, in order: the name's own kind (a `.tga` when it
+// names none), then a `.tga`'s `.jpg`.
+std::vector<std::string> picture_tries(std::string_view name) {
   std::string path(name);
   const size_t dot = path.rfind('.');
   if (dot == std::string::npos || path.find('/', dot) != std::string::npos) path += ".tga";
   const std::string kind = folded(std::string_view(path).substr(path.rfind('.')));
-  // The kinds tried, in order: the name's own, then a `.tga`'s `.jpg`.
   std::vector<std::string> tries = {path};
   if (kind == ".tga") tries.push_back(path.substr(0, path.size() - 4) + ".jpg");
+  return tries;
+}
+
+// The file `at`'s bytes read as the kind of picture its name ends in; a picture with no texels,
+// or none (with `fault`), when they do not read.
+std::optional<assets::Image> decode_picture(const std::string& at, std::span<const uint8_t> bytes,
+                                            std::string* fault) {
+  const std::string ext = folded(std::string_view(at).substr(at.size() - 4));
+  std::optional<assets::Image> img;
+  if (ext == ".tga") {
+    img = assets::decode_tga(bytes, fault);
+  } else if (ext == ".jpg") {
+    img = brush::decode_jpeg(bytes, fault);
+  } else if (ext == ".png") {
+    img = assets::decode_png(bytes);
+    if (!img) *fault = "it is not a PNG this game reads";
+  } else if (ext == ".pcx") {
+    assets::IndexedImage indexed;
+    if (assets::decode_pcx(bytes, at, &indexed, fault) && indexed.palette.size() == 768)
+      img = assets::Image{indexed.width, indexed.height, assets::pcx_rgba(indexed)};
+    else if (fault->empty())
+      *fault = "it holds no palette of its own";
+  } else {
+    *fault =
+        "a picture of a kind this game does not read (" + ext + "); use a .tga, .jpg, .png or .pcx";
+  }
+  return img;
+}
+
+bool has_texels(const std::optional<assets::Image>& img) {
+  return img && img->width > 0 && img->height > 0;
+}
+
+// Pictures by name as `open_picture` reads them, the files found on this thread (the folder
+// listings are its own) and decoded side by side: a 46 map's hundreds of textures.
+std::vector<std::optional<assets::Image>> open_pictures(const SearchPath& files,
+                                                        std::span<const std::string> names) {
+  struct Found {
+    std::string at;
+    std::vector<uint8_t> store;
+    std::span<const uint8_t> bytes;
+  };
+  std::vector<Found> found(names.size());
+  for (size_t i = 0; i < names.size(); ++i) {
+    for (std::string& at : picture_tries(names[i])) {
+      found[i].bytes = find_file(files, at, found[i].store);
+      if (found[i].bytes.empty()) continue;
+      found[i].at = std::move(at);
+      break;
+    }
+  }
+  std::vector<std::optional<assets::Image>> out(names.size());
+  std::vector<uint8_t> refused(names.size(), 0);
+  core::parallel_bands(names.size(), [&](size_t begin, size_t end) {
+    for (size_t i = begin; i < end; ++i) {
+      if (found[i].bytes.empty()) continue;
+      std::string fault;
+      std::optional<assets::Image> img = decode_picture(found[i].at, found[i].bytes, &fault);
+      if (has_texels(img))
+        out[i] = std::move(img);
+      else
+        refused[i] = 1;
+    }
+  });
+  // A file that did not read: the next kind may stand in, as open_picture tries it.
+  for (size_t i = 0; i < names.size(); ++i)
+    if (refused[i] != 0) out[i] = open_picture(files, names[i]);
+  return out;
+}
+
+}  // namespace
+
+std::optional<assets::Image> open_picture(const SearchPath& files, std::string_view name,
+                                          std::string* found, std::string* why) {
+  if (why != nullptr) why->clear();
   std::string said;
-  for (const std::string& at : tries) {
+  for (const std::string& at : picture_tries(name)) {
     std::vector<uint8_t> store;
     const std::span<const uint8_t> bytes = find_file(files, at, store);
     if (bytes.empty()) continue;
-    const std::string ext = folded(std::string_view(at).substr(at.size() - 4));
     std::string fault;
-    std::optional<assets::Image> img;
-    if (ext == ".tga") {
-      img = assets::decode_tga(bytes, &fault);
-    } else if (ext == ".jpg") {
-      img = brush::decode_jpeg(bytes, &fault);
-    } else if (ext == ".png") {
-      img = assets::decode_png(bytes);
-      if (!img) fault = "it is not a PNG this game reads";
-    } else if (ext == ".pcx") {
-      assets::IndexedImage indexed;
-      if (assets::decode_pcx(bytes, at, &indexed, &fault) && indexed.palette.size() == 768)
-        img = assets::Image{indexed.width, indexed.height, assets::pcx_rgba(indexed)};
-      else if (fault.empty())
-        fault = "it holds no palette of its own";
-    } else {
-      fault = "a picture of a kind this game does not read (" + ext +
-              "); use a .tga, .jpg, .png or .pcx";
-    }
-    if (img && img->width > 0 && img->height > 0) {
+    std::optional<assets::Image> img = decode_picture(at, bytes, &fault);
+    if (has_texels(img)) {
       if (found != nullptr) *found = at;
       return img;
     }
@@ -388,7 +447,8 @@ std::vector<brush::MapPicture> map_textures(const SearchPath& files, std::string
             *to = std::move(*img);
             return true;
           },
-          light_played);
+          light_played,
+          [&files](std::span<const std::string> names) { return open_pictures(files, names); });
     }
     // Every file's bytes first (a loose file's copied into `store`, which then never grows
     // again), then the views into them.

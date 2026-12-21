@@ -33,12 +33,14 @@
 // ge:keywords render far-land farland skybox 3d-skybox backdrop distant-terrain mountains horizon
 // ge:keywords far_land_kinds find_far_land build_far_land create_far_land prepare_far_land
 // ge:keywords encode_far_land snowline lapse-rate tree-line lake sea fjord alps alien
-// ge:keywords earth-curvature horizon-shadow far-haze site keep-out
+// ge:keywords earth-curvature horizon-shadow far-haze site keep-out far-land-build load-time
+// ge:keywords background-build
 // ge:skill render
 // ge:test tests/render_far_land_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -128,6 +130,36 @@ double far_snow_line(const FarLandKind& kind, const FarMesh& mesh, double warm_c
 // game draws; a test passes fewer) and the water's sheet.
 FarMesh build_far_land(const FarLandKind& kind, const FarSite& site, int bearings = 640,
                        int rings = 384);
+// THE MESH BUILT BESIDE THE LOAD: build_far_land takes most of a second at the game's sizes, so a
+// load starts it as soon as it knows the kind and the site (`start`, on a thread of its own) and
+// takes the mesh where it first needs it (`wait`, which joins the thread), while the rest of the
+// load (the map's read, the pipelines' compiles) runs beside it. The mesh is build_far_land's, the
+// same bytes either way. Destroying a build that was started waits for it.
+class FarLandBuild {
+ public:
+  FarLandBuild();
+  FarLandBuild(FarLandBuild&&) noexcept;
+  FarLandBuild& operator=(FarLandBuild&&) noexcept;
+  FarLandBuild(const FarLandBuild&) = delete;
+  FarLandBuild& operator=(const FarLandBuild&) = delete;
+  ~FarLandBuild();
+  // Starts build_far_land(kind, site, bearings, rings) on a thread; a build already running is
+  // waited for and dropped first. `kind` must outlive the build (far_land_kinds' entries do).
+  void start(const FarLandKind& kind, const FarSite& site, int bearings = 640, int rings = 384);
+  // Whether a build was started and not taken.
+  bool started() const { return state_ != nullptr; }
+  // Whether the started build is done (wait then returns at once).
+  bool ready() const;
+  // The mesh, once the build is done (waits for it); empty when none was started.
+  const FarMesh& wait();
+  // Drops the mesh (waiting for a build still running).
+  void reset();
+
+ private:
+  struct State;
+  std::unique_ptr<State> state_;
+};
+
 // One horizon's elevation (rad) from a vertex's packed bytes.
 double far_horizon(const FarVertex& v, int bearing);
 

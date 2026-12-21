@@ -510,16 +510,44 @@ std::string line_of(const Entry& e) {
 
 // A recording's line in the store: an archive file as `archive:<item>/<file>`, a member of an
 // archive in the item as `<archive>!<member>`, a recording inside a fetched zip `<zip>#<entry>`
-// after it; a local one by its absolute path.
+// after it; a web address as it is (`<url>#<entry>` for a zip's entry); a local one by its absolute
+// path.
 std::string label_of(const fs::path& f) {
   std::string s = f.generic_string();
-  if (s.rfind(kArchivePrefix, 0) == 0) return s;
+  if (s.rfind(kArchivePrefix, 0) == 0 || url_source(s)) return s;
   std::error_code ec;
   return fs::absolute(f, ec).string();
 }
 
-// A store line's recording read again: from the archive when it came from there.
+// The recording a store line names out of fetched bytes (a zip's entry, or the bytes themselves).
+bool recording_named(const std::string& file, const std::string& entry, std::vector<uint8_t> bytes,
+                     std::vector<uint8_t>& out) {
+  std::string error;
+  std::vector<ArchiveRecording> inside;
+  if (!recordings_in(file.substr(0, file.size() - (entry.empty() ? 0 : entry.size() + 1)),
+                     std::move(bytes), inside, error))
+    return false;
+  for (ArchiveRecording& r : inside)
+    if (r.name == file || (entry.empty() && inside.size() == 1)) {
+      out = std::move(r.bytes);
+      return true;
+    }
+  return false;
+}
+
+constexpr size_t kUrlMost = size_t{1} << 30;  // a web address's file, fetched whole into memory
+
+// A store line's recording read again: from the archive or the web address it came from.
 bool read_recording(const std::string& file, const ArchiveNet& net, std::vector<uint8_t>& out) {
+  if (url_source(file)) {
+    const size_t hash = file.rfind('#');
+    const std::string url = hash == std::string::npos ? file : file.substr(0, hash);
+    std::string error;
+    std::vector<uint8_t> bytes;
+    return archive_fetch(url, net, kUrlMost, bytes, error) &&
+           recording_named(file, hash == std::string::npos ? "" : file.substr(hash + 1),
+                           std::move(bytes), out);
+  }
   if (file.rfind(kArchivePrefix, 0) != 0) return read_bytes(file, out);
   const std::string rest = file.substr(std::strlen(kArchivePrefix));
   const size_t slash = rest.find('/');
@@ -537,17 +565,8 @@ bool read_recording(const std::string& file, const ArchiveNet& net, std::vector<
   }
   std::string error;
   std::vector<uint8_t> bytes;
-  std::vector<ArchiveRecording> inside;
-  if (!archive_file(rest.substr(0, slash), a, net, bytes, error) ||
-      !recordings_in(file.substr(0, file.size() - (entry.empty() ? 0 : entry.size() + 1)),
-                     std::move(bytes), inside, error))
-    return false;
-  for (ArchiveRecording& r : inside)
-    if (r.name == file || (entry.empty() && inside.size() == 1)) {
-      out = std::move(r.bytes);
-      return true;
-    }
-  return false;
+  return archive_file(rest.substr(0, slash), a, net, bytes, error) &&
+         recording_named(file, entry, std::move(bytes), out);
 }
 
 // An archive file's name in archive.tsv and the store's lines (after `archive:`).
@@ -576,10 +595,12 @@ int cmd_train(gc::Ctx& ctx) {
     return gc::refuse(ctx, 2, "bots train takes recordings or folders of them",
                       "secli bots train demos/new --store=bottrain");
   std::string missing;
-  std::vector<std::string> local_words, items;
+  std::vector<std::string> local_words, items, urls;
   for (const std::string& w : ctx.words)
     if (w.rfind(kArchivePrefix, 0) == 0)
       items.push_back(w.substr(std::strlen(kArchivePrefix)));
+    else if (url_source(w))
+      urls.push_back(w);
     else
       local_words.push_back(w);
   const std::vector<fs::path> files = gather(local_words, missing);
@@ -611,7 +632,8 @@ int cmd_train(gc::Ctx& ctx) {
   // Recordings read into rows by a run whose training did not finish: new to this run, not read
   // again (pending.tsv, the same lines as trained.tsv).
   const std::vector<Entry> pending = read_trained(store / "pending.tsv");
-  // The archive's files already fetched, by "<item>/<name>", so none is fetched twice.
+  // The archive's files already fetched, by "<item>/<name>" (a web address's by itself), so none is
+  // fetched twice.
   std::set<std::string> fetched;
   {
     std::ifstream in(store / "archive.tsv");
@@ -624,10 +646,12 @@ int cmd_train(gc::Ctx& ctx) {
     fs::path local;
     std::string item;
     ArchiveFile file;
+    std::string url;             // a web address's file
+    std::vector<uint8_t> bytes;  // already fetched (the address given was the file itself)
   };
   std::vector<Source> sources;
   sources.reserve(files.size());
-  for (const fs::path& f : files) sources.push_back({f, {}, {}});
+  for (const fs::path& f : files) sources.push_back({f, {}, {}, {}, {}});
   for (const std::string& word : items) {  // <item> or <item>/<folder>
     const std::string item = word.substr(0, word.find('/'));
     const std::string folder = word.size() > item.size() ? word.substr(item.size() + 1) : "";
@@ -642,7 +666,8 @@ int cmd_train(gc::Ctx& ctx) {
     for (ArchiveFile& a : index) {
       if (!archive_in_folder(a, folder)) continue;
       in_folder++;
-      if (fetched.count(fetched_name(item, a)) == 0) sources.push_back({{}, item, std::move(a)});
+      if (fetched.count(fetched_name(item, a)) == 0)
+        sources.push_back({{}, item, std::move(a), {}, {}});
     }
     if (in_folder == 0 && !folder.empty())
       return gc::refuse(ctx, 1,
@@ -651,6 +676,28 @@ int cmd_train(gc::Ctx& ctx) {
                             .append(" has no recordings under ")
                             .append(folder),
                         "check the folder's path on the item's archive.org page (case counts)");
+  }
+  for (const std::string& url : urls) {  // a recording, a zip of them, or a page of links
+    if (fetched.count(url) != 0) continue;
+    std::vector<uint8_t> body;
+    std::string error;
+    if (!archive_fetch(url, net, kUrlMost, body, error))
+      return gc::refuse(
+          ctx, 1,
+          std::string("the address ").append(url).append(" cannot be fetched: ").append(error),
+          "check the address in a browser, or pass --proxy=<host:port>");
+    if (!looks_like_page(body)) {
+      sources.push_back({{}, {}, {}, url, std::move(body)});
+      continue;
+    }
+    const std::vector<std::string> links = page_links_of(
+        std::string_view(reinterpret_cast<const char*>(body.data()), body.size()), url);
+    if (links.empty())
+      return gc::refuse(ctx, 1,
+                        "the page " + url + " links to no recording (.qwd, .ged) or zip of them",
+                        "give the address of a page that lists the files, or of a file itself");
+    for (const std::string& link : links)
+      if (fetched.count(link) == 0) sources.push_back({{}, {}, {}, link, {}});
   }
   const long long most = ctx.has("most") ? std::atoll(ctx.flag("most").c_str()) : -1;
   std::unique_ptr<KeysGuess> guess;
@@ -696,16 +743,24 @@ int cmd_train(gc::Ctx& ctx) {
     counts[e.map].recordings_new++;
     counts[e.map].rows_new += e.rows;
   }
-  for (const Source& src : sources) {
+  for (Source& src : sources) {
     if (most >= 0 && read_new >= most) break;
     reached++;
-    const bool remote = !src.item.empty();
-    const std::string fetched_as = remote ? fetched_name(src.item, src.file) : std::string();
-    const fs::path where = remote ? fs::path(kArchivePrefix + fetched_as) : src.local;
-    std::vector<uint8_t> fetched_bytes;
+    const bool web = !src.url.empty();
+    const bool remote = !src.item.empty() || web;
+    const std::string fetched_as = web      ? src.url
+                                   : remote ? fetched_name(src.item, src.file)
+                                            : std::string();
+    const fs::path where = web      ? fs::path(src.url)
+                           : remote ? fs::path(kArchivePrefix + fetched_as)
+                                    : src.local;
+    std::vector<uint8_t> fetched_bytes = std::move(src.bytes);
     std::string fetch_error;
-    if (remote ? !archive_file(src.item, src.file, net, fetched_bytes, fetch_error)
-               : !read_bytes(where, fetched_bytes)) {
+    const bool got = !fetched_bytes.empty() ? true
+                     : web    ? archive_fetch(src.url, net, kUrlMost, fetched_bytes, fetch_error)
+                     : remote ? archive_file(src.item, src.file, net, fetched_bytes, fetch_error)
+                              : read_bytes(where, fetched_bytes);
+    if (!got) {
       skip(where, remote ? fetch_error : "cannot be read");
       continue;
     }
@@ -972,7 +1027,7 @@ int cmd_train(gc::Ctx& ctx) {
             std::to_string(c.rows_old) + "\n";
   }
   if (fetched_now > 0 || reached < sources.size())
-    text += "  " + std::to_string(fetched_now) + " fetched from the archive, " +
+    text += "  " + std::to_string(fetched_now) + " fetched from the web, " +
             std::to_string(sources.size() - reached) + " recordings wait for the next run\n";
   text += skipped_text;
   if (skipped.size() > 20) text += "  (" + std::to_string(skipped.size() - 20) + " more skipped)\n";
@@ -1010,7 +1065,7 @@ int cmd_train(gc::Ctx& ctx) {
 
 std::vector<gc::Command> bots_train_commands() {
   std::vector<gc::Command> out = {
-      {"bots train", "<recording|folder>...",
+      {"bots train", "<recording|folder|archive:item|url>...",
        "new recordings read into the bots' training store and the net trained again on them and "
        "a share of the older ones",
        "bots train demos/new --store=bottrain --old=0.2", "shooters_edge", cmd_train},
@@ -1045,7 +1100,8 @@ std::vector<gc::CommandFlags> bots_train_flags() {
         {"seed", "<n>", "draws the old share (default: the day's number)"},
         {"no-train", "", "the rows and the store's lines alone"},
         {"most", "<n>", "read at most this many new recordings this run (the rest wait)"},
-        {"proxy", "<host:port>", "the web proxy for archive: items (default: https_proxy)"},
+        {"proxy", "<host:port>",
+         "the web proxy for archive: items and web addresses (default: https_proxy)"},
         {"fresh", "", "train from nothing, not on from the store's last net"},
         {"trainer", "<file.py>", "the trainer (default: the source tree's)"},
         {"python", "<exe>", "the interpreter that runs it (default: python3)"},

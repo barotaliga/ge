@@ -9,7 +9,9 @@
 #include "render/far_land.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <thread>
 
 #include "core/libm/libm.hpp"
 #include "core/noise.hpp"
@@ -229,6 +231,56 @@ double far_height(const FarLandKind& k, const FarSite& site, double x, double z)
 
 double far_snow_line(const FarLandKind& kind, const FarMesh& mesh, double warm_c) {
   return mesh.valley_y + (kind.temp_c + warm_c) / kLapse;
+}
+
+struct FarLandBuild::State {
+  FarMesh mesh;
+  std::atomic<bool> done{false};
+  std::thread thread;
+  void join() {
+    if (thread.joinable()) thread.join();
+  }
+};
+
+FarLandBuild::FarLandBuild() = default;
+
+FarLandBuild::FarLandBuild(FarLandBuild&& other) noexcept : state_(std::move(other.state_)) {}
+
+FarLandBuild& FarLandBuild::operator=(FarLandBuild&& other) noexcept {
+  if (this != &other) {
+    reset();
+    state_ = std::move(other.state_);
+  }
+  return *this;
+}
+
+FarLandBuild::~FarLandBuild() { reset(); }
+
+void FarLandBuild::start(const FarLandKind& kind, const FarSite& site, int bearings, int rings) {
+  reset();
+  state_ = std::make_unique<State>();
+  State* st = state_.get();
+  st->thread = std::thread([st, &kind, site, bearings, rings] {
+    st->mesh = build_far_land(kind, site, bearings, rings);
+    st->done.store(true, std::memory_order_release);
+  });
+}
+
+bool FarLandBuild::ready() const {
+  return state_ != nullptr && state_->done.load(std::memory_order_acquire);
+}
+
+const FarMesh& FarLandBuild::wait() {
+  static const FarMesh kNone;
+  if (state_ == nullptr) return kNone;
+  state_->join();
+  return state_->mesh;
+}
+
+void FarLandBuild::reset() {
+  if (state_ == nullptr) return;
+  state_->join();
+  state_.reset();
 }
 
 double far_horizon(const FarVertex& v, int bearing) {
