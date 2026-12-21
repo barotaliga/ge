@@ -357,7 +357,7 @@ TEST(a_player_who_dies_standing_still_stays_on_the_server) {
   cfg.protocol = 36;
   cfg.ask_match = true;
   cn::Q2ClientEnd& c = join(*r, cfg);
-  run(*r, 200);
+  run(*r, 500);  // `kill` waits 5 s from the spawn
   CHECK_MSG(c.stage == cn::ClientStage::active && c.protocol == 36, c.refused);
   cn::q2_client_command(c, "kill");
   run(*r, 60);

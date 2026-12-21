@@ -555,6 +555,7 @@ void q2_net_shutdown(Q2NetServer& s, const std::string& text, bool reconnect) {
   for (int pass = 0; pass < 2; pass++)
     for (Q2NetClient& c : s.clients)
       if (q2_held(c)) transmit(s, c, b.data(), b.size());
+  if (s.tunnel) gn::tunnel_flush(*s.tunnel, static_cast<int64_t>(s.now * 1e6));  // no frame follows
   for (int i = 0; i < sh::kMaxClients; i++) {
     q2_pov_end(s, i);
     if ((**s.rules).clients[i].active && q2_held(s.clients[i])) s.rules->drop(i);

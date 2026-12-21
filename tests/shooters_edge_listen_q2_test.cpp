@@ -156,7 +156,6 @@ TEST(the_eye_rides_a_q2_lift_up_smoothly) {
 TEST(a_q2_host_reads_the_answers_to_his_commands_and_the_chat) {
   cl::Listen l;
   if (!open_lift_hall(l, "300 300 24")) return;
-  cl::listen_cheats(l, true);
   for (int i = 0; i < 30; i++) cl::listen_frame(l, {});
   const auto read = [&](const char* line, const std::string& words) {
     l.prints.clear();
@@ -170,9 +169,9 @@ TEST(a_q2_host_reads_the_answers_to_his_commands_and_the_chat) {
     CHECK_MSG(at == std::string::npos || all.find(words, at + 1) == std::string::npos,
               std::string(line) + " answered twice: \"" + all + "\"");
   };
-  read("god", "godmode ON");
+  read("god", "You must run the server with");  // a cheat's refusal, a deathmatch's answer
   read("say hello", "hello");
-  read("notarget", "notarget ON");
+  read("wave 1", "salute");
 }
 
 // Quake II's rules roll the view as he sidesteps, a tenth at a time; the window eases each

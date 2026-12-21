@@ -261,11 +261,12 @@ int run_main(int argc, char** argv) {
   main_window::add_view_settings(early);
   // `quit [reason]` and `recycle [reason]`: a match hosted here tells its players first (quit:
   // the server is gone; recycle: reconnect, as one that comes back), then the window closes.
+  bool farewell_said = false;
   const auto farewell = [&](const CArgs& a, bool restart) {
     std::string reason;
     for (size_t i = 1; i < a.size(); i++) reason += (i > 1 ? " " : "") + a[i];
     cl::listen_farewell(listen, reason, restart);
-    quit = true;
+    farewell_said = quit = true;
   };
   console.add_command("quit",
                       "quit [reason]: Closes the game. A match hosted here tells its players why.",
@@ -928,14 +929,21 @@ int run_main(int argc, char** argv) {
                     .remix_wear = {by_ref(remix_wear)},
                     .content_row = {by_ref(content_row)}};
   stages = &stage_run;
-  // The window's own server ends with the window, before what it reads (the game's module) goes.
+  // However the window closes, both ends hear it, before what they read (the game's module) goes: a
+  // server joined is left (else it holds the player's place until it times him out), the players of
+  // a match hosted here are told, and the window's own server and bots end.
   struct LocalEnd {
     cl::BotChildren& bots;
-    ~LocalEnd() {  // what this window started, its ports freed
-      cl::bot_children_stop(bots);
+    sn::Remote& remote;
+    cl::Listen& listen;
+    const bool& farewell_said;
+    ~LocalEnd() {
+      sn::remote_disconnect(remote);
+      if (!farewell_said) cl::listen_farewell(listen, "", false);
+      cl::bot_children_stop(bots);  // what this window started, its ports freed
       cl::stop_window_servers();
     }
-  } local_end{early.bot_children};
+  } local_end{early.bot_children, remote, listen, farewell_said};
   while ((args.frames == 0 || presented < args.frames) &&
          (!quit || (shots.asked() && quit_frames++ < 3))) {
     const FrameEnd end = main_frame(stage_run);

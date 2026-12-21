@@ -278,3 +278,37 @@ TEST(a_q2_native_ask_of_another_version_is_told_which_side_is_behind) {
       CHECK_MSG(has(a, "client_connect"), a.empty() ? std::string("no answer") : a.back());
   }
 }
+
+// A goodbye through the native link goes at once, with no frame of its own end after it: the
+// player who quits leaves the server, and the server that quits lets its players go.
+TEST(q2_a_goodbye_through_the_native_link_is_sent_at_once) {
+  for (const bool server_quits : {false, true}) {
+    cn::Q2NetConfig cfg;
+    cfg.native = true;
+    auto r = rig(cfg);
+    cn::Q2ClientConfig ours;
+    ours.native = true;
+    cn::Q2ClientEnd& window = join(*r, ours);
+    run(*r, 120);
+    CHECK_MSG(window.stage == cn::ClientStage::active, window.refused);
+    CHECK(window.tunnel != nullptr && gn::tunnel_joined(*window.tunnel));
+    if (server_quits)
+      cn::q2_net_shutdown(r->server, "Server quit: maintenance\n", false);
+    else
+      cn::q2_client_stop(window);
+    for (int i = 0; i < 10; i++) {  // the other end alone runs on
+      r->now += 13000;
+      gn::sim_advance(r->net, r->now);
+      if (server_quits)
+        cn::q2_client_tick(window, r->now);
+      else
+        cn::q2_net_frame(r->server, r->now);
+    }
+    if (server_quits)
+      CHECK_MSG(
+          window.stage == cn::ClientStage::dropped && window.refused == "Server quit: maintenance",
+          window.refused);
+    else
+      CHECK_MSG(cn::q2_net_clients(r->server) == 0, "the server still holds the player");
+  }
+}
