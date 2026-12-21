@@ -200,3 +200,45 @@ TEST(the_bases_are_the_maps_flag_items) {
   CHECK(ge::shooterbots::ctf_bases(map, b));
   CHECK(b[0].x == -1000 && b[0].y == 16 && b[1].x == 1000);
 }
+
+TEST(the_carrier_of_its_flag_is_fought_first_and_whatever_the_odds) {
+  sb::Fighter f;
+  f.slot = 0;
+  sb::CtfView v = view();
+  f.ctf = &v;
+  sb::Contact near, carrier;
+  near.ent = 5;
+  near.visible = true;
+  near.seen.x = 1500;
+  carrier.ent = 7;
+  carrier.visible = true;
+  carrier.seen.x = 1200;
+  f.bot.senses.contacts = {near, carrier};
+  const sb::Contact* fresh = &f.bot.senses.contacts[0];
+  CHECK(sb::ctf_foe(f, fresh) == fresh);  // its flag at home: the freshest
+  CHECK(!sb::ctf_fight(f, fresh));        // far from its base: the odds decide
+  v.ours.state = sb::CtfFlagState::carried;
+  v.ours.carrier = 7;
+  CHECK(sb::ctf_foe(f, fresh) == &f.bot.senses.contacts[1]);
+  CHECK(sb::ctf_fight(f, &f.bot.senses.contacts[1]));
+  f.bot.senses.contacts[1].visible = false;  // out of sight: the freshest again
+  CHECK(sb::ctf_foe(f, fresh) == fresh);
+}
+
+TEST(a_foe_at_its_base_is_fought_unless_it_carries_theirs) {
+  sb::Fighter f;
+  f.slot = 0;
+  sb::CtfView v = view();
+  f.ctf = &v;
+  sb::Contact c;
+  c.ent = 5;
+  c.visible = true;
+  c.seen.x = 300;
+  CHECK(sb::ctf_fight(f, &c));
+  v.theirs.state = sb::CtfFlagState::carried;  // home with their flag: no stand at its base
+  v.theirs.carrier = 1;
+  CHECK(!sb::ctf_fight(f, &c));
+  v.on = false;
+  v.theirs.state = sb::CtfFlagState::home;
+  CHECK(!sb::ctf_fight(f, &c));
+}
