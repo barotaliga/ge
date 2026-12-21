@@ -318,6 +318,9 @@ TEST(related_names_come_from_the_stored_list_the_words_and_the_family) {
   CHECK(related_names(c, "adr0", "", "", "") == "adr1");
   CHECK(related_names(c, "cl_bob", "", "", "").empty());  // "cl" is a category, not a family
   CHECK(related_names(c, "cl_bob", "", "Like cl_roll, not fov.", "") == "cl_roll");
+  // A game's camelCase spelling is one name, read in lower case, never cut at its capitals.
+  CHECK(related_names(c, "fov", "cg_tracerLength cg_tracerWidth", "Like Cl_Roll.", "") ==
+        "cg_tracerlength cg_tracerwidth cl_roll");
 }
 
 namespace {

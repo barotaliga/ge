@@ -435,7 +435,8 @@ ThingsMuzzle materials_own_muzzle(const WorldMaterials& w) {
   return w.read->things != nullptr ? w.read->things->own_muzzle() : ThingsMuzzle{};
 }
 
-bool materials_own_sky(const WorldMaterials& w) { return !w.read->classic && w.read->own_sky; }
+bool materials_own_sky(const WorldMaterials& w) { return materials_read_own_sky(*w.read); }
+bool materials_read_own_sky(const MaterialsRead& r) { return !r.classic && r.own_sky; }
 
 std::span<const ba::PlacedModel> materials_rest(const WorldMaterials& w) { return w.read->models; }
 
