@@ -15,6 +15,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 
 namespace shooters_edge::server {
@@ -80,7 +81,7 @@ RtcwArmsNow arms_now(const RtcwThinker& t, int32_t enemy) {
 
 enum class Choice : uint8_t { kPlain, kSpecial };
 void choose(const RtcwThinker& t, Choice which) {
-  rtcw_cast_arms_choose(t.arms(), t.ps(), arms_now(t, t.mood().enemy), which == Choice::kSpecial);
+  rtcw_campaign_choose(t, which == Choice::kSpecial);
 }
 
 float weapon_range(const RtcwThinker& t, int32_t enemy) {
@@ -109,8 +110,9 @@ RtcwFighter fighter(const RtcwThinker& t, int32_t enemy) {
   return f;
 }
 
-// Whether a shot from its place, standing or crouched as `view_height` says, would hit.
-bool hits_from(const RtcwThinker& t, int32_t enemy, float view_height) {
+// Whether a shot from `at`, or from its place, standing or crouched as `view_height` says, would
+// hit.
+bool hits_at(const RtcwThinker& t, int32_t enemy, sh::Vec3f at, float view_height) {
   if (t.game.space == nullptr) return false;
   RtcwHitWorld w;
   w.ctx = &t.game;
@@ -125,7 +127,10 @@ bool hits_from(const RtcwThinker& t, int32_t enemy, float view_height) {
   w.live_prop = [](const void* ctx, int32_t entity) {
     return rtcw_campaign_live_prop(*static_cast<const RtcwGame*>(ctx), entity);
   };
-  return rtcw_cast_can_hit(fighter(t, enemy), {t.origin(), view_height, weapon_range(t, enemy)}, w);
+  return rtcw_cast_can_hit(fighter(t, enemy), {at, view_height, weapon_range(t, enemy)}, w);
+}
+bool hits_from(const RtcwThinker& t, int32_t enemy, float view_height) {
+  return hits_at(t, enemy, t.origin(), view_height);
 }
 
 // The way its hands were told to go this frame.
@@ -137,29 +142,6 @@ bool told_to_move(const RtcwThinker& t) {
   return h.speed != 0 || (h.actions & kWays) != 0;
 }
 
-// Weapons only fired standing still.
-bool fired_still(int32_t weapon) {
-  constexpr std::array<int32_t, 5> kStill{gc::kRtcwWeaponMauser, gc::kRtcwWeaponGarand,
-                                          gc::kRtcwWeaponSniperrifle, gc::kRtcwWeaponSnooperscope,
-                                          gc::kRtcwWeaponPanzerfaust};
-  return std::find(kStill.begin(), kStill.end(), weapon) != kStill.end();
-}
-
-void set_func(const RtcwThinker& t, RtcwCastFunc func) {
-  t.think().func = func;
-  rtcw_cast_turned(t.think(), t.c.moves[t.at()], t.now());
-}
-
-void go_after(const RtcwThinker& t) {
-  constexpr float kCrouches = 0.1F;
-  constexpr int32_t kCoverMs = 1500, kCoverSpreadMs = 500;
-  RtcwFight& f = t.fight();
-  f.chase_began = t.now();
-  f.crouches = t.attribute(A::kAttackCrouch) > kCrouches;
-  if (f.cover_at > t.now()) f.cover_at = soon(t, kCoverMs, kCoverSpreadMs);
-  set_func(t, RtcwCastFunc::kBattleChase);
-}
-
 // One that fights crouched stays down a second at a time, once a second into what it does.
 void stay_down(const RtcwThinker& t) {
   constexpr int32_t kDownMs = 1000;
@@ -169,11 +151,7 @@ void stay_down(const RtcwThinker& t) {
 }
 
 // Its enemy seen directly, long enough to act on.
-bool sees_enemy(const RtcwThinker& t) {
-  const int32_t e = t.mood().enemy;
-  return rtcw_cast_aware(t.seen(e), t.attribute(A::kReactionTime), t.mood().attack_count,
-                         enemy_away(t, e), t.now(), true);
-}
+bool sees_enemy(const RtcwThinker& t) { return rtcw_campaign_aware(t, t.mood().enemy, true); }
 
 int32_t aside_until(const RtcwThinker& t) { return t.c.blocks[t.at()].aside_until; }
 
@@ -216,7 +194,9 @@ bool pursue(const RtcwThinker& t, sh::Vec3f to) {
     return true;
   const int32_t held = t.arms().weapon;
   const bool gun = held >= gc::kRtcwWeaponLuger && held <= gc::kRtcwWeaponAkimbo;
-  if (gun && t.attribute(A::kTactical) >= kTactical && rtcw_campaign_move_aside(t)) return true;
+  if (gun && t.attribute(A::kTactical) >= kTactical &&
+      (rtcw_campaign_move_aside(t) || rtcw_campaign_to_attack_spot(t)))
+    return true;
   RtcwMoveGoal goal;
   goal.at = to;
   goal.entity = enemy;
@@ -243,12 +223,66 @@ void pace_pursuit(const RtcwThinker& t, float left, float reach) {
 
 // Whether the enemy, from where it was last seen, would see the character at `at`.
 bool seen_at(const RtcwThinker& t, sh::Vec3f at) {
-  if (t.game.space == nullptr) return false;
-  RtcwSightBody watcher = body_of(t, t.mood().enemy).body;
-  watcher.origin = t.seen(t.mood().enemy).seen_pos;
-  RtcwSightBody me = body_of(t, t.slot).body;
-  me.origin = at;
-  return rtcw_sight_lines(rtcw_campaign_sight(t.game), watcher, me, true);
+  const int32_t enemy = t.mood().enemy;
+  return rtcw_campaign_sees_from(t, {enemy, t.seen(enemy).seen_pos}, {t.slot, at});
+}
+
+// It gives way to its enemy, hiding a while: false when it does not, or there is nowhere to.
+bool gives_way(const RtcwThinker& t) {
+  constexpr int32_t kOutMs = 2000, kOutSpreadMs = 3000;
+  return rtcw_cast_retreats(fighter(t, t.mood().enemy), t.c.rng) &&
+         rtcw_campaign_hide(t, t.seen(t.mood().enemy).seen_pos, kOutMs, kOutSpreadMs);
+}
+
+// Unable to hit its enemy from where it stands: true when it leaves its place. A sly one hides,
+// for the enemy that dodged out of sight to come back to nobody; one that does not dare to chase
+// hides longer; any other goes after it. One on its way to a spot to attack from has a while.
+bool loses_sight(const RtcwThinker& t) {
+  constexpr int32_t kSpotMostMs = 3000, kSpotMs = 2000, kSpotSpreadMs = 1000;
+  constexpr int32_t kSlyMs = 2000, kSlySpreadMs = 4000, kAfraidMs = 4000, kAfraidSpreadMs = 2000;
+  constexpr float kSly = 0.3F, kSlyWeight = 0.5F;
+  if (int32_t& spot = t.cover().spot_until; spot > t.now()) {
+    if (spot > t.now() + kSpotMostMs) spot = soon(t, kSpotMs, kSpotSpreadMs);
+    return false;
+  }
+  const RtcwFighter f = fighter(t, t.mood().enemy);
+  const sh::Vec3f last = t.seen(t.mood().enemy).direct_pos;
+  const float bold = t.attribute(A::kAggression), tactical = t.attribute(A::kTactical);
+  const bool rested = t.fight().cover_at < t.now();
+  if (tactical > kSly && bold < 1 &&
+      bold < static_cast<float>(ge::core::next(t.c.rng)) + kSlyWeight * tactical && rested &&
+      rtcw_campaign_hide(t, last, kSlyMs, kSlySpreadMs))
+    return true;
+  if (!rtcw_cast_chases(f) && rested && rtcw_cast_hides(f, false) &&
+      rtcw_campaign_hide(t, last, kAfraidMs, kAfraidSpreadMs))
+    return true;
+  rtcw_campaign_go_after(t);
+  return true;
+}
+
+// Where its enemy was last seen and is no longer: hunted, unless someone did so within 5 seconds.
+void lost_there(const RtcwThinker& t) {
+  constexpr int32_t kHuntedMs = 5000;
+  const int32_t enemy = t.mood().enemy;
+  int32_t& hunted = t.c.covers[static_cast<size_t>(enemy)].hunted_at;
+  if (hunted >= t.now() - kHuntedMs) return rtcw_campaign_ambush_from(t, t.seen(enemy).direct_pos);
+  hunted = t.now();
+  rtcw_campaign_hunt_start(t);
+}
+
+// With no way to its enemy it waits in ambush, true; one off its bot map does not.
+bool no_way(const RtcwThinker& t) {
+  if (!rtcw_campaign_find_cover(t, t.mood().enemy, t.seen(t.mood().enemy).direct_pos)) {
+    // a loper leaps out of where it is
+    if (t.cast.setup.character == gc::RtcwCastCharacter::kLoper)
+      t.arms().fired_at[gc::kRtcwWeaponMonsterAttack2] = 0;
+    const RtcwBotWorld& w = t.bots();
+    if (w.aas == nullptr || rtcw_cast_point_area(*w.aas, t.origin()) == 0) return false;
+    t.cover().place = t.origin();
+    t.cover().has_place = true;
+  }
+  rtcw_campaign_ambush_start(t, t.origin());
+  return true;
 }
 
 // What its next steps bring: in reach of a blow it strikes, about to come into sight it rises,
@@ -287,6 +321,57 @@ bool clip_empty(const RtcwThinker& t) {
 
 }  // namespace
 
+void rtcw_campaign_choose(const RtcwThinker& t, bool special) {
+  rtcw_cast_arms_choose(t.arms(), t.ps(), arms_now(t, t.mood().enemy), special);
+}
+
+bool rtcw_campaign_armed(const RtcwThinker& t) {
+  const int32_t weapon = t.arms().weapon;
+  return rtcw_cast_arms_loaded(t.ps(), weapon) &&
+         rtcw_cast_arms_usable(t.arms(), arms_now(t, t.mood().enemy), weapon);
+}
+
+bool rtcw_campaign_stands(const RtcwThinker& t) {
+  return rtcw_cast_stands(fighter(t, t.mood().enemy));
+}
+
+bool rtcw_campaign_chases(const RtcwThinker& t) {
+  return rtcw_cast_chases(fighter(t, t.mood().enemy));
+}
+
+void rtcw_campaign_turn_to(const RtcwThinker& t, RtcwCastFunc func) {
+  t.think().func = func;
+  rtcw_cast_turned(t.think(), t.c.moves[t.at()], t.now());
+}
+
+bool rtcw_campaign_aware(const RtcwThinker& t, int32_t of, bool direct) {
+  return rtcw_cast_aware(t.seen(of), t.attribute(A::kReactionTime), t.mood().attack_count,
+                         enemy_away(t, of), t.now(), direct);
+}
+
+bool rtcw_campaign_sees_from(const RtcwThinker& t, RtcwWho viewer, RtcwWho seen) {
+  if (t.game.space == nullptr) return false;
+  RtcwSightBody from = body_of(t, viewer.slot).body, to = body_of(t, seen.slot).body;
+  from.origin = viewer.at;
+  to.origin = seen.at;
+  if (seen.top != 0) to.maxs.z = seen.top;
+  return rtcw_sight_lines(rtcw_campaign_sight(t.game), from, to, false);
+}
+
+bool rtcw_campaign_hits_from(const RtcwThinker& t, int32_t enemy, sh::Vec3f at, float view_height) {
+  return hits_at(t, enemy, at, view_height);
+}
+
+RtcwThinker rtcw_campaign_other(const RtcwThinker& t, int32_t slot) {
+  // the player answers as a character with no attributes, holding what is in its hands
+  static const RtcwCampaignCast kPlayer;
+  const int32_t cast = t.c.cast_in[static_cast<size_t>(slot)];
+  const RtcwThinker it{t.game, t.c, cast < 0 ? kPlayer : t.c.casts[static_cast<size_t>(cast)], slot,
+                       t.ear};
+  if (cast < 0) it.arms().weapon = it.ps().weapon;
+  return it;
+}
+
 bool rtcw_campaign_can_hit(const RtcwThinker& t, int32_t enemy) {
   RtcwFight& f = t.fight();
   if (f.hit_at != t.now() || f.hit_enemy != enemy || f.hit_weapon != t.arms().weapon) {
@@ -298,20 +383,22 @@ bool rtcw_campaign_can_hit(const RtcwThinker& t, int32_t enemy) {
   return f.hit;
 }
 
+void rtcw_campaign_go_after(const RtcwThinker& t) {
+  constexpr float kCrouches = 0.1F;
+  constexpr int32_t kCoverMs = 1500, kCoverSpreadMs = 500;
+  RtcwFight& f = t.fight();
+  f.chase_began = t.now();
+  f.crouches = t.attribute(A::kAttackCrouch) > kCrouches;
+  if (f.cover_at > t.now()) f.cover_at = soon(t, kCoverMs, kCoverSpreadMs);
+  rtcw_campaign_turn_to(t, RtcwCastFunc::kBattleChase);
+}
+
 bool rtcw_campaign_holds_ground(const RtcwThinker& t) {
   const int32_t e = t.mood().enemy;
   if (e < 0) return false;
   if (rtcw_campaign_can_hit(t, e)) return true;
-  // the player answers as a character with no attributes, holding what is in its hands
-  static const RtcwCampaignCast kPlayer;
-  const int32_t cast = t.c.cast_in[static_cast<size_t>(e)];
-  const RtcwCampaignCast& of = cast < 0 ? kPlayer : t.c.casts[static_cast<size_t>(cast)];
-  const RtcwThinker it{t.game, t.c, of, e, t.ear};
-  if (cast < 0) it.arms().weapon = it.ps().weapon;
-  const bool knows =
-      rtcw_cast_aware(it.seen(t.slot), it.attribute(A::kReactionTime), it.mood().attack_count,
-                      enemy_away(it, t.slot), t.now(), false);
-  return !knows && !rtcw_campaign_can_hit(it, t.slot);
+  const RtcwThinker it = rtcw_campaign_other(t, e);
+  return !rtcw_campaign_aware(it, t.slot, false) && !rtcw_campaign_can_hit(it, t.slot);
 }
 
 bool rtcw_campaign_aim(const RtcwThinker& t) {
@@ -335,7 +422,7 @@ void rtcw_campaign_attack(const RtcwThinker& t) {
   const int32_t weapon = t.arms().weapon;
   if (weapon == 0 || rtcw_cast_grenade(weapon)) return;
   const bool pinned = t.c.holds[t.at()].still_until >= now;
-  if (fired_still(weapon)) {
+  if (rtcw_cast_fired_still(weapon)) {
     if (t.ps().weapon_time > kKickMs) {
       t.think().pace = 0;
       rtcw_campaign_aim(t);
@@ -390,7 +477,7 @@ bool rtcw_campaign_battle_start(const RtcwThinker& t) {
     if (!rtcw_cast_monster_attack(weapon)) break;
     if (rtcw_cast_attack_of(t.cast.setup.character, weapon) != gc::RtcwCastAttack::kNone) {
       if (!rtcw_campaign_can_hit(t, m.enemy)) {
-        go_after(t);
+        rtcw_campaign_go_after(t);
         return true;
       }
       ++t.c.waiting;  // its own move
@@ -401,7 +488,7 @@ bool rtcw_campaign_battle_start(const RtcwThinker& t) {
     choose(t, Choice::kSpecial);
   }
   if (rtcw_cast_monster_attack(t.arms().weapon)) return false;
-  set_func(t, RtcwCastFunc::kBattle);
+  rtcw_campaign_turn_to(t, RtcwCastFunc::kBattle);
   return true;
 }
 
@@ -415,9 +502,10 @@ void rtcw_campaign_battle(const RtcwThinker& t) {
   const RtcwMood& m = t.mood();
   if (t.mind().state < S::kCombat) t.ear.turn(t.ear.ctx, t.slot, S::kCombat);
   if (m.enemy < 0) return rtcw_campaign_fight_or_idle(t);
-  const bool may_leave = t.ps().weapon_time < kReadyMs && t.c.holds[t.at()].still_until < t.now();
-  if (!rtcw_cast_stands(fighter(t, m.enemy)) || (may_leave && !rtcw_campaign_can_hit(t, m.enemy)))
-    return go_after(t);
+  const bool free = t.c.holds[t.at()].still_until < t.now();
+  if (!rtcw_campaign_stands(t)) return rtcw_campaign_go_after(t);
+  if (free && t.ps().weapon_time < kReadyMs && !rtcw_campaign_can_hit(t, m.enemy) && loses_sight(t))
+    return;
   if (rtcw_campaign_move_aside(t))
     t.think().pace = t.attribute(A::kWalkingSpeed) / t.attribute(A::kRunningSpeed);
   else
@@ -426,6 +514,7 @@ void rtcw_campaign_battle(const RtcwThinker& t) {
     stay_down(t);
   else
     t.fight().crouch_until = 0;
+  if (free && gives_way(t)) return;
   if (!clip_empty(t)) return rtcw_campaign_attack(t);
   if (rtcw_cast_arms_loaded(t.ps(), t.arms().weapon)) {
     t.fight().reloads = true;
@@ -440,6 +529,7 @@ void rtcw_campaign_battle_chase(const RtcwThinker& t) {
   constexpr float kReach = 32, kWaitsNear = 384;
   RtcwMood& m = t.mood();
   if (m.enemy < 0) return rtcw_campaign_go_idle(t.game, t.c, t.cast, t.slot, true);
+  if (gives_way(t)) return;
   if (t.fight().crouches) stay_down(t);
   // in its sight again: it stands and fights, or shoots as it goes
   choose(t, Choice::kSpecial);
@@ -453,10 +543,7 @@ void rtcw_campaign_battle_chase(const RtcwThinker& t) {
 
   const sh::Vec3f to = t.seen(m.enemy).seen_pos;
   const float left = sh::length(to - t.origin());
-  if (left < kReach) {
-    t.fight().cover_at = t.now();  // idle, it goes after its enemy again in a while
-    return rtcw_campaign_go_idle(t.game, t.c, t.cast, t.slot, true);
-  }
+  if (left < kReach) return lost_there(t);
   if (left < kWaitsNear && sees_enemy(t) && forbidden(t, to)) return;
 
   const RtcwLook look = t.ear.look(t.ear.ctx, t.slot);
@@ -473,13 +560,7 @@ void rtcw_campaign_battle_chase(const RtcwThinker& t) {
     choose(t, Choice::kPlain);
   }
   rtcw_campaign_idle_reload(t);
-  if (!pursue(t, to)) {
-    // a loper with no way leaps out of where it is
-    if (t.cast.setup.character == gc::RtcwCastCharacter::kLoper)
-      t.arms().fired_at[gc::kRtcwWeaponMonsterAttack2] = 0;
-    t.fight().cover_at = t.now();
-    return rtcw_campaign_go_idle(t.game, t.c, t.cast, t.slot, true);
-  }
+  if (!pursue(t, to) && no_way(t)) return;
   pace_pursuit(t, left, kReach);
   foresee(t);
 }

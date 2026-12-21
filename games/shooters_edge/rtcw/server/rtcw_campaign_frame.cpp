@@ -726,9 +726,11 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign) {
   RtcwCampaign& c = campaign;
   rtcw_mission_age(c.mission, game.level_time);
   c.leave = rtcw_mission_tick(c.mission, game.level_time);
-  for (RtcwBotWorld& w : c.worlds)
+  for (RtcwBotWorld& w : c.worlds) {
+    w.hide.capped = false;
     if (w.lib != nullptr)
       ge::gen3::bot_start_frame(*w.lib, static_cast<float>(game.level_time) / 1000);
+  }
   Host host(game, c);
   MoodCalls calls{&game, &c, &host};
   const RtcwMoodHost mood = mood_host(calls);

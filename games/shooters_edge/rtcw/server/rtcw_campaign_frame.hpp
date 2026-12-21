@@ -63,10 +63,12 @@
 
 #include "core/prng.hpp"
 #include "gen3/aas_cache.hpp"
+#include "gen3/bot_spots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_block.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_cover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
@@ -126,6 +128,8 @@ struct RtcwBotWorld {
   std::unique_ptr<ge::gen3::Aas> aas;
   std::unique_ptr<ge::gen3::BotLib> lib;
   std::unique_ptr<ge::gen3::AasCache> routes;  // none when not given or not made for it
+  ge::gen3::BotHideWork hide;                  // the searches' buffers
+  ge::gen3::BotAttackWork attack;
 };
 
 // A brush mover a character's move touched, for the game to use as the character (doors open).
@@ -170,6 +174,8 @@ struct RtcwCampaign {
   std::array<RtcwArms, kRtcwWatchSlots> arms{};
   std::array<RtcwFight, kRtcwWatchSlots> fights{};
   std::array<RtcwHold, kRtcwWatchSlots> holds{};
+  std::array<RtcwCover, kRtcwWatchSlots> covers{};
+  int32_t spot_asked_at = 0;  // ms: one character a frame looks for a spot to attack from
   RtcwBlockShared block_shared;
   // Each joined character's command this frame, by client slot, for the game's move to run;
   // `cast_fresh` marks the slots given one this frame.

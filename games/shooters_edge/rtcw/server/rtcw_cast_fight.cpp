@@ -291,6 +291,13 @@ bool rtcw_cast_can_hit(const RtcwFighter& f, const RtcwHitFrom& from, const Rtcw
   return false;
 }
 
+bool rtcw_cast_fired_still(int32_t weapon) {
+  constexpr std::array<int32_t, 5> kStill{gc::kRtcwWeaponMauser, gc::kRtcwWeaponGarand,
+                                          gc::kRtcwWeaponSniperrifle, gc::kRtcwWeaponSnooperscope,
+                                          gc::kRtcwWeaponPanzerfaust};
+  return std::find(kStill.begin(), kStill.end(), weapon) != kStill.end();
+}
+
 bool rtcw_cast_trigger(RtcwFight& fight, const RtcwFighter& f, ge::core::Rng& rng) {
   constexpr std::array<int32_t, 4> kSpraying{gc::kRtcwWeaponMp40, gc::kRtcwWeaponVenom,
                                              gc::kRtcwWeaponFg42, gc::kRtcwWeaponFg42scope};

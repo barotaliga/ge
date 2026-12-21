@@ -101,6 +101,8 @@ struct RtcwHitFrom {
 };
 bool rtcw_cast_can_hit(const RtcwFighter& f, const RtcwHitFrom& from, const RtcwHitWorld& world);
 
+// Whether `weapon` is only fired standing still.
+bool rtcw_cast_fired_still(int32_t weapon);
 // Whether its finger is on the trigger now (an automatic weapon's is let go now and then).
 bool rtcw_cast_trigger(RtcwFight& fight, const RtcwFighter& f, ge::core::Rng& rng);
 // How far its view sways as it sprays (degrees).

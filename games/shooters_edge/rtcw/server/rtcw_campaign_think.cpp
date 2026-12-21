@@ -12,6 +12,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
@@ -254,6 +255,19 @@ bool looks_up(const RtcwThinker& t) {
   return rtcw_campaign_battle_start(t);
 }
 
+// One not bold enough to chase the enemy it found hides from it when that sees or can hit it.
+bool hides_at_rest(const RtcwThinker& t) {
+  constexpr float kTactical = 0.4F;
+  constexpr int32_t kOutMs = 2000, kOutSpreadMs = 3000;
+  using A = gc::RtcwCastAttribute;
+  if (t.attribute(A::kTactical) <= kTactical || t.attribute(A::kAggression) >= 1 ||
+      rtcw_campaign_chases(t))
+    return false;
+  const RtcwThinker it = rtcw_campaign_other(t, t.mood().enemy);
+  return (rtcw_campaign_aware(it, t.slot, true) || rtcw_campaign_can_hit(it, t.slot)) &&
+         rtcw_campaign_hide(t, t.seen(t.mood().enemy).seen_pos, kOutMs, kOutSpreadMs);
+}
+
 // The look of one at rest: true when its think ends there.
 bool rest_looks(const RtcwThinker& t) {
   constexpr float kStandsOnIt = 16;
@@ -268,11 +282,12 @@ bool rest_looks(const RtcwThinker& t) {
       enemy = e;
     } else if (rtcw_campaign_can_hit(t, e)) {
       enemy = e;
-      break;
+      rtcw_campaign_battle_start(t);
+      return true;
     }
   }
   if (enemy < 0) return false;
-  rtcw_campaign_battle_start(t);
+  if (!hides_at_rest(t)) rtcw_campaign_battle_start(t);
   return true;
 }
 
@@ -647,6 +662,12 @@ void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast
       return rtcw_campaign_battle(t);
     case RtcwCastFunc::kBattleChase:
       return rtcw_campaign_battle_chase(t);
+    case RtcwCastFunc::kTakeCover:
+      return rtcw_campaign_take_cover(t);
+    case RtcwCastFunc::kHunt:
+      return rtcw_campaign_hunt(t);
+    case RtcwCastFunc::kAmbush:
+      return rtcw_campaign_ambush(t);
   }
   if (t.think().func == func &&
       rtcw_cast_head_looks(t.mood().enemy >= 0, t.attribute(gc::RtcwCastAttribute::kTactical),
@@ -704,6 +725,18 @@ bool rtcw_campaign_inspect_asked(RtcwGame& game, RtcwCampaign& c, const RtcwCamp
                      .denied;
   RtcwSeen& seen = c.minds[static_cast<size_t>(slot)].seen[static_cast<size_t>(friend_slot)];
   if (!rtcw_cast_inspect_start(idle, friend_slot, seen, ask)) return false;
+  // a timid one hides from a fight rather than go to it
+  constexpr float kTimid = 0.3F;
+  constexpr int32_t kHidesMs = 10000;
+  const RtcwThinker me{game, c, cast, slot, ear};
+  if (!ask.dead && ask.fighting && me.attribute(gc::RtcwCastAttribute::kAggression) < kTimid &&
+      rtcw_campaign_find_cover(me, friend_slot,
+                               to_vec(game.clients[static_cast<size_t>(friend_slot)].origin))) {
+    me.fight().cover_at = game.level_time + kHidesMs;
+    pause_script(c, cast, me.fight().cover_at);
+    rtcw_campaign_take_cover_start(me);
+    return true;
+  }
   rtcw_cast_chase_start(t, friend_slot, kRtcwInspectReach, false);
   t.func = RtcwCastFunc::kInspectFriend;
   rtcw_cast_turned(t, c.moves[static_cast<size_t>(slot)], game.level_time);

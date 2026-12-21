@@ -71,8 +71,11 @@ enum class RtcwCastFunc : uint8_t {
   kInspectFriend,
   kInspectImpact,
   kInspectNoise,
-  kBattle,      // it stands and shoots
-  kBattleChase  // it goes after its enemy, shooting as it can
+  kBattle,       // it stands and shoots
+  kBattleChase,  // it goes after its enemy, shooting as it can
+  kTakeCover,    // it runs to where its enemy does not see it, and stays a while
+  kHunt,         // it follows the trail of an enemy out of sight
+  kAmbush        // it waits, hidden, for its enemy to come back
 };
 // How it carries itself: its own way, walking or crouching.
 enum class RtcwStride : uint8_t { kOwn, kWalk, kCrouch };
@@ -103,6 +106,7 @@ struct RtcwCastMove {
   ge::gen3::BotMoveState ms;
   ge::shooter::Vec3f went;  // the last goal point
   bool has_went = false;
+  bool blocked = false;  // something stood in its last move's way
   // Where a move to this character last found it, and when.
   int32_t area = 0;
   int32_t area_at = kRtcwNever;

@@ -78,6 +78,7 @@ struct RtcwThinker {
   RtcwWatchMind& mind() const { return c.minds[at()]; }
   RtcwFight& fight() const { return c.fights[at()]; }
   RtcwArms& arms() const { return c.arms[at()]; }
+  RtcwCover& cover() const { return c.covers[at()]; }
   const RtcwSeen& seen(int32_t of) const { return mind().seen[static_cast<size_t>(of)]; }
   RtcwBotWorld& bots() const { return c.worlds[static_cast<size_t>(cast.world)]; }
   ge::shooter::Vec3f origin() const { return {ps().origin[0], ps().origin[1], ps().origin[2]}; }

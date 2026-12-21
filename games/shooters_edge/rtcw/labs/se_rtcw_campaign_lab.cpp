@@ -20,8 +20,9 @@
 // map lacks and those the bot library finds a first move for. Their route caches (`_b0.rcd`,
 // `_b1.rcd`) are taken when made for the bot map, and for every character the first point of the
 // route from the player's start towards it that it sees is looked for: what it faces when it hears
-// the player there and cannot get to the noise. The orders that name a weapon or its rounds are
-// counted, and each whose name no item has is noted.
+// the player there and cannot get to the noise. So is where it would hide from a player standing at
+// the start and from where it would attack one, by the route cache's sight alone. The orders that
+// name a weapon or its rounds are counted, and each whose name no item has is noted.
 //
 // The team game's maps (`maps/mp_*`) are left out: their scripts use the multiplayer release's
 // own actions, which come with its rules.
@@ -49,6 +50,7 @@
 #include "gen3/aas_cache.hpp"
 #include "gen3/aas_route.hpp"
 #include "gen3/bot_seen_route.hpp"
+#include "gen3/bot_spots.hpp"
 #include "lab/lab.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
@@ -294,6 +296,7 @@ constexpr float kSeatRise = 9;
 // character sees: what it looks at when it hears the player there and cannot get to it.
 struct SeenTally {
   int64_t caches = 0, asked = 0, routed = 0, found = 0;
+  int64_t hides = 0, attacks = 0;  // with a place to hide from the start, and to attack it from
 };
 
 void try_first_seen(const sv::RtcwSpLevel& level, const sv::RtcwSpEntity& e,
@@ -321,6 +324,21 @@ void try_first_seen(const sv::RtcwSpLevel& level, const sv::RtcwSpEntity& e,
           *lib, *worlds.routes[i], {start->origin[0], start->origin[1], start->origin[2]},
           {e.origin[0], e.origin[1], e.origin[2] + kSeatRise}, sv::rtcw_cast_ways(), at))
     ++tally.found;
+  constexpr float kSpotWithin = 512;
+  ge::gen3::BotHideWork hide;
+  ge::gen3::BotAttackWork attack;
+  if (ge::gen3::bot_hiding_area(*lib, *worlds.routes[i],
+                                {.self = viewer, .enemy = from, .allowed = sv::rtcw_cast_ways()},
+                                hide, at) != 0)
+    ++tally.hides;
+  if (ge::gen3::bot_attack_spot(*lib, *worlds.routes[i],
+                                {.self = viewer,
+                                 .centre = viewer,
+                                 .enemy = from,
+                                 .range = kSpotWithin,
+                                 .allowed = sv::rtcw_cast_ways()},
+                                attack, at) != 0)
+    ++tally.attacks;
 }
 
 struct GotoTally {
@@ -502,6 +520,8 @@ void spawn_maps(lab::Lab& l, const Files& files) {
       all_seen.asked += seen.asked;
       all_seen.routed += seen.routed;
       all_seen.found += seen.found;
+      all_seen.hides += seen.hides;
+      all_seen.attacks += seen.attacks;
     }
     all_refused += refused;
     all_casts += casts;
@@ -552,6 +572,8 @@ void spawn_maps(lab::Lab& l, const Files& files) {
   l.metric("first-seen-asked", static_cast<double>(all_seen.asked), "count");
   l.metric("first-seen-routed", static_cast<double>(all_seen.routed), "count");
   l.metric("first-seen-found", static_cast<double>(all_seen.found), "count");
+  l.metric("hiding-places-found", static_cast<double>(all_seen.hides), "count");
+  l.metric("attack-spots-found", static_cast<double>(all_seen.attacks), "count");
 }
 
 void run(lab::Lab& l) {
