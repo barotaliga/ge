@@ -21,6 +21,8 @@ namespace sh = ge::shooter;
 
 namespace {
 
+constexpr float kCtfPull = 1500;  // a dropped flag pulls every member this near
+
 float apart(sh::Vec3f a, sh::Vec3f b) {
   const float x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
   return std::sqrt(x * x + y * y + z * z);
@@ -72,22 +74,50 @@ CtfRole ctf_role(const CtfView& v, const std::vector<CtfMember>& team, size_t me
     return mine;
   };
   const size_t left = static_cast<size_t>(std::count(out.begin(), out.end(), false));
+  // A dropped flag pulls every member near it (kCtfPull), whichever side's: its own got back
+  // before the enemy's escort reaches it, theirs taken again before it is touched home.
+  const auto pulled = [&](sh::Vec3f to) {
+    bool mine = false;
+    for (size_t i = 0; i < team.size(); i++) {
+      if (out[i] || !team[i].known || apart(team[i].at, to) > kCtfPull) continue;
+      out[i] = true;
+      mine |= i == me;
+    }
+    return mine;
+  };
   // Its own flag away from home: got back first.
-  if (v.ours.state == CtfFlagState::dropped && take(v.ours.at, 1)) return CtfRole::recover;
+  if (v.ours.state == CtfFlagState::dropped) {
+    const size_t free_before = static_cast<size_t>(std::count(out.begin(), out.end(), false));
+    if (pulled(v.ours.at)) return CtfRole::recover;
+    // Nobody near it: the nearest goes.
+    const size_t free_after = static_cast<size_t>(std::count(out.begin(), out.end(), false));
+    if (free_after == free_before && take(v.ours.at, 1)) return CtfRole::recover;
+  }
   if (v.ours.state == CtfFlagState::carried &&
       take(carrier_at(v.ours, team), left >= 4 ? size_t{2} : size_t{1}))
     return CtfRole::recover;
-  // The base kept in a team big enough to spare one: the nearest when every member left is seen,
-  // else the lowest number, so members that see different mates still agree on one keeper.
+  if (v.theirs.state == CtfFlagState::dropped && pulled(v.theirs.at)) return CtfRole::attack;
+  // The base kept by half the team while its flag is home, a quarter while it is away (nothing
+  // there to keep but the stand it comes back to), in a team big enough to spare one: the nearest
+  // when every member left is seen, else the lowest numbers, so members that see different mates
+  // still agree on the keepers.
   if (left >= 3) {
+    const size_t keepers = v.ours.state == CtfFlagState::home ? left / 2 : left / 4;
     bool all_known = true;
-    size_t lowest = team.size();
+    std::vector<size_t> free;
     for (size_t i = 0; i < team.size(); i++) {
       if (out[i]) continue;
       all_known &= team[i].known;
-      if (lowest == team.size() || team[i].entity < team[lowest].entity) lowest = i;
+      free.push_back(i);
     }
-    if (all_known ? take(v.ours.base, 1) : lowest == me) return CtfRole::defend;
+    std::stable_sort(free.begin(), free.end(),
+                     [&](size_t a, size_t b) { return team[a].entity < team[b].entity; });
+    const auto lowest = [&] {
+      for (size_t k = 0; k < free.size() && k < keepers; k++)
+        if (free[k] == me) return true;
+      return false;
+    };
+    if (keepers > 0 && (all_known ? take(v.ours.base, keepers) : lowest())) return CtfRole::defend;
   }
   return v.theirs.state == CtfFlagState::carried ? CtfRole::escort : CtfRole::attack;
 }

@@ -47,11 +47,11 @@ int count(const std::vector<sb::CtfRole>& r, sb::CtfRole k) {
 
 }  // namespace
 
-TEST(with_both_flags_home_one_keeps_the_base_and_the_rest_attack) {
+TEST(with_both_flags_home_half_keep_the_base_and_the_rest_attack) {
   const auto t = team({100, 600, 1200, 1800});
   const auto r = roles(view(), t);
-  CHECK(r[0] == sb::CtfRole::defend);
-  CHECK(count(r, sb::CtfRole::attack) == 3);
+  CHECK(r[0] == sb::CtfRole::defend && r[1] == sb::CtfRole::defend);
+  CHECK(count(r, sb::CtfRole::attack) == 2);
   sh::Vec3f to;
   CHECK(sb::ctf_target(view(), t, 3, r[3], to) && to.x == 2000);
 }
@@ -98,13 +98,30 @@ TEST(an_escort_that_cannot_see_the_carrier_meets_him_at_home) {
   CHECK(sb::ctf_target(v, t, 3, sb::CtfRole::escort, to) && to.x == 0);
 }
 
-TEST(a_dropped_flag_of_its_own_is_touched_by_the_nearest) {
+TEST(a_dropped_flag_of_its_own_pulls_every_member_near_it) {
+  // The one far away keeps the base: a quarter of four while its flag is away.
   sb::CtfView v = view();
   v.ours.state = sb::CtfFlagState::dropped;
   v.ours.at = {1150, 0, 0};
-  const auto r = roles(v, team({100, 600, 1200, 1800}));
-  CHECK(r[2] == sb::CtfRole::recover);
-  CHECK(count(r, sb::CtfRole::recover) == 1);
+  auto r = roles(v, team({-500, 600, 1200, 1800}));
+  CHECK(r[0] == sb::CtfRole::defend);
+  CHECK(count(r, sb::CtfRole::recover) == 3);
+  // Nobody near: the nearest still goes.
+  v.ours.at = {5000, 0, 0};
+  r = roles(v, team({-500, 600, 1200, 1800}));
+  CHECK(r[3] == sb::CtfRole::recover && count(r, sb::CtfRole::recover) == 1);
+}
+
+TEST(their_dropped_flag_pulls_every_member_near_it_and_the_base_is_still_kept) {
+  sb::CtfView v = view();
+  v.theirs.state = sb::CtfFlagState::dropped;
+  v.theirs.at = {1700, 0, 0};
+  const auto t = team({-400, 100, 600, 1200, 1800});
+  const auto r = roles(v, t);
+  CHECK(r[2] == sb::CtfRole::attack && r[3] == sb::CtfRole::attack && r[4] == sb::CtfRole::attack);
+  CHECK(r[0] == sb::CtfRole::defend);  // the two out of reach keep the base: half of five
+  sh::Vec3f to;
+  CHECK(sb::ctf_target(v, t, 3, r[3], to) && to.x == 1700);
 }
 
 TEST(two_chase_the_carrier_of_its_own_flag_in_a_team_of_four) {
