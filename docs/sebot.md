@@ -253,4 +253,6 @@ people it was trained on move; `where <file.genet>` (`--where`) names the where 
 its key area with past the match's opening (`bot/brain/nets.hpp`). A path not found as given is
 read under the game's folder (`<basedir>/id1/nets/dm.genet` for `nets/dm.genet`). A file that does
 not read, is damaged or was trained on another view leaves the bots on their own pilot or rules,
-and `sebot` says why as it starts.
+and `sebot` says why as it starts. QuakeWorld's bots play with the where head that ships in the repository
+(`bot/brain/nets/where.genet`, compiled in) when `--where` names none; `--where=off` leaves them on
+their own rules.
