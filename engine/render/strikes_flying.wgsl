@@ -3,12 +3,11 @@
 //
 // - `vs_nail`: the nail standing out of the wall along the way it came, shaking for a moment as it
 //   sticks, glowing where the wall gripped it, then plain steel under the room's light.
-// - `vs_flying`: per hit a run of vertices cut into the powder (a thick heart and ragged
-//   jets), the chips (a few
-//   tumbling lumps of eight knocked-about faces, the broken ones pale, and crumbs round them, all
-//   in the wall's own colour, hopping on the floor) and the
-//   sparks (thin capsules laid along their own flight, cooling as they go). Under water the
-//   powder is a slow bloom of silt, the chips sink, and the sparks' run is a few bubbles.
+// - `vs_flying`: per hit a run of vertices cut into the powder (a thick heart and ragged jets), the
+//   chips (a few tumbling lumps of eight knocked-about faces, the broken ones pale, and crumbs
+//   round them, all in the wall's own colour, hopping on the floor) and the sparks (thin capsules
+//   laid along their own flight, cooling as they go). Under water the powder is a slow bloom of
+//   silt, the chips sink, and the sparks' run is a few bubbles.
 //
 // One blend for all: `colour.rgb + picture x (1 - colour.a)`; sparks carry no alpha.
 #include "render/wgsl/frame.wgsl"
