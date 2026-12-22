@@ -473,6 +473,7 @@ cl::RtcwScene through_own_eye(cl::RtcwScene scene, int32_t weapon, int32_t last_
   }
   if (weapon <= 0) return scene;
   scene.hand.weapon = weapon;
+  scene.hand.anim = gc::kRtcwHandsAttack1;
   scene.hand.shown = scene.hand.firing = scene.hand.shooting = true;
   scene.hand.shot_at_ms = last_ms - (last_ms - scene.time_ms + kApartMs - 1) / kApartMs * kApartMs;
   scene.hand.sway.now_ms = scene.time_ms;

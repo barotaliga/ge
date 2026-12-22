@@ -901,14 +901,15 @@ void RtcwThings::own_hand(const ThingsFrame& f, const RtcwScene& scene) {
   std::array<float, 3> at{};
   std::ranges::copy(muzzle.origin, at.begin());
   std::erase_if(muzzles_, [&](const RtcwMuzzle& m) { return m.entity == self->entity; });
-  std::ranges::copy(at, muzzles_.emplace_back(RtcwMuzzle{.entity = self->entity}).at);
+  RtcwMuzzle& mouth = muzzles_.emplace_back(RtcwMuzzle{.entity = self->entity});
+  std::ranges::copy(at, std::begin(mouth.at));
   wisp_bodies_.push_back({.entity = self->entity,
                           .barrel = gun.barrel,
                           .muzzle = at,
                           .shot_ms = since < 0 ? -1 : told.shot_at_ms,
                           .hot_ms = motions_[self->entity].hot_ms});
   if (told.firing && (gun.steady || (since >= 0 && since < kFlashMs)))
-    add_light(muzzle.origin, gun.light, static_cast<float>(200 + ge::core::int_in(dice_, 0, 31)));
+    add_light(mouth.at, gun.light, static_cast<float>(200 + ge::core::int_in(dice_, 0, 31)));
   const float angles[3] = {f.eye->pitch, f.eye->yaw, f.eye->roll};
   const g3::FigureAxes looks = g3::figure_axes(angles);
   if (gun.burns)

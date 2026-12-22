@@ -649,7 +649,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.grenades | grenades | stick and pineapple grenades: grenade1/pineapple models, grenlf1a throw, grenlf_reload | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | wv.dynamite | dynamite | dynamite: SP models/ammo/dynamite with the grenade sounds; MP its own model and dynamite_01 sound | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | wv.venom | venom | Venom: venomsu1 spin up, venomsd1 spin down, venomf1 fire, venom_reload, venom_overheat, spinning barrel; MP venom_far distant sound | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
-| wv.flamethrower | flamethrower | flamethrower: flame chunks, pilot light, fire sounds (separate flame code below) | game | missing | rank 1: no RTCW weapon visuals or sounds |
+| wv.flamethrower | flamethrower | flamethrower: flame chunks, pilot light, fire sounds (separate flame code below) | game | partial | rtcw/client/rtcw_flames.cpp, gpu_rtcw_things.cpp; not its sounds |
 | wv.tesla | SP: tesla | Tesla gun: teslaf1, tesla_reload, tesla_overheat, lightning bolts to targets | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | wv.smoke_grenade | MP: smoke grenade | lieutenant smoke grenade: smokegrenade model, artillery_exp01 (air strike marker) | game | partial | rtcw/client/rtcw_trails.cpp; not its sound |
 | wv.medkit_ammo | MP: medkit ammo | medic health packs and lieutenant ammo packs thrown: bag_toss sound | game | missing | rank 2: no RTCW weapon visuals or sounds |
@@ -662,7 +662,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.view_model | view model | first-person model built from the weapon and hand models with tagged parts (barrel, second barrel, hand) and per-weapon skins | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | wv.world_model | world model | third-person weapon on the player's hand tag, and the item model on the ground | game | done | rtcw/client/rtcw_figure_motion.cpp, gpu_rtcw_things.cpp, rtcw_scene.cpp |
 | wv.muzzle_flash | muzzle flash | muzzle flash model and dynamic light per weapon; none for silenced weapons | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp; the player's own: rtcw/client/rtcw_held.hpp |
-| wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | partial | rtcw/client/rtcw_spent.hpp: everybody else's; the viewer's own and cg_brassTime are not in yet |
+| wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | partial | rtcw/client/rtcw_spent.hpp: everybody's; cg_brassTime and the sound of one landing are not in yet |
 | wv.tracers | tracers | bullet tracers by chance (cg_tracerchance, width, speed, length) | game | partial | rtcw/client/rtcw_hits.cpp; no settings |
 | wv.impact_marks | impact marks | bullet and explosion marks by surface type, with sounds and sparks (cg_marktime) | game | partial | rtcw/client/rtcw_hits.cpp, rtcw_mark.cpp; not sounds, no setting |
 | wv.recoil_sway | recoil sway | weapon kick on firing, bob and sway with movement, lag behind turns | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
@@ -689,7 +689,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.particles_oil | particles oil | oil particles and oil slicks | game | done | rtcw/client/rtcw_blown.cpp: slicks and what leaks from pipes |
 | fx.particles_explosion | particles explosion | animated sprite explosions (explode1, expblue, blacksmokeanim) | game | done | rtcw/client/rtcw_puff.cpp, rtcw_hits.cpp |
 | fx.particle_types | particle types | particle kinds: weather, flat, smoke, rotate, turbulent weather, animated, bat, bleed, flat scale-up (and fade), flurry, impact smoke, bubble, turbulent bubble, sprite; cg_particleDist, cg_particleLOD, cg_wolfparticles | game | missing | rank 2: no RTCW client effects |
-| fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | partial | rtcw/client/rtcw_flames.cpp: the stream, pilot flame, burning bodies; its sounds, the harm a client tells and the own one in first person are left |
+| fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | partial | rtcw/client/rtcw_flames.cpp: the stream, pilot flame, burning bodies; the player's own too; its sounds and the harm a client tells are left |
 | fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | partial | rtcw/client/rtcw_trails.cpp; not sparks |
 | fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | partial | rtcw/client/rtcw_mark.cpp, blood too; no setting |
 | fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | missing | rank 2: no RTCW client effects |
