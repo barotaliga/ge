@@ -24,8 +24,8 @@ target_compile_options(bot_brain PUBLIC "$<$<NOT:$<CXX_COMPILER_ID:MSVC>>:SHELL:
 target_include_directories(bot_brain PUBLIC "$<$<CXX_COMPILER_ID:MSVC>:${PROJECT_SOURCE_DIR}>")
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_brain)
 
-add_library(bot_squad STATIC squad/beside.cpp squad/feed.cpp squad/squad_map.cpp squad/team.cpp squad/team_areas.cpp
-                             squad/team_nav.cpp squad/team_view.cpp)
+add_library(bot_squad STATIC squad/beside.cpp squad/feed.cpp squad/last_steps.cpp squad/squad_map.cpp squad/team.cpp
+                             squad/team_areas.cpp squad/team_nav.cpp squad/team_view.cpp)
 target_link_libraries(bot_squad PUBLIC bot_brain shooters_edge_netbase ge_classic shooters_edge_bot_tables
                                        ge_shooterbots ge_brush ge_lab ge_play)
 set_property(GLOBAL APPEND PROPERTY GE_GAME_TARGETS bot_squad)

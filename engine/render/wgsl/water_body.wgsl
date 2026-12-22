@@ -34,7 +34,7 @@ struct WaterBody {
                      // the Jacobian's spread
   chop: vec4f,       // the chop's components (after the detail band's), its rms slope, 0, 0
   wakes: vec4f,      // the wakes' map (render/water_wakes.wgsl): its centre x, z (world m), level
-                     // 0's texel (m), 1 baked this frame (0: no ring, nothing to read)
+                     // 0's texel (m), which of the texture's maps (from 1; 0: none)
   up_view_proj: mat4x4f,  // the view up: world relative to the surface over the eye -> its clip
   levels: array<vec4f, 12>,  // origin x, z, spacing, 0
 }

@@ -228,7 +228,25 @@ void pilot_cars_away(Pilot& p, std::vector<NavExtraLink>* away, std::vector<int3
   cars_away(p, away, links);
 }
 
+// Whether the player is in the flight of the route's jump (`landfirst`): taken off for it within
+// the longest flight there is, neither landed nor in a liquid, and alive where it goes on.
+static bool in_flight(const Pilot& p, const PilotSense& s) {
+  constexpr double kFlight_s = 1.5;
+  if (!p.set.land_first || !p.airborne || s.onground || s.waterlevel > 0 ||
+      p.k + 1 >= p.route.size() || p.clock_s - p.leap_s > kFlight_s)
+    return false;
+  const NavLink* l = link_of(*p.g, p.route[p.k], p.route[p.k + 1]);
+  return l != nullptr &&
+         (l->kind == NavKind::jump || l->kind == NavKind::rocket || l->kind == NavKind::grenade);
+}
+
 bool pilot_go(Pilot& p, int32_t goal, const PilotSense& s) {
+  if (in_flight(p, s)) {
+    p.goal = goal;
+    p.plan_on_landing = true;
+    p.mode = PilotMode::air;
+    return true;
+  }
   // A rocket out of a pit in flight is flown to its ledge first: the new goal planned on landing.
   // (Dead or respawned, the player stands: the flight is over and he plans as anyone does. A
   // caller that set a new goal left the pilot idle: the flight's mode is put back.)

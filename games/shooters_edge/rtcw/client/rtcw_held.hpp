@@ -1,0 +1,148 @@
+// THE PLAYER'S OWN WEAPON AS THEY SEE IT IN RETURN TO CASTLE WOLFENSTEIN: the model with its hands
+// and moving parts, what they play, where the whole hangs in the view, and the boot of a kick.
+//
+//   RtcwHeldModel held;                                       // for each weapon, once
+//   load_rtcw_held(find, weapon, &held, &why);
+//   RtcwHeldClock clock;                                      // once a level
+//   const RtcwSpinSound sound = run_rtcw_held(held, now, clock);          // each frame
+//   if (!rtcw_held_hidden(ps, eye)) {
+//     rtcw_held_pieces(held, clock, rtcw_held_place(ps.weapon, sway), look, &pose);
+//     for (piece : pose.pieces) ge::classic::add_rtcw_model(...);         // meshes to draw
+//   }
+//
+// A weapon is a set of models: the hands, which draw nothing and carry the tags everything hangs
+// on, the gun itself, up to six parts (magazine, bolt, the left hand and so on), the flash, and
+// the rifle's scope, shown on it once the player owns the scope. `weapon.cfg` beside them lists
+// twelve clips of the hands (RtcwHandsAnim) and, for each, which parts move in it and which are
+// left out. A moving part holds its clips one after another in its own model, only the ones it
+// moves in; in the others it stands on its first frame.
+//
+// A clip is blended into, except raising the weapon and changing its mode, which start at once: the
+// weapon is out of sight then. Two weapons turn: the Venom's barrels while it fires, running down
+// over two seconds, and the Tesla's coils always, slower while it fires.
+//
+// ge:summary Return to Castle Wolfenstein's first-person weapon: models, clips, spin, place, flash
+// ge:keywords rtcw rtcw_held first-person view-weapon clip-list hands moving-parts magazine
+// ge:keywords barrel-spin muzzle-flash tag_flash tag_brass weapon-sway weapon-bob boot kick
+// ge:skill classic shooter
+// ge:test tests/rtcw_held_test.cpp
+#pragma once
+
+#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "gen3/figure.hpp"
+#include "gen3/lod_model.hpp"
+#include "morph/bone_model.hpp"
+#include "morph/model.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_state.hpp"
+
+namespace shooters_edge::client {
+
+inline constexpr int kRtcwHeldClips = 12, kRtcwHeldParts = 6;
+
+struct RtcwHeldClip {
+  ge::gen3::FigureClip clip;
+  uint32_t moving = 0;  // a bit a part: it moves with the hands in this clip
+  uint32_t hidden = 0;  // a bit a part: it is not drawn in this clip
+};
+using RtcwHeldClips = std::array<RtcwHeldClip, kRtcwHeldClips>;
+
+// `weapon.cfg`'s text. False with `why` when it ends before the twelfth clip (those read are kept).
+bool read_rtcw_held_clips(std::string_view text, RtcwHeldClips* out, std::string* why);
+
+struct RtcwHeldModel {
+  int32_t weapon = 0;
+  ge::gen3::LodModel hands, gun, flash, scope;
+  std::array<ge::gen3::LodModel, kRtcwHeldParts> parts;
+  RtcwHeldClips clips;
+};
+
+// The campaign's weapon `weapon` from the packs. False with `why` when it has no first-person
+// model; a missing flash, part, scope or clip list is no fault (`why` says when the clips did not
+// read).
+bool load_rtcw_held(const ge::gen3::LodFind& find, int32_t weapon, RtcwHeldModel* out,
+                    std::string* why);
+
+struct RtcwHeldNow {
+  int32_t now_ms = 0;
+  int32_t anim = 0;       // the player state's `weapon_anim`, its restart bit and all
+  bool firing = false;    // the fire is held (the entity flag)
+  bool shooting = false;  // and the weapon is in its firing state
+};
+
+struct RtcwHeldClock {
+  ge::gen3::PartClock hands;
+  int32_t clip = 0;  // which of the twelve
+  float turned = 0;  // the spinning parts, degrees, as of `turned_at`
+  int32_t turned_at = 0;
+  bool turning = false;
+  float shown_turn = 0;  // the same at this frame
+};
+
+enum class RtcwSpinSound : uint8_t { kNone, kUp, kDown };
+
+// A frame of it; the sound is the Venom's barrels starting or stopping.
+RtcwSpinSound run_rtcw_held(const RtcwHeldModel& held, const RtcwHeldNow& now,
+                            RtcwHeldClock& clock);
+
+// What moves the weapon in the view.
+struct RtcwHeldSway {
+  float eye[3] = {};
+  float angles[3] = {};  // the view's: pitch down, yaw, roll, degrees
+  float kick[3] = {};    // of those, what the recoil turned it by
+  float offset[3] = {};  // the player's own: forward, left, up
+  float lean = 0;
+  float speed = 0;  // over the ground
+  float bob = 0;    // the step's swing, 0 .. 1
+  bool odd_step = false;
+  float landing = 0;            // how far the view drops from a landing (below 0)
+  int32_t landed_ms = 1 << 20;  // since it
+  int32_t now_ms = 0;
+  float fov = 90;  // the player's setting, not a zoom's
+};
+
+// Where the hands stand.
+ge::morph::TagPose rtcw_held_place(int32_t weapon, const RtcwHeldSway& sway);
+// Where the kicking boot stands (its frame is the player state's count of the kick).
+ge::morph::TagPose rtcw_boot_place(const RtcwHeldSway& sway);
+
+struct RtcwHeldEye {
+  int32_t chosen = 0;  // the weapon asked for (RtcwSelect)
+  bool third_person = false;
+  bool scene = false;  // a scripted camera shows the view
+  bool drawn = true;   // the player's setting
+};
+// True when no weapon is seen: none in hand, a scope at the eye or on its way there, the binoculars
+// up, a mounted gun held, a level over, or one of the view's own reasons.
+bool rtcw_held_hidden(const ge::classic::RtcwPlayerState& ps, const RtcwHeldEye& eye);
+
+struct RtcwHeldLook {
+  bool owns_scope = false;     // the rifle's
+  int32_t shot_ms = 1 << 20;   // since the last shot
+  bool second_pistol = false;  // of a pair, the right one shot (not kRtcwSpEventFireLeft)
+  float flash_roll = 0;        // degrees, -10 .. 10, drawn anew each frame
+};
+
+struct RtcwHeldPiece {
+  const ge::gen3::LodModel* model = nullptr;
+  std::string_view part;  // "gun", "part", "scope", "flash"
+  ge::morph::FramePair frames;
+  ge::morph::TagPose at;
+};
+
+struct RtcwHeldPose {
+  std::vector<RtcwHeldPiece> pieces;
+  ge::morph::TagPose muzzle, brass;  // where shots, smoke and flame start, and where cases leave
+};
+
+// The models to draw, the hands standing at `at`; they point into `held`.
+void rtcw_held_pieces(const RtcwHeldModel& held, const RtcwHeldClock& clock,
+                      const ge::morph::TagPose& at, const RtcwHeldLook& look, RtcwHeldPose* out);
+
+}  // namespace shooters_edge::client

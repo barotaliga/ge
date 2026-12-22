@@ -121,6 +121,8 @@ struct PilotSettings {
   // `lavalip`: on a jump's run over lava or slime, a lip ahead brakes or jumps at any speed (a slow
   // run past the start fell off dm2's lip by the rocket launcher, seven units past the takeoff).
   bool lava_lip = false;
+  // `hopharm`: no hop whose flight straight on comes down in lava or slime (`hop_into_harm`).
+  bool hop_harm = false;
   // `airgap`: a gap's jump forecast and flown strafed across (the air's gain), not forward held.
   bool gap_strafe = false;
   // `pilotcast`: a hop's jump at a gap judged by a copy of this pilot flying it on a copy of the
@@ -147,6 +149,12 @@ struct PilotSettings {
   // `liplook`: within reach of lava or slime the walk aims this long ahead at its speed (at
   // least `look`), s; 0: `look` always.
   float lip_look_s = 0;
+  // `thinfloor`: the walk's aim kept off a lip over lava or slime, on a rim its middle.
+  bool rim_mid = false;
+  // `ledgestop`: a jump slower than its speed goes only with room to spare.
+  bool ledge_stop = false;
+  // `landfirst`: a goal given in a jump's flight is planned on landing, the jump steered home.
+  bool land_first = false;
   // `lipwalk`: along a lip (`lip`: a walk over lava or slime, or with `brink_side` a beam over a
   // deep fall) the forward key is this share of the run's (0: the whole run). The campaign's bots
   // walk e1m6's zigzag beam at half the run; at the full run they cut its corners and fell off.
@@ -647,6 +655,8 @@ struct Pilot {
   // A COPY flying a forecast (`hop_cast`): its own forecasts off, its first landing's jump pressed.
   bool forecasting = false;
   bool brink_free = false;  // this command's keys are a flight the move proved: no brink guard
+  bool no_jump = false;     // a hop's jump asked for and not to be pressed: its latched key let go
+  bool off_jump = false;    // a jump's run over lava or slime heads off its line: the brink guard's
   // A CURVE ON THE GROUND this command (a circle jump's, a run to a gap's lip): the keys it means,
   // forward and the side key (-1 left, 1 right, 0 forward alone); `kNoCurveKeys` none. A keyboard
   // holds them (`curvekeys`) rather than reading a key set off the hands' slewed side axis.

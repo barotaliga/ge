@@ -179,14 +179,19 @@ FightReport run_fight(const FightOptions& opt) {
       if (item_model[i] > 0 && model <= 0) {
         int best = -1;
         float best_d = 96 * 96;
+        constexpr float kTakeUp = 80;  // a taker's origin at most this far over or under it
         for (int k = 0; k < n; k++) {
           const sh::Vec3f d = s.world.entities[static_cast<size_t>(k) + 1].origin - it.at;
+          // (One on the floor above or below it took nothing.)
+          if (d.z > kTakeUp || d.z < -kTakeUp) continue;
           if (d.x * d.x + d.y * d.y < best_d) {
             best_d = d.x * d.x + d.y * d.y;
             best = k;
           }
         }
-        if (best >= 0) r.players[static_cast<size_t>(best)].took++;
+        // (One who died on the frame he took it never saw it on his status bar.)
+        if (best >= 0 && s.world.entities[static_cast<size_t>(best) + 1].health > 0)
+          r.players[static_cast<size_t>(best)].took++;
       }
       item_model[i] = model;
     }

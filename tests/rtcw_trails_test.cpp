@@ -9,6 +9,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "check.hpp"
@@ -112,7 +114,10 @@ TEST(rtcw_a_charge_glows_yellow_then_beats_red) {
 }
 
 TEST(rtcw_a_puff_plays_its_pictures_and_grows) {
-  CHECK(cl::rtcw_puff_pictures().size() == 69);
+  const std::vector<std::string> pictures = cl::rtcw_puff_pictures();
+  const auto shows = [&](const cl::RtcwPuffLook& l, std::string_view name) {
+    return pictures[static_cast<size_t>(l.picture)] == name;
+  };
   cl::RtcwPuff puff;
   puff.kind = cl::RtcwPuffKind::kFlame;
   puff.at[1] = 100;
@@ -120,14 +125,14 @@ TEST(rtcw_a_puff_plays_its_pictures_and_grows) {
   puff.size = 5, puff.grown = 15;
   cl::RtcwPuffLook look;
   CHECK(cl::rtcw_puff_look(puff, eye_at(0, 0), 0, &look));
-  CHECK(look.picture == 23);
+  CHECK(shows(look, "twiltb21"));
   CHECK(cl::rtcw_puff_look(puff, eye_at(0, 0), 225, &look));
-  CHECK(look.picture == 23 + 22);
+  CHECK(shows(look, "twiltb223"));
   CHECK(std::abs(look.corners[2][2] - look.corners[1][2] - 20) < 0.01f);
   CHECK(!cl::rtcw_puff_look(puff, eye_at(0, 0), 451, &look));
   CHECK(!cl::rtcw_puff_look(puff, eye_at(0, 95), 225, &look));  // the eye is in it
   puff.kind = cl::RtcwPuffKind::kDye;
   CHECK(cl::rtcw_puff_look(puff, eye_at(0, 0), 225, &look));
-  CHECK(look.picture == 68);
+  CHECK(shows(look, "smokePuff"));
   CHECK(look.colour[3] == 127);
 }

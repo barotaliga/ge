@@ -14,6 +14,7 @@
 #include "bot/brain/pilot_movers.hpp"
 #include "bot/brain/pilot_parts.hpp"
 #include "bot/brain/pilot_recipes.hpp"
+#include "bot/brain/pilot_rim.hpp"
 #include "bot/brain/pilot_step_parts.hpp"
 #include "bot/brain/swim.hpp"
 #include "core/libm/libm.hpp"
@@ -130,7 +131,6 @@ constexpr double kScriptFacing = 0.97;
 constexpr float kLadderPitch = 45;
 constexpr float kLadderOver = 8;
 // A climber this far across the ladder from its foot node steps back in front of it, units.
-constexpr float kLadderCentre = 4;
 constexpr float kScriptFell = 40;  // standing this far under a script's lowest step: fallen off
 constexpr float kOffFloor = 12;    // a pool's floor swum over this far above its standing height
 constexpr double kLipLiftOff_s = 0.05;  // a lip's jump is off the ground within this      //
@@ -368,7 +368,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
   const char* because = "no route";
   p.shot_pitch = 0;
   p.shot_in_s = 0;
-  p.brink_free = false;
+  p.brink_free = p.off_jump = p.no_jump = false;
   p.walk_air = false;
   p.curve_keys_last = p.curve_keys;
   p.curve_keys = kNoCurveKeys;
@@ -432,6 +432,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     }
     break;
   }
+  // A goal given in a jump's flight (`landfirst`), landed: planned now, from where he stands.
+  if (p.plan_on_landing && p.escape_on < 0 && !p.airborne && s.onground) replan(p, s);
   // The guard can end the loop on the node it just passed: the route's last is the goal (else
   // its next node is read past the route's end).
   if (p.mode != PilotMode::idle && p.mode != PilotMode::arrived && p.k + 1 >= p.route.size())
@@ -453,7 +455,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
     const bool wet_wait =
         p.set.swim_waits && s.waterlevel >= 2 && mover_in_way(p, s, l, a, b, true);
     // A teleporter's link: into its trigger, where the link starts (B is where it sends).
-    Vec3f target = l.teleport ? A : B;
+    // Past the edge of an open door's leaf that stands a little into the way.
+    Vec3f target = l.teleport ? A : B + leaf_aside(s, g, l, a, b);
 
     // The hop's stretch (an expert's), entered on the ground on a walk moving near full speed.
     // Near a gap trick over water (`gap_circle`), slower: the hop's curve begun out from the lip,
@@ -938,15 +941,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       w.pitch = over ? 0.f : -kLadderPitch;
       w.forward = 1;
       w.jump = !over;
-      // Kept in front of the ladder's foot node (across its face): a shove aside left him against
-      // its edge, where a step forward meets the wall beside it and he never climbs.
-      if (!over) {
-        const float rx = l.face == 90.f ? 1.f : l.face == 270.f ? -1.f : 0.f;
-        const float ry = l.face == 0.f ? -1.f : l.face == 180.f ? 1.f : 0.f;
-        const float across = (A.x - me.x) * rx + (A.y - me.y) * ry;  // to the right, units
-        if (across > kLadderCentre || across < -kLadderCentre)
-          w.side = std::clamp(across / (2 * kLadderCentre), -1.f, 1.f);
-      }
+      if (!over) ladder_line(s, A, l.face, w);
       p.mode = s.onground ? PilotMode::walk : PilotMode::air;
       because = over ? "a ladder: over its top" : "a ladder: climbing";
       p.climbing = !over;
@@ -1204,6 +1199,12 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
         replan(p, s);
         because = "no nearer in the water: plan again";
       }
+    } else if (lifted_soon(p, s, l, a, b, w)) {
+      because = "over the platform's way, waiting for it";
+    } else if (l.kind == NavKind::ride && off_platform(p, s, l.mover) && plan_from(p, s) != a) {
+      replanned = true;
+      replan(p, s);
+      because = "the platform left without him: plan again";
     } else if (l.kind == NavKind::ride && !mover_in_way(p, s, l, a, b)) {
       if (p.mode != PilotMode::ride) p.stats.rides++;
       p.mode = PilotMode::ride;
@@ -1722,6 +1723,9 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       // (`board_free`) Onto a moving platform standing at its stop (no mover in the way): the walk
       // the move proved, crack and all, is left to the keys.
       if (p.set.board_free && boards_platform(g, l, a, b)) p.brink_free = true;
+      // The harm itself, where the nav kept the only way off (`nav_close_harm`): waded.
+      if (static_cast<size_t>(b) < g.harm.size() && g.harm[static_cast<size_t>(b)])
+        p.brink_free = true;
       // (`liplook`) Near lava or slime the look runs `lip_look_s` ahead at the run's speed: a
       // corner by the edge turned early, inside it, not overshot over the edge.
       float look = p.set.look;
@@ -1733,6 +1737,8 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
       target = lane_target(p, dt, t, aim);
       const bool foreseeing = p.set.ahead && s.world != nullptr && s.onground;
       if (foreseeing) target = aim_clear(p, *s.world, s.origin, ahead, aim, target);
+      if (p.set.rim_mid && s.onground && s.world != nullptr && l.kind == NavKind::walk)
+        target = mid_floor(p, *s.world, s.origin, target);
       // A player standing on the way (`ahead_bodies`): round him, or wait where there is no room.
       Vec3f round;
       const bool body = foreseeing && p.set.ahead_bodies &&
@@ -1861,6 +1867,7 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
   // A moving platform's link on the route's next steps: its lip is where the platform stops
   // (boarded at a step, waited for), never jumped off (dm2's high mega's ledge: a hop's lip jump
   // flew off it into the lava with the platform away).
+  const bool was_jump = w.jump;
   bool platform_ahead = false;
   for (size_t q = p.k; q + 1 < p.route.size() && q < p.k + 8 && !platform_ahead; q++) {
     const NavLink* pl = link_of(g, p.route[q], p.route[q + 1]);
@@ -1908,6 +1915,13 @@ MoveCmd pilot_step(Pilot& p, const PilotSense& s, int msec, ai::Why* why) {
                                route_heading(p, s.origin, heading(s.velocity.x, s.velocity.y)));
     }
   }
+  if (p.set.hop_harm && w.jump && p.mode == PilotMode::hop && !p.gap_flight && !p.forecasting &&
+      hop_into_harm(p, s, msec)) {
+    w.jump = false;
+    because = "a hop into lava or slime: run on";
+  }
+  // A hop's jump thought better of: its key too, wanted a while after it is asked for.
+  p.no_jump = p.set.hop_harm && p.mode == PilotMode::hop && !w.jump && was_jump;
   // IN AN UPDRAFT: carried up on a jump into one faster than any jump rises (e3m5's air tube),
   // held over where the link starts (an updraft's middle, map_nav.cpp's `push_links`). Steered
   // for the landing at once, he rose by the tube's wall, and at its top the side draft over the

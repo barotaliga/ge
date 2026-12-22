@@ -2,7 +2,8 @@
 // a bridge still in, shot from off it at its face.
 //
 // ge:summary A shot button whose node is on a bridge still in: shot at its face from off it
-// ge:keywords way_face_shot_buttons shot-button button-face bridge func_button health r1m4
+// ge:keywords way_face_shot_buttons way_shot_in_time timed-door e3m3 shot-button button-face
+// ge:keywords bridge func_button health r1m4
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp
 #pragma once
@@ -20,5 +21,13 @@ namespace ge::shooterbots {
 // given a node on: he stood at the start for the whole map. Any other node is kept (one he does
 // not reach is sought as the plan goes: `shotplace`, way_gates.hpp).
 void way_face_shot_buttons(Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s);
+
+// (`complete`) A shot button whose door shuts again by itself (`open_s`) is shot from where he can
+// still get to the door while it stands open: every node within kShotFrom that sees it, off
+// movers and out of lava and slime, no further from the door by the links than that time,
+// goes into `press_nodes`, and the one the map's start gets to soonest is `node`. e3m3's,
+// over a door open for 3 s, was shot from the lava below and from across the room, and the door
+// was shut again long before he got there. None in time: left as it was.
+void way_shot_in_time(Fighter& f, const MapNav& nav, const ge::shooterbots::BotView& s);
 
 }  // namespace ge::shooterbots

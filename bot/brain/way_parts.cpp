@@ -7,6 +7,7 @@
 #include "bot/brain/way_parts.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -147,7 +148,11 @@ bool locked_moved(const WayThrough& w, const ge::shooterbots::BotView& s, size_t
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(w.locked[k])];
   const uint8_t kind = k < w.locked_turns.size() ? w.locked_turns[k] : 0;
   if (d.free) return true;  // gone: a field turned off, a wall blown away
-  if (kind == kLockedOut) return dist(d.origin, w.locked_at[k]) < 1;
+  // Out, or a pillar on its way up: he goes to it at once, for it stands only its wait (e2m6's
+  // stair, up for ten seconds, was set out for once it stood, and sank under him near its top).
+  if (kind == kLockedOut)
+    return dist(d.origin, w.locked_at[k]) < 1 ||
+           (d.velocity.z > 0 && d.origin.z < w.locked_at[k].z);
   if (kind == kLockedGone) return d.solid != sh::kSolidBsp;
   if (kind == kLockedLit) return d.solid == sh::kSolidBsp;
   return dist(kind != 0 ? d.angles : d.origin, w.locked_at[k]) >= 1;
@@ -178,9 +183,14 @@ bool crosses(sh::Vec3f a, sh::Vec3f b, sh::Vec3f lo, sh::Vec3f hi) {
 // The links shut while the doors in `barred` stand shut: those crossing a secret wall among them.
 void shut_crossings(WayThrough& w, const std::vector<int32_t>& barred, size_t links) {
   w.link_shut.assign(links, 0);
+  int32_t most = -1;
+  for (const int32_t b : barred) most = std::max(most, b);
+  std::vector<uint8_t> shut(static_cast<size_t>(most + 1), 0);
+  for (const int32_t b : barred)
+    if (b >= 0) shut[static_cast<size_t>(b)] = 1;
   for (const WayThrough::Crossing& c : w.crossings)
-    for (const int32_t b : barred)
-      if (b == c.door) w.link_shut[static_cast<size_t>(c.link)] = 1;
+    if (c.door >= 0 && c.door <= most && shut[static_cast<size_t>(c.door)])
+      w.link_shut[static_cast<size_t>(c.link)] = 1;
   for (const int32_t li : w.hatch_shut) w.link_shut[static_cast<size_t>(li)] = 1;
   for (const int32_t li : w.closed_shut) w.link_shut[static_cast<size_t>(li)] = 1;
 }
@@ -242,7 +252,22 @@ bool is_lift(const WayThrough& w, const Fighter& f, int32_t e) {
 }
 
 // Whether link `li` is open to him past the doors in `barred` (after shut_crossings).
-bool link_open(const sb::NavGraph& g, size_t li, const std::vector<int32_t>& barred,
+// The doors barred, by their number: 1 shut, 2 shut but for its top (a lift called from on it: a
+// plat that waits for a trigger up top took him down into e1m3's pit by a ride that never came).
+// A wall is told by its crossings alone (shut_crossings).
+std::vector<uint8_t> shut_doors(const std::vector<int32_t>& barred, const WayThrough* w) {
+  int32_t most = -1;
+  for (const int32_t b : barred) most = std::max(most, b);
+  std::vector<uint8_t> shut(static_cast<size_t>(most + 1), 0);
+  for (const int32_t b : barred)
+    if (b >= 0 && !(w && is_wall(*w, b))) shut[static_cast<size_t>(b)] = 1;
+  if (w)
+    for (const int x : w->lifts)
+      if (x >= 0 && x <= most && shut[static_cast<size_t>(x)]) shut[static_cast<size_t>(x)] = 2;
+  return shut;
+}
+
+bool link_open(const sb::NavGraph& g, size_t li, const std::vector<uint8_t>& shut,
                const std::vector<int32_t>& node_door, const sb::NavJumper& jumper,
                const WayThrough* w) {
   const sb::NavLink& l = g.links[li];
@@ -252,15 +277,10 @@ bool link_open(const sb::NavGraph& g, size_t li, const std::vector<int32_t>& bar
   const int32_t in = mv >= 0 ? mv : node_door[static_cast<size_t>(l.to)];  // or a bridge's
   // Standing on a shut door's top (a lift at rest, its button beside him) is no way through it.
   const bool on_top = w && !w->on_top.empty() && w->on_top[static_cast<size_t>(l.to)];
-  for (const int32_t b : barred) {
-    if (w && is_wall(*w, b)) continue;  // a shut door's crossings alone (shut_crossings)
-    // Its top is a way only for a lift called from on it: a plat that waits for a trigger up
-    // top took him down into e1m3's pit by a ride that never came.
-    bool lift = false;
-    if (w)
-      for (const int x : w->lifts) lift = lift || x == b;
-    const bool top = on_top && lift;
-    if ((l.mover == b && !top) || (in == b && !top)) return false;
+  for (const int32_t e : {l.mover, in}) {
+    const uint8_t v =
+        e >= 0 && static_cast<size_t>(e) < shut.size() ? shut[static_cast<size_t>(e)] : 0;
+    if (v == 1 || (v == 2 && !on_top)) return false;
   }
   return true;
 }
@@ -271,12 +291,13 @@ void reach_past(const sb::NavGraph& g, int32_t from, const std::vector<int32_t>&
   if (w) shut_crossings(*w, barred, g.links.size());
   search.reset(g.nodes.size());
   if (from < 0) return;
+  const std::vector<uint8_t> shut = shut_doors(barred, w);
   search.seed(from);
   search.run_all([&](int32_t a) {
     const sb::NavNode& n = g.nodes[static_cast<size_t>(a)];
     for (int32_t k = 0; k < n.links; k++) {
       const size_t li = static_cast<size_t>(n.first_link) + static_cast<size_t>(k);
-      if (!link_open(g, li, barred, node_door, jumper, w)) continue;
+      if (!link_open(g, li, shut, node_door, jumper, w)) continue;
       const sb::NavLink& l = g.links[li];
       const double cost = search.cost(a) + l.time_s;
       if (search.improves(l.to, cost)) search.reach(l.to, cost, a);
@@ -313,6 +334,7 @@ void reach_back(const sb::NavGraph& g, int32_t to, const std::vector<int32_t>& b
   }
   w.returns.assign(nn, 0);
   if (to < 0) return;
+  const std::vector<uint8_t> shut = shut_doors(barred, &w);
   for (const int32_t li : w.car_back)  // open on the way back (way_car_back), shut again after
     if (!w.link_shut.empty()) w.link_shut[static_cast<size_t>(li)] = 0;
   w.back_stack.clear();
@@ -326,7 +348,7 @@ void reach_back(const sb::NavGraph& g, int32_t to, const std::vector<int32_t>& b
       const int32_t li = w.rev_link[static_cast<size_t>(r)];
       const int32_t a = w.rev_from[static_cast<size_t>(li)];
       if (w.returns[static_cast<size_t>(a)]) continue;
-      if (!link_open(g, static_cast<size_t>(li), barred, node_door, jumper, &w)) continue;
+      if (!link_open(g, static_cast<size_t>(li), shut, node_door, jumper, &w)) continue;
       w.returns[static_cast<size_t>(a)] = 1;
       w.back_stack.push_back(a);
     }
@@ -337,6 +359,45 @@ void reach_back(const sb::NavGraph& g, int32_t to, const std::vector<int32_t>& b
 
 // What his way to `node` looks like from where he stands, for the plan's log: the fighter's and the
 // pilot's state, what a straight trace to the next node meets, the next links.
+// The first link of `nodes` the pilot's own plan leaves off, and why: a door it takes for shut or
+// waited at too long, a link shut (`shut_links`) or cut.
+static std::string pilot_refuses(const sb::Pilot& p, const sb::NavGraph& g,
+                                 const std::vector<int32_t>& nodes) {
+  const auto in = [](const std::vector<sb::NavExtraLink>& l, int32_t a, int32_t b) {
+    return std::any_of(l.begin(), l.end(),
+                       [&](const sb::NavExtraLink& e) { return e.from == a && e.to == b; });
+  };
+  for (size_t i = 0; i + 1 < nodes.size(); i++) {
+    const int32_t a = nodes[i], b = nodes[i + 1];
+    const sb::NavNode& n = g.nodes[static_cast<size_t>(a)];
+    int32_t mover = -1;
+    for (int32_t k = 0; k < n.links; k++)
+      if (const sb::NavLink& l =
+              g.links[static_cast<size_t>(n.first_link) + static_cast<size_t>(k)];
+          l.to == b)
+        mover = l.mover;
+    const bool shut = std::find(p.shut.begin(), p.shut.end(), mover) != p.shut.end();
+    const bool waited = std::find(p.barred, p.barred + 4, mover) != p.barred + 4;
+    const char* why = mover >= 0 && shut       ? "its door shut"
+                      : mover >= 0 && waited   ? "its door waited at too long"
+                      : in(p.shut_links, a, b) ? "shut"
+                      : in(p.failed, a, b)     ? "missed twice"
+                      : in(p.cut, a, b)        ? "cut"
+                                               : nullptr;
+    if (why == nullptr) continue;
+    const sh::Vec3f to = g.nodes[static_cast<size_t>(b)].origin;
+    char line[160];
+    std::snprintf(line, sizeof line,
+                  "the pilot leaves off link %zu of %zu, %.0f %.0f %.0f to %.0f %.0f %.0f "
+                  "(mover %d): %s; ",
+                  i, nodes.size(), static_cast<double>(n.origin.x), static_cast<double>(n.origin.y),
+                  static_cast<double>(n.origin.z), static_cast<double>(to.x),
+                  static_cast<double>(to.y), static_cast<double>(to.z), mover, why);
+    return line;
+  }
+  return "";
+}
+
 void say_way(WayThrough& w, const Fighter& f, const sb::NavGraph& g,
              const ge::shooterbots::BotView& s, int me, sh::Vec3f self, int32_t node,
              const char* what) {
@@ -351,6 +412,13 @@ void say_way(WayThrough& w, const Fighter& f, const sb::NavGraph& g,
                 what, fight_mode_name(f.mode), sb::pilot_mode_name(pl.mode), f.goal_node,
                 pl.route.size(), pl.k, static_cast<double>(pl.wait_s), f.lost_to);
   std::string line = head;
+  // The way his own search takes, which knows more of what is shut than the plain route above.
+  std::vector<int32_t> own;
+  for (int32_t n = w.search.reached(node) ? node : -1; n >= 0 && own.size() < g.nodes.size();
+       n = w.search.prev(n))
+    own.push_back(n);
+  std::reverse(own.begin(), own.end());
+  line += pilot_refuses(pl, g, own);
   if (route.nodes.size() > 1) {
     const sh::Vec3f to = g.nodes[static_cast<size_t>(route.nodes[1])].origin;
     const sh::HullTrace tr = sh::trace_move(s.sv, self, {-16, -16, -24}, {16, 16, 32}, to, 0, me);
@@ -546,6 +614,34 @@ int64_t way_break_out(WayThrough& w, MapNav& nav, const ge::shooterbots::BotView
         static_cast<double>(b.nearest_to.y), static_cast<double>(b.nearest_to.z), b.tried,
         b.wanted_tried, wanted.size(), b.proofs, b.links.size());
     w.log->push_back(line);
+    // The links out that are shut to him, one for each mover and place that shuts them: where to
+    // look for what holds him in.
+    int told = 0;
+    std::vector<std::array<int, 6>> said;
+    for (size_t n = 0; n < g.nodes.size() && told < 24; n++) {
+      const NavNode& at = g.nodes[n];
+      for (int32_t k = 0; reached[n] && k < at.links && told < 24; k++) {
+        const NavLink& l = g.links[static_cast<size_t>(at.first_link) + static_cast<size_t>(k)];
+        if (reached[static_cast<size_t>(l.to)]) continue;
+        const NavNode& to = g.nodes[static_cast<size_t>(l.to)];
+        const std::array<int, 6> what{static_cast<int>(l.kind),
+                                      l.mover,
+                                      to.mover,
+                                      static_cast<int>(to.origin.x / 256),
+                                      static_cast<int>(to.origin.y / 256),
+                                      static_cast<int>(to.origin.z / 64)};
+        if (std::find(said.begin(), said.end(), what) != said.end()) continue;
+        said.push_back(what);
+        std::snprintf(line, sizeof line,
+                      "    shut: %s from %.0f %.0f %.0f to %.0f %.0f %.0f (mover %d, in %d)",
+                      nav_kind_name(l.kind), static_cast<double>(at.origin.x),
+                      static_cast<double>(at.origin.y), static_cast<double>(at.origin.z),
+                      static_cast<double>(to.origin.x), static_cast<double>(to.origin.y),
+                      static_cast<double>(to.origin.z), l.mover, to.mover);
+        w.log->push_back(line);
+        told++;
+      }
+    }
   }
   if (b.links.empty()) return 0;
   nav_append_links(g, b.links);

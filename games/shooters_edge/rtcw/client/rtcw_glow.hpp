@@ -33,6 +33,9 @@ struct RtcwGlowEye {
   float across = 1;             // half the view's width, one unit ahead
 };
 
+// Whether the eye is on a thing at `at`: near it, and the nearer the less straight.
+bool rtcw_looks_at(const RtcwGlowEye& eye, const float (&at)[3]);
+
 struct RtcwGlowFade {
   bool seen = false;
   int32_t turned_ms = -1;  // when it was last found or lost; -1: never looked for

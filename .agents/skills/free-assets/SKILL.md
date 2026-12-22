@@ -10,7 +10,8 @@ recorded sounds or authored models, they come from people who gave them away. Sh
 no game of its own (it loads the player's classic games and never stands in for their content), so
 its `content/` holds only what the built-in arena, the headless tests' and labs' fixture, plays:
 its sounds and its eight built held weapons. Never add a model or sound there to replace a classic
-game's. This skill is where to
+game's. An asset made by us from nothing, for a job an existing one does or
+for Shooter's Edge's base game when it starts, is the `original-assets` skill's. This skill is where to
 find them, which ones the repository may carry, and how one becomes ours.
 
 ## The licence rule

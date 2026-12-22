@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "bot/brain/entities.hpp"
+#include "bot/brain/way_keys.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "shooter/trace.hpp"
@@ -51,10 +52,20 @@ sh::Vec3f middle(const ge::shooter::WorldEntity& e) {
           (e.absmin.z + e.absmax.z) * 0.5f};
 }
 
-// The line from `eye` meets nothing before the button.
+// The line from `eye` meets nothing before the button; one a shot opens, the shot's own line too,
+// which leaves from under the eye (e1m1's, over a sill: seen from below, every nail met the sill).
 bool sees(const ge::shooterbots::BotView& s, sh::Vec3f eye, const ButtonSpot& b) {
   const sh::HullTrace tr = sh::trace_move(s.sv, eye, {}, {}, b.at, sh::kTraceNoMonsters, -1);
-  return tr.fraction >= 1 || tr.ent == b.ent;
+  if (tr.startsolid || (tr.fraction < 1 && tr.ent != b.ent)) return false;
+  if (!b.shoot) return true;
+  const sh::HullTrace shot = sh::trace_move(s.sv, {eye.x, eye.y, eye.z - kShotUnder}, {}, {}, b.at,
+                                            sh::kTraceNoMonsters, -1);
+  return shot.fraction >= 1 || shot.ent == b.ent;
+}
+
+// Where the crosshair goes for button `b`: a shot's line lies kShotUnder under it.
+sh::Vec3f poke_at(const ButtonSpot& b) {
+  return b.shoot ? sh::Vec3f{b.at.x, b.at.y, b.at.z + kShotUnder} : b.at;
 }
 
 // The node a button is pressed (or shot) from: the nearest within reach whose line meets the
@@ -276,6 +287,20 @@ bool door_is_lever(const std::vector<sb::EntityBlock>& blocks, const sb::EntityB
   return false;
 }
 
+int door_is_lock(const std::vector<sb::EntityBlock>& blocks, const sb::EntityBlock& b) {
+  const char* cn = sb::block_value(b, "classname");
+  const char* target = sb::block_value(b, "target");
+  const char* sf = sb::block_value(b, "spawnflags");
+  const int flags = sf ? std::atoi(sf) : 0;
+  if (!cn || std::strcmp(cn, "func_door") != 0 || sb::block_value(b, "targetname") || !target ||
+      (flags & 24) == 0 || !sb::way_quake_keys(blocks))
+    return 0;
+  const std::vector<std::string> fired = button_fires(blocks, target);
+  for (const sb::EntityBlock& d : blocks)
+    if (button_opens(fired, d)) return (flags & 16) != 0 ? sb::kKeySilver : sb::kKeyGold;
+  return 0;
+}
+
 bool button_dooms(const std::vector<sb::EntityBlock>& blocks, const char* target) {
   for (const std::string& n : button_fires(blocks, target))
     for (const sb::EntityBlock& b : blocks) {
@@ -353,11 +378,13 @@ void buttons_init(Fighter& f, const sb::NavGraph& g, const ge::shooterbots::BotV
     const char* target = sb::block_value(b, "target");
     const char* model = sb::block_value(b, "model");
     const bool lever = door_is_lever(blocks, b);
-    if (!cn || (std::strcmp(cn, "func_button") != 0 && !lever) || !model) continue;
+    const int lock = door_is_lock(blocks, b);
+    if (!cn || (std::strcmp(cn, "func_button") != 0 && !lever && lock == 0) || !model) continue;
     ButtonSpot bs;
     bs.ent = entity_on(s, model);
     if (bs.ent < 0) continue;
     bs.lever = lever;
+    bs.key_bit = lock;
     if (lever) bs.rest_angles = s.sv.edicts[static_cast<size_t>(bs.ent)].angles;
     bs.at = middle(s.world.entities[static_cast<size_t>(bs.ent)]);
     const char* health = sb::block_value(b, "health");
@@ -609,7 +636,7 @@ void button_poke_look(Fighter& f, const ge::shooterbots::BotView& s, int me, dou
   const sh::Vec3f d = b.at - eye;
   if (std::sqrt(static_cast<double>(d.x) * d.x + static_cast<double>(d.y) * d.y) > 900) return;
   f.bot.look = true;
-  f.bot.look_at = b.at;
+  f.bot.look_at = poke_at(b);
   f.bot.look_by = "poke";
   f.poke_looked = true;
 }
@@ -669,7 +696,7 @@ void button_poke_cmd(Fighter& f, const ge::shooterbots::BotView& s, int me, doub
   const sh::Vec3f eye{self.x, self.y, self.z + 22};
   const bool by_look = f.features[sb::Feature::pokelook];
   if (by_look ? !f.poke_looked : !sees(s, eye, b)) return;
-  const sh::Vec3f d = b.at - eye;
+  const sh::Vec3f d = poke_at(b) - eye;
   const double flat = std::sqrt(static_cast<double>(d.x) * d.x + static_cast<double>(d.y) * d.y);
   if (flat > 900) return;
   const auto on_button = [&]() {

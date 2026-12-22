@@ -48,6 +48,7 @@ constexpr double kMashFrom = 100;  // and the run at least this fast, units/s
 // the run looked along this long (s), no further than this (units), from this speed (units/s).
 constexpr float kBrinkNear = 192;
 constexpr float kBrinkStep = 64;
+constexpr float kBrinkMoat = 40;  // a step longer than this looks at its middle too, units
 constexpr float kBrinkRun_s = 0.25f;
 constexpr float kBrinkRunMost = 80;
 constexpr float kBrinkRunMin = 60;
@@ -100,7 +101,7 @@ double wrap(double deg) {
 // step under the view ends over it let go of; a run carried over it within a quarter second
 // answered with the keys against the run (the set nearest its back).
 uint32_t keys_off_brink(const KeysNear& n, const sh::MoveCmd& cmd, sh::Vec3f velocity,
-                        uint32_t want) {
+                        uint32_t want, bool moats) {
   if (n.world == nullptr || n.g == nullptr || !sb::nav_harm_near(*n.g, n.origin, kBrinkNear))
     return want;
   // Already in it (fallen in, knocked in): no brink left to keep off, every key a way out. Held
@@ -113,7 +114,11 @@ uint32_t keys_off_brink(const KeysNear& n, const sh::MoveCmd& cmd, sh::Vec3f vel
   const sh::Vec3f o = n.origin;
   const auto falls = [&](float dx, float dy, float d) {
     const sh::Vec3f to{o.x + dx * d, o.y + dy * d, o.z};
-    return sb::nav_falls_in_harm(*n.world, o, to) && !sb::nav_on_mover_top(n.movers, to);
+    if (sb::nav_falls_in_harm(*n.world, o, to) && !sb::nav_on_mover_top(n.movers, to)) return true;
+    // (`thinfloor`) The far side of a moat stands dry: the pit before it.
+    const sh::Vec3f half{o.x + dx * d / 2, o.y + dy * d / 2, o.z};
+    return moats && d > kBrinkMoat && sb::nav_falls_in_harm(*n.world, o, half) &&
+           !sb::nav_on_mover_top(n.movers, half);
   };
   // Each key's step: forward along the view, right a quarter turn clockwise of it.
   const struct {
@@ -196,6 +201,7 @@ void fighter_keyboard(Fighter& f, sh::MoveCmd& cmd, sh::Vec3f velocity, bool ong
         dx * dx + dy * dy < kBrinkStep * kBrinkStep)
       at_jump = true;
   }
+  if (p.no_jump) f.keys.jump_until = -1;
   const KeysNear near{f.bot.pilot.world, p.g, origin, f.bot.pilot.now};
   press_keys(f.keys, f.features, cmd, velocity, onground, curve,
              (onground || free_feet) && !p.brink_free && !at_jump ? &near : nullptr);
@@ -286,7 +292,7 @@ void press_keys(KeyHand& keys, const sb::Features& features, sh::MoveCmd& cmd, s
   if (set >= 3 && set <= 5) want |= bit(kBack);
   if (set >= 5 && set <= 7) want |= bit(kLeft);
   if (near != nullptr && features[sb::Feature::brinkkeys])
-    want = keys_off_brink(*near, cmd, velocity, want);
+    want = keys_off_brink(*near, cmd, velocity, want, features[sb::Feature::thinfloor]);
   // A JUMP ASKED FOR is pressed (`jumpkey`): wanted until its key goes down (`kJumpLatch_s` at
   // most), not only on the commands that ask (a pilot lets go between two asks, and a press
   // cancelled before the finger lands, ai/keys.hpp, never landed a jump under a novice's hand).

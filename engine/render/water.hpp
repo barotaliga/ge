@@ -85,6 +85,8 @@ inline constexpr double kWaterUpNear = 0.05;  // m: the view up's near plane (it
 inline constexpr int kWaterRings = 512;       // a body's wake rings drawn (the newest)
 inline constexpr uint32_t kWaterWakeTexels = 256;  // the wakes' map: a level's texels a side
 inline constexpr double kWaterWakeTexel = 0.02;    // m: its finest level's texel (5 m across)
+inline constexpr uint32_t kWaterWakeLevels = 3;    // its levels, each four times the last
+inline constexpr uint32_t kWaterWakeMaps = 4;      // bodies with a map of their own a frame
 inline constexpr double kWaterlineBand = 0.5;      // m over a level an eye is at its waterline
 inline constexpr int kShoreMask = 1024;            // a lake's shore mask's texels a side, at most
 inline constexpr double kShoreTexel = 0.5;         // m: the finest texel
@@ -237,7 +239,8 @@ struct WaterGpuBody {
   float foam[4];
   float surf[4];  // the laid band's Hs (m), the run-up (m), the folds' wavelength (m), sigma
   float chop[4];  // the chop's components (after the detail band's), its rms slope, 0, 0
-  // The wakes' map (water_wakes.wgsl): its centre x, z (world m), level 0's texel (m), 1 baked
+  // Its wakes' map (water_wakes.wgsl): the centre x, z (world m), level 0's texel (m), and which
+  // map of the texture's it is, from 1 (0: none this frame)
   float wakes[4];
   float up_view_proj[16];
   float levels[kWaterLevels][4];
@@ -259,7 +262,8 @@ struct WaterQuality {
 struct Water {
   wgpu::BindGroupLayout layout, copy_layout;
   uint32_t p_copy = 0, p_shore = 0;
-  uint32_t p_draw[2] = {};  // the surface from above: every body's, and a `quiet` one's
+  // The surface from above: every body's, a `quiet` one's, and a quiet one's that `churns`.
+  uint32_t p_draw[3] = {};
   wgpu::Texture scene_colour, scene_depth;
   wgpu::TextureView scene_colour_view, scene_depth_view;
   wgpu::BindGroup copy_group;
@@ -287,10 +291,11 @@ struct Water {
     // splashes and its shore reach past it, meets the frustum). Drawn only then: a pool behind the
     // camera costs no copy of the scene, no grid and no full-screen shore band.
     bool seen = true;
-    // This frame's: no whitecaps or surf on it, no rain, no splash's crater and no rings but the
-    // wakes' map's, so it is drawn by the pipeline built without their code (water.wgsl's kQuiet).
-    bool quiet = false;
-    bool craters = false;  // a ring handed in (set_water_wakes) opened a crater
+    // This frame's: no whitecaps or surf on it, no rain and no rings but its wake map's, so it is
+    // drawn by a pipeline built without their code (water.wgsl's kQuiet); and whether a body went
+    // in a moment ago, its churn still white (kChurn).
+    bool quiet = false, churns = false;
+    double churn_until = -1e300;  // the water's clock when the last churn handed in has faded
     // This frame's: the grid the top (and its other face from below) needs, and the underside's,
     // laid kWaterUnderReach past the box.
     WaterLevels top_levels, under_levels;
@@ -302,7 +307,11 @@ struct Water {
     // again then), and the wakes' body they were of.
     double rings_until = 1e300;
     int rings_body = -1;
-    wgpu::BindGroup wake_group;  // the wakes' bake over its rings (water_wakes.wgsl)
+    // Its wakes' bake (render/water_wakes.hpp): the uniform and the group, and this frame's
+    // workgroups across and down (0: no map this frame).
+    wgpu::Buffer wake_uniform;
+    wgpu::BindGroup wake_group;
+    uint32_t wake_groups[2] = {0, 0};
   };
   std::vector<Slot> bodies;
   // The moving water (render/water_stream.hpp): this frame's mesh and the bodies' optics.
@@ -327,15 +336,14 @@ struct Water {
   // The room round the eye (render/room_probe.hpp; set_water_probe), else a 1-texel blank cube.
   wgpu::Texture probe_blank;
   wgpu::TextureView probe_blank_view, probe_view;
-  // THE WAKES' MAP ("water.wakes"): one body's rings summed once a frame into three nested
-  // squares round the eye (kWaterWakeTexels a side each, stacked down the texture), which its
-  // pixels read instead of summing the rings; the body with rings nearest the eye. -1: none.
+  // THE WAKES' MAPS ("water.wakes", render/water_wakes.hpp): each body's rings summed once a frame
+  // into three nested squares round the eye (kWaterWakeTexels a side each, stacked down the
+  // texture), which its pixels read instead of summing the rings; side by side in the one texture,
+  // for the kWaterWakeMaps bodies with rings nearest the eye.
   wgpu::BindGroupLayout wake_layout;
   uint32_t p_wakes = 0;
   wgpu::Texture wake_map;
   wgpu::TextureView wake_view;
-  wgpu::Buffer wake_uniform;
-  int wake_body = -1;              // this frame's
   WaterQuality quality;            // the caller's, each frame
   uint32_t width = 0, height = 0;  // the targets' (create_water_targets)
   int eye_under = -1;  // this frame's: the body the eye is under (render/underwater.hpp), or -1
@@ -360,7 +368,8 @@ void set_water_pace(gpu::Device& device, Water& water, int index, const water::B
 // The body's wake rings (water/wake.hpp: the rings of `body` in the world's `wakes`, the newest
 // kWaterRings of them still alive at `now`, the water's clock), drawn as the simulation sums them;
 // again whenever rings are set off, and when the first of those handed in is done
-// (`Slot::rings_until`), so the pixels never loop over rings that add nothing.
+// (`Slot::rings_until`), so nothing loops over rings that add nothing. Those whose crater still
+// churns come first, so the churn's loop ends at the last of them.
 void set_water_wakes(gpu::Device& device, Water& water, int index, const water::Wakes& wakes,
                      int body, double now = -1e300);
 // The game's planar mirror and view up for one body (WaterViews; again whenever they are made

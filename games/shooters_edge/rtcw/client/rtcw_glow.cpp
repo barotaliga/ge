@@ -41,6 +41,18 @@ bool rtcw_glow_in_view(const RtcwSceneGlow& glow, const RtcwGlowEye& eye) {
   return off > 0 && off <= kReach && ahead > kCone * off;
 }
 
+bool rtcw_looks_at(const RtcwGlowEye& eye, const float (&at)[3]) {
+  constexpr float kNear = 255, kWide = 0.94f, kNarrows = 0.057f;
+  float ahead = 0, square = 0;
+  for (size_t i = 0; i < 3; ++i) {
+    const float way = at[i] - eye.at[i];
+    ahead += way * eye.axes[0][i];
+    square += way * way;
+  }
+  const float off = std::sqrt(square);
+  return off <= kNear && ahead >= off * (kWide + kNarrows * off / kNear);
+}
+
 float step_rtcw_glow(RtcwGlowFade& fade, bool seen, int32_t now_ms) {
   if (fade.turned_ms < 0 || fade.turned_ms > now_ms) {
     fade.turned_ms = std::max(0, now_ms - static_cast<int32_t>(kFadeMs));
