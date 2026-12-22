@@ -96,20 +96,30 @@ const Scene kScenes[] = {
      [](gc::RtcwPlayerState& ps, hud::RtcwHudMemory& m, hud::RtcwHudInput&) {
        hold(ps, m, gc::kRtcwWeaponSniperrifle, kMany, 10);
      }},
-    {"hurt", "BADLY HURT", "the health's figures red, the whole view reddened",
+    {"hurt", "A HARD FALL", "the whole view and its figures behind a deep red",
+     [](gc::RtcwPlayerState& ps, hud::RtcwHudMemory& m, hud::RtcwHudInput&) {
+       hold(ps, m, gc::kRtcwWeaponLuger, kMany, 8);
+       ps.stats[gc::kRtcwStatHealth] = 55;
+       m.hurt_until = kNow + 400;
+       m.hurt_pitch = 10;
+     }},
+    {"told", "A MESSAGE", "small capitals with a shadow, below the middle",
+     [](gc::RtcwPlayerState& ps, hud::RtcwHudMemory& m, hud::RtcwHudInput& in) {
+       hold(ps, m, gc::kRtcwWeaponLuger, kMany, 8);
+       m.centre = hud::rtcw_words_for(*in.words, "secretarea");
+       m.centre_since = kNow - 500;
+       m.centre_y = 360;
+       m.centre_cell = 8;
+     }},
+    {"weak", "NEARLY DEAD", "the health's figures and its bar red",
      [](gc::RtcwPlayerState& ps, hud::RtcwHudMemory& m, hud::RtcwHudInput&) {
        hold(ps, m, gc::kRtcwWeaponMp40, 40, 3);
        ps.stats[gc::kRtcwStatHealth] = 15;
-       m.hurt_until = kNow + 400;
-       m.hurt_pitch = 5;
      }},
-    {"playing", "THE CROSSHAIR AND A MESSAGE", "the mark in the middle, a line above it",
+    {"playing", "THE CROSSHAIR AND A THING TAKEN", "the mark in the middle, the thing's name",
      [](gc::RtcwPlayerState& ps, hud::RtcwHudMemory& m, hud::RtcwHudInput& in) {
        hold(ps, m, gc::kRtcwWeaponMp40, 40, 32);
        in.paused = false;
-       m.centre = "You found a secret area!";
-       m.centre_since = kNow - 500;
-       m.centre_y = 0.3F * kHigh;
        m.taken = "MP40";
        m.taken_since = kNow - 500;
      }},

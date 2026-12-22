@@ -22,6 +22,7 @@
 #include <memory>
 #include <string_view>
 
+#include "gen3/lag_graph.hpp"
 #include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hud_draw.hpp"
 #include "shooters_edge/rtcw/client/rtcw_match_screen.hpp"
@@ -45,6 +46,9 @@ class RtcwGameScreen final : public GameScreen {
                      int unanswered, double t, int width, int height, std::string_view centre,
                      const ge::hud::CrosshairSettings* crosshair) override;
   bool draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map, int width,
+                    int height) override;
+
+  bool draw_joining(ge::ui::DrawList& dl, const JoinShown& shown, double t, int width,
                     int height) override;
 
   void scores_key(bool held) override { match.scores_key = held; }
@@ -73,6 +77,9 @@ class RtcwGameScreen final : public GameScreen {
   void open_files();
   int32_t clock(const RtcwDemoView& view, double t);
   int32_t frames_a_second(double t);
+  // A joined match's connection, watched each frame and drawn when asked for or when it is silent.
+  void draw_connection(const RtcwDemoView& view, const ge::hud::NetHistory& net, int unanswered,
+                       double t, int width, int height);
 
   const SearchPath* files_ = nullptr;
   const Screen2D* shared_2d_ = nullptr;
@@ -86,6 +93,8 @@ class RtcwGameScreen final : public GameScreen {
   std::array<double, 4> drawn_at_{};  // the last frames', on the window's clock
   size_t frames_ = 0;
   ScreenGraph graph_;
+  ge::gen3::LagFeed line_;                  // the connection's last packets and frames
+  int32_t line_ms_ = 0, line_client_ = -1;  // the newest snapshot it saw, and whose
 };
 
 std::unique_ptr<GameScreen> make_rtcw_screen(const ScreenSetup& setup);

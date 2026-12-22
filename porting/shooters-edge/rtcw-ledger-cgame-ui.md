@@ -31,12 +31,12 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_ignore | cg_ignore "0" (none) | debugging switch that ignores client game frames (does nothing visible) | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_autoswitch | cg_autoswitch "2" (archive) | switch to a newly picked-up weapon (0 off, 1 always, 2 only if better) | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
 | cvar.cg_drawGun | cg_drawGun "1" (archive) | draw the first-person weapon | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
-| cvar.cg_drawGamemodels | cg_drawGamemodels "1" (cheat) | draw the map's static game models (cheat) | game | missing | rank 1: no RTCW client game; cvar not registered |
-| cvar.cg_drawFPGun | cg_drawFPGun "1" (archive) | draw the held weapon in first person (separate from the 2D off switch) | game | missing | rank 1: no RTCW client game; cvar not registered |
+| cvar.cg_drawGamemodels | cg_drawGamemodels "1" (cheat) | draw the map's static game models (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
+| cvar.cg_drawFPGun | cg_drawFPGun "1" (archive) | draw the held weapon in first person (separate from the 2D off switch) | game | not-taken | our design: `r_viewmodel` (`cg_drawGun` its spelling here) hides the held weapon |
 | cvar.cg_gun_frame | cg_gun_frame "0" (temp) | force the held weapon to one animation frame (testing) | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_cursorHints | cg_cursorHints "1" (archive) | style of the use/hint icon under the crosshair: 0 off, 1 size pulse, 2 one-way pulse, 3 alpha pulse, 4+ still | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_hintFadeTime | SP: cg_hintFadeTime "500" (archive) | time in ms a cursor hint takes to fade | game | done | registered in rtcw/client/rtcw_cvars_play |
-| cvar.cg_zoomfov | cg_zoomfov "22.5" (archive) | field of view used when zoomed without a scoped weapon | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_zoomfov | cg_zoomfov "22.5" (archive) | field of view used when zoomed without a scoped weapon | game | not-taken | nothing in the original reads it |
 | cvar.cg_zoomDefaultBinoc | cg_zoomDefaultBinoc "22.5" (archive) | starting zoom fov of the binoculars | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
 | cvar.cg_zoomDefaultSniper | cg_zoomDefaultSniper "15"/"20" (archive) | starting zoom fov of the sniper rifle scope | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
 | cvar.cg_zoomDefaultSnooper | cg_zoomDefaultSnooper "40" (archive) | starting zoom fov of the snooper rifle scope | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
@@ -64,7 +64,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_drawAttacker | cg_drawAttacker "1" (archive) | show the head and name of the last attacker | game | not-taken | the setting changes nothing in the game |
 | cvar.cg_drawCrosshair | cg_drawCrosshair "4"/"1" (archive) | crosshair picture number (0 none) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_drawCrosshairNames | cg_drawCrosshairNames "1" (archive) | show the name of the player under the crosshair | game | done | registered in rtcw/client/rtcw_cvars_play |
-| cvar.cg_drawCrosshairPickups | cg_drawCrosshairPickups "1" (archive) | show pickup names/icons under the crosshair | game | missing | rank 1: no RTCW client game; cvar not registered |
+| cvar.cg_drawCrosshairPickups | cg_drawCrosshairPickups "1" (archive) | show pickup names/icons under the crosshair | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_drawRewards | cg_drawRewards "1" (archive) | draw reward medals (also reused as a flame chunk debug threshold) | game | not-taken | the setting changes nothing in the game |
 | cvar.cg_hudAlpha | cg_hudAlpha "0.8"/"1" (archive) | opacity of the HUD | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_useWeapsForZoom | cg_useWeapsForZoom "1" (archive) | next/previous weapon keys zoom in and out while scoped | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
@@ -78,11 +78,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_crosshairY | cg_crosshairY "0" (archive) | vertical crosshair offset | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
 | cvar.cg_brassTime | cg_brassTime "1250"/"2500" (archive) | ms spent shell casings stay in the world | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.cg_simpleItems | cg_simpleItems "0" (archive) | draw items as flat sprites instead of models | game | not-taken | the setting changes nothing in the game |
-| cvar.cg_reticles | cg_reticles "1" (cheat) | draw the scope and binocular reticle overlays (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_reticles | cg_reticles "1" (cheat) | draw the scope and binocular reticle overlays (cheat) | game | not-taken | a cheat for tuning the original's look; ours keeps its value |
 | cvar.cg_reticleBrightness | cg_reticleBrightness "0.7" (archive) | brightness of the scope reticle overlay | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_marktime | cg_marktime "20000"/"10000" (archive) | ms spent impact marks stay on walls | game | done | rtcw/client/rtcw_effects.cpp |
-| cvar.cg_lagometer | cg_lagometer "1"/"0" (archive) | draw the network lagometer | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_railTrailTime | cg_railTrailTime "400" (archive) | ms a beam trail stays (beams, debug lines) | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_lagometer | cg_lagometer "1"/"0" (archive) | draw the network lagometer | game | done | rtcw/client/rtcw_cvars_play.cpp |
+| cvar.cg_railTrailTime | cg_railTrailTime "400" (archive) | ms a beam trail stays (beams, debug lines) | game | not-taken | nothing in the game draws such a beam: a developer's line |
 | cvar.cg_gunX | cg_gunX "0" (cheat) | held weapon offset forward (cheat) | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | cvar.cg_gunY | cg_gunY "0" (cheat) | held weapon offset sideways (cheat) | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | cvar.cg_gunZ | cg_gunZ "0" (cheat) | held weapon offset up (cheat) | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
@@ -94,14 +94,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_bobroll | cg_bobroll "0.002" (archive) | roll view bob | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_autoactivate | cg_autoactivate "1" (archive) | pick up items by walking over them instead of with the use key | game | done | registered in rtcw/client/rtcw_own_hands |
 | cvar.cg_emptyswitch | SP: cg_emptyswitch "0" (archive) | switch weapons automatically when the current one is empty | game | not-taken | the setting changes nothing in the game |
-| cvar.cg_particleDist | SP: cg_particleDist "1024" (archive) | distance beyond which particles are not drawn | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_particleLOD | SP: cg_particleLOD "0" (archive) | particle level of detail (thins particle effects) | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_particleDist | SP: cg_particleDist "1024" (archive) | distance beyond which particles are not drawn | game | done | rtcw/client/rtcw_effects, read by rtcw_puff's and rtcw_snow's looks |
+| cvar.cg_particleLOD | SP: cg_particleLOD "0" (archive) | particle level of detail (thins particle effects) | game | done | rtcw/client/rtcw_effects; the same puffs stay from frame to frame (gpu_rtcw_air) |
 | cvar.cg_useSuggestedWeapons | SP: cg_useSuggestedWeapons "1" (archive) | switch to the weapon the game suggests on pickup (EV_SUGGESTWEAP) | game | not-taken | the setting changes nothing in the game |
-| cvar.cg_swingSpeed | cg_swingSpeed "0.1" (cheat) | speed at which the torso and legs swing to the view yaw (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_swingSpeed | cg_swingSpeed "0.1" (cheat) | speed at which the torso and legs swing to the view yaw (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
 | cvar.cg_bloodTime | cg_bloodTime "120" (archive) | seconds blood marks stay | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.com_hunkUsed | com_hunkUsed "0" (none) | hunk memory in use, read for the loading bar | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.hunk_soundadjust | hunk_soundadjust "0" (none) | sound memory correction for the loading bar | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
-| cvar.cg_skybox | cg_skybox "1" (cheat) | draw the sky box portal view (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_skybox | cg_skybox "1" (cheat) | draw the sky box portal view (cheat) | game | not-taken | a cheat for tuning the original's look; ours keeps its value |
 | cvar.cg_animspeed | cg_animspeed "1" (cheat) | player animation speed multiplier (cheat) | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_debuganim | cg_debuganim "0" (cheat) | print animation changes for a client (cheat) | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_debugposition | cg_debugposition "0" (cheat) | print player positions (cheat) | game | not-taken | a developer's test word or setting: our labs and logs do it |
@@ -111,29 +111,29 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_noplayeranims | cg_noplayeranims "0" (cheat) | freeze player animations (cheat) | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_showmiss | cg_showmiss "0" (none) | print prediction misses | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cg_footsteps | cg_footsteps "1" (cheat) | play footstep sounds (cheat) | game | done | registered in rtcw/client/rtcw_cvars_play |
-| cvar.cg_tracerchance | cg_tracerchance "0.4" (cheat) | chance a bullet draws a tracer (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_tracerwidth | cg_tracerwidth "0.8" (cheat) | tracer width (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_tracerSpeed | cg_tracerSpeed "4500" (cheat) | tracer travel speed (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_tracerlength | cg_tracerlength "160" (cheat) | tracer length (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_tracerchance | cg_tracerchance "0.4" (cheat) | chance a bullet draws a tracer (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
+| cvar.cg_tracerwidth | cg_tracerwidth "0.8" (cheat) | tracer width (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
+| cvar.cg_tracerSpeed | cg_tracerSpeed "4500" (cheat) | tracer travel speed (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
+| cvar.cg_tracerlength | cg_tracerlength "160" (cheat) | tracer length (cheat) | game | done | rtcw/client/rtcw_effects (a cheat) |
 | cvar.cg_thirdPersonRange | cg_thirdPersonRange "40"/"80" (none/cheat) | third person camera distance | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
 | cvar.cg_thirdPersonAngle | cg_thirdPersonAngle "0" (cheat) | third person camera angle around the player | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
 | cvar.cg_thirdPerson | cg_thirdPerson "0" (none/cheat) | third person view | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
 | cvar.cg_teamChatTime | cg_teamChatTime "3000"/"8000" (archive) | ms a chat line stays in the HUD chat area | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_teamChatHeight | cg_teamChatHeight "8" (archive) | number of chat lines in the HUD chat area | game | done | registered in rtcw/client/rtcw_cvars_play |
-| cvar.cg_forceModel | SP: cg_forceModel "0" (archive) | draw every player with your own model | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_forceModel | SP: cg_forceModel "0" (archive) | draw every player with your own model | game | not-taken | the shipped code with it is off |
 | cvar.cg_coronafardist | cg_coronafardist "1536" (archive) | distance beyond which coronas are not drawn | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.cg_coronas | cg_coronas "1" (archive) | draw light coronas | game | done | rtcw/client/rtcw_effects.cpp |
-| cvar.cg_predictItems | cg_predictItems "1" (archive) | predict item pickups on the client | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_predictItems | cg_predictItems "1" (archive) | predict item pickups on the client | game | done | rtcw/net/rtcw_ahead, setting in client/rtcw_own_hands |
 | cvar.cg_deferPlayers | cg_deferPlayers "1" (archive) | defer loading new player models until a safe moment | game | done | rtcw/client/rtcw_demo_play_state |
 | cvar.cg_drawTeamOverlay | cg_drawTeamOverlay "0"/"2" (archive) | team overlay of team mates' health, armour and place (0 off, 1 upper right, 2 lower right) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_stats | cg_stats "0" (none) | print client frame statistics | game | not-taken | a developer's test word or setting: our labs and logs do it |
-| cvar.cg_blinktime | cg_blinktime "100" (archive) | ms between eye blinks on player heads | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.g_enableBreath | g_enableBreath "1" (serverinfo) | server rule (read by the client) for cold breath fog from players | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_cameraOrbit | cg_cameraOrbit "0" (cheat) | orbit the camera around the player (cheat; set by the orbit commands) | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_cameraOrbitDelay | cg_cameraOrbitDelay "50" (archive) | ms between camera orbit steps | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_blinktime | cg_blinktime "100" (archive) | ms between eye blinks on player heads | game | done | rtcw/client/rtcw_effects, into rtcw_figure_motion |
+| cvar.g_enableBreath | g_enableBreath "1" (serverinfo) | server rule (read by the client) for cold breath fog from players | game | done | read from the server's own settings (rtcw_demo_play), into RtcwScene::breath |
+| cvar.cg_cameraOrbit | cg_cameraOrbit "0" (cheat) | orbit the camera around the player (cheat; set by the orbit commands) | game | not-taken | a cheat for tuning the original's look; ours keeps its value |
+| cvar.cg_cameraOrbitDelay | cg_cameraOrbitDelay "50" (archive) | ms between camera orbit steps | game | not-taken | a cheat for tuning the original's look; ours keeps its value |
 | cvar.cg_timescaleFadeEnd | cg_timescaleFadeEnd "1" (none) | timescale to fade to | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.cg_timescaleFadeSpeed | cg_timescaleFadeSpeed "0" (none) | speed of the timescale fade | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
-| cvar.timescale | timescale "1" (none) | engine time scale, read for the timescale fade | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.timescale | timescale "1" (none) | engine time scale, read for the timescale fade | game | not-taken | the original's client reads what the server told; ours reads it off the server's words |
 | cvar.com_cameraMode | com_cameraMode "0" (cheat) | set while a scripted camera plays (hides the HUD) | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.pmove_fixed | pmove_fixed "0" (none) | fixed-rate player movement prediction | game | done | no setting: told by the server's info lines, read in rtcw/net/rtcw_remote and rtcw/hud/rtcw_match_told |
 | cvar.pmove_msec | pmove_msec "8" (none) | step in ms for fixed-rate movement | game | done | no setting: told by the server's info lines, read in rtcw/net/rtcw_remote and rtcw/hud/rtcw_match_told |
@@ -144,7 +144,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.com_buildScript | com_buildScript "0" (none) | build mode: touch every referenced file so it is packed | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.cl_paused | cl_paused "0" (rom) | client paused flag (read only) | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.com_blood | SP: com_blood "1" (archive) | blood effects on or off | game | done | registered in rtcw/client/rtcw_cvars_play |
-| cvar.g_syncronousClients | SP: g_syncronousClients "0" (none) | synchronous clients rule, read for prediction (misspelled in SP) | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.g_syncronousClients | SP: g_syncronousClients "0" (none) | synchronous clients rule, read for prediction (misspelled in SP) | game | not-taken | the original's client reads what the server told; ours reads it off the server's words |
 | cvar.cg_currentSelectedPlayer | cg_currentSelectedPlayer "0" (archive) | index of the team mate selected in the team overlay | game | not-taken | a leftover of another game, with no page or use in this one |
 | cvar.cg_currentSelectedPlayerName | cg_currentSelectedPlayerName "" (archive) | name of the selected team mate | game | not-taken | a leftover of another game, with no page or use in this one |
 | cvar.cg_wolfparticles | cg_wolfparticles "1" (archive) | draw the game's own particle effects (smoke, sparks, snow) | game | done | rtcw/client/rtcw_effects.cpp |
@@ -179,13 +179,13 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.model | model "bj2"/"multi" (userinfo+archive) | player model name sent in user info | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.head | head "default" (userinfo+archive) | player head model name sent in user info | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_reticleType | MP: cg_reticleType "1" (archive) | binocular reticle style: 0 picture, 1 drawn lines | game | not-taken | the pictures of its other look are never loaded |
-| cvar.cg_uselessNostalgia | MP: cg_uselessNostalgia "0" (archive) | draw the old style 2D HUD and hide the held weapon | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_uselessNostalgia | MP: cg_uselessNostalgia "0" (archive) | draw the old style 2D HUD and hide the held weapon | game | not-taken | left over from another game; no page of the game sets it |
 | cvar.cg_noTaunt | MP: cg_noTaunt "0" (archive) | mute taunt voice chats | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_voiceSpriteTime | MP: cg_voiceSpriteTime "6000" (archive) | ms the voice chat icon stays over a talking player | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_noVoiceChats | MP: cg_noVoiceChats "0" (archive) | mute voice chats | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_noVoiceText | MP: cg_noVoiceText "0" (archive) | hide the text of voice chats | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_showblood | MP: cg_showblood "1" (archive) | show blood effects | game | done | a spelling of com_blood, rtcw/client/rtcw_cvars_play.cpp |
-| cvar.g_synchronousClients | MP: g_synchronousClients "0" (none) | synchronous clients rule, read for prediction | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.g_synchronousClients | MP: g_synchronousClients "0" (none) | synchronous clients rule, read for prediction | game | not-taken | the original's client reads what the server told; ours reads it off the server's words |
 | cvar.mp_currentPlayerType | MP: mp_currentPlayerType "0" (none) | class the player currently plays | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.mp_currentTeam | MP: mp_currentTeam "0" (none) | team the player is currently on | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.cg_drawCompass | MP: cg_drawCompass "1" (archive) | draw the compass with objective and team mate markers | game | done | registered in rtcw/client/rtcw_cvars_play |
@@ -194,7 +194,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_popupLimboMenu | MP: cg_popupLimboMenu "1" (archive) | open the limbo menu automatically on death or joining | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_descriptiveText | MP: cg_descriptiveText "1" (archive) | show the descriptive spectator/limbo help lines | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_autoReload | MP: cg_autoReload "1" (archive) | reload automatically when the clip runs empty | game | done | rtcw/client/rtcw_own_hands, told to the server by rtcw/net/rtcw_remote |
-| cvar.g_antilag | MP: g_antilag "0" (none) | server lag compensation flag, copied from the server info | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.g_antilag | MP: g_antilag "0" (none) | server lag compensation flag, copied from the server info | game | not-taken | the original's client reads what the server told; ours reads it off the server's words |
 
 ## Client game console commands
 
@@ -210,8 +210,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cmd.viewpos | viewpos | print the view position and yaw | game | done | the window's own word, in every game |
 | cmd.plus_scores | +scores | show the scoreboard while held | game | done | rtcw/client/rtcw_match_screen |
 | cmd.minus_scores | -scores | hide the scoreboard | game | done | rtcw/client/rtcw_match_screen |
-| cmd.plus_inventory | +inventory | show the inventory/items list while held | game | missing | rank 2: no RTCW client game commands |
-| cmd.minus_inventory | -inventory | hide the inventory | game | missing | rank 2: no RTCW client game commands |
+| cmd.plus_inventory | +inventory | show the inventory/items list while held | game | not-taken | no pack binds or draws it |
+| cmd.minus_inventory | -inventory | hide the inventory | game | not-taken | no pack binds or draws it |
 | cmd.zoomin | zoomin | zoom a scoped weapon or binoculars in one step | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
 | cmd.zoomout | zoomout | zoom out one step | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
 | cmd.sizeup | sizeup | grow the 3D view by 10 percent | game | missing | rank 2: the view's share of the window, once the shared screen gives it |
@@ -226,21 +226,21 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cmd.weaponbank | weaponbank | select a weapon bank by number, cycling within it | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
 | cmd.itemnext | itemnext | next holdable item | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
 | cmd.itemprev | itemprev | previous holdable item | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
-| cmd.item | item | select a holdable item by number | game | missing | rank 2: no RTCW client game commands |
-| cmd.tell_target | tell_target | send a private message to the player under the crosshair | game | missing | rank 2: no RTCW client game commands |
-| cmd.tell_attacker | tell_attacker | send a private message to the last attacker | game | missing | rank 2: no RTCW client game commands |
+| cmd.item | item | select a holdable item by number | game | not-taken | no pack binds it; `itemnext` and `itemprev` choose |
+| cmd.tell_target | tell_target | send a private message to the player under the crosshair | game | done | rtcw/client/rtcw_talk_words |
+| cmd.tell_attacker | tell_attacker | send a private message to the last attacker | game | done | rtcw/client/rtcw_talk_words |
 | cmd.tcmd | tcmd | send a team order to the player under the crosshair (gc) | game | not-taken | a leftover of another game, with no page or use in this one |
-| cmd.loadhud | loadhud | reload the HUD menus (MP always from ui_mp/hud.txt) | game | missing | rank 2: no RTCW client game commands |
+| cmd.loadhud | loadhud | reload the HUD menus (MP always from ui_mp/hud.txt) | game | not-taken | a tool for making menus: files are read again with the game |
 | cmd.loaddeferred | loaddeferred | load player models whose load was deferred | game | done | rtcw/client/rtcw_demo_play_state |
-| cmd.camera | SP: camera | play a scripted spline camera by name | game | missing | rank 2: no RTCW client game commands |
-| cmd.fade | fade | fade the screen to a colour: r g b a seconds | game | missing | rank 2: no RTCW client game commands |
+| cmd.camera | SP: camera | play a scripted spline camera by name | game | not-taken | a tool for making levels; scripts play cameras and fades |
+| cmd.fade | fade | fade the screen to a colour: r g b a seconds | game | not-taken | a tool for making levels; scripts play cameras and fades |
 | cmd.mp_quickmessage | mp_QuickMessage | open the quick message (voice chat) menu; MP picks the alternative menu with cg_quickMessageAlt; SP only in Wolf game types | game | done | rtcw/client/rtcw_match_window |
 | cmd.openlimbomenu | OpenLimboMenu | open the limbo (team, class, weapon) menu | game | done | rtcw/client/rtcw_match_window |
 | cmd.closelimbomenu | CloseLimboMenu | close the limbo menu | game | done | rtcw/client/rtcw_match_window |
 | cmd.limbomessage | LimboMessage | centre print "You will spawn as ... with a ..." from team, class and weapon words | game | done | rtcw/client/rtcw_match_window |
 | cmd.voicechat | MP: VoiceChat | send a voice chat to everyone (refused for spectators: "Can't voice chat as a spectator.") | game | done | rtcw/client/rtcw_match_window |
 | cmd.voiceteamchat | MP: VoiceTeamChat | send a voice chat to the team (refused for spectators: "Can't team voice chat as a spectator.") | game | done | rtcw/client/rtcw_match_window |
-| cmd.setweaponcrosshair | MP: SetWeaponCrosshair | pick the crosshair shown for the current weapon | game | missing | rank 2: no RTCW client game commands |
+| cmd.setweaponcrosshair | MP: SetWeaponCrosshair | pick the crosshair shown for the current weapon | game | not-taken | no pack binds it; `itemnext` and `itemprev` choose |
 | cmd.dumploc | MP: dumploc | append the current place with a name to the map's location file ("Usage: dumploc <locationname>", "Entity dumped to '%s' (%i %i %i).") | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cmd.fwd.kill | kill | names the client game declares so the console completes them and forwards them to the server (the server half acts) | game | done | a word the window does not know goes to the server |
 | cmd.fwd.say | say | names the client game declares so the console completes them and forwards them to the server (the server half acts) | game | done | the window's own word, in every game |
@@ -312,18 +312,18 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
 | cs.serverinfo | CS serverinfo (0) | server info string: the client reads g_gametype, timelimit, sv_maxclients, mapname, the four class charge times, g_redlimbotime, g_bluelimbotime; MP also g_antilag, g_minGameClients, g_voteFlags (copied to cg_ui_voteFlags) | game | partial | read in rtcw/client/rtcw_demo_play: the map alone |
-| cs.systeminfo | CS systeminfo (1) | system info string: the client reads sv_cheats to show "CHEATS ARE ENABLED" on the loading screen | game | missing | rank 2: RTCW layout of the gen3 slot; kits/gen3 keeps configstrings, the game must read them |
+| cs.systeminfo | CS systeminfo (1) | system info string: the client reads sv_cheats to show "CHEATS ARE ENABLED" on the loading screen | game | not-taken | never drawn in the kinds of game its maps are played in |
 | cs.music | CS music (2) | background music track and loop; started when it changes | game | done | rtcw/client/rtcw_music, asked for by rtcw_game_screen |
 | cs.message | CS message (3) | level name from the worldspawn message, shown on the loading screen | game | partial | the level is named; the loading page shows its briefing instead |
-| cs.motd | CS motd (4) | server message of the day, shown on the loading screen | game | missing | rank 2: no RTCW client game |
+| cs.motd | CS motd (4) | server message of the day, shown on the loading screen | game | done | rtcw/client/rtcw_match_loading.cpp:rtcw_greeting_pieces |
 | cs.warmup | CS warmup (5) | warmup end time; drives the warmup countdown | game | done | no setting: told by the server's info lines, read in rtcw/net/rtcw_remote and rtcw/hud/rtcw_match_told |
-| cs.scores1 | CS scores1 (6) | first team score | game | missing | rank 2: no RTCW client game |
-| cs.scores2 | CS scores2 (7) | second team score | game | missing | rank 2: no RTCW client game |
+| cs.scores1 | CS scores1 (6) | first team score | game | not-taken | only in game types the game does not ship |
+| cs.scores2 | CS scores2 (7) | second team score | game | not-taken | only in game types the game does not ship |
 | cs.vote_time | CS vote_time (8) | vote start time (shows the vote line) | game | done | rtcw/hud/rtcw_match_told |
 | cs.vote_string | CS vote_string (9) | vote text | game | done | rtcw/hud/rtcw_match_told |
 | cs.vote_yes | CS vote_yes (10) | yes count | game | done | rtcw/hud/rtcw_match_told |
 | cs.vote_no | CS vote_no (11) | no count | game | done | rtcw/hud/rtcw_match_told |
-| cs.game_version | CS game_version (12) | game version; checked against the client's ("Client/Server game mismatch: %s/%s") | game | missing | rank 2: no RTCW client game |
+| cs.game_version | CS game_version (12) | game version; checked against the client's ("Client/Server game mismatch: %s/%s") | game | not-taken | our design: the protocol decides who may join |
 | cs.level_start_time | CS level_start_time (13) | level start time for the timer | game | done | rtcw/client/rtcw_cvars_play, drawn by rtcw/hud/rtcw_hud_corner |
 | cs.intermission | CS intermission (14) | intermission started flag | game | done | no setting: told by the server's info lines, read in rtcw/net/rtcw_remote and rtcw/hud/rtcw_match_told |
 | cs.multi_info | CS multi_info (15) | MP map info: number of objectives, defender, winner | game | done | rtcw/hud/rtcw_match_told |
@@ -334,7 +334,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cs.missionstats | SP: CS missionstats (23) | SP: mission statistics string, copied to g_missionStats for the exit screen | game | done | rtcw/hud/rtcw_hud_exit, drawn by rtcw/client/rtcw_game_screen |
 | cs.shaderstate | CS shaderstate (24/30) | shader remap state; re-applied when it changes (SP 24, MP 30) | game | not-taken | no map of either release swaps a surface |
 | cs.music_queue | SP: CS music_queue (25) | SP: queued music track played after the current one | game | done | rtcw/client/rtcw_music, asked for by rtcw_game_screen |
-| cs.items | CS items (27/31) | string of 0s and 1s saying which items the level has (precaching) | game | missing | rank 2: no RTCW client game |
+| cs.items | CS items (27/31) | string of 0s and 1s saying which items the level has (precaching) | game | not-taken | our design: every item is at hand, none is read before the level |
 | cs.screenfade | CS screenfade (28/32) | screen fade colour, alpha and time | game | done | played in rtcw/client/rtcw_demo_play and drawn in the window |
 | cs.fogvars | CS fogvars (29/33) | fog state: start, end, colour, time (also kept in saves) | game | done | rtcw/client/rtcw_demo_play (fog_told), defs/rtcw_fog |
 | cs.skyboxorg | CS skyboxorg (30/34) | sky box portal camera origin, fov and fog | game | done | read from the map itself: rtcw/client/rtcw_demo_play (RtcwPlayMap::scene) |
@@ -401,7 +401,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.fire_weapon_lastshot | EV_FIRE_WEAPON_LASTSHOT | last shot of the clip (its own sound) | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.fire_quickgren | EV_FIRE_QUICKGREN | quick grenade throw (no effect) | game | not-taken | makes no sound and draws nothing in the game: its files are never loaded |
 | ev.nofire_underwater | EV_NOFIRE_UNDERWATER | trying to fire under water: a click | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
-| ev.fire_weapon_mg42 | EV_FIRE_WEAPON_MG42 | mounted MG42 fired: sound and flash; SP shakes the camera | game | partial | rtcw/client/rtcw_demo_play: its sound and the shake; no flash at the gun yet |
+| ev.fire_weapon_mg42 | EV_FIRE_WEAPON_MG42 | mounted MG42 fired: sound and flash; SP shakes the camera | game | done | rtcw/client/rtcw_demo_play: its sound and the shake; the flame at a match's gun in gpu_rtcw_things (the campaign's original shows none) |
 | ev.suggestweap | SP: EV_SUGGESTWEAP | the game suggests a weapon after a pickup (cg_useSuggestedWeapons) | game | not-taken | the setting changes nothing in the game |
 | ev.grenade_suicide | SP: EV_GRENADE_SUICIDE | a grenade held too long goes off in the hand: the explosion effect | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.use_item0-15 | EV_USE_ITEM0-15 | holdable item used: its use sound (wine, stamina, book, ...) | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
@@ -449,7 +449,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.bats | EV_BATS | a swarm of bats | game | not-taken | the particle swarm that sends it is on no map; func_bats is rtcw_game_bats |
 | ev.bats_updateposition | EV_BATS_UPDATEPOSITION | move the bat swarm | game | not-taken | as ev.bats |
 | ev.bats_death | EV_BATS_DEATH | a bat dies | game | not-taken | as ev.bats |
-| ev.explode | EV_EXPLODE | breakable entity explodes into debris of its material | game | done | rtcw/client/rtcw_debris.cpp: its pieces by stuff and mass, wearing its own picture; no bounce sound, no harm to the player by falling rock |
+| ev.explode | EV_EXPLODE | breakable entity explodes into debris of its material | game | done | rtcw/client/rtcw_debris.cpp: its pieces by stuff and mass, wearing its own picture; rock is heard as it lands; what falls on the player in the campaign hurts (rtcw_effect_told) |
 | ev.effect | EV_EFFECT | scripted effect: explosion, debris, sound | game | done | rtcw/client/rtcw_hits.cpp: blast, fire, smoke, rubble, chips |
 | ev.mortarefx | EV_MORTAREFX | mortar firing effect | game | done | rtcw/client/rtcw_hits.cpp (lobbed); told by rtcw/server/rtcw_game_devices.cpp; seen on mp_beach |
 | ev.spinup | EV_SPINUP | Venom spin-up sound | game | done | rtcw/client/rtcw_event_sounds, rtcw_own_sounds, played by rtcw_demo_play_events |
@@ -497,14 +497,14 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | msg.obit.crush | obituary: crush | SP "was squished"; MP "was crushed" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.water | obituary: water | SP "sank like a rock"; MP "drowned" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.slime | obituary: slime | SP "melted"; MP "died by toxic materials" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
-| msg.obit.lava | obituary: lava | SP "does a back flip into the lava"; MP none (falls to the generic line) (MP lines go through the translation table and the notify area) | game | missing | rank 1: no RTCW obituaries |
-| msg.obit.target_laser | obituary: target_laser | SP "saw the light"; MP none (MP lines go through the translation table and the notify area) | game | missing | rank 1: no RTCW obituaries |
+| msg.obit.lava | obituary: lava | SP "does a back flip into the lava"; MP none (falls to the generic line) (MP lines go through the translation table and the notify area) | game | not-taken | a campaign tells no deaths, and a match never names this cause |
+| msg.obit.target_laser | obituary: target_laser | SP "saw the light"; MP none (MP lines go through the translation table and the notify area) | game | not-taken | a campaign tells no deaths, and a match never names this cause |
 | msg.obit.trigger_hurt | obituary: trigger_hurt | SP "was in the wrong place"; MP "was killed" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.self.dynamite | obituary: self-kill by dynamite | SP none; MP "dynamited himself to pieces" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.self.grenade_splash | obituary: self-kill by grenade_splash | SP "tripped on her/its/his own grenade" (by gender); MP "dove on his own grenade" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.self.rocket_splash | obituary: self-kill by rocket_splash | SP "blew herself/itself/himself up"; MP "vaporized himself" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.self.airstrike | obituary: self-kill by airstrike | SP none; MP "obliterated himself" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
-| msg.obit.self.bfg_splash | obituary: self-kill by bfg_splash | SP "should have used a smaller gun"; MP none (MP lines go through the translation table and the notify area) | game | missing | rank 1: no RTCW obituaries |
+| msg.obit.self.bfg_splash | obituary: self-kill by bfg_splash | SP "should have used a smaller gun"; MP none (MP lines go through the translation table and the notify area) | game | not-taken | a campaign tells no deaths, and a match never names this cause |
 | msg.obit.self.explosive | obituary: self-kill by explosive | SP "died in an explosion"; MP "died in his own explosion" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.self.other | obituary: self-kill by other | SP "killed herself/itself/himself"; MP "killed himself" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.knife | obituary: knife | SP "was knifed by" (knife, stealth knife, knife2); MP "was stabbed by" X "'s knife" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
@@ -515,21 +515,21 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | msg.obit.sten | obituary: sten | SP "was killed (sten) by"; MP "was killed by" X "'s Sten" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.mauser | obituary: mauser | SP "was killed (mauser) by"; MP "was killed by" X "'s Mauser" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.sniperrifle | obituary: sniperrifle | SP "was killed (sniper) by"; MP "was killed by" X "'s sniper rifle" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
-| msg.obit.garand | obituary: garand | SP "was killed (garand) by"; MP falls through to the dynamite line (MP lines go through the translation table and the notify area) | game | missing | rank 1: no RTCW obituaries |
-| msg.obit.snooperscope | obituary: snooperscope | SP "was killed (snooper) by"; MP falls through to the dynamite line (MP lines go through the translation table and the notify area) | game | missing | rank 1: no RTCW obituaries |
-| msg.obit.akimbo | obituary: akimbo | SP "was killed (dual colts) by"; MP falls through to the dynamite line (MP lines go through the translation table and the notify area) | game | missing | rank 1: no RTCW obituaries |
+| msg.obit.garand | obituary: garand | SP "was killed (garand) by"; MP falls through to the dynamite line (MP lines go through the translation table and the notify area) | game | not-taken | a campaign tells no deaths, and a match never names this cause |
+| msg.obit.snooperscope | obituary: snooperscope | SP "was killed (snooper) by"; MP falls through to the dynamite line (MP lines go through the translation table and the notify area) | game | not-taken | a campaign tells no deaths, and a match never names this cause |
+| msg.obit.akimbo | obituary: akimbo | SP "was killed (dual colts) by"; MP falls through to the dynamite line (MP lines go through the translation table and the notify area) | game | not-taken | a campaign tells no deaths, and a match never names this cause |
 | msg.obit.dynamite | obituary: dynamite | SP none; MP "was blasted by" X "'s dynamite" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.rocket_launcher | obituary: rocket_launcher | SP "was killed (rl) by"; MP "was blasted by" X "'s Panzerfaust" (also rocket splash) (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.grenade_launcher | obituary: grenade_launcher | SP "was killed (gren - gm) by"; MP "was exploded by" X "'s grenade" (also splash and pineapple) (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.grenade_pineapple | obituary: grenade_pineapple | SP "was killed (gren - am) by"; MP "was exploded by" X "'s grenade" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.venom | obituary: venom | SP "was killed (venom) by"; MP "was ventilated by" X "'s Venom" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
-| msg.obit.venom_full | obituary: venom_full | SP "was killed (venom shot) by"; MP falls through to the flamethrower line (MP lines go through the translation table and the notify area) | game | missing | rank 1: no RTCW obituaries |
+| msg.obit.venom_full | obituary: venom_full | SP "was killed (venom shot) by"; MP falls through to the flamethrower line (MP lines go through the translation table and the notify area) | game | not-taken | a campaign tells no deaths, and a match never names this cause |
 | msg.obit.flamethrower | obituary: flamethrower | SP "was killed (flamethrower) by"; MP "was cooked by" X "'s flamethrower" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
-| msg.obit.tesla | obituary: tesla | SP "was killed (tesla) by"; MP falls through to the MG42 line (MP lines go through the translation table and the notify area) | game | missing | rank 1: no RTCW obituaries |
-| msg.obit.speargun | obituary: speargun | SP "was killed (spear) by"; MP falls through to the MG42 line (MP lines go through the translation table and the notify area) | game | missing | rank 1: no RTCW obituaries |
-| msg.obit.speargun_co2 | obituary: speargun_co2 | SP "was killed (co2 spear) by"; MP falls through to the MG42 line (MP lines go through the translation table and the notify area) | game | missing | rank 1: no RTCW obituaries |
+| msg.obit.tesla | obituary: tesla | SP "was killed (tesla) by"; MP falls through to the MG42 line (MP lines go through the translation table and the notify area) | game | not-taken | a campaign tells no deaths, and a match never names this cause |
+| msg.obit.speargun | obituary: speargun | SP "was killed (spear) by"; MP falls through to the MG42 line (MP lines go through the translation table and the notify area) | game | not-taken | a campaign tells no deaths, and a match never names this cause |
+| msg.obit.speargun_co2 | obituary: speargun_co2 | SP "was killed (co2 spear) by"; MP falls through to the MG42 line (MP lines go through the translation table and the notify area) | game | not-taken | a campaign tells no deaths, and a match never names this cause |
 | msg.obit.machinegun | obituary: machinegun | SP "%s was riddled by machinegun fire" when there is no attacker; MP "was perforated by" X "'s crew-served MG42"; no attacker: "%s was riddled by machinegun fire" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
-| msg.obit.cross | obituary: cross | SP "was killed (cross) by"; MP falls through to the support fire line (MP lines go through the translation table and the notify area) | game | missing | rank 1: no RTCW obituaries |
+| msg.obit.cross | obituary: cross | SP "was killed (cross) by"; MP falls through to the support fire line (MP lines go through the translation table and the notify area) | game | not-taken | a campaign tells no deaths, and a match never names this cause |
 | msg.obit.airstrike | obituary: airstrike | SP "stood under" X "'s air strike"; MP "was blasted by" X "'s support fire" (air strike and artillery) (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.generic | obituary: generic | SP "was killed by" X; MP "was killed by" X (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
 | msg.obit.teamkill | obituary: teamkill | SP none; MP "^1WAS KILLED BY TEAMMATE^7" (MP lines go through the translation table and the notify area) | game | done | rtcw/hud/rtcw_match_deaths |
@@ -550,9 +550,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | hud.weapon_stability | weapon stability | aim spread/stability bar while scoped (ownerdraw 81, cg_drawSpreadScale) | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
 | hud.weapon_recharge | MP: weapon recharge | class power bar: medic, engineer, lieutenant, soldier charge (ownerdraw 82) | game | done | rtcw/hud/rtcw_match_items |
 | hud.holdable | holdable | holdable item icon and count (ownerdraws 76, 79) | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
-| hud.inventory | inventory | items list while +inventory is held (ownerdraw 77) | game | missing | rank 2: no RTCW HUD |
+| hud.inventory | inventory | items list while +inventory is held (ownerdraw 77) | game | not-taken | no pack binds or draws it |
 | hud.weapon_bar | weapon bar | weapon selection bar across the weapon banks (ownerdraw 78, cg_drawAllWeaps) | game | done | rtcw/hud/rtcw_hud_bars |
-| hud.powerups | powerups | powerup timers (ownerdraws 36, 75) | game | missing | rank 3: no RTCW HUD |
+| hud.powerups | powerups | powerup timers (ownerdraws 36, 75) | game | not-taken | the shipped HUD has no place for it |
 | hud.crosshair | crosshair | crosshair picture, size, alpha, health tint, offset; MP per-weapon crosshair | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
 | hud.crosshair_names | crosshair names | name (and MP health bar) of the player under the crosshair | game | done | rtcw/hud/rtcw_match_hud |
 | hud.cursor_hint | cursor hint | hint icon under the crosshair for usable things (door, locked door, MG42, breakable, ladder, button, health, ammo, armour, weapon, exit, clipboard, alarm, knife, treasure, water, caution, danger, question, exclamation, build; MP disarm, revive, dynamite) with an optional status bar (ownerdraws 72, 80) | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
@@ -563,12 +563,12 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | hud.ammo_warning | SP: ammo warning | low/out of ammo warning | game | not-taken | the setting changes nothing in the game |
 | hud.attacker | SP: attacker | head and name of the last attacker | game | not-taken | the setting changes nothing in the game |
 | hud.message_icon | SP: message icon | new notebook message icon (ownerdraw 82, cg_youGotMail) | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
-| hud.keys | SP: keys | keys held, shown as models on the status bar | game | missing | rank 2: no RTCW HUD |
+| hud.keys | SP: keys | keys held, shown as models on the status bar | game | not-taken | the shipped HUD has no place for it |
 | hud.fps | fps | frames per second "%ifps" | game | done | rtcw/client/rtcw_cvars_play, drawn by rtcw/hud/rtcw_hud_corner |
 | hud.timer | timer | level timer | game | done | rtcw/hud/rtcw_match_hud |
 | hud.snapshot | snapshot | snapshot number and server time | game | done | rtcw/client/rtcw_cvars_play, drawn by rtcw/hud/rtcw_hud_corner |
-| hud.lagometer | lagometer | lagometer graph (ownerdraw 37) | game | missing | rank 2: no RTCW HUD |
-| hud.disconnect | disconnect | "Connection Interrupted" with the net icon when packets stop | game | missing | rank 1: no RTCW HUD |
+| hud.lagometer | lagometer | lagometer graph (ownerdraw 37) | game | done | rtcw/hud/rtcw_hud_connection.cpp |
+| hud.disconnect | disconnect | "Connection Interrupted" with the net icon when packets stop | game | done | rtcw/hud/rtcw_hud_connection.cpp |
 | hud.centre_print | centre print | centre prints (cg_centertime); MP priority centre prints | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
 | hud.objective_print | objective print | objective text print | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
 | hud.chat_area | chat area | chat lines in the HUD chat area (ownerdraws 46-48, cg_teamChatTime, cg_teamChatHeight) | game | done | rtcw/hud/rtcw_match_hud |
@@ -585,7 +585,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | hud.reinforce_timer | MP: reinforce timer | reinforcement and mission time in the upper right ("Mission time:", "Reinforce time:", "Deploying in %d seconds", "No more deployments this round", "Sudden Death", "Clock is now set to %s!") | game | done | rtcw/hud/rtcw_match_hud |
 | hud.compass | MP: compass | compass with team mates, objectives and dynamite markers (cg_drawCompass) | game | done | rtcw/hud/rtcw_match_hud |
 | hud.objective_icons | MP: objective icons | objective status icons (flags) on the HUD | game | done | rtcw/hud/rtcw_match_hud |
-| hud.voice_icon | MP: voice icon | voice chat sprite over talkers and the speaker's head and name (ownerdraws 62, 63; cg_voiceSpriteTime) | game | partial | rtcw/client/rtcw_voices: heard, written and on the compass; the sign over the head is not drawn yet |
+| hud.voice_icon | MP: voice icon | voice chat sprite over talkers and the speaker's head and name (ownerdraws 62, 63; cg_voiceSpriteTime) | game | done | rtcw/client/rtcw_voices, rtcw_signs, gpu_rtcw_signs, hud/rtcw_match_hud (the compass) |
 | hud.flash_damage | flash damage | red damage flash and blood blend on the view | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
 | hud.flash_fire | flash fire | burning view when on fire (viewFlashFire frames) | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
 | hud.flash_blend | flash blend | screen colour blends (underwater, drunk/wine, poison) behind and over the HUD | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
@@ -595,12 +595,12 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | hud.scoreboard | scoreboard | scoreboard (table below) | game | done | rtcw/hud/rtcw_match_board |
 | hud.loading_screen | loading screen | loading screen (table below) | game | done | rtcw_window_pages: the briefing page while a level loads |
 | hud.exit_stats | SP: exit stats | end of mission stats: translated "end_title", "end_noexit" ("exit not available"), "end_exit" ("forward to proceed") and the stat lines | game | done | rtcw/hud/rtcw_hud_exit, drawn by rtcw/client/rtcw_game_screen |
-| hud.mission_stats | SP: mission stats | "MISSION STATS" block from g_missionStats on loading and exit | game | missing | rank 2: no RTCW HUD |
-| hud.old_hud | MP: old hud | the older built-in 2D HUD drawn instead of the menu HUD (cg_uselessNostalgia) | game | missing | rank 3: no RTCW HUD |
+| hud.mission_stats | SP: mission stats | "MISSION STATS" block from g_missionStats on loading and exit | game | not-taken | the shipped levels end with the exit's own page (rtcw/hud/rtcw_hud_exit.hpp) |
+| hud.old_hud | MP: old hud | the older built-in 2D HUD drawn instead of the menu HUD (cg_uselessNostalgia) | game | not-taken | left over from another game; no page of the game sets it |
 | hud.timed_menus | timed menus | HUD menus shown for a time (weapon switch bar fades, cg_weaponCycleDelay) | game | done | rtcw/hud/rtcw_hud_bars |
 | hud.rewards | SP: rewards | reward medal draw (left over from the parent game) | game | not-taken | the setting changes nothing in the game |
 | hud.ai_state | SP: ai state | AI alertness sprite over casts (cg_showAIState) | game | not-taken | a developer's test word or setting: our labs and logs do it |
-| hud.fight | MP: fight | "FIGHT!" announcement at match start | game | missing | rank 2: no RTCW HUD |
+| hud.fight | MP: fight | "FIGHT!" announcement at match start | game | not-taken | only in game types the game does not ship |
 | hud.win_lose | SP: win lose | scoreboard end texts "AXIS WIN!", "ALLIES WIN!" and the old "YOU WIN!", "YOU LOSE..." | game | done | rtcw/hud/rtcw_match_board |
 | hud.hud_file | hud file | the whole HUD is menu script loaded from ui/hud.txt (SP) or ui_mp/hud.txt (MP); menus drawn with ownerdraws | game | done | rtcw/hud/rtcw_hud_file, drawn by rtcw/client/rtcw_game_screen |
 
@@ -609,7 +609,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| sb.layout_sp | SP: layout sp | team-arena style scoreboard with columns "SCORE PING TIME NAME", "Red Team"/"Blue Team", "Spectators", team lead lines ("Red leads %i to %i", "Teams are tied at %i"); also the menu scoreboard (feeder 11) | game | missing | rank 2: no RTCW scoreboard |
+| sb.layout_sp | SP: layout sp | team-arena style scoreboard with columns "SCORE PING TIME NAME", "Red Team"/"Blue Team", "Spectators", team lead lines ("Red leads %i to %i", "Teams are tied at %i"); also the menu scoreboard (feeder 11) | game | not-taken | only in game types the game does not ship |
 | sb.layout_mp | MP: layout mp | Wolf scoreboard: map info line, "Goals" with "Objective N" status, "Mission time:", "Reinforce time:", Axis and Allies tables with "Name", "Class", "Score", "Ping" | game | done | rtcw/hud/rtcw_match_board |
 | sb.class_abbr | MP: class abbr | class column abbreviations "Soldr", "Medic", "Engr", "Lieut" | game | done | rtcw/hud/rtcw_match_board |
 | sb.spectators | MP: spectators | spectators listed as "^3SPECTATOR" | game | done | rtcw/hud/rtcw_match_board |
@@ -618,13 +618,13 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | sb.winner | winner | winner line from the map info (SP "AXIS WIN!"/"ALLIES WIN!") | game | done | rtcw/hud/rtcw_match_board |
 | sb.tourney | tourney | tournament scoreboard (left over) | game | not-taken | a leftover of another game, with no page or use in this one |
 | ld.levelshot | levelshot | level shot picture of the map (MP prefers levelshots/pre_<map>_stats.tga) with the detail overlay | game | done | the briefing page over the map's picture |
-| ld.progress | progress | loading bar driven by expected memory use (com_expectedhunkusage); "Loading %s", "please wait", "Loading... %s", "Awaiting snapshot..." | game | missing | rank 1: no RTCW loading screen |
+| ld.progress | progress | loading bar driven by expected memory use (com_expectedhunkusage); "Loading %s", "please wait", "Loading... %s", "Awaiting snapshot..." | game | done | the window's own progress over the level's picture (client/map_load) |
 | ld.press_fire | press fire | "press fire to continue" / MP "press fire to begin" when loaded; SP opens the "briefing" menu | game | done | the briefing page with its arrow, then the level begins |
-| ld.mission_stats | mission stats | previous mission stats ("s=" string) drawn while loading | game | missing | rank 2: no RTCW loading screen |
-| ld.server_info | server info | server name (non-local), "CHEATS ARE ENABLED", the level message, the MOTD | game | missing | rank 2: no RTCW loading screen |
-| ld.gametype | gametype | game type name: "Free For All", "Single Player", "Tournament", "Team Deathmatch", "Capture The Flag", "Wolfenstein Multiplayer", MP also "WolfMP Stopwatch", "WolfMP Checkpoint", "WolfMP Capture & Hold", "Unknown Gametype" | game | missing | rank 2: no RTCW loading screen |
-| ld.limits | limits | "timelimit %i", "fraglimit %i", "capturelimit %i" | game | missing | rank 3: no RTCW loading screen |
-| ld.icons | icons | loading icons of models and sounds being registered | game | missing | rank 3: no RTCW loading screen |
+| ld.mission_stats | mission stats | previous mission stats ("s=" string) drawn while loading | game | not-taken | the shipped levels end with the exit's own page (rtcw/hud/rtcw_hud_exit.hpp) |
+| ld.server_info | server info | server name (non-local), "CHEATS ARE ENABLED", the level message, the MOTD | game | not-taken | never drawn in the kinds of game its maps are played in |
+| ld.gametype | gametype | game type name: "Free For All", "Single Player", "Tournament", "Team Deathmatch", "Capture The Flag", "Wolfenstein Multiplayer", MP also "WolfMP Stopwatch", "WolfMP Checkpoint", "WolfMP Capture & Hold", "Unknown Gametype" | game | not-taken | never drawn in the kinds of game its maps are played in |
+| ld.limits | limits | "timelimit %i", "fraglimit %i", "capturelimit %i" | game | not-taken | only in game types the game does not ship |
+| ld.icons | icons | loading icons of models and sounds being registered | game | not-taken | our design: the loading picture has a bar |
 
 ## Weapon visuals and sounds (client game)
 
@@ -663,7 +663,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.world_model | world model | third-person weapon on the player's hand tag, and the item model on the ground | game | done | rtcw/defs/rtcw_figure_load, rtcw_figure_pose, drawn by rtcw/client/gpu_rtcw_things |
 | wv.muzzle_flash | muzzle flash | muzzle flash model and dynamic light per weapon; none for silenced weapons | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp; the player's own: rtcw/client/rtcw_held.hpp |
 | wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | done | rtcw/client/rtcw_spent.hpp: everybody's; one landing is silent, as in the original |
-| wv.tracers | tracers | bullet tracers by chance (cg_tracerchance, width, speed, length) | game | partial | rtcw/client/rtcw_hits.cpp; no settings |
+| wv.tracers | tracers | bullet tracers by chance (cg_tracerchance, width, speed, length) | game | done | rtcw/client/rtcw_hits.cpp, rtcw_effects (the settings) |
 | wv.impact_marks | impact marks | bullet and explosion marks by surface type, with sounds and sparks (cg_marktime) | game | partial | rtcw/client/rtcw_hits.cpp, rtcw_mark.cpp; not sounds |
 | wv.recoil_sway | recoil sway | weapon kick on firing, bob and sway with movement, lag behind turns | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | wv.alt_switch | alt switch | animated switch to the alternate weapon (silencer on/off, scope, rifle grenade, akimbo) | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
@@ -688,25 +688,25 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.particles_bats | particles bats | bat swarms (SP crypts) | game | done | rtcw/client/rtcw_scene.cpp |
 | fx.particles_oil | particles oil | oil particles and oil slicks | game | done | rtcw/client/rtcw_blown.cpp: slicks and what leaks from pipes |
 | fx.particles_explosion | particles explosion | animated sprite explosions (explode1, expblue, blacksmokeanim) | game | done | rtcw/client/rtcw_puff.cpp, rtcw_hits.cpp |
-| fx.particle_types | particle types | particle kinds: weather, flat, smoke, rotate, turbulent weather, animated, bat, bleed, flat scale-up (and fade), flurry, impact smoke, bubble, turbulent bubble, sprite; cg_particleDist, cg_particleLOD, cg_wolfparticles | game | missing | rank 2: no RTCW client effects |
+| fx.particle_types | particle types | particle kinds: weather, flat, smoke, rotate, turbulent weather, animated, bat, bleed, flat scale-up (and fade), flurry, impact smoke, bubble, turbulent bubble, sprite; cg_particleDist, cg_particleLOD, cg_wolfparticles | game | done | rtcw_puff (smoke, dust, blood, bubbles), rtcw_snow (snow and rain), rtcw_flames, server/rtcw_game_bats and rtcw_scene (bats); each kind something in the game throws |
 | fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | partial | rtcw/client/rtcw_flames.cpp: the stream, pilot flame, burning bodies; the player's own too; its sounds and the harm a client tells are left |
 | fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | partial | rtcw/client/rtcw_trails.cpp; not sparks |
 | fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | done | rtcw/client/rtcw_mark.cpp, blood too; rtcw_effects.cpp |
-| fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | missing | rank 2: no RTCW client effects |
+| fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | done | rtcw_mark, rtcw_puff, rtcw_debris, rtcw_blood, rtcw_trails, rtcw_hits, rtcw_spirits (with the darkness when one reaches the player); the fuse sparks and the zombie's bats are asked for by nothing in the game |
 | fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | done | rtcw/client/rtcw_blood.cpp: the pieces of gibs.cfg from the joints; a body without joints throws none |
 | fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | done | rtcw/client/rtcw_debris.cpp; pieces go at once instead of thinning out |
 | fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | done | rtcw/client/rtcw_eye, called by rtcw_demo_play |
 | fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
-| fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | partial | rtcw/client/rtcw_trails.cpp, rtcw_lamps.cpp, gpu_rtcw_things.cpp; not flames |
+| fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | partial | rtcw/client/rtcw_trails.cpp, rtcw_lamps.cpp, rtcw_flames.cpp, gpu_rtcw_things.cpp; not on a body struck by lightning, nor a charged loper's wider one |
 | fx.skybox_portal | skybox portal | sky box portal camera drawn behind the world (CS skyboxorg, cg_skybox) | game | done | the kit draws the scene behind the sky: RtcwPlayMap::scene, rtcw_frame_fog |
 | fx.fog | fog | fog state from config strings and underwater fog | game | done | defs/rtcw_fog, rtcw/client/rtcw_frame_fog, rtcw_demo_play_events (the water's) |
-| fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | partial | rtcw/client/rtcw_wisps.cpp; the server rule g_enableBreath is not read |
+| fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | done | rtcw/client/rtcw_wisps.cpp, by the server's g_enableBreath |
 | fx.spawn_effect | spawn effect | teleport/spawn effect | game | not-taken | makes no sound and draws nothing in the game: its files are never loaded |
 | fx.tesla | tesla | tesla bolts, spotlight beams, alarm boxes, fire columns, ramjets and other special entities drawn by type | game | done | rtcw/client/rtcw_bolts.cpp: the gun, the loper and coils; rtcw_beams.cpp: spotlight beams; rtcw_hits.cpp: alarm box sparks, scorch marks |
 | fx.cameras | SP: cameras | scripted spline cameras (cameras/<name>.camera) with letterbox and fades | game | done | rtcw/defs/rtcw_camera_path.cpp, rtcw/defs/rtcw_scene_watch.cpp, drawn through rtcw_demo_play |
 | fx.music | music | map music and its changes from config strings; SP scripted music commands | game | done | rtcw/client/rtcw_music, asked for by rtcw_game_screen |
 | fx.mp_sounds | MP: mp sounds | two-minute and thirty-second warnings per team, with worldspawn keys twoMinuteSound_axis, twoMinuteSound_allied, thirtySecondSound_axis, thirtySecondSound_allied (client-side worldspawn parse) | game | done | rtcw/client/rtcw_event_sounds, rtcw_own_sounds, played by rtcw_demo_play_events |
-| fx.voice_chats | MP: voice chats | voice chat lists scripts/wm_axis_chat.voice and scripts/wm_allies_chat.voice (and male/female voice files); vchat plays the line, the icon and text (cg_noVoiceChats, cg_noVoiceText, cg_noTaunt) | game | partial | rtcw/client/rtcw_voices: heard, written and on the compass; the sign over the head is not drawn yet |
+| fx.voice_chats | MP: voice chats | voice chat lists scripts/wm_axis_chat.voice and scripts/wm_allies_chat.voice (and male/female voice files); vchat plays the line, the icon and text (cg_noVoiceChats, cg_noVoiceText, cg_noTaunt) | game | done | rtcw/client/rtcw_voices, rtcw_signs: heard, written, on the compass and over the head |
 | fx.translation | translation | text/strings.txt translation table and text/pickupnames.txt pickup names | game | done | rtcw/hud/rtcw_words, read by rtcw_play_files |
 | ent.draw.general | entity type general | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.player | entity type player | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp, rtcw_figure_motion |
@@ -764,7 +764,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | pl.torso_legs | torso legs | torso and legs swing to the view yaw (cg_swingSpeed) | game | done | rtcw/client/rtcw_figure_motion.cpp: turn, feet_of, flinch; the speed is fixed (cg_swingSpeed is a cheat) |
 | pl.helmets | helmets | helmet (hat) that can be shot off and falls | game | done | rtcw/client/rtcw_blood.cpp, defs/rtcw_figure_pose.cpp |
 | pl.armor_parts | SP: armor parts | armour plates of heavy casts (protosoldier, supersoldier, heinrich, dark) drawn and shot off | game | done | rtcw/defs/rtcw_figure_armour |
-| pl.ghost | SP: ghost | ghost overlays for the beast and supersoldier | game | missing | rank 3: no RTCW player figure |
+| pl.ghost | SP: ghost | ghost overlays for the beast and supersoldier | game | done | games/shooters_edge/rtcw/client/rtcw_spirits.cpp |
 | pl.weapon_on_hand | weapon on hand | third-person weapon at the hand tag, akimbo second weapon | game | done | rtcw/defs/rtcw_figure_load, rtcw_figure_pose, drawn by rtcw/client/gpu_rtcw_things |
 | pl.shadows | shadows | blob or stencil shadows (cg_shadows) | game | partial | rtcw/client/rtcw_shade.hpp: the blob shadows; not the stencil and projected kinds |
 | pl.deferred | deferred | deferred loading of player models (cg_deferPlayers, loaddeferred) | game | done | rtcw/client/rtcw_demo_play_state |
@@ -990,16 +990,16 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | md.feeder_maps | FEEDER_MAPS = 0x01 | list data source: maps | game | not-taken | no menu file in the packs uses it |
 | md.feeder_servers | FEEDER_SERVERS = 0x02 | list data source: servers | game | done | the shared JOIN A GAME page (engine/browser) |
 | md.feeder_clans | FEEDER_CLANS = 0x03 | list data source: clans | game | not-taken | no menu file in the packs uses it |
-| md.feeder_allmaps | FEEDER_ALLMAPS = 0x04 | list data source: allmaps | game | missing | rank 2: no RTCW menu module |
+| md.feeder_allmaps | FEEDER_ALLMAPS = 0x04 | list data source: allmaps | game | done | rtcw/menu/rtcw_host_page, the vote page of rtcw/menu/rtcw_menu |
 | md.feeder_redteam_list | FEEDER_REDTEAM_LIST = 0x05 | list data source: redteam list | game | not-taken | no menu file in the packs uses it |
 | md.feeder_blueteam_list | FEEDER_BLUETEAM_LIST = 0x06 | list data source: blueteam list | game | not-taken | no menu file in the packs uses it |
-| md.feeder_player_list | FEEDER_PLAYER_LIST = 0x07 | list data source: player list | game | missing | rank 2: no RTCW menu module |
+| md.feeder_player_list | FEEDER_PLAYER_LIST = 0x07 | list data source: player list | game | done | rtcw/menu/rtcw_host_page, the vote page of rtcw/menu/rtcw_menu |
 | md.feeder_team_list | FEEDER_TEAM_LIST = 0x08 | list data source: team list | game | not-taken | no menu file in the packs uses it |
 | md.feeder_mods | FEEDER_MODS = 0x09 | list data source: mods | game | not-taken | no menu file in the packs uses it |
 | md.feeder_demos | FEEDER_DEMOS = 0x0a | list data source: demos | game | not-taken | no menu file in the packs uses it |
 | md.feeder_scoreboard | FEEDER_SCOREBOARD = 0x0b | list data source: scoreboard | game | not-taken | no menu file in the packs uses it |
 | md.feeder_q3heads | FEEDER_Q3HEADS = 0x0c | list data source: q3heads | game | not-taken | no menu file in the packs uses it |
-| md.feeder_serverstatus | FEEDER_SERVERSTATUS = 0x0d | list data source: serverstatus | game | missing | rank 2: no RTCW menu module |
+| md.feeder_serverstatus | FEEDER_SERVERSTATUS = 0x0d | list data source: serverstatus | game | not-taken | our design: the shared server browser (engine/browser) asks a server's rules and players |
 | md.feeder_findplayer | FEEDER_FINDPLAYER = 0x0e | list data source: findplayer | game | not-taken | no menu file in the packs uses it |
 | md.feeder_cinematics | FEEDER_CINEMATICS = 0x0f | list data source: cinematics | game | not-taken | no menu file in the packs uses it |
 | md.feeder_savegames | FEEDER_SAVEGAMES = 0x10 | list data source: savegames | game | done | rtcw/menu/rtcw_menu |
@@ -1034,7 +1034,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | md.cg_show_2donly | CG_SHOW_2DONLY = 0x10000000 | ownerdrawFlag condition: 2donly | game | not-taken | no menu file in the packs uses it |
 | md.ui_show_leader | UI_SHOW_LEADER = 0x00000001 | ownerdrawFlag condition: leader | game | not-taken | no menu file in the packs uses it |
 | md.ui_show_notleader | UI_SHOW_NOTLEADER = 0x00000002 | ownerdrawFlag condition: notleader | game | not-taken | no menu file in the packs uses it |
-| md.ui_show_favoriteservers | UI_SHOW_FAVORITESERVERS = 0x00000004 | ownerdrawFlag condition: favoriteservers | game | missing | rank 2: no RTCW menu module |
+| md.ui_show_favoriteservers | UI_SHOW_FAVORITESERVERS = 0x00000004 | ownerdrawFlag condition: favoriteservers | game | done | engine/browser: the lists of servers kept (sb_servers) |
 | md.ui_show_anynonteamgame | UI_SHOW_ANYNONTEAMGAME = 0x00000008 | ownerdrawFlag condition: anynonteamgame | game | not-taken | no menu file in the packs uses it |
 | md.ui_show_anyteamgame | UI_SHOW_ANYTEAMGAME = 0x00000010 | ownerdrawFlag condition: anyteamgame | game | not-taken | no menu file in the packs uses it |
 | md.ui_show_newhighscore | UI_SHOW_NEWHIGHSCORE = 0x00000020 | ownerdrawFlag condition: newhighscore | game | not-taken | no menu file in the packs uses it |
@@ -1044,7 +1044,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | md.ui_show_notffa | UI_SHOW_NOTFFA = 0x00000200 | ownerdrawFlag condition: notffa | game | not-taken | no menu file in the packs uses it |
 | md.ui_show_netanynonteamgame | UI_SHOW_NETANYNONTEAMGAME = 0x00000400 | ownerdrawFlag condition: netanynonteamgame | game | not-taken | no menu file in the packs uses it |
 | md.ui_show_netanyteamgame | UI_SHOW_NETANYTEAMGAME = 0x00000800 | ownerdrawFlag condition: netanyteamgame | game | not-taken | no menu file in the packs uses it |
-| md.ui_show_notfavoriteservers | UI_SHOW_NOTFAVORITESERVERS = 0x00001000 | ownerdrawFlag condition: notfavoriteservers | game | missing | rank 2: no RTCW menu module |
+| md.ui_show_notfavoriteservers | UI_SHOW_NOTFAVORITESERVERS = 0x00001000 | ownerdrawFlag condition: notfavoriteservers | game | done | engine/browser: the lists of servers kept (sb_servers) |
 | md.ui_font_default | UI_FONT_DEFAULT = 0 | font choice default | game | done | kits/gen3/menu_file, menu_script, menu_stage: the menu files' language |
 | md.ui_font_normal | UI_FONT_NORMAL = 1 | font choice normal | game | done | kits/gen3/menu_file, menu_script, menu_stage: the menu files' language |
 | md.ui_font_big | UI_FONT_BIG = 2 | font choice big | game | done | kits/gen3/menu_file, menu_script, menu_stage: the menu files' language |
@@ -1134,7 +1134,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | md.cg_newmessage | SP: CG_NEWMESSAGE = 82 | client game ownerdraw: newmessage | game | done | rtcw/hud/rtcw_hud, drawn by rtcw/client/rtcw_game_screen |
 | md.ui_handicap | UI_HANDICAP = 200 | menu ownerdraw: handicap | game | not-taken | no menu file in the packs uses it |
 | md.ui_effects | UI_EFFECTS = 201 | menu ownerdraw: effects | game | not-taken | no menu file in the packs uses it |
-| md.ui_playermodel | UI_PLAYERMODEL = 202 | menu ownerdraw: playermodel | game | missing | rank 2: no RTCW menu ownerdraws |
+| md.ui_playermodel | UI_PLAYERMODEL = 202 | menu ownerdraw: playermodel | game | not-taken | nothing to carry: the game's own pages leave the figure out (its lines in the side page are struck, the main page gives it no room) |
 | md.ui_clanname | UI_CLANNAME = 203 | menu ownerdraw: clanname | game | not-taken | no menu file in the packs uses it |
 | md.ui_clanlogo | UI_CLANLOGO = 204 | menu ownerdraw: clanlogo | game | not-taken | no menu file in the packs uses it |
 | md.ui_gametype | UI_GAMETYPE = 205 | menu ownerdraw: gametype | game | not-taken | no menu file in the packs uses it |
@@ -1168,30 +1168,30 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | md.ui_opponentlogo_name | UI_OPPONENTLOGO_NAME = 233 | menu ownerdraw: opponentlogo name | game | not-taken | no menu file in the packs uses it |
 | md.ui_tier_mapname | UI_TIER_MAPNAME = 234 | menu ownerdraw: tier mapname | game | not-taken | no menu file in the packs uses it |
 | md.ui_tier_gametype | UI_TIER_GAMETYPE = 235 | menu ownerdraw: tier gametype | game | not-taken | no menu file in the packs uses it |
-| md.ui_allmaps_selection | UI_ALLMAPS_SELECTION = 236 | menu ownerdraw: allmaps selection | game | missing | rank 2: no RTCW menu ownerdraws |
+| md.ui_allmaps_selection | UI_ALLMAPS_SELECTION = 236 | menu ownerdraw: allmaps selection | game | done | rtcw/menu/rtcw_host_page, the vote page of rtcw/menu/rtcw_menu |
 | md.ui_opponent_name | UI_OPPONENT_NAME = 237 | menu ownerdraw: opponent name | game | not-taken | no menu file in the packs uses it |
 | md.ui_vote_kick | UI_VOTE_KICK = 238 | menu ownerdraw: vote kick (number defined, not drawn) | game | not-taken | no menu file in the packs uses it |
 | md.ui_botname | UI_BOTNAME = 239 | menu ownerdraw: botname | game | not-taken | no menu file in the packs uses it |
 | md.ui_botskill | UI_BOTSKILL = 240 | menu ownerdraw: botskill | game | not-taken | no menu file in the packs uses it |
 | md.ui_redblue | UI_REDBLUE = 241 | menu ownerdraw: redblue | game | not-taken | no menu file in the packs uses it |
-| md.ui_crosshair | UI_CROSSHAIR = 242 | menu ownerdraw: crosshair | game | missing | rank 2: no RTCW menu ownerdraws |
+| md.ui_crosshair | UI_CROSSHAIR = 242 | menu ownerdraw: crosshair | game | done | rtcw/menu/rtcw_menu: CROSSHAIR |
 | md.ui_selectedplayer | UI_SELECTEDPLAYER = 243 | menu ownerdraw: selectedplayer | game | not-taken | no menu file in the packs uses it |
 | md.ui_mapcinematic | UI_MAPCINEMATIC = 244 | menu ownerdraw: mapcinematic | game | not-taken | no menu file in the packs uses it |
-| md.ui_netgametype | UI_NETGAMETYPE = 245 | menu ownerdraw: netgametype | game | missing | rank 2: no RTCW menu ownerdraws |
-| md.ui_netmapcinematic | UI_NETMAPCINEMATIC = 246 | menu ownerdraw: netmapcinematic | game | missing | rank 2: no RTCW menu ownerdraws |
-| md.ui_serverrefreshdate | UI_SERVERREFRESHDATE = 247 | menu ownerdraw: serverrefreshdate | game | missing | rank 2: no RTCW menu ownerdraws |
-| md.ui_servermotd | UI_SERVERMOTD = 248 | menu ownerdraw: servermotd | game | missing | rank 2: no RTCW menu ownerdraws |
-| md.ui_glinfo | UI_GLINFO = 249 | menu ownerdraw: glinfo | game | missing | rank 2: no RTCW menu ownerdraws |
+| md.ui_netgametype | UI_NETGAMETYPE = 245 | menu ownerdraw: netgametype | game | done | rtcw/menu/rtcw_host_page, the vote page of rtcw/menu/rtcw_menu |
+| md.ui_netmapcinematic | UI_NETMAPCINEMATIC = 246 | menu ownerdraw: netmapcinematic | game | not-taken | our design: the server browser and the host page every game shares (docs/networking.md) |
+| md.ui_serverrefreshdate | UI_SERVERREFRESHDATE = 247 | menu ownerdraw: serverrefreshdate | game | not-taken | the shared page asks again whenever it opens |
+| md.ui_servermotd | UI_SERVERMOTD = 248 | menu ownerdraw: servermotd | game | not-taken | our design: the shared server browser (engine/browser) asks a server's rules and players |
+| md.ui_glinfo | UI_GLINFO = 249 | menu ownerdraw: glinfo | game | not-taken | the shared VIDEO page names what draws |
 | md.ui_keybindstatus | UI_KEYBINDSTATUS = 250 | menu ownerdraw: keybindstatus | game | done | rtcw/menu/rtcw_menu |
 | md.ui_clancinematic | UI_CLANCINEMATIC = 251 | menu ownerdraw: clancinematic | game | not-taken | no menu file in the packs uses it |
 | md.ui_map_timetobeat | UI_MAP_TIMETOBEAT = 252 | menu ownerdraw: map timetobeat | game | not-taken | no menu file in the packs uses it |
-| md.ui_joingametype | UI_JOINGAMETYPE = 253 | menu ownerdraw: joingametype | game | missing | rank 2: no RTCW menu ownerdraws |
+| md.ui_joingametype | UI_JOINGAMETYPE = 253 | menu ownerdraw: joingametype | game | done | engine/browser: its columns, sb_mode and the sb_hide settings, over rtcw/net/rtcw_list |
 | md.ui_previewcinematic | UI_PREVIEWCINEMATIC = 254 | menu ownerdraw: previewcinematic | game | not-taken | no menu file in the packs uses it |
-| md.ui_startmapcinematic | UI_STARTMAPCINEMATIC = 255 | menu ownerdraw: startmapcinematic | game | missing | rank 2: no RTCW menu ownerdraws |
+| md.ui_startmapcinematic | UI_STARTMAPCINEMATIC = 255 | menu ownerdraw: startmapcinematic | game | not-taken | our design: the server browser and the host page every game shares (docs/networking.md) |
 | md.ui_maps_selection | UI_MAPS_SELECTION = 256 | menu ownerdraw: maps selection | game | not-taken | no menu file in the packs uses it |
 | md.ui_menumodel | UI_MENUMODEL = 257 | menu ownerdraw: menumodel (number defined, not drawn) | game | not-taken | no menu file in the packs uses it |
 | md.ui_savegame_shot | UI_SAVEGAME_SHOT = 258 | menu ownerdraw: savegame shot | game | missing | rank 2: no RTCW menu ownerdraws |
-| md.ui_limbochat | UI_LIMBOCHAT = 259 | menu ownerdraw: limbochat | game | missing | rank 2: no RTCW menu ownerdraws |
+| md.ui_limbochat | UI_LIMBOCHAT = 259 | menu ownerdraw: limbochat | game | done | games/shooters_edge/rtcw/menu/rtcw_match_pages.cpp:chat_lines |
 | md.ui_levelshot | SP: UI_LEVELSHOT = 260 | menu ownerdraw: levelshot | game | done | rtcw/menu/rtcw_pages, opened by rtcw/client/rtcw_window_pages |
 | md.ui_loadstatusbar | SP: UI_LOADSTATUSBAR = 261 | menu ownerdraw: loadstatusbar | game | done | rtcw/menu/rtcw_pages |
 | md.ui_savegamename | SP: UI_SAVEGAMENAME = 262 | menu ownerdraw: savegamename | game | not-taken | the saves' pages keep numbered slots, written over; none is named, sorted or deleted there |
@@ -1288,19 +1288,19 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.ui_spSelection | ui_spSelection "" (rom) | selected single player entry | game | not-taken | a leftover of another game, with no page or use in this one |
 | cvar.ui_master | ui_master "0" (archive) | master server index | game | done | the shared JOIN A GAME page (engine/browser) |
 | cvar.ui_browserMaster | ui_browserMaster "0" (archive) | server browser master choice | game | done | the shared JOIN A GAME page (engine/browser) |
-| cvar.ui_browserGameType | ui_browserGameType "0" (archive) | server browser game type filter | game | missing | rank 1: no RTCW menu module; cvar not registered |
+| cvar.ui_browserGameType | ui_browserGameType "0" (archive) | server browser game type filter | game | done | engine/browser: its columns, sb_mode and the sb_hide settings, over rtcw/net/rtcw_list |
 | cvar.ui_browserSortKey | ui_browserSortKey "4" (archive) | server browser sort column (0 host, 1 map, 2 clients, 3 game, 4 ping, MP 5 PunkBuster) | game | done | the shared JOIN A GAME page (engine/browser) |
 | cvar.ui_browserShowFull | ui_browserShowFull "1" (archive) | show full servers | game | done | the shared JOIN A GAME page (engine/browser) |
 | cvar.ui_browserShowEmpty | ui_browserShowEmpty "1" (archive) | show empty servers | game | done | the shared JOIN A GAME page (engine/browser) |
 | cvar.ui.cg_brassTime | cg_brassTime "1250"/"2500" (archive) | options menu copy: shell casing time | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.ui.cg_drawCrosshair | cg_drawCrosshair "4" (archive) | options menu copy: crosshair (MP menu default 4, client game default 1) | game | done | the shared settings: a game's name is a spelling (classic/gen3_spellings) |
 | cvar.ui.cg_drawCrosshairNames | cg_drawCrosshairNames "1" (archive) | options menu copy: crosshair names | game | done | registered in rtcw/client/rtcw_cvars_play |
-| cvar.ui.cg_drawCrosshairPickups | cg_drawCrosshairPickups "1" (archive) | options menu copy: crosshair pickups | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.ui.cg_drawCrosshairPickups | cg_drawCrosshairPickups "1" (archive) | options menu copy: crosshair pickups | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.ui.cg_marktime | cg_marktime "20000" (archive) | options menu copy: mark time | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.ui.cg_autoactivate | cg_autoactivate "1" (archive) | options menu copy: auto pickup | game | done | rtcw/menu/rtcw_menu |
-| cvar.ui.cg_useSuggestedWeapons | SP: cg_useSuggestedWeapons "1" (archive) | options menu copy: suggested weapons | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.ui.cg_useSuggestedWeapons | SP: cg_useSuggestedWeapons "1" (archive) | options menu copy: suggested weapons | game | not-taken | nothing in the shipped levels suggests a weapon |
 | cvar.ui.cg_emptyswitch | SP: cg_emptyswitch "0" (archive) | options menu copy: switch on empty | game | not-taken | the setting it copies is not taken |
-| cvar.server1 | server1 .. server16 "" (archive) | favourite server address slot | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.server1 | server1 .. server16 "" (archive) | favourite server address slot | game | done | engine/browser: the lists of servers kept (sb_servers) |
 | cvar.ui_dedicated | ui_dedicated "0" (archive) | create server: dedicated mode | game | not-taken | our design: the window always starts the server program, which goes on without it |
 | cvar.ui.ui_smallFont | ui_smallFont "0.25" (archive) | small font scale | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.ui.ui_bigFont | ui_bigFont "0.4" (archive) | big font scale | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
@@ -1310,7 +1310,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.ui_netSource | ui_netSource "0" (archive) | server browser source (SP: Local, Mplayer, Internet, Favorites; MP: Local, Internet, Favorites) | game | done | the shared JOIN A GAME page (engine/browser) |
 | cvar.ui_menuFiles | ui_menuFiles "ui/menus.txt"/"ui_mp/menus.txt" (archive) | list file of menus loaded by the menu module (SP demo build ui/demomenus.txt) | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.ui_gametype | ui_gametype "3" (archive) | skirmish game type | game | not-taken | a leftover of another game, with no page or use in this one |
-| cvar.ui_joinGametype | ui_joinGametype "0" (archive) | join menu game type filter | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.ui_joinGametype | ui_joinGametype "0" (archive) | join menu game type filter | game | done | engine/browser: its columns, sb_mode and the sb_hide settings, over rtcw/net/rtcw_list |
 | cvar.ui_netGametype | ui_netGametype "3"/"0" (archive) | create server game type | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
 | cvar.ui_actualNetGametype | ui_actualNetGametype "0"/"5" (archive) | game type actually started | game | not-taken | a leftover of another game, with no page or use in this one |
 | cvar.ui_notebookCurrentPage | ui_notebookCurrentPage "1" (rom) | SP notebook page shown | game | done | held in RtcwNotebook (rtcw/menu/rtcw_pages), not a setting |
@@ -1321,7 +1321,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.ui_initialized | SP: ui_initialized "0" (temp) | set once the menus are loaded | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.ui_debug | SP: ui_debug "0" (temp) | menu debug drawing | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | cvar.ui_WolfFirstRun | SP: ui_WolfFirstRun "0" (archive) | first run flag (opens the setup menu) | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
-| cvar.ui_serverStatusTimeOut | ui_serverStatusTimeOut "7000" (archive) | ms to wait for a server status answer | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.ui_serverStatusTimeOut | ui_serverStatusTimeOut "7000" (archive) | ms to wait for a server status answer | game | not-taken | our design: the shared server browser (engine/browser) asks a server's rules and players |
 | cvar.ui_limboOptions | ui_limboOptions "0" (none) | limbo options page shown | game | done | no setting: the picks are kept by rtcw/menu/rtcw_match_pages |
 | cvar.ui_cmd | ui_cmd "" (none) | command the menus pass along | game | done | rtcw/menu/rtcw_match_pages |
 | cvar.ui_prevTeam | ui_prevTeam "-1" (none) | team before limbo | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
@@ -1333,7 +1333,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.ui.com_cameraMode | SP: com_cameraMode "0" (none) | camera playing flag | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.ui_savegameName | SP: ui_savegameName "" (rom) | name of the selected save game | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.debug_protocol | debug_protocol "" (none) | protocol shown on the menus for debugging | game | not-taken | a developer's test word or setting: our labs and logs do it |
-| cvar.ui_glCustom | MP: ui_glCustom "4" (archive) | graphics preset choice (MP options) | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.ui_glCustom | MP: ui_glCustom "4" (archive) | graphics preset choice (MP options) | game | not-taken | the shared VIDEO page's quality takes its place |
 | cvar.g_friendlyFire | MP: g_friendlyFire "1" (archive) | create server: friendly fire | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
 | cvar.g_allowvote | MP: g_allowvote "1" (archive) | create server: allow votes | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
 | cvar.ui_userTimeLimit | MP: ui_userTimeLimit "0" (none) | create server: time limit | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
@@ -1346,7 +1346,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.ui_browserShowPunkBuster | MP: ui_browserShowPunkBuster "0" (archive) | browser filter: PunkBuster servers | game | not-taken | our design: no PunkBuster; servers carry no PunkBuster flag |
 | cvar.ui_browserShowAntilag | MP: ui_browserShowAntilag "0" (archive) | browser filter: antilag servers | game | missing | rank 1: no RTCW menu module; cvar not registered |
 | cvar.ui_Q3Model | MP: ui_Q3Model "1" (none) | player model preview mode | game | not-taken | a leftover of another game, with no page or use in this one |
-| cvar.headModel | MP: headModel "" (none) | head model preview | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.headModel | MP: headModel "" (none) | head model preview | game | not-taken | nothing to carry: the game's own pages leave the figure out (its lines in the side page are struck, the main page gives it no room) |
 | cvar.ui_limboPrevOptions | MP: ui_limboPrevOptions "0" (none) | previous limbo options page | game | not-taken | our design: nothing outside the program reads this; it is state of ours, no setting |
 | cvar.ui_limboObjective | MP: ui_limboObjective "0" (none) | objective shown in limbo | game | done | no setting: the picks are kept by rtcw/menu/rtcw_match_pages |
 | cvar.ui_objective | MP: ui_objective "" (none) | objective text shown in limbo | game | done | no setting: the picks are kept by rtcw/menu/rtcw_match_pages |
@@ -1368,13 +1368,13 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 |---|---|---|---|---|---|
 | uiscript.startserver | uiScript StartServer | start a server from the create-server menu settings | game | done | rtcw/menu/rtcw_host_page: NEW GAME on the multiplayer page |
 | uiscript.updatespmenu | uiScript updateSPMenu | refresh the single player list (left over) | game | not-taken | no menu file in the packs uses it |
-| uiscript.resetdefaults | uiScript resetDefaults | reset all settings to defaults and restart video | game | missing | rank 2: no RTCW menu module |
+| uiscript.resetdefaults | uiScript resetDefaults | reset all settings to defaults and restart video | game | done | the console's resetall |
 | uiscript.getcdkey | uiScript getCDKey | read the CD key into the menu | game | not-taken | our design: no CD keys |
 | uiscript.verifycdkey | uiScript verifyCDKey | check the typed CD key | game | not-taken | our design: no CD keys |
-| uiscript.loadarenas | uiScript loadArenas | load the map list | game | missing | rank 2: no RTCW menu module |
+| uiscript.loadarenas | uiScript loadArenas | load the map list | game | done | rtcw/menu/rtcw_host_page, the vote page of rtcw/menu/rtcw_menu |
 | uiscript.savecontrols | uiScript saveControls | write the bindings | game | done | the console keeps the binds |
 | uiscript.loadcontrols | uiScript loadControls | read the bindings | game | done | the shared controls page reads the binds |
-| uiscript.clearerror | uiScript clearError | clear com_errorMessage | game | missing | rank 2: no RTCW menu module |
+| uiscript.clearerror | uiScript clearError | clear com_errorMessage | game | done | the console tells why a game ended |
 | uiscript.loadgameinfo | uiScript loadGameInfo | load the game info file | game | not-taken | no menu file in the packs uses it |
 | uiscript.resetscores | uiScript resetScores | clear saved scores | game | not-taken | a leftover of another game, with no page or use in this one |
 | uiscript.refreshservers | uiScript RefreshServers | refresh the server list | game | done | the shared JOIN A GAME page (engine/browser) |
@@ -1397,9 +1397,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | uiscript.closejoin | uiScript closeJoin | close the join menu, stopping a refresh | game | done | the shared JOIN A GAME page (engine/browser) |
 | uiscript.stoprefresh | uiScript StopRefresh | stop the server refresh | game | done | the shared JOIN A GAME page (engine/browser) |
 | uiscript.updatefilter | uiScript UpdateFilter | apply the browser filters | game | done | the shared JOIN A GAME page (engine/browser) |
-| uiscript.serverstatus | uiScript ServerStatus | query the selected server's status | game | missing | rank 2: no RTCW menu module |
+| uiscript.serverstatus | uiScript ServerStatus | query the selected server's status | game | not-taken | our design: the shared server browser (engine/browser) asks a server's rules and players |
 | uiscript.foundplayerserverstatus | uiScript FoundPlayerServerStatus | status of the server where a searched player is | game | not-taken | no menu file in the packs uses it |
-| uiscript.findplayer | uiScript FindPlayer | search servers for a player name | game | missing | rank 2: no RTCW menu module |
+| uiscript.findplayer | uiScript FindPlayer | search servers for a player name | game | not-taken | our design: the shared server browser (engine/browser) asks a server's rules and players |
 | uiscript.joinserver | uiScript JoinServer | connect to the selected server | game | done | the shared JOIN A GAME page (engine/browser) |
 | uiscript.foundplayerjoinserver | uiScript FoundPlayerJoinServer | join the server where the searched player is | game | not-taken | no menu file in the packs uses it |
 | uiscript.quit | uiScript Quit | quit the game | game | done | rtcw/menu/rtcw_menu: QUIT and its question |
@@ -1414,9 +1414,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | uiscript.votegame | uiScript voteGame | call a game type vote | game | done | rtcw/menu/rtcw_menu: CALL VOTE offers what the server allows |
 | uiscript.voteleader | uiScript voteLeader | call a leader vote | game | not-taken | no menu file in the packs uses it |
 | uiscript.addbot | uiScript addBot | add a bot | game | not-taken | no menu file in the packs uses it |
-| uiscript.addfavorite | uiScript addFavorite | add the selected server to favourites | game | missing | rank 2: no RTCW menu module |
-| uiscript.deletefavorite | uiScript deleteFavorite | remove a favourite | game | missing | rank 2: no RTCW menu module |
-| uiscript.createfavorite | uiScript createFavorite | add a typed address to favourites | game | missing | rank 2: no RTCW menu module |
+| uiscript.addfavorite | uiScript addFavorite | add the selected server to favourites | game | done | engine/browser: the lists of servers kept (sb_servers) |
+| uiscript.deletefavorite | uiScript deleteFavorite | remove a favourite | game | done | engine/browser: the lists of servers kept (sb_servers) |
+| uiscript.createfavorite | uiScript createFavorite | add a typed address to favourites | game | done | engine/browser: the lists of servers kept (sb_servers) |
 | uiscript.orders | uiScript orders | send a team order | game | not-taken | no menu file in the packs uses it |
 | uiscript.voiceordersteam | uiScript voiceOrdersTeam | send a team voice order | game | not-taken | no menu file in the packs uses it |
 | uiscript.voiceorders | uiScript voiceOrders | send a voice order to the selected player | game | not-taken | no menu file in the packs uses it |
@@ -1452,12 +1452,12 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | uiscript.open | MP: uiScript open | (misnamed branch of the vote flags handler) | game | done | rtcw/menu/rtcw_match_pages |
 | uiscript.clientshowvote | MP: uiScript clientShowVote | show only the votes the server allows in the call-vote menu (cg_ui_voteFlags) | game | not-taken | no menu file in the packs uses it |
 | uiscript.clientcheckvote | MP: uiScript clientCheckVote | set cg_ui_novote when no vote is allowed | game | not-taken | no menu file in the packs uses it |
-| uiscript.reconnect | MP: uiScript reconnect | reconnect to the last server | game | missing | rank 2: no RTCW menu module |
+| uiscript.reconnect | MP: uiScript reconnect | reconnect to the last server | game | done | the shared `reconnect` command |
 | uiscript.unknown | uiScript (unknown) | prints "unknown UI script %s" | game | not-taken | no menu file in the packs uses it |
 | uicmd.ui_test | ui_test (console command the menu module answers) | test command (does nothing visible) | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | uicmd.ui_report | ui_report (console command the menu module answers) | print a memory report of the menus | game | not-taken | a developer's test word or setting: our labs and logs do it |
-| uicmd.ui_load | ui_load (console command the menu module answers) | reload the menu files | game | missing | rank 2: no RTCW menu module |
-| uicmd.remapshader | remapShader (console command the menu module answers) | swap one shader for another | game | missing | rank 2: no RTCW menu module |
+| uicmd.ui_load | ui_load (console command the menu module answers) | reload the menu files | game | not-taken | a tool for making menus: files are read again with the game |
+| uicmd.remapshader | remapShader (console command the menu module answers) | swap one shader for another | game | not-taken | our design: the server browser and the host page every game shares (docs/networking.md) |
 | uicmd.postgame | postgame (console command the menu module answers) | open the postgame menu after a match | game | not-taken | a leftover of another game, with no page or use in this one |
 | uicmd.ui_cache | ui_cache (console command the menu module answers) | precache every menu asset | game | not-taken | a developer's test word or setting: our labs and logs do it |
 | uicmd.ui_teamorders | ui_teamOrders (console command the menu module answers) | open the team orders menu | game | not-taken | a leftover of another game, with no page or use in this one |
@@ -1470,7 +1470,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 |---|---|---|---|---|---|
 | menu.name.main | menu "main" | main menu (UIMENU_MAIN); MP via menus.txt, with the 1.0-paks fallback the port notes | game | done | rtcw/menu/rtcw_menu and rtcw_look (its two turning models are not drawn) |
 | menu.name.ingame | menu "ingame" | in-game menu on Escape (UIMENU_INGAME); SP pauses | game | done | rtcw/menu/rtcw_menu and rtcw_look |
-| menu.name.error_popmenu | SP: menu "error_popmenu" | error popup showing com_errorMessage on return to the main menu | game | missing | rank 1: no RTCW menus |
+| menu.name.error_popmenu | SP: menu "error_popmenu" | error popup showing com_errorMessage on return to the main menu | game | done | the console tells why a game ended |
 | menu.name.error_popmenu_diagnose | MP: menu "error_popmenu_diagnose" | error popup with the translated error, the missing files and the server's links after a failed connection | game | not-taken | no menu file in the packs uses it |
 | menu.name.team | menu "team" | team menu (UIMENU_TEAM) | game | done | rtcw/menu/rtcw_pages |
 | menu.name.credit | SP: menu "credit" | end of game credits (UIMENU_ENDGAME) | game | done | rtcw_window_pages: rolled at the end of the campaign, then the title |
@@ -1497,13 +1497,13 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | menu.name.wm_autoupdate_modal | MP: menu "wm_autoupdate_modal" | id's auto-update question (UIMENU_WM_AUTOUPDATE) | game | not-taken | our design: no id auto-update; releases are ours |
 | menu.name.ingame_options | MP: menu "ingame_options" | in-game options; shows the server info button when on a remote server | game | done | rtcw/menu/rtcw_menu |
 | menu.name.ingame_callvote | MP: menu "ingame_callvote" | call-vote menu; items misc_resetmatch, misc_startmatch and the others shown by cg_ui_voteFlags | game | done | rtcw/menu/rtcw_menu |
-| menu.name.serverinfo_popmenu | MP: menu "serverinfo_popmenu" | server info popup | game | missing | rank 2: no RTCW menus |
+| menu.name.serverinfo_popmenu | MP: menu "serverinfo_popmenu" | server info popup | game | not-taken | our design: the server browser and the host page every game shares (docs/networking.md) |
 | menu.name.joinserver | menu "joinserver" | join server (browser) menu closed by name | game | done | the shared JOIN A GAME page (engine/browser) |
 | menu.name.voicemenu | menu "voiceMenu" | voice orders menu | game | not-taken | no menu file in the packs uses it |
 | menu.name.teammenu | menu "teamMenu" | team orders menu | game | not-taken | no menu file in the packs uses it |
 | menu.name.getmenu | menu "getMenu" | CD key entry menu closed by name | game | not-taken | our design: no CD keys |
 | menu.name.setup_menu2 | menu "setup_menu2" | first-run setup menu | game | not-taken | no menu file in the packs uses it |
-| menu.name.connect | menu "Connect" | connecting screen menu (drawn while connecting) | game | missing | rank 1: no RTCW menus |
+| menu.name.connect | menu "Connect" | connecting screen menu (drawn while connecting) | game | done | rtcw/client/rtcw_match_loading |
 | menu.name.hud | menu "hud" | the HUD menus from ui/hud.txt or ui_mp/hud.txt (and ui/testhud.menu as a fallback) | game | done | rtcw/hud/rtcw_hud_file, drawn by rtcw/client/rtcw_game_screen |
 | menu.name.menus_txt | menu "menus_txt" | menu lists: ui/menus.txt (SP demo ui/demomenus.txt), ui/ingame.txt, ui_mp/menus.txt, ui_mp/ingame.txt | game | not-taken | no menu file in the packs uses it |
 
@@ -1523,16 +1523,16 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | save.levelshot | SP: levelshot | level shot and loading bar ownerdraws used by the load screen (260, 261) | game | missing | rank 2: no RTCW menu module |
 | save.mp | MP: mp | MP keeps the save list scripts (LoadSaveGames, Loadgame, Savegame, DelSavegame) from the shared code but has no save games | game | not-taken | one window plays both programs and the main menu's words start either |
 | browser.sources | sources | server list sources: SP "Local", "Mplayer", "Internet", "Favorites"; MP "Local", "Internet", "Favorites" (ui_netSource) | game | done | the shared JOIN A GAME page (engine/browser) |
-| browser.columns | columns | server rows: host name, map, players/max, game type, ping; MP also PunkBuster, antilag, friendly fire, lives, tourney marks | game | missing | rank 1: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
+| browser.columns | columns | server rows: host name, map, players/max, game type, ping; MP also PunkBuster, antilag, friendly fire, lives, tourney marks | game | done | engine/browser: its columns, sb_mode and the sb_hide settings, over rtcw/net/rtcw_list |
 | browser.sort | sort | sort by host, map, clients, game, ping (MP also PunkBuster), clicking again flips | game | done | the shared JOIN A GAME page (engine/browser) |
-| browser.filters | filters | filters: show full, show empty (MP also friendly fire, max lives, tourney, antilag); SP game filter "All", "Quake 3 Arena", "Team Arena", "Rocket Arena", "Alliance"; MP only "All" | game | missing | rank 2: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
+| browser.filters | filters | filters: show full, show empty (MP also friendly fire, max lives, tourney, antilag); SP game filter "All", "Quake 3 Arena", "Team Arena", "Rocket Arena", "Alliance"; MP only "All" | game | done | engine/browser: its columns, sb_mode and the sb_hide settings, over rtcw/net/rtcw_list |
 | browser.gametypes | gametypes | game type names: SP "FFA", "TOURNAMENT", "SP", "TEAM DM", "CTF", "1FCTF", "OVERLOAD", "HARVESTER", "TEAMTOURNAMENT"; MP "FFA", "TOURNAMENT", "SP", "TEAM DM", "CTF", "WOLF MP", "WOLF SW", "WOLF CP", "TEAMTOURNAMENT" | game | done | rtcw/net/rtcw_list, shown by the shared JOIN A GAME page |
 | browser.refresh | refresh | refresh with "Getting info for %d servers (ESC to cancel)" and the last refresh time per source | game | done | the shared JOIN A GAME page (engine/browser) |
-| browser.favorites | favorites | add, delete and type in favourite servers (server1..server16 cvars) | game | missing | rank 2: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
-| browser.status | status | server status window with rules and players (feeder 13, ui_serverStatusTimeOut) | game | missing | rank 2: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
-| browser.findplayer | findplayer | find a player by name across servers and join them (feeder 14) | game | missing | rank 3: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
-| browser.mapshot | mapshot | map preview and map film of the selected server (ownerdraws 221, 246) | game | missing | rank 2: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
-| browser.motd | motd | server message of the day and refresh date (ownerdraws 247, 248) | game | missing | rank 3: no RTCW browser pages; engine/browser has the generic JOIN A GAME page to fill with these columns and filters |
+| browser.favorites | favorites | add, delete and type in favourite servers (server1..server16 cvars) | game | done | engine/browser: the lists of servers kept (sb_servers) |
+| browser.status | status | server status window with rules and players (feeder 13, ui_serverStatusTimeOut) | game | not-taken | our design: the shared server browser (engine/browser) asks a server's rules and players |
+| browser.findplayer | findplayer | find a player by name across servers and join them (feeder 14) | game | not-taken | our design: the shared server browser (engine/browser) asks a server's rules and players |
+| browser.mapshot | mapshot | map preview and map film of the selected server (ownerdraws 221, 246) | game | not-taken | our design: the server browser and the host page every game shares (docs/networking.md) |
+| browser.motd | motd | server message of the day and refresh date (ownerdraws 247, 248) | game | not-taken | our design: the shared server browser (engine/browser) asks a server's rules and players |
 | browser.punkbuster | MP: punkbuster | PunkBuster filter and column | game | not-taken | our design: no PunkBuster |
 | create.server | server | create server menu: map list (feeder 1/4), game type, dedicated, limits; MP friendly fire, allow vote, time limit, respawn times per team; StartServer | game | done | rtcw/menu/rtcw_host_page |
 | limbo.team | MP: team | limbo team pick: Axis, Allies, Spectator | game | done | rtcw/menu/rtcw_match_pages |
@@ -1540,25 +1540,25 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | limbo.weapon | MP: weapon | limbo weapon pick by class (feeders soldier and lieutenant weapons): MP40, Thompson, Sten, Mauser, Panzerfaust, Venom, Flamethrower; pistol and grenade follow the team | game | done | rtcw/menu/rtcw_match_pages |
 | limbo.spawn | spawn | spawn point pick from the map's spawn targets (feeder 17) | game | done | rtcw/menu/rtcw_match_pages |
 | limbo.objectives | MP: objectives | objective list with descriptions and status (ui_limboObjective, ui_objective) | game | done | rtcw/menu/rtcw_match_pages |
-| limbo.chat | chat | limbo chat window (lchat, ownerdraw 259) | game | missing | rank 2: no RTCW menu module |
-| limbo.model | model | limbo player model of the chosen team and class | game | missing | rank 2: no RTCW menu module |
+| limbo.chat | chat | limbo chat window (lchat, ownerdraw 259) | game | done | games/shooters_edge/rtcw/menu/rtcw_match_pages.cpp:chat_lines |
+| limbo.model | model | limbo player model of the chosen team and class | game | not-taken | nothing to carry: the game's own pages leave the figure out (its lines in the side page are struck, the main page gives it no room) |
 | limbo.message | message | "You will spawn as ..." centre print after choosing | game | done | rtcw/menu/rtcw_match_pages |
 | limbo.spectator | MP: spectator | spectators see scores and an objective view tab | game | done | rtcw/client/rtcw_match_window |
 | quickmsg.menu | menu | quick message menu of voice chats by key, the alternative numbered menu in MP | game | done | rtcw/client/rtcw_match_window |
 | quickmsg.class | MP: class | say the class ("IamMedic" and the others) | game | done | rtcw/client/rtcw_match_window |
 | vote.menu | MP: menu | call-vote menu showing only what the server allows; vote map, kick, game type | game | done | rtcw/menu/rtcw_menu: CALL VOTE offers what the server allows |
 | menus.loading | loading | menus loaded from the list file with "loadmenu"; "menu file not found: %s, using default", "default menu file not found: ui/hud.txt, unable to continue!" (HUD; the menus say ui/menus.txt or ui_mp/menus.txt), "menu file too large: %s is %i, max allowed is %i" | game | done | kits/gen3/menu_file: read from the list file, a fault told by file and line |
-| menus.connect | connect | connecting screen: server name, state, download progress drawn by the menu module | game | missing | rank 1: no RTCW menu module |
+| menus.connect | connect | connecting screen: server name, state, download progress drawn by the menu module | game | done | rtcw/client/rtcw_match_loading |
 | menus.models | models | player model preview (feeder heads) and menu models (ownerdraw 257, item type menumodel) | game | not-taken | a leftover of another game, with no page or use in this one |
 | menus.demos | demos | demo list (feeder 10) and RunDemo | game | done | rtcw/menu/rtcw_menu: the shared DEMOS page |
-| menus.mods | mods | mod list (feeder 9) and RunMod | game | missing | rank 3: no RTCW menu module |
-| menus.movies | movies | film list (feeder 15) and playMovie | game | missing | rank 3: no RTCW menu module |
+| menus.mods | mods | mod list (feeder 9) and RunMod | game | not-taken | our design: the shared GAMES and VIDEO pages |
+| menus.movies | movies | film list (feeder 15) and playMovie | game | not-taken | our design: the shared GAMES and VIDEO pages |
 | menus.controls | controls | bindings menu with bind items, key bind status line (ownerdraw 250) | game | done | rtcw/menu/rtcw_menu: the shared page's rows in the game's four tabs |
-| menus.glinfo | glinfo | graphics driver info (ownerdraw 249) | game | missing | rank 3: no RTCW menu module |
-| menus.crosshair | crosshair | crosshair picker (ownerdraw 242) | game | missing | rank 2: no RTCW menu module |
+| menus.glinfo | glinfo | graphics driver info (ownerdraw 249) | game | not-taken | our design: the shared GAMES and VIDEO pages |
+| menus.crosshair | crosshair | crosshair picker (ownerdraw 242) | game | done | rtcw/menu/rtcw_menu: CROSSHAIR |
 | menus.skill | skill | skill names "I Can Win", "Bring It On", "Hurt Me Plenty", "Hardcore", "Nightmare" | game | not-taken | a leftover of another game, with no page or use in this one |
 | menus.translate | MP: translate | menu texts pass through the engine's translation table | game | done | rtcw/hud/rtcw_words |
-| menus.urls | MP: urls | open a mod or server web link after a disclaimer | game | missing | rank 3: no RTCW menu module (open link needs a platform call) |
+| menus.urls | MP: urls | open a mod or server web link after a disclaimer | game | not-taken | our design: the shared GAMES and VIDEO pages |
 
 ## Other messages the client game prints
 
@@ -1566,21 +1566,21 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
 | msg.unknown_scmd | unknown scmd | "Unknown client game command: %s" | game | done | rtcw/client/rtcw_demo_play_state |
-| msg.version_mismatch | version mismatch | "Client/Server game mismatch: %s/%s" error when the game versions differ | game | missing | rank 2: no RTCW client game |
-| msg.cheats | cheats | "CHEATS ARE ENABLED" on the loading screen when sv_cheats is set | game | missing | rank 2: no RTCW client game |
-| msg.no_item | MP: no item | "No item to use" | game | missing | rank 2: no RTCW client game |
-| msg.wine | MP: wine | "You drank the wine" (left over item text) | game | missing | rank 3: no RTCW client game |
+| msg.version_mismatch | version mismatch | "Client/Server game mismatch: %s/%s" error when the game versions differ | game | not-taken | our design: the protocol decides who may join |
+| msg.cheats | cheats | "CHEATS ARE ENABLED" on the loading screen when sv_cheats is set | game | not-taken | never drawn in the kinds of game its maps are played in |
+| msg.no_item | MP: no item | "No item to use" | game | not-taken | our own words (the player-text rule) |
+| msg.wine | MP: wine | "You drank the wine" (left over item text) | game | not-taken | our own words (the player-text rule) |
 | msg.use_item | use item | "Use %s" pickup prompt | game | done | rtcw/client/rtcw_demo_play over the packs' words |
 | msg.dynamite | SP: dynamite | "dynamitetimer" N "seconds" centre print (translated words) | game | done | rtcw/client/rtcw_demo_play over the packs' words |
-| msg.translations_missing | translations missing | "WARNING: string translation file (strings.txt not found in main/text)" (SP; MP uses the engine's table) | game | missing | rank 3: no RTCW client game |
-| msg.pickupnames_missing | SP: pickupnames missing | "WARNING: pickup name file (pickupnames.txt not found in main/text)" | game | missing | rank 3: no RTCW client game |
-| msg.sound_scripts | sound scripts | sound script errors: "WARNING: no sound files found (filelist.txt not found in sound/scripts)", "no concluding '}' in sound %s, file %s", "'{' found but not expected, after %s, file %s", "'}' unexpected after sound %s, file %s", "'%s' unexpected after sound %s, file %s", "MAX_SOUND_SCRIPTS exceeded.", "MAX_SOUND_SCRIPT_SOUNDS exceeded.", "Unable to locate a valid sound for soundScript: %s", "CG_SoundPlaySoundScript: cannot find sound script '%s'" | game | missing | rank 3: no RTCW client game |
-| msg.weapon_cfg | weapon cfg | "Couldn't register weapon %i (%s) (failed to parse weapon.cfg)", "Couldn't register weapon model %i (unable to load view model)", "Couldn't find weapon %i", "unknown token in weapon cfg '%s' is %s", "File %s too long" | game | missing | rank 3: no RTCW client game |
-| msg.player_models | player models | "CG_RegisterClientModelname( %s, %s ) failed", "DEFAULT_MODEL (%s/default) failed to register", "head model/skin (%s/default) failed to register", "Memory is low.  Using deferred model.", "unable to find a free modelinfo slot, cannot continue", "Mis-match in %s, loaded skeletal model, but file does not specify SKELETAL" | game | missing | rank 3: no RTCW client game |
-| msg.camera | SP: camera | "Unable to load camera %s" | game | missing | rank 3: no RTCW client game |
-| msg.flame | flame | "Out of flame chunks" | game | missing | rank 3: no RTCW client game |
-| msg.worldspawn | MP: worldspawn | "SP_worldspawn: The first entity isn't 'worldspawn'" and the client spawn parse errors | game | missing | rank 3: no RTCW client game |
-| msg.notify_tags | MP: notify tags | console lines tagged [cgnotify] go to the HUD notify area, [skipnotify] only to the console | game | missing | rank 2: no RTCW client game |
-| msg.snapshot_errors | snapshot errors | client game errors on broken snapshots ("CG_ProcessSnapshots: Server time went backwards" and others) | game | missing | rank 3: no RTCW client game |
+| msg.translations_missing | translations missing | "WARNING: string translation file (strings.txt not found in main/text)" (SP; MP uses the engine's table) | game | not-taken | our own words (the player-text rule) |
+| msg.pickupnames_missing | SP: pickupnames missing | "WARNING: pickup name file (pickupnames.txt not found in main/text)" | game | not-taken | our own words (the player-text rule) |
+| msg.sound_scripts | sound scripts | sound script errors: "WARNING: no sound files found (filelist.txt not found in sound/scripts)", "no concluding '}' in sound %s, file %s", "'{' found but not expected, after %s, file %s", "'}' unexpected after sound %s, file %s", "'%s' unexpected after sound %s, file %s", "MAX_SOUND_SCRIPTS exceeded.", "MAX_SOUND_SCRIPT_SOUNDS exceeded.", "Unable to locate a valid sound for soundScript: %s", "CG_SoundPlaySoundScript: cannot find sound script '%s'" | game | not-taken | our own words (the player-text rule) |
+| msg.weapon_cfg | weapon cfg | "Couldn't register weapon %i (%s) (failed to parse weapon.cfg)", "Couldn't register weapon model %i (unable to load view model)", "Couldn't find weapon %i", "unknown token in weapon cfg '%s' is %s", "File %s too long" | game | not-taken | our own words (the player-text rule) |
+| msg.player_models | player models | "CG_RegisterClientModelname( %s, %s ) failed", "DEFAULT_MODEL (%s/default) failed to register", "head model/skin (%s/default) failed to register", "Memory is low.  Using deferred model.", "unable to find a free modelinfo slot, cannot continue", "Mis-match in %s, loaded skeletal model, but file does not specify SKELETAL" | game | not-taken | our own words (the player-text rule) |
+| msg.camera | SP: camera | "Unable to load camera %s" | game | not-taken | our own words (the player-text rule) |
+| msg.flame | flame | "Out of flame chunks" | game | not-taken | our own words (the player-text rule) |
+| msg.worldspawn | MP: worldspawn | "SP_worldspawn: The first entity isn't 'worldspawn'" and the client spawn parse errors | game | not-taken | our own words (the player-text rule) |
+| msg.notify_tags | MP: notify tags | console lines tagged [cgnotify] go to the HUD notify area, [skipnotify] only to the console | game | not-taken | only the original's client writes the marks, to itself; ours puts each line where it belongs |
+| msg.snapshot_errors | snapshot errors | client game errors on broken snapshots ("CG_ProcessSnapshots: Server time went backwards" and others) | game | not-taken | our own words (the player-text rule) |
 | msg.debug_prints | debug prints | debug prints under cg_debuganim, cg_debugposition, cg_debugevents, cg_showmiss ("Prediction miss: %f", "ent:%3i  event:%3i ") | game | not-taken | a developer's test word or setting: our labs and logs do it |
-| msg.loading | loading | "LOADING... %s" console progress lines and "Initializing Sound Scripts" | game | missing | rank 3: no RTCW client game |
+| msg.loading | loading | "LOADING... %s" console progress lines and "Initializing Sound Scripts" | game | not-taken | our own words (the player-text rule) |

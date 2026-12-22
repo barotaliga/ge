@@ -21,6 +21,7 @@
 #include "shooters_edge/rtcw/net/rtcw_dedicated_parts.hpp"
 #include "shooters_edge/rtcw/net/rtcw_match_roster.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve_level.hpp"
+#include "shooters_edge/rtcw/net/rtcw_tv.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_settings.hpp"
 
@@ -45,6 +46,7 @@ struct Game {
   con::Cvars cvars;  // outlives the match, whose rules it is bound to
   RtcwServeConfig config;
   RtcwMpServe serve;
+  RtcwTv tv;
   RtcwRoster roster;
   std::unique_ptr<RtcwServeLevel> level;
   ge::net::Transport idle;  // an offline game's port: nothing comes, nothing leaves
@@ -342,6 +344,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   to.host.node_seed = uint64_t(c.seed) + 1;
   const auto cheats = c.rules.find("cheats");
   to.rules.cheats = c.cheats != 0 || (cheats != c.rules.end() && cheats->second == "1");
+  to.rules.keeps_talk = true;
   to.seed = c.seed;
   to.host_name = c.hostname;
   to.version = kProgramVersion;
@@ -491,6 +494,27 @@ std::string rule_now(const void* game, const char* name) {
   return v != nullptr ? v->value : std::string();
 }
 
+// The match for those who watch it. The core hands a game it only reads; what was told last is
+// ours to keep, and the served match answers for its state through calls that may write.
+Game& watched(const void* game) { return of(const_cast<void*>(game)); }
+
+void add_tv(gs::ServerGame& s) {
+  rtcw_tv_watch_hooks(s);
+  s.tv_frame = [](const void* game, std::vector<uint8_t>& out) {
+    rtcw_tv_frame(watched(game).tv, watched(game).serve, out);
+  };
+  s.tv_keyframe = [](const void* game, std::vector<uint8_t>& out) {
+    rtcw_tv_keyframe(watched(game).tv, watched(game).serve, out);
+  };
+  s.player_view = [](const void* game, int player, std::vector<uint8_t>& out) {
+    rtcw_tv_player_view(watched(game).serve, player, out);
+  };
+  s.tv_commands = [](const void* game, std::vector<ge::replay::PlayerCommand>& out) {
+    const auto& ran = of(game).serve.commands;  // the bots' among them
+    out.insert(out.end(), ran.begin(), ran.end());
+  };
+}
+
 gs::ServerGame made() {
   gs::ServerGame s;
   s.binary = "sesv";
@@ -523,6 +547,7 @@ gs::ServerGame made() {
   s.variant = [](const void*) { return std::string("rtcw"); };
   s.serve = serve;
   s.net_frame = net_frame;
+  add_tv(s);
   return s;
 }
 

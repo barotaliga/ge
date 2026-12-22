@@ -23,7 +23,7 @@ struct TextNumbers {
          goals = 18, held = 24, stage = 36, players = 576, places = 640, spawns = 832;
 };
 constexpr TextNumbers kText;
-constexpr size_t kMostGoals = 6, kPlaces = 64;
+constexpr size_t kMostGoals = 6, kPlaces = 192;
 constexpr int32_t kMostSpawns = 16;
 
 struct Texts {
