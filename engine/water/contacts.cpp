@@ -40,8 +40,12 @@ const Contact& note_contact(Contacts& contacts, Contact c, double t) {
   // Into another body of liquid is going in again.
   const bool stayed = before && before->body == c.body;
   c.t = t;
-  c.entered = !stayed;
-  c.soaked = stayed ? before->soaked + (t - before->t) : 0;
+  // One first seen that the game says has lain here a while (`soaked` handed in) did not just go
+  // in.
+  const bool lay_here = !before && c.id != 0 && c.soaked > 0;
+  c.entered = !stayed && !lay_here;
+  if (stayed) c.soaked = before->soaked + (t - before->t);
+  if (c.entered) c.soaked = 0;
   if (Contact* again = by_id(contacts.now, c.id)) return *again = c;
   contacts.now.push_back(c);
   return contacts.now.back();

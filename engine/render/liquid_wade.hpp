@@ -131,9 +131,11 @@ void wade_liquids(Liquids& liquids, LiquidWading& wading, std::span<const Liquid
 // the liquid (a heave) or into it (a crater), `strength` 0..kPlungeMost (a wader's 1: a ball of
 // lava hurled out of a spout hits harder than a stride). Call it before the frame's
 // `wade_liquids`, which writes the stamps to the uniform (and with its `on` false clears them).
-// Returns the body's index (-1: in none, nothing stamped).
+// `note` puts it on the liquid's list of contacts as a bit of metal with no id, so an acid bites
+// it; a game that notes the thing itself, with its own id and matter, hands false or it bites
+// twice. Returns the body's index (-1: in none, nothing stamped).
 int plunge_liquid(Liquids& liquids, LiquidWading& wading, double x, double y, double z, double t_s,
-                  bool out, double strength);
+                  bool out, double strength, bool note = true);
 
 // THE SPLASH where a thing came down into body `index` of `liquids` at (x, y, z) (m): a few drops
 // of the stuff thrown up a little way (lower and fewer the thicker the body's viscosity), glowing

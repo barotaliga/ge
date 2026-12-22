@@ -204,7 +204,7 @@ void wade_liquids(Liquids& liquids, LiquidWading& wading, std::span<const Liquid
 }
 
 int plunge_liquid(Liquids& liquids, LiquidWading& wading, double x, double y, double z, double t_s,
-                  bool out, double strength) {
+                  bool out, double strength, bool note) {
   int body = -1;
   for (size_t i = 0; i < liquids.bodies.size() && body < 0; ++i) {
     const Liquids::Slot& slot = liquids.bodies[i];
@@ -225,7 +225,7 @@ int plunge_liquid(Liquids& liquids, LiquidWading& wading, double x, double y, do
   std::vector<WadeStamp>& list = wading.stamps[static_cast<size_t>(body)];
   if (list.size() >= static_cast<size_t>(kLiquidWades)) list.erase(list.begin());
   list.push_back(s);
-  // An acid takes a bite of it: metal, until the game notes what it is itself.
+  if (!note) return body;
   water::note_contact(liquids.contacts,
                       {.body = body,
                        .x = x,
