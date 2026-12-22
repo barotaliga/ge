@@ -11,6 +11,7 @@
 #include <cmath>
 #include <utility>
 
+#include "core/quat.hpp"
 #include "prof/zones.hpp"
 
 namespace shooters_edge::client {
@@ -63,16 +64,6 @@ Extent extent_of(std::span<const float> xyz) {
     e.half[k] = 0.5f * (most[k] - least[k]);
   }
   return e;
-}
-
-// Where the turn `q` (x y z w) takes the model's own axis `side`, a column of its matrix.
-std::array<float, 3> turned_axis(const float q[4], size_t side) {
-  const size_t next = (side + 1) % 3, last = (side + 2) % 3;
-  std::array<float, 3> way = {};
-  way[side] = 1 - 2 * (q[next] * q[next] + q[last] * q[last]);
-  way[next] = 2 * (q[side] * q[next] + q[last] * q[3]);
-  way[last] = 2 * (q[side] * q[last] - q[next] * q[3]);
-  return way;
 }
 
 double brightest(const ge::bake::Light& l) {
@@ -295,12 +286,17 @@ void pose_box(const gr::MorphModel& shape, const gr::MorphPose& pose, float lo[3
       shape.positions.empty() ? Extent{} : extent_of(shape.positions[limp ? 0 : shown]);
   std::array<float, 3> middle = {0, 0, 0}, half = {e.farthest, e.farthest, e.farthest};
   if (!limp) {
+    // Each side of its box turned: together they are the box round the turned one.
+    const float* q = pose.rotation;
+    const ge::core::Quat turn = {double{q[0]}, double{q[1]}, double{q[2]}, double{q[3]}};
     half = {0, 0, 0};
     for (size_t side = 0; side < 3; ++side) {
-      const std::array<float, 3> way = turned_axis(pose.rotation, side);
+      const ge::core::Vec3 way = ge::core::rotate(
+          turn, {side == 0 ? 1.0 : 0.0, side == 1 ? 1.0 : 0.0, side == 2 ? 1.0 : 0.0});
+      const std::array<double, 3> to = {way.x, way.y, way.z};
       for (size_t k = 0; k < 3; ++k) {
-        middle[k] += way[k] * e.middle[side];
-        half[k] += std::fabs(way[k]) * e.half[side];
+        middle[k] += float(to[k]) * e.middle[side];
+        half[k] += float(std::fabs(to[k])) * e.half[side];
       }
     }
   }
