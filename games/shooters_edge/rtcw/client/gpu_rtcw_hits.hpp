@@ -1,0 +1,68 @@
+// WHAT HITS LEAVE, AS MESHES: the marks pressed onto the map, the rings on water and the streaks of
+// rounds in flight (rtcw_hits.hpp says when and how each looks; its puffs and ribbons are drawn
+// with the missiles').
+//
+//   drawn.read(read);                                   // with the world: the materials
+//   drawn.step(scene, map, tracer, muzzles, trails, dice, eye);
+//   drawn.add_marks(list, now), drawn.add_flying(list, eye, now);  // at most `room()`
+//
+// A mark is cut to the map once, as it is made, and kept for its life: 20 seconds in the
+// campaign, 10 in a match, the second half spent fading. Past `kMostPoints` the oldest go.
+//
+// ge:summary Return to Castle Wolfenstein's bullet holes, burns, water rings and tracers as meshes
+// ge:keywords rtcw return-to-castle-wolfenstein marks decals bullet-hole burn-mark ripple tracer
+// ge:keywords placed-mesh client gpu
+// ge:skill render
+// ge:test tests/rtcw_hits_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <span>
+#include <vector>
+
+#include "brush/mark_cut.hpp"
+#include "brush/trace.hpp"
+#include "gen3/app/model_meshes.hpp"
+#include "shooters_edge/client/world_things.hpp"
+#include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+
+namespace shooters_edge::client {
+
+// Where the gun of an entity on this frame ends.
+struct RtcwMuzzle {
+  int32_t entity = 0;
+  float at[3] = {};
+};
+
+class RtcwHitsDrawn {
+ public:
+  void read(const ThingsRead& r);
+  static ge::brush::app::MeshRoom room();
+  void step(const RtcwScene& scene, const ge::brush::Map& map, ge::brush::BrushTracer& tracer,
+            std::span<const RtcwMuzzle> muzzles,
+            const std::function<bool(int32_t, RtcwHitBody*)>& body, RtcwTrails& trails,
+            ge::core::Rng& dice, const RtcwGlowEye& eye);
+  std::span<const RtcwHits::Piece> pieces() const { return hits_.pieces; }
+  // The marks lie under everything that shines or smokes: added before it.
+  void add_marks(ge::gen3::MeshList& list, int32_t now_ms) const;
+  void add_flying(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms) const;
+
+ private:
+  struct Mark {
+    RtcwMarkKind kind = RtcwMarkKind::kRound;
+    int32_t since_ms = 0;
+    float way[3] = {};
+    ge::brush::MarkCut cut;
+  };
+  void press(const RtcwMarkAsked& asked, const ge::brush::Map& map, int32_t now_ms);
+
+  RtcwHits hits_;
+  std::vector<Mark> marks_;  // the oldest first
+  size_t points_ = 0;        // of them all
+  std::array<uint32_t, kRtcwMarkKinds> mark_materials_{};
+  uint32_t ring_material_ = 0, streak_material_ = 0;
+};
+
+}  // namespace shooters_edge::client

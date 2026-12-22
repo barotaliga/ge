@@ -42,7 +42,9 @@
 #include "gen3/figure.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
+#include "shooters_edge/rtcw/client/rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
+#include "shooters_edge/rtcw/client/rtcw_wisps.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 
@@ -57,7 +59,8 @@ struct RtcwSceneHeld {
   bool spun_barrel = false;
   bool flashes = false;  // a flame at its muzzle as it fires
   bool steady = false;   // lit for as long as it is fired, not shot by shot
-  float light[3] = {};   // its shot's light, red green blue; none at 0
+  RtcwBarrel barrel = RtcwBarrel::kCold;
+  float light[3] = {};  // its shot's light, red green blue; none at 0
 };
 
 struct RtcwSceneBook {
@@ -84,10 +87,12 @@ struct RtcwSceneFigure {
   float heading = 0;  // the legs' turn off the view, degrees
   int32_t legs_anim = 0, torso_anim = 0;
   int32_t weapon = 0, damage = 0, flags = 0;
-  // The events told of it so far, a byte's worth, and which of the last four were its shots (bit
-  // n: the ring's place n).
+  int32_t character = 0;  // a cast's (rtcw_cast_table.hpp), 0 a player's
+  // The events told of it so far, a byte's worth, and which of the last four were its shots or its
+  // gun overheating (bit n: the ring's place n).
   int32_t events = 0;
-  uint8_t shots = 0;
+  uint8_t shots = 0, overheats = 0;
+  bool large = false;
   bool dead = false, own = false;  // `own`: the viewer's body, drawn only in mirrors
 };
 
@@ -113,6 +118,7 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSceneBrush> standins;  // solid as these, but drawn as a model of `models`
   std::vector<RtcwSceneGlow> glows;
   std::vector<RtcwSceneFlight> flights;  // what leaves a trail or carries a light
+  std::vector<RtcwSceneHit> hits;        // what struck, told for as long as its entity is sent
 };
 
 struct RtcwSceneIn {

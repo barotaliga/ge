@@ -1,0 +1,187 @@
+// What hits leave: a blast's pictures and burn once a telling, chips that bounce and trail, sparks
+// that die where they land, a round's streak, holes only near the eye, spray instead over water.
+//
+// ge:summary Tests: blasts heard once, chips and sparks stepped, streaks, holes near, water, earth
+// ge:keywords rtcw rtcw_hits explosion bullet-hole spark tracer splash ripple mark
+// ge:skill render testing
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+#include "check.hpp"
+#include "core/prng.hpp"
+#include "shooters_edge/rtcw/client/rtcw_hits.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_surfaces.hpp"
+
+namespace cl = shooters_edge::client;
+namespace gc = ge::classic;
+
+namespace {
+
+using Kind = cl::RtcwHitKind;
+
+// A floor at z 0, of one surface, with water over it up to `deep`.
+struct Floor {
+  gc::RtcwRelease release = gc::RtcwRelease::kSingle;
+  int32_t surface = 0;
+  float deep = 0;
+  float eye = 100;
+  cl::RtcwHits hits{};
+  cl::RtcwTrails trails{};
+  ge::core::Rng dice = ge::core::make_rng(5);
+
+  cl::RtcwHitWorld world() const {
+    cl::RtcwHitWorld w;
+    w.trace = [this](const float(&from)[3], const float(&to)[3], bool water) {
+      cl::RtcwHitTrace t;
+      const float level = water ? deep : 0;
+      if (from[2] > level && to[2] < level) t.fraction = (from[2] - level) / (from[2] - to[2]);
+      for (size_t i = 0; i < 3; ++i) t.end[i] = from[i] + (to[i] - from[i]) * t.fraction;
+      if (t.fraction < 1) t.normal[2] = 1, t.surface = surface;
+      return t;
+    };
+    w.wet = [this](const float(&at)[3]) { return at[2] < deep; };
+    w.muzzle = [](int32_t entity, float(*at)[3]) {
+      (*at)[0] = -1000, (*at)[1] = 0, (*at)[2] = 100;
+      return entity == 3;
+    };
+    w.eye[2] = eye;
+    return w;
+  }
+  // `hit` told on every frame of `ms`, 10 ms apart.
+  void play(const cl::RtcwSceneHit& hit, int32_t ms) {
+    hits.release = release;
+    for (int32_t now = 1000; now <= 1000 + ms; now += 10) {
+      cl::step_rtcw_trails(trails, {}, now, dice, [](const float(&)[3]) { return false; });
+      cl::step_rtcw_hits(hits, trails, std::span(&hit, 1), world(), now, dice);
+    }
+  }
+  size_t puffs(cl::RtcwPuffKind kind) const {
+    return static_cast<size_t>(std::count_if(trails.puffs.begin(), trails.puffs.end(),
+                                             [kind](const auto& p) { return p.kind == kind; }));
+  }
+  size_t ribbons() const {
+    return static_cast<size_t>(std::count_if(trails.ribbons.begin(), trails.ribbons.end(),
+                                             [](const auto& r) { return !r.joints.empty(); }));
+  }
+};
+
+cl::RtcwSceneHit hit(Kind kind) {
+  cl::RtcwSceneHit h{.entity = 80, .turn = 1, .kind = kind, .shooter = 3};
+  h.at[2] = 1;
+  h.way[2] = 1;
+  return h;
+}
+
+constexpr gc::RtcwRelease kReleases[] = {gc::RtcwRelease::kSingle, gc::RtcwRelease::kMulti};
+
+}  // namespace
+
+TEST(rtcw_a_blast_shows_once_for_each_telling) {
+  Floor f;
+  f.play(hit(Kind::kRocket), 100);
+  CHECK(f.puffs(cl::RtcwPuffKind::kFire) == 3);
+  CHECK(f.hits.thrown.size() >= 7);
+  cl::RtcwSceneHit again = hit(Kind::kRocket);
+  again.turn = 2;
+  cl::step_rtcw_hits(f.hits, f.trails, std::span(&again, 1), f.world(), 1110, f.dice);
+  CHECK(f.puffs(cl::RtcwPuffKind::kFire) == 6);
+  CHECK(f.hits.marks.size() == 1);
+  CHECK(f.hits.marks[0].kind == cl::RtcwMarkKind::kBurn);
+}
+
+TEST(rtcw_every_blast_shows_something_and_is_over_in_the_end) {
+  for (const gc::RtcwRelease release : kReleases)
+    for (const Kind kind : {Kind::kGrenade, Kind::kRocket, Kind::kDynamite, Kind::kMortar,
+                            Kind::kGreat, Kind::kSmall}) {
+      Floor f{.release = release};
+      f.play(hit(kind), 0);
+      CHECK(!f.trails.puffs.empty());
+      f.play(hit(kind), 12000);
+      CHECK(f.trails.puffs.empty());
+      CHECK(f.hits.thrown.empty());
+      CHECK(f.ribbons() == 0);
+    }
+}
+
+TEST(rtcw_chips_bounce_off_the_floor_and_trail_smoke) {
+  Floor f;
+  f.play(hit(Kind::kGrenade), 900);
+  CHECK(!f.hits.thrown.empty());
+  for (const cl::RtcwHits::Thrown& t : f.hits.thrown) CHECK(t.at[2] >= -0.01f);
+  CHECK(f.ribbons() >= f.hits.thrown.size());
+}
+
+TEST(rtcw_a_blast_in_water_throws_spray_and_a_ring_instead) {
+  Floor f{.release = gc::RtcwRelease::kMulti, .deep = 60};
+  f.play(hit(Kind::kRocket), 0);
+  CHECK(f.puffs(cl::RtcwPuffKind::kFire) == 0);
+  CHECK(f.puffs(cl::RtcwPuffKind::kSpray) == 32);
+  CHECK(f.hits.rings.size() == 1);
+  CHECK(std::abs(f.hits.rings[0].at[2] - 60) < 0.1f);
+}
+
+TEST(rtcw_loose_ground_is_thrown_up) {
+  Floor f{.release = gc::RtcwRelease::kMulti, .surface = gc::kRtcwSurfGrass};
+  f.play(hit(Kind::kGrenade), 0);
+  CHECK(f.puffs(cl::RtcwPuffKind::kEarth) == 11);
+  Floor round{.surface = gc::kRtcwSurfGravel};
+  round.play(hit(Kind::kRound), 0);
+  CHECK(round.puffs(cl::RtcwPuffKind::kEarth) == 4);
+  CHECK(round.puffs(cl::RtcwPuffKind::kHaze) == 0);
+}
+
+TEST(rtcw_a_round_marks_only_near_the_eye_or_through_a_scope) {
+  Floor near{.surface = gc::kRtcwSurfWood}, far{.eye = 900}, scope{.eye = 900};
+  near.play(hit(Kind::kRound), 0);
+  far.play(hit(Kind::kRound), 0);
+  cl::RtcwSceneHit aimed = hit(Kind::kRound);
+  aimed.scoped = true;
+  scope.play(aimed, 0);
+  CHECK(near.hits.marks.size() == 1);
+  CHECK(near.hits.marks[0].kind == cl::RtcwMarkKind::kWood);
+  CHECK(near.hits.marks[0].half >= 2.5f);
+  CHECK(far.hits.marks.empty());
+  CHECK(scope.hits.marks.size() == 1);
+}
+
+TEST(rtcw_nothing_shows_where_a_round_leaves_for_the_sky) {
+  Floor f{.surface = gc::kRtcwSurfSky};
+  f.play(hit(Kind::kRound), 0);
+  CHECK(f.trails.puffs.empty());
+  CHECK(f.hits.marks.empty());
+}
+
+TEST(rtcw_a_streak_flies_to_the_wall_and_no_further) {
+  Floor f;
+  f.play(hit(Kind::kRound), 100);
+  CHECK(f.hits.streaks.size() == 1);
+  float corners[4][3];
+  cl::RtcwGlowEye eye;
+  eye.axes = {{{0, 1, 0}, {-1, 0, 0}, {0, 0, 1}}};
+  cl::rtcw_streak_corners(f.hits.streaks[0], eye, 1100, corners);
+  CHECK(corners[2][0] > -1000 + 400 && corners[0][0] < 0);
+  CHECK(std::abs(corners[0][0] - corners[3][0] - 160) < 3);
+  f.play(hit(Kind::kRound), 400);
+  CHECK(f.hits.streaks.empty());
+}
+
+TEST(rtcw_a_round_from_nobody_seen_leaves_nothing) {
+  Floor f;
+  cl::RtcwSceneHit from_nowhere = hit(Kind::kRound);
+  from_nowhere.shooter = 9;
+  f.play(from_nowhere, 0);
+  CHECK(f.trails.puffs.empty());
+  CHECK(f.hits.streaks.empty());
+}
+
+TEST(rtcw_a_round_into_water_rings_and_makes_no_hole) {
+  Floor f{.deep = 40};
+  f.play(hit(Kind::kRound), 0);
+  CHECK(f.hits.rings.size() == 1);
+  CHECK(f.puffs(cl::RtcwPuffKind::kSpray) == 6);
+  CHECK(f.hits.marks.empty());
+}
