@@ -100,13 +100,13 @@ bool near_spot(const sv::RtcwEnt& e, const std::string& spot) {
 
 // A level being played, and what was seen of it last.
 // What the last frames kept say that the game did not: client `firing` holds `weapon` and fires it,
-// client `burning` is alight.
+// client `burning` is alight and `calling` calls its spirits.
 struct Staged {
   std::string used;       // fired by name as the level begins, a comma between
   std::string broken;     // the fittings of this class are shot to bits a while before the picture
   int32_t broken_ms = 0;  // that while
   std::string spot;       // those near it, when a spot is named
-  int firing = 0, burning = 0;
+  int firing = 0, burning = 0, calling = 0;
   int32_t weapon = 0;
   size_t lead_in = kLeadIn;
 };
@@ -269,6 +269,13 @@ void keep_scene(Level& level) {
       } else {
         s.flags |= kOwnFire, s.frame = 1, s.effect_times[2] = game.level_time - kTookIn;
       }
+    }
+    if (s.number > 0 && s.number == staged.calling) {
+      constexpr int32_t kCalls = 0x8;
+      constexpr float kEyes = 40;
+      s.flags |= kCalls, s.effect_times[0] = game.level_time;
+      std::copy_n(game.clients[0].origin, 3, s.origin2);
+      s.origin2[2] += kEyes;
     }
     if (s.number > 0 && s.number == staged.burning)
       s.fire_start = game.level_time - kLongMs, s.fire_end = game.level_time + kLongMs;
@@ -549,14 +556,15 @@ void run(gl::Lab& lab) {
     lab.fail("se-rtcw-level: " + error, "next: name a map the packs hold (--map=escape1)");
     return;
   }
-  const Level level = play(
-      files, *map, name, multiplayer, lab.arg_num("seconds"),
-      std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
-      lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")),
-      {int(lab.arg_num("at-body")), float(lab.arg_num("aim-pitch"))}, lab.arg_num("after"),
-      {lab.arg("use"), lab.arg("break"), int32_t(lab.arg_num("broken-for") * 1000), lab.arg("spot"),
-       int(lab.arg_num("firing")), int(lab.arg_num("burning")), int32_t(lab.arg_num("holds")),
-       std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs))});
+  const Level level =
+      play(files, *map, name, multiplayer, lab.arg_num("seconds"),
+           std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
+           lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")),
+           {int(lab.arg_num("at-body")), float(lab.arg_num("aim-pitch"))}, lab.arg_num("after"),
+           {lab.arg("use"), lab.arg("break"), int32_t(lab.arg_num("broken-for") * 1000),
+            lab.arg("spot"), int(lab.arg_num("firing")), int(lab.arg_num("burning")),
+            int(lab.arg_num("calling")), int32_t(lab.arg_num("holds")),
+            std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs))});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -709,6 +717,7 @@ const gl::LabSpec kSpec{
         {"firing", "0", "N: client N is drawn firing the weapon of number --holds"},
         {"holds", "0", "the weapon --firing fires (0: what a monster has of its own)"},
         {"burning", "0", "N: client N is drawn on fire"},
+        {"calling", "0", "N: client N, a zombie or Helga, sends its spirits after the player"},
         {"looks", "both", "both | classic | modern"},
         {"width", "640", "the frame's width"},
         {"height", "480", "the frame's height"},

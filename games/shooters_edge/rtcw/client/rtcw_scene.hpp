@@ -47,6 +47,7 @@
 #include "shooters_edge/rtcw/client/rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_lamps.hpp"
 #include "shooters_edge/rtcw/client/rtcw_snow.hpp"
+#include "shooters_edge/rtcw/client/rtcw_spirits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 #include "shooters_edge/rtcw/client/rtcw_wisps.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
@@ -172,6 +173,8 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSceneHit> hits;        // what struck, told for as long as its entity is sent
   std::vector<RtcwSceneBeam> beams;      // searchlights
   std::vector<RtcwSceneWreck> wrecks;
+  std::vector<RtcwHaunt> haunts;  // who may call spirits
+  std::vector<RtcwGate> gates;    // that let one through
 };
 
 struct RtcwSceneIn {

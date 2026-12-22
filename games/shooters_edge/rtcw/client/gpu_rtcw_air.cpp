@@ -52,6 +52,7 @@ void RtcwAirDrawn::read(const ThingsRead& r, gc::RtcwRelease release) {
   ribbon_materials_ = {material("smokeTrail"), material("sparkParticle"), material("bloodTrail"),
                        material("flamethrowerFireStream")};
   ribbon_materials_[static_cast<size_t>(RtcwRibbonLook::kBolt)] = material("lightningBolt");
+  ribbon_materials_[static_cast<size_t>(RtcwRibbonLook::kSpirit)] = material("zombieSpiritTrail");
   for (const std::string& name : rtcw_puff_pictures()) puff_materials_.push_back(material(name));
   flame_materials_ = puff_materials_.size();
   for (const std::string& name : rtcw_flame_pictures()) puff_materials_.push_back(material(name));
@@ -114,6 +115,20 @@ void RtcwAirDrawn::step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
     if (met.fraction < 1) std::copy_n(met.plane.n, 3, out.normal.begin());
     return out;
   };
+  // Rounds stop at what is only there for them; walls alone turn a spirit aside.
+  const auto haunted = [&](const std::array<float, 3>& from, const std::array<float, 3>& to,
+                           bool shot) {
+    constexpr float kPoint[3] = {0, 0, 0};
+    const ge::brush::Trace met = tracer.trace(
+        from.data(), to.data(), kPoint, kPoint,
+        shot ? gc::rtcw_mask_shot(release_ == gc::RtcwRelease::kSingle) : gc::kRtcwMaskSolid);
+    RtcwSpiritMet out{.part = met.fraction, .stuck = met.start_solid};
+    if (met.fraction < 1) std::copy_n(met.plane.n, 3, out.normal.begin());
+    return out;
+  };
+  RtcwSpiritsTold told{.haunts = scene.haunts, .gates = scene.gates};
+  std::copy_n(eye.at, 3, told.eye.begin());
+  step_rtcw_spirits(spirits_, told, scene.time_ms, dice, haunted, trails);
   step_rtcw_bolts(bolts_, sources, targets, eye, scene.time_ms, dice, sweep);
   std::ranges::copy(bolts_.lights, std::back_inserter(lights_));
 }
@@ -179,7 +194,8 @@ void RtcwAirDrawn::add_ribbons(g3::MeshList& list, const RtcwGlowEye& eye, int32
         to.st[0] = p.along[end];
         to.st[1] = v == 0 || v == 3 ? 1.0f : 0.0f;
         to.rgba[3] = p.strength[end];
-        if (look == RtcwRibbonLook::kBlood || look == RtcwRibbonLook::kCone)
+        if (look == RtcwRibbonLook::kBlood || look == RtcwRibbonLook::kCone ||
+            look == RtcwRibbonLook::kSpirit)
           std::fill_n(to.rgba, 3, uint8_t{255});
         if (look == RtcwRibbonLook::kJet) std::fill_n(to.rgba, 3, p.strength[end]);
         if (look == RtcwRibbonLook::kBolt) {
