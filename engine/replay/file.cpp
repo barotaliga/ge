@@ -12,6 +12,7 @@
 #include <sstream>
 
 #include "core/num_text.hpp"
+#include "core/replace_file.hpp"
 
 namespace ge::replay {
 
@@ -169,17 +170,11 @@ bool plays_on(const ReplayFile& file, const play::GameSpec& spec, std::string& e
 }
 
 bool save_replay(const std::string& path, const ReplayFile& file, std::string& error) {
-  std::ofstream out(path, std::ios::binary | std::ios::trunc);
-  if (!out) {
-    error = "cannot write " + path + ": does its directory exist?";
-    return false;
-  }
-  out << to_text(file);
-  if (!out.good()) {
-    error = "writing " + path + " failed part way (the disk full?)";
-    return false;
-  }
-  return true;
+  // Whole or not at all: a full disk leaves the replay that was there.
+  std::string why;
+  if (core::replace_file(path, to_text(file), &why)) return true;
+  error = "cannot write " + path + ": " + why;
+  return false;
 }
 
 std::optional<ReplayFile> load_replay(const std::string& path, std::string& error) {
