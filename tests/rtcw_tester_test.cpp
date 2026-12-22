@@ -51,9 +51,12 @@ br::WorldBrush brush(const Box& b, float y0 = -64, float y1 = 64) {
   return made;
 }
 
+constexpr std::string_view kStays = R"( "wait" "-1")";  // the door, once open
+
 class Passage {
  public:
-  explicit Passage(std::string_view door_keys = "", std::string_view more = "") {
+  explicit Passage(std::string_view door_keys = kStays, std::string_view more = "",
+                   std::string_view boards = "5") {
     br::BrushWorld world;
     world.models.resize(1);
     for (const Box& b : kPassage) world.models[0].push_back(brush(b));
@@ -63,11 +66,13 @@ class Passage {
     world.models[0].push_back(brush({-116, -100, -32, 500}));
     world.models.push_back({brush({700, 712, 1, 120})});
     world.models.push_back({brush({800, 808, 1, 499})});
+    world.models.push_back({brush({640, 648, 40, 48}, 60, 64)});  // a button on the wall
     std::string text = R"({"classname" "worldspawn"}
 {"classname" "info_player_start" "origin" "0 0 24"}
-{"classname" "func_explosive" "model" "*2" "health" "5" "spawnflags" "4" "type" "wood"}
+{"classname" "func_explosive" "model" "*2" "spawnflags" "4" "type" "wood" "health" ")";
+    text += std::string(boards) + R"("}
 {"classname" "ai_trigger" "ainame" "player" "target" "reached" "origin" "1150 0 224"}
-{"classname" "func_door" "model" "*1" "angle" "-1" "wait" "-1")";
+{"classname" "func_door" "model" "*1" "angle" "-1")";
     text += std::string(door_keys) + "}" + std::string(more);
     std::string why;
     std::vector<uint8_t> bytes;
@@ -94,6 +99,24 @@ class Passage {
       sv::rtcw_tester_hears(*r, t, 0);
       sv::rtcw_rules_move(*r, 0, sv::rtcw_tester_think(*r, t, 0));
     }
+  }
+
+  void pass(int32_t ms) {
+    for (const int32_t end = now_ + ms; now_ < end;) sv::rtcw_rules_frame(*r, now_ += 50);
+  }
+  // A dead body at `at`, in client slot `slot`.
+  void lay_dead(int32_t slot, Vec3f at) {
+    gc::RtcwPlayerState& ps = r->game.clients[size_t(slot)];
+    ps.stats[gc::kRtcwStatHealth] = -5;
+    for (int i = 0; i < 3; ++i) ps.origin[i] = at[i];
+    sv::RtcwEnt& body = r->game.ents[size_t(slot)];
+    body.s.number = slot;
+    body.s.type = gc::kRtcwTypePlayer;
+    body.r.contents = gc::kRtcwCorpse;
+    body.r.mins = {-18, -18, -24};
+    body.r.maxs = {18, 18, -8};
+    body.r.origin = at;
+    ge::gen3::space_link(r->space, body);
   }
 
   std::unique_ptr<sv::RtcwGameRules> r = std::make_unique<sv::RtcwGameRules>();
@@ -132,6 +155,36 @@ TEST(a_door_nobody_opens_ends_the_way) {
   CHECK(p.way(kTop).empty());
 }
 
+TEST(boards_no_gun_breaks_end_the_way) {
+  Passage p(kStays, "", "0");
+  CHECK(p.way({740, 0, 24}).size() > 10);
+  CHECK(p.way(kTop).empty());
+}
+
+TEST(shut_off_he_tries_the_switch_he_can_get_to) {
+  Passage p(R"( "wait" "-1" "targetname" "gate")",
+            R"({"classname" "func_button" "model" "*3" "target" "gate" "wait" "-1"})");
+  CHECK(p.way(kTop).empty());
+  sv::RtcwTester t;
+  t.plan = kUp;
+  p.play(t, 60'000);
+  CHECK(t.tried_at > 0 && t.step == 1);
+}
+
+TEST(a_door_comes_down_through_the_dead) {
+  Passage p(R"( "wait" "1")");
+  const int32_t door = p.r->door_parts.parts.at(0).entity;
+  const std::array<float, 3> by = {600, 0, 24};
+  CHECK(sv::rtcw_door_use(p.r->door_parts, p.r->game.ents.data(), door, by.data(), 0,
+                          sv::RtcwDoorManner::kPlain,
+                          p.r->game.level_time) == sv::RtcwDoorUse::kOpens);
+  p.pass(800);
+  CHECK(p.r->door_parts.parts[0].state == sv::RtcwDoorState::kOpen);
+  p.lay_dead(1, {706, 0, 24});
+  p.pass(6000);
+  CHECK(p.r->door_parts.parts[0].state == sv::RtcwDoorState::kShut);
+}
+
 TEST(he_plays_the_passage_to_its_end) {
   Passage p;
   sv::RtcwTester t;
@@ -153,7 +206,7 @@ TEST(a_plan_the_level_does_not_hold_is_a_fault) {
 }
 
 TEST(he_gives_up_on_what_he_sees_but_cannot_reach) {
-  Passage p("", R"({"classname" "item_health_large" "origin" "150 0 180" "spawnflags" "1"})");
+  Passage p(kStays, R"({"classname" "item_health_large" "origin" "150 0 180" "spawnflags" "1"})");
   p.r->game.clients[0].stats[gc::kRtcwStatHealth] = 50;
   sv::RtcwTester t;
   t.plan = kUp;
