@@ -785,7 +785,10 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   }
   if (leap && t.runs) cmd.buttons |= gc::kRtcwButtonSprint;
 
-  if (sh::length(vec(ps.origin) - t.stood) > kStillWithin || t.enemy >= 0 || rides) {
+  // Hopping on one spot is standing still; going up a ladder or through water is not.
+  sh::Vec3f moved = vec(ps.origin) - t.stood;
+  if (!climbs && !rtcw_way_swims(r, vec(ps.origin))) moved.z = 0;
+  if (sh::length(moved) > kStillWithin || t.enemy >= 0 || rides) {
     t.stood = vec(ps.origin);
     t.stood_since = now;
   } else if (now - t.stood_since > kStillMs) {
