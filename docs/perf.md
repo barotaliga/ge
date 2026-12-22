@@ -543,6 +543,13 @@ in them did work the picture never showed:
   back over every wave), the lace, the churn, the rain's ten layers of rings and the wakes summed ring
   by ring, each off by a uniform. `Water::Slot::quiet` picks the pipeline without them; the wakes' map
   is still read. A pixel too far for the stir's ripples no longer works them out.
+- **The rings after a fight in the water.** The wakes' map was one body's a frame; every other body
+  with rings summed them at each vertex and pixel, and a map may split one pool into two bodies. Each
+  body with rings on the screen has a map of its own now (four at most, `render/water_wakes.hpp`),
+  written only over its own box, so two halves of a pool cost what the whole does. The churn where a
+  body went in looped over every ring at each pixel: the few still churning come first and it stops
+  after them, and a pool with nothing white but that is drawn without the foam's and the rain's code
+  (`Water::Slot::churns`). @@
 - **The air round a flame.** Most of a flame's bounding sphere is empty, and each of a ray's 14 steps
   there drew the spine's sway (four hashes) before it was told so; the sway's widest is now tested
   first.
