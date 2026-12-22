@@ -150,7 +150,8 @@ void from_above(WorldDraw& w, bool on);
 bool world_stale(const WorldDraw& w);
 // Whether a Quake III map's world was read for the other look than the picture now asks for
 // (`r_quality` taken across 0 in the console, under a recording or a match joined as much as on
-// the window's own server): true asks the window to make it again, as `r_reload` does. Never
+// the window's own server), or any world without the 3D-card look's own textures now asks for that
+// look (look.hpp's `read_for_gl`): true asks the window to make it again, as `r_reload` does. Never
 // with no world, and not while a load is under way (`loading`), so one crossing asks once.
 bool look_stale(const WorldDraw* w, bool loading, bool loading_too = false);
 // Whether the last frame drew a figure in another's look, its own not being among those the

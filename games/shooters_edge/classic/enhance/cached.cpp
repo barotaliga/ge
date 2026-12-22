@@ -283,7 +283,8 @@ bool cached_rebake(const fs::path& dir, std::string_view name, size_t vertices, 
     return false;
   brush::Rebaked baked;
   std::string error;
-  if (!brush::read_rebaked(bytes, &baked, &error) || baked.lm.size() != vertices * 2) return false;
+  if (!brush::read_rebaked(bytes, &baked, &error)) return false;
+  if (vertices > 0 && baked.lm.size() != vertices * 2) return false;
   *out = std::move(baked);
   return true;
 }
