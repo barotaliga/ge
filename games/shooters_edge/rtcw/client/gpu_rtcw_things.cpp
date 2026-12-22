@@ -53,7 +53,6 @@ constexpr int32_t kLooking = 0x400000, kSmoking = 0x4000000, kBreathes = 0x400;
 constexpr int32_t kHatOff = 0x8000;
 constexpr int32_t kFiring = 0x100;  // the flag of one whose trigger is held
 constexpr int32_t kLoperStrikes = 0x8, kLoperCharged = 0x10000;  // a loper's flags
-constexpr float kLeastLight = 32;  // the light the kit adds to everything, of 255
 
 struct Size {
   uint32_t meshes = 0, vertices = 0, indices = 0;
@@ -126,7 +125,9 @@ class RtcwThings final : public WorldThings {
                   const gc::RtcwPosedFigure& posed);
   void add_light(const float (&at)[3], const float (&colour)[3], float reach);
   void add_model(const ThingsFrame& f, const RtcwSceneModel& told);
-  void place_model(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told);
+  void place_model(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told,
+                   float least_light = 0);
+  void light_items(const RtcwScene& scene, const RtcwGlowEye& eye);
   void read_pieces(const ThingsRead& r, const g3::LodFind& find, Figure& out);
   bool body_of(int32_t entity, RtcwHitBody* out) const;
   void add_pieces(const ThingsFrame& f);
@@ -158,6 +159,8 @@ class RtcwThings final : public WorldThings {
   std::unordered_map<int32_t, RtcwFigureMotion> motions_;  // by entity
   std::unordered_map<int32_t, Stood> stood_;               // by entity
   std::unordered_map<int32_t, RtcwGlowFade> glow_fades_;   // by entity
+  std::unordered_map<int32_t, RtcwGlowFade> item_fades_;   // by entity: looked at or not
+  std::unordered_map<int32_t, float> item_light_;          // by entity: the frame's even light
   std::unique_ptr<ge::brush::BrushTracer> tracer_;         // what stands before a glow
   const ge::brush::Map* traced_ = nullptr;                 // the map it traces
   uint32_t glow_material_ = g3::kNoMaterial;
@@ -459,12 +462,8 @@ void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
 
   const float lit[3] = {told.origin[0], told.origin[1], told.origin[2] + kLitOver};
   constexpr float kMapAxes[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-  ba::EntityLight light = ba::entity_light(f.map->light_grid, *f.look, lit, kMapAxes, list_.lights);
-  // Only items keep the light the kit adds all round.
-  for (size_t i = 0; i < 3; ++i) {
-    light.ambient[i] = std::max(0.0f, light.ambient[i] - f.look->light_scale * kLeastLight);
-    light.ambient_bytes[i] = static_cast<uint8_t>(light.ambient[i]);
-  }
+  const ba::EntityLight light =
+      ba::entity_light(f.map->light_grid, *f.look, lit, kMapAxes, list_.lights, 0);
   const auto first = static_cast<uint32_t>(list_.size());
   for (const gc::RtcwMesh& m : posed.meshes) {
     const auto row = materials_.find(m.material);
@@ -548,7 +547,11 @@ void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
   }
   if (at == models_.end()) return;
   const auto stand = models_.find(told.stand.model);
-  if (stand == models_.end()) return place_model(f, at->second, hung);
+  const auto lit = item_light_.find(told.entity);
+  const float least = told.item && lit != item_light_.end() ? lit->second
+                      : told.shone                          ? 1.0f
+                                                            : 0.0f;
+  if (stand == models_.end()) return place_model(f, at->second, hung, least);
   // On its stand, which itself is not seen; without the tag asked for, where the stand is.
   hung.axes = told.stand.axes;
   std::string tag = "tag_stand";
@@ -561,10 +564,21 @@ void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
     std::ranges::copy(place.origin, std::begin(hung.origin));
     hung.axes = place.axis;
   }
-  place_model(f, at->second, hung);
+  place_model(f, at->second, hung, least);
 }
 
-void RtcwThings::place_model(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told) {
+// An item the eye rests on brightens.
+void RtcwThings::light_items(const RtcwScene& scene, const RtcwGlowEye& eye) {
+  item_light_.clear();
+  for (const RtcwSceneModel& told : scene.models) {
+    if (!told.item) continue;
+    const bool seen = rtcw_looks_at(eye, told.origin) && in_sight(scene, eye.at, told.origin);
+    item_light_[told.entity] = step_rtcw_find(item_fades_[told.entity], seen, scene.time_ms);
+  }
+}
+
+void RtcwThings::place_model(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told,
+                             float least_light) {
   Size size = size_of(model.lod);
   size.meshes *= 2, size.vertices *= 2, size.indices *= 2;  // a view through a mirror has its own
   if (!fits(size)) return;
@@ -577,6 +591,7 @@ void RtcwThings::place_model(const ThingsFrame& f, const Model& model, const Rtc
   std::copy_n(told.origin, 3, on.place.origin.begin());
   on.place.axis = told.axes;
   on.lit_at = on.place.origin;
+  on.least_light = least_light;
   g3::add_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
   used_.meshes += size.meshes;
   used_.vertices += size.vertices;
@@ -870,6 +885,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   const RtcwGlowEye eye = glow_eye(*f.eye);
   step_trails(f, *scene, eye);
   step_beams(f, *scene, eye);
+  light_items(*scene, eye);
   air_.step(*scene, *tracer_, targets(*scene), eye, dice_);
   for (const RtcwTrailLight& l : air_.lights()) add_light(l.at, l.colour, l.reach);
   list_.lights = lights_;

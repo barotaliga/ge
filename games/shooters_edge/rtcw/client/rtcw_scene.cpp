@@ -362,6 +362,7 @@ void add_item(Told& t) {
   const size_t before = t.out.models.size();
   add_model(t, model, axes, false, true);
   if (t.out.models.size() == before) return;
+  t.out.models.back().item = true;
   t.out.models.back().treasure = item.kind == gc::kRtcwItemTreasure;
   t.out.models.back().stand = stand;
   t.out.models.back().instead = instead;
