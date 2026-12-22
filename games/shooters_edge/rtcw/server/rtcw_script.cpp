@@ -92,6 +92,12 @@ constexpr Named kEntityActions[] = {
     {"mu_stop", static_cast<uint8_t>(EA::kMusicStop)},
     {"mu_fade", static_cast<uint8_t>(EA::kMusicFade)},
     {"mu_queue", static_cast<uint8_t>(EA::kMusicQueue)},
+    {"wm_objective_short_axis_desc", static_cast<uint8_t>(EA::kObjectiveShortAxisText)},
+    {"wm_objective_short_allied_desc", static_cast<uint8_t>(EA::kObjectiveShortAlliedText)},
+    {"wm_objective_image", static_cast<uint8_t>(EA::kObjectiveImage)},
+    {"wm_set_defending_team", static_cast<uint8_t>(EA::kSetDefendingTeam)},
+    {"wm_overview_image", static_cast<uint8_t>(EA::kOverviewImage)},
+    {"remove", static_cast<uint8_t>(EA::kRemove)},
 };
 static_assert(std::size(kEntityActions) == static_cast<size_t>(EA::kCount));
 

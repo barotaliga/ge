@@ -33,7 +33,6 @@ constexpr std::array<Words, size_t(RtcwDoorNoise::kCount)> kWords = {{
     {"loopo", "loopo", "loopo"},     // while it opens
     {"loopc", "loopc", "loopc"},     // while it shuts
 }};
-constexpr int32_t kMpEventSound = 67, kMpTextSounds = 320;  // multiplayer's numbers
 constexpr std::string_view kClick = "sound/movers/switches/butn2.wav";
 
 // The noise of one that starts open: it says what the other way would.
@@ -166,19 +165,16 @@ void rtcw_door_noises(RtcwGameRules& r) {
 }
 
 void rtcw_sounds_told(RtcwGameRules& r) {
-  const bool single = r.game.single();
-  const int32_t first = single ? kRtcwSpTextSounds : kMpTextSounds;
   std::erase_if(r.speaking, [&](int32_t n) {
     RtcwEnt& e = r.game.ents[size_t(n)];
     rtcw_hush(r, e);
     return e.r.event_time == 0;
   });
   for (const RtcwAnimSound& s : std::exchange(r.game.anims.sounds, {})) {
-    const int32_t n = rtcw_file_number(r, first, s.sound);
+    const int32_t n = rtcw_file_number(r, kRtcwSpTextSounds, s.sound);
     if (n == 0 || s.slot < 0 || s.slot >= int32_t(r.game.ents.size())) continue;
     if (s.slot < kRtcwGameClients) {
-      gc::rtcw_add_event(r.game.clients[size_t(s.slot)], single ? kRtcwSpEventSound : kMpEventSound,
-                         n);
+      rtcw_tell_player(r, s.slot, kRtcwSpEventSound, n);
       continue;
     }
     rtcw_tell_on(r, r.game.ents[size_t(s.slot)], kRtcwSpEventSound, n);

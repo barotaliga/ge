@@ -38,6 +38,9 @@ struct RtcwGunPost {
   int32_t strained_at = 0;    // ms: its character first pulled past its arc, 0: it does not
   int32_t flash = -1;         // the entity of the flame at its muzzle
   int32_t flash_until = 0;    // ms
+  // A match's alone.
+  ge::shooter::Vec3f taken_from;  // where its user stood as it took the gun
+  int32_t swings_until = 0;       // ms: it turns, after its user or to its rest, until then
 };
 
 inline RtcwGunPost* rtcw_gun_at(std::vector<RtcwGunPost>& guns, int32_t entity) {
