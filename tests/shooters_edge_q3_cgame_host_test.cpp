@@ -287,13 +287,13 @@ TEST(a_setting_spelled_with_the_games_own_values_reads_in_them) {
   cvars.add({.name = "crosshair_size", .fallback = "1"});
   CHECK(cvars.add_mapped_synonym("cg_draw2D", "scr_draw2d", {{"0", "0"}, {"1", "2"}}));
   CHECK(cvars.add_scaled_synonym("cg_crosshairSize", "crosshair_size", 24));
-  cvars.set("crosshair_size", "2");
+  cvars.set("crosshair_size", "2", ge::console::Source::code);
   sv::Q3ModuleCore m;
   m.host.cvars = &cvars;
   CHECK(sv::q3vm::setting_value(m, "cg_draw2D") == "1");
   sv::q3vm::register_setting(m, 0, "cg_crosshairSize", "24");
   CHECK(sv::q3vm::setting_value(m, "cg_crosshairSize") == "48");
-  cvars.set("scr_draw2d", "0");
+  cvars.set("scr_draw2d", "0", ge::console::Source::code);
   sv::q3vm::register_setting(m, 0, "cg_draw2D", "1");
   CHECK(sv::q3vm::setting_value(m, "cg_draw2D") == "0");
 }
