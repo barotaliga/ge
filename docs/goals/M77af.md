@@ -1,4 +1,4 @@
-Status: in progress
+Status: done
 Milestone: **The scene behind the sky in the 46 family's classic picture**: a small model of the far land somewhere in a map, drawn from its own point under every frame, in a fog of its own
 Exit: `brush/app/distance_fog.hpp` (`SkyScene`, `FrameFog::scene`, `view_fog`); drawn by `material_draw` in the frame, a portal's view and all; a frame without one costs and draws as before
 Labs: `q3-look` (`--sky-scene`, `--scene-fog`)
@@ -11,5 +11,5 @@ scene's own fog, which stands there in place of the air's, and with none nothing
 The buffers grow by a view's room on the first frame that has a scene, so a map without one keeps
 its size. Test: `tests/brush_distance_fog_test.cpp`.
 
-Next: Return to Castle Wolfenstein's module names the scene of a map that has one (the port's side).
+Return to Castle Wolfenstein names the scene of a map that has one (M77g).
 The modern look draws none yet.
