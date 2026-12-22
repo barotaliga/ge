@@ -349,6 +349,7 @@ void add_world_cvars(ge::console::Console& con, Picture& picture) {
   ge::classic::classic_mode(
       bind(cv,
            {.name = "r_farland_warm",
+            .flags = gc::kArchive,
             .help = "How much warmer the far land's air is than its own, in degrees C.",
             .min = -40,
             .max = 40,

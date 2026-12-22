@@ -11,6 +11,8 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooters_edge/rtcw/server/rtcw_entity.hpp"
@@ -44,5 +46,11 @@ void rtcw_tell_on(RtcwGameRules& r, RtcwEnt& e, int32_t event, int32_t parm);
 void rtcw_hush(RtcwGameRules& r, RtcwEnt& e);
 // Each frame: what has been told for a second falls silent.
 void rtcw_told_frame(RtcwGameRules& r);
+
+// Config text `n`, sent to the clients when it changes.
+void rtcw_set_text(RtcwGameRules& r, int32_t n, std::string text);
+// The number a client loads the file `name` by, from the texts after `first`; 0 with none left.
+int32_t rtcw_file_number(RtcwGameRules& r, int32_t first, std::string_view name,
+                         int32_t most = 256);
 
 }  // namespace shooters_edge::server

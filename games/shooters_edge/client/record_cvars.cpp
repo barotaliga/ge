@@ -14,6 +14,7 @@ void bind_record_cvars(ge::console::Console& console, RecordSettings& s) {
   console.cvars().bind(
       {.name = "demo_pack",
        .fallback = "1",
+       .flags = ge::console::kArchive,
        .help = "Whether recordings are packed as they are written, about 9 times smaller.",
        .kind = ge::console::CvarKind::integer,
        .min = 0,
@@ -22,6 +23,7 @@ void bind_record_cvars(ge::console::Console& console, RecordSettings& s) {
       &s.pack);
   console.cvars().bind({.name = "demo_pack_level",
                         .fallback = "19",
+                        .flags = ge::console::kArchive,
                         .help = "How hard a packed recording is squeezed as it is written.",
                         .kind = ge::console::CvarKind::integer,
                         .min = 1,

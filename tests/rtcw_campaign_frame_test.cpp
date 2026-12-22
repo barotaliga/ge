@@ -204,7 +204,7 @@ TEST(casts_join_and_look) {
   const sv::RtcwEnt& hans = game.ents[1];
   CHECK(hans.s.number == 1 && hans.s.type == gc::kRtcwTypePlayer);
   CHECK(hans.r.origin.z == 9.0f && hans.r.linked);
-  CHECK(game.ents[2].r.linked);  // fritz waits asleep for his script, standing there solid
+  CHECK(!game.ents[2].r.linked);  // fritz waits asleep for his script, not there to anyone
   CHECK(c.blocks[1].keeps_place && !c.blocks[2].keeps_place);      // hans is asked to step aside
   CHECK(game.ents[static_cast<size_t>(spawner)].r.contents == 0);  // the spawner is gone
   CHECK(game.clients[1].stats[gc::kRtcwStatHealth] > 0);

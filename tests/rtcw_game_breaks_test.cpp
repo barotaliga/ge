@@ -196,3 +196,29 @@ TEST(what_breaks_uses_what_it_names) {
   const int32_t health = t.r->game.clients[0].stats[gc::kRtcwStatHealth];
   CHECK_MSG(health < 90 && health > 0, "the player has " + std::to_string(health));
 }
+
+// What only touches is no wall: the player's own triggers, the characters' and a scripted brush.
+TEST(brushes_that_only_touch_stop_nobody_and_some_wait_to_be_used) {
+  struct Made {
+    const char* keys;
+    int32_t contents;
+    bool there;
+  };
+  constexpr int32_t kAll = -1;
+  for (const Made& m :
+       {Made{R"("classname" "ai_trigger" "ainame" "player" "target" "x")", gc::kRtcwTrigger, true},
+        Made{R"("classname" "ai_trigger" "ainame" "player" "target" "x" "spawnflags" "1")",
+             gc::kRtcwTrigger, false},
+        Made{R"("classname" "func_invisible_user")", gc::kRtcwTrigger, true},
+        Made{R"("classname" "script_mover" "scriptname" "a")", 0, true},
+        Made{R"("classname" "script_mover" "scriptname" "a" "spawnflags" "3")", gc::kRtcwSolid,
+             false},
+        Made{R"("classname" "func_static")", kAll, true}}) {
+    Lane t({m.keys});
+    CHECK_MSG(t.pane(1).r.contents == m.contents, m.keys);
+    CHECK_MSG(t.pane(1).r.linked == m.there, m.keys);
+    sv::rtcw_use_entity(*t.r, sv::kRtcwSpFirstEntity + 1, 0);
+    // A static brush used is there no more; what waited is there from now on.
+    CHECK_MSG(t.pane(1).r.linked == (m.contents != kAll), m.keys);
+  }
+}

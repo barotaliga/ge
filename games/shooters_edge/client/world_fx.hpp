@@ -565,7 +565,6 @@ struct FxFrame {
   // Quake II's: the rules' own tint (`rules_blend`), drawn as it is in place of `screen`'s: the
   // whole of it in `blend`, and where the damage flash came apart (`damage`'s share above 0) the
   // rest in `apart`, for a window that draws the flash as a frame round the view.
-  bool rules_blend = false;
   double apart[4] = {0, 0, 0, 0}, damage[4] = {0, 0, 0, 0};
   std::vector<Placed> models;  // the entities with a model (world_models.hpp)
   int own_entity = 1;          // the player whose eyes these are (FxScene::own), 0 none
@@ -611,7 +610,8 @@ struct FxFrame {
   Placed self;
   // FxState::held as this frame had it (a game's own drawer places its own gun by it); null: none.
   const view::ViewSettings* held = nullptr;
-  float held_shown = 1;  // the weapon in hand's warp: the local player's arrival
+  float held_shown = 1;      // the weapon in hand's warp: the local player's arrival
+  bool rules_blend = false;  // the rules' own tint is what `blend` holds (above)
   bool gore = false;  // r_gore: bursting bodies are torn from their own models (RagdollWorld::gore)
   // Whether the server allows see-through liquids (look.hpp's `watervis_allowed`; a demo always).
   bool see_through = true;

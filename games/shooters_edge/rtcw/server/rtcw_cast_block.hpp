@@ -34,7 +34,9 @@
 // - **After a client's move** (the player's or a character's): a character it touched and is
 //   aware of (directly seen, by its reaction) sees it at once; one of its side standing still
 //   (under 5), not keeping its place and not already asked within the next 0.1 s is asked to step
-//   aside (`rtcw_cast_makes_way`) and walks for a second to where its search, with no goal, found.
+//   aside (`rtcw_cast_makes_way`) and walks for a second to where its search found: with no goal,
+//   or, following a leader (rtcw_campaign_company.hpp), on towards that leader, which may ask it
+//   on the move too.
 //   A character touching a brush mover uses it (`rtcw_cast_uses`), as doors are opened, unless it
 //   is a static brush, a button, a prop or a leading tram car that can be broken (health under
 //   999).
@@ -42,8 +44,7 @@
 // - **Running from a danger** (rtcw_cast_danger.hpp), the search tries every way, goal or not, and
 //   the best end is the one furthest from the danger.
 //
-// Not yet: the enemy it keeps in sight (fights), the leader a follower
-// heads for while it steps aside (it searches with no goal), and swimming.
+// Not yet: the enemy it keeps in sight (fights), and swimming.
 //
 // ge:summary Return to Castle Wolfenstein's character blocked on its way: the look, the step aside
 // ge:keywords rtcw cast blocked avoid obstruction step-aside predict-movement noavoid

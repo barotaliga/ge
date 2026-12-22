@@ -1,7 +1,8 @@
 // games/shooters_edge/classic/game_configs.hpp: a game's own config is config.<game>.cfg in its
 // settings folder; cfg_save_game writes it and the automatic save keeps it, a named one changes
 // only when saved again; cfg_load_game reads either; cfg_reset_game puts this game's settings back,
-// deletes its config and saves, keeping the games set up; cfg_reset deletes everything, games too.
+// its own config saying so, and saves, keeping the games set up; cfg_reset deletes everything,
+// games too.
 //
 // ge:summary Test: a classic game's own config saved, kept, loaded and reset
 // ge:keywords test game-config cfg_save_game cfg_load_game cfg_reset_game config-layer
@@ -89,6 +90,42 @@ TEST(the_game_config_is_saved_kept_by_the_automatic_save_and_named_ones_only_by_
   CHECK(f.con.output().back().find("no nobody.cfg") != std::string::npos);
 }
 
+TEST(a_setting_or_key_put_back_to_its_default_in_one_game_stands_over_the_series_config) {
+  Fixture f("ge_classic_game_configs_default");
+  f.type("bind x \"echo game\"");
+  f.con.binds().keep_defaults();
+  // The series' config: another mouse speed and another key.
+  f.type("sensitivity 5");
+  f.type("bind x \"echo mine\"");
+  ge::classic::note_series_config(f.con);
+  f.type("cfg_save_game");
+  f.type("sensitivity 3");
+  f.type("bind x \"echo game\"");
+  CHECK(ge::classic::save_game_config(f.con));
+  // The next start: the series' config, then the game's own over it, twice over.
+  for (int start = 0; start < 2; ++start) {
+    f.type("sensitivity 5");
+    f.type("bind x \"echo mine\"");
+    ge::classic::note_series_config(f.con);
+    CHECK(ge::classic::run_game_config(f.con));
+    CHECK_MSG(f.value() == "3", f.file("config.baseq3.cfg"));
+    CHECK(f.con.binds().get(gc::BindMode::game, "x") == "echo game");
+    CHECK(ge::classic::save_game_config(f.con));
+  }
+  // The game reset: nothing is the player's any more, the default they chose included.
+  f.type("cfg_reset_game");
+  CHECK(ge::classic::save_game_config(f.con));
+  // The next start: the series' config is as it was for the other games, this one at its defaults.
+  f.type("sensitivity 5");
+  f.type("bind x \"echo mine\"");
+  CHECK(ge::classic::run_game_config(f.con));
+  CHECK_MSG(f.value() == "3", f.file("config.baseq3.cfg"));
+  CHECK(f.con.binds().get(gc::BindMode::game, "x") == "echo game");
+  f.type("cfg_reset_game");
+  CHECK(!f.con.cvars().find("sensitivity")->explicit_set);  // the next game's default reaches it
+  CHECK_MSG(f.con.save_text().find("sensitivity") == std::string::npos, f.con.save_text());
+}
+
 TEST(resetting_the_game_keeps_the_games_and_resetting_everything_forgets_them) {
   Fixture f("ge_classic_game_configs_reset");
   f.type("fs_basegame q3");
@@ -98,8 +135,8 @@ TEST(resetting_the_game_keeps_the_games_and_resetting_everything_forgets_them) {
   f.type("cfg_reset_game empezar");  // a named one: deleted, nothing else
   CHECK(!fs::exists(f.dir / "empezar.cfg"));
   CHECK(f.saves == 0 && f.value() == "5");
-  f.type("cfg_reset_game");  // this game's settings back, its config gone, the game kept, saved
-  CHECK(!ge::classic::has_game_config(f.con));
+  f.type("cfg_reset_game");                    // this game's settings back, the game kept, saved
+  CHECK(ge::classic::has_game_config(f.con));  // for its defaults to stand over the series' config
   CHECK(f.value() == "3" && f.saves == 1 && f.reloads == 0);
   CHECK(f.con.cvars().find("fs_basegame")->value == "q3");
   CHECK_MSG(f.con.output().back() ==

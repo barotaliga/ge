@@ -19,6 +19,9 @@
 #include "shooters_edge/rtcw/defs/rtcw_anim_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_guard.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_heinrich.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_powers.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_voice.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 
 namespace shooters_edge::server {
@@ -78,9 +81,7 @@ float own_range(const RtcwThinker& t) {
 }
 
 void sounds(const RtcwThinker& t, int32_t from, Sound sound) {
-  const std::string_view name =
-      gc::rtcw_cast_row(t.cast.setup.character).sounds[static_cast<size_t>(sound)];
-  if (!name.empty()) t.game.anims.sounds.push_back({from, std::string(name)});
+  rtcw_campaign_voice(t.game, t.c, t.slot, sound, from);
 }
 
 // A line from `a` to `b` that ends on its enemy: what it met.
@@ -97,18 +98,6 @@ bool meets(const RtcwThinker& t, sh::Vec3f a, sh::Vec3f b, RtcwStrike& s) {
   return true;
 }
 
-// The blow along its view from its hand, in whole units.
-bool reaches_out(const RtcwThinker& t, float reach, RtcwStrike& s) {
-  constexpr float kAside = 6, kBelow = 4;
-  const gc::RtcwPlayerState& ps = t.ps();
-  const sh::ViewAxes view =
-      sh::angle_vectors({ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
-  const sh::Vec3f at = t.origin() + sh::Vec3f{0, 0, static_cast<float>(ps.view_height)} +
-                       view.right * kAside - view.up * kBelow;
-  const sh::Vec3f hand{std::nearbyint(at.x), std::nearbyint(at.y), std::nearbyint(at.z)};
-  return meets(t, hand, hand + view.forward * reach, s);
-}
-
 // The gap between its box and its enemy's, were the enemy at `at`.
 float gap_to(const RtcwThinker& t, sh::Vec3f at) {
   return sh::length(at - t.origin()) - enemy_of(t).body.maxs.x - t.ps().maxs[0];
@@ -120,8 +109,8 @@ void blow_falls(const RtcwThinker& t, const Swings& of, const Swing& swing) {
   RtcwStrike s;
   const float reach = own_range(t) + of.past;
   const sh::Vec3f at = enemy_of(t).body.origin;
-  const bool lands =
-      is_helga(t) ? gap_to(t, at) < reach && meets(t, t.origin(), at, s) : reaches_out(t, reach, s);
+  const bool lands = is_helga(t) ? gap_to(t, at) < reach && meets(t, t.origin(), at, s)
+                                 : rtcw_campaign_blow_meets(t, reach, s);
   if (lands) {
     s.damage = swing.damage;
     t.c.strikes.push_back(s);
@@ -200,7 +189,7 @@ void kicks(const RtcwThinker& t) {
   if (t.think().changed_at >= t.now() - kFootOutMs) return;
   own(t).struck = 1;
   RtcwStrike s;
-  if (!reaches_out(t, own_range(t) + kPast, s)) return;
+  if (!rtcw_campaign_blow_meets(t, own_range(t) + kPast, s)) return;
   s.damage = kDamage;
   s.way = sh::angle_vectors(t.drive().view).forward;
   s.thrown = sh::Vec3f{s.way.x, s.way.y, kLift} * kThrown;
@@ -208,6 +197,17 @@ void kicks(const RtcwThinker& t) {
 }
 
 }  // namespace
+
+bool rtcw_campaign_blow_meets(const RtcwThinker& t, float reach, RtcwStrike& s) {
+  constexpr float kAside = 6, kBelow = 4;
+  const gc::RtcwPlayerState& ps = t.ps();
+  const sh::ViewAxes view =
+      sh::angle_vectors({ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
+  const sh::Vec3f at = t.origin() + sh::Vec3f{0, 0, static_cast<float>(ps.view_height)} +
+                       view.right * kAside - view.up * kBelow;
+  const sh::Vec3f hand{std::nearbyint(at.x), std::nearbyint(at.y), std::nearbyint(at.z)};
+  return meets(t, hand, hand + view.forward * reach, s);
+}
 
 void rtcw_campaign_cries(const RtcwThinker& t) {
   constexpr int32_t kRestMs = 5000, kQuietThrows = 4;
@@ -241,6 +241,8 @@ bool rtcw_campaign_own_move_start(const RtcwThinker& t, Move move) {
     case Move::kBlackGuardKick:
       break;
     default:
+      if (rtcw_campaign_is_power(move)) return rtcw_campaign_power_start(t, move);
+      if (rtcw_campaign_is_heinrichs(move)) return rtcw_campaign_heinrich_start(t, move);
       ++t.c.waiting;  // its step is not in yet
       return false;
   }
@@ -278,13 +280,18 @@ void rtcw_campaign_own_move(const RtcwThinker& t) {
     case Move::kWarriorDefense:
       return rtcw_campaign_guard(t);
     default:
+      if (rtcw_campaign_is_power(own(t).move)) return rtcw_campaign_power(t);
+      if (rtcw_campaign_is_heinrichs(own(t).move)) return rtcw_campaign_heinrich(t);
       return rtcw_campaign_fight_or_idle(t);
   }
 }
 
 bool rtcw_campaign_own_move_holds(const RtcwCampaign& c, int32_t slot) {
   const auto at = static_cast<size_t>(slot);
-  return c.thinks[at].func == RtcwCastFunc::kOwnMove && c.own_moves[at].move == Move::kHelgaMelee;
+  const Move move = c.own_moves[at].move;
+  return c.thinks[at].func == RtcwCastFunc::kOwnMove &&
+         (move == Move::kHelgaMelee || move == Move::kHelgaSpirit ||
+          rtcw_campaign_is_heinrichs(move));
 }
 
 }  // namespace shooters_edge::server

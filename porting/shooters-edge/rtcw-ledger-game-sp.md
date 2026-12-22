@@ -34,7 +34,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.info_notnull_big | info_notnull_big | an info_notnull with a larger box for editing | game | missing | rank 3:  |
 | ent.info_camp | info_camp | positional target for tools, removed in game | game | missing | rank 3:  |
 | ent.func_plat | func_plat | a lift that rises when stood on; lip 8, height from model, speed 200, dmg 2 | game | missing | rank 2:  |
-| ent.func_button | func_button | moves along its angle when touched or shot, fires targets, returns after wait 1; speed 40, lip 4; flags TOUCH STAYOPEN | game | missing | rank 1:  |
+| ent.func_button | func_button | moves along its angle when touched or shot, fires targets, returns after wait 1; speed 40, lip 4; flags TOUCH STAYOPEN | game | partial | rtcw/server/rtcw_game_doors.cpp; opening when shot is not in |
 | ent.func_explosive | func_explosive | a breakable brush that bursts into debris of a type (glass wood metal gibs brick rock fabric), with optional radius damage, an item, a sound, leaks; health 100, mass 75; flags START_INVIS TOUCHABLE USESHADER LOWGRAV NOBLOCKAAS EXPLO (only explosives hurt it) DYNOMITE (only dynamite) | game | partial | spawn, health, what hurts it, touch, breaking, its blast, sound and debris told to the client in rtcw/server/rtcw_game_breaks.cpp; the leaks, the pieces drawn at the client and the freed bot path missing (rank 1 for the rest) |
 | ent.func_door | func_door | sliding door; key (-1 locked, n needs key n), speed 100, closespeed, wait 3, lip 8, dmg 2, health (shoot open), team sync, noisescale for AI hearing, type 0-7 picks the sound set; flags START_OPEN TOGGLE CRUSHER TOUCH SHOOT-THRU (with shoot_thru_scale) | game | missing | rank 1:  |
 | ent.func_door_rotating | func_door_rotating | hinged door turning degrees (90) in time ms or at speed; kickable by the player; key, type sound sets, team; flags TOGGLE X_AXIS Y_AXIS REVERSE FORCE (opens though blocked) STAYOPEN | game | missing | rank 1:  |
@@ -48,42 +48,42 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.func_train_rotating | func_train_rotating | a train that also rotates per corner (rotate, duration); flags START_ON TOGGLE BLOCK_STOPS | game | missing | rank 2:  |
 | ent.func_train_particles | func_train_particles | a train that carries a swarm of bat particles (health = count 16); flags START_ON TOGGLE | game | missing | rank 3:  |
 | ent.func_bats | func_bats | a swarm of bats (count 10) flying waypoints in a radius at speed 300; end map spirits mode with wait, target, delay; flags START_ON TOGGLE END_OUTER | game | missing | rank 3:  |
-| ent.func_timer | func_timer | fires its targets every wait seconds plus random; used to toggle; flag START_ON | game | missing | rank 2:  |
+| ent.func_timer | func_timer | fires its targets every wait seconds plus random; used to toggle; flag START_ON | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.func_tramcar | func_tramcar | a chained train car group with a leader, damageable unless health 999; flags START_ON TOGGLE LEADER | game | missing | rank 2: tram level |
-| ent.func_invisible_user | func_invisible_user | an unseen brush the player activates (use key) to fire its target; delay, offnoise, cursorhint override; flags STARTOFF HAS_USER NO_OFF_NOISE NOT_KICKABLE | game | missing | rank 1: scripted switches |
+| ent.func_invisible_user | func_invisible_user | an unseen brush the player activates (use key) to fire its target; delay, offnoise, cursorhint override; flags STARTOFF HAS_USER NO_OFF_NOISE NOT_KICKABLE | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.func_group | func_group | editor grouping; becomes world brushes, nothing spawns | game | done | rtcw/server/rtcw_spawn.cpp (frees itself at spawn) |
-| ent.trigger_always | trigger_always | fires its targets once at level start | game | missing | rank 2:  |
-| ent.trigger_multiple | trigger_multiple | a repeatable touch volume firing targets, wait 0.5 (-1 once), random; flag AI_Touch lets AI fire it | game | missing | rank 1:  |
-| ent.trigger_once | trigger_once | a touch volume that fires once then goes; flag AI_Touch | game | missing | rank 1:  |
-| ent.trigger_push | trigger_push | throws the toucher to a target_position apex, predicted; flags TOGGLE REMOVEAFTERTOUCH PUSHPLAYERONLY | game | missing | rank 3:  |
+| ent.trigger_always | trigger_always | fires its targets once at level start | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.trigger_multiple | trigger_multiple | a repeatable touch volume firing targets, wait 0.5 (-1 once), random; flag AI_Touch lets AI fire it | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.trigger_once | trigger_once | a touch volume that fires once then goes; flag AI_Touch | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.trigger_push | trigger_push | throws the toucher to a target_position apex, predicted; flags TOGGLE REMOVEAFTERTOUCH PUSHPLAYERONLY | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.trigger_teleport | trigger_teleport | teleports the toucher to its target, predicted | game | missing | rank 3:  |
-| ent.trigger_hurt | trigger_hurt | hurts whoever touches by dmg each server frame; used to toggle; flags START_OFF PLAYER_ONLY SILENT NO_PROTECTION SLOW ONCE | game | missing | rank 1:  |
-| ent.trigger_deathCheck | trigger_deathCheck | fires its target when the named AI dies in it via its alertentity; flag GIBFLAG (never if gibbed) | game | missing | rank 2:  |
-| ent.trigger_aidoor | trigger_aidoor | placed on each side of a door so AI can open it and not get stuck | game | missing | rank 1: AI cannot pass doors without it |
+| ent.trigger_hurt | trigger_hurt | hurts whoever touches by dmg each server frame; used to toggle; flags START_OFF PLAYER_ONLY SILENT NO_PROTECTION SLOW ONCE | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.trigger_deathCheck | trigger_deathCheck | fires its target when the named AI dies in it via its alertentity; flag GIBFLAG (never if gibbed) | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.trigger_aidoor | trigger_aidoor | placed on each side of a door so AI can open it and not get stuck | game | done | rtcw/server/rtcw_game_switches.cpp, rtcw_campaign_doorway.cpp |
 | ent.trigger_flagonly | trigger_flagonly | fires only for a player carrying the right flag, calls the object's death script; flags RED_FLAG BLUE_FLAG | game | missing | rank 3: multiplayer leftover |
 | ent.trigger_objective_info | trigger_objective_info | players inside see a near-objective message for objective count; flags AXIS_OBJECTIVE ALLIED_OBJECTIVE | game | missing | rank 3: multiplayer leftover |
 | ent.target_give | target_give | gives the activator every item it targets | game | missing | rank 2:  |
 | ent.target_remove_powerups | target_remove_powerups | strips the activator's powerups | game | missing | rank 3:  |
-| ent.target_delay | target_delay | fires targets after wait seconds plus or minus random | game | missing | rank 1:  |
-| ent.target_speaker | target_speaker | plays noise once per use, or a toggled loop; wait/random auto-retrigger; flags LOOPED_ON LOOPED_OFF GLOBAL ACTIVATOR VIS_MULTIPLE NO_PVS | game | missing | rank 1:  |
+| ent.target_delay | target_delay | fires targets after wait seconds plus or minus random | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.target_speaker | target_speaker | plays noise once per use, or a toggled loop; wait/random auto-retrigger; flags LOOPED_ON LOOPED_OFF GLOBAL ACTIVATOR VIS_MULTIPLE NO_PVS | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.target_print | target_print | prints its message centred to all, a team, or only the activator; flags redteam blueteam private | game | missing | rank 2:  |
 | ent.target_laser | target_laser | a damaging laser at a target or direction while on; flag START_ON | game | missing | rank 3:  |
 | ent.target_score | target_score | adds count points (1) to the activator's score | game | missing | rank 3:  |
 | ent.target_teleporter | target_teleporter | teleports the activator to its target | game | missing | rank 3:  |
-| ent.target_relay | target_relay | fires its targets; can need or take a key (1-16), pick one at random, play lockednoise; flags RED_ONLY BLUE_ONLY RANDOM NOKEY_ONLY TAKE_KEY NO_LOCKED_NOISE | game | missing | rank 1:  |
-| ent.target_kill | target_kill | kills the activator, or its targets; flag kill_user_too | game | missing | rank 2:  |
+| ent.target_relay | target_relay | fires its targets; can need or take a key (1-16), pick one at random, play lockednoise; flags RED_ONLY BLUE_ONLY RANDOM NOKEY_ONLY TAKE_KEY NO_LOCKED_NOISE | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.target_kill | target_kill | kills the activator, or its targets; flag kill_user_too | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.target_position | target_position | a positional target, same as info_notnull | game | missing | rank 2:  |
 | ent.target_location | target_location | names a place (message) with a colour count 0-7 for location readouts | game | missing | rank 3:  |
 | ent.target_push | target_push | pushes the activator along angle or to an apex at speed 1000; flag bouncepad | game | missing | rank 3:  |
-| ent.target_script_trigger | target_script_trigger | when used, runs the trigger event named by target in the script of the entity named by aiName | game | missing | rank 1: script glue |
-| ent.target_alarm | target_alarm | acts as a relay (alarm not done) | game | missing | rank 3:  |
-| ent.target_counter | target_counter | adds to the counter it points at (count) | game | missing | rank 3:  |
-| ent.target_lock | target_lock | sets the targeted door to need key n (key) | game | missing | rank 2:  |
+| ent.target_script_trigger | target_script_trigger | when used, runs the trigger event named by target in the script of the entity named by aiName | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.target_alarm | target_alarm | acts as a relay (alarm not done) | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.target_counter | target_counter | adds to the counter it points at (count) | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.target_lock | target_lock | sets the targeted door to need key n (key) | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.target_effect | target_effect | an effect burst when used: debris of mass, radius dmg, rubble type, shader; flags TNT explode smoke rubble gore lowgrav debris player_damage | game | partial | told with its mass, kind and blast in rtcw/server/rtcw_game_breaks.cpp; its shader, and the pieces drawn at the client missing (rank 1 for the rest) |
-| ent.target_fog | target_fog | changes the fog colour and distance (or density) when used; 0 gives control back to the sky shader | game | missing | rank 2:  |
+| ent.target_fog | target_fog | changes the fog colour and distance (or density) when used; 0 gives control back to the sky shader | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.target_autosave | target_autosave | saves the game to the autosave slot when triggered, then removes itself | game | missing | rank 1: campaign autosaves |
-| ent.target_smoke | target_smoke | emits smoke puffs with delay, size, duration; flags Black White SmokeON Gravity STEAM | game | missing | rank 2:  |
-| ent.target_rumble | target_rumble | shakes the view for wait 2 s, pitch and yaw 1-10 (5); flag STARTOFF | game | missing | rank 2:  |
+| ent.target_smoke | target_smoke | emits smoke puffs with delay, size, duration; flags Black White SmokeON Gravity STEAM | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.target_rumble | target_rumble | shakes the view for wait 2 s, pitch and yaw 1-10 (5); flag STARTOFF | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.light | light | a map compiler light; removed in game | game | missing | rank 3:  |
 | ent.lightJunior | lightJunior | a compiler light that lights only models; removed in game | game | missing | rank 3:  |
 | ent.path_corner | path_corner | a waypoint for trains and plane tracks; speed, wait, count2 for truck gears; flags STOP END REVERSE | game | missing | rank 2:  |
@@ -92,26 +92,26 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.misc_gamemodel | misc_gamemodel | a model placed at run time with modelscale(_vec), a solid trunk (trunk, trunkheight); flag ORIENT_LOD | game | missing | rank 2:  |
 | ent.misc_portal_surface | misc_portal_surface | the nearest portal surface shows the targeted portal camera, or a mirror | game | missing | rank 2:  |
 | ent.misc_portal_camera | misc_portal_camera | the view a portal surface shows; roll; flags slowrotate fastrotate | game | missing | rank 2:  |
-| ent.misc_vis_dummy | misc_vis_dummy | when it is in the player's view set, its target is kept active | game | missing | rank 3:  |
-| ent.misc_vis_dummy_multiple | misc_vis_dummy_multiple | the same, for many speakers targeting it | game | missing | rank 3:  |
+| ent.misc_vis_dummy | misc_vis_dummy | when it is in the player's view set, its target is kept active | game | done | rtcw/server/rtcw_game_lights.cpp |
+| ent.misc_vis_dummy_multiple | misc_vis_dummy_multiple | the same, for many speakers targeting it | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.misc_light_surface | misc_light_surface | limits a targeting light to the nearest surface | game | missing | rank 3:  |
 | ent.misc_grabber_trap | misc_grabber_trap | a ceiling grabber that wakes within adist 64 and swipes within bdist 32 for dmg 10; health 100, range 64 | game | missing | rank 3:  |
-| ent.misc_spotlight | misc_spotlight | a spotlight following a camera spline; flags START_ON BACK_AND_FORTH | game | missing | rank 3:  |
+| ent.misc_spotlight | misc_spotlight | a spotlight following a camera spline; flags START_ON BACK_AND_FORTH | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.misc_mg42 | misc_mg42 | a mounted machine gun the player or AI can man; harc 115, varc 45, grabarc, health 50, damage for AI users, accuracy; flags HIGH NOTRIPOD | game | missing | rank 1:  |
 | ent.misc_flak | misc_flak | a mounted flak gun | game | missing | rank 2:  |
 | ent.misc_firetrails | misc_firetrails | a fire stream attached to its target plane, toggled by use, killed by alertentity | game | missing | rank 3:  |
 | ent.misc_tagemitter | misc_tagemitter | an emitter attached to a script mover's tag, toggled by use | game | missing | rank 3:  |
 | ent.misc_spawner | misc_spawner | spawns the item named by spawnitem (pickup name) each time used | game | missing | rank 2:  |
-| ent.misc_snow | misc_snow256 / 128 / 64 / 32 | a box of falling snow particles of that size, density health 32; flag TURBULENT | game | missing | rank 2:  |
-| ent.misc_bubbles | misc_bubbles8 / 16 / 32 / 64 | a box of rising bubbles, density health 32; flag TURBULENT | game | missing | rank 3:  |
+| ent.misc_snow | misc_snow256 / 128 / 64 / 32 | a box of falling snow particles of that size, density health 32; flag TURBULENT | game | done | rtcw/server/rtcw_game_lights.cpp |
+| ent.misc_bubbles | misc_bubbles8 / 16 / 32 / 64 | a box of rising bubbles, density health 32; flag TURBULENT | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.shooter_rocket | shooter_rocket | fires a rocket at its target or along its angle when used, random degrees spread | game | missing | rank 2:  |
 | ent.shooter_grenade | shooter_grenade | fires a grenade the same way | game | missing | rank 2:  |
 | ent.shooter_zombiespit | shooter_zombiespit | fires zombie spit the same way | game | missing | rank 3:  |
 | ent.shooter_mortar | shooter_mortar | lobs a mortar shell through its target; flags SMOKE_FX FLASH_FX | game | missing | rank 2:  |
-| ent.shooter_tesla | shooter_tesla | lightning bolts to its target; sticktime 0.5, width 20, count 2, dlightsize 500; flags START_ON DLIGHT | game | missing | rank 2:  |
+| ent.shooter_tesla | shooter_tesla | lightning bolts to its target; sticktime 0.5, width 20, count 2, dlightsize 500; flags START_ON DLIGHT | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.shooter_sniper | shooter_sniper | an unseen sniper firing at the player in its sniper_brush; damage 10, radius 256, delay 1 s | game | missing | rank 2:  |
 | ent.sniper_brush | sniper_brush | the volume where a shooter_sniper fires at the player | game | missing | rank 2:  |
-| ent.alarm_box | alarm_box | a breakable alarm box that sounds the alarm when used, fires targets; health 10; flag START_ON | game | missing | rank 1:  |
+| ent.alarm_box | alarm_box | a breakable alarm box that sounds the alarm when used, fires targets; health 10; flag START_ON | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.team_CTF_redplayer | team_CTF_redplayer | red team start spot (team games only) | game | missing | rank 3:  |
 | ent.team_CTF_blueplayer | team_CTF_blueplayer | blue team start spot | game | missing | rank 3:  |
 | ent.team_CTF_redspawn | team_CTF_redspawn | axis respawn spot; flags invulnerable startactive | game | missing | rank 3:  |
@@ -124,8 +124,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.ai_warzombie | ai_warzombie | spawns a warrior zombie; flags TriggerSpawn NoRevive PortalZombie | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
 | ent.ai_venom | ai_venom | spawns a venom gunner | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
 | ent.ai_loper | ai_loper | spawns a loper (box 32 wide, 48 tall) | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
-| ent.ai_boss_helga | ai_boss_helga | spawns the Helga boss | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
-| ent.ai_boss_heinrich | ai_boss_heinrich | spawns the Heinrich boss (box 64 wide, 180 tall) | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_boss_helga | ai_boss_helga | spawns the Helga boss | game | done | rtcw/server/rtcw_cast.cpp sets it up, rtcw_cast_join.cpp has it join |
+| ent.ai_boss_heinrich | ai_boss_heinrich | spawns the Heinrich boss (box 64 wide, 180 tall) | game | done | rtcw/server/rtcw_cast.cpp sets it up, rtcw_cast_join.cpp has it join |
 | ent.ai_eliteguard | ai_eliteguard | spawns an elite guard | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
 | ent.ai_stimsoldier_dual | ai_stimsoldier_dual | spawns a stim soldier with dual guns | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
 | ent.ai_stimsoldier_rocket | ai_stimsoldier_rocket | spawns a stim soldier with a rocket launcher | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
@@ -138,11 +138,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.ai_civilian | ai_civilian | spawns a civilian | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
 | ent.ai_marker | ai_marker | a named spot AI scripts send casts to; flag NODROP (not dropped to floor) | game | missing | rank 1:  |
 | ent.ai_effect | ai_effect | an effect spot used by the named AI (e.g. Heinrich's or the zombie's effects) | game | missing | rank 2:  |
-| ent.ai_trigger | ai_trigger | a volume only the player fires, running a trigger event in the named AI's script; wait -1 once; flag Startoff | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_trigger | ai_trigger | a volume only the player fires, running a trigger event in the named AI's script; wait -1 once; flag Startoff | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.props_box | props_box_32 / 48 / 64 | pushable boxes of that size | game | missing | rank 3:  |
 | ent.props_smokedust | props_smokedust | a puff of smoke and dust, health pieces 16 | game | missing | rank 3:  |
-| ent.props_dust | props_dust | a dust stream along a target or its angles; flag WHITE | game | missing | rank 3:  |
-| ent.props_sparks | props_sparks | a repeating spark shower, delay between; flag ELECTRIC | game | missing | rank 3:  |
+| ent.props_dust | props_dust | a dust stream along a target or its angles; flag WHITE | game | done | rtcw/server/rtcw_game_lights.cpp |
+| ent.props_sparks | props_sparks | a repeating spark shower, delay between; flag ELECTRIC | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.props_gunsparks | props_gunsparks | gun-hit sparks shown when used | game | missing | rank 3:  |
 | ent.plane_waypoint | plane_waypoint | a track point for scripted aircraft; count, track branches up to 8; flags SCRIPTS DIE EXPLODE LAPS ATTACK | game | missing | rank 2:  |
 | ent.props_me109 | props_me109 | a scripted fighter plane on plane_waypoint tracks, health 1000; flags START_ON TOGGLE SPINNINGPROP FIXED_DIE | game | missing | rank 2:  |
@@ -167,18 +167,18 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.props_decoration_scale | props_decoration_scale | props_decoration with modelscale(_vec) | game | missing | rank 3:  |
 | ent.props_statue | props_statue | a statue model that can topple and hurt; flags HURT DEBRIS ANIMATE KEEPBLOCK | game | missing | rank 3:  |
 | ent.props_statueBRUSH | props_statueBRUSH | the brush version of props_statue | game | missing | rank 3:  |
-| ent.props_skyportal | props_skyportal | the camera of a sky portal; fov 90, fogcolor/fognear/fogfar | game | missing | rank 2:  |
+| ent.props_skyportal | props_skyportal | the camera of a sky portal; fov 90, fogcolor/fognear/fogfar | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.props_footlocker | props_footlocker | a breakable footlocker that spills items; noise; flag NO_JUNK | game | missing | rank 2:  |
-| ent.props_flamethrower | props_flamethrower | a flame jet toward its target for duration when used; flags TRACKING NOSOUND | game | missing | rank 2:  |
+| ent.props_flamethrower | props_flamethrower | a flame jet toward its target for duration when used; flags TRACKING NOSOUND | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.truck_cam | truck_cam | a drivable truck camera train; flags START_ON TOGGLE | game | missing | rank 3:  |
 | ent.camera_cam | camera_cam | a camera moving along a path; track gives the start direction; flags ON TRACKING MOVING | game | missing | rank 3:  |
 | ent.screen_fade | screen_fade | fades the screen out over wait and back in over delay when used | game | missing | rank 2:  |
 | ent.camera_reset_player | camera_reset_player | records the player's spot when touched and puts them back when used | game | missing | rank 3:  |
-| ent.dlight | dlight | a dynamic light with style 1-19 or a stylestring at 10 per second, offset, atten, shader, sound; flags FORCEACTIVE STARTOFF ONETIME | game | missing | rank 2:  |
-| ent.corona | corona | a light corona of color and scale; flag START_OFF | game | missing | rank 2:  |
+| ent.dlight | dlight | a dynamic light with style 1-19 or a stylestring at 10 per second, offset, atten, shader, sound; flags FORCEACTIVE STARTOFF ONETIME | game | done | rtcw/server/rtcw_game_lights.cpp |
+| ent.corona | corona | a light corona of color and scale; flag START_OFF | game | done | rtcw/server/rtcw_game_lights.cpp |
 | ent.test_gas | test_gas | a test gas cloud | game | missing | rank 3:  |
 | ent.script_model_med | script_model_med | a scripted model for animating and moving; flags TriggerSpawn Solid | game | missing | rank 1:  |
-| ent.script_mover | script_mover | a scripted brush moved by its script; modelscale; flags TRIGGERSPAWN SOLID EXPLOSIVEDAMAGEONLY | game | missing | rank 1:  |
+| ent.script_mover | script_mover | a scripted brush moved by its script; modelscale; flags TRIGGERSPAWN SOLID EXPLOSIVEDAMAGEONLY | game | partial | rank 1: rtcw/server/rtcw_game_rules.cpp stands it as the map says, solid or not, waiting or not; what the script does with it is rtcw_script_mover.hpp; breaking it is missing |
 | ent.script_multiplayer | script_multiplayer | holds a multiplayer map's script; not drawn | game | missing | rank 3:  |
 | ent.script_camera | script_camera (not spawnable) | a camera for script cinematics; defined but absent from the spawn table, so a map's copy is dropped | game | missing | rank 3: dead entity, kept for fidelity |
 | ent.props_ExploPart | props_ExploPart (not spawnable) | a model part thrown by an explosion; defined but absent from the spawn table | game | missing | rank 3: dead entity |
@@ -191,80 +191,80 @@ Amounts in brackets are per game skill (g_gameskill 0 to 3).
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| item.pickup_rule | picking up | items are taken by the activate key; with the client's cg_autoactivate on they are taken on touch; activate on an item forces the next touch to take it; dead players take nothing | game | missing | rank 1:  |
-| item.no_respawn | no respawn in single player | single player items never come back unless spawnflag 8 (RESPAWN); otherwise key 4 s, armor 25, health 35, ammo 40, holdable 60, powerup 120 | game | missing | rank 1:  |
-| item.flags | item spawnflags | SUSPENDED (no drop to floor), SPIN, PERSISTANT (clipboards stay in the world), RESPAWN; a targeted item stays hidden until used | game | missing | rank 2:  |
+| item.pickup_rule | picking up | items are taken by the activate key; with the client's cg_autoactivate on they are taken on touch; activate on an item forces the next touch to take it; dead players take nothing | game | done | rtcw/server/rtcw_game_items.hpp |
+| item.no_respawn | no respawn in single player | single player items never come back unless spawnflag 8 (RESPAWN); otherwise key 4 s, armor 25, health 35, ammo 40, holdable 60, powerup 120 | game | done | rtcw/server/rtcw_game_items.hpp |
+| item.flags | item spawnflags | SUSPENDED (no drop to floor), SPIN, PERSISTANT (clipboards stay in the world), RESPAWN; a targeted item stays hidden until used | game | done | rtcw/server/rtcw_game_items.hpp |
 | item.stand | stand key | picks the item's model frame for placement | game | missing | rank 3:  |
-| item.multistage | multi-stage items | health, ammo and powerups with several models are used up in stages, the last leaving a spent model (the meal's plate) | game | missing | rank 2:  |
-| item.drop | dropped items | items thrown by the dead or the player stay 30 s | game | missing | rank 2:  |
-| item.skill_amounts | amounts by skill | health and ammo amounts come from the per-skill column; a count key overrides | game | partial | the by-skill column in rtcw/defs/rtcw_sp_items.hpp; giving by it missing (rank 1 for the rest) |
-| item.item_clipboard | item_clipboard | a note that, when activated, pauses and opens a popup menu named by message (clip_interrogation, clip_codeddispatch, clip_alertstatus); key gives a notebook page; flag PERSISTANT keeps it | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_treasure | item_treasure ("Treasure Item") | a treasure; counts toward the level's treasure tally and sends mission stats; any model | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_health_small | item_health_small ("Small Health") | heals [10 10 5 5], may go over max health up to double | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_health | item_health ("Med Health") | heals [25 25 15 15] up to max | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_health_large | item_health_large ("Large Health") | heals [50 50 30 20] up to max | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_health_turkey | item_health_turkey ("Hot Meal") | a two-stage meal: [45 35 25 15] then 15, leaving the plate | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_health_breadandmeat | item_health_breadandmeat ("Cold Meal") | a two-stage meal: [30 30 20 15] then 10, leaving the plate | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_health_wall_box | item_health_wall_box ("Health") | a wall health box, 25 on every skill, not spinning | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.item_health_wall | item_health_wall ("Health") | a wall health cabinet, [25 25 15 15], staged | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.item_stamina_stein | item_stamina_stein ("Stamina") | no-fatigue powerup, 25 s added, capped at 60 s | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.item_stamina_brandy | item_stamina_brandy ("Stamina") | no-fatigue 25 s (cap 60) and 10 health | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.item_armor_body | item_armor_body ("Flak Jacket") | 75 armor, armor capped at 100 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_armor_body_hang | item_armor_body_hang ("Flak Jacket") | the hanging flak jacket, 75 armor, no spin | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.item_armor_head | item_armor_head ("Armored Helmet") | 25 armor | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_pickup | weapon pickup rule | a weapon gives itself and 4 to its full clip of ammo at random (count overrides, negative gives none); the first copy fills the clip; a second Colt becomes Dual Colts; Snooper gives the .30 rifle with it, FG42 its scope, Sniper Scope the Mauser | game | missing | rank 1:  |
-| item.weapon_knife | weapon_knife ("Knife") | the knife | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_luger | weapon_luger ("Luger") | Luger pistol, 9mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_mauserRifle | weapon_mauserRifle ("Mauser Rifle") | bolt rifle, 7.92mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_thompson | weapon_thompson ("Thompson") | Thompson, .45 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_sten | weapon_sten ("Sten") | silenced Sten, 9mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_akimbo | weapon_akimbo ("Dual Colts") | two Colts, .45 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_colt | weapon_colt ("Colt") | Colt pistol, .45 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_mp40 | weapon_mp40 ("MP40") | MP40, 9mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_fg42 | weapon_fg42 ("FG42 Paratroop Rifle") | FG42, 7.92mm, with its scope mode | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_silencer | weapon_silencer ("sp5 pistol") | the silenced Luger mode, 9mm in the Luger's clip | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_panzerfaust | weapon_panzerfaust ("Panzerfaust") | rocket launcher | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_grenadelauncher | weapon_grenadelauncher ("Grenade") | German stick grenades | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_grenadepineapple | weapon_grenadepineapple ("Pineapple") | American pineapple grenades | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_dynamite | weapon_dynamite ("Dynamite Weapon") | dynamite | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_venom | weapon_venom ("Venom") | Venom gun, 12.7mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_flamethrower | weapon_flamethrower ("Flamethrower") | flamethrower, fuel | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_tesla | weapon_tesla ("Tesla Gun") | Tesla gun, cells | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_sniperScope | weapon_sniperScope ("Sniper Scope") | the scoped Mauser, 7.92mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_snooperrifle | weapon_snooperrifle ("Snooper Rifle") | the night-sight .30 rifle, .30cal | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_fg42scope | weapon_fg42scope ("FG42 Scope") | the FG42's scoped mode | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
+| item.multistage | multi-stage items | health, ammo and powerups with several models are used up in stages, the last leaving a spent model (the meal's plate) | game | done | rtcw/defs/rtcw_sp_pickup.hpp, rtcw/server/rtcw_game_items.hpp |
+| item.drop | dropped items | items thrown by the dead or the player stay 30 s | game | done | rtcw/server/rtcw_game_items.hpp (they stay for good in single player) |
+| item.skill_amounts | amounts by skill | health and ammo amounts come from the per-skill column; a count key overrides | game | done | rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_clipboard | item_clipboard | a note that, when activated, pauses and opens a popup menu named by message (clip_interrogation, clip_codeddispatch, clip_alertstatus); key gives a notebook page; flag PERSISTANT keeps it | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_treasure | item_treasure ("Treasure Item") | a treasure; counts toward the level's treasure tally and sends mission stats; any model | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health_small | item_health_small ("Small Health") | heals [10 10 5 5], may go over max health up to double | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health | item_health ("Med Health") | heals [25 25 15 15] up to max | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health_large | item_health_large ("Large Health") | heals [50 50 30 20] up to max | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health_turkey | item_health_turkey ("Hot Meal") | a two-stage meal: [45 35 25 15] then 15, leaving the plate | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health_breadandmeat | item_health_breadandmeat ("Cold Meal") | a two-stage meal: [30 30 20 15] then 10, leaving the plate | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health_wall_box | item_health_wall_box ("Health") | a wall health box, 25 on every skill, not spinning | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health_wall | item_health_wall ("Health") | a wall health cabinet, [25 25 15 15], staged | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_stamina_stein | item_stamina_stein ("Stamina") | no-fatigue powerup, 25 s added, capped at 60 s | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_stamina_brandy | item_stamina_brandy ("Stamina") | no-fatigue 25 s (cap 60) and 10 health | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_armor_body | item_armor_body ("Flak Jacket") | 75 armor, armor capped at 100 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_armor_body_hang | item_armor_body_hang ("Flak Jacket") | the hanging flak jacket, 75 armor, no spin | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_armor_head | item_armor_head ("Armored Helmet") | 25 armor | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_pickup | weapon pickup rule | a weapon gives itself and 4 to its full clip of ammo at random (count overrides, negative gives none); the first copy fills the clip; a second Colt becomes Dual Colts; Snooper gives the .30 rifle with it, FG42 its scope, Sniper Scope the Mauser | game | done | rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_knife | weapon_knife ("Knife") | the knife | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_luger | weapon_luger ("Luger") | Luger pistol, 9mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_mauserRifle | weapon_mauserRifle ("Mauser Rifle") | bolt rifle, 7.92mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_thompson | weapon_thompson ("Thompson") | Thompson, .45 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_sten | weapon_sten ("Sten") | silenced Sten, 9mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_akimbo | weapon_akimbo ("Dual Colts") | two Colts, .45 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_colt | weapon_colt ("Colt") | Colt pistol, .45 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_mp40 | weapon_mp40 ("MP40") | MP40, 9mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_fg42 | weapon_fg42 ("FG42 Paratroop Rifle") | FG42, 7.92mm, with its scope mode | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_silencer | weapon_silencer ("sp5 pistol") | the silenced Luger mode, 9mm in the Luger's clip | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_panzerfaust | weapon_panzerfaust ("Panzerfaust") | rocket launcher | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_grenadelauncher | weapon_grenadelauncher ("Grenade") | German stick grenades | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_grenadepineapple | weapon_grenadepineapple ("Pineapple") | American pineapple grenades | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_dynamite | weapon_dynamite ("Dynamite Weapon") | dynamite | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_venom | weapon_venom ("Venom") | Venom gun, 12.7mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_flamethrower | weapon_flamethrower ("Flamethrower") | flamethrower, fuel | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_tesla | weapon_tesla ("Tesla Gun") | Tesla gun, cells | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_sniperScope | weapon_sniperScope ("Sniper Scope") | the scoped Mauser, 7.92mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_snooperrifle | weapon_snooperrifle ("Snooper Rifle") | the night-sight .30 rifle, .30cal | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_fg42scope | weapon_fg42scope ("FG42 Scope") | the FG42's scoped mode | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
 | item.weapon_gauntlet | weapon_gauntlet ("Gauntlet") | a leftover entry kept in the list | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
 | item.NOT_weapon_garandRifle | NOT_weapon_garandRifle | the .30 rifle's unscoped mode, not placeable by that name | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
 | item.weapon_monster_attack | weapon_monster_attack1 / 2 / 3 ("MonsterAttack1..3") | the monsters' own attacks as weapons, no pickup | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
 | item.weapon_mortar | weapon_mortar ("nopickup(WP_MORTAR)") | the mortar, no pickup | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.ammo_9mm_small | ammo_9mm_small ("9mm Rounds") | [32 24 16 16] 9mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_9mm | ammo_9mm ("9mm") | [64 48 32 32] 9mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_9mm_large | ammo_9mm_large ("9mm Box") | [96 64 48 48] 9mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_45cal_small | ammo_45cal_small (".45cal Rounds") | [30 20 15 15] .45 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_45cal | ammo_45cal (".45cal") | [60 45 30 30] .45 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_45cal_large | ammo_45cal_large (".45cal Box") | [90 60 45 45] .45 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_792mm_small | ammo_792mm_small ("7.92mm Rounds") | [16 12 8 8] 7.92mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_792mm | ammo_792mm ("7.92mm") | [32 24 16 16] 7.92mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_792mm_large | ammo_792mm_large ("7.92mm Box") | [48 32 24 24] 7.92mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_30cal_small | ammo_30cal_small (".30cal Rounds") | [5 2 2 2] .30cal | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.ammo_30cal | ammo_30cal (".30cal") | [5 5 5 5] .30cal | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.ammo_30cal_large | ammo_30cal_large (".30cal Box") | [10 10 10 5] .30cal | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.ammo_127mm | ammo_127mm ("12.7mm") | [100 75 50 50] Venom rounds | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_grenades | ammo_grenades ("Grenades") | [5 4 3 3] stick grenades | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_grenades_american | ammo_grenades_american ("Pineapples") | [5 4 3 3] pineapples | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_dynamite | ammo_dynamite ("Dynamite") | 1 dynamite | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_cell | ammo_cell ("Cell") | [100 75 50 50] Tesla cells | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_fuel | ammo_fuel ("Fuel") | [100 75 50 50] flamethrower fuel | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_panzerfaust | ammo_panzerfaust ("Panzerfaust Rockets") | [4 3 2 2] rockets | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
+| item.ammo_9mm_small | ammo_9mm_small ("9mm Rounds") | [32 24 16 16] 9mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_9mm | ammo_9mm ("9mm") | [64 48 32 32] 9mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_9mm_large | ammo_9mm_large ("9mm Box") | [96 64 48 48] 9mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_45cal_small | ammo_45cal_small (".45cal Rounds") | [30 20 15 15] .45 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_45cal | ammo_45cal (".45cal") | [60 45 30 30] .45 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_45cal_large | ammo_45cal_large (".45cal Box") | [90 60 45 45] .45 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_792mm_small | ammo_792mm_small ("7.92mm Rounds") | [16 12 8 8] 7.92mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_792mm | ammo_792mm ("7.92mm") | [32 24 16 16] 7.92mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_792mm_large | ammo_792mm_large ("7.92mm Box") | [48 32 24 24] 7.92mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_30cal_small | ammo_30cal_small (".30cal Rounds") | [5 2 2 2] .30cal | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_30cal | ammo_30cal (".30cal") | [5 5 5 5] .30cal | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_30cal_large | ammo_30cal_large (".30cal Box") | [10 10 10 5] .30cal | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_127mm | ammo_127mm ("12.7mm") | [100 75 50 50] Venom rounds | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_grenades | ammo_grenades ("Grenades") | [5 4 3 3] stick grenades | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_grenades_american | ammo_grenades_american ("Pineapples") | [5 4 3 3] pineapples | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_dynamite | ammo_dynamite ("Dynamite") | 1 dynamite | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_cell | ammo_cell ("Cell") | [100 75 50 50] Tesla cells | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_fuel | ammo_fuel ("Fuel") | [100 75 50 50] flamethrower fuel | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_panzerfaust | ammo_panzerfaust ("Panzerfaust Rockets") | [4 3 2 2] rockets | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
 | item.ammo_monster_attack1 | ammo_monster_attack1 ("MonsterAttack1") | ammo for the monster attack, no pickup | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.holdable_wine | holdable_wine ("1921 Chateau Lafite") | 3 bottles at once; used from the inventory, heals 25 up to max | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.holdable_stamina | holdable_stamina ("Added Stamina") | used, gives 60 s of no fatigue | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.holdable_book1 | holdable_book1 ("Venom Tech Manual") | used, opens book popup 1 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.holdable_book2 | holdable_book2 ("Project Book") | used, opens book popup 2 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.holdable_book3 | holdable_book3 ("Dr. Zemph's Journal") | used, opens book popup 3 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.team_CTF_redflag | team_CTF_redflag ("Red Flag") | team flag (multiplayer leftover) | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.team_CTF_blueflag | team_CTF_blueflag ("Blue Flag") | team flag (multiplayer leftover) | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.key_binocs | key_binocs ("Binoculars") | binoculars, an inventory item the player zooms with | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
+| item.holdable_wine | holdable_wine ("1921 Chateau Lafite") | 3 bottles at once; used from the inventory, heals 25 up to max | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp; using one from the inventory missing (rank 2) |
+| item.holdable_stamina | holdable_stamina ("Added Stamina") | used, gives 60 s of no fatigue | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp; using one from the inventory missing (rank 2) |
+| item.holdable_book1 | holdable_book1 ("Venom Tech Manual") | used, opens book popup 1 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp; using one from the inventory missing (rank 2) |
+| item.holdable_book2 | holdable_book2 ("Project Book") | used, opens book popup 2 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp; using one from the inventory missing (rank 2) |
+| item.holdable_book3 | holdable_book3 ("Dr. Zemph's Journal") | used, opens book popup 3 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp; using one from the inventory missing (rank 2) |
+| item.team_CTF_redflag | team_CTF_redflag ("Red Flag") | team flag (multiplayer leftover) | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.team_CTF_blueflag | team_CTF_blueflag ("Blue Flag") | team flag (multiplayer leftover) | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.key_binocs | key_binocs ("Binoculars") | binoculars, an inventory item the player zooms with | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
 | item.keys | keys by number | a key item sets a bit in the player's keys, which doors, target_lock and target_relay test; the numbered keys were cut, binoculars is the only key item left, so map keys are scripted (key -1 locks) | game | missing | rank 2:  |
 
 ## Weapons
@@ -296,7 +296,7 @@ Numbers are single player. Times in ms. Spread is the bullet cone with `g_userAi
 | wpn.flamethrower | Flamethrower | flame stream drawn and hit-tested by the client, which reports hits; 5 per hit, sets targets alight (a burning player takes 1 now and then, a burning AI 2 per frame, AI catch fire past 50 flame damage); fuel 150, 50 between puffs; AI flee from it | game | missing | rank 1:  |
 | wpn.tesla | Tesla Gun | lightning to targets in range 800 (super soldier 2000), reported by the client: 8 per hit from the player, 4 from AI; no effect on proto/super soldiers, lopers, stim soldiers; pushes the firer back 100 (32 in the air); cells 300 | game | missing | rank 1:  |
 | wpn.mg42 | mounted MG42 | the misc_mg42 gun: player bullets 18 damage spread 200, AI users 9 or the gun's damage key, spread divided by accuracy; turns 300 degrees per s; manned within 46 units; overheats | game | missing | rank 1:  |
-| wpn.monster_attacks | monster attacks 1-3 | zombie spit (1 s apart), the loper's leap and electric attack (1 s apart), warzombie and others' melee (250 apart) as weapons | game | partial | rank 1: rtcw/server/rtcw_campaign_blows.cpp has the swings; the ranged attacks are missing |
+| wpn.monster_attacks | monster attacks 1-3 | zombie spit (1 s apart), the loper's leap and electric attack (1 s apart), warzombie and others' melee (250 apart) as weapons | game | partial | rank 1: rtcw/server/rtcw_campaign_blows.cpp (the swings) and rtcw_campaign_powers.cpp (the loper, flame, spirits); Heinrich in rtcw_campaign_heinrich.cpp; the stim soldier is missing |
 | wpn.mortar | mortar | the shooter_mortar's shell, damage 100 | game | missing | rank 3:  |
 | wpn.alt_modes | alt key (weapon alternate) | swaps to the weapon's other mode with its own animation: Luger and silencer, Colt and Dual Colts, Mauser and Sniper Scope, .30 rifle and Snooper, FG42 and scope | game | partial | the pairs in rtcw/defs/rtcw_sp_weapons.hpp (rtcw_sp_weapon_alternate); the switch missing (rank 1 for the rest) |
 | wpn.reload | reloading | manual reload or automatic on an empty clip moves ammo from the reserve to the clip over the reload time; switching away cancels | game | missing | rank 1:  |
@@ -504,20 +504,20 @@ The entity script is `maps/<map>.script` (or the file g_scriptName names): one b
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
 | eact.gotomarker | gotomarker <target> <speed> [accel/deccel] [turntotarget] [wait] | moves the entity to a marker at speed (rounded to whole 50 ms), easing in or out, turning to face it, optionally holding until there | game | partial | rtcw/server/rtcw_script_entity.hpp reads it and finds its marker; the move runs with the game's frame |
-| eact.playsound | playsound <sound or name> [looping] | plays a sound on the entity, or loops it | game | partial | rtcw/server/rtcw_script_entity.hpp reads it; plays with the game's frame |
-| eact.playanim | playanim <start> <end> [looping <forever or ms>] [rate <fps>] | plays model frames on a script model | game | partial | rtcw/server/rtcw_script_entity.hpp reads it and works out the frame and hold (rtcw_entity_anim); applied with the game's frame |
-| eact.wait | wait <ms> | holds the event for a time | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
-| eact.trigger | trigger <ainame or scriptname> <name> | fires a trigger event in an AI cast's or an entity's script | game | partial | rtcw/server/rtcw_script_entity.hpp finds the cast or scripted thing; rtcw_script_trigger_done the run rule; sent with the game's frame |
-| eact.alertentity | alertentity <targetname> | uses (alerts) the first entity with that targetname, or a cast's alert | game | partial | rtcw/server/rtcw_script_entity.hpp finds it (the first of the name); used with the game's frame |
-| eact.accum | accum <n> <inc, set, random, bitset, bitreset, abort_if_less_than, abort_if_greater_than, abort_if_not_equal, abort_if_equal, abort_if_bitset, abort_if_not_bitset> <m> | per-entity counters 0-7 with tests that stop the event | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
+| eact.playsound | playsound <sound or name> [looping] | plays a sound on the entity, or loops it | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match sends the sounds |
+| eact.playanim | playanim <start> <end> [looping <forever or ms>] [rate <fps>] | plays model frames on a script model | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| eact.wait | wait <ms> | holds the event for a time | game | done | rtcw/server/rtcw_script_run.hpp, rtcw/server/rtcw_campaign_host.hpp |
+| eact.trigger | trigger <ainame or scriptname> <name> | fires a trigger event in an AI cast's or an entity's script | game | done | rtcw/server/rtcw_script_run.hpp, rtcw/server/rtcw_campaign_host.hpp |
+| eact.alertentity | alertentity <targetname> | uses (alerts) the first entity with that targetname, or a cast's alert | game | partial | rtcw/server/rtcw_campaign_host.hpp: characters wake; other things wait in RtcwCampaign::alerts for the served match to use |
+| eact.accum | accum <n> <inc, set, random, bitset, bitreset, abort_if_less_than, abort_if_greater_than, abort_if_not_equal, abort_if_equal, abort_if_bitset, abort_if_not_bitset> <m> | per-entity counters 0-7 with tests that stop the event | game | done | rtcw/server/rtcw_script_run.hpp, rtcw/server/rtcw_campaign_host.hpp |
 | eact.missionfailed | missionfailed [seconds] [reason] | plays the fail music, fades sound, centre prints the failure reason (missionfail<n>), fades the screen and reloads the last save after the delay (6 s) | game | partial | rtcw/server/rtcw_script_entity.hpp reads it; the level end comes later |
 | eact.missionsuccess | missionsuccess <objective> [nodisplay] | marks an objective done (g_objective<n>), shows the new-objective icon unless nodisplay; holds while the player is dead | game | partial | rtcw/server/rtcw_script_entity.hpp reads it; objectives come with the level end |
-| eact.print | print <text> | prints text (debugging) | game | partial | rtcw/server/rtcw_script_entity.hpp reads it |
-| eact.faceangles | faceangles <pitch> <yaw> <roll> <ms or gototime> [accel/deccel] | turns the entity to angles over a time | game | partial | rtcw/server/rtcw_script_entity.hpp reads it and starts the turn (rtcw_entity_turn); the turn runs with the game's frame |
-| eact.resetscript | resetscript | jumps back to the start of the current event | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
+| eact.print | print <text> | prints text (debugging) | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| eact.faceangles | faceangles <pitch> <yaw> <roll> <ms or gototime> [accel/deccel] | turns the entity to angles over a time | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| eact.resetscript | resetscript | jumps back to the start of the current event | game | done | rtcw/server/rtcw_script_run.hpp, rtcw/server/rtcw_campaign_host.hpp |
 | eact.attachtotag | attachtotag <target> <tag> | attaches the entity to a tag on another model | game | partial | rtcw/server/rtcw_script_entity.hpp finds the parent; tags come with the models |
-| eact.halt | halt | stops all movement | game | missing | rank 2:  |
-| eact.stopsound | stopsound | stops the entity's looping sound | game | missing | rank 2:  |
+| eact.halt | halt | stops all movement | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| eact.stopsound | stopsound | stops the entity's looping sound | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match clears the loop |
 | eact.startcam | startcam <camera file> | starts a spline camera view on the player | game | partial | rtcw/server/rtcw_script_entity.hpp reads it; cameras come later |
 | eact.entityscriptname | entityscriptname <file> | changes the entity script file for the next level | game | missing | rank 3:  |
 | eact.aiscriptname | aiscriptname <file> | changes the AI script file for the next level | game | missing | rank 3:  |
@@ -532,14 +532,14 @@ The entity script is `maps/<map>.script` (or the file g_scriptName names): one b
 | eact.wm_announce | wm_announce "<text>" | centre prints to everyone | game | missing | rank 3: multiplayer |
 | eact.wm_endround | wm_endround | ends the round | game | missing | rank 3: multiplayer |
 | eact.wm_set_round_timelimit | wm_set_round_timelimit <n> | sets timelimit | game | missing | rank 3: multiplayer |
-| eact.backupscript | backupscript | saves the script position (stopping any move) to resume later | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
-| eact.restorescript | restorescript | resumes from the saved position | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
-| eact.sethealth | sethealth <n> | sets the entity's health | game | partial | rtcw/server/rtcw_script_entity.hpp reads it |
-| eact.mu_start | mu_start <file> <fade ms> | starts music fading up | game | missing | rank 1:  |
-| eact.mu_play | mu_play <file> [fade ms] | plays music at once | game | missing | rank 1:  |
-| eact.mu_stop | mu_stop <fade ms> | fades the music out | game | missing | rank 1:  |
-| eact.mu_fade | mu_fade <volume> <ms> | fades music to a volume | game | missing | rank 2:  |
-| eact.mu_queue | mu_queue <file> | music to start when the current fades out | game | missing | rank 2:  |
+| eact.backupscript | backupscript | saves the script position (stopping any move) to resume later | game | done | rtcw/server/rtcw_script_run.hpp, rtcw/server/rtcw_campaign_host.hpp |
+| eact.restorescript | restorescript | resumes from the saved position | game | done | rtcw/server/rtcw_script_run.hpp, rtcw/server/rtcw_campaign_host.hpp |
+| eact.sethealth | sethealth <n> | sets the entity's health | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| eact.mu_start | mu_start <file> <fade ms> | starts music fading up | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match sends the words |
+| eact.mu_play | mu_play <file> [fade ms] | plays music at once | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match sends the words |
+| eact.mu_stop | mu_stop <fade ms> | fades the music out | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match sends the words |
+| eact.mu_fade | mu_fade <volume> <ms> | fades music to a volume | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match sends the words |
+| eact.mu_queue | mu_queue <file> | music to start when the current fades out | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match sets the config string |
 
 ## AI characters
 
@@ -550,12 +550,12 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | --- | --- | --- | --- | --- | --- |
 | ai.attributes | aiattributes key | a cast's attributes overridden per entity by name: RUNNING_SPEED WALKING_SPEED CROUCHING_SPEED FOV YAW_SPEED LEADER AIM_SKILL AIM_ACCURACY ATTACK_SKILL REACTION_TIME ATTACK_CROUCH IDLE_CROUCH AGGRESSION TACTICAL CAMPER ALERTNESS STARTING_HEALTH HEARING_SCALE HEARING_SCALE_NOT_PVS INNER_DETECTION_RADIUS PAIN_THRESHOLD_SCALE | game | done | rtcw/server/rtcw_cast.cpp (rtcw_cast_apply_attributes: the key, then the cast block) |
 | ai.skill_scale | skill scaling | AI aim and reactions scale with g_gameskill (skill over max) | game | missing | rank 1:  |
-| ai.soldier | Soldier (ai_soldier) | 220/90/80, fov 90, turn 200, aim 0.5/0.5, attack 0.75, reaction 0.5, crouch-fire 0.4, aggression 0.5, tactics 0.8, health 100; Nazi; infantryss/default; MP40 and stick grenades; catches and throws back grenades; starts relaxed | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.soldier | Soldier (ai_soldier) | 220/90/80, fov 90, turn 200, aim 0.5/0.5, attack 0.75, reaction 0.5, crouch-fire 0.4, aggression 0.5, tactics 0.8, health 100; Nazi; infantryss/default; MP40 and stick grenades; catches and throws back grenades; starts relaxed | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp and rtcw/server/rtcw_campaign_heinrich.cpp (sword, stomp, the dead raised, his pace and end); the spirits his spawners let out are missing |
 | ai.american | American (ai_american) | as the soldier with aim 0.7/0.7, crouch-fire 0.3; allied; american/default; Thompson and pineapples | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
-| ai.zombie | Zombie (ai_zombie) | 200/60/80, turn 350, reaction 0.1, aggression 1, health 180; monster; zombie/default; flame breath (4 s), spirit skull attack (6 s build-up, a skull a second), melee; no reload; starts alert; PortalZombie flag makes it climb out of a portal | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp and rtcw/server/rtcw_campaign_blows.cpp (its swings); the ranged attacks are missing |
+| ai.zombie | Zombie (ai_zombie) | 200/60/80, turn 350, reaction 0.1, aggression 1, health 180; monster; zombie/default; flame breath (4 s), spirit skull attack (6 s build-up, a skull a second), melee; no reload; starts alert; PortalZombie flag makes it climb out of a portal | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp and rtcw/server/rtcw_campaign_blows.cpp (its swings), rtcw_campaign_powers.cpp (flame and spirits); the spirits themselves are the screens' and missing |
 | ai.warzombie | Warrior Zombie (ai_warzombie) | 250 run, turn 350, health 180; monster; warrior/crypt2; melee, sight roar, a guarding defence stance that deflects bullets; crouch height 10 | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp, rtcw/server/rtcw_campaign_blows.cpp, rtcw_campaign_guard.cpp; the game does not turn rounds off its shield yet |
 | ai.venom | Venom (ai_venom) | 110/100/80, aim 0.7/0.7, aggression 0.9, tactics 0.2, health 240; Nazi; venom/default; flamethrower; immune to flames; walks forward only | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
-| ai.loper | Loper (ai_loper) | 220/70/220, reaction 0.8, aggression 1, health 500; monster; loper/default; large box 32 tall; leap (range 200, 10 damage, launch 750-1050 speed), melee 20 within 48, ground electric blast 20; humming electric loop sound | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.loper | Loper (ai_loper) | 220/70/220, reaction 0.8, aggression 1, health 500; monster; loper/default; large box 32 tall; leap (range 200, 10 damage, launch 750-1050 speed), melee 20 within 48, ground electric blast 20; humming electric loop sound | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp and rtcw/server/rtcw_campaign_powers.cpp (leap, shock); its hum is missing |
 | ai.eliteguard | Elite Guard (ai_eliteguard) | 230/90/100, aim 0.5/1.0, attack 0.9, reaction 0.3, tactics 1, health 120; Nazi; eliteguard/default; silenced Luger; catches grenades | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
 | ai.stim_dual | Stim Soldier, dual guns (ai_stimsoldier_dual) | 170/100/90, turn 150, aim 0.7/1.0, attack 0.9, reaction 0.6, aggression 0.9, health 300; Nazi; stim/default; large box 64 tall; monster attack 2 = a jet-pack fly jump and hover; no reload | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
 | ai.stim_rocket | Stim Soldier, rocket (ai_stimsoldier_rocket) | as above; MP40 and a hand rocket (monster attack 1) | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
@@ -564,12 +564,12 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | ai.blackguard | Black Guard (ai_blackguard) | 220/90/100, turn 300, aim 0.5/0.8, attack 0.9, reaction 0.3, tactics 1, health 120; Nazi; blackguard/default; FG42 and scope, stick grenades, a kick (25 within melee range); flips and rolls; helmet stops the first headshot kill | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp, rtcw/server/rtcw_campaign_blows.cpp (its kick), rtcw_campaign_roll.cpp; the helmet is missing |
 | ai.protosoldier | Protosoldier (ai_protosoldier) | 170/100/90, turn 230, reaction 0.2, health 300, pain threshold 2; Nazi; protosoldier/default; Venom gun; immune to flame and tesla; walks forward only | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
 | ai.frogman | Frogman (ai_frogman) | 170/100/90, health 200; Nazi; frogman/default; no weapons by default | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
-| ai.helga | Helga, the beast (ai_boss_helga) | 140/90/80, aggression 1, health 100 (map sets more), pain threshold 3; monster; beast/default; box 90 tall; melee and a spirit attack (8 s build-up, a spirit a second); walks forward only | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp and rtcw/server/rtcw_campaign_blows.cpp (its swings); the ranged attacks are missing |
+| ai.helga | Helga, the beast (ai_boss_helga) | 140/90/80, aggression 1, health 100 (map sets more), pain threshold 3; monster; beast/default; box 90 tall; melee and a spirit attack (8 s build-up, a spirit a second); walks forward only | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp and rtcw/server/rtcw_campaign_blows.cpp (its swings), rtcw_campaign_powers.cpp (flame and spirits); the spirits themselves are the screens' and missing |
 | ai.heinrich | Heinrich (ai_boss_heinrich) | 170/100/90, turn 130, health 2000, pain threshold 5; Nazi; heinrich/default; box 72; sword lunge (170 range, 50-69), knockback swing (150, 60-79), side slash, stomp; raises the dead and spawns spirits; immune to flame | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
 | ai.partisan | Partisan (ai_partisan) | 220/90/80, turn 300, aim 0.7/0.7, health 100; allied; partisan/default; Thompson | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
 | ai.civilian | Civilian (ai_civilian) | as the partisan; neutral; civilian/default; unarmed | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
 | ai.flags | character flags | catch grenade, no flame damage, no tesla damage, no reload, flip / roll / dive animations, stand idle 2, walk forward only, no pain, no avoid, no headlook, explicit routing to markers, corpse sighting (sharing what a dead friend saw) | game | partial | rank 1: rtcw_cast_table.hpp holds the starting marks and corpse sharing; their effects are missing |
-| ai.spawnflags | TriggerSpawn / NoRevive | TriggerSpawn waits for a use before appearing (and waits for room); NoRevive keeps zombies down | game | partial | rank 1: rtcw_cast_setup reads both flags; waiting for a use and staying down are missing |
+| ai.spawnflags | TriggerSpawn / NoRevive | TriggerSpawn waits for a use before appearing (and waits for room); NoRevive keeps zombies down | game | done | rtcw/server/rtcw_cast.cpp reads both; rtcw_campaign_host.hpp wakes, rtcw_campaign_harm keeps down |
 | ai.skin_head | skin and head keys | a cast's body and head skins chosen per entity, falling back to the default | game | done | rtcw/server/rtcw_cast.cpp (skin and head with their fallbacks) |
 | ai.headshot_scale | head damage scale | a character's head can be armoured (helmets) by a head damage scale | game | missing | rank 2:  |
 
@@ -584,14 +584,14 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aib.states | alert states | relaxed, query (heard or glimpsed something), alert, combat; each with its own idle and walk animations | game | done | rtcw/server/rtcw_cast_mood.cpp |
 | aib.sight | sight | field of view per character, line of sight, long-range alertness, an inner radius (512) that starts combat at once, reaction time before acting | game | partial | rank 1: rtcw/server/rtcw_cast_sight checks the view's width by mood, range, the load grace and five lines of sight through liquids; the inner radius, reaction time and the visibility list are missing |
 | aib.hearing | hearing | casts hear gunfire by weapon (knife, Sten, silencer 64; .30 rifles 128; pistols 700; MP40, Thompson, Venom, Panzerfaust, flamethrower, tesla, monsters 1000; FG42 and grenades 1500; Mauser and sniper 2000; dynamite 3000), doors (open 256, kicked open 768, locked 128, kicked locked 512), footsteps, scaled by hearing and outside-view scale | game | done | rtcw/server/rtcw_cast_hear.cpp |
-| aib.bullet_awareness | bullets heard passing | a cast notices bullets passing near it or hitting near it and inspects the impact | game | missing | rank 2:  |
+| aib.bullet_awareness | bullets heard passing | a cast notices bullets passing near it or hitting near it and inspects the impact | game | done | rtcw/server/rtcw_cast_hear.cpp, rtcw/server/rtcw_campaign_think.cpp |
 | aib.idle | idle | stand, crouch-idle by chance, look about | game | done | rtcw/server/rtcw_cast_idle.cpp |
-| aib.inspect_friendly | inspect a friend | goes to see a friend who is in combat or calling | game | missing | rank 2:  |
-| aib.inspect_sound | inspect a sound | goes to where a sound was heard | game | missing | rank 1:  |
-| aib.inspect_body | inspect a body | goes to a friend's corpse; corpse sighting shares what the dead friend saw | game | partial | rank 2: rtcw/server/rtcw_cast_seen marks a dead or fighting friend for inspection; going there is missing |
-| aib.chase_goal | follow a leader | follows a leader (an ally following the player, a marker) at a distance, idling when near | game | missing | rank 1:  |
+| aib.inspect_friendly | inspect a friend | goes to see a friend who is in combat or calling | game | done | rtcw/server/rtcw_campaign_think.cpp |
+| aib.inspect_sound | inspect a sound | goes to where a sound was heard | game | done | rtcw/server/rtcw_campaign_think.cpp |
+| aib.inspect_body | inspect a body | goes to a friend's corpse; corpse sighting shares what the dead friend saw | game | done | rtcw/server/rtcw_campaign_think.cpp (a friend's body; an enemy's is never gone over in play, as its death ends the fight first) |
+| aib.chase_goal | follow a leader | follows a leader (an ally following the player, a marker) at a distance, idling when near | game | done | rtcw/server/rtcw_campaign_company.cpp, rtcw/server/rtcw_campaign_think.cpp |
 | aib.orders | player orders allies | activating a friendly cast makes it follow or stay (with its follow, stay or deny line) | game | missing | rank 2:  |
-| aib.door_marker | use doors | uses trigger_aidoor markers to open and pass doors | game | missing | rank 1:  |
+| aib.door_marker | use doors | uses trigger_aidoor markers to open and pass doors | game | done | rtcw/server/rtcw_campaign_doorway.cpp |
 | aib.battle | battle | faces and fires at the enemy by aim skill and accuracy, moves while firing where the weapon allows, strafes and crouches by attack crouch | game | done | rtcw/server/rtcw_campaign_fight.cpp |
 | aib.chase | chase | chases an enemy that moved out of sight, by aggression | game | done | rtcw/server/rtcw_campaign_fight.cpp |
 | aib.hunt | hunt | searches for an enemy that was lost, creeping by tactics | game | done | rtcw/server/rtcw_campaign_cover.cpp |
@@ -604,17 +604,17 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aib.roll_dive_flip | roll, dive and flip | characters with those animations roll or dive to cover and flip out of the way | game | done | rtcw/server/rtcw_campaign_roll.cpp: the roll out of the enemy's aim; the dives to cover and the flips ask for more ground than a character covers in the look ahead, so they never happen in play |
 | aib.mg42 | manning MG42s | casts mount a nearby MG42 and fire at the enemy within its arcs | game | missing | rank 1:  |
 | aib.weapon_choice | weapon choice | picks the best weapon for range and ammo; reloads unless no-reload | game | done | rtcw/server/rtcw_cast_arms.cpp |
-| aib.pain | pain | flinches by a pain threshold scaled per character; pain script event | game | partial | rank 1: rtcw/server/rtcw_cast_pain.cpp, rtcw_campaign_anims.cpp; the pain sounds are missing |
-| aib.death | death | death animations and sounds (silent death for knife and sniper kills, flame death); gibbing with com_blood | game | partial | rank 1: rtcw/server/rtcw_game_harm.cpp, rtcw_campaign_harm.cpp, rtcw_campaign_anims.cpp; the death sounds are missing |
+| aib.pain | pain | flinches by a pain threshold scaled per character; pain script event | game | done | rtcw/server/rtcw_cast_pain.cpp, rtcw_campaign_anims.cpp, rtcw_campaign_voice.cpp |
+| aib.death | death | death animations and sounds (silent death for knife and sniper kills, flame death); gibbing with com_blood | game | done | rtcw/server/rtcw_game_harm.cpp, rtcw_campaign_harm.cpp, rtcw_campaign_anims.cpp, rtcw_campaign_voice.cpp |
 | aib.zombie_rise | zombies rise again | a zombie killed without being gibbed gets up after 5-7 s with less health, once (NoRevive stops it) | game | done | rtcw/server/rtcw_campaign_harm.cpp |
 | aib.flame_burn | burning | flame damage sets casts burning and running; some characters are immune | game | missing | rank 1:  |
 | aib.no_ai_damage | friends do not hurt friends | casts on one side never hurt each other; scripts can also stop AI damage | game | done | rtcw/server/rtcw_campaign_harm.cpp (rtcw_campaign_may_harm) |
 | aib.avoid | moving out of the way | casts step aside when a friend or the player wants to pass, unless no-avoid | game | done | rtcw/server/rtcw_cast_block.cpp |
-| aib.headlook | head look | casts turn their head toward what they look at | game | missing | rank 3:  |
+| aib.headlook | head look | casts turn their head toward what they look at | game | done | rtcw/server/rtcw_campaign_think.cpp |
 | aib.camper | camper | camper casts stay where they spawned | game | missing | rank 2:  |
-| aib.spawn_wait | triggered spawn | TriggerSpawn casts appear when used, waiting until the spot is clear | game | missing | rank 1:  |
-| aib.special_attacks | special attacks | the characters' own attack routines (zombie flame and spirit, loper leap and ground blast, stim fly jump, black guard kick, warrior zombie defence, Helga's spirits, Heinrich's sword moves, stomp, raising the dead, spirit spawners) | game | partial | rank 1: rtcw/server/rtcw_campaign_blows.cpp (swings, kick) and rtcw_campaign_guard.cpp (the shield); the loper's, the stim soldier's, Heinrich's, flame and spirits are missing |
-| aib.sounds | voice lines | sight, attack, orders, pain, death lines from the character's sound scripts | game | missing | rank 1:  |
+| aib.spawn_wait | triggered spawn | TriggerSpawn casts appear when used, waiting until the spot is clear | game | done | rtcw/server/rtcw_campaign_host.hpp (wake) |
+| aib.special_attacks | special attacks | the characters' own attack routines (zombie flame and spirit, loper leap and ground blast, stim fly jump, black guard kick, warrior zombie defence, Helga's spirits, Heinrich's sword moves, stomp, raising the dead, spirit spawners) | game | partial | rank 1: rtcw/server/rtcw_campaign_blows.cpp (swings, kick) and rtcw_campaign_guard.cpp (the shield), rtcw_campaign_powers.cpp (the loper, flame, spirits); rtcw_campaign_heinrich.cpp (his); the stim soldier's (on no campaign map) and the spirit spawners' own run are missing |
+| aib.sounds | voice lines | sight, attack, orders, pain, death lines from the character's sound scripts | game | partial | rank 1: rtcw/server/rtcw_campaign_voice.cpp; the served match sends the sounds |
 | aib.looping_sound | looping sound | a character's constant sound (the loper's hum) | game | missing | rank 3:  |
 | aib.debug | AI debug | aicast_debug prints, the aicast client command, route table display | game | missing | rank 3:  |
 | aib.botai_dm | deathmatch bots | the Quake III-style bot code (chat, team orders, goals) is built in but used only when bots are added outside single player | game | missing | rank 3: dormant in single player |
@@ -634,19 +634,19 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiev.trigger | trigger <name> | another script triggered this character by an identifier | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiev.pain | pain [health] | the character was hurt; a number answers when the hit took the health from above it to at or below it | game | done | rtcw/server/rtcw_campaign_harm.cpp |
 | aiev.death | death [name] | the character died, filtered by the killer's name | game | done | rtcw/server/rtcw_campaign_harm.cpp |
-| aiev.activate | activate [name] | someone used the character (the player pressing use on an ally) | game | missing | rank 1:  |
+| aiev.activate | activate [name] | someone used the character (the player pressing use on an ally) | game | done | rtcw/server/rtcw_campaign_company.cpp |
 | aiev.enemysightcorpse | enemysightcorpse [name] | an enemy's corpse seen for the first time | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiev.friendlysightcorpse | friendlysightcorpse | a friend's corpse seen for the first time | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiev.avoiddanger | avoiddanger [what] | the character is moving away from danger (a grenade, flames) | game | done | rtcw/server/rtcw_campaign_danger.cpp |
-| aiev.blocked | blocked [name] | the character's path is blocked by someone | game | missing | rank 2:  |
+| aiev.blocked | blocked [name] | the character's path is blocked by someone | game | done | rtcw/server/rtcw_campaign_think.cpp |
 | aiev.statechange | statechange [old new] | the character's alert state changed (relaxed, query, alert, combat) | game | done | rtcw/server/rtcw_campaign_frame.cpp |
-| aiev.bulletimpact | bulletimpact | a bullet hit near the character | game | missing | rank 2:  |
-| aiev.inspectbody | inspectbodystart / inspectbodyend [name] | the character set off to inspect a body / reached it | game | missing | rank 2:  |
-| aiev.inspectsound | inspectsoundstart / inspectsoundend [name] | the character set off toward a heard sound / reached it | game | missing | rank 2:  |
+| aiev.bulletimpact | bulletimpact | a bullet hit near the character | game | done | rtcw/server/rtcw_campaign_frame.cpp |
+| aiev.inspectbody | inspectbodystart / inspectbodyend [name] | the character set off to inspect a body / reached it | game | done | rtcw/server/rtcw_cast_mood.cpp, rtcw_campaign_think.cpp |
+| aiev.inspectsound | inspectsoundstart / inspectsoundend [name] | the character set off toward a heard sound / reached it | game | done | rtcw/server/rtcw_campaign_think.cpp |
 | aiev.attacksound | attacksound [name] | lets a script play its own attack sound or deny the default one | game | done | rtcw/server/rtcw_campaign_blows.cpp (rtcw_campaign_cries) |
 | aiev.fakedeath | fakedeath | the character (a zombie) has feigned death | game | done | rtcw/server/rtcw_campaign_harm.cpp |
-| aiev.bulletimpactsound | bulletimpactsound | a bullet impact was heard | game | missing | rank 2:  |
-| aiev.inspectfriendlycombatstart | inspectfriendlycombatstart | the character goes to help a friend in a fight | game | missing | rank 2:  |
+| aiev.bulletimpactsound | bulletimpactsound | a bullet impact was heard | game | done | rtcw/server/rtcw_campaign_think.cpp |
+| aiev.inspectfriendlycombatstart | inspectfriendlycombatstart | the character goes to help a friend in a fight | game | done | rtcw/server/rtcw_campaign_think.cpp |
 | aiev.painenemy | painenemy [name] | the character hurt its enemy | game | done | rtcw/server/rtcw_campaign_harm.cpp |
 | aiev.forced_mg42_unmount | forced_mg42_unmount | the character was pushed off a mounted gun | game | missing | rank 3:  |
 | aiev.player_block | the player's block | the player has an ainame "player" block in the same file; its events run on the player | game | done | rtcw/server/rtcw_campaign_frame.cpp |
@@ -663,76 +663,76 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiac.walktocast | walktocast <ainame> [firetarget [noattack]] | walk to another character | game | done | rtcw/server/rtcw_campaign_frame.cpp (cast_goto, follow_cast) |
 | aiac.crouchtocast | crouchtocast <ainame> [firetarget [noattack]] | crouch-walk to another character | game | done | rtcw/server/rtcw_campaign_frame.cpp (cast_goto, follow_cast) |
 | aiac.followcast | followcast <ainame> | follow another character (an ally following the player) | game | done | rtcw/server/rtcw_campaign_frame.cpp (cast_goto, follow_cast) |
-| aiac.playsound | playsound <soundname or scriptname> | play a sound or sound-script entry from the character | game | missing | rank 1:  |
+| aiac.playsound | playsound <soundname or scriptname> | play a sound or sound-script entry from the character | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match sends the sounds |
 | aiac.playanim | playanim <animation> [legs/torso/both] [HOLDFRAME] [numLoops/FOREVER] [target] | play an animation from the character's animation script, optionally facing a target | game | done | rtcw/server/rtcw_campaign_anims.cpp |
 | aiac.clearanim | clearanim | stop a scripted animation | game | done | rtcw/server/rtcw_campaign_anims.cpp |
 | aiac.wait | wait <duration/FOREVER> [moverange] [facetarget] | wait in place (ms), allowed to drift within a range, facing a target | game | done | rtcw/server/rtcw_campaign_orders.cpp |
-| aiac.abort_if_loadgame | abort_if_loadgame | stop the block when the level was entered from a saved game | game | missing | rank 2:  |
+| aiac.abort_if_loadgame | abort_if_loadgame | stop the block when the level was entered from a saved game | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.trigger | trigger <ainame> <trigger> | fire another character's trigger event (also "player" and "all") | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiac.setammo | setammo <pickupname> <count> | set ammo for a weapon | game | done | rtcw/server/rtcw_campaign_orders.cpp |
 | aiac.setclip | setclip <weapon name> <count> | set the loaded clip of a weapon | game | done | rtcw/server/rtcw_campaign_orders.cpp |
 | aiac.selectweapon | selectweapon <pickupname> | switch to a weapon | game | done | rtcw/server/rtcw_campaign_orders.cpp |
 | aiac.noattack | noattack <duration> | hold fire for a time | game | done | rtcw/server/rtcw_campaign_orders.cpp |
-| aiac.suggestweapon | suggestweapon <pickupname> | tell the player's client to switch to a weapon (when given one) | game | missing | rank 3:  |
+| aiac.suggestweapon | suggestweapon <pickupname> | tell the player's client to switch to a weapon (when given one) | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match tells the client |
 | aiac.attack | attack [ainame] | attack a given character, or resume attacking | game | done | rtcw/server/rtcw_campaign_orders.cpp |
-| aiac.givearmor | givearmor <pickupname> or givearmor <type> <amount> | give armor | game | missing | rank 3:  |
-| aiac.setarmor | setarmor <amount> | set armor | game | missing | rank 3:  |
-| aiac.giveinventory | giveinventory <pickupname> | give an inventory item or key | game | missing | rank 2:  |
+| aiac.givearmor | givearmor <pickupname> or givearmor <type> <amount> | give armor | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.setarmor | setarmor <amount> | set armor | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.giveinventory | giveinventory <pickupname> | give an inventory item or key | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.giveweapon | giveweapon <pickupname> | give a weapon (the player's block gives the player weapons between levels) | game | done | rtcw/server/rtcw_campaign_orders.cpp |
 | aiac.takeweapon | takeweapon <pickupname or all> | take a weapon away | game | done | rtcw/server/rtcw_campaign_orders.cpp |
-| aiac.movetype | movetype <walk/run/crouch/default> | set the character's default pace | game | missing | rank 2:  |
-| aiac.alertentity | alertentity <targetname> | fire an entity's alert (its entity script's alert event) | game | missing | rank 1:  |
+| aiac.movetype | movetype <walk/run/crouch/default> | set the character's default pace | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.alertentity | alertentity <targetname> | fire an entity's alert (its entity script's alert event) | game | partial | rtcw/server/rtcw_campaign_host.hpp: characters wake; other things wait in RtcwCampaign::alerts for the served match to use |
 | aiac.savegame | savegame [name] | save the game to current or a named slot (the player's block only; an error on a character) | game | missing | rank 1:  |
-| aiac.fireattarget | fireattarget <targetname> [duration] | shoot at an entity for a time | game | missing | rank 2:  |
-| aiac.godmode | godmode <on/off> | make the character invulnerable | game | missing | rank 2:  |
-| aiac.accum | accum <buffer_index> <command> <parameter> | eight per-character counters: inc, set, random, bitset, bitreset, abort_if_less_than, abort_if_greater_than, abort_if_not_equal, abort_if_equal, abort_if_bitset, abort_if_not_bitset | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
+| aiac.fireattarget | fireattarget <targetname> [duration] | shoot at an entity for a time | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.godmode | godmode <on/off> | make the character invulnerable | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.accum | accum <buffer_index> <command> <parameter> | eight per-character counters: inc, set, random, bitset, bitreset, abort_if_less_than, abort_if_greater_than, abort_if_not_equal, abort_if_equal, abort_if_bitset, abort_if_not_bitset | game | done | rtcw/server/rtcw_script_run.hpp, rtcw/server/rtcw_campaign_host.hpp |
 | aiac.spawncast | spawncast <classname> <targetname> <ainame> | spawn a character at a marker | game | missing | rank 2:  |
 | aiac.missionfailed | missionfailed <time> | the mission fails: the failed screen after a delay | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp (rtcw_mission_failed) |
 | aiac.objectivemet | objectivemet / missionsuccess <num_objective> | mark an objective done; when all needed are met the level is won | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp (rtcw_mission_objective) |
 | aiac.objectivesneeded | objectivesneeded <num_objectives> | how many objectives the level needs | game | done | rtcw/server/rtcw_campaign.hpp |
 | aiac.noaidamage | noaidamage <on/off> | the character takes no damage from other AI | game | done | rtcw/server/rtcw_campaign_frame.cpp |
-| aiac.print | print <text> | print text to the console (developer aid) | game | missing | rank 3:  |
-| aiac.facetargetangles | facetargetangles <targetname> | turn to a marker's angles | game | missing | rank 2:  |
+| aiac.print | print <text> | print text to the console (developer aid) | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.facetargetangles | facetargetangles <targetname> | turn to a marker's angles | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.resetscript | resetscript | stop the running block and return to idle | game | done | rtcw/server/rtcw_campaign_anims.cpp |
 | aiac.mount | mount <targetname> | get on a mounted gun | game | missing | rank 2:  |
 | aiac.unmount | unmount | get off a mounted gun | game | missing | rank 2:  |
 | aiac.savepersistant | savepersistant <next_mapname> | save the player's state to carry into the next map | game | missing | rank 1:  |
 | aiac.changelevel | changelevel <mapname> [exitTime] <persistent> <silent> | end the level and load the next, keeping the player's state if persistent, with or without the stats screen | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp (rtcw_change_level_read, rtcw_mission_change_level) |
 | aiac.endgame | endgame | end the campaign (the last level): the engine's end-game command shows the credits | game | missing | rank 1:  |
-| aiac.teleport | teleport <targetname> | move the character (or the player) to a marker | game | missing | rank 2:  |
-| aiac.foundsecret | foundsecret | count a secret found (the player's block) | game | missing | rank 1:  |
+| aiac.teleport | teleport <targetname> | move the character (or the player) to a marker | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.foundsecret | foundsecret | count a secret found (the player's block) | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.nosight | nosight <duration> | blind the character for a time | game | done | rtcw/server/rtcw_campaign_orders.cpp |
 | aiac.sight | sight | restore sight | game | done | rtcw/server/rtcw_campaign_orders.cpp |
 | aiac.noavoid | noavoid | stop avoiding danger | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiac.avoid | avoid | resume avoiding danger | game | done | rtcw/server/rtcw_campaign_frame.cpp |
-| aiac.attrib | attrib <attribute> <value> | set one of the character's attributes (running_speed, aggression, aim_accuracy, ...) | game | missing | rank 2:  |
-| aiac.deny | deny / denyactivate | in an event that may be denied (activate, attacksound, ...) refuse the default response | game | partial | rank 2: rtcw/server/rtcw_campaign_frame.cpp; denyactivate comes with activating a character |
+| aiac.attrib | attrib <attribute> <value> | set one of the character's attributes (running_speed, aggression, aim_accuracy, ...) | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.deny | deny / denyactivate | in an event that may be denied (activate, attacksound, ...) refuse the default response | game | done | rtcw/server/rtcw_campaign_frame.cpp, rtcw_campaign_company.cpp |
 | aiac.lightningdamage | lightningdamage <on/off> | whether the character takes Tesla damage | game | missing | rank 3:  |
 | aiac.headlook | headlook <ON/OFF> | let the character turn its head toward things | game | done | rtcw/server/rtcw_campaign_frame.cpp |
-| aiac.backupscript | backupscript | remember the current script position | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
-| aiac.restorescript | restorescript | return to the remembered position | game | partial | rtcw/server/rtcw_script_run.hpp runs it; it runs in a level once the game's frame runs scripts |
-| aiac.statetype | statetype <alert/relaxed> | force the alert state to alert or relaxed | game | missing | rank 2:  |
-| aiac.knockback | knockback <ON/OFF> | whether hits push the character | game | missing | rank 3:  |
-| aiac.zoom | zoom <ON/OFF> | the character's sniper zoom (sight range) | game | missing | rank 3:  |
-| aiac.parachute | parachute <ON/OFF> | the parachute descent animation state | game | missing | rank 3:  |
-| aiac.cigarette | cigarette <ON/OFF> | show or hide the character's cigarette | game | missing | rank 3:  |
+| aiac.backupscript | backupscript | remember the current script position | game | done | rtcw/server/rtcw_script_run.hpp, rtcw/server/rtcw_campaign_host.hpp |
+| aiac.restorescript | restorescript | return to the remembered position | game | done | rtcw/server/rtcw_script_run.hpp, rtcw/server/rtcw_campaign_host.hpp |
+| aiac.statetype | statetype <alert/relaxed> | force the alert state to alert or relaxed | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.knockback | knockback <ON/OFF> | whether hits push the character | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.zoom | zoom <ON/OFF> | the character's sniper zoom (sight range) | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.parachute | parachute <ON/OFF> | the parachute descent animation state | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.cigarette | cigarette <ON/OFF> | show or hide the character's cigarette | game | partial | rtcw/server/rtcw_campaign_scene.cpp; drawn with the client |
 | aiac.startcam | startcam <camera filename> / startcamblack | play a scripted camera (cutscene), optionally from black | game | missing | rank 2:  |
 | aiac.stopcam | stopcam | end the scripted camera | game | missing | rank 2:  |
 | aiac.entityscriptname | entityscriptname <file> | load a different entity script for the next level | game | missing | rank 3:  |
 | aiac.aiscriptname | aiscriptname <file> | load a different AI script for the next level | game | missing | rank 3:  |
-| aiac.sethealth | sethealth <amount> | set the character's health | game | missing | rank 2:  |
-| aiac.notarget | notarget ON/OFF | other characters ignore this one | game | missing | rank 2:  |
-| aiac.cvar | cvar <cvarName> <cvarValue> | set a cvar (used for menu and level flags) | game | missing | rank 2:  |
-| aiac.mu_start | mu_start <musicfile> <fadeuptime> | start music with a fade in | game | missing | rank 2:  |
-| aiac.mu_play | mu_play <musicfile> [fadeup time] | play music now | game | missing | rank 2:  |
-| aiac.mu_stop | mu_stop <fadetime> | stop the music with a fade | game | missing | rank 2:  |
-| aiac.mu_fade | mu_fade <targetvol> <fadetime> | fade the music to a volume | game | missing | rank 2:  |
-| aiac.mu_queue | mu_queue <musicfile> | music to start when the current one ends | game | missing | rank 2:  |
-| aiac.explicit_routing | explicit_routing <on/off> | route only along markers given by the script | game | missing | rank 3:  |
-| aiac.lockplayer | lockplayer <ON/OFF> | freeze the player's controls (during a scripted scene) | game | missing | rank 2:  |
+| aiac.sethealth | sethealth <amount> | set the character's health | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.notarget | notarget ON/OFF | other characters ignore this one | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.cvar | cvar <cvarName> <cvarValue> | set a cvar (used for menu and level flags) | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match sets it |
+| aiac.mu_start | mu_start <musicfile> <fadeuptime> | start music with a fade in | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match sends the words |
+| aiac.mu_play | mu_play <musicfile> [fadeup time] | play music now | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match sends the words |
+| aiac.mu_stop | mu_stop <fadetime> | stop the music with a fade | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match sends the words |
+| aiac.mu_fade | mu_fade <targetvol> <fadetime> | fade the music to a volume | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match sends the words |
+| aiac.mu_queue | mu_queue <musicfile> | music to start when the current one ends | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match sets the config string |
+| aiac.explicit_routing | explicit_routing <on/off> | route only along markers given by the script | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.lockplayer | lockplayer <ON/OFF> | freeze the player's controls (during a scripted scene) | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match holds the player |
 | aiac.anim_condition | anim_condition <condition> <string> | set an animation-script condition on the character | game | done | rtcw/server/rtcw_campaign_anims.cpp |
-| aiac.pushaway | pushaway <ainame> | shove another character out of the way | game | missing | rank 3:  |
-| aiac.catchfire | catchfire | set the character alight | game | missing | rank 3:  |
+| aiac.pushaway | pushaway <ainame> | shove another character out of the way | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.catchfire | catchfire | set the character alight | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 
 ## Save game
 
@@ -827,7 +827,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | end.stats | mission stats | a config string the client's stats screen reads: hours, minutes and seconds played, objectives met of needed, secrets found of total, treasure found of total, attempts | game | done | rtcw/server/rtcw_campaign.hpp (rtcw_mission_stats: the line and whether the level can be left) |
 | end.stats_freeze | stats screen freeze | while g_missionStats holds a value the player's movement and buttons are ignored | game | missing | rank 2:  |
 | end.secrets | secrets | each foundsecret in the AI scripts adds one to the level's total when parsed; running it counts one found | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp counts the total off the blocks read (the lab: 42 on the campaign maps); found counts come with the frame |
-| end.treasure | treasure | each treasure item placed adds one to the total; picking one up counts one found | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp counts the treasure placed (the lab: 67); pickups come with the frame |
+| end.treasure | treasure | each treasure item placed adds one to the total; picking one up counts one found | game | done | rtcw/server/rtcw_campaign.hpp counts the treasure placed, rtcw/server/rtcw_game_items.hpp the found |
 | end.playtime | play time | the player's time on the level, aged each save and stats update, kept across loads (g_totalPlayTime) and reset on a new level | game | partial | rank 2: rtcw/server/rtcw_campaign.hpp ages it in steps past a second, not while leaving; kept across loads with saves |
 | end.attempts | attempts | starts at 1 on a new level, one more for each load | game | partial | rank 2: rtcw/server/rtcw_campaign.hpp shows attempts + 1; counting loads comes with saves |
 | end.reload_states | reload states | g_reloading's states: next map waiting, next map, failed, end game; checked each frame after the delay | game | done | rtcw/server/rtcw_campaign.hpp (RtcwLeaving and rtcw_mission_tick, the mark cleared 1100 ms after a load) |

@@ -10,7 +10,9 @@
 //   two plates with one plate named opens whole by its button, and never by walking up to it. Two
 //   doors with different names stay apart, each answering its own.
 // - **Spawnflags**: of a door's, starting open (1) and toggling (32) mean the same in Quake II and
-//   are kept; the rest (4 apart, 8 and 16 the keys) are other things there and are cleared.
+//   are kept, as are the bits that leave a thing out of a skill or a match (256 to 2048), which
+//   every game reads alike; the rest (4 apart, 8 and 16 the keys) are other things there and are
+//   cleared.
 // - **Defaults a map leaves out**: a button is back after 1 s (3 in Quake II), a plat runs at 150
 //   units/s (200).
 // - **A trigger no touch fires** (`trigger_multiple` or `trigger_once` with spawnflag 1) only
