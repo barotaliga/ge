@@ -84,15 +84,23 @@ std::vector<fs::path> main_configs(const fs::path& root, const std::string& game
 }
 
 // The text of default.cfg from the packs of the game folders (the mod's first), each folder's
-// packs searched before its loose copy as its client ranks them; false when none holds one.
+// packs searched before its loose copy as its client ranks them; false when none holds one. With
+// `beside`, only the packs that order leaves unopened are searched.
 bool defaults_from_packs(const fs::path& root, const std::string& game,
                          const ge::classic::content::Profile& content, const LoadOrder& order,
-                         std::string& text, std::string& from) {
+                         std::string& text, std::string& from, const LoadOrder* beside = nullptr) {
   for (const std::string_view folder : game_folders(game, content)) {
     const fs::path dir = entry_named(root, folder);
     if (dir.empty()) continue;
-    const std::vector<std::string> archives =
+    std::vector<std::string> archives =
         ge::vfs::game_archives(root.string(), dir.filename().string(), order.layout);
+    if (beside != nullptr) {
+      const std::vector<std::string> shared =
+          ge::vfs::game_archives(root.string(), dir.filename().string(), beside->layout);
+      std::erase_if(archives, [&](const std::string& pack) {
+        return std::ranges::find(shared, pack) != shared.end();
+      });
+    }
     for (const std::string& pack : archives | std::views::reverse) {  // the winner first
       std::vector<uint8_t> bytes;
       if (!ge::vfs::read_from_pack(pack, con::kDefaultFile, &bytes, nullptr)) continue;
@@ -100,7 +108,7 @@ bool defaults_from_packs(const fs::path& root, const std::string& game,
       from = pack + "/" + std::string(con::kDefaultFile);
       return true;
     }
-    if (order.layout.archives_over_loose) {
+    if (order.layout.archives_over_loose && beside == nullptr) {
       std::ifstream f(dir / con::kDefaultFile, std::ios::binary);
       if (!f) continue;
       text.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
@@ -255,7 +263,9 @@ void run_second_program_keys(con::Console& c, const fs::path& root, const std::s
                              const ge::classic::content::Profile& content, ConfigsRun& out) {
   if (!ge::classic::content::two_programs(content)) return;
   std::string text, from;
-  if (!defaults_from_packs(root, game, content, load_order_of(content, true), text, from)) return;
+  if (!defaults_from_packs(root, game, content, load_order_of(content, true), text, from,
+                           &load_order_of(content, false)))
+    return;
   std::string added;
   for (const con::Line& line : con::split_commands(text)) {
     const std::vector<std::string> words = con::tokenize(line.text);
