@@ -37,11 +37,10 @@
 // `gpu::end_load`); a frame staged for a set that was not made draws no world and says so once.
 //
 // The passes, in a frame's order: "bsp.shadows" (v2 with lights: the stale maps, timed
-// as one), "bsp.ids" (the software look's face numbers, when it picks a mip a face), then with
-// r_cull "bsp.cull", "bsp", "hiz", "bsp.cull.late" and "bsp.late", else "bsp" (the modern look
-// with the figures' shadows over the lightmaps: "bsp.figures.at" in "bsp"'s place and
-// "bsp.figures.at.late" in "bsp.late"'s, then "bsp.figures", then "bsp" and "bsp.late" over their
-// depth: BspDraw::figure_at); then "bsp.liquids"
+// as one), with r_cull "bsp.cull", "bsp.ids" (the software look's face numbers, when it picks a
+// mip a face), then "bsp" (the modern look with the figures' shadows over the lightmaps:
+// "bsp.figures.at", "bsp.figures.half" and "bsp.figures" first, "bsp" over their depth:
+// BspDraw::figure_at); then "bsp.liquids"
 // (only with a see-through liquid: `Options::liquid_alpha`); then "bsp.sky" (v2); then the caller's
 // sky, clouds, water and liquids over the frame's targets. A game that draws models or flames
 // moves "bsp.liquids" after them (`encode_bsp_over`), so they are seen through it, not over it.
@@ -361,18 +360,18 @@ struct Options {
   double specular = 0.35;
   double parallax = 0.03;
   double parallax_reach = 10;
-  // r_cull: the world's faces culled by the eye's potentially visible set, the frustum and the
-  // depth pyramid in two phases (bsp_cull.hpp); off draws every face.
+  // r_cull: the world's faces culled by the eye's potentially visible set and the frustum
+  // (bsp_cull.hpp); off draws every face.
   bool cull = true;
   // r_novis's opposite: the cull's first step, the potentially visible set; off, every face goes
-  // on to the frustum and the pyramid (a map whose visibility is not conservative).
+  // on to the frustum (a map whose visibility is not conservative).
   bool pvs = true;
   // The cull's reference (labs): every face it would test is drawn but the flat solid faces turned
   // away from the eye, so a picture with the whole cull shows what the cull lost and nothing else.
   bool cull_facing_only = false;
-  // r_nocull: the cull's frustum and depth pyramid left out (the set still decides, unless `pvs`
-  // is off). r_drawworld 0 (`no_world`): the world's own faces and sky not drawn; the brush models
-  // (doors, lifts) still are. Both need `cull`.
+  // r_nocull: the cull's frustum left out (the set still decides, unless `pvs` is off). r_drawworld
+  // 0 (`no_world`): the world's own faces and sky not drawn; the brush models (doors, lifts) still
+  // are. Both need `cull`.
   bool no_frustum = false;
   bool no_world = false;
   // v2 leaves the liquids' faces to the engine's water and liquid passes; these draw a kind's
@@ -383,7 +382,7 @@ struct Options {
   // world in "bsp.liquids", blended over it and testing the depth without writing it (what lies
   // behind shows through, the near side's own fog on it); at 0 or under, not at all. With any
   // under 1, the cull's potentially visible set is left out (`pvs`): a map's visibility was
-  // rarely made to see through its water, and the frustum and the pyramid still cull.
+  // rarely made to see through its water, and the frustum still culls.
   double liquid_alpha[4] = {1, 1, 1, 1};
   // A LIQUID FACE'S OWN OPACITY: a kind at 1 above drawn with the world where its faces are whole
   // and in "bsp.liquids" where its map marks a face a third or two thirds opaque (draw_data.hpp's
@@ -413,8 +412,8 @@ struct Options {
   // the rooms let the floors show, as the overview's picture does. Turn `pvs` off with it: an eye
   // outside the level stands in no leaf that sees the rooms.
   bool from_above = false;
-  // Whether anything after the world reads its motion target (a temporal resolve, an upscale, the
-  // reflections): off, the world's passes leave it unwritten (cleared and dropped in a tiled GPU's
+  // Whether anything after the world reads its motion target (a temporal resolve, an upscale, made
+  // frames): off, the world's passes leave it unwritten (cleared and dropped in a tiled GPU's
   // own memory: no trip through the frame's), and the classic mode leaves its mask unwritten too
   // (only the modern sky's fix reads it).
   bool motion_read = true;
@@ -651,12 +650,6 @@ uint32_t world_solid(const BspDraw& d, FaceClass c);
 // Whether a frame's block has no fog in it (Options::clear_air).
 bool air_is_clear(const render::FrameUniforms& frame);
 
-// Whether the map's faces are also culled by the depth pyramid (two phases: last frame's pyramid,
-// then this frame's after the early draw). Not in the classic look: its cheap faces cost less to
-// draw than the pyramid and the late phase do, and the potentially visible set and the frustum
-// already leave out what the classic renderers left out; one cull phase and one draw then.
-inline bool occlusion_culled(const Options& o) { return o.mode != Mode::classic; }
-
 // THE SOFTWARE LOOK'S MIP A FACE (Options::software_view): each face clipped to the view's sides
 // and its near plane, its nearest point's depth giving how many pixels a texel spans there (the
 // view's scale over the depth, times the texture's stretch in the renderers' four steps, by the
@@ -670,9 +663,9 @@ inline bool occlusion_culled(const Options& o) { return o.mode != Mode::classic;
 struct BspDraw;
 // The face numbers' target: whole numbers held exactly in a float.
 inline constexpr wgpu::TextureFormat kFaceIdFormat = wgpu::TextureFormat::R32Float;
-// The figures' own pass (BspDraw::figure_at): each pixel's point and packed normal, and the light
-// the figures hide there.
-inline constexpr wgpu::TextureFormat kFigureAtFormat = wgpu::TextureFormat::RGBA32Float;
+// The figures' own pass (BspDraw::figure_at): each pixel's view depth and packed normal, and the
+// light the figures hide there.
+inline constexpr wgpu::TextureFormat kFigureAtFormat = wgpu::TextureFormat::RG32Float;
 inline constexpr wgpu::TextureFormat kFigureHiddenFormat = wgpu::TextureFormat::R32Float;
 // The same light at a pixel of each four, beside the packed normal there.
 inline constexpr wgpu::TextureFormat kFigureHalfFormat = wgpu::TextureFormat::RG32Float;
@@ -926,7 +919,6 @@ struct BspDraw {
   // fill the sky's pixels have none: "bsp.sky" and "bsp.veil" are empty, and the caller may leave
   // out its own (the far land, the sky, the clouds).
   bool sky_shown = true;
-  uint64_t culled_frames = 0;  // frames culled since the targets were made (0: no pyramid yet)
   // The scene's lava lights and teleporters' lights (made once).
   std::vector<PointLight> lava, slime, portals;
   std::vector<PointLight> lava_points, slime_points;  // this frame's, at the options' strengths

@@ -87,7 +87,11 @@ constexpr uint32_t kSkyRunIndices = 11 * 8 * 8 * 6;
 MaterialDraw::State fog_state(const Material& m, bool over);
 MaterialDraw::State light_state(const Material& m, bool additive);
 MaterialDraw::State flipped(MaterialDraw::State state);
-int stage_parts(bool over, const Material& m, const Stage& stage, StagePart out[2],
+// Both sides of a state's blend that keeps the lesser of the colour and what is there.
+constexpr uint8_t kLesser = 255;
+// The most draws a stage comes to: two for its blend, one to hold what it added to white.
+constexpr int kStageParts = 3;
+int stage_parts(bool over, const Material& m, const Stage& stage, StagePart out[kStageParts],
                 bool mesh = false);
 Axes axes_of(float pitch, float yaw, float roll);
 std::pair<uint32_t, uint32_t> stage_sky_face(MaterialDraw& d, int face, const SkyFace& part,

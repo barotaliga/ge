@@ -9,6 +9,7 @@
 // ge:keywords pool_in_view mirror-pick
 // ge:skill brush testing
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -19,6 +20,7 @@
 #include "check.hpp"
 #include "render/fog.hpp"
 #include "render/view.hpp"
+#include "water/optics.hpp"
 
 namespace {
 
@@ -72,6 +74,17 @@ TEST(an_eye_in_lava_or_slime_is_under_no_water) {
 TEST(an_eye_in_the_air_is_in_no_body) { CHECK(body_with_contents(-1) == -1); }
 
 }  // namespace
+
+TEST(a_map_with_many_pools_has_water_in_every_one) {
+  // Pools broken up by pillars come as dozens of pieces; a piece left out is a bare floor.
+  ba::Scene s = fixture_scene();
+  ba::LiquidPatch piece;  // a piece of the store room's pit
+  piece.box[0] = 7, piece.box[1] = -14, piece.box[2] = 9, piece.box[3] = -12;
+  piece.area = piece.largest = 4;
+  piece.centre[0] = 8, piece.centre[1] = -13;
+  s.liquids.assign(90, piece);
+  CHECK(ba::liquid_world(s, ba::LiquidRows{}).world.bodies.size() == 90);
+}
 
 TEST(a_pool_fills_the_view_only_where_it_is_looked_at_and_no_wall_hides_it) {
   // Niclas, 2026-12-21 (dm2): bright flat patches on the water below the red armour. The frame's
@@ -165,4 +178,62 @@ TEST(a_hazes_cover_stands_only_as_high_as_the_room_over_its_liquid) {
     held += c > 0;
   }
   CHECK_MSG(held > 0, "no haze under the hall's ceiling at all");
+}
+
+TEST(a_haze_stays_under_a_grate_no_brush_makes_solid) {
+  // q3dm15: a floor grate 0.4 m over the lava, its faces lit and see-through, nothing solid: the
+  // haze stood on it as a glowing cloud.
+  ba::Scene s = fixture_scene();
+  const float p[3] = {320, -536, -16};
+  s.map.leaves[br::leaf_at(s.map, p)].contents = -4;
+  ba::LiquidPatch patch;
+  patch.kind = ba::kSlime;
+  patch.level = 0;
+  patch.box[0] = 2, patch.box[1] = -19, patch.box[2] = 14, patch.box[3] = -8;
+  const auto most = [&] {
+    uint8_t top = 0;
+    for (const uint8_t c : ba::haze_cover(s.map, patch, 0.3, 0.5).cells) top = std::max(top, c);
+    return top;
+  };
+  CHECK(most() == ge::render::kFogCoverWhole);
+  br::Texture grate;
+  grate.name = "textures/t/grate";
+  grate.clear = true;
+  s.map.textures.push_back(grate);
+  br::Surface face;
+  face.texture = uint32_t(s.map.textures.size()) - 1;
+  face.first = uint32_t(s.map.indices.size());
+  face.count = 6;
+  const auto base = uint32_t(s.map.vertices.size());
+  const float at[4][2] = {{-2000, -2000}, {2000, -2000}, {2000, 2000}, {-2000, 2000}};
+  for (const float* c : at) {
+    br::Vertex v{};
+    v.pos[0] = c[0], v.pos[1] = c[1], v.pos[2] = 8;
+    s.map.vertices.push_back(v);
+  }
+  for (const uint32_t i : {0u, 1u, 2u, 0u, 2u, 3u}) s.map.indices.push_back(base + i);
+  s.map.surfaces.push_back(face);
+  CHECK_MSG(most() == ge::render::kFogCoverWhole, "a beam's unlit face holds the haze down");
+  s.map.surfaces.back().lightmap = 0;
+  CHECK_MSG(most() == 0, "the haze stands through the grate");
+}
+
+TEST(a_third_family_maps_water_is_clear_and_its_slime_bright_green) {
+  // Its deep pools drew black over a lit bed, and its slime a dull khaki.
+  const ba::LiquidRows first = ba::rows_of(br::Family::v29);
+  const ba::LiquidRows third = ba::rows_of(br::Family::v46);
+  const ge::water::Constituents* before = ge::water::find_look(first.water_look);
+  const ge::water::Constituents* now = ge::water::find_look(third.water_look);
+  CHECK(before && now);
+  // The daylight left on a bed ten metres down (400 units), there and back.
+  const double left = ge::water::optics(*now).kd.g, was = ge::water::optics(*before).kd.g;
+  CHECK_MSG(std::exp(-2 * 10 * left) > 0.2 && std::exp(-2 * 10 * was) < 0.1,
+            "kd " + std::to_string(left) + " /m, before " + std::to_string(was));
+  CHECK_MSG(third.opaque_water_look == third.water_look, "one water, opaque or not");
+  CHECK_MSG(third.slime_grime.light.g > 5 * third.slime_grime.light.r &&
+                third.slime_grime.light.g > 5 * third.slime_grime.light.b,
+            "the slime's own light is not green");
+  CHECK(third.slime_grime.light.g * third.slime_grime.glow >
+        2 * first.slime_grime.light.g * first.slime_grime.glow);
+  CHECK(third.lava_emissivity < first.lava_emissivity);
 }

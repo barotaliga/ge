@@ -226,6 +226,21 @@ TEST(a_sky_that_is_mostly_black_is_space_whatever_its_planets_colour_its_mean) {
   CHECK(ba::dark_sky(ba::pick_sky(smoke, "e1m5")));
 }
 
+TEST(a_sky_boxs_dusk_is_seen_as_deep_as_its_pictures) {
+  // A deep red box: seen a quarter as bright as a day's sky, its red kept whole, the light it
+  // gives the rooms and the night drawn over it as any other sky's.
+  ba::SkyColours dusk = colours(0.2, 0.012, 0.003, 0.5);
+  const ba::SkyPick wall = ba::pick_sky(dusk, "base1");
+  dusk.box = true;
+  const ba::SkyPick box = ba::pick_sky(dusk, "base1");
+  CHECK(wall.sky_seen == 1 && box.sky_seen == ba::kBoxSkySeen);
+  CHECK(box.sky_light == wall.sky_light);
+  CHECK(box.tint[0] == 1 && box.tint[1] < 0.07 && box.tint[1] < wall.tint[1]);
+  ba::SkyPick night = box;
+  ba::night_over(night, "base1");
+  CHECK(night.sky_seen >= 1);
+}
+
 TEST(the_maps_own_sun_stands_where_its_sky_names_it_by_day) {
   // The map's bearing runs from its +x toward its +y; the world's heading from +z (the map's
   // +y) toward +x: a sun toward the map's +x is in the east, one toward its +y in the north.

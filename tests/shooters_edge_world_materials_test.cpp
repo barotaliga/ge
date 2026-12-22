@@ -229,3 +229,15 @@ TEST(quake_iii_arenas_light_settings_make_the_look_a_map_is_read_with) {
   CHECK(look.ambient_scale == 0 && look.directed_scale == 2);
   CHECK(look.lod_scale == 1 && look.lod_bias == -1);
 }
+
+// A blast's light in the modern look reaches as far as the game says it does and adds as much again
+// of the wall's own light; cut to half its reach, a rocket left the floor under it dark.
+TEST(a_blast_lights_the_room_out_to_its_whole_reach_in_the_modern_look) {
+  ge::brush::app::MovingLight blast;
+  blast.radius = 300;
+  blast.colour[0] = 1, blast.colour[1] = 0.75f, blast.colour[2] = 0;
+  const ge::brush::app::DynamicLight lit = sc::things_light(blast);
+  CHECK(lit.radius == 300 * br::kUnitM);
+  CHECK(lit.of_wall && lit.boost * 0.2 == 1);  // r_fx_lights stands at 0.2
+  CHECK(lit.colour[0] == 1 && lit.colour[1] == 0.75 && lit.colour[2] == 0);
+}

@@ -168,8 +168,8 @@ commit hash with a stamp file (`cmake/Quic.cmake`'s picotls). Include such libra
 Jobs: `scope` (the decision what runs, half a minute; every job waits for it alone, so nothing slow
 goes in it), `gates` (clang-format, `tools/check-agents.sh`, libm, release-check, the changeset
 rule, beside the heavy jobs), `gpl-audit` (the three licence audits side by side), `clang-syntax`
-(Clang's warnings on a pull request's changed files, below), `linux-compile` and `linux-gcc` (the queue's compile: four
-  runners each a quarter of the objects, then the link on their cache entries, `tools/queue-build.sh`),
+(Clang's warnings on a pull request's changed files, below), `linux-compile` and `linux-gcc` (the queue's compile: six
+  runners each a share of the objects, then the link on their cache entries, `tools/queue-build.sh`),
 `se-alone` (Shooter's Edge with one game's module, a runner a game, `make se-alone GAME=q3`), `lint` (clang-tidy), `test`
 (macOS Clang and Linux GCC release; in the daily run and under `full-ci` also Linux x64 GCC debug
 and Clang release, and Linux arm64 GCC), `windows` (MSVC), `packaging`

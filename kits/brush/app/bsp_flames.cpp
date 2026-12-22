@@ -56,6 +56,8 @@ bool is_bonfire(const PointLight& l, const FireLook& look) {
 }
 
 double fire_height(const PointLight& l, bool bonfires) {
+  if (l.fire_box[1] > 0 && l.fire != Fire::none && !(bonfires && l.fire == Fire::large))
+    return kFaceFireTall * l.fire_box[1];
   switch (l.fire) {
     case Fire::none:
       return 0;
@@ -134,6 +136,10 @@ render::Flame fire_flame(const PointLight& l, const FireLook& look, const double
     const double fat = tall > kLargeHeight ? kLanternWidth * kLargeHeight / tall : 1.0;
     f.radius_m = static_cast<float>(f.radius_m * h / f.height_m * fat);
     f.height_m = static_cast<float>(h);
+    if (l.fire_box[0] > 0) {  // a long wall of flame faces: one fire no wider than it is tall
+      const int wide = std::min(l.fire_box[0], l.fire_box[1]);
+      f.radius_m = static_cast<float>(kFaceFireRadius * wide * kUnitM);
+    }
     return puffs(f);
   }
   // The heap's main body, and four lesser tongues round its bed, turned by the seed: a heap

@@ -246,8 +246,12 @@ SkyPick pick_sky(const SkyColours& c, std::string_view map) {
   // would brighten the lava and the lamps against the rooms; the veil darkens the sky instead.
   p.sun_elevation = std::clamp(25 + 60 * y, 25.0, 45.0);
   p.sky_light = std::clamp(std::sqrt(y / 0.25), 0.2, 1.0);
-  // A tint halfway toward the texture's own hue, its brightest channel 1.
-  for (int k = 0; k < 3; ++k) p.tint[k] = std::sqrt(seen[k] / std::max(hi, 1e-9));
+  // A tint halfway toward the texture's own hue, its brightest channel 1; a sky box's, all the way.
+  for (int k = 0; k < 3; ++k) {
+    const double own = seen[k] / std::max(hi, 1e-9);
+    p.tint[k] = c.box ? own : std::sqrt(own);
+  }
+  if (c.box) p.sky_seen = kBoxSkySeen;
   p.cover = std::clamp(c.cover, 0.1, 0.9);
   p.bright = y;
   // No air holds no cloud: a void's stack is empty, whatever cloud its texture's front layer had.

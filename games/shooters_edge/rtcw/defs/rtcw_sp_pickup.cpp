@@ -41,21 +41,6 @@ bool room_for(const RtcwPlayerState& ps, int32_t rounds) {
   return all_in_clip(rounds) ? ps.ammo_clip[rounds] < w.clip_most : ps.ammo[rounds] < w.ammo_most;
 }
 
-void add_rounds(RtcwPlayerState& ps, int32_t weapon, int32_t count, bool load) {
-  const int32_t kind = rtcw_sp_ammo_slot(weapon);
-  int32_t& carried = ps.ammo[kind];
-  carried += count;
-  if (a_charge(kind)) hold(ps, kind);
-  const bool alone = all_in_clip(kind);
-  if (load || alone) {
-    int32_t& clip = ps.ammo_clip[rtcw_sp_clip_slot(weapon)];
-    const int32_t moved = std::min(rtcw_sp_weapon(weapon).clip_most - clip, carried);
-    clip += moved;
-    carried -= moved;
-  }
-  carried = alone ? 0 : std::min(carried, rtcw_sp_weapon(kind).ammo_most);
-}
-
 void take_weapon(const RtcwOffer& o, RtcwPlayerState& ps, core::Rng& dice) {
   constexpr int32_t kFewest = 4;
   struct Along {
@@ -77,7 +62,7 @@ void take_weapon(const RtcwOffer& o, RtcwPlayerState& ps, core::Rng& dice) {
   hold(ps, weapon);
   for (const Along& a : kAlong)
     if (a.taken == weapon) hold(ps, a.comes);
-  add_rounds(ps, weapon, rounds, !had);
+  rtcw_sp_add_rounds(ps, weapon, rounds, !had);
 }
 
 int32_t by_skill(const RtcwOffer& o) { return o.item->by_skill[std::clamp(o.skill, 0, 3)]; }
@@ -107,6 +92,21 @@ void take_power(const RtcwOffer& o, RtcwPlayerState& ps) {
 }
 
 }  // namespace
+
+void rtcw_sp_add_rounds(RtcwPlayerState& ps, int32_t weapon, int32_t count, bool load) {
+  const int32_t kind = rtcw_sp_ammo_slot(weapon);
+  int32_t& carried = ps.ammo[kind];
+  carried += count;
+  if (a_charge(kind)) hold(ps, kind);
+  const bool alone = all_in_clip(kind);
+  if (load || alone) {
+    int32_t& clip = ps.ammo_clip[rtcw_sp_clip_slot(weapon)];
+    const int32_t moved = std::min(rtcw_sp_weapon(weapon).clip_most - clip, carried);
+    clip += moved;
+    carried -= moved;
+  }
+  carried = alone ? 0 : std::min(carried, rtcw_sp_weapon(kind).ammo_most);
+}
 
 bool rtcw_sp_wants(const RtcwOffer& o, const RtcwPlayerState& ps) {
   const RtcwSpItem& item = *o.item;
@@ -142,7 +142,7 @@ void rtcw_sp_take(const RtcwOffer& o, RtcwPlayerState& ps, core::Rng& dice) {
       break;
     case kRtcwItemAmmo: {
       const int32_t own = by_skill(o) != 0 ? by_skill(o) : item.quantity;
-      add_rounds(ps, item.tag, o.count != 0 ? o.count : own, false);
+      rtcw_sp_add_rounds(ps, item.tag, o.count != 0 ? o.count : own, false);
       break;
     }
     case kRtcwItemArmor:

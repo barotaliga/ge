@@ -8,8 +8,10 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
 namespace shooters_edge::labs {
 
@@ -17,5 +19,13 @@ namespace shooters_edge::labs {
 // campaign's search path. False with the reason in `error`.
 bool rtcw_lab_files(const std::string& root, bool multiplayer,
                     ge::classic::content::SearchPath& out, std::string& error);
+
+// The files the campaign's map `name` is played by, into its rules' settings: its scripts, its bot
+// maps with their route caches, and `files` (which must outlive the rules) for the figures.
+void rtcw_lab_campaign(const ge::classic::content::SearchPath& files, const std::string& name,
+                       server::RtcwRulesSettings& rules);
+
+// The names in a comma list.
+std::vector<std::string> rtcw_lab_names(const std::string& list);
 
 }  // namespace shooters_edge::labs
