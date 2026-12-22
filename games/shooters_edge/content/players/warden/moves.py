@@ -270,32 +270,39 @@ def falls():
                   hr=(38, 4, 34), hl=(34, 44, 30), spr=(2, -22, -8), limp=(0.6,)),
         13: with_(lie, head=(-6, -14, -8), spr=(6, -20, 5)),
         14: lie}, 15)
-    # D: spun round by the shot and dropped on the right side, across the way it faced.
-    lie = with_(g, pel=(-4, 2, -80), pelr=(108, -6, 80), spr=(8, -16, 0), head=(14, -16, 0), **DOWN,
-                fl=(-66, 14, 20, 0, 0, 0), fr=(-56, -2, 9, 0, 0, 0), kl=(-0.3, 0.9, 0.3), kr=(-0.3, 0.9, 0.05),
-                gun=(-24, 60, 7), gunr=(20, 2, 86), gunin=(0, 0, 1), hr=(52, 50, 7), hrr=(60, -10, 80),
-                hl=(14, 46, 10), hlr=(100, 0, 90), er=(0.6, 0, -0.8), el=(0.2, 0.9, 0.2))
+    # D: hit low. The left knee goes, he props himself on the upright gun with both hands and bows over
+    # it; it slides from under him and he goes down along it, the right leg still folded.
+    prop = with_(g, pel=(-8, 2, -42), pelr=(-14, -8, 4), spr=(-6, -20, 0), head=(-4, -34, 4), look=(0,),
+                 fl=(-46, 16, 12, 14, -78, 0), fr=(20, -20, 10, -22, 0, 0), kl=(1, 0.3, -0.3), kr=(1, -0.45, 0.1),
+                 gun=(33, -9, 37), gunr=(0, 76, 0), gunin=(0, 0, 1), flap=(24, 0))
+    lie = with_(g, pel=(-4, 4, -82), pelr=(-34, -84, 10), spr=(-10, 2, -6), head=(-34, 24, 0), **dict(DOWN, flap=(0, -60)),
+                fl=(-66, 40, 10, 0, 0, 0), fr=(-34, -40, 10, 0, 0, 0), kl=(0.1, 0.6, -0.8), kr=(0.3, -1, 0.1),
+                gun=(44, 6, 7), gunr=(-16, 0, 86), gunin=(0, 0, 1), hr=(70, -26, 7), hrr=(-20, 0, -90),
+                hl=(18, 34, 6), hlr=(-60, 0, 90), er=(-0.4, -0.8, 0.4), el=(-0.6, 0.8, 0.3))
     out["deathd"] = curve({
-        0: plus(g, pelr=(26, 0, 0), spr=(24, 8, 10), head=(30, 6, 10), look=(-0.8,), pel=(-4, 0, -4), gun=(-8, 10, 0), gunr=(40, 10, 0)),
-        2: plus(with_(g, **LET_GO), pelr=(70, 0, 10), spr=(22, 4, 10), pel=(-4, 2, -16), fr=(14, 2, 6, 60, -20, 0), fl=(-18, -10, 0, 60, 0, 0),
-                kl=(-0.6, 0.6, 0), kr=(-0.5, 1.2, 0), hr=(0, -30, 20), hl=(-16, 28, 18), gun=(6, 26, -10), gunr=(60, 10, 40)),
-        4: with_(lie, pel=(-6, 2, -50), pelr=(104, -8, 42), fl=(-26, 8, 10, 90, -30, 20), fr=(-18, -22, 14, 100, -30, 30), limp=(0.4,),
-                 hr=(44, 40, 60), hl=(4, 62, 50), gun=(-14, 56, 34), gunr=(40, 6, 70)),
-        6: with_(lie, pel=(-4, 2, -82), head=(14, -4, -20), spr=(8, -8, -6), fl=(-60, 14, 34, 0, 0, 0)),
+        0: plus(g, pel=(-4, 3, -12), pelr=(-4, -8, -8), spr=(-8, -14, -8), head=(-6, -16, -4), look=(-0.5,), gun=(-3, 3, -8), gunr=(2, 6, 0),
+                fl=(-14, 0, 4, 0, -24, 0)),
+        2: plus(prop, pel=(-3, 0, 5), spr=(8, 16, 4), head=(10, 26, 6), gun=(-1, 0, 3), gunr=(0, -10, 0)),
+        4: plus(prop, spr=(0, -12, 0), head=(0, -8, 0), pel=(2, 0, 0)),
+        5: plus(with_(prop, hl_gun=(0,), limp=(0.3,), hl=(26, 30, 24), hl_free=(1,)), pel=(4, 0, -10), pelr=(-6, -22, 2), gun=(8, 2, -12), gunr=(-6, -40, 20)),
+        7: with_(lie, pel=(-4, 4, -80), pelr=(-32, -78, 8), spr=(-10, 8, -6), head=(-30, 32, 0), fl=(-64, 40, 20, 20, -90, 0)),
         8: lie}, 9)
-    # E: lifted off the feet and dropped flat with the knees up, one leg folded over.
+    # E: driven a step back, he sinks and reaches behind him for the ground; the arm holds, then folds,
+    # and he rolls off it onto his back, the knees still up.
     lie = with_(g, pel=(-4, 2, -80), pelr=(14, 84, -4), spr=(6, 2, 6), head=(-34, 4, 0), **DOWN,
                 fl=(34, 30, 11, 0, 0, 0), fr=(46, 6, 12, 0, 0, 0), kl=(0.1, 0.75, 0.8), kr=(0, 0.35, 1),
                 gun=(44, -34, 7), gunr=(-70, 2, 84), gunin=(0, 0, 1), axe=(-70, -58, 4), axer=(20, 0, 90), axein=(0, 0, 1),
                 hr=(-20, -50, 7), hrr=(-60, 0, 90), hl=(-24, 18, 32), hlr=(-60, 0, 0), er=(0, -0.8, -0.2), el=(-0.2, 0.9, -0.2))
     out["deathe"] = curve({
-        0: plus(g, pel=(-8, 0, 6), pelr=(0, 26, 0), spr=(0, -22, 0), head=(0, -20, 0), fl=(12, 0, 16, 0, 20, 0), fr=(26, 0, 14, 20, 30, 0),
-                gun=(3, 3, 8), gunr=(14, 16, 18), flap=(40, 0)),
-        2: with_(lie, pel=(-14, 0, -26), pelr=(6, 44, -4), spr=(0, -34, 2), head=(-6, -30, 0), fl=(46, 20, 46, 20, 50, 0), fr=(50, -16, 40, -16, 50, 0),
-                 hr=(38, -36, 88), hl=(36, 40, 92), gun=(46, -10, 66), gunr=(-20, 30, 50), flap=(30, 0), limp=(0.3,), axe=(-54, -30, 60), axer=(-40, 20, 20)),
-        4: with_(lie, pel=(-6, 2, -82), pelr=(12, 62, -6), spr=(2, -16, 4), head=(-10, -36, 0), fl=(48, 26, 32, 40, 60, 0), fr=(52, -8, 28, -30, 60, 0),
-                 hr=(4, -52, 40), hl=(6, 46, 44)),
-        6: with_(lie, spr=(4, 8, 6), pelr=(12, 82, -6), head=(-24, -14, 0)),
+        0: plus(g, pel=(-10, 3, -7), pelr=(12, 8, -4), spr=(12, 8, 4), head=(6, 6, 0), look=(-0.4,), fl=(-40, 6, 4, 0, -20, 0),
+                gun=(-4, 4, 0), gunr=(-24, 12, 10), flap=(20, 0)),
+        2: with_(g, pel=(-26, 5, -42), pelr=(30, 30, -10), spr=(16, 2, -6), head=(-10, -10, 0), **LET_GO,
+                 fl=(-2, 24, 11, 24, 6, 0), fr=(16, -16, 10, -28, 6, 0), kl=(0.8, 0.6, 0.5), kr=(1, -0.4, 0.4),
+                 hl=(-66, 34, 16), hlr=(150, -30, 60), hl_free=(1,), el=(-0.5, 0.7, 0), hr=(6, -28, -6), hrr=(-20, 10, 0), flap=(30, 0)),
+        4: with_(lie, pel=(-10, 3, -76), pelr=(24, 54, -18), spr=(10, -10, -6), head=(-16, -26, 0), fl=(30, 30, 11, 20, 4, 0), fr=(44, -4, 11, -10, 4, 0),
+                 hl=(-60, 38, 9), hlr=(150, -10, 60), el=(-0.6, 0.7, -0.2), hr=(4, -46, 34), limp=(0.4,), gun=(34, -38, 24), gunr=(-50, 20, 60),
+                 axe=(-58, -30, 26), axer=(-20, 10, 60)),
+        6: with_(lie, spr=(4, 8, 6), pelr=(16, 80, -8), head=(-24, -14, 0), hl=(-44, 34, 20)),
         8: lie}, 9)
     # With the axe out: spitted, down backwards over the heels, the axe falling beside.
     lie = with_(a, pel=(-8, 0, -80), pelr=(20, 84, 0), spr=(-6, 4, 0), head=(-30, 6, 0), **DOWN,
