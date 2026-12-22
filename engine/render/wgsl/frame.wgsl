@@ -254,6 +254,9 @@ fn shafts(uv: vec2f, far: f32) -> f32 {
 // transmittance, times what the cloud lets through (the deck's mean share, and each layer's
 // shadow there).
 fn sun_light(world_y: f32, xz: vec2f) -> vec3f {
+  if (frame.sun.w * frame.weather.x <= 0.0) {
+    return vec3f(0.0);  // no sun: no clouds before it to march
+  }
   return sun_light_open(world_y) * cloud_shadow(vec3f(xz.x, world_y, xz.y));
 }
 

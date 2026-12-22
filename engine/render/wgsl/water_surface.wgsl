@@ -48,7 +48,7 @@ override kBelow: bool = false;
 // the same surface at the body's floor (`sun.z`) instead of its level, without the wakes' rings
 // (they run on the top).
 override kUnderside: bool = false;
-const kUnderReach = 6.0;  // m: how far past the top's box the underside is laid
+const kUnderReach = 6.0;  // m: how far past the top's box the underside is laid (kWaterUnderReach)
 
 
 

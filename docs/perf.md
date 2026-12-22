@@ -804,6 +804,7 @@ on the M3 Max. Container, release, the same pixels compared over eight pictures:
 | --- | --- | --- | --- |
 | A file of 4 MB read in one call, not a byte at a time | 5.3 ms | 0.7 ms | `core/read_file.hpp` |
 | A 1024x512 picture unpacked: each row filter its own loop, the checksum's remainder every 5552 bytes and not every byte | 9.3 to 10.4 ms | 4.9 to 5.6 ms | `assets/image.cpp`, `core/inflate.cpp` |
+| A 1024x896 RGBA skin as the cache keeps it (stored, not deflated): its zlib stream read where it lies in the file, its room made once, the checksum summed 32 bytes at a time, the rows put straight into the picture | 5.9 ms | 3.6 ms | `assets/image.cpp`, `core/deflate.cpp`, `core/inflate.cpp` |
 
 ## The sanitizer build
 
