@@ -211,7 +211,8 @@ struct Deform {
   DeformKind kind = DeformKind::none;
   // wave: 0 along the vertex's normal; 1 along the way the entity's fire rises (straight up for a
   // map), as far as the normal faces that way and only then (flames that lick upward off what
-  // burns); -1 the way down (drips). Second generation's rules: written as a negative frequency.
+  // burns); -1 the same vertices as far down (drips). Second generation's rules: written as a
+  // negative frequency.
   int8_t along_rise = 0;
   float move[3] = {};
   Wave wave;         // wave, move; normals keeps its amplitude and frequency here

@@ -297,8 +297,9 @@ fn deformed(record: u32, v: VertexIn) -> Moved {
       let place = (d.z + (pos.x + pos.y + pos.z) * d.w) + records[record].deforms[k].turn;
       let wave = d.x + table_value(records[record].deforms[k].cycle, place) * d.y;
       let reach = 0.4 + 0.6 * abs(records[record].rise.z);
-      let way = own_rise(record) * select(reach, -reach, records[record].deforms[k].down == 1u);
-      pos = pos + way * max(wave * dot(nrm, way), 0.0);
+      let way = own_rise(record) * reach;
+      let by = max(wave * dot(nrm, way), 0.0);
+      pos = pos + way * select(by, -by, records[record].deforms[k].down == 1u);
     }
   }
   return Moved(pos, nrm);
