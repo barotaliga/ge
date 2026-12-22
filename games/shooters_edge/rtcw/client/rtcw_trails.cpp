@@ -231,7 +231,9 @@ void rtcw_ribbon_strip(const RtcwRibbon& ribbon, const RtcwGlowEye& eye, int32_t
     return End{j.wide + (j.widened - j.wide) * part,
                j.clear ? 0 : j.strength + (j.faded - j.strength) * part};
   };
-  const bool stretched = ribbon.look != RtcwRibbonLook::kSmoke;
+  const bool smoke = ribbon.look == RtcwRibbonLook::kSmoke;
+  const bool stretched =
+      ribbon.look == RtcwRibbonLook::kSpark || ribbon.look == RtcwRibbonLook::kBlood;
   float most = 1;  // the last length's thinning holds for the joint it shares with the next
   for (size_t n = joints.size(); n-- > 1;) {
     const RtcwRibbon::Joint &a = joints[n], &b = joints[n - 1];
@@ -247,7 +249,7 @@ void rtcw_ribbon_strip(const RtcwRibbon& ribbon, const RtcwGlowEye& eye, int32_t
     const float off[3] = {side_a[0] - along[0] * on, side_a[1] - along[1] * on,
                           side_a[2] - along[2] * on};
     const float away = length(off);
-    const float here = away >= kFar || stretched ? 1 : std::max(0.0f, away - kNear) / kFar;
+    const float here = away >= kFar || !smoke ? 1 : std::max(0.0f, away - kNear) / kFar;
     from.strength = std::min({from.strength, most, here});
     to.strength = std::min(to.strength, here);
     most = here;
@@ -257,6 +259,10 @@ void rtcw_ribbon_strip(const RtcwRibbon& ribbon, const RtcwGlowEye& eye, int32_t
                    side_a[2] * side_b[0] - side_a[0] * side_b[2],
                    side_a[0] * side_b[1] - side_a[1] * side_b[0]};
     make_unit(up);
+    if (ribbon.lean != 0 && away > 0) {
+      for (size_t i = 0; i < 3; ++i) up[i] += ribbon.lean * off[i] / away;
+      make_unit(up);
+    }
     RtcwRibbonPiece& piece = out->emplace_back();
     for (size_t i = 0; i < 3; ++i) {
       piece.corners[0][i] = a.at[i] + 0.5f * from.wide * up[i];
@@ -271,7 +277,7 @@ void rtcw_ribbon_strip(const RtcwRibbon& ribbon, const RtcwGlowEye& eye, int32_t
       piece.along[0] = static_cast<float>(n) / all;
       piece.along[1] = static_cast<float>(n - 1) / all;
     }
-    const bool newest = n + 1 == joints.size() && !stretched;
+    const bool newest = n + 1 == joints.size() && smoke;
     piece.strength[0] = newest ? uint8_t{0} : static_cast<uint8_t>(from.strength * 255);
     piece.strength[1] = static_cast<uint8_t>(to.strength * 255);
     // Where two lengths meet, they meet halfway.

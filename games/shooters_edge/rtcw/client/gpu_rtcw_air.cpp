@@ -1,0 +1,202 @@
+// Smoke, flames, ribbons and lightning as flat meshes (gpu_rtcw_air.hpp).
+//
+// ge:summary Puffs and ribbons sorted by material and written as quads; fire and bolts traced
+// ge:keywords rtcw return-to-castle-wolfenstein smoke flames ribbons lightning quads materials
+// ge:skill render
+// ge:test tests/rtcw_flames_test.cpp
+#include "shooters_edge/rtcw/client/gpu_rtcw_air.hpp"
+
+#include <algorithm>
+#include <iterator>
+#include <string>
+
+#include "gen3/figure.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_surfaces.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+namespace ba = ge::brush::app;
+namespace gc = ge::classic;
+namespace g3 = ge::gen3;
+
+constexpr uint32_t kPuffs = kRtcwMostPuffs;
+constexpr uint32_t kRibbonPieces = 2048;  // lengths of every ribbon
+
+constexpr uint32_t kFlatFaces[6] = {0, 1, 2, 0, 2, 3};
+constexpr float kFlatSt[4][2] = {{0, 0}, {0, 1}, {1, 1}, {1, 0}};
+
+}  // namespace
+
+void put_rtcw_flat(const g3::MeshList::Open& open, size_t at, const float (&corners)[4][3],
+                   const RtcwGlowEye& eye) {
+  for (size_t v = 0; v < 4; ++v) {
+    ba::SceneVertex& to = open.vertices[at + v];
+    to = {};
+    std::copy_n(corners[v], 3, to.pos);
+    std::copy_n(kFlatSt[v], 2, to.st);
+    for (size_t i = 0; i < 3; ++i) to.nrm[i] = -eye.axes[0][i];
+  }
+  for (size_t i = 0; i < 6; ++i)
+    open.indices[at / 4 * 6 + i] = static_cast<uint32_t>(at) + kFlatFaces[i];
+}
+
+void RtcwAirDrawn::read(const ThingsRead& r, gc::RtcwRelease release) {
+  release_ = release;
+  if (release != gc::RtcwRelease::kSingle) flames_.range = 2500;
+  const auto material = [&r](std::string_view name) {
+    return ba::add_entity_material(*r.scene, *r.book, *r.pictures, name);
+  };
+  ribbon_materials_ = {material("smokeTrail"), material("sparkParticle"), material("bloodTrail"),
+                       material("flamethrowerFireStream")};
+  ribbon_materials_[static_cast<size_t>(RtcwRibbonLook::kBolt)] = material("lightningBolt");
+  for (const std::string& name : rtcw_puff_pictures()) puff_materials_.push_back(material(name));
+  flame_materials_ = puff_materials_.size();
+  for (const std::string& name : rtcw_flame_pictures()) puff_materials_.push_back(material(name));
+}
+
+ba::MeshRoom RtcwAirDrawn::room() {
+  const auto meshes = static_cast<uint32_t>(rtcw_puff_pictures().size() +
+                                            rtcw_flame_pictures().size() + kRtcwRibbonLooks);
+  return {meshes, (kPuffs + kRibbonPieces) * 4, (kPuffs + kRibbonPieces) * 6, 0};
+}
+
+void RtcwAirDrawn::begin() {
+  nozzles.clear();
+  sources.clear();
+}
+
+void RtcwAirDrawn::step_flames(const RtcwScene& scene, const ge::brush::BrushTracer& tracer,
+                               const RtcwGlowEye& eye, ge::core::Rng& dice) {
+  for (const RtcwSceneFlame& f : scene.flames) {
+    const g3::FigureAxes axes = g3::figure_axes(f.angles);
+    RtcwNozzle& n = nozzles.emplace_back(RtcwNozzle{
+        .entity = f.entity, .burns = true, .way = axes[0], .facing = axes[0], .force = f.force});
+    std::copy_n(f.origin, 3, n.at.begin());
+  }
+  std::erase_if(nozzles, [&tracer](const RtcwNozzle& n) {
+    return (tracer.contents(n.at.data()) & gc::kRtcwMaskWater) != 0;
+  });
+  const auto sweep = [&](const std::array<float, 3>& from, const std::array<float, 3>& to,
+                         int32_t) {
+    constexpr float kLow[3] = {-4, -4, -4}, kHigh[3] = {4, 4, 4};
+    const ge::brush::Trace met =
+        tracer.trace(from.data(), to.data(), kLow, kHigh,
+                     gc::rtcw_mask_shot(release_ == gc::RtcwRelease::kSingle));
+    RtcwFlameMet out{.part = met.fraction, .stuck = met.start_solid};
+    out.sky = met.fraction < 1 && (met.flags & gc::kRtcwSurfNoImpact) != 0;
+    if (met.fraction < 1) std::copy_n(met.plane.n, 3, out.normal.begin());
+    return out;
+  };
+  step_rtcw_flames(flames_, nozzles, eye, scene.time_ms, dice, sweep);
+  std::ranges::copy(flames_.lights, std::back_inserter(lights_));
+}
+
+void RtcwAirDrawn::step(const RtcwScene& scene, const ge::brush::BrushTracer& tracer,
+                        std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye,
+                        ge::core::Rng& dice) {
+  lights_.clear();
+  step_flames(scene, tracer, eye, dice);
+  for (const RtcwBoltSource& coil : scene.coils) sources.push_back(coil);
+  const auto sweep = [&](const std::array<float, 3>& from, const std::array<float, 3>& to) {
+    constexpr float kPoint[3] = {0, 0, 0};
+    const ge::brush::Trace met =
+        tracer.trace(from.data(), to.data(), kPoint, kPoint,
+                     gc::rtcw_mask_shot(release_ == gc::RtcwRelease::kSingle));
+    RtcwBoltMet out{.part = met.fraction};
+    out.sky = met.fraction < 1 && (met.flags & (gc::kRtcwSurfNoImpact | gc::kRtcwSurfSky)) != 0;
+    if (met.fraction < 1) std::copy_n(met.plane.n, 3, out.normal.begin());
+    return out;
+  };
+  step_rtcw_bolts(bolts_, sources, targets, eye, scene.time_ms, dice, sweep);
+  std::ranges::copy(bolts_.lights, std::back_inserter(lights_));
+}
+
+// Every puff of one picture is one mesh.
+void RtcwAirDrawn::add_puffs(g3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms) {
+  puffs_.clear();
+  for (const RtcwFlames::Shown& s : flames_.shown) {
+    RtcwPuffLook& p = puffs_.emplace_back(RtcwPuffLook{.picture = flame_materials_ + s.picture});
+    for (size_t n = 0; n < 4; ++n) std::ranges::copy(s.corners[n], std::begin(p.corners[n]));
+    std::fill_n(p.colour, 4, uint8_t{255});
+  }
+  RtcwPuffLook look;
+  for (const RtcwPuff& p : trails.puffs)
+    if (rtcw_puff_look(p, eye, now_ms, &look)) puffs_.push_back(look);
+  if (puffs_.size() > kPuffs) puffs_.resize(kPuffs);
+  std::stable_sort(puffs_.begin(), puffs_.end(), [](const RtcwPuffLook& a, const RtcwPuffLook& b) {
+    return a.picture < b.picture;
+  });
+  for (size_t first = 0, next = 0; first < puffs_.size(); first = next) {
+    const size_t picture = puffs_[first].picture;
+    while (next < puffs_.size() && puffs_[next].picture == picture) ++next;
+    ba::PlacedMesh mesh;
+    mesh.material = puff_materials_[picture];
+    if (mesh.material == g3::kNoMaterial) continue;
+    mesh.shown = 1;
+    const auto count = static_cast<uint32_t>(next - first);
+    const g3::MeshList::Open open = list.add(mesh, count * 4, count * 6);
+    for (size_t n = 0; n < count; ++n) {
+      const RtcwPuffLook& p = puffs_[first + n];
+      put_rtcw_flat(open, n * 4, p.corners, eye);
+      for (size_t v = 0; v < 4; ++v) std::copy_n(p.colour, 4, open.vertices[n * 4 + v].rgba);
+    }
+  }
+}
+
+void RtcwAirDrawn::add_ribbons(g3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms) {
+  pieces_.clear();
+  for (const auto* ribbons : {&trails.ribbons, &flames_.ribbons, &bolts_.ribbons})
+    for (const RtcwRibbon& r : *ribbons) rtcw_ribbon_strip(r, eye, now_ms, &pieces_);
+  ribbon_materials_[static_cast<size_t>(RtcwRibbonLook::kCone)] =
+      puff_materials_[flame_materials_ + rtcw_cone_picture(now_ms)];
+  if (pieces_.size() > kRibbonPieces) pieces_.resize(kRibbonPieces);
+  std::ranges::stable_sort(pieces_, {}, &RtcwRibbonPiece::look);
+  for (size_t first = 0, next = 0; first < pieces_.size(); first = next) {
+    const RtcwRibbonLook look = pieces_[first].look;
+    while (next < pieces_.size() && pieces_[next].look == look) ++next;
+    ba::PlacedMesh mesh;
+    mesh.material = ribbon_materials_[static_cast<size_t>(look)];
+    if (mesh.material == g3::kNoMaterial) continue;
+    mesh.shown = 1;
+    const auto count = static_cast<uint32_t>(next - first);
+    const g3::MeshList::Open open = list.add(mesh, count * 4, count * 6);
+    for (size_t n = 0; n < count; ++n) {
+      const RtcwRibbonPiece& p = pieces_[first + n];
+      put_rtcw_flat(open, n * 4, p.corners, eye);
+      for (size_t v = 0; v < 4; ++v) {
+        ba::SceneVertex& to = open.vertices[n * 4 + v];
+        const size_t end = v < 2 ? 0 : 1;
+        to.st[0] = p.along[end];
+        to.st[1] = v == 0 || v == 3 ? 1.0f : 0.0f;
+        to.rgba[3] = p.strength[end];
+        if (look == RtcwRibbonLook::kBlood || look == RtcwRibbonLook::kCone)
+          std::fill_n(to.rgba, 3, uint8_t{255});
+        if (look == RtcwRibbonLook::kJet) std::fill_n(to.rgba, 3, p.strength[end]);
+        if (look == RtcwRibbonLook::kBolt) {
+          // Blue white, and bluer as it dies.
+          const float lit = static_cast<float>(p.strength[end]);
+          to.rgba[0] = static_cast<uint8_t>(0.8f * lit);
+          to.rgba[1] = static_cast<uint8_t>(0.9f * lit);
+          to.rgba[2] = static_cast<uint8_t>(lit * (2 - lit / 255));
+          to.rgba[3] = 255;
+        }
+        if (look != RtcwRibbonLook::kSpark) continue;
+        // White hot, and yellower as it dies.
+        const auto hot = static_cast<float>(p.strength[end]) / 255;
+        to.rgba[0] = 255;
+        to.rgba[1] = static_cast<uint8_t>((0.8f + 0.2f * hot) * 255);
+        to.rgba[2] = static_cast<uint8_t>((0.4f + 0.4f * hot) * 255);
+      }
+    }
+  }
+}
+
+void RtcwAirDrawn::add(g3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms) {
+  add_ribbons(list, eye, now_ms);
+  add_puffs(list, eye, now_ms);
+}
+
+}  // namespace shooters_edge::client

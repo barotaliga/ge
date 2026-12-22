@@ -41,6 +41,7 @@
 
 #include "gen3/figure.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/rtcw/client/rtcw_bolts.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_lamps.hpp"
@@ -60,6 +61,8 @@ struct RtcwSceneHeld {
   bool spun_barrel = false;
   bool flashes = false;  // a flame at its muzzle as it fires
   bool steady = false;   // lit for as long as it is fired, not shot by shot
+  bool bolts = false;    // it throws lightning
+  bool burns = false;    // it throws fire, and has a pilot flame when it does not
   RtcwBarrel barrel = RtcwBarrel::kCold;
   float light[3] = {};  // its shot's light, red green blue; none at 0
 };
@@ -96,6 +99,12 @@ struct RtcwSceneFigure {
   // gun overheating (bit n: the ring's place n).
   int32_t events = 0;
   uint8_t shots = 0, overheats = 0;
+  // The walking dead that breathe fire: how hard, 0 not at all; `burning` or only its pilot flame.
+  float fire = 0;
+  float alight = 0;  // flames all over it, 0 none .. 1
+  int32_t team = 0;
+  bool stands = false;
+  bool burning = false;
   bool large = false;
   bool dead = false, own = false;  // `own`: the viewer's body, drawn only in mirrors
 };
@@ -122,6 +131,13 @@ struct RtcwSceneModel {
   RtcwSceneStand stand;
 };
 
+// A fire trap or an emitter that burns.
+struct RtcwSceneFlame {
+  int32_t entity = 0;
+  float origin[3] = {}, angles[3] = {};
+  float force = 1;
+};
+
 struct RtcwSceneBrush {
   int32_t entity = 0, brush = 0;
   float origin[3] = {}, angles[3] = {};
@@ -137,6 +153,8 @@ struct RtcwScene : GameScene {
   int32_t time_ms = 0;
   std::vector<RtcwSceneFigure> figures;
   std::vector<RtcwSceneModel> models;
+  std::vector<RtcwSceneFlame> flames;
+  std::vector<RtcwBoltSource> coils;  // that throw lightning
   std::vector<RtcwSceneBrush> brushes;
   std::vector<RtcwSceneBrush> standins;  // solid as these, but drawn as a model of `models`
   std::vector<RtcwSceneGlow> glows;

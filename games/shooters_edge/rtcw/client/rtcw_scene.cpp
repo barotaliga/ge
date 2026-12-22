@@ -40,6 +40,8 @@ enum class Type : uint8_t {
   kMover = 4,
   kInvisible = 10,
   kBreakable = 12,
+  kCoil = 13,
+  kEmitter = 15,
   kAlarm = 16,
   kGlow = 17,
   kModel = 19,
@@ -54,6 +56,7 @@ enum class Type : uint8_t {
   kLoose = 32,
   kBat = 33,
   kScaledMover = 36,
+  kFireTrap = 39,
 };
 constexpr int32_t kTypes = 40;
 
@@ -244,6 +247,34 @@ void add_model(Told& t, int32_t model, const g3::FigureAxes& axes, bool frames, 
   t.out.models.push_back(m);
 }
 
+// The dead that burn breathe fire in short bursts, or for as long as they are told to.
+void breathe_fire(const Told& t, RtcwSceneFigure& f) {
+  constexpr int32_t kBurnsWithin = 1, kBreathesOut = 0x10000, kTakesIn = 500;
+  if (f.character != static_cast<int32_t>(gc::RtcwCastCharacter::kZombie) || f.dead ||
+      t.s.frame != kBurnsWithin)
+    return;
+  const int32_t now = t.in.time_ms;
+  if (t.s.time >= now) {
+    constexpr int32_t kEvery = 1000, kBurst = 200;
+    f.burning = (now + t.s.number * 100) % kEvery <= kBurst;
+    f.fire = f.burning ? 0.4f : 0.1f;
+  } else if ((t.s.flags & kBreathesOut) != 0 && now - t.s.effect_times[2] >= kTakesIn) {
+    f.burning = true;
+    f.fire = 0.3f;
+  }
+}
+
+// How much of a body burns: it catches and goes out over 1.5 seconds. Burning dead always do.
+float flames_on(const gc::RtcwEntityState& s, const RtcwSceneFigure& f, int32_t now) {
+  constexpr float kOverMs = 1500;
+  if (f.character == static_cast<int32_t>(gc::RtcwCastCharacter::kZombie) && s.frame == 1 &&
+      s.time2 == 0)
+    return 1;
+  if (now <= s.fire_start || now >= s.fire_end) return 0;
+  return std::min({static_cast<float>(now - s.fire_start) / kOverMs,
+                   static_cast<float>(s.fire_end - now) / kOverMs, 1.0f});
+}
+
 void add_figure(Told& t) {
   if (t.s.client < 0 || static_cast<size_t>(t.s.client) >= t.book.look_of.size()) return;
   RtcwSceneFigure f;
@@ -278,6 +309,10 @@ void add_figure(Told& t) {
   if (f.dead && f.character == static_cast<int32_t>(gc::RtcwCastCharacter::kWarriorZombie) &&
       sinks != 0 && t.in.time_ms > sinks)
     f.origin[2] -= kDeep * static_cast<float>(t.in.time_ms - sinks) / kDeepIn;
+  f.team = t.s.team;
+  f.stands = t.s.ground_entity != gc::kRtcwEntityNone;
+  f.alight = flames_on(t.s, f, t.in.time_ms);
+  breathe_fire(t, f);
   t.out.figures.push_back(f);
 }
 
@@ -332,6 +367,38 @@ void add_lamp(Told& t) {
   for (const RtcwLampLevels& told : t.book.lamps)
     if (told.entity == t.s.number) lamp.reach = rtcw_lamp_reach(told, t.in.time_ms);
   if (lamp.reach > 0) t.out.lamps.push_back(lamp);
+}
+
+void add_coil(Told& t) {
+  const gc::RtcwEntityState& s = t.s;
+  RtcwBoltSource& coil =
+      t.out.coils.emplace_back(RtcwBoltSource{.kind = RtcwBoltKind::kCoil,
+                                              .entity = s.number,
+                                              .round = s.angles2[0],
+                                              .wide = static_cast<float>(s.frame),
+                                              .stays_ms = s.time2,
+                                              .count = s.density,
+                                              .wavers = s.time2});
+  std::copy_n(s.origin, 3, coil.at.begin());
+  std::copy_n(s.origin2, 3, coil.toward.begin());
+  if (s.light_intensity == 0) return;
+  coil.shines = static_cast<float>(s.time);
+  for (size_t i = 0; i < 3; ++i)
+    coil.colour[i] = static_cast<float>(s.light_intensity >> (8 * i) & 255) / 255;
+}
+
+void add_flame(Told& t) {
+  constexpr int32_t kBurns = 0x100;
+  const bool trap = t.type == Type::kFireTrap;
+  if (trap && (t.s.flags & kBurns) == 0) return;
+  RtcwSceneFlame& f = t.out.flames.emplace_back();
+  f.entity = t.s.number;
+  std::copy_n(trap ? t.s.origin : t.s.pos.base, 3, f.origin);
+  std::copy_n(trap ? t.s.apos.base : t.angles, 3, f.angles);
+  if (trap) f.force = 0.6f;
+  // An emitter hung on a tag is told its turns in the tag's own order.
+  else
+    std::swap(f.angles[0], f.angles[1]);
 }
 
 void add_bat(Told& t) {
@@ -614,7 +681,10 @@ void set_fire(RtcwRelease release, int32_t weapon, RtcwSceneHeld& held) {
     lit(0.75f, 0.3f, 0);
   } else if (is(gc::kRtcwWeaponTesla, gc::kRtcwMpWeaponTesla)) {
     held.steady = true;
+    held.bolts = single;
     lit(0.2f, 0.6f, 1);
+  } else if (is(gc::kRtcwWeaponFlamethrower, gc::kRtcwMpWeaponFlamethrower)) {
+    held.burns = true;
   }
 }
 
@@ -646,6 +716,8 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
   out->standins.clear();
   out->glows.clear();
   out->lamps.clear();
+  out->flames.clear();
+  out->coils.clear();
   out->flights.clear();
   out->hits.clear();
   for (const RtcwEntityState& s : in.entities) {
@@ -683,6 +755,13 @@ void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out
         break;
       case Type::kGlow:
         add_glow(t);
+        break;
+      case Type::kCoil:
+        add_coil(t);
+        break;
+      case Type::kFireTrap:
+      case Type::kEmitter:
+        add_flame(t);
         break;
       case Type::kBat:
         add_bat(t);
