@@ -285,7 +285,7 @@ FrameEnd asks_frame(MainRun& r, const AsksFrame& f) {
   if (!elsewhere) told.on = false;   // the player's own cr_ settings again
   if (elsewhere) heard_here.stop();  // a demo or a server joined is heard instead
   const bool remix_ready =
-      cl::remix_waits(listen.map != nullptr, !next_map.empty()) || remix_sync();
+      remix_sync(!cl::remix_waits(listen.map != nullptr || elsewhere, !next_map.empty()));
   // A map asked for while a game is copied in waits for its files (the switch keeps it).
   if (!next_map.empty() && !loader.map.valid() && !elsewhere && remix_ready &&
       !copy_in.running()) {  // remix first

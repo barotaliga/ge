@@ -42,6 +42,7 @@
 #include <vector>
 
 #include "shooters_edge/classic/figure_art.hpp"
+#include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/menu/figures.hpp"
 #include "ui/image.hpp"
 #include "vfs/search.hpp"
@@ -55,6 +56,9 @@ struct FigureLook {
   int top = -1, bottom = -1;  // Quake's shirt and pants colours (0..13)
   bool vweps = false;         // r_drawvweps: the carried weapon drawn
   int weapon = 0;             // an index into figure_weapons(q2)
+  // Quake: r_player_model, a figure of our own in the game's place (classic/own_figure.hpp);
+  // "" or "classic": the game's, in `skin`.
+  std::string own = {};
   // A still picture's file without its extension (a .tga or a .png): shown in place of a live
   // model, for a game whose figures the page does not draw (FigureBook::picture).
   std::string picture = {};
@@ -106,6 +110,9 @@ class PlayerView {
 
  private:
   void load();
+  // The own figure `look_.own` and what it carries; false: the game's is drawn.
+  bool load_own(const ge::classic::OpenModel& open);
+  void dye_own();  // its picture in the player's colours
   int pick_frame() const;
 
   // Eight-byte members first, then four, then the flags (no padding).
@@ -117,6 +124,7 @@ class PlayerView {
   ge::ui::Image picture_;
   ge::overview::Mesh built_;  // a live figure's mesh at `built_step_`
   FigureLook look_;
+  const ge::classic::OwnFigure* own_ = nullptr;
   ge::classic::ModelArt body_, weapon_;
   int built_step_ = -1;
   float last_x_ = 0, press_x_ = 0, press_y_ = 0;

@@ -146,12 +146,13 @@ bool run_console_line(QvmServer& s, const std::string& line) {
   const std::string cmd = pg::word(s.words, 0);
   if (cmd == "set" && s.words.count >= 3) {
     s.cvars.set(pg::word(s.words, 1), pg::word(s.words, 2), con::Source::local, true);
-    settings_from_cvars(s, s.sv.set, true);
+    apply_settings(s, s.tracer.get());
     return true;
   }
   if (cmd == "serverinfo" && s.words.count >= 3) {
     std::string old;
     set_info_value(s.serverinfo, pg::word(s.words, 1), pg::word(s.words, 2), old);
+    s.settings_changes++;
     return true;
   }
   if (cmd == "localinfo" && s.words.count >= 3) {
@@ -184,7 +185,7 @@ bool run_console_line(QvmServer& s, const std::string& line) {
   if (const con::Cvar* c = s.cvars.find(cmd); c != nullptr) {
     if (s.words.count >= 2) {
       s.cvars.set(cmd, pg::word(s.words, 1), con::Source::local);
-      settings_from_cvars(s, s.sv.set, true);
+      apply_settings(s, s.tracer.get());
     } else {
       qvm_print(s, cmd + " is \"" + c->value + "\"");
     }
@@ -319,7 +320,7 @@ bool qvm_load_map(QvmServer& s, const MapSpec& map, std::string& error) {
   s.sv.bot_clipped_ctx = &s;
   s.next_bot_frame = 0;
   brush_solids(s.sv, s.tracer.get(), models);
-  settings_from_cvars(s, s.sv.set, true);
+  apply_settings(s, s.tracer.get());
   q.home = &s.sv;
   q.sv = nullptr;
   q.nesting = 0;

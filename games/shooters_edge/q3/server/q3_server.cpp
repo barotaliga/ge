@@ -128,6 +128,7 @@ void take_packet(Q3Server& s, const sh::Packet& packet) {
 void q3_frame(void* r, const sh::Packet* packets, int count) {
   Q3Server& s = of(r);
   if (s.map == nullptr || s.paused || !s.stop_reason.empty()) return;
+  if (q3_read_feel(s.cvars, s.game.set)) s.tracer->set_rules(q3_trace_rules(s.game.set));
   for (int i = 0; i < count; ++i) take_packet(s, packets[i]);
   s.host_ms += s.sv.set.mintic * 1000;
   const int32_t step = 1000 / std::clamp(s.fps, 10, 125);
@@ -276,15 +277,23 @@ void q3_read_item_settings(const ge::console::Cvars& cvars, Q3Settings& set) {
   }
 }
 
-void q3_read_physics(const ge::console::Cvars& cvars, Q3Settings& set) {
+bool q3_read_feel(const ge::console::Cvars& cvars, Q3Settings& set) {
   const con::Cvar* physics = cvars.find("sv_physics");
-  const con::Cvar* body = cvars.find("sv_body");
   const profiles::Q3Physics* worn =
       physics != nullptr ? profiles::q3_physics_as(physics->value) : nullptr;
-  set.physics = worn != nullptr ? sh::collision_by_number(worn->collision)->id : std::string_view();
+  const std::string_view id =
+      worn != nullptr ? sh::collision_by_number(worn->collision)->id : std::string_view();
+  if (id == set.physics) return false;
+  set.physics = id;
   set.feel = worn != nullptr ? worn->feel : gc::Q3Feel{};
   set.worn_speed = worn != nullptr ? static_cast<float>(worn->speed) : 0;
   set.collision = worn != nullptr ? sh::collision_by_number(worn->collision) : nullptr;
+  return true;
+}
+
+void q3_read_physics(const ge::console::Cvars& cvars, Q3Settings& set) {
+  q3_read_feel(cvars, set);
+  const con::Cvar* body = cvars.find("sv_body");
   set.body = body != nullptr ? sh::body_boxes(body->value) : nullptr;
   if (set.body == &sh::kQ3Body) set.body = nullptr;  // the game's own
 }
