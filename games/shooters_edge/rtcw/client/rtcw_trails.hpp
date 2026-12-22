@@ -62,9 +62,11 @@ struct RtcwSceneFlight {
   int32_t armed_ms = -1;
 };
 
-// All but smoke are drawn as one picture along the whole ribbon, however near.
-enum class RtcwRibbonLook : uint8_t { kSmoke, kSpark, kBlood };
-inline constexpr size_t kRtcwRibbonLooks = 3;
+// Sparks and blood are drawn as one picture along the whole ribbon, the others by their joints'
+// `along`; all but smoke however near. kJet and kCone: a flamethrower's
+// (rtcw_flames.hpp); kBolt: lightning (rtcw_bolts.hpp).
+enum class RtcwRibbonLook : uint8_t { kSmoke, kSpark, kBlood, kJet, kCone, kBolt };
+inline constexpr size_t kRtcwRibbonLooks = 6;
 
 struct RtcwRibbon {
   struct Joint {
@@ -78,6 +80,7 @@ struct RtcwRibbon {
   };
   std::vector<Joint> joints;  // the oldest first
   RtcwRibbonLook look = RtcwRibbonLook::kSmoke;
+  float lean = 0;  // its side is tipped this much towards the eye
 };
 
 struct RtcwTrailLight {

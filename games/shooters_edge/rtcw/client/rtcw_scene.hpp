@@ -41,6 +41,7 @@
 
 #include "gen3/figure.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/rtcw/client/rtcw_bolts.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_lamps.hpp"
@@ -60,6 +61,8 @@ struct RtcwSceneHeld {
   bool spun_barrel = false;
   bool flashes = false;  // a flame at its muzzle as it fires
   bool steady = false;   // lit for as long as it is fired, not shot by shot
+  bool bolts = false;    // it throws lightning
+  bool burns = false;    // it throws fire, and has a pilot flame when it does not
   RtcwBarrel barrel = RtcwBarrel::kCold;
   float light[3] = {};  // its shot's light, red green blue; none at 0
 };
@@ -71,6 +74,7 @@ struct RtcwSceneBook {
   std::vector<std::string> brushes;           // "", "*1", "*2", ...: a brush model's own name
   std::vector<int32_t> look_of;               // by client: its row of `figures`, 0 none
   std::vector<std::array<int32_t, 3>> items;  // by item: its models' numbers, 0 none
+  std::vector<int32_t> stands;                // by item: what a weapon of it lies on, 0 none
   std::vector<int32_t> thrown;                // by weapon: what flies from it, 0 nothing
   std::vector<RtcwLampLevels> lamps;          // those that flicker
   int32_t bat = 0;                            // the model a bat is drawn as
@@ -95,12 +99,24 @@ struct RtcwSceneFigure {
   // gun overheating (bit n: the ring's place n).
   int32_t events = 0;
   uint8_t shots = 0, overheats = 0;
+  // The walking dead that breathe fire: how hard, 0 not at all; `burning` or only its pilot flame.
+  float fire = 0;
+  float alight = 0;  // flames all over it, 0 none .. 1
+  int32_t team = 0;
+  bool stands = false;
+  bool burning = false;
   bool large = false;
   bool dead = false, own = false;  // `own`: the viewer's body, drawn only in mirrors
 };
 
 // A fighter plane's own: its propeller turns, and its two guns flame.
 enum class RtcwPlane : uint8_t { kNone, kFlies, kFires };
+
+// What a weapon lies on, if that model is there: the weapon hangs on its tag of `word`.
+struct RtcwSceneStand {
+  int32_t model = 0, word = 0;  // `word` 0 is the plain tag
+  ge::gen3::FigureAxes axes{};
+};
 
 struct RtcwSceneModel {
   int32_t entity = 0, model = 0;
@@ -112,6 +128,17 @@ struct RtcwSceneModel {
   bool treasure = false;  // glows when it is looked at
   bool steams = false;    // a hot meal, or a wreck that smokes
   RtcwPlane plane = RtcwPlane::kNone;
+  RtcwSceneStand stand;
+  // Drawn in its place where the game's packs lack `model`: most guns have none made to lie about.
+  int32_t instead = 0;
+  ge::gen3::FigureAxes instead_axes{};
+};
+
+// A fire trap or an emitter that burns.
+struct RtcwSceneFlame {
+  int32_t entity = 0;
+  float origin[3] = {}, angles[3] = {};
+  float force = 1;
 };
 
 struct RtcwSceneBrush {
@@ -129,6 +156,8 @@ struct RtcwScene : GameScene {
   int32_t time_ms = 0;
   std::vector<RtcwSceneFigure> figures;
   std::vector<RtcwSceneModel> models;
+  std::vector<RtcwSceneFlame> flames;
+  std::vector<RtcwBoltSource> coils;  // that throw lightning
   std::vector<RtcwSceneBrush> brushes;
   std::vector<RtcwSceneBrush> standins;  // solid as these, but drawn as a model of `models`
   std::vector<RtcwSceneGlow> glows;

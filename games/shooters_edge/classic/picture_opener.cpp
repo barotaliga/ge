@@ -1,0 +1,48 @@
+// A game's pictures opened by name (picture_opener.hpp).
+//
+// ge:summary A classic game's 2D pictures opened by name, enhanced copies in the packs' place
+// ge:keywords classic picture_opener cached_picture enhanced
+// ge:skill classic classicenhance
+// ge:test tests/shooters_edge_q3_hud_draw_test.cpp
+#include "shooters_edge/classic/picture_opener.hpp"
+
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "assets/image.hpp"
+#include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/enhance/cached.hpp"
+
+namespace ge::classic {
+
+namespace {
+
+// "gfx/2d/bigchars.tga" -> "gfx/2d/bigchars", the name the cache keeps a picture under.
+std::string_view without_ending(std::string_view name) {
+  const size_t dot = name.rfind('.');
+  return dot != std::string_view::npos && name.find('/', dot) == std::string_view::npos
+             ? name.substr(0, dot)
+             : name;
+}
+
+}  // namespace
+
+gen3::OpenPicture picture_opener(const content::SearchPath& files, std::filesystem::path cache) {
+  return [&files, cache = std::move(cache)](const std::string& name) -> std::optional<ui::Image> {
+    std::optional<assets::Image> file = content::open_picture(files, name);
+    if (!file) return std::nullopt;
+    assets::Image big;
+    if (!cache.empty() &&
+        cached_picture(cache, without_ending(name), file->width, file->height, &big) > 0)
+      *file = std::move(big);
+    ui::Image out;
+    out.width = file->width;
+    out.height = file->height;
+    out.rgba = std::move(file->rgba);
+    return out;
+  };
+}
+
+}  // namespace ge::classic

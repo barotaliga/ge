@@ -60,7 +60,9 @@ Hint of_body(const Look& l) {
       l.met.entity < kRtcwWatchSlots ? l.r.campaign.cast_in[size_t(l.met.entity)] : -1;
   if (n < 0) return {};
   const RtcwCastSetup& who = l.r.campaign.casts[size_t(n)].setup;
-  if (any_of(gc::RtcwCastTeam(who.team), {gc::RtcwCastTeam::kAllies, gc::RtcwCastTeam::kNeutral}))
+  // Named first: MSVC refuses the conversion written as any_of's argument (C2227).
+  const auto side = static_cast<gc::RtcwCastTeam>(who.team);
+  if (any_of(side, {gc::RtcwCastTeam::kAllies, gc::RtcwCastTeam::kNeutral}))
     return {RtcwHint::kFriend, kFar};
   if (l.ps.weapon != gc::kRtcwWeaponKnife ||
       !any_of(who.character, {Who::kSoldier, Who::kAmerican, Who::kEliteGuard, Who::kBlackGuard,

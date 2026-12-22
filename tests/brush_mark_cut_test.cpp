@@ -223,6 +223,13 @@ TEST(a_bare_texture_takes_no_mark_and_the_limits_hold) {
   none.most_surfaces = 0;
   CHECK(br::cut_mark(map, sq, none, &cut) == 0);
 
+  // Surfaces that only share a leaf with the box do not use up the count.
+  const br::MarkSquare dot = br::mark_square(at, kUp, 0, 1);
+  br::MarkRules one;
+  one.most_surfaces = 1;
+  CHECK(br::cut_mark(map, dot, one, &cut) == br::cut_mark(map, dot, {}, &cut));
+  CHECK(!cut.pieces.empty());
+
   // Every texture flagged, and the game's rules call that flag bare.
   for (br::Texture& tex : map.textures) tex.flags |= 0x20;
   br::MarkRules bare;
