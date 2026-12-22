@@ -7,3 +7,5 @@ Labs: `rtcw-weapons`, and a lab of the stream's own in `genres/shooter`
 callback for the world, no picture and no game state. `server/rtcw_game_fires.cpp` finds whom a lick
 reaches. Both are GPL-3.0-or-later and written by a session that read the game's source, so they cross
 to `genres/shooter` through the clean room, never moved.
+
+This row is the stream's rules: where the fire goes and whom it reaches. How thrown fire looks is M77cx.
