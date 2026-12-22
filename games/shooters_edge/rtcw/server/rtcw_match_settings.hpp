@@ -9,7 +9,8 @@
 //
 // ge:summary Return to Castle Wolfenstein's multiplayer server settings bound to the match's rules
 // ge:keywords rtcw multiplayer settings cvars server g_warmup g_gametype g_redlimbotime timelimit
-// ge:keywords g_maxlives g_voteflags g_friendlyfire g_noteamswitching rtcw_match_settings changed-to
+// ge:keywords g_maxlives g_voteflags g_friendlyfire g_noteamswitching changed-to
+// ge:keywords rtcw_match_settings
 // ge:skill console shooter
 // ge:test tests/rtcw_match_settings_test.cpp
 #pragma once
