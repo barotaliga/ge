@@ -460,7 +460,8 @@ shared project folder: `make build`, `make test` and `make precheck` restore the
 container before their first compile (installing ccache first when it is missing), and a good
 build saves them back, at most every half hour. The folder silently drops a file over about
 500 MB, so each cache is saved as 200 MB parts behind a manifest written last; ccache runs with
-`base_dir` at the checkout and `compiler_check=content`, so a cache from another container hits.
+`base_dir` at the checkout and the compiler named by its version and distribution, so a cache from
+another container hits, also after the distribution repackages the same compiler version.
 **Main's objects come compiled.** After every merge `debug-objects.yml` compiles the debug preset
 of the new main on eight runners, with a container's own compile lines (its checkout path, compiler
 name and launcher, which are part of an entry's key), and keeps the entries as the run's artifacts. The same restore, and `tools/ccache-share.sh pull` alone, takes the
