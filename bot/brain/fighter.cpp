@@ -372,7 +372,7 @@ bool team_goal(Fighter& f, const ge::shooterbots::BotView& s, const Stats& st, s
     }
     f.team->stats.fetch_end[4]++;
   }
-  if (!f.team || f.mode == FightMode::retreat) return false;
+  if (!f.team || f.mode == FightMode::retreat || arms_first(f, st)) return false;
   // A pack a mate called, when this player is the one to fetch it (packs.hpp).
   if (const int32_t pn = f.features[sb::Feature::packs] ? packs_goal(f, me, st, t) : -1; pn >= 0) {
     go_to(f, pn);
@@ -641,7 +641,8 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   // (`noroute`) The node the pilot found no route to on its last steps (-1: it had one) and the
   // item it was going for, read before this think's goal hands the pilot a plan again.
   const bool no_route = f.bot.pilot.pilot.mode == sb::PilotMode::idle &&
-                        f.bot.pilot.pilot.route.empty() && f.goal_node >= 0 && f.noroute_on();
+                        f.bot.pilot.pilot.route.empty() && f.goal_node >= 0 &&
+                        small_habit(f, sb::Feature::noroute);
   const int32_t no_route_to = no_route ? f.goal_node : -1;
   const int32_t no_route_item = no_route ? f.goal_item : -1;
   watch_bridges(f, s, me);
@@ -933,14 +934,14 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   // and kItemDueSpare_s, and the enemy not heard firing the launcher or the arc (a key item he
   // would drop is worth the fight). Experts leave a fight to time an item: no chase, and the
   // fight's feet keep the route (footwork.cpp), the aim on him.
-  f.item_first = false;
+  f.item_first = f.arming = arms_first(f, st);  // a gun first: no chase without one
   if (f.features[sb::Feature::itemfirst] && f.goal_item >= 0 && (f.reach_at >= 0 || fields_on(f))) {
     const ItemSpot& gi = f.items[static_cast<size_t>(f.goal_item)];
     if (key_item(gi) && gi.node >= 0 && node_run_s(f, gi.node) < ai::kUnreached) {
       const double run = node_run_s(f, gi.node);
       const bool due = gi.present || gi.back_at - t <= run + kItemDueSpare_s;
       const bool his_key = c && foe_has_key(f, c->ent, t);
-      f.item_first = due && !his_key;
+      f.item_first |= due && !his_key;
     }
   }
   if (f.item_first) f.stats.item_first++;
@@ -1175,10 +1176,11 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
         f.decided_at = t;
       }
       const int32_t mate = f.outmatched ? nearest_mate_node(f, self.origin, t) : -1;
-      // (`nogoal`, M18r.md 3) Nothing worth taking: no item goal kept from before (a holder in a
-      // full armour stood on the armour it walked back to as its claim, the old goal kept: the
-      // goal's tiring read it, and the lying count took it for a taker).
-      if (i < 0 && f.features[sb::Feature::nogoal]) f.goal_item = -1;
+      // (`nogoal`, M18r.md 3) Nothing worth taking: no item goal kept from before (a holder in full
+      // armour stood on the armour it walked back to), nor a gun that stays once it is his.
+      if (i < 0 && f.goal_item >= 0 &&
+          (small_habit(f, sb::Feature::nogoal) || gun_had(f, st, f.goal_item)))
+        f.goal_item = -1;
       if (i < 0 && mate >= 0) {
         go_to(f, mate);  // nothing to take: to the team
       } else if (i >= 0) {
@@ -1221,7 +1223,7 @@ void think(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& s
   }
 
   // (`noroute`) The goal the pilot finds no route to: a bridge's button first, or set aside.
-  if (f.features[sb::Feature::noroute] && !escaping && f.objective < 0 && committed < 0)
+  if (small_habit(f, sb::Feature::noroute) && !escaping && f.objective < 0 && committed < 0)
     noroute_watch(f, self.origin, t, no_route_to, no_route_item, why);
   if (f.diving < 0) f.last_dive = -1;
   // (`hide`) Held while no one is in sight; a sighting takes the launcher up at once.
@@ -1425,7 +1427,8 @@ sh::MoveCmd fighter_command(Fighter& f, const ge::shooterbots::BotView& s, int s
   }
   if (f.was_dead && !dead) {
     f.stats.respawns++;
-    f.goal_node = -1;
+    f.goal_node = -1;  // the last life's goal is not this one's
+    if (f.features[sb::Feature::armfirst]) f.goal_item = -1, f.mode = FightMode::roam;
     f.next_think = 0;
   }
   f.was_dead = dead;

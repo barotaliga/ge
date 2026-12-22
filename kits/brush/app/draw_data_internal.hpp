@@ -62,7 +62,7 @@ struct Loading {
   std::vector<LmPlace> strips;
   // The frames and the models (lay_frames).
   std::vector<uint32_t> anim_of;
-  uint32_t first_reflection = 0;
+  std::vector<uint32_t> reflection_frame;  // each reflection's rectangle's row of `frames`
   std::vector<bool> hidden;
   std::vector<int32_t> model_of;
   // The faces (lay_vertices).

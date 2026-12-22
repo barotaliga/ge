@@ -404,20 +404,23 @@ void update_stats(QwServer& s, int slot) {
   }
 }
 
-// Whether the client at `me` may see entity `ed`: its origin in the visibility set, or, for a brush
-// entity (a door, a plat, a button: its origin is its model's own, often the map's 0 0 0), its
-// box's middle or any of its corners, so a door is sent wherever its model stands.
-bool entity_seen(const QwServer& s, sh::Vec3f me, const sh::Edict& ed) {
-  const auto in = [&](sh::Vec3f p) { return s.game->vis(s.game->vis_ctx, me, p, true); };
-  if (ed.solid != sh::kSolidBsp) return in(ed.origin);
-  const sh::Vec3f lo = ed.absmin, hi = ed.absmax;
-  if (in({(lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f, (lo.z + hi.z) * 0.5f})) return true;
-  for (int k = 0; k < 8; k++)
-    if (in({(k & 1) ? hi.x : lo.x, (k & 2) ? hi.y : lo.y, (k & 4) ? hi.z : lo.z})) return true;
-  return false;
-}
-
 }  // namespace
+
+// By the box, not the middle: a body stepping round a corner is seen before its middle is, and a
+// door's own origin is its model's, often the map's 0 0 0.
+bool entity_seen(const QwServer& s, int slot, int e) {
+  if (s.game->vis_box == nullptr) return true;
+  const sh::Server& sv = s.game->sv;
+  const sh::Edict& me = sv.edicts[static_cast<size_t>(slot) + 1];
+  const sh::Edict& it = sv.edicts[static_cast<size_t>(e)];
+  sh::Vec3f lo = it.absmin, hi = it.absmax;
+  if (!(lo.x < hi.x)) {  // no box of its own (a spectator, a thing never put in the world)
+    const sh::Vec3f one{1, 1, 1};
+    lo = it.origin - one;
+    hi = it.origin + one;
+  }
+  return s.game->vis_box(s.game->vis_ctx, me.origin + me.view_ofs, lo, hi);
+}
 
 // The visible entities for a client, sorted by number, on its grid (qw_server.hpp).
 void visible_entities(const QwServer& s, int slot, std::vector<EntityState>& out) {
@@ -428,16 +431,16 @@ void visible_entities(const QwServer& s, int slot, std::vector<EntityState>& out
   const int top = c.ext.has(ExtFamily::x, kXEntityDbl2)  ? 2048
                   : c.ext.has(ExtFamily::x, kXEntityDbl) ? 1024
                                                          : 512;
-  const sh::Vec3f me = sv.edicts[static_cast<size_t>(slot) + 1].origin;
   for (int e = sv.set.maxclients + 1; e < sv.num_edicts && e < top; e++) {
     const sh::Edict& ed = sv.edicts[static_cast<size_t>(e)];
     if (ed.free) continue;
     const EntityState st = entity_state(s, e);
     if (st.modelindex == 0) continue;
-    if (s.game->vis && !entity_seen(s, me, ed)) continue;
+    if (!entity_seen(s, slot, e)) continue;
     out.push_back(grid_entity(st, c.coords));
   }
   if (static_cast<int>(out.size()) > limit) {
+    const sh::Vec3f me = sv.edicts[static_cast<size_t>(slot) + 1].origin;
     std::stable_sort(out.begin(), out.end(), [&](const EntityState& a, const EntityState& b) {
       const sh::Vec3f da = a.origin - me, db = b.origin - me;
       return sh::dot(da, da) < sh::dot(db, db);
@@ -666,11 +669,8 @@ void send_frames(QwServer& s) {
       for (int k = 0; k < sh::kMaxClients; k++) {
         if (!s.clients[k].rules_active || s.clients[k].spectator) continue;
         if (!s.game->sv.clients[static_cast<size_t>(k)].active) continue;
-        const sh::Vec3f me = s.game->sv.edicts[static_cast<size_t>(j) + 1].origin;
-        const sh::Vec3f it = s.game->sv.edicts[static_cast<size_t>(k) + 1].origin;
         // The player a spectator tracks is sent wherever he is, so its camera never loses him.
-        if (k != j && k != c.track && s.game->vis && !s.game->vis(s.game->vis_ctx, me, it, true))
-          continue;
+        if (k != j && k != c.track && !entity_seen(s, j, k + 1)) continue;
         // Through the node the other players come on the snapshots (qw_native_ents.hpp); his own
         // and the one he tracks stay here, in step with the moves his prediction starts from.
         if (carried && k != j && k != c.track) {

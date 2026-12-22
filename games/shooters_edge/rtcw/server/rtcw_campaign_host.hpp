@@ -9,9 +9,9 @@
 // `changelevel`, `deny` (the event that asked is denied), `gotomarker`, `walktomarker`,
 // `crouchtomarker`, `gotocast` (`runtocast`), `walktocast`, `crouchtocast`, `followcast`,
 // `noavoid`, `avoid` and `headlook` too, and the orders about its weapons, its fight and its
-// waiting (rtcw_campaign_orders.hpp) and its body's clips (rtcw_campaign_anims.hpp). Every other
-// command finishes at once and is counted in `waiting` until the step that does it lands (sounds,
-// cameras).
+// waiting (rtcw_campaign_orders.hpp), its body's clips (rtcw_campaign_anims.hpp) and what makes up
+// a scene (rtcw_campaign_scene.hpp, entities' too). Every other command finishes at once and is
+// counted in `waiting` until the step that does it lands (cameras, saves).
 //
 // **`alertentity`** wakes a character that waits asleep: unlinked and unseen until then, it appears
 // where it was placed and hears `spawn`, once no one's body stands there (tried again each frame).
@@ -35,6 +35,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_blows.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_orders.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_scene.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_think.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
@@ -81,14 +82,17 @@ class RtcwScriptHost {
       case RtcwEntityAction::kMissionFailed:
         rtcw_mission_failed(c_.mission, a.text, game_.level_time);
         return true;
-      default:
-        ++c_.waiting;
-        return true;
+      default: {
+        bool done = true;
+        if (!rtcw_campaign_scene_command(game_, c_, cs, command, done)) ++c_.waiting;
+        return done;
+      }
     }
   }
 
-  // A move under way goes on: once it arrives its flag clears.
+  // A move under way goes on: once it arrives its flag clears; a clip beside the script plays.
   void carry_on(RtcwScript& s) {
+    if (s.status.flags & kRtcwScriptAnimating) rtcw_campaign_scene_plays_on(game_, owner(s));
     if (!(s.status.flags & kRtcwScriptMoving)) return;
     if (arrive(owner(s).number)) s.status.flags &= ~kRtcwScriptMoving;
   }
@@ -302,10 +306,10 @@ class RtcwScriptHost {
 
   // `alertentity`: a character wakes (one that has not joined yet, as it joins); anything else is
   // the game's to use.
-  void alert(int32_t number) {
+  void alert(int32_t number, bool by_cast = false) {
     const int32_t cast = c_.cast_of[static_cast<size_t>(number)];
     if (cast < 0) {
-      c_.alerts.push_back(number);
+      c_.alerts.push_back({number, by_cast});
       return;
     }
     RtcwCampaignCast& woken = c_.casts[static_cast<size_t>(cast)];
@@ -320,17 +324,17 @@ class RtcwScriptHost {
     const auto called = [&](std::string_view name) { return ge::gen3::same_text(name, a.text); };
     for (const RtcwCampaignCast& cast : c_.casts) {
       if (!called(cast.target_name)) continue;
-      alert(cast.spawner);
+      alert(cast.spawner, true);
       return true;
     }
     for (size_t n = 0; n < game_.sp.size(); ++n) {
       if (a.text.empty() || !called(game_.sp[n].target_name)) continue;
-      alert(static_cast<int32_t>(n));
+      alert(static_cast<int32_t>(n), true);
       return true;
     }
     for (const RtcwCampaignCast& cast : c_.casts) {
       if (a.text.empty() || !called(cast.name)) continue;
-      alert(cast.spawner);
+      alert(cast.spawner, true);
       return true;
     }
     fault(s.name + ": " + a.name + ": nothing is named " + a.text);

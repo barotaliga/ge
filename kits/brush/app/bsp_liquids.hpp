@@ -50,8 +50,9 @@ struct LiquidRows {
   // degrees C: the melt, cooler than a basalt's 1150 so its light sits among the torch-lit rooms
   double lava_core = 1000;
   // How much of a black body's glow the melt gives off: far under a real melt's 0.9, so the lava
-  // glows among the map's own light and does not wash the room round it out.
-  double lava_emissivity = 0.05;
+  // glows among the map's own light, orange, its crust and cracks to be seen in it (at 0.05 a dark
+  // map's melt was past what the picture holds: pink-white and flat).
+  double lava_emissivity = 0.006;
   // The slime's fumes: how high they stand and how thick they are, as shares of its row's own
   // (a classic map's slime sits in small rooms, where a row's full fumes fill the view).
   double slime_fume_height = 0.5, slime_fume_density = 0.6;

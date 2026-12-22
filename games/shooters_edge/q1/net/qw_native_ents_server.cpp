@@ -160,11 +160,9 @@ void native_ents_frame(NativeEntsServer& e, const QwServer& s) {
     for (const EntityState& st : e.scratch) see(st.number);
     // The other players he would be sent a player's state of (his own and the one he tracks come
     // on the classic frame).
-    const sh::Vec3f me = sv.edicts[static_cast<size_t>(j) + 1].origin;
     for (int k = 0; k < sh::kMaxClients; k++) {
       if (k == j || k == c.track || !in_game(s, k)) continue;
-      const sh::Vec3f it = sv.edicts[static_cast<size_t>(k) + 1].origin;
-      if (s.game->vis && !s.game->vis(s.game->vis_ctx, me, it, true)) continue;
+      if (!entity_seen(s, j, k + 1)) continue;
       see(k + 1);
     }
   }

@@ -318,6 +318,21 @@ void patch_colours(const Map& map, std::vector<SceneVertex>* vertices) {
 
 }  // namespace detail::material_scene
 
+MaterialScene things_scene(const Map& map, const MaterialLook& look) {
+  MaterialScene scene;
+  scene.look = look;
+  ScenePicture white = flat_picture(8, 255);
+  scene.pictures.push_back(std::move(white));
+  scene.pictures.push_back(stand_in_picture(look));
+  scene.pictures.push_back(fog_picture());
+  scene.first_lightmap = uint32_t(scene.pictures.size());
+  if (!map.models.empty()) {
+    std::memcpy(scene.mins, map.models[0].mins, sizeof scene.mins);
+    std::memcpy(scene.maxs, map.models[0].maxs, sizeof scene.maxs);
+  }
+  return scene;
+}
+
 bool build_material_scene(const Map& map, const MaterialBook& book, const PictureSource& pictures,
                           const MaterialLook& look, MaterialScene* out, std::string* why,
                           std::span<const uint32_t> only) {
@@ -330,13 +345,7 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
     return false;
   }
   MaterialScene& scene = *out;
-  scene.look = look;
-
-  ScenePicture white = flat_picture(8, 255);
-  scene.pictures.push_back(std::move(white));
-  scene.pictures.push_back(stand_in_picture(look));
-  scene.pictures.push_back(fog_picture());
-  scene.first_lightmap = uint32_t(scene.pictures.size());
+  scene = things_scene(map, look);
   for (const Lightmap& page : map.lightmaps) {
     if (look.vertex_light) break;  // never drawn: every surface is lit by its vertices
     ScenePicture p;
@@ -501,10 +510,6 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
       fog.surface[3] = top.d;
     }
     scene.fogs.push_back(fog);
-  }
-  if (!map.models.empty()) {
-    std::memcpy(scene.mins, map.models[0].mins, sizeof scene.mins);
-    std::memcpy(scene.maxs, map.models[0].maxs, sizeof scene.maxs);
   }
   return true;
 }

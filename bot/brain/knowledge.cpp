@@ -23,6 +23,7 @@ namespace {
 
 constexpr float kOwnPickup = 64;   // an item gone this near the player is its own pickup, units
 constexpr double kOwnLag_s = 0.3;  // a view this old may still send the item it took
+constexpr double kNotThisLife_s = 3600;  // `ItemSpot::stays`: a weapon owned, not back this life
 constexpr float kOwnReach =
     112;  // a gain on the bar is an item this near (a think at a run), units
 constexpr float kExploreFar = 600;  // a novice explores to a node at least this far, units
@@ -34,6 +35,22 @@ constexpr float kArenaSearchFar = 1400;
 float dist(sh::Vec3f a, sh::Vec3f b) {
   const sh::Vec3f d = a - b;
   return std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+}
+
+// Whether a fallen player's backpack gives what an item of kind `k` does: weapons and ammunition.
+bool pack_gives(ItemKind k) {
+  switch (k) {
+    case ItemKind::health:
+    case ItemKind::mega:
+    case ItemKind::armor1:
+    case ItemKind::armor2:
+    case ItemKind::armor3:
+    case ItemKind::quad:
+    case ItemKind::pent:
+      return false;
+    default:
+      return true;
+  }
 }
 
 // How far item spot `at` lies from a player at `self` for a rise on its bar: as `dist`, less up to
@@ -232,6 +249,7 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
     pack_now |= v.modelindex > 0 && static_cast<size_t>(v.modelindex) < s.models.size() &&
                 s.models[static_cast<size_t>(v.modelindex)] == "progs/backpack.mdl" &&
                 dist(v.origin, self) < kOwnReach;
+  for (ItemSpot& it : f.items) it.stays = f.weapons_stay && it.kind == ItemKind::weapon;
   const Stats was = f.bar;
   f.bar = st;
   if (was.health > 0 && st.health > 0) {
@@ -241,24 +259,30 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
     for (int a = 0; a < st.arsenal->ammo_count && a < kMaxAmmo; a++)
       ammo |= st.ammo[a] > was.ammo[a];
     // An item gives what the bar shows: its own amount (a box's, a pack's is any), or up to the
-    // cap; a weapon its bit (or, held already, ammunition and no new bit).
+    // cap; a weapon its bit (or, held already, ammunition and no new bit). Health may show less
+    // than the box gave, a blow taken in the same moment; never less than half (a big box's rise
+    // is not laid to a small one, nor a small one's to the big).
     const auto rose_by = [](float was_v, float now, float amount, float cap) {
       if (now <= was_v) return false;
       if (amount <= 0) return true;  // no amount read off the map: any gain
       return std::fabs(now - was_v - amount) < 0.5f || now >= cap - 0.5f;
     };
+    const auto hurt_too = [&](float amount) {
+      const float rise = st.health - was.health;
+      return rise >= amount * 0.5f && rise < amount;
+    };
     const auto gives = [&](const ItemSpot& it) {
       switch (it.kind) {
         case ItemKind::health:
-          return rose_by(was.health, st.health, it.amount, 100);
+          return rose_by(was.health, st.health, it.amount, 100) || hurt_too(it.amount);
         case ItemKind::mega:
-          return rose_by(was.health, st.health, it.amount, 250);
+          return rose_by(was.health, st.health, it.amount, 250) || hurt_too(it.amount);
         case ItemKind::armor1:
         case ItemKind::armor2:
         case ItemKind::armor3:
           return st.armor > was.armor;
         case ItemKind::weapon:
-          return (new_bits & it.weapon) != 0 || (new_bits == 0 && ammo);
+          return (new_bits & it.weapon) != 0 || (new_bits == 0 && ammo && !it.stays);
         case ItemKind::quad:
         case ItemKind::pent:
           return new_bits != 0;
@@ -280,8 +304,10 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
       if (it.ent < 0 || t - it.mine_at < kOwnLag_s || !gives(it)) continue;
       // One believed gone (a novice's guess, a sighting the view undid) only underfoot: a
       // dead player's pack dropped beside an item gives too.
+      // Health, armour and a power come from no pack: the item itself gave them, back sooner than
+      // he thought.
       const float d = own_dist(it.at, self);
-      if (!it.present && (d >= kOwnPickup || pack_by)) continue;
+      if (!it.present && pack_gives(it.kind) && (d >= kOwnPickup || pack_by)) continue;
       // Its own pickup there not a respawn ago: the spot is still empty (a pack on it gave).
       if (!it.present && t - it.mine_at < it.respawn_s) continue;
       if (d < best) {
@@ -331,7 +357,7 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
         it.known = true;
         news.learned = static_cast<int32_t>(i);
       }
-    } else if (looks && it.present) {
+    } else if (looks && it.present && !it.stays) {
       // Gone from its spot in sight: taken now (seen going, or its own pickup), or found gone.
       // Seen going only when it was there at the last look (one found gone is not timed).
       const bool saw_it_go = it.watched;
@@ -355,6 +381,12 @@ ItemNews knowledge_update(Fighter& f, const ge::shooterbots::BotView& s, int me,
       it.timed = false;
     }
     it.watched = looks && sent;
+    // One that stays is there for whoever lacks it, whoever took it; its owner gets nothing there.
+    if (it.stays) {
+      it.present = it.confirmed = (st.items & it.weapon) == 0;
+      it.timed = false;
+      it.back_at = it.present ? t : t + kNotThisLife_s;
+    }
   }
   return news;
 }

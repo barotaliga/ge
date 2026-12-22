@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <span>
 #include <string>
+#include <vector>
 
 #include "brush/map.hpp"
 #include "shooter/bsp_world.hpp"
@@ -40,10 +41,30 @@ struct ClusterMemo {
   bool held[kSize] = {};
 };
 
+// The clusters a box touches, remembered by the box's exact bits as ClusterMemo's points are: most
+// of a map's entities never move. A box in more than `kMost` clusters holds `kMost + 1`.
+struct BoxMemo {
+  static constexpr uint32_t kSize = 1024;  // a power of two
+  static constexpr int kMost = 16;
+  uint32_t key[kSize][6] = {};
+  int32_t cluster[kSize][kMost] = {};
+  uint8_t count[kSize] = {};
+  bool held[kSize] = {};
+};
+
+// What the eye asked about last sees: a client's whole frame asks from one eye.
+struct EyeMemo {
+  uint32_t key[3] = {};
+  std::vector<uint8_t> seen;  // empty: nothing held
+};
+
 struct BspMap {
   ge::brush::Map map;  // the PHS built
   ge::shooter::BspWorld world;
-  ClusterMemo memo;  // the vis hook's, one server's thread at a time
+  // The vis hooks', one server's thread at a time.
+  ClusterMemo memo;
+  BoxMemo boxes;
+  EyeMemo eye;
 };
 
 // Reads the map file `bytes` named `name` (the model list's "maps/<name>.bsp") into `out` and

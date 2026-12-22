@@ -9,6 +9,7 @@
 #pragma once
 
 #include "brush/app/bsp_draw.hpp"
+#include "brush/app/figure_cells.hpp"
 #include "brush/app/sky_box.hpp"
 #include "brush/srgb.hpp"
 #include "core/output.hpp"
@@ -34,6 +35,9 @@
 #include "water/glow.hpp"
 
 namespace ge::brush::app {
+
+// Where the figures' cells start in the light grid's buffer (bsp.wgsl's kFigureCellsAt).
+inline constexpr uint32_t kFigureWordsAt = kGridCells + 1 + kMaxGridRefs;
 namespace r = ge::render;
 
 namespace detail::bsp_draw {

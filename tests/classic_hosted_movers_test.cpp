@@ -85,6 +85,11 @@ TEST(quakes_unset_times_and_untouched_triggers_are_said_to_the_host) {
   CHECK(hosted(text, five_doors(), "q3")[3].get("classname") == "target_relay");
 }
 
+TEST(a_door_left_out_of_a_match_stays_left_out) {
+  const char* text = "{ \"classname\" \"func_door\" \"model\" \"*1\" \"spawnflags\" \"2052\" }\n";
+  CHECK(hosted(text, five_doors(), "q2")[0].get("spawnflags") == "2048");
+}
+
 TEST(a_map_on_its_own_game_is_left_as_it_is) {
   std::string out, error;
   CHECK(ge::classic::hosted_movers(kDoors, five_doors(), "q1", "q1", out, error) && out == kDoors);

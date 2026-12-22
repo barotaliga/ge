@@ -46,6 +46,7 @@
 
 #include "ai/why.hpp"
 #include "bot/brain/bot_view.hpp"
+#include "bot/brain/features.hpp"
 #include "shooter/places.hpp"
 #include "shooter/vec.hpp"
 #include "shooterbots/net.hpp"
@@ -228,6 +229,8 @@ void mind_danger(Fighter& f, ge::shooter::Vec3f at, double t);
 // count, a squad of two or fewer). Every game the bots play counts its players the same way.
 inline constexpr int kSmallMatch = 4;
 bool small_match(const Fighter& f);
+// Whether feature `x` is on for it: switched on, or a habit `armfirst` brings to a small match.
+bool small_habit(const Fighter& f, Feature x);
 
 // How far from its area a holder goes for items: 0.6 of the leash; (`duelhunt`) in a duel quiet
 // past 15 s, that once more every 15 s, up to four times (the camped area widened as nobody shows).

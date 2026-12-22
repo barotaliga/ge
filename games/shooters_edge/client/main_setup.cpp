@@ -329,10 +329,14 @@ void wire_menu_to_game(MainEarly& early, MainLate& late, const WireMenuToGame& a
   menu_host.table = &game_menu.set_table(adapter.menu(adapter), files);  // the game's pages
   menu_host.game_open = opened && !cl::archive_paths(files).empty();     // packs: a game to play
   menu_host.sebot = cl::sebot_installed(early.bot_children);  // the BOTS row only with sebot
-  // SELECT GAME: the games added here, the one remix plays with marked (client/installs.hpp).
+  // SELECT GAME: the games added here, those remix plays with marked (client/installs.hpp).
   game_menu.games().set_lister([&] {
-    return cl::game_rows(base, args.profile, game_menu.game(),
-                         remix.state.on ? remix.state.other : "", args.game);
+    std::vector<std::string> lent;
+    if (remix.state.on) {
+      lent.push_back(remix.state.other);
+      for (const cl::KnownGame& g : remix.state.more) lent.push_back(g.id);
+    }
+    return cl::game_rows(base, args.profile, game_menu.game(), lent, args.game);
   });
 }
 

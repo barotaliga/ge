@@ -272,11 +272,17 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
   // A mod seats its bots from the top of the scoreboard's slots, past the server's `maxclients`:
   // the slots then reach the highest one seen.
   m.figures.resize(static_cast<size_t>(sh::kMaxClients));
-  if (f != nullptr && player_model != 0) {
+  // The living first: a corpse keeps its owner's colour map, and he is the figure on its feet, not
+  // the one he left behind (a bot come back near its body was taken for the body, never seen).
+  const auto lies = [](const EntityState& e) {
+    return e.frame >= kFigureDeathFirst && e.frame <= kFigureDeathLast;
+  };
+  for (const bool corpses : {false, true}) {
+    if (f == nullptr || player_model == 0) break;
     for (const EntityState& e : f->ents) {
       const int slot = e.colormap - 1;
-      if (e.modelindex != player_model || e.number <= sh::kMaxClients || slot < 0 ||
-          slot >= sh::kMaxClients || slot == me)
+      if (lies(e) != corpses || e.modelindex != player_model || e.number <= sh::kMaxClients ||
+          slot < 0 || slot >= sh::kMaxClients || slot == me)
         continue;
       if (slot >= sv.set.maxclients) {
         for (int k = sv.set.maxclients; k <= slot; k++) {
@@ -290,7 +296,7 @@ void mirror_update(ClientMirror& m, const QwClientEnd& c) {
         if (sv.num_edicts < slot + 2) sv.num_edicts = slot + 2;
       }
       if (!sv.edicts[static_cast<size_t>(slot) + 1].free) continue;
-      const bool dead = e.frame >= kFigureDeathFirst && e.frame <= kFigureDeathLast;
+      const bool dead = lies(e);
       if (static_cast<size_t>(e.number) >= m.figure_slot.size())
         m.figure_slot.resize(static_cast<size_t>(e.number) + 1, -1);
       m.figure_slot[static_cast<size_t>(e.number)] = slot;
@@ -402,6 +408,12 @@ bool ClientMirror::start(const SquadMap& map, std::string& error) {
 void ClientMirror::update() {
   mirror_update(*this, *c);
   q1_read_ctf(*c, ctf_read, ctf);
+}
+
+bool q1_weapons_stay(const std::string& serverinfo) {
+  const int mode = std::atoi(info_get(serverinfo, "deathmatch").c_str());
+  const bool coop = std::atoi(info_get(serverinfo, "coop").c_str()) != 0;
+  return mode == 2 || mode == 3 || mode == 5 || (mode == 0 && coop);
 }
 
 }  // namespace shooters_edge::net

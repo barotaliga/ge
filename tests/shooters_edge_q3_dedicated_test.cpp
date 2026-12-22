@@ -14,13 +14,16 @@
 #include "gen3/oob.hpp"
 #include "net/sim_network.hpp"
 #include "server/server.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "shooters_edge/q3/net/q3_dedicated.hpp"
+#include "shooters_edge/q3/net/q3_dedicated_internal.hpp"
 #include "shooters_edge/q3/net/q3_host.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_trial.hpp"
 #include "temp_dir.hpp"
+#include "vfs/pak.hpp"
 
 using namespace shooters_edge::net;
 
@@ -1015,4 +1018,69 @@ TEST(the_match_log_is_kept_as_a_file_and_fixed_steps_are_told) {
   t.run(1);
   CHECK(read(root / "baseq3" / "other.log").size() == kept);
   // The files are removed with the temp folder when another run starts.
+}
+
+// Quake's map on Quake III Arena's server: found in the other install while classic remix is on,
+// its cells made brushes and its entities these rules'; with the remix off there is no such map.
+TEST(another_games_map_is_served_with_classic_remix_on) {
+  namespace br = ge::brush;
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_remix";
+  const fs::path one = root / "one", three = root / "three";
+  ge::test::clear_dir(root);
+  write_maps(three);
+  const ge::classic::content::Profile& quake = ge::classic::content::q1_profile();
+  br::Fixture dm = br::sample_fixture();
+  for (const char* at : {"256 192 64", "700 256 64"}) {
+    br::Entity e;
+    e.pairs = {{"classname", "info_player_deathmatch"}, {"origin", at}};
+    dm.entities.push_back(e);
+  }
+  br::Entity arm;
+  arm.pairs = {{"classname", "weapon_rocketlauncher"}, {"origin", "400 200 40"}};
+  dm.entities.push_back(arm);
+  std::vector<uint8_t> bytes, pack;
+  std::string error;
+  CHECK_MSG(br::write_bsp(dm, br::Family::v29, &bytes, &error), error);
+  fs::create_directories(one / quake.base_dir);
+  const auto write = [&](const char* name, std::string_view file, std::vector<uint8_t> data) {
+    CHECK_MSG(ge::vfs::write_pak({{std::string(file), std::move(data)}}, &pack, &error), error);
+    std::ofstream(one / quake.base_dir / name, std::ios::binary)
+        .write(reinterpret_cast<const char*>(pack.data()), std::streamsize(pack.size()));
+  };
+  write("pak0.pak", "maps/dm9.bsp", bytes);
+  write("pak1.pak", quake.full_game, {1});
+
+  gs::ServerConfig c;
+  c.root = three.string();
+  c.map = "hall";
+  c.maxclients = 4;
+  c.rules["sv_protocol"] = "classic";
+  Table t;
+  if (!t.open(c)) return;
+  t.connect();
+  t.run(2);
+  CHECK(t.type("map dm9"));
+  t.run(1);
+  CHECK(t.told_map() == "hall");
+  CHECK(t.type("set cr_enabled 1"));
+  CHECK(t.type("set fs_basedir_q1 \"" + one.string() + "\""));
+  CHECK(t.type("map dm9"));
+  t.run(3);
+  CHECK_MSG(t.told_map() == "dm9", t.printed);
+  CHECK(t.serve().game->set.remixed);
+  // The rules' reader finds the other game's map file too: the bots make their bot map of it.
+  std::string map_file;
+  const auto read = detail::q3_dedicated::recorded_reader(detail::q3_dedicated::of(t.server.state));
+  CHECK(read("maps/dm9.bsp", map_file) && map_file.size() == bytes.size());
+  CHECK(!read("maps/dm8.bsp", map_file));
+  CHECK(t.join->end.stage == Q3ClientStage::active);
+  CHECK_MSG(ge::gen3::packet_info_value(t.join->end.stream.game.strings[kQ3CsServerInfo],
+                                        "cr_enabled") == "1",
+            t.printed);
+  // Back on a map of its own, nothing is remixed.
+  CHECK(t.type("map yard"));
+  t.run(3);
+  CHECK(t.told_map() == "yard" && !t.serve().game->set.remixed);
+  gs::server_close(t.server);
+  fs::remove_all(root);
 }

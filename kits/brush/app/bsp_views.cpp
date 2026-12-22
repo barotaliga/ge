@@ -107,8 +107,17 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
     pass.SetPipeline(pipelines.render(d.p_depth));
     draw_faces(kDrawn);
   }
-  pass.SetPipeline(pipelines.render(world_draw(d)));
-  draw_faces(kDrawn);
+  // The solid faces by their own shorter shader where the look has one: the whole one of them,
+  // since no cull has parted a view's faces by the light that reaches them.
+  if (const uint32_t solid = world_solid(d, FaceClass::moment); solid != gpu::PipelineSet::kNone) {
+    pass.SetPipeline(pipelines.render(solid));
+    draw_faces(std::span(kDrawn).first(1));
+    pass.SetPipeline(pipelines.render(d.p_others));
+    draw_faces(std::span(kDrawn).subspan(1));
+  } else {
+    pass.SetPipeline(pipelines.render(world_draw(d)));
+    draw_faces(kDrawn);
+  }
   if (const uint32_t live = world_live(d); live != gpu::PipelineSet::kNone) {
     pass.SetPipeline(pipelines.render(live));
     draw_faces(std::span(kDrawn).first(1));
