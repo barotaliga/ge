@@ -113,8 +113,8 @@ void frame_players(const Demo& d, std::array<Seen, kSlots>& out, int& own) {
     const int32_t health = demo_player_stat(d, static_cast<int>(k), kStatHealth);
     out[k] = {true, p.dead || (health != -1 && health <= 0), p.origin, p.angles.y};
   }
-  // Quake III Arena sends the recording player no entity of his own: he stands under his eye.
-  if (s.format == DemoFormat::q3 && own >= 0 && own < kSlots) {
+  // The third generation sends the recording player no entity of his own: he stands under his eye.
+  if (third_generation(s.format) && own >= 0 && own < kSlots) {
     sh::Vec3f at = s.eye;
     at.z -= s.view_height;
     out[static_cast<size_t>(own)] = {true, s.stats[kStatHealth] <= 0, at, s.angles.y};
@@ -130,7 +130,8 @@ const char* weapon_word(const Demo& d, int slot, int own) {
   const DemoState& s = d.state;
   if (s.format == DemoFormat::q3)  // the recording player's weapon number
     return slot == own ? q3_weapon_word(s.stats[kStatActiveWeapon]) : "";
-  if (!quake_family(s.format)) {  // Quake II: the view model in a player's hand
+  if (s.format == DemoFormat::gen3) return "";  // its module's own numbers
+  if (!quake_family(s.format)) {                // Quake II: the view model in a player's hand
     const int32_t gun = demo_player_stat(d, slot, kStatWeapon);
     if (gun <= 0 || static_cast<size_t>(gun) >= s.models.size()) return "";
     return q2_weapon_word(s.models[static_cast<size_t>(gun)]);
@@ -175,6 +176,8 @@ const char* demo_family(DemoFormat f) {
       return "quake2";
     case DemoFormat::q3:
       return "quake3";
+    case DemoFormat::gen3:
+      return "gen3";
     default:
       return "quake";
   }

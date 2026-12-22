@@ -345,12 +345,12 @@ view::HandFrame step_demo_held(const DemoState& s, HeldState& h, const view::Vie
     }
   }
   h.frames_read = s.frames;
-  in.quake = s.format != DemoFormat::q2 && s.format != DemoFormat::q3;
+  in.quake = s.format != DemoFormat::q2 && !third_generation(s.format);
   if (s.format == DemoFormat::q2) {
     ge::shooter::Vec3f angles = s.gun_angles, offset = s.gun_offset;
     sway_between(h.sway, angles, offset, t, settings.lerp);
     q2_gun_sway(angles, offset, s.angles, in);
-  } else if (s.format != DemoFormat::q3 && walk != nullptr && walk->view != nullptr) {
+  } else if (!third_generation(s.format) && walk != nullptr && walk->view != nullptr) {
     stride_sway(walk->view->stride, walk->stride_clock, walk->velocity, in.dead, t,
                 walk->view->motion, in);
   }

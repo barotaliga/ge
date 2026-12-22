@@ -39,6 +39,7 @@
 #include "shooters_edge/client/demo_sound.hpp"
 #include "shooters_edge/client/demo_voice.hpp"
 #include "shooters_edge/client/listen.hpp"
+#include "shooters_edge/client/map_load.hpp"
 #include "shooters_edge/client/own_missiles.hpp"
 #include "shooters_edge/client/timedemo.hpp"
 #include "shooters_edge/client/world_draw.hpp"
@@ -61,6 +62,8 @@ const char* format_name(DemoFormat f) {
   return f == DemoFormat::single      ? "single"
          : f == DemoFormat::client    ? "client"
          : f == DemoFormat::multiview ? "multiview"
+         : f == DemoFormat::q3        ? "q3"
+         : f == DemoFormat::gen3      ? "gen3"
                                       : "q2";
 }
 
@@ -550,6 +553,7 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
   std::unique_ptr<LoadedMap> map;
   WorldDrawPtr world;
   size_t world_models = 0;  // the model list's length the world was made with
+  MapLoad made;             // and the figures it was made with (map_load.hpp's demo_models)
   FxFrame fx;
   DeathView death_cam;  // v_deathcam (death_view.hpp)
   FxState fx_state;     // the demo's effects as they live (world_fx.hpp)
@@ -683,11 +687,13 @@ bool demo_video(ge::gpu::Device& device, const SearchPath& files, const DemoVide
     // timeline runs `vt - at` ahead of it, and in a level the demo's clock with it.
     const DemoState& s = o.lerp ? lerp_at(t.lerp, read, t.time - (vt - at)) : read;
     if (picture_lerp) picture_lerp(t.lerp);
-    // The model list grows through a client recording's signon: the world is made again with it.
-    if (map && (!world || s.models.size() != world_models)) {
+    // The model list grows through a client recording's signon: the world is made again with it,
+    // and with the figures shown now when one was drawn in another's look, as the window does.
+    if (map &&
+        (!world || s.models.size() != world_models || figures_due(world.get(), made, read, true))) {
       world.reset();
       world = create_world_draw(device, files, *map, w, h, wgpu::TextureFormat::RGBA8Unorm, look,
-                                {}, error, {s.models, {}, demo_vweps(s)},
+                                {}, error, demo_models(read, made),
                                 o.game != nullptr ? *o.game : home_adapter());
       if (!world) return false;
       world_models = s.models.size();

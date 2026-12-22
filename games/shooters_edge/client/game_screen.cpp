@@ -32,6 +32,22 @@ void screens_frame(const GameScreens& screens, int f1, bool& layout_up, int& vie
   }
 }
 
+GameScreen* page_screen(const GameScreens& screens) {
+  for (const auto& s : screens)
+    if (s->page().up) return s.get();
+  return nullptr;
+}
+
+void draw_screens_page(const GameScreens& screens, ge::ui::DrawList& dl, double t, int width,
+                       int height) {
+  if (GameScreen* s = page_screen(screens)) s->draw_page(dl, t, width, height);
+}
+
+void page_takes_keys(std::vector<uint16_t>& taken) {
+  constexpr uint16_t kF1 = 58, kF12 = 69;  // HID usages
+  for (uint16_t key = kF1; key <= kF12; ++key) taken.push_back(key);
+}
+
 double screens_demo_fov_y(const GameScreens& screens, const DemoState& ds, double own,
                           bool recording, int width, int height, double fallback) {
   double out = fallback;

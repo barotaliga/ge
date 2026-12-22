@@ -8,13 +8,22 @@
 // The settings every game shares (the 2D switch and the graph, Screen2D; the rules' view,
 // RulesView) are not a screen's: they are GameCvarValues', and a screen reads them.
 //
+// A PAGE OVER THE GAME (a level's briefing, a notebook, a paper read, a class picked): a screen
+// whose `page` says it is up gets every key and the pointer (`page_input`) before anything else,
+// is drawn over the HUD and under the main menu and the console (`draw_page`), and may ask that
+// the level stand still. While it is up no bind runs and the player neither moves nor turns, F1 to
+// F12 with them; the console's key still opens the console, and ESCAPE is the page's before it is
+// the menu's. A page is up only over a level played or joined, never over a recording. A game
+// whose screen has none is played as if this were not here.
+//
 // ge:summary A game's own screen: the 2D a game module draws itself, and the settings it keeps
 // ge:keywords game-screen status-bar own-bar worn-bar layout help-computer inventory chat-font
-// ge:keywords make_game_screens client-module
+// ge:keywords make_game_screens client-module page briefing notebook overlay page_input draw_page
 // ge:skill ui shooter
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -23,6 +32,7 @@
 #include <vector>
 
 #include "console/console.hpp"
+#include "input/state.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/join_shown.hpp"
 #include "shooters_edge/client/rules_view.hpp"
@@ -55,6 +65,23 @@ struct ControlSettings;
 struct DemoState;
 struct RemixFiles;
 
+// What a page asks of the window while it is up.
+struct PageAsk {
+  bool up = false;
+  bool stands = false;       // the level stands still under it, for a player alone in it
+  bool own_pointer = false;  // it draws a pointer of its own: the system's is hidden
+};
+
+// What a page reads this frame.
+struct PageInput {
+  const ge::input::Queue* queue = nullptr;      // the frame's events in order, keys and text
+  const ge::input::InputState* held = nullptr;  // what is down, and this frame's edges
+  bool pointer = false;                         // whether the pointer's place may be read
+  float pointer_x = 0, pointer_y = 0;           // px
+  int width = 0, height = 0;                    // the window's, px
+  double t = 0;                                 // the window's clock, s
+};
+
 // What a screen reads from the window (each outlives it).
 struct ScreenSetup {
   const SearchPath* files = nullptr;                          // the played game's files
@@ -83,6 +110,18 @@ class GameScreen {
   virtual void remix_reset(const RemixFiles& remix) { (void)remix; }
   // A screen of the rules is up (ESCAPE puts it away rather than opening the menu).
   virtual bool layout_up() const { return false; }
+  // Its page over the game, as it stands now.
+  virtual PageAsk page() const { return {}; }
+  // The frame's keys and pointer while its page is up (once a frame; none while the console or the
+  // main menu is over it). True: ESCAPE did something here, so it opens no menu.
+  virtual bool page_input(const PageInput& in) {
+    (void)in;
+    return false;
+  }
+  // The page drawn over the whole window, over the HUD.
+  virtual void draw_page(ge::ui::DrawList& dl, double t, int width, int height) {
+    (void)dl, (void)t, (void)width, (void)height;
+  }
   // F1 held this frame: 1 in a game, 2 in a recording played back, 0 not held.
   virtual void help_key(int f1) { (void)f1; }
   // The scores key (+showscores) held this frame, for a screen with a board of its own.
@@ -148,6 +187,14 @@ using GameScreens = std::vector<std::unique_ptr<GameScreen>>;
 
 // One screen for each game module built that has one.
 GameScreens make_game_screens(const ScreenSetup& setup);
+
+// The first screen whose page is up, or null.
+GameScreen* page_screen(const GameScreens& screens);
+// Its page drawn, if one is up.
+void draw_screens_page(const GameScreens& screens, ge::ui::DrawList& dl, double t, int width,
+                       int height);
+// The keys no bind may press while a page is up: F1 to F12, added to `taken`.
+void page_takes_keys(std::vector<uint16_t>& taken);
 
 // THE WINDOW'S ASKS of every screen. Once a frame: F1 (`f1`) and the scores key handed to each
 // (read off `keys` while the game has the keyboard, `keys_free`), whether one has a screen of the
