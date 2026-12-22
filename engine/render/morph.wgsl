@@ -321,8 +321,10 @@ fn morph_burn(b: vec4f, a: vec3f, p: vec3f, t: f32) -> Burnt {
     let e = smoothstep(reach - 0.08, reach + 0.1, n);
     // Eaten: bleached at the edge, raw and dark in the pits.
     let pits = smoothstep(0.42, 0.72, warp_noise(q * 4.1 + 1.7)) * smoothstep(0.35, 1.0, e);
-    let bleach = mix(vec3f(dot(c, vec3f(0.3, 0.6, 0.1))), vec3f(0.55, 0.52, 0.22), 0.5);
-    c = mix(c, mix(bleach, vec3f(0.10, 0.028, 0.016), pits), e);
+    // The skin's own light goes with its colour, and what is left is the acid's green.
+    let grey = dot(c, vec3f(0.3, 0.6, 0.1));
+    let bleach = mix(c * 0.4, vec3f(0.30, 0.42, 0.07) * (0.35 + 0.65 * grey), 0.75);
+    c = mix(c, mix(bleach, vec3f(0.045, 0.030, 0.008), pits), e);
     // THE SLIME STILL ON IT (`b.y` with no char: how wet it is) runs down it in streaks and
     // seethes: cells of gas that swell and go, each on its own beat.
     if (b.x <= 0.0 && b.y > 0.0) {
