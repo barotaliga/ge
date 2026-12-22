@@ -25,6 +25,7 @@
 #include "core/libm/libm.hpp"
 #include "gpu/device.hpp"
 #include "lab/lab.hpp"
+#include "lab/labs/camera_sketch.hpp"
 #include "lab/labs/lit_scene.hpp"
 #include "lab/labs/water_scene.hpp"
 #include "lab/raster.hpp"
@@ -411,20 +412,15 @@ gl::Picture flipped(const gl::Picture& p) {
   return out;
 }
 
-gl::Picture sheet(const std::vector<gl::Picture>& panels, const std::vector<std::string>& labels,
+// Panels in a sheet, each with its label in its own corner.
+gl::Picture sheet(std::vector<gl::Picture> panels, const std::vector<std::string>& labels,
                   int cols) {
-  const int w = panels[0].width, h = panels[0].height, gap = 4;
-  const int rows = (static_cast<int>(panels.size()) + cols - 1) / cols;
-  gl::Picture out =
-      gl::create_picture(cols * (w + gap) + gap, rows * (h + gap) + gap, {16, 17, 20});
-  for (size_t i = 0; i < panels.size(); ++i) {
-    const int x = gap + static_cast<int>(i % size_t(cols)) * (w + gap);
-    const int y = gap + static_cast<int>(i / size_t(cols)) * (h + gap);
-    gl::blit(out, panels[i], x, y);
-    gl::fill_rect(out, x, y, gl::text_width(labels[i], 1) + 6, 12, {0, 0, 0, 150});
-    gl::draw_text(out, x + 3, y + 2, labels[i], {240, 240, 240}, 1);
+  auto label = labels.begin();
+  for (gl::Picture& p : panels) {
+    gl::fill_rect(p, 0, 0, gl::text_width(*label) + 6, gl::kGlyphH + 4, {0, 0, 0, 150});
+    gl::draw_text(p, 3, 2, *label++, {240, 240, 240});
   }
-  return out;
+  return gl::camera_sketch::sheet(panels, cols, panels[0].width, panels[0].height);
 }
 
 // How far the GPU's look may be from the CPU's, levels: the GPU widens the roughness where the

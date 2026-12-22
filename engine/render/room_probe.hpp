@@ -80,8 +80,8 @@ void bind_room_probe_face(gpu::Device& device, RoomProbe& probe, int face,
 void encode_room_probe_keep(const RoomProbe& probe, const gpu::PipelineSet& pipelines,
                             FrameRecorder& rec, wgpu::CommandEncoder& encoder, int face,
                             const char* label, int part, int parts);
-// "room.soften": the softened levels off the six faces as they are kept now; nothing for a cube made
-// without them.
+// "room.soften": the softened levels off the six faces as they are kept now; nothing for a cube
+// made without them.
 void encode_room_probe_soften(const RoomProbe& probe, const gpu::PipelineSet& pipelines,
                               FrameRecorder& rec, wgpu::CommandEncoder& encoder);
 

@@ -83,7 +83,8 @@ struct Material {
   int32_t texture = -1;      // a kept base colour picture (Model::images), times rgb; -1: none
   int32_t glow = -1;         // a kept glow picture (the file's emissive texture); -1: none
   // How brightly the glow picture shines, linear: the file's emissive factor times its strength
-  // (KHR_materials_emissive_strength). 1: a white glow texel is as bright as a white face lit white.
+  // (KHR_materials_emissive_strength). 1: a white glow texel is as bright as a white face lit
+  // white.
   float glow_rgb[3] = {1, 1, 1};
   // THE SURFACE'S OWN PICTURES, kept with the textures (-1: none). `normal`: the tangent-space
   // normal (red along u, green up the picture, against v; blue out), its x and y times
@@ -92,8 +93,8 @@ struct Material {
   int32_t normal = -1;
   float normal_scale = 1;
   int32_t surface = -1;
-  bool occlusion = false;         // `surface`'s red is the occlusion
-  float rough = 1, metal = 1;     // the roughness and metalness, or what `surface`'s are times
+  bool occlusion = false;      // `surface`'s red is the occlusion
+  float rough = 1, metal = 1;  // the roughness and metalness, or what `surface`'s are times
 };
 
 // A mesh's offset from its bind: every vertex's position (m) and normal (a difference of unit
