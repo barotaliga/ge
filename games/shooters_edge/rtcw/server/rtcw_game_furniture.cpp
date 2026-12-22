@@ -436,7 +436,7 @@ bool rtcw_furniture_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
     f.frames = kBarrelFrames;
   } else {
     // The office chair is always itself; the others may wear a model of the map's.
-    const bool own = kind != kChairs.begin() && !e.model.empty();
+    const bool own = kind != kChairs.data() && !e.model.empty();
     model = own ? std::string_view(e.model) : kind->model;
     f.stuff = e.count != 0 ? RtcwStuff(e.count) : kind->stuff;
     f.held_frame = kind->held_frame;
