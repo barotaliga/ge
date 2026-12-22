@@ -4,6 +4,7 @@
 // ge:test tests/rtcw_game_screen_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_hud_draw.hpp"
 
+#include <numbers>
 #include <string>
 #include <utility>
 #include <vector>
@@ -35,6 +36,17 @@ void draw_picture(ge::ui::DrawList& dl, g3::PictureBook& art, const g3::ScreenFi
   if (pic == nullptr) return;
   const ge::ui::Rect r{op.at.x, op.at.y, op.at.w, op.at.h};
   const g3::FieldFit fit = field.fit(r, side_of(op.side), !op.square);
+  if (op.turn != 0) {
+    ge::ui::Box b;
+    b.rect = op.square ? field.square(fit, r) : fit(r);
+    b.fill = ge::ui::solid(colour_of(op.tint));
+    b.image = &pic->image;
+    b.uv = {0, 0, float(pic->image.width), float(pic->image.height)};
+    b.rotation = op.turn * std::numbers::pi_v<float> / 180;
+    b.feather = 0;
+    dl.box(b);
+    return;
+  }
   const float s = op.flip_x ? 1.0f : 0.0f, t = op.flip_y ? 1.0f : 0.0f;
   g3::draw_named_picture(dl, art, *pic, op.square ? field.square(fit, r) : fit(r), s, t, 1 - s,
                          1 - t, colour_of(op.tint));
@@ -89,8 +101,9 @@ bool open_rtcw_hud_art(RtcwHudArt& art, const SearchPath& files, std::filesystem
     return !bytes.empty();
   };
   art.pictures.clear();
-  art.scripts =
-      ge::classic::content::open_materials(files, {.rules = ge::brush::MaterialRules::rtcw_single});
+  const auto rules = files.multiplayer ? ge::brush::MaterialRules::rtcw_multi
+                                       : ge::brush::MaterialRules::rtcw_single;
+  art.scripts = ge::classic::content::open_materials(files, {.rules = rules});
   art.materials = &art.scripts.book;
   art.open = ge::classic::picture_opener(files, std::move(cache));
   std::string lines, items;
@@ -98,6 +111,8 @@ bool open_rtcw_hud_art(RtcwHudArt& art, const SearchPath& files, std::filesystem
   text(hud::kRtcwItemWordsFile, items);
   art.words = hud::read_rtcw_words(lines, items);
   art.file = {};
+  art.match_file = {};
+  hud::read_rtcw_hud(text, art.match_file, nullptr, hud::kRtcwMatchHudList);
   return hud::read_rtcw_hud(text, art.file, nullptr);
 }
 
@@ -120,7 +135,8 @@ void draw_rtcw_hud(ge::ui::DrawList& dl, RtcwHudArt& art, std::span<const Op> op
         draw_line(dl, art, field.fit(r, side), op);
         break;
       case Op::Kind::letters:
-        if (const g3::NamedPicture* sheet = g3::named_picture(art, kLetterSheet)) {
+        if (const g3::NamedPicture* sheet = g3::named_picture(
+                art, op.name.empty() ? kLetterSheet : std::string_view(op.name))) {
           const g3::FieldFit fit = field.fit(r, side);
           if (op.shadow > 0) draw_letters(dl, sheet->image, fit, op, op.shadow, true);
           draw_letters(dl, sheet->image, fit, op, 0, false);

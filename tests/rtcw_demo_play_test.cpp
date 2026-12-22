@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <deque>
 #include <string>
 #include <utility>
@@ -18,6 +19,7 @@
 #include "check.hpp"
 #include "gen3/server_message.hpp"
 #include "rtcw_tape.hpp"
+#include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
@@ -30,6 +32,7 @@ namespace {
 using rtcw_tape::Tape;
 using rtcw_tape::Watch;
 namespace cl = shooters_edge::client;
+namespace hud = shooters_edge::hud;
 namespace cn = shooters_edge::net;
 namespace gc = ge::classic;
 namespace g3 = ge::gen3;
@@ -137,6 +140,7 @@ TEST(the_servers_words_reach_the_hud_the_pages_and_the_lists) {
   Tape<cn::RtcwSpRecords> t(49);
   t.game.strings[1008 + 2] = "clip_codeddispatch";
   t.game.strings[3] = "Village";
+  t.game.strings[2] = "sound/music/calm";
   t.begin();
   t.tick({"cp \"You found a secret area\"", "oid 1 \"Objective met\"", "print \"a line\\n\"",
           "nosuchword 1"});
@@ -152,6 +156,7 @@ TEST(the_servers_words_reach_the_hud_the_pages_and_the_lists) {
   {
     const cl::RtcwDemoView& v = w.next();
     CHECK(s.title == "Village");
+    CHECK(v.music && v.music->size() == 1 && v.music->front().text == "sound/music/calm");
     CHECK(v.hud.centre == "You found a secret area" && v.hud.objective == "Objective met");
     CHECK(s.prints.size() == 2 && !v.waits);
   }
@@ -159,11 +164,53 @@ TEST(the_servers_words_reach_the_hud_the_pages_and_the_lists) {
     const cl::RtcwDemoView& v = w.next();
     CHECK(s.sounds[1] == "world/bell.wav");
     CHECK(v.waits && v.pages.page == "pregame" && v.pages.opened == 1);
+    CHECK(v.music->size() == 2);  // the sound comes back
     CHECK(shooters_edge::hud::rtcw_hud_fade(v.hud, v.time_ms) == 1);
   }
   const cl::RtcwDemoView& v = w.next();
   CHECK_MSG(v.pages.page == "clip_codeddispatch", v.pages.page);
   CHECK(v.pages.opened == 2 && v.pages.held == 4 && v.hud.note == 1);
+}
+
+TEST(what_a_player_calls_out_is_heard_written_and_shown_by_the_list_of_his_side) {
+  constexpr size_t kPlayers = 576;
+  auto files = std::make_shared<cl::RtcwPlayFiles>();
+  files->voices.sides[0] = {{"Medic", {{"sound/axis/medic.wav", "Sani!", "sprites/voiceMedic"}}}};
+  files->voices.sides[1] = {{"Medic", {{"sound/allies/medic.wav", "Medic!", ""}}},
+                            {"taunt", {{"sound/allies/taunt.wav", "Hah!", ""}}}};
+  cl::rtcw_play_files(files);
+  Tape<cn::RtcwMpRecords> t(60);
+  t.game.strings[kPlayers + 3] = "n\\Hans\\t\\1";
+  t.game.strings[kPlayers + 4] = "n\\Joe\\t\\2";
+  t.begin();
+  t.tick();
+  t.tick({"vtchat 0 3 53 Medic 10 20 30"});
+  t.tick({"vchat 1 4 50 medic 1 2 3"});
+  t.tick({"vchat 0 4 50 taunt 1 2 3", "vtell 0 4 50 NoSuchCall 0 0 0"});
+  Watch w(std::move(t.file));
+  cl::RtcwCallSwitches& on = cl::rtcw_own_view().calls;
+  on = {};
+  const cl::DemoState& s = w.demo.state;
+  w.next();
+  {
+    const cl::RtcwDemoView& v = w.next();
+    const hud::RtcwSpoke& spoke = v.match.spoke[3];
+    CHECK(heard(s, "axis/medic.wav") == 1 && s.prints.size() == 1);
+    CHECK_MSG(v.match.chat.size() == 1 && v.match.chat[0].text == "(Hans)^3( ): ^5Sani!",
+              v.match.chat.empty() ? "no chat" : v.match.chat[0].text);
+    CHECK(spoke.at[1] == 20 && std::abs(spoke.until - v.time_ms - 12000) <= 50);
+    CHECK(std::string_view(spoke.sign) == "sprites/voiceMedic");
+  }
+  {
+    const cl::RtcwDemoView& v = w.next();
+    CHECK(heard(s, "allies/medic.wav") == 1 && v.match.chat.size() == 1);
+    CHECK(std::abs(v.match.spoke[4].until - v.time_ms - 6000) <= 50);
+  }
+  on.no_taunts = true;
+  const cl::RtcwDemoView& v = w.next();
+  CHECK(heard(s, "taunt.wav") == 0 && v.match.chat.size() == 1);
+  on = {};
+  cl::rtcw_play_files(nullptr);
 }
 
 TEST(another_games_or_a_broken_file_does_not_open) {

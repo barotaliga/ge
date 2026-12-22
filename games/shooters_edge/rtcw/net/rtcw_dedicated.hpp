@@ -36,6 +36,8 @@ inline constexpr uint16_t kPortRtcw = 27960;
 const ge::server::ServerGame& rtcw_campaign_game();
 // The served level behind a game `rtcw_campaign_game().create` made (a test's and a lab's look).
 RtcwSpServe& rtcw_campaign_serve(void* game);
+// This program serves a campaign now: a join on this machine is to that one.
+bool rtcw_campaign_served_here();
 
 // Where the save `slot` is kept under the install `root`, or "" for a name that is no slot's:
 // letters, digits, `_`, `-` and spaces, in one folder at most.

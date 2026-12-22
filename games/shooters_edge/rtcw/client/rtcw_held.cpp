@@ -2,7 +2,7 @@
 //
 // ge:summary Return to Castle Wolfenstein's first-person weapon read, played, spun and placed
 // ge:keywords rtcw rtcw_held first-person view-weapon clip-list moving-parts barrel-spin
-// ge:keywords weapon-sway weapon-bob muzzle-flash boot
+// ge:keywords class-tools axis-sleeves weapon-sway weapon-bob muzzle-flash boot
 // ge:skill classic shooter
 // ge:test tests/rtcw_held_test.cpp
 #include "shooters_edge/rtcw/client/rtcw_held.hpp"
@@ -14,7 +14,6 @@
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
-#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -115,6 +114,50 @@ float part_turn(int32_t weapon, int part, const RtcwHeldClock& clock) {
   if (part == 1) return -clock.shown_turn;
   const bool belt = part == 2 && clock.clip == gc::kRtcwHandsAttack1;
   return belt ? clock.shown_turn / 8.0f : 0;
+}
+
+// A match's own models ------------------------------------------------------------------------
+
+enum class Sleeve : int8_t { kNone = -1, kGun = 0, kThird = 3 };
+struct MatchModel {
+  std::string_view folder;  // under models/multiplayer/
+  int32_t weapon;
+  bool own;  // the gun is there too, not only the Axis's sleeve
+  Sleeve sleeve;
+};
+constexpr MatchModel kMatchModels[] = {
+    {"knife", gc::kRtcwWeaponKnife, true, Sleeve::kGun},
+    {"mauser", gc::kRtcwWeaponMauser, false, Sleeve::kGun},
+    {"mp40", gc::kRtcwWeaponMp40, false, Sleeve::kThird},
+    {"thompson", gc::kRtcwWeaponThompson, false, Sleeve::kThird},
+    {"syringe", kRtcwHeldSyringe, true, Sleeve::kGun},
+    {"medpack", kRtcwHeldMedPack, true, Sleeve::kNone},
+    {"ammopack", kRtcwHeldAmmoPack, true, Sleeve::kNone},
+    {"pliers", kRtcwHeldPliers, true, Sleeve::kGun},
+    {"smokegrenade", kRtcwHeldSmokeGrenade, true, Sleeve::kNone},
+};
+
+const MatchModel* match_model(gc::RtcwRelease release, int32_t weapon) {
+  if (release != gc::RtcwRelease::kMulti) return nullptr;
+  for (const MatchModel& m : kMatchModels)
+    if (m.weapon == weapon) return &m;
+  return nullptr;
+}
+
+std::string match_stem(const MatchModel& m) {
+  std::string stem = "models/multiplayer/";
+  stem += m.folder;
+  stem += "/v_";
+  stem += m.folder;
+  return stem;
+}
+
+// The model file seen by the holder of `weapon`, without its ending; empty when it has none.
+std::string stem_of(int32_t weapon, const MatchModel* match) {
+  if (match != nullptr && match->own) return match_stem(*match);
+  if (weapon >= gc::kRtcwWeaponCount) return {};
+  const gc::RtcwSpItem& item = gc::rtcw_sp_items()[size_t(gc::rtcw_sp_find_weapon_item(weapon))];
+  return std::string(item.models[1].substr(0, item.models[1].rfind('.')));
 }
 
 // Places ------------------------------------------------------------------------------------
@@ -219,6 +262,7 @@ bool flashes(int32_t weapon) {
       gc::kRtcwWeaponFlamethrower,
       gc::kRtcwWeaponTesla,
   };
+  if (weapon >= gc::kRtcwWeaponCount) return false;
   return std::find(std::begin(kNone), std::end(kNone), weapon) == std::end(kNone);
 }
 
@@ -248,29 +292,31 @@ bool read_rtcw_held_clips(std::string_view text, RtcwHeldClips* out, std::string
   return true;
 }
 
-bool load_rtcw_held(const gen3::LodFind& find, int32_t weapon, RtcwHeldModel* out,
-                    std::string* why) {
+bool load_rtcw_held(const gen3::LodFind& find, int32_t weapon, RtcwHeldModel* out, std::string* why,
+                    gc::RtcwRelease release) {
   *out = {};
   why->clear();
   out->weapon = weapon;
-  const std::string gun(
-      gc::rtcw_sp_items()[size_t(gc::rtcw_sp_find_weapon_item(weapon))].models[1]);
-  if (gun.empty()) {
+  const MatchModel* match = match_model(release, weapon);
+  const std::string stem = stem_of(weapon, match);
+  if (stem.empty()) {
     *why = "weapon " + std::to_string(weapon) + " has no model seen by its holder";
     return false;
   }
-  const std::string stem = gun.substr(0, gun.rfind('.'));
-  const auto open = [&](const std::string& tail, gen3::LodModel* model) {
+  const auto open_at = [&](std::string path, gen3::LodModel* model) {
     std::string fault;
-    std::string path = stem;
-    path += tail;
     path += ".md3";
     if (gen3::open_lod_model(find, path, *model, fault, {.compressed_first = true})) return true;
     if (!fault.empty()) *why = fault;
     return false;
   };
+  const auto open = [&](std::string_view tail, gen3::LodModel* model) {
+    std::string path = stem;
+    path += tail;
+    return open_at(std::move(path), model);
+  };
   if (!open("", &out->gun)) {
-    if (why->empty()) *why = gun + ": not in the packs";
+    if (why->empty()) *why = stem + ".md3: not in the packs";
     return false;
   }
   open("_hand", &out->hands);
@@ -278,8 +324,14 @@ bool load_rtcw_held(const gen3::LodFind& find, int32_t weapon, RtcwHeldModel* ou
   open("_scope", &out->scope);
   for (int i = 0; i < kRtcwHeldParts; ++i)
     open(i == 0 ? "_barrel" : "_barrel" + std::to_string(i + 1), &out->parts[size_t(i)]);
+  if (match != nullptr && match->sleeve != Sleeve::kNone) {
+    std::string path = match_stem(*match);
+    out->sleeve_part = int(match->sleeve);
+    if (out->sleeve_part > 0) path += "_barrel" + std::to_string(out->sleeve_part);
+    open_at(path + "_axis", &out->sleeve);
+  }
 
-  const std::string list = gun.substr(0, gun.rfind('/') + 1) + "weapon.cfg";
+  const std::string list = stem.substr(0, stem.rfind('/') + 1) + "weapon.cfg";
   std::vector<uint8_t> store;
   const std::span<const uint8_t> bytes = find(list, store);
   std::string fault = "not in the packs";
@@ -347,7 +399,9 @@ void rtcw_held_pieces(const RtcwHeldModel& held, const RtcwHeldClock& clock,
   const morph::FramePair hands{
       .from = clock.hands.before, .to = clock.hands.frame, .part = 1.0f - clock.hands.back};
   const morph::TagPose gun = on_tag(held.hands, "tag_weapon", hands, at);
-  out->pieces.push_back({&held.gun, "gun", {}, gun});
+  const bool grey = look.axis && !held.sleeve.levels.empty();
+  const bool grey_gun = grey && held.sleeve_part == 0;
+  out->pieces.push_back({grey_gun ? &held.sleeve : &held.gun, "gun", {}, gun});
 
   const uint32_t hidden = held.clips[size_t(clock.clip)].hidden;
   for (int i = 0; i < kRtcwHeldParts; ++i) {
@@ -355,7 +409,8 @@ void rtcw_held_pieces(const RtcwHeldModel& held, const RtcwHeldClock& clock,
     const uint32_t bit = 1u << i;
     if (model.levels.empty() || (hidden & bit) != 0) continue;
     out->pieces.push_back(
-        {&model, "part", part_frames(held.clips, clock.clip, bit, hands),
+        {grey && held.sleeve_part == i + 1 ? &held.sleeve : &model, "part",
+         part_frames(held.clips, clock.clip, bit, hands),
          on_tag(held.hands, kPartTags[i], hands, at, part_turn(held.weapon, i, clock))});
   }
   if (look.owns_scope && held.weapon == gc::kRtcwWeaponMauser && !held.scope.levels.empty())

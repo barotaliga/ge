@@ -42,7 +42,8 @@ class RtcwHeldThings {
   const RtcwHeldPose& pose() const { return pose_; }
 
  private:
-  // A weapon's models each with its materials, in one order: gun, flash, scope, the six parts.
+  // A weapon's models each with its materials, in one order: gun, flash, scope, sleeve, the six
+  // parts.
   struct Weapon {
     RtcwHeldModel held;
     std::vector<std::pair<const ge::gen3::LodModel*, ge::gen3::ModelLook>> looks;

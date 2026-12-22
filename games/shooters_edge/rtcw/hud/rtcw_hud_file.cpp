@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "shooters_edge/rtcw/hud/rtcw_hud_board.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_match_hud.hpp"
 
 namespace shooters_edge::hud {
 
@@ -55,7 +56,10 @@ void put_piece(const RtcwHudInput& in, const gn::MenuPiece& piece, RtcwHudOps& o
   } else if (piece.kind == gn::MenuPieceKind::picture) {
     put_picture(out, rect_of(piece.rect), piece.picture, tint_of(piece.colour));
   } else if (piece.kind == gn::MenuPieceKind::owner && piece.item != nullptr) {
-    rtcw_hud_item(in, item_of(piece), out);
+    if (in.match != nullptr)
+      rtcw_match_item(in, item_of(piece), out);
+    else
+      rtcw_hud_item(in, item_of(piece), out);
   } else if (piece.kind == gn::MenuPieceKind::text) {
     const gn::MenuTextRun& run = piece.text;
     RtcwHudOp& op = put(out, RtcwHudOp::Kind::line, {run.x, run.y, 0, 0}, tint_of(run.colour));
@@ -68,8 +72,9 @@ void put_piece(const RtcwHudInput& in, const gn::MenuPiece& piece, RtcwHudOps& o
 
 }  // namespace
 
-bool read_rtcw_hud(const gn::ScriptOpen& open, RtcwHudFile& out, std::string* why) {
-  gn::read_menu_list(kRtcwHudList, open, gn::later_menu_words(open), out.set);
+bool read_rtcw_hud(const gn::ScriptOpen& open, RtcwHudFile& out, std::string* why,
+                   const char* list) {
+  gn::read_menu_list(list, open, gn::later_menu_words(open), out.set);
   gn::open_menu_fonts(out.set.globals, open, out.fonts);
   if (why != nullptr && !out.set.faults.empty()) *why = out.set.faults.front();
   return std::any_of(out.set.menus.begin(), out.set.menus.end(),
@@ -82,15 +87,21 @@ void rtcw_hud_ops(const RtcwHudFile& file, const RtcwHudInput& given, RtcwHudOps
     in.width = [&file](std::string_view text, int32_t font, float scale) {
       return float(file.fonts.width(text, scale, font));
     };
-  rtcw_hud_under(in, out);
-  if (rtcw_hud_items_up(in)) {
+  const bool match = in.match != nullptr;
+  if (match)
+    rtcw_match_under(in, out);
+  else
+    rtcw_hud_under(in, out);
+  if (match ? rtcw_match_items_up(in) : rtcw_hud_items_up(in)) {
     gn::MenuFrame frame;
     frame.fonts = &file.fonts;
     frame.globals = &file.set.globals;
     frame.time_ms = in.time;
     frame.owner_alpha = in.on.alpha;
     frame.holds = [&in](int32_t flags) { return rtcw_hud_shown(in, uint32_t(flags)); };
-    frame.value = [&in](int32_t number, bool share) { return rtcw_hud_value(in, number, share); };
+    frame.value = [&in, match](int32_t number, bool share) {
+      return match ? rtcw_match_value(in, number, share) : rtcw_hud_value(in, number, share);
+    };
     std::vector<gn::MenuPiece> pieces;
     for (const gn::Menu& menu : file.set.menus) {
       pieces.clear();
@@ -100,7 +111,10 @@ void rtcw_hud_ops(const RtcwHudFile& file, const RtcwHudInput& given, RtcwHudOps
       for (size_t i = first; i < out.size(); ++i) out[i].side = side_of(menu);
     }
   }
-  rtcw_hud_over(in, out);
+  if (match)
+    rtcw_match_over(in, out);
+  else
+    rtcw_hud_over(in, out);
 }
 
 }  // namespace shooters_edge::hud

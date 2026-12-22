@@ -19,8 +19,11 @@
 #include "gen3/oob.hpp"
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_match_told.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_switches.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 
 namespace shooters_edge::client {
@@ -75,6 +78,7 @@ Play* play_of(Demo& d) { return dynamic_cast<Play*>(d.module_state.state.get());
 // What both releases' snapshots hold.
 struct Shot {
   int32_t time_ms = 0;
+  int32_t message = 0, command = 0;
   uint8_t flags = 0;
   std::span<const uint8_t> hidden;  // a bit for each area not seen
   Player player;
@@ -85,6 +89,8 @@ template <class R>
 Shot shot_of(const g3::ServerStream<R>& stream) {
   const g3::Snapshot<R>& snap = stream.newest;
   Shot out{.time_ms = snap.server_time,
+           .message = snap.message,
+           .command = snap.command_sequence,
            .flags = snap.flags,
            .hidden = {snap.areas, snap.area_bytes},
            .player = snap.player,
@@ -129,9 +135,15 @@ RtcwSceneIn scene_ask(const RtcwDemoView& v, int32_t time_ms, float between) {
           .wire = v.release == gc::RtcwRelease::kMulti};
 }
 
-// The sound a missile makes as it flies, by its number in the shared list; 0: none.
-int32_t flight_sound(DemoState& s, const Play& p, int32_t weapon) {
-  std::string_view name = rtcw_weapon_sounds(weapon_of(p.release, weapon)).flight;
+// The sound a missile makes as it flies, or a match's dynamite once it is armed, by its number in
+// the shared list; 0: none.
+int32_t flight_sound(DemoState& s, const Play& p, const Entity& e) {
+  constexpr int32_t kUnarmed = 4;  // added to the side of a stick only laid down
+  const int32_t weapon = weapon_of(p.release, e.weapon);
+  std::string_view name = rtcw_weapon_sounds(weapon).flight;
+  if (p.release == gc::RtcwRelease::kMulti && weapon == gc::kRtcwWeaponDynamite &&
+      e.team < kUnarmed)
+    name = kRtcwDynamiteTicks;
   constexpr std::string_view kFolder = "sound/";
   if (name.starts_with(kFolder)) name.remove_prefix(kFolder.size());
   if (name.empty()) return 0;
@@ -155,7 +167,7 @@ void list_entities(DemoState& s, Play& p, const RtcwDemoView& v) {
     x.effects = e.flags;
     x.solid = e.solid;
     x.loop = e.loop_sound > 0 && e.loop_sound < kListed ? e.loop_sound : 0;
-    if (x.loop == 0 && e.type == kTypeMissile) x.loop = flight_sound(s, p, e.weapon);
+    if (x.loop == 0 && e.type == kTypeMissile) x.loop = flight_sound(s, p, e);
     x.present = true;
     x.own_drawn = true;
     x.dead = (e.flags & gc::kRtcwFlagDead) != 0;
@@ -182,6 +194,9 @@ void look(DemoState& s, Play& p, RtcwDemoView& v, int32_t frame_ms) {
       place_at(e, p.time_ms, at, turn);
       now.holder_at = at, now.holder_angles = turn;
     }
+  for (const Entity& e : v.entities)  // only the campaign has things that rumble
+    if (v.release == gc::RtcwRelease::kSingle && e.type == server::kRtcwTypeRumble)
+      now.rumble = std::max(now.rumble, e.angles[2]);
   const RtcwEyeView eye = rtcw_eye_view(p.eye, rtcw_own_view().stride, now, p.rng);
   if (v.player.damage_event != p.damage_event && p.eye.blow_ms == p.time_ms) {
     constexpr int32_t kRedMs = 500;
@@ -213,6 +228,35 @@ void fades_of_camera(Play& p) {
     p.hud.fade_since = f.at_ms;
     p.hud.fade_ms = f.over_ms;
   }
+}
+
+// The sounds of the player's own state, which no event tells.
+void own_state_heard(DemoState& s, Play& p, const Player& ps) {
+  const bool match = p.release == gc::RtcwRelease::kMulti;
+  const int32_t weapon = weapon_of(p.release, ps.weapon);
+  const int32_t shooting =
+      match ? int32_t{gc::kRtcwMpHandsFiring} : int32_t{gc::kRtcwSpHandsFiring};
+  Happened h;
+  h.who = &p.own;
+  h.own = true;
+  std::copy_n(ps.origin, 3, h.at);
+  const RtcwOwnAsk ask{.time_ms = p.time_ms,
+                       .match = match,
+                       .firing_state = ps.weapon_state == shooting,
+                       .big_gun = weapon == gc::kRtcwWeaponVenom,
+                       .dynamite = weapon == gc::kRtcwWeaponDynamite};
+  for (const RtcwCue& c : rtcw_own_heard(p.own_sounds, ps, ask))
+    start_sound(s, p, c.name, c.channel, c.from, h);
+  if (!match || !p.match.texts) return;
+  constexpr size_t kSide = 3;
+  const hud::RtcwMatchTexts& t = *p.match.texts;
+  const std::string_view called =
+      rtcw_match_called(p.calls, {.time_ms = p.time_ms - t.begun,
+                                  .limit_minutes = t.limit_minutes,
+                                  .side = ps.persistant[kSide],
+                                  .over = ps.move_type == gc::kRtcwMoveIntermission,
+                                  .winner = t.winner});
+  if (!called.empty()) start_sound(s, p, called, RtcwChannel::kAnnouncer, RtcwCueFrom::kEars, h);
 }
 
 // What the hands play in the campaign, whose snapshots leave it to the player's own machine: told
@@ -251,17 +295,23 @@ int32_t hands_play(Play& p, const Player& ps) {
 // The weapon in the player's hand, for the frame's things to draw.
 RtcwHeldTold hand_of(Play& p, const RtcwDemoView& v) {
   const Player& ps = v.player;
-  constexpr int32_t kScope = gc::kRtcwWeaponSniperrifle;
+  constexpr size_t kKeptSide = 3;
+  const bool match = p.release == gc::RtcwRelease::kMulti;
+  const int32_t scope =
+      match ? int32_t{gc::kRtcwMpWeaponSniperrifle} : int32_t{gc::kRtcwWeaponSniperrifle};
   const int32_t shooting = p.release == gc::RtcwRelease::kSingle ? int32_t{gc::kRtcwSpHandsFiring}
                                                                  : int32_t{gc::kRtcwMpHandsFiring};
   RtcwHeldTold told;
-  told.weapon = weapon_of(p.release, ps.weapon);
+  told.weapon = rtcw_play_held(p.release, ps.weapon);
+  told.axis = match && ps.persistant[kKeptSide] == hud::kRtcwAxis;
   told.anim = p.release == gc::RtcwRelease::kSingle ? hands_play(p, ps) : ps.weapon_anim;
   told.shot_at_ms = p.shot_ms;
-  told.shown = !rtcw_held_hidden(ps, {.chosen = told.weapon, .scene = v.camera});
+  Player hands = ps;
+  hands.weapon = told.weapon;
+  told.shown = !rtcw_held_hidden(hands, {.chosen = told.weapon, .scene = v.camera});
   told.firing = (ps.entity_flags & kFiringBit) != 0;
   told.shooting = ps.weapon_state == shooting;
-  told.owns_scope = (uint32_t(ps.weapons[kScope / 32]) >> (kScope % 32) & 1) != 0;
+  told.owns_scope = (uint32_t(ps.weapons[scope / 32]) >> (scope % 32) & 1) != 0;
   told.second_pistol = p.second_pistol;
   std::copy_n(ps.origin, 3, told.lit_at);
   told.sway = v.sway;
@@ -291,6 +341,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   p.time_ms = shot.time_ms;
   camera_opens(s, p);
   if (p.book_due) write_book(s, p);
+  if (p.match_due) write_match(p);
   if (auto map = shared_map().held(); map != p.map) {
     p.map = std::move(map);
     p.fade = {};
@@ -314,6 +365,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
     take_entity_events(s, p, e, at);
   }
   take_own_events(s, p, ps);
+  own_state_heard(s, p, ps);
   std::bitset<gc::kRtcwMaxEntities> here;
   auto view = std::make_shared<RtcwDemoView>();
   for (const Entity& e : shot.entities) {
@@ -328,6 +380,8 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->release = p.release;
   view->time_ms = p.time_ms;
   view->texts = p.texts;
+  view->message = shot.message;
+  view->command = shot.command;
   view->book = p.book;
   view->player = copy;
   rtcw_scene(*p.book, scene_ask(*view, p.time_ms, 1), &view->scene);
@@ -339,6 +393,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   hud::rtcw_hud_watch(ps, p.time_ms, p.hud);
   p.hud.chosen = ps.weapon;
   view->hud = p.hud;
+  view->match = p.match;
   view->taken_item = p.taken_item;
   view->music = p.music;
   view->pages = p.pages;
