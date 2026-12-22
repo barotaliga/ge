@@ -12,6 +12,7 @@
 
 #include "check.hpp"
 #include "gen3/keys.hpp"
+#include "shooters_edge/rtcw/client/rtcw_match_window.hpp"
 
 namespace {
 
@@ -50,6 +51,13 @@ constexpr const char* kFile = R"({
     execKey "f" { uiScript wm_sayPlayerClass; close wm_quickmessage } }
 })";
 
+bool page_file(const std::string& path, std::string& out) {
+  const bool list = path == menu::kRtcwMatchPages;
+  if (!list && path != "ui_mp/one.menu") return false;
+  out = list ? R"({ loadMenu { "ui_mp/one.menu" } })" : kFile;
+  return true;
+}
+
 struct Match {
   std::vector<std::string> asked;
   std::string name = "one";
@@ -57,14 +65,7 @@ struct Match {
   bool read = false;
 
   Match() : pages(host()) {
-    read = pages.read(
-        [](const std::string& path, std::string& out) {
-          const bool list = path == menu::kRtcwMatchPages;
-          if (!list && path != "ui_mp/one.menu") return false;
-          out = list ? R"({ loadMenu { "ui_mp/one.menu" } })" : kFile;
-          return true;
-        },
-        nullptr);
+    read = pages.read(page_file, nullptr);
     auto texts = std::make_shared<hud::RtcwMatchTexts>();
     texts->about = "what it is about";
     texts->picture = "a.roq";
@@ -113,6 +114,20 @@ TEST(a_side_and_a_class_picked_ask_the_server_once_the_page_is_put_away) {
   CHECK(m.asked == std::vector<std::string>({R"(limbomessage "Allied" "lieutenant" "Thompson")",
                                              "cmd team blue 3 4 0 0 1"}));
   CHECK(uint8_t(m.pages.pick.setup()) == (4 | 3 << 4 | 1 << 6));
+}
+
+TEST(the_game_is_seen_in_the_pages_own_place_while_it_is_up) {
+  gn::PictureBook art;
+  shooters_edge::client::RtcwMatchWindow window(art, nullptr);
+  window.read(page_file);
+  CHECK(window.view_box(1280, 960).w == 0);
+  CHECK(window.pages.open_sides(hud::kRtcwWatchers));
+  const shooters_edge::client::ViewRect box = window.view_box(1280, 960);
+  CHECK(box.x == 20 && box.y == 316 && box.w == 840 && box.h == 624);
+  // On a wide screen the page stands in the middle, and the place with it.
+  CHECK(window.view_box(1280, 720).x == 175);
+  window.close();
+  CHECK(window.view_box(1280, 960).w == 0);
 }
 
 TEST(a_side_kept_is_not_asked_for_again_and_escape_asks_for_nothing) {

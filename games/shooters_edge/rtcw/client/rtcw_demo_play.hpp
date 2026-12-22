@@ -45,6 +45,7 @@
 #include "shooters_edge/client/demo.hpp"
 #include "shooters_edge/rtcw/client/rtcw_eye.hpp"
 #include "shooters_edge/rtcw/client/rtcw_frame_fog.hpp"
+#include "shooters_edge/rtcw/client/rtcw_grounds.hpp"
 #include "shooters_edge/rtcw/client/rtcw_music.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
 #include "shooters_edge/rtcw/client/rtcw_select.hpp"
@@ -62,7 +63,8 @@ struct RtcwPlayFiles {
   std::function<bool(const std::string&)> has;  // whether a file is there
   RtcwSoundBook sounds;
   hud::RtcwWords words;
-  RtcwVoices voices;  // a multiplayer match's
+  RtcwVoices voices;                    // a multiplayer match's
+  std::shared_ptr<RtcwTagModels> tags;  // of the models things hang on
 };
 // Null: none. Every playback begun or read after it uses these.
 void rtcw_play_files(std::shared_ptr<const RtcwPlayFiles> files);
@@ -73,6 +75,7 @@ struct RtcwPlayMap {
   ge::brush::app::DistanceFog sky;
   ge::brush::app::SkyScene scene;
   ge::classic::RtcwNamedFog water;  // while the player's eyes are under, single player only
+  std::vector<RtcwGroundBrush> grounds;
 };
 // The map last read. A playback takes it on with its next snapshot.
 void rtcw_play_map(std::shared_ptr<const RtcwPlayMap> map);
@@ -95,6 +98,7 @@ struct RtcwDemoView final : DemoModuleView {
   int32_t time_ms = 0;
   std::shared_ptr<const std::vector<std::string>> texts;  // the server's, by its own numbers
   std::shared_ptr<const RtcwSceneBook> book;
+  std::shared_ptr<RtcwTagModels> tags;  // null without the files
   ge::classic::RtcwPlayerState player;
   // The snapshot's, the watched player's own among them (never the one of an event at a place).
   std::vector<ge::classic::RtcwEntityState> entities;

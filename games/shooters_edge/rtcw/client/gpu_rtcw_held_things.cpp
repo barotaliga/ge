@@ -54,8 +54,7 @@ void RtcwHeldThings::read(const ThingsRead& r) {
   }
 }
 
-bool RtcwHeldThings::add(const RtcwHeldTold& told, const ThingsFrame& f, int32_t now_ms,
-                         g3::MeshList& list) {
+bool RtcwHeldThings::step(const RtcwHeldTold& told, const ThingsFrame& f, int32_t now_ms) {
   drawn_ = false;
   if (told.weapon <= 0 || size_t(told.weapon) >= weapons_.size()) return false;
   const Weapon& weapon = weapons_[size_t(told.weapon)];
@@ -90,6 +89,13 @@ bool RtcwHeldThings::add(const RtcwHeldTold& told, const ThingsFrame& f, int32_t
                     .axis = told.axis,
                     .flash_roll = float(ge::core::range(dice_, -10, 10))},
                    &pose_);
+  drawn_ = true;
+  return true;
+}
+
+void RtcwHeldThings::add(const RtcwHeldTold& told, const ThingsFrame& f, g3::MeshList& list) const {
+  if (!drawn_) return;
+  const Weapon& weapon = weapons_[size_t(weapon_)];
   for (const RtcwHeldPiece& p : pose_.pieces) {
     const auto look = std::find_if(weapon.looks.begin(), weapon.looks.end(),
                                    [&](const auto& l) { return l.first == p.model; });
@@ -105,8 +111,6 @@ bool RtcwHeldThings::add(const RtcwHeldTold& told, const ThingsFrame& f, int32_t
     on.shown = 1;
     g3::add_model(list, f.map->light_grid, *f.look, on);
   }
-  drawn_ = true;
-  return true;
 }
 
 }  // namespace shooters_edge::client

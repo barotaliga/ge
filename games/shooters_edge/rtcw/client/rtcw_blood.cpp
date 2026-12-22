@@ -20,6 +20,7 @@
 
 #include "core/libm/libm.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hit_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_hung.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 
 namespace shooters_edge::client::hit_scene {
@@ -107,19 +108,6 @@ void cloud(Scene& s, const RtcwHitBody& body, Make make, const V3& at, const V3&
   }
 }
 
-// The turn of `axes` about up, then left, then forward, in degrees.
-void turn_of(const g3::FigureAxes& axes, float (&out)[3]) {
-  constexpr double kDegrees = 57.29577951308232;
-  namespace libm = ge::core::libm;
-  const auto degrees = [](double y, double x) {
-    return static_cast<float>(libm::atan2(y, x) * kDegrees);
-  };
-  const double fx = static_cast<double>(axes[0][0]), fy = static_cast<double>(axes[0][1]);
-  out[0] = degrees(-static_cast<double>(axes[0][2]), std::sqrt(fx * fx + fy * fy));
-  out[1] = degrees(fy, fx);
-  out[2] = degrees(static_cast<double>(axes[1][2]), static_cast<double>(axes[2][2]));
-}
-
 Piece& launch(Scene& s, const RtcwHitBody& body, Make make, const V3& at, const V3& rate) {
   if (s.hits.pieces.size() >= RtcwHits::kMostPieces) s.hits.pieces.erase(s.hits.pieces.begin());
   Piece& p = s.hits.pieces.emplace_back();
@@ -166,7 +154,7 @@ void part_company(Scene& s, const RtcwHitBody& body, Make make, const V3& blow) 
       Piece& p =
           launch(s, body, make, at, make == Make::kBoss ? scattered(s) : flung(s, off, blow));
       p.piece = static_cast<int32_t>(n);
-      turn_of(body.parts[n].axes, p.turned);
+      rtcw_turn_of(body.parts[n].axes, p.turned);
       if (make != Make::kFlesh) bony(s, make, p);
     }
   }
@@ -238,6 +226,7 @@ void shatter(Scene& s, const Piece& p) {
     bit.piece = s.whole(p.breaks < 2 ? 1 : 3);
     --bit.breaks;
     bit.until_ms += s.now - p.from_ms;
+    bit.fades_ms = 5000;
     if (bit.size * kSmaller < kSmallest) bit.wet = false;
     bit.size = std::max(kSmallest, bit.size * kSmaller);
     V3 turned = s.strayed({}, 1);
@@ -308,6 +297,7 @@ bool fly(Scene& s, Piece& p) {
 }  // namespace
 
 void bleed(Scene& s, const RtcwSceneHit& hit) {
+  if (!s.hits.effects.blood) return;
   RtcwHitBody body;
   const V3 at = of(hit.at);
   if (s.world.body && s.world.body(hit.body, &body)) {
@@ -339,6 +329,7 @@ void bleed(Scene& s, const RtcwSceneHit& hit) {
 }
 
 void blow_apart(Scene& s, const RtcwSceneHit& hit) {
+  if (!s.hits.effects.blood) return;
   RtcwHitBody body;
   if (!s.world.body || !s.world.body(hit.body, &body)) return;
   part_company(s, body, make_of(body.character), of(hit.way));

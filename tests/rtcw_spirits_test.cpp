@@ -65,8 +65,11 @@ TEST(rtcw_spirits_circle_and_fade_in) {
   n.to(1800);
   CHECK(n.spirits.shown.size() == 4);
   const float pale = strength(n.spirits);
+  CHECK(n.spirits.glooms.size() == 1);
+  const float dim = n.spirits.glooms.empty() ? 0 : n.spirits.glooms[0].depth;
   n.to(2500);
   CHECK(pale > 0 && strength(n.spirits) > pale);
+  CHECK(dim > 0 && n.spirits.glooms.size() == 1 && n.spirits.glooms[0].depth > dim);
   for (const cl::RtcwSpirits::Shown& s : n.spirits.shown)
     CHECK(std::hypot(s.at[0], s.at[1]) <= 41 && std::fabs(s.at[2]) <= 80);
   CHECK(std::ranges::count_if(n.trails.ribbons, [](const cl::RtcwRibbon& r) {
@@ -83,6 +86,7 @@ TEST(rtcw_spirits_go_out_with_the_calling) {
   CHECK(!n.spirits.shown.empty());
   n.to(4200);
   CHECK(n.spirits.shown.empty() && n.spirits.loose.empty());
+  CHECK(n.spirits.glooms.empty());
 }
 
 TEST(rtcw_spirits_one_is_loosed_and_reaches_its_prey) {
