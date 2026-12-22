@@ -206,6 +206,7 @@ lists every setting and command of every game, so it is where a whole count is t
 
 ### A cfg checked and tidied
 
+`engine/console/cfg_edit.hpp` changes one setting's line in a cfg's text and keeps every other byte.
 `engine/console/cfg_tidy.hpp` reads a cfg without running it, against a console's settings:
 `check_cfg` finds a setting the game lacks, a value that fits none of a setting's values (above)
 and a setting set twice; `format_cfg` writes the same commands back one a line, a setting as
