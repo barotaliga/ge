@@ -12,7 +12,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <numbers>
 
+#include "shooters_edge/rtcw/client/rtcw_debris.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hit_scene.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_surfaces.hpp"
 
@@ -466,6 +468,25 @@ void effect(Scene& s, const RtcwSceneHit& hit) {
   if (asked(kChips)) chips(s, kFewChips, at, kUp);
 }
 
+// The mouth of a level's mortar as it goes off. Its flash looks away from the eye.
+void lobbed(Scene& s, const RtcwSceneHit& hit) {
+  constexpr int32_t kSmoke = 1, kFlash = 2;
+  constexpr float kReach = 200, kFlickers = 31;
+  const V3 at = of(hit.at);
+  if ((hit.shows & kSmoke) != 0) haze(s, at, 20, 500, 30);
+  if ((hit.shows & kFlash) == 0) return;
+  s.trails.lights.push_back(
+      {.at = {at[0], at[1], at[2]}, .colour = {1, 1, 1}, .reach = kReach + s.up_to(kFlickers)});
+  const V3 off{at[0] - s.world.eye[0], at[1] - s.world.eye[1], at[2] - s.world.eye[2]};
+  constexpr float kDegrees = 180 / std::numbers::pi_v<float>;
+  RtcwHits::Piece& flash = s.hits.pieces.emplace_back();
+  flash.model = static_cast<int32_t>(kRtcwMortarFlash);
+  flash.from_ms = flash.until_ms = s.now;
+  std::copy_n(hit.at, 3, flash.at);
+  flash.turned[0] = -std::atan2(off[2], std::hypot(off[0], off[1])) * kDegrees;
+  flash.turned[1] = std::atan2(off[1], off[0]) * kDegrees;
+}
+
 void take(Scene& s, const RtcwSceneHit& hit) {
   if (hit.kind == RtcwHitKind::kHatOff) return lose_hat(s, hit);
   if (hit.kind != RtcwHitKind::kInBody && hit.body >= 0) bleed(s, hit);
@@ -487,6 +508,8 @@ void take(Scene& s, const RtcwSceneHit& hit) {
       return fly_to_shards(s, hit);
     case RtcwHitKind::kEffect:
       return effect(s, hit);
+    case RtcwHitKind::kLobbed:
+      return lobbed(s, hit);
     case RtcwHitKind::kSmoke:
       return smoke(s, hit);
     case RtcwHitKind::kDust:

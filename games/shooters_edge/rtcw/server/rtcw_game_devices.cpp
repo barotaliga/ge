@@ -1,7 +1,7 @@
 // Return to Castle Wolfenstein's things a map sets going (rtcw_game_devices.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's turning brushes, wall rockets, things hung on movers
-// ge:keywords rtcw func_rotating shooter_rocket misc_tagemitter misc_firetrails spin stray
+// ge:keywords rtcw func_rotating shooter_rocket shooter_mortar misc_tagemitter misc_firetrails spin stray
 // ge:skill shooter
 // ge:test tests/rtcw_game_devices_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_devices.hpp"
@@ -14,8 +14,11 @@
 #include "gen3/oob.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_charges.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_shots.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_switches.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 
 namespace shooters_edge::server {
@@ -53,6 +56,21 @@ sh::Vec3f square_to(sh::Vec3f way) {
   return out;
 }
 
+const gc::RtcwCharge& mortar_of(const RtcwGameRules& r) {
+  return r.game.single() ? *gc::rtcw_sp_charge(gc::kRtcwWeaponMortar)
+                         : *gc::rtcw_mp_charge(gc::kRtcwMpWeaponMortar);
+}
+
+// The direction `way`, off by a chance of up to `random` degrees (0: one) each way.
+sh::Vec3f strayed(RtcwGameRules& r, sh::Vec3f way, float random) {
+  const float stray = std::sin(std::numbers::pi_v<float> * (random != 0 ? random : 1) / 180);
+  const sh::Vec3f up = square_to(way);
+  way = way + up * (float(ge::core::range(r.dice, -1, 1)) * stray);
+  way = way + sh::cross(up, way) * (float(ge::core::range(r.dice, -1, 1)) * stray);
+  sh::normalize(way);
+  return way;
+}
+
 void fire(RtcwGameRules& r, const RtcwDevice& d) {
   const RtcwSpEntity& e = r.game.sp[size_t(d.entity)];
   RtcwEnt& ent = ent_of(r, d.entity);
@@ -62,12 +80,25 @@ void fire(RtcwGameRules& r, const RtcwDevice& d) {
     way = ent_of(r, d.mark).r.origin - from;
     sh::normalize(way);
   }
-  const float stray = std::sin(std::numbers::pi_v<float> * (e.random != 0 ? e.random : 1) / 180);
-  const sh::Vec3f up = square_to(way);
-  way = way + up * (float(ge::core::range(r.dice, -1, 1)) * stray);
-  way = way + sh::cross(up, way) * (float(ge::core::range(r.dice, -1, 1)) * stray);
-  sh::normalize(way);
+  way = strayed(r, way, e.random);
   rtcw_launch_from(r, d.entity, from, way, *gc::rtcw_sp_charge(gc::kRtcwWeaponPanzerfaust));
+  rtcw_tell_on(r, ent, gc::kRtcwSpEventFire, 0);
+}
+
+// A mortar's round, lobbed to peak at the thing it names; with smoke and a flash when the map asks.
+void lob(RtcwGameRules& r, const RtcwDevice& d) {
+  const RtcwSpEntity& e = r.game.sp[size_t(d.entity)];
+  RtcwEnt& ent = ent_of(r, d.entity);
+  sh::Vec3f speed;
+  if (!rtcw_throw_to(r, d.entity, speed)) return;
+  const sh::Vec3f from{ent.s.origin[0], ent.s.origin[1], ent.s.origin[2]};
+  if (e.spawnflags != 0) {
+    RtcwEnt& fired = rtcw_tell(r, from, kRtcwSpEventMortar);
+    std::copy_n(ent.s.origin, 3, fired.s.origin);
+    fired.s.density = e.spawnflags;
+  }
+  const float fast = sh::normalize(speed);
+  rtcw_lob_from(r, d.entity, from, strayed(r, speed, e.random) * fast, mortar_of(r));
   rtcw_tell_on(r, ent, gc::kRtcwSpEventFire, 0);
 }
 
@@ -162,6 +193,10 @@ bool rtcw_device_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
       if (!e.target.empty()) d.due_ms = r.game.level_time + kAimMs;
       g3::space_link(r.space, ent);
       break;
+    case kRtcwSpawnShooterMortar:
+      ent.s.weapon = mortar_of(r).weapon;
+      g3::space_link(r.space, ent);
+      break;
     case kRtcwSpawnMiscTagemitter:
     case kRtcwSpawnMiscFiretrails:
       d.due_ms = r.game.level_time + kHangMs;
@@ -184,6 +219,9 @@ bool rtcw_device_use(RtcwGameRules& r, int32_t entity) {
       break;
     case kRtcwSpawnShooterRocket:
       fire(r, *d);
+      break;
+    case kRtcwSpawnShooterMortar:
+      lob(r, *d);
       break;
     default:
       // Before it hangs anywhere there is nothing to turn on.
@@ -211,7 +249,7 @@ void rtcw_devices_frame(RtcwGameRules& r) {
   for (size_t n = 0; n < r.devices.size(); ++n) {
     if (r.devices[n].due_ms >= 0 && r.game.level_time >= r.devices[n].due_ms) look_up(r, n);
     const RtcwDevice& d = r.devices[n];
-    if (d.kind == kRtcwSpawnShooterRocket)
+    if (d.kind == kRtcwSpawnShooterRocket || d.kind == kRtcwSpawnShooterMortar)
       rtcw_hush(r, ent_of(r, d.entity));
     else if (d.kind != kRtcwSpawnFuncRotating && d.mark >= 0)
       go_along(r, d.entity, d.mark);
