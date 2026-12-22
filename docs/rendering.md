@@ -2883,13 +2883,26 @@ room round it and burning where it lands (`engine/render/beam.hpp`, `beams.hpp`,
   zigzag. `filaments` strands wind round the axis on a spinning helix (`braid_m`, `twist`,
   `spin_hz`), and forks (`fork_chance`, `fork_m`) branch off, dimmer and thinner to their tips,
   never in the first 1.5 m off the source, where a fork by the eye would fill the view.
+- **Its detail is a formula, not segments.** Between two points of the walk the channel is drawn
+  crinkled (`crinkle_m`): each pixel of a segment's ribbon measures its distance to a line kinked by
+  three octaves of closed-form noise, down to a few centimetres, pinned at the source and the hit,
+  and the core pinches and swells along it. A 0.8 m segment looks as fine as ten of 8 cm.
+- **The paths it left cool in the air.** The last two channels stay for `afterglow_s` as thin
+  violet threads going a dull rose: a held bolt reads as one thing that writhes, not as unrelated
+  pictures one after another.
+- **It crawls where it lands** (`crawl` fingers up to `crawl_m` long): the charge runs out over the
+  surface in the face's own plane, struck again with the channel; none when the beam ends in the
+  air (`BeamShot::lands`). The light at the hit stands 0.45 m off the wall so it lights the room
+  without burning the wall white under them.
+- **Under water** (`wet_beam`) the same look has a thinner core in a wide green-blue glow, many
+  more forks and longer fingers; what it boils is a wet strand's.
 - **The light flickers by strike.** `beam_level` swells in over `attack_s`, gives each strike
   its own level (`flicker`), flashes in a strike's first `flash_s` (`flash`: a return stroke's
   peak over its glow) and fades over `release_s` when let go. Inside a strike the shader ripples
   the glow along the beam (`shimmer`).
 - **The look is a core and a sheath in physical units.** The core (`core_m`, `core_cd`, cd/m²)
   is a Gaussian at least a pixel and a half wide (its light kept as it widens, so a far beam is
-  a fainter line, never a gap) and at most a hundred and fiftieth of the screen's height (its
+  a fainter line, never a gap) and at most a two hundred and fortieth of the screen's height (its
   brightness kept, so the root by the eye is a line, not a white blot), and is whitened as it
   brightens; the sheath (`glow_m`, `glow_cd`, at most a fiftieth of the screen's height across)
   is the ionised air's glow round it. Both are emissive at the frame's pre-exposure, added over
