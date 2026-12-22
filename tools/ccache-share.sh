@@ -16,6 +16,14 @@
 #                                   it, and deps only when they changed. `make build`, `make test`,
 #                                   tools/precheck.sh and tools/session-start.sh call it after a
 #                                   good build. --now: in the foreground, whatever the age.
+#   tools/ccache-share.sh pull      main's debug objects as GitHub compiled them after its last merge
+#                                   (debug-objects.yml's artifacts, 1.2 GB in half a minute), into
+#                                   the local cache: a thread that merges main in then compiles its
+#                                   own change and not main's. Once for each of its runs; nothing
+#                                   without `gh` signed in, off Linux x86-64, or when the compiler
+#                                   differs (the entries then never match). `restore` calls it.
+#                                   GE_CCACHE_PULL=off turns it off; GE_CCACHE_PULL_RUN=<id> takes
+#                                   that run's.
 #   tools/ccache-share.sh where     the share's folder, or nothing when no share is set.
 #
 # The folder is GE_CCACHE_SHARE; with none set it is /mnt/project-files/.ccache when the cloud
@@ -31,7 +39,8 @@
 # saves' parts are deleted after the manifest moves on.
 #
 # ge:summary Carries the compiler cache and the deps between cloud containers in a shared folder
-# ge:keywords ccache compiler-cache build-cache cloud-session restore save archive share deps parts
+# ge:keywords ccache compiler-cache build-cache cloud-session restore save pull archive share deps
+# ge:keywords parts main-objects
 # ge:skill build
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -41,7 +50,8 @@ share="${GE_CCACHE_SHARE:-}"
 if [[ -z "$share" && -d /mnt/project-files ]]; then
   share=/mnt/project-files/.ccache
 fi
-[[ -n "$share" && "$share" != off ]] || exit 0
+# `pull` needs no folder.
+[[ -n "$share" && "$share" != off || "${1:-}" == pull ]] || exit 0
 
 tag="$(uname -s)-$(uname -m)"
 every="${GE_CCACHE_SHARE_EVERY:-30}"
@@ -164,13 +174,68 @@ save_one() {
     "$((SECONDS - t)) s) to $share" >&2
 }
 
+# The four shares of debug-objects.yml's newest good run on main, side by side. Entries this cache holds
+# already are left alone. Every failure is one line and no more: the build then compiles the files.
+pull_main() {
+  [[ "${GE_CCACHE_PULL:-on}" != off && "$tag" == Linux-x86_64 ]] || return 0
+  command -v ccache >/dev/null && command -v gh >/dev/null || return 0
+  local dir repo run stamp tmp ids id pids=() bad=0 t=$SECONDS
+  dir="$(local_of ccache)"
+  stamp="$dir.main-run"
+  repo="$(git config --get remote.origin.url | sed -E 's#^.*[:/]([^/:]+/[^/]+)$#\1#; s#\.git$##')"
+  [[ -n "$dir" && -n "$repo" ]] || return 0
+  run="${GE_CCACHE_PULL_RUN:-$(timeout 20 gh api \
+    "repos/$repo/actions/workflows/debug-objects.yml/runs?branch=main&status=success&per_page=1" \
+    -q '.workflow_runs[0].id' 2>/dev/null || true)}"
+  [[ "$run" =~ ^[0-9]+$ ]] || return 0
+  mkdir -p "$dir"
+  exec 7>"$dir.pull.lock"
+  flock 7
+  if [[ "$(cat "$stamp" 2>/dev/null)" == "$run" ]]; then
+    exec 7>&-
+    return 0
+  fi
+  ids="$(timeout 20 gh api "repos/$repo/actions/runs/$run/artifacts?per_page=100" \
+    -q '.artifacts[] | select((.name | startswith("debug-objects-")) and (.expired | not)) | .id' \
+    2>/dev/null || true)"
+  if [[ -n "$ids" ]]; then
+    tmp="$(mktemp -d)"
+    for id in $ids; do
+      (
+        set -e
+        timeout 300 gh api "repos/$repo/actions/artifacts/$id/zip" >"$tmp/$id.zip" 2>/dev/null
+        python3 -I -c 'import shutil, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z, z.open(z.namelist()[0]) as f:
+    shutil.copyfileobj(f, sys.stdout.buffer, 1 << 20)' "$tmp/$id.zip" |
+          tar -xf - -C "$dir" --skip-old-files --no-same-owner
+        rm -f "$tmp/$id.zip"
+      ) &
+      pids+=($!)
+    done
+    for id in "${pids[@]}"; do wait "$id" || bad=1; done
+    rm -rf "$tmp"
+    if ((bad)); then
+      echo "ccache-share: could not take all of main's compiled objects (run $run); the build" \
+        "compiles what is missing" >&2
+    else
+      echo "$run" >"$stamp"
+      # The entries were written behind ccache's back: its counters taken again, its limit held.
+      ccache --cleanup >/dev/null 2>&1 || true
+      echo "ccache-share: main's debug objects taken from GitHub's run $run ($((SECONDS - t)) s)" >&2
+    fi
+  fi
+  exec 7>&-
+}
+
 case "${1:-}" in
+  pull) pull_main ;;
   where) echo "$share" ;;
   restore)
     bootstrap
     size_limit
     restore_one ccache
     restore_one deps
+    pull_main || true
     ;;
   save)
     if [[ "${2:-}" != --now ]]; then
@@ -188,7 +253,7 @@ case "${1:-}" in
     save_one deps
     ;;
   *)
-    echo "ccache-share: unknown command '${1:-}'; use restore, save [--now] or where" >&2
+    echo "ccache-share: unknown command '${1:-}'; use restore, save [--now], pull or where" >&2
     exit 2
     ;;
 esac
