@@ -31,6 +31,7 @@
 #include <string_view>
 #include <vector>
 
+#include "console/manual.hpp"
 #include "net/address.hpp"
 #include "server/server.hpp"
 #include "shooters_edge/net/client_stage.hpp"
@@ -114,6 +115,9 @@ struct NetModule {
   // Quake's serves QuakeWorld ("qw", "QuakeWorld"); null: `id` and `name`.
   const char* served_id = nullptr;
   const char* served_name = nullptr;
+  // The settings its dedicated server keeps in the game's own table, beside its rules' and the
+  // server core's, for the reference manual in `layer`. Null: it keeps none there.
+  std::vector<ge::console::ManualEntry> (*server_manual)(std::string_view layer) = nullptr;
   int tv_port;  // its TV face's port when none is given
   // Its TV node opened into `out` with the line it says on starting (`said`); false with what
   // failed (`error`) and what to do (`next`).
