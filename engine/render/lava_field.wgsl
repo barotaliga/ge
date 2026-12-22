@@ -84,7 +84,7 @@ fn cs_heat(@builtin(global_invocation_id) id: vec3u) {
   var open = was.w;
   // Under a raft the melt stays molten; laid bare it cools as a hot face does.
   heat += under * (1.0 - heat) * min(1.0, dt * 1.2);
-  heat -= (1.0 - under) * dt * (0.012 + 0.16 * heat * heat * heat);
+  heat -= (1.0 - under) * dt * (0.007 + 0.15 * heat * heat * heat);
   open = mix(open + dt * 0.12, 0.0, min(1.0, under * dt * 3.0));
   // Fresh melt where it wells up.
   let up = clamp(m.z - 0.35, 0.0, 2.0) * (1.0 - under);
@@ -109,7 +109,10 @@ fn cs_heat(@builtin(global_invocation_id) id: vec3u) {
     if (d > 2.2 * r) {
       continue;
     }
-    let u = d / r;
+    // Torn, not round: its edge runs in and out by the place it struck.
+    let way = tile_gap(p, st.at.xy) / max(d, 1e-3);
+    let torn = sin(3.0 * way.x + 7.0 * way.y + 5.0 * st.at.x) * sin(6.0 * way.x - 4.0 * way.y + 3.0 * st.at.y);
+    let u = d / r * (1.0 + 0.28 * torn);
     heat = max(heat, st.at.w * (1.0 - smoothstep(0.55, 1.15, u)));
     open *= smoothstep(0.5, 1.2, u);
     // A blow moves no melt away: what it pushes down comes up round it.

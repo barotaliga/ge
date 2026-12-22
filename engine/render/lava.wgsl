@@ -25,7 +25,7 @@
 @group(2) @binding(6) var melt_motion: texture_2d<f32>;
 @group(2) @binding(7) var tile_repeat: sampler;
 
-override kGrid: u32 = 96u;
+const kGrid = 48u;         // quads a side: render/lava.hpp's kLavaGrid
 
 const kSkinTile = 2.4;     // m: render/lava.hpp's kLavaSkinTile
 const kHeatTexel = 0.1;    // m: the heat map's
@@ -35,7 +35,17 @@ struct VertexOut {
   @builtin(position) position: vec4f,
   @location(0) rel: vec3f,
   @location(1) xz: vec2f,
+  @location(2) @interpolate(flat) light: vec4f,  // what the whole lake shares (lake_light)
 }
+
+// What is the same all over the lake, worked out once a vertex: the melt's glow as film takes it
+// (rgb, what lights a fold's flank) and the white the eye is adapted to.
+fn lake_light() -> vec4f {
+  film_white = white_luminance();
+  return vec4f(lava_glow(body.lava0.x - 120.0), film_white);
+}
+
+var<private> film_white: f32;  // the frame's white_luminance(), set before anything glows
 
 @vertex
 fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOut {
@@ -55,6 +65,7 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOut {
   out.rel = vec3f(xz.x, y, xz.y) - frame.eye.xyz;
   out.position = frame.view_proj * vec4f(out.rel, 1.0);
   out.xz = xz;
+  out.light = lake_light();
   return out;
 }
 
@@ -71,7 +82,7 @@ struct Seen {
 // green, the more the hotter, so the hottest melt burns yellow-orange and never pink.
 fn lava_glow(kelvin: f32) -> vec3f {
   let g = glow_at(kelvin) * body.lava2.x;
-  let white = white_luminance();
+  let white = film_white;
   let hot = smoothstep(body.lava0.x - 220.0, body.lava0.x + 20.0, kelvin);
   // Film's shoulder: red far past white would bleach to pink, so it is held near it.
   let top = (1.1 + 1.9 * hot) * white;
@@ -232,23 +243,39 @@ fn lava_seen(p: vec2f, dx: vec2f, dy: vec2f, dir: vec3f, foot: f32) -> Seen {
   return below;
 }
 
-// The light a surface as `s` sends toward `v`.
-fn lava_light(s: Seen, n: vec3f, v: vec3f, sun: vec3f, room: vec3f, open_sky: f32) -> vec3f {
+// The light a surface as `s` sends toward `v`; `melt` the glow round it. Under a roof no sky and no
+// sun is read.
+fn lava_light(s: Seen, n: vec3f, v: vec3f, sun: vec3f, melt: vec3f, open_sky: f32) -> vec3f {
   let cos_v = max(dot(n, v), 0.08);
-  let sky_d = (sky_irradiance(n) * open_sky + room * PI) * s.open;
-  // The melt round it, as film takes it: what a fold's flank turned to it is lit by.
-  let melt = lava_glow(body.lava0.x - 120.0);
-  let flank = 1.0 - n.y * n.y;
-  let lit = body.crust.rgb * ((sun * max(dot(n, frame.sun.xyz), 0.0) + sky_d) / PI +
-                              melt * s.lit * (0.15 + 2.5 * flank));
-  // Its glassy rind mirrors the room over it and, low over the lake, the glow of the melt.
+  let room = vec3f(film_white * body.flow.w);
   let r = reflect(-v, n);
-  let above = mix(room, sky_luminance(normalize(vec3f(r.x, max(r.y, 0.01), r.z))), open_sky);
+  var around = room * PI;
+  var above = room;
+  if (open_sky > 0.0) {
+    around += sky_irradiance(n) * open_sky;
+    above = mix(room, sky_luminance(normalize(vec3f(r.x, max(r.y, 0.01), r.z))), open_sky);
+  }
+  var lit = vec3f(0.0);
+  var spec = vec3f(0.0);
+  if (sun.r > 0.0) {
+    lit = sun * max(dot(n, frame.sun.xyz), 0.0);
+    spec = sun * ggx(n, v, frame.sun.xyz, s.rough, 0.05);
+  }
+  let flank = 1.0 - n.y * n.y;
+  lit = body.crust.rgb * ((lit + around * s.open) / PI + melt * s.lit * (0.15 + 2.5 * flank));
+  // Its glassy rind mirrors the room over it and, low over the lake, the glow of the melt.
   let round = mix(0.3 * melt, above * s.open, smoothstep(0.02, 0.45, r.y));
   let gloss = 1.0 - s.rough;
   let mirror = round * fresnel(cos_v, 0.05) * gloss * mix(gloss, 1.0, s.rock);
-  let spec = sun * ggx(n, v, frame.sun.xyz, s.rough, 0.05);
   return lit * s.rock + mirror + spec + lava_glow(s.kelvin);
+}
+
+// The sun on the lake at the world's height `y` over `xz`: none under a roof.
+fn lake_sun(y: f32, xz: vec2f) -> vec3f {
+  if (body.flow.z <= 0.0 || frame.sun.y < 0.0) {
+    return vec3f(0.0);
+  }
+  return sun_light(y, xz) * body.flow.z;
 }
 
 // The lake's light `c` through the air to the eye. The haze a game lays over a pool glows with it
@@ -261,19 +288,14 @@ fn lava_haze(c: vec3f, uv: vec2f, dist: f32) -> vec3f {
 
 @fragment
 fn fs_main(in: VertexOut) -> FragmentOut {
+  film_white = in.light.w;
   let gx = dpdx(in.xz);
   let gy = dpdy(in.xz);
-  if (any(in.xz < body.box.xy) || any(in.xz > body.box.zw)) {
-    discard;
-  }
   let foot = sqrt(max(length(gx) * length(gy), 1e-8));
   let t = frame.time.x;
   let dist = length(in.rel);
   let dir = in.rel / dist;
   let world_y = in.rel.y + frame.eye.y;
-  let open_sky = body.flow.z;
-  let room = vec3f(white_luminance() * body.flow.w);
-  let sun = sun_light(world_y, in.xz) * step(0.0, frame.sun.y) * open_sky;
   let pixel = vec2i(in.position.xy);
   let uv = in.position.xy * frame.size.zw;
   let feather = smoothstep(0.0, 0.04, max(behind_distance(pixel, uv) - dist, 0.0));
@@ -291,7 +313,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let s = lava_seen(at + body.lava_tile.xy, gx, gy, dir, foot);
   let slope = s.slope * min(1.0, 3.0 / max(length(s.slope), 1e-6));
   let n = normalize(vec3f(-slope.x, 1.0, -slope.y));
-  var c = lava_light(s, n, -dir, sun, room, open_sky);
+  var c = lava_light(s, n, -dir, lake_sun(world_y, in.xz), in.light.rgb, body.flow.z);
   c = mix(textureLoad(scene_colour, pixel, 0).rgb, c, feather);
   var out: FragmentOut;
   out.colour = vec4f(lava_haze(c, uv, dist), 1.0);
@@ -316,6 +338,7 @@ struct BlobOut {
   @location(1) normal: vec3f,
   @location(2) skin: vec2f,
   @location(3) @interpolate(flat) row: u32,
+  @location(4) @interpolate(flat) light: vec4f,
 }
 
 @vertex
@@ -353,11 +376,13 @@ fn vs_blob(@builtin(vertex_index) vid: u32, @builtin(instance_index) i: u32) -> 
   out.normal = n;
   out.skin = (d.xz * (1.0 + 0.6 * (1.0 - d.y)) * max(b.at.w, 0.09) * 1.6) / kSkinTile + b.more.y * 5.0;
   out.row = i;
+  out.light = lake_light();
   return out;
 }
 
 @fragment
 fn fs_blob(in: BlobOut) -> FragmentOut {
+  film_white = in.light.w;
   let b = blobs[in.row];
   let dist = length(in.rel);
   let v = -in.rel / dist;
@@ -367,6 +392,7 @@ fn fs_blob(in: BlobOut) -> FragmentOut {
   let n0 = normalize(in.normal);
   var s: Seen;
   s.lit = 0.0;
+  s.open = 1.0;
   if (b.go.w > 0.5) {
     // A drop: molten, skinning over as it flies, the small ones first.
     let cooled = clamp(b.more.z * (0.22 + 0.012 / max(b.at.w, 0.01)), 0.0, 1.0);
@@ -388,11 +414,8 @@ fn fs_blob(in: BlobOut) -> FragmentOut {
     s.rock = (1.0 - torn) * 0.7;
   }
   let n = normalize(n0 + vec3f(-skin.x, 0.0, -skin.y) * 0.5);
-  let open_sky = body.flow.z;
-  let room = vec3f(white_luminance() * body.flow.w);
-  let sun = sun_light(in.rel.y + frame.eye.y, in.rel.xz + frame.eye.xz) * step(0.0, frame.sun.y) *
-            open_sky;
-  let c = lava_light(s, n, v, sun, room, open_sky);
+  let sun = lake_sun(in.rel.y + frame.eye.y, in.rel.xz + frame.eye.xz);
+  let c = lava_light(s, n, v, sun, in.light.rgb, body.flow.z);
   let uv = in.position.xy * frame.size.zw;
   var out: FragmentOut;
   out.colour = vec4f(lava_haze(c, uv, dist), 1.0);

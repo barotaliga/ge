@@ -201,7 +201,14 @@ relief is two textures made once on the GPU (`lava_skin.wgsl`); a pixel works ou
 **The glow** is a black body's. The temperature is read through a 32-entry table (600 to 1700 K)
 worked out on the CPU by `water/glow.hpp`: Planck's law weighed by the CIE colour-matching functions
 (Wyman, Sloan and Shirley's multi-lobe fit), giving cd/m² and linear sRGB. 1150 °C is about
-2900 cd/m² of deep orange at ε = 0.9. The hottest melt is moved toward yellow, as film takes it.
+2900 cd/m² of deep orange at ε = 0.9. That is many times the white the eye is adapted to indoors, and
+a red so far past white bleaches to pink in the tone curve, so `lava_glow` gives it film's shoulder:
+the red is held near white, and only the hottest melt spills into yellow. A dimmer melt is a redder
+one, never a paler one. In daylight nothing is held and the table's light stands.
+
+**The haze.** A game may lay a glowing haze over a pool (`render/fog.hpp`). It lies thickest on the lake
+and would grey the black of its rock, so the lake keeps part of its own contrast through it
+(`lava_haze`), while the walls behind it are veiled in full.
 
 **Bubbles and drops** are solid shapes over the surface (`vs_blob`), lit by the same rules.
 
@@ -421,7 +428,7 @@ mispredict on every server).
 | Lab | Kind | Row | What it shows |
 | --- | --- | --- | --- |
 | `liquids` | picture | M30a | The share of a gale's input each liquid keeps by wavelength, the drift, the swim each gives (stroke speed, the scales, metres in 10 s), the damage over time at each immersion (lava's burns, the slimes' ticks), the radiant heat over a lava pool by height |
-| `gpu-lava` | picture | M30b | A lava pool in a quarry by day, at dusk and at night; the crust's cover from 15 to 97 %; the plates close up by day and night; the flow at four moments; the heat shimmer across the lake (off, on, a moment later); three stones breaking the crust at four moments; the view from under the level; both lavas; the glow table |
+| `gpu-lava` | picture | M30b | A lava pool in a quarry by day, at dusk and at night; the crust's cover from 15 to 97 %; the plates close up by day and night; the flow at four moments; the heat shimmer across the lake (off, on, a moment later); three stones breaking the crust at four moments; legs wading and a body falling in, with the lamps' level; the view from under the level; both lavas; the glow table |
 | `lava-audition` | sim | M131 | Lava heard: its bursts, blasts, cracks and plunge alone, a pool from its bank, from afar and from inside, a body falling in and wading on |
 | `se-burn` | scenario | M30j | Start's lava pit and e1m1's slime pool from the bank: the air off and on and a tenth of a second on; a player waist deep in each and then out, at six moments and as a film; its levels as drawn; the `liquid` and `particles` passes' GPU cost with the air off, on, the haze alone, the gas alone and stirred by a burning body; the levels of the CPU half alone |
 | `se-wade` | scenario | M30k | Water, slime and lava waded through, from above (the CPU twin), the furrow closing at each viscosity; on real maps a player walking through the lava and the slime with `r_wade` off and on, a film and the pass's cost |

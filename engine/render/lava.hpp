@@ -44,6 +44,7 @@ inline constexpr uint32_t kLavaSkinSide = 512;   // a skin texture's
 inline constexpr double kLavaSkinTile = 2.4;     // m: a skin texture's width on the ground
 inline constexpr int kLavaStampsMost = 64;       // the stamps a step takes
 inline constexpr uint32_t kLavaBlobsMost = 768;  // the bubbles and drops drawn a frame
+inline constexpr uint32_t kLavaGrid = 48;                 // a pool's quads a side (lava.wgsl's kGrid)
 inline constexpr uint32_t kLavaBlobVertices = 8 * 14 * 6;  // a blob's (lava.wgsl's rings and sides)
 inline constexpr double kLavaBlobReach = 60;               // m: how far from the eye they are drawn
 inline constexpr double kLavaBehind = 0.4;  // s: a gap longer than this starts the clock anew
@@ -78,6 +79,7 @@ struct Lava {
   uint32_t p_map = 0, p_heat = 0, p_crust = 0, p_melt = 0, p_half = 0, p_draw = 0, p_blob = 0,
            p_under = 0;
   wgpu::Sampler skin_sampler;
+  wgpu::Buffer indices;  // the kLavaGrid grid's
   wgpu::Texture crust, melt;                 // the skins, with mips
   std::vector<wgpu::BindGroup> skin_groups;  // crust and melt by turns, a pair a mip
   // What the GPU has been handed so far, moved on by `encode_lava_maps` alone, so a frame prepared
@@ -103,6 +105,9 @@ struct Lava {
   };
   std::vector<Lake> lakes;
 };
+
+// The indices of a grid of `side` x `side` quads, its (side + 1)^2 corners by rows.
+wgpu::Buffer make_grid_indices(gpu::Device& device, const char* label, uint32_t side);
 
 // The pipelines into the manifest; `body` the liquids' own layout (render/liquid.hpp's group 1).
 void create_lava(gpu::Device& device, gpu::PipelineSet& pipelines, Lava& lava,

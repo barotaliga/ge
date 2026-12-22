@@ -195,7 +195,24 @@ void make_skins(const Lava& lava, const gpu::PipelineSet& pipelines, wgpu::Compu
   }
 }
 
+
 }  // namespace
+
+wgpu::Buffer make_grid_indices(gpu::Device& device, const char* label, uint32_t side) {
+  std::vector<uint32_t> idx;
+  idx.reserve(size_t{side} * side * 6);
+  const uint32_t n = side + 1;
+  for (uint32_t y = 0; y < side; ++y) {
+    for (uint32_t x = 0; x < side; ++x) {
+      const uint32_t a = y * n + x, b = a + 1, c = a + n, d = c + 1;
+      idx.insert(idx.end(), {a, c, b, b, c, d});
+    }
+  }
+  wgpu::Buffer buffer =
+      make_buffer(device, label, idx.size() * sizeof(uint32_t), wgpu::BufferUsage::Index);
+  device.queue.WriteBuffer(buffer, 0, idx.data(), idx.size() * sizeof(uint32_t));
+  return buffer;
+}
 
 void create_lava(gpu::Device& device, gpu::PipelineSet& pipelines, Lava& lava,
                  const wgpu::BindGroupLayout& frame, const wgpu::BindGroupLayout& body) {
@@ -261,6 +278,7 @@ void create_lava(gpu::Device& device, gpu::PipelineSet& pipelines, Lava& lava,
   fragment.entryPoint = "fs_under";
   lava.p_under = pipelines.add_render(device, desc);
 
+  lava.indices = make_grid_indices(device, "lava.indices", kLavaGrid);
   wgpu::SamplerDescriptor sd{};
   sd.label = "lava";
   sd.addressModeU = sd.addressModeV = wgpu::AddressMode::Repeat;

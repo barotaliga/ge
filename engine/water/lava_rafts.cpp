@@ -305,7 +305,7 @@ void raise_gas(LavaLake& lake) {
   constexpr double dt = kRaftStep;
   const double temper = lake.spec.temper;
   // On the tile's 2600 m^2: small bubbles all over the open melt, and now and then a blast.
-  lake.bubbles_due += 26 * temper * dt;
+  lake.bubbles_due += 44 * temper * dt;
   lake.blasts_due += 1.3 * temper * dt;
   while (lake.bubbles_due >= 1) {
     lake.bubbles_due -= 1;

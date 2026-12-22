@@ -366,19 +366,8 @@ void create_liquid(gpu::Device& device, gpu::PipelineSet& pipelines, Liquids& li
     desc.vertex.entryPoint = "vs_under";
     liquids.p_under = pipelines.add_render(device, desc);
   }
-  std::vector<uint32_t> idx;
-  idx.reserve(size_t{kLiquidGrid} * kLiquidGrid * 6);
-  const uint32_t n = kLiquidGrid + 1;
-  for (uint32_t y = 0; y < kLiquidGrid; ++y) {
-    for (uint32_t x = 0; x < kLiquidGrid; ++x) {
-      const uint32_t a = y * n + x, b = a + 1, c = a + n, d = c + 1;
-      idx.insert(idx.end(), {a, c, b, b, c, d});
-    }
-  }
   create_lava(device, pipelines, liquids.lava, frame, liquids.layout);
-  liquids.indices = make_buffer(device, "liquid.indices", idx.size() * sizeof(uint32_t),
-                                wgpu::BufferUsage::Index);
-  device.queue.WriteBuffer(liquids.indices, 0, idx.data(), idx.size() * sizeof(uint32_t));
+  liquids.indices = make_grid_indices(device, "liquid.indices", kLiquidGrid);
 }
 
 void create_liquid_targets(gpu::Device& device, Liquids& liquids, const FrameTargets& targets) {
@@ -607,14 +596,15 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "liquid");
   pass.SetBindGroup(0, frame);
-  pass.SetIndexBuffer(liquids.indices, wgpu::IndexFormat::Uint32);
   for (const bool lava : {false, true}) {
+    const uint32_t side = lava ? kLavaGrid : kLiquidGrid;
     pass.SetPipeline(pipelines.render(lava ? liquids.lava.p_draw : liquids.p_draw));
+    pass.SetIndexBuffer(lava ? liquids.lava.indices : liquids.indices, wgpu::IndexFormat::Uint32);
     for (const Liquids::Slot& slot : liquids.bodies) {
       if (!slot.shown || !slot.seen || (slot.lake >= 0) != lava) continue;
       pass.SetBindGroup(1, slot.group);
       if (lava) pass.SetBindGroup(2, lava_group(liquids.lava, slot.lake));
-      pass.DrawIndexed(kLiquidGrid * kLiquidGrid * 6);
+      pass.DrawIndexed(side * side * 6);
       ++rec.current().draws;
     }
   }
