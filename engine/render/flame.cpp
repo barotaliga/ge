@@ -275,28 +275,20 @@ void encode_flames(const Flames& fl, const gpu::PipelineSet& pipelines, FrameRec
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                    const wgpu::BindGroup& frame) {
   if (fl.count == 0) return;
-  wgpu::RenderPassColorAttachment colours[2]{};
-  colours[0].view = targets.hdr_view;
-  colours[1].view = targets.motion_view;
-  for (auto& c : colours) {
-    c.loadOp = wgpu::LoadOp::Load;
-    c.storeOp = wgpu::StoreOp::Store;
-  }
-  motion_ops(colours[1], targets);
-  wgpu::RenderPassDepthStencilAttachment depth{};
-  depth.view = targets.depth_view;
-  depth.depthReadOnly = true;
-  wgpu::RenderPassDescriptor desc{};
-  desc.colorAttachmentCount = 2;
-  desc.colorAttachments = colours;
-  desc.depthStencilAttachment = &depth;
-  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "flames");
+  OverPass over{rec, encoder, targets, "flames"};
+  draw_flames(fl, pipelines, over, frame);
+  over.end();
+}
+
+void draw_flames(const Flames& fl, const gpu::PipelineSet& pipelines, OverPass& over,
+                 const wgpu::BindGroup& frame) {
+  if (fl.count == 0) return;
+  wgpu::RenderPassEncoder& pass = over.open();
   pass.SetPipeline(pipelines.render(fl.pipeline));
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, fl.group);
   pass.Draw(6, fl.count);
-  ++rec.current().draws;
-  pass.End();
+  ++over.rec.current().draws;
 }
 
 }  // namespace ge::render

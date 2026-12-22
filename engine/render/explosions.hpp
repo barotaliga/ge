@@ -157,6 +157,14 @@ size_t flash_lights(std::span<const Blast> blasts, double now_s, std::vector<Loc
 void encode_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                        wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                        const wgpu::BindGroup& frame);
+// Its two halves, for a pass shared with the other see-through kinds (render/frame.hpp's OverPass):
+// the half-size march (nothing at full size), any time after the depth and before the shared pass,
+// then the fire drawn, or laid over the picture, inside it.
+void encode_explosion_march(const Explosions& ex, const gpu::PipelineSet& pipelines,
+                            FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                            const wgpu::BindGroup& frame);
+void draw_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, OverPass& over,
+                     const wgpu::BindGroup& frame);
 
 // One thrown thing as the particle pool flies it.
 Particle spark_particle(const Spark& s);
