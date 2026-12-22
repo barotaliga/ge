@@ -51,6 +51,7 @@ class RtcwHitsDrawn {
             std::span<const RtcwMuzzle> muzzles,
             const std::function<bool(int32_t, RtcwHitBody*)>& body, RtcwTrails& trails,
             ge::core::Rng& dice, const RtcwGlowEye& eye);
+  void press(const RtcwMarkAsked& asked, const ge::brush::Map& map, int32_t now_ms);
   std::span<const RtcwHits::Piece> pieces() const { return hits_.pieces; }
   // The marks lie under everything that shines or smokes: added before it.
   void add_marks(ge::gen3::MeshList& list, int32_t now_ms) const;
@@ -63,7 +64,6 @@ class RtcwHitsDrawn {
     float way[3] = {};
     ge::brush::MarkCut cut;
   };
-  void press(const RtcwMarkAsked& asked, const ge::brush::Map& map, int32_t now_ms);
 
   RtcwHits hits_;
   std::vector<Mark> marks_;  // the oldest first

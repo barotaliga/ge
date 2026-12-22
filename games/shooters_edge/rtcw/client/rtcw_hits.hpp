@@ -101,9 +101,19 @@ struct RtcwHitWorld {
   float eye[3] = {};
 };
 
-// `kBlood` and the four after it are pictures of a stain.
-enum class RtcwMarkKind : uint8_t { kRound, kMetal, kWood, kCeramic, kGlass, kBurn, kBlood };
-inline constexpr size_t kRtcwMarkKinds = 11, kRtcwStains = 5;
+// `kShock` glows where lightning meets a wall. `kBlood` and the four after it are pictures of a
+// stain.
+enum class RtcwMarkKind : uint8_t {
+  kRound,
+  kMetal,
+  kWood,
+  kCeramic,
+  kGlass,
+  kBurn,
+  kShock,
+  kBlood
+};
+inline constexpr size_t kRtcwMarkKinds = 12, kRtcwStains = 5;
 
 // Something broken that sputters for as long as it stands.
 struct RtcwSceneWreck {

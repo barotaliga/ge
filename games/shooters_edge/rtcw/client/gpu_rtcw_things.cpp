@@ -888,6 +888,13 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   light_items(*scene, eye);
   air_.step(*scene, *tracer_, targets(*scene), eye, dice_);
   for (const RtcwTrailLight& l : air_.lights()) add_light(l.at, l.colour, l.reach);
+  for (const RtcwBolts::Scorch& s : air_.scorches()) {
+    RtcwMarkAsked mark{.kind = RtcwMarkKind::kShock, .half = 4};
+    std::ranges::copy(s.at, std::begin(mark.at));
+    std::ranges::copy(s.way, std::begin(mark.way));
+    mark.turn = static_cast<float>(ge::core::range(dice_, 0, 360));
+    hits_.press(mark, *f.map, scene->time_ms);
+  }
   list_.lights = lights_;
   for (size_t i = 0; i < standing_; ++i)
     add_figure(f, *posed_figures_[i].first, posed_figures_[i].second);
