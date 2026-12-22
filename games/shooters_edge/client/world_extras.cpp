@@ -25,6 +25,7 @@
 #include "render/water_stream.hpp"
 #include "shooter/server.hpp"
 #include "shooters_edge/client/view.hpp"
+#include "shooters_edge/client/world_extras_internal.hpp"
 #include "shooters_edge/client/world_fx.hpp"
 #include "water/entry.hpp"
 #include "water/float.hpp"
@@ -41,78 +42,10 @@ constexpr double kPoolChop = 0.02;
 // A round's ring goes on the water body whose level is within this of where it went in, m.
 constexpr double kWaterLevelReachM = 0.5;
 
-struct WorldExtras {
-  const ba::Scene* scene = nullptr;
-  const ge::classic::Switches* on = nullptr;
-  const ba::AirCvars* air = nullptr;
-  const shooters_edge::look::Stops* stops = nullptr;
-  bool flames_drawn = true;  // r_drawflame
-  ba::LiquidRows rows;
-  ba::LiquidWorld world;
-  // Each water body's top and underside as the map has them (surface_of), made when first asked.
-  std::vector<std::array<std::optional<ba::PoolSurface>, 2>> surfaces;
-  gr::Water water;
-  gr::Underwater under;              // the view from under the water's level
-  double motes = 0;                  // the pool look's own specks, before r_water_specks
-  double warp = 0;                   // the pool look's own wobble, before r_waterwarp
-  ba::BspViews views;                // the map drawn again for the water: its mirror, the view up
-  gr::WaterViews handed;             // what the water was last handed of them
-  const ba::BspDraw* bsp = nullptr;  // this frame's (prepare_extras), for the views' pass
-  double wind = -1, from = 0;        // the air the waves were last laid under (m/s, rad)
-  double pace = ba::kPoolPace;       // the pace the pools were last staged at (r_water_speed)
-  uint32_t height = 1;               // the targets' rows
-  gr::Liquids liquids;
-  gr::LiquidWading wading;  // the players' tracks through the lava and the slime (r_wade)
-  std::vector<gr::LiquidWader> waders;  // this frame's
-  // The things not players last seen (a ball of lava hurled out of it, a grenade): where, and
-  // whether in lava or slime, so one crossing the surface is a plunge (wade_extras).
-  struct Thrown {
-    int entity = 0;
-    sh::Vec3f origin;
-    bool in = false;
-    bool seen = false;
-  };
-  std::vector<Thrown> thrown;
-  struct Splash {
-    int body = 0;
-    double at[3] = {0, 0, 0};
-    uint32_t seed = 0;
-  };
-  std::vector<Splash> splashes;  // this frame's, thrown by extras_births
-  // The figures last seen by the water (swim_extras): where, whether their feet were in it, and
-  // the trail of rings their strokes leave.
-  struct Swim {
-    int entity = 0;
-    double c[3] = {0, 0, 0};  // the box's centre, m
-    double t = 0;             // s: when
-    bool wet = false;         // its lowest point under a water body's level
-    bool seen = false;
-    double still = -1e300;  // s: the last ring treading water set off
-    ge::water::Strokes strokes;
-  };
-  std::vector<Swim> swims;
-  // Bodies through the water's surface: their crown (thrown by extras_births the frame after)
-  // and their jet when the crater closes.
-  struct Plunge {
-    ge::water::Entry entry;
-    uint32_t seed = 0;
-    bool crowned = false;
-  };
-  std::vector<Plunge> plunges;
-  // The water bodies a round set a ring off on this frame (slot, world index): their rings sent
-  // to the draw as the frame is prepared.
-  std::vector<std::pair<int, int>> rung;
-  std::vector<ba::Kind> liquid_kinds;  // each liquid slot's: kLava or kSlime
-  double own_light = 1;  // the gain the liquids' own light stands staged at (own_light_gain)
-  gr::Flames flames;
-  std::vector<gr::Flame> fires;
-  std::vector<gr::Flame> mark_fires;  // this frame's hot marks' (burn_extras)
-  ba::FireLook fire_look;             // this frame's: bonfires or not, the wind
-  double sparks_t = -1;               // the time the last sparks were thrown to (< 0: none yet)
-  std::vector<gr::LiquidStir> stirs;  // this frame's (stir_extras)
-};
-
-void WorldExtrasDeleter::operator()(WorldExtras* x) const { delete x; }
+void WorldExtrasDeleter::operator()(WorldExtras* x) const {
+  if (x != nullptr) hush_acid(x->ears);
+  delete x;
+}
 
 WorldExtrasPtr new_extras(const ba::Scene& scene, const ge::classic::Switches& switches,
                           const ba::AirCvars& air, const shooters_edge::look::Stops& stops) {
@@ -210,6 +143,11 @@ void dress_switches(const ge::classic::Switches& on, ba::Options& options) {
 void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& options) {
   const ge::classic::Switches& on = *x.on;
   const bool v2 = options.mode == ba::Mode::v2;
+  std::copy(view.eye, view.eye + 3, x.eye);
+  if (v2)
+    find_slimes(x);
+  else
+    x.pools.clear();
   dress_switches(on, options);
   options.bonfires = v2 && on.flames && on.bonfires && x.flames_drawn;
   x.fire_look.bonfires = options.bonfires;
@@ -434,7 +372,8 @@ void prepare_extras(ge::gpu::Device& d, WorldExtras& x, const ba::BspDraw& bsp,
   gr::prepare_flames(d, x.flames, x.fires, view);
 }
 
-void wade_extras(WorldExtras& x, std::span<const Placed> models, const Placed* self, double t_s) {
+void wade_extras(WorldExtras& x, std::span<const Placed> models,
+                 std::span<const Placed> game_bodies, const Placed* self, double t_s) {
   // A player's feet under his origin (units); the liquids are the map's cells, either family's.
   using ge::brush::Cell;
   constexpr float kFeetUnits = -24;
@@ -452,21 +391,21 @@ void wade_extras(WorldExtras& x, std::span<const Placed> models, const Placed* s
   const bool on = x.on->wade && (x.on->lava || x.on->slime);
   for (const Placed& p : models)
     if (p.entity > 0 && p.entity <= ge::shooter::kMaxClients) add(p);
+  for (const Placed& p : game_bodies) add(p);
   if (self != nullptr) add(*self);
-  // A thing crossing the surface (a ball of lava hurled out of it on a map's fire spout, falling
-  // back): out of the liquid it heaves it, into it it punches a crater and splashes. Crossed
-  // between the frame before and this one at the height where the line between them meets the
-  // contents' change, found by halving it.
+  // A thing crossing a lava's surface (a ball of lava hurled out of it on a map's fire spout,
+  // falling back): out of the liquid it heaves it, into it it punches a crater and splashes.
+  // Crossed between the frame before and this one at the height where the line between them meets
+  // the contents' change, found by halving it.
   constexpr float kThrownJumpUnits = 128;  // moved further in a frame: another thing in that slot
   // A ball hurled out of the lava heaves it half again a wader's stride; one coming down hits it
   // two and a half times as hard.
   constexpr double kOutStrength = 1.5, kDownStrength = 2.5;
   x.splashes.clear();
   for (auto& k : x.thrown) k.seen = false;
-  auto liquid = [&](sh::Vec3f q) {
+  auto liquid = [&](sh::Vec3f q) {  // a slime's are acid_extras'
     const float pt[3] = {q.x, q.y, q.z};
-    const Cell c = ge::brush::cell_at(x.scene->map, pt);
-    return c == Cell::slime || c == Cell::lava;
+    return ge::brush::cell_at(x.scene->map, pt) == Cell::lava;
   };
   for (const Placed& p : models) {
     if (p.entity <= ge::shooter::kMaxClients || p.modelindex <= 0) continue;
@@ -595,6 +534,7 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
     return;
   }
   for (const FigureBox& f : figures) {
+    if (f.crate) continue;
     const double c[3] = {0.5 * (f.lo[0] + f.hi[0]), 0.5 * (f.lo[1] + f.hi[1]),
                          0.5 * (f.lo[2] + f.hi[2])};
     const int body = water_round(x, c[0], c[2], f.lo[1], f.hi[1]);
@@ -675,15 +615,15 @@ void swim_extras(WorldExtras& x, std::span<const FigureBox> figures, double t_s)
 }
 
 void shot_extras(WorldExtras& x, std::span<const LiquidHit> hits, double t_s) {
-  // A round is a small, fast body: a crater in lava and slime; on water a ring the size of a
+  // A round is a small, fast body: a crater in lava; on water a ring the size of a
   // pellet's splash that dies within a few seconds, so it ripples the water round it and eases
   // out long before it reaches across a pool (water/wake.hpp: the ring's own life).
   constexpr double kRingM = 0.06, kRingSpeed = 6, kRingStrength = 1, kRingLifeS = 2.5,
                    kCraterStrength = 0.6;
   for (const LiquidHit& h : hits) {
-    if (h.lava || h.slime) {
-      const bool shown = h.lava ? x.on->lava : x.on->slime;
-      if (!shown) continue;
+    if (h.slime) continue;
+    if (h.lava) {
+      if (!x.on->lava) continue;
       const int body = gr::plunge_liquid(x.liquids, x.wading, h.at[0], h.at[1], h.at[2], t_s, false,
                                          kCraterStrength);
       if (body >= 0)
@@ -743,14 +683,19 @@ double extras_level_at(const void* p, const double at[3]) {
   return i < 0 ? -1e9 : double(x.liquids.bodies[size_t(i)].staged.info[0]);
 }
 
-void extras_births(WorldExtras& x, double t_s, std::vector<gr::Particle>& out) {
+size_t extras_births(WorldExtras& x, double t_s, std::vector<gr::Particle>& out) {
+  const size_t before = out.size();
   // A jump back in time (a replay's seek, a new map's clock) or a first frame throws none: the
   // next frame takes up from here.
   const double t0 = x.sparks_t;
   x.sparks_t = t_s;
   for (const WorldExtras::Splash& sp : x.splashes)
-    gr::liquid_splash(x.liquids, sp.body, sp.at, 1, sp.seed, out);
+    gr::liquid_splash(x.liquids, sp.body, sp.at, sp.strength, sp.seed, out);
   x.splashes.clear();
+  // The acid's own: a crown off each bubble that burst, spits off what it is eating.
+  if (x.heard_t == t_s && t_s > t0 && t_s - t0 < 1)
+    gr::slime_spatter(x.liquids, t_s - t0, uint32_t(int64_t(t_s * 1000)) * 2654435761u, out);
+  const size_t thick = out.size() - before;
   // The water's: a crown the frame after a body went in (a curtain off one coming out), the jet
   // when its crater closes. A jump back in time drops them all.
   for (WorldExtras::Plunge& p : x.plunges) {
@@ -774,8 +719,9 @@ void extras_births(WorldExtras& x, double t_s, std::vector<gr::Particle>& out) {
   std::erase_if(x.plunges, [&](const WorldExtras::Plunge& p) {
     return (p.crowned && p.entry.jet_at <= 0) || t_s < p.entry.ring.t0;
   });
-  if (t0 < 0 || t_s <= t0 || t_s - t0 > 1) return;
+  if (t0 < 0 || t_s <= t0 || t_s - t0 > 1) return thick;
   ba::bonfire_sparks(*x.scene, t0, t_s, x.fire_look, out);
+  return thick;
 }
 
 void set_extras_probe(ge::gpu::Device& d, WorldExtras& x, const wgpu::TextureView* cube) {

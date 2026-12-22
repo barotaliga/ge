@@ -162,6 +162,8 @@ struct WorldMaterials {
   ba::PortalView through;
   std::span<const ba::PlacedMesh> over_meshes;
   std::span<const ThingsCaster> over_casters;
+  std::span<const FigureBox> over_touches;
+  std::span<const LiquidStrike> over_strikes;
   std::vector<ba::DynamicLight> over_lit;
   uint32_t things_meshes = 0, things_lights = 0;  // the last frame's
 };
@@ -519,29 +521,35 @@ std::array<float, 3> in_world(const ba::ScenePlace& at, const float p[3]) {
 
 void materials_figures(const WorldMaterials& w, bool (*near)(const void* ctx, const double at[3]),
                        const void* ctx, std::vector<FigureBox>& out) {
-  if (!w.begun) return;
+  thread_local std::vector<float> points;
   for (const ThingsCaster& c : w.over_casters) {
-    if (c.entity < 0 || size_t(c.first) + c.count > w.over_meshes.size()) continue;
-    FigureBox box{.entity = c.entity,
-                  .player = true,
-                  .lo = {1e30f, 1e30f, 1e30f},
-                  .hi = {-1e30f, -1e30f, -1e30f}};
+    const bool thing = c.entity < 0;
+    if ((thing && c.thing < 0) || size_t(c.first) + c.count > w.over_meshes.size()) continue;
+    points.clear();
     for (uint32_t m = c.first; m < c.first + c.count; ++m) {
       const ba::PlacedMesh& mesh = w.over_meshes[m];
+      if (mesh.vertices.empty()) continue;
+      if (points.empty()) {  // by its first point: a figure is a step or two about it
+        const std::array<float, 3> p = in_world(mesh.place, mesh.vertices[0].pos);
+        const double at[3] = {p[0], p[1], p[2]};
+        if (!near(ctx, at)) break;
+      }
       for (const ba::SceneVertex& v : mesh.vertices) {
-        const std::array<float, 3> world = in_world(mesh.place, v.pos);
-        for (size_t k = 0; k < 3; ++k) {
-          box.lo[k] = std::min(box.lo[k], world[k]);
-          box.hi[k] = std::max(box.hi[k], world[k]);
-        }
+        const std::array<float, 3> p = in_world(mesh.place, v.pos);
+        points.insert(points.end(), p.begin(), p.end());
       }
     }
-    if (box.lo[0] > box.hi[0]) continue;
-    const double mid[3] = {0.5 * (box.lo[0] + box.hi[0]), 0.5 * (box.lo[1] + box.hi[1]),
-                           0.5 * (box.lo[2] + box.hi[2])};
-    if (near(ctx, mid)) out.push_back(box);
+    FigureBox box{.entity = (thing ? c.thing : c.entity) + 1, .player = !thing, .crate = thing};
+    if (thing) box.matter = c.matter;
+    if (measure_figure(points, box)) out.push_back(box);
+  }
+  for (const FigureBox& t : w.over_touches) {
+    const double at[3] = {t.lo[0], t.lo[1], t.lo[2]};
+    if (near(ctx, at)) out.push_back(t);
   }
 }
+
+std::span<const LiquidStrike> materials_strikes(const WorldMaterials& w) { return w.over_strikes; }
 
 void materials_casters(const WorldMaterials& w, const double eye_m[3], double reach_m,
                        std::vector<float>& triangles, std::vector<ba::CasterBox>& boxes) {
@@ -628,6 +636,8 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   w.looks_through = false;
   w.over_meshes = {};
   w.over_casters = {};
+  w.over_touches = {};
+  w.over_strikes = {};
   w.over_lit.clear();
   w.begun = w.made_over;
   if (!w.made_over) return {};
@@ -650,6 +660,8 @@ std::span<const ba::DynamicLight> begin_materials_over(WorldMaterials& w, const 
   const ThingsDrawn drawn = r.things->frame(frame);
   w.over_meshes = drawn.meshes;
   w.over_casters = drawn.casters;
+  w.over_touches = drawn.touches;
+  w.over_strikes = drawn.strikes;
   w.things_meshes = uint32_t(drawn.meshes.size());
   w.things_lights = uint32_t(drawn.lights.size());
   for (const ba::MovingLight& l : drawn.lights) {

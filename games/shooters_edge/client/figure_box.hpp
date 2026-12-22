@@ -1,0 +1,46 @@
+// A FIGURE AS THE LIQUIDS MEET IT: the box round a drawn model (world m), what it is made of and,
+// for a body lying down, the pieces of its length. The water rings round the box
+// (world_extras.hpp's swim_extras); a slime eats at the pieces (acid_things.hpp), so a limp body
+// lying half in it is eaten along the half that is.
+//
+// ge:summary A drawn figure's box, matter and lying pieces, for the liquids round it
+// ge:keywords figure-box figure_part measure_figure matter lying-body limp-body pieces liquid
+// ge:skill shooter render
+// ge:test tests/shooters_edge_acid_things_test.cpp
+#pragma once
+
+#include <array>
+#include <optional>
+#include <span>
+
+#include "water/contacts.hpp"
+
+namespace shooters_edge::client {
+
+inline constexpr int kFigureParts = 4;  // the pieces a lying body is cut into, at most
+
+// A piece: its middle on the plan, how wide it is about it, and its lowest and highest points (m).
+struct FigurePart {
+  float x = 0, z = 0, radius = 0;
+  float lo = 0, hi = 0;
+};
+
+struct FigureBox {
+  int entity = 0;
+  bool player = false;  // the players' own figure (a person, his weight and his strokes)
+  bool crate = false;   // a box item (ammunition, health) or a small thing: it rings no water
+  float lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
+  // What it is made of; none: a picture of something (smoke, a flash), which touches nothing.
+  std::optional<ge::water::Matter> matter = ge::water::Matter::flesh;
+  int parts = 0;  // of `part`: 1 for what stands or is small, more along a lying body
+  std::array<FigurePart, kFigureParts> part{};
+};
+
+// `box`'s bounds and pieces off the figure's points as drawn (world m, three floats a point).
+// False, `box` untouched, when there are none.
+bool measure_figure(std::span<const float> points, FigureBox& box);
+
+// A small thing at `at` (world m), `radius` m about it: a body's piece, a bolt.
+FigureBox small_figure(int entity, const double at[3], double radius, ge::water::Matter matter);
+
+}  // namespace shooters_edge::client

@@ -1171,7 +1171,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
     std::erase_if(motions_, [&](const auto& kept) {
       return scene->time_ms - kept.second.seen_ms > 10000 || kept.second.seen_ms > scene->time_ms;
     });
-  return {list_.placed(), lights_, casters_};
+  return {list_.placed(), lights_, casters_, {}, {}};
 }
 
 }  // namespace
