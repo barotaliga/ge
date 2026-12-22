@@ -1,7 +1,9 @@
 // A MENU'S PIECES ON THE SCREEN: the list a menu or HUD is laid out as (menu_draw.hpp) put on the
 // 2D layer, in its order: fills, pictures and texts through the screen's pictures and its field.
 // The pieces only the game can draw (its own items, models, films) are handed to it in their turn,
-// with where they go; with nobody to take them they draw nothing.
+// with where they go; with nobody to take them they draw nothing. A picture whose rectangle has a
+// negative width or height covers as much from the same corner, turned left for right or upside
+// down.
 //
 // ge:summary A gen3 menu's or HUD's pieces drawn on the 2D layer: fills, pictures, letters
 // ge:keywords gen3 menu-show draw_menu_pieces menupiece hud notebook letters owner-draw screen

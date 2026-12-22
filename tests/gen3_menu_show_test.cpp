@@ -54,6 +54,24 @@ TEST(pieces_are_drawn_in_order_and_the_game_s_own_in_their_turn) {
   CHECK(dl.size() == 2);
 }
 
+TEST(a_picture_of_negative_size_is_mirrored_where_it_stands) {
+  gn::PictureBook art;
+  art.pictures["ui/fade"].image = ui::make_image(8, 16, {1, 1, 1, 1});
+  std::vector<gn::MenuPiece> pieces{piece(Kind::picture, {0, 370, 640, -128}),
+                                    piece(Kind::picture, {100, 10, -20, 30})};
+  for (gn::MenuPiece& p : pieces) p.picture = "ui/fade";
+  ui::DrawList dl;
+  dl.begin(1280, 480);
+  gn::draw_menu_pieces(dl, art, {}, pieces, {1280, 480});
+  CHECK(dl.size() == 2);
+  if (dl.size() != 2) return;
+  const ui::Box &foot = dl.cmds()[0].box, &side = dl.cmds()[1].box;
+  CHECK(foot.rect.x == 0 && foot.rect.w == 1280 && foot.rect.y == 370 && foot.rect.h == 128);
+  CHECK(foot.uv.x == 0 && foot.uv.w == 8 && foot.uv.y == 16 && foot.uv.h == -16);
+  CHECK(side.rect.x == 420 && side.rect.w == 20 && side.rect.h == 30);
+  CHECK(side.uv.x == 8 && side.uv.w == -8 && side.uv.h == 16);
+}
+
 TEST(a_text_s_letters_are_cut_from_their_sheet_by_one_fit) {
   gn::PictureBook art;
   art.pictures["fonts/sheet"].image = ui::make_image(64, 64, {1, 1, 1, 1});

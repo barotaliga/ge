@@ -6,6 +6,7 @@
 // ge:test tests/gen3_menu_show_test.cpp
 #include "gen3/menu_show.hpp"
 
+#include <cmath>
 #include <vector>
 
 namespace ge::gen3 {
@@ -30,9 +31,13 @@ void draw_menu_pieces(ui::DrawList& dl, PictureBook& art, const MenuFonts& fonts
         dl.rect(field.place(r, side, true), screen_colour(p.colour));
         break;
       case MenuPieceKind::picture:
-        if (const NamedPicture* pic = named_picture(art, p.picture))
-          draw_named_picture(dl, art, *pic, field.place(r, side, true), 0, 0, 1, 1,
+        if (const NamedPicture* pic = named_picture(art, p.picture)) {
+          const bool mirrored = r.w < 0, upturned = r.h < 0;
+          const ui::Rect over{r.x, r.y, std::fabs(r.w), std::fabs(r.h)};
+          draw_named_picture(dl, art, *pic, field.place(over, side, true), mirrored ? 1.0F : 0.0F,
+                             upturned ? 1.0F : 0.0F, mirrored ? 0.0F : 1.0F, upturned ? 0.0F : 1.0F,
                              screen_colour(p.colour));
+        }
         break;
       case MenuPieceKind::text:
         draw_menu_text(dl, art, fonts, p.text, field.fit({p.text.x, p.text.y, 0, 0}, side));
