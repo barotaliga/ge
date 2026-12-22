@@ -443,7 +443,7 @@ pixel no longer adds up waves; it looks the surface up.
 - **The room is a light too**: where no sun reaches the water, the key light is the room's
   (`kRoomKey`), so an indoor pool has a net on its bed. Its water is too still for one of its own:
   the sea's slopes alone, never a swimmer's rings, bend its light up to `kHelp` (30) times as far,
-  and its shafts are kept faint (`kRoomShafts`).
+  and it throws no shafts (only a sun's beam does), so a dive indoors costs no march.
 - **A cut** (the first frame, a clock that jumps by over a second): the last second's rings run up
   in ten steps, so one frame looks as the thousandth. The same clock and rings give the same
   picture at any frame rate; a step of a different length moves a ring by nothing measurable

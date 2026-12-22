@@ -195,9 +195,6 @@ fn fresnel_exit(cos_i: f32) -> f32 {
   return 0.5 * (rs * rs + rp * rp);
 }
 
-// A room's lamps throw fainter shafts than a sun: this share of theirs.
-const kRoomShafts = 0.04;
-
 // THE LIGHT SHAFTS along the eye's ray out to `path` m (at most 24): sixteen steps (offset per
 // pixel and frame, so the resolve smooths the steps away), each the key light the living surface
 // focuses there over its mean (one read of its net, `net_shaft`), dimmed per band over the way down
@@ -225,11 +222,7 @@ fn light_shafts(ray: vec3f, path: f32, pixel: vec2f, px_angle: f32) -> vec3f {
   let c = -dot(down, ray);
   // Capped a little off the peak, which the sun's own disc in the window already stands for.
   let phase = min((1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)), 1.2);
-  var light = sun_light(under.info.x, frame.eye.xz) * max(frame.sun.y, 0.0) * body.sun.x;
-  if (body.wind.w < 0.0) {
-    // A room's lamps are many and wide: a faint ray here and there, never a sunbeam.
-    light = vec3f(white_luminance() * body.emission.w * -body.wind.w * kRoomShafts);
-  }
+  let light = sun_light(under.info.x, frame.eye.xz) * max(frame.sun.y, 0.0) * body.sun.x;
   // About a quarter of a clear water's attenuation is scattering, and of what it scatters into the
   // shafts' pattern (over the mean the veil carries) the eye takes about two thirds.
   return light * 0.15 * under.c.rgb * phase * sum;

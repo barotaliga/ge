@@ -197,9 +197,9 @@ void prepare_underwater(gpu::Device& device, Underwater& under, const Water& wat
   u.motes[3] = 0;
   u.lit[0] = static_cast<float>(l.ambient);
   u.lit[1] = static_cast<float>(l.caustics);
-  // The shafts only where the look has them and a key light reaches the water (0: none does, or the
-  // water's quality leaves it out).
-  under.shafts_on = l.shafts > 0 && slot.staged.wind[3] != 0 && under.shafts_view != nullptr;
+  // The shafts only where the look has them and a sun's beam reaches the water (over 0; a room's
+  // lamps are under it: many and wide, they light a net on the bed and no beam worth its march).
+  under.shafts_on = l.shafts > 0 && slot.staged.wind[3] > 0 && under.shafts_view != nullptr;
   u.lit[2] = static_cast<float>(under.shafts_on ? l.shafts : 0.0);
   u.lit[3] = static_cast<float>(tops);
   device.queue.WriteBuffer(under.uniform, 0, &u, sizeof u);
