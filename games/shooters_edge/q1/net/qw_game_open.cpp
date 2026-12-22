@@ -179,7 +179,7 @@ bool open_map(const Game& g, const std::string& name, std::shared_ptr<cl::Loaded
   const sv::GameModule* module = nullptr;
   if (!map->program_rules)
     module =
-        map->from_game.empty() ? sv::module_for_map(map->spec) : sv::game_module(g.remix.played);
+        map->from_game.empty() ? sv::module_for_map(map->spec) : sv::game_module(map->played_by);
   const bool brushes = module != nullptr;
   if (!g.native_library.empty()) {
     // The mod's own rules: its game library hosted unchanged by the module whose interface it

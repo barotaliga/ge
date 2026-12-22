@@ -672,6 +672,7 @@ std::unique_ptr<LoadedMap> load_remixed_map(const SearchPath& files, const std::
     ge::brush::cells_as_brushes(*cells);
   }
   m->from_game = from;
+  m->played_by = remix->played;
   // Quake III Arena's own server makes the entities its own as it reads the map, and tells the
   // window what stands there: the window's copy is what the players collide with.
   if (remix->played == "q3") {
