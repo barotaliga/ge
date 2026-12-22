@@ -351,7 +351,7 @@ Seen lamp_seen(const bake::Bvh& tree, const Sheet& sheet, const TilePoints& pts,
     const int col = i % kPoints, row = i / kPoints;
     auto differs = [&](int dx, int dy) {
       if (col + dx < 0 || col + dx >= kPoints || row + dy < 0 || row + dy >= kPoints) return false;
-      const int other = few[static_cast<size_t>(i + dx + dy * kPoints)];
+      const int other = few[size_t(row + dy) * kPoints + size_t(col + dx)];
       return other >= 0 && other != seen;
     };
     if ((seen > 0 && seen < kFew) || differs(1, 0) || differs(-1, 0) || differs(0, 1) ||

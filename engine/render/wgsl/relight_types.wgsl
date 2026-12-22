@@ -23,6 +23,18 @@ struct RelightLamp {
   shades: u32,  // the figures before it: the first of `shades`, how many << 16
 }
 
+// The ball a lamp glows as, m: a quarter of its near limit.
+fn relight_glow(l: RelightLamp) -> f32 {
+  return select(sqrt(l.near2) * 0.25, 0.0, l.kind == kRelightSun);
+}
+
+// How far a face is turned to a lamp `dist` m away and `off` m along its normal, below 0 when it
+// faces away: relight/field.hpp's lamp_turn, where the glow is told of.
+fn relight_facing(l: RelightLamp, off: f32, dist: f32) -> f32 {
+  let glow = relight_glow(l);
+  return (off + glow) / (dist + glow);
+}
+
 // A figure seen from a lamp: a cone round it, its depth in a tile of the shade atlas.
 struct RelightShade {
   axis: vec4f,   // xyz from the lamp to the figure's middle (unit); w the tangent of half the cone

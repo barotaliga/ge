@@ -63,7 +63,7 @@ void field_light(const Field& field, const bake::Scene& scene, uint32_t tri, con
     }
     const double dist = std::sqrt(d2);
     if (dist < 1e-6 || cosn <= 0) continue;
-    double fall = lamp_fall(l, dist) * cosn / dist;
+    double fall = lamp_fall(l, dist) * lamp_turn(l, cosn, dist);
     if (l.kind == bake::LightKind::spot) {
       const double c = -(to[0] * l.dir[0] + to[1] * l.dir[1] + to[2] * l.dir[2]) / dist;
       const double q = std::clamp((c - l.cone_cos[1]) / (l.cone_cos[0] - l.cone_cos[1]), 0.0, 1.0);

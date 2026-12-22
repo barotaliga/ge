@@ -1455,6 +1455,13 @@ out at the pixel, every frame, from the lamps as they are now.
   the wall (`relight/shaft.hpp`), so an edge finer than the grid runs straight between points, sharp
   by the caster and soft far from it. The rays meet only the faces inside the shaft from the tile to
   the lamp, sixteen at a time.
+- **A wide lamp glows on its own wall.** A flame hung 20 cm off a wall is not a point: its light
+  turns to the wall as if it stood a quarter of its near limit further out (`lamp_turn`,
+  `relight_facing`), so the wall behind a torch is its brightest part and the highlight is as broad
+  as the glow.
+- **Points inside a wall** (a floor that runs on under a block) are asked nothing and take the light
+  of the nearest one in the open; a corner that sees next to nothing takes its neighbour's links. So
+  no dark line runs along a seam.
 - **The rest** is what no named lamp gives: bounced light, open sky, the glow of lava, held at 5 × 5
   points a tile with the way it mostly comes from, so a bump shows in the shade too.
 - **The bounce is live.** Each tile corner keeps links to the tiles it sees, worked out once. A
@@ -1478,7 +1485,9 @@ out at the pixel, every frame, from the lamps as they are now.
   them back, refusing damage, another version and another scene; the caller's key names the map and
   the `Spec`. A field read back draws the picture the one written drew.
 
-The solver gives the same bits on any number of workers. `relight/read.cpp` reads the field as the
+The solver gives the same bits on any number of workers. Its long stages run on threads
+of their own in many small parts (`relight/crew.hpp`): while a map loads, the shared pool is busy
+with its textures, and a stage that found it taken would stay on one core. `relight/read.cpp` reads the field as the
 shader does, for the tests. A world's shader takes group 3 (`kRelightGroup`), carries a
 `RelightPlace` from its vertices (`relight_sheet` gives a face's) and calls `relight_surface`; the
 `gpu-relight` lab's `gpu_relight_world.wgsl` is the smallest such shader.

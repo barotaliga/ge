@@ -107,7 +107,7 @@ fn guests_main(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_id
       let q = dist * g.inv_reach;
       let q4 = q * q * q * q;
       let fall = max(1.0 - q4, 0.0) * max(1.0 - q4, 0.0) / (dist * dist + g.near2);
-      lit += g.colour * fall * max(dot(to / dist, s.n.xyz), 0.0) * got[k];
+      lit += g.colour * fall * max(relight_facing(g, dot(to, s.n.xyz), dist), 0.0) * got[k];
     }
   }
   share[i] = got;

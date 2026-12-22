@@ -127,15 +127,16 @@ fn relight_lamp(sum: ptr<function, RelightSum>, l: RelightLamp, seen: f32, s: Su
   }
   // The face itself must turn to the lamp, however a bump leans.
   let face = dot(flat_n, w);
-  let nl = dot(n, w);
+  let nl = relight_facing(l, dot(n, w) * dist, dist);
   if (fall * seen <= 0.0 || face <= 0.0 || nl <= 0.0) {
     return;
   }
   let lit = seen * relight_figures(l, at, turn);
-  let e = l.colour * (fall * lit * min(face * 12.0, 1.0));
-  // A lamp with a size smears its highlight as roughness does.
+  let e = l.colour * (fall * lit * min(max(face, face * dist) * 12.0, 1.0));
+  // A lamp with a size smears its highlight as roughness does, its glow's size too.
   var broad = s;
-  broad.rough = clamp(s.rough + 0.35 * l.radius / max(dist, 0.2), 0.045, 1.0);
+  let size = max(l.radius, relight_glow(l));
+  broad.rough = clamp(s.rough + 0.35 * size / max(dist, 0.2), 0.045, 1.0);
   (*sum).diffuse += e * nl * surface_diffuse_weight(broad, v, w);
   (*sum).specular += e * PI * surface_specular(broad, n, v, w);
 }

@@ -116,7 +116,7 @@ BodyLight light_body(const Field& field, const bake::Scene& scene, const bake::B
     dist = std::sqrt(std::max(dist, 1e-9));
     const double e = near[i].worth / std::max(most(l.colour), 1e-9) * share;
     for (int f = 0; f < 6; f++) {
-      const double facing = to[f / 2] / dist * ((f & 1) != 0 ? -1 : 1);
+      const double facing = lamp_turn(l, to[f / 2] * ((f & 1) != 0 ? -1 : 1), dist);
       if (facing <= 0) continue;
       for (int k = 0; k < 3; k++) out.cube[f][k] += static_cast<float>(l.colour[k] * e * facing);
     }
