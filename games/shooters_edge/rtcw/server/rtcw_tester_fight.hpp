@@ -37,14 +37,27 @@ struct RtcwTesterFoe {
   float away = 0;     // from the eye
 };
 
+// How he goes about it: `kQuiet`, he picks no fight with those far off or who do not know of him,
+// and shoots what nobody hears; `kWaits`, he lies in wait for one, `heeds`, and leaves all others
+// be until they are upon him.
+enum class RtcwTesterManner : uint8_t { kLoud, kQuiet, kWaits };
+
 // The player's eye.
 sh::Vec3f rtcw_tester_eye(const ge::classic::RtcwPlayerState& ps);
-// The enemy the player in `slot` fights now; `before` is the one he fought last.
-RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t before);
+// The enemy the player in `slot` fights now; `before` is the one he fought last,
+// and `heeds` the one he is after, whatever his manner (-1: nobody).
+RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t before,
+                              RtcwTesterManner manner = RtcwTesterManner::kLoud,
+                              int32_t heeds = -1);
 // The eyes of every enemy with a clear line to the player in `slot`.
 std::vector<sh::Vec3f> rtcw_tester_watchers(const RtcwGameRules& r, int32_t slot);
 // The weapon to fight with at `away` units; the knife when no gun has rounds.
-int32_t rtcw_tester_gun(const ge::classic::RtcwPlayerState& ps, float away);
+int32_t rtcw_tester_gun(const ge::classic::RtcwPlayerState& ps, float away,
+                        RtcwTesterManner manner = RtcwTesterManner::kLoud);
+// Whether he has `weapon` and hardly any rounds for it.
+bool rtcw_tester_short_of(const ge::classic::RtcwPlayerState& ps, int32_t weapon);
+// Whether no gun he has is good for a fight any more.
+bool rtcw_tester_spent(const ge::classic::RtcwPlayerState& ps);
 // Whether the weapon is looked through a scope: he stands still for it.
 bool rtcw_tester_scoped(int32_t weapon);
 // Whether to pull the trigger with the view at `view` (degrees).

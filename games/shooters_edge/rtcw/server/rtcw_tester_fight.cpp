@@ -23,6 +23,7 @@ namespace {
 
 constexpr float kSees = 3000, kKnifeReach = 40;
 constexpr float kFar = 500, kFarStill = 350;  // where the far guns come out, and go away again
+constexpr float kNotNoticed = 900, kUponHim = 160;  // whom a quiet man fights: within these
 constexpr float kAtGun = 0.35f, kFought = 0.8f;
 constexpr float kCrouchedLift = 8, kChest = 0.4f;
 constexpr float kWide = 16, kHeadWide = 7;  // the half width of a body, and of a head and a little
@@ -32,8 +33,7 @@ constexpr float kHideWithin = 420;          // units of way to a place out of si
 constexpr float kDodgeWithin = 1.2f, kDodgeClear = 100;  // seconds, and units past him
 constexpr float kThere = 20;
 constexpr int32_t kHurt = 35, kHideMs = 2500, kHideReloadMs = 5000, kHideAgainMs = 6000;
-constexpr int32_t kScopeSteady = 25;  // and one a scope hardly sways at
-constexpr float kStrayAt = 8192;      // the range a gun's stray is given at
+constexpr float kStrayAt = 8192;  // the range a gun's stray is given at
 
 constexpr std::array<int32_t, 9> kNearGuns = {
     gc::kRtcwWeaponThompson, gc::kRtcwWeaponMp40,   gc::kRtcwWeaponSten,
@@ -45,12 +45,23 @@ constexpr std::array<int32_t, 11> kFarGuns = {
     gc::kRtcwWeaponColt,      gc::kRtcwWeaponThompson,    gc::kRtcwWeaponLuger,
     gc::kRtcwWeaponSten,      gc::kRtcwWeaponVenom};
 
+// Those nobody hears.
+constexpr std::array<int32_t, 2> kSoftGuns = {gc::kRtcwWeaponSten, gc::kRtcwWeaponSilencer};
+constexpr std::array<int32_t, 5> kSoftFarGuns = {gc::kRtcwWeaponSnooperscope,
+                                                 gc::kRtcwWeaponSniperrifle, gc::kRtcwWeaponMauser,
+                                                 gc::kRtcwWeaponGarand, gc::kRtcwWeaponFg42};
+
 bool has(const gc::RtcwPlayerState& ps, int32_t weapon) {
   return (ps.weapons[weapon / 32] & (1 << (weapon % 32))) != 0;
 }
 bool loaded(const gc::RtcwPlayerState& ps, int32_t gun) {
   return has(ps, gun) && (ps.ammo[size_t(gc::rtcw_sp_ammo_slot(gun))] > 0 ||
                           ps.ammo_clip[size_t(gc::rtcw_sp_clip_slot(gun))] > 0);
+}
+
+int32_t rounds(const gc::RtcwPlayerState& ps, int32_t gun) {
+  return ps.ammo[size_t(gc::rtcw_sp_ammo_slot(gun))] +
+         ps.ammo_clip[size_t(gc::rtcw_sp_clip_slot(gun))];
 }
 
 sh::Vec3f place(const RtcwGameRules& r, int32_t who) { return r.game.ents[size_t(who)].r.origin; }
@@ -87,13 +98,19 @@ sh::Vec3f rtcw_tester_eye(const gc::RtcwPlayerState& ps) {
   return {ps.origin[0], ps.origin[1], ps.origin[2] + float(ps.view_height)};
 }
 
-RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t before) {
+RtcwTesterFoe rtcw_tester_foe(const RtcwGameRules& r, int32_t slot, int32_t before,
+                              RtcwTesterManner manner, int32_t heeds) {
   const sh::Vec3f eye = rtcw_tester_eye(r.game.clients[size_t(slot)]);
   RtcwTesterFoe best;
   float least = kSees;
   for (int32_t i = 0; i < kRtcwGameClients; ++i) {
     if (i == slot || !enemy(r, i)) continue;
     const float away = sh::length(chest(r, i) - eye);
+    if (manner != RtcwTesterManner::kLoud && i != heeds) {
+      const bool knows = r.campaign.moods[size_t(i)].enemy == slot;
+      const bool minds = knows && manner == RtcwTesterManner::kQuiet;
+      if (away > (minds ? kNotNoticed : kUponHim)) continue;
+    }
     float counts = away;
     if (r.game.clients[size_t(i)].persistant[kRtcwKeptMountedGun] != 0) counts *= kAtGun;
     if (i == before) counts *= kFought;
@@ -122,12 +139,18 @@ bool rtcw_tester_scoped(int32_t weapon) {
   return gun != nullptr && gun->scoped;
 }
 
-int32_t rtcw_tester_gun(const gc::RtcwPlayerState& ps, float away) {
+int32_t rtcw_tester_gun(const gc::RtcwPlayerState& ps, float away, RtcwTesterManner manner) {
   const bool far_out = rtcw_tester_scoped(ps.weapon) || ps.weapon == gc::kRtcwWeaponMauser;
   const std::span<const int32_t> guns =
       away > (far_out ? kFarStill : kFar) ? std::span<const int32_t>(kFarGuns) : kNearGuns;
-  for (const int32_t gun : guns)
-    if (loaded(ps, gun)) return gun;
+  std::span<const int32_t> first;
+  if (manner == RtcwTesterManner::kQuiet) first = kSoftGuns;
+  if (manner == RtcwTesterManner::kWaits ||
+      (manner == RtcwTesterManner::kQuiet && away > (far_out ? kFarStill : kFar)))
+    first = kSoftFarGuns;
+  for (const std::span<const int32_t> some : {first, guns})
+    for (const int32_t gun : some)
+      if (loaded(ps, gun)) return gun;
   return gc::kRtcwWeaponKnife;
 }
 
@@ -135,13 +158,16 @@ bool rtcw_tester_shoots(const RtcwGameRules& r, int32_t slot, const RtcwTesterFo
                         sh::Vec3f view) {
   const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   const bool knife = ps.weapon == gc::kRtcwWeaponKnife;
-  const sh::Vec3f eye = rtcw_tester_eye(ps), along = sh::angle_vectors(view).forward;
+  const gc::RtcwGun* gun = gc::rtcw_sp_gun(ps.weapon);
+  const bool scoped = gun != nullptr && gun->scoped;
+  // Through a scope the round goes where he sees it sway to.
+  const sh::Vec3f looks = scoped ? gc::rtcw_sp_sway(view, ps.aim_spread, r.game.level_time) : view;
+  const sh::Vec3f eye = rtcw_tester_eye(ps), along = sh::angle_vectors(looks).forward;
   const RtcwTrace shot = ge::gen3::space_trace(r.space, r.game.ents.data(), eye, {}, {},
                                                eye + along * (knife ? kKnifeReach : kSees * 2),
                                                slot, gc::rtcw_mask_shot(true));
   if (shot.entity != foe.slot) return false;
-  const gc::RtcwGun* gun = gc::rtcw_sp_gun(ps.weapon);
-  if (gun != nullptr && gun->scoped) return ps.aim_spread < kScopeSteady;
+  if (scoped) return true;
   if (knife || gun == nullptr || foe.away < kClose || ps.aim_spread < kSteady) return true;
   const float strays =
       float(gun->stray) * gc::rtcw_sp_shake(ps.weapon, ps.aim_spread) * foe.away / kStrayAt;
@@ -178,6 +204,16 @@ sh::Vec3f rtcw_tester_dodges(const RtcwGameRules& r, int32_t slot) {
     sh::normalize(way);
   }
   return way;
+}
+
+bool rtcw_tester_short_of(const gc::RtcwPlayerState& ps, int32_t weapon) {
+  return has(ps, weapon) && rounds(ps, weapon) < 2 * gc::rtcw_sp_weapon(weapon).clip_most;
+}
+
+bool rtcw_tester_spent(const gc::RtcwPlayerState& ps) {
+  for (const int32_t gun : kNearGuns)
+    if (has(ps, gun) && rounds(ps, gun) >= gc::rtcw_sp_weapon(gun).clip_most) return false;
+  return true;
 }
 
 bool rtcw_tester_reloads(const gc::RtcwPlayerState& ps) {

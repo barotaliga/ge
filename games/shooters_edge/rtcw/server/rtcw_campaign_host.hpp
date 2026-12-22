@@ -55,7 +55,11 @@ class RtcwScriptHost {
   // The think's ear, for the orders that ask it.
   void listen(const RtcwCastEar* ear) { ear_ = ear; }
 
-  bool held() const { return c_.mission.leaving != RtcwLeaving::kNone; }
+  // As a level begins, and as the player falls, its scripts run on.
+  bool held() const {
+    const RtcwLeaving l = c_.mission.leaving;
+    return l != RtcwLeaving::kNone && l != RtcwLeaving::kSave;
+  }
   bool loading() const { return false; }
   ge::core::Rng& rng() { return c_.rng; }
   void fault(std::string f) { c_.faults.push_back(std::move(f)); }

@@ -355,12 +355,12 @@ void hear_move(RtcwGameRules& r, int slot, int32_t events_before, int32_t button
 // A door used by `user` in `manner`, with what the characters hear of it: a swinging one opening
 // (at its hinge), or one found locked (at `locked_at`).
 void use_door(RtcwGameRules& r, int32_t entity, int32_t user, RtcwDoorManner manner,
-              sh::Vec3f locked_at, bool named = false) {
+              sh::Vec3f locked_at, RtcwDoorBy by = RtcwDoorBy::kHand) {
   const sh::Vec3f at = r.game.ents[size_t(user)].r.origin;
   const float user_at[3] = {at.x, at.y, at.z};
   const RtcwDoorUse came = rtcw_door_use(r.door_parts, r.game.ents.data(), entity, user_at,
                                          r.game.clients[size_t(user)].stats[gc::kRtcwStatKeys],
-                                         manner, r.game.level_time, named);
+                                         manner, r.game.level_time, by);
   const bool kicked = manner == RtcwDoorManner::kKicked;
   // A character lets a locked door be without a sound; only a player's hand or foot rattles it.
   const bool player = (r.game.ents[size_t(user)].r.sv_flags & kRtcwSvCast) == 0;
@@ -390,7 +390,10 @@ void open_named_doors(RtcwGameRules& r) {
   for (const RtcwDoorOpened& d : std::exchange(r.door_parts.reached, {}))
     rtcw_use_named(r, r.game.sp[size_t(d.entity)].target, d.entity, d.user);
   for (const RtcwDoorNamed& d : r.breaks.doors)
-    use_door(r, d.entity, rtcw_is_body(r, d.user) ? d.user : 0, d.manner, {}, true);
+    if (rtcw_is_body(r, d.user))
+      use_door(r, d.entity, d.user, d.manner, {}, RtcwDoorBy::kNamed);
+    else
+      use_door(r, d.entity, 0, d.manner, {}, RtcwDoorBy::kNobody);
   r.breaks.doors.clear();
 }
 // The unseen use area `entity` used by the player in `slot`, the doors it names opening in the

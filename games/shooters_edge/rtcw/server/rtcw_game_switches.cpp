@@ -425,6 +425,10 @@ void called(RtcwGameRules& r, const RtcwAlert& a) {
   if (!a.by_cast || answers) rtcw_use_entity(r, a.entity, -1);
 }
 
+bool somebody_plays(const RtcwGameRules& r) {
+  return !r.seats.empty() && r.seats[0].state == RtcwSeatState::kPlaying;
+}
+
 }  // namespace
 
 bool rtcw_throw_to(const RtcwGameRules& r, int32_t entity, sh::Vec3f& speed) {
@@ -564,7 +568,9 @@ bool rtcw_switch_use(RtcwGameRules& r, int32_t entity, int32_t user) {
       use_lock(r, e);
       break;
     case kRtcwSpawnTargetScriptTrigger:
-      if (!e.ai_name.empty()) r.campaign.calls.push_back({"player", e.target});
+      // What goes off while the level settles, nobody in it yet, tells no one: an alarm does so.
+      if (!e.ai_name.empty() && somebody_plays(r))
+        r.campaign.calls.push_back({"player", e.target});
       use_targets(r, entity, user);
       break;
     case kRtcwSpawnTargetAlarm:
@@ -618,7 +624,9 @@ bool rtcw_switch_use(RtcwGameRules& r, int32_t entity, int32_t user) {
       s->rest_ms = r.game.level_time + int32_t(e.delay * 1000.0f);
       s->on = !s->on;
       if (!s->on || (e.spawnflags & kFiresOn) == 0) break;
-      if (!e.ai_name.empty()) r.campaign.calls.push_back({"player", e.target});
+      // What goes off while the level settles, nobody in it yet, tells no one: an alarm does so.
+      if (!e.ai_name.empty() && somebody_plays(r))
+        r.campaign.calls.push_back({"player", e.target});
       use_targets(r, entity, user);
       break;
     }

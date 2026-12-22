@@ -5,9 +5,11 @@
 //
 // - **The plan** (`rtcw_tester_plan`): a level's steps in order, off its way through the map: reach
 //   the trigger that sets off a name, reach a place, use a named thing (a door, or a switch by its
-//   name or by what it sets off), or be carried to a place by what he stands on. A step is done
-//   when the player's box touches the trigger, comes within `kNear` of the place, the door has
-//   moved or the switch was pressed. What a plan names and the level lacks is a fault.
+//   name or by what it sets off), stand on a lift, be carried to a place by what he stands on,
+//   break a named thing, kill a named character where he is or lie in wait for him at a place, and
+//   go quietly or not. A step is done when the player's box touches the trigger, comes within
+//   `kNear` of the place, the door has moved, the switch was pressed, the thing is broken or the
+//   character dead. What a plan names and the level lacks is a fault.
 // - **Shut off**: when no way leads to the step's place he tries the switches he can get to, the
 //   nearest first, and waits `kSeeMs` for what each does. When there is none to try, or the step's
 //   trigger still sleeps, he hunts whoever of the enemy is left and can be got at, as many a level
@@ -43,17 +45,31 @@
 
 #include "core/prng.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_tester_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester_way.hpp"
 
 namespace shooters_edge::server {
 
-enum class RtcwTesterGoal : uint8_t { kTrigger, kPlace, kUse, kRide };
+enum class RtcwTesterGoal : uint8_t {
+  kTrigger,
+  kPlace,
+  kUse,
+  kBoard,
+  kRide,
+  kBreak,
+  kKill,
+  kSnipe,
+  kQuiet,
+  kLoud
+};
 
 struct RtcwTesterStep {
   RtcwTesterGoal goal = RtcwTesterGoal::kPlace;
-  // The trigger's target, a door's name, a switch's name or target; a place's is for people.
+  // The trigger's target, a door's name, a switch's or breakable's name or target, a character's
+  // name, the script of the lift he boards; a place's is for people.
   std::string_view name;
-  sh::Vec3f at;  // the place; where to stand to use a thing, when anywhere beside it will not do
+  sh::Vec3f at;  // the place; which of two triggers; where to stand to break a thing or to lie in
+                 // wait, or to use one when anywhere beside it will not do
 };
 
 // The way through the campaign's level `map`; empty when none is written down.
@@ -88,22 +104,23 @@ struct RtcwTester {
   bool hides = false;
   sh::Vec3f hide_at;
   int32_t hide_until = 0, hide_again_at = 0;
-  int32_t barred = -1;           // the entity in his way
-  float side = 1;                // which way he steps aside, 1 the right
-  bool pressed = false;          // the use key was down in his last command
-  int32_t shots = 0;             // commands with the trigger down
-  int32_t used = -1;             // the thing his last press of the use key met
-  int32_t hunted = -1;           // whom he hunts: a client slot
-  int32_t tries = -1;            // the switch he tries, the step being shut off
-  int32_t tried_at = 0;          // level ms he last pressed one
-  int32_t tries_since = 0;       // level ms he came up to the one he tries
-  int32_t led_at = 0;            // level ms a way last led on
-  int32_t hunts_until = 0;       // level ms: the step is shut off, and he hunts meanwhile
-  int32_t waits_until = 0;       // level ms he stands still till, by whoever runs him
-  bool checked = false;          // the plan's names were looked up
-  bool cut = false;              // he asked for the scene to end
-  int32_t lost = 0;              // times he found no way
-  std::vector<int32_t> step_ms;  // level ms each step was done at
+  int32_t barred = -1;      // the entity in his way
+  float side = 1;           // which way he steps aside, 1 the right
+  bool pressed = false;     // the use key was down in his last command
+  int32_t shots = 0;        // commands with the trigger down
+  int32_t used = -1;        // the thing his last press of the use key met
+  int32_t hunted = -1;      // whom he hunts: a client slot
+  int32_t tries = -1;       // the switch he tries, the step being shut off
+  int32_t tried_at = 0;     // level ms he last pressed one
+  int32_t tries_since = 0;  // level ms he came up to the one he tries
+  int32_t led_at = 0;       // level ms a way last led on
+  int32_t hunts_until = 0;  // level ms: the step is shut off, and he hunts meanwhile
+  int32_t waits_until = 0;  // level ms he stands still till, by whoever runs him
+  bool checked = false;     // the plan's names were looked up
+  RtcwTesterManner manner = RtcwTesterManner::kLoud;  // how he goes about it, by the plan
+  bool cut = false;                                   // he asked for the scene to end
+  int32_t lost = 0;                                   // times he found no way
+  std::vector<int32_t> step_ms;                       // level ms each step was done at
   std::string fault;
   ge::core::Rng dice = ge::core::make_rng(1);
 };
