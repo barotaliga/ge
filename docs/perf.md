@@ -258,6 +258,13 @@ renderer on Mesa's llvmpipe), plays it at 259 fps; ours draws it at 180 to 190 f
 | The modern look's far land built on a thread of its own beside the rest of the load, and taken when the world is made (`WorldDraw::far_build`) | Quake `demo1` on the M3 Max at `r_quality 5`: 1.49 → 1.29 s (`load.read.sky` 281 → 66 ms) | `client/world_draw_read.cpp`, `world_draw_build.cpp` |
 | The enhanced cache's pictures unpacked side by side: a map's textures each a band of the bake pool (`TextureSource` is asked from several threads), the models' skins on threads of their own (the far land holds the pool then); and a skin's place in the atlas settled by the sizes alone, so each is redrawn once | Quake `demo1` with an enhanced cache at `r_quality 5`, container: `load.read` 3.2-3.8 → 1.1-1.2 s with the row above (textures 0.77-0.91 → 0.30-0.36 s, models 1.40-1.52 → 0.69-0.76 s), `load.world` 5.6-6.6 → 4.0-4.6 s | `brush/app/draw_data_atlas.cpp`, `client/world_models_read.cpp` |
 
+A frame of the same demo (`four` at `r_quality 1`, 480x270, container, means over the run, before
+and after on a quiet machine):
+
+| What changed | Before → after | Where |
+| --- | --- | --- |
+| A torn piece's limp body holds its own bones, points and joints alone (`part_of`). It kept the whole body's, so every piece swept and solved a full figure at every step | `world.gore.step` 0.64 → 0.16 ms, `world.gore` 0.85 → 0.35, `world` 3.9-4.0 → 3.2-3.6; the run's digest unchanged | `client/ragdoll_gore.cpp` |
+
 What is left of the load is the materials' read and scene (~0.65 s) and the materials' own
 pipelines.
 
