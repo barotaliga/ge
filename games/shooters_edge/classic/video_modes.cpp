@@ -47,6 +47,11 @@ bool read_mode_word(std::string_view word, int& w, int& h, int& hz) {
 // While the settings are registered, or a game's start configs run, no change moves the window.
 int quiet = 0;
 
+// The window's settings (engine/platform/window_cvars.hpp), which no game loaded in it changes.
+constexpr std::string_view kWindowSettings[] = {
+    "vid_modelist", "vid_fullscreen", "vid_fullscreen_last", "vid_display",
+    "vid_geometry", "vid_noborder",   "vid_alwaysontop",     "vid_noresize"};
+
 void apply(con::Console& c, const ClassicModeSettings& s) {
   if (quiet > 0) return;
   con::Cvars& v = c.cvars();
@@ -115,6 +120,17 @@ std::string classic_geometry_with_size(std::string_view geometry, int width, int
 ClassicModeQuiet::ClassicModeQuiet() { ++quiet; }
 
 ClassicModeQuiet::~ClassicModeQuiet() { --quiet; }
+
+ClassicWindowHeld::ClassicWindowHeld(con::Console& c) : c_(c) {
+  for (const std::string_view name : kWindowSettings)
+    if (const con::Cvar* v = c.cvars().find(name)) was_.emplace_back(name, v->value);
+}
+
+ClassicWindowHeld::~ClassicWindowHeld() {
+  for (const auto& [name, value] : was_)
+    if (const con::Cvar* v = c_.cvars().find(name); v != nullptr && v->value != value)
+      c_.cvars().set(name, value, con::Source::local);
+}
 
 void add_classic_mode_settings(con::Console& c, const ClassicModeSettings& s) {
   con::Cvars& v = c.cvars();
