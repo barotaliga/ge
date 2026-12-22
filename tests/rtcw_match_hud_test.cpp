@@ -1,0 +1,198 @@
+// ge:summary A Return to Castle Wolfenstein match's words, HUD, scoreboard and deaths told
+// ge:keywords rtcw multiplayer match-hud scoreboard obituary crosshair-name round-clock chat-wrap
+// ge:skill ui shooter
+// ge:test tests/rtcw_match_hud_test.cpp
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include "check.hpp"
+#include "rtcw_tape.hpp"
+#include "shooters_edge/rtcw/client/rtcw_match_screen.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_match_board.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_match_deaths.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_match_hud.hpp"
+
+namespace {
+
+namespace cl = shooters_edge::client;
+namespace cn = shooters_edge::net;
+namespace gc = ge::classic;
+namespace hud = shooters_edge::hud;
+using rtcw_tape::Tape;
+using rtcw_tape::Watch;
+
+constexpr int kProtocol = 60;
+
+// A match of two a side, begun at ten seconds, with one goal the Allies hold.
+struct Match : Tape<cn::RtcwMpRecords> {
+  Match() : Tape(kProtocol) {
+    auto& s = game.strings;
+    s[0] +=
+        "\\g_gametype\\5\\timelimit\\8\\g_redlimbotime\\30000\\g_bluelimbotime\\20000\\g_"
+        "voteFlags\\72";
+    s[13] = "10000";
+    s[15] = "\\numobjectives\\1";
+    s[18] =
+        "\\axis_desc\\Hold the wall\\allied_desc\\Breach the wall\\short_axis_desc\\Wall"
+        "\\short_allied_desc\\Breach";
+    s[24] = "\\status\\1";
+    s[36] = "\\gamestate\\0";
+    s[576] = "\\n\\Anna\\t\\1";
+    s[577] = "\\n\\Bo\\t\\2";
+    s[578] = "\\n\\Cid\\t\\1";
+    s[641] = "Upper Bunker";
+    now.player.persistant[3] = hud::kRtcwAxis;
+  }
+};
+
+// The list drawn for the newest frame of a playback.
+struct Drawn {
+  hud::RtcwMatchNow now;
+  hud::RtcwHudMemory memory;
+  hud::RtcwWords words;
+  hud::RtcwHudInput in;
+  hud::RtcwHudOps ops;
+  explicit Drawn(const cl::RtcwDemoView& v) : memory(v.hud) {
+    now.told = &v.match;
+    now.entities = v.entities;
+    in.player = &v.player;
+    in.memory = &memory;
+    in.words = &words;
+    in.time = v.time_ms;
+    in.match = &now;
+  }
+  bool over(std::string_view text) {
+    ops.clear();
+    hud::rtcw_match_over(in, ops);
+    return says(text);
+  }
+  bool says(std::string_view text) const {
+    return std::any_of(ops.begin(), ops.end(), [&](const hud::RtcwHudOp& op) {
+      return op.text.find(text) != std::string::npos;
+    });
+  }
+};
+
+struct DeathStep {
+  int32_t dead, by, cause;
+  std::string_view line, killer;
+};
+
+}  // namespace
+
+TEST(a_matchs_texts_and_words_reach_the_hud) {
+  Match t;
+  t.begin();
+  t.tick();
+  t.tick({"tinfo 1 65 1 0 1 90 0 0", "chat \"Anna: over here\"", "print \"Bo joined\n\"",
+          "cp \"Reinforcements\" 2", "scores 2 5 7 1 12 40 3 0 0 2 0 0 3 48 2 0 0 0 1"});
+  Watch play(std::move(t.file));
+  play.next();
+  const cl::RtcwDemoView& v = play.next();
+  CHECK(v.match.texts != nullptr);
+  const hud::RtcwMatchTexts& m = *v.match.texts;
+  CHECK(m.goals.size() == 1 && m.goals[0].holder == 1 && m.goals[0].brief[0] == "Wall");
+  CHECK(m.players[1].name == "Bo" && m.players[1].side == hud::kRtcwAllies);
+  CHECK(m.votable == (hud::kRtcwVoteKick | hud::kRtcwVoteNext));
+  CHECK(m.places[1] == "Upper Bunker");
+  CHECK(v.match.mates.size() == 1 && v.match.mates[0].health == 90);
+  CHECK(v.match.looked_client == 1 && v.match.looked_health == 65);
+  CHECK(v.match.rows.size() == 2 && v.match.rows[0].score == 12);
+  CHECK(v.match.side_scores[0] == 5 && v.match.side_scores[1] == 7);
+  CHECK(v.match.chat.size() == 1 && v.match.notices.size() == 1);
+
+  Drawn d(v);
+  CHECK(d.over("7:59"));
+  CHECK(d.over("Upper Bunker"));
+  CHECK(d.says("Reinforcements"));  // told with its weight, it stands two seconds longer
+  d.in.time += 6500;
+  CHECK(d.over("Reinforcements"));
+  d.in.time += 1000;
+  CHECK(!d.over("Reinforcements"));
+}
+
+TEST(the_sides_list_and_the_chat_go_by_their_settings) {
+  Match t;
+  t.begin();
+  t.tick();
+  t.tick({"tinfo 1 65 1 0 1 90 0 0", "chat \"Anna: over here\""});
+  Watch play(std::move(t.file));
+  play.next();
+  Drawn d(play.next());
+  const auto said = [&d] {
+    d.ops.clear();
+    hud::rtcw_match_under(d.in, d.ops);
+    return d.says("over here");
+  };
+  CHECK(d.over("Upper Bunker") && said());
+  d.in.on.side_list = 1;
+  CHECK(!d.over("Upper Bunker") && d.says(" 90"));
+  d.in.on.side_list = 0;
+  CHECK(!d.over(" 90"));
+  d.in.on.chat_rows = 0;
+  CHECK(!said());
+}
+
+TEST(the_board_stands_while_asked_for_and_fades) {
+  Match t;
+  t.begin();
+  t.tick({"scores 2 5 7 1 12 40 3 0 0 2 0 0 3 48 2 0 0 0 1"});
+  Watch play(std::move(t.file));
+  Drawn d(play.next());
+  CHECK(hud::rtcw_match_board_solid(d.in) == 0);
+  d.now.board = true;
+  CHECK(hud::rtcw_match_board_solid(d.in) == 1);
+  hud::rtcw_match_board(d.in, 1, d.ops);
+  for (const std::string_view name : {"Anna", "Bo", "48"}) CHECK_MSG(d.says(name), "missing");
+}
+
+TEST(each_death_is_told_by_its_cause) {
+  Match t;
+  std::vector<std::string> strings(t.game.strings.begin(), t.game.strings.end());
+  const hud::RtcwMatchTexts texts = hud::rtcw_match_texts(strings);
+  constexpr int32_t kWorld = 1022, kFall = gc::kRtcwDeathFalling + 3;
+  const DeathStep steps[] = {
+      {0, 1, gc::kRtcwDeathMp40, "Anna^7 was killed by Bo^7's MP40", {}},
+      {1, 0, gc::kRtcwDeathDynamiteSplash, "Bo^7 was blasted by Anna^7's dynamite",
+       "You killed Bo"},
+      {2, 0, gc::kRtcwDeathLuger, "Cid^7 ^1WAS KILLED BY TEAMMATE^7 Anna",
+       "You killed ^1TEAMMATE^7 Cid"},
+      {0, 0, gc::kRtcwDeathGrenadeSplash, "Anna^7 dove on his own grenade.", {}},
+      {0, kWorld, kFall, "Anna^7 fell to his death.", {}},
+      {1, kWorld, gc::kRtcwDeathMachinegun, "Bo^7 was riddled by machinegun fire", {}},
+      {99, 0, 0, {}, {}},
+  };
+  for (const DeathStep& s : steps) {
+    const hud::RtcwDeathTold told = hud::rtcw_match_death(texts, s.dead, s.by, s.cause, 0);
+    CHECK_MSG(told.line == s.line && told.killer == s.killer, told.line);
+  }
+}
+
+TEST(the_crosshair_is_on_the_nearest_body_in_sight) {
+  std::vector<gc::RtcwEntityState> all(3);
+  constexpr int32_t kBody = 18 | 24 << 8 | (48 + 32) << 16;
+  for (int32_t n = 0; n < 3; ++n) {
+    gc::RtcwEntityState& e = all[size_t(n)];
+    e.number = n;
+    e.type = gc::kRtcwTypePlayer;
+    e.solid = kBody;
+    e.pos.base[0] = float(n) * 200;
+  }
+  const auto who = [&all](ge::shooter::Vec3f angles, const cl::RtcwClearLine& clear = {}) {
+    return cl::rtcw_under_crosshair(all, 0, {0, 0, 40}, angles, clear);
+  };
+  CHECK(who({}) == 1);
+  CHECK(who({0, 180, 0}) == -1);
+  all[1].solid = 0;  // fallen: seen past
+  CHECK(who({}) == 2);
+  CHECK(who({}, [](ge::shooter::Vec3f, ge::shooter::Vec3f) { return false; }) == -1);
+}
+
+TEST(a_long_line_of_chat_is_folded_in_its_colour) {
+  std::vector<hud::RtcwSaidLine> lines;
+  hud::rtcw_match_say(lines, "^2" + std::string(70, 'a') + " " + std::string(20, 'b'), 8, 5);
+  CHECK(lines.size() == 2);
+  CHECK(lines.back().text == "^2" + std::string(20, 'b') && lines.back().at == 5);
+}

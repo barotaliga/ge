@@ -208,9 +208,11 @@ void draw_stamina(const Draw& d) {
 }
 
 void draw_heat(const Draw& d) {
-  if (d.ps.weapon_heat == 0) return;
+  // A weapon that never heats has a heat of no meaning past the byte a snapshot carries.
+  const int32_t heat = d.ps.weapon_heat & 0xff;
+  if (heat == 0) return;
   constexpr float kEdge = 2;
-  const float full = float(d.ps.weapon_heat) / kByteFull;
+  const float full = float(heat) / kByteFull;
   const RtcwRect& at = d.item.at;
   put_fill(d.out, at, d.bar({1, 1, 1, 0.25F}));
   const RtcwRect inner{at.x + kEdge, at.y + kEdge, at.w - 2 * kEdge, at.h - 2 * kEdge};

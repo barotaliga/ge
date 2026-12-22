@@ -8,6 +8,7 @@
 //   the game's own 24 units.
 // - Over a level that is played, not watched, its pages open (rtcw_window_pages.hpp), and the word
 //   `notebook` opens the player's; a recording's level begins with nobody asked.
+// - The music is what the server directs (rtcw_music.hpp), its fades those of every sound.
 // - Between two snapshots the HUD's clock runs on with the window's, never back.
 //
 // ge:summary Return to Castle Wolfenstein's own screen: HUD, messages, fades, a scene's black bands
@@ -16,12 +17,16 @@
 // ge:test tests/rtcw_game_screen_test.cpp
 #pragma once
 
+#include <array>
 #include <filesystem>
 #include <memory>
 #include <string_view>
 
 #include "shooters_edge/client/game_screen.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hud_draw.hpp"
+#include "shooters_edge/rtcw/client/rtcw_match_screen.hpp"
+#include "shooters_edge/rtcw/client/rtcw_match_window.hpp"
+#include "shooters_edge/rtcw/client/rtcw_music.hpp"
 #include "shooters_edge/rtcw/client/rtcw_window_pages.hpp"
 
 namespace shooters_edge::client {
@@ -42,27 +47,41 @@ class RtcwGameScreen final : public GameScreen {
   bool draw_loading(ge::ui::DrawList& dl, std::string_view game, std::string_view map, int width,
                     int height) override;
 
-  PageAsk page() const override { return pages.ask(); }
-  bool page_input(const PageInput& in) override { return pages.input(in); }
+  void scores_key(bool held) override { match.scores_key = held; }
+  PageAsk page() const override { return match_pages.ask().up ? match_pages.ask() : pages.ask(); }
+  bool page_input(const PageInput& in) override {
+    return match_pages.ask().up ? match_pages.input(in) : pages.input(in);
+  }
   void draw_page(ge::ui::DrawList& dl, double t, int width, int height) override {
+    match_pages.draw(dl, t, width, height);
     pages.draw(dl, t, width, height);
   }
+
+  bool direct_music(const MusicHear& hear, MusicAsk& ask) override;
 
   hud::RtcwHudSwitches on;  // what the player turned on
   RtcwHudArt art;
   hud::RtcwHudOps ops;  // the list drawn last
   RtcwWindowPages pages;
+  RtcwMatchScreen match;  // a multiplayer match's share of the HUD
+  RtcwMatchWindow match_pages;
 
  private:
   void open_files();
   int32_t clock(const RtcwDemoView& view, double t);
+  int32_t frames_a_second(double t);
 
   const SearchPath* files_ = nullptr;
   const Screen2D* shared_2d_ = nullptr;
+  const std::map<std::string, std::string>* binds_ = nullptr;
+  ge::console::Console* console_ = nullptr;
   std::filesystem::path cache_;
   bool opened_ = false;
   int32_t told_ms_ = 0;  // the newest snapshot's time, and the window's clock when it came
   double told_at_ = 0;
+  RtcwMusicPlayer music_;
+  std::array<double, 4> drawn_at_{};  // the last frames', on the window's clock
+  size_t frames_ = 0;
   ScreenGraph graph_;
 };
 

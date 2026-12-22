@@ -50,6 +50,14 @@ inline void put_letters(RtcwHudOps& out, const RtcwRect& cell, std::string text,
   op.shadow = 2;
 }
 
+// The outline of `r`, one unit thick.
+inline void put_outline(RtcwHudOps& out, const RtcwRect& r, const RtcwTint& tint) {
+  put_fill(out, {r.x, r.y, r.w, 1}, tint);
+  put_fill(out, {r.x, r.y + r.h - 1, r.w, 1}, tint);
+  put_fill(out, {r.x, r.y, 1, r.h}, tint);
+  put_fill(out, {r.x + r.w - 1, r.y, 1, r.h}, tint);
+}
+
 // How many letters a line shows: a caret and the character after it are a colour, not letters.
 inline int shown_letters(std::string_view text) {
   int n = 0;

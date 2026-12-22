@@ -59,6 +59,7 @@ struct RtcwCue {
   RtcwChannel channel = RtcwChannel::kAuto;
   RtcwCueFrom from = RtcwCueFrom::kEntity;
   bool cuts = true;  // it ends what its channel plays (an echo doesn't)
+  float ahead = 64;  // how far from the ears kToward puts it
 };
 
 struct RtcwCueShake {
@@ -72,8 +73,17 @@ struct RtcwHeard {
   std::vector<RtcwCueShake> shakes;
 };
 
+// The events that only a match has, past every number of the campaign's.
+enum RtcwMatchEvent : int32_t {  // NOLINT(performance-enum-size): compared with the state's 32 bits
+  kRtcwMatchOnly = 1000,
+  kRtcwMatchGunMended = kRtcwMatchOnly + 37,
+  kRtcwMatchToldOne = kRtcwMatchOnly + 69,  // a sound for one player's ears
+  kRtcwMatchGunFlesh = kRtcwMatchOnly + 141,
+  kRtcwMatchGunWall = kRtcwMatchOnly + 142,
+};
+
 struct RtcwSoundAsk {
-  int32_t event = 0;  // its number, the sequence bits taken off
+  int32_t event = 0;  // the campaign's number or a RtcwMatchEvent, the sequence bits taken off
   int32_t parm = 0;
   int32_t weapon = 0;  // the entity's, or a missile's
   ge::classic::RtcwCastCharacter who = ge::classic::RtcwCastCharacter::kNone;
@@ -85,6 +95,7 @@ struct RtcwSoundAsk {
   bool scripted_gun = false;    // the player's mounted gun makes its own sounds (`gun_fx`)
   bool already_firing = false;  // a flamethrower that burned a frame ago
   bool low_throw = false;       // a grenade rolled, not thrown
+  bool match = false;           // multiplayer: its items and its own sounds
   float distance = 0;           // from the eye
   uint32_t roll = 0;
 };
@@ -111,7 +122,7 @@ struct RtcwWallHit {
 void rtcw_wall_heard(const RtcwWallHit& hit, RtcwHeard& out);
 
 struct RtcwWeaponSounds {
-  int32_t weapon = 0;
+  int32_t weapon = 0;             // or a tool (RtcwHeldTool)
   std::string_view fire[2] = {};  // one of them by chance
   std::string_view echo = {};
   std::string_view last = {};  // the clip's last round
@@ -122,12 +133,15 @@ struct RtcwWeaponSounds {
 };
 // The weapon's row; all empty for one that makes none of these.
 const RtcwWeaponSounds& rtcw_weapon_sounds(int32_t weapon);
+// The echo of its shots from afar, a match's own where it has one.
+std::string_view rtcw_weapon_echo(int32_t weapon, bool match);
 
 inline constexpr std::string_view kRtcwSwitchSound = "sound/weapons/change.wav",
                                   kRtcwSpinUpSound = "sound/weapons/venom/venomsu1.wav",
                                   kRtcwSpinDownSound = "sound/weapons/venom/venomsd1.wav",
                                   kRtcwNoAmmoSound = "sound/weapons/noammo.wav",
                                   kRtcwPowerEndsSound = "sound/items/wearoff.wav",
+                                  kRtcwDynamiteTicks = "sound/multiplayer/dynamite_01.wav",
                                   kRtcwTalkSound = "sound/player/talk.wav";
 
 // The tick of a grenade held with its pin out, as its time left passes from `before_ms` to

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "console/console.hpp"
 #include "shooters_edge/menu/main_menu.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
@@ -53,6 +54,16 @@ void focus(ui::Menu& m, std::string_view id) {
     if (page.items[i].id == id) page.focus = static_cast<int>(i);
 }
 
+// The page `id` opened and filled as the window does it.
+void opened(ui::Menu& m, std::string_view id, const std::vector<std::string>& maps = {}) {
+  menu::Host host;
+  host.table = &menu::rtcw_menu();
+  host.maps = maps;
+  host.reading = true;
+  m.open(id);
+  host.table->fill(host, *m.page(id));
+}
+
 }  // namespace
 
 TEST(the_root_s_words_stand_either_side_of_the_emblem) {
@@ -77,7 +88,7 @@ TEST(the_root_s_words_stand_either_side_of_the_emblem) {
 
 TEST(escape_in_a_level_opens_a_strip_over_the_game) {
   ui::Menu m = menu::build_menu(menu::rtcw_menu());
-  m.open(menu::rtcw_menu().in_level);
+  opened(m, menu::rtcw_menu().in_level);
   menu::OwnLookFrame frame;
   frame.in_level = frame.level_page = true;
   const menu::RtcwLookPage p = menu::rtcw_look_page(m, letters(), frame);
@@ -87,6 +98,47 @@ TEST(escape_in_a_level_opens_a_strip_over_the_game) {
   CHECK(p.items.front().x == 36 && p.items.back().x + p.items.back().w == 606);
   // Nothing under the strip.
   for (const gn::MenuPiece& piece : p.pieces) CHECK(piece.rect.y + piece.rect.h <= 128);
+}
+
+TEST(the_strip_offers_saves_in_the_campaign_and_sides_and_votes_in_a_match) {
+  ui::Menu m = menu::build_menu(menu::rtcw_menu());
+  menu::rtcw_menu_now() = {.match = true, .players = {{5, "Hans"}, {7, "Joe Doe"}}};
+  opened(m, "game");
+  const ui::Page& strip = m.top();
+  CHECK(strip.items.size() == 6 && strip.items[0].id == "sides" && strip.items[1].id == "vote");
+  opened(m, "vote", {"escape1", "mp_beach", "mp_depot"});
+  ui::Page& vote = *m.page("vote");
+  const ui::Item* map = vote.find("map");
+  CHECK(map != nullptr && map->choices == (std::vector<std::string>{"mp_beach", "mp_depot"}));
+  ge::console::Console console;
+  std::string asked;
+  console.add_command("cmd", "cmd: test", [&](ge::console::Console&, const ge::console::Args& a) {
+    asked.clear();
+    for (size_t i = 1; i < a.size(); ++i) asked += std::string(a[i]) + " ";
+  });
+  menu::Host host;
+  host.console = &console;
+  host.table = &menu::rtcw_menu();
+  vote.find("who")->choice = 1;
+  CHECK(host.table->act(host, m, {ui::EventKind::activated, "vote", "ask_kick"}));
+  CHECK_MSG(asked == "callvote clientkick 7 ", asked);
+  vote.find("type")->choice = 1;
+  CHECK(host.table->act(host, m, {ui::EventKind::activated, "vote", "ask_type"}));
+  CHECK_MSG(asked == "callvote g_gametype 6 ", asked);
+  // Only what the server lets be voted on can be picked.
+  using namespace shooters_edge::hud;
+  menu::rtcw_menu_now().votable = kRtcwVoteKick | kRtcwVoteNext;
+  opened(m, "vote", {"mp_beach"});
+  for (const char* row : {"map", "ask_map", "type", "ask_type", "restart", "start", "swap"})
+    CHECK_MSG(vote.find(row)->disabled, row);
+  for (const char* row : {"who", "ask_kick", "next"}) CHECK_MSG(!vote.find(row)->disabled, row);
+  menu::rtcw_menu_now().votable = 0;
+  opened(m, "game");
+  CHECK(m.top().items[1].disabled);
+  menu::rtcw_menu_now() = {};
+  opened(m, "game");
+  CHECK(m.top().items.size() == 6 && m.top().items[0].id == "save" &&
+        m.top().items[1].id == "load");
 }
 
 TEST(a_page_of_keys_has_its_tabs_on_the_strip_and_back_in_the_corner) {

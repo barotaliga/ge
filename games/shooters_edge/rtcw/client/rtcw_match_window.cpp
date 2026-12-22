@@ -1,0 +1,166 @@
+// A match's pages in the window (rtcw_match_window.hpp).
+//
+// ge:summary Return to Castle Wolfenstein's match pages over the window: opened, their words, drawn
+// ge:keywords rtcw multiplayer rtcwmatchwindow openlimbomenu mp_quickmessage voicechat limbomessage
+// ge:skill ui shooter
+// ge:test tests/rtcw_match_pages_test.cpp
+#include "shooters_edge/rtcw/client/rtcw_match_window.hpp"
+
+#include <utility>
+#include <vector>
+
+#include "console/console.hpp"
+#include "gen3/keys.hpp"
+#include "gen3/menu_show.hpp"
+#include "gen3/text.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_page_keys.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+namespace g3 = ge::gen3;
+namespace gc = ge::classic;
+
+constexpr size_t kKeptSide = 3;
+
+}  // namespace
+
+RtcwMatchWindow::RtcwMatchWindow(g3::PictureBook& art, ge::console::Console* console)
+    : pages(host()), art_(art), console_(console) {
+  if (console_ != nullptr) add_words();
+}
+
+menu::RtcwMatchPagesHost RtcwMatchWindow::host() {
+  menu::RtcwMatchPagesHost h;
+  h.menus.set = [this](std::string_view name, const std::string& value) {
+    if (console_ != nullptr) console_->execute(std::string(name) + " \"" + value + "\"");
+  };
+  h.menus.command = [this](const std::string& line) {
+    if (console_ != nullptr) console_->execute(line);
+  };
+  h.frame.setting = [this](std::string_view name) {
+    if (console_ == nullptr) return std::string();
+    const ge::console::Cvar* cvar = std::as_const(*console_).cvars().find(name);
+    return cvar != nullptr ? cvar->value : std::string();
+  };
+  h.film = [this](const std::string& name) {
+    std::string bytes;
+    return open_ && open_(g3::film_path(name), bytes);
+  };
+  return h;
+}
+
+void RtcwMatchWindow::add_words() {
+  using ge::console::Args, ge::console::Console;
+  console_->add_command("openlimbomenu",
+                        "openlimbomenu: Opens the page to pick a side, a class and a weapon.",
+                        [this](Console&, const Args&) { open_sides(); });
+  console_->add_command("closelimbomenu", "closelimbomenu: Puts that page away.",
+                        [this](Console&, const Args&) {
+                          if (pages.sides_up()) pages.close();
+                        });
+  console_->add_command(
+      "mp_quickmessage", "mp_quickmessage: Opens the list of things to say.",
+      [this](Console&, const Args&) {
+        if (joined_ && !pages.sides_up())
+          pages.open_messages(say_by_number ? menu::kRtcwSayListByNumber : menu::kRtcwSayList);
+      });
+  const auto call = [this](const char* word, const char* help, std::string_view ask) {
+    console_->add_command(word, help, [this, ask](Console& c, const Args& a) {
+      if (joined_ && a.size() == 2) c.execute(std::string(ask) + " " + a[1]);
+    });
+  };
+  call("voicechat", "voicechat <call>: Calls something out to everyone in the match.", "cmd vsay");
+  call("voiceteamchat", "voiceteamchat <call>: Calls something out to your side.", "cmd vsay_team");
+  console_->add_command("limbomessage",
+                        "limbomessage <side> <class> <weapon>: Says what you will come back as.",
+                        [this](Console&, const Args& a) {
+                          constexpr size_t kWords = 4;
+                          if (a.size() != kWords) return;
+                          told = "You will spawn as an " + a[1] + " " + a[2] + " with a " + a[3];
+                          told += '.';
+                          told_at = now_ms_;
+                        });
+}
+
+void RtcwMatchWindow::read(const g3::ScriptOpen& open) {
+  open_ = open;
+  films_ = {};
+  pages.read(open, nullptr);  // the campaign's packs lay out none: nothing opens
+}
+
+void RtcwMatchWindow::close() {
+  pages.close();
+  films_ = {};
+  joined_ = called_ = false;
+  told.clear();
+}
+
+void RtcwMatchWindow::open_sides() {
+  if (joined_) pages.open_sides(side_);
+}
+
+void RtcwMatchWindow::follow(const RtcwDemoView& view, int32_t now_ms) {
+  const gc::RtcwPlayerState& me = view.player;
+  joined_ = true;
+  now_ms_ = now_ms;
+  const int32_t side = me.persistant[kKeptSide];
+  side_ = (me.move_flags & gc::kRtcwFlagFollow) != 0 ? 0 : side;
+  pages.tell(view.match.texts, view.match.chat);
+  const bool over = me.move_type == gc::kRtcwMoveIntermission;
+  const bool begins = view.match.texts && view.match.texts->counts_to != 0;
+  const bool wanted =
+      !over && ((me.move_flags & gc::kRtcwFlagLimbo) != 0 || side == hud::kRtcwWatchers || begins);
+  if (std::exchange(called_, wanted) == wanted || !pops_up) return;
+  if (wanted)
+    open_sides();
+  else if (pages.sides_up())
+    pages.close();
+}
+
+bool RtcwMatchWindow::input(const PageInput& ask) {
+  if (!pages.up() || ask.queue == nullptr) return false;
+  if (rtcw_page_pointer(ask, pointer_x_, pointer_y_)) pages.pointer(pointer_x_, pointer_y_);
+  bool escape = false;
+  rtcw_page_keys(ask, [&](int32_t key, bool down, std::string_view /*name*/) {
+    if (key < 0 || !pages.up()) return;
+    escape = escape || (key == g3::kKeyyEscape && down);
+    pages.key(key, down);
+  });
+  return escape;
+}
+
+void RtcwMatchWindow::draw(ge::ui::DrawList& dl, double t, int width, int height) {
+  if (!pages.up()) return;
+  const auto now = int32_t(int64_t(t * 1000));
+  pages.advance(now);
+  std::vector<g3::MenuPiece> pieces;
+  pages.draw(pieces);
+  const g3::ScreenField field = rtcw_page_field(width, height);
+  const g3::FilmRead read = [this](std::string_view path, std::string& bytes) {
+    return open_ && open_(std::string(path), bytes);
+  };
+  const g3::MenuPieceHook film = [&](const g3::MenuPiece& piece, const g3::FieldFit& fit) {
+    if (piece.kind != g3::MenuPieceKind::film) return;
+    const int32_t playing =
+        g3::film_play(films_, read, piece.picture, 0, 0, 0, 0, g3::kFilmLoop, now);
+    if (playing < 0) return;
+    g3::film_run(films_, playing, now);
+    const ge::ui::Image* frame = g3::film_picture(films_, playing);
+    if (frame == nullptr) return;
+    ge::ui::Box box;
+    box.rect = fit({piece.rect.x, piece.rect.y, piece.rect.w, piece.rect.h});
+    box.fill = ge::ui::solid({1, 1, 1, 1});
+    box.image = frame;
+    box.uv = {0, 0, float(frame->width), float(frame->height)};
+    box.feather = 0;
+    dl.box(box);
+  };
+  g3::draw_menu_pieces(dl, art_, pages.fonts(), pieces, field, g3::FieldSide::middle, film);
+  if (pages.sides_up()) draw_rtcw_page_pointer(dl, art_, field, pointer_x_, pointer_y_);
+}
+
+}  // namespace shooters_edge::client
