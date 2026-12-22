@@ -1,7 +1,7 @@
 // The way through's keys (way_keys.hpp).
 //
-// ge:summary Keycard hatches: the walls a key's lock turns away, shut until the key is held
-// ge:keywords way_key_hatches trigger_usekey func_rotate_door func_movewall keycard hatch
+// ge:summary Quake's keys: where one lies now; keycard hatches shut until the key is held
+// ge:keywords way_key_hatches way_keys_follow trigger_usekey func_rotate_door func_movewall
 // ge:skill shooterbots bots
 // ge:test tests/shooters_edge_companion_test.cpp
 #include "bot/brain/way_keys.hpp"
@@ -19,6 +19,35 @@ bool way_quake_keys(const std::vector<EntityBlock>& blocks) {
     if (cn && std::strncmp(cn, "item_key", 8) == 0) return true;
   }
   return false;
+}
+
+int way_key_lying(const BotView& s, sh::Vec3f at) {
+  constexpr float kNear = 64;  // items fall to the floor under where the map puts them
+  int found = -1;
+  float best = kNear;
+  for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+    if (d.free || d.modelindex <= 0 || d.solid == sh::kSolidBsp) continue;
+    const float away = way_parts::dist(d.origin, at);
+    if (away >= best) continue;
+    best = away;
+    found = e;
+  }
+  return found;
+}
+
+void way_keys_follow(WayThrough& w, const NavGraph& g, const BotView& s) {
+  constexpr float kMoved = 32, kTall = 32, kWide = 16, kUnder = 24;
+  for (WayStep& st : w.steps) {
+    if (st.kind != WayKind::key || st.done || st.lies < 0) continue;
+    const sh::Edict& key = s.sv.edicts[static_cast<size_t>(st.lies)];
+    if (key.free || key.modelindex <= 0) continue;  // out of his sight, or taken
+    const sh::Vec3f was{(st.lo.x + st.hi.x) / 2, (st.lo.y + st.hi.y) / 2, st.lo.z};
+    if (way_parts::dist(key.origin, was) < kMoved) continue;
+    st.lo = {key.origin.x - kWide, key.origin.y - kWide, key.origin.z};
+    st.hi = {key.origin.x + kWide, key.origin.y + kWide, key.origin.z + kTall};
+    st.node = way_node_in(g, {st.lo.x, st.lo.y, st.lo.z - kUnder}, st.hi);
+  }
 }
 
 void way_key_hatches(WayThrough& w, const BotView& s, const std::vector<EntityBlock>& blocks,

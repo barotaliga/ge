@@ -121,6 +121,10 @@ inline bool deep_drop(const NavGraph& g, int32_t a, int32_t b) {
 // the takeoff's look, `gap_takeoff`, still gives the gap up when no jump from the lip lands).
 inline bool hops_gaps(const Pilot& p) { return p.set.jumper.gaps || p.set.jumper.gap_build_s >= 0; }
 
+// Whether a walk into a jump's start over the mover `ent` (-1: none) is run as one with the jump:
+// a door that stands open, sunk under his feet or over his head (pilot_movers.cpp).
+bool runs_past(const Pilot& p, const PilotSense& s, int32_t ent);
+
 // THE ROUTE FOLLOWED (pilot_route.cpp).
 bool reached(const Pilot& p, const PilotSense& s, int32_t n);
 bool passed(const Pilot& p, const PilotSense& s, size_t k);
@@ -157,6 +161,7 @@ bool circling(Pilot& p, const PilotSense& s, float vh, float speed, float err, f
 
 // THE RUN-UP AND THE JUMP (pilot_jump.cpp).
 void missed_jump(Pilot& p, NavExtraLink j);
+bool over_harm(const NavGraph& g, Vec3f S, Vec3f T);  // its way over lava or slime
 float flip_lead_s(const Pilot& p);
 float view_when_keys_land(const Pilot& p, float want, int msec);
 bool flip_ahead(const Pilot& p, const PilotSense& s, float& back, float& v);

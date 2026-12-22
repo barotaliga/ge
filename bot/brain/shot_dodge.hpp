@@ -1,0 +1,37 @@
+// A SHOT SEEN COMING IS STEPPED OUT OF (`shotdodge`): a rocket, a grenade, a monster's bolt in his
+// view whose course passes near where he will be is watched for a moment, a person's reaction, and
+// then the side key takes him off its line until it has gone by. The side is the one he is on
+// already, the other when a wall or a drop stands there. Before it he walked through every shot
+// that was not part of his fight's own weaving (e1m7: Chthon's fire took 40 to 65 a ball).
+//
+// What he knows of a shot is what a client sees: its model, and its places one after another, off
+// which its course is worked out. One behind his back or behind a wall is not known.
+//
+// The keys are left alone in the air, in water, on a ride and on a proven jump.
+//
+// ge:summary Sidestepping a shot in flight he can see: rockets, grenades, monsters' bolts
+// ge:keywords shot-dodge shotdodge sidestep incoming rocket grenade lavaball bolt projectile avoid
+// ge:skill shooterbots bots
+// ge:test tests/shooterbots_shot_dodge_test.cpp
+#pragma once
+
+#include "bot/brain/bot_view.hpp"
+#include "bot/brain/fighter.hpp"
+#include "shooter/usercmd.hpp"
+
+namespace ge::shooterbots {
+
+// Where a shot at `at` with course `v` passes a player at `self` running at `run`, on the plan:
+// in `in_s` seconds (negative: gone by), his place then less the shot's (`off`).
+struct ShotPass {
+  double in_s = -1;
+  ge::shooter::Vec3f off;
+};
+ShotPass shot_pass(ge::shooter::Vec3f at, ge::shooter::Vec3f v, ge::shooter::Vec3f self,
+                   ge::shooter::Vec3f run);
+
+// The shots in view taken in, and the step off the soonest one's line on `cmd` (its axes alone).
+// True when the keys are taken.
+bool shot_dodge(Fighter& f, const BotView& s, int me, double t, ge::shooter::MoveCmd& cmd);
+
+}  // namespace ge::shooterbots

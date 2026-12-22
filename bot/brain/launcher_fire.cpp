@@ -24,6 +24,11 @@ namespace ai = ge::ai;
 
 namespace {
 
+constexpr int32_t kItQuad = 4194304;  // the quad's IT_ bit
+constexpr float kMuzzleSway = 12;     // how far beside his line a shot may leave on the run, units
+constexpr float kBlastOut = 240;      // a blast hurts nobody this far from it, units
+constexpr float kLeapRoom = 80;  // a blast bursts this far past a leaping monster's reach, units
+
 float dist(sh::Vec3f a, sh::Vec3f b) {
   const sh::Vec3f d = a - b;
   return std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
@@ -59,11 +64,36 @@ sh::Vec3f lob_impact(const ge::shooterbots::BotView& s, int me, sh::Vec3f from, 
 bool lob_lands(const Fighter& f, const ge::shooterbots::BotView& s, int me, sh::Vec3f from,
                sh::Vec3f angles, sh::Vec3f spot) {
   const sh::Vec3f hit = lob_impact(s, me, from, angles);
-  return dist(hit, spot) <= kLobReach && dist(hit, from) >= kBlastNear &&
+  return dist(hit, spot) <= kLobReach && dist(hit, from) >= f.blast_near &&
          !mate_near(f, s, hit, kBlastClear);
 }
 
 }  // namespace
+
+bool blast_bursts_near(const Fighter& f, const ge::shooterbots::BotView& s, int me,
+                       sh::Vec3f angles, float reach) {
+  if (!f.features[sb::Feature::blastsafe]) return false;
+  const ge::shooter::WorldEntity& self = s.world.entities[static_cast<size_t>(me)];
+  const sh::ViewAxes ax = sh::angle_vectors(angles);
+  const sh::Vec3f fwd = ax.forward;
+  const sh::Vec3f mid{self.origin.x, self.origin.y, self.origin.z + 4};
+  const sh::Vec3f eye{self.origin.x, self.origin.y, self.origin.z + 22};
+  // From where the shot leaves too (16 over the origin, 8 ahead): a lip the eye clears may
+  // still take the rocket.
+  const sh::Vec3f muzzle{self.origin.x + fwd.x * 8, self.origin.y + fwd.y * 8,
+                         self.origin.z + 16 + fwd.z * 8};
+  // And a hand's breadth to each side: running, his shot leaves from beside where he looked, and
+  // a corner the eye just clears takes it (e2m5: a rocket at an ogre far off, 66 units out).
+  for (const sh::Vec3f from :
+       {eye, muzzle, muzzle + ax.right * kMuzzleSway, muzzle - ax.right * kMuzzleSway}) {
+    const sh::HullTrace tr =
+        sh::trace_move(s.sv, from, {}, {}, from + fwd * reach, sh::kTraceMissile, me);
+    if (dist(tr.endpos, mid) < f.blast_near) return true;
+  }
+  // A lob leaves from his waist and up: a step or a sill the eye clears throws it back at him
+  // (e2m2's stair: his own grenade came back down it at him).
+  return f.bot.lob && dist(lob_impact(s, me, self.origin, angles), mid) < f.blast_near;
+}
 
 // THE ROCKET AFTER HIM (`afterfire`): the one aimed at gone from sight within kAfter_s, the
 // aim holding where he is carried, the launcher up and its refire over: fired once the
@@ -90,7 +120,7 @@ void after_fire(Fighter& f, const ge::shooterbots::BotView& s, int me, const Sta
   const sh::HullTrace tr =
       sh::trace_move(s.sv, eye, {}, {}, eye + fwd * held->range, sh::kTraceMissile, me);
   const sh::Vec3f burst = tr.endpos;
-  if (dist(burst, him) > kAfterReach || dist(burst, self.origin) < kBlastNear ||
+  if (dist(burst, him) > kAfterReach || dist(burst, self.origin) < f.blast_near ||
       blast_bursts_near(f, s, me, cmd.angles, held->range) || mate_near(f, s, burst, kBlastClear))
     return;
   cmd.buttons = static_cast<uint8_t>(cmd.buttons | sh::kButtonAttack);
@@ -120,7 +150,7 @@ void ear_fire(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats
           sh::trace_move(s.sv, eye, {}, {}, eye + fwd * held->range, sh::kTraceMissile, me).endpos;
       back = burst - fwd * 8.f;
       traced = true;
-      if (dist(burst, self.origin) < kBlastNear || mate_near(f, s, burst, kBlastClear) ||
+      if (dist(burst, self.origin) < f.blast_near || mate_near(f, s, burst, kBlastClear) ||
           blast_bursts_near(f, s, me, cmd.angles, held->range))
         return;
     }
@@ -222,6 +252,135 @@ void lob_fire(Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats
   cmd.buttons = static_cast<uint8_t>(cmd.buttons | sh::kButtonAttack);
   f.lob_on = false;
   f.stats.lob_shots++;
+}
+
+void blast_ask_held(const Fighter& f, const ge::shooterbots::BotView& s, int me, const Stats& st,
+                    double t, sh::MoveCmd& cmd) {
+  if ((cmd.buttons & sh::kButtonAttack) == 0) return;
+  const int asked = cmd.impulse != 0              ? cmd.impulse
+                    : t - f.impulse_at < kThink_s ? f.asked_weapon
+                                                  : 0;
+  for (const BotWeapon& w : f.arsenal->weapons)
+    if (w.number == asked && w.blast && w.bit != st.weapon &&
+        blast_bursts_near(f, s, me, cmd.angles, w.range))
+      cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonAttack);
+}
+
+float blast_room(const Fighter& f, const ge::shooterbots::BotView& s, const sb::Contact* c) {
+  if (!f.range_fall || c == nullptr) return f.blast_near;
+  const auto model = static_cast<size_t>(s.world.entities[static_cast<size_t>(c->ent)].modelindex);
+  const bool blast_only = f.arsenal->blast_only != nullptr && model < s.models.size() &&
+                          f.arsenal->blast_only(s.models[model]);
+  if (blast_only) return f.blast_near;
+  // One that leaps is on him before the shot is: past its reach and a stride more (e1m5: grenades
+  // at a fiend 291 away burst at his own feet).
+  const float reach = f.arsenal->keep_off != nullptr && model < s.models.size()
+                          ? f.arsenal->keep_off(s.models[model]) + kLeapRoom
+                          : 0;
+  return std::fmax(std::fmax(kLobClosing, f.blast_near), reach);
+}
+
+// The quad: his own blast hurts him fourfold (e1m6, e2m5: a rocket at an ogre running at him burst
+// 120 from him and killed him from 69 health), so he keeps it further off.
+void blast_rooms(Fighter& f, const ge::shooterbots::BotView& s, const Stats& st,
+                 const sb::Contact* c) {
+  f.blast_near = (st.items & kItQuad) != 0 ? kBlastNearQuad : kBlastNear;
+  // Low on health he keeps it as far off as costs him half of what he has left at the most (half a
+  // blast's 120 less a quarter a unit): e4m3 twice, 27 health of his own grenade with 20 left.
+  if (f.range_fall && st.health > 0)
+    f.blast_near = std::fmax(f.blast_near, kBlastOut - 2 * static_cast<float>(st.health));
+  f.lob_room = blast_room(f, s, c);
+  f.foe_undead = false;
+  if (f.range_fall && c != nullptr && f.arsenal->blast_only != nullptr) {
+    const int m = s.world.entities[static_cast<size_t>(c->ent)].modelindex;
+    f.foe_undead = m > 0 && static_cast<size_t>(m) < s.models.size() &&
+                   f.arsenal->blast_only(s.models[static_cast<size_t>(m)]);
+  }
+}
+
+float blast_margin(const Fighter& f, const Stats& st, const BotWeapon& w) {
+  // Against one only a blast puts down no other gun will do meanwhile: taken up as soon as it may
+  // be fired (e3m2: on top of a lift, two zombies 170 off in its doorway, he knocked at the air
+  // with the axe for half a minute, twelve grenades in his pockets, until they had killed him).
+  if (!f.range_fall || w.bit == st.weapon || f.foe_undead) return 0;
+  for (const BotWeapon& o : st.arsenal->weapons)
+    if (!o.blast && o.curve != WeaponCurve::blade && (st.items & o.bit) != 0 && o.ammo >= 0 &&
+        st.ammo[o.ammo] >= o.cost)
+      return kBlastTakeUp;
+  return 0;
+}
+
+float weapon_range(Fighter& f, const sb::Contact* c, float range, double t) {
+  if (c != nullptr) {
+    f.foe_range = range;
+    f.foe_range_t = t;
+    return range;
+  }
+  return t - f.foe_range_t < kRangeKept_s ? f.foe_range : range;
+}
+
+// THE GUN FOR IT: one blow heavy enough lays it down, a stream of light ones takes seconds while
+// the rest of its pack throws at him (e4m3: 70 health lost nailing one zombie in a passage). The
+// double barrel, else the single; -1 none loaded, or the one in hand is as good.
+int one_blow_gun(const Stats& st) {
+  int best = -1;
+  bool wide = false;
+  for (const BotWeapon& w : st.arsenal->weapons) {
+    const bool two = w.curve == WeaponCurve::double_;
+    if ((!two && w.curve != WeaponCurve::scatter) || (st.items & w.bit) == 0 || w.ammo < 0 ||
+        st.ammo[w.ammo] < w.cost || (best >= 0 && (wide || !two)))
+      continue;
+    best = w.bit == st.weapon ? 0 : w.number;
+    wide = two;
+  }
+  return best > 0 ? best : -1;
+}
+
+double undead_score(const BotWeapon& w) {
+  if (w.blast) return w.curve == WeaponCurve::lob ? 4 : 5;
+  if (w.curve == WeaponCurve::double_) return 3;
+  return w.curve == WeaponCurve::scatter ? 2 : 1;
+}
+
+int close_gun(const Stats& st) {
+  if (const int gun = one_blow_gun(st); gun > 0) return gun;
+  int blade = -1;
+  for (const BotWeapon& w : st.arsenal->weapons) {
+    if (w.blast || (st.items & w.bit) == 0) continue;
+    if (w.curve == WeaponCurve::blade)
+      blade = w.number;
+    else if (w.ammo >= 0 && st.ammo[w.ammo] >= w.cost)
+      return w.number;
+  }
+  return blade;
+}
+
+void close_blow(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,
+                ge::shooter::MoveCmd& cmd) {
+  if (f.arsenal == nullptr) return;
+  const Stats st = read_stats(s, me, *f.arsenal);
+  // His fight's own ask is dropped: with no one to fight it takes up a lob for a room's range,
+  // and thrown here it bursts at his feet (e1m3: 40 health a grenade, zombie after zombie).
+  if (cmd.impulse != 0) f.impulse_at = -1e9;
+  cmd.impulse = 0;
+  int gun = one_blow_gun(st);
+  if (blast_in_hand(f, st, t)) {
+    cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonAttack);
+    if (gun < 0) gun = close_gun(st);
+  }
+  if (gun > 0 && t - f.impulse_at >= kCloseAsk_s) {
+    cmd.impulse = static_cast<uint8_t>(gun);
+    f.asked_weapon = gun;
+    f.impulse_at = t;
+  }
+}
+
+bool blast_in_hand(const Fighter& f, const Stats& st, double t) {
+  for (const BotWeapon& w : st.arsenal->weapons)
+    if (w.blast &&
+        (w.bit == st.weapon || (w.number == f.asked_weapon && t - f.impulse_at < kCloseAsk_s)))
+      return true;
+  return false;
 }
 
 }  // namespace ge::shooterbots

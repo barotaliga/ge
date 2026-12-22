@@ -20,6 +20,7 @@
 #include "shooter/brush_hull.hpp"
 #include "shooter/hull.hpp"
 #include "shooter_loop_bench.hpp"
+#include "shooterbots/nav.hpp"
 
 namespace {
 
@@ -361,6 +362,47 @@ TEST(a_slab_over_a_stair_that_climbs_through_it_covers_it_and_one_over_a_floor_d
   CHECK(!sb::covers_stair({-400, -400, -120}, {-200, -200, 0}, world));
 }
 
+TEST(a_floor_door_gone_for_good_loses_its_steps_out_and_gives_jumps) {
+  // e4m5's trench: a slab flush in it is walked over up a step; slid away for good, the trench's
+  // own floor lies 24 lower, too deep to step out of and shallow enough to jump out of.
+  using ge::test::loop::box;
+  std::vector<sh::HullData> keep, slab;
+  const std::vector<sh::Brush> brushes = {
+      box({-256, -256, -64}, {256, 0, 0}),    box({-256, 0, -64}, {256, 64, -24}),
+      box({-256, 64, -64}, {256, 256, 0}),    box({-288, -288, -64}, {-256, 288, 256}),
+      box({256, -288, -64}, {288, 288, 256}), box({-288, -288, -64}, {288, -256, 256}),
+      box({-288, 256, -64}, {288, 288, 256})};
+  sh::MoveWorld world = hulls_world(brushes, brushes, keep);
+  const std::vector<sh::Brush> plate = {box({-256, 0, -8}, {256, 64, 0})};
+  const sh::MoveWorld alone = hulls_world(plate, plate, slab);
+  world.solids[1] = alone.solids[0];
+  world.solids[1].mins = {-256, 0, -8};
+  world.solids[1].maxs = {256, 64, 0};
+  world.count = 2;
+  sb::NavSettings set;
+  set.spacing = 16;
+  sb::NavGraph g;
+  sb::build_nav(world, {}, sh::MoveSettings{}, set, g);
+  sb::NavBridge br;
+  br.floor = br.for_good = true;
+  br.floor_solid = 1;
+  for (size_t n = 0; n < g.nodes.size(); n++)
+    if (const sh::Vec3f o = g.nodes[n].origin; o.y > 0 && o.y < 64)
+      br.nodes.push_back(static_cast<int32_t>(n));
+  std::vector<sb::NavBridge> bridges = {br};
+  CHECK(sb::nav_floor_gone(world, sh::MoveSettings{}, set, bridges, g) > 0);
+  CHECK(!bridges[0].lost.empty() && !bridges[0].gone.empty());
+  const auto y = [&](int32_t n) { return g.nodes[static_cast<size_t>(n)].origin.y; };
+  for (const sb::NavExtraLink& l : bridges[0].lost)
+    CHECK(y(l.from) > 0 && y(l.from) < 64);  // the ways up out of it
+  bool north = false;
+  for (const sb::NavExtraLink& l : bridges[0].gone) {
+    CHECK(l.kind == sb::NavKind::jump);
+    north = north || (y(l.from) < 64 && y(l.to) > 64);
+  }
+  CHECK(north);
+}
+
 TEST(three_doors_of_one_name_sinking_by_different_lips_are_a_stair_and_one_alone_is_a_gate) {
   const auto door = [](const char* name, const char* lip) {
     sb::EntityBlock b;
@@ -380,4 +422,54 @@ TEST(three_doors_of_one_name_sinking_by_different_lips_are_a_stair_and_one_alone
   CHECK(stair[0] && stair[1] && stair[2]);
   CHECK(!stair[3]);
   CHECK(!stair[4] && !stair[5]);
+}
+
+TEST(a_pit_of_slime_is_jumped_down_over_where_the_way_round_is_long_or_none) {
+  // e2m5's: a ledge, slime far under it, and a platform 96 lower a run and a jump across.
+  const auto brush = [](sh::Vec3f lo, sh::Vec3f hi, int contents) {
+    sh::Brush b;
+    b.contents = contents;
+    b.planes = {{{1, 0, 0}, hi.x},   {{-1, 0, 0}, -lo.x}, {{0, 1, 0}, hi.y},
+                {{0, -1, 0}, -lo.y}, {{0, 0, 1}, hi.z},   {{0, 0, -1}, -lo.z}};
+    return b;
+  };
+  const std::vector<sh::Brush> brushes = {
+      brush({-160, -512, -320}, {-128, 512, 256}, sh::kContentsSolid),
+      brush({-128, 128, -320}, {128, 512, 0}, sh::kContentsSolid),
+      brush({-128, -512, -320}, {128, -96, -96}, sh::kContentsSolid),
+      brush({-128, -96, -320}, {128, 128, -192}, sh::kContentsSolid),
+      brush({-128, -96, -192}, {128, 128, -150}, sh::kContentsSlime)};
+  const sh::ModelData map = sh::build_brush_model(brushes);
+  const sh::BrushModel model = map.model();
+  sh::MoveWorld world;
+  sb::map_world(model, world);
+  sb::NavGraph g;
+  sb::build_nav(world, {}, sh::MoveSettings{}, sb::NavSettings{}, g);
+  const int32_t ledge = sb::nav_nearest(g, {0, 300, 24}), low = sb::nav_nearest(g, {0, -300, -72});
+  ge::ai::Search search;
+  std::vector<uint8_t> harm(g.nodes.size(), 0);
+  const auto over = [&](const sb::NavRoute& r) {
+    bool pit = r.nodes.empty();
+    for (const int32_t n : r.nodes) pit = pit || harm[static_cast<size_t>(n)];
+    return !pit;
+  };
+  for (size_t n = 0; n < g.nodes.size(); n++) harm[n] = g.nodes[n].origin.z < -120 ? 1 : 0;
+  // The pit's floor is no way: its links in and out are cut as harm's are.
+  std::vector<sb::NavLink> kept;
+  for (size_t n = 0; n < g.nodes.size(); n++) {
+    const int32_t first = static_cast<int32_t>(kept.size());
+    for (int32_t k = 0; k < g.nodes[n].links; k++) {
+      const sb::NavLink& l =
+          g.links[static_cast<size_t>(g.nodes[n].first_link) + static_cast<size_t>(k)];
+      if (!harm[n] && !harm[static_cast<size_t>(l.to)]) kept.push_back(l);
+    }
+    g.nodes[n].first_link = first;
+    g.nodes[n].links = static_cast<int32_t>(kept.size()) - first;
+  }
+  g.links = kept;
+  CHECK(!over(sb::nav_route(g, ledge, low, search)));
+  CHECK(sb::nav_pit_jumps(world, sh::MoveSettings{}, sb::NavSettings{}, harm, g) == 1);
+  CHECK(over(sb::nav_route(g, ledge, low, search)));
+  // Once it is a link the others would save nothing.
+  CHECK(sb::nav_pit_jumps(world, sh::MoveSettings{}, sb::NavSettings{}, harm, g) == 0);
 }

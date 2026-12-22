@@ -47,7 +47,8 @@ constexpr const char* kNames[kFeatures] = {
     "wallplan",    "startease",  "airend",      "pressface",    "shotplace",   "itemworth",
     "hotspam",     "duelhunt",   "hotcamp",     "quadrunner",   "hotjumps",    "lavalip",
     "runupbrink",  "armfirst",   "hopharm",     "jumpbrink",    "thinfloor",   "landfirst",
-    "ledgestop",   "trial"};
+    "ledgestop",   "wholeride",  "stephop",     "blowlook",     "shotdodge",   "harmout",
+    "moverdodge",  "edgeseen",   "trial"};
 // A name for every feature: one missing leaves the last null (and `feature_name` crashing).
 static_assert(kNames[kFeatures - 1] != nullptr, "a feature has no name in kNames");
 

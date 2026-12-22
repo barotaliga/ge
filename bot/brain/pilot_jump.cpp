@@ -86,6 +86,19 @@ bool slow_jump_flies(const Pilot& p, const PilotSense& s, int msec, Vec3f T) {
   return gap_lands(*s.world, move, s.origin, v, T, msec, p.set.gap_past, false);
 }
 
+// (`stephop`) A step up right beside him, too high to walk, hopped onto from where he is: nobody
+// backs up for a run at one (e2m7's stair of slabs, risen for five seconds: he was still lining up
+// on the first when they sank). The view on it, and the flight there with the keys alone.
+bool step_hops(const Pilot& p, const PilotSense& s, int msec, Vec3f T) {
+  constexpr float kHopAcross = 56;  // the step's node at most this far off, units
+  constexpr float kHopRise = 45;    // and at most this much over his feet: a jump's height
+  const float rise = T.z - s.origin.z;
+  if (s.world == nullptr || rise <= 0 || rise > kHopRise || across(s.origin, T) > kHopAcross)
+    return false;
+  const float off = wrap(p.yaw - yaw_at(s.origin, T));
+  return off < kSlowFacing && off > -kSlowFacing && jump_flies(p, s, msec, T);
+}
+
 }  // namespace
 
 // A jump missed (landed short, or no nearer its start): the second miss of the same one is not a
@@ -442,6 +455,17 @@ bool approach_jump(Pilot& p, const PilotSense& s, Vec3f S, Vec3f T, float v, Wan
       along_v <= kJumpOver * v + 16) {
     p.mode = PilotMode::jump;
     p.best = 1e30f;
+  }
+  if (p.mode == PilotMode::run_up && plain && p.set.step_hop && s.onground && !p.jump_pressed &&
+      !onto_mover && shot_view_ready(p) && !over_harm(*p.g, S, T) && step_hops(p, s, msec, T)) {
+    p.mode = PilotMode::jump;
+    w.jump = true;
+    w.forward = 1;
+    w.side = 0;
+    w.yaw = unwrap(yaw_at(s.origin, T), p.yaw);
+    p.stats.jumps_flown++;
+    because = "a step up beside him: hop onto it";
+    return true;
   }
   if (p.mode == PilotMode::run_up) {
     target = P;

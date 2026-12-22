@@ -40,6 +40,13 @@ bool harm_under(const MoveWorld& world, Vec3f o) {
   return c == kContentsLava || c == kContentsSlime;
 }
 
+// Whether the player's box at `o` has nothing to stand on down to an origin at `pit_z`.
+bool pit_under(const MoveWorld& world, Vec3f o, float pit_z) {
+  if (pit_z == kNoPit || o.z <= pit_z) return false;
+  const HullTrace down = player_trace(world, o, {o.x, o.y, pit_z});
+  return !down.startsolid && down.fraction >= 1;
+}
+
 // The keys of `way` from `at` moving `v`, toward `aim`.
 WalkKeys way_keys(WalkWay way, Vec3f at, Vec3f v, Vec3f aim, float maxspeed) {
   WalkKeys k;
@@ -114,7 +121,9 @@ WalkSeen fly(const MoveWorld& world, MoveWorld* moving, int first, const WalkSta
     const bool climbed = st.steps && m.origin.z > z_was + kStepClimbed;
     if ((r.blocked & (kBlockedStep | kBlockedOther)) != 0 && lost >= kWalkBump && !climbed)
       out.bump += lost;
-    if (st.harm && !out.falls && m.ground < 0 && harm_under(world, m.origin)) out.falls = true;
+    if (!out.falls && m.ground < 0 &&
+        ((st.harm && harm_under(world, m.origin)) || pit_under(world, m.origin, st.pit_z)))
+      out.falls = true;
     t += step;
   }
   out.nearer = d0 - flat_dist(m.origin, aim);
@@ -256,12 +265,13 @@ WalkWay foresee_walk(const MoveWorld& world, const WalkStart& st, Vec3f aim, Vec
     // (`harm`) and a box's width on, the floor under where it stops: lava or slime there is
     // a fall to fly (a box stands on an edge until it is past it).
     bool harm = false;
-    if (st.harm) {
+    if (st.harm || st.pit_z != kNoPit) {
       const float speed = flat_speed(st.velocity);
       const float run = st.horizon + 32 / speed;
       const HullTrace on =
           player_trace(world, a, {a.x + st.velocity.x * run, a.y + st.velocity.y * run, a.z});
-      harm = !on.startsolid && harm_under(world, on.endpos);
+      harm = !on.startsolid &&
+             ((st.harm && harm_under(world, on.endpos)) || pit_under(world, on.endpos, st.pit_z));
     }
     if (near_others == 0 && (tr.fraction >= 1 || !wall(tr)) && !harm) return WalkWay::pursue;
   }
@@ -299,7 +309,7 @@ WalkWay foresee_walk(const MoveWorld& world, const WalkStart& st, Vec3f aim, Vec
   int best = 0;
   for (int k = 1; k < kWalkWays; k++) {
     const auto way = static_cast<WalkWay>(k);
-    if (way == WalkWay::stop && !st.harm) continue;
+    if (way == WalkWay::stop && !st.harm && st.pit_z == kNoPit) continue;
     seen[k] = fly(world, moving, world.count, start, way, way == WalkWay::near ? near : aim);
     // A fall first (the worst), then a bump; among the clean the nearest the aim wins, among the
     // others the least bumped.

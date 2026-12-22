@@ -84,7 +84,6 @@ struct Bot {
   Fighter f;
   WayThrough way;
   Wedge wedge;
-  WayBody body;
   Breaking breaking;
   sh::MoveCmd cmds[3];
   double no_route_since = -1;  // the pilot with a goal and no way to it since, s
@@ -393,10 +392,10 @@ UnitReport run_q2_unit(const UnitOptions& opt) {
         } else if (way_touch(b.way, s, me, b.cmds[2])) {
           um.touches++;
           b.f.bot.yaw = b.cmds[2].angles.y;  // he turned to it: his keys follow his view
-        } else if (!way_body(b.body, b.f, s, me, t, b.cmds[2])) {
+        } else if (!way_body(b.way.body, b.f, s, me, t, b.cmds[2])) {
           // A climber is held to the ladder by his pilot: a shove aside takes him off it.
           const sb::Pilot& bp = b.f.bot.pilot.pilot;
-          if (!bp.climbing) unwedge(b.wedge, s, me, t, b.cmds[2], way_held(bp));
+          if (!bp.climbing) unwedge(b.wedge, b.f, s, me, t, b.cmds[2], way_held(bp));
           if (way_edge(*m.nav, b.f, s, me, b.cmds[2])) um.edges++;
           way_hold_on_mover(b.f, s, me, b.cmds[2]);
         }

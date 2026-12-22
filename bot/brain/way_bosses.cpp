@@ -319,16 +319,24 @@ void way_bolt_init(WayThrough& w, const Fighter& f, const ge::shooterbots::BotVi
 
 // (`complete`) The step the lightning boss asks for now, or -1: nothing while his death's doors
 // have moved; an electrode at rest, its nearest button; both moved, the bolt's button.
-int way_bolt_pick(const WayThrough& w, const ge::shooterbots::BotView& s) {
-  const WayThrough::Bolt& b = w.bolt;
+int way_bolt_pick(WayThrough& w, const ge::shooterbots::BotView& s) {
+  WayThrough::Bolt& b = w.bolt;
   if (b.fire < 0) return -1;
+  // The bolt over, both go back: nothing keeps him on its button until they are there.
+  b.off.resize(b.electrodes.size(), 0);
+  b.home.resize(b.electrodes.size(), 0);
+  for (size_t i = 0; i < b.electrodes.size(); i++) {
+    const double off =
+        dist(s.sv.edicts[static_cast<size_t>(b.electrodes[i])].origin, b.electrodes_at[i]);
+    if (off != b.off[i]) b.home[i] = off < b.off[i];
+    b.off[i] = off;
+  }
   for (const int k : b.wake)
     if (!w.steps[static_cast<size_t>(k)].done) return -1;  // not woken yet
   for (size_t i = 0; i < b.after.size(); i++)
     if (dist(s.sv.edicts[static_cast<size_t>(b.after[i])].origin, b.after_at[i]) >= 1) return -1;
   for (size_t i = 0; i < b.electrodes.size(); i++) {
-    if (dist(s.sv.edicts[static_cast<size_t>(b.electrodes[i])].origin, b.electrodes_at[i]) >= 1)
-      continue;
+    if (b.off[i] >= 1 && !b.home[i]) continue;
     int best = -1;
     double best_c = 0;
     for (const int k : b.plates[i]) {
@@ -343,6 +351,18 @@ int way_bolt_pick(const WayThrough& w, const ge::shooterbots::BotView& s) {
     return best;
   }
   return b.fire;
+}
+
+int way_eyes_on(const WayThrough& w, const ge::shooterbots::BotView& s) {
+  if (w.bolt.fire < 0) return -1;
+  for (int e = s.sv.set.maxclients + 1; e < s.sv.num_edicts; e++) {
+    const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
+    if (!d.free && (d.flags & sh::kFlagMonster) != 0 && d.health > 0 && d.modelindex > 0 &&
+        static_cast<size_t>(d.modelindex) < s.models.size() &&
+        s.models[static_cast<size_t>(d.modelindex)] == "progs/boss.mdl")
+      return e;
+  }
+  return -1;
 }
 
 bool way_shot_only(const EntityBlock& b) {

@@ -62,6 +62,7 @@ namespace shooters_edge::server::rules::campaign {
   X(fr_death2, kTypeVector)     \
   X(death_solid, kTypeFloat)    \
   X(drop_ammo, kTypeFloat)      \
+  X(stagger_until, kTypeFloat)  \
   X(gib_health, kTypeFloat)     \
   X(head_model, kTypeString)    \
   X(gib_model, kTypeString)     \

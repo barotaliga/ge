@@ -129,6 +129,9 @@ struct EpisodeMap {
   // The level's own count at its end (the program's globals; -1 a program without them).
   int total_monsters = -1, killed_monsters = -1, total_secrets = -1, found_secrets = -1;
   std::string end;  // why it ended (the exit, the time, a fault)
+  // WHAT HURT THE LEADER: health lost by who struck (a missile's owner; "worldspawn" a fall, lava,
+  // slime or drowning; a class name otherwise), in the order first seen.
+  std::vector<std::pair<std::string, int>> hurt_by;
   int monsters = 0, killed_by_leader = 0, killed_by_mates = 0, killed_unseen = 0;
   int killed_by_partners = 0;  // the party's partners' kills (EpisodeOptions::partners)
   sb::PartyStats party;        // the party's sharing

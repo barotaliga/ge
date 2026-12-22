@@ -163,6 +163,14 @@ struct NavMover {
 inline bool ridden(const NavMover& m) { return m.model != nullptr || m.tracer != nullptr; }
 // Whether it is a moving platform (two stops or more).
 inline bool moving_platform(const NavMover& m) { return ridden(m) && m.stops.size() >= 2; }
+// What a step on or off it at stop `k` costs more, s: a corner it passes without waiting there, on
+// a run that waits at others, is a moment to catch (e2m4's ring over the pit stands two seconds at
+// one side of a ledge and passes the other's: he waited at the second, round after round).
+inline float passing_s(const NavMover& m, size_t k) {
+  bool waits = false;
+  for (const float w : m.stop_wait_s) waits = waits || w > 0;
+  return waits && k < m.stop_wait_s.size() && m.stop_wait_s[k] <= 0 ? 5.f : 0.f;
+}
 // Whether it is an elevator (a moving platform sent from floor to floor by its rider's buttons).
 inline bool elevator(const NavMover& m) { return moving_platform(m) && !m.calls.empty(); }
 // A ridden mover as a solid of a move's world, its model standing at `origin`.
@@ -226,6 +234,8 @@ struct NavLink {
   bool brink = false;   // a walk or drop along the lip over lava or slime (`nav_mark_harm`)
   bool brink_side =
       false;  // a walk or drop whose side step falls into lava or slime (`nav_mark_side_harm`)
+  bool snare =
+      false;         // into a trap's line of fire or onto a crusher's plate (`NavJumper::snare_s`)
   bool gap = false;  // a jump over a gap at a hopper's speed (`speed` past a run's; nav_gaps.hpp)
   bool hot = false;  // a blast jump the server's hot file recorded (`NavJumper::hot`)
   // A climb up a ladder (a game's, unproven: the move it is proven on has no ladders): faced at
@@ -261,6 +271,9 @@ struct NavJumper {
   // A walk or drop along a lip over lava or slime (`brink` or `brink_side`) costs this share of
   // its time more (`sidebrink`: a route up a ramp over a pit keeps to its middle, off the edge).
   float lip_share = 0;
+  // A link into a trap's line of fire or onto a crusher's plate (`NavLink::snare`) costs this much
+  // more, s: walked round where there is a way round.
+  float snare_s = 0;
   // `midroute`: a walk into a node at its floor's edge (`NavGraph::room` 0: a wall, a drop beside
   // it) costs this share of its time more, one a grid step further in half that: a route keeps to
   // a lane's middle where that is cheap, as people fly a room (dm2's pillars: the grid's shortest
@@ -286,7 +299,8 @@ struct NavJumper {
   // What `l` costs him, s.
   float cost_s(const NavLink& l) const {
     if (nav_blast(l.kind)) return l.time_s + extra_s;
-    return l.brink || l.brink_side ? l.time_s * (1 + lip_share) : l.time_s;
+    const float walked = l.brink || l.brink_side ? l.time_s * (1 + lip_share) : l.time_s;
+    return l.snare ? walked + snare_s : walked;
   }
 };
 
@@ -322,6 +336,9 @@ struct NavGraph {
   std::vector<int32_t> col_first, col_n;  // each grid column's nodes (top first); a ridden
                                           // mover's top nodes come after every column's
   std::vector<NavMover> movers;           // the movers it was built with, at rest
+  // The entities of every train and door that hurts whoever it meets, the ones the nav holds as
+  // solid where they end up among them (they are not in `movers`): what a bot steps clear of.
+  std::vector<int32_t> crushers;
   NavCounts counts;
   // The swim nodes (shooterbots/swim.hpp `nav_add_swim`), after every other node: from `swim_first`
   // on, each a wet cell of the cube grid at `swim_lo`, `swim_cell` a side, found by its cell.
@@ -536,7 +553,7 @@ int64_t nav_close_harm(NavGraph& g, std::span<const uint8_t> harm);
 // it (the pilot's hop and strafe stretches end there: `PilotSettings::brink`). Returns how many
 // links it marked.
 int64_t nav_mark_harm(NavGraph& g, std::span<const uint8_t> harm, float reach = 40);
-// Whether a harm node lies within `reach` across of `p` and a step or more under it.
+// Whether a harm node lies within `reach` across of `p` and under it (8 units or more).
 bool nav_harm_near(const NavGraph& g, Vec3f p, float reach);
 // Whether a player standing at `p` (16 round, 24 down, 32 up) touches one of `NavGraph::hurt_boxes`
 // (a pit a killing trigger fills, which no contents show).

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "bot/brain/launcher_fire.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "shooter/trace.hpp"
@@ -18,6 +19,9 @@ namespace ge::shooterbots {
 namespace {
 
 constexpr float kWayBodyNear = 96;     // its middle this near him flat, units: a stride and a blade
+constexpr float kWayBodyReach = 80;    // a blade reaches one whose middle is this near, units
+constexpr double kWayBodyMost_s = 15;  // struck this long and still up: round it, or back later
+constexpr double kWayBodyLeft_s = 45;  // its ground kept out of his routes this long after that
 constexpr double kWayBodyMet_s = 0.4;  // in the way this long before he deals with it, s
 constexpr double kWayBodyGap_s = 0.6;  // and out of it this long before he forgets it
 constexpr float kWayBodyTurn = 5;      // the view's turn a command, degrees (360 a second)
@@ -32,6 +36,12 @@ bool alive_in_way(const BotView& s, int e) {
   if (e <= s.sv.set.maxclients || e >= s.sv.num_edicts) return false;
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(e)];
   return !d.free && d.health > 0 && d.solid == sh::kSolidSlidebox;
+}
+
+float flat_to(const BotView& s, int me, int e) {
+  const sh::Vec3f d =
+      s.sv.edicts[static_cast<size_t>(e)].origin - s.sv.edicts[static_cast<size_t>(me)].origin;
+  return std::sqrt(d.x * d.x + d.y * d.y);
 }
 
 }  // namespace
@@ -55,25 +65,44 @@ int way_body_ahead(const BotView& s, int me, const sh::Vec3f* stops, int n) {
 bool way_body(WayBody& b, Fighter& f, const BotView& s, int me, double t, sh::MoveCmd& cmd) {
   const sh::Edict& e = s.sv.edicts[static_cast<size_t>(me)];
   const sb::Pilot& p = f.bot.pilot.pilot;
+  // The one he stands on is in his way too, and out of his sight (e2m2: fallen into the slot the
+  // fiend was in, he stood on its head looking about for it until it had him).
+  const int under =
+      (e.flags & sh::kFlagOnGround) != 0 && alive_in_way(s, e.groundentity) ? e.groundentity : -1;
   if (e.health <= 0 || e.waterlevel > 1 || p.g == nullptr || p.climbing ||
-      p.mode != sb::PilotMode::walk || (f.bot.target >= 0 && f.bot.target != b.ent)) {
+      (p.mode != sb::PilotMode::walk && under < 0) ||
+      (f.bot.target >= 0 && f.bot.target != b.ent)) {
     b.ent = -1;
     return false;
   }
+  if (t < b.left_until) return false;  // given up on: his new way is walked
   // His route's next stops: from the one he heads for, as far as the reach.
   sh::Vec3f stops[3];
   int n = 0;
   for (size_t k = p.k; k < p.route.size() && n < 3; k++)
     stops[n++] = p.g->nodes[static_cast<size_t>(p.route[k])].origin;
-  const int met = way_body_ahead(s, me, stops, n);
+  const int met = under >= 0 ? under : way_body_ahead(s, me, stops, n);
   if (met >= 0) {
     if (b.ent < 0 || t - b.seen_t > kWayBodyGap_s) b.since = t;
-    if (b.ent != met && !alive_in_way(s, b.ent)) b.ent = met;
+    // The one struck stays the one struck while it is up and in reach; walked off, it is let go
+    // for the one that is in the way now (e3m2's zombies: he struck at one across the hall while
+    // three others held him, for good).
+    if (b.ent != met && (!alive_in_way(s, b.ent) || flat_to(s, me, b.ent) > kWayBodyReach))
+      b.ent = met, b.struck_since = t;
     b.seen_t = t;
   }
   if (b.ent < 0 || t - b.seen_t > kWayBodyGap_s || t - b.since < kWayBodyMet_s) return false;
-  if (!alive_in_way(s, b.ent)) return false;  // down: he walks on over it
+  if (!alive_in_way(s, b.ent)) {  // down: he walks on over it
+    b.struck_since = t;
+    return false;
+  }
   const sh::Edict& d = s.sv.edicts[static_cast<size_t>(b.ent)];
+  if (t - b.struck_since > kWayBodyMost_s) {
+    b.left_until = t + kWayBodyLeft_s;
+    b.left_at = d.origin;
+    b.ent = -1;
+    return false;
+  }
   const double dx = d.origin.x - e.origin.x, dy = d.origin.y - e.origin.y;
   const double dz = (d.origin.z + (d.mins.z + d.maxs.z) * 0.5) - (e.origin.z + 22);
   const double flat = std::sqrt(dx * dx + dy * dy);
@@ -83,13 +112,27 @@ bool way_body(WayBody& b, Fighter& f, const BotView& s, int me, double t, sh::Mo
   f.bot.yaw = turned(f.bot.yaw, yaw, kWayBodyTurn);
   f.bot.pitch = turned(f.bot.pitch, pitch, kWayBodyTurn);
   cmd.angles = {f.bot.pitch, f.bot.yaw, 0};
-  cmd.forward = 400;
+  cmd.forward = under >= 0 ? 0 : 400;  // on it he stays where his shots reach it
   cmd.side = 0;
   cmd.buttons = static_cast<uint8_t>(cmd.buttons & ~sh::kButtonJump);
   if (std::fabs(std::remainder(yaw - f.bot.yaw, 360.0f)) < kWayBodyFacing)
     cmd.buttons |= sh::kButtonAttack;
+  close_blow(f, s, me, t, cmd);
   b.commands++;
   return true;
+}
+
+void way_shut_body(const WayBody& b, const NavGraph& g, double t, std::vector<NavExtraLink>& shut) {
+  if (t >= b.left_until) return;
+  constexpr float kWide = 40, kTall = 64;  // its box and his own beside it
+  for (size_t a = 0; a < g.nodes.size(); a++)
+    for (int32_t j = 0; j < g.nodes[a].links; j++) {
+      const NavLink& l =
+          g.links[static_cast<size_t>(g.nodes[a].first_link) + static_cast<size_t>(j)];
+      const sh::Vec3f d = g.nodes[static_cast<size_t>(l.to)].origin - b.left_at;
+      if (std::fabs(d.x) < kWide && std::fabs(d.y) < kWide && std::fabs(d.z) < kTall)
+        shut.push_back({static_cast<int32_t>(a), l.to, l.kind, l.time_s});
+    }
 }
 
 }  // namespace ge::shooterbots

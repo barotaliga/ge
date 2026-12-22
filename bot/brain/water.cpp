@@ -11,7 +11,9 @@
 
 #include <cmath>
 
+#include "bot/brain/launcher_fire.hpp"
 #include "bot/brain/swim.hpp"
+#include "shooter/trace.hpp"
 
 namespace sb = ge::shooterbots;
 
@@ -67,7 +69,7 @@ bool water_way(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, 
       return true;
     }
   }
-  const bool short_of_air = f.under_since >= 0 && t - f.under_since > kAir_s;
+  const bool breathless = short_of_air(f, t);  // (up for a breath already returned)
   const ItemSpot* dive_for = f.diving >= 0 ? &f.items[static_cast<size_t>(f.diving)] : nullptr;
   bool on_dive = dive_for && dive_for->dive;
   // The dive kept, or given up late or short of air (water.hpp).
@@ -77,7 +79,7 @@ bool water_way(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, 
     const int32_t on = sb::swim_steps(*dive_for->dive, body.origin);
     const int32_t back = f.swim ? sb::swim_steps(*f.swim, body.origin) : -1;
     const bool late = t - f.dive_wet_since > dive_for->dive_s + kDiveLate_s;
-    const bool turn = short_of_air && back >= 0 && (on < 0 || back < on);
+    const bool turn = breathless && back >= 0 && (on < 0 || back < on);
     if (why) {
       why->decide("dive");
       why->fact("wet_s", t - f.dive_wet_since);
@@ -103,7 +105,7 @@ bool water_way(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, 
     f.dive_wet_since = -1;
   }
   // A walk along a pool's floor turns up and out by the field at kAir_s.
-  if (short_of_air && f.swim && !on_dive && sb::swim_steps(*f.swim, body.origin) >= 0)
+  if (breathless && f.swim && !on_dive && sb::swim_steps(*f.swim, body.origin) >= 0)
     f.swimming = true;
   // Diving: in the water, or at the dive's node (arrived, or within a step of it).
   const bool dive_now =
@@ -124,11 +126,57 @@ bool water_way(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, 
          (f.swimming && f.swim && sb::swim_next(*f.swim, *f.bot.pilot.pilot.g, body.origin, way));
 }
 
-bool in_harm(const Fighter& f, sh::Vec3f origin, int waterlevel) {
-  if (waterlevel < 1 || f.bot.pilot.world == nullptr) return false;
-  int liquid = sh::kContentsEmpty;
-  sh::water_level(*f.bot.pilot.world, origin, &liquid);
+bool in_harm(const BotView& s, sh::Vec3f origin, int waterlevel) {
+  if (waterlevel < 1) return false;
+  const int liquid =
+      sh::world_contents(s.sv, {origin.x, origin.y, origin.z + sh::kPlayerMins.z + 1});
   return liquid == sh::kContentsLava || liquid == sh::kContentsSlime;
+}
+
+bool under_lid(const Fighter& f, const ge::shooterbots::BotView& s, int me, double t) {
+  constexpr float kLidNear = 48;  // over him within this, units
+  const ge::shooter::WorldEntity& body = s.world.entities[static_cast<size_t>(me)];
+  if (!short_of_air(f, t) || body.waterlevel < 3) return false;
+  const sh::HullTrace tr =
+      sh::trace_move(s.sv, body.origin, sh::kPlayerMins, sh::kPlayerMaxs,
+                     body.origin + sh::Vec3f{0, 0, kLidNear}, sh::kTraceNormal, me);
+  if (tr.fraction >= 1 || tr.ent <= 0) return false;
+  for (const ButtonSpot& b : f.button_spots)
+    if (b.ent == tr.ent && b.shoot) return true;
+  return false;
+}
+
+void lid_look(Fighter& f, const ge::shooterbots::BotView& s, int me, double t) {
+  if (!under_lid(f, s, me, t)) return;
+  const sh::Vec3f o = s.world.entities[static_cast<size_t>(me)].origin;
+  // Nearly straight up, a little the way he faces, so the hand turns the pitch alone.
+  const sh::Vec3f ahead = sh::angle_vectors({0, f.bot.yaw, 0}).forward;
+  f.bot.look = true;
+  f.bot.look_at = o + ahead * 16.f + sh::Vec3f{0, 0, f.bot.senses.set.view_height + 96.f};
+  f.bot.look_by = "lid";
+}
+
+bool shoot_lid(Fighter& f, const ge::shooterbots::BotView& s, int me, double t, sh::MoveCmd& cmd) {
+  constexpr float kUp = -60;  // the view this far up is on it, degrees
+  if (!under_lid(f, s, me, t)) return false;
+  // The view is the look's (`lid_look`), whatever the swim asked for: two hands on it, the one up
+  // and the other along the way, never got it there.
+  cmd.angles.x = f.bot.pitch;
+  cmd.angles.y = f.bot.yaw;
+  if (cmd.angles.x > kUp) return false;
+  if (f.arsenal != nullptr) {
+    const Stats st = read_stats(s, me, *f.arsenal);
+    const int gun = blast_in_hand(f, st, t) ? close_gun(st) : -1;
+    if (gun > 0) {  // never a rocket at arm's length while he holds another gun
+      if (t - f.impulse_at < kCloseAsk_s) return false;
+      cmd.impulse = static_cast<uint8_t>(gun);
+      f.asked_weapon = gun;
+      f.impulse_at = t;
+      return false;
+    }
+  }
+  cmd.buttons = static_cast<uint8_t>(cmd.buttons | sh::kButtonAttack);
+  return true;
 }
 
 }  // namespace ge::shooterbots

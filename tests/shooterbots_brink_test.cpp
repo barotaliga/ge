@@ -165,6 +165,7 @@ TEST(the_nav_marks_the_walks_along_a_lip_and_no_other) {
   CHECK(sb::nav_harm_near(g, {-16, 0, 24}, 40));
   CHECK(!sb::nav_harm_near(g, {-600, 0, 24}, 40));
   CHECK(!sb::nav_harm_near(g, {16, 0, -104}, 40));  // the pit's own floor: not under it
+  CHECK(sb::nav_harm_near(g, {16, 30, -88}, 40));   // a floor one step over it: lava to walk into
 }
 
 TEST(a_walk_whose_side_step_falls_into_lava_far_below_is_marked_and_one_further_in_not) {
