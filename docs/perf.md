@@ -315,6 +315,26 @@ digest (046dfeb9959ec726) held.
 | --- | --- | --- |
 | The fastest link kept per graph (every route scanned every link, a root each, for its heuristic's speed: a mate's run to an item, `route_s`, routed several times a think) | 1925, 1918, 1888 → 1679, 1682, 1687 (−12%) | `kits/shooterbots/nav.cpp` `nav_fastest` |
 
+## The small full-screen passes
+
+At 2560x1440 the passes round the world's draw took about 3.6 ms of a 6 ms GPU frame. Three things
+in them did work the picture never showed:
+
+- **Passes with nothing to draw.** The explosions, the particles, the beams, the bolts and the held
+  weapon each opened a render pass whether or not anything was staged. On a GPU that draws in
+  tiles, a pass loads its targets from memory and stores them back: colour at 8 bytes a pixel and
+  depth at 4, each way, is about 88 MB of traffic at that size for no picture. They now end as an
+  empty compute pass under their own name (`FrameRecorder::idle`), so the stats keep the row.
+- **The fire laid over the picture** (`explosions.up`) covered one rectangle round every staged
+  ball: two blasts in opposite corners laid the whole screen. It is now a rectangle a ball, those
+  that overlap grown into one (`add_rect`), so no pixel is blended twice.
+- **Texel reads.** `explosions.up` read 16 depths a pixel one at a time, and `ao.apply` four
+  texels; both now gather four at a time (4 reads and 2). The gathered values are the ones the
+  single reads gave.
+
+The same pictures: the explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
+unchanged. The time is a hardware GPU's to show: `gpustats` on the Mac, before and after.
+
 ## Quake III Arena's compiled modules
 
 Every Quake III game, client game and menu module runs on the compiled-module VM

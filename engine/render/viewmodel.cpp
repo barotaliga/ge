@@ -363,6 +363,7 @@ void draw_all(const HeldModels& held, const gpu::PipelineSet& pipelines, FrameRe
 void encode_viewmodel(const HeldModels& held, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                       wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                       const wgpu::BindGroup& frame) {
+  if (held.drawn == 0) return rec.idle(encoder, "viewmodel");
   wgpu::RenderPassColorAttachment colours[2]{};
   colours[0].view = targets.hdr_view;
   colours[1].view = targets.motion_view;
@@ -380,12 +381,10 @@ void encode_viewmodel(const HeldModels& held, const gpu::PipelineSet& pipelines,
   desc.colorAttachments = colours;
   desc.depthStencilAttachment = &depth;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "viewmodel");
-  if (held.drawn > 0) {
-    // The gun's own depth range: in front of the world past the guard.
-    pass.SetViewport(0, 0, static_cast<float>(targets.width), static_cast<float>(targets.height),
-                     held.depth_floor, 1);
-    draw_all(held, pipelines, rec, pass, held.p_draw, held.p_wet, frame);
-  }
+  // The gun's own depth range: in front of the world past the guard.
+  pass.SetViewport(0, 0, static_cast<float>(targets.width), static_cast<float>(targets.height),
+                   held.depth_floor, 1);
+  draw_all(held, pipelines, rec, pass, held.p_draw, held.p_wet, frame);
   pass.End();
 }
 

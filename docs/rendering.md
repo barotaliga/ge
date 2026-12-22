@@ -2643,7 +2643,8 @@ over a 1/60 s shutter, at least a pixel and a half wide (a far flake widened and
 so it keeps its light and does not shimmer), thinned by the root of the streak's length, faded
 toward the cube's faces and at the lens, lit by the sun past the horizon and the sky, hazed and
 softened against the depth. When nothing falls the pass is an empty compute pass under its name
-(an empty render pass still loads and stores its targets). The flakes are lit as the day is: under
+(`FrameRecorder::idle`: an empty render pass still loads and stores its targets; the
+effects' other passes do the same). The flakes are lit as the day is: under
 a clear sky that is a sunny fall; under a lid they are lit as its flat grey (M8f1, above).
 
 **Precipitation (M36).** What falls, and how hard, is a world's to say through
@@ -2986,7 +2987,7 @@ GPU's times need the Mac. The CPU stages 32 blasts in about 0.1 ms in the debug 
 **Half size on big renders.** From a render `ExplosionSettings::half_from` wide up (1600 px), the
 march runs at half size: one ray through the centre of each 2 x 2 block, stopped at the block's
 nearest surface, into a half-size target (pass `explosions`). The pass `explosions.up` then lays it
-over the picture inside the staged balls' rectangle (a scissor). Each pixel blends the four texels
+over the picture inside the staged balls' rectangles (scissors; those that overlap grown into one). Each pixel blends the four texels
 round it, weighted by distance and by how close each block's depth is to its own surface's, so a
 wall in front of a fireball keeps a crisp edge (the same weighting as the AO's, `sky_seen`). At
 1600 x 900 in `gpu-explosion` the half-size views come within 45 to 55 dB of the full-size ones.

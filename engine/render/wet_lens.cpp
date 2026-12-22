@@ -180,7 +180,7 @@ void encode_wet_lens(const WetLens& lens, const gpu::PipelineSet& pipelines, Fra
                      wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame) {
   if (!lens.active) {
     // The table's row runs empty, so every later pass keeps its timing row.
-    rec.compute(encoder, "water.lens").End();
+    rec.idle(encoder, "water.lens");
     return;
   }
   wgpu::RenderPassColorAttachment colour{};

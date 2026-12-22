@@ -264,7 +264,7 @@ void encode_precip(const Precip& sf, const gpu::PipelineSet& pipelines, FrameRec
                    const wgpu::BindGroup& frame) {
   if (sf.drawn == 0) {
     // Nothing falls: an empty compute pass keeps the row without loading and storing the targets.
-    rec.compute(encoder, "precip").End();
+    rec.idle(encoder, "precip");
     return;
   }
   wgpu::RenderPassColorAttachment colours[2]{};

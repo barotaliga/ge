@@ -508,9 +508,9 @@ void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, Fr
                      std::any_of(liquids.bodies.begin(), liquids.bodies.end(),
                                  [](const Liquids::Slot& s) { return s.shown && s.seen; });
   if (!drawn) {
-    rec.compute(encoder, "liquid.copy").End();
-    rec.compute(encoder, "liquid").End();
-    rec.compute(encoder, "liquid.air").End();
+    rec.idle(encoder, "liquid.copy");
+    rec.idle(encoder, "liquid");
+    rec.idle(encoder, "liquid.air");
     return;
   }
   {
