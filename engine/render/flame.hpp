@@ -149,5 +149,8 @@ void prepare_flames(gpu::Device& device, Flames& flames, std::span<const Flame> 
 void encode_flames(const Flames& flames, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                    const wgpu::BindGroup& frame);
+// The same draw into a pass shared with the other see-through kinds (render/frame.hpp's OverPass).
+void draw_flames(const Flames& flames, const gpu::PipelineSet& pipelines, OverPass& over,
+                 const wgpu::BindGroup& frame);
 
 }  // namespace ge::render

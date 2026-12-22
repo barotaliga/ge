@@ -61,5 +61,8 @@ void prepare_bolts(gpu::Device& device, Bolts& bolts, std::span<const BoltSegmen
 void encode_bolts(const Bolts& bolts, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                   const wgpu::BindGroup& frame);
+// The same draw into a pass shared with the other see-through kinds (render/frame.hpp's OverPass).
+void draw_bolts(const Bolts& bolts, const gpu::PipelineSet& pipelines, OverPass& over,
+                const wgpu::BindGroup& frame);
 
 }  // namespace ge::render

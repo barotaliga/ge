@@ -117,6 +117,8 @@ void create_explosions(gpu::Device& device, gpu::PipelineSet& pipelines, Explosi
   lay.vertex.module = up;
   lay.vertex.entryPoint = "vs_full";
   lay.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+  lay.depthStencil =
+      &depth;  // never tested nor written: it shares its pass with depth-tested draws
   lay.fragment = &up_fragment;
   ex.p_up = pipelines.add_render(device, lay);
 }
@@ -381,10 +383,15 @@ void prepare_explosions(gpu::Device& device, Explosions& ex, std::span<const Bla
 
 namespace {
 
-// Half size: the march into the half-size target, then laid over the picture in `ex.rects`.
-void encode_halved(const Explosions& ex, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
-                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
-                   const wgpu::BindGroup& frame) {
+// Whether this frame's fire is marched at half size and laid over the picture in `ex.rects`.
+bool marches_half(const Explosions& ex) { return ex.drawn > 0 && ex.halved && ex.rect_count > 0; }
+
+}  // namespace
+
+void encode_explosion_march(const Explosions& ex, const gpu::PipelineSet& pipelines,
+                            FrameRecorder& rec, wgpu::CommandEncoder& encoder,
+                            const wgpu::BindGroup& frame) {
+  if (!marches_half(ex)) return;
   wgpu::RenderPassColorAttachment fire{};
   fire.view = ex.half_view;
   fire.loadOp = wgpu::LoadOp::Clear;
@@ -400,63 +407,38 @@ void encode_halved(const Explosions& ex, const gpu::PipelineSet& pipelines, Fram
   pass.Draw(6, ex.drawn);
   ++rec.current().draws;
   pass.End();
-
-  wgpu::RenderPassColorAttachment colours[2]{};
-  colours[0].view = targets.hdr_view;
-  colours[1].view = targets.motion_view;
-  for (auto& c : colours) {
-    c.loadOp = wgpu::LoadOp::Load;
-    c.storeOp = wgpu::StoreOp::Store;
-  }
-  motion_ops(colours[1], targets);
-  wgpu::RenderPassDescriptor lay{};
-  lay.colorAttachmentCount = 2;
-  lay.colorAttachments = colours;
-  wgpu::RenderPassEncoder up = rec.render(encoder, lay, "explosions.up");
-  up.SetPipeline(pipelines.render(ex.p_up));
-  up.SetBindGroup(0, frame);
-  up.SetBindGroup(1, ex.up_group);
-  for (uint32_t k = 0; k < ex.rect_count; ++k) {
-    const ScreenRect& r = ex.rects[k];
-    up.SetScissorRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
-    up.Draw(3);
-    ++rec.current().draws;
-  }
-  up.End();
 }
 
-}  // namespace
+void draw_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, OverPass& over,
+                     const wgpu::BindGroup& frame) {
+  if (ex.drawn == 0) return;
+  wgpu::RenderPassEncoder& pass = over.open();
+  pass.SetBindGroup(0, frame);
+  if (!marches_half(ex)) {
+    pass.SetPipeline(pipelines.render(ex.p_draw));
+    pass.SetBindGroup(1, ex.group);
+    pass.Draw(6, ex.drawn);
+    ++over.rec.current().draws;
+    return;
+  }
+  pass.SetPipeline(pipelines.render(ex.p_up));
+  pass.SetBindGroup(1, ex.up_group);
+  for (uint32_t k = 0; k < ex.rect_count; ++k) {
+    const ScreenRect& r = ex.rects[k];
+    pass.SetScissorRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+    pass.Draw(3);
+    ++over.rec.current().draws;
+  }
+  pass.SetScissorRect(0, 0, over.targets.width, over.targets.height);  // the next kind's
+}
 
 void encode_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                        wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                        const wgpu::BindGroup& frame) {
-  if (ex.drawn == 0) return rec.idle(encoder, "explosions");
-  if (ex.halved && ex.rect_count > 0) {
-    encode_halved(ex, pipelines, rec, encoder, targets, frame);
-    return;
-  }
-  wgpu::RenderPassColorAttachment colours[2]{};
-  colours[0].view = targets.hdr_view;
-  colours[1].view = targets.motion_view;
-  for (auto& c : colours) {
-    c.loadOp = wgpu::LoadOp::Load;
-    c.storeOp = wgpu::StoreOp::Store;
-  }
-  motion_ops(colours[1], targets);
-  wgpu::RenderPassDepthStencilAttachment depth{};
-  depth.view = targets.depth_view;
-  depth.depthReadOnly = true;
-  wgpu::RenderPassDescriptor desc{};
-  desc.colorAttachmentCount = 2;
-  desc.colorAttachments = colours;
-  desc.depthStencilAttachment = &depth;
-  wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "explosions");
-  pass.SetPipeline(pipelines.render(ex.p_draw));
-  pass.SetBindGroup(0, frame);
-  pass.SetBindGroup(1, ex.group);
-  pass.Draw(6, ex.drawn);
-  ++rec.current().draws;
-  pass.End();
+  encode_explosion_march(ex, pipelines, rec, encoder, frame);
+  OverPass over{rec, encoder, targets, marches_half(ex) ? "explosions.up" : "explosions"};
+  draw_explosions(ex, pipelines, over, frame);
+  over.end();
 }
 
 Particle spark_particle(const Spark& s) {
