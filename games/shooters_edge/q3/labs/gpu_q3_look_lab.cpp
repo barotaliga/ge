@@ -99,8 +99,8 @@ bool mount_own_set(cc::SearchPath& files, std::string& error) {
 }
 
 // The lights `text` lists, `;` between them: `x y z radius red green blue` each (spaces or commas
-// between the numbers), the place left out when `placed` is false (it is given later). A light
-// short of its numbers is left out.
+// between the numbers), the place left out when `placed` is false (it is given later); the
+// word `dark` after them makes it take light away. A light short of its numbers is left out.
 std::vector<ba::MovingLight> lights_of(const std::string& text, bool placed) {
   std::vector<ba::MovingLight> out;
   size_t from = 0;
@@ -122,6 +122,7 @@ std::vector<ba::MovingLight> lights_of(const std::string& text, bool placed) {
     for (size_t k = 0; k < first; ++k) light.origin[k] = n[k];
     light.radius = n[first];
     for (size_t k = 0; k < 3; ++k) light.colour[k] = n[first + 1 + k];
+    light.darkens = one.find("dark") != std::string::npos;
     out.push_back(light);
   }
   return out;
@@ -667,7 +668,9 @@ const gl::LabSpec kSpec{
      {"through", "1", "0: the modern look's portals and mirrors show no view"},
      {"figure-fog", "1", "0: the figure is not drawn in the fog volume it stands in"},
      {"view-levels", "1", "0: a mirror's view draws the figure at the frame's own level of detail"},
-     {"lights", "", "lights that move, `x y z radius red green blue` each, `;` between them"},
+     {"lights", "",
+      "lights that move, `x y z radius red green blue` each (`dark` after: it darkens), `;` "
+      "between"},
      {"player-light", "", "a light where each view's player stands: `radius red green blue`"},
      {"light-flicker", "1", "the player's light tried this many whole radii up; the nearest kept"},
      {"figure", "", "a player's figure stood at each view's place and seen from behind (sarge)"},
