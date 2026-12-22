@@ -2,7 +2,7 @@
 //
 // ge:summary Tests the cvar registry: kinds, clamps, bound fields, tiers, latch, info strings
 // ge:keywords test cvar cvars bind tier server cheat latch info-string apply_info
-// ge:keywords on_change add_inverse_synonym inverse-synonym
+// ge:keywords on_change add_inverse_synonym inverse-synonym remove_created retired
 // ge:skill console testing
 #include "check.hpp"
 #include "console/cvar.hpp"
@@ -187,6 +187,27 @@ TEST(synonyms_name_a_setting_or_one_word_of_it) {
   CHECK(!cv.add_synonym("maxclients", "sv_floodprot"));
   CHECK(cv.add_synonym("maxclients", "sv_maxclients"));  // the same again is no conflict
   CHECK(cv.synonyms().size() == 3);
+}
+
+TEST(a_retired_settings_name_is_free_for_a_synonym) {
+  Cvars cv;
+  int32_t players = 8, draw2d = 2;
+  cv.bind({.name = "sv_maxclients", .fallback = "8", .kind = CvarKind::integer}, &players);
+  cv.bind({.name = "scr_draw2d", .fallback = "2", .kind = CvarKind::integer}, &draw2d);
+  // A config set the names before anything knew them: each a setting of its own while it lives.
+  cv.set("maxclients", "12", Source::local, true);
+  cv.set("r_drawhud", "1", Source::local, true);
+  CHECK(!cv.add_synonym("maxclients", "sv_maxclients"));
+  CHECK(cv.remove_created("maxclients") && cv.remove_created("r_drawhud"));
+  // Retired, they are free: the synonym is taken, and every lookup by it reaches the target.
+  CHECK(cv.add_synonym("maxclients", "sv_maxclients"));
+  CHECK(cv.find("maxclients") == cv.find("sv_maxclients"));
+  CHECK(cv.value_of("maxclients") == "8");
+  CHECK(cv.set("maxclients", "16", Source::local, true) == SetResult::changed && players == 16);
+  CHECK(cv.add_mapped_synonym("r_drawhud", "scr_draw2d", {{"0", "0"}, {"1", "2"}}));
+  CHECK(cv.set("r_drawhud", "0", Source::local, true) == SetResult::changed && draw2d == 0);
+  CHECK(!cv.remove_created("maxclients"));  // a synonym now, not a setting `set` made
+  CHECK(cv.find("sv_maxclients") != nullptr);
 }
 
 TEST(a_mapped_synonym_sets_and_reads_its_own_values) {
