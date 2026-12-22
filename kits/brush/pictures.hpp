@@ -31,6 +31,17 @@ namespace ge::brush {
 // face with none is lit full), its vertices' colours alone, or nothing (drawn as painted).
 enum class FaceLight : uint8_t { map, map_or_full, vertices, full };
 
+// A picture that moves over a face: how many times it repeats across the face's own picture, how
+// many of its own widths it slides a second, and how it sways (a sine over the world and the
+// clock: how far in its widths, how many times a second, the turn it starts at).
+struct RunningPicture {
+  float repeats[2] = {1, 1};
+  float slide[2] = {0, 0};
+  float sway[2] = {0, 0};
+  float sway_hz = 0;
+  float sway_from = 0;
+};
+
 struct MapPicture {
   std::string name;                // as stored, up to 16 bytes
   uint32_t width = 0, height = 0;  // level 0's; 0 when the record does not fit
@@ -66,6 +77,10 @@ struct MapPicture {
   std::vector<uint8_t> reflection;
   uint32_t reflection_width = 0, reflection_height = 0;
   bool reflection_lit = false;
+  // `running`: that picture is not mirrored but laid along the surface and moving over it, under
+  // the face's own (`reflection_run`).
+  bool reflection_runs = false;
+  RunningPicture reflection_run;
 };
 
 // Every texture's pictures in a 29 or BSP2 map file; none for another family.

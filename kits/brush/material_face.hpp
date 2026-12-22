@@ -64,7 +64,9 @@ struct FaceLayer {
   FaceJoin join = FaceJoin::over;
   float repeats[2] = {1, 1};
   bool shines = false;           // its stage is the face's shine (MaterialFace::shine)
+  bool runs = false;             // drawn apart (MaterialFace::reflection_runs): here only dark
   bool over_reflection = false;  // its stage lies over the face's reflection, or multiplies it
+  bool even = false;  // a sheen under it all, laid as its picture's average (no room for two apart)
 };
 
 struct MaterialFace {
@@ -110,6 +112,13 @@ struct MaterialFace {
   // How many times the picture repeats across all the view can mirror (the script's scale; under
   // 1 only that part of it shows, larger): `face_picture` writes the picture as it is then seen.
   float reflection_repeats[2] = {1, 1};
+  // THE RUNNING PICTURE: a stage whose picture slides or sways over the surface, with stages after
+  // it that cover part of it (a fire behind a wall's cracks, a screen's text behind its frame, a
+  // sheen that crosses a banner). It takes the reflection's place, laid by the surface instead of
+  // the view: `reflection` names it, `run` says how it moves, and every layer after it says what
+  // shows of it. The face's own picture then holds everything else.
+  bool reflection_runs = false;
+  RunningPicture run;
 };
 
 // `files` says which pictures are there (a sky whose far box is not in the files is read from

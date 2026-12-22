@@ -325,7 +325,7 @@ struct Frag {
   // its kind's marks above the kind (draw_data.hpp's kKindFinish, shifted down 8): 1 the texel's
   // alpha is the finish's brightness, not a glow; 2 the face shines; 4 its reflection is lit by
   // the map's light; 8 the face is hard (stone, metal), so traced reflections polish its floor
-  // (`room_in_face`); from bit 4 up, its reflection's picture's place in `frames` plus 1
+  // (`room_in_face`); 16 that picture runs along the face; from bit 5 up, its reflection's picture's place in `frames` plus 1
   marks: u32,
   // the material's highlight where its face shines (`highlight`), from its corners
   highlight: f32,
@@ -2395,10 +2395,24 @@ fn plain_texel(in: Frag, st: vec2f, k: Tap) -> vec4f {
   return texel(st, in.rect, max(k.lod, bsp.detail.x));
 }
 
+// The picture that slides and sways behind the face's own (draw_data.hpp's kKindReflectRuns), now:
+// its place at `rect`, the two rows of `frames` after it how it moves. The sway turns once in 1024
+// map units, across the plan for one axis and up for the other.
+fn running_picture(in: Frag, k: Tap, rect: vec4f, frame: u32) -> vec3f {
+  let how = frames[frame];
+  let sway = frames[frame + 1u];
+  let now = max(bsp.info2.x, 0.0);
+  let turn = vec2f(in.world.x + in.world.y, in.world.z) / (1024.0 * kUnitM) + fract(now * sway.z) + sway.w;
+  let across = how.xy * rect.zw / in.rect.zw;  // its texels a texel of the face's
+  let at = k.st * across + (fract(how.zw * now) + sin(turn * 6.2831853) * sway.xy) * rect.zw;
+  return filtered(at, rect, k.dx * across, k.dy * across).rgb;
+}
+
 // THE FINISH (Frag::marks): what its material lays over the face's picture, times the finish's
 // brightness (the texel's alpha), each a pixel on the texel's own normal:
 // - the highlight (`highlight`, worked out at the face's corners as the material does), times the
 //   face's light `e`;
+// - the picture that runs behind the face's own (`running_picture`), as a reflection's is laid;
 // - the reflection: its picture read where the eye's ray mirrored in the face points (the middle
 //   of the picture straight back at the eye), under `e` when the map's light lights it, else at
 //   full light (a face with no lightmap's).
@@ -2417,11 +2431,16 @@ fn finish_lit(in: Frag, f: ModernFace, e: vec3f) -> vec3f {
     let lit = min(s + vec3f(f.finish * in.highlight), max(cap, s));
     c += max(lit_face(srgb_to_linear(lit), e) - lit_face(f.albedo, e), vec3f(0.0));
   }
-  let frame = in.marks >> 4u;
+  let frame = in.marks >> 5u;
   if (frame != 0u && frame <= arrayLength(&frames)) {
     let rect = frames[frame - 1u];
-    let r = f.nm * (2.0 * dot(f.nm, to_eye)) - to_eye;
-    let seen = bilinear(vec2f(0.5 + r.z * 0.5, 0.5 - r.y * 0.5) * rect.zw, rect, 0u).rgb;
+    var seen: vec3f;
+    if ((in.marks & 16u) != 0u) {
+      seen = running_picture(in, f.k, rect, frame);
+    } else {
+      let r = f.nm * (2.0 * dot(f.nm, to_eye)) - to_eye;
+      seen = bilinear(vec2f(0.5 + r.z * 0.5, 0.5 - r.y * 0.5) * rect.zw, rect, 0u).rgb;
+    }
     let laid = srgb_to_linear(linear_to_srgb(seen) * f.finish);
     // unlit, it shows as a face the map left at full light does
     c += lit_face(laid, select(vec3f(bsp.veil.w), e, (in.marks & 4u) != 0u));
@@ -3240,6 +3259,10 @@ fn fs_over_soft(io: SoftIo) -> FsOut {
   return out;
 }
 
+// The most a coloured light is raised to be seen as bright as a grey of its brightest colour: a
+// lamp's orange, a sky's blue and a pale green stay under it.
+const kColourLift = 1.8;
+
 // A face's colour under the light `e` (a lightmap's units): the two multiplied as light is
 // (linear), or, with `bsp.faces.w` on (Options::painted_light), in the display's values as the
 // classic games' renderers multiplied them: a half-lit wall then shows half its painted value,
@@ -3251,8 +3274,9 @@ fn lit_face(albedo: vec3f, e: vec3f) -> vec3f {
   var l = max(e, vec3f(0.0)) * abs(bsp.faces.w);
   if (bsp.faces.w < 0.0) {
     // The map's game showed a luxel as bright as the brightest of its colours: the colour kept,
-    // at that brightness.
-    l *= max(l.r, max(l.g, l.b)) / max(dot(l, kLuma), 1e-4);
+    // at that brightness, as far as a display holds the colour (a pure red as bright as a grey would
+    // be nearly five times its light and a pure blue fourteen: both bleach to pink and white).
+    l *= min(max(l.r, max(l.g, l.b)) / max(dot(l, kLuma), 1e-4), kColourLift);
   }
   return srgb_to_linear(linear_to_srgb(albedo) * l);
 }

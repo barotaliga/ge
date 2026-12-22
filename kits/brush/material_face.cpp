@@ -57,6 +57,14 @@ bool colour_varies(const Stage& s) {
          s.colour == ColourFrom::one_minus_entity;
 }
 
+// A stage's brightness holds, or only trembles about whole (a screen's glass).
+bool all_but_steady(const Stage& s) {
+  if (s.colour != ColourFrom::wave) return !colour_varies(s);
+  constexpr float kTremble = 0.1f;
+  return std::fabs(s.colour_wave.base - 1) <= kTremble &&
+         std::fabs(s.colour_wave.amplitude) <= kTremble;
+}
+
 // A stage that multiplies its picture into the light under it and adds that light again by the
 // material's highlight (MaterialFace::shine).
 bool shines(const Stage& s) {
@@ -210,10 +218,53 @@ assets::Image repeated(const assets::Image& from, const float repeats[2]) {
   return out;
 }
 
+// How a stage's picture moves over its surface; none for one that is still, turns or swells, or
+// moves too slowly to be told from still.
+std::optional<RunningPicture> running(const Layer& layer) {
+  RunningPicture r;
+  for (const CoordMove& move : layer.moves) {
+    switch (move.kind) {
+      case MoveKind::scale:
+        for (int k = 0; k < 2; ++k) {
+          const float by = move.scale[k] != 0 ? move.scale[k] : 1;
+          r.repeats[k] *= by;
+          r.slide[k] *= by;
+          r.sway[k] *= by;
+        }
+        break;
+      case MoveKind::scroll:
+        for (int k = 0; k < 2; ++k) r.slide[k] += move.scroll[k];
+        break;
+      case MoveKind::turbulence:
+        for (int k = 0; k < 2; ++k) r.sway[k] += move.wave.amplitude;
+        r.sway_hz = move.wave.frequency;
+        r.sway_from = move.wave.phase;
+        break;
+      default:
+        break;
+    }
+  }
+  constexpr float kPace = 0.02f;  // its widths a second: less is a stain, not a movement
+  constexpr float kTurn = 6.2831853f;
+  float pace = 0;
+  for (int k = 0; k < 2; ++k)
+    pace = std::max({pace, std::fabs(r.slide[k]), std::fabs(r.sway[k] * r.sway_hz) * kTurn});
+  return pace >= kPace ? std::optional(r) : std::nullopt;
+}
+
 // A picture read whole: its size and its bytes agree.
 bool read_whole(const FacePictures& pictures, std::string_view name, assets::Image* out) {
   return pictures(name, out) && out->width > 0 && out->height > 0 &&
          out->rgba.size() == size_t(out->width) * size_t(out->height) * 4;
+}
+
+// Every texel half the average of them all: the running picture is added to it as light, and a
+// whole average drowns a dark one's noise.
+void make_even(std::vector<uint8_t>& rgba) {
+  uint64_t sum[4] = {};
+  for (size_t i = 0; i < rgba.size(); ++i) sum[i % 4] += rgba[i];
+  const uint64_t texels = std::max<size_t>(1, rgba.size() / 4);
+  for (size_t i = 0; i < rgba.size(); ++i) rgba[i] = uint8_t(sum[i % 4] / (2 * texels));
 }
 
 // The texel a repeating picture of `size` texels shows at `along` (1 a whole picture).
@@ -391,7 +442,7 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
   if (const Lays how = lays(stage_at(base)); metal || how == Lays::by_clear)
     layers[0].join = join_of(how);
   // The reflection: the first added stage laid by the view's reflection, kept when every stage
-  // after it that is not more light multiplies it.
+  // after it that is not more light multiplies it or is blended over it.
   int reflect_at = metal ? 0 : -1;
   for (int i = base + 1; i < drawn && reflect_at < 0; ++i) {
     const Stage& stage = stage_at(i);
@@ -406,7 +457,7 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
     const Stage& stage = stage_at(i);
     const Lays how = lays(stage);
     if (how == Lays::added || stage.detail) continue;
-    if (how != Lays::multiplied) {
+    if (how != Lays::multiplied && !(blends(how) && lies_whole(stage))) {
       multiplied_after = false;
       break;
     }
@@ -418,9 +469,50 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
     f.reflection_lit = false;
     reflect_at = -1;
   }
+  // The running picture: the base, or a stage that adds to it, under one that is blended over
+  // it. A face carries one picture apart from its own; a reflection it already has is kept.
+  const auto runs_at = [&](int i) -> std::optional<RunningPicture> {
+    const Stage& stage = stage_at(i);
+    const Layer& layer = stage.layers[0];
+    if (!lit_by_map || f.kind == FaceKind::window || stage.detail || colour_varies(stage) ||
+        own_picture(layer) == nullptr || (i != base && lays(stage) != Lays::added))
+      return std::nullopt;
+    bool blended = false;
+    for (int k = i + 1; k < drawn; ++k) {
+      const Lays how = lays(stage_at(k));
+      if (how == Lays::added || stage_at(k).detail) continue;
+      if (how == Lays::over || (blends(how) && !lies_whole(stage_at(k)))) return std::nullopt;
+      blended =
+          blended || (blends(how) && !moves(stage_at(k)) && own_picture(stage_at(k)) != nullptr);
+    }
+    return blended ? running(layer) : std::nullopt;
+  };
+  for (int i = base; i < drawn && reflect_at < 0; ++i) {
+    const std::optional<RunningPicture> run = runs_at(i);
+    if (!run) continue;
+    reflect_at = i;
+    f.reflection_runs = true;
+    f.run = *run;
+    f.reflection = own_picture(stage_at(i).layers[0])->name;
+    for (int k = i + 1; k < drawn; ++k)
+      f.reflection_lit = f.reflection_lit || has_lightmap(stage_at(k));
+    layers[0].runs = i == base;
+  }
   for (int i = base + 1; i < drawn; ++i) {
     const Stage& stage = stage_at(i);
     const Lays how = lays(stage);
+    if (f.reflection_runs && i > reflect_at && how == Lays::added && !stage.detail &&
+        all_but_steady(stage)) {
+      // the glass over a screen's noise: the noise is what the face carries apart
+      if (const Layer* glass = reflected_layer(stage)) {
+        FaceLayer sheen;
+        sheen.picture = reflected_picture(*glass)->name;
+        sheen.join = FaceJoin::added;
+        sheen.even = true;
+        layers.push_back(sheen);
+        continue;
+      }
+    }
     if (stage.detail || own_picture(stage) == nullptr) continue;
     if (!blends(how) && how != Lays::multiplied) continue;
     if (colour_varies(stage)) continue;
@@ -443,6 +535,7 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files) {
         for (int k = 0; k < 2; ++k) across[k] = layer.repeats[k];
     for (FaceLayer& layer : layers)
       for (int k = 0; k < 2; ++k) layer.repeats[k] /= across[k];
+    for (int k = 0; k < 2; ++k) f.run.repeats[k] /= across[k];
     f.layers = std::move(layers);
   }
   if (lit_by_map)
@@ -499,6 +592,7 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
     for (const FaceLayer& layer : face.layers) {
       assets::Image from;
       if (!read_whole(pictures, layer.picture, &from)) continue;
+      if (layer.even) make_even(from.rgba);
       for (int y = 0; y < img.height; ++y) {
         const int fy =
             wrapped((double(y) + 0.5) / img.height * double(layer.repeats[1]), from.height);
@@ -513,7 +607,9 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
           // the shining picture lends only its alpha, which is how much of the highlight shows
           const uint8_t mask[4] = {in[3], in[3], in[3], 255};
           if (!reflects && !rest.empty()) lay(layer, first, layer.shines ? mask : in, &rest[at]);
-          if (first && layer.join != FaceJoin::over) {
+          if (layer.runs) {
+            for (int k = 0; k < 3; ++k) made[at + size_t(k)] = 0;
+          } else if (first && layer.join != FaceJoin::over) {
             for (int k = 0; k < 3; ++k) made[at + size_t(k)] = 0;
             made[at + 3] = layer.join == FaceJoin::by_clear ? uint8_t(255 - in[3]) : in[3];
             lay(layer, false, in, &made[at]);
@@ -583,6 +679,16 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
       out.reflection_height = uint32_t(env.height);
       out.reflection = std::move(env.rgba);
       out.reflection_lit = face.reflection_lit;
+      out.reflection_runs = face.reflection_runs;
+      out.reflection_run = face.run;
+      if (face.reflection_runs) {
+        // faces that move one picture alike share it
+        const RunningPicture& r = face.run;
+        out.reflection_name += " runs";
+        for (float v : {r.repeats[0], r.repeats[1], r.slide[0], r.slide[1], r.sway[0], r.sway[1],
+                        r.sway_hz, r.sway_from})
+          out.reflection_name += " " + std::to_string(v);
+      }
     } else if (!face.shine) {
       rest.clear();
     }
