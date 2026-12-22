@@ -20,8 +20,6 @@ namespace a = ge::audio;
 namespace br = ge::brush;
 namespace cl = shooters_edge::client;
 
-const double kM = br::kUnitM;
-
 // Slime under z = 0 everywhere, air over it; a slab of wall x 0..16 units standing in the air.
 br::Map pool_map() {
   br::Map m;
