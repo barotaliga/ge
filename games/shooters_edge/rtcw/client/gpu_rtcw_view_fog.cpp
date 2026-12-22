@@ -1,10 +1,10 @@
-// Return to Castle Wolfenstein's fog handed to the picture (rtcw_view_fog.hpp).
+// Return to Castle Wolfenstein's fog handed to the picture (gpu_rtcw_view_fog.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's view fog as the classic picture's frame fog
 // ge:keywords rtcw rtcw_view_fog rtcw_map_fogs rtcw_frame_fog distance-fog
 // ge:skill render classic
 // ge:test tests/rtcw_view_fog_test.cpp
-#include "shooters_edge/rtcw/client/rtcw_view_fog.hpp"
+#include "shooters_edge/rtcw/client/gpu_rtcw_view_fog.hpp"
 
 #include <algorithm>
 #include <cmath>
