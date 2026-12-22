@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_anim_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_guard.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_powers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 
 namespace shooters_edge::server {
@@ -241,6 +242,7 @@ bool rtcw_campaign_own_move_start(const RtcwThinker& t, Move move) {
     case Move::kBlackGuardKick:
       break;
     default:
+      if (rtcw_campaign_is_power(move)) return rtcw_campaign_power_start(t, move);
       ++t.c.waiting;  // its step is not in yet
       return false;
   }
@@ -278,13 +280,16 @@ void rtcw_campaign_own_move(const RtcwThinker& t) {
     case Move::kWarriorDefense:
       return rtcw_campaign_guard(t);
     default:
+      if (rtcw_campaign_is_power(own(t).move)) return rtcw_campaign_power(t);
       return rtcw_campaign_fight_or_idle(t);
   }
 }
 
 bool rtcw_campaign_own_move_holds(const RtcwCampaign& c, int32_t slot) {
   const auto at = static_cast<size_t>(slot);
-  return c.thinks[at].func == RtcwCastFunc::kOwnMove && c.own_moves[at].move == Move::kHelgaMelee;
+  const Move move = c.own_moves[at].move;
+  return c.thinks[at].func == RtcwCastFunc::kOwnMove &&
+         (move == Move::kHelgaMelee || move == Move::kHelgaSpirit);
 }
 
 }  // namespace shooters_edge::server
