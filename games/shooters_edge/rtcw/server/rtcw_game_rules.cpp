@@ -286,6 +286,7 @@ std::string player_text(const RtcwGameRules& r, int slot) {
 void tell_look(RtcwGameRules& r, int slot) {
   const int32_t owner = r.campaign.cast_in[size_t(slot)];
   const int32_t text = rtcw_player_text(r.set.release) + slot;
+  if (owner >= int32_t(r.campaign.casts.size())) return;  // a body with no character behind it
   if (owner < 0 || (owner == r.cast_owner[size_t(slot)] && !r.texts[size_t(text)].empty())) return;
   const RtcwCampaignCast& cast = r.campaign.casts[size_t(owner)];
   std::string told = "n\\";
