@@ -6,7 +6,8 @@
 // reports how it went (the time each announcement was made, the winner, deaths, how often each bot
 // got where it was going or gave up on it) and is drawn from above: every bot's path by its side.
 //
-// ge:summary Lab: a Return to Castle Wolfenstein multiplayer match played by bots, objectives and all
+// ge:summary Lab: a Return to Castle Wolfenstein multiplayer match played by bots, objectives and
+// ge:summary all
 // ge:keywords rtcw match bots lab se-rtcw-match objective announcements bot-map paths multiplayer
 // ge:skill labs bots shooter
 #include <algorithm>

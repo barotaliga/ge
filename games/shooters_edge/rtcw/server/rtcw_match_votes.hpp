@@ -4,7 +4,7 @@
 // whether the victim of a teammate complains; a player complained of often enough is removed.
 //
 // ge:summary Return to Castle Wolfenstein's votes called, cast and carried out, and complaints
-// ge:keywords rtcw match vote callvote kick-vote map-vote complaint teamkill g_voteFlags
+// ge:keywords rtcw match vote callvote kick-vote map-vote complaint teamkill vote-flags
 // ge:skill shooter
 // ge:test tests/rtcw_match_votes_test.cpp
 #pragma once

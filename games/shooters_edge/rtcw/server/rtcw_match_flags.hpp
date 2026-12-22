@@ -18,7 +18,7 @@
 // is gone.
 //
 // ge:summary Return to Castle Wolfenstein's checkpoint flags and the fields objectives are taken to
-// ge:keywords rtcw match checkpoint flag team_WOLF_checkpoint trigger_flagonly capture spawn-point
+// ge:keywords rtcw match checkpoint flag trigger_flagonly capture spawn-point
 // ge:skill shooter
 // ge:test tests/rtcw_match_flags_test.cpp
 #pragma once

@@ -6,7 +6,7 @@
 //
 // ge:summary Return to Castle Wolfenstein's match stages: waiting, the warmup's count, the fight
 // ge:keywords rtcw match warmup countdown gamestate waiting-for-players start_match reset_match
-// ge:keywords swap_teams map_restart RtcwStage
+// ge:keywords swap_teams map_restart
 // ge:skill shooter
 // ge:test tests/rtcw_match_stage_test.cpp
 #pragma once

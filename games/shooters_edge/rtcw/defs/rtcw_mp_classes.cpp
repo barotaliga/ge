@@ -1,6 +1,7 @@
 // Return to Castle Wolfenstein's multiplayer classes (rtcw_mp_classes.hpp).
 //
-// ge:summary Return to Castle Wolfenstein's multiplayer outfits: the guns' rounds, each class's tools
+// ge:summary Return to Castle Wolfenstein's multiplayer outfits: the guns' rounds, each class's
+// ge:summary tools
 // ge:keywords rtcw rtcw-classes loadout spawn-weapon outfit magazine rtcw_mp_outfit
 // ge:skill classic shooter
 // ge:test tests/rtcw_mp_classes_test.cpp

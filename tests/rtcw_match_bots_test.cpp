@@ -1,7 +1,8 @@
 // Return to Castle Wolfenstein's multiplayer bots over a bot map built from the test's own field:
 // what they go for, and that they get it done.
 //
-// ge:summary Test: Return to Castle Wolfenstein's bots blow up, carry off, take flags, revive, fight
+// ge:summary Test: Return to Castle Wolfenstein's bots blow up, carry off, take flags, revive,
+// ge:summary fight
 // ge:keywords rtcw match bots bot-goal dynamite capture steal revive bot-map trace
 // ge:skill bots shooter testing
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"

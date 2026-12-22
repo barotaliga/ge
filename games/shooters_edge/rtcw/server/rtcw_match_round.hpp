@@ -17,7 +17,8 @@
 // watch last, its slot, score, ping, minutes in, 0, its powers, its class (0 for the other side)
 // and its lives left (-2: none, and waiting).
 //
-// ge:summary Return to Castle Wolfenstein's round end: time limit, lives spent, intermission, scores
+// ge:summary Return to Castle Wolfenstein's round end: time limit, lives spent, intermission,
+// ge:summary scores
 // ge:keywords rtcw match round timelimit intermission stopwatch scoreboard scores team-eliminated
 // ge:skill shooter
 // ge:test tests/rtcw_match_round_test.cpp

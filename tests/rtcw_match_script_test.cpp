@@ -99,15 +99,20 @@ struct Match : RtcwMatchField {
 }  // namespace
 
 TEST(the_script_tells_the_players_what_the_map_is_about) {
+  struct Told {
+    int32_t text;
+    const char* key;
+    const char* value;
+  };
+  constexpr Told kAll[] = {{15, "numobjectives", "2"},
+                           {15, "defender", "0"},
+                           {18, "axis_desc", "Primary Objective:**Hold it."},
+                           {18, "short_allied_desc", "Take the bridge"},
+                           {18, "image", "gfx/bridge.tga"},
+                           {24, "status", "0"}};
   const Match m;
-  CHECK(m.rules->texts[17] == "Hold the bridge.");
-  CHECK(m.text(15, "numobjectives") == "2");
-  CHECK(m.text(15, "defender") == "0");
-  CHECK(m.text(18, "axis_desc") == "Primary Objective:**Hold it.");
-  CHECK(m.text(18, "short_allied_desc") == "Take the bridge");
-  CHECK(m.text(18, "image") == "gfx/bridge.tga");
-  CHECK(m.text(24, "status") == "0");
-  CHECK(sv::rtcw_match_winner(*m.rules) == 0);
+  for (const Told& t : kAll) CHECK_MSG(m.text(t.text, t.key) == t.value, std::string(t.key));
+  CHECK(m.rules->texts[17] == "Hold the bridge." && sv::rtcw_match_winner(*m.rules) == 0);
 }
 
 TEST(an_order_that_makes_no_sense_is_left_out_and_said) {

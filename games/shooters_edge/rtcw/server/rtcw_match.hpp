@@ -18,7 +18,7 @@
 //
 // ge:summary Return to Castle Wolfenstein's multiplayer sides: joining, classes, spawns, waves
 // ge:keywords rtcw match team-select join-team class-select limbo reinforcement respawn-wave
-// ge:keywords spawn-target follow spectator body-queue corpse medic-regeneration RtcwMatch
+// ge:keywords spawn-target follow spectator body-queue corpse medic-regeneration
 // ge:skill shooter
 // ge:test tests/rtcw_match_test.cpp
 #pragma once

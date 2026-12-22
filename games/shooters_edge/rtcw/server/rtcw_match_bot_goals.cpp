@@ -1,6 +1,7 @@
 // What a multiplayer bot of Return to Castle Wolfenstein goes for (rtcw_match_bots.hpp).
 //
-// ge:summary Return to Castle Wolfenstein's bot goals: what a match offers, weighed by worth and way
+// ge:summary Return to Castle Wolfenstein's bot goals: what a match offers, weighed by worth and
+// ge:summary way
 // ge:keywords rtcw match bots bot-goal rtcw_bot_wish objective weigh route-time guard
 // ge:skill bots shooter
 // ge:test tests/rtcw_match_bots_test.cpp

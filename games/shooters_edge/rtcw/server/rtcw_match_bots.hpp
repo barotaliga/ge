@@ -23,8 +23,9 @@
 //
 // Not yet: airstrikes and artillery, grenades, ladders of their own accord, lifts.
 //
-// ge:summary Return to Castle Wolfenstein's multiplayer bots: goals by objective, fights, class tools
-// ge:keywords rtcw match bots bot-goal dynamite capture revive guard RtcwMatchBots rtcw_bot_wish
+// ge:summary Return to Castle Wolfenstein's multiplayer bots: goals by objective, fights, class
+// ge:summary tools
+// ge:keywords rtcw match bots bot-goal dynamite capture revive guard rtcw_bot_wish
 // ge:skill bots shooter
 // ge:test tests/rtcw_match_bots_test.cpp
 #pragma once

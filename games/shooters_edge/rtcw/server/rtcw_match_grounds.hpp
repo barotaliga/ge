@@ -6,7 +6,8 @@
 // bursts in it uses what the map ties to it, scores what the map says it is worth and takes the
 // ground away. The numbers of the ground's texts are multiplayer's own.
 //
-// ge:summary Return to Castle Wolfenstein's objective grounds: named boxes, marks, blown by dynamite
+// ge:summary Return to Castle Wolfenstein's objective grounds: named boxes, marks, blown by
+// ge:summary dynamite
 // ge:keywords rtcw match trigger_objective_info objective-ground explosive-indicator dynamite track
 // ge:skill shooter
 // ge:test tests/rtcw_match_tools_test.cpp
