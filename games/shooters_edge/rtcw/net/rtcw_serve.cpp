@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "gen3/serve_impl.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 #include "shooters_edge/rtcw/server/rtcw_save.hpp"
 #include "shooters_edge/server/match_rules.hpp"
@@ -22,8 +23,8 @@ namespace sv = shooters_edge::server;
 using ge::gen3::serve_pair;
 
 template <RtcwRelease R>
-void RtcwServe<R>::rules_start(bool /*restart*/, uint32_t seed,
-                               const std::string& /*server_info*/) {
+void RtcwServe<R>::rules_start(bool restart, uint32_t seed, const std::string& /*server_info*/) {
+  if (!restart) rules.rounds = {};
   sv::rtcw_rules_start(rules, this->entities, collide, this->time, seed);
 }
 template <RtcwRelease R>
@@ -42,6 +43,12 @@ void RtcwServe<R>::rules_frame(int32_t level_ms) {
     if (s.slot == sv::kRtcwSaveCurrent) last_save = s.bytes;
     saves.push_back(std::move(s));
   }
+  // A round whose end has been shown makes room for the next, on the same map; a warmup's end too.
+  if (rules.match.round.over && this->restart_at == 0) this->restart_at = level_ms;
+  if (!bots) return;
+  std::vector<sv::RtcwBotCommand> thought;
+  sv::rtcw_match_bots_think(rules, *bots, thought);
+  for (const sv::RtcwBotCommand& c : thought) rules_move(c.slot, c.command, this->commands);
 }
 template <RtcwRelease R>
 int RtcwServe<R>::rules_seats() const {
@@ -110,12 +117,26 @@ void RtcwServe<R>::rules_gone(int slot) {
   sv::rtcw_rules_gone(rules, slot);
 }
 template <RtcwRelease R>
-bool RtcwServe<R>::rules_console(const std::vector<std::string_view>& /*words*/) {
-  return false;
+bool RtcwServe<R>::rules_console(const std::vector<std::string_view>& words) {
+  return !rules.game.single() && sv::rtcw_match_ordered(rules, words);
+}
+template <RtcwRelease R>
+void RtcwServe<R>::rules_warmup_until(int32_t level_ms) {
+  constexpr int32_t kTextCount = 5;
+  if (!rules.game.single()) sv::rtcw_set_text(rules, kTextCount, std::to_string(level_ms));
 }
 template <RtcwRelease R>
 ge::server::LobbyPhase RtcwServe<R>::rules_phase() const {
-  return ge::server::LobbyPhase::match;
+  using ge::server::LobbyPhase;
+  if (sv::rtcw_match_fought(rules)) return LobbyPhase::match;
+  switch (rules.rounds.stage) {
+    case sv::RtcwStage::kCounting:
+      return LobbyPhase::countdown;
+    case sv::RtcwStage::kShown:
+      return LobbyPhase::intermission;
+    default:
+      return LobbyPhase::warmup;
+  }
 }
 
 template <RtcwRelease R>
@@ -148,7 +169,7 @@ void RtcwServe<R>::rules_info_pairs(std::string& info) const {
 }
 template <RtcwRelease R>
 void RtcwServe<R>::rules_system_pairs(std::string& info) const {
-  serve_pair(info, "sv_cheats", "0");
+  serve_pair(info, "sv_cheats", rules.set.cheats ? "1" : "0");
 }
 template <RtcwRelease R>
 bool RtcwServe<R>::rules_no_info(int slot) const {
@@ -193,6 +214,34 @@ bool rtcw_serve_level(RtcwServe<R>& serve, std::string_view map_name, std::strin
   return serve.serve_level(map_name, entities, map);
 }
 
+template <RtcwRelease R>
+void rtcw_serve_bot_map(RtcwServe<R>& serve, std::unique_ptr<ge::gen3::Aas> aas) {
+  if (!serve.bots) serve.bots = std::make_unique<sv::RtcwMatchBots>();
+  sv::rtcw_match_bots_level(*serve.bots, std::move(aas));
+  serve.rejoin = [&serve](bool restart) {
+    // Another level's bot map is no use: they stand until they are given this one's.
+    if (!restart) sv::rtcw_match_bots_level(*serve.bots, nullptr);
+    sv::rtcw_match_bots_rejoin(serve.rules, *serve.bots);
+  };
+}
+
+template <RtcwRelease R>
+int rtcw_serve_bot_joins(RtcwServe<R>& serve, const sv::RtcwBotJoin& how) {
+  auto& slots = serve.host.end.slots;
+  if (!serve.bots) return -1;
+  for (int slot = int(std::min(slots.size(), serve.rules.seats.size())) - 1; slot >= 0; --slot) {
+    if (slots[size_t(slot)].state != ge::gen3::SlotState::free || serve.rules_has(slot)) continue;
+    if (!sv::rtcw_match_bot_joins(serve.rules, *serve.bots, slot, how)) return -1;
+    serve.host.end.bots |= uint64_t{1} << slot;
+    return slot;
+  }
+  return -1;
+}
+
+template void rtcw_serve_bot_map(RtcwSpServe&, std::unique_ptr<ge::gen3::Aas>);
+template void rtcw_serve_bot_map(RtcwMpServe&, std::unique_ptr<ge::gen3::Aas>);
+template int rtcw_serve_bot_joins(RtcwSpServe&, const sv::RtcwBotJoin&);
+template int rtcw_serve_bot_joins(RtcwMpServe&, const sv::RtcwBotJoin&);
 bool rtcw_serve_saved(RtcwSpServe& serve, std::span<const uint8_t> save, std::string_view name,
                       std::string_view entities, const server::RtcwCollide& collide,
                       const ge::brush::Map* map) {

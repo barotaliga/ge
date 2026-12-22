@@ -6,24 +6,12 @@
 #include "shooters_edge/client/own_sounds.hpp"
 
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <sstream>
 
+#include "core/read_file.hpp"
 #include "vfs/pak.hpp"
 
 namespace shooters_edge::client {
-
-namespace {
-
-bool read_whole(const std::filesystem::path& p, std::vector<uint8_t>& out) {
-  std::ifstream in(p, std::ios::binary);
-  if (!in) return false;
-  out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-  return true;
-}
-
-}  // namespace
 
 bool read_sound_map(std::string_view text, std::vector<std::pair<std::string, std::string>>& out,
                     std::string& error) {
@@ -58,7 +46,7 @@ bool mount_own_sounds(SearchPath& files, const std::string& content, OwnSounds& 
   out = {};
   const std::filesystem::path dir(content);
   std::vector<uint8_t> text;
-  if (!read_whole(dir / "classic.assetmap", text)) {
+  if (!ge::core::read_file(dir / "classic.assetmap", text)) {
     error = "no classic.assetmap in " + content + "; run from the tree's root or pass its folder";
     return false;
   }
@@ -69,7 +57,7 @@ bool mount_own_sounds(SearchPath& files, const std::string& content, OwnSounds& 
   std::vector<std::pair<std::string, std::vector<uint8_t>>> entries;
   for (const auto& [classic, ours] : rows) {
     std::vector<uint8_t> wav;
-    if (!read_whole(dir / "sounds" / (ours + ".wav"), wav)) continue;
+    if (!ge::core::read_file(dir / "sounds" / (ours + ".wav"), wav)) continue;
     entries.emplace_back("sound/" + classic, std::move(wav));
   }
   out.mounted = static_cast<int>(entries.size());

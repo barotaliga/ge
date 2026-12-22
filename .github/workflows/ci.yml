@@ -446,17 +446,17 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-  # THE QUEUE'S LINUX COMPILE, SPREAD OVER FOUR RUNNERS (tools/queue-build.sh). The build is nearly
+  # THE QUEUE'S LINUX COMPILE, SPREAD OVER SIX RUNNERS (tools/queue-build.sh). The build is nearly
   # all compiling: when several entries stack up, main's compiler cache lacks what the ones ahead
   # changed, and one runner compiled up to 2,200 files for 25 minutes. Each of these compiles a
-  # quarter of the objects and hands its new cache entries to `linux-gcc`, which builds and links.
+  # sixth of the objects and hands its new cache entries to `linux-gcc`, which builds and links.
   linux-compile:
-    name: linux-compile (${{ matrix.share }}/4)
+    name: linux-compile (${{ matrix.share }}/6)
     needs: scope
     if: needs.scope.outputs.compile == 'true'
     strategy:
       matrix:
-        share: [0, 1, 2, 3]
+        share: [0, 1, 2, 3, 4, 5]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -480,7 +480,7 @@ jobs:
           restore-keys: ccache-ubuntu-24.04-g++-release-
       - run: ccache --zero-stats
       - run: cmake --preset release
-      - run: tools/queue-build.sh shard ${{ matrix.share }} 4 "$RUNNER_TEMP/entries"
+      - run: tools/queue-build.sh shard ${{ matrix.share }} 6 "$RUNNER_TEMP/entries"
       - uses: actions/upload-artifact@v4
         with:
           name: linux-compile-${{ matrix.share }}
@@ -521,7 +521,7 @@ jobs:
           path: .cache/ccache
           key: ccache-ubuntu-24.04-g++-release-${{ github.sha }}
           restore-keys: ccache-ubuntu-24.04-g++-release-
-      # The entries the four `linux-compile` runners made. Should the hand-over fail, this job
+      # The entries the `linux-compile` runners made. Should the hand-over fail, this job
       # compiles what is missing itself: slower, never wrong.
       - uses: actions/download-artifact@v4
         continue-on-error: true
@@ -712,6 +712,7 @@ jobs:
           path: .cache/deps
           key: deps-web-${{ hashFiles('tools/emsdk.sh', 'cmake/*.cmake') }}
           restore-keys: deps-web-
+      # What cache.yml saved for the newest main: a run here never saves.
       - uses: actions/cache/restore@v4
         with:
           path: .cache/ccache
@@ -720,11 +721,8 @@ jobs:
       - run: sudo apt-get install -y ccache ninja-build
       # Past a file that fails (-k 0): one round names every error, not the first alone.
       - run: bash -c 'source "$(tools/emsdk.sh)/emsdk_env.sh" >/dev/null && cmake --preset web && cmake --build build/web -- -k 0'
-      - if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v4
-        with:
-          path: .cache/ccache
-          key: ccache-web-${{ github.sha }}
+      - if: ${{ !cancelled() }}
+        run: ccache --show-stats
 
   # clang-tidy's bug-finding checks (.clang-tidy), in parallel, over the files the change can
   # reach: each changed .cpp and each .cpp that includes a changed header (tools/lint.sh); a

@@ -136,6 +136,13 @@ enum class RtcwEntityAction : uint8_t {
   kMusicStop,
   kMusicFade,
   kMusicQueue,
+  // Multiplayer's own.
+  kObjectiveShortAxisText,
+  kObjectiveShortAlliedText,
+  kObjectiveImage,
+  kSetDefendingTeam,
+  kOverviewImage,
+  kRemove,
   kCount
 };
 

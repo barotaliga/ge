@@ -104,6 +104,25 @@ Vec3f rtcw_sp_sway(Vec3f view, int32_t aim_spread, int32_t now_ms) {
   return {view.x + swung(kNod, shake, now_ms), view.y + swung(kDrift, shake, now_ms), view.z};
 }
 
+RtcwRecoil rtcw_sp_recoil(int32_t weapon) {
+  if (weapon == kRtcwWeaponSniperrifle) return {0.8f, 0.5f};
+  if (weapon == kRtcwWeaponSnooperscope) return {0.9f, 0.5f};
+  if (weapon == kRtcwWeaponFg42scope) return {0.07f, 0};
+  return {};
+}
+
+Vec3f rtcw_sp_recoil_step(RtcwRecoil shot, int32_t since, float up_dice, float side_dice) {
+  // The climb eases off over the whole of it and at last sinks back; the drift changes in thirds.
+  // The dice weigh the same all along.
+  constexpr double kEase = 2.5;
+  constexpr int32_t kThird = kRtcwRecoilMs / 3;
+  constexpr float kClimb = 0.25f, kAside = 0.2f;
+  const auto climb = float(ge::core::libm::cos(kEase * since / kRtcwRecoilMs));
+  const int32_t third = since / kThird;
+  const auto drift = float(ge::core::libm::cos(1.0 - third));
+  return {-kClimb * shot.up * (climb + up_dice), kAside * (shot.aside * drift + side_dice), 0};
+}
+
 Vec3f rtcw_shot_mark(Vec3f at, Vec3f from) {
   const auto back = [](float v, float to) { return to <= v ? std::floor(v) : std::ceil(v); };
   return {back(at.x, from.x), back(at.y, from.y), back(at.z, from.z)};

@@ -40,4 +40,8 @@ struct RtcwOffer {
 bool rtcw_sp_wants(const RtcwOffer& offer, const RtcwPlayerState& ps);
 void rtcw_sp_take(const RtcwOffer& offer, RtcwPlayerState& ps, core::Rng& dice);
 
+// `count` rounds for `weapon`: into its clip as far as they go when `load`, the rest carried, up to
+// the most of their kind.
+void rtcw_sp_add_rounds(RtcwPlayerState& ps, int32_t weapon, int32_t count, bool load);
+
 }  // namespace ge::classic
