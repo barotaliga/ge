@@ -153,8 +153,8 @@ TEST(a_remote_console_line_is_packed_and_its_print_answer_read) {
   CHECK(net::pack_rcon("p", std::string(80, 'x'), packet, sizeof packet) == 0);
   const std::string answer = "\xff\xff\xff\xffprint\nmap: q2dm1\n";
   std::string text;
-  CHECK(net::read_print_packet(reinterpret_cast<const uint8_t*>(answer.data()), answer.size(),
-                               text));
+  CHECK(
+      net::read_print_packet(reinterpret_cast<const uint8_t*>(answer.data()), answer.size(), text));
   CHECK(text == "map: q2dm1\n");
   CHECK(!net::read_print_packet(reinterpret_cast<const uint8_t*>(answer.data()), 8, text));
 }
