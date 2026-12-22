@@ -6,6 +6,7 @@
 // ge:skill shooter net
 // ge:test tests/rtcw_serve_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -22,6 +23,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_camera.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
@@ -311,6 +313,14 @@ void show_player(RtcwGameRules& r, int slot, bool snap) {
 }
 
 // The player appears at `spot` (none: where it stands), alive, or watching when `watch`.
+// The view turned to `want` whatever the client's own angles, `last` its last command, are.
+void look(gc::RtcwPlayerState& ps, const std::array<float, 3>& want, const gc::RtcwCommand& last) {
+  for (size_t i = 0; i < want.size(); ++i) {
+    ps.delta_angles[i] = (gc::rtcw_angle_to_short(want[i]) - last.angles[i]) & 65535;
+    ps.view_angles[i] = want[i];
+  }
+}
+
 void appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {
   RtcwSeat& seat = r.seats[size_t(slot)];
   const sh::Vec3f at =
@@ -326,13 +336,8 @@ void appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {
     ps.move_type = gc::kRtcwMoveSpectator;
     ps.stats[gc::kRtcwStatHealth] = 100;
   }
-  // The view turned to the spot's facing whatever the client's own angles are.
   const sh::Vec3f facing = spot ? spot->angles : sh::Vec3f{};
-  const float want[3] = {facing.x, facing.y, facing.z};
-  for (int i = 0; i < 3; ++i) {
-    ps.delta_angles[i] = (gc::rtcw_angle_to_short(want[i]) - seat.last.angles[i]) & 65535;
-    ps.view_angles[i] = want[i];
-  }
+  look(ps, {facing.x, facing.y, facing.z}, seat.last);
   r.game.clients[size_t(slot)] = ps;
   seat.keep = {};
   r.wounds[size_t(slot)] = {};
@@ -379,6 +384,8 @@ std::string player_text(const RtcwSeat& seat) {
 
 // One client's command through the player move; its own body is out of the space while it
 // moves, so it never stops itself (the caller links it again where it ends).
+constexpr int32_t kClockBehindMs = 1000, kClockAheadMs = 200;
+
 // What the move touched is left in `touched`; the move is returned as it ended.
 gc::RtcwMove move_body(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd,
                        const gc::RtcwCommand& last, gc::RtcwMoveKeep& keep,
@@ -680,6 +687,7 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
                         RtcwBotMaps{set.bot_small, set.bot_large},
                         RtcwRouteCaches{set.route_small, set.route_large});
     rtcw_items_known(r);
+    r.campaign.gathering = true;
   } else {
     int32_t next = kRtcwSpFirstEntity;
     for (const ge::brush::Entity& b : blocks) {
@@ -779,8 +787,10 @@ void land_strikes(RtcwGameRules& r) {
 }  // namespace
 
 void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
+  if (r.held) return;
   r.game.previous_time = r.game.level_time;
   r.game.level_time = level_ms;
+  const bool opened = r.game.single() && rtcw_level_opens(r);
   if (r.game.single()) {
     if (!r.seats.empty()) {
       r.campaign.player_buttons = r.seats[0].last.buttons;
@@ -818,12 +828,16 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
     rtcw_show_wounds(r, slot);
     show_player(r, slot, true);
   }
+  if (r.game.single()) {
+    rtcw_camera_frame(r);
+    rtcw_level_goes_on(r, opened);
+  }
 }
 
 std::string rtcw_rules_connect(RtcwGameRules& r, int slot, std::string info, bool first) {
   if (slot < 0 || slot >= int(r.seats.size())) return "The server is full.";
   RtcwSeat& seat = r.seats[size_t(slot)];
-  if (first) seat = RtcwSeat{};
+  if (first && !r.held) seat = RtcwSeat{};
   seat.state = RtcwSeatState::kConnected;
   seat.info = std::move(info);
   seat.name = g3::info_get(seat.info, "name");
@@ -839,6 +853,7 @@ void rtcw_rules_begin(RtcwGameRules& r, int slot) {
   RtcwSeat& seat = r.seats[size_t(slot)];
   if (r.set.release == gc::RtcwRelease::kSingle) {
     appear(r, slot, pick_spot(r, "info_player_deathmatch", true), false);
+    if (slot == 0) rtcw_campaign_player_spawns(r.game, r.campaign);
     return;
   }
   if (seat.team == kRtcwTeamAxis || seat.team == kRtcwTeamAllies) {
@@ -852,8 +867,23 @@ void rtcw_rules_begin(RtcwGameRules& r, int slot) {
   appear(r, slot, watch ? watch : pick_spot(r, "info_player_deathmatch", false), true);
 }
 
-void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
+void rtcw_rules_resume(RtcwGameRules& r, int slot) {
+  if (!r.held) return rtcw_rules_begin(r, slot);
   RtcwSeat& seat = r.seats[size_t(slot)];
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  seat.last = {};
+  look(ps, {ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]}, seat.last);
+  seat.state = RtcwSeatState::kPlaying;
+  r.held = false;
+  rtcw_level_resumed(r);
+}
+
+void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
+  RtcwSeat& seat = r.seats[size_t(slot)];
+  gc::RtcwCommand cmd = rtcw_held_command(r, slot, asked);
+  // A client's clock may run a little off the level's, never further.
+  cmd.server_time = std::clamp(cmd.server_time, r.game.level_time - kClockBehindMs,
+                               r.game.level_time + kClockAheadMs);
   if (seat.state == RtcwSeatState::kPlaying) {
     std::vector<int32_t> touched;
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
@@ -873,7 +903,7 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
 }
 
 void rtcw_rules_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words) {
-  if (rtcw_peril_told(r, words)) return;
+  if (rtcw_peril_told(r, words) || rtcw_camera_told(r, slot, words)) return;
   if (words.empty() || r.set.release != gc::RtcwRelease::kMulti) return;
   if (!g3::same_word(words[0], "team") || words.size() < 2) return;
   RtcwSeat& seat = r.seats[size_t(slot)];

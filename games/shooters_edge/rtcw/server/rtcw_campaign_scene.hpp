@@ -24,6 +24,9 @@
 // - **An entity's own**: `faceangles` (holds until turned), `playanim` (`looping forever` goes on
 //   beside the script until its next `playanim`), `halt` (it stops where it is, and the script
 //   holds a frame).
+// - **A camera**: `startcam <file>`, `startcamblack <file>` (the screen black first), `stopcam`:
+// the
+//   player's client is told, and runs it (rtcw_game_camera.hpp).
 // - `print` and `abort_if_loadgame` are done at once, with nothing to show.
 //
 // ge:summary Return to Castle Wolfenstein's scene orders: sounds, music, marks, manner, gear,

@@ -105,6 +105,12 @@ map); what refers to another part of the state refers by index, and the type's `
 index. The engine walks vectors, strings, optionals, fixed arrays, pairs, enums and the
 `core::Rng` state itself, so a game describes only its own structs.
 
+**A field that cannot be forgotten.** A describe may unpack the type into every one of its fields
+first (`auto& [a, b, c] = v;`): a field added to the type and not to its describe then does not
+compile. Return to Castle Wolfenstein's saves do so for every type
+(`games/shooters_edge/rtcw/server/rtcw_save_fields.hpp`, `RTCW_SAVED`); what a save must not hold is
+named there and left unwritten, with the reason beside it.
+
 ## The run saved (M25b)
 
 The play contract (`engine/play/game.hpp`) has two calls beside `clone`:

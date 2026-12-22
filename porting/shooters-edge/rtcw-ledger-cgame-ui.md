@@ -275,8 +275,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| scmd.startcam | SP: startCam | start a scripted spline camera by name (with a black-start flag) | game | missing | rank 2: no RTCW client game to answer it |
-| scmd.stopcam | SP: stopCam | stop the scripted camera | game | missing | rank 2: no RTCW client game to answer it |
+| scmd.startcam | SP: startCam | start a scripted spline camera by name (with a black-start flag) | game | partial | rtcw/defs/rtcw_scene_watch.cpp; no window draws it yet |
+| scmd.stopcam | SP: stopCam | stop the scripted camera | game | partial | rtcw/defs/rtcw_scene_watch.cpp; no window draws it yet |
 | scmd.mvspd | mvspd | server asks the client to measure a model's animation move speeds and send them back | game | missing | rank 3: no RTCW client game to answer it |
 | scmd.dp | SP: dp | dynamite countdown centre print: the translated "dynamitetimer" word, seconds, "seconds" | game | missing | rank 2: no RTCW client game to answer it |
 | scmd.cp | cp | centre print; MP: with 3+ arguments a translated, prioritised centre print (and an optional prefix), else a localized one | game | missing | rank 1: no RTCW client game to answer it |
@@ -703,7 +703,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | missing | rank 3: no RTCW client effects |
 | fx.spawn_effect | spawn effect | teleport/spawn effect | game | missing | rank 3: no RTCW client effects |
 | fx.tesla | tesla | tesla bolts, spotlight beams, alarm boxes, fire columns, ramjets and other special entities drawn by type | game | missing | rank 2: no RTCW client effects |
-| fx.cameras | SP: cameras | scripted spline cameras (cameras/<name>.camera) with letterbox and fades | game | missing | rank 2: no RTCW client effects |
+| fx.cameras | SP: cameras | scripted spline cameras (cameras/<name>.camera) with letterbox and fades | game | partial | rtcw/defs/rtcw_camera_path.cpp, rtcw/defs/rtcw_scene_watch.cpp; no window draws it yet |
 | fx.music | music | map music and its changes from config strings; SP scripted music commands | game | missing | rank 2: no RTCW client effects |
 | fx.mp_sounds | MP: mp sounds | two-minute and thirty-second warnings per team, with worldspawn keys twoMinuteSound_axis, twoMinuteSound_allied, thirtySecondSound_axis, thirtySecondSound_allied (client-side worldspawn parse) | game | missing | rank 2: no RTCW client effects |
 | fx.voice_chats | MP: voice chats | voice chat lists scripts/wm_axis_chat.voice and scripts/wm_allies_chat.voice (and male/female voice files); vchat plays the line, the icon and text (cg_noVoiceChats, cg_noVoiceText, cg_noTaunt) | game | missing | rank 1: no RTCW client effects |
