@@ -55,8 +55,6 @@ void ends(RtcwGameRules& r) {
   gc::RtcwPlayerState& ps = player(r);
   ps.entity_flags &= ~gc::kRtcwFlagViewingCamera;
   r.game.ents[0].s.flags &= ~gc::kRtcwFlagViewingCamera;
-  if (ps.move_type == gc::kRtcwMoveFreeze && !rtcw_out_of_play(r))
-    ps.move_type = gc::kRtcwMoveNormal;
   if (near_a_start(r)) rtcw_keep_save(r, std::string(kRtcwSaveCurrent));
 }
 

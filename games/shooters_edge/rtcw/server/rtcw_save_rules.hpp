@@ -90,7 +90,12 @@ RTCW_SAVED(RtcwFurniture, entity, due_ms, health, shards, frames, held_frame, gr
            lid_ms, dry_ms, puff_ms, puffs);
 RTCW_SAVED(RtcwFireColumn, entity, wanted);
 RTCW_SAVED(RtcwFurnishings, all, columns, carried, broken);
+RTCW_SAVED(RtcwDressing, entity, flags, health, shards, last_frame, loop_from, due_ms, strikes_ms,
+           steps, damage, stuff, statue, frail, gone);
+RTCW_SAVED(RtcwLeak, entity, stuff, force, lasts_ms, left);
+RTCW_SAVED(RtcwDressings, all, leaks, spots, broken);
 RTCW_SAVED(RtcwDevice, entity, kind, due_ms, mark, hangs_on);
+RTCW_SAVED(RtcwHung, entity, on);
 RTCW_SAVED(RtcwBat, entity, off);
 RTCW_SAVED(RtcwSwarm, entity, out, over, gate, waited, due_ms, corner, from, to, since_ms, takes_ms,
            radius, bats);
@@ -119,16 +124,16 @@ void describe(Io& io, RtcwMissileInAir& v) {
 template <class Io>
 void describe(Io& io, RtcwGameRules& v) {
   auto& [set, game, space, campaign, level, held, fell_at, seats, cast_keep, cast_last, cast_owner,
-         door_parts, breaks, items, switches, fittings, furnishings, devices, swarms, targets,
-         match, rounds, camera, noises, wounds, perils, crushed, told, speaking, missiles, spots,
-         entity_count, dice, voice, texts, texts_changed, out, drops, doors, saves, console,
-         printed, fault] = v;
+         door_parts, breaks, items, switches, fittings, furnishings, dressings, devices, hung,
+         swarms, targets, match, rounds, camera, noises, wounds, perils, crushed, told, speaking,
+         missiles, spots, entity_count, dice, voice, texts, texts_changed, out, drops, doors, saves,
+         console, printed, fault] = v;
   const size_t places = seats.size();
   const size_t text_count = texts.size();
   ge::classic::save_all(io, game, space, campaign, fell_at, seats, cast_keep, cast_last, cast_owner,
-                        door_parts, breaks, items, switches, fittings, furnishings, devices, swarms,
-                        targets, camera, noises, wounds, perils, told, speaking, missiles,
-                        entity_count, dice, voice, texts);
+                        door_parts, breaks, items, switches, fittings, furnishings, dressings,
+                        devices, hung, swarms, targets, camera, noises, wounds, perils, told,
+                        speaking, missiles, entity_count, dice, voice, texts);
   if constexpr (Io::kReading) {
     if (seats.size() != places || texts.size() != text_count)
       io.fail("a game of other seats or texts than this one's");
