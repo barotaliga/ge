@@ -14,11 +14,14 @@
 // DROPPED weapons are thrown ahead of the body, bounce at half the speed, come to rest on whole
 // units and stay.
 //
-// Not yet: characters taking things, and the stamina the dead still have in them.
+// HELD things are used later (`rtcw_held_used`): wine heals 25, a flask of stamina keeps the legs
+// fresh for a minute, a book opens. The hands' step takes the use off the count.
+//
+// Not yet: characters taking things.
 //
 // ge:summary Return to Castle Wolfenstein's items in single player: put down, dropped, taken
 // ge:keywords rtcw item pickup drop dropped-weapon treasure clipboard respawn autoactivate
-// ge:keywords item-registration touch
+// ge:keywords item-registration touch holdable wine book use-item
 // ge:skill shooter
 // ge:test tests/rtcw_game_items_test.cpp
 #pragma once
@@ -37,7 +40,7 @@ inline constexpr int32_t kRtcwTypeItem = 2;
 // Single player's events of an item: on its taker, on itself as it comes back, told to all.
 inline constexpr int32_t kRtcwSpEventPickup = 30, kRtcwSpEventPickupQuiet = 31,
                          kRtcwSpEventPickupAll = 32, kRtcwSpEventItemBack = 63,
-                         kRtcwSpEventSound = 68, kRtcwSpEventPopup = 136,
+                         kRtcwSpEventSound = 68, kRtcwSpEventPopup = 136, kRtcwSpEventBook = 137,
                          kRtcwSpEventGivePage = 138;
 // The texts that say which items the level holds, and the clipboards' pages.
 inline constexpr int32_t kRtcwSpTextStats = 23, kRtcwSpTextItems = 27, kRtcwSpTextClipboards = 1008;
@@ -72,6 +75,10 @@ bool rtcw_item_activate(RtcwGameRules& r, int32_t entity, int32_t slot);
 // Something used the item by name: it is there again. False when `entity` is no item.
 bool rtcw_item_use(RtcwGameRules& r, int32_t entity);
 
+// Item `entity` crushed: it is no more. False when that is no item.
+bool rtcw_item_crushed(RtcwGameRules& r, int32_t entity);
+// The held things the client in `slot` used since its state counted `events_before`.
+void rtcw_held_used(RtcwGameRules& r, int32_t slot, int32_t events_before);
 // The mission's figures sent anew to the clients.
 void rtcw_send_stats(RtcwGameRules& r);
 

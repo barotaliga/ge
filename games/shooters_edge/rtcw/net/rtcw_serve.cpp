@@ -125,7 +125,7 @@ void RtcwServe<R>::rules_info_pairs(std::string& info) const {
 }
 template <RtcwRelease R>
 void RtcwServe<R>::rules_system_pairs(std::string& info) const {
-  serve_pair(info, "sv_cheats", "0");
+  serve_pair(info, "sv_cheats", rules.set.cheats ? "1" : "0");
 }
 template <RtcwRelease R>
 bool RtcwServe<R>::rules_no_info(int slot) const {

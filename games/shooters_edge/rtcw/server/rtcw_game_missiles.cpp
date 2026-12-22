@@ -25,6 +25,8 @@ namespace g3 = ge::gen3;
 
 namespace {
 
+constexpr int32_t kToldMs = 1000;  // how long a burst is told
+
 g3::Path path_of(const gc::RtcwTrajectory& t) {
   g3::Path p;
   p.kind = t.kind == gc::kRtcwTrGravity  ? g3::PathKind::gravity
@@ -285,8 +287,15 @@ void rtcw_launch_from(RtcwGameRules& r, int32_t entity, sh::Vec3f at, sh::Vec3f 
   send(r, m, go);
 }
 
+void rtcw_missile_crushed(RtcwGameRules& r, int32_t entity) {
+  for (RtcwMissileInAir& m : r.missiles) {
+    if (m.entity != entity || m.burst_at >= 0) continue;
+    m.burst_at = r.game.level_time - kToldMs - 1;  // spent, with nothing to tell
+    g3::space_unlink(r.space, r.game.ents[size_t(entity)]);
+  }
+}
+
 void rtcw_missiles_frame(RtcwGameRules& r) {
-  constexpr int32_t kToldMs = 1000;
   const int32_t now = r.game.level_time;
   // A burst harms and sets off, but launches nothing: the list keeps its length here.
   for (RtcwMissileInAir& m : r.missiles) {

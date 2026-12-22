@@ -2,7 +2,7 @@
 // place, its light and size, and what doors say as they open, shut and are found locked.
 //
 // ge:summary Tests: Return to Castle Wolfenstein's movers' looks and the noises its doors make
-// ge:keywords test rtcw mover model2 modelscale door-sound locked quiet kicked
+// ge:keywords test rtcw mover crushed model2 modelscale door-sound locked quiet kicked
 // ge:skill shooter testing
 #include <algorithm>
 #include <memory>
@@ -173,4 +173,47 @@ TEST(what_a_script_leaves_to_say_reaches_the_clients_once) {
   scene.loops.push_back({truck, ""});
   y.pass(1500);
   CHECK(y.thing(1).s.loop_sound == 0 && y.says(1).empty() && y.r->out.size() == 1);
+}
+
+// A door over (`x`, 0) that comes down to the floor, with `more` of its own.
+std::string falling_door(int x, const std::string& more) {
+  return R"("classname" "func_door" "model" "*1" "angle" "-2" "lip" "-100" "speed" "400" "origin" ")" +
+         std::to_string(x) + " 0 130\" " + more;
+}
+
+TEST(a_door_that_comes_down_on_the_player_hurts_and_turns_back) {
+  const auto health = [](Yard& y) {
+    return y.r->game.clients[0].stats[ge::classic::kRtcwStatHealth];
+  };
+  Yard y({falling_door(0, "")}), hard({falling_door(0, R"("dmg" "999")")}),
+      soft({falling_door(0, R"("dmg" "0")")});
+  const int32_t whole = health(y);
+  for (Yard* one : {&y, &hard, &soft}) {
+    one->pass(4000);
+    one->open(1, sv::RtcwDoorManner::kPlain);
+    one->pass(250);
+  }
+  CHECK_MSG(health(y) < whole && health(y) > whole - 10, std::to_string(health(y)));
+  CHECK(y.r->door_parts.parts[0].state == sv::RtcwDoorState::kShutting);
+  CHECK(health(hard) <= 0 && health(soft) == whole);
+}
+
+TEST(a_scripted_mover_stops_for_no_one) {
+  Yard y({R"("classname" "script_mover" "scriptname" "lift" "model" "*1" "origin" "0 0 130"
+             "spawnflags" "2")"});
+  auto& path = y.thing(1).s.pos;
+  path.kind = ge::classic::kRtcwTrLinear;
+  path.time = y.r->game.level_time;
+  path.delta[2] = -400;
+  y.pass(500);
+  CHECK(y.r->game.clients[0].stats[ge::classic::kRtcwStatHealth] <= 0);
+}
+
+TEST(an_item_under_a_door_is_gone) {
+  Yard y({falling_door(300, ""), R"("classname" "item_health" "origin" "300 0 20")"});
+  y.pass(4000);
+  CHECK(y.r->items.all[0].there);
+  y.open(1, sv::RtcwDoorManner::kPlain);
+  y.pass(500);
+  CHECK(!y.r->items.all[0].there);
 }

@@ -257,4 +257,17 @@ void rtcw_perils_frame(RtcwGameRules& r) {
   }
 }
 
+void rtcw_crushed(RtcwGameRules& r, const RtcwCrush& c) {
+  if (rtcw_item_crushed(r, c.entity)) return;
+  if (!rtcw_is_body(r, c.entity)) {
+    rtcw_missile_crushed(r, c.entity);
+    return;
+  }
+  const RtcwDoorPart* door = rtcw_door_of(r.door_parts, c.by);
+  const bool dead = r.game.clients[size_t(c.entity)].stats[gc::kRtcwStatHealth] <= 0;
+  const int32_t damage = door == nullptr || (door->swings && dead) ? kRtcwCrushed : door->harm;
+  if (damage > 0)
+    rtcw_harm(r, {.target = c.entity, .damage = damage, .cause = gc::kRtcwDeathCrush});
+}
+
 }  // namespace shooters_edge::server
