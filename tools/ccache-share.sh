@@ -174,12 +174,14 @@ save_one() {
     "$((SECONDS - t)) s) to $share" >&2
 }
 
-# The four shares of debug-objects.yml's newest good run on main, side by side. Entries this cache holds
-# already are left alone. Every failure is one line and no more: the build then compiles the files.
+# Every share of debug-objects.yml's newest good run on main, side by side. Entries this cache holds
+# already are left alone. The line it prints names the commit they were compiled from: a branch that
+# merges a newer main compiles what came after. Every failure is one line and no more: the build then
+# compiles the files.
 pull_main() {
   [[ "${GE_CCACHE_PULL:-on}" != off && "$tag" == Linux-x86_64 ]] || return 0
   command -v ccache >/dev/null && command -v gh >/dev/null || return 0
-  local dir repo run stamp tmp ids id pids=() bad=0 t=$SECONDS
+  local dir repo run sha stamp tmp ids id pids=() bad=0 t=$SECONDS
   dir="$(local_of ccache)"
   stamp="$dir.main-run"
   repo="$(git config --get remote.origin.url | sed -E 's#^.*[:/]([^/:]+/[^/]+)$#\1#; s#\.git$##')"
@@ -221,7 +223,10 @@ with zipfile.ZipFile(sys.argv[1]) as z, z.open(z.namelist()[0]) as f:
       echo "$run" >"$stamp"
       # The entries were written behind ccache's back: its counters taken again, its limit held.
       ccache --cleanup >/dev/null 2>&1 || true
-      echo "ccache-share: main's debug objects taken from GitHub's run $run ($((SECONDS - t)) s)" >&2
+      sha="$(timeout 20 gh api "repos/$repo/actions/runs/$run" -q '.head_sha[0:9]' 2>/dev/null || true)"
+      echo "ccache-share: main's debug objects taken from GitHub's run $run ($((SECONDS - t)) s);" \
+        "they are main at ${sha:-an unknown commit}, so merging that commit (git merge ${sha:-origin/main})" \
+        "compiles only this branch's own change" >&2
     fi
   fi
   exec 7>&-
