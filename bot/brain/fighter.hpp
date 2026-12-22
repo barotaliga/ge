@@ -144,6 +144,8 @@ struct ButtonSpot {
   // he reaches when `node` is out of reach (`way_button_nodes`).
   std::vector<int32_t> press_nodes;
   bool shoot = false;  // opened by a shot (health over 0), not a touch
+  // The doors in front of a shot one, shut at the start: shot once they are open.
+  std::vector<int> behind;
   // (`complete`) `press_nodes` are the places in time for its door (`way_shot_in_time`): shot from
   // no other while one of them can be had.
   bool in_time = false;
@@ -368,6 +370,8 @@ struct FighterStats {
   int64_t outmatched = 0;         // commands spent turned from a fight it believed it loses
   int64_t out_reach = 0;          // and of them, a blade's reach short of a foe kept in sight
   int64_t sound_chases = 0;       // commands spent going at an enemy it only heard
+  int64_t harm_outs = 0;          // commands spent getting out of lava or slime (`harmout`)
+  int64_t shots_dodged = 0;       // shots in flight stepped away from (`shotdodge`)
   int64_t kept_off = 0;        // commands backing off a monster that bites (BotArsenal::keep_off)
   int64_t ledge_kept = 0;      // a fight's keys given up for the route's at a ledge (`ledge_guard`)
   int64_t climbs_yielded = 0;  // climbs out of the water given up for the aim a while
@@ -429,6 +433,17 @@ inline constexpr int kFoeNews = 5;
 struct OwnRocket {
   int ent = -1;
   ge::shooter::Vec3f at;
+};
+
+// (`shotdodge`, shot_dodge.hpp) A shot in flight in his view.
+struct SeenShot {
+  int ent = -1;
+  double first_t = -1, last_t = -1e9;  // first seen, last seen
+  double from_t = 0;                   // the place its course is worked out from, when
+  ge::shooter::Vec3f from, at, course;
+  float room = 0;        // it hurts within this, units
+  int side = 0;          // the side of its line he steps to (0 not chosen)
+  bool stepped = false;  // counted
 };
 
 struct MapPlan;
@@ -502,8 +517,11 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
     sh::Vec3f out_at;       // its origin all the way out (map_nav.hpp NavBridge::out_at)
     // (a floor door's, under `bridgeseen`: when it was last seen away)
     std::vector<sb::NavExtraLink> under;  // the walks over it while it is down (NavBridge::under)
-    float was_z = 0;                      // its origin's height at the last look
-    bool rising = false;                  // a pillar on its way up
+    // (a floor door gone for good: NavBridge::lost, shut while it is away, and ::gone, while not)
+    bool for_good = false;
+    std::vector<sb::NavExtraLink> lost, gone;
+    float was_z = 0;      // its origin's height at the last look
+    bool rising = false;  // a pillar on its way up
   };
   std::vector<Bridge> bridges;
   bool bridges_seen = false;
@@ -537,6 +555,20 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // Where this command's hits came from, as a client is told (a damage message's origin); the
   // ears take a blow from afar as the enemy heard there (ears.hpp). Empty on a server's seat.
   std::vector<sh::Vec3f> hurt_from;
+  // (`blowlook`, blow_look.hpp) the way the last hit came from, looked down between these times.
+  int eyes_on = -1;  // a monster no shot of his hurts (a boss) he keeps in view, -1 none
+  sh::Vec3f blow_at;
+  double blow_from_t = -1e9, blow_until = -1e9;
+  bool blow_round = false;       // a hit whose way he was not told: he looks all round from
+  float blow_yaw = 0;            // this view on
+  double blow_fell_t = -1e9;     // when he last fell fast (a hard landing's hurt has no thrower)
+  int32_t shore = -1;            // (`harmout`, harm_out.hpp) the dry node he gets out of lava onto
+  std::vector<sh::Vec3f> dive;   // (`harmout`, harm_dive.hpp) or the swim out along its bed
+  double dive_again = 0;         // looked for anew then
+  double harm_since = 0;         // when he was last out of what burns
+  double shore_again = 0;        // chosen anew then
+  double burnt_at = -1e9;        // and when he was last in it
+  SeenShot shots[6];             // (`shotdodge`) the shots he watches
   double quad_glow_t = -1e9;     // (`quadseen`) when the quad's glow was last seen or called
   double spam_fired = -1e9;      // its last rocket at a spot
   double poke_until = -1e9;      // a novice on a button until then (buttons.hpp)
@@ -670,6 +702,11 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // Weapons judged for monsters at range (`weapon_score`'s `far`): the campaign's runners set it;
   // the matches keep the curves they were tuned on.
   bool range_fall = false;
+  float lob_room = 160;     // a foe nearer than this gets no lob (`blast_rooms`)
+  float blast_near = 160;   // and none nearer than this a blast
+  bool foe_undead = false;  // only a blast puts his foe down (`undead_score`)
+  float foe_range = 400;    // the last foe's range, and when (`weapon_range`)
+  double foe_range_t = -1e9;
   double landing_until = 0;
   // THE COMMITMENT (fighter.cpp `think`): its item goal is chosen again only on news (a new
   // sighting, an item seen or heard taken, a spawn heard, a team line read, a blow taken, a
@@ -694,6 +731,9 @@ struct Fighter {  // NOLINT(clang-analyzer-optin.performance.Padding): eight a m
   // "feet", "unseen", "retreat", "near", "blocked").
   double press_until = -1e9;
   const char* press_note = "-";
+  // This command's feet are taken away from harm (a monster's reach, a shot, a grenade lying): a
+  // run at it is braked, never turned round at speed (`uturn` leaves the keys).
+  bool backing = false;
   // For the trace alone: the last piece of the command that changed the move's keys (forward,
   // side, jump): "bot" (the pilot and the aim's own), "item", "button", "dodge", "swim", "landing",
   // "lost", "spam", "packs", "poke", "trap", "escort", "uturn", "brink"; "-" none pressed (the
@@ -814,6 +854,7 @@ void fighter_go(Fighter& f, int32_t node);
 // The fighter's next command, `msec` long, on server `s` as it stands after the last frame.
 // (`blastsafe`) No blast bursts nearer its shooter than this, units.
 constexpr float kBlastNear = 160;
+constexpr float kBlastNearQuad = 240;  // and with the quad on him: his own blast is fourfold too
 // (`blastsafe`) Whether a rocket fired from player `me` along `angles` would burst (its first wall
 // or player, from the eye and from where the shot leaves, within `reach`) nearer it than
 // kBlastNear; false with the switch off.

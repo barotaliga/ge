@@ -88,6 +88,8 @@ sb::PilotSettings fighter_pilot(const sb::Features& features, const sb::Traits& 
   ps.rim_mid = features[sb::Feature::thinfloor];
   ps.land_first = features[sb::Feature::landfirst];
   ps.ledge_stop = features[sb::Feature::ledgestop];
+  ps.step_hop = features[sb::Feature::stephop];
+  ps.whole_ride = features[sb::Feature::wholeride];
   ps.hop_harm = features[sb::Feature::hopharm];
   ps.gap_strafe = features[sb::Feature::airgap];
   ps.pilot_cast = features[sb::Feature::pilotcast];
@@ -98,6 +100,7 @@ sb::PilotSettings fighter_pilot(const sb::Features& features, const sb::Traits& 
   ps.brink_line = features[sb::Feature::brinkline];
   ps.brink_side = features[sb::Feature::sidebrink];
   ps.walk_falls = features[sb::Feature::fallseen];
+  ps.walk_edges = features[sb::Feature::edgeseen];
   ps.lip_look_s = features[sb::Feature::liplook] ? 0.3f : 0;
   ps.jumper.lip_share = features[sb::Feature::sidebrink] ? kLipShare : 0;
   ps.jumper.wall_share = features[sb::Feature::midroute] ? kWallShare : 0;

@@ -301,6 +301,15 @@ float flames_on(const gc::RtcwEntityState& s, const RtcwSceneFigure& f, int32_t 
                    static_cast<float>(s.fire_end - now) / kOverMs, 1.0f});
 }
 
+// Where in the ring of the last events told `event` (the campaign's number) stands, a bit each.
+uint8_t places_of(const Told& t, int32_t event) {
+  const int32_t told = t.in.wire ? gc::rtcw_mp_event(event) : event;
+  uint8_t out = 0;
+  for (size_t n = 0; n < std::size(t.s.events); ++n)
+    if ((t.s.events[n] & 0xff) == told) out = static_cast<uint8_t>(out | (1U << n));
+  return out;
+}
+
 void add_figure(Told& t) {
   if (t.s.client < 0 || static_cast<size_t>(t.s.client) >= t.book.look_of.size()) return;
   RtcwSceneFigure f;
@@ -316,16 +325,13 @@ void add_figure(Told& t) {
   f.flags = t.s.flags;
   f.character = t.s.ai_character;
   f.large = t.s.density != 0;
-  const bool wire = t.in.wire;
+  f.mood = t.s.ai_state, f.moves = t.s.anim_move;
+  constexpr int32_t kPain = 80;
   for (const int32_t shot :
        {gc::kRtcwSpEventFire, gc::kRtcwSpEventFireLeft, gc::kRtcwSpEventFireLast})
-    for (size_t n = 0; n < std::size(t.s.events); ++n)
-      if ((t.s.events[n] & 0xff) == (wire ? gc::rtcw_mp_event(shot) : shot))
-        f.shots = static_cast<uint8_t>(f.shots | (1U << n));
-  const int32_t hot =
-      wire ? gc::rtcw_mp_event(gc::kRtcwSpEventOverheat) : int32_t{gc::kRtcwSpEventOverheat};
-  for (size_t n = 0; n < std::size(t.s.events); ++n)
-    if ((t.s.events[n] & 0xff) == hot) f.overheats = static_cast<uint8_t>(f.overheats | (1U << n));
+    f.shots |= places_of(t, shot);
+  f.overheats = places_of(t, gc::kRtcwSpEventOverheat);
+  f.pains = places_of(t, kPain);
   f.events = t.s.event_sequence & 0xff;
   f.dead = (t.s.flags & gc::kRtcwFlagDead) != 0;
   f.own = t.s.number == t.in.own_client;

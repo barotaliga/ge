@@ -7,6 +7,7 @@
 // ge:keywords test dodge dodge_skill dodge_step dodge_clear ledge wall water side-step
 // ge:skill shooter testing
 #include "bot/brain/dodge.hpp"
+#include "bot/brain/footwork.hpp"
 #include "check.hpp"
 #include "shooter/hull.hpp"
 #include "shooter_loop_bench.hpp"
@@ -83,4 +84,23 @@ TEST(a_ledge_a_wall_and_water_are_not_clear) {
   const sh::Vec3f by_pool{-380, 0, 24};
   CHECK(!sb::dodge_clear(b.sv, by_pool, 90, -1, -1));
   CHECK(sb::dodge_clear(b.sv, by_pool, 90, 1, -1));
+}
+
+TEST(he_backs_off_straight_across_or_along_a_wall_and_never_off_a_ledge) {
+  Bench b;
+  b.start({box({-1024, -1024, -64}, {1024, 1024, 0}), box({-1024, 200, 0}, {1024, 232, 128})});
+  // Open floor: straight back, his dodge kept on the side key.
+  sh::MoveCmd cmd;
+  cmd.side = 320;
+  CHECK(sb::back_off_keys(b.sv, {0, 0, 24}, 0, 1, -1, cmd));
+  CHECK(cmd.forward < 0 && cmd.side == 320);
+  // The wall at his back, facing -y (yaw -90): along it, the side he was on first (his right, -x).
+  cmd = {};
+  cmd.forward = 320;
+  CHECK(sb::back_off_keys(b.sv, {0, 183, 24}, -90, 1, -1, cmd));
+  CHECK(cmd.forward == 0 && cmd.side > 0);
+  // The ledge at his right too: the other side.
+  cmd = {};
+  CHECK(sb::back_off_keys(b.sv, {-1005, 183, 24}, -90, 1, -1, cmd));
+  CHECK(cmd.forward == 0 && cmd.side < 0);
 }

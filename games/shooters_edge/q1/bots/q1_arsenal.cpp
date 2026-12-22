@@ -100,6 +100,22 @@ float first_keep_off(std::string_view model) {
   return 0;
 }
 
+// The shots a Quake player steps out of: what blasts by its blast, a monster's bolt by its width.
+float first_shot_room(std::string_view model) {
+  struct Shot {
+    std::string_view model;
+    float room;
+  };
+  static constexpr Shot kShots[] = {
+      {"progs/missile.mdl", 110}, {"progs/grenade.mdl", 110}, {"progs/lavaball.mdl", 120},
+      {"progs/w_spike.mdl", 40},  {"progs/k_spike.mdl", 40},  {"progs/laser.mdl", 40},
+      {"progs/zom_gib.mdl", 40},  {"progs/spike.mdl", 28},    {"progs/s_spike.mdl", 28},
+  };
+  for (const Shot& s : kShots)
+    if (model == s.model) return s.room;
+  return 0;
+}
+
 // Quake's zombie: only a blast puts it down for good (a lesser hit knocks it down to rise again).
 bool first_blast_only(std::string_view model) { return model == "progs/zombie.mdl"; }
 
@@ -135,6 +151,7 @@ BotArsenal make_first() {
   a.tables = &shooters_edge::profiles::kQ1Tables;
   a.monster = first_monster;
   a.keep_off = first_keep_off;
+  a.shot_room = first_shot_room;
   a.blast_only = first_blast_only;
   a.blast_pickup = first_blast_pickup;
   a.short_of[0] = 40;  // shells
@@ -241,6 +258,7 @@ int pack_monster(std::string_view model) {
 BotArsenal make_hipnotic() {
   BotArsenal a = make_first();
   a.keep_off = pack_keep_off;
+  a.shot_room = first_shot_room;
   a.monster = pack_monster;
   a.weapons = kHipWeapons;
   a.tables = &hip_tables();
@@ -320,6 +338,7 @@ BotArsenal make_rogue() {
   a.tables = &rogue_tables();
   a.read = rogue_read;
   a.keep_off = pack_keep_off;
+  a.shot_room = first_shot_room;
   a.monster = pack_monster;
   return a;
 }

@@ -58,6 +58,12 @@ bool walking_mode(PilotMode pm) {
   return pm == PilotMode::walk || pm == PilotMode::idle || pm == PilotMode::wait ||
          pm == PilotMode::ride || pm == PilotMode::arrived;
 }
+// ON HIS WAY past a player off behind it (`noback`, `retreatrun`, `letgo`): one who stands, his way
+// done or waited on, turns to whoever is there, and a monster is always turned to (it does not pass
+// by: e4m3's zombies threw at the back of one who stood at his goal until he died).
+bool way_first(PilotMode pm, const Contact& c, int players) {
+  return (pm == PilotMode::walk || pm == PilotMode::ride) && c.ent <= players;
+}
 constexpr double kCalmDrift = 3;      // degrees a second of the hand's drift, at most
 constexpr float kCalmAhead = 320;     // units on along the route the calm view looks at
 constexpr float kCalmVelSpeed = 150;  // (`calmvel`) past this, units/s, the calm view on the run
@@ -479,7 +485,8 @@ MoveCmd bot_next(void* ctx, const Server& sv, int slot, int msec) {
   bool fresh = c && ai::known(c->seen) && (c->visible || ai::age(c->seen, sv.time) <= b.aim.hold_s);
   // (`noback`, M18r.md 0w) Roaming on its way, a player off behind it is not turned to: the view
   // stays on the way walked (the back key is a chased fight's, not a walk's).
-  if (fresh && b.aim_front_only && !b.aiming && walking_mode(b.pilot.pilot.mode)) {
+  if (fresh && b.aim_front_only && !b.aiming &&
+      way_first(b.pilot.pilot.mode, *c, sv.set.maxclients)) {
     const double dx = c->seen.x - eye.x, dy = c->seen.y - eye.y;
     const double to = core::libm::atan2(dy, dx) * (180 / core::kPi);
     if (std::fabs(wrap(static_cast<float>(to) - pilot_yaw)) > kFrontOnly) fresh = false;
@@ -487,7 +494,7 @@ MoveCmd bot_next(void* ctx, const Server& sv, int slot, int msec) {
   // (`retreatrun`, M18r.md 0w) Backing off, one off behind the way walked who is not coming on is
   // not fired at: the bot runs for what it went for, facing its way (the back key is for a
   // chaser).
-  if (fresh && b.run_front_only && walking_mode(b.pilot.pilot.mode)) {
+  if (fresh && b.run_front_only && way_first(b.pilot.pilot.mode, *c, sv.set.maxclients)) {
     const double dx = c->seen.x - eye.x, dy = c->seen.y - eye.y;
     const double to = core::libm::atan2(dy, dx) * (180 / core::kPi);
     const double d = std::sqrt(dx * dx + dy * dy);
@@ -497,7 +504,8 @@ MoveCmd bot_next(void* ctx, const Server& sv, int slot, int msec) {
   }
   // (`letgo`, M18r.md 0w) The hold on one lost from sight goes once he lies off behind
   // the way walked: a person turns back to his way, not walks it backwards watching a corner.
-  if (fresh && b.hold_front_only && b.aiming && !c->visible && walking_mode(b.pilot.pilot.mode)) {
+  if (fresh && b.hold_front_only && b.aiming && !c->visible &&
+      way_first(b.pilot.pilot.mode, *c, sv.set.maxclients)) {
     const double dx = c->seen.x - eye.x, dy = c->seen.y - eye.y;
     const double to = core::libm::atan2(dy, dx) * (180 / core::kPi);
     if (std::fabs(wrap(static_cast<float>(to) - pilot_yaw)) > kFrontOnly) fresh = false;

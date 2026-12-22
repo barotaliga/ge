@@ -146,6 +146,9 @@ struct PilotSettings {
   // `fallseen`: the walk foreseen (`ahead`) counts a flight that leaves the floor over lava or
   // slime as the worst way (look_ahead.hpp `WalkStart::harm`).
   bool walk_falls = false;
+  // `edgeseen`: and a flight that leaves the floor for a drop the way does not take
+  // (`WalkStart::pit_z`), as far on as the way only walks.
+  bool walk_edges = false;
   // `liplook`: within reach of lava or slime the walk aims this long ahead at its speed (at
   // least `look`), s; 0: `look` always.
   float lip_look_s = 0;
@@ -153,6 +156,10 @@ struct PilotSettings {
   bool rim_mid = false;
   // `ledgestop`: a jump slower than its speed goes only with room to spare.
   bool ledge_stop = false;
+  // `stephop`: a jump up a step beside him is taken from where he stands (pilot_jump.cpp).
+  bool step_hop = false;
+  // `wholeride`: a plat ridden with his whole box over it (pilot_movers.hpp `over_plat_edge`).
+  bool whole_ride = false;
   // `landfirst`: a goal given in a jump's flight is planned on landing, the jump steered home.
   bool land_first = false;
   // `lipwalk`: along a lip (`lip`: a walk over lava or slime, or with `brink_side` a beam over a

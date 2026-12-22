@@ -65,6 +65,8 @@ struct WalkKeys {
   float yaw = 0, forward = 0, side = 0;  // degrees; shares of maxspeed
 };
 
+constexpr float kNoPit = -1e9f;
+
 struct WalkStart {
   Vec3f origin, velocity;
   bool onground = true;
@@ -79,6 +81,9 @@ struct WalkStart {
   // slime (the floor under it, traced down, in either) falls, and is put after every way that
   // does not, bumps or none; the straight look along the velocity then looks for such a floor too.
   bool harm = false;
+  // A FALL OFF THE WAY foreseen too (`edgeseen`): a flight whose box leaves the floor with nothing
+  // to stand on down to an origin this high falls as well; below the world: none looked for.
+  float pit_z = kNoPit;
   // A STEP CLIMBED IS NO BUMP (`stairbump`): a wall met in a move that lifts the box (a stair's
   // riser stepped up) is not counted; off, every stair read as a wall and the walk let go of its
   // keys on a climb (12 % of a fast climb's commands).
@@ -88,7 +93,7 @@ struct WalkStart {
 struct WalkSeen {
   float bump = 0;      // the speed walls took in the flight, u/s summed
   float nearer = 0;    // how much nearer the aim it ends, units
-  bool falls = false;  // (`WalkStart::harm`) its box left the floor over lava or slime
+  bool falls = false;  // (`WalkStart::harm`) its box left the floor over lava or slime (or `pit_z`)
 };
 
 // The way to press from `st` toward `aim` (`near`: the route's next node, the `near` way's aim),

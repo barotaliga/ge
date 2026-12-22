@@ -85,6 +85,7 @@ void take_client_data(QcServer& s) {
           pg::entity_number(vm, static_cast<int32_t>(*pg::entity_field(vm, e, f.dmg_inflictor)));
       if (from < 0 || from >= s.sv.num_edicts) from = 0;
       const sh::Edict& src = s.sv.edicts[static_cast<size_t>(from)];
+      c.blow.by = from;
       c.blow.from = src.origin + (src.mins + src.maxs) * 0.5f;
       vm_set_f(vm, e, f.dmg_take, 0);
       vm_set_f(vm, e, f.dmg_save, 0);

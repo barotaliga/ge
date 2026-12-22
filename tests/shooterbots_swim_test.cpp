@@ -194,6 +194,34 @@ TEST(a_sham_world_box_gets_no_swim_grid) {
   CHECK(c.cells == 0);
 }
 
+// A ledge at the top of a water shaft narrower than a cell and between two columns of them (e1m4's
+// secret over the flooded hall): in by the shaft all the same, down into the hall under it.
+TEST(a_shaft_narrower_than_a_cell_is_dropped_down) {
+  const std::vector<sh::Brush> brushes = {
+      box(sh::kContentsSolid, {-512, -512, -320}, {512, 512, -256}),
+      box(sh::kContentsSolid, {-256, -512, -160}, {0, 512, 0}),  // open to the air west of it
+      box(sh::kContentsSolid, {0, -512, -160}, {512, -28, 256}),
+      box(sh::kContentsSolid, {0, 28, -160}, {512, 512, 256}),
+      box(sh::kContentsSolid, {64, -28, -160}, {512, 28, 256}),
+      box(sh::kContentsWater, {-512, -512, -256}, {512, 512, -92})};
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.count = 1;
+  sb::NavGraph g;
+  g.lo = {-512, -512, -320};
+  g.hi = {512, 512, 256};
+  sb::NavNode ledge;
+  ledge.origin = {-20, 0, 24};
+  g.nodes.push_back(ledge);
+  const std::vector<uint8_t> wet_floor(g.nodes.size(), 0);
+  const sb::SwimNavCounts c = sb::nav_add_swim(world, g, wet_floor);
+  CHECK_MSG(c.falls > 0, "nothing leads off the ledge down the shaft: exits " +
+                             std::to_string(c.exits) + ", proofs " + std::to_string(c.proofs));
+}
+
 // Water hanging over a room (a well whose water stops over the room under it, r2m3's way to its
 // lower floor): its bottom cells sink out of it onto the floor under them, so the floor is on a
 // route from the water.
@@ -365,4 +393,58 @@ TEST(no_way_under_water_is_longer_than_a_breath) {
   // 1200 across under shafts 320 deep: its middle too far from air for a breath.
   CHECK_MSG(!flooded_way_swum(1200, c), "a flooded way of 1200 (no air on it) is on the graph");
   CHECK(c.breathless > 0);
+}
+
+TEST(a_tunnel_mouth_lower_than_a_cell_is_swum_through) {
+  // A pool open to the air and a sunk room beside it with none, joined by a way whose floor and
+  // ceiling both fall between the grid's cells: a box fits it, a cell's middle never does.
+  const std::vector<sh::Brush> brushes = {
+      box(sh::kContentsSolid, {-512, -256, -384}, {512, 256, -256}),
+      box(sh::kContentsSolid, {-512, -256, -256}, {-256, 256, 256}),
+      box(sh::kContentsSolid, {256, -256, -256}, {512, 256, 256}),
+      box(sh::kContentsSolid, {-256, -256, -256}, {256, -96, 256}),
+      box(sh::kContentsSolid, {-256, 96, -256}, {256, 256, 256}),
+      box(sh::kContentsSolid, {-24, -96, -256}, {24, 96, -167}),  // the way's floor
+      box(sh::kContentsSolid, {-24, -96, -102}, {24, 96, 256}),   // its ceiling, 65 over it
+      box(sh::kContentsSolid, {24, -96, -64}, {256, 96, 256}),    // the sunk room's lid
+      box(sh::kContentsWater, {-256, -96, -256}, {-24, 96, 0}),
+      box(sh::kContentsWater, {-24, -96, -167}, {24, 96, -102}),
+      box(sh::kContentsWater, {24, -96, -256}, {256, 96, -64})};
+  const sh::HullData point = sh::build_point_hull(brushes);
+  const sh::HullData clip = sh::build_box_hull(brushes, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld world;
+  world.solids[0].point_hull = point.hull();
+  world.solids[0].clip_hull = clip.hull();
+  world.count = 1;
+  sb::NavGraph g;
+  g.lo = {-512, -256, -384};
+  g.hi = {512, 256, 256};
+  const sb::SwimNavCounts c = sb::nav_add_swim(world, g, {});
+  CHECK_MSG(c.slots > 0, "no cell in the low way between the pool and the room");
+  const int32_t open = sb::nav_nearest(g, {-150, 0, -100});
+  const int32_t sunk = sb::nav_nearest(g, {150, 0, -140});
+  ge::ai::Search search;
+  CHECK_MSG(open >= 0 && sunk >= 0 && !sb::nav_route(g, open, sunk, search).nodes.empty(),
+            "no swim from the pool into the sunk room");
+}
+
+TEST(a_climb_out_shut_by_a_railing_that_sinks_is_one_in_the_world_with_it_down) {
+  const Pool& p = pool();
+  // A railing along the pool's edge, standing: no climb out onto the ledge.
+  const std::vector<sh::Brush> rail = {box(sh::kContentsSolid, {180, -512, -8}, {199, 512, 120})};
+  const sh::HullData rail_point = sh::build_point_hull(rail);
+  const sh::HullData rail_clip = sh::build_box_hull(rail, sh::kPlayerMins, sh::kPlayerMaxs);
+  sh::MoveWorld up = p.world;
+  up.solids[1].point_hull = rail_point.hull();
+  up.solids[1].clip_hull = rail_clip.hull();
+  up.solids[1].mins = {180, -512, -8};
+  up.solids[1].maxs = {199, 512, 120};
+  up.count = 2;
+  const std::vector<uint8_t> wet_floor(p.g.nodes.size(), 0);
+  sb::NavGraph g = p.g;
+  CHECK(sb::nav_add_swim(up, g, wet_floor).exits == 0);
+  sb::SwimNavSettings set;
+  set.down = &p.world;
+  g = p.g;
+  CHECK(sb::nav_add_swim(up, g, wet_floor, set).exits == 1);
 }

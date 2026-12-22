@@ -5,6 +5,7 @@
 #include "bot/brain/footwork.hpp"
 
 #include "bot/brain/dodge.hpp"
+#include "bot/brain/launcher_fire.hpp"
 #include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/prng.hpp"
@@ -39,6 +40,7 @@ constexpr float kGoalAcross = 0.7f;
 constexpr float kLedgeLook = 40;
 constexpr float kLedgeRun_s = 0.2f;
 constexpr float kLedgeDrop = 40;
+constexpr float kBlastStop = 80;  // the room he stops a run at a foe in, past his blast's, units
 constexpr float kLedgeSlow = 60;  // a run slower than this carries him off no ledge, units/s
 
 // Whether the box at `origin` going `look` units along `heading` (degrees) meets a ledge: no
@@ -211,13 +213,16 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
       if (in_sight && f.arsenal->keep_off != nullptr && f.bot.target > s.sv.set.maxclients &&
           f.bot.target < s.sv.num_edicts) {
         const sh::Edict& foe = s.sv.edicts[static_cast<size_t>(f.bot.target)];
-        const float keep =
-            foe.modelindex > 0 && static_cast<size_t>(foe.modelindex) < s.models.size()
-                ? f.arsenal->keep_off(s.models[static_cast<size_t>(foe.modelindex)])
-                : 0;
-        if (keep > 0 && f.bot.aim_dist < keep && sb::dodge_clear(s.sv, me_at, yaw + 90, -1, me)) {
-          cmd.forward = sh::quantize_axis(-320);
+        float keep = foe.modelindex > 0 && static_cast<size_t>(foe.modelindex) < s.models.size()
+                         ? f.arsenal->keep_off(s.models[static_cast<size_t>(foe.modelindex)])
+                         : 0;
+        // And no nearer than his own blast lets him fire: he ran on at ogres behind his grenades.
+        if (sb::blast_in_hand(f, read_stats(s, me, *f.arsenal), s.sv.time))
+          keep = std::fmax(keep, f.blast_near + kBlastStop);
+        if (keep > 0 && f.bot.aim_dist < keep &&
+            back_off_keys(s.sv, me_at, yaw, cmd.side < 0 ? -1 : 1, me, cmd)) {
           f.stats.kept_off++;
+          f.backing = true;
           f.press_note = "keep-off";
         }
       }
@@ -284,6 +289,21 @@ void fighter_dodge(Fighter& f, const ge::shooterbots::BotView& s, int me, double
       }
     }
   }
+}
+
+bool back_off_keys(const sh::Server& sv, sh::Vec3f at, float yaw, int side, int me,
+                   sh::MoveCmd& cmd) {
+  // The turn off the way back, degrees to his right (`dodge_clear`'s right of a yaw is yaw - 90).
+  const float turn = static_cast<float>(side);
+  const float ways[] = {0, 45 * turn, -45 * turn, 90 * turn, -90 * turn};
+  for (const float w : ways) {
+    if (!sb::dodge_clear(sv, at, yaw - 90 + w, 1, me)) continue;
+    cmd.forward = sh::quantize_axis(std::fabs(w) < 90 ? -320.0f : 0.0f);
+    if (w != 0)
+      cmd.side = sh::quantize_axis(w > 0 ? 320.0f : -320.0f);  // straight back he still dodges
+    return true;
+  }
+  return false;
 }
 
 bool fighter_landing(Fighter& f, const ge::shooterbots::BotView& s, int me, double t,

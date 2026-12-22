@@ -455,7 +455,7 @@ void say_way(WayThrough& w, const Fighter& f, const sb::NavGraph& g,
 }
 
 int32_t way_shot_spot(WayThrough& w, const NavGraph& g, const ge::shooterbots::BotView& s, int e,
-                      const std::function<bool(int32_t)>& reach, double t) {
+                      const std::function<bool(int32_t)>& reach, double t, float off) {
   const auto k = static_cast<size_t>(e);
   if (e < 0 || k >= w.prey_spot.size() || k >= s.sv.edicts.size()) return -1;
   if (t - w.prey_spot_at[k] < kWayShotSpotAgain_s) {
@@ -479,7 +479,7 @@ int32_t way_shot_spot(WayThrough& w, const NavGraph& g, const ge::shooterbots::B
     const sh::Vec3f o = g.nodes[n].origin;
     const float dx = o.x - at.x, dy = o.y - at.y, dz = o.z - at.z;
     const float dd = dx * dx + dy * dy + dz * dz;
-    if (dd < kWayShotSpot * kWayShotSpot && reach(static_cast<int32_t>(n)))
+    if (dd < kWayShotSpot * kWayShotSpot && dd >= off * off && reach(static_cast<int32_t>(n)))
       near.push_back({dd, static_cast<int32_t>(n)});
   }
   std::sort(near.begin(), near.end());
@@ -505,8 +505,9 @@ void way_button_nodes(WayThrough& w, const Fighter& f, double t) {
     }
     if (st.away_since < 0) st.away_since = t;
     if (t - st.away_since < kWayButtonAway_s) continue;
-    // Only one that opens a door worth opening (`WayThrough::gain`).
-    bool worth = false;
+    // Only one that opens a door worth opening (`WayThrough::gain`), or that is fired at: a shot
+    // costs no way there, and what it moves may be no door (e2m5's stair out of the wall).
+    bool worth = f.button_spots[static_cast<size_t>(st.button)].shoot;
     for (const int d : st.doors)
       for (size_t k = 0; k < w.locked.size() && k < w.gain.size(); k++)
         worth = worth || (w.locked[k] == d && w.gain[k] > 0);

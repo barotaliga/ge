@@ -1,0 +1,158 @@
+// The step off a shot's line (bot/brain/shot_dodge.hpp): a rocket coming at him in his view is
+// watched a moment, then he steps across its course to the side he is on already, and holds the
+// step until it has gone by. One that misses him, one behind his back and one behind a wall move
+// nobody. A grenade come to rest within its blast of him is run from until its fuse is out.
+//
+// ge:summary Tests the sidestep off a shot in view: when, to which side, and when not
+// ge:keywords test shot_dodge shot_pass sidestep incoming rocket projectile
+// ge:skill shooterbots bots testing
+#include "bot/brain/shot_dodge.hpp"
+
+#include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "bot/brain/fighter.hpp"
+#include "check.hpp"
+#include "shooter/rules_world.hpp"
+#include "shooter_loop_bench.hpp"
+
+namespace sh = ge::shooter;
+namespace sb = ge::shooterbots;
+namespace lb = ge::test::loop;
+
+namespace {
+
+struct View {
+  explicit View(const sh::Server& server) : sv(server) {}
+  const sh::Server& sv;
+  sh::RulesWorld world;
+  std::vector<std::string> models{"", "rocket", "gib", "nail"}, sounds{""};
+  std::string map_name = "test";
+};
+
+constexpr double kFrame_s = 0.0139;
+
+// Him at the origin looking east, on an open floor or with a wall between him and the shot.
+struct Floor {
+  lb::Bench bench;
+  std::unique_ptr<View> view;
+  std::unique_ptr<sb::Fighter> f = std::make_unique<sb::Fighter>();
+  sb::BotArsenal arsenal;
+  int shot = 0;
+  explicit Floor(bool walled = false) {
+    std::vector<sh::Brush> brushes{lb::box({-1024, -1024, -64}, {1024, 1024, 0})};
+    if (walled) brushes.push_back(lb::box({200, -200, 0}, {216, 200, 128}));
+    bench.start(brushes);
+    shot = sh::spawn_edict(bench.sv);
+    view = std::make_unique<View>(bench.sv);
+    view->world.entities.resize(static_cast<size_t>(bench.sv.num_edicts));
+    sh::WorldEntity& me = view->world.entities[1];
+    me.free = false;
+    me.origin = {0, 0, 24};
+    me.flags = sh::kFlagOnGround;
+    arsenal.shot_room = [](std::string_view model) {
+      return model == "rocket" ? 110.f : model == "nail" ? 28.f : 0.f;
+    };
+    f->arsenal = &arsenal;
+    f->features.set(sb::Feature::shotdodge, true);
+    f->bot.senses.set.view_height = 22;
+  }
+  // A shot from `from` at `speed` along `course`, `seconds` of it; his keys at the last command.
+  sh::MoveCmd fly(sh::Vec3f from, sh::Vec3f course, double seconds, int model = 1) {
+    sh::MoveCmd cmd;
+    sh::WorldEntity& w = view->world.entities[static_cast<size_t>(shot)];
+    w.free = false;
+    w.modelindex = model;
+    for (int i = 0; i * kFrame_s < seconds; i++) {
+      w.origin = from + course * static_cast<float>(i * kFrame_s);
+      cmd = {};
+      sb::shot_dodge(*f, sb::BotView(*view), 1, 5 + i * kFrame_s, cmd);
+    }
+    return cmd;
+  }
+};
+
+}  // namespace
+
+TEST(a_shot_passes_where_its_course_and_his_run_say) {
+  const sb::ShotPass p = sb::shot_pass({600, 30, 24}, {-600, 0, 0}, {0, 0, 24}, {});
+  CHECK(std::fabs(p.in_s - 1) < 1e-3);
+  CHECK(std::fabs(p.off.y + 30) < 1e-2);
+  CHECK(sb::shot_pass({600, 0, 24}, {600, 0, 0}, {0, 0, 24}, {}).in_s < 0);  // flying off
+}
+
+TEST(a_rocket_in_view_is_stepped_out_of_after_a_moment_to_the_side_he_is_on) {
+  {
+    Floor h;
+    CHECK(h.fly({700, 10, 40}, {-600, 0, 0}, 0.15).side == 0);  // not seen for long enough
+  }
+  {
+    Floor h;  // its line passes to his left (+y): he goes right
+    const sh::MoveCmd cmd = h.fly({700, 10, 40}, {-600, 0, 0}, 0.5);
+    CHECK_MSG(cmd.side > 0 && cmd.forward == 0,
+              "side " + std::to_string(cmd.side) + " forward " + std::to_string(cmd.forward));
+    CHECK(h.f->stats.shots_dodged == 1);
+  }
+  {
+    Floor h;
+    CHECK(h.fly({700, -10, 40}, {-600, 0, 0}, 0.5).side < 0);
+  }
+}
+
+TEST(a_shot_that_misses_is_unseen_or_is_no_shot_moves_nobody) {
+  {
+    Floor h;
+    CHECK(h.fly({700, 300, 40}, {-600, 0, 0}, 0.5).side == 0);  // wide of him
+  }
+  {
+    Floor h;
+    const sh::MoveCmd cmd = h.fly({-700, 10, 40}, {600, 0, 0}, 0.5);  // behind his back
+    CHECK(cmd.side == 0 && cmd.forward == 0);
+  }
+  {
+    Floor h(true);
+    CHECK(h.fly({700, 10, 40}, {-600, 0, 0}, 0.5).side == 0);  // behind the wall
+  }
+  {
+    Floor h;
+    CHECK(h.fly({700, 10, 40}, {-600, 0, 0}, 0.5, 2).side == 0);  // a gib
+  }
+}
+
+TEST(a_grenade_at_rest_by_him_is_run_from_and_a_far_one_is_let_lie) {
+  {
+    Floor h;  // before him: he backs off it
+    const sh::MoveCmd cmd = h.fly({60, 0, 4}, {}, 0.5);
+    CHECK_MSG(cmd.forward < 0 && cmd.side == 0,
+              "side " + std::to_string(cmd.side) + " forward " + std::to_string(cmd.forward));
+  }
+  {
+    Floor h;
+    CHECK(h.fly({60, 0, 4}, {}, 0.15).forward == 0);  // not seen for long enough
+  }
+  {
+    Floor h;
+    CHECK(h.fly({200, 0, 4}, {}, 0.5).forward == 0);  // its blast does not reach him
+  }
+  {
+    Floor h;
+    h.f->range_fall = true;
+    h.f->blast_near = 240;  // a campaign, the quad on him: the edge of it is enough
+    CHECK(h.fly({200, 0, 4}, {}, 0.5).forward < 0);
+  }
+}
+
+TEST(a_trap_s_nails_are_stepped_out_of_once_one_has_struck_him) {
+  const auto steps = [](bool campaign, bool struck) {
+    Floor r;
+    r.f->range_fall = campaign;
+    if (struck) r.f->blow_from_t = 4.5;
+    const sh::MoveCmd cmd = r.fly({-240, 0, 30}, {500, 0, 0}, 0.4, 3);  // from behind him
+    return cmd.forward != 0 || cmd.side != 0;
+  };
+  CHECK_MSG(steps(true, true), "he stands in the line of a trap that has just struck him");
+  CHECK(!steps(true, false));  // nothing told him of it
+  CHECK(!steps(false, true));  // a match: a player's nails are the fight's
+}

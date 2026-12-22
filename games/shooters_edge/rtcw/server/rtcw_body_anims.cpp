@@ -7,6 +7,7 @@
 #include "shooters_edge/rtcw/server/rtcw_body_anims.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <utility>
 
 namespace shooters_edge::server {
@@ -133,6 +134,13 @@ void rtcw_anims_tell(RtcwBodyAnims& anims, int32_t slot, int32_t cond, int32_t v
 
 void rtcw_anims_forget(RtcwBodyAnims& anims, int32_t slot, int32_t cond) {
   if (a_body(slot)) anims.now[static_cast<size_t>(slot)].value[static_cast<size_t>(cond)] = {};
+}
+
+int32_t rtcw_anims_movetype(const RtcwBodyAnims& anims, const gc::RtcwPlayerState& ps) {
+  if (anims.release == gc::RtcwRelease::kMulti)
+    return (ps.move_flags & gc::kRtcwFlagDucked) != 0 ? 1 : 0;
+  const auto& bits = anims.now[static_cast<size_t>(ps.client)].value[gc::kRtcwCondMovetype];
+  return bits[0] == 0 ? 0 : std::countr_zero(bits[0]);
 }
 
 int32_t rtcw_anims_event(RtcwBodyAnims& anims, gc::RtcwPlayerState& ps, int32_t event,

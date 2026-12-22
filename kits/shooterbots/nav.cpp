@@ -2,7 +2,7 @@
 // the movers' tags; the nearest node, the route over ai::Search, the reach and the hash.
 //
 // ge:summary The nav graph's build, proofs, route, nearest node, reach and hash
-// ge:keywords nav build_nav prove_link nav_route nav_nearest nav_reach nav_hash floor-column
+// ge:keywords nav build_nav prove_link nav_route nav_nearest nav_reach floor-column
 // ge:keywords gap candidate edge detour fnv
 // ge:skill shooterbots bots
 // ge:test tests/shooterbots_nav_test.cpp
@@ -597,6 +597,7 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
   // RIDES: each ridden mover placed at the far end of its travel, the columns it held at rest
   // traced again for the floor on its top, a ride up to each, and the ways off it proven there.
   g.movers.assign(movers.begin(), movers.end());
+  constexpr int32_t kTopGap = 2;  // columns a top's nodes look across a gap round it
   for (const NavMover& m : movers) {
     if (!ridden(m) || moving_platform(m)) continue;
     MoveWorld there = world;
@@ -610,19 +611,8 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
       // the lower one's top under the upper one's bottom, a "ride" up the upper one from there
       // led him round the lower one for minutes).
       if (na.origin.z < m.absmin.z) continue;
-      const float x = na.origin.x, y = na.origin.y;
-      // Ridden only where the player's whole box stands on the top: a ride from a column on its
-      // edge ends half over the drop. A top hardly wider than the box (e2m6's pillars that rise
-      // out of its pool, 38 units across) is ridden from a column over it at all: the plat lifts
-      // any box it touches (one a column fits on, e2m2's 62 across, keeps the rule: a ride from
-      // its edge left him on its top with no way off).
-      const float in_x =
-          m.absmax.x - m.absmin.x >= 2 * kPlayerMaxs.x + 0.5f * set.spacing ? kPlayerMaxs.x : 0;
-      const float in_y =
-          m.absmax.y - m.absmin.y >= 2 * kPlayerMaxs.y + 0.5f * set.spacing ? kPlayerMaxs.y : 0;
-      if (x - m.absmin.x < in_x || m.absmax.x - x < in_x || y - m.absmin.y < in_y ||
-          m.absmax.y - y < in_y)
-        continue;
+      float x = na.origin.x, y = na.origin.y;
+      if (!ride_column(g, m, rest, x, y)) continue;
       // The mover's top in this column: the highest floor above a step and below its travel's
       // reach plus the player's height (a ceiling's own floor above is not it).
       const float above = na.origin.z + m.travel.z + (kPlayerMaxs.z - kPlayerMins.z);
@@ -632,6 +622,9 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
         if (f.z > na.origin.z + kStepHeight && f.z <= above && (on == nullptr || f.z > on->z))
           on = &f;
       if (on == nullptr) continue;
+      // The floor over it reaches in there: his head meets it and sends the lift down again
+      // (e1m4's, wider than the hole it rises through: up and down in it for the rest of the map).
+      if (player_trace(world, {x, y, na.origin.z + 1}, {x, y, on->z}).fraction < 1) continue;
       NavNode t;
       t.origin = *on;
       t.col = na.col;
@@ -657,6 +650,24 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
         if (rise > kStepHeight)
           for (int q = 0; q < njumps; q++) tries[n++] = jumps[q];
         prove_in(there, static_cast<size_t>(ti), b, tries, n, out[static_cast<size_t>(ti)]);
+      });
+    }
+    // A top that stops a stride short of the floors beside it (e4m7's hall, sixteen units off its
+    // ledges: he stood on it at the top with nowhere to go): across the gap, on foot (a box wider
+    // than it never falls in) or jumped.
+    bool off = false;
+    for (size_t a = rest; a < g.nodes.size(); a++) off = off || !out[a].empty();
+    for (size_t a = rest; !off && a < g.nodes.size(); a++) {
+      const NavNode na = g.nodes[a];
+      each_column(na, kTopGap, [&](int32_t, int32_t, int32_t b) {
+        const NavNode& nb = g.nodes[static_cast<size_t>(b)];
+        const float rise = nb.origin.z - na.origin.z;
+        if (nb.mover == m.ent || rise > kStepHeight || rise < -kStepHeight) return;
+        Try tries[1 + std::size(jumps)];
+        int n = 0;
+        tries[n++] = walk;
+        for (int q = 0; q < njumps; q++) tries[n++] = jumps[q];
+        prove_in(there, a, b, tries, n, out[a]);
       });
     }
     // Across the top: from each top node to its neighbours there, so one in a wide top's middle
@@ -743,6 +754,7 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
               if (out[from].size() > before) {
                 out[from].back().mover = m.ent;
                 out[from].back().stop = static_cast<int32_t>(k);
+                out[from].back().time_s += passing_s(m, k);
                 docked[k] |= out[from].back().kind == NavKind::walk;
               }
             }
@@ -815,7 +827,7 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
               NavLink l;
               l.to = land;
               l.kind = walking ? NavKind::walk : NavKind::jump;
-              l.time_s = pr.time_s + (walking ? 0.f : kDockRisk_s);
+              l.time_s = pr.time_s + (walking ? 0.f : kDockRisk_s) + passing_s(m, k);
               l.speed = speed;
               l.mover = m.ent;
               l.stop = static_cast<int32_t>(k);
@@ -845,7 +857,9 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
           }
         }
     }
-    // The rides: from a spot at one stop to the same spot at each other, round the track.
+    // The rides: from a spot at one stop to the same spot at each other, round the track, or to the
+    // top's node nearest it where the columns fall elsewhere on the top there (e2m4's trains stop
+    // 40 and 272 units on: with the same spot alone their ring was in two parts, never ridden).
     std::vector<float> leg(ns);  // the run from stop k to the next, and its wait there, s
     for (size_t k = 0; k < ns; k++) {
       const Vec3f d = m.stops[(k + 1) % ns] - m.stops[k];
@@ -865,9 +879,15 @@ void build_nav(const MoveWorld& world, std::span<const NavMover> movers, const M
           const float lift_s =
               root_of(dot(dz, dz)) / (m.speed > 0 ? m.speed : 150.f) + floors_on * kElevatorPress_s;
           const float ride_s = elevator(m) ? lift_s : run;
-          for (const auto& [spot2, b] : tops[j]) {
+          int32_t b = -1;
+          float best_d = kDockLand * kDockLand;
+          for (const auto& [spot2, c] : tops[j]) {
             const Vec3f d = spot2 - spot;
-            if (dot(d, d) > 1) continue;
+            if (dot(d, d) >= best_d) continue;
+            best_d = dot(d, d);
+            b = c;
+          }
+          if (b >= 0) {
             NavLink l;
             l.to = b;
             l.kind = NavKind::ride;
@@ -1966,35 +1986,6 @@ std::vector<uint8_t> nav_core(const NavGraph& g, const std::vector<uint8_t>& mar
   std::vector<uint8_t> out(n_nodes, 0);
   for (size_t n = 0; n < n_nodes; n++) out[n] = best >= 0 && part[n] == best ? 1 : 0;
   return out;
-}
-
-uint64_t nav_hash(const NavGraph& g) {
-  uint64_t h = 1469598103934665603ull;
-  auto mix = [&](const void* p, size_t n) {
-    const auto* b = static_cast<const unsigned char*>(p);
-    for (size_t i = 0; i < n; i++) {
-      h ^= b[i];
-      h *= 1099511628211ull;
-    }
-  };
-  for (const NavNode& n : g.nodes) {
-    mix(&n.origin.x, 4);
-    mix(&n.origin.y, 4);
-    mix(&n.origin.z, 4);
-    mix(&n.mover, 4);
-    if (n.ride >= 0) mix(&n.ride, 4);
-    if (n.swim) mix(&n.swim, 1);
-    mix(&n.links, 4);
-  }
-  for (const NavLink& l : g.links) {
-    mix(&l.to, 4);
-    const uint8_t k = static_cast<uint8_t>(l.kind);
-    mix(&k, 1);
-    mix(&l.time_s, 4);
-    mix(&l.mover, 4);
-    mix(&l.speed, 4);
-  }
-  return h;
 }
 
 }  // namespace ge::shooterbots

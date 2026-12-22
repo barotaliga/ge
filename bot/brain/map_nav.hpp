@@ -48,6 +48,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -98,7 +99,33 @@ struct NavBridge {
   // of a pillar sunk flush in a floor, shut once it leaves its rest (e2m6's stair, raised out of a
   // pool for ten seconds: with it up alone in the map, the pool was two and one had no way out).
   std::vector<NavExtraLink> under;
+  // A FLOOR DOOR THAT GOES FOR GOOD (`nav_floor_gone`; e4m5's slab, slid away for good by the way
+  // in): its solid in the nav's world, the links on its floor that do not hold without it (`lost`,
+  // shut while it is away) and the ones only its going makes (`gone`: a jump up out of the trench
+  // it leaves, shut while it rests). Its other links hold either way.
+  bool for_good = false;
+  int floor_solid = -1;
+  std::vector<NavExtraLink> lost, gone;
+  // A floor that sinks for good under whoever stands on its trigger (e2m6's last hall): how long
+  // it takes to the bottom, s; its nodes there ride it down. 0 for a floor that slides away.
+  float sink_s = 0;
 };
+
+// (nav_floor_gone.cpp) Fills `lost` and `gone` of each floor door of `bridges` that goes for good,
+// its `nodes` known, by the move with it out of the world, and adds the `gone` ones to `g`. How
+// many links it added.
+int64_t nav_floor_gone(const MoveWorld& world, const ge::shooter::MoveSettings& move,
+                       const NavSettings& set, std::vector<NavBridge>& bridges, NavGraph& g);
+
+// (nav_pit_jumps.cpp) Adds to `g` the running jumps down over slime or lava longer than the build's
+// `NavSettings::reach`, where the way round takes seconds more or there is none; `harm` marks the
+// floors in it (one byte a node). How many it added.
+int64_t nav_pit_jumps(const MoveWorld& world, const ge::shooter::MoveSettings& move,
+                      const NavSettings& set, std::span<const uint8_t> harm, NavGraph& g);
+
+// (nav_sunk_stair.cpp) A copy of the nav's `world` with every pillar of `bridges` that starts sunk
+// in its floor down there (`world` holds it raised), or null when there is none.
+std::unique_ptr<MoveWorld> pillars_down(const MoveWorld& world, std::span<const NavBridge> bridges);
 
 // (nav_sunk_stair.cpp) Gives each bridge of `bridges` that sinks into a floor its `under`, proven
 // by the move with every pillar where it started, and adds them to `g`. How many links it added.
@@ -111,6 +138,15 @@ int64_t nav_bridge_under(const MoveWorld& world, const ge::shooter::MoveSettings
 // comes), and the train taken out of `movers`. How many it made.
 int64_t nav_trap_floors(std::vector<NavMover>& movers, MoveWorld& world,
                         std::vector<NavBridge>& bridges);
+
+// (nav_snare.cpp) Marks each link of `g` that ends in a wall trap's line of fire or on the plate of
+// a crusher that comes to whoever stands on it (`NavLink::snare`). How many it marked.
+int64_t nav_snares(const std::vector<EntityBlock>& blocks, const ge::shooter::MapSpec& spec,
+                   const MoveWorld& world, NavGraph& g);
+
+// (nav_snare.cpp) The brush models of `blocks`' trains and doors that hurt whoever they meet
+// (`NavGraph::crushers`).
+std::vector<const char*> crusher_models(const std::vector<EntityBlock>& blocks);
 
 // A crawl (`add_crawlways`): a region under a roof too low to stand under, searched as a tree of
 // ducked cells (16 units apart) from where it was first entered; its ends where he stands again,

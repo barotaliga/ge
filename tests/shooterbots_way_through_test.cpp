@@ -111,6 +111,17 @@ TEST(a_link_away_from_a_shut_walls_rim_is_open_and_one_through_it_is_not) {
             "(way_link_in_box in way_hands.cpp)");
 }
 
+// A monster with less health than it once had is one to finish (`way_note_wound`).
+TEST(a_monster_he_has_hurt_is_a_wounded_one) {
+  sb::WayThrough w;
+  w.prey_full.assign(8, 0);
+  CHECK(!sb::way_note_wound(w, 3, 200));
+  CHECK(sb::way_note_wound(w, 3, 112));
+  CHECK(sb::way_note_wound(w, 3, 112));   // still, with nothing done to it since
+  CHECK(!sb::way_note_wound(w, 4, 112));  // another is not
+  CHECK(!sb::way_note_wound(w, 9, 1));    // nor one past the end
+}
+
 // A monster's chase clock runs on through a short break (`way_prey_run`): jail1's infantry behind
 // the bars was turned to and from every plan, an explore between, and the old one-second gap
 // started the clock again each time, so he chased it for minutes.

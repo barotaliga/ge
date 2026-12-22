@@ -10,6 +10,7 @@
 // ge:keywords test nav nav-graph prove_link build_nav nav_route nav_nearest nav_reach golden
 // ge:keywords pocket column_floors escape-pod boss2 elevator make_elevator
 // ge:skill shooter bots testing
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -21,6 +22,7 @@
 #include "golden.hpp"
 #include "shooter/brush_hull.hpp"
 #include "shooterbots/nav.hpp"
+#include "shooterbots/nav_columns.hpp"
 #include "shooters_edge/sim/arena.hpp"
 #include "shooters_edge/sim/nav_course.hpp"
 
@@ -757,4 +759,95 @@ TEST(a_stepping_stone_no_floor_walks_onto_is_jumped_onto_and_off) {
         jumps_by_raft++;
   CHECK_MSG(jumps_by_raft == 2,
             "the way north jumps " + std::to_string(jumps_by_raft) + " times by the raft, not 2");
+}
+
+TEST(a_top_no_column_stands_well_on_is_ridden_from_its_edge_moved_in) {
+  // e2m2's plat, 62 across, with its one column 10 from its edge.
+  sb::NavGraph g;
+  g.nodes.resize(1);
+  g.nodes[0].origin = {10, 31, 24};
+  g.nodes[0].mover = 3;
+  sb::NavMover plat;
+  plat.ent = 3;
+  plat.absmin = {0, 0, -16};
+  plat.absmax = {62, 62, 0};
+  float x = 10, y = 31;
+  CHECK(sb::ride_column(g, plat, 1, x, y));
+  CHECK(x >= 16 && x <= 46 && y == 31);
+  // Another column stands whole on it: that one is ridden, the edge's is not.
+  g.nodes.push_back(g.nodes[0]);
+  g.nodes[1].origin = {31, 31, 24};
+  x = 10, y = 31;
+  CHECK(!sb::ride_column(g, plat, 2, x, y));
+  x = 31, y = 31;
+  CHECK(sb::ride_column(g, plat, 2, x, y) && x == 31 && y == 31);
+}
+
+TEST(a_plat_wider_than_its_hole_is_ridden_only_where_his_head_goes_through) {
+  // e1m4's plat: the floor it rises through reaches in over its south edge. A ride stood there ends
+  // at that floor's underside, and the plat goes back down with him.
+  const std::vector<sh::Brush> brushes = {
+      solid_box({-256, -256, -64}, {256, 256, 0}), solid_box({-256, -256, 200}, {256, -20, 216}),
+      solid_box({-256, 64, 200}, {256, 256, 216}), solid_box({-256, -20, 200}, {-64, 64, 216}),
+      solid_box({64, -20, 200}, {256, 64, 216}),   solid_box({-256, -256, 512}, {256, 256, 576})};
+  const sh::ModelData map = sh::build_brush_model(brushes);
+  const sh::BrushModel world_model = map.model();
+  sh::MoveWorld world;
+  sb::map_world(world_model, world);
+  const sh::ModelData plat_data = sh::build_brush_model({solid_box({-64, -64, 0}, {64, 64, 8})});
+  const sh::BrushModel plat_model = plat_data.model();
+  sb::NavMover plat;
+  plat.ent = 7;
+  plat.model = &plat_model;
+  plat.absmin = plat_model.mins;
+  plat.absmax = plat_model.maxs;
+  plat.travel = {0, 0, 208};
+  plat.ride_s = 3;
+  sb::NavGraph g;
+  sb::build_nav(world, std::span<const sb::NavMover>(&plat, 1), sh::MoveSettings{},
+                sb::NavSettings{}, g);
+  int rides = 0;
+  for (const sb::NavNode& n : g.nodes) {
+    if (n.ride != plat.ent) continue;
+    rides++;
+    CHECK_MSG(n.origin.y - 16 >= -20,
+              "a ride stands at y " + std::to_string(n.origin.y) + ", under the floor over it");
+  }
+  CHECK_MSG(rides > 0, "no ride up through the hole");
+}
+
+TEST(a_train_whose_stops_fall_between_the_columns_is_ridden) {
+  // Two floors with a gap 400 wide and a slab that goes between them, its stops 269 apart: no
+  // multiple of the columns' spacing, so no spot on its top at one stop is one at the other.
+  const std::vector<sh::Brush> brushes = {solid_box({-256, -600, -64}, {256, -200, 0}),
+                                          solid_box({-256, 200, -64}, {256, 600, 0}),
+                                          solid_box({-256, -200, -512}, {256, 200, -448}),
+                                          solid_box({-256, -600, 256}, {256, 600, 320})};
+  const sh::ModelData map = sh::build_brush_model(brushes);
+  sh::MoveWorld world;
+  const sh::BrushModel world_model = map.model();
+  sb::map_world(world_model, world);
+  const sh::ModelData slab_data =
+      sh::build_brush_model({solid_box({-64, -200, -16}, {64, -72, 0})});
+  const sh::BrushModel slab_model = slab_data.model();
+  sb::NavMover slab;
+  slab.ent = 4;
+  slab.model = &slab_model;
+  slab.absmin = slab_model.mins;
+  slab.absmax = slab_model.maxs;
+  slab.stops = {{0, 0, 0}, {0, 269, 0}};
+  slab.stop_wait_s = {3, 3};
+  slab.speed = 100;
+  sb::NavGraph g;
+  sb::build_nav(world, std::span<const sb::NavMover>(&slab, 1), sh::MoveSettings{},
+                sb::NavSettings{}, g);
+  int rides = 0;
+  for (size_t n = 0; n < g.nodes.size(); n++)
+    if (g.nodes[n].mover == slab.ent)
+      for (const sb::NavLink& l : links_of(g, static_cast<int32_t>(n)))
+        if (l.kind == sb::NavKind::ride) {
+          rides++;
+          CHECK(std::fabs(node(g, l.to).origin.x - g.nodes[n].origin.x) < 24);
+        }
+  CHECK_MSG(rides > 0, "no ride between the train's two stops");
 }

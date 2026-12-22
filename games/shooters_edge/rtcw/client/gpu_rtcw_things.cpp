@@ -549,6 +549,7 @@ void RtcwThings::add_skin(const RtcwSceneFigure& told, const gc::RtcwPosedFigure
     mesh.material = material;
     std::copy_n(told.origin, 3, mesh.place.origin);
     std::copy_n(colour, 4, mesh.colour);
+    std::copy_n(motions_[told.entity].rise, 3, mesh.rise);
     mesh.shown = told.own ? uint8_t{2} : uint8_t{0};
     const size_t count = m.positions.size() / 3;
     const g3::MeshList::Open open =
