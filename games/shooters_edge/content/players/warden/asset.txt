@@ -3,10 +3,14 @@
 # fields and posed on 26 bones into the 143 frames ../SPEC.md lists. Nothing of the game's own
 # figure is read by its builder. Built by `ge asset build warden`.
 builder: build.py
-source: sdf.py
 source: body.py
 source: rig.py
 source: moves.py
-source: charts.py
 source: paint.py
+source: ../../kit/sdf.py
+source: ../../kit/shapes.py
+source: ../../kit/charts.py
+source: ../../kit/mesh.py
+source: ../../kit/light.py
+source: ../../kit/palette.py
 budget-kib: 4096

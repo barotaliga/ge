@@ -20,6 +20,7 @@
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/q3/client/q3_model_meshes.hpp"
+#include "shooters_edge/q3/client/q3_own_items.hpp"
 #include "shooters_edge/q3/defs/q3_items.hpp"
 
 namespace shooters_edge::client {
@@ -63,6 +64,7 @@ bool picture_of(const ThingsRead& r, const mo::Model& m, int which, ge::assets::
 bool q3_read_any_thing(const ThingsRead& r, const std::string& name, Q3Thing& out, int skin,
                        const std::string& picture_file) {
   if (name.empty() || name == "-") return false;
+  if (q3_read_own_item(r, name, skin, out)) return true;
   if (name.ends_with(".md3")) return q3_read_thing(r, name, out);
   std::vector<uint8_t> store;
   const std::span<const uint8_t> bytes = cc::find_file(*r.files, name, store);

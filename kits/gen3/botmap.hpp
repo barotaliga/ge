@@ -7,14 +7,16 @@
 //   map's is out of date (the map was rebuilt since), and is never taken.
 // - **Built**: the space, the areas, the ways and the clusters in turn (botmap_space.hpp,
 //   botmap_areas.hpp, botmap_ways.hpp), from the map file as the game reads it, with the
-//   bots' own movement settings and blast gear: a few seconds on a large map in a release build.
+//   bots' own movement settings and blast gear: 5 to 20 seconds on a large map in a release build.
 // - **Kept** under the key `botmaps/<map>-<checksum>-<recipe>.aas`: the recipe is a word over the
 //   builder's version (`kBotMapRecipe`, raised whenever a change makes other bot maps) and every
 //   setting the build reads (the `phys_` and `rs_` ones) and the blast's reach, so a map rebuilt,
 //   a builder changed or other movement settings make a new file, never take an old one.
-// - **Watched**: a build takes from seconds to minutes, so it may run on a thread of its own with
-//   a `BotMapWatch`: any thread reads how far it is, and one that no longer wants it sets `stop`.
-//   It then ends within a moment with no bot map ("it was given up"), and nothing is kept.
+// - **Watched**: a build takes seconds (minutes in a debug build), so it may run on a thread of
+//   its own with a `BotMapWatch`: any thread reads how far it is, and one that no longer wants it
+//   sets `stop`. It then ends within a moment with no bot map ("it was given up"), and nothing is
+//   kept. A build with a watch keeps to half the machine's threads, one waited for takes them all;
+//   the bot map is the same bytes on any number.
 // - **Read back**: what the match plays on is always the file's bytes read back, so a bot map
 //   built now and the same one kept from before are one map, bit for bit.
 //
