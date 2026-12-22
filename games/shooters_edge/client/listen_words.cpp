@@ -228,10 +228,28 @@ bool listen_rules_word(Listen& l, const std::string& line) {
   return l.rules->client_command(0, line) != sv::CommandResult::bad;
 }
 
+namespace {
+
+// The settings of the next game, before a server runs; null until the game is known.
+const ge::console::Cvars* next_settings(const Listen& l) {
+  if (l.ahead) return &l.ahead->cvars;
+  return l.ahead_program ? &l.ahead_program->cvars : nullptr;
+}
+
+}  // namespace
+
 const ge::console::Cvars* listen_settings(Listen& l, std::string_view game) {
   if (l.server != nullptr) return &l.server->cvars;
   const sv::GameModule* module = sv::game_module(game);
   if (module == nullptr || module->make_rules == nullptr) return nullptr;
+  if (module->settings != nullptr) {  // a program's: known by name, no rules to show in a menu
+    l.ahead = {};
+    if (l.ahead_program) return nullptr;
+    l.ahead_program = std::make_unique<sv::RulesCommon>();
+    module->settings(*l.ahead_program);
+    return nullptr;
+  }
+  l.ahead_program.reset();
   if (!l.ahead || l.ahead_game != game || l.ahead_lines != l.opt.console) {
     l.ahead = module->make_rules(sv::ModuleRules{});
     l.ahead_game = std::string(game);
@@ -259,7 +277,7 @@ bool listen_campaign_word(Listen& l, const std::string& line) {
     return true;
   }
   // The level's commands go to the server's console in any game the window hosts, deathmatch too.
-  if (word == "restart" || word == "changelevel") {
+  if (word == "restart" || word == "changelevel" || word == "gamemap") {
     l.rules->console(line);
     return true;
   }
@@ -274,11 +292,12 @@ bool listen_campaign_word(Listen& l, const std::string& line) {
 
 std::vector<std::pair<std::string, std::string>> listen_typed_settings(const Listen& l) {
   std::vector<std::pair<std::string, std::string>> out;
-  if (!l.ahead) return out;
+  const ge::console::Cvars* next = next_settings(l);
+  if (next == nullptr) return out;
   for (const std::string& line : l.opt.console) {
     const std::string word = line.substr(0, line.find_first_of(" \t"));
     const size_t at = line.find_first_not_of(" \t", word.size());
-    if (at == std::string::npos || l.ahead->cvars.find(word) == nullptr) continue;
+    if (at == std::string::npos || next->find(word) == nullptr) continue;
     out.emplace_back(word, unquoted(line.substr(at)));
   }
   return out;
@@ -287,17 +306,18 @@ std::vector<std::pair<std::string, std::string>> listen_typed_settings(const Lis
 void listen_keep_setting(Listen& l, const std::string& line) {
   const std::string word = line.substr(0, line.find_first_of(" \t"));
   const size_t at = line.find_first_not_of(" \t", word.size());
-  if (at != std::string::npos && l.ahead && l.ahead->cvars.find(word) != nullptr)
+  const ge::console::Cvars* next = next_settings(l);
+  if (at != std::string::npos && next != nullptr && next->find(word) != nullptr)
     set_line(l.opt.console, word, line.substr(at));
 }
 
 void listen_take_sets(Listen& l, ge::console::Console& con) {
-  if (!l.ahead || std::exchange(l.took_sets, true)) return;
+  const ge::console::Cvars* next = next_settings(l);
+  if (next == nullptr || std::exchange(l.took_sets, true)) return;
   std::vector<std::string> taken;
   for (const ge::console::Cvar* v : con.cvars().sorted()) {
     const ge::console::Origin* at = con.created_at(v->name);
-    if (at == nullptr || at->file != ge::console::kCommandLine ||
-        l.ahead->cvars.find(v->name) == nullptr)
+    if (at == nullptr || at->file != ge::console::kCommandLine || next->find(v->name) == nullptr)
       continue;
     set_line(l.opt.console, v->name, v->value);
     taken.push_back(v->name);
@@ -308,9 +328,7 @@ void listen_take_sets(Listen& l, ge::console::Console& con) {
 
 bool listen_setting_word(Listen& l, const std::string& line, std::string& said) {
   const std::string word = line.substr(0, line.find_first_of(" \t"));
-  const ge::console::Cvars* settings = l.server != nullptr ? &l.server->cvars
-                                       : l.ahead           ? &l.ahead->cvars
-                                                           : nullptr;
+  const ge::console::Cvars* settings = l.server != nullptr ? &l.server->cvars : next_settings(l);
   const ge::console::Cvar* v = settings != nullptr ? settings->find(word) : nullptr;
   if (v == nullptr) return false;
   const size_t at = line.find_first_not_of(" \t", word.size());

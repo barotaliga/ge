@@ -370,6 +370,8 @@ struct Listen {
   // The next game's rules made aside for their settings (`listen_settings`): the game they are
   // of and the lines run on them.
   sv::RulesRunner ahead;
+  // The same for a game whose rules are a program's, which is not loaded yet: the settings alone.
+  std::unique_ptr<sv::RulesCommon> ahead_program;
   std::string ahead_game;
   bool took_sets = false;  // `listen_take_sets` has run
   std::vector<std::string> ahead_lines;

@@ -380,3 +380,19 @@ TEST(settings_given_before_the_game_are_the_next_ones) {
   CHECK(std::count(typed.begin(), typed.end(),
                    std::pair<std::string, std::string>("fraglimit", "9")) == 1);
 }
+
+// Quake's rules are a program's, read with the map: its settings are known by name all the same,
+// so `skill 2` typed at the title is the new game's.
+TEST(quakes_settings_typed_at_the_title_are_the_next_games) {
+  cl::Listen l;
+  std::string told;
+  CHECK(!cl::listen_setting_word(l, "skill 2", told));  // no game known yet
+  CHECK(cl::listen_settings(l, "q1") == nullptr);       // no rules for a menu to show
+  CHECK(cl::listen_setting_word(l, "skill 2", told));
+  CHECK(cl::listen_setting(l.opt, "skill", "1") == "2");
+  CHECK(cl::listen_setting_word(l, "skill", told));
+  CHECK_MSG(told == "\"skill\" is \"2\"", told);
+  CHECK(!cl::listen_setting_word(l, "capturelimit 3", told));
+  CHECK(cl::listen_settings(l, "q3") != nullptr);  // another game loaded: its own
+  CHECK(cl::listen_setting_word(l, "capturelimit 3", told));
+}
