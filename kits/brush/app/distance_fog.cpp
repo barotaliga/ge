@@ -2,13 +2,16 @@
 // which stages take it, the fogs each view of a frame is drawn in.
 //
 // ge:summary The distance fog's words, its share by distance, its stages, each view's fogs
-// ge:keywords distance-fog distance_fog view_fog fog_share stage_takes_fog
+// ge:keywords flat_distance_fog distance-fog distance_fog view_fog fog_share stage_takes_fog
 // ge:skill brush render
 // ge:test tests/brush_distance_fog_test.cpp
 #include "brush/app/distance_fog.hpp"
 
 #include <algorithm>
 #include <cmath>
+
+#include "brush/map.hpp"
+#include "brush/srgb.hpp"
 
 namespace ge::brush::app {
 
@@ -41,6 +44,26 @@ float fog_share(const DistanceFog& fog, float distance) {
       break;
   }
   return 0;
+}
+
+render::FlatFog flat_distance_fog(const FrameFog& frame, float brightening) {
+  // Where the flat fog's own curve, 1 - e^-(t^2), hides a half and nine tenths.
+  constexpr double kHalf = 0.8325546, kMost = 1.5174271;
+  render::FlatFog flat;
+  const DistanceFog& air = frame.air;
+  double slope = 0;  // of t, a map unit
+  if (air.form == FogForm::linear) {
+    slope = (kMost - kHalf) / (0.4 * std::max(double(air.end) - double(air.start), 1.0));
+    flat.bias = std::max(slope * (double(air.start) + double(air.end)) / 2 - kHalf, 0.0);
+    flat.sky = 1;
+  } else if (air.form == FogForm::exponential) {
+    slope = kHalf / std::log(2.0) * double(air.density);
+    flat.sky = double(fog_share(frame.sky, kSkyFogReach));
+  }
+  flat.density = slope / kUnitM;
+  for (size_t k = 0; k < 3; ++k)
+    flat.colour[k] = srgb_decode(std::clamp(double(air.colour[k] * brightening), 0.0, 1.0));
+  return flat;
 }
 
 bool stage_takes_fog(const Material& m, int stage) {

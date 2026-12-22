@@ -14,7 +14,7 @@
 // ge:summary The pictures a 29 or BSP2 map carries itself: each miptex's size and four levels
 // ge:keywords pictures miptex mips texture-pixels lump palette-indices map-pictures embedded
 // ge:keywords read_map_pictures v29 bsp2 textures full-colour rgba alpha replacement
-// ge:keywords face-light opacity hidden glow
+// ge:keywords face-light opacity hidden glow repeats texture-scale terrain-blend
 // ge:skill brush
 // ge:test tests/brush_pictures_test.cpp
 #pragma once
@@ -64,7 +64,10 @@ struct MapPicture {
   // - `glow`: one byte a texel of `rgba` (empty: none); over 127 the texel lights itself.
   FaceLight light = FaceLight::map;
   float opacity = -1;
+  // - `pane`: hidden here because a renderer that plays its material's stages over the frame shows
+  //   it as it is: each texel by its own alpha, under its own light (glass, a cobweb).
   bool hidden = false;
+  bool pane = false;
   std::vector<uint8_t> glow;
   // `shine`: one byte a texel of `rgba` (empty: none) where its material shines or reflects
   // (material_face.hpp's MaterialFace::shine and ::reflection): the highlight and the reflection
@@ -81,6 +84,13 @@ struct MapPicture {
   // the face's own (`reflection_run`).
   bool reflection_runs = false;
   RunningPicture reflection_run;  // of one laid by the view, its slide alone
+  // - `reflection_blends`: that picture is a second one of the surface's own, laid along it
+  //   (`reflection_run.repeats` of it across the face's) and mixed over the first by its alpha
+  //   times each corner's stored alpha: a terrain's rock running into its grass. Needs no `shine`.
+  bool reflection_blends = false;
+  // How many times `rgba` repeats across one whole step of the surface's own coordinates (its
+  // material's scale: under 1 the picture is laid larger).
+  float repeats[2] = {1, 1};
   // `both_sides`: its faces are seen from behind too, so none is left out for facing away.
   bool both_sides = false;
 };

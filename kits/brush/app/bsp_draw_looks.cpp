@@ -322,8 +322,9 @@ void add_world_looks(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& 
           pipeline("bsp.draw.live", kLiveVertex, kLiveEntry, colours, equal, true);
       if (!traced) {
         d.p_others = pipeline("bsp.draw.plain", "vs_baked", kPlainEntry, colours, equal);
-        const bool dull = std::none_of(d.scene->marks.begin(), d.scene->marks.end(),
-                                       [](uint32_t mark) { return (mark & kKindFinish) != 0; });
+        const bool dull =
+            std::none_of(d.scene->marks.begin(), d.scene->marks.end(),
+                         [](uint32_t mark) { return (mark & (kKindFinish | kKindBlends)) != 0; });
         const std::string name = dull ? "bsp.solid.dull" : "bsp.solid";
         for (size_t clear = 0; clear < d.p_solid.size(); ++clear) {
           std::vector<std::string_view> cut = features;

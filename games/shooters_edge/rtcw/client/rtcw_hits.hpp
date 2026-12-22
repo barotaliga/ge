@@ -48,11 +48,12 @@ enum class RtcwHitKind : uint8_t {
   kMortar,
   kGreat,  // a barrel or the like, larger than a rocket's
   kSmall,
-  kRound,     // on a wall
-  kInBody,    // a round, in a body
-  kBlade,     // a blade on a wall, or in a body
-  kInPieces,  // a body blown apart
-  kHatOff,    // a hat or a helmet knocked off a head
+  kRound,      // on a wall
+  kInBody,     // a round, in a body
+  kBlade,      // a blade on a wall, or in a body
+  kInPieces,   // a body blown apart
+  kHatOff,     // a hat or a helmet knocked off a head
+  kAlarmGone,  // an alarm box shot to bits
 };
 
 struct RtcwSceneHit {
@@ -104,6 +105,12 @@ struct RtcwHitWorld {
 enum class RtcwMarkKind : uint8_t { kRound, kMetal, kWood, kCeramic, kGlass, kBurn, kBlood };
 inline constexpr size_t kRtcwMarkKinds = 11, kRtcwStains = 5;
 
+// Something broken that sputters for as long as it stands.
+struct RtcwSceneWreck {
+  float at[3] = {}, way[3] = {};
+  bool smokes = false;
+};
+
 struct RtcwMarkAsked {
   RtcwMarkKind kind = RtcwMarkKind::kRound;
   float at[3] = {}, way[3] = {};
@@ -152,11 +159,16 @@ struct RtcwHits {
   std::vector<RtcwRing> rings;
   std::vector<RtcwMarkAsked> marks;
   int32_t now_ms = -1;
+  int32_t wrecks_ms = -1;  // when the wrecks were last stepped
 };
 
 // After the trails' own step: what is thrown this frame joins what they keep.
 void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneHit> told,
                     const RtcwHitWorld& world, int32_t now_ms, ge::core::Rng& dice);
+
+// The sparks and the smoke of what is broken.
+void step_rtcw_wrecks(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneWreck> wrecks,
+                      int32_t now_ms, ge::core::Rng& dice);
 
 // A streak as the eye sees it: its corners at the far end left and right, then the near end
 // right and left.

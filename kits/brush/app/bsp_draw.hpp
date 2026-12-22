@@ -397,6 +397,10 @@ struct Options {
   double wall_colour[3] = {0.5, 0.5, 0.5};
   double floor_colour[3] = {0.5, 0.5, 0.5};
   double sky_colour[3] = {0.3, 0.3, 0.3};
+  // The sky the map plays itself once the frame is drawn (its materials' stages): the water's
+  // mirror and the room probe, which never see it, show `sky_colour` where it would be, not the
+  // engine's own sky.
+  bool sky_played = false;
   // The sun's map drawn for the area fog's light (bsp_fog.hpp) even with the lightmaps' light.
   bool fog_sun = false;
   // The frame has no fog in its air (`air_is_clear` of its block), so the solid faces are drawn
@@ -539,7 +543,8 @@ struct GpuBsp {
   float sky_box[4];
   // How opaque each liquid is: water, slime, lava, a teleporter's face (Options::liquid_alpha).
   float liquid_alpha[4];
-  // The flat colours (Options::flat_walls and kin): rgb linear, w 1 on.
+  // The flat colours (Options::flat_walls and kin): rgb linear, w 1 on; the sky's -1 in the
+  // water's mirror and the room probe alone (Options::sky_played).
   float flat_wall[4];
   float flat_floor[4];
   float fast_sky[4];

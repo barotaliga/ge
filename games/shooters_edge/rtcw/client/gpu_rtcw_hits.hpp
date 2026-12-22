@@ -36,6 +36,13 @@ struct RtcwMuzzle {
   float at[3] = {};
 };
 
+// A cut mark at the end of an open mesh, `vertex` and `corner` its first and moved past it.
+void put_rtcw_cut(const ge::gen3::MeshList::Open& open, const ge::brush::MarkCut& cut,
+                  const float (&way)[3], const uint8_t (&rgba)[4], uint32_t* vertex,
+                  size_t* corner);
+// How many of a mesh's indices it takes.
+size_t rtcw_cut_corners(const ge::brush::MarkCut& cut);
+
 class RtcwHitsDrawn {
  public:
   void read(const ThingsRead& r);

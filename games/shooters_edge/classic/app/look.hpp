@@ -408,6 +408,11 @@ bool parse_forced_colours(std::string_view top, std::string_view bottom, int* ou
                           int* out_bottom);
 // The look vid_classic picks: classic at 1, else modern.
 Look look_of(const Picture& picture);
+// Whether a world made in `picture` is read as the 3D card held it (the classic look under vid_ref
+// gl): the skins and sprites in its palette, a second set of the walls' mips.
+inline bool read_for_gl(const Picture& picture) {
+  return look_of(picture) == Look::classic && !picture.software();
+}
 
 // The stops as the player set them: each switch, then its level (a word it does
 // not know: high).

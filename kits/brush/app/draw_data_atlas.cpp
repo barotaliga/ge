@@ -34,7 +34,17 @@ namespace {
 // Mip `out` (tw x th RGBA) of the pw x ph level above it: each texel the mean of its four.
 void halve(const std::vector<uint8_t>& above, uint32_t pw, uint32_t ph, std::vector<uint8_t>& out,
            uint32_t tw, uint32_t th) {
-  out.assign(size_t(tw) * th * 4, 0);
+  out.resize(size_t(tw) * th * 4);
+  if (pw == 2 * tw && ph == 2 * th) {  // every texel's four are its own
+    for (uint32_t y = 0; y < th; ++y) {
+      const uint8_t* a = &above[size_t(y) * 2 * pw * 4];
+      const uint8_t* b = a + size_t(pw) * 4;
+      uint8_t* to = &out[size_t(y) * tw * 4];
+      for (uint32_t x = 0; x < tw; ++x, a += 8, b += 8, to += 4)
+        for (int c = 0; c < 4; ++c) to[c] = uint8_t((a[c] + a[c + 4] + b[c] + b[c + 4]) / 4);
+    }
+    return;
+  }
   for (uint32_t y = 0; y < th; ++y)
     for (uint32_t x = 0; x < tw; ++x)
       for (int c = 0; c < 4; ++c) {
@@ -135,7 +145,8 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
   reflection_of.assign(n_tex, UINT32_MAX);
   for (size_t i = 0; i < n_tex && i < mips.size(); ++i) {
     const MapPicture& p = mips[i];
-    if (p.reflection.empty() || p.shine.size() != size_t(p.rgba_width) * p.rgba_height ||
+    const bool shines = p.shine.size() == size_t(p.rgba_width) * p.rgba_height;
+    if (p.reflection.empty() || (!shines && !p.reflection_blends) ||
         p.reflection.size() != size_t(p.reflection_width) * p.reflection_height * 4)
       continue;
     const auto same =
@@ -163,6 +174,7 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
   shines_of.assign(n_tex, false);
   for (size_t r = 0; r < reflections.size(); ++r) {
     own[n_tex + r] = reflections[r]->reflection;
+    if (reflections[r]->reflection_blends) continue;  // its alpha is how it blends
     for (size_t at = 3; at < own[n_tex + r].size(); at += 4) own[n_tex + r][at] = 0;  // no glow
   }
   // Each texture alone, side by side: the pictures' sizes and what a source reads for each differ
@@ -344,12 +356,12 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       if (replaced) rgba[i][0] = std::move(own[i]);
       for (uint32_t k = replaced ? 1 : 0; k < levels; ++k) {
         const uint32_t tw = std::max(p.w >> k, 1u), th = std::max(p.h >> k, 1u);
-        rgba[i][k].assign(size_t(tw) * th * 4, 0);
         if (replaced || k >= 4 || (p.w >> k) == 0 || (p.h >> k) == 0) {
           halve(rgba[i][k - 1], std::max(p.w >> (k - 1), 1u), std::max(p.h >> (k - 1), 1u),
                 rgba[i][k], tw, th);
           continue;
         }
+        rgba[i][k].assign(size_t(tw) * th * 4, 0);
         const bool has = i < mips.size() && mips[i].level[k];
         if (indexed) index_of[i][k].assign(size_t(tw) * th, 0);
         for (uint32_t y = 0; y < th; ++y) {
@@ -404,22 +416,58 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       s.box_row = s.textures.height;
       s.textures.height *= 2;
     }
-    for (uint32_t k = 0; k < levels; ++k) {
-      const uint32_t w = s.textures.width >> k, h = s.textures.height >> k;
-      std::vector<uint8_t> level(size_t(w) * h * 4, 0);
-      for (size_t i = 0; i < placed.size(); ++i) {
-        const Placed& p = placed[i];
-        const uint32_t tw = std::max(p.w >> k, 1u), th = std::max(p.h >> k, 1u);
-        for (uint32_t y = 0; y < th; ++y) {
-          std::memcpy(&level[((size_t((p.y >> k) + y) * w) + (p.x >> k)) * 4],
-                      &rgba[i][k][size_t(y) * tw * 4], size_t(tw) * 4);
-          if (boxed)
-            std::memcpy(&level[((size_t(((p.y + s.box_row) >> k) + y) * w) + (p.x >> k)) * 4],
-                        &box[i][k][size_t(y) * tw * 4], size_t(tw) * 4);
+    const bool relief = std::any_of(own_surface.begin(), own_surface.end(),
+                                    [](const std::vector<uint8_t>& v) { return !v.empty(); });
+    if (relief) {
+      s.surface.width = s.textures.width;
+      s.surface.height = s.textures.height;
+      s.surface.mips = levels;
+      s.surface.levels.resize(levels);
+    }
+    // The atlases' levels made, tens of megabytes each, then the textures laid in them, each its
+    // own rectangle: both side by side.
+    s.textures.levels.resize(levels);
+    const size_t made = relief ? size_t(levels) * 2 : levels;
+    ge::core::parallel_bands(made, made, [&](size_t begin, size_t end) {
+      for (size_t i = begin; i < end; ++i) {
+        const size_t k = i % levels;
+        const size_t texels = size_t(s.textures.width >> k) * (s.textures.height >> k);
+        if (i < levels) {
+          s.textures.levels[k].resize(texels * 4);
+        } else {  // flat where a texture has no relief
+          std::vector<uint8_t>& level = s.surface.levels[k];
+          level.resize(texels * 4);
+          for (size_t t = 0; t < level.size(); t += 4) std::memcpy(&level[t], kFlatSurface, 4);
         }
       }
-      s.textures.levels.push_back(std::move(level));
-    }
+    });
+    // `texels` (tw x th) into level `k` of `atlas`, at `p` moved down `row` texels.
+    const auto lay = [&](Atlas& atlas, uint32_t k, const Placed& p, uint32_t row, uint32_t tw,
+                         uint32_t th, const std::vector<uint8_t>& texels) {
+      std::vector<uint8_t>& level = atlas.levels[k];
+      const uint32_t w = atlas.width >> k;
+      for (uint32_t y = 0; y < th; ++y)
+        std::memcpy(&level[((size_t(((p.y + row) >> k) + y) * w) + (p.x >> k)) * 4],
+                    &texels[size_t(y) * tw * 4], size_t(tw) * 4);
+    };
+    ge::core::parallel_bands(placed.size(), placed.size(), [&](size_t begin, size_t end) {
+      for (size_t i = begin; i < end; ++i) {
+        const Placed& p = placed[i];
+        std::vector<uint8_t> above = std::move(own_surface[i]), here;
+        const bool has = !above.empty();
+        for (uint32_t k = 0; k < levels; ++k) {
+          const uint32_t tw = std::max(p.w >> k, 1u), th = std::max(p.h >> k, 1u);
+          lay(s.textures, k, p, 0, tw, th, rgba[i][k]);
+          if (boxed) lay(s.textures, k, p, s.box_row, tw, th, box[i][k]);
+          if (!has) continue;
+          if (k > 0) {  // the relief's mips, each halved from the one above
+            halve(above, std::max(p.w >> (k - 1), 1u), std::max(p.h >> (k - 1), 1u), here, tw, th);
+            above.swap(here);
+          }
+          lay(s.surface, k, p, 0, tw, th, above);
+        }
+      }
+    });
     if (indexed) {
       s.palette_indices.width = s.textures.width;
       s.palette_indices.height = s.textures.height;
@@ -471,36 +519,6 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
           for (uint32_t y = 0; y < th; ++y)
             std::memcpy(&level[(size_t((p.y >> k) + y) * w) + (p.x >> k)], &above[size_t(y) * tw],
                         tw);
-        }
-      }
-    }
-    // The relief in the same places: flat where a texture has none, each one's mips halved.
-    if (std::any_of(own_surface.begin(), own_surface.end(),
-                    [](const std::vector<uint8_t>& v) { return !v.empty(); })) {
-      s.surface.width = s.textures.width;
-      s.surface.height = s.textures.height;
-      s.surface.mips = levels;
-      for (uint32_t k = 0; k < levels; ++k) {
-        const uint32_t w = s.surface.width >> k, h = s.surface.height >> k;
-        std::vector<uint8_t> level(size_t(w) * h * 4);
-        for (size_t t = 0; t < level.size(); t += 4) std::memcpy(&level[t], kFlatSurface, 4);
-        s.surface.levels.push_back(std::move(level));
-      }
-      for (size_t i = 0; i < placed.size(); ++i) {
-        if (own_surface[i].empty()) continue;
-        const Placed& p = placed[i];
-        std::vector<uint8_t> above = std::move(own_surface[i]), here;
-        for (uint32_t k = 0; k < levels; ++k) {
-          const uint32_t tw = std::max(p.w >> k, 1u), th = std::max(p.h >> k, 1u);
-          if (k > 0) {
-            halve(above, std::max(p.w >> (k - 1), 1u), std::max(p.h >> (k - 1), 1u), here, tw, th);
-            above.swap(here);
-          }
-          std::vector<uint8_t>& level = s.surface.levels[k];
-          const uint32_t w = s.surface.width >> k;
-          for (uint32_t y = 0; y < th; ++y)
-            std::memcpy(&level[((size_t((p.y >> k) + y) * w) + (p.x >> k)) * 4],
-                        &above[size_t(y) * tw * 4], size_t(tw) * 4);
         }
       }
     }

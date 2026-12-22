@@ -702,7 +702,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.fog | fog | fog state from config strings and underwater fog | game | missing | rank 2: no RTCW client effects |
 | fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | partial | rtcw/client/rtcw_wisps.cpp; the server rule g_enableBreath is not read |
 | fx.spawn_effect | spawn effect | teleport/spawn effect | game | missing | rank 3: no RTCW client effects |
-| fx.tesla | tesla | tesla bolts, spotlight beams, alarm boxes, fire columns, ramjets and other special entities drawn by type | game | partial | rtcw/client/rtcw_bolts.cpp: the gun, the loper and coils; left: spotlight beams, alarm box sparks, scorch marks |
+| fx.tesla | tesla | tesla bolts, spotlight beams, alarm boxes, fire columns, ramjets and other special entities drawn by type | game | partial | rtcw/client/rtcw_bolts.cpp: the gun, the loper and coils; rtcw_beams.cpp: spotlight beams; rtcw_hits.cpp: alarm box sparks; left: scorch marks |
 | fx.cameras | SP: cameras | scripted spline cameras (cameras/<name>.camera) with letterbox and fades | game | partial | rtcw/defs/rtcw_camera_path.cpp, rtcw/defs/rtcw_scene_watch.cpp; no window draws it yet |
 | fx.music | music | map music and its changes from config strings; SP scripted music commands | game | partial | rtcw/client/rtcw_music.hpp: decided there; the window does not call it yet |
 | fx.mp_sounds | MP: mp sounds | two-minute and thirty-second warnings per team, with worldspawn keys twoMinuteSound_axis, twoMinuteSound_allied, thirtySecondSound_axis, thirtySecondSound_allied (client-side worldspawn parse) | game | missing | rank 2: no RTCW client effects |
@@ -740,7 +740,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ent.draw.footlocker | entity type footlocker | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.mg42_barrel | entity type mg42 barrel (MP) / mg42 (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.tesla_effect | entity type tesla effect | how the client game draws this entity type | game | done | rtcw/client/rtcw_bolts.cpp, rtcw_scene.cpp |
-| ent.draw.spotlight_effect | entity type spotlight effect | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.spotlight_effect | entity type spotlight effect | how the client game draws this entity type | game | done | rtcw/client/rtcw_beams.cpp |
 | ent.draw.leaky | SP: entity type leaky (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.crowbar | SP: entity type crowbar (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.flamethrower_prop | SP: entity type flamethrower prop (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_flames.cpp, rtcw_scene.cpp |

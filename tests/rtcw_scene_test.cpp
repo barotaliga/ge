@@ -312,3 +312,38 @@ TEST(a_hat_knocked_off_is_told_as_a_hit) {
   CHECK(s.hits[0].kind == cl::RtcwHitKind::kHatOff);
   CHECK(s.hits[0].body == 3);
 }
+
+TEST(a_searchlight_sweeps_by_the_name_told_and_sputters_once_broken) {
+  std::vector<std::string> texts = level_texts();
+  texts[1072 + 2] = "damspot2";
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(texts, gc::RtcwRelease::kSingle, 2);
+  gc::RtcwEntityState lit = told(200, 14), broken = told(201, 14);
+  lit.density = broken.density = 2;
+  broken.frame = 1;
+  broken.time2 = 700;
+  const cl::RtcwScene s = drawn(book, {lit, broken});
+  CHECK(s.beams.size() == size_t{2});
+  CHECK(s.wrecks.size() == size_t{1});
+  if (s.beams.size() != 2 || s.wrecks.size() != 1) return;
+  CHECK(s.beams[0].path == "damspot2");
+  CHECK(s.beams[0].broken_ms < 0);
+  CHECK(s.beams[1].broken_ms == 700);
+  CHECK(s.wrecks[0].smokes);
+}
+
+TEST(an_alarm_box_bursts_once_and_then_only_sputters) {
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
+  gc::RtcwEntityState box = told(210, 16);
+  box.model = 2;
+  box.frame = 2;
+  box.apos.base[1] = 90;
+  box.event_sequence = 1;
+  box.events[0] = 85;
+  const cl::RtcwScene s = drawn(book, {box});
+  CHECK(s.hits.size() == size_t{1});
+  CHECK(s.wrecks.size() == size_t{1});
+  if (s.hits.size() != 1 || s.wrecks.size() != 1) return;
+  CHECK(s.hits[0].kind == cl::RtcwHitKind::kAlarmGone);
+  CHECK(s.hits[0].way[1] > 0.99f);
+  CHECK(!s.wrecks[0].smokes);
+}

@@ -135,7 +135,6 @@ void RtcwAirDrawn::add_puffs(g3::MeshList& list, const RtcwGlowEye& eye, int32_t
     ba::PlacedMesh mesh;
     mesh.material = puff_materials_[picture];
     if (mesh.material == g3::kNoMaterial) continue;
-    mesh.shown = 1;
     const auto count = static_cast<uint32_t>(next - first);
     const g3::MeshList::Open open = list.add(mesh, count * 4, count * 6);
     for (size_t n = 0; n < count; ++n) {
@@ -160,7 +159,6 @@ void RtcwAirDrawn::add_ribbons(g3::MeshList& list, const RtcwGlowEye& eye, int32
     ba::PlacedMesh mesh;
     mesh.material = ribbon_materials_[static_cast<size_t>(look)];
     if (mesh.material == g3::kNoMaterial) continue;
-    mesh.shown = 1;
     const auto count = static_cast<uint32_t>(next - first);
     const g3::MeshList::Open open = list.add(mesh, count * 4, count * 6);
     for (size_t n = 0; n < count; ++n) {

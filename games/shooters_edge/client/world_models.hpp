@@ -481,6 +481,7 @@ uint32_t worn_slot(ge::gpu::Device& d, WorldModels& m, uint32_t file);
 
 // The models read and their skins decoded, on the CPU (any thread: it reads the files and the
 // cache, no GPU), for `create_models` to upload.
+struct SkinsAhead;  // the enhanced skins still being unpacked (world_models_read.cpp)
 struct ModelsRead {
   std::vector<ModelKind> kinds;
   bool alias_pitch_up = true;  // WorldModels's, from the game's adapter (GameAdapter::pitch_down)
@@ -504,21 +505,31 @@ struct ModelsRead {
   std::vector<SkinFile> skin_files;
   const SearchPath* files = nullptr;  // where the skins are read from (it outlives the models)
   std::vector<uint8_t> palette;
-  bool skin_fullbrights = true;  // the game's (GameProfile::skin_fullbrights)
+  bool skin_fullbrights = true;       // the game's (GameProfile::skin_fullbrights)
+  std::shared_ptr<SkinsAhead> ahead;  // between start_models and finish_models
 };
 // Reads `load.names` through `game`'s adapter and `palette`; a file missing or refused is
 // reported once and drawn as nothing.
 ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette,
                        const ge::brush::Map& map, const ModelLoad& load,
                        const GameAdapter& game = home_adapter());
+// The same in two halves, for a load that reads its map in between: `start_models` opens the
+// models and starts unpacking their enhanced skins on threads of their own, `finish_models` waits
+// for those and does what needs the map. `load.memo` outlives both.
+ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palette,
+                        const ModelLoad& load, const GameAdapter& game = home_adapter());
+void finish_models(ModelsRead& m, const ge::brush::Map& map);
 // The models read uploaded; the passes join `pipelines` (finished by the caller).
 void create_models(ge::gpu::Device& device, ge::gpu::PipelineSet& pipelines, WorldModels& m,
                    const wgpu::BindGroupLayout& frame, ModelsRead read);
 // Where the map's own brush models stand this frame (doors, plats, buttons): each one an entity
 // of `placed` holds offset by that entity's origin and turned by its angles (a rotating door, a
 // fan); one no entity holds (removed by the game) is hidden. Empty when the models were loaded with
-// no server's list.
-void place_brushes(const WorldModels& m, std::span<const Placed> placed, double t,
+// no server's list. `rest` (a 46 map's models where it built them; empty otherwise): those the
+// list does not name stand there, as `place_brush_models` has them, and with `running` false (no
+// game's frame: the map alone) every one of them does.
+void place_brushes(const WorldModels& m, std::span<const Placed> placed,
+                   std::span<const ge::brush::app::PlacedModel> rest, bool running, double t,
                    std::vector<ge::brush::app::Mover>& out);
 // The same for a map drawn by its materials (brush/app/material_draw.hpp): each of the map's brush
 // models an entity of `placed` holds, where it stands and as it is turned, in the entities' order.

@@ -107,6 +107,28 @@ TEST(rtcw_every_blast_shows_something_and_is_over_in_the_end) {
     }
 }
 
+TEST(rtcw_an_alarm_box_goes_in_smoke_and_leaves_no_mark) {
+  Floor f;
+  f.play(hit(Kind::kAlarmGone), 0);
+  CHECK(f.puffs(cl::RtcwPuffKind::kDim) == 5);
+  CHECK(f.hits.thrown.size() >= 3);
+  CHECK(f.hits.marks.empty());
+}
+
+TEST(rtcw_what_is_broken_sputters_now_and_then_and_a_lamp_smokes_too) {
+  Floor box, lamp;
+  const cl::RtcwSceneWreck still{.way = {1, 0, 0}};
+  const cl::RtcwSceneWreck smoking{.way = {1, 0, 0}, .smokes = true};
+  for (int32_t now = 0; now <= 10000; now += 10) {
+    cl::step_rtcw_wrecks(box.hits, box.trails, {&still, 1}, now, box.dice);
+    cl::step_rtcw_wrecks(lamp.hits, lamp.trails, {&smoking, 1}, now, lamp.dice);
+  }
+  CHECK(box.puffs(cl::RtcwPuffKind::kHaze) == 0);
+  CHECK(box.puffs(cl::RtcwPuffKind::kChip) % 4 == 0);
+  CHECK(box.puffs(cl::RtcwPuffKind::kChip) > 20 && box.puffs(cl::RtcwPuffKind::kChip) < 160);
+  CHECK(lamp.puffs(cl::RtcwPuffKind::kHaze) > 150 && lamp.puffs(cl::RtcwPuffKind::kHaze) < 450);
+}
+
 TEST(rtcw_chips_bounce_off_the_floor_and_trail_smoke) {
   Floor f;
   f.play(hit(Kind::kGrenade), 900);

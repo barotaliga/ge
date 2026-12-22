@@ -60,10 +60,12 @@
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_lights.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_spawn.hpp"
 #include "ui/draw.hpp"
 
 namespace {
@@ -84,13 +86,15 @@ constexpr float kStandingEye = 40;  // the game's standing eye over the player's
 constexpr int32_t kStepMs = 50, kStartMs = 1000;
 constexpr int32_t kLongestStart = 10000;  // a level that has not begun by then never will
 constexpr int32_t kFlownMs = 500;         // how long a missile sent off has flown in the picture
+constexpr int32_t kBrokenMs = 1200;       // how long what is shot to bits has smoked in it
 constexpr size_t kLeadIn = 36;            // scenes played before the picture's: clips and fire
 
 // A level being played, and what was seen of it last.
 // What the last frames kept say that the game did not: client `firing` holds `weapon` and fires it,
 // client `burning` is alight.
 struct Staged {
-  std::string used;  // fired by name as the level begins, a comma between
+  std::string used;    // fired by name as the level begins, a comma between
+  std::string broken;  // the fittings of this class are shot to bits a while before the picture
   int firing = 0, burning = 0;
   int32_t weapon = 0;
 };
@@ -342,6 +346,13 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   const int32_t sent_before = fires_rounds(r.set.release, launched) ? kStepMs : kFlownMs;
   while (now < until) {
     step();
+    if (now + kBrokenMs >= until && !out.staged.broken.empty()) {
+      constexpr int32_t kEnough = 1000;
+      for (const sv::RtcwSpEntity& e : r.game.sp)
+        if (e.number >= 0 && sv::rtcw_sp_spawn_class_name(e.spawn) == out.staged.broken)
+          sv::rtcw_fitting_harm(r, e.number, 0, kEnough);
+      out.staged.broken.clear();
+    }
     if (launched != 0 && out.thrower < 0 && now + sent_before >= until) launch(out, launched, aim);
     if (now + int32_t(kLeadIn) * kStepMs < until) continue;
     if (out.book.models.empty()) out.book = cl::rtcw_scene_book(r.texts, r.set.release, brushes);
@@ -527,8 +538,8 @@ void run(gl::Lab& lab) {
            std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
            lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")),
            {int(lab.arg_num("at-body")), float(lab.arg_num("aim-pitch"))}, lab.arg_num("after"),
-           {lab.arg("use"), int(lab.arg_num("firing")), int(lab.arg_num("burning")),
-            int32_t(lab.arg_num("holds"))});
+           {lab.arg("use"), lab.arg("break"), int(lab.arg_num("firing")),
+            int(lab.arg_num("burning")), int32_t(lab.arg_num("holds"))});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -671,6 +682,7 @@ const gl::LabSpec kSpec{
         {"after", "-1",
          "then played on until that missile bursts (or, with none, a round strikes) and for this "
          "long after, seconds; -1: not"},
+        {"break", "", "every fitting of this class (misc_spotlight, alarm_box) is shot to bits"},
         {"use", "", "what the map names so is fired as the level begins, a comma between names"},
         {"firing", "0", "N: client N is drawn firing the weapon of number --holds"},
         {"holds", "0", "the weapon --firing fires (0: what a monster has of its own)"},

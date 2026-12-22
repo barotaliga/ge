@@ -118,8 +118,8 @@ struct FrameThings {
   // its skin in `skins`.
   std::span<const std::string> figures, skins;
   std::string_view material_swaps;  // the map materials the rules swap now (46 maps)
-  // The fog that grows with distance now, in the classic picture of a 46 map
-  // (brush/app/distance_fog.hpp); null: none. It lives as long as the frame.
+  // The fog that grows with distance now, on a 46 map (brush/app/distance_fog.hpp); null: none.
+  // It lives as long as the frame.
   const ge::brush::app::FrameFog* distance_fog = nullptr;
 };
 

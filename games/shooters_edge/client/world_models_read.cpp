@@ -17,6 +17,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdlib>
+#include <filesystem>
 #include <future>
 #include <map>
 #include <memory>
@@ -415,36 +416,63 @@ struct CacheSkins {
   std::vector<ge::assets::Image> big;
 };
 
-// Fills each one's `big` from the memo or the cache. The cache's pictures are large and packed,
-// and most of a warm load's model time went to unpacking them one by one: each model's are
-// unpacked side by side.
-void read_cache_skins(const ModelLoad& load, std::span<CacheSkins> list) {
-  if (list.empty()) return;
-  GE_ZONE("load.models.cache");
-  const auto key_of = [](const CacheSkins& c) {
-    return c.stem + "@" + std::to_string(c.width) + "x" + std::to_string(c.height);
-  };
+std::string key_of(const CacheSkins& c) {
+  return c.stem + "@" + std::to_string(c.width) + "x" + std::to_string(c.height);
+}
+
+}  // namespace
+
+// The skins being unpacked from the cache while the rest of the world is read.
+struct SkinsAhead {
+  std::filesystem::path cache;
+  ModelMemo* memo = nullptr;
+  std::vector<CacheSkins> list;
   std::vector<size_t> ask;             // the first of each key the memo has not
   std::map<std::string, size_t> held;  // key -> its first
-  for (size_t i = 0; i < list.size(); i++) {
-    const std::string key = key_of(list[i]);
-    if (!held.emplace(key, i).second) continue;
-    if (load.memo != nullptr)
-      if (const auto it = load.memo->enhanced.find(key); it != load.memo->enhanced.end()) {
-        list[i].big = it->second;
+  std::future<void> unpacked;          // last: waited for before what it writes to goes
+};
+
+namespace {
+
+// Starts filling each one's `big` from the memo or the cache. The cache's pictures are large and
+// packed, and most of a warm load's model time went to unpacking them: each model's are unpacked
+// side by side, on threads of their own.
+std::shared_ptr<SkinsAhead> start_cache_skins(const ModelLoad& load, std::vector<CacheSkins> list) {
+  if (list.empty()) return nullptr;
+  auto a = std::make_shared<SkinsAhead>();
+  a->cache = load.cache;
+  a->memo = load.memo;
+  a->list = std::move(list);
+  for (size_t i = 0; i < a->list.size(); i++) {
+    const std::string key = key_of(a->list[i]);
+    if (!a->held.emplace(key, i).second) continue;
+    if (a->memo != nullptr)
+      if (const auto it = a->memo->enhanced.find(key); it != a->memo->enhanced.end()) {
+        a->list[i].big = it->second;
         continue;
       }
-    ask.push_back(i);
+    a->ask.push_back(i);
   }
-  beside_the_load(ask.size(), [&](size_t n) {
-    CacheSkins& c = list[ask[n]];
-    if (!ge::classic::cached_skins(load.cache, c.stem, c.width, c.height, &c.big)) c.big.clear();
-  });
-  if (load.memo != nullptr)
-    for (const size_t i : ask)
-      if (!list[i].big.empty()) load.memo->enhanced.emplace(key_of(list[i]), list[i].big);
-  for (size_t i = 0; i < list.size(); i++)
-    if (const size_t from = held.at(key_of(list[i])); from != i) list[i].big = list[from].big;
+  if (!a->ask.empty())
+    a->unpacked = std::async(std::launch::async, [at = a.get()] {
+      beside_the_load(at->ask.size(), [&](size_t n) {
+        CacheSkins& c = at->list[at->ask[n]];
+        if (!ge::classic::cached_skins(at->cache, c.stem, c.width, c.height, &c.big)) c.big.clear();
+      });
+    });
+  return a;
+}
+
+// Waits for them, and keeps them in the memo.
+void finish_cache_skins(SkinsAhead& a) {
+  GE_ZONE("load.models.cache");
+  if (a.unpacked.valid()) a.unpacked.get();
+  if (a.memo != nullptr)
+    for (const size_t i : a.ask)
+      if (!a.list[i].big.empty()) a.memo->enhanced.emplace(key_of(a.list[i]), a.list[i].big);
+  for (size_t i = 0; i < a.list.size(); i++)
+    if (const size_t from = a.held.at(key_of(a.list[i])); from != i)
+      a.list[i].big = a.list[from].big;
 }
 
 }  // namespace
@@ -457,22 +485,21 @@ int made_case(std::string_view name) {
 
 ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette,
                        const br::Map& map, const ModelLoad& load, const GameAdapter& game) {
+  ModelsRead m = start_models(files, palette, load, game);
+  finish_models(m, map);
+  return m;
+}
+
+ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palette,
+                        const ModelLoad& load, const GameAdapter& game) {
   ModelsRead m;
   m.alias_pitch_up = !game.pitch_down;
   m.skin_fullbrights = game.game == nullptr || game.game->skin_fullbrights;
   const std::string_view own_player = game.game != nullptr ? game.game->player_model : kPlayerModel;
   std::vector<gr::MorphModel>& morphs = m.morphs;
-  // The skins with enhanced copies: the morph model, the copy and its scale.
-  struct Enhanced {
-    size_t at;
-    ge::assets::Image big;
-    uint32_t from;
-  };
-  std::vector<Enhanced> enhanced;
   std::vector<CacheSkins> cache_skins;  // asked of the cache together, after the list
   // The skins drawn from the game's pictures: the morph model and its pack's own skin.
   std::vector<std::pair<size_t, gr::MorphSkin>> stood_in;
-  uint32_t most = 0;
   std::vector<gr::SpriteFrame>& frames = m.frames;
   std::set<std::string> refused;
   // The server's list, then the effects' own models (kEffectModels), then the visible weapons'.
@@ -542,16 +569,16 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
   };
   m.kinds.assign(names.size(), {});
   m.brush_of.assign(names.size(), 0);
-  m.brushes = uint32_t(map.models.size());
   for (size_t i = 0; i < names.size(); i++) {
     const std::string& name = names[i];
     const bool own = i >= load.names.size();  // an effect's: no word when the pack lacks it
     const bool vwep = i >= vwep_at;
     ModelKind& k = m.kinds[i];
-    // [1] is the map itself and "*N" its own brush models: the map's to draw, not these.
+    // [1] is the map itself and "*N" its own brush models: the map's to draw, not these
+    // (finish_models drops an N the map has not).
     if (name.size() > 1 && name[0] == '*') {
       const int n = std::atoi(name.c_str() + 1);
-      if (n > 0 && uint32_t(n) < m.brushes) m.brush_of[i] = uint32_t(n);
+      if (n > 0) m.brush_of[i] = uint32_t(n);
       continue;
     }
     if (i == 1 || name.empty()) continue;
@@ -762,17 +789,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
       }
     }
   }
-  // The cache's copies of the skins, in the list's order.
-  read_cache_skins(load, cache_skins);
-  for (CacheSkins& c : cache_skins) {
-    if (c.big.size() != c.skins) continue;
-    for (size_t s = 0; s < c.big.size(); s++) {
-      const uint32_t from = scale_of(morphs[c.first + s].skin, c.big[s]);
-      if (from == 0) continue;
-      most = std::max(most, from);
-      enhanced.push_back({c.first + s, std::move(c.big[s]), from});
-    }
-  }
+  m.ahead = start_cache_skins(load, std::move(cache_skins));
   if (!stood_in.empty()) {
     // The game's pictures are drawn only when the atlas holds them all; else the packs' own.
     std::vector<gr::AtlasRect> rects;
@@ -802,6 +819,41 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
   if (any_limp) {
     m.gore_caps = uint32_t(morphs.size());
     morphs.push_back(gore_cap_model());
+  }
+  m.ramps = models::palette_ramps(palette);
+  if (!m.skin_files.empty()) {
+    m.files = &files;
+    m.palette.assign(palette.begin(), palette.end());
+  }
+  return m;
+}
+
+void finish_models(ModelsRead& m, const br::Map& map) {
+  std::vector<gr::MorphModel>& morphs = m.morphs;
+  std::vector<gr::SpriteFrame>& frames = m.frames;
+  m.brushes = uint32_t(map.models.size());
+  for (uint32_t& n : m.brush_of)
+    if (n >= m.brushes) n = 0;
+  // The skins with enhanced copies: the morph model, the copy and its scale.
+  struct Enhanced {
+    size_t at;
+    ge::assets::Image big;
+    uint32_t from;
+  };
+  std::vector<Enhanced> enhanced;
+  uint32_t most = 0;
+  if (m.ahead) {
+    finish_cache_skins(*m.ahead);
+    // The cache's copies of the skins, in the list's order.
+    for (CacheSkins& c : m.ahead->list) {
+      if (c.big.size() != c.skins) continue;
+      for (size_t s = 0; s < c.big.size(); s++) {
+        const uint32_t from = scale_of(morphs[c.first + s].skin, c.big[s]);
+        if (from == 0) continue;
+        most = std::max(most, from);
+        enhanced.push_back({c.first + s, std::move(c.big[s]), from});
+      }
+    }
   }
   if (!enhanced.empty()) {
     GE_ZONE("load.models.enhance");
@@ -840,8 +892,9 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
     for (const uint32_t k : at_scale) kept += k > 1;
     ge::core::output::status("shooters_edge: " + std::to_string(kept) + " of " +
                              std::to_string(enhanced.size()) + " skins enhanced from " +
-                             load.cache.string());
+                             m.ahead->cache.string());
   }
+  m.ahead.reset();
   // Every skin read above (the figures', the enhanced ones') lit whole in a game without them.
   if (!m.skin_fullbrights)
     for (gr::MorphModel& mm : morphs) models::plain_fullbrights(mm.skin);
@@ -851,13 +904,7 @@ ModelsRead read_models(const SearchPath& files, std::span<const uint8_t> palette
     m.map_flare = uint32_t(frames.size());
     frames.push_back(gr::flare_frame(kFlarePx));
   }
-  m.ramps = models::palette_ramps(palette);
   if (!map.models.empty()) m.probe = models::make_probe(map);
-  if (!m.skin_files.empty()) {
-    m.files = &files;
-    m.palette.assign(palette.begin(), palette.end());
-  }
-  return m;
 }
 
 }  // namespace shooters_edge::client

@@ -41,6 +41,7 @@
 
 #include "gen3/figure.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/rtcw/client/rtcw_beams.hpp"
 #include "shooters_edge/rtcw/client/rtcw_bolts.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hits.hpp"
@@ -77,6 +78,7 @@ struct RtcwSceneBook {
   std::vector<int32_t> stands;                // by item: what a weapon of it lies on, 0 none
   std::vector<int32_t> thrown;                // by weapon: what flies from it, 0 nothing
   std::vector<RtcwLampLevels> lamps;          // those that flicker
+  std::vector<std::string> sweeps;            // by number: a searchlight's camera path
   int32_t bat = 0;                            // the model a bat is drawn as
 };
 
@@ -164,6 +166,8 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSceneLamp> lamps;
   std::vector<RtcwSceneFlight> flights;  // what leaves a trail or carries a light
   std::vector<RtcwSceneHit> hits;        // what struck, told for as long as its entity is sent
+  std::vector<RtcwSceneBeam> beams;      // searchlights
+  std::vector<RtcwSceneWreck> wrecks;
 };
 
 struct RtcwSceneIn {
