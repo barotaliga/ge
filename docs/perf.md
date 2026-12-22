@@ -279,6 +279,27 @@ does not feel. The classic stills are the same byte for byte; so are
 the modern ones, but for three of 27 whose furthest pixel is one level off. Quake III's modern
 stills (q3dm1, q3dm7, q3dm17, with and without figures) are the same too.
 
+THE FIGURES' SHADOWS AT A QUARTER OF THE PIXELS (M124). Where a shadow can fall, a pixel searches
+the light's cube whether it stands in the light, in the dark or on the edge between. Now a pass at
+half the size works them out at a pixel of each four, and the full pass takes the mean of the four
+round it where they lie on faces turned as its own and agree within 1%; only the edges are searched
+at every pixel (`fs_figures_half`, `figures_at`). The mean of the four fixed views of `se-client
+--spans=100`, and the demos at `--stride=1`, medians of three runs each in turn:
+
+| GPU span, ms | dm2 | e1m1 | base1 | q2dm1 |
+| --- | --- | --- | --- | --- |
+| Before | 6.65 | 5.09 | 4.75 | 5.14 |
+| After | 5.99 | 5.05 | 4.10 | 4.12 |
+
+| GPU span, ms | Quake `demo1` | Quake II `demo1` | Quake III `four` |
+| --- | --- | --- | --- |
+| Before | 5.69 | 4.96 | 3.96 |
+| After | 5.60 | 4.99 | 4.03 |
+
+It pays where figures and items stand round lamps, and does nothing for the demos, whose shadows
+were already the cheap part. The modern stills differ by 53 dB or more, single pixels in a wide
+shadow's soft edge; the classic look does not run it.
+
 PLAYED WHOLE (M124). The demos at `--stride=1`, every frame drawn and timed, which alone gives a
 played demo's fps: with a stride the graphics card catches up in the frames that are not timed, and
 the average reads up to twice too high. One run each at 2560x1440, the tree before the first of
