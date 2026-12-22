@@ -203,7 +203,8 @@ struct RtcwHits {
     float at[3] = {}, turned[3] = {}, turning[3] = {};  // degrees, degrees a second
     float size = 1, keeps = 0.3f;                       // of its speed, as it strikes
     int32_t from_ms = 0, until_ms = 0, laid_ms = 0;
-    int32_t breaks = 0;  // how many times over it may yet break as it strikes
+    int32_t fades_ms = 1000;  // how long before `until_ms` it begins to thin out; 0: it does not
+    int32_t breaks = 0;       // how many times over it may yet break as it strikes
     int32_t ribbon = -1;
     bool wet = false;     // it trails blood
     bool smokes = false;  // a spent tube (rtcw_spent.hpp)
@@ -227,6 +228,9 @@ struct RtcwHits {
 // After the trails' own step: what is thrown this frame joins what they keep.
 void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneHit> told,
                     const RtcwHitWorld& world, int32_t now_ms, ge::core::Rng& dice);
+
+// How much of a piece is still to be seen: all of it, till it thins out before it goes.
+float rtcw_piece_left(const RtcwHits::Piece& piece, int32_t now_ms);
 
 // The sparks and the smoke of what is broken.
 void step_rtcw_wrecks(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneWreck> wrecks,
