@@ -479,10 +479,14 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
   }
 }
 
+bool over_drawn(const BspDraw& d) {
+  return world_look_made(d) && d.over_shown && see_through_pass(d);
+}
+
 void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRecorder& rec,
                      wgpu::CommandEncoder& encoder, const r::FrameTargets& targets,
                      const r::FrameGroup& frame) {
-  if (!world_look_made(d)) return;
+  if (!over_drawn(d)) return;
   const bool culled = d.options.cull && d.cull.chunks > 0;
   // THE SEE-THROUGH LIQUIDS AND WINDOWS, over everything drawn before them (both cull phases'
   // world, and in a game that draws them last, its models and flames: what lies behind shows
