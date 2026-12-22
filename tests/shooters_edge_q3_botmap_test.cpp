@@ -799,6 +799,75 @@ TEST(a_bot_map_is_built_at_the_start_kept_by_checksum_and_a_stale_one_set_aside)
   std::filesystem::remove_all(folder, ec);
 }
 
+// A build nobody waits for any more ends with no bot map and keeps no file; one watched to its end
+// is the same bytes as one not watched, and its share done only rises, to 1.
+TEST(a_bot_map_being_built_can_be_given_up_and_says_how_far_it_is) {
+  std::vector<uint8_t> bsp;
+  std::string error;
+  CHECK(br::write_bsp(br::sample_fixture(), br::Family::v46, &bsp, &error));
+  int kept = 0;
+  sv::Q3BotMapFiles files;
+  files.read = [&](const std::string& path, std::string& bytes) {
+    if (path != "maps/room.bsp") return false;
+    bytes.assign(bsp.begin(), bsp.end());
+    return true;
+  };
+  files.keep_write = [&](const std::string&, const std::string&) { return ++kept > 0; };
+  const sv::Q3BotSettings settings = ge::gen3::bot_settings();
+  const sv::Q3BotBlastGear gear = sv::q3_bot_blast_gear();
+  std::vector<std::string> said;
+
+  ge::gen3::BotMapWatch left;
+  left.stop = true;
+  sv::Q3Aas none;
+  CHECK(ge::gen3::botmap_for("room", files, settings, gear, none, said, error, &left) ==
+        sv::Q3BotMapFrom::none);
+  CHECK(error.find(ge::gen3::kBotMapGivenUp) != std::string::npos);
+  CHECK(said.empty() && kept == 0);
+  CHECK(left.done < 1);
+
+  ge::gen3::BotMapWatch watch;
+  sv::Q3Aas watched, alone;
+  CHECK(ge::gen3::botmap_for("room", files, settings, gear, watched, said, error, &watch) ==
+        sv::Q3BotMapFrom::built);
+  CHECK(ge::gen3::botmap_for("room", files, settings, gear, alone, said, error) ==
+        sv::Q3BotMapFrom::built);
+  CHECK(kept == 2);
+  CHECK(watch.done == 1);
+  CHECK(ge::gen3::aas_bytes(watched) == ge::gen3::aas_bytes(alone));
+
+  // Each stage given up at any of its asks answers so at once, never asking again.
+  br::Map map;
+  CHECK(br::read_bsp(bsp, &map, &error));
+  const auto stops_wherever_asked = [](auto&& stage) {
+    for (int limit = 1; limit < 100000; ++limit) {
+      int asked = 0;
+      bool within = true;
+      const bool whole = stage([&](double share) {
+        within = within && share >= 0 && share <= 1.0001;
+        return ++asked < limit;
+      });
+      if (!within || whole != (asked < limit)) return false;
+      if (whole) return limit > 1;
+      if (asked != limit) return false;
+    }
+    return false;
+  };
+  ge::gen3::BotSpace space;
+  CHECK(stops_wherever_asked([&](const br::mapc::Onward& onward) {
+    return ge::gen3::botmap_space(map, space, error, nullptr, onward);
+  }));
+  ge::gen3::BotAreas areas;
+  CHECK(stops_wherever_asked([&](const br::mapc::Onward& onward) {
+    return ge::gen3::botmap_areas(space, 1, areas, error, onward);
+  }));
+  CHECK(stops_wherever_asked([&](const br::mapc::Onward& onward) {
+    sv::Q3Aas aas = areas.aas;
+    ge::gen3::BotWays ways;
+    return ge::gen3::botmap_ways(aas, map, settings, gear, ways, onward);
+  }));
+}
+
 TEST(q3_bot_boxes_follow_the_players_body) {
   const std::vector<sv::Q3BotBox> own = ge::gen3::bot_boxes();
   CHECK(own.size() == 2);
