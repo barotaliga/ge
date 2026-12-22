@@ -81,6 +81,7 @@
 #include "shooters_edge/client/demo_pack.hpp"
 #include "shooters_edge/client/demo_playback.hpp"
 #include "shooters_edge/client/demo_video.hpp"
+#include "shooters_edge/client/directed_music.hpp"
 #include "shooters_edge/client/entity_debug.hpp"
 #include "shooters_edge/client/files.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -496,6 +497,7 @@ struct MainRun {
   std::future<shooters_edge::client::ClassicPictures>& first_pictures;
   bool& menu_at_start;
   shooters_edge::client::MenuSounds& menu_sounds;
+  shooters_edge::client::DirectedMusic& directed;  // the music the game directs itself
   shooters_edge::client::GameBindings& bindings;
   std::function<bool()>& back_to_listen;
 

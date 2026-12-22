@@ -169,6 +169,7 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   auto& measured = r.measured;
   auto& menu_host = r.menu_host;
   auto& menu_sounds = r.menu_sounds;
+  auto& directed = r.directed;
   auto& model_dirs = r.late.model_dirs;
   auto& next_map = r.early.next_map;
   auto& nquake = r.early.nquake;
@@ -214,6 +215,7 @@ bool open_folder(MainRun& r, const std::string& basedir) {
   if (cl::bot_children_stop(r.early.bot_children))  // its bots played on that server
     console.print("Your bots left with the last game.");
   sn::remote_leave_game(remote, menu_host.game_open);  // its server plays the game left
+  directed.forget();                                   // a file of its being read off the old packs
   files = std::move(fresh);
   menu_sounds.forget();  // the new game's own clicks
   args.basedir = basedir;

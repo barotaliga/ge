@@ -274,7 +274,8 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   if (std::exchange(playback.jumped, false)) con_view.clear_notify();  // as a jump does
   // A paced demo is drawn between its frames (demo_lerp.hpp), so it moves smoothly.
   const cl::DemoState& ds = drawn_remote ? remote.demo.state : cl::demo_drawn(bench);
-  cl::demo_music(music, ds);     // the track its server names
+  if (!cl::direct_music(r.directed, music, game_cvars.screens, {.shown = &ds, .t = t}, files))
+    cl::demo_music(music, ds);   // the track its server names, unless the game directs its music
   cl::see_from(place_seen, ds);  // where it stands, looks, and what it draws
   place_seen.map = game_cvars.screen_2d.world = bench_map ? &bench_map->bsp : nullptr;
   // The place names the recording kept (or the server stuffed) are the ones it played with:

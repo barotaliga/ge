@@ -101,10 +101,21 @@ TEST(a_brace_fault_hides_no_later_name) {
   CHECK(book_of(broken, {}).find("good") == nullptr);
 }
 
-TEST(a_name_written_with_a_backslash_is_never_found) {
-  const gb::MaterialBook book = book_of("a\\b\n{\n{\nmap $whiteimage\n}\n}\n", kSingle);
-  CHECK(book.find("a\\b") == nullptr && book.find("a/b") == nullptr);
-  CHECK(book.definitions == 1 && book.unreachable == 1);
+TEST(a_name_written_with_backslashes_is_found_as_it_is_written) {
+  const std::string text =
+      "a\\b\\c\n{\n{\nmap $whiteimage\n}\n}\na/b/d\n{\n{\nmap $lightmap\n}\n}\n";
+  for (const gb::MaterialOptions& o : {kSingle, kMulti}) {
+    const gb::MaterialBook book = book_of(text, o);
+    CHECK(first_picture(book.find("a\\b\\C.tga")) == gb::PictureKind::white);
+    CHECK(first_picture(book.find("A/b/d")) == gb::PictureKind::lightmap);
+    CHECK(book.find("a/b/c") == nullptr && book.find("a\\b\\d") == nullptr);
+    CHECK(book.definitions == 2 && book.unreachable == 0);
+  }
+  // Both ways of writing one path share a bucket and stay two materials.
+  const gb::MaterialBook both =
+      book_of("a\\b\n{\n{\nmap $whiteimage\n}\n}\na/b\n{\n{\nmap $lightmap\n}\n}\n", kSingle);
+  CHECK(first_picture(both.find("a\\b")) == gb::PictureKind::white);
+  CHECK(first_picture(both.find("a/b")) == gb::PictureKind::lightmap);
 }
 
 TEST(fog_words_set_the_map_and_the_stages) {

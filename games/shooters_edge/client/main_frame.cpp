@@ -235,6 +235,7 @@ FrameEnd main_frame(MainRun& r) {
   shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
   music.held = cl::cinematic_on(listen.film);  // a movie's own sound: `ogg play` refused meanwhile
   ge::audio::music_frame(music, synth, console);
+  cl::directed_music_frame(r.directed, music, synth);  // what the game directs itself
   const bool two_ears = ge::platform::two_ears_on(win);
   cl::hear_swap(synth, under_ear, win.swap_stereo);  // s_swapstereo
   cl::hear_ears(synth, under_ear, two_ears);         // s_hrtf
