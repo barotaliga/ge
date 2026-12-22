@@ -18,6 +18,8 @@ namespace {
 
 constexpr double kReach = 1.45;  // cells: a face reads a point no farther than a cell's diagonal
 constexpr double kInset = 0.08;  // cells: a point moved onto a face's edge steps this far inside
+constexpr uint32_t kMostAcross =
+    0xffff;  // tiles a sheet has each way: the shader packs both in a word
 
 double dot3(const double a[3], const double b[3]) {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -182,6 +184,7 @@ bool lay(const bake::Scene& scene, double spacing, uint32_t most, Field& field) 
     sh.h = static_cast<uint32_t>(spans[s].hi[1] - spans[s].lo[1] + 1);
     sh.first = static_cast<uint32_t>(entries);
     entries += size_t{sh.w} * sh.h;
+    if (std::max(sh.w, sh.h) > kMostAcross) return false;
   }
   if (entries > size_t{most} * 16) return false;
   field.table.assign(entries, kNone);
@@ -347,15 +350,31 @@ void tile_points(const bake::Scene& scene, const Field& field, const Lattice& la
 }
 
 uint32_t tile_under(const Field& field, uint32_t sheet, const double p[3], double at[2]) {
+  // The shader's own way (relight_surface): past a face's rim, the tile beside is asked.
   const Sheet& sh = field.sheets[sheet];
   const double s = dot3(p, sh.u) / field.spacing, t = dot3(p, sh.v) / field.spacing;
-  const int32_t x = std::clamp(static_cast<int32_t>(std::floor(s / kCells)) - sh.tx, 0,
-                               static_cast<int32_t>(sh.w) - 1);
-  const int32_t y = std::clamp(static_cast<int32_t>(std::floor(t / kCells)) - sh.ty, 0,
-                               static_cast<int32_t>(sh.h) - 1);
-  at[0] = std::clamp(s - (x + sh.tx) * kCells, 0.0, static_cast<double>(kCells));
-  at[1] = std::clamp(t - (y + sh.ty) * kCells, 0.0, static_cast<double>(kCells));
-  return field.table[sh.first + static_cast<uint32_t>(y) * sh.w + static_cast<uint32_t>(x)];
+  const double fx = std::floor(s / kCells), fy = std::floor(t / kCells);
+  const double inx = s / kCells - fx, iny = t / kCells - fy;
+  const int32_t to[2] = {inx > 0.5 ? 1 : -1, iny > 0.5 ? 1 : -1};
+  const bool across = std::fabs(inx - 0.5) > std::fabs(iny - 0.5);
+  const int32_t steps[4][2] = {{0, 0},
+                               {across ? to[0] : 0, across ? 0 : to[1]},
+                               {across ? 0 : to[0], across ? to[1] : 0},
+                               {to[0], to[1]}};
+  for (const auto& step : steps) {
+    const int32_t x = static_cast<int32_t>(fx) - sh.tx + step[0],
+                  y = static_cast<int32_t>(fy) - sh.ty + step[1];
+    if (x < 0 || y < 0 || x >= static_cast<int32_t>(sh.w) || y >= static_cast<int32_t>(sh.h))
+      continue;
+    const uint32_t tile =
+        field.table[sh.first + static_cast<uint32_t>(y) * sh.w + static_cast<uint32_t>(x)];
+    if (tile == kNone) continue;
+    at[0] = std::clamp(s - (x + sh.tx) * kCells, 0.0, static_cast<double>(kCells));
+    at[1] = std::clamp(t - (y + sh.ty) * kCells, 0.0, static_cast<double>(kCells));
+    return tile;
+  }
+  at[0] = at[1] = 0;
+  return kNone;
 }
 
 }  // namespace ge::relight

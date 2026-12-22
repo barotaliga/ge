@@ -299,7 +299,7 @@ RelightSheet relight_sheet(const relight::Field& field, uint32_t triangle) {
   }
   out.box[0] = sh.tx;
   out.box[1] = sh.ty;
-  out.box[2] = static_cast<int32_t>(sh.w);
+  out.box[2] = static_cast<int32_t>(sh.w | sh.h << 16);
   out.box[3] = static_cast<int32_t>(sh.first);
   return out;
 }
