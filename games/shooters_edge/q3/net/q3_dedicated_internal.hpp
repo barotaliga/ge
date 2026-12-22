@@ -44,6 +44,7 @@
 #include "shooters_edge/client/remix.hpp"
 #include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/net/native.hpp"
+#include "shooters_edge/net/rules_settings.hpp"
 #include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/q3/net/q3_serve.hpp"
 #include "shooters_edge/q3/net/q3_serve_bots.hpp"

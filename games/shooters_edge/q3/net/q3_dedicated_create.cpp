@@ -117,6 +117,11 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->pov.files.name_template = c.demo_name_pov;
   g->pov.map_name = [held = g.get()] { return held->serve.map_name; };
   g->pov.unix_time = [] { return static_cast<int64_t>(std::time(nullptr)); };
+  // What was set of the rules' own settings (rules_settings.hpp): those bound here. An empty one is
+  // unset, and the rest are read by name where they are used (sv_protocol).
+  for (const auto& [name, value] : c.rules)
+    if (!value.empty() && g->cvars.find(name) != nullptr)
+      g->cvars.set(name, value, con::Source::local);
   // A name nobody registered is kept as the config's own: `vstr` runs such a setting's text.
   for (const auto& [name, value] : c.created) g->cvars.set(name, value, con::Source::local, true);
   g->cvars.apply_latched();

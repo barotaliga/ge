@@ -52,6 +52,7 @@
 #include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/net/native.hpp"
+#include "shooters_edge/net/rules_settings.hpp"
 #include "shooters_edge/net/server_words.hpp"
 #include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/q2/net/q2_admin.hpp"

@@ -395,6 +395,14 @@ const gs::ServerGame& make() {
     s.name_count = static_cast<int>(std::size(kSettingNames));
     s.metas = kMetas;
     s.meta_count = static_cast<int>(std::size(kMetas));
+    // Then what the rules bind for themselves (sv_airaccelerate), read with the rest in place.
+    static const std::vector<gs::GameRule> rules = [&s] {
+      std::vector<gs::GameRule> all(all_rules().begin(), all_rules().end());
+      for (const gs::GameRule& r : rules_own_settings("q2", s)) all.push_back(r);
+      return all;
+    }();
+    s.rules = rules.data();
+    s.rule_count = static_cast<int>(rules.size());
     s.create = create;
     s.destroy = destroy;
     s.frame_seconds = frame_seconds;

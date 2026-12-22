@@ -496,6 +496,14 @@ const gs::ServerGame& make() {
     static constexpr gs::SettingName kNames[] = {{"rconpassword", "rcon_password"}};
     s.names = kNames;
     s.name_count = int(std::size(kNames));
+    // Then what the rules and their server bind for themselves (g_speed, timelimit).
+    static const std::vector<gs::GameRule> rules = [&s] {
+      std::vector<gs::GameRule> all(all_rules().begin(), all_rules().end());
+      for (const gs::GameRule& r : rules_own_settings("q3", s)) all.push_back(r);
+      return all;
+    }();
+    s.rules = rules.data();
+    s.rule_count = int(rules.size());
     s.create = create;
     s.destroy = destroy;
     s.frame_seconds = frame_seconds;
