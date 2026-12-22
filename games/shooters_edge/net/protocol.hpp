@@ -72,6 +72,7 @@ using sp::kBackBuffers;
 using sp::kRateBurstBytes;
 using sp::MsgBuf;
 using sp::peek_qport;
+using sp::start_qport;
 
 // The info strings.
 using sp::info_get;

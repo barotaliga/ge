@@ -118,7 +118,8 @@ void add_q2(con::Console& c, GameCvarValues& values, const GameBindings& b) {
          .overlap = con::Overlap::same});
   if (v.find("vid_vsync") != nullptr)  // the window's (platform/pacing.cpp)
     v.add_synonym("gl_swapinterval", "vid_vsync");
-  if (c.has_command("playdemo")) c.add_command_synonym("demo", "playdemo");  // its demo's name
+  if (c.has_command("playdemo"))  // its demo's names: the client's, and the aliases' (`demomap`)
+    for (const char* theirs : {"demo", "demomap"}) c.add_command_synonym(theirs, "playdemo");
   if (v.find("sv_maxclients") != nullptr)  // the player count of the next game, its spelling
     v.add_synonym("maxclients", "sv_maxclients");
   v.add_synonym("cheats", "sv_cheats");  // its spelling: the cheats its own server allows

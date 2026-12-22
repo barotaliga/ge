@@ -136,6 +136,30 @@ TEST(a_restart_keeps_the_parms_the_map_was_entered_with) {
   CHECK(fx.c.serverflags == 1);
 }
 
+// `changelevel nosuch` once ended the whole game: a map that cannot be read is refused to the
+// player and the level he is on goes on.
+TEST(a_map_that_is_not_there_is_refused_and_the_level_goes_on) {
+  Fixture fx;
+  CHECK_MSG(fx.start("second"), fx.error);
+  sv::campaign_join(fx.c, 0, "player");
+  fx.c.opt.read_ahead = [](void*, const std::string& name, std::string& error) {
+    if (name == "first") return true;
+    error = "There is no map called " + name + ".";
+    return false;
+  };
+  const sv::QcServer* playing = &fx.s();
+  sv::server_command(fx.s(), "changelevel nosuch");
+  CHECK_MSG(sv::campaign_frame(fx.c, nullptr, 0, fx.error), fx.error);
+  CHECK(&fx.s() == playing && fx.s().pending_map.empty() && fx.maps.asked.size() == 1);
+  bool told = false;
+  for (const sv::NetEvent& e : fx.s().out.events)
+    told = told || e.text == "There is no map called nosuch.\n";
+  CHECK(told);
+  sv::server_command(fx.s(), "changelevel first");
+  CHECK_MSG(sv::campaign_frame(fx.c, nullptr, 0, fx.error), fx.error);
+  CHECK(fx.c.history.back() == "change first");
+}
+
 TEST(a_new_game_clears_the_parms_and_the_flags) {
   Fixture fx;
   CHECK_MSG(fx.start("first"), fx.error);

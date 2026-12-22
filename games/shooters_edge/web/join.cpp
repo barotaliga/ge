@@ -9,6 +9,7 @@
 #include "shooters_edge/web/join.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -30,6 +31,7 @@
 #include "shooters_edge/client/touch_play.hpp"
 #include "shooters_edge/client/world_draw.hpp"
 #include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/net/protocol.hpp"
 #include "shooters_edge/net/remote.hpp"
 #include "ui/draw.hpp"
 #include "web/browser.hpp"
@@ -165,6 +167,8 @@ int join_in_page(const ge::web::ViewerArgs& args, cl::SearchPath& files, ge::web
   net::JoinConfig cfg;
   cfg.name = "web player";
   cfg.voice = false;
+  // Every page comes from the forward's one address, so each has a number of its own.
+  cfg.qport = net::start_qport(0, std::chrono::system_clock::now().time_since_epoch().count());
   net::remote_start(remote, transport, server, cfg);
 
   ge::web::say("Starting the picture...");

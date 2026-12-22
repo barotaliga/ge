@@ -127,6 +127,17 @@ TEST(what_cannot_be_saved_or_loaded_says_why) {
   CHECK(!sv::rtcw_save(*t.r, 1, bytes, error) && !error.empty());
 }
 
+TEST(what_a_script_got_wrong_is_said_once_on_the_console) {
+  Busy h;
+  h.stand(100);
+  h.r->console.clear();
+  h.r->campaign.faults = {"maps/x.ai line 3: no such order"};
+  h.stand(200);
+  CHECK(h.r->console == std::vector<std::string>{"Level script: maps/x.ai line 3: no such order"});
+  h.r->campaign.faults.clear();
+  h.r->campaign.faults_told = 0;
+}
+
 TEST(the_player_saves_by_name) {
   Busy t;
   const auto ordered = [&](const std::vector<std::string_view>& words) {

@@ -238,10 +238,13 @@ int ServerRun::frame() {
   TermEdit& edit = *edit_at;
   const auto reads_terminal = [] { return g_host == nullptr || g_host->terminal == g_index; };
   log_check();
-  // A created setting the console moved since the last frame, told to the game (sync_created).
+  // What the console set since the last frame, told to the game: a created setting or a rule as its
+  // line (sync_created), the core's own settings whole (server_configured).
   if (cfg.sets != created_seen) {
     created_seen = cfg.sets;
     sync_created(con, c, game, s.state);
+    std::string why;
+    if (!server_configured(s, c, why)) con.print(why + ". The server keeps the settings it had.");
   }
   s.config.bots_rest = c.bots_rest;  // read each frame, as the console may change it
   s.config.speed = c.speed;          // the status record's `timescale` (server_public_status)

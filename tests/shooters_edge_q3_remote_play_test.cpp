@@ -546,29 +546,44 @@ TEST(a_join_asked_before_the_game_opened_is_asked_again_in_the_games_own) {
   ge::console::Console con{false};
   Remote r;
   add_remote_commands(con, r);
+  const auto open_game = [&](const char* id) {
+    remote_leave_game(r, r.game != nullptr);
+    r.game = [id] { return net_module(id); };
+    remote_queue_frame(r, con);
+  };
   con.execute("connect 127.0.0.1");  // no game of its own yet: the first game's protocol and port
   CHECK(r.active && r.joined == net_module("q1") && r.server_name == "127.0.0.1:27500");
   remote_queue_frame(r, con);
-  CHECK(r.active && r.joined == net_module("q1"));  // the same game still: the join goes on
-  r.game = [] { return net_module("q3"); };
-  CHECK(remote_join_outlived_its_game(r));
-  remote_queue_frame(r, con);
+  CHECK(r.active && r.joined == net_module("q1"));  // no game opened still: the join goes on
+  open_game("q3");
   CHECK(r.active && r.joined == net_module("q3"));
   CHECK_MSG(r.server_name == "127.0.0.1:27960", r.server_name);
-  CHECK(!remote_join_outlived_its_game(r));
+  open_game("q1");  // another game loaded over it: the server left with the game, not joined again
+  CHECK(!r.active);
+
+  // The game opened is the one it was asked in, whose server may have answered: joined all the
+  // same.
+  r.game = nullptr;
+  con.execute("connect 127.0.0.1");
+  open_game("q1");
+  CHECK(r.active && r.joined == net_module("q1") && r.server_name == "127.0.0.1:27500");
   remote_disconnect(r);
   // Given up before the game opened: asked again all the same. Left by hand: not.
   r.game = nullptr;
   con.execute("connect 127.0.0.1");
   remote_disconnect(r);
-  r.game = [] { return net_module("q3"); };
-  remote_queue_frame(r, con);
+  open_game("q3");
   CHECK(r.active && r.joined == net_module("q3"));
   con.execute("disconnect");
   r.game = nullptr;
-  CHECK(!remote_join_outlived_its_game(r));
-  remote_queue_frame(r, con);
+  open_game("q1");
   CHECK(!r.active);
+  // A broadcast asked for is watched again.
+  r.game = nullptr;
+  con.execute("watch 127.0.0.1:28000");
+  CHECK(r.active && r.watch);
+  open_game("q1");
+  CHECK(r.active && r.watch && r.server_name == "127.0.0.1:28000");
 }
 #endif
 

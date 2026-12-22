@@ -463,7 +463,20 @@ TEST(devmap_serves_a_map_with_the_cheats_on_and_the_next_plain_map_has_them_off)
   CHECK(t.type("map yard"));
   t.run(3);
   CHECK(t.told_map() == "yard" && !t.serve().game->set.cheats);
+  // The window's `devmap`: the word beside a map as a setting, on a running server and a new one.
+  CHECK(t.type("map hall cheats 1"));
+  t.run(3);
+  CHECK(t.told_map() == "hall" && t.serve().game->set.cheats);
+  CHECK(t.type("map yard"));
+  t.run(3);
+  CHECK(!t.serve().game->set.cheats);
   gs::server_close(t.server);
+  c.rules["cheats"] = "1";
+  Table fresh;
+  if (!fresh.open(c)) return;
+  fresh.stall(1);
+  CHECK(fresh.serve().game->set.cheats);
+  gs::server_close(fresh.server);
   ge::test::clear_dir(root);
 }
 

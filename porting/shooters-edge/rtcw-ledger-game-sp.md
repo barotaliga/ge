@@ -265,7 +265,7 @@ Amounts in brackets are per game skill (g_gameskill 0 to 3).
 | item.team_CTF_redflag | team_CTF_redflag ("Red Flag") | team flag (multiplayer leftover) | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
 | item.team_CTF_blueflag | team_CTF_blueflag ("Blue Flag") | team flag (multiplayer leftover) | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
 | item.key_binocs | key_binocs ("Binoculars") | binoculars, an inventory item the player zooms with | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
-| item.keys | keys by number | a key item sets a bit in the player's keys, which doors, target_lock and target_relay test; the numbered keys were cut, binoculars is the only key item left, so map keys are scripted (key -1 locks) | game | missing | rank 2:  |
+| item.keys | keys by number | a key item sets a bit in the player's keys, which doors, target_lock and target_relay test; the numbered keys were cut, binoculars is the only key item left, so map keys are scripted (key -1 locks) | game | not-taken | no level has one: docs/goals/M77h.md § What the campaign leaves out |
 
 ## Weapons
 
@@ -283,11 +283,11 @@ Numbers are single player. Times in ms. Spread is the bullet cone with `g_userAi
 | wpn.thompson | Thompson | .45 automatic: damage 8, spread 1200 (old 250), clip 30, reload 2400, 120 between shots | game | partial | the gun step in rtcw/defs/rtcw_hands_sp.cpp, its rounds, damage and spread in rtcw/defs/rtcw_shots.cpp and rtcw/server/rtcw_game_arms.cpp; its look and sound at the client missing (rank 1 for the rest) |
 | wpn.sten | Sten | silenced 9mm automatic: damage 10, spread 1200 (old 300), clip 32, reload 3100, 110 between shots; overheats after 700 of firing, cools 300 per s, a 2 s lockout when hot | game | partial | the gun step in rtcw/defs/rtcw_hands_sp.cpp, its rounds, damage and spread in rtcw/defs/rtcw_shots.cpp and rtcw/server/rtcw_game_arms.cpp; its look and sound at the client missing (rank 1 for the rest) |
 | wpn.mauser | Mauser Rifle | 7.92mm bolt rifle: damage 20, spread 400 (old 15), clip 10, 7.92 reserve 200, reload 2500, 1200 between shots, aim kick 50 | game | partial | the gun step in rtcw/defs/rtcw_hands_sp.cpp, its rounds, damage and spread in rtcw/defs/rtcw_shots.cpp and rtcw/server/rtcw_game_arms.cpp; its look and sound at the client missing (rank 1 for the rest) |
-| wpn.sniperrifle | Sniper Scope (alt of Mauser) | scoped Mauser: damage 55, spread 300 (old 10), range doubled to 16384, clip 10, reload 3000, 1700 between shots; the view flips up 0.8 per shot; scope sway follows movement | game | partial | the gun step in rtcw/defs/rtcw_hands_sp.cpp, its rounds in rtcw/defs/rtcw_shots.cpp and rtcw/server/rtcw_game_arms.cpp; the view kicked up per shot and the client side missing (rank 1 for the rest) |
+| wpn.sniperrifle | Sniper Scope (alt of Mauser) | scoped Mauser: damage 55, spread 300 (old 10), range doubled to 16384, clip 10, reload 3000, 1700 between shots; the view flips up 0.8 per shot; scope sway follows movement | game | partial | the gun step in rtcw/defs/rtcw_hands_sp.cpp, its rounds in rtcw/defs/rtcw_shots.cpp, the view kicked up per shot in rtcw/server/rtcw_game_arms.cpp; its look and sound at the client missing (rank 1 for the rest) |
 | wpn.garand | .30 rifle (unscoped Snooper) | .30 rifle: damage 25, spread 500, clip 5, .30 reserve 10, reload 2500, 1200 between shots | game | partial | the gun step in rtcw/defs/rtcw_hands_sp.cpp, its rounds, damage and spread in rtcw/defs/rtcw_shots.cpp and rtcw/server/rtcw_game_arms.cpp; its look and sound at the client missing (rank 1 for the rest) |
-| wpn.snooperscope | Snooper Rifle (alt of .30 rifle) | night-scope .30 rifle: damage 25, spread 300, range doubled, clip 5, reload 3000, 1200 between shots, view flip 0.9 | game | partial | the gun step in rtcw/defs/rtcw_hands_sp.cpp, its rounds in rtcw/defs/rtcw_shots.cpp and rtcw/server/rtcw_game_arms.cpp; the view kicked up per shot and the client side missing (rank 1 for the rest) |
+| wpn.snooperscope | Snooper Rifle (alt of .30 rifle) | night-scope .30 rifle: damage 25, spread 300, range doubled, clip 5, reload 3000, 1200 between shots, view flip 0.9 | game | partial | the gun step in rtcw/defs/rtcw_hands_sp.cpp, its rounds in rtcw/defs/rtcw_shots.cpp, the view kicked up per shot in rtcw/server/rtcw_game_arms.cpp; its look and sound at the client missing (rank 1 for the rest) |
 | wpn.fg42 | FG42 Paratroop Rifle | 7.92mm automatic: damage 15, spread 800 (old 150), clip 20, reload 2000, 200 between shots | game | partial | the gun step in rtcw/defs/rtcw_hands_sp.cpp, its rounds, damage and spread in rtcw/defs/rtcw_shots.cpp and rtcw/server/rtcw_game_arms.cpp; its look and sound at the client missing (rank 1 for the rest) |
-| wpn.fg42scope | FG42 Scope (alt of FG42) | scoped FG42: damage 15, spread 300 (old 10), range doubled, small view flip, shares the FG42 clip | game | partial | the gun step in rtcw/defs/rtcw_hands_sp.cpp, its rounds in rtcw/defs/rtcw_shots.cpp and rtcw/server/rtcw_game_arms.cpp; the view kicked up per shot and the client side missing (rank 1 for the rest) |
+| wpn.fg42scope | FG42 Scope (alt of FG42) | scoped FG42: damage 15, spread 300 (old 10), range doubled, small view flip, shares the FG42 clip | game | partial | the gun step in rtcw/defs/rtcw_hands_sp.cpp, its rounds in rtcw/defs/rtcw_shots.cpp, the view kicked up per shot in rtcw/server/rtcw_game_arms.cpp; its look and sound at the client missing (rank 1 for the rest) |
 | wpn.panzerfaust | Panzerfaust | rocket: single load, reserve 5, reload 1000, 2000 between shots; player rocket flies 1300, damage and splash 200 over radius 200 (AI rockets 1000 speed, 100 hit, 120 splash over 120); aim kick 30 | game | partial | the launch, flight and blast in rtcw/defs/rtcw_charges.cpp and rtcw/server/rtcw_game_missiles.cpp; its smoke and look at the client missing (rank 1 for the rest) |
 | wpn.grenade | Grenade (stick) | thrown on release; the fuse starts at 4 s when attack is pressed and runs while held (cooking); holding to 0 kills the thrower; damage 100 (doubled for the player) splash radius 150, bounces; throw speed from pitch; reserve 15 | game | partial | the throw, fuse, bounce and blast in rtcw/defs/rtcw_charges.cpp and rtcw/server/rtcw_game_missiles.cpp; its look and sound at the client, throwing one back and the venom soldiers' gas missing (rank 1 for the rest) |
 | wpn.pineapple | Pineapple | American grenade: same fuse and throw, damage 80 (doubled for the player), radius 300 | game | partial | the throw, fuse, bounce and blast in rtcw/defs/rtcw_charges.cpp and rtcw/server/rtcw_game_missiles.cpp; its look and sound at the client missing (rank 1 for the rest) |
@@ -306,15 +306,15 @@ Numbers are single player. Times in ms. Spread is the bullet cone with `g_userAi
 | wpn.aimspread | aim spread | each shot and fast view turning or moving widen the spread (0-255) which recovers over time; the player's best accuracy floor is 0.4 for pistols, 0.3 Panzerfaust, 0.15 others; AI spread comes from their accuracy | game | done | rtcw/defs/rtcw_hands.cpp, rtcw_shots.cpp |
 | wpn.binoculars | binoculars | with the binoculars item, the zoom key looks through them unless a scope or an MG42 is in use | game | done | rtcw/defs/rtcw_move.cpp |
 | wpn.bullet_range | bullet range | hitscan to 8192 (scoped 16384) | game | done | rtcw/defs/rtcw_shots.cpp |
-| wpn.passthrough | shot through bodies | a bullet that kills a person goes on at half damage; through a broken func_explosive at full; up to 12 hops; a pass-through hit is never a headshot kill | game | partial | rounds pass on through a killed body in rtcw/server/rtcw_game_arms.cpp; and through what breaks at full strength; its head never counted twice is in rtcw/defs/rtcw_shots.cpp |
+| wpn.passthrough | shot through bodies | a bullet that kills a person goes on at half damage; through a broken func_explosive at full; up to 12 hops; a pass-through hit is never a headshot kill | game | done | rtcw/server/rtcw_game_arms.cpp; its head never counted twice in rtcw/defs/rtcw_shots.cpp |
 | wpn.deflect | bullets deflected | a target in a guard defence (the protosoldier's shield, crouch defence 2 in 3) sends bullets back inaccurately with a ricochet | game | done | rtcw/server/rtcw_game_arms.cpp |
 | wpn.headshot | headshots | within g_headshotMaxDist (1024) bullet weapons hit the head box for double damage times the target's head scale; the player's headshot kills soldiers, Americans, elite guards, partisans, civilians outright (black guard only after his helmet is off); first headshot knocks off the hat; zombies, Helga, lopers, venoms take none; AI only headshot with rifles unless on the hardest skill | game | partial | the head box, the doubling, the kill outright and the helmets in rtcw/defs/rtcw_shots.cpp and rtcw/server/rtcw_game_harm.cpp; the hat knocked off and the head off the posed model missing (rank 2 for the rest) |
 | wpn.armor | armor | absorbs 66% of damage until it runs out | game | done | rtcw/server/rtcw_game_harm.cpp |
 | wpn.ai_vs_ai | AI hurting AI | casts on the same side do not hurt each other; AI on AI damage is halved | game | done | rtcw/server/rtcw_game_harm.cpp and rtcw_campaign_harm.cpp (rtcw_campaign_may_harm) |
 | wpn.skill_explosive | explosive damage by skill | grenades and rockets hurt the player x0.25 (skill 0), x0.75 (1), x0.9 (2 and 3) | game | done | rtcw/defs/rtcw_charges.cpp |
 | wpn.knockback | knockback | damage pushes by g_knockback (1000) over mass, capped at 60 so dynamite jumps stay small | game | done | rtcw/server/rtcw_game_harm.cpp |
-| wpn.mover_damage | shooting movers | shooting an untargetable mover uses it (buttons); a named mover takes only grenade and rocket damage; EXPLO/DYNOMITE explosives take only explosives / dynamite | game | partial | explosives-only and dynamite-only breakables in rtcw/server/rtcw_game_breaks.cpp; shooting a button or a named mover missing (rank 2 for the rest) |
-| wpn.ammo_kinds | ammo kinds | 9mm (Luger, silencer, MP40, Sten), .45 (Colt, Dual Colts, Thompson), 7.92mm (Mauser, sniper, FG42), .30 (rifle, Snooper), 12.7mm (Venom), cells, fuel, rockets, stick grenades, pineapples, dynamite | game | partial | the ammo and clip columns in rtcw/defs/rtcw_sp_items.hpp and the rows in rtcw_sp_weapons.hpp; carrying missing (rank 1 for the rest) |
+| wpn.mover_damage | shooting movers | shooting an untargetable mover uses it (buttons); a named mover takes only grenade and rocket damage; EXPLO/DYNOMITE explosives take only explosives / dynamite | game | done | rtcw/server/rtcw_game_targets.cpp (used, or worn down by blasts alone), rtcw_game_breaks.cpp (explosives-only and dynamite-only) |
+| wpn.ammo_kinds | ammo kinds | 9mm (Luger, silencer, MP40, Sten), .45 (Colt, Dual Colts, Thompson), 7.92mm (Mauser, sniper, FG42), .30 (rifle, Snooper), 12.7mm (Venom), cells, fuel, rockets, stick grenades, pineapples, dynamite | game | done | rtcw/defs/rtcw_sp_items.hpp and rtcw_sp_weapons.hpp; carried by rtcw/server/rtcw_game_items.cpp |
 | wpn.holdables_use | using a holdable | the use-item key uses the selected holdable (wine, stamina, books); "using nothing" when empty | game | done | the key in rtcw/defs/rtcw_hands_sp.cpp, what it does in rtcw/server/rtcw_game_items.cpp |
 
 ## Player move features
@@ -344,7 +344,7 @@ Numbers are single player. Times in ms. Spread is the bullet cone with `g_userAi
 | move.noclip | noclip | cheats' noclip flies at 3x speed through walls | game | done | rtcw/defs/rtcw_move_ways.cpp |
 | move.zoom | zoom | binoculars zoom with the zoom key (see Weapons) | game | done | rtcw/defs/rtcw_move.cpp |
 | move.dead | dead | a dead player falls and the view drops to the dead eye height; corpses pass through bodies | game | done | rtcw/defs/rtcw_move.cpp |
-| move.ai_steptest | AI step test | AI do not walk off ledges higher than a fall they can take | game | missing | rank 2:  |
+| move.ai_steptest | AI step test | AI do not walk off ledges higher than a fall they can take | game | done | rtcw/defs/rtcw_move_ground.cpp |
 | move.anims | animation scripts | player and AI legs and torso animations chosen by the animation script by movement, weapon and state | game | done | rtcw/defs/rtcw_move.cpp asks for each way of moving, rtcw/server/rtcw_body_anims.cpp plays it |
 | move.talk | talk balloon | holding the talk button marks the player as talking | game | done | rtcw/defs/rtcw_move.cpp |
 
@@ -357,9 +357,9 @@ Flags: S serverinfo, Y systeminfo, L latched, A archived, R read-only, C cheat, 
 | --- | --- | --- | --- | --- | --- |
 | cvar.sv_cheats | sv_cheats | read only, the engine's cheat state | game | done | rtcw/net/rtcw_serve.cpp |
 | cvar.gamename | gamename (S R) | the game's name and version string | game | done | rtcw/net/rtcw_serve.cpp |
-| cvar.gamedate | gamedate (R) | build date of the game module | game | missing | rank 3:  |
-| cvar.g_restarted | g_restarted "0" (R) | set during a map restart | game | missing | rank 3:  |
-| cvar.sv_mapname | sv_mapname "" (S R) | the current map's name | game | missing | rank 3:  |
+| cvar.gamedate | gamedate (R) | build date of the game module | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.g_restarted | g_restarted "0" (R) | set during a map restart | game | done | rtcw/server/rtcw_opening.cpp counts the attempts at a level |
+| cvar.sv_mapname | sv_mapname "" (S R) | the current map's name | game | done | the level's name in RtcwRulesSettings and a save's head |
 | cvar.g_gametype | g_gametype "0" (S L) | game type: 0 free for all, 2 single player (spmap sets it), the Wolf multiplayer types; out of range falls back to 0 with a print | game | done | rtcw/net/rtcw_serve.cpp |
 | cvar.g_gameskill | g_gameskill "2" (S L) | difficulty 0 easy, 1 medium, 2 hard, 3 max (out of range falls back to 1 with a print): AI skill scaling, item amounts, explosive damage, AI headshots on 3 | game | done | rtcw/net/rtcw_serve.cpp |
 | cvar.g_reloading | g_reloading "0" (R) | the reload state: restart after death, next map waiting, end game, failed mission | game | done | rtcw/server/rtcw_campaign.hpp (RtcwLeaving) |
@@ -376,66 +376,66 @@ Flags: S serverinfo, Y systeminfo, L latched, A archived, R read-only, C cheat, 
 | cvar.fraglimit | fraglimit "20" (S A N) | frag limit (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
 | cvar.timelimit | timelimit "0" (S A N) | time limit (leftover, settable by script) | game | not-taken | a multiplayer leftover: no effect in single player |
 | cvar.capturelimit | capturelimit "8" (S A N) | capture limit (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
-| cvar.g_syncronousClients | g_syncronousClients "0" (Y) | synchronous client moves for recording | game | missing | rank 3:  |
+| cvar.g_syncronousClients | g_syncronousClients "0" (Y) | synchronous client moves for recording | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
 | cvar.g_friendlyFire | g_friendlyFire "1" (A) | team damage (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
 | cvar.g_warmup | g_warmup "20" (A) | warmup seconds (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
 | cvar.g_doWarmup | g_doWarmup "0" | warmup on (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
-| cvar.g_log | g_log "games.log" (A) | game log file | game | missing | rank 3:  |
-| cvar.g_logSync | g_logSync "0" (A) | flush the log each write | game | missing | rank 3:  |
-| cvar.g_password | g_password "" (U) | join password | game | missing | rank 3:  |
-| cvar.g_banIPs | g_banIPs "" (A) | banned address list kept by addip/removeip | game | missing | rank 3:  |
-| cvar.dedicated | dedicated "0" | read for dedicated server behaviour | game | missing | rank 3:  |
+| cvar.g_log | g_log "games.log" (A) | game log file | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.g_logSync | g_logSync "0" (A) | flush the log each write | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.g_password | g_password "" (U) | join password | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.g_banIPs | g_banIPs "" (A) | banned address list kept by addip/removeip | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.dedicated | dedicated "0" | read for dedicated server behaviour | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
 | cvar.g_speed | g_speed "320" | base player speed | game | done | 320, a fixed number in rtcw/defs/rtcw_move.hpp (not a setting) |
 | cvar.g_gravity | g_gravity "800" | gravity; worldspawn gravity sets it | game | done | rtcw/server/rtcw_spawn.cpp and rtcw_game_rules.cpp |
-| cvar.g_knockback | g_knockback "1000" | knockback strength | game | missing | rank 2:  |
+| cvar.g_knockback | g_knockback "1000" | knockback strength | game | done | its 1000 is a fixed number in rtcw/server/rtcw_game_harm.cpp (not a setting) |
 | cvar.g_quadfactor | g_quadfactor "3" | quad damage factor (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
-| cvar.g_weaponrespawn | g_weaponrespawn "5" | weapon respawn s outside single player | game | missing | rank 3:  |
-| cvar.g_weaponTeamRespawn | g_weaponTeamRespawn "30" | team weapon respawn s | game | missing | rank 3:  |
+| cvar.g_weaponrespawn | g_weaponrespawn "5" | weapon respawn s outside single player | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.g_weaponTeamRespawn | g_weaponTeamRespawn "30" | team weapon respawn s | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
 | cvar.g_forcerespawn | g_forcerespawn "20" | forced respawn s (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
-| cvar.g_inactivity | g_inactivity "0" | kick idle players after s | game | missing | rank 3:  |
-| cvar.g_debugMove | g_debugMove "0" | movement debug | game | missing | rank 3:  |
-| cvar.g_debugDamage | g_debugDamage "0" | prints damage dealt | game | missing | rank 3:  |
-| cvar.g_debugAlloc | g_debugAlloc "0" | prints game memory allocations | game | missing | rank 3:  |
-| cvar.g_debugBullets | g_debugBullets "0" (C) | draws bullet traces and hit boxes | game | missing | rank 3:  |
-| cvar.g_debugAudibleEvents | g_debugAudibleEvents "0" (C) | shows sounds the AI can hear | game | missing | rank 3:  |
+| cvar.g_inactivity | g_inactivity "0" | kick idle players after s | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.g_debugMove | g_debugMove "0" | movement debug | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.g_debugDamage | g_debugDamage "0" | prints damage dealt | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.g_debugAlloc | g_debugAlloc "0" | prints game memory allocations | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.g_debugBullets | g_debugBullets "0" (C) | draws bullet traces and hit boxes | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.g_debugAudibleEvents | g_debugAudibleEvents "0" (C) | shows sounds the AI can hear | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | cvar.g_headshotMaxDist | g_headshotMaxDist "1024" (C) | farthest headshot | game | done | rtcw/server/rtcw_game_harm.cpp (a fixed distance, not a setting) |
-| cvar.g_motd | g_motd "" | message of the day config string | game | missing | rank 3:  |
-| cvar.com_blood | com_blood "1" | blood and gibs on | game | missing | rank 2:  |
+| cvar.g_motd | g_motd "" | message of the day config string | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.com_blood | com_blood "1" | blood and gibs on | game | missing | rank 2: a setting of the client |
 | cvar.g_podiumDist | g_podiumDist "80" | podium placement (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
 | cvar.g_podiumDrop | g_podiumDrop "70" | podium placement (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
 | cvar.g_allowVote | g_allowVote "1" | voting allowed (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
-| cvar.g_listEntity | g_listEntity "0" | set to 1 to print every entity once | game | missing | rank 3:  |
-| cvar.g_enableBreath | g_enableBreath "1" (S) | breath puffs in the cold | game | missing | rank 3:  |
-| cvar.g_testPain | g_testPain "0" (C) | test pain animations | game | missing | rank 3:  |
+| cvar.g_listEntity | g_listEntity "0" | set to 1 to print every entity once | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.g_enableBreath | g_enableBreath "1" (S) | breath puffs in the cold | game | missing | rank 2: a setting of the client |
+| cvar.g_testPain | g_testPain "0" (C) | test pain animations | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | cvar.g_missionStats | g_missionStats "0" (R) | the mission stats string shown at level end | game | done | rtcw/server/rtcw_opening.cpp holds the player; the figures are the numbered text of end.stats |
-| cvar.developer | developer "0" (T) | developer prints | game | missing | rank 3:  |
+| cvar.developer | developer "0" (T) | developer prints | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | cvar.g_rankings | g_rankings "0" | rankings (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
-| cvar.g_userAim | g_userAim "1" (C) | the aim spread model; 0 uses the old narrow spreads | game | missing | rank 2:  |
-| cvar.cg_forceModel | cg_forceModel "0" (A) | force one player model | game | missing | rank 3:  |
-| cvar.g_smoothClients | g_smoothClients "1" | smooth other clients | game | missing | rank 3:  |
+| cvar.g_userAim | g_userAim "1" (C) | the aim spread model; 0 uses the old narrow spreads | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.cg_forceModel | cg_forceModel "0" (A) | force one player model | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.g_smoothClients | g_smoothClients "1" | smooth other clients | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
 | cvar.pmove_fixed | pmove_fixed "0" (Y) | fixed movement step | game | not-taken | our design: the kit's step |
 | cvar.pmove_msec | pmove_msec "8" (Y) | the fixed step's ms (8 to 33) | game | not-taken | our design: the kit's step |
-| cvar.g_scriptDebug | g_scriptDebug "0" | prints entity script actions | game | missing | rank 3:  |
-| cvar.g_scriptName | g_scriptName "" (R) | replaces the map's entity script file; changescript sets it | game | missing | rank 2:  |
-| cvar.ai_scriptName | ai_scriptName "" (R) | replaces the map's AI script file | game | missing | rank 2:  |
-| cvar.aicast_debug | aicast_debug "0" | AI debug prints | game | missing | rank 3:  |
-| cvar.aicast_debugname | aicast_debugname "" | limit AI debug to one name | game | missing | rank 3:  |
-| cvar.aicast_scripts | aicast_scripts "1" | run AI scripts | game | missing | rank 3:  |
-| cvar.aicast_thinktime | aicast_thinktime "50" | ms between AI thinks | game | missing | rank 2:  |
-| cvar.aicast_maxthink | aicast_maxthink "4" | AI thinking per frame | game | missing | rank 2:  |
-| cvar.aicast_disable | aicast_disable "0" (C) | stops all AI | game | missing | rank 3:  |
+| cvar.g_scriptDebug | g_scriptDebug "0" | prints entity script actions | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.g_scriptName | g_scriptName "" (R) | replaces the map's entity script file; changescript sets it | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.ai_scriptName | ai_scriptName "" (R) | replaces the map's AI script file | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.aicast_debug | aicast_debug "0" | AI debug prints | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.aicast_debugname | aicast_debugname "" | limit AI debug to one name | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.aicast_scripts | aicast_scripts "1" | run AI scripts | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.aicast_thinktime | aicast_thinktime "50" | ms between AI thinks | game | done | 50 ms, a fixed number of the campaign frame (not a setting) |
+| cvar.aicast_maxthink | aicast_maxthink "4" | AI thinking per frame | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cvar.aicast_disable | aicast_disable "0" (C) | stops all AI | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | cvar.g_objectiveN | g_objective1.. (R) | each objective's state, set by objectivemet | game | done | rtcw/server/rtcw_campaign.hpp (RtcwMission::met) |
-| cvar.g_episode | g_episode "0" (R) | current mission number, kept in saves | game | missing | rank 2:  |
+| cvar.g_episode | g_episode "0" (R) | current mission number, kept in saves | game | done | kept with the scene's settings and in a save's head, rtcw/server/rtcw_save.cpp |
 | cvar.g_totalPlayTime | g_totalPlayTime (R) | play time this level, for the stats | game | done | rtcw/server/rtcw_campaign.hpp (RtcwMission::play_ms) |
 | cvar.g_attempts | g_attempts (R) | tries at this level, for the stats | game | done | rtcw/server/rtcw_campaign.hpp (RtcwMission::attempts) |
-| cvar.cg_youGotMail | cg_youGotMail | flag to draw the new-objective icon (2) | game | missing | rank 2:  |
+| cvar.cg_youGotMail | cg_youGotMail | flag to draw the new-objective icon (2) | game | partial | rtcw/server/rtcw_campaign_host.hpp sets it with the scene's settings; the client's picture missing (rank 2) |
 | cvar.cg_loadWeaponSelect | cg_loadWeaponSelect (R) | weapon to select after a load | game | missing | rank 2:  |
 | cvar.savegame_loading | savegame_loading | set while a save loads (2 for a restart); AI waits | game | done | rtcw/server/rtcw_save.hpp (RtcwGameRules::held) |
-| cvar.svg_strings | svg_timestring / svg_healthstring | the save's time and health description lines | game | missing | rank 2:  |
-| cvar.r_savegameFogColor | r_savegameFogColor | fog restored by a load | game | missing | rank 2:  |
-| cvar.s_currentMusic | s_currentMusic (R) | the music playing, kept in saves | game | missing | rank 2:  |
+| cvar.svg_strings | svg_timestring / svg_healthstring | the save's time and health description lines | game | done | in a save's head, rtcw/server/rtcw_save.hpp |
+| cvar.r_savegameFogColor | r_savegameFogColor | fog restored by a load | game | done | the fog is one of the numbered texts a save holds, rtcw/server/rtcw_save_rules.hpp |
+| cvar.s_currentMusic | s_currentMusic (R) | the music playing, kept in saves | game | done | the campaign's track, in rtcw/server/rtcw_game_movers.cpp and the save |
 | cvar.cg_norender | cg_norender | blank rendering while a level loads or restarts | game | missing | rank 2:  |
-| cvar.g_needpass | g_needpass | 1 when a password is set | game | missing | rank 3:  |
+| cvar.g_needpass | g_needpass | 1 when a password is set | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
 | cvar.cg_autoactivate | cg_autoactivate (U) | read from userinfo: pick items up on touch | game | done | rtcw/server/rtcw_game_items.cpp |
 | cvar.bot_cvars | bot_enable, bot_thinktime "100", bot_minplayers "0" (S), bot_rocketjump "1", bot_grapple "0", bot_fastchat "0", bot_nochat "0", bot_testrchat "0", memorydump "0", g_arenasFile, g_botsFile, g_spSkill | the deathmatch bot code's settings; bot_enable must be on for AI casts to set up | game | not-taken | never used in single player |
 
@@ -452,32 +452,32 @@ Client commands (sent by a client, run by the game) and server console commands 
 | cmd.notarget | notarget | cheat: AI ignore the player, prints "notarget ON/OFF" | game | done | rtcw/server/rtcw_game_cheats.cpp |
 | cmd.noclip | noclip | cheat: fly through walls, prints "noclip ON/OFF" | game | done | rtcw/server/rtcw_game_cheats.cpp |
 | cmd.kill | kill | suicide (not while a reload is pending) | game | done | rtcw/server/rtcw_game_cheats.cpp |
-| cmd.levelshot | levelshot | cheat: moves to the intermission spot for a map screenshot | game | missing | rank 3:  |
+| cmd.levelshot | levelshot | cheat: moves to the intermission spot for a map screenshot | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | cmd.setviewpos | setviewpos x y z yaw | cheat: teleports the player | game | done | rtcw/server/rtcw_game_cheats.cpp, without the flash at both places |
 | cmd.where | where | prints the player's origin | game | done | rtcw/server/rtcw_game_cheats.cpp |
 | cmd.entitycount | entitycount | prints the entity count and kills of enemies, Nazis and monsters as done/total | game | done | rtcw/server/rtcw_game_cheats.cpp |
 | cmd.score | score | sends the score table (multiplayer leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
-| cmd.say | say / say_team / say_limbo / tell | chat to all, team, limbo or one client | game | missing | rank 3:  |
-| cmd.gc | gc <client> <order> | sends a canned order: "hold your position", "hold this position", "come here", "cover me", "guard location", "search and destroy", "report" | game | missing | rank 3:  |
+| cmd.say | say / say_team / say_limbo / tell | chat to all, team, limbo or one client | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
+| cmd.gc | gc <client> <order> | sends a canned order: "hold your position", "hold this position", "come here", "cover me", "guard location", "search and destroy", "report" | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
 | cmd.follow | follow / follownext / followprev | spectator follow (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
 | cmd.team | team | join a team (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
-| cmd.fogswitch | fogswitch <args> | changes the world fog to the given values | game | missing | rank 2:  |
-| cmd.aicast | aicast <dbg_routetable, spawn, getname or followme> | AI debug: route table, spawn a cast, name of the cast looked at, make a cast follow | game | missing | rank 3:  |
+| cmd.fogswitch | fogswitch <args> | changes the world fog to the given values | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| cmd.aicast | aicast <dbg_routetable, spawn, getname or followme> | AI debug: route table, spawn a cast, name of the cast looked at, make a cast follow | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | cmd.cld | cld <ent> <enemy> <id> | the client reports damage it worked out: debris, zombie spirit, boss lightning, tesla, flamethrower hits | game | done | rtcw/server/rtcw_game_perils.cpp |
 | cmd.startCamera | startCamera | starts viewing the script's spline camera | game | done | rtcw/server/rtcw_game_camera.cpp |
 | cmd.stopCamera | stopCamera | ends the camera view and sends the camera's stopcam script event | game | done | rtcw/server/rtcw_game_camera.cpp; the camera entity has no script: no map names it |
 | cmd.setCameraOrigin | setCameraOrigin x y z | the client tells where the camera is, for visibility | game | done | rtcw/server/rtcw_game_camera.cpp |
 | cmd.cameraInterrupt | cameraInterrupt | the player skipped a cutscene; runs the player's trigger cameraInterrupt script event | game | done | rtcw/server/rtcw_game_camera.cpp; only while a scene is watched |
-| cmd.setspawnpt | setspawnpt <n> | reads a spawn point index and does nothing | game | missing | rank 3:  |
+| cmd.setspawnpt | setspawnpt <n> | reads a spawn point index and does nothing | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | cmd.unknown | unknown command | answers "unknown cmd <name>" | game | done | rtcw/server/rtcw_game_rules.cpp (rtcw_rules_typed) |
-| cmd.intermission_say | commands at intermission | at intermission any other command is ignored (treated as chat) | game | missing | rank 3:  |
+| cmd.intermission_say | commands at intermission | at intermission any other command is ignored (treated as chat) | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
 | cmd.savegame | savegame <name> | server: saves the game (not while a reload or another save is pending); name "current" is refused; centre prints gamesaved | game | done | rtcw/server/rtcw_opening.cpp (rtcw_save_ordered), the reason in our words on the console |
-| cmd.entitylist | entitylist | server: lists every entity | game | missing | rank 3:  |
+| cmd.entitylist | entitylist | server: lists every entity | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | cmd.forceteam | forceteam <client> <team> | server: puts a client on a team (leftover) | game | not-taken | a multiplayer leftover: no effect in single player |
-| cmd.game_memory | game_memory | server: prints game memory use | game | missing | rank 3:  |
+| cmd.game_memory | game_memory | server: prints game memory use | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | cmd.addbot | addbot | server: adds a deathmatch bot (dormant) | game | not-taken | never used in single player |
-| cmd.addip | addip / removeip / listip | server: manage the address ban list in g_banIPs | game | missing | rank 3:  |
-| cmd.server_say | say (dedicated) | server console text goes out as "server: ..." | game | missing | rank 3:  |
+| cmd.addip | addip / removeip / listip | server: manage the address ban list in g_banIPs | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
+| cmd.server_say | say (dedicated) | server console text goes out as "server: ..." | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
 | cmd.activate | +activate (button) | the activate button (see Player move features) | game | done | rtcw/server/rtcw_game_rules.cpp |
 | cmd.kick_button | +kick (button) | the kick button (see Player move features) | game | done | rtcw/server/rtcw_game_rules.cpp |
 
@@ -496,7 +496,7 @@ The entity script is `maps/<map>.script` (or the file g_scriptName names): one b
 | escript.death | death | runs when the entity dies | game | done | rtcw/server/rtcw_script_run.hpp; sent through RtcwCampaign::things |
 | escript.activate | activate <name> | runs when the entity is used or activated, the name telling by whom | game | done | rtcw/server/rtcw_script_run.hpp; sent through RtcwCampaign::things |
 | escript.stopcam | stopcam | runs on the camera entity when its camera view ends | game | partial | rtcw/server/rtcw_script_run.hpp answers it; nothing sends it: no map scripts its camera |
-| escript.debug | g_scriptDebug | prints each action as it runs with the entity and time | game | missing | rank 3:  |
+| escript.debug | g_scriptDebug | prints each action as it runs with the entity and time | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 
 ## Entity script actions
 
@@ -553,7 +553,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | ai.soldier | Soldier (ai_soldier) | 220/90/80, fov 90, turn 200, aim 0.5/0.5, attack 0.75, reaction 0.5, crouch-fire 0.4, aggression 0.5, tactics 0.8, health 100; Nazi; infantryss/default; MP40 and stick grenades; catches and throws back grenades; starts relaxed | game | done | rtcw/defs/rtcw_cast_table.cpp; fought and led by rtcw/server/rtcw_campaign_*.cpp |
 | ai.american | American (ai_american) | as the soldier with aim 0.7/0.7, crouch-fire 0.3; allied; american/default; Thompson and pineapples | game | done | rtcw/defs/rtcw_cast_table.cpp; fought and led by rtcw/server/rtcw_campaign_*.cpp |
 | ai.zombie | Zombie (ai_zombie) | 200/60/80, turn 350, reaction 0.1, aggression 1, health 180; monster; zombie/default; flame breath (4 s), spirit skull attack (6 s build-up, a skull a second), melee; no reload; starts alert; PortalZombie flag makes it climb out of a portal | game | done | rtcw/defs/rtcw_cast_table.cpp, rtcw/server/rtcw_campaign_blows.cpp, rtcw_campaign_powers.cpp; the spirits are drawn by the client (its ledger) |
-| ai.warzombie | Warrior Zombie (ai_warzombie) | 250 run, turn 350, health 180; monster; warrior/crypt2; melee, sight roar, a guarding defence stance that deflects bullets; crouch height 10 | game | done | rtcw/defs/rtcw_cast_table.cpp, rtcw/server/rtcw_campaign_blows.cpp, rtcw_campaign_guard.cpp |
+| ai.warzombie | Warrior Zombie (ai_warzombie) | 250 run, turn 350, health 180; monster; warrior/crypt2; melee, sight roar, a guarding defence stance that deflects bullets; crouch height 10 | game | done | rtcw/defs/rtcw_cast_table.cpp, rtcw/server/rtcw_campaign_blows.cpp, rtcw_campaign_guard.cpp; on the last level its body sinks away (rtcw_campaign_harm.cpp) |
 | ai.venom | Venom (ai_venom) | 110/100/80, aim 0.7/0.7, aggression 0.9, tactics 0.2, health 240; Nazi; venom/default; flamethrower; immune to flames; walks forward only | game | done | rtcw/defs/rtcw_cast_table.cpp; fought and led by rtcw/server/rtcw_campaign_*.cpp |
 | ai.loper | Loper (ai_loper) | 220/70/220, reaction 0.8, aggression 1, health 500; monster; loper/default; large box 32 tall; leap (range 200, 10 damage, launch 750-1050 speed), melee 20 within 48, ground electric blast 20; humming electric loop sound | game | done | rtcw/defs/rtcw_cast_table.cpp; fought and led by rtcw/server/rtcw_campaign_*.cpp |
 | ai.eliteguard | Elite Guard (ai_eliteguard) | 230/90/100, aim 0.5/1.0, attack 0.9, reaction 0.3, tactics 1, health 120; Nazi; eliteguard/default; silenced Luger; catches grenades | game | done | rtcw/defs/rtcw_cast_table.cpp; fought and led by rtcw/server/rtcw_campaign_*.cpp |
@@ -616,7 +616,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aib.special_attacks | special attacks | the characters' own attack routines (zombie flame and spirit, loper leap and ground blast, stim fly jump, black guard kick, warrior zombie defence, Helga's spirits, Heinrich's sword moves, stomp, raising the dead, spirit spawners) | game | partial | rank 1: rtcw/server/rtcw_campaign_blows.cpp (swings, kick) and rtcw_campaign_guard.cpp (the shield), rtcw_campaign_powers.cpp (the loper, flame, spirits); rtcw_campaign_heinrich.cpp (his); the stim soldier's (on no campaign map) and the spirit spawners' own run are missing |
 | aib.sounds | voice lines | sight, attack, orders, pain, death lines from the character's sound scripts | game | done | rtcw/server/rtcw_campaign_voice.cpp, told by rtcw_game_movers.cpp |
 | aib.looping_sound | looping sound | a character's constant sound (the loper's hum) | game | done | rtcw/server/rtcw_campaign_frame.cpp starts it as the character joins, rtcw_game_harm.cpp ends it with its life |
-| aib.debug | AI debug | aicast_debug prints, the aicast client command, route table display | game | missing | rank 3:  |
+| aib.debug | AI debug | aicast_debug prints, the aicast client command, route table display | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | aib.botai_dm | deathmatch bots | the Quake III-style bot code (chat, team orders, goals) is built in but used only when bots are added outside single player | game | not-taken | never runs in single player |
 
 ## AI script events
@@ -624,7 +624,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| aiev.file | maps/<map>.ai | the AI script file read at level start, one block per ainame; the ai_scriptName cvar (read-only, cleared after use) names another file instead | game | partial | rtcw/server/rtcw_script.hpp reads it; the ai_scriptName choice of file comes with the level start |
+| aiev.file | maps/<map>.ai | the AI script file read at level start, one block per ainame; the ai_scriptName cvar (read-only, cleared after use) names another file instead | game | done | rtcw/server/rtcw_script.hpp; the setting that names another file is cvar.ai_scriptName |
 | aiev.blocks | per-character blocks | an ainame block holds event lines, each with an optional parameter and a braced list of actions; the parser reports missing braces and unknown words as errors | game | done | rtcw/server/rtcw_script.hpp (RtcwScriptFile): blocks, events, actions, attributes, faults by line |
 | aiev.spawn | spawn | run as each character is spawned | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiev.playerstart | playerstart | run when the player presses the start arrow on the briefing | game | done | rtcw/server/rtcw_opening.cpp; the level begins once everyone is in, as the briefing page comes with the menus |
@@ -774,7 +774,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | msg.unabletosave | "Unable to save game." | the save failed | game | done | rtcw/server/rtcw_opening.cpp: a level that cannot be saved is said on the console; the file is the host's to write |
 | msg.diskspace | "Unable to save game.\n\nPlease check that you have at least 5mb free of disk space in your home directory." | a short write stops the game (another wording on Windows: "Insufficient free disk space...") | game | done | rtcw/server/rtcw_opening.cpp: a level that cannot be saved is said on the console; the file is the host's to write |
 | msg.badname | "G_SaveGame: '%s'.  Invalid character (%c) in filename. Must use alphanumeric characters only." | an illegal slot name | game | done | rtcw/server/rtcw_opening.cpp (rtcw_save_ordered), the reason in our words on the console |
-| msg.loaderrors | load errors | "savegame '%s' not found", "savegame '%s' is wrong version (%i, should be %i)", "WARNING: backward compatibility, loading a version 17 saved game." | game | missing | rank 2:  |
+| msg.loaderrors | load errors | "savegame '%s' not found", "savegame '%s' is wrong version (%i, should be %i)", "WARNING: backward compatibility, loading a version 17 saved game." | game | done | rtcw/server/rtcw_save.cpp, in our words |
 | msg.missionfail | cp missionfail<n> | the mission-failed centre text by reason number, with the l_failed_1 music and a fade | game | done | rtcw/server/rtcw_passage.cpp |
 | msg.objectivesnotcomplete | cp objectivesnotcomplete | trying to leave with objectives left | game | done | rtcw/server/rtcw_passage.cpp |
 | msg.secretarea | cp secretarea | a secret found | game | done | rtcw/server/rtcw_campaign_scene.cpp |
@@ -786,31 +786,31 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | msg.unknowncmd | "unknown cmd %s" | an unknown client command | game | done | rtcw/server/rtcw_game_rules.cpp (rtcw_rules_typed) |
 | msg.setviewpos | "usage: setviewpos x y z yaw" | setviewpos misused | game | done | rtcw/server/rtcw_game_cheats.cpp |
 | msg.where | where | the player's origin printed | game | done | rtcw/server/rtcw_game_cheats.cpp |
-| msg.connected | "%s connected" / "%s entered the game" / "%s renamed to %s" | the player's join lines (not for AI characters) | game | missing | rank 3:  |
-| msg.server_cvar | "Server: %s changed to %s" | a server-info cvar marked to announce changed | game | missing | rank 3:  |
-| msg.say | "server: %s" | the server console's say | game | missing | rank 3:  |
+| msg.connected | "%s connected" / "%s entered the game" / "%s renamed to %s" | the player's join lines (not for AI characters) | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
+| msg.server_cvar | "Server: %s changed to %s" | a server-info cvar marked to announce changed | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
+| msg.say | "server: %s" | the server console's say | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
 | msg.target_print | target_print | centre text from a map entity, to the activator or everyone | game | not-taken | no campaign map has one |
 | msg.announce | entity script wm_announce | centre text from an entity script | game | not-taken | never used in single player |
-| msg.aiprint | AI script print | console text from an AI script | game | missing | rank 3:  |
+| msg.aiprint | AI script print | console text from an AI script | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | msg.music | music commands | mu_start, mu_play, mu_stop, mu_fade, mu_queue and snd_fade sent to the client by scripts, loads and level ends | game | done | rtcw/server/rtcw_campaign_scene.cpp, told by rtcw_game_movers.cpp |
 | msg.cameras | startCam / startCamblack / stopCam / stopCamblack | the scripted-camera commands sent to the client | game | done | rtcw/server/rtcw_game_camera.cpp and rtcw/defs/rtcw_scene_watch.cpp |
 | msg.rockandroll | rockandroll | sent when the level has loaded: the briefing shows its continue arrow | game | done | rtcw/server/rtcw_opening.cpp, as the level begins |
 | msg.mvspd | mvspd <model> | the player model's movement speeds sent to the client | game | missing | rank 3:  |
-| msg.addToBuild | addToBuild <file> | a script's sound or model names to precache, sent to the client while scripts are parsed | game | missing | rank 3:  |
-| msg.clientLevelShot | clientLevelShot | the levelshot command's reply | game | missing | rank 3:  |
+| msg.addToBuild | addToBuild <file> | a script's sound or model names to precache, sent to the client while scripts are parsed | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| msg.clientLevelShot | clientLevelShot | the levelshot command's reply | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | msg.obituary | obituary event | each death sends an obituary event with killer, victim and means; the log line "Kill: ..."; the client prints it (single player shows none for AI) | game | done | rtcw/server/rtcw_game_harm.cpp |
-| msg.mod_names | means of death | the death means list: unknown, knife, stealth knife, luger, colt, MP40, Thompson, Sten, Mauser, sniper rifle, Garand, snooper, silencer, akimbo, BAR, FG42 and its scope, Panzerfaust, Venom, flamethrower, Tesla, grenades, mortar, kicked, crush, falling, water, lava, telefrag, trigger hurt, zombie attacks, loper attacks, bat, rocket and many more | game | missing | rank 2:  |
-| msg.script_errors | "AI Scripting: ..." / "G_Scripting: ..." | script parse and syntax errors stop the game with the action's syntax line; some print a warning instead | game | missing | rank 2:  |
-| msg.inactivity | "Ten seconds until inactivity drop!" / "Dropped due to inactivity" | g_inactivity's warning and drop | game | missing | rank 3:  |
+| msg.mod_names | means of death | the death means list: unknown, knife, stealth knife, luger, colt, MP40, Thompson, Sten, Mauser, sniper rifle, Garand, snooper, silencer, akimbo, BAR, FG42 and its scope, Panzerfaust, Venom, flamethrower, Tesla, grenades, mortar, kicked, crush, falling, water, lava, telefrag, trigger hurt, zombie attacks, loper attacks, bat, rocket and many more | game | done | rtcw/defs/rtcw_sp_weapons.hpp (the causes by number) |
+| msg.script_errors | "AI Scripting: ..." / "G_Scripting: ..." | script parse and syntax errors stop the game with the action's syntax line; some print a warning instead | game | done | rtcw/server/rtcw_game_rules.cpp says each on the host's console; the level goes on |
+| msg.inactivity | "Ten seconds until inactivity drop!" / "Dropped due to inactivity" | g_inactivity's warning and drop | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
 | msg.vote | vote lines | "Voting not allowed here.", "A vote is already in progress.", "You have called the maximum number of votes.", "Invalid vote string.", "%s called a vote.", "No vote in progress.", "Vote already cast.", "Vote cast.", "Vote passed.", "Vote failed." | game | not-taken | never shown in single player |
 | msg.limits | limit lines | "Timelimit hit.", "%s hit the fraglimit.", "Red/Blue hit the fraglimit.", "Red/Blue hit the capturelimit." | game | not-taken | never shown in single player |
 | msg.teams | team lines | "joined the red team." and the like, "Blue team" ... from the team command | game | not-taken | never shown in single player |
-| msg.ipfilter | IP filter lines | "Bad filter address: %s", "IP filter list is full", "Usage:  addip <ip-mask>", "Usage:  sv removeip <ip-mask>", "Removed.", "Didn't find %s." | game | missing | rank 3:  |
-| msg.clients | client lookup lines | "Bad client slot: %i", "Client %i is not active", "User %s is not on the server", "Client %i is not connected" | game | missing | rank 3:  |
-| msg.entitylist | entitylist | the server command prints every entity's number, type and classname | game | missing | rank 3:  |
+| msg.ipfilter | IP filter lines | "Bad filter address: %s", "IP filter list is full", "Usage:  addip <ip-mask>", "Usage:  sv removeip <ip-mask>", "Removed.", "Didn't find %s." | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
+| msg.clients | client lookup lines | "Bad client slot: %i", "Client %i is not active", "User %s is not on the server", "Client %i is not connected" | game | not-taken | alone: docs/goals/M77h.md § What the campaign leaves out |
+| msg.entitylist | entitylist | the server command prints every entity's number, type and classname | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 | msg.kills | kill count | a developer command prints "kills %i/%i nazis %i/%i monsters %i/%i" | game | done | rtcw/server/rtcw_game_cheats.cpp |
-| msg.items_registered | "%i items registered" | printed at level start | game | missing | rank 3:  |
-| msg.startsolid | "FinishSpawningItem: %s startsolid at %s" | an item placed inside a wall | game | missing | rank 3:  |
+| msg.items_registered | "%i items registered" | printed at level start | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
+| msg.startsolid | "FinishSpawningItem: %s startsolid at %s" | an item placed inside a wall | game | not-taken | a maker's tool: docs/goals/M77h.md § What the campaign leaves out |
 
 ## Level end
 

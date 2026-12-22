@@ -70,8 +70,12 @@ void draw_q3(ui::DrawList& list, const ui::Menu& menu, const Q3MenuArt& art, con
       0.5f + 0.5f * static_cast<float>(ge::core::libm::sin(frame.t * 1000.0 / 75.0));
   const bool blink = static_cast<int>(frame.t * 1000.0 / 200.0) % 2 == 0;
 
-  // What lies behind: the arena itself under its own page, else black, the emblem on the root.
-  if (layout.kind != Kind::arena)
+  // What lies behind: the arena itself under its own page, those its rows open and a question
+  // asked in it; else black, the emblem on the root.
+  const bool floats =
+      frame.in_level && (layout.confirm || page.id == "team" || page.id == "addbots" ||
+                         page.id == "removebots" || page.id == "orders");
+  if (layout.kind != Kind::arena && !floats)
     list.rect({0, 0, static_cast<float>(frame.width), static_cast<float>(frame.height)}, kBlack);
   if (layout.kind == Kind::root && !art.logo.empty())
     pen.picture(&art.logo, {0, 0, kScreenW, kScreenH});

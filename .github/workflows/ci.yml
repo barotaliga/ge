@@ -594,7 +594,8 @@ jobs:
   # the tree's warnings and -Werror, in a directory that is only configured (no compile, no link),
   # so it costs a configure and about a second a file. It stands in for a macOS build on a pull
   # request: Apple Clang refuses what GCC lets through (an unused constant, a float read as a
-  # bool). A file that needs a header only a whole build generates is left to the queue's run of
+  # bool). The integers that become floats with no cast, which only MSVC refuses, are looked for in
+  # the same files (tools/msvc-narrowing.mjs). A file that needs a header only a whole build generates is left to the queue's run of
   # the same check, after its GCC build (`linux-gcc`).
   clang-syntax:
     needs: scope

@@ -11,6 +11,7 @@
 
 #include "brush/map.hpp"
 #include "core/math.hpp"
+#include "shooters_edge/client/client_module.hpp"
 
 namespace shooters_edge::livemap {
 
@@ -164,11 +165,13 @@ void watch_level(Watch& w, const cl::SearchPath& files, std::span<const uint8_t>
   w.building_for = level;
   std::vector<uint8_t> bytes(bsp.begin(), bsp.end());
   std::vector<uint8_t> pal = w.palette;
+  const ge::classic::content::Profile* game =
+      ds.module != nullptr ? ge::classic::content::find_profile(ds.module->id) : nullptr;
   w.building = std::async(w.plate_launch, [bytes = std::move(bytes), pal = std::move(pal),
-                                           name = ds.map, files = &files]() {
+                                           name = ds.map, files = &files, game]() {
     auto plate = std::make_shared<Plate>();
     std::string error;
-    if (!build_plate(bytes, name, pal, kPlatePx, plate.get(), &error, files))
+    if (!build_plate(bytes, name, pal, kPlatePx, plate.get(), &error, files, game))
       return std::shared_ptr<const Plate>{};
     return std::shared_ptr<const Plate>(std::move(plate));
   });

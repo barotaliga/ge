@@ -18,6 +18,7 @@
 #include "brush/map.hpp"
 #include "brush/pictures.hpp"
 #include "console/cvar.hpp"
+#include "shooters_edge/classic/content/materials.hpp"
 #include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/client_module.hpp"
@@ -479,7 +480,7 @@ bool LiveMap::UnderKey::operator==(const UnderKey& o) const {
 
 bool build_plate(std::span<const uint8_t> bytes, const std::string& name,
                  std::span<const uint8_t> palette, int max_px, Plate* out, std::string* error,
-                 const cl::SearchPath* files) {
+                 const cl::SearchPath* files, const ge::classic::content::Profile* game) {
   *out = Plate{};
   out->map = name;
   ba::Pack pack;
@@ -490,7 +491,9 @@ bool build_plate(std::span<const uint8_t> bytes, const std::string& name,
   std::vector<uint8_t> texture_store;
   std::vector<br::MapPicture> pictures;
   if (files != nullptr && !br::carries_pictures(bytes)) {
-    pictures = ge::classic::content::map_textures(*files, name, bytes, texture_store);
+    br::MaterialOptions reads;
+    if (game != nullptr) reads.rules = ge::classic::content::material_rules_of_map(*game, name);
+    pictures = ge::classic::content::map_textures(*files, name, bytes, texture_store, false, reads);
     source.pictures = &pictures;
   }
   // A game with no palette of its own (its textures are in full colour) reads through a grey one.
