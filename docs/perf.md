@@ -256,6 +256,30 @@ base1, q2dm1) and their classic pairs are the same byte for byte.
 Tried and left out: both cull phases' faces in one pass over the depth already laid (no gain), and
 one cull phase with no depth pyramid (0.1 ms of 6, less where a map is deep).
 
+THE FIGURES' SHADOWS ASKED ONLY WHERE ONE CAN FALL (M124). That pass covers the screen, and each
+pixel walked every light whose figures throw shadows and searched its cube. Now the CPU marks where
+those shadows can lie (`brush/app/figure_cells.hpp`): a grid of cells over the view with a bit a
+light, which most pixels read as empty, then for a light that is named how near to it the nearest
+figure stands along that way. A figure the map's visibility hides from a light throws no shadow of
+it (over half of them in Quake's maps and base1). Medians of three runs each of base and change in
+turn, `--stride=24`; then the mean of the four fixed views of `se-client --spans=100`, steady to
+about 1% where a demo's median moves by 5%:
+
+| Frame (GPU span, ms) | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| The demos, before and after | 6.23 → 5.57 | 6.22 → 5.72 | 5.15 → 5.05 |
+| of it the figures' shadows (`bsp.figures`) | 0.82 → 0.43 | 0.77 → 0.30 | 0.54 → 0.20 |
+
+| Fixed views (GPU span, mean ms) | dm2 | e1m1 | base1 | q2dm1 |
+| --- | --- | --- | --- | --- |
+| Before | 6.83 | 5.99 | 5.59 | 6.18 |
+| After | 6.67 | 5.05 | 4.72 | 5.19 |
+
+It costs the CPU 0.11 to 0.14 ms a frame (`bsp.figure_cells`), so the average fps moves only where
+the graphics card is what a frame waits for. The classic stills are the same byte for byte; so are
+the modern ones, but for three of 27 whose furthest pixel is one level off. Quake III's modern
+stills (q3dm1, q3dm7, q3dm17, with and without figures) are the same too.
+
 THE CPU'S HALF (M124). Found with macOS's `sample` over `se-timedemo --look=modern --size=480,270`,
 where the frame waits on the CPU; the pictures differ by no more than two runs of one build do. At
 2560x1440 on the M3 Max, `--stride=24`, two runs each of base and change in turn (the lab's

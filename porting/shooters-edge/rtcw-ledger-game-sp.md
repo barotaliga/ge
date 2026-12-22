@@ -34,7 +34,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.info_notnull_big | info_notnull_big | an info_notnull with a larger box for editing | game | missing | rank 3:  |
 | ent.info_camp | info_camp | positional target for tools, removed in game | game | missing | rank 3:  |
 | ent.func_plat | func_plat | a lift that rises when stood on; lip 8, height from model, speed 200, dmg 2 | game | missing | rank 2:  |
-| ent.func_button | func_button | moves along its angle when touched or shot, fires targets, returns after wait 1; speed 40, lip 4; flags TOUCH STAYOPEN | game | missing | rank 1:  |
+| ent.func_button | func_button | moves along its angle when touched or shot, fires targets, returns after wait 1; speed 40, lip 4; flags TOUCH STAYOPEN | game | partial | rtcw/server/rtcw_game_doors.cpp; opening when shot is not in |
 | ent.func_explosive | func_explosive | a breakable brush that bursts into debris of a type (glass wood metal gibs brick rock fabric), with optional radius damage, an item, a sound, leaks; health 100, mass 75; flags START_INVIS TOUCHABLE USESHADER LOWGRAV NOBLOCKAAS EXPLO (only explosives hurt it) DYNOMITE (only dynamite) | game | partial | spawn, health, what hurts it, touch, breaking, its blast, sound and debris told to the client in rtcw/server/rtcw_game_breaks.cpp; the leaks, the pieces drawn at the client and the freed bot path missing (rank 1 for the rest) |
 | ent.func_door | func_door | sliding door; key (-1 locked, n needs key n), speed 100, closespeed, wait 3, lip 8, dmg 2, health (shoot open), team sync, noisescale for AI hearing, type 0-7 picks the sound set; flags START_OPEN TOGGLE CRUSHER TOUCH SHOOT-THRU (with shoot_thru_scale) | game | missing | rank 1:  |
 | ent.func_door_rotating | func_door_rotating | hinged door turning degrees (90) in time ms or at speed; kickable by the player; key, type sound sets, team; flags TOGGLE X_AXIS Y_AXIS REVERSE FORCE (opens though blocked) STAYOPEN | game | missing | rank 1:  |
@@ -48,42 +48,42 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.func_train_rotating | func_train_rotating | a train that also rotates per corner (rotate, duration); flags START_ON TOGGLE BLOCK_STOPS | game | missing | rank 2:  |
 | ent.func_train_particles | func_train_particles | a train that carries a swarm of bat particles (health = count 16); flags START_ON TOGGLE | game | missing | rank 3:  |
 | ent.func_bats | func_bats | a swarm of bats (count 10) flying waypoints in a radius at speed 300; end map spirits mode with wait, target, delay; flags START_ON TOGGLE END_OUTER | game | missing | rank 3:  |
-| ent.func_timer | func_timer | fires its targets every wait seconds plus random; used to toggle; flag START_ON | game | missing | rank 2:  |
+| ent.func_timer | func_timer | fires its targets every wait seconds plus random; used to toggle; flag START_ON | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.func_tramcar | func_tramcar | a chained train car group with a leader, damageable unless health 999; flags START_ON TOGGLE LEADER | game | missing | rank 2: tram level |
-| ent.func_invisible_user | func_invisible_user | an unseen brush the player activates (use key) to fire its target; delay, offnoise, cursorhint override; flags STARTOFF HAS_USER NO_OFF_NOISE NOT_KICKABLE | game | missing | rank 1: scripted switches |
+| ent.func_invisible_user | func_invisible_user | an unseen brush the player activates (use key) to fire its target; delay, offnoise, cursorhint override; flags STARTOFF HAS_USER NO_OFF_NOISE NOT_KICKABLE | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.func_group | func_group | editor grouping; becomes world brushes, nothing spawns | game | done | rtcw/server/rtcw_spawn.cpp (frees itself at spawn) |
-| ent.trigger_always | trigger_always | fires its targets once at level start | game | missing | rank 2:  |
-| ent.trigger_multiple | trigger_multiple | a repeatable touch volume firing targets, wait 0.5 (-1 once), random; flag AI_Touch lets AI fire it | game | missing | rank 1:  |
-| ent.trigger_once | trigger_once | a touch volume that fires once then goes; flag AI_Touch | game | missing | rank 1:  |
-| ent.trigger_push | trigger_push | throws the toucher to a target_position apex, predicted; flags TOGGLE REMOVEAFTERTOUCH PUSHPLAYERONLY | game | missing | rank 3:  |
+| ent.trigger_always | trigger_always | fires its targets once at level start | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.trigger_multiple | trigger_multiple | a repeatable touch volume firing targets, wait 0.5 (-1 once), random; flag AI_Touch lets AI fire it | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.trigger_once | trigger_once | a touch volume that fires once then goes; flag AI_Touch | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.trigger_push | trigger_push | throws the toucher to a target_position apex, predicted; flags TOGGLE REMOVEAFTERTOUCH PUSHPLAYERONLY | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.trigger_teleport | trigger_teleport | teleports the toucher to its target, predicted | game | missing | rank 3:  |
-| ent.trigger_hurt | trigger_hurt | hurts whoever touches by dmg each server frame; used to toggle; flags START_OFF PLAYER_ONLY SILENT NO_PROTECTION SLOW ONCE | game | missing | rank 1:  |
-| ent.trigger_deathCheck | trigger_deathCheck | fires its target when the named AI dies in it via its alertentity; flag GIBFLAG (never if gibbed) | game | missing | rank 2:  |
-| ent.trigger_aidoor | trigger_aidoor | placed on each side of a door so AI can open it and not get stuck | game | missing | rank 1: AI cannot pass doors without it |
+| ent.trigger_hurt | trigger_hurt | hurts whoever touches by dmg each server frame; used to toggle; flags START_OFF PLAYER_ONLY SILENT NO_PROTECTION SLOW ONCE | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.trigger_deathCheck | trigger_deathCheck | fires its target when the named AI dies in it via its alertentity; flag GIBFLAG (never if gibbed) | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.trigger_aidoor | trigger_aidoor | placed on each side of a door so AI can open it and not get stuck | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.trigger_flagonly | trigger_flagonly | fires only for a player carrying the right flag, calls the object's death script; flags RED_FLAG BLUE_FLAG | game | missing | rank 3: multiplayer leftover |
 | ent.trigger_objective_info | trigger_objective_info | players inside see a near-objective message for objective count; flags AXIS_OBJECTIVE ALLIED_OBJECTIVE | game | missing | rank 3: multiplayer leftover |
 | ent.target_give | target_give | gives the activator every item it targets | game | missing | rank 2:  |
 | ent.target_remove_powerups | target_remove_powerups | strips the activator's powerups | game | missing | rank 3:  |
-| ent.target_delay | target_delay | fires targets after wait seconds plus or minus random | game | missing | rank 1:  |
-| ent.target_speaker | target_speaker | plays noise once per use, or a toggled loop; wait/random auto-retrigger; flags LOOPED_ON LOOPED_OFF GLOBAL ACTIVATOR VIS_MULTIPLE NO_PVS | game | missing | rank 1:  |
+| ent.target_delay | target_delay | fires targets after wait seconds plus or minus random | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.target_speaker | target_speaker | plays noise once per use, or a toggled loop; wait/random auto-retrigger; flags LOOPED_ON LOOPED_OFF GLOBAL ACTIVATOR VIS_MULTIPLE NO_PVS | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.target_print | target_print | prints its message centred to all, a team, or only the activator; flags redteam blueteam private | game | missing | rank 2:  |
 | ent.target_laser | target_laser | a damaging laser at a target or direction while on; flag START_ON | game | missing | rank 3:  |
 | ent.target_score | target_score | adds count points (1) to the activator's score | game | missing | rank 3:  |
 | ent.target_teleporter | target_teleporter | teleports the activator to its target | game | missing | rank 3:  |
-| ent.target_relay | target_relay | fires its targets; can need or take a key (1-16), pick one at random, play lockednoise; flags RED_ONLY BLUE_ONLY RANDOM NOKEY_ONLY TAKE_KEY NO_LOCKED_NOISE | game | missing | rank 1:  |
-| ent.target_kill | target_kill | kills the activator, or its targets; flag kill_user_too | game | missing | rank 2:  |
+| ent.target_relay | target_relay | fires its targets; can need or take a key (1-16), pick one at random, play lockednoise; flags RED_ONLY BLUE_ONLY RANDOM NOKEY_ONLY TAKE_KEY NO_LOCKED_NOISE | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.target_kill | target_kill | kills the activator, or its targets; flag kill_user_too | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.target_position | target_position | a positional target, same as info_notnull | game | missing | rank 2:  |
 | ent.target_location | target_location | names a place (message) with a colour count 0-7 for location readouts | game | missing | rank 3:  |
 | ent.target_push | target_push | pushes the activator along angle or to an apex at speed 1000; flag bouncepad | game | missing | rank 3:  |
-| ent.target_script_trigger | target_script_trigger | when used, runs the trigger event named by target in the script of the entity named by aiName | game | missing | rank 1: script glue |
-| ent.target_alarm | target_alarm | acts as a relay (alarm not done) | game | missing | rank 3:  |
-| ent.target_counter | target_counter | adds to the counter it points at (count) | game | missing | rank 3:  |
-| ent.target_lock | target_lock | sets the targeted door to need key n (key) | game | missing | rank 2:  |
+| ent.target_script_trigger | target_script_trigger | when used, runs the trigger event named by target in the script of the entity named by aiName | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.target_alarm | target_alarm | acts as a relay (alarm not done) | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.target_counter | target_counter | adds to the counter it points at (count) | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.target_lock | target_lock | sets the targeted door to need key n (key) | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.target_effect | target_effect | an effect burst when used: debris of mass, radius dmg, rubble type, shader; flags TNT explode smoke rubble gore lowgrav debris player_damage | game | partial | told with its mass, kind and blast in rtcw/server/rtcw_game_breaks.cpp; its shader, and the pieces drawn at the client missing (rank 1 for the rest) |
-| ent.target_fog | target_fog | changes the fog colour and distance (or density) when used; 0 gives control back to the sky shader | game | missing | rank 2:  |
+| ent.target_fog | target_fog | changes the fog colour and distance (or density) when used; 0 gives control back to the sky shader | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.target_autosave | target_autosave | saves the game to the autosave slot when triggered, then removes itself | game | missing | rank 1: campaign autosaves |
-| ent.target_smoke | target_smoke | emits smoke puffs with delay, size, duration; flags Black White SmokeON Gravity STEAM | game | missing | rank 2:  |
-| ent.target_rumble | target_rumble | shakes the view for wait 2 s, pitch and yaw 1-10 (5); flag STARTOFF | game | missing | rank 2:  |
+| ent.target_smoke | target_smoke | emits smoke puffs with delay, size, duration; flags Black White SmokeON Gravity STEAM | game | done | rtcw/server/rtcw_game_switches.cpp |
+| ent.target_rumble | target_rumble | shakes the view for wait 2 s, pitch and yaw 1-10 (5); flag STARTOFF | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.light | light | a map compiler light; removed in game | game | missing | rank 3:  |
 | ent.lightJunior | lightJunior | a compiler light that lights only models; removed in game | game | missing | rank 3:  |
 | ent.path_corner | path_corner | a waypoint for trains and plane tracks; speed, wait, count2 for truck gears; flags STOP END REVERSE | game | missing | rank 2:  |
@@ -124,8 +124,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.ai_warzombie | ai_warzombie | spawns a warrior zombie; flags TriggerSpawn NoRevive PortalZombie | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
 | ent.ai_venom | ai_venom | spawns a venom gunner | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
 | ent.ai_loper | ai_loper | spawns a loper (box 32 wide, 48 tall) | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
-| ent.ai_boss_helga | ai_boss_helga | spawns the Helga boss | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
-| ent.ai_boss_heinrich | ai_boss_heinrich | spawns the Heinrich boss (box 64 wide, 180 tall) | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_boss_helga | ai_boss_helga | spawns the Helga boss | game | done | rtcw/server/rtcw_cast.cpp sets it up, rtcw_cast_join.cpp has it join |
+| ent.ai_boss_heinrich | ai_boss_heinrich | spawns the Heinrich boss (box 64 wide, 180 tall) | game | done | rtcw/server/rtcw_cast.cpp sets it up, rtcw_cast_join.cpp has it join |
 | ent.ai_eliteguard | ai_eliteguard | spawns an elite guard | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
 | ent.ai_stimsoldier_dual | ai_stimsoldier_dual | spawns a stim soldier with dual guns | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
 | ent.ai_stimsoldier_rocket | ai_stimsoldier_rocket | spawns a stim soldier with a rocket launcher | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
@@ -138,7 +138,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.ai_civilian | ai_civilian | spawns a civilian | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
 | ent.ai_marker | ai_marker | a named spot AI scripts send casts to; flag NODROP (not dropped to floor) | game | missing | rank 1:  |
 | ent.ai_effect | ai_effect | an effect spot used by the named AI (e.g. Heinrich's or the zombie's effects) | game | missing | rank 2:  |
-| ent.ai_trigger | ai_trigger | a volume only the player fires, running a trigger event in the named AI's script; wait -1 once; flag Startoff | game | partial | rank 1: rtcw/server/rtcw_cast.cpp sets it up; joining as a client is missing |
+| ent.ai_trigger | ai_trigger | a volume only the player fires, running a trigger event in the named AI's script; wait -1 once; flag Startoff | game | done | rtcw/server/rtcw_game_switches.cpp |
 | ent.props_box | props_box_32 / 48 / 64 | pushable boxes of that size | game | missing | rank 3:  |
 | ent.props_smokedust | props_smokedust | a puff of smoke and dust, health pieces 16 | game | missing | rank 3:  |
 | ent.props_dust | props_dust | a dust stream along a target or its angles; flag WHITE | game | missing | rank 3:  |
@@ -296,7 +296,7 @@ Numbers are single player. Times in ms. Spread is the bullet cone with `g_userAi
 | wpn.flamethrower | Flamethrower | flame stream drawn and hit-tested by the client, which reports hits; 5 per hit, sets targets alight (a burning player takes 1 now and then, a burning AI 2 per frame, AI catch fire past 50 flame damage); fuel 150, 50 between puffs; AI flee from it | game | missing | rank 1:  |
 | wpn.tesla | Tesla Gun | lightning to targets in range 800 (super soldier 2000), reported by the client: 8 per hit from the player, 4 from AI; no effect on proto/super soldiers, lopers, stim soldiers; pushes the firer back 100 (32 in the air); cells 300 | game | missing | rank 1:  |
 | wpn.mg42 | mounted MG42 | the misc_mg42 gun: player bullets 18 damage spread 200, AI users 9 or the gun's damage key, spread divided by accuracy; turns 300 degrees per s; manned within 46 units; overheats | game | missing | rank 1:  |
-| wpn.monster_attacks | monster attacks 1-3 | zombie spit (1 s apart), the loper's leap and electric attack (1 s apart), warzombie and others' melee (250 apart) as weapons | game | partial | rank 1: rtcw/server/rtcw_campaign_blows.cpp (the swings) and rtcw_campaign_powers.cpp (the loper, flame, spirits); the stim soldier and Heinrich are missing |
+| wpn.monster_attacks | monster attacks 1-3 | zombie spit (1 s apart), the loper's leap and electric attack (1 s apart), warzombie and others' melee (250 apart) as weapons | game | partial | rank 1: rtcw/server/rtcw_campaign_blows.cpp (the swings) and rtcw_campaign_powers.cpp (the loper, flame, spirits); Heinrich in rtcw_campaign_heinrich.cpp; the stim soldier is missing |
 | wpn.mortar | mortar | the shooter_mortar's shell, damage 100 | game | missing | rank 3:  |
 | wpn.alt_modes | alt key (weapon alternate) | swaps to the weapon's other mode with its own animation: Luger and silencer, Colt and Dual Colts, Mauser and Sniper Scope, .30 rifle and Snooper, FG42 and scope | game | partial | the pairs in rtcw/defs/rtcw_sp_weapons.hpp (rtcw_sp_weapon_alternate); the switch missing (rank 1 for the rest) |
 | wpn.reload | reloading | manual reload or automatic on an empty clip moves ammo from the reserve to the clip over the reload time; switching away cancels | game | missing | rank 1:  |
@@ -550,7 +550,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | --- | --- | --- | --- | --- | --- |
 | ai.attributes | aiattributes key | a cast's attributes overridden per entity by name: RUNNING_SPEED WALKING_SPEED CROUCHING_SPEED FOV YAW_SPEED LEADER AIM_SKILL AIM_ACCURACY ATTACK_SKILL REACTION_TIME ATTACK_CROUCH IDLE_CROUCH AGGRESSION TACTICAL CAMPER ALERTNESS STARTING_HEALTH HEARING_SCALE HEARING_SCALE_NOT_PVS INNER_DETECTION_RADIUS PAIN_THRESHOLD_SCALE | game | done | rtcw/server/rtcw_cast.cpp (rtcw_cast_apply_attributes: the key, then the cast block) |
 | ai.skill_scale | skill scaling | AI aim and reactions scale with g_gameskill (skill over max) | game | missing | rank 1:  |
-| ai.soldier | Soldier (ai_soldier) | 220/90/80, fov 90, turn 200, aim 0.5/0.5, attack 0.75, reaction 0.5, crouch-fire 0.4, aggression 0.5, tactics 0.8, health 100; Nazi; infantryss/default; MP40 and stick grenades; catches and throws back grenades; starts relaxed | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
+| ai.soldier | Soldier (ai_soldier) | 220/90/80, fov 90, turn 200, aim 0.5/0.5, attack 0.75, reaction 0.5, crouch-fire 0.4, aggression 0.5, tactics 0.8, health 100; Nazi; infantryss/default; MP40 and stick grenades; catches and throws back grenades; starts relaxed | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp and rtcw/server/rtcw_campaign_heinrich.cpp (sword, stomp, the dead raised, his pace and end); the spirits his spawners let out are missing |
 | ai.american | American (ai_american) | as the soldier with aim 0.7/0.7, crouch-fire 0.3; allied; american/default; Thompson and pineapples | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp holds the row; the behaviour is missing |
 | ai.zombie | Zombie (ai_zombie) | 200/60/80, turn 350, reaction 0.1, aggression 1, health 180; monster; zombie/default; flame breath (4 s), spirit skull attack (6 s build-up, a skull a second), melee; no reload; starts alert; PortalZombie flag makes it climb out of a portal | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp and rtcw/server/rtcw_campaign_blows.cpp (its swings), rtcw_campaign_powers.cpp (flame and spirits); the spirits themselves are the screens' and missing |
 | ai.warzombie | Warrior Zombie (ai_warzombie) | 250 run, turn 350, health 180; monster; warrior/crypt2; melee, sight roar, a guarding defence stance that deflects bullets; crouch height 10 | game | partial | rank 1: rtcw/defs/rtcw_cast_table.cpp, rtcw/server/rtcw_campaign_blows.cpp, rtcw_campaign_guard.cpp; the game does not turn rounds off its shield yet |
@@ -613,7 +613,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aib.headlook | head look | casts turn their head toward what they look at | game | missing | rank 3:  |
 | aib.camper | camper | camper casts stay where they spawned | game | missing | rank 2:  |
 | aib.spawn_wait | triggered spawn | TriggerSpawn casts appear when used, waiting until the spot is clear | game | done | rtcw/server/rtcw_campaign_host.hpp (wake) |
-| aib.special_attacks | special attacks | the characters' own attack routines (zombie flame and spirit, loper leap and ground blast, stim fly jump, black guard kick, warrior zombie defence, Helga's spirits, Heinrich's sword moves, stomp, raising the dead, spirit spawners) | game | partial | rank 1: rtcw/server/rtcw_campaign_blows.cpp (swings, kick) and rtcw_campaign_guard.cpp (the shield), rtcw_campaign_powers.cpp (the loper, flame, spirits); the stim soldier's (on no campaign map) and Heinrich's are missing |
+| aib.special_attacks | special attacks | the characters' own attack routines (zombie flame and spirit, loper leap and ground blast, stim fly jump, black guard kick, warrior zombie defence, Helga's spirits, Heinrich's sword moves, stomp, raising the dead, spirit spawners) | game | partial | rank 1: rtcw/server/rtcw_campaign_blows.cpp (swings, kick) and rtcw_campaign_guard.cpp (the shield), rtcw_campaign_powers.cpp (the loper, flame, spirits); rtcw_campaign_heinrich.cpp (his); the stim soldier's (on no campaign map) and the spirit spawners' own run are missing |
 | aib.sounds | voice lines | sight, attack, orders, pain, death lines from the character's sound scripts | game | missing | rank 1:  |
 | aib.looping_sound | looping sound | a character's constant sound (the loper's hum) | game | missing | rank 3:  |
 | aib.debug | AI debug | aicast_debug prints, the aicast client command, route table display | game | missing | rank 3:  |

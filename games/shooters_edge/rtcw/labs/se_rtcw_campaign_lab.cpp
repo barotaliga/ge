@@ -493,6 +493,15 @@ Strike plays_power(sv::RtcwBodyAnims& anims, ge::classic::RtcwCastCharacter who,
                     plays("legs_extra4", ge::classic::kRtcwPartLegs));
     case Move::kLoperZap:
       return answer(plays("legs_extra5", ge::classic::kRtcwPartLegs));
+    case Move::kHeinrichMelee: {
+      bool all = true;
+      for (const std::string_view clip : {"attack2", "attack3", "attack7", "attack8", "attack9"})
+        all = plays(clip, ge::classic::kRtcwPartBoth) && all;
+      return answer(all);
+    }
+    case Move::kHeinrichRaiseDead:
+    case Move::kHeinrichSpirits:
+      return answer(plays("attack4", ge::classic::kRtcwPartBoth));
     case Move::kHelgaSpirit:
       sv::rtcw_anims_tell(anims, 1, ge::classic::kRtcwCondWeapons, weapon);
       sv::rtcw_anims_event(anims, ps, ge::classic::kRtcwEventFireWeapon, false, true);

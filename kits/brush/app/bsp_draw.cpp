@@ -423,7 +423,7 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     // same.
     wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "bsp.figures");
     if (figures) {
-      pass.SetPipeline(pipelines.render(d.p_figures));
+      pass.SetPipeline(pipelines.render(d.figures_dry ? d.p_figures_dry : d.p_figures));
       pass.SetBindGroup(0, frame.ground);
       pass.SetBindGroup(1, d.trace.group);
       pass.SetBindGroup(2, d.figure_group);
