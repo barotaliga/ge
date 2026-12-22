@@ -32,7 +32,7 @@ inline bool read_file(const std::filesystem::path& path, std::vector<uint8_t>& o
   in.seekg(0, std::ios::beg);
   if (size > 0) {
     out.resize(static_cast<size_t>(size));
-    in.read(reinterpret_cast<char*>(out.data()), size);
+    in.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(size));
     out.resize(static_cast<size_t>(in.gcount()));
     if (in.gcount() == size) return true;
     out.clear();
