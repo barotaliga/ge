@@ -1,10 +1,13 @@
 name: Save a compiler cache
 description: >
-  Saves .cache/ccache under <name>-<commit> and deletes main's older caches of that name but one.
+  Saves .cache/ccache under <name>-<commit> and deletes main's older caches of that name, all but `keep`.
 inputs:
   name:
     description: The cache's name, which its key starts with
     required: true
+  keep:
+    description: How many of the newest stay, this one counted
+    default: "2"
 runs:
   using: composite
   steps:
@@ -13,15 +16,16 @@ runs:
         path: .cache/ccache
         key: ${{ inputs.name }}-${{ github.sha }}
     # The repository's caches share 10 GB, and past it GitHub drops the longest unread, the daily
-    # run's among them: the two newest of this name are kept (a queue run may be reading the older).
+    # run's among them. Two of a name are kept where a queue run may be reading the older one.
     - shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
         REPO: ${{ github.repository }}
         NAME: ${{ inputs.name }}
+        KEEP: ${{ inputs.keep }}
       run: |
         gh api -X GET "repos/$REPO/actions/caches" -f key="$NAME-" -f ref=refs/heads/main \
-          -f sort=created_at -f direction=desc -f per_page=100 --jq '.actions_caches[2:][].id' |
+          -f sort=created_at -f direction=desc -f per_page=100 --jq ".actions_caches[$KEEP:][].id" |
           while read -r id; do
             gh api -X DELETE "repos/$REPO/actions/caches/$id" > /dev/null || true
           done

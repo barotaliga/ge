@@ -18,6 +18,11 @@ inputs:
   shares:
     description: How many shares there are
     required: true
+  root:
+    description: >
+      Where the checkout is built, for entries another machine reads: its path is in some compile
+      lines (a test's GE_SOURCE_DIR), so it is the reader's. The workspace itself when empty.
+    default: ""
   days:
     description: How long the artifact is kept
     default: "1"
@@ -35,7 +40,13 @@ runs:
         PRESET: ${{ inputs.preset }}
         SHARE: ${{ inputs.share }}
         SHARES: ${{ inputs.shares }}
+        ROOT: ${{ inputs.root }}
       run: |
+        if [[ -n "$ROOT" ]]; then
+          sudo mkdir -p "$ROOT"
+          sudo mount --bind "$GITHUB_WORKSPACE" "$ROOT"
+          cd "$ROOT"
+        fi
         ccache --zero-stats
         cmake --preset "$PRESET"
         BUILD="build/$PRESET" tools/queue-build.sh used "$SHARE" "$SHARES" "$RUNNER_TEMP/entries"
