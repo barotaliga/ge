@@ -201,6 +201,25 @@ TEST(what_is_thrown_points_the_way_it_flies) {
   CHECK(name_of(book, s.models[0]) == "models/ammo/rocket/rocket.md3");
 }
 
+TEST(what_is_solid_and_upright_is_a_body_but_not_the_viewer) {
+  const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
+  gc::RtcwEntityState crate = told(95, 0), brush = told(96, 0), ghost = told(97, 0);
+  crate.solid = 18 | (24 << 8) | (80 << 16);
+  crate.pos.base[0] = 100;
+  brush.solid = 0xffffff;
+  const cl::RtcwScene s = drawn(book, {crate, brush, ghost});
+  CHECK(s.bodies.size() == size_t{1});
+  if (s.bodies.empty()) return;
+  CHECK(s.bodies[0].least[0] == 82 && s.bodies[0].most[0] == 118);
+  CHECK(s.bodies[0].least[2] == -24 && s.bodies[0].most[2] == 48);
+  std::vector<gc::RtcwEntityState> all{crate};
+  cl::RtcwSceneIn in;
+  in.entities = all, in.own_client = 95;
+  cl::RtcwScene own;
+  cl::rtcw_scene(book, in, &own);
+  CHECK(own.bodies.empty());
+}
+
 TEST(a_glow_keeps_its_colour_and_size) {
   const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
   gc::RtcwEntityState lamp = told(95, 17);

@@ -386,7 +386,8 @@ void rtcw_items_frame(RtcwGameRules& r) {
 }
 
 void rtcw_items_reached(RtcwGameRules& r, int32_t slot) {
-  constexpr float kAhead = 44, kBehind = 50, kAside = 36;
+  constexpr float kAside = 36;
+  const float ahead = r.game.single() ? 44 : kAside, behind = r.game.single() ? 50 : kAside;
   if (r.game.single() && slot != 0) return;
   if (std::atoi(g3::info_get(r.seats[size_t(slot)].info, "cg_autoactivate").c_str()) == 0) return;
   const float(&at)[3] = r.game.clients[size_t(slot)].origin;
@@ -396,7 +397,7 @@ void rtcw_items_reached(RtcwGameRules& r, int32_t slot) {
     float lies[3];
     rtcw_path_at(r.game.ents[size_t(i.entity)].s.pos, r.game.level_time, lies);
     const float dx = at[0] - lies[0];
-    if (dx <= kAhead && dx >= -kBehind && std::fabs(at[1] - lies[1]) <= kAside &&
+    if (dx <= ahead && dx >= -behind && std::fabs(at[1] - lies[1]) <= kAside &&
         std::fabs(at[2] - lies[2]) <= kAside)
       near.push_back(i.entity);
   }

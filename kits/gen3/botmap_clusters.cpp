@@ -73,15 +73,20 @@ struct Side {
   std::vector<int32_t> faces, beyond;
 };
 
-// Whether `areas` hang together over open faces among themselves.
+// Whether `areas` (in number order, each once) hang together over open faces among themselves.
 bool joined(const Aas& aas, const std::vector<int32_t>& areas) {
   if (areas.size() <= 1) return !areas.empty();
-  std::vector<int32_t> seen{areas.front()};
+  std::vector<char> met(areas.size(), 0);
+  std::vector<size_t> seen{0};
+  met[0] = 1;
   for (size_t k = 0; k < seen.size(); ++k)
-    open_faces(aas, seen[k], [&](int32_t, const AasFace&, int32_t beyond) {
-      if (std::find(areas.begin(), areas.end(), beyond) != areas.end() &&
-          std::find(seen.begin(), seen.end(), beyond) == seen.end())
-        seen.push_back(beyond);
+    open_faces(aas, areas[seen[k]], [&](int32_t, const AasFace&, int32_t beyond) {
+      const auto it = std::lower_bound(areas.begin(), areas.end(), beyond);
+      if (it == areas.end() || *it != beyond) return;
+      const auto at = static_cast<size_t>(it - areas.begin());
+      if (met[at] != 0) return;
+      met[at] = 1;
+      seen.push_back(at);
     });
   return seen.size() == areas.size();
 }
@@ -94,24 +99,29 @@ void edges_of(const Aas& aas, int32_t face, std::vector<int32_t>& out) {
         std::abs(aas.edge_index[(static_cast<size_t>(f.first_edge) + static_cast<size_t>(e))]));
 }
 
-// The areas a doorway at `area` is made of, or none when there is no doorway there.
-std::vector<int32_t> doorway_at(const Aas& aas, int32_t area) {
+// The areas a doorway at `area` is made of, or none when there is no doorway there. `tucked_by` has
+// a number an area, 0 before the first call: the last call's area that took it in.
+std::vector<int32_t> doorway_at(const Aas& aas, int32_t area, std::vector<int32_t>& tucked_by) {
   const AasAreaSettings& s = aas.settings[static_cast<size_t>(area)];
   if ((s.contents & kAasClusterPortal) != 0 || (s.flags & kAasGrounded) == 0) return {};
   // The slots tucked beside it: areas fitting fewer bodies, and the air stacked over it under the
   // lintel, and theirs in turn.
   std::vector<int32_t> tucked{area};
+  const auto taken = [&](int32_t a) { return tucked_by[static_cast<size_t>(a)] == area; };
+  tucked_by[static_cast<size_t>(area)] = area;
   for (size_t k = 0; k < tucked.size(); ++k) {
     const int32_t here = aas.settings[static_cast<size_t>(tucked[k])].presence;
     open_faces(aas, tucked[k], [&](int32_t, const AasFace& face, int32_t beyond) {
       const AasAreaSettings& b = aas.settings[static_cast<size_t>(beyond)];
       const int32_t there = b.presence;
       const bool fewer = (here & ~there) != 0 && (there & ~here) == 0;
-      const bool over = std::abs(aas.planes[static_cast<size_t>(face.plane)].normal.z) > kLevel &&
-                        (b.flags & kAasGrounded) == 0;
-      if ((fewer || over) && tucked.size() < kMostTucked &&
-          std::find(tucked.begin(), tucked.end(), beyond) == tucked.end())
-        tucked.push_back(beyond);
+      if (tucked.size() >= kMostTucked || taken(beyond) ||
+          (!fewer && (b.flags & kAasGrounded) != 0))
+        return;
+      const bool over = std::abs(aas.planes[static_cast<size_t>(face.plane)].normal.z) > kLevel;
+      if (!fewer && !over) return;
+      tucked_by[static_cast<size_t>(beyond)] = area;
+      tucked.push_back(beyond);
     });
   }
   std::array<Side, 2> sides;
@@ -119,7 +129,7 @@ std::vector<int32_t> doorway_at(const Aas& aas, int32_t area) {
   for (const int32_t member : tucked) {
     std::array<int32_t, 2> on{};
     open_faces(aas, member, [&](int32_t f, const AasFace& face, int32_t beyond) {
-      if (!fits || std::find(tucked.begin(), tucked.end(), beyond) != tucked.end()) return;
+      if (!fits || taken(beyond)) return;
       if (is_doorway(aas, beyond)) {
         fits = false;
         return;
@@ -133,13 +143,16 @@ std::vector<int32_t> doorway_at(const Aas& aas, int32_t area) {
       }
       side->plane = pair;
       side->faces.push_back(f);
-      if (std::find(side->beyond.begin(), side->beyond.end(), beyond) == side->beyond.end())
-        side->beyond.push_back(beyond);
+      side->beyond.push_back(beyond);
       ++on[static_cast<size_t>(side - sides.begin())];
     });
     if (!fits || on[0] == 0 || on[1] == 0) return {};
   }
-  if (!joined(aas, sides[0].beyond) || !joined(aas, sides[1].beyond)) return {};
+  for (Side& d : sides) {
+    std::sort(d.beyond.begin(), d.beyond.end());
+    d.beyond.erase(std::unique(d.beyond.begin(), d.beyond.end()), d.beyond.end());
+    if (!joined(aas, d.beyond)) return {};
+  }
   std::vector<int32_t> front_edges, back_edges;
   for (const int32_t f : sides[0].faces) edges_of(aas, f, front_edges);
   for (const int32_t f : sides[1].faces) edges_of(aas, f, back_edges);
@@ -385,8 +398,9 @@ bool botmap_clusters(Aas& aas, BotClusters& out, const ge::brush::mapc::Onward& 
   const auto n = static_cast<int32_t>(aas.areas.size());
   for (int32_t a = 1; a < n; ++a) aas.settings[static_cast<size_t>(a)].contents &= ~kDoorway;
   std::vector<bool> shaped(static_cast<size_t>(n), false);
+  std::vector<int32_t> tucked_by(static_cast<size_t>(n), 0);
   for (int32_t a = 1; a < n; ++a)
-    for (const int32_t member : doorway_at(aas, a)) {
+    for (const int32_t member : doorway_at(aas, a, tucked_by)) {
       aas.settings[static_cast<size_t>(member)].contents |= kDoorway;
       shaped[static_cast<size_t>(member)] = true;
       ++out.doorways;

@@ -30,7 +30,12 @@
 #include "brush/md4.hpp"
 #include "console/cvar.hpp"
 #include "gen3/lines.hpp"
+#include "gen3/map_line.hpp"
+#include "gen3/masters.hpp"
+#include "gen3/match_log.hpp"
 #include "gen3/oob.hpp"
+#include "gen3/server_desk.hpp"
+#include "gen3/server_settings.hpp"
 #include "gen3/text.hpp"
 #include "net/address.hpp"
 #include "net/transport.hpp"
@@ -42,6 +47,7 @@
 #include "shooters_edge/client/hot_append.hpp"
 #include "shooters_edge/client/installs.hpp"
 #include "shooters_edge/client/remix.hpp"
+#include "shooters_edge/net/gen3_packs_told.hpp"
 #include "shooters_edge/net/live_settings.hpp"
 #include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/net/native.hpp"
@@ -76,18 +82,6 @@ constexpr gs::GameRule kRules[] = {
      "0: no cheats (the default); 1: cheats, set at start", false, "devmap sv_cheats"},
 };
 
-// The match log kept as a file (g_log under the base folder; "" keeps none), each write pushed
-// to the disk at once when g_logsync is on.
-struct MatchLog {
-  std::string name = "games.log";
-  std::string folder;  // where it is written: the root's base folder
-  std::string open;    // the path `file` is open on
-  std::ofstream file;
-  const sv::Q3Game* of = nullptr;  // the match `at` counts in
-  size_t at = 0;                   // how much of its log is written
-  bool sync = false;
-};
-
 struct Game {
   con::Cvars cvars{true};
   gc::content::SearchPath files;
@@ -98,48 +92,24 @@ struct Game {
   std::unique_ptr<Q3ServeLevel> level;
   ge::net::Transport idle;  // an offline game's port: nothing comes, nothing leaves
   bool open = false;
-  int32_t fps = 20;
-  std::vector<std::string> rotation;  // sv_maprotation's maps, after the first
-  size_t rotation_at = 0;
+  ge::gen3::ServerSettings set;    // the server's own settings (gen3/server_settings.hpp)
+  ge::gen3::ServerDesk desk;       // what its console answers (gen3/server_desk.hpp)
+  ge::gen3::MapRotation rotation;  // sv_maprotation's maps, after the first
   std::string first_map;
-  std::vector<std::string> said;          // the console's lines the core has not printed yet
-  std::string fault_told;                 // the rules' fault the core was told of
-  std::string masters[5];                 // sv_master1..5: "host[:port]" each, "" none
-  std::string masters_read;               // the five as last resolved
-  std::vector<std::string> master_names;  // each resolved one's name, beside `beats.masters`
-  ge::gen3::Beats beats;
-  int32_t max_rate = 0;     // sv_maxrate
-  bool pure = true;         // sv_pure, from the next map
-  bool listed = true;       // sv_public: the masters told it is up
-  bool sends = false;       // sv_allowdownload
-  bool lan_unpaced = true;  // sv_lanforcerate
-  bool flood_protect = true;
+  std::vector<std::string> said;           // the console's lines the core has not printed yet
+  std::string fault_told;                  // the rules' fault the core was told of
+  ge::gen3::ToldMasters masters;           // gen3/masters.hpp
   bool remix = false, remix_packs = true;  // cr_enabled, cr_expansions (`installs` below)
-  // sv_minping, sv_maxping (ms); sv_timeout, sv_zombietime, sv_reconnectlimit (s); sv_floodprotect
-  int32_t min_ping = 0, max_ping = 0, timeout_s = 200, zombie_s = 2, reconnect_s = 3;
-  bool beat_asked = false;     // `heartbeat`: the masters told at the next pass
-  bool kill = false;           // sv_killserver: everyone is let go at the next pass
   bool single_player = false;  // ui_singlePlayerActive: no challenge and no info ask answered
-  // sv_mapstart: the lines run once a match a `map` line (or the server's start) began is up, the
-  // bots a hosting page seats by name; due from that line until the level's first pass.
-  std::string map_start;
+  // `set.map_start` is due from the line that began a match until the level's first pass.
   bool map_start_due = false;
-  bool show_packets = false, show_drop = false;  // showpackets, showdrop
-  int32_t pad_packets = 0;                       // sv_padpackets
-  bool pure_said = false;  // the console was told why the packs are not checked
-  bool closing = false;    // the line a match's end runs is being run: a map it names is the next
-  int32_t reserved = 0;    // sv_privateclients
-  std::string reserved_password;  // sv_privatepassword
-  std::string keywords;           // sv_keywords
+  bool closing = false;  // the line a match's end runs is being run: a map it names is the next
   // Classic remix (`cr_enabled`): the installs of the games whose maps are played when this game's
   // files hold none by the name (`fs_basedir_q1`, `fs_basedir_q2`), with their mission packs' maps
   // while `cr_expansions`.
   std::string installs[2];
-  std::string mod;  // the mod folder ("" the base game alone)
-  // The map packs levels were played out of, by the alias clients fetch them under
-  // (q3_packs.hpp `ge::gen3::map_pack_alias`, ".pk3" on): kept while the server runs, since a pack
-  // going down to a client is sent from these bytes; replaced only when the pack itself changed.
-  std::vector<std::pair<std::string, std::vector<uint8_t>>> map_packs;
+  std::string mod;       // the mod folder ("" the base game alone)
+  ToldPacks told_packs;  // the packs clients are told and sent (net/gen3_packs_told.hpp)
   int64_t clock_us = 0;  // an offline game's
   uint64_t maps_served = 0;
   // The broadcast (q3_serve_tv.hpp): written through the core's hooks, which hold the game
@@ -147,7 +117,7 @@ struct Game {
   std::unique_ptr<Q3ServeTv> tv = std::make_unique<Q3ServeTv>();
   Q3Serve* serve_ptr = &serve;
   bool reported = false;  // this match's report was handed to the core
-  MatchLog log;
+  ge::gen3::MatchLog log;
   // The server's own bots (q3_serve_bots.hpp), on the server's own rules only: a mod's compiled
   // rules seat theirs themselves.
   Q3ServeBots bots;
@@ -189,8 +159,6 @@ inline std::function<bool(std::string_view, std::string&)> recorded_reader(Game&
 inline Game& of(void* g) { return *static_cast<Game*>(g); }
 inline const Game& of(const void* g) { return *static_cast<const Game*>(g); }
 
-constexpr int32_t kClockEndMs = 0x70000000;  // about 21 days
-
 bool run_own(Game& g, std::string_view line);
 bool console_line(void* game, const std::string& line);
 bool configured(void* game, const gs::ServerConfig& c, std::string& error);
@@ -204,10 +172,11 @@ bool repo_waits(Game& g, const std::string& name, std::function<void(Game&)> the
 void repo_step(Game& g);
 std::span<const gs::GameRule> all_rules();
 std::string text_of(const Game& g, std::string_view name);
-// The server's own settings (q3_dedicated_settings.cpp) bound to `g`, the rules' being bound.
+// What this game's server settings start from, and all of them (q3_dedicated_settings.cpp) bound
+// to `g`, the rules' being bound.
+ge::gen3::ServerDefaults server_defaults();
 void bind_server_settings(Game& g);
 void next_map(Game& g);
-void empty_server(Game& g, const std::string& told);
 bool open_on(Game& g, ge::net::Transport& port, std::string& error);
 void* create(const gs::ServerConfig& c, std::string& error);
 void destroy(void* g);
