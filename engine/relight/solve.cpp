@@ -97,6 +97,9 @@ struct Solver {
   std::vector<std::array<float, 3>> lean;       // each corner's: the way its light comes from
   std::vector<float> gain;                      // at each corner (keep_mood); empty: 1
   std::vector<std::array<float, 3>> left;       // the light no lamp explains, at each corner
+  std::vector<float> open_sky;                  // the share of each corner's view that is sky
+  std::vector<LearnTile>* lessons = nullptr;    // learning: every lamp each tile sees
+  bool learnt = false;                          // the lamps' colours came out of the lightmap
   size_t workers = 0;
   bool sky_face(uint32_t tri) const { return scene.materials[scene.tri_material[tri]].sky; }
 
@@ -123,6 +126,27 @@ struct Solver {
       a.at.radius = static_cast<float>(a.sun ? l.radius * wide * kSunAway : l.radius);
       asked.push_back(a);
     }
+  }
+
+  // Everything the lamps are asked against: the tiles, the trees, the corners.
+  void prepare() {
+    workers = spec.workers ? spec.workers : crew_size();
+    build_lattice(scene, spec, field, lattice);
+    solid = bake::build_bvh(without_sky(scene));
+    for (uint32_t t = 0; t < scene.triangles() && !shut; t++) shut = sky_face(t);
+    whole = bake::build_bvh(scene);
+    ask();
+    work.resize(field.tiles.size());
+    corners();
+  }
+
+  void lamps() {
+    crew(field.tiles.size(), workers, [&](size_t from, size_t to) {
+      TilePoints pts;
+      Blockers scratch;
+      std::vector<Took> took;
+      for (size_t t = from; t < to; t++) tile_lamps(static_cast<uint32_t>(t), pts, scratch, took);
+    });
   }
 
   // The light lamp `i` gives point p of a face turned to n, per unit of its colour and unshadowed.
@@ -258,6 +282,25 @@ struct Solver {
       one.weight = one.mean * a.colour;
       if (one.weight > spec.faint * 0.05) took.push_back(one);
     }
+    if (lessons != nullptr) {
+      LearnTile& l = (*lessons)[t];
+      l.area = static_cast<float>(pts.count);
+      for (const Took& one : took) {
+        double d2 = 0;
+        for (int k = 0; k < 3; k++) {
+          const double d = scene.lights[one.lamp].pos[k] - tile.centre[k];
+          d2 += d * d;
+        }
+        l.lamps.push_back({one.lamp, one.mean, static_cast<float>(std::sqrt(d2))});
+      }
+      float asks = 0;
+      sample_mood(pts, 10, [&](const float rgb[3]) {
+        for (size_t c = 0; c < 3; c++) l.want[c] += rgb[c];
+        asks++;
+      });
+      for (size_t c = 0; c < 3; c++) l.want[c] /= std::max(asks, 1.0f);
+      if (asks <= 0) l.area = 0;
+    }
     std::stable_sort(took.begin(), took.end(),
                      [](const Took& a, const Took& b) { return a.weight > b.weight; });
     Work& w = work[t];
@@ -293,14 +336,21 @@ struct Solver {
     }
     crevices(sheet, pts, like, scratch, w);
     if (mood && spec.mood > 0) {
-      for (int k = 0; k < kAll; k += 2) {
-        if (!pts.used[k]) continue;
-        const double p[3] = {pts.p[k][0], pts.p[k][1], pts.p[k][2]};
-        float rgb[3];
-        if (!mood(pts.tri[k], p, rgb)) continue;
+      sample_mood(pts, 2, [&](const float rgb[3]) {
         for (size_t c = 0; c < 3; c++) w.mood[c] += rgb[c];
         w.moods++;
-      }
+      });
+    }
+  }
+
+  // The lightmap's light at every `step`th point of a tile that has any.
+  template <class Take>
+  void sample_mood(const TilePoints& pts, int step, const Take& take) const {
+    for (int k = 0; k < kAll; k += step) {
+      if (!pts.used[k]) continue;
+      const double p[3] = {pts.p[k][0], pts.p[k][1], pts.p[k][2]};
+      float rgb[3];
+      if (mood(pts.tri[k], p, rgb)) take(rgb);
     }
   }
 
@@ -370,6 +420,7 @@ struct Solver {
     std::vector<std::vector<Found>> links(field.nodes.size());
     still.assign(field.nodes.size(), {0, 0, 0});
     still_way.assign(field.nodes.size(), {0, 0, 0});
+    open_sky.assign(field.nodes.size(), 0);
     std::vector<uint8_t> blind(field.nodes.size(), 0);
     std::vector<uint32_t> sheet_of(field.nodes.size());
     for (const Tile& t : field.tiles)
@@ -380,7 +431,7 @@ struct Solver {
         const Node& node = field.nodes[i];
         const Sheet& sh = field.sheets[sheet_of[i]];
         hits.clear();
-        int good = 0;
+        int good = 0, open = 0;
         double light[3] = {0, 0, 0}, way[3] = {0, 0, 0};
         auto world = [&](uint32_t d, float out[3]) {
           for (int k = 0; k < 3; k++)
@@ -403,6 +454,7 @@ struct Solver {
           if (h.hit() ? !h.front && !sky_face(h.tri) : shut) continue;
           if (!h.hit() || sky_face(h.tri)) {
             good++;
+            open++;
             glow(scene.sky, r.d);
             continue;
           }
@@ -418,6 +470,7 @@ struct Solver {
         // A corner inside a wall, or all but: its neighbour's light is truer than what it glimpsed.
         blind[i] = good * 16 < static_cast<int>(dirs.size()) ? 1 : 0;
         if (good == 0) continue;
+        open_sky[i] = static_cast<float>(open) / static_cast<float>(good);
         for (size_t k = 0; k < 3; k++) {
           still[i][k] = static_cast<float>(light[k] / good);
           still_way[i][k] = static_cast<float>(way[k] / good);
@@ -461,6 +514,7 @@ struct Solver {
         blind[to] = 0;
         links[to] = links[from];
         still[to] = still[from];
+        open_sky[to] = open_sky[from];
         still_way[to] = still_way[from];
       }
     }
@@ -573,8 +627,9 @@ struct Solver {
         for (size_t k = 0; k < 3; k++) want[n][k] += work[t].mood[k];
       }
     }
-    // Two rounds of a tile's corners sharing: a metre or two of the wall.
-    for (int round = 0; round < 2; round++) {
+    // Two rounds of a tile's corners sharing: a metre or two of the wall. Lamps that learnt their
+    // strength from this very light are near it already, so what is left keeps its own shape.
+    for (int round = 0; round < (learnt ? 0 : 2); round++) {
       std::vector<double> o(ours.size(), 0), w(ours.size(), 0);
       std::vector<std::array<double, 3>> a(ours.size(), {0, 0, 0});
       for (const Tile& tile : field.tiles) {
@@ -602,7 +657,8 @@ struct Solver {
       double aim[3];
       for (size_t k = 0; k < 3; k++) aim[k] = want[n][k] / weigh[n];
       const double goal = lum(aim);
-      const double g = std::clamp(goal / std::max(mean, 1e-5), 0.35, 2.5);
+      // A lamp that learnt its strength everywhere else is wrong where the map has it dark.
+      const double g = std::clamp(goal / std::max(mean, 1e-5), learnt ? 0.1 : 0.35, 2.5);
       gain[n] = static_cast<float>(1 + (g - 1) * spec.mood);
       const double short_of = std::max(goal - mean * g, 0.0) * spec.mood / std::max(goal, 1e-6);
       for (size_t k = 0; k < 3; k++) left[n][k] = static_cast<float>(aim[k] * short_of);
@@ -684,27 +740,111 @@ double lamp_turn(const bake::Light& light, double off, double dist) {
   return (off + glow) / (dist + glow);
 }
 
-Field build_field(const bake::Scene& scene, const Spec& spec, const MoodSample& mood, Stats* stats,
-                  double (*now_ms)()) {
+namespace {
+
+// The lamps' colours and the sky's out of the lightmap, over tiles three times as wide as the
+// field's. The bounce hangs on the colours sought, so it is worked out again as they settle.
+Learnt learn(const bake::Scene& given, const Spec& spec, const MoodSample& mood) {
+  constexpr int kPasses = 3;
+  constexpr double kFarther = 2.5, kFar = 12;  // how far past its reach a lamp is looked for, m
+  bake::Scene scene = given;
+  Spec wide = spec;
+  wide.spacing = spec.spacing * 3;
+  wide.lamp_samples = 8;
+  wide.gather = 64;
+  wide.faint = spec.faint / 8;
+  Learnt from;
+  for (size_t i = 0; i < scene.lights.size(); i++) {
+    bake::Light& l = scene.lights[i];
+    LearntLamp lamp;
+    std::copy(l.colour, l.colour + 3, lamp.colour.begin());
+    lamp.core = l.core;
+    lamp.reach = l.reach;
+    from.lamps.push_back(lamp);
+    if (l.reach > 0) l.reach = std::max(l.reach * kFarther, kFar);
+  }
+  for (size_t k = 0; k < 3; k++) from.sky[k] = scene.sky[k];
+  Learnt at = from;
+  Field field;
+  Solver s(scene, wide, mood, field);
+  std::vector<LearnTile> tiles;
+  s.lessons = &tiles;
+  s.prepare();
+  // One said to be faint may be anything but.
+  for (Asked& a : s.asked) a.colour = a.colour > 0 ? std::max(a.colour, 1.0) : 0;
+  std::vector<std::array<float, 3>> light;
+  const auto see = [&] {
+    tiles.assign(field.tiles.size(), {});
+    s.lamps();
+  };
+  const auto bounce = [&] {
+    light.assign(tiles.size(), {});
+    for (size_t t = 0; t < tiles.size(); t++)
+      for (const LearnTile::Lit& l : tiles[t].lamps)
+        for (size_t k = 0; k < 3; k++)
+          light[t][k] += static_cast<float>(at.lamps[l.lamp].colour[k] * l.light);
+    s.bounce(light);
+    for (size_t t = 0; t < tiles.size(); t++) {
+      LearnTile& tile = tiles[t];
+      tile.sky = 0;
+      tile.rest = {0, 0, 0};
+      for (const uint32_t n : field.tiles[t].node) {
+        tile.sky += s.open_sky[n] / 4;
+        for (size_t k = 0; k < 3; k++)
+          tile.rest[k] += (field.nodes[n].light[k] - s.open_sky[n] * scene.sky[k]) / 4;
+      }
+    }
+  };
+  const auto fit = [&] {
+    learn_lamps(tiles, from, spec.learn, at);
+    for (size_t n = 0; n < s.still.size(); n++)
+      for (size_t k = 0; k < 3; k++)
+        s.still[n][k] += s.open_sky[n] * static_cast<float>(at.sky[k] - scene.sky[k]);
+    for (size_t k = 0; k < 3; k++) scene.sky[k] = static_cast<float>(at.sky[k]);
+  };
+  see();
+  s.gather();
+  for (int pass = 0; pass < kPasses; pass++) {
+    bounce();
+    fit();
+  }
+  learn_falling(tiles, scene.lights, spec.learn, at);
+  for (size_t i = 0; i < scene.lights.size(); i++) {
+    scene.lights[i].core = at.lamps[i].core;
+    scene.lights[i].reach = at.lamps[i].reach;
+    from.lamps[i].colour = at.lamps[i].colour;
+  }
+  // Seen again as they now are.
+  s.asked.clear();
+  s.ask();
+  for (Asked& a : s.asked) a.colour = std::max(a.colour, 1.0);
+  see();
+  for (int pass = 0; pass < kPasses; pass++) {
+    bounce();
+    fit();
+  }
+  dim_near(tiles, at);
+  return at;
+}
+
+void learnt_lamp(const Learnt& learnt, size_t i, bake::Light& l) {
+  if (i >= learnt.lamps.size()) return;
+  const LearntLamp& lamp = learnt.lamps[i];
+  std::copy(lamp.colour.begin(), lamp.colour.end(), l.colour);
+  l.core = lamp.core;
+  l.reach = lamp.reach;
+}
+
+Field solve(const bake::Scene& scene, const Spec& spec, const MoodSample& mood, bool learnt,
+            Stats* stats, double (*now_ms)()) {
   Field field;
   auto now = [&] { return now_ms != nullptr ? now_ms() : 0.0; };
   const double t0 = now();
   Solver s(scene, spec, mood, field);
-  s.workers = spec.workers ? spec.workers : crew_size();
-  build_lattice(scene, spec, field, s.lattice);
-  s.solid = bake::build_bvh(without_sky(scene));
-  for (uint32_t t = 0; t < scene.triangles() && !s.shut; t++) s.shut = s.sky_face(t);
-  s.whole = bake::build_bvh(scene);
-  s.ask();
-  s.work.resize(field.tiles.size());
-  s.corners();
+  s.learnt = learnt;
+  s.prepare();
   const double t1 = now();
-  crew(field.tiles.size(), s.workers, [&](size_t from, size_t to) {
-    TilePoints pts;
-    Blockers scratch;
-    std::vector<Took> took;
-    for (size_t t = from; t < to; t++) s.tile_lamps(static_cast<uint32_t>(t), pts, scratch, took);
-  });
+  s.lamps();
   const double t2 = now();
   s.gather();
   const double t3 = now();
@@ -725,6 +865,30 @@ Field build_field(const bake::Scene& scene, const Spec& spec, const MoodSample& 
     stats->ms_finish = now() - t3;
   }
   return field;
+}
+
+}  // namespace
+
+bake::Light field_lamp(const Field& field, std::span<const bake::Light> lights, size_t i) {
+  bake::Light l = lights[i];
+  learnt_lamp(field.learnt, i, l);
+  return l;
+}
+
+Field build_field(const bake::Scene& scene, const Spec& spec, const MoodSample& mood, Stats* stats,
+                  double (*now_ms)()) {
+  if (mood && spec.learn > 0) {
+    Learnt learnt = learn(scene, spec, mood);
+    bake::Scene lit = scene;
+    for (size_t l = 0; l < lit.lights.size(); l++) learnt_lamp(learnt, l, lit.lights[l]);
+    for (size_t k = 0; k < 3; k++) lit.sky[k] = static_cast<float>(learnt.sky[k]);
+    Spec known = spec;
+    known.learn = 0;
+    Field out = solve(lit, known, mood, true, stats, now_ms);
+    out.learnt = std::move(learnt);
+    return out;
+  }
+  return solve(scene, spec, mood, false, stats, now_ms);
 }
 
 }  // namespace ge::relight

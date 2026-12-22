@@ -26,7 +26,7 @@ namespace ge::relight {
 
 // One more whenever a field's meaning or the solver's answer changes: a kept field is then refused
 // and worked out again.
-inline constexpr uint32_t kFieldVersion = 2;
+inline constexpr uint32_t kFieldVersion = 3;
 
 std::vector<uint8_t> write_field(const Field& field);
 // False with `why` (what is wrong and what to do) and `field` empty.

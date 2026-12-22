@@ -163,7 +163,8 @@ void set_relight_field(gpu::Device& device, Relight& r, const relight::Field& fi
                        std::span<const bake::Light> lamps) {
   r.tiles = static_cast<uint32_t>(field.tiles.size());
   r.nodes = static_cast<uint32_t>(field.nodes.size());
-  r.still.assign(lamps.begin(), lamps.end());
+  r.still.clear();
+  for (size_t i = 0; i < lamps.size(); i++) r.still.push_back(relight::field_lamp(field, lamps, i));
   r.level.assign(lamps.size(), 1.0f);
   r.bounce_left = 0;
   r.changed = true;

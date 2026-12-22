@@ -46,7 +46,7 @@ void field_light(const Field& field, const bake::Scene& scene, uint32_t tri, con
           a[c];
   around(kPoints, w, a);
   for (int s = 0; s < tile.named; s++) {
-    const bake::Light& l = scene.lights[tile.lamps[s]];
+    const bake::Light l = field_lamp(field, scene.lights, tile.lamps[s]);
     double seen = 1;
     if (s < tile.partial) {
       seen = 0;

@@ -1481,6 +1481,13 @@ out at the pixel, every frame, from the lamps as they are now.
 - **The mood** (`Spec::mood`). 0, the default, is the lamps' own light. 1 holds the field to a
   lightmap the map came with: as bright as it was over a metre or two, with the edges, the colour
   and the bounce the field's own.
+- **Lamps that learn** (`Spec::learn`, `relight/learn.hpp`). Many maps name their lamps but not how
+  bright each really was: that was their compiler's to say. Their lightmap holds the answer summed.
+  Taken apart over every tile a lamp reaches, by least squares with nothing below zero, it gives
+  back each lamp's colour, near limit and reach, and the sky's light. A lamp the lightmap shows
+  nothing of goes out. From then on the lamps decide as they do elsewhere, and the mood fills in
+  only what no named lamp explains. 0.03 suits such maps, with a mood of 1; 0, the default, takes
+  the lamps at their word. It costs about half as long again to work a map out.
 - **Kept in a file** (`relight/store.hpp`). `write_field` gives a field's bytes and `read_field` takes
   them back, refusing damage, another version and another scene; the caller's key names the map and
   the `Spec`. A field read back draws the picture the one written drew.

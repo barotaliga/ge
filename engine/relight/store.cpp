@@ -228,6 +228,13 @@ std::vector<uint8_t> write_field(const Field& field) {
     o.one(static_cast<uint16_t>(pack_link_weight(l.weight)));
     last = l.tile;
   }
+  o.one<uint64_t>(field.learnt.lamps.size());
+  for (const LearntLamp& l : field.learnt.lamps) {
+    for (const double x : l.colour) o.one(static_cast<float>(x));
+    o.one(static_cast<float>(l.core));
+    o.one(static_cast<float>(l.reach));
+  }
+  for (const double x : field.learnt.sky) o.one(static_cast<float>(x));
   const uint64_t length = o.bytes.size() - kHead,
                  sum = save::xxh64(o.bytes.data() + kHead, o.bytes.size() - kHead);
   const uint32_t head[4] = {kMark, kFieldVersion, kShape, 0};
@@ -293,7 +300,20 @@ bool read_field(std::span<const uint8_t> bytes, const bake::Scene& scene, Field&
     in.one(weight);
     field.links[i] = {last, unpack_link_weight(weight)};
   }
-  if (!in.done() || first != field.links.size() || !holds(field, scene))
+  const auto number = [&](double& x) {
+    float f = 0;
+    in.one(f);
+    x = f;
+  };
+  field.learnt.lamps.resize(in.count(20));
+  for (LearntLamp& l : field.learnt.lamps) {
+    for (double& x : l.colour) number(x);
+    number(l.core);
+    number(l.reach);
+  }
+  for (double& x : field.learnt.sky) number(x);
+  if (!in.done() || first != field.links.size() || !holds(field, scene) ||
+      (!field.learnt.lamps.empty() && field.learnt.lamps.size() != scene.lights.size()))
     return refuse("its parts do not fit together or are not this scene's (" +
                   std::to_string(scene.triangles()) + " triangles, " +
                   std::to_string(scene.lights.size()) + " lamps)");

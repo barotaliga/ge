@@ -1,0 +1,62 @@
+// WHAT A MAP'S OWN LIGHTMAP SAYS ITS LAMPS GIVE. A map names its lamps, but how bright each one is
+// was the map compiler's to say: by its falling-off, its panels' areas, its sky. The lightmap holds
+// the answer summed. Taken apart over every tile a lamp reaches, it gives back each lamp's own
+// colour and strength and how far it carries (a long panel named by one lamp falls off slower than
+// a bulb), and the sky's light; from then on the lamps decide.
+//
+// ge:summary Each lamp's colour and reach and the sky's light, worked back out of a map's baked light
+// ge:keywords relight learn lamps lightmap inverse least-squares calibrate strength colour sky
+// ge:keywords falling-off
+// ge:skill render
+// ge:test tests/relight_field_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "bake/scene.hpp"
+
+namespace ge::relight {
+
+struct LearnTile {
+  struct Lit {
+    uint32_t lamp;
+    float light;  // the mean light it gives here, per unit of its colour
+    float dist;   // m
+  };
+  std::vector<Lit> lamps;       // the lamps it sees
+  float sky = 0;                // the share of its view that is open sky
+  float area = 0;               // cells
+  std::array<float, 3> want{};  // the lightmap's light, mean
+  std::array<float, 3> rest{};  // what neither lamps nor the open sky gives
+};
+
+struct LearntLamp {
+  std::array<double, 3> colour{};
+  double core = 0, reach = 0;
+};
+
+struct Learnt {
+  std::vector<LearntLamp> lamps;
+  std::array<double, 3> sky{};
+};
+
+// Moves the colours of `at` to those that come nearest `want` over all tiles, no light below zero;
+// an error counts for more in the dark, as the eye weighs it, but not so much that no lamp dares to
+// shine. `hold`: how hard a lamp keeps to `from`, 0..1: what one that few tiles see, or that always
+// shines beside another, is decided by.
+void learn_lamps(const std::vector<LearnTile>& tiles, const Learnt& from, double hold, Learnt& at);
+
+// Gives each lamp of `at` the near limit and the reach that, with the colour that suits them, come
+// nearest what the other lamps leave over. The tiles hold its light as `lights` has it.
+void learn_falling(const std::vector<LearnTile>& tiles, std::span<const bake::Light> lights,
+                   double hold, Learnt& at);
+
+// Widens each lamp's near limit until it lights even its nearest tile not much brighter than the
+// brightest it reaches: a lightmap stops at white, and what it cut off right under a lamp is not to
+// come back. A lamp that hangs far from everything keeps its own.
+void dim_near(const std::vector<LearnTile>& tiles, Learnt& at);
+
+}  // namespace ge::relight
