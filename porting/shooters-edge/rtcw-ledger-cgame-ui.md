@@ -94,8 +94,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_bobroll | cg_bobroll "0.002" (archive) | roll view bob | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_autoactivate | cg_autoactivate "1" (archive) | pick up items by walking over them instead of with the use key | game | done | registered in rtcw/client/rtcw_own_hands |
 | cvar.cg_emptyswitch | SP: cg_emptyswitch "0" (archive) | switch weapons automatically when the current one is empty | game | not-taken | the setting changes nothing in the game |
-| cvar.cg_particleDist | SP: cg_particleDist "1024" (archive) | distance beyond which particles are not drawn | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_particleLOD | SP: cg_particleLOD "0" (archive) | particle level of detail (thins particle effects) | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_particleDist | SP: cg_particleDist "1024" (archive) | distance beyond which particles are not drawn | game | done | rtcw/client/rtcw_effects, read by rtcw_puff's and rtcw_snow's looks |
+| cvar.cg_particleLOD | SP: cg_particleLOD "0" (archive) | particle level of detail (thins particle effects) | game | done | rtcw/client/rtcw_effects; the same puffs stay from frame to frame (gpu_rtcw_air) |
 | cvar.cg_useSuggestedWeapons | SP: cg_useSuggestedWeapons "1" (archive) | switch to the weapon the game suggests on pickup (EV_SUGGESTWEAP) | game | not-taken | the setting changes nothing in the game |
 | cvar.cg_swingSpeed | cg_swingSpeed "0.1" (cheat) | speed at which the torso and legs swing to the view yaw (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_bloodTime | cg_bloodTime "120" (archive) | seconds blood marks stay | game | done | rtcw/client/rtcw_effects.cpp |
@@ -127,7 +127,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_deferPlayers | cg_deferPlayers "1" (archive) | defer loading new player models until a safe moment | game | done | rtcw/client/rtcw_demo_play_state |
 | cvar.cg_drawTeamOverlay | cg_drawTeamOverlay "0"/"2" (archive) | team overlay of team mates' health, armour and place (0 off, 1 upper right, 2 lower right) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_stats | cg_stats "0" (none) | print client frame statistics | game | not-taken | a developer's test word or setting: our labs and logs do it |
-| cvar.cg_blinktime | cg_blinktime "100" (archive) | ms between eye blinks on player heads | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_blinktime | cg_blinktime "100" (archive) | ms between eye blinks on player heads | game | done | rtcw/client/rtcw_effects, into rtcw_figure_motion |
 | cvar.g_enableBreath | g_enableBreath "1" (serverinfo) | server rule (read by the client) for cold breath fog from players | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_cameraOrbit | cg_cameraOrbit "0" (cheat) | orbit the camera around the player (cheat; set by the orbit commands) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_cameraOrbitDelay | cg_cameraOrbitDelay "50" (archive) | ms between camera orbit steps | game | missing | rank 2: no RTCW client game; cvar not registered |
@@ -449,7 +449,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.bats | EV_BATS | a swarm of bats | game | not-taken | the particle swarm that sends it is on no map; func_bats is rtcw_game_bats |
 | ev.bats_updateposition | EV_BATS_UPDATEPOSITION | move the bat swarm | game | not-taken | as ev.bats |
 | ev.bats_death | EV_BATS_DEATH | a bat dies | game | not-taken | as ev.bats |
-| ev.explode | EV_EXPLODE | breakable entity explodes into debris of its material | game | done | rtcw/client/rtcw_debris.cpp: its pieces by stuff and mass, wearing its own picture; no bounce sound, no harm to the player by falling rock |
+| ev.explode | EV_EXPLODE | breakable entity explodes into debris of its material | game | done | rtcw/client/rtcw_debris.cpp: its pieces by stuff and mass, wearing its own picture; rock is heard as it lands; what falls on the player in the campaign hurts (rtcw_effect_told) |
 | ev.effect | EV_EFFECT | scripted effect: explosion, debris, sound | game | done | rtcw/client/rtcw_hits.cpp: blast, fire, smoke, rubble, chips |
 | ev.mortarefx | EV_MORTAREFX | mortar firing effect | game | done | rtcw/client/rtcw_hits.cpp (lobbed); told by rtcw/server/rtcw_game_devices.cpp; seen on mp_beach |
 | ev.spinup | EV_SPINUP | Venom spin-up sound | game | done | rtcw/client/rtcw_event_sounds, rtcw_own_sounds, played by rtcw_demo_play_events |
@@ -688,11 +688,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.particles_bats | particles bats | bat swarms (SP crypts) | game | done | rtcw/client/rtcw_scene.cpp |
 | fx.particles_oil | particles oil | oil particles and oil slicks | game | done | rtcw/client/rtcw_blown.cpp: slicks and what leaks from pipes |
 | fx.particles_explosion | particles explosion | animated sprite explosions (explode1, expblue, blacksmokeanim) | game | done | rtcw/client/rtcw_puff.cpp, rtcw_hits.cpp |
-| fx.particle_types | particle types | particle kinds: weather, flat, smoke, rotate, turbulent weather, animated, bat, bleed, flat scale-up (and fade), flurry, impact smoke, bubble, turbulent bubble, sprite; cg_particleDist, cg_particleLOD, cg_wolfparticles | game | missing | rank 2: no RTCW client effects |
+| fx.particle_types | particle types | particle kinds: weather, flat, smoke, rotate, turbulent weather, animated, bat, bleed, flat scale-up (and fade), flurry, impact smoke, bubble, turbulent bubble, sprite; cg_particleDist, cg_particleLOD, cg_wolfparticles | game | done | rtcw_puff (smoke, dust, blood, bubbles), rtcw_snow (snow and rain), rtcw_flames, server/rtcw_game_bats and rtcw_scene (bats); each kind something in the game throws |
 | fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | partial | rtcw/client/rtcw_flames.cpp: the stream, pilot flame, burning bodies; the player's own too; its sounds and the harm a client tells are left |
 | fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | partial | rtcw/client/rtcw_trails.cpp; not sparks |
 | fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | done | rtcw/client/rtcw_mark.cpp, blood too; rtcw_effects.cpp |
-| fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | missing | rank 2: no RTCW client effects |
+| fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | done | rtcw_mark, rtcw_puff, rtcw_debris, rtcw_blood, rtcw_trails, rtcw_hits, rtcw_spirits (with the darkness when one reaches the player); the fuse sparks and the zombie's bats are asked for by nothing in the game |
 | fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | done | rtcw/client/rtcw_blood.cpp: the pieces of gibs.cfg from the joints; a body without joints throws none |
 | fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | done | rtcw/client/rtcw_debris.cpp; pieces go at once instead of thinning out |
 | fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | done | rtcw/client/rtcw_eye, called by rtcw_demo_play |
@@ -764,7 +764,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | pl.torso_legs | torso legs | torso and legs swing to the view yaw (cg_swingSpeed) | game | done | rtcw/client/rtcw_figure_motion.cpp: turn, feet_of, flinch; the speed is fixed (cg_swingSpeed is a cheat) |
 | pl.helmets | helmets | helmet (hat) that can be shot off and falls | game | done | rtcw/client/rtcw_blood.cpp, defs/rtcw_figure_pose.cpp |
 | pl.armor_parts | SP: armor parts | armour plates of heavy casts (protosoldier, supersoldier, heinrich, dark) drawn and shot off | game | done | rtcw/defs/rtcw_figure_armour |
-| pl.ghost | SP: ghost | ghost overlays for the beast and supersoldier | game | missing | rank 3: no RTCW player figure |
+| pl.ghost | SP: ghost | ghost overlays for the beast and supersoldier | game | done | rtcw/client/rtcw_spirits |
 | pl.weapon_on_hand | weapon on hand | third-person weapon at the hand tag, akimbo second weapon | game | done | rtcw/defs/rtcw_figure_load, rtcw_figure_pose, drawn by rtcw/client/gpu_rtcw_things |
 | pl.shadows | shadows | blob or stencil shadows (cg_shadows) | game | partial | rtcw/client/rtcw_shade.hpp: the blob shadows; not the stencil and projected kinds |
 | pl.deferred | deferred | deferred loading of player models (cg_deferPlayers, loaddeferred) | game | done | rtcw/client/rtcw_demo_play_state |

@@ -44,7 +44,8 @@
 namespace shooters_edge::client {
 
 struct RtcwFigureMotion {
-  int32_t seen_ms = -1;  // the last frame it was stepped on; -1: never
+  int32_t shuts_ms = 100;  // how long its eyes stay shut in a blink
+  int32_t seen_ms = -1;    // the last frame it was stepped on; -1: never
   ge::gen3::PartClock legs, torso;
   ge::gen3::Swing legs_yaw, torso_yaw, torso_pitch;
   ge::classic::RtcwHeadClock head;

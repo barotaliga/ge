@@ -440,6 +440,7 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   const Figure& fig = figures_[static_cast<size_t>(told.look)];
   gc::RtcwFigurePose pose;
   RtcwFigureMotion& motion = motions_[told.entity];
+  motion.shuts_ms = effects_.blink_ms;
   step_rtcw_motion(
       motion, told, fig.figure, now, [this] { return ge::core::int_in(dice_, 0, 32767); }, &pose);
   const std::vector<gc::RtcwHeldWeapon>& guns = fig.figure.files.skeletal ? skeletal_ : held_;
@@ -1113,7 +1114,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   hits_.add_marks(list_, scene->time_ms);
   shades_.add(list_);
   beams_.add_discs(list_);
-  air_.add(list_, eye, scene->time_ms, effects_.particles);
+  air_.add(list_, eye, scene->time_ms, effects_);
   hits_.add_flying(list_, eye, scene->time_ms);
   beams_.add(list_, eye);
   add_glows(eye, *scene);

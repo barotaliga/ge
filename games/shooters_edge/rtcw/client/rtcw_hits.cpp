@@ -622,6 +622,8 @@ void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwScen
   }
   hits.now_ms = now_ms;
   hits.marks.clear();
+  hits.sounds.clear();
+  hits.struck = 0;
   const auto over = [now_ms](const auto& it) { return now_ms > it.since_ms + it.for_ms; };
   std::erase_if(hits.streaks, over);
   std::erase_if(hits.rings, over);

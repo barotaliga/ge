@@ -40,6 +40,12 @@ constexpr Whole kWholes[] = {
      "0: none; 1: drawn (the default); 2, 3: none"},
     {"cg_coronas", &RtcwEffects::glows, "1", 0, 2, "The glow round a lamp you look towards.",
      "0: none; 1: near enough (cg_coronafardist; the default); 2: from any distance"},
+    {"cg_particleLOD", &RtcwEffects::particles_thin, "0", 0, 64,
+     "Thins out smoke, dust and falling snow, for speed.",
+     "0, 1: all of it (0 the default); more: one in so many"},
+    {"cg_blinktime", &RtcwEffects::blink_ms, "100", 0, 10000,
+     "How long eyes stay shut in a blink, in milliseconds.",
+     "0 and up: that long (100 the default)"},
 };
 
 }  // namespace
@@ -80,6 +86,15 @@ void add_rtcw_effect_cvars(con::Cvars& v, RtcwEffects& on) {
           .values = "0..65536: that far (1536 the default)",
           .related = "cg_coronas"},
          &on.glows_reach);
+  v.bind({.name = "cg_particleDist",
+          .fallback = "1024",
+          .flags = con::kArchive,
+          .help = "How far off smoke, dust and falling snow are still drawn, in map units.",
+          .min = 0,
+          .max = 65536,
+          .values = "0..65536: that far (1024 the default)",
+          .related = "cg_wolfparticles cg_particleLOD"},
+         &on.particles_reach);
   v.bind({.name = "cg_wolfparticles",
           .fallback = "1",
           .flags = con::kArchive,

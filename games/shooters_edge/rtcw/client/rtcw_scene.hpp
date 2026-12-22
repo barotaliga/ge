@@ -185,6 +185,7 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSceneWreck> wrecks;
   std::vector<RtcwHaunt> haunts;  // who may call spirits
   std::vector<RtcwGate> gates;    // that let one through
+  RtcwHead head;                  // the player's own; `rtcw_scene` leaves it as it is
 };
 
 struct RtcwSceneIn {

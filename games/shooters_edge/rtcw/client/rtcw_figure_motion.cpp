@@ -237,6 +237,7 @@ void step_rtcw_motion(RtcwFigureMotion& m, const RtcwSceneFigure& told, const gc
   gc::RtcwHeadStep step;
   step.now = now_ms;
   step.dead = told.dead;
+  step.blink_ms = m.shuts_ms;
   step.first =
       look.has_table && look.table.head_clip_count > 0 ? look.table.head_clips[0].first : 0;
   step.wide_mouth =
