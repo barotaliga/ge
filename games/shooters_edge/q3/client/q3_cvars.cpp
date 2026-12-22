@@ -39,7 +39,7 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                    .overlap = con::Overlap::same,
                    .related = "say say_team"});
   if (b.q3fx != nullptr) add_q3_fx_cvars(c.cvars(), *b.q3fx);
-  if (b.q3fx != nullptr) add_q3_map_cvars(c.cvars(), *b.q3fx);
+  if (b.q3fx != nullptr) ge::classic::add_gen3_map_cvars(c.cvars(), *b.q3fx);
   add_q3_view_cvars(c.cvars());
   // Its music from its packs: `music <file> [loop]` and the level's music line (q3_music.hpp).
   if (b.music != nullptr) add_q3_music(c, *b.music, b.files);
@@ -83,20 +83,9 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
   });
   // The window's size by the game's own mode numbers (r_mode, r_customwidth, modelist).
   ge::classic::add_classic_mode_settings(c, {.table = ge::classic::kQ3VideoModes});
-  // The textures' brightness: the game multiplies their colours, ours the light they are lit by,
-  // which shows the same; the game's 1 is the light as the maps were lit (our 2).
-  if (b.light_intensity != nullptr) {
-    c.cvars().add({.name = "r_intensity",
-                   .fallback = "1",
-                   .flags = con::kArchive,
-                   .help = "How bright the walls' textures are: their colours times this.",
-                   .min = 1,
-                   .max = 2.5,
-                   .values = "1..2.5: 1 the default, as the textures were painted",
-                   .related = "r_gamma"});
-    c.cvars().on_change("r_intensity",
-                        [p = b.light_intensity](const con::Cvar& cv) { *p = 2 * cv.number; });
-  }
+  // The textures' brightness.
+  if (b.light_intensity != nullptr)
+    ge::classic::bind_gen3_texture_light(c.cvars(), *b.light_intensity);
   for (const std::unique_ptr<GameScreen>& s : v.screens)
     if (s->module == &q3_client_module) {
       add_q3_hud_cvars(c.cvars(), static_cast<Q3GameScreen&>(*s));
@@ -110,15 +99,6 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
     add_q3_vm_words(c, screen);
   }
   add_q3_net_cvars(c);
-  // The game's demo freeze: 1 holds the demo playing on its frame (our demo_pause), 0 plays on.
-  c.cvars().add({.name = "cl_freezeDemo",
-                 .fallback = "0",
-                 .help = "1 holds the demo playing on its frame; 0 lets it play on.",
-                 .values = "0 (the default) or 1",
-                 .related = "demo_pause timescale"});
-  c.cvars().on_change("cl_freezeDemo", [&c](const con::Cvar& cv) {
-    if (c.has_command("demo_pause")) c.run_now(cv.number != 0 ? "demo_pause 1" : "demo_pause 0");
-  });
   add_q3_game_speed(c);
   // The single-player ladder's own record, kept between sessions: the skill played, the best place
   // on each level at each skill, the medals counted over every arena (q3/menu/q3_postgame.hpp),

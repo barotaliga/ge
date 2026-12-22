@@ -14,7 +14,7 @@
 // ge:keywords cg_drawtimer cg_drawfps cg_drawattacker cg_drawammowarning cg_drawrewards
 // ge:keywords cg_drawcrosshair cg_crosshairsize cg_crosshairx cg_crosshairy crosshair_size
 // ge:keywords r_mode r_gamma r_intensity modelist
-// ge:keywords cl_mouseaccel s_initsound con_notifytime timegraph debuggraph graphheight
+// ge:keywords cl_mouseaccel s_initsound con_notifytime timegraph debuggraph
 // ge:skill console shooter
 // ge:test tests/shooters_edge_q3_game_screen_test.cpp
 #pragma once
@@ -54,10 +54,6 @@ void add_q3_vm_words(ge::console::Console& c, Q3GameScreen* screen);
 
 // The effect switches on `v`, bound to `on` (shooters_edge/classic/app/q3_fx_switches.hpp).
 void add_q3_fx_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
-// The renderer's settings over the map's picture (q3_cvars_map.cpp): r_znear, r_novis, r_nocull,
-// r_lockpvs, r_drawworld, r_nocurves, r_showcluster, r_inGameVideo, the light's overbright bits
-// and r_lodCurveError.
-void add_q3_map_cvars(ge::console::Cvars& v, ge::classic::Q3FxSwitches& on);
 
 // The view's motion as the player sets it (`cg_runpitch`, `cg_runroll`, `cg_bobup`, `cg_bobpitch`,
 // `cg_bobroll`; q3/defs/q3_view.hpp), bound on `v` by `add_q3_view_cvars` with the reader's
@@ -69,7 +65,7 @@ void add_q3_view_cvars(ge::console::Cvars& v);
 // The names a config written for the game uses, while it is the game loaded: its spellings of
 // settings ours has (`cl_freelook`, `rconpassword`, `r_fullscreen`, `r_swapinterval`,
 // `r_dynamiclight`, `s_volume`, `s_musicvolume`, `com_maxfps`, `cl_mouseAccel`, `s_initsound`,
-// `con_notifytime`, the debug graph's `timegraph`, `debuggraph` and `graph*`, the server list's
+// `con_notifytime`, the debug graph's `timegraph` and `debuggraph`, the server list's
 // `ui_browserShowFull` and `ui_browserShowEmpty`), the mouse's speed at the game's default, what a
 // join tells a server of the player (`snaps`, `handicap`, `color1`, `color2`), `vstr` (a setting's
 // value run as commands), `+scores` (the scoreboard's key), `+button2` (the held item's use) and

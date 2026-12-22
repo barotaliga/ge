@@ -1,56 +1,59 @@
-// Quake III Arena's settings over its map's picture (q3_cvars.hpp): the renderer's cheats that
-// show how a frame of the map is made, the films on its walls, and the light and curves read
-// with the next map (ge::classic::Q3FxSwitches, which the classic picture reads).
+// The third generation's map picture settings (gen3_map_switches.hpp): the renderer's cheats that
+// show how a frame of the map is made, the films on its walls, and the light and curves read with
+// the next map.
 //
-// ge:summary Quake III Arena's map picture settings: r_znear, r_novis, r_drawworld, overbright...
-// ge:keywords q3 add_q3_map_cvars r_znear r_novis r_nocull r_lockpvs r_drawworld r_nocurves
+// ge:summary The third generation's map picture settings registered: r_novis, r_nocurves and on
+// ge:keywords gen3 add_gen3_map_cvars r_znear r_novis r_nocull r_lockpvs r_drawworld r_nocurves
 // ge:keywords r_showcluster r_showtris r_shownormals r_measureoverdraw r_showimages
-// ge:keywords r_ingamevideo r_mapoverbrightbits r_overbrightbits r_lodcurveerror
+// ge:keywords r_ingamevideo r_mapoverbrightbits r_overbrightbits r_lodcurveerror r_intensity
 // ge:skill console render
-// ge:test tests/shooters_edge_q3_game_screen_test.cpp
-#include "shooters_edge/q3/client/q3_cvars_internal.hpp"
+// ge:test tests/classic_gen3_map_switches_test.cpp
+#include "console/cvar.hpp"
+#include "shooters_edge/classic/app/gen3_map_switches.hpp"
 
-namespace shooters_edge::client {
+namespace ge::classic {
 
-void add_q3_map_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
+namespace con = ge::console;
+
+void add_gen3_map_cvars(con::Cvars& v, Gen3MapSwitches& on) {
   struct Switch {
     const char *name, *fallback, *help, *values, *related;
-    bool ge::classic::Q3FxSwitches::*field;
+    bool Gen3MapSwitches::*field;
     uint32_t flags;
   };
   static constexpr Switch kSwitches[] = {
       {"r_novis", "0", "Ignores what the map says can be seen from where you stand.",
        "0: off (the default); 1: only the view's edges leave walls out", "r_nocull r_lockpvs",
-       &ge::classic::Q3FxSwitches::no_vis, con::kCheat},
+       &Gen3MapSwitches::no_vis, con::kCheat},
       {"r_nocull", "0", "Draws walls outside the view's edges too.",
        "0: off (the default); 1: nothing is left out by the view's edges", "r_novis",
-       &ge::classic::Q3FxSwitches::no_cull, con::kCheat},
+       &Gen3MapSwitches::no_cull, con::kCheat},
       {"r_lockpvs", "0", "Keeps what can be seen as it was from where you stood when set.",
        "0: off (the default); 1: kept while you walk on", "r_novis r_showcluster",
-       &ge::classic::Q3FxSwitches::lock_vis, con::kCheat},
+       &Gen3MapSwitches::lock_vis, con::kCheat},
       {"r_drawworld", "1", "Draws the level's walls, floors and sky.",
        "1: drawn (the default); 0: only doors, lifts and what moves", "r_drawentities",
-       &ge::classic::Q3FxSwitches::draw_world, con::kCheat},
+       &Gen3MapSwitches::draw_world, con::kCheat},
       {"r_nocurves", "0", "Leaves the level's curved surfaces out.",
        "0: drawn (the default); 1: left out", "r_lodCurveError r_drawworld",
-       &ge::classic::Q3FxSwitches::no_curves, con::kCheat},
+       &Gen3MapSwitches::no_curves, con::kCheat},
       {"r_showcluster", "0", "Says which part of the level you stand in each time it changes.",
        "0: off (the default); 1: the cluster and area said", "r_lockpvs",
-       &ge::classic::Q3FxSwitches::show_cluster, con::kCheat},
+       &Gen3MapSwitches::show_cluster, con::kCheat},
       {"r_showtris", "0", "Draws the edges of every triangle in the picture over it.",
        "0: off (the default); 1: white edges, never hidden by a wall", "r_shownormals",
-       &ge::classic::Q3FxSwitches::show_tris, con::kCheat},
+       &Gen3MapSwitches::show_tris, con::kCheat},
       {"r_shownormals", "0",
        "Draws a short line from each corner of what is drawn, the way it faces.",
        "0: off (the default); 1: white lines, never hidden by a wall", "r_showtris",
-       &ge::classic::Q3FxSwitches::show_normals, con::kCheat},
+       &Gen3MapSwitches::show_normals, con::kCheat},
       {"r_measureOverdraw", "0",
        "Says once a second how many times each pixel of the picture was painted, on average.",
        "0: off (the default); 1: said in the console", "r_speeds r_showtris",
-       &ge::classic::Q3FxSwitches::measure_overdraw, con::kCheat},
+       &Gen3MapSwitches::measure_overdraw, con::kCheat},
       {"r_inGameVideo", "1", "Plays the films on the level's screens.",
        "1: played (the default); 0: each holds its first picture", "cinematic",
-       &ge::classic::Q3FxSwitches::wall_films, con::kArchive}};
+       &Gen3MapSwitches::wall_films, con::kArchive}};
   for (const Switch& s : kSwitches) {
     v.bind({.name = s.name,
             .fallback = s.fallback,
@@ -175,4 +178,16 @@ void add_q3_map_cvars(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
          &on.subdivisions);
 }
 
-}  // namespace shooters_edge::client
+void bind_gen3_texture_light(con::Cvars& v, double& light_intensity) {
+  v.add({.name = "r_intensity",
+         .fallback = "1",
+         .flags = con::kArchive,
+         .help = "How bright the walls' textures are: their colours times this.",
+         .min = 1,
+         .max = 2.5,
+         .values = "1..2.5: 1 the default, as the textures were painted",
+         .related = "r_gamma"});
+  v.on_change("r_intensity", [p = &light_intensity](const con::Cvar& cv) { *p = 2 * cv.number; });
+}
+
+}  // namespace ge::classic

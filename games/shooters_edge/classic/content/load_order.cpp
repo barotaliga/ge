@@ -70,7 +70,8 @@ LoadOrder q3() {
   o.main_where = MainWhere::game_folders;
   o.main_files = {"q3config.cfg", ""};
   o.safe_start = true;
-  o.start_films = true;
+  o.logo_film = "idlogo.RoQ";
+  o.intro_film = "intro.RoQ";
   o.start = {S::defaults, S::main, S::autoexec, S::own, S::command_sets, S::command_rest};
   return o;
 }
@@ -82,6 +83,9 @@ LoadOrder rtcw(bool multiplayer) {
   LoadOrder o = q3();
   o.layout.off_prefixes = {multiplayer ? "sp_" : "mp_"};
   o.main_files = {multiplayer ? "wolfconfig_mp.cfg" : "wolfconfig.cfg", ""};
+  // The campaign's program alone opens on a film, its first time.
+  o.logo_film = {};
+  o.intro_film = multiplayer ? std::string_view() : "wolfintro.RoQ";
   return o;
 }
 

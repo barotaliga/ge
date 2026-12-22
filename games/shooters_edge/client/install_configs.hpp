@@ -43,6 +43,7 @@
 #include <vector>
 
 #include "console/console.hpp"
+#include "shooters_edge/classic/content/load_order.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
 
 namespace shooters_edge::client {
@@ -56,16 +57,17 @@ struct ConfigsRun {
   std::vector<std::string> files;  // each file run, in order, as found
   int passed_over = 0;             // lines naming a setting or command this game does not have
   bool safe = false;  // started safe: the saved settings left unread (LoadOrder's safe_start)
-  std::string films;  // the films queued for a start with no command (LoadOrder's start_films)
+  std::string
+      films;  // the films queued for a start with no command (LoadOrder's logo_film, intro_film)
 };
 
 // Whether the command line's words `plus` hold a command other than a `set` line (`+set`,
 // `+seta`, ...): a start with none plays the game's start films.
 bool commands_given(const std::vector<std::string>& plus);
-// The start films queued as `cinematic` (run once the window's film player is up): the logo,
+// `order`'s start films queued as `cinematic` (run once the window's film player is up): the logo,
 // and the intro after it while `com_introplayed` is 0, which is then set to 1. Returns them as
-// the chain the command takes (`idlogo.RoQ+intro.RoQ`).
-std::string start_films(ge::console::Console& con);
+// the chain the command takes (`idlogo.RoQ+intro.RoQ`), "" when none plays.
+std::string start_films(ge::console::Console& con, const ge::classic::content::LoadOrder& order);
 
 // The first line of the command line's words `plus` whose command is `+safe` or `+cvar_restart`
 // taken off it, with its words; false when there is none.

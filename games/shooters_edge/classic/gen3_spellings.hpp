@@ -7,7 +7,8 @@
 // ge:summary game on its technology
 // ge:keywords gen3 spellings synonym config-names cl_freelook s_volume com_maxfps cg_fov r_gamma
 // ge:keywords cg_drawgun cg_thirdperson vstr key-spelling joy1 aux1 hex-key-name
-// ge:keywords cg_viewsize viewsize bind_gen3_view_size
+// ge:keywords cg_viewsize viewsize bind_gen3_view_size com_introplayed
+// ge:keywords cl_freezedemo logfile
 // ge:skill classic console
 // ge:test tests/classic_gen3_spellings_test.cpp
 #pragma once
@@ -24,7 +25,8 @@ namespace ge::classic {
 
 // Each spelling of a setting registered now becomes a synonym of ours (one ours does not have is
 // left out), a value a config set under it before carried over; then the commands' spellings and
-// `vstr`.
+// `vstr`; then the program's own names: `com_introplayed` (whether the intro film was shown: the
+// first start's, content/load_order.hpp) and `cl_freezeDemo` (holds a playing demo on its frame).
 void add_gen3_spellings(ge::console::Console& c);
 
 // The view's share of the screen in these games, percent, bound to `share`: their own `viewsize`

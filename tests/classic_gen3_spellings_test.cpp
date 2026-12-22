@@ -7,6 +7,7 @@
 // ge:skill classic console testing
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include "check.hpp"
 #include "console/binds.hpp"
@@ -57,4 +58,17 @@ TEST(a_key_by_joystick_number_hat_or_hex_is_ours) {
   CHECK(gc::gen3_key_spelling("aux4") == "pad_left" && gc::gen3_key_spelling("0x41") == "a");
   CHECK(gc::gen3_key_spelling("joy13").empty() && gc::gen3_key_spelling("aux5").empty());
   CHECK(gc::gen3_key_spelling("0x01").empty() && gc::gen3_key_spelling("space").empty());
+}
+
+TEST(the_programs_own_names_stand_and_the_freeze_holds_a_demo) {
+  con::Console c;
+  std::vector<std::string> held;
+  c.add_command("demo_pause", "demo_pause <0|1>: a stand-in.",
+                [&held](con::Console&, const con::Args& a) { held.push_back(a[1]); });
+  int log = 0;
+  c.cvars().bind({.name = "con_logfile", .fallback = "0", .min = 0, .max = 2}, &log);
+  gc::add_gen3_spellings(c);
+  CHECK(c.cvars().find("com_introplayed")->value == "0");
+  c.execute("cl_freezeDemo 1; cl_freezeDemo 0; logfile 2\n");
+  CHECK(held == std::vector<std::string>({"1", "0"}) && log == 2);
 }

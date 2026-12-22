@@ -72,8 +72,9 @@ struct LoadOrder {
   // main config and the window's own), that line taken off the command line; the first such line.
   bool safe_start = false;
   // A start with no command on the command line (`set` lines aside) plays the game's logo film,
-  // and the intro film after it the first time (`com_introplayed` then kept at 1).
-  bool start_films = false;
+  // and the intro film after it the first time (`com_introplayed` then kept at 1); each empty: the
+  // game has none.
+  std::string_view logo_film, intro_film;
   std::vector<StartStep> start;
 };
 

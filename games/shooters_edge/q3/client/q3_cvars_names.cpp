@@ -90,14 +90,6 @@ void add_q3_config_names(con::Console& c) {
            .overlap = con::Overlap::same});
   // The spellings every game of the generation shares, once the settings above stand.
   ge::classic::add_gen3_spellings(c);
-  // Whether the intro film has played at a start (install_configs.hpp's start_films).
-  v.add({.name = "com_introplayed",
-         .fallback = "0",
-         .flags = con::kArchive,
-         .help = "Whether the game's intro film has been shown: it plays after the logo at the "
-                 "first start with nothing on the command line.",
-         .kind = con::CvarKind::boolean,
-         .values = "0: not yet, so the next such start plays it (the default); 1: shown"});
   // The demo loop: what a recording that plays to its end runs next (team_chat.hpp's demo_event).
   v.add({.name = "nextdemo",
          .fallback = "",
