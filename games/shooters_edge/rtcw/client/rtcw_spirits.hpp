@@ -3,7 +3,7 @@
 //
 //   step_rtcw_spirits(spirits, {scene.haunts, scene.gates, eye}, now_ms, dice, world, trails);
 //   for (const RtcwSpirits::Shown& s : spirits.shown) ...     // the frame's ghosts
-//   ... spirits.lights, spirits.touches; their ribbons are in `trails`
+//   ... spirits.glooms, spirits.touches; their ribbons are in `trails`
 //
 // - **Four circle their caller**, each at its own pace, breathing in and out and up and down, and
 //   lay a pale ribbon. They fade in as they are called and sink back when the calling ends; one
@@ -13,7 +13,10 @@
 //   shies from walls while they hide the prey, and is gone at the first thing it strikes.
 // - **A gate's ghost** flies straight off at the prey, through walls, and leaves no ribbon.
 // - **Whoever one reaches is hurt** ten times a second; the server does the harm, `touches` say
-//   whose spirit reached whom.
+//   whose spirit reached whom. One of Helga's or a gate's makes them gasp and go blind a moment
+//   too (`darkens`).
+// - **They are heard**: their caller cries out two or three times a second as they circle, and one
+//   let loose hums as it flies, till it has half faded.
 //
 // ge:summary Zombies' skulls, Helga's ghosts and the gates' spirits: circling, let loose, hunting
 // ge:keywords rtcw return-to-castle-wolfenstein rtcw_spirits spirit ghost skull zombie helga
@@ -31,6 +34,7 @@
 
 #include "core/prng.hpp"
 #include "gen3/figure.hpp"
+#include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 
 namespace shooters_edge::client {
@@ -71,10 +75,11 @@ struct RtcwSpirits {
     bool calls = false, over = true;
     int32_t laid_ms = 0, last_ms = 0;  // `last_ms`: when it last called
     int32_t opened = -1;               // a gate's last turn
+    int32_t cries_ms = 0;              // when its caller next cries out
     std::array<Soul, 4> souls;
   };
   struct Loose {
-    int32_t caller = 0;
+    int32_t caller = 0, number = 0;  // `number`: another for each
     RtcwSpiritKind kind = RtcwSpiritKind::kSkull;
     int32_t since_ms = 0, until_ms = 0, moved_ms = 0, hurt_ms = 0;
     bool grown = false;  // let loose whole; a gate's ghost comes in slowly
@@ -90,6 +95,7 @@ struct RtcwSpirits {
   };
   struct Touch {
     int32_t caller = 0, whom = 0;
+    bool darkens = false;
   };
   // The dark round one who calls: the light within `reach` is less by `depth` of it, 0 .. 1.
   struct Gloom {
@@ -97,11 +103,13 @@ struct RtcwSpirits {
   };
   std::unordered_map<int32_t, Ring> rings;  // by the caller's entity
   std::vector<Loose> loose;
-  int32_t loosed_ms = 0, now_ms = -1;
+  int32_t loosed_ms = 0, now_ms = -1, loosed = 0;
   // The frame's.
   std::vector<Shown> shown;
   std::vector<Touch> touches;
   std::vector<Gloom> glooms;
+  std::vector<RtcwEffectSound> heard;
+  std::vector<RtcwEffectHum> hums;
 };
 
 struct RtcwSpiritMet {

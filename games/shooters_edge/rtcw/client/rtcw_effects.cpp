@@ -40,6 +40,36 @@ constexpr Whole kWholes[] = {
      "0: none; 1: drawn (the default); 2, 3: none"},
     {"cg_coronas", &RtcwEffects::glows, "1", 0, 2, "The glow round a lamp you look towards.",
      "0: none; 1: near enough (cg_coronafardist; the default); 2: from any distance"},
+    {"cg_particleLOD", &RtcwEffects::particles_thin, "0", 0, 64,
+     "Thins out smoke, dust and falling snow, for speed.",
+     "0, 1: all of it (0 the default); more: one in so many"},
+    {"cg_blinktime", &RtcwEffects::blink_ms, "100", 0, 10000,
+     "How long eyes stay shut in a blink, in milliseconds.",
+     "0 and up: that long (100 the default)"},
+};
+
+struct Part {
+  const char* name;
+  float RtcwEffects::*field;
+  const char* fallback;
+  double most;
+  const char* help;
+  const char* values;
+};
+// The game's own tuning of what it draws: a cheat each.
+constexpr Part kParts[] = {
+    {"cg_tracerchance", &RtcwEffects::streak_chance, "0.4", 1,
+     "How many of the rounds that meet a body are seen to fly.",
+     "0: no round is seen, whatever it meets; 1: all; between: that share (0.4 the default)"},
+    {"cg_tracerwidth", &RtcwEffects::streak_half_wide, "0.8", 64,
+     "Half the width of a round's streak, in map units.", "0..64 (0.8 the default)"},
+    {"cg_tracerlength", &RtcwEffects::streak_long, "160", 8192,
+     "How long a round's streak is, in map units.", "0..8192 (160 the default)"},
+    {"cg_tracerSpeed", &RtcwEffects::streak_speed, "4500", 100000,
+     "How fast a round's streak flies, in map units a second.", "0..100000 (4500 the default)"},
+    {"cg_swingSpeed", &RtcwEffects::turn_rate, "0.1", 10,
+     "How fast a figure's legs, torso and head turn after its view.",
+     "0: they do not turn; up to 10 (0.1 the default)"},
 };
 
 }  // namespace
@@ -71,6 +101,22 @@ void add_rtcw_effect_cvars(con::Cvars& v, RtcwEffects& on) {
             .max = w.most,
             .values = w.values},
            &(on.*w.field));
+  for (const Part& p : kParts)
+    v.bind({.name = p.name,
+            .fallback = p.fallback,
+            .flags = con::kCheat,
+            .help = p.help,
+            .min = 0,
+            .max = p.most,
+            .values = p.values},
+           &(on.*p.field));
+  v.bind({.name = "cg_drawGamemodels",
+          .fallback = "1",
+          .flags = con::kCheat,
+          .help = "The map's models that stand about.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: none; 1: drawn (the default)"},
+         &on.scenery);
   v.bind({.name = "cg_coronafardist",
           .fallback = "1536",
           .flags = con::kArchive,
@@ -80,6 +126,15 @@ void add_rtcw_effect_cvars(con::Cvars& v, RtcwEffects& on) {
           .values = "0..65536: that far (1536 the default)",
           .related = "cg_coronas"},
          &on.glows_reach);
+  v.bind({.name = "cg_particleDist",
+          .fallback = "1024",
+          .flags = con::kArchive,
+          .help = "How far off smoke, dust and falling snow are still drawn, in map units.",
+          .min = 0,
+          .max = 65536,
+          .values = "0..65536: that far (1024 the default)",
+          .related = "cg_wolfparticles cg_particleLOD"},
+         &on.particles_reach);
   v.bind({.name = "cg_wolfparticles",
           .fallback = "1",
           .flags = con::kArchive,
