@@ -106,7 +106,7 @@ fn off_surface(q: Particle) -> Particle {
 
 @compute @workgroup_size(64)
 fn sim(@builtin(global_invocation_id) id: vec3u) {
-  let i = id.x;
+  let i = id.x + pp.info.w;
   if (i >= pp.info.x) {
     return;
   }

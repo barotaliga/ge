@@ -201,12 +201,22 @@ void welcome(SessionHost& h, int seat) {
   if (!h.server_info.empty()) send_info(h, seat);
 }
 
+bool holds_seat(const SessionHost& h, uint64_t token) {
+  if (token == 0) return false;
+  for (int s = 0; s < h.config.max_players; s++)
+    if (h.players[s].used && h.tokens[s] == token) return true;
+  return false;
+}
+
 bool banned(const SessionHost& h, uint64_t token, const Address& from) {
   if (token &&
       std::find(h.banned_tokens.begin(), h.banned_tokens.end(), token) != h.banned_tokens.end())
     return true;
-  return std::find(h.banned_addresses.begin(), h.banned_addresses.end(), from) !=
-         h.banned_addresses.end();
+  // The machine, whatever port it comes from: a client started again takes a new port and no token.
+  // Another player behind the same router keeps the seat their own token names.
+  const auto same = [&from](const Address& a) { return same_host(a, from); };
+  return !holds_seat(h, token) &&
+         std::any_of(h.banned_addresses.begin(), h.banned_addresses.end(), same);
 }
 
 void let_go(SessionHost& h, int peer, int64_t now_us) {

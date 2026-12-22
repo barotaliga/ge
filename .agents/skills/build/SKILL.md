@@ -21,8 +21,10 @@ description: "Use for CMake, presets, the Makefile, compiler flags, adding a dep
   plugin's or game's own build file reaches only its directory's code in `ge test --affected`,
   `ge digest --affected` and precheck; a change to the root's, `cmake/`'s or `tests/`'s reaches
   everything.
-- `CMakePresets.json`: `debug` (ASan + UBSan) and `release`. Ninja generator,
-  `build/<preset>/`.
+- `CMakePresets.json`: `debug` (ASan + UBSan at `-O1 -g1`, linked at a fixed address on Linux:
+  the labs run at half the time and memory) and `release`. Ninja generator, `build/<preset>/`. To
+  step in a debugger, `cmake --preset debug -DGE_DEBUGGER=ON` (unoptimized, full debug
+  information; it rebuilds the whole tree, and `=OFF` puts it back).
 - `Makefile`: names the everyday calls. The logic lives in CMake.
 
 ## One game, and only what a change reaches
@@ -139,8 +141,8 @@ commit hash with a stamp file (`cmake/Quic.cmake`'s picotls). Include such libra
 
 - The debug test executables are ASan and static: link only those a task reaches (`make test
   T=<regex>`, precheck does the same), and when the disk is short delete the linked tests (they
-  relink from the kept objects). With almost no room, a CPU-only change builds with `-DGE_GPU=OFF
-  -DCMAKE_CXX_FLAGS_DEBUG=-g0` and only its targets; say in the report that the full build was not
+  relink from the kept objects). With almost no room, a CPU-only change builds with `-DGE_GPU=OFF`
+  and only its targets; say in the report that the full build was not
   run.
 - The compiler cache outlives a container only through `tools/ccache-share.sh` (200 MB parts
   behind a manifest: the shared folder drops a file past about 500 MB); a warm debug build is a
@@ -165,7 +167,8 @@ commit hash with a stamp file (`cmake/Quic.cmake`'s picotls). Include such libra
 Jobs: `scope` (the decision what runs, half a minute; every job waits for it alone, so nothing slow
 goes in it), `gates` (clang-format, `tools/check-agents.sh`, libm, release-check, the changeset
 rule, beside the heavy jobs), `gpl-audit` (the three licence audits side by side), `clang-syntax`
-(Clang's warnings on a pull request's changed files, below), `linux-gcc` (the queue's compile),
+(Clang's warnings on a pull request's changed files, below), `linux-compile` and `linux-gcc` (the queue's compile: four
+  runners each a quarter of the objects, then the link on their cache entries, `tools/queue-build.sh`),
 `se-alone` (Shooter's Edge with one game's module, a runner a game, `make se-alone GAME=q3`), `lint` (clang-tidy), `test`
 (macOS Clang and Linux GCC release; in the daily run and under `full-ci` also Linux x64 GCC debug
 and Clang release, and Linux arm64 GCC), `windows` (MSVC), `packaging`
@@ -196,7 +199,9 @@ false`, so one row's golden failure shows alongside the others.
   job), so there is no cap on macOS or Windows jobs.
 - **The queue's compiler cache is `cache.yml`'s.** Every push to main compiles there what the queue
   compiles (`linux-gcc`'s build and each `se-alone` game) and saves it within minutes, because
-  ci.yml's own runs on main wait for one another and lag several merges behind. The caches share
+  ci.yml's own runs on main wait for one another and lag several merges behind. Four runners share
+  the whole tree's compile (`tools/queue-build.sh used`) and what they hand over is one tree's cache
+  exactly. Try a change to it by dispatching it on your branch, where it saves nothing. The caches share
   the repository's 10 GB, so each row keeps its two newest. A size limit a build fills
   (`ccache --show-stats`: cleanups above zero, size at the limit) evicts what the next run needs:
   raise it. Linux jobs share their setup, `.github/actions/linux-setup`.

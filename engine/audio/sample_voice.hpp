@@ -27,6 +27,7 @@ inline constexpr float kItdFrames = 31.7f, kFarShade = 0.3f, kFarCoeff = 0.18f;
 struct SampleVoice {
   bool live = false;
   bool stopping = false;
+  bool keep = false;  // `SamplePlay::keep`
   uint32_t id = 0;
   uint64_t order = 0;
   const Pcm* pcm = nullptr;

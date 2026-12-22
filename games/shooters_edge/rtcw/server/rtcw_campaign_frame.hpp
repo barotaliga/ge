@@ -47,9 +47,11 @@
 //   `objectivemet`, `missionfailed`, `changelevel`, `deny` (the event that asked is denied),
 //   `gotomarker`, `walktomarker`, `crouchtomarker`, `gotocast` (`runtocast`), `walktocast`,
 //   `crouchtocast`, `followcast`, `noavoid`, `avoid` and `headlook` too, and the orders about its
-//   weapons, its fight and its waiting (rtcw_campaign_orders.hpp). Every other command finishes at
-//   once and is counted in `waiting` until the step that does it lands (sounds, animations,
-//   cameras).
+//   weapons, its fight and its waiting (rtcw_campaign_orders.hpp) and its body's clips
+//   (rtcw_campaign_anims.hpp). Every other command finishes at once and is counted in `waiting`
+//   until the step that does it lands (sounds, cameras).
+// - **Bodies**: each character wears its skin's figure as it joins (`game.anims`, whose files the
+//   game hands in before the start), and the campaign plays its events on it.
 //
 // ge:summary Return to Castle Wolfenstein's campaign step over the game: scripts started and run
 // ge:keywords rtcw campaign campaign-frame rtcw_campaign_frame rtcw_campaign_start level-script
@@ -83,6 +85,7 @@
 #include "shooters_edge/rtcw/server/rtcw_cast_join.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_mood.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_move.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_pain.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_watch.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
@@ -170,6 +173,17 @@ struct RtcwToss {
   bool kicked = false;
 };
 
+// What a character's body plays by its script, and its pain (rtcw_campaign_anims.hpp; ms of level
+// time).
+struct RtcwActing {
+  int32_t clip_until = 0;       // its script's last clip is over then
+  int32_t clip = -1;            // that clip
+  int32_t view_until = 0;       // while the clip has its legs, it looks along `view`
+  int32_t view_held_until = 0;  // its view does not turn at all through
+  ge::shooter::Vec3f view;
+  RtcwPain pain;
+};
+
 struct RtcwCampaign {
   RtcwMission mission;
   std::vector<RtcwCampaignScript> scripts;      // the entities' (by number), then the casts'
@@ -202,6 +216,7 @@ struct RtcwCampaign {
   std::array<RtcwDanger, kRtcwWatchSlots> dangers{};
   std::array<RtcwLife, kRtcwWatchSlots> lives{};
   std::array<RtcwToss, kRtcwWatchSlots> tosses{};
+  std::array<RtcwActing, kRtcwWatchSlots> acting{};
   int32_t flushed_at = 0;     // ms: anyone last set about flushing an enemy out
   int32_t kicked_at = 0;      // ms: anyone last went for a grenade, or gave one up
   int32_t spot_asked_at = 0;  // ms: one character a frame looks for a spot to attack from
@@ -268,8 +283,12 @@ struct RtcwHurt {
   int32_t slot = 0;
   int32_t attacker = 0;
   int32_t take = 0;
-  ge::shooter::Vec3f at;  // where it struck
-  bool blast = false;     // done by something thrown or fired, not by hand or bullet
+  ge::shooter::Vec3f at;   // where it struck
+  bool blast = false;      // done by something thrown or fired, not by hand or bullet
+  int32_t inflictor = -1;  // the missile that struck, -1 when the attacker did itself
+  // The part struck: 1 head, 2 chest, 3 gut, 4 groin, 5 and 6 the right and left shoulders, 7 and
+  // 8 the right and left knees; 0 when it is not known.
+  int32_t part = 0;
 };
 void rtcw_campaign_hurt(RtcwGame& game, RtcwCampaign& campaign, const RtcwHurt& hurt);
 // What becomes of the body: its health is written back where the fall changed it.

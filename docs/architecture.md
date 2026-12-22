@@ -427,7 +427,9 @@ read (a lab's harness, a tool's `main`) marks itself `// voice: agent (why)`.
 
 ## Build
 
-CMake ≥ 3.25 + Ninja, `CMakePresets.json` (`debug` with ASan/UBSan, `release`). Each engine
+CMake ≥ 3.25 + Ninja, `CMakePresets.json` (`debug` with ASan/UBSan, lightly
+optimized and with line tables only, so its labs and tests run at a usable pace;
+`-DGE_DEBUGGER=ON` for stepping in a debugger; `release`). Each engine
 module builds itself from `engine/<module>/module.cmake` and registers with one `ge_module(...)`
 call (`cmake/Modules.cmake`): whether it is published, which directories it holds, whether it is
 simulation code. The package, the tests, the labs and the checks read that registration rather

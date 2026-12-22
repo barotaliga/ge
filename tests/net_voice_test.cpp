@@ -185,6 +185,35 @@ TEST(the_jitter_buffer_plays_in_order_and_mends_losses) {
   CHECK(t.stats.concealed == 1);
 }
 
+TEST(a_new_voice_on_a_seat_is_heard_from_its_first_frame) {
+  const std::vector<float> pcm = voice_trial_speech(9, 1, 150);
+  const std::vector<VoiceMessage> ms = encode_all(pcm, quiet_config());
+  VoiceConfig c = quiet_config();
+  c.jitter_start = 2;
+  auto l = std::make_unique<VoiceListener>();
+  Node dummy;
+  voice_listener_init(*l, c, dummy, 1);
+  VoiceTalker& t = l->talkers[3];
+  float out[kVoiceFrame];
+  int64_t now = 0;
+  const auto say = [&](size_t i, uint16_t from) {  // frame `i`, numbered from `from`
+    std::vector<uint8_t> d = down_of(ms[i], 3);
+    const auto n = static_cast<uint16_t>(from + i);
+    d[2] = d[4] = static_cast<uint8_t>(n & 0xff);
+    d[3] = d[5] = static_cast<uint8_t>(n >> 8);
+    voice_listener_take(*l, d.data(), d.size(), now);
+    now += 20000;
+    voice_talker_pull(t, c, out, now);
+  };
+  for (size_t i = 0; i < 20; i++) say(i, 5000);  // one who has said much
+  for (int i = 0; i < 10; i++) voice_talker_pull(t, c, out, now += 20000);
+  CHECK(t.stats.played == 20);
+  for (size_t i = 0; i < 20; i++) say(i, 0);  // they leave, another takes the seat
+  for (int i = 0; i < 10; i++) voice_talker_pull(t, c, out, now += 20000);
+  CHECK_MSG(t.stats.played == 40, std::to_string(t.stats.played));
+  CHECK(t.stats.late == 0);
+}
+
 TEST(a_spurt_ends_at_its_last_frame_or_after_a_few_concealed) {
   VoiceConfig c;
   c.mode = VoiceMode::push_to_talk;

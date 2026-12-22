@@ -30,6 +30,21 @@ void set_cmd(Console& c, const Args& a, uint32_t extra, std::string_view cmd) {
             "write `" + std::string(cmd) + " <name> <value>`");
     return;
   }
+  // A preset's name reads as a setting's and is a command: its level is what was meant. Another
+  // command's name would make a setting nothing reads.
+  const Cvar* made = c.cvars().find(a[1]);  // one an earlier line made is no setting of the game's
+  const bool real =
+      made != nullptr ? (made->flags & kCreated) == 0 : c.cvars().value_of(a[1]).has_value();
+  if (!real && c.has_command(a[1])) {
+    if (c.preset(lower(a[1])) != nullptr) {
+      std::string line = lower(a[1]);
+      for (size_t i = 2; i < a.size(); ++i) line += " \"" + a[i] + "\"";
+      c.execute(line, a.source, a.where);
+      return;
+    }
+    c.error(lower(a[1]) + " is a command, not a setting", "type `" + lower(a[1]) + "` alone");
+    return;
+  }
   // The value is every word after the name, as `set name a b` sets "a b".
   std::string value = a[2];
   for (size_t i = 3; i < a.size(); ++i) value += " " + a[i];

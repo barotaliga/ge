@@ -25,6 +25,40 @@ TEST(patterns_match_a_subnet_by_parts_stars_or_bits) {
   CHECK(!gs::parse_ban_pattern("10/40", e));
 }
 
+TEST(an_ipv6_network_is_banned_by_its_bits_and_no_ipv4_pattern_takes_it) {
+  gs::BanList list;
+  std::string out;
+  const auto from = [](const char* text) {
+    gn::Address a;
+    CHECK_MSG(gn::parse_address(text, a), text);
+    return a;
+  };
+  CHECK(gs::ban_command(list, "addip 2001:db8:1:2::/64", 0, out));
+  CHECK_MSG(out == "added 2001:db8:1:2::/64\n", out);
+  CHECK(gs::ban_refuses(list, 1, from("[2001:db8:1:2:aa::7]:27500"), 0));
+  CHECK(!gs::ban_refuses(list, 1, from("[2001:db8:1:3::7]:27500"), 0));
+  CHECK(!gs::ban_refuses(list, 1, gn::ipv4(32, 1, 13, 184, 1), 0));
+  CHECK(gs::ban_command(list, "writeip", 0, out) && out == "addip 2001:db8:1:2::/64\n");
+  CHECK(gs::ban_command(list, "removeip 2001:db8:1:2::/64", 0, out) && list.entries.empty());
+  gs::BanEntry e;
+  CHECK(gs::parse_ban_pattern("2001:db8::1", e) && e.bits6 == 128);
+  CHECK(gs::parse_ban_pattern("2001:da0::/27", e) && e.bits6 == 27);
+  list.entries = {e};
+  CHECK(gs::ban_refuses(list, 1, from("[2001:dbf::1]:1"), 0));  // the last bits of a byte
+  CHECK(!gs::ban_refuses(list, 1, from("[2001:dc0::1]:1"), 0));
+  CHECK(!gs::parse_ban_pattern("2001:db8::/129", e) && !gs::parse_ban_pattern("2001:zz::", e));
+  // An IPv4 address carried in an IPv6 one is that address; `*` is everyone; 0.* only IPv4's.
+  list.entries.clear();
+  CHECK(gs::ban_command(list, "addip 10.0", 0, out) && gs::ban_command(list, "addip 0.*", 0, out));
+  CHECK(gs::ban_refuses(list, 1, from("[::ffff:a00:304]:1"), 0));
+  CHECK(!gs::ban_refuses(list, 1, from("[2001:db8::1]:1"), 0));
+  CHECK(gs::ban_command(list, "addip *", 0, out));
+  CHECK(gs::ban_refuses(list, 1, from("[2001:db8::1]:1"), 0));
+  // A time past any clock is only a long ban.
+  CHECK(gs::ban_command(list, "addip 1.2.3.4 +9223372036854775807", 1000, out));
+  CHECK(gs::ban_refuses(list, 1, gn::ipv4(1, 2, 3, 4, 1), 1 << 30));
+}
+
 TEST(the_list_bans_or_admits_by_its_mode_and_safe_entries_never_refuse) {
   gs::BanList list;
   std::string out;

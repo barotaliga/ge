@@ -84,11 +84,13 @@ std::string player_lines(const Book& b) {
   for (const Book::Held& h : b.layouts) {
     for (size_t i = 0; i < h.layout->size(); ++i) {
       const Element& e = (*h.layout)[i];
-      for (int p = 0; p < kProps; ++p) {
-        const Prop pr = static_cast<Prop>(p);
+      const auto keep = [&](Prop pr) {
         if ((e.player & bit(pr)) != 0)
           out += element_line(e.id, prop_name(pr), h.layout->place_text(static_cast<int>(i), pr));
-      }
+      };
+      keep(Prop::parent);  // first: x and y are read in the units it gives them
+      for (int p = 0; p < kProps; ++p)
+        if (static_cast<Prop>(p) != Prop::parent) keep(static_cast<Prop>(p));
     }
   }
   for (const auto& [id, props] : b.kept)

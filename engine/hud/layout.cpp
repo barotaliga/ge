@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <memory>
 #include <utility>
 #include <variant>
@@ -404,6 +405,9 @@ std::string Layout::set_place(int i, Prop p, std::string_view value) {
           return "\"" + std::string(value) + "\" is no element declared before " + e.id;
       }
       pl.parent = value == "none" ? std::string() : std::string(value);
+      // Offsets in a parent's units are screens away without one: back to the anchor.
+      if (pl.parent.empty() && std::fabs(pl.x) > 1) pl.x = 0;
+      if (pl.parent.empty() && std::fabs(pl.y) > 1) pl.y = 0;
       return {};
     }
   }

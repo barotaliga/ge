@@ -390,12 +390,12 @@ void hear_move(RtcwGameRules& r, int slot, int32_t events_before, int32_t button
 // A door used by `user` in `manner`, with what the characters hear of it: a swinging one opening
 // (at its hinge), or one found locked (at `locked_at`).
 void use_door(RtcwGameRules& r, int32_t entity, int32_t user, RtcwDoorManner manner,
-              sh::Vec3f locked_at) {
+              sh::Vec3f locked_at, bool named = false) {
   const sh::Vec3f at = r.game.ents[size_t(user)].r.origin;
   const float user_at[3] = {at.x, at.y, at.z};
   const RtcwDoorUse came = rtcw_door_use(r.door_parts, r.game.ents.data(), entity, user_at,
                                          r.game.clients[size_t(user)].stats[gc::kRtcwStatKeys],
-                                         manner, r.game.level_time);
+                                         manner, r.game.level_time, named);
   const bool kicked = manner == RtcwDoorManner::kKicked;
   // A character lets a locked door be without a sound; only a player's hand or foot rattles it.
   const bool player = (r.game.ents[size_t(user)].r.sv_flags & kRtcwSvCast) == 0;
@@ -454,6 +454,14 @@ void kick_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
     ps.persistant[kRtcwKeptKick] = seat.kick_until < now ? 0 : 22 - (seat.kick_until - now) / 50;
 }
 
+// The doors that what broke names, opened for whoever broke it; the map's own breaking opens them
+// as its last wall fell to nobody.
+void open_named_doors(RtcwGameRules& r) {
+  for (const RtcwDoorNamed& d : r.breaks.doors)
+    use_door(r, d.entity, rtcw_is_body(r, d.user) ? d.user : 0, RtcwDoorManner::kPlain, {}, true);
+  r.breaks.doors.clear();
+}
+
 // Single player, after a client's move with its body linked where it ends: the campaign looks at
 // what it touched, and the doors its characters are to use are used as them.
 void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched) {
@@ -464,6 +472,8 @@ void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched)
     use_door(r, use.entity, use.user, RtcwDoorManner::kPlain, {});
   }
   r.campaign.uses.clear();
+  for (const int32_t entity : touched) rtcw_break_touch(r, entity, slot);
+  open_named_doors(r);
   settle_doors(r);
 }
 
@@ -517,6 +527,8 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
       link_brush(r, e.number, e.pairs);
       if (rtcw_door_spawn(r.door_parts, r.game.ents[size_t(e.number)], e.pairs))
         g3::space_link(r.space, r.game.ents[size_t(e.number)]);
+      else
+        rtcw_break_spawn(r, e);
     }
     std::vector<const RtcwSpawnPairs*> named(size_t(r.entity_count), nullptr);
     for (const RtcwSpEntity& e : r.level.entities)
@@ -600,7 +612,12 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   follow_paths(r);
   rtcw_doors_frame(r.door_parts, r.game.ents.data(), r.game.level_time);
   settle_doors(r);
-  if (r.game.single()) rtcw_missiles_frame(r);
+  if (r.game.single()) {
+    rtcw_missiles_frame(r);
+    rtcw_breaks_frame(r);
+    open_named_doors(r);
+    settle_doors(r);
+  }
   rtcw_told_frame(r);
   for (int slot = 0; slot < int(r.seats.size()); ++slot) {
     if (r.seats[size_t(slot)].state != RtcwSeatState::kPlaying) continue;

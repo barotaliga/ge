@@ -20,22 +20,16 @@ constexpr std::array<RtcwCharge, 4> kCharges = {{
      .name = "grenade",
      .blast = 100,
      .reach = 150,
-     .speed = 800,
-     .keeps = 0.65f,
      .burst_death = kRtcwDeathGrenadeSplash},
     {.weapon = kRtcwWeaponGrenadePineapple,
      .name = "grenade",
      .blast = 80,
      .reach = 300,
-     .speed = 600,
-     .keeps = 0.65f,
      .burst_death = kRtcwDeathGrenadeSplash},
     {.weapon = kRtcwWeaponDynamite,
      .name = "dynamite",
      .blast = 400,
      .reach = 400,
-     .speed = 400,
-     .keeps = 0.25f,
      .burst_death = kRtcwDeathDynamiteSplash},
     {.weapon = kRtcwWeaponPanzerfaust,
      .name = "rocket",
@@ -70,30 +64,6 @@ int32_t rtcw_sp_fuse(const RtcwCharge& charge, int32_t held_ms) {
   const bool stepped = charge.weapon == kRtcwWeaponDynamite;
   if (held_ms == 0) return stepped ? kStepMs : kUnlitMs;
   return stepped ? (held_ms * kHeldWorth / kStepMs + 1) * kStepMs : held_ms;
-}
-
-RtcwThrow rtcw_sp_throw(const RtcwCharge& charge, Vec3f hand, Vec3f ahead, float pitch) {
-  constexpr float kSteepest = 50, kLeast = 0.1f, kRaise = 0.2f;
-  constexpr float kFurther = 15, kLower = 24, kHarder = 1.3f;
-  const bool underhand = pitch > 0;
-  ahead.z = underhand ? 0 : ahead.z + kRaise;
-  ge::shooter::normalize(ahead);
-  const float up = std::clamp(-pitch, -kSteepest, kSteepest) / (2 * kSteepest) + 0.5f;
-  float speed = std::max(up, kLeast) * charge.speed;
-  if (underhand) {
-    hand = hand + ahead * kFurther - Vec3f{0, 0, kLower};
-    speed *= kHarder;
-  }
-  return {hand, ahead * speed};
-}
-
-Vec3f rtcw_sp_bounce(const RtcwCharge& charge, Vec3f velocity, Vec3f normal) {
-  return (velocity - normal * (2 * ge::shooter::dot(velocity, normal))) * charge.keeps;
-}
-
-bool rtcw_sp_settles(Vec3f bounced, Vec3f normal) {
-  constexpr float kFloor = 0.2f, kSlow = 40;
-  return normal.z > kFloor && ge::shooter::length(bounced) < kSlow;
 }
 
 int32_t rtcw_blast_at(int32_t blast, float reach, float away) {

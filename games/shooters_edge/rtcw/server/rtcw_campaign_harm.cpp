@@ -13,6 +13,7 @@
 #include "gen3/contents.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
 
 namespace shooters_edge::server {
 
@@ -103,7 +104,8 @@ void gets_up(RtcwGame& game, const RtcwCampaignCast& cast, RtcwLife& life, int32
   e.r.contents = gc::kRtcwBody;
   if (game.space != nullptr) ge::gen3::space_link(*game.space, e);
   life.died_at = life.rises_at = 0;
-  life.rising_till = game.level_time + kRtcwRiseMs;
+  const int32_t plays = rtcw_anims_event(game.anims, ps, gc::kRtcwEventRevive, false, true);
+  life.rising_till = game.level_time + (rtcw_anims_reads(game.anims, slot) ? plays : kRtcwRiseMs);
 }
 
 // A body lying: held at its last frame once its fall has played out.
@@ -141,8 +143,11 @@ void rtcw_campaign_feels(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hurt,
                                   ear.bodies[static_cast<size_t>(hurt.attacker)].team == kNeutral))
     c.minds[at].seen[static_cast<size_t>(hurt.attacker)].marks |= kRtcwSeenEnemy;
   ear.event(ear.ctx, hurt.slot, RtcwCastEvent::kPainEnemy, name_of(c, hurt.attacker));
-  ear.event(ear.ctx, hurt.slot, RtcwCastEvent::kPain,
-            std::to_string(health) + " " + std::to_string(health + hurt.take));
+  const RtcwMoodAnswer heard =
+      ear.event(ear.ctx, hurt.slot, RtcwCastEvent::kPain,
+                std::to_string(health) + " " + std::to_string(health + hurt.take));
+  if (!heard.denied && hurt.attacker >= 0)
+    rtcw_campaign_shows_pain({game, c, *cast_in(c, hurt.slot), hurt.slot, ear}, hurt);
 }
 
 RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hurt,
@@ -168,6 +173,7 @@ RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hu
   health = c.fights[at].health_last = fell.health;
   if (fell.fall == RtcwFall::kNothing) return fell.fall;
   if (!hit.lying) lets_go(game, c, hit.character, hurt.slot);
+  if (fell.fall != RtcwFall::kBursts) rtcw_campaign_shows_death(game, hurt);
   if (fell.fall == RtcwFall::kWaits) {
     ear.event(ear.ctx, hurt.slot, RtcwCastEvent::kFakeDeath, "");
     return fell.fall;

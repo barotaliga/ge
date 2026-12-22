@@ -354,6 +354,10 @@ struct CameraMatrices {
 };
 
 CameraMatrices camera_matrices(const FrameView& view, double aspect);
+// Whether any of the world's box `lo`..`hi` (m) may be on the screen of the camera `m` at `eye`:
+// false only when the box lies whole outside one of the frustum's planes.
+bool box_in_view(const CameraMatrices& m, const double eye[3], const double lo[3],
+                 const double hi[3]);
 
 // How far from the eye, m, lies the surface a depth buffer shows at (ndc_x, ndc_y) (-1..1, y
 // up): the point on the near plane through that pixel, scaled out by 1 / `depth` (reversed-z

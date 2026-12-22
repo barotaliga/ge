@@ -43,15 +43,24 @@
 // r_virtual_textures (atlas_pages.hpp): the atlas's texels read through its streamed pages, whose
 // shader text (render/wgsl/virtual_texture.wgsl at group 3) the world adds after this one.
 #feature vt
+// r_raytrace (Options::raytrace): the shadows, reflections and bounce traced through the map's tree
+// (group 1). Only the set of pipelines a traced frame is drawn through holds the walks: their
+// stacks cost every pixel of a shader that holds them, taken or not (docs/perf.md).
+#feature rays
+#set rays = rays
 
 // WHAT EACH ENTRY MAY REACH, bytes of this text (`ge shader sizes`; make shaders-check holds
 // them): about an eighth over what each reached when its line was written. An entry past its
 // line grew: see that the growth is its own look's, then move the line. A look added to this
 // shader moves no other look's line.
 #budget vs_modern 5400
+#budget vs_baked 5700
+#budget vs_live 5700
 #budget fs_lit 58700
-#budget fs_modern 63000
-#budget fs_over_modern 63500
+#budget fs_modern 62000
+#budget fs_modern_sky 47000
+#budget fs_modern_plain 40000
+#budget fs_over_modern 25000
 #budget vs_gl 5100
 #budget fs_gl 20000
 #budget fs_over_gl 21000
@@ -61,9 +70,9 @@
 #budget fs_ids 600
 #budget fs_ids_over 1400
 #budget fs_figure_at 8000
+#budget fs_view_depth 5300
 #budget vs_figures 300
 #budget fs_figures 17500
-#budget fs_modern_figures 62000
 #budget fs_rays 14000
 
 struct Bsp {
@@ -159,7 +168,9 @@ struct Bsp {
   bounce: array<vec4f, 96>,
   bounce_info: vec4f,
   // The water the lights shine through (bsp_draw.hpp's Options::pools): x how many, then each
-  // pool's plan and level (render/wgsl/through_water.wgsl's Pool)
+  // pool's plan and level (render/wgsl/through_water.wgsl's Pool). pool_info.y: the first of
+  // the moment's lights in `lights`, the map's own before it; pool_info.z: 1 when
+  // one of them lies in a pool's water; pool_info.w: the lights in `figure_lights`
   pool_info: vec4f,
   pools: array<Pool, kPoolsMost>,
   // r_raytrace's shadows at half resolution (bsp_draw.hpp's BspDraw::rays): for each of the
@@ -167,6 +178,10 @@ struct Bsp {
   // where it stood (its history kept), 0 when it is new or moved; [0].w the slots filled this
   // frame, [1].w 1 when the pass ran this frame (traced_half holds it).
   rays_keep: array<vec4f, 2>,
+  // The map's lights that throw a figure's shadow this frame, two rows each (pool_info.w of them):
+  // the light's place and reach; then its row in `lights`, its casters' cube's row, the nearest a
+  // caster comes to it. Theirs alone, so a pixel never walks the frame's other lights for them.
+  figure_lights: array<vec4f, 32>,
 };
 
 // A shadow map's camera: an origin, three axes (z the way it looks) and its reach: a point
@@ -251,7 +266,7 @@ struct Mover {
 // pixel's nearest face (`fs_figure_at`: its point lifted off the face, its flat normal packed in w,
 // 0 for none); "bsp.figures" (`fs_figures`) writes the light the figures hide there (`hidden`,
 // lightmap units) from it; the faces' pass, tested equal to the first's depth, reads it back
-// (`fs_modern_figures`). A 1 x 1 blank in the passes that write them.
+// (`fs_modern`). A 1 x 1 blank in the passes that write them.
 @group(2) @binding(23) var figure_hidden: texture_2d<f32>;
 @group(2) @binding(24) var figure_at: texture_2d<f32>;
 // R_RAYTRACE'S SHADOWS AT HALF RESOLUTION ("bsp.rays", `fs_rays`; bsp_draw.hpp's BspDraw::rays):
@@ -439,7 +454,7 @@ fn vertex(v: VsIn, vi: u32) -> Frag {
   o.clip = frame.view_proj * vec4f(at.xyz - frame.eye.xyz, 1.0);
   if (at.w < 0.5) {
     // outside the view: the triangle is clipped away
-    o.clip = vec4f(2.0, 2.0, 2.0, 1.0);
+    o.clip = kClippedAway;
   }
   o.world = at.xyz;
   o.st = v.st;
@@ -479,15 +494,44 @@ fn vertex(v: VsIn, vi: u32) -> Frag {
   return o;
 }
 
-// THE VERTEX ENTRIES, one a look: the modern look's ("bsp.draw", "bsp.draw.lit", its liquids).
+// THE VERTEX ENTRIES, one a look: the modern look's ("bsp.draw.lit", its depths, its liquids).
 @vertex
 fn vs_modern(v: VsIn, @builtin(vertex_index) vi: u32) -> ModernIo {
+  return vs_modern_of(v, vi);
+}
+// Outside the view, whole triangles of it clipped away.
+const kClippedAway = vec4f(2.0, 2.0, 2.0, 1.0);
+fn vs_modern_of(v: VsIn, vi: u32) -> ModernIo {
   let o = vertex(v, vi);
   var lit = 0.0;
   if (((v.kind >> 8u) & 2u) != 0u) {
     lit = highlight(o.world, o.nrm);
   }
   return ModernIo(o.clip, o.world, o.st, o.lm, o.nrm, o.rect, o.kind, o.lm2, o.styles, lit);
+}
+
+// The modern look's faces parted by their light, each drawn by the shader that holds it alone: a
+// solid face the rebake never reached (a door's, a lift's) is lit by the real-time lights
+// (`vs_live` with fs_lit), every other by the light it carries (`vs_baked` with fs_modern). The
+// real-time lights' code in the one shader cost every pixel of the map, taken or not.
+fn live_face(v: VsIn) -> bool {
+  return bsp.info.y > 1.5 && bsp.bounce_info.y < 0.5 && (v.kind & 0xffu) == kSolid && v.lm2.x < 0.0;
+}
+@vertex
+fn vs_baked(v: VsIn, @builtin(vertex_index) vi: u32) -> ModernIo {
+  var o = vs_modern_of(v, vi);
+  if (live_face(v)) {
+    o.clip = kClippedAway;
+  }
+  return o;
+}
+@vertex
+fn vs_live(v: VsIn, @builtin(vertex_index) vi: u32) -> ModernIo {
+  var o = vs_modern_of(v, vi);
+  if (!live_face(v)) {
+    o.clip = kClippedAway;
+  }
+  return o;
 }
 
 // The GL look's: the ripple of a liquid's corner with it, when the scene has the look's grid.
@@ -663,9 +707,61 @@ fn filtered(st: vec2f, rect: vec4f, dx: vec2f, dy: vec2f) -> vec4f {
   return sum / taps;
 }
 
+// Where the sampler reads a quad whose four texels stand together in the atlas (`quad_whole`), the
+// mip `size` texels: the point its weights blend them at. One filtered read in place of four.
+fn quad_whole(q: Quad) -> bool {
+  return all(q.hi == q.lo + vec2i(1));
+}
+fn quad_uv(q: Quad, size: vec2u) -> vec2f {
+  return (vec2f(q.lo) + 0.5 + q.f) / vec2f(size);
+}
+
+// `bilinear` by the sampler (its weights of 8 bits), texel by texel only across the texture's own
+// edge, where the wrap parts the four, and where the atlas is streamed.
+fn sampled(st: vec2f, rect: vec4f, k: u32) -> vec4f {
+#if vt
+  return bilinear(st, rect, k);
+#else
+  let q = quad_at(st, rect, k);
+  if (quad_whole(q)) {
+    return textureSampleLevel(atlas, light_sampler, quad_uv(q, textureDimensions(atlas, k)), f32(k));
+  }
+  return bilinear(st, rect, k);
+#endif
+}
+
+// `filtered` with the sampler's reads: the modern look's (the GL look keeps its own exact ones).
+fn filtered_fast(st: vec2f, rect: vec4f, dx: vec2f, dy: vec2f, most: f32) -> vec4f {
+  let lx = length(dx);
+  let ly = length(dy);
+  let major = select(dy, dx, lx > ly);
+  let big = max(lx, ly);
+  let small = max(min(lx, ly), 1e-6);
+  let taps = clamp(ceil(big / small), 1.0, most);
+  let top = textureNumLevels(atlas) - 1u;
+  let lod = clamp(max(log2(max(big / taps, 1e-6)), bsp.detail.x), 0.0, f32(top));
+  let k0 = u32(floor(lod));
+  let k1 = min(k0 + 1u, top);
+  let fr = lod - floor(lod);
+  var sum = vec4f();
+  for (var i = 0; i < i32(taps); i++) {
+    let q = st + major * ((f32(i) + 0.5) / taps - 0.5);
+    var a = sampled(q, rect, k0);
+    if (fr > 0.0) {
+      a = mix(a, sampled(q, rect, k1), fr);
+    }
+    sum += a;
+  }
+  return sum / taps;
+}
+
 // The relief at `st` (texels of mip 0) at mip `k`, bilinear between its four nearest texels.
 fn surf_bilinear(st: vec2f, rect: vec4f, k: u32) -> vec4f {
   let q = quad_at(st, rect, k);
+  if (quad_whole(q)) {
+    return textureSampleLevel(surface, light_sampler, quad_uv(q, textureDimensions(surface, k)),
+                              f32(k));
+  }
   let a = textureLoad(surface, q.lo, i32(k));
   let b = textureLoad(surface, vec2i(q.hi.x, q.lo.y), i32(k));
   let c = textureLoad(surface, vec2i(q.lo.x, q.hi.y), i32(k));
@@ -856,14 +952,41 @@ const kDlightMatchM = 3.0;
 fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f, spin: vec2f, pixel: vec2f) -> vec3f {
   var e = vec3f();
   let count = u32(bsp.info.z);
+  let dry = clear_of_pools(p);
+#if rays
   // The traced slots' shadows from the half-resolution pass, where it ran (rays_taps).
   let taps = rays_taps(p, pixel);
   var slot = 0u;
-  for (var i = 0u; i < count; i++) {
+  for (var i = u32(bsp.pool_info.y); i < count; i++) {
     let l = lights[i];
+#else
+  // Only the lights the grid lists for p's cell (every one of the moment's outside the grid), from
+  // the last: the moment's stand after the map's own.
+  let own_first = u32(bsp.pool_info.y);
+  let cell = grid_cell(p);
+  var first = own_first;
+  var j = count;
+  if (cell >= 0) {
+    first = grid[cell];
+    j = grid[cell + 1];
+  }
+  while (j > first) {
+    j--;
+    let i = select(j, grid[kGridCells + 1u + j], cell >= 0);
+    if (i < own_first) {
+      break;
+    }
+    // Its place alone first: most of a cell's lights end short of p, and reading a whole one costs.
+    let at = lights[i].pos;
+    if (dot(p - at.xyz, p - at.xyz) >= at.w * at.w) {
+      continue;
+    }
+    let l = lights[i];
+#endif
     if (l.info.z < 0.5) {
       continue;
     }
+#if rays
     // Its slot (counted before anything below skips it: "bsp.rays" counts every one).
     var halved = false;
     var mine = 0u;
@@ -872,6 +995,7 @@ fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f, spin: vec2f, pixel: vec2
       halved = taps.any && slot < kRaySlots;
       slot += 1u;
     }
+#endif
     let q = p - l.pos.xyz;
     let d = length(q);
     let reach = max(l.pos.w, 1e-3);
@@ -887,20 +1011,30 @@ fn modern_dynamic_light(p: vec3f, n: vec3f, own: vec3f, spin: vec2f, pixel: vec2
     var f = at_match * (kDlightMatchM * kDlightMatchM + core2) / (d * d + core2) * edge * edge *
             facing;
     // Across a pool's surface: its share through, and the figures' shadows along the bent path.
-    let w = across_pools(l.pos.xyz, p);
+    var w = Through(p, 1.0, false);
+    if (!dry) {
+      w = across_pools(l.pos.xyz, p);
+    }
     f *= w.share;
     if ((l.info.x >= 0.0 || l.more.x >= 0.0) && f > 0.0) {
       // The walls' cube, and with a row of the moving casters' (more.x) the figures' shadows too
       // (a light with no walls' cube: theirs alone).
+#if rays
       if (halved) {
         f *= rays_read(taps, mine);
       } else {
         f *= shadow_across(p, max(l.info.y, 1e-3), l, spin, w, true).y;
       }
+#else
+      f *= shadow_across(p, max(l.info.y, 1e-3), l, spin, w, true).y;
+#endif
     }
     e += l.colour.rgb * f * select(vec3f(1.0), own, l.info.w > 0.5);
   }
-  return e + bounce_light(p + n * 0.03, n);
+#if rays
+  e += bounce_light(p + n * 0.03, n);
+#endif
+  return e;
 }
 
 // V2's floor: no face darker than about `m`, a lit one nearly as it was (sqrt(e^2 + m^2)).
@@ -1662,9 +1796,11 @@ fn traced_light(l: Light) -> bool {
 // its casters' cube is drawn to its reach. `rays` false: by the cubes even where r_raytrace would
 // trace the light.
 fn soft_shadow(q: vec3f, cube_far: f32, l: Light, spin: vec2f, rays: bool) -> vec2f {
+#if rays
   if (rays && traced_light(l)) {
     return traced_shadow(l.pos.xyz + q, l, spin);
   }
+#endif
   let d = length(q);
   let n = q / max(d, 1e-4);
   var far = cube_far;
@@ -1742,6 +1878,21 @@ fn under_pool(p: vec3f) -> f32 {
     most = max(most, smoothstep(0.0, kUnderPoolBlend, depth));
   }
   return most;
+}
+
+// Whether no light of the frame can reach `p` across a pool's surface: neither it nor any light
+// (pool_info.z 0) lies in a pool's water. Asked once a pixel, before a loop over the lights.
+fn clear_of_pools(p: vec3f) -> bool {
+  if (bsp.pool_info.z > 0.5) {
+    return false;
+  }
+  for (var i = 0u; i < u32(bsp.pool_info.x); i++) {
+    let w = bsp.pools[i];
+    if (p.y < w.level.x && p.x >= w.box.x && p.x <= w.box.z && p.z >= w.box.y && p.z <= w.box.w) {
+      return false;
+    }
+  }
+  return true;
 }
 
 fn across_pools(light: vec3f, p: vec3f) -> Through {
@@ -1928,9 +2079,11 @@ fn room_in_face(world: vec3f, n: vec3f, eye_dir: vec3f, rough_map: f32, has_map:
     return vec3f();
   }
   var rough = select(kPlainRough, rough_map, has_map);
+#if rays
   if (polished && traced_reflections()) {
     rough = min(rough, kPolishedRough);
   }
+#endif
   let shine = clamp((kShinyRough - rough) / kShinyRough, 0.0, 1.0);
   let gloss = shine * shine;
   if (gloss < 0.01) {
@@ -1941,12 +2094,16 @@ fn room_in_face(world: vec3f, n: vec3f, eye_dir: vec3f, rough_map: f32, has_map:
   let screen = room_on_screen(rel, r);
   var c = screen.rgb * screen.a;
   if (screen.a < 0.999) {
+#if rays
     var cube: vec4f;
     if (traced_reflections()) {
       cube = room_traced(world, n, rel, r);
     } else {
       cube = probe_along(room_probe, linear_clamp, rel, r, kReflectReach);
     }
+#else
+    let cube = probe_along(room_probe, linear_clamp, rel, r, kReflectReach);
+#endif
     c += cube.rgb * (cube.a * (1.0 - screen.a));
   }
   let cos_i = clamp(dot(n, -eye_dir), 0.0, 1.0);
@@ -1980,15 +2137,12 @@ fn spot_edge(l: Light, c: f32) -> f32 {
 fn figures_hidden(p: vec3f, nf: vec3f, spin: vec2f) -> f32 {
   var full = 0.0;
   var left = 0.0;
-  let count = u32(bsp.info.z);
-  for (var i = 0u; i < count; i++) {
-    let l = lights[i];
-    if (l.info.z > 0.5 || (l.more.x < 0.0 || l.info.x < 0.0)) {
-      continue;
-    }
-    let q = p - l.pos.xyz;
+  let dry = clear_of_pools(p);
+  for (var i = 0u; i < u32(bsp.pool_info.w); i++) {
+    let lamp = bsp.figure_lights[i * 2u];
+    let q = p - lamp.xyz;
     let d2 = dot(q, q);
-    let reach = l.pos.w;
+    let reach = lamp.w;
     if (d2 >= reach * reach) {
       continue;
     }
@@ -1996,6 +2150,21 @@ fn figures_hidden(p: vec3f, nf: vec3f, spin: vec2f) -> f32 {
     let flat = max(dot(nf, -q / max(d, 1e-4)), 0.0);
     if (flat <= 0.0) {
       continue;
+    }
+    // No figure in the straight way from the light (`soft_shadow`'s own test): it hides nothing
+    // here, unless its light comes bent through a pool. Most pixels of most frames end here.
+    let row = bsp.figure_lights[i * 2u + 1u];
+    let clear = d <= row.z || !in_caster_cone(q / max(d, 1e-4), i32(row.y));
+    if (clear && dry) {
+      continue;
+    }
+    let l = lights[u32(row.x)];
+    var bent = Through(p, 1.0, false);
+    if (!dry) {
+      bent = across_pools(l.pos.xyz, p);
+      if (clear && !bent.crosses) {
+        continue;
+      }
     }
     // What the light gave this face in the lightmap: a map's light (colour.w 0) as its game baked
     // it, straight down to nothing at its value in units (the sphere's reach is 1.5 times it) and
@@ -2018,7 +2187,7 @@ fn figures_hidden(p: vec3f, nf: vec3f, spin: vec2f) -> f32 {
     }
     // By the cubes, r_raytrace on or off: the walls' part is baked in the lightmap, and a figure's
     // own shape in the casters' cube is truer than the capsules the rays would meet.
-    let seen = shadow_across(p, reach, l, spin, across_pools(l.pos.xyz, p), false);
+    let seen = shadow_across(p, reach, l, spin, bent, false);
     full += strength * seen.x;
     left += strength * seen.y;
   }
@@ -2038,16 +2207,10 @@ fn shadow_share(hidden: f32, lit: vec3f) -> f32 {
   return 1.0 - min(hidden, have) * (1.0 - kShadowBounce) / have;
 }
 
-// The figures' share of the lightmap's light `lit` on face `f` (normal `n`): read where the
-// figures' own pass worked it out (`figures`, a constant of the entry: fs_modern_figures), else
-// worked out here.
-fn lightmap_shadow(in: Frag, f: ModernFace, n: vec3f, lit: vec3f, figures: bool) -> f32 {
-  if (figures) {
-    let at = min(vec2i(in.clip.xy), vec2i(textureDimensions(figure_hidden)) - 1);
-    return shadow_share(textureLoad(figure_hidden, at, 0).r, lit);
-  }
-  let nf = flat_normal(f.k.dpx, f.k.dpy, n);
-  return shadow_share(figures_hidden(in.world + n * 0.03, nf, disc_spin(in.clip.xy)), lit);
+// The figures' share of the lightmap's light `lit`, read where the figures' own pass worked it out.
+fn lightmap_shadow(in: Frag, lit: vec3f) -> f32 {
+  let at = min(vec2i(in.clip.xy), vec2i(textureDimensions(figure_hidden)) - 1);
+  return shadow_share(textureLoad(figure_hidden, at, 0).r, lit);
 }
 
 // A unit normal packed in one float the figures' target keeps exactly: its octahedral square at 12
@@ -2144,10 +2307,17 @@ fn second_view() -> bool {
   return any(frame.planes[5] != vec4f());
 }
 
+// A second view read small or rippled (the water's, the room probe's: bsp_views.cpp's `stage` marks
+// its fifth plane): no parallax in it and few taps along a slant.
+const kCoarseTaps = 2.0;
+fn coarse_view() -> bool {
+  return second_view() && frame.planes[4].x > 0.5;
+}
+
 // THE FRAGMENT STAGE, AN ENTRY A LOOK. A pipeline's entry reaches only its own look's code, so the
 // source a GPU's compiler is handed for it holds nothing of another look (the shader compiler
 // emits what an entry reaches, and no more): `fs_lit` the modern look lit in real time (its usual
-// frame), `fs_modern` the modern look whole (lightmaps, the rebake, the lights), `fs_gl` the classic look as the 3D cards drew it, `fs_soft` as the software renderers
+// frame), `fs_modern` the modern look by the light its faces carry (lightmaps, the rebake), `fs_gl` the classic look as the 3D cards drew it, `fs_soft` as the software renderers
 // did; `fs_over_*` each look's see-through pass. bsp_draw.cpp picks one a frame from the staged
 // uniforms (`world_look`), so no entry tests which look it is. What the looks share is below as
 // plain functions; tests/brush_bsp_shader_test.cpp holds each entry to its own.
@@ -2312,6 +2482,13 @@ fn sine_warped(st: vec2f) -> vec2f {
   return st + 8.0 * sin(st.yx * (6.2831853 / 128.0) + vec2f(bsp.info2.x));
 }
 
+// The mip a pixel's footprint at `st` reads (Tap::lod).
+fn tap_lod(st: vec2f) -> f32 {
+  let dx = select(vec2f(0.0), dpdx(st), finite2(dpdx(st)));
+  let dy = select(vec2f(0.0), dpdy(st), finite2(dpdy(st)));
+  return log2(max(max(length(dx), length(dy)), 1e-6));
+}
+
 // The tap at `st`; a pixel the texture's cover cuts away is dropped here.
 fn tapped(in: Frag, st: vec2f) -> Tap {
   var k: Tap;
@@ -2391,6 +2568,16 @@ fn unlit(in: Frag) -> bool {
 fn plain_texel(in: Frag, st: vec2f, k: Tap) -> vec4f {
   if (bsp.info3.w > 0.5) {
     return filtered(st, in.rect, k.dx, k.dy);
+  }
+  return texel(st, in.rect, max(k.lod, bsp.detail.x));
+}
+
+// The same in the modern look, by the sampler (`filtered_fast`).
+fn modern_texel(in: Frag, st: vec2f, k: Tap) -> vec4f {
+  if (bsp.info3.w > 0.5) {
+    let most = clamp(bsp.classic.z, 1.0, 16.0);
+    return filtered_fast(st, in.rect, k.dx, k.dy,
+                         select(most, min(most, kCoarseTaps), coarse_view()));
   }
   return texel(st, in.rect, max(k.lod, bsp.detail.x));
 }
@@ -2535,7 +2722,7 @@ fn modern_face(in: Frag) -> ModernFace {
     let dist = length(in.world - frame.eye.xyz);
     let reach = bsp.info4.z;
     let depth = bsp.info5.w * (1.0 - smoothstep(0.6 * reach, reach, dist));
-    if (depth > 0.0) {
+    if (depth > 0.0 && !coarse_view()) {
       let v = -eye_dir;
       let vz = max(dot(v, ng), 0.1);
       let flat = v - dot(v, ng) * ng;
@@ -2553,7 +2740,7 @@ fn modern_face(in: Frag) -> ModernFace {
     cavity = clamp(0.65 + 0.7 * sv.z, 0.65, 1.0);
   }
 
-  let p = painted(in, plain_texel(in, st, k));
+  let p = painted(in, modern_texel(in, st, k));
   if (unlit(in)) {
     f.out.colour = vec4f(p.albedo * white, 1.0);
     return f;
@@ -2729,7 +2916,9 @@ fn real_time(in: Frag, f: ModernFace) -> FsOut {
   // light (its light probes) at a share; dimmed where a moving caster hides the nearest lights.
   let hidden = select(0.0, 1.0 - cast_lit / cast_full, cast_full > 1e-6);
   let indirect = cavity * (1.0 - bsp.capsule_info.w * hidden);
+#if rays
   e += bounce_light(p, ng) * cavity;
+#endif
   if (bsp.info3.y < 0.0 && in.lm2.x >= 0.0) {
     e += textureSampleLevel(rebake_bounce, light_sampler, in.lm2, 0.0).rgb * indirect;
   } else {
@@ -2756,17 +2945,25 @@ fn real_time(in: Frag, f: ModernFace) -> FsOut {
   return compose_modern(in, f, e, c);
 }
 
+// THE LIGHT A MODERN FACE CARRIES, before the frame's own lights are added (`rebaked` and
+// `lightmapped` each make one, `carried_out` ends both).
+struct Carried {
+  e: vec3f,     // its light, the figures' shadows taken off
+  own: vec3f,   // what a light that adds a share of the face's own takes the share of
+  n: vec3f,     // the normal the moment's lights fall on
+  rebake: bool, // the rebake's (its glow and its sky go over the light), else the lightmaps'
+};
+
 // Rebaked: the map's light worked out again (rebake.hpp), shaded by the light's direction.
-fn rebaked(in: Frag, f: ModernFace, figures: bool) -> FsOut {
+fn rebaked(in: Frag, f: ModernFace) -> Carried {
   let ng = f.ng;
-  let white = f.k.white;
   let dir4 = textureSampleLevel(rebake_dir, light_sampler, in.lm2, 0.0);
   let d = dir4.xyz * (255.0 / 127.5) - vec3f(128.0 / 127.5);
   // The face's normal as the map has it (its light's direction is read against that side).
   let ng0 = normalize(in.nrm);
-  var nd = relief_normal(ng0, f.st, in.rect, f.k.lod, f.k.dx, f.k.dy, f.k.dpx, f.k.dpy, bsp.info4.x);
-  if (f.relief) {
-    nd = f.nm * sign(dot(ng, ng0));
+  var nd = f.nm * sign(dot(ng, ng0));
+  if (!f.relief) {
+    nd = relief_normal(ng0, f.st, in.rect, f.k.lod, f.k.dx, f.k.dy, f.k.dpx, f.k.dpy, bsp.info4.x);
   }
   var e = textureSampleLevel(rebake_rgb, light_sampler, in.lm2, 0.0).rgb;
   // HOW BRIGHT is the map's own: the rebake's luxels fall off flatter than the map's lights (its
@@ -2805,12 +3002,9 @@ fn rebaked(in: Frag, f: ModernFace, figures: bool) -> FsOut {
     }
   }
   if (bsp.detail.w > 0.5 && !second_view()) {
-    e *= lightmap_shadow(in, f, ng, e, figures);
+    e *= lightmap_shadow(in, e);
   }
-  e = e * directional_scale(d, nd, ng0) +
-      modern_dynamic_light(in.world, nd, e, disc_spin(in.clip.xy), in.clip.xy);
-  e = floor_light(e, bsp.info3.x);
-  return compose_modern(in, f, e, f.albedo * white * f.glow + sky_in_room(in, f));
+  return Carried(e * directional_scale(d, nd, ng0), e, nd, true);
 }
 
 // THE SKY IN REAL TIME over the rebaked light (Options::sky_sun, bounce_info.w its share): the key
@@ -2843,17 +3037,13 @@ const kRebakeDarkFrom = 0.02;
 const kRebakeDarkTo = 0.1;
 
 // The modern look under the map's own lightmaps (`info.y` 0).
-fn lightmapped(in: Frag, f: ModernFace, figures: bool) -> FsOut {
-  let n = f.ng;
+fn lightmapped(in: Frag, f: ModernFace) -> Carried {
   let own = lightmap(in.lm, in.styles);
   var lit = own;
   if (bsp.detail.w > 0.5 && !second_view()) {
-    lit *= lightmap_shadow(in, f, n, lit, figures);
+    lit *= lightmap_shadow(in, lit);
   }
-  lit += modern_dynamic_light(in.world, n, own, disc_spin(in.clip.xy), in.clip.xy);
-  lit = floor_light(lit, bsp.info3.x);
-  lit = mix(lit, max(lit, vec3f(1.0)), f.glow);
-  return compose_modern(in, f, lit, vec3f());
+  return Carried(lit, own, f.ng, false);
 }
 
 // The modern look lit in real time: its usual frame, and nothing else.
@@ -2865,23 +3055,33 @@ fn shade_lit(in: Frag) -> FsOut {
   return real_time(in, f);
 }
 
-// The modern look whole: by the frame's `info.y`, the rebake, the lightmaps or the lights;
-// `figures`: the figures' shadows read from their own pass.
-fn shade_modern(in: Frag, figures: bool) -> FsOut {
-  let f = modern_face(in);
-  if (f.done) {
-    return f.out;
-  }
+// The modern look by the light its faces carry: the rebake's, or the map's own lightmaps (a frame's
+// `info.y` 0; and under the rebake, a 46 map's face it never reached: its models and curves, lit
+// by their vertices). A solid face the rebake never reached on another map is not drawn here
+// (`vs_baked`): the real-time lights light it (`vs_live`).
+fn carried(in: Frag, f: ModernFace) -> Carried {
   if (bsp.info.y > 1.5 && in.lm2.x >= 0.0) {
-    return rebaked(in, f, figures);
+    return rebaked(in, f);
   }
-  // Under the lightmaps; and under the rebake, a 46 map's face it never reached (its models and
-  // curves, lit by their vertices): the map's own light, not the real-time lights alone, which
-  // such a map, with no lights of the engine's, leaves black.
-  if (bsp.info.y < 0.5 || (bsp.info.y > 1.5 && bsp.bounce_info.y > 0.5)) {
-    return lightmapped(in, f, figures);
+  return lightmapped(in, f);
+}
+
+// The face lit: the light it carries, the moment's lights' `moment` over it, and over the
+// rebake's the sky's `sky`.
+fn carried_out(in: Frag, f: ModernFace, c: Carried, moment: vec3f, sky: vec3f) -> FsOut {
+  let e = floor_light(c.e + moment, bsp.info3.x);
+  if (c.rebake) {
+    return compose_modern(in, f, e, f.albedo * f.k.white * f.glow + sky);
   }
-  return real_time(in, f);
+  return compose_modern(in, f, mix(e, max(e, vec3f(1.0)), f.glow), vec3f());
+}
+
+// The sky's light on a face that carries `c`: the rebake's faces' alone.
+fn carried_sky(in: Frag, f: ModernFace, c: Carried) -> vec3f {
+  if (!c.rebake) {
+    return vec3f();
+  }
+  return sky_in_room(in, f);
 }
 
 fn modern_fogged(in: Frag, shaded: FsOut) -> FsOut {
@@ -2897,26 +3097,54 @@ fn fs_lit(io: ModernIo) -> FsOut {
   return modern_fogged(in, shade_lit(in));
 }
 
+// The faces over a depth already drawn, tested equal (the figures' own pass's, or the pass's own
+// first draw): the figures' shadows read, not worked out.
+//
+// THREE ENTRIES, BY WHAT CAN REACH THE FACE (bsp_cull.hpp's FaceClass): `fs_modern` with the
+// moment's lights and the sky, `fs_modern_sky` with the sky and no light of the moment's,
+// `fs_modern_plain` with neither. A light's code costs every pixel of the shader that holds it,
+// lit by it or not, so the cull sorts the faces and each is drawn by the shortest that is right.
 @fragment
 fn fs_modern(io: ModernIo) -> FsOut {
   let in = modern_frag(io);
   if (left_out(in, own_alpha(in), false)) {
     discard;
   }
-  return modern_fogged(in, shade_modern(in, false));
+  let f = modern_face(in);
+  if (f.done) {
+    return modern_fogged(in, f.out);
+  }
+  let c = carried(in, f);
+  let moment = modern_dynamic_light(in.world, c.n, c.own, disc_spin(in.clip.xy), in.clip.xy);
+  return modern_fogged(in, carried_out(in, f, c, moment, carried_sky(in, f, c)));
 }
-
-// The same after the figures' own pass, over its depth: their shadows read, not worked out.
 @fragment
-fn fs_modern_figures(io: ModernIo) -> FsOut {
+fn fs_modern_sky(io: ModernIo) -> FsOut {
   let in = modern_frag(io);
   if (left_out(in, own_alpha(in), false)) {
     discard;
   }
-  return modern_fogged(in, shade_modern(in, true));
+  let f = modern_face(in);
+  if (f.done) {
+    return modern_fogged(in, f.out);
+  }
+  let c = carried(in, f);
+  return modern_fogged(in, carried_out(in, f, c, vec3f(), carried_sky(in, f, c)));
+}
+@fragment
+fn fs_modern_plain(io: ModernIo) -> FsOut {
+  let in = modern_frag(io);
+  if (left_out(in, own_alpha(in), false)) {
+    discard;
+  }
+  let f = modern_face(in);
+  if (f.done) {
+    return modern_fogged(in, f.out);
+  }
+  return modern_fogged(in, carried_out(in, f, carried(in, f), vec3f(), vec3f()));
 }
 
-// THE FIGURES' OWN PASS (`fs_modern_figures` reads it). "bsp.figures.at": the faces' depth, every fragment the
+// THE FIGURES' OWN PASS (`fs_modern` reads it). "bsp.figures.at": the faces' depth, every fragment the
 // faces' pass keeps kept (left out, cut by its cover), and each pixel's point lifted off its face
 // as the shading lifts it, with the face's flat normal; none for the sky.
 @fragment
@@ -2938,6 +3166,23 @@ fn fs_figure_at(io: ModernIo) -> @location(0) vec4f {
     ng = -ng;
   }
   return vec4f(in.world + ng * 0.03, figure_normal_pack(flat_normal(k.dpx, k.dpy, ng)));
+}
+
+// A second view's depth, before its faces are shaded over it tested equal (bsp_views.cpp): every
+// fragment the faces' pass keeps, no colour.
+@fragment
+fn fs_view_depth(io: ModernIo) {
+  let in = modern_frag(io);
+  if (left_out(in, own_alpha(in), false)) {
+    discard;
+  }
+  var st = sound_st(in);
+  if (is_liquid(in.kind)) {
+    st = sine_warped(st);
+  }
+  if (cover_at(st, in.rect, tap_lod(st)) < 0.5) {
+    discard;
+  }
 }
 
 // "bsp.figures": one triangle over the screen, the light the figures hide at each pixel's point.
@@ -3040,7 +3285,7 @@ fn fs_over_modern(io: ModernIo) -> FsOut {
   if (left_out(in, own, true)) {
     discard;
   }
-  var out = modern_fogged(in, shade_modern(in, false));
+  var out = modern_fogged(in, modern_face(in).out);  // each of its kinds is drawn as painted (`unlit`)
   out.colour.a = see_through_alpha(in, own);
   // A teleporter's field marked a glow (draw_data.hpp's kTeleGlowMark) is drawn so: what is behind shows through its dark
   // swirls whole and is added to under its bright ones (colour c over at a share of the field's

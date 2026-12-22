@@ -18,6 +18,8 @@ namespace ge::server {
 
 namespace {
 
+constexpr int64_t kLongestBan = int64_t{1} << 40;  // seconds: past any server's life
+
 bool parse_int(std::string_view t, int64_t& v) {
   if (t.empty()) return false;
   const auto r = std::from_chars(t.data(), t.data() + t.size(), v);
@@ -36,16 +38,34 @@ std::vector<std::string_view> words(std::string_view line) {
   return out;
 }
 
+// An IPv6 address that carries an IPv4 one (::ffff:1.2.3.4).
+bool carries_ipv4(const net::Address& a) {
+  return a.family == net::Family::ipv6 &&
+         std::all_of(a.bytes, a.bytes + 10, [](uint8_t b) { return b == 0; }) &&
+         a.bytes[10] == 0xff && a.bytes[11] == 0xff;
+}
+
 uint32_t ipv4_of(const net::Address& a) {
   uint8_t b[4] = {};
   if (a.family == net::Family::sim)
     net::sim_to_ipv4(a, b);
   else if (a.family == net::Family::ipv4)
     std::copy(a.bytes, a.bytes + 4, b);
+  else if (carries_ipv4(a))
+    std::copy(a.bytes + 12, a.bytes + 16, b);
   else
     return 0;
   return static_cast<uint32_t>(b[0]) << 24 | static_cast<uint32_t>(b[1]) << 16 |
          static_cast<uint32_t>(b[2]) << 8 | b[3];
+}
+
+bool matches(const BanEntry& e, const net::Address& a) {
+  const bool six = a.family == net::Family::ipv6 && !carries_ipv4(a);
+  if (e.bits6 < 0) return e.mask == 0 || (!six && (ipv4_of(a) & e.mask) == e.ip);
+  if (!six) return false;
+  const int whole = e.bits6 / 8, rest = e.bits6 % 8;
+  if (!std::equal(a.bytes, a.bytes + whole, e.ip6)) return false;
+  return rest == 0 || ((a.bytes[whole] ^ e.ip6[whole]) >> (8 - rest)) == 0;
 }
 
 void drop_expired(BanList& list, int64_t now) {
@@ -60,11 +80,32 @@ std::string entry_line(const BanEntry& e, bool vip) {
   return s;
 }
 
+// An IPv6 pattern: the address, and `/<bits>` of it.
+bool parse_ipv6_pattern(std::string_view text, BanEntry& e) {
+  int64_t bits = 128;
+  if (const size_t slash = text.find('/'); slash != std::string_view::npos) {
+    if (!parse_int(text.substr(slash + 1), bits) || bits < 0 || bits > 128) return false;
+    text = text.substr(0, slash);
+  }
+  if (text.starts_with('[') && text.ends_with(']')) text = text.substr(1, text.size() - 2);
+  net::Address a;
+  if (!net::parse_address("[" + std::string(text) + "]:1", a) || a.family != net::Family::ipv6)
+    return false;
+  std::copy(a.bytes, a.bytes + 16, e.ip6);
+  e.bits6 = static_cast<int>(bits);
+  return true;
+}
+
 }  // namespace
 
 bool parse_ban_pattern(std::string_view text, BanEntry& out) {
   BanEntry e;
   e.text = std::string(text);
+  if (text.find(':') != std::string_view::npos) {
+    if (!parse_ipv6_pattern(text, e)) return false;
+    out = e;
+    return true;
+  }
   int bits = -1;
   if (const size_t slash = text.find('/'); slash != std::string_view::npos) {
     int64_t b = 0;
@@ -98,18 +139,16 @@ bool parse_ban_pattern(std::string_view text, BanEntry& out) {
 }
 
 const BanEntry* ban_match(const BanList& list, const net::Address& a, int64_t now) {
-  const uint32_t ip = ipv4_of(a);
   for (const BanEntry& e : list.entries)
-    if ((e.until == 0 || e.until > now) && (ip & e.mask) == e.ip) return &e;
+    if ((e.until == 0 || e.until > now) && matches(e, a)) return &e;
   return nullptr;
 }
 
 bool ban_refuses(const BanList& list, int ban_mode, const net::Address& a, int64_t now) {
   if (ban_mode == 0) return ban_match(list, a, now) == nullptr;
-  const uint32_t ip = ipv4_of(a);
   bool banned = false;
   for (const BanEntry& e : list.entries) {
-    if ((e.until != 0 && e.until <= now) || (ip & e.mask) != e.ip) continue;
+    if ((e.until != 0 && e.until <= now) || !matches(e, a)) continue;
     if (e.safe) return false;  // a safe entry keeps its address in whatever else matches
     banned = true;
   }
@@ -159,7 +198,8 @@ bool list_command(BanList& list, std::string_view line, int64_t now, std::string
   BanEntry e;
   if (!parse_ban_pattern(w[1], e)) {
     out = name + ": " + std::string(w[1]) +
-          " is not an address pattern; write up to four numbers 0..255 with dots, * for any\n";
+          " is not an address pattern; write up to four numbers 0..255 with dots, * for any, or an "
+          "IPv6 address with /bits\n";
     return true;
   }
   e.level = vip ? 1 : 0;
@@ -176,7 +216,7 @@ bool list_command(BanList& list, std::string_view line, int64_t now, std::string
     } else if (w[i] == "ban") {
       e.safe = false;
     } else if (w[i].front() == '+' && parse_int(w[i].substr(1), t) && t > 0) {
-      e.until = now + t;
+      e.until = now + std::min(t, kLongestBan);
     } else if (parse_int(w[i], t) && t > 0) {
       e.until = t;
     } else {

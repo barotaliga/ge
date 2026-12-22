@@ -78,6 +78,21 @@ void rtcw_give_back(RtcwGameRules& r, int32_t entity) {
   }
 }
 
+void rtcw_tell_on(RtcwGameRules& r, RtcwEnt& e, int32_t event, int32_t parm) {
+  const auto at = size_t(e.s.event_sequence++ & (gc::kRtcwMaxEvents - 1));
+  e.s.events[at] = event;
+  e.s.event_parms[at] = parm;
+  e.r.event_time = r.game.level_time;
+}
+
+void rtcw_hush(RtcwGameRules& r, RtcwEnt& e) {
+  if (e.r.event_time == 0 || r.game.level_time - e.r.event_time <= kToldMs) return;
+  std::fill(std::begin(e.s.events), std::end(e.s.events), 0);
+  std::fill(std::begin(e.s.event_parms), std::end(e.s.event_parms), 0);
+  e.s.event_sequence = 0;
+  e.r.event_time = 0;
+}
+
 void rtcw_told_frame(RtcwGameRules& r) {
   for (RtcwTold& t : r.told) {
     if (!t.heard || t.lent || r.game.level_time - t.since <= kToldMs) continue;

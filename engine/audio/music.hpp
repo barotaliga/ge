@@ -87,8 +87,8 @@ class MusicPlayer {
 
   std::string want_;
   bool loop_ = false, paused_ = false;
-  bool cut_ = false;        // the voices playing are no longer wanted: stop them next frame
-  bool pause_now_ = false;  // pause or resume asked, applied next frame
+  bool cut_ = false;          // the voices playing are no longer wanted: stop them next frame
+  bool voices_loop_ = false;  // how the voices playing were started (`loop_`: how they should be)
   float gain_ = 1, sent_gain_ = -1;
   int bus_ = 1;
   std::vector<std::unique_ptr<Job>> jobs_;  // decodes running or finished, oldest first

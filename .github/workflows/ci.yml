@@ -10,12 +10,12 @@
 # digests are held on both. The merge queue adds the installed package on Windows and macOS, and
 # `ge new`'s scaffold when the change reaches it. A push to main runs the whole matrix (macOS,
 # Windows and the Linux rows), since a pull request may have merged with `skip-ci`; a red main
-# run opens the `main-red` issue (flakes.yml), and a newer push cancels the older run. A change that touches only prose (docs, skills, lessons, root Markdown,
-# changeset fragments) runs the gates alone. A pull request labelled `full-ci` also runs the Linux
-# rows (GCC debug+ASan, GCC and Clang release, arm64), the lint and the shaders' check, and the
-# whole packaging. Once a day, at 05:00 in Stockholm, main runs all of that (the lint over the
-# whole tree), in a run nothing cancels; a push to main runs only while the merge queue is empty
-# (else it cancels itself: the queue's next run, on the tree that lands, answers for it).
+# run opens the `main-red` issue (flakes.yml). A main run that has started always finishes; a newer
+# push replaces only the one still waiting, which GitHub then shows as cancelled. A change that
+# touches only prose (docs, skills, lessons, root Markdown, changeset fragments) runs the gates
+# alone. A pull request labelled `full-ci` also runs the Linux rows (GCC debug+ASan, GCC and Clang
+# release, arm64), the lint and the shaders' check, and the whole packaging. Once a day, at 05:00 in
+# Stockholm, main runs all of that (the lint over the whole tree), in a run nothing cancels.
 #
 # Every queued group that changes more than prose is also compiled with Linux GCC (no tests),
 # `skip-ci` or not. A pull request labelled `skip-ci` runs nothing else, on the PR and in the
@@ -375,8 +375,8 @@ jobs:
           key: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-${{ github.sha }}
           restore-keys: ccache-${{ matrix.os }}-${{ matrix.cxx }}-${{ matrix.preset }}-
       - run: ccache --zero-stats
-      # The debug row keeps line tables only (-g1): ASan's stacks still name file and line, and
-      # each test executable is about a tenth of the 1 GB it is with full debug information.
+      # The tree's own code is at -O1 -g1 in a sanitizer build (CMakeLists.txt, GE_DEBUGGER); the
+      # debug row gives the dependencies line tables only too, which keeps the executables small.
       - run: >-
           cmake --preset ${{ matrix.preset }}
           ${{ matrix.preset == 'debug' && '-DCMAKE_CXX_FLAGS_DEBUG=-g1 -DCMAKE_C_FLAGS_DEBUG=-g1' || '' }}
@@ -446,13 +446,59 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
+  # THE QUEUE'S LINUX COMPILE, SPREAD OVER FOUR RUNNERS (tools/queue-build.sh). The build is nearly
+  # all compiling: when several entries stack up, main's compiler cache lacks what the ones ahead
+  # changed, and one runner compiled up to 2,200 files for 25 minutes. Each of these compiles a
+  # quarter of the objects and hands its new cache entries to `linux-gcc`, which builds and links.
+  linux-compile:
+    name: linux-compile (${{ matrix.share }}/4)
+    needs: scope
+    if: needs.scope.outputs.compile == 'true'
+    strategy:
+      matrix:
+        share: [0, 1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CXX: g++
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 1200M
+      BASE: ${{ github.event.merge_group.base_sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # the queue's base, for what the change reaches
+      - uses: ./.github/actions/linux-setup
+      # What cache.yml saved for the newest main it has compiled.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/ccache
+          key: ccache-ubuntu-24.04-g++-release-${{ github.sha }}
+          restore-keys: ccache-ubuntu-24.04-g++-release-
+      - run: ccache --zero-stats
+      - run: cmake --preset release
+      - run: tools/queue-build.sh shard ${{ matrix.share }} 4 "$RUNNER_TEMP/entries"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-compile-${{ matrix.share }}
+          path: ${{ runner.temp }}/entries
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: ignore
+      - if: ${{ !cancelled() }}
+        run: ccache --show-stats
+
   # Linux GCC, compile only, on every queued group that changes more than prose, `skip-ci`
   # included: the release preset with the tree's -Werror, through main's compiler cache (all of
   # it, or what a narrow change reaches: the build step below). No pull request row builds with
   # GCC, so without this a GCC-only warning (a missing break, a missing field initializer) lands
   # on main and breaks every thread's precheck.
   linux-gcc:
-    needs: scope
+    needs: [scope, linux-compile]
     if: needs.scope.outputs.compile == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -475,6 +521,19 @@ jobs:
           path: .cache/ccache
           key: ccache-ubuntu-24.04-g++-release-${{ github.sha }}
           restore-keys: ccache-ubuntu-24.04-g++-release-
+      # The entries the four `linux-compile` runners made. Should the hand-over fail, this job
+      # compiles what is missing itself: slower, never wrong.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: linux-compile-*
+          path: ${{ runner.temp }}/entries
+          merge-multiple: true
+      - name: Unpack the compiled entries
+        run: |
+          for t in "$RUNNER_TEMP"/entries/*.tar; do
+            if [ -f "$t" ]; then tar -xf "$t" -C .cache/ccache; rm "$t"; fi
+          done
       - run: ccache --zero-stats
       - run: cmake --preset release
       # HOW MUCH THE QUEUED CHANGE NEEDS BUILT (tools/change-scope.mjs). A NARROW change (C++ in
@@ -486,16 +545,9 @@ jobs:
       # release preset has unpacked the dependencies both read.
       - name: Build what the change needs, and configure for the Clang check beside it
         run: |
-          node tools/change-scope.mjs --base="$BASE" | tee -a "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/scope.txt"
           cmake --preset clang > "$RUNNER_TEMP/clang.log" 2>&1 &
           clang=$!
-          if grep -q '^narrow' "$RUNNER_TEMP/scope.txt"; then
-            node tools/change-scope.mjs --base="$BASE" --targets --build=build/release --link-tests > "$RUNNER_TEMP/targets.txt"
-            echo "$(wc -l < "$RUNNER_TEMP/targets.txt") targets"
-            if [ -s "$RUNNER_TEMP/targets.txt" ]; then xargs ninja -C build/release < "$RUNNER_TEMP/targets.txt"; fi
-          else
-            cmake --build --preset release
-          fi
+          tools/queue-build.sh all
           wait "$clang" || { cat "$RUNNER_TEMP/clang.log"; exit 1; }
       # Clang's warnings over what the queued change reaches, every generated header now built
       # (tools/clang-syntax.mjs): GCC has passed these files, the macOS build on main has not.
@@ -764,7 +816,7 @@ jobs:
 
   # The one check the ruleset requires: every job above passed, or was skipped by the rules.
   required:
-    needs: [scope, gates, gpl-audit, test, linux-gcc, se-alone, clang-syntax, windows, web, lint, packaging]
+    needs: [scope, gates, gpl-audit, test, linux-compile, linux-gcc, se-alone, clang-syntax, windows, web, lint, packaging]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
