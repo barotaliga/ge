@@ -172,7 +172,8 @@ void remove_refused(AdminFeatures& a, Features& f) {
     if (!h.players[i].used || !gn::session_host_address(h, i, addr)) continue;
     if (!ban_refuses(a.bans, a.ban_mode, addr, now_s(f))) continue;
     const std::string name = name_of(f, i);
-    if (gn::session_host_remove(h, i, gn::SessionWhy::banned, true, f.server->now_us)) {
+    // Not the session's own ban as well: the list alone says when they may come back.
+    if (gn::session_host_remove(h, i, gn::SessionWhy::banned, false, f.server->now_us)) {
       admin_log(a, f, "banned " + std::to_string(i) + " " + name);
       f.console->print(name + " was banned.");
     }
