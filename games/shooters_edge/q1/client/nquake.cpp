@@ -141,19 +141,19 @@ bool nquake_in_files(std::span<const fs::path> files, bool otherwise) {
 }
 
 void NquakePreset::under_player(con::Console& c, std::span<const fs::path> files) {
-  if (!nquake_in_files(files)) return;
+  // Quake's alone: in another game the setting is not there, whatever the shared config says.
+  const con::Cvar* set = c.cvars().find(kNquakeCvar);
+  if (set == nullptr || !nquake_in_files(files, set->on())) return;
   passed_over = run_nquake(c);
   laid = true;
 }
 
 std::function<void(std::span<const fs::path>)> NquakePreset::under(con::Console& c) {
-  return [this, &c](std::span<const fs::path> files) {
-    if (!laid) under_player(c, files);
-  };
+  return [this, &c](std::span<const fs::path> files) { under_player(c, files); };
 }
 
 void NquakePreset::check(con::Console& c) {
-  if (!on) {
+  if (!on || c.cvars().find(kNquakeCvar) == nullptr) {
     laid = false;
     return;
   }

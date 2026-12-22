@@ -13,7 +13,9 @@
 
 #include "check.hpp"
 #include "console/console.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/client/home_preset.hpp"
+#include "shooters_edge/client/install_configs.hpp"
 #include "shooters_edge/q1/client/nquake.hpp"
 #include "temp_dir.hpp"
 
@@ -32,6 +34,7 @@ void write(const fs::path& p, const std::string& text) {
 // A console with the player's own files of the pack's names, and a setting nQuake sets.
 void player_console(con::Console& c) {
   c.cvars().add({.name = "sensitivity", .fallback = "3", .flags = con::kArchive});
+  c.cvars().add({.name = "cfg_nquake", .fallback = "0", .flags = con::kArchive});
   const std::map<std::string, std::string> files = {{"configs/config.cfg", "sensitivity 12"},
                                                     {"autoexec.cfg", "echo the player's"}};
   c.set_files(
@@ -135,6 +138,41 @@ TEST(the_preset_runs_under_the_player_s_files_or_over_once_turned_on) {
     p.on = true;
     p.check(c);  // off and on again: laid again
     CHECK(sensitivity(c) == 7.4);
+  }
+  ge::test::clear_dir(dir);
+}
+
+// Another game's settings run with Quake's setting held in the shared config: the pack stays out of
+// it. Back in Quake it runs again, each time, and the player's own choice stands over it.
+TEST(the_preset_keeps_to_quake_and_under_the_player_s_choices_at_a_game_change) {
+  const fs::path dir = fs::temp_directory_path() / "ge_nquake_change_test";
+  ge::test::clear_dir(dir);
+  write(dir / "config.cfg", "cfg_nquake 1\n");
+  const std::vector<fs::path> files = {dir / "config.cfg"};
+  const ge::classic::content::Profile& content = ge::classic::content::kProfiles[0];
+  cl::NquakePreset p;
+  p.on = true;
+  con::Console other;  // no `cfg_nquake` here
+  other.cvars().add({.name = "sensitivity", .fallback = "3", .flags = con::kArchive});
+  p.under_player(other, files);
+  p.check(other);
+  CHECK(!p.laid && sensitivity(other) == 3);
+
+  con::Console c;
+  player_console(c);
+  c.cvars().set("cfg_nquake", "1", con::Source::local);
+  cl::run_game_settings(c, dir.string(), "id1", content, p.under(c));
+  CHECK(p.laid && sensitivity(c) == 7.4);
+  const std::string key = c.binds().get(con::BindMode::game, "e");
+  CHECK(!key.empty());
+  c.cvars().set("sensitivity", "5", con::Source::local);
+  c.binds().set(con::BindMode::game, "e", "");
+  for (const char* defaults : {"1", "0"}) {  // the game's own files read or not
+    c.cvars().add({.name = "fs_default", .fallback = "1"});
+    c.cvars().set("fs_default", defaults, con::Source::local);
+    cl::run_game_settings(c, dir.string(), "id1", content, p.under(c));
+    p.check(c);
+    CHECK_MSG(sensitivity(c) == 5, defaults);
   }
   ge::test::clear_dir(dir);
 }
