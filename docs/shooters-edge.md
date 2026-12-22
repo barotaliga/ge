@@ -5,7 +5,9 @@ shooters the player owns, in modern C++ on this engine. It has no game of its ow
 weapons, no single player and no free stand-in for any classic game. What a player sees is its menu
 over the moon backdrop; from there it loads Quake, QuakeWorld or Quake II from the player's own
 folders, enhances them (classic-enhance) and remixes them (classic remix), and it is compatible with
-the mods, maps, servers and clients of those games, whose formats and protocol it speaks. It starts
+the mods, maps, servers and clients of those games, whose formats and protocol it speaks. A multiplayer
+base game of its own, whose weapons also mix into the classic games, is planned and not started
+(M126, `docs/goals/M126.md`); this page describes what is built. It starts
 once Fall Line is on the engine (`docs/goals.md` M18 follows M10–M13 and M17k). Until a row lands,
 this page is the plan; change it in the same PR that changes the plan.
 
