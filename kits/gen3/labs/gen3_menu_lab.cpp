@@ -10,8 +10,8 @@
 // number. `--keys` runs the menus instead (menu_stage.hpp): steps by `;`, each on what is open:
 // `open <menu>`, `at <x> <y>`, `click`, `key <name>`, `type <text>`, `do <word> <values>` (a
 // script's word on the menu in focus), `wait <ms>` and `shot <name>`, a picture of the screen as it
-// then is; one more is taken at the end. With no content, a small menu built in here. The packs
-// stay on the player's own disk.
+// then is; one more is taken at the end. `--wide`, `--high` and `--stretch` are the screen's shape.
+// With no content, a small menu built in here. The packs stay on the player's own disk.
 //
 // ge:summary Lab: a gen3 game's HUD and menus read from its files and drawn on the CPU
 // ge:keywords lab gen3 menu-file hud notebook menudef draw_menu fonts ownerdraw packs picture
@@ -36,6 +36,7 @@
 #include "brush/material.hpp"
 #include "gen3/keys.hpp"
 #include "gen3/menu_draw.hpp"
+#include "gen3/menu_show.hpp"
 #include "gen3/menu_stage.hpp"
 #include "gen3/text.hpp"
 #include "lab/lab.hpp"
@@ -50,8 +51,6 @@ namespace gn = ge::gen3;
 namespace lab = ge::lab;
 namespace ui = ge::ui;
 namespace fs = std::filesystem;
-
-constexpr int kWide = 1280, kHigh = 960;  // the field at twice its size
 
 std::string lower(std::string s) {
   for (char& c : s) c = char(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
@@ -114,109 +113,37 @@ class Packs {
   std::map<std::string, File> files_;
 };
 
-// Pictures by the name a menu gives: a material's first picture when a script defines the name.
-class Pictures {
- public:
-  explicit Pictures(const Packs& packs) : packs_(packs), book_(book_of(packs)) {}
-
-  const ui::Image* find(const std::string& name) {
-    auto [it, fresh] = kept_.try_emplace(name);
-    if (!fresh) return it->second.get();
-    std::string file = name;
-    if (const br::Material* m = book_.find(name);
-        m && m->scripted && !m->stages.empty() && !m->stages[0].layers[0].frames.empty() &&
-        m->stages[0].layers[0].frames[0].kind == br::PictureKind::file)
-      file = m->stages[0].layers[0].frames[0].name;
-    if (auto img = open(file)) it->second = std::make_unique<ui::Image>(std::move(*img));
-    if (!it->second) ++missing;
-    return it->second.get();
+// The packs' picture file by a name with any ending or none.
+std::optional<ui::Image> open_picture(const Packs& packs, const std::string& path) {
+  std::string stem = path;
+  if (const size_t dot = stem.rfind('.'); dot != std::string::npos && dot + 4 == stem.size())
+    stem.resize(dot);
+  for (const char* ending : {".tga", ".jpg"}) {
+    const std::vector<uint8_t> bytes = packs.read(stem + ending);
+    if (bytes.empty()) continue;
+    auto read =
+        std::string(ending) == ".jpg" ? br::decode_jpeg(bytes) : ge::assets::decode_tga(bytes);
+    if (!read) continue;
+    ui::Image out;
+    out.width = read->width;
+    out.height = read->height;
+    out.rgba = std::move(read->rgba);
+    return out;
   }
-  // Whether the picture is drawn in the colour a piece gives: a script's material is only when it
-  // takes its colour from the vertices.
-  bool takes_colour(const std::string& name) const {
-    const br::Material* m = book_.find(name);
-    if (!m || !m->scripted || m->stages.empty()) return true;
-    const br::ColourFrom from = m->stages[0].colour;
-    return from == br::ColourFrom::vertex || from == br::ColourFrom::exact_vertex;
-  }
-  int missing = 0;
+  return std::nullopt;
+}
 
- private:
-  static br::MaterialBook book_of(const Packs& packs) {
-    const std::vector<br::ScriptFile> scripts = packs.material_scripts();
-    return br::read_materials(scripts);
-  }
-  std::optional<ui::Image> open(const std::string& path) const {
-    std::string stem = path;
-    if (const size_t dot = stem.rfind('.'); dot != std::string::npos && dot + 4 == stem.size())
-      stem.resize(dot);
-    for (const char* ending : {".tga", ".jpg"}) {
-      const std::vector<uint8_t> bytes = packs_.read(stem + ending);
-      if (bytes.empty()) continue;
-      auto read =
-          std::string(ending) == ".jpg" ? br::decode_jpeg(bytes) : ge::assets::decode_tga(bytes);
-      if (!read) continue;
-      ui::Image out;
-      out.width = read->width;
-      out.height = read->height;
-      out.rgba = std::move(read->rgba);
-      return out;
-    }
-    return std::nullopt;
-  }
-
-  const Packs& packs_;
-  br::MaterialBook book_;
-  std::map<std::string, std::unique_ptr<ui::Image>> kept_;
-};
-
-ui::Color colour_of(const gn::MenuColour& c) { return {c[0], c[1], c[2], c[3]}; }
-
-// The pieces onto the list at twice the field's size.
-void show(const std::vector<gn::MenuPiece>& pieces, const gn::MenuFonts& fonts, Pictures& pictures,
-          ui::DrawList& list) {
-  constexpr float kBy = float(kWide) / 640;
-  const auto scaled = [](const gn::MenuRect& r) {
-    return ui::Rect{r.x * kBy, r.y * kBy, r.w * kBy, r.h * kBy};
-  };
-  const auto boxed = [&](const gn::MenuRect& r, const ui::Image* img, const ui::Rect& uv,
-                         const gn::MenuColour& c) {
-    ui::Box b;
-    b.rect = scaled(r);
-    b.fill = ui::solid(colour_of(c));
-    b.image = img;
-    b.uv = uv;
-    list.box(b);
-  };
-  std::vector<gn::MenuLetter> letters;
-  for (const gn::MenuPiece& p : pieces) {
-    if (p.kind == gn::MenuPieceKind::fill) {
-      list.rect(scaled(p.rect), colour_of(p.colour));
-    } else if (p.kind == gn::MenuPieceKind::picture) {
-      if (const ui::Image* img = pictures.find(p.picture))
-        boxed(p.rect, img, {0, 0, float(img->width), float(img->height)},
-              pictures.takes_colour(p.picture) ? p.colour : gn::MenuColour{1, 1, 1, 1});
-    } else if (p.kind == gn::MenuPieceKind::text) {
-      letters.clear();
-      gn::menu_letters(fonts, p.text, letters);
-      for (const gn::MenuLetter& l : letters) {
-        const ui::Image* img = pictures.find(std::string(l.picture));
-        if (!img) continue;
-        const auto w = float(img->width), h = float(img->height);
-        boxed(l.rect, img, {l.s1 * w, l.t1 * h, (l.s2 - l.s1) * w, (l.t2 - l.t1) * h}, l.colour);
-      }
-    } else {
-      ui::Box b;
-      b.rect = scaled(p.rect);
-      b.fill = ui::solid({p.colour[0], p.colour[1], p.colour[2], 0.15F});
-      b.border = 2;
-      b.border_color = {p.colour[0], p.colour[1], p.colour[2], 0.9F};
-      list.box(b);
-      const std::string mark =
-          p.kind == gn::MenuPieceKind::owner && p.item ? std::to_string(p.item->owner) : p.picture;
-      list.text(ui::ui_font(), 22, b.rect.x + 6, b.rect.y + 22, mark, {1, 1, 1, 1});
-    }
-  }
+// What the game would draw itself: a thin box with the item's number, or the model's name.
+void show_owner(ui::DrawList& list, const gn::MenuPiece& p, const gn::FieldFit& fit) {
+  ui::Box b;
+  b.rect = fit(gn::field_rect(p.rect));
+  b.fill = ui::solid({p.colour[0], p.colour[1], p.colour[2], 0.15F});
+  b.border = 2;
+  b.border_color = {p.colour[0], p.colour[1], p.colour[2], 0.9F};
+  list.box(b);
+  const std::string mark =
+      p.kind == gn::MenuPieceKind::owner && p.item ? std::to_string(p.item->owner) : p.picture;
+  list.text(ui::ui_font(), 22, b.rect.x + 6, b.rect.y + 22, mark, {1, 1, 1, 1});
 }
 
 constexpr const char* kBuiltIn = R"({
@@ -393,7 +320,19 @@ void run(lab::Lab& l) {
   frame.holds = [](int32_t) { return true; };
   frame.value = [](int32_t, bool share) { return share ? 0.5F : 50.0F; };
 
-  Pictures pictures(game.packs);
+  const std::vector<br::ScriptFile> scripts = game.packs.material_scripts();
+  const br::MaterialBook book = br::read_materials(scripts);
+  gn::PictureBook art;
+  art.open = [&](const std::string& name) { return open_picture(game.packs, name); };
+  art.materials = &book;
+  art.white_gain = 1;  // the light a game draws with is its window's
+  const int wide = std::clamp(int(gn::read_float(l.arg("wide"))), 64, 4096);
+  const int high = std::clamp(int(gn::read_float(l.arg("high"))), 64, 4096);
+  const gn::ScreenField field{float(wide), float(high), l.arg("stretch") != "1", false};
+  const auto missing = [&] {
+    return double(std::count_if(art.pictures.begin(), art.pictures.end(),
+                                [](const auto& p) { return p.second.image.empty(); }));
+  };
   size_t items = 0;
   for (const gn::Menu& m : game.set.menus) items += m.items.size();
   l.metric("menus", double(game.set.menus.size()), "menus");
@@ -402,9 +341,12 @@ void run(lab::Lab& l) {
 
   const Shoot shoot = [&](const std::string& id, const std::vector<gn::MenuPiece>& pieces) {
     ui::DrawList list;
-    list.begin(kWide, kHigh);
-    show(pieces, game.fonts, pictures, list);
-    ui::Image img = ui::make_image(kWide, kHigh, {0.16F, 0.17F, 0.18F, 1});
+    list.begin(wide, high);
+    art.seconds = frame.time_ms / 1000.0;
+    gn::draw_menu_pieces(
+        list, art, game.fonts, pieces, field, gn::FieldSide::middle,
+        [&](const gn::MenuPiece& p, const gn::FieldFit& fit) { show_owner(list, p, fit); });
+    ui::Image img = ui::make_image(wide, high, {0.16F, 0.17F, 0.18F, 1});
     ui::render(list, img);
     lab::Picture out;
     out.width = img.width;
@@ -413,7 +355,7 @@ void run(lab::Lab& l) {
     l.metric("pieces-" + id, double(pieces.size()), "pieces");
     l.shot({id,
             "MENU " + id,
-            "The menu as its file lays it out on the 640 x 480 field, at twice the size; what the "
+            "The menu as its file lays it out on the 640 x 480 field over the screen; what the "
             "game draws itself is a thin box with its number.",
             "texts inside their boxes, each picture in its place, nothing off the field",
             {{"list", l.arg("content").empty() ? "built in" : l.arg("list")}}},
@@ -421,7 +363,7 @@ void run(lab::Lab& l) {
   };
   if (!l.arg("keys").empty()) {
     walk(l, game, frame, settings, shoot, l.arg("keys"));
-    l.metric("pictures-missing", pictures.missing, "pictures");
+    l.metric("pictures-missing", missing(), "pictures");
     return;
   }
   const std::vector<std::string> named = split(l.arg("menu"), ',');
@@ -442,7 +384,7 @@ void run(lab::Lab& l) {
     gn::draw_menu(*m, frame, {}, pieces, true);
     shoot(lower(name), pieces);
   }
-  l.metric("pictures-missing", pictures.missing, "pictures");
+  l.metric("pictures-missing", missing(), "pictures");
 }
 
 const lab::LabSpec kSpec{
@@ -458,6 +400,9 @@ const lab::LabSpec kSpec{
      {"set", "mapname=one", "settings, name=value, by commas"},
      {"show", "", "items or groups shown as a script would, by commas"},
      {"hide", "", "items or groups hidden, by commas (a menu's own black cover at its start)"},
+     {"wide", "1280", "the screen's width in pixels"},
+     {"high", "960", "the screen's height"},
+     {"stretch", "0", "1: the field stretched over the screen, not kept in shape"},
      {"keys", "", "the menus run by these steps, by `;` (open main;wait 500;at 90 200;click)"}},
     "",
     run,
