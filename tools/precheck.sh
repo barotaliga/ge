@@ -33,11 +33,9 @@
 #   6. lint          clang-tidy over what the change since BASE (default origin/main) reaches,
 #                    a changed header through one includer (LINT_SAMPLE=0: every includer)
 #      clang-syntax  Clang's front end (-fsyntax-only, the tree's warnings, -Werror) over what
-#                    the change reaches: the warnings GCC does not have and the macOS build does
-#                    (tools/clang-syntax.mjs, about a second a file; build/clang is configured
-#                    for it, never built: the generated headers are this build's)
-#      narrowing     the integers that become floats with no cast, over the same files: MSVC
-#                    refuses them and GCC and Clang do not (tools/msvc-narrowing.mjs)
+#                    the change reaches: warnings GCC lacks and the macOS build has
+#                    (tools/clang-syntax.mjs; build/clang is configured for it, never built)
+#      narrowing     the int-to-float conversions only MSVC refuses (tools/msvc-narrowing.mjs)
 #      shaders       every embedded WGSL shader through Tint (incremental: only what changed)
 #      web           the browser build, when the change reaches the GPU, web or build files and
 #                    Emscripten is installed (tools/emsdk.sh)
