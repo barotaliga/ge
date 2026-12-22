@@ -33,10 +33,25 @@ constexpr std::array<RtcwTesterStep, 17> kEscape1 = {{
     {Goal::kTrigger, "endmap", {}},
 }};
 
+constexpr std::array<RtcwTesterStep, 20> kEscape2 = {{
+    {Goal::kTrigger, "action1", {}},  {Goal::kTrigger, "action2", {}},
+    {Goal::kTrigger, "action3", {}},  {Goal::kTrigger, "action4", {}},
+    {Goal::kTrigger, "action5", {}},  {Goal::kTrigger, "action6", {}},
+    {Goal::kTrigger, "action7", {}},  {Goal::kPlace, "past the wine room", {-704, 1144, -104}},
+    {Goal::kTrigger, "advance1", {}}, {Goal::kTrigger, "action8", {}},
+    {Goal::kTrigger, "action9", {}},  {Goal::kTrigger, "action10", {}},
+    {Goal::kTrigger, "action11", {}}, {Goal::kTrigger, "action12", {}},
+    {Goal::kTrigger, "action13", {}}, {Goal::kTrigger, "action14", {}},
+    {Goal::kUse, "t28", {}},                                     // whose guard opens the bridge
+    {Goal::kTrigger, "action17", {}}, {Goal::kUse, "t236", {}},  // the operator's door
+    {Goal::kTrigger, "endmap", {}},
+}};
+
 }  // namespace
 
 std::span<const RtcwTesterStep> rtcw_tester_plan_1_3(std::string_view map) {
   if (map == "escape1") return kEscape1;
+  if (map == "escape2") return kEscape2;
   return {};
 }
 
