@@ -687,9 +687,12 @@ bool botmap_areas(const BotSpace& space, int32_t map_checksum, BotAreas& out, st
     return false;
   }
   error = kBotMapGivenUp;  // unless all three get to their end
-  if ((out.cuts = floor_cuts(k, mapc::stretch(onward, 0, kCutsEnd))) < 0) return false;
-  if ((out.joins = joins(k, mapc::stretch(onward, kCutsEnd, kJoinsEnd))) < 0) return false;
-  if ((out.face_joins = pane_joins(k, mapc::stretch(onward, kJoinsEnd, 1))) < 0) return false;
+  out.cuts = floor_cuts(k, mapc::stretch(onward, 0, kCutsEnd));
+  if (out.cuts < 0) return false;
+  out.joins = joins(k, mapc::stretch(onward, kCutsEnd, kJoinsEnd));
+  if (out.joins < 0) return false;
+  out.face_joins = pane_joins(k, mapc::stretch(onward, kJoinsEnd, 1));
+  if (out.face_joins < 0) return false;
   error.clear();
   store(k, space.boxes, map_checksum, out);
   return true;
