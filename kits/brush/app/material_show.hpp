@@ -11,12 +11,12 @@
 //   encode_material_show(show, pipelines, rec, encoder, surface_view);
 //
 // A surface of another size than the picture's shows it stretched, each pixel mixed from its
-// four nearest.
+// four nearest. Shown in a part of the surface (`ShowBox`), the rest is black.
 //
 // ge:summary The classic picture copied to a surface: display bits, gamma, the picture's own bytes
 // ge:keywords material show material-show classic-picture display-bits overbright gamma surface
 // ge:keywords create_material_show bind_material_show set_material_show encode_material_show
-// ge:keywords quality-0 window present
+// ge:keywords quality-0 window present show-box smaller-view
 // ge:skill brush render
 // ge:test tests/brush_material_show_test.cpp
 #pragma once
@@ -28,6 +28,11 @@
 #include "render/frame.hpp"
 
 namespace ge::brush::app {
+
+// A part of the surface, pixels from its top left corner; `w` 0: all of it.
+struct ShowBox {
+  uint32_t x = 0, y = 0, w = 0, h = 0;
+};
 
 struct MaterialShow {
   uint32_t pipeline = 0;
@@ -45,9 +50,9 @@ void bind_material_show(gpu::Device& device, MaterialShow& show, const wgpu::Tex
 // The display's brightening for the frames after: `display_bits` doublings (0 to 8), and its
 // `gamma` (1: none; above 1 brightens the middle).
 void set_material_show(gpu::Device& device, MaterialShow& show, int display_bits, double gamma);
-// The picture into `target`, every pixel of it written.
+// The picture into `box` of `target`, every pixel of the target written.
 void encode_material_show(const MaterialShow& show, const gpu::PipelineSet& pipelines,
                           render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
-                          const wgpu::TextureView& target);
+                          const wgpu::TextureView& target, const ShowBox& box = {});
 
 }  // namespace ge::brush::app

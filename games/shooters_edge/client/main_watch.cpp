@@ -420,10 +420,11 @@ FrameEnd watch_frame(MainRun& r, const FrameNow& f) {
   const ge::shooter::BrushModel* ground =
       bench_map && !bench_map->spec.models.empty() ? &bench_map->spec.models[0] : nullptr;
   cl::third_person_eyes(playback, !drawn_remote || sn::remote_watching(remote), demo_eyes);
+  const cl::ViewRect seen = cl::picture_rect(picture, w, h);  // the 3D view's part of the window
   ge::render::FrameView view = cl::demo_eyes_view(
       ds, ds_read, demo_eyes, shown.row, ground, body,
-      cl::screens_demo_fov_y(game_cvars.screens, ds, camera_cvars.fov, !drawn_remote, w, h,
-                             shown.row.fov_y),  // fov, as on a map played here
+      cl::screens_demo_fov_y(game_cvars.screens, ds, camera_cvars.fov, !drawn_remote, seen.w,
+                             seen.h, shown.row.fov_y),  // fov, as on a map played here
       drawn_remote      ? t
       : bench.clock < 0 ? ds.time
                         : bench.clock,

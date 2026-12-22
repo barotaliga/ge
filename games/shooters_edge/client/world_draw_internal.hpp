@@ -147,6 +147,8 @@ struct WorldDraw {
   // r_scale: the output's size (the window's), the scale the targets were made at, and TAA-U's
   // resolve to the output while it is under 1 (its jitter counted by `taa_frame`).
   uint32_t out_w = 1, out_h = 1;
+  // The part of it the 3D view is drawn in (world_draw.hpp's picture_rect), its size the targets'.
+  ViewRect seen;
   double scale = 1;
   gr::Taa taa;
   uint64_t taa_frame = 0;
@@ -335,7 +337,8 @@ inline bool make_metalfx_targets(ge::gpu::Device& d, WorldDraw& f) {
   bool ok = f.metalfx_ready;
   if (ok) {
     gr::bind_metalfx_targets(d, f.metalfx, f.targets);
-    ok = gr::create_metalfx_targets(d, f.metalfx, f.targets, f.out_w, f.out_h, &why);
+    ok = gr::create_metalfx_targets(d, f.metalfx, f.targets, uint32_t(f.seen.w), uint32_t(f.seen.h),
+                                    &why);
   }
   if (!ok && !f.metalfx_said) {
     f.metalfx_said = true;
@@ -346,19 +349,24 @@ inline bool make_metalfx_targets(ge::gpu::Device& d, WorldDraw& f) {
   // Said each time the scaler is made (the start, a resize, a new r_scale), so a log shows it ran.
   if (ok)
     ge::core::output::info("shooters_edge: MetalFX temporal scaler on: " + std::to_string(f.w) +
-                           "x" + std::to_string(f.h) + " to " + std::to_string(f.out_w) + "x" +
-                           std::to_string(f.out_h));
+                           "x" + std::to_string(f.h) + " to " + std::to_string(f.seen.w) + "x" +
+                           std::to_string(f.seen.h));
   return ok;
 }
 
 inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   f.scale = f.picture ? look::render_step(*f.picture) : 1.0;
   const bool upscale = f.scale < 1;
-  f.w = upscale ? gr::taa_render_size(f.out_w, f.scale) : f.out_w;
-  f.h = upscale ? gr::taa_render_size(f.out_h, f.scale) : f.out_h;
+  if (f.picture)
+    f.seen = picture_rect(*f.picture, int(f.out_w), int(f.out_h));
+  else
+    f.seen = {0, 0, int(f.out_w), int(f.out_h)};
+  const auto seen_w = uint32_t(f.seen.w), seen_h = uint32_t(f.seen.h);
+  f.w = upscale ? gr::taa_render_size(seen_w, f.scale) : seen_w;
+  f.h = upscale ? gr::taa_render_size(seen_h, f.scale) : seen_h;
   f.targets = gr::create_targets(d, "shooters_edge", f.w, f.h);
   if (f.pictured) {  // the materials' picture is drawn at its own size, onto the window's target
-    if (f.materials) size_materials(d, *f.materials, f.bsp, f.w, f.h, f.out_w, f.out_h);
+    if (f.materials) size_materials(d, *f.materials, f.bsp, f.w, f.h, seen_w, seen_h);
     return;
   }
   // Group 0 with the scene the faces reflect, kept at the targets' size.
@@ -379,11 +387,11 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
     inputs[0] = gr::metalfx_output(f.metalfx);
     inputs[1] = inputs[0];
   } else if (upscale) {
-    gr::create_taa_targets(d, f.taa, f.targets, f.out_w, f.out_h);
+    gr::create_taa_targets(d, f.taa, f.targets, seen_w, seen_h);
     inputs[0] = f.taa.history_views[0];
     inputs[1] = f.taa.history_views[1];
   }
-  gr::create_bloom_targets(d, f.bloom, f.out_w, f.out_h, inputs);
+  gr::create_bloom_targets(d, f.bloom, seen_w, seen_h, inputs);
   for (int p = 0; p < 2; ++p)
     for (int k = 0; k < 2; ++k)
       f.post_group[p][k] = gr::post_group(d, f.post[p], inputs[k], f.bloom.view);
@@ -392,7 +400,7 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   gr::bind_beam_targets(d, f.beams, f.targets);
   gr::bind_haze_targets(d, f.haze, f.targets);
   if (f.has_map) ba::create_bsp_targets(d, f.bsp, f.targets);
-  if (f.materials) size_materials(d, *f.materials, f.bsp, f.w, f.h, f.out_w, f.out_h);
+  if (f.materials) size_materials(d, *f.materials, f.bsp, f.w, f.h, seen_w, seen_h);
   if (f.extras) bind_extras_targets(d, *f.extras, f.targets);
   if (f.ao.p_apply != 0) gr::create_ao_targets(d, f.ao, f.w, f.h, f.uniforms, f.targets.depth_view);
 }

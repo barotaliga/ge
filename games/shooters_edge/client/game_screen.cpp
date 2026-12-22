@@ -32,6 +32,12 @@ void screens_frame(const GameScreens& screens, int f1, bool& layout_up, int& vie
   }
 }
 
+ViewRect screens_view_box(const GameScreens& screens, int width, int height) {
+  for (const auto& s : screens)
+    if (const ViewRect box = s->view_box(width, height); box.w > 0 && box.h > 0) return box;
+  return {};
+}
+
 GameScreen* page_screen(const GameScreens& screens) {
   for (const auto& s : screens)
     if (s->page().up) return s.get();

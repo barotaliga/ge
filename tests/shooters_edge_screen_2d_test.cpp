@@ -3,6 +3,7 @@
 // asks, and the values kept when another game is loaded.
 //
 // ge:summary Tests the shared scr_draw2d and scr_timegraph cvars, the graph and the HUD's 2D switch
+// ge:keywords view_rect view_box viewsize
 // ge:keywords scr_draw2d scr_timegraph r_timegraph scr_debuggraph draw_hud_2d
 // ge:skill ui
 #include "shooters_edge/client/screen_2d.hpp"
@@ -75,4 +76,16 @@ TEST(the_hud_is_drawn_as_scr_draw2d_asks) {
   CHECK(l[0].place.show);  // the player's own choice kept
   CHECK(cl::shows_scores({.draw2d = 2}) && cl::shows_scores({.draw2d = 1}));
   CHECK(!cl::shows_scores({.draw2d = 0}) && !cl::shows_scores({.draw2d = 3}));
+}
+
+TEST(the_view_goes_in_the_part_of_the_screen_a_page_asks_for_and_else_in_viewsizes) {
+  const auto is = [](const cl::ViewRect& r, int x, int y, int w, int h) {
+    return r.x == x && r.y == y && r.w == w && r.h == h;
+  };
+  CHECK(is(cl::view_rect(640, 480, 100, {}), 0, 0, 640, 480));
+  CHECK(is(cl::view_rect(640, 480, 50, {}), 160, 120, 320, 240));
+  CHECK(is(cl::view_rect(640, 480, 50, {10, 158, 420, 312}), 10, 158, 420, 312));  // over viewsize
+  // Held inside the screen; wholly outside it is none asked for.
+  CHECK(is(cl::view_rect(640, 480, 100, {-10, 400, 100, 200}), 0, 400, 90, 80));
+  CHECK(is(cl::view_rect(640, 480, 100, {700, 0, 100, 100}), 0, 0, 640, 480));
 }
