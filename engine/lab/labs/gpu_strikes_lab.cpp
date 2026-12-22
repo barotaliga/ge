@@ -246,6 +246,23 @@ void run(gl::Lab& lab) {
        "rays; metal dented and glowing a moment; the great ball's pool cooling to dark glass",
        4);
 
+  // As a player sees them: standing height, a room's floor and wall of dark plate and dark stone.
+  const std::array<Face, 3> rooms{{{"stone", "DARK STONE FLOOR", false, {0.12f, 0.09f, 0.055f}},
+                                   {"metal", "DARK PLATE FLOOR", false, {0.12f, 0.09f, 0.055f}},
+                                   {"stone", "DARK STONE WALL", true, {0.12f, 0.09f, 0.055f}}}};
+  for (const Face& f : rooms)
+    for (const char* r : {"round.pellet", "round.nail"}) {
+      const bool nail = std::string_view(r) == "round.nail";
+      const auto hits = spread(f, r, nail ? 4 : 10, nail ? 0.12 : 0.3, 3, 0);
+      for (const double t : {0.06, 0.2, 0.7})
+        take(hits, eye_on(f, 2.2, 0.6), t,
+             std::string(f.name) + " " + std::string(r + 6) + " " + fixed(t, 2) + " S");
+    }
+  show("room", "FROM WHERE A PLAYER STANDS", "Ten pellets or four nails into dark surfaces, 2.2 m.",
+       "pieces no darker than the ground they came from, solid, most of them small; the dust pale "
+       "at the hit and gone by 0.2 s; the holes and the nails seen from here",
+       3);
+
   const auto cost = [&](const std::vector<gr::Strike>& hits, const gr::FrameView& v, double t,
                         std::string_view pass) {
     std::vector<double> ms;

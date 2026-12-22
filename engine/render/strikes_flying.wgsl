@@ -3,8 +3,10 @@
 //
 // - `vs_nail`: the nail standing out of the wall along the way it came, shaking for a moment as it
 //   sticks, glowing where the wall gripped it, then plain steel under the room's light.
-// - `vs_flying`: per hit a run of vertices cut into the powder's few soft puffs, the chips (each a
-//   tumbling splinter in the wall's own colour, lit face by face, hopping on the floor) and the
+// - `vs_flying`: per hit a run of vertices cut into the powder (a thick heart and ragged
+//   jets), the chips (a few
+//   tumbling lumps of eight knocked-about faces, the broken ones pale, and crumbs round them, all
+//   in the wall's own colour, hopping on the floor) and the
 //   sparks (thin capsules laid along their own flight, cooling as they go). Under water the
 //   powder is a slow bloom of silt, the chips sink, and the sparks' run is a few bubbles.
 //
@@ -13,11 +15,13 @@
 #include "render/wgsl/blackbody.wgsl"
 #include "render/wgsl/strike_common.wgsl"
 
-const kPuffs = 5u;
-const kChips = 14u;
-const kSparks = 10u;
-const kPuffVerts = 30u;    // kPuffs quads
-const kChipVerts = 168u;   // kChips pieces of four faces
+const kPuffs = 8u;
+const kLumps = 6u;
+const kCrumbs = 20u;
+const kSparks = 14u;
+const kPuffVerts = 48u;    // kPuffs quads
+const kLumpVerts = 144u;   // kLumps lumps of eight faces
+const kCrumbVerts = 120u;  // kCrumbs quads
 const kGravity = 9.81;
 const kGritStop = 0.16;    // s: the air stops grit within this
 const kShutter = 0.014;    // s: how much of its flight a spark smears over
@@ -31,9 +35,10 @@ struct FlyOut {
 
 const kQuad = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
                               vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
-const kTet = array<vec3f, 4>(vec3f(0.0, 0.9, 0.0), vec3f(0.95, -0.35, 0.1),
-                             vec3f(-0.6, -0.4, 0.75), vec3f(-0.45, -0.3, -0.8));
-const kTetFaces = array<u32, 12>(0u, 1u, 2u, 0u, 2u, 3u, 0u, 3u, 1u, 1u, 3u, 2u);
+const kLumpAt = array<vec3f, 6>(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0),
+                               vec3f(-1.0, 0.0, 0.0), vec3f(0.0, -1.0, 0.0), vec3f(0.0, 0.0, -1.0));
+const kLumpFaces = array<u32, 24>(0u, 1u, 2u, 1u, 3u, 2u, 3u, 4u, 2u, 4u, 0u, 2u,
+                                  1u, 0u, 5u, 3u, 1u, 5u, 4u, 3u, 5u, 0u, 4u, 5u);
 
 struct Flight {
   p: vec3f,
@@ -95,44 +100,52 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
 
   if (vid < kPuffVerts) {
     // THE POWDER: thrown out fast, stopped by the air within a hand's breadth, gone.
+    // The first card is its heart, small and thick; the rest are jets drawn out along their way.
     let k = vid / 6u;
-    let life = select(0.3, 1.6, wet);
+    let heart = k == 0u;
+    let life = select(select(0.24, 0.13, heart), 1.6, wet);
     let x = age / (life * (0.7 + 0.6 * strike_dealt(s.seed, 0x40u + k)));
     if (s.powder < 0.02 || x >= 1.0) {
       return nowhere();
     }
-    let way = strike_way(s, axes, 0x80u + k, 0.55);
-    let far = s.radius * (2.2 + 4.5 * strike_dealt(s.seed, 0x50u + k)) * select(1.0, 0.6, wet);
+    let way = select(strike_way(s, axes, 0x80u + k, 0.75), s.normal, heart);
+    let far = s.radius * select(3.0 + 6.0 * strike_dealt(s.seed, 0x50u + k), 0.8, heart) *
+              select(1.0, 0.6, wet);
     let stop = select(0.045, 0.35, wet);
-    let c = at + s.normal * (s.radius * 0.35) + way * far * (1.0 - exp(-age / stop)) +
-            vec3f(0.0, -0.12 * age, 0.0);
-    let size = s.radius * (0.75 + 2.3 * sqrt(x));
+    let gone = 1.0 - exp(-age / stop);
+    let c = at + s.normal * (s.radius * 0.35) + way * far * gone + vec3f(0.0, -0.12 * age, 0.0);
+    let size = s.radius * select(0.3 + 1.0 * sqrt(x), 0.7 + 1.0 * sqrt(x), heart || wet);
     let l = strike_light(s);
-    let pale = strike_pale(s.wall);
-    let thick = min(s.powder, 1.2) * select(0.62, 0.3, wet) * (1.0 - x) * (1.0 - x);
+    let thick = min(s.powder, 1.2) * select(select(0.6, 0.95, heart), 0.3, wet) * (1.0 - x) *
+                (1.0 - x);
     let to_eye = normalize(-c);
-    let right = normalize(cross(vec3f(0.0, 1.0, 0.001), to_eye));
+    let flat_way = way - to_eye * dot(way, to_eye);
+    let right = normalize(flat_way + cross(vec3f(0.0, 1.0, 0.001), to_eye) * 1e-3);
     let up = cross(to_eye, right);
+    let long = select(1.0 + 2.0 * length(flat_way) * (1.0 - 0.5 * x), 1.0, heart || wet);
     let q = kQuad[vid % 6u];
-    o.position = frame.view_proj * vec4f(c + (right * q.x + up * q.y) * size, 1.0);
-    o.colour = vec4f(pale * l * 0.92, thick);
+    o.position = frame.view_proj * vec4f(c + (right * (q.x * long) + up * q.y) * size, 1.0);
+    o.colour = vec4f(strike_dust(s.wall) * l, thick);
     o.q = vec4f(q, 0.0, strike_dealt(s.seed, 0x60u + k));
-    o.more = vec4f(x, size, 0.0, 0.0);
+    o.more = vec4f(x, size, long, 0.0);
     return o;
   }
 
-  if (vid < kPuffVerts + kChipVerts) {
-    // THE CHIPS.
-    let j = vid - kPuffVerts;
-    let k = j / 12u;
-    if (f32(k) >= s.chips) {
+  if (vid < kPuffVerts + kLumpVerts + kCrumbVerts) {
+    // THE CHIPS: a few lumps, and a scatter of crumbs a tenth of their weight.
+    let lump = vid < kPuffVerts + kLumpVerts;
+    let j = vid - select(kPuffVerts + kLumpVerts, kPuffVerts, lump);
+    let nth = select(j / 6u, j / 24u, lump);
+    let k = nth + select(kLumps, 0u, lump);
+    if (f32(nth) >= s.chips * select(1.5, 0.45, lump)) {
       return nowhere();
     }
     let d = strike_dealt(s.seed, 0x3000u + k);
-    // A few real lumps a hit, seen across a room, and crumbs round them.
-    let big = s.chip_m * select(0.38 + 0.5 * d, 1.0 + 0.6 * d, k < 4u);
+    // Few large, many small, as stone breaks.
+    let big = s.chip_m * select(0.09 + 0.2 * d * d, 0.34 + 0.8 * d * d, lump);
     let way = strike_way(s, axes, k, 1.15);
-    let v = way * s.speed * (0.25 + 0.75 * strike_dealt(s.seed, 0x4000u + k)) * (1.1 - 0.5 * d);
+    let v = way * s.speed * (0.25 + 0.75 * strike_dealt(s.seed, 0x4000u + k)) *
+            select(1.25, 1.1 - 0.5 * d, lump);
     let from_p = at + s.normal * 0.01 + axes[0] * (s.radius * (d - 0.5));
     var f: Flight;
     if (wet) {
@@ -145,39 +158,66 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
     } else {
       f = strike_flight(from_p, v, age, floor_y, 0.35);
     }
+    f.p.y += big * 0.4 * f.rest;
     let dist = length(f.p);
     // Never under two thirds of a pixel: thinner in what it covers instead.
     let seen = dist * clock.pixel * 0.7;
     let size = max(big, seen) * (1.0 - smoothstep(s.over - 0.5, s.over, age));
+    let cover = min(big / max(seen, 1e-6), 1.0);
+    let alpha = cover * cover;
+    let l = strike_light(s);
+    // Broken faces are the wall's own inside, paler than the face it was painted or worn on.
+    let broken = mix(s.wall, strike_pale(s.wall), 0.8);
+    let how = s.kind & 15u;
+    let inside = select(broken, s.wall * 1.05, how == 3u);
+    if (!lump) {
+      let to_eye = normalize(-f.p);
+      let right = normalize(cross(vec3f(0.0, 1.0, 0.001), to_eye));
+      let turn = d * 50.0 + select(age * 20.0, 0.0, f.rest > 0.5);
+      let c = kQuad[j % 6u];
+      let w = select(vec2f(1.0, 0.72), vec2f(1.7, 0.3), how == 2u) * c;
+      let p = vec2f(w.x * cos(turn) - w.y * sin(turn), w.x * sin(turn) + w.y * cos(turn));
+      // Lit from above: its top pale, its underside in its own shade.
+      let shade = 0.95 + 0.45 * p.y;
+      o.position = frame.view_proj *
+                   vec4f(f.p + (right * p.x + cross(to_eye, right) * p.y) * size, 1.0);
+      o.colour = vec4f(min(mix(s.wall, inside, 0.45 + 0.55 * d), vec3f(0.9)) * l * shade, alpha);
+      o.q = vec4f(c, 5.0, 0.0);
+      return o;
+    }
     let axis = normalize(vec3f(strike_dealt(s.seed, 0x5000u + k), strike_dealt(s.seed, 0x5100u + k),
                                strike_dealt(s.seed, 0x5200u + k)) - 0.5);
     let spin = 14.0 + 40.0 * strike_dealt(s.seed, 0x5300u + k);
     let turn = select(age * spin * select(1.0, 0.12, wet), 3.0 * d, f.rest > 0.5) + 6.0 * d;
     let cs = cos(turn);
     let sn = sin(turn);
-    // A flat flake (stone, tile) or a long sliver (wood).
-    let how = s.kind & 15u;
-    let shape = select(vec3f(1.0, 0.42, 0.8), vec3f(1.9, 0.22, 0.34), how == 2u);
-    let tri = j % 12u / 3u;
+    // A lump (stone, tile, dirt) or a long sliver (wood), no two alike.
+    let shape = select(vec3f(1.0, 0.62, 0.8), vec3f(2.2, 0.26, 0.4), how == 2u);
+    let tri = j % 24u / 3u;
     var c: array<vec3f, 3>;
     for (var m = 0u; m < 3u; m++) {
-      let w = kTet[kTetFaces[tri * 3u + m]] * shape;
+      let i = kLumpFaces[tri * 3u + m];
+      let salt = 0x8000u + k * 32u + i * 4u;
+      let knock = vec3f(strike_dealt(s.seed, salt), strike_dealt(s.seed, salt + 1u),
+                        strike_dealt(s.seed, salt + 2u)) - 0.5;
+      let w = (kLumpAt[i] * (0.8 + 0.4 * strike_dealt(s.seed, salt + 3u)) + knock * 0.75) * shape;
       c[m] = w * cs + cross(axis, w) * sn + axis * dot(axis, w) * (1.0 - cs);
     }
-    let n = normalize(cross(c[1] - c[0], c[2] - c[0]));
-    let l = strike_light(s);
-    // Fresh inside on some faces, the wall's own paint on the rest.
-    let raw = select(1.0, min(s.fresh, 1.5), (tri + k) % 3u != 0u);
-    let lit = mix(0.85 + 0.35 * n.y, 1.5 * max(dot(n, s.to), 0.0) + 0.4, s.share);
-    let cover = min(big / max(seen, 1e-6), 1.0);
-    let alpha = cover * cover;
+    var n = normalize(cross(c[1] - c[0], c[2] - c[0]));
+    n = select(n, -n, dot(n, c[0] + c[1] + c[2]) < 0.0);
+    // One side in three is the old face, the rest is fresh.
+    let body = select(inside, s.wall, (tri * 5u + k) % 8u < 3u);
+    let wide = 0.9 + 0.45 * n.y;
+    let lit = mix(wide, 1.35 * max(dot(n, s.to), 0.0) + 0.5, 0.65 * s.share);
+    // The floor under it keeps the light off its foot.
+    let foot = 0.72 + 0.28 * smoothstep(-0.6, 0.5, c[j % 3u].y);
     o.position = frame.view_proj * vec4f(f.p + c[j % 3u] * size, 1.0);
-    o.colour = vec4f(min(s.wall * raw, vec3f(0.9)) * l * lit * alpha, alpha);
+    o.colour = vec4f(min(body, vec3f(0.9)) * l * (lit * foot * alpha), alpha);
     o.q = vec4f(0.0, 0.0, 1.0, 0.0);
     return o;
   }
 
-  let j = vid - kPuffVerts - kChipVerts;
+  let j = vid - kPuffVerts - kLumpVerts - kCrumbVerts;
   let k = j / 6u;
   let q = kQuad[j % 6u];
   let d = strike_dealt(s.seed, 0x6000u + k);
@@ -209,7 +249,7 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
   if (!grit && f32(k) >= s.sparks) {
     return nowhere();
   }
-  let life = select(0.12 + 0.42 * d * d, 0.12 + 0.26 * d, grit);
+  let life = select(0.12 + 0.42 * d * d, 0.16 + 0.34 * d, grit);
   if (age > life) {
     return nowhere();
   }
@@ -226,7 +266,7 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
   let dirn = along / len;
   let side = normalize(cross(dirn, mid_e) + vec3f(1e-6, 0.0, 0.0));
   let dist = length(f.p);
-  let thin = select(0.0011, s.chip_m * (0.05 + 0.09 * d), grit);
+  let thin = select(0.0011, s.chip_m * (0.06 + 0.12 * d), grit);
   let wide = max(thin, dist * clock.pixel * 0.6);
   let base = mix(tail, f.p, 0.5 + 0.5 * q.x) + dirn * (wide * q.x) + side * (wide * q.y);
   o.position = frame.view_proj * vec4f(base, 1.0);
@@ -235,7 +275,7 @@ fn vs_flying(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32)
   o.more = vec4f(len / wide, 0.0, 0.0, 0.0);
   if (grit) {
     o.q.z = 4.0;
-    o.colour = vec4f(min(strike_pale(s.wall) * 0.92, vec3f(0.9)) * strike_light(s),
+    o.colour = vec4f(min(strike_dust(s.wall), vec3f(0.9)) * strike_light(s),
                      0.85 * gone * min(1.0, thin / wide));
     return o;
   }
@@ -261,9 +301,10 @@ fn fs_flying(in: FlyOut) -> FlyPixel {
     }
     // Grains, not a ball of smoke: the noise bites deeper as the puff opens.
     let n = textureSampleLevel(cloud_noise, linear_repeat,
-                               vec3f(in.q.xy * 0.13 * (1.0 - 0.35 * in.more.x), in.q.w), 0.0).rg;
+                               vec3f(in.q.xy * vec2f(in.more.z, 1.0) * 0.2 * (1.0 - 0.35 * in.more.x),
+                                     in.q.w), 0.0).rg;
     let soft = (1.0 - r2) * (1.0 - r2);
-    let grain = smoothstep(0.32 + 0.3 * in.more.x, 0.85, 0.65 * n.r + 0.35 * n.g + 0.4 * soft);
+    let grain = smoothstep(0.42 + 0.3 * in.more.x, 0.86, 0.5 * n.r + 0.5 * n.g + 0.36 * soft);
     let a = clamp(in.colour.a * soft * grain * 1.8, 0.0, 1.0);
     o.colour = vec4f(in.colour.rgb * a, a);
     o.motion.z = 0.5 * a;
@@ -280,7 +321,7 @@ fn fs_flying(in: FlyOut) -> FlyPixel {
     o.colour = vec4f(in.colour.rgb * (edge * end * (0.35 + 0.65 * smoothstep(-1.0, 0.8, in.q.x))), 0.0);
     return o;
   }
-  if (what > 3.5) {
+  if (what > 3.5 && what < 4.5) {
     // Grit: a smear of dust, thin at both ends.
     let edge = 1.0 - in.q.y * in.q.y;
     let end = 1.0 - smoothstep(0.35, 1.0, abs(in.q.x));
@@ -292,6 +333,13 @@ fn fs_flying(in: FlyOut) -> FlyPixel {
   let r2 = dot(in.q.xy, in.q.xy);
   if (r2 >= 1.0) {
     discard;
+  }
+  if (what > 4.5) {
+    // A crumb: a round bit of the wall, its edge a pixel soft.
+    let a = in.colour.a * (1.0 - smoothstep(0.55, 1.0, r2));
+    o.colour = vec4f(in.colour.rgb * a, a);
+    o.motion.z = a;
+    return o;
   }
   // A ball of air: clear in the middle, its rim bright, one glint and the light through it.
   let rim = pow(r2, 3.0);

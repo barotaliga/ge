@@ -28,9 +28,10 @@
 //
 // Pure: the same hit gives the same bits.
 //
-// ge:summary A round striking a surface as one record: crater, chips, sparks, powder, the stuck nail
-// ge:keywords render strike hit impact bullet-hole crater spall dent splinter furrow graze nail
-// ge:keywords pellet shotgun nailgun bullet rail slug plasma blaster bolt wall floor surface material
+// ge:summary A round striking a surface as one record: crater, chips, sparks, powder, stuck nail
+// ge:keywords render strike hit impact bullet-hole crater spall dent splinter furrow graze
+// ge:keywords nail pellet shotgun nailgun bullet rail slug plasma blaster bolt wall floor surface
+// ge:keywords material
 // ge:keywords stuck-nail chips sparks powder underwater strike_record strike_flight strike_surfaces
 // ge:keywords blast scorch soot strike_blast rocket grenade
 // ge:skill render
@@ -153,7 +154,7 @@ GpuStrike strike_record(const Strike& s, double epoch);
 void strike_lamps(Strike& s, std::span<const LocalLight> lamps, double white_lux, double t_s);
 
 // The most a strike throws of each (the shader draws no more).
-inline constexpr uint32_t kStrikeChips = 14, kStrikeSparks = 10;
+inline constexpr uint32_t kStrikeChips = 14, kStrikeSparks = 14;
 
 // Where a piece thrown from `p0` at `v` is `age` s later: it falls at `gravity`, hops off the floor
 // `floor_y` at `bounce` of its speed twice at most, then lies there. Into `p`; true while it moves.

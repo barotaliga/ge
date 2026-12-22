@@ -4,8 +4,8 @@
 // stepped, sorted or uploaded on a frame that throws none.
 //
 // ge:summary The spent cases' pass: a ring of solved flights, brass and hulls drawn from the clock
-// ge:keywords render casings casing-ring brass shell ejection add_casing keep_casing prepare_casings
-// ge:keywords draw_casings clear_casings
+// ge:keywords render casings casing-ring brass shell ejection add_casing keep_casing
+// ge:keywords prepare_casings draw_casings clear_casings
 // ge:skill render
 // ge:test tests/render_casing_test.cpp
 #pragma once

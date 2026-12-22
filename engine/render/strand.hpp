@@ -13,7 +13,7 @@
 //
 // ge:summary Trails as one thread of gas: the looks (rocket, grenade, plasma, nail...) and the node
 // ge:keywords render strand trail rocket-trail smoke-trail grenade plasma blaster nail rail vapour
-// ge:keywords contrail wisp barrel-smoke bubbles StrandLook strand_looks strand_look GpuStrandNode
+// ge:keywords contrail wisp barrel-smoke bubbles strand_looks strand_look strand-node
 // ge:skill render
 // ge:test tests/render_strand_test.cpp
 #pragma once

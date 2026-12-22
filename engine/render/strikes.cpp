@@ -27,7 +27,8 @@ struct GpuClock {
 
 constexpr uint32_t kMarkVerts = 36;
 constexpr uint32_t kNailVerts = 6 * 6 * 4;  // six sides: the shaft, the head's under, side and cap
-constexpr uint32_t kFlyVerts = 30 + kStrikeChips * 12 + kStrikeSparks * 6;
+// strikes_flying.wgsl's run: eight puffs, six lumps of eight faces, twenty crumbs, the sparks.
+constexpr uint32_t kFlyVerts = 8 * 6 + 6 * 24 + 20 * 6 + kStrikeSparks * 6;
 // The clock starts again past this, so a float still holds a hit's age to a tenth of a millisecond.
 constexpr double kEpochS = 900;
 
