@@ -197,12 +197,27 @@ void throw_gun(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTarget
   std::ranges::copy(along(s.at, ahead, kLit * part), std::begin(light.at));
 }
 
+// How far a loper's lightning goes about it, and with how many bolts.
+struct LoperStorm {
+  float reach;
+  size_t bolts;
+};
+constexpr LoperStorm kLoperIdles = {80, 3}, kLoperCharged = {360, 9};
+
+// Its light goes from blue to nearly white and back.
+void shine_loper(Frame& f, const RtcwBoltSource& s) {
+  const auto swing = static_cast<float>(core::libm::sin(f.now));
+  const float pale = 0.2f + 0.3f * std::fabs(swing);
+  RtcwTrailLight& light = f.bolts.lights.emplace_back(RtcwTrailLight{
+      .colour = {pale, 0.3f + 0.7f * pale, 1}, .reach = kLoperIdles.reach * (2.75f + swing / 4)});
+  std::ranges::copy(s.at, std::begin(light.at));
+}
+
 void throw_loper(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTarget> targets,
                  RtcwBolts::Held& held) {
   constexpr int32_t kStaysMs = 200, kStrikesMs = 50;
-  constexpr float kNear = 80, kFar = 360;
-  const float reach = s.charged ? kFar : kNear;
-  held.ends.resize(s.charged ? 9 : 3);
+  const auto [reach, bolts] = s.charged ? kLoperCharged : kLoperIdles;
+  held.ends.resize(bolts);
   const auto viewer = std::ranges::find(targets, true, &RtcwBoltTarget::viewer);
   const bool strikes = s.strikes && viewer != targets.end();
   for (size_t n = 0; n < held.ends.size(); ++n) {
@@ -221,16 +236,9 @@ void throw_loper(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTarg
     }
     if (far_apart(s.body, end.at) > reach) continue;
     const auto row = static_cast<uint32_t>(n);
-    run_bolt(f, s.at, end.at, static_cast<float>(core::range(f.dice, 25, 37)), !s.strikes,
-             row * row * 2);
+    run_bolt(f, s.at, end.at, static_cast<float>(core::range(f.dice, 25, 37)), !s.strikes, row * 7);
   }
-  // Its light goes from blue to nearly white and back.
-  const double swing = core::libm::sin(f.now);
-  const auto taken = static_cast<float>(0.8 - 0.3 * std::fabs(swing));
-  RtcwTrailLight& light = f.bolts.lights.emplace_back(
-      RtcwTrailLight{.colour = {1 - taken, 1 - 0.7f * taken, 1},
-                     .reach = kNear * static_cast<float>(2.5 + (1 + swing) / 4)});
-  std::ranges::copy(s.at, std::begin(light.at));
+  shine_loper(f, s);
 }
 
 void throw_coil(Frame& f, const RtcwBoltSource& s, RtcwBolts::Held& held) {

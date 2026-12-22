@@ -86,9 +86,10 @@ void feed(RtcwFlames& flames, const RtcwNozzle& n, int32_t now_ms, ge::core::Rng
     const auto gap = static_cast<float>(now_ms - from);
     const float every = std::max(1000 * (n.burns ? 1.0f : 0.5f) * kApart / (kLeaves * n.force),
                                  gap / static_cast<float>(kMostAtOnce));
-    for (float t = every; t <= gap; t += every) {
+    const auto leave = static_cast<int32_t>(gap / every);
+    for (int32_t k = 1; k <= leave; ++k) {
       // The last leaves right now, so the jet always starts at the nozzle.
-      const float when = t + every > gap ? gap : t, part = when / gap;
+      const float when = k == leave ? gap : every * static_cast<float>(k), part = when / gap;
       const V3 at = between(stream->last.at, n.at, part);
       if (sweep(at, at, n.entity).stuck) {
         stream->fed = false;
@@ -295,10 +296,9 @@ class Picture {
     if (covers && covering_++ >= kMostCovering) return;
     constexpr double kDegree = 0.017453292519943295;
     constexpr float kFlat = 1 / 1.481f;
+    const int32_t squared = static_cast<int32_t>(l.roll) / 90 * 90;  // to the nearest side
     const double turn =
-        static_cast<double>(covers ? static_cast<float>(static_cast<int32_t>(l.roll) / 90 * 90)
-                                   : l.roll) *
-        kDegree;
+        static_cast<double>(covers ? static_cast<float>(squared) : l.roll) * kDegree;
     const auto c = static_cast<float>(ge::core::libm::cos(turn));
     const auto s = static_cast<float>(ge::core::libm::sin(turn));
     RtcwFlames::Shown& out = flames_.shown.emplace_back();
