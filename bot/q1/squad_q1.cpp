@@ -72,6 +72,8 @@ class QwSquadClient final : public SquadClient {
     const std::string antilag = info_get(c.serverinfo, "sv_antilag");
     return !antilag.empty() && antilag != "0";
   }
+  // The deathmatch modes that leave weapons lying: 2, 3 (duels and 2on2) and 5.
+  bool weapons_stay() const override { return q1_weapons_stay(c.serverinfo); }
   // A lobby's warmup says "Standby" in the server's info.
   bool lobby_waits() const override { return info_get(c.serverinfo, "status") == "Standby"; }
   float yaw() const override { return c.set_angles[1]; }

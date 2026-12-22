@@ -72,7 +72,10 @@
 #budget fs_figure_at 8000
 #budget fs_view_depth 5300
 #budget vs_figures 300
-#budget fs_figures 17500
+#budget fs_figures 19700
+#budget fs_figures_dry 19400
+#budget fs_figures_half 18500
+#budget fs_figures_half_dry 18300
 #budget fs_rays 14000
 
 struct Bsp {
@@ -182,6 +185,10 @@ struct Bsp {
   // the light's place and reach; then its row in `lights`, its casters' cube's row, the nearest a
   // caster comes to it. Theirs alone, so a pixel never walks the frame's other lights for them.
   figure_lights: array<vec4f, 32>,
+  // The box those shadows lie in (figure_cells.hpp): its corner; its cells a metre each way. In
+  // w, a bit a light: those in a pool's water; those that reach one's.
+  figure_corner: vec4f,
+  figure_per_m: vec4f,
 };
 
 // A shadow map's camera: an origin, three axes (z the way it looks) and its reach: a point
@@ -264,8 +271,9 @@ struct Mover {
 // THE FIGURES' OWN PASS (bsp_draw.hpp's BspDraw::figure_at): where the figures' shadows over the
 // lightmaps are worked out once a pixel, before the faces are shaded. "bsp.figures.at" writes each
 // pixel's nearest face (`fs_figure_at`: its point lifted off the face, its flat normal packed in w,
-// 0 for none); "bsp.figures" (`fs_figures`) writes the light the figures hide there (`hidden`,
-// lightmap units) from it; the faces' pass, tested equal to the first's depth, reads it back
+// 0 for none); "bsp.figures.half" (`fs_figures_half`) writes the light the figures hide there
+// (lightmap units) from it at a pixel of each four, "bsp.figures" (`fs_figures`) at every pixel,
+// from those where they agree (`figure_hidden` holds them in that pass); the faces' pass, tested equal to the first's depth, reads it back
 // (`fs_modern`). A 1 x 1 blank in the passes that write them.
 @group(2) @binding(23) var figure_hidden: texture_2d<f32>;
 @group(2) @binding(24) var figure_at: texture_2d<f32>;
@@ -279,6 +287,36 @@ struct Mover {
 // bsp_draw.hpp's kGridX, kGridY, kGridZ and kGridCells
 const kGridDims = vec3f(32.0, 16.0, 32.0);
 const kGridCells = 16384u;
+
+// figure_cells.hpp's kFigureCellsX, Y and Z, and where they start in `grid` (kFigureWordsAt).
+const kFigureCellDims = vec3u(32u, 16u, 32u);
+const kFigureCellsAt = 81921u;
+
+// The lights of `figure_lights` whose figures could hide something at `p`, a bit each: 0 outside
+// the box every such shadow lies in.
+fn figure_cell(p: vec3f) -> u32 {
+  let c = (p - bsp.figure_corner.xyz) * bsp.figure_per_m.xyz;
+  if (any(c < vec3f()) || any(c >= vec3f(kFigureCellDims))) {
+    return 0u;
+  }
+  let i = vec3u(c);
+  let at = i.x + kFigureCellDims.x * (i.y + kFigureCellDims.y * i.z);
+  return (grid[kFigureCellsAt + (at >> 1u)] >> (16u * (at & 1u))) & 0xffffu;
+}
+
+// figure_cells.hpp's kWaySide, and where the lights' ways start in `grid`: after the cells.
+const kWaySide = 32u;
+const kFigureWaysAt = 90113u;
+
+// Whether a caster could stand between figure light `i` and a point `q` from it, `share` of its
+// reach away: one that a search along the way could meet comes nearer the light than that.
+fn figure_in_way(i: u32, q: vec3f, share: f32) -> bool {
+  let c = cube_uv(q);
+  let x = min(vec2u(c.xy * f32(kWaySide)), vec2u(kWaySide - 1u));
+  let at = ((i * 6u + u32(c.z)) * kWaySide + x.y) * kWaySide + x.x;
+  let nearest = (grid[kFigureWaysAt + (at >> 1u)] >> (16u * (at & 1u))) & 0xffffu;
+  return nearest != 0xffffu && share * 65534.0 >= f32(nearest);
+}
 
 // The grid's cell `p` lies in, -1 outside it or with no grid.
 fn grid_cell(p: vec3f) -> i32 {
@@ -340,7 +378,7 @@ struct Frag {
   // its kind's marks above the kind (draw_data.hpp's kKindFinish, shifted down 8): 1 the texel's
   // alpha is the finish's brightness, not a glow; 2 the face shines; 4 its reflection is lit by
   // the map's light; 8 the face is hard (stone, metal), so traced reflections polish its floor
-  // (`room_in_face`); from bit 4 up, its reflection's picture's place in `frames` plus 1
+  // (`room_in_face`); 16 that picture runs along the face; from bit 5 up, its reflection's picture's place in `frames` plus 1
   marks: u32,
   // the material's highlight where its face shines (`highlight`), from its corners
   highlight: f32,
@@ -1883,16 +1921,16 @@ fn under_pool(p: vec3f) -> f32 {
 // Whether no light of the frame can reach `p` across a pool's surface: neither it nor any light
 // (pool_info.z 0) lies in a pool's water. Asked once a pixel, before a loop over the lights.
 fn clear_of_pools(p: vec3f) -> bool {
-  if (bsp.pool_info.z > 0.5) {
-    return false;
-  }
+  return bsp.pool_info.z < 0.5 && !in_pool(p);
+}
+fn in_pool(p: vec3f) -> bool {
   for (var i = 0u; i < u32(bsp.pool_info.x); i++) {
     let w = bsp.pools[i];
     if (p.y < w.level.x && p.x >= w.box.x && p.x <= w.box.z && p.z >= w.box.y && p.z <= w.box.w) {
-      return false;
+      return true;
     }
   }
-  return true;
+  return false;
 }
 
 fn across_pools(light: vec3f, p: vec3f) -> Through {
@@ -2134,11 +2172,22 @@ fn spot_edge(l: Light, c: f32) -> f32 {
 // 1): the light of the lightmaps' (their units) the moving casters hide at `p` (on the face of
 // normal `nf`), by the lights nearest the eye, so a figure darkens the floor by what of the room's
 // light it hides and no more (0 where no picked light reaches).
-fn figures_hidden(p: vec3f, nf: vec3f, spin: vec2f) -> f32 {
+// `no_pool`: no light that throws them reaches a pool's water (BspDraw::figures_dry), a constant
+// the compiler drops the way through the surface by.
+fn figures_hidden(p: vec3f, nf: vec3f, spin: vec2f, no_pool: bool) -> f32 {
   var full = 0.0;
   var left = 0.0;
-  let dry = clear_of_pools(p);
-  for (var i = 0u; i < u32(bsp.pool_info.w); i++) {
+  // The lights whose way here may cross a pool's surface, a bit each: those in its water, and from
+  // under it those that reach it.
+  var bends = 0u;
+  if (!no_pool) {
+    bends = u32(bsp.figure_corner.w) | select(0u, u32(bsp.figure_per_m.w), in_pool(p));
+  }
+  // The lights that can hide something here; through a pool's surface, any of them.
+  var asked = figure_cell(p) | bends;
+  while (asked != 0u) {
+    let i = firstTrailingBit(asked);
+    asked &= asked - 1u;
     let lamp = bsp.figure_lights[i * 2u];
     let q = p - lamp.xyz;
     let d2 = dot(q, q);
@@ -2151,10 +2200,11 @@ fn figures_hidden(p: vec3f, nf: vec3f, spin: vec2f) -> f32 {
     if (flat <= 0.0) {
       continue;
     }
-    // No figure in the straight way from the light (`soft_shadow`'s own test): it hides nothing
+    // No figure in the straight way from the light (figure_cells.hpp): it hides nothing
     // here, unless its light comes bent through a pool. Most pixels of most frames end here.
     let row = bsp.figure_lights[i * 2u + 1u];
-    let clear = d <= row.z || !in_caster_cone(q / max(d, 1e-4), i32(row.y));
+    let clear = !figure_in_way(i, q, d / reach);
+    let dry = ((bends >> i) & 1u) == 0u;
     if (clear && dry) {
       continue;
     }
@@ -2582,10 +2632,24 @@ fn modern_texel(in: Frag, st: vec2f, k: Tap) -> vec4f {
   return texel(st, in.rect, max(k.lod, bsp.detail.x));
 }
 
+// The picture that slides and sways behind the face's own (draw_data.hpp's kKindReflectRuns), now:
+// its place at `rect`, the two rows of `frames` after it how it moves. The sway turns once in 1024
+// map units, across the plan for one axis and up for the other.
+fn running_picture(in: Frag, k: Tap, rect: vec4f, frame: u32) -> vec3f {
+  let how = frames[frame];
+  let sway = frames[frame + 1u];
+  let now = max(bsp.info2.x, 0.0);
+  let turn = vec2f(in.world.x + in.world.y, in.world.z) / (1024.0 * kUnitM) + fract(now * sway.z) + sway.w;
+  let across = how.xy * rect.zw / in.rect.zw;  // its texels a texel of the face's
+  let at = k.st * across + (fract(how.zw * now) + sin(turn * 6.2831853) * sway.xy) * rect.zw;
+  return filtered_fast(at, rect, k.dx * across, k.dy * across, kCoarseTaps).rgb;
+}
+
 // THE FINISH (Frag::marks): what its material lays over the face's picture, times the finish's
 // brightness (the texel's alpha), each a pixel on the texel's own normal:
 // - the highlight (`highlight`, worked out at the face's corners as the material does), times the
 //   face's light `e`;
+// - the picture that runs behind the face's own (`running_picture`), as a reflection's is laid;
 // - the reflection: its picture read where the eye's ray mirrored in the face points (the middle
 //   of the picture straight back at the eye), under `e` when the map's light lights it, else at
 //   full light (a face with no lightmap's).
@@ -2604,11 +2668,16 @@ fn finish_lit(in: Frag, f: ModernFace, e: vec3f) -> vec3f {
     let lit = min(s + vec3f(f.finish * in.highlight), max(cap, s));
     c += max(lit_face(srgb_to_linear(lit), e) - lit_face(f.albedo, e), vec3f(0.0));
   }
-  let frame = in.marks >> 4u;
+  let frame = in.marks >> 5u;
   if (frame != 0u && frame <= arrayLength(&frames)) {
     let rect = frames[frame - 1u];
-    let r = f.nm * (2.0 * dot(f.nm, to_eye)) - to_eye;
-    let seen = texel(vec2f(0.5 + r.z * 0.5, 0.5 - r.y * 0.5) * rect.zw, rect, 0.0).rgb;
+    var seen: vec3f;
+    if ((in.marks & 16u) != 0u) {
+      seen = running_picture(in, f.k, rect, frame);
+    } else {
+      let r = f.nm * (2.0 * dot(f.nm, to_eye)) - to_eye;
+      seen = sampled(vec2f(0.5 + r.z * 0.5, 0.5 - r.y * 0.5) * rect.zw, rect, 0u).rgb;
+    }
     let laid = srgb_to_linear(linear_to_srgb(seen) * f.finish);
     // unlit, it shows as a face the map left at full light does
     c += lit_face(laid, select(vec3f(bsp.veil.w), e, (in.marks & 4u) != 0u));
@@ -3194,12 +3263,53 @@ fn vs_figures(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
 
 @fragment
 fn fs_figures(@builtin(position) clip: vec4f) -> @location(0) vec4f {
-  let at = textureLoad(figure_at, vec2i(clip.xy), 0);
+  return figures_at(clip.xy, false);
+}
+@fragment
+fn fs_figures_dry(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  return figures_at(clip.xy, true);
+}
+// "bsp.figures.half": the same at the even pixels of the even rows, and the face's packed normal.
+@fragment
+fn fs_figures_half(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  return figures_half_at(clip.xy, false);
+}
+@fragment
+fn fs_figures_half_dry(@builtin(position) clip: vec4f) -> @location(0) vec4f {
+  return figures_half_at(clip.xy, true);
+}
+fn figures_half_at(pixel: vec2f, no_pool: bool) -> vec4f {
+  let full = floor(pixel) * 2.0 + 0.5;
+  let at = textureLoad(figure_at, vec2i(full), 0);
   if (at.w < 0.5) {
     return vec4f(0.0);
   }
-  return vec4f(figures_hidden(at.xyz, figure_normal_unpack(at.w), disc_spin(clip.xy)), 0.0, 0.0,
-               1.0);
+  return vec4f(figures_hidden(at.xyz, figure_normal_unpack(at.w), disc_spin(full), no_pool), at.w,
+               0.0, 1.0);
+}
+// The four of those round a pixel, on faces turned as its own and within this share of each other
+// (all in the light, or all in one shadow's dark), stand for it: only a shadow's edge is worked out
+// at every pixel.
+const kFigureFlat = 0.01;
+fn figures_at(pixel: vec2f, no_pool: bool) -> vec4f {
+  let px = vec2i(pixel);
+  let at = textureLoad(figure_at, px, 0);
+  if (at.w < 0.5) {
+    return vec4f(0.0);
+  }
+  let h = px >> vec2u(1u);
+  let g = min(h + (px & vec2i(1)), vec2i(textureDimensions(figure_hidden)) - 1);
+  let a = textureLoad(figure_hidden, h, 0).xy;
+  let b = textureLoad(figure_hidden, vec2i(g.x, h.y), 0).xy;
+  let c = textureLoad(figure_hidden, vec2i(h.x, g.y), 0).xy;
+  let e = textureLoad(figure_hidden, g, 0).xy;
+  let most = max(max(a.x, b.x), max(c.x, e.x));
+  let least = min(min(a.x, b.x), min(c.x, e.x));
+  if (all(vec4f(a.y, b.y, c.y, e.y) == vec4f(at.w)) && most - least <= kFigureFlat * most) {
+    return vec4f((a.x + b.x + c.x + e.x) * 0.25, 0.0, 0.0, 1.0);
+  }
+  return vec4f(figures_hidden(at.xyz, figure_normal_unpack(at.w), disc_spin(pixel), no_pool), 0.0,
+               0.0, 1.0);
 }
 
 // "bsp.rays" (BspDraw::rays): one triangle over the half-resolution target, each texel the traced
@@ -3485,6 +3595,10 @@ fn fs_over_soft(io: SoftIo) -> FsOut {
   return out;
 }
 
+// The most a coloured light is raised to be seen as bright as a grey of its brightest colour: a
+// lamp's orange, a sky's blue and a pale green stay under it.
+const kColourLift = 1.8;
+
 // A face's colour under the light `e` (a lightmap's units): the two multiplied as light is
 // (linear), or, with `bsp.faces.w` on (Options::painted_light), in the display's values as the
 // classic games' renderers multiplied them: a half-lit wall then shows half its painted value,
@@ -3496,8 +3610,9 @@ fn lit_face(albedo: vec3f, e: vec3f) -> vec3f {
   var l = max(e, vec3f(0.0)) * abs(bsp.faces.w);
   if (bsp.faces.w < 0.0) {
     // The map's game showed a luxel as bright as the brightest of its colours: the colour kept,
-    // at that brightness.
-    l *= max(l.r, max(l.g, l.b)) / max(dot(l, kLuma), 1e-4);
+    // at that brightness, as far as a display holds the colour (a pure red as bright as a grey would
+    // be nearly five times its light and a pure blue fourteen: both bleach to pink and white).
+    l *= min(max(l.r, max(l.g, l.b)) / max(dot(l, kLuma), 1e-4), kColourLift);
   }
   return srgb_to_linear(linear_to_srgb(albedo) * l);
 }

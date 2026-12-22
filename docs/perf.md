@@ -248,7 +248,6 @@ demos and Mac, `--stride=24`, medians of three runs each of base and change in t
 | --- | --- | --- | --- |
 | Before | 6.97 | 7.51 | 5.35 |
 | After | 6.25 | 6.23 | 5.26 |
-| Average fps | 360 → 378 | 266 → 292 | 241 → 240 |
 
 Quake III's skies are its materials', so only the fix-up goes there. 27 modern stills (dm2, dm3, e1m1,
 base1, q2dm1) and their classic pairs are the same byte for byte.
@@ -256,22 +255,90 @@ base1, q2dm1) and their classic pairs are the same byte for byte.
 Tried and left out: both cull phases' faces in one pass over the depth already laid (no gain), and
 one cull phase with no depth pyramid (0.1 ms of 6, less where a map is deep).
 
+THE FIGURES' SHADOWS ASKED ONLY WHERE ONE CAN FALL (M124). That pass covers the screen, and each
+pixel walked every light whose figures throw shadows and searched its cube. Now the CPU marks where
+those shadows can lie (`brush/app/figure_cells.hpp`): a grid of cells over the view with a bit a
+light, which most pixels read as empty, then for a light that is named how near to it the nearest
+figure stands along that way. A figure the map's visibility hides from a light throws no shadow of
+it (over half of them in Quake's maps and base1). Medians of three runs each of base and change in
+turn, `--stride=24`; then the mean of the four fixed views of `se-client --spans=100`, steady to
+about 1% where a demo's median moves by 5%:
+
+| Frame (GPU span, ms) | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| The demos, before and after | 6.23 → 5.57 | 6.22 → 5.72 | 5.15 → 5.05 |
+| of it the figures' shadows (`bsp.figures`) | 0.82 → 0.43 | 0.77 → 0.30 | 0.54 → 0.20 |
+
+| Fixed views (GPU span, mean ms) | dm2 | e1m1 | base1 | q2dm1 |
+| --- | --- | --- | --- | --- |
+| Before | 6.83 | 5.99 | 5.59 | 6.18 |
+| After | 6.67 | 5.05 | 4.72 | 5.19 |
+
+It costs the CPU 0.11 to 0.14 ms a frame (`bsp.figure_cells`), which a frame that waits for the graphics card
+does not feel. The classic stills are the same byte for byte; so are
+the modern ones, but for three of 27 whose furthest pixel is one level off. Quake III's modern
+stills (q3dm1, q3dm7, q3dm17, with and without figures) are the same too.
+
+THE FIGURES' SHADOWS AT A QUARTER OF THE PIXELS (M124). Where a shadow can fall, a pixel searches
+the light's cube whether it stands in the light, in the dark or on the edge between. Now a pass at
+half the size works them out at a pixel of each four, and the full pass takes the mean of the four
+round it where they lie on faces turned as its own and agree within 1%; only the edges are searched
+at every pixel (`fs_figures_half`, `figures_at`). The mean of the four fixed views of `se-client
+--spans=100`, and the demos at `--stride=1`, medians of three runs each in turn:
+
+| GPU span, ms | dm2 | e1m1 | base1 | q2dm1 |
+| --- | --- | --- | --- | --- |
+| Before | 6.65 | 5.09 | 4.75 | 5.14 |
+| After | 5.99 | 5.05 | 4.10 | 4.12 |
+
+| GPU span, ms | Quake `demo1` | Quake II `demo1` | Quake III `four` |
+| --- | --- | --- | --- |
+| Before | 5.69 | 4.96 | 3.96 |
+| After | 5.60 | 4.99 | 4.03 |
+
+It pays where figures and items stand round lamps, and does nothing for the demos, whose shadows
+were already the cheap part. The modern stills differ by 53 dB or more, single pixels in a wide
+shadow's soft edge; the classic look does not run it.
+
+PLAYED WHOLE (M124). The demos at `--stride=1`, every frame drawn and timed, which alone gives a
+played demo's fps: with a stride the graphics card catches up in the frames that are not timed, and
+the average reads up to twice too high. One run each at 2560x1440, the tree before the first of
+these cuts and the one with the figures' shadows:
+
+| Demo | Quake `demo1` | Quake II `demo1` | Quake III `four` |
+| --- | --- | --- | --- |
+| Average fps | 71 → 134 | 63 → 153 | 111 → 177 |
+| Median frame, ms | 13.6 → 6.9 | 16.2 → 6.1 | 8.7 → 5.3 |
+| GPU span, median ms | 12.5 → 5.7 | 15.2 → 5.1 | 7.5 → 4.0 |
+
 THE CPU'S HALF (M124). Found with macOS's `sample` over `se-timedemo --look=modern --size=480,270`,
 where the frame waits on the CPU; the pictures differ by no more than two runs of one build do. At
 2560x1440 on the M3 Max, `--stride=24`, two runs each of base and change in turn (the lab's
-`cpu by zone`, medians, and its average fps):
+`cpu by zone`, medians):
 
 | Frame | Quake | Quake II | Quake III |
 | --- | --- | --- | --- |
 | The world's CPU time, ms | 1.21 → 1.13 | 2.20 → 1.90 | 2.76 → 2.57 |
 | of it the map's prepare (`world.bsp`) | 0.24 → 0.23 | 0.71 → 0.50 | 0.79 → 0.57 |
-| Average fps | 358 → 364 | 224 → 267 | 225 → 243 |
 
 | What changed | Where |
 | --- | --- |
 | A light's casters merged into its four cones by each cone's best partner, kept between merges, not by asking every pair again each time: up to 77 bodies and pieces a light in Quake II's demo, a third of its CPU frame at a small size. The same cones to the bit (both ways run side by side over 2000 lights in Quake II's demo and 2000 in Quake III's) | `brush/app/casters.cpp` |
 | A figure far from a light's way to a model passed over by its sphere before its capsule is worked out (`well_clear`) | `shooters_edge/app/effects.cpp` |
 | A march through the map (is the sky open over this smoke) steps over what cannot leave the leaf it is in | `brush/survey.cpp` |
+
+### The colour of fire
+
+`render::blackbody` integrates Planck's law over 401 wavelengths, and every flame and live blast
+asked for it anew each frame: about 29% of the main thread's time in Quake III's four on the M3 Max
+(`se-timedemo --look=modern --size=480,270`, sampled). The same bits come back (compared over 8,000
+temperatures from 150 to 45,000 K; the container's release build, one call):
+
+| Change | One temperature | Where |
+| --- | --- | --- |
+| What a wavelength gives whatever the temperature worked out once (the observer's weights, Planck's scale) | 35.7 → 5.8 µs | `render/blackbody.cpp` |
+| The last eight temperatures' answers kept: torches share one, and a blast's colour and candela ask for the same | 5.8 → 0.01 µs when it is among them | `render/blackbody.cpp` |
+| A flame's waver worked out without its light's colour | 35.7 µs a flame drawn → none | `render/flame.cpp` |
 
 ## Shooter's Edge's start and map loads
 

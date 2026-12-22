@@ -290,6 +290,8 @@ TEST(a_face_that_shines_or_reflects_is_marked_and_its_reflection_gets_a_frame) {
   p.reflection_width = 16, p.reflection_height = 8;
   p.reflection.assign(size_t{16} * 8 * 4, 222);
   p.reflection_lit = true;
+  p.reflection_runs = true;
+  p.reflection_run = {{2, 1}, {0, 0.75f}, {0, 0.25f}, 1.5f, 0};
   ba::TextureSource source;
   source.pictures = &pics;
   ba::Scene scene;
@@ -307,6 +309,11 @@ TEST(a_face_that_shines_or_reflects_is_marked_and_its_reflection_gets_a_frame) {
     if (frame < 1 || frame > scene.frames.size()) continue;
     const auto& r = scene.frames[frame - 1];
     CHECK(r[2] == 16 && r[3] == 8);
+    // It runs along the face: how it moves is in the two rows after its rectangle.
+    CHECK((mark & ba::kKindReflectRuns) != 0 && frame + 2 <= scene.frames.size());
+    if (frame + 2 > scene.frames.size()) continue;
+    CHECK(scene.frames[frame][0] == 2 && scene.frames[frame][3] == 0.75f);
+    CHECK(scene.frames[frame + 1][1] == 0.25f && scene.frames[frame + 1][2] == 1.5f);
     // The reflection's texels in the atlas at its frame; the face's alpha is its finish.
     const size_t on = (size_t(r[1]) * scene.textures.width + size_t(r[0])) * 4;
     CHECK(scene.textures.levels[0][on] == 222 && scene.textures.levels[0][on + 3] == 0);
