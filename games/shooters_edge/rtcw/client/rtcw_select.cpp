@@ -382,9 +382,10 @@ void rtcw_select_picked(RtcwSelect& select, const RtcwSelectSeen& seen, const Rt
   select.chosen_at = seen.now_ms;
 }
 
-std::vector<RtcwBarIcon> rtcw_weapon_bar(const RtcwSelect& select, const gc::RtcwPlayerState& ps) {
+std::vector<hud::RtcwBarIcon> rtcw_weapon_bar(const RtcwSelect& select,
+                                              const gc::RtcwPlayerState& ps) {
   constexpr float kSquare = 38, kWide = 72, kSmall = 18, kEdge = 4, kApart = 10, kField = 640;
-  std::vector<RtcwBarIcon> bar;
+  std::vector<hud::RtcwBarIcon> bar;
   if (ps.stats[gc::kRtcwStatHealth] <= 0 || select.chosen == 0) return bar;
   RtcwSelect copy = select;
   const Hand hand{.s = copy, .ps = ps, .now = 0};
@@ -394,10 +395,7 @@ std::vector<RtcwBarIcon> rtcw_weapon_bar(const RtcwSelect& select, const gc::Rtc
   float y = kEdge;
   const auto icon = [&](int32_t weapon, float right, float w, float h) {
     if (!in(uint32_t(ps.weapons[0]), weapon)) return false;
-    bar.push_back({.x = right - w,
-                   .y = y,
-                   .w = w,
-                   .h = h,
+    bar.push_back({.at = {right - w, y, w, h},
                    .weapon = weapon,
                    .lit = weapon == select.chosen,
                    .crossed = !has_rounds(ps, weapon)});

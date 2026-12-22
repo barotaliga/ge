@@ -1,0 +1,144 @@
+// RETURN TO CASTLE WOLFENSTEIN PLAYED FROM WHAT ITS SERVER SAYS: a recording of either release, or
+// the stream of a server joined, read into the shared demo state (client/demo.hpp) a snapshot at a
+// time, with what only this game has in a view of its own.
+//
+//   rtcw_play_begin(demo);                  // the release is told by the first message
+//   while (rtcw_play_next(demo, error) == DemoRead::frame) {
+//     const RtcwDemoView* v = rtcw_demo_view(demo.state);   // the player, scene, HUD memory
+//   }
+//
+// - **The world's things** are `RtcwDemoView::scene` (rtcw_scene.hpp), made anew for the moment
+//   drawn, so what flies or turns between two snapshots does so smoothly. The shared state holds
+//   the map's own moving parts under their names ("*3") and everything else marked as drawn by
+//   the game. `DemoState::models` is the scene book's list with those names after it, and the
+//   first 32 of the book's figures stand in `DemoState::figure_keys`, by the book's row.
+// - **The eye** goes through `RtcwEye`: a shot's kick, a blow, a landing, a shake. A scripted
+//   scene's camera takes its place when its file can be opened.
+// - **Events** start sounds (rtcw_event_sounds.hpp), tell the HUD's memory what was picked up,
+//   and open the pages the level shows. The watched player's are taken off their own state, so
+//   the entity made from it (it is in no snapshot) starts none twice. What stood in the level
+//   before it came into sight tells nothing old.
+// - **The files.** Sound scripts, scripted cameras and the packs' texts are read through
+//   `rtcw_play_files`, set by whoever has the packs open. Without them named sounds are silent and
+//   scenes are seen from the player's eye.
+// - **The fog** is the server's last word on it, the map's own while it has said none. What the map
+//   names is handed over by `rtcw_play_map` once the map is read; until then the air is clear.
+//
+// ge:summary Return to Castle Wolfenstein's stream or recording read into the drawn demo state
+// ge:keywords rtcw demo-play recording playback snapshot rtcw_play_begin rtcw_play_next
+// ge:keywords rtcw_demo_view rtcwdemoview rtcw_play_files demo-state scripted-camera notebook
+// ge:keywords rtcw_play_map rtcwplaymap distance-fog rtcw_look_ahead rtcw_switch_heard
+// ge:skill shooter replay
+// ge:test tests/rtcw_demo_play_test.cpp
+#pragma once
+
+#include "shooters_edge/rtcw/defs/rtcw_built.hpp"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/demo.hpp"
+#include "shooters_edge/rtcw/client/rtcw_eye.hpp"
+#include "shooters_edge/rtcw/client/rtcw_frame_fog.hpp"
+#include "shooters_edge/rtcw/client/rtcw_music.hpp"
+#include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_select.hpp"
+#include "shooters_edge/rtcw/client/rtcw_sound_scripts.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_hud.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_words.hpp"
+
+namespace shooters_edge::client {
+
+// What the packs give a playback.
+struct RtcwPlayFiles {
+  RtcwTextOpen open;                            // a file's text
+  std::function<bool(const std::string&)> has;  // whether a file is there
+  RtcwSoundBook sounds;
+  hud::RtcwWords words;
+};
+// Null: none. Every playback begun or read after it uses these.
+void rtcw_play_files(std::shared_ptr<const RtcwPlayFiles> files);
+
+// What the level's map gives it.
+struct RtcwPlayMap {
+  ge::classic::RtcwNamedFog air;
+  ge::brush::app::DistanceFog sky;
+  ge::brush::app::SkyScene scene;
+  ge::classic::RtcwNamedFog water;  // while the player's eyes are under, single player only
+};
+// The map last read. A playback takes it on with its next snapshot.
+void rtcw_play_map(std::shared_ptr<const RtcwPlayMap> map);
+// The player begins the level that waits (`RtcwDemoView::waits`): its picture comes up over three
+// seconds from the next snapshot on. On a playback of a recording nobody is asked.
+void rtcw_play_starts();
+
+// The pages a level opens for the player: a book, a paper, the briefing.
+struct RtcwPagesTold {
+  std::string page;    // the menu to open; empty: none told
+  int32_t opened = 0;  // how many times the level opened one
+  int32_t closed = 0;  // and closed them all
+  uint32_t held = 0;   // the notebook's pages, a bit each
+  int32_t told = 0;    // how many times there was something new to read in it
+  int32_t news = 0;    // what that was last: 1 a page, 2 an objective
+};
+
+struct RtcwDemoView final : DemoModuleView {
+  ge::classic::RtcwRelease release = ge::classic::RtcwRelease::kSingle;
+  int32_t time_ms = 0;
+  std::shared_ptr<const std::vector<std::string>> texts;  // the server's, by its own numbers
+  std::shared_ptr<const RtcwSceneBook> book;
+  ge::classic::RtcwPlayerState player;
+  // The snapshot's, the watched player's own among them (never the one of an event at a place).
+  std::vector<ge::classic::RtcwEntityState> entities;
+  RtcwScene scene;
+  RtcwHeldSway sway;
+  hud::RtcwHudMemory hud;
+  int32_t taken_item = 0;  // the row of what `hud.taken` names
+  RtcwMusic music;
+  RtcwPagesTold pages;
+  std::shared_ptr<const RtcwPlayMap> map;  // null: none read yet
+  ge::classic::RtcwFogFade fade;           // the fog as the server's words turn it
+  ge::brush::app::FrameFog fog;            // as it stands at `time_ms`
+  bool camera = false;                     // a scripted scene's camera sees
+  float fov = 0;                           // that camera's, degrees across; 0: the player's own
+  ge::shooter::Vec3f camera_at, camera_angles;
+  float lens = 0;      // a scope's or the binoculars' width, degrees across; 0: the player's own
+  bool waits = false;  // the level is loaded and waits for the player to begin it
+  // What the scripted scene has to tell the server, in order.
+  std::vector<std::string> to_server;
+};
+
+// Whether `bytes` are a recording of either release.
+bool rtcw_play_reads(std::span<const uint8_t> bytes);
+// `d` begun with nothing read; its bytes are set. The release is the one whose reader takes the
+// first message, told by the protocol the server names in it.
+void rtcw_play_begin(Demo& d);
+// The same for a stream whose release is known before its first byte.
+void rtcw_play_begin(Demo& d, ge::classic::RtcwRelease release);
+
+// The next snapshot that can be drawn.
+DemoRead rtcw_play_next(Demo& d, std::string& error);
+
+// The view of the frame last read; null when `s` is no frame of this game's.
+const RtcwDemoView* rtcw_demo_view(const DemoState& s);
+
+// The view of the frame drawn, `v` a copy of it, put where the player has been run on to by his own
+// moves (net/rtcw_remote.hpp): the eye with its swing, kicks and shakes worked out afresh for
+// `ahead`, whose place is drawn at `at`, and the weapon's sway with it.
+void rtcw_look_ahead(Demo& d, const ge::classic::RtcwPlayerState& ahead, ge::shooter::Vec3f at,
+                     RtcwDemoView& v);
+// The change of weapon `s` heard by the player.
+void rtcw_switch_heard(DemoState& s, const RtcwSwitch& change);
+
+// ClientModule's hooks (client_module.hpp).
+FrameThings rtcw_frame_things(const DemoState& s);
+void rtcw_view_between(const DemoModuleView& from, const DemoModuleView& to, float f,
+                       std::shared_ptr<DemoModuleView>& drawn, const DemoViewAround& around);
+void rtcw_view_late(const DemoModuleView& to, float late_s, std::shared_ptr<DemoModuleView>& drawn);
+
+}  // namespace shooters_edge::client

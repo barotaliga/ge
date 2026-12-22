@@ -27,6 +27,7 @@ using gc::RtcwHint;
 constexpr RtcwRect kField{0, 0, 640, 480};
 constexpr RtcwRect kPastField{-10, -10, 650, 490};
 constexpr int32_t kFadeMs = 200;
+constexpr int32_t kHintGoneMs = 500;  // an exit not looked at for this long is a new one
 constexpr int32_t kZoomFlashMs = 300;
 constexpr int32_t kTakenMs = 3000, kObjectiveMs = 5000;
 constexpr int32_t kHurtMs = 500;
@@ -333,6 +334,8 @@ float rtcw_hud_fade(const RtcwHudMemory& m, int32_t time) {
 
 void rtcw_hud_watch(const gc::RtcwPlayerState& ps, int32_t time, RtcwHudMemory& m) {
   if (ps.cursor_hint != int32_t(RtcwHint::kNone)) {
+    const bool still = at_exit(int32_t(m.hint)) && time - m.hint_since < kHintGoneMs;
+    if (!still) m.exit_since = time;
     m.hint = RtcwHint(ps.cursor_hint);
     m.hint_since = time;
     m.hint_value = ps.cursor_hint_value;
@@ -354,7 +357,8 @@ void rtcw_hud_over(const RtcwHudInput& in, RtcwHudOps& out) {
     if (!in.on.draw_2d) return;
     if (in.player->stats[gc::kRtcwStatHealth] > 0) {
       draw_fuse(in, out);
-      draw_taken(in, out);
+      rtcw_hud_bars(in, out);
+      if (!rtcw_hud_choosing_held(in)) draw_taken(in, out);
     }
     draw_centre(in, out);
     draw_objective(in, out);

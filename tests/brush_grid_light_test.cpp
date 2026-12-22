@@ -135,6 +135,13 @@ TEST(a_moving_light_adds_to_the_one_sided_light_and_pulls_its_way) {
   const float whole = std::sqrt(strength * strength + 64.0f * 64.0f);
   CHECK(std::fabs(lit.toward[0] - 64 / whole) < 1e-4f);
   CHECK(std::fabs(lit.toward[2] - strength / whole) < 1e-4f);
+  lamp.darkens = true;  // the level's alone: the entity is lit as with no light near it
+  const ba::EntityLight dark = ba::entity_light(g, look, place, kPlain, {&lamp, 1});
+  for (int k = 0; k < 3; ++k) {
+    CHECK_BITS(dark.directed[k], plain.directed[k]);
+    CHECK_BITS(dark.toward[k], plain.toward[k]);
+  }
+  lamp.darkens = false;
   // Where the entity itself stands a light counts as 16 units off (16 * 200 * 200 / 256 = 2500)
   // and leans the way nowhere; one with no radius adds nothing.
   lamp.origin[0] = 0;

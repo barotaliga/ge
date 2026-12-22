@@ -10,7 +10,9 @@
 //   `pose_frames` blends two frames for a frame drawn between them.
 // - THE SURFACE is a SKIN (an RGBA8 picture, sRGB, rows from the top, read at `uv`) or, when
 //   there is no skin, a linear colour a vertex. A skin's `glow` mask marks texels that light
-//   themselves (a sight's dot, an indicator): drawn at their own colour whatever the light.
+//   themselves (a sight's dot, an indicator): drawn at their own colour whatever the light. A skin
+//   with a normal or a surface picture is a MATERIAL (material.hpp): lit by its fine normals,
+//   roughness and metalness, reflecting the room.
 // - THE MOUNT (`fit_mount`) puts a model authored in any frame into the held frame: the axis its
 //   muzzle points along, its scale and the point that becomes the grip.
 // - THE MUZZLE: the barrel's tip, where a game stages its muzzle flash, its smoke and its shot's
@@ -42,6 +44,7 @@
 // ge:keywords barrels multi-barrel alternating-barrels frame_barrel barrel_of_frame arc_ends arc_at
 // ge:keywords prongs lightning-gun-arc
 // ge:keywords hide-hands mark_hands hidden_triangles hands-off arms
+// ge:keywords normal-map roughness metalness occlusion orm has_material pbr-skin
 // ge:keywords flash-not-blended muzzle-hack frame-blend
 // ge:skill render assets
 // ge:test tests/viewmodel_held_test.cpp
@@ -69,6 +72,17 @@ struct Skin {
   // How far a texel SHINES (0..255): the Blinn highlight's share on it. Metal 255; wood, cloth and
   // skin 0, which take the light by their colour alone (empty: every texel shines).
   std::vector<uint8_t> shine = {};
+  // THE MATERIAL, for a skin that has one (any of `normal` and `surface`; both empty: none, and the
+  // skin is drawn by its colour, glow and shine alone). `normal`: the tangent-space normal in red
+  // (along u) and green (up the picture, against v), 128 flat. `surface`: linear bytes, red the
+  // ambient occlusion (255 open), green the roughness, blue the metalness. `emissive`: its own
+  // light, sRGB, times `emissive_rgb` (1: as bright as a white face lit white; past it, bloom).
+  assets::Image normal = {};
+  assets::Image surface = {};
+  assets::Image emissive = {};
+  float emissive_rgb[3] = {1, 1, 1};
+  float rough = 0.5f, metal = 0;  // where there is no `surface` picture
+  bool has_material() const { return !normal.rgba.empty() || !surface.rgba.empty(); }
 };
 
 // A clip baked into a held model's frames: `count` frames from `first`, `fps` apart, the first at
@@ -158,7 +172,8 @@ int barrel_of_frame(const HeldModel& model, int frame);
 // material (a baked colour atlas is already a part a colour). A model loaded with its textures
 // kept (assets::LoadOptions::keep_textures) draws its first textured material's picture as the
 // skin at every vertex's coordinates, its glow picture (the file's emissive texture) marking the
-// texels at least half bright as glowing. Not yet mounted.
+// texels at least half bright as glowing, and its normal, occlusion, roughness and metalness
+// pictures as the skin's material. Not yet mounted.
 HeldModel held_from_model(const assets::Model& model, int clip = -1, int frames = 1);
 
 // A glTF model as a held model with its animations: frame 0 the rest pose, then every clip of the

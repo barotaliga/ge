@@ -102,6 +102,29 @@ TEST(a_launcher_in_the_wall_sends_a_rocket_at_what_it_names) {
   CHECK(y.r->missiles.empty() || y.r->missiles.at(0).burst_at >= 0);
 }
 
+TEST(a_mortar_lobs_its_round_to_peak_at_what_it_names) {
+  Yard y({R"("classname" "shooter_mortar" "origin" "400 0 60" "target" "mark" "random" "0.01"
+             "spawnflags" "3")",
+          R"("classname" "info_notnull" "origin" "700 100 460" "targetname" "mark")",
+          R"("classname" "shooter_mortar" "origin" "400 0 60" "target" "level")",
+          R"("classname" "info_notnull" "origin" "700 100 60" "targetname" "level")"});
+  y.pass(600);
+  y.use(1);
+  y.use(3);  // no way up to its mark: nothing
+  CHECK(y.r->missiles.size() == 1);
+  const sv::RtcwMissileInAir m = y.r->missiles.at(0);
+  const auto& path = y.r->game.ents[size_t(m.entity)].s.pos;
+  CHECK(path.kind == gc::kRtcwTrGravity && m.shooter == Yard::number(1));
+  // 400 up under a pull of 800 is a second's flight.
+  CHECK(std::fabs(path.delta[0] - 300) <= 1 && std::fabs(path.delta[1] - 100) <= 1);
+  CHECK(std::fabs(path.delta[2] - 800) <= 1);
+  CHECK(y.thing(1).s.events[0] == gc::kRtcwSpEventFire);
+  const auto shows = [](const sv::RtcwEnt& e) {
+    return e.r.linked && e.s.density == 3 && e.s.type > sv::kRtcwSpEventMortar;
+  };
+  CHECK(std::count_if(y.r->game.ents.begin(), y.r->game.ents.end(), shows) == 1);
+}
+
 TEST(an_emitter_rides_the_mover_it_names_and_a_use_turns_it_on) {
   Yard y({R"("classname" "script_mover" "scriptname" "tank" "targetname" "tank" "model" "*1"
              "origin" "100 200 60")",

@@ -523,6 +523,37 @@ TEST(quake_iii_arenas_folder_mounts_its_zips_in_name_order_over_its_loose_files)
   ge::test::clear_dir(root);
 }
 
+// Two programs in one folder, each leaving the other's packs unmounted: the folder opened for one
+// of them, then the other, holds that one's files; another game's opens the same either way.
+TEST(a_folder_two_programs_share_holds_the_packs_of_the_one_it_is_opened_for) {
+  namespace cc = ge::classic::content;
+  const cc::Profile& two = *cc::find_profile("rtcw");
+  const cc::Profile& one = *cc::find_profile("q3");
+  CHECK(cc::two_programs(two) && !cc::two_programs(one) && !cc::two_programs(cc::q1_profile()));
+  const fs::path root = fs::temp_directory_path() / "ge_se_two_programs";
+  ge::test::clear_dir(root);
+  const fs::path base = root / std::string(two.base_dir);
+  const auto zip = [](const Files& files) { return ge::vfs::write_stored_zip(files); };
+  write(base / "pak0.pk3", zip({{"who.txt", bytes_of("both")}, {"base.txt", bytes_of("both")}}));
+  write(base / "sp_pak1.pk3", zip({{"who.txt", bytes_of("single")}, {"s.txt", bytes_of("s")}}));
+  write(base / "mp_pak0.pk3", zip({{"who.txt", bytes_of("multi")}, {"m.txt", bytes_of("m")}}));
+  cc::SearchPath sp;
+  std::string error;
+  CHECK_MSG(cc::open_game_dir(root.string(), "main", sp, error, two), error);
+  CHECK(!sp.multiplayer && text_of(sp, "s.txt") == "s" && text_of(sp, "m.txt").empty());
+  CHECK_MSG(cc::open_game_dir(root.string(), "main", sp, error, two, true), error);
+  CHECK(sp.multiplayer && text_of(sp, "m.txt") == "m" && text_of(sp, "s.txt").empty());
+  CHECK(text_of(sp, "base.txt") == "both");
+  ge::test::clear_dir(root);
+  const fs::path other = root / std::string(one.base_dir);
+  write(other / "pak0.pk3", zip({{"who.txt", bytes_of("both")}}));
+  write(other / "sp_pak1.pk3", zip({{"s.txt", bytes_of("s")}}));
+  cc::SearchPath alone;
+  CHECK_MSG(cc::open_game_dir(root.string(), "", alone, error, one, true), error);
+  CHECK(!alone.multiplayer && text_of(alone, "s.txt") == "s");
+  ge::test::clear_dir(root);
+}
+
 TEST(each_games_load_order_is_its_own) {
   namespace cc = ge::classic::content;
   const cc::LoadOrder& one = cc::load_order_of(cc::kProfiles[0]);

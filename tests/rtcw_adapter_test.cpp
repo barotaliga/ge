@@ -1,6 +1,7 @@
 // Tests: Return to Castle Wolfenstein in the window (games/shooters_edge/rtcw/client/
 // rtcw_adapter.hpp): its game row and adapter, its console and crosshairs read off packs written
-// here, its recordings found where the game keeps them and refused in a player's words.
+// here, its recordings found where the game keeps them, and a file that is none refused in a
+// player's words.
 //
 // ge:summary Tests of Return to Castle Wolfenstein's adapter: its row, console, crosshairs, demos
 // ge:keywords test rtcw rtcw_adapter game-row console console-back crosshairs find-demo open-demo
@@ -140,7 +141,7 @@ TEST(its_ten_crosshairs_are_read_and_sized_for_the_games_screen) {
   CHECK(!a.crosshairs(a, cl::SearchPath{}, none));
 }
 
-TEST(its_recordings_are_found_where_the_game_keeps_them_and_refused_in_a_players_words) {
+TEST(its_recordings_are_found_where_the_game_keeps_them_and_a_broken_one_is_refused) {
   const cl::GameAdapter& a = cl::rtcw_adapter();
   const cl::SearchPath packs = packs_of({{"demos/escape.dm_49", {1, 2, 3}}});
   std::vector<uint8_t> bytes;

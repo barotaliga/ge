@@ -19,8 +19,10 @@
 // - or, when asked (`LoadOptions::keep_textures`), each base colour texture KEPT WHOLE: the
 //   picture as one of the model's images, the material naming it, every mesh's texture
 //   coordinates (the transform applied; a vertex of an untextured primitive at 0, 0), and the
-//   material's emissive texture kept the same way as its glow; nothing is baked into parts. A
-//   pass that draws pictures (a held weapon's skin, engine/viewmodel) asks for this;
+//   material's emissive texture kept the same way as its glow, with its factor and strength, its
+//   normal texture, and its metallic-roughness texture with the occlusion in its red channel
+//   (when the occlusion texture is that same picture); nothing is baked into parts. A pass that
+//   draws pictures (a held weapon's skin, engine/viewmodel) asks for this;
 // - each mesh's morph targets (their POSITION and NORMAL offsets, their names from the mesh's
 //   `targetNames`, the mesh's or its node's default weights);
 // - each animation as a Clip baked at kClipRateHz: translations, rotations and scales, with
@@ -33,7 +35,7 @@
 // triangle's last two indices swap so its front stays outside.
 //
 // What it skips, each named in `notes` so a reader knows what the model lost: a texture it
-// cannot read (a JPEG, a URI image) and every texture but the base colour's, a second set of
+// cannot read (a JPEG, a URI image), an occlusion texture of its own, a second set of
 // joints and weights, a target's tangent offsets, cameras and lights. Points and lines are an
 // error.
 //
@@ -44,6 +46,7 @@
 // ge:keywords morph-target target-names weights-channel shape-key blend-shape
 // ge:keywords base-colour-texture texture-bake colour-atlas texcoord khr-texture-transform
 // ge:keywords keep_textures load-options kept-texture emissive-texture glow uv
+// ge:keywords normal-texture metallic-roughness occlusion orm emissive-strength
 // ge:skill assets
 // ge:test tests/assets_gltf_test.cpp
 #pragma once
@@ -66,7 +69,7 @@ struct LoadResult {
 };
 
 struct LoadOptions {
-  bool keep_textures = false;  // keep the base colour and emissive pictures whole (above)
+  bool keep_textures = false;  // keep every material's pictures whole (above)
 };
 
 // A model from a file's bytes. `where` names it in messages and is the path relative URIs (a

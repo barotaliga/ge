@@ -20,6 +20,7 @@
 // ge:summary The game modules' network side: each built classic game's own dedicated server
 // ge:keywords game-module net-module module-table se_games modular-build net_module
 // ge:keywords server-game fs_basegame dedicated-server manual-pass
+// ge:keywords remote_multiplayer
 // ge:skill shooter net
 // ge:test tests/shooters_edge_game_module_test.cpp
 #pragma once
@@ -195,6 +196,14 @@ struct NetModule {
   // community's masters a public server reports to. The shipped program calls it; a debug build,
   // a test and a lab never do, so their servers report nowhere. Null: none.
   void (*release_defaults)() = nullptr;
+  // Whether the join on `r` is the multiplayer program's, of a game whose two programs read
+  // different packs (classic/content/load_order.hpp's `two_programs`): the window holds that
+  // program's packs from then on (`remote_mount_program`). A third-generation game's join
+  // (gen3_remote.hpp) asks before each of its steps, and once more when a level is told, before
+  // what the window lacks of it is looked for. A server that checks packs hears the window's as the
+  // level comes, so a game joining one answers from the join's start. Null: the game has one
+  // program.
+  bool (*remote_multiplayer)(const Remote& r) = nullptr;
   // Its listen server (net/module_listen.hpp).
   ModuleListen listen{};
   // Its face on the forward (net/module_forward.hpp).

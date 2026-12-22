@@ -109,6 +109,14 @@ void RtcwHitsDrawn::press(const RtcwMarkAsked& asked, const ge::brush::Map& map,
   marks_.push_back(std::move(mark));
 }
 
+void RtcwHitsDrawn::spend(std::span<const RtcwShooter> shooters, ge::brush::BrushTracer& tracer,
+                          RtcwTrails& trails, int32_t now_ms, ge::core::Rng& dice) {
+  const auto wet = [&](const float(&at)[3]) {
+    return (tracer.contents(at) & gc::kRtcwMaskWater) != 0;
+  };
+  spend_rtcw_cases(hits_, trails, shooters, wet, now_ms, dice);
+}
+
 void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
                          ge::brush::BrushTracer& tracer, std::span<const RtcwMuzzle> muzzles,
                          const std::function<bool(int32_t, RtcwHitBody*)>& body, RtcwTrails& trails,

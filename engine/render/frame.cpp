@@ -509,10 +509,13 @@ wgpu::BindGroupLayout make_layout(gpu::Device& device, std::string_view label,
         break;
       case Slot::store_2d:
       case Slot::store_3d:
+      case Slot::store_layers:
         e.storageTexture.access = wgpu::StorageTextureAccess::WriteOnly;
         e.storageTexture.format = wgpu::TextureFormat::RGBA16Float;
-        e.storageTexture.viewDimension =
-            s == Slot::store_2d ? wgpu::TextureViewDimension::e2D : wgpu::TextureViewDimension::e3D;
+        e.storageTexture.viewDimension = s == Slot::store_2d ? wgpu::TextureViewDimension::e2D
+                                         : s == Slot::store_3d
+                                             ? wgpu::TextureViewDimension::e3D
+                                             : wgpu::TextureViewDimension::e2DArray;
         e.visibility = visibility & ~wgpu::ShaderStage::Vertex;
         break;
       case Slot::store_rgba8:

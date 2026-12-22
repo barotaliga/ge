@@ -554,6 +554,42 @@ TEST(a_pack_the_server_keeps_is_played_without_when_the_level_is_at_hand) {
   ge::test::clear_dir(here);
 }
 
+// A game with two programs says which one a join is of: the window's packs are that one's before
+// the server hears of them, so a server that checks packs lets it in, and they are asked for once.
+TEST(the_joins_program_is_mounted_before_the_server_hears_of_the_packs) {
+  const fs::path base = game_folder("ge_q3_remote_program");
+  // What the window holds as it joins: the other program's packs, which this server refuses.
+  const fs::path other = fs::temp_directory_path() / "ge_q3_remote_program_other";
+  ge::test::clear_dir(other);
+  fs::create_directories(other / "baseq3");
+  write_pack(other / "baseq3" / "pak0.pk3",
+             stored_zip({{"vm/cgame.qvm", text("the other program")}, {"vm/ui.qvm", text("m")}}));
+  for (const bool says : {false, true}) {
+    Session s;
+    s.window_base = other;
+    if (!s.open(base, true)) return;
+    NetModule two = *net_module("q3");
+    two.remote_multiplayer = [](const Remote&) { return true; };
+    if (says) s.remote.joined = &two;
+    int asked = 0, mounted = 0;
+    s.remote.mount_program = [&](bool multiplayer) {
+      asked++;
+      if (!multiplayer || mounted > 0) return false;
+      std::string why;
+      mounted++;
+      return gc::content::open_game_dir(base.string(), "", s.files, why,
+                                        *gc::content::find_profile("q3"));
+    };
+    s.run(4);
+    CHECK_MSG(s.remote.active == says, s.remote.why);
+    CHECK(mounted == (says ? 1 : 0) && (asked > 0) == says);
+    if (says && q3_remote(s.remote).join != nullptr)
+      CHECK(q3_remote(s.remote).join->end.stage == Q3ClientStage::active);
+    remote_disconnect(s.remote);
+  }
+  ge::test::clear_dir(other);
+}
+
 TEST(with_downloads_off_packs_the_game_lacks_are_named_when_the_level_is_at_hand) {
   const fs::path there = game_folder("ge_q3_remote_lacked_sv");
   const fs::path here = game_folder("ge_q3_remote_lacked_cl");

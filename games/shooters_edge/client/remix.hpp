@@ -416,9 +416,11 @@ std::string_view voice_game(std::string_view asked, const RemixState& state,
 
 // Opens the other game's files for `state` under the played game's install `basedir` (its game
 // folder `game`); closes them when it is off. False with the reason in the game's words when an
-// install does not open.
+// install does not open. `multiplayer`: the played game's packs are its multiplayer program's
+// (load_order.hpp's `two_programs`).
 bool open_remix(RemixFiles& r, const RemixState& state, std::string_view played,
-                const std::string& basedir, const std::string& game, std::string& error);
+                const std::string& basedir, const std::string& game, std::string& error,
+                bool multiplayer = false);
 
 // The console's line for a remix opened: whose maps can be played too.
 std::string remix_on_line(const RemixState& state);
@@ -427,7 +429,7 @@ std::string remix_on_line(const RemixState& state);
 // opened into `r` (`remix_check`, `open_remix`); the console's line about it, "" when none.
 std::string open_remix_for(RemixFiles& r, const RemixSettings& s, const BaseGame& base,
                            std::string_view played, const std::string& basedir,
-                           const std::string& game);
+                           const std::string& game, bool multiplayer = false);
 
 // The file of the map `name` out of the first of the `others` that holds one, its base game before
 // its mission packs (`expansions`, `cr_expansions`), into `bytes`; false when none does. Nothing

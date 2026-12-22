@@ -7,11 +7,13 @@
 // ge:test tests/viewmodel_raster_test.cpp
 #include "viewmodel/raster.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
 
 #include "core/libm/libm.hpp"
+#include "viewmodel/material.hpp"
 #include "viewmodel/place.hpp"
 
 namespace ge::viewmodel {
@@ -69,6 +71,92 @@ struct Screen {
   float x, y, inv_z;
 };
 
+// What a draw reads once for all its triangles.
+struct Look {
+  const DrawLit& d;
+  const Lighting& light;
+  const assets::Image* img = nullptr;  // null: `colour`, or grey
+  bool glow = false, material = false;
+};
+
+Look look_of(const DrawLit& d, const Lighting& light) {
+  Look look{d, light};
+  if (!d.skin || d.skin->image.rgba.empty() || d.uv.size() < 2) return look;
+  look.img = &d.skin->image;
+  look.glow = !d.skin->glow.empty();
+  look.material = d.material && d.skin->has_material();
+  return look;
+}
+
+Vert corner(const Look& look, uint32_t i) {
+  Vert v{};
+  std::copy_n(&look.d.positions[size_t(i) * 3], 3, v.p);
+  std::copy_n(&look.d.normals[size_t(i) * 3], 3, v.n);
+  if (look.img) {
+    std::copy_n(&look.d.uv[size_t(i) * 2], 2, v.a);
+  } else if (look.d.colour.size() >= size_t(i) * 3 + 3) {
+    std::copy_n(&look.d.colour[size_t(i) * 3], 3, v.a);
+  } else {
+    std::fill_n(v.a, 3, 0.6f);
+  }
+  return v;
+}
+
+// A triangle's two edges from its first corner, and its coordinates' changes along them.
+struct Edges {
+  float e1[3], e2[3], d1[2], d2[2];
+};
+
+Edges edges_of(const Vert v[3]) {
+  Edges e;
+  for (int k = 0; k < 3; ++k) {
+    e.e1[k] = v[1].p[k] - v[0].p[k];
+    e.e2[k] = v[2].p[k] - v[0].p[k];
+  }
+  for (int k = 0; k < 2; ++k) {
+    e.d1[k] = v[1].a[k] - v[0].a[k];
+    e.d2[k] = v[2].a[k] - v[0].a[k];
+  }
+  return e;
+}
+
+// The front is the side e1 x e2 points to; the eye sits at the origin.
+bool faces_eye(const Edges& e, const float at[3]) {
+  float toward = 0;  // the triple product of the edges and the corner
+  for (int k = 0; k < 3; ++k) {
+    const int l = (k + 1) % 3, m = (k + 2) % 3;
+    toward += (e.e1[l] * e.e2[m] - e.e1[m] * e.e2[l]) * at[k];
+  }
+  return toward < 0;
+}
+
+// The light leaving the point `q` (its normal unit) of a triangle, the held unit, into `out`.
+void shade_point(const Look& look, const Vert& q, const Edges& e, float out[3]) {
+  if (look.material) {
+    const MaterialPoint m = read_material(*look.d.skin, q.a[0], q.a[1]);
+    float n[3];
+    bump_normal(m.bump, q.n, e.e1, e.e2, e.d1, e.d2, n);
+    return shade_material(look.light, m, q.p, n, q.n, out);
+  }
+  float base[3] = {q.a[0], q.a[1], q.a[2]};
+  float shine = 1;
+  if (look.img) {
+    const Skin& skin = *look.d.skin;
+    const uint8_t* px8 = assets::texel(*look.img, q.a[0], q.a[1]);
+    for (int k = 0; k < 3; ++k) base[k] = assets::srgb_to_linear(px8[k]);
+    const size_t ti = size_t(px8 - look.img->rgba.data()) / 4;
+    if (look.glow && ti < skin.glow.size() && skin.glow[ti] != 0) {
+      std::copy_n(base, 3, out);
+      return;
+    }
+    // The GPU's atlas keeps the shine halved: the same steps here.
+    if (ti < skin.shine.size()) shine = float(skin.shine[ti] >> 1) * (1.0f / 127);
+  }
+  float diff[3], spec[3];
+  shade_held(look.light, q.p, q.n, diff, spec);
+  for (int k = 0; k < 3; ++k) out[k] = base[k] * diff[k] + spec[k] * shine;
+}
+
 }  // namespace
 
 ViewTarget make_target(int width, int height, int supersample, const float background[3]) {
@@ -90,39 +178,15 @@ void draw_lit(ViewTarget& t, const DrawLit& d, const Lighting& light) {
   const float tan_y = static_cast<float>(libm::tan(d.fov_y * 0.5));
   const float tan_x = tan_y * float(t.width) / float(t.height);
   const float hw = 0.5f * float(t.width), hh = 0.5f * float(t.height);
-  const bool skinned = d.skin && !d.skin->image.rgba.empty() && d.uv.size() >= 2;
-  const assets::Image* img = skinned ? &d.skin->image : nullptr;
-  const bool glow = skinned && !d.skin->glow.empty();
+  const Look look = look_of(d, light);
   const float near_m = static_cast<float>(d.near_m);
 
   for (size_t tri = 0; tri + 2 < d.indices.size(); tri += 3) {
     if (tri / 3 < d.hidden.size() && d.hidden[tri / 3] != 0) continue;
     Vert v[3];
-    for (int c = 0; c < 3; ++c) {
-      const uint32_t i = d.indices[tri + c];
-      for (int k = 0; k < 3; ++k) {
-        v[c].p[k] = d.positions[size_t(i) * 3 + k];
-        v[c].n[k] = d.normals[size_t(i) * 3 + k];
-        v[c].a[k] = 0;
-      }
-      if (skinned) {
-        v[c].a[0] = d.uv[size_t(i) * 2];
-        v[c].a[1] = d.uv[size_t(i) * 2 + 1];
-      } else if (d.colour.size() >= size_t(i) * 3 + 3) {
-        for (int k = 0; k < 3; ++k) v[c].a[k] = d.colour[size_t(i) * 3 + k];
-      } else {
-        for (int k = 0; k < 3; ++k) v[c].a[k] = 0.6f;
-      }
-    }
-    if (d.cull_back) {
-      // The front is the side (b - a) x (c - a) points to; the eye sits at the origin.
-      const float e1[3] = {v[1].p[0] - v[0].p[0], v[1].p[1] - v[0].p[1], v[1].p[2] - v[0].p[2]};
-      const float e2[3] = {v[2].p[0] - v[0].p[0], v[2].p[1] - v[0].p[1], v[2].p[2] - v[0].p[2]};
-      const float cx = e1[1] * e2[2] - e1[2] * e2[1];
-      const float cy = e1[2] * e2[0] - e1[0] * e2[2];
-      const float cz = e1[0] * e2[1] - e1[1] * e2[0];
-      if (-(cx * v[0].p[0] + cy * v[0].p[1] + cz * v[0].p[2]) <= 0) continue;
-    }
+    for (int c = 0; c < 3; ++c) v[c] = corner(look, d.indices[tri + c]);
+    const Edges edges = edges_of(v);
+    if (d.cull_back && !faces_eye(edges, v[0].p)) continue;
     Vert poly[4];
     const int pn = clip_near(v, near_m, poly);
     if (pn < 3) continue;
@@ -177,27 +241,7 @@ void draw_lit(ViewTarget& t, const DrawLit& d, const Lighting& light) {
           const float len = std::sqrt(q.n[0] * q.n[0] + q.n[1] * q.n[1] + q.n[2] * q.n[2]);
           if (len > 0)
             for (int k = 0; k < 3; ++k) q.n[k] /= len;
-          float base[3];
-          bool lit_self = false;
-          float shine = 1;
-          if (img) {
-            const uint8_t* px8 = assets::texel(*img, q.a[0], q.a[1]);
-            for (int k = 0; k < 3; ++k) base[k] = assets::srgb_to_linear(px8[k]);
-            const size_t ti = size_t(px8 - img->rgba.data()) / 4;
-            if (glow) lit_self = ti < d.skin->glow.size() && d.skin->glow[ti] != 0;
-            // The GPU's atlas keeps the shine halved: the same steps here.
-            if (ti < d.skin->shine.size()) shine = float(d.skin->shine[ti] >> 1) * (1.0f / 127);
-          } else {
-            for (int k = 0; k < 3; ++k) base[k] = q.a[k];
-          }
-          float* out = &t.rgb[at * 3];
-          if (lit_self) {
-            for (int k = 0; k < 3; ++k) out[k] = base[k];
-            continue;
-          }
-          float diff[3], spec[3];
-          shade_held(light, q.p, q.n, diff, spec);
-          for (int k = 0; k < 3; ++k) out[k] = base[k] * diff[k] + spec[k] * shine;
+          shade_point(look, q, edges, &t.rgb[at * 3]);
         }
       }
     }

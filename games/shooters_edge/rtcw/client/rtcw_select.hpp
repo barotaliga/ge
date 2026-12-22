@@ -44,6 +44,7 @@
 
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_hud.hpp"
 
 #include <array>
 #include <cstdint>
@@ -109,13 +110,7 @@ void rtcw_select_picked(RtcwSelect& select, const RtcwSelectSeen& seen, const Rt
 // The weapon bar on the 640 by 480 field: the group in hand down the right edge, each weapon held
 // with its other mode small beside it. Empty while dead or with nothing chosen; the caller fades
 // it.
-struct RtcwBarIcon {
-  float x = 0, y = 0, w = 0, h = 0;
-  int32_t weapon = 0;
-  bool lit = false;      // the one chosen
-  bool crossed = false;  // no round left for it
-};
-std::vector<RtcwBarIcon> rtcw_weapon_bar(const RtcwSelect& select,
-                                         const ge::classic::RtcwPlayerState& ps);
+std::vector<hud::RtcwBarIcon> rtcw_weapon_bar(const RtcwSelect& select,
+                                              const ge::classic::RtcwPlayerState& ps);
 
 }  // namespace shooters_edge::client
