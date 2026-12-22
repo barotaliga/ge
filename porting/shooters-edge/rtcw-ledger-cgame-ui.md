@@ -449,8 +449,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.bats | EV_BATS | a swarm of bats | game | missing | rank 2: no RTCW client game event handling |
 | ev.bats_updateposition | EV_BATS_UPDATEPOSITION | move the bat swarm | game | missing | rank 2: no RTCW client game event handling |
 | ev.bats_death | EV_BATS_DEATH | a bat dies | game | missing | rank 2: no RTCW client game event handling |
-| ev.explode | EV_EXPLODE | breakable entity explodes into debris of its material | game | missing | rank 2: no RTCW client game event handling |
-| ev.effect | EV_EFFECT | scripted effect: explosion, debris, sound | game | missing | rank 2: no RTCW client game event handling |
+| ev.explode | EV_EXPLODE | breakable entity explodes into debris of its material | game | done | rtcw/client/rtcw_debris.cpp: its pieces by stuff and mass, wearing its own picture; no bounce sound, no harm to the player by falling rock |
+| ev.effect | EV_EFFECT | scripted effect: explosion, debris, sound | game | done | rtcw/client/rtcw_hits.cpp: blast, fire, smoke, rubble, chips |
 | ev.mortarefx | EV_MORTAREFX | mortar firing effect | game | missing | rank 2: no RTCW client game event handling |
 | ev.spinup | EV_SPINUP | Venom spin-up sound | game | missing | rank 2: no RTCW client game event handling |
 | ev.testid1 | MP: EV_TESTID1 | test event (no effect) | game | missing | rank 3: no RTCW client game event handling |
@@ -463,7 +463,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.wolfkick_miss | EV_WOLFKICK_MISS | kick missed: whoosh | game | partial | rtcw/client/rtcw_event_sounds.hpp: its sounds decided there; the window does not call it yet |
 | ev.spit_hit | EV_SPIT_HIT | zombie spit hit: splash | game | partial | rtcw/client/rtcw_event_sounds.hpp: its sounds decided there; the window does not call it yet |
 | ev.spit_miss | EV_SPIT_MISS | zombie spit missed (no effect) | game | partial | rtcw/client/rtcw_event_sounds.hpp: its sounds decided there; the window does not call it yet |
-| ev.shard | EV_SHARD | glass, wood, metal or ceramic shards | game | missing | rank 2: no RTCW client game event handling |
+| ev.shard | EV_SHARD | glass, wood, metal or ceramic shards | game | done | rtcw/client/rtcw_debris.cpp |
 | ev.junk | EV_JUNK | junk debris | game | missing | rank 2: no RTCW client game event handling |
 | ev.emitter | EV_EMITTER | a particle emitter local entity | game | missing | rank 2: no RTCW client game event handling |
 | ev.oilparticles | EV_OILPARTICLES | oil particles | game | missing | rank 2: no RTCW client game event handling |
@@ -694,7 +694,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | partial | rtcw/client/rtcw_mark.cpp, blood too; no setting |
 | fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | missing | rank 2: no RTCW client effects |
 | fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | done | rtcw/client/rtcw_blood.cpp: the pieces of gibs.cfg from the joints; a body without joints throws none |
-| fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | missing | rank 2: no RTCW client effects |
+| fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | done | rtcw/client/rtcw_debris.cpp; pieces go at once instead of thinning out |
 | fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | partial | rtcw/client/rtcw_eye.cpp: decided there; the window does not call it yet |
 | fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
 | fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | partial | rtcw/client/rtcw_trails.cpp, rtcw_lamps.cpp, gpu_rtcw_things.cpp; not flames |
@@ -702,7 +702,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.fog | fog | fog state from config strings and underwater fog | game | missing | rank 2: no RTCW client effects |
 | fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | partial | rtcw/client/rtcw_wisps.cpp; the server rule g_enableBreath is not read |
 | fx.spawn_effect | spawn effect | teleport/spawn effect | game | missing | rank 3: no RTCW client effects |
-| fx.tesla | tesla | tesla bolts, spotlight beams, alarm boxes, fire columns, ramjets and other special entities drawn by type | game | partial | rtcw/client/rtcw_bolts.cpp: the gun, the loper and coils; rtcw_beams.cpp: spotlight beams; rtcw_hits.cpp: alarm box sparks; left: scorch marks |
+| fx.tesla | tesla | tesla bolts, spotlight beams, alarm boxes, fire columns, ramjets and other special entities drawn by type | game | done | rtcw/client/rtcw_bolts.cpp: the gun, the loper and coils; rtcw_beams.cpp: spotlight beams; rtcw_hits.cpp: alarm box sparks, scorch marks |
 | fx.cameras | SP: cameras | scripted spline cameras (cameras/<name>.camera) with letterbox and fades | game | partial | rtcw/defs/rtcw_camera_path.cpp, rtcw/defs/rtcw_scene_watch.cpp; no window draws it yet |
 | fx.music | music | map music and its changes from config strings; SP scripted music commands | game | partial | rtcw/client/rtcw_music.hpp: decided there; the window does not call it yet |
 | fx.mp_sounds | MP: mp sounds | two-minute and thirty-second warnings per team, with worldspawn keys twoMinuteSound_axis, twoMinuteSound_allied, thirtySecondSound_axis, thirtySecondSound_allied (client-side worldspawn parse) | game | missing | rank 2: no RTCW client effects |

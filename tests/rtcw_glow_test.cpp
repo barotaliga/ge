@@ -48,6 +48,18 @@ TEST(a_glow_fades_in_and_out_over_a_fifth_of_a_second) {
   CHECK(cl::step_rtcw_glow(unseen, false, 1000) == 0);
 }
 
+TEST(an_item_looked_at_brightens_at_once_and_dims_over_a_second) {
+  cl::RtcwGlowFade fade;
+  CHECK(cl::step_rtcw_find(fade, false, 1000) == 1);
+  CHECK(cl::step_rtcw_find(fade, true, 2000) == 1);
+  CHECK(cl::step_rtcw_find(fade, true, 2125) == 2);
+  CHECK(cl::step_rtcw_find(fade, true, 3000) == 4);
+  CHECK(cl::step_rtcw_find(fade, false, 3100) == 4);
+  CHECK(cl::step_rtcw_find(fade, false, 3600) == 2);
+  CHECK(cl::step_rtcw_find(fade, false, 5000) == 1);
+  CHECK(cl::step_rtcw_find(fade, true, 100) == 1);  // the clock went back
+}
+
 TEST(a_glow_faces_the_eye_and_shrinks_with_distance_to_its_least) {
   const cl::RtcwGlowEye eye = eye_ahead();
   float near[4][3], far[4][3];

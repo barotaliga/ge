@@ -362,6 +362,7 @@ void add_item(Told& t) {
   const size_t before = t.out.models.size();
   add_model(t, model, axes, false, true);
   if (t.out.models.size() == before) return;
+  t.out.models.back().item = true;
   t.out.models.back().treasure = item.kind == gc::kRtcwItemTreasure;
   t.out.models.back().stand = stand;
   t.out.models.back().instead = instead;
@@ -434,6 +435,14 @@ void add_searchlight(Told& t) {
   if (t.s.frame != kBroken) return;
   b.broken_ms = t.s.time2;
   add_wreck(t, true);
+  constexpr int32_t kBursts = 100, kGlass = 1, kMuch = 50;  // ms, by RtcwSceneHit
+  if (t.in.time_ms - t.s.time2 >= kBursts) return;
+  RtcwSceneHit& h = t.out.hits.emplace_back();
+  h.entity = t.s.number, h.turn = t.s.time2;
+  h.kind = RtcwHitKind::kLampGone;
+  h.stuff = kGlass, h.mass = kMuch, h.light = true;
+  std::copy_n(t.origin, 3, h.at);
+  for (size_t i = 0; i < 3; ++i) h.way[i] = b.aim[i] - b.origin[i];
 }
 
 void add_bat(Told& t) {
@@ -546,10 +555,11 @@ void add_glow(Told& t) {
 
 // The event a number stands for here, 0: none read.
 constexpr int32_t kFleshHit = 70, kWallHit = 71, kMissileHit = 72, kMissileMiss = 73, kHatOff = 78,
-                  kAlarmGone = 85, kInPieces = 90, kSmallBlast = 107, kGreatBlast = 108;
+                  kAlarmGone = 85, kInPieces = 90, kApart = 101, kEffect = 102, kSmallBlast = 107,
+                  kGreatBlast = 108, kShards = 114;
 int32_t struck_by(const RtcwSceneIn& in, int32_t number) {
   for (const int32_t e : {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kHatOff, kAlarmGone,
-                          kInPieces, kSmallBlast, kGreatBlast})
+                          kInPieces, kApart, kEffect, kSmallBlast, kGreatBlast, kShards})
     if ((in.wire ? gc::rtcw_mp_event(e) : e) == number) return e;
   return 0;
 }
@@ -630,6 +640,21 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
       if (s.type != static_cast<int32_t>(Type::kAlarm)) return;
       h.kind = RtcwHitKind::kAlarmGone;
       break;
+    case kApart:
+    case kEffect: {
+      constexpr int32_t kOwnPicture = 0x100;
+      h.kind = event == kApart ? RtcwHitKind::kApart : RtcwHitKind::kEffect;
+      h.stuff = s.effect_times[2], h.mass = s.density;
+      h.light = s.weapon != 0, h.crushes = s.team != 0;
+      if (event == kEffect) h.shows = parm;
+      if (event == kApart && (s.flags & kOwnPicture) != 0 && s.solid == kBrushSolid)
+        h.wears = s.model;
+      break;
+    }
+    case kShards:
+      h.kind = RtcwHitKind::kShards;
+      h.stuff = s.density, h.count = s.frame;
+      break;
     case kSmallBlast:
       h.kind = RtcwHitKind::kSmall;
       break;
@@ -644,6 +669,8 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
   if (parm >= 0 && static_cast<size_t>(parm) < ways.size())
     std::copy_n(std::begin(ways[static_cast<size_t>(parm)]), 3, h.way);
   if (event == kAlarmGone) way_of_angles(s.apos.base, h.way);
+  if (event == kApart) std::copy_n(s.origin2, 3, h.at);
+  if (event == kEffect) std::fill_n(h.way, 3, 0.0f);
   out.hits.push_back(h);
 }
 

@@ -32,6 +32,7 @@ constexpr std::array<std::string_view, kRtcwMarkKinds> kMarkPictures = {"gfx/dam
                                                                         "gfx/damage/ceramic_mrk",
                                                                         "gfx/damage/glass_mrk",
                                                                         "gfx/damage/burn_med_mrk",
+                                                                        "lightningHitWall",
                                                                         "blood_dot1",
                                                                         "blood_dot2",
                                                                         "blood_dot3",
@@ -39,6 +40,7 @@ constexpr std::array<std::string_view, kRtcwMarkKinds> kMarkPictures = {"gfx/dam
                                                                         "blood_dot5"};
 
 int32_t life_of(gc::RtcwRelease release, RtcwMarkKind kind) {
+  if (kind == RtcwMarkKind::kShock) return 300;
   if (kind >= RtcwMarkKind::kBlood) return 120000;
   return release == gc::RtcwRelease::kSingle ? 20000 : 10000;
 }
@@ -166,7 +168,9 @@ void RtcwHitsDrawn::add_marks(g3::MeshList& list, int32_t now_ms) const {
           1.0f, 2 * static_cast<float>(life - (now_ms - m.since_ms)) / static_cast<float>(life));
       const auto faded = static_cast<uint8_t>(std::max(0.0f, left) * 255);
       const bool burn = m.kind == RtcwMarkKind::kBurn;  // it darkens by its colour
-      const uint8_t grey = burn ? faded : uint8_t{255}, solid = burn ? uint8_t{255} : faded;
+      constexpr uint8_t kDim = 51;
+      const uint8_t full = m.kind == RtcwMarkKind::kShock ? kDim : uint8_t{255};
+      const uint8_t grey = burn ? faded : full, solid = burn ? uint8_t{255} : faded;
       put_rtcw_cut(open, m.cut, m.way, {grey, grey, grey, solid}, &vertex, &corner);
     }
   }
