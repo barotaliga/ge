@@ -125,6 +125,9 @@ double texels_over(const mo::Model& m, int width, int height) {
 // size: all plain.
 assets::Image with_glow(assets::Image colour, const assets::Image* glow) {
   constexpr int kLit = 60;  // of 255: fainter than this is the glass's edge, lit as the rest
+  // The ember burns twice as bright as white paint is lit (the builder's own strength, 2 ^ (1 / 2.2)
+  // in the picture's curve): at 1 its cooler half read as painted glass in a dark corner.
+  constexpr double kBurn = 1.37;
   const size_t n = size_t(colour.width) * size_t(colour.height);
   const bool any = glow != nullptr && glow->width == colour.width && glow->height == colour.height;
   for (size_t i = 0; i < n; i++) {
@@ -133,7 +136,7 @@ assets::Image with_glow(assets::Image colour, const assets::Image* glow) {
     if (!any) continue;
     const uint8_t* g = &glow->rgba[i * 4];
     if (std::max({g[0], g[1], g[2]}) < kLit) continue;
-    std::copy_n(g, 3, c);
+    for (int k = 0; k < 3; k++) c[k] = uint8_t(std::min(255.0, g[k] * kBurn));
     c[3] = 254;
   }
   return colour;

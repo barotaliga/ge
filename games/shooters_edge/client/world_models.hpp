@@ -337,6 +337,9 @@ struct ModelKind {
   // morph_from_brush_lit) and the brightest face's light, lightmap units; kNone: none.
   uint32_t own_lit = kNone;
   float own_level = 1;
+  // The light it is never drawn under in the modern look, lightmap units (lift_to_own_light): a
+  // brush item's own brightest face's, or what one of ours in its place takes; 0: the place's.
+  float least_light = 0;
   bool q2_turns = false;  // one of Quake II's items that turn where they lie (sq_turns)
   uint32_t flags = 0;     // a model file's effect flags (effects.hpp's kTrailGib, ...)
   // The colour its pack skin's glowing texels paint (linear, brightest channel 1) and their share
@@ -361,9 +364,9 @@ struct ModelKind {
   // our own stands in for (ModelLoad::own_figure: one picture for them all), or an item of our own
   // (ModelLoad::own_items: one a group of items).
   uint32_t worn = ~0u;
-  // The picture of a figure or an item of our own: its texels a metre, its smaller copies the models after `worn`
-  // (ge::classic::own_picture_step picks one by how large the figure is on the screen). 0: one
-  // alone.
+  // The picture of a figure or an item of our own: its texels a metre, its smaller copies the
+  // models after `worn` (ge::classic::own_picture_step picks one by how large the figure is on the
+  // screen). 0: one alone.
   double worn_texels_m = 0;
   // A Quake player's figure from another game: its folder's `weapon.md2` (an index into the
   // figure kinds, in its own picture), drawn in its hand on the same frame; kNone: none.

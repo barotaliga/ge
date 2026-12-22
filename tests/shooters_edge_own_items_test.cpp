@@ -45,7 +45,7 @@ TEST(three_armours_of_one_file_are_three_meshes_in_one_picture) {
   ModelKind k;
   CHECK(wm::own_item_kind(vitals(), "progs/armor.mdl", morphs, pictures, k));
   CHECK(k.is == ModelKind::Is::alias);
-  CHECK(k.skins.size() == 3);
+  CHECK(k.skins.first.size() == 3);
   CHECK(k.worn < k.first && k.worn_texels_m > 0);
   CHECK(morphs.size() == k.first + 3);
   CHECK(!morphs[k.worn].skin.marks.empty());
@@ -87,6 +87,15 @@ TEST(an_item_stands_where_the_game_stands_its_own) {
             std::to_string(lowest(morphs[q2.first])));
 }
 
+TEST(health_is_found_in_a_dark_corner_as_the_games_box_is) {
+  std::vector<gr::MorphModel> morphs;
+  std::vector<uint32_t> pictures;
+  ModelKind box, armour;
+  CHECK(wm::own_item_kind(vitals(), "maps/b_bh25.bsp", morphs, pictures, box));
+  CHECK(wm::own_item_kind(vitals(), "progs/armor.mdl", morphs, pictures, armour));
+  CHECK(box.least_light > 0 && armour.least_light == 0);  // the game's armour has no light either
+}
+
 TEST(the_games_own_are_left_alone) {
   std::vector<gr::MorphModel> morphs;
   std::vector<uint32_t> pictures;
@@ -94,4 +103,24 @@ TEST(the_games_own_are_left_alone) {
   CHECK(!wm::own_item_kind(nullptr, "progs/armor.mdl", morphs, pictures, k));
   CHECK(!wm::own_item_kind(vitals(), "progs/player.mdl", morphs, pictures, k));
   CHECK(morphs.empty() && k.is != ModelKind::Is::alias);
+}
+
+// Quake II's skins have no glowing colours, so its loader lights every skin whole: ours keep their
+// ember (it showed as unlit glass there).
+TEST(our_ember_glows_in_a_game_whose_own_skins_do_not) {
+  std::vector<gr::MorphModel> morphs;
+  std::vector<uint32_t> pictures;
+  ModelKind k;
+  CHECK(wm::own_item_kind(vitals(), "models/items/mega_h/tris.md2", morphs, pictures, k));
+  const auto glowing = [](const gr::MorphModel& m) {
+    return std::count(m.skin.marks.begin(), m.skin.marks.end(), gr::kMarkGlow);
+  };
+  const auto before = glowing(morphs[k.worn]);
+  CHECK(before > 0);
+  gr::MorphModel& theirs = morphs.emplace_back();  // a game's own model, its skin in it
+  theirs.positions.push_back({0, 0, 0});
+  theirs.skin = morphs[k.worn].skin;
+  wm::plain_game_skins(morphs);
+  CHECK(glowing(morphs[k.worn]) == before);
+  CHECK(glowing(morphs.back()) == 0);
 }

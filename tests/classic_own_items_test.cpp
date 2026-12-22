@@ -68,7 +68,7 @@ TEST(an_item_stands_on_its_origin_inside_the_pickups_box) {
     CHECK_MSG(std::fabs(f.min[2]) < 0.3f, i.name);  // on the ground
     // A pickup's box is 32 across: ours may be drawn a little past it.
     for (const size_t c : {size_t{0}, size_t{1}})
-      CHECK_MSG(f.min[c] > -18 && f.max[c] < 18, i.name + " reaches out of its box");
+      CHECK_MSG(f.min[c] > -18.1 && f.max[c] < 18.1, i.name + " reaches out of its box");
     CHECK_MSG(height(i) > 5 && height(i) <= 38, i.name + " " + std::to_string(height(i)));
   }
 }

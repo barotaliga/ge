@@ -61,6 +61,9 @@ gr::MorphModel own_item_morph(const ge::classic::OwnItem& item, const float at[3
 bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
                    std::vector<gr::MorphModel>& morphs, std::vector<uint32_t>& pictures,
                    ModelKind& k);
+// The fullbright range of every game's skin in `morphs` lit as the rest of it. A picture of our own
+// (listed apart from the shapes that wear it, so it has none) was painted to glow, and keeps it.
+void plain_game_skins(std::vector<gr::MorphModel>& morphs);
 
 // The made frames drawn for the pack's flare and bubble sprites (r_flares, r_bubbles): their
 // texels, their size in the world, and how far a bubble wobbles off its path as it rises.

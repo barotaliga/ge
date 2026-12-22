@@ -694,11 +694,11 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
         g.self_shadow = shade.self_shadow;
       }
     }
-    if (!in_place.own_light_items && !in_place.soft_light && k.is == ModelKind::Is::brush &&
-        k.own_lit != ModelKind::kNone && !p.infra_red && !p.full_bright && fullbright == 0) {
+    if (!in_place.own_light_items && !in_place.soft_light && k.least_light > 0 && !p.infra_red &&
+        !p.full_bright && fullbright == 0) {
       float own[3];
       for (int c = 0; c < 3; c++)
-        own[c] = float(k.own_level * brightness * in_place.light * p.colormod[c]);
+        own[c] = float(k.least_light * brightness * in_place.light * p.colormod[c]);
       lift_to_own_light(g, own);
     }
     if (in_place.soft_light && !p.infra_red && fullbright == 0) {
@@ -754,8 +754,10 @@ void prepare_models(ge::gpu::Device& d, WorldModels& m, const br::Map& map,
     }
     g.outdoor = 0;
     // Quake II's software renderer has no glowing texels on a model (its colour map keeps no
-    // fullbright colours), so its skins' marks stay as lit as the rest of the skin.
-    g.glow = q2 && in_place.soft_light && !p.infra_red && fullbright == 0 ? 0.0f : 1.0f;
+    // fullbright colours), so its skins' marks stay as lit as the rest of the skin. A figure or an
+    // item of our own (its texels sized) was painted to glow, and does in every look.
+    const bool ours = k.worn_texels_m > 0;
+    g.glow = q2 && in_place.soft_light && !p.infra_red && fullbright == 0 && !ours ? 0.0f : 1.0f;
     if (in_place.full_lit_once && p.bolt) {  // its painted colour, hot but not washed out
       g.glow = 0;
       for (int c = 0; c < 3; c++) g.ambient[c] = kBoltLevel * p.colormod[c], g.shade[c] = 0;

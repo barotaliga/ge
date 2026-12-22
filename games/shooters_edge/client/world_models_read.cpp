@@ -818,7 +818,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
       gr::MorphModel lit = models::morph_from_brush_lit(opened.brush, palette, &top);
       if (!lit.indices.empty()) {
         k.own_lit = uint32_t(morphs.size());
-        k.own_level = float(top);
+        k.own_level = k.least_light = float(top);
         morphs.push_back(std::move(lit));
       }
     }
@@ -930,8 +930,7 @@ void finish_models(ModelsRead& m, const br::Map& map) {
   }
   m.ahead.reset();
   // Every skin read above (the figures', the enhanced ones') lit whole in a game without them.
-  if (!m.skin_fullbrights)
-    for (gr::MorphModel& mm : morphs) models::plain_fullbrights(mm.skin);
+  if (!m.skin_fullbrights) plain_game_skins(morphs);
   m.glow_disc = uint32_t(frames.size());  // gl_flashblend's disc, whatever the map holds
   frames.push_back(gr::glow_disc_frame(kGlowDiscPx));
   if (!map.flares.empty()) {  // the map's own flares (46's), drawn under r_flares

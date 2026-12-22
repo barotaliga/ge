@@ -32,6 +32,7 @@ SETS = {"health": [i for i, a in enumerate(ITEMS) if not a.name.startswith("armo
         "armour": [i for i, a in enumerate(ITEMS) if a.name.startswith("armour")]}
 # Texels go to what is small and looked at from as near as the rest.
 SHARE = {"health_shard": 1.5, "stim": 1.4, "health_small": 1.15, "health_large": 0.9, "health_mega": 0.95, "armour_shard": 1.3}
+WIDEST = 88.0  # cm: the 36 units a side of SPEC.md, and a hair
 EMBER = 1.7  # how much brighter than white paint the ember burns
 SOLID = {}
 
@@ -216,6 +217,12 @@ def material(name, pics):
     return mat
 
 
+def stood(p):
+    """An item's points set down on the ground, and no wider than WIDEST."""
+    span = (p[:, :2].max(0) - p[:, :2].min(0)).max()
+    return (p - [0, 0, p[:, 2].min()]) * min(1.0, WIDEST / span)
+
+
 def export(out, made):
     for name, p, t, uv, n, part_t, pics in made:
         mat = material(name, pics)
@@ -223,7 +230,7 @@ def export(out, made):
             pick = part_t == i
             used, back = np.unique(t[pick], return_inverse=True)
             me = bpy.data.meshes.new(ITEMS[i].name)
-            me.from_pydata((p[used] @ TO_BLENDER.T).tolist(), [], back.reshape(-1, 3).tolist())
+            me.from_pydata((stood(p[used]) @ TO_BLENDER.T).tolist(), [], back.reshape(-1, 3).tolist())
             me.uv_layers.new(name="uv").data.foreach_set("uv", uv[pick].ravel())
             me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
             me.materials.append(mat)

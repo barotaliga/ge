@@ -19,6 +19,9 @@ namespace shooters_edge::client::detail::world_models {
 
 namespace {
 
+// What a health box's faces are lit by at the least, as its map was built (lightmap units), by eye.
+constexpr float kBoxLight = 0.6f;
+
 // The set's picture `at` and its smaller copies as skin-only models, listed the first time an item
 // wears it; its place in `morphs`.
 uint32_t own_picture(const ge::classic::OwnItems& set, uint32_t at,
@@ -79,6 +82,8 @@ bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
   k.worn_texels_m = first->texels_a_metre;
   k.is = ModelKind::Is::alias;
   k.effect = {};
+  // A health box brought its own light into a dark corner: ours is as easily found there.
+  if (path.ends_with(".bsp")) k.least_light = kBoxLight;
   k.first = uint32_t(morphs.size());
   mo::Model shape;  // one frame, a skin a row
   shape.frames.resize(1);
@@ -92,6 +97,11 @@ bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
   for (const ClientModule* cm : client_modules())  // a game's items that turn where they lie
     k.q2_turns = k.q2_turns || (cm->item_turns != nullptr && cm->item_turns(path));
   return true;
+}
+
+void plain_game_skins(std::vector<gr::MorphModel>& morphs) {
+  for (gr::MorphModel& m : morphs)
+    if (!m.positions.empty()) models::plain_fullbrights(m.skin);
 }
 
 }  // namespace shooters_edge::client::detail::world_models
