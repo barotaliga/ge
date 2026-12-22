@@ -1,6 +1,6 @@
 // LAVA AND SLIME DRAWN (docs/liquids.md § Drawn): a body of a hot or a thick liquid from
 // engine/water (`water::Body`: its level, its box) drawn over the opaque scene by its look, in
-// passes of its own after the water's ("liquid.copy", "liquid", "liquid.air"). Every look is a row
+// passes of its own after the water's ("liquid.copy", "liquid"). Every look is a row
 // of knobs a game tunes; the named rows match the liquids of the same name (water/liquids.hpp).
 //
 // - LAVA (`LavaLook`): the surface's TEMPERATURE is the picture, and its colour and brightness
@@ -282,8 +282,8 @@ int liquid_body_at(const Liquids& liquids, double x, double y, double z, double 
 // the broken plates round it glowing hot (lava; a slime ignores it). The latest kLiquidBreaks are
 // kept.
 void break_liquid_crust(Liquids& liquids, int index, double x, double z, double radius, double t);
-// "liquid.copy", "liquid" (the surfaces) and "liquid.air" (the air over every body with a haze, a
-// gas or a stir, then the view from under `eye_under`).
+// "liquid.copy", then "liquid": the surfaces, the air over every body with a haze, a gas or a stir,
+// and the view from under `eye_under`.
 void encode_liquid(const Liquids& liquids, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                    wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                    const wgpu::BindGroup& frame);

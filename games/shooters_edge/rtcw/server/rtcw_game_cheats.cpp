@@ -1,20 +1,25 @@
 // Return to Castle Wolfenstein's cheats, single player (rtcw_game_cheats.hpp).
 //
 // ge:summary Return to Castle Wolfenstein's cheats on the server: marks, flight, things given
-// ge:keywords rtcw cheat god notarget noclip nofatigue give kill
+// ge:keywords rtcw cheat god notarget noclip nofatigue give kill where setviewpos entitycount
 // ge:skill shooter
 // ge:test tests/rtcw_game_cheats_test.cpp
 #include "shooters_edge/rtcw/server/rtcw_game_cheats.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
+#include <cstdio>
 #include <initializer_list>
+#include <span>
 #include <string>
 
 #include "gen3/oob.hpp"
+#include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_pickup.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
 namespace shooters_edge::server {
@@ -108,6 +113,54 @@ void give(RtcwGameRules& r, int32_t slot, const std::vector<std::string_view>& w
   if (!known) give_item(r, slot, words);
 }
 
+// Stood at the place and turned the way its words say; whoever is in the way there dies.
+void move_to(RtcwGameRules& r, int32_t slot, const std::vector<std::string_view>& words) {
+  constexpr size_t kMost = 16;
+  constexpr int32_t kAll = 100000, kJumped = 0x4;
+  if (words.size() != 5) return tell(r, slot, "usage: setviewpos x y z yaw");
+  const auto number = [&](size_t n) { return ge::gen3::read_float(words[n]); };
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  RtcwEnt& e = r.game.ents[size_t(slot)];
+  e.r.origin = {number(1), number(2), number(3) + 1};
+  ps.origin[0] = e.r.origin.x;
+  ps.origin[1] = e.r.origin.y;
+  ps.origin[2] = e.r.origin.z;
+  ps.entity_flags ^= kJumped;
+  rtcw_turn_view(r, slot, {0, number(4), 0});
+  std::array<int32_t, kMost> met{};
+  const int count =
+      ge::gen3::space_entities_in_box(r.space, r.game.ents.data(), e.r.origin + e.r.mins,
+                                      e.r.origin + e.r.maxs, met.data(), int(kMost));
+  for (const int32_t other : std::span(met).first(size_t(count)))
+    if (other != slot && rtcw_is_body(r, other))
+      rtcw_harm(r, {.target = other,
+                    .attacker = slot,
+                    .at = e.r.origin,
+                    .damage = kAll,
+                    .cause = gc::kRtcwDeathTelefrag});
+  rtcw_show_player(r, slot, true);
+}
+
+// How many things the level has, and of the player's enemies how many are down.
+void count_things(RtcwGameRules& r) {
+  struct Side {
+    int32_t down = 0, all = 0;
+    std::string text() const { return std::to_string(down) + "/" + std::to_string(all); }
+  };
+  Side nazis, monsters;
+  for (const RtcwCampaignCast& c : r.campaign.casts) {
+    const auto team = gc::RtcwCastTeam(c.setup.team);
+    if (c.slot < 0 || team == gc::RtcwCastTeam::kAllies) continue;
+    Side& side = team == gc::RtcwCastTeam::kNazi ? nazis : monsters;
+    ++side.all;
+    if (r.game.clients[size_t(c.slot)].stats[gc::kRtcwStatHealth] <= 0) ++side.down;
+  }
+  const Side all{.down = nazis.down + monsters.down, .all = nazis.all + monsters.all};
+  r.console.push_back("entities: " + std::to_string(r.entity_count));
+  r.console.push_back("down: " + all.text() + ", Nazis " + nazis.text() + ", monsters " +
+                      monsters.text());
+}
+
 }  // namespace
 
 bool rtcw_cheat_typed(RtcwGameRules& r, int32_t slot, const std::vector<std::string_view>& words) {
@@ -121,9 +174,26 @@ bool rtcw_cheat_typed(RtcwGameRules& r, int32_t slot, const std::vector<std::str
     if (lives) rtcw_kill(r, slot, gc::kRtcwDeathSuicide);
     return true;
   }
-  const bool cheat = std::ranges::any_of(
-      std::initializer_list<std::string_view>{"god", "notarget", "noclip", "nofatigue", "give"},
-      [&](std::string_view name) { return same_word(what, name); });
+  if (same_word(what, "where")) {
+    const sh::Vec3f& at = r.game.ents[size_t(slot)].r.origin;
+    std::array<char, 64> line{};
+    std::snprintf(line.data(), line.size(), "(%d %d %d)", int(at.x), int(at.y), int(at.z));
+    tell(r, slot, line.data());
+    return true;
+  }
+  const bool places = same_word(what, "setviewpos");
+  if (places && r.set.cheats) {
+    move_to(r, slot, words);
+    return true;
+  }
+  if (same_word(what, "entitycount")) {
+    if (r.set.cheats) count_things(r);
+    return true;
+  }
+  const bool cheat = places || std::ranges::any_of(
+                                   std::initializer_list<std::string_view>{
+                                       "god", "notarget", "noclip", "nofatigue", "give"},
+                                   [&](std::string_view name) { return same_word(what, name); });
   if (!cheat) return false;
   if (!r.set.cheats || !lives) {
     tell(r, slot,

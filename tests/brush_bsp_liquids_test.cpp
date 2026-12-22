@@ -98,7 +98,7 @@ TEST(a_pool_fills_the_view_only_where_it_is_looked_at_and_no_wall_hides_it) {
     v.eye[0] = x, v.eye[1] = y, v.eye[2] = z;
     v.heading = heading, v.pitch = pitch;
     const ge::render::CameraMatrices m = ge::render::camera_matrices(v, 16.0 / 9);
-    return ba::pool_in_view(s.map, box, 0, m.view_proj.m, v.eye);
+    return ba::pool_in_view(s.map, ba::pool_surface(s.map, box, 0), m.view_proj.m, v.eye);
   };
   const double kUp = 1.2;  // m: an eye over the pit's rim
   CHECK_MSG(seen(kEye[0], kUp, kEye[2], 0, -1.4) > 0.01, "looking down at the pool");
@@ -115,7 +115,7 @@ TEST(a_pool_past_the_views_side_or_out_of_the_visible_set_may_not_show) {
     v.eye[0] = kEye[0], v.eye[1] = y, v.eye[2] = kEye[2];
     v.pitch = pitch;
     const ge::render::CameraMatrices m = ge::render::camera_matrices(v, 16.0 / 9);
-    return ba::pool_may_show(map, box, 0, m.view_proj.m, v.eye);
+    return ba::pool_may_show(map, ba::pool_surface(map, box, 0), m.view_proj.m, v.eye);
   };
   CHECK_MSG(may(s.map, 1.2, -1.4), "looking down at the pool");
   CHECK_MSG(!may(s.map, 1.2, 1.57), "looking straight up from over it");
@@ -236,4 +236,59 @@ TEST(a_third_family_maps_water_is_clear_and_its_slime_bright_green) {
   CHECK(third.slime_grime.light.g * third.slime_grime.glow >
         2 * first.slime_grime.light.g * first.slime_grime.glow);
   CHECK(third.lava_emissivity < first.lava_emissivity);
+}
+
+// Two rectangles of one pool and a third of another level, each with its own share of sky.
+TEST(one_pools_rectangles_share_one_light) {
+  ba::LiquidWorld lw{ge::water::World(ge::wind::Field{}), {}, {}, {}, {}, {}, {0, 0, 0}, 0, 0};
+  const auto add = [&](double level, double x0, double x1, double open, double light) {
+    ba::LiquidPatch p;
+    p.kind = ba::kSlime;
+    p.level = level;
+    p.box[0] = x0, p.box[2] = x1, p.box[3] = 1;
+    p.area = x1 - x0;
+    ba::PoolSite site;
+    for (double& l : site.light) l = light;
+    lw.kinds.push_back(p.kind);
+    lw.open.push_back(open);
+    lw.sites.push_back(site);
+    lw.patches.push_back(p);
+  };
+  add(0, 0, 3, 0, 0.1);
+  add(0, 3, 4, 1, 0.5);  // waste1's strip under the sky, beside the pool's roofed middle
+  add(2, 3, 4, 1, 0.5);
+  ba::share_pool_light(lw);
+  CHECK_MSG(lw.open[0] == lw.open[1] && std::fabs(lw.open[0] - 0.25) < 1e-9,
+            std::to_string(lw.open[0]) + " and " + std::to_string(lw.open[1]));
+  CHECK(std::fabs(lw.sites[1].light[0] - 0.2) < 1e-9);
+  CHECK(lw.open[2] == 1);  // another level's pool keeps its own
+}
+
+TEST(a_slime_takes_the_colour_its_map_paints_it) {
+  // One top, its texture dull red with a few bright green veins: the veins' green, not the mean.
+  ba::Scene s;
+  s.map.textures.resize(1);
+  const float corners[3][2] = {{0, 0}, {40, 0}, {0, 40}};
+  for (const auto& c : corners) {
+    ge::brush::Vertex v;
+    v.pos[0] = c[0], v.pos[1] = c[1];
+    s.map.indices.push_back(uint32_t(s.map.vertices.size()));
+    s.map.vertices.push_back(v);
+  }
+  ge::brush::Surface sf;
+  sf.count = 3;
+  s.map.surfaces.push_back(sf);
+  ba::DrawVertex dv{};
+  dv.rect[2] = 4, dv.rect[3] = 1;
+  s.vertices.push_back(dv);
+  s.textures.width = 4, s.textures.height = 1;
+  s.textures.levels = {{60, 20, 20, 255, 60, 20, 20, 255, 60, 20, 20, 255, 40, 200, 20, 255}};
+  ba::LiquidPatch p;
+  p.kind = ba::kSlime;
+  p.box[2] = p.box[3] = 1;
+  const ge::water::Rgb c = ba::paint_of(s, p);
+  CHECK_MSG(c.g > 5 * c.r && c.g > 5 * c.b && c.g > 0.4,
+            std::to_string(c.r) + " " + std::to_string(c.g) + " " + std::to_string(c.b));
+  CHECK(ba::rows_of(ge::brush::Family::v38).slime_painted);
+  CHECK(!ba::rows_of(ge::brush::Family::v29).slime_painted);
 }

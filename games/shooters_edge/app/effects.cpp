@@ -15,6 +15,7 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
 
 #include "core/prng.hpp"
 #include "shooters_edge/app/classic_particles.hpp"
@@ -410,18 +411,31 @@ double past_capsule(const Upright& c, const double p[3], const double q[3], doub
   return x * x * (3 - 2 * x);
 }
 
+// A box's ball: its middle, and the square of a radius round all its capsule.
+struct Round {
+  double at[3], r2;
+};
+Round round_of(const ge::brush::app::CasterBox& box) {
+  // A box flatter than it is wide holds a capsule that stands over its top (`upright_of`).
+  const double wide = std::min(double(box.hi[0]) - box.lo[0], double(box.hi[2]) - box.lo[2]);
+  Round r{};
+  for (int i = 0; i < 3; i++) {
+    double half = 0.5 * (double(box.hi[i]) - box.lo[i]);
+    r.at[i] = 0.5 * (double(box.hi[i]) + box.lo[i]);
+    if (i == 1) half = std::max(half, wide);
+    r.r2 += half * half;
+  }
+  return r;
+}
+
 // Whether `box` stands so far from the way from `p` to `q` that no capsule in it takes any of the
 // light (`past_capsule` 1): further than its own sphere and the widest the penumbra gets there.
 bool well_clear(const ge::brush::app::CasterBox& box, const double p[3], const double q[3],
                 double size) {
-  double r2 = 0, along = 0, len2 = 0, to[3], d[3];
-  // A box flatter than it is wide holds a capsule that stands over its top (`upright_of`).
-  const double wide = std::min(double(box.hi[0]) - box.lo[0], double(box.hi[2]) - box.lo[2]);
+  const Round ball = round_of(box);
+  double along = 0, len2 = 0, to[3], d[3];
   for (int i = 0; i < 3; i++) {
-    double half = 0.5 * (double(box.hi[i]) - box.lo[i]);
-    if (i == 1) half = std::max(half, wide);
-    r2 += half * half;
-    to[i] = 0.5 * (double(box.hi[i]) + box.lo[i]) - p[i];
+    to[i] = ball.at[i] - p[i];
     d[i] = q[i] - p[i];
     along += to[i] * d[i];
     len2 += d[i] * d[i];
@@ -431,28 +445,74 @@ bool well_clear(const ge::brush::app::CasterBox& box, const double p[3], const d
   for (int i = 0; i < 3; i++) miss2 += (to[i] - s * d[i]) * (to[i] - s * d[i]);
   // The penumbra is at most the light's size and a fiftieth of the way; (r + w)^2 <= 2 (r^2 + w^2).
   const double w = std::max(size, 0.02) + 0.02 * std::sqrt(len2);
-  return miss2 > 2.0 * (r2 + w * w) + 1e-6;
+  return miss2 > 2.0 * (ball.r2 + w * w) + 1e-6;
+}
+
+}  // namespace
+
+void FigureRounds::take(std::span<const ge::brush::app::CasterBox> figures) {
+  for (std::vector<float>* v : {&x, &y, &z, &r2}) v->resize(figures.size());
+  for (size_t i = 0; i < figures.size(); ++i) {
+    const Round round = round_of(figures[i]);
+    x[i] = float(round.at[0]), y[i] = float(round.at[1]), z[i] = float(round.at[2]);
+    r2[i] = figures[i].lamp ? -std::numeric_limits<float>::max() : float(round.r2);
+  }
+}
+
+namespace {
+
+// Which of figures `first` to `first + n` may stand in the straight way from `p` to `q`: well_clear
+// of each, in floats, with room for their rounding.
+constexpr size_t kAtOnce = 32;
+void may_stand_in(const FigureRounds& rounds, size_t first, size_t n, const double p[3],
+                  const double q[3], double size, std::array<uint8_t, kAtOnce>& may) {
+  const auto px = float(p[0]), py = float(p[1]), pz = float(p[2]);
+  const auto dx = float(q[0] - p[0]), dy = float(q[1] - p[1]), dz = float(q[2] - p[2]);
+  const float len2 = dx * dx + dy * dy + dz * dz;
+  const float per = len2 > 0 ? 1 / len2 : 0;
+  const float w = std::max(float(size), 0.02f) + 0.02f * std::sqrt(len2);
+  const float *x = rounds.x.data() + first, *y = rounds.y.data() + first,
+              *z = rounds.z.data() + first, *r2 = rounds.r2.data() + first;
+  for (size_t i = 0; i < n; ++i) {
+    const float tx = x[i] - px, ty = y[i] - py, tz = z[i] - pz;
+    const float s = std::min(std::max((tx * dx + ty * dy + tz * dz) * per, 0.0f), 1.0f);
+    const float ex = tx - s * dx, ey = ty - s * dy, ez = tz - s * dz;
+    may[i] = uint8_t(ex * ex + ey * ey + ez * ez <= 2.0f * (r2[i] + w * w) + 0.01f);
+  }
+}
+
+// The share of the light that passes `box` (figures_pass, one figure's).
+double past_box(const ge::brush::app::CasterBox& box, const double lamp[3], const double p[3],
+                const ge::water::Crossing& bent, double size) {
+  if (box.lamp || (!bent.crosses && well_clear(box, p, lamp, size))) return 1;
+  if (holds(box, p, 0.05) || holds(box, lamp, ge::brush::app::kLampMarginM)) return 1;
+  const Upright c = upright_of(box);
+  if (!bent.crosses) return past_capsule(c, p, lamp, size);
+  // The point's half to the crossing (the light's size as it seems from that far), then the
+  // lamp's half.
+  const double whole = std::max(bent.near + bent.far, 1e-6);
+  return past_capsule(c, p, bent.at, size * bent.far / whole) *
+         past_capsule(c, bent.at, lamp, size);
 }
 
 }  // namespace
 
 double figures_pass(std::span<const ge::brush::app::CasterBox> figures, const double lamp[3],
-                    const double p[3], const ge::water::Crossing& bent, double size) {
+                    const double p[3], const ge::water::Crossing& bent, double size,
+                    const FigureRounds* rounds) {
   double seen = 1;
-  for (const ge::brush::app::CasterBox& box : figures) {
-    if (box.lamp) continue;
-    if (!bent.crosses && well_clear(box, p, lamp, size)) continue;
-    if (holds(box, p, 0.05) || holds(box, lamp, ge::brush::app::kLampMarginM)) continue;
-    const Upright c = upright_of(box);
-    if (!bent.crosses) {
-      seen *= past_capsule(c, p, lamp, size);
-    } else {
-      // The point's half to the crossing (the light's size as it seems from that far), then the
-      // lamp's half.
-      const double whole = std::max(bent.near + bent.far, 1e-6);
-      seen *= past_capsule(c, p, bent.at, size * bent.far / whole) *
-              past_capsule(c, bent.at, lamp, size);
+  if (rounds != nullptr && rounds->x.size() == figures.size() && !bent.crosses) {
+    std::array<uint8_t, kAtOnce> may;
+    for (size_t first = 0; first < figures.size() && seen > 0; first += kAtOnce) {
+      const size_t n = std::min(kAtOnce, figures.size() - first);
+      may_stand_in(*rounds, first, n, p, lamp, size, may);
+      for (size_t i = 0; i < n && seen > 0; ++i)
+        if (may[i] != 0) seen *= past_box(figures[first + i], lamp, p, bent, size);
     }
+    return seen;
+  }
+  for (const ge::brush::app::CasterBox& box : figures) {
+    seen *= past_box(box, lamp, p, bent, size);
     if (seen <= 0) break;
   }
   return seen;
@@ -475,7 +535,8 @@ double lamps_hidden(const LightWay& way, const double p[3]) {
     if (strength <= 0) continue;
     const ge::water::Crossing bent = ge::water::light_across(at, p, way.pools);
     full += strength;
-    left += strength * figures_pass(way.figures, at, p, bent, std::max(double(lamp.more[1]), 0.05));
+    left += strength * figures_pass(way.figures, at, p, bent, std::max(double(lamp.more[1]), 0.05),
+                                    way.rounds);
   }
   return full > 0 ? kLampShare * (1 - left / full) : 0;
 }
@@ -503,7 +564,8 @@ void dynamic_light_at(std::span<const Light> lights, const double w[3], double s
         gain *= bent.share;
         for (int c = 0; c < 3; c++) from[c] = bent.from[c] * far;
       }
-      if (!way->figures.empty()) gain *= figures_pass(way->figures, lamp.pos, w, bent, 0.1);
+      if (!way->figures.empty())
+        gain *= figures_pass(way->figures, lamp.pos, w, bent, 0.1, way->rounds);
     }
     double given = 0;
     for (int c = 0; c < 3; c++) {
@@ -645,7 +707,11 @@ void dust_off(const Dust& d, double from, double to, uint32_t seed, Particles* o
   }
 }
 
-void dust_in(const Dust& d, double was, double age, double (*land_s)(double share), uint32_t seed,
+Landing::Landing(double (*land)(double share)) : land_s(land) {
+  for (size_t i = 0; i < even.size(); ++i) even[i] = land(double(i) / double(even.size() - 1));
+}
+
+void dust_in(const Dust& d, double was, double age, const Landing& land_at, uint32_t seed,
              Particles* out) {
   if (!(age > was)) return;
   Rng r = ge::core::make_rng(seed);
@@ -666,7 +732,14 @@ void dust_in(const Dust& d, double was, double age, double (*land_s)(double shar
     Rng look = r;  // the flake's own numbers, drawn whether it is born or not
     (void)rnd(r, 0, 1), (void)rnd(r, 0, 1), (void)rnd(r, 0, 1), (void)rnd(r, 0, 1);
     if (b.share >= 1) continue;
-    const double land = land_s(b.share);
+    // Between the landings of the even shares round it: out, when no time between them would do.
+    const auto step = size_t(std::max(b.share, 0.0) * double(land_at.even.size() - 1));
+    constexpr double kHair = 1e-6;
+    const double soonest = land_at.even[step] - kHair, latest = land_at.even[step + 1] + kHair;
+    if (soonest - flight >= age || latest - age < 0.02 ||
+        (was >= 0 && std::max(latest - flight, 0.0) < was))
+      continue;
+    const double land = land_at.land_s(b.share);
     // It sets off `flight` s before it lands, or at once when that is before the warp began.
     const double off = std::max(land - flight, 0.0);
     if (off >= age || (off < was && was >= 0)) continue;

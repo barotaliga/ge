@@ -539,6 +539,10 @@ bool rtcw_campaign_scene_command(RtcwGame& game, RtcwCampaign& c, RtcwCampaignSc
     case Command::kStartCam:
       c.scene.words.push_back(start_camera(command.name, false));
       return true;
+    case Command::kAttachToTag:
+      c.scene.hangings.push_back(
+          {cs.number, c.number_of[static_cast<size_t>(command.target)], command.name});
+      return true;
     case Command::kPrint:
       return true;
     default:

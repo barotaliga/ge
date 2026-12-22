@@ -48,6 +48,10 @@ override kBelow: bool = false;
 // the same surface at the body's floor (`sun.z`) instead of its level, without the wakes' rings
 // (they run on the top).
 override kUnderside: bool = false;
+// Built for a body with nothing white on it, no rain on it and no rings to sum a pixel at a time
+// (render/water.cpp's `quiet`, a pool's most frames): their code is left out, which a pixel
+// otherwise pays for in registers without running it.
+override kQuiet: bool = false;
 const kUnderReach = 6.0;  // m: how far past the top's box the underside is laid (kWaterUnderReach)
 
 
@@ -286,17 +290,21 @@ fn surface_slope(xz: vec2f, t: f32, foot: f32) -> vec3f {
   var wake = vec4f(0.0);
   if (body.wakes.w > 0.5) {
     wake = wake_read(xz, 2.0 * foot);
-  } else if (body.wake.x > 0.0) {
+  } else if (!kQuiet && body.wake.x > 0.0) {
     wake = wake_at(xz, t, 2.0 * foot);
   }
   slope += wake.yz;
   lost += wake.w;
-  let rain = rain_rings(xz, t, foot);
-  slope += rain.xy;
-  lost += rain.z;
+  if (!kQuiet) {
+    let rain = rain_rings(xz, t, foot);
+    slope += rain.xy;
+    lost += rain.z;
+  }
   // The stir's ripples are a few tens of centimetres long: a far pixel takes them as roughness.
   let keep = smoothstep(2.0 * foot, 4.0 * foot, 0.3);
-  slope += keep * stir_at(xz, t);
+  if (keep > 0.0) {
+    slope += keep * stir_at(xz, t);
+  }
   lost += (1.0 - keep) * body.air.y * body.air.y;
   return vec3f(slope, lost);
 }
