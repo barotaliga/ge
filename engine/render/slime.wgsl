@@ -3,7 +3,7 @@
 // turns the pool over, takes the wake of whatever wades in it and carries the marbling, the froth,
 // the reaction and what it dissolved. On top of that, a pixel:
 //
-// - LOOKS INTO IT: the refracted ray goes down through four depths of the marbling, each further
+// - LOOKS INTO IT: the refracted ray goes down through three depths of the marbling, each further
 //   along and dimmer, so the bright threads hang at different depths and slide past one another as
 //   the eye moves. A clear gel still shows the scene through it.
 // - MEETS THE GAS COMING UP: fat domes (`SlimeView::dome`) stand out of the surface as true
@@ -32,6 +32,10 @@ struct VertexOut {
   @builtin(position) position: vec4f,
   @location(0) rel: vec3f,
   @location(1) xz: vec2f,
+  @location(2) sun: vec3f,                      // the sun's light on a face toward it
+  @location(3) @interpolate(flat) sky: vec4f,   // the sky's and the room's on a level face; a white face's luminance
+  @location(4) @interpolate(flat) own: vec3f,   // slime_own
+  @location(5) @interpolate(flat) hue: vec3f,   // slime_hue
 }
 
 fn ripple_height(xz: vec2f, t: f32) -> f32 {
@@ -61,6 +65,18 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOut {
   out.rel = vec3f(xz.x, y, xz.y) - frame.eye.xyz;
   out.position = frame.view_proj * vec4f(out.rel, 1.0);
   out.xz = xz;
+  // THE LIGHT, once a vertex: it changes over metres (a cloud's shadow), and a pixel's march to
+  // the clouds would cost more than the acid.
+  let open_sky = body.flow.z;
+  let day = select(0.0, 1.0, open_sky > 0.0 && frame.sun.y > 0.0);
+  out.sun = vec3f(0.0);
+  if (day > 0.0) {
+    out.sun = sun_light(body.info.x, xz) * open_sky;
+  }
+  let white = white_luminance();
+  out.sky = vec4f(sky_irradiance(vec3f(0.0, 1.0, 0.0)) * open_sky + white * body.flow.w * PI, white);
+  out.own = slime_own();
+  out.hue = slime_hue();
   return out;
 }
 
@@ -69,11 +85,12 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOut {
 // point is on, z 1 on one, w how near its rim (1 at it).
 fn foam_at(p: vec2f, cell: f32, share: f32, quick: f32, t: f32) -> vec4f {
   let q = p / cell;
-  let i = vec2i(floor(q));
+  // A bubble reaches under a cell from its cell's middle: the four nearest middles hold them all.
+  let i = vec2i(floor(q - 0.5));
   var out = vec4f(0.0);
   var best = 0.0;
-  for (var y = -1; y <= 1; y++) {
-    for (var x = -1; x <= 1; x++) {
+  for (var y = 0; y <= 1; y++) {
+    for (var x = 0; x <= 1; x++) {
       let c = i + vec2i(x, y);
       let h = hash2(c);
       let s = t * quick * (0.5 + h.y) + h.x * 7.0;
@@ -172,11 +189,10 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let dir = in.rel / dist;
   let v = -dir;
   let p = in.xz;
-  let world_y = in.rel.y + frame.eye.y;
   let open_sky = body.flow.z;
-  let room = vec3f(white_luminance() * body.flow.w);
-  let up3 = vec3f(0.0, 1.0, 0.0);
-  let sun = sun_light(world_y, p) * step(0.0, frame.sun.y) * open_sky;
+  let white = in.sky.w;
+  let room = vec3f(white * body.flow.w);
+  let sun = in.sun;
   let pixel = vec2i(in.position.xy);
   let uv = in.position.xy * frame.size.zw;
   let behind = textureLoad(scene_colour, pixel, 0).rgb;
@@ -229,14 +245,14 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   var foam = vec4f(0.0);
   if (crowd > 0.004 && fine > 0.0) {
     let carried = p - flow.yz * 0.25;
-    foam = foam_at(carried, small * 2.6, crowd * 0.8, 0.8 + 5.0 * min(react, 1.0), t);
-    let fat = foam_at(carried + 1.3, small * 7.0, own_rate * 1.7 + 0.8 * min(react, 1.0), 0.5 + 2.5 * min(react, 1.0), t);
-    if (fat.z > 0.5) {
-      foam = fat;
-    }
-    let tiny = foam_at(carried + 3.7, small * 1.15, crowd, 0.9 + 6.0 * min(react, 1.0), t);
+    // The fat ones over the middling over the tiny: the first the point is on is the one seen.
+    let quick = min(react, 1.0);
+    foam = foam_at(carried + 1.3, small * 7.0, own_rate * 1.7 + 0.8 * quick, 0.5 + 2.5 * quick, t);
     if (foam.z < 0.5) {
-      foam = tiny;
+      foam = foam_at(carried, small * 2.6, crowd * 0.8, 0.8 + 5.0 * quick, t);
+    }
+    if (foam.z < 0.5 && 2.0 * foot < small) {
+      foam = foam_at(carried + 3.7, small * 1.15, crowd, 0.9 + 6.0 * quick, t);
     }
     foam = vec4f(foam.xy * fine, foam.zw);
   }
@@ -246,30 +262,30 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let cos_v = max(dot(n, v), 1e-3);
 
   // THE LIGHT IN IT.
-  let light = sun * max(frame.sun.y, 0.0) + sky_irradiance(up3) * open_sky + room * PI;
-  let own = slime_own();
-  let hue = slime_hue();
+  let light = sun * max(frame.sun.y, 0.0) + in.sky.rgb;
+  let own = in.own;
+  let hue = in.hue;
   let K = body.absorb.rgb;
   let S = max(body.scatter.rgb, vec3f(1e-4));
-  // DOWN INTO IT: four depths of the marbling along the refracted ray, the bright threads
+  // DOWN INTO IT: three depths of the marbling along the refracted ray, the bright threads
   // hanging in the dark.
   let wave = normalize(vec3f(-slope.x * 0.5, 1.0, -slope.y * 0.5));
   let into_dir = refract(dir, wave, 0.72);
   let shift = into_dir.xz / max(-into_dir.y, 0.25);
   let flat_seen = 1.0 - smoothstep(0.06, 0.3, foot);
   let marble = slime_marble(p, foot);
-  let vein_hue = slime_boil(1.1);
+  let vein_hue = slime_boil(hue, 1.1);
   let own_luma = slime_luma(own);
   var threads = 0.0;
   var tone = vec3f(0.0);
   var left = 1.0;
-  for (var j = 0; j < 4; j++) {
+  for (var j = 0; j < 3; j++) {
     var m = marble;
     if (j > 0) {
       let a = f32(j) * 2.1;
       let turn = mat2x2f(cos(a), sin(a), -sin(a), cos(a));
       let q = p + shift * (0.035 * f32(j * j) + 0.02);
-      m = slime_marble(turn * q * (1.0 + 0.17 * f32(j)) + f32(j) * 3.1, foot * 1.5);
+      m = slime_marble_deep(turn * q * (1.0 + 0.17 * f32(j)) + f32(j) * 3.1, foot * 1.5);
     }
     let there = clamp(0.08 + 0.62 * m.x + 0.5 * m.y, 0.0, 0.95);
     // The deep is a dark cold green, a thread its own colour, a seam pale and hot.
@@ -294,10 +310,9 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   inside = mix(inside, stain * light / PI * (0.7 + 0.8 * threads), bled * 0.92);
 
   // IT EATS: brighter, paler, seething, lit from inside.
-  let white = white_luminance();
   let seethe = 0.55 + 0.9 * value_noise(p * 13.0 + vec2f(t * 2.0, -t * 2.7)) * mix(0.6, 1.0, fine);
   let boil = clamp(react, 0.0, 1.6) * seethe;
-  let burn_light = slime_boil(0.35 + 0.7 * boil) * (white * 0.16 + slime_luma(inside) * 0.6) * boil *
+  let burn_light = slime_boil(hue, 0.35 + 0.7 * boil) * (white * 0.16 + slime_luma(inside) * 0.6) * boil *
                    (0.45 + 2.2 * foam.w * bubbled + 1.1 * marble.y);
 
   // The froth's own whiteness, and what a bubble's skin shows: lighter at the top, dark at its foot.
@@ -315,7 +330,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   var into = behind * through + inside * (1.0 - through * (1.0 - foam_share));
 
   // THE SCUM, riding the marbling: it gathers where the threads do and parts where a body went.
-  let light_flat = (sun * max(frame.sun.y, 0.0) + sky_irradiance(up3) * open_sky + room * PI) / PI;
+  let light_flat = light / PI;
   let parted = clamp(1.0 - 1.5 * react - 6.0 * abs(hs.x), 0.0, 1.0);
   var cover = 0.0;
   if (body.slime0.z > 0.0) {
@@ -368,7 +383,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   }
   // Where it touches a wall or a thing standing in it: a bright fizzing line over a dark wet one.
   into *= mix(0.55, 1.0, smoothstep(0.0, 0.02, gap));
-  into += slime_boil(0.5) * (slime_luma(inside) * 0.7 + white * 0.015) * rim * (0.3 + 0.9 * bubbled) *
+  into += slime_boil(hue, 0.5) * (slime_luma(inside) * 0.7 + white * 0.015) * rim * (0.3 + 0.9 * bubbled) *
           step(0.01, own_rate);
 
   // THE GLOSS.
@@ -376,9 +391,12 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let r = reflect(dir, n);
   let r_up = normalize(vec3f(r.x, max(r.y, 0.01), r.z));
   var mirror = mix(room_mirror(r_up, room), sky_luminance(r_up), open_sky);
-  if (rough < 0.4) {
+  let fr = fresnel(cos_v, 0.045) * (1.0 - 0.8 * rough);
+  // Looked down on it mirrors next to nothing, and the room's own light stands for it.
+  let mirrors = (1.0 - smoothstep(0.2, 0.4, rough)) * smoothstep(0.048, 0.075, fr);
+  if (mirrors > 0.0) {
     let seen_in = scene_mirror(in.rel, r);
-    mirror = mix(mirror, seen_in.rgb, seen_in.a * (1.0 - smoothstep(0.2, 0.4, rough)));
+    mirror = mix(mirror, seen_in.rgb, seen_in.a * mirrors);
   }
   var tint = vec3f(1.0);
   if (body.slime0.y > 0.0) {
@@ -387,7 +405,6 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     // Its bands are finer than a far pixel, which shows their mean: no colour.
     tint = mix(vec3f(1.0), film_tint(d, cos_v), 0.4 * oily * (1.0 - smoothstep(0.01, 0.06, foot)));
   }
-  let fr = fresnel(cos_v, 0.045) * (1.0 - 0.8 * rough);
   let spec = sun * ggx(n, v, frame.sun.xyz, max(rough, 0.05), 0.045);
   let wet = Surface(min(own * depths, vec3f(0.9)), max(rough, 0.09), 0.0, 0.6, 0.0, 0.0);
   let lamps = held(local_lights(wet, in.rel, n, v, in.position.xyz), white * 5.0);

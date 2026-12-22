@@ -242,7 +242,7 @@ void run(gl::Lab& lab) {
     if (share < 0.01) {
       lab.fail("the tar mirrors nothing of the scene (" + ls::fixed(share * 100, 1) +
                    "% changed by its reflections)",
-               "Check room_mirror in engine/render/slime.wgsl and Liquids::reflections. "
+               "Check scene_mirror in engine/render/wgsl/liquid_light.wgsl and Liquids::reflections. "
                "Skill: render.");
     }
     lab.shot({"reflections",

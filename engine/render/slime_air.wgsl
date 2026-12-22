@@ -16,6 +16,8 @@
 struct AirVertex {
   @builtin(position) position: vec4f,
   @location(0) rel: vec3f,
+  @location(1) @interpolate(flat) hue: vec3f,
+  @location(2) @interpolate(flat) white: f32,
 }
 
 @vertex
@@ -31,10 +33,24 @@ fn vs_air(@builtin(vertex_index) vid: u32) -> AirVertex {
   var out: AirVertex;
   out.rel = w - frame.eye.xyz;
   out.position = frame.view_proj * vec4f(out.rel, 1.0);
+  out.hue = slime_hue();
+  out.white = white_luminance();
   return out;
 }
 
-const kStretches = 14;
+// A layer's weight over a straight stretch `step_m` long whose ends stand `ha` and `hb` over the
+// surface: the integral of exp(-h / scale), exact, so a long stretch shows no grain.
+fn layer_over(ha: f32, hb: f32, scale: f32, step_m: f32) -> f32 {
+  let d = (hb - ha) / scale;
+  let e = exp(-ha / scale);
+  if (abs(d) < 0.02) {
+    return e * step_m * (1.0 - 0.5 * d);
+  }
+  return e * step_m * (1.0 - exp(-d)) / d;
+}
+
+// How many stretches a ray is cut in: over calm slime, and over any that reacts.
+const kStretches = vec2i(5, 9);
 const kPlumeScale = 0.7;   // m: how high a reaction's vapour stands
 const kPlumeGas = 0.95;    // 1/m: its extinction at the surface at a reaction of 1
 const kStirSmoke = 1.2;    // 1/m: a stir's plume at its axis, at full smoke
@@ -44,7 +60,14 @@ fn fs_air(in: AirVertex) -> FragmentOut {
   let pixel = vec2i(in.position.xy);
   let uv = in.position.xy * frame.size.zw;
   let dir = normalize(in.rel);
-  let top = select(1.6, 2.6, body.fume.w > 0.5);  // no gas reaches the box's lid
+  let n = u32(body.fume.w);
+  let base = body.fume.x * body.fume_light.w;
+  let most = min(slime.info.w + 0.15, 1.6);  // the most any of it reacts, froth counted
+  let plume = kPlumeScale * (0.5 + 0.5 * most);
+  // Over this height the gas is too thin to see, and no ray looks for it.
+  let top = min(select(max(body.fume.y * log(max(base * 1000.0, 1.0)),
+                           plume * log(max(kPlumeGas * most * 400.0, 1.0))), kShimmerHeight, n > 0u),
+                kShimmerHeight);
   let lo = vec3f(body.box.x, body.info.x, body.box.y) - frame.eye.xyz;
   let hi = vec3f(body.box.z, body.info.x + top, body.box.w) - frame.eye.xyz;
   let inv = 1.0 / select(dir, vec3f(1e-6), abs(dir) < vec3f(1e-6));
@@ -58,8 +81,6 @@ fn fs_air(in: AirVertex) -> FragmentOut {
     discard;
   }
   let t = frame.time.x;
-  let n = u32(body.fume.w);
-  let base = body.fume.x * body.fume_light.w;
   // Stretches that shrink toward the end nearer the surface: most of the gas lies on it.
   let ha = frame.eye.y + dir.y * t0 - body.info.x;
   let hb = frame.eye.y + dir.y * t1 - body.info.x;
@@ -68,48 +89,71 @@ fn fs_air(in: AirVertex) -> FragmentOut {
   var tau_all = 0.0;
   var clear = 1.0;
   var c = vec3f(0.0);
-  let rough_light = vec3f(white_luminance() * (body.flow.w + 0.6 * body.flow.z));
-  let hue = slime_hue();
-  for (var k = 0; k < kStretches; k++) {
-    let u0 = f32(k) / f32(kStretches);
-    let u1 = f32(k + 1) / f32(kStretches);
-    let step_m = (t1 - t0) * (select(u1, 1.0 - u0, down) - select(u0, 1.0 - u1, down)) *
-                 select(u0 + u1, 2.0 - u0 - u1, down);
+  let white = in.white;
+  let rough_light = vec3f(white * (body.flow.w + 0.6 * body.flow.z));
+  let hue = in.hue;
+  let eye_h = frame.eye.y - body.info.x;
+  let stretches = select(kStretches.x, kStretches.y, slime.info.w > 0.05);
+  for (var k = 0; k < stretches; k++) {
+    let u0 = f32(k) / f32(stretches);
+    let u1 = f32(k + 1) / f32(stretches);
+    let from_m = select(t0 + (t1 - t0) * u0 * u0, t1 - (t1 - t0) * (1.0 - u0) * (1.0 - u0), down);
+    let to_m = select(t0 + (t1 - t0) * u1 * u1, t1 - (t1 - t0) * (1.0 - u1) * (1.0 - u1), down);
+    let step_m = to_m - from_m;
+    let h0 = max(eye_h + dir.y * from_m, 0.0);
+    let h1 = max(eye_h + dir.y * to_m, 0.0);
     let um = mix(u0, u1, turn);
     let at = select(t0 + (t1 - t0) * um * um, t1 - (t1 - t0) * (1.0 - um) * (1.0 - um), down);
     let rel = dir * at;
     let w = rel + frame.eye.xyz;
     let h = max(w.y - body.info.x, 0.0);
+    // The most there could be of it at this height: too little to see, and nothing is read for it.
+    let thin = layer_over(h0, h1, body.fume.y, step_m);
+    if (n == 0u && base * thin * 3.35 + kPlumeGas * most * 1.4 * layer_over(h0, h1, plume, step_m) < 0.003) {
+      continue;
+    }
     let share = cover_at(rel.xz);
     if (share <= 0.0) {
       continue;
     }
-    let s = slime_stuff_at(w.xz);
     let flow = slime_flow_at(w.xz);
     let ride = w.xz - flow.yz * 1.5;
-    // Wisps: two noises sliding over one another, drawn upward, the higher the thinner.
+    // Wisps: the marbling's own curls seen twice over, sliding over one another and drawn upward.
     let drift = body.fume.z * t;
-    let w0 = value_noise(ride * 0.9 + vec2f(drift, -h * 1.1 + 0.4 * drift));
-    let w1 = value_noise(ride * 2.7 - vec2f(0.7 * drift, h * 2.6 + t * 0.35));
-    let wisp = smoothstep(0.36, 0.8, 0.5 * w0 + 0.5 * w1);
-    var gas = base * exp(-h / body.fume.y) * (0.15 + 3.2 * wisp);
+    // A stretch longer than a curl is across would catch it by chance: it has the curls' mean.
+    let k0 = 1.0 - smoothstep(0.8, 2.4, step_m);
+    let k1 = 1.0 - smoothstep(0.12, 0.45, step_m);
+    var w0 = 0.5;
+    var w1 = 0.5;
+    if (k0 > 0.0) {
+      w0 = mix(0.5, slime_curl(ride * 0.55 + vec2f(drift, -h * 0.7 + 0.4 * drift)), k0);
+    }
+    if (k1 > 0.0) {
+      w1 = mix(0.5, slime_curl(ride * 1.4 - vec2f(0.7 * drift, h * 1.5 + t * 0.2)), k1);
+    }
+    // What rises off a reaction leans and curls the more the higher it is.
+    let s = slime_stuff_at(w.xz + (vec2f(w0, w1) - 0.5) * (0.15 + 1.1 * h));
     let eaten = min(s.r + 0.35 * s.g, 1.6);
-    gas += kPlumeGas * eaten * exp(-h / (kPlumeScale * (0.5 + 0.5 * eaten))) * (0.1 + 1.3 * wisp) *
-           step(1e-4, body.fume_light.w);
+    let wisp = smoothstep(0.3, 0.85, 0.5 * w0 + 0.5 * w1);
+    var tau = base * thin * (0.15 + 3.2 * wisp);
+    if (eaten > 0.01) {
+      tau += kPlumeGas * eaten * (0.1 + 1.3 * wisp) * step(1e-4, body.fume_light.w) *
+             layer_over(h0, h1, kPlumeScale * (0.5 + 0.5 * eaten), step_m);
+    }
     for (var i = 0u; i < n; i++) {
       let st = body.stirs[i];
       let o = w.xz - st.xy + vec2f(w0 - 0.5, w1 - 0.5) * (0.3 + 0.5 * h);
-      gas += kStirSmoke * body.stir_smoke[i].x * exp(-dot(o, o) / (st.z * st.z) - h / kStirScale) *
+      tau += step_m * kStirSmoke * body.stir_smoke[i].x * exp(-dot(o, o) / (st.z * st.z) - h / kStirScale) *
              (0.3 + 1.5 * wisp) * body.fume_light.w;
     }
-    let tau = gas * share * step_m;
+    tau *= share;
     if (tau <= 0.0) {
       continue;
     }
     let through = exp(-tau);
     // Lit by the room; from below by the pool's own light and by what boils.
     let below = body.fume_light.rgb * (8.0 * body.fume_albedo.w * frame.world.y / kSunLuxCd) * exp(-h / 0.8) +
-                slime_boil(eaten) * white_luminance() * 0.16 * min(eaten, 1.2) * exp(-h / 0.35);
+                slime_boil(hue, eaten) * white * 0.16 * min(eaten, 1.2) * exp(-h / 0.35);
     c += clear * (1.0 - through) * (body.fume_albedo.rgb * rough_light + below);
     clear *= through;
     tau_all += tau;

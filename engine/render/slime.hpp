@@ -95,6 +95,7 @@ struct SlimeField {
   bool fresh = false;     // laid anew this frame
   uint32_t flip = 0;      // which of each pair holds the newest
   uint32_t first = 0;     // `flip` before this frame's steps
+  double boil = 0;        // no reaction anywhere in it is above this: what the air over it asks
   core::Rng rng{1};
   double next_dome = 0;  // s, its own clock
   double ahead[2] = {};  // m: the place ahead of the eye its domes rise round

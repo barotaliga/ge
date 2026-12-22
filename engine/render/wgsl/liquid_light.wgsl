@@ -28,12 +28,14 @@ fn scene_mirror(rel: vec3f, r: vec3f) -> vec4f {
     return vec4f(0.0);
   }
   let reach = 80.0;
+  // The ray in clip space: a straight line there too, so a step is one product.
+  let from_clip = frame.view_proj * vec4f(rel, 1.0);
+  let along_clip = frame.view_proj * vec4f(r, 0.0);
   var last = 0.0;
   for (var i = 1; i <= 24; i++) {
     let f = f32(i) / 24.0;
     let s = reach * f * f;
-    let p = rel + r * s;
-    let clip = frame.view_proj * vec4f(p, 1.0);
+    let clip = from_clip + along_clip * s;
     if (clip.w <= 1e-4) {
       return vec4f(0.0);
     }
@@ -45,14 +47,14 @@ fn scene_mirror(rel: vec3f, r: vec3f) -> vec4f {
     let px = vec2i(uv * frame.size.xy);
     let zs = textureLoad(scene_depth, px, 0).r;
     if (zs > 0.0 && ndc.z < zs) {
-      let gap = length(p) - behind_distance(px, uv);
+      let gap = length(rel + r * s) - behind_distance(px, uv);
       if (gap < max(1.0, 0.15 * s)) {
         // Halve down onto the surface between the last step in front and this one.
         var a = last;
         var b = s;
         for (var k = 0; k < 5; k++) {
           let m = 0.5 * (a + b);
-          let cm = frame.view_proj * vec4f(rel + r * m, 1.0);
+          let cm = from_clip + along_clip * m;
           let um = vec2f(cm.x / cm.w * 0.5 + 0.5, 0.5 - cm.y / cm.w * 0.5);
           let zm = textureLoad(scene_depth, vec2i(clamp(um, vec2f(0.0), vec2f(0.9999)) *
                                                   frame.size.xy), 0).r;
@@ -62,7 +64,7 @@ fn scene_mirror(rel: vec3f, r: vec3f) -> vec4f {
             a = m;
           }
         }
-        let ch = frame.view_proj * vec4f(rel + r * b, 1.0);
+        let ch = from_clip + along_clip * b;
         let uh = clamp(vec2f(ch.x / ch.w * 0.5 + 0.5, 0.5 - ch.y / ch.w * 0.5), vec2f(0.0),
                        vec2f(0.9999));
         // What the copy shows under a liquid's level the liquid hides in the picture (the bed

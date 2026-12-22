@@ -196,7 +196,10 @@ fn cs_step(@builtin(global_invocation_id) id: vec3u) {
   // The marbling keeps its edges (light and dark part from each other as a paint's do) and takes a
   // little new pigment, so it never blurs to one green nor settles.
   s.z += dt * 0.9 * (s.z - 0.5) * s.z * (1.0 - s.z);
-  s.z = mix(s.z, pigment_at(uv, t), 1.0 - exp(-dt * field.fade.w));
+  // One cell in eight a step takes the eight steps' share: it is slow, and it is the dearest noise.
+  if ((id.x + 3u * id.y + u32(t / dt + 0.5)) % 8u == 0u) {
+    s.z = mix(s.z, pigment_at(uv, t), 1.0 - exp(-8.0 * dt * field.fade.w));
+  }
   let limit = 3.0;
   textureStore(flow_out, i, vec4f(clamp(h, -0.6, 0.6), clamp(v, vec2f(-limit), vec2f(limit)), 0.0));
   textureStore(stuff_out, i, vec4f(min(s.x, 3.0), min(s.y, 2.0), clamp(s.z, 0.0, 1.0), min(s.w, 1.5)));

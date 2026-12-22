@@ -68,6 +68,29 @@ fn slime_marble(p: vec2f, foot: f32) -> vec2f {
   return vec2f(smoothstep(0.1, 1.0, f), exp(-seam * seam * sharp) * sqrt(sharp / 220.0));
 }
 
+// The pigment's own curls at plan point `p`, 0..1: the cheapest cloud there is, one read of a noise
+// already made, and one that turns.
+fn slime_curl(p: vec2f) -> f32 {
+  return textureSampleLevel(slime_stuff, linear_repeat, slime_uv(p), 0.0).b;
+}
+
+// The marbling at its two coarser sizes alone: what hangs under the surface, which nothing shows
+// sharply.
+fn slime_marble_deep(p: vec2f, foot: f32) -> vec2f {
+  let m0 = textureSampleLevel(slime_stuff, linear_repeat, slime_uv(p), 0.0).b;
+  let k1 = 1.0 - smoothstep(0.012, 0.055, foot);
+  var m1 = 0.5;
+  if (k1 > 0.0) {
+    let turn = mat2x2f(0.8, 0.6, -0.6, 0.8);
+    m1 = textureSampleLevel(slime_stuff, linear_repeat,
+                            slime_uv(turn * p * 3.1 + vec2f(m0 - 0.5, 0.5 - m0) * 0.35), 0.0).b;
+  }
+  let f = 0.5 + (m0 - 0.5) * 0.5 + (m1 - 0.5) * 0.75 * k1;
+  let seam = abs(f - 0.6);
+  let sharp = 160.0 / (1.0 + 9000.0 * foot * foot);
+  return vec2f(smoothstep(0.1, 1.0, f), exp(-seam * seam * sharp) * sqrt(sharp / 220.0));
+}
+
 // ITS OWN COLOUR: the Kubelka-Munk reflectance of a thick layer of it.
 fn slime_own() -> vec3f {
   let ks = body.absorb.rgb / max(body.scatter.rgb, vec3f(1e-4));
@@ -78,15 +101,16 @@ fn slime_luma(c: vec3f) -> f32 {
   return dot(c, vec3f(0.2126, 0.7152, 0.0722));
 }
 
-// Its hue at a luminance of 1, and that hue run toward the pale yellow an acid boils at.
+// Its hue at a luminance of 1, and that hue run toward the pale yellow an acid boils at
+// (`hue`: slime_hue's, worked out once a pixel).
 fn slime_hue() -> vec3f {
   let own = slime_own() + body.glow.rgb / max(slime_luma(body.glow.rgb), 1.0) * 0.2;
   let c = pow(own / max(max(own.r, own.g), max(own.b, 1e-4)), vec3f(1.25));
   return c / max(slime_luma(c), 0.05);
 }
-fn slime_boil(x: f32) -> vec3f {
+fn slime_boil(hue: vec3f, x: f32) -> vec3f {
   let hot = vec3f(1.05, 1.08, 0.42);
-  return mix(slime_hue(), hot, smoothstep(0.15, 1.3, x) * 0.8);
+  return mix(hue, hot, smoothstep(0.15, 1.3, x) * 0.8);
 }
 
 // What it dissolved: blood, thinning to a brown as the acid eats it.

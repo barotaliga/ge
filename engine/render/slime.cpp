@@ -26,6 +26,7 @@ namespace {
 namespace lm = core::libm;
 constexpr double kTwoPi = 6.283185307179586;
 constexpr double kCutAfter = 1.0;    // s: a clock further on than this is a cut
+constexpr double kReactionFade = 0.85;  // 1/s
 constexpr double kReadsFade = 1.5;   // m: what a body did fades out over this at the window's rim
 constexpr double kVentCell = 1.5;    // m: a vent a square of this
 constexpr double kDomeReach = 4.5;   // m: domes rise this near a place ahead of the eye
@@ -225,7 +226,7 @@ void stage_look(SlimeStepGpu& g, const LiquidGpuBody& b, double viscosity) {
   const double v = std::max(viscosity, 0.3), root = std::sqrt(v);
   const double wave = 0.95 / root;  // m/s
   put(g.flow, wave * wave, 0.28 * v, 0.0022 * v, 0.17 / root);
-  put(g.fade, 0.85, 0.28, 0.13, 0.05);
+  put(g.fade, kReactionFade, 0.28, 0.13, 0.05);
   // A slime that bites (it glows or bubbles) froths; a clear gel and tar hardly do.
   g.info[2] = static_cast<float>(0.4 * std::clamp(b.slime0[3] / 1.5 + 0.15, 0.0, 1.0));
   g.info[3] = static_cast<float>(0.25 * v);
@@ -371,6 +372,7 @@ void prepare_slime(gpu::Device& device, Liquids& liquids, const FrameView& view)
       f.fresh = true;
       f.owed = 0;
       f.ran = 0;
+      f.boil = 0;
       f.rng = core::make_rng(0x5117u + static_cast<uint32_t>(k));
       f.next_dome = 0;
       f.domes.clear();
@@ -427,12 +429,15 @@ void prepare_slime(gpu::Device& device, Liquids& liquids, const FrameView& view)
         std::memcpy(g.move[n], now[n].move, sizeof g.move[n]);
         std::memcpy(g.give[n], now[n].give, sizeof g.give[n]);
       }
+      f.boil *= std::exp(-kReactionFade * dt);
+      for (const SlimePush& push : now)
+        f.boil = std::max(f.boil, static_cast<double>(push.give[0]));
       device.queue.WriteBuffer(f.uniforms[static_cast<size_t>(i)], 0, &g, sizeof g);
       f.flip = 1 - f.flip;
     }
     SlimeViewGpu v{};
     put(v.window, f.corner[0] * kSlimeCell, f.corner[1] * kSlimeCell, kSlimeCell, kSlimeSide);
-    put(v.info, 0, f.ran, kReadsFade, 0);
+    put(v.info, 0, f.ran, kReadsFade, f.boil);
     int n = 0;
     const double now_at = f.ran + f.owed;
     for (const SlimeDome& d : f.domes) {

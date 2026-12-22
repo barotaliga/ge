@@ -23,7 +23,8 @@ struct SlimeStep {
 
 struct SlimeView {
   window: vec4f,  // the corner x, z (m), a cell (m), cells a side
-  info: vec4f,    // bubbles held, the field's clock (s), the reach a frame's reads fade over (m), 0
+  info: vec4f,    // bubbles held, the field's clock (s), the reach a frame's reads fade over (m),
+                  // the most any of it reacts
   dome: array<vec4f, 16>,  // x, z (m), radius (m), 0..1 how far grown
   skin: array<vec4f, 16>,  // its film's thinness 0..1, s since it burst (< 0: whole), its hash, full radius
 }
