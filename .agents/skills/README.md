@@ -44,6 +44,7 @@ router's Skills table and the directories against each other.
 | `gpu` | The native GPU device over Dawn: device, feature tiers, resources, the pipeline manifest, WGSL |
 | `render` | The pass table, a pass's two halves, the rules that keep a frame fast, captures and prices |
 | `assets` | Authored models: the glTF loader, posing and skinning, the `models` lab, Blender exports |
+| `original-assets` | An asset of our own in place of an existing one, derived from nothing in it: the wall, the brief, the specification, the design, the checks and the judge |
 | `held-weapons` | First-person weapons built in Blender: the kit, the shared hands and arms, clips, the staging loop and its script |
 | `audio` | The synth's DSP graph, the beds, the audio thread, checking a sound by meter |
 | `ui` | The 2D layer and text, the bitmap fonts (engine/charset), the HUD and cards, the strings table, the dev UI |

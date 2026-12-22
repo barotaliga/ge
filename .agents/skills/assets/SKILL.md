@@ -167,6 +167,9 @@ make lab LAB=models ARGS="--model=kits/skier/assets/skier/skier.glb"   # then LO
   influences a vertex, one rest pose a skin, an action baked at **60 frames a second** (24 shows
   as a row of kinks in the lab), glb with base colour factors and no textures.
 
+A model that stands in for one a game already has, or is content of our own, starts with the
+`original-assets` skill: the specification, and what may not be looked at.
+
 A held weapon (first person, with hands and a fire clip) is built over its own kit and staged in
 its own lab: load the `held-weapons` skill. Its texture is kept whole by the loader
 (`LoadOptions::keep_textures`), not baked into parts.
