@@ -62,7 +62,7 @@ struct RtcwPlayFiles {
   std::function<bool(const std::string&)> has;  // whether a file is there
   RtcwSoundBook sounds;
   hud::RtcwWords words;
-  RtcwVoices voices;  // a multiplayer match's
+  RtcwVoices voices;                    // a multiplayer match's
   std::shared_ptr<RtcwTagModels> tags;  // of the models things hang on
 };
 // Null: none. Every playback begun or read after it uses these.

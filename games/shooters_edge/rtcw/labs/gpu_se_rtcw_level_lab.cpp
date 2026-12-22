@@ -345,12 +345,13 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   out.staged = std::move(staged);
   out.kept = out.lead_in = out.staged.lead_in;
   out.tracer = std::make_unique<ge::brush::BrushTracer>(map.bsp.map);
-  out.tags = std::make_unique<cl::RtcwTagModels>([&files](const std::string& path, std::string& text) {
-    std::vector<uint8_t> store;
-    const auto file = content::find_file(files, path, store);
-    text.assign(file.begin(), file.end());
-    return !file.empty();
-  });
+  out.tags =
+      std::make_unique<cl::RtcwTagModels>([&files](const std::string& path, std::string& text) {
+        std::vector<uint8_t> store;
+        const auto file = content::find_file(files, path, store);
+        text.assign(file.begin(), file.end());
+        return !file.empty();
+      });
   out.rules = std::make_unique<sv::RtcwGameRules>();
   sv::RtcwGameRules& r = *out.rules;
   if (multiplayer) {

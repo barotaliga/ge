@@ -745,7 +745,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ent.draw.crowbar | SP: entity type crowbar (SP) | how the client game draws this entity type | game | not-taken | its missile is thrown by nothing in the original |
 | ent.draw.flamethrower_prop | SP: entity type flamethrower prop (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_flames.cpp, rtcw_scene.cpp |
 | ent.draw.rumble | SP: entity type rumble (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene, rtcw_demo_play_events: a rumble's shake of the view |
-| ent.draw.zombie_spit | SP: entity type zombie spit (SP) | how the client game draws this entity type | game | not-taken | its missile is thrown by nothing in the original |
+| ent.draw.zombie_spit | SP: entity type zombie spit (SP) | how the client game draws this entity type | game | not-taken | never thrown in play: a zombie breathes fire as its first attack instead, and no map holds the spitting shooter |
 | ent.draw.spirit_spawner | SP: entity type spirit spawner (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_spirits.cpp: seen only by the spirits it sends |
 | ent.draw.bat | entity type bat | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp |
 | ent.draw.ai_effect | entity type ai effect | how the client game draws this entity type | game | done | nothing is drawn for it, as in the original (rtcw/client/rtcw_scene.cpp) |
