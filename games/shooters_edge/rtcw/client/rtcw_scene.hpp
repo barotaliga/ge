@@ -127,6 +127,7 @@ struct RtcwSceneModel {
   int32_t frame = 0, before = 0;
   float back = 0;         // how much of `before` shows
   bool shone = false;     // keeps a little light of its own
+  bool item = false;      // brightens while it is looked at
   bool treasure = false;  // glows when it is looked at
   bool steams = false;    // a hot meal, or a wreck that smokes
   RtcwPlane plane = RtcwPlane::kNone;

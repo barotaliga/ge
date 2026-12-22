@@ -10,6 +10,7 @@
 //
 // ge:summary Lamps' and torches' glows: in view or not, fading in and out, the quad by the eye
 // ge:keywords rtcw rtcw_glow corona flare torch lamp glow fade billboard step_rtcw_glow
+// ge:keywords step_rtcw_find looked-at item brighten highlight
 // ge:skill render
 // ge:test tests/rtcw_glow_test.cpp
 #pragma once
@@ -49,6 +50,10 @@ float step_rtcw_glow(RtcwGlowFade& fade, bool seen, int32_t now_ms);
 
 // Its corners in the map: top left, bottom left, bottom right, top right as the eye sees them.
 // False when it is not ahead of the eye.
+// The even light an item keeps, in the kit's least lights: 1 at rest, up to 4 a quarter of a second
+// after the eye finds it, and back over a second once it looks away.
+float step_rtcw_find(RtcwGlowFade& fade, bool seen, int32_t now_ms);
+
 bool rtcw_glow_corners(const RtcwSceneGlow& glow, const RtcwGlowEye& eye, float (&out)[4][3]);
 
 }  // namespace shooters_edge::client

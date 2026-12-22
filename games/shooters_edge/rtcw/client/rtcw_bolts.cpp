@@ -177,6 +177,7 @@ void throw_gun(Frame& f, const RtcwBoltSource& s, std::span<const RtcwBoltTarget
         return along(s.at, facing(turned), kRtcwBoltReach / 2);
       };
       if (!find_wall(f, s.at, kStaysMs, aim, end)) continue;
+      f.bolts.scorches.push_back({.at = end.at, .way = way_to(end.at, s.at)});
     }
     if (far_apart(s.at, end.at) > s.reach) continue;
     const auto row = static_cast<uint32_t>(n);
@@ -280,6 +281,7 @@ void step_rtcw_bolts(RtcwBolts& bolts, std::span<const RtcwBoltSource> sources,
                      int32_t now_ms, core::Rng& dice, const RtcwBoltSweep& sweep) {
   bolts.ribbons.clear();
   bolts.lights.clear();
+  bolts.scorches.clear();
   Frame f{.bolts = bolts, .eye = eye, .now = now_ms, .dice = dice, .sweep = sweep};
   for (const RtcwBoltSource& s : sources) {
     RtcwBolts::Held& held = bolts.held[s.entity];
