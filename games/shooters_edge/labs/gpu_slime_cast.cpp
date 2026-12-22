@@ -10,6 +10,7 @@
 #include "audio/meter.hpp"
 #include "audio/synth.hpp"
 #include "audio/wav.hpp"
+#include "core/libm/libm.hpp"
 #include "core/math.hpp"
 #include "core/num_text.hpp"
 #include "gpu/device.hpp"
@@ -48,6 +49,20 @@ void let_fall(SlimeFall& f, double rt, float level) {
   double over = double(f.drop) - 0.5 * kGravity * t * t;
   if (t > meets) over = std::max(-kSinks * (t - meets), std::min(0.0, double(f.rest)));
   f.now = {f.x, f.y, level + float(over) + std::max(0.0f, f.rest)};
+}
+
+// The runner `rt` seconds in: from `a` to `b` and back, a run's pace.
+void run_through(SlimeCast& c, const float a[3], const float b[3], double rt, float floor) {
+  constexpr double kPace = 220;  // units/s
+  const double dx = b[0] - a[0], dy = b[1] - a[1], way = ge::core::hypot(dx, dy);
+  const double gone = std::max(0.0, rt) * kPace / way;
+  const int laps = static_cast<int>(gone);
+  const bool back = laps % 2 != 0;
+  const float f = float(back ? 1 - (gone - laps) : gone - laps);
+  c.runs = rt >= 0;
+  c.runner = {float(a[0] + dx * f), float(a[1] + dy * f), floor};
+  c.runner_yaw =
+      float(ge::core::libm::atan2(back ? -dy : dy, back ? -dx : dx) * 180 / ge::core::kPi);
 }
 
 double changed_share(const gl::Picture& a, const gl::Picture& b) {
@@ -138,18 +153,28 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
     std::string what;
     const char* look_for;
   };
-  const Moment moments[] = {
-      {kItemS + 0.75, "item", stage.item_what, "a ring of froth, drops thrown up"},
-      {kGibS + 0.75, "gib", "a gib gone in beside it",
-       "red staining the slime, a fiercer boil than round the armour"},
-      {kBodyS + 0.6, "body-in", "a body fallen in", "a crown of drops, the slime heaving"},
-      {kBodyS + 1.7, "body-eaten", "the body eaten for a second",
-       "froth and blisters along its whole length, vapour, blood in the slime"},
-      {kRailS + 0.12, "rail", "a rail shot through the surface", "a spout where it went in"},
-      {kBlastS + 0.2, "blast", "a rocket gone off on the surface",
-       "a crater, a wave going out, a crown of drops"},
-      {kEndS - 0.1, "after", "a second and a half later",
-       "the wave gone, the things still seething"}};
+  const std::vector<Moment> moments =
+      stage.runner
+          ? std::vector<Moment>{{1.0, "stride", "someone running through it",
+                                 "a wake torn open behind him, froth at his legs"},
+                                {3.0, "laps", "after a few laps",
+                                 "his trails crossing, drops off his legs, vapour"},
+                                {kEndS - 0.1, "last", "at the end",
+                                 "the older trails gone back to the pool"}}
+          : std::vector<Moment>{
+                {kItemS + 0.75, "item", stage.item_what, "a ring of froth, drops thrown up"},
+                {kGibS + 0.75, "gib", "a gib gone in beside it",
+                 "red staining the slime, a fiercer boil than round the armour"},
+                {kBodyS + 0.6, "body-in", "a body fallen in",
+                 "a crown of drops, the slime heaving"},
+                {kBodyS + 1.7, "body-eaten", "the body eaten for a second",
+                 "froth and blisters along its whole length, vapour, blood in the slime"},
+                {kRailS + 0.12, "rail", "a rail shot through the surface",
+                 "a spout where it went in"},
+                {kBlastS + 0.2, "blast", "a rocket gone off on the surface",
+                 "a crater, a wave going out, a crown of drops"},
+                {kEndS - 0.1, "after", "a second and a half later",
+                 "the wave gone, the things still seething"}};
   // One run from the same start: the light settled, then the cast (or, `with` false, nothing).
   const auto run = [&](bool with, std::vector<gl::Picture>& shots, std::vector<gl::Picture>* film) {
     double t = 10;
@@ -159,8 +184,11 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
       cl::FxFrame fx;
       view.time_s = t;
       cast.rt = rt;
-      for (SlimeFall* f : {&cast.item, &cast.gib, &cast.body}) let_fall(*f, with ? rt : -1, a[2]);
-      for (SlimeShot* s : {&cast.rail, &cast.rocket}) s->there = with && rt >= s->at_s;
+      for (SlimeFall* f : {&cast.item, &cast.gib, &cast.body})
+        let_fall(*f, with && !stage.runner ? rt : -1, a[2]);
+      for (SlimeShot* s : {&cast.rail, &cast.rocket})
+        s->there = with && !stage.runner && rt >= s->at_s;
+      if (stage.runner) run_through(cast, a, b, with ? rt : -1, a[2] - stage.wade);
       stage.place(cast, t, fx);
       if (!stage.own_shots && cast.rail.there && rt < kRailS + 1) {
         cl::HeldBeam rail;
@@ -205,7 +233,7 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
     for (int i = 0; i < frames; ++i) {
       const double rt = i * kDt;
       draw(rt);
-      const bool moment = next < std::size(moments) && rt + 1e-9 >= moments[next].at_s;
+      const bool moment = next < moments.size() && rt + 1e-9 >= moments[next].at_s;
       const bool filmed = film != nullptr && i % 2 == 0;
       if (!moment && !filmed) continue;
       gl::Picture p = grab();
@@ -226,8 +254,10 @@ bool film_slime(gl::Lab& lab, const cl::SearchPath& files, const SlimeStage& sta
     lab.metric(stage.id + ".changed." + q.id, share, "ratio", gl::Det::measured);
     lab.shot({stage.id + "-" + q.id,
               stage.game + ", " + stage.map + ": " + q.what,
-              "An armour, a gib and a body let fall into the map's slime, a rail shot through it "
-              "and a rocket's blast on it; " +
+              std::string(stage.runner ? "Someone running to and fro through the map's slime; "
+                                       : "An armour, a gib and a body let fall into the map's "
+                                         "slime, a rail shot through it and a rocket's blast on "
+                                         "it; ") +
                   num::to_fixed(moments[k].at_s, 1) + " s in; changes " +
                   num::to_fixed(share * 100, 1) + "% of the picture the pool alone makes.",
               q.look_for,

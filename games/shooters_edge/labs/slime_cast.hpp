@@ -48,6 +48,11 @@ struct SlimeCast {
   double rt = 0;
   SlimeFall item, gib, body;
   SlimeShot rail, rocket;
+  // The one who runs to and fro through the pool (SlimeStage::runner; no other thing is there
+  // then): his feet on its floor, and which way he runs, degrees.
+  bool runs = false;
+  ge::shooter::Vec3f runner{};
+  float runner_yaw = 0;
 };
 
 struct SlimeStage {
@@ -65,6 +70,7 @@ struct SlimeStage {
   float spot[2] = {0, 0};
   bool own_shots = false;  // `place` draws the rail and the rocket too: the game keeps its own
   std::string item_what = "an armour just gone in";
+  bool runner = false;  // someone running through it in place of all that falls in
   // Puts the cast's things into the frame `fx` drawn at `t`, s.
   std::function<void(const SlimeCast& cast, double t, client::FxFrame& fx)> place;
 };

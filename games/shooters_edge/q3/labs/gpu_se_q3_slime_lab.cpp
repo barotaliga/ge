@@ -8,6 +8,8 @@
 // own maps and figures, for PRIVATE pictures only; without it there is nothing to show and it only
 // says so (the smoke run).
 //
+// `--runner=1` films someone running to and fro through the pool instead.
+//
 // Run: `make lab LAB=se-q3-slime ARGS="--basedir=<folder> --map=q3dm11"`.
 //
 // ge:summary Lab: a body, its gibs, an armour, a rail and a rocket in a Quake III map's slime
@@ -57,7 +59,8 @@ void run(gl::Lab& lab) {
   cl::Q3Scene scene;
   int32_t burst_ms = -1;
   sl::SlimeStage s;
-  s.id = "things-q3";
+  s.runner = lab.arg_num("runner") != 0;
+  s.id = s.runner ? "run-q3" : "things-q3";
   s.game = "Quake III";
   s.map = lab.arg("map");
   s.adapter = &cl::q3_adapter();
@@ -101,6 +104,17 @@ void run(gl::Lab& lab) {
       body.pose.dead = true;
       scene.figures.push_back(body);
     }
+    if (c.runs) {
+      cl::Q3SceneFigure runner;
+      runner.entity = runner.client = 1;
+      runner.origin = {c.runner.x, c.runner.y, c.runner.z + 24};  // its feet that far under it
+      runner.pose.view = {0, c.runner_yaw, 0};
+      runner.pose.now_ms = scene.time_ms;
+      runner.pose.legs_anim = gc::kQ3LegsRun;
+      runner.pose.torso_anim = gc::kQ3TorsoStand;
+      runner.weapon = gc::kQ3RocketLauncher;
+      scene.figures.push_back(runner);
+    }
     const auto shot = [&](const sl::SlimeShot& q, cl::Q3SceneEffect e, double life_s) {
       const double age_s = c.rt - q.at_s;
       if (!q.there || age_s > life_s) return;
@@ -141,6 +155,7 @@ const gl::LabSpec kSpec{
     {{"basedir", "", "the folder holding Quake III Arena's base folder (empty: nothing drawn)"},
      {"map", "q3dm11", "with --basedir: a map with a slime pool"},
      {"spot", "930,-120", "with --basedir: the pool by this place, x,y in map units (empty: any)"},
+     {"runner", "0", "1: someone running through the pool in place of all that falls in"},
      {"figure", "sarge", "with --basedir: the body's figure"},
      {"width", "800", "the frame's width, px"},
      {"height", "500", "the frame's height, px"}},
