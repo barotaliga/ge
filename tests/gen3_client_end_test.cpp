@@ -1,11 +1,13 @@
 // The kit's client end (gen3/client_end.hpp) against the kit's server end over a toy game: the way
 // in step by step to a level's game state, a server command told once, a config string's change
-// written into the game state held, a move carried to the server, and leaving told to it.
+// written into the game state held, a move carried to the server, none from before a new game state
+// sent again, and leaving told to it.
 //
 // ge:summary Test: the client end against the server end over a toy game: way in, commands, moves
 // ge:keywords test client-end server-end handshake gamestate server-command config-string usercmd
 // ge:keywords disconnect toy-game connect-plain
 // ge:skill gen3 net testing
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <span>
@@ -178,6 +180,48 @@ TEST(a_move_puts_the_client_in_the_game_and_leaving_is_told) {
   CHECK(pair.client.stage == gn::ClientStage::idle);
   pair.step();
   CHECK(pair.server.slots[0].state == gn::SlotState::zombie);
+}
+
+// A level started again in place with its clock gone back (a save loaded): the moves made before
+// the new game state are not sent again, and the first ones after it run at once.
+TEST(a_new_game_state_starts_the_moves_afresh) {
+  for (const bool old_client : {false, true}) {
+    Pair pair;
+    pair.step(6);
+    for (int32_t time = 90000; time < 90300; time += 50) {
+      gn::client_move(pair.client, {time}, pair.now);
+      pair.step();
+    }
+    CHECK(pair.server.slots[0].last_move.server_time == 90250);
+    const std::array<ToyGame::Command, gn::kMovesHeld> before = pair.client.moves;
+
+    pair.server.game.strings[gn::kCsSystemInfo] = "\\sv_serverid\\6";
+    gn::server_level(pair.server, 6);
+    for (int i = 0; i < 30; i++) {  // the level learnt by its next messages
+      gn::client_idle(pair.client, pair.now);
+      pair.step();
+    }
+    CHECK(pair.client.server_id == 6 && pair.client.game_states == 2);
+    if (old_client) {  // one that keeps its moves and sends the last again with the first new one
+      pair.client.moves = before;
+      pair.client.moves_before = 0;
+      for (auto& sent : pair.client.sent) sent.move_number = pair.client.move_number - 1;
+    }
+    pair.server.events.clear();
+    std::vector<int32_t> ran;
+    for (int32_t time = 400; time < 600; time += 50) {
+      gn::client_move(pair.client, {time}, pair.now);
+      pair.step();
+    }
+    int began = 0;
+    for (const auto& e : pair.server.events) {
+      if (e.kind == gn::EventKind::began) began = e.move.server_time;
+      if (e.kind == gn::EventKind::move) ran.push_back(e.move.server_time);
+    }
+    CHECK(began == 400);
+    CHECK((ran == std::vector<int32_t>{450, 500, 550}));
+    CHECK(pair.server.slots[0].last_move.server_time == 550);
+  }
 }
 
 TEST(a_game_that_sends_its_connect_plain_still_gets_in) {
