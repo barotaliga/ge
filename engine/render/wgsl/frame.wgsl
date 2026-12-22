@@ -656,7 +656,7 @@ fn rods(c: vec3f) -> vec3f {
     return c;
   }
   let l = dot(c, kLuma);
-  return mix(c, kRodTint * l, 0.85 * min(s, rods_at(l)));
+  return mix(c, kRodTint * l, 0.6 * min(s, rods_at(l)));
 }
 
 // The post pass's: over the moon's disc the sky pass has already given the sky in front of it

@@ -73,7 +73,12 @@ struct Sky {
   wgpu::TextureView no_lamp_atlas_view;
   wgpu::Sampler lamp_compare;
   wgpu::Sampler sampler;
-  StarTexture stars;  // the real stars' map (render/stars.hpp), the sky pass's group 1
+  wgpu::Texture galaxy;      // the galaxy's map (render/sky_maps.hpp), the sky pass's group 1
+  wgpu::Buffer stars;        // the stars' field (render/stars.hpp), the star pass's
+  wgpu::BindGroupLayout field_layout;
+  wgpu::BindGroup field_group;
+  uint32_t p_stars = 0;
+  bool draw_stars = false;  // some star can be seen this frame (prepare_sky)
   MoonTexture moon;   // the moon's albedo map (render/moon.hpp), beside it
   MoonMaps moons;     // other worlds' moons' maps (render/moon_maps.hpp), beside that
   wgpu::BindGroupLayout star_layout;
