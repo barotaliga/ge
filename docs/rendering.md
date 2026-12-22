@@ -1265,23 +1265,20 @@ the presets under the noon sun and under one lamp at night.
 
 ### Flames
 
-**As built (M39f)** (`render/flame.hpp`, `render/flame.wgsl`). Fire is drawn as burning gas, not
-a sprite or a model: one quad a flame facing the eye over its bounding sphere, and per pixel a
-march of 14 steps through the gas, stopped at the scene's depth so a bracket or a wall in front
-of it hides it (the `gpu-flames` lab holds a flame behind a wall to changing no byte). The steps
-start at a per-pixel offset (a fixed white hash a pixel, stepped by the golden ratio each frame, so
-each pixel covers its step evenly over a few frames; a fresh hash every frame left a grain that
-boiled at the frame rate, and interleaved gradient noise showed its diagonal lattice in the gas), and the resolve averages them over the two or so frames of history the gas keeps (its
-reactive mark is half, `kFlameReactive`: wholly reactive, the TAA threw every frame's grain on
-screen); 14 were 28
-until round 7 of the timedemo, which halved the noise drawn for 0.23 ms at 1440p on the M3 Max,
-at the price of a finer grain on a thin wind-torn tongue in a single still frame. A step
-no eddy can carry gas to (past the largest sway the noise gives at its height, and again once the
-sway is known) returns before any noise is drawn: those points' light is exactly zero, so the
-picture is the same and the gas costs about half (round 4 of the timedemo's price). The gas is
-a teardrop on its fuel (widest an eighth of the way up, a point at its tip), its edge a Gaussian
-in its radius so it fades over decades of light, torn by value noise that grows toward the tip,
-where the tongues tear loose. Its temperature is
+**As built (M39f, drawn anew in M130)** (`render/flame.hpp`, `render/flame.wgsl`). Fire is drawn as
+burning gas, not a sprite or a model: one card a flame over the gas's own hull, and per pixel four to
+nine looks through the gas (by how wide it is on the screen), stopped at the scene's depth so a
+bracket or a wall in front of it hides it (the `gpu-flames` lab holds a flame behind a wall to
+changing no byte). A flame is mostly a SKIN, the wrinkled sheet where fuel meets air, round a glow
+of soot. The gas is a field saying how far inside that sheet a point is, and between two looks the
+light of the sheet and the soot is the integral over the field's change, in closed form
+(`flame_bell`). So a thin sheet stays sharp however far apart the looks are: there is no jitter, no
+grain for the resolve to average, and half the looks a march would need. Every wrinkle is read from
+the frame's `cloud_noise` in the gas's own frame, the moment it left the fuel: the sway carried up,
+the eddies, then the fingers that draw the sheet into tongues, and soot drawn out in streaks between
+them. Air no eddy can bring the sheet to returns before any lookup. A broad fire's eddies are no
+wider than twice a torch's, so it parts into several tongues, and past 28 cm it carries lanes of soot
+that hide a little of what is behind. Its temperature is
 hottest on the axis low down and cools toward the rim and the tip; every temperature's colour
 and brightness come from Planck's law against the CIE 1931 observer (`render/blackbody.hpp`, a
 64-row table any glowing thing can read through `render/wgsl/blackbody.wgsl`), so a cooling gas dims by orders of magnitude, softened to the eye's 0.45 power. A candle
@@ -3191,6 +3188,38 @@ plates with the light left in the seams.
 a few bubbles.
 
 The lab is `gpu-strikes`.
+
+## Strands
+
+What a moving thing leaves in the air (M130): `engine/render/strand.hpp` holds the looks (rocket,
+grenade, plasma, bolt, nail, pellet, rail, ember, wisp) and `engine/render/strands.hpp` lays and
+draws them. A trail made of puffs shows its puffs. A strand is a line of nodes with the gas between
+them as one thing.
+
+**Laying.** A game begins a strand for a thing in flight, lays its place every frame and ends it.
+Nodes are left a fixed distance apart whatever the frame rate, with one more riding on the thing, so
+the smoke always reaches it. That one node, 64 bytes, is all a flying thing writes a frame; the drift,
+the spread, the breaking up and the going of all the smoke behind it are the shader's, off each
+node's age. `lay_line` lays a slug's or a pellet's whole way at once.
+
+**The gas in closed form.** Between two nodes the smoke is a line smeared by a bell. Along a pixel's
+ray it adds up to a bell of the ray's distance to the line times a difference of two error functions
+along it. Two lengths sharing a node therefore add up to one: no seam, bead or ring, from the side or
+straight down the trail as who fired it sees it. The same function fades it at the wall behind and at
+the eye in front. Two reads of `cloud_noise` a pixel, where the gas was laid and stretched as it
+widened, give the billows and what lies between them and the light.
+
+**What shines in it** has its own narrower bell drawn out to a point: a rocket's flame cooling
+through orange, plasma's blue, a slug's white column. `StrandLook::coil_m` winds a bright line round
+the thread, found exactly per pixel (the ray through the tube it lies on, then two steps to the
+nearest turn), so it reads as a coil from the side and as rings opening from behind. `tint` gives a
+strand its owner's colour.
+
+**A blast moves smoke.** `gust` keeps the last eight; smoke laid before one is thrown aside from it.
+
+**Under water** the smoke is a short white boil and each node lets a few bubbles go, one ball each.
+
+The lab is `gpu-strands`.
 
 ## Heat haze
 

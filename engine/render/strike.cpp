@@ -224,7 +224,7 @@ GpuStrike strike_record(const Strike& s, double epoch) {
   g.sparks = s.wet ? 0.0f : std::min(f.sparks * r.hard * r.throws, float{kStrikeSparks});
   g.powder = f.powder * std::min(r.throws, 1.0f);
   g.speed = r.speed * f.speed;
-  g.chip_m = f.chip_m * std::sqrt(std::min(r.throws, 1.5f));
+  g.chip_m = 1.35f * f.chip_m * std::sqrt(std::min(r.throws, 1.5f));
   g.over = kPieceLife;
   // The light's way: the one known, else from above and off the face.
   double to[3] = {s.toward[0], s.toward[1], s.toward[2]};
