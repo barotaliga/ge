@@ -93,7 +93,7 @@ struct RtcwRound {
 };
 
 // What the match is at (rtcw_match_stage.hpp), by the numbers the players are told.
-enum class RtcwStage : int32_t {
+enum class RtcwStage : int8_t {
   kNew = -1,      // a map just loaded
   kFight = 0,     // the round is fought
   kCounting = 1,  // the warmup counts down to it

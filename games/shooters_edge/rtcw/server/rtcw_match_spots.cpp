@@ -185,8 +185,9 @@ void rtcw_match_bodies_frame(RtcwGameRules& r) {
     }
     // A unit down every tenth of a second: only what is drawn sinks.
     const int32_t before = lain - (now - r.game.previous_time);
-    if (lain >= kLiesMs)
-      e.s.pos.base[2] -= float(lain / kSinkEveryMs - std::max(before, kLiesMs - 1) / kSinkEveryMs);
+    if (lain < kLiesMs) continue;
+    const int32_t sunk = lain / kSinkEveryMs - std::max(before, kLiesMs - 1) / kSinkEveryMs;
+    e.s.pos.base[2] -= float(sunk);
   }
 }
 

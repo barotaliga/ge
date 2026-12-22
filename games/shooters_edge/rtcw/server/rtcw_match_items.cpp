@@ -55,7 +55,8 @@ RtcwEnt& toss_ahead(RtcwGameRules& r, int32_t slot, int32_t item, float lift, in
   const float pitch = std::clamp(ps.view_angles[0], -kSteepest, kSteepest);
   const sh::Vec3f way = sh::angle_vectors({pitch, ps.view_angles[1], ps.view_angles[2]}).forward;
   const sh::Vec3f body{ps.origin[0], ps.origin[1], ps.origin[2]};
-  const auto half_up = float(ps.view_height / 2);
+  const int32_t half = ps.view_height / 2;
+  const auto half_up = float(half);
   const RtcwTrace room = g3::space_trace(
       r.space, r.game.ents.data(), body, {-kHalf, -kHalf, 0}, {kHalf, kHalf, 2 * kHalf},
       body + way * kOut + sh::Vec3f{0, 0, half_up}, slot, gc::kRtcwMaskSolid);
