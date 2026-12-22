@@ -259,7 +259,7 @@ void run(lab::Lab& l) {
       Yard yard(match);
       if (!yard.fault().empty()) {
         l.fail(std::string("rtcw-weapons: ") + gun.name + ": " + yard.fault(),
-               "read the level text the lab builds in Yard");
+               "next: read the level text the lab builds in Yard");
         return;
       }
       const Fired f = yard.hold(gun.number, kHoldMs, kWholeMs);

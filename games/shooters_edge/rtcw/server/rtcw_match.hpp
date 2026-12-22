@@ -63,6 +63,9 @@ struct RtcwMatchPlayer {
   int32_t complains_of = -1;  // the teammate it may complain of, until then (level ms)
   int32_t complains_until = 0;
   int32_t complaints = 0;  // against it
+  // What it calls out (rtcw_match_talk.hpp): how much it called lately, as of when (level ms).
+  int32_t called_out = 0, called_out_at = 0;
+  int32_t place = 0;  // the named place it is near (rtcw_match_where.hpp), 0: none
 };
 
 // A place to fight for that a player may ask to appear by.
@@ -70,6 +73,13 @@ struct RtcwObjectivePlace {
   int32_t entity = 0;
   sh::Vec3f origin;
   std::string words;
+};
+
+// A place the map has a name for (rtcw_match_where.hpp).
+struct RtcwNamedPlace {
+  sh::Vec3f at;
+  std::string words;
+  int32_t colour = 0;  // 1 to 7; 0: the line's own
 };
 
 // A flag on its pole (rtcw_match_flags.hpp).
@@ -159,6 +169,9 @@ struct RtcwMatch {
   RtcwMatchFlames flames;
   RtcwRound round;
   RtcwVote vote;
+  std::vector<RtcwNamedPlace> named;  // numbered from 1
+  bool named_told = false;
+  int32_t sides_told_ms = 0;         // level ms each side was last told of its own players
   int32_t count_ends_ms = 0;         // level ms the warmup's count runs out; 0: none runs
   std::array<int32_t, 2> wave_ms{};  // between each side's waves: the settings' or the map's
 };
@@ -175,6 +188,8 @@ void rtcw_match_carry_over(const RtcwMatch& from, RtcwMatch& to);
 void rtcw_match_connected(RtcwGameRules& r, int slot, bool first);
 // The player enters the level, on the side it is on: a body, or a place among the waiting.
 void rtcw_match_begin(RtcwGameRules& r, int slot);
+// Who `word` means, a number or a name; -1 when nobody in the match, and `why` says so.
+int rtcw_match_who(const RtcwGameRules& r, std::string_view word, std::string& why);
 // A client's command of the match; false when `words` are none.
 bool rtcw_match_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words);
 // The player's life ends by its own hand, and it goes to wait. (`leave_body`: it lies there.)
