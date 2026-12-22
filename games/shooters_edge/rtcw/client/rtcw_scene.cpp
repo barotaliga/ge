@@ -20,6 +20,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 
 namespace shooters_edge::client {
@@ -570,7 +571,21 @@ void add_standing(Told& t) {
   g3::FigureAxes axes = g3::figure_axes(t.angles);
   if (t.type == Type::kModel && (t.s.angles2[0] != 0 || t.s.angles2[1] != 0 || t.s.angles2[2] != 0))
     lengthen(axes, t.s.angles2);
+  const size_t before = t.out.models.size();
   add_model(t, t.s.model, axes, true, false);
+  if (t.out.models.size() == before) return;
+  RtcwSceneModel& m = t.out.models.back();
+  m.scenery = t.type == Type::kModel;
+  if (t.type != Type::kMountedGun || !t.in.wire || t.s.other_entity == t.s.number) return;
+  m.gunner = t.s.other_entity;
+  // The viewer's own follows the eye with no wait for the server.
+  const auto own = std::ranges::find(t.in.entities, t.in.own_client, &RtcwEntityState::number);
+  if (m.gunner != t.in.own_client || own == t.in.entities.end() ||
+      (own->flags & gc::kRtcwFlagMountedGun) == 0)
+    return;
+  float turned[3];
+  at_time(own->apos, t.in.time_ms, turned);
+  m.axes = g3::figure_axes(turned);
 }
 
 // A lamp's glow: its colour a byte each from the lowest, its size in 255ths.

@@ -167,6 +167,12 @@ constexpr FlagSpec kTextureBakeFlags[] = {
     {"size", "<px>", "bake at this size instead of the recipe's (a power of two)"},
     {"out", "<dir>", "the cache directory (default build/textures)"},
     kRepo};
+constexpr FlagSpec kTextureGrowFlags[] = {
+    {"scale", "<n>", "pixels a texel grows to, a side: 2 to 16 (default 8)"},
+    {"material", "<word>",
+     "what it is made of, as in a texture's name (default: read off the name)"},
+    {"out", "<dir>", "where the maps go (default build/textures)"},
+    kRepo};
 constexpr FlagSpec kShaderSizesFlags[] = {
     {"dir", "<dir>", "where the resolved shaders are (default build/debug/gen)"},
     {"top", "<n>", "rows printed, the largest first (default 30; 0: all)"},
@@ -551,6 +557,9 @@ const CommandSpec kCommands[] = {
      "bake one texture variant to PNG maps and a .meta in the cache, or reuse it",
      kTextureBakeFlags, "ge texture bake textures/brick_wall.tex --ref=\"seed=12 wear=0.8\"",
      "textures"},
+    {"texture grow", "<picture.png>...", 1, -1, "build",
+     "grow small painted textures into large ones with normal, ORM and height maps (PNGs)",
+     kTextureGrowFlags, "ge texture grow /tmp/wall.png --scale=8 --material=brick", "textures"},
     {"shader sizes", "[<file.wgsl>...]", 0, -1, "see",
      "every shader, set and entry point: the functions and bytes of text the entry reaches, "
      "against its #budget",

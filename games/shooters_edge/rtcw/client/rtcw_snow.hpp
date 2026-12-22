@@ -53,6 +53,7 @@ void step_rtcw_snow(RtcwSnow& snow, std::span<const RtcwColumn> columns, int32_t
                     ge::core::Rng& dice);
 
 // False: not seen from there. Its picture is left to the caller.
-bool rtcw_flake_look(const RtcwSnow::Flake& flake, const RtcwGlowEye& eye, RtcwPuffLook* out);
+bool rtcw_flake_look(const RtcwSnow::Flake& flake, const RtcwGlowEye& eye, RtcwPuffLook* out,
+                     float reach = 1024);
 
 }  // namespace shooters_edge::client

@@ -56,6 +56,12 @@
       "why": "struct: a switch over our wave shapes, each a line of band-limited step arithmetic (2 phase - 1 less the correction); the PolyBLEP formulas"
     },
     {
+      "file": "engine/blueprint/colour.cpp",
+      "name": "decoded",
+      "level": "warn",
+      "why": "numbers: the sRGB transfer function's constants (0.04045, 12.92, 0.055, 1.055, 2.4), defined by IEC 61966-2-1; any conversion from sRGB to linear light holds them"
+    },
+    {
       "file": "engine/camera/ladders.cpp",
       "name": "(file scope)",
       "level": "warn",
