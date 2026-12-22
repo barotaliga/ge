@@ -123,11 +123,11 @@ void describe(Io& io, RtcwMissileInAir& v) {
 // A match is never saved: its players are other people.
 template <class Io>
 void describe(Io& io, RtcwGameRules& v) {
-  auto& [set, game, space, campaign, level, held, fell_at, seats, cast_keep, cast_last, cast_owner,
-         door_parts, breaks, items, switches, fittings, furnishings, dressings, devices, hung,
-         swarms, targets, match, rounds, camera, noises, wounds, perils, crushed, told, speaking,
-         missiles, spots, entity_count, dice, voice, texts, texts_changed, out, drops, doors, saves,
-         console, printed, fault] = v;
+  auto& [set, game, space, campaign, level, held, fell_at, seats, cast_keep, cast_last, aim_was,
+         cast_owner, door_parts, breaks, items, switches, fittings, furnishings, dressings, devices,
+         hung, swarms, targets, match, rounds, camera, noises, wounds, perils, fires, crushed, told,
+         speaking, missiles, spots, entity_count, dice, voice, texts, texts_changed, out, drops,
+         doors, saves, console, printed, fault] = v;
   const size_t places = seats.size();
   const size_t text_count = texts.size();
   ge::classic::save_all(io, game, space, campaign, fell_at, seats, cast_keep, cast_last, cast_owner,
@@ -135,6 +135,8 @@ void describe(Io& io, RtcwGameRules& v) {
                         devices, hung, swarms, targets, camera, noises, wounds, perils, told,
                         speaking, missiles, entity_count, dice, voice, texts);
   if constexpr (Io::kReading) {
+    aim_was = {};
+    fires = {};  // the flames in the air are not kept
     if (seats.size() != places || texts.size() != text_count)
       io.fail("a game of other seats or texts than this one's");
     seats.resize(places);

@@ -53,6 +53,10 @@ enum class RtcwDoorState : uint8_t { kShut, kOpening, kOpen, kShutting };
 // How a door is used: plainly, softly (its user holds walk), or by a kick.
 enum class RtcwDoorManner : uint8_t { kPlain, kSoft, kKicked };
 
+// What a use comes through: the user's own hand or body, a thing that names the door, or such a
+// thing that nobody set off (a level's script, a wall the map itself broke).
+enum class RtcwDoorBy : uint8_t { kHand, kNamed, kNobody };
+
 // What came of a use: it opens, it is locked to this user, or it had no effect (no door, one
 // already moving or in use, or an open one).
 enum class RtcwDoorUse : uint8_t { kNothing, kLocked, kOpens };
@@ -148,10 +152,11 @@ void rtcw_doors_finish(RtcwDoors& doors, RtcwEnt* ents,
                        const std::vector<const RtcwSpawnPairs*>& all, int32_t level_ms);
 
 // A character's (or the player's) use of `entity` with its body at `user_at`, holding `keys`
-// (the keys stat). `named`: through a thing that names the door, which opens one locked to that.
+// (the keys stat). A thing that names the door opens one locked to that; used by nobody, no lock
+// holds, not even one for good.
 RtcwDoorUse rtcw_door_use(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const float user_at[3],
                           int32_t keys, RtcwDoorManner manner, int32_t level_ms,
-                          bool named = false);
+                          RtcwDoorBy by = RtcwDoorBy::kHand);
 // The map itself uses door `entity` with nobody behind it, as a script's order through a relay at
 // `from` does: no lock holds it, one open waits anew, one under way turns back. True when it opens.
 bool rtcw_door_by_map(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const float from[3],

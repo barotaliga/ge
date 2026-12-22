@@ -5,17 +5,21 @@
 //
 // - **The plan** (`rtcw_tester_plan`): a level's steps in order, off its way through the map: reach
 //   the trigger that sets off a name, reach a place, use a named thing (a door, or a switch by its
-//   name or by what it sets off), or be carried to a place by what he stands on. A step is done
-//   when the player's box touches the trigger, comes within `kNear` of the place, the door has
-//   moved or the switch was pressed. What a plan names and the level lacks is a fault.
-// - **Shut off**: when no way leads to the step's place he tries the switches he can get to, the
-//   nearest first, and waits `kSeeMs` for what each does. When there is none to try, or the step's
+//   name or by what it sets off), stand on a lift, be carried to a place by what he stands on,
+//   break a named thing, kill a named character where he is or lie in wait for him at a place, and
+//   go quietly or not. A step is done when the player's box touches the trigger, comes within
+//   `kNear` of the place, the door has moved, the switch was pressed, the thing is broken or the
+//   character dead. What a plan names and the level lacks is a fault.
+// - **Shut off**: when no way leads to the step's place he tries the switches he can get to, and
+//   the places that unlock a door for whoever comes there, the nearest first, and waits `kSeeMs`
+//   for what each does. When there is none to try, or the step's
 //   trigger still sleeps, he hunts whoever of the enemy is left and can be got at, as many a level
 //   opens its next part by the fallen.
 // - **Moving**: along the way his own pathfinder finds (rtcw_tester_way.hpp) to the step's place;
 //   an enemy he only has a knife for, and things worth having near by, come first (a thing with no
 //   way to it, a long one, one up a ladder, or not had in `kWantsMs`, he gives up on for a while).
-//   Badly hurt he remembers what heals a long way off. Off an edge and beside a deep fall he goes
+//   Badly hurt he remembers what heals a long way off, and near his end he runs for it out of a
+//   fight. Off an edge and beside a deep fall he goes
 //   slowly, and his speed across the way is held down so that he stays on it.
 // - **What bars the way**: a shut door ahead is looked at and used (the use key let go between
 //   presses), and he waits out of its swing till it stands open; something that breaks is shot,
@@ -24,7 +28,8 @@
 // - **Fighting** (rtcw_tester_fight.hpp): the nearest enemy he sees is faced at `kTurn` degrees a
 //   second and shot at the head with the gun for the distance. Near by he steps from side to side,
 //   far off he crouches and holds still, one too far or that nothing hurts he shoots at in passing,
-//   and with an empty clip or badly hurt he goes out of sight.
+//   and with an empty clip or badly hurt he goes out of sight. What takes many rounds gets the big
+//   gun, a giant a rocket from far off, and from what runs at him with its hands he backs away.
 // - **Whoever runs him** may save the level and copy him, and go on from both when he dies, as the
 //   `rtcw-play` lab does; `waits_until` then makes him take his time, so that he does not do the
 //   same again.
@@ -43,18 +48,31 @@
 
 #include "core/prng.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_tester_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_tester_way.hpp"
 
 namespace shooters_edge::server {
 
-enum class RtcwTesterGoal : uint8_t { kTrigger, kPlace, kUse, kRide, kKill };
+enum class RtcwTesterGoal : uint8_t {
+  kTrigger,
+  kPlace,
+  kUse,
+  kBoard,
+  kRide,
+  kBreak,
+  kKill,
+  kSnipe,
+  kQuiet,
+  kLoud
+};
 
 struct RtcwTesterStep {
   RtcwTesterGoal goal = RtcwTesterGoal::kPlace;
-  // The trigger's target, a door's name, a switch's name or target, the name of the character he is
-  // to kill; a place's is for people.
+  // The trigger's target, a door's name, a switch's or breakable's name or target, a character's
+  // name, the script of the lift he boards; a place's is for people.
   std::string_view name;
-  sh::Vec3f at;  // the place; where to stand to use a thing, when anywhere beside it will not do
+  sh::Vec3f at;  // the place; which of two triggers; where to stand to break a thing or to lie in
+                 // wait, or to use one when anywhere beside it will not do
 };
 
 // The way through the campaign's level `map`; empty when none is written down.
@@ -73,14 +91,16 @@ struct RtcwTester {
   size_t way_at = 0;
   sh::Vec3f way_lo, way_hi;  // where it leads
   // The thing lying about that he goes for, and those he gave up on.
-  int32_t wants = -1, wants_since = 0;
+  int32_t wants = -1, wanted = -1, wants_for = 0;  // the last he wanted, and for how long
   std::vector<RtcwTesterGivenUp> given_up;
   int32_t ask_again_at = 0, feel_again_at = 0;
   sh::Vec3f view;  // degrees
   sh::Vec3f stood;
   int32_t stood_since = 0;           // level ms he has been about `stood`
   int32_t quiet_since = 0;           // level ms he last saw an enemy
-  int32_t step_since = 0;            // level ms the step was begun
+  int32_t step_since = 0;            // level ms the step was begun, or last got on with
+  int32_t prey_health = 0;           // the health left in the one the step is after (0: not seen yet)
+  int32_t awake = -1;                // the trigger he is after, when it could go off a moment ago
   int32_t enemy = -1;                // whom he fights: a client slot
   int32_t enemy_left = 0;            // his health
   int32_t fought = -1, seen_at = 0;  // whom he fought last, and the level ms he last saw him
@@ -110,6 +130,7 @@ struct RtcwTester {
   int32_t hunts_until = 0;   // level ms: the step is shut off, and he hunts meanwhile
   int32_t waits_until = 0;   // level ms he stands still till, by whoever runs him
   bool checked = false;      // the plan's names were looked up
+  RtcwTesterManner manner = RtcwTesterManner::kLoud;  // how he goes about it, by the plan
   int32_t cut_again = 0;     // when he next asks for the scene he watches to end
   int32_t lost = 0;          // times he found no way, and those in a row now
   int32_t lost_running = 0;

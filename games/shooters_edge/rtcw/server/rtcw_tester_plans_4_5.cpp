@@ -74,7 +74,7 @@ constexpr std::array<RtcwTesterStep, 22> kSwf = {{
     {Goal::kTrigger, "action9", {}},
     {Goal::kKill, "loper2", {}},
     {Goal::kKill, "loper3", {}},
-    {Goal::kPlace, "past the turning door", {256, -930, 344}},
+    {Goal::kPlace, "past the turning door", {300, -930, 344}},
     {Goal::kTrigger, "action11", {}},
     {Goal::kUse, "t106", {}},
     {Goal::kTrigger, "action12", {}},

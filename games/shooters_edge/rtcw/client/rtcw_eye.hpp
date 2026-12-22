@@ -4,7 +4,7 @@
 //   RtcwEye eye;                                        // once a level
 //   rtcw_eye_land(eye, RtcwFall::kSoft, ps.origin, now_ms);   // as the events come
 //   rtcw_eye_step(eye, 8, now_ms);
-//   rtcw_eye_shot(eye, ps.weapon, ps.origin, rng, now_ms);
+//   rtcw_eye_shot(eye, ps.weapon, ps.origin, rng, now_ms, single);
 //   const RtcwEyeView view = rtcw_eye_view(eye, feel, {.ps = &ps, .now_ms = now_ms}, rng);
 //   rtcw_held_place(ps.weapon, view.weapon);            // the held weapon follows it
 //
@@ -86,8 +86,9 @@ enum class RtcwFall : uint8_t { kSoft, kHurt10, kHurt15, kHurt25, kHurt50 };
 
 void rtcw_eye_land(RtcwEye& eye, RtcwFall fall, const float (&at)[3], int32_t now_ms);
 void rtcw_eye_step(RtcwEye& eye, float height, int32_t now_ms);
+// `rocks`: the campaign's rocket launcher also shakes who fires it; a match's does not.
 void rtcw_eye_shot(RtcwEye& eye, int32_t weapon, const float (&at)[3], ge::core::Rng& rng,
-                   int32_t now_ms);
+                   int32_t now_ms, bool rocks = true);
 // A blast that shakes the player `distance` units off; none past 1024.
 void rtcw_eye_blast(RtcwEye& eye, float distance, ge::core::Rng& rng);
 // A rumble the level sends: the view jumps up or down by up to `pitch` and to a side by up to `yaw`

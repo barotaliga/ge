@@ -378,12 +378,12 @@ void hear_move(RtcwGameRules& r, int slot, int32_t events_before, int32_t button
 // A door used by `user` in `manner`, with what the characters hear of it: a swinging one opening
 // (at its hinge), or one found locked (at `locked_at`).
 void use_door(RtcwGameRules& r, int32_t entity, int32_t user, RtcwDoorManner manner,
-              sh::Vec3f locked_at, bool named = false) {
+              sh::Vec3f locked_at, RtcwDoorBy by = RtcwDoorBy::kHand) {
   const sh::Vec3f at = r.game.ents[size_t(user)].r.origin;
   const float user_at[3] = {at.x, at.y, at.z};
   const RtcwDoorUse came = rtcw_door_use(r.door_parts, r.game.ents.data(), entity, user_at,
                                          r.game.clients[size_t(user)].stats[gc::kRtcwStatKeys],
-                                         manner, r.game.level_time, named);
+                                         manner, r.game.level_time, by);
   const bool kicked = manner == RtcwDoorManner::kKicked;
   // A character lets a locked door be without a sound; only a player's hand or foot rattles it.
   const bool player = (r.game.ents[size_t(user)].r.sv_flags & kRtcwSvCast) == 0;
@@ -417,9 +417,11 @@ void open_named_doors(RtcwGameRules& r) {
       const sh::Vec3f at = r.game.ents[size_t(d.by < 0 ? d.entity : d.by)].r.origin;
       const float from[3] = {at.x, at.y, at.z};
       rtcw_door_by_map(r.door_parts, r.game.ents.data(), d.entity, from, r.game.level_time);
-      continue;
+    } else if (rtcw_is_body(r, d.user)) {
+      use_door(r, d.entity, d.user, d.manner, {}, RtcwDoorBy::kNamed);
+    } else {
+      use_door(r, d.entity, 0, d.manner, {}, RtcwDoorBy::kNobody);
     }
-    use_door(r, d.entity, rtcw_is_body(r, d.user) ? d.user : 0, d.manner, {}, true);
   }
   r.breaks.doors.clear();
 }
@@ -787,6 +789,7 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
     rtcw_match_script_frame(r);
   }
   rtcw_missiles_frame(r);
+  r.game.single() ? rtcw_fires_frame(r) : rtcw_match_flames_frame(r);
   r.game.single() ? rtcw_mounted_frame(r) : rtcw_match_guns_frame(r);
   rtcw_switches_frame(r);
   rtcw_fittings_frame(r);
@@ -894,6 +897,7 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& asked) {
       (r.game.single() || !rtcw_match_watch(r, slot, pressed))) {
     std::vector<int32_t> touched;
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
+    r.aim_was[size_t(slot)] = r.game.clients[size_t(slot)].aim_spread;
     rtcw_recoil(r, slot, cmd);
     constexpr int32_t kFreshMs = 20000;
     if (seat.tireless) r.game.clients[size_t(slot)].sprint_time = kFreshMs;
