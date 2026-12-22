@@ -178,7 +178,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 715 (291 at rank 1, 
 | ent.corona | corona | a light corona of color and scale; flag START_OFF | game | missing | rank 2:  |
 | ent.test_gas | test_gas | a test gas cloud | game | missing | rank 3:  |
 | ent.script_model_med | script_model_med | a scripted model for animating and moving; flags TriggerSpawn Solid | game | missing | rank 1:  |
-| ent.script_mover | script_mover | a scripted brush moved by its script; modelscale; flags TRIGGERSPAWN SOLID EXPLOSIVEDAMAGEONLY | game | missing | rank 1:  |
+| ent.script_mover | script_mover | a scripted brush moved by its script; modelscale; flags TRIGGERSPAWN SOLID EXPLOSIVEDAMAGEONLY | game | partial | rank 1: rtcw/server/rtcw_game_rules.cpp stands it as the map says, solid or not, waiting or not; what the script does with it is rtcw_script_mover.hpp; breaking it is missing |
 | ent.script_multiplayer | script_multiplayer | holds a multiplayer map's script; not drawn | game | missing | rank 3:  |
 | ent.script_camera | script_camera (not spawnable) | a camera for script cinematics; defined but absent from the spawn table, so a map's copy is dropped | game | missing | rank 3: dead entity, kept for fidelity |
 | ent.props_ExploPart | props_ExploPart (not spawnable) | a model part thrown by an explosion; defined but absent from the spawn table | game | missing | rank 3: dead entity |
@@ -191,80 +191,80 @@ Amounts in brackets are per game skill (g_gameskill 0 to 3).
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| item.pickup_rule | picking up | items are taken by the activate key; with the client's cg_autoactivate on they are taken on touch; activate on an item forces the next touch to take it; dead players take nothing | game | missing | rank 1:  |
-| item.no_respawn | no respawn in single player | single player items never come back unless spawnflag 8 (RESPAWN); otherwise key 4 s, armor 25, health 35, ammo 40, holdable 60, powerup 120 | game | missing | rank 1:  |
-| item.flags | item spawnflags | SUSPENDED (no drop to floor), SPIN, PERSISTANT (clipboards stay in the world), RESPAWN; a targeted item stays hidden until used | game | missing | rank 2:  |
+| item.pickup_rule | picking up | items are taken by the activate key; with the client's cg_autoactivate on they are taken on touch; activate on an item forces the next touch to take it; dead players take nothing | game | done | rtcw/server/rtcw_game_items.hpp |
+| item.no_respawn | no respawn in single player | single player items never come back unless spawnflag 8 (RESPAWN); otherwise key 4 s, armor 25, health 35, ammo 40, holdable 60, powerup 120 | game | done | rtcw/server/rtcw_game_items.hpp |
+| item.flags | item spawnflags | SUSPENDED (no drop to floor), SPIN, PERSISTANT (clipboards stay in the world), RESPAWN; a targeted item stays hidden until used | game | done | rtcw/server/rtcw_game_items.hpp |
 | item.stand | stand key | picks the item's model frame for placement | game | missing | rank 3:  |
-| item.multistage | multi-stage items | health, ammo and powerups with several models are used up in stages, the last leaving a spent model (the meal's plate) | game | missing | rank 2:  |
-| item.drop | dropped items | items thrown by the dead or the player stay 30 s | game | missing | rank 2:  |
-| item.skill_amounts | amounts by skill | health and ammo amounts come from the per-skill column; a count key overrides | game | partial | the by-skill column in rtcw/defs/rtcw_sp_items.hpp; giving by it missing (rank 1 for the rest) |
-| item.item_clipboard | item_clipboard | a note that, when activated, pauses and opens a popup menu named by message (clip_interrogation, clip_codeddispatch, clip_alertstatus); key gives a notebook page; flag PERSISTANT keeps it | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_treasure | item_treasure ("Treasure Item") | a treasure; counts toward the level's treasure tally and sends mission stats; any model | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_health_small | item_health_small ("Small Health") | heals [10 10 5 5], may go over max health up to double | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_health | item_health ("Med Health") | heals [25 25 15 15] up to max | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_health_large | item_health_large ("Large Health") | heals [50 50 30 20] up to max | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_health_turkey | item_health_turkey ("Hot Meal") | a two-stage meal: [45 35 25 15] then 15, leaving the plate | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_health_breadandmeat | item_health_breadandmeat ("Cold Meal") | a two-stage meal: [30 30 20 15] then 10, leaving the plate | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_health_wall_box | item_health_wall_box ("Health") | a wall health box, 25 on every skill, not spinning | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.item_health_wall | item_health_wall ("Health") | a wall health cabinet, [25 25 15 15], staged | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.item_stamina_stein | item_stamina_stein ("Stamina") | no-fatigue powerup, 25 s added, capped at 60 s | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.item_stamina_brandy | item_stamina_brandy ("Stamina") | no-fatigue 25 s (cap 60) and 10 health | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.item_armor_body | item_armor_body ("Flak Jacket") | 75 armor, armor capped at 100 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.item_armor_body_hang | item_armor_body_hang ("Flak Jacket") | the hanging flak jacket, 75 armor, no spin | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.item_armor_head | item_armor_head ("Armored Helmet") | 25 armor | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_pickup | weapon pickup rule | a weapon gives itself and 4 to its full clip of ammo at random (count overrides, negative gives none); the first copy fills the clip; a second Colt becomes Dual Colts; Snooper gives the .30 rifle with it, FG42 its scope, Sniper Scope the Mauser | game | missing | rank 1:  |
-| item.weapon_knife | weapon_knife ("Knife") | the knife | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_luger | weapon_luger ("Luger") | Luger pistol, 9mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_mauserRifle | weapon_mauserRifle ("Mauser Rifle") | bolt rifle, 7.92mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_thompson | weapon_thompson ("Thompson") | Thompson, .45 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_sten | weapon_sten ("Sten") | silenced Sten, 9mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_akimbo | weapon_akimbo ("Dual Colts") | two Colts, .45 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_colt | weapon_colt ("Colt") | Colt pistol, .45 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_mp40 | weapon_mp40 ("MP40") | MP40, 9mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_fg42 | weapon_fg42 ("FG42 Paratroop Rifle") | FG42, 7.92mm, with its scope mode | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_silencer | weapon_silencer ("sp5 pistol") | the silenced Luger mode, 9mm in the Luger's clip | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_panzerfaust | weapon_panzerfaust ("Panzerfaust") | rocket launcher | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_grenadelauncher | weapon_grenadelauncher ("Grenade") | German stick grenades | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_grenadepineapple | weapon_grenadepineapple ("Pineapple") | American pineapple grenades | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_dynamite | weapon_dynamite ("Dynamite Weapon") | dynamite | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_venom | weapon_venom ("Venom") | Venom gun, 12.7mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_flamethrower | weapon_flamethrower ("Flamethrower") | flamethrower, fuel | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_tesla | weapon_tesla ("Tesla Gun") | Tesla gun, cells | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_sniperScope | weapon_sniperScope ("Sniper Scope") | the scoped Mauser, 7.92mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_snooperrifle | weapon_snooperrifle ("Snooper Rifle") | the night-sight .30 rifle, .30cal | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.weapon_fg42scope | weapon_fg42scope ("FG42 Scope") | the FG42's scoped mode | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
+| item.multistage | multi-stage items | health, ammo and powerups with several models are used up in stages, the last leaving a spent model (the meal's plate) | game | done | rtcw/defs/rtcw_sp_pickup.hpp, rtcw/server/rtcw_game_items.hpp |
+| item.drop | dropped items | items thrown by the dead or the player stay 30 s | game | done | rtcw/server/rtcw_game_items.hpp (they stay for good in single player) |
+| item.skill_amounts | amounts by skill | health and ammo amounts come from the per-skill column; a count key overrides | game | done | rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_clipboard | item_clipboard | a note that, when activated, pauses and opens a popup menu named by message (clip_interrogation, clip_codeddispatch, clip_alertstatus); key gives a notebook page; flag PERSISTANT keeps it | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_treasure | item_treasure ("Treasure Item") | a treasure; counts toward the level's treasure tally and sends mission stats; any model | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health_small | item_health_small ("Small Health") | heals [10 10 5 5], may go over max health up to double | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health | item_health ("Med Health") | heals [25 25 15 15] up to max | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health_large | item_health_large ("Large Health") | heals [50 50 30 20] up to max | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health_turkey | item_health_turkey ("Hot Meal") | a two-stage meal: [45 35 25 15] then 15, leaving the plate | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health_breadandmeat | item_health_breadandmeat ("Cold Meal") | a two-stage meal: [30 30 20 15] then 10, leaving the plate | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health_wall_box | item_health_wall_box ("Health") | a wall health box, 25 on every skill, not spinning | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_health_wall | item_health_wall ("Health") | a wall health cabinet, [25 25 15 15], staged | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_stamina_stein | item_stamina_stein ("Stamina") | no-fatigue powerup, 25 s added, capped at 60 s | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_stamina_brandy | item_stamina_brandy ("Stamina") | no-fatigue 25 s (cap 60) and 10 health | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_armor_body | item_armor_body ("Flak Jacket") | 75 armor, armor capped at 100 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_armor_body_hang | item_armor_body_hang ("Flak Jacket") | the hanging flak jacket, 75 armor, no spin | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.item_armor_head | item_armor_head ("Armored Helmet") | 25 armor | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_pickup | weapon pickup rule | a weapon gives itself and 4 to its full clip of ammo at random (count overrides, negative gives none); the first copy fills the clip; a second Colt becomes Dual Colts; Snooper gives the .30 rifle with it, FG42 its scope, Sniper Scope the Mauser | game | done | rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_knife | weapon_knife ("Knife") | the knife | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_luger | weapon_luger ("Luger") | Luger pistol, 9mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_mauserRifle | weapon_mauserRifle ("Mauser Rifle") | bolt rifle, 7.92mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_thompson | weapon_thompson ("Thompson") | Thompson, .45 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_sten | weapon_sten ("Sten") | silenced Sten, 9mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_akimbo | weapon_akimbo ("Dual Colts") | two Colts, .45 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_colt | weapon_colt ("Colt") | Colt pistol, .45 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_mp40 | weapon_mp40 ("MP40") | MP40, 9mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_fg42 | weapon_fg42 ("FG42 Paratroop Rifle") | FG42, 7.92mm, with its scope mode | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_silencer | weapon_silencer ("sp5 pistol") | the silenced Luger mode, 9mm in the Luger's clip | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_panzerfaust | weapon_panzerfaust ("Panzerfaust") | rocket launcher | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_grenadelauncher | weapon_grenadelauncher ("Grenade") | German stick grenades | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_grenadepineapple | weapon_grenadepineapple ("Pineapple") | American pineapple grenades | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_dynamite | weapon_dynamite ("Dynamite Weapon") | dynamite | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_venom | weapon_venom ("Venom") | Venom gun, 12.7mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_flamethrower | weapon_flamethrower ("Flamethrower") | flamethrower, fuel | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_tesla | weapon_tesla ("Tesla Gun") | Tesla gun, cells | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_sniperScope | weapon_sniperScope ("Sniper Scope") | the scoped Mauser, 7.92mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_snooperrifle | weapon_snooperrifle ("Snooper Rifle") | the night-sight .30 rifle, .30cal | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.weapon_fg42scope | weapon_fg42scope ("FG42 Scope") | the FG42's scoped mode | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
 | item.weapon_gauntlet | weapon_gauntlet ("Gauntlet") | a leftover entry kept in the list | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
 | item.NOT_weapon_garandRifle | NOT_weapon_garandRifle | the .30 rifle's unscoped mode, not placeable by that name | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
 | item.weapon_monster_attack | weapon_monster_attack1 / 2 / 3 ("MonsterAttack1..3") | the monsters' own attacks as weapons, no pickup | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
 | item.weapon_mortar | weapon_mortar ("nopickup(WP_MORTAR)") | the mortar, no pickup | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.ammo_9mm_small | ammo_9mm_small ("9mm Rounds") | [32 24 16 16] 9mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_9mm | ammo_9mm ("9mm") | [64 48 32 32] 9mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_9mm_large | ammo_9mm_large ("9mm Box") | [96 64 48 48] 9mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_45cal_small | ammo_45cal_small (".45cal Rounds") | [30 20 15 15] .45 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_45cal | ammo_45cal (".45cal") | [60 45 30 30] .45 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_45cal_large | ammo_45cal_large (".45cal Box") | [90 60 45 45] .45 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_792mm_small | ammo_792mm_small ("7.92mm Rounds") | [16 12 8 8] 7.92mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_792mm | ammo_792mm ("7.92mm") | [32 24 16 16] 7.92mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_792mm_large | ammo_792mm_large ("7.92mm Box") | [48 32 24 24] 7.92mm | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_30cal_small | ammo_30cal_small (".30cal Rounds") | [5 2 2 2] .30cal | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.ammo_30cal | ammo_30cal (".30cal") | [5 5 5 5] .30cal | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.ammo_30cal_large | ammo_30cal_large (".30cal Box") | [10 10 10 5] .30cal | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.ammo_127mm | ammo_127mm ("12.7mm") | [100 75 50 50] Venom rounds | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_grenades | ammo_grenades ("Grenades") | [5 4 3 3] stick grenades | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_grenades_american | ammo_grenades_american ("Pineapples") | [5 4 3 3] pineapples | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_dynamite | ammo_dynamite ("Dynamite") | 1 dynamite | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_cell | ammo_cell ("Cell") | [100 75 50 50] Tesla cells | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_fuel | ammo_fuel ("Fuel") | [100 75 50 50] flamethrower fuel | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
-| item.ammo_panzerfaust | ammo_panzerfaust ("Panzerfaust Rockets") | [4 3 2 2] rockets | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
+| item.ammo_9mm_small | ammo_9mm_small ("9mm Rounds") | [32 24 16 16] 9mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_9mm | ammo_9mm ("9mm") | [64 48 32 32] 9mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_9mm_large | ammo_9mm_large ("9mm Box") | [96 64 48 48] 9mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_45cal_small | ammo_45cal_small (".45cal Rounds") | [30 20 15 15] .45 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_45cal | ammo_45cal (".45cal") | [60 45 30 30] .45 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_45cal_large | ammo_45cal_large (".45cal Box") | [90 60 45 45] .45 | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_792mm_small | ammo_792mm_small ("7.92mm Rounds") | [16 12 8 8] 7.92mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_792mm | ammo_792mm ("7.92mm") | [32 24 16 16] 7.92mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_792mm_large | ammo_792mm_large ("7.92mm Box") | [48 32 24 24] 7.92mm | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_30cal_small | ammo_30cal_small (".30cal Rounds") | [5 2 2 2] .30cal | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_30cal | ammo_30cal (".30cal") | [5 5 5 5] .30cal | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_30cal_large | ammo_30cal_large (".30cal Box") | [10 10 10 5] .30cal | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_127mm | ammo_127mm ("12.7mm") | [100 75 50 50] Venom rounds | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_grenades | ammo_grenades ("Grenades") | [5 4 3 3] stick grenades | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_grenades_american | ammo_grenades_american ("Pineapples") | [5 4 3 3] pineapples | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_dynamite | ammo_dynamite ("Dynamite") | 1 dynamite | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_cell | ammo_cell ("Cell") | [100 75 50 50] Tesla cells | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_fuel | ammo_fuel ("Fuel") | [100 75 50 50] flamethrower fuel | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.ammo_panzerfaust | ammo_panzerfaust ("Panzerfaust Rockets") | [4 3 2 2] rockets | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
 | item.ammo_monster_attack1 | ammo_monster_attack1 ("MonsterAttack1") | ammo for the monster attack, no pickup | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.holdable_wine | holdable_wine ("1921 Chateau Lafite") | 3 bottles at once; used from the inventory, heals 25 up to max | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 2 for the rest) |
-| item.holdable_stamina | holdable_stamina ("Added Stamina") | used, gives 60 s of no fatigue | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.holdable_book1 | holdable_book1 ("Venom Tech Manual") | used, opens book popup 1 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.holdable_book2 | holdable_book2 ("Project Book") | used, opens book popup 2 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.holdable_book3 | holdable_book3 ("Dr. Zemph's Journal") | used, opens book popup 3 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.team_CTF_redflag | team_CTF_redflag ("Red Flag") | team flag (multiplayer leftover) | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.team_CTF_blueflag | team_CTF_blueflag ("Blue Flag") | team flag (multiplayer leftover) | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 3 for the rest) |
-| item.key_binocs | key_binocs ("Binoculars") | binoculars, an inventory item the player zooms with | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp (data only); spawning and picking up missing (rank 1 for the rest) |
+| item.holdable_wine | holdable_wine ("1921 Chateau Lafite") | 3 bottles at once; used from the inventory, heals 25 up to max | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp; using one from the inventory missing (rank 2) |
+| item.holdable_stamina | holdable_stamina ("Added Stamina") | used, gives 60 s of no fatigue | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp; using one from the inventory missing (rank 2) |
+| item.holdable_book1 | holdable_book1 ("Venom Tech Manual") | used, opens book popup 1 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp; using one from the inventory missing (rank 2) |
+| item.holdable_book2 | holdable_book2 ("Project Book") | used, opens book popup 2 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp; using one from the inventory missing (rank 2) |
+| item.holdable_book3 | holdable_book3 ("Dr. Zemph's Journal") | used, opens book popup 3 | game | partial | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp; using one from the inventory missing (rank 2) |
+| item.team_CTF_redflag | team_CTF_redflag ("Red Flag") | team flag (multiplayer leftover) | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.team_CTF_blueflag | team_CTF_blueflag ("Blue Flag") | team flag (multiplayer leftover) | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
+| item.key_binocs | key_binocs ("Binoculars") | binoculars, an inventory item the player zooms with | game | done | its row in rtcw/defs/rtcw_sp_items.hpp, given by rtcw/defs/rtcw_sp_pickup.hpp |
 | item.keys | keys by number | a key item sets a bit in the player's keys, which doors, target_lock and target_relay test; the numbered keys were cut, binoculars is the only key item left, so map keys are scripted (key -1 locks) | game | missing | rank 2:  |
 
 ## Weapons
@@ -827,7 +827,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | end.stats | mission stats | a config string the client's stats screen reads: hours, minutes and seconds played, objectives met of needed, secrets found of total, treasure found of total, attempts | game | done | rtcw/server/rtcw_campaign.hpp (rtcw_mission_stats: the line and whether the level can be left) |
 | end.stats_freeze | stats screen freeze | while g_missionStats holds a value the player's movement and buttons are ignored | game | missing | rank 2:  |
 | end.secrets | secrets | each foundsecret in the AI scripts adds one to the level's total when parsed; running it counts one found | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp counts the total off the blocks read (the lab: 42 on the campaign maps); found counts come with the frame |
-| end.treasure | treasure | each treasure item placed adds one to the total; picking one up counts one found | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp counts the treasure placed (the lab: 67); pickups come with the frame |
+| end.treasure | treasure | each treasure item placed adds one to the total; picking one up counts one found | game | done | rtcw/server/rtcw_campaign.hpp counts the treasure placed, rtcw/server/rtcw_game_items.hpp the found |
 | end.playtime | play time | the player's time on the level, aged each save and stats update, kept across loads (g_totalPlayTime) and reset on a new level | game | partial | rank 2: rtcw/server/rtcw_campaign.hpp ages it in steps past a second, not while leaving; kept across loads with saves |
 | end.attempts | attempts | starts at 1 on a new level, one more for each load | game | partial | rank 2: rtcw/server/rtcw_campaign.hpp shows attempts + 1; counting loads comes with saves |
 | end.reload_states | reload states | g_reloading's states: next map waiting, next map, failed, end game; checked each frame after the delay | game | done | rtcw/server/rtcw_campaign.hpp (RtcwLeaving and rtcw_mission_tick, the mark cleared 1100 ms after a load) |
