@@ -2,7 +2,8 @@
 # compiles (ci.yml's `linux-gcc` and `se-alone`) restore the newest cache main saved, and compile
 # again whatever changed since. ci.yml's own run on main cannot keep it fresh: those runs wait for
 # one another, and each takes half an hour of Windows and macOS. This one only compiles, on Linux,
-# and saves: nothing it finds fails a change (the queue compiled the same tree a moment before).
+# and saves, with the whole tree's compile spread over four runners
+# (tools/queue-build.sh) so the cache is minutes behind main: nothing it finds fails a change (the queue compiled the same tree a moment before).
 name: cache
 
 on:
@@ -14,61 +15,98 @@ permissions:
   contents: read
   actions: write  # deleting the caches a newer one replaces
 
+# Dispatched on another branch it does all but the save: how a change to this file is tried.
 # A push that lands while one is compiling waits as the one pending run, on the newest tree.
 concurrency:
-  group: cache-main
+  group: cache-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  CXX: g++
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+  CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
+  CCACHE_BASEDIR: ${{ github.workspace }}
+  CCACHE_MAXSIZE: 1200M
+
 jobs:
-  compile:
-    name: compile (${{ matrix.games }})
+  # A quarter of the whole tree's objects each. A share hands over every cache entry it read or made.
+  share:
+    name: compile (${{ matrix.share }}/4)
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 45
     strategy:
-      fail-fast: false
       matrix:
-        games: [all, q1, q3, rtcw]
-    env:
-      KEY: ${{ matrix.games == 'all' && 'ccache-ubuntu-24.04-g++-release' || format('ccache-se-alone-{0}', matrix.games) }}
-      CXX: g++
-      CMAKE_C_COMPILER_LAUNCHER: ccache
-      CMAKE_CXX_COMPILER_LAUNCHER: ccache
-      CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
-      CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_MAXSIZE: ${{ matrix.games == 'all' && '1200M' || '400M' }}
+        share: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/linux-setup
       - uses: actions/cache/restore@v4
         with:
           path: .cache/ccache
-          key: ${{ env.KEY }}-${{ github.sha }}
-          restore-keys: |
-            ${{ env.KEY }}-
+          key: ccache-ubuntu-24.04-g++-release-${{ github.sha }}
+          restore-keys: ccache-ubuntu-24.04-g++-release-
       - run: ccache --zero-stats
-      - name: Build everything
-        if: matrix.games == 'all'
-        run: cmake --preset release && cmake --build --preset release
-      - name: Build Shooter's Edge with one game's module
-        if: matrix.games != 'all'
-        run: make se-alone GAME=${{ matrix.games }}
-      - if: ${{ !cancelled() }}
-        run: ccache --show-stats
-      - if: ${{ !cancelled() }}
-        uses: actions/cache/save@v4
+      - run: cmake --preset release
+      - run: tools/queue-build.sh used ${{ matrix.share }} 4 "$RUNNER_TEMP/entries"
+      - run: ccache --show-stats
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cache-share-${{ matrix.share }}
+          path: ${{ runner.temp }}/entries
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+
+  # The four shares put together are one tree's cache, with nothing left over from older trees. It
+  # is saved only when all four are there: a cache missing a quarter would replace a whole one.
+  save:
+    name: save (all)
+    needs: share
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cache-share-*
+          path: ${{ runner.temp }}/entries
+          merge-multiple: true
+      - name: Unpack the shares
+        run: |
+          mkdir -p .cache/ccache
+          for t in "$RUNNER_TEMP"/entries/*.tar; do tar -xf "$t" -C .cache/ccache; rm "$t"; done
+          du -sh .cache/ccache
+      - if: github.ref == 'refs/heads/main'
+        uses: ./.github/actions/save-ccache
+        with:
+          name: ccache-ubuntu-24.04-g++-release
+
+  # Shooter's Edge with one game's module, which `se-alone` reads.
+  alone:
+    name: compile (${{ matrix.games }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        games: [q1, q3, rtcw]
+    env:
+      CCACHE_MAXSIZE: 400M
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/linux-setup
+      - uses: actions/cache/restore@v4
         with:
           path: .cache/ccache
-          key: ${{ env.KEY }}-${{ github.sha }}
-      # The repository's caches share 10 GB, and past it GitHub drops the longest unread, the daily
-      # run's among them: the two newest of this row are kept (a queue run may be reading the older).
-      - name: Delete the caches this one replaces
-        if: ${{ !cancelled() }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          gh api -X GET "repos/$REPO/actions/caches" -f key="$KEY-" -f ref=refs/heads/main \
-            -f sort=created_at -f direction=desc -f per_page=100 --jq '.actions_caches[2:][].id' |
-            while read -r id; do
-              gh api -X DELETE "repos/$REPO/actions/caches/$id" > /dev/null || true
-            done
+          key: ccache-se-alone-${{ matrix.games }}-${{ github.sha }}
+          restore-keys: ccache-se-alone-${{ matrix.games }}-
+      - run: ccache --zero-stats
+      - run: make se-alone GAME=${{ matrix.games }}
+      - if: ${{ !cancelled() }}
+        run: ccache --show-stats
+      - if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        uses: ./.github/actions/save-ccache
+        with:
+          name: ccache-se-alone-${{ matrix.games }}

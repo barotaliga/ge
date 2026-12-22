@@ -538,7 +538,7 @@ size_t seen_lights(Scene& scene) {
   };
   std::vector<Box> lamps;
   for (size_t si = 0; si < scene.face_runs.size() && si < scene.map.surfaces.size(); ++si) {
-    const auto [first, count] = scene.face_runs[si];
+    const uint32_t first = scene.face_runs[si][0], count = scene.face_runs[si][1];
     if (count < 3 || a.levels.empty()) continue;
     const DrawVertex& v0 = scene.vertices[scene.indices[first]];
     if (v0.kind == uint32_t(kSky) || v0.kind == uint32_t(kHidden)) continue;

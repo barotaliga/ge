@@ -62,7 +62,6 @@ void MusicPlayer::play(const std::string& path, bool loop) {
   }
   want_ = path;
   paused_ = false;
-  pause_now_ = false;
   cut_ = true;
   auto job = std::make_unique<Job>();
   job->path = path;
@@ -85,21 +84,16 @@ void MusicPlayer::play(const std::string& path, bool loop) {
 
 void MusicPlayer::stop() {
   want_.clear();
-  paused_ = pause_now_ = false;
+  paused_ = false;
   cut_ = true;
 }
 
 void MusicPlayer::pause() {
   if (want_.empty() || paused_) return;
   paused_ = true;
-  pause_now_ = true;
 }
 
-void MusicPlayer::resume() {
-  if (!paused_) return;
-  paused_ = false;
-  pause_now_ = true;
-}
+void MusicPlayer::resume() { paused_ = false; }
 
 std::string MusicPlayer::take_error() { return std::exchange(error_, {}); }
 
@@ -108,7 +102,7 @@ int64_t MusicPlayer::position(const Synth& synth) const {
   const double played = (synth.now_s() - started_at_) * now_->left.rate;
   int64_t at = started_frame_ + static_cast<int64_t>(played < 0 ? 0 : played);
   const int64_t n = now_->left.frames();
-  if (n > 0 && loop_) at %= n;
+  if (n > 0 && voices_loop_) at %= n;
   return at > n ? n : at;
 }
 
@@ -123,6 +117,7 @@ void MusicPlayer::start(Synth& synth, int64_t from) {
   p.gain = gain_ * kMusicLevel;
   p.loop = loop_ ? Loop::whole : Loop::once;
   p.from = from;
+  p.keep = true;
   p.pan = -1;
   left_ = synth.sample(now_->left, p, bus_);
   p.pan = 1;
@@ -130,6 +125,7 @@ void MusicPlayer::start(Synth& synth, int64_t from) {
   started_at_ = synth.now_s();
   started_frame_ = from;
   sent_gain_ = gain_;
+  voices_loop_ = loop_;
 }
 
 void MusicPlayer::frame(Synth& synth) {
@@ -148,8 +144,7 @@ void MusicPlayer::frame(Synth& synth) {
     if (j.path == want_ && !now_ && i + 1 == jobs_.size()) {  // the latest ask: it plays
       if (j.track) {
         now_ = std::move(j.track);
-        if (!paused_) start(synth, 0);
-        paused_frame_ = 0;
+        paused_frame_ = 0;  // started below, or when it is resumed
       } else {
         error_ = j.error;
         want_.clear();
@@ -157,14 +152,17 @@ void MusicPlayer::frame(Synth& synth) {
     }
     jobs_.erase(jobs_.begin() + static_cast<std::ptrdiff_t>(i));
   }
-  if (pause_now_ && now_) {
-    pause_now_ = false;
-    if (paused_) {
-      paused_frame_ = position(synth);
-      silence(synth, 0.05f);
-    } else {
-      start(synth, paused_frame_);
-    }
+  // What sounds against what is asked, so a pause and a resume between two frames, or either while
+  // the file still decodes, leave one pair of voices at the right place.
+  if (now_ && paused_ && left_.valid()) {
+    paused_frame_ = position(synth);
+    silence(synth, 0.05f);
+  } else if (now_ && !paused_ && !left_.valid()) {
+    start(synth, paused_frame_);
+  } else if (now_ && !paused_ && voices_loop_ != loop_) {  // the same file asked again, to loop now
+    const int64_t at = position(synth);
+    silence(synth, 0.05f);
+    start(synth, at);
   }
   if (now_ && !paused_ && left_.valid() && gain_ != sent_gain_) {
     synth.sample_set(left_, gain_ * kMusicLevel, -1, 0.05f);

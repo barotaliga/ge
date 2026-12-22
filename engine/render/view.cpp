@@ -175,6 +175,16 @@ CameraMatrices camera_matrices(const FrameView& view, double aspect) {
   return c;
 }
 
+bool box_in_view(const CameraMatrices& m, const double eye[3], const double lo[3],
+                 const double hi[3]) {
+  for (const auto& p : m.planes) {
+    double most = p[3];  // the plane's distance to the box's corner farthest inside it
+    for (int k = 0; k < 3; ++k) most += p[k] * ((p[k] > 0 ? hi[k] : lo[k]) - eye[k]);
+    if (most < 0) return false;
+  }
+  return true;
+}
+
 double depth_distance(const CameraMatrices& m, double ndc_x, double ndc_y, float depth) {
   if (!(depth > 0)) return std::numeric_limits<double>::infinity();
   const float clip[4] = {static_cast<float>(ndc_x), static_cast<float>(ndc_y), 1.0f, 1.0f};

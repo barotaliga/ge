@@ -71,12 +71,22 @@ struct BspCull {
   uint32_t eye_leaf = 0;
   uint32_t in_set = 0;  // chunks in the potentially visible set
   std::vector<uint8_t> seen;
+  // Three rows of a bit a chunk (bsp_cull.wgsl's pvs): in the set, a light of the moment's
+  // reaching it, the sky (`sky_seen`, when this frame lights by it).
   std::vector<uint32_t> bits;
+  uint32_t solid = 0;              // the solid faces, the first chunks
+  std::vector<uint32_t> sky_seen;  // a bit a chunk: a solid face the sky may light (face_reach.hpp)
   // The map's visibility seeing on into its water (brush/map.hpp's `see_into_water`), made the
   // first frame a see-through water asks for it.
   std::vector<uint8_t> into_water;
   bool into_water_made = false;
 };
+
+// Whether a sky face of this frame's set can be on screen (after prepare_bsp_cull; `planes` as
+// box_may_show's). True too where the set is no answer: an eye in the solid or outside the map sees
+// past the faces.
+bool sky_may_show(const BspCull& cull, const Scene& scene, const float planes[5][4],
+                  const double eye[3]);
 
 // What the last frame's cull did, in chunks (faces).
 struct CullStats {
@@ -108,8 +118,12 @@ void create_bsp_cull_targets(gpu::Device& device, BspCull& cull,
 // `facing_only`: no set, frustum or pyramid; only the faces turned away are left out (a lab's
 // reference picture). `no_frustum` (r_nocull): no frustum or pyramid; `no_world` (r_drawworld 0):
 // no face of the world's, only the brush models'.
+// `moment`: the lights of the moment's (x y z, their reach; metres), and `sky`, the sky lit in real
+// time: what parts the solid faces by class (FaceClass).
 struct CullAsks {
   bool facing_only = false, no_frustum = false, no_world = false;
+  std::span<const std::array<float, 4>> moment = {};
+  bool sky = false;
 };
 void prepare_bsp_cull(gpu::Device& device, BspCull& cull, const Scene& scene, const double eye[3],
                       bool pyramid, bool pvs = true, std::span<const uint8_t> areas = {},
@@ -118,8 +132,19 @@ void prepare_bsp_cull(gpu::Device& device, BspCull& cull, const Scene& scene, co
 void encode_bsp_cull(const BspCull& cull, const gpu::PipelineSet& pipelines,
                      render::FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                      const wgpu::BindGroup& frame, int phase);
+// THE SOLID FACES BY THE LIGHT THAT CAN REACH THEM (face_reach.hpp), each class a draw of its own
+// beside the solid kind's (which draws them all): `plain` neither the sky in real time nor a light
+// of the moment's, `sky` the sky alone, `moment` a light of the moment's (and the sky or not).
+enum class FaceClass : int { plain = 0, sky = 1, moment = 2 };
+inline constexpr int kFaceClasses = 3;
+inline constexpr int kCullDraws = kKinds + kFaceClasses;  // a phase's draws
 // A phase's draw for kind `k`: the offset of its indirect arguments in `args`.
-inline uint64_t cull_args_at(int phase, int kind) { return uint64_t(phase * kKinds + kind) * 20; }
+inline uint64_t cull_args_at(int phase, int kind) {
+  return uint64_t(phase * kCullDraws + kind) * 20;
+}
+inline uint64_t cull_args_at(int phase, FaceClass c) {
+  return cull_args_at(phase, kKinds + int(c));
+}
 
 // r_showtris: the line ends (three floats each, two a line) of every triangle's edges in this
 // frame's set (`culled`; else every face but the removed brush models'), the sky's left out, round

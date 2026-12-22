@@ -67,6 +67,7 @@ TEST(admin_ban_is_kept_in_the_file_and_the_log_hides_the_password) {
     CHECK_MSG(l.find("secret") == std::string::npos, "the log shows the password: " + l);
     kick |= l.find("kick 1 Bo") != std::string::npos;
     ban |= l.find("ban 2 Cy") != std::string::npos;
+    // Refused by the list, not by the session, or a ban that ends or is taken off would hold on.
     refused |= l.find("(banned)") != std::string::npos;
     left |= l.find("disconnect 1 kicked") != std::string::npos;
   }

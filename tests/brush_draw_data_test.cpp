@@ -522,7 +522,7 @@ TEST(a_38_map_s_lamps_glow_in_their_bright_texels_and_a_flowing_face_slides) {
   const auto look = [&](const ba::Scene& s, const std::string& name) {
     Seen out;
     for (size_t si = 0; si < s.map.surfaces.size(); ++si) {
-      const auto [first, count] = s.face_runs[si];
+      const uint32_t first = s.face_runs[si][0], count = s.face_runs[si][1];
       if (count < 3 || s.map.textures[s.map.surfaces[si].texture].name != name) continue;
       const ba::DrawVertex& v = s.vertices[s.indices[first]];
       const size_t row = size_t(v.rect[1] + 4) * s.textures.width;
@@ -677,7 +677,7 @@ TEST(a_texture_with_an_alternate_cycle_carries_a_head_naming_it) {
   CHECK_MSG(ba::load_scene(pack, "maps/button.bsp", grey_palette(), &s, &error), error);
   const auto first_vertex = [&](const std::string& name) -> const ba::DrawVertex* {
     for (size_t si = 0; si < s.map.surfaces.size(); ++si) {
-      const auto [first, count] = s.face_runs[si];
+      const uint32_t first = s.face_runs[si][0], count = s.face_runs[si][1];
       if (count >= 3 && s.map.textures[s.map.surfaces[si].texture].name == name)
         return &s.vertices[s.indices[first]];
     }
@@ -858,7 +858,7 @@ TEST(a_liquid_s_face_is_cut_on_the_ripple_grid_and_every_other_face_is_left) {
     ++liquid;
     more += cut.face_runs[si][1] > plain.face_runs[si][1] ? 1 : 0;
     // Each piece is a fan from its middle: the cut face lies in the same plane, the same kind.
-    const auto [first, count] = cut.face_runs[si];
+    const uint32_t first = cut.face_runs[si][0], count = cut.face_runs[si][1];
     const float level = cut.vertices[cut.indices[first]].pos[1];
     for (uint32_t i = first; i < first + count; ++i) {
       const ba::DrawVertex& v = cut.vertices[cut.indices[i]];
@@ -1074,7 +1074,7 @@ TEST(a_46_maps_teleporter_field_carries_the_way_down_from_its_top) {
     int tops = 0, feet = 0, marked = 0;
     for (size_t si = 0; si < s.map.surfaces.size(); ++si) {
       if (!br::portal_field_name(s.map.textures[s.map.surfaces[si].texture].name)) continue;
-      const auto [first, count] = s.face_runs[si];
+      const uint32_t first = s.face_runs[si][0], count = s.face_runs[si][1];
       float foot = 1e30f, top = -1e30f;
       for (uint32_t i = first; i < first + count; ++i) {
         const float y = s.vertices[s.indices[i]].pos[1];

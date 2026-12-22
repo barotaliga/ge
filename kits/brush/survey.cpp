@@ -34,6 +34,24 @@ bool sky_face_near(const Map& map, const Leaf& l, const float p[3], float pad) {
   return false;
 }
 
+// The leaf point `p` lies in, and into `same` how many further steps of `stride` surely stay in
+// it: each plane passed on the way down says how many it takes to reach it, less one, so rounding
+// never carries a step over.
+uint32_t leaf_ahead(const Map& map, const float p[3], const double stride[3], int* same) {
+  int32_t at = map.models.empty() ? 0 : map.models[0].head_node;
+  double least = 1e9;
+  for (size_t steps = 0; at >= 0 && steps <= map.nodes.size(); ++steps) {
+    const Node& n = map.nodes[size_t(at)];
+    const Plane& pl = map.planes[n.plane];
+    const float d = pl.n[0] * p[0] + pl.n[1] * p[1] + pl.n[2] * p[2] - pl.d;
+    const double nearer = pl.n[0] * stride[0] + pl.n[1] * stride[1] + pl.n[2] * stride[2];
+    if ((d >= 0) == (nearer < 0) && nearer != 0) least = std::min(least, std::abs(d / nearer));
+    at = n.child[d >= 0 ? 0 : 1];
+  }
+  *same = std::max(int(least) - 1, 0);
+  return at < 0 ? uint32_t(-(int64_t(at) + 1)) : 0;
+}
+
 }  // namespace
 
 Cell march(const Map& map, const double from[3], const double dir[3], double reach, double step,
@@ -42,11 +60,13 @@ Cell march(const Map& map, const double from[3], const double dir[3], double rea
   const float start[3] = {float(from[0]), float(from[1]), float(from[2])};
   uint32_t last = leaf_at(map, start);
   const auto steps = static_cast<int>(reach / step + 1e-9);
-  for (int k = 1; k <= steps; ++k) {
+  const double stride[3] = {dir[0] * step, dir[1] * step, dir[2] * step};
+  int same = 0;  // steps ahead still in the leaf just looked at
+  for (int k = 1; k <= steps; k += 1 + same) {
     const double s = step * k;
     const float p[3] = {float(from[0] + dir[0] * s), float(from[1] + dir[1] * s),
                         float(from[2] + dir[2] * s)};
-    const uint32_t li = leaf_at(map, p);
+    const uint32_t li = leaf_ahead(map, p, stride, &same);
     if (li >= map.leaves.size()) return Cell::empty;
     const Cell c = leaf_cell(map, map.leaves[li]);
     if (c == Cell::sky) return Cell::sky;

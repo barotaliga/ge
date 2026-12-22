@@ -210,6 +210,69 @@ look is at 45 dB under dm3's water and 60 dB and up in every other view but one 
 | Where a texel's four neighbours lie together in the atlas, the sampler blends them, not four loads | `bsp.wgsl` |
 | The figures' shadows look only at the map's lights with a figure in the way, and ask about pools once a pixel, only when a light lies in one | `bsp.wgsl`, `bsp_draw_prepare.cpp` |
 
+THE FACES SORTED BY THE LIGHT THAT CAN REACH THEM (M124). The same lesson a face at a time: the
+moment's lights (a flash, a blast, a glowing shot) and the sky in real time were in the shader of
+every face, and a face neither can reach paid for both. The cull now parts the solid faces in three
+runs (`FaceClass`), each drawn by the shortest entry that lights it right. The same demos and Mac,
+`--stride=24`, three runs each of base and change in turn:
+
+| Frame (GPU span, median ms) | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| Before | 7.92 | 8.12 | 5.89 |
+| After | 6.82 | 7.52 | 5.44 |
+| of it the map's faces (`bsp`) | 2.52 → 1.86 | 2.83 → 2.18 | 1.74 → 1.44 |
+| of it the figures' shadows (`bsp.figures`) | 0.99 → 0.82 | 0.87 → 0.77 | 0.66 → 0.54 |
+
+| What changed | Where |
+| --- | --- |
+| Each solid face drawn with the moment's lights only where one reaches its box from its lit side, with the sky only where its leaf can see one by the map's visibility, else with neither | `brush/app/face_reach.cpp`, `bsp_cull.wgsl`, `bsp.wgsl` |
+| The moment's lights read off the light grid's list for the pixel's cell, each one's place tested before the whole of it is read (Quake II's demo has 10 to 32 a frame) | `bsp.wgsl` |
+| The lights whose figures throw shadows in a short list of their own in the frame's uniforms, not found among all the map's lights at each pixel | `bsp.wgsl`, `bsp_draw_prepare.cpp` |
+
+The sorting costs the CPU 0.05 to 0.15 ms a frame (`bsp.cull`), which the graphics card's time hides.
+
+Tried and left out, for the figures' shadows: a draw a face, a draw a light, a cone's volume drawn
+for each light, and a compute pass that picks the 8 x 8 tiles a shadow can fall in (it costs 0.8 ms
+to find them, and the pass that draws only them is no shorter: 1.2 ms slower in Quake). The pictures:
+the classic look the same byte for byte in Quake and Quake II; the modern look too, but for 0.07%
+of the pixels on e1m1, a strip over a door in a room no sky can be seen from, which no longer shows
+the sky's light leaking in.
+
+NO SKY DRAWN WHERE NONE SHOWS (M124). The far land, the sky, its clouds, the veil over them and the
+fix-up of the depth each cross the whole picture, in a room with no window as under the open sky.
+A frame now asks whether a sky face of the eye's visible set lies within the view (`sky_may_show`;
+yes where the set is no answer: an eye in the solid), and with none leaves all five out. The same
+demos and Mac, `--stride=24`, medians of three runs each of base and change in turn:
+
+| Frame (GPU span, median ms) | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| Before | 6.97 | 7.51 | 5.35 |
+| After | 6.25 | 6.23 | 5.26 |
+| Average fps | 360 → 378 | 266 → 292 | 241 → 240 |
+
+Quake III's skies are its materials', so only the fix-up goes there. 27 modern stills (dm2, dm3, e1m1,
+base1, q2dm1) and their classic pairs are the same byte for byte.
+
+Tried and left out: both cull phases' faces in one pass over the depth already laid (no gain), and
+one cull phase with no depth pyramid (0.1 ms of 6, less where a map is deep).
+
+THE CPU'S HALF (M124). Found with macOS's `sample` over `se-timedemo --look=modern --size=480,270`,
+where the frame waits on the CPU; the pictures differ by no more than two runs of one build do. At
+2560x1440 on the M3 Max, `--stride=24`, two runs each of base and change in turn (the lab's
+`cpu by zone`, medians, and its average fps):
+
+| Frame | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| The world's CPU time, ms | 1.21 → 1.13 | 2.20 → 1.90 | 2.76 → 2.57 |
+| of it the map's prepare (`world.bsp`) | 0.24 → 0.23 | 0.71 → 0.50 | 0.79 → 0.57 |
+| Average fps | 358 → 364 | 224 → 267 | 225 → 243 |
+
+| What changed | Where |
+| --- | --- |
+| A light's casters merged into its four cones by each cone's best partner, kept between merges, not by asking every pair again each time: up to 77 bodies and pieces a light in Quake II's demo, a third of its CPU frame at a small size. The same cones to the bit (both ways run side by side over 2000 lights in Quake II's demo and 2000 in Quake III's) | `brush/app/casters.cpp` |
+| A figure far from a light's way to a model passed over by its sphere before its capsule is worked out (`well_clear`) | `shooters_edge/app/effects.cpp` |
+| A march through the map (is the sky open over this smoke) steps over what cannot leave the leaf it is in | `brush/survey.cpp` |
+
 ## Shooter's Edge's start and map loads
 
 Measured on the M3 Max (Metal), release build, the remastered packs with their enhanced cache, a

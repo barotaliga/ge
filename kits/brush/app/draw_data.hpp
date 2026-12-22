@@ -299,6 +299,8 @@ struct Scene {
   double full_light = 1;
   std::vector<uint32_t> indices;
   // Each map surface's run of `indices` (first, count; 0 0 a surface not drawn), for the cull.
+  // Read the two apart (`run[0]`, `run[1]`), never `const auto [first, count] = face_runs[i]`: MSVC
+  // 14.52 loads the copied pair as one 64-bit word and indexes `indices` with all of it.
   std::vector<std::array<uint32_t, 2>> face_runs;
   // Each brush model's run of `vertices` (first, end; 0 0 a model with nothing drawn), [0] the
   // world's: a moving model's faces are moved by their run (bsp_draw.hpp's `set_movers`).

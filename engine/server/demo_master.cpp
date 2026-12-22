@@ -77,7 +77,10 @@ std::string demo_master_url(std::string_view setting) {
 
 void demo_master_set(DemoMaster& m, const std::string& setting, const fs::path& game_dir,
                      std::vector<std::string>& lines) {
-  if (m.on && setting == m.setting) return;
+  // The server asks every frame: a setting it could not use is told once, not each time.
+  if (m.asked && setting == m.setting && game_dir == m.game_dir) return;
+  m.asked = true;
+  m.game_dir = game_dir;
   if (m.sending) gn::http_cancel(m.fetch);
   m.sending = false;
   m.on = false;

@@ -78,7 +78,9 @@ enum class RtcwCastFunc : uint8_t {
   kAmbush,       // it waits, hidden, for its enemy to come back
   kAvoidDanger,  // it runs from a danger and stays away while it lasts
   kFlush,        // it throws a grenade after an enemy out of sight
-  kKick          // it runs to a grenade to kick it back
+  kKick,         // it runs to a grenade to kick it back
+  kRoll,         // it rolls out of its enemy's aim
+  kOwnMove       // a monster's own move (rtcw_campaign_blows.hpp)
 };
 // How it carries itself: its own way, walking or crouching.
 enum class RtcwStride : uint8_t { kOwn, kWalk, kCrouch };

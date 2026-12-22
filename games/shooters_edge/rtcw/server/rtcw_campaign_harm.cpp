@@ -161,6 +161,7 @@ RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hu
   const auto at = static_cast<size_t>(hurt.slot);
   int32_t& health = game.clients[at].stats[gc::kRtcwStatHealth];
   RtcwLife& life = c.lives[at];
+  c.guards[at] = RtcwGuard::kNone;
   RtcwFatal hit;
   hit.character = cast->setup.character;
   hit.now = game.level_time;

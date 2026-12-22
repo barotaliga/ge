@@ -337,7 +337,19 @@ void voice_talker_receive(VoiceTalker& t, uint16_t seq, uint16_t clock, uint8_t 
                           const uint8_t* frame, size_t size, int64_t now_us) {
   t.stats.received++;
   t.stats.bytes += size;
-  if (t.stats.received == 1) {
+  // Numbers that fall far back are not late frames but another voice: a new player on the seat, or
+  // the same one started again. Its buffer begins afresh, or it would be mute until it had said as
+  // much as the one before.
+  const bool another = t.stats.received > 1 && seq_diff(seq, t.last_seq) < -kVoiceAnother;
+  if (another) {
+    for (VoiceSlot& s : t.slots) s.full = false;
+    t.playing = false;
+    t.fresh = true;
+    t.raise = false;
+    t.missing = 0;
+    t.transit_count = t.transit_at = 0;
+  }
+  if (t.stats.received == 1 || another) {
     t.last_seq = seq;
     t.last_clock = clock;
     t.first_us = now_us;
@@ -353,7 +365,7 @@ void voice_talker_receive(VoiceTalker& t, uint16_t seq, uint16_t clock, uint8_t 
   t.transit[t.transit_at] = now_us - t.first_us - spoken * kFrameUs;
   t.transit_at = (t.transit_at + 1) % 64;
   t.transit_count = std::min(t.transit_count + 1, 64);
-  if (t.stats.spurts > 0 && seq_diff(seq, t.next) < 0) {
+  if (t.stats.spurts > 0 && !t.fresh && seq_diff(seq, t.next) < 0) {
     t.stats.late++;
     t.raise = true;
     return;
@@ -392,6 +404,7 @@ VoicePulled voice_talker_pull(VoiceTalker& t, const VoiceConfig& c, float* pcm, 
     }
     t.target = target;
     t.playing = true;
+    t.fresh = false;
     t.next = first.seq;
     t.missing = 0;
     t.stats.spurts++;

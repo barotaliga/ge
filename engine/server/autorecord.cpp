@@ -215,7 +215,12 @@ bool series_keep(SeriesKeeper& k, const std::string& ged_path, const std::string
     k.loose.clear();
   } else {
     if (!replay::series_entry(stem_of(ged_path), ged, out, error)) return false;
+    std::error_code sized;
+    const auto was = fs::file_size(k.series, sized);
     if (!write_all(k.series, out, true)) {
+      // Half an entry at the end would spoil every match added after it.
+      std::error_code ec;
+      if (!sized) fs::resize_file(k.series, was, ec);
       error = "cannot add to the series " + k.series + ": check the disk";
       return false;
     }

@@ -588,6 +588,9 @@ struct GpuBsp {
   // r_raytrace's shadows at half resolution (BspDraw::rays): each slot's history kept (1) or not
   // (three a row, xyz), [0][3] the slots filled, [1][3] 1 when "bsp.rays" ran this frame.
   float rays_keep[2][4];
+  // The map's lights that throw a figure's shadow (pool_info's w of them), two rows each: the place
+  // and reach; the row in the frame's lights, the casters' cube's row, a caster's nearest to it.
+  float figure_lights[kCasterLights * 2][4];
 };
 
 struct BspDraw;
@@ -631,6 +634,10 @@ WorldLook world_look(const BspDraw& d);
 uint32_t looks_staged(const BspDraw& d);
 uint32_t world_draw(const BspDraw& d);
 uint32_t world_live(const BspDraw& d);
+// Whether the staged frame's solid faces are drawn by what light can reach them (bsp_cull.hpp's
+// FaceClass, `p_modern` a class): the modern look, culled on the GPU, no rays (their bounce lands
+// on every face).
+bool world_classed(const BspDraw& d);
 
 // Whether the map's faces are also culled by the depth pyramid (two phases: last frame's pyramid,
 // then this frame's after the early draw). Not in the classic look: its cheap faces cost less to
@@ -828,6 +835,9 @@ struct BspDraw {
   // never reached (`live_faces`: the scene has some).
   std::array<uint32_t, kWorldLooks> p_draw{}, p_liquid{}, p_traced{};
   uint32_t p_live = gpu::PipelineSet::kNone, p_live_traced = gpu::PipelineSet::kNone;
+  // The modern look's faces a FaceClass: without the moment's lights and the sky in real time,
+  // without the lights, whole (its `p_draw`).
+  std::array<uint32_t, kFaceClasses> p_modern{};
   bool live_faces = false;
   uint32_t looks_made = 0;
   mutable uint32_t looks_missed = 0;  // the sets a frame asked for in vain, each said once
@@ -880,6 +890,10 @@ struct BspDraw {
   // Over the lightmaps: each dynamic light's cube (its first layer, -1 none) and the cube's far,
   // m, so the lightmaps' own path shadows it (bsp.wgsl's dynamic_light).
   std::vector<std::array<float, 2>> dynamic_cubes;
+  // This frame's: whether a sky face can be on screen (`sky_may_show`). When not, the passes that
+  // fill the sky's pixels have none: "bsp.sky" and "bsp.veil" are empty, and the caller may leave
+  // out its own (the far land, the sky, the clouds).
+  bool sky_shown = true;
   uint64_t culled_frames = 0;  // frames culled since the targets were made (0: no pyramid yet)
   // The scene's lava lights and teleporters' lights (made once).
   std::vector<PointLight> lava, slime, portals;

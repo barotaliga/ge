@@ -23,7 +23,7 @@ std::vector<TextureGlow> atlas_glows(const Scene& scene) {
   if (a.levels.empty()) return out;
   std::vector<bool> done(out.size(), false);
   for (size_t si = 0; si < scene.face_runs.size() && si < scene.map.surfaces.size(); ++si) {
-    const auto [first, count] = scene.face_runs[si];
+    const uint32_t first = scene.face_runs[si][0], count = scene.face_runs[si][1];
     const uint32_t tex = scene.map.surfaces[si].texture;
     if (count < 3 || tex >= out.size() || done[tex]) continue;
     done[tex] = true;

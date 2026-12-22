@@ -30,6 +30,7 @@ void begin_sample(SampleVoice& s, const Pcm& pcm, const SamplePlay& play, uint32
                   uint64_t order, int bus, int64_t start) {
   s = SampleVoice{};
   s.live = true;
+  s.keep = play.keep;
   s.id = id;
   s.order = order;
   s.pcm = &pcm;
