@@ -15,8 +15,10 @@
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_blows.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_grenade.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_roll.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 
 namespace shooters_edge::server {
@@ -496,12 +498,13 @@ bool rtcw_campaign_battle_start(const RtcwThinker& t) {
   for (int i = 0; facing && i < kMonsterAttacks; ++i) {
     const int32_t weapon = t.arms().weapon;
     if (!rtcw_cast_monster_attack(weapon)) break;
-    if (rtcw_cast_attack_of(t.cast.setup.character, weapon) != gc::RtcwCastAttack::kNone) {
+    const gc::RtcwCastAttack move = rtcw_cast_attack_of(t.cast.setup.character, weapon);
+    if (move != gc::RtcwCastAttack::kNone) {
       if (!rtcw_campaign_can_hit(t, m.enemy)) {
         rtcw_campaign_go_after(t);
         return true;
       }
-      ++t.c.waiting;  // its own move
+      if (rtcw_campaign_own_move_start(t, move)) return true;
     }
     t.arms().fired_at[static_cast<size_t>(weapon)] = t.now();
     choose(t, Choice::kPlain);
@@ -537,6 +540,9 @@ void rtcw_campaign_battle(const RtcwThinker& t) {
   else
     t.fight().crouch_until = 0;
   if (free && gives_way(t)) return;
+  if (t.attribute(A::kAggression) < 1 && rtcw_cast_in_aim(fighter(t, m.enemy)) &&
+      rtcw_campaign_dodges(t))
+    return;
   if (!clip_empty(t)) return rtcw_campaign_attack(t);
   if (rtcw_cast_arms_loaded(t.ps(), t.arms().weapon)) {
     t.fight().reloads = true;
@@ -601,6 +607,7 @@ void rtcw_campaign_fight_begins(const RtcwThinker& t) {
   RtcwFight& f = t.fight();
   if (m.enemy >= 0 && health_of(t.game, m.enemy) <= 0) m.enemy = -1;
   rtcw_campaign_mark_pain(t.game, t.c, t.slot);
+  if (t.c.cries[t.at()].due) rtcw_campaign_cries(t);
   f.attacks = f.reloads = false;
   // shooting from where it stands it stands up, unless it fights crouched
   const gc::RtcwCommand& last = t.c.cast_commands[t.at()];
@@ -642,6 +649,8 @@ void rtcw_campaign_fired(RtcwGame& game, RtcwCampaign& campaign, int32_t slot, i
   const float* at = game.clients[static_cast<size_t>(slot)].origin;
   const float range = rtcw_cast_shot_noise(weapon);
   if (range > 0) rtcw_campaign_noise(game, campaign, {slot, {at[0], at[1], at[2]}, range, false});
+  if (campaign.cast_in[static_cast<size_t>(slot)] >= 0)
+    campaign.cries[static_cast<size_t>(slot)].due = true;
 }
 
 }  // namespace shooters_edge::server
