@@ -12,18 +12,18 @@
 // - **A frame** (`rtcw_campaign_frame`): the mission's play time ages and its leaving mark moves
 //   on; the sight pass runs over the player and the joined characters in the entity space
 //   (rtcw_cast_watch.hpp: its script events go to the scripts at once, a friend's alarm changes
-//   the mood); each awake living joined character thinks (rtcw_campaign_think.hpp): in query it
-//   does only that, taking up the fight when it ends in combat; else, unless it is paused, it does
-//   what it is at (rest, chase, fight: rtcw_campaign_fight.hpp), looking out as part of it, what it
-//   turns to starting on the next frame; then its script runs on, which may hold it in its place
-//   or send it back there (rtcw_campaign_orders.hpp); then each
-//   scripted entity's script,
-//   in number order: each keeps what its run stood at as the frame began, carries on a move under
-//   way, and runs on (rtcw_script_run.hpp). Nothing runs while the mission's figures are on the
-//   screen. An event that runs to its end at once (most `spawn` events) puts the run back as it
-//   was, flags and all, so a move it started beside the script goes on as the entity's path alone,
-//   with nothing waiting on its arrival. Last, the characters due join: each is seated in its
-//   client slot (`rtcw_cast_seat`), its script made, and, unless it waits asleep, sent `spawn`.
+//   the mood); the player's script runs on; each awake living joined character thinks
+//   (rtcw_campaign_think.hpp): in query it does only that, taking up the fight when it ends in
+//   combat; else, unless it is paused, it does what it is at (rest, chase, fight:
+//   rtcw_campaign_fight.hpp), looking out as part of it, what it turns to starting on the next
+//   frame; then its script runs on, which may hold it in its place or send it back there
+//   (rtcw_campaign_orders.hpp); then each scripted entity's script, in number order: each keeps
+//   what its run stood at as the frame began, carries on a move under way, and runs on
+//   (rtcw_script_run.hpp). Nothing runs while the mission's figures are on the screen. An event
+//   that runs to its end at once (most `spawn` events) puts the run back as it was, flags and all,
+//   so a move it started beside the script goes on as the entity's path alone, with nothing waiting
+//   on its arrival. Last, the characters due join: each is seated in its client slot
+//   (`rtcw_cast_seat`), its script made, and, unless it waits asleep, sent `spawn`.
 // - **After a client's move** (`rtcw_campaign_moved`, called by the game after each single player
 //   move, the player's and each character's): rtcw_cast_block.hpp's after-move half; the brush
 //   movers a character is to use are left in `uses` for the game to use and clear.
@@ -32,9 +32,10 @@
 //   rtcw_cast_hear.hpp over the joined characters, whose look-out then has them look into it
 //   (rtcw_campaign_think.hpp).
 // - **What characters run from** (rtcw_campaign_danger.hpp): once everyone has looked, the weapons
-// in
-//   others' hands and fire on themselves; and the missiles under way, which the game reports each
-//   frame (`rtcw_campaign_missile`).
+//   in others' hands and fire on themselves; and the missiles under way, which the game reports
+//   each frame (`rtcw_campaign_missile`).
+// - **Hurt and killed** (rtcw_campaign_harm.hpp): the game tells each hit that hurt and each that
+//   left no health (`rtcw_campaign_hurt`, `rtcw_campaign_died`); the fallen neither think nor act.
 // - **The characters' commands**: last, every awake living joined character turns its view
 //   towards where it wants to look and makes its client's command (rtcw_cast_hands.hpp), left in
 //   `cast_commands` for the game's move to run, from the hands its move left (its stride and the
@@ -76,6 +77,7 @@
 #include "shooters_edge/rtcw/server/rtcw_cast_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hands.hpp"
+#include "shooters_edge/rtcw/server/rtcw_cast_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_idle.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_join.hpp"
@@ -112,6 +114,7 @@ struct RtcwCampaignCast {
   int32_t script = -1;      // its script once joined (none: no block)
   std::string name;         // its `ainame`
   std::string target_name;  // its spawner's, which it keeps
+  std::string target;       // what it uses as it dies
   RtcwCastSetup setup;
   RtcwScriptRead read;  // its block in the cast script
   int32_t world = 0;    // its bot map: 0 the small box's, 1 the large box's
@@ -143,12 +146,28 @@ struct RtcwUse {
   int32_t user = 0;  // the character's slot
 };
 
+// A weapon a dying character let go of, for the game to put in the world.
+struct RtcwDrop {
+  int32_t slot = 0;  // whose, lying where it fell
+  int32_t weapon = 0;
+};
+
 // A character held where it stands by its script's `wait`.
 struct RtcwHold {
   int32_t still_until = 0;  // ms: it does not move through this time
   int32_t back_until = 0;   // ms: it goes back to its place through this time
   bool goes_back = false;   // this frame it does
   ge::shooter::Vec3f at;    // its place
+};
+
+// What a character keeps of the grenades it throws and kicks back (times are ms of level time).
+struct RtcwToss {
+  int32_t flushed_at = 0;  // it last set about flushing its enemy out, or may from 3 s later
+  int32_t throws = 0;      // the grenade it takes in hand to throw, 0 while it looks for a throw
+  int32_t grenade = -1;    // the entity it went to kick back
+  int32_t bursts = 0;      // when that one does
+  bool foot_back = false;  // it is about to kick
+  bool kicked = false;
 };
 
 struct RtcwCampaign {
@@ -181,6 +200,10 @@ struct RtcwCampaign {
   std::array<RtcwHold, kRtcwWatchSlots> holds{};
   std::array<RtcwCover, kRtcwWatchSlots> covers{};
   std::array<RtcwDanger, kRtcwWatchSlots> dangers{};
+  std::array<RtcwLife, kRtcwWatchSlots> lives{};
+  std::array<RtcwToss, kRtcwWatchSlots> tosses{};
+  int32_t flushed_at = 0;     // ms: anyone last set about flushing an enemy out
+  int32_t kicked_at = 0;      // ms: anyone last went for a grenade, or gave one up
   int32_t spot_asked_at = 0;  // ms: one character a frame looks for a spot to attack from
   RtcwBlockShared block_shared;
   int32_t player_buttons = 0;  // of the player's last command: the game leaves them here
@@ -188,8 +211,9 @@ struct RtcwCampaign {
   // `cast_fresh` marks the slots given one this frame.
   std::array<gc::RtcwCommand, kRtcwGameClients> cast_commands{};
   std::array<bool, kRtcwGameClients> cast_fresh{};
-  // What characters' moves left to use; the game uses and clears them.
+  // What characters' moves and deaths left to use; the game uses and clears them.
   std::vector<RtcwUse> uses;
+  std::vector<RtcwDrop> drops;  // the game puts them in the world and clears them
 };
 
 // The level's scripts set up from its spawned entities (`level`, already in `game.sp`) and its two
@@ -236,6 +260,20 @@ struct RtcwMissile {
   std::string_view name;         // what scripts call it: `grenade`, `rocket`, `dynamite`
 };
 void rtcw_campaign_missile(RtcwGame& game, RtcwCampaign& campaign, const RtcwMissile& missile);
+
+// A hit by `attacker` (a client's slot, or the entity that did it) that took `take` from the client
+// in `slot`, told once its health is written: `rtcw_campaign_hurt` when it lives,
+// `rtcw_campaign_died` when it has none left, a fallen character's body hit again included.
+struct RtcwHurt {
+  int32_t slot = 0;
+  int32_t attacker = 0;
+  int32_t take = 0;
+  ge::shooter::Vec3f at;  // where it struck
+  bool blast = false;     // done by something thrown or fired, not by hand or bullet
+};
+void rtcw_campaign_hurt(RtcwGame& game, RtcwCampaign& campaign, const RtcwHurt& hurt);
+// What becomes of the body: its health is written back where the fall changed it.
+RtcwFall rtcw_campaign_died(RtcwGame& game, RtcwCampaign& campaign, const RtcwHurt& hurt);
 
 // The client in `slot` fired `weapon` this frame: its shot is heard as far as that weapon's is,
 // and a character's special attack waits from now.

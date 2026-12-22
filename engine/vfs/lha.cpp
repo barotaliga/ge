@@ -14,6 +14,7 @@
 // ge:test tests/vfs_lha_test.cpp
 #include "vfs/lha.hpp"
 
+#include <algorithm>
 #include <array>
 
 namespace ge::vfs {
@@ -164,7 +165,8 @@ bool read_c(BitIn& bits, const Code& pt, Code& code) {
 bool unpack_lh(std::span<const uint8_t> in, uint32_t size, int np, int pbit,
                std::vector<uint8_t>& out) {
   out.clear();
-  out.reserve(size);
+  // The size is the header's word for it: a damaged one is not worth its memory up front.
+  out.reserve(std::min(size_t(size), in.size() * 16));
   BitIn bits{in};
   Code pt;
   Code c_code;

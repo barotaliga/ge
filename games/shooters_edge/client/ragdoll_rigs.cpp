@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 namespace shooters_edge::client {
@@ -51,6 +52,42 @@ std::shared_ptr<const rg::Rig> derive(const std::vector<ge::core::Vec3>& track, 
   return rig;
 }
 
+// `fit_rig` on the body's vertices alone, every held piece then given the bone of the body's vertex
+// nearest it: a gun let go, or put from the hand to the back between two frames, would else drag
+// the limb it rode in the rest pose out of its place.
+rg::RigFit fit_around(const rg::Rig& rig, std::span<const ge::core::Vec3> verts,
+                      std::span<const HeldPiece> held, const rg::Frame& frame) {
+  std::vector<uint8_t> piece(verts.size(), 0);
+  for (size_t h = 0; h < held.size(); h++)
+    for (const uint32_t v : held[h].verts) piece[v] = uint8_t(h + 1);
+  rg::Rig bare;
+  bare.derived = rig.derived;
+  bare.anatomical = rig.anatomical;
+  bare.shape = rig.shape;
+  bare.parts = rig.parts;
+  bare.parent = rig.parent;
+  bare.part_of = rig.part_of;
+  bare.joint_rest = rig.joint_rest;
+  bare.joint_parts = rig.joint_parts;
+  bare.joint_part = rig.joint_part;
+  bare.size = rig.size;
+  std::vector<ge::core::Vec3> body;
+  for (size_t v = 0; v < verts.size(); v++) {
+    if (piece[v] != 0) continue;
+    bare.part.push_back(rig.part[v]);
+    bare.rest.push_back(rig.rest[v]);
+    body.push_back(verts[v]);
+  }
+  rg::RigFit fit = rg::fit_rig(bare, body, frame);
+  std::vector<uint8_t> all(verts.size(), 0);
+  for (size_t v = 0, b = 0; v < verts.size(); v++)
+    if (piece[v] == 0) all[v] = fit.bone[b++];
+  for (const HeldPiece& h : held)
+    for (const uint32_t v : h.verts) all[v] = all[h.near];
+  fit.bone = std::move(all);
+  return fit;
+}
+
 }  // namespace
 
 std::shared_ptr<const rg::Rig> ragdoll_rig_of(const ge::render::MorphModel& mesh, uint32_t frames) {
@@ -74,10 +111,12 @@ const rg::Rig* rig_now(const RigLater& later) {
 rg::Body figure_body(const rg::Shape& shape, const rg::Rig* rig,
                      std::span<const ge::core::Vec3> verts, std::span<const uint32_t> tris,
                      const rg::Frame& frame, const ge::core::Vec3& velocity,
-                     const rg::Settings& settings, double least_m, rg::Skin& skin) {
+                     const rg::Settings& settings, double least_m, rg::Skin& skin,
+                     std::span<const HeldPiece> held) {
   rg::Body body;
   if (rig != nullptr) {
-    const rg::RigFit fit = rg::fit_rig(*rig, verts, frame);
+    const rg::RigFit fit =
+        held.empty() ? rg::fit_rig(*rig, verts, frame) : fit_around(*rig, verts, held, frame);
     body = rg::make_body(rig->shape, fit.fit, velocity, settings);
     for (int32_t i = 0; i < body.points; i++)
       body.radius[size_t(i)] = std::max(body.radius[size_t(i)], least_m);

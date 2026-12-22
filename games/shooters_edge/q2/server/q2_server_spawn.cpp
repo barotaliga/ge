@@ -115,7 +115,7 @@ void register_cvars(Q2Server& s) {
                .flags = con::kServer,
                .help = "Whose physics the players' bodies take (running, friction, the air, the "
                        "landing, swimming, harm from a fall, the slide along walls and the steps "
-                       "climbed), from the next map (classic remix).",
+                       "climbed) (classic remix).",
                .kind = con::CvarKind::text,
                .values = "\"\": the game's own (the default); q1: Quake's; q3: Quake III Arena's"});
   s.cvars.add({.name = "sv_speedcheck",

@@ -15,6 +15,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_grenade.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_idle.hpp"
@@ -672,6 +673,10 @@ void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast
       return rtcw_campaign_ambush(t);
     case RtcwCastFunc::kAvoidDanger:
       return rtcw_campaign_avoid_danger(t);
+    case RtcwCastFunc::kFlush:
+      return rtcw_campaign_flush(t);
+    case RtcwCastFunc::kKick:
+      return rtcw_campaign_kick(t);
   }
   if (t.think().func == func &&
       rtcw_cast_head_looks(t.mood().enemy >= 0, t.attribute(gc::RtcwCastAttribute::kTactical),

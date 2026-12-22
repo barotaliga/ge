@@ -325,7 +325,10 @@ bool rcon_command(void* self, Features& f, int player, const std::vector<std::st
     said.append(l).push_back('\n');
     if (before) before(l);
   });
-  c.execute(run);
+  // Remote: a line that names a file keeps to the game's folders (console.hpp's Origin).
+  cn::Origin where;
+  where.remote = true;
+  c.execute(run, cn::Source::local, where);
   c.set_sink(before);
   feature_answer(f, player, said.empty() ? std::string("Done.") : said);
   return true;

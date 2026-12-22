@@ -143,6 +143,56 @@ TEST(a_full_link_resumes_where_it_stopped) {
   CHECK(l.watch[1].stream == slice(m.file, 0, m.starts.back()));
 }
 
+TEST(a_list_too_long_for_one_message_goes_in_parts_and_the_stream_follows) {
+  const Made m = make_stream(3, 3, 1000);
+  tv::Node n;
+  for (int i = 0; i < 3000; i++) {
+    const std::string at = std::to_string(i);
+    tv::LibraryFile file;
+    file.sha256 = std::string(64 - at.size(), 'a') + at;
+    file.name = "match " + at + ".ged";
+    file.game = "sample";
+    file.bytes = 1000;
+    tv::PlaylistEntry entry;
+    entry.sha256 = file.sha256;
+    entry.name = file.name;
+    entry.map = "hall";
+    entry.length_ms = 60000;
+    n.library.push_back(std::move(file));
+    n.playlist.entries.push_back(std::move(entry));
+  }
+  hello(n, 1, "ann");
+  CHECK(tv::tv_receive(n, 1, tv::tv_list()));
+  CHECK(tv::tv_receive(n, 1, tv::tv_playlist_ask()));
+  CHECK(tv::tv_feed(n, m.file, 0));
+  Links l;
+  l.room = 1;  // the link takes one message an update, none past what a net link holds
+  const tv::Send send = [&](int link, std::span<const uint8_t> b) {
+    return b.size() <= size_t{64} * 1024 && l.send()(link, b);
+  };
+  for (int i = 0; i < 200 && !l.watch[1].ended; i++) {
+    l.next_update();
+    tv::tv_update(n, 0, send);
+  }
+  const tv::Watch& w = l.watch[1];
+  CHECK_MSG(w.error.empty(), w.error);
+  CHECK(w.files.size() == 3000 && w.files.back().name == "match 2999.ged");
+  CHECK(w.playlist.entries.size() == 3000 && w.playlist.entries[7].map == "hall");
+  CHECK(w.ended);
+  CHECK(w.stream == slice(m.file, 0, m.starts.back()));
+  // Parts without end, and a part inside a part, are refused.
+  tv::Watch bad;
+  std::vector<uint8_t> more(tv::kPiece, 0);
+  more[0] = static_cast<uint8_t>(tv::Msg::part);
+  more[1] = 1;
+  int taken = 0;
+  while (taken < 1000 && tv::watch_receive(bad, more)) taken++;
+  CHECK(taken < 1000 && !bad.error.empty());
+  tv::Watch nested;
+  const auto part = static_cast<uint8_t>(tv::Msg::part);
+  CHECK(!tv::watch_receive(nested, std::vector<uint8_t>{part, 0, part, 0, 9}));
+}
+
 TEST(chat_goes_up_and_comes_down_and_relays_add_their_counts) {
   tv::Node n;
   Links l;

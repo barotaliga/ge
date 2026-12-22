@@ -69,6 +69,7 @@ void ServerRun::edit_off() {
 bool ServerRun::switch_mods() {
   switch_asked = false;
   std::string why;
+  const std::vector<std::string> was = cfg.mods;
   if (!server_switch_mods(con, cfg, c, asked, why)) {
     say(stdout, "mod: not switched: %s\n", why.c_str());
     return true;
@@ -92,9 +93,24 @@ bool ServerRun::switch_mods() {
   matches = MatchRecorder{};  // the next match is looked for from the new map's start
   server_close(s);
   sync_created(con, c, game, nullptr);
-  if (!server_open(s, game, c, c.offline ? nullptr : &sock, have_lan ? &lan : nullptr, why)) {
-    say(stderr, "%s: the match did not restart under the new mods: %s\n", game.binary, why.c_str());
-    return false;
+  const auto open = [&] {
+    return server_open(s, game, c, c.offline ? nullptr : &sock, have_lan ? &lan : nullptr, why);
+  };
+  if (!open()) {
+    // A folder that isn't there, or one the game cannot run: the server stays up on the mods it
+    // had, for one mistyped word must not end it.
+    say(stdout, "mod: %s did not start: %s\n",
+        cfg.mods.empty() ? "the base game" : joined(cfg.mods).c_str(), why.c_str());
+    if (!server_switch_mods(con, cfg, c, was, why)) {
+      say(stderr, "%s: the mods before did not come back: %s\n", game.binary, why.c_str());
+      return false;
+    }
+    sync_created(con, c, game, nullptr);
+    if (!open()) {
+      say(stderr, "%s: the match did not restart under the mods before either: %s\n", game.binary,
+          why.c_str());
+      return false;
+    }
   }
   std::string read;
   for (const std::string& f : cfg.read) read.append(read.empty() ? "" : " ").append(f);

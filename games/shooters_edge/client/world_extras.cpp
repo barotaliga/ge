@@ -256,9 +256,10 @@ void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& option
 // The body the water's views are drawn for this frame: with the eye in the water, the nearest
 // surface over it; else the one that fills the most of the view (pool_in_view), of those over
 // whose level the eye stands or under whose underside it stands (`underside`: a pool hung over
-// open air, seen from the air under it); none in sight, the nearest (-1: none drawn, or none
-// within reach). Not the nearest first: a pool behind the eye or past a wall took the mirror from
-// the one looked at, whose water then showed the room's flat light, bright patches in a dark hall.
+// open air, seen from the air under it); none of them found in sight, the
+// nearest that may be (pool_may_show; -1: none drawn, or none that may). Not the nearest first: a
+// pool behind the eye or past a wall took the mirror from the one looked at, whose water then
+// showed the room's flat light, bright patches in a dark hall.
 int view_body(const WorldExtras& x, const gr::FrameView& view, const float view_proj[16],
               int eye_in, bool& underside) {
   underside = false;
@@ -303,7 +304,9 @@ int view_body(const WorldExtras& x, const gr::FrameView& view, const float view_
     const double dz = std::max({s.staged.box[1] - view.eye[2], 0.0, view.eye[2] - s.staged.box[3]});
     const double dy = view.eye[1] - (over ? level : s.floor);
     const double d2 = dx * dx + dz * dz + dy * dy;
-    if (d2 < kReach2) pools.push_back({static_cast<int>(i), !over, d2});
+    if (d2 < kReach2 &&
+        ba::pool_may_show(x.scene->map, s.staged.box, over ? level : s.floor, view_proj, view.eye))
+      pools.push_back({static_cast<int>(i), !over, d2});
   }
   const Pool* best = nullptr;
   double most = 0;

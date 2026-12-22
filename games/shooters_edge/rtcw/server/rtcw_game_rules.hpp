@@ -57,6 +57,9 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_space.hpp"
 
 namespace shooters_edge::server {
@@ -140,6 +143,10 @@ struct RtcwGameRules {
   // Single player: the level's doors (rtcw_game_doors.hpp).
   RtcwDoors door_parts;
   int32_t noises = 0;  // single player: steps, landings and doors the characters could hear
+  // Single player: what each client's body took this frame, and the events told at places.
+  std::array<RtcwWounds, kRtcwGameClients> wounds{};
+  std::vector<RtcwTold> told;
+  std::vector<RtcwMissileInAir> missiles;  // single player: the charges thrown and launched
   std::vector<RtcwSpot> spots;
   int entity_count = 0;  // one past the highest entity number in use
   ge::core::Rng dice = ge::core::make_rng(1);

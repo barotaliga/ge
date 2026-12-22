@@ -30,6 +30,7 @@
 #include "console/console.hpp"
 #include "core/json_write.hpp"
 #include "core/num_text.hpp"
+#include "core/replace_file.hpp"
 #include "gamecli/commands.hpp"
 #include "server/config.hpp"
 #include "server/main.hpp"
@@ -181,7 +182,7 @@ std::string range_words(const con::Cvar& v) {
 
 std::string row_text(const con::Cvar& v) {
   return v.name + " = \"" + v.value + "\"" +
-         (v.is_default() ? "" : "  (default \"" + v.fallback + "\")") +
+         (v.is_default() ? "" : "  (default \"" + v.game_default() + "\")") +
          (v.help.empty() ? "" : "  " + v.help) + "\n";
 }
 
@@ -489,8 +490,7 @@ int cmd_server_set(Ctx& ctx) {
   if (!done) out += line + "\n";
   std::error_code ec;
   fs::create_directories(file.parent_path(), ec);
-  std::ofstream f(file, std::ios::binary);
-  if (!(f << out))
+  if (!core::replace_file(file, out))
     return refuse(ctx, 1, file.string() + " cannot be written", "check the folder's permissions");
   return answer(ctx,
                 json_obj({{"name", json_str(name)},
@@ -543,8 +543,7 @@ int format_file(Ctx& ctx, const con::Console& console, const fs::path& file, uin
                                             .pretty = ctx.has("pretty"),
                                             .defaults = ctx.has("defaults") ? flags : 0u});
   if (ctx.has("write") && tidy != text) {
-    std::ofstream f(file, std::ios::binary);
-    if (!(f << tidy))
+    if (!core::replace_file(file, tidy))
       return refuse(ctx, 1, file.string() + " cannot be written", "check the folder's permissions");
   }
   return answer(ctx,
@@ -596,8 +595,7 @@ int cmd_settings_import(Ctx& ctx) {
     if (fs::equivalent(file, out, ec))
       return refuse(ctx, 2, "--write names the file being imported",
                     "name a new file, then exec it from autoexec.cfg");
-    std::ofstream f(out, std::ios::binary);
-    if (!(f << ours))
+    if (!core::replace_file(out, ours))
       return refuse(ctx, 1, out + " cannot be written", "check the folder's permissions");
   }
   std::vector<std::string> rows;

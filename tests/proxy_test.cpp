@@ -291,6 +291,60 @@ TEST(a_datagram_sent_before_the_session_opens_arrives_once_it_does) {
     net::close_transport(*tr);
 }
 
+// The far proxy restarted under a player: the near one, no longer hearing it, asks for the session
+// again, and the game goes on over a link both ends start anew.
+TEST(a_restarted_far_proxy_takes_the_session_up_again) {
+  net::LinkConditions path;
+  path.latency_ms = 20;
+  net::SimNetwork sim = net::make_sim_network(7, path);
+  const net::Address near_at = net::sim_address(0, 27000), far_at = net::sim_address(1, 31000);
+  const net::Address server_at = net::sim_address(2, 27500);
+  net::Transport client, near_client, near_link, far_link, server;
+  net::open_sim_transport(client, sim, net::sim_address(0, 5000));
+  net::open_sim_transport(near_client, sim, near_at);
+  net::open_sim_transport(near_link, sim, net::sim_address(0, 27001));
+  net::open_sim_transport(far_link, sim, far_at);
+  net::open_sim_transport(server, sim, server_at);
+  px::ProxyConfig pc;
+  pc.seed = 11;
+  pc.link.pack = true;
+  px::ProxyNear near;
+  px::proxy_near_init(near, pc, near_client, near_link, far_at, server_at);
+  pc.allow = {server_at};
+  px::ProxyFar far;
+  uint16_t next_up = 40000;
+  const auto start_far = [&](uint64_t seed) {
+    pc.seed = seed;
+    px::proxy_far_init(far, pc, far_link, [&](net::Transport& t) {
+      return net::open_sim_transport(t, sim, net::sim_address(1, next_up++));
+    });
+  };
+  start_far(12);
+  int up = 0, down = 0;  // what each end got in the last two seconds
+  uint8_t buf[net::kMaxDatagram];
+  net::Address from;
+  for (int64_t now = 0; now < 10000000; now += 5000) {
+    if (now == 4000000) start_far(13);
+    if (now == 8000000) up = down = 0;
+    const auto d = snapshot(static_cast<int>(now / 20000), 60);
+    if (now % 20000 == 0) net::transport_send(client, near_at, d.data(), d.size(), now);
+    px::proxy_near_update(near, now);
+    px::proxy_far_update(far, now);
+    net::sim_advance(sim, now + 5000);
+    int n = 0;
+    while ((n = net::transport_receive(server, buf, sizeof buf, from, now + 5000)) >= 0) {
+      up++;
+      net::transport_send(server, from, buf, static_cast<size_t>(n), now + 5000);
+    }
+    while (net::transport_receive(client, buf, sizeof buf, from, now + 5000) >= 0) down++;
+  }
+  CHECK_MSG(up > 90 && down > 90, std::to_string(up) + " " + std::to_string(down));
+  CHECK(near.clients.size() == 1 && near.refused == 0);
+  px::proxy_far_close(far);
+  for (net::Transport* tr : {&client, &near_client, &near_link, &far_link, &server})
+    net::close_transport(*tr);
+}
+
 TEST(each_proxy_records_what_it_passes_as_a_replay_file) {
   px::TrialConfig c;
   c.seconds = 4;

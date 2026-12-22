@@ -1,0 +1,12 @@
+# The warden: a player figure of our own for Quake and QuakeWorld (`r_player_model warden`), a
+# battle-worn warrior in plate over mail and cloth in the player's colours, sculpted from distance
+# fields and posed on 26 bones into the 143 frames ../SPEC.md lists. Nothing of the game's own
+# figure is read by its builder. Built by `ge asset build warden`.
+builder: build.py
+source: sdf.py
+source: body.py
+source: rig.py
+source: moves.py
+source: charts.py
+source: paint.py
+budget-kib: 4096

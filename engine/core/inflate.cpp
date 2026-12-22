@@ -7,7 +7,9 @@
 // ge:test tests/lab_raster_test.cpp
 #include "core/inflate.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cstdint>
 
 namespace ge::core {
 
@@ -135,11 +137,13 @@ constexpr std::array<uint16_t, 30> kDistBase{
 constexpr std::array<uint8_t, 30> kDistExtra{0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
                                              6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
 
-bool codes(Bits& bits, std::vector<uint8_t>& out, const Code& lit, const Code& dist) {
+// One block's symbols; false when malformed, or once `out` would pass `most` bytes.
+bool codes(Bits& bits, std::vector<uint8_t>& out, const Code& lit, const Code& dist, size_t most) {
   for (;;) {
     const int s = decode(bits, lit);
     if (s < 0) return false;
     if (s < 256) {
+      if (out.size() >= most) return false;
       out.push_back(static_cast<uint8_t>(s));
       continue;
     }
@@ -150,7 +154,7 @@ bool codes(Bits& bits, std::vector<uint8_t>& out, const Code& lit, const Code& d
     const int d = decode(bits, dist);
     if (d < 0 || size_t(d) >= kDistBase.size()) return false;
     const size_t back = kDistBase[size_t(d)] + bits.take(kDistExtra[size_t(d)]);
-    if (bits.bad || back > out.size()) return false;
+    if (bits.bad || back > out.size() || len > most - out.size()) return false;
     const size_t from = out.size() - back;
     const size_t at = out.size();
     out.resize(at + len);
@@ -195,8 +199,9 @@ bool dynamic(Bits& bits, Code& lit, Code& dist) {
          build(dist, std::span(lengths).subspan(nlen));
 }
 
-// The deflate blocks in `bits` appended to `out`, to the last block; false when malformed.
-bool inflate_blocks(Bits& bits, std::vector<uint8_t>& out) {
+// The deflate blocks in `bits` into `out` (empty), to the last block; false when malformed, or as
+// soon as they pass `most` bytes, so a small file cannot unpack into all the memory there is.
+bool inflate_blocks(Bits& bits, std::vector<uint8_t>& out, size_t most = SIZE_MAX) {
   Code fixed_lit;
   Code fixed_dist;
   {
@@ -217,15 +222,17 @@ bool inflate_blocks(Bits& bits, std::vector<uint8_t>& out) {
       const size_t len = bits.in[bits.at] | (size_t(bits.in[bits.at + 1]) << 8);
       const size_t nlen = bits.in[bits.at + 2] | (size_t(bits.in[bits.at + 3]) << 8);
       bits.at += 4;
-      if ((len ^ 0xffff) != nlen || bits.at + len > bits.in.size()) return false;
+      if ((len ^ 0xffff) != nlen || bits.at + len > bits.in.size() || len > most - out.size()) {
+        return false;
+      }
       out.insert(out.end(), bits.in.begin() + long(bits.at), bits.in.begin() + long(bits.at + len));
       bits.at += len;
     } else if (type == 1) {
-      if (!codes(bits, out, fixed_lit, fixed_dist)) return false;
+      if (!codes(bits, out, fixed_lit, fixed_dist, most)) return false;
     } else if (type == 2) {
       Code lit;
       Code dist;
-      if (!dynamic(bits, lit, dist) || !codes(bits, out, lit, dist)) return false;
+      if (!dynamic(bits, lit, dist) || !codes(bits, out, lit, dist, most)) return false;
     } else {
       return false;
     }
@@ -260,15 +267,16 @@ std::optional<std::vector<uint8_t>> inflate_raw(std::span<const uint8_t> stream,
                                                 size_t expected_size) {
   Bits bits{stream};
   std::vector<uint8_t> out;
-  out.reserve(expected_size);
-  if (!inflate_blocks(bits, out) || out.size() != expected_size) return std::nullopt;
+  // The size is the file's word for it: a damaged one is not worth its memory up front.
+  out.reserve(std::min(expected_size, stream.size() * 16));
+  if (!inflate_blocks(bits, out, expected_size) || out.size() != expected_size) return std::nullopt;
   return out;
 }
 
 std::optional<std::vector<uint8_t>> inflate_raw_any(std::span<const uint8_t> stream, size_t most) {
   Bits bits{stream};
   std::vector<uint8_t> out;
-  if (!inflate_blocks(bits, out) || out.size() > most) return std::nullopt;
+  if (!inflate_blocks(bits, out, most)) return std::nullopt;
   return out;
 }
 

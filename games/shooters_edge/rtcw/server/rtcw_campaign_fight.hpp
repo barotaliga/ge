@@ -24,7 +24,7 @@
 // - **A shot** (`rtcw_campaign_fired`, called by the game): noted against its weapon's wait, and
 //   heard by the level's characters as far as that weapon carries.
 //
-// Not yet: grenades, rolls and dives, and the monsters' own moves.
+// Not yet: rolls and dives, and the monsters' own moves.
 //
 // ge:summary Return to Castle Wolfenstein's character fight over the game: start, stand, chase
 // ge:keywords rtcw cast battle battle-start battle-chase attack reload weapon-choice trigger
@@ -55,6 +55,11 @@ void rtcw_campaign_idle_reload(const RtcwThinker& t);
 bool rtcw_campaign_aim(const RtcwThinker& t);
 // Whether its weapon would hit the client in `enemy` from where it stands (asked once a frame).
 bool rtcw_campaign_can_hit(const RtcwThinker& t, int32_t enemy);
+// The first other enemy its look found that its weapon would hit, -1.
+int32_t rtcw_campaign_better_enemy(const RtcwThinker& t, const RtcwLook& look);
+// On its way somewhere it takes the first enemy its look found that it can hit, or that can hit it,
+// else the first of all: true when there is one to shoot at.
+bool rtcw_campaign_takes_shot(const RtcwThinker& t, const RtcwLook& look);
 // Whether the weapon in its hands has rounds and may be used now.
 bool rtcw_campaign_armed(const RtcwThinker& t);
 // The weapon it fights its enemy with, a special attack among them when `special`.

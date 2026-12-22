@@ -76,7 +76,9 @@ enum class RtcwCastFunc : uint8_t {
   kTakeCover,    // it runs to where its enemy does not see it, and stays a while
   kHunt,         // it follows the trail of an enemy out of sight
   kAmbush,       // it waits, hidden, for its enemy to come back
-  kAvoidDanger   // it runs from a danger and stays away while it lasts
+  kAvoidDanger,  // it runs from a danger and stays away while it lasts
+  kFlush,        // it throws a grenade after an enemy out of sight
+  kKick          // it runs to a grenade to kick it back
 };
 // How it carries itself: its own way, walking or crouching.
 enum class RtcwStride : uint8_t { kOwn, kWalk, kCrouch };

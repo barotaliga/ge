@@ -31,6 +31,7 @@
 #include "net/transport.hpp"
 #include "shooters_edge/classic/content/files.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
 
@@ -43,6 +44,7 @@ namespace gc = ge::classic;
 namespace gl = ge::lab;
 namespace gn = ge::net;
 namespace g3 = ge::gen3;
+namespace sh = ge::shooter;
 namespace sv = shooters_edge::server;
 using ge::core::num::to_fixed;
 
@@ -86,6 +88,7 @@ struct Run {
   bool active = false;
   int snapshots = 0, most_entities = 0, brush_models = 0, spots = 0, scripts = 0;
   int casts = 0, casts_walked = 0;  // characters seated; those that left their spot by 32
+  int casts_dead = 0, casts_fired = 0, stood = 0, health = 0, rounds_left = 0;
   int noises = 0, casts_heard = 0;  // steps, landings and doors; characters who heard one
   int doors = 0, door_teams = 0, doors_locked = 0, doors_opened = 0,
       uses_refused = 0;  // the level's doors: parts, teams, locked
@@ -93,6 +96,73 @@ struct Run {
   std::string fault, end;  // the fault that stopped it; where the player ended
   gl::Trace path;
 };
+
+// Single player: the nearest living character the player could shoot from its eyes (0: none).
+int foe_of(const sv::RtcwGameRules& r) {
+  if (!r.game.single() || r.seats[0].state != sv::RtcwSeatState::kPlaying) return 0;
+  const gc::RtcwPlayerState& ps = r.game.clients[0];
+  if (ps.move_type != gc::kRtcwMoveNormal) return 0;
+  const sh::Vec3f eye{ps.origin[0], ps.origin[1], ps.origin[2] + float(ps.view_height)};
+  int best = 0;
+  float nearest = 2048;
+  for (int slot = 1; slot < sv::kRtcwWatchSlots; ++slot) {
+    if (!sv::rtcw_is_body(r, slot) || r.game.clients[size_t(slot)].stats[0] <= 0) continue;
+    const sh::Vec3f at = r.game.ents[size_t(slot)].r.origin;
+    const float away = sh::length(at - eye);
+    if (away >= nearest) continue;
+    const sv::RtcwTrace way =
+        g3::space_trace(r.space, r.game.ents.data(), eye, {}, {}, at, 0, gc::rtcw_mask_shot(true));
+    if (way.entity != slot) continue;
+    nearest = away;
+    best = slot;
+  }
+  return best;
+}
+
+// The player stands and fires at the character in `foe`, a tap at a time.
+void fight(const sv::RtcwGameRules& r, int foe, gc::RtcwCommand& move) {
+  const gc::RtcwPlayerState& ps = r.game.clients[0];
+  const sh::Vec3f eye{ps.origin[0], ps.origin[1], ps.origin[2] + float(ps.view_height)};
+  float yaw = 0, pitch = 0;
+  sh::aim_angles(eye, r.game.ents[size_t(foe)].r.origin, yaw, pitch);
+  move.forward_move = 0;
+  move.angles[0] = gc::rtcw_angle_to_short(pitch) - ps.delta_angles[0];
+  move.angles[1] = gc::rtcw_angle_to_short(yaw) - ps.delta_angles[1];
+  move.weapon = gc::kRtcwWeaponMp40;
+  move.buttons = move.server_time % 400 < 200 ? gc::kRtcwButtonAttack : 0;
+}
+
+// Stands the player on the floor in sight of the next living character after `last`; the character
+// it stands before (0: none has room).
+int stand_before(sv::RtcwGameRules& r, int last) {
+  gc::RtcwPlayerState& ps = r.game.clients[0];
+  const sh::Vec3f lo{-18, -18, -24}, hi{18, 18, 48};
+  const auto trace = [&](sh::Vec3f from, sh::Vec3f to, int pass, int32_t mask, bool body) {
+    return g3::space_trace(r.space, r.game.ents.data(), from, body ? lo : sh::Vec3f{},
+                           body ? hi : sh::Vec3f{}, to, pass, mask);
+  };
+  for (int n = 1; n < sv::kRtcwWatchSlots; ++n) {
+    const int slot = 1 + (last - 1 + n) % (sv::kRtcwWatchSlots - 1);
+    if (!sv::rtcw_is_body(r, slot) || r.game.clients[size_t(slot)].stats[0] <= 0) continue;
+    const sh::Vec3f at = r.game.ents[size_t(slot)].r.origin;
+    for (int turn = 0; turn < 8; ++turn) {
+      static constexpr float kWays[8][2] = {{240, 0},   {0, 240},    {-240, 0},    {0, -240},
+                                            {170, 170}, {-170, 170}, {-170, -170}, {170, -170}};
+      const sh::Vec3f spot{at.x + kWays[turn][0], at.y + kWays[turn][1], at.z + 8};
+      const sv::RtcwTrace way = trace(at, spot, slot, gc::rtcw_mask_shot(true), false);
+      if (way.fraction < 1) continue;
+      const sh::Vec3f below{spot.x, spot.y, spot.z - 128};
+      const sv::RtcwTrace floor = trace(spot, below, 0, gc::kRtcwMaskPlayerSolid, true);
+      if (floor.start_solid || floor.fraction >= 1) continue;
+      ps.origin[0] = floor.end.x;
+      ps.origin[1] = floor.end.y;
+      ps.origin[2] = floor.end.z + 0.125f;
+      for (float& v : ps.velocity) v = 0;
+      return slot;
+    }
+  }
+  return 0;
+}
 
 template <gc::RtcwRelease kRelease>
 Run serve_one(const Level& level, double seconds) {
@@ -139,7 +209,7 @@ Run serve_one(const Level& level, double seconds) {
   g3::client_connect(client, wire.server_at, static_cast<int32_t>(now_us / 1000));
   bool asked_side = false;
   float yaw = 0;
-  int held = 0;
+  int held = 0, stood = 0;
   float last_x = 0, last_y = 0;
   std::array<bool, cn::kRtcwMaxClients> seen{};
   std::array<bool, sv::kRtcwWatchSlots> heard{};
@@ -166,11 +236,19 @@ Run serve_one(const Level& level, double seconds) {
       g3::client_command(client, "team b 0 3 0 0");
       asked_side = true;
     }
+    if (kRelease == gc::RtcwRelease::kSingle && i > steps / 3 && i % 50 == 0 &&
+        serve->rules.seats[0].state == sv::RtcwSeatState::kPlaying &&
+        serve->rules.game.clients[0].move_type == gc::kRtcwMoveNormal &&
+        foe_of(serve->rules) == 0) {
+      stood = stand_before(serve->rules, stood);
+      out.stood += stood > 0 ? 1 : 0;
+    }
     if (client.stage >= g3::ClientStage::primed) {
       gc::RtcwCommand move{};
       move.server_time = client.stream.newest.server_time;
       move.forward_move = 127;
       move.angles[1] = gc::rtcw_angle_to_short(yaw);
+      if (const int foe = foe_of(serve->rules); foe > 0) fight(serve->rules, foe, move);
       g3::client_move(client, move, now);
     }
     client.events.clear();
@@ -208,6 +286,14 @@ Run serve_one(const Level& level, double seconds) {
     const float dx = at.x - first[slot].x, dy = at.y - first[slot].y;
     out.casts_walked += dx * dx + dy * dy > 32.0f * 32.0f ? 1 : 0;
   }
+  for (size_t slot = 1; slot < seen.size(); ++slot) {
+    if (!seen[slot]) continue;
+    out.casts_dead += serve->rules.game.clients[slot].move_type == gc::kRtcwMoveDead ? 1 : 0;
+    if (slot < sv::kRtcwWatchSlots)
+      out.casts_fired += serve->rules.campaign.arms[slot].last_fired_at > 0 ? 1 : 0;
+  }
+  out.health = serve->rules.game.clients[0].stats[gc::kRtcwStatHealth];
+  out.rounds_left = serve->rules.game.clients[0].ammo_clip[gc::kRtcwWeaponMp40];
   out.noises = serve->rules.noises;
   out.casts_heard = static_cast<int>(std::count(heard.begin(), heard.end(), true));
   for (const sv::RtcwDoorPart& d : serve->rules.door_parts.parts) {
@@ -280,6 +366,11 @@ void report(gl::Lab& lab, gl::LabTable& table, const std::string& name, const ch
              std::to_string(r.casts_walked) +
              " walked 32 units or more from where they appeared; " + std::to_string(r.noises) +
              " noises made, heard by " + std::to_string(r.casts_heard) + " of them");
+  if (r.casts > 0)
+    lab.note("rtcw-serve: " + name + ": stood before " + std::to_string(r.stood) + " characters, " +
+             std::to_string(r.casts_dead) + " shot dead, " + std::to_string(r.casts_fired) +
+             " fired; the player ended with " + std::to_string(r.health) + " health and " +
+             std::to_string(r.rounds_left) + " rounds in the clip");
   if (r.doors > 0)
     lab.note("rtcw-serve: " + name + ": " + std::to_string(r.doors) + " door parts in " +
              std::to_string(r.door_teams) + " doors, " + std::to_string(r.doors_locked) +
