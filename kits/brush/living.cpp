@@ -157,6 +157,10 @@ LivingLight living_light(const Map& map, const LivingInput& input, const relight
                          double (*now_ms)(), const FieldStore* store) {
   LivingLight out;
   out.world = map_scene(map, input.light, {.world_only = true, .dark_panels = input.panels});
+  bake::Scene& scene = out.world.scene;
+  if (std::none_of(scene.materials.begin(), scene.materials.end(),
+                   [](const bake::Material& m) { return m.sky; }))
+    for (float& s : scene.sky) s = 0;  // no face shows a sky: nothing may take a crack for one
   out.style = input.style;
   out.style.resize(out.world.scene.lights.size(), 0);
   std::string key;
