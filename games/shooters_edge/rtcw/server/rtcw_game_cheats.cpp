@@ -10,17 +10,22 @@
 #include <array>
 #include <charconv>
 #include <cstdio>
+#include <functional>
 #include <initializer_list>
 #include <span>
 #include <string>
+#include <utility>
 
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_pickup.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_pickup.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 
 namespace shooters_edge::server {
 
@@ -68,6 +73,86 @@ void give_item(RtcwGameRules& r, int32_t slot, const std::vector<std::string_vie
   if (!gc::rtcw_sp_wants(offer, ps)) return;
   gc::rtcw_sp_take(offer, ps, r.dice);
   gc::rtcw_add_event(ps, kRtcwSpEventPickup, row);
+}
+
+// `count` rounds for `weapon` in a match, its clip filled first. All there are to be had, asked
+// for, go past what a player can carry.
+void give_match_rounds(gc::RtcwPlayerState& ps, int32_t weapon, int32_t count) {
+  constexpr int32_t kNoEnd = 999;
+  const gc::RtcwMpWeaponRow& row = gc::rtcw_mp_weapon(weapon);
+  int32_t& clip = ps.ammo_clip[row.clip_of];
+  const int32_t loaded = std::clamp(row.clip_most - clip, 0, count);
+  clip += loaded;
+  gc::RtcwSpItem box;
+  box.kind = gc::kRtcwItemAmmo;
+  box.tag = weapon;
+  if (count > loaded) gc::rtcw_mp_take({.item = &box, .count = count - loaded}, ps);
+  if (count >= kNoEnd) ps.ammo[row.ammo_of] = count;
+}
+
+void give_match_item(RtcwGameRules& r, int32_t slot, const std::vector<std::string_view>& words) {
+  std::string name(words[1]);
+  for (size_t i = 2; i < words.size(); ++i) name.append(" ").append(words[i]);
+  const std::span<const gc::RtcwSpItem> rows = gc::rtcw_mp_items();
+  const auto row = std::ranges::find_if(rows.subspan(1), [&](const gc::RtcwSpItem& item) {
+    return same_word(item.pickup_name, name);
+  });
+  if (row == rows.end() || row->kind == gc::kRtcwItemTeam) return;
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const gc::RtcwMpOffer offer{.item = &*row, .skill = r.game.skill, .now = r.game.level_time};
+  if (!gc::rtcw_mp_wants(offer, ps)) return;
+  gc::rtcw_mp_take(offer, ps);
+  gc::rtcw_add_event(ps, kRtcwSpEventPickup, int32_t(row - rows.begin()));
+}
+
+void give_in_match(RtcwGameRules& r, int32_t slot, const std::vector<std::string_view>& words) {
+  static constexpr int32_t kArms[] = {
+      gc::kRtcwMpWeaponKnife,        gc::kRtcwMpWeaponLuger,
+      gc::kRtcwMpWeaponColt,         gc::kRtcwMpWeaponMp40,
+      gc::kRtcwMpWeaponThompson,     gc::kRtcwMpWeaponSten,
+      gc::kRtcwMpWeaponMauser,       gc::kRtcwMpWeaponSniperrifle,
+      gc::kRtcwMpWeaponPanzerfaust,  gc::kRtcwMpWeaponVenom,
+      gc::kRtcwMpWeaponFlamethrower, gc::kRtcwMpWeaponGrenadeLauncher,
+      gc::kRtcwMpWeaponDynamite,     gc::kRtcwMpWeaponGrenadePineapple,
+      gc::kRtcwMpWeaponSmokeGrenade, gc::kRtcwMpWeaponMedkit,
+      gc::kRtcwMpWeaponPliers,       gc::kRtcwMpWeaponMedicSyringe,
+      gc::kRtcwMpWeaponAmmo,         gc::kRtcwMpWeaponArty,
+      gc::kRtcwMpWeaponSmoketrail};
+  constexpr int32_t kPlenty = 9999;
+  if (words.size() < 2) return;
+  const bool all = same_word(words[1], "all");
+  const int32_t count = all ? 0 : number_of(words);
+  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
+  const auto each_arm = [&](int32_t rounds) {
+    for (const int32_t arm : kArms) give_match_rounds(ps, arm, rounds);
+  };
+  const std::pair<std::string_view, std::function<void()>> gifts[] = {
+      {"health",
+       [&] {
+         int32_t& health = ps.stats[gc::kRtcwStatHealth];
+         health = count != 0 ? health + count : ps.stats[gc::kRtcwStatMaxHealth];
+       }},
+      {"weapons",
+       [&] {
+         for (const int32_t arm : kArms) ps.weapons[arm / 32] |= int32_t(1U << (arm % 32));
+       }},
+      {"holdable", [&] { give_held(ps); }},
+      {"ammo",
+       [&] {
+         if (count == 0) each_arm(kPlenty);
+         if (count != 0 && ps.weapon != 0) give_match_rounds(ps, ps.weapon, count);
+       }},
+      {"armor", [] {}},
+      {"keys", [&] { ps.stats[gc::kRtcwStatKeys] = (1 << gc::kRtcwKeyCount) - 2; }},
+  };
+  bool known = same_word(words[1], "allammo") && count != 0;
+  if (known) each_arm(count);
+  for (const auto& [name, gift] : gifts) {
+    if (!all && !same_word(words[1], name)) continue;
+    gift();
+    known = true;
+  }
+  if (!known) give_match_item(r, slot, words);
 }
 
 void give(RtcwGameRules& r, int32_t slot, const std::vector<std::string_view>& words) {
@@ -164,12 +249,12 @@ void count_things(RtcwGameRules& r) {
 }  // namespace
 
 bool rtcw_cheat_typed(RtcwGameRules& r, int32_t slot, const std::vector<std::string_view>& words) {
-  if (words.empty() || !r.game.single()) return false;
+  if (words.empty() || (!r.game.single() && rtcw_match_at_end(r))) return false;
   const std::string_view what = words[0];
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   RtcwMarks& marks = r.campaign.marks[size_t(slot)];
   const bool lives = ps.stats[gc::kRtcwStatHealth] > 0;
-  if (same_word(what, "kill")) {
+  if (r.game.single() && same_word(what, "kill")) {
     marks.unharmed = false;
     if (lives) rtcw_kill(r, slot, gc::kRtcwDeathSuicide);
     return true;
@@ -181,6 +266,7 @@ bool rtcw_cheat_typed(RtcwGameRules& r, int32_t slot, const std::vector<std::str
     tell(r, slot, line.data());
     return true;
   }
+  const bool pictures = !r.game.single() && same_word(what, "levelshot");
   const bool places = same_word(what, "setviewpos");
   if (places && r.set.cheats) {
     move_to(r, slot, words);
@@ -190,10 +276,11 @@ bool rtcw_cheat_typed(RtcwGameRules& r, int32_t slot, const std::vector<std::str
     if (r.set.cheats) count_things(r);
     return true;
   }
-  const bool cheat = places || std::ranges::any_of(
-                                   std::initializer_list<std::string_view>{
-                                       "god", "notarget", "noclip", "nofatigue", "give"},
-                                   [&](std::string_view name) { return same_word(what, name); });
+  const bool cheat =
+      places || pictures ||
+      std::ranges::any_of(
+          std::initializer_list<std::string_view>{"god", "notarget", "noclip", "nofatigue", "give"},
+          [&](std::string_view name) { return same_word(what, name); });
   if (!cheat) return false;
   if (!r.set.cheats || !lives) {
     tell(r, slot,
@@ -209,7 +296,8 @@ bool rtcw_cheat_typed(RtcwGameRules& r, int32_t slot, const std::vector<std::str
     flip(r, slot, flies, "noclip");
     ps.move_type = flies ? gc::kRtcwMoveNoclip : gc::kRtcwMoveNormal;
   }
-  if (same_word(what, "give")) give(r, slot, words);
+  if (same_word(what, "give")) (r.game.single() ? give : give_in_match)(r, slot, words);
+  if (pictures) tell(r, slot, "Must be in g_gametype 0 for levelshot");
   return true;
 }
 

@@ -237,6 +237,7 @@ deflater from the charset work lands in `engine/lab`, the bake will use it.
 ge texture kinds                                     # every layer kind and key
 ge texture check textures/*.tex                      # every mistake, at its line
 ge texture bake textures/brick_wall.tex --ref="seed=12 wear=0.8" [--size=256] [--out=dir]
+ge texture grow wall.png --scale=8                   # a painted picture grown instead (blueprint.md)
 ```
 
 ## The labs

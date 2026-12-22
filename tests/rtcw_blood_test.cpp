@@ -9,6 +9,8 @@
 #include <cmath>
 #include <span>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "check.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hits.hpp"
@@ -32,6 +34,7 @@ struct Yard {
   ge::core::Rng dice = ge::core::make_rng(9);
   int32_t now = 1000;
   size_t stains = 0;
+  std::vector<std::string> heard{};
 
   cl::RtcwHitTrace trace(const float (&from)[3], const float (&to)[3]) const {
     cl::RtcwHitTrace t;
@@ -80,6 +83,7 @@ struct Yard {
           static_cast<size_t>(std::ranges::count_if(hits.marks, [](const cl::RtcwMarkAsked& m) {
             return m.kind >= cl::RtcwMarkKind::kBlood;
           }));
+      for (const cl::RtcwEffectSound& s : hits.sounds) heard.emplace_back(s.name);
     }
   }
 };
@@ -155,6 +159,24 @@ TEST(rtcw_a_body_blown_apart_leaves_its_pieces_on_the_floor) {
   }));
   y.run({}, 20000);
   CHECK(y.hits.pieces.empty());
+}
+
+TEST(rtcw_pieces_are_heard_once_and_stop_bleeding_as_they_land) {
+  const cl::RtcwSceneHit hit = struck(Kind::kInPieces, 1);
+  Yard body, match, bones{.character = static_cast<int32_t>(gc::RtcwCastCharacter::kZombie)};
+  match.hits.release = gc::RtcwRelease::kMulti;
+  for (Yard* y : {&body, &match, &bones}) y->run({&hit, 1}, 8000);
+  const auto all = [](const Yard& y, std::string_view name) {
+    return std::ranges::all_of(y.heard,
+                               [name](const std::string& s) { return s.starts_with(name); });
+  };
+  CHECK(!body.heard.empty() && body.heard.size() < body.hits.pieces.size());
+  CHECK(all(body, "sound/player/gibimp"));
+  CHECK(std::ranges::none_of(body.hits.pieces, &cl::RtcwHits::Piece::wet));
+  CHECK(all(match, "sound/player/gibimp2"));
+  // Every bone, as it first lands; what it breaks into lands unheard.
+  CHECK(bones.heard.size() > cl::kRtcwPieceJoints.size());
+  CHECK(bones.heard.size() < bones.hits.pieces.size() && all(bones, "sound/world/boardbreak"));
 }
 
 TEST(rtcw_bone_breaks_as_it_lands) {

@@ -1,6 +1,6 @@
 ---
 name: port-game
-description: "Use FIRST when bringing a whole classic game into Shooter's Edge (the next game of the brush families, a sector-family game, a mission pack's game) or when moving an already-ported game (Quake, QuakeWorld, Quake II, Quake III Arena) to the shape every game shares. The entry point: the target shape area by area (docs/porting-games.md § One shape for every game), the order of the steps (docs/shooters-edge.md § Adding a classic game), which source this session may read, the generation kit a game on an already ported technology links (kits/gen3), its module for the standalone bots (bot/<id>), and which skill owns each step (layering, port-from-ledger, clean-room, lift, gen3, classic, classicenhance, classic-compare, game-pictures, plugins, console, labs). Not for one feature of a game already in: that is port-from-ledger."
+description: "Use FIRST when bringing a whole classic game into Shooter's Edge (the next game of the brush families, a sector-family game, a mission pack's game) or when moving an already-ported game (Quake, QuakeWorld, Quake II, Quake III Arena) to the shape every game shares. The entry point: the target shape area by area (docs/porting-games.md § One shape for every game), the order of the steps (docs/shooters-edge.md § Adding a classic game), which source this session may read, the generation kit (tech kit) a game on an already ported technology links (kits/gen3) and the pattern for it: what the kit holds, what the game holds, how it plugs in, how a missing part is asked for (§ 7), its module for the standalone bots (bot/<id>), and which skill owns each step (layering, port-from-ledger, clean-room, lift, gen3, classic, classicenhance, classic-compare, game-pictures, plugins, console, labs). Not for one feature of a game already in: that is port-from-ledger."
 ---
 
 # Port a game: the whole port, in one shape
@@ -33,7 +33,7 @@ Quake III Arena's) links that generation's kit, `kits/gen<N>` (`gen3` skill), an
 came with. Its module writes only what the kit hands in: its field tables, its body and link
 records, its move, its protocol's numbers, its own bots' brains and data. A part it needs that the
 first game still holds moves into the kit first, in its own PR, with the first game's digests
-unchanged. **A game that brings a new engine** (Doom 3, then Quake 4 on it) starts `kits/gen<N>`
+unchanged. § 7 is the pattern. **A game that brings a new engine** (Doom 3, then Quake 4 on it) starts `kits/gen<N>`
 beside its module from its first file and splits as it goes, never after
 (`docs/porting/README.md` § The next games, in order).
 
@@ -109,3 +109,77 @@ If a game does an area better than its current Best example, change the table in
 Needs, and add the moves as a roadmap row (`docs/goals/<row>.md`; M93 held the last round). The
 table is the one place the shape is written: the checklist and this skill point to it and never
 restate it.
+
+## 7. A game on a generation's kit: the pattern
+
+Return to Castle Wolfenstein is the first game on a kit that another game started, and what worked
+there is the pattern for the next one (Enemy Territory on `kits/gen3`, Quake 4 on Doom 3's). The
+kit's own skill lists its parts and what each is handed (`gen3` § A game on the kit).
+
+**Which half a piece is in.** Ask what would change if another game of the generation used it.
+
+| It is | Home |
+| --- | --- |
+| A mechanism that comes out the same with other numbers: a format, a codec, the ends of the wire, the entity space, the loop that serves a match, a mover's push, the menu language, the arithmetic of a move | The kit |
+| A number, a table, the meaning of a flag, the order of a step, a rule, a choice of files, a word a player reads | The game's module |
+| The window's or the server program's side of a kit part (a join, a host, a screen's hooks) | The shell, as a template over the game's end or a row the game fills |
+| Useful to a game of any generation | A lower rung (`layering`), through `lift` |
+
+An order of steps is the game's even when every step is the kit's: the two moves on `kits/gen3`
+share their friction and their pull and keep their own order.
+
+**How the game plugs in**, the plainest form that does it:
+
+1. **Data.** A table or a small record of numbers and switches (field tables, flag bits, falls,
+   caps, script words). A bit the game lacks is 0 and its test never fires.
+2. **Types.** A struct naming the game's records, codecs and limits, over which the kit's templates
+   are instantiated in one file of the module.
+3. **Calls.** A type of the game's that derives from the kit's template and answers its calls, each
+   one line onto the game's own functions. A hook only some games need is optional: the template
+   asks whether the type has it.
+4. **A finder.** Bytes by name, handed to a loader, so the same code reads packs in the window and
+   fixtures in a test.
+
+The kit never includes the game or asks which game it is. A difference between two games is a
+value handed in, or the file's own version. What is not handed in keeps the earlier games' bits.
+Look at what a flag really changes in each of the game's kinds before building a seam for it: one
+that was asked for turned out to do nothing.
+
+**The order that costs least rework:**
+
+1. The wire: records and field tables, proved on recordings made with the original.
+2. The entity space and collision, then the served match, then the client end that reads it. A
+   joined match and a recording become the drawn frame by one path from the start.
+3. Material rules and pack order handed to the shared layers, before anything is drawn.
+4. A lab that draws a served level beside the original's frame, and one that lays the HUD over the
+   original's picture of the same state, each BEFORE the first effect or element. They find more
+   faults an hour than anything else.
+5. The level, its characters, then events with their effects and sounds.
+6. The packs' own menu files on the kit's reader; the shell's pages stand in for the original's
+   servers, saves, picture and sound pages. Read the hooks a game's screen has
+   (`client/game_screen.hpp`) before planning a page.
+7. Settings: ask the window about each name in the original's list (`help <name>`: there, a
+   spelling of a shared one, or missing), and only then write the game's own.
+
+**Two programs in one game** (a campaign and a multiplayer program that number events, weapons and
+texts apart): choose ONE numbering for the rules on the first day and translate at the wire. Every
+table carries its release; records are one set, templates take the release as a parameter; packs,
+HUD and menus follow the program that made the level.
+
+**When the kit lacks a part**, the module does not grow its own copy to be lifted later. Ask for it,
+as a roadmap row of its own. When the game's licence tier is higher than the kit's, the asker is a
+session that may not write the kit and the builder one that has not read the game's source, so the
+ask is plain words: what a player or a server sees, the numbers, where the two games differ, which
+file does it for the first game today, and whether work waits on it. "Lift file X" is no ask, and a
+rule only one game has stays in that game, with at most a switch or a hook in the kit. The answer
+is a name and a test. The row is done when BOTH games run on the part: the first with its digests
+unchanged, the new one with its own copy gone.
+
+**Proof the split holds**: the module includes nothing of the kit's first game; `SE_GAMES=<id>` alone
+links; the kit's tests build with no game module; the first game's goldens never moved.
+
+**Starting another kit** (`kits/gen<N>`): its survey first (each part engine or game, and the cut it
+needs), its skill with a tracked file in `.lessons/` (git keeps no empty folder, and CI's
+agents-check then fails), its `PLUGINS` line, its tests with toy records and never the game's. A
+part goes to the kit from its first file; with one game on it, a guess about what the next will
+change stays out until that game asks.
