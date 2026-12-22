@@ -77,6 +77,8 @@ struct LightWay;  // effects.hpp
 
 namespace ge::classic {
 struct OwnFigure;  // classic/own_figure.hpp
+struct OwnItem;    // classic/own_items.hpp
+struct OwnItems;
 }  // namespace ge::classic
 
 namespace shooters_edge::client {
@@ -295,6 +297,9 @@ struct ModelLoad {
   // A figure of our own drawn for Quake's players and all that is made from it (r_player_model,
   // shooters_edge/classic/own_figure.hpp); null: the game's own. Kept past the read.
   const ge::classic::OwnFigure* own_figure = nullptr;
+  // Our own armour and health drawn in the game's places (r_item_models,
+  // shooters_edge/classic/own_items.hpp); null: the game's own. Kept past the read.
+  const ge::classic::OwnItems* own_items = nullptr;
 };
 
 // THE VISIBLE WEAPONS LOADED (shooters_edge/classic/vweps.hpp): entry `i` of the server's list is
@@ -352,10 +357,11 @@ struct ModelKind {
   // for each frame of the game's figure, by the frames' names (app/figure_frames.hpp); empty: the
   // same frame.
   std::vector<int> frame_map;
-  // The skin-only model its picture is in: a weapon of a figure's folder, or a model a figure of
-  // our own stands in for (ModelLoad::own_figure: one picture for them all).
+  // The skin-only model its picture is in: a weapon of a figure's folder, a model a figure of
+  // our own stands in for (ModelLoad::own_figure: one picture for them all), or an item of our own
+  // (ModelLoad::own_items: one a group of items).
   uint32_t worn = ~0u;
-  // A figure of our own's picture: its texels a metre, its smaller copies the models after `worn`
+  // The picture of a figure or an item of our own: its texels a metre, its smaller copies the models after `worn`
   // (ge::classic::own_picture_step picks one by how large the figure is on the screen). 0: one
   // alone.
   double worn_texels_m = 0;

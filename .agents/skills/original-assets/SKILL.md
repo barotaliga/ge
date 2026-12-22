@@ -120,7 +120,7 @@ Everything comes out of code, by the kind's skill. What the warden taught that h
 - **Iterate outside the tree's build.** Run the builder on its own (the `assets` lessons have the
   commands) and keep the solved arrays, so a look costs seconds. `ge asset build` comes last.
 - **One function gives the shape and its paint.** The warden's parts are distance fields with a
-  material a point (`warden/sdf.py`, `body.py`), so wear sits on real edges and rust in real
+  material a point (`games/shooters_edge/content/kit/sdf.py`, `warden/body.py`), so wear sits on real edges and rust in real
   hollows, with no picture drawn or read (`paint.py`).
 - **Paint for the game's light, not for a render.** Set a mean brightness in the spec and look at
   it once in the brightest place there is.

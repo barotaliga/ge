@@ -11,6 +11,8 @@
 #include <future>
 #include <optional>
 
+#include "shooters_edge/q3/client/q3_own_items.hpp"
+
 namespace shooters_edge::client {
 
 using namespace detail::q3_things;
@@ -52,13 +54,18 @@ bool Q3Things::read(const ThingsRead& r) {
   const std::span<const gc::Q3Item> table = gc::q3_items(true);
   items_.resize(table.size());
   item_read_.assign(table.size(), {false, false});
+  item_own_.assign(table.size(), false);
   icons_.assign(table.size(), -1);
   const auto read_item = [&](size_t row) {
     if (icons_[row] < 0 && !table[row].icon.empty())
       icons_[row] = q3_material_of(r, std::string(table[row].icon));
     for (size_t m = 0; m < 2; ++m) {
       if (item_read_[row][m] || table[row].models[m].empty()) continue;
-      item_read_[row][m] = q3_read_thing(r, std::string(table[row].models[m]), items_[row][m]);
+      // One of ours in its place stands alone: no globe, no ring (r_item_models).
+      if (m == 1 && item_own_[row]) continue;
+      item_own_[row] = m == 0 && q3_read_own_item(r, table[row].models[0], 0, items_[row][0]);
+      item_read_[row][m] = item_own_[row] || q3_read_thing(r, std::string(table[row].models[m]),
+                                                           items_[row][m]);
       if (!item_read_[row][m]) continue;
       Size both = q3_size_of(items_[row][0].model);
       both += q3_size_of(items_[row][1].model);

@@ -591,6 +591,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     out.form = ModelForm::morph;
     return ge::classic::own_figure_model(*load.own_figure, path, open, out.morph, &wears);
   };
+  std::vector<uint32_t> item_pictures;  // r_item_models' pictures, each listed when first worn
   // The game's materials, read the first time a name is one (a glow shot's).
   std::optional<ge::classic::content::MaterialSet> book;
   const auto shot_glow = [&](const std::string& name) {
@@ -617,6 +618,7 @@ ModelsRead start_models(const SearchPath& files, std::span<const uint8_t> palett
     k.path = name;
     const ge::classic::Replacement* rep = ge::classic::replacement_of(name);
     if (rep != nullptr) k.effect = rep->effect;
+    if (own_item_kind(load.own_items, name, morphs, item_pictures, k)) continue;
     auto fresh = std::make_shared<OpenedModel>();  // kept by the memo once read
     OpenedModel& read_now = *fresh;
     const OpenedModel* kept = nullptr;
