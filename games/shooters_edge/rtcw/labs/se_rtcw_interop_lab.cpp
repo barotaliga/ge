@@ -61,10 +61,10 @@ namespace sh = ge::shooter;
 using ge::core::num::to_fixed;
 
 constexpr float kDegrees = 180.0f / std::numbers::pi_v<float>;
-constexpr int kRun = 400;           // the hands' full step
-constexpr float kNear = 20;         // units: a walk is over
-constexpr float kEye = 40;          // units above the origin
-constexpr size_t kTeam = 3;         // of the kept values
+constexpr int kRun = 400;    // the hands' full step
+constexpr float kNear = 20;  // units: a walk is over
+constexpr float kEye = 40;   // units above the origin
+constexpr size_t kTeam = 3;  // of the kept values
 constexpr size_t kRowsShown = 60;
 
 struct Line {
@@ -78,14 +78,14 @@ struct Player {
   gn::Transport link;
   cl::RtcwOwnHands hands;
   std::shared_ptr<cn::RtcwServeLevel> level;
-  int32_t commands = 0;   // the server's, told so far
-  uint64_t states = 0;    // game states
+  int32_t commands = 0;  // the server's, told so far
+  uint64_t states = 0;   // game states
   int32_t events = -1;
   bool walks = false, looks_at = false;
   sh::Vec3f to, at;
   int faces = -1;
-  int32_t lies = 0;       // the weapon whose nearest thrown one he looks at
-  std::string state;      // as last told
+  int32_t lies = 0;   // the weapon whose nearest thrown one he looks at
+  std::string state;  // as last told
   uint64_t frames = 0, levels = 0;
   int64_t misses = 0, answers = 0;
   float worst = 0;
@@ -98,7 +98,7 @@ struct Run {
   std::ofstream out;
   std::vector<std::string> shown;
   std::shared_ptr<cn::RtcwServeLevel> level;  // the newest map read, for all
-  ge::console::Console console;  // the game's own keys, by their words
+  ge::console::Console console;               // the game's own keys, by their words
   double now_s = 0;
   bool fine = false;  // `--events`: the players' own events too
 
@@ -219,10 +219,10 @@ void tells_state(Run& run, size_t who) {
   const gc::RtcwPlayerState& me = snap.player;
   const auto n = [](int32_t v) { return std::to_string(v); };
   std::string now = "client " + n(me.client) + " team " + n(me.persistant[kTeam]) + " class " +
-                    n(me.stats[gc::kRtcwStatPlayerClass]) + " move " + n(me.move_type) +
-                    " flags " + n(me.move_flags & (gc::kRtcwFlagFollow | gc::kRtcwFlagLimbo)) +
-                    " health " + n(me.stats[gc::kRtcwStatHealth]) + " score " +
-                    n(me.persistant[0]) + " weapon " + n(me.weapon) + " clip " +
+                    n(me.stats[gc::kRtcwStatPlayerClass]) + " move " + n(me.move_type) + " flags " +
+                    n(me.move_flags & (gc::kRtcwFlagFollow | gc::kRtcwFlagLimbo)) + " health " +
+                    n(me.stats[gc::kRtcwStatHealth]) + " score " + n(me.persistant[0]) +
+                    " weapon " + n(me.weapon) + " clip " +
                     n(me.ammo_clip[size_t(me.weapon) % gc::kRtcwMaxWeapons]) + " hint " +
                     n(me.cursor_hint);
   if (now != p.state) {
@@ -326,9 +326,9 @@ void steps(Run& run, size_t who, double wall_s) {
   if (step == cn::RemoteStep::new_level) reads_level(run, who);
   if (end.stream.newest.valid) tells_state(run, who);
   if (q.ahead.misses != p.misses && run.fine)
-    run.tell(who, "miss", std::to_string(q.ahead.misses) + " of " +
-                              std::to_string(q.ahead.answers) + ", the worst " +
-                              to_fixed(double(q.ahead.worst_miss), 2));
+    run.tell(who, "miss",
+             std::to_string(q.ahead.misses) + " of " + std::to_string(q.ahead.answers) +
+                 ", the worst " + to_fixed(double(q.ahead.worst_miss), 2));
   p.misses = q.ahead.misses;
   p.answers = q.ahead.answers;
   p.worst = q.ahead.worst_miss;
@@ -414,11 +414,12 @@ void run_lab(gl::Lab& lab) {
     const auto& end = half(p).join->end;
     const auto n = [](uint64_t v) { return std::to_string(v); };
     facts.rows.push_back({n(who + 1), ge::gen3::client_stage_name(end.stage), n(p.levels),
-                          n(p.frames), n(end.snapshots), n(end.snapshots_thrown),
-                          n(end.moves_out), n(uint64_t(p.answers)), n(uint64_t(p.misses)),
+                          n(p.frames), n(end.snapshots), n(end.snapshots_thrown), n(end.moves_out),
+                          n(uint64_t(p.answers)), n(uint64_t(p.misses)),
                           to_fixed(double(p.worst), 2)});
-    run.tell(who, "ends", "answers " + n(uint64_t(p.answers)) + " misses " +
-                              n(uint64_t(p.misses)) + " worst " + to_fixed(double(p.worst), 2));
+    run.tell(who, "ends",
+             "answers " + n(uint64_t(p.answers)) + " misses " + n(uint64_t(p.misses)) + " worst " +
+                 to_fixed(double(p.worst), 2));
     cn::remote_disconnect(*p.remote);
   }
   lab.table(facts);

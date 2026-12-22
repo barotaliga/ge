@@ -103,8 +103,9 @@ TEST(a_match_names_the_files_its_clients_play) {
           R"("classname" "trigger_hurt" "model" "*1" "origin" "0 800 60"
              "sound" "sound/multiplayer/hurt_barbwire.wav")"},
          {}, true);
-  for (const char* file : {"sound/movers/doors/door3_open.wav", "sound/movers/doors/door3_endcq.wav",
-                           "sound/world/electro.wav", "sound/multiplayer/hurt_barbwire.wav"})
+  for (const char* file :
+       {"sound/movers/doors/door3_open.wav", "sound/movers/doors/door3_endcq.wav",
+        "sound/world/electro.wav", "sound/multiplayer/hurt_barbwire.wav"})
     CHECK_MSG(std::ranges::find(y.r->texts, file) != y.r->texts.end(), file);
   CHECK(std::ranges::find(y.r->texts, "door3_open") == y.r->texts.end());
 }

@@ -132,9 +132,11 @@ bool start_map(Game& g, const std::string& name, bool cheats) {
     g.said.push_back(why);
     return false;
   }
-  const int32_t type = type_for(g, fresh->name, fresh->map.entities.empty()
-                                                  ? 0
-                                                  : std::atoi(fresh->map.entities[0].get_any_case("spawnflags").c_str()));
+  const int32_t type =
+      type_for(g, fresh->name,
+               fresh->map.entities.empty()
+                   ? 0
+                   : std::atoi(fresh->map.entities[0].get_any_case("spawnflags").c_str()));
   g.cvars.set("g_gametype", std::to_string(type), con::Source::code);
   sv::rtcw_match_settings_start(g.cvars, g.serve.settings_told);
   sv::RtcwRulesSettings& set = g.serve.rules.set;

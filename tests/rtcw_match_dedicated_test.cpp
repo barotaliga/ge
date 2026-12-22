@@ -59,8 +59,9 @@ fs::path write_maps(std::string_view name) {
         .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
   // The fort's world says it has neither the objectives nor the stopwatch: its text goes after
   // the rest of the file, where the first lump (at byte 8: its place, its length) now points.
-  std::string text = "{\n\"classname\" \"worldspawn\"\n\"spawnflags\" \"3\"\n"
-                     "\"message\" \"THE FORT\"\n\"music\" \"sound/music/fort\"\n}\n";
+  std::string text =
+      "{\n\"classname\" \"worldspawn\"\n\"spawnflags\" \"3\"\n"
+      "\"message\" \"THE FORT\"\n\"music\" \"sound/music/fort\"\n}\n";
   for (const br::Entity& e : world.entities) {
     text += "{\n";
     for (const auto& [key, value] : e.pairs)
