@@ -76,7 +76,10 @@ void read_master(ServerList& l, int m, const uint8_t* data, size_t size, int64_t
   l.stats.master_replies++;
   l.stats.master_addresses += got.size();
   for (const Address& a : got) server_list_add(l, a, kServerFromMaster, now_us);
-  l.masters[static_cast<size_t>(m)].got = std::move(got);
+  // A long list comes as several answers, and a master asked twice may answer twice.
+  std::vector<Address>& all = l.masters[static_cast<size_t>(m)].got;
+  for (const Address& a : got)
+    if (std::find(all.begin(), all.end(), a) == all.end()) all.push_back(a);
 }
 
 // The game servers the engine's masters listed since the last call, each queried like any other.

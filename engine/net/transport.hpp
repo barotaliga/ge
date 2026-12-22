@@ -112,6 +112,10 @@ bool open_tcp_client_transport(Transport& t, const Address& host, std::string* e
 // A pipe the caller carries (DatagramPipe); false when `pipe` has no send or receive.
 bool open_pipe_transport(Transport& t, const DatagramPipe& pipe);
 void close_transport(Transport& t);
+// What the secrets of a node on `t` start from: the OS's random source on a real socket, whatever
+// `seed` says (a run's seed is public: a server prints it, a recording names it); on the simulated
+// network `seed` itself, so a lab repeats.
+uint64_t secret_seed(const Transport& t, uint64_t seed);
 // Fake conditions on `t`'s sends (null `fake` or default conditions: none); `pool` datagrams can
 // be held at once, the rest dropped (counted in `overflow`).
 void transport_fake(Transport& t, FakeLink* fake, const LinkConditions& c, uint64_t seed,

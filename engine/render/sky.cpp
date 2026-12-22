@@ -359,46 +359,48 @@ void prepare_sky(Sky& sky, const FrameView& view) {
     sky.built_air = view.style;
     sky.moon_built = false;
   }
-  sky.build_tables = !sky.built || new_air;
+  // What a dropped frame asked for and no pass made (its commands were never encoded) stays asked.
+  const bool tables = !sky.built || new_air;
+  sky.build_tables = tables || sky.build_tables;
   const double turn =
       sun[0] * sky.built_sun[0] + sun[1] * sky.built_sun[1] + sun[2] * sky.built_sun[2];
-  sky.build_view = !sky.built || new_air || turn < kSunTurnCos ||
-                   std::fabs(view.eye[1] - sky.built_eye_m) > kEyeMove;
-  if (sky.build_view) {
+  const double eye_m = view.altitude_m + view.eye[1];  // the eye's height in the air
+  const bool sky_view =
+      tables || turn < kSunTurnCos || std::fabs(eye_m - sky.built_eye_m) > kEyeMove;
+  if (sky_view) {
     for (int i = 0; i < 3; ++i) sky.built_sun[i] = sun[i];
-    sky.built_eye_m = view.eye[1];
+    sky.built_eye_m = eye_m;
   }
+  sky.build_view = sky_view || sky.build_view;
   // The moon's sky, only while its light is set (at night); its face asked for when a web build
   // has not fetched it yet, and uploaded when it came.
   if (view.night.moon_illuminance > 0) want_moon_face();
   if (sky.moon.texture && sky.moon.generation != moon_face_generation())
     upload_moon_texture(sky.moon);
-  sky.build_moon = false;
   if (view.night.moon_illuminance > 0) {
     double moon[3];
     look_dir(view.night.moon_azimuth, view.night.moon_elevation, moon);
     const double moon_turn =
         moon[0] * sky.built_moon[0] + moon[1] * sky.built_moon[1] + moon[2] * sky.built_moon[2];
-    sky.build_moon = !sky.moon_built || moon_turn < kSunTurnCos ||
-                     std::fabs(view.eye[1] - sky.built_moon_eye_m) > kEyeMove;
-    if (sky.build_moon) {
+    if (!sky.moon_built || moon_turn < kSunTurnCos ||
+        std::fabs(eye_m - sky.built_moon_eye_m) > kEyeMove) {
       for (int i = 0; i < 3; ++i) sky.built_moon[i] = moon[i];
-      sky.built_moon_eye_m = view.eye[1];
+      sky.built_moon_eye_m = eye_m;
       sky.moon_built = true;
+      sky.build_moon = true;
     }
   }
   double key[13];
   aerial_key(view, key);
   bool moved = false;
   for (int i = 0; i < 13; ++i) moved = moved || key[i] != sky.built_aerial[i];
-  sky.build_aerial = !sky.built || sky.build_tables || sky.build_view || sky.build_moon ||
+  sky.build_aerial = sky.build_aerial || sky.build_tables || sky.build_view || sky.build_moon ||
                      ++sky.aerial_age >= kAerialKeepFrames || moved;
   if (sky.build_aerial) {
     std::memcpy(sky.built_aerial, key, sizeof(key));
     sky.aerial_age = 0;
   }
   sky.build_shafts = shafts_lit(view);
-  sky.prepared = true;
   sky.built = true;
 }
 
@@ -407,7 +409,6 @@ void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorde
   // Nothing to make: no pass at all (an empty pass still costs its begin, end and timestamps).
   if (!sky.build_tables && !sky.build_view && !sky.build_moon && !sky.build_aerial &&
       !sky.build_shafts) {
-    sky.prepared = false;
     return;
   }
   // Three passes, so gpustats names what a frame remakes: the tables that follow the air, the
@@ -458,7 +459,6 @@ void encode_sky_tables(Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorde
   sky.build_moon = false;
   sky.build_aerial = false;
   sky.build_shafts = false;
-  sky.prepared = false;
 }
 
 void encode_sky(const Sky& sky, const gpu::PipelineSet& pipelines, FrameRecorder& rec,

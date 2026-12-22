@@ -111,6 +111,19 @@ TEST(gpustats_all_lists_every_pass_and_a_slowdown_shows_by_tenth) {
   CHECK(gr::gpu_watch_report(w, 1).size() >= w.pass_ms.size() + 3);  // `all` overrides the cap
 }
 
+TEST(gpustats_takes_all_alone_and_in_either_order) {
+  ge::console::Console con;
+  con.set_sink([](std::string_view) {});
+  gr::GpuWatch w;
+  gr::add_gpustats(con, w);
+  con.execute("gpustats all");
+  CHECK(w.all && w.left == 60);  // every pass, over the usual second
+  con.execute("gpustats all 20");
+  CHECK(w.all && w.left == 20);
+  con.execute("gpustats 20");
+  CHECK(!w.all && w.left == 20);
+}
+
 // gpu_features' last line names the swap chain and, with HDR on, its white and headroom.
 TEST(gpu_features_tells_what_the_window_shows) {
   ge::gpu::Device::Shown s;

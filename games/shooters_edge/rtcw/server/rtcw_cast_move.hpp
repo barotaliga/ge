@@ -59,6 +59,7 @@
 #include "gen3/aas.hpp"
 #include "gen3/bot_move.hpp"
 #include "shooter/vec.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_run.hpp"
 
 namespace shooters_edge::server {
@@ -80,6 +81,8 @@ enum class RtcwCastFunc : uint8_t {
   kFlush,        // it throws a grenade after an enemy out of sight
   kKick,         // it runs to a grenade to kick it back
   kRoll,         // it rolls out of its enemy's aim
+  kDoorway,      // it waits beside a door (rtcw_campaign_doorway.hpp)
+  kMountedGun,   // it is at a mounted gun (rtcw_campaign_mount.hpp)
   kOwnMove       // a monster's own move (rtcw_campaign_blows.hpp)
 };
 // How it carries itself: its own way, walking or crouching.
@@ -90,6 +93,8 @@ inline constexpr int32_t kRtcwNever = std::numeric_limits<int32_t>::min() / 2;
 inline constexpr int32_t kRtcwJoinWaitMs = 3000;
 // How near a character's chase of another comes, and how near its script's goto counts as there.
 inline constexpr float kRtcwReachCast = 64;
+// What a character told to stay chases: no entity, but the place where it was told so.
+inline constexpr int32_t kRtcwFollowsPlace = ge::classic::kRtcwEntityNone;
 
 struct RtcwCastThink {
   RtcwCastFunc func = RtcwCastFunc::kIdle;
@@ -103,7 +108,8 @@ struct RtcwCastThink {
   bool stride_frame = false;  // the stride holds for this frame only
   float pace = 1;
   bool view_locked = false;
-  ge::shooter::Vec3f lock;  // the angles a locked view keeps
+  ge::shooter::Vec3f lock;   // the angles a locked view keeps
+  ge::shooter::Vec3f place;  // where it stays, when that is what it follows
 };
 
 // What a character's moving keeps between frames.

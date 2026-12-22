@@ -311,6 +311,46 @@ these cuts and the one with the figures' shadows:
 | Median frame, ms | 13.6 → 6.9 | 16.2 → 6.1 | 8.7 → 5.3 |
 | GPU span, median ms | 12.5 → 5.7 | 15.2 → 5.1 | 7.5 → 4.0 |
 
+THE SOLID FACES BY A SHADER OF THEIR OWN (M124). The modern look's faces were all drawn by a shader
+that knew every kind: the sky, liquids and teleporters, the fog and the polished materials' finish,
+whose code costs a wall it never runs on. The solid faces, nearly all of the picture, now have sets
+of their own (`bsp.wgsl`'s `solid`), with no other kind's code, no fog's in a frame with none
+(`Options::clear_air`) and no finish's in a map with none (`dull`); the water's mirror draws its
+walls by them too. Medians of three runs each in turn at 2560x1440, the means of `se-client
+--spans=100`'s four views and the demos at `--stride=1`:
+
+| GPU span, ms | dm2 | dm3 | e1m1 | base1 | q2dm1 |
+| --- | --- | --- | --- | --- | --- |
+| Before | 6.10 | 3.71 | 5.15 | 4.15 | 4.15 |
+| After | 5.51 | 3.14 | 4.73 | 3.49 | 3.60 |
+
+| Demo | Quake `demo1` | Quake II `demo1` | Quake III `four` |
+| --- | --- | --- | --- |
+| GPU span, median ms | 5.61 → 5.27 | 5.06 → 4.66 | 4.03 → 3.73 |
+| Average fps | 136 → 144 | 153 → 165 | 175 → 184 |
+
+84 stills over eight maps of the three games, both looks and one map in thick fog, are the same bit
+for bit. A map's load takes as long as before, with the driver's shader cache empty or full. dm2
+stays on the fog's set: the haze over its lava is in reach nearly everywhere.
+
+A MOVING LIGHT'S SHADOW CUBE IN ONE PASS, OF WHAT IT REACHES (M124). A lamp's cube is drawn once and
+kept, but a rocket's, a blast's or a flash's is drawn again every frame, about two of them a frame
+in all three demos, and each was six passes of the whole map (13 to 24 thousand triangles a side).
+A side now draws only the faces whose box its light's reach comes to (`cube_faces.hpp`, runs of the
+index buffer chosen on the CPU in a few microseconds), and a cube is one layer with its six sides as
+tiles, so one pass. Faces alone won about 1 %; the passes were the cost, on the GPU and in the
+driver's submit alike. Medians of three runs each in turn at 2560x1440, `--stride=1`:
+
+| Demo | Quake `demo1` | Quake II `demo1` | Quake III `four` |
+| --- | --- | --- | --- |
+| Median frame, ms | 6.40 → 6.25 | 5.73 → 5.55 | 5.12 → 4.78 |
+| Submit, median ms | 1.38 → 1.15 | 0.67 → 0.58 | 0.71 → 0.60 |
+| Average fps | 144 → 148 | 164 → 166 | 183 → 193 |
+
+The stills of dm2, e1m1, base1 and q2dm1 in both looks and of q3dm1, q3dm7 and q3dm17 in the classic
+look are the same bit for bit; Quake III's modern stills differ by one or two steps of 255 in a few
+pixels (a tile's place is a third of its layer's width, which no float holds exactly).
+
 THE CPU'S HALF (M124). Found with macOS's `sample` over `se-timedemo --look=modern --size=480,270`,
 where the frame waits on the CPU; the pictures differ by no more than two runs of one build do. At
 2560x1440 on the M3 Max, `--stride=24`, two runs each of base and change in turn (the lab's
@@ -418,6 +458,18 @@ renderer on Mesa's llvmpipe), plays it at 259 fps; ours draws it at 180 to 190 f
 | The far land's horizons: the bearings' sines once, and a step whose slope is clearly under the best one skips its arc tangent (the mesh's bytes unchanged: every kind at two sites hashed before and after, `far-land`'s digest held) | 15.6 → 14.0 s for every kind's mesh twice, 10% | `engine/render/far_land.cpp` |
 | The load path's CPU: the cloud's two noise volumes built in slices on the bake pool (673 → 180 ms, the same bytes), the pk3's inflate decoding by a 9-bit table instead of bit by bit, CRC-32 by slicing-by-8, and the lab's allocation counters in 16 shards instead of three shared atomics | warm 2.7-2.9 → 2.0-2.5 s, cold 2.7-3.2 s; `load.map` 95 → 46 ms | `engine/render/clouds.cpp`, `engine/core/inflate.cpp`, `engine/prof/memory.cpp` |
 | A map read for the classic look (its materials' picture is the whole frame) makes none of the modern frame's pipelines, targets or extras: the sky, its clouds, the post pass, bloom, TAA, the effects, the liquids and flames | 3.7 → 1.15 s (−69%; measured before the three rows above) | `client/world_draw_build.cpp` (`WorldDraw::pictured`) |
+| The modern look's far land built on a thread of its own beside the rest of the load, and taken when the world is made (`WorldDraw::far_build`) | Quake `demo1` on the M3 Max at `r_quality 5`: 1.49 → 1.29 s (`load.read.sky` 281 → 66 ms) | `client/world_draw_read.cpp`, `world_draw_build.cpp` |
+| The enhanced cache's pictures unpacked side by side: a map's textures each a band of the bake pool (`TextureSource` is asked from several threads), the models' skins on threads of their own (the far land holds the pool then); and a skin's place in the atlas settled by the sizes alone, so each is redrawn once | Quake `demo1` with an enhanced cache at `r_quality 5`, container: `load.read` 3.2-3.8 → 1.1-1.2 s with the row above (textures 0.77-0.91 → 0.30-0.36 s, models 1.40-1.52 → 0.69-0.76 s), `load.world` 5.6-6.6 → 4.0-4.6 s | `brush/app/draw_data_atlas.cpp`, `client/world_models_read.cpp` |
+| A match's figures (their models, skins and animation tables) opened on threads of their own while the items and the weapons are read; a figure more costs the read little | `four` with its players, container: the figures' part of the read 54-61 → 29 ms, `load.read.sky` 178-185 → 161-170 | `q3/client/q3_things_lights.cpp` |
+| Memory: the pixels only the GPU reads (the relief, the cover, the palette indices, the sky box, a 46 map's pictures) freed once the world's draw is made (`free_uploaded`); the textures and lightmaps stay for the streamed pages and the map from above | Quake `demo1` with an enhanced cache: 49 MB less held; `four`: 27 MB | `brush/app/draw_data.cpp`, `client/world_draw_build.cpp`, `world_materials.cpp` |
+
+A frame of the same demo (`four` at `r_quality 1`, 480x270, container, means over the run, before
+and after on a quiet machine):
+
+| What changed | Before → after | Where |
+| --- | --- | --- |
+| A torn piece's limp body holds its own bones, points and joints alone (`part_of`). It kept the whole body's, so every piece swept and solved a full figure at every step | `world.gore.step` 0.64 → 0.16 ms, `world.gore` 0.85 → 0.35, `world` 3.9-4.0 → 3.2-3.6; the run's digest unchanged | `client/ragdoll_gore.cpp` |
+| A torn piece is drawn as its own part of the body's mesh (`MeshList::append_solid`). Each piece was the whole figure with every other part folded to a point, all of it lit, copied and uploaded again every frame | `world` mean 3.79-3.92 → 3.47-3.56 ms, `world.bsp` 2.16-2.21 → 1.90-1.95, `world.gore` 0.38-0.40 → 0.29-0.30 (three runs each); the run's digest and the films of a torn body the same byte for byte | `kits/gen3/app/model_meshes.cpp`, `q3/client/q3_things_meshes.cpp` |
 
 What is left of the load is the materials' read and scene (~0.65 s) and the materials' own
 pipelines.
@@ -640,6 +692,31 @@ build, ms a 1/60 s step with 8 workers asked (the one-thread time beside it):
 
 At the smallest grids the pool doubled the step; at 32² it was a wash within the container's
 noise (±5%, and wider at these sizes). Where: `engine/water/flow.cpp`.
+
+## Limp bodies' step
+
+A dead biped of 15 bones falling and settling (24 deaths of 240 steps, the container's release
+build, `ragdoll/body.cpp`): 62 → 39 µs a step. Three quarters of it was putting each bone back in
+its shape, three small turns a bone a pass:
+
+| Change | Why it holds |
+| --- | --- |
+| Each small turn a quaternion by its half tangent, not by a sine and a cosine, its length by one square root | Within the angle cubed over 12 of the same turn; the goldens moved in their last digits, every test of how a body falls passes as it was |
+| The columns of a turn without the products by 0 and 1; each point's mass worked out once a step | The same bits |
+| A twist's arctangent only near its bound (an arctangent is never more than its tangent) | The same bits |
+
+Not taken: a turn found exactly in one step (33 µs). The slow approach about a long bone's own line
+is what stops a landed body ringing, and its skin stretched further.
+
+## A picture read
+
+`lab::read_png`, the reader of a folder of enhanced textures, was a quarter of Quake II's map load
+on the M3 Max. Container, release, the same pixels compared over eight pictures:
+
+| Change | Before | After | Where |
+| --- | --- | --- | --- |
+| A file of 4 MB read in one call, not a byte at a time | 5.3 ms | 0.7 ms | `core/read_file.hpp` |
+| A 1024x512 picture unpacked: each row filter its own loop, the checksum's remainder every 5552 bytes and not every byte | 9.3 to 10.4 ms | 4.9 to 5.6 ms | `assets/image.cpp`, `core/inflate.cpp` |
 
 ## The sanitizer build
 

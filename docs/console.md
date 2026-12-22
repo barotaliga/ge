@@ -206,6 +206,7 @@ lists every setting and command of every game, so it is where a whole count is t
 
 ### A cfg checked and tidied
 
+`engine/console/cfg_edit.hpp` changes one setting's line in a cfg's text and keeps every other byte.
 `engine/console/cfg_tidy.hpp` reads a cfg without running it, against a console's settings:
 `check_cfg` finds a setting the game lacks, a value that fits none of a setting's values (above)
 and a setting set twice; `format_cfg` writes the same commands back one a line, a setting as
@@ -310,8 +311,9 @@ the same folder (`<game>` the game's scope: `config.baseq3.cfg`):
 While the loaded game has its own config, the game's own saves write the changes there and leave
 the series' config as it was, so the other games never see them; loading another game in the same
 window puts the settings and keys back to the defaults and reads the series' config again first.
-`cfg_reset_game` puts the game's settings and keys back to the defaults, deletes its own config and
-saves at once, but keeps the games set up (the games added on SELECT GAME, their folders, the game
+`cfg_reset_game` puts the game's settings and keys back to the defaults and
+saves at once (a game with its own config keeps it, saying the defaults there, and the series'
+config stays as it was; with none the series' config is the one reset), but keeps the games set up (the games added on SELECT GAME, their folders, the game
 played: `fs_basegame`, `fs_basedir_<id>`, `fs_artifacts_basedir`, `fs_game`), so a restart comes back
 to the same game; with a name it deletes that named config alone. `cfg_reset` is everything: every
 config (the series', each game's own file and own config) and the games set up, so the next start is

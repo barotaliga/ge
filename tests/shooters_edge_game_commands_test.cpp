@@ -19,6 +19,7 @@
 #include "shooters_edge/client/scores.hpp"
 #include "shooters_edge/net/game_commands.hpp"
 #include "shooters_edge/net/remote.hpp"
+#include "shooters_edge/net/window_words.hpp"
 #include "shooters_edge/q2/client/q2_listen.hpp"
 #include "shooters_edge/q2/defs/q2_move.hpp"
 #include "shooters_edge/q2/net/q2_client.hpp"
@@ -184,6 +185,30 @@ TEST(outside_q2_its_words_do_nothing_and_cmd_says_so) {
 TEST(the_classic_board_stays_off_in_the_q2) {
   Window w(true);
   CHECK(cl::scores_screen(w.l, true) == cl::ScoresScreen::none);
+}
+
+// `timelimit 7` typed while hosting sets the match's own setting, as in the original games, and is
+// no line of chat; typed alone it is described; before a match it waits for the next map.
+TEST(a_setting_of_the_match_hosted_is_set_by_its_name) {
+  Window w(true);
+  const size_t events = w.g->s().out.events.size();
+  CHECK(sn::hosted_setting_word(w.con, w.l, w.r, "q2", "timelimit 7"));
+  CHECK(w.l.server->cvars.find("timelimit")->value == "7");
+  CHECK(w.g->s().out.events.size() == events);
+  CHECK(!w.l.opt.console.empty() && w.l.opt.console.back() == "timelimit 7");
+  CHECK(sn::hosted_setting_word(w.con, w.l, w.r, "q2", "timelimit"));
+  CHECK(printed(w.con, "\"timelimit\" is \"7\""));
+  CHECK(!sn::hosted_setting_word(w.con, w.l, w.r, "q2", "players"));
+  // On someone else's server the line is that server's.
+  w.r.active = true;
+  CHECK(!sn::hosted_setting_word(w.con, w.l, w.r, "q2", "timelimit 9"));
+  CHECK(w.l.server->cvars.find("timelimit")->value == "7");
+
+  Window before(false);
+  CHECK(sn::hosted_setting_word(before.con, before.l, before.r, "q2", "fraglimit 9"));
+  CHECK(before.l.opt.console.back() == "fraglimit 9");
+  CHECK(sn::hosted_setting_word(before.con, before.l, before.r, "q2", "fraglimit"));
+  CHECK(printed(before.con, "\"fraglimit\" is \"9\""));
 }
 
 TEST(a_line_the_window_does_not_know_goes_to_q2_rules) {

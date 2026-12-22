@@ -5,12 +5,14 @@
 // ge:keywords manual flags kflags known_flag describe_games pass test
 // ge:skill console shooter testing
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "check.hpp"
 #include "console/manual_page.hpp"
 #include "shooters_edge/client/args.hpp"
 #include "shooters_edge/client/manual.hpp"
+#include "shooters_edge/net/net_module.hpp"
 #include "shooters_edge/server/rules_manual.hpp"
 
 namespace {
@@ -133,3 +135,22 @@ TEST(the_rules_own_settings_are_described_per_game) {
   CHECK(!has(q3, "deathmatch", "game:q3"));
 #endif
 }
+
+#if SE_BUILT_Q3
+// What Quake III Arena's dedicated server keeps beside its rules is in the reference manual too.
+TEST(the_dedicated_server_s_own_settings_are_described) {
+  const shooters_edge::net::NetModule* q3 = nullptr;
+  for (const shooters_edge::net::NetModule* m : shooters_edge::net::net_modules())
+    if (std::string_view(m->id) == "q3") q3 = m;
+  CHECK(q3 != nullptr && q3->server_manual != nullptr);
+  if (q3 == nullptr || q3->server_manual == nullptr) return;
+  const std::vector<con::ManualEntry> own = q3->server_manual("game:q3");
+  for (const char* name : {"sv_pure", "sv_maxrate", "sv_master1", "sv_master5", "sv_minping",
+                           "sv_floodprotect", "sv_privateclients", "g_log", "cr_enabled"}) {
+    bool told = false;
+    for (const con::ManualEntry& e : own)
+      told = told || (e.name == name && e.layer == "game:q3" && !e.help.empty());
+    CHECK_MSG(told, name);
+  }
+}
+#endif

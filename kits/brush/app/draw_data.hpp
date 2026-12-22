@@ -347,6 +347,12 @@ struct Scene {
   bool rebake_gain = false;      // `rebaked` carries the sourced bake's gain (fold_source_gain)
 };
 
+// THE PIXELS ONLY THE GPU READS once a scene's draw is made (bsp_draw.hpp's `create_bsp`): the
+// relief, the cover, the palette indices and the sky box, given back to the heap. Their sizes and
+// how many mips each has stay, so what asks whether a scene has one is answered as before. The
+// textures and the lightmaps stay whole: the streamed pages and the map from above read them.
+void free_uploaded(Scene& scene);
+
 // The sky box's six faces in their order (Scene::sky_box): the way each is looked along from
 // inside, and the way its top edge points (engine axes, y up); its right edge points
 // cross(up, look). The first three are the atlas's top row, the last three its bottom.
@@ -372,6 +378,9 @@ SkyColours sky_box_colours(const Scene& scene);
 // `surface`, when set, is asked for each texture `replace` filled, at that picture's size w x h:
 // it fills `rgba` (w x h x 4) with the texture's relief as `Scene::surface` holds it, or returns
 // false for a flat one.
+//
+// Both are asked for several textures at once, from several threads: what `user` points at is
+// only read, or guards itself.
 struct TextureSource {
   bool (*replace)(void* user, std::string_view name, uint32_t w, uint32_t h,
                   std::span<const uint8_t> indexed, std::span<const uint8_t> palette,

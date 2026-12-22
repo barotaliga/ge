@@ -40,8 +40,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "core/prng.hpp"
 #include "net/address.hpp"
+#include "net/crypto.hpp"
 #include "net/discovery.hpp"
 #include "net/transport.hpp"
 
@@ -95,7 +95,7 @@ struct Relay {
 struct Rendezvous {
   RendezvousConfig config;
   Transport* transport = nullptr;
-  core::Rng rng;
+  SecretStream secrets;  // the relays' keys
   std::vector<RendezvousSession> sessions;
   std::vector<Relay> relays;  // max_relays, sized at init
   uint16_t next_port = 0;

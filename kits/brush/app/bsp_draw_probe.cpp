@@ -278,11 +278,19 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
     }
   }
 
-  d.cube_slots = std::min(kMaxShadowed, int(device.limits.maxTextureArrayLayers / 6));
-  const uint32_t cube_layers = uint32_t(d.cube_slots) * 6;
-  d.cubes = depth_array(device, "bsp.cubes", kCubeSize, cube_layers);
-  for (uint32_t k = 0; k < cube_layers; ++k) d.cube_layers.push_back(layer_view(d.cubes, k));
-  d.cubes_view = array_view(d.cubes, cube_layers);
+  // A layer a cube, its six sides three across and two down, so a cube is drawn in one pass.
+  d.cube_slots = std::min(kMaxShadowed, int(device.limits.maxTextureArrayLayers));
+  {
+    wgpu::TextureDescriptor desc{};
+    desc.label = "bsp.cubes";
+    desc.size = {kCubeSize * 3, kCubeSize * 2, uint32_t(d.cube_slots)};
+    desc.format = r::kDepthFormat;
+    desc.usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
+    d.cubes = device.device.CreateTexture(&desc);
+  }
+  for (uint32_t k = 0; k < uint32_t(d.cube_slots); ++k)
+    d.cube_layers.push_back(layer_view(d.cubes, k));
+  d.cubes_view = array_view(d.cubes, uint32_t(d.cube_slots));
   {
     // One atlas, a row a light and a column a face, so a frame draws them all in one pass.
     wgpu::TextureDescriptor desc{};
@@ -414,7 +422,8 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
   d.p_liquid.fill(gpu::PipelineSet::kNone);
   d.p_traced.fill(gpu::PipelineSet::kNone);
   d.p_live = d.p_live_traced = gpu::PipelineSet::kNone;
-  d.p_modern.fill(gpu::PipelineSet::kNone);
+  for (auto& classes : d.p_solid) classes.fill(gpu::PipelineSet::kNone);
+  d.p_others = gpu::PipelineSet::kNone;
   d.live_faces = std::any_of(scene.vertices.begin(), scene.vertices.end(), [](const DrawVertex& v) {
     return (v.kind & 0xffu) == uint32_t(kSolid) && v.lm2[0] < 0;
   });
@@ -554,6 +563,17 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
     d.p_ortho_shut = pipelines.add_render(device, desc);
   }
   create_bsp_cull(device, pipelines, d.cull, scene, chunk_of, sorted, cones, d.indices, frame);
+  // The faces a shadow cube draws (cube_faces.hpp): the solid ones and the sky's, where they were
+  // built.
+  d.shadow_faces = {};
+  for (const GpuChunk& c : d.cull.placed) {
+    if (c.info[0] != uint32_t(kSolid) && c.info[0] != uint32_t(kSky)) continue;
+    d.shadow_faces.add({{c.lo[0], c.lo[1], c.lo[2]},
+                        {c.hi[0], c.hi[1], c.hi[2]},
+                        c.first,
+                        c.count,
+                        c.info[0] == uint32_t(kSky)});
+  }
   d.lava = lava_lights(scene, 1150, 0.3);
   d.slime = slime_lights(scene);
   d.portals = portal_lights(scene);

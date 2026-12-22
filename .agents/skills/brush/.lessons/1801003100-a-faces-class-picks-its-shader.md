@@ -21,3 +21,13 @@ A new term in the modern look goes in the class that needs it, never in `fs_mode
 - Base and change run in turn, three times each: one run's median moves by 0.4 ms.
 - Which term costs is found by taking its code out of a scratch build, not by its cvar.
 - `se-client --game=<dir> --map=<m> --views=<getpos> --spans=200` times one spot a player reports.
+- A kind only some faces are (the sky, a teleporter, a liquid) costs the walls too: the solid faces'
+  own sets (`#set solid*`) took 0.3 to 0.6 ms off. A new kind's code in `modern_face` goes inside
+  `#if !solid`, a finish's inside `#if !dull`, a fog's inside `#if !clear`.
+- To price terms by the dozen, put a scratch `override` bit mask in the shader set from an
+  environment variable: one build, one run a bit. Past the first few terms the saving stops adding.
+- A pass costs on both sides of the bus (its driver work in the submit, its load and store on the
+  GPU) whatever it draws: a moving light's six cube sides as six viewports of one pass won 3 to
+  5 %, drawing 95 % fewer triangles in six passes 1 %. Count a step's passes before its triangles.
+- `se-timedemo` pictures differ between two runs of one build (the clock is the wall's): hold a
+  change by `se-client` and `se-q3-world` stills.

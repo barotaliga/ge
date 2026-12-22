@@ -602,12 +602,6 @@
       "why": "numbers: our own enum of body parts and its per-part tables: numbers chosen here"
     },
     {
-      "file": "kits/skier/ragdoll.cpp",
-      "name": "shift",
-      "level": "warn",
-      "why": "struct: a position-based constraint's mass-weighted share between our own ragdoll points: dot products written by component"
-    },
-    {
       "file": "tests/fall_line_heli_test.cpp",
       "name": "TEST",
       "level": "warn",

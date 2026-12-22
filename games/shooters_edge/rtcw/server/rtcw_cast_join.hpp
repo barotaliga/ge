@@ -38,7 +38,7 @@
 
 namespace shooters_edge::server {
 
-inline constexpr int kRtcwJoinSlots = 32;         // the campaign's client slots, the player's first
+inline constexpr int kRtcwJoinSlots = 64;         // the campaign's client slots, the player's first
 inline constexpr int32_t kRtcwJoinFrameMs = 100;  // a spawner's think step
 
 struct RtcwCastWaiting {

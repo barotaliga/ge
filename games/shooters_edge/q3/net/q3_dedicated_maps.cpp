@@ -48,19 +48,33 @@ void say_lines(Game& g, std::string_view text) {
   }
 }
 
-// The map `name` read out of the packs; null with why, in a player's words.
+std::vector<client::KnownGame> other_games(const Game& g) {
+  std::vector<client::KnownGame> out;
+  if (!g.remix) return out;
+  for (size_t i = 0; i < std::size(g.installs); i++)
+    if (!g.installs[i].empty())
+      out.push_back({i == 0 ? "q1" : "q2", client::resolve_basedir(g.installs[i], ""),
+                     client::Edition::full});
+  return out;
+}
+
+// The map `name` read out of the packs, else (`cr_enabled`) out of another game's; null with why,
+// in a player's words.
 std::unique_ptr<Q3ServeLevel> read_map(const Game& g, const std::string& name, std::string& why) {
   std::vector<uint8_t> store;
   const bool plain = !name.empty() && name.find_first_of("/\\.") == std::string::npos;
-  const std::span<const uint8_t> bytes =
+  std::span<const uint8_t> bytes =
       plain ? gc::content::find_file(g.files, "maps/" + name + ".bsp", store)
             : std::span<const uint8_t>();
+  const bool foreign =
+      plain && bytes.empty() && client::find_other_map(other_games(g), g.remix_packs, name, store);
+  if (foreign) bytes = store;
   if (bytes.empty()) {
     why = "There is no map \"" + name + "\" in the game's packs.";
     return nullptr;
   }
   auto level = std::make_unique<Q3ServeLevel>();
-  if (!q3_serve_read_level(bytes, name, *level, why)) return nullptr;
+  if (!q3_serve_read_level(bytes, name, *level, why, foreign)) return nullptr;
   level->file_checksum = int32_t(ge::brush::md4_word(bytes));
   return level;
 }
@@ -167,6 +181,11 @@ bool repo_holds_now(Game& g, const std::string& name) {
 
 bool repo_waits(Game& g, const std::string& name, std::function<void(Game&)> then) {
   if (g.repo.repos.empty() || name.empty() || name.find_first_of("/\\.") != std::string::npos)
+    return false;
+  // Another installed game's map is played before one of the name is fetched.
+  if (std::vector<uint8_t> store;
+      g.remix && gc::content::find_file(g.files, "maps/" + name + ".bsp", store).empty() &&
+      client::find_other_map(other_games(g), g.remix_packs, name, store))
     return false;
   if (!g.repo.map.empty() && g.repo.map != name) {  // another map asked: that fetch let go
     ge::shooter::map_repo_cancel(g.repo.fetch);
@@ -287,6 +306,11 @@ bool run_own(Game& g, std::string_view line) {
     }
     if (g.closing && ge::gen3::same_word(words[1], g.level->name))
       return true;  // the same: no reload
+    // Classic remix's part of the line says whose maps there are, so it is set before the map is
+    // looked for.
+    for (size_t i = 2; i + 1 < words.size(); i += 2)
+      if (words[i].starts_with("cr_") || words[i].starts_with("fs_basedir_"))
+        g.cvars.set(words[i], words[i + 1], con::Source::local, true);
     // A map the server lacks: fetched from its map repositories first, the line run again then.
     if (repo_waits(g, words[1], [again = std::string(line)](Game& in) { run_own(in, again); }))
       return true;

@@ -177,6 +177,38 @@ std::span<ba::SceneVertex> MeshList::append(const MeshList& from, size_t first) 
   return {vertices_.data() + start, vertices_.size() - start};
 }
 
+void MeshList::append_solid(const MeshList& from, size_t first) {
+  constexpr uint32_t kNew = ~0u;
+  std::vector<uint32_t> at;  // a vertex's place here, kNew until a triangle names it
+  for (size_t m = first; m < from.meshes_.size(); ++m) {
+    const Range& r = from.ranges_[m];
+    const std::span<const ba::SceneVertex> in(from.vertices_.data() + r.first_vertex,
+                                              r.vertex_count);
+    const auto same = [&](uint32_t a, uint32_t b) {
+      return in[a].pos[0] == in[b].pos[0] && in[a].pos[1] == in[b].pos[1] &&
+             in[a].pos[2] == in[b].pos[2];
+    };
+    at.assign(r.vertex_count, kNew);
+    const Range out{uint32_t(vertices_.size()), 0, uint32_t(indices_.size()), 0};
+    for (uint32_t t = 0; t + 2 < r.index_count; t += 3) {
+      const uint32_t* c = &from.indices_[r.first_index + t];
+      if (same(c[0], c[1]) || same(c[1], c[2]) || same(c[2], c[0])) continue;
+      for (int k = 0; k < 3; ++k) {
+        uint32_t& to = at[c[k]];
+        if (to == kNew) {
+          to = uint32_t(vertices_.size()) - out.first_vertex;
+          vertices_.push_back(in[c[k]]);
+        }
+        indices_.push_back(to);
+      }
+    }
+    if (indices_.size() == out.first_index) continue;
+    ranges_.push_back({out.first_vertex, uint32_t(vertices_.size()) - out.first_vertex,
+                       out.first_index, uint32_t(indices_.size()) - out.first_index});
+    meshes_.push_back(from.meshes_[m]);
+  }
+}
+
 namespace {
 
 // The triangles of `surface` the viewer's own body leaves out (`OwnCut`), folded to a point.

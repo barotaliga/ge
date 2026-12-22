@@ -125,6 +125,7 @@ gl::Picture draw(ge::gpu::Device& d, Frame& f, MapState& m, const gr::FrameView&
   lit.sky_light = m.sky.sky_light;
   lit.sky_seen = m.sky.sky_seen;
   for (int k = 0; k < 3; ++k) lit.sky_tint[k] = m.sky.tint[k];
+  lit.clear_air = ba::air_is_clear(f.staged);
   ba::prepare_bsp(d, m.bsp, v, lit);
   const bool v2 = o.mode == ba::Mode::v2;
   gr::prepare_far_land(d, m.far, v, far_warm, v2 && !o.pack_sky);

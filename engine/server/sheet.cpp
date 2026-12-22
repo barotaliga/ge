@@ -244,8 +244,13 @@ std::vector<SheetChoice> sheet_choices(const SheetRow& row) {
           at = i;
           break;
         }
+    // A number inside a range has no words of its own, as the ladder's have none.
+    double lo = 0, hi = 0;
+    const bool in_range = std::any_of(entries.begin(), entries.end(), [&](const auto& e) {
+      return range_word(e.pattern, lo, hi) && ge::console::pattern_fits(e.pattern, row.value);
+    });
     out.insert(out.begin() + static_cast<std::ptrdiff_t>(at),
-               SheetChoice{row.value, sheet_meaning(row, row.value)});
+               SheetChoice{row.value, in_range ? "" : sheet_meaning(row, row.value)});
   }
   return out;
 }

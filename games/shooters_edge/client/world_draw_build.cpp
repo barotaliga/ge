@@ -225,11 +225,12 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     // looks); a look set later is added before its first frame (`world_look_step`). A 46 map read
     // for the classic look is its materials' picture: no pipeline of the world's is made.
     const look::Look in = look::look_of(made);
-    const bool pictured = read.materials && in == look::Look::classic;
+    const bool pictured = read.materials && materials_read_classic(*read.materials);
     ba::set_bsp_trace(d, f.bsp, read.trace);          // r_raytrace's world, before the pipelines
     ba::set_bsp_pages(f.bsp, made.virtual_textures);  // r_virtual_textures, the same
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
                    pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
+    ba::free_uploaded(f.scene);
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
@@ -237,12 +238,9 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
       return;
     }
     if (!f.modern_later) create_modern_map(d, f);
-    if (read.far_kind != nullptr && read.far_later) {
-      f.far_later = read.far_kind;
-      f.far_later_site = read.far_site;
-    } else if (read.far_kind != nullptr) {
-      gr::set_far_land(d, f.far, *read.far_kind, read.far_site, read.far_mesh);
-    }
+    f.far_later = read.far_kind;
+    f.far_later_site = read.far_site;
+    f.far_build = std::move(read.far_build);  // started unless it is left to the first frame
     if (read.materials) {
       f.materials = create_materials(d, f.pipelines, std::move(read.materials), f.bsp, f.layout,
                                      f.skypass, f.format);
@@ -366,7 +364,7 @@ WorldDrawPtr begin_world(ge::gpu::Device& d, WorldReadPtr read, uint32_t width, 
       f->weapons = f->gl_weapons;
     }
   }
-  f->pictured = read->materials && look::look_of(read->picture) == look::Look::classic;
+  f->pictured = read->materials && materials_read_classic(*read->materials);
   f->pending = std::move(read);
   build_step(d, *f);
   if (!f->build_error.empty()) {
@@ -383,8 +381,8 @@ bool world_compiled(ge::gpu::Device& d, WorldDraw& f) {
     build_step(d, f);
     return false;
   }
-  GE_ZONE("load.pipelines");  // asking whether the pipelines compiled
-  return f.pipelines.ready(d);
+  GE_ZONE("load.pipelines");  // asking whether the pipelines compiled, and the far land's mesh
+  return f.pipelines.ready(d) && (!f.far_build.started() || f.far_build.ready());
 }
 
 bool finish_world(ge::gpu::Device& d, WorldDraw& f, uint32_t width, uint32_t height,
@@ -398,6 +396,12 @@ bool finish_world(ge::gpu::Device& d, WorldDraw& f, uint32_t width, uint32_t hei
   if (!f.pipelines.finish(d)) {
     error = "the world's pipelines did not build (the log's gpu: lines say why)";
     return false;
+  }
+  if (f.far_build.started() && f.far_later != nullptr) {
+    GE_ZONE("load.far_land");  // what is left of its build, and its upload
+    gr::set_far_land(d, f.far, *f.far_later, f.far_later_site, f.far_build.wait());
+    f.far_build.reset();
+    f.far_later = nullptr;
   }
   ge::gpu::end_load(d);
   f.rec.init(d, "shooters_edge.timer", gr::kMaxPasses);  // every pass timed
@@ -485,6 +489,7 @@ double time_refresh(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const 
 bool world_stale(const WorldDraw& f) {
   const look::Picture& a = f.made;
   const look::Picture& b = *f.picture;
+  const bool by_materials = f.materials && materials_map(*f.materials);
   return a.ce.textures != b.ce.textures || a.ce.models != b.ce.models ||
          // The classic look's skins and sprites are read in the 3D-card palette under vid_ref gl.
          (look::look_of(b) == look::Look::classic && a.software() != b.software()) ||
@@ -495,24 +500,26 @@ bool world_stale(const WorldDraw& f) {
           (look::look_of(a) == look::Look::classic) != (look::look_of(b) == look::Look::classic)) ||
          a.bloom != b.bloom || a.far_land != b.far_land || a.player_model != b.player_model ||
          // A 46 map's light is made grey as its materials are read (r_colored_lights).
-         (f.materials && look::lights_coloured(a, ge::brush::Family::v46) !=
-                             look::lights_coloured(b, ge::brush::Family::v46)) ||
+         (by_materials && look::lights_coloured(a, ge::brush::Family::v46) !=
+                              look::lights_coloured(b, ge::brush::Family::v46)) ||
          // A 46 map's flames are paced when its materials are read (r_fire_speed).
-         (f.materials && a.q3fx.flame_pace != b.q3fx.flame_pace) ||
+         (by_materials && a.q3fx.flame_pace != b.q3fx.flame_pace) ||
          // And its teleporters' fields marked as the map is read (r_teleports).
-         (f.materials && a.ce.teleports != b.ce.teleports) ||
+         (by_materials && a.ce.teleports != b.ce.teleports) ||
          // And its fire faces swapped for fires as the map is read (r_flames).
-         (f.materials && a.ce.flames != b.ce.flames) ||
+         (by_materials && a.ce.flames != b.ce.flames) ||
          // And its fog brushes given to the area fog or laid as its own (r_fog_areas).
-         (f.materials && a.ce.fog_areas != b.ce.fog_areas) ||
+         (by_materials && a.ce.fog_areas != b.ce.fog_areas) ||
          // A 46 map is read for one look: the other look asks for it again.
-         (f.materials &&
-          materials_classic(*f.materials) != (look::look_of(b) == look::Look::classic));
+         (by_materials &&
+          (look::look_of(a) == look::Look::classic) != (look::look_of(b) == look::Look::classic));
 }
 
 bool look_stale(const WorldDraw* w, bool loading, bool loading_too) {
-  if (w == nullptr || loading || loading_too || !w->materials) return false;
-  return materials_classic(*w->materials) != (look::look_of(*w->picture) == look::Look::classic);
+  if (w == nullptr || loading || loading_too || !w->materials || !materials_map(*w->materials))
+    return false;
+  return (look::look_of(w->made) == look::Look::classic) !=
+         (look::look_of(*w->picture) == look::Look::classic);
 }
 
 bool warm_world(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView& view, int cubes) {
@@ -591,9 +598,11 @@ ge::render::AssetLists world_asset_lists(const WorldDrawPtr& world) {
   const auto of = [&world](int kind) {
     Rows rows;
     if (world == nullptr) return rows;
-    if (world->materials == nullptr) {  // a map of the other families (29, 38), when one is read
-      if (world->has_map && kind != 1) classic_lists(*world, kind, rows);  // no materials there
-      return rows;
+    // A map of the other families (29, 38), when one is read: no materials there, but for the
+    // game's own things.
+    if (world->materials == nullptr || !materials_map(*world->materials)) {
+      if (world->has_map && kind != 1) classic_lists(*world, kind, rows);
+      if (world->materials == nullptr) return rows;
     }
     Rows* want[4] = {};
     want[kind] = &rows;

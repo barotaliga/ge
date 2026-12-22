@@ -48,6 +48,17 @@
 // stacks cost every pixel of a shader that holds them, taken or not (docs/perf.md).
 #feature rays
 #set rays = rays
+// The modern look's solid faces, drawn apart from every other kind (bsp_draw.hpp's `p_solid`): the
+// set's text has no sky, liquid or teleporter in it; with `clear`, a frame with no fog in it
+// (Options::clear_air), no fog either; with `dull`, a map with no polished material in it
+// (kKindFinish), no finish.
+#feature solid
+#feature clear
+#feature dull
+#set solid = solid
+#set solid_clear = solid clear
+#set solid_dull = solid dull
+#set solid_dull_clear = solid dull clear
 
 // WHAT EACH ENTRY MAY REACH, bytes of this text (`ge shader sizes`; make shaders-check holds
 // them): about an eighth over what each reached when its line was written. An entry past its
@@ -225,6 +236,7 @@ struct Light {
 @group(2) @binding(2) var light_atlas: texture_2d<f32>;
 @group(2) @binding(3) var light_sampler: sampler;
 @group(2) @binding(4) var<storage, read> lights: array<Light>;
+// The lights' shadow cubes, one a layer, its six sides three across and two down (world_lit).
 @group(2) @binding(5) var cubes: texture_depth_2d_array;
 @group(2) @binding(6) var shadow_cmp: sampler_comparison;
 @group(2) @binding(7) var orthos: texture_depth_2d_array;
@@ -424,8 +436,18 @@ struct SoftIo {
 };
 
 fn modern_frag(i: ModernIo) -> Frag {
-  return Frag(i.clip, i.world, i.st, i.lm, i.nrm, i.rect, i.kind & 0xffu, i.lm2, i.styles, 0u,
-              vec2f(), i.kind >> 8u, i.highlight);
+#if solid
+  let kind = kSolid;
+#else
+  let kind = i.kind & 0xffu;
+#endif
+#if dull
+  let marks = 0u;
+#else
+  let marks = i.kind >> 8u;
+#endif
+  return Frag(i.clip, i.world, i.st, i.lm, i.nrm, i.rect, kind, i.lm2, i.styles, 0u,
+              vec2f(), marks, i.highlight);
 }
 
 fn gl_frag(i: GlIo) -> Frag {
@@ -1504,10 +1526,14 @@ fn caster_nearest(q: vec3f, row: i32) -> f32 {
 }
 
 // The share lit along `q` at the point's own depth `ref_depth`, 2 x 2 compared: by the world's
-// cube from layer `base`, and by the casters' cube on row `row`.
+// cube `base` / 6, its sides three across and two down on its layer (each read half a texel inside
+// itself, as caster_uv's), and by the casters' cube on row `row`.
 fn world_lit(q: vec3f, ref_depth: f32, base: i32) -> f32 {
   let c = cube_uv(q);
-  return textureSampleCompareLevel(cubes, shadow_cmp, c.xy, base + i32(c.z), ref_depth);
+  let h = 1.5 / f32(textureDimensions(cubes).x);
+  let v = floor(c.z / 3.0);
+  let uv = (clamp(c.xy, vec2f(h), vec2f(1.0 - h)) + vec2f(c.z - 3.0 * v, v)) / vec2f(3, 2);
+  return textureSampleCompareLevel(cubes, shadow_cmp, uv, base / 6, ref_depth);
 }
 fn caster_lit(q: vec3f, ref_depth: f32, row: i32) -> f32 {
   return textureSampleCompareLevel(caster_cubes, shadow_cmp, caster_uv(cube_uv(q), row), 0,
@@ -2442,15 +2468,20 @@ fn left_out(in: Frag, own: f32, see_through: bool) -> bool {
   return own >= 1.0 && bsp.faces.x > 0.5 && own_kind(in.kind) && liquid_alpha_of(in.kind) >= 1.0;
 }
 
+// The colour target holds half floats: a brighter texel (a lamp's face under its own lightmap in
+// daylight units) would store as infinity, which the bloom's average turns to NaN and spreads over
+// the screen.
+fn storable(shaded: FsOut) -> FsOut {
+  var out = shaded;
+  out.colour = vec4f(min(out.colour.rgb, vec3f(kMaxHalf)), out.colour.a);
+  return out;
+}
+
 // THE FOG every look draws: the map's flat fog (render/view.hpp's `FlatFog`) over every face but
 // the sky's mask, a sky face taking its share over the sky. With none the colour comes back as it
 // came, so a map with no fog draws the bits it drew.
 fn flat_fogged(in: Frag, shaded: FsOut) -> FsOut {
-  var out = shaded;
-  // The colour target holds half floats: a brighter texel (a lamp's face under its own lightmap
-  // in daylight units) would store as infinity, which the bloom's average turns to NaN and
-  // spreads over the screen.
-  out.colour = vec4f(min(out.colour.rgb, vec3f(kMaxHalf)), out.colour.a);
+  var out = storable(shaded);
   if (out.mask.x < 0.5) {
     let d = length(in.world - frame.eye.xyz);
     out.colour = vec4f(flat_fog(out.colour.rgb, select(d, 1e30, in.kind == kSky)), out.colour.a);
@@ -2596,10 +2627,12 @@ fn painted(in: Frag, tx: vec4f) -> Paint {
   // A glowing texel's share (alpha 1 a glowing one; filtering blends it with its neighbours).
   p.glow = smoothstep(0.1, 0.9, tx.a);
   p.finish = 0.0;
+#if !dull
   if ((in.marks & 1u) != 0u) {
     p.finish = tx.a;
     p.glow = 0.0;
   }
+#endif
   // r_drawflat: a solid face in its one colour, a floor's or a wall's, under the same light.
   if (in.kind == kSolid) {
     p.albedo = repainted(p.albedo);
@@ -2744,6 +2777,7 @@ fn modern_face(in: Frag) -> ModernFace {
   let white = k.white;
   let eye_dir = k.eye_dir;
 
+#if !solid
   if (in.kind == kSky) {
     if (bsp.fast_sky.w > 0.5) {
       f.out.colour = fast_sky(white);
@@ -2777,6 +2811,7 @@ fn modern_face(in: Frag) -> ModernFace {
     f.out.colour = vec4f(teleport(in.world, nt, eye_dir, t) * lit * white, 1.0);
     return f;
   }
+#endif
 
   // ── The relief: the face's texture axes in the world, the parallax, the texel's own normal ──
   var ng = normalize(in.nrm);
@@ -2851,7 +2886,9 @@ fn compose_modern(in: Frag, f: ModernFace, light: vec3f, extra: vec3f) -> FsOut 
   let e = light_colour(light);
   var c = lit_face(f.albedo, e) * white + extra;
   c += room_in_face(in.world, f.ng, f.k.eye_dir, f.gloss_rough, f.relief, (in.marks & 8u) != 0u);
+#if !dull
   c += finish_lit(in, f, e) * white;
+#endif
   out.colour = vec4f(c, 1.0);
   // A pixel whose light came out not a number (a degenerate face) or past a half float: black,
   // never a NaN for the bloom to spread over the frame.
@@ -3162,7 +3199,11 @@ fn carried_sky(in: Frag, f: ModernFace, c: Carried) -> vec3f {
 }
 
 fn modern_fogged(in: Frag, shaded: FsOut) -> FsOut {
+#if clear
+  return storable(shaded);
+#else
   return sky_keyed(area_fogged(in, flat_fogged(in, shaded)));
+#endif
 }
 
 @fragment
@@ -3179,7 +3220,7 @@ fn fs_lit(io: ModernIo) -> FsOut {
 //
 // THREE ENTRIES, BY WHAT CAN REACH THE FACE (bsp_cull.hpp's FaceClass): `fs_modern` with the
 // moment's lights and the sky, `fs_modern_sky` with the sky and no light of the moment's,
-// `fs_modern_plain` with neither. A light's code costs every pixel of the shader that holds it,
+// `fs_modern_plain` with neither. Code costs every pixel of the shader that holds it,
 // lit by it or not, so the cull sorts the faces and each is drawn by the shortest that is right.
 @fragment
 fn fs_modern(io: ModernIo) -> FsOut {

@@ -70,6 +70,25 @@ int32_t points_of(const BonePoints& bp, uint8_t q[kBonePoints]) {
   return 4 + bp.probes;
 }
 
+// What a step's solves read every pass and no pass changes: each point's mass and each bone's.
+struct Masses {
+  std::array<double, kMaxPoints> point;
+  std::array<double, kMaxBones> bone;
+};
+
+Masses masses_of(const Body& b) {
+  Masses m;
+  for (int32_t i = 0; i < b.points; ++i) m.point[i] = 1 / b.inv_mass[i];
+  for (int32_t i = 0; i < b.bones; ++i) {
+    uint8_t q[kBonePoints];
+    const int32_t n = points_of(b.bone[i], q);
+    double total = 0;
+    for (int32_t k = 0; k < n; ++k) total += m.point[q[k]];
+    m.bone[i] = total;
+  }
+  return m;
+}
+
 void add_link(Body& b, int32_t p, int32_t q, LinkKind kind, double lo, double hi) {
   Link& l = b.link[b.links++];
   l.a = static_cast<uint8_t>(p);
@@ -155,12 +174,15 @@ void hold_fold(Body& b, const Fold& f) {
 // A twist held: where the child has turned about its length against its parent more than its
 // bound, its fins turned back about its line through the joint. Its far end lies on that line, so
 // only the fins move; they lose the speed they had past the bound.
-bool hold_twist(Body& b, const Twist& t) {
+bool hold_twist(Body& b, const Twist& t, const Masses& mass) {
   core::Quat r = core::multiply(
       core::Quat{-b.turn[t.parent].x, -b.turn[t.parent].y, -b.turn[t.parent].z, b.turn[t.parent].w},
       b.turn[t.child]);
   if (r.w < 0) r = {-r.x, -r.y, -r.z, -r.w};
   const double along = r.x * t.axis.x + r.y * t.axis.y + r.z * t.axis.z;
+  // An arctangent is never more than its tangent, so most joints are known to be inside their
+  // bound without one (the last 1e-9 of it left to the exact test).
+  if (2 * (along < 0 ? -along : along) < t.most_rad * (1 - 1e-9) * r.w) return false;
   const double tw = 2 * core::libm::atan2(along, r.w);
   if (tw <= t.most_rad && tw >= -t.most_rad) return false;
   const double back = tw > 0 ? t.most_rad - tw : -t.most_rad - tw;
@@ -172,14 +194,8 @@ bool hold_twist(Body& b, const Twist& t) {
   uint8_t pts[kBonePoints];
   const int32_t np = points_of(c, pts);
   Vec3 centre{0, 0, 0};
-  double total = 0;
-  for (int32_t k = 0; k < np; ++k) {
-    const uint8_t p = pts[k];
-    const double m = 1 / b.inv_mass[p];
-    centre = mad(centre, b.at[p], m);
-    total += m;
-  }
-  centre = add(b.at[c.a], core::rotate(q, sub(mul(centre, 1 / total), b.at[c.a])));
+  for (int32_t k = 0; k < np; ++k) centre = mad(centre, b.at[pts[k]], mass.point[pts[k]]);
+  centre = add(b.at[c.a], core::rotate(q, sub(mul(centre, 1 / mass.bone[t.child]), b.at[c.a])));
   core::Quat turn = core::multiply(q, b.turn[t.child]);
   core::normalize(turn);
   b.turn[t.child] = turn;
@@ -190,29 +206,28 @@ bool hold_twist(Body& b, const Twist& t) {
 
 // The three columns of `q` as a matrix.
 void columns(const core::Quat& q, Vec3 c[3]) {
-  c[0] = core::rotate(q, Vec3{1, 0, 0});
-  c[1] = core::rotate(q, Vec3{0, 1, 0});
-  c[2] = core::rotate(q, Vec3{0, 0, 1});
+  // `core::rotate` of each axis with the products by 0 and 1 left out: the same bits.
+  const double xx = q.x * q.x, yy = q.y * q.y, zz = q.z * q.z;
+  const double xy = q.x * q.y, xz = q.x * q.z, yz = q.y * q.z;
+  const double wx = q.w * q.x, wy = q.w * q.y, wz = q.w * q.z;
+  c[0] = {1 + 2 * (-yy - zz), 2 * (wz + xy), 2 * (xz - wy)};
+  c[1] = {2 * (xy - wz), 1 + 2 * (-zz - xx), 2 * (wx + yz)};
+  c[2] = {2 * (wy + xz), 2 * (yz - wx), 1 + 2 * (-xx - yy)};
 }
 
 // Bone `i`'s four points put back in its shape: the rigid placement nearest where they are, by
 // mass. The turn is found by rotating the last one until its columns line up with the points'
 // spread (the moment of the spread about each column), a few small turns from where it was.
-void match_bone(Body& b, int32_t i) {
+void match_bone(Body& b, int32_t i, const Masses& mass) {
   uint8_t q[kBonePoints];
   const int32_t n = points_of(b.bone[i], q);
-  double m[kBonePoints], total = 0;
   Vec3 c{0, 0, 0};
-  for (int32_t k = 0; k < n; ++k) {
-    m[k] = 1 / b.inv_mass[q[k]];
-    total += m[k];
-    c = mad(c, b.at[q[k]], m[k]);
-  }
-  c = mul(c, 1 / total);
+  for (int32_t k = 0; k < n; ++k) c = mad(c, b.at[q[k]], mass.point[q[k]]);
+  c = mul(c, 1 / mass.bone[i]);
   // The spread: a[j] = sum of m (p - c) r_j, the matrix's columns.
   Vec3 a[3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
   for (int32_t k = 0; k < n; ++k) {
-    const Vec3 d = mul(sub(b.at[q[k]], c), m[k]);
+    const Vec3 d = mul(sub(b.at[q[k]], c), mass.point[q[k]]);
     const Vec3& r = b.shape[i][k];
     a[0] = mad(a[0], d, r.x);
     a[1] = mad(a[1], d, r.y);
@@ -225,13 +240,12 @@ void match_bone(Body& b, int32_t i) {
     const Vec3 w = add(add(cross(r[0], a[0]), cross(r[1], a[1])), cross(r[2], a[2]));
     const double along = dot(r[0], a[0]) + dot(r[1], a[1]) + dot(r[2], a[2]);
     const double scale = 1 / ((along < 0 ? -along : along) + 1e-12);
-    const Vec3 omega = mul(w, scale);
-    const double angle = length(omega);
-    if (angle < 1e-12) break;
-    const core::Quat d =
-        core::from_axis_angle(omega.x / angle, omega.y / angle, omega.z / angle, angle);
-    turn = core::multiply(d, turn);
-    core::normalize(turn);
+    // The turn as a quaternion by its half tangent: no sine or cosine, and within the angle cubed
+    // over 12 of the turn itself.
+    const Vec3 half = mul(w, 0.5 * scale);
+    const core::Quat d = core::multiply(core::Quat{half.x, half.y, half.z, 1}, turn);
+    const double unit = 1 / std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z + d.w * d.w);
+    turn = {d.x * unit, d.y * unit, d.z * unit, d.w * unit};
   }
   b.turn[i] = turn;
   for (int32_t k = 0; k < n; ++k) b.at[q[k]] = add(c, core::rotate(turn, b.shape[i][k]));
@@ -285,8 +299,10 @@ void hold_tie(Body& b, const TieLink& t) {
 }
 
 // `passes` over every link (tone links at `tone`), every point held on the far side of its contact
-// plane, and every bone. How far each point was put back out of its plane adds to `pressed`.
-void solve(Body& b, int32_t passes, double tone, std::array<double, kMaxPoints>* pressed) {
+// plane, and every bone (`mass` its masses). How far each point was put back out of its plane adds
+// to `pressed`.
+void solve(Body& b, const Masses& mass, int32_t passes, double tone,
+           std::array<double, kMaxPoints>* pressed) {
   for (int32_t it = 0; it < passes; ++it) {
     for (int32_t k = 0; k < b.links; ++k) {
       const Link& l = b.link[k];
@@ -310,9 +326,9 @@ void solve(Body& b, int32_t passes, double tone, std::array<double, kMaxPoints>*
       const double was = dot(sub(b.last[i], b.touch_at[i]), n);
       if (was < 0) b.last[i] = mad(b.last[i], n, -(was > into ? was : into));
     }
-    for (int32_t i = 0; i < b.bones; ++i) match_bone(b, i);
+    for (int32_t i = 0; i < b.bones; ++i) match_bone(b, i, mass);
     // Twists from the turns just found.
-    for (int32_t k = 0; k < b.twists; ++k) hold_twist(b, b.twist[k]);
+    for (int32_t k = 0; k < b.twists; ++k) hold_twist(b, b.twist[k], mass);
   }
 }
 
@@ -574,6 +590,7 @@ void step_body(Body& b, const World& world) {
     }
     touching = true;
   }
+  const Masses mass = masses_of(b);
   for (int32_t k = 0; k < subs; ++k) {
     for (int32_t i = 0; i < b.points; ++i) {
       const Vec3 was = b.at[i];
@@ -581,7 +598,7 @@ void step_body(Body& b, const World& world) {
       b.last[i] = was;
     }
     std::array<double, kMaxPoints> pressed{};
-    solve(b, s.passes, tone, &pressed);
+    solve(b, mass, s.passes, tone, &pressed);
     if (!touching) continue;
     // Dry friction: a point put back out of its plane this small step loses up to `grip` times
     // that depth (what its weight and its fall pressed it in by) of its way along the plane; all
@@ -621,8 +638,8 @@ void step_body(Body& b, const World& world) {
     if (n.x == 0 && n.y == 0 && n.z == 0) b.touch_at[i] = c.at, b.touch_n[i] = c.normal;
     met = true;
   }
-  if (met) solve(b, kSettlePasses, tone, nullptr);
-  double moving = 0, mass = 0;
+  if (met) solve(b, mass, kSettlePasses, tone, nullptr);
+  double moving = 0, moved_mass = 0;
   for (int32_t i = 0; i < b.points; ++i) {
     Vec3 v = sub(b.at[i], b.last[i]);
     const Vec3& n = b.touch_n[i];
@@ -638,13 +655,13 @@ void step_body(Body& b, const World& world) {
     // weighed by its mass.
     const Vec3 went = sub(b.at[i], start[i]);
     moving += dot(went, went) / b.inv_mass[i];
-    mass += 1 / b.inv_mass[i];
+    moved_mass += mass.point[i];
   }
   b.t_s += dt;
   // Still: the body's mean square speed by mass (twice its kinetic energy a unit of mass) under
   // the sleep speed's square. A limb easing down at a fraction of it does not keep it awake.
   const double limit = s.sleep_speed * dt;
-  b.still_s = moving < limit * limit * mass ? b.still_s + dt : 0;
+  b.still_s = moving < limit * limit * moved_mass ? b.still_s + dt : 0;
   if (b.still_s >= s.sleep_s) b.asleep = true;
 }
 

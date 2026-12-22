@@ -76,6 +76,7 @@ TEST(slash_is_a_command_and_plain_text_is_chat_when_con_chat_is_on) {
   c.run();
   CHECK(c.cvars().find("r_bloom")->number == 0);
   c.execute("con_chat 1; name Ada");
+  CHECK(c.save_text().find("con_chat") != std::string::npos);  // the player's, kept
   v.type("hello all");
   v.key(EditKey::enter);
   v.type("/r_bloom 0.5");

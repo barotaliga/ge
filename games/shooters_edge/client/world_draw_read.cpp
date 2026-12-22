@@ -238,16 +238,30 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   std::vector<uint8_t> picture_store;
   // Another game's map (classic remix) reads its textures as its own game stores them.
   const GameAdapter& map_game = map.from_game.empty() ? game : adapter_of(map.from_game);
-  // A 46 map's come by its materials, made for the look the world is read in.
-  r->materials = read_materials(
-      files, map.name, map.file, look::look_of(picture) == look::Look::classic,
-      picture.q3fx.flame_pace,
-      q3_material_look(picture.q3fx, look::lights_coloured(picture, ge::brush::Family::v46)),
-      &map_game);
+  // The loaded game's own things (world_things.hpp): its module's, found by its adapter.
+  MakeThings make_things = nullptr;
+  for (const ClientModule* m : client_modules()) {
+    // By the game it plays, not by address: the window reads with its own copy of the adapter.
+    if (m->adapter != nullptr && m->adapter().game == game.game) {
+      make_things = fx_of(m->id).make_things;
+    }
+  }
+  // A 46 map's come by its materials, made for the look the world is read in; one another game
+  // plays has no classic picture (that game's figures are the engine's own to draw).
+  const bool foreign = !map.from_game.empty();
+  const ba::MaterialLook material_look =
+      q3_material_look(picture.q3fx, look::lights_coloured(picture, ge::brush::Family::v46));
+  r->materials = read_materials(files, map.name, map.file,
+                                look::look_of(picture) == look::Look::classic && !foreign,
+                                picture.q3fx.flame_pace, material_look, &map_game);
+  const bool by_materials = r->materials != nullptr;
   const std::vector<ge::brush::MapPicture> pictures =
-      r->materials ? std::vector<ge::brush::MapPicture>{}
+      by_materials ? std::vector<ge::brush::MapPicture>{}
                    : map_game.map_textures(map_game, files, map.name, map.file, picture_store);
-  source.pictures = r->materials ? &materials_pictures(*r->materials) : &pictures;
+  source.pictures = by_materials ? &materials_pictures(*r->materials) : &pictures;
+  if (!by_materials && make_things != nullptr)
+    r->materials =
+        read_things_materials(files, map.name, picture.q3fx.flame_pace, material_look, game);
   // The 3D-card renderers' own mips beside the map's, for `vid_ref gl`.
   {
     const ge::classic::content::Profile* from =
@@ -277,7 +291,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   read.flame_fires = picture.ce.flames && look::look_of(picture) != look::Look::classic;
   // Its lamps' faces (their materials' q3map_surfacelight) as a 38 map's light panels: the real
   // sources r_light_sources sorts its lights by, in the modern look.
-  if (r->materials && look::look_of(picture) != look::Look::classic)
+  if (by_materials && look::look_of(picture) != look::Look::classic)
     read.lamp_of = [&book = materials_book(*r->materials)](std::string_view name) {
       const ge::brush::Material* m = book.find(name);
       if (m == nullptr || m->refused() || m->sky || !(m->surface_light > 0)) return int32_t{0};
@@ -340,14 +354,9 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   ba::night_over(r->night, map.name);
   r->dark = ba::dark_sky(r->sky);
   r->top_y = r->scene.maxs[1];
-  // The loaded game's own things in the classic picture: its module's, found by its adapter.
-  MakeThings make_things = nullptr;
-  for (const ClientModule* m : client_modules()) {
-    // By the game it plays, not by address: the window reads with its own copy of the adapter.
-    if (m->adapter != nullptr && m->adapter().game == game.game) {
-      make_things = fx_of(m->id).make_things;
-    }
-  }
+  if (r->materials && !by_materials)  // what lights those things where the map stores no grid
+    r->scene.map.light_grid =
+        ge::brush::floor_light_grid(ge::brush::make_light_probe(r->scene.map), r->scene.map);
   if (r->materials)
     materials_area_fogs(*r->materials,
                         picture.ce.fog_areas && look::look_of(picture) != look::Look::classic);
@@ -373,7 +382,7 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
     // waits for a frame that draws it.
     r->far_later = look::look_of(picture) == look::Look::classic ||
                    (r->materials && materials_read_own_sky(*r->materials));
-    if (!r->far_later) r->far_mesh = gr::build_far_land(*r->far_kind, r->far_site);
+    if (!r->far_later) r->far_build.start(*r->far_kind, r->far_site);
   }
   part.begin(read_zone(4));  // the light probe and the world's ray tracer
   r->probe = ge::brush::make_light_probe(r->scene.map);

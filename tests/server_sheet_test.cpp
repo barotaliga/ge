@@ -93,7 +93,8 @@ TEST(choices_are_the_named_values_then_round_numbers) {
   r.value = "17";
   const std::vector<SheetChoice> d = sheet_choices(r);
   for (size_t i = 0; i < d.size(); i++)
-    if (d[i].value == "17") CHECK(d[i - 1].value == "15" && d[i + 1].value == "20");
+    if (d[i].value == "17")
+      CHECK(d[i - 1].value == "15" && d[i + 1].value == "20" && d[i].meaning.empty());
   // A short range is every whole number; the default's mark is not shown.
   SheetRow m;
   m.name = "k_midair_minheight";

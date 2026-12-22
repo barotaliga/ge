@@ -240,6 +240,36 @@ bool same_host(const Address& a, const Address& b) {
   return a.family == b.family && std::memcmp(a.bytes, b.bytes, sizeof a.bytes) == 0;
 }
 
+std::string host_key(const Address& a) {
+  Address host = a;
+  host.port = 0;
+  if (a.family == Family::ipv6) std::memset(host.bytes + 8, 0, 8);
+  std::string s = to_string(host);
+  return s.substr(0, s.rfind(':'));  // the port's; "none" has none and stays whole
+}
+
+bool private_host(const Address& a) {
+  // The networks no public one routes to (RFC 6890's registry): this machine, a link's own, a
+  // carrier's shared range, and those a home or an office gives out.
+  struct Net {
+    const char* first;
+    int bits;
+  };
+  constexpr Net kNets[] = {{"127.0.0.0:0", 8},    {"[::1]:0", 128},     {"169.254.0.0:0", 16},
+                           {"[fe80::]:0", 10},    {"100.64.0.0:0", 10}, {"[fc00::]:0", 7},
+                           {"192.168.0.0:0", 16}, {"172.16.0.0:0", 12}, {"10.0.0.0:0", 8}};
+  for (const Net& net : kNets) {
+    Address first;
+    if (!parse_address(net.first, first) || first.family != a.family) continue;
+    int same = 0;
+    while (same < net.bits &&
+           ((a.bytes[same / 8] ^ first.bytes[same / 8]) & (0x80 >> same % 8)) == 0)
+      ++same;
+    if (same == net.bits) return true;
+  }
+  return false;
+}
+
 uint64_t address_hash(const Address& a) {
   uint64_t h = 0xcbf29ce484222325ull;
   const auto mix = [&h](uint8_t v) {

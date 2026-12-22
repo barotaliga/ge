@@ -312,6 +312,12 @@
       "name": "(file scope)",
       "level": "warn",
       "why": "comments: the copyright line the file's data carries (each swing's blows, their moments and harm, numbers the campaign is played by); the five-word phrases in common are that line alone (without it the file passes); held by tests/rtcw_campaign_blows_test.cpp"
+    },
+    {
+      "file": "games/shooters_edge/rtcw/server/rtcw_game_lights.cpp",
+      "name": "(file scope)",
+      "level": "warn",
+      "why": "comments: the copyright line the file's data carries (the levels each numbered light style of a map runs through); the five-word phrases in common are that line alone; held by tests/rtcw_game_lights_test.cpp"
     }
   ]
 }

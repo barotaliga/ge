@@ -81,7 +81,7 @@ No e-mail address, no real name, no address kept past the throttle's window. Del
 frees its name after 30 days and turns its reports' entries into "a deleted player".
 
 **The throttle.** Wrong secrets for an account hold it for 1 s, then twice as long each time up to
-15 minutes, and the same per address. The classic servers block an account for good after 10
+15 minutes, and the same per address (its port set aside, an IPv6 one by its /64). The classic servers block an account for good after 10
 failures, which lets anyone lock anyone out; a hold that runs out does not.
 
 ## Logging in
@@ -390,7 +390,7 @@ servers (the maintainer, 2026-11-13: stats from the servers already out there).
 | Match | `/match/{id}`, the id in 16 hex digits: the teams' scores, the scoreboard by team and score, each player's accuracy and kills per weapon, who each player damaged most and who damaged them most, the other columns (read as the game's `HubSpec::columns` say: Shooter's Edge's aim spread as 0.64, "-" when too few shots), a line under the scoreboard naming a player the server's cheat checks put out, a link to the demo when one was recorded; a report from a server the owner has not listed says it counts in no totals |
 | Rivals | `/rivals` (`engine/hub/rivals_page.hpp`): who damaged whom across every game, for every player in every counted report (an account, a guest or a bot by name; the master's `Matches::pairs`, summed by `pairs_sum` under the Player page's filters and the `days` window): the 20 pairs that traded the most damage, each way, then every player's damage given and taken and who they damaged most and who damaged them most; an account links to its Player page |
 | Leaders | `/leaders`: the best 50 accounts by one stat (frags, wins, matches, score, efficiency, frags a death, frags a match, any column, a weapon's accuracy `<w>_acc`), under the Player page's filters, all time or over the last 1, 7 or 30 days of the reports the hub still holds; a ratio counts an account with 3 matches or more under the filter |
-| Account | `/account`, on a hub run with `--accounts` (`engine/hub/account_page.hpp`): sign up (the recovery code shown once), a one-time login code with the line a classic client types, a new password by the recovery code. Plain HTML forms posted to `/account/...`, no script, no cookie, every answer `no-store`. A password is taken only over HTTPS (the operator's proxy says so with `X-Forwarded-Proto: https`) or from the hub's own machine; otherwise the forms are shown disabled and a post is refused. The throttle counts by the proxy's `X-Forwarded-For` |
+| Account | `/account`, on a hub run with `--accounts` (`engine/hub/account_page.hpp`): sign up (the recovery code shown once), a one-time login code with the line a classic client types, a new password by the recovery code. Plain HTML forms posted to `/account/...`, no script, no cookie, every answer `no-store`. A password is taken only over HTTPS (the operator's proxy says so with `X-Forwarded-Proto: https`) or from the hub's own machine; otherwise the forms are shown disabled and a post is refused. The throttle counts by the address the proxy adds to `X-Forwarded-For` (the last public one) |
 
 The JSON API: `/v1/players/{name}`, `/v1/matches?game=&mode=&player=&page=`, `/v1/matches/{id}`,
 `/v1/leaders?game=&mode=&stat=&days=`, `/v1/rivals?game=&mode=&days=` (each also takes the Player page's `map`, `without` and

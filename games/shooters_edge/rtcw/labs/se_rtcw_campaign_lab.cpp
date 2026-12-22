@@ -28,7 +28,11 @@
 // from the packs (`models/players/<name>/wolfanim.cfg` and `.script`): the figures read, the
 // characters whose figure answers a hit, a death, a grenade's kick, a roll and a dive, those
 // with a monster's close attack (a swing, a kick) and those of them whose figure lacks its clip,
-// and the clips the scripts order of them, each that no clip answers noted.
+// and the clips the scripts order of them, each that no clip answers noted. Each map's campaign
+// also runs in an empty space for its first seconds, then every scene order its scripts hold is
+// carried out once (se_rtcw_campaign_scenes.hpp). The characters that take the player's orders and
+// the doorways with places to wait are counted (se_rtcw_campaign_company.hpp), and the mounted guns
+// with the orders to take them (se_rtcw_campaign_guns.hpp).
 //
 // The team game's maps (`maps/mp_*`) are left out: their scripts use the multiplayer release's
 // own actions, which come with its rules.
@@ -60,6 +64,9 @@
 #include "lab/lab.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/labs/se_rtcw_campaign_alerts.hpp"
+#include "shooters_edge/rtcw/labs/se_rtcw_campaign_company.hpp"
+#include "shooters_edge/rtcw/labs/se_rtcw_campaign_guns.hpp"
+#include "shooters_edge/rtcw/labs/se_rtcw_campaign_scenes.hpp"
 #include "shooters_edge/rtcw/server/rtcw_body_anims.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast.hpp"
@@ -653,6 +660,9 @@ void spawn_maps(lab::Lab& l, Files& files) {
   DeathTally deaths;
   GrenadeTally grenades;
   shooters_edge::labs::RtcwAlertTally alerts;
+  shooters_edge::labs::RtcwCompanyTally company;
+  shooters_edge::labs::RtcwGunTally guns;
+  shooters_edge::labs::RtcwSceneTally scenes;
   FigureTally figures;
   figures.anims.files = {&files, &read_figure};
   ge::core::Rng dice = ge::core::make_rng(1);
@@ -690,6 +700,9 @@ void spawn_maps(lab::Lab& l, Files& files) {
                                      ai != files.end() ? ai->first : std::string(),
                                      ai != files.end() ? ai->second : std::string());
     shooters_edge::labs::rtcw_count_alerts(level, file, ai_file, alerts);
+    shooters_edge::labs::rtcw_count_company(level, ai_file, company);
+    shooters_edge::labs::rtcw_count_guns(level, ai_file, guns);
+    shooters_edge::labs::rtcw_count_scenes(stem, level, file, ai_file, figures.anims.files, scenes);
     int items = 0, scripted = 0, found = 0, commands = 0, refused = 0, casts = 0, with_ai = 0;
     int32_t secrets = 0;
     BotWorlds worlds;
@@ -791,6 +804,21 @@ void spawn_maps(lab::Lab& l, Files& files) {
   l.metric("alert-orders", static_cast<double>(alerts.orders), "count");
   l.metric("alert-orders-to-characters", static_cast<double>(alerts.to_casts), "count");
   l.metric("alert-orders-to-nothing", static_cast<double>(alerts.nothing), "count");
+  l.metric("characters-that-take-orders", static_cast<double>(company.takes_orders), "count");
+  l.metric("orders-a-script-hears", static_cast<double>(company.answers), "count");
+  l.metric("doorways", static_cast<double>(company.doorways), "count");
+  l.metric("doorways-to-nothing", static_cast<double>(company.doorless), "count");
+  l.metric("doorways-with-places", static_cast<double>(company.with_places), "count");
+  l.metric("places-to-wait", static_cast<double>(company.places), "count");
+  l.metric("mounted-guns", static_cast<double>(guns.guns), "count");
+  l.metric("orders-to-a-gun", static_cast<double>(guns.orders), "count");
+  l.metric("orders-to-no-gun", static_cast<double>(guns.nowhere), "count");
+  l.metric("guns-a-script-keeps", static_cast<double>(guns.answers), "count");
+  for (const std::string& n : scenes.notes) l.note(n);
+  l.metric("scene-orders", static_cast<double>(scenes.orders), "count");
+  l.metric("scene-orders-refused", static_cast<double>(scenes.refused), "count");
+  l.metric("orders-to-come", static_cast<double>(scenes.to_come), "count");
+  l.metric("faults-as-levels-start", static_cast<double>(scenes.faults), "count");
   l.metric("fear-a-flamethrower", static_cast<double>(fears.flames), "count");
   l.metric("fear-a-lit-grenade", static_cast<double>(fears.grenades), "count");
   l.metric("avoiddanger-events", static_cast<double>(fears.hears), "count");

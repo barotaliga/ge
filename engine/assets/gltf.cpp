@@ -11,14 +11,13 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <map>
 #include <optional>
 #include <tuple>
 
 #include "assets/image.hpp"
 #include "core/libm/libm.hpp"
+#include "core/read_file.hpp"
 
 #include <cgltf.h>
 
@@ -903,15 +902,13 @@ LoadResult load_gltf(std::span<const uint8_t> bytes, std::string_view where,
 }
 
 LoadResult load_gltf_file(const std::string& path, const LoadOptions& options) {
-  std::ifstream f(path, std::ios::binary);
-  if (!f) {
+  std::vector<uint8_t> bytes;
+  if (!core::read_file(path, bytes)) {
     LoadResult r;
     r.error =
         "assets: " + path + ": the file cannot be opened; next: check the path (assets skill)";
     return r;
   }
-  const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)),
-                                   std::istreambuf_iterator<char>());
   return load_gltf(bytes, path, options);
 }
 

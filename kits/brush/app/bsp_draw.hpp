@@ -72,6 +72,7 @@
 #include "bake/trace.hpp"
 #include "brush/app/bsp_cull.hpp"
 #include "brush/app/casters.hpp"
+#include "brush/app/cube_faces.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/app/light_grid.hpp"
 #include "brush/app/light_pick.hpp"
@@ -222,11 +223,11 @@ struct Options {
   // figure's shadow there would be cast by nothing: 1 by default (the same price as 2, measured
   // on the M3 Max at 1440p: the shadows' lookups are not what the mirror costs).
   int view_shadows = 1;
-  // The cubes drawn a frame at most for lights new to the shadowed few (each one the map drawn six
-  // times); the rest wait their turn unshadowed. 0 draws none new. The map's first frame that
-  // shadows (no cube drawn yet: its first, or the first after frames that cast none, a classic
-  // look's) draws every cube whatever this says (it is the load's), unless `first_all` is off: a
-  // window that warms a new map's world up offscreen over a few frames before it shows it
+  // The cubes drawn a frame at most for lights new to the shadowed few (each one a pass of
+  // the faces in its reach); the rest wait their turn unshadowed. 0 draws none new. The map's first
+  // frame that shadows (no cube drawn yet: its first, or the first after frames that cast none, a
+  // classic look's) draws every cube whatever this says (it is the load's), unless `first_all` is
+  // off: a window that warms a new map's world up offscreen over a few frames before it shows it
   // (shadows_waiting says when every cube is in). `fresh_cube_budget` decides.
   int fresh_cubes = 2;
   bool first_all = true;
@@ -399,6 +400,9 @@ struct Options {
   double sky_colour[3] = {0.3, 0.3, 0.3};
   // The sun's map drawn for the area fog's light (bsp_fog.hpp) even with the lightmaps' light.
   bool fog_sun = false;
+  // The frame has no fog in its air (`air_is_clear` of its block), so the solid faces are drawn
+  // without the fog's code. False draws the same picture, slower.
+  bool clear_air = false;
   // THE SKY IN REAL TIME over the rebaked light (r_light_sources 2): the key light (the sun, or
   // the moon at night) through the sky faces with its shadow map, dimmed as the clouds pass over
   // it, and the open sky's light by how open a point is overhead, added at this share (0 none)
@@ -638,9 +642,14 @@ uint32_t looks_staged(const BspDraw& d);
 uint32_t world_draw(const BspDraw& d);
 uint32_t world_live(const BspDraw& d);
 // Whether the staged frame's solid faces are drawn by what light can reach them (bsp_cull.hpp's
-// FaceClass, `p_modern` a class): the modern look, culled on the GPU, no rays (their bounce lands
+// FaceClass, `p_solid` a class): the modern look, culled on the GPU, no rays (their bounce lands
 // on every face).
 bool world_classed(const BspDraw& d);
+// The pipeline the staged frame's solid faces of class `c` are drawn by; kNone when they are drawn
+// with every other kind (`world_draw`: another look, r_raytrace). The moment's draws any of them.
+uint32_t world_solid(const BspDraw& d, FaceClass c);
+// Whether a frame's block has no fog in it (Options::clear_air).
+bool air_is_clear(const render::FrameUniforms& frame);
 
 // Whether the map's faces are also culled by the depth pyramid (two phases: last frame's pyramid,
 // then this frame's after the early draw). Not in the classic look: its cheap faces cost less to
@@ -798,7 +807,7 @@ struct BspDraw {
   std::vector<CasterBox> figure_boxes;  // those the last light sees
   bool figures_dry = false;
   wgpu::Texture cubes, orthos;
-  std::vector<wgpu::TextureView> cube_layers;  // a view a cube face
+  std::vector<wgpu::TextureView> cube_layers;  // a view a cube, its six sides in it
   // The moving casters (set_shadow_casters): their triangles, world m, and this frame's cubes.
   std::vector<float> casters;
   std::vector<CasterBox> caster_boxes;
@@ -851,9 +860,12 @@ struct BspDraw {
   // never reached (`live_faces`: the scene has some).
   std::array<uint32_t, kWorldLooks> p_draw{}, p_liquid{}, p_traced{};
   uint32_t p_live = gpu::PipelineSet::kNone, p_live_traced = gpu::PipelineSet::kNone;
-  // The modern look's faces a FaceClass: without the moment's lights and the sky in real time,
-  // without the lights, whole (its `p_draw`).
-  std::array<uint32_t, kFaceClasses> p_modern{};
+  // The modern look's solid faces (bsp.wgsl's `solid`), a pipeline a FaceClass: without the
+  // moment's lights and the sky in real time, without the lights, whole; `[1]` the same for a frame
+  // with no fog in it. `p_others`: every other kind, by the first's code whole (kNone in a look
+  // without them).
+  std::array<std::array<uint32_t, kFaceClasses>, 2> p_solid{};
+  uint32_t p_others = gpu::PipelineSet::kNone;
   bool live_faces = false;
   uint32_t looks_made = 0;
   mutable uint32_t looks_missed = 0;  // the sets a frame asked for in vain, each said once
@@ -871,11 +883,15 @@ struct BspDraw {
   // light takes a slot (or moves) and kept while it holds it, and an orthographic map when its
   // camera changes. A slot's key is its light's place and reach as the GPU sees them.
   CubeSlots slots;  // light_pick.hpp: each slot's light, when it was last read
-  // The cubes this device holds: kMaxShadowed, or fewer where its texture array is shorter
-  // (a browser's default limit is 256 layers: 42 cubes).
+  // The cubes this device holds, a layer each: kMaxShadowed, or its texture array's most.
   int cube_slots = kMaxShadowed;
   int shadows_waiting = 0;       // this frame's casters over the budget, unshadowed (prepare_bsp)
   std::vector<int> fresh_slots;  // this frame's slots to draw (prepare_bsp)
+  // What each of them draws (cube_faces.hpp): the map's faces that cast, and for each fresh slot
+  // its six sides' runs of them in `cube_draws`.
+  ShadowFaces shadow_faces;
+  std::vector<uint32_t> cube_draws;
+  std::vector<std::array<uint32_t, 7>> cube_first;
   // This frame's lights chosen (light_pick.hpp), kept to reuse their room; `reach` the clusters
   // each of the map's lights touches (made once).
   std::vector<LightOffer> offers;

@@ -290,6 +290,12 @@ bool build_material_scene(const Map& map, const MaterialBook& book, const Pictur
                           const MaterialLook& look, MaterialScene* out, std::string* why = nullptr,
                           std::span<const uint32_t> only = {});
 
+// The scene of a map of another family, which has no materials of its own: nothing of the map, only
+// what is not the map to be added to it (`add_entity_material`), so a game whose things are drawn
+// by materials can stand them in any map. Lit by the map's `light_grid` (`floor_light_grid`,
+// brush/light_probe.hpp, makes one where the family stores none).
+MaterialScene things_scene(const Map& map, const MaterialLook& look);
+
 // The material a mesh that is not the map names (a model's surface, a skin file's pair), added
 // to `scene` once and found again after: the script of that name, else the picture of that name
 // (".tga" when it has no ending) lit by the light grid, else the stand-in (an empty name is the

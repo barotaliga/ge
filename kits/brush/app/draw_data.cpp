@@ -237,6 +237,11 @@ SkyColours sky_colours_of(const std::vector<uint8_t>& rgba, uint32_t w, uint32_t
 
 }  // namespace detail::draw_data
 
+void free_uploaded(Scene& scene) {
+  for (Atlas* a : {&scene.surface, &scene.cover, &scene.palette_indices, &scene.sky_box})
+    for (std::vector<uint8_t>& level : a->levels) std::vector<uint8_t>().swap(level);
+}
+
 SkyColours sky_box_colours(const Scene& scene) {
   SkyColours c;
   const uint32_t n = scene.sky_box_face;

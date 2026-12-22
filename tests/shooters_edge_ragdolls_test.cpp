@@ -647,6 +647,7 @@ TEST(with_r_gore_a_figure_worked_out_each_frame_tears_into_pieces_drawn_from_the
   // A rocket at its chest tears it apart: more pieces than a model has spare frames, if it likes.
   const double chest[3] = {0, 1.2, 0.2};
   const cl::LimpBlow blast = cl::blast_blow(chest, 0);
+  const ge::ragdoll::Body whole = r.bodies[0].body;
   CHECK(!cl::tear_ragdoll(r, 0, blast, 200, 0));  // no model's frames to draw it in
   CHECK(cl::tear_points(r, 0, mesh.indices, blast, 200, 0));
   CHECK(r.bodies.size() >= 2);
@@ -670,19 +671,26 @@ TEST(with_r_gore_a_figure_worked_out_each_frame_tears_into_pieces_drawn_from_the
   in.step = 0;
   CHECK(!cl::ragdoll_points(r, world, in, 0.5, out, normals));
   CHECK(r.bodies.size() >= 2);
-  // A piece is its own bones' points, fewer than the body's it keeps; every link it keeps holds
-  // two of them.
+  // A piece is its own bones alone, fewer than the body's, and everything it keeps is among them;
+  // one piece carries the head.
+  int heads = 0;
   for (const cl::Ragdoll& b : r.bodies) {
-    std::array<int32_t, ge::ragdoll::kMaxPoints> own{};
-    const size_t n = cl::ragdoll_own_points(b, own);
-    CHECK(n > 0 && n < size_t(b.body.points));
-    std::array<bool, ge::ragdoll::kMaxPoints> is_own{};
-    for (size_t j = 0; j < n; j++) is_own[size_t(own[j])] = true;
-    for (int32_t l = 0; l < b.body.links; l++)
-      CHECK(is_own[size_t(b.body.link[size_t(l)].a)] && is_own[size_t(b.body.link[size_t(l)].b)]);
+    const ge::ragdoll::Body& body = b.body;
+    CHECK(body.bones > 0 && body.bones < whole.bones);
+    CHECK(body.points > 0 && body.points < whole.points);
+    for (int32_t l = 0; l < body.links; l++)
+      CHECK(body.link[size_t(l)].a < body.points && body.link[size_t(l)].b < body.points);
+    for (int32_t k = 0; k < body.twists; k++)
+      CHECK(body.twist[size_t(k)].parent < body.bones && body.twist[size_t(k)].child < body.bones);
+    for (int32_t k = 0; k < body.ties; k++)
+      CHECK(body.tie[size_t(k)].bone_a < body.bones && body.tie[size_t(k)].bone_b < body.bones);
+    for (const ge::ragdoll::Bound& v : b.skin.verts)
+      for (int32_t k = 0; k < v.count; k++) CHECK(v.bone[size_t(k)] < body.bones);
+    CHECK(b.head < body.bones);
+    heads += b.head >= 0 ? 1 : 0;
   }
-  // On the floor, each piece comes to rest by its own points (not the body's others it keeps,
-  // which lie about where they fell), and is stepped no more.
+  CHECK(heads == 1);
+  // On the floor, each piece comes to rest, and is stepped no more.
   for (int n = 31; n <= 240; n++) {
     const double t = n / 60.0;
     cl::begin_ragdolls(r, t);

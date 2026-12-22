@@ -78,6 +78,10 @@ TEST(the_hold_tops_out_at_fifteen_minutes_and_an_unknown_name_holds_only_the_add
   ga::Store u = small_store();
   CHECK(ga::sign_in(u, "nobody", "whatever1", "z", kT0).refusal == ga::Refusal::unknown);
   CHECK(ga::sign_in(u, "nobody", "whatever1", "z", kT0).refusal == ga::Refusal::held);
+  // The address is forgotten once the throttle's window is past.
+  CHECK(u.address_holds.size() == 1);
+  ga::sign_in(u, "nobody", "whatever1", "y", kT0 + 2 * ga::kHoldMax_us);
+  CHECK(u.address_holds.count("z") == 0 && u.address_holds.count("y") == 1);
   CHECK(ga::refusal_words(ga::Refusal::unknown, 0) == ga::refusal_words(ga::Refusal::wrong, 0));
 }
 

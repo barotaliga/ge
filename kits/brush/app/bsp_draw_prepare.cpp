@@ -324,6 +324,11 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   d.last_time_s = view.time_s;
   deal_cubes(d.slots, keys, budget, dt, o.light_fade_s, d.deal, moving);
   d.fresh_slots = d.deal.fresh;
+  d.cube_draws.clear();
+  d.cube_first.resize(d.fresh_slots.size());
+  for (size_t k = 0; k < d.fresh_slots.size(); ++k)
+    cube_runs(d.shadow_faces, d.slots.key[size_t(d.fresh_slots[k])].data(), d.cube_draws,
+              d.cube_first[k].data());
   d.shadows_waiting = d.deal.waiting;
   // Each drawn light's caster row (-1: not a caster).
   std::vector<int>& row_of = d.caster_row;

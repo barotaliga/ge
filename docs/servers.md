@@ -417,6 +417,11 @@ each new one, to the game as the line `<name> <value>` (`sync_created`, `engine/
 the same line the game takes when the name was never `set` at all. A game that does not take the
 line (a setting that is not its rule) is left alone, and the console keeps the value.
 
+The game's DECLARED rules (`ServerGame::rules`: `timelimit`, `fraglimit`) go the same road: `create`
+reads them once from `ServerConfig::rules`, and one that moves afterwards is offered as its line. One
+put back to empty means the game's own default, which no line says, so nothing is sent and the next
+time the game is created it reads the default.
+
 ## Meta-cvars: one switch for a group
 
 Some settings are a bundle: "a modern server" means lag compensation on, a faster tick, the

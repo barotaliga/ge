@@ -84,7 +84,7 @@ TEST(a_warriors_first_swings_let_it_walk) {
 
 TEST(a_warrior_keeps_its_guard_while_aimed_at) {
   Pit w("ai_warzombie", "beast1", 400);
-  const auto aims = [&](bool at_it) { w.game.clients[0].view_angles[1] = at_it ? 180 : 60; };
+  const auto aims = [&](bool at_it) { w.game.clients[0].view_angles[1] = at_it ? 180.0f : 60.0f; };
   aims(true);
   CHECK_MSG(w.step_until(F::kOwnMove, 3000), w.now());
   CHECK(w.c.own_moves[1].move == gc::RtcwCastAttack::kWarriorDefense);

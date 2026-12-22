@@ -120,6 +120,8 @@ struct LoadedMap {
   // rules (the played game's), its models traced through their brushes, instead of the rules
   // that trace brushes.
   std::string from_game;
+  // The game whose rules play such a map, whatever family it is ("" with `from_game`).
+  std::string played_by;
   bool program_rules = false;
 };
 
@@ -628,6 +630,11 @@ int listen_players(const Listen& l);
 // run on them, so a hosting page's rows are lit and show what was chosen before the first map.
 // Null when nothing is hosted and the game's rules are a program's.
 const ge::console::Cvars* listen_settings(Listen& l, std::string_view game);
+// A server's setting typed by its own name (`timelimit 10`, `fraglimit`): one of `listen_settings`
+// set as `sv <line>` sets it, on the match hosted and the maps after it, or described on `con`
+// when no value is given; false when the line names none.
+bool listen_setting_word(ge::console::Console& con, Listen& l, std::string_view game,
+                         const std::string& line);
 // An administrator's line on the window's own server (`users`, `status`, `speedjump`: ListenHost's
 // `admin`): false when no match is hosted or the line is none of them, the answer in `out`.
 bool listen_admin(Listen& l, const std::string& line, std::string& out);

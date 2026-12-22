@@ -59,12 +59,19 @@
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_bats.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_devices.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_furniture.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_items.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_lights.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_mounted.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_perils.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_switches.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_targets.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
 #include "shooters_edge/rtcw/server/rtcw_space.hpp"
 
@@ -153,10 +160,17 @@ struct RtcwGameRules {
   RtcwBreaks breaks;      // single player: what can be broken (rtcw_game_breaks.hpp)
   RtcwItems items;        // single player: what lies about (rtcw_game_items.hpp)
   RtcwSwitches switches;  // single player: what sets other things off (rtcw_game_switches.hpp)
-  int32_t noises = 0;     // single player: steps, landings and doors the characters could hear
+  RtcwFittings fittings;  // single player: lights, alarms and the like (rtcw_game_lights.hpp)
+  RtcwFurnishings furnishings;  // single player: chairs and barrels (rtcw_game_furniture.hpp)
+  RtcwDevices devices;          // single player: turning brushes, wall rockets, emitters
+  RtcwSwarms swarms;            // single player: bats and the spirits' gates
+  RtcwTargets targets;          // single player: moving parts a shot uses or hurts
+  int32_t noises = 0;  // single player: steps, landings and doors the characters could hear
   // Single player: what each client's body took this frame, and the events told at places.
   std::array<RtcwWounds, kRtcwGameClients> wounds{};
+  std::array<RtcwPeril, kRtcwGameClients> perils{};  // single player: fire, air and depth
   std::vector<RtcwTold> told;
+  std::vector<int32_t> speaking;  // things that are no body and said something, until hushed
   std::vector<RtcwMissileInAir> missiles;  // single player: the charges thrown and launched
   std::vector<RtcwSpot> spots;
   int entity_count = 0;  // one past the highest entity number in use

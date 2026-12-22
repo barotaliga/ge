@@ -15,6 +15,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_heinrich.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_voice.hpp"
 
 namespace shooters_edge::server {
 
@@ -53,7 +54,7 @@ void lets_go(const RtcwGame& game, RtcwCampaign& c, C character, int32_t slot) {
       rtcw_cast_dropped(character, game.clients[static_cast<size_t>(slot)], weapon);
   weapon = 0;
   const sh::Vec3f at = game.ents[static_cast<size_t>(slot)].r.origin;
-  if (dropped == 0) return;
+  if (dropped == 0 || rtcw_gun_of(game.guns, slot) != nullptr) return;
   if (game.space != nullptr) {
     const int32_t in = ge::gen3::space_point_contents(*game.space, game.ents.data(), at, -1);
     if ((static_cast<uint32_t>(in) & ge::gen3::kContentsNoDrop) != 0) return;
@@ -176,6 +177,7 @@ RtcwFall rtcw_campaign_falls(RtcwGame& game, RtcwCampaign& c, const RtcwHurt& hu
   if (fell.fall == RtcwFall::kNothing) return fell.fall;
   if (!hit.lying) lets_go(game, c, hit.character, hurt.slot);
   if (fell.fall != RtcwFall::kBursts) rtcw_campaign_shows_death(game, hurt);
+  rtcw_campaign_dying_voice(game, c, hurt);
   if (fell.fall == RtcwFall::kWaits) {
     ear.event(ear.ctx, hurt.slot, RtcwCastEvent::kFakeDeath, "");
     return fell.fall;

@@ -58,6 +58,23 @@ Key digest(std::string_view data) {
   return out;
 }
 
+uint64_t secret_hash(uint64_t secret, uint64_t label, uint64_t a, uint64_t b) {
+  uint8_t text[32];
+  size_t at = 0;
+  for (const uint64_t v : {secret, label, a, b})
+    for (int i = 0; i < 8; i++) text[at++] = static_cast<uint8_t>(v >> (8 * i));
+  uint8_t out[8];
+  crypto_blake2b_keyed(out, sizeof out, text, 8, text + 8, sizeof text - 8);
+  uint64_t v = 0;
+  for (int i = 0; i < 8; i++) v |= static_cast<uint64_t>(out[i]) << (8 * i);
+  return v != 0 ? v : 1;
+}
+
+uint64_t draw_secret(SecretStream& s) {
+  constexpr uint64_t kStream = 0x73747265616d;  // "stream"
+  return secret_hash(s.secret, kStream, ++s.drawn, 0);
+}
+
 void counter_nonce(uint8_t* nonce, uint64_t counter, uint8_t kind) {
   std::memset(nonce, 0, kNonceBytes);
   for (int i = 0; i < 8; i++) nonce[i] = static_cast<uint8_t>(counter >> (8 * i));

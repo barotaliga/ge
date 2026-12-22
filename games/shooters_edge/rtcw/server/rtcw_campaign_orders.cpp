@@ -17,6 +17,8 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_mount.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_scene.hpp"
 
 namespace shooters_edge::server {
 
@@ -314,7 +316,8 @@ bool rtcw_campaign_order(const RtcwOrder& o, bool& done, std::string& fault) {
       done = rounds(o, static_cast<Act>(o.action.op) == Act::kSetClip, fault);
       return true;
     default:
-      return rtcw_campaign_anim_order(o, done, fault);
+      return rtcw_campaign_anim_order(o, done, fault) ||
+             rtcw_campaign_scene_order(o, done, fault) || rtcw_campaign_mount_order(o, done, fault);
   }
 }
 

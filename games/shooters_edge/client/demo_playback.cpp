@@ -210,6 +210,7 @@ void add_playback_commands(ge::console::Console& console, DemoPlayback& p, Timed
     p.dist_cvar = console.cvars().find("cam_dist");
     console.cvars().bind({.name = "cam_side",
                           .fallback = "0",
+                          .flags = ge::console::kArchive,
                           .help = "How far to the side of the player you watch the camera sits "
                                   "with cam_thirdperson 1, in units: to his left, or his right "
                                   "when negative.",

@@ -8,9 +8,11 @@
 // - **The file** (`game_config_name`): `config.<game>.cfg` beside the game's own file, `<game>`
 //   the loaded game's scope (cvar.hpp § SCOPES: its base folder, lowercased: `config.baseq3.cfg`).
 //   It holds everything the player changed from the defaults while that game was loaded (settings
-//   of every layer, binds, aliases): `cfg_save_game`. A NAMED game config (`cfg_save_game
-//   empezar`) is `<name>.cfg` in the same folder (".cfg" may be left off), written and read only
-//   when the player asks (`cfg_load_game empezar`, or the start hook `f_start`).
+//   of every layer, binds, aliases): `cfg_save_game`; and what they moved and put back to its
+//   default there (`set cl_run "1"`), or the series' config's own value would come back at the next
+//   start (`note_series_config` keeps which settings and keys those may be). A NAMED game config
+//   (`cfg_save_game empezar`) is `<name>.cfg` in the same folder (".cfg" may be left off), written
+//   and read only when the player asks (`cfg_load_game empezar`, or the start hook `f_start`).
 // - **The order**: read after the series' config and the game's own file at the start and when
 //   the game is loaded in a running window, so it wins.
 // - **The automatic save** (menu closed, another game loaded, quit) keeps it: while the loaded game
@@ -19,12 +21,13 @@
 // - **Leaving the game** for another in a running window puts the settings and keys back to the
 //   defaults and reads the series' config again, so the next game starts from the series' values,
 //   never the last game's own (the host's `reload_global`).
-// - **Resets**: `cfg_reset_game` puts the settings and keys back to the defaults, deletes the
-//   game's own config and has the window save at once, but keeps the games set up (the host's
-//   `keeps`: the games added on SELECT GAME, their folders, the game played), so the next start
-//   comes back to the same game; with a name, it deletes that named config alone. `cfg_reset` is
-//   everything: the engine's reset with `all` (every config layer, the series' config, the games'
-//   settings with the rest), so the next start is a first run.
+// - **Resets**: `cfg_reset_game` puts the settings and keys back to the defaults and has the
+//   window save at once, but keeps the games set up (the host's `keeps`: the games added on SELECT
+//   GAME, their folders, the game played), so the next start comes back to the same game. A game
+//   with its own config keeps it, saying the defaults over the series' values, so the other games
+//   keep theirs; with none, the series' config is the one reset. With a name, it deletes that named
+//   config alone. `cfg_reset` is everything: the engine's reset with `all` (every config layer, the
+//   series' config, the games' settings with the rest), so the next start is a first run.
 //
 // ge:summary A classic game's own config over the series' one: cfg_save_game, cfg_load_game, resets
 // ge:keywords game-config per-game-config override cfg_save_game cfg_load_game cfg_reset_game
@@ -47,6 +50,9 @@ std::string game_config_name(const ge::console::Console& con);
 bool has_game_config(const ge::console::Console& con);
 // The loaded game's own config run to its end; false when it has none.
 bool run_game_config(ge::console::Console& con);
+// The settings and keys that are the player's now noted: called once the series' config and the
+// game's own file have run, before the game's own config; every save notes them again.
+void note_series_config(ge::console::Console& con);
 // The automatic save's part: the player's changes written to the game's own config when the game
 // has one (nothing said); false when it has none (the series' config is then the one to write).
 bool save_game_config(ge::console::Console& con);

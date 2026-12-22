@@ -193,6 +193,15 @@ TEST(a_list_too_long_for_one_message_goes_in_parts_and_the_stream_follows) {
   CHECK(!tv::watch_receive(nested, std::vector<uint8_t>{part, 0, part, 0, 9}));
 }
 
+TEST(a_link_that_has_said_no_hello_cannot_chat) {
+  tv::Node n;
+  tv::tv_join(n, 1);
+  CHECK(!tv::tv_greeted(n, 1) && !tv::tv_receive(n, 1, tv::tv_chat("anyone", "gg")));
+  CHECK(n.chat.empty() && n.down.empty());
+  CHECK(tv::tv_receive(n, 1, tv::tv_hello("ann", false)) && tv::tv_greeted(n, 1));
+  CHECK(tv::tv_receive(n, 1, tv::tv_chat("anyone", "gg")) && n.chat.size() == 1);
+}
+
 TEST(chat_goes_up_and_comes_down_and_relays_add_their_counts) {
   tv::Node n;
   Links l;

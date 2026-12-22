@@ -28,7 +28,10 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
+#include <vector>
 
+#include "console/manual.hpp"
 #include "server/server.hpp"
 
 namespace shooters_edge::net {
@@ -38,6 +41,9 @@ struct Q3Serve;
 constexpr uint16_t kPortQ3 = 27960;
 
 const ge::server::ServerGame& q3_dedicated_game();
+// The settings the server keeps beside its rules' (`sv_pure`, `sv_maxrate`, `sv_master1`...), made
+// with no game, as entries for the reference manual in `layer` (NetModule::server_manual).
+std::vector<ge::console::ManualEntry> q3_server_manual(std::string_view layer);
 // The community's masters (`kQ3CommunityMasters`) made sv_master1..3's defaults (on), or none
 // (off, the start): the shipped program's release build turns it on before the server is made.
 void q3_ship_masters(bool on);

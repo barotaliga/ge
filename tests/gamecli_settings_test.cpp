@@ -75,11 +75,13 @@ void game_cvars(Cvars& v) {
 
 fs::path g_settings;  // the toy game's settings folder, set by each test
 fs::path g_series;    // a series' one config ("": none)
+fs::path g_own;       // the game's own config ("": none)
 
 bool toy_locate(const gc::Ctx&, gc::Places& out, std::string&) {
   out.install = g_settings.parent_path().string();
   out.settings = g_settings.string();
   out.series = g_series.string();
+  out.own = g_own.string();
   out.logs = (g_settings.parent_path() / "logs").string();
   out.state = (g_settings.parent_path() / "state").string();
   return true;
@@ -103,6 +105,7 @@ fs::path with_catalog(const char* name) {
   const fs::path root = fresh(name);
   g_settings = root / "settings";
   g_series.clear();
+  g_own.clear();
   Cvars v;
   game_cvars(v);
   write(g_settings / kCatalogFile, catalog_text(v));
@@ -161,7 +164,7 @@ TEST(settings_set_get_reset) {
   CHECK_MSG(cfg.find("\nsensitivity \"4.5\"") != std::string::npos, cfg);
   CHECK(cfg.find("bind w \"+forward\"") != std::string::npos ||
         cfg.find("bind w +forward") != std::string::npos);
-  CHECK(cfg.find("\nname \"Ann\"") != std::string::npos);  // the rest kept
+  CHECK(cfg.find("\nseta name \"Ann\"") != std::string::npos);  // the rest kept
   // Clamped to the range, as the game would.
   CHECK(run(s, {"settings", "set", "sensitivity", "99", "--json"}, out) == 0);
   ge::core::FlatJson j;
@@ -336,10 +339,98 @@ TEST(settings_of_a_series_go_to_the_series_config_or_the_games_own) {
   CHECK_MSG(series.find("\nsensitivity \"4\"") != std::string::npos, series);
   CHECK(series.find("seta cl_run \"0\"") != std::string::npos);  // the series' own value
   CHECK(series.find("bind w") != std::string::npos);
-  CHECK_MSG(own.find("\ncl_run \"1\"") != std::string::npos, own);
-  CHECK(own.find("sensitivity") == std::string::npos && own.find("bind w") == std::string::npos);
+  CHECK_MSG(own == "seta cl_run \"1\"\n", own);  // the other file not written at all
   CHECK(run(s, {"settings", "set", "cl_run", "0"}, out) == 0);
   own = slurp(g_settings / kConfigFile);
-  CHECK_MSG(own.find("\ncl_run \"0\"") != std::string::npos, own);
+  CHECK_MSG(own == "cl_run \"0\"\n", own);
+  // Back to the default: written there, since without the line the series' value would stand.
+  CHECK(run(s, {"settings", "reset", "cl_run"}, out) == 0);
+  own = slurp(g_settings / kConfigFile);
+  CHECK_MSG(own == "cl_run \"1\"\n", own);
+  // The game's own config, over both: read, and changed where it names the setting.
+  g_own = root / "data" / "config.toy.cfg";
+  write(g_own, "sensitivity \"9\"\n");
+  CHECK(run(s, {"settings", "get", "sensitivity", "--json"}, out) == 0);
+  CHECK_MSG(out.find("\"value\":\"9\"") != std::string::npos, out);
+  CHECK(run(s, {"settings", "set", "sensitivity", "8"}, out) == 0);
+  CHECK(slurp(g_own) == "sensitivity \"8\"\n");
+  CHECK(slurp(g_series) == series);
+  // The check reads every one of them.
+  write(g_series, series + "sensitvity 4\n");
+  CHECK(run(s, {"settings", "check", "--json"}, out) == 1);
+  CHECK_MSG(out.find("sensitvity") != std::string::npos, out);
+  CHECK_MSG(out.find("config.toy.cfg") != std::string::npos, out);
   g_series.clear();
+  g_own.clear();
+  ge::test::clear_dir(root);
+}
+
+// Only the one setting changes: the binds, a line another tier refuses, a line nothing here
+// knows, comments and spacing all come back as they were.
+TEST(settings_set_leaves_every_other_byte_alone) {
+  const fs::path root = with_catalog("ge_gamecli_one_line");
+  const std::string head =
+      "// mine\nbind  w +forward\nseta sv_gravity \"200\"  // the server's\n\n";
+  const std::string tail =
+      "game_only_word 1 2\nseta name \"Ann\"\nalias a \"b;  c\"";  // no last break
+  write(g_settings / kConfigFile, head + "seta sensitivity \"5\" // slow\n" + tail);
+  const gc::Spec s = toy();
+  std::string out;
+  CHECK(run(s, {"settings", "set", "sensitivity", "6"}, out) == 0);
+  std::string cfg = slurp(g_settings / kConfigFile);
+  CHECK_MSG(cfg == head + "sensitivity \"6\" // slow\n" + tail, cfg);
+  CHECK(run(s, {"settings", "reset", "sensitivity"}, out) == 0);
+  cfg = slurp(g_settings / kConfigFile);
+  CHECK_MSG(cfg == head + tail, cfg);
+  CHECK(run(s, {"settings", "set", "cl_run", "off"}, out) == 0);
+  cfg = slurp(g_settings / kConfigFile);
+  CHECK_MSG(cfg == head + tail + "\ncl_run \"0\"\n", cfg);
+  ge::test::clear_dir(root);
+}
+
+// The game's own spellings reach their settings, and a word that is no value is refused.
+TEST(settings_by_the_games_names_and_values_refused) {
+  const fs::path root = with_catalog("ge_gamecli_names");
+  gc::Spec s = toy();
+  s.add_game_layer = toy_layer;
+  s.add_cvars = [](Console& con) {
+    con.cvars().add({.name = "hud_style",
+                     .fallback = "classic",
+                     .flags = kArchive,
+                     .help = "The status bar's look.",
+                     .kind = CvarKind::text,
+                     .values = "classic, compact: that look (classic the default)"});
+  };
+  std::string out;
+  CHECK_MSG(run(s, {"settings", "set", "m_speed", "45"}, out) == 0, out);
+  CHECK(out.find("m_speed: \"50\" -> \"45\"") != std::string::npos);
+  std::string cfg = slurp(g_settings / kConfigFile);
+  CHECK_MSG(cfg.find("\nsensitivity \"4.5\"\n") != std::string::npos, cfg);
+  CHECK(run(s, {"settings", "get", "cl_alwaysrun"}, out) == 0);
+  CHECK(run(s, {"settings", "set", "cl_run", "maybe"}, out) == 2);
+  CHECK(run(s, {"settings", "set", "hud_style", "nosuch"}, out) == 2);
+  CHECK(run(s, {"settings", "set", "hud_style", "compact"}, out) == 0);
+  CHECK(run(s, {"settings", "set", "m_speed", "fast"}, out) != 0);
+  const std::string after = slurp(g_settings / kConfigFile);
+  CHECK_MSG(after == cfg + "hud_style \"compact\"\n", after);
+  ge::test::clear_dir(root);
+}
+
+// A CLI that serves several games: the server's settings go to the game the command names.
+TEST(server_set_writes_the_named_games_server_cfg) {
+  const fs::path root = with_catalog("ge_gamecli_server_of");
+  gc::Spec s = toy();
+  s.server_game_of = [](const gc::Ctx&) -> const ge::server::ServerGame* {
+    static ge::server::ServerGame game;
+    game.binary = "toy_server";
+    game.title = "Toy two";
+    game.base_dir = "two";
+    game.default_map = "start";
+    game.create = no_create;
+    return &game;
+  };
+  std::string out;
+  CHECK_MSG(run(s, {"server", "set", "sv_motd", "hi"}, out) == 0, out);
+  CHECK(slurp(root / "two" / kServerFile) == "sv_motd \"hi\"\n");
+  ge::test::clear_dir(root);
 }
