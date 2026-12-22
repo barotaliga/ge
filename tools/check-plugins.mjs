@@ -265,6 +265,9 @@ const SHAPE = [
 // THE KNOWN GAPS: each gap a game has today, with the row that closes it. A gap not listed here
 // fails the check (a game may not fall behind the shape); a listed gap that now passes fails too,
 // until its line is taken out (so the list only shrinks). Listed gaps print as warnings.
+// A game still being filled in (STILL_FILLING) only warns when a listed gap closes, so the pull
+// request that adds a system's folder lands without touching this file; whoever edits this file
+// next takes the line out.
 const KNOWN_GAPS = {
   // Return to Castle Wolfenstein: the module has its defs only; each seam comes with its system.
   rtcw: {
@@ -281,6 +284,9 @@ const KNOWN_GAPS = {
     "TV in net/": "M77 (built as the game's systems land)",
   },
 };
+// The games being ported now: a line left behind for a closed gap warns. A game leaves this set with
+// its last line in KNOWN_GAPS (held below), and from then on is held like the others.
+const STILL_FILLING = new Set(["rtcw"]);
 const games = ls(SE).filter((id) => ls(`${SE}/${id}/defs`).length > 0).sort();
 const shape = games.map((id) => SHAPE.map(([, , ok]) => ok(id)));
 if (process.argv.includes("--shape-table")) {
@@ -295,7 +301,11 @@ games.forEach((id, g) => SHAPE.forEach(([name, what], i) => {
   const known = KNOWN_GAPS[id]?.[name];
   const lacks = what.replaceAll("<id>", id);
   if (shape[g][i]) {
-    if (known) err(`${SE}/${id} now has ${lacks}: take "${name}" out of ${id}'s KNOWN_GAPS in tools/check-plugins.mjs and mark the cell in ${shapeDoc}.`);
+    if (!known) return;
+    const closed = `${SE}/${id} now has ${lacks}: take "${name}" out of ${id}'s KNOWN_GAPS in tools/check-plugins.mjs and mark the cell in ${shapeDoc}.`;
+    if (!STILL_FILLING.has(id)) return void err(closed);
+    shapeWarnings++;
+    console.warn(`warn  check-plugins: ${closed} Only a warning while ${id} is in STILL_FILLING: a later pull request may do it.`);
     return;
   }
   if (!known) {
@@ -309,6 +319,10 @@ for (const [id, gaps] of Object.entries(KNOWN_GAPS)) {
   for (const name of Object.keys(gaps)) {
     if (!games.includes(id) || !SHAPE.some(([n]) => n === name)) err(`KNOWN_GAPS in tools/check-plugins.mjs lists "${name}" for ${id}, which is not a game module or not a seam of SHAPE: take the line out.`);
   }
+}
+
+for (const id of STILL_FILLING) {
+  if (!Object.keys(KNOWN_GAPS[id] ?? {}).length) err(`STILL_FILLING in tools/check-plugins.mjs lists ${id}, which has no line left in KNOWN_GAPS: take it out, the game holds the whole shape.`);
 }
 
 // THE SHELL IS THE DEFAULT (M106): a shared folder of Shooter's Edge (anything but a game module,

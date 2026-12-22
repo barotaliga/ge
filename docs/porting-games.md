@@ -187,7 +187,9 @@ next game copies the Best example column, not the game it happens to resemble.
 folders, each folder's `<id>_module.cpp`, the cvars files, `OwnLook`, the enhance file, TV in
 `net/`): each gap a game has today is listed in the check's `KNOWN_GAPS` with the row that closes
 it and prints as a warning; a new gap fails, and so does a listed gap once it is closed, until its
-line is taken out, so the list only shrinks. `docs/index.md` (`make index`) carries the
+line is taken out, so the list only shrinks. For a game still being ported (`STILL_FILLING` in the
+check) a closed gap's line only warns, so the change that adds a system's folder needs no edit of the
+check; the game leaves that set with its last line. `docs/index.md` (`make index`) carries the
 seams-by-game table, which `node tools/check-plugins.mjs --shape-table` prints alone (M93e).
 
 ## The shell is the default
