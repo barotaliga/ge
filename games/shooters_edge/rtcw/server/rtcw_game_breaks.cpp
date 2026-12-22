@@ -53,11 +53,12 @@ int32_t number_of(const RtcwSpEntity& e, std::string_view key, int32_t otherwise
 int32_t file_number(RtcwGameRules& r, int32_t first, std::string_view name) {
   constexpr int32_t kMost = 256;
   for (int32_t n = 1; n < kMost; ++n) {
-    std::string& text = r.texts[size_t(first + n)];
+    const int32_t at = first + n;
+    std::string& text = r.texts[size_t(at)];
     if (text == name) return n;
     if (!text.empty()) continue;
     text = name;
-    r.texts_changed.push_back(first + n);
+    r.texts_changed.push_back(at);
     return n;
   }
   return 0;
@@ -171,7 +172,7 @@ void effect(RtcwGameRules& r, const RtcwSpEntity& by, int32_t user) {
 }  // namespace
 
 bool rtcw_break_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
-  enum : int32_t { kUnseen = 1, kTouch = 2, kShader = 4, kLight = 8, kExplo = 32, kDyno = 64 };
+  constexpr int32_t kUnseen = 1, kTouch = 2, kShader = 4, kLight = 8, kExplo = 32, kDyno = 64;
   constexpr int32_t kHealth = 100, kMass = 75;
   if (e.spawn != kRtcwSpawnFuncExplosive) return false;
   RtcwEnt& ent = r.game.ents[size_t(e.number)];

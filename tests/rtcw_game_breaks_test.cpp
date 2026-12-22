@@ -70,7 +70,10 @@ class Lane {
       sv::rtcw_fire_events(*r, 0, before);
     }
   }
-  sv::RtcwEnt& pane(int n) { return r->game.ents[size_t(sv::kRtcwSpFirstEntity + n)]; }
+  sv::RtcwEnt& pane(int n) {
+    const int32_t number = sv::kRtcwSpFirstEntity + n;
+    return r->game.ents[size_t(number)];
+  }
   bool broken(int n) { return pane(n).s.frame == 1; }
 
   std::unique_ptr<sv::RtcwGameRules> r = std::make_unique<sv::RtcwGameRules>();
