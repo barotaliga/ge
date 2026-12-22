@@ -140,11 +140,12 @@ void rtcw_tv_watch_hooks(ge::server::ServerGame& game) {
 
 }  // namespace shooters_edge::net
 
-namespace ge::gen3 {
-using Match = shooters_edge::net::RtcwMpEndGame;
-template void tv_write_keyframe<Match>(const TvState<Match>&, std::vector<uint8_t>&);
-template void tv_write_frame<Match>(const TvState<Match>&, const TvState<Match>&,
-                                    std::vector<uint8_t>&);
-template bool tv_read<Match>(TvState<Match>&, std::span<const uint8_t>, std::string&);
-template void tv_view<Match>(const TvState<Match>&, int, std::vector<uint8_t>&);
-}  // namespace ge::gen3
+// The kit's broadcast code, compiled here once for the match's program.
+template void ge::gen3::tv_view(const shooters_edge::net::RtcwTvState&, int, std::vector<uint8_t>&);
+template bool ge::gen3::tv_read(shooters_edge::net::RtcwTvState&, std::span<const uint8_t>,
+                                std::string&);
+template void ge::gen3::tv_write_keyframe(const shooters_edge::net::RtcwTvState&,
+                                          std::vector<uint8_t>&);
+template void ge::gen3::tv_write_frame(const shooters_edge::net::RtcwTvState&,
+                                       const shooters_edge::net::RtcwTvState&,
+                                       std::vector<uint8_t>&);
