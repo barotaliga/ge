@@ -5,7 +5,7 @@
 //
 // ge:summary The window's figures in the living light: each one's lamps kept, carried and handed on
 // ge:keywords r_living living-light figures body-light living_figure guests moving-lights blast
-// ge:keywords rocket muzzle guest-slot
+// ge:keywords rocket muzzle guest-slot held-weapon living_held
 // ge:skill shooter brush
 // ge:test tests/shooters_edge_living_test.cpp
 #pragma once
@@ -21,6 +21,7 @@
 #include "relight/body.hpp"
 #include "render/morph.hpp"
 #include "render/relight.hpp"
+#include "viewmodel/light.hpp"
 
 namespace shooters_edge::client {
 
@@ -61,6 +62,12 @@ void begin_living_figures(FiguresLiving& f, const ge::brush::app::BspLiving* wor
 // (MorphDraw::figure), or -1 past the most a frame lights. An entity asked for twice in a frame is
 // one figure.
 int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const float hi[3]);
+// THE HELD WEAPON at `gun` (engine metres): the light all round it into `probe`, and the lamps it
+// sees most of into `lamps`, each giving the gun what it gives a figure there. The moment's lights
+// are the caller's. `kept` carries it between the frames; it stands for one world's.
+void living_held(FiguresLiving::Kept& kept, const ge::brush::app::BspLiving& world,
+                 const double gun[3], double time_s, ge::viewmodel::Probe& probe,
+                 std::vector<ge::viewmodel::PointLight>& lamps);
 // The box of `pose` in `shape` (its frame nearest shown; one past the shape's own frames, a body
 // falling limp: the ball the model turns in).
 void pose_box(const ge::render::MorphModel& shape, const ge::render::MorphPose& pose, float lo[3],

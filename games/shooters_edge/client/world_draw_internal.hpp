@@ -62,6 +62,7 @@
 #include "shooters_edge/classic/flash_blend.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/client/figures_living.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
 #include "shooters_edge/client/gpu_busy.hpp"
 #include "shooters_edge/client/picture_files.hpp"
@@ -234,6 +235,7 @@ struct WorldDraw {
   // How much of each map light (Scene::lights) the gun saw last frame, 0..1, -1 not asked
   // (world_held.cpp's sight), and the frame's time it was asked at.
   std::vector<float> held_sight;
+  FiguresLiving::Kept held_living;  // its light under r_living
   double held_sight_t = -1;
   RoomEar ear;  // the room round the listener on the synth (s_acoustics)
   bool held_fresh = true;
@@ -282,6 +284,7 @@ struct WorldRead {
   ge::brush::LightProbe probe;
   ge::render::TracePack trace;  // the map's faces for r_raytrace's rays (world_rays.hpp)
   MaterialsReadPtr materials;   // a 46 map's (world_materials.hpp)
+  std::optional<ge::brush::MaterialLights> lights;  // what they say of its light (r_living)
   ModelsRead models;
   std::filesystem::path models_cache;  // the models' enhanced cache (ModelLoad::cache), or empty
   const ge::classic::OwnFigure* own_figure = nullptr;  // ModelLoad::own_figure

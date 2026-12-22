@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <span>
 #include <string>
 
 #include "core/libm/libm.hpp"
@@ -398,12 +399,7 @@ Map46Lights map46_bake_lights(const Map& map, std::span<const SurfaceLight> by_t
 
 // ---- the panels (38) --------------------------------------------------------------------------
 
-std::vector<PanelLight> panel_lights(const Map& map) {
-  struct Panel {
-    uint32_t texture = 0;
-    double area = 0, centre[3] = {0, 0, 0}, normal[3] = {0, 0, 0};
-    uint32_t faces = 0;
-  };
+std::vector<Panel> lit_panels(const Map& map, std::span<const uint8_t> lit, double piece) {
   std::vector<Panel> panels;
   uint32_t first = 0, count = uint32_t(map.surfaces.size());
   if (!map.models.empty()) {
@@ -411,11 +407,32 @@ std::vector<PanelLight> panel_lights(const Map& map) {
     count = std::min(map.models[0].surface_count, count - first);
   }
   constexpr double kSameWay = 0.9;  // cos 25 degrees
+  // A face (or a piece of one) joined to a panel of its texture facing its way whose middle is near
+  // its own. Its centre and normal are sums yet, weighed by its area.
+  const auto join = [&](const Panel& f) {
+    if (!(f.area > 0) || !(reach_of(f.normal) > 0)) return;
+    for (Panel& q : panels) {
+      if (q.texture != f.texture) continue;
+      const double cos_n =
+          (q.normal[0] * f.normal[0] + q.normal[1] * f.normal[1] + q.normal[2] * f.normal[2]) /
+          (reach_of(q.normal) * reach_of(f.normal));
+      double gap[3];
+      for (int a = 0; a < 3; ++a) gap[a] = q.centre[a] / q.area - f.centre[a] / f.area;
+      if (cos_n < kSameWay || reach_of(gap) > kPanelJoinUnits) continue;
+      q.area += f.area;
+      q.faces += f.faces;
+      for (int a = 0; a < 3; ++a) {
+        q.centre[a] += f.centre[a];
+        q.normal[a] += f.normal[a];
+      }
+      return;
+    }
+    panels.push_back(f);
+  };
   for (uint32_t i = first; i < first + count; ++i) {
     const Surface& s = map.surfaces[i];
-    if (s.texture >= map.textures.size() || s.count < 3) continue;
-    const Texture& t = map.textures[s.texture];
-    if (t.lamp <= 0 || t.sky || t.liquid != Liquid::none || s.kind == SurfaceKind::sky) continue;
+    if (s.texture >= lit.size() || lit[s.texture] == 0 || s.count < 3) continue;
+    if (s.kind == SurfaceKind::sky) continue;
     Panel f;
     f.texture = s.texture;
     f.faces = 1;
@@ -435,44 +452,52 @@ std::vector<PanelLight> panel_lights(const Map& map) {
       if (given[0] * n[0] + given[1] * n[1] + given[2] * n[2] < 0)
         for (double& x : n) x = -x;
       if (!(area > 0)) continue;
+      if (piece > 0) {
+        double q[3][3];
+        for (int c = 0; c < 3; ++c)
+          for (int a = 0; a < 3; ++a) q[c][a] = p[c]->pos[a];
+        cut_triangle(q[0], q[1], q[2], piece, 0, [&](double part, const double mid[3]) {
+          Panel cut;
+          cut.texture = s.texture;
+          cut.area = part;
+          for (int a = 0; a < 3; ++a) {
+            cut.centre[a] = part * mid[a];
+            cut.normal[a] = n[a] * part / area;
+          }
+          join(cut);
+        });
+        continue;
+      }
       f.area += area;
       for (int a = 0; a < 3; ++a) {
         f.centre[a] += area * (double(p[0]->pos[a]) + p[1]->pos[a] + p[2]->pos[a]) / 3;
         f.normal[a] += n[a];  // twice the area long: the faces weighed by their area
       }
     }
-    if (!(f.area > 0) || !(reach_of(f.normal) > 0)) continue;
-    // Joined to a panel of its texture facing its way whose middle is near its own.
-    Panel* into = nullptr;
-    for (Panel& q : panels) {
-      if (q.texture != f.texture) continue;
-      const double cos_n =
-          (q.normal[0] * f.normal[0] + q.normal[1] * f.normal[1] + q.normal[2] * f.normal[2]) /
-          (reach_of(q.normal) * reach_of(f.normal));
-      double gap[3];
-      for (int a = 0; a < 3; ++a) gap[a] = q.centre[a] / q.area - f.centre[a] / f.area;
-      if (cos_n >= kSameWay && reach_of(gap) <= kPanelJoinUnits) {
-        into = &q;
-        break;
-      }
-    }
-    if (into == nullptr) {
-      panels.push_back(f);
-      continue;
-    }
-    into->area += f.area;
-    into->faces += 1;
+    if (piece <= 0) join(f);
+  }
+  for (Panel& q : panels) {
+    const double nl = reach_of(q.normal);
     for (int a = 0; a < 3; ++a) {
-      into->centre[a] += f.centre[a];
-      into->normal[a] += f.normal[a];
+      q.centre[a] /= q.area;
+      q.normal[a] /= nl;
     }
   }
+  return panels;
+}
+
+std::vector<PanelLight> panel_lights(const Map& map) {
+  std::vector<uint8_t> lit(map.textures.size(), 0);
+  for (size_t t = 0; t < lit.size(); ++t) {
+    const Texture& tex = map.textures[t];
+    lit[t] = tex.lamp > 0 && !tex.sky && tex.liquid == Liquid::none;
+  }
+  const std::vector<Panel> panels = lit_panels(map, lit);
   std::vector<PanelLight> out;
   out.reserve(panels.size());
   for (const Panel& q : panels) {
-    const double nl = reach_of(q.normal);
     double at[3];
-    for (int a = 0; a < 3; ++a) at[a] = q.centre[a] / q.area + q.normal[a] / nl * kPanelOutUnits;
+    for (int a = 0; a < 3; ++a) at[a] = q.centre[a] + q.normal[a] * kPanelOutUnits;
     PanelLight p;
     p.texture = q.texture;
     p.area = q.area;

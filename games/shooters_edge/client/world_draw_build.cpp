@@ -226,6 +226,7 @@ void build_step(ge::gpu::Device& d, WorldDraw& f) {
     ba::create_bsp(d, f.pipelines, f.bsp, f.scene, f.layout,
                    pictured ? 0 : ba::looks_for(look::world_options(in, {}, made), f.scene));
     ba::free_uploaded(f.scene);
+    f.living.lights = std::move(read.lights);
     if (look::world_options(in, {}, made).living)
       start_living(f.living, f.scene, f.picture->living_mood);
     if (f.pictured && read.materials) {  // its materials' picture and nothing of the modern frame
@@ -503,6 +504,8 @@ bool world_stale(const WorldDraw& f) {
          // A 46 map's light is made grey as its materials are read (r_colored_lights).
          (by_materials && look::lights_coloured(a, ge::brush::Family::v46) !=
                               look::lights_coloured(b, ge::brush::Family::v46)) ||
+         // Its lamps' colours are read with its materials (r_living).
+         (by_materials && (a.living > 0.5) != (b.living > 0.5)) ||
          // A 46 map's flames are paced when its materials are read (r_fire_speed).
          (by_materials && a.q3fx.flame_pace != b.q3fx.flame_pace) ||
          // And its teleporters' fields marked as the map is read (r_teleports).

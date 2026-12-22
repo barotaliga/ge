@@ -13,6 +13,9 @@
 // A face's `box.w` in the living light's second vertex buffer: its sheet's first entry, kNoSheet a
 // face with none, kMoverFace a brush model's (`box.x` the model).
 const kMoverFace = -2;
+// A curved face's, in the draw of the whole world: its triangles lie on a sheet each, which no
+// shared vertex can say, so they are drawn after it from vertices of their own (instance 1).
+const kCurveFace = -3;
 // A face the light knows nothing of (no sheet, a mover past the bodies a frame holds).
 const kLostLight = 0.2;
 // A painted texture's roughness and shine where no enhanced surface says: a dry stone's.
@@ -38,9 +41,14 @@ struct LivingIo {
 };
 
 @vertex
-fn vs_living(v: VsIn, place: LivingPlace, @builtin(vertex_index) vi: u32) -> LivingIo {
-  let o = vs_modern_of(v, vi);
+fn vs_living(v: VsIn, place: LivingPlace, @builtin(vertex_index) vi: u32,
+             @builtin(instance_index) own: u32) -> LivingIo {
+  // A curve's own vertices are numbered apart from the map's, which say what moves: they stay.
+  var o = vs_modern_of(v, select(vi, 0u, own != 0u));
   var box = place.box;
+  if (box.w == kCurveFace) {
+    o.clip = kClippedAway;
+  }
   if (box.w == kMoverFace) {
     box.x = i32(movers[u32(box.x)].offset.w) - 1;
   }

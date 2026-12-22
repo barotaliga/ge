@@ -12,16 +12,17 @@
 #include <filesystem>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "brush/app/bsp_living.hpp"
 #include "brush/app/draw_data.hpp"
-#include "brush/light_sources.hpp"
-#include "brush/lights.hpp"
+#include "brush/living_lamps.hpp"
 #include "core/output.hpp"
 #include "gpu/pipeline_cache.hpp"
 #include "prof/zones.hpp"
+#include "shooters_edge/classic/content/open.hpp"
 #include "shooters_edge/classic/enhance/cache.hpp"
 #include "vfs/zstd.hpp"
 
@@ -64,23 +65,36 @@ gb::FieldStore field_store() {
 
 }  // namespace
 
-std::optional<gb::LivingInput> living_input(const gb::app::Scene& scene) {
-  const gb::Map& map = scene.map;
-  if (map.family != gb::Family::v29 && map.family != gb::Family::bsp2) return std::nullopt;
-  gb::LivingInput in;
-  in.light.lights = gb::sourced_bake_lights(map, gb::app::atlas_glows(scene));
-  if (in.light.lights.empty()) return std::nullopt;
-  in.light.albedo = gb::app::texture_means(scene);
-  for (const gb::LightEntity& l : gb::light_entities(map)) in.style.push_back(l.style);
+std::optional<gb::LivingInput> living_input(const gb::app::Scene& scene,
+                                            const gb::MaterialLights* lights) {
+  gb::LivingInput in = gb::living_lamps(scene.map, gb::app::texture_means(scene),
+                                        gb::app::atlas_glows(scene), lights);
+  const float* sky = in.light.sky;
+  if (in.light.lights.empty() && !(sky[0] + sky[1] + sky[2] > 0)) return std::nullopt;
   return in;
+}
+
+gb::MaterialLights living_materials(const gb::Map& map, const gb::MaterialBook& book,
+                                    const SearchPath& files) {
+  return gb::material_lights(map, book, [&files](std::string_view name, double mean[3]) {
+    if (name.empty()) return false;
+    const std::optional<ge::assets::Image> pic = ge::classic::content::open_picture(files, name);
+    if (!pic || pic->rgba.size() < 4) return false;
+    double sum[3] = {0, 0, 0};
+    for (size_t i = 0; i + 3 < pic->rgba.size(); i += 4)
+      for (size_t k = 0; k < 3; k++) sum[k] += pic->rgba[i + k];
+    for (int k = 0; k < 3; k++) mean[k] = sum[k] / 255 / double(pic->rgba.size() / 4);
+    return true;
+  });
 }
 
 void start_living(Living& living, const gb::app::Scene& scene, double mood) {
   living.mood = mood;
-  living.job =
-      std::async(std::launch::async, [&scene, mood]() -> std::shared_ptr<const gb::LivingLight> {
+  living.job = std::async(
+      std::launch::async, [&scene, &living, mood]() -> std::shared_ptr<const gb::LivingLight> {
         GE_ZONE("load.living");
-        const std::optional<gb::LivingInput> in = living_input(scene);
+        const std::optional<gb::LivingInput> in =
+            living_input(scene, living.lights ? &*living.lights : nullptr);
         if (!in) return nullptr;
         ge::relight::Spec spec;
         spec.mood = mood;

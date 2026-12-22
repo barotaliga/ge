@@ -30,6 +30,8 @@ struct LivingInput {
   LightInput light;
   // Each lamp's light style (0 or past the list: always lit as the map's 'm'), in the lamps' order.
   std::vector<int> style;
+  // The lamp panels are among the lamps (living_lamps.hpp): their faces glow not for the solver.
+  bool panels = false;
   // What a lightmap byte of 128 shows at, as shown (a family whose light is shown brighter than
   // its bytes: 2 a doubling).
   double mood_gain = 1;

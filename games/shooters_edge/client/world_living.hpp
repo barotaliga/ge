@@ -14,19 +14,28 @@
 
 #include "brush/app/bsp_draw.hpp"
 #include "brush/living.hpp"
+#include "brush/living_lamps.hpp"
 #include "gpu/device.hpp"
+#include "shooters_edge/client/files.hpp"
 
 namespace shooters_edge::client {
 
 struct Living {
+  // A 46 map's (living_materials). Read by `job`, so it stands before it: it goes after it.
+  std::optional<ge::brush::MaterialLights> lights;
   std::future<std::shared_ptr<const ge::brush::LivingLight>> job;  // reads the scene until it ends
-  double mood = -1;    // the r_living_mood the light (or the job) was asked for at; -1 none
+  double mood = -1;  // the r_living_mood the light (or the job) was asked for at; -1 none
   bool unlit = false;  // the map has no lamp the light can be made from, said once
 };
 
 // What lights `scene`'s map: every lamp with its light style, the textures' mean colours, its sky.
 // None for a map whose light no lamp of ours makes.
-std::optional<ge::brush::LivingInput> living_input(const ge::brush::app::Scene& scene);
+std::optional<ge::brush::LivingInput> living_input(const ge::brush::app::Scene& scene,
+                                                   const ge::brush::MaterialLights* lights);
+// What a 46 map's materials say of its light, their lamps' colours read from `files`' pictures.
+ge::brush::MaterialLights living_materials(const ge::brush::Map& map,
+                                           const ge::brush::MaterialBook& book,
+                                           const SearchPath& files);
 
 // The work begun, when the map can be lit so. `scene` stands still until it is taken.
 void start_living(Living& living, const ge::brush::app::Scene& scene, double mood);

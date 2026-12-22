@@ -31,11 +31,13 @@
 
 #include "brush/app/bsp_draw.hpp"
 #include "brush/app/bsp_flames.hpp"
+#include "brush/app/bsp_living.hpp"
 #include "brush/app/draw_data.hpp"
 #include "brush/light_probe.hpp"
 #include "brush/map.hpp"
 #include "brush/survey.hpp"
 #include "camera/pose.hpp"
+#include "shooters_edge/client/figures_living.hpp"
 #include "shooters_edge/client/world_draw_internal.hpp"
 #include "viewmodel/light.hpp"
 
@@ -148,10 +150,11 @@ double cone_share(const ba::PointLight& l, const double p[3]) {
   return std::clamp((c - outer) / (inner - outer), 0.0, 1.0);
 }
 
-// The room's lights on the gun at `gun` (engine metres): the moment's and the map's, each as far
-// as the gun sees it.
+// The room's lights on the gun at `gun` (engine metres): the moment's and with `lamps` the map's,
+// each as far as the gun sees it.
 void room_lights(WorldDraw& f, std::span<const effects::Light> moment, const double eye[3],
-                 const double gun[3], bool flashing, double t_s, std::vector<vm::PointLight>& out) {
+                 const double gun[3], bool flashing, double t_s, bool lamps,
+                 std::vector<vm::PointLight>& out) {
   const auto dist2 = [](const double a[3], const double b[3]) {
     const double d[3] = {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
     return d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
@@ -172,7 +175,7 @@ void room_lights(WorldDraw& f, std::span<const effects::Light> moment, const dou
     const double half = m.radius / 2;
     add_light(out, m.pos, rgb, 0.5 * 2 * 0.5 * half * half, m.radius, 0.2);
   }
-  if (!f.has_map) return;
+  if (!f.has_map || !lamps) return;
   const ba::Options& o = f.bsp.options;
   ba::FireLook look;
   look.bonfires = o.bonfires;
@@ -295,7 +298,22 @@ gr::HeldDraw held_draw(WorldDraw& f, const shooters_edge::view::HandFrame& h,
       if (!ge::brush::line_clear(f.scene.map, eye_u, gun_u))
         for (int k = 0; k < 3; ++k) gun[k] = view.eye[k];
     }
-    room_lights(f, moment, view.eye, gun, h.flashing, view.time_s, f.held_lights);
+    const bool living = f.has_map && ba::living_now(f.bsp, f.bsp.options);
+    room_lights(f, moment, view.eye, gun, h.flashing, view.time_s, !living, f.held_lights);
+    // r_living: the lamps it sees and the room round it, in place of the floor's painted light.
+    if (living) {
+      living_held(f.held_living, *f.bsp.living, gun, view.time_s, probe, f.held_lights);
+      level = std::max({probe.ambient[0], probe.ambient[1], probe.ambient[2]});
+      for (const vm::PointLight& l : f.held_lights) {
+        const double d[3] = {l.position[0] - gun[0], l.position[1] - gun[1],
+                             l.position[2] - gun[2]};
+        const float fall = vm::light_falloff(
+            float(std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])), l.range_m, l.radius_m);
+        level =
+            std::max(level, l.intensity * fall * std::max({l.colour[0], l.colour[1], l.colour[2]}));
+      }
+      level = std::min(level, kHeldMost);
+    }
   }
   g.light = vm::light_held(probe, f.held_lights, pose, grip);
   g.light.knee = std::max(level, kHeldLeast);

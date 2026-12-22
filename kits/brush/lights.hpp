@@ -100,6 +100,18 @@ inline constexpr double kPanelMost = 512;
 
 std::vector<PanelLight> panel_lights(const Map& map);
 
+// Faces of one lighting texture joined as above.
+struct Panel {
+  uint32_t texture = 0;
+  double area = 0;                                      // map units squared
+  double centre[3] = {0, 0, 0}, normal[3] = {0, 0, 0};  // the file's frame; the normal unit
+  uint32_t faces = 0;                                   // the faces joined; 0 with `piece`
+};
+// The world's (model 0) panels of the textures `lit` marks (a byte a Map::textures entry). `piece`
+// above 0: a face is cut into pieces no longer than it (map units) first, so a long strip is a row
+// of panels and not one at its middle.
+std::vector<Panel> lit_panels(const Map& map, std::span<const uint8_t> lit, double piece = 0);
+
 // THE THIRD FAMILY'S LIGHT (46): such a map is lit by its compile from three sources, each read
 // here the way that compile reads it, in the bake's units (1 = a lightmap byte of 128):
 // - **Its light entities** fall off as one over the distance's square: a `light` (or `_light`,

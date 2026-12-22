@@ -176,7 +176,7 @@ MapScene map_scene(const Map& map, const LightInput& input, const MapSceneOption
       continue;
     }
     if (tris.empty() || s.kind != SurfaceKind::planar) continue;
-    if (mat < map.textures.size() && map.textures[mat].lamp > 0)
+    if (!options.dark_panels && mat < map.textures.size() && map.textures[mat].lamp > 0)
       lamp_emit(
           mat < input.albedo.size() ? input.albedo[mat] : std::array<float, 3>{0.5f, 0.5f, 0.5f},
           map.textures[mat].lamp, m.emit);

@@ -28,6 +28,7 @@ namespace {
 constexpr std::string_view kEntries[] = {"vs_living", "fs_living"};
 // bsp_living.wgsl's kMoverFace.
 constexpr int32_t kMoverFace = -2;
+constexpr int32_t kCurveFace = -3;  // and its kCurveFace
 // A brush model's light is worked out again when it has moved this far, m, and what shows follows
 // at this rate, 1/s.
 constexpr double kMoverStep = 0.2;
@@ -99,6 +100,49 @@ std::vector<Place> face_places(const Scene& scene, const LivingLight& light) {
   for (size_t m = 1; m < scene.model_vertices.size(); ++m)
     for (uint32_t v = scene.model_vertices[m][0]; v < scene.model_vertices[m][1]; ++v)
       out[v] = {{0, 0}, {int32_t(m), 0, 0, kMoverFace}};
+  return out;
+}
+
+// The curved faces (and loose meshes) of the world as triangles with vertices of their own, each
+// lit by its own sheet: their places here, their vertices in `corners`. The shared ones are marked
+// in `places`, so the world's draw leaves them out.
+std::vector<Place> curve_places(const Scene& scene, const LivingLight& light,
+                                std::vector<Place>& places, std::vector<DrawVertex>& corners) {
+  std::vector<Place> out;
+  const MapScene& w = light.world;
+  const size_t faces = std::min(scene.face_runs.size(), w.flat.size());
+  for (size_t f = 0; f < faces; ++f) {
+    if (w.flat[f] != 0) continue;
+    const SurfaceKind kind = scene.map.surfaces[f].kind;
+    if (kind != SurfaceKind::patch && kind != SurfaceKind::mesh) continue;
+    const uint32_t first = scene.face_runs[f][0], count = scene.face_runs[f][1];
+    if (count == 0 || (scene.vertices[scene.indices[first]].kind & 0xffu) != kSolid) continue;
+    size_t tri = w.first[f] / 3;
+    size_t held = 0;
+    while (tri + held < w.surface.size() && w.surface[tri + held] == f) ++held;
+    if (held == 0 || held != count / 3) continue;  // left out, or drawn otherwise than it is lit
+    for (uint32_t i = first; i + 2 < first + count; i += 3, ++tri) {
+      Place at{{0, 0}, {0, 0, 0, -1}};
+      r::RelightSheet sheet{};
+      const bool lit = light.field.tri_sheet[tri] != relight::kNone;
+      if (lit) {
+        sheet = r::relight_sheet(light.field, uint32_t(tri));
+        std::copy_n(sheet.box, 4, at.box);
+      }
+      for (uint32_t c = 0; c < 3; ++c) {
+        const uint32_t v = scene.indices[i + c];
+        const float* p = scene.vertices[v].pos;
+        for (int k = 0; k < 2 && lit; ++k) {
+          const float* axis = k == 0 ? sheet.u : sheet.v;
+          at.cell[k] = p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2];
+        }
+        out.push_back(at);
+        corners.push_back(scene.vertices[v]);
+        if (v < scene.marks.size()) corners.back().kind |= scene.marks[v];
+        places[v].box[3] = kCurveFace;
+      }
+    }
+  }
   return out;
 }
 
@@ -258,7 +302,21 @@ void set_bsp_living(gpu::Device& device, BspDraw& d, std::shared_ptr<const Livin
   BspLiving& l = *d.living;
   l.light = std::move(light);
   r::set_relight_field(device, l.relight, l.light->field, l.light->world.scene.lights);
-  const std::vector<Place> places = face_places(*d.scene, *l.light);
+  std::vector<Place> places = face_places(*d.scene, *l.light);
+  std::vector<DrawVertex> corners;
+  const std::vector<Place> curves = curve_places(*d.scene, *l.light, places, corners);
+  l.curve_vertices = static_cast<uint32_t>(corners.size());
+  l.curves = l.curve_corners = nullptr;
+  if (!corners.empty()) {
+    l.curves = r::make_buffer(device, "bsp.living.curves", curves.size() * sizeof(Place),
+                              wgpu::BufferUsage::Vertex);
+    device.queue.WriteBuffer(l.curves, 0, curves.data(), curves.size() * sizeof(Place));
+    l.curve_corners =
+        r::make_buffer(device, "bsp.living.corners", corners.size() * sizeof(DrawVertex),
+                       wgpu::BufferUsage::Vertex);
+    device.queue.WriteBuffer(l.curve_corners, 0, corners.data(),
+                             corners.size() * sizeof(DrawVertex));
+  }
   l.places =
       r::make_buffer(device, "bsp.living.places",
                      std::max<size_t>(places.size(), 1) * sizeof(Place), wgpu::BufferUsage::Vertex);
@@ -328,6 +386,12 @@ void draw_living_faces(const BspDraw& d, const gpu::PipelineSet& pipelines,
     pass.DrawIndexedIndirect(d.cull.args, cull_args_at(kSolid));
   else
     pass.DrawIndexed(d.range[kSolid][1], 1, d.range[kSolid][0], 0, 0);
+  if (l.curve_vertices > 0) {
+    pass.SetVertexBuffer(0, l.curve_corners);
+    pass.SetVertexBuffer(1, l.curves);
+    pass.Draw(l.curve_vertices, 1, 0, 1);
+    pass.SetVertexBuffer(0, d.vertices);
+  }
   // The groups every other kind is drawn with.
   pass.SetBindGroup(1, d.trace.group);
   pass.SetBindGroup(2, d.group);

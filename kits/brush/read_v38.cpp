@@ -130,7 +130,7 @@ bool read_v38(std::span<const uint8_t> file, Map* out, std::string* err) {
       Texture& tex = m.textures[t.texture];
       tex.sky = tex.sky || (t.flags & kSky) != 0;
       tex.flowing = tex.flowing || (t.flags & kFlowing) != 0;
-      if ((t.flags & kLight) != 0 && (t.flags & kSky) == 0) tex.lamp = std::max(tex.lamp, t.value);
+      if ((t.flags & kLight) != 0) tex.lamp = std::max(tex.lamp, t.value);
       if ((t.flags & kWarp) && tex.liquid == Liquid::none) tex.liquid = Liquid::other;
       const float alpha = (t.flags & kThird) ? 1.0f / 3 : (t.flags & kTwoThirds) ? 2.0f / 3 : 1.0f;
       tex.alpha = tex.alpha < 0 ? alpha : std::min(tex.alpha, alpha);

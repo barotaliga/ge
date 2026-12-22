@@ -45,6 +45,9 @@ struct BspLiving {
   std::shared_ptr<const LivingLight> light;  // null until the map's field is worked out
   bool made = false;                         // the pipelines (add_living_look)
   wgpu::Buffer places;                       // a face's vertices' RelightPlace, 24 bytes each
+  // The curved faces' triangles, a sheet each: their places and their own vertices (46).
+  wgpu::Buffer curves, curve_corners;
+  uint32_t curve_vertices = 0;
   // Group 2 with only what the living entries read, each at its own number.
   wgpu::BindGroupLayout layout;
   uint32_t reads = 0;

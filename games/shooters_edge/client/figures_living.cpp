@@ -31,6 +31,8 @@ constexpr double kSameLightM = 2.5;
 // for the lamps that were switched and the doors that opened.
 constexpr double kMovedM = 0.2;
 constexpr double kAgainS = 0.7;
+constexpr double kHeldHalfM = 0.15;  // half a held weapon's height, m
+constexpr double kSunM = 1000;       // how far off a held weapon has the sun stand, m
 // A thing this small this near a guest carries it (a rocket, a fireball): not lit by it, no shadow.
 constexpr float kCarrierM = 0.45f, kCarriedM = 0.25f;
 constexpr size_t kMostKept = 1024;
@@ -186,6 +188,63 @@ int32_t living_figure(FiguresLiving& f, int entity, const float lo[3], const flo
   g.light = &k.shown;
   f.figures.push_back(g);
   return k.figure;
+}
+
+void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const double gun[3],
+                 double time_s, ge::viewmodel::Probe& probe,
+                 std::vector<ge::viewmodel::PointLight>& lamps) {
+  const ge::brush::LivingLight& light = *world.light;
+  const std::vector<ge::bake::Light>& all = light.world.scene.lights;
+  const double since = time_s - kept.worked_s;
+  const bool fresh = kept.worked_s < 0 || since < 0 || since > 1;
+  if (fresh || far2(kept.at, gun) > kMovedM * kMovedM || since > kAgainS) {
+    GE_ZONE("living.held");
+    kept.now = rl::light_body(light.field, light.world.scene, light.tree, gun, kHeldHalfM,
+                              world.levels, {});
+    std::copy_n(gun, 3, kept.at);
+    kept.worked_s = time_s;
+    if (fresh) kept.shown = kept.now;
+  }
+  rl::carry_body(kept.shown, kept.now, world.share);
+  const rl::BodyLight& b = kept.shown;
+  const double bright = double{world.relight.settings.bright};
+  for (int k = 0; k < 3; ++k) {
+    float sum = 0;
+    for (const auto& side : b.cube) sum += side[k];
+    probe.ambient[k] = static_cast<float>(sum / 6 * bright);
+    probe.direct[k] = 0;
+  }
+  for (int s = 0; s < rl::kBodyLamps; ++s) {
+    if (b.lamp[s] == rl::kNoLamp || b.lamp[s] >= all.size()) continue;
+    const ge::bake::Light& l = all[b.lamp[s]];
+    double way[3], far = 0;
+    for (int k = 0; k < 3; ++k) {
+      way[k] = l.kind == ge::bake::LightKind::sun ? -l.dir[k] * kSunM : l.pos[k] - gun[k];
+      far += way[k] * way[k];
+    }
+    far = std::sqrt(std::max(far, 1e-6));
+    double share = (b.seen[s][0] + b.seen[s][1] + b.seen[s][2]) / 3.0 * double{b.gain} * bright;
+    if (b.lamp[s] < world.levels.size()) share *= double{world.levels[b.lamp[s]]};
+    if (l.kind != ge::bake::LightKind::sun) share *= rl::lamp_fall(l, far);
+    if (l.kind == ge::bake::LightKind::spot) {
+      const double c = -(way[0] * l.dir[0] + way[1] * l.dir[1] + way[2] * l.dir[2]) / far;
+      const double span = std::max(l.cone_cos[0] - l.cone_cos[1], 1e-6);
+      const double in = std::clamp((c - l.cone_cos[1]) / span, 0.0, 1.0);
+      share *= in * in * (3 - 2 * in);
+    }
+    ge::viewmodel::PointLight at;
+    for (int k = 0; k < 3; ++k) {
+      at.position[k] = gun[k] + way[k];
+      at.colour[k] = static_cast<float>(l.colour[k] * share);
+    }
+    // As strong at the gun as worked out, whatever the held weapon's own fall-off.
+    at.range_m = static_cast<float>(far * 4);
+    at.radius_m = static_cast<float>(std::max(l.radius, 0.05));
+    at.intensity =
+        1 / std::max(ge::viewmodel::light_falloff(static_cast<float>(far), at.range_m, at.radius_m),
+                     1e-9f);
+    lamps.push_back(at);
+  }
 }
 
 void pose_box(const gr::MorphModel& shape, const gr::MorphPose& pose, float lo[3], float hi[3]) {

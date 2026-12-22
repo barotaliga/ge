@@ -156,7 +156,7 @@ std::string living_key(const Map& map, const MapScene& world, double mood_gain,
 LivingLight living_light(const Map& map, const LivingInput& input, const relight::Spec& spec,
                          double (*now_ms)(), const FieldStore* store) {
   LivingLight out;
-  out.world = map_scene(map, input.light, {.world_only = true});
+  out.world = map_scene(map, input.light, {.world_only = true, .dark_panels = input.panels});
   out.style = input.style;
   out.style.resize(out.world.scene.lights.size(), 0);
   std::string key;
