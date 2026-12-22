@@ -63,6 +63,9 @@ void rtcw_launch(RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& charge);
 // The thing `entity` sends `charge` from `at` along `way` (length 1), as strong as the player's.
 void rtcw_launch_from(RtcwGameRules& r, int32_t entity, sh::Vec3f at, sh::Vec3f way,
                       const gc::RtcwCharge& charge);
+// The thing `entity` lobs `charge` from `at` with `speed`, units a second.
+void rtcw_lob_from(RtcwGameRules& r, int32_t entity, sh::Vec3f at, sh::Vec3f speed,
+                   const gc::RtcwCharge& charge);
 // `m` in the world on its way `go`: its entity.
 RtcwEnt& rtcw_missile_send(RtcwGameRules& r, RtcwMissileInAir& m, const RtcwFlight& go);
 // One frame of every missile.

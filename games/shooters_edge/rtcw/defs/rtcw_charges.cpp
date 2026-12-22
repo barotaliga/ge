@@ -15,7 +15,7 @@ using ge::shooter::Vec3f;
 
 namespace {
 
-constexpr std::array<RtcwCharge, 4> kCharges = {{
+constexpr std::array<RtcwCharge, 5> kCharges = {{
     {.name = "grenade",
      .weapon = kRtcwWeaponGrenadeLauncher,
      .blast = 100,
@@ -40,6 +40,14 @@ constexpr std::array<RtcwCharge, 4> kCharges = {{
      .speed = 1300,
      .burst_death = kRtcwDeathRocketSplash,
      .strike_death = kRtcwDeathRocket},
+    // Nobody holds one: a level lobs it (shooter_mortar).
+    {.name = "mortar",
+     .weapon = kRtcwWeaponMortar,
+     .thrown = false,
+     .blast = 100,
+     .reach = 120,
+     .burst_death = kRtcwDeathMortarSplash,
+     .strike_death = kRtcwDeathMortar},
 }};
 
 // The rocket the characters fire.

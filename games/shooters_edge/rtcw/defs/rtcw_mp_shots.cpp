@@ -56,6 +56,14 @@ constexpr RtcwCharge kCharges[] = {
      .aside = 10,
      .burst_death = kRtcwDeathRocketSplash,
      .strike_death = kRtcwDeathRocket},
+    // Nobody holds one: a level lobs it (shooter_mortar).
+    {.name = "mortar",
+     .weapon = kRtcwMpWeaponMortar,
+     .thrown = false,
+     .blast = 250,
+     .reach = 120,
+     .burst_death = kRtcwDeathMortarSplash,
+     .strike_death = kRtcwDeathMortar},
     // The lieutenant's marker: what it calls down is not its own burst.
     {.name = "smoke",
      .weapon = kRtcwMpWeaponSmokeGrenade,
