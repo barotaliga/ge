@@ -266,8 +266,16 @@ fn inject(@builtin(global_invocation_id) id: vec3u) {
   var lit = vec4f(0.0);
   if (m.extinction > 0.0) {
     let world = rel + frame.eye.xyz;
-    var key = sun_light(world.y, world.xz);
+    // The key light, worked out only where it lands: in a closed room its shadow maps end it before
+    // the cloud over the point and the medium toward it are looked through.
+    var key = vec3f(0.0);
+    var past = 0.0;
     if (frame.sun.y > 0.0) {
+      past = sun_shadow(shadow, shadow_maps, shadow_cmp, rel, vec3f(0.0),
+                        vec2f(id.xy) + vec2f(f32(id.z) * 7.0), frame.time.y);
+    }
+    if (past > 0.0) {
+      key = sun_light(world.y, world.xz);
       if (fp.look.w > 0.5) {
         let jitter = fract(0.618034 * f32(id.x + 7u * id.y + 13u * id.z) + fp.look.z);
         let near = 1.0 - smoothstep(0.0, 20.0, above);
@@ -275,14 +283,20 @@ fn inject(@builtin(global_invocation_id) id: vec3u) {
                mix(1.0, ground_shadow(ground, horizon0, horizon1, linear_clamp, frame.sun.xyz,
                                       world.xz), near);
       }
-      key *= sun_shadow(shadow, shadow_maps, shadow_cmp, rel, vec3f(0.0),
-                        vec2f(id.xy) + vec2f(f32(id.z) * 7.0), frame.time.y);
-    } else {
-      key = vec3f(0.0);
+      key *= past;
     }
-    let tau_up = depth_along(rel, vec3f(0.0, 1.0, 0.0));
-    let phase = key_scatter(dot(d, frame.sun.xyz), m.g, depth_along(rel, frame.sun.xyz), tau_up,
-                            frame.sun.y);
+    let keyed = any(key > vec3f(0.0));
+    // The medium over the point: what dims the key's deeper orders, the sky and the ground's light;
+    // where none of them reaches, nothing reads it.
+    var tau_up = 0.0;
+    if (keyed || m.sky > 0.0) {
+      tau_up = depth_along(rel, vec3f(0.0, 1.0, 0.0));
+    }
+    var phase = 0.0;
+    if (keyed) {
+      phase = key_scatter(dot(d, frame.sun.xyz), m.g, depth_along(rel, frame.sun.xyz), tau_up,
+                          frame.sun.y);
+    }
     // The sky's light: its irradiance on a level face as an even radiance over the upper half,
     // scattered evenly (E / 2 pi), through the medium over the point.
     let sky_up = sky_irradiance(vec3f(0.0, 1.0, 0.0));

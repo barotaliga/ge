@@ -519,7 +519,7 @@ digest (046dfeb9959ec726) held.
 
 ## The small full-screen passes
 
-At 2560x1440 the passes round the world's draw took about 3.6 ms of a 6 ms GPU frame. Three things
+At 2560x1440 the passes round the world's draw took about 3.6 ms of a 6 ms GPU frame. Four things
 in them did work the picture never showed:
 
 - **Passes with nothing to draw.** The explosions, the particles, the beams, the bolts and the held
@@ -534,7 +534,26 @@ in them did work the picture never showed:
   texels; both now gather four at a time (4 reads and 2). The gathered values are the ones the
   single reads gave.
 
-The same pictures: the explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
+- **The post pass's passing effects.** A teleporter's arrival (24 reads), the ripple under water,
+  the smaller view and the edge blend are each off by a uniform in nearly every frame, and their code
+  was in the pipeline every pixel ran. The pass is now built twice, without them and with, and
+  `Post::passing` picks: a frame that has none of them draws without their code.
+- **The water's foam, rain and splashes.** A pool's pixels carried the whitecaps' trail (ten looks
+  back over every wave), the lace, the churn, the rain's ten layers of rings and the wakes summed ring
+  by ring, each off by a uniform. `Water::Slot::quiet` picks the pipeline without them; the wakes' map
+  is still read. A pixel too far for the stir's ripples no longer works them out.
+- **The air round a flame.** Most of a flame's bounding sphere is empty, and each of a ray's 14 steps
+  there drew the spine's sway (four hashes) before it was told so; the sway's widest is now tested
+  first.
+- **The air over lava and slime.** `liquid.air` was a pass of its own over the surfaces' three
+  targets, opened even with no air to draw; it draws on in the `liquid` pass now, whose time holds
+  both.
+- **The fog's froxels out of the sun.** Each asked how far the medium runs toward the sun and straight
+  up (six steps each, over every volume) and read the cloud over it, in a closed room too. The key
+  light's shadow is now looked up first: where it is none, only a volume with a share of the sky's
+  light still looks up.
+
+The same pictures: the post, explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
 unchanged. The time is a hardware GPU's to show: `gpustats` on the Mac, before and after.
 
 ## Quake III Arena's compiled modules

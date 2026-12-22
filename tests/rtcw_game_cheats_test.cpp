@@ -141,3 +141,16 @@ TEST(things_are_given_all_by_kind_and_by_name) {
   t.type({"give", "Flak", "Jacket"});
   CHECK(ps.stats[gc::kRtcwStatArmor] > 0);
 }
+
+TEST(a_player_is_told_and_given_his_place) {
+  Range t;
+  CHECK(t.type({"where"}) == "print \"(0 0 24)\n\"");
+  CHECK(t.type({"setviewpos", "100", "50", "24", "90"}).find("not enabled") != std::string::npos);
+  t.rules->set.cheats = true;
+  CHECK(t.type({"setviewpos", "100"}).find("usage") != std::string::npos);
+  t.type({"setviewpos", "100", "50", "24", "90"});
+  CHECK(t.ent(0).r.origin.x == 100 && t.ent(0).r.origin.z == 25 && t.ps(0).view_angles[1] == 90);
+  t.type({"entitycount"});
+  CHECK(t.rules->console.size() == 2);
+  CHECK(t.type({"dance"}) == "print \"unknown cmd dance\n\"");
+}

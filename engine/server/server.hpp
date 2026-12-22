@@ -476,6 +476,12 @@ struct ServerGame {
   // game is always in its match.
   LobbyPhase (*phase)(const void* game) = nullptr;
 
+  // What the running match plays by for the declared rule `name` (`rules`): its own value as text,
+  // "" when it has none to say. A rule nobody set is empty on the console, and a vote or the map
+  // may move the match's value past it, so the rule's name typed alone says this one too where it
+  // differs (main.hpp's rule_note). Null: the console's value is the whole answer.
+  std::string (*rule_now)(const void* game, const char* name) = nullptr;
+
   // THE SETTINGS SHEET (sheet.hpp): what the player in `slot` may read and change of the server
   // now (its map, mode, limits, rules and aids, each with how it changes), for a client's server
   // settings page. The game sends it to its clients in its own protocol; a listen server's window

@@ -421,6 +421,9 @@ The game's DECLARED rules (`ServerGame::rules`: `timelimit`, `fraglimit`) go the
 reads them once from `ServerConfig::rules`, and one that moves afterwards is offered as its line. One
 put back to empty means the game's own default, which no line says, so nothing is sent and the next
 time the game is created it reads the default.
+A rule nobody set is empty on the console, and a vote or a map may move the match's value past the
+console's. A game that fills `ServerGame::rule_now` (its own value of a declared rule) has it said:
+`timelimit` typed alone, or by rcon, adds `The match plays with 20.` where the two differ.
 
 ## Meta-cvars: one switch for a group
 
