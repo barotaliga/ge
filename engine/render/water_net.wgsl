@@ -31,7 +31,7 @@
 // A scale's whole slopes, `level` halvings down its mips, at a place `q` in texels of its first
 // one: the cubic B-spline, whose slopes run on without a crease (a crease would show as a line of
 // light).
-fn slope_at(layer: u32, q: vec2f, level: u32) -> vec2f {
+fn slope_at(layer: u32, q: vec2f, level: u32) -> vec4f {
   let p = q / f32(1u << level) - 0.5;
   let i = vec2i(floor(p));
   let f = p - floor(p);
@@ -39,12 +39,12 @@ fn slope_at(layer: u32, q: vec2f, level: u32) -> vec2f {
   let w = array<vec2f, 4>(g * g * g / 6.0, (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0,
                           (4.0 - 6.0 * g * g + 3.0 * g * g * g) / 6.0, f * f * f / 6.0);
   let m = vec2i((256 >> level) - 1);
-  var sum = vec2f(0.0);
+  var sum = vec4f(0.0);
   for (var y = 0; y < 4; y++) {
-    var row = vec2f(0.0);
+    var row = vec4f(0.0);
     for (var x = 0; x < 4; x++) {
       let t = textureLoad(pictures, (i + vec2i(x, y) - 1) & m, layer, level);
-      row += w[x].x * select(t.xy, t.yz, layer == kLayerWide);
+      row += w[x].x * select(t, vec4f(t.yz, 0.0, 0.0), layer == kLayerWide);
     }
     sum += w[y].y * row;
   }
@@ -75,13 +75,14 @@ fn cs_throw(@builtin(global_invocation_id) id: vec3u) {
   let wide = p / step.window.w;
   let long = rim * slope_at(kLayerWide, wide, 0u);
   // The surface eased by steps: as it is, then without its waves under 30 cm, 60 cm, 1.2 m.
-  let eased = array<vec2f, 4>(textureLoad(pictures, c, kLayerFine, 0).xy + long,
+  let eased = array<vec4f, 4>(textureLoad(pictures, c, kLayerFine, 0) + long,
                               slope_at(kLayerFine, q, 1u) + long, slope_at(kLayerFine, q, 2u) + long,
                               slope_at(kLayerFine, q, 3u) + rim * slope_at(kLayerWide, wide, 1u));
   for (var i = 0u; i < kNetDepths + kNetHeights; i++) {
     let lens = step.lens[i];
     let k = min(u32(lens.y), 2u);
-    land(i, vec2f(c) + mix(eased[k], eased[k + 1u], lens.y - f32(k)) * lens.x);
+    let bent = mix(eased[k], eased[k + 1u], lens.y - f32(k));
+    land(i, vec2f(c) + bent.xy * lens.x + bent.zw * lens.z);
   }
 }
 

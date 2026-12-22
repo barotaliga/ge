@@ -36,7 +36,7 @@ constexpr double kPoolLoss = 0.25;   // 1/s: how fast a walled pool forgets what
 constexpr double kOpenLoss = 0.05;   // open water, whose waves run off instead
 constexpr double kSheerBack = 0.92;  // what a standing wall gives back of a wave
 constexpr double kShoreBack = 0.15;  // what a shore does
-constexpr double kRoomKey = 0.5;     // how much of a room's light falls as one lamp's
+constexpr double kRoomKey = 1.0;     // how much of a room's light falls as one lamp's
 constexpr double kPlanSlack = 0.11;  // how far the window moves before its walls' map is baked
                                      // again, of the map's side
 
@@ -254,9 +254,10 @@ void place_walls(gpu::Device& device, WaterSheet& s, const Water& water) {
 // surface moves it. The light over a slice is a net of threads where the way it goes times the
 // surface's rms curvature is about one: under it a faint web, past it a blur. So each slice takes
 // the surface eased by as many halvings as bring it there, and water too still for a net of its own
-// is helped to one, up to `kHelp` times.
+// is helped to one: the whole surface up to `kRing` times, the sea's part alone (which a swimmer's
+// rings are not in, or they would throw a blot) up to `kHelp`.
 void focus(SheetStep& u) {
-  constexpr double kSharp = 1.25, kHelp = 2.5, kDeepest = 3;
+  constexpr double kSharp = 1.25, kHelp = 30, kRing = 2.5, kDeepest = 3;
   // The rms curvature (1/m) of the surface eased `level` halvings: the sea's bands and the stir.
   const auto curved = [&](double level) {
     const double ease = level > 0 ? 0.65 * kSheetFine * lm::exp(0.6931471805599453 * level) : 0;
@@ -284,7 +285,9 @@ void focus(SheetStep& u) {
     int at = 0;
     while (at + 1 < kLevels && std::fabs(way) * bent[at] > kSharp) ++at;
     const double help = std::clamp(kSharp / std::max(std::fabs(way) * bent[at], 1e-9), 0.05, kHelp);
-    put(u.lens[i], {way * help / kSheetFine, kDeepest * at / (kLevels - 1), 0, 0});
+    const double ring = std::min(help, kRing);
+    put(u.lens[i], {way * ring / kSheetFine, kDeepest * at / (kLevels - 1),
+                    way * (help - ring) / kSheetFine, 0});
   }
 }
 
@@ -313,7 +316,7 @@ SheetStep stage_step(const WaterSheet& s, const Water::Slot& slot, const Water& 
       {kSheetRipple[0], kSheetRipple[1], slot.staged.air[1], slot.staged.sun[1] * view.time_s});
   // THE KEY LIGHT: the sun where it reaches the water, else a lamp somewhere over the room.
   double down[3] = {0.17, -1, 0.11};
-  double soft = 0.03;
+  double soft = 0.015;
   if (slot.staged.sun[0] > 0.02 && view.sun_elevation > 0.02) {
     const double e = std::max(view.sun_elevation, 0.05), n = 1 / 1.333;
     down[0] = -lm::cos(e) * lm::sin(view.sun_azimuth) * n;
