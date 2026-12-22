@@ -73,15 +73,21 @@ format notes (the clean-room rules there say what may be written where).
 - **One view.** A family's difference is resolved in its reader (winding, luxel format, cluster
   numbering), never left for a caller to branch on.
 - **A look is an entry point.** The world's shader (`app/bsp.wgsl`) is cut by look into entry
-  points (`app/bsp_draw.hpp`'s `world_entries`: modern lit, modern whole, OpenGL, software, each
+  points (`app/bsp_draw.hpp`'s `world_entries`: modern lit, modern lightmapped, OpenGL, software, each
   with its see-through pass), so a pipeline's source holds its own look's code alone. A new look
   or a look's new feature is its own function under that look's `shade_*`, never an `override`
   and never a branch on the look inside a shared function; `tests/brush_bsp_shader_test.cpp`
   holds each entry to its look's functions and to a budget of bytes (name the new functions in
   its lists) and to its `#budget` line in the shader (move the line when the growth is the
   look's own; `make shaders-check` holds it too). `docs/goals/M75.md`.
-- **A load makes the look in force.** The world's pipelines are three sets (`kLooksModern`,
-  `kLooksGl`, `kLooksSoft`), each from its own module: the shader pruned to the set's entries.
+- **Code a pixel never takes costs it.** A path a whole frame does not take (the rays' walks, the
+  real-time lights under a rebake) gets an entry or a `#feature` set of its own, never a branch in
+  the faces' shader: `docs/perf.md` § Shooter's Edge's world frame has the prices. The modern faces
+  draw their depth first (`fs_view_depth`), then their colour tested equal, so a new vertex entry
+  over them places its corners exactly as `vs_modern` does.
+- **A load makes the look in force.** The world's pipelines are four sets (`kLooksModern`,
+  `kLooksRays` the same with `r_raytrace`'s walks, `kLooksGl`, `kLooksSoft`), each from its own
+  module: the shader pruned to the set's entries.
   `create_bsp` takes the sets to make (`looks_for(options, scene)` for the look in force; a lab
   that draws several asks for their union) and a look set later is a load step
   (`add_world_looks` between `gpu::begin_load` and `gpu::end_load`, then the set's `finish`). A

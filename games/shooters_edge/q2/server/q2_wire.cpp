@@ -55,12 +55,7 @@ void q2_signon_parts(Q2Wire& w, const RulesCommon& c, int slot, const Q2WireOpti
     std::vector<uint8_t> one;
     Out o{one};
     o.u8(kStuffText);
-    std::string line(kStuffedInfo);
-    line += key;
-    line += ' ';
-    line += value;
-    line += '\n';
-    o.str(line);
+    o.str(q2_info_line(key, value));
     out.info.push_back(std::move(one));
   }
   for (int i = 0; i < out.config_end; i++) {

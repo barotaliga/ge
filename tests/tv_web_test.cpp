@@ -187,6 +187,29 @@ TEST(a_websocket_viewer_on_loopback_gets_the_whole_stream) {
   tv::tv_web_close(web);
 }
 
+TEST(a_web_link_that_never_upgrades_is_dropped) {
+  tv::Node node;
+  tv::TvWeb web;
+  std::string error;
+  if (!tv::tv_web_listen(web, net::loopback_v4(0), error)) {
+    std::printf("SKIP: no loopback TCP here: %s\n", error.c_str());
+    return;
+  }
+  net::TcpStream client;
+  CHECK(net::tcp_connect(client, web.listener.local, &error));
+  for (int i = 0; i < 2000 && web.links.empty(); i++) {
+    tv::tv_web_receive(web, node, 5000);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  const int64_t last = 5000 + net::kWsHandshakeWait_us / 1000;
+  tv::tv_web_receive(web, node, last);
+  CHECK(web.links.size() == 1 && web.refused == 0);
+  tv::tv_web_receive(web, node, last + 1);
+  CHECK(web.links.empty() && web.refused == 1);
+  net::tcp_close(client);
+  tv::tv_web_close(web);
+}
+
 TEST(a_nodes_library_is_listed_and_a_file_fetched_by_its_sha256) {
   namespace fs = std::filesystem;
   const fs::path dir = fs::temp_directory_path() / "ge_tv_web_test_library";

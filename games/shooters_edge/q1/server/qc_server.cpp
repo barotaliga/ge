@@ -376,7 +376,20 @@ void settings_from_cvars(const RulesCommon& s, sh::ServerSettings& set, bool liv
     if (!live_only || table[i].live) table[i].put(set, s.cvars.find(table[i].name)->number);
 }
 
-void apply_settings(QcServer& s) { settings_from_cvars(s, s.sv.set, true); }
+static void trace_as_played(ge::brush::BrushTracer& tracer, const sh::MoveSettings& move) {
+  // The trace's rules go with the collision the match plays (Quake's own unless `pm_collision`
+  // names another game's), whatever family the map is.
+  const sh::CollisionSet* played = move.collision;
+  tracer.set_rules((played != nullptr ? *played : sh::q1_collision()).trace_rules);
+}
+
+void apply_settings(RulesCommon& s, ge::brush::BrushTracer* tracer) {
+  settings_from_cvars(s, s.sv.set, true);
+  if (tracer != nullptr) trace_as_played(*tracer, s.sv.set.move);
+  s.settings_changes++;
+}
+
+void apply_settings(QcServer& s) { apply_settings(s, s.tracer.get()); }
 
 void write_game_kind(QcServer& s) {
   const float serverflags = s.serverflags;
@@ -430,10 +443,7 @@ const std::vector<sh::BrushModel>& map_models(const MapSpec& map,
 void brush_solids(sh::Server& sv, ge::brush::BrushTracer* tracer,
                   const std::vector<sh::BrushModel>& models) {
   if (tracer == nullptr) return;
-  // The trace's rules go with the collision the match plays (Quake's own unless `pm_collision`
-  // names another game's), whatever family the map is.
-  const sh::CollisionSet* played = sv.set.move.collision;
-  tracer->set_rules((played != nullptr ? *played : sh::q1_collision()).trace_rules);
+  trace_as_played(*tracer, sv.set.move);
   sv.model_solids.assign(models.size() + 1, sh::Solid{});
   for (size_t k = 0; k < models.size(); k++)
     sv.model_solids[k + 1] =

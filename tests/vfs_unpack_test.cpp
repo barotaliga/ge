@@ -168,6 +168,11 @@ TEST(unpack_refuses_damage_and_deep_nests) {
   gz[gz.size() - 6] ^= 1;  // the CRC
   CHECK(!vfs::unpack_one(gz, u, error));
   CHECK_MSG(error.find("gzip") != std::string::npos, error);
+  gz = vfs::write_gzip(demo());
+  gz[gz.size() - 1] = 0xFF;  // the size: 4 GB, whose memory is not asked for
+  CHECK(!vfs::unpack_one(gz, u, error));
+  CHECK_MSG(error.find("gzip") != std::string::npos, error);
+  CHECK(u.bytes.capacity() < 1 << 20);
   auto tar = vfs::write_tar({{"m.mvd", demo()}});
   tar.resize(2000);  // cut inside the file
   CHECK(!vfs::unpack_one(tar, u, error));

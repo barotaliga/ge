@@ -215,9 +215,13 @@ const ModelKind& drawn_kind(const WorldModels& m, const Placed& p, Worn* worn) {
       if (figure.skin != gr::kOwnSkin) worn->file = figure.skin;
       return m.figure_kinds[m.figures.at(figure.folder)];
     }
-    worn->file = models::choose_skin(m.skin_choice, skin, m.player_skins);
+    if (k.worn == ModelKind::kNone)
+      worn->file = models::choose_skin(m.skin_choice, skin, m.player_skins);
+    else  // our own figure: the skins/ pictures are laid out for the game's, not for it
+      worn->model = k.worn;
     return k;
   }
+  worn->model = k.worn;
   if ((!k.figure && k.carried.empty()) || m.figures.empty()) return k;
   if (forced && !m.figure_kinds[m.figures.at(all)].figure) {
     // Quake's figure on Quake II's players, in its own skin: its weapon is in

@@ -273,6 +273,17 @@ void send_frames(Q2NetServer& s) {
       rel.push_back(0);
       c.tag_sent = true;
     }
+    if (*s.rules && c.info_seen != (*s.rules)->settings_changes) {  // `cr_` keys changed mid-map
+      c.info_seen = (*s.rules)->settings_changes;
+      for (const auto& pair : (*s.rules)->serverinfo) {
+        if (std::ranges::find(c.info_sent, pair) != c.info_sent.end()) continue;
+        const std::string line = sv::q2_info_line(pair.first, pair.second);
+        rel.push_back(kSvcStuffText);
+        rel.insert(rel.end(), line.begin(), line.end());
+        rel.push_back(0);
+      }
+      c.info_sent = (*s.rules)->serverinfo;
+    }
     if (c.told_feel && s.game != nullptr) {  // the move's feel, when it changed
       const std::vector<uint8_t> feel = q2_feel_message(sv::q2_move_feel(*s.game));
       if (feel != c.feel_sent) {

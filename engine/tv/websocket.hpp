@@ -47,6 +47,7 @@ struct WebLink {
   int link = -1;
   net::TcpStream stream;
   std::vector<uint8_t> in;
+  int64_t opened_ms = 0;
   bool upgraded = false;
   bool closing = false;
 };
@@ -62,7 +63,9 @@ struct TvWeb {
 bool tv_web_listen(TvWeb& web, const net::Address& bind, std::string& error);
 void tv_web_close(TvWeb& web);
 // Accept, read, upgrade, and hand every whole message to `node` (joining and leaving it too).
-void tv_web_receive(TvWeb& web, Node& node);
+// A link whose handshake is not whole within `kWsHandshakeWait_us` by the caller's clock is
+// dropped.
+void tv_web_receive(TvWeb& web, Node& node, int64_t now_ms = 0);
 // A message to a web viewer; false when its link will take no more now (or it is gone).
 bool tv_web_send(TvWeb& web, int link, std::span<const uint8_t> msg);
 // Push what is queued to the OS.

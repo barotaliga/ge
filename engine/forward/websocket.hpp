@@ -61,6 +61,7 @@ struct WsForward {
     uint32_t number = 0;
     net::TcpStream stream;
     std::vector<uint8_t> in;
+    int64_t opened_us = 0;
     bool upgraded = false;  // the handshake answered
     bool admitted = false;  // a client of the forward
     bool closing = false;   // dropped at the end of the frame

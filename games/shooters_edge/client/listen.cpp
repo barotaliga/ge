@@ -382,6 +382,7 @@ bool listen_campaign(Listen& l, const pg::Progs& progs, std::unique_ptr<LoadedMa
                      const ListenOptions& opt, std::string& error) {
   close_match(l);  // a campaign has no lobby
   l.campaign_host.reset();
+  l.before_remix.clear();
   l.progs = &progs;
   l.opt = opt;
   l.failed.clear();

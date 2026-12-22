@@ -29,6 +29,8 @@ enum class Kind : uint8_t {
 constexpr uint8_t kMark = 0xA0;
 constexpr uint32_t kPackWithin = 48;  // a reference this far back still sits in the other's ring
 constexpr size_t kMostWhy = 120;
+// An open's answers: the session it already had, a refusal, a session nothing has come over yet.
+constexpr uint8_t kOpenedKept = 0, kOpenedRefused = 1, kOpenedFresh = 2;
 // A number from its low 16 bits: the one nearest `near` (the newest this end knows of); 0 when it
 // would fall at or below zero.
 uint32_t widen(uint32_t near, uint16_t low) {
@@ -343,6 +345,15 @@ void near_pass_up(ProxyNear& n, NearClient& c, std::span<const uint8_t> datagram
   });
 }
 
+// Both ends of the link from the start: the far proxy's end is new.
+void near_restart_link(NearClient& c) {
+  LinkEnd fresh;
+  fresh.config = c.link.config;
+  fresh.session = c.link.session;
+  fresh.stats = c.link.stats;
+  c.link = std::move(fresh);
+}
+
 NearClient* near_by_session(ProxyNear& n, uint32_t session) {
   for (auto& c : n.clients)
     if (c->link.session == session) return c.get();
@@ -407,15 +418,23 @@ void proxy_near_update(ProxyNear& n, int64_t now_us) {
       const uint8_t answer = net::read_u8(r);
       const uint64_t len = net::read_varint(r);
       if (r.bad || salt != c->salt || len > net::remaining(r) || c->opened) continue;
-      if (answer == 0) {
+      if (answer != kOpenedRefused) {
+        if (answer == kOpenedFresh) near_restart_link(*c);
         c->opened = true;
+        c->heard_us = now_us;
         if (!c->held.empty()) near_pass_up(n, *c, c->held, now_us);
         c->held = {};
       } else {
         c->refused = true;
         c->why.assign(reinterpret_cast<const char*>(buf + r.at), static_cast<size_t>(len));
       }
-    } else if (link_receive(c->link, f, datagram) == 1) {
+    } else {
+      const int got_one = link_receive(c->link, f, datagram);
+      if (got_one >= 0) {  // the far proxy still has the session, so no answer need be waited for
+        c->opened = true;
+        c->heard_us = now_us;
+      }
+      if (got_one != 1) continue;
       if (n.config.tap) n.config.tap({c->link.session, c->from, n.server, false, datagram, now_us});
       net::transport_send(*n.client_port, c->from, datagram.data(), datagram.size(), now_us);
       c->last_us = now_us;
@@ -423,6 +442,10 @@ void proxy_near_update(ProxyNear& n, int64_t now_us) {
   }
   for (size_t i = 0; i < n.clients.size();) {
     NearClient& c = *n.clients[i];
+    if (c.opened && now_us - c.heard_us >= n.config.far_silent_us) {
+      c.opened = false;
+      c.since_us = c.next_open_us = now_us;
+    }
     if (!c.opened && !c.refused && now_us >= c.next_open_us) {
       if (now_us - c.since_us >= n.config.open_timeout_us) {
         c.refused = true;
@@ -496,13 +519,14 @@ void far_open(ProxyFar& f, const net::Address& from, uint32_t session, net::Read
   }
   for (auto& s : f.sessions)
     if (s->near == from && s->link.session == session) {
-      far_opened(f, from, session, salt, 0, "", now_us);  // asked again: the answer was lost
+      far_opened(f, from, session, salt, s->link.newest == 0 ? kOpenedFresh : kOpenedKept, "",
+                 now_us);  // asked again: the answer was lost
       return;
     }
   net::Address server;
   const auto refuse = [&](const std::string& why) {
     f.refused++;
-    far_opened(f, from, session, salt, 1, why, now_us);
+    far_opened(f, from, session, salt, kOpenedRefused, why, now_us);
   };
   if (!net::parse_address(text, server)) return refuse("'" + text + "' is not an address");
   if (!allowed(f.config, server))
@@ -519,7 +543,7 @@ void far_open(ProxyFar& f, const net::Address& from, uint32_t session, net::Read
   s->link.session = session;
   s->since_us = s->last_us = now_us;
   f.sessions.push_back(std::move(s));
-  far_opened(f, from, session, salt, 0, "", now_us);
+  far_opened(f, from, session, salt, kOpenedFresh, "", now_us);
 }
 
 }  // namespace

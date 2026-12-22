@@ -377,6 +377,7 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
   }
   // The classic's and v2's lightmaps: the dynamic lights added; one with a cube casts figures too.
   const size_t dynamic_first = d.frame_lights.size();
+  d.staged.pool_info[1] = float(dynamic_first);
   if (!lights) {
     for (size_t i = 0; i < d.dynamic.size() && i < size_t(kMaxDynamic); ++i) {
       const DynamicLight& dl = d.dynamic[i];
@@ -398,6 +399,13 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
       d.frame_fade.push_back(1);
     }
   }
+  for (const GpuLight& g : d.frame_lights)
+    for (size_t i = 0; i < size_t(d.staged.pool_info[0]); ++i) {
+      const float *box = d.staged.pools[i * 2], *p = g.pos;
+      if (p[1] < d.staged.pools[i * 2 + 1][0] && p[0] >= box[0] && p[0] <= box[2] &&
+          p[2] >= box[1] && p[2] <= box[3])
+        d.staged.pool_info[2] = 1;
+    }
   // Options::lightmap_saturation: the lights toward a grey of their brightest channel as well (the
   // walls' sum of light is made so in the shader; the figures read these colours as they are).
   if (const auto keep = float(std::clamp(o.lightmap_saturation, 0.0, 1.0)); keep < 1)

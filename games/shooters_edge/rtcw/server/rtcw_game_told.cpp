@@ -1,0 +1,105 @@
+// Return to Castle Wolfenstein's event entities (rtcw_game_told.hpp).
+//
+// ge:summary Return to Castle Wolfenstein's event entities told, silenced and numbered
+// ge:keywords rtcw event-entity temp-entity told reuse
+// ge:skill shooter net
+// ge:test tests/rtcw_game_harm_test.cpp
+#include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+#include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+
+namespace shooters_edge::server {
+
+namespace {
+
+constexpr int32_t kToldMs = 1000, kRestMs = 1000;
+
+// A number for a new one: a rested one, else one never used. With none of either left, the one
+// told longest ago is cut short.
+RtcwTold& take_number(RtcwGameRules& r) {
+  const int32_t now = r.game.level_time;
+  const auto rested = [&](const RtcwTold& t) { return !t.heard && now - t.since >= kRestMs; };
+  const auto free = std::find_if(r.told.begin(), r.told.end(), rested);
+  if (free != r.told.end()) return *free;
+  if (r.entity_count < gc::kRtcwEntityWorld)
+    return r.told.emplace_back(RtcwTold{.entity = r.entity_count++});
+  if (r.told.empty()) {  // the map alone fills the space: its last entity gives way
+    if (r.fault.empty()) r.fault = "the map leaves no entity number for a shot to be told by";
+    return r.told.emplace_back(RtcwTold{.entity = gc::kRtcwEntityWorld - 1});
+  }
+  // The missiles' own go last.
+  return *std::min_element(r.told.begin(), r.told.end(), [](const RtcwTold& a, const RtcwTold& b) {
+    return a.lent != b.lent ? b.lent : a.since < b.since;
+  });
+}
+
+// Its entity as new, unlinked.
+RtcwEnt& clear(RtcwGameRules& r, RtcwTold& told) {
+  told.since = r.game.level_time;
+  told.heard = true;
+  told.lent = false;
+  RtcwEnt& e = r.game.ents[size_t(told.entity)];
+  if (e.r.linked) ge::gen3::space_unlink(r.space, e);
+  const int32_t links = e.r.link_count;
+  e = RtcwEnt{};
+  e.r.link_count = links;
+  e.s.number = told.entity;
+  return e;
+}
+
+}  // namespace
+
+RtcwEnt& rtcw_tell(RtcwGameRules& r, sh::Vec3f at, int32_t event) {
+  RtcwEnt& e = clear(r, take_number(r));
+  e.r.event_time = r.game.level_time;
+  e.r.origin = {std::trunc(at.x), std::trunc(at.y), std::trunc(at.z)};
+  e.s.type = kRtcwTypeEvents + event;
+  for (int i = 0; i < 3; ++i) e.s.origin[i] = e.s.pos.base[i] = e.r.origin[i];
+  ge::gen3::space_link(r.space, e);
+  return e;
+}
+
+RtcwEnt& rtcw_borrow(RtcwGameRules& r) {
+  RtcwTold& told = take_number(r);
+  RtcwEnt& e = clear(r, told);
+  told.lent = true;
+  return e;
+}
+
+void rtcw_give_back(RtcwGameRules& r, int32_t entity) {
+  for (RtcwTold& t : r.told) {
+    if (t.entity != entity || !t.lent) continue;
+    t.lent = t.heard = false;
+    t.since = r.game.level_time;
+    ge::gen3::space_unlink(r.space, r.game.ents[size_t(entity)]);
+  }
+}
+
+void rtcw_tell_on(RtcwGameRules& r, RtcwEnt& e, int32_t event, int32_t parm) {
+  const auto at = size_t(e.s.event_sequence++ & (gc::kRtcwMaxEvents - 1));
+  e.s.events[at] = event;
+  e.s.event_parms[at] = parm;
+  e.r.event_time = r.game.level_time;
+}
+
+void rtcw_hush(RtcwGameRules& r, RtcwEnt& e) {
+  if (e.r.event_time == 0 || r.game.level_time - e.r.event_time <= kToldMs) return;
+  std::fill(std::begin(e.s.events), std::end(e.s.events), 0);
+  std::fill(std::begin(e.s.event_parms), std::end(e.s.event_parms), 0);
+  e.s.event_sequence = 0;
+  e.r.event_time = 0;
+}
+
+void rtcw_told_frame(RtcwGameRules& r) {
+  for (RtcwTold& t : r.told) {
+    if (!t.heard || t.lent || r.game.level_time - t.since <= kToldMs) continue;
+    t.heard = false;
+    t.since = r.game.level_time;
+    ge::gen3::space_unlink(r.space, r.game.ents[size_t(t.entity)]);
+  }
+}
+
+}  // namespace shooters_edge::server

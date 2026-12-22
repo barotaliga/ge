@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move_noise.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_server_message.hpp"
@@ -277,8 +278,10 @@ void show_player(RtcwGameRules& r, int slot, bool snap) {
   for (int i = 0; i < 3; ++i) e.s.origin[i] = ps.origin[i];
   e.r.mins = {ps.mins[0], ps.mins[1], ps.mins[2]};
   e.r.maxs = {ps.maxs[0], ps.maxs[1], ps.maxs[2]};
-  const bool watching = ps.move_type == gc::kRtcwMoveSpectator;
-  e.r.contents = watching ? 0 : gc::kRtcwBody;
+  // One watching, or blown apart, is not there to be met; the dead lie as corpses.
+  const bool there = e.s.type == gc::kRtcwTypePlayer;
+  const bool dead = ps.move_type == gc::kRtcwMoveDead;
+  e.r.contents = !there ? 0 : dead ? gc::kRtcwCorpse : gc::kRtcwBody;
   e.r.sv_flags = r.set.release == gc::RtcwRelease::kSingle ? kRtcwSvCapsule : 0;
   g3::space_link(r.space, e);
 }
@@ -306,6 +309,7 @@ void appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {
   }
   r.game.clients[size_t(slot)] = ps;
   seat.keep = {};
+  r.wounds[size_t(slot)] = {};
   seat.state = RtcwSeatState::kPlaying;
   show_player(r, slot, true);
 }
@@ -386,12 +390,12 @@ void hear_move(RtcwGameRules& r, int slot, int32_t events_before, int32_t button
 // A door used by `user` in `manner`, with what the characters hear of it: a swinging one opening
 // (at its hinge), or one found locked (at `locked_at`).
 void use_door(RtcwGameRules& r, int32_t entity, int32_t user, RtcwDoorManner manner,
-              sh::Vec3f locked_at) {
+              sh::Vec3f locked_at, bool named = false) {
   const sh::Vec3f at = r.game.ents[size_t(user)].r.origin;
   const float user_at[3] = {at.x, at.y, at.z};
   const RtcwDoorUse came = rtcw_door_use(r.door_parts, r.game.ents.data(), entity, user_at,
                                          r.game.clients[size_t(user)].stats[gc::kRtcwStatKeys],
-                                         manner, r.game.level_time);
+                                         manner, r.game.level_time, named);
   const bool kicked = manner == RtcwDoorManner::kKicked;
   // A character lets a locked door be without a sound; only a player's hand or foot rattles it.
   const bool player = (r.game.ents[size_t(user)].r.sv_flags & kRtcwSvCast) == 0;
@@ -450,6 +454,14 @@ void kick_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
     ps.persistant[kRtcwKeptKick] = seat.kick_until < now ? 0 : 22 - (seat.kick_until - now) / 50;
 }
 
+// The doors that what broke names, opened for whoever broke it; the map's own breaking opens them
+// as its last wall fell to nobody.
+void open_named_doors(RtcwGameRules& r) {
+  for (const RtcwDoorNamed& d : r.breaks.doors)
+    use_door(r, d.entity, rtcw_is_body(r, d.user) ? d.user : 0, RtcwDoorManner::kPlain, {}, true);
+  r.breaks.doors.clear();
+}
+
 // Single player, after a client's move with its body linked where it ends: the campaign looks at
 // what it touched, and the doors its characters are to use are used as them.
 void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched) {
@@ -460,6 +472,8 @@ void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched)
     use_door(r, use.entity, use.user, RtcwDoorManner::kPlain, {});
   }
   r.campaign.uses.clear();
+  for (const int32_t entity : touched) rtcw_break_touch(r, entity, slot);
+  open_named_doors(r);
   settle_doors(r);
 }
 
@@ -513,6 +527,8 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
       link_brush(r, e.number, e.pairs);
       if (rtcw_door_spawn(r.door_parts, r.game.ents[size_t(e.number)], e.pairs))
         g3::space_link(r.space, r.game.ents[size_t(e.number)]);
+      else
+        rtcw_break_spawn(r, e);
     }
     std::vector<const RtcwSpawnPairs*> named(size_t(r.entity_count), nullptr);
     for (const RtcwSpEntity& e : r.level.entities)
@@ -552,9 +568,11 @@ void rtcw_rules_end(RtcwGameRules& r) {
 // player's; the body keeps the flags its seat gave it, and stays out of the space while it waits.
 void rtcw_rules_run_casts(RtcwGameRules& r) {
   for (int slot = 1; slot < kRtcwGameClients; ++slot) {
-    if (!r.campaign.cast_fresh[size_t(slot)]) continue;
-    r.campaign.cast_fresh[size_t(slot)] = false;
     RtcwEnt& e = r.game.ents[size_t(slot)];
+    // The dead are given no command: they lie still, and fall where nothing holds them.
+    const bool dead = r.game.clients[size_t(slot)].move_type == gc::kRtcwMoveDead;
+    if (!r.campaign.cast_fresh[size_t(slot)] && !dead) continue;
+    r.campaign.cast_fresh[size_t(slot)] = false;
     const bool seated = e.s.type == gc::kRtcwTypePlayer && (e.r.sv_flags & kRtcwSvCast) != 0;
     if (!seated || !e.r.linked) continue;
     const int32_t owner = slot < kRtcwWatchSlots ? r.campaign.cast_in[size_t(slot)] : -1;
@@ -562,8 +580,11 @@ void rtcw_rules_run_casts(RtcwGameRules& r) {
       r.cast_owner[size_t(slot)] = owner;
       r.cast_keep[size_t(slot)] = {};
       r.cast_last[size_t(slot)] = {};
+      r.wounds[size_t(slot)] = {};
     }
-    const gc::RtcwCommand& cmd = r.campaign.cast_commands[size_t(slot)];
+    gc::RtcwCommand cmd;
+    cmd.server_time = r.game.level_time;
+    if (!dead) cmd = r.campaign.cast_commands[size_t(slot)];
     std::vector<int32_t> touched;
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
     move_body(r, slot, cmd, r.cast_last[size_t(slot)], r.cast_keep[size_t(slot)], touched);
@@ -574,6 +595,7 @@ void rtcw_rules_run_casts(RtcwGameRules& r) {
     e.r.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
     for (int i = 0; i < 3; ++i) e.s.origin[i] = ps.origin[i];
     g3::space_link(r.space, e);
+    rtcw_fire_events(r, slot, events);
     hear_move(r, slot, events, cmd.buttons);
     after_move(r, slot, touched);
   }
@@ -583,14 +605,25 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
   r.game.previous_time = r.game.level_time;
   r.game.level_time = level_ms;
   if (r.game.single()) {
+    if (!r.seats.empty()) r.campaign.player_buttons = r.seats[0].last.buttons;
     rtcw_campaign_frame(r.game, r.campaign);
     rtcw_rules_run_casts(r);
   }
   follow_paths(r);
   rtcw_doors_frame(r.door_parts, r.game.ents.data(), r.game.level_time);
   settle_doors(r);
-  for (int slot = 0; slot < int(r.seats.size()); ++slot)
-    if (r.seats[size_t(slot)].state == RtcwSeatState::kPlaying) show_player(r, slot, true);
+  if (r.game.single()) {
+    rtcw_missiles_frame(r);
+    rtcw_breaks_frame(r);
+    open_named_doors(r);
+    settle_doors(r);
+  }
+  rtcw_told_frame(r);
+  for (int slot = 0; slot < int(r.seats.size()); ++slot) {
+    if (r.seats[size_t(slot)].state != RtcwSeatState::kPlaying) continue;
+    rtcw_show_wounds(r, slot);
+    show_player(r, slot, true);
+  }
 }
 
 std::string rtcw_rules_connect(RtcwGameRules& r, int slot, std::string info, bool first) {
@@ -632,7 +665,10 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
     move_body(r, slot, cmd, seat.last, seat.keep, touched);
     show_player(r, slot, true);
-    if (r.game.single()) kick_ahead(r, slot, cmd);
+    if (r.game.single()) {
+      rtcw_fire_events(r, slot, events);
+      kick_ahead(r, slot, cmd);
+    }
     hear_move(r, slot, events, cmd.buttons);
     after_move(r, slot, touched);
     if (r.game.single() && (cmd.buttons & ~seat.last.buttons & gc::kRtcwButtonActivate) != 0)

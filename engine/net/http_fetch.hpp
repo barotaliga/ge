@@ -115,7 +115,7 @@ struct HttpFetch {
   int64_t length = -1;
   double tokens = 0;     // the speed cap's bytes in hand
   double rate_at_s = 0;  // ... as of then
-  size_t seen = 0;       // the raw bytes looked at for a whole chunked body
+  size_t chunk_at = 0;   // a chunked body: where its next chunk starts in `raw` (0: not begun)
   // A body held back for `100 Continue`: how much of it is queued, while it goes (a large one
   // goes in pieces as the stream's backlog empties).
   size_t body_at = 0;

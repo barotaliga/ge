@@ -32,11 +32,12 @@ void tv_web_close(TvWeb& web) {
   net::tcp_close_listener(web.listener);
 }
 
-void tv_web_receive(TvWeb& web, Node& node) {
+void tv_web_receive(TvWeb& web, Node& node, int64_t now_ms) {
   for (;;) {
     WebLink l;
     if (!net::tcp_accept(web.listener, l.stream)) break;
     l.link = web.next_link++;
+    l.opened_ms = now_ms;
     web.links.push_back(std::move(l));
   }
   for (WebLink& l : web.links) {
@@ -51,7 +52,13 @@ void tv_web_receive(TvWeb& web, Node& node) {
         web.refused++;
         continue;
       }
-      if (got == 0) continue;
+      if (got == 0) {
+        if ((now_ms - l.opened_ms) * 1000 > net::kWsHandshakeWait_us) {
+          l.closing = true;
+          web.refused++;
+        }
+        continue;
+      }
       net::tcp_send_bytes(l.stream, reinterpret_cast<const uint8_t*>(reply.data()), reply.size());
       l.in.erase(l.in.begin(), l.in.begin() + static_cast<std::ptrdiff_t>(used));
       l.upgraded = true;

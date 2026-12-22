@@ -52,8 +52,9 @@ struct Vm;
 }  // namespace ge::progs
 
 namespace ge::brush {
+class BrushTracer;
 struct Map;
-}
+}  // namespace ge::brush
 
 namespace shooters_edge::server {
 
@@ -153,6 +154,9 @@ struct RulesCommon {
   std::string lightstyles[kLightStyles];
   ClientInfo clients[sh::kMaxClients];
   std::vector<std::pair<std::string, std::string>> serverinfo, localinfo;
+  // Counted each time a setting the move reads or a `serverinfo` key may have changed: the
+  // protocol's server tells its clients what did (`qw_tell_settings`, Quake II's `tell_info`).
+  uint32_t settings_changes = 0;
 
   MessageSink out;                    // what the network builtins wrote (messages.hpp)
   std::vector<std::string> console;   // the server console's lines, in order
@@ -248,6 +252,9 @@ std::span<const ModSetting> mod_settings();
 // one (`live_only` false, a map starting) or the move's alone (between frames).
 void add_mod_settings(RulesCommon& s, const sh::ServerSettings& loop);
 void settings_from_cvars(const RulesCommon& s, sh::ServerSettings& set, bool live_only);
+// A setting changed between frames: the move's own written into the running server and, on a map of
+// brushes, the trace's rules set to the collision now played (`tracer`, null on a map of hulls).
+void apply_settings(RulesCommon& s, ge::brush::BrushTracer* tracer);
 
 // A QUAKEWORLD SERVER'S STATE ACROSS A MAP CHANGE: what a mod keeps in the server rather than in
 // its own memory survives the change, as a QuakeWorld server keeps it: every setting not at its

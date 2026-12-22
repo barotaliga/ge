@@ -192,6 +192,11 @@ void route_request(Forward& f, const uint8_t* data, size_t size, const net::Addr
     f.stats.routed++;
     send_routed(*f.port, from, salt, Answer::ok, "", now_us);
   }
+  // Its socket plays through one route at a time: a new one takes the place of what it had here,
+  // whose client would otherwise go on taking the new route's datagrams (they come from the same
+  // address) to the old server.
+  for (auto& old : f.clients)
+    if (old->from == from) old->dropped = true;
   f.clients.push_back(std::move(c));
 }
 

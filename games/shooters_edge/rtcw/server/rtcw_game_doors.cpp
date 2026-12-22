@@ -304,7 +304,7 @@ void rtcw_doors_finish(RtcwDoors& doors, RtcwEnt* ents,
 }
 
 RtcwDoorUse rtcw_door_use(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const float user_at[3],
-                          int32_t keys, RtcwDoorManner manner, int32_t level_ms) {
+                          int32_t keys, RtcwDoorManner manner, int32_t level_ms, bool named) {
   RtcwDoorPart* p = rtcw_door_of(doors, entity);
   const RtcwEnt& e = ents[entity];
   const bool resting =
@@ -314,7 +314,8 @@ RtcwDoorUse rtcw_door_use(RtcwDoors& doors, RtcwEnt* ents, int32_t entity, const
     return RtcwDoorUse::kNothing;
   }
   const bool keyed = p->key > kRtcwDoorKeyNone && p->key < kRtcwDoorKeyCount;
-  if (p->key >= kRtcwDoorKeyNamed || (keyed && (keys & (kKeyBit << p->key)) == 0)) {
+  const int32_t locked = named ? kRtcwDoorKeyLocked : kRtcwDoorKeyNamed;
+  if (p->key >= locked || (keyed && (keys & (kKeyBit << p->key)) == 0)) {
     ++doors.refused;
     return RtcwDoorUse::kLocked;
   }

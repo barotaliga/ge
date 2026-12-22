@@ -28,6 +28,13 @@ bool shares(const QueueEntry& a, const QueueEntry& b) {
   return holds(b, a.account) || holds(b, a.partner);
 }
 
+// A duo's name as the ladder compares it: the case of its letters does not count.
+bool same_name(std::string_view a, std::string_view b) {
+  const auto low = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; };
+  return std::equal(a.begin(), a.end(), b.begin(), b.end(),
+                    [&](char x, char y) { return low(x) == low(y); });
+}
+
 int64_t gap(int64_t a, int64_t b) { return a > b ? a - b : b - a; }
 
 }  // namespace
@@ -66,7 +73,7 @@ QueueAnswer matchmaker_join(Matchmaker& mm, const Ladder& ladder, uint64_t accou
   if (mode_is_pairs(mode)) {
     const Duo* d = nullptr;
     for (const Duo& one : ladder.duos)
-      if (one.name == duo && (one.a == account || one.b == account)) d = &one;
+      if (same_name(one.name, duo) && (one.a == account || one.b == account)) d = &one;
     if (d == nullptr) return QueueAnswer::no_duo;
     e.duo = d->id;
     e.partner = d->a == account ? d->b : d->a;

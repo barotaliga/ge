@@ -259,7 +259,11 @@ bool Store::write(std::string_view slot_in, std::span<const uint8_t> file) {
     return fail("the save into " + slot + " stopped: " + what + ": " + disk_->problem(),
                 "free space on the disk and save again; the last good save is untouched");
   };
-  if (!disk_->write(tmp, file)) return gone("writing " + tmp);
+  if (!disk_->write(tmp, file)) {
+    gone("writing " + tmp);
+    disk_->remove(tmp);  // a full disk is not kept full by the half that fitted
+    return false;
+  }
   if (!disk_->read(tmp, scratch_) || scratch_.size() != file.size() ||
       !std::equal(scratch_.begin(), scratch_.end(), file.begin())) {
     disk_->remove(tmp);
@@ -271,7 +275,12 @@ bool Store::write(std::string_view slot_in, std::span<const uint8_t> file) {
   if (!had)
     for (const DiskFile& f : disk_->list()) had = had || f.name == slot;
   if (had && !disk_->rename(slot, bak)) return gone("setting the old save aside");
-  if (!disk_->rename(tmp, slot)) return gone("putting the new save in place");
+  if (!disk_->rename(tmp, slot)) {
+    gone("putting the new save in place");
+    if (had) disk_->rename(bak, slot);  // the last good save back where a load looks for it
+    disk_->remove(tmp);
+    return false;
+  }
   if (!disk_->sync()) return gone("flushing the directory");
   if (had && !disk_->remove(bak)) return gone("removing the old save");
   put(std::move(e));

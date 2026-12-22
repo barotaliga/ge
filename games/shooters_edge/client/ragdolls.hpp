@@ -51,6 +51,7 @@
 #include "shooter/brush_contents.hpp"
 #include "shooter/hull.hpp"
 #include "shooters_edge/app/weapon_fx.hpp"
+#include "shooters_edge/client/ragdoll_held.hpp"
 
 namespace ge::brush {
 class BrushTracer;
@@ -120,6 +121,8 @@ struct RagdollIn {
   // Its bones derived from its frames (ragdoll_rigs.hpp), or null: `shape` the table's. When set,
   // `shape` is the rig's own.
   const ge::ragdoll::Rig* rig = nullptr;
+  // With `rig`: the piece each vertex is in (ModelKind::pieces), 0 the body; empty: all body.
+  std::span<const uint8_t> pieces;
   // The CPU copy of the morph model's frames (what shadows and wounds read): its spare frame is
   // written with the GPU's.
   ge::render::MorphModel* mesh = nullptr;
@@ -188,6 +191,7 @@ struct Ragdoll {
   uint64_t base = 0;
   ge::ragdoll::Body body;
   ge::ragdoll::Skin skin;
+  std::vector<HeldPiece> held;  // what it held at death (ragdoll_held.hpp)
   double place[3] = {0, 0, 0};  // the world point the frames are written about
   double born_t = 0, blows_t = 0;
   int64_t steps = 0;

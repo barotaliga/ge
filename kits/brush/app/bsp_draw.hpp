@@ -23,14 +23,16 @@
 //   its highlights by its roughness, and its height marched into along the eye's ray (parallax).
 //
 // THE WORLD'S PIPELINES, A SET A LOOK (`WorldLook`; bsp.wgsl's entries): the modern look
-// ("bsp.draw.lit" lit in real time, "bsp.draw" whole), the GL look ("bsp.draw.gl")
+// ("bsp.draw.lit" lit in real time; "bsp.draw" by its lightmaps or the rebake, over the depth
+// "bsp.draw.depth" drew first, with "bsp.draw.live" for the faces the rebake never reached), the
+// same again with r_raytrace's walks in it ("+rays"), the GL look ("bsp.draw.gl")
 // and the software look ("bsp.draw.soft"), each with its see-through pass's (".liquids"). Each is
 // compiled from the code of its own look alone, so a look added to the shader grows no other
 // look's pipeline; a frame takes the set its staged uniforms ask for (`world_look`).
 //
 // A LOAD MAKES THE SETS IT IS ASKED FOR (`create_bsp`'s `looks`: `kLooksModern`, `kLooksGl`,
-// `kLooksSoft`, or every one): a game that knows the look in force asks for that one alone, so a
-// map's load compiles two to four of the world's pipelines and not all nine. Another look is a
+// `kLooksSoft`, `kLooksRays`, or every one): a game that knows the look in force asks for that one
+// alone, so a map's load compiles that look's pipelines and no other's. Another look is a
 // load step, never a frame's (`gpu::begin_load`, `add_world_looks`, the set's `finish`,
 // `gpu::end_load`); a frame staged for a set that was not made draws no world and says so once.
 //
@@ -578,7 +580,9 @@ struct GpuBsp {
   float bounce[kBouncePoints * 3][4];
   float bounce_info[4];
   // The water the lights shine through (Options::pools): how many (x), then each pool's plan (x0,
-  // z0, x1, z1) and its level, extinction and ripples' slope (render/wgsl/through_water.wgsl).
+  // z0, x1, z1) and its level, extinction and ripples' slope (render/wgsl/through_water.wgsl); y
+  // the first of the moment's lights in the frame's list, the map's own before it; z 1 when one of
+  // them lies in a pool's water.
   float pool_info[4];
   float pools[kShadowPools * 2][4];
   // r_raytrace's shadows at half resolution (BspDraw::rays): each slot's history kept (1) or not
@@ -604,8 +608,11 @@ std::string_view world_shader();
 // THE SETS A LOAD MAKES, as bits: the modern look's (the lit frame's, the whole one's and their
 // see-through pass), the GL look's (its pass and its see-through pass), the software look's
 // (those two and its face numbers' two).
-inline constexpr uint32_t kLooksModern = 1, kLooksGl = 2, kLooksSoft = 4;
-inline constexpr uint32_t kLooksAll = kLooksModern | kLooksGl | kLooksSoft;
+// `kLooksRays`: the modern look's again with r_raytrace's code in it, the set a traced frame is
+// drawn through; every other frame's shaders hold none of it (a tree walk's stack slows each pixel
+// of a shader that holds it, walked or not: docs/perf.md).
+inline constexpr uint32_t kLooksModern = 1, kLooksGl = 2, kLooksSoft = 4, kLooksRays = 8;
+inline constexpr uint32_t kLooksAll = kLooksModern | kLooksGl | kLooksSoft | kLooksRays;
 // The set a look's pipelines belong to.
 uint32_t looks_of(WorldLook look);
 // The set a frame with these options is drawn through: what a load asks for, and what a game
@@ -617,6 +624,13 @@ bool soft_scene(const Scene& scene);
 // The set of pipelines the frame staged in `d` draws through (prepare_bsp's uniforms: the mode,
 // how it is lit, the software look), so the pick and the shader never disagree.
 WorldLook world_look(const BspDraw& d);
+// The set the staged frame is drawn through (`looks_of` its look; `kLooksRays` when it is traced),
+// the pipeline of its faces, and the one of the faces its rebake never reached, lit in real time
+// over the same depth (kNone when it has none). The modern look's are tested equal: the pass draws
+// the faces' depth first.
+uint32_t looks_staged(const BspDraw& d);
+uint32_t world_draw(const BspDraw& d);
+uint32_t world_live(const BspDraw& d);
 
 // Whether the map's faces are also culled by the depth pyramid (two phases: last frame's pyramid,
 // then this frame's after the early draw). Not in the classic look: its cheap faces cost less to
@@ -722,14 +736,16 @@ struct BspDraw {
   // faces' depth and each pixel's point first ("bsp.figures.at", `p_figure_at` through
   // `ids_group`, into `figure_at`), the light the figures hide at each ("bsp.figures",
   // `p_figures` through `figure_group`, into `figure_hidden`), then the faces over that depth,
-  // tested equal (`p_figure_draw`), reading it: each pixel's shadow worked out once, and the
-  // faces' shader lighter by the whole of it (bsp.wgsl's `fs_modern_figures`). kNone without the
+  // tested equal (`world_draw`), reading it: each pixel's shadow worked out once, and the
+  // faces' shader lighter by the whole of it (bsp.wgsl's `fs_modern`). kNone without the
   // set.
   wgpu::Texture figure_at, figure_hidden;
   wgpu::TextureView figure_at_view, figure_hidden_view;
   wgpu::BindGroup figure_group;
-  uint32_t p_figure_at = gpu::PipelineSet::kNone, p_figures = gpu::PipelineSet::kNone,
-           p_figure_draw = gpu::PipelineSet::kNone;
+  uint32_t p_figure_at = gpu::PipelineSet::kNone, p_figures = gpu::PipelineSet::kNone;
+  // The modern faces' depth alone, drawn before them where no pass of their own drew it (a frame
+  // with no figures' shadows, a second view: bsp_views.cpp).
+  uint32_t p_depth = gpu::PipelineSet::kNone;
   // R_RAYTRACE'S SHADOWS AT HALF RESOLUTION (bsp.wgsl's fs_rays, rays_read): with r_raytrace on
   // and a moving light to trace, the figures' own pass runs (its points in `figure_at`), then
   // "bsp.rays" (`p_rays` through `rays_group`) traces the first kRaySlots such lights' shadows
@@ -808,7 +824,11 @@ struct BspDraw {
   uint32_t column_count = 0;
   // The world's pass and its see-through pass, a pipeline a look (by `WorldLook`); kNone for a
   // look whose set this load did not make. `looks_made`: the sets made, as bits.
-  std::array<uint32_t, kWorldLooks> p_draw{}, p_liquid{};
+  // `p_traced`: the modern looks' with r_raytrace's code; `p_live`: the solid faces the rebake
+  // never reached (`live_faces`: the scene has some).
+  std::array<uint32_t, kWorldLooks> p_draw{}, p_liquid{}, p_traced{};
+  uint32_t p_live = gpu::PipelineSet::kNone, p_live_traced = gpu::PipelineSet::kNone;
+  bool live_faces = false;
   uint32_t looks_made = 0;
   mutable uint32_t looks_missed = 0;  // the sets a frame asked for in vain, each said once
   uint32_t p_fix = 0, p_veil = 0, p_copy = 0, p_shadow = 0;

@@ -47,6 +47,19 @@ TEST(exec_and_cfg_save_refuse_a_cfgs_or_a_servers_name_that_leaves_the_folder) {
   con.execute("cfg_save fine");
   con.run();
   CHECK(std::filesystem::exists(dir / "inside" / "fine.cfg"));
+  // Nor may a remote console's line climb, through an alias either; a name inside is written.
+  con.clear_problems();
+  gc::Origin remote;
+  remote.remote = true;
+  con.execute("cfg_save ../written; exec ../outside; writemanual ../written.txt", gc::Source::local,
+              remote);
+  con.execute("alias climb_out \"cfg_save ../written\"; climb_out", gc::Source::local, remote);
+  CHECK_MSG(con.problems().size() == 4, std::to_string(con.problems().size()));
+  CHECK(!std::filesystem::exists(dir / "written.cfg"));
+  CHECK(!std::filesystem::exists(dir / "written.txt"));
+  CHECK(con.cvars().find("climbed") == nullptr);
+  con.execute("cfg_save fine2", gc::Source::local, remote);
+  CHECK(std::filesystem::exists(dir / "inside" / "fine2.cfg"));
   // The operator's own words (typed, or the program's command line) may name any file.
   CHECK(con.exec_file((dir / "outside.cfg").string(), gc::Source::local,
                       gc::Origin{std::string(gc::kCommandLine), 0}));
