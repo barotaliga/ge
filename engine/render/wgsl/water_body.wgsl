@@ -3,15 +3,9 @@
 // including shader declares `body: WaterBody` (a uniform) and `waves: array<Wave>` (read-only
 // storage) before including this.
 //
-// - THE GUSTS AND THE STIR (`gust_at`, `stir_at`): the short waves' strength in drifting patches,
-//   and a still surface's own wandering slope (render/water.hpp § The gusts).
-// - THE CAUSTICS (`caustic_at`): the sun's light the surface focuses onto a point under it. A ray
-//   through the surface is bent by its slope (by 1 - 1/n of it, about a quarter), so the patch of
-//   surface over a point maps onto the bed with the Jacobian I + s H (H the surface height's
-//   curvature, s the quarter of the way down along the sun's refracted ray); the light there is
-//   1 / |det| of it: bright where the crests focus it, dim between. The sun's disc (half a degree)
-//   blurs it with the depth, so a wave shorter than that blur is left out: near the surface the
-//   net is fine and sharp, deep down coarse and soft; a still surface throws none.
+// - THE GUSTS (`gust_at`): the short waves' strength in drifting patches (render/water.hpp § The
+//   gusts).
+//   The sheet (render/wgsl/water_sheet_read.wgsl) carries the waves themselves.
 
 struct WaterBody {
   info: vec4f,       // level (world m), the waves' amplitude scale, components, detail components
@@ -32,30 +26,20 @@ struct WaterBody {
   foam: vec4f,       // the fold's threshold on the Jacobian, the whitecap cover, its drift (x, z)
   surf: vec4f,       // the laid band's Hs (m), the run-up over the level (m), the folds' wavelength (m),
                      // the Jacobian's spread
-  chop: vec4f,       // the chop's components (after the detail band's), its rms slope, 0, 0
-  wakes: vec4f,      // the wakes' map (render/water_wakes.wgsl): its centre x, z (world m), level
-                     // 0's texel (m), which of the texture's maps (from 1; 0: none)
+  sheet: vec4f,      // the sheet's window: its centre x, z (world m), its first layer, 1 its own
+  cells: vec4f,      // its texels: the fine scale's, the wide one's, the ripple tiles' two (m)
+  chop: vec4f,       // the chop's slope variance a unit of ln k, its range of ln k (lo, hi), 0
+  wind: vec4f,       // the wind waves' the same; the net's light: 1 the sun's, < 0 a lamp's share
+  key: vec4f,        // the key light's way down through the water (unit, y < 0), its softness
   up_view_proj: mat4x4f,  // the view up: world relative to the surface over the eye -> its clip
   levels: array<vec4f, 12>,  // origin x, z, spacing, 0
 }
 
 // A wave: kx, kz, amplitude, angular frequency; phase, k, 0, 0. The simulation's laid band
-// (info.z of them), then the detail band (info.w), then the chop (chop.x).
+// (info.z of them), then the detail band's (info.w), which only the foam's folds read.
 struct Wave {
   dir: vec4f,
   more: vec4f,
-}
-
-// Every component the pixels sum: the laid band's, the detail band's and the chop's.
-fn waves_drawn() -> u32 {
-  return u32(body.info.z + body.info.w + body.chop.x);
-}
-
-// A component's amplitude where the gusts are `gust`: the detail band is raised and laid by them,
-// the laid band (the simulation's) and the chop (the water's own use) are not.
-fn wave_amplitude(i: u32, w: Wave, gust: f32) -> f32 {
-  let detail = i >= u32(body.info.z) && i < u32(body.info.z + body.info.w);
-  return w.dir.z * body.info.y * select(1.0, gust, detail);
 }
 
 // A lattice point's value, 0..1: an integer hash, the same on every GPU.
@@ -113,53 +97,6 @@ fn gust_at(xz: vec2f, t: f32) -> f32 {
           0.35 * value_noise(vec3f(q / 3.5 + 17.0, tp * 0.12)).x;
   let g = 0.15 + 1.85 * smoothstep(0.3, 0.72, n);
   return mix(1.0, g, body.air.z);
-}
-
-// THE STIR: a still surface's own slope (x, z) at a point now, `air.y` the rms about: two sizes
-// of noise in the plan wandering in time, never repeating.
-fn stir_at(xz: vec2f, t: f32) -> vec2f {
-  if (body.air.y <= 0.0) {
-    return vec2f(0.0);
-  }
-  let tp = t * body.sun.y;  // at the water's pace
-  let a = value_noise(vec3f(xz / 0.9, tp * 0.21));
-  let b = value_noise(vec3f(xz / 0.31 + 5.3, tp * 0.37));
-  return body.air.y * 1.6 * (a.yz + 0.5 * b.yz);
-}
-
-// THE CAUSTICS at a point `depth` m under the surface whose plan place is `xz`, the sun's light
-// coming `down` (unit, its way through the water): the focused light over the mean (1 on average;
-// up to 5 at a focus, down to a fifth between). `soft` widens the blur (1: the sun's disc alone; the
-// shafts, lit through the water's volume, read a softer net), and `foot` (m, the pixel's footprint
-// where it is seen) floors it: a net finer than the pixel fades to its mean rather than sparkle.
-fn caustic_at(xz: vec2f, depth: f32, down: vec3f, t: f32, soft: f32, foot: f32) -> f32 {
-  if (depth <= 0.0) {
-    return 1.0;
-  }
-  let dy = min(down.y, -0.2);
-  let along = depth / -dy;
-  let s_xz = xz + down.xz / dy * depth;  // where the sun's ray through it crossed the surface
-  let s = 0.25 * along;
-  // The sun's disc seen through the surface (0.53 degrees, three quarters of it under water)
-  // spread over the way down, and a few millimetres the eye never resolves on a bed.
-  let blur = max(soft * (0.007 * along + 0.003), foot);
-  let gust = gust_at(s_xz, t);
-  let total = waves_drawn();
-  var h = vec3f(0.0);  // the curvature: d2/dx2, d2/dxdz, d2/dz2
-  for (var i = 0u; i < total; i++) {
-    let w = waves[i];
-    let k = w.more.y;
-    let keep = smoothstep(2.0 * blur, 4.0 * blur, 6.2831853 / k);
-    if (keep <= 0.0) {
-      continue;
-    }
-    let a = wave_amplitude(i, w, gust);
-    let phi = dot(w.dir.xy, s_xz) - w.dir.w * t + w.more.x;
-    let g = keep * (-a * sin(phi) + 2.0 * k * a * a * cos(2.0 * phi));
-    h += g * vec3f(w.dir.x * w.dir.x, w.dir.x * w.dir.y, w.dir.y * w.dir.y);
-  }
-  let det = (1.0 + s * h.x) * (1.0 + s * h.z) - s * s * h.y * h.y;
-  return clamp(1.0 / max(abs(det), 0.2), 0.2, 5.0);
 }
 
 // The sun's way down through a level surface (unit, y < 0): its direction bent by Snell's law.

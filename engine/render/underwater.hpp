@@ -37,9 +37,9 @@
 // warp, no blur, a short clear view, no caustics or shafts), "pool". The lens's drops on leaving
 // the water are render/wet_lens.hpp's.
 // - THE CAUSTICS (`caustics`): the sun's light the real surface focuses on what stands under it
-//   (render/wgsl/water_body.wgsl's `caustic_at`: the bed's net of bright lines from the waves'
-//   own curvature, sharp near the surface and soft deep down, none under a still surface), its
-//   sun's share of the light moved about, as far as the day reaches the water.
+//   (render/wgsl/water_sheet_read.wgsl's `net_under`, the light the sheet threw through its
+//   surface: a net of bright lines sharp at every depth, none under a still surface), its sun's
+//   share of the light moved about, as far as the day or the room's lamps reach the water.
 // - THE LIGHT SHAFTS (`shafts`): the eye's ray marched through the water (sixteen steps out to 24
 // m),
 //   each step lit by the sun's light that the waves focus there, scattered forward toward the eye
@@ -56,7 +56,7 @@
 // ge:keywords mask goggles magnify warp tint classic murky create_underwater prepare_underwater
 // ge:keywords encode_underwater underwater_look waterline meniscus split half-submerged motes
 // ge:keywords suspended-matter specks particles caustics pool water-below underside light-shafts
-// ge:keywords god-rays shafts caustic_at henyey-greenstein level_over flooded-passage tunnel
+// ge:keywords god-rays shafts net_under net_shaft henyey-greenstein level_over flooded-passage tunnel
 // ge:skill render water
 // ge:test tests/render_water_test.cpp
 #pragma once

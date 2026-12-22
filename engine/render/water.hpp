@@ -38,9 +38,12 @@
 //   else marched, else the sky), total internal reflection past it mirroring the water below, the
 //   two weighed by the exact Fresnel terms (per colour, over the slopes the pixel loses; the
 //   window n^2 as bright as the air), for every body the eye is under (a flooded passage too).
-// - THE WAKES: the rings a hull, a stroke or a splash set off (water/wake.hpp), summed once a
-//   frame into the wakes' map round the eye ("water.wakes"), read by the vertex and the pixel at
-//   the level their footprint resolves; spent rings are dropped (`set_water_wakes`).
+// - THE LIVING SHEET (render/water_sheet.hpp, "water.sheet"): the short waves are a field
+//   simulated round the eye, which every pixel reads by a few filtered taps however many waves run
+//   on it. THE WAKES (water/wake.hpp: the rings a hull, a stroke or a splash set off) are handed to
+//   it (`set_water_wakes`), turn back off the walls and die away in it.
+// - THE NET OF LIGHT: what that surface really focuses on the bed, along the shafts and, off it, on
+//   the walls and the ceiling round it (THE DAPPLES, render/water_dapple.wgsl).
 //
 // - THE FOAM (`foam_of`, water.wgsl's `foam_at`): whitecaps where the surface folds, surf over
 //   the shallows, kept as they drift (the waves' own past, per pixel), drawn as lace; and THE
@@ -69,6 +72,7 @@
 #include "gpu/device.hpp"
 #include "gpu/pipeline.hpp"
 #include "render/frame.hpp"
+#include "render/water_sheet.hpp"
 #include "water/waves.hpp"
 #include "water/world.hpp"
 
@@ -78,18 +82,17 @@ inline constexpr uint32_t kWaterGrid = 64;  // a level's quads a side (water.wgs
 inline constexpr int kWaterLevels = 12;     // at most
 // m: how far past the top's box the underside is laid (water_surface.wgsl's kUnderReach).
 inline constexpr double kWaterUnderReach = 6;
-inline constexpr int kWaterDetailWaves = 32;  // the detail components
-inline constexpr int kWaterChopWaves = 16;    // the chop's components
-inline constexpr int kWaterBodies = 8;        // bodies a Water draws
-inline constexpr double kWaterUpNear = 0.05;  // m: the view up's near plane (its depth's scale)
-inline constexpr int kWaterRings = 512;       // a body's wake rings drawn (the newest)
-inline constexpr uint32_t kWaterWakeTexels = 256;  // the wakes' map: a level's texels a side
-inline constexpr double kWaterWakeTexel = 0.02;    // m: its finest level's texel (5 m across)
-inline constexpr uint32_t kWaterWakeLevels = 3;    // its levels, each four times the last
-inline constexpr uint32_t kWaterWakeMaps = 4;      // bodies with a map of their own a frame
-inline constexpr double kWaterlineBand = 0.5;      // m over a level an eye is at its waterline
-inline constexpr int kShoreMask = 1024;            // a lake's shore mask's texels a side, at most
-inline constexpr double kShoreTexel = 0.5;         // m: the finest texel
+inline constexpr int kWaterDetailWaves = 32;   // the detail components
+inline constexpr int kWaterChopWaves = 16;     // the chop's components
+inline constexpr int kWaterBodies = 8;         // bodies a Water draws
+inline constexpr double kWaterUpNear = 0.05;   // m: the view up's near plane (its depth's scale)
+inline constexpr int kWaterRings = 512;        // a body's wake rings drawn (the newest)
+inline constexpr double kWaterlineBand = 0.5;  // m over a level an eye is at its waterline
+inline constexpr int kShoreMask = 1024;        // a lake's shore mask's texels a side, at most
+inline constexpr double kShoreTexel = 0.5;     // m: the finest texel
+
+inline constexpr double kDetailShortest = 0.04;  // m: the detail band's shortest wave
+inline constexpr double kDappleTop = 5;          // m over a level its light is thrown
 
 // The detail band past the simulation's waves: components from the laid band's top frequency
 // to waves `shortest` m long, and the slope variance of the spectrum from there to `finest` m.
@@ -98,8 +101,8 @@ struct WaterDetail {
   double tail_mss = 0;  // the mean square slope past the detail band
   double mss = 0;       // the detail components' own
 };
-WaterDetail detail_waves(const water::Waves& laid, int count, uint32_t seed, double shortest = 0.04,
-                         double finest = 0.004);
+WaterDetail detail_waves(const water::Waves& laid, int count, uint32_t seed,
+                         double shortest = kDetailShortest, double finest = 0.004);
 
 // THE CHOP: `count` components from waves `longest` m long down to `shortest` m, each the same
 // share of the mean square slope `rms_slope`^2 (spaced evenly in the log of the length, so each
@@ -238,30 +241,35 @@ struct WaterGpuBody {
   // The foam (`foam_of`): the fold's threshold on the Jacobian, the whitecap cover, its drift x, z
   float foam[4];
   float surf[4];  // the laid band's Hs (m), the run-up (m), the folds' wavelength (m), sigma
-  float chop[4];  // the chop's components (after the detail band's), its rms slope, 0, 0
-  // Its wakes' map (water_wakes.wgsl): the centre x, z (world m), level 0's texel (m), and which
-  // map of the texture's it is, from 1 (0: none this frame)
-  float wakes[4];
+  // THE SHEET it reads (render/water_sheet.hpp): the window's centre x, z (world m), its first
+  // layer, 1 its own (0: another level's, its sea alone)
+  float sheet[4];
+  float cells[4];  // the fine texel, the wide one, the two ripple tiles' (m)
+  float chop[4];   // the chop's slope variance a unit of ln k, its range of ln k, 0
+  float wind[4];   // the wind waves' the same, the net's light: 1 the sun's, < 0 a lamp's share, 0
+  float key[4];    // the key light's way down through the water (unit), its softness
   float up_view_proj[16];
   float levels[kWaterLevels][4];
 };
 
 // THE WATER'S QUALITY (a game's ladder stop, read by `prepare_water` each frame, every body):
-// the chop summed or not (off: the stir and the laid waves alone, a stiller surface), the sun's
-// caustics on the bed and its shafts under the surface or not, the reflection read (the game's
+// the chop in the sheet or not (off: the stir and the laid waves alone, a stiller surface), the net
+// of light on the bed and its shafts under the surface or not, the reflection read (the game's
 // planar mirror, else the screen marched) or, off, the room's own light in its place with no
-// march, and the shore's wet band drawn or not. Each is a uniform or a draw left out: no
-// pipeline.
+// march, the shore's wet band and the light thrown on the room drawn or not. Each is a uniform or
+// a draw left out: no pipeline.
 struct WaterQuality {
   bool chop = true;
   bool sunlight = true;
   bool reflect = true;
   bool shore = true;  // the shore's wet band (render/water_shore.wgsl)
+  // The light the water throws on the walls and the ceiling over it (render/water_dapple.wgsl).
+  bool dapples = true;
 };
 
 struct Water {
   wgpu::BindGroupLayout layout, copy_layout;
-  uint32_t p_copy = 0, p_shore = 0;
+  uint32_t p_copy = 0, p_shore = 0, p_dapple = 0;
   // The surface from above: every body's, a `quiet` one's, and a quiet one's that `churns`.
   uint32_t p_draw[3] = {};
   wgpu::Texture scene_colour, scene_depth;
@@ -272,6 +280,12 @@ struct Water {
     WaterGpuBody staged{};
     WaterDraw draw;
     wgpu::Buffer uniform, waves, rings;
+    // Its shape (hulls, shore, depth), the key of it, its wind waves past the laid ones (their
+    // slope variance, their range of ln k) and its rings still alive: what a sheet is made of.
+    water::Body outline;
+    uint64_t outline_key = 0;
+    double wind_band[3] = {0, 0, 0};
+    std::vector<water::Ring> alive;
     wgpu::Texture shore;  // its shore mask (`shore_mask`, R8)
     wgpu::TextureView shore_view;
     wgpu::BindGroup group;
@@ -281,6 +295,9 @@ struct Water {
     // rectangle (x, y, width, height in pixels; a width of 0 draws none: no band, or none seen).
     double shore_grow = 0;
     uint32_t shore_rect[4] = {0, 0, 0, 0};
+    // The same for the slab its dapples light (`WaterQuality::dapples`), up to kDappleTop m over
+    // it.
+    uint32_t dapple_rect[4] = {0, 0, 0, 0};
     bool hidden = false;      // the caller's switch: not drawn (a lab's dry picture)
     bool shown = true;        // this frame's: not hidden and seen from over its level
     bool under = false;       // this frame's: the eye is in the water and under this body's level
@@ -291,9 +308,9 @@ struct Water {
     // splashes and its shore reach past it, meets the frustum). Drawn only then: a pool behind the
     // camera costs no copy of the scene, no grid and no full-screen shore band.
     bool seen = true;
-    // This frame's: no whitecaps or surf on it, no rain and no rings but its wake map's, so it is
-    // drawn by a pipeline built without their code (water.wgsl's kQuiet); and whether a body went
-    // in a moment ago, its churn still white (kChurn).
+    // This frame's: no whitecaps or surf on it, so it is drawn by a pipeline built without their
+    // code (water.wgsl's kQuiet); and whether a body went in a moment ago, its churn still white
+    // (kChurn).
     bool quiet = false, churns = false;
     double churn_until = -1e300;  // the water's clock when the last churn handed in has faded
     // This frame's: the grid the top (and its other face from below) needs, and the underside's,
@@ -307,11 +324,6 @@ struct Water {
     // again then), and the wakes' body they were of.
     double rings_until = 1e300;
     int rings_body = -1;
-    // Its wakes' bake (render/water_wakes.hpp): the uniform and the group, and this frame's
-    // workgroups across and down (0: no map this frame).
-    wgpu::Buffer wake_uniform;
-    wgpu::BindGroup wake_group;
-    uint32_t wake_groups[2] = {0, 0};
   };
   std::vector<Slot> bodies;
   // The moving water (render/water_stream.hpp): this frame's mesh and the bodies' optics.
@@ -336,14 +348,7 @@ struct Water {
   // The room round the eye (render/room_probe.hpp; set_water_probe), else a 1-texel blank cube.
   wgpu::Texture probe_blank;
   wgpu::TextureView probe_blank_view, probe_view;
-  // THE WAKES' MAPS ("water.wakes", render/water_wakes.hpp): each body's rings summed once a frame
-  // into three nested squares round the eye (kWaterWakeTexels a side each, stacked down the
-  // texture), which its pixels read instead of summing the rings; side by side in the one texture,
-  // for the kWaterWakeMaps bodies with rings nearest the eye.
-  wgpu::BindGroupLayout wake_layout;
-  uint32_t p_wakes = 0;
-  wgpu::Texture wake_map;
-  wgpu::TextureView wake_view;
+  WaterSheets sheets;              // the simulated surfaces ("water.sheet")
   WaterQuality quality;            // the caller's, each frame
   uint32_t width = 0, height = 0;  // the targets' (create_water_targets)
   int eye_under = -1;  // this frame's: the body the eye is under (render/underwater.hpp), or -1
@@ -390,7 +395,7 @@ inline constexpr int kEyeFromBoxes = -2;
 // (`Slot::under`).
 void prepare_water(gpu::Device& device, Water& water, const FrameView& view,
                    int eye_in = kEyeFromBoxes);
-// "water.wakes", "water.copy", "water" (the still bodies, then the moving water) and "water.below".
+// "water.sheet", "water.copy", "water" (the still bodies, then the moving water) and "water.below".
 void encode_water(const Water& water, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
                   wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                   const FrameGroup& frame);

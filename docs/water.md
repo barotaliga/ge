@@ -402,6 +402,53 @@ The checks (`tests/water_flow_test.cpp`, the `flow` lab), measured:
 | The books | start + added − drained = now | to the quantum, through springs, drains, open edges, falls and tier changes |
 | Threads | one against eight | the same bits |
 
+## The living sheet (`engine/render/water_sheet.*`, `water_net.wgsl`, `water_plan.*`, `water_dapple.wgsl`, M128)
+
+One simulated surface round the eye that everything drawing water reads: the surface from above
+and from below, the light on the bed, the shafts, the light on the walls. It replaces the waves
+summed by every pixel, the wakes' maps and the focusing worked out from the waves' curvature. A
+pixel no longer adds up waves; it looks the surface up.
+
+- **A sheet is the water of one level** (`WaterSheet`): a pool a bridge cuts in two is one water, and
+  a wake crosses under the bridge. The four levels nearest the eye that may be seen have one each
+  (`kWaterSheets`); a body past them reads the sea of another's.
+- **Two scales, each a torus that never scrolls**: 256 x 256 texels of 4 cm (10 m) and of 18 cm (46 m,
+  up to 184 m on open water: `WaterSheet::wide`), read as one, the wide past the fine's window.
+  Two finer tiles hold the ripples of 4 to 12 cm.
+- **A step is exact, whatever its length** (`water_sheet.wgsl`): the field goes into waves (a radix-4
+  FFT in compute), each wave turns by its own frequency (gravity, surface tension and the depth:
+  w^2 = (g k + T k^3) tanh(k h)), and back. Nothing can blow up, a frame takes one step at any
+  frame rate, and long waves outrun short ones as they do. The sea is a sum of the whole
+  spectrum known at any moment (its clock goes round in 256 s); the field kept is only what the
+  walls and the bodies in the water add to it.
+- **The walls turn waves back** (`water_plan.*`): the water's outline at its level is traced from
+  the bodies' hulls (faces two bodies share are no wall) and baked to the nearest wall a texel;
+  before a step every texel past a wall takes the water's mirror image across it. So a ring
+  leaves a wall as its reflection, bends round a pillar and stands in a corner. A sheer wall gives
+  back 92 % of a wave, a shore 15 %.
+- **A ring is set off once.** The game hands the same rings as before (`set_water_wakes`); each goes
+  into the field at its own age and is never looked at again. Forty swimmers cost what one does.
+- **Rain** goes into the ripples' tiles; the churn over a crater is still a pixel's.
+- **The light is thrown, not derived** (`water_net.wgsl`): the light through each fine texel is moved
+  by the slope there, a quarter of it down through the water and twice it up off the surface, and
+  gathered where it lands, on eight depths (0.35 to 7.5 m) and four heights (0.3 to 3.2 m). So
+  the net has folded threads and knots, a splash throws a running ring of light, and the mean stays
+  1. A depth past a wave's focus would blur it; each depth takes the surface eased to the waves
+  that focus about there (`focus`), so the net's cells grow with the depth and its threads stay
+  threads. `net_under`, `net_over` and `net_shaft` read it.
+- **The dapples** (`water_dapple.wgsl`): the light a pool throws on the walls and the ceiling round it,
+  up to 5 m over the level, drawn before the bodies as one triangle cut to the slab of the screen
+  it can reach. Off at a key light of none.
+- **The room is a light too**: where no sun reaches the water, the key light is the room's
+  (`kRoomKey`), so an indoor pool has a net on its bed, fainter and softer than the sun's.
+- **A cut** (the first frame, a clock that jumps by over a second): the last second's rings run up
+  in ten steps, so one frame looks as the thousandth. The same clock and rings give the same
+  picture at any frame rate; a step of a different length moves a ring by nothing measurable
+  (`render_water_sheet_test`).
+
+What it does not do: a wake past the wide window is not drawn, the net repeats every 10 m, and
+the game reads nothing of it back: what floats and swims asks `water::sample`, as before.
+
 ## Drawn (`engine/render/water*`, M24g–M24i)
 
 **Built (M24g, `engine/render/water.hpp`).** Two passes after the opaque scene, the sky and the
@@ -418,9 +465,9 @@ With no body shown both rows run empty. What it draws:
   an outlet, a lake's neighbour) leaves it dry.
 - **Waves**: the simulation's own components in the same second-order formula, so the drawn
   crest is the one a float rides (the `gpu-water` lab reads it back: 0.8133 m drawn against
-  0.8139 m simulated). A vertex keeps a component at least four of its level's spacings long;
-  a pixel sums the slopes of every component (the simulation's, then 32 detail components from
-  the band's top to 4 cm off the same spectrum, `detail_waves`) at least four pixels long.
+  0.8139 m simulated). A vertex keeps a component at least four of its level's spacings long; a
+  pixel sums the slopes of the simulation's own components at least four pixels long and reads
+  every shorter wave, the rings and the ripples off the living sheet (above).
 - **The light**: Fresnel (Schlick, 2 %) between the mirror and the water seen into. The mirror
   is the opaque scene along the reflected ray, marched in screen space through the depth copy
   (a march that leaves a side goes on along the edge's column), else the sky's own model. The
@@ -477,7 +524,7 @@ With no body shown both rows run empty. What it draws:
   `surf-night` views turn the foam on (and draw the same view without it), and it fails when the
   gale's whitecaps whiten under a quarter of the law's cover.
 
-Not built yet (M24g2): the GPU detail FFT and its cascades, the ripple field, the lake shore mesh,
+Not built yet (M24g2): the lake shore mesh,
 the reflections over the Hi-Z pyramid with a probe behind them, and the stops on the quality
 ladder with the pass priced. (The caustics are built since M24h3 and the rain's rings since M36d,
 below; the channel's ribbon and the flow region's grid since M24i.) The plan for all of it
@@ -530,9 +577,8 @@ small ring off about once a second. The rings go to every pool of the same level
 wake crossing from one face of a pool to the next is not cut at the seam.
 
 **Built (M24i, `engine/render/water_stream.hpp`).** The water pass draws a body's wake rings
-with its waves, each kept by the vertex and the pixel the way a wave is; they are summed once a
-frame into a map of the body's own round the eye (`render/water_wakes.hpp`), a map for each of the
-four nearest bodies with rings on the screen, and the pixels read that. After the still bodies
+with its waves: they are set off once in the living sheet (§ The living sheet), and the vertices and
+the pixels read that. After the still bodies
 it draws the moving water, built on the CPU each frame from the simulation: a channel's ribbon
 (nine vertices bank to bank every metre down its line, on the surface `sample` reports), a flow
 region's wet cells, and every falling sheet as a curtain along its ballistic path from the lip to
@@ -668,20 +714,15 @@ Fresnel and a screen-space march only where the top reflects totally or the view
 same class of work as the surface seen from below (`water.below`), which marches every pixel.
 
 **Built (M24h3, the caustics and the shafts; `render/wgsl/water_body.wgsl`).** THE CAUSTICS are the
-real surface's: a ray through it is bent by its slope (by 1 - 1/n, about a quarter), so the patch of
-surface over a point maps onto the bed with the Jacobian I + s H (H the height's curvature summed
-over the same components the surface draws, gusts included; s a quarter of the way down along the
-sun's refracted ray), and the light there is 1 / |det|, clamped to between a fifth and five times
-the mean: bright lines where the crests focus the sun, dimmer cells between. The sun's half-degree
-disc blurs it over the depth, so a wave shorter than the blur is left out: near the surface the net
-is fine and sharp, deep down coarse and soft, and a still surface throws none. Only the sun's share
+light the living sheet throws (`net_under`, § The living sheet): bright threads where the crests
+focus the sun, dimmer cells between; a still surface throws none. Only the sun's share
 of a face's light is moved about (a level face's under the open sky), times the share of the
 surface the sun reaches (`WaterDraw::sunlit`; a classic map's found by rays to the sun through its
 leaves, again as the sun moves). They lie on what stands under the surface seen from below (a wall
 at its slant to the sun) and on the bed seen through the surface from above. THE SHAFTS: the eye's
 ray under the water is marched in sixteen steps out to 24 m (offset per pixel and frame for the
-resolve), each step lit by the same focusing off a net four times softer (the light is scattered
-through the volume), dimmed per band over the way down and the way back, times Henyey-Greenstein's
+resolve), each step lit by one slice of the same net carried down the light's way (`net_shaft`, so a
+shaft is one thread of it all the way down), dimmed per band over the way down and the way back, times Henyey-Greenstein's
 forward scattering (g 0.8, capped at the peak): shafts fanning down toward the sun's side and
 swaying with the waves, darker water between (never by more than a third). The `gpu-underwater`
 lab shows each off beside on (`caustics`, `shafts`) and fails when either adds no contrast; the
@@ -708,19 +749,12 @@ some metres across in lulls a few times wider), drifting downwind at most of the
 speed, from near calm in a lull to nearly twice the mean under a puff, so ripples come in patches
 and no stretch repeats. Water no wind reaches is never glass: `stir` is a faint slope off a noise
 that wanders in time (two sizes, 0.9 and 0.3 m), a far pixel taking it as roughness. Water in use is
-never still either: `chop` (`chop_waves`) is what swimmers, a diver's splash and the walls turning
-their rings back leave on a pool, a confused field of real short waves running every way at once
-with no wind at all: sixteen components from 1.2 m down to 5 cm, each octave the same share of the
-slope (`chop`, rms), on the capillary-gravity dispersion, headed round the circle and shuffled
-against their lengths. They are summed by the pixels and the caustics as the detail band is, never
-raised or laid by the gusts; a few millimetres high, they are the picture's own, nothing a float
-feels. A wild lake takes none; Shooter's Edge's pools 0.05. `daylight` is
+never still either: `chop` is the rms slope of what swimmers, a diver's splash and the walls turning
+their rings back leave on a pool, short waves running every way at once with no wind at all, laid
+in the living sheet with the sea. A wild lake takes none; Shooter's Edge's pools 0.05. `daylight` is
 the share of the sun's and the sky's light on the water itself, apart from the share of the sky it
 mirrors (`open_sky`): a courtyard's pool sees the sky overhead, but its walls keep most of the day
 off it.
-
-The detail waves' interference shows as a regular hatch in the glitter a few centimetres under an
-eye at the surface; the GPU detail FFT (M24g2) replaces them.
 
 ## Light through the surface (`engine/render/wgsl/through_water.wgsl`)
 

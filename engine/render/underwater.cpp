@@ -57,7 +57,7 @@ void create_underwater(gpu::Device& device, gpu::PipelineSet& pipelines, Underwa
                        const wgpu::BindGroupLayout& frame) {
   under.layout = make_layout(device, "water.under",
                              {Slot::uniform, Slot::texture, Slot::texture_raw, Slot::texture,
-                              Slot::texture, Slot::uniform, Slot::storage_shade},
+                              Slot::texture, Slot::uniform, Slot::texture_array, Slot::sampler},
                              wgpu::ShaderStage::Fragment);
   under.uniform = make_buffer(device, "water.under", sizeof(UnderGpu), wgpu::BufferUsage::Uniform);
   const wgpu::ShaderModule module = gpu::create_shader(device, wgsl::underwater, "water.under");
@@ -138,7 +138,8 @@ void prepare_underwater(gpu::Device& device, Underwater& under, const Water& wat
   if (under.group_body != body || under.water != &water) {
     under.group = make_group(device, "water.under", under.layout,
                              {under.uniform, water.scene_colour_view, water.scene_depth_view,
-                              water.below_view, water.below_veil_view, slot.uniform, slot.waves});
+                              water.below_view, water.below_veil_view, slot.uniform, water.sheets.view,
+                              water.sheets.sampler});
     under.group_body = body;
     under.water = &water;
   }
@@ -158,8 +159,7 @@ void prepare_underwater(gpu::Device& device, Underwater& under, const Water& wat
     }
   }
   // Tops all at one level (a pool its bridges and pillars cut in two) are one surface: every
-  // weighing of them gives that level, and the shafts march it by the one-top path, which reads
-  // each wave once for eight steps instead of once a step.
+  // weighing of them gives that level.
   bool one_level = true;
   for (int i = 1; i < tops; ++i) one_level = one_level && u.top_level[i] == u.top_level[0];
   if (one_level) tops = std::min(tops, 1);
@@ -197,10 +197,9 @@ void prepare_underwater(gpu::Device& device, Underwater& under, const Water& wat
   u.motes[3] = 0;
   u.lit[0] = static_cast<float>(l.ambient);
   u.lit[1] = static_cast<float>(l.caustics);
-  // The shafts only where the look has them, the water's quality lets the sun under it and the
-  // body takes the sun (the shader's own test, made here to skip their pass).
-  under.shafts_on = l.shafts > 0 && water.quality.sunlight && slot.staged.sun[0] > 0 &&
-                    under.shafts_view != nullptr;
+  // The shafts only where the look has them and a key light reaches the water (0: none does, or the
+  // water's quality leaves it out).
+  under.shafts_on = l.shafts > 0 && slot.staged.wind[3] != 0 && under.shafts_view != nullptr;
   u.lit[2] = static_cast<float>(under.shafts_on ? l.shafts : 0.0);
   u.lit[3] = static_cast<float>(tops);
   device.queue.WriteBuffer(under.uniform, 0, &u, sizeof u);

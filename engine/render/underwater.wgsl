@@ -1,11 +1,11 @@
 // THE VIEW UNDER WATER (render/underwater.hpp): the opaque frame, copied before the water's
 // passes, redrawn as an eye under the surface sees it: the water's fog by its beam
 // attenuation into its own lit veil (what stands under the surface lit by the day dimmed on its
-// way down), the eye's adaptation to the dark, the blur by distance, Snell's window and the mirror past
-// it where the view meets the surface first (the water pass's own surface from below, "water.below",
-// fogged over the way to it), the wobble and a stylised tint; the specks suspended in the water;
-// and, at the waterline, the split where the lens plate crosses the surface, blended over the frame
-// by the share under it.
+// way down), the eye's adaptation to the dark, the blur by distance, Snell's window and the mirror
+// past it where the view meets the surface first (the water pass's own surface from below,
+// "water.below", fogged over the way to it), the wobble and a stylised tint; the specks suspended
+// in the water; and, at the waterline, the split where the lens plate crosses the surface, blended
+// over the frame by the share under it.
 #include "render/wgsl/frame.wgsl"
 
 struct Under {
@@ -30,13 +30,16 @@ struct Under {
 // none), and the share of it the veil fills.
 @group(1) @binding(3) var below: texture_2d<f32>;
 @group(1) @binding(4) var below_veil: texture_2d<f32>;
-// The body the eye is in, its waves: the caustics and the shafts read the real surface.
+// The body the eye is in and the living sheets: the net on the bed and the shafts are the real
+// surface's.
 @group(1) @binding(5) var<uniform> body: WaterBody;
-@group(1) @binding(6) var<storage, read> waves: array<Wave>;
+@group(1) @binding(6) var sheets: texture_2d_array<f32>;
+@group(1) @binding(7) var sheet_sampler: sampler;
 // The shafts marched at a quarter of the pixels ("water.shafts", `fs_shafts`), read by `fs_main`.
 @group(2) @binding(0) var shafts_tex: texture_2d<f32>;
 
 #include "render/wgsl/water_body.wgsl"
+#include "render/wgsl/water_sheet_read.wgsl"
 
 struct VertexOut {
   @builtin(position) position: vec4f,
@@ -193,135 +196,39 @@ fn fresnel_exit(cos_i: f32) -> f32 {
 }
 
 // THE LIGHT SHAFTS along the eye's ray out to `path` m (at most 24): sixteen steps (offset per
-// pixel and frame, so the resolve smooths the steps away), each the sun's light the waves focus
-// there over its mean, dimmed per band over the way down from the surface and the way back to the
-// eye, off a net four times softer than the bed's (the light is scattered through the volume); times
-// the forward scattering toward the eye. What they add over the veil (bright shafts and
-// the darker water between them).
-fn light_shafts(ray: vec3f, path: f32, pixel: vec2f, t: f32, px_angle: f32) -> vec3f {
-  let down = sun_down();
+// pixel and frame, so the resolve smooths the steps away), each the key light the living surface
+// focuses there over its mean (one read of its net, `net_shaft`), dimmed per band over the way down
+// from the surface and the way back to the eye; times the forward scattering toward the eye. What
+// they add over the veil (bright shafts and the darker water between them).
+fn light_shafts(ray: vec3f, path: f32, pixel: vec2f, px_angle: f32) -> vec3f {
+  let down = body.key.xyz;
   let reach = min(path, 24.0);
   let jitter = fract(52.9829189 * fract(dot(pixel, vec2f(0.06711056, 0.00583715))) +
                      0.618034 * frame.time.y);
   let step = reach / 16.0;
   var sum = vec3f(0.0);
-  if (u32(under.lit.w) > 1u) {
-    // Under several tops the surface over a step is weighed between them (`level_over`): each
-    // step's net summed on its own (`caustic_at`).
-    for (var k = 0; k < 16; k++) {
-      let along = (f32(k) + jitter) * step;
-      let p = frame.eye.xyz + ray * along;
-      let depth = level_over(p.xz) - p.y;
-      if (depth <= 0.0) {
-        continue;
-      }
-      let focus = caustic_at(p.xz, depth, down, t, 4.0, along * px_angle) - 1.0;
-      sum += focus * exp(-under.c.rgb * under.fog.x * (along + depth / max(-down.y, 0.2))) * step;
+  for (var k = 0; k < 16; k++) {
+    let along = (f32(k) + jitter) * step;
+    let p = frame.eye.xyz + ray * along;
+    let depth = level_over(p.xz) - p.y;
+    if (depth <= 0.0) {
+      continue;
     }
-  } else {
-    sum = shafts_under_one_top(ray, down, jitter, step, t, px_angle);
+    let focus = net_shaft(p.xz, depth, along * px_angle);
+    sum += focus * exp(-under.c.rgb * under.fog.x * (along + depth / max(-down.y, 0.2))) * step;
   }
   // Henyey-Greenstein, g 0.8: a water's particles scatter mostly forward.
   let g = 0.8;
   let c = -dot(down, ray);
   // Capped a little off the peak, which the sun's own disc in the window already stands for.
   let phase = min((1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)), 1.2);
-  let sun = sun_light(under.info.x, frame.eye.xz) * max(frame.sun.y, 0.0) * body.sun.x;
+  var light = sun_light(under.info.x, frame.eye.xz) * max(frame.sun.y, 0.0) * body.sun.x;
+  if (body.wind.w < 0.0) {
+    light = vec3f(white_luminance() * body.emission.w * -body.wind.w);
+  }
   // About a quarter of a clear water's attenuation is scattering, and of what it scatters into the
   // shafts' pattern (over the mean the veil carries) the eye takes about two thirds.
-  return sun * 0.15 * under.c.rgb * phase * sum;
-}
-
-// The shafts' sixteen steps under one level surface: `caustic_at`'s net at each, the waves read
-// once for eight steps rather than once a step. Under a level surface the point where the sun's
-// ray through a step crossed it moves along a line as the steps go out, so each wave's phase
-// grows by the same angle a step: its sine is turned on from the first step's (two products and
-// a sum) instead of taken again, and cos 2 phase is 1 - 2 sin^2 phase. The same net, at about a
-// sixth of the work (the gpu-underwater lab's cost.no-shafts against cost.all).
-fn shafts_under_one_top(ray: vec3f, down: vec3f, jitter: f32, step: f32, t: f32,
-                        px_angle: f32) -> vec3f {
-  let level = under.info.x;
-  let dy = min(down.y, -0.2);
-  let lean = down.xz / dy;
-  // Where the sun's ray through step k crossed the surface: first + k * per_step.
-  let first = frame.eye.xz + ray.xz * (jitter * step) +
-              lean * (level - frame.eye.y - ray.y * jitter * step);
-  let per_step = (ray.xz - lean * ray.y) * step;
-  let total = waves_drawn();
-  let detail0 = u32(body.info.z);
-  let detail1 = u32(body.info.z + body.info.w);
-  var sum = vec3f(0.0);
-  for (var part = 0; part < 2; part++) {
-    var blur: array<f32, 8>;
-    var gust: array<f32, 8>;
-    var h: array<vec3f, 8>;
-    let k0 = f32(part * 8);
-    for (var j = 0; j < 8; j++) {
-      let along = (k0 + f32(j) + jitter) * step;
-      let depth = level - (frame.eye.y + ray.y * along);
-      let along_down = max(depth, 0.0) / -dy;
-      blur[j] = max(4.0 * (0.007 * along_down + 0.003), along * px_angle);
-      gust[j] = gust_at(first + per_step * (k0 + f32(j)), t);
-      h[j] = vec3f(0.0);
-    }
-    // The least blur of the eight: a wave it smooths away is smoothed away at all of them.
-    var least = blur[0];
-    var most = blur[0];
-    for (var j = 1; j < 8; j++) {
-      least = min(least, blur[j]);
-      most = max(most, blur[j]);
-    }
-    let at = first + per_step * k0;
-    for (var i = 0u; i < total; i++) {
-      let w = waves[i];
-      let k = w.more.y;
-      let length_ = 6.2831853 / k;
-      if (length_ <= 2.0 * least) {
-        continue;
-      }
-      let a0 = w.dir.z * body.info.y;
-      let detail = i >= detail0 && i < detail1;
-      let shape = vec3f(w.dir.x * w.dir.x, w.dir.x * w.dir.y, w.dir.y * w.dir.y);
-      let phi = dot(w.dir.xy, at) - w.dir.w * t + w.more.x;
-      let turn = dot(w.dir.xy, per_step);
-      var sp = sin(phi);
-      var cp = cos(phi);
-      let st = sin(turn);
-      let ct = cos(turn);
-      if (length_ >= 4.0 * most && (!detail || body.air.z <= 0.0)) {
-        // Kept whole at every step (smoothstep's 1 past its edge) and at its own amplitude (no
-        // gusts, or a band they do not raise): the same sums without the per-step weights.
-        let ka2 = 2.0 * k * a0;
-        for (var j = 0; j < 8; j++) {
-          h[j] += a0 * (ka2 * (1.0 - 2.0 * sp * sp) - sp) * shape;
-          let next = sp * ct + cp * st;
-          cp = cp * ct - sp * st;
-          sp = next;
-        }
-        continue;
-      }
-      for (var j = 0; j < 8; j++) {
-        let keep = smoothstep(2.0 * blur[j], 4.0 * blur[j], length_);
-        let a = a0 * select(1.0, gust[j], detail);
-        h[j] += keep * a * (2.0 * k * a * (1.0 - 2.0 * sp * sp) - sp) * shape;
-        let next = sp * ct + cp * st;
-        cp = cp * ct - sp * st;
-        sp = next;
-      }
-    }
-    for (var j = 0; j < 8; j++) {
-      let along = (k0 + f32(j) + jitter) * step;
-      let depth = level - (frame.eye.y + ray.y * along);
-      if (depth <= 0.0) {
-        continue;
-      }
-      let s = 0.25 * depth / -dy;
-      let det = (1.0 + s * h[j].x) * (1.0 + s * h[j].z) - s * s * h[j].y * h[j].y;
-      let focus = clamp(1.0 / max(abs(det), 0.2), 0.2, 5.0) - 1.0;
-      sum += focus * exp(-under.c.rgb * under.fog.x * (along + depth / max(-down.y, 0.2))) * step;
-    }
-  }
-  return sum;
+  return light * 0.15 * under.c.rgb * phase * sum;
 }
 
 // The room's light round the water, as a face of the room's albedo lit by it: the body's own
@@ -374,10 +281,7 @@ fn fs_shafts(in: VertexOut) -> @location(0) vec4f {
       path = max(under.info.y, 0.0) / ray.y;
     }
   }
-  if (body.sun.x <= 0.0 || frame.sun.y <= 0.0) {
-    return vec4f(0.0);
-  }
-  return vec4f(light_shafts(ray, path, in.position.xy, t, 2.0 * tan_half / frame.size.y), 1.0);
+  return vec4f(light_shafts(ray, path, in.position.xy, 2.0 * tan_half / frame.size.y), 1.0);
 }
 
 @fragment
@@ -472,19 +376,19 @@ fn fs_main(in: VertexOut) -> @location(0) vec4f {
   let point = frame.eye.xyz + ray * min(path, 1e4);
   let point_depth = level_over(point.xz) - point.y;
   seen *= exp(-under.kd.rgb * max(point_depth, 0.0));
-  // THE CAUSTICS on what stands under the surface: the sun's share of its light gathered and
-  // spread by the waves over it (water_body.wgsl's `caustic_at`), a wall's at its slant to the sun.
-  if (under.lit.y > 0.0 && !through && point_depth > 0.0 && dist < 1e5 && body.sun.x > 0.0) {
+  // THE NET OF LIGHT on what stands under the surface: the key light's share of its light gathered
+  // and spread by the living surface over it (`net_under`), a wall's at its slant to the light.
+  if (under.lit.y > 0.0 && !through && point_depth > 0.0 && dist < 1e5 && body.wind.w != 0.0) {
     let p = frame.eye.xyz + ray * path;
-    let down = sun_down();
+    let down = body.key.xyz;
     let slant = clamp(abs(dot(face_n, down)) / max(-down.y, 0.2), 0.0, 1.0);
-    let share = sun_share(under.info.x, p.xz) * body.sun.x * slant * under.lit.y;
     let foot = path * 2.0 * tan_half / frame.size.y / max(abs(dot(face_n, ray)), 0.2);
-    seen *= 1.0 + (caustic_at(p.xz, point_depth, down, t, 1.0, foot) - 1.0) * share;
+    seen *= 1.0 + (net_under(p.xz, point_depth, foot, 0.0) - 1.0) * net_share(p.xz, point_depth) *
+                      slant * under.lit.y;
   }
   let tr = exp(-under.c.rgb * under.fog.x * path);
   var colour = seen * tr + veil * (1.0 - tr);
-  if (under.lit.z > 0.0 && body.sun.x > 0.0 && frame.sun.y > 0.0) {
+  if (under.lit.z > 0.0) {
     // The water between the shafts darker, never by more than a third.
     let shafts = textureSampleLevel(shafts_tex, linear_clamp, uv0, 0.0).rgb;
     colour = max(colour + under.lit.z * shafts, 0.67 * colour);

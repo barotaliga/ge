@@ -284,6 +284,7 @@ enum class Slot : uint8_t {
   compare,        // a comparison sampler
   texture_array,  // a filterable float 2D-array texture
   cube,           // a filterable float cube texture
+  store_2d_array, // a write-only RGBA16F 2D-array storage texture
   sampler_point,  // a sampler that never filters (textureGather off a depth or a raw texture)
 };
 
