@@ -108,6 +108,18 @@ void add_charges(con::Cvars& v, RtcwRulesSettings& set) {
            c.field);
 }
 
+void add_talk(con::Cvars& v, RtcwRulesSettings& set) {
+  v.bind({.name = "g_voiceChatsAllowed",
+          .fallback = "4",
+          .flags = con::kServer,
+          .help = "How many voice lines a player may call in half a minute.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 1000,
+          .values = "4: the default; 0: nobody calls any"},
+         &set.voice_calls);
+}
+
 void add_match(con::Cvars& v, RtcwRulesSettings& set) {
   v.bind({.name = "g_gametype",
           .fallback = "5",
@@ -249,6 +261,7 @@ void add_stages(con::Cvars& v, RtcwRulesSettings& set) {
 void rtcw_match_settings_add(con::Cvars& v, RtcwRulesSettings& set) {
   add_waves(v, set);
   add_charges(v, set);
+  add_talk(v, set);
   add_match(v, set);
   add_stages(v, set);
 }
