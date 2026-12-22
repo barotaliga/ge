@@ -63,7 +63,8 @@ struct EntityLight {
 };
 
 // The light on an entity lit at `at` whose axes (forward, left, up) are `axis`, under the
-// frame's `lights` that move; `least_light`: how many times the 32 levels are added all round.
+// frame's `lights` that move (one that darkens gives an entity nothing); `least_light`: how many
+// times the 32 levels are added all round.
 EntityLight entity_light(const LightGrid& grid, const MaterialLook& look, const float at[3],
                          const float axis[3][3], std::span<const MovingLight> lights = {},
                          float least_light = 1);

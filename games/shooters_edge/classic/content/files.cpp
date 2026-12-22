@@ -40,12 +40,14 @@ bool add_archive(SearchPath& path, const std::string& name, std::vector<uint8_t>
 }
 
 bool open_game_dir(const std::string& basedir, const std::string& game, SearchPath& out,
-                   std::string& error, const ge::classic::content::Profile& content) {
+                   std::string& error, const ge::classic::content::Profile& content,
+                   bool multiplayer) {
   std::shared_ptr<MapGroups> groups = std::move(out.groups);
   std::shared_ptr<FileLinks> links = std::move(out.links);
   out = SearchPath{};
   if (groups) out.groups = std::move(groups);
   if (links) out.links = std::move(links);
+  out.multiplayer = multiplayer && two_programs(content);
   const fs::path root = basedir.empty() ? "." : basedir;
   const std::string base(content.base_dir);
   std::error_code ec;
@@ -56,7 +58,7 @@ bool open_game_dir(const std::string& basedir, const std::string& game, SearchPa
     return false;
   }
   std::string why;
-  const LoadOrder& order = load_order_of(content);
+  const LoadOrder& order = load_order_of(content, multiplayer);
   out.loose_first = !order.layout.archives_over_loose;
   // The archive at the install's root, under everything (Quake II's rerelease keeps one).
   if (const fs::path at = root / std::string(order.root_archive);

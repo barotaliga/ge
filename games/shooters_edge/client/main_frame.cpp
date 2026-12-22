@@ -235,6 +235,7 @@ FrameEnd main_frame(MainRun& r) {
   shooters_edge::look::apply_enhance(picture, console.cvars());  // r_enhance 0: none of it
   music.held = cl::cinematic_on(listen.film);  // a movie's own sound: `ogg play` refused meanwhile
   ge::audio::music_frame(music, synth, console);
+  cl::directed_music_frame(r.directed, music, synth);  // what the game directs itself
   const bool two_ears = ge::platform::two_ears_on(win);
   cl::hear_swap(synth, under_ear, win.swap_stereo);  // s_swapstereo
   cl::hear_ears(synth, under_ear, two_ears);         // s_hrtf
@@ -383,6 +384,11 @@ FrameEnd main_frame(MainRun& r) {
       cl::resize_world(*device, *world, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
     cl::resize_world(*device, *title, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
   }
+  // A server left: the single player program's packs again, before a map asked for is read.
+  const auto own_program = [&r, &remote, &bench] {
+    if (!remote.active && !bench.active && r.early.files.multiplayer) mount_program(r, false);
+  };
+  own_program();
   if (const FrameEnd end = asks_frame(r, AsksFrame{t}); end.kind != FrameEnd::on) {
     if (end.kind == FrameEnd::exit) return end;
     return kNextFrame;
@@ -412,6 +418,7 @@ FrameEnd main_frame(MainRun& r) {
     sn::remote_run_stuffed(remote, console);  // what the server stuffed, run in the console
     if (!remote.active && bench_map && !back_to_listen()) return exit_with(1);
   }
+  own_program();
   sn::remote_queue_frame(remote, console);                 // `ranked`: the game found is joined
   cl::session_joined(console, game_cvars.session, remote,  // cl_paused ...
                      game_menu.open() || cl::page_stands(game_cvars.screens));

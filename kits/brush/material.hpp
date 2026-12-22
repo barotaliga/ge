@@ -335,13 +335,14 @@ std::span<const SurfaceWord> q3_surface_words();
 //   the joined text is put in an index of 4096 buckets, but those a lone `{` skips (it skips one
 //   more word, or a whole braced run when that word is `{`); a bucket's words are walked first
 //   recorded first, then latest first; the first word equal to the name (no case) wins, and a
-//   winner not followed by `{` is refused. Brace faults hide no later name. A definition named
-//   with `\` is never found; a path the index holds that no definition carries (a sky's
-//   picture) is a refused material of that name. They add the general words `nofog`,
-//   `skyfogvars`, `fogvars`, `waterfogvars`, `sunshader`, `lightgridmulamb`, `lightgridmuldir`,
-//   `allowcompress`, `nocompress` (and `picmip2` single player, `nomipmap` multiplayer), the stage
-//   words `map16`, `map32`, `mapcomp`, `mapnocomp`, `animmapcomp`, `animmapnocomp`, `fog`, `map
-//   $dlight`, `map *white`, `alphaGen normalzfade`, `tcGen firerisenv`, `tcMod swap`.
+//   winner not followed by `{` is refused. Brace faults hide no later name. A name is found
+//   as it is written, `\` and `/` apart: `a\b` by `A\B.tga`, never by `a/b`; a path the index holds
+//   that no definition carries (a sky's picture) is a refused material of that name. They add the
+//   general words `nofog`, `skyfogvars`, `fogvars`, `waterfogvars`, `sunshader`, `lightgridmulamb`,
+//   `lightgridmuldir`, `allowcompress`, `nocompress` (and `picmip2` single player, `nomipmap`
+//   multiplayer), the stage words `map16`, `map32`, `mapcomp`, `mapnocomp`, `animmapcomp`,
+//   `animmapnocomp`, `fog`, `map $dlight`, `map *white`, `alphaGen normalzfade`, `tcGen
+//   firerisenv`, `tcMod swap`.
 enum class MaterialRules : uint8_t { q3, rtcw_single, rtcw_multi };
 
 // What the reader asks of the game's files.
