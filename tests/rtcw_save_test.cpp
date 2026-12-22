@@ -5,12 +5,15 @@
 // ge:summary Tests: Return to Castle Wolfenstein's saves: played on alike, the player's return
 // ge:keywords rtcw save load digest resume held refused damaged test
 // ge:skill save shooter testing
+#include <algorithm>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "check.hpp"
 #include "rtcw_rules_hall.hpp"
+#include "shooters_edge/rtcw/server/rtcw_opening.hpp"
 #include "shooters_edge/rtcw/server/rtcw_save.hpp"
 
 namespace {
@@ -103,11 +106,13 @@ TEST(the_player_comes_back_to_his_body_and_the_level_waits_for_him) {
 
 TEST(what_cannot_be_saved_or_loaded_says_why) {
   Busy t;
+  t.r->campaign.scene.settings = {{"g_episode", "2"}, {"g_episode", "3"}};
   std::vector<uint8_t> bytes = saved(t);
   sv::RtcwSaveHead head;
   std::string error;
   CHECK(sv::rtcw_save_head(bytes, "a save", head, error));
   CHECK(head.map == "hall" && head.skill == 1 && head.level_ms == t.r->game.level_time);
+  CHECK(head.health == t.r->game.clients[0].stats[gc::kRtcwStatHealth] && head.episode == "3");
 
   auto other = std::make_unique<sv::RtcwGameRules>();
   other->set = t.r->set;
@@ -120,4 +125,38 @@ TEST(what_cannot_be_saved_or_loaded_says_why) {
 
   t.r->game.clients[0].stats[gc::kRtcwStatHealth] = 0;
   CHECK(!sv::rtcw_save(*t.r, 1, bytes, error) && !error.empty());
+}
+
+TEST(the_player_saves_by_name) {
+  Busy t;
+  const auto ordered = [&](const std::vector<std::string_view>& words) {
+    t.r->console.clear();
+    t.r->saves.clear();
+    t.r->out.clear();
+    return sv::rtcw_save_ordered(*t.r, words);
+  };
+  CHECK(!ordered({"status"}));
+  CHECK(ordered({"savegame", "cellar_1.svg"}));
+  CHECK(t.r->saves.size() == 1 && t.r->saves[0].slot == "cellar_1" && t.r->console.empty());
+  CHECK(t.r->out.size() == 1 && t.r->out[0].text == "cp gamesaved");
+  for (const std::string_view name : {"", "Current", "../up", "two words"}) {
+    CHECK(ordered({"savegame", name}));
+    CHECK_MSG(t.r->saves.empty() && t.r->console.size() == 1, std::string(name));
+  }
+  // While a level begins nobody is asked.
+  t.r->campaign.gathering = true;
+  CHECK(ordered({"savegame", "early"}));
+  CHECK(t.r->saves.empty() && t.r->console.empty());
+}
+
+TEST(the_music_playing_goes_on_in_a_loaded_level) {
+  Busy t;
+  t.r->campaign.scene.words = {"mu_start l_march 500", "mu_fade 0.5 100", "cp secretarea"};
+  t.stand(50);
+  CHECK(t.r->campaign.track == "l_march");
+  stop_and_go_on(t);
+  t.r->held = true;
+  sv::rtcw_rules_resume(*t.r, 0);
+  const auto& out = t.r->out;
+  CHECK(std::ranges::any_of(out, [](const auto& o) { return o.text == "mu_start l_march 1000"; }));
 }

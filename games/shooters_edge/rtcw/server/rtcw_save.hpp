@@ -47,6 +47,8 @@ struct RtcwSaveHead {
   std::string map;
   int32_t skill = 0;
   int32_t level_ms = 0;  // the level's clock
+  int32_t health = 0;    // the player's, for a list of saves
+  std::string episode;   // the campaign's part the level belongs to, as its script numbers it
 };
 
 // Why the game cannot be saved now, in a player's words; "" when it can.
