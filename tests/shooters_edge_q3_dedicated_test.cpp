@@ -1148,7 +1148,7 @@ TEST(a_setting_typed_while_the_server_runs_reaches_the_match) {
   CHECK(t.serve().game->set.password == "secret");
   CHECK(t.serve().config.host_name == "After");
   CHECK(t.serve().host.end.config.rcon_password == "keeper");
-  CHECK(detail::q3_dedicated::of(t.server.state).timeout_s == 40);
+  CHECK(detail::q3_dedicated::of(t.server.state).set.timeout_s == 40);
   t.connect();
   t.run(3);
   CHECK(t.join->end.stage != Q3ClientStage::active);  // he gave no password

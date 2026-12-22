@@ -66,7 +66,8 @@ struct Recording {
 };
 
 // The header and the first keyframe, at the server's frame now. False with `error` when the game
-// has no broadcast (`tv_frame` or `tv_keyframe` null).
+// has no broadcast (`tv_frame` or `tv_keyframe` null) or none for what it plays now (`tv_keyframe`
+// adds no bytes); `src` is then as it was.
 bool record_begin(Recording& src, const Server& s, std::string& error);
 // The server's last frame added; the block closed after a second's frames, the next one opened
 // with a keyframe when one is due.
