@@ -42,10 +42,15 @@ std::vector<ge::server::GameRule> rules_own_settings(std::string_view game,
     ge::server::GameRule r{};
     r.name = keep(std::move(e.name));
     r.help = keep(std::move(e.help));
-    // Words with no value before them ("seconds; 200 by default") say what a number means.
+    // Words with no value before them ("seconds; 200 by default") say what a number means; the
+    // default is said above.
     if (!e.values.empty() && e.values.find(':') == std::string::npos) {
-      std::replace(e.values.begin(), e.values.end(), ';', ',');
-      e.values = "N: " + e.values;
+      std::string means = e.values;
+      const std::string said = e.fallback + " by default";
+      if (const size_t at = means.rfind(said); at != std::string::npos) means.erase(at);
+      while (!means.empty() && (means.back() == ' ' || means.back() == ';')) means.pop_back();
+      std::replace(means.begin(), means.end(), ';', ',');
+      e.values = "N: " + (means.empty() ? std::string("that much") : means);
     }
     r.values = keep(e.values.empty() ? unset : unset + "; " + e.values);
     r.info = false;  // what a browser reads of them, the rules publish themselves
