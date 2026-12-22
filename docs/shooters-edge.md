@@ -1892,24 +1892,38 @@ every pass, and judged by captioned screenshots:
   billows born round it a few hundredths of a second later, a dome when it goes off against a
   surface), the classic's ember ball kept as glowing embers that cool from yellow to a dull red,
   white-hot sparks, dark chunks and smoke that lingers, its light white-hot then orange; a rocket
-  burns a short flame out of its motor (the muzzle fire's march stretched back along its flight)
-  and lays fire into puffs of smoke that spread as they thin (the particles' `grow`), a grenade
-  pale smoke; a pellet's or a nail's hit tears debris off the face it hit and makes no smoke (big
-  chunks, smaller chips and a spray of dirt in the wall's own colour, flung out of the hole, that
-  fall and hop on the floor under the hit before they lie still; how much is the surface's,
-  `render/impact.hpp`
-  by the surface class of the map triangle the round's line crosses there, its normal off that
-  triangle); the arc gun's beam is the engine's bolt (`render/beam.hpp`) in ONE look every player sees
+  burns a short flame out of its motor (the muzzle fire's march stretched back along its flight);
+  the arc gun's beam is the engine's bolt (`render/beam.hpp`) in ONE look every player sees
   (no style to pick, so nobody plays with a worse one): as thin as the classic's bolt, a hair-thin
   white-hot core in a narrow blue sheath, its brightness keyed to the eye so it reads the same by
   day and in a dark room at night, rooted on the gun's own muzzle, and the brightest light in the
   room along it and where it lands (`bolt_lights`, boosted over `r_fx_lights`' share). While it fires, the same bolt crackles
   across the gun's two prongs (`prong_arc_look`, between the ends `find_arc` reads off the pack's
-  own arc), in place of the file's flash. Under `r_decals` the weapons leave
-  their MARKS (`client/world_fx.hpp`): engine/detail's decals pressed onto the map's own faces, a
-  scorch where a blast went off against a surface (its embers glowing for a second and a half), a
-  bullet hole where each pellet hit a face (a classic program's one message for a shot spread over
-  the shot's cone), the bolt's burns where it lands, and WOUNDS on a body: a hole with blood
+  own arc), in place of the file's flash; where it lands on the map its fingers crawl over the face,
+  at its full reach it ends in the air, and in water it boils a line of bubbles.
+  EVERYTHING ELSE A SHOT DOES IS AN EVENT of the engine's, written once and aged by the GPU
+  (docs/rendering.md § Strikes, Strands, Energy balls, Cases, Gas globes); the game's part is saying
+  which, where and in what light:
+  - A ROUND'S HIT (`client/world_fx_strikes.cpp`, `r_hits` what flies and `r_decals` the hole): which
+    round each message stands for (`struck_round`), the way it came (its own line, or the missile
+    that flew there), the face it broke on the map, its stuff by its texture's name, its colour from
+    the texels where it went in, its light from the lightmap; a message that stands for a whole shot
+    has each pellet on the wall it reaches. A hit on a door or a lift throws and leaves no hole. A
+    blast leaves a crater, a BFG's ball a great burnt dish, a rail's slug and a bolt a molten one.
+  - THE TRAILS (`client/world_fx_trails.cpp`, `r_trails`): the strand each missile lays by its entity,
+    one bullet or pellet in three its whole line at once, the rail's thread under `r_beams`, and the
+    wisp off a barrel just fired; a line is cut where it goes through the water's surface.
+  - THE ENERGY BALLS (`client/world_fx_orbs.cpp`): plasma, blaster bolts, the BFG's ball and the
+    creatures' shots, in place of the game's sprite or model. The BFG's lines to what it reaches are
+    thin green lightning (`bfg_laser_look`).
+  - THE SPENT CASES (`client/shells.hpp`, `client/world_fx_shells.cpp`, `r_shells`): which gun throws
+    which; the flight is solved whole against the map's faces the moment a case leaves its gun, so
+    its landings are known ahead and heard on time. A nail has no case.
+  - A BLAST UNDER WATER (`blast_under_water`): a globe of gas in place of the fireball.
+
+  Under `r_decals` the weapons leave
+  their MARKS too (`client/world_fx.hpp`): engine/detail's decals pressed onto the map's own faces,
+  the bolt's burns where it lands, and WOUNDS on a body: a hole with blood
   splattered round it, pinned to the triangle of the figure's skin the round's line crossed, riding
   its frames until it comes back to life; a pool of 128, drawn as
   the beams' pass's burns (soot and ember). The classic drew none, so its look shows none. Smoke is lit as the room round it is
