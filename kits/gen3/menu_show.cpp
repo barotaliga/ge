@@ -24,8 +24,13 @@ void draw_menu_text(ui::DrawList& dl, PictureBook& art, const MenuFonts& fonts,
 void draw_menu_pieces(ui::DrawList& dl, PictureBook& art, const MenuFonts& fonts,
                       std::span<const MenuPiece> pieces, const ScreenField& field, FieldSide side,
                       const MenuPieceHook& hook) {
+  // What slides or reaches past a page's edge is off the field, however much screen lies there.
+  const bool page = field.keep_shape && !field.split_tall;
+  const ui::Rect edge = field.place({0, 0, kFieldWide, kFieldHigh}, side);
   for (const MenuPiece& p : pieces) {
     const ui::Rect r = field_rect(p.rect);
+    const bool backdrop = p.kind == MenuPieceKind::fill && field.spans(r, true);
+    if (page && !backdrop) dl.push_clip(edge);
     switch (p.kind) {
       case MenuPieceKind::fill:
         dl.rect(field.place(r, side, true), screen_colour(p.colour));
@@ -45,9 +50,10 @@ void draw_menu_pieces(ui::DrawList& dl, PictureBook& art, const MenuFonts& fonts
       case MenuPieceKind::film:
       case MenuPieceKind::model:
       case MenuPieceKind::owner:
-        if (hook) hook(p, field.fit(r, side, p.kind == MenuPieceKind::film));
+        if (hook) hook(p, field.fit(r, side, field.split_tall && p.kind == MenuPieceKind::film));
         break;
     }
+    if (page && !backdrop) dl.pop_clip();
   }
 }
 

@@ -4,7 +4,7 @@
 // with where they go; with nobody to take them they draw nothing. A picture whose rectangle has a
 // negative width or height covers as much from the same corner, turned left for right or upside
 // down. On a page (`ScreenField::split_tall` off) a plain fill of the whole field covers the
-// screen and every picture keeps its shape.
+// screen, and every other piece keeps its shape and ends at the page's edge.
 //
 // ge:summary A gen3 menu's or HUD's pieces drawn on the 2D layer: fills, pictures, letters
 // ge:keywords gen3 menu-show draw_menu_pieces menupiece hud notebook letters owner-draw screen

@@ -54,6 +54,24 @@ TEST(pieces_are_drawn_in_order_and_the_game_s_own_in_their_turn) {
   CHECK(dl.size() == 2);
 }
 
+TEST(a_page_ends_at_its_edge_and_its_backdrop_fills_the_screen) {
+  gn::PictureBook art;
+  art.pictures["ui/wall"].image = ui::make_image(8, 8, {1, 1, 1, 1});
+  std::vector<gn::MenuPiece> pieces{piece(Kind::fill, {0, 0, 640, 480}),
+                                    piece(Kind::picture, {500, 0, 400, 480})};
+  pieces[1].picture = "ui/wall";
+  ui::DrawList dl;
+  dl.begin(1280, 480);
+  gn::ScreenField page{1280, 480};
+  page.split_tall = false;
+  gn::draw_menu_pieces(dl, art, {}, pieces, page);
+  CHECK(dl.size() == 2);
+  if (dl.size() != 2) return;
+  CHECK(dl.cmds()[0].box.rect.w == 1280 && dl.cmds()[0].clip.w == 1280);
+  CHECK(dl.cmds()[1].box.rect.x == 820 && dl.cmds()[1].box.rect.w == 400);
+  CHECK(dl.cmds()[1].clip.x == 320 && dl.cmds()[1].clip.w == 640);
+}
+
 TEST(a_picture_of_negative_size_is_mirrored_where_it_stands) {
   gn::PictureBook art;
   art.pictures["ui/fade"].image = ui::make_image(8, 16, {1, 1, 1, 1});
