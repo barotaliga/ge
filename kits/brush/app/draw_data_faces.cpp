@@ -366,7 +366,7 @@ void lay_vertices(Loading& L) {
       box[2] = std::max(box[2], e[0]);
       box[3] = std::max(box[3], e[2]);
       level = e[1];
-      up = up && d.nrm[1] > 0.95f;
+      up = up && d.nrm[1] > kLevelLiquid;
     }
     double area = 0;
     if (size_t(model_of[si]) < s.model_vertices.size()) {

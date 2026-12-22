@@ -5,6 +5,9 @@
 // ge:summary Tests for the blackbody: colour by heat, absolute luminance, the table
 // ge:keywords test render blackbody planck kelvin luminance table
 // ge:skill render testing
+#include <algorithm>
+#include <cmath>
+
 #include "check.hpp"
 #include "render/blackbody.hpp"
 
@@ -37,4 +40,17 @@ TEST(a_temperature_gives_the_same_bits_whatever_was_asked_before) {
     CHECK_BITS(again.luminance, first.luminance);
     CHECK_BITS(r::blackbody_cd(1900), cd);
   }
+}
+
+TEST(a_cooling_light_reads_the_blackbody_to_two_thousandths) {
+  for (int i = 0; i < 1738; ++i) {  // 590 K to 7017 K
+    const double k = 590 + 3.7 * i;
+    const r::HeatLight got = r::heat_light(k);
+    const r::Blackbody want = r::blackbody(k);
+    for (int c = 0; c < 3; ++c)
+      CHECK(std::abs(got.rgb[c] - want.rgb[c]) < 2e-3 * std::max(want.rgb[c], 1.0f));
+    CHECK(std::abs(got.cd / r::blackbody_cd(k) - 1) < 2e-3);
+  }
+  // A colder core than any glow keeps its light above nothing and never a NaN.
+  CHECK(r::heat_light(200).cd >= 0 && r::heat_light(600).cd > 0);
 }

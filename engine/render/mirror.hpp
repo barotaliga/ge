@@ -12,6 +12,12 @@
 //   picture the caller's own sky stands. A frame lag no one sees at 60 Hz buys a reflection of
 //   EVERYTHING the frame draws (the water, the particles, the rain), and no extra binding for
 //   the depth.
+// - HOW MUCH IS KEPT (`MirrorKeep`): the pass writes every pixel, so a game keeps only what the
+//   next frame can read. `full` for a true mirror in view or a pool; `half` (a quarter of the
+//   pixels) when only rough surfaces reflect (roughness 0.25 up: `scene_reflection` blurs wider
+//   than its texels); `none` when nothing in view reflects, and then the pass costs nothing. The
+//   next frame binds `mirror_view` of what THIS one kept, never of what it wants itself: a view
+//   kept longer ago is another moment's picture.
 // - OFF: a group bound with the sky's 1 x 1 blank (every lab and test that never keeps the
 //   scene) reflects nothing; the first frame after the targets are made reads zeros (nothing
 //   drawn) and does the same.
@@ -21,7 +27,8 @@
 //
 // ge:summary Screen-space reflections: the scene kept a frame, marched by a helper
 // ge:keywords render mirror reflection ssr screen-space-reflection puddle wet-ground mirror-keep
-// ge:keywords create_mirror create_mirror_targets encode_mirror scene_reflection last-frame
+// ge:keywords create_mirror create_mirror_targets encode_mirror mirror_view mirror-size
+// ge:keywords half-size glossy scene_reflection last-frame
 // ge:skill render
 // ge:test tests/render_mirror_test.cpp
 #pragma once
@@ -34,11 +41,17 @@
 
 namespace ge::render {
 
+// How much of the frame "mirror.keep" keeps for the next one.
+enum class MirrorKeep : uint8_t { none, half, full };
+
 struct Mirror {
   wgpu::BindGroupLayout layout;
   uint32_t p_keep = 0;
+  uint32_t p_half = 0;
   wgpu::Texture last;  // RGBA16F: rgb the colour, a the distance (m; 0: nothing drawn)
   wgpu::TextureView last_view;
+  wgpu::Texture half;  // the same at half the width and height, rounded up
+  wgpu::TextureView half_view;
   wgpu::BindGroup group;
 };
 
@@ -48,8 +61,12 @@ void create_mirror(gpu::Device& device, gpu::PipelineSet& pipelines, Mirror& mir
 // `uniforms` is the frame block's buffer.
 void create_mirror_targets(gpu::Device& device, Mirror& mirror, const FrameTargets& targets,
                            const wgpu::Buffer& uniforms);
-// "mirror.keep": the HDR target and the depth into `Mirror::last`.
+// "mirror.keep": the HDR target and the depth into `Mirror::last`, or into `Mirror::half` (each
+// texel the mean colour of its four pixels and the nearest one's distance), or nothing.
 void encode_mirror(const Mirror& mirror, const gpu::PipelineSet& pipelines, FrameRecorder& rec,
-                   wgpu::CommandEncoder& encoder);
+                   wgpu::CommandEncoder& encoder, MirrorKeep keep = MirrorKeep::full);
+// What a frame binds (`frame_group`'s `mirror`) when the frame before it kept `kept`: null for
+// none, which binds the sky's blank and reflects nothing.
+wgpu::TextureView mirror_view(const Mirror& mirror, MirrorKeep kept);
 
 }  // namespace ge::render

@@ -114,6 +114,14 @@ HopClient* by_address(Forward& f, const net::Address& from) {
   return nullptr;
 }
 
+// Whether `max_clients` play through `f` already. One on its way out holds no place, nor does what
+// `from` has here: its new route takes that one's.
+bool full(const Forward& f, const net::Address& from) {
+  int held = 0;
+  for (const auto& c : f.clients) held += !c->dropped && !(c->from == from) ? 1 : 0;
+  return held >= f.config.max_clients;
+}
+
 net::Status status_of(const Forward& f, int64_t now_us) {
   net::Status s;
   s.kind = net::NodeKind::forward;
@@ -166,8 +174,7 @@ void route_request(Forward& f, const uint8_t* data, size_t size, const net::Addr
   std::vector<net::Address> hops;
   std::string error;
   if (!parse_route(text, hops, error)) return refuse(Answer::bad_route, error);
-  if (static_cast<int>(f.clients.size()) >= f.config.max_clients)
-    return refuse(Answer::full, f.config.name + " is full");
+  if (full(f, from)) return refuse(Answer::full, f.config.name + " is full");
   if (!allowed(f.config, hops[0]))
     return refuse(Answer::not_allowed,
                   f.config.name + " does not forward to " + net::to_string(hops[0]));
@@ -495,7 +502,7 @@ void forward_update(Forward& f, int64_t now_us) {
 HopClient* forward_admit(Forward& f, const net::Address& from, const net::Address& to,
                          int64_t now_us, Answer& refused, std::string& why) {
   HopClient* c = forward_client(f, from);
-  if (c == nullptr && static_cast<int>(f.clients.size()) >= f.config.max_clients) {
+  if (c == nullptr && full(f, from)) {
     refused = Answer::full;
     why = f.config.name + " is full";
     return nullptr;

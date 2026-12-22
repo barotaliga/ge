@@ -55,6 +55,41 @@ void rtcw_lab_match(const content::SearchPath& files, const std::string& name, i
   rules.anims = {const_cast<content::SearchPath*>(&files), read_text};
 }
 
+std::string rtcw_lab_camera(const content::SearchPath& files, std::string_view name) {
+  return whole<std::string>(files, ge::classic::rtcw_camera_file(name));
+}
+
+bool rtcw_lab_watch(const content::SearchPath& files, server::RtcwGameRules& rules,
+                    ge::classic::RtcwSceneWatch& watch, RtcwLabWatched& seen) {
+  const int32_t now = rules.game.level_time;
+  constexpr std::string_view kStarts = "startCam ";
+  for (const server::RtcwClientText& sent : rules.out) {
+    if (sent.text == "stopCam") {
+      seen.called_back += watch.on ? 1 : 0;
+      ge::classic::rtcw_scene_stops(watch, now);
+    }
+    if (!sent.text.starts_with(kStarts)) continue;
+    const size_t end = sent.text.rfind(' ');
+    const std::string name = sent.text.substr(kStarts.size(), end - kStarts.size());
+    if (ge::classic::rtcw_scene_starts(watch, rtcw_lab_camera(files, name),
+                                       sent.text.ends_with('1'), now, seen.error))
+      ++seen.started;
+  }
+  rules.out.clear();
+  const bool plays = ge::classic::rtcw_scene_frame(watch, now, seen.view);
+  for (const std::string& line : watch.words) {
+    std::vector<std::string_view> words;
+    for (size_t at = 0; at < line.size();) {
+      const size_t end = std::min(line.find(' ', at), line.size());
+      words.push_back(std::string_view(line).substr(at, end - at));
+      at = end + 1;
+    }
+    server::rtcw_rules_typed(rules, 0, words);
+  }
+  watch.words.clear();
+  return plays;
+}
+
 std::vector<std::string> rtcw_lab_names(const std::string& list) {
   std::vector<std::string> names;
   for (size_t at = 0; at <= list.size();) {

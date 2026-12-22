@@ -1,0 +1,128 @@
+// WHAT STANDS IN A RETURN TO CASTLE WOLFENSTEIN LEVEL ON ONE FRAME: the entities a server tells of,
+// sorted into what a drawer shows of each: a character by its figure, an item, a missile or a
+// piece of furniture by its model, a door or a lift by the map's own brush model.
+//
+//   const client::RtcwSceneBook book = client::rtcw_scene_book(texts, release);  // a level's read
+//   client::ModelLoad load;
+//   load.figures = book.figures;  load.listed = book.models;  load.names = book.brushes;
+//   client::RtcwScene scene;
+//   client::rtcw_scene(book, {.entities = states, .time_ms = now}, &scene);      // each frame
+//   fx.scene = &scene;  // gpu_rtcw_things.cpp draws it
+//
+// - **The book** numbers everything a level may show, so it is all read before the first frame. A
+//   model's number under `kRtcwSceneNumbered` is the one the server gives (its configstrings, with
+//   a "" for each unused); past those come the items' models, the thrown things' and the few the
+//   game always has. `figures` holds the release's word ("single" or "multi") and then each look
+//   once, "model/skin/head".
+// - **Never shown**: what carries only sounds, events or triggers, cameras, and an entity whose
+//   flag says so.
+// - **Items** lie as the server turns them; one marked as spinning in the air turns once in about
+//   two seconds. A weapon lies on its side at one and a half times its size, or upright where it
+//   has a model made for lying about; food and ammunition half used up show that model of theirs.
+//   Every item keeps a little light of its own.
+// - **Missiles** point along their flight and roll about it as they fly.
+// - **Doors, lifts and script movers** are the map's brush models, or a model where the entity
+//   names one; one that names both shows the model alone.
+// - **Numbers.** The server's own game keeps the campaign's type numbers in both releases; a
+//   multiplayer client's are told apart by `wire`.
+//
+// ge:summary A Return to Castle Wolfenstein frame for a drawer: figures, models, brushes, trails
+// ge:keywords rtcw return-to-castle-wolfenstein scene rtcw_scene rtcw_scene_book entities figures
+// ge:keywords items missiles movers doors brush-models look-list model-list client
+// ge:skill render
+// ge:test tests/rtcw_scene_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "gen3/figure.hpp"
+#include "shooters_edge/client/client_module.hpp"
+#include "shooters_edge/rtcw/client/rtcw_glow.hpp"
+#include "shooters_edge/rtcw/client/rtcw_trails.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_release.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_state.hpp"
+
+namespace shooters_edge::client {
+
+// The models a server numbers; the book's own follow.
+inline constexpr int32_t kRtcwSceneNumbered = 256;
+
+// The weapon model a figure holds, by weapon number ("": none).
+struct RtcwSceneHeld {
+  std::string gun, skeletal;
+  bool spun_barrel = false;
+  bool flashes = false;  // a flame at its muzzle as it fires
+  bool steady = false;   // lit for as long as it is fired, not shot by shot
+  float light[3] = {};   // its shot's light, red green blue; none at 0
+};
+
+struct RtcwSceneBook {
+  ge::classic::RtcwRelease release = ge::classic::RtcwRelease::kSingle;
+  std::vector<std::string> figures;           // [0] the release's word, then "model/skin/head"
+  std::vector<std::string> models;            // by the number a scene's model carries
+  std::vector<std::string> brushes;           // "", "*1", "*2", ...: a brush model's own name
+  std::vector<int32_t> look_of;               // by client: its row of `figures`, 0 none
+  std::vector<std::array<int32_t, 3>> items;  // by item: its models' numbers, 0 none
+  std::vector<int32_t> thrown;                // by weapon: what flies from it, 0 nothing
+};
+
+// The book of a level: `texts` are the configstrings as the release numbers them, `brush_models`
+// how many the map has.
+RtcwSceneBook rtcw_scene_book(std::span<const std::string> texts, ge::classic::RtcwRelease release,
+                              int32_t brush_models);
+
+// The weapons' models as figures hold them, by weapon number.
+std::vector<RtcwSceneHeld> rtcw_scene_held(ge::classic::RtcwRelease release);
+
+struct RtcwSceneFigure {
+  int32_t entity = 0, look = 0;  // `look`: a row of the book's figures
+  float origin[3] = {}, angles[3] = {};
+  float heading = 0;  // the legs' turn off the view, degrees
+  int32_t legs_anim = 0, torso_anim = 0;
+  int32_t weapon = 0, damage = 0, flags = 0;
+  // The events told of it so far, a byte's worth, and which of the last four were its shots (bit
+  // n: the ring's place n).
+  int32_t events = 0;
+  uint8_t shots = 0;
+  bool dead = false, own = false;  // `own`: the viewer's body, drawn only in mirrors
+};
+
+struct RtcwSceneModel {
+  int32_t entity = 0, model = 0;
+  float origin[3] = {};
+  ge::gen3::FigureAxes axes{};  // forward, left, up; longer than 1 where it is drawn larger
+  int32_t frame = 0, before = 0;
+  float back = 0;      // how much of `before` shows
+  bool shone = false;  // keeps a little light of its own
+};
+
+struct RtcwSceneBrush {
+  int32_t entity = 0, brush = 0;
+  float origin[3] = {}, angles[3] = {};
+};
+
+struct RtcwScene : GameScene {
+  int32_t time_ms = 0;
+  std::vector<RtcwSceneFigure> figures;
+  std::vector<RtcwSceneModel> models;
+  std::vector<RtcwSceneBrush> brushes;
+  std::vector<RtcwSceneBrush> standins;  // solid as these, but drawn as a model of `models`
+  std::vector<RtcwSceneGlow> glows;
+  std::vector<RtcwSceneFlight> flights;  // what leaves a trail or carries a light
+};
+
+struct RtcwSceneIn {
+  std::span<const ge::classic::RtcwEntityState> entities;
+  int32_t time_ms = 0;
+  int32_t own_client = -1;  // the viewer's, -1 none
+  float between = 1;        // the share of the way from the last server frame to this one
+  bool wire = false;        // `entities` carry a multiplayer client's type numbers
+};
+
+void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out);
+
+}  // namespace shooters_edge::client

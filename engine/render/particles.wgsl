@@ -31,9 +31,12 @@ struct VertexOut {
   @location(0) quad: vec2f,                    // -1..1 along the streak, -1..1 across it
   @location(1) rel: vec3f,                     // camera-relative, m
   @location(2) @interpolate(flat) look: vec4f, // albedo, opacity at this age, thinning, size
-  @location(3) @interpolate(flat) kelvin: f32, // its glow's heat now, K (0: none)
+  // Its glow's light now (glow_light; 0 cold); w: 1 when it shines by its own light alone.
+  @location(3) @interpolate(flat) hot: vec4f,
   @location(4) @interpolate(flat) tint: vec3f,  // the colour its albedo reflects
-  @location(5) @interpolate(flat) shine: vec3f, // an unlit speck's own light, whites (0: lit)
+  // One light for the whole quad, so no pixel works it out: a shining speck's own, else the sky's
+  // from above.
+  @location(5) @interpolate(flat) even: vec3f,
   @location(6) @interpolate(flat) glow: f32,    // its soft glow's share (Particle::glow)
   // A PUFF of smoke (Particle::grow at least kPuffGrow): x 1, y its turn now (radians), zw its own
   // place in the billows' noise. x 0: a speck, drawn in the pool's shape.
@@ -120,14 +123,23 @@ fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   }
   out.tint = p.tint;
   out.glow = clamp(p.glow, 0.0, 1.0);
-  out.kelvin = 0.0;
-  out.shine = vec3f(0.0);
+  out.hot = vec4f(0.0);
+  var shine = vec3f(0.0);
   if (p.kelvin > 0.0) {
-    out.kelvin = kBlackbodyLoK + (p.kelvin - kBlackbodyLoK) * exp(-p.age / max(p.cool_s, 1e-3));
+    out.hot = vec4f(glow_light(kBlackbodyLoK + (p.kelvin - kBlackbodyLoK) *
+                               exp(-p.age / max(p.cool_s, 1e-3))), 0.0);
   } else if (p.kelvin < 0.0) {
     // Shining: its tint drifting to its albedo's grey.
     let k = select(1.0, exp(-p.age / p.cool_s), p.cool_s > 0.0);
-    out.shine = mix(vec3f(p.albedo), p.tint, k) * -p.kelvin;
+    shine = mix(vec3f(p.albedo), p.tint, k) * -p.kelvin;
+  }
+  // A SHINING speck (a classic palette speck, an ember) has no albedo: the sun, the sky and the
+  // lamps add nothing to it, so fs_main works none of them out for it (the same light, bit for bit).
+  if (any(shine > vec3f(0.0))) {
+    out.hot.w = 1.0;
+    out.even = shine * white_luminance();
+  } else {
+    out.even = sky_irradiance(vec3f(0.0, 1.0, 0.0));
   }
   return out;
 }
@@ -269,11 +281,10 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   if (a <= kFaintest) {
     discard;
   }
-  // A SHINING speck (a classic palette speck, an ember) has no albedo: the sun, the sky and the
-  // lamps add nothing to it, so none of them is worked out for it (the same light, bit for bit).
-  let shining = any(in.shine > vec3f(0.0));
-  var c = in.shine * white_luminance();
+  let shining = in.hot.w > 0.5;
+  var c = in.even;
   if (!shining) {
+    c = vec3f(0.0);
     let y = in.rel.y + frame.eye.y;
     let xz = in.rel.xz + frame.eye.xz;
     let to_eye = -normalize(in.rel);
@@ -290,14 +301,12 @@ fn fs_main(in: VertexOut) -> FragmentOut {
     // bright as the snow it came off facing the sun.
     let lobe = mix(1.0, forward_lobe(dot(-to_eye, frame.sun.xyz), 0.6), 0.6);
     let albedo = in.look.x * in.tint * shade;
-    c += albedo / PI * (sun * lit * lobe + sky_irradiance(vec3f(0.0, 1.0, 0.0)));
+    c += albedo / PI * (sun * lit * lobe + in.even);
     // The lamps lit through the cloud the same way: a headlamp's beam in the spray, a floodlight's
     // haloed by the snow thrown under it.
     c += albedo / PI * lamps_through(in.rel, -to_eye, in.position.xyz, 0.6, 0.6);
   }
-  if (in.kelvin > 0.0) {
-    c += glow_light(in.kelvin);
-  }
+  c += in.hot.rgb;
   let hazed = haze(c, in.position.xy * frame.size.zw, length(in.rel));
   var out: FragmentOut;
   // Added to what is behind (ParticleSettings::additive): the light alone, nothing hidden.

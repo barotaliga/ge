@@ -544,6 +544,8 @@ TEST(a_test_cuts_a_blend_makes_a_window_and_added_light_alone_is_hidden) {
   const br::MaterialFace grate = face_of(b, "textures/t/grate");
   CHECK(grate.kind == br::FaceKind::cutout && grate.cut == br::AlphaTest::from_128);
   CHECK(grate.light == br::FaceLight::vertices);
+  // It culls neither side: seen from below as from above..
+  CHECK(grate.both_sides && !face_of(b, "textures/t/wall").both_sides);
   const br::MaterialFace pane = face_of(b, "textures/t/pane");
   CHECK(pane.kind == br::FaceKind::window && pane.picture == "textures/t/pane.tga");
   CHECK(pane.light == br::FaceLight::full);
