@@ -675,7 +675,11 @@ void prepare_bsp(gpu::Device& device, BspDraw& d, const r::FrameView& view, cons
                       .moment = std::span(moment).first(world_classed(d) ? moments : 0),
                       .sky = world_classed(d) && d.staged.bounce_info[3] > 0});
     ++d.culled_frames;
+    const double aspect = d.mask ? double(d.mask.GetWidth()) / d.mask.GetHeight() : 0;
+    d.sky_shown =
+        aspect <= 0 || sky_may_show(d.cull, s, r::camera_matrices(view, aspect).planes, view.eye);
   } else {
+    d.sky_shown = true;
     d.culled_frames = 0;
   }
   if (face_mips) {
