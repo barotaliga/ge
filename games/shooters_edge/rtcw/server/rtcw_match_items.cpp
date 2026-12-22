@@ -71,14 +71,6 @@ bool is_pack(int32_t item) {
          item == gc::rtcw_mp_find_weapon_item(gc::kRtcwMpWeaponAmmo);
 }
 
-// `file` to every client's ears, for the players of `team`.
-void everyone_hears(RtcwGameRules& r, sh::Vec3f at, int32_t team, std::string_view file) {
-  RtcwEnt& told = rtcw_tell(r, at, kRtcwSpEventSoundAll);
-  told.s.event_parm = rtcw_file_number(r, kRtcwSpTextSounds, file);
-  told.s.team = team;
-  told.r.sv_flags |= kRtcwSvBroadcast;
-}
-
 std::string_view side_word(int32_t team) { return team == kRtcwTeamAxis ? "Axis" : "Allies"; }
 
 // Whose objective an item is.
@@ -105,9 +97,9 @@ bool objective_taken(RtcwGameRules& r, const RtcwItemOut& item, int32_t slot) {
   if (team == side_of(row)) {
     if (!item.dropped) return true;  // where it belongs
     rtcw_match_score(r, slot, kSecured);
-    everyone_hears(r, at, team,
-                   axis ? "sound/multiplayer/axis/g-objective_secure.wav"
-                        : "sound/multiplayer/allies/a-objective_secure.wav");
+    rtcw_match_hears(r, at, team,
+                     axis ? "sound/multiplayer/axis/g-objective_secure.wav"
+                          : "sound/multiplayer/allies/a-objective_secure.wav");
     r.out.push_back(
         {-1, "cp \"" + std::string(side_word(team)) + " have returned " + words + "!\n\" 2"});
     rtcw_item_away(r, item.entity);
@@ -116,9 +108,9 @@ bool objective_taken(RtcwGameRules& r, const RtcwItemOut& item, int32_t slot) {
     return true;
   }
   rtcw_match_score(r, slot, kStolen);
-  everyone_hears(r, at, team,
-                 axis ? "sound/multiplayer/axis/g-objective_taken.wav"
-                      : "sound/multiplayer/allies/a-objective_taken.wav");
+  rtcw_match_hears(r, at, team,
+                   axis ? "sound/multiplayer/axis/g-objective_taken.wav"
+                        : "sound/multiplayer/allies/a-objective_taken.wav");
   r.out.push_back(
       {-1, "cp \"" + std::string(side_word(team)) + " have stolen " + words + "!\n\" 2"});
   r.match.calls.push_back({"game_manager", axis ? "allied_object_stolen" : "axis_object_stolen"});

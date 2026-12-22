@@ -100,6 +100,22 @@ const RtcwSpot* rtcw_pick_spot(RtcwGameRules& r, std::string_view class_name, bo
   return free[size_t(ge::core::int_in(r.dice, 0, int32_t(free.size()) - 1))];
 }
 
+// Whether a living player's body and another's fill the same place, as when one gets up under the
+// feet of the other: they may then walk out of each other.
+bool stands_in_another(const RtcwGameRules& r, int slot) {
+  const RtcwEnt& e = r.game.ents[size_t(slot)];
+  for (int i = 0; i < int(r.seats.size()); ++i) {
+    const RtcwEnt& other = r.game.ents[size_t(i)];
+    if (i == slot || !other.r.linked || (other.r.contents & gc::kRtcwBody) == 0) continue;
+    bool apart = false;
+    for (int k = 0; k < 3; ++k)
+      apart |= e.r.origin[k] + e.r.mins[k] >= other.r.origin[k] + other.r.maxs[k] ||
+               e.r.origin[k] + e.r.maxs[k] <= other.r.origin[k] + other.r.mins[k];
+    if (!apart) return true;
+  }
+  return false;
+}
+
 void rtcw_show_player(RtcwGameRules& r, int slot, bool snap) {
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   RtcwEnt& e = r.game.ents[size_t(slot)];
@@ -119,6 +135,8 @@ void rtcw_show_player(RtcwGameRules& r, int slot, bool snap) {
     return;
   }
   g3::space_link(r.space, e);
+  if (!r.game.single() && there && !dead && stands_in_another(r, slot))
+    e.r.contents = gc::kRtcwCorpse;
 }
 
 void rtcw_appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {

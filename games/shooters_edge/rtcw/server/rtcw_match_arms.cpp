@@ -16,6 +16,8 @@
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_strikes.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_tools.hpp"
 
 namespace shooters_edge::server {
 
@@ -143,6 +145,7 @@ void streaks_told(RtcwGameRules& r, int32_t slot) {
 }  // namespace
 
 void rtcw_match_fire(RtcwGameRules& r, int32_t slot) {
+  if (rtcw_match_call_artillery(r, slot) || rtcw_match_use_tool(r, slot)) return;
   const int32_t weapon = r.game.clients[size_t(slot)].weapon;
   const gc::RtcwGun* gun = gc::rtcw_mp_gun(weapon);
   if (!gun) {

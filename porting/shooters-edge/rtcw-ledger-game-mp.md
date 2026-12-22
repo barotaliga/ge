@@ -97,17 +97,17 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 | tool.charge | class charge bar | one recharge timer per player; each class's full charge time is its g_*ChargeTime; spawning resets it to full | game | missing | rank 1:  |
 | tool.medkit | medic health pack | throwing costs a quarter of g_medicChargeTime; drops a "Med Health" item that sinks away after about 31 s; teammates (not medics) picking it up give the medic 1 point every 4th pickup | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | tool.medic_regen | medic regeneration | medics carry a regen powerup: +3 health/s up to max, then +2/s up to 112% of max; others above max lose 1/s | game | done | `rtcw/server/rtcw_match.hpp` |
-| tool.syringe | syringe revive | stabbing a dead teammate within 48 units respawns them where they lie at half their max health, keeping their weapons and ammo; 2 points; "You have been revived by %s!"; revive sound; 2.1 s locked getting up (fast with g_fastres) | game | missing | rank 1:  |
+| tool.syringe | syringe revive | stabbing a dead teammate within 48 units respawns them where they lie at half their max health, keeping their weapons and ammo; 2 points; "You have been revived by %s!"; revive sound; 2.1 s locked getting up (fast with g_fastres) | game | done | `rtcw/server/rtcw_match_tools.hpp` |
 | tool.revive_invuln | spawn and revive protection | 3 s invulnerability on every MP spawn; revives get g_fastResMsec instead when g_fastres is 1 | game | missing | rank 1:  |
-| tool.revive_push | revived player unstuck | a revived body overlapping others is pushed apart from them | game | missing | rank 3:  |
+| tool.revive_push | revived player unstuck | a revived body overlapping others is pushed apart from them | game | done | `rtcw/server/rtcw_game_bodies.hpp` |
 | tool.ammopack | lieutenant ammo pack | throwing costs a quarter of g_LTChargeTime; "Ammo Pack" item refills two-handed weapons and adds a grenade up to the class limit (LT/medic 1, soldier 4, engineer 8); 1 point every 3rd pickup by a teammate | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | tool.pliers_repair | engineer repairs MG42 | pliers on a destroyed misc_mg42 add 3 per hit up to 255 then restore it to 350 health; "You have repaired the MG42!"; 2 points | game | missing | rank 1:  |
-| tool.dynamite_plant | dynamite planting | thrown dynamite lies unarmed; pliers arm it (+7 per hit to 255): "Arming dynamite...", then "Dynamite is now armed with a 30 second timer!"; 30 s fuse; armed in an objective field: "Dynamite planted near %s!" (or "objective #%d") and team voice sound; 5 points to the planter when it destroys the objective | game | missing | rank 1:  |
-| tool.dynamite_defuse | dynamite defusing | an enemy engineer's pliers on armed dynamite (+3 per hit to 248): "Defusing dynamite..."; then "Axis engineer disarmed the Dynamite!" / "Allied engineer disarmed the Dynamite!", 5 points when it was at an objective | game | missing | rank 1:  |
+| tool.dynamite_plant | dynamite planting | thrown dynamite lies unarmed; pliers arm it (+7 per hit to 255): "Arming dynamite...", then "Dynamite is now armed with a 30 second timer!"; 30 s fuse; armed in an objective field: "Dynamite planted near %s!" (or "objective #%d") and team voice sound; 5 points to the planter when it destroys the objective | game | done | `rtcw/server/rtcw_match_tools.hpp` |
+| tool.dynamite_defuse | dynamite defusing | an enemy engineer's pliers on armed dynamite (+3 per hit to 248): "Defusing dynamite..."; then "Axis engineer disarmed the Dynamite!" / "Allied engineer disarmed the Dynamite!", 5 points when it was at an objective | game | done | `rtcw/server/rtcw_match_tools.hpp` |
 | tool.dynamite_damage | dynamite power | 600 damage; only dynamite hurts func_explosive with the DYNOMITE flag; dynamite's "uses" are replaced by the engineer charge (g_engineerChargeTime) | game | missing | rank 1:  |
-| tool.artillery | lieutenant artillery with binoculars | with full charge, aiming at open sky-visible ground through binoculars calls fire: a spotter shell then 4 shells (400 splash, 400 radius) over about 9-15 s; team voice "firing"; aborts with voice "art_abort" when the spot is under a roof | game | missing | rank 1:  |
-| tool.airstrike | smoke grenade airstrike | the LT smoke grenade marks a spot; after the flyby 10 bombs of 400 damage / 400 radius fall around it; voice "affirmative_omw" or "aborting" if the sky isn't open; spectator-thrown smoke does no damage when friendly fire is off | game | missing | rank 1:  |
-| tool.smoke_kill | smoke canister damage | a smoke grenade does 140 damage to someone standing on it | game | missing | rank 3:  |
+| tool.artillery | lieutenant artillery with binoculars | with full charge, aiming at open sky-visible ground through binoculars calls fire: a spotter shell then 4 shells (400 splash, 400 radius) over about 9-15 s; team voice "firing"; aborts with voice "art_abort" when the spot is under a roof | game | done | `rtcw/server/rtcw_match_strikes.hpp` |
+| tool.airstrike | smoke grenade airstrike | the LT smoke grenade marks a spot; after the flyby 10 bombs of 400 damage / 400 radius fall around it; voice "affirmative_omw" or "aborting" if the sky isn't open; spectator-thrown smoke does no damage when friendly fire is off | game | done | `rtcw/server/rtcw_match_strikes.hpp` |
+| tool.smoke_kill | smoke canister damage | a smoke grenade does 140 damage to someone standing on it | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
 | tool.find_medic | dead view locks on nearest medic | while dead, the view turns toward the nearest visible teammate medic within 1024 units | game | missing | rank 2:  |
 | tool.mg42 | mounted MG42 | misc_mg42 in MP has 350 health (smoking when destroyed, repairable), 25 damage per bullet by default, 100 spread; activate to mount | game | missing | rank 1:  |
 
@@ -144,11 +144,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 | score.cp_capture | checkpoint taken | +3 taking a free checkpoint, +5 taking an enemy-held one | game | missing | rank 2:  |
 | score.sp_capture | spawn checkpoint taken | +1 free, +2 enemy-held | game | missing | rank 2:  |
 | score.cp_protect | protecting a checkpoint | +3 (checkpoint) or +1 (spawn checkpoint) for a kill within 600 units | game | missing | rank 3:  |
-| score.revive | medic revive | +2 | game | missing | rank 1:  |
+| score.revive | medic revive | +2 | game | done | `rtcw/server/rtcw_match_tools.hpp` |
 | score.repair | engineer repairs MG42 | +2 | game | missing | rank 2:  |
-| score.dynamite_plant | dynamite destroys objective | +5 to the planter | game | missing | rank 1:  |
-| score.dynamite_defuse | dynamite defused at objective | +5 | game | missing | rank 1:  |
-| score.objective_field | trigger_objective_info score | blowing up an objective inside the field adds its "score" (mp_sub's "the Axis Submarine" is forced to 15) | game | missing | rank 2:  |
+| score.dynamite_plant | dynamite destroys objective | +5 to the planter | game | done | `rtcw/server/rtcw_match_tools.hpp` |
+| score.dynamite_defuse | dynamite defused at objective | +5 | game | done | `rtcw/server/rtcw_match_tools.hpp` |
+| score.objective_field | trigger_objective_info score | blowing up an objective inside the field adds its "score" (mp_sub's "the Axis Submarine" is forced to 15) | game | done | `rtcw/server/rtcw_match_grounds.hpp` |
 | score.flagonly | trigger_flagonly score | delivering the objective into the field adds its "score" (default 20) | game | missing | rank 2:  |
 | score.health_ammo | packs picked up by teammates | +1 per 4th health-pack pickup (medic) or per 3rd ammo-pack pickup (LT) | game | missing | rank 2:  |
 | score.target_score | target_score | adds its count to the activator | game | missing | rank 3:  |
@@ -474,14 +474,14 @@ Damage is per bullet or per blast (MP table; SP values in brackets). Spread is M
 | wp.flamethrower | Flamethrower | soldier: 200 fuel; flame chunks collide on the server; range 2500 in MP (850 SP); does not work underwater; sets players burning | game | missing | rank 1:  |
 | wp.grenade_axis | Stielhandgranate (Axis grenade) | 250 damage, blast radius 250 [100/150]; cookable fuse, thrown or dropped on death if held; soldiers 4, engineers 8, medics/LT 1 | game | missing | rank 1:  |
 | wp.grenade_allied | Pineapple grenade (Allied) | same numbers as the Axis grenade [80] | game | missing | rank 1:  |
-| wp.dynamite | Dynamite | engineer: thrown "Dynamite is set, but NOT armed!"; unarmed sinks away after 15 s; armed fuse 30 s; 600 damage, radius 600; cannot be shot in MP | game | missing | rank 1:  |
+| wp.dynamite | Dynamite | engineer: thrown "Dynamite is set, but NOT armed!"; unarmed sinks away after 15 s; armed fuse 30 s; 600 damage, radius 600; cannot be shot in MP | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
 | wp.pliers | Pliers | engineer: arm/disarm dynamite, repair MG42 (see Class tools) | game | missing | rank 1:  |
-| wp.syringe | Syringe | medic: revive (10 per life, refunded on a miss) | game | missing | rank 1:  |
+| wp.syringe | Syringe | medic: revive (10 per life, refunded on a miss) | game | done | `rtcw/server/rtcw_match_tools.hpp` |
 | wp.medkit | Medkit (health packs) | medic: throws "Med Health" packs on charge | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | wp.ammo | Ammo packs | lieutenant: throws "Ammo Pack" on charge | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | wp.binoculars | Binoculars | lieutenant: zoom view; artillery call target | game | missing | rank 1:  |
-| wp.arty | Artillery call | lieutenant: binocular-aimed artillery (see Class tools) | game | missing | rank 1:  |
-| wp.smoke | Smoke grenade (airstrike marker) | lieutenant: marks the airstrike spot; 140 damage if it lands on someone | game | missing | rank 1:  |
+| wp.arty | Artillery call | lieutenant: binocular-aimed artillery (see Class tools) | game | done | `rtcw/server/rtcw_match_strikes.hpp` |
+| wp.smoke | Smoke grenade (airstrike marker) | lieutenant: marks the airstrike spot; 140 damage if it lands on someone | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
 | wp.headshot | headshots | pistols, SMGs, Mauser and sniper hit the head for double damage, at least 50; first headshot knocks the helmet off; any hit over 190 gibs at once in MP | game | done | `rtcw/server/rtcw_match_harm.hpp` |
 
 ## Player movement: multiplayer differences (bg_pmove as MP runs it)
@@ -495,7 +495,7 @@ Damage is per bullet or per blast (MP table; SP values in brackets). Spread is M
 | move.jump_cost | jump costs stamina in MP | each jump takes 2500 stamina; a new jump is refused within 850 ms of the last | game | missing | rank 1:  |
 | move.heavy_slow | heavy weapons slow you | holding the Venom or Panzerfaust halves speed; the flamethrower cuts it to 70% (only while held) | game | missing | rank 1:  |
 | move.lean | leaning | lean left/right up to 28 units over 200 ms (back in 300 ms), stopped by walls; no strafing while leaned; not while firing or throwing dynamite; grenades can't be thrown leaning | game | missing | rank 1:  |
-| move.lock | locked while getting up | a revived player is frozen (2.1 s get-up) and limbo players can't move | game | missing | rank 2:  |
+| move.lock | locked while getting up | a revived player is frozen (2.1 s get-up) and limbo players can't move | game | done | `rtcw/server/rtcw_match.hpp` |
 | move.limbo | limbo movement | a limbo player has no body; their view follows a teammate | game | done | `rtcw/server/rtcw_match.hpp` |
 | move.pistol_semi | semi-automatic pistols | in MP the Luger and Colt refire as fast as the trigger is released and pressed (within 150 ms of the cycle) | game | missing | rank 2:  |
 | move.panzer_charge | Panzerfaust needs a full bar | it won't fire until the soldier (or LT) charge time has passed since the last class use; after firing, Panzerfaust, smoke and dynamite switch away (no ammo event) | game | missing | rank 1:  |
@@ -519,7 +519,7 @@ Only classnames that exist only in the MP game, or that the MP game spawns or ru
 | ent.team_WOLF_objective | team_WOLF_objective | a spawn area a player can pick in the limbo menu; key "description" (default "WARNING: No objective description set"); its place and team go into the spawn-target config strings, at most 16 | game | missing | rank 1:  |
 | ent.team_WOLF_checkpoint | team_WOLF_checkpoint | a capturable flag on a pole; spawnflags SPAWNPOINT, CP_HOLD, AXIS_ONLY, ALLIED_ONLY; needs a scriptname (error otherwise); touching it swings it to your team with a sound ("noise", default door6_open); fires axis_capture/allied_capture; the spawnpoint kind toggles the spawns it targets | game | missing | rank 1:  |
 | ent.info_player_checkpoint | info_player_checkpoint | MP-only spawn point owned by a checkpoint flag: active for whichever team holds it | game | missing | rank 1:  |
-| ent.trigger_objective_info | trigger_objective_info | a brush round an objective: spawnflags AXIS_OBJECTIVE, ALLIED_OBJECTIVE; key "track" (mandatory, error otherwise) is the name the HUD shows when you stand in it ("You are near ..."); key "score"; at most 16; puts an explosive indicator on the map when it guards a dynamite target | game | missing | rank 1:  |
+| ent.trigger_objective_info | trigger_objective_info | a brush round an objective: spawnflags AXIS_OBJECTIVE, ALLIED_OBJECTIVE; key "track" (mandatory, error otherwise) is the name the HUD shows when you stand in it ("You are near ..."); key "score"; at most 16; puts an explosive indicator on the map when it guards a dynamite target | game | done | `rtcw/server/rtcw_match_grounds.hpp` |
 | ent.trigger_flagonly | trigger_flagonly | a brush that fires only for a carrier of the enemy's objective; spawnflags RED_FLAG, BLUE_FLAG; key "score" (default 20) to the carrier; uses its targets and fires the script "death" | game | missing | rank 1:  |
 | ent.trigger_concussive_dust | trigger_concussive_dust | MP-only brush that throws a concussion dust effect on clients when triggered | game | missing | rank 3:  |
 | ent.script_multiplayer | script_multiplayer | the map's game-manager entity; must carry scriptname "game_manager" (error otherwise; only one); runs the map's MP script (spawn, timelimit_hit, objective events) | game | missing | rank 1:  |
@@ -626,12 +626,12 @@ Text in square brackets [lof] and [lon] inside the original strings are translat
 | msg.flag.returned | cp "Axis have returned the objective!" / "Allies have returned the objective!" | to everyone when a dropped objective times out home | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | msg.flag.held | cp "Flag will be held in %i seconds!" | to the capturer of a checkpoint with a hold time | game | missing | rank 1:  |
 | msg.ctf | "%s got the %s flag!", "%s captured the %s flag!", "%s returned the %s flag!", "The %s flag has returned!", "%s fragged %s's flag carrier!", "%s defends ...", "%s gets an assist for fragging the %s flag carrier!", "Don't know what team the flag is on." | Q3 CTF prints kept in the MP code for g_gametype 4 | game | missing | rank 3: our q3 module has the Q3 ones |
-| msg.revived | cp "You have been revived by %s!" | to a revived player | game | missing | rank 1:  |
+| msg.revived | cp "You have been revived by %s!" | to a revived player | game | done | `rtcw/server/rtcw_match_tools.hpp` |
 | msg.mg42 | cp "You have repaired the MG42!" | to the engineer who repairs a gun | game | missing | rank 1:  |
-| msg.dyn.arming | cp "Arming dynamite..." | to the engineer while arming | game | missing | rank 1:  |
-| msg.dyn.armed | cp "Dynamite is now armed with a 30 second timer!" | to the engineer when armed | game | missing | rank 1:  |
-| msg.dyn.defusing | cp "Defusing dynamite..." | to the engineer while defusing | game | missing | rank 1:  |
-| msg.dyn.disarmed | cp "Axis engineer disarmed the Dynamite!" / "Allied engineer disarmed the Dynamite!" | to everyone when dynamite is defused | game | missing | rank 1:  |
+| msg.dyn.arming | cp "Arming dynamite..." | to the engineer while arming | game | done | `rtcw/server/rtcw_match_tools.hpp` |
+| msg.dyn.armed | cp "Dynamite is now armed with a 30 second timer!" | to the engineer when armed | game | done | `rtcw/server/rtcw_match_tools.hpp` |
+| msg.dyn.defusing | cp "Defusing dynamite..." | to the engineer while defusing | game | done | `rtcw/server/rtcw_match_tools.hpp` |
+| msg.dyn.disarmed | cp "Axis engineer disarmed the Dynamite!" / "Allied engineer disarmed the Dynamite!" | to everyone when dynamite is defused | game | done | `rtcw/server/rtcw_match_tools.hpp` |
 | msg.team.locked | cp "You cannot switch during a match, please wait until the round ends." | g_noTeamSwitching refuses a switch | game | missing | rank 2:  |
 | msg.team.full | cp "The Axis has too many players." / "The Allies have too many players." | team balance refuses a join (g_teamForceBalance) | game | missing | rank 1:  |
 | msg.team.lives | cp "You can't switch teams because you are out of lives." | max lives | game | missing | rank 2:  |
@@ -737,7 +737,7 @@ Lines read "<victim> <message> <killer><message2>" in the notify area; the wordi
 | cs.targeteffect | target effect (35) | effect state | game | missing | rank 3:  |
 | cs.wolfinfo | MP: wolf info (36) | the cvars flagged for it: g_nextTimeLimit, g_currentRound, gamestate | game | missing | rank 1:  |
 | cs.spawntargets | MP: spawn targets (16 slots after the particles block) | each team_WOLF_objective's description, place and team for the limbo menu's spawn picker (key spawn_targ) | game | missing | rank 1:  |
-| cs.oid_triggers | MP: objective triggers (16 slots) | each trigger_objective_info's track name, for the HUD's "near objective" text | game | missing | rank 1:  |
+| cs.oid_triggers | MP: objective triggers (16 slots) | each trigger_objective_info's track name, for the HUD's "near objective" text | game | done | `rtcw/server/rtcw_match_grounds.hpp` |
 
 ## MP bots (botai): what a player sees
 

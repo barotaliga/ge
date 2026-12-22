@@ -56,6 +56,13 @@ constexpr RtcwCharge kCharges[] = {
      .aside = 10,
      .burst_death = kRtcwDeathRocketSplash,
      .strike_death = kRtcwDeathRocket},
+    // The lieutenant's marker: what it calls down is not its own burst.
+    {.weapon = kRtcwMpWeaponSmokeGrenade,
+     .name = "smoke",
+     .blast = 140,
+     .reach = 140,
+     .speed = 900,
+     .aside = 20},
 };
 
 }  // namespace

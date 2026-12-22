@@ -25,6 +25,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_cheats.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_grounds.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
@@ -519,8 +520,8 @@ void spawn_block(RtcwGameRules& r, const RtcwSpEntity& e) {
     g3::space_link(r.space, ent);
   } else if (e.item > 0) {
     rtcw_item_spawn(r, e);
-  } else if (!rtcw_break_spawn(r, e) && !rtcw_switch_spawn(r, e) && !rtcw_fitting_spawn(r, e) &&
-             !rtcw_device_spawn(r, e) && !rtcw_swarm_spawn(r, e)) {
+  } else if (!rtcw_ground_spawn(r, e) && !rtcw_break_spawn(r, e) && !rtcw_switch_spawn(r, e) &&
+             !rtcw_fitting_spawn(r, e) && !rtcw_device_spawn(r, e) && !rtcw_swarm_spawn(r, e)) {
     rtcw_furniture_spawn(r, e);
   }
 }
@@ -580,6 +581,7 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
   rtcw_doors_finish(r.door_parts, r.game.ents.data(), named, time);
   rtcw_door_noises_known(r);
   settle_doors(r);
+  rtcw_grounds_marked(r);
   if (!multi) {
     const RtcwScriptFile entity_file(RtcwScriptKind::kEntity, "maps/" + set.map_name + ".script",
                                      set.entity_script);

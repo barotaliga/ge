@@ -77,17 +77,20 @@ RtcwFlight thrown(const RtcwGameRules& r, int32_t slot, const gc::RtcwCharge& ch
 }  // namespace
 
 bool rtcw_match_launch(RtcwGameRules& r, int32_t slot) {
-  constexpr int32_t kRocketMs = 20000, kUnlitMs = 2500, kUnarmedMs = 16500;
+  constexpr int32_t kRocketMs = 20000, kUnlitMs = 2500, kUnarmedMs = 16500, kCallsMs = 4000;
   constexpr float kKick = 64;
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   const gc::RtcwCharge* charge = gc::rtcw_mp_charge(ps.weapon);
   if (!charge) return false;
   const int32_t now = r.game.level_time;
+  const bool smoke = charge->weapon == gc::kRtcwMpWeaponSmokeGrenade;
+  if (smoke && now - ps.class_weapon_time < r.set.lieutenant_charge_ms / 2) return true;
   RtcwMissileInAir m;
   m.charge = charge;
   m.load = {charge->thrown ? 0 : charge->blast, charge->blast, charge->reach, charge->speed};
   m.shooter = slot;
-  if (!charge->thrown || charge->laid) ps.class_weapon_time = now;  // the charge bar, empty
+  if (!charge->thrown || charge->laid || smoke)
+    ps.class_weapon_time = now;  // the charge bar, empty
   if (!charge->thrown) {
     const sh::ViewAxes look =
         sh::angle_vectors({ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]});
@@ -103,11 +106,15 @@ bool rtcw_match_launch(RtcwGameRules& r, int32_t slot) {
   const RtcwFlight go = thrown(r, slot, *charge);
   const int32_t left = std::exchange(ps.grenade_time_left, 0);
   m.unarmed = charge->laid;
-  m.bursts_ms = now + (charge->laid ? kUnarmedMs : left != 0 ? left : kUnlitMs);
+  m.calls = smoke;
+  m.bursts_ms = now + (smoke ? kCallsMs : charge->laid ? kUnarmedMs : left != 0 ? left : kUnlitMs);
   RtcwEnt& e = rtcw_missile_send(r, m, go);
+  if (smoke) {
+    e.s.other_entity2 = r.seats[size_t(slot)].team == kRtcwTeamAxis ? 1 : 0;  // its colour
+    rtcw_match_hears(r, e.r.origin, 0, "sound/multiplayer/airstrike_01.wav");
+  }
   if (!charge->laid) return true;
-  constexpr int32_t kUnarmedTeam = 4;  // added to the side's own number until it is armed
-  e.s.team = r.seats[size_t(slot)].team + kUnarmedTeam;
+  e.s.team = r.seats[size_t(slot)].team + kRtcwUnarmedTeam;
   e.r.mins = {-12, -12, 0};
   e.r.maxs = {12, 12, 20};
   ge::gen3::space_link(r.space, e);

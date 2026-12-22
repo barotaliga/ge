@@ -69,6 +69,26 @@ struct RtcwMatchCall {
   std::string_view script, word;
 };
 
+// A box round an objective (rtcw_match_grounds.hpp).
+struct RtcwGround {
+  int32_t entity = 0;
+  int32_t side = 0;   // whose it is to hold; 0: nobody's
+  int32_t worth = 0;  // to whoever blows it up
+  std::string name, target;
+  int32_t mark = -1;  // the entity that shows where it is
+  bool gone = false;  // blown up
+};
+
+// A bomb or a round on its way down (rtcw_match_strikes.hpp).
+struct RtcwShell {
+  sh::Vec3f at;
+  int32_t lands_ms = 0;  // level time
+  int32_t shooter = 0;
+  bool axis = false;
+  bool spots = false;     // the spotter's round: a small burst, and trails of smoke
+  bool whistles = false;  // it is still to be heard coming
+};
+
 struct RtcwMatch {
   std::array<RtcwMatchPlayer, kRtcwGameClients> players{};
   std::vector<RtcwObjectivePlace> places;
@@ -77,6 +97,8 @@ struct RtcwMatch {
   std::array<int32_t, 8> laid_at{};  // when each body was laid; 0: none there
   int32_t next_body = 0;
   std::vector<RtcwMatchCall> calls;  // this frame's
+  std::vector<RtcwGround> grounds;
+  std::vector<RtcwShell> shells;
 };
 
 // The entities the fallen lie in: the first eight after the players'.
@@ -99,6 +121,10 @@ bool rtcw_match_in_limbo(const RtcwGameRules& r, int slot);
 bool rtcw_match_watch(RtcwGameRules& r, int slot, int32_t pressed);
 // A living player's command of `ms`: healing and what wears off by the second.
 void rtcw_match_lived(RtcwGameRules& r, int slot, int32_t ms);
+// The dead `slot` stands up where it lies, with all it carried and half its health.
+void rtcw_match_revive(RtcwGameRules& r, int slot);
+// `file` to every client's ears, for the players of `team`.
+void rtcw_match_hears(RtcwGameRules& r, sh::Vec3f at, int32_t team, std::string_view file);
 // Each frame, before the players are shown: waves, those followed, the bodies.
 void rtcw_match_frame(RtcwGameRules& r);
 // Whether `slot` has no entity of its own to show: it follows another, or waits.

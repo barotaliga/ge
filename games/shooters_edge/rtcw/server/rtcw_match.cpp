@@ -22,6 +22,7 @@
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_spots.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_strikes.hpp"
 
 namespace shooters_edge::server {
 
@@ -111,23 +112,13 @@ int leader(const RtcwGameRules& r, int watcher, size_t place) {
   return place < rank.size() ? rank[place] : -1;
 }
 
-// A body on its side's ground, dressed as what it asked for. `kept` goes with it.
-void stand_up(RtcwGameRules& r, int slot, const std::array<int32_t, gc::kRtcwListEntries>& kept) {
-  RtcwSeat& seat = r.seats[size_t(slot)];
+// The body of `slot` anew at `spot`, dressed as what it plays. `kept` goes with it.
+void dress(RtcwGameRules& r, int slot, const RtcwSpot* spot,
+           const std::array<int32_t, gc::kRtcwListEntries>& kept) {
+  const RtcwSeat& seat = r.seats[size_t(slot)];
   RtcwMatchPlayer& f = fighter_of(r, slot);
-  const bool redress = f.play_as != f.next_class || f.skin != f.next_skin;
-  f.play_as = f.next_class;
-  f.gun = f.next_gun;
-  f.skin = f.next_skin;
-  f.watching = RtcwWatching::kNone;
-  f.follows = -1;
-  f.past_second = 0;
-  if (redress)
-    rtcw_set_text(r, rtcw_player_text(r.set.release) + slot, rtcw_match_player_text(r, slot));
   const int32_t flags = state_of(r, slot).entity_flags;
-
-  rtcw_appear(r, slot, rtcw_match_spot(r, seat.team, f.first_body, f.objective), false);
-  f.first_body = false;
+  rtcw_appear(r, slot, spot, false);
   gc::RtcwPlayerState& ps = state_of(r, slot);
   std::ranges::copy(kept, std::begin(ps.persistant));
   ps.persistant[kRtcwKeptTeam] = seat.team;
@@ -143,6 +134,24 @@ void stand_up(RtcwGameRules& r, int slot, const std::array<int32_t, gc::kRtcwLis
   ps.powerups[gc::kRtcwPowerInvulnerable] = r.game.level_time + kGuardedMs;
   ps.stats[gc::kRtcwStatHealth] = ps.stats[gc::kRtcwStatMaxHealth] =
       gc::rtcw_mp_health(medics_of(r, seat.team));
+}
+
+// A body on its side's ground, dressed as what it asked for.
+void stand_up(RtcwGameRules& r, int slot, const std::array<int32_t, gc::kRtcwListEntries>& kept) {
+  const RtcwSeat& seat = r.seats[size_t(slot)];
+  RtcwMatchPlayer& f = fighter_of(r, slot);
+  const bool redress = f.play_as != f.next_class || f.skin != f.next_skin;
+  f.play_as = f.next_class;
+  f.gun = f.next_gun;
+  f.skin = f.next_skin;
+  f.watching = RtcwWatching::kNone;
+  f.follows = -1;
+  f.past_second = 0;
+  if (redress)
+    rtcw_set_text(r, rtcw_player_text(r.set.release) + slot, rtcw_match_player_text(r, slot));
+  const RtcwSpot* spot = rtcw_match_spot(r, seat.team, f.first_body, f.objective);
+  f.first_body = false;
+  dress(r, slot, spot, kept);
   rtcw_show_player(r, slot, true);
 }
 
@@ -316,6 +325,44 @@ void rtcw_match_give_up(RtcwGameRules& r, int slot) {
   rtcw_match_die(r, {.target = slot, .attacker = slot, .cause = gc::kRtcwMpDeathSuicide});
 }
 
+void rtcw_match_revive(RtcwGameRules& r, int slot) {
+  constexpr int32_t kRisesMs = 2100;
+  constexpr float kStanding = 48;
+  const gc::RtcwPlayerState was = state_of(r, slot);
+  std::array<int32_t, gc::kRtcwListEntries> kept{};
+  std::ranges::copy(was.persistant, kept.begin());
+  RtcwSpot here;
+  here.origin = {was.origin[0], was.origin[1], was.origin[2]};
+  here.angles = {0, float(was.stats[gc::kRtcwStatDeadYaw]), 0};
+  dress(r, slot, &here, kept);
+  gc::RtcwPlayerState& ps = state_of(r, slot);
+  std::ranges::copy(was.origin, std::begin(ps.origin));
+  std::ranges::copy(was.weapons, std::begin(ps.weapons));
+  std::ranges::copy(was.ammo, std::begin(ps.ammo));
+  std::ranges::copy(was.ammo_clip, std::begin(ps.ammo_clip));
+  ps.weapon = was.weapon;
+  ps.weapon_state = was.weapon_state;
+  ps.class_weapon_time = was.class_weapon_time;
+  ps.entity_flags |= was.entity_flags & kRtcwFlagHatOff;
+  ps.stats[gc::kRtcwStatHealth] = was.stats[gc::kRtcwStatMaxHealth] / 2;
+  const RtcwTrace room = g3::space_trace(
+      r.space, r.game.ents.data(), here.origin, {ps.mins[0], ps.mins[1], ps.mins[2]},
+      {ps.maxs[0], ps.maxs[1], kStanding}, here.origin, slot, gc::kRtcwMaskPlayerSolid);
+  if (room.all_solid) ps.move_flags |= gc::kRtcwFlagDucked;
+  ps.move_time = kRisesMs;
+  rtcw_anims_event(r.game.anims, ps, gc::kRtcwEventRevive, false, true);
+  ps.move_flags |= gc::kRtcwFlagTimeLoad;  // it is held in place while it gets up
+  rtcw_show_player(r, slot, true);
+  r.game.ents[size_t(slot)].s.effect_times[2] = r.game.level_time;
+}
+
+void rtcw_match_hears(RtcwGameRules& r, sh::Vec3f at, int32_t team, std::string_view file) {
+  RtcwEnt& told = rtcw_tell(r, at, kRtcwSpEventSoundAll);
+  told.s.event_parm = rtcw_file_number(r, kRtcwSpTextSounds, file);
+  told.s.team = team;
+  told.r.sv_flags |= kRtcwSvBroadcast;
+}
+
 void rtcw_match_to_limbo(RtcwGameRules& r, int slot, bool leave_body) {
   if (rtcw_match_in_limbo(r, slot)) return;
   gc::RtcwPlayerState& ps = state_of(r, slot);
@@ -382,6 +429,7 @@ void rtcw_match_frame(RtcwGameRules& r) {
   rtcw_match_tell_places(r);
   rtcw_match_bodies_frame(r);
   rtcw_match_items_frame(r);
+  rtcw_match_strikes_frame(r);
   for (int slot = 0; slot < int(r.seats.size()); ++slot) {
     RtcwSeat& seat = r.seats[size_t(slot)];
     if (seat.state != RtcwSeatState::kPlaying) continue;

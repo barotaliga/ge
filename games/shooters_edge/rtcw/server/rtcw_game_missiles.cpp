@@ -17,7 +17,9 @@
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_barrels.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_grounds.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_missiles.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_strikes.hpp"
 #include "shooters_edge/rtcw/server/rtcw_missile_path.hpp"
 
 namespace shooters_edge::server {
@@ -84,6 +86,9 @@ void burst(RtcwGameRules& r, RtcwMissileInAir& m, sh::Vec3f at, int32_t spared) 
   g3::space_link(r.space, e);
   constexpr float kShakes = 4;  // times the harm in its middle
   const float shakes = kShakes * float(m.load.blast);
+  const bool planted = m.charge->laid && !r.game.single(), smoke = m.charge->burst_death == 0;
+  const int32_t planter = m.shooter, side = e.s.team;
+  const sh::Vec3f lo = e.r.absmin, hi = e.r.absmax;
   // The blast may set off others, and so add to nothing here: `m` is not used after it.
   rtcw_blast(r, {.at = at,
                  .shooter = m.shooter,
@@ -92,7 +97,8 @@ void burst(RtcwGameRules& r, RtcwMissileInAir& m, sh::Vec3f at, int32_t spared) 
                  .cause = m.charge->burst_death,
                  .missile = m.entity,
                  .spared = spared});
-  if (!r.game.single()) rtcw_match_shake(r, at, shakes);
+  if (!r.game.single() && !smoke) rtcw_match_shake(r, at, shakes);
+  if (planted) rtcw_grounds_blown(r, lo, hi, side, planter);
 }
 
 void burn_out(RtcwGameRules& r, RtcwMissileInAir& m) {
@@ -136,7 +142,7 @@ void bounce(RtcwGameRules& r, RtcwMissileInAir& m, RtcwFlight& flight, const Rtc
   e.s.pos = flight.path;
   e.r.origin = flight.at;
   if (goes) {
-    if (!met.start_solid && !rtcw_is_body(r, met.entity))
+    if (!met.start_solid && !m.trail && !rtcw_is_body(r, met.entity))
       rtcw_tell_on(r, e, m.lid ? kRtcwSpEventLidBounce : kRtcwSpEventBounce,
                    m.lid ? 0 : met.surface_flags >> kSurfaceKinds);
     return;
@@ -197,7 +203,11 @@ bool go_on(RtcwGameRules& r, RtcwMissileInAir& m) {
     e.s.ground_entity = gc::kRtcwEntityNone;
   }
   if (r.game.level_time < m.bursts_ms) return true;
-  if (m.lid) return false;
+  if (m.lid || m.trail) return false;
+  if (m.calls) {
+    rtcw_match_call_bombs(r, m);
+    return true;
+  }
   burn_out(r, m);
   return true;
 }
@@ -330,6 +340,12 @@ void rtcw_missiles_frame(RtcwGameRules& r) {
     m.entity = -1;
   }
   std::erase_if(r.missiles, [](const RtcwMissileInAir& m) { return m.entity < 0; });
+}
+
+RtcwMissileInAir* rtcw_missile_at(RtcwGameRules& r, int32_t entity) {
+  for (RtcwMissileInAir& m : r.missiles)
+    if (m.entity == entity && m.burst_at < 0) return &m;
+  return nullptr;
 }
 
 bool rtcw_missile_shot(RtcwGameRules& r, int32_t entity, int32_t damage) {
