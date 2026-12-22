@@ -83,6 +83,7 @@ void burst(RtcwGameRules& r, RtcwMissileInAir& m, sh::Vec3f at, int32_t spared) 
                  .damage = m.load.blast,
                  .reach = m.load.reach,
                  .cause = m.charge->burst_death,
+                 .missile = m.entity,
                  .spared = spared});
 }
 
@@ -104,6 +105,7 @@ void strike(RtcwGameRules& r, RtcwMissileInAir& m, const RtcwTrace& met, sh::Vec
                   .at = met.end,
                   .damage = m.load.strike,
                   .cause = m.charge->strike_death,
+                  .inflictor = m.entity,
                   .blast = true});
     rtcw_tell_on(r, e, kRtcwSpEventMissileHit, byte_of(met.normal));
     e.s.other_entity = met.entity;
@@ -313,6 +315,7 @@ void rtcw_blast(RtcwGameRules& r, const RtcwBlast& blast) {
                   .at = blast.at,
                   .damage = damage,
                   .cause = blast.cause,
+                  .inflictor = blast.missile,
                   .blast = true});
   }
 }

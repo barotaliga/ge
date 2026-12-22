@@ -16,6 +16,7 @@
 #include "brush/trace.hpp"
 #include "brush/write.hpp"
 #include "check.hpp"
+#include "rtcw_test_figure.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
@@ -289,4 +290,34 @@ TEST(a_zombie_shot_down_gets_up_and_can_be_shot_down_again) {
   sv::rtcw_harm(*t.rules, blow);
   CHECK(t.health(1) <= 0 && t.ent(1).r.contents != gc::kRtcwBody);
   CHECK(c.lives[1].rises_at == 0);
+}
+
+// Facing along x: the head, the belly, the right shoulder and the left knee.
+TEST(the_part_a_round_struck) {
+  const auto part = [](ge::shooter::Vec3f at) {
+    return sv::rtcw_part_struck({100, 0, 24}, 180, {100 + at.x, at.y, 24 + at.z});
+  };
+  CHECK(part({-10, 0, 40}) == 1);
+  CHECK(part({-10, 0, 9}) == 3);
+  CHECK(part({-10, 12, 26}) == 5);
+  CHECK(part({-10, -6, -14}) == 8);
+}
+
+// Bodies wear their figures: the player falls with its death clip, and a clip's sound is heard
+// from the body that played it.
+TEST(bodies_play_their_scripts_when_hurt_and_killed) {
+  Range t;
+  sv::RtcwBodyAnims& anims = t.rules->game.anims;
+  anims.files = rtcw_figure::files();
+  sv::rtcw_anims_wear(anims, 0, "guard");
+  CHECK(t.ps(0).ai_state == gc::kRtcwCombat);
+  sv::rtcw_anims_event(anims, t.ps(0), gc::kRtcwEventPain, false, true);
+  const int32_t before = t.ps(0).event_sequence;
+  sv::rtcw_rules_frame(*t.rules, 1050);
+  CHECK(anims.sounds.empty() && t.ps(0).event_sequence > before);
+  CHECK(t.rules->texts[size_t(sv::kRtcwSpTextSounds) + 1] == "ouch");
+  t.ps(0).legs_timer = t.ps(0).torso_timer = 0;
+  sv::rtcw_kill(*t.rules, 0, 0);
+  const int32_t fell = rtcw_figure::clip(t.ps(0).legs_anim);
+  CHECK(fell == rtcw_figure::kFallBack || fell == rtcw_figure::kFallAhead);
 }

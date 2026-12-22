@@ -49,21 +49,6 @@ int32_t number_of(const RtcwSpEntity& e, std::string_view key, int32_t otherwise
   return text.empty() ? otherwise : std::atoi(std::string(text).c_str());
 }
 
-// The number a client loads the file `name` by, from the texts after `first`.
-int32_t file_number(RtcwGameRules& r, int32_t first, std::string_view name) {
-  constexpr int32_t kMost = 256;
-  for (int32_t n = 1; n < kMost; ++n) {
-    const int32_t at = first + n;
-    std::string& text = r.texts[size_t(at)];
-    if (text == name) return n;
-    if (!text.empty()) continue;
-    text = name;
-    r.texts_changed.push_back(at);
-    return n;
-  }
-  return 0;
-}
-
 RtcwBreakable* find(RtcwBreaks& breaks, int32_t entity) {
   for (RtcwBreakable& b : breaks.all)
     if (b.entity == entity && b.state != RtcwBreakState::kGone) return &b;
@@ -194,7 +179,7 @@ bool rtcw_break_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
   ent.s.type = kRtcwTypeBreakable;
   if ((e.spawnflags & kShader) != 0) ent.s.flags |= kFlagOwnShader;
   if (!e.model2.empty()) {
-    ent.s.model2 = file_number(r, kRtcwSpTextModels, e.model2);
+    ent.s.model2 = rtcw_file_number(r, kRtcwSpTextModels, e.model2);
     ent.s.effect_times[2] = number_of(e, "numLivingFrames", 0);
     ent.s.density = number_of(e, "numDeadFrames", 0);
   }
@@ -204,7 +189,7 @@ bool rtcw_break_spawn(RtcwGameRules& r, const RtcwSpEntity& e) {
                                  : stuff < kStuff.size() ? kStuff[stuff].sound
                                                          : std::string_view{};
   if (!sound.empty() && !g3::same_word(sound, "nosound"))
-    ent.s.light_intensity = file_number(r, kRtcwSpTextSounds, sound);
+    ent.s.light_intensity = rtcw_file_number(r, kRtcwSpTextSounds, sound);
   if ((e.spawnflags & kUnseen) != 0) {
     b.state = RtcwBreakState::kUnseen;
     g3::space_unlink(r.space, ent);
@@ -259,6 +244,11 @@ void rtcw_use_entity(RtcwGameRules& r, int32_t entity, int32_t user) {
     r.breaks.doors.push_back({entity, user});
   } else if (e.spawn == kRtcwSpawnTargetEffect) {
     effect(r, e, user);
+  } else if (rtcw_item_use(r, entity)) {
+    return;
+  } else if (e.spawn == kRtcwSpawnScriptMover || e.spawn == kRtcwSpawnAiTrigger) {
+    // One that waited is there from now on.
+    g3::space_link(r.space, r.game.ents[size_t(entity)]);
   } else if (e.spawn != kRtcwSpawnInfoNotnull) {
     ++r.breaks.unanswered;
   }
