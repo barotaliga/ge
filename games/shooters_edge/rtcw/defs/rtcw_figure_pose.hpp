@@ -62,9 +62,12 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "gen3/lod_model.hpp"
 #include "morph/bone_model.hpp"
+#include "morph/model.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_anim_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_load.hpp"
@@ -104,6 +107,11 @@ struct RtcwMesh {
 struct RtcwPosedFigure {
   std::vector<RtcwMesh> meshes;
 };
+
+// One more model among the figure's meshes, between two of its frames and standing at `at`: `part`
+// names them (the player's own weapon, client/rtcw_held.hpp).
+void add_rtcw_model(const gen3::LodModel& model, const morph::FramePair& frames,
+                    const morph::TagPose& at, std::string_view part, RtcwPosedFigure* out);
 
 void pose_rtcw_figure(const RtcwFigure& figure, const RtcwFigurePose& pose, RtcwPosedFigure* out);
 

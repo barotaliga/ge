@@ -30,7 +30,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 |---|---|---|---|---|---|
 | cvar.cg_ignore | cg_ignore "0" (none) | debugging switch that ignores client game frames (does nothing visible) | game | missing | rank 3: no RTCW client game; cvar not registered |
 | cvar.cg_autoswitch | cg_autoswitch "2" (archive) | switch to a newly picked-up weapon (0 off, 1 always, 2 only if better) | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
-| cvar.cg_drawGun | cg_drawGun "1" (archive) | draw the first-person weapon | game | missing | rank 1: no RTCW client game; cvar not registered |
+| cvar.cg_drawGun | cg_drawGun "1" (archive) | draw the first-person weapon | game | partial | rtcw/client/rtcw_held.hpp: decided there; the window does not call it yet |
 | cvar.cg_drawGamemodels | cg_drawGamemodels "1" (cheat) | draw the map's static game models (cheat) | game | missing | rank 1: no RTCW client game; cvar not registered |
 | cvar.cg_drawFPGun | cg_drawFPGun "1" (archive) | draw the held weapon in first person (separate from the 2D off switch) | game | missing | rank 1: no RTCW client game; cvar not registered |
 | cvar.cg_gun_frame | cg_gun_frame "0" (temp) | force the held weapon to one animation frame (testing) | game | missing | rank 3: no RTCW client game; cvar not registered |
@@ -83,9 +83,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_marktime | cg_marktime "20000"/"10000" (archive) | ms spent impact marks stay on walls | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_lagometer | cg_lagometer "1"/"0" (archive) | draw the network lagometer | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_railTrailTime | cg_railTrailTime "400" (archive) | ms a beam trail stays (beams, debug lines) | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_gunX | cg_gunX "0" (cheat) | held weapon offset forward (cheat) | game | missing | rank 3: no RTCW client game; cvar not registered |
-| cvar.cg_gunY | cg_gunY "0" (cheat) | held weapon offset sideways (cheat) | game | missing | rank 3: no RTCW client game; cvar not registered |
-| cvar.cg_gunZ | cg_gunZ "0" (cheat) | held weapon offset up (cheat) | game | missing | rank 3: no RTCW client game; cvar not registered |
+| cvar.cg_gunX | cg_gunX "0" (cheat) | held weapon offset forward (cheat) | game | partial | rtcw/client/rtcw_held.hpp: decided there; the window does not call it yet |
+| cvar.cg_gunY | cg_gunY "0" (cheat) | held weapon offset sideways (cheat) | game | partial | rtcw/client/rtcw_held.hpp: decided there; the window does not call it yet |
+| cvar.cg_gunZ | cg_gunZ "0" (cheat) | held weapon offset up (cheat) | game | partial | rtcw/client/rtcw_held.hpp: decided there; the window does not call it yet |
 | cvar.cg_centertime | cg_centertime "3"/"5" (cheat) | seconds a centre print stays on screen | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_runpitch | cg_runpitch "0.002" (archive) | view pitch change with speed | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_runroll | cg_runroll "0.005" (archive) | view roll with sideways speed | game | missing | rank 2: no RTCW client game; cvar not registered |
@@ -658,15 +658,15 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.mg42 | mg42 | mounted MG42: its own fire sounds, flash, barrel heat; shaken view in SP | game | missing | rank 1: no RTCW weapon visuals or sounds |
 | wv.monster_attacks | SP: monster attacks | AI-only attack weapons (no view model) | game | missing | rank 2: no RTCW weapon visuals or sounds |
 | wv.gauntlet | gauntlet | left over fist weapon (fstrun, fstatck) | game | missing | rank 2: no RTCW weapon visuals or sounds |
-| wv.weapon_cfg | weapon cfg | each weapon reads <weapon path>weapon.cfg: optional "newfmt", then first frame, length, fps for the idle 1-2, attack 1-2, last shot, drop, raise, reload 1-3, alt switch from/to animations | game | missing | rank 1: no RTCW weapon visuals |
-| wv.view_model | view model | first-person model built from the weapon and hand models with tagged parts (barrel, second barrel, hand) and per-weapon skins | game | missing | rank 1: no RTCW weapon visuals |
+| wv.weapon_cfg | weapon cfg | each weapon reads <weapon path>weapon.cfg: optional "newfmt", then first frame, length, fps for the idle 1-2, attack 1-2, last shot, drop, raise, reload 1-3, alt switch from/to animations | game | partial | rtcw/client/rtcw_held.hpp: decided there; the window does not call it yet |
+| wv.view_model | view model | first-person model built from the weapon and hand models with tagged parts (barrel, second barrel, hand) and per-weapon skins | game | partial | rtcw/client/rtcw_held.hpp: decided there; the window does not call it yet |
 | wv.world_model | world model | third-person weapon on the player's hand tag, and the item model on the ground | game | missing | rank 2: no RTCW weapon visuals |
-| wv.muzzle_flash | muzzle flash | muzzle flash model and dynamic light per weapon; none for silenced weapons | game | missing | rank 1: no RTCW weapon visuals |
+| wv.muzzle_flash | muzzle flash | muzzle flash model and dynamic light per weapon; none for silenced weapons | game | partial | rtcw/client/rtcw_held.hpp: decided there; the window does not call it yet |
 | wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | missing | rank 2: no RTCW weapon visuals |
 | wv.tracers | tracers | bullet tracers by chance (cg_tracerchance, width, speed, length) | game | missing | rank 2: no RTCW weapon visuals |
 | wv.impact_marks | impact marks | bullet and explosion marks by surface type, with sounds and sparks (cg_marktime) | game | missing | rank 2: no RTCW weapon visuals |
-| wv.recoil_sway | recoil sway | weapon kick on firing, bob and sway with movement, lag behind turns | game | missing | rank 1: no RTCW weapon visuals |
-| wv.alt_switch | alt switch | animated switch to the alternate weapon (silencer on/off, scope, rifle grenade, akimbo) | game | missing | rank 2: no RTCW weapon visuals |
+| wv.recoil_sway | recoil sway | weapon kick on firing, bob and sway with movement, lag behind turns | game | partial | rtcw/client/rtcw_held.hpp: decided there; the window does not call it yet |
+| wv.alt_switch | alt switch | animated switch to the alternate weapon (silencer on/off, scope, rifle grenade, akimbo) | game | partial | rtcw/client/rtcw_held.hpp: decided there; the window does not call it yet |
 | wv.scope_zoom | scope zoom | scoped weapons zoom by steps (cg_zoomStep*), zoom defaults per scope, zoom transition | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
 | wv.weapon_bank | weapon bank | weapon banks and cycling order used by weaponbank, weapnext, weapprev | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
 | wv.overheat | overheat | heat build-up on automatics and its HUD bar | game | missing | rank 2: no RTCW weapon visuals |
