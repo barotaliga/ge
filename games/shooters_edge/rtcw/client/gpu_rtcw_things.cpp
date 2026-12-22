@@ -1003,6 +1003,14 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   light_items(*scene, eye);
   air_.step(*scene, *tracer_, targets(*scene), eye, dice_);
   for (const RtcwTrailLight& l : air_.lights()) add_light(l.at, l.colour, l.reach);
+  for (const RtcwSpirits::Gloom& g : air_.glooms()) {
+    if (lights_.size() >= ba::kMostMovingLights) break;
+    ba::MovingLight& dark = lights_.emplace_back();
+    std::copy_n(g.at, 3, dark.origin);
+    dark.radius = g.reach;
+    std::fill_n(dark.colour, 3, g.depth);
+    dark.darkens = true;
+  }
   for (const RtcwBolts::Scorch& s : air_.scorches()) {
     RtcwMarkAsked mark{.kind = RtcwMarkKind::kShock, .half = 4};
     std::ranges::copy(s.at, std::begin(mark.at));

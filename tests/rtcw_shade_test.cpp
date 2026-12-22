@@ -68,7 +68,7 @@ TEST(who_has_no_shade) {
   passed.own = true;
   CHECK(shades(passed, 100).size() == 2);
   cl::RtcwShadeBody sunk = someone(gc::RtcwRelease::kSingle);
-  sunk.middle->at[2] = -10;
+  if (sunk.middle.has_value()) sunk.middle->at[2] = -10;
   CHECK(shades(sunk, 100).empty());
   std::vector<cl::RtcwShade> out;
   cl::shade_rtcw_body(someone(gc::RtcwRelease::kSingle), {}, {}, &out);  // no floor near

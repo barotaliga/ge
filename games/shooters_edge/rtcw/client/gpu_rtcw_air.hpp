@@ -49,6 +49,7 @@ class RtcwAirDrawn {
             std::span<const RtcwBoltTarget> targets, const RtcwGlowEye& eye, ge::core::Rng& dice);
   std::span<const RtcwTrailLight> lights() const { return lights_; }
   std::span<const RtcwSpirits::Shown> spirits() const { return spirits_.shown; }
+  std::span<const RtcwSpirits::Gloom> glooms() const { return spirits_.glooms; }
   std::span<const RtcwBolts::Scorch> scorches() const { return bolts_.scorches; }
   float shocked(int32_t entity, int32_t now_ms) const {
     return rtcw_shocked(bolts_, entity, now_ms);

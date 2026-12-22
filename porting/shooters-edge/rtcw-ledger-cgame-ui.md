@@ -416,8 +416,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.global_client_sound | MP: EV_GLOBAL_CLIENT_SOUND | play a sound only for one client | game | missing | rank 2: no RTCW client game event handling |
 | ev.bullet_hit_flesh | EV_BULLET_HIT_FLESH | bullet hit a body: blood, sound | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.bullet_hit_wall | EV_BULLET_HIT_WALL | bullet hit a wall: mark, sparks, sound; MP also ejects brass for others' shots | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
-| ev.mg42bullet_hit_flesh | MP: EV_MG42BULLET_HIT_FLESH | mounted MG42 bullet hit a body | game | missing | rank 2: no RTCW client game event handling |
-| ev.mg42bullet_hit_wall | MP: EV_MG42BULLET_HIT_WALL | mounted MG42 bullet hit a wall | game | missing | rank 2: no RTCW client game event handling |
+| ev.mg42bullet_hit_flesh | MP: EV_MG42BULLET_HIT_FLESH | mounted MG42 bullet hit a body | game | done | rtcw/client/rtcw_scene.cpp, rtcw_hits.cpp |
+| ev.mg42bullet_hit_wall | MP: EV_MG42BULLET_HIT_WALL | mounted MG42 bullet hit a wall | game | done | rtcw/client/rtcw_scene.cpp, rtcw_hits.cpp |
 | ev.missile_hit | EV_MISSILE_HIT | missile hit a body: explosion on the player | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.missile_miss | EV_MISSILE_MISS | missile hit a wall: explosion and mark | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | ev.missile_miss_small | EV_MISSILE_MISS_SMALL | small explosion on a wall | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
@@ -660,7 +660,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.gauntlet | gauntlet | left over fist weapon (fstrun, fstatck) | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | wv.weapon_cfg | weapon cfg | each weapon reads <weapon path>weapon.cfg: optional "newfmt", then first frame, length, fps for the idle 1-2, attack 1-2, last shot, drop, raise, reload 1-3, alt switch from/to animations | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | wv.view_model | view model | first-person model built from the weapon and hand models with tagged parts (barrel, second barrel, hand) and per-weapon skins | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
-| wv.world_model | world model | third-person weapon on the player's hand tag, and the item model on the ground | game | missing | rank 2: no RTCW weapon visuals |
+| wv.world_model | world model | third-person weapon on the player's hand tag, and the item model on the ground | game | done | rtcw/client/rtcw_figure_motion.cpp, gpu_rtcw_things.cpp, rtcw_scene.cpp |
 | wv.muzzle_flash | muzzle flash | muzzle flash model and dynamic light per weapon; none for silenced weapons | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp; the player's own: rtcw/client/rtcw_held.hpp |
 | wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | partial | rtcw/client/rtcw_spent.hpp: everybody else's; the viewer's own and cg_brassTime are not in yet |
 | wv.tracers | tracers | bullet tracers by chance (cg_tracerchance, width, speed, length) | game | partial | rtcw/client/rtcw_hits.cpp; no settings |
@@ -672,7 +672,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.overheat | overheat | heat build-up on automatics and its HUD bar | game | missing | rank 2: no RTCW weapon visuals |
 | wv.reload_sounds | reload sounds | reload sound per weapon and the out-of-ammo click | game | done | rtcw/client/rtcw_event_sounds, heard through rtcw_demo_play_events |
 | wv.select_sounds | select sounds | weapon switch sounds | game | done | rtcw/client/rtcw_select, called by rtcw_own_hands |
-| wv.ejection_smoke | ejection smoke | smoke from the barrel after sustained fire | game | missing | rank 2: no RTCW weapon visuals |
+| wv.ejection_smoke | ejection smoke | smoke from the barrel after sustained fire | game | done | rtcw/client/rtcw_wisps.cpp |
 
 ## Effects, sounds and the entities the client game draws
 
@@ -765,8 +765,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | pl.helmets | helmets | helmet (hat) that can be shot off and falls | game | done | rtcw/client/rtcw_blood.cpp, defs/rtcw_figure_pose.cpp |
 | pl.armor_parts | SP: armor parts | armour plates of heavy casts (protosoldier, supersoldier, heinrich, dark) drawn and shot off | game | done | rtcw/defs/rtcw_figure_pose.cpp, rtcw/client/gpu_rtcw_things.cpp |
 | pl.ghost | SP: ghost | ghost overlays for the beast and supersoldier | game | missing | rank 3: no RTCW player figure |
-| pl.weapon_on_hand | weapon on hand | third-person weapon at the hand tag, akimbo second weapon | game | missing | rank 1: no RTCW player figure |
-| pl.shadows | shadows | blob or stencil shadows (cg_shadows) | game | missing | rank 2: no RTCW player figure |
+| pl.weapon_on_hand | weapon on hand | third-person weapon at the hand tag, akimbo second weapon | game | partial | rtcw/client/gpu_rtcw_things.cpp; the second pistol is not looked at |
+| pl.shadows | shadows | blob or stencil shadows (cg_shadows) | game | partial | rtcw/client/rtcw_shade.hpp: the blob shadows; not the stencil and projected kinds, no cg_shadows |
 | pl.deferred | deferred | deferred loading of player models (cg_deferPlayers, loaddeferred) | game | missing | rank 3: no RTCW player figure |
 | pl.movespeeds | movespeeds | the client measures animation move speeds on request (mvspd) | game | missing | rank 3: no RTCW player figure |
 | pl.tag_connects | tag connects | entities attached to another entity's tag | game | missing | rank 2: no RTCW player figure |
