@@ -128,7 +128,8 @@ void encode_bsp_shadows(const BspDraw& d, const gpu::PipelineSet& pipelines, r::
       const float size = float(kCubeSize);
       for (uint32_t f = 0; f < 6; ++f) {
         if (first[f] == first[f + 1]) continue;
-        pass.SetViewport(float(f % 3) * size, float(f / 3) * size, size, size, 0, 1);
+        const uint32_t across = f % 3, down = f / 3;
+        pass.SetViewport(float(across) * size, float(down) * size, size, size, 0, 1);
         for (uint32_t r = first[f]; r < first[f + 1]; r += 2)
           pass.DrawIndexed(d.cube_draws[r + 1], 1, d.cube_draws[r], 0, uint32_t(slot * 6) + f);
       }

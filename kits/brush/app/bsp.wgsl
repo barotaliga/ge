@@ -1522,10 +1522,9 @@ fn caster_nearest(q: vec3f, row: i32) -> f32 {
 // itself, as caster_uv's), and by the casters' cube on row `row`.
 fn world_lit(q: vec3f, ref_depth: f32, base: i32) -> f32 {
   let c = cube_uv(q);
-  let half = 1.5 / f32(textureDimensions(cubes).x);
-  let low = c.z >= 3.0;
-  let side = vec2f(select(c.z, c.z - 3.0, low), select(0.0, 1.0, low));
-  let uv = (clamp(c.xy, vec2f(half), vec2f(1.0 - half)) + side) * vec2f(1.0 / 3.0, 0.5);
+  let h = 1.5 / f32(textureDimensions(cubes).x);
+  let v = floor(c.z / 3.0);
+  let uv = (clamp(c.xy, vec2f(h), vec2f(1.0 - h)) + vec2f(c.z - 3.0 * v, v)) / vec2f(3, 2);
   return textureSampleCompareLevel(cubes, shadow_cmp, uv, base / 6, ref_depth);
 }
 fn caster_lit(q: vec3f, ref_depth: f32, row: i32) -> f32 {

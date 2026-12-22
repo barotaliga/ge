@@ -6,7 +6,7 @@
 // reach (where a depth is the clear's) or off the side. Pure CPU.
 //
 // ge:summary The map's faces each side of a light's shadow cube draws: those its reach comes to
-// ge:keywords bsp brush shadow cube-shadow cube_runs shadow_faces reach moving-light bsp.shadows
+// ge:keywords bsp brush shadow cube-shadow cube_runs shadow_faces reach moving-light
 // ge:skill brush render
 // ge:test tests/brush_bsp_cube_faces_test.cpp
 #pragma once

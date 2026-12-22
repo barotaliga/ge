@@ -20,7 +20,7 @@ struct Seen {
 
 Seen seen_from(const ShadowFace& face, const float at[3]) {
   Seen s{};
-  for (int k = 0; k < 3; ++k) {
+  for (size_t k = 0; k < 3; ++k) {
     const double lo = double(face.lo[k]) - at[k], hi = double(face.hi[k]) - at[k];
     s.least[k] = std::max({lo, 0.0, -hi});
     s.along[k * 2] = hi;
