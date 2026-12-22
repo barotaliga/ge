@@ -8,6 +8,7 @@
 // ge:skill render testing
 #include <cmath>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 #include "check.hpp"
@@ -99,6 +100,16 @@ TEST(flames_only_while_hot_fumes_only_while_wet_none_under_the_level_none_cold) 
   r::BodyBurn w = r::make_body_burn(11);
   const Counts in_slime = throw_for(w, 0, 1, 1.0);
   CHECK(in_slime.fumes > 8 && in_slime.flames == 0);
+  // The slime runs off it once it is out: green drops falling, none under the level.
+  std::vector<r::Particle> thrown;
+  r::BodyBurn out = r::make_body_burn(11);
+  run(out, 0, 1, 1.0);
+  r::BurnShape stood = body();
+  stood.level_y = -1e9;
+  for (int i = 0; i < 30; ++i) r::body_burn_births(out, r::body_burn_look(), stood, kDt, thrown);
+  int drips = 0;
+  for (const r::Particle& p : thrown) drips += p.fall == 1 && p.tint[1] > p.tint[0] ? 1 : 0;
+  CHECK_MSG(drips > 3, std::to_string(drips));
 }
 
 TEST(the_same_seed_throws_the_same) {
@@ -124,6 +135,9 @@ TEST(the_skin_and_the_stir_read_the_levels) {
   run(s, 1, 0, 1.0);
   const r::BurnSkin k = r::body_burn_skin(s);
   CHECK(k.charred == s.charred && k.embers == s.heat && k.etched == 0);
+  r::BodyBurn wet = r::make_body_burn(9);
+  run(wet, 0, 1, 1.0);
+  CHECK(r::body_burn_skin(wet).embers == wet.acid && r::body_burn_skin(wet).charred == 0);
   const r::BurnStir st = r::body_burn_stir(s);
   CHECK(st.heat == s.heat && st.smoke > 0.5f);
 }

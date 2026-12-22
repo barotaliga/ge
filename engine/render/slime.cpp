@@ -225,7 +225,7 @@ void stage_look(SlimeStepGpu& g, const LiquidGpuBody& b, double viscosity) {
   const double v = std::max(viscosity, 0.3), root = std::sqrt(v);
   const double wave = 0.95 / root;  // m/s
   put(g.flow, wave * wave, 0.28 * v, 0.0022 * v, 0.17 / root);
-  put(g.fade, 0.85, 0.16, 0.13, 0.05);
+  put(g.fade, 0.85, 0.28, 0.13, 0.05);
   // A slime that bites (it glows or bubbles) froths; a clear gel and tar hardly do.
   g.info[2] = static_cast<float>(0.4 * std::clamp(b.slime0[3] / 1.5 + 0.15, 0.0, 1.0));
   g.info[3] = static_cast<float>(0.25 * v);

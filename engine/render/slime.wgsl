@@ -3,7 +3,7 @@
 // turns the pool over, takes the wake of whatever wades in it and carries the marbling, the froth,
 // the reaction and what it dissolved. On top of that, a pixel:
 //
-// - LOOKS INTO IT: the refracted ray goes down through five depths of the marbling, each further
+// - LOOKS INTO IT: the refracted ray goes down through four depths of the marbling, each further
 //   along and dimmer, so the bright threads hang at different depths and slide past one another as
 //   the eye moves. A clear gel still shows the scene through it.
 // - MEETS THE GAS COMING UP: fat domes (`SlimeView::dome`) stand out of the surface as true
@@ -212,7 +212,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
            (1.0 - smoothstep(0.1, 0.5, foot));
   // Boiling: the whole surface seethes where it is eating.
   if (react > 0.02) {
-    let q = p * 9.0 - flow.yz * t * 0.0;
+    let q = p * 9.0;
     let b0 = value_noise2(q + vec2f(0.0, t * 3.1));
     let b1 = value_noise2(q * 1.9 - vec2f(t * 4.3, 0.0));
     slope += (b0 + b1 - 1.0) * min(react, 1.4) * 0.3;
@@ -251,13 +251,13 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let hue = slime_hue();
   let K = body.absorb.rgb;
   let S = max(body.scatter.rgb, vec3f(1e-4));
-  // DOWN INTO IT: five depths of the marbling along the refracted ray, the bright threads
+  // DOWN INTO IT: four depths of the marbling along the refracted ray, the bright threads
   // hanging in the dark.
   let wave = normalize(vec3f(-slope.x * 0.5, 1.0, -slope.y * 0.5));
   let into_dir = refract(dir, wave, 0.72);
   let shift = into_dir.xz / max(-into_dir.y, 0.25);
   let flat_seen = 1.0 - smoothstep(0.06, 0.3, foot);
-  let marble = slime_marble(p + flow.yz * 0.0, foot);
+  let marble = slime_marble(p, foot);
   let vein_hue = slime_boil(1.1);
   let own_luma = slime_luma(own);
   var threads = 0.0;
@@ -319,9 +319,14 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let parted = clamp(1.0 - 1.5 * react - 6.0 * abs(hs.x), 0.0, 1.0);
   var cover = 0.0;
   if (body.slime0.z > 0.0) {
-    let field = s0.b * 0.62 + fbm(p * 4.0) * 0.38;
-    cover = smoothstep(0.86 - body.slime0.z, 1.0 - body.slime0.z, field) * parted;
-    into = mix(into, body.scum.rgb * light_flat, cover);
+    let lumps = fbm(p * 4.0);
+    let field = s0.b * 0.42 + lumps * 0.34 + fbm(p * 1.3 + 4.7) * 0.24;
+    let edge = 0.86 - body.slime0.z * 0.85;
+    cover = smoothstep(edge, edge + 0.1, field) * parted;
+    // A skin of its own: clotted, wrinkled along the threads, thin and wet at its edge.
+    let clot = 0.5 + 0.55 * lumps + 0.3 * value_noise(p * 23.0) * fine - 0.35 * marble.y;
+    let thick = smoothstep(edge + 0.02, edge + 0.3, field);
+    into = mix(into, body.scum.rgb * mix(0.45, 1.05, thick) * clot * light_flat, cover * mix(0.75, 1.0, thick));
   }
   let grime = body.slime1.y;
   if (grime > 0.0) {
@@ -377,9 +382,10 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   }
   var tint = vec3f(1.0);
   if (body.slime0.y > 0.0) {
-    let d = body.slime0.y * (0.5 + 1.0 * s0.b);
+    let d = body.slime0.y * (0.75 + 0.5 * s0.b);
     let oily = smoothstep(0.3, 0.7, value_noise(p * 0.5 + 9.1) * 0.5 + 0.5 * s0.b) * (1.0 - cover);
-    tint = mix(vec3f(1.0), film_tint(d, cos_v), 0.55 * oily);
+    // Its bands are finer than a far pixel, which shows their mean: no colour.
+    tint = mix(vec3f(1.0), film_tint(d, cos_v), 0.4 * oily * (1.0 - smoothstep(0.01, 0.06, foot)));
   }
   let fr = fresnel(cos_v, 0.045) * (1.0 - 0.8 * rough);
   let spec = sun * ggx(n, v, frame.sun.xyz, max(rough, 0.05), 0.045);

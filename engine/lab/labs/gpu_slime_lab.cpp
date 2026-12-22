@@ -4,14 +4,16 @@
 // oily film show; the toxic slime glowing at night; the gel seen into, the stones on the bed
 // through it; one gale over three slimes, the ripples each keeps after its viscosity; and the far
 // wall mirrored in the tar, the scene's reflections off and on; and the eye under the level of
-// the toxic slime and the gel, looking across and up. It fails on a GPU error, a pipeline made
+// the toxic slime and the gel, looking across and up; and the acid at work: a body dropped into the
+// toxic slime, standing in it and gone. It fails on a GPU error, a pipeline made
 // after the load, or a view with no slime in it.
 //
 // ge:summary Lab: slime drawn: five looks, close, glowing, seen into, gale, reflections, from below
 // ge:keywords lab gpu slime toxic gel mucus sludge tar bubbles scum film iridescence ripples
 // ge:keywords kubelka-munk glow picture software-adapter reflections ssr mirror from-below
+// ge:keywords acid reaction froth contact
 // ge:skill render water labs
-// ge:test tests/render_liquid_test.cpp
+// ge:test tests/render_slime_field_test.cpp
 #include <cctype>
 #include <cmath>
 #include <memory>
@@ -23,6 +25,7 @@
 #include "lab/labs/liquid_scene.hpp"
 #include "lab/raster.hpp"
 #include "render/liquid.hpp"
+#include "water/contacts.hpp"
 
 namespace {
 
@@ -78,7 +81,8 @@ void run(gl::Lab& lab) {
     // The same deterministic numbers as a run with pictures, so the digest is the same on every
     // row.
     lab.note("No GPU adapter on this machine: no pictures.");
-    ls::placeholders(lab, {"looks", "close", "glow", "gel", "gale", "reflections", "from-below"});
+    ls::placeholders(
+        lab, {"looks", "close", "glow", "gel", "gale", "reflections", "from-below", "acid"});
     ls::checked(lab, 0, 0);
     return;
   }
@@ -238,7 +242,7 @@ void run(gl::Lab& lab) {
     if (share < 0.01) {
       lab.fail("the tar mirrors nothing of the scene (" + ls::fixed(share * 100, 1) +
                    "% changed by its reflections)",
-               "Check scene_mirror in engine/render/liquid.wgsl and Liquids::reflections. "
+               "Check room_mirror in engine/render/slime.wgsl and Liquids::reflections. "
                "Skill: render.");
     }
     lab.shot({"reflections",
@@ -278,7 +282,7 @@ void run(gl::Lab& lab) {
     lab.metric("from-below.changed-share", share, "", Det::measured);
     if (share < 0.05) {
       lab.fail("the gel seen from under its level draws nothing round the eye",
-               "Check fs_under in engine/render/liquid.wgsl and Liquids::eye_under. "
+               "Check engine/render/slime_under.wgsl and Liquids::eye_under. "
                "Skill: render.");
     }
     lab.shot({"from-below",
@@ -292,6 +296,64 @@ void run(gl::Lab& lab) {
               "with no sky through it",
               {}},
              strip(pics, labels, 2), Det::measured);
+  }
+  // THE ACID AT WORK: a body dropped into the toxic slime, standing in it, and gone from it.
+  {
+    ge::gpu::Device& d = fresh();
+    ls::Scene s;
+    ls::make_scene(d, s, kConcrete, static_cast<uint32_t>(tw), static_cast<uint32_t>(th));
+    put(d, s, "slime", 1);
+    const double x = ls::kPitX, z = ls::kPitZ - 6;
+    std::vector<gl::Picture> pics;
+    std::vector<std::string> labels;
+    // Tenths of a second, the six steps a frame may take: in at 1 s, out at 5 s.
+    constexpr int kIn = 10, kOut = 50, kLast = 110;
+    double fiercest = 0, after = 0;
+    gl::Picture still;
+    for (int i = 0; i <= kLast; ++i) {
+      const double at = t + 0.1 * i;
+      if (i >= kIn && i < kOut) {
+        gw::Contact c;
+        c.id = 1;
+        c.body = 0;
+        c.x = x, c.y = ls::kLevel - 0.7, c.z = z;
+        c.vy = i == kIn ? -5 : 0;
+        c.push = i == kIn ? 1.4 : 0;
+        c.depth = 0.7;
+        c.height = 1.7;
+        gw::note_contact(s.liquids.contacts, c, at);
+      }
+      gw::contacts_at(s.liquids.contacts, at);
+      const gr::FrameView v = ls::view_at(x, ls::kLevel + 1.9, z - 3.2, 0, -0.5, 0.5, 2.0, at);
+      const gl::Picture pic = ls::draw(d, s, v);
+      for (const int k : {kIn - 1, kIn + 1, kIn + 10, kOut - 5, kOut + 15, kLast}) {
+        if (i != k) continue;
+        pics.push_back(pic);
+        labels.push_back(i < kIn ? "BEFORE"
+                                 : (i < kOut ? "IN " + ls::fixed(0.1 * (i - kIn), 1) + " S"
+                                             : "OUT " + ls::fixed(0.1 * (i - kOut), 1) + " S"));
+      }
+      if (i == kIn - 1) still = pic;
+      if (i == kIn + 1) fiercest = ls::changed(still, pic);
+      if (i == kLast) after = ls::changed(still, pic);
+    }
+    lab.metric("acid.changed-share", fiercest, "", Det::measured);
+    lab.metric("acid.changed-share.after", after, "", Det::measured);
+    if (fiercest < 0.05) {
+      lab.fail("the slime does not react to a body dropped into it (" +
+                   ls::fixed(fiercest * 100, 1) + "% changed)",
+               "Check slime_push and prepare_slime (engine/render/slime.cpp), and that the "
+               "contact was noted at the frame's time. Skill: water.");
+    }
+    lab.shot({"acid",
+              "THE ACID AT WORK",
+              "A body dropped into the toxic slime 3 m in front of the eye, standing in it for "
+              "four seconds and then gone: the body itself is not drawn.",
+              "a pit punched into the surface with a boiling rim, froth and bright gas running "
+              "out along the marbling's threads, a stain where it stood; then the froth thinning "
+              "and the marbling closing over the place",
+              {}},
+             strip(pics, labels, 3), Det::measured);
   }
   int errors = 0, late = 0;
   for (const auto& dev : devices) {
@@ -308,7 +370,7 @@ const gl::LabSpec kSpec{
     "engine/render/liquid.hpp",
     "render",
     "Do the five slimes draw as five different stuffs (opaque, clear, milky, scummed, black), "
-    "close up, glowing at night, seen into and in a gale?",
+    "close up, glowing at night, seen into and in a gale, and does the acid react to a body?",
     {{"width", "640", "a view's width, px (16:9)"}},
     "--width=256",
     run};

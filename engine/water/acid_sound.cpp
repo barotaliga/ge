@@ -118,7 +118,7 @@ constexpr SoundVoice kBite[] = {
 // one grain of the froth over what is being eaten: a tick of gas
 constexpr SoundVoice kSpit[] = {
     audio::noise_voice({.duration_ms = 28,
-                        .volume = 0.03f,
+                        .volume = 0.07f,
                         .color = Color::white,
                         .filter = {FilterType::bandpass, 4300, 6100, 3}}),
 };
@@ -191,7 +191,7 @@ std::array<audio::LayerTarget, kAcidLayers> acid_targets(const AcidHearing& hear
   t[kFizz].level = 0.022f * (0.4f * heard.bite + heard.sear) * level;
   t[kFizz].cutoff = 6500;
   t[kFizz].pan = heard.pan;
-  t[kBoil].level = 0.08f * heard.bite * level * (1 + 0.6f * u);
+  t[kBoil].level = 0.035f * heard.bite * level * (1 + 0.6f * u);
   t[kBoil].cutoff = 260;
   t[kBoil].pan = 0.5f * heard.pan;
   for (audio::LayerTarget& x : t) {
