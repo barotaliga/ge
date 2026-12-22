@@ -1,13 +1,14 @@
 // engine/blueprint: a painted texture grown is a pure function of its texels. Drawn here from a
 // seed (never a game's picture): a dithered brick wall whose joints must come back sunk, a steel
-// plate whose rivets must come back as domes and not as blots, a dithered grey that must come
+// plate whose rivets must stand out, a dithered grey that must come
 // back plain. What tiles goes on tiling, shrinking the colour gives the source back, and every
 // map holds its digest against tests/golden/blueprint_grow.txt (row: picture, then the colour,
 // normal, ORM and height digests). A deliberate change rewrites the table:
-// `GE_GOLDEN_WRITE=1 build/<preset>/tests/blueprint_grow_test`, and the PR says why.
+// `GE_GOLDEN_WRITE=1 build/<preset>/tests/tests_blueprint --file=blueprint_grow_test`, and the PR
+// says why.
 //
 // ge:summary Tests the texture grower: rivets, joints, dither, tiling, the proof, a digest golden
-// ge:keywords test blueprint grow upscale rivets studs dither tiling seam digest golden kinds
+// ge:keywords test blueprint grow upscale rivets dither tiling seam digest golden kinds
 // ge:skill testing textures
 #include "blueprint/draw.hpp"
 

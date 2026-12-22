@@ -1,7 +1,8 @@
 // The whole way (draw.hpp).
 //
-// ge:summary The steps in order: read, hold the colour to its source, grow the grain, write the maps
-// ge:keywords grow reader back-projection occlusion normal roughness metal delight blueprint
+// ge:summary The steps in order: read, hold the colour to its source, redraw its lines, grow the
+// ge:summary grain, write the maps
+// ge:keywords grow reader redraw back-projection occlusion normal roughness metal delight blueprint
 // ge:skill textures
 // ge:test tests/blueprint_grow_test.cpp
 #include "blueprint/draw.hpp"
@@ -10,6 +11,7 @@
 #include <cmath>
 
 #include "blueprint/dither.hpp"
+#include "blueprint/flow.hpp"
 #include "blueprint/marks.hpp"
 #include "blueprint/reader.hpp"
 #include "core/libm/libm.hpp"
@@ -18,7 +20,7 @@ namespace ge::blueprint {
 namespace {
 constexpr float kHold = 0.9f;    // texels: colour is held to the source over about this much
 constexpr float kFlake = 0.35f;  // how much of a texel's own grain comes back as a flake of it
-constexpr float kFine = 0.7f;    // and how much as grain finer than it
+constexpr float kFine = 2.0f;    // and how much as grain finer than it
 
 LabPlanes less(const LabPlanes& source, const LabPlanes& drawing, int scale) {
   LabPlanes out(source.l.w, source.l.h);
@@ -58,6 +60,11 @@ Grown grow(const LabPlanes& given, const GrowOptions& o) {
     ground.grain.set(i, ground.grain.get(i) * kFlake);
     ground.noise.v[i] *= kFine;
   }
+  // The reader draws an edge as soft as it is unsure of its place: smoothed along its line and
+  // pulled together across it. The bumps stay as they were read, which is nearer the truth.
+  Redraw how;
+  how.least = 0.01f;
+  redraw_lines(ground.drawing, kReaderScale, how, 0.0f);
   Plane light = at_scale(r.light, o.scale);
   for (Plane* p : drawn) *p = at_scale(*p, o.scale);
   const Marks marks = grow_marks(ground, m, o.scale, o.seed);

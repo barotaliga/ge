@@ -41,6 +41,7 @@ built into the library.
 | Colour | `colour.hpp` | sRGB to OKLab and back, by arithmetic alone (no transcendental) |
 | The reading | `reader.hpp` | A texel becomes 8 x 8 points: the colour as painted and lit, the painted light, height, roughness, metal; and, a texel at a time, how likely each material is. Drawn coarse to fine: each size says what the one before left out |
 | Held to the source | `draw.hpp` | The colour is pulled back to the source as a whole, over about a texel, never texel by texel: a texel's own miss is dither or grain, and following it would bend the lines the reader has straightened |
+| Lines redrawn | `flow.hpp` | The reader draws an edge as soft as it is unsure of its place. The colour is smoothed along each line and pulled together across it. The bumps are left as read: moved with the colour they came out further from the truth (0.33 for 0.48) |
 | Dither told from grain | `dither.hpp` | Neighbours that alternate by one palette step are averaged. What the source still holds that the drawing does not is grain |
 | Materials | `material.hpp` | The reading's materials and the texture's name together, a texel at a time. A material is a row of numbers (`Habit`): how a flake breaks, how it is stretched along the fibres, how deep it lies, how rough it is, what wear does to a proud edge |
 | Marks | `marks.hpp`, `strokes.hpp` | The grain redrawn at the new size as the material makes it: flakes with ragged crisp outlines, pits, scratches, blades of grass, each with its own height |
