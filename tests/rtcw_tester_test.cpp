@@ -237,8 +237,9 @@ TEST(cover_is_the_nearest_place_nobody_sees) {
   // Seen from high over the start, he goes down behind the ledge.
   p.r->game.clients[0].origin[0] = 350;
   p.r->game.clients[0].origin[2] = 76.125f;
+  p.r->game.clients[0].stats[gc::kRtcwStatHealth] = 100;  // the drop is no matter to him
   const std::array<Vec3f, 1> eyes = {{{100, 0, 110}}};
-  const auto way = sv::rtcw_way_cover(*p.r, p.ways, 0, eyes, 300);
+  const auto way = sv::rtcw_way_cover(*p.r, p.ways, 0, eyes, 500);
   CHECK(!way.empty());
   if (!way.empty()) CHECK(way.back().at.x > 400 && way.back().at.z < 30);
   CHECK(sv::rtcw_way_cover(*p.r, p.ways, 0, eyes, 20).empty());
