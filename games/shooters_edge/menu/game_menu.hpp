@@ -284,7 +284,8 @@ class GameMenu {  // NOLINT(clang-analyzer-optin.performance.Padding): fields by
   void cue(ge::ui::MenuCue c) { cue_ = ge::ui::louder(cue_, c); }
   bool toggle_ = false;
   bool settle_ = false;
-  std::string toggle_page_ = "main";  // the page a command opens
+  std::string_view first_page(const Host& host) const;
+  std::string toggle_page_ = "main";  // the page a command opens; "": the one ESCAPE would
   bool toggle_open_ = false;          // pushmenu: opened even when the menu is up at the root
   int pending_ = 0;                   // 1: popmenu (one page back), 2: forcemenuoff
   int help_page_ = 0;

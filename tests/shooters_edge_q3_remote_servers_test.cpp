@@ -436,6 +436,7 @@ TEST(the_server_consoles_words_reach_the_server_this_machine_started) {
   CHECK(q3_own_server_line(r, "map_restart"));
   CHECK(!q3_own_server_line(r, "say hello"));
   CHECK(!q3_own_server_line(r, "addbotx"));
+  con.run();
   CHECK(ran == std::vector<std::string>(
                    {"addbot sarge 4 red", "botlist", "timelimit 7", "g_gravity", "map_restart"}));
 }

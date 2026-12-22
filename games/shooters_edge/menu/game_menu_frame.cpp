@@ -34,6 +34,12 @@ namespace shooters_edge::menu {
 
 namespace ui = ge::ui;
 
+// The page ESCAPE opens: in a level, the game's in-game page when it has one, else the root.
+std::string_view GameMenu::first_page(const Host& host) const {
+  const std::string_view in_level = table_of(host).in_level;
+  return host.in_level && !in_level.empty() && main_.page(in_level) != nullptr ? in_level : "main";
+}
+
 void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double dt) {
   in_level_ = host.in_level;
   pointer_x_ = real.pointer_x;
@@ -74,12 +80,15 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
     toggle_ = false;
     const bool push = toggle_open_;
     toggle_open_ = false;
-    if (open_ && toggle_page_ == "main" && !push)
+    // `togglemenu` is ESCAPE's twin: in a level it opens the game's in-game page too.
+    const bool twin = toggle_page_.empty();
+    const std::string page = twin ? std::string(first_page(host)) : toggle_page_;
+    if (open_ && (twin || page == "main") && !push)
       hide();
-    else if (toggle_page_ == "controls" && main_.page("keys") != nullptr)
+    else if (page == "controls" && main_.page("keys") != nullptr)
       show(host, "keys");  // a game whose menu has its own key page (Quake II's)
     else
-      show(host, toggle_page_);
+      show(host, page);
     return;
   }
   if (!open_) {
@@ -94,12 +103,7 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
       escape_hold_ = -1;
       escape = true;
     }
-    if (escape) {  // in a level, the game's in-game page when it has one
-      const std::string_view in_level = table_of(host).in_level;
-      show(host, host.in_level && !in_level.empty() && main_.page(in_level) != nullptr
-                     ? in_level
-                     : std::string_view("main"));
-    }
+    if (escape) show(host, first_page(host));
     return;
   }
   if (hosted_) {
@@ -159,6 +163,11 @@ void GameMenu::update(const ui::MenuInput& real, bool escape, Host& host, double
   }
   // A menu that stays up with nothing loaded: ESCAPE on its first page is let be, unheard.
   if (host.stays && asked.back && main_.at_root()) return;
+  // ESCAPE on the page it opened in a level goes back to the level, not to the root behind it.
+  if (asked.back && host.in_level && main_.top().id == table_of(host).in_level) {
+    hide();
+    return;
+  }
   // ENTER on a pick that names a page opens it (a place's bot picked by its head), where the
   // arrows still step through the picks.
   std::vector<ui::MenuEvent> events;

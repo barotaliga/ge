@@ -204,6 +204,27 @@ TEST(a_snapshot_the_stream_no_longer_holds_is_not_handed_over) {
   CHECK(bits(frame.pictures.at(0).s1) == 0);
 }
 
+// The server's next map, or the same one with its clock run back: the module of the last game is
+// left behind and starts over, instead of stopping on a snapshot older than the one it holds.
+TEST(the_servers_next_game_leaves_the_client_game_behind) {
+  ge::console::Cvars cvars(false);
+  client::Q3Cgame cg;
+  std::string error;
+  CHECK_MSG(client::q3_cgame_load(cg, test_module(), lend(cvars), error), error);
+  net::Q3ServerStream st = test_stream();
+  client::Q3CgameFrame frame;
+  CHECK(client::q3_cgame_start(cg, st, 5, 0, 0, frame));
+  CHECK(client::q3_cgame_frame(cg, st, 1234, 50, true, frame));
+  CHECK(!client::q3_cgame_left_behind(cg, st));
+  st.newest.server_time = 1300;
+  CHECK(!client::q3_cgame_left_behind(cg, st));
+  st.newest.server_time = 64;
+  CHECK(client::q3_cgame_left_behind(cg, st));
+  st.newest.server_time = 1300;
+  st.game.strings[0] = "\\mapname\\q3dm1";
+  CHECK(client::q3_cgame_left_behind(cg, st));
+}
+
 // cg_widehud: a module told a 4:3 screen 960 wide has its frame moved onto the 1280 one.
 TEST(a_frame_drawn_for_a_four_by_three_screen_is_moved_to_the_wide_one_s_middle) {
   client::Q3CgameFrame f;
@@ -255,6 +276,26 @@ TEST(the_shared_helpers_answer_settings_the_date_and_the_entity_text) {
   CHECK(sv::q3vm::word(m, 2) == "b c");
   CHECK(sv::q3vm::word(m, 5).empty());
   CHECK(sv::q3vm::words_after_first(m) == "a b c");
+}
+
+// The game's own spelling of a setting of ours reads in the game's values, and a module's default
+// for it leaves the player's alone: read as nothing, "draw the screen" was 0 and a mod's HUD was
+// blank.
+TEST(a_setting_spelled_with_the_games_own_values_reads_in_them) {
+  ge::console::Cvars cvars(false);
+  cvars.add({.name = "scr_draw2d", .fallback = "2"});
+  cvars.add({.name = "crosshair_size", .fallback = "1"});
+  CHECK(cvars.add_mapped_synonym("cg_draw2D", "scr_draw2d", {{"0", "0"}, {"1", "2"}}));
+  CHECK(cvars.add_scaled_synonym("cg_crosshairSize", "crosshair_size", 24));
+  cvars.set("crosshair_size", "2");
+  sv::Q3ModuleCore m;
+  m.host.cvars = &cvars;
+  CHECK(sv::q3vm::setting_value(m, "cg_draw2D") == "1");
+  sv::q3vm::register_setting(m, 0, "cg_crosshairSize", "24");
+  CHECK(sv::q3vm::setting_value(m, "cg_crosshairSize") == "48");
+  cvars.set("scr_draw2d", "0");
+  sv::q3vm::register_setting(m, 0, "cg_draw2D", "1");
+  CHECK(sv::q3vm::setting_value(m, "cg_draw2D") == "0");
 }
 
 TEST(a_script_source_hands_out_its_tokens_through_the_preprocessor) {

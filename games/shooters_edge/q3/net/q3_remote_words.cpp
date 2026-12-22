@@ -179,7 +179,8 @@ bool q3_own_server_line(Remote& r, const std::string& line) {
       std::any_of(std::begin(kSettings), std::end(kSettings),
                   [word](std::string_view start) { return word.starts_with(start); });
   if (!known) return false;
-  r.ignore.con->execute("hostline " + line);
+  // Run right after this line, before the rest of a script that sleeps or waits.
+  r.ignore.con->insert("hostline " + line + "\n");
   return true;
 }
 

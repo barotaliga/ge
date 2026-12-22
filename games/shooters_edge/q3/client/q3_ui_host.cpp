@@ -155,12 +155,16 @@ std::array<Answer, kOwnCount> own_calls() {
     if (const ge::console::Cvar* c = m.host.cvars->find(name)) {
       const std::string back = c->fallback;
       vm3::set_setting(m, name, back);
+    } else if (const ge::console::Synonym* s = m.host.cvars->synonym(name);
+               s != nullptr && s->target != nullptr) {
+      const std::string ours = s->target->name, back = s->target->fallback;
+      vm3::set_setting(m, ours, back);
     }
     return 0;
   };
   t[8] = [](Q3UiVm& m, const int32_t* a) {
     const std::string name = text_of(m, a, 1);
-    if (m.host.cvars->find(name) == nullptr) vm3::set_setting(m, name, text_of(m, a, 2));
+    if (!vm3::has_setting(m, name)) vm3::set_setting(m, name, text_of(m, a, 2));
     return 0;
   };
   t[9] = [](Q3UiVm& m, const int32_t* a) { return vm3::hand_text(m, a[2], a[3], ""); };
