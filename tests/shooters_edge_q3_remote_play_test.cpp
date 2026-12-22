@@ -240,7 +240,9 @@ struct Session {
       last = remote_step(remote, double(server.now_us - before) * 1e-6, said);
       if (last == RemoteStep::new_level) new_levels++;
       double share = -1;
-      const std::string foot = remote.active ? q3_remote_foot(q3_remote(remote), share) : "";
+      const std::string foot =
+          remote.active ? gen3_remote_foot(q3_remote(remote), q3_remote(remote).join.get(), share)
+                        : "";
       if (feet.empty() || feet.back() != foot) feet.push_back(foot);
       if (foot.ends_with(".pk3")) pack_shares.push_back(share);
       if (last == RemoteStep::frame || last == RemoteStep::new_level) frames++;

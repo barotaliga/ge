@@ -72,7 +72,8 @@ a new pure game links only `shooter`.
   and barrel files at the eye: a `.md3` held weapon is never read alone, it would stand at the eye
   and fill the view), `shot_glow`, `figure_art`.
 - What the games' rules and servers share: `locs` (place names), `item_tables`, `item_roles`
-  (remix's swaps by role), `rulesets` (competition rulesets), `server_sheet`, `short_names`,
+  (remix's swaps by role), `gen3_spellings` (the third generation's setting, command and key
+  names as ours), `rulesets` (competition rulesets), `server_sheet`, `short_names`,
   `level_string`, `coop`, `game_configs` (a game's own config over the series' one).
   A header names the kit types it reads by using-declarations (`using ge::shooter::Vec3f;`); a
   `.cpp` may use the kit's namespace.

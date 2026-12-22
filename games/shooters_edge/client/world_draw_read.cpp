@@ -255,6 +255,13 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   // packs' bytes, looked up once for the textures, the rebake and the skins.
   const bool any = picture.ce.textures || picture.ce.rebake || picture.ce.models;
   const std::filesystem::path cache = any ? content_cache(files) : std::filesystem::path{};
+  // The map's light rebaked into the cache too (r_rebake: its lightmaps stage; the modern look adds
+  // its bounce under the live lights), on a thread of its own: taken once the map is read.
+  const bool modern = look::look_of(picture) != look::Look::classic;
+  const int sources = modern ? int(std::lround(std::clamp(picture.light_sources, 0.0, 2.0))) : 0;
+  std::future<CachedLight> rebake;
+  if (picture.ce.rebake && !cache.empty())
+    rebake = std::async(std::launch::async, cached_light, cache, map.name, sources >= 2);
   // The models first: their enhanced skins unpack beside the map's read (finish_models below).
   part.begin(read_zone(5));
   // r_models_upscale: the models' enhanced skins, when this pack's were enhanced.
@@ -278,13 +285,6 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   r->models = start_models(files, model_palette, load, game);
   r->models_cache = load.cache;
   r->listed = models.names.size();
-  // The map's light rebaked into the cache too (r_rebake: its lightmaps stage; the modern look adds
-  // its bounce under the live lights), on a thread of its own: taken once the map is read.
-  const bool modern = look::look_of(picture) != look::Look::classic;
-  const int sources = modern ? int(std::lround(std::clamp(picture.light_sources, 0.0, 2.0))) : 0;
-  std::future<CachedLight> rebake;
-  if (picture.ce.rebake && !cache.empty())
-    rebake = std::async(std::launch::async, cached_light, cache, map.name, sources >= 2);
   // r_textures_upscale: the enhanced textures.
   ba::TextureSource source;
   if (picture.ce.textures && !cache.empty()) {

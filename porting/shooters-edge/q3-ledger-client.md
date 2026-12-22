@@ -480,8 +480,8 @@ spellings (`engine/console/binds.cpp`).
 | key.mouse1-5 | `MOUSE1` .. `MOUSE5` | The mouse's buttons | done | `engine/console/binds.cpp` (`mouse1`..`mouse8`) |
 | key.mwheelup | `MWHEELUP` | The wheel turned up | done | `engine/console/binds.cpp` |
 | key.mwheeldown | `MWHEELDOWN` | The wheel turned down | done | `engine/console/binds.cpp` |
-| key.joy1-32 | `JOY1` .. `JOY32` | A joystick's buttons | done | JOY1..JOY12 the pad's buttons (a b x y, bumpers, back, start, sticks, triggers); a pad has no more (`q3_key_spelling`, games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
-| key.aux1-16 | `AUX1` .. `AUX16` | More controller buttons | done | AUX1..AUX4 the pad's hat, clockwise from up; a pad has no more (`q3_key_spelling`, games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
+| key.joy1-32 | `JOY1` .. `JOY32` | A joystick's buttons | done | JOY1..JOY12 the pad's buttons (a b x y, bumpers, back, start, sticks, triggers); a pad has no more (`gen3_key_spelling`, games/shooters_edge/classic/gen3_spellings.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
+| key.aux1-16 | `AUX1` .. `AUX16` | More controller buttons | done | AUX1..AUX4 the pad's hat, clockwise from up; a pad has no more (`gen3_key_spelling`, games/shooters_edge/classic/gen3_spellings.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 | key.kp_home | `KP_HOME` | Keypad 7 | done | `engine/console/binds.cpp` (`kp_7`, the old spelling taken) |
 | key.kp_uparrow | `KP_UPARROW` | Keypad 8 | done | `engine/console/binds.cpp` |
 | key.kp_pgup | `KP_PGUP` | Keypad 9 | done | `engine/console/binds.cpp` |
@@ -503,7 +503,7 @@ spellings (`engine/console/binds.cpp`).
 | key.pause | `PAUSE` | Pause | done | `engine/console/binds.cpp` |
 | key.semicolon | `SEMICOLON` | The `;` key, named because a `;` splits commands | done | `engine/console/binds.cpp` |
 | key.char | `<one printable character>` | Any other key by the character on it (`a`, `1`, `[`, `=`) | done | `engine/console/binds.cpp` |
-| key.hex | `0x<two hex digits>` | A key by its number | done | read as the key with that number (`q3_key_spelling`, games/shooters_edge/q3/client/q3_cvars.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
+| key.hex | `0x<two hex digits>` | A key by its number | done | read as the key with that number (`gen3_key_spelling`, games/shooters_edge/classic/gen3_spellings.cpp, tests/shooters_edge_q3_game_screen_test.cpp) |
 
 ## Default binds
 

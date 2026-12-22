@@ -122,7 +122,7 @@ Cvars::Cvars(bool is_server) : is_server_(is_server) {
 Cvar* Cvars::find(std::string_view name) {
   const std::string key = lower(name);
   for (auto& c : all_)
-    if (c->name == key) return c->retired ? nullptr : c.get();
+    if (c->name == key && !c->retired) return c.get();
   if (synonym_level_ == 0) return nullptr;
   for (const Synonym& s : synonyms_)
     if (s.whole() && s.name == key) return s.target->retired ? nullptr : s.target;
@@ -149,7 +149,7 @@ bool Cvars::add_synonym(std::string_view name, std::string_view target, int part
   if (!valid_name(name)) return false;
   const std::string key = lower(name);
   for (const auto& c : all_)
-    if (c->name == key) return false;
+    if (c->name == key && !c->retired) return false;  // a retired cvar's name is free again
   Cvar* t = find(target);
   if (t == nullptr) return false;
   for (const Synonym& s : synonyms_)
