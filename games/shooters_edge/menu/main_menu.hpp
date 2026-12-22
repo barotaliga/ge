@@ -141,6 +141,9 @@ struct MenuTable {
   // How much of a save's line a slot row shows on the shell's own pages (`slot_text`); 0: the
   // shell's own width, `kSlotChars`.
   size_t slot_chars = 0;
+  // The files a save's picture may be in, tried in order (save_pictures.hpp), from its slot and its
+  // line: its own, then what stands in when the files hold none. Null: no pictures.
+  std::vector<std::string> (*save_pictures)(std::string_view slot, std::string_view line) = nullptr;
   std::string_view game = {};  // whose table it is: the game module's id ("" the shell's own)
   // Its players are figures of their own under players/ (Quake II's): the player page shows one,
   // closes when the packs hold none, and its WEAPON row offers that game's weapons.

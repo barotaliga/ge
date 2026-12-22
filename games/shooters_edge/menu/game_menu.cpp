@@ -90,6 +90,7 @@ const MenuTable& GameMenu::set_table(const MenuTable& table, const ge::vfs::Sear
     }
   }
   main_ = build_menu(*table_, select_game_, packs_);
+  save_pictures_.clear();
   // The game's own look, its pictures read from the same files.
   own_art_.reset();
   if (const OwnLook* own = game_table(*table_).look;
@@ -422,7 +423,10 @@ void GameMenu::update_gallery(const ui::MenuInput& in, Host& host) {
   gallery_.poll();
 }
 
-void GameMenu::refresh_main(const Host& host) { refresh(main_, host, classic()); }
+void GameMenu::refresh_main(const Host& host) {
+  refresh(main_, host, classic());
+  save_pictures_.dress(main_, host, game_files_);
+}
 
 #if SE_CLASSIC_ENHANCE
 bool GameMenu::enhance_game(std::string* error) {

@@ -66,7 +66,9 @@ class RtcwScriptHost {
     steps_->append(a.name).append(" ").append(a.text).append("\n");
   }
 
-  bool held() const { return c_.mission.leaving != RtcwLeaving::kNone; }
+  // Only till the player is in: the moment a level starts with, and the one it ends with, are
+  // played.
+  bool held() const { return c_.gathering; }
   bool loading() const { return false; }
   ge::core::Rng& rng() { return c_.rng; }
   void fault(std::string f) { c_.faults.push_back(std::move(f)); }

@@ -44,14 +44,14 @@ struct Golden {
   uint64_t trail;
 };
 constexpr std::array<Golden, 8> kGoldens = {{
-    {"escape1", 0, 0xabe46f7534500a3e},
-    {"escape1", 1, 0xfadf1544b4ce1b97},
-    {"escape1", 2, 0xf354fe055123652b},
-    {"escape1", 3, 0x03a7833982d99063},
-    {"escape2", 0, 0x569f982fdd555ad5},
-    {"escape2", 1, 0x2254fc14d4e58d88},
-    {"escape2", 2, 0x046a128ca7163085},
-    {"escape2", 3, 0x01df431077edbf64},
+    {"escape1", 0, 0x822c1f6fa0457da5},
+    {"escape1", 1, 0xeeea893d9d7c7a65},
+    {"escape1", 2, 0x7ff484aa8e6fd226},
+    {"escape1", 3, 0xf5f91897ca76abba},
+    {"escape2", 0, 0xabd1a556c8a9651c},
+    {"escape2", 1, 0xef97db7c8fc2cf8d},
+    {"escape2", 2, 0x2b9d404ce08c894e},
+    {"escape2", 3, 0xb1f6908ff9c0a4ad},
 }};
 
 // Each door that has come to rest since the last call, for a trace of the run.
