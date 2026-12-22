@@ -36,7 +36,7 @@
 namespace shooters_edge::server {
 
 // How the player gets to a place from the one before.
-enum class RtcwGait : uint8_t { kWalk, kCrouch, kJump, kFall, kClimb, kLeap };
+enum class RtcwGait : uint8_t { kWalk, kCrouch, kJump, kFall, kClimb, kLeap, kSwim };
 
 struct RtcwWayPoint {
   sh::Vec3f at;  // his origin, standing there

@@ -47,6 +47,7 @@ constexpr size_t kFarRound = 80, kFarRoundHurt = 250;  // points of a way
 constexpr int32_t kWantsMs = 8000, kWantsHurtMs = 20'000;
 constexpr int32_t kHuntMs = 10'000, kSeeMs = 3000, kTryMs = 4000, kShutOffMs = 2000;
 constexpr float kDoorNear = 160, kHandReach = 80, kBeside = 40, kAimed = 4;
+constexpr float kSwimsOver = 40;  // a place so far below him in water he has come to
 constexpr float kByBrink = 0.6f;  // of his speed, beside a deep fall
 constexpr float kStepBack = -0.3f, kSwing = 80;
 constexpr float kHopSpeed = 150, kTouching = 0.1f;
@@ -288,11 +289,11 @@ bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps
   const sh::Vec3f here = vec(ps.origin);
   const auto flat = [&](sh::Vec3f at) { return sh::length({at.x - here.x, at.y - here.y, 0}); };
   // A point is behind him once he is on it, or nearer to the next than it is.
-  // One who swims is over it.
+  // One who swims is a little over it.
   const bool swims = rtcw_way_swims(r, here);
   const auto passed = [&](size_t i) {
     const sh::Vec3f at = t.way[i].at;
-    if (swims && at.z < here.z) return flat(at) < kPassed;
+    if (swims && at.z < here.z && here.z - at.z < kSwimsOver) return flat(at) < kPassed;
     if (std::fabs(at.z - here.z) >= kPassedHigh) return false;
     // Onto something he has jumped when he stands on it.
     if (t.way[i].gait == RtcwGait::kJump &&
@@ -325,8 +326,8 @@ bool follow(const RtcwGameRules& r, RtcwTester& t, const gc::RtcwPlayerState& ps
   bool strayed = false;
   if (t.way_at < t.way.size()) {
     const RtcwWayPoint& on = t.way[t.way_at];
-    const bool below = on.gait != RtcwGait::kClimb && on.at.z - here.z > kTooHigh &&
-                       ps.ground_entity != gc::kRtcwEntityNone;
+    const bool below = on.gait != RtcwGait::kClimb && on.gait != RtcwGait::kSwim &&
+                       on.at.z - here.z > kTooHigh && ps.ground_entity != gc::kRtcwEntityNone;
     const bool leaps = on.gait == RtcwGait::kLeap;
     strayed = below || flat(on.at) > kStrayed + (leaps ? kLeapFar : 0);
   }
@@ -770,7 +771,11 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   if (leads && next.gait == RtcwGait::kJump && next.at.z - ps.origin[2] > 18 &&
       springs(ps, now - r.seats[size_t(slot)].keep.jump_time, dir))
     cmd.up_move = kFull;
-  if (leads && next.at.z > ps.origin[2] && rtcw_way_swims(r, vec(ps.origin))) cmd.up_move = kFull;
+  // In deep water he rises and dives to where he goes next.
+  if (leads && rtcw_way_swims(r, vec(ps.origin))) {
+    if (next.at.z > ps.origin[2]) cmd.up_move = kFull;
+    if (ps.origin[2] - next.at.z > kSwimsOver) cmd.up_move = -kFull;
+  }
   if (leads && stoops(t, ps.ground_entity == gc::kRtcwEntityNone)) cmd.up_move = -kFull;
   if (!leap) {
     t.backs_since = -1;
