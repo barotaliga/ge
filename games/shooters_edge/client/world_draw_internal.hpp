@@ -192,6 +192,7 @@ struct WorldDraw {
   std::vector<ba::PlacedModel> placed_brushes;  // a 46 map's picture: this frame's doors and lifts
   std::vector<float> casters;  // this frame's models as world triangles, for their shadows
   std::vector<ba::CasterBox> caster_boxes;  // and each one's box
+  effects::FigureRounds figure_rounds;      // and its ball, for the models' light (effects.hpp)
   std::vector<FigureBox> figures;           // this frame's figures by the water (swim_extras)
   // The players seen through walls while watching (demo_xray, xray.hpp): this frame's figures as
   // world triangles, a body each.

@@ -353,23 +353,27 @@ TEST(r_rebake_adds_the_cached_bounce_in_the_modern_look_only) {
 }
 #endif
 
-double linear_land(double share) { return 0.7 * share; }
+const fx::Landing kLinearLanding([](double share) { return 0.7 * share; });
 
 TEST(dust_blown_in_lands_on_the_body_as_it_appears_and_is_the_same_for_a_seed) {
   fx::Dust d;
   d.at[0] = 1, d.at[1] = 2, d.at[2] = 3;
   d.warp.low = float(d.low), d.warp.high = float(d.high);
   fx::Particles a, b;
-  fx::dust_in(d, -1, 0.05, linear_land, 5, &a);
-  fx::dust_in(d, -1, 0.05, linear_land, 5, &b);
+  fx::dust_in(d, -1, 0.05, kLinearLanding, 5, &a);
+  fx::dust_in(d, -1, 0.05, kLinearLanding, 5, &b);
   CHECK(!a.empty() && same(a, b));
+  // A first frame that starts as the warp does throws the flakes that set off at once.
+  fx::Particles from_start;
+  fx::dust_in(d, 0, 0.05, kLinearLanding, 5, &from_start);
+  CHECK(same(a, from_start));
   // An arrival a frame at a time: every flake born ends on the body, as its point appears.
   fx::Particles all;
   double was = -1;
   for (int f = 0; f <= 42; ++f) {
     const double age = f / 60.0;
     fx::Particles births;
-    fx::dust_in(d, was, age, linear_land, 100 + uint32_t(f), &births);
+    fx::dust_in(d, was, age, kLinearLanding, 100 + uint32_t(f), &births);
     for (const auto& p : births) {
       CHECK(p.drag == 0 && p.fall == 0);
       CHECK(p.life >= 0.02f && age + p.life <= 0.7 + 1e-6);
@@ -927,6 +931,7 @@ TEST(a_figure_well_clear_of_a_lights_way_is_passed_over_to_the_same_shade) {
   // The way through a pool is never cut short: one that "crosses" at the lamp itself is the
   // straight way asked in full, so both answers are the same bits, near the figure and far.
   int shaded = 0, clear = 0;
+  fx::FigureRounds rounds;
   ge::core::Rng rng = ge::core::make_rng(5);
   const auto at = [&](double span) { return ge::core::range(rng, 0, span); };
   for (int i = 0; i < 4000; ++i) {
@@ -945,6 +950,8 @@ TEST(a_figure_well_clear_of_a_lights_way_is_passed_over_to_the_same_shade) {
     const std::span<const ge::brush::app::CasterBox> one(&box, 1);
     const double quick = fx::figures_pass(one, lamp, p, {}, light);
     CHECK(quick == fx::figures_pass(one, lamp, p, whole, light));
+    rounds.take(one);  // and by its ball, told apart in floats
+    CHECK(quick == fx::figures_pass(one, lamp, p, {}, light, &rounds));
     (quick < 1 ? shaded : clear)++;
   }
   CHECK(shaded > 100 && clear > 1000);

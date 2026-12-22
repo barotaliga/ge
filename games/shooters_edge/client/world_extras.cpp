@@ -6,7 +6,9 @@
 #include "shooters_edge/client/world_extras.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include "brush/app/bsp_flames.hpp"
@@ -47,6 +49,8 @@ struct WorldExtras {
   bool flames_drawn = true;  // r_drawflame
   ba::LiquidRows rows;
   ba::LiquidWorld world;
+  // Each water body's top and underside as the map has them (surface_of), made when first asked.
+  std::vector<std::array<std::optional<ba::PoolSurface>, 2>> surfaces;
   gr::Water water;
   gr::Underwater under;              // the view from under the water's level
   double motes = 0;                  // the pool look's own specks, before r_water_specks
@@ -247,6 +251,18 @@ void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& option
   }
 }
 
+// Water body `i`'s top (`over`: seen from above it) or underside, as the map has it.
+const ba::PoolSurface& surface_of(WorldExtras& x, size_t i, bool over) {
+  if (x.surfaces.size() <= i) x.surfaces.resize(x.water.bodies.size());
+  const gr::Water::Slot& s = x.water.bodies[i];
+  const double level = over ? double(s.staged.info[0]) : double(s.floor);
+  std::optional<ba::PoolSurface>& kept = x.surfaces[i][over ? 0 : 1];
+  if (!kept || kept->level != level ||
+      !std::equal(kept->box.begin(), kept->box.end(), s.staged.box))
+    kept = ba::pool_surface(x.scene->map, s.staged.box, level);
+  return *kept;
+}
+
 // The body the water's views are drawn for this frame: with the eye in the water, the nearest
 // surface over it; else the one that fills the most of the view (pool_in_view), of those over
 // whose level the eye stands or under whose underside it stands (`underside`: a pool hung over
@@ -254,8 +270,8 @@ void dress_extras(WorldExtras& x, const gr::FrameView& view, ba::Options& option
 // nearest that may be (pool_may_show; -1: none drawn, or none that may). Not the nearest first: a
 // pool behind the eye or past a wall took the mirror from the one looked at, whose water then
 // showed the room's flat light, bright patches in a dark hall.
-int view_body(const WorldExtras& x, const gr::FrameView& view, const float view_proj[16],
-              int eye_in, bool& underside) {
+int view_body(WorldExtras& x, const gr::FrameView& view, const float view_proj[16], int eye_in,
+              bool& underside) {
   underside = false;
   if (eye_in >= 0) {
     // In the water: the surface nearest the eye of those over it, its top's box at its level (in
@@ -299,16 +315,15 @@ int view_body(const WorldExtras& x, const gr::FrameView& view, const float view_
     const double dy = view.eye[1] - (over ? level : s.floor);
     const double d2 = dx * dx + dz * dz + dy * dy;
     if (d2 < kReach2 &&
-        ba::pool_may_show(x.scene->map, s.staged.box, over ? level : s.floor, view_proj, view.eye))
+        ba::pool_may_show(x.scene->map, surface_of(x, i, over), view_proj, view.eye))
       pools.push_back({static_cast<int>(i), !over, d2});
   }
   const Pool* best = nullptr;
   double most = 0;
   if (pools.size() > 1) {
     for (const Pool& p : pools) {
-      const gr::Water::Slot& s = x.water.bodies[size_t(p.body)];
-      double seen = ba::pool_in_view(x.scene->map, s.staged.box,
-                                     p.under ? s.floor : s.staged.info[0], view_proj, view.eye);
+      double seen = ba::pool_in_view(x.scene->map, surface_of(x, size_t(p.body), !p.under),
+                                     view_proj, view.eye);
       if (p.body == x.views.body) seen *= kKeep;
       if (seen > most) {
         most = seen;

@@ -98,7 +98,7 @@ TEST(a_pool_fills_the_view_only_where_it_is_looked_at_and_no_wall_hides_it) {
     v.eye[0] = x, v.eye[1] = y, v.eye[2] = z;
     v.heading = heading, v.pitch = pitch;
     const ge::render::CameraMatrices m = ge::render::camera_matrices(v, 16.0 / 9);
-    return ba::pool_in_view(s.map, box, 0, m.view_proj.m, v.eye);
+    return ba::pool_in_view(s.map, ba::pool_surface(s.map, box, 0), m.view_proj.m, v.eye);
   };
   const double kUp = 1.2;  // m: an eye over the pit's rim
   CHECK_MSG(seen(kEye[0], kUp, kEye[2], 0, -1.4) > 0.01, "looking down at the pool");
@@ -115,7 +115,7 @@ TEST(a_pool_past_the_views_side_or_out_of_the_visible_set_may_not_show) {
     v.eye[0] = kEye[0], v.eye[1] = y, v.eye[2] = kEye[2];
     v.pitch = pitch;
     const ge::render::CameraMatrices m = ge::render::camera_matrices(v, 16.0 / 9);
-    return ba::pool_may_show(map, box, 0, m.view_proj.m, v.eye);
+    return ba::pool_may_show(map, ba::pool_surface(map, box, 0), m.view_proj.m, v.eye);
   };
   CHECK_MSG(may(s.map, 1.2, -1.4), "looking down at the pool");
   CHECK_MSG(!may(s.map, 1.2, 1.57), "looking straight up from over it");
