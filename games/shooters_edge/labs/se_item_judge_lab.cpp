@@ -1,0 +1,353 @@
+// LAB `se-item-judge`: ARE OUR ARMOUR AND HEALTH THEIR OWN WORK? The sheets the judge of an
+// original asset compares on (the original-assets skill, step 6): each file of a game that one of
+// ours stands in for (classic/own_items.hpp's rows), out of the player's packs, and ours, drawn the
+// same way by the CPU model view: one camera, one even light, one scale (the bar at a row's left is
+// ten map units), the existing one in the upper row and ours in the lower.
+//
+//   labs se-item-judge --base=<install> --content=q2 --items=vitals --out=<scratch>
+//
+// - `<item>-<file>`: from the front, 45, its right, the back and above; then as outlines.
+// - `small`: every one at the size a player sees it across a room, shown larger.
+// - `pictures`: our pictures flat (marks and letters are looked for here).
+//
+// A part whose material is a script and no picture is drawn in plain grey: its shape is judged here
+// and its paint on the game's own frames (`se-client`, `se-q3-world`).
+//
+// ONLY THE JUDGE LOOKS AT THESE. They show the existing assets, so whoever designs ours never opens
+// them, and they are never committed or published. Without `--base` ours is drawn in both rows:
+// that is how the lab itself is worked on.
+//
+// ge:summary Lab: the games' own armour and health and ours drawn alike, for an asset's judge
+// ge:keywords lab se-item-judge original-assets judge resemblance likeness pickup armour health
+// ge:keywords silhouette side-by-side compare own-items vitals private one-scale
+// ge:skill original-assets labs
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cmath>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "assets/model.hpp"
+#include "assets/pcx.hpp"
+#include "core/libm/libm.hpp"
+#include "lab/lab.hpp"
+#include "lab/model_view.hpp"
+#include "lab/raster.hpp"
+#include "morph/smooth.hpp"
+#include "shooters_edge/classic/content/open.hpp"
+#include "shooters_edge/classic/content/profile.hpp"
+#include "shooters_edge/classic/own_items.hpp"
+#include "shooters_edge/client/files.hpp"
+
+namespace {
+
+namespace gl = ge::lab;
+namespace as = ge::assets;
+namespace br = ge::brush;
+namespace cc = ge::classic::content;
+namespace cl = ge::classic;
+namespace mo = ge::morph;
+namespace client = shooters_edge::client;
+
+constexpr int kLabel = 14, kCell = 230;
+constexpr float kM = float(1 / cl::kOwnItemUnitsAMetre);
+const gl::Rgba kGround{150, 152, 156}, kInk{20, 20, 24};
+
+// One item: its triangles in the model view's space (metres, the front along +z) and what it wears.
+struct Thing {
+  std::string name;
+  gl::Shape shape;
+  as::Model look;
+};
+
+int wear(as::Model& m, std::optional<as::Image> picture, float light) {
+  as::Material mat;
+  mat.name = "part";
+  mat.texture = picture ? int(m.images.size()) : -1;
+  for (float& c : mat.rgb) c = picture ? light : 0.35f * light;
+  if (picture) m.images.push_back(std::move(*picture));
+  m.materials.push_back(std::move(mat));
+  return int(m.materials.size()) - 1;
+}
+
+void add_vertex(gl::Shape& s, const float* p, const float* n, float u, float v, int part) {
+  s.pos.insert(s.pos.end(), {-p[1] * kM, p[2] * kM, p[0] * kM});
+  s.nrm.insert(s.nrm.end(), {-n[1], n[2], n[0]});
+  s.uv.insert(s.uv.end(), {u, v});
+  s.part.push_back(uint8_t(part));
+  s.top.push_back(0);
+}
+
+// `m`'s first frame added to `t`, each vertex in the material `part_of` gives it.
+void add_morph(Thing& t, const mo::Model& m, const std::vector<float>& normals,
+               const std::vector<uint8_t>& part_of) {
+  const auto base = uint32_t(t.shape.part.size());
+  for (size_t v = 0; v < m.vertex_count(); v++)
+    add_vertex(t.shape, &m.frames[0].positions[v * 3], &normals[v * 3], m.st[v * 2],
+               m.st[v * 2 + 1], part_of[v]);
+  for (size_t i = 0; i + 2 < m.indices.size(); i += 3)
+    for (const size_t k : {size_t{0}, size_t{2}, size_t{1}})
+      t.shape.idx.push_back(base + m.indices[i + k]);
+}
+
+struct Files {
+  client::SearchPath path;
+  std::vector<uint8_t> palette;
+};
+
+// The game's one palette: a table of its own, or the one a picture of the pack carries.
+std::vector<uint8_t> game_palette(const client::SearchPath& path) {
+  std::vector<uint8_t> store;
+  const auto table = client::find_file(path, "gfx/palette.lmp", store);
+  if (!table.empty()) return {table.begin(), table.end()};
+  constexpr const char* kCarrier = "pics/colormap.pcx";
+  as::IndexedImage img;
+  std::string error;
+  const auto bytes = client::find_file(path, kCarrier, store);
+  if (bytes.empty() || !as::decode_pcx(bytes, kCarrier, &img, &error)) return {};
+  return img.palette;
+}
+
+as::Image coloured(const std::vector<uint8_t>& indices, int w, int h, const Files& f) {
+  as::Image out{w, h, {}};
+  for (const uint8_t i : indices) {
+    const size_t c = size_t{i} * 3;
+    const bool known = c + 2 < f.palette.size();
+    out.rgba.insert(out.rgba.end(), {known ? f.palette[c] : i, known ? f.palette[c + 1] : i,
+                                     known ? f.palette[c + 2] : i, 255});
+  }
+  return out;
+}
+
+bool add_existing(Thing& t, const Files& f, const std::string& path, int skin, float light,
+                  std::string& error) {
+  cc::OpenedModel m;
+  if (!cc::open_model(f.path, path, m, error)) return false;
+  if (m.form == cc::ModelForm::morph) {
+    std::vector<uint8_t> part(m.morph.vertex_count(), 0);
+    if (!m.morph.surfaces.empty()) {
+      for (const mo::Surface& s : m.morph.surfaces) {
+        std::optional<as::Image> pic;
+        if (!s.materials.empty()) pic = cc::open_picture(f.path, s.materials[0]);
+        const int at = wear(t.look, std::move(pic), light);
+        std::fill_n(part.begin() + s.first_vertex, s.vertex_count, uint8_t(at));
+      }
+    } else {
+      std::optional<as::Image> pic;
+      if (size_t(skin) < m.morph.skins.size() && !m.morph.skins[size_t(skin)].indices.empty()) {
+        const mo::Skin& s = m.morph.skins[size_t(skin)];
+        pic = coloured(s.indices, s.width, s.height, f);
+      } else if (size_t(skin) < m.morph.skin_paths.size()) {
+        // An indexed skin is drawn in the game's palette, whatever its file carries.
+        const std::string& name = m.morph.skin_paths[size_t(skin)];
+        std::vector<uint8_t> store;
+        as::IndexedImage img;
+        std::string fault;
+        const auto bytes = client::find_file(f.path, name, store);
+        if (name.ends_with(".pcx") && !bytes.empty() && as::decode_pcx(bytes, name, &img, &fault))
+          pic = coloured(img.indices, img.width, img.height, f);
+        else
+          pic = cc::open_picture(f.path, name);
+      }
+      std::fill(part.begin(), part.end(), uint8_t(wear(t.look, std::move(pic), light)));
+    }
+    add_morph(t, m.morph, mo::frame_normals(m.morph, m.morph.frames[0]), part);
+    return true;
+  }
+  if (m.form != cc::ModelForm::brush) return false;
+  for (const br::Surface& s : m.brush.surfaces) {
+    const br::Texture& tex = m.brush.textures[s.texture];
+    std::optional<as::Image> pic;
+    if (!tex.indexed.empty()) pic = coloured(tex.indexed, int(tex.width), int(tex.height), f);
+    const int at = wear(t.look, std::move(pic), light);
+    for (uint32_t i = 0; i + 2 < s.count; i += 3) {
+      const br::Vertex* v[3];
+      for (uint32_t k = 0; k < 3; k++) v[k] = &m.brush.vertices[m.brush.indices[s.first + i + k]];
+      float a[3], b[3];
+      for (int c = 0; c < 3; c++)
+        a[c] = v[1]->pos[c] - v[0]->pos[c], b[c] = v[2]->pos[c] - v[0]->pos[c];
+      float n[3] = {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+                    a[0] * b[1] - a[1] * b[0]};
+      const float len = std::max(std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]), 1e-6f);
+      for (float& c : n) c /= len;
+      for (const uint32_t k : {0u, 2u, 1u}) {
+        t.shape.idx.push_back(uint32_t(t.shape.part.size()));
+        const bool texels = m.brush.st_texels;
+        const float wide = texels ? float(std::max(tex.width, 1u)) : 1;
+        const float high = texels ? float(std::max(tex.height, 1u)) : 1;
+        add_vertex(t.shape, v[k]->pos, n, v[k]->st[0] / wide, v[k]->st[1] / high, at);
+      }
+    }
+  }
+  return true;
+}
+
+// Set down on the ground with its middle over the origin; how far it reaches from there.
+double settle(gl::Shape& s) {
+  float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+  for (const uint32_t v : s.idx)
+    for (size_t c = 0; c < 3; c++) {
+      lo[c] = std::min(lo[c], s.pos[size_t{v} * 3 + c]);
+      hi[c] = std::max(hi[c], s.pos[size_t{v} * 3 + c]);
+    }
+  for (size_t v = 0; v < s.part.size(); v++) {
+    s.pos[v * 3] -= (lo[0] + hi[0]) / 2;
+    s.pos[v * 3 + 1] -= lo[1];
+    s.pos[v * 3 + 2] -= (lo[2] + hi[2]) / 2;
+  }
+  return double(std::max({hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]})) / 2;
+}
+
+struct Pair {
+  std::string id;
+  std::array<Thing, 2> two;
+  double reach = 0;
+};
+
+void draw(gl::Picture& pic, int x, int y, int size, const Pair& p, const Thing& t, double azimuth,
+          double elevation, bool black) {
+  const float to[3] = {0, float(p.reach * 0.9), 0};
+  gl::ViewStyle style;
+  style.floor = false;
+  style.background = kGround;
+  style.baked = black;
+  as::Model dark;
+  if (black) {
+    dark.materials.resize(t.look.materials.size());
+    for (as::Material& m : dark.materials)
+      for (float& c : m.rgb) c = 0;
+  }
+  gl::draw_shape(pic, x, y, size, size, gl::close_cam(to, p.reach * 1.35, azimuth, elevation, 12),
+                 black ? dark : t.look, t.shape, style);
+}
+
+void sheet(gl::Lab& lab, const Pair& p) {
+  if (!lab.wants(p.id)) return;
+  constexpr std::array<std::array<double, 2>, 6> kSides = {
+      {{0, 8}, {45, 20}, {90, 8}, {180, 8}, {225, 20}, {0, 75}}};
+  gl::Picture pic = gl::create_picture(int(kSides.size()) * kCell, 4 * (kCell + kLabel), kGround);
+  for (int row = 0; row < 4; row++) {
+    const Thing& t = p.two[size_t(row % 2)];
+    const int y = row * (kCell + kLabel);
+    gl::fill_rect(pic, 0, y, pic.width, kLabel, {225, 226, 230});
+    gl::draw_text(pic, 4, y + 3, t.name + (row > 1 ? ", outline" : ""), kInk);
+    for (size_t c = 0; c < kSides.size(); c++)
+      draw(pic, int(c) * kCell, y + kLabel, kCell, p, t, kSides[c][0], kSides[c][1], row > 1);
+    const double view = 2 * p.reach * 1.35;  // metres a cell is high
+    const int bar = int(std::lround(10 * double(kM) / view * kCell));
+    gl::fill_rect(pic, 2, y + kLabel + kCell - 6 - bar, 2, bar, kInk);
+  }
+  lab.shot({p.id,
+            p.id + ": EXISTING ABOVE, OURS BELOW",
+            "From the front, 45, its right, the back, 225 and above, then in black.",
+            "silhouette, proportions, colours, features, marks",
+            {}},
+           pic);
+}
+
+void small(gl::Lab& lab, const std::vector<Pair>& pairs) {
+  if (!lab.wants("small") || pairs.empty()) return;
+  constexpr int kSeen = 30, kShown = 150;
+  gl::Picture pic = gl::create_picture(int(pairs.size()) * kShown, 2 * (kShown + kLabel), kGround);
+  for (int row = 0; row < 2; row++) {
+    gl::fill_rect(pic, 0, row * (kShown + kLabel), pic.width, kLabel, {225, 226, 230});
+    gl::draw_text(pic, 4, row * (kShown + kLabel) + 3, row == 0 ? "existing" : "ours", kInk);
+    for (size_t i = 0; i < pairs.size(); i++) {
+      gl::Picture cell = gl::create_picture(kSeen, kSeen, kGround);
+      draw(cell, 0, 0, kSeen, pairs[i], pairs[i].two[size_t(row)], 35, 15, false);
+      gl::blit(pic, gl::resized(cell, kShown, kShown), int(i) * kShown,
+               row * (kShown + kLabel) + kLabel);
+    }
+  }
+  lab.shot({"small",
+            "ACROSS A ROOM: EXISTING ABOVE, OURS BELOW",
+            "Each 30 pixels tall, enlarged.",
+            "whether one would be taken for the other",
+            {}},
+           pic);
+}
+
+void run(gl::Lab& lab) {
+  std::string error;
+  const cl::OwnItems* own = cl::own_items(lab.arg("items"), &error);
+  if (own == nullptr) {
+    lab.fail("se-item-judge: " + (error.empty() ? "no set of items of that name" : error),
+             "Pass --items=vitals. Skill: original-assets.");
+    return;
+  }
+  const float light = float(lab.arg_num("light"));
+  const std::string base = lab.arg("base");
+  const cc::Profile* content = cc::find_profile(lab.arg("content"));
+  Files files;
+  if (!base.empty()) {
+    if (content == nullptr ||
+        !cc::open_game_dir(base, std::string(content->base_dir), files.path, error, *content)) {
+      lab.fail("se-item-judge: " + (content == nullptr ? "no game of that id" : error),
+               "Pass --base=<install> and --content=q1, q2 or q3. Skill: original-assets.");
+      return;
+    }
+    files.palette = game_palette(files.path);
+  }
+  std::vector<Pair> pairs;
+  for (const cl::OwnItemRow& row : cl::own_item_rows()) {
+    const cl::OwnItem* item = own->find(row.item);
+    if (item == nullptr) continue;
+    Pair p;
+    std::string file(row.path);
+    Thing& ours = p.two[1];
+    ours.name = "ours: " + std::string(row.item);
+    const int part = wear(ours.look, own->pictures[item->picture].whole.image, light);
+    add_morph(ours, item->body, item->normals,
+              std::vector<uint8_t>(item->body.vertex_count(), uint8_t(part)));
+    Thing& theirs = p.two[0];
+    theirs.name = "existing: " + file + " " + std::to_string(row.skin);
+    if (base.empty()) {
+      theirs.shape = ours.shape, theirs.look = ours.look;
+    } else {
+      error.clear();
+      if (!add_existing(theirs, files, file, row.skin, light, error)) {
+        if (!error.empty()) lab.note(error.insert(0, file + ": "));
+        continue;  // another game's file
+      }
+      // The third family's health is a mark inside a ball of its own file.
+      const size_t mark = file.find("_cross.md3");
+      if (mark != std::string::npos)
+        add_existing(theirs, files, file.substr(0, mark) + "_sphere.md3", 0, light, error);
+    }
+    p.reach = std::max(settle(theirs.shape), settle(ours.shape));
+    std::replace(file.begin(), file.end(), '/', '-');
+    p.id = std::string(row.item) + "-" + file.substr(0, file.find('.'));
+    pairs.push_back(std::move(p));
+  }
+  lab.metric("items-compared", double(pairs.size()), "count");
+  for (const Pair& p : pairs) sheet(lab, p);
+  small(lab, pairs);
+  if (lab.wants("pictures")) {
+    gl::Picture pic = gl::create_picture(int(own->pictures.size()) * 1024, 1024, kGround);
+    for (size_t i = 0; i < own->pictures.size(); i++) {
+      const as::Image& im = own->pictures[i].whole.image;
+      gl::blit(pic, gl::resized({im.width, im.height, im.rgba}, 1024, 1024), int(i) * 1024, 0);
+    }
+    lab.shot({"pictures", "OUR PICTURES, FLAT", "Ours alone.", "marks, letters, crosses", {}}, pic);
+  }
+}
+
+const gl::LabSpec kSpec{
+    "se-item-judge",
+    gl::LabKind::picture,
+    "game:shooters_edge",
+    "games/shooters_edge/content/models/vitals (items of our own) beside the games' own",
+    "original-assets",
+    "Is anything in our armour and health taken from a game's own? (For the judge alone.)",
+    {{"base", "", "an install (the folder holding the game's own); empty: ours in both rows"},
+     {"content", "q1", "whose files: q1, q2 or q3"},
+     {"items", "vitals", "our set (r_item_models)"},
+     {"light", "1.6", "how much brighter than its picture each is drawn"}},
+    "off",  // no smoke run: private pictures for a judge; the items' own test holds their numbers
+    run,
+};
+GE_LAB(kSpec);
+
+}  // namespace

@@ -1,0 +1,33 @@
+// HOW A BURNING BODY SOUNDS in Return to Castle Wolfenstein, as hums the playback goes on with
+// (rtcw_effect_told.hpp): it crackles, faintly in the campaign, and its flames blow as it runs or
+// burn low while it stands. The viewer's own burn about their ears.
+//
+//   rtcw_burning_heard(body, release, &hums);      // each frame, while it is alight
+//
+// ge:summary What a body on fire sounds like, standing or running, as hums told to the playback
+// ge:keywords rtcw return-to-castle-wolfenstein fire crackle burning-body on-fire loop hum
+// ge:keywords rtcw_burning_heard client
+// ge:skill audio render
+// ge:test tests/rtcw_burning_heard_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+#include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_release.hpp"
+
+namespace shooters_edge::client {
+
+struct RtcwBurning {
+  int32_t entity = 0;
+  std::array<float, 3> at{};
+  float upright = 1;  // how straight up its flames go, 0 .. 1: low as it runs
+  bool viewer = false;
+};
+
+void rtcw_burning_heard(const RtcwBurning& body, ge::classic::RtcwRelease release,
+                        std::vector<RtcwEffectHum>* out);
+
+}  // namespace shooters_edge::client

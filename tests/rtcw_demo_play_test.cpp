@@ -329,11 +329,42 @@ TEST(the_air_stands_in_the_maps_fog_until_the_server_asks_for_another) {
   CHECK(w.next().fog.air.end == 2400);
   const std::shared_ptr<const cl::DemoModuleView> turning = w.demo.state.module_view;
   CHECK(cl::rtcw_frame_things(w.demo.state).distance_fog->scene.on);
+  cl::rtcw_own_view().fog = false;  // the setting that clears the air
+  CHECK(cl::rtcw_frame_things(w.demo.state).distance_fog == nullptr);
+  cl::rtcw_own_view().fog = true;
   CHECK(w.next().fog.air.end == 1800);  // half way there
   std::shared_ptr<cl::DemoModuleView> drawn;
   cl::rtcw_view_between(*turning, *w.demo.state.module_view, 0.5f, drawn, {});
   CHECK(static_cast<const cl::RtcwDemoView&>(*drawn).fog.air.end == 2100);
   CHECK(w.next().fog.air.end == 1200);
+  cl::rtcw_play_map(nullptr);
+}
+
+TEST(a_match_player_is_told_the_objective_whose_ground_he_stands_in) {
+  // Part 7 of the map is all that lies past x = 150.
+  auto map = std::make_shared<cl::RtcwPlayMap>();
+  map->grounds = {{.model = 7, .sides = {{.n = {-1, 0, 0}, .d = -150}}}};
+  cl::rtcw_play_map(map);
+  Tape<cn::RtcwMpRecords> t(60);
+  t.game.strings[4] = "Play fair";
+  t.game.strings[cl::kRtcwTextGrounds + 1] = "the Main Gate";
+  t.now.entities = {crate(70, 0)};
+  t.now.entities[0].type = cl::kRtcwTypeGround;
+  t.now.entities[0].team = 1;
+  t.now.player.origin[0] = 100;
+  t.now.player.maxs[0] = 18;
+  t.begin();
+  t.tick();
+  t.tick();
+  t.now.player.origin[0] = 140;
+  t.tick();
+  Watch w(std::move(t.file));
+  CHECK(w.next().hud.objective.empty() && w.next().hud.objective.empty());
+  const cl::RtcwDemoView& v = w.next();
+  CHECK_MSG(v.hud.objective == "You are near the Main Gate", v.hud.objective);
+  CHECK(v.hud.objective_since == v.time_ms);
+  CHECK(cl::rtcw_play_greeting("village1") == "Play fair");
+  CHECK(cl::rtcw_play_greeting("dam").empty());
   cl::rtcw_play_map(nullptr);
 }
 

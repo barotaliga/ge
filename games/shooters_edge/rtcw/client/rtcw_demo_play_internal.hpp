@@ -53,6 +53,23 @@ struct Happened {
   bool own = false;
   bool scripted_gun = false;  // the player's own mounted gun, heard from its script
   float at[3] = {};
+  int32_t ahead_ms = 0;  // when, on the run ahead's clock; 0: with the snapshot
+};
+
+// What the hands play when the player's own machine works it out, and the shot it was for.
+struct HandsPlayed {
+  int32_t anim = 0, shot_ms = 0;
+};
+
+// The player run ahead of the snapshots: the eye is then the run ahead's, stepped at its pace, and
+// what his own moves did is heard at once, remembered until the snapshots tell of it too.
+struct RunOn {
+  static constexpr int32_t kKept = 32;
+  bool on = false;
+  int32_t eye_ms = 0;                             // the eye as it was then
+  std::array<int32_t, size_t(kKept)> heard = {};  // events, by their number in the state's count
+  int32_t heard_to = 0;
+  HandsPlayed hands;
 };
 
 // A scripted scene's camera the server asked for: it begins with the snapshot told beside it, and
@@ -76,7 +93,8 @@ struct Play final : DemoModuleState {
   int32_t damage_event = 0;
   int32_t shot_ms = 0;  // the own last shot
   bool second_pistol = false;
-  int32_t hands_anim = 0, hands_shot_ms = 0;  // the campaign's: what the hands play, and the shot
+  HandsPlayed hands;  // the campaign's
+  RunOn run_on;
   gc::RtcwMoveKeep keep;
   Entity own;  // the watched player as an entity
   RtcwEye eye;
@@ -111,6 +129,9 @@ int32_t weapon_of(gc::RtcwRelease release, int32_t told);
 
 const std::string& text_of(const Play& p, int32_t n);
 
+// Kept for the picture the level loads behind.
+void greeted(std::string map, std::string words);
+
 // rtcw_demo_play_state.cpp
 void new_level(Demo& d, Play& p, const std::vector<std::string>& strings,
                std::span<const Entity> baselines, int32_t client);
@@ -138,5 +159,7 @@ void start_sound(DemoState& s, Play& p, std::string_view name, RtcwChannel chann
 void take_happened(DemoState& s, Play& p, const Happened& h);
 void take_entity_events(DemoState& s, Play& p, const Entity& e, const float (&at)[3]);
 void take_own_events(DemoState& s, Play& p, const Player& ps);
+// Those the run ahead's state `ps` holds that no snapshot has told of and that were not yet heard.
+void hear_own_ahead(DemoState& s, Play& p, const Player& ps);
 
 }  // namespace shooters_edge::client::rtcw_play
