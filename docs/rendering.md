@@ -3067,21 +3067,25 @@ them small and far), and one filling the whole screen 1.9 ms, since dense smoke 
 (about 4% of the frame at most; the smoke's own shade took it from 0.4, 0.9 and 1.4 ms). A real
 GPU's times need the Mac. The CPU stages 32 blasts in about 0.1 ms in the debug build.
 
-**Half size on big renders.** From a render `ExplosionSettings::half_from` wide up (1600 px), the
-march runs at half size: one ray through the centre of each 2 x 2 block, stopped at the block's
-nearest surface, into a half-size target (pass `explosions`). The pass `explosions.up` then lays it
-over the picture inside the staged balls' rectangles (scissors; those that overlap grown into one). Each pixel blends the four texels
-round it, weighted by distance and by how close each block's depth is to its own surface's, so a
-wall in front of a fireball keeps a crisp edge (the same weighting as the AO's, `sky_seen`). At
-1600 x 900 in `gpu-explosion` the half-size views come within 45 to 55 dB of the full-size ones.
-Smaller renders (the low quality levels' `r_scale`) march every pixel as before.
+**The coarse march.** Smoke has nothing as fine as a pixel to show, so from a render 640 px wide up
+(`ExplosionSettings::coarse_from`) the march runs one ray through the centre of each 2 x 2 block,
+from 2400 px a 3 x 3 and from 3600 px a 4 x 4: a bigger screen costs the march about what a small
+one does. Each ray stops at its block's nearest surface, and that depth is written beside the fire
+(pass `explosions`: the light and its alpha, the stop). The pass `explosions.up` then lays it over
+the picture inside the staged balls' rectangles (scissors; those that overlap grown into one). Each
+pixel blends the four texels round it, weighted by distance and by how close each block's stop is to
+its own surface's depth, so a wall in front of a fireball keeps a crisp edge (the same weighting as
+the AO's, `sky_seen`). At 960 x 540 a fresh fireball comes within 44 dB of the pixel-by-pixel march
+and smoke within 57 dB; two dozen blasts over each other cost the software adapter a third to a
+quarter. Taking fewer steps through thin or full gas instead was tried and dropped: it blotched the
+smoke and gained nothing, since neighbouring rays run in step anyway.
 
 **One pass for everything see-through.** Beams, particles, explosions, flames and lightning all draw
 over the same picture and motion targets with the depth read only, and a pass costs its loads, its
 stores and the driver's work whatever it draws. `OverPass` (`render/frame.hpp`) is that pass, opened
 by the first kind with something to draw: `draw_beams`, `draw_particles`, `draw_explosions`,
 `draw_flames` and `draw_bolts` go into it in the order their `encode_` twins would run, and the
-picture is the same to the byte (`tests/render_over_pass_test.cpp`). The half-size march is a pass of
+picture is the same to the byte (`tests/render_over_pass_test.cpp`). The coarse march is a pass of
 its own (`encode_explosion_march`), before it.
 
 **The flash and the scorch in the world (M47b).** Each frame `flash_lights` turns every live

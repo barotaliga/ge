@@ -112,7 +112,7 @@ struct Scene {
 };
 
 inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uint32_t steps,
-                       uint32_t half_from = gr::ExplosionSettings{}.half_from) {
+                       uint32_t coarse_from = gr::ExplosionSettings{}.coarse_from[0]) {
   s.w = w;
   s.h = h;
   s.field = ge::core::create_heightfield(0, 0, 1, 257, 257);
@@ -143,7 +143,7 @@ inline bool make_scene(ge::gpu::Device& d, Scene& s, uint32_t w, uint32_t h, uin
   gr::create_terrain(d, s.pipelines, s.terrain, src, s.layout);
   gr::create_particles(d, s.pipelines, s.particles, s.layout, s.terrain, {.capacity = 4096});
   gr::create_explosions(d, s.pipelines, s.explosions, s.layout,
-                        {.steps = steps, .half_from = half_from});
+                        {.steps = steps, .coarse_from = {coarse_from, 2400, 3600}});
   gr::create_lights(d, s.lights);
   gr::create_beams(d, s.pipelines, s.beams, s.layout, gr::mark_beam_settings(kYardMarks));
   gr::create_strikes(d, s.pipelines, s.strikes, s.layout);
