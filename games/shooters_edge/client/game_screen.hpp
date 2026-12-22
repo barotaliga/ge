@@ -137,6 +137,13 @@ class GameScreen {
   virtual void scores_key(bool held) { (void)held; }
   // The 3D view's share of the screen, percent (its viewsize; 100 the whole of it).
   virtual int view_size() const { return 100; }
+  // The part of a `width` x `height` window the 3D view is drawn in this frame, while its page
+  // shows the game going on in a part of the screen: the view is drawn whole at that size, in its
+  // proportions, and the page round it leaves the place see-through. `w` 0: none.
+  virtual ViewRect view_box(int width, int height) const {
+    (void)width, (void)height;
+    return {};
+  }
   // A recording's or a joined server's field of view (rad, vertical) on a `width` x `height`
   // window when the recording is of its format (`own` the player's fov); false: not its own.
   virtual bool demo_fov_y(const DemoState& ds, double own, bool recording, int width, int height,
@@ -204,6 +211,9 @@ bool page_stands(const GameScreens& screens);
 // Its page drawn, if one is up.
 void draw_screens_page(const GameScreens& screens, ge::ui::DrawList& dl, double t, int width,
                        int height);
+// The part of the window the first screen that asks for one draws the 3D view in (`view_box`);
+// `w` 0: none asks, and the picture's `view_size` says it.
+ViewRect screens_view_box(const GameScreens& screens, int width, int height);
 // The keys no bind may press while a page is up: F1 to F12, added to `taken`.
 void page_takes_keys(std::vector<uint16_t>& taken);
 

@@ -36,6 +36,7 @@
 #include "core/prng.hpp"
 #include "gen3/figure.hpp"
 #include "gen3/path.hpp"
+#include "shooters_edge/rtcw/client/rtcw_effects.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 
@@ -208,6 +209,7 @@ struct RtcwHits {
     bool smokes = false;  // a spent tube (rtcw_spent.hpp)
   };
   ge::classic::RtcwRelease release = ge::classic::RtcwRelease::kSingle;
+  RtcwEffects effects{};                       // the player's, as of this frame
   std::unordered_map<int32_t, int32_t> heard;  // by entity: the turn last told
   std::vector<Thrown> thrown;
   std::vector<Piece> pieces;

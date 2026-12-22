@@ -1,5 +1,5 @@
-// WHICH WEAPON AND WHICH HELD ITEM THE PLAYER WANTS, IN RETURN TO CASTLE WOLFENSTEIN'S SINGLE
-// PLAYER GAME: the choice every command carries. The server only follows it.
+// WHICH WEAPON AND WHICH HELD ITEM THE PLAYER WANTS IN RETURN TO CASTLE WOLFENSTEIN: the choice
+// every command carries. The server only follows it.
 //
 //   RtcwSelect select;                                   // once a level
 //   rtcw_select_frame(select, {ps, now_ms});             // each frame
@@ -25,6 +25,12 @@
 // - **`weapalt`**: the weapon's other mode; **`weaplastused`**: the weapon fired before this one.
 // - **`itemnext`, `itemprev`**: the held items there is any of, round and round.
 //
+// MULTIPLAYER (`release`) has its own six groups: knife; pistols; every gun carried on the back;
+// grenades; the class's own tool; what a class lays down. There `weapon n` is `weaponbank n`, and
+// an empty weapon gives way to what serves in a fight: the panzerfaust to a pistol or a grenade,
+// the dynamite to the pliers, the rest to a gun, then a pistol. `rtcw_select_reborn` takes up what
+// a new life begins with.
+//
 // Every key but `weapon` waits `key_gap_ms` after the last, so that one held down does not race;
 // none cuts a reload short. With `wheel_zooms` the next and previous keys zoom while a scope or
 // the binoculars are up (rtcw_zoom.hpp): `rtcw_select_key` then says no and changes nothing.
@@ -42,6 +48,7 @@
 // ge:test tests/rtcw_select_test.cpp
 #pragma once
 
+#include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 #include "shooters_edge/rtcw/hud/rtcw_hud.hpp"
@@ -74,7 +81,8 @@ struct RtcwSwitch {
 };
 
 struct RtcwSelect {
-  int32_t chosen = 0;      // the RtcwWeapon wanted
+  ge::classic::RtcwRelease release = ge::classic::RtcwRelease::kSingle;  // whose weapons
+  int32_t chosen = 0;                                                    // the RtcwWeapon wanted
   int32_t chosen_at = 0;   // the last key's time: the bar shows from it; 0 hides it
   int32_t last_fired = 0;  // told by rtcw_select_fired
   int32_t before = 0;      // what `weaplastused` goes back to
@@ -97,6 +105,9 @@ bool rtcw_select_key(RtcwSelect& select, const RtcwSelectSeen& seen, const RtcwS
                      bool zoomed, std::string_view word, int32_t number);
 // Each frame: the first weapon of a level taken up, and a scope brought down by running.
 void rtcw_select_frame(RtcwSelect& select, const RtcwSelectSeen& seen);
+
+// A new life, or another player watched: the weapon in hand is the one chosen.
+void rtcw_select_reborn(RtcwSelect& select, const RtcwSelectSeen& seen);
 
 // The player's own events, as the player state tells them.
 void rtcw_select_fired(RtcwSelect& select, int32_t weapon);

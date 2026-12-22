@@ -6,11 +6,15 @@
 // ge:test tests/rtcw_look_test.cpp
 #include "shooters_edge/rtcw/menu/rtcw_menu.hpp"
 
+#include <algorithm>
 #include <iterator>
 #include <span>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "console/console.hpp"
 #include "shooters_edge/menu/controls_page.hpp"
 #include "shooters_edge/rtcw/menu/rtcw_look.hpp"
 
@@ -78,6 +82,9 @@ constexpr Choice kAutoswitch[] = {{"OFF", "0"},           {"ALWAYS", "1"},
                                   {"NEW OR BETTER", "4"}, {"NEW AND BETTER", "5"}};
 constexpr Choice kWheelZoom[] = {{"OFF", "0"}, {"ON", "1"}, {"REVERSED", "2"}};
 
+constexpr Choice kMatchTypes[] = {
+    {"OBJECTIVE", "5"}, {"STOPWATCH", "6"}, {"CHECKPOINT", "7"}, {"CAPTURE & HOLD", "8"}};
+
 constexpr Entry kRows[] = {
     {.page = "main",
      .id = "single",
@@ -138,6 +145,8 @@ constexpr Entry kRows[] = {
 
     {.page = "game", .id = "save", .text = "SAVE", .opens = "save", .needs = "save"},
     {.page = "game", .id = "load", .text = "LOAD", .opens = "load", .needs = "load"},
+    {.page = "game", .id = "sides", .text = "TEAM", .line = "openlimbomenu", .closes = true},
+    {.page = "game", .id = "vote", .text = "CALL VOTE", .opens = "vote"},
     {.page = "game", .id = "controls", .text = "CONTROLS", .opens = "controls"},
     {.page = "game", .id = "options", .text = "OPTIONS", .opens = "options"},
     {.page = "game", .id = "video", .text = "VIDEO", .opens = "video"},
@@ -197,6 +206,56 @@ constexpr Entry kRows[] = {
      .choices = kWheelZoom},
     {.page = "view", .id = "back", .text = "BACK", .kind = ItemKind::back},
 
+    {.page = "vote",
+     .id = "map",
+     .text = "NEW MAP",
+     .kind = ItemKind::choice,
+     .hint = "The map to vote for."},
+    {.page = "vote",
+     .id = "ask_map",
+     .text = "VOTE FOR THIS MAP",
+     .line = "cmd callvote map {map}",
+     .closes = true},
+    {.page = "vote",
+     .id = "who",
+     .text = "PLAYER",
+     .kind = ItemKind::choice,
+     .hint = "The player to vote out of the match."},
+    {.page = "vote", .id = "ask_kick", .text = "VOTE TO KICK", .closes = true},
+    {.page = "vote",
+     .id = "type",
+     .text = "GAME TYPE",
+     .kind = ItemKind::choice,
+     .hint = "How the match is won.",
+     .choices = kMatchTypes},
+    {.page = "vote", .id = "ask_type", .text = "VOTE FOR THIS TYPE", .closes = true},
+    {.page = "vote",
+     .id = "restart",
+     .text = "RESTART MAP",
+     .line = "cmd callvote map_restart",
+     .closes = true},
+    {.page = "vote",
+     .id = "next",
+     .text = "NEXT MAP",
+     .line = "cmd callvote nextmap",
+     .closes = true},
+    {.page = "vote",
+     .id = "start",
+     .text = "START MATCH",
+     .line = "cmd callvote start_match",
+     .closes = true},
+    {.page = "vote",
+     .id = "reset",
+     .text = "RESET MATCH",
+     .line = "cmd callvote reset_match",
+     .closes = true},
+    {.page = "vote",
+     .id = "swap",
+     .text = "SWAP TEAMS",
+     .line = "cmd callvote swap_teams",
+     .closes = true},
+    {.page = "vote", .id = "back", .text = "BACK", .kind = ItemKind::back},
+
     {.page = "leave",
      .id = "disconnect",
      .text = "EXIT TO MAIN MENU",
@@ -223,6 +282,103 @@ bool left_out(const Entry& e) {
   return e.page == "main" || e.page == "single" || e.id.starts_with("hud_") || e.id == "vid_ref";
 }
 
+// The strip's first two words are a match's or the campaign's.
+constexpr std::string_view kMatchWords[] = {"sides", "vote"}, kCampaignWords[] = {"save", "load"};
+
+void fill_strip(const Host& host, ge::ui::Page& page) {
+  const auto listed = [](std::span<const std::string_view> words, const ge::ui::Item& it) {
+    return std::ranges::find(words, it.id) != words.end();
+  };
+  std::erase_if(page.items, [&](const ge::ui::Item& it) {
+    return listed(kMatchWords, it) || listed(kCampaignWords, it);
+  });
+  auto at = page.items.begin();
+  for (const Entry& e : kRows) {
+    ge::ui::Item it;
+    it.id = e.id;
+    if (e.page != page.id || !listed(rtcw_menu_now().match ? kMatchWords : kCampaignWords, it))
+      continue;
+    it.text = e.text;
+    it.opens = e.opens;
+    it.disabled = (!e.needs.empty() && !host_knows(host, e.needs)) ||
+                  (it.id == "vote" && (rtcw_menu_now().votable & hud::kRtcwVoteAll) == 0);
+    at = std::next(page.items.insert(at, std::move(it)));
+  }
+  page.focus = -1;
+}
+
+void offer(ge::ui::Page& page, std::string_view row, std::vector<std::string> choices) {
+  ge::ui::Item* it = page.find(row);
+  if (it == nullptr) return;
+  it->disabled = it->disabled || choices.empty();
+  it->choice = std::clamp(it->choice, 0, std::max(int(choices.size()) - 1, 0));
+  it->choices = std::move(choices);
+  if (ge::ui::Item* ask = page.find(row == "map" ? "ask_map" : "ask_kick"))
+    ask->disabled = it->disabled;
+}
+
+// The rows of each thing to vote on: they cannot be picked where the server allows no such vote.
+struct VoteRows {
+  int32_t votable;
+  std::string_view rows[2];
+};
+constexpr VoteRows kVoteRows[] = {
+    {hud::kRtcwVoteMap, {"map", "ask_map"}},
+    {hud::kRtcwVoteKick, {"who", "ask_kick"}},
+    {hud::kRtcwVoteType, {"type", "ask_type"}},
+    {hud::kRtcwVoteRestart, {"restart"}},
+    {hud::kRtcwVoteNext, {"next"}},
+    {hud::kRtcwVoteStart, {"start"}},
+    {hud::kRtcwVoteReset, {"reset"}},
+    {hud::kRtcwVoteSwap, {"swap"}},
+};
+
+void fill_vote(const Host& host, ge::ui::Page& page) {
+  for (const VoteRows& v : kVoteRows)
+    for (const std::string_view row : v.rows)
+      if (ge::ui::Item* it = row.empty() ? nullptr : page.find(row))
+        it->disabled = (rtcw_menu_now().votable & v.votable) == 0;
+  std::vector<std::string> maps;
+  for (const std::string& map : host.maps)
+    if (map.starts_with("mp_")) maps.push_back(map);
+  offer(page, "map", std::move(maps));
+  std::vector<std::string> names;
+  for (const RtcwMenuNow::Player& p : rtcw_menu_now().players) names.push_back(p.name);
+  offer(page, "who", std::move(names));
+}
+
+void fill(const Host& host, ge::ui::Page& page) {
+  if (page.id == "game" && host.reading) fill_strip(host, page);
+  if (page.id == "vote" && host.reading) fill_vote(host, page);
+}
+
+// What a vote's button asks for, "" when nothing is chosen. A player is voted out by his number, as
+// his name may hold anything.
+std::string vote_line(const ge::ui::Page& page, std::string_view button) {
+  const auto chosen = [&page](std::string_view row) {
+    const ge::ui::Item* it = page.find(row);
+    return it != nullptr ? size_t(std::max(it->choice, 0)) : size_t{0};
+  };
+  if (button == "ask_type")
+    return "g_gametype " +
+           std::string(kMatchTypes[std::min(chosen("type"), std::size(kMatchTypes) - 1)].value);
+  const std::vector<RtcwMenuNow::Player>& players = rtcw_menu_now().players;
+  const size_t who = chosen("who");
+  return who < players.size() ? "clientkick " + std::to_string(players[who].client) : std::string();
+}
+
+bool act(const Host& host, ge::ui::Menu& menu, const ge::ui::MenuEvent& e) {
+  const bool vote = e.kind == ge::ui::EventKind::activated && e.page == "vote" &&
+                    (e.item == "ask_kick" || e.item == "ask_type");
+  if (!vote) return false;
+  const ge::ui::Page* page = menu.page(e.page);
+  const std::string line = page != nullptr ? vote_line(*page, e.item) : std::string();
+  if (line.empty() || host.console == nullptr) return true;
+  host.console->execute("cmd callvote " + line);
+  menu.close();
+  return true;
+}
+
 constexpr std::string_view kSlots[] = {"quicksave", "s0", "s1", "s2", "s3",  "s4", "s5",
                                        "s6",        "s7", "s8", "s9", "s10", "s11"};
 
@@ -233,12 +389,18 @@ constexpr MenuSoundNames kSounds{
 
 }  // namespace
 
+RtcwMenuNow& rtcw_menu_now() {
+  static RtcwMenuNow now;
+  return now;
+}
+
 const MenuTable& rtcw_menu() {
   static const MenuTable& shared = classic_menu();
   static const std::vector<PageTitle> pages = [] {
     std::vector<PageTitle> out(shared.pages.begin(), shared.pages.end());
     out.push_back({"game", ""});
     out.push_back({"view", "VIEW OPTIONS"});
+    out.push_back({"vote", "CALL VOTE"});
     out.push_back({"leave", "EXIT"});
     return out;
   }();
@@ -262,6 +424,8 @@ const MenuTable& rtcw_menu() {
     t.look = &rtcw_look();
     t.controls = kKeys;
     t.sounds = &kSounds;
+    t.fill = fill;
+    t.act = act;
     return t;
   }();
   return table;

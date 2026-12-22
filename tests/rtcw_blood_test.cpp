@@ -111,6 +111,14 @@ TEST(rtcw_a_body_that_is_struck_spurts_but_not_the_viewers) {
   }
 }
 
+TEST(rtcw_with_blood_off_no_body_bleeds_or_comes_apart) {
+  Yard y{.hat = true};
+  y.hits.effects.blood = false;
+  const std::array<cl::RtcwSceneHit, 2> hits{struck(Kind::kInBody, 1), struck(Kind::kInPieces, 1)};
+  for (const cl::RtcwSceneHit& hit : hits) y.run({&hit, 1}, 60);
+  CHECK(!bleeds(y) && y.stains == 0 && y.hits.pieces.empty() && y.trails.puffs.empty());
+}
+
 TEST(rtcw_rounds_stain_twice_a_second_and_the_floor_less_often) {
   // A round every 100 ms for three seconds.
   for (const auto& [wall, least, most] :

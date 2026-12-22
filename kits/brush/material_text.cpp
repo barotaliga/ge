@@ -179,6 +179,7 @@ void deform(Out& o, const Deform& d) {
     case DeformKind::wave:
       o << " spread " << d.spread << " ";
       wave(o, d.wave);
+      if (d.along_rise != 0) o << (d.along_rise > 0 ? " up" : " down");
       break;
     case DeformKind::normals:
       o << " " << d.wave.amplitude << " " << d.wave.frequency;

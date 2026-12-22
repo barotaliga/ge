@@ -608,8 +608,10 @@ void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwScen
                     const RtcwHitWorld& world, int32_t now_ms, core::Rng& dice) {
   if (now_ms < hits.now_ms) {
     const gc::RtcwRelease release = hits.release;
+    const RtcwEffects effects = hits.effects;
     hits = {};
     hits.release = release;
+    hits.effects = effects;
   }
   hits.now_ms = now_ms;
   hits.marks.clear();

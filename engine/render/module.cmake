@@ -66,6 +66,7 @@ if(GE_GPU)
     engine/render/snow_marks.wgsl engine/render/flame.wgsl engine/render/viewmodel.wgsl
     engine/render/lamp_shadows.wgsl engine/render/mirror_keep.wgsl engine/render/far_land.wgsl
     engine/render/room_probe_keep.wgsl
+    engine/render/room_probe_soften.wgsl
     engine/render/virtual_texture.wgsl)
   # The precip flight also runs on the native side device's async compute queue (render/precip_side.hpp).
   ge_wgsl_spirv(ge_render engine/render/precip_sim.wgsl sim)

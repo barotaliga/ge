@@ -1,0 +1,49 @@
+// WHAT THE PLAYER OF RETURN TO CASTLE WOLFENSTEIN HAS SET OF ITS EFFECTS: how long spent cases,
+// marks and stains last, whether blood, shadows, glows and particles are seen at all.
+//
+//   add_rtcw_effect_cvars(c.cvars(), rtcw_effects());   // while the game is loaded
+//   RtcwEffects now = rtcw_effects();                   // the drawn level, once a frame
+//   p.until_ms = s.now + rtcw_case_ms(now, release);
+//
+// Where the campaign and a match differ, a setting of -1 leaves each its own.
+//
+// ge:summary Return to Castle Wolfenstein's effect settings: cases, marks, stains, shadows, glows
+// ge:keywords rtcw rtcw_effects add_rtcw_effect_cvars cg_brasstime cg_marktime cg_bloodtime
+// ge:keywords cg_shadows cg_coronas cg_coronafardist cg_wolfparticles effect-switches
+// ge:skill console render
+// ge:test tests/rtcw_effects_test.cpp
+#pragma once
+
+#include <cstdint>
+
+#include "shooters_edge/rtcw/defs/rtcw_release.hpp"
+
+namespace ge::console {
+class Cvars;
+}  // namespace ge::console
+
+namespace shooters_edge::client {
+
+struct RtcwEffects {
+  int32_t cases_ms = -1;     // cg_brassTime
+  int32_t marks_ms = -1;     // cg_marktime
+  int32_t stains_s = 120;    // cg_bloodTime
+  int32_t shadows = 1;       // cg_shadows: the soft one under a figure at 1 alone
+  int32_t glows = 1;         // cg_coronas: 2 from however far
+  float glows_reach = 1536;  // cg_coronafardist
+  bool particles = true;     // cg_wolfparticles
+  bool blood = true;         // com_blood, off the picture's own switches
+};
+
+// The one the settings write.
+RtcwEffects& rtcw_effects();
+
+// How long a case lies at least and a mark is seen, in milliseconds; 0: there is none.
+int32_t rtcw_case_ms(const RtcwEffects& on, ge::classic::RtcwRelease release);
+int32_t rtcw_mark_ms(const RtcwEffects& on, ge::classic::RtcwRelease release);
+
+// Registers them on `v` in the layer now open, bound onto `on`, which starts at its defaults and
+// must outlive them. `com_blood` is add_rtcw_blood_cvar's.
+void add_rtcw_effect_cvars(ge::console::Cvars& v, RtcwEffects& on);
+
+}  // namespace shooters_edge::client

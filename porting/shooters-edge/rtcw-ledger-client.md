@@ -115,25 +115,25 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.cg_autoreload | MP: cg_autoReload | userinfo: reload automatically when the clip runs dry (default 1, ARCHIVE USERINFO) | game | missing | rank 2: not in our tree (no rtcw module) |
 | cvar.cg_autoswitch | cg_autoswitch | Switch to a newly picked-up weapon (SP 2: only when better; MP default off) (default SP 2, ARCHIVE; MP 0, ARCHIVE) | engine | done | registered in rtcw/client/rtcw_own_hands |
 | cvar.cg_crosshairsize | MP: cg_crosshairSize | crosshair size in virtual pixels (registered by the client so the menus see it) (default 48, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
-| cvar.cg_cursorhints | MP: cg_cursorHints | show the use/pick-up hint icons (default 1, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
-| cvar.cg_descriptivetext | MP: cg_descriptiveText | show "following" and similar descriptive text (default 1, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
-| cvar.cg_drawcompass | MP: cg_drawCompass | draw the compass (default 1, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
-| cvar.cg_drawcrosshair | MP: cg_drawCrosshair | crosshair picture number, 0 off (default 1, ARCHIVE) | game | missing | rank 1: not in our tree (no rtcw module) |
+| cvar.cg_cursorhints | MP: cg_cursorHints | show the use/pick-up hint icons (default 1, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
+| cvar.cg_descriptivetext | MP: cg_descriptiveText | show "following" and similar descriptive text (default 1, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
+| cvar.cg_drawcompass | MP: cg_drawCompass | draw the compass (default 1, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
+| cvar.cg_drawcrosshair | MP: cg_drawCrosshair | crosshair picture number, 0 off (default 1, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_drawgun | MP: cg_drawGun | draw the held weapon (default 1, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
 | cvar.cg_drawnotifytext | MP: cg_drawNotifyText | draw console notify lines on screen (default 1, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
-| cvar.cg_drawteamoverlay | MP: cg_drawTeamOverlay | team overlay of teammates' class, health and place (default 2, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
+| cvar.cg_drawteamoverlay | MP: cg_drawTeamOverlay | team overlay of teammates' class, health and place (default 2, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_emptyswitch | SP: cg_emptyswitch | userinfo: switch weapon when the current one is empty (default 0, USERINFO ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
-| cvar.cg_novoicechats | MP: cg_noVoiceChats | do not play voice chat sounds (default 0, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
-| cvar.cg_novoicetext | MP: cg_noVoiceText | do not print voice chat text (default 0, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
-| cvar.cg_popuplimbomenu | MP: cg_popupLimboMenu | open the limbo menu on death (default 1, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
+| cvar.cg_novoicechats | MP: cg_noVoiceChats | do not play voice chat sounds (default 0, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
+| cvar.cg_novoicetext | MP: cg_noVoiceText | do not print voice chat text (default 0, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
+| cvar.cg_popuplimbomenu | MP: cg_popupLimboMenu | open the limbo menu on death (default 1, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_predictitems | cg_predictItems | Userinfo: predict item pickups on the client (default 1, USERINFO ARCHIVE) | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_net_cvars.cpp) |
-| cvar.cg_quickmessagealt | MP: cg_quickMessageAlt | quick chat menu picks by number keys instead of letters (default 1, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
+| cvar.cg_quickmessagealt | MP: cg_quickMessageAlt | quick chat menu picks by number keys instead of letters (default 1, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_recoilpitch | cg_recoilPitch | Read-only: the weapon recoil pitch the client adds to the view (default 0, ROM) | game | missing | rank 3: not in our tree (no rtcw module) |
-| cvar.cg_teamchatsonly | MP: cg_teamChatsOnly | show only team chat (default 0, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
+| cvar.cg_teamchatsonly | MP: cg_teamChatsOnly | show only team chat (default 0, ARCHIVE) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_uselessnostalgia | MP: cg_uselessNostalgia | the old-style option toggle (menus' "nostalgia" setting) (default 0, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
 | cvar.cg_viewsize | cg_viewsize | Size of the 3D view in percent (registered here so the client can read it) (default 100, ARCHIVE) | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars_screen.cpp) |
 | cvar.cg_voicespritetime | MP: cg_voiceSpriteTime | how long the voice chat icon shows over a player, ms (default 6000, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
-| cvar.cg_wolfparticles | cg_wolfparticles | Draw the game's particle effects (default 1, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
+| cvar.cg_wolfparticles | cg_wolfparticles | Draw the game's particle effects (default 1, ARCHIVE) | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.cg_zoomdefaultsniper | MP: cg_zoomDefaultSniper | the sniper scope's starting zoom (default 20, ARCHIVE) | game | missing | rank 2: not in our tree (no rtcw module) |
 | cvar.cg_zoomstepsniper | MP: cg_zoomstepsniper | zoom step per wheel click with the sniper scope (default 2, ARCHIVE) | game | missing | rank 3: not in our tree (no rtcw module) |
 | cvar.cl_allowdownload | cl_allowDownload | Download missing pk3s from the server (default 0, ARCHIVE) | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_net_cvars.cpp) |
@@ -195,9 +195,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 | cvar.model | model | Userinfo: player model (SP "bj2", MP "american") (default SP bj2, USERINFO ARCHIVE; MP american, USERINFO ARCHIVE) | engine | done | games/shooters_edge/client/settings.cpp (verify: matched by name) |
 | cvar.mp_currentplayertype | MP: mp_currentPlayerType | the class currently played (default 0) | game | missing | rank 2: not in our tree (no rtcw module) |
 | cvar.mp_currentteam | MP: mp_currentTeam | the team currently on (default 0) | game | missing | rank 2: not in our tree (no rtcw module) |
-| cvar.mp_playertype | MP: mp_playerType | the class chosen in the limbo menu (default 0) | game | missing | rank 1: not in our tree (no rtcw module) |
-| cvar.mp_team | MP: mp_team | the team chosen in the limbo menu (default 0) | game | missing | rank 1: not in our tree (no rtcw module) |
-| cvar.mp_weapon | MP: mp_weapon | the weapon chosen in the limbo menu (default 0) | game | missing | rank 1: not in our tree (no rtcw module) |
+| cvar.mp_playertype | MP: mp_playerType | the class chosen in the limbo menu (default 0) | game | done | no setting: the pick is kept by rtcw/menu/rtcw_match_pages |
+| cvar.mp_team | MP: mp_team | the team chosen in the limbo menu (default 0) | game | done | no setting: the pick is kept by rtcw/menu/rtcw_match_pages |
+| cvar.mp_weapon | MP: mp_weapon | the weapon chosen in the limbo menu (default 0) | game | done | no setting: the pick is kept by rtcw/menu/rtcw_match_pages |
 | cvar.name | name | Userinfo: player name (SP "Player", MP "WolfPlayer") (default SP Player, USERINFO ARCHIVE; MP WolfPlayer, USERINFO ARCHIVE) | engine | done | engine/console/view.cpp (verify: matched by name) |
 | cvar.password | password | Userinfo: password to join a private server (default "", USERINFO) | engine | done | games/shooters_edge/client/settings.cpp (verify: matched by name) |
 | cvar.r_ingamevideo | r_inGameVideo | Play cinematics on in-game surfaces (default 1, ARCHIVE) | engine | missing | rank 3: no such setting |
@@ -216,7 +216,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1173 (26 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| cvar.cg_shadows | cg_shadows | Shadow style, registered by the renderer so it can draw stencil shadows (0 off, 1 blob, 2 stencil, 3 projected) (default 1) | engine | missing | rank 2: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars_screen.cpp) |
+| cvar.cg_shadows | cg_shadows | Shadow style, registered by the renderer so it can draw stencil shadows (0 off, 1 blob, 2 stencil, 3 projected) (default 1) | engine | done | rtcw/client/rtcw_effects.cpp: the soft one at 1; 2 and 3 draw none, as the stencil and projected kinds are not taken |
 | cvar.cg_skybox | cg_skybox | Registered by the renderer: draw the sky box (default 1) | game | missing | rank 3: not in our tree (no rtcw module) |
 | cvar.r_allowextensions | r_allowExtensions | Use any OpenGL extension at all (default 1, ARCHIVE LATCH) | engine | not-taken | our design: the GPU backend (engine/gpu over Dawn) picks device features itself (docs/rendering.md) |
 | cvar.r_ambientscale | r_ambientScale | Scale of the light grid's ambient light on models (default 0.5, CHEAT) | engine | missing | rank 3: in q3 module: lift to kit (games/shooters_edge/q3/client/q3_cvars_map.cpp) |

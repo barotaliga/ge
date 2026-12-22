@@ -741,9 +741,10 @@ void prepare_materials_classic(ge::gpu::Device& device, WorldMaterials& w, const
 
 void encode_materials_classic(ge::gpu::Device& device, WorldMaterials& w,
                               const ge::gpu::PipelineSet& pipelines, gr::FrameRecorder& rec,
-                              wgpu::CommandEncoder& encoder, const wgpu::TextureView& target) {
+                              wgpu::CommandEncoder& encoder, const wgpu::TextureView& target,
+                              const ba::ShowBox& box) {
   ba::encode_material_draw(device, w.draw, pipelines, encoder);
-  ba::encode_material_show(w.show, pipelines, rec, encoder, target);
+  ba::encode_material_show(w.show, pipelines, rec, encoder, target, box);
 }
 
 MaterialsStats materials_stats(const WorldMaterials& w) {

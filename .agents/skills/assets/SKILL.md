@@ -189,9 +189,12 @@ killing blow (a point and an impulse on a body of mass 1); `fit_shape`, `make_bo
 - Run `tests/ragdoll_body_test` and the `ragdoll` lab before and after any change; the golden
   moves with any change to the step, so say why in the PR.
 
-## Images: PNG and PCX
+## Images: PNG, JPEG and PCX
 
-`assets/image.hpp` reads PNG (palette included) into RGBA8. `assets/pcx.hpp` reads the 8-bit,
+`assets/image.hpp` reads PNG (palette included) into RGBA8. `assets/jpeg.hpp` reads JPEG, and a
+`.glb` may carry either: a big painted picture is a fifth of the size as a JPEG. Colour at quality
+90 and 4:2:0; a picture of data (normals; occlusion, roughness and metal) at 4:4:4 and 95 or more.
+`assets/pcx.hpp` reads the 8-bit,
 one-plane, run-length PCX that classic player skins come in, and keeps the INDICES (a skin's
 colour rows are what a player's colours replace) and the file's palette. Its runs are decoded as
 one stream across lines, because writers differ. `encode_pcx` writes the same form for tests and

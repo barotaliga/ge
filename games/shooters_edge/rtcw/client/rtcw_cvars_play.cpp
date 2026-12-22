@@ -33,6 +33,7 @@ struct OnOff {
   bool hud::RtcwHudSwitches::*field;
   const char* help;
   const char* values;
+  bool at_first = true;
 };
 constexpr OnOff kOnOff[] = {
     {"cg_drawStatus", &hud::RtcwHudSwitches::status, "Whether the status bar is drawn.",
@@ -42,6 +43,33 @@ constexpr OnOff kOnOff[] = {
     {"cg_crosshairHealth", &hud::RtcwHudSwitches::crosshair_health,
      "Whether the crosshair takes its colour from your health.",
      "0: always white; 1: by your health (the default)"},
+    {"cg_drawCrosshairNames", &hud::RtcwHudSwitches::names,
+     "Whether the player under your crosshair is named, in a multiplayer match.",
+     "0: never; 1: named (the default)"},
+    {"cg_drawCompass", &hud::RtcwHudSwitches::compass,
+     "Whether the compass is drawn, in a multiplayer match.", "0: hidden; 1: drawn (the default)"},
+    {"cg_descriptiveText", &hud::RtcwHudSwitches::watcher_help,
+     "Whether you are told which keys to press while you watch a match.",
+     "0: never; 1: told (the default)"},
+    {"cg_popupLimboMenu", &hud::RtcwHudSwitches::side_page,
+     "Whether the page to pick a side and a class opens by itself when you join, watch or wait to "
+     "come back.",
+     "0: only by its key; 1: by itself (the default)"},
+    {"cg_quickMessageAlt", &hud::RtcwHudSwitches::say_by_number,
+     "How you pick from the list of things to say.",
+     "0: by a letter each; 1: by a number (the default)"},
+    {"cg_drawNotifyText", &hud::RtcwHudSwitches::notices,
+     "Whether what happens in a multiplayer match is told at the top of the screen.",
+     "0: on the console only; 1: at the top too (the default)"},
+    {"cg_drawTimer", &hud::RtcwHudSwitches::timer,
+     "Whether the level's clock, or the time a match has left, is drawn at the upper right.",
+     "0: hidden (the default); 1: drawn", false},
+    {"cg_drawFPS", &hud::RtcwHudSwitches::frame_rate,
+     "Whether the frame rate is drawn at the upper right.",
+     "0: hidden (the default); 1: frames a second", false},
+    {"cg_drawSnapshot", &hud::RtcwHudSwitches::snapshot,
+     "Whether the newest word from the server is told at the upper right: its time and numbers.",
+     "0: hidden (the default); 1: drawn", false},
 };
 
 struct Count {
@@ -65,6 +93,15 @@ constexpr Count kCounts[] = {
     {"cg_drawCrosshair", &hud::RtcwHudSwitches::crosshair, "4", 10,
      "The crosshair: one of the game's own ten marks.",
      "0: none; 1..10: that mark (4 the default)"},
+    {"cg_drawTeamOverlay", &hud::RtcwHudSwitches::side_list, "2", 2,
+     "The list of your side's players with their health, in a multiplayer match.",
+     "0: hidden; 1: names and health; 2: and where each of them is (the default)"},
+    {"cg_teamChatTime", &hud::RtcwHudSwitches::chat_ms, "8000", 60000,
+     "How long a line of chat stays in a multiplayer match, in milliseconds.",
+     "0: never shown; 0..60000: that long (8000 the default)"},
+    {"cg_teamChatHeight", &hud::RtcwHudSwitches::chat_rows, "8", 8,
+     "How many lines of chat are shown in a multiplayer match.",
+     "0: none; 1..8: that many (8 the default)"},
 };
 
 struct Stride {
@@ -90,6 +127,27 @@ constexpr Stride kStrides[] = {
     {"cg_bobroll", &ge::classic::StrideFeel::bob_roll, "0.002",
      "How far your view rocks from side to side with each stride, by your speed.",
      "0: not at all; 0.002: the default; more rocks further"},
+};
+
+struct Muted {
+  const char* name;
+  bool RtcwCallSwitches::*field;
+  const char* help;
+  const char* values;
+};
+constexpr Muted kMuted[] = {
+    {"cg_teamChatsOnly", &RtcwCallSwitches::side_only,
+     "Whether you only read and hear what is said to your own side, in a multiplayer match.",
+     "0: everything (the default); 1: your side only"},
+    {"cg_noTaunt", &RtcwCallSwitches::no_taunts,
+     "Whether taunts and praise called out in a multiplayer match are left out.",
+     "0: heard (the default); 1: left out"},
+    {"cg_noVoiceChats", &RtcwCallSwitches::no_voices,
+     "Whether what players call out is only written, not heard.",
+     "0: heard (the default); 1: only written"},
+    {"cg_noVoiceText", &RtcwCallSwitches::no_lines,
+     "Whether what players call out is only heard, not written.",
+     "0: written too (the default); 1: only heard"},
 };
 
 // A setting every game's window has, in this game's name; those its whole generation shares are
@@ -119,7 +177,7 @@ void add_rtcw_hud_cvars(con::Cvars& v, hud::RtcwHudSwitches& on) {
   on = {};
   for (const OnOff& s : kOnOff)
     v.bind({.name = s.name,
-            .fallback = "1",
+            .fallback = s.at_first ? "1" : "0",
             .flags = con::kArchive,
             .help = s.help,
             .kind = con::CvarKind::boolean,
@@ -187,6 +245,24 @@ void add_rtcw_view_cvars(con::Cvars& v, RtcwOwnView& view) {
             .help = s.help,
             .values = s.values},
            &(view.stride.*s.field));
+  for (const Muted& m : kMuted)
+    v.bind({.name = m.name,
+            .fallback = "0",
+            .flags = con::kArchive,
+            .help = m.help,
+            .kind = con::CvarKind::boolean,
+            .values = m.values},
+           &(view.calls.*m.field));
+  v.bind({.name = "cg_voiceSpriteTime",
+          .fallback = "6000",
+          .flags = con::kArchive,
+          .help = "How long the sign of a player who called something out is shown, in "
+                  "milliseconds; a call for something special keeps its sign twice as long.",
+          .kind = con::CvarKind::integer,
+          .min = 0,
+          .max = 60000,
+          .values = "0: never; 1..60000: that long (6000 the default)"},
+         &view.calls.sign_ms);
   v.bind({.name = "cg_footsteps",
           .fallback = "1",
           .flags = con::kCheat,
@@ -204,6 +280,7 @@ void add_rtcw_blood_cvar(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .kind = con::CvarKind::boolean,
           .values = "0: neither; 1: both (the default)"},
          &on.blood);
+  spell(v, "cg_showblood", "com_blood");  // the match's name for it
 }
 
 }  // namespace shooters_edge::client

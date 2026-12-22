@@ -27,6 +27,9 @@ TEST(own_keys_reach_the_next_move_and_words_wait_for_the_game) {
   cl::rtcw_own_hands() = {};
   cl::add_rtcw_hand_words(con);
   cl::add_rtcw_hand_cvars(con.cvars(), cl::rtcw_own_hands());
+  CHECK(cl::rtcw_own_hands().reloads);
+  con.execute("cg_autoReload 0");
+  CHECK(!cl::rtcw_own_hands().reloads);
 
   // Down and up between two moves: the next one has it, the one after does not.
   con.execute("+reload");

@@ -27,11 +27,22 @@ TEST(the_huds_switches_start_at_the_games_and_follow_the_player) {
   CHECK(on.crosshair == made.crosshair && on.steadiness == made.steadiness);
   CHECK(on.centre_seconds == made.centre_seconds);
   CHECK(on.status && on.icons && on.crosshair_health);
+  CHECK(on.names && on.compass && on.watcher_help && on.side_page && on.say_by_number);
+  CHECK(on.side_list == made.side_list && on.chat_ms == made.chat_ms &&
+        on.chat_rows == made.chat_rows);
   c.execute("cg_cursorHints 4");
   c.execute("cg_hudAlpha 0.3");
   c.execute("cg_drawStatus 0");
   c.execute("cg_drawCrosshair 12");  // there are ten
   CHECK(on.hints == 4 && on.alpha == 0.3f && !on.status && on.crosshair == 10);
+  // The corner's lines: the match's own at first, the ones for the curious not.
+  CHECK(on.notices == made.notices && on.timer == made.timer);
+  CHECK(!on.frame_rate && !on.snapshot);
+  c.execute("cg_drawFPS 1");
+  c.execute("cg_drawSnapshot 1");
+  c.execute("cg_drawTimer 0");
+  c.execute("cg_drawNotifyText 0");
+  CHECK(on.frame_rate && on.snapshot && !on.timer && !on.notices);
 }
 
 TEST(the_crosshair_is_half_seen_and_goes_by_the_games_name_too) {
@@ -70,6 +81,8 @@ TEST(blood_is_on_until_it_is_turned_off) {
   CHECK(on.blood);
   c.execute("com_blood 0");
   CHECK(!on.blood);
+  c.execute("cg_showblood 1");
+  CHECK(on.blood);
 }
 
 }  // namespace

@@ -193,6 +193,50 @@ bool arc_at(const HeldModel& model, int a, int b, double t, float end0[3], float
 
 namespace {
 
+// The model's kept image `i`, or null.
+const assets::Image* kept_image(const assets::Model& model, int32_t i) {
+  return i >= 0 && static_cast<size_t>(i) < model.images.size() ? &model.images[size_t(i)]
+                                                                : nullptr;
+}
+
+uint8_t to_byte(float v) {
+  return static_cast<uint8_t>(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f));
+}
+
+// The material's own pictures as the skin's: the factors multiplied in, the red channel open where
+// the file has no occlusion there. A material with neither picture leaves the skin as it was.
+void material_from_kept(const assets::Model& model, const assets::Material& m, Skin& skin) {
+  const assets::Image* normal = kept_image(model, m.normal);
+  const assets::Image* surface = kept_image(model, m.surface);
+  if (!normal && !surface) return;
+  skin.rough = m.rough;
+  skin.metal = m.metal;
+  if (normal) {
+    skin.normal = *normal;
+    if (m.normal_scale != 1) {
+      for (size_t i = 0; i + 3 < skin.normal.rgba.size(); i += 4) {
+        for (size_t k = 0; k < 2; ++k) {
+          const float x = (static_cast<float>(skin.normal.rgba[i + k]) - 128.0f) / 255.0f;
+          skin.normal.rgba[i + k] = to_byte(x * m.normal_scale + 128.0f / 255.0f);
+        }
+      }
+    }
+  }
+  if (surface) {
+    skin.surface = *surface;
+    for (size_t i = 0; i + 3 < skin.surface.rgba.size(); i += 4) {
+      uint8_t* t = &skin.surface.rgba[i];
+      if (!m.occlusion) t[0] = 255;
+      t[1] = to_byte(static_cast<float>(t[1]) / 255.0f * m.rough);
+      t[2] = to_byte(static_cast<float>(t[2]) / 255.0f * m.metal);
+    }
+  }
+  if (const assets::Image* glow = kept_image(model, m.glow)) {
+    skin.emissive = *glow;
+    std::copy(m.glow_rgb, m.glow_rgb + 3, skin.emissive_rgb);
+  }
+}
+
 // A model loaded with its textures kept (assets::LoadOptions::keep_textures): the first textured
 // material's picture is the skin, every vertex reads it at its coordinates, and the material's
 // glow picture (the file's emissive texture) marks the texels that light themselves where it is
@@ -212,6 +256,7 @@ void skin_from_kept(const assets::Model& model, HeldModel& out) {
   for (const assets::Mesh& mesh : model.meshes)
     out.uv.insert(out.uv.end(), mesh.uv.begin(), mesh.uv.end());
   out.colour.clear();
+  material_from_kept(model, *textured, out.skin);
   if (textured->glow < 0 || static_cast<size_t>(textured->glow) >= model.images.size()) return;
   const assets::Image& glow = model.images[static_cast<size_t>(textured->glow)];
   const assets::Image& img = out.skin.image;

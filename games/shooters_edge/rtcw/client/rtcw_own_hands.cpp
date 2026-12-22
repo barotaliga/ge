@@ -177,6 +177,13 @@ void add_rtcw_hand_cvars(con::Cvars& v, RtcwOwnHands& hands) {
          .help = "What lies in your way is picked up as you walk over it.",
          .kind = con::CvarKind::boolean,
          .values = "0: only with the use key; 1: by walking over it (the default)"});
+  v.bind({.name = "cg_autoReload",
+          .fallback = "1",
+          .flags = con::kArchive,
+          .help = "An empty weapon reloads by itself, in a multiplayer match.",
+          .kind = con::CvarKind::boolean,
+          .values = "0: only with the reload key; 1: by itself (the default)"},
+         &hands.reloads);
   for (const Lens& l : kLenses) {
     v.bind({.name = l.open,
             .fallback = l.open_at,

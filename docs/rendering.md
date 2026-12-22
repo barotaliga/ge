@@ -656,6 +656,33 @@ stretch it. `raster.hpp` is the CPU reference every lab draws with (`viewmodel`,
 corridor and its six named lights). The GPU pass (`render/viewmodel.hpp`, M48c) draws the same
 light per pixel and is held to that reference.
 
+**What it is made of** (M48l). A model that comes with a normal picture or a surface picture
+(occlusion, roughness and metal) is lit as that material; one without is lit as above, by the same
+shader text and to the same bits. `HeldDraw::material` false draws any model by its colour alone,
+which is what a classic look asks for.
+
+- **The pictures** (`assets::Material`, read by `load_gltf` with `keep_textures`): `normalTexture`
+  with its scale (tangent space, +Y up), `metallicRoughnessTexture` with its factors, the
+  occlusion in its red when `occlusionTexture` names the same image, and the emissive colour times
+  `KHR_materials_emissive_strength`. All of them are read at the base colour's coordinates.
+  `held_from_model` works the factors in and fills `Skin::normal`, `surface`, `emissive` and
+  `emissive_rgb`.
+- **On the GPU** (`render/material_maps.hpp`) they are one texture array with mips. A mip's lost
+  normals become roughness, so a fine pattern far off turns matt instead of sparkling.
+- **The light** (`wgsl/skin_material.wgsl`, `viewmodel/material.hpp` on the CPU): GGX highlights,
+  the fine normal turned by a frame found from the screen's derivatives (so no tangents are stored,
+  and a gun in the left hand is right by itself), the roughness widened where the normal turns
+  fast, occlusion on the even light and the reflections but never on a lamp, and a glow that may
+  be brighter than white, for the bloom to spread.
+- **The reflection** is the room's cube where the game keeps one (`set_viewmodel_probe`, § The room
+  round the eye) and the light the gun stands in, brighter overhead, where it does not. Made with
+  `soft`, the cube has blurred levels under it (`encode_room_probe_soften`, once a frame after its
+  faces), and a rough metal reads the level as wide as its highlight.
+
+The `gpu-held-material` lab holds the pass to the CPU twin, a left hand to the right one flipped,
+and pictures the same weapon in the three looks. `gpu-morph-material` pictures it standing in the
+world beside two crates.
+
 **A gun on the left** (`Placement::mirror`, a left-handed player's: Quake II's `hand 1` or
 `cl_gun 3`) is the right-handed picture flipped across the screen's middle, not a second offset:
 the CPU raster flips x after culling, the GPU pass flips its lens and swaps each triangle's corners
@@ -801,6 +828,14 @@ frame a list of `MorphDraw`s.
 - **The game's own light.** `outdoor` is the share of the frame's sun and sky. `ambient` and a
   `shade` from one direction are what a game samples where the model stands: an indoor map's
   light at its feet. Glowing texels add `glow` times the scene's white, whatever the light.
+- **What it is made of** (M48m). A skin with a normal or a surface picture (`MorphSkin::normal`,
+  `surface`, `emissive`) is lit as that material, as the held weapon is (§ The view model, "What it
+  is made of"): fine normals, highlights from the sun, the shade and the lamps, occlusion, a glow
+  past white, and the reflection of the room (`set_morph_probe`) or of the light it stands in. It
+  has two pipelines of its own, made only when a skin needs them; every other skin is drawn by the
+  shader it always was. Boxes that share a picture share one skin-only model (`MorphDraw::skin`), so
+  the picture is uploaded once. `MorphDraw::material` false draws by colour alone, a classic look.
+  Holes, burns, blood and the warp work on a material; a tint is not read.
 - **Its own shadow** (`MorphDraw::self_shadow`, 0 off): the parts of one figure shadow each other
   from the way its `shade` comes (an arm on the chest, the far leg behind the near one, a weapon
   on the body). The game points `shade_dir` at the lamp that really lights the figure. Each frame

@@ -1,6 +1,7 @@
-// The room round the eye (room_probe.hpp): the cube, its faces' views and the keep pass.
+// The room round the eye (room_probe.hpp): the cube, its faces' views, the keep pass and the
+// softened levels.
 //
-// ge:summary The room round the eye: the cube, the faces' matrices and the keep pass
+// ge:summary The room round the eye: the cube, the faces' matrices, the keep and soften passes
 // ge:keywords room-probe cube_face_matrices create_room_probe encode_room_probe_keep cubemap
 // ge:skill render
 // ge:test tests/render_room_probe_test.cpp
@@ -9,6 +10,7 @@
 #include <cstring>
 
 #include "render/room_probe_keep.wgsl.hpp"
+#include "render/room_probe_soften.wgsl.hpp"
 
 namespace ge::render {
 
@@ -29,20 +31,57 @@ constexpr FaceAxes kFaces[6] = {
     {0, 1, 2, -1, -1, -1},  // -z
 };
 
-wgpu::Texture cube_texture(gpu::Device& device, const char* label, uint32_t size) {
+wgpu::Texture cube_texture(gpu::Device& device, const char* label, uint32_t size,
+                           uint32_t levels = 1) {
   wgpu::TextureDescriptor desc{};
   desc.label = label;
   desc.size = {size, size, 6};
   desc.format = kHdrFormat;
-  desc.usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
+  desc.usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding |
+               wgpu::TextureUsage::CopyDst;
+  if (levels > 1) desc.usage |= wgpu::TextureUsage::StorageBinding;
+  desc.mipLevelCount = levels;
   return device.device.CreateTexture(&desc);
 }
 
-wgpu::TextureView cube_view(const wgpu::Texture& t) {
+// Levels `level` on (`count`; none given: all of them).
+wgpu::TextureView cube_view(const wgpu::Texture& t, uint32_t level = 0,
+                            uint32_t count = wgpu::kMipLevelCountUndefined) {
   wgpu::TextureViewDescriptor v{};
+  v.baseMipLevel = level;
+  v.mipLevelCount = count;
   v.dimension = wgpu::TextureViewDimension::Cube;
   v.arrayLayerCount = 6;
   return t.CreateView(&v);
+}
+
+void create_soften(gpu::Device& device, gpu::PipelineSet& pipelines, RoomProbe& probe) {
+  wgpu::SamplerDescriptor sd{};
+  sd.label = "room_probe.linear";
+  sd.magFilter = sd.minFilter = wgpu::FilterMode::Linear;
+  probe.sampler = device.device.CreateSampler(&sd);
+  probe.soften_layout =
+      make_layout(device, "room_probe.soften", {Slot::cube, Slot::sampler, Slot::store_layers},
+                  wgpu::ShaderStage::Compute);
+  wgpu::ComputePipelineDescriptor desc{};
+  desc.compute.module = gpu::create_shader(device, wgsl::room_probe_soften, "room_probe.soften");
+  desc.layout = make_pipeline_layout(device, "room_probe.soften", {probe.soften_layout});
+  desc.label = "room_probe.soften.first";
+  desc.compute.entryPoint = "first";
+  probe.p_first = pipelines.add_compute(device, desc);
+  desc.label = "room_probe.soften.next";
+  desc.compute.entryPoint = "next";
+  probe.p_next = pipelines.add_compute(device, desc);
+  for (uint32_t level = 1; level < probe.levels; ++level) {
+    wgpu::TextureViewDescriptor v{};
+    v.dimension = wgpu::TextureViewDimension::e2DArray;
+    v.arrayLayerCount = 6;
+    v.baseMipLevel = level;
+    v.mipLevelCount = 1;
+    probe.soften[level - 1] =
+        make_group(device, "room_probe.soften", probe.soften_layout,
+                   {cube_view(probe.cube, level - 1, 1), probe.sampler, probe.cube.CreateView(&v)});
+  }
 }
 
 }  // namespace
@@ -71,15 +110,18 @@ void cube_face_matrices(int face, double near_m, float vp[16], float inv[16]) {
 }
 
 void create_room_probe(gpu::Device& device, gpu::PipelineSet& pipelines, RoomProbe& probe,
-                       uint32_t size) {
+                       uint32_t size, bool soft) {
   probe.size = size;
-  probe.cube = cube_texture(device, "room_probe", size);
+  probe.levels = 1;
+  while (soft && probe.levels <= kRoomProbeSoft && (size >> probe.levels) >= 2) ++probe.levels;
+  probe.cube = cube_texture(device, "room_probe", size, probe.levels);
   probe.cube_view = cube_view(probe.cube);
   for (int f = 0; f < 6; ++f) {
     wgpu::TextureViewDescriptor v{};
     v.dimension = wgpu::TextureViewDimension::e2D;
     v.baseArrayLayer = static_cast<uint32_t>(f);
     v.arrayLayerCount = 1;
+    v.mipLevelCount = 1;
     probe.layer_views[f] = probe.cube.CreateView(&v);
   }
   probe.layout = make_layout(device, "room_probe.keep", {Slot::texture, Slot::depth, Slot::uniform},
@@ -100,6 +142,7 @@ void create_room_probe(gpu::Device& device, gpu::PipelineSet& pipelines, RoomPro
   desc.vertex.entryPoint = "vs_main";
   desc.fragment = &fragment;
   probe.p_keep = pipelines.add_render(device, desc);
+  if (probe.levels > 1) create_soften(device, pipelines, probe);
 }
 
 void bind_room_probe_face(gpu::Device& device, RoomProbe& probe, int face,
@@ -124,6 +167,21 @@ void encode_room_probe_keep(const RoomProbe& probe, const gpu::PipelineSet& pipe
   pass.Draw(3);
   ++rec.current().draws;
   pass.End();
+}
+
+void encode_room_probe_soften(const RoomProbe& probe, const gpu::PipelineSet& pipelines,
+                              FrameRecorder& rec, wgpu::CommandEncoder& encoder) {
+  // A pass a level, as each reads the one before (hiz.cpp).
+  const int parts = static_cast<int>(probe.levels) - 1;
+  for (int k = 0; k < parts; ++k) {
+    wgpu::ComputePassEncoder pass = rec.compute_part(encoder, "room.soften", k, parts);
+    pass.SetPipeline(pipelines.compute(k == 0 ? probe.p_first : probe.p_next));
+    pass.SetBindGroup(0, probe.soften[k]);
+    const uint32_t groups = ((probe.size >> (k + 1)) + 7) / 8;
+    pass.DispatchWorkgroups(groups, groups, 6);
+    ++rec.current().dispatches;
+    pass.End();
+  }
 }
 
 }  // namespace ge::render
