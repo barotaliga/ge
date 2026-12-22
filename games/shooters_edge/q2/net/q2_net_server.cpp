@@ -161,12 +161,16 @@ bool q2_net_start(Q2NetServer& s, const sv::RulesRunner& rules, gn::Transport& t
   s.mvd.cfg = cfg.mvd;
   s.mvd.unix_time = cfg.unix_time;
   s.written_frame = frame_of(s);
-  if (s.game != nullptr && cfg.antilag > 0) {
-    s.game->lag_place = &lag_place;
-    s.game->lag_ctx = &s;
-    s.game->lag_missiles = cfg.antilag >= 2 && cfg.antilag_projectiles;
-  }
+  q2_net_antilag(s);
   return true;
+}
+
+void q2_net_antilag(Q2NetServer& s) {
+  if (s.game == nullptr) return;
+  const bool on = s.cfg.antilag > 0;
+  s.game->lag_place = on ? &lag_place : nullptr;
+  s.game->lag_ctx = on ? &s : nullptr;
+  s.game->lag_missiles = s.cfg.antilag >= 2 && s.cfg.antilag_projectiles;
 }
 
 namespace detail::q2_net_server {}  // namespace detail::q2_net_server

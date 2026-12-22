@@ -414,6 +414,7 @@ const gs::ServerGame& make() {
     s.hash = hash;
     s.fill_status = fill_status;
     s.rule_now = rule_now;
+    s.configured = configured;
     s.variant = variant;
     s.serve = serve;
     s.net_frame = net_frame;

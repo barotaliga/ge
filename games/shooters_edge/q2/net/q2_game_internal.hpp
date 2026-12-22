@@ -162,6 +162,10 @@ struct Game {
 std::span<const gs::GameRule> all_rules();
 bool endpoint_number(const gs::ServerConfig& c, const char* name, int most, int& out,
                      std::string& error);
+bool net_settings(const gs::ServerConfig& c, const std::string& base, Q2NetConfig& cfg,
+                  Q2RelayConfig& rc, std::string& error);
+bool configured(void* g, const gs::ServerConfig& c, std::string& error);
+void mvd_limits(const Q2NetConfig& cfg, Q2MvdConfig& mvd);
 bool switch_on(const gs::ServerConfig& c, const char* name);
 std::string first_mod(const std::string& mods);
 int players(const gs::ServerConfig& c);

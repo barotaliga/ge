@@ -1086,3 +1086,40 @@ TEST(another_games_map_is_served_with_classic_remix_on) {
   gs::server_close(t.server);
   fs::remove_all(root);
 }
+
+TEST(a_setting_typed_while_the_server_runs_reaches_the_match) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_live";
+  ge::test::clear_dir(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.hostname = "Before";
+  c.rules["sv_protocol"] = "classic";
+  Table t;
+  if (!t.open(c)) return;
+  t.run(0.5);
+  CHECK(t.serve().game->set.password.empty());
+  c.hostname = "After";
+  c.password = "secret";
+  c.rcon_password = "keeper";
+  c.timeout_s = 40;
+  std::string error;
+  CHECK_MSG(detail::q3_dedicated::configured(t.server.state, c, error), error);
+  t.run(0.5);
+  CHECK(t.serve().game->set.password == "secret");
+  CHECK(t.serve().config.host_name == "After");
+  CHECK(t.serve().host.end.config.rcon_password == "keeper");
+  CHECK(detail::q3_dedicated::of(t.server.state).timeout_s == 40);
+  t.connect();
+  t.run(3);
+  CHECK(t.join->end.stage != Q3ClientStage::active);  // he gave no password
+  c.password.clear();
+  CHECK_MSG(detail::q3_dedicated::configured(t.server.state, c, error), error);
+  t.join = std::make_unique<Q3Join>();
+  t.connect();
+  t.run(3);
+  CHECK(t.join->end.stage == Q3ClientStage::active);
+  gs::server_close(t.server);
+  fs::remove_all(root);
+}

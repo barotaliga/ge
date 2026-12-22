@@ -331,6 +331,7 @@ endforeach()
 file(GLOB SHOOTERS_EDGE_CLASSIC_SOURCES CONFIGURE_DEPENDS
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_commands.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/window_words.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/download_cvars.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/rules_settings.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/net/live_settings.cpp
      ${CMAKE_CURRENT_SOURCE_DIR}/net/game_browse.cpp ${CMAKE_CURRENT_SOURCE_DIR}/net/net_module.cpp
      ${SHOOTERS_EDGE_NET_SHARED})
 se_module_sources(SHOOTERS_EDGE_CLASSIC_SOURCES net)

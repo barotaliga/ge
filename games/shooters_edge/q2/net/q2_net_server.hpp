@@ -497,6 +497,8 @@ struct Q2NetServer {  // NOLINT(clang-analyzer-optin.performance.Padding): one a
 // Quake II's.
 bool q2_net_start(Q2NetServer& s, const sv::RulesRunner& rules, gn::Transport& t,
                   const Q2NetConfig& cfg, std::string& error);
+// The rules told whether each shot is met where its shooter saw the others (`cfg.antilag`), now.
+void q2_net_antilag(Q2NetServer& s);
 // One host tick at the network's time.
 void q2_net_frame(Q2NetServer& s, int64_t now_us);
 

@@ -217,11 +217,7 @@ bool serve(void* g, ge::net::Transport& port, std::string& error) {
   game.said.clear();
   gs::ban_file_read(game.net->bans, game.cfg.ban_file, game.cfg.unix_time(),
                     &game.net->cfg.ban_mode);
-  Q2MvdConfig& mc = game.net->mvd.cfg;  // the endpoint's own limits, as the relays' too
-  mc.iplimit = game.cfg.ip_limit;
-  mc.timeout = game.cfg.timeout;
-  mc.zombie = game.cfg.zombie_time;
-  mc.ghost = game.cfg.ghost_time > 0 ? game.cfg.ghost_time : 6;
+  mvd_limits(game.cfg, game.net->mvd.cfg);
   game.net->mvd.log = [&game](const std::string& line) { game.net->log.push_back(line); };
   game.net->nextserver = [&game](int32_t count) { next_server(game, count); };
   if (port.kind == ge::net::TransportKind::udp) q2_mvd_listen(game.net->mvd, port.local);

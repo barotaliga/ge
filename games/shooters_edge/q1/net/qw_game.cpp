@@ -293,6 +293,40 @@ bool console_line(void* g, const std::string& line) {
   return game.rules.console(line);
 }
 
+// The settings moved while the server runs: the endpoint's in force at once, the rules' for every
+// map from the next on (the running one has them line by line), a vote's kept. What only the start
+// can take (how it listens, its web port, its map repositories) stays, and a changed one is said.
+bool configured(void* g, const gs::ServerConfig& c, std::string& error) {
+  Game& game = *static_cast<Game*>(g);
+  if (game.coop) return true;
+  const ServerConfig& now = game.qw ? game.qw->cfg : game.cfg;
+  ServerConfig next = now;
+  if (!server_settings(c, next, error)) return false;
+  next.native = now.native;
+  next.native_only = now.native_only;
+  next.web = now.web;
+  next.map_repo = now.map_repo;
+  next.map_repo_folder = now.map_repo_folder;
+  next.map_repo_keep = now.map_repo_keep;
+  int stream_port = game.qtv_port;  // stays; what the port asks of a relay does not
+  QtvConfig stream = game.qtv ? game.qtv->cfg : game.qtv_cfg;
+  if (!qtv_settings(c, stream_port, stream, error)) return false;
+  (game.qtv ? game.qtv->cfg : game.qtv_cfg) = std::move(stream);
+  for (std::string& line : settings_for_the_next_start(game.typed, c))
+    game.repo_said.push_back(std::move(line));
+  auto rules = rules_with_votes(game.settings.rules, game.typed.rules, c.rules);
+  game.settings = c;
+  game.settings.rules = std::move(rules);
+  game.typed = c;
+  game.vote.settings = gs::vote_settings(c);
+  game.timeout.settings = gs::timeout_settings(c);
+  if (game.qw)
+    qw_take_settings(*game.qw, next);
+  else
+    game.cfg = std::move(next);
+  return true;
+}
+
 // The match that just ended, once (tally.hpp).
 // The lobby's phase (sv_lobby), else the match: what the core's features act on (sv_autorecord).
 gs::LobbyPhase phase(const void* g) {
@@ -526,6 +560,7 @@ gs::ServerGame make() {
   g.word_count = static_cast<int>(std::size(kQwServerWords));
   g.fill_status = fill_status;
   g.rule_now = rule_now;
+  g.configured = configured;
   g.variant = variant;
   g.version = 1;
   g.serve = serve;

@@ -473,30 +473,7 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   g->vote.settings = gs::vote_settings(c);
   g->timeout.settings = gs::timeout_settings(c);
   if (g->host != nullptr) host_bind(*g);
-  g->cfg.hostname = c.hostname;
-  g->cfg.info = {{"countrycode", c.country},
-                 {"city", c.city},
-                 {"coords", c.coords},
-                 {"hostport", c.public_addr},
-                 {"*admin", c.admin}};
-  if (const auto w = c.rules.find("sv_watervis"); w != c.rules.end() && w->second == "1")
-    g->cfg.info.emplace_back("watervis", "1");
-  // A client predicts its own move, so it is told when the server holds its strafes apart.
-  if (const auto w = c.rules.find("sv_safestrafe");
-      w != c.rules.end() && !w->second.empty() && w->second != "0")
-    g->cfg.info.emplace_back("sv_safestrafe", w->second);
-  if (const auto w = c.rules.find("cheats"); w != c.rules.end() && w->second == "1")
-    g->cfg.cheats = true;
-  if (const auto w = c.rules.find("sv_highchars"); w != c.rules.end() && w->second == "0")
-    g->cfg.high_chars = false;
-  if (const auto w = c.rules.find("sv_mapcheck"); w != c.rules.end() && w->second == "0")
-    g->cfg.map_check = false;
-  if (const auto z = c.rules.find("sv_zombietime"); z != c.rules.end())
-    g->cfg.zombie_s = std::max(0.0, std::atof(z->second.c_str()));
   g->cfg.progs_crc = g->progs_crc;
-  g->cfg.password = c.password;
-  g->cfg.spectator_password = c.spectator_password;
-  g->cfg.rcon_password = c.rcon_password;
   g->cfg.unix_time = [] { return static_cast<int64_t>(std::time(nullptr)); };  // rcon, bans
   // The ban list beside the game's files, where a dedicated server keeps its own (writeip).
   if (g->host == nullptr && !g->files().folder.empty()) {
@@ -506,10 +483,8 @@ void* create(const gs::ServerConfig& c, std::string& error) {
     g->cfg.vip_file = (std::filesystem::path(g->files().folder) / "vip_ip.cfg").string();
   }
   g->cfg.seed = c.seed;
-  g->cfg.timeout_s = c.timeout_s;
-  g->cfg.flood_msg = c.floodprot_msg;
-  if (!gs::parse_flood_rule(c.floodprot, g->cfg.flood, error)) return nullptr;
-  if (!endpoint_settings(c, g->cfg, error)) return nullptr;
+  if (!server_settings(c, g->cfg, error)) return nullptr;
+  g->typed = c;
   if (!qtv_settings(c, g->qtv_port, g->qtv_cfg, error)) return nullptr;
   g->cfg.map_repo_told = open_map_repo(
       g->repo, {g->cfg.map_repo, g->cfg.map_repo_folder, g->cfg.map_repo_keep}, g->files());

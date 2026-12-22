@@ -284,6 +284,21 @@ const char* mode_of(int32_t game_type) {
 // Every match here is of Quake III: the hub files its recordings under it.
 std::string variant(const void*) { return "q3"; }
 
+// The core's settings moved while the server runs: the ones the match reads of them, in force at
+// once and told to the clients. The rules' own came line by line (console_line).
+bool configured(void* game, const gs::ServerConfig& c, std::string&) {
+  Game& g = of(game);
+  if (c.password != g.told.password)
+    g.cvars.set("g_password", c.password, con::Source::local);
+  g.serve.host.end.config.rcon_password = c.rcon_password;
+  g.serve.config.host_name = c.hostname;
+  g.timeout_s = static_cast<int32_t>(c.timeout_s);
+  for (std::string& line : settings_for_the_next_start(g.told, c)) g.said.push_back(std::move(line));
+  g.told = c;
+  if (g.serve.running) q3_serve_settings_told(g.serve);
+  return true;
+}
+
 // What the rules play by for the setting `name`: their own cvar's value, "" when they have none.
 std::string rule_now(const void* g, const char* name) {
   const con::Cvar* v = of(g).cvars.find(name);
@@ -535,6 +550,8 @@ const gs::ServerGame& make() {
     s.status = status;
     s.fill_status = fill_status;
     s.rule_now = rule_now;
+    s.configured = configured;
+    s.default_timeout_s = 200;
     s.variant = variant;
     s.serve = serve;
     s.net_frame = net_frame;
