@@ -238,6 +238,24 @@ the classic look the same byte for byte in Quake and Quake II; the modern look t
 of the pixels on e1m1, a strip over a door in a room no sky can be seen from, which no longer shows
 the sky's light leaking in.
 
+NO SKY DRAWN WHERE NONE SHOWS (M124). The far land, the sky, its clouds, the veil over them and the
+fix-up of the depth each cross the whole picture, in a room with no window as under the open sky.
+A frame now asks whether a sky face of the eye's visible set lies within the view (`sky_may_show`;
+yes where the set is no answer: an eye in the solid), and with none leaves all five out. The same
+demos and Mac, `--stride=24`, medians of three runs each of base and change in turn:
+
+| Frame (GPU span, median ms) | Quake | Quake II | Quake III |
+| --- | --- | --- | --- |
+| Before | 6.97 | 7.51 | 5.35 |
+| After | 6.25 | 6.23 | 5.26 |
+| Average fps | 360 → 378 | 266 → 292 | 241 → 240 |
+
+Quake III's skies are its materials', so only the fix-up goes there. 27 modern stills (dm2, dm3, e1m1,
+base1, q2dm1) and their classic pairs are the same byte for byte.
+
+Tried and left out: both cull phases' faces in one pass over the depth already laid (no gain), and
+one cull phase with no depth pyramid (0.1 ms of 6, less where a map is deep).
+
 THE CPU'S HALF (M124). Found with macOS's `sample` over `se-timedemo --look=modern --size=480,270`,
 where the frame waits on the CPU; the pictures differ by no more than two runs of one build do. At
 2560x1440 on the M3 Max, `--stride=24`, two runs each of base and change in turn (the lab's
