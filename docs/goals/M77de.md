@@ -8,3 +8,6 @@ show most of its materials between them, walking the original from one to the ne
 seconds a map), leaving doors and things out of both pictures, and a table sorted by the worst view.
 It found two faults of the fog that single spots had missed. Home: the `classic-compare` skill's
 scripts and the shared lab, with each game's checkout and console words as its data.
+
+Neighbours: M77cz (one lab that stages a served level) and M77cs (HUD labs scored against pictures)
+share its table and its pictures of the original; this row is the empty map at many spots.

@@ -28,10 +28,11 @@ within 16 levels 99.6%. factory went from 83% to 99%, forest from 90% to 100%, n
 - **boss2-2**: a fault of the original's, left: its sky is added to a frame that is never cleared,
   so it burns out to white. Ours shows the clouds.
 - **dam-4**: the moon is missing. The original draws a sky's `sunshader` picture where its sun
-  stands; the kit reads the word and draws nothing (M77cn).
+  stands; the kit reads the word and draws nothing (M77dc).
 
 Smaller, over 99% and left: escape1's and escape2's clouds ripple by where they hang, and ours hang
-nearer (M77co); boss2-3's floor mist reaches a wall's foot that the original leaves clear, cause not
+nearer (M77dd); boss2-3's floor mist reaches a wall's foot that the original leaves clear, cause not
 found.
 
-The multiplayer maps are not in this row: they wait for the order of the packs (M77bh).
+The multiplayer maps are not in this row: they get the same comparison once the order of the packs is
+in (M77bh), with `tour.py` and a list of their own spots.
