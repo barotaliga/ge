@@ -1,0 +1,99 @@
+// A MULTIPLAYER MATCH'S SIDES IN RETURN TO CASTLE WOLFENSTEIN: who fights for whom and as what,
+// where they appear, and how the fallen come back.
+//
+// - **A side is asked for** (`team <side> <class> <gun> ...`): the class and the gun count from
+//   the next life, the side at once. Joining is told to everyone, leaving one while alive is a
+//   death, and nobody changes twice within half a minute. A side that names neither the Axis nor
+//   the Allies puts the player on the smaller one, or the one behind.
+// - **A side's own spots**: a player's first body stands at one of the places its side starts the
+//   match from; each later one at a place its side holds then, the nearest to the objective the
+//   player chose (`setspawnpt <n>`) or, choosing none, to the one its side attacks (the one it
+//   guards, for the defenders).
+// - **Limbo**: the fallen wait for the next wave, watching a teammate. A side's wave comes every
+//   `wave_ms`, by the level's clock, for all of its waiting at once. A player who joins more than
+//   a minute after connecting waits for one too.
+// - **Watchers** fly about, or follow a player: attack goes on to the next one, activate lets go.
+//   One who follows is sent that player's own state.
+// - **The fallen's bodies** lie for five seconds and sink; the oldest of eight gives way.
+//
+// ge:summary Return to Castle Wolfenstein's multiplayer sides: joining, classes, spawns, waves
+// ge:keywords rtcw match team-select join-team class-select limbo reinforcement respawn-wave
+// ge:keywords spawn-target follow spectator body-queue corpse medic-regeneration RtcwMatch
+// ge:skill shooter
+// ge:test tests/rtcw_match_test.cpp
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game.hpp"
+
+namespace shooters_edge::server {
+
+struct RtcwGameRules;
+
+enum class RtcwWatching : uint8_t { kNone, kFree, kFollow, kScores };
+
+struct RtcwMatchPlayer {
+  // As it was last given a body, and what it asked for since.
+  int32_t play_as = 0, gun = 0, skin = 0;
+  int32_t next_class = 0, next_gun = 0, next_skin = 0;
+  RtcwWatching watching = RtcwWatching::kNone;
+  int32_t follows = -1;   // who it watches
+  int32_t objective = 0;  // the one it wants to appear by, from 1; 0: the server's choice
+  int32_t connected_at = 0;
+  int32_t entered_at = 0;                            // when it last joined a side or the watchers
+  bool chose = false;                                // it has been on a side before
+  int32_t fell_at = 0;                               // level ms of its last death
+  bool first_body = true;                            // it has had no body for this side yet
+  int32_t past_second = 0;                           // ms run since its last whole second
+  std::array<int32_t, gc::kRtcwListEntries> kept{};  // its own kept values while it watches
+};
+
+// A place to fight for that a player may ask to appear by.
+struct RtcwObjectivePlace {
+  sh::Vec3f origin;
+  std::string words;
+};
+
+struct RtcwMatch {
+  std::array<RtcwMatchPlayer, kRtcwGameClients> players{};
+  std::vector<RtcwObjectivePlace> places;
+  bool places_told = false;
+  std::array<int32_t, 2> scores{};   // the Axis, the Allies
+  std::array<int32_t, 8> laid_at{};  // when each body was laid; 0: none there
+  int32_t next_body = 0;
+};
+
+// The entities the fallen lie in: the first eight after the players'.
+inline constexpr int32_t kRtcwMatchBodies = 8;
+
+// Multiplayer's kept values.
+inline constexpr int32_t kRtcwKeptScore = 0, kRtcwMpKeptSpawns = 4, kRtcwMpKeptLives = 9;
+
+void rtcw_match_place(RtcwGameRules& r, sh::Vec3f origin, std::string_view words);
+void rtcw_match_connected(RtcwGameRules& r, int slot, bool first);
+// The player enters the level, on the side it is on: a body, or a place among the waiting.
+void rtcw_match_begin(RtcwGameRules& r, int slot);
+// A client's command of the match; false when `words` are none.
+bool rtcw_match_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words);
+// The player's life ends by its own hand, and it goes to wait. (`leave_body`: it lies there.)
+void rtcw_match_give_up(RtcwGameRules& r, int slot);
+void rtcw_match_to_limbo(RtcwGameRules& r, int slot, bool leave_body);
+bool rtcw_match_in_limbo(const RtcwGameRules& r, int slot);
+// Buttons pressed by one that watches. True: it follows someone, and does not move of its own.
+bool rtcw_match_watch(RtcwGameRules& r, int slot, int32_t pressed);
+// A living player's command of `ms`: healing and what wears off by the second.
+void rtcw_match_lived(RtcwGameRules& r, int slot, int32_t ms);
+// Each frame, before the players are shown: waves, those followed, the bodies.
+void rtcw_match_frame(RtcwGameRules& r);
+// Whether `slot` has no entity of its own to show: it follows another, or waits.
+bool rtcw_match_unseen(const RtcwGameRules& r, int slot);
+// What everyone is told of a player: name, side, model and skin.
+std::string rtcw_match_player_text(const RtcwGameRules& r, int slot);
+
+}  // namespace shooters_edge::server

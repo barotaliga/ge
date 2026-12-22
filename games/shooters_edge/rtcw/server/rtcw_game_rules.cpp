@@ -22,8 +22,10 @@
 #include "shooters_edge/rtcw/defs/rtcw_move_scenarios.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_cheats.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script.hpp"
 #include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_server_message.hpp"
@@ -37,7 +39,6 @@ namespace {
 // An entity's type when it is a brush that moves, and when it is anything else.
 constexpr int32_t kFlagPassable = 0x2;  // single player: a brush model nobody is stopped by
 // A sound heard from a body: the event, and multiplayer's first sound text.
-constexpr std::string_view kMpFigure = "multi";  // the figure every multiplayer body wears
 constexpr int32_t kTypeGeneral = 0, kTypeItem = 2, kTypeMissile = 3, kTypeMover = 4,
                   kTypeAlarmBox = 16, kTypeLeaky = 21;  // the last two single player's
 constexpr int32_t kRtcwFlagMoverStop = 0x10000000;      // a mover that carries only its riders
@@ -48,29 +49,9 @@ constexpr float kReach = 96;       // how far ahead of the eye a player uses or 
 constexpr int32_t kKickMs = 1000;  // a kick, from its start until the next may start
 constexpr int32_t kSurfaceNoImpact = 0x10;
 constexpr int32_t kDoorsQuietMs = 4000;  // no door is heard while the level's clock is this young
-constexpr float kAboveSpot = 9;          // a player appears this far above the spot's point
 
 bool starts_with(std::string_view s, std::string_view head) {
   return s.size() >= head.size() && s.substr(0, head.size()) == head;
-}
-
-sh::Vec3f vec_of(std::string_view text) {
-  sh::Vec3f v{};
-  std::string owned(text);
-  char* at = owned.data();
-  for (float* part : {&v.x, &v.y, &v.z}) *part = std::strtof(at, &at);
-  return v;
-}
-
-std::string_view value_of(const RtcwSpawnPairs& pairs, std::string_view key) {
-  return rtcw_sp_spawn_value(pairs, key);
-}
-
-// A block's facing: its three angles, else its yaw alone.
-sh::Vec3f angles_of(const RtcwSpawnPairs& pairs) {
-  const std::string_view angles = value_of(pairs, "angles");
-  if (!angles.empty()) return vec_of(angles);
-  return {0, vec_of(value_of(pairs, "angle")).x, 0};
 }
 
 void place(RtcwEnt& e, sh::Vec3f origin, sh::Vec3f angles) {
@@ -93,12 +74,12 @@ bool is_trigger(std::string_view class_name) {
 // player: what its script moves stops people only when the map says so, and it or a character's
 // trigger may wait unseen for something to use it.
 void link_brush(RtcwGameRules& r, int32_t number, const RtcwSpawnPairs& pairs) {
-  const std::string_view model = value_of(pairs, "model");
+  const std::string_view model = rtcw_sp_spawn_value(pairs, "model");
   if (model.size() < 2 || model[0] != '*') return;
-  const std::string_view class_name = value_of(pairs, "classname");
+  const std::string_view class_name = rtcw_sp_spawn_value(pairs, "classname");
   RtcwEnt& e = r.game.ents[size_t(number)];
   e.s.number = number;
-  place(e, vec_of(value_of(pairs, "origin")), angles_of(pairs));
+  place(e, rtcw_spawn_vector(rtcw_sp_spawn_value(pairs, "origin")), rtcw_spawn_facing(pairs));
   const int32_t index = std::atoi(std::string(model.substr(1)).c_str());
   e.s.model = index;
   e.s.type = starts_with(class_name, "func_") || starts_with(class_name, "script_mover")
@@ -116,7 +97,7 @@ void link_brush(RtcwGameRules& r, int32_t number, const RtcwSpawnPairs& pairs) {
   if (r.game.single() && class_name == "alarm_box") e.s.type = kTypeAlarmBox;
   if (r.game.single() && class_name == "func_leaky") e.s.type = kTypeLeaky;
   if (r.game.single() && (scripted || class_name == "ai_trigger")) {
-    const int32_t flags = std::atoi(std::string(value_of(pairs, "spawnflags")).c_str());
+    const int32_t flags = std::atoi(std::string(rtcw_sp_spawn_value(pairs, "spawnflags")).c_str());
     if (scripted) {
       e.r.contents = (flags & kStops) != 0 ? gc::kRtcwSolid : 0;
       if ((flags & kStops) == 0) e.s.flags |= kFlagPassable;
@@ -124,54 +105,6 @@ void link_brush(RtcwGameRules& r, int32_t number, const RtcwSpawnPairs& pairs) {
     if ((flags & kWaits) != 0) g3::space_unlink(r.space, e);
   }
   r.entity_count = std::max(r.entity_count, number + 1);
-}
-
-// The spots players appear at, by class.
-void read_spots(RtcwGameRules& r, const std::vector<ge::brush::Entity>& blocks) {
-  static constexpr std::string_view kClasses[] = {"info_player_deathmatch", "info_player_start",
-                                                  "info_player_intermission", "team_CTF_redspawn",
-                                                  "team_CTF_bluespawn"};
-  for (const ge::brush::Entity& b : blocks) {
-    const std::string_view class_name = value_of(b.pairs, "classname");
-    if (std::find(std::begin(kClasses), std::end(kClasses), class_name) == std::end(kClasses))
-      continue;
-    RtcwSpot spot;
-    // A start is a deathmatch spot by another name.
-    spot.class_name = class_name == "info_player_start" ? "info_player_deathmatch" : class_name;
-    spot.origin = vec_of(value_of(b.pairs, "origin"));
-    spot.angles = angles_of(b.pairs);
-    spot.spawnflags = std::atoi(std::string(value_of(b.pairs, "spawnflags")).c_str());
-    r.spots.push_back(std::move(spot));
-  }
-}
-
-// Whether a player's box at `at` would land on another player.
-bool spot_taken(const RtcwGameRules& r, sh::Vec3f at) {
-  const sh::Vec3f mins{at.x - gc::kRtcwBoxHalf, at.y - gc::kRtcwBoxHalf, at.z + gc::kRtcwBoxLow};
-  const sh::Vec3f maxs{at.x + gc::kRtcwBoxHalf, at.y + gc::kRtcwBoxHalf, at.z + gc::kRtcwBoxHigh};
-  int32_t found[64];
-  const int n = g3::space_entities_in_box(r.space, r.game.ents.data(), mins, maxs, found, 64);
-  for (int i = 0; i < n; ++i)
-    if (found[i] < r.set.max_clients && r.game.ents[size_t(found[i])].r.contents == gc::kRtcwBody)
-      return true;
-  return false;
-}
-
-// The spot of `class_name` a player appears at: one marked initial when `initial` and free, else
-// one free picked by the dice, else the first; null when the map has none.
-const RtcwSpot* pick_spot(RtcwGameRules& r, std::string_view class_name, bool initial) {
-  std::vector<const RtcwSpot*> free, all;
-  for (const RtcwSpot& s : r.spots) {
-    if (s.class_name != class_name) continue;
-    all.push_back(&s);
-    if (!spot_taken(r, s.origin)) free.push_back(&s);
-  }
-  if (all.empty()) return nullptr;
-  if (initial)
-    for (const RtcwSpot* s : free)
-      if ((s->spawnflags & 1) != 0) return s;
-  if (free.empty()) return all.front();
-  return free[size_t(ge::core::int_in(r.dice, 0, int32_t(free.size()) - 1))];
 }
 
 sh::Vec3f path_at(const gc::RtcwTrajectory& path, int32_t ms) {
@@ -285,7 +218,6 @@ void follow_paths(RtcwGameRules& r) {
     if (g3::push_team(push, e)) stand_mover(r, e, e.r.origin, e.r.angles);
   }
   // Once all have moved: a blow may take a body out of the world.
-  if (!r.game.single()) r.crushed.clear();
   for (const RtcwCrush& c : std::exchange(r.crushed, {})) rtcw_crushed(r, c);
 }
 
@@ -299,54 +231,6 @@ void settle_doors(RtcwGameRules& r) {
   r.door_parts.moved.clear();
   for (const RtcwDoorPortal& p : r.door_parts.portals) r.doors.push_back({p.entity, p.open});
   r.door_parts.portals.clear();
-}
-
-// The player's entity written from its state and linked where it stands.
-void show_player(RtcwGameRules& r, int slot, bool snap) {
-  gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
-  RtcwEnt& e = r.game.ents[size_t(slot)];
-  gc::rtcw_player_to_entity(ps, r.seats[size_t(slot)].keep, e.s, r.set.release, snap);
-  e.r.origin = {ps.origin[0], ps.origin[1], ps.origin[2]};
-  for (int i = 0; i < 3; ++i) e.s.origin[i] = ps.origin[i];
-  e.r.mins = {ps.mins[0], ps.mins[1], ps.mins[2]};
-  e.r.maxs = {ps.maxs[0], ps.maxs[1], ps.maxs[2]};
-  // One watching, or blown apart, is not there to be met; the dead lie as corpses.
-  const bool there = e.s.type == gc::kRtcwTypePlayer;
-  const bool dead = ps.move_type == gc::kRtcwMoveDead;
-  e.r.contents = !there ? 0 : dead ? gc::kRtcwCorpse : gc::kRtcwBody;
-  e.r.sv_flags = r.set.release == gc::RtcwRelease::kSingle ? kRtcwSvCapsule : 0;
-  g3::space_link(r.space, e);
-}
-
-// The player appears at `spot` (none: where it stands), alive, or watching when `watch`.
-void appear(RtcwGameRules& r, int slot, const RtcwSpot* spot, bool watch) {
-  RtcwSeat& seat = r.seats[size_t(slot)];
-  const sh::Vec3f at =
-      spot ? sh::Vec3f{spot->origin.x, spot->origin.y, spot->origin.z + kAboveSpot} : sh::Vec3f{};
-  gc::RtcwPlayerState ps = gc::rtcw_spawn_state(at);
-  ps.client = slot;
-  ps.ai_state = gc::kRtcwCombat;  // a player always moves as one in a fight
-  if (!r.game.single()) rtcw_anims_wear(r.game.anims, slot, kMpFigure);
-  ps.command_time = r.game.level_time;
-  ps.persistant[kRtcwKeptTeam] = seat.team;
-  ps.team = seat.team;
-  if (watch) {
-    ps.move_type = gc::kRtcwMoveSpectator;
-    ps.stats[gc::kRtcwStatHealth] = 100;
-  }
-  // The view turned to the spot's facing whatever the client's own angles are.
-  const sh::Vec3f facing = spot ? spot->angles : sh::Vec3f{};
-  const float want[3] = {facing.x, facing.y, facing.z};
-  for (int i = 0; i < 3; ++i) {
-    ps.delta_angles[i] = (gc::rtcw_angle_to_short(want[i]) - seat.last.angles[i]) & 65535;
-    ps.view_angles[i] = want[i];
-  }
-  r.game.clients[size_t(slot)] = ps;
-  seat.keep = {};
-  r.wounds[size_t(slot)] = {};
-  rtcw_peril_clear(r, slot);
-  seat.state = RtcwSeatState::kPlaying;
-  show_player(r, slot, true);
 }
 
 int32_t roll(void* ctx) { return ge::core::int_in(*static_cast<ge::core::Rng*>(ctx), 0, 0x7fff); }
@@ -380,7 +264,9 @@ int32_t move_contents(void* ctx, sh::Vec3f point, int32_t pass) {
   return g3::space_point_contents(c.r->space, c.r->game.ents.data(), point, pass);
 }
 
-std::string player_text(const RtcwSeat& seat) {
+std::string player_text(const RtcwGameRules& r, int slot) {
+  if (!r.game.single()) return rtcw_match_player_text(r, slot);
+  const RtcwSeat& seat = r.seats[size_t(slot)];
   return "n\\" + seat.name + "\\t\\" + std::to_string(seat.team) +
          "\\model\\multi\\head\\default\\c1\\4\\hc\\100\\w\\0\\l\\0";
 }
@@ -639,7 +525,7 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
     r.fault = "the map's entities do not read: " + why;
     return false;
   }
-  read_spots(r, blocks);
+  rtcw_read_spots(r, blocks);
   if (r.game.single()) {
     std::vector<RtcwSpawnPairs> pairs;
     pairs.reserve(blocks.size());
@@ -681,9 +567,14 @@ bool rtcw_rules_start(RtcwGameRules& r, std::string_view entities, const RtcwCol
                         RtcwRouteCaches{set.route_small, set.route_large});
     rtcw_items_known(r);
   } else {
-    int32_t next = kRtcwSpFirstEntity;
+    // The first eight numbers after the players' are the fallen's.
+    int32_t next = kRtcwSpFirstEntity + kRtcwMatchBodies;
+    r.entity_count = std::max(r.entity_count, next);
     for (const ge::brush::Entity& b : blocks) {
-      const std::string_view model = value_of(b.pairs, "model");
+      if (rtcw_sp_spawn_value(b.pairs, "classname") == "team_WOLF_objective")
+        rtcw_match_place(r, rtcw_spawn_vector(rtcw_sp_spawn_value(b.pairs, "origin")),
+                         rtcw_sp_spawn_value(b.pairs, "description"));
+      const std::string_view model = rtcw_sp_spawn_value(b.pairs, "model");
       if (model.size() < 2 || model[0] != '*') continue;
       if (next >= gc::kRtcwEntityWorld) break;
       link_brush(r, next++, b.pairs);
@@ -798,16 +689,18 @@ void rtcw_rules_frame(RtcwGameRules& r, int32_t level_ms) {
     rtcw_items_frame(r);
     open_named_doors(r);
     settle_doors(r);
-    rtcw_perils_frame(r);
-    rtcw_door_noises(r);
   }
+  rtcw_perils_frame(r);
+  if (r.game.single()) rtcw_door_noises(r);
   if (r.game.single()) rtcw_scene_told(r);
+  if (!r.game.single()) rtcw_match_frame(r);
   rtcw_sounds_told(r);
   rtcw_told_frame(r);
   for (int slot = 0; slot < int(r.seats.size()); ++slot) {
     if (r.seats[size_t(slot)].state != RtcwSeatState::kPlaying) continue;
+    if (rtcw_match_unseen(r, slot)) continue;
     rtcw_show_wounds(r, slot);
-    show_player(r, slot, true);
+    rtcw_show_player(r, slot, true);
   }
 }
 
@@ -822,40 +715,37 @@ std::string rtcw_rules_connect(RtcwGameRules& r, int slot, std::string info, boo
   // Multiplayer: a new client watches until it picks a side; single player has one side.
   if (r.set.release == gc::RtcwRelease::kMulti && seat.team == kRtcwTeamFree)
     seat.team = kRtcwTeamSpectator;
-  rtcw_set_text(r, rtcw_player_text(r.set.release) + slot, player_text(seat));
+  rtcw_match_connected(r, slot, first);
+  rtcw_set_text(r, rtcw_player_text(r.set.release) + slot, player_text(r, slot));
   return {};
 }
 
 void rtcw_rules_begin(RtcwGameRules& r, int slot) {
-  RtcwSeat& seat = r.seats[size_t(slot)];
   if (r.set.release == gc::RtcwRelease::kSingle) {
-    appear(r, slot, pick_spot(r, "info_player_deathmatch", true), false);
+    rtcw_appear(r, slot, rtcw_pick_spot(r, "info_player_deathmatch", true), false);
     return;
   }
-  if (seat.team == kRtcwTeamAxis || seat.team == kRtcwTeamAllies) {
-    const std::string_view side =
-        seat.team == kRtcwTeamAxis ? "team_CTF_redspawn" : "team_CTF_bluespawn";
-    const RtcwSpot* spot = pick_spot(r, side, false);
-    appear(r, slot, spot ? spot : pick_spot(r, "info_player_deathmatch", false), false);
-    return;
-  }
-  const RtcwSpot* watch = pick_spot(r, "info_player_intermission", false);
-  appear(r, slot, watch ? watch : pick_spot(r, "info_player_deathmatch", false), true);
+  rtcw_match_begin(r, slot);
 }
 
 void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
   RtcwSeat& seat = r.seats[size_t(slot)];
-  if (seat.state == RtcwSeatState::kPlaying) {
+  const int32_t pressed = cmd.buttons & ~seat.last.buttons;
+  if (seat.state == RtcwSeatState::kPlaying &&
+      (r.game.single() || !rtcw_match_watch(r, slot, pressed))) {
     std::vector<int32_t> touched;
     const int32_t events = r.game.clients[size_t(slot)].event_sequence;
     rtcw_recoil(r, slot, cmd);
     constexpr int32_t kFreshMs = 20000;
     if (seat.tireless) r.game.clients[size_t(slot)].sprint_time = kFreshMs;
     const gc::RtcwMove moved = move_body(r, slot, cmd, seat.last, seat.keep, touched);
-    show_player(r, slot, true);
+    if (!r.game.single())
+      rtcw_match_lived(r, slot, std::clamp(cmd.server_time - seat.last.server_time, 0, 200));
+    rtcw_show_player(r, slot, true);
+    rtcw_peril_moved(r, slot, moved.water_level, moved.water_type, events);
+    rtcw_fire_events(r, slot, events);
+    if (!r.game.single()) rtcw_match_down(r, slot, cmd.up_move > 0);
     if (r.game.single()) {
-      rtcw_peril_moved(r, slot, moved.water_level, moved.water_type, events);
-      rtcw_fire_events(r, slot, events);
       rtcw_held_used(r, slot, events);
       kick_ahead(r, slot, cmd);
     }
@@ -869,17 +759,7 @@ void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
 
 void rtcw_rules_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words) {
   if (rtcw_peril_told(r, words) || rtcw_cheat_typed(r, slot, words)) return;
-  if (words.empty() || r.set.release != gc::RtcwRelease::kMulti) return;
-  if (!g3::same_word(words[0], "team") || words.size() < 2) return;
-  RtcwSeat& seat = r.seats[size_t(slot)];
-  const char side = words[1].empty() ? 's' : words[1][0];
-  const int32_t team = side == 'r'   ? kRtcwTeamAxis
-                       : side == 'b' ? kRtcwTeamAllies
-                                     : kRtcwTeamSpectator;
-  if (team == seat.team) return;
-  seat.team = team;
-  rtcw_set_text(r, rtcw_player_text(r.set.release) + slot, player_text(seat));
-  if (seat.state == RtcwSeatState::kPlaying) rtcw_rules_begin(r, slot);
+  if (r.set.release == gc::RtcwRelease::kMulti) rtcw_match_typed(r, slot, words);
 }
 
 void rtcw_rules_info(RtcwGameRules& r, int slot, std::string info) {
@@ -887,7 +767,7 @@ void rtcw_rules_info(RtcwGameRules& r, int slot, std::string info) {
   seat.info = std::move(info);
   const std::string name = g3::info_get(seat.info, "name");
   if (!name.empty()) seat.name = name;
-  rtcw_set_text(r, rtcw_player_text(r.set.release) + slot, player_text(seat));
+  rtcw_set_text(r, rtcw_player_text(r.set.release) + slot, player_text(r, slot));
 }
 
 void rtcw_rules_gone(RtcwGameRules& r, int slot) {

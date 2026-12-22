@@ -73,6 +73,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_switches.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_targets.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match.hpp"
 #include "shooters_edge/rtcw/server/rtcw_space.hpp"
 
 namespace shooters_edge::server {
@@ -84,6 +85,12 @@ struct RtcwRulesSettings {
   int max_clients = 64;
   std::string map_name;
   bool cheats = false;  // the player may type them (rtcw_game_cheats.hpp)
+  // Multiplayer (rtcw_match.hpp): how often each side's fallen come back (the Axis, the Allies),
+  // how many bodies a player has in all (0: no end), and a fight with knives alone.
+  std::array<int32_t, 2> wave_ms{30000, 30000};
+  int32_t most_lives = 0;
+  bool knives_only = false;
+  bool friendly_fire = true;  // a teammate's blows hurt
   // Single player: the map's entity script (`maps/<map>.script`) and cast script (`.ai`).
   std::string entity_script, cast_script;
   // Single player: the map's two bot maps (`maps/<map>_b0.aas` small, `_b1.aas` large), which the
@@ -169,6 +176,7 @@ struct RtcwGameRules {
   RtcwDevices devices;          // single player: turning brushes, wall rockets, emitters
   RtcwSwarms swarms;            // single player: bats and the spirits' gates
   RtcwTargets targets;          // single player: moving parts a shot uses or hurts
+  RtcwMatch match;              // multiplayer: sides, waves, the fallen (rtcw_match.hpp)
   int32_t noises = 0;  // single player: steps, landings and doors the characters could hear
   // Single player: what each client's body took this frame, and the events told at places.
   std::array<RtcwWounds, kRtcwGameClients> wounds{};

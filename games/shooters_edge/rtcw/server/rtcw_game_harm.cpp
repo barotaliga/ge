@@ -23,6 +23,7 @@
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_movers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 
 namespace shooters_edge::server {
 
@@ -244,6 +245,7 @@ void shed_plates(RtcwGameRules& r, int32_t slot) {
 }  // namespace
 
 int32_t rtcw_harm(RtcwGameRules& r, const RtcwBlow& blow) {
+  if (!r.game.single()) return rtcw_match_harm(r, blow);
   if (!rtcw_is_body(r, blow.target)) return 0;
   if (!rtcw_campaign_may_harm(r.campaign, blow.target, blow.attacker)) return 0;
   const RtcwEnt& e = r.game.ents[size_t(blow.target)];

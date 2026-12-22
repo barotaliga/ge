@@ -78,7 +78,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 | team.pick | auto team pick | joining with no team letter puts you on the smaller team, or on ties the team with the lower score (Allied on full tie) | game | missing | rank 2:  |
 | team.balance | g_teamForceBalance | refuses a join that makes your team bigger: "The Axis has too many players." / "The Allies have too many players." | game | missing | rank 2:  |
 | team.switch_wait | 30 s team switch wait | after the first spawn, connected over 10 s, changing team within 30 s of entering prints "You must wait %i seconds before joining a new team." | game | missing | rank 2:  |
-| team.join_limbo | late joiner starts in limbo | a player who joins a team more than 60 s after connecting starts dead in limbo and waits for the next wave | game | missing | rank 1:  |
+| team.join_limbo | late joiner starts in limbo | a player who joins a team more than 60 s after connecting starts dead in limbo and waits for the next wave | game | done | `rtcw/server/rtcw_match.hpp` |
 | class.soldier | class 0 Soldier | knife, pistol (8+24), 4 grenades, the chosen heavy or SMG weapon with 2 extra mags; only class allowed Mauser/sniper rifle, Panzerfaust, Venom, flamethrower; picks up any weapon | game | missing | rank 1:  |
 | class.medic | class 1 Medic | knife, pistol, team SMG with 1 mag, syringe (10), medkit (health packs), 1 grenade; regenerates health; each medic on a team raises that team's max health by 10 (cap 125) | game | missing | rank 1:  |
 | class.engineer | class 2 Engineer | knife, pistol, team SMG with 2 mags, 8 grenades, dynamite, pliers (arm/disarm dynamite, repair MG42) | game | missing | rank 1:  |
@@ -87,7 +87,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 | class.pickup_rules | weapon pickup by class | medics and engineers may only pick up weapons they already carry; lieutenants only MP40, Thompson, Sten; others only when that weapon bank is empty; ammo packs taken by anyone | game | missing | rank 1:  |
 | class.drop | drop secondary weapon | the drop button (soldier and LT) throws the carried two-handed weapon so another can be picked up | game | missing | rank 2:  |
 | class.knifeonly | g_knifeonly 1 | everyone spawns with only the knife (engineers keep dynamite and pliers, medics get 20 syringes and medkit); MG42s don't spawn | game | missing | rank 3:  |
-| class.latch | class change takes effect at spawn | a new class, weapon and skin chosen in limbo is latched and applied at the next (non-revive) spawn | game | missing | rank 1:  |
+| class.latch | class change takes effect at spawn | a new class, weapon and skin chosen in limbo is latched and applied at the next (non-revive) spawn | game | done | `rtcw/server/rtcw_match.hpp` |
 
 ## Class tools (charge bar, packs, revive, dynamite, support fire)
 
@@ -96,7 +96,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 | --- | --- | --- | --- | --- | --- |
 | tool.charge | class charge bar | one recharge timer per player; each class's full charge time is its g_*ChargeTime; spawning resets it to full | game | missing | rank 1:  |
 | tool.medkit | medic health pack | throwing costs a quarter of g_medicChargeTime; drops a "Med Health" item that sinks away after about 31 s; teammates (not medics) picking it up give the medic 1 point every 4th pickup | game | missing | rank 1:  |
-| tool.medic_regen | medic regeneration | medics carry a regen powerup: +3 health/s up to max, then +2/s up to 112% of max; others above max lose 1/s | game | missing | rank 1:  |
+| tool.medic_regen | medic regeneration | medics carry a regen powerup: +3 health/s up to max, then +2/s up to 112% of max; others above max lose 1/s | game | done | `rtcw/server/rtcw_match.hpp` |
 | tool.syringe | syringe revive | stabbing a dead teammate within 48 units respawns them where they lie at half their max health, keeping their weapons and ammo; 2 points; "You have been revived by %s!"; revive sound; 2.1 s locked getting up (fast with g_fastres) | game | missing | rank 1:  |
 | tool.revive_invuln | spawn and revive protection | 3 s invulnerability on every MP spawn; revives get g_fastResMsec instead when g_fastres is 1 | game | missing | rank 1:  |
 | tool.revive_push | revived player unstuck | a revived body overlapping others is pushed apart from them | game | missing | rank 3:  |
@@ -116,17 +116,17 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| limbo.wounded | wounded (revivable) state | at 0 health a player lies dead but revivable; pressing jump sends them to limbo; a medic can revive until then | game | missing | rank 1:  |
-| limbo.gib | gibbed goes to limbo | below -175 health (gibbed) the player goes to limbo at once; below -150 (but above gib) damage also forces limbo with a corpse | game | missing | rank 1:  |
+| limbo.wounded | wounded (revivable) state | at 0 health a player lies dead but revivable; pressing jump sends them to limbo; a medic can revive until then | game | done | `rtcw/server/rtcw_match_harm.hpp` |
+| limbo.gib | gibbed goes to limbo | below -175 health (gibbed) the player goes to limbo at once; below -150 (but above gib) damage also forces limbo with a corpse | game | done | `rtcw/server/rtcw_match_harm.hpp` |
 | limbo.enter | entering limbo | leaves a corpse (body queue) and drops the carried items/weapon unless in a no-drop area, saves score data, follows a living teammate (or stays put), joins the team's deploy queue | game | missing | rank 1:  |
-| limbo.follow | limbo spectating | a limbo player cycles only through living teammates; anyone following a player who enters limbo is moved on | game | missing | rank 2:  |
-| limbo.wave | reinforcement waves | everyone in limbo on a team respawns together each time game time wraps a multiple of g_redlimbotime (Axis) or g_bluelimbotime (Allies), default every 30 s | game | missing | rank 1:  |
+| limbo.follow | limbo spectating | a limbo player cycles only through living teammates; anyone following a player who enters limbo is moved on | game | done | `rtcw/server/rtcw_match.hpp` |
+| limbo.wave | reinforcement waves | everyone in limbo on a team respawns together each time game time wraps a multiple of g_redlimbotime (Axis) or g_bluelimbotime (Allies), default every 30 s | game | done | `rtcw/server/rtcw_match.hpp` |
 | limbo.forcerespawn | g_forcerespawn | in MP sends a dead player to limbo after that many seconds (0 off) | game | missing | rank 3:  |
 | limbo.maxlives | max lives | g_maxlives (or per-team g_axismaxlives/g_alliedmaxlives) gives each player that many lives; the count drops on each respawn; at 0 the player stays in limbo | game | missing | rank 2:  |
-| limbo.maxlives_switch | no team switch to regain lives | out of lives: "You can't switch teams because you are out of lives." | game | missing | rank 2:  |
+| limbo.maxlives_switch | no team switch to regain lives | out of lives: "You can't switch teams because you are out of lives." | game | done | `rtcw/server/rtcw_match.hpp` |
 | limbo.enforce | g_enforcemaxlives | with max lives on, a player's GUID is remembered; reconnecting with no lives left is refused "Max Lives Enforcement Temp Ban"; list cleared each map; listmaxlivesip shows it | game | missing | rank 3:  |
-| limbo.spawnpoint | spawn point choice | spawns at an active team_CTF_redspawn/bluespawn (first spawn uses ones flagged startactive/initial), nearest to the objective chosen in limbo (setspawnpt) | game | missing | rank 1:  |
-| limbo.kill | kill command in MP | only while playing, not in limbo or as spectator; suicide (MOD_SUICIDE), also frees a mounted MG42 | game | missing | rank 1:  |
+| limbo.spawnpoint | spawn point choice | spawns at an active team_CTF_redspawn/bluespawn (first spawn uses ones flagged startactive/initial), nearest to the objective chosen in limbo (setspawnpt) | game | done | `rtcw/server/rtcw_match_spots.hpp` |
+| limbo.kill | kill command in MP | only while playing, not in limbo or as spectator; suicide (MOD_SUICIDE), also frees a mounted MG42 | game | done | `rtcw/server/rtcw_match.hpp` |
 
 ## Scoring
 
@@ -291,15 +291,15 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cmd.vsay_team | MP: vsay_team <id> | voice chat to the team | game | missing | rank 1:  |
 | cmd.tell | tell <clientnum> <text> | private message (magenta) "[name]: " (with location to a teammate), echoed to the sender; logged "tell:" | game | missing | rank 2:  |
 | cmd.score | score | asks for the scoreboard | game | missing | rank 1:  |
-| cmd.team | team <r or b or s or red or blue or spectator or follow1 or follow2 or scoreboard> [class weapon pistol grenade skin] | join a team and latch class (0-3), weapon, grenade and skin numbers; no argument prints "Red team"/"Blue team"/"Free team"/"Spectator team"; allowed during intermission | game | missing | rank 1:  |
+| cmd.team | team <r or b or s or red or blue or spectator or follow1 or follow2 or scoreboard> [class weapon pistol grenade skin] | join a team and latch class (0-3), weapon, grenade and skin numbers; no argument prints "Red team"/"Blue team"/"Free team"/"Spectator team"; allowed during intermission | game | done | `rtcw/server/rtcw_match.hpp` |
 | cmd.give | give <all or health or weapons or holdable or ammo or allammo N or armor or keys or item name> [N] | cheat: weapons gives every MP weapon, ammo 9999 each (or N to the current), armor does nothing in MP | game | missing | rank 2:  |
 | cmd.god | god | cheat toggle; prints "godmode ON"/"godmode OFF" | game | missing | rank 2:  |
 | cmd.nofatigue | nofatigue | cheat toggle: stamina never drains; "nofatigue ON"/"nofatigue OFF" | game | missing | rank 2:  |
 | cmd.notarget | notarget | cheat toggle; "notarget ON"/"notarget OFF" | game | missing | rank 3:  |
 | cmd.noclip | noclip | cheat toggle; "noclip ON"/"noclip OFF" | game | missing | rank 2:  |
-| cmd.kill | kill | suicide (only while playing, not in limbo) | game | missing | rank 1:  |
+| cmd.kill | kill | suicide (only while playing, not in limbo) | game | done | `rtcw/server/rtcw_match.hpp` |
 | cmd.levelshot | levelshot | cheat; needs g_gametype 0 ("Must be in g_gametype 0 for levelshot"), so unusable in MP | game | missing | rank 3:  |
-| cmd.follow | follow <name or num> | spectate a player (not a spectator or a limbo player); no argument stops following | game | missing | rank 1:  |
+| cmd.follow | follow <name or num> | spectate a player (not a spectator or a limbo player); no argument stops following | game | done | `rtcw/server/rtcw_match.hpp` |
 | cmd.follownext | follownext | follow the next player (limbo players only cycle living teammates) | game | missing | rank 1:  |
 | cmd.followprev | followprev | follow the previous player | game | missing | rank 1:  |
 | cmd.where | where | prints your origin | game | missing | rank 3:  |
@@ -308,7 +308,7 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cmd.gc | gc <clientnum> <order> | sends a canned order as a tell: 0 "hold your position", 1 "hold this position", 2 "come here", 3 "cover me", 4 "guard location", 5 "search and destroy", 6 "report" | game | missing | rank 3:  |
 | cmd.setviewpos | setviewpos x y z yaw | cheat teleport; "usage: setviewpos x y z yaw" | game | missing | rank 3:  |
 | cmd.entitycount | entitycount | cheat; prints entity count and AI kill counts | game | missing | rank 3:  |
-| cmd.setspawnpt | MP: setspawnpt <n> | chooses which objective's spawn area to use (limbo map choice) | game | missing | rank 1:  |
+| cmd.setspawnpt | MP: setspawnpt <n> | chooses which objective's spawn area to use (limbo map choice) | game | done | `rtcw/server/rtcw_match.hpp` |
 | cmd.unknown | unknown command reply | anything else prints "unknown cmd %s"; all but say/team/tell/score/team are ignored during intermission | game | missing | rank 3:  |
 
 ## Server console commands (game module)
@@ -461,16 +461,16 @@ Damage is per bullet or per blast (MP table; SP values in brackets). Spread is M
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| wp.knife | Knife | all classes; 10 damage plus up to 4 random [SP 5]; 48-unit reach; from behind (facing the same way) 100 damage, the stealth kill | game | missing | rank 1:  |
-| wp.luger | Luger | Axis pistol, all classes; 18 damage [6]; 8 round clip, reserve up to 300 (spawn 24); reload 1.5 s; spread 600 | game | missing | rank 1:  |
-| wp.colt | Colt .45 | Allied pistol, all classes; 18 damage [8]; 8 round clip (spawn 24 reserve); spread 800 | game | missing | rank 1:  |
-| wp.mp40 | MP40 | Axis SMG (any Axis class; Allied soldier/LT may pick it): 14 damage [6]; 32 clip; reload 2.6 s; 100 ms between shots; spread 400; own ammo pool in MP | game | missing | rank 1:  |
-| wp.thompson | Thompson | Allied SMG: 18 damage [8]; 30 clip; reload 2.4 s; 120 ms; spread 600; own ammo pool in MP | game | missing | rank 1:  |
-| wp.sten | Sten | silenced SMG for soldier/LT (either team): 14 damage [10]; 32 clip; reload 3.1 s; 110 ms; overheats (heat 700, cool 300); spread 200; own ammo pool | game | missing | rank 1:  |
-| wp.mauser | Mauser rifle | soldier (weapon choice 6): 80 damage [20]; 10 clip, 10 reserve at spawn (max 50); 1.2 s between shots; spread 2000 unscoped | game | missing | rank 1:  |
-| wp.sniperrifle | Sniper scope (scoped Mauser) | soldier with the Mauser: 80 damage [55]; 1.7 s between shots; spread 700; view sways while zoomed; muzzle kick after the shot | game | missing | rank 1:  |
+| wp.knife | Knife | all classes; 10 damage plus up to 4 random [SP 5]; 48-unit reach; from behind (facing the same way) 100 damage, the stealth kill | game | done | `rtcw/server/rtcw_match_arms.hpp` |
+| wp.luger | Luger | Axis pistol, all classes; 18 damage [6]; 8 round clip, reserve up to 300 (spawn 24); reload 1.5 s; spread 600 | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
+| wp.colt | Colt .45 | Allied pistol, all classes; 18 damage [8]; 8 round clip (spawn 24 reserve); spread 800 | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
+| wp.mp40 | MP40 | Axis SMG (any Axis class; Allied soldier/LT may pick it): 14 damage [6]; 32 clip; reload 2.6 s; 100 ms between shots; spread 400; own ammo pool in MP | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
+| wp.thompson | Thompson | Allied SMG: 18 damage [8]; 30 clip; reload 2.4 s; 120 ms; spread 600; own ammo pool in MP | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
+| wp.sten | Sten | silenced SMG for soldier/LT (either team): 14 damage [10]; 32 clip; reload 3.1 s; 110 ms; overheats (heat 700, cool 300); spread 200; own ammo pool | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
+| wp.mauser | Mauser rifle | soldier (weapon choice 6): 80 damage [20]; 10 clip, 10 reserve at spawn (max 50); 1.2 s between shots; spread 2000 unscoped | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
+| wp.sniperrifle | Sniper scope (scoped Mauser) | soldier with the Mauser: 80 damage [55]; 1.7 s between shots; spread 700; view sways while zoomed; muzzle kick after the shot | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
 | wp.panzerfaust | Panzerfaust | soldier: rocket 400 damage and 400 blast radius [100/120]; 4 rockets at spawn; 750 ms fire delay, 2 s between; soldier charge bar gates it; shakes the ground | game | missing | rank 1:  |
-| wp.venom | Venom | soldier: rotary gun 20 damage [12]; 500 round belt; spins up 750 ms; 45 ms between shots; overheats (MP limit a quarter of SP's) | game | missing | rank 1:  |
+| wp.venom | Venom | soldier: rotary gun 20 damage [12]; 500 round belt; spins up 750 ms; 45 ms between shots; overheats (MP limit a quarter of SP's) | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
 | wp.flamethrower | Flamethrower | soldier: 200 fuel; flame chunks collide on the server; range 2500 in MP (850 SP); does not work underwater; sets players burning | game | missing | rank 1:  |
 | wp.grenade_axis | Stielhandgranate (Axis grenade) | 250 damage, blast radius 250 [100/150]; cookable fuse, thrown or dropped on death if held; soldiers 4, engineers 8, medics/LT 1 | game | missing | rank 1:  |
 | wp.grenade_allied | Pineapple grenade (Allied) | same numbers as the Axis grenade [80] | game | missing | rank 1:  |
@@ -482,7 +482,7 @@ Damage is per bullet or per blast (MP table; SP values in brackets). Spread is M
 | wp.binoculars | Binoculars | lieutenant: zoom view; artillery call target | game | missing | rank 1:  |
 | wp.arty | Artillery call | lieutenant: binocular-aimed artillery (see Class tools) | game | missing | rank 1:  |
 | wp.smoke | Smoke grenade (airstrike marker) | lieutenant: marks the airstrike spot; 140 damage if it lands on someone | game | missing | rank 1:  |
-| wp.headshot | headshots | pistols, SMGs, Mauser and sniper hit the head for double damage, at least 50; first headshot knocks the helmet off; any hit over 190 gibs at once in MP | game | missing | rank 1:  |
+| wp.headshot | headshots | pistols, SMGs, Mauser and sniper hit the head for double damage, at least 50; first headshot knocks the helmet off; any hit over 190 gibs at once in MP | game | done | `rtcw/server/rtcw_match_harm.hpp` |
 
 ## Player movement: multiplayer differences (bg_pmove as MP runs it)
 
@@ -496,7 +496,7 @@ Damage is per bullet or per blast (MP table; SP values in brackets). Spread is M
 | move.heavy_slow | heavy weapons slow you | holding the Venom or Panzerfaust halves speed; the flamethrower cuts it to 70% (only while held) | game | missing | rank 1:  |
 | move.lean | leaning | lean left/right up to 28 units over 200 ms (back in 300 ms), stopped by walls; no strafing while leaned; not while firing or throwing dynamite; grenades can't be thrown leaning | game | missing | rank 1:  |
 | move.lock | locked while getting up | a revived player is frozen (2.1 s get-up) and limbo players can't move | game | missing | rank 2:  |
-| move.limbo | limbo movement | a limbo player has no body; their view follows a teammate | game | missing | rank 1:  |
+| move.limbo | limbo movement | a limbo player has no body; their view follows a teammate | game | done | `rtcw/server/rtcw_match.hpp` |
 | move.pistol_semi | semi-automatic pistols | in MP the Luger and Colt refire as fast as the trigger is released and pressed (within 150 ms of the cycle) | game | missing | rank 2:  |
 | move.panzer_charge | Panzerfaust needs a full bar | it won't fire until the soldier (or LT) charge time has passed since the last class use; after firing, Panzerfaust, smoke and dynamite switch away (no ammo event) | game | missing | rank 1:  |
 | move.panzer_spinup | Panzerfaust spin-up | MP adds a spin-up sound and a 750 ms fire delay | game | missing | rank 2:  |
@@ -514,8 +514,8 @@ Only classnames that exist only in the MP game, or that the MP game spawns or ru
 |---|---|---|---|---|---|
 | ent.team_CTF_redspawn | team_CTF_redspawn | Axis respawn point used after the first spawn; spawnflags INVULNERABLE and STARTACTIVE; faces its target; using it toggles it on and off (scripts move spawns forward) | game | missing | rank 1: our q3 module spawns the Q3 CTF classname only as CTF |
 | ent.team_CTF_bluespawn | team_CTF_bluespawn | Allied respawn point, as the Axis one | game | missing | rank 1:  |
-| ent.team_CTF_redplayer | team_CTF_redplayer | Axis initial spawn point for the round's first spawn; STARTDISABLED flag; toggled by use | game | missing | rank 1:  |
-| ent.team_CTF_blueplayer | team_CTF_blueplayer | Allied initial spawn point, as the Axis one | game | missing | rank 1:  |
+| ent.team_CTF_redplayer | team_CTF_redplayer | Axis initial spawn point for the round's first spawn; STARTDISABLED flag; toggled by use | game | done | `rtcw/server/rtcw_game_bodies.hpp` |
+| ent.team_CTF_blueplayer | team_CTF_blueplayer | Allied initial spawn point, as the Axis one | game | done | `rtcw/server/rtcw_game_bodies.hpp` |
 | ent.team_WOLF_objective | team_WOLF_objective | a spawn area a player can pick in the limbo menu; key "description" (default "WARNING: No objective description set"); its place and team go into the spawn-target config strings, at most 16 | game | missing | rank 1:  |
 | ent.team_WOLF_checkpoint | team_WOLF_checkpoint | a capturable flag on a pole; spawnflags SPAWNPOINT, CP_HOLD, AXIS_ONLY, ALLIED_ONLY; needs a scriptname (error otherwise); touching it swings it to your team with a sound ("noise", default door6_open); fires axis_capture/allied_capture; the spawnpoint kind toggles the spawns it targets | game | missing | rank 1:  |
 | ent.info_player_checkpoint | info_player_checkpoint | MP-only spawn point owned by a checkpoint flag: active for whichever team holds it | game | missing | rank 1:  |
