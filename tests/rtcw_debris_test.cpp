@@ -81,6 +81,19 @@ TEST(rtcw_debris_comes_to_rest_on_the_floor_and_goes) {
   CHECK(f.hits.pieces.empty());
 }
 
+TEST(rtcw_debris_thins_out_before_it_goes_but_glass_does_not) {
+  Floor wood, glass;
+  wood.step(broken(Kind::kApart, kWood, 30), 1000);
+  glass.step(broken(Kind::kApart, kGlass, 50), 1000);
+  CHECK(!wood.hits.pieces.empty() && !glass.hits.pieces.empty());
+  for (const Piece& p : wood.hits.pieces) {
+    CHECK(cl::rtcw_piece_left(p, p.until_ms - 4000) == 1);
+    CHECK(cl::rtcw_piece_left(p, p.until_ms - 1000) == 0.25f);
+    CHECK(cl::rtcw_piece_left(p, p.until_ms) == 0);
+  }
+  for (const Piece& p : glass.hits.pieces) CHECK(cl::rtcw_piece_left(p, p.until_ms) == 1);
+}
+
 TEST(rtcw_fabric_floats_down) {
   Floor f;
   const cl::RtcwSceneHit flag = broken(Kind::kApart, kFabric, 30);
