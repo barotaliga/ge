@@ -1,0 +1,85 @@
+// The signs over players' heads (rtcw/client/rtcw_signs.hpp).
+//
+// ge:summary Tests of the sign over a player's head: which shows, for whom, where its corners lie
+// ge:keywords rtcw rtcw_signs head-icon voice-icon talk-balloon medic shield
+// ge:skill render shooter testing
+#include "shooters_edge/rtcw/client/rtcw_signs.hpp"
+
+#include <string_view>
+
+#include "check.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_classes.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+
+namespace cl = shooters_edge::client;
+namespace gc = ge::classic;
+
+namespace {
+
+constexpr int32_t kNow = 10000, kOurs = 2, kTheirs = 1;
+constexpr cl::RtcwSignEye kSoldier{.side = kOurs, .play_as = 0, .health = 100};
+
+std::string_view over(const gc::RtcwEntityState& player, const cl::RtcwSignCall& call = {},
+                      const cl::RtcwSignEye& looking = kSoldier, int32_t side = kOurs) {
+  const cl::RtcwSign sign = cl::rtcw_sign_over(player, side, call, looking, kNow);
+  return sign.picture == nullptr ? std::string_view() : sign.picture;
+}
+
+gc::RtcwEntityState with(int32_t flags) {
+  gc::RtcwEntityState s;
+  s.number = s.client = 5;
+  s.flags = flags;
+  return s;
+}
+
+}  // namespace
+
+TEST(a_call_and_typing_are_for_his_own_side) {
+  const cl::RtcwSignCall call{.until_ms = kNow + 1, .picture = "a"};
+  CHECK(over(with(0)).empty());
+  CHECK(over(with(gc::kRtcwFlagTyping)) == "sprites/balloon3");
+  CHECK(over(with(gc::kRtcwFlagTyping), {}, kSoldier, kTheirs).empty());
+  CHECK(over(with(gc::kRtcwFlagTyping), call) == "a");
+  CHECK(over(with(0), call, kSoldier, kTheirs).empty());
+  CHECK(over(with(0), {.until_ms = kNow, .picture = "a"}).empty());
+}
+
+TEST(only_a_living_medic_sees_who_waits_for_help) {
+  cl::RtcwSignEye medic{.side = kOurs, .play_as = gc::kRtcwMpMedic, .health = 80};
+  gc::RtcwEntityState down = with(gc::kRtcwFlagDead);
+  CHECK(over(down).empty());
+  CHECK(over(down, {}, medic) == "sprites/medic_revive");
+  CHECK(over(down, {}, medic, kTheirs).empty());
+  down.number = 70;  // the body he left
+  CHECK(over(down, {}, medic).empty());
+  down.number = down.client;
+  medic.health = 0;
+  CHECK(over(down, {}, medic).empty());
+}
+
+TEST(the_lost_and_the_newly_helped_show_to_all) {
+  gc::RtcwEntityState up = with(gc::kRtcwFlagTyping);
+  up.powerups = 1 << gc::kRtcwPowerInvulnerable;
+  up.effect_times[2] = kNow - 2999;
+  CHECK(over(up, {}, kSoldier, kTheirs) == "sprites/shield");
+  up.effect_times[2] = kNow - 3000;
+  CHECK(over(up) == "sprites/balloon3");
+  up.flags |= gc::kRtcwFlagUnheard;
+  CHECK(over(up, {}, kSoldier, kTheirs) == "disconnected");
+  constexpr cl::RtcwSignEye kAlone{.release = gc::RtcwRelease::kSingle};
+  CHECK(over(up, {}, kAlone) == "disconnected");
+  CHECK(over(with(gc::kRtcwFlagTyping), {}, kAlone, 0).empty());
+}
+
+TEST(a_sign_stands_upright_to_the_eye_over_his_middle) {
+  const cl::RtcwGlowEye eye{.axes = {{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}}};
+  const cl::RtcwSign sign{.lift = 48};
+  float corners[4][3];
+  cl::rtcw_sign_corners(sign, {10, 20, 30}, eye, gc::RtcwRelease::kMulti, corners);
+  CHECK_BITS(corners[0][0], 10.0F);
+  CHECK_BITS(corners[0][1], 20 + 6.66F);
+  CHECK_BITS(corners[0][2], 78 + 6.66F);
+  CHECK_BITS(corners[2][1], 20 - 6.66F);
+  CHECK_BITS(corners[2][2], 78 - 6.66F);
+}

@@ -4,24 +4,28 @@
 //
 //   RtcwSolids<release> solids;  solids.map = rtcw_brush_collide(tracer);   // once a level
 //   RtcwAhead<release> ahead;    ahead.solids = &solids;    ahead.rules = ...  // the server's
-//   if (ge::gen3::run_ahead_step<RtcwAheadGame<release>>(ahead, end, dt, drawn)) ...  //
-//   ahead.state
+//   if (rtcw_ahead_step(ahead, end, dt, drawn)) ...                         // ahead.state
 //
 // - The campaign's server moves the body as a capsule, a multiplayer one as its box.
 // - What a move keeps that is never sent (the aim's spread, the heat of a barrel, a lean stopped by
 //   a wall) is carried from guess to guess; a level begins with none.
 // - The dice of the hands and the figure's own animation are the server's alone: neither moves the
 //   player.
+// - A match's things he walks over and may take are taken in the guess (`items`): told as an event
+//   of his, listed in `taken` so they are not drawn, and a gun is his to change to. What the thing
+//   gives is the server's to say. His own side's objective is left to the server whole.
 // - A player at a mounted gun, held by a scene, watching another or waiting to come back stays
 //   where the server has him.
 //
 // ge:summary The joined player of either release run ahead of the server over the kit's run ahead
 // ge:keywords rtcw run-ahead prediction rtcwahead rtcwaheadgame rtcwsolids capsule beside-state
+// ge:keywords pickup-ahead cg_predictitems
 // ge:skill net shooter
 // ge:test tests/rtcw_remote_test.cpp
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 #include "gen3/run_ahead.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
@@ -62,6 +66,16 @@ struct RtcwAhead : ge::gen3::RunAhead<RtcwAheadGame<kRelease>> {
   bool reloads = true;                    // the player's own setting, as the server was told it
   int32_t fixed_ms = 0;                   // its moves are cut into this; 0: whole
   bool silent = false, no_clips = false;  // the server's settings
+  bool items = true;                      // what he walks over is taken before the server says so
+  std::vector<int32_t> taken;             // by the last step's guess: entity numbers
 };
+
+// One drawn frame of it (gen3's `run_ahead_step`).
+template <RtcwRelease kRelease>
+bool rtcw_ahead_step(RtcwAhead<kRelease>& p, const typename RtcwAheadGame<kRelease>::End& end,
+                     double wall_s, ge::shooter::Vec3f& drawn) {
+  p.taken.clear();
+  return ge::gen3::run_ahead_step<RtcwAheadGame<kRelease>>(p, end, wall_s, drawn);
+}
 
 }  // namespace shooters_edge::net

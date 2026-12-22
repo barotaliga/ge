@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <utility>
 
 namespace ge::server {
 
@@ -38,13 +39,18 @@ const std::vector<replay::PlayerCommand>& frame_commands(const Server& s) {
   return s.tv_command_list;
 }
 
-void keyframe(Recording& src, const Server& s) {
-  src.scratch.clear();
-  s.game->tv_keyframe(s.state, src.scratch);
+// The state in `src.scratch` written as a keyframe.
+void write_keyframe(Recording& src, const Server& s) {
   replay::stream_add(src.writer, kRecordKeyframeTrack, ms_of(s), src.scratch);
   src.block_keyframe = true;
   src.keyframe_bytes += src.scratch.size();
   src.keyframes++;
+}
+
+void keyframe(Recording& src, const Server& s) {
+  src.scratch.clear();
+  s.game->tv_keyframe(s.state, src.scratch);
+  write_keyframe(src, s);
 }
 
 std::string hex(uint64_t v) {
@@ -62,6 +68,19 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
   }
   if (s.game->tv_frame == nullptr || s.game->tv_keyframe == nullptr) {
     error = std::string(s.game->title) + " has no broadcast, so its matches cannot be recorded";
+    return false;
+  }
+  // The frame's bytes taken first, so a keyframe of a game that keeps its viewers' state off them
+  // is of this frame, not the one before, when a recording begins on a running server.
+  frame_bytes(s);
+  // A game may broadcast some of what it plays and not the rest: it gives no state for the rest,
+  // and a stream that opens with none has nothing a viewer could start from.
+  std::vector<uint8_t> state;
+  s.game->tv_keyframe(s.state, state);
+  if (state.empty()) {
+    error = std::string(s.game->title) +
+            " has no broadcast for what it is playing now, so it cannot be recorded; start a match "
+            "it broadcasts, or leave the recording and the TV off";
     return false;
   }
   const int keyframe_seconds = src.keyframe_seconds;
@@ -96,10 +115,8 @@ bool record_begin(Recording& src, const Server& s, std::string& error) {
   }
   replay::stream_begin(src.writer, h, src.bytes);
   src.open = true;
-  // The frame's bytes taken first, so a keyframe of a game that keeps its viewers' state off them
-  // is of this frame, not the one before, when a recording begins on a running server.
-  frame_bytes(s);
-  keyframe(src, s);
+  src.scratch = std::move(state);
+  write_keyframe(src, s);
   return true;
 }
 

@@ -7,12 +7,12 @@
 #include "shooters_edge/rtcw/net/rtcw_match_dedicated.hpp"
 
 #include <algorithm>
-#include <fstream>
 #include <memory>
 #include <string>
 #include <utility>
 
 #include "gen3/lines.hpp"
+#include "gen3/match_log.hpp"
 #include "gen3/oob.hpp"
 #include "gen3/text.hpp"
 #include "shooters_edge/classic/content/profile.hpp"
@@ -42,14 +42,6 @@ constexpr int64_t kPassUs = 5000;
 
 using Words = std::vector<std::string>;
 
-// The match's log kept as a file (g_log, under the game's folder; "" keeps none).
-struct LogFile {
-  std::string name;
-  std::string open;  // the path `file` is open on
-  std::ofstream file;
-  bool at_once = false;  // each line is on the disk as it is written
-};
-
 struct Game {
   gc::content::SearchPath files;
   gs::ServerConfig told;
@@ -57,7 +49,7 @@ struct Game {
   RtcwServeConfig config;
   RtcwMpServe serve;
   RtcwRoster roster;
-  LogFile log;
+  g3::MatchLog log;
   std::unique_ptr<RtcwServeLevel> level;
   ge::net::Transport idle;  // an offline game's port: nothing comes, nothing leaves
   Words said, rotation;
@@ -95,42 +87,13 @@ void bind_bot_settings(con::Cvars& v, RtcwRoster& roster) {
          &roster.skill);
 }
 
-void bind_log_settings(con::Cvars& v, LogFile& log) {
-  v.bind({.name = "g_log",
-          .fallback = "",
-          .flags = con::kServer,
-          .help = "The file, in the game's folder, that the match's log is added to: who comes and "
-                  "goes, kills, things picked up, what is said, and the scores.",
-          .kind = con::CvarKind::text,
-          .values = "empty: no log (the default); a file's name, such as games.log",
-          .related = "g_logSync"},
-         &log.name);
-  v.bind({.name = "g_logSync",
-          .fallback = "0",
-          .flags = con::kServer,
-          .help = "Whether each line of the match's log is on the disk as soon as it is written.",
-          .kind = con::CvarKind::boolean,
-          .values = "0: when the system writes it (the default); 1: at once",
-          .related = "g_log"},
-         &log.at_once);
-}
-
-// What the match logged since the last look, added to the file's end. A file that does not open is
-// told of once, and tried again only under another name.
+// What the match logged since the last look, added to the file's end (gen3's `keep_match_log`).
 void keep_log(Game& g) {
-  LogFile& log = g.log;
-  const std::string fresh = std::exchange(g.serve.rules.match.log, {});
-  const std::string path = log.name.empty() ? std::string() : g.roster.keep + "/" + log.name;
-  if (path != log.open) {
-    log.file = {};
-    log.open = path;
-    if (!path.empty()) log.file.open(path, std::ios::app | std::ios::binary);
-    if (!path.empty() && !log.file) g.said.push_back("The match's log " + path + " did not open.");
-  }
-  g.serve.rules.set.keeps_log = !path.empty();
-  if (fresh.empty() || !log.file.is_open()) return;
-  log.file.write(fresh.data(), std::streamsize(fresh.size()));
-  if (log.at_once) log.file.flush();
+  std::string& log = g.serve.rules.match.log;
+  g3::keep_match_log(g.log, &log, log, g.said);
+  log.clear();
+  g.log.at = 0;
+  g.serve.rules.set.keeps_log = !g.log.name.empty();
 }
 
 Words words_apart(const std::string& text) {
@@ -383,9 +346,10 @@ void* create(const gs::ServerConfig& c, std::string& error) {
   }
   if (!gc::content::open_game_dir(c.root, c.mod, g->files, error, *content, true)) return nullptr;
   bind_bot_settings(g->cvars, g->roster);
-  bind_log_settings(g->cvars, g->log);
+  g3::bind_match_log(g->cvars, g->log, "");
   g->roster.files = &g->files;
   g->roster.keep = c.root + "/" + std::string(content->base_dir);
+  g->log.folder = g->roster.keep;
   g->roster.waits = c.offline;
   g->told = c;
   g->first_map = c.map.empty() ? kFirstMatchMap : c.map;

@@ -192,12 +192,12 @@ void told_rules(RtcwJoined<RtcwRelease::kMulti>& q) {
       cut ? std::clamp(number(system, "pmove_msec", kUsualMs), kUsualMs, kLongestMs) : 0;
 }
 
+// A match's settings the server is told of, on until the player says otherwise.
+constexpr const char* kMatchTold[] = {"cg_autoReload", "cg_predictItems"};
+
 // A match's keys of the user info that no setting of the window holds yet.
-constexpr std::pair<const char*, const char*> kMatchInfo[] = {{"model", "multi"},
-                                                              {"color", "4"},
-                                                              {"sex", "male"},
-                                                              {"cl_anonymous", "0"},
-                                                              {"cg_predictItems", "1"}};
+constexpr std::pair<const char*, const char*> kMatchInfo[] = {
+    {"model", "multi"}, {"color", "4"}, {"sex", "male"}, {"cl_anonymous", "0"}};
 
 template <RtcwRelease kRelease>
 struct RtcwRemoteGame : Gen3RemoteGame<RtcwEndGame<kRelease>, RtcwJoined<kRelease>> {
@@ -226,7 +226,8 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwEndGame<kRelease>, RtcwJoined<kReleas
     ge::gen3::packet_info_set(info, "handicap", "100");
     ge::gen3::packet_info_set(info, "cg_autoactivate", "1");
     if (!cfg.password.empty()) ge::gen3::packet_info_set(info, "password", cfg.password);
-    if constexpr (kMatch) ge::gen3::packet_info_set(info, "cg_autoReload", "1");
+    if constexpr (kMatch)
+      for (const char* key : kMatchTold) ge::gen3::packet_info_set(info, key, "1");
     if (r.setting)
       tell_info(r, [&info](const auto& key, const auto& value) {
         ge::gen3::packet_info_set(info, key, value);
@@ -234,10 +235,11 @@ struct RtcwRemoteGame : Gen3RemoteGame<RtcwEndGame<kRelease>, RtcwJoined<kReleas
     return info;
   }
   static void tell_info(Remote& r, const Tell& tell) {
-    for (const char* key : {"cg_autoactivate", "cg_autoReload"}) {
-      if (!kMatch && key == std::string_view("cg_autoReload")) continue;
+    const auto told = [&](const char* key) {
       if (const std::string is = r.setting(key); !is.empty()) tell(key, is);
-    }
+    };
+    told("cg_autoactivate");
+    if constexpr (kMatch) std::ranges::for_each(kMatchTold, told);
   }
 
   static void read_begin(cl::Demo& d) { cl::rtcw_play_begin(d, kRelease); }
@@ -373,11 +375,12 @@ bool RtcwRemoteGame<kRelease>::ahead(Remote& r, Q& q, bool /*fresh*/, double wal
   };
   q.ahead.off = number("cg_nopredict", 0) != 0 || !r.predict;
   q.ahead.reloads = cl::rtcw_own_hands().reloads;
+  q.ahead.items = number("cg_predictItems", 1) != 0 && number("cg_autoactivate", 1) != 0;
   q.ahead.error_decay_ms = number("cg_errordecay", 100);
   sh::Vec3f drawn;
-  const bool ran =
-      ge::gen3::run_ahead_step<RtcwAheadGame<kRelease>>(q.ahead, q.join->end, wall_s, drawn);
+  const bool ran = rtcw_ahead_step(q.ahead, q.join->end, wall_s, drawn);
   if (v.camera) {
+    cl::rtcw_look_told(r.demo);
     st.eye = v.camera_at;
     st.angles = v.camera_angles;
     st.kick = {};
@@ -390,6 +393,12 @@ bool RtcwRemoteGame<kRelease>::ahead(Remote& r, Q& q, bool /*fresh*/, double wal
     const float* at = q.ahead.state.origin;
     r.prediction = {at[0], at[1], at[2]};
     cl::rtcw_look_ahead(r.demo, q.ahead.state, drawn, v);
+    // What he took in the guess is gone at once, and back if the server says otherwise.
+    std::erase_if(v.scene.models, [&q](const cl::RtcwSceneModel& m) {
+      return m.item && std::ranges::find(q.ahead.taken, m.entity) != q.ahead.taken.end();
+    });
+  } else {
+    cl::rtcw_look_told(r.demo);
   }
   see_through(r, q, v.player, server_now(q, int32_t(r.now_us / 1000)), v);
   if (!st.intermission) {

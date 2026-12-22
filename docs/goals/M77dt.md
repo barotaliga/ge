@@ -8,7 +8,7 @@ What each does, in plain words, and where it would go.
 - **The log** (`games/shooters_edge/classic`): one line for each thing that happens (the match begins
   and ends, someone comes, begins, renames, leaves, dies by whom and how, takes an item, speaks), each
   with the match's own minutes and seconds in front; added to a file, at once or as the disk
-  likes. Quake III Arena's module has a log of the same shape to start from.
+  likes. `kits/gen3/match_log.hpp` writes the file already; the lines are each game's own.
 - **Places with names** (`genres/shooter`): a map's named points; the one nearest a player that can be
   seen from there names where they are, in the side's chat and in the list of the side sent each
   second. `games/shooters_edge/classic` has place names for the games whose maps lack them.
