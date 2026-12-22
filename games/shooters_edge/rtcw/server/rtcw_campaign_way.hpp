@@ -73,9 +73,10 @@ void rtcw_campaign_look_blocked(const RtcwGame& game, RtcwCampaign& c, const Rtc
                                 int32_t slot, const RtcwHandsOf& of, const RtcwMoveGoal& goal,
                                 bool on_obstacle, RtcwBlockedEar ear);
 
-// The character in `entity` asked to make way (its search has no goal): true when it found
-// somewhere, which it then walks to for a second.
-bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity);
+// The character in `entity` asked to make way: true when it found somewhere, which it then walks to
+// for a second. A follower asked `kOnWay` looks on towards its leader.
+enum class RtcwAside : uint8_t { kAnywhere, kOnWay };
+bool rtcw_campaign_ask_aside(const RtcwGame& game, RtcwCampaign& c, int32_t entity, RtcwAside to);
 
 // The end of the way off the character in `slot` finds, with no goal, furthest from the danger it
 // runs from: false when it finds none, or searched just now.

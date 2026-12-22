@@ -284,6 +284,7 @@ gl::Picture draw(ge::gpu::Device& d, Frame& f, MapState& m, const gr::FrameView&
   o.sky_light = m.sky.sky_light;
   o.sky_seen = m.sky.sky_seen;
   for (int k = 0; k < 3; ++k) o.sky_tint[k] = m.sky.tint[k];
+  o.clear_air = ba::air_is_clear(f.staged);
   ba::prepare_bsp(d, m.bsp, v, o);
   f.particles.settings.glow = float(lk::effects_glow(look, f.picture));
   gr::prepare_particles(d, f.particles, particle_dt, v.near_m);
