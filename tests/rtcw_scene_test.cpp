@@ -67,16 +67,15 @@ const std::string& name_of(const cl::RtcwSceneBook& book, const cl::RtcwSceneMod
 
 TEST(a_books_figures_are_the_looks_told_each_once) {
   const cl::RtcwSceneBook book = cl::rtcw_scene_book(level_texts(), gc::RtcwRelease::kSingle, 2);
-  CHECK(book.figures.size() == size_t{3});
-  CHECK(book.figures[0] == "single");
-  CHECK(book.figures[1] == "multi/default/default");
-  CHECK(book.figures[2] == "infantryss/escape2/escape3");
-  CHECK(book.look_of[0] == 1);
-  CHECK(book.look_of[3] == 2);
-  CHECK(book.look_of[4] == 2);
-  CHECK(book.look_of[1] == 0);
+  const std::vector<std::string> looks = {"single", "multi/default/default",
+                                          "infantryss/escape2/escape3"};
+  CHECK(book.figures == looks);
+  // Two seats told alike share a row; an empty one has none.
+  constexpr int32_t kRow[5] = {1, 0, 0, 2, 2};
+  for (const size_t seat : {0, 1, 3, 4})
+    CHECK_MSG(book.look_of[seat] == kRow[seat], "seat " + std::to_string(seat));
+  CHECK(book.brushes == std::vector<std::string>({"", "*1"}));
   CHECK(book.models[1].empty());  // a brush model is no file
-  CHECK(book.brushes.size() == 2 && book.brushes[1] == "*1");
 }
 
 TEST(a_player_is_drawn_by_its_look_unless_it_is_hidden_or_unknown) {
@@ -117,9 +116,15 @@ TEST(a_shot_told_is_the_figures_and_not_another_event) {
 
 TEST(a_rifle_flashes_a_sten_only_lights_and_a_knife_does_neither) {
   const std::vector<cl::RtcwSceneHeld> held = cl::rtcw_scene_held(gc::RtcwRelease::kSingle);
-  CHECK(held[gc::kRtcwWeaponMauser].flashes && held[gc::kRtcwWeaponMauser].light[0] == 1);
-  CHECK(!held[gc::kRtcwWeaponSten].flashes && held[gc::kRtcwWeaponSten].light[0] == 1);
-  CHECK(!held[gc::kRtcwWeaponKnife].flashes && held[gc::kRtcwWeaponKnife].light[0] == 0);
+  // Which light up as they fire, and which of those show a flame.
+  std::vector<int32_t> lit, flaming;
+  for (const int32_t weapon : {gc::kRtcwWeaponKnife, gc::kRtcwWeaponMauser, gc::kRtcwWeaponSten}) {
+    const cl::RtcwSceneHeld& row = held[size_t(weapon)];
+    if (row.light[0] == 1) lit.push_back(weapon);
+    if (row.flashes) flaming.push_back(weapon);
+  }
+  CHECK(lit == std::vector<int32_t>({gc::kRtcwWeaponMauser, gc::kRtcwWeaponSten}));
+  CHECK(flaming == std::vector<int32_t>({gc::kRtcwWeaponMauser}));
   CHECK(held[gc::kRtcwWeaponTesla].steady);
 }
 
