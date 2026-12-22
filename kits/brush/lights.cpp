@@ -114,6 +114,7 @@ std::vector<LightEntity> light_entities(const Map& map) {
     if (vec3(e.get("_color"), given) && given[0] + given[1] + given[2] > 0) {
       const double scale = std::max({given[0], given[1], given[2]}) > 1 ? 1 / 255.0 : 1;
       for (int k = 0; k < 3; ++k) c[k] = std::max(given[k], 0.0) * scale;
+      l.own_colour = true;
     }
     const double luma = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     for (int k = 0; k < 3; ++k) l.colour[k] = luma > 0 ? c[k] / luma : 1;
@@ -421,6 +422,7 @@ std::vector<Panel> lit_panels(const Map& map, std::span<const uint8_t> lit, doub
       if (cos_n < kSameWay || reach_of(gap) > kPanelJoinUnits) continue;
       q.area += f.area;
       q.faces += f.faces;
+      q.given += f.given;
       for (int a = 0; a < 3; ++a) {
         q.centre[a] += f.centre[a];
         q.normal[a] += f.normal[a];
@@ -433,6 +435,7 @@ std::vector<Panel> lit_panels(const Map& map, std::span<const uint8_t> lit, doub
     const Surface& s = map.surfaces[i];
     if (s.texture >= lit.size() || lit[s.texture] == 0 || s.count < 3) continue;
     if (s.kind == SurfaceKind::sky) continue;
+    if (piece > 0 && map.family == Family::v38 && s.lamp <= 0) continue;
     Panel f;
     f.texture = s.texture;
     f.faces = 1;
@@ -460,6 +463,7 @@ std::vector<Panel> lit_panels(const Map& map, std::span<const uint8_t> lit, doub
           Panel cut;
           cut.texture = s.texture;
           cut.area = part;
+          cut.given = part * s.lamp;
           for (int a = 0; a < 3; ++a) {
             cut.centre[a] = part * mid[a];
             cut.normal[a] = n[a] * part / area;

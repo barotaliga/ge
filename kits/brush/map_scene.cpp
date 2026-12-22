@@ -125,6 +125,7 @@ MapScene map_scene(const Map& map, const LightInput& input, const MapSceneOption
   if (scene.materials.empty()) scene.materials.push_back({});
   constexpr uint32_t kNone = ~0u;
   std::vector<uint32_t> below(scene.materials.size(), kNone);  // a liquid's dark underside
+  uint32_t dark_sky = kNone;                                   // the sky that gives no light
   std::vector<Pool> pools;
   std::vector<uint32_t> tris;
   for (size_t si = 0; si < map.surfaces.size(); si++) {
@@ -139,6 +140,15 @@ MapScene map_scene(const Map& map, const LightInput& input, const MapSceneOption
       face_front(map, scene, i);
     }
     if (s.kind == SurfaceKind::sky) {
+      if (options.dark_panels && map.family == Family::v38 && s.lamp <= 0) {
+        if (dark_sky == kNone) {
+          dark_sky = static_cast<uint32_t>(scene.materials.size());
+          scene.materials.push_back({});
+          for (float& a : scene.materials.back().albedo) a = 0;
+        }
+        for (const uint32_t t : tris) scene.tri_material[t] = dark_sky;
+        continue;
+      }
       m.sky = true;
       continue;
     }

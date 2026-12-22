@@ -11,20 +11,23 @@
 #include <future>
 #include <memory>
 #include <optional>
+#include <span>
 
 #include "brush/app/bsp_draw.hpp"
 #include "brush/living.hpp"
 #include "brush/living_lamps.hpp"
+#include "brush/pictures.hpp"
 #include "gpu/device.hpp"
 #include "shooters_edge/client/files.hpp"
 
 namespace shooters_edge::client {
 
 struct Living {
-  // A 46 map's (living_materials). Read by `job`, so it stands before it: it goes after it.
+  // A 46 map's (living_materials), a 38 map's (living_skies). Read by `job`, so it stands before
+  // it: it goes after it.
   std::optional<ge::brush::MaterialLights> lights;
   std::future<std::shared_ptr<const ge::brush::LivingLight>> job;  // reads the scene until it ends
-  double mood = -1;  // the r_living_mood the light (or the job) was asked for at; -1 none
+  double mood = -1;    // the r_living_mood the light (or the job) was asked for at; -1 none
   bool unlit = false;  // the map has no lamp the light can be made from, said once
 };
 
@@ -36,6 +39,10 @@ std::optional<ge::brush::LivingInput> living_input(const ge::brush::app::Scene& 
 ge::brush::MaterialLights living_materials(const ge::brush::Map& map,
                                            const ge::brush::MaterialBook& book,
                                            const SearchPath& files);
+// The colours of a 38 map's skies: the means of their `pictures` (one a texture) through `palette`.
+ge::brush::MaterialLights living_skies(const ge::brush::Map& map,
+                                       std::span<const ge::brush::MapPicture> pictures,
+                                       std::span<const uint8_t> palette);
 
 // The work begun, when the map can be lit so. `scene` stands still until it is taken.
 void start_living(Living& living, const ge::brush::app::Scene& scene, double mood);

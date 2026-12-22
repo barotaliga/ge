@@ -32,9 +32,11 @@ struct LightInput {
 };
 
 struct MapSceneOptions {
-  bool world_only = false;   // the brush models past the first (doors, lifts) left out: they move
-  bool pass_clear = false;   // the faces that let light through (`Texture::clear`) left out
-  bool dark_panels = false;  // a lamp's panels glow not: their light is among the lights already
+  bool world_only = false;  // the brush models past the first (doors, lifts) left out: they move
+  bool pass_clear = false;  // the faces that let light through (`Texture::clear`) left out
+  // A lamp's panels glow not: their light is among the lights already. And a 38 map's sky faces
+  // that give no light are a dark wall, not the sky.
+  bool dark_panels = false;
 };
 
 struct MapScene {

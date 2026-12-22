@@ -40,8 +40,9 @@ using PictureMean = std::function<bool(std::string_view name, double mean[3])>;
 
 // What a 46 map's materials say of its light: each texture's surface light (strength, piece size,
 // sky) in the colour the compile gives it (the mean of its light picture, else its editor picture,
-// else the picture of its own name; else white) scaled to a brightest channel of 1, and the sun of
-// the first material that has one.
+// else the picture of its own name, a sky's else its sun's colour or the first picture it is drawn
+// with; else white) scaled to a brightest channel of 1, and the sun of the first material that has
+// one.
 struct MaterialLights {
   std::vector<SurfaceLight> by_texture;  // one a Map::textures entry
   Sun sun;
@@ -52,7 +53,7 @@ MaterialLights material_lights(const Map& map, const MaterialBook& book,
 inline constexpr double kStripUnits = 128;  // the longest piece of a panel that is one lamp
 
 // `map`'s lamps, with `albedo` (a texture's mean colour, linear) and the textures' glows. `lights`:
-// a 46 map's (null: its entities alone).
+// a 46 map's (null: its entities alone); a 38 map's skies' colours (null: white).
 LivingInput living_lamps(const Map& map, std::vector<std::array<float, 3>> albedo,
                          std::span<const TextureGlow> glows,
                          const MaterialLights* lights = nullptr);

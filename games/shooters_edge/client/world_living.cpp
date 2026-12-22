@@ -6,6 +6,7 @@
 // ge:test tests/shooters_edge_living_test.cpp
 #include "shooters_edge/client/world_living.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -86,6 +87,28 @@ gb::MaterialLights living_materials(const gb::Map& map, const gb::MaterialBook& 
     for (int k = 0; k < 3; k++) mean[k] = sum[k] / 255 / double(pic->rgba.size() / 4);
     return true;
   });
+}
+
+gb::MaterialLights living_skies(const gb::Map& map, std::span<const gb::MapPicture> pictures,
+                                std::span<const uint8_t> palette) {
+  gb::MaterialLights out;
+  out.by_texture.resize(map.textures.size());
+  for (size_t t = 0; t < map.textures.size() && t < pictures.size(); t++) {
+    const gb::MapPicture& p = pictures[t];
+    if (!map.textures[t].sky) continue;
+    double sum[3] = {0, 0, 0}, n = 0;
+    for (size_t i = 0; i + 3 < p.rgba.size(); i += 4, n++)
+      for (size_t k = 0; k < 3; k++) sum[k] += p.rgba[i + k];
+    for (size_t i = 0;
+         n == 0 && p.level[0] != nullptr && palette.size() >= 768 && i < size_t{p.width} * p.height;
+         i++)
+      for (size_t k = 0; k < 3; k++) sum[k] += palette[size_t{p.level[0][i]} * 3 + k];
+    const double top = std::max({sum[0], sum[1], sum[2]});
+    gb::SurfaceLight& sl = out.by_texture[t];
+    sl.sky = true;
+    for (int k = 0; k < 3; k++) sl.colour[k] = top > 0 ? sum[k] / top : 1;
+  }
+  return out;
 }
 
 void start_living(Living& living, const gb::app::Scene& scene, double mood) {

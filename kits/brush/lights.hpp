@@ -58,6 +58,7 @@ struct LightEntity {
   bool spot = false;           // aimed: lit only inside its cone
   double dir[3] = {0, -1, 0};  // spot: the way it points (unit, engine frame)
   double cone_cos[2] = {-1, -1};  // spot: full inside the first's cosine, none outside the second's
+  bool own_colour = false;        // the map gives its colour (`_color`)
 };
 
 // Every light entity of `map` with an origin, in the order the file lists them, but the floors
@@ -106,10 +107,11 @@ struct Panel {
   double area = 0;                                      // map units squared
   double centre[3] = {0, 0, 0}, normal[3] = {0, 0, 0};  // the file's frame; the normal unit
   uint32_t faces = 0;                                   // the faces joined; 0 with `piece`
+  double given = 0;  // with `piece`: each part's area times its face's own value (Surface::lamp)
 };
 // The world's (model 0) panels of the textures `lit` marks (a byte a Map::textures entry). `piece`
 // above 0: a face is cut into pieces no longer than it (map units) first, so a long strip is a row
-// of panels and not one at its middle.
+// of panels and not one at its middle; and a 38 map's faces that give no light are left out.
 std::vector<Panel> lit_panels(const Map& map, std::span<const uint8_t> lit, double piece = 0);
 
 // THE THIRD FAMILY'S LIGHT (46): such a map is lit by its compile from three sources, each read

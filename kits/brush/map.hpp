@@ -106,6 +106,9 @@ struct Surface {
   // The face's own picture slides along it (38: its texinfo's flag 0x40). A texture's `flowing`
   // is the mark of any of its faces; this is the face's.
   bool flowing = false;
+  // How strongly the face lights the room (38: its texinfo's value under the light flag; 0 none).
+  // A texture's `lamp` is its strongest face's. Not in `map_digest`.
+  int32_t lamp = 0;
 };
 
 // What a liquid surface is, as the reader marks it: the renderer, the light bake and a game read
