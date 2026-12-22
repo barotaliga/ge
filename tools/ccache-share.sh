@@ -20,8 +20,8 @@
 #                                   (debug-objects.yml's artifacts, 1.2 GB in half a minute), into
 #                                   the local cache: a thread that merges main in then compiles its
 #                                   own change and not main's. Once for each of its runs; nothing
-#                                   without `gh` signed in, off Linux x86-64, or when the compiler
-#                                   differs (the entries then never match). `restore` calls it.
+#                                   without `gh` signed in, off Linux x86-64, or when the compiler's
+#                                   version differs (the entries then never match). `restore` calls it.
 #                                   GE_CCACHE_PULL=off turns it off; GE_CCACHE_PULL_RUN=<id> takes
 #                                   that run's.
 #   tools/ccache-share.sh where     the share's folder, or nothing when no share is set.
