@@ -224,6 +224,9 @@ TEST(a_sleeper_comes_when_called_and_goes_when_killed) {
   t.r->game.clients[0].origin[0] = 0;
   t.stand(200);
   CHECK(body.r.linked);
+  // What a client draws the character by is told with it.
+  constexpr size_t kPlayers = 544;
+  CHECK(t.r->texts[kPlayers + size_t(slot)].find("\\model\\infantryss/") != std::string::npos);
   t.use("k");
   t.pass(200);
   CHECK(!body.r.linked);

@@ -87,7 +87,7 @@ so another community's tools can too.
 | --- | --- |
 | `/v1/servers?mode=&min_clients=&type=` | The status records, sorted by interest; each names the game's own relays broadcasting its match (`relays`: address, stream id, title, viewers, and `watch`, the hub's `/relay/<server>` page when it starts relays). Every string is valid UTF-8: a classic server's byte with the high bit set is written as its letter |
 | `/v1/servers/{address}` | One record; 404 when unknown |
-| `/v1/servers/{address}/events` | Server-sent events: the record and its meta changes as they come |
+| `/v1/servers/{address}/events` | Server-sent events: the record and its meta changes as they come; 503 past 192 open streams, so the pages keep places |
 | `/v1/streams` | Every live broadcast: node, stream, server, delay, viewers |
 | `/v1/masters`, `/v1/masters/{address}` | The masters and each one's list |
 | `/v1/demos?mode=&map=&player=&team=&tag=&server=&days=&page=&per=` | Demo rows, newest first, 15 a page (`per` up to 500 for a program reading the whole archive), with a total; on the first page also the relays' recordings matching the same search (`relay_demos`: relay, name, mode, map, sides, time, `watch` the `/relay-demo` page, `file` the relay's own link), with `relay_total` and `relays_read` |

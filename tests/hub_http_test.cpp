@@ -168,6 +168,42 @@ TEST(http_serves_a_get_and_an_event_stream_on_loopback) {
   http_close(s);
 }
 
+TEST(http_keeps_places_for_pages_when_event_streams_are_many) {
+  HttpServer s;
+  std::string err;
+  if (!http_open(s, loopback_v4(0), err)) {
+    ge::test::skip("no loopback TCP socket here: " + err);
+    return;
+  }
+  HubSpec spec;
+  Poller p;
+  HubNode n;
+  n.address = sim_address(5, 27500);
+  n.have = n.listed = true;
+  n.status.name = "first";
+  p.nodes.push_back(n);
+  int64_t now = 0;
+  s.conns.resize(kMaxEventStreams);
+  for (HttpConn& c : s.conns) {  // as many readers as may stay, none of them asking for more
+    c.events = true;
+    c.node = n.address;
+  }
+  const auto ask = [&](const char* target) {
+    TcpStream c;
+    CHECK(tcp_connect(c, s.listener.local, &err));
+    const std::string req = std::string("GET ") + target + " HTTP/1.1\r\nHost: hub\r\n\r\n";
+    tcp_send_bytes(c, reinterpret_cast<const uint8_t*>(req.data()), req.size());
+    const std::string got = fetch_until(c, s, p, spec, "}", now);
+    tcp_close(c);
+    return got;
+  };
+  CHECK(ask("/v1/servers/sim:5:27500/events").rfind("HTTP/1.1 503", 0) == 0);
+  CHECK(ask("/v1/servers").rfind("HTTP/1.1 200", 0) == 0);
+  s.conns.front().events = false;
+  CHECK(ask("/v1/servers/sim:5:27500/events").rfind("HTTP/1.1 200", 0) == 0);
+  http_close(s);
+}
+
 TEST(http_serves_an_answer_larger_than_the_streams_backlog_whole) {
   HttpServer s;
   std::string err;

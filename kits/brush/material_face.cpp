@@ -272,13 +272,12 @@ bool read_whole(const FacePictures& pictures, std::string_view name, assets::Ima
          out->rgba.size() == size_t(out->width) * size_t(out->height) * 4;
 }
 
-// Every texel the average of them all over `by`: 2 for a sheen under a running picture, which is
-// added to it as light (a whole average drowns a dark one's noise), 1 for a shade.
-void make_even(std::vector<uint8_t>& rgba, uint64_t by) {
+// Every texel the average of them all, over `part`.
+void make_even(std::vector<uint8_t>& rgba, uint64_t part) {
   uint64_t sum[4] = {};
   for (size_t i = 0; i < rgba.size(); ++i) sum[i % 4] += rgba[i];
   const uint64_t texels = std::max<size_t>(1, rgba.size() / 4);
-  for (size_t i = 0; i < rgba.size(); ++i) rgba[i] = uint8_t(sum[i % 4] / (by * texels));
+  for (size_t i = 0; i < rgba.size(); ++i) rgba[i] = uint8_t(sum[i % 4] / (part * texels));
 }
 
 // The colour of what lies over a reflection, `rest`'s average over its own brightness, in steps:
@@ -342,6 +341,7 @@ std::vector<uint32_t> textures_played_over(const Map& map, const MaterialBook& b
 
 MaterialFace material_face(const Material& m, const MaterialFiles& files, bool fades) {
   MaterialFace f;
+  f.both_sides = m.cull == Cull::none;
   const int drawn = m.drawn();
   const auto stage_at = [&m](int i) -> const Stage& { return m.stages[size_t(i)]; };
   if (m.sky) {
@@ -449,6 +449,10 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files, bool f
   const auto reflects = [&f](const Layer& layer) {
     f.reflection = reflected_picture(layer)->name;
     scale_by(layer, f.reflection_repeats);
+    // what it slides by, in widths of the picture as it is seen repeated
+    for (const CoordMove& move : layer.moves)
+      if (move.kind == MoveKind::scroll)
+        for (int k = 0; k < 2; ++k) f.run.slide[k] += move.scroll[k] / f.reflection_repeats[k];
   };
   // The metal: the material's first stage is the view's reflection, whole, and the pictures are
   // laid over it (a steel door's paint). The reflection then lies under every one of them.
@@ -473,6 +477,13 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files, bool f
   // The reflection: the first added stage laid by the view's reflection, kept when every stage
   // after it that is not more light multiplies it or is blended over it.
   int reflect_at = metal ? 0 : -1;
+  // It may be the base's own second picture (two stages read as one).
+  if (const Layer& second = stage_at(base).layers[1];
+      !metal && m.combine == Combine::add && reflected_picture(second) != nullptr &&
+      own_picture(stage_at(base).layers[0]) != nullptr && !colour_varies(stage_at(base))) {
+    reflect_at = base;
+    reflects(second);
+  }
   for (int i = base + 1; i < drawn && reflect_at < 0; ++i) {
     const Stage& stage = stage_at(i);
     if (lays(stage) != Lays::added || stage.detail || colour_varies(stage)) continue;
@@ -496,6 +507,7 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files, bool f
   if (!multiplied_after) {
     f.reflection.clear();
     f.reflection_lit = false;
+    f.run = {};
     reflect_at = -1;
   }
   // The running picture: the base, or a stage that adds to it, under one that is blended over
@@ -541,6 +553,18 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files, bool f
         layers.push_back(sheen);
         continue;
       }
+    }
+    if (const Layer* shade = reflected_layer(stage); shade != nullptr && how == Lays::multiplied &&
+                                                     !stage.detail && !has_lightmap(stage) &&
+                                                     all_but_steady(stage)) {
+      // a shade the view's reflection lays over the finished face (a banner's folds)
+      FaceLayer even;
+      even.picture = reflected_picture(*shade)->name;
+      even.join = FaceJoin::multiplied;
+      even.even = true;
+      even.over_reflection = reflect_at >= 0 && i > reflect_at;
+      layers.push_back(even);
+      continue;
     }
     if (stage.detail || own_picture(stage) == nullptr) continue;
     if (!blends(how) && how != Lays::multiplied) continue;
@@ -618,6 +642,7 @@ MaterialFace material_face(const Material& m, const MaterialFiles& files, bool f
 MapPicture face_picture(std::string_view name, const MaterialFace& face,
                         const FacePictures& pictures) {
   MapPicture out;
+  out.both_sides = face.both_sides;
   out.name = std::string(name);
   out.light = face.light;
   for (size_t k = 0; k < 2; ++k) out.repeats[k] = face.repeats[k];
@@ -641,7 +666,9 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
     for (const FaceLayer& layer : face.layers) {
       assets::Image from;
       if (!read_whole(pictures, layer.picture, &from)) continue;
-      if (layer.even) make_even(from.rgba, layer.join == FaceJoin::added ? 2 : 1);
+      // Half of a glass's: the running picture is added to it as light, and a whole average drowns
+      // a dark one's noise. All of a shade's, which multiplies.
+      if (layer.even) make_even(from.rgba, layer.join == FaceJoin::multiplied ? 1 : 2);
       for (int y = 0; y < img.height; ++y) {
         const int fy =
             wrapped((double(y) + 0.5) / img.height * double(layer.repeats[1]), from.height);
@@ -756,6 +783,10 @@ MapPicture face_picture(std::string_view name, const MaterialFace& face,
       out.reflection_lit = face.reflection_lit;
       out.reflection_runs = face.reflection_runs;
       out.reflection_run = face.run;
+      if (!face.reflection_runs && (face.run.slide[0] != 0 || face.run.slide[1] != 0)) {
+        out.reflection_name += " slides " + std::to_string(face.run.slide[0]) + " " +
+                               std::to_string(face.run.slide[1]);
+      }
       if (face.reflection_runs) {
         // faces that move one picture alike share it
         const RunningPicture& r = face.run;

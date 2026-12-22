@@ -111,10 +111,9 @@ void lay_frames(Loading& L) {
     L.reflection_frame.push_back(uint32_t(s.frames.size()));
     s.frames.push_back({float(p.x), float(p.y), float(p.w), float(p.h)});
     const RunningPicture& run = reflections[r]->reflection_run;
-    if (reflections[r]->reflection_blends)
-      s.frames.push_back({run.repeats[0], run.repeats[1], 0, 0});
-    if (!reflections[r]->reflection_runs) continue;
+    // How it repeats and slides (one laid by the view slides alone), then how it sways.
     s.frames.push_back({run.repeats[0], run.repeats[1], run.slide[0], run.slide[1]});
+    if (!reflections[r]->reflection_runs) continue;
     s.frames.push_back({run.sway[0], run.sway[1], run.sway_hz, run.sway_from});
   }
 
@@ -378,7 +377,7 @@ void lay_vertices(Loading& L) {
       box[2] = std::max(box[2], e[0]);
       box[3] = std::max(box[3], e[2]);
       level = e[1];
-      up = up && d.nrm[1] > 0.95f;
+      up = up && d.nrm[1] > kLevelLiquid;
     }
     double area = 0;
     if (size_t(model_of[si]) < s.model_vertices.size()) {

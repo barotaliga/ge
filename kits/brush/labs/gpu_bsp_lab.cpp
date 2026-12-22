@@ -208,9 +208,10 @@ void run(gl::Lab& lab) {
     }
     const ba::Scene& s = m->scene;
     gl::LabTable table{names[i] + ": what the map holds", {"what", "count"}, {}};
-    const char* kinds[] = {"solid", "sky",        "water",        "slime",
-                           "lava",  "hidden",     "warped",       "teleport",
-                           "glass", "thin-glass", "warped-glass", "thin-warped-glass"};
+    const char* kinds[] = {"solid",      "sky",        "water",        "slime",
+                           "lava",       "hidden",     "warped",       "teleport",
+                           "glass",      "thin-glass", "warped-glass", "thin-warped-glass",
+                           "water-fall", "slime-fall", "lava-fall"};
     static_assert(std::size(kinds) == ba::kKinds, "a name for every draw kind");
     for (int k = 0; k < ba::kKinds; ++k) {
       // A map with no windows (every map but the 38 family's) says nothing of them.

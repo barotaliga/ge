@@ -53,9 +53,22 @@ enum Kind : uint32_t {
   // A warped face that is no liquid's (kWarp) but that its map draws see-through
   // (Texture::alpha): warped and painted as kWarp, two thirds (or one third) opaque as kGlass.
   kWarpGlass = 10,
-  kWarpGlassThin = 11
+  kWarpGlassThin = 11,
+  // A LIQUID'S FACES NO POOL COVERS: those that stand (a curtain of lava, slime behind a window, a
+  // waterfall) and a moving model's (a tank that fills, a vat that drains). Draws, no vertex's
+  // kind. The modern look leaves a liquid to the engine's pools, which cover the world's level tops
+  // alone (kLevelLiquid), so it draws these runs in the liquid's own kind (`fall_of`).
+  kWaterFall = 12,
+  kSlimeFall = 13,
+  kLavaFall = 14
 };
-inline constexpr int kKinds = 12;
+inline constexpr int kKinds = 15;
+// How near up (or down) a liquid's face is for a pool's top (its normal's upright part).
+inline constexpr float kLevelLiquid = 0.95f;
+// The liquid whose standing faces draw `k` holds; `k` itself for any other.
+inline constexpr Kind fall_of(Kind k) {
+  return k >= kWaterFall ? Kind(k - kWaterFall + kWater) : k;
+}
 
 // A TELEPORTER'S FACE LIT BY ITS ROOM: the brightest baked light on the floor under the points
 // every kTeleLightOut units out from the face's middle, kTeleLightSteps of them, each found within
@@ -110,6 +123,13 @@ struct DrawVertex {
   uint32_t anim;
 };
 static_assert(sizeof(DrawVertex) == 80);
+// Whether draw `k` holds the face with corner `v`, a moving model's when `moves`: its own kind's,
+// and a liquid's face no pool covers its fall's too (the classic looks draw the one, the modern
+// look the other).
+inline bool in_draw(const DrawVertex& v, bool moves, Kind k) {
+  if (v.kind != uint32_t(fall_of(k))) return false;
+  return fall_of(k) == k || moves || (v.nrm[1] < kLevelLiquid && v.nrm[1] > -kLevelLiquid);
+}
 // The bits the GPU's copy of a vertex's kind carries (Scene::marks) above the kind itself:
 // - kKindFinish: the face's texels' alpha in `textures` is MapPicture::shine's brightness, not a
 // glow;
@@ -124,7 +144,8 @@ static_assert(sizeof(DrawVertex) == 80);
 // alpha times the corner's, which each vertex carries in the top byte (kKindBlendShift); one more
 // row of `frames` after its rectangle holds its repeats;
 // - above kKindReflectShift: its reflection's picture's place in `frames`, plus 1 (0: none), up to
-// kKindBlendFrames of them where the corner's alpha is above.
+// kKindBlendFrames of them where the corner's alpha is above. One
+// laid by the view has the first of those rows too, for its slide.
 inline constexpr uint32_t kKindFinish = 1u << 8;
 inline constexpr uint32_t kKindShines = 1u << 9;
 inline constexpr uint32_t kKindReflectLit = 1u << 10;
@@ -320,6 +341,9 @@ struct Scene {
   // world's: a moving model's faces are moved by their run (bsp_draw.hpp's `set_movers`).
   std::vector<std::array<uint32_t, 2>> model_vertices;
   std::vector<LiquidPatch> liquids;
+  // A byte a texture of the map, 1 when its faces are seen from both sides
+  // (MapPicture::both_sides); empty when none is.
+  std::vector<uint8_t> both_sides;
   std::vector<Portal> portals;  // the teleporters' panels, largest first
   // A pad teleporter with no face of its own (Quake II's `misc_teleporter`): a column of kTele
   // faces stands over each pad, drawn only while a teleporter window shows (bsp_draw's main pass),

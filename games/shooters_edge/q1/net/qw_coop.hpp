@@ -20,5 +20,8 @@
 namespace shooters_edge::net {
 
 const client::CampaignDoor& qw_coop();
+// A dedicated coop server's settings on the open `door` (its name, passwords and limits), as it
+// starts and again when one moves; false with `error`, and nothing changed, when one is not read.
+bool qw_coop_settings(void* door, const ge::server::ServerConfig& c, std::string& error);
 
 }  // namespace shooters_edge::net

@@ -2094,6 +2094,9 @@ const kShinyRough = 0.45;
 const kPlainRough = 0.7;
 const kPolishedRough = 0.25;
 const kFloorUp = 0.7;
+// A share of the room too faint to see: a wall as bright as white paper mirrored by it adds
+// a two-thousandth of white, so such a pixel marches nothing.
+const kFaintShare = 0.0005;
 // The march: a classic room's reach, in steps that lengthen with the distance, and a hit only
 // where the ray passes behind what the last frame drew by under a step and a half (so the beam in
 // front of a wall is not taken for the wall behind it).
@@ -2183,6 +2186,12 @@ fn room_in_face(world: vec3f, n: vec3f, eye_dir: vec3f, rough_map: f32, has_map:
   if (gloss < 0.01) {
     return vec3f();
   }
+  let cos_i = clamp(dot(n, -eye_dir), 0.0, 1.0);
+  let fresnel = 0.04 + 0.96 * pow(1.0 - cos_i, 5.0);
+  let share = fresnel * gloss * k;
+  if (share < kFaintShare) {
+    return vec3f();
+  }
   let rel = world - frame.eye.xyz;
   let r = reflect(eye_dir, n);
   let screen = room_on_screen(rel, r);
@@ -2200,9 +2209,7 @@ fn room_in_face(world: vec3f, n: vec3f, eye_dir: vec3f, rough_map: f32, has_map:
 #endif
     c += cube.rgb * (cube.a * (1.0 - screen.a));
   }
-  let cos_i = clamp(dot(n, -eye_dir), 0.0, 1.0);
-  let fresnel = 0.04 + 0.96 * pow(1.0 - cos_i, 5.0);
-  return c * fresnel * gloss * k;
+  return c * share;
 }
 
 // The face's own flat normal from the world's screen derivatives, on the side of `toward`.
@@ -2760,7 +2767,9 @@ fn finish_lit(in: Frag, f: ModernFace, e: vec3f) -> vec3f {
       seen = running_picture(in, f.k, rect, frame);
     } else {
       let r = f.nm * (2.0 * dot(f.nm, to_eye)) - to_eye;
-      seen = sampled(vec2f(0.5 + r.z * 0.5, 0.5 - r.y * 0.5) * rect.zw, rect, 0u).rgb;
+      let slid = fract(frames[frame].zw * max(bsp.info2.x, 0.0));
+      let at = fract(vec2f(0.5 + r.z * 0.5, 0.5 - r.y * 0.5) + slid);
+      seen = sampled(at * rect.zw, rect, 0u).rgb;
     }
     let laid = srgb_to_linear(linear_to_srgb(seen) * f.finish);
     // unlit, it shows as a face the map left at full light does

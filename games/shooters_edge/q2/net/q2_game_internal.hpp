@@ -52,6 +52,7 @@
 #include "shooters_edge/client/remix_dedicated.hpp"
 #include "shooters_edge/net/map_repo_host.hpp"
 #include "shooters_edge/net/native.hpp"
+#include "shooters_edge/net/rules_settings.hpp"
 #include "shooters_edge/net/server_words.hpp"
 #include "shooters_edge/net/tally.hpp"
 #include "shooters_edge/q2/net/q2_admin.hpp"
@@ -162,6 +163,10 @@ struct Game {
 std::span<const gs::GameRule> all_rules();
 bool endpoint_number(const gs::ServerConfig& c, const char* name, int most, int& out,
                      std::string& error);
+bool net_settings(const gs::ServerConfig& c, const std::string& base, Q2NetConfig& cfg,
+                  Q2RelayConfig& rc, std::string& error);
+bool configured(void* g, const gs::ServerConfig& c, std::string& error);
+void mvd_limits(const Q2NetConfig& cfg, Q2MvdConfig& mvd);
 bool switch_on(const gs::ServerConfig& c, const char* name);
 std::string first_mod(const std::string& mods);
 int players(const gs::ServerConfig& c);
@@ -196,6 +201,7 @@ void rest(void* g, bool resting);
 uint64_t hash(const void* g);
 std::string variant(const void*);
 void fill_status(const void* g, ge::net::Status& st);
+std::string rule_now(const void* g, const char* name);
 bool serve(void* g, ge::net::Transport& port, std::string& error);
 void net_frame(void* g, int64_t now_us);
 void tv_state(const void* g, std::vector<uint8_t>& out);

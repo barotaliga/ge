@@ -154,6 +154,8 @@ TEST(the_dedicated_server_serves_a_map_by_name_and_its_console_runs_the_match) {
   CHECK(t.type("g_gametype 1"));
   t.run(0.5);
   CHECK_MSG(t.printed.find("fraglimit is \"20\"") != std::string::npos, t.printed);
+  CHECK(game.rule_now(t.server.state, "fraglimit") == "7");  // what the console says of the match
+  CHECK(game.rule_now(t.server.state, "nosuch").empty());
   CHECK_MSG(t.printed.find("g_gametype will be \"1\" from the next map on.") != std::string::npos,
             t.printed);
   CHECK(t.serve().game->set.frag_limit == 7 && t.serve().game->set.speed == 400);
@@ -1094,6 +1096,43 @@ TEST(another_games_map_is_served_with_classic_remix_on) {
   CHECK(t.type("map yard"));
   t.run(3);
   CHECK(t.told_map() == "yard" && !t.serve().game->set.remixed);
+  gs::server_close(t.server);
+  fs::remove_all(root);
+}
+
+TEST(a_setting_typed_while_the_server_runs_reaches_the_match) {
+  const fs::path root = fs::temp_directory_path() / "ge_q3_dedicated_live";
+  ge::test::clear_dir(root);
+  write_maps(root);
+  gs::ServerConfig c;
+  c.root = root.string();
+  c.map = "hall";
+  c.hostname = "Before";
+  c.rules["sv_protocol"] = "classic";
+  Table t;
+  if (!t.open(c)) return;
+  t.stall(0.5);
+  CHECK(t.serve().game->set.password.empty());
+  c.hostname = "After";
+  c.password = "secret";
+  c.rcon_password = "keeper";
+  c.timeout_s = 40;
+  std::string error;
+  CHECK_MSG(detail::q3_dedicated::configured(t.server.state, c, error), error);
+  t.stall(0.5);
+  CHECK(t.serve().game->set.password == "secret");
+  CHECK(t.serve().config.host_name == "After");
+  CHECK(t.serve().host.end.config.rcon_password == "keeper");
+  CHECK(detail::q3_dedicated::of(t.server.state).timeout_s == 40);
+  t.connect();
+  t.run(3);
+  CHECK(t.join->end.stage != Q3ClientStage::active);  // he gave no password
+  c.password.clear();
+  CHECK_MSG(detail::q3_dedicated::configured(t.server.state, c, error), error);
+  t.join = std::make_unique<Q3Join>();
+  t.connect();
+  t.run(3);
+  CHECK(t.join->end.stage == Q3ClientStage::active);
   gs::server_close(t.server);
   fs::remove_all(root);
 }

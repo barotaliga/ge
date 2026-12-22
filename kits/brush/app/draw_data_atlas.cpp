@@ -220,6 +220,12 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       own_surface[i] = std::move(relief);
   };
   const size_t owned = std::min(m.textures.size(), mips.size());
+  s.both_sides.clear();
+  for (size_t i = 0; i < owned; ++i) {
+    if (!mips[i].both_sides) continue;
+    s.both_sides.resize(m.textures.size(), 0);
+    s.both_sides[i] = 1;
+  }
   ge::core::parallel_bands(owned, owned, [&](size_t begin, size_t end) {
     for (size_t i = begin; i < end; ++i) own_one(i);
   });

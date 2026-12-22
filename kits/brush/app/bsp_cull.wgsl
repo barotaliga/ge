@@ -39,12 +39,12 @@ struct Params {
 // A chunk's two words in one buffer (a browser allows 8 storage buffers a stage, the frame's two
 // among them): x the indices drawn (their offset, from the scan on), y 1 when it is drawn.
 @group(1) @binding(5) var<storage, read_write> chunk_words: array<vec2u>;
-// Twelve kinds' and three classes' indexed draws (five words each), then the counters.
+// Fifteen kinds' and three classes' indexed draws (five words each), then the counters.
 @group(1) @binding(6) var<storage, read_write> args: array<atomic<u32>>;
 
-const kKinds = 12u;
-const kDraws = 15u;  // the kinds, then the solid faces' classes: plain, sky, moment
-const kStats = 75u;  // 15 x 5
+const kKinds = 15u;
+const kDraws = 18u;  // the kinds, then the solid faces' classes: plain, sky, moment
+const kStats = 90u;  // 18 x 5
 const kStatPvs = 0u;
 const kStatFrustum = 1u;
 const kStatDrawn = 2u;
@@ -129,7 +129,7 @@ fn lane_of(i: u32) -> u32 {
 // kind's, and each class's its lane's run.
 const kThreads = 256u;
 var<workgroup> sums: array<vec3u, 256>;
-var<workgroup> kind_at: array<u32, 13>;  // each kind's first offset, and the end
+var<workgroup> kind_at: array<u32, 16>;  // each kind's first offset, and the end
 
 @compute @workgroup_size(256)
 fn scan(@builtin(local_invocation_index) lid: u32) {

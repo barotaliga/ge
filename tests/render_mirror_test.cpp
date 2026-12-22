@@ -7,6 +7,7 @@
 // ge:summary Tests for the mirror: the kept distances, the puddle's reflection, none where dry
 // ge:keywords test render mirror reflection ssr puddle wet-ground mirror-keep scene_reflection
 // ge:skill render testing
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <vector>
@@ -35,7 +36,7 @@ struct Scene {
   wgpu::Buffer uniforms;
   r::FrameUniforms staged{};
   wgpu::BindGroupLayout layout;
-  ::ge::render::FrameGroup plain, mirrored;
+  ::ge::render::FrameGroup plain, mirrored, halved;
   wgpu::BindGroup post_group;
   r::Sky sky;
   r::Terrain terrain;
@@ -71,6 +72,8 @@ void make_scene(ge::gpu::Device& d, Scene& s) {
   s.plain = r::frame_group(d, s.layout, s.uniforms, s.sky);
   s.mirrored = r::frame_group(d, s.layout, s.uniforms, s.sky, nullptr, nullptr, nullptr, nullptr,
                               s.mirror.last_view);
+  s.halved = r::frame_group(d, s.layout, s.uniforms, s.sky, nullptr, nullptr, nullptr, nullptr,
+                            r::mirror_view(s.mirror, r::MirrorKeep::half));
   s.post_group = r::post_group(d, s.post, s.targets.hdr_view);
   s.rec.init(d, "test.timer", 12);
 }
@@ -92,7 +95,8 @@ r::FrameView ground_view(double wet) {
 
 // One frame drawn with `group` (the mirror bound or not), the scene kept after it when `keep`.
 ge::gpu::Image frame(ge::gpu::Device& d, Scene& s, const ge::gpu::Target& out, double wet,
-                     const r::FrameGroup& group, bool keep) {
+                     const r::FrameGroup& group, bool keep,
+                     r::MirrorKeep how = r::MirrorKeep::full) {
   const r::FrameView v = ground_view(wet);
   s.rec.begin_frame(d);
   s.history.valid = false;
@@ -107,7 +111,7 @@ ge::gpu::Image frame(ge::gpu::Device& d, Scene& s, const ge::gpu::Target& out, d
   r::encode_terrain_depth(s.terrain, s.pipelines, s.rec, e, s.targets, group);
   r::encode_terrain(s.terrain, s.pipelines, s.rec, e, s.targets, group);
   r::encode_sky(s.sky, s.pipelines, s.rec, e, s.targets, group);
-  if (keep) r::encode_mirror(s.mirror, s.pipelines, s.rec, e);
+  if (keep) r::encode_mirror(s.mirror, s.pipelines, s.rec, e, how);
   r::encode_post(s.post, s.pipelines, s.rec, e, group, s.post_group, out.view);
   s.rec.end_frame(e);
   wgpu::CommandBuffer c = e.Finish();
@@ -184,5 +188,57 @@ TEST(a_dry_field_is_the_same_with_the_mirror_bound_or_not) {
   frame(d, s, out, 0, s.mirrored, true);
   const ge::gpu::Image kept = frame(d, s, out, 0, s.mirrored, true);
   CHECK(same(plain, kept));
+  CHECK(d.errors.load() == 0);
+}
+
+TEST(half_the_size_mirrors_the_block_and_keeps_the_nearest_distance) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  Scene s;
+  make_scene(d, s);
+  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+  const ge::gpu::Image plain = frame(d, s, out, 1, s.plain, true, r::MirrorKeep::half);
+  const uint32_t w = (kW + 1) / 2, h = (kH + 1) / 2;
+  const std::vector<float> kept =
+      r::read_red(d, s.mirror.half, 0, w, h, wgpu::TextureFormat::RGBA16Float, 3);
+  const std::vector<float> want = r::read_distance(d, s.targets, ground_view(1));
+  for (uint32_t y = 0; y < kH / 2; ++y) {
+    for (uint32_t x = 0; x < kW / 2; ++x) {
+      // The nearest by depth is one of the four, or 0 where all four are the sky.
+      float off = 1e9f;
+      bool sky = true;
+      for (uint32_t i = 0; i < 4; ++i) {
+        const float t = want[(size_t{y} * 2 + (i >> 1)) * kW + size_t{x} * 2 + (i & 1)];
+        if (std::isinf(t)) continue;
+        sky = false;
+        off = std::min(off, std::fabs(kept[size_t{y} * w + x] - t) / t);
+      }
+      CHECK(sky ? kept[size_t{y} * w + x] == 0.0f : off < 3e-3f);
+    }
+  }
+  const ge::gpu::Image half = frame(d, s, out, 1, s.halved, false);
+  CHECK(changed(plain, half, kH / 2, kH, 8) > 20);
+  CHECK(d.errors.load() == 0);
+}
+
+TEST(a_frame_that_keeps_nothing_leaves_the_next_no_mirror) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  Scene s;
+  make_scene(d, s);
+  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+  CHECK(!r::mirror_view(s.mirror, r::MirrorKeep::none));
+  const ge::gpu::Image plain = frame(d, s, out, 1, s.plain, false);
+  frame(d, s, out, 1, s.mirrored, true, r::MirrorKeep::none);
+  CHECK(s.rec.current().draws == 1);  // the post pass; the mirror's row stays, with no draw
+  int rows = 0;
+  for (int i = 0; i < s.rec.stats.count; ++i) {
+    const r::PassStat& p = s.rec.stats.passes[static_cast<size_t>(i)];
+    if (p.name == "mirror.keep") rows += p.draws == 0 ? 1 : 100;
+  }
+  CHECK(rows == 1);
+  CHECK(same(plain, frame(d, s, out, 1, s.plain, false)));
   CHECK(d.errors.load() == 0);
 }

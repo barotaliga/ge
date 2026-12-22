@@ -11,9 +11,11 @@
 #include <cstring>
 #include <span>
 
+#include "brush/app/bsp_draw_internal.hpp"
+
 namespace ge::brush::app {
 
-namespace r = ge::render;
+using namespace detail::bsp_draw;
 
 namespace {
 
@@ -92,14 +94,12 @@ void draw_view(const BspDraw& d, const BspView& v, const gpu::PipelineSet& pipel
   pass.SetVertexBuffer(0, d.vertices);
   pass.SetIndexBuffer(d.indices, wgpu::IndexFormat::Uint32);
   const bool v2 = d.options.mode == Mode::v2;
-  static constexpr Kind kDrawn[] = {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava};
+  static constexpr Kind kDrawn[] = {kSolid, kSky,  kWarp,      kTele,      kWater,
+                                    kSlime, kLava, kWaterFall, kSlimeFall, kLavaFall};
   const auto draw_faces = [&](std::span<const Kind> drawn) {
     for (Kind k : drawn) {
-      const bool own = (k == kWater && !d.options.warped_water) ||
-                       (k == kSlime && !d.options.warped_slime) ||
-                       (k == kLava && !d.options.warped_lava);
       // A teleporter showing the other side is left out of a view: its picture is this one's.
-      if ((v2 && own) || d.range[k][1] == 0 ||
+      if (!drawn_here(d.options, k) || d.range[k][1] == 0 ||
           (k == kTele && v2 && d.options.teleport_view && d.tele_group))
         continue;
       pass.DrawIndexed(d.range[k][1], 1, d.range[k][0], 0, 0);

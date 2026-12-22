@@ -442,6 +442,7 @@ temperatures from 150 to 45,000 K; the container's release build, one call):
 | What a wavelength gives whatever the temperature worked out once (the observer's weights, Planck's scale) | 35.7 → 5.8 µs | `render/blackbody.cpp` |
 | The last eight temperatures' answers kept: torches share one, and a blast's colour and candela ask for the same | 5.8 → 0.01 µs when it is among them | `render/blackbody.cpp` |
 | A flame's waver worked out without its light's colour | 35.7 µs a flame drawn → none | `render/flame.cpp` |
+| A cooling light (a blast's, a muzzle flash's) read between two kept temperatures 8 K apart (`heat_light`; within two thousandths, held by a test) | 5.9 → 0.02 µs (0.07 while the temperatures are first met) | `render/explosion.cpp`, `render/muzzle.cpp` |
 
 Together on the M3 Max (Quake III's `four`, the modern look, three runs each way): the median CPU
 frame 4.15 → 2.55 ms at 480x270, `world.extras` 0.88 → 0.02 ms. At 2560x1440 with every frame played
@@ -468,6 +469,42 @@ bit but for three views: one pixel on a seam (dm3, water half clear), a few on q
 q3dm11 where a slime standing upright in a wall is not drawn by the modern look, so what shows behind
 it is another part of the void.
 
+THE REFLECTIONS' PICTURE AT HALF SIZE (M124). The scene kept for the next frame's reflections was
+copied whole in every frame. The games now keep half its width and height (`render::MirrorKeep`,
+`mirror_size` in `client/world_draw.cpp`), and all of it only under r_raytrace 2, whose polished floors
+are mirrors one looks into. The demos at 2560x1440, `--stride=1`, the demo's clock, M3 Max, medians of
+three runs in turn:
+
+| fps | Quake | Quake II demo1 | demo2 | Quake III |
+| --- | --- | --- | --- | --- |
+| Before | 189.1 | 214.8 | 186.8 | 263.6 |
+| After | 190.7 | 216.7 | 187.5 | 265.3 |
+
+Pools of blood seen from the side, from above and level (`se-blood` on dm3 and e1m1, 1920x1080) keep
+60 dB and more against the whole picture, at most 0.04% of a frame's pixels changed, all on the edges
+in the pool. The smoothest floors of Quake's and Quake II's maps, at the defaults and at r_quality 10,
+are within one step of 255 (six with `r_reflections_strength 1`), and still water, which has a mirror
+of its own, and 43 views of six Quake III maps are the same bit for bit.
+
+Then a floor's pixel whose share of the room is under a two-thousandth (looked down on, its Fresnel is
+4%, its gloss a twentieth and the strength a tenth) marches nothing (`kFaintShare` in
+`brush/app/bsp.wgsl`): Quake 191.1 to 192.0 fps, Quake II 216.3 to 218.4, demo2 187.7 to 187.6, Quake
+III 265.5 to 266.3, the smoothest floors still within one step of 255.
+
+Tried beside it and left out, since none paid:
+
+- Keeping no picture where nothing in view reflects: a smooth floor or wet blood is in view in every
+  frame of the Quake and Quake II demos and in nine of ten of Quake III's.
+- The whole picture for wet blood in view and half elsewhere: blood is in view so often that the gain
+  went, and the half cannot be told from it.
+- The figures' shadow passes drawn only over the screen tiles their cells cover: the cells cover 77 to
+  100% of the screen.
+- The figures' shadows without their water's code in the frames whose lights near a pool have no caster:
+  192.5 to 192.6 fps in Quake's demo1 over eight runs.
+- The time between the GPU's passes (0.36 ms a frame in a Metal trace of Quake's demo1): half of it is
+  the benchmark waiting for one frame before it hands over the next, the rest the uploads. No pass of
+  ours waits.
+
 ## Shooter's Edge's start and map loads
 
 Measured on the M3 Max (Metal), release build, the remastered packs with their enhanced cache, a
@@ -487,6 +524,13 @@ Before, the start drew nothing for about 12 s: the first world made before the w
 (3.3 s: 1.65 s waiting on Dawn's pipeline compiles, 1.3 s of PNG decode, the rest hashing), the
 pictures and the enhance run's start (0.8 s and 0.95 s, both hashing the pack), then the same
 world made again when the background run ended with every stage up to date.
+
+**The models' upload.** `create_morph` wrote every frame's vertices, then the 4096-texel-wide skin
+atlas a texel at a time, on one thread: 20.8 of Quake demo1's 162 ms load on the M3 Max. Each part's
+place is now known first (`pack_morph_models`), so frames and skins are written side by side; a
+normal's rounding calls no library function, and the atlas's empty texels are never written. The
+bytes are the same (a test, with one worker and with eight). 1.6 million vertices and 90 skins in the
+container's four threads: 37–67 → 11–13 ms, 23–37 ms on one thread.
 
 ## Shooter's Edge's server frame
 
@@ -538,6 +582,14 @@ in them did work the picture never showed:
 - **The air round a flame.** Most of a flame's bounding sphere is empty, and each of a ray's 14 steps
   there drew the spine's sway (four hashes) before it was told so; the sway's widest is now tested
   first.
+- **The smoke of a blast that fills the view.** Every pixel of a ball worked out the sun and the sky
+  on it, the eye's exposure and the fire's light at its heart, one answer for the whole ball, and
+  every pixel of a puff or a speck its heat's light and the sky's: the vertices do it now, once a
+  quad. Each step in the smoke read the billows twice more toward the sun even in a closed room,
+  where no sun comes in, and looked up the light of fire that had gone out: both are left out. On the
+  container's software adapter at 960x540, a ball near the eye in a closed room took 69 to 49 ms at
+  half a second and 68 to 49 ms at one and a half (the frame less the same frame without it); in the
+  open, about the same as before.
 - **The air over lava and slime.** `liquid.air` was a pass of its own over the surfaces' three
   targets, opened even with no air to draw; it draws on in the `liquid` pass now, whose time holds
   both.

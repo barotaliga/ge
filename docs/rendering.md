@@ -2108,6 +2108,10 @@ colour along its reflected ray and the share that colour counts for.
   particles, the rain. The frame of lag is not seen at 60 Hz; the march reprojects each step
   into the last frame's view (`prev_view_proj` and the eye's move), so a turning camera mirrors
   the right pixel.
+- **How much is kept** (`MirrorKeep`): the pass writes every pixel of the render, so a game asks for
+  what the next frame can read: `full` for a true mirror in view or a pool, `half` (a quarter of the
+  pixels) when only rough surfaces reflect, `none` when nothing in view does, which costs nothing.
+  The next frame binds `mirror_view` of what was kept, so an older picture is never read.
 - **The march**: 24 steps from the surface, growing with the distance out to 120 m, then five
   halvings down onto the kept surface; a step behind it by more than its thickness (half a metre,
   more far off) passes behind it. A rough surface takes four taps round the hit, spread by its
@@ -2126,7 +2130,7 @@ colour along its reflected ray and the share that colour counts for.
 
 - **A classic map's faces** (`r_reflections`, the modern look, either classic game;
   `brush/app/bsp_draw.hpp`'s `Options::reflections`): the window keeps the scene before the
-  weapon in hand, and every SHINY floor (a face turned up past 0.7) mirrors it by Fresnel (4 % head
+  weapon in hand, at half its size (whole under `r_raytrace 2`, which polishes the floors), and every SHINY floor (a face turned up past 0.7) mirrors it by Fresnel (4 % head
   on), its gloss and `r_reflections_strength` (0.1 the default, a hint of the room). The gloss is the enhanced textures' baked
   roughness, nothing from 0.45 up and all of it at 0; a face with no roughness map is rough, so
   rough stone and rough metal mirror nothing. The ray bounces off the face's own plane, never the

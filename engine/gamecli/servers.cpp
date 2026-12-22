@@ -166,7 +166,8 @@ struct Listing {
 // With `listing` set, the games the rendezvous lists are taken in too (kServerFromRendezvous).
 bool browse(Ctx& ctx, const gn::ServerListConfig& config, double wait, gn::ServerList& list,
             gn::Transport& t, Listing* listing = nullptr) {
-  if (ctx.spec.query.status == nullptr || ctx.spec.query.read_status == nullptr) {
+  const Asks ask = asks(ctx);
+  if (ask.query.status == nullptr || ask.query.read_status == nullptr) {
     refuse(ctx, 1, std::string(ctx.spec.title) + " names no server protocol",
            std::string(ctx.spec.cli) + " help");
     return false;
@@ -177,7 +178,7 @@ bool browse(Ctx& ctx, const gn::ServerListConfig& config, double wait, gn::Serve
            "check that this machine has a network");
     return false;
   }
-  gn::server_list_init(list, config, ctx.spec.query, t);
+  gn::server_list_init(list, config, ask.query, t);
   const bool listed = listing != nullptr && listing->at.family != gn::Family::none;
   if (listed) {
     if (!gn::open_udp_transport(listing->t, gn::ipv4(0, 0, 0, 0, 0), &error)) {
@@ -186,7 +187,7 @@ bool browse(Ctx& ctx, const gn::ServerListConfig& config, double wait, gn::Serve
       return false;
     }
     gn::DirectoryConfig dc;
-    dc.protocol = ctx.spec.query.listing;
+    dc.protocol = ask.query.listing;
     dc.rendezvous = listing->at;
     dc.seed = static_cast<uint64_t>(Clock::now().time_since_epoch().count());
     gn::directory_init(listing->d, dc, listing->t);
@@ -211,17 +212,18 @@ bool browse(Ctx& ctx, const gn::ServerListConfig& config, double wait, gn::Serve
 // One server asked; its entry, or null with a refusal.
 const gn::ServerEntry* ask_one(Ctx& ctx, gn::ServerList& list, gn::Transport& t, const char* usage,
                                int& rc) {
+  const Asks ask = asks(ctx);
   rc = 1;
   if (ctx.words.size() != 1) {
     rc = refuse(ctx, 2, std::string(usage) + " takes one address, host[:port]",
                 std::string(ctx.spec.cli) + " " + usage +
-                    " 192.168.1.20:" + std::to_string(ctx.spec.default_port));
+                    " 192.168.1.20:" + std::to_string(ask.default_port));
     return nullptr;
   }
   gn::ServerListConfig config;
   gn::Address a;
   std::string error;
-  if (!resolve(ctx.words[0], ctx.spec.default_port, a, error)) {
+  if (!resolve(ctx.words[0], ask.default_port, a, error)) {
     refuse(ctx, 1, error,
            "check the address, or find it with " + std::string(ctx.spec.cli) + " servers");
     return nullptr;
@@ -244,10 +246,11 @@ namespace {
 // `unresolved`; true when the LAN is asked.
 bool servers_config(Ctx& ctx, gn::ServerListConfig& config, std::vector<std::string>& unresolved,
                     gn::Address* rendezvous = nullptr) {
+  const Asks ask = asks(ctx);
   const bool lan =
       ctx.has("lan") ? ctx.flag("lan") != "0" : player_setting(ctx, "sb_lan", "1") != "0";
   if (lan)
-    for (uint32_t p = ctx.spec.lan_first; p <= ctx.spec.lan_last; p++)
+    for (uint32_t p = ask.lan_first; p <= ask.lan_last; p++)
       config.lan.push_back(gn::ipv4(255, 255, 255, 255, static_cast<uint16_t>(p)));
   const auto add = [&](const std::string& text, uint16_t port, std::vector<gn::Address>& into) {
     gn::Address a;
@@ -264,14 +267,14 @@ bool servers_config(Ctx& ctx, gn::ServerListConfig& config, std::vector<std::str
   for (const std::string& m : split(ctx.flag("master"), ",")) masters.push_back(m);
   if (try_places(ctx))
     for (const std::string& m : ctx.places.masters) masters.push_back(m);
-  for (const std::string& m : masters) add(m, ctx.spec.master_port, config.masters);
+  for (const std::string& m : masters) add(m, ask.master_port, config.masters);
   std::vector<std::string> named = split(player_setting(ctx, "sb_servers", ""), " ,");
   for (const std::string& s : split(ctx.flag("server"), ",")) named.push_back(s);
-  for (const std::string& s : named) add(s, ctx.spec.default_port, config.servers);
+  for (const std::string& s : named) add(s, ask.default_port, config.servers);
   // The rendezvous's list (the player's sb_rendezvous, or --rendezvous), when the game lists there.
   const std::string rv =
       ctx.has("rendezvous") ? ctx.flag("rendezvous") : player_setting(ctx, "sb_rendezvous", "");
-  if (rendezvous != nullptr && ctx.spec.query.listing != 0 && !rv.empty()) {
+  if (rendezvous != nullptr && ask.query.listing != 0 && !rv.empty()) {
     std::string error;
     if (!resolve(rv, gn::kRendezvousPort, *rendezvous, error)) unresolved.push_back(rv);
   }
@@ -389,7 +392,8 @@ int cmd_players(Ctx& ctx) {
 }
 
 int cmd_rcon(Ctx& ctx) {
-  if (ctx.spec.rcon == nullptr || ctx.spec.read_rcon == nullptr)
+  const Asks ask = asks(ctx);
+  if (ask.rcon == nullptr || ask.read_rcon == nullptr)
     return refuse(ctx, 1, std::string(ctx.spec.title) + " has no remote console",
                   std::string(ctx.spec.cli) + " help");
   if (ctx.words.size() < 2)
@@ -404,14 +408,14 @@ int cmd_rcon(Ctx& ctx) {
                   "pass --password=<the server's>, or settings set rcon_password <it>");
   gn::Address a;
   std::string error;
-  if (!resolve(ctx.words[0], ctx.spec.default_port, a, error))
+  if (!resolve(ctx.words[0], ask.default_port, a, error))
     return refuse(ctx, 1, error, "check the address");
   gn::Transport t;
   if (!gn::open_udp_transport(t, gn::ipv4(0, 0, 0, 0, 0), &error))
     return refuse(ctx, 1, "the socket did not open: " + error,
                   "check that this machine has a network");
   uint8_t packet[1400];
-  const size_t n = ctx.spec.rcon(password, command, packet, sizeof packet);
+  const size_t n = ask.rcon(password, command, packet, sizeof packet);
   if (n == 0) {
     gn::close_transport(t);
     return refuse(ctx, 2, "the command is too long for one packet", "send a shorter one");
@@ -427,7 +431,7 @@ int cmd_rcon(Ctx& ctx) {
     const int got = gn::transport_receive(t, buf, sizeof buf, from, now);
     if (got > 0 && from == a) {
       std::string text;
-      if (ctx.spec.read_rcon(buf, static_cast<size_t>(got), text)) {
+      if (ask.read_rcon(buf, static_cast<size_t>(got), text)) {
         reply += text;
         last = now;
       }
@@ -448,16 +452,17 @@ int cmd_rcon(Ctx& ctx) {
 }
 
 int cmd_route(Ctx& ctx) {
-  if (ctx.spec.routes.ask == nullptr)
+  const Asks ask = asks(ctx);
+  if (ask.routes.ask == nullptr)
     return refuse(ctx, 1, std::string(ctx.spec.title) + " has no forwarders to route through",
                   std::string(ctx.spec.cli) + " join <address> connects straight");
   if (ctx.words.size() != 1)
     return refuse(
         ctx, 2, "route takes one address, host[:port]",
-        std::string(ctx.spec.cli) + " route 192.168.1.20:" + std::to_string(ctx.spec.default_port));
+        std::string(ctx.spec.cli) + " route 192.168.1.20:" + std::to_string(ask.default_port));
   gn::Address server;
   std::string error;
-  if (!resolve(ctx.words[0], ctx.spec.default_port, server, error))
+  if (!resolve(ctx.words[0], ask.default_port, server, error))
     return refuse(ctx, 1, error,
                   "check the address, or find it with " + std::string(ctx.spec.cli) + " servers");
   gn::ServerListConfig config;
@@ -471,7 +476,7 @@ int cmd_route(Ctx& ctx) {
   if (!browse(ctx, config, wait_s(ctx, 3), list, t)) return 1;
   forward::RouteFinder rf;
   const Clock::time_point t0 = Clock::now();
-  forward::route_finder_start(rf, ctx.spec.routes, t, list, 0);
+  forward::route_finder_start(rf, ask.routes, t, list, 0);
   const int64_t until = static_cast<int64_t>(wait_s(ctx, 3) * 1e6);
   for (int64_t now = since_us(t0); now < until; now = since_us(t0)) {
     forward::route_finder_update(rf, now);

@@ -165,11 +165,16 @@ struct WorldDraw {
   // and slime), read on the first frame that draws them.
   gr::Fog area_fog;
   bool area_fog_made = false, area_fog_read = false, area_fog_cut = true;
+  gr::MirrorKeep mirror_kept = gr::MirrorKeep::none;  // what the last frame kept (`mirror`)
   double area_fog_gain = 1;  // the hour's gain on the liquids' hazes they were read at
   int area_fog_liquids = 0;  // the lava and slime switches the volumes were read with (bits 1, 2)
   std::vector<gr::FogVolume> area_fogs;
   ba::HazeLids area_fog_lids;  // area_fogs as drawn: lowered under the doors over them
+  // The scene kept for the next frame's reflections, at the size `mirror_size` says, and group 0
+  // with each size of it, by gr::MirrorKeep: a frame is drawn with the one the frame before it kept
+  // (`mirror_kept`, above), never with an older picture.
   gr::Mirror mirror;
+  gr::FrameGroup frame_of[3];
   // The room round the eye the reflections fall back to off the screen (r_reflections_probe):
   // made with the map (its pipeline at load), drawn only while asked for.
   ba::BspProbe room;
@@ -356,9 +361,13 @@ inline void make_targets(ge::gpu::Device& d, WorldDraw& f) {
   }
   // Group 0 with the scene the faces reflect, kept at the targets' size.
   gr::create_mirror_targets(d, f.mirror, f.targets, f.uniforms);
-  f.frame = gr::frame_group(d, f.layout, f.uniforms, f.skypass, nullptr,
-                            f.area_fog_made ? f.area_fog.volume_view : nullptr, nullptr, nullptr,
-                            f.mirror.last_view);
+  for (const gr::MirrorKeep keep :
+       {gr::MirrorKeep::none, gr::MirrorKeep::half, gr::MirrorKeep::full})
+    f.frame_of[size_t(keep)] = gr::frame_group(d, f.layout, f.uniforms, f.skypass, nullptr,
+                                               f.area_fog_made ? f.area_fog.volume_view : nullptr,
+                                               nullptr, nullptr, gr::mirror_view(f.mirror, keep));
+  f.mirror_kept = gr::MirrorKeep::none;
+  f.frame = f.frame_of[0];
   f.history = {};
   if (!f.modern_later) gr::bind_cloud_targets(d, f.clouds, f.targets);
   // The bloom and the post pass read TAA's two histories at the output's size, or the HDR target.

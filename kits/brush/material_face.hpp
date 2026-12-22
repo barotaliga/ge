@@ -67,8 +67,9 @@ struct FaceLayer {
   bool shines = false;           // its stage is the face's shine (MaterialFace::shine)
   bool runs = false;             // drawn apart (MaterialFace::reflection_runs): here only dark
   bool over_reflection = false;  // its stage lies over the face's reflection, or multiplies it
-  // Laid as its picture's average: a sheen under it all (no room for two apart), or a shade
-  // spread wider than the face's picture (a cloud's shadow), which would show each repeat's edge.
+  // Laid as its picture's average: a sheen under a running picture (no room for two apart), a
+  // reflection multiplied over the finished face, or a shade spread wider than the face's picture
+  // (a cloud's shadow), which would show each repeat's edge.
   bool even = false;
 };
 
@@ -122,6 +123,7 @@ struct MaterialFace {
   // the view: `reflection` names it, `run` says how it moves, and every layer after it says what
   // shows of it. The face's own picture then holds everything else.
   bool reflection_runs = false;
+  // A reflection laid by the view has only its slide here, in widths of the picture as repeated.
   RunningPicture run;
   // THE SECOND PICTURE of a terrain: a stage blended by the corners' stored alpha over an opaque
   // one, rock running into grass. `blend` names it ("" none), its `repeats` counted across the
@@ -131,6 +133,8 @@ struct MaterialFace {
   std::vector<std::string> blend_shade;
   // How many times `picture` repeats across one step of the surface's own coordinates.
   float repeats[2] = {1, 1};
+  // Its faces are seen from behind too (the material culls neither side: a grate, a banner).
+  bool both_sides = false;
 };
 
 // `files` says which pictures are there (a sky whose far box is not in the files is read from

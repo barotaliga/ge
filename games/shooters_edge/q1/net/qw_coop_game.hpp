@@ -52,9 +52,9 @@ struct CoopGame {
   std::unique_ptr<client::LoadedMap> next;  // read for the change asked, before it is made
   std::unique_ptr<client::LoadedMap> map;   // the map playing: the spec's models point into it
   server::Campaign campaign;
-  void* door = nullptr;  // the endpoint (qw_coop()), once served
-  size_t entered = 0;    // the campaign's history whose map sets are taken
-  std::string hostname;
+  void* door = nullptr;               // the endpoint (qw_coop()), once served
+  size_t entered = 0;                 // the campaign's history whose map sets are taken
+  ge::server::ServerConfig settings;  // as last taken
   uint32_t seed = 1;
   std::vector<std::string> said;  // lines for the server's console, not handed on yet
   size_t told = 0, told_map = 0;  // the running rules' own lines handed on, and of which map
@@ -72,6 +72,8 @@ std::unique_ptr<CoopGame> coop_open(const ge::server::ServerConfig& c, std::stri
                                     CoopMapSupply supply = nullptr);
 // Served on `port`: the endpoint opened on the campaign.
 bool coop_serve(CoopGame& g, ge::net::Transport& port, std::string& error);
+// The server's settings moved while it runs (qw_coop.hpp's `qw_coop_settings`).
+bool coop_configured(CoopGame& g, const ge::server::ServerConfig& c, std::string& error);
 void coop_frame(CoopGame& g);                      // offline
 void coop_net_frame(CoopGame& g, int64_t now_us);  // on the network
 int coop_seated(const CoopGame& g);                // joined players
