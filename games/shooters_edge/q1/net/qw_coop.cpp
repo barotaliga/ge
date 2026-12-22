@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 
+#include "shooters_edge/q1/net/qw_endpoint_cfg.hpp"
 #include "shooters_edge/q1/net/qw_login.hpp"
 #include "shooters_edge/q1/net/qw_server.hpp"
 #include "shooters_edge/q1/server/campaign.hpp"
@@ -138,6 +139,17 @@ void close(void* d) {
 }
 
 }  // namespace
+
+bool qw_coop_settings(void* d, const ge::server::ServerConfig& c, std::string& error) {
+  QwServer& s = door(d).s;
+  ServerConfig next = s.cfg;
+  if (!server_settings(c, next, error)) return false;
+  next.most_players = s.cfg.most_players;  // the party's seats, both protocols taken
+  next.native = s.cfg.native;
+  next.native_only = s.cfg.native_only;
+  qw_take_settings(s, next);
+  return true;
+}
 
 const client::CampaignDoor& qw_coop() {
   static const client::CampaignDoor d{open,   seat,   unseat, frame, unbind,

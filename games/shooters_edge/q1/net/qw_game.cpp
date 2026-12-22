@@ -275,6 +275,17 @@ void console_lines(void* g, std::vector<std::string>& out) {
 
 // A server console line the core does not know: the endpoint's admin words (users, status, kick,
 // the aids; qw_admin.hpp), then the rules' own (`map`, a mod's words).
+// Whether `line` sets one of the server's settings the running rules have no word for: the
+// endpoint's own (`sv_maxrate`), which `configured` takes, so the rules are not asked about it.
+bool endpoint_setting(const Game& g, const std::string& line) {
+  const std::string name = line.substr(0, line.find(' '));
+  if (name.size() == line.size() || g.rules->cvars.find(name) != nullptr) return false;
+  const gs::ServerGame& served = shooters_edge::net::qw_game();
+  for (int i = 0; i < served.rule_count; i++)
+    if (name == served.rules[i].name) return true;
+  return false;
+}
+
 bool console_line(void* g, const std::string& line) {
   Game& game = *static_cast<Game*>(g);
   if (!game.coop && masters_line(game, line)) return true;
@@ -290,6 +301,7 @@ bool console_line(void* g, const std::string& line) {
     return true;
   }
   if (game.coop || !game.rules) return false;
+  if (endpoint_setting(game, line)) return true;
   return game.rules.console(line);
 }
 
@@ -298,7 +310,7 @@ bool console_line(void* g, const std::string& line) {
 // can take (how it listens, its web port, its map repositories) stays, and a changed one is said.
 bool configured(void* g, const gs::ServerConfig& c, std::string& error) {
   Game& game = *static_cast<Game*>(g);
-  if (game.coop) return true;
+  if (game.coop) return coop_configured(*game.coop, c, error);
   const ServerConfig& now = game.qw ? game.qw->cfg : game.cfg;
   ServerConfig next = now;
   if (!server_settings(c, next, error)) return false;

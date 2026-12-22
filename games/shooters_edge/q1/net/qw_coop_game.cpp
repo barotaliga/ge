@@ -68,7 +68,7 @@ bool coop_asked(const gs::ServerConfig& c) {
 std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& error,
                                     const ge::progs::Progs* program, CoopMapSupply supply) {
   auto g = std::make_unique<CoopGame>();
-  g->hostname = c.hostname;
+  g->settings = c;
   g->seed = c.seed;
   g->supply = supply;
   g->program = program;
@@ -116,9 +116,15 @@ std::unique_ptr<CoopGame> coop_open(const gs::ServerConfig& c, std::string& erro
 
 bool coop_serve(CoopGame& g, ge::net::Transport& port, std::string& error) {
   const cl::CampaignDoor& d = qw_coop();
-  g.door =
-      d.open(&g.campaign, port, g.hostname, g.seed, cl::kPartyMost + 1, nullptr, nullptr, error);
-  return g.door != nullptr;
+  g.door = d.open(&g.campaign, port, g.settings.hostname, g.seed, cl::kPartyMost + 1, nullptr,
+                  nullptr, error);
+  return g.door != nullptr && qw_coop_settings(g.door, g.settings, error);
+}
+
+bool coop_configured(CoopGame& g, const ge::server::ServerConfig& c, std::string& error) {
+  if (g.door != nullptr && !qw_coop_settings(g.door, c, error)) return false;
+  g.settings = c;
+  return true;
 }
 
 void coop_frame(CoopGame& g) {

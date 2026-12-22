@@ -37,8 +37,7 @@ std::vector<std::string> settings_for_the_next_start(const ge::server::ServerCon
 
 std::map<std::string, std::string> rules_with_votes(
     const std::map<std::string, std::string>& running,
-    const std::map<std::string, std::string>& told,
-    const std::map<std::string, std::string>& now) {
+    const std::map<std::string, std::string>& told, const std::map<std::string, std::string>& now) {
   std::map<std::string, std::string> out = now;
   for (const auto& [name, value] : running)
     if (value != value_of(told, name) && value_of(now, name) == value_of(told, name))

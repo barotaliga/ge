@@ -25,7 +25,6 @@ std::vector<std::string> settings_for_the_next_start(const ge::server::ServerCon
 // settings last taken) stays as the vote left it unless the console has moved it since.
 std::map<std::string, std::string> rules_with_votes(
     const std::map<std::string, std::string>& running,
-    const std::map<std::string, std::string>& told,
-    const std::map<std::string, std::string>& now);
+    const std::map<std::string, std::string>& told, const std::map<std::string, std::string>& now);
 
 }  // namespace shooters_edge::net

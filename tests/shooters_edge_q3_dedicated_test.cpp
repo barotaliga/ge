@@ -1098,7 +1098,7 @@ TEST(a_setting_typed_while_the_server_runs_reaches_the_match) {
   c.rules["sv_protocol"] = "classic";
   Table t;
   if (!t.open(c)) return;
-  t.run(0.5);
+  t.stall(0.5);
   CHECK(t.serve().game->set.password.empty());
   c.hostname = "After";
   c.password = "secret";
@@ -1106,7 +1106,7 @@ TEST(a_setting_typed_while_the_server_runs_reaches_the_match) {
   c.timeout_s = 40;
   std::string error;
   CHECK_MSG(detail::q3_dedicated::configured(t.server.state, c, error), error);
-  t.run(0.5);
+  t.stall(0.5);
   CHECK(t.serve().game->set.password == "secret");
   CHECK(t.serve().config.host_name == "After");
   CHECK(t.serve().host.end.config.rcon_password == "keeper");

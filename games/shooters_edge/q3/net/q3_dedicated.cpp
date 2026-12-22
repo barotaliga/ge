@@ -288,12 +288,12 @@ std::string variant(const void*) { return "q3"; }
 // once and told to the clients. The rules' own came line by line (console_line).
 bool configured(void* game, const gs::ServerConfig& c, std::string&) {
   Game& g = of(game);
-  if (c.password != g.told.password)
-    g.cvars.set("g_password", c.password, con::Source::local);
+  if (c.password != g.told.password) g.cvars.set("g_password", c.password, con::Source::local);
   g.serve.host.end.config.rcon_password = c.rcon_password;
   g.serve.config.host_name = c.hostname;
   g.timeout_s = static_cast<int32_t>(c.timeout_s);
-  for (std::string& line : settings_for_the_next_start(g.told, c)) g.said.push_back(std::move(line));
+  for (std::string& line : settings_for_the_next_start(g.told, c))
+    g.said.push_back(std::move(line));
   g.told = c;
   if (g.serve.running) q3_serve_settings_told(g.serve);
   return true;

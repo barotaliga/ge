@@ -22,8 +22,9 @@
 
 namespace shooters_edge::net {
 
-// The settings `game`'s rules and server bind ("q2", "q3") that `listed` (its server, its rules and names
-// filled in) does not have. Their text lives as long as the program; read once a game's server.
+// The settings `game`'s rules and server bind ("q2", "q3") that `listed` (its server, its rules and
+// names filled in) does not have. Their text lives as long as the program; read once a game's
+// server.
 std::vector<ge::server::GameRule> rules_own_settings(std::string_view game,
                                                      const ge::server::ServerGame& listed);
 

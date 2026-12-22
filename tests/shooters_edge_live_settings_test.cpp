@@ -54,14 +54,19 @@ TEST(a_setting_typed_on_a_running_quakeworld_server_is_in_force) {
   for (int i = 0; i < 20; i++) gs::server_frame(s);
   CHECK(told(g, "hostname") == "After" && told(g, "needpass") == "1");
   CHECK(told(g, "city") == "Lund" && told(g, "sv_antilag") == "1");
-  CHECK(g.qw->cfg.password == "secret" && g.qw->cfg.max_rate == 9000);
+  CHECK(g.qw->cfg.password == "secret" && g.qw->cfg.maxrate == 9000);
+
+  // The rules have no word for the endpoint's settings and are not asked about them.
+  const size_t lines = g.rules->console.size();
+  CHECK(se::qw_game().console(s.state, "sv_maxrate 9000"));
+  CHECK(g.rules->console.size() == lines);
 
   // Refused whole: the good half of it is not taken either.
   gs::ServerConfig bad = c;
   bad.hostname = "Never";
   bad.rules["sv_maxrate"] = "fast";
   CHECK(!qw::configured(s.state, bad, error) && !error.empty());
-  CHECK(told(g, "hostname") == "After" && g.qw->cfg.max_rate == 9000);
+  CHECK(told(g, "hostname") == "After" && g.qw->cfg.maxrate == 9000);
 
   // Taken off again, the server is open and says so.
   c.password.clear();

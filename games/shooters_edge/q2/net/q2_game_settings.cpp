@@ -29,8 +29,7 @@ bool net_settings(const gs::ServerConfig& c, const std::string& base, Q2NetConfi
   cfg.rcon_password = c.rcon_password;
   if (const auto it = c.rules.find("lrcon_password"); it != c.rules.end())
     cfg.lrcon.password = it->second;
-  if (const auto it = c.rules.find("sv_redirect"); it != c.rules.end())
-    cfg.redirect = it->second;
+  if (const auto it = c.rules.find("sv_redirect"); it != c.rules.end()) cfg.redirect = it->second;
   if (const auto it = c.rules.find("sv_ruleset"); it != c.rules.end()) cfg.ruleset = it->second;
   if (const auto v = c.rules.find("sv_vippassword"); v != c.rules.end()) {  // its words
     cfg.vip_passwords.clear();
