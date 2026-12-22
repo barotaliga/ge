@@ -148,6 +148,13 @@ TEST(a_replaced_textures_relief_lands_in_the_surface_atlas_at_its_rect) {
     }
   }
   CHECK(with > 0 && flat > 0);
+
+  // Once on the GPU its pixels are given back, and the scene still says it has a relief.
+  const uint32_t width = big.surface.width;
+  ba::free_uploaded(big);
+  CHECK(big.surface.levels.size() == big.textures.mips && big.surface.width == width);
+  for (const std::vector<uint8_t>& level : big.surface.levels) CHECK(level.capacity() == 0);
+  CHECK(big.textures.levels[0].size() == size_t(big.textures.width) * big.textures.height * 4);
 }
 
 TEST(a_full_colour_pictures_alpha_and_a_fence_textures_holes_make_the_cover) {

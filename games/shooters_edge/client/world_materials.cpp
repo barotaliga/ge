@@ -347,6 +347,7 @@ WorldMaterialsPtr create_materials(ge::gpu::Device& device, ge::gpu::PipelineSet
   WorldMaterialsPtr w(new WorldMaterials);
   w->read = std::move(read);
   MaterialsRead& r = *w->read;
+  std::vector<br::MapPicture>().swap(r.pictures);  // in the map's atlas since the read
   if (r.classic) {
     ba::create_material_draw(device, pipelines, w->draw, r.scene, 1, 1,
                              r.things ? r.things->room() : ba::MeshRoom{});
