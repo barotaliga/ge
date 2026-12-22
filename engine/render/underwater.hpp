@@ -54,9 +54,9 @@
 // ge:summary The view under water: the water's fog, blur by distance, Snell's window, presets
 // ge:keywords render underwater under-water fog veil blur snell window total-internal-reflection
 // ge:keywords mask goggles magnify warp tint classic murky create_underwater prepare_underwater
-// ge:keywords encode_underwater underwater_look waterline meniscus split half-submerged motes
+// ge:keywords encode_underwater underwater_look waterline meniscus half-submerged motes tunnel
 // ge:keywords suspended-matter specks particles caustics pool water-below underside light-shafts
-// ge:keywords god-rays shafts net_under net_shaft henyey-greenstein level_over flooded-passage tunnel
+// ge:keywords god-rays shafts net_under net_shaft henyey-greenstein level_over flooded-passage
 // ge:skill render water
 // ge:test tests/render_water_test.cpp
 #pragma once
