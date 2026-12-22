@@ -58,6 +58,9 @@ namespace shooters_edge::client {
 // The models a server numbers; the book's own follow.
 inline constexpr int32_t kRtcwSceneNumbered = 256;
 
+// What a weapon throws out as it fires (rtcw_spent.hpp).
+enum class RtcwSpent : uint8_t { kNone, kCase, kTube };
+
 // The weapon model a figure holds, by weapon number ("": none).
 struct RtcwSceneHeld {
   std::string gun, skeletal;
@@ -67,6 +70,7 @@ struct RtcwSceneHeld {
   bool bolts = false;    // it throws lightning
   bool burns = false;    // it throws fire, and has a pilot flame when it does not
   RtcwBarrel barrel = RtcwBarrel::kCold;
+  RtcwSpent spent = RtcwSpent::kNone;
   float light[3] = {};  // its shot's light, red green blue; none at 0
 };
 
