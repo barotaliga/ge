@@ -64,6 +64,7 @@
 #include <string>
 #include <vector>
 
+#include "gen3/figure.hpp"
 #include "morph/bone_model.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_anim_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
@@ -77,6 +78,15 @@ morph::FramePair rtcw_clip_frames(const RtcwClip& clip, int32_t ms);
 struct RtcwFigurePose {
   int legs_clip = -1, torso_clip = -1;  // clips of the figure's table; -1: frame 0
   int32_t legs_ms = 0, torso_ms = 0;    // since each began
+  // The parts' frames as the caller's own clocks have them (client/rtcw_figure_motion.hpp), read in
+  // place of the clips when `timed`.
+  bool timed = false;
+  morph::FramePair legs_frames, torso_frames;
+  // Each part's own turn: the legs' in the figure's space, the torso's against the legs and the
+  // head's against the torso (rows: forward, left, up).
+  gen3::FigureAxes legs_axes{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+  gen3::FigureAxes torso_axes{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
+  gen3::FigureAxes head_axes{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
   bool blink = false;
   morph::FramePair head_frames;            // the face's frames (rtcw_figure_head.hpp)
   const RtcwHeldWeapon* weapon = nullptr;  // nothing in the hand
@@ -89,6 +99,9 @@ struct RtcwFigurePose {
 
 // The loper's spinner's turn `ms` into the game's clock, in degrees; 0 for a dead loper.
 float rtcw_spinner_yaw(int32_t ms, bool dead);
+
+// `clip` in the terms of the kit's part clock.
+gen3::FigureClip rtcw_kit_clip(const RtcwClip& clip);
 
 // One surface as drawn: its vertices in the figure's space.
 struct RtcwMesh {

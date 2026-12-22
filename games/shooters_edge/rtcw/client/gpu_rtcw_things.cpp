@@ -1,0 +1,316 @@
+// The characters, items and furniture of a level's scene as meshes (gpu_rtcw_things.hpp).
+//
+// ge:summary Figures read, posed, lit and placed; models by number; the room they take at most
+// ge:keywords rtcw return-to-castle-wolfenstein things RtcwThings figures posed lit models room
+// ge:skill render
+// ge:test tests/rtcw_scene_test.cpp
+#include "shooters_edge/rtcw/client/gpu_rtcw_things.hpp"
+
+#include <algorithm>
+#include <map>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+#include "brush/app/grid_light.hpp"
+#include "core/prng.hpp"
+#include "gen3/app/model_meshes.hpp"
+#include "shooters_edge/client/world_fx.hpp"
+#include "shooters_edge/rtcw/client/rtcw_figure_motion.hpp"
+#include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_figure_armour.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+namespace ba = ge::brush::app;
+namespace gc = ge::classic;
+namespace g3 = ge::gen3;
+
+// What a frame has room for: as many as a level's busiest view holds, and no more.
+constexpr uint32_t kFigures = 32, kModels = 192;
+constexpr float kLitOver = 31;     // a figure's light is read this far over its origin
+constexpr float kLeastLight = 32;  // the light an item keeps, of 255
+
+struct Size {
+  uint32_t meshes = 0, vertices = 0, indices = 0;
+  void take(const Size& o) {
+    meshes = std::max(meshes, o.meshes);
+    vertices = std::max(vertices, o.vertices);
+    indices = std::max(indices, o.indices);
+  }
+};
+
+struct Model {
+  g3::LodModel lod;
+  g3::ModelLook look;
+};
+
+struct Figure {
+  gc::RtcwFigure figure;
+  gc::RtcwArmour armour;
+  bool read = false;
+};
+
+gc::RtcwArmourSet armour_of(std::string_view model) {
+  if (model == "protosoldier") return gc::RtcwArmourSet::kProto;
+  if (model == "supersoldier") return gc::RtcwArmourSet::kSuper;
+  if (model == "heinrich") return gc::RtcwArmourSet::kHeinrich;
+  return gc::RtcwArmourSet::kNone;
+}
+
+class RtcwThings final : public WorldThings {
+ public:
+  void read(const ThingsRead& r);
+  ba::MeshRoom room() const override {
+    return {kFigures * figure_.meshes + kModels * model_.meshes,
+            kFigures * figure_.vertices + kModels * model_.vertices,
+            kFigures * figure_.indices + kModels * model_.indices, 0};
+  }
+  ThingsDrawn frame(const ThingsFrame& f) override;
+  bool stood_in() const override { return stood_in_; }
+  void list_models(std::vector<ThingRow>& out) const override {
+    for (const auto& [n, model] : models_)
+      out.push_back({names_[static_cast<size_t>(n)], 0, "model"});
+  }
+  void list_skins(std::vector<ThingRow>& out) const override {
+    for (size_t i = 1; i < figures_.size(); ++i)
+      out.push_back({looks_[i], 0, figures_[i].read ? "figure" : "not read"});
+  }
+
+ private:
+  void read_figure(const ThingsRead& r, const g3::LodFind& find, std::string_view line,
+                   Figure& out);
+  void learn(const ThingsRead& r, const gc::RtcwPosedFigure& posed);
+  bool fits(const Size& more) const;
+  void add_figure(const ThingsFrame& f, const RtcwSceneFigure& told, int32_t now);
+  void add_model(const ThingsFrame& f, const RtcwSceneModel& told);
+
+  gc::RtcwRelease release_ = gc::RtcwRelease::kSingle;
+  std::vector<std::string> looks_, names_;
+  std::vector<Figure> figures_;                                // by the book's row
+  std::vector<gc::RtcwHeldWeapon> held_, skeletal_;            // by weapon
+  std::unordered_map<int32_t, Model> models_;                  // by the book's number
+  std::map<std::string, uint32_t, std::less<>> materials_;     // a posed part's material's row
+  std::unordered_map<int32_t, RtcwFigureMotion> motions_;      // by entity
+  Size figure_, model_, used_;                                 // the largest, and this frame's
+  gc::RtcwPosedFigure posed_;
+  g3::MeshList list_;
+  std::vector<ThingsCaster> casters_;
+  g3::FrameEyes eyes_;
+  ge::core::Rng dice_ = ge::core::make_rng(1);
+  bool stood_in_ = false;
+};
+
+Size size_of(const g3::LodModel& lod) {
+  Size s;
+  for (const ge::morph::Model& m : lod.levels)
+    s.take({static_cast<uint32_t>(m.surfaces.size()), m.vertex_count(),
+            static_cast<uint32_t>(m.indices.size())});
+  return s;
+}
+
+Size size_of(const gc::RtcwPosedFigure& posed) {
+  Size s;
+  for (const gc::RtcwMesh& m : posed.meshes) {
+    ++s.meshes;
+    s.vertices += static_cast<uint32_t>(m.positions.size() / 3);
+    s.indices += static_cast<uint32_t>(m.indices.size());
+  }
+  return s;
+}
+
+// The materials of a posed figure's parts join the scene, and its size the largest.
+void RtcwThings::learn(const ThingsRead& r, const gc::RtcwPosedFigure& posed) {
+  for (const gc::RtcwMesh& m : posed.meshes)
+    if (!materials_.contains(m.material))
+      materials_.emplace(m.material,
+                         ba::add_entity_material(*r.scene, *r.book, *r.pictures, m.material));
+  figure_.take(size_of(posed));
+}
+
+void RtcwThings::read_figure(const ThingsRead& r, const g3::LodFind& find, std::string_view line,
+                             Figure& out) {
+  const size_t one = line.find('/'), two = line.rfind('/');
+  if (one == std::string_view::npos || two == one) return;
+  const std::string_view model = line.substr(0, one);
+  std::string why;
+  out.read = gc::load_rtcw_figure(find, model, line.substr(one + 1, two - one - 1),
+                                  line.substr(two + 1),
+                                  release_ == gc::RtcwRelease::kSingle
+                                      ? gc::RtcwFigureFallback::kSinglePlayer
+                                      : gc::RtcwFigureFallback::kTeam,
+                                  release_, &out.figure, &why);
+  if (!out.read) return;
+  gc::RtcwFigurePose pose;
+  pose.timed = pose.blink = true;
+  if (const gc::RtcwArmourSet set = armour_of(model); set != gc::RtcwArmourSet::kNone) {
+    gc::load_rtcw_armour(find, set, model, &out.armour);
+    pose.armour = &out.armour;
+    // Every plate cracked, then every plate broken: with the whole ones below, all it can wear.
+    for (const int32_t damage : {-1, 0xffff}) {
+      pose.damage = damage;
+      gc::pose_rtcw_figure(out.figure, pose, &posed_);
+      learn(r, posed_);
+    }
+    pose.damage = 0;
+  }
+  // With each weapon it may hold: their materials, and the largest it comes to.
+  const std::vector<gc::RtcwHeldWeapon>& guns = out.figure.files.skeletal ? skeletal_ : held_;
+  for (const gc::RtcwHeldWeapon& gun : guns) {
+    pose.weapon = gun.gun.levels.empty() ? nullptr : &gun;
+    if (pose.weapon == nullptr && &gun != guns.data()) continue;
+    gc::pose_rtcw_figure(out.figure, pose, &posed_);
+    learn(r, posed_);
+  }
+}
+
+void RtcwThings::read(const ThingsRead& r) {
+  const g3::LodFind find = [&r](const std::string& name, std::vector<uint8_t>& store) {
+    return ge::classic::content::find_file(*r.files, name, store);
+  };
+  looks_.assign(r.figures.begin(), r.figures.end());
+  names_.assign(r.models.begin(), r.models.end());
+  if (!looks_.empty() && looks_[0] == "multi") release_ = gc::RtcwRelease::kMulti;
+  std::string why;
+  for (const RtcwSceneHeld& h : rtcw_scene_held(release_)) {
+    const gc::RtcwWeaponNames names{
+        .third_person = h.gun, .skeletal = h.skeletal, .spun_barrel = h.spun_barrel};
+    gc::RtcwHeldWeapon plain, skeletal;
+    if (!h.gun.empty()) {
+      gc::load_rtcw_weapon(find, names, false, &plain, &why);
+      gc::load_rtcw_weapon(find, names, true, &skeletal, &why);
+    }
+    held_.push_back(std::move(plain));
+    skeletal_.push_back(std::move(skeletal));
+  }
+  figures_.resize(looks_.size());
+  for (size_t i = 1; i < looks_.size(); ++i) read_figure(r, find, looks_[i], figures_[i]);
+  for (size_t i = 1; i < names_.size(); ++i) {
+    if (names_[i].empty()) continue;
+    Model m;
+    if (!g3::open_lod_model(find, names_[i], m.lod, why, {.compressed_first = true})) continue;
+    m.look = g3::model_look(*r.scene, *r.book, *r.pictures, m.lod, nullptr);
+    model_.take(size_of(m.lod));
+    models_.emplace(static_cast<int32_t>(i), std::move(m));
+  }
+}
+
+bool RtcwThings::fits(const Size& more) const {
+  const ba::MeshRoom most = room();
+  return used_.meshes + more.meshes <= most.meshes &&
+         used_.vertices + more.vertices <= most.vertices &&
+         used_.indices + more.indices <= most.indices;
+}
+
+void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told, int32_t now) {
+  if (told.look <= 0 || static_cast<size_t>(told.look) >= figures_.size() ||
+      !figures_[static_cast<size_t>(told.look)].read) {
+    stood_in_ = true;
+    return;
+  }
+  const Figure& fig = figures_[static_cast<size_t>(told.look)];
+  gc::RtcwFigurePose pose;
+  step_rtcw_motion(motions_[told.entity], told, fig.figure, now,
+                   [this] { return ge::core::range(dice_, 0, 32767); }, &pose);
+  const std::vector<gc::RtcwHeldWeapon>& guns = fig.figure.files.skeletal ? skeletal_ : held_;
+  // A gunner at a mounted gun has both hands on it.
+  if (told.weapon > 0 && static_cast<size_t>(told.weapon) < guns.size() &&
+      (told.flags & 0x40) == 0 && !guns[static_cast<size_t>(told.weapon)].gun.levels.empty())
+    pose.weapon = &guns[static_cast<size_t>(told.weapon)];
+  if (fig.armour.set != gc::RtcwArmourSet::kNone) {
+    pose.armour = &fig.armour;
+    pose.damage = told.damage;
+  }
+  gc::pose_rtcw_figure(fig.figure, pose, &posed_);
+  const Size size = size_of(posed_);
+  if (!fits(size)) return;
+
+  const float lit[3] = {told.origin[0], told.origin[1], told.origin[2] + kLitOver};
+  constexpr float kMapAxes[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+  const ba::EntityLight light =
+      ba::entity_light(f.map->light_grid, *f.look, lit, kMapAxes, list_.lights);
+  const auto first = static_cast<uint32_t>(list_.size());
+  for (const gc::RtcwMesh& m : posed_.meshes) {
+    const auto row = materials_.find(m.material);
+    if (row == materials_.end() || row->second == g3::kNoMaterial || m.indices.empty()) continue;
+    ba::PlacedMesh mesh;
+    mesh.material = row->second;
+    std::copy_n(told.origin, 3, mesh.place.origin);
+    mesh.shown = told.own ? uint8_t{2} : uint8_t{0};
+    const size_t count = m.positions.size() / 3;
+    const g3::MeshList::Open open = list_.add(mesh, static_cast<uint32_t>(count),
+                                              static_cast<uint32_t>(m.indices.size()));
+    for (size_t v = 0; v < count; ++v) {
+      ba::SceneVertex& to = open.vertices[v];
+      to = {};
+      std::copy_n(&m.positions[3 * v], 3, to.pos);
+      std::copy_n(&m.normals[3 * v], 3, to.nrm);
+      std::copy_n(&m.st[2 * v], 2, to.st);
+      ba::lit_colour(light, to.nrm, to.rgba);
+    }
+    std::copy(m.indices.begin(), m.indices.end(), open.indices.begin());
+  }
+  used_.meshes += size.meshes;
+  used_.vertices += size.vertices;
+  used_.indices += size.indices;
+  if (!told.own)
+    casters_.push_back({first, static_cast<uint32_t>(list_.size()) - first, told.entity});
+}
+
+void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
+  const auto at = models_.find(told.model);
+  if (at == models_.end()) return;
+  Size size = size_of(at->second.lod);
+  size.meshes *= 2, size.vertices *= 2, size.indices *= 2;  // a view through a mirror has its own
+  if (!fits(size)) return;
+  g3::ModelOnFrame on;
+  on.model = &at->second.lod;
+  on.look = &at->second.look;
+  on.frame = told.frame;
+  on.before = told.before;
+  on.back = told.back;
+  std::copy_n(told.origin, 3, on.place.origin.begin());
+  on.place.axis = told.axes;
+  on.lit_at = on.place.origin;
+  g3::add_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
+  used_.meshes += size.meshes;
+  used_.vertices += size.vertices;
+  used_.indices += size.indices;
+}
+
+ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
+  list_.clear();
+  casters_.clear();
+  used_ = {};
+  stood_in_ = false;
+  const auto* scene =
+      f.fx != nullptr ? dynamic_cast<const RtcwScene*>(f.fx->scene) : nullptr;
+  if (scene == nullptr || f.map == nullptr || f.look == nullptr || f.eye == nullptr) return {};
+  list_.fogs = f.map->fogs;
+  eyes_.eye = ba::eye_of(*f.eye);
+  eyes_.fov_y = f.eye->fov_y;
+  eyes_.through = f.through;
+  for (const RtcwSceneFigure& told : scene->figures) add_figure(f, told, scene->time_ms);
+  for (const RtcwSceneModel& told : scene->models) add_model(f, told);
+  if (motions_.size() > size_t{4} * kFigures)
+    std::erase_if(motions_, [&](const auto& kept) {
+      return scene->time_ms - kept.second.seen_ms > 10000 || kept.second.seen_ms > scene->time_ms;
+    });
+  return {list_.placed(), {}, casters_};
+}
+
+}  // namespace
+
+std::unique_ptr<WorldThings> make_rtcw_things(const ThingsRead& read) {
+  if (read.files == nullptr || read.scene == nullptr || read.book == nullptr ||
+      read.pictures == nullptr || read.map == nullptr)
+    return nullptr;
+  auto things = std::make_unique<RtcwThings>();
+  things->read(read);
+  return things;
+}
+
+}  // namespace shooters_edge::client
