@@ -4,7 +4,7 @@
 // stepped, sorted or uploaded on a frame that throws none.
 //
 // ge:summary The spent cases' pass: a ring of solved flights, brass and hulls drawn from the clock
-// ge:keywords render casings casing-ring brass shell ejection add_casing prepare_casings
+// ge:keywords render casings casing-ring brass shell ejection add_casing keep_casing prepare_casings
 // ge:keywords draw_casings clear_casings
 // ge:skill render
 // ge:test tests/render_casing_test.cpp
@@ -43,6 +43,9 @@ void bind_casing_targets(gpu::Device& device, Casings& c, const FrameTargets& ta
 
 // Solves the throw and keeps it. Its landings, for their sounds.
 CasingFlight add_casing(Casings& c, const CasingThrow& t, CasingTrace trace, void* world);
+// Keeps a flight the caller solved itself (`fly_casing` with the epoch at 0, thrown at `born_s`),
+// as a game's step without a GPU does for its sounds.
+void keep_casing(Casings& c, const CasingFlight& f, double born_s);
 void clear_casings(Casings& c);  // a new map
 inline bool casings_live(const Casings& c) { return c.from < c.added; }
 

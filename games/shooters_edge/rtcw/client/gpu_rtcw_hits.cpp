@@ -10,6 +10,7 @@
 #include <string_view>
 #include <utility>
 
+#include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
 #include "shooters_edge/rtcw/client/rtcw_mark.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 
@@ -151,12 +152,23 @@ void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
   };
   world.body = body;
   std::copy_n(eye.at, 3, world.eye);
+  world.head = scene.head;
 
   const int32_t now = scene.time_ms;
   if (now < hits_.now_ms) marks_.clear();
   step_rtcw_hits(hits_, trails, scene.hits, world, now, dice);
   step_rtcw_wrecks(hits_, trails, scene.wrecks, now, dice);
   for (const RtcwMarkAsked& asked : hits_.marks) press(asked, map, now);
+  for (const RtcwEffectSound& heard : hits_.sounds) rtcw_effects_told().hear(heard);
+  if (hits_.struck > 0) {
+    const RtcwHead& head = scene.head;
+    rtcw_effects_told().hear({.name = "sound/world/debris_hit.wav",
+                              .at = {head.least[0], head.least[1], head.least[2]},
+                              .entity = head.entity});
+    for (int32_t n = 0; n < hits_.struck; ++n)
+      rtcw_effects_told().hurt(
+          {.whom = head.entity, .by = gc::kRtcwEntityWorld, .what = RtcwEffectBlow::kStone});
+  }
   std::erase_if(marks_, [&](const Mark& m) { return now - m.since_ms >= life_of(hits_, m.kind); });
   points_ = 0;
   for (const Mark& m : marks_) points_ += m.cut.points.size();

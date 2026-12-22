@@ -6,44 +6,43 @@
 #include "render/wgsl/frame.wgsl"
 
 struct Arc {
-  p: vec3f,
-  from_s: f32,
-  v: vec3f,
-  rate: f32,
-  way: vec3f,
-  floor_x: f32,
-  axis: vec3f,
-  floor_z: f32,
+  p : vec3f,
+      from_s : f32,
+               v : vec3f,
+                   rate : f32,
+                          way : vec3f,
+                                floor_x : f32,
+                                          axis : vec3f,
+                                                 floor_z : f32,
 }
 
 struct Casing {
-  arcs: array<Arc, 6>,
-  light: vec3f,
-  born: f32,
-  to: vec3f,
-  share: f32,
-  metal: vec3f,
-  length_m: f32,
-  hull: vec3f,
-  radius_m: f32,
-  rim: f32,
-  neck: f32,
-  neck_at: f32,
-  base: f32,
-  pad: f32,
-  tau_s: f32,
-  over: f32,
-  arc_count: u32,
+  arcs : array<Arc, 6>,
+         light : vec3f,
+                 born : f32,
+                        to : vec3f,
+                             share : f32,
+                                     metal : vec3f,
+                                             length_m : f32,
+                                                        hull : vec3f,
+                                                               radius_m : f32,
+                                                                          rim : f32,
+                                                                                neck : f32,
+                                                                                       neck_at
+      : f32,
+        base : f32,
+               pad : f32,
+                     tau_s : f32,
+                             over : f32,
+                                    arc_count : u32,
 }
 
 struct CasingClock {
-  now: f32,
-  pixel: f32,
-  pad: vec2f,
+  now : f32, pixel : f32, pad : vec2f,
 }
 
-@group(1) @binding(0) var<uniform> clock: CasingClock;
-@group(1) @binding(1) var<storage, read> casings: array<Casing>;
+@group(1) @binding(0) var<uniform> clock : CasingClock;
+@group(1) @binding(1) var<storage, read> casings : array<Casing>;
 
 const kSides = 12u;
 const kStrips = 9u;
@@ -51,22 +50,21 @@ const kFalls = 256u;
 const kGravity = 9.81;
 
 struct CaseOut {
-  @builtin(position) position: vec4f,
-  @location(0) p: vec3f,
-  @location(1) normal: vec3f,
-  @location(2) at: vec4f,  // along it 0..1; its radius against the body's; 1 inside; the shadow's
-  @location(3) @interpolate(flat) id: u32,
-  @location(4) @interpolate(flat) seen: vec2f,  // what is left of it; 1 while it moves
+  @builtin(position) position : vec4f,
+                                @location(0) p : vec3f,
+                                                 @location(1) normal : vec3f,
+                                                                       @location(2) at
+      : vec4f,  // along it 0..1; its radius against the body's; 1 inside; the shadow's
+        @location(3) @interpolate(flat) id : u32,
+                                             @location(4) @interpolate(flat) seen : vec2f
+      ,  // what is left of it; 1 while it moves
 }
 
 const kCorners = array<vec2u, 6>(vec2u(0u, 0u), vec2u(1u, 0u), vec2u(1u, 1u), vec2u(0u, 0u),
                                  vec2u(1u, 1u), vec2u(0u, 1u));
 
 struct Pose {
-  p: vec3f,
-  way: vec3f,
-  arc: u32,
-  moving: f32,
+  p : vec3f, way : vec3f, arc : u32, moving : f32,
 }
 
 fn case_turned(a: vec3f, axis: vec3f, by: f32) -> vec3f {
@@ -75,7 +73,7 @@ fn case_turned(a: vec3f, axis: vec3f, by: f32) -> vec3f {
 }
 
 // render/casing.cpp's casing_at, and the rocking as it settles.
-fn case_pose(id: u32, age: f32) -> Pose {
+fn case_pose(id : u32, age : f32) -> Pose {
   let n = casings[id].arc_count & 255u;
   var k = 0u;
   while (k + 1u < n && age >= casings[id].arcs[k + 1u].from_s) {
@@ -83,7 +81,7 @@ fn case_pose(id: u32, age: f32) -> Pose {
   }
   let a = casings[id].arcs[k];
   let s = max(age - a.from_s, 0.0);
-  var o: Pose;
+  var o : Pose;
   o.arc = k;
   if (k + 1u == n && (casings[id].arc_count & kFalls) == 0u) {
     let u = min(s, a.rate);
@@ -102,9 +100,8 @@ fn case_pose(id: u32, age: f32) -> Pose {
   return o;
 }
 
-@vertex
-fn vs_case(@builtin(vertex_index) vid: u32, @builtin(instance_index) id: u32) -> CaseOut {
-  var o: CaseOut;
+@vertex fn vs_case(@builtin(vertex_index) vid : u32, @builtin(instance_index) id : u32) -> CaseOut {
+  var o : CaseOut;
   o.position = vec4f(0.0, 0.0, -1.0, 1.0);
   let age = clock.now - casings[id].born;
   let over = casings[id].over;
@@ -142,12 +139,14 @@ fn vs_case(@builtin(vertex_index) vid: u32, @builtin(instance_index) id: u32) ->
     }
     let flat_way = pose.way - up * dot(pose.way, up);
     let lies = length(flat_way);
-    let t = normalize(select(vec3f(1.0, 0.0, 0.0), flat_way, lies > 1e-3) - up * up.x * select(1.0, 0.0, lies > 1e-3));
+    let t = normalize(select(vec3f(1.0, 0.0, 0.0), flat_way, lies > 1e-3) -
+                      up * up.x * select(1.0, 0.0, lies > 1e-3));
     let b = cross(up, t);
     let soft = r * 1.1 + max(high, 0.0) * 0.8;
     let q = vec2f(f32(1u - c.x), f32(c.y)) * 2.0 - 1.0;
-    let half = vec2f(0.5 * long * lies + r + soft, r + soft);
-    let p = centre - up * (high + r - 0.0015 - 0.0006 * dist) + t * (q.x * half.x) + b * (q.y * half.y);
+    let half = vec2f(0.5 * long* lies + r + soft, r + soft);
+    let p =
+        centre - up * (high + r - 0.0015 - 0.0006 * dist) + t * (q.x * half.x) + b * (q.y * half.y);
     o.position = frame.view_proj * vec4f(p, 1.0);
     o.at = vec4f(q, 2.0, 0.62 * exp(-max(high, 0.0) / 0.07));
     return o;
@@ -168,15 +167,15 @@ fn vs_case(@builtin(vertex_index) vid: u32, @builtin(instance_index) id: u32) ->
   // Along it (base to mouth) and round it: base, rim, groove, body, shoulder, neck, and back in.
   let ys = array<f32, 10>(0.0, 0.0, 0.035, 0.05, 0.085, select(0.9, neck_at, body),
                           select(0.985, neck_at + 0.09, body), 1.0, 1.0, 0.45);
-  let rs = array<f32, 10>(0.0, rim, rim, 0.84, 1.0, select(1.0, 0.97, body), select(0.97, neck, body),
-                          neck, neck * 0.84, neck * 0.8);
+  let rs = array<f32, 10>(0.0, rim, rim, 0.84, 1.0, select(1.0, 0.97, body),
+                          select(0.97, neck, body), neck, neck * 0.84, neck * 0.8);
   let w = pose.way;
   let u = normalize(cross(w, select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(w.y) > 0.9)));
   let v = cross(w, u);
   let radial = u * cos(k) + v * sin(k);
   // Never thinner than a pixel.
   let wide = max(r, dist * clock.pixel * 0.5);
-  let p = centre + w * ((ys[ring] - 0.5) * long) + radial * (rs[ring] * wide);
+  let p = centre + w * ((ys[ring] - 0.5) * long)+radial * (rs[ring] * wide);
   o.position = frame.view_proj * vec4f(p, 1.0);
   o.p = p;
   let along = vec2f((ys[strip + 1u] - ys[strip]) * long, (rs[strip + 1u] - rs[strip]) * r);
@@ -187,8 +186,7 @@ fn vs_case(@builtin(vertex_index) vid: u32, @builtin(instance_index) id: u32) ->
 }
 
 struct CasePixel {
-  @location(0) colour: vec4f,
-  @location(1) motion: vec4f,
+  @location(0) colour : vec4f, @location(1) motion : vec4f,
 }
 
 // What a mirror looking along `d` shows of the room, whites.
@@ -197,9 +195,8 @@ fn case_room(d: vec3f) -> f32 {
          0.1 * exp(-d.y * d.y * 60.0);
 }
 
-@fragment
-fn fs_case(in: CaseOut) -> CasePixel {
-  var o: CasePixel;
+@fragment fn fs_case(in : CaseOut) -> CasePixel {
+  var o : CasePixel;
   o.motion = vec4f(0.0);
   if (in.at.z > 1.5) {
     let q = in.at.xy;
@@ -221,7 +218,7 @@ fn fs_case(in: CaseOut) -> CasePixel {
   let glint = pow(max(dot(seen, to), 0.0), 60.0);
   let sheen = pow(max(dot(seen, to), 0.0), 9.0);
   let fresnel = pow(1.0 - nv, 5.0);
-  var c: vec3f;
+  var c : vec3f;
   if (is_metal) {
     let f = mix(metal, vec3f(1.0), fresnel);
     let room = case_room(seen) * (1.0 - 0.55 * share);

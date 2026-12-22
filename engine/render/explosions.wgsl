@@ -22,7 +22,8 @@ struct Blast {
 }
 
 struct ExplosionParams {
-  info: vec4f,  // the near plane, m; the steps; the table's last row's luminance, cd/m^2; count
+  info: vec4f,  // the near plane, m; the steps; the table's last row's luminance, cd/m^2; the
+                // render's pixels to one of the march's
   table: array<vec4f, 64>,
 }
 
@@ -339,26 +340,33 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   return out;
 }
 
-// The nearest of the scene's four depths under half-size texel `h` (reversed-z: the largest), so
-// the march stops at the nearest surface in the block and explosions.up can tell the blocks a
-// pixel's own surface belongs to.
-fn block_depth(h: vec2i) -> f32 {
+// The nearest of the scene's depths under texel `h` of a march `n` times coarser (reversed-z: the
+// largest), so the march stops at the nearest surface in the block and explosions.up can tell the
+// blocks a pixel's own surface belongs to.
+fn block_depth(h: vec2i, n: i32) -> f32 {
   let dims = vec2i(textureDimensions(scene_depth)) - 1;
-  let p = h * 2;
-  return max(max(textureLoad(scene_depth, min(p, dims), 0),
-                 textureLoad(scene_depth, min(p + vec2i(1, 0), dims), 0)),
-             max(textureLoad(scene_depth, min(p + vec2i(0, 1), dims), 0),
-                 textureLoad(scene_depth, min(p + vec2i(1, 1), dims), 0)));
+  var most = 0.0;
+  for (var y = 0; y < n; y++) {
+    for (var x = 0; x < n; x++) {
+      most = max(most, textureLoad(scene_depth, min(h * n + vec2i(x, y), dims), 0));
+    }
+  }
+  return most;
 }
 
-// HALF SIZE (ExplosionSettings::half_from): one ray a 2 x 2 block of the render, through the
-// block's centre, into the half-size target; explosions_up.wgsl lays it over the picture.
+struct CoarseOut {
+  @location(0) fire: vec4f,
+  @location(1) depth: f32,  // where the march stopped: explosions.up's key, no second look
+}
+
+// COARSE (ExplosionSettings::coarse_from): one ray a block of the render, through the block's
+// centre; explosions_up.wgsl lays it over the picture.
 @fragment
-fn fs_half(in: VertexOut) -> @location(0) vec4f {
+fn fs_coarse(in: VertexOut) -> CoarseOut {
   let h = vec2i(in.position.xy);
-  let c = march(in, in.position.xy * 2.0, in.position.xy, block_depth(h));
-  if (c.a <= kClear) {
-    discard;
-  }
-  return c;
+  let n = i32(xp.info.w);
+  var o: CoarseOut;
+  o.depth = block_depth(h, n);
+  o.fire = march(in, in.position.xy * f32(n), in.position.xy, o.depth);
+  return o;
 }

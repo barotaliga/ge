@@ -338,16 +338,16 @@ TEST(the_rectangles_the_fire_is_laid_in_never_overlap) {
   CHECK(n == 1 && got[0].x1 == 40 && got[0].y1 == 40);
 }
 
-TEST(at_half_size_the_fire_lands_alike_and_only_in_its_rectangle) {
+TEST(marched_coarse_the_fire_lands_alike_and_only_in_its_rectangle) {
   auto device = ge::test::test_device();
   if (!device) return;
   ge::gpu::Device& d = *device;
   Scene full, half;
-  make_scene(d, full);
-  r::ExplosionSettings halved;
-  halved.half_from = kW;
-  make_scene(d, half, halved);
-  CHECK(!full.explosions.halved && half.explosions.halved);
+  make_scene(d, full, {.coarse_from = {0, 0, 0}});
+  make_scene(d, half, {.coarse_from = {kW, 0, 0}});
+  CHECK(full.explosions.coarse == 1 && half.explosions.coarse == 2);
+  CHECK(r::march_block({}, 1280) == 2 && r::march_block({}, 2560) == 3);
+  CHECK(r::march_block({}, 3840) == 4);
   const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
   const std::vector<r::Blast> one = {ground_blast(256, 112, 5)};
   const ge::gpu::Image bare = frame(d, half, out, {}, 0.1);

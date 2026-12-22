@@ -9,6 +9,7 @@
 #include <cmath>
 
 #include "check.hpp"
+#include "render/casings.hpp"
 
 namespace gr = ge::render;
 
@@ -144,6 +145,22 @@ TEST(nothing_to_meet_lets_it_go) {
   CHECK((f.record.arc_count & gr::kCasingFalls) != 0);
   CHECK(f.landing_count == 0);
   CHECK(f.record.over > 3 && f.record.over < 5);
+}
+
+TEST(a_flight_solved_by_the_caller_is_kept_on_the_rings_clock) {
+  Room room;
+  gr::Casings solved, kept;
+  solved.ring.resize(solved.settings.capacity);
+  kept.ring.resize(kept.settings.capacity);
+  for (uint32_t k = 0; k < 2; ++k) {
+    gr::CasingThrow t = thrown(k + 1);
+    t.born_s = 50 + k;
+    const gr::CasingFlight f = gr::add_casing(solved, t, room_trace, &room);
+    gr::keep_casing(kept, gr::fly_casing(t, room_trace, &room), t.born_s);
+    CHECK(kept.ring[k].born == solved.ring[k].born);
+    CHECK(kept.ring[k].over == f.record.over);
+  }
+  CHECK(kept.added == 2 && gr::casings_live(kept));
 }
 
 TEST(every_look_is_found_by_its_name) {

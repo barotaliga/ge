@@ -91,15 +91,15 @@ void step_rtcw_snow(RtcwSnow& snow, std::span<const RtcwColumn> columns, int32_t
   }
 }
 
-bool rtcw_flake_look(const RtcwSnow::Flake& flake, const RtcwGlowEye& eye, RtcwPuffLook* out) {
-  constexpr float kSeen = 1024;
+bool rtcw_flake_look(const RtcwSnow::Flake& flake, const RtcwGlowEye& eye, RtcwPuffLook* out,
+                     float reach) {
   float off = 0, ahead = 0;
   for (size_t i = 0; i < 3; ++i) {
     const float way = flake.at[i] - eye.at[i];
     off += way * way;
     ahead += way * eye.axes[0][i];
   }
-  if (off > kSeen * kSeen || ahead <= 0) return false;
+  if (off > reach * reach || ahead <= 0) return false;
   constexpr float kSides[4][2] = {{1, -1}, {-1, -1}, {-1, 1}, {1, 1}};  // left, up
   for (size_t n = 0; n < 4; ++n)
     for (size_t i = 0; i < 3; ++i)

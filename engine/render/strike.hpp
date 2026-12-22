@@ -14,6 +14,11 @@
 //   energy the colour it leaves molten.
 // - THE WAY IT CAME matters: a round that grazes ploughs a furrow along its way and throws what it
 //   breaks on ahead of it; one that hits square makes a round hole and throws it straight back out.
+// - A BLAST (`round.blast`, laid by `strike_blast` for one of render/explosion.hpp's) is the
+// biggest
+//   round of all: fist-sized lumps torn out of a wide broken bowl, cracks running far past it, and
+//   the soot blown out round it in rays, thickest at the rim, so the broken inside shows paler than
+//   the burnt wall. It takes the place of a painted scorch.
 // - UNDER WATER (`Strike::wet`) nothing sparks and no powder hangs: the chips sink slowly, a little
 //   silt drifts, and the hole is clean.
 //
@@ -27,6 +32,7 @@
 // ge:keywords render strike hit impact bullet-hole crater spall dent splinter furrow graze nail
 // ge:keywords pellet shotgun nailgun bullet rail slug plasma blaster bolt wall floor surface material
 // ge:keywords stuck-nail chips sparks powder underwater strike_record strike_flight strike_surfaces
+// ge:keywords blast scorch soot strike_blast rocket grenade
 // ge:skill render
 // ge:test tests/render_strike_test.cpp
 #pragma once
@@ -38,6 +44,7 @@
 namespace ge::render {
 
 struct LocalLight;  // render/lights.hpp
+struct Blast;       // render/explosion.hpp
 
 // How a surface breaks: the shader's crater for it.
 enum class StrikeBreak : uint32_t { spall, dent, splinter, crumble, shatter };
@@ -73,9 +80,11 @@ struct StrikeRound {
   float melt = 0;          // 0 a solid round .. 1 energy: a glassy molten pool, nothing broken out
   float glow[3] = {1, 0.45f, 0.12f};  // the molten pool's own colour while fresh (melt)
   float glow_keys = 0;                // its brightness, whites the eye is adapted to
+  float soot = 0;                     // a blast's: how black it burns the wall round it, 0..1
 };
 // "round.pellet", "round.bullet", "round.nail", "round.spike" (a heavy nail), "round.slug" (a
-// rail's), "round.plasma", "round.bolt" (a blaster's).
+// rail's), "round.plasma", "round.bolt" (a blaster's), "round.great" (the great energy ball's),
+// "round.blast" (a rocket's or a grenade's: `strike_blast` sizes it).
 std::span<const StrikeRound> strike_rounds();
 const StrikeRound* strike_round(std::string_view id);
 
@@ -95,7 +104,13 @@ struct Strike {
   double born_s = 0;      // the clock it hit at
   uint32_t seed = 0;
   bool wet = false;  // under water
+  float scale = 1;   // the crater's lengths by it, and what it throws by its square root
 };
+
+// The mark of a blast that went off against a surface: its place, its way, its size (by the look's
+// scorch_m), its seed and its clock into `s`, whose surface, colours, floor and `wet` stay the
+// caller's. False for a blast in the open air or a look that leaves no mark.
+bool strike_blast(const Blast& blast, Strike& s);
 
 // render/strikes.wgsl's `Strike`, field for field.
 struct GpuStrike {
@@ -106,7 +121,8 @@ struct GpuStrike {
   float dir[3];
   uint32_t seed;
   float wall[3];
-  uint32_t kind;  // StrikeBreak in bits 0..3; bit 4 wet; bit 5 molten (energy)
+  uint32_t kind;  // StrikeBreak in bits 0..3; bit 4 wet; bit 5 molten (energy);
+                  // bits 8..15 a blast's soot
   float light[3];
   float fresh;
   float floor_y;
@@ -125,6 +141,7 @@ struct GpuStrike {
 };
 static_assert(sizeof(GpuStrike) == 160);
 
+inline constexpr uint32_t kStrikeSootAt = 8;
 inline constexpr uint32_t kStrikeWet = 1u << 4, kStrikeMolten = 1u << 5;
 
 // The hit as the GPU keeps it; `epoch` the pass's clock's zero.

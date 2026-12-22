@@ -20,11 +20,15 @@ namespace ge::render {
 
 namespace {
 
+// Where a coarse ray stopped: the nearest depth of its block.
+constexpr wgpu::TextureFormat kStopFormat = wgpu::TextureFormat::R32Float;
+
 using BU = wgpu::BufferUsage;
 
 // explosions.wgsl's ExplosionParams.
 struct Params {
-  float info[4];  // the near plane, m; the steps; the table's last row's luminance, cd/m^2; count
+  float info[4];  // the near plane, m; the steps; the table's last row's luminance, cd/m^2; the
+                  // render's pixels to one of the march's
   float table[kBlackbodyRows][4];
 };
 
@@ -91,20 +95,22 @@ void create_explosions(gpu::Device& device, gpu::PipelineSet& pipelines, Explosi
   fragment.constants = &steps;
   ex.p_draw = pipelines.add_render(device, desc);
 
-  // Half size: the same march into the half-size target alone (no depth, no motion) ...
-  wgpu::FragmentState half_fragment = fragment;
-  half_fragment.entryPoint = "fs_half";
-  half_fragment.targetCount = 1;
-  wgpu::RenderPipelineDescriptor half = desc;
-  half.label = "explosions.half";
-  half.depthStencil = nullptr;
-  half.fragment = &half_fragment;
-  ex.p_half = pipelines.add_render(device, half);
+  // Coarse: the same march into targets of its own, the fire and where each ray stopped ...
+  wgpu::FragmentState coarse_fragment = fragment;
+  coarse_fragment.entryPoint = "fs_coarse";
+  wgpu::ColorTargetState coarse[2]{};
+  coarse[0] = colours[0];
+  coarse[1].format = kStopFormat;
+  coarse_fragment.targets = coarse;
+  wgpu::RenderPipelineDescriptor march = desc;
+  march.label = "explosions.coarse";
+  march.depthStencil = nullptr;
+  march.fragment = &coarse_fragment;
+  ex.p_coarse = pipelines.add_render(device, march);
   // ... and laid over the picture by depth.
   ex.up_layout =
-      make_layout(device, "explosions.up", {Slot::texture_raw, Slot::depth, Slot::sampler_point},
+      make_layout(device, "explosions.up", {Slot::texture_raw, Slot::texture_raw, Slot::depth},
                   wgpu::ShaderStage::Fragment);
-  ex.point = device.device.CreateSampler();
   const wgpu::ShaderModule up = gpu::create_shader(device, wgsl::explosions_up, "explosions_up");
   wgpu::FragmentState up_fragment{};
   up_fragment.module = up;
@@ -123,20 +129,29 @@ void create_explosions(gpu::Device& device, gpu::PipelineSet& pipelines, Explosi
   ex.p_up = pipelines.add_render(device, lay);
 }
 
+uint32_t march_block(const ExplosionSettings& settings, uint32_t width) {
+  uint32_t n = 1;
+  for (const uint32_t from : settings.coarse_from) n += from > 0 && width >= from ? 1 : 0;
+  return n;
+}
+
 void bind_explosion_targets(gpu::Device& device, Explosions& ex, const FrameTargets& targets) {
   ex.group =
       make_group(device, "explosions", ex.layout, {ex.params, ex.blasts, targets.depth_view});
-  ex.halved = ex.settings.half_from > 0 && targets.width >= ex.settings.half_from;
-  ex.half = {};
-  ex.half_view = {};
+  ex.coarse = march_block(ex.settings, targets.width);
+  ex.fire = ex.stop = {};
+  ex.fire_view = ex.stop_view = {};
   ex.up_group = {};
-  if (!ex.halved) return;
-  ex.half = make_texture(device, "explosions.half", (targets.width + 1) / 2,
-                         (targets.height + 1) / 2, 1, kHdrFormat,
-                         wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
-  ex.half_view = ex.half.CreateView();
+  if (ex.coarse == 1) return;
+  const uint32_t w = (targets.width + ex.coarse - 1) / ex.coarse;
+  const uint32_t h = (targets.height + ex.coarse - 1) / ex.coarse;
+  constexpr auto kUse = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
+  ex.fire = make_texture(device, "explosions.fire", w, h, 1, kHdrFormat, kUse);
+  ex.stop = make_texture(device, "explosions.stop", w, h, 1, kStopFormat, kUse);
+  ex.fire_view = ex.fire.CreateView();
+  ex.stop_view = ex.stop.CreateView();
   ex.up_group = make_group(device, "explosions.up", ex.up_layout,
-                           {ex.half_view, targets.depth_view, ex.point});
+                           {ex.fire_view, ex.stop_view, targets.depth_view});
 }
 
 namespace {
@@ -373,7 +388,7 @@ void prepare_explosions(gpu::Device& device, Explosions& ex, std::span<const Bla
   p.info[0] = static_cast<float>(view.near_m);
   p.info[1] = static_cast<float>(ex.settings.steps);
   p.info[2] = ex.hot_cd;
-  p.info[3] = static_cast<float>(ex.drawn);
+  p.info[3] = static_cast<float>(ex.coarse);
   std::memcpy(p.table, ex.table, sizeof p.table);
   device.queue.WriteBuffer(ex.params, 0, &p, sizeof p);
   if (ex.drawn > 0) {
@@ -383,25 +398,30 @@ void prepare_explosions(gpu::Device& device, Explosions& ex, std::span<const Bla
 
 namespace {
 
-// Whether this frame's fire is marched at half size and laid over the picture in `ex.rects`.
-bool marches_half(const Explosions& ex) { return ex.drawn > 0 && ex.halved && ex.rect_count > 0; }
+// Whether this frame's fire is marched coarse and laid over the picture in `ex.rects`.
+bool marches_coarse(const Explosions& ex) {
+  return ex.drawn > 0 && ex.coarse > 1 && ex.rect_count > 0;
+}
 
 }  // namespace
 
 void encode_explosion_march(const Explosions& ex, const gpu::PipelineSet& pipelines,
                             FrameRecorder& rec, wgpu::CommandEncoder& encoder,
                             const wgpu::BindGroup& frame) {
-  if (!marches_half(ex)) return;
-  wgpu::RenderPassColorAttachment fire{};
-  fire.view = ex.half_view;
-  fire.loadOp = wgpu::LoadOp::Clear;
-  fire.storeOp = wgpu::StoreOp::Store;
-  fire.clearValue = {0, 0, 0, 0};
+  if (!marches_coarse(ex)) return;
+  wgpu::RenderPassColorAttachment into[2]{};
+  into[0].view = ex.fire_view;
+  into[1].view = ex.stop_view;
+  for (wgpu::RenderPassColorAttachment& a : into) {
+    a.loadOp = wgpu::LoadOp::Clear;
+    a.storeOp = wgpu::StoreOp::Store;
+    a.clearValue = {0, 0, 0, 0};
+  }
   wgpu::RenderPassDescriptor march{};
-  march.colorAttachmentCount = 1;
-  march.colorAttachments = &fire;
+  march.colorAttachmentCount = 2;
+  march.colorAttachments = into;
   wgpu::RenderPassEncoder pass = rec.render(encoder, march, "explosions");
-  pass.SetPipeline(pipelines.render(ex.p_half));
+  pass.SetPipeline(pipelines.render(ex.p_coarse));
   pass.SetBindGroup(0, frame);
   pass.SetBindGroup(1, ex.group);
   pass.Draw(6, ex.drawn);
@@ -414,7 +434,7 @@ void draw_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, Ov
   if (ex.drawn == 0) return;
   wgpu::RenderPassEncoder& pass = over.open();
   pass.SetBindGroup(0, frame);
-  if (!marches_half(ex)) {
+  if (!marches_coarse(ex)) {
     pass.SetPipeline(pipelines.render(ex.p_draw));
     pass.SetBindGroup(1, ex.group);
     pass.Draw(6, ex.drawn);
@@ -436,7 +456,7 @@ void encode_explosions(const Explosions& ex, const gpu::PipelineSet& pipelines, 
                        wgpu::CommandEncoder& encoder, const FrameTargets& targets,
                        const wgpu::BindGroup& frame) {
   encode_explosion_march(ex, pipelines, rec, encoder, frame);
-  OverPass over{rec, encoder, targets, marches_half(ex) ? "explosions.up" : "explosions"};
+  OverPass over{rec, encoder, targets, marches_coarse(ex) ? "explosions.up" : "explosions"};
   draw_explosions(ex, pipelines, over, frame);
   over.end();
 }

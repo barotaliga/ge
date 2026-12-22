@@ -86,8 +86,9 @@ inline bool rtcw_puff_over(const RtcwPuff& puff, int32_t now_ms) {
   return now_ms > puff.from_ms + puff.for_ms;
 }
 
-// How it looks now; false: not at all. The corners go round from the lower left.
-bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms,
-                    RtcwPuffLook* out);
+// How it looks now; false: not at all. The corners go round from the lower left. What a round
+// throws up is shown within `reach`.
+bool rtcw_puff_look(const RtcwPuff& puff, const RtcwGlowEye& eye, int32_t now_ms, RtcwPuffLook* out,
+                    float reach = 1024);
 
 }  // namespace shooters_edge::client

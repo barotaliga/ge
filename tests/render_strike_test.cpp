@@ -13,6 +13,7 @@
 #include <cstring>
 
 #include "check.hpp"
+#include "render/explosion.hpp"
 #include "render/lights.hpp"
 
 using namespace ge::render;
@@ -103,6 +104,36 @@ TEST(the_lamps_round_a_hit_turn_its_light) {
   lamp.position[2] = 1;
   strike_lamps(behind, {&lamp, 1}, 100, 0);
   CHECK(behind.light[0] == 0.1f);
+}
+
+TEST(a_blast_leaves_a_sooted_crater_of_its_looks_size) {
+  Blast b;
+  b.at[0] = 3;
+  b.normal[0] = 1;
+  b.normal[1] = 0;
+  b.on_surface = true;
+  b.born_s = 5;
+  b.seed = 9;
+  Strike s;
+  s.surface = strike_surface("stone");
+  CHECK(strike_blast(b, s));
+  CHECK(s.at[0] == 3 && s.dir[0] == -1 && s.born_s == 5);
+  const GpuStrike one = strike_record(s, 0);
+  CHECK((one.kind >> kStrikeSootAt) > 200);
+  CHECK(one.heat_k == 0);  // stone is not heated by a moment of fire; steel is
+  s.surface = strike_surface("metal");
+  CHECK(strike_record(s, 0).heat_k > 0);
+  s.surface = strike_surface("stone");
+  b.scale = 2;
+  CHECK(strike_blast(b, s));
+  CHECK(std::fabs(strike_record(s, 0).radius - 2 * one.radius) < 1e-4f);
+  // Less soot under water; none from a round that is no blast; no mark from one in the open air.
+  s.wet = true;
+  CHECK((strike_record(s, 0).kind >> kStrikeSootAt) < 100);
+  s.round = strike_round("round.nail");
+  CHECK((strike_record(s, 0).kind >> kStrikeSootAt) == 0);
+  b.on_surface = false;
+  CHECK(!strike_blast(b, s));
 }
 
 TEST(a_thrown_piece_lies_on_the_floor) {

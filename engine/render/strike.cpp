@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 
+#include "render/explosion.hpp"
 #include "render/lights.hpp"
 
 namespace ge::render {
@@ -24,7 +25,7 @@ constexpr std::array<StrikeSurface, 8> kSurfaces{{
      .how = B::dent,
      .crater = 0.62f,
      .depth = 0.5f,
-     .fresh = 1.7f,
+     .fresh = 1.15f,
      .chips = 2,
      .chip_m = 0.01f,
      .sparks = 9,
@@ -89,7 +90,7 @@ constexpr std::array<StrikeSurface, 8> kSurfaces{{
     {.id = "unknown"},
 }};
 
-constexpr std::array<StrikeRound, 7> kRounds{{
+constexpr std::array<StrikeRound, 9> kRounds{{
     {.id = "round.pellet",
      .crater_m = 0.06f,
      .depth_m = 0.018f,
@@ -152,6 +153,26 @@ constexpr std::array<StrikeRound, 7> kRounds{{
      .melt = 1,
      .glow = {1.0f, 0.62f, 0.15f},
      .glow_keys = 4},
+    {.id = "round.great",
+     .crater_m = 0.6f,
+     .depth_m = 0.05f,
+     .throws = 0.8f,
+     .speed = 6,
+     .hard = 1,
+     .heat_k = 2300,
+     .heat_s = 2.2f,
+     .melt = 1,
+     .glow = {0.3f, 1.0f, 0.25f},
+     .glow_keys = 5},
+    {.id = "round.blast",
+     .crater_m = 0.32f,
+     .depth_m = 0.075f,
+     .throws = 2.4f,
+     .speed = 8,
+     .hard = 1,
+     .heat_k = 1250,
+     .heat_s = 0.9f,
+     .soot = 0.92f},
 }};
 
 float dot3(const double a[3], const double b[3]) {
@@ -169,6 +190,8 @@ constexpr float kGravity = 9.81f;
 constexpr float kPieceLife = 2.6f;  // the shader's kChipLife's longest, s
 // Below this cosine to the normal a round glances off: it leaves no nail standing.
 constexpr float kGlances = 0.3f;
+// The scorch_m a "round.blast" of scale 1 stands for (its soot's reach, across).
+constexpr double kBlastMarkM = 1.5;
 
 }  // namespace
 
@@ -191,6 +214,21 @@ const StrikeRound* strike_round(std::string_view id) {
   return nullptr;
 }
 
+bool strike_blast(const Blast& blast, Strike& s) {
+  Scorch mark;
+  if (!scorch_of(blast, mark)) return false;
+  for (int k = 0; k < 3; ++k) {
+    s.at[k] = mark.at[k];
+    s.normal[k] = mark.normal[k];
+    s.dir[k] = -mark.normal[k];
+  }
+  s.round = strike_round("round.blast");
+  s.scale = static_cast<float>(mark.size_m / kBlastMarkM);
+  s.born_s = mark.born_s;
+  s.seed = blast.seed;
+  return true;
+}
+
 GpuStrike strike_record(const Strike& s, double epoch) {
   const StrikeSurface& f = s.surface ? *s.surface : kSurfaces[0];
   const StrikeRound& r = s.round ? *s.round : kRounds[2];
@@ -207,9 +245,16 @@ GpuStrike strike_record(const Strike& s, double epoch) {
   g.seed = s.seed;
   const bool molten = r.melt > 0.5f;
   g.kind = static_cast<uint32_t>(f.how) | (s.wet ? kStrikeWet : 0u) | (molten ? kStrikeMolten : 0u);
+  // A blast blackens less under water, which is there before its soot.
+  const float soot = std::clamp(r.soot * (s.wet ? 0.35f : 1.0f), 0.0f, 1.0f);
+  g.kind |= static_cast<uint32_t>(soot * 255 + 0.5f) << kStrikeSootAt;
   // No two alike: a fifth either way.
-  const float size = 0.82f + 0.36f * dealt(s.seed, 0x51u);
-  g.radius = r.crater_m * (molten ? 1.0f : f.crater) * size;
+  const float size = (0.82f + 0.36f * dealt(s.seed, 0x51u)) * s.scale;
+  g.radius = r.crater_m *
+             (molten       ? 1.0f
+              : r.soot > 0 ? std::max(f.crater, 0.85f)
+                           : f.crater) *
+             size;
   g.depth = r.depth_m * (molten ? 1.0f : f.depth) * size;
   g.fresh = f.fresh;
   g.floor_y = static_cast<float>(std::max(s.floor_y, -1e6));
@@ -220,13 +265,15 @@ GpuStrike strike_record(const Strike& s, double epoch) {
   const bool stays = r.nail_m > 0 && square > kGlances && dealt(s.seed, 0x9du) < f.sticks;
   g.nail_m = stays ? r.nail_m * (0.7f + 0.6f * dealt(s.seed, 0xa3u)) : 0.0f;
   // Loose ground stops a round softly: nothing there gets hot.
-  g.heat_k = s.wet || (f.how == B::crumble && !molten) ? 0.0f : r.heat_k;
+  // Nor does a blast's moment of fire heat anything but thin metal.
+  const bool cold = s.wet || (!molten && f.how == B::crumble) || (r.soot > 0 && f.how != B::dent);
+  g.heat_k = cold ? 0.0f : r.heat_k;
   g.heat_s = r.heat_s;
   g.chips = std::min(f.chips * r.throws, static_cast<float>(kStrikeChips));
   g.sparks = s.wet ? 0.0f : std::min(f.sparks * r.hard * r.throws, float{kStrikeSparks});
   g.powder = f.powder * std::min(r.throws, 1.0f);
   g.speed = r.speed * f.speed;
-  g.chip_m = 1.5f * f.chip_m * std::sqrt(std::min(r.throws, 1.5f));
+  g.chip_m = 1.5f * f.chip_m * std::sqrt(std::min(r.throws, 3.0f) * s.scale);
   g.over = kPieceLife;
   // The light's way: the one known, else from above and off the face.
   double to[3] = {s.toward[0], s.toward[1], s.toward[2]};

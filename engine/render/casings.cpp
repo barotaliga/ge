@@ -87,6 +87,14 @@ CasingFlight add_casing(Casings& c, const CasingThrow& t, CasingTrace trace, voi
   return f;
 }
 
+void keep_casing(Casings& c, const CasingFlight& f, double born_s) {
+  if (c.added == 0) c.epoch = born_s;
+  GpuCasing& g = c.ring[core::to_size(c.added % c.settings.capacity)];
+  g = f.record;
+  g.born = static_cast<float>(born_s - c.epoch);
+  ++c.added;
+}
+
 void clear_casings(Casings& c) { c.added = c.sent = c.from = 0; }
 
 void prepare_casings(gpu::Device& device, Casings& c, const FrameView& view) {
