@@ -92,10 +92,26 @@ struct Run {
   int noises = 0, casts_heard = 0;  // steps, landings and doors; characters who heard one
   int doors = 0, door_teams = 0, doors_locked = 0, doors_opened = 0,
       uses_refused = 0;  // the level's doors: parts, teams, locked
+  // What can be broken: how many, how many the play broke, how many more one charge each did with
+  // whatever those name, and the things named that nothing answered for.
+  int breakables = 0, broken = 0, blown = 0, unanswered = 0;
   double distance = 0;
   std::string fault, end;  // the fault that stopped it; where the player ended
   gl::Trace path;
 };
+
+// Single player, once all else is counted: a charge of dynamite against everything that breaks.
+void blow_all(sv::RtcwGameRules& r, Run& out) {
+  constexpr int32_t kCharge = 9999, kFrameMs = 50;
+  out.breakables = static_cast<int>(r.breaks.all.size());
+  out.broken = r.breaks.broken;
+  for (const sv::RtcwBreakable& b : r.breaks.all) {
+    sv::rtcw_break_harm(r, b.entity, 0, kCharge, gc::kRtcwDeathDynamite);
+    sv::rtcw_rules_frame(r, r.game.level_time + kFrameMs);
+  }
+  out.blown = r.breaks.broken - out.broken;
+  out.unanswered = r.breaks.unanswered;
+}
 
 // Single player: the nearest living character the player could shoot from its eyes (0: none).
 int foe_of(const sv::RtcwGameRules& r) {
@@ -307,6 +323,7 @@ Run serve_one(const Level& level, double seconds) {
   out.end = "side " + std::to_string(serve->rules.seats[0].team) + ", move type " +
             std::to_string(ps.move_type) + ", at " + to_fixed(ps.origin[0], 0) + " " +
             to_fixed(ps.origin[1], 0) + " " + to_fixed(ps.origin[2], 0);
+  blow_all(serve->rules, out);
   return out;
 }
 
@@ -377,6 +394,11 @@ void report(gl::Lab& lab, gl::LabTable& table, const std::string& name, const ch
              " of them locked or opened only by what names them; characters opened " +
              std::to_string(r.doors_opened) + ", " + std::to_string(r.uses_refused) +
              " uses refused");
+  if (r.breakables > 0)
+    lab.note("rtcw-serve: " + name + ": " + std::to_string(r.breakables) + " things that break, " +
+             std::to_string(r.broken) + " broken in play and " + std::to_string(r.blown) +
+             " more by a charge each; " + std::to_string(r.unanswered) +
+             " things they name that nothing uses yet");
   table.rows.push_back({name, release, r.active ? "yes" : "no", std::to_string(r.snapshots),
                         std::to_string(r.most_entities), std::to_string(r.brush_models),
                         std::to_string(r.spots), std::to_string(r.scripts),
