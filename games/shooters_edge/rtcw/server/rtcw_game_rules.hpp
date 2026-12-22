@@ -56,6 +56,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_frame.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_doors.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
@@ -142,6 +143,7 @@ struct RtcwGameRules {
   }();
   // Single player: the level's doors (rtcw_game_doors.hpp).
   RtcwDoors door_parts;
+  RtcwBreaks breaks;   // single player: what can be broken (rtcw_game_breaks.hpp)
   int32_t noises = 0;  // single player: steps, landings and doors the characters could hear
   // Single player: what each client's body took this frame, and the events told at places.
   std::array<RtcwWounds, kRtcwGameClients> wounds{};

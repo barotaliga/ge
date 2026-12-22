@@ -156,10 +156,10 @@ struct Particles {
   wgpu::BindGroup sim_group, draw_group, light_group, shadows;
   uint32_t p_sim = 0, p_draw = 0;
   uint32_t head = 0;  // the next slot a birth takes
-  // THE LIVE WINDOW the draw covers: `span` slots back from `head` (ring order), the rest known
-  // dead. Each slot's death on the sim's clock (the steps added up), kept as it is written; the
-  // window's tail steps past the slots whose death has come, so a pool with a few live
-  // particles draws a few quads, not `capacity`. A slot dies no later than this (the sim only
+  // THE LIVE WINDOW the sim and the draw cover: `span` slots back from `head` (ring order), the
+  // rest known dead. Each slot's death on the sim's clock (the steps added up), kept as it is
+  // written; the window's tail steps past the slots whose death has come, so a pool with a few live
+  // particles steps and draws a few, not `capacity`. A slot dies no later than this (the sim only
   // ages a particle or ends it early), so nothing live is left out.
   std::vector<double> dies_at;  // capacity, by slot
   double clock = 0;             // the sim's time, the steps added up

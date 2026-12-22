@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
+#include <numeric>
 #include <utility>
 
 namespace ge::brush::app {
@@ -189,10 +191,24 @@ struct Cone {
   double half;
 };
 
+// The cosine of the angle between two cones' axes.
+double axes_cos(const Cone& a, const Cone& b) {
+  return std::clamp(a.axis[0] * b.axis[0] + a.axis[1] * b.axis[1] + a.axis[2] * b.axis[2], -1.0,
+                    1.0);
+}
+
+// `merged`'s half-angle alone, the axis not worked out.
+double merged_half(const Cone& a, const Cone& b) {
+  const double between = std::acos(axes_cos(a, b));
+  if (between + b.half <= a.half) return a.half;
+  if (between + a.half <= b.half) return b.half;
+  const double half = (between + a.half + b.half) / 2;
+  return half >= kPi || between < 1e-9 ? std::max({a.half, b.half, half}) : half;
+}
+
 // The narrowest cone holding both `a` and `b`.
 Cone merged(const Cone& a, const Cone& b) {
-  const double c =
-      std::clamp(a.axis[0] * b.axis[0] + a.axis[1] * b.axis[1] + a.axis[2] * b.axis[2], -1.0, 1.0);
+  const double c = axes_cos(a, b);
   const double between = std::acos(c);
   if (between + b.half <= a.half) return a;
   if (between + a.half <= b.half) return b;
@@ -211,6 +227,45 @@ Cone merged(const Cone& a, const Cone& b) {
   for (int k = 0; k < 3; ++k)
     out.axis[k] = a.axis[k] * std::cos(turn) + perp[k] / pl * std::sin(turn);
   return out;
+}
+
+// `cones` merged two at a time, the pair whose union is narrowest first (of equal ones the first),
+// until `most` are left. A room of bodies and their pieces is dozens of cones to each light, so
+// each cone keeps the later one it would merge with best, and a merge asks again only where its
+// two cones were the answer.
+void merge_narrowest(std::vector<Cone>& cones, size_t most) {
+  struct Partner {
+    double half = std::numeric_limits<double>::max();  // their union's
+    size_t with = 0;
+  };
+  std::vector<Partner> best(cones.size());
+  std::vector<size_t> left(cones.size());  // the cones not merged into another, in order
+  std::iota(left.begin(), left.end(), size_t{0});
+  const auto ask = [&](size_t x) {  // of the cone at place `x` in `left`
+    Partner& b = best[left[x]] = {};
+    for (const size_t j : std::span(left).subspan(x + 1))
+      if (const double half = merged_half(cones[left[x]], cones[j]); half < b.half) b = {half, j};
+  };
+  if (cones.size() > most)
+    for (size_t x = 0; x < left.size(); ++x) ask(x);
+  while (left.size() > most) {
+    const size_t i = *std::ranges::min_element(left, {}, [&](size_t k) { return best[k].half; });
+    const size_t gone = best[i].with;
+    cones[i] = merged(cones[i], cones[gone]);
+    std::erase(left, gone);
+    for (size_t x = 0; x < left.size(); ++x) {
+      const size_t k = left[x];
+      Partner& b = best[k];
+      if (k == i || b.with == i || b.with == gone) {
+        ask(x);
+      } else if (k < i) {
+        const double half = merged_half(cones[k], cones[i]);
+        if (half < b.half || (half == b.half && i < b.with)) b = {half, i};
+      }
+    }
+  }
+  for (size_t x = 0; x < left.size(); ++x) cones[x] = cones[left[x]];
+  cones.resize(left.size());
 }
 
 }  // namespace
@@ -261,22 +316,7 @@ CasterCones caster_cones(const GpuLight& light, std::span<const CasterBox> boxes
     cones.push_back(c);
   }
   // Too many: merge the pair whose union is narrowest, until kCasterCones are left.
-  while (cones.size() > size_t(kCasterCones)) {
-    size_t bi = 0, bj = 1;
-    Cone best{};
-    best.half = 1e30;
-    for (size_t i = 0; i < cones.size(); ++i)
-      for (size_t j = i + 1; j < cones.size(); ++j) {
-        const Cone m = merged(cones[i], cones[j]);
-        if (m.half < best.half) {
-          best = m;
-          bi = i;
-          bj = j;
-        }
-      }
-    cones[bi] = best;
-    cones.erase(cones.begin() + std::ptrdiff_t(bj));
-  }
+  merge_narrowest(cones, size_t(kCasterCones));
   for (int i = 0; i < kCasterCones; ++i) {
     float* w = out.cone[i];
     w[0] = w[1] = w[2] = 0;

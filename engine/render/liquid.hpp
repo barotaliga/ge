@@ -222,7 +222,8 @@ struct Liquids {
     wgpu::Buffer uniform, ripples;
     wgpu::BindGroup group;
     bool hidden = false;
-    bool shown = true;
+    bool shown = true;  // this frame's: not hidden and seen from over its level
+    bool seen = true;   // this frame's: its surface or the air over it may be on the screen
     int next_break = 0;
     double floor = 0;  // m: the lowest its liquid reaches (an eye under it is not in it)
     WadeLook wade;     // its look's (wade_liquids' spacing)

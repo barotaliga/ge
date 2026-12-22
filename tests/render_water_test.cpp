@@ -419,3 +419,86 @@ TEST(a_pool_over_open_air_shows_its_underside_from_below) {
   for (int k = 0; k < 3; ++k) apart += std::abs(int{closed[mid + k]} - int{under[mid + k]});
   CHECK(apart > 6);
 }
+
+// A pool off the screen costs nothing: no copy of the scene, no grid, no shore band; and leaving it
+// out changes no pixel (the picture is the one with the pool hidden).
+TEST(a_pool_behind_the_camera_is_not_drawn) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  constexpr uint32_t kW = 64, kH = 48;
+  ge::gpu::PipelineSet pipelines;
+  r::FrameTargets targets = r::create_targets(d, "test", kW, kH);
+  wgpu::Buffer uniforms =
+      r::make_buffer(d, "test.uniforms", sizeof(r::FrameUniforms), wgpu::BufferUsage::Uniform);
+  wgpu::BindGroupLayout layout = r::frame_layout(d);
+  r::Sky sky;
+  r::create_sky(d, pipelines, sky, uniforms, layout);
+  r::Water water;
+  r::create_water(d, pipelines, water, layout);
+  r::Post post;
+  r::create_post(d, pipelines, post, layout, wgpu::TextureFormat::RGBA8Unorm);
+  CHECK(pipelines.finish(d));
+  ge::gpu::end_load(d);
+  auto frame = r::frame_group(d, layout, uniforms, sky);
+  r::create_water_targets(d, water, targets);
+  gw::World world = sea(8);
+  gw::Body& b = world.bodies[0];
+  b.level = 1;
+  b.box[0] = 246;
+  b.box[1] = 280;
+  b.box[2] = 266;
+  b.box[3] = 300;
+  r::add_water_body(d, water, b);
+  wgpu::BindGroup pg = r::post_group(d, post, targets.hdr_view);
+  r::FrameRecorder rec;
+  rec.init(d, "test.timer", 9);
+  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+  const auto shot = [&](double heading, bool hidden) {
+    water.bodies[0].hidden = hidden;
+    r::FrameView v;
+    v.eye[0] = 256;
+    v.eye[1] = 4;
+    v.eye[2] = 256;
+    v.heading = heading;
+    v.pitch = -0.1;
+    v.sun_elevation = 0.5;
+    v.time_s = 3;
+    r::FrameUniforms staged{};
+    rec.begin_frame(d);
+    r::fill_uniforms(staged, v, kW, kH);
+    d.queue.WriteBuffer(uniforms, 0, &staged, sizeof staged);
+    r::prepare_sky(sky, v);
+    r::prepare_water(d, water, v);
+    wgpu::CommandEncoder e = d.device.CreateCommandEncoder();
+    r::encode_sky_tables(sky, pipelines, rec, e);
+    r::encode_sky(sky, pipelines, rec, e, targets, frame);
+    r::encode_water(water, pipelines, rec, e, targets, frame);
+    r::encode_post(post, pipelines, rec, e, frame, pg, out.view);
+    rec.end_frame(e);
+    wgpu::CommandBuffer c = e.Finish();
+    d.queue.Submit(1, &c);
+    rec.after_submit(d);
+    uint32_t draws = 0;
+    for (int i = 0; i < rec.stats.count; ++i) {
+      const r::PassStat& p = rec.stats.passes[static_cast<size_t>(i)];
+      if (p.name.starts_with("water")) draws += p.draws;
+    }
+    return std::pair{draws, ge::gpu::read_now(d, out).rgba};
+  };
+  int off = 0;
+  for (int k = 0; k < 8; ++k) {
+    const double heading = k * 3.14159265358979 / 4;
+    const auto [dry_draws, dry] = shot(heading, true);
+    const auto [draws, wet] = shot(heading, false);
+    CHECK(dry_draws == 0);
+    CHECK(water.bodies[0].seen == (draws > 0));
+    if (k == 0) CHECK(draws >= 2 && wet != dry);  // looking at it: the copy and the surface
+    if (k == 4) CHECK(draws == 0);                // looking away
+    if (draws > 0) continue;
+    CHECK(wet == dry);
+    ++off;
+  }
+  CHECK(off >= 4);
+  CHECK(d.errors.load() == 0);
+}
