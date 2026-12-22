@@ -19,11 +19,11 @@ namespace ge::render {
 namespace {
 
 constexpr double kTile = water::kRaftTile;
-constexpr int kWarmSteps = 14;                 // the coarse steps a cold heat map is given
-constexpr double kWarmStep = 0.3;              // s: each of them
-constexpr int kStepsMost = 12;                 // steps a frame runs, the rest let go
-constexpr int64_t kMotionEvery = 6;            // steps between two uploads of the melt's motion
-enum StepKind : int { kFirst, kRest, kWarm };  // `Lava::Lake::step_groups`
+constexpr int kWarmSteps = 14;                     // the coarse steps a cold heat map is given
+constexpr double kWarmStep = 0.3;                  // s: each of them
+constexpr int kStepsMost = 12;                     // steps a frame runs, the rest let go
+constexpr int64_t kMotionEvery = 6;                // steps between two uploads of the melt's motion
+enum StepKind : uint8_t { kFirst, kRest, kWarm };  // `Lava::Lake::step_groups`
 
 struct GpuRaft {
   float at[4], turn[4], sink[4], go[4];  // wgsl/lava_rafts.wgsl's RaftRow
@@ -145,8 +145,11 @@ void each_copy(const LavaPool& p, const FrameView& view, double x, double z, F&&
   const double x1 = std::min(p.box[2], view.eye[0] + kLavaBlobReach);
   const double z0 = std::max(p.box[1], view.eye[2] - kLavaBlobReach);
   const double z1 = std::min(p.box[3], view.eye[2] + kLavaBlobReach);
-  for (double cx = wx + std::ceil((x0 - wx) / kTile) * kTile; cx < x1; cx += kTile)
-    for (double cz = wz + std::ceil((z0 - wz) / kTile) * kTile; cz < z1; cz += kTile) f(cx, cz);
+  const auto least = [](double low, double at) {
+    return static_cast<int>(std::ceil((low - at) / kTile));
+  };
+  for (int i = least(x0, wx); wx + i * kTile < x1; ++i)
+    for (int k = least(z0, wz); wz + k * kTile < z1; ++k) f(wx + i * kTile, wz + k * kTile);
 }
 
 void gather_blobs(const Lava::Lake& l, const FrameView& view, double now, LavaPool& p,

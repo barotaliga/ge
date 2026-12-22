@@ -435,12 +435,14 @@ void run(gl::Lab& lab) {
     std::vector<std::string> labels;
     // Drawn every 0.4 s between the moments kept: the lake is stepped by the frames drawn.
     const auto shoot = [&](double from, double to, const std::string& label) {
-      for (double at = from + 0.4; at < to + 0.2; at += 0.4) {
+      const int frames = std::max(1, static_cast<int>(std::ceil((to - from) / 0.4 - 0.5)));
+      for (int k = 1; k <= frames; ++k) {
+        const double at = from + 0.4 * k;
         gr::FrameView over = ls::view_at(ls::kPitX, ls::kLevel + 12, ls::kPitZ, 0.0,
                                          -kPi / 2 + 0.01, 0.1, 2.4, std::min(at, to));
         over.adapt_cd = gr::adapt_for(l, 1.5);
         gl::Picture pic = ls::draw(ds, small, over);
-        if (at + 0.4 >= to + 0.2) pics.push_back(std::move(pic));
+        if (k == frames) pics.push_back(std::move(pic));
       }
       labels.push_back(label);
     };

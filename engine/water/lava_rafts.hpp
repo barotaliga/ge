@@ -24,8 +24,8 @@
 //
 // Deterministic: the same spec, seed, steps and touches give the same rafts to the bit.
 //
-// ge:summary Lava's crust as moving rafts on a turning melt: birth, contact, sinking, bubbles, drops
-// ge:keywords lava crust raft plate rift upwelling convection founder sink bubble burst drop spatter
+// ge:summary Lava's crust as moving rafts on a turning melt: birth, contact, sinking, bubbles
+// ge:keywords lava crust raft plate rift upwelling convection founder sink bubble burst spatter
 // ge:keywords viscous-flow torus tile lava_rafts step_lava touch_lava lava_level lava_stamp pulse
 // ge:skill water
 // ge:test tests/water_lava_rafts_test.cpp

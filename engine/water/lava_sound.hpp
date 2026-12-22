@@ -10,7 +10,7 @@
 //
 // ge:summary Lava's sound: the rumble and hiss of a pool, its crackle, bursts, cracks, a plunge
 // ge:keywords lava sound audio bed rumble hiss crackle burst blast plunge sizzle lava_bed_update
-// ge:keywords hear_lava lava_targets LavaPlace play_lava_event lava-bank
+// ge:keywords hear_lava lava_targets lava_places play_lava_event lava-bank
 // ge:skill water audio
 // ge:test tests/water_lava_sound_test.cpp
 #pragma once
