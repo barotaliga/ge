@@ -17,7 +17,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| gt.0 | 0 Free For All | Q3 leftover; MP refuses it at map start: any g_gametype below 5 or above 8 prints "g_gametype %i is out of range, defaulting to GT_WOLF(5)" and is set to 5 | game | missing | rank 1: MP accepts only 5-8; range clamp missing |
+| gt.0 | 0 Free For All | Q3 leftover; MP refuses it at map start: any g_gametype below 5 or above 8 prints "g_gametype %i is out of range, defaulting to GT_WOLF(5)" and is set to 5 | game | done | `rtcw/server/rtcw_match_settings.hpp` |
 | gt.1 | 1 Tournament | Q3 leftover duel logic (losses counted on team/follow, kicks loser, warmup on two players); unreachable in MP because of the clamp | game | missing | rank 3: dead in MP; listed for completeness |
 | gt.2 | 2 Single Player | the SP game type; in MP it is clamped away; much MP code branches "not single player" (AI casts, ai_marker, props_sparks freed) | game | missing | rank 3: dead in MP |
 | gt.3 | 3 Team Deathmatch | Q3 leftover; clamped away; first team type (team-only rules apply to >= 3) | game | missing | rank 3: dead in MP |
@@ -35,7 +35,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 | world.no_gt_wolf | worldspawn flag 1 NO_GT_WOLF | the map does not support game type 5; once playing, the server prints "Invalid gametype was specified, Restarting" and runs g_gametype 7 then map_restart 10 0 after a 2-frame wait | game | missing | rank 1:  |
 | world.no_stopwatch | worldspawn flag 2 NO_STOPWATCH | map refuses stopwatch; same restart to type 5 | game | missing | rank 2:  |
 | world.no_checkpoint | worldspawn flag 4 NO_CHECKPOINT | map refuses types 7 and 8; same restart to type 5 | game | missing | rank 2:  |
-| world.mp_ammo | MP adjustments at worldspawn | outside SP: venom overheat limit cut to a quarter, dynamite "uses" 0 (it recharges instead), Thompson/Sten/MP40 items each get their own ammo pool apart from the pistols, venom-full next shot 500 ms, panzerfaust fire delay 750 ms, panzerfaust world model multi_pf.md3 | game | missing | rank 1: MP weapon tuning |
+| world.mp_ammo | MP adjustments at worldspawn | outside SP: venom overheat limit cut to a quarter, dynamite "uses" 0 (it recharges instead), Thompson/Sten/MP40 items each get their own ammo pool apart from the pistols, venom-full next shot 500 ms, panzerfaust fire delay 750 ms, panzerfaust world model multi_pf.md3 | game | done | `rtcw/defs/rtcw_mp_weapons.hpp` |
 
 ## Match states (the gamestate cvar) and match flow
 
@@ -72,19 +72,19 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| team.axis | Axis (red team) | team 1; model multi_axis, skins "red<class><n>"; grenade is the Stielhandgranate (potato masher, weapon slot "grenade launcher"); pistol Luger | game | missing | rank 1:  |
-| team.allies | Allies (blue team) | team 2; model multi, skins "blue<class><n>"; grenade is the pineapple; pistol Colt | game | missing | rank 1:  |
-| team.spectator | Spectator | team 3; free fly, follow, scoreboard view; may not vote, call votes, or chat to players | game | missing | rank 1:  |
-| team.pick | auto team pick | joining with no team letter puts you on the smaller team, or on ties the team with the lower score (Allied on full tie) | game | missing | rank 2:  |
+| team.axis | Axis (red team) | team 1; model multi_axis, skins "red<class><n>"; grenade is the Stielhandgranate (potato masher, weapon slot "grenade launcher"); pistol Luger | game | done | `rtcw/defs/rtcw_mp_classes.hpp` |
+| team.allies | Allies (blue team) | team 2; model multi, skins "blue<class><n>"; grenade is the pineapple; pistol Colt | game | done | `rtcw/defs/rtcw_mp_classes.hpp` |
+| team.spectator | Spectator | team 3; free fly, follow, scoreboard view; may not vote, call votes, or chat to players | game | done | `rtcw/server/rtcw_match.hpp` |
+| team.pick | auto team pick | joining with no team letter puts you on the smaller team, or on ties the team with the lower score (Allied on full tie) | game | done | `rtcw/server/rtcw_match.hpp` |
 | team.balance | g_teamForceBalance | refuses a join that makes your team bigger: "The Axis has too many players." / "The Allies have too many players." | game | done | `rtcw/server/rtcw_match.hpp` |
-| team.switch_wait | 30 s team switch wait | after the first spawn, connected over 10 s, changing team within 30 s of entering prints "You must wait %i seconds before joining a new team." | game | missing | rank 2:  |
+| team.switch_wait | 30 s team switch wait | after the first spawn, connected over 10 s, changing team within 30 s of entering prints "You must wait %i seconds before joining a new team." | game | done | `rtcw/server/rtcw_match.hpp` |
 | team.join_limbo | late joiner starts in limbo | a player who joins a team more than 60 s after connecting starts dead in limbo and waits for the next wave | game | done | `rtcw/server/rtcw_match.hpp` |
-| class.soldier | class 0 Soldier | knife, pistol (8+24), 4 grenades, the chosen heavy or SMG weapon with 2 extra mags; only class allowed Mauser/sniper rifle, Panzerfaust, Venom, flamethrower; picks up any weapon | game | missing | rank 1:  |
-| class.medic | class 1 Medic | knife, pistol, team SMG with 1 mag, syringe (10), medkit (health packs), 1 grenade; regenerates health; each medic on a team raises that team's max health by 10 (cap 125) | game | missing | rank 1:  |
+| class.soldier | class 0 Soldier | knife, pistol (8+24), 4 grenades, the chosen heavy or SMG weapon with 2 extra mags; only class allowed Mauser/sniper rifle, Panzerfaust, Venom, flamethrower; picks up any weapon | game | done | `rtcw/defs/rtcw_mp_classes.hpp` |
+| class.medic | class 1 Medic | knife, pistol, team SMG with 1 mag, syringe (10), medkit (health packs), 1 grenade; regenerates health; each medic on a team raises that team's max health by 10 (cap 125) | game | done | `rtcw/defs/rtcw_mp_classes.hpp` |
 | class.engineer | class 2 Engineer | knife, pistol, team SMG with 2 mags, 8 grenades, dynamite, pliers (arm/disarm dynamite, repair MG42) | game | done | `rtcw/server/rtcw_match_mounted.hpp` |
-| class.lieutenant | class 3 Lieutenant | knife, pistol, SMG (MP40, Thompson or Sten; 1 extra mag), binoculars, ammo packs, artillery (binocular-called), smoke grenade (airstrike marker), 1 grenade | game | missing | rank 1:  |
-| class.weapon_choice | spawn weapon numbers | team command's weapon index: 3 MP40, 4 Thompson, 5 Sten, 6 Mauser+sniper rifle, 8 Panzerfaust, 9 Venom (500 rounds), 10 flamethrower (200 fuel); LT above 5 gets the team SMG; invalid gives MP40 (Axis) or Thompson | game | missing | rank 1:  |
-| class.pickup_rules | weapon pickup by class | medics and engineers may only pick up weapons they already carry; lieutenants only MP40, Thompson, Sten; others only when that weapon bank is empty; ammo packs taken by anyone | game | missing | rank 1:  |
+| class.lieutenant | class 3 Lieutenant | knife, pistol, SMG (MP40, Thompson or Sten; 1 extra mag), binoculars, ammo packs, artillery (binocular-called), smoke grenade (airstrike marker), 1 grenade | game | done | `rtcw/defs/rtcw_mp_classes.hpp` |
+| class.weapon_choice | spawn weapon numbers | team command's weapon index: 3 MP40, 4 Thompson, 5 Sten, 6 Mauser+sniper rifle, 8 Panzerfaust, 9 Venom (500 rounds), 10 flamethrower (200 fuel); LT above 5 gets the team SMG; invalid gives MP40 (Axis) or Thompson | game | done | `rtcw/defs/rtcw_mp_classes.hpp` |
+| class.pickup_rules | weapon pickup by class | medics and engineers may only pick up weapons they already carry; lieutenants only MP40, Thompson, Sten; others only when that weapon bank is empty; ammo packs taken by anyone | game | done | `rtcw/defs/rtcw_mp_pickup.hpp` |
 | class.drop | drop secondary weapon | the drop button (soldier and LT) throws the carried two-handed weapon so another can be picked up | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | class.knifeonly | g_knifeonly 1 | everyone spawns with only the knife (engineers keep dynamite and pliers, medics get 20 syringes and medkit); MG42s don't spawn | game | missing | rank 3:  |
 | class.latch | class change takes effect at spawn | a new class, weapon and skin chosen in limbo is latched and applied at the next (non-revive) spawn | game | done | `rtcw/server/rtcw_match.hpp` |
@@ -94,7 +94,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 595 (292 at rank 1, 
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| tool.charge | class charge bar | one recharge timer per player; each class's full charge time is its g_*ChargeTime; spawning resets it to full | game | missing | rank 1:  |
+| tool.charge | class charge bar | one recharge timer per player; each class's full charge time is its g_*ChargeTime; spawning resets it to full | game | done | `rtcw/defs/rtcw_hands.hpp` |
 | tool.medkit | medic health pack | throwing costs a quarter of g_medicChargeTime; drops a "Med Health" item that sinks away after about 31 s; teammates (not medics) picking it up give the medic 1 point every 4th pickup | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | tool.medic_regen | medic regeneration | medics carry a regen powerup: +3 health/s up to max, then +2/s up to 112% of max; others above max lose 1/s | game | done | `rtcw/server/rtcw_match.hpp` |
 | tool.syringe | syringe revive | stabbing a dead teammate within 48 units respawns them where they lie at half their max health, keeping their weapons and ammo; 2 points; "You have been revived by %s!"; revive sound; 2.1 s locked getting up (fast with g_fastres) | game | done | `rtcw/server/rtcw_match_tools.hpp` |
@@ -161,7 +161,7 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| cvar.sv_cheats | sv_cheats "" (game reads) | the game reads the engine's cheat state to allow give, god, noclip and the rest | game | missing | rank 1: cheat gate |
+| cvar.sv_cheats | sv_cheats "" (game reads) | the game reads the engine's cheat state to allow give, god, noclip and the rest | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
 | cvar.gamename | gamename (SI R) | the game version string ("RTCW-MP" family) in serverinfo | game | done | rtcw/net/rtcw_serve |
 | cvar.gamedate | gamedate (R) | build date of the game module | game | missing | rank 3:  |
 | cvar.g_restarted | g_restarted "0" (R) | set while a warmup-ending map_restart runs so the warmup is not entered again | game | missing | rank 2:  |
@@ -188,16 +188,16 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cvar.g_warmup | g_warmup "20" (A announce) | warmup countdown seconds (minimum 5) | game | done | rank 1: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.g_doWarmup | g_doWarmup "0" (announce) | Q3 warmup switch, unused by the Wolf state machine | game | missing | rank 3:  |
 | cvar.g_warmupLatch | g_warmupLatch "1" | registered, unused | game | missing | rank 3:  |
-| cvar.g_nextTimeLimit | g_nextTimeLimit "0" (WI) | stopwatch: round 2's time limit | game | missing | rank 1:  |
-| cvar.g_currentRound | g_currentRound "0" (WI) | stopwatch round 0 or 1 | game | missing | rank 1:  |
+| cvar.g_nextTimeLimit | g_nextTimeLimit "0" (WI) | stopwatch: round 2's time limit | game | done | `rtcw/server/rtcw_match_round.hpp` |
+| cvar.g_currentRound | g_currentRound "0" (WI) | stopwatch round 0 or 1 | game | done | `rtcw/server/rtcw_match_round.hpp` |
 | cvar.g_altStopwatchMode | g_altStopwatchMode "0" (A announce) | swap sides at every restart instead of only in round 2 | game | missing | rank 3:  |
-| cvar.gamestate | gamestate "-1" (WI R) | the match state, see Match states | game | missing | rank 1:  |
+| cvar.gamestate | gamestate "-1" (WI R) | the match state, see Match states | game | done | `rtcw/server/rtcw_match_stage.hpp` |
 | cvar.g_noTeamSwitching | g_noTeamSwitching "0" (A announce) | tournament mode: no team changes while playing ("You cannot switch during a match, please wait until the round ends."), waiting-for-players and start_match | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.g_showHeadshotRatio | g_showHeadshotRatio "0" | prints "Headshot Ratio = ..." every frame when on | game | missing | rank 3:  |
 | cvar.g_userTimeLimit | g_userTimeLimit "0" | admin override of the script's round time (minutes) | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.g_userAlliedRespawnTime | g_userAlliedRespawnTime "0" | admin override (seconds) of the script's Allied wave time | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.g_userAxisRespawnTime | g_userAxisRespawnTime "0" | admin override (seconds) of the script's Axis wave time | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
-| cvar.g_swapteams | g_swapteams "0" (R) | set by swap_teams; makes the next restart swap every player | game | missing | rank 2:  |
+| cvar.g_swapteams | g_swapteams "0" (R) | set by swap_teams; makes the next restart swap every player | game | done | `rtcw/server/rtcw_match_stage.hpp` |
 | cvar.g_log | g_log "" (A) | log file name; empty prints "Not logging to disk." | game | missing | rank 2:  |
 | cvar.g_logSync | g_logSync "0" (A) | flush the log on every write | game | missing | rank 3:  |
 | cvar.g_password | g_password "" (U) | join password; also sets g_needpass; wrong one refused "Invalid password" ("none" counts as empty) | game | missing | rank 2:  |
@@ -224,7 +224,7 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 | cvar.g_listEntity | g_listEntity "0" | set to 1 to print every entity slot's classname once | game | missing | rank 3:  |
 | cvar.g_complaintlimit | g_complaintlimit "3" (A announce) | team-kill complaints before the killer is kicked ("kicked after too many complaints.") | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
 | cvar.g_maxlives | g_maxlives "0" (A L SI announce) | lives per player per round (0 unlimited) | game | done | rank 2: `rtcw/server/rtcw_match_settings.hpp` |
-| cvar.g_voiceChatsAllowed | g_voiceChatsAllowed "4" (A) | voice chats per ~30 s before "Spam Protection: VoiceChat ignored"; 0 forbids voice chats | game | missing | rank 2:  |
+| cvar.g_voiceChatsAllowed | g_voiceChatsAllowed "4" (A) | voice chats per ~30 s before "Spam Protection: VoiceChat ignored"; 0 forbids voice chats | game | done | `rtcw/server/rtcw_match_talk.hpp` |
 | cvar.g_alliedmaxlives | g_alliedmaxlives "0" (L SI announce) | Allied lives per player | game | missing | rank 3:  |
 | cvar.g_axismaxlives | g_axismaxlives "0" (L SI announce) | Axis lives per player | game | missing | rank 3:  |
 | cvar.g_fastres | g_fastres "0" (A announce) | fast revive: no get-up lock, shorter protection | game | missing | rank 3:  |
@@ -284,32 +284,32 @@ Flags in the "thing" column: SI serverinfo, L latch, A archive, R read-only, C c
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| cmd.say | say <text> | chat to all (green); logged "say:"; spectators reach only spectators in Wolf types | game | missing | rank 1:  |
-| cmd.say_team | say_team <text> | team chat (cyan) with the sender's location "(name) (location): "; logged "sayteam:" | game | missing | rank 1:  |
-| cmd.say_limbo | MP: say_limbo <text> | chat from the limbo panel, sent as "lchat"; logged "say_limbo:" | game | missing | rank 2:  |
-| cmd.vsay | MP: vsay <id> | voice chat to all: plays the named voice line with text; throttled by g_voiceChatsAllowed | game | missing | rank 1:  |
-| cmd.vsay_team | MP: vsay_team <id> | voice chat to the team | game | missing | rank 1:  |
-| cmd.tell | tell <clientnum> <text> | private message (magenta) "[name]: " (with location to a teammate), echoed to the sender; logged "tell:" | game | missing | rank 2:  |
-| cmd.score | score | asks for the scoreboard | game | missing | rank 1:  |
+| cmd.say | say <text> | chat to all (green); logged "say:"; spectators reach only spectators in Wolf types | game | done | `rtcw/server/rtcw_match_talk.hpp` |
+| cmd.say_team | say_team <text> | team chat (cyan) with the sender's location "(name) (location): "; logged "sayteam:" | game | done | `rtcw/server/rtcw_match_talk.hpp` |
+| cmd.say_limbo | MP: say_limbo <text> | chat from the limbo panel, sent as "lchat"; logged "say_limbo:" | game | done | `rtcw/server/rtcw_match_talk.hpp` |
+| cmd.vsay | MP: vsay <id> | voice chat to all: plays the named voice line with text; throttled by g_voiceChatsAllowed | game | done | `rtcw/server/rtcw_match_talk.hpp` |
+| cmd.vsay_team | MP: vsay_team <id> | voice chat to the team | game | done | `rtcw/server/rtcw_match_talk.hpp` |
+| cmd.tell | tell <clientnum> <text> | private message (magenta) "[name]: " (with location to a teammate), echoed to the sender; logged "tell:" | game | done | `rtcw/server/rtcw_match_talk.hpp` |
+| cmd.score | score | asks for the scoreboard | game | done | `rtcw/server/rtcw_match_round.hpp` |
 | cmd.team | team <r or b or s or red or blue or spectator or follow1 or follow2 or scoreboard> [class weapon pistol grenade skin] | join a team and latch class (0-3), weapon, grenade and skin numbers; no argument prints "Red team"/"Blue team"/"Free team"/"Spectator team"; allowed during intermission | game | done | `rtcw/server/rtcw_match.hpp` |
-| cmd.give | give <all or health or weapons or holdable or ammo or allammo N or armor or keys or item name> [N] | cheat: weapons gives every MP weapon, ammo 9999 each (or N to the current), armor does nothing in MP | game | missing | rank 2:  |
-| cmd.god | god | cheat toggle; prints "godmode ON"/"godmode OFF" | game | missing | rank 2:  |
-| cmd.nofatigue | nofatigue | cheat toggle: stamina never drains; "nofatigue ON"/"nofatigue OFF" | game | missing | rank 2:  |
-| cmd.notarget | notarget | cheat toggle; "notarget ON"/"notarget OFF" | game | missing | rank 3:  |
-| cmd.noclip | noclip | cheat toggle; "noclip ON"/"noclip OFF" | game | missing | rank 2:  |
+| cmd.give | give <all or health or weapons or holdable or ammo or allammo N or armor or keys or item name> [N] | cheat: weapons gives every MP weapon, ammo 9999 each (or N to the current), armor does nothing in MP | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
+| cmd.god | god | cheat toggle; prints "godmode ON"/"godmode OFF" | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
+| cmd.nofatigue | nofatigue | cheat toggle: stamina never drains; "nofatigue ON"/"nofatigue OFF" | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
+| cmd.notarget | notarget | cheat toggle; "notarget ON"/"notarget OFF" | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
+| cmd.noclip | noclip | cheat toggle; "noclip ON"/"noclip OFF" | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
 | cmd.kill | kill | suicide (only while playing, not in limbo) | game | done | `rtcw/server/rtcw_match.hpp` |
-| cmd.levelshot | levelshot | cheat; needs g_gametype 0 ("Must be in g_gametype 0 for levelshot"), so unusable in MP | game | missing | rank 3:  |
+| cmd.levelshot | levelshot | cheat; needs g_gametype 0 ("Must be in g_gametype 0 for levelshot"), so unusable in MP | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
 | cmd.follow | follow <name or num> | spectate a player (not a spectator or a limbo player); no argument stops following | game | done | `rtcw/server/rtcw_match.hpp` |
-| cmd.follownext | follownext | follow the next player (limbo players only cycle living teammates) | game | missing | rank 1:  |
-| cmd.followprev | followprev | follow the previous player | game | missing | rank 1:  |
-| cmd.where | where | prints your origin | game | missing | rank 3:  |
+| cmd.follownext | follownext | follow the next player (limbo players only cycle living teammates) | game | done | `rtcw/server/rtcw_match.hpp` |
+| cmd.followprev | followprev | follow the previous player | game | done | `rtcw/server/rtcw_match.hpp` |
+| cmd.where | where | prints your origin | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
 | cmd.callvote | callvote <what> [arg] | starts a vote, see Votes | game | done | `rtcw/server/rtcw_match_votes.hpp` |
 | cmd.vote | vote <yes or no> | casts a vote; while a complaint is pending it answers the complaint instead | game | done | `rtcw/server/rtcw_match_votes.hpp` |
-| cmd.gc | gc <clientnum> <order> | sends a canned order as a tell: 0 "hold your position", 1 "hold this position", 2 "come here", 3 "cover me", 4 "guard location", 5 "search and destroy", 6 "report" | game | missing | rank 3:  |
-| cmd.setviewpos | setviewpos x y z yaw | cheat teleport; "usage: setviewpos x y z yaw" | game | missing | rank 3:  |
-| cmd.entitycount | entitycount | cheat; prints entity count and AI kill counts | game | missing | rank 3:  |
+| cmd.gc | gc <clientnum> <order> | sends a canned order as a tell: 0 "hold your position", 1 "hold this position", 2 "come here", 3 "cover me", 4 "guard location", 5 "search and destroy", 6 "report" | game | done | `rtcw/server/rtcw_match_talk.hpp` |
+| cmd.setviewpos | setviewpos x y z yaw | cheat teleport; "usage: setviewpos x y z yaw" | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
+| cmd.entitycount | entitycount | cheat; prints entity count and AI kill counts | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
 | cmd.setspawnpt | MP: setspawnpt <n> | chooses which objective's spawn area to use (limbo map choice) | game | done | `rtcw/server/rtcw_match.hpp` |
-| cmd.unknown | unknown command reply | anything else prints "unknown cmd %s"; all but say/team/tell/score/team are ignored during intermission | game | missing | rank 3:  |
+| cmd.unknown | unknown command reply | anything else prints "unknown cmd %s"; all but say/team/tell/score/team are ignored during intermission | game | done | `rtcw/server/rtcw_game_rules.hpp` |
 
 ## Server console commands (game module)
 
@@ -469,17 +469,17 @@ Damage is per bullet or per blast (MP table; SP values in brackets). Spread is M
 | wp.sten | Sten | silenced SMG for soldier/LT (either team): 14 damage [10]; 32 clip; reload 3.1 s; 110 ms; overheats (heat 700, cool 300); spread 200; own ammo pool | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
 | wp.mauser | Mauser rifle | soldier (weapon choice 6): 80 damage [20]; 10 clip, 10 reserve at spawn (max 50); 1.2 s between shots; spread 2000 unscoped | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
 | wp.sniperrifle | Sniper scope (scoped Mauser) | soldier with the Mauser: 80 damage [55]; 1.7 s between shots; spread 700; view sways while zoomed; muzzle kick after the shot | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
-| wp.panzerfaust | Panzerfaust | soldier: rocket 400 damage and 400 blast radius [100/120]; 4 rockets at spawn; 750 ms fire delay, 2 s between; soldier charge bar gates it; shakes the ground | game | missing | rank 1:  |
+| wp.panzerfaust | Panzerfaust | soldier: rocket 400 damage and 400 blast radius [100/120]; 4 rockets at spawn; 750 ms fire delay, 2 s between; soldier charge bar gates it; shakes the ground | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
 | wp.venom | Venom | soldier: rotary gun 20 damage [12]; 500 round belt; spins up 750 ms; 45 ms between shots; overheats (MP limit a quarter of SP's) | game | done | `rtcw/defs/rtcw_mp_shots.hpp` |
 | wp.flamethrower | Flamethrower | soldier: 200 fuel; flame chunks collide on the server; range 2500 in MP (850 SP); does not work underwater; sets players burning | game | missing | rank 1:  |
-| wp.grenade_axis | Stielhandgranate (Axis grenade) | 250 damage, blast radius 250 [100/150]; cookable fuse, thrown or dropped on death if held; soldiers 4, engineers 8, medics/LT 1 | game | missing | rank 1:  |
-| wp.grenade_allied | Pineapple grenade (Allied) | same numbers as the Axis grenade [80] | game | missing | rank 1:  |
+| wp.grenade_axis | Stielhandgranate (Axis grenade) | 250 damage, blast radius 250 [100/150]; cookable fuse, thrown or dropped on death if held; soldiers 4, engineers 8, medics/LT 1 | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
+| wp.grenade_allied | Pineapple grenade (Allied) | same numbers as the Axis grenade [80] | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
 | wp.dynamite | Dynamite | engineer: thrown "Dynamite is set, but NOT armed!"; unarmed sinks away after 15 s; armed fuse 30 s; 600 damage, radius 600; cannot be shot in MP | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
 | wp.pliers | Pliers | engineer: arm/disarm dynamite, repair MG42 (see Class tools) | game | done | `rtcw/server/rtcw_match_mounted.hpp` |
 | wp.syringe | Syringe | medic: revive (10 per life, refunded on a miss) | game | done | `rtcw/server/rtcw_match_tools.hpp` |
 | wp.medkit | Medkit (health packs) | medic: throws "Med Health" packs on charge | game | done | `rtcw/server/rtcw_match_items.hpp` |
 | wp.ammo | Ammo packs | lieutenant: throws "Ammo Pack" on charge | game | done | `rtcw/server/rtcw_match_items.hpp` |
-| wp.binoculars | Binoculars | lieutenant: zoom view; artillery call target | game | missing | rank 1:  |
+| wp.binoculars | Binoculars | lieutenant: zoom view; artillery call target | game | done | `rtcw/server/rtcw_match_strikes.hpp` |
 | wp.arty | Artillery call | lieutenant: binocular-aimed artillery (see Class tools) | game | done | `rtcw/server/rtcw_match_strikes.hpp` |
 | wp.smoke | Smoke grenade (airstrike marker) | lieutenant: marks the airstrike spot; 140 damage if it lands on someone | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
 | wp.headshot | headshots | pistols, SMGs, Mauser and sniper hit the head for double damage, at least 50; first headshot knocks the helmet off; any hit over 190 gibs at once in MP | game | done | `rtcw/server/rtcw_match_harm.hpp` |
@@ -489,20 +489,20 @@ Damage is per bullet or per blast (MP table; SP values in brackets). Spread is M
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
-| move.speeds | run, sprint and crouch speed | g_speed 320 times the run scale 0.8; sprint 1.1; crouch 0.25 (set at every spawn) | game | missing | rank 1:  |
-| move.sprint | stamina and sprint | sprint while moving and not crouched drains the stamina bar (max 20000) at 5000 per second in MP; it refills at 500 per second, 1000 per second above 5000 | game | missing | rank 1:  |
-| move.sprint_powerup | stamina powerup | the no-fatigue powerup is spent first while sprinting and doubles recharge | game | missing | rank 2:  |
-| move.jump_cost | jump costs stamina in MP | each jump takes 2500 stamina; a new jump is refused within 850 ms of the last | game | missing | rank 1:  |
-| move.heavy_slow | heavy weapons slow you | holding the Venom or Panzerfaust halves speed; the flamethrower cuts it to 70% (only while held) | game | missing | rank 1:  |
-| move.lean | leaning | lean left/right up to 28 units over 200 ms (back in 300 ms), stopped by walls; no strafing while leaned; not while firing or throwing dynamite; grenades can't be thrown leaning | game | missing | rank 1:  |
+| move.speeds | run, sprint and crouch speed | g_speed 320 times the run scale 0.8; sprint 1.1; crouch 0.25 (set at every spawn) | game | done | `rtcw/defs/rtcw_move.hpp` |
+| move.sprint | stamina and sprint | sprint while moving and not crouched drains the stamina bar (max 20000) at 5000 per second in MP; it refills at 500 per second, 1000 per second above 5000 | game | done | `rtcw/defs/rtcw_move.hpp` |
+| move.sprint_powerup | stamina powerup | the no-fatigue powerup is spent first while sprinting and doubles recharge | game | done | `rtcw/defs/rtcw_move.hpp` |
+| move.jump_cost | jump costs stamina in MP | each jump takes 2500 stamina; a new jump is refused within 850 ms of the last | game | done | `rtcw/defs/rtcw_move.hpp` |
+| move.heavy_slow | heavy weapons slow you | holding the Venom or Panzerfaust halves speed; the flamethrower cuts it to 70% (only while held) | game | done | `rtcw/defs/rtcw_move.hpp` |
+| move.lean | leaning | lean left/right up to 28 units over 200 ms (back in 300 ms), stopped by walls; no strafing while leaned; not while firing or throwing dynamite; grenades can't be thrown leaning | game | done | `rtcw/defs/rtcw_move.hpp` |
 | move.lock | locked while getting up | a revived player is frozen (2.1 s get-up) and limbo players can't move | game | done | `rtcw/server/rtcw_match.hpp` |
 | move.limbo | limbo movement | a limbo player has no body; their view follows a teammate | game | done | `rtcw/server/rtcw_match.hpp` |
-| move.pistol_semi | semi-automatic pistols | in MP the Luger and Colt refire as fast as the trigger is released and pressed (within 150 ms of the cycle) | game | missing | rank 2:  |
-| move.panzer_charge | Panzerfaust needs a full bar | it won't fire until the soldier (or LT) charge time has passed since the last class use; after firing, Panzerfaust, smoke and dynamite switch away (no ammo event) | game | missing | rank 1:  |
-| move.panzer_spinup | Panzerfaust spin-up | MP adds a spin-up sound and a 750 ms fire delay | game | missing | rank 2:  |
-| move.zoom_fire | LT fires while zoomed | zoomed binoculars in MP make the fire button call artillery (500 ms delay) instead of being ignored | game | missing | rank 1:  |
-| move.sniper_kick | rifle spread after a shot | the scoped rifle's aim spread jumps to full after each MP shot and centre-view is blocked for 1 s | game | missing | rank 2:  |
-| move.dynamite_timer | dynamite in hand | the dynamite timer starts at 5 s minimum in MP (SP counts up from 0) | game | missing | rank 3:  |
+| move.pistol_semi | semi-automatic pistols | in MP the Luger and Colt refire as fast as the trigger is released and pressed (within 150 ms of the cycle) | game | done | `rtcw/defs/rtcw_hands.hpp` |
+| move.panzer_charge | Panzerfaust needs a full bar | it won't fire until the soldier (or LT) charge time has passed since the last class use; after firing, Panzerfaust, smoke and dynamite switch away (no ammo event) | game | done | `rtcw/defs/rtcw_hands.hpp` |
+| move.panzer_spinup | Panzerfaust spin-up | MP adds a spin-up sound and a 750 ms fire delay | game | done | `rtcw/defs/rtcw_hands.hpp` |
+| move.zoom_fire | LT fires while zoomed | zoomed binoculars in MP make the fire button call artillery (500 ms delay) instead of being ignored | game | done | `rtcw/defs/rtcw_hands.hpp` |
+| move.sniper_kick | rifle spread after a shot | the scoped rifle's aim spread jumps to full after each MP shot and centre-view is blocked for 1 s | game | done | `rtcw/defs/rtcw_hands.hpp` |
+| move.dynamite_timer | dynamite in hand | the dynamite timer starts at 5 s minimum in MP (SP counts up from 0) | game | done | `rtcw/defs/rtcw_hands.hpp` |
 | move.flame_range | flamethrower range | 2500 in MP, 850 in SP | game | missing | rank 2:  |
 
 ## Spawn table: multiplayer-only and multiplayer-different entities
@@ -512,11 +512,11 @@ Only classnames that exist only in the MP game, or that the MP game spawns or ru
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| ent.team_CTF_redspawn | team_CTF_redspawn | Axis respawn point used after the first spawn; spawnflags INVULNERABLE and STARTACTIVE; faces its target; using it toggles it on and off (scripts move spawns forward) | game | missing | rank 1: our q3 module spawns the Q3 CTF classname only as CTF |
-| ent.team_CTF_bluespawn | team_CTF_bluespawn | Allied respawn point, as the Axis one | game | missing | rank 1:  |
+| ent.team_CTF_redspawn | team_CTF_redspawn | Axis respawn point used after the first spawn; spawnflags INVULNERABLE and STARTACTIVE; faces its target; using it toggles it on and off (scripts move spawns forward) | game | done | `rtcw/server/rtcw_match_spots.hpp` |
+| ent.team_CTF_bluespawn | team_CTF_bluespawn | Allied respawn point, as the Axis one | game | done | `rtcw/server/rtcw_match_spots.hpp` |
 | ent.team_CTF_redplayer | team_CTF_redplayer | Axis initial spawn point for the round's first spawn; STARTDISABLED flag; toggled by use | game | done | `rtcw/server/rtcw_game_bodies.hpp` |
 | ent.team_CTF_blueplayer | team_CTF_blueplayer | Allied initial spawn point, as the Axis one | game | done | `rtcw/server/rtcw_game_bodies.hpp` |
-| ent.team_WOLF_objective | team_WOLF_objective | a spawn area a player can pick in the limbo menu; key "description" (default "WARNING: No objective description set"); its place and team go into the spawn-target config strings, at most 16 | game | missing | rank 1:  |
+| ent.team_WOLF_objective | team_WOLF_objective | a spawn area a player can pick in the limbo menu; key "description" (default "WARNING: No objective description set"); its place and team go into the spawn-target config strings, at most 16 | game | done | `rtcw/server/rtcw_match_spots.hpp` |
 | ent.team_WOLF_checkpoint | team_WOLF_checkpoint | a capturable flag on a pole; spawnflags SPAWNPOINT, CP_HOLD, AXIS_ONLY, ALLIED_ONLY; needs a scriptname (error otherwise); touching it swings it to your team with a sound ("noise", default door6_open); fires axis_capture/allied_capture; the spawnpoint kind toggles the spawns it targets | game | done | `rtcw/server/rtcw_match_flags.hpp` |
 | ent.info_player_checkpoint | info_player_checkpoint | MP-only spawn point owned by a checkpoint flag: active for whichever team holds it | game | missing | rank 1:  |
 | ent.trigger_objective_info | trigger_objective_info | a brush round an objective: spawnflags AXIS_OBJECTIVE, ALLIED_OBJECTIVE; key "track" (mandatory, error otherwise) is the name the HUD shows when you stand in it ("You are near ..."); key "score"; at most 16; puts an explosive indicator on the map when it guards a dynamite target | game | done | `rtcw/server/rtcw_match_grounds.hpp` |
@@ -601,21 +601,21 @@ Text in square brackets [lof] and [lon] inside the original strings are translat
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| msg.join.axis | cp "%s joined the Axis team." | to everyone when a player joins the Axis | game | missing | rank 1:  |
-| msg.join.allies | cp "%s joined the Allied team." | to everyone when a player joins the Allies | game | missing | rank 1:  |
-| msg.join.spec | cp "%s joined the spectators." | to everyone when a player goes to spectate | game | missing | rank 1:  |
+| msg.join.axis | cp "%s joined the Axis team." | to everyone when a player joins the Axis | game | done | `rtcw/server/rtcw_match.hpp` |
+| msg.join.allies | cp "%s joined the Allied team." | to everyone when a player joins the Allies | game | done | `rtcw/server/rtcw_match.hpp` |
+| msg.join.spec | cp "%s joined the spectators." | to everyone when a player goes to spectate | game | done | `rtcw/server/rtcw_match.hpp` |
 | msg.join.battle | cp "%s joined the battle." | to everyone when a player joins a free team | game | missing | rank 3:  |
-| msg.connected | print "%s connected" | to everyone on a new connection | game | missing | rank 1:  |
-| msg.entered | print "%s entered the game" | to everyone when a player is in | game | missing | rank 1:  |
-| msg.renamed | print "%s renamed to %s" | to everyone on a name change | game | missing | rank 1:  |
+| msg.connected | print "%s connected" | to everyone on a new connection | game | not-taken | nobody sees it: the condition it is printed under cannot hold in this game |
+| msg.entered | print "%s entered the game" | to everyone when a player is in | game | not-taken | nobody sees it: the condition it is printed under cannot hold in this game |
+| msg.renamed | print "%s renamed to %s" | to everyone on a name change | game | done | `rtcw/server/rtcw_game_rules.hpp` |
 | msg.banned | "You are banned from this server." | connection refused by the IP filter | game | missing | rank 1:  |
 | msg.maxlives_ban | "Max Lives Enforcement Temp Ban" | connection refused to a player who left after using up their lives (g_enforcemaxlives) | game | missing | rank 2:  |
 | msg.password | "Invalid password" | connection refused for g_password | game | missing | rank 1:  |
-| msg.cheats | print "Cheats are not enabled on this server." | a cheat command without sv_cheats | game | missing | rank 1:  |
-| msg.alive | print "You must be alive to use this command." | a command that needs a living player | game | missing | rank 2:  |
-| msg.setviewpos | print "usage: setviewpos x y z yaw" | wrong arguments | game | missing | rank 3:  |
+| msg.cheats | print "Cheats are not enabled on this server." | a cheat command without sv_cheats | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
+| msg.alive | print "You must be alive to use this command." | a command that needs a living player | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
+| msg.setviewpos | print "usage: setviewpos x y z yaw" | wrong arguments | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
 | msg.inactive | cp "Ten seconds until inactivity drop!" | g_inactivity warning | game | missing | rank 2:  |
-| msg.cvar_change | print "Server: %s changed to %s" | to everyone when an announced server cvar changes | game | missing | rank 1:  |
+| msg.cvar_change | print "Server: %s changed to %s" | to everyone when an announced server cvar changes | game | done | `rtcw/server/rtcw_match_settings.hpp` |
 | msg.timelimit | print "Timelimit hit." | the round ends on time | game | done | `rtcw/server/rtcw_match_round.hpp` |
 | msg.fraglimit | print "Red hit the fraglimit." / "Blue hit the fraglimit." / "%s hit the fraglimit." | Q3 leftovers for the non-Wolf types | game | missing | rank 3:  |
 | msg.capturelimit | print "Red hit the capturelimit." / "Blue hit the capturelimit." | Q3 leftovers | game | missing | rank 3:  |
@@ -634,22 +634,22 @@ Text in square brackets [lof] and [lon] inside the original strings are translat
 | msg.dyn.disarmed | cp "Axis engineer disarmed the Dynamite!" / "Allied engineer disarmed the Dynamite!" | to everyone when dynamite is defused | game | done | `rtcw/server/rtcw_match_tools.hpp` |
 | msg.team.locked | cp "You cannot switch during a match, please wait until the round ends." | g_noTeamSwitching refuses a switch | game | done | `rtcw/server/rtcw_match.hpp` |
 | msg.team.full | cp "The Axis has too many players." / "The Allies have too many players." | team balance refuses a join (g_teamForceBalance) | game | done | `rtcw/server/rtcw_match.hpp` |
-| msg.team.lives | cp "You can't switch teams because you are out of lives." | max lives | game | missing | rank 2:  |
-| msg.team.wait | cp "You must wait %i seconds before joining a new team." | team switch too soon (yellow) | game | missing | rank 2:  |
+| msg.team.lives | cp "You can't switch teams because you are out of lives." | max lives | game | done | `rtcw/server/rtcw_match.hpp` |
+| msg.team.wait | cp "You must wait %i seconds before joining a new team." | team switch too soon (yellow) | game | done | `rtcw/server/rtcw_match.hpp` |
 | msg.start_match | print "g_noTeamSwitching not activated." / "Not enough playing clients to start match." / "Match is already in progress." | answers to the start_match command | game | done | `rtcw/server/rtcw_match_stage.hpp` |
 | msg.swap | print "Match must be in progress to swap teams." | swap_teams refused | game | done | `rtcw/server/rtcw_match_stage.hpp` |
 | msg.team_print | print "Blue team" / "Red team" / "Free team" / "Spectator team" | answer to team with no argument | game | missing | rank 2:  |
 | msg.vote.* | print "Voting not enabled on this server.", "A vote is already in progress.", "You have called the maximum number of votes.", "Not allowed to call a vote as spectator.", "Invalid vote string.", "Vote commands are: map_restart, nextmap, start_match, swap_teams, reset_match, map <mapname>, g_gametype <n>, kick <player>, clientkick <clientnum>", "Voting for %s disabled on this server", "Invalid gametype.", "nextmap not set.", "Client not on server.", "%s called a vote.", "No vote in progress.", "Vote already cast.", "Not allowed to vote as spectator.", "Vote cast.", "Vote passed.", "Vote failed." | the vote prints (see Votes) | game | done | `rtcw/server/rtcw_match_votes.hpp` |
 | msg.complaint | print "Warning: Complaint filed against you. (%d until kicked)" | to a team killer after a complaint | game | done | `rtcw/server/rtcw_match_votes.hpp` |
-| msg.voicespam | print "Spam Protection: VoiceChat ignored" | voice chat flood | game | missing | rank 2:  |
-| msg.unknown_cmd | print "unknown cmd %s" | a client command the game does not know | game | missing | rank 1:  |
-| msg.levelshot | print "Must be in g_gametype 0 for levelshot" | levelshot refused | game | missing | rank 3:  |
+| msg.voicespam | print "Spam Protection: VoiceChat ignored" | voice chat flood | game | done | `rtcw/server/rtcw_match_talk.hpp` |
+| msg.unknown_cmd | print "unknown cmd %s" | a client command the game does not know | game | done | `rtcw/server/rtcw_game_rules.hpp` |
+| msg.levelshot | print "Must be in g_gametype 0 for levelshot" | levelshot refused | game | done | `rtcw/server/rtcw_game_cheats.hpp` |
 | msg.svcmd | "Bad client slot: %i", "Client %i is not active", "User %s is not on the server", "Client %i is not connected", "Usage:  addip <ip-mask>", "Usage:  removeip <ip-mask>", "Removed.", "Didn't find %s.", "Bad filter address: %s", "IP filter list is full", "MaxLives GUID filter list is full" | server console command answers | game | missing | rank 1:  |
 | msg.server_say | print "server: %s" | the console's say | game | missing | rank 1:  |
 | msg.init | "------- Game Initialization -------", "gamename: %s", "gamedate: %s", "Not logging to disk.", "WARNING: Couldn't open logfile: %s", "%i items registered", "Gametype changed, clearing session data.", "==== ShutdownGame ====", "EnforceMaxLives-Cleared GUID List" | server console at start and end of a map | game | missing | rank 3:  |
 | msg.headshots | "Headshot Ratio = %2.2f percent, made = %i, missed = %i" | server console at shutdown | game | missing | rank 3:  |
 | msg.log | log lines InitGame:, ShutdownGame:, Warmup:, ClientConnect:, ClientBegin:, ClientDisconnect:, ClientUserinfoChanged:, Kill: (killer, victim, means), Item:, say:, sayteam:, say_limbo:, tell:, vtell:, Exit:, ExitLevel: executed, red:%i blue:%i, score: ... ping: ... client: ..., EnforceMaxLives-GUID: | the g_log file's lines | game | missing | rank 2:  |
-| msg.announce | cp from wm_announce, target_print | map-driven centre prints | game | missing | rank 1:  |
+| msg.announce | cp from wm_announce, target_print | map-driven centre prints | game | done | `rtcw/server/rtcw_match_script.hpp` |
 | msg.mapwarn | "%s doesn't have a spawn function", "func_train without a target at %s", "Train corner at %s without a target", "path_corner with no targetname at %s", "sniper_brush at %s without a target", "misc_spawner at loc %s has no spawnitem!", "trigger_multiple has random >= wait" and similar | map-error prints, shared with SP | game | missing | rank 3:  |
 
 ## Obituaries (the game sends the death and its cause; the client words it)
@@ -659,38 +659,38 @@ Lines read "<victim> <message> <killer><message2>" in the notify area; the wordi
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| obit.suicide | "committed suicide" | the kill command or a script suicide | game | missing | rank 1:  |
-| obit.falling | "fell to his death" | falling damage | game | missing | rank 1:  |
-| obit.crush | "was crushed" | a mover | game | missing | rank 1:  |
-| obit.water | "drowned" | drowning | game | missing | rank 1:  |
-| obit.slime | "died by toxic materials" | slime | game | missing | rank 1:  |
-| obit.trigger_hurt | "was killed" | a hurt brush | game | missing | rank 1:  |
-| obit.self.dynamite | "dynamited himself to pieces" | own dynamite | game | missing | rank 1:  |
-| obit.self.grenade | "dove on his own grenade" | own grenade | game | missing | rank 1:  |
-| obit.self.rocket | "vaporized himself" | own Panzerfaust | game | missing | rank 1:  |
-| obit.self.airstrike | "obliterated himself" | own airstrike or artillery | game | missing | rank 1:  |
-| obit.self.explosion | "died in his own explosion" | other own blasts | game | missing | rank 2:  |
-| obit.self.other | "killed himself" | any other self kill | game | missing | rank 1:  |
-| obit.knife | "was stabbed by" ... "'s knife" | knife | game | missing | rank 1:  |
-| obit.luger | "was killed by" ... "'s Luger 9mm" | Luger | game | missing | rank 1:  |
-| obit.colt | "was killed by" ... " 's .45ACP 1911" | Colt (note the space before the apostrophe, as shipped) | game | missing | rank 1:  |
-| obit.mp40 | "was killed by" ... "'s MP40" | MP40 | game | missing | rank 1:  |
-| obit.thompson | "was killed by" ... "'s Thompson" | Thompson | game | missing | rank 1:  |
-| obit.sten | "was killed by" ... "'s Sten" | Sten | game | missing | rank 1:  |
-| obit.mauser | "was killed by" ... "'s Mauser" | Mauser | game | missing | rank 1:  |
-| obit.sniper | "was killed by" ... "'s sniper rifle" | scoped Mauser | game | missing | rank 1:  |
-| obit.dynamite | "was blasted by" ... "'s dynamite" | dynamite | game | missing | rank 1:  |
-| obit.panzer | "was blasted by" ... "'s Panzerfaust" | Panzerfaust | game | missing | rank 1:  |
-| obit.grenade | "was exploded by" ... "'s grenade" | either grenade | game | missing | rank 1:  |
-| obit.venom | "was ventilated by" ... "'s Venom" | Venom | game | missing | rank 1:  |
-| obit.flamer | "was cooked by" ... "'s flamethrower" | flamethrower | game | missing | rank 1:  |
-| obit.mg42 | "was perforated by" ... "'s crew-served MG42" | mounted MG42 | game | missing | rank 1:  |
-| obit.support | "was blasted by" ... "'s support fire" | airstrike or artillery | game | missing | rank 1:  |
-| obit.default | "was killed by" | any other weapon | game | missing | rank 2:  |
-| obit.teamkill | "WAS KILLED BY TEAMMATE" (red) | team games: a teammate's kill, whatever the weapon | game | missing | rank 1:  |
-| obit.mg_unknown | "%s was riddled by machinegun fire" | a machinegun kill with no known attacker | game | missing | rank 2:  |
-| obit.unknown | "%s died." | anything else with no attacker | game | missing | rank 1:  |
-| obit.cp.you_killed | cp "You killed %s" / "You killed TEAMMATE %s" (red) | centre print to the killer in team games | game | missing | rank 1:  |
+| obit.suicide | "committed suicide" | the kill command or a script suicide | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.falling | "fell to his death" | falling damage | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.crush | "was crushed" | a mover | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.water | "drowned" | drowning | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.slime | "died by toxic materials" | slime | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.trigger_hurt | "was killed" | a hurt brush | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.self.dynamite | "dynamited himself to pieces" | own dynamite | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.self.grenade | "dove on his own grenade" | own grenade | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.self.rocket | "vaporized himself" | own Panzerfaust | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.self.airstrike | "obliterated himself" | own airstrike or artillery | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.self.explosion | "died in his own explosion" | other own blasts | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.self.other | "killed himself" | any other self kill | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.knife | "was stabbed by" ... "'s knife" | knife | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.luger | "was killed by" ... "'s Luger 9mm" | Luger | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.colt | "was killed by" ... " 's .45ACP 1911" | Colt (note the space before the apostrophe, as shipped) | game | done | `rtcw/hud/rtcw_match_deaths.hpp`; without the stray space |
+| obit.mp40 | "was killed by" ... "'s MP40" | MP40 | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.thompson | "was killed by" ... "'s Thompson" | Thompson | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.sten | "was killed by" ... "'s Sten" | Sten | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.mauser | "was killed by" ... "'s Mauser" | Mauser | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.sniper | "was killed by" ... "'s sniper rifle" | scoped Mauser | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.dynamite | "was blasted by" ... "'s dynamite" | dynamite | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.panzer | "was blasted by" ... "'s Panzerfaust" | Panzerfaust | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.grenade | "was exploded by" ... "'s grenade" | either grenade | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.venom | "was ventilated by" ... "'s Venom" | Venom | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.flamer | "was cooked by" ... "'s flamethrower" | flamethrower | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.mg42 | "was perforated by" ... "'s crew-served MG42" | mounted MG42 | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.support | "was blasted by" ... "'s support fire" | airstrike or artillery | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.default | "was killed by" | any other weapon | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.teamkill | "WAS KILLED BY TEAMMATE" (red) | team games: a teammate's kill, whatever the weapon | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.mg_unknown | "%s was riddled by machinegun fire" | a machinegun kill with no known attacker | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.unknown | "%s died." | anything else with no attacker | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
+| obit.cp.you_killed | cp "You killed %s" / "You killed TEAMMATE %s" (red) | centre print to the killer in team games | game | done | `rtcw/hud/rtcw_match_deaths.hpp` |
 | obit.cp.place | cp "You killed %s" plus "%s place with %i" | centre print to the killer in non-team games (Q3 leftover) | game | missing | rank 3:  |
 
 ## Server commands the MP game sends to clients
@@ -698,19 +698,19 @@ Lines read "<victim> <message> <killer><message2>" in the notify area; the wordi
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| svc.cp | cp "<text>" [seconds] | centre print (wm_announce passes 2) | game | missing | rank 1:  |
-| svc.print | print "<text>" | console and notify line | game | missing | rank 1:  |
-| svc.chat | chat "<name: text>" <localize> | public chat; the trailing number says whether the client translates it | game | missing | rank 1:  |
-| svc.tchat | tchat "<name: text>" <localize> | team chat | game | missing | rank 1:  |
-| svc.lchat | MP: lchat "<name: text>" | limbo chat, shown in the limbo menu (say_limbo) | game | missing | rank 2:  |
-| svc.vchat | MP: vchat / vtchat / vtell <id> | voice chats to all, the team, or one player: the client plays the line and shows its text | game | missing | rank 1:  |
-| svc.scores | scores <n> <red> <blue> then per player | the scoreboard (MP adds each player's class, lives and respawn) | game | missing | rank 1:  |
-| svc.tinfo | tinfo | team overlay: each teammate's place, health, weapon | game | missing | rank 2:  |
+| svc.cp | cp "<text>" [seconds] | centre print (wm_announce passes 2) | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| svc.print | print "<text>" | console and notify line | game | done | `rtcw/server/rtcw_game_rules.hpp` |
+| svc.chat | chat "<name: text>" <localize> | public chat; the trailing number says whether the client translates it | game | done | `rtcw/server/rtcw_match_talk.hpp` |
+| svc.tchat | tchat "<name: text>" <localize> | team chat | game | done | `rtcw/server/rtcw_match_talk.hpp` |
+| svc.lchat | MP: lchat "<name: text>" | limbo chat, shown in the limbo menu (say_limbo) | game | done | `rtcw/server/rtcw_match_talk.hpp` |
+| svc.vchat | MP: vchat / vtchat / vtell <id> | voice chats to all, the team, or one player: the client plays the line and shows its text | game | done | `rtcw/server/rtcw_match_talk.hpp` |
+| svc.scores | scores <n> <red> <blue> then per player | the scoreboard (MP adds each player's class, lives and respawn) | game | done | `rtcw/server/rtcw_match_round.hpp` |
+| svc.tinfo | tinfo | team overlay: each teammate's place, health, weapon | game | done | `rtcw/server/rtcw_match_where.hpp` |
 | svc.complaint | MP: complaint <client> / -1 / -2 / -3 / -4 | asks a team-killed player whether to file a complaint (client number), or tells the outcome: filed, not filed, kicked, no complaint allowed | game | done | `rtcw/server/rtcw_match_votes.hpp` |
 | svc.clientLevelShot | clientLevelShot | levelshot command support | game | missing | rank 3:  |
 | svc.startCam | startCam <camera> | starts a spline camera on a client | game | missing | rank 3:  |
 | svc.mvspd | mvspd | music/voice speed hint from scripts | game | missing | rank 3:  |
-| svc.shake | MP: shake | screen shake from an explosion near the player | game | missing | rank 2:  |
+| svc.shake | MP: shake | screen shake from an explosion near the player | game | done | `rtcw/server/rtcw_match_missiles.hpp` |
 | svc.loaddeferred | loaddeferred | load deferred player models after a bot joins | game | missing | rank 3:  |
 | svc.cs | config strings (see the next table) | the MP game's shared state to clients | game | missing | rank 1:  |
 | svc.translate | [lof]/[lon] markers in sent text | the client translates the text between markers and leaves the rest | game | missing | rank 2:  |
@@ -724,11 +724,11 @@ Lines read "<victim> <message> <killer><message2>" in the notify area; the wordi
 | cs.vote | vote time, string, yes, no (8-11) | the running vote for the HUD | game | done | `rtcw/server/rtcw_match_votes.hpp` |
 | cs.levelstart | level start time (13) | the round clock | game | missing | rank 1:  |
 | cs.intermission | intermission (14) | set when the round's end screen is about to show | game | done | `rtcw/server/rtcw_match_round.hpp` |
-| cs.multi_info | MP: multi info (15) | keys numspawntargets, defender, numobjectives, overviewimage | game | missing | rank 1:  |
-| cs.mapwinner | MP: map winner (16) | key winner: -1, 0 Axis, 1 Allies | game | missing | rank 1:  |
+| cs.multi_info | MP: multi info (15) | keys numspawntargets, defender, numobjectives, overviewimage | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| cs.mapwinner | MP: map winner (16) | key winner: -1, 0 Axis, 1 Allies | game | done | `rtcw/server/rtcw_match_round.hpp` |
 | cs.mapdesc | MP: map description (17) | the long text from wm_mapdescription | game | done | `rtcw/server/rtcw_match_script.hpp` |
-| cs.objective | MP: objectives 1-6 (18-23) | keys axis_desc, allied_desc, short_axis_desc, short_allied_desc, image | game | missing | rank 1:  |
-| cs.obj_status | MP: objective status 1-6 (24-29) | key status: -1 neutral, 0 Axis, 1 Allies | game | missing | rank 1:  |
+| cs.objective | MP: objectives 1-6 (18-23) | keys axis_desc, allied_desc, short_axis_desc, short_allied_desc, image | game | done | `rtcw/server/rtcw_match_script.hpp` |
+| cs.obj_status | MP: objective status 1-6 (24-29) | key status: -1 neutral, 0 Axis, 1 Allies | game | done | `rtcw/server/rtcw_match_script.hpp` |
 | cs.shaderstate | shader state (30) | remapped shaders | game | missing | rank 2:  |
 | cs.items | items (31) | a string of 0 and 1 for the items present (MP marks only weapons MP has) | game | done | `rtcw/server/rtcw_game_items.hpp` |
 | cs.screenfade | screen fade (32) | fade to black or back | game | missing | rank 3:  |
@@ -736,7 +736,7 @@ Lines read "<victim> <message> <killer><message2>" in the notify area; the wordi
 | cs.skybox | skybox origin (34) | where the sky portal views from | game | missing | rank 2:  |
 | cs.targeteffect | target effect (35) | effect state | game | missing | rank 3:  |
 | cs.wolfinfo | MP: wolf info (36) | the cvars flagged for it: g_nextTimeLimit, g_currentRound, gamestate | game | done | `rtcw/server/rtcw_match_stage.hpp` |
-| cs.spawntargets | MP: spawn targets (16 slots after the particles block) | each team_WOLF_objective's description, place and team for the limbo menu's spawn picker (key spawn_targ) | game | missing | rank 1:  |
+| cs.spawntargets | MP: spawn targets (16 slots after the particles block) | each team_WOLF_objective's description, place and team for the limbo menu's spawn picker (key spawn_targ) | game | done | `rtcw/server/rtcw_match_spots.hpp` |
 | cs.oid_triggers | MP: objective triggers (16 slots) | each trigger_objective_info's track name, for the HUD's "near objective" text | game | done | `rtcw/server/rtcw_match_grounds.hpp` |
 
 ## MP bots (botai): what a player sees
