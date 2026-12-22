@@ -34,6 +34,7 @@
 #include <string_view>
 #include <vector>
 
+#include "brush/compile/tree.hpp"
 #include "brush/map.hpp"
 #include "gen3/aas.hpp"
 #include "gen3/aas_move.hpp"
@@ -74,8 +75,10 @@ void botmap_lifts(const BotMoverAsk& ask, const ge::brush::Map& map, std::vector
 void botmap_bobbing(const BotMoverAsk& ask, const ge::brush::Map& map,
                     std::vector<BotWayMade>& out);
 void botmap_trains(const BotMoverAsk& ask, const ge::brush::Map& map, std::vector<BotWayMade>& out);
-// Marks the goal areas in `aas` (`kAasBlastGoal`); returns the foresights run.
+// Marks the goal areas in `aas` (`kAasBlastGoal`); returns the foresights run, -1 when `onward`
+// gave it up.
 int32_t botmap_blast_jumps(const BotMoverAsk& ask, Aas& aas, const ge::brush::Map& map,
-                           const BlastGear& gear, std::vector<BotWayMade>& out);
+                           const BlastGear& gear, std::vector<BotWayMade>& out,
+                           const ge::brush::mapc::Onward& onward = {});
 
 }  // namespace ge::gen3
