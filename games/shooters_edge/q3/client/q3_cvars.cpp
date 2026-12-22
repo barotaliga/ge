@@ -237,12 +237,7 @@ void add_q3_cvars(con::Console& c, GameCvarValues& v, const GameBindings& b) {
                  .values = "1: taken in hand, the machinegun apart (the default); 0: the weapon "
                            "in hand stays",
                  .related = "weapnext weapprev"});
-  // The game's own spellings of the recording commands, while it is the game loaded. A spelling
-  // finds its command when it is typed, so these stand whichever is registered first: a window
-  // that starts on this game binds its settings before its record commands exist.
-  c.add_command_synonym("stoprecord", "stop");
-  c.add_command_synonym("demo", "playdemo");
-  // Its `record` needs no name: the recording is the first free of demo0000 to demo9999.
+  // The game's `record` needs no name: the recording is the first free of demo0000 to demo9999.
   c.add_command_own("record", "record_next");
 }
 

@@ -141,6 +141,7 @@ void spell_commands(con::Console& c) {
        {std::pair{"s_list", "soundlist"}, std::pair{"s_info", "soundinfo"},
         std::pair{"s_stop", "stopsound"}, std::pair{"cvar_restart", "resetall"},
         std::pair{"screenshotjpeg", "screenshotjpg"}, std::pair{"fs_openedlist", "path"},
+        std::pair{"stoprecord", "stop"}, std::pair{"demo", "playdemo"},
         std::pair{"+button0", "+attack"}, std::pair{"-button0", "-attack"}})
     c.add_command_synonym(theirs, ours);
   // Its key for the scoreboard.
