@@ -22,6 +22,7 @@
 #include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
 #include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
 #include "shooters_edge/rtcw/client/rtcw_effect_told.hpp"
+#include "shooters_edge/rtcw/client/rtcw_sky_haze.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
@@ -68,6 +69,14 @@ Shared<RtcwPlayFiles>& shared_files() {
 Shared<RtcwPlayMap>& shared_map() {
   static Shared<RtcwPlayMap> map;
   return map;
+}
+
+struct Greeting {
+  std::string map, words;
+};
+Shared<Greeting>& shared_greeting() {
+  static Shared<Greeting> greeting;
+  return greeting;
 }
 
 std::atomic<int32_t>& shared_starts() {
@@ -270,24 +279,34 @@ void list_entities(DemoState& s, Play& p, const RtcwDemoView& v) {
   }
 }
 
-// The eye through its kicks, dips and shakes, or the scene's camera.
-void look(DemoState& s, Play& p, RtcwDemoView& v, int32_t frame_ms) {
-  RtcwEyeNow now{.ps = &v.player, .now_ms = p.time_ms, .frame_ms = frame_ms};
-  float at[3], turn[3];
-  if (v.player.view_locked != 0)
-    for (const Entity& e : v.entities) {
-      if (e.number != v.player.view_locked_entity) continue;
-      place_at(e, p.time_ms, at, turn);
-      now.holder_at = at, now.holder_angles = turn;
+// What the eye of `v`'s player is worked out from at `now_ms`; `held` and `turned` keep the place
+// of the gun that holds it.
+RtcwEyeNow eye_now(const RtcwDemoView& v, int32_t now_ms, int32_t frame_ms, float (&held)[3],
+                   float (&turned)[3]) {
+  RtcwEyeNow now{.ps = &v.player, .now_ms = now_ms, .frame_ms = frame_ms};
+  for (const Entity& e : v.entities) {
+    if (v.player.view_locked != 0 && e.number == v.player.view_locked_entity) {
+      place_at(e, now_ms, held, turned);
+      now.holder_at = held, now.holder_angles = turned;
     }
-  for (const Entity& e : v.entities)  // only the campaign has things that rumble
+    // Only the campaign has things that rumble.
     if (v.release == gc::RtcwRelease::kSingle && e.type == server::kRtcwTypeRumble)
       now.rumble = std::max(now.rumble, e.angles[2]);
-  const RtcwEyeView eye = rtcw_eye_view(p.eye, rtcw_own_view().stride, now, p.rng);
-  if (v.player.damage_event != p.damage_event && p.eye.blow_ms == p.time_ms) {
+  }
+  return now;
+}
+
+// The eye through its kicks, dips and shakes, or the scene's camera.
+void look(DemoState& s, Play& p, RtcwDemoView& v, int32_t frame_ms) {
+  float held[3], turned[3];
+  const RtcwEyeNow now = eye_now(v, p.time_ms, frame_ms, held, turned);
+  RtcwEye copy = p.eye;  // of a player run on, whose own eye is further
+  RtcwEye& own = p.run_on.on ? copy : p.eye;
+  const RtcwEyeView eye = rtcw_eye_view(own, rtcw_own_view().stride, now, p.rng);
+  if (v.player.damage_event != p.damage_event && own.blow_ms == p.time_ms) {
     constexpr int32_t kRedMs = 500;
     p.hud.hurt_until = p.time_ms + kRedMs;
-    p.hud.hurt_pitch = p.eye.blow_pitch;
+    p.hud.hurt_pitch = own.blow_pitch;
   }
   p.damage_event = v.player.damage_event;
   v.sway = eye.weapon;
@@ -358,7 +377,7 @@ void own_state_heard(DemoState& s, Play& p, const Player& ps) {
 
 // What the hands play in the campaign, whose snapshots leave it to the player's own machine: told
 // by the state of the hands, each shot and each change starting its clip anew.
-int32_t hands_play(Play& p, const Player& ps) {
+int32_t hands_play(const Play& p, const Player& ps, HandsPlayed& was) {
   int32_t clip = gc::kRtcwHandsIdle1;
   switch (ps.weapon_state) {
     case gc::kRtcwSpHandsRaising:
@@ -382,15 +401,15 @@ int32_t hands_play(Play& p, const Player& ps) {
     default:
       break;
   }
-  const bool shot = p.hands_shot_ms != p.shot_ms && clip != gc::kRtcwHandsIdle1;
-  p.hands_shot_ms = p.shot_ms;
-  if (shot || (p.hands_anim & ~gc::kRtcwAnimToggle) != clip)
-    p.hands_anim = ((p.hands_anim & gc::kRtcwAnimToggle) ^ gc::kRtcwAnimToggle) | clip;
-  return p.hands_anim;
+  const bool shot = was.shot_ms != p.shot_ms && clip != gc::kRtcwHandsIdle1;
+  was.shot_ms = p.shot_ms;
+  if (shot || (was.anim & ~gc::kRtcwAnimToggle) != clip)
+    was.anim = ((was.anim & gc::kRtcwAnimToggle) ^ gc::kRtcwAnimToggle) | clip;
+  return was.anim;
 }
 
 // The weapon in the player's hand, for the frame's things to draw.
-RtcwHeldTold hand_of(Play& p, const RtcwDemoView& v) {
+RtcwHeldTold hand_of(const Play& p, const RtcwDemoView& v, HandsPlayed& played) {
   const Player& ps = v.player;
   constexpr size_t kKeptSide = 3;
   const bool match = p.release == gc::RtcwRelease::kMulti;
@@ -401,7 +420,7 @@ RtcwHeldTold hand_of(Play& p, const RtcwDemoView& v) {
   RtcwHeldTold told;
   told.weapon = rtcw_play_held(p.release, ps.weapon);
   told.axis = match && ps.persistant[kKeptSide] == hud::kRtcwAxis;
-  told.anim = p.release == gc::RtcwRelease::kSingle ? hands_play(p, ps) : ps.weapon_anim;
+  told.anim = p.release == gc::RtcwRelease::kSingle ? hands_play(p, ps, played) : ps.weapon_anim;
   told.shot_at_ms = p.shot_ms;
   Player hands = ps;
   hands.weapon = told.weapon;
@@ -429,8 +448,19 @@ void sway_between(const RtcwHeldSway& from, const RtcwHeldSway& to, float f, Rtc
 void view_fog_now(RtcwDemoView& v) {
   v.fog = {};
   if (!v.map) return;
-  v.fog = rtcw_frame_fog(v.fade.at(v.time_ms), v.map->sky, v.release);
+  v.fog = rtcw_frame_fog(v.fade.at(v.time_ms), v.map->sky);
   v.fog.scene = v.map->scene;
+  if (!v.map->sight) return;
+  RtcwHazeEye eye;
+  if (v.camera) {
+    eye = {{v.camera_at.x, v.camera_at.y, v.camera_at.z},
+           {v.camera_angles.x, v.camera_angles.y, v.camera_angles.z}};
+  } else {
+    std::copy_n(v.player.origin, 3, eye.at);
+    eye.at[2] += float(v.player.view_height);
+    std::copy_n(v.player.view_angles, 3, eye.angles);
+  }
+  rtcw_haze_clouds(*v.map->sight, eye, v.fog);
 }
 
 void read_shot(DemoState& s, Play& p, const Shot& shot) {
@@ -481,6 +511,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
   view->texts = p.texts;
   view->message = shot.message;
   view->command = shot.command;
+  view->held_back = (shot.flags & ge::gen3::kSnapRateDelayed) != 0;
   view->book = p.book;
   view->tags = p.files ? p.files->tags : nullptr;
   view->player = copy;
@@ -490,7 +521,7 @@ void read_shot(DemoState& s, Play& p, const Shot& shot) {
 
   look(s, p, *view, std::max(frame_ms, 0));
   near_told(p, *view);
-  view->scene.hand = hand_of(p, *view);
+  view->scene.hand = hand_of(p, *view, p.hands);
   view->scene.head = head_of(p, copy);
   view->scene.breath = breath_told(s);
   view->scene.signs = signs_of(p, *view);
@@ -609,6 +640,16 @@ void rtcw_play_files(std::shared_ptr<const RtcwPlayFiles> files) {
 
 void rtcw_play_map(std::shared_ptr<const RtcwPlayMap> map) { shared_map().set(std::move(map)); }
 
+void rtcw_play::greeted(std::string map, std::string words) {
+  shared_greeting().set(
+      std::make_shared<const Greeting>(Greeting{std::move(map), std::move(words)}));
+}
+
+std::string rtcw_play_greeting(std::string_view map) {
+  const auto held = shared_greeting().held();
+  return held && held->map == map ? held->words : std::string();
+}
+
 void rtcw_play_starts() { ++shared_starts(); }
 
 bool rtcw_play_reads(std::span<const uint8_t> bytes) { return release_of(bytes).has_value(); }
@@ -666,27 +707,30 @@ void rtcw_look_ahead(Demo& d, const gc::RtcwPlayerState& ahead, ge::shooter::Vec
   if (p == nullptr) return;
   v.player = ahead;
   v.player.origin[0] = at.x, v.player.origin[1] = at.y, v.player.origin[2] = at.z;
-  // Copies: the snapshot's own eye goes on from the snapshot, not from a guess.
-  RtcwEye eye = p->eye;
-  ge::core::Rng rng = p->rng;
-  const int32_t since = std::max(ahead.command_time - p->time_ms, 0);
-  RtcwEyeNow now{.ps = &v.player, .now_ms = p->time_ms + since, .frame_ms = since};
-  // A gun he stands at holds the eye: its place is the last one told.
+  hear_own_ahead(d.state, *p, ahead);
+  RunOn& run = p->run_on;
+  if (!std::exchange(run.on, true)) run.eye_ms = p->time_ms;
+  const int32_t now_ms = std::max(ahead.command_time, run.eye_ms);
   float held[3], turned[3];
-  if (ahead.view_locked != 0)
-    for (const Entity& e : v.entities) {
-      if (e.number != ahead.view_locked_entity) continue;
-      place_at(e, now.now_ms, held, turned);
-      now.holder_at = held, now.holder_angles = turned;
-    }
-  const RtcwEyeView seen = rtcw_eye_view(eye, rtcw_own_view().stride, now, rng);
+  const RtcwEyeNow now =
+      eye_now(v, now_ms, now_ms - std::exchange(run.eye_ms, now_ms), held, turned);
+  const RtcwEyeView seen = rtcw_eye_view(p->eye, rtcw_own_view().stride, now, p->rng);
   DemoState& s = d.state;
   s.eye = {seen.origin[0], seen.origin[1], seen.origin[2]};
   s.kick = {seen.angles[0] - ahead.view_angles[0], seen.angles[1] - ahead.view_angles[1],
             seen.angles[2] - ahead.view_angles[2]};
   s.velocity = {ahead.velocity[0], ahead.velocity[1], ahead.velocity[2]};
-  v.sway = v.scene.hand.sway = seen.weapon;
-  std::copy_n(v.player.origin, 3, v.scene.hand.lit_at);
+  // The hand is drawn on the picture's clock, which the run ahead is in front of.
+  v.sway = seen.weapon;
+  v.sway.now_ms = v.time_ms;
+  v.scene.hand = hand_of(*p, v, run.hands);
+  if (p->shot_ms != 0) v.scene.hand.shot_at_ms = p->shot_ms - (now_ms - v.time_ms);
+}
+
+void rtcw_look_told(Demo& d) {
+  Play* p = play_of(d);
+  if (p == nullptr || !std::exchange(p->run_on.on, false)) return;
+  p->shot_ms = std::min(p->shot_ms, p->time_ms);
 }
 
 void rtcw_switch_heard(DemoState& s, const RtcwSwitch& change) {
@@ -709,7 +753,7 @@ FrameThings rtcw_frame_things(const DemoState& s) {
   FrameThings things;
   things.scene = &v->scene;
   things.figures = s.figure_keys;
-  if (v->map) things.distance_fog = &v->fog;
+  if (v->map && rtcw_own_view().fog) things.distance_fog = &v->fog;
   if (v->texts) things.material_swaps = (*v->texts)[size_t(swaps)];
   return things;
 }

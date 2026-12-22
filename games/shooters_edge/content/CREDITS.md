@@ -6,7 +6,7 @@ Every sound and model in this directory, the pack it came from, its author and i
 
 - Id: `ge/built`
 - Author: this repository's own builders (Blender Python run by `ge asset build`; each texture baked from procedural materials, no picture taken from anyone)
-- Source: the builder beside each model: `models/view/<name>/build.py` over `models/view/weapon_kit.py`, `players/<name>/build.py` from the specification `players/SPEC.md`
+- Source: the builder beside each model: `models/view/<name>/build.py` over `models/view/weapon_kit.py`, `models/vitals/build.py` from the specification `models/vitals/SPEC.md`, `players/<name>/build.py` from the specification `players/SPEC.md`; the last two over `kit/`
 - Licence: the repository's own (`LICENSE` at its root)
 
 | Our file | Source file |
@@ -19,6 +19,7 @@ Every sound and model in this directory, the pack it came from, its author and i
 | `models/view/railgun/railgun.glb` | `models/view/railgun/build.py` |
 | `models/view/rocket_launcher/rocket_launcher.glb` | `models/view/rocket_launcher/build.py` |
 | `models/view/shotgun/shotgun.glb` | `models/view/shotgun/build.py` |
+| `models/vitals/vitals.glb` | `models/vitals/build.py` |
 | `players/warden/warden.glb` | `players/warden/build.py` |
 
 ## Kenney: Digital Audio
