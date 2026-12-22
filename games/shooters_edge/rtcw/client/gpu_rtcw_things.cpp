@@ -37,6 +37,7 @@
 #include "shooters_edge/rtcw/client/rtcw_figure_motion.hpp"
 #include "shooters_edge/rtcw/client/rtcw_glow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+#include "shooters_edge/rtcw/client/rtcw_sky_haze.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_cast_table.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
@@ -390,7 +391,7 @@ void RtcwThings::read(const ThingsRead& r) {
   const RtcwMapFogs fogs = rtcw_map_fogs(*r.map, *r.book);
   rtcw_play_map(std::make_shared<const RtcwPlayMap>(
       RtcwPlayMap{fogs.air, ba::distance_fog(fogs.sky), rtcw_sky_scene(*r.map), fogs.water,
-                  rtcw_map_grounds(*r.map)}));
+                  rtcw_map_grounds(*r.map), rtcw_sky_sight(*r.map)}));
   const bool single = release_ == gc::RtcwRelease::kSingle;
   const auto in_hand = [&](const char* name, Model& m) {
     if (!g3::open_lod_model(find, name, m.lod, why, {.compressed_first = true})) return;

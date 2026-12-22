@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "gen3/serve_impl.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_settings.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_stage.hpp"
 #include "shooters_edge/rtcw/server/rtcw_opening.hpp"
@@ -121,11 +122,12 @@ template <RtcwRelease R>
 void RtcwServe<R>::rules_move(int slot, const gc::RtcwCommand& cmd,
                               std::vector<ge::replay::PlayerCommand>& kept) {
   const int32_t before = rules.seats[size_t(slot)].last.server_time;
+  const int32_t events = rules.game.clients[size_t(slot)].event_sequence;
   sv::rtcw_rules_move(rules, slot, cmd);
   ge::replay::PlayerCommand c;
   c.player = uint32_t(slot);
   c.msec = before <= 0 ? 0u : uint32_t(std::clamp(cmd.server_time - before, 0, 1000));
-  c.buttons = cmd.buttons;
+  c.buttons = cmd.buttons | uint32_t(cmd.weapon_buttons) << 8;
   for (int k = 0; k < 3; ++k) c.view[k] = float(cmd.angles[k] & 65535) * 360.0f / 65536.0f;
   c.move[0] = cmd.forward_move;
   c.move[1] = cmd.right_move;
@@ -133,6 +135,7 @@ void RtcwServe<R>::rules_move(int slot, const gc::RtcwCommand& cmd,
   c.select = cmd.weapon;
   const int32_t weapon = rules.game.clients[size_t(slot)].weapon;
   c.weapon = weapon > 0 ? uint32_t(weapon) : 0u;
+  if (sv::rtcw_fired_since(rules, slot, events)) c.fired = c.weapon;
   kept.push_back(c);
 }
 

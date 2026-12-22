@@ -105,11 +105,18 @@ struct RtcwServe
   int rules_entity_max() const { return ge::classic::kRtcwMaxEntities; }
   int rules_entity_count() const { return rules.entity_count; }
   Entity& rules_state(int n) { return rules.game.ents[size_t(n)].s; }
+  const Entity& rules_state(int n) const { return rules.game.ents[size_t(n)].s; }
   bool rules_linked(int n) const { return rules.game.ents[size_t(n)].r.linked; }
   int32_t rules_link_count(int n) const { return rules.game.ents[size_t(n)].r.link_count; }
   void rules_bounds(int n, ge::shooter::Vec3f& lo, ge::shooter::Vec3f& hi) const;
   ge::gen3::PickEnt rules_pick(int n) const;
-  Player rules_player(int slot) const { return rules.game.clients[size_t(slot)]; }
+  // As the client is sent it: the heat of a weapon that has none is no number at all, of which the
+  // wire carries the low byte.
+  Player rules_player(int slot) const {
+    Player sent = rules.game.clients[size_t(slot)];
+    sent.weapon_heat &= 0xff;
+    return sent;
+  }
   ge::gen3::PickEye rules_eye(const Player& player) const;
   std::vector<server::RtcwDoor>& rules_doors() { return rules.doors; }
   // The campaign's release sends a body it cannot see (its own, an event of this frame): not drawn.
