@@ -204,7 +204,7 @@ struct RtcwHits {
     float size = 1, keeps = 0.3f;                       // of its speed, as it strikes
     int32_t from_ms = 0, until_ms = 0, laid_ms = 0;
     int32_t fades_ms = 1000;  // how long before `until_ms` it begins to thin out; 0: it does not
-    int32_t breaks = 0;  // how many times over it may yet break as it strikes
+    int32_t breaks = 0;       // how many times over it may yet break as it strikes
     int32_t ribbon = -1;
     bool wet = false;     // it trails blood
     bool smokes = false;  // a spent tube (rtcw_spent.hpp)
