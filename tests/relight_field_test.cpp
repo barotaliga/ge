@@ -296,3 +296,16 @@ TEST(only_a_face_of_sky_shows_it_where_there_is_one) {
   rl::field_light(rl::build_field(s, lamps_alone()), s, 1, p, nullptr, e);
   CHECK(e[0] < 1e-6f);
 }
+
+// A lamp with a wide near limit glows as a ball: the wall it hangs on is lit well past the spot
+// behind it, a small lamp's is not, and a face turned away stays dark.
+TEST(a_wide_lamp_lights_the_wall_it_hangs_on) {
+  b::Light small, wide;
+  small.radius = wide.radius = 0.1;
+  wide.core = 2.6;
+  CHECK(near(rl::lamp_turn(small, 0.2, 1.0), 0.22, 0.01));
+  CHECK(rl::lamp_turn(wide, 0.2, 1.0) > 0.5);
+  CHECK(near(rl::lamp_turn(wide, 1, 1), 1, 1e-9));
+  CHECK(near(rl::lamp_turn(wide, 10, 20), 0.5, 0.02));
+  CHECK(rl::lamp_turn(wide, -0.1, 1) == 0);
+}

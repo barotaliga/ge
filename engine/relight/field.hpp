@@ -144,6 +144,10 @@ Field build_field(const bake::Scene& scene, const Spec& spec, const MoodSample& 
 // A lamp's irradiance per unit of colour at a point `dist` m away, before the angle: the bake's
 // falling-off, its near limit and its reach.
 double lamp_fall(const bake::Light& light, double dist);
+// How far a face is turned to a lamp `dist` m away and `off` m in front of its plane, 0..1: the
+// cosine of a point, eased for a lamp whose near limit is wide. Such a lamp glows as a ball about
+// it does, so the wall it hangs on is lit along its length and not only in a spot behind the flame.
+double lamp_turn(const bake::Light& light, double off, double dist);
 
 // The field read at a point of a triangle, as the shader reads it (shader's CPU twin, for tests and
 // for lighting what stands there): the irradiance on the flat face with lamp i at `levels[i]` times

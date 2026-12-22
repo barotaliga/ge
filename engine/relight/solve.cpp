@@ -139,7 +139,7 @@ struct Solver {
     }
     const double dist = std::sqrt(d2);
     if (dist < 1e-6) return 0;
-    const double c = (to[0] * n[0] + to[1] * n[1] + to[2] * n[2]) / dist;
+    const double c = lamp_turn(l, to[0] * n[0] + to[1] * n[1] + to[2] * n[2], dist);
     if (c <= 0) return 0;
     double fall = lamp_fall(l, dist);
     if (l.kind == bake::LightKind::spot) {
@@ -594,6 +594,14 @@ double lamp_fall(const bake::Light& light, double dist) {
     fall *= w * w;
   }
   return fall;
+}
+
+double lamp_turn(const bake::Light& light, double off, double dist) {
+  if (off <= 0) return 0;
+  // A quarter of the near limit (wgsl/relight_types.wgsl's relight_facing).
+  const double glow =
+      light.kind == bake::LightKind::sun ? 0.0 : std::max(light.radius, light.core) * 0.25;
+  return (off + glow) / (dist + glow);
 }
 
 Field build_field(const bake::Scene& scene, const Spec& spec, const MoodSample& mood, Stats* stats,
