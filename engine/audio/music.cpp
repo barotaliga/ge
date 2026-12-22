@@ -6,11 +6,10 @@
 // ge:test tests/audio_music_test.cpp
 #include "audio/music.hpp"
 
-#include <fstream>
-#include <iterator>
 #include <utility>
 
 #include "audio/flac.hpp"
+#include "core/read_file.hpp"
 
 namespace ge::audio {
 
@@ -67,13 +66,12 @@ void MusicPlayer::play(const std::string& path, bool loop) {
   job->path = path;
   Job* j = job.get();
   j->worker = std::thread([j] {
-    std::ifstream in(j->path, std::ios::binary);
-    if (!in) {
+    std::vector<uint8_t> bytes;
+    if (!core::read_file(j->path, bytes)) {
       j->error = j->path +
                  ": the music file could not be opened; next: check that it is there, "
                  "or take the game in again";
     } else {
-      const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
       auto t = std::make_unique<MusicTrack>();
       if (music_from_flac(bytes, j->path, t.get(), &j->error)) j->track = std::move(t);
     }

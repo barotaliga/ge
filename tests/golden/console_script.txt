@@ -155,12 +155,12 @@ bind -nomode a x
 alias 9x y
 ---
 unknown command 'sett' (did you mean 'set'?)
-set needs a name and a value (write `set <name> <value>`)
+set needs a name and a value (usage: set <name> <value>)
 exec needs a file (usage: exec <name>)
-inc needs a cvar (write `inc <name> [<by>]`)
+inc needs a cvar (usage: inc <name> [<by>])
 cycle needs a cvar and values (usage: cycle <name> <v1> <v2>)
-bind needs a key (write `bind <key>`; key names are in docs/console.md)
-'nokey' is not a key (use a key's name (a, f1, space, mouse1, mwheelup, pad_a, ctrl+s): docs/console.md)
+bind needs a key (usage: bind <key>, such as a, f1 or mouse1)
+'nokey' is not a key (use a key's name, such as a, f1, space, mouse1, mwheelup, pad_a or ctrl+s)
 '-nomode' is not a bind mode (use -game, -console, -menu or -demo)
 '9x' is not an alias name (use 1-63 of a-z 0-9 _ + - . )
 

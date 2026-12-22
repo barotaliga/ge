@@ -39,8 +39,8 @@ passes over the rules, which holds stiff rules far better than 16 passes over on
 work (the world is still swept once a step and its planes held through the small ones). Shape
 matching: every pass puts each bone's four points at the rigid placement of its shape at death that
 is nearest where they are (the centre by mass; the turn by rotating last pass's turn until its axes
-line up with the points' spread, a few small rotations, so it costs a handful of multiplies and one
-sine and cosine from the engine's own libm). A bone is then exact after every pass, whatever the
+line up with the points' spread, a few small rotations, each a quaternion by its half tangent,
+so it costs a handful of multiplies, two divisions and a square root). A bone is then exact after every pass, whatever the
 passes.
 
 **Why the mass sits where it does (real inertia).** A quarter of a bone's mass on each of its four
@@ -226,17 +226,6 @@ The classic look keeps the original death animations: a game's ragdoll setting i
 `r_quality 0`. With it on, `v_ragdoll_start` (a share of the death animation, a third by default)
 plays the start of the death as the game drew it, the stagger and the first of the fall, and the
 body goes limp from that pose.
-
-## The head and the spin
-
-`engine/ragdoll/head.hpp` gives a game what a death camera rides: `head_bone` (the bone ending at
-the joint called "head" or "nose"; a derived rig, whose joints have no such names, the free end
-highest along the world's up), `head_pose` (an eye on that bone's axis, 0.8 of the way out, and the
-bone's turn since death) and `spin_of` (the body's spin about its centre of mass: its angular
-momentum over its inertia tensor). A blow lands on the bone nearest its point, so a blast at the
-head or the feet turns the body as well as throwing it; one at the centre of mass turns it less (it still lands on one bone)
-(`tests/ragdoll_body_test.cpp`). The camera half is `engine/camera/head_view.hpp`
-(`docs/camera.md` § The death camera).
 
 ## The head and the spin
 

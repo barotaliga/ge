@@ -326,6 +326,7 @@ struct RtcwCampaign {
   std::array<RtcwMarks, kRtcwWatchSlots> marks{};
   std::array<RtcwCompany, kRtcwWatchSlots> company{};
   std::array<RtcwDoorway, kRtcwWatchSlots> doorways{};
+  std::array<bool, kRtcwWatchSlots> dismounting{};  // leaving the mounted gun it holds
   RtcwHeinrich heinrich;
   int32_t spirits_at = kRtcwNever;  // ms: a zombie last had spirits out
   int32_t guarded_at = kRtcwNever;  // ms: a warrior last raised its shield, or thought of it
@@ -342,6 +343,7 @@ struct RtcwCampaign {
   // What characters' moves and deaths left to use; the game uses and clears them.
   std::vector<RtcwUse> uses;
   std::vector<RtcwAlert> alerts;
+  std::vector<int32_t> presses;        // slots whose use key goes down; the game clears them
   std::vector<RtcwCastCall> calls;     // the game adds them; the frame runs them
   std::vector<RtcwThingCall> things;   // so too
   std::vector<RtcwMatchOrder> orders;  // multiplayer: the match does them and clears them

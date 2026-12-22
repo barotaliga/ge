@@ -7,7 +7,9 @@
 // ge:test tests/console_expr_test.cpp
 #include "console/expr.hpp"
 
+#include <optional>
 #include <regex>
+#include <utility>
 #include <vector>
 
 #include "console/cvar.hpp"
@@ -351,9 +353,9 @@ bool eval_expr(std::string_view src, const Cvars* cvars, ExprValue& out, std::st
   ExprEnv env;
   if (cvars != nullptr)
     env.percent = [cvars](std::string_view name, std::string& text) {
-      const Cvar* c = cvars->find(name);
-      if (c == nullptr) return false;
-      text = c->value;
+      std::optional<std::string> value = cvars->value_of(name);  // by any name it has
+      if (!value) return false;
+      text = std::move(*value);
       return true;
     };
   return eval_expr(src, env, out, error);

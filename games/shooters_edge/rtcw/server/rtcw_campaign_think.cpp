@@ -19,6 +19,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_doorway.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_grenade.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_mount.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_powers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_roll.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
@@ -682,8 +683,10 @@ void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast
                          int32_t slot, const RtcwCastEar& ear) {
   Ear e{&ear, &c};
   const RtcwThinker t{game, c, cast, slot, ear};
-  if (rtcw_campaign_turns_from_danger(t) || rtcw_campaign_turns_to_doorway(t)) return;
   const RtcwCastFunc func = t.think().func;
+  if (func == RtcwCastFunc::kMountedGun)
+    return rtcw_campaign_mounted(t);  // it stays, come what may
+  if (rtcw_campaign_turns_from_danger(t) || rtcw_campaign_turns_to_doorway(t)) return;
   switch (func) {
     case RtcwCastFunc::kIdle:
       idle(t, e);
@@ -722,6 +725,8 @@ void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast
       return rtcw_campaign_roll(t);
     case RtcwCastFunc::kDoorway:
       return rtcw_campaign_doorway(t);
+    case RtcwCastFunc::kMountedGun:
+      return rtcw_campaign_mounted(t);
     case RtcwCastFunc::kOwnMove:
       return rtcw_campaign_own_move(t);
   }

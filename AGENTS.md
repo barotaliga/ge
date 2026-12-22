@@ -333,7 +333,8 @@ above it (several repositories side by side) never reads this tree's `.claude/se
 there, run `tools/session-start.sh` yourself as your first command. Every build in a new cloud
 container starts warm either way: `make build` installs ccache if it is missing and restores the
 compiler cache and `.cache/deps/` from the shared project folder (`tools/ccache-share.sh`), and
-a good build saves them back.
+a good build saves them back. Merging main in stays cheap: each build first takes the debug objects
+GitHub compiled of the newest main (`tools/ccache-share.sh pull`).
 
 **Linux is checked here, before the push; CI runs only what can differ elsewhere.** `make
 precheck` is the Linux gate (GCC debug+ASan on Mesa's lavapipe: the build, the lint, Clang's

@@ -548,7 +548,20 @@ bool server_configure(console::Console& con, const std::vector<std::string>& arg
   line.insert(line.end(), rest.begin(), rest.end());
   cfg.line = std::move(line);
   mount(con, dir, cfg);
-  return read_layers(con, cfg, false, error);
+  // `map dm2` in a cfg or on the command line, before the game that has the word is there: the map
+  // the server starts on. Gone after, so the game's own `map` takes its place.
+  const bool lent = !con.has_command("map");
+  if (lent)
+    con.add_command("map", "map <name>: the map the server starts on",
+                    [](console::Console& cn, const console::Args& a) {
+                      if (a.size() < 2)
+                        cn.error("map needs a name", "usage: map <name>");
+                      else
+                        cn.insert("set sv_map \"" + a[1] + "\"", a.source, a.where);
+                    });
+  const bool read = read_layers(con, cfg, false, error);
+  if (lent) con.remove_command("map");
+  return read;
 }
 
 bool server_switch_mods(console::Console& con, ServerCfg& cfg, const ServerConfig& config,

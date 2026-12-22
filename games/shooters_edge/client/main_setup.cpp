@@ -437,7 +437,7 @@ void start_due_bots(MainEarly& early) {
   }
 }
 
-void add_client_commands(MainEarly& early) {
+void add_client_commands(MainEarly& early, const std::string& profile) {
   auto& bench = early.bench;
   auto& bench_ask = early.bench_ask;
   auto& con_view = early.con_view;
@@ -475,8 +475,8 @@ void add_client_commands(MainEarly& early) {
   ge::console::add_talk(console, con_view, talk);
   remote.talk = &talk;
   sn::add_server_commands(console, listen, remote);  // users, status, rcon, cmd, score, inven
-  sn::add_window_words(console, con_view, listen, remote, next_map,
-                       &word_first);  // map, sv, chat ...
+  sn::add_window_words(console, con_view, listen, remote, next_map, &word_first,
+                       &profile);  // map, sv, chat ...
   // The same words on the window's own server, for a game whose matches run on it.
   cl::add_local_admin(console, cl::local_server(),
                       [&remote] { return remote.active ? remote.server_name : std::string(); });

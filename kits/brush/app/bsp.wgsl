@@ -236,6 +236,7 @@ struct Light {
 @group(2) @binding(2) var light_atlas: texture_2d<f32>;
 @group(2) @binding(3) var light_sampler: sampler;
 @group(2) @binding(4) var<storage, read> lights: array<Light>;
+// The lights' shadow cubes, one a layer, its six sides three across and two down (world_lit).
 @group(2) @binding(5) var cubes: texture_depth_2d_array;
 @group(2) @binding(6) var shadow_cmp: sampler_comparison;
 @group(2) @binding(7) var orthos: texture_depth_2d_array;
@@ -1517,10 +1518,14 @@ fn caster_nearest(q: vec3f, row: i32) -> f32 {
 }
 
 // The share lit along `q` at the point's own depth `ref_depth`, 2 x 2 compared: by the world's
-// cube from layer `base`, and by the casters' cube on row `row`.
+// cube `base` / 6, its sides three across and two down on its layer (each read half a texel inside
+// itself, as caster_uv's), and by the casters' cube on row `row`.
 fn world_lit(q: vec3f, ref_depth: f32, base: i32) -> f32 {
   let c = cube_uv(q);
-  return textureSampleCompareLevel(cubes, shadow_cmp, c.xy, base + i32(c.z), ref_depth);
+  let h = 1.5 / f32(textureDimensions(cubes).x);
+  let v = floor(c.z / 3.0);
+  let uv = (clamp(c.xy, vec2f(h), vec2f(1.0 - h)) + vec2f(c.z - 3.0 * v, v)) / vec2f(3, 2);
+  return textureSampleCompareLevel(cubes, shadow_cmp, uv, base / 6, ref_depth);
 }
 fn caster_lit(q: vec3f, ref_depth: f32, row: i32) -> f32 {
   return textureSampleCompareLevel(caster_cubes, shadow_cmp, caster_uv(cube_uv(q), row), 0,

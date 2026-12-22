@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/read_file.hpp"
 #include "vfs/pak.hpp"
 #include "vfs/zip.hpp"
 
@@ -64,9 +65,9 @@ bool plain_path(std::string_view p) {
 }
 
 std::vector<uint8_t> read_whole(const fs::path& p) {
-  std::ifstream in(p, std::ios::binary);
-  if (!in) return {};
-  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+  std::vector<uint8_t> bytes;
+  core::read_file(p, bytes);
+  return bytes;
 }
 
 bool write_atomic(const fs::path& p, std::span<const uint8_t> bytes, std::string* error) {

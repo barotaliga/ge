@@ -570,6 +570,25 @@ TEST(a_games_own_files_leave_nothing_in_the_shared_config) {
   CHECK_MSG(!s.saves("set snd_vol \"0.7\""), s.c.save_text());
 }
 
+// A game's files that say it by the game's own spelling leave no more behind than by our name; the
+// player's own config by that spelling is still that game's value, and saved.
+TEST(a_games_own_files_leave_nothing_by_its_own_spelling_either) {
+  Series s;
+  s.c.cvars().set_scope("second");
+  s.c.cvars().add_synonym("s_volume", "snd_vol");
+  s.load("second", "s_volume 0.2\n");
+  CHECK_MSG(s.value("snd_vol") == "0.2", s.value("snd_vol"));
+  CHECK_MSG(s.c.save_text().find("snd_vol") == std::string::npos, s.c.save_text());
+  CHECK_MSG(s.c.save_text().find("s_volume") == std::string::npos, s.c.save_text());
+  s.load("first", "");
+  CHECK_MSG(s.value("snd_vol") == "0.7", s.value("snd_vol"));
+  s.file = "s_volume 0.4\n";
+  s.loaded.clear();
+  s.load("second", "s_volume 0.2\n");
+  CHECK_MSG(s.value("snd_vol") == "0.4", s.value("snd_vol"));
+  CHECK_MSG(s.saves("seta second:snd_vol \"0.4\""), s.c.save_text());
+}
+
 // The player's choice of the registered default over the game's own is saved, and stays whichever
 // game is loaded next.
 TEST(the_registered_default_chosen_over_a_games_own_files_is_saved) {

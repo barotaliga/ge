@@ -1,0 +1,19 @@
+name: Join the shares of a compiler cache
+description: Unpacks every <artifact>-<share> of this run into .cache/ccache.
+inputs:
+  artifact:
+    description: The artifacts' name, before the share
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: ${{ inputs.artifact }}-*
+        path: ${{ runner.temp }}/entries
+        merge-multiple: true
+    - shell: bash
+      run: |
+        mkdir -p .cache/ccache
+        for t in "$RUNNER_TEMP"/entries/*.tar; do tar -xf "$t" -C .cache/ccache; rm "$t"; done
+        du -sh .cache/ccache
