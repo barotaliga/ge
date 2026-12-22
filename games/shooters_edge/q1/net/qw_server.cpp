@@ -84,6 +84,30 @@ bool rules_bot_seat(void* ctx, sv::RulesCommon::BotSeat what, int slot, const st
   return false;
 }
 
+// Each shot met where its shooter saw the others (`sv_antilag`), on the rules now playing.
+void bind_antilag(QwServer& s) {
+  sv::RulesCommon& qc = *s.game;
+  const bool on = s.cfg.antilag > 0;
+  qc.lag_rewind = on ? &lag_rewind : nullptr;
+  qc.lag_ctx = on ? &s : nullptr;
+  qc.lag_level = s.cfg.antilag;
+  qc.sv.lag_push = on ? &lag_push : nullptr;
+  qc.sv.lag_push_ctx = on ? &s : nullptr;
+}
+
+// `needpass`: 1 a player's password asked, 2 a spectator's.
+int needpass(const ServerConfig& cfg) {
+  return (cfg.password.empty() ? 0 : 1) | (cfg.spectator_password.empty() ? 0 : 2);
+}
+
+// The extensions the settings switch, offered to whoever connects from now on.
+void offer_extensions(ServerConfig& cfg) {
+  uint32_t& voice = cfg.offered[ExtFamily::x2];
+  uint32_t& coords = cfg.offered[ExtFamily::x];
+  voice = cfg.voice ? voice | kX2Voice : voice & ~kX2Voice;
+  coords = cfg.float_coords ? coords | kXFloatCoords : coords & ~kXFloatCoords;
+}
+
 bool bind_map(QwServer& s, const sv::RulesRunner& rules, std::string& error) {
   if (!rules || rules->models.empty()) {
     error = "the server has no map running";
@@ -204,9 +228,8 @@ bool bind_map(QwServer& s, const sv::RulesRunner& rules, std::string& error) {
   // A cooperative campaign says `deathmatch 0` outright, as other coop servers do.
   if (const ge::console::Cvar* coop = qc.cvars.find("coop"); coop != nullptr && coop->on())
     info_set(s.serverinfo, "deathmatch", "0", kServerInfoBytes);
-  const int needpass =
-      (s.cfg.password.empty() ? 0 : 1) | (s.cfg.spectator_password.empty() ? 0 : 2);
-  if (needpass != 0) info_set(s.serverinfo, "needpass", std::to_string(needpass), kServerInfoBytes);
+  if (const int asks = needpass(s.cfg); asks != 0)
+    info_set(s.serverinfo, "needpass", std::to_string(asks), kServerInfoBytes);
   // The move's switches a client predicts with, when not at their defaults (pm_ktjump 0).
   for (const auto& [k, v] : sh::changed_info(qc.sv.set))
     info_set(s.serverinfo, k, v, kServerInfoBytes);
@@ -219,13 +242,7 @@ bool bind_map(QwServer& s, const sv::RulesRunner& rules, std::string& error) {
   // The game's words the rules leave (its `stats`): answered before the rules call them bad.
   qc.word_left = s.game_command_after;
   qc.word_left_ctx = s.game_ctx;
-  if (s.cfg.antilag > 0) {
-    qc.lag_rewind = &lag_rewind;
-    qc.lag_ctx = &s;
-    qc.lag_level = s.cfg.antilag;
-    qc.sv.lag_push = &lag_push;
-    qc.sv.lag_push_ctx = &s;
-  }
+  bind_antilag(s);
   return true;
 }
 
@@ -234,8 +251,7 @@ bool qw_start(QwServer& s, const sv::RulesRunner& rules, gn::Transport& t, const
   s.cfg = cfg;
   s.transport = &t;
   s.rng = ge::core::make_rng(cfg.seed);
-  if (cfg.voice) s.cfg.offered[ExtFamily::x2] |= kX2Voice;
-  if (cfg.float_coords) s.cfg.offered[ExtFamily::x] |= kXFloatCoords;
+  offer_extensions(s.cfg);
   s.socket = &t;
   if (cfg.native && cfg.join_key == nullptr) {  // ours through the node, the rest plainly
     bool opened = false;
@@ -361,6 +377,22 @@ void qw_set_serverinfo(QwServer& s, const std::string& key, const std::string& v
   m.strings = {key, value};
   for (int slot = 0; slot < sh::kMaxClients; slot++)
     if (s.clients[slot].state != ConnState::free) reliable_svc(s, slot, m);
+}
+
+void qw_take_settings(QwServer& s, const ServerConfig& next) {
+  s.cfg = next;
+  offer_extensions(s.cfg);
+  if (s.game == nullptr) return;
+  bind_antilag(s);
+  qw_set_serverinfo(s, "hostname", s.cfg.hostname);
+  qw_set_serverinfo(s, "maxfps", std::to_string(s.cfg.maxfps));
+  qw_set_serverinfo(s, "ruleset", s.cfg.ruleset);
+  qw_set_serverinfo(s, "sv_antilag", std::to_string(s.cfg.antilag));
+  qw_set_serverinfo(s, "sv_antilag_projectiles", s.cfg.antilag_projectiles ? "1" : "");
+  qw_set_serverinfo(s, "maxspectators", std::to_string(s.cfg.max_spectators));
+  const int asks = needpass(s.cfg);
+  qw_set_serverinfo(s, "needpass", asks != 0 ? std::to_string(asks) : std::string());
+  for (const auto& [k, v] : s.cfg.info) qw_set_serverinfo(s, k, v);
 }
 
 void qw_tell_settings(QwServer& s) {

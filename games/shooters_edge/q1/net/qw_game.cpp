@@ -274,11 +274,22 @@ void console_lines(void* g, std::vector<std::string>& out) {
   if (game.qw) qw_pov_lines(*game.qw, out);
 }
 
+// Whether `line` sets one of the server's settings the running rules have no word for: the
+// endpoint's own (`sv_maxrate`), which `configured` takes, so the rules are not asked about it.
+bool endpoint_setting(const Game& g, const std::string& line) {
+  const std::string name = line.substr(0, line.find(' '));
+  if (name.size() == line.size() || (g.rules && g.rules->cvars.find(name) != nullptr)) return false;
+  const gs::ServerGame& served = shooters_edge::net::qw_game();
+  for (int i = 0; i < served.rule_count; i++)
+    if (name == served.rules[i].name) return true;
+  return false;
+}
+
 // A server console line the core does not know: the endpoint's admin words (users, status, kick,
 // the aids; qw_admin.hpp), then the rules' own (`map`, a mod's words).
 bool console_line(void* g, const std::string& line) {
   Game& game = *static_cast<Game*>(g);
-  if (game.coop) return coop_console(*game.coop, line);
+  if (game.coop) return coop_console(*game.coop, line) || endpoint_setting(game, line);
   if (masters_line(game, line)) return true;
   std::string answer;
   if (game.qw && qw_admin(*game.qw, line, answer)) {
@@ -292,10 +303,45 @@ bool console_line(void* g, const std::string& line) {
     return true;
   }
   if (!game.rules) return false;
+  if (endpoint_setting(game, line)) return true;
   const size_t before = game.rules->console.size();
   if (game.rules.console(line)) return true;
   game.rules->console.resize(before);  // its own "Unknown command": the server's console says so
   return false;
+}
+
+// The settings moved while the server runs: the endpoint's in force at once, the rules' for every
+// map from the next on (the running one has them line by line), a vote's kept. What only the start
+// can take (how it listens, its web port, its map repositories) stays, and a changed one is said.
+bool configured(void* g, const gs::ServerConfig& c, std::string& error) {
+  Game& game = *static_cast<Game*>(g);
+  if (game.coop) return coop_configured(*game.coop, c, error);
+  const ServerConfig& now = game.qw ? game.qw->cfg : game.cfg;
+  ServerConfig next = now;
+  if (!server_settings(c, next, error)) return false;
+  next.native = now.native;
+  next.native_only = now.native_only;
+  next.web = now.web;
+  next.map_repo = now.map_repo;
+  next.map_repo_folder = now.map_repo_folder;
+  next.map_repo_keep = now.map_repo_keep;
+  int stream_port = game.qtv_port;  // stays; what the port asks of a relay does not
+  QtvConfig stream = game.qtv ? game.qtv->cfg : game.qtv_cfg;
+  if (!qtv_settings(c, stream_port, stream, error)) return false;
+  (game.qtv ? game.qtv->cfg : game.qtv_cfg) = std::move(stream);
+  for (std::string& line : settings_for_the_next_start(game.typed, c))
+    game.repo_said.push_back(std::move(line));
+  auto rules = rules_with_votes(game.settings.rules, game.typed.rules, c.rules);
+  game.settings = c;
+  game.settings.rules = std::move(rules);
+  game.typed = c;
+  game.vote.settings = gs::vote_settings(c);
+  game.timeout.settings = gs::timeout_settings(c);
+  if (game.qw)
+    qw_take_settings(*game.qw, next);
+  else
+    game.cfg = std::move(next);
+  return true;
 }
 
 // The match that just ended, once (tally.hpp).
@@ -365,6 +411,14 @@ void fill_status(const void* g, ge::net::Status& st) {
     st.keys.emplace_back("*mods", mods);
   st.keys.emplace_back("*game", variant(g));
   if (game.qw) status_players(*game.qw, st.players);
+}
+
+// What the rules play by for the setting `name`: their own cvar's value, "" when they have none.
+std::string rule_now(const void* g, const char* name) {
+  const Game& game = *static_cast<const Game*>(g);
+  if (game.coop || !game.rules) return {};
+  const ge::console::Cvar* v = game.rules->cvars.find(name);
+  return v != nullptr ? v->value : std::string();
 }
 
 // The rules the mod is playing by, then the endpoint's counts.
@@ -522,6 +576,8 @@ gs::ServerGame make() {
   g.words = kQwServerWords;
   g.word_count = static_cast<int>(std::size(kQwServerWords));
   g.fill_status = fill_status;
+  g.rule_now = rule_now;
+  g.configured = configured;
   g.variant = variant;
   g.version = 1;
   g.serve = serve;

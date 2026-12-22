@@ -103,10 +103,17 @@ struct ReplayFace;
 enum class DemoFormat : uint8_t;
 struct JoinedRecord;
 
+// A game's own sorted scene of one frame, for a game whose module derives one from it: its things
+// (world_things.hpp) take it back as their own type. Read while the frame is drawn, never kept.
+struct GameScene {
+  virtual ~GameScene() = default;
+};
+
 // A game's own things in one frame: its scene sorted for a drawer, and each client's figure and
 // skin as the frame names them ("": none).
 struct FrameThings {
   const Q3Scene* q3 = nullptr;
+  const GameScene* scene = nullptr;  // any other game's (above); null: none
   // Each slot's figure: a whole figure's line (Quake III's q3_figure_key), or a body's name with
   // its skin in `skins`.
   std::span<const std::string> figures, skins;
