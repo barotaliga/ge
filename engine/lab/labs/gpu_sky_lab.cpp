@@ -61,7 +61,7 @@ constexpr double kLatitude = 46, kLongitude = 8;
 // A SCENE: the date, the sun's elevation it is seen at (degrees, true) rising or setting (or, with
 // `hour` set, the clock's apparent solar hour), where the eye looks against the sun's azimuth, or
 // with `true_heading` as a world heading (degrees), its pitch and lens, and the clouds.
-struct Scene {
+struct Scene {  // NOLINT(clang-analyzer-optin.performance.Padding): fields in row order
   const char* id;
   const char* title;
   const char* look_for;

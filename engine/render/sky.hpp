@@ -59,7 +59,7 @@ inline constexpr uint32_t kAerialKeepFrames = 30;
 // Group 0 of every draw (frame.wgsl's bindings), or only those `reads` names: made once a device.
 wgpu::BindGroupLayout frame_layout(gpu::Device& device, uint32_t reads = kFrameAll);
 
-struct Sky {
+struct Sky {  // NOLINT(clang-analyzer-optin.performance.Padding): one a view, fields by subject
   wgpu::Texture transmittance, multiscatter, sky_view, moon_view, aerial, shafts, blank, no_fog;
   wgpu::TextureView transmittance_view, multiscatter_view, sky_view_view, moon_view_view,
       aerial_view, shafts_view, blank_view;

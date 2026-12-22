@@ -94,8 +94,9 @@ TEST(the_field_is_the_catalogue_and_the_faint_after_it) {
 }
 
 TEST(a_stars_magnitude_and_colour_pack_into_one_float) {
-  for (double mag = -1.4; mag < 8.3; mag += 0.37) {
-    for (double bv = -0.3; bv < 2.0; bv += 0.21) {
+  for (int row = 0; row < 27; ++row) {
+    for (int column = 0; column < 11; ++column) {
+      const double mag = -1.4 + 0.37 * row, bv = -0.3 + 0.21 * column;
       double m = 0, b = 0;
       gr::unpack_star(gr::pack_star(mag, bv), &m, &b);
       CHECK(std::fabs(m - mag) <= 1.0 / 64 && std::fabs(b - bv) < 0.02);

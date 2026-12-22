@@ -26,7 +26,8 @@ TEST(the_same_seed_and_time_give_the_same_flights) {
   gr::AirTraffic t;
   t.flights = 8;
   int seen = 0;
-  for (double at = 0; at < 4000; at += 97) {
+  for (int step = 0; step < 42; ++step) {
+    const double at = 97.0 * step;
     const std::vector<gr::Flight> a = gr::flights_at(t, at, kHere),
                                   b = gr::flights_at(t, at, kHere);
     CHECK(a.size() == b.size() && a.size() <= 8);

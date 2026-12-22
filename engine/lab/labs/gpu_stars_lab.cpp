@@ -145,7 +145,7 @@ void run(ge::lab::Lab& lab) {
     const double dot = d[0] * row[0] + d[1] * row[1] + d[2] * row[2];
     if (dot < 1 - 1e-6 || std::fabs(mag - stars[i].mag) > 0.02) ++off;
   }
-  lab.metric("field.stars", static_cast<double>(field.size() / 4), "count");
+  lab.metric("field.stars", static_cast<double>(field.size()) / 4, "count");
   lab.metric("field.off", off, "count");
   if (off > 0 || field.size() != 4 * (stars.size() + gr::kFaintStars)) {
     lab.fail(std::to_string(off) + " stars of the field are not the table's, of " +
