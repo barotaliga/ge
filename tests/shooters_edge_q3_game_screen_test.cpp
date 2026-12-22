@@ -18,6 +18,7 @@
 #include "check.hpp"
 #include "console/console.hpp"
 #include "console/view.hpp"
+#include "gen3/lag_graph.hpp"
 #include "hud/crosshair.hpp"
 #include "hud/net_graph.hpp"
 #include "shooter/controls.hpp"
@@ -424,7 +425,8 @@ TEST(a_game_joined_draws_its_lag_graph_from_the_joins_packets_and_a_recording_no
   };
   screen->draw_recorded(dl, frame(5000), nullptr, 0, 0.0, 640, 480, "");
   const int plain = fills();
-  CHECK(q3.lag_feed.memory.frame_count == 0 && q3.lag_feed.memory.snapshot_count == 0);  // a recording
+  CHECK(q3.lag_feed.memory.frame_count == 0 &&
+        q3.lag_feed.memory.snapshot_count == 0);  // a recording
 
   screen->draw_recorded(dl, frame(5000), &joined, 0, 1.0, 640, 480, "");
   ge::hud::net_arrived(joined, 48.0);
