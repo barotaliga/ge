@@ -270,24 +270,38 @@ void fire(RtcwGameRules& r, int32_t slot) {
   rtcw_campaign_fired(r.game, r.campaign, slot, weapon);
 }
 
+int32_t event_at(const RtcwGameRules& r, int32_t slot, int32_t n) {
+  return r.game.clients[size_t(slot)].events[size_t(n & (gc::kRtcwMaxEvents - 1))] & 0xff;
+}
+
+// Multiplayer numbers the same three events one higher.
+bool is_shot(const RtcwGameRules& r, int32_t event) {
+  const int32_t shot = event - (r.game.single() ? 0 : 1);
+  return shot == gc::kRtcwSpEventFire || shot == gc::kRtcwSpEventFireLeft ||
+         shot == gc::kRtcwSpEventFireLast;
+}
+
 }  // namespace
 
 void rtcw_fire_events(RtcwGameRules& r, int32_t slot, int32_t events_before) {
   // By number, not by address: a shot can add events to the shooter's own state.
   const int32_t last = r.game.clients[size_t(slot)].event_sequence;
   for (int32_t n = std::max(events_before, last - gc::kRtcwMaxEvents); n < last; ++n) {
-    const int32_t event =
-        r.game.clients[size_t(slot)].events[size_t(n & (gc::kRtcwMaxEvents - 1))] & 0xff;
-    // Multiplayer numbers the same three events one higher.
-    const int32_t shot = event - (r.game.single() ? 0 : 1);
-    if (shot == gc::kRtcwSpEventFire || shot == gc::kRtcwSpEventFireLeft ||
-        shot == gc::kRtcwSpEventFireLast)
+    const int32_t event = event_at(r, slot, n);
+    if (is_shot(r, event))
       fire(r, slot);
     else if (!r.game.single() && event == gc::kRtcwMpEventFireMountedGun)
       rtcw_match_gun_fire(r, slot);
     else if (r.game.single() && event == gc::kRtcwSpEventGrenadeSuicide)
       rtcw_kill(r, slot, gc::kRtcwDeathSuicide);
   }
+}
+
+bool rtcw_fired_since(const RtcwGameRules& r, int32_t slot, int32_t events_before) {
+  const int32_t last = r.game.clients[size_t(slot)].event_sequence;
+  for (int32_t n = std::max(events_before, last - gc::kRtcwMaxEvents); n < last; ++n)
+    if (is_shot(r, event_at(r, slot, n))) return true;
+  return false;
 }
 
 void rtcw_recoil(RtcwGameRules& r, int32_t slot, const gc::RtcwCommand& cmd) {

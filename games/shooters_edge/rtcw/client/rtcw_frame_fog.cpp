@@ -13,11 +13,9 @@ namespace shooters_edge::client {
 namespace br = ge::brush;
 namespace gc = ge::classic;
 
-br::app::FrameFog rtcw_frame_fog(const gc::RtcwFog& air, const br::app::DistanceFog& sky,
-                                 gc::RtcwRelease release) {
+br::app::FrameFog rtcw_frame_fog(const gc::RtcwFog& air, const br::app::DistanceFog& sky) {
   br::app::FrameFog out;
-  out.measure = release == gc::RtcwRelease::kSingle ? br::app::FogMeasure::from_eye
-                                                    : br::app::FogMeasure::ahead;
+  out.measure = br::app::FogMeasure::ahead;
   if (!air.on) return out;
   out.air.form = air.by_distance ? br::app::FogForm::linear : br::app::FogForm::exponential;
   std::copy_n(air.colour, 3, out.air.colour);

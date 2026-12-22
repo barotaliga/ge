@@ -1,4 +1,4 @@
-# The warden's sculpt: every part of the figure as a signed distance (sdf.py) with a material a
+# The warden's sculpt: every part of the figure as a signed distance (content/kit/sdf.py) with a material a
 # point, in the sculpt's frame: x forward, y left, z up, centimetres, the soles at z = 0, 188 cm
 # tall, the arms held 50 degrees below level. `PARTS` lists them with the box each is meshed in,
 # its cell, how many triangles it keeps and the bones that move it (rig.py).
@@ -11,6 +11,7 @@ import numpy as np
 
 from sdf import (Clay, Frame, ball, both, box, cloud, cut, dot, egg, join, length, limb, noise,
                  poly, rod, smooth, unit, v)
+from shapes import band, barrel, dents, keyed, rolled
 
 (IRON, PLATE, QUILT, TROUSER, LEATHER, STRAP, FUR, BRASS, MAIL, GLOW, WRAP, DARK, COWL, SOLE,
  GUNMETAL, WOOD, EDGE) = range(1, 18)
@@ -24,46 +25,12 @@ KNEE = v(1.5, 13.5, 50)
 ANKLE = v(-2, 15, 10)
 
 
-def keyed(z, keys):
-    """Each column of `keys` (rows: z, then values) read at z, eased between the rows."""
-    k = np.asarray(keys, dtype=np.float32)
-    i = np.clip(np.searchsorted(k[:, 0], z) - 1, 0, len(k) - 2)
-    t = np.clip((z - k[i, 0]) / (k[i + 1, 0] - k[i, 0]), 0, 1)
-    t = t * t * (3 - 2 * t) * 0.6 + t * 0.4
-    return [k[i, c] + (k[i + 1, c] - k[i, c]) * t for c in range(1, k.shape[1])]
-
-
-def barrel(q, z, keys, power=2.4):
-    """An upright body of oval sections: rows of z, centre x, half depth x, half width y."""
-    cx, rx, ry = keyed(z, keys)
-    a, b = np.abs(q[:, 0] - cx) / rx, np.abs(q[:, 1]) / ry
-    k = (a**power + b**power) ** (1 / power)
-    return (k - 1) * np.minimum(rx, ry) * 0.92
-
-
-def band(surface, edge, thick, r=0.25, under=None):
-    """A plate lying on a surface: `surface` is the distance to it, `edge` below 0 inside the
-    plate's outline; it stands `thick` proud and reaches as far under, or `under` where it is worn
-    tight and nothing sees its back."""
-    away = np.abs(surface) - thick if under is None else np.maximum(surface - thick, -surface - under)
-    a, b = away + r, edge + r
-    return np.hypot(np.maximum(a, 0), np.maximum(b, 0)) + np.minimum(np.maximum(a, b), 0) - r
-
-
 WORN = 60.0  # a plate `under` which the body fills: a lump to the mesh, a plate to the eye
-
-
-def rolled(surface, edge, r):
-    return np.hypot(surface, edge) - r
 
 
 def rivets(clay, p, spots, r, mat=BRASS):
     for s in spots:
         clay.add(ball(p, s, r), mat)
-
-
-def dents(p, scale, depth, seed):
-    return depth * smooth(0.6, 0.85, noise(p, scale, seed)) if Clay.fine else 0.0
 
 
 TRUNK = [

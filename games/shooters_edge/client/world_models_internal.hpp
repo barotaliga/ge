@@ -52,6 +52,19 @@ namespace ba = ge::brush::app;
 
 namespace detail::world_models {
 
+// ITEMS OF OUR OWN (world_models_items.cpp, r_item_models). `item` as a morph model standing `at`
+// (map units) from where the game places its own.
+gr::MorphModel own_item_morph(const ge::classic::OwnItem& item, const float at[3]);
+// The game's file `path` made a kind drawn by `set`'s items: a model a skin added to `morphs`, and
+// the picture they share, listed once (`pictures`: a place each of the set's, filled as they are).
+// False: no set, or a file no item of ours stands in for.
+bool own_item_kind(const ge::classic::OwnItems* set, std::string_view path,
+                   std::vector<gr::MorphModel>& morphs, std::vector<uint32_t>& pictures,
+                   ModelKind& k);
+// The fullbright range of every game's skin in `morphs` lit as the rest of it. A picture of our own
+// (listed apart from the shapes that wear it, so it has none) was painted to glow, and keeps it.
+void plain_game_skins(std::vector<gr::MorphModel>& morphs);
+
 // The made frames drawn for the pack's flare and bubble sprites (r_flares, r_bubbles): their
 // texels, their size in the world, and how far a bubble wobbles off its path as it rises.
 constexpr uint32_t kFlarePx = 64, kBubblePx = 32, kGlowDiscPx = 64;
