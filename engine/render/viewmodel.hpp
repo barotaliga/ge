@@ -35,22 +35,28 @@
 //   the post pass. `encode_viewmodel_resolved` draws the same into an RGBA8 target already
 //   resolved as `viewmodel::resolve` does (exposure 1, the same roll-off, sRGB): the CPU
 //   reference's twin, for the `gpu-viewmodel` lab and its comparison.
+// - THE MATERIAL LOOK: a model whose skin has a normal or a surface picture
+//   (`viewmodel::Skin::has_material`) is lit per pixel as a material: its fine normals in a frame
+//   worked out at the pixel, GGX by its roughness and metalness, its occlusion on the even light
+//   and on the reflections, its own light past white (the bloom's), and the room round the eye
+//   reflected (`set_viewmodel_probe`). Its pictures are one texture array with mips
+//   (render/material_maps.hpp) and its pipelines are cut apart from the plain ones, so a model
+//   without one, or a draw with `HeldDraw::material` off, is drawn by the shader it always was.
 // - THROUGH A LIQUID'S SURFACE (`HeldDraw::liquid`): a player wading holds the gun half under
 //   the water, whose surface, drawn first and nearer than the guard, would cover it. A draw that
 //   names the liquid goes through a second pipeline ("viewmodel.wet"): where a pixel's ray
 //   crosses the surface the gun's depth is lifted in front of the surface's, and what is under
 //   the level is seen through the water (dimmed, tinted, the surface's glitter over it, lifted
 //   and wavering, a bright waterline). A draw with no liquid is untouched; `HeldLiquid` says more.
-//
 // Every pipeline and buffer is made by `create_viewmodel`; a frame makes nothing.
 //
 // ge:summary The view-model pass: the held weapon on the GPU, its own lens and depth, its light
 // ge:keywords render viewmodel view-model held-model first-person weapon gun pass own-lens
 // ge:keywords depth-range guard reversed-z shade_held lamps clustered-lights sun-shadow outdoor
 // ge:keywords white-lux held_candela held_depth_floor create_viewmodel prepare_viewmodel
-// ge:keywords encode_viewmodel encode_viewmodel_resolved resolved cpu-reference flame-hidden
-// ge:keywords warp dissolve held-warp spawn
-// ge:keywords liquid water wading submerged under-water waterline refraction held-liquid wet
+// ge:keywords encode_viewmodel encode_viewmodel_resolved cpu-reference flame-hidden warp dissolve
+// ge:keywords material pbr normal-map roughness metalness occlusion reflection set_viewmodel_probe
+// ge:keywords liquid water wading under-water waterline refraction held-liquid wet held-warp spawn
 // ge:skill render
 // ge:test tests/render_viewmodel_test.cpp
 #pragma once
@@ -116,6 +122,10 @@ struct HeldDraw {
   double white_lux = 0;            // lx on white that the held unit's 1 is (0: the eye's white)
   bool hide_flame = true;          // leave out the model's own flash (`HeldModel::flame`)
   bool hide_hands = false;         // leave out the hands holding it (`HeldModel::hand`)
+  // Light a skin that has a material (viewmodel::Skin::has_material) as one: its fine normals,
+  // roughness, metalness and occlusion, reflecting the room (`set_viewmodel_probe`). False: by its
+  // colour, glow and shine alone, as a skin without one always is (a classic look).
+  bool material = true;
   bool smooth = false;  // its skin read between the four nearest texels (false: the texel hit)
   // The share of the gun drawn: below 1 a see-through ghost, its pixels screen-door dithered by a
   // pattern that moves frame to frame, so the frame's TAA-U averages it to a see-through gun in an
@@ -172,19 +182,33 @@ static_assert(sizeof(GpuHeldDraw) == 672, "match viewmodel.wgsl's HeldDraw");
 GpuHeldDraw pack_held_draw(const HeldDraw& d, const FrameView& view, uint32_t width,
                            uint32_t height, double guard_m);
 
+// A look's pipelines: the pass, a draw that dips into a liquid, the reference's twin.
+struct HeldPipelines {
+  uint32_t draw = 0, wet = 0, resolved = 0;
+};
+
 struct HeldModels {
   wgpu::Buffer models, vertices, attrs, indices, flags, draws;
   wgpu::Texture atlas;
   wgpu::BindGroupLayout layout;
   wgpu::BindGroup group, shadows;
-  uint32_t p_draw = 0, p_wet = 0, p_resolved = 0;
-  bool has_resolved = false;
+  HeldPipelines plain, material;  // `material`: the plain ones where no model has one
+  bool has_resolved = false, has_material = false;
+  // A model each (null: no material): its pictures (render/material_maps.hpp) and its bind group.
+  std::vector<wgpu::Texture> material_maps;
+  std::vector<wgpu::TextureView> material_views;
+  std::vector<wgpu::BindGroup> materials;
+  wgpu::BindGroupLayout material_layout;
+  wgpu::Sampler material_sampler;
+  wgpu::Texture no_room;  // the blank cube a material reflects until a probe is set
+  wgpu::TextureView no_room_view;
   HeldSettings settings;
   std::vector<uint32_t> index_counts;  // a model each
   std::vector<uint32_t> frame_counts;
   std::vector<GpuHeldDraw> staged;  // kMaxHeldDraws
   std::vector<uint32_t> staged_models;
-  std::vector<uint8_t> staged_wet;  // a draw with a liquid: the wet pipeline's
+  std::vector<uint8_t> staged_wet;       // a draw with a liquid: the wet pipeline's
+  std::vector<uint8_t> staged_material;  // a draw lit as a material
   uint32_t drawn = 0;
   uint32_t dropped = 0;  // past kMaxHeldDraws this frame
   float depth_floor = 0.4f;
@@ -198,6 +222,10 @@ bool create_viewmodel(gpu::Device& device, gpu::PipelineSet& pipelines, HeldMode
                       const HeldSettings& settings = {});
 // The sun's shadows the gun receives (render/shadows.hpp's `SunShadows::group`); until bound, none.
 void bind_viewmodel_shadows(HeldModels& held, const wgpu::BindGroup& shadows);
+// The room round the eye the materials reflect (render/room_probe.hpp's cube, centred on the
+// frame's eye); null: none, they reflect the light the draw stands in. Bind it once a cube is made
+// or let go, not every frame.
+void set_viewmodel_probe(gpu::Device& device, HeldModels& held, const wgpu::TextureView* cube);
 // This frame's draws, seen through `view` on the targets' size.
 void prepare_viewmodel(gpu::Device& device, HeldModels& held, std::span<const HeldDraw> draws,
                        const FrameView& view, uint32_t width, uint32_t height);

@@ -11,6 +11,7 @@
 
 #include "check.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 
@@ -186,4 +187,33 @@ TEST(an_event_of_no_sound_is_silent) {
   CHECK(!loud.contains(0) && !loud.contains(12) && !loud.contains(65) && !loud.contains(86));
   CHECK(!loud.contains(37) == se::rtcw_weapon_sounds(gc::kRtcwWeaponMp40).overheat.empty());
   CHECK(!loud.contains(140) && !loud.contains(159));
+}
+
+TEST(a_match_has_falls_echoes_and_far_blasts_of_its_own) {
+  CHECK(only(heard({.event = 21, .match = true})) == "sound/multiplayer/land_hurt.wav");
+  CHECK(only(heard({.event = 21})) == "*fall1.wav");
+  const se::RtcwHeard shot = heard({.event = gc::kRtcwSpEventFire,
+                                    .weapon = gc::kRtcwWeaponThompson,
+                                    .match = true,
+                                    .distance = 900});
+  CHECK(shot.cues.size() == 2 && shot.cues[1].name == "sound/multiplayer/thompson_far.wav");
+  const se::RtcwHeard blast = heard(
+      {.event = 73, .weapon = gc::kRtcwWeaponGrenadeLauncher, .match = true, .distance = 2000});
+  CHECK(blast.cues.size() == 2 && blast.cues[1].from == From::kToward);
+  CHECK(blast.cues[1].ahead == 1400);
+  CHECK(only(heard({.event = 73, .weapon = gc::kRtcwWeaponGrenadeLauncher, .match = true})) ==
+        "sound/weapons/rocket/rocklx1a.wav");
+}
+
+TEST(a_match_tells_what_the_campaign_has_not) {
+  CHECK(only(heard({.event = se::kRtcwMatchGunMended, .match = true})) ==
+        "sound/weapons/mauser/mauser_reload.wav");
+  CHECK(only(heard({.event = 104, .weapon = gc::kRtcwWeaponPanzerfaust, .match = true})) ==
+        "sound/multiplayer/p_charge1.wav");
+  CHECK(only(heard({.event = se::kRtcwMatchGunFlesh, .match = true})) == "bulletHitFlesh");
+  const auto items = gc::rtcw_mp_items();
+  for (size_t n = 1; n < items.size(); ++n)
+    if (items[n].kind == gc::kRtcwItemTeam)
+      CHECK(only(heard({.event = 30, .parm = int32_t(n), .match = true})) ==
+            "sound/misc/w_pkup.wav");
 }

@@ -23,6 +23,7 @@
 // ge:test tests/rtcw_select_test.cpp
 #pragma once
 
+#include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 
 #include <cstdint>
@@ -38,11 +39,12 @@ struct RtcwZoomSettings {
 };
 
 struct RtcwZoom {
-  float width = 0;          // degrees; 0: not zoomed
-  bool binoculars = false;  // held to the eyes
-  int32_t since = 0;        // ms: the last change
-  int32_t flash_ms = 0;     // how long the scope's flash lasts; 0: the usual
-  float last_width = 90;    // the last zoomed view, where closing starts
+  ge::classic::RtcwRelease release = ge::classic::RtcwRelease::kSingle;  // whose weapon numbers
+  float width = 0;                                                       // degrees; 0: not zoomed
+  bool binoculars = false;                                               // held to the eyes
+  int32_t since = 0;                                                     // ms: the last change
+  int32_t flash_ms = 0;   // how long the scope's flash lasts; 0: the usual
+  float last_width = 90;  // the last zoomed view, where closing starts
 };
 
 struct RtcwZoomView {
@@ -51,7 +53,7 @@ struct RtcwZoomView {
   float sway_pitch = 0, sway_yaw = 0;  // degrees added to the view
 };
 
-RtcwLens rtcw_lens(int32_t weapon);
+RtcwLens rtcw_lens(ge::classic::RtcwRelease release, int32_t weapon);
 void rtcw_zoom_weapon(RtcwZoom& zoom, const RtcwZoomSettings& set, int32_t from, int32_t to,
                       int32_t now_ms);
 void rtcw_zoom_key(RtcwZoom& zoom, const RtcwZoomSettings& set, int32_t weapon, bool closer);

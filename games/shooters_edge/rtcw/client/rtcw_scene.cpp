@@ -829,10 +829,18 @@ void set_fire(RtcwRelease release, int32_t weapon, RtcwSceneHeld& held) {
     held.flashes = !sten;
     if (sten) held.barrel = RtcwBarrel::kSmokes;
     if (is(gc::kRtcwWeaponVenom, gc::kRtcwMpWeaponVenom)) held.barrel = RtcwBarrel::kSwirls;
+    // A match throws no cases out of the guns its classes do not carry.
+    static constexpr std::array kNoCases{gc::kRtcwMpWeaponFg42,         gc::kRtcwMpWeaponGarand,
+                                         gc::kRtcwMpWeaponSnooperscope, gc::kRtcwMpWeaponFg42scope,
+                                         gc::kRtcwMpWeaponSilencer,     gc::kRtcwMpWeaponAkimbo};
+    const bool none =
+        !single && std::find(kNoCases.begin(), kNoCases.end(), weapon) != kNoCases.end();
+    if (!none) held.spent = RtcwSpent::kCase;
     lit(1, 0.6f, 0.23f);
   } else if (is(gc::kRtcwWeaponPanzerfaust, gc::kRtcwMpWeaponPanzerfaust)) {
     held.flashes = true;
     held.barrel = RtcwBarrel::kTube;
+    held.spent = RtcwSpent::kTube;
     lit(0.75f, 0.3f, 0);
   } else if (is(gc::kRtcwWeaponTesla, gc::kRtcwMpWeaponTesla)) {
     held.steady = true;

@@ -1,0 +1,297 @@
+// Tests: Return to Castle Wolfenstein's recordings played (games/shooters_edge/rtcw/client/
+// rtcw_demo_play.hpp). A level told in each release becomes the drawn state: the eye, the lists,
+// the map's moving parts, the player's own body; what happens is heard once and never for what
+// stood there before; the server's words reach the HUD, the pages and the screen; and two
+// snapshots give the view between them.
+//
+// ge:summary Tests of Return to Castle Wolfenstein's playback: state, events, words, in between
+// ge:keywords rtcw demo-play playback snapshot event sound-start server-command interpolation
+// ge:skill replay testing
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <deque>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "check.hpp"
+#include "gen3/server_message.hpp"
+#include "rtcw_tape.hpp"
+#include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_move.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+
+namespace {
+
+using rtcw_tape::Tape;
+using rtcw_tape::Watch;
+namespace cl = shooters_edge::client;
+namespace hud = shooters_edge::hud;
+namespace cn = shooters_edge::net;
+namespace gc = ge::classic;
+namespace g3 = ge::gen3;
+using Release = gc::RtcwRelease;
+
+cn::RtcwEntityState crate(int32_t number, float x) {
+  cn::RtcwEntityState e;
+  e.number = number;
+  e.type = 4;  // a mover
+  e.solid = 0xffffff;
+  e.model = 7;
+  e.pos.kind = gc::kRtcwTrInterpolate;
+  e.pos.base[0] = x;
+  return e;
+}
+
+template <class R>
+void a_level_is_seen(int protocol, Release release) {
+  Tape<R> t(protocol);
+  t.now.player.origin[0] = 100;
+  t.now.player.view_angles[1] = 30;
+  t.now.entities = {crate(70, 200)};
+  t.begin();
+  t.tick();
+  t.now.entities[0].pos.base[0] = 210;
+  t.tick();
+  Watch w(std::move(t.file));
+  const cl::RtcwDemoView& v = w.next();
+  const cl::DemoState& s = w.demo.state;
+  CHECK(v.release == release && v.time_ms == 10050);
+  CHECK(s.map == "village1" && s.levels == 1);
+  CHECK(std::fabs(s.eye.x - 100) < 1 && std::fabs(s.eye.z - 40) < 1);
+  CHECK(std::fabs(s.angles.y - 30) < 0.01f);
+  CHECK(s.areas.size() == 1 && s.areas[0] == 1);
+  CHECK(s.stats[cl::kStatHealth] == 80);
+  const cl::DemoEntity& e = s.entities[70];
+  CHECK(e.present && !e.own_drawn && e.origin.x == 200);
+  CHECK(s.models[size_t(e.model)] == "*7");
+  // The player's own body stands in the list, made from their state.
+  CHECK(v.entities.size() == 2 && v.entities.back().number == 0);
+  const std::shared_ptr<const cl::DemoModuleView> first = s.module_view;
+  w.next();
+  CHECK(s.entities[70].origin.x == 210);
+  std::shared_ptr<cl::DemoModuleView> drawn;
+  cl::rtcw_view_between(*first, *s.module_view, 0.5f, drawn, {});
+  const auto& half = static_cast<const cl::RtcwDemoView&>(*drawn);
+  CHECK(half.time_ms == 10075);
+  CHECK(half.scene.brushes.size() == 1);
+  CHECK(std::fabs(half.scene.brushes[0].origin[0] - 205) < 0.01f);
+  CHECK(cl::rtcw_play_next(w.demo, w.error) == cl::DemoRead::end && w.demo.ended);
+}
+
+int32_t heard(const cl::DemoState& s, std::string_view part) {
+  return int32_t(std::count_if(s.started.begin(), s.started.end(), [&](const cl::DemoSound& x) {
+    return std::string_view(x.name).find(part) != std::string_view::npos;
+  }));
+}
+
+}  // namespace
+
+TEST(a_level_of_each_release_becomes_the_drawn_state_and_the_view_between) {
+  a_level_is_seen<cn::RtcwSpRecords>(49, Release::kSingle);
+  a_level_is_seen<cn::RtcwMpRecords>(60, Release::kMulti);
+}
+
+TEST(what_happens_is_heard_once_and_not_for_what_stood_there_before) {
+  constexpr int32_t kNamedSound = 68, kAtAPlace = 40;
+  Tape<cn::RtcwSpRecords> t(49);
+  t.game.strings[288 + 5] = "sound/doors/creak.wav";
+  t.now.entities = {crate(70, 200)};
+  t.now.entities[0].event = kNamedSound;
+  t.now.entities[0].event_parm = 5;
+  t.now.player.event_sequence = 3;
+  t.now.player.events[2] = kNamedSound;
+  t.now.player.event_parms[2] = 5;
+  t.begin();
+  t.tick();
+  t.tick();
+  t.now.entities[0].event = kNamedSound | 0x100;  // the same again
+  t.tick();
+  t.tick();
+  t.now.player.event_sequence = 4;
+  t.now.player.events[3] = kNamedSound;
+  t.now.player.event_parms[3] = 5;
+  t.tick();
+  t.tick();
+  cn::RtcwEntityState once;
+  once.number = 90;
+  once.type = kAtAPlace + kNamedSound;
+  once.event_parm = 5;
+  once.pos.base[1] = 64;
+  t.now.entities.push_back(once);
+  t.tick();
+  t.tick();
+  Watch w(std::move(t.file));
+  for (const int32_t times : {0, 0, 1, 0, 1, 0, 1, 0}) {
+    w.next();
+    CHECK_MSG(heard(w.demo.state, "doors/creak.wav") == times,
+              "at frame " + std::to_string(w.demo.state.frames));
+  }
+}
+
+TEST(the_servers_words_reach_the_hud_the_pages_and_the_lists) {
+  constexpr int32_t kPageOpens = 136, kPageGiven = 138;
+  Tape<cn::RtcwSpRecords> t(49);
+  t.game.strings[1008 + 2] = "clip_codeddispatch";
+  t.game.strings[3] = "Village";
+  t.game.strings[2] = "sound/music/calm";
+  t.begin();
+  t.tick({"cp \"You found a secret area\"", "oid 1 \"Objective met\"", "print \"a line\\n\"",
+          "nosuchword 1"});
+  t.tick({"cs 289 \"sound/world/bell.wav\"", "rockandroll"});
+  t.now.player.event_sequence = 2;
+  t.now.player.events[0] = kPageOpens;
+  t.now.player.event_parms[0] = 2;
+  t.now.player.events[1] = kPageGiven;
+  t.now.player.event_parms[1] = 4;
+  t.tick();
+  Watch w(std::move(t.file));
+  const cl::DemoState& s = w.demo.state;
+  {
+    const cl::RtcwDemoView& v = w.next();
+    CHECK(s.title == "Village");
+    CHECK(v.music && v.music->size() == 1 && v.music->front().text == "sound/music/calm");
+    CHECK(v.hud.centre == "You found a secret area" && v.hud.objective == "Objective met");
+    CHECK(s.prints.size() == 2 && !v.waits);
+  }
+  {
+    const cl::RtcwDemoView& v = w.next();
+    CHECK(s.sounds[1] == "world/bell.wav");
+    CHECK(v.waits && v.pages.page == "pregame" && v.pages.opened == 1);
+    CHECK(v.music->size() == 2);  // the sound comes back
+    CHECK(shooters_edge::hud::rtcw_hud_fade(v.hud, v.time_ms) == 1);
+  }
+  const cl::RtcwDemoView& v = w.next();
+  CHECK_MSG(v.pages.page == "clip_codeddispatch", v.pages.page);
+  CHECK(v.pages.opened == 2 && v.pages.held == 4 && v.hud.note == 1);
+}
+
+TEST(what_a_player_calls_out_is_heard_written_and_shown_by_the_list_of_his_side) {
+  constexpr size_t kPlayers = 576;
+  auto files = std::make_shared<cl::RtcwPlayFiles>();
+  files->voices.sides[0] = {{"Medic", {{"sound/axis/medic.wav", "Sani!", "sprites/voiceMedic"}}}};
+  files->voices.sides[1] = {{"Medic", {{"sound/allies/medic.wav", "Medic!", ""}}},
+                            {"taunt", {{"sound/allies/taunt.wav", "Hah!", ""}}}};
+  cl::rtcw_play_files(files);
+  Tape<cn::RtcwMpRecords> t(60);
+  t.game.strings[kPlayers + 3] = "n\\Hans\\t\\1";
+  t.game.strings[kPlayers + 4] = "n\\Joe\\t\\2";
+  t.begin();
+  t.tick();
+  t.tick({"vtchat 0 3 53 Medic 10 20 30"});
+  t.tick({"vchat 1 4 50 medic 1 2 3"});
+  t.tick({"vchat 0 4 50 taunt 1 2 3", "vtell 0 4 50 NoSuchCall 0 0 0"});
+  Watch w(std::move(t.file));
+  cl::RtcwCallSwitches& on = cl::rtcw_own_view().calls;
+  on = {};
+  const cl::DemoState& s = w.demo.state;
+  w.next();
+  {
+    const cl::RtcwDemoView& v = w.next();
+    const hud::RtcwSpoke& spoke = v.match.spoke[3];
+    CHECK(heard(s, "axis/medic.wav") == 1 && s.prints.size() == 1);
+    CHECK_MSG(v.match.chat.size() == 1 && v.match.chat[0].text == "(Hans)^3( ): ^5Sani!",
+              v.match.chat.empty() ? "no chat" : v.match.chat[0].text);
+    CHECK(spoke.at[1] == 20 && std::abs(spoke.until - v.time_ms - 12000) <= 50);
+    CHECK(std::string_view(spoke.sign) == "sprites/voiceMedic");
+  }
+  {
+    const cl::RtcwDemoView& v = w.next();
+    CHECK(heard(s, "allies/medic.wav") == 1 && v.match.chat.size() == 1);
+    CHECK(std::abs(v.match.spoke[4].until - v.time_ms - 6000) <= 50);
+  }
+  on.no_taunts = true;
+  const cl::RtcwDemoView& v = w.next();
+  CHECK(heard(s, "taunt.wav") == 0 && v.match.chat.size() == 1);
+  on = {};
+  cl::rtcw_play_files(nullptr);
+}
+
+TEST(another_games_or_a_broken_file_does_not_open) {
+  CHECK(!cl::rtcw_play_reads({}));
+  const std::vector<uint8_t> noise(400, 0x5a);
+  CHECK(!cl::rtcw_play_reads(noise));
+  Tape<cn::RtcwSpRecords> other(68);  // the family's first game
+  other.begin();
+  other.tick();
+  CHECK(!cl::rtcw_play_reads(other.file));
+}
+
+TEST(the_weapon_in_hand_is_told_as_it_was_until_the_next_snapshot_is_reached) {
+  Tape<cn::RtcwSpRecords> t(49);
+  t.now.player.weapon = gc::kRtcwWeaponMauser;
+  t.now.player.weapons[0] = 1 << gc::kRtcwWeaponMauser | 1 << gc::kRtcwWeaponSniperrifle;
+  t.begin();
+  t.tick();
+  t.now.player.weapon_state = gc::kRtcwSpHandsFiring;
+  t.now.player.ammo_clip[gc::kRtcwWeaponMauser] = 9;
+  t.now.player.event_sequence = 1;
+  t.now.player.events[0] = gc::kRtcwSpEventFire;
+  t.tick();
+  t.now.player.persistant[gc::rtcw_player_look(Release::kSingle).gun_kept] = 1;
+  t.tick();
+  Watch w(std::move(t.file));
+  const cl::RtcwHeldTold before = w.next().scene.hand;
+  CHECK(before.weapon == gc::kRtcwWeaponMauser && before.shown && before.owns_scope);
+  CHECK(before.shot_at_ms == 0 && !before.shooting);
+  const std::shared_ptr<const cl::DemoModuleView> first = w.demo.state.module_view;
+  const cl::RtcwHeldTold after = w.next().scene.hand;
+  CHECK(after.shot_at_ms == 10100 && after.shooting &&
+        (after.anim & ~gc::kRtcwAnimToggle) == gc::kRtcwHandsAttack1);
+  std::shared_ptr<cl::DemoModuleView> drawn;
+  cl::rtcw_view_between(*first, *w.demo.state.module_view, 0.9f, drawn, {});
+  const auto& between = static_cast<const cl::RtcwDemoView&>(*drawn);
+  CHECK(between.scene.hand.shot_at_ms == 0 && !between.scene.hand.shooting);
+  CHECK(!w.next().scene.hand.shown);  // both hands are on the mounted gun
+}
+
+TEST(the_air_stands_in_the_maps_fog_until_the_server_asks_for_another) {
+  constexpr size_t kFogText = 29;
+  auto map = std::make_shared<cl::RtcwPlayMap>();
+  map->air.set = map->air.by_distance = true;
+  map->air.value = 2400;
+  map->scene.on = true;
+  cl::rtcw_play_map(map);
+  Tape<cn::RtcwSpRecords> t(49);
+  t.begin();
+  t.tick();
+  t.tick({"cs " + std::to_string(kFogText) + " \"0 1200 1 0 0 0 100\""});
+  t.tick();
+  t.tick();
+  Watch w(std::move(t.file));
+  CHECK(w.next().fog.air.end == 2400);
+  const std::shared_ptr<const cl::DemoModuleView> turning = w.demo.state.module_view;
+  CHECK(cl::rtcw_frame_things(w.demo.state).distance_fog->scene.on);
+  CHECK(w.next().fog.air.end == 1800);  // half way there
+  std::shared_ptr<cl::DemoModuleView> drawn;
+  cl::rtcw_view_between(*turning, *w.demo.state.module_view, 0.5f, drawn, {});
+  CHECK(static_cast<const cl::RtcwDemoView&>(*drawn).fog.air.end == 2100);
+  CHECK(w.next().fog.air.end == 1200);
+  cl::rtcw_play_map(nullptr);
+}
+
+TEST(a_scene_that_began_before_the_packs_were_open_is_seen_when_they_are) {
+  Tape<cn::RtcwSpRecords> t(49);
+  t.begin();
+  t.tick({"startCam cellar 0"});
+  t.tick();
+  Watch w(std::move(t.file));
+  CHECK(!w.next().camera);
+  auto files = std::make_shared<cl::RtcwPlayFiles>();
+  files->open = [](const std::string& name, std::string& text) {
+    if (name != "cameras/cellar.camera") return false;
+    text =
+        "cameraPathDef {\n time 4\n camera_Fixed {\n  time 4000\n  type 0\n  pos ( 10 20 30 )\n }\n"
+        " target_Fixed {\n  time 4000\n  type 0\n  pos ( 10 90 30 )\n }\n}\n";
+    return true;
+  };
+  cl::rtcw_play_files(files);
+  CHECK(w.next().camera && w.demo.state.eye.y == 20);
+  cl::rtcw_play_files(nullptr);
+}

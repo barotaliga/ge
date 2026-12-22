@@ -1,0 +1,647 @@
+// A snapshot of Return to Castle Wolfenstein's made into the drawn state, and what is drawn
+// between two of them (rtcw_demo_play.hpp).
+//
+// ge:summary Return to Castle Wolfenstein's playback: snapshots read, the eye, frames between
+// ge:keywords rtcw demo-play snapshot rtcw_play_begin rtcw_play_next interpolation view-between
+// ge:keywords rtcw_view_between rtcw_view_late rtcw_frame_things
+// ge:skill shooter replay
+// ge:test tests/rtcw_demo_play_test.cpp
+#include "shooters_edge/rtcw/client/rtcw_demo_play.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <bitset>
+#include <cmath>
+#include <mutex>
+#include <optional>
+#include <utility>
+
+#include "gen3/oob.hpp"
+#include "shooters_edge/rtcw/client/rtcw_cvars_play.hpp"
+#include "shooters_edge/rtcw/client/rtcw_demo_play_internal.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_player_entity.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/hud/rtcw_match_told.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_switches.hpp"
+#include "shooters_edge/rtcw/server/rtcw_script_mover.hpp"
+
+namespace shooters_edge::client {
+
+extern const ClientModule rtcw_client_module;  // rtcw_module.cpp
+
+namespace {
+
+namespace gc = ge::classic;
+namespace g3 = ge::gen3;
+using namespace rtcw_play;
+
+constexpr int32_t kTypeMissile = 3;
+constexpr int32_t kFiringBit = 0x100;
+constexpr int32_t kJumpedBit = 0x4;  // of an entity's flags: turned when it is put elsewhere
+constexpr int32_t kFirstFrameMs = 50;
+
+// What is shared with every playback, read on one thread and set on another.
+template <class T>
+class Shared {
+ public:
+  std::shared_ptr<const T> held() const {
+    const std::lock_guard<std::mutex> hold(lock_);
+    return now_;
+  }
+  void set(std::shared_ptr<const T> next) {
+    const std::lock_guard<std::mutex> hold(lock_);
+    now_ = std::move(next);
+  }
+
+ private:
+  mutable std::mutex lock_;
+  std::shared_ptr<const T> now_;
+};
+Shared<RtcwPlayFiles>& shared_files() {
+  static Shared<RtcwPlayFiles> files;
+  return files;
+}
+Shared<RtcwPlayMap>& shared_map() {
+  static Shared<RtcwPlayMap> map;
+  return map;
+}
+
+std::atomic<int32_t>& shared_starts() {
+  static std::atomic<int32_t> starts{0};
+  return starts;
+}
+constexpr int32_t kStartsOverMs = 3000;
+
+Play* play_of(Demo& d) { return dynamic_cast<Play*>(d.module_state.state.get()); }
+
+// What both releases' snapshots hold.
+struct Shot {
+  int32_t time_ms = 0;
+  int32_t message = 0, command = 0;
+  uint8_t flags = 0;
+  std::span<const uint8_t> hidden;  // a bit for each area not seen
+  Player player;
+  std::vector<Entity> entities;
+};
+
+template <class R>
+Shot shot_of(const g3::ServerStream<R>& stream) {
+  const g3::Snapshot<R>& snap = stream.newest;
+  Shot out{.time_ms = snap.server_time,
+           .message = snap.message,
+           .command = snap.command_sequence,
+           .flags = snap.flags,
+           .hidden = {snap.areas, snap.area_bytes},
+           .player = snap.player,
+           .entities = {}};
+  out.entities.reserve(size_t(snap.entity_count) + 1);
+  for (int32_t n = 0; n < snap.entity_count; ++n) out.entities.push_back(stream.entity(snap, n));
+  return out;
+}
+
+void place(DemoState& s, const Play& p, const Shot& shot) {
+  const Player& ps = shot.player;
+  s.time = double(p.time_ms) / 1000;
+  s.areas.assign(shot.hidden.begin(), shot.hidden.end());
+  for (uint8_t& bits : s.areas) bits = uint8_t(~bits);
+  s.player = ps.client;
+  s.view_height = float(ps.view_height);
+  s.eye = {ps.origin[0], ps.origin[1], ps.origin[2] + float(ps.view_height)};
+  s.eye_unset = false;
+  s.angles = {ps.view_angles[0], ps.view_angles[1], ps.view_angles[2]};
+  s.velocity = {ps.velocity[0], ps.velocity[1], ps.velocity[2]};
+  s.velocity_read = true;
+  s.intermission = ps.move_type == gc::kRtcwMoveIntermission;
+  s.following = (ps.move_flags & gc::kRtcwFlagFollow) != 0;
+  s.teleport_bit = (ps.entity_flags & kJumpedBit) != 0;
+  s.stats[kStatHealth] = ps.stats[gc::kRtcwStatHealth];
+  s.stats[kStatArmour] = ps.stats[gc::kRtcwStatArmor];
+  s.stats[kStatActiveWeapon] = ps.weapon;
+  const bool armed = ps.weapon > 0 && ps.weapon < gc::kRtcwMaxWeapons;
+  s.stats[kStatAmmo] = armed ? ps.ammo_clip[ps.weapon] : 0;
+}
+
+void place_at(const Entity& e, int32_t ms, float (&at)[3], float (&turn)[3]) {
+  server::rtcw_path_at(e.pos, ms, at);
+  server::rtcw_path_at(e.apos, ms, turn);
+}
+
+RtcwSceneIn scene_ask(const RtcwDemoView& v, int32_t time_ms, float between) {
+  return {.entities = v.entities,
+          .time_ms = time_ms,
+          .own_client = v.player.client,
+          .between = between,
+          .wire = v.release == gc::RtcwRelease::kMulti};
+}
+
+// The sound a missile makes as it flies, or a match's dynamite once it is armed, by its number in
+// the shared list; 0: none.
+int32_t flight_sound(DemoState& s, const Play& p, const Entity& e) {
+  constexpr int32_t kUnarmed = 4;  // added to the side of a stick only laid down
+  const int32_t weapon = weapon_of(p.release, e.weapon);
+  std::string_view name = rtcw_weapon_sounds(weapon).flight;
+  if (p.release == gc::RtcwRelease::kMulti && weapon == gc::kRtcwWeaponDynamite &&
+      e.team < kUnarmed)
+    name = kRtcwDynamiteTicks;
+  constexpr std::string_view kFolder = "sound/";
+  if (name.starts_with(kFolder)) name.remove_prefix(kFolder.size());
+  if (name.empty()) return 0;
+  const auto at = std::find(s.sounds.begin() + 1, s.sounds.end(), name);
+  const auto n = int32_t(at - s.sounds.begin());
+  if (at == s.sounds.end()) s.sounds.emplace_back(name);
+  return n;
+}
+
+// The shared state's entities off the snapshot: the map's moving parts are its to draw.
+void list_entities(DemoState& s, Play& p, const RtcwDemoView& v) {
+  for (DemoEntity& e : s.entities) e = {};
+  for (DemoEntity& e : s.players) e = {};
+  for (const Entity& e : v.entities) {
+    DemoEntity& x = s.entities[size_t(e.number)];
+    float at[3], turn[3];
+    place_at(e, v.time_ms, at, turn);
+    x.origin = {at[0], at[1], at[2]};
+    x.angles = {turn[0], turn[1], turn[2]};
+    x.frame = e.frame;
+    x.effects = e.flags;
+    x.solid = e.solid;
+    x.loop = e.loop_sound > 0 && e.loop_sound < kListed ? e.loop_sound : 0;
+    if (x.loop == 0 && e.type == kTypeMissile) x.loop = flight_sound(s, p, e);
+    x.present = true;
+    x.own_drawn = true;
+    x.dead = (e.flags & gc::kRtcwFlagDead) != 0;
+    if (e.type != gc::kRtcwTypePlayer || size_t(e.number) >= s.players.size()) continue;
+    s.players[size_t(e.number)] = x;
+    s.players[size_t(e.number)].vwep = e.weapon;
+  }
+  for (const RtcwSceneBrush& b : v.scene.brushes) {
+    DemoEntity& x = s.entities[size_t(b.entity)];
+    x.model = brush_number(s, p, b.brush);
+    x.origin = {b.origin[0], b.origin[1], b.origin[2]};
+    x.angles = {b.angles[0], b.angles[1], b.angles[2]};
+    x.own_drawn = false;
+  }
+}
+
+// The eye through its kicks, dips and shakes, or the scene's camera.
+void look(DemoState& s, Play& p, RtcwDemoView& v, int32_t frame_ms) {
+  RtcwEyeNow now{.ps = &v.player, .now_ms = p.time_ms, .frame_ms = frame_ms};
+  float at[3], turn[3];
+  if (v.player.view_locked != 0)
+    for (const Entity& e : v.entities) {
+      if (e.number != v.player.view_locked_entity) continue;
+      place_at(e, p.time_ms, at, turn);
+      now.holder_at = at, now.holder_angles = turn;
+    }
+  for (const Entity& e : v.entities)  // only the campaign has things that rumble
+    if (v.release == gc::RtcwRelease::kSingle && e.type == server::kRtcwTypeRumble)
+      now.rumble = std::max(now.rumble, e.angles[2]);
+  const RtcwEyeView eye = rtcw_eye_view(p.eye, rtcw_own_view().stride, now, p.rng);
+  if (v.player.damage_event != p.damage_event && p.eye.blow_ms == p.time_ms) {
+    constexpr int32_t kRedMs = 500;
+    p.hud.hurt_until = p.time_ms + kRedMs;
+    p.hud.hurt_pitch = p.eye.blow_pitch;
+  }
+  p.damage_event = v.player.damage_event;
+  v.sway = eye.weapon;
+  s.eye = {eye.origin[0], eye.origin[1], eye.origin[2]};
+  s.kick = {eye.angles[0] - s.angles.x, eye.angles[1] - s.angles.y, eye.angles[2] - s.angles.z};
+  gc::RtcwCameraView seen;
+  if (!gc::rtcw_scene_frame(p.camera, p.time_ms, seen)) return;
+  v.camera = true;
+  v.fov = seen.fov;
+  v.camera_at = seen.at;
+  v.camera_angles = seen.angles;
+  s.eye = seen.at;
+  s.angles = seen.angles;
+  s.kick = {};
+}
+
+void fades_of_camera(Play& p) {
+  auto& fades = p.camera.fades;
+  while (!fades.empty() && fades.front().at_ms <= p.time_ms) {
+    const gc::RtcwCameraFade f = fades.front();
+    fades.erase(fades.begin());
+    p.hud.fade_from = hud::rtcw_hud_fade(p.hud, p.time_ms);
+    p.hud.fade_to = f.to_black ? 1.0f : 0.0f;
+    p.hud.fade_since = f.at_ms;
+    p.hud.fade_ms = f.over_ms;
+  }
+}
+
+// The sounds of the player's own state, which no event tells.
+void own_state_heard(DemoState& s, Play& p, const Player& ps) {
+  const bool match = p.release == gc::RtcwRelease::kMulti;
+  const int32_t weapon = weapon_of(p.release, ps.weapon);
+  const int32_t shooting =
+      match ? int32_t{gc::kRtcwMpHandsFiring} : int32_t{gc::kRtcwSpHandsFiring};
+  Happened h;
+  h.who = &p.own;
+  h.own = true;
+  std::copy_n(ps.origin, 3, h.at);
+  const RtcwOwnAsk ask{.time_ms = p.time_ms,
+                       .match = match,
+                       .firing_state = ps.weapon_state == shooting,
+                       .big_gun = weapon == gc::kRtcwWeaponVenom,
+                       .dynamite = weapon == gc::kRtcwWeaponDynamite};
+  for (const RtcwCue& c : rtcw_own_heard(p.own_sounds, ps, ask))
+    start_sound(s, p, c.name, c.channel, c.from, h);
+  if (!match || !p.match.texts) return;
+  constexpr size_t kSide = 3;
+  const hud::RtcwMatchTexts& t = *p.match.texts;
+  const std::string_view called =
+      rtcw_match_called(p.calls, {.time_ms = p.time_ms - t.begun,
+                                  .limit_minutes = t.limit_minutes,
+                                  .side = ps.persistant[kSide],
+                                  .over = ps.move_type == gc::kRtcwMoveIntermission,
+                                  .winner = t.winner});
+  if (!called.empty()) start_sound(s, p, called, RtcwChannel::kAnnouncer, RtcwCueFrom::kEars, h);
+}
+
+// What the hands play in the campaign, whose snapshots leave it to the player's own machine: told
+// by the state of the hands, each shot and each change starting its clip anew.
+int32_t hands_play(Play& p, const Player& ps) {
+  int32_t clip = gc::kRtcwHandsIdle1;
+  switch (ps.weapon_state) {
+    case gc::kRtcwSpHandsRaising:
+    case gc::kRtcwSpHandsRaisingToReload:
+      clip = gc::kRtcwHandsRaise;
+      break;
+    case gc::kRtcwSpHandsDropping:
+    case gc::kRtcwSpHandsDroppingToReload:
+      clip = gc::kRtcwHandsDrop;
+      break;
+    case gc::kRtcwSpHandsFiring:
+    case gc::kRtcwSpHandsFiringAlt: {
+      const bool dry = ps.weapon > 0 && ps.ammo_clip[ps.weapon] == 0;
+      const bool left = ps.weapon == gc::kRtcwWeaponAkimbo && !p.second_pistol;
+      clip = left ? gc::kRtcwHandsAttack2 : dry ? gc::kRtcwHandsAttackLast : gc::kRtcwHandsAttack1;
+      break;
+    }
+    case gc::kRtcwSpHandsReloading:
+      clip = gc::kRtcwHandsReload1;
+      break;
+    default:
+      break;
+  }
+  const bool shot = p.hands_shot_ms != p.shot_ms && clip != gc::kRtcwHandsIdle1;
+  p.hands_shot_ms = p.shot_ms;
+  if (shot || (p.hands_anim & ~gc::kRtcwAnimToggle) != clip)
+    p.hands_anim = ((p.hands_anim & gc::kRtcwAnimToggle) ^ gc::kRtcwAnimToggle) | clip;
+  return p.hands_anim;
+}
+
+// The weapon in the player's hand, for the frame's things to draw.
+RtcwHeldTold hand_of(Play& p, const RtcwDemoView& v) {
+  const Player& ps = v.player;
+  constexpr size_t kKeptSide = 3;
+  const bool match = p.release == gc::RtcwRelease::kMulti;
+  const int32_t scope =
+      match ? int32_t{gc::kRtcwMpWeaponSniperrifle} : int32_t{gc::kRtcwWeaponSniperrifle};
+  const int32_t shooting = p.release == gc::RtcwRelease::kSingle ? int32_t{gc::kRtcwSpHandsFiring}
+                                                                 : int32_t{gc::kRtcwMpHandsFiring};
+  RtcwHeldTold told;
+  told.weapon = rtcw_play_held(p.release, ps.weapon);
+  told.axis = match && ps.persistant[kKeptSide] == hud::kRtcwAxis;
+  told.anim = p.release == gc::RtcwRelease::kSingle ? hands_play(p, ps) : ps.weapon_anim;
+  told.shot_at_ms = p.shot_ms;
+  Player hands = ps;
+  hands.weapon = told.weapon;
+  told.shown = !rtcw_held_hidden(hands, {.chosen = told.weapon, .scene = v.camera});
+  told.firing = (ps.entity_flags & kFiringBit) != 0;
+  told.shooting = ps.weapon_state == shooting;
+  told.owns_scope = (uint32_t(ps.weapons[scope / 32]) >> (scope % 32) & 1) != 0;
+  told.second_pistol = p.second_pistol;
+  std::copy_n(ps.origin, 3, told.lit_at);
+  told.sway = v.sway;
+  return told;
+}
+
+// The step's swing and the landing's dip between two frames; a new step or landing is taken whole.
+void sway_between(const RtcwHeldSway& from, const RtcwHeldSway& to, float f, RtcwHeldSway& out) {
+  out = from;
+  const auto mix = [f](float a, float b) { return a + (b - a) * f; };
+  out.lean = mix(from.lean, to.lean);
+  out.speed = mix(from.speed, to.speed);
+  if (from.odd_step == to.odd_step) out.bob = mix(from.bob, to.bob);
+  for (size_t k = 0; k < 3; ++k) out.kick[k] = mix(from.kick[k], to.kick[k]);
+}
+
+// The fog at the view's own moment.
+void view_fog_now(RtcwDemoView& v) {
+  v.fog = {};
+  if (!v.map) return;
+  v.fog = rtcw_frame_fog(v.fade.at(v.time_ms), v.map->sky, v.release);
+  v.fog.scene = v.map->scene;
+}
+
+void read_shot(DemoState& s, Play& p, const Shot& shot) {
+  const int32_t frame_ms = p.time_ms > 0 ? shot.time_ms - p.time_ms : kFirstFrameMs;
+  p.time_ms = shot.time_ms;
+  camera_opens(s, p);
+  if (p.book_due) write_book(s, p);
+  if (p.match_due) write_match(p);
+  if (auto map = shared_map().held(); map != p.map) {
+    p.map = std::move(map);
+    p.fade = {};
+    fog_told(p);
+  }
+  place(s, p, shot);
+
+  // The watched player is in no snapshot: an entity is made of their state.
+  const Player& ps = shot.player;
+  if (p.own_client != ps.client || p.keep.old_event_sequence > ps.event_sequence) {
+    p.own = {};
+    p.keep = {};
+    p.keep.old_event_sequence = p.keep.entity_event_sequence = ps.event_sequence;
+  }
+  Player copy = ps;
+  gc::rtcw_player_to_entity(copy, p.keep, p.own, p.release, false);
+
+  for (const Entity& e : shot.entities) {
+    float at[3], turn[3];
+    place_at(e, p.time_ms, at, turn);
+    take_entity_events(s, p, e, at);
+  }
+  take_own_events(s, p, ps);
+  own_state_heard(s, p, ps);
+  std::bitset<gc::kRtcwMaxEntities> here;
+  auto view = std::make_shared<RtcwDemoView>();
+  for (const Entity& e : shot.entities) {
+    here.set(size_t(e.number));
+    if (e.number != ps.client) view->entities.push_back(e);
+  }
+  view->entities.push_back(p.own);
+  for (size_t n = 0; n < p.seen.size(); ++n) {
+    p.seen[n].here = here[n];
+    if (!here[n]) p.seen[n].event = 0;  // back again, its single event is news
+  }
+  view->release = p.release;
+  view->time_ms = p.time_ms;
+  view->texts = p.texts;
+  view->message = shot.message;
+  view->command = shot.command;
+  view->book = p.book;
+  view->player = copy;
+  rtcw_scene(*p.book, scene_ask(*view, p.time_ms, 1), &view->scene);
+  list_entities(s, p, *view);
+
+  look(s, p, *view, std::max(frame_ms, 0));
+  view->scene.hand = hand_of(p, *view);
+  fades_of_camera(p);
+  hud::rtcw_hud_watch(ps, p.time_ms, p.hud);
+  p.hud.chosen = ps.weapon;
+  view->hud = p.hud;
+  view->match = p.match;
+  view->taken_item = p.taken_item;
+  view->music = p.music;
+  view->pages = p.pages;
+  view->map = p.map;
+  p.fade.at(p.time_ms);  // the next turn starts from the fog seen now
+  view->fade = p.fade;
+  view_fog_now(*view);
+  view->waits = p.waits;
+  view->to_server = std::exchange(p.camera.words, {});
+  s.module_view = std::move(view);
+  ++s.frames;
+}
+
+// The next message of whichever release into the state: a frame, the end, or null for more.
+template <class R>
+std::optional<DemoRead> read_message(Demo& d, Play& p, RtcwDemoReader<R>& r, std::string& error) {
+  r.file = d.bytes;
+  r.at = d.pos;
+  const RtcwDemoRead got = rtcw_demo_next(r, error);
+  d.pos = r.at;
+  if (got == RtcwDemoRead::error) return DemoRead::error;
+  if (got == RtcwDemoRead::end) {
+    if (d.growing && !r.marked) {  // the stream's next block is still on its way
+      r.cut = false;
+      return DemoRead::end;
+    }
+    d.truncated |= r.cut;
+    d.ended = true;
+    return DemoRead::end;
+  }
+  std::vector<std::string>& strings = r.stream.game.strings;
+  if (r.news.game_state) new_level(d, p, strings, r.stream.game.baselines, r.stream.game.client);
+  for (int32_t n = r.news.first_command; n <= r.news.last_command; ++n)
+    take_command(d, p, strings, r.stream.command(n));
+  const bool drawn = r.news.snapshot_valid && d.state.levels > 0 &&
+                     (r.stream.newest.flags & g3::kSnapNotActive) == 0;
+  if (!drawn) return std::nullopt;
+  read_shot(d.state, p, shot_of(r.stream));
+  return DemoRead::frame;
+}
+
+template <class R>
+bool opens_as(std::span<const uint8_t> bytes, gc::RtcwRelease release) {
+  RtcwDemoReader<R> r;
+  r.file = bytes;
+  std::string why;
+  if (rtcw_demo_next(r, why) != RtcwDemoRead::message || !r.news.game_state) return false;
+  const std::string named =
+      g3::packet_info_value(r.stream.game.strings[size_t(kTextServer)], "protocol");
+  return named.empty() || g3::packet_number(named) == gc::rtcw_protocol(release);
+}
+
+std::optional<gc::RtcwRelease> release_of(std::span<const uint8_t> bytes) {
+  if (opens_as<net::RtcwSpRecords>(bytes, gc::RtcwRelease::kSingle))
+    return gc::RtcwRelease::kSingle;
+  if (opens_as<net::RtcwMpRecords>(bytes, gc::RtcwRelease::kMulti)) return gc::RtcwRelease::kMulti;
+  return std::nullopt;
+}
+
+void glide(gc::RtcwTrajectory& to, const gc::RtcwTrajectory& from, float f, bool turns) {
+  if (to.kind != gc::kRtcwTrInterpolate || from.kind != gc::kRtcwTrInterpolate) return;
+  constexpr float kRound = 360;
+  for (size_t k = 0; k < 3; ++k) {
+    float way = to.base[k] - from.base[k];
+    if (turns) way -= kRound * std::round(way / kRound);
+    to.base[k] = from.base[k] + way * f;
+  }
+}
+
+// A scene's camera on its way; one that jumped (a cut) is where it was until it is there.
+void camera_between(const RtcwDemoView& a, const RtcwDemoView& b, float f, RtcwDemoView& out) {
+  constexpr float kCut = 128, kRound = 360;
+  const ge::shooter::Vec3f way = b.camera_at - a.camera_at;
+  if (std::abs(way.x) > kCut || std::abs(way.y) > kCut || std::abs(way.z) > kCut) {
+    out.camera_at = a.camera_at;
+    out.camera_angles = a.camera_angles;
+    out.fov = a.fov;
+    return;
+  }
+  const auto turn = [f](float from, float to) {
+    const float by = to - from;
+    return from + (by - kRound * std::round(by / kRound)) * f;
+  };
+  out.camera_at = a.camera_at + way * f;
+  out.camera_angles = {turn(a.camera_angles.x, b.camera_angles.x),
+                       turn(a.camera_angles.y, b.camera_angles.y),
+                       turn(a.camera_angles.z, b.camera_angles.z)};
+  out.fov = a.fov + (b.fov - a.fov) * f;
+}
+
+RtcwDemoView& own_copy(std::shared_ptr<DemoModuleView>& drawn, const RtcwDemoView& of) {
+  auto* held = drawn.use_count() == 1 ? dynamic_cast<RtcwDemoView*>(drawn.get()) : nullptr;
+  if (held == nullptr) {
+    auto made = std::make_shared<RtcwDemoView>(of);
+    held = made.get();
+    drawn = std::move(made);
+  } else {
+    *held = of;
+  }
+  return *held;
+}
+
+}  // namespace
+
+void rtcw_play_files(std::shared_ptr<const RtcwPlayFiles> files) {
+  shared_files().set(std::move(files));
+}
+
+void rtcw_play_map(std::shared_ptr<const RtcwPlayMap> map) { shared_map().set(std::move(map)); }
+
+void rtcw_play_starts() { ++shared_starts(); }
+
+bool rtcw_play_reads(std::span<const uint8_t> bytes) { return release_of(bytes).has_value(); }
+
+void rtcw_play_begin(Demo& d, gc::RtcwRelease release) {
+  auto p = std::make_unique<Play>();
+  p->release = release;
+  p->starts = shared_starts();
+  if (release == gc::RtcwRelease::kMulti) p->reader.emplace<1>();
+  d.state.format = DemoFormat::q3;  // the engine generation's; `module` says whose
+  d.state.module = &rtcw_client_module;
+  d.state.protocol = gc::rtcw_protocol(release);
+  d.state.view_height = 40;
+  d.pos = 0;
+  d.module_state.state = std::move(p);
+}
+
+void rtcw_play_begin(Demo& d) {
+  rtcw_play_begin(d, release_of(d.bytes).value_or(gc::RtcwRelease::kSingle));
+}
+
+DemoRead rtcw_play_next(Demo& d, std::string& error) {
+  Play* p = play_of(d);
+  if (p == nullptr) {
+    error = "the recording was not begun as Return to Castle Wolfenstein's";
+    return DemoRead::error;
+  }
+  if (auto files = shared_files().held(); files != p->files) {
+    p->files = std::move(files);
+    p->sounds = p->files ? p->files->sounds : RtcwSoundBook{};
+  }
+  if (const int32_t starts = shared_starts();
+      std::exchange(p->starts, starts) != starts && p->waits) {
+    p->waits = false;
+    p->hud.fade_from = 1;
+    p->hud.fade_to = 0;
+    p->hud.fade_since = p->time_ms;
+    p->hud.fade_ms = kStartsOverMs;
+  }
+  for (;;) {
+    const std::optional<DemoRead> read =
+        std::visit([&](auto& r) { return read_message(d, *p, r, error); }, p->reader);
+    if (read) return *read;
+  }
+}
+
+const RtcwDemoView* rtcw_demo_view(const DemoState& s) {
+  return s.module == &rtcw_client_module ? dynamic_cast<const RtcwDemoView*>(s.module_view.get())
+                                         : nullptr;
+}
+
+void rtcw_look_ahead(Demo& d, const gc::RtcwPlayerState& ahead, ge::shooter::Vec3f at,
+                     RtcwDemoView& v) {
+  Play* p = play_of(d);
+  if (p == nullptr) return;
+  v.player = ahead;
+  v.player.origin[0] = at.x, v.player.origin[1] = at.y, v.player.origin[2] = at.z;
+  // Copies: the snapshot's own eye goes on from the snapshot, not from a guess.
+  RtcwEye eye = p->eye;
+  ge::core::Rng rng = p->rng;
+  const int32_t since = std::max(ahead.command_time - p->time_ms, 0);
+  RtcwEyeNow now{.ps = &v.player, .now_ms = p->time_ms + since, .frame_ms = since};
+  // A gun he stands at holds the eye: its place is the last one told.
+  float held[3], turned[3];
+  if (ahead.view_locked != 0)
+    for (const Entity& e : v.entities) {
+      if (e.number != ahead.view_locked_entity) continue;
+      place_at(e, now.now_ms, held, turned);
+      now.holder_at = held, now.holder_angles = turned;
+    }
+  const RtcwEyeView seen = rtcw_eye_view(eye, rtcw_own_view().stride, now, rng);
+  DemoState& s = d.state;
+  s.eye = {seen.origin[0], seen.origin[1], seen.origin[2]};
+  s.kick = {seen.angles[0] - ahead.view_angles[0], seen.angles[1] - ahead.view_angles[1],
+            seen.angles[2] - ahead.view_angles[2]};
+  s.velocity = {ahead.velocity[0], ahead.velocity[1], ahead.velocity[2]};
+  v.sway = v.scene.hand.sway = seen.weapon;
+  std::copy_n(v.player.origin, 3, v.scene.hand.lit_at);
+}
+
+void rtcw_switch_heard(DemoState& s, const RtcwSwitch& change) {
+  constexpr const char* kSounds[] = {"weapons/change.wav", "weapons/luger/silencerattatch.wav",
+                                     "weapons/luger/silencerremove.wav"};
+  DemoSound sound;
+  sound.entity = s.player;
+  sound.channel = int(RtcwChannel::kWeapon);
+  sound.name = kSounds[size_t(change.sound)];
+  sound.attenuation = 0;
+  sound.origin = s.eye;
+  s.started.push_back(sound);
+}
+
+FrameThings rtcw_frame_things(const DemoState& s) {
+  const RtcwDemoView* v = rtcw_demo_view(s);
+  if (v == nullptr) return {};
+  const int32_t swaps =
+      v->release == gc::RtcwRelease::kSingle ? int32_t{kTextSwaps} : gc::rtcw_mp_text(kTextSwaps);
+  FrameThings things;
+  things.scene = &v->scene;
+  things.figures = s.figure_keys;
+  if (v->map) things.distance_fog = &v->fog;
+  if (v->texts) things.material_swaps = (*v->texts)[size_t(swaps)];
+  return things;
+}
+
+void rtcw_view_between(const DemoModuleView& from, const DemoModuleView& to, float f,
+                       std::shared_ptr<DemoModuleView>& drawn, const DemoViewAround& /*around*/) {
+  const auto& a = static_cast<const RtcwDemoView&>(from);
+  const auto& b = static_cast<const RtcwDemoView&>(to);
+  RtcwDemoView& out = own_copy(drawn, b);
+  if (!out.book || a.time_ms > b.time_ms) return;
+  // Both lists are in the order of the entities' numbers but for the player's own, the last.
+  size_t at = 0;
+  for (Entity& e : out.entities) {
+    if (at < a.entities.size() && &e == &out.entities.back()) at = a.entities.size() - 1;
+    while (at + 1 < a.entities.size() && a.entities[at].number < e.number) ++at;
+    if (at >= a.entities.size() || a.entities[at].number != e.number) continue;
+    const Entity& was = a.entities[at];
+    if (((was.flags ^ e.flags) & kJumpedBit) != 0) continue;
+    glide(e.pos, was.pos, f, false);
+    glide(e.apos, was.apos, f, true);
+  }
+  // What the hands do is the earlier frame's until the later one is reached.
+  out.scene.hand = a.scene.hand;
+  sway_between(a.scene.hand.sway, b.scene.hand.sway, f, out.scene.hand.sway);
+  out.time_ms = a.time_ms + int32_t(float(b.time_ms - a.time_ms) * f);
+  if (a.camera && b.camera) camera_between(a, b, f, out);
+  rtcw_scene(*out.book, scene_ask(out, out.time_ms, f), &out.scene);
+  view_fog_now(out);
+}
+
+void rtcw_view_late(const DemoModuleView& to, float late_s,
+                    std::shared_ptr<DemoModuleView>& drawn) {
+  RtcwDemoView& out = own_copy(drawn, static_cast<const RtcwDemoView&>(to));
+  if (!out.book) return;
+  out.time_ms += int32_t(late_s * 1000);
+  rtcw_scene(*out.book, scene_ask(out, out.time_ms, 1), &out.scene);
+  view_fog_now(out);
+}
+
+}  // namespace shooters_edge::client

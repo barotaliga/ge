@@ -21,8 +21,12 @@
 // weapon is out of sight then. Two weapons turn: the Venom's barrels while it fires, running down
 // over two seconds, and the Tesla's coils always, slower while it fires.
 //
+// A match's packs have more to hold: the tools a class works with (RtcwHeldTool), a knife of their
+// own, and sleeves in the Axis's grey for the weapons whose model holds the arm.
+//
 // ge:summary Return to Castle Wolfenstein's first-person weapon: models, clips, spin, place, flash
 // ge:keywords rtcw rtcw_held first-person view-weapon clip-list hands moving-parts magazine
+// ge:keywords class-tools syringe pliers med-pack ammo-pack axis-sleeves
 // ge:keywords barrel-spin muzzle-flash tag_flash tag_brass weapon-sway weapon-bob boot kick
 // ge:skill classic shooter
 // ge:test tests/rtcw_held_test.cpp
@@ -40,11 +44,23 @@
 #include "gen3/lod_model.hpp"
 #include "morph/bone_model.hpp"
 #include "morph/model.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_release.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 
 namespace shooters_edge::client {
 
 inline constexpr int kRtcwHeldClips = 12, kRtcwHeldParts = 6;
+
+// What a match's classes hold that the campaign has no number for, counted on from its weapons.
+enum RtcwHeldTool : uint8_t {
+  kRtcwHeldSyringe = ge::classic::kRtcwWeaponCount,
+  kRtcwHeldMedPack,
+  kRtcwHeldAmmoPack,
+  kRtcwHeldPliers,
+  kRtcwHeldSmokeGrenade,
+  kRtcwHeldCount,
+};
 
 struct RtcwHeldClip {
   ge::gen3::FigureClip clip;
@@ -60,14 +76,18 @@ struct RtcwHeldModel {
   int32_t weapon = 0;
   ge::gen3::LodModel hands, gun, flash, scope;
   std::array<ge::gen3::LodModel, kRtcwHeldParts> parts;
+  // The Axis's model, drawn for the gun or for its part `sleeve_part` (1 the first, 0 the gun).
+  ge::gen3::LodModel sleeve;
+  int sleeve_part = 0;
   RtcwHeldClips clips;
 };
 
-// The campaign's weapon `weapon` from the packs. False with `why` when it has no first-person
-// model; a missing flash, part, scope or clip list is no fault (`why` says when the clips did not
-// read).
+// The weapon `weapon` (the campaign's number, or a tool in a match) from the release's packs. False
+// with `why` when it has no first-person model; a missing flash, part, scope or clip list is no
+// fault (`why` says when the clips did not read).
 bool load_rtcw_held(const ge::gen3::LodFind& find, int32_t weapon, RtcwHeldModel* out,
-                    std::string* why);
+                    std::string* why,
+                    ge::classic::RtcwRelease release = ge::classic::RtcwRelease::kSingle);
 
 struct RtcwHeldNow {
   int32_t now_ms = 0;
@@ -122,10 +142,25 @@ struct RtcwHeldEye {
 // up, a mounted gun held, a level over, or one of the view's own reasons.
 bool rtcw_held_hidden(const ge::classic::RtcwPlayerState& ps, const RtcwHeldEye& eye);
 
+// What a frame tells of the weapon in the watched player's hand (`RtcwScene::hand`), for whoever
+// draws it (gpu_rtcw_held_things.hpp).
+struct RtcwHeldTold {
+  int32_t weapon = 0;      // the campaign's number or a tool, 0 none
+  int32_t anim = 0;        // as RtcwHeldNow's three
+  int32_t shot_at_ms = 0;  // the last shot, on the scene's clock; 0 none
+  bool shown = false;      // `rtcw_held_hidden` says no
+  bool firing = false, shooting = false;
+  bool owns_scope = false, second_pistol = false;
+  bool axis = false;     // a match's Axis player
+  float lit_at[3] = {};  // where its light is read
+  RtcwHeldSway sway;     // the eye and its angles are the drawn frame's own, not these
+};
+
 struct RtcwHeldLook {
   bool owns_scope = false;     // the rifle's
   int32_t shot_ms = 1 << 20;   // since the last shot
   bool second_pistol = false;  // of a pair, the right one shot (not kRtcwSpEventFireLeft)
+  bool axis = false;           // their sleeves
   float flash_roll = 0;        // degrees, -10 .. 10, drawn anew each frame
 };
 
