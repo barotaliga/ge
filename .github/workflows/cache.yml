@@ -40,48 +40,68 @@ jobs:
         share: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v5
-      - uses: ./.github/actions/linux-setup
-      - uses: actions/cache/restore@v4
+      - uses: ./.github/actions/compile-share
         with:
-          path: .cache/ccache
-          key: ccache-ubuntu-24.04-g++-release-${{ github.sha }}
-          restore-keys: ccache-ubuntu-24.04-g++-release-
-      - run: ccache --zero-stats
-      - run: cmake --preset release
-      - run: tools/queue-build.sh used ${{ matrix.share }} 4 "$RUNNER_TEMP/entries"
-      - run: ccache --show-stats
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cache-share-${{ matrix.share }}
-          path: ${{ runner.temp }}/entries
-          compression-level: 0
-          retention-days: 1
-          overwrite: true
-          if-no-files-found: error
+          preset: release
+          cache: ccache-ubuntu-24.04-g++-release
+          artifact: cache-share
+          share: ${{ matrix.share }}
+          shares: 4
 
   # The four shares put together are one tree's cache, with nothing left over from older trees. It
   # is saved only when all four are there: a cache missing a quarter would replace a whole one.
   save:
-    name: save (all)
+    name: save (release)
     needs: share
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v4
+      - uses: ./.github/actions/join-shares
         with:
-          pattern: cache-share-*
-          path: ${{ runner.temp }}/entries
-          merge-multiple: true
-      - name: Unpack the shares
-        run: |
-          mkdir -p .cache/ccache
-          for t in "$RUNNER_TEMP"/entries/*.tar; do tar -xf "$t" -C .cache/ccache; rm "$t"; done
-          du -sh .cache/ccache
+          artifact: cache-share
       - if: github.ref == 'refs/heads/main'
         uses: ./.github/actions/save-ccache
         with:
           name: ccache-ubuntu-24.04-g++-release
+
+  # The same for the debug preset (ASan), which is what every development container builds: its
+  # artifacts are what tools/ccache-share.sh `pull` takes, so a thread that merges main in compiles
+  # its own change and not main's. From an empty cache a share takes most of an hour.
+  debug:
+    name: compile debug (${{ matrix.share }}/4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      matrix:
+        share: [0, 1, 2, 3]
+    env:
+      CCACHE_MAXSIZE: 3G
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/compile-share
+        with:
+          preset: debug
+          cache: ccache-debug-tree
+          artifact: debug-objects
+          share: ${{ matrix.share }}
+          shares: 4
+          days: 3
+
+  save-debug:
+    name: save (debug)
+    needs: debug
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/join-shares
+        with:
+          artifact: debug-objects
+      - if: github.ref == 'refs/heads/main'
+        uses: ./.github/actions/save-ccache
+        with:
+          name: ccache-debug-tree
 
   # Shooter's Edge with one game's module, which `se-alone` reads.
   alone:

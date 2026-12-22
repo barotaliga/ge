@@ -1,0 +1,50 @@
+name: Compile a share of the tree
+description: >
+  Compiles one share of every object of a preset through main's compiler cache and uploads every
+  cache entry it read or made as <artifact>-<share> (tools/queue-build.sh used).
+inputs:
+  preset:
+    description: The CMake preset
+    required: true
+  cache:
+    description: The cache's name, which its key starts with
+    required: true
+  artifact:
+    description: The artifact's name, before its share
+    required: true
+  share:
+    description: This share, from 0
+    required: true
+  shares:
+    description: How many shares there are
+    required: true
+  days:
+    description: How long the artifact is kept
+    default: "1"
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/linux-setup
+    - uses: actions/cache/restore@v4
+      with:
+        path: .cache/ccache
+        key: ${{ inputs.cache }}-${{ github.sha }}
+        restore-keys: ${{ inputs.cache }}-
+    - shell: bash
+      env:
+        PRESET: ${{ inputs.preset }}
+        SHARE: ${{ inputs.share }}
+        SHARES: ${{ inputs.shares }}
+      run: |
+        ccache --zero-stats
+        cmake --preset "$PRESET"
+        BUILD="build/$PRESET" tools/queue-build.sh used "$SHARE" "$SHARES" "$RUNNER_TEMP/entries"
+        ccache --show-stats
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact }}-${{ inputs.share }}
+        path: ${{ runner.temp }}/entries
+        compression-level: 0
+        retention-days: ${{ inputs.days }}
+        overwrite: true
+        if-no-files-found: error
