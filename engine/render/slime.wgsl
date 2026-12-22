@@ -266,7 +266,7 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let bubbled = foam.z * fine;
   slope = mix(slope, slope * 0.4 + foam.xy * 0.75, bubbled);
   let n = normalize(vec3f(-slope.x, 1.0, -slope.y));
-  let cos_v = max(dot(n, v), 1e-3);
+  let cos_v = clamp(dot(n, v), 1e-3, 1.0);
 
   // THE LIGHT IN IT.
   let light = sun * max(frame.sun.y, 0.0) + in.sky.rgb;
@@ -440,14 +440,14 @@ fn fs_main(in: VertexOut) -> FragmentOut {
   let dome = dome_at(dir, dist, in.rel.y, max(px, frame.size.w * 1.2));
   if (dome.hit > 0.0) {
     let m = dome.n;
-    let cs = max(dot(m, v), 0.02);
+    let cs = clamp(dot(m, v), 0.02, 1.0);
     // THE FILM. Seen through its crown it is thin and the dark hollow shows; toward its outline
     // the ray runs along it, and it is a bright ring of the stuff, lit through from behind. It
     // drains as it stands, so the crown clears first, takes an oil's colours and goes.
     let streak = value_noise(vec2f(atan2(m.z, m.x) * 3.0, m.y * 5.0 - t * 0.6) + dome.id * 31.0);
     let film = mix(0.62, 0.10, dome.thin * smoothstep(0.0, 0.9, m.y)) * (0.7 + 0.6 * streak);
     let dense = clamp(1.0 - pow(1.0 - film, 0.8 / max(cs, 0.1)), 0.0, 0.97);
-    let around = pow(1.0 - cs, 2.0);
+    let around = (1.0 - cs) * (1.0 - cs);
     let skin = (own * mix(0.7, 2.6, around) + vein_hue * own_luma * 2.2 * around) * light / PI *
                    (0.7 + 0.5 * m.y) +
                body.glow.rgb * frame.world.y / kSunLuxCd * (1.0 + 5.0 * around);

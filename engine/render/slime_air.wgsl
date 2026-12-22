@@ -85,7 +85,10 @@ fn fs_air(in: AirVertex) -> FragmentOut {
   let ha = frame.eye.y + dir.y * t0 - body.info.x;
   let hb = frame.eye.y + dir.y * t1 - body.info.x;
   let down = hb < ha;
-  let turn = fract(52.9829189 * fract(dot(in.position.xy, vec2f(0.06711056, 0.00583715))));
+  // A little of each pixel's own place in a stretch: enough to hide the stretches' joints, too
+  // little to show as grain in a picture nothing smooths over time.
+  let grain = fract(52.9829189 * fract(dot(in.position.xy, vec2f(0.06711056, 0.00583715))));
+  let turn = 0.5 + 0.2 * (grain - 0.5);
   var tau_all = 0.0;
   var clear = 1.0;
   var c = vec3f(0.0);
@@ -132,13 +135,14 @@ fn fs_air(in: AirVertex) -> FragmentOut {
       w1 = mix(0.5, slime_curl(ride * 1.4 - vec2f(0.7 * drift, h * 1.5 + t * 0.2)), k1);
     }
     // What rises off a reaction leans and curls the more the higher it is.
-    var s = slime_stuff_at(w.xz + (vec2f(w0, w1) - 0.5) * (0.15 + 1.1 * h)).rg;
+    let lean = (vec2f(w0, w1) - 0.5) * (0.15 + 1.1 * h);
+    var s = vec2f(0.0);
     if (step_m > 0.3) {
-      // A long stretch crosses more than one place says: the other half of it too.
-      let other = fract(turn + 0.5);
-      let uo = mix(u0, u1, other);
-      let far_m = select(t0 + (t1 - t0) * uo * uo, t1 - (t1 - t0) * (1.0 - uo) * (1.0 - uo), down);
-      s = 0.5 * (s + slime_stuff_at(w.xz + dir.xz * (far_m - at) - (vec2f(w0, w1) - 0.5) * (0.15 + 1.1 * h)).rg);
+      // A long stretch crosses more than one place says: one in each half of it.
+      let half_m = dir.xz * step_m * 0.25;
+      s = 0.5 * (slime_stuff_at(w.xz - half_m + lean).rg + slime_stuff_at(w.xz + half_m - lean).rg);
+    } else {
+      s = slime_stuff_at(w.xz + lean).rg;
     }
     let eaten = min(s.r + 0.35 * s.g, 1.6);
     let wisp = smoothstep(0.3, 0.85, 0.5 * w0 + 0.5 * w1);
