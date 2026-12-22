@@ -108,7 +108,13 @@ struct LiquidWading {
     double t = 0;         // s: its last stamp's time
     bool seen = false;
   };
+  struct Place {
+    int id = 0;
+    double at[3] = {0, 0, 0};  // m: its feet
+    double t = 0;
+  };
   std::vector<Track> tracks;
+  std::vector<Place> places;                   // the last frame's waders, for how fast each moves
   std::vector<std::vector<WadeStamp>> stamps;  // a body's, oldest first, at most kLiquidWades
   double last_t = -1;
 };

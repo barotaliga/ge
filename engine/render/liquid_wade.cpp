@@ -67,6 +67,31 @@ double strength_of(double depth_m, double height_m) {
   return 0.5 * std::clamp(2 - share, 0.0, 1.0);
 }
 
+// The wader told to the liquid (water/contacts.hpp), its velocity from where it was the frame
+// before (a jump further than a run is a teleport: none).
+void note_wader(Liquids& liquids, LiquidWading& wading, const LiquidWader& w, int body, double t) {
+  const uint64_t id = static_cast<uint64_t>(static_cast<uint32_t>(w.id)) + 1;
+  water::Contact c;
+  c.id = id;
+  c.body = body;
+  c.x = w.feet[0], c.y = w.feet[1], c.z = w.feet[2];
+  c.radius = 0.34;
+  c.height = w.height_m;
+  c.depth = liquids.bodies[static_cast<size_t>(body)].staged.info[0] - w.feet[1];
+  auto& seen = wading.places;
+  const auto was = std::find_if(seen.begin(), seen.end(),
+                                [&](const LiquidWading::Place& p) { return p.id == w.id; });
+  if (was != seen.end() && t > was->t) {
+    const double dt = t - was->t;
+    const double v[3] = {(c.x - was->at[0]) / dt, (c.y - was->at[1]) / dt, (c.z - was->at[2]) / dt};
+    if (dt < 0.5 && v[0] * v[0] + v[1] * v[1] + v[2] * v[2] < 30 * 30)
+      c.vx = v[0], c.vy = v[1], c.vz = v[2];
+  }
+  // How hard it comes in: a stride 0.6, a leap from a ledge over 1.
+  if (c.vy < -1) c.push = std::clamp(-c.vy / 5, 0.6, 2.5);
+  water::note_contact(liquids.contacts, c, t);
+}
+
 }  // namespace
 
 WadeWaves wade_waves(const WadeLook& look, bool crust) {
@@ -118,6 +143,7 @@ void wade_liquids(Liquids& liquids, LiquidWading& wading, std::span<const Liquid
         continue;
       }
       const Liquids::Slot& slot = liquids.bodies[static_cast<size_t>(body)];
+      note_wader(liquids, wading, w, body, t_s);
       const double dx = w.feet[0] - tr->x, dz = w.feet[2] - tr->z;
       const bool fresh = tr->body != body;
       const double span = fresh ? 0 : t_s - tr->t;
@@ -150,6 +176,10 @@ void wade_liquids(Liquids& liquids, LiquidWading& wading, std::span<const Liquid
       tr->t = t_s;
     }
   }
+  wading.places.clear();
+  for (const LiquidWader& w : waders)
+    wading.places.push_back({w.id, {w.feet[0], w.feet[1], w.feet[2]}, t_s});
+  water::contacts_at(liquids.contacts, t_s);
   for (const auto& tr : wading.tracks)
     if (!tr.seen) drop_head(tr);
   std::erase_if(wading.tracks, [](const LiquidWading::Track& k) { return !k.seen; });
@@ -195,6 +225,17 @@ int plunge_liquid(Liquids& liquids, LiquidWading& wading, double x, double y, do
   std::vector<WadeStamp>& list = wading.stamps[static_cast<size_t>(body)];
   if (list.size() >= static_cast<size_t>(kLiquidWades)) list.erase(list.begin());
   list.push_back(s);
+  // An acid takes a bite of it: metal, until the game notes what it is itself.
+  water::note_contact(liquids.contacts,
+                      {.body = body,
+                       .x = x,
+                       .y = y,
+                       .z = z,
+                       .vy = out ? 1.0 : -1.0,
+                       .radius = 0.14,
+                       .push = s.strength,
+                       .matter = water::Matter::metal},
+                      t_s);
   return body;
 }
 
