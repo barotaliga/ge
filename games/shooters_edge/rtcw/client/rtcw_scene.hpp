@@ -48,6 +48,7 @@
 #include "shooters_edge/rtcw/client/rtcw_hits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_hung.hpp"
 #include "shooters_edge/rtcw/client/rtcw_lamps.hpp"
+#include "shooters_edge/rtcw/client/rtcw_signs.hpp"
 #include "shooters_edge/rtcw/client/rtcw_snow.hpp"
 #include "shooters_edge/rtcw/client/rtcw_spirits.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
@@ -176,7 +177,8 @@ struct RtcwScene : GameScene {
   std::vector<RtcwSceneBrush> brushes;
   std::vector<RtcwSceneBrush> standins;  // solid as these, but drawn as a model of `models`
   std::vector<RtcwSceneGlow> glows;
-  RtcwHeldTold hand;  // the viewer's own weapon; `rtcw_scene` leaves it as it is
+  std::vector<RtcwSceneBox> bodies;  // everything upright and solid but the viewer
+  RtcwHeldTold hand;                 // the viewer's own weapon; `rtcw_scene` leaves it as it is
   std::vector<RtcwSceneLamp> lamps;
   std::vector<RtcwSceneFlight> flights;  // what leaves a trail or carries a light
   std::vector<RtcwSceneHit> hits;        // what struck, told for as long as its entity is sent
@@ -186,7 +188,8 @@ struct RtcwScene : GameScene {
   std::vector<RtcwGate> gates;    // that let one through
   // Whose breath is seen; `rtcw_scene` leaves it as it is.
   RtcwBreath breath = RtcwBreath::kInTheCold;
-  RtcwHead head;  // the player's own; `rtcw_scene` leaves it as it is
+  RtcwHead head;                // the player's own; `rtcw_scene` leaves it as it is
+  std::vector<RtcwSign> signs;  // over players' heads; `rtcw_scene` leaves them as they are
 };
 
 struct RtcwSceneIn {

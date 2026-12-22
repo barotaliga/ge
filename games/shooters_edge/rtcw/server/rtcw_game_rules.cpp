@@ -172,7 +172,9 @@ struct RtcwPushes {
   }
   int32_t clip_mask(const RtcwEnt& e) const {
     if (!client(e)) return gc::kRtcwMaskSolid;
-    return ps(e).stats[gc::kRtcwStatHealth] > 0 ? gc::kRtcwMaskPlayerSolid : gc::kRtcwMaskDeadSolid;
+    if (ps(e).stats[gc::kRtcwStatHealth] > 0) return gc::kRtcwMaskPlayerSolid;
+    // The campaign's dead stop no door and no lift: nothing holds them, so they are never stuck.
+    return r.game.single() ? 0 : gc::kRtcwMaskDeadSolid;
   }
   int32_t ground_of(const RtcwEnt& e) const {
     return client(e) ? ps(e).ground_entity : e.s.ground_entity;

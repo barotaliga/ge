@@ -3,7 +3,8 @@
 // its broadcast fed to a TV node as it is written; a viewer from the start and one who joins after
 // the second keyframe each keep the ring off the stream (server/sample.hpp's `SampleWatch`) and
 // reach the server's digest at its last frame; the late one is sent the blocks from the newest
-// keyframe only. A game with no broadcast is refused with the reason. A recording played back
+// keyframe only. A game with no broadcast, or none for what it plays now, is refused with the
+// reason. A recording played back
 // gives every player's view at every frame as the live game gave it, from the start and from a
 // seek into the middle.
 //
@@ -200,6 +201,32 @@ TEST(a_game_with_no_broadcast_is_refused_with_the_reason) {
   sv::Recording src;
   CHECK(!sv::record_begin(src, s, error));
   CHECK_MSG(error.find("has no broadcast") != std::string::npos, error);
+  sv::server_close(s);
+}
+
+TEST(a_game_that_broadcasts_nothing_of_what_it_plays_now_is_refused_until_it_does) {
+  sv::ServerGame g = sv::sample_game();
+  g.tv_keyframe = [](const void*, std::vector<uint8_t>&) {};
+  sv::ServerConfig c;
+  c.map = "ring";
+  c.bots = 2;
+  c.offline = true;
+  sv::Server s;
+  std::string error;
+  CHECK_MSG(sv::server_open(s, g, c, nullptr, nullptr, error), error);
+  sv::Recording src;
+  src.keyframe_seconds = 3;
+  CHECK(!sv::record_begin(src, s, error));
+  CHECK_MSG(error.find("no broadcast for what it is playing now") != std::string::npos, error);
+  CHECK(!src.open);
+  CHECK(src.bytes.empty());
+  CHECK(src.keyframe_seconds == 3);
+  // The same recording begins once the game gives a state to start from.
+  g.tv_keyframe = sv::sample_game().tv_keyframe;
+  error.clear();
+  CHECK_MSG(sv::record_begin(src, s, error), error);
+  CHECK(src.open);
+  CHECK(src.keyframes == 1);
   sv::server_close(s);
 }
 

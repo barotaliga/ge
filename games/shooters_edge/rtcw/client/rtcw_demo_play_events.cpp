@@ -27,6 +27,8 @@ namespace {
 // The events answered here, by the campaign's numbers; the rest are rtcw_event_sounds.hpp's.
 enum Event : int32_t {  // NOLINT(performance-enum-size): compared with the state's 32 bits
   kSwimLast = 11,       // steps, splashes and strokes in water, up to here
+  kStepUp = 12,         // a rise of 4 units, 8, 12 and 16, taken in one move
+  kStepUpLast = 15,
   kFallSoft = 16,
   kFallHurt = 20,
   kFallHurtLast = 23,
@@ -143,14 +145,19 @@ void water_fog(Play& p, bool under) {
 
 // What the player feels and is told of their own.
 void own_felt(Play& p, const Happened& h) {
+  constexpr float kRise = 4;
   const int32_t e = h.event;
-  if (e == kFallSoft) rtcw_eye_land(p.eye, RtcwFall::kSoft, h.at, p.time_ms);
+  const int32_t now = h.ahead_ms != 0 ? h.ahead_ms : p.time_ms;
+  // Between snapshots the eye is drawn from one height to the next: only a run ahead jumps.
+  if (e >= kStepUp && e <= kStepUpLast && h.ahead_ms != 0)
+    rtcw_eye_step(p.eye, kRise * float(e - kStepUp + 1), now);
+  if (e == kFallSoft) rtcw_eye_land(p.eye, RtcwFall::kSoft, h.at, now);
   if (e >= kFallHurt && e <= kFallHurtLast)
-    rtcw_eye_land(p.eye, RtcwFall(e - kFallHurt + 1), h.at, p.time_ms);
+    rtcw_eye_land(p.eye, RtcwFall(e - kFallHurt + 1), h.at, now);
   if (e >= gc::kRtcwSpEventFire && e <= gc::kRtcwSpEventFireLast) {
-    p.shot_ms = p.time_ms;
+    p.shot_ms = now;
     p.second_pistol = e != gc::kRtcwSpEventFireLeft;
-    rtcw_eye_shot(p.eye, weapon_of(p.release, h.who->weapon), h.at, p.rng, p.time_ms,
+    rtcw_eye_shot(p.eye, weapon_of(p.release, h.who->weapon), h.at, p.rng, now,
                   p.release == gc::RtcwRelease::kSingle);
   }
   if (e == kEyesUnder || e == kEyesOut) return water_fog(p, e == kEyesUnder);
@@ -363,7 +370,8 @@ void take_entity_events(DemoState& s, Play& p, const Entity& e, const float (&at
 
 void take_own_events(DemoState& s, Play& p, const Player& ps) {
   if (!p.own_read || p.own_client != ps.client || p.own_events > ps.event_sequence)
-    p.own_events = ps.event_sequence;  // another's eyes, or the first look: nothing old
+    p.own_events = ps.event_sequence,
+    p.run_on = {};  // another's eyes, or the first look: nothing old
   p.own_read = true;
   p.own_client = ps.client;
   Happened h;
@@ -375,9 +383,34 @@ void take_own_events(DemoState& s, Play& p, const Player& ps) {
     const auto slot = size_t(n & (kRing - 1));
     h.event = event_of(p.release, ps.events[slot] & ~kCountBits);
     h.parm = ps.event_parms[slot];
+    if (n < p.run_on.heard_to && p.run_on.heard[size_t(n % RunOn::kKept)] == h.event) continue;
     take_happened(s, p, h);
   }
   p.own_events = ps.event_sequence;
+}
+
+void hear_own_ahead(DemoState& s, Play& p, const Player& ps) {
+  if (!p.own_read || p.own_client != ps.client) return;  // nothing told yet to run on from
+  RunOn& run = p.run_on;
+  Entity me = p.own;
+  me.weapon = ps.weapon;
+  Happened h;
+  h.who = &me;
+  h.own = true;
+  h.scripted_gun = ps.gun_fx != 0;
+  h.ahead_ms = ps.command_time;
+  std::copy_n(ps.origin, 3, h.at);
+  for (int32_t n = std::max(p.own_events, ps.event_sequence - kRing); n < ps.event_sequence; ++n) {
+    const auto slot = size_t(n & (kRing - 1));
+    h.event = event_of(p.release, ps.events[slot] & ~kCountBits);
+    h.parm = ps.event_parms[slot];
+    int32_t& heard = run.heard[size_t(n % RunOn::kKept)];
+    // The answer may put another event where a guess had one: that one is news.
+    if (n < run.heard_to && heard == h.event) continue;
+    heard = h.event;
+    take_happened(s, p, h);
+  }
+  run.heard_to = std::max(run.heard_to, ps.event_sequence);
 }
 
 }  // namespace shooters_edge::client::rtcw_play
