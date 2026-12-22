@@ -16,8 +16,16 @@
 // draw (MorphDraw::cut, `cut.w` 1) leaves out every fragment that stood above its level. ITS OWN
 // SHADOW (MorphDraw::self_shadow, `self_tile.x` a tile) darkens the shade where its own parts stand
 // between a point and the shade's way: `vs_self` draws the tile, `self_lit` reads it.
+// UNDER THE LIVING LIGHT (`living`, render/morph_living.hpp): a draw with a figure's number
+// (`self_tile.z`, one past it) takes its light from group 3 by `relight_body` in place of `ambient`
+// and `shade`, and `vs_shade` draws it into its lamps' shade tiles.
+#feature living
+#set plain =
+#set living = living
 #include "render/wgsl/frame.wgsl"
 #include "render/wgsl/warp.wgsl"
+#include "render/wgsl/relight.wgsl"
+#include "render/wgsl/relight_body.wgsl"
 
 struct Model {
   first_vertex: u32,  // the model's frame 0, vertex 0, in vertices (a vec4u each)
@@ -49,7 +57,8 @@ struct Draw {
   // A LEVEL CUT (MorphDraw::cut, w 1): x the height from the eye above which nothing is drawn, m
   cut: vec4f,
   // ITS OWN SHADOW (MorphDraw::self_shadow): the sphere round it (its centre from the eye, its
-  // radius, m); x the tile (-1: none), y the share of the shade's lit side a hidden part loses
+  // radius, m); x the tile (-1: none), y the share of the shade's lit side a hidden part loses;
+  // z the figure it is under the living light, plus one (0: none)
   self_box: vec4f,
   self_tile: vec4f,
   blood: array<vec4f, 12>,  // MorphBlood: a wound two: at (rest frame, m), size; run, wet, seed
@@ -203,6 +212,26 @@ fn vs_self(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) ->
   let s = self_view(d, d.now_place.xyz + warp_vertex(d.warp, frame.time.x, off));
   return vec4f(s.xy, clamp(s.z, 0.0, 1.0), 1.0);
 }
+
+#if living
+// A FIGURE SEEN FROM A LAMP (render/relight.hpp's RelightPair): one a draw of the figure a pair.
+struct Cast {
+  view: mat4x4f,  // a world point to the pair's tile
+  who: vec4u,     // x the draw
+}
+@group(2) @binding(0) var<storage, read> casts: array<Cast>;
+
+@vertex
+fn vs_shade(@builtin(vertex_index) vid: u32, @builtin(instance_index) k: u32) ->
+    @builtin(position) vec4f {
+  let d = draws[casts[k].who.x];
+  let m = models[d.info.x];
+  let now = posed(m, d.frames.x, d.frames.y, d.blends.x, indices[m.first_index + vid]);
+  let off = rotate(d.now_rotation, now.position * d.now_place.w);
+  let rel = d.now_place.xyz + warp_vertex(d.warp, frame.time.x, off);
+  return casts[k].view * vec4f(rel + frame.eye.xyz, 1.0);
+}
+#endif
 
 // How lit a point is by its own figure's shade (1 open to it, down to 1 - self_tile.y behind
 // another part): its depth against the tile's at the four nearest texels, blended.
@@ -375,6 +404,11 @@ fn morph_blood(d: Draw, a: vec3f, p: vec3f) -> vec3f {
   return c;
 }
 
+#if living
+const kFigureRough = 0.55;  // cloth, leather and worn metal, painted into one skin
+const kFigureSpec = 0.4;
+#endif
+
 struct FragmentOut {
   @location(0) colour: vec4f,
   @location(1) motion: vec4f,  // rg: the screen motion (uv), b: reactive (0: a solid surface)
@@ -431,7 +465,23 @@ fn fs_main(in: VertexOut, @builtin(front_facing) front: bool) -> FragmentOut {
     own = own * (PI * white_luminance());  // in the scene's white (MorphDraw::light_in_white)
   }
   let light = outdoor * (sun + sky_irradiance(n)) + own;
+#if living
+  var c: vec3f;
+  if (d.self_tile.z > 0.0) {
+    var skin = matte(s.rgb);
+    skin.rough = kFigureRough;
+    skin.spec = kFigureSpec;
+    let turn = fract(52.9829189 * fract(dot(in.position.xy, vec2f(0.06711056, 0.00583715))));
+    let sum = relight_body(u32(d.self_tile.z) - 1u, skin, in.rel + frame.eye.xyz, n,
+                           -normalize(in.rel), turn);
+    c = (s.rgb * (sum.diffuse * relight.sizes_c.z + s.w * d.blends.z) +
+         sum.specular * relight.sizes_c.z) * white_luminance();
+  } else {
+    c = s.rgb / PI * light + s.rgb * (s.w * d.blends.z * white_luminance());
+  }
+#else
   var c = s.rgb / PI * light + s.rgb * (s.w * d.blends.z * white_luminance());
+#endif
   // The lamps on its skin (a torch carried past, a muzzle's flash), on a matte face.
   c += local_lights(matte(s.rgb), in.rel, n, -normalize(in.rel), in.position.xyz);
   // The embers' light: a deep orange-red, a few times the picture's white at their brightest.

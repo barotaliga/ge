@@ -1,0 +1,129 @@
+// The living light's morph pipelines (morph.wgsl with `living` on), the shade tiles' draws and the
+// lit draws.
+//
+// ge:summary Defines the living morph pipelines, the casts dealt to the shade tiles, their pass
+// ge:keywords morph relight living vs_shade casts shade-tile viewport
+// ge:skill render
+// ge:test tests/render_relight_test.cpp
+#include "render/morph_living.hpp"
+
+#include <array>
+#include <cstring>
+
+#include "render/morph.wgsl.hpp"
+
+namespace ge::render {
+
+namespace {
+
+struct GpuCast {
+  float view[16];
+  uint32_t who[4];
+};
+static_assert(sizeof(GpuCast) == 80, "match morph.wgsl's Cast");
+
+constexpr std::array<std::string_view, 1> kLiving = {"living"};
+constexpr std::array<std::string_view, 3> kEntries = {"vs_main", "fs_main", "vs_shade"};
+
+}  // namespace
+
+void create_morph_living(gpu::Device& device, gpu::PipelineSet& pipelines, MorphLiving& living,
+                         const Morph& morph, const wgpu::BindGroupLayout& frame,
+                         const Relight& relight) {
+  living.casts = make_buffer(device, "morph.casts", kMorphCasts * sizeof(GpuCast),
+                             wgpu::BufferUsage::Storage);
+  living.casts_layout =
+      make_layout(device, "morph.casts", {Slot::storage_read}, wgpu::ShaderStage::Vertex);
+  living.casts_group = make_group(device, "morph.casts", living.casts_layout, {living.casts});
+  living.none_layout = make_layout(device, "morph.none", {}, wgpu::ShaderStage::Fragment);
+  living.none_group = make_group(device, "morph.none", living.none_layout, {});
+  living.staged.reserve(kMorphCasts);
+  if (const uint32_t solid = pipelines.find("morph.living.draw"),
+      blend = pipelines.find("morph.living.blend"), shade = pipelines.find("morph.shade");
+      solid != gpu::PipelineSet::kNone && blend != gpu::PipelineSet::kNone &&
+      shade != gpu::PipelineSet::kNone) {  // the models read again: the same pipelines
+    living.p_draw = solid;
+    living.p_blend = blend;
+    living.p_shade = shade;
+    return;
+  }
+  const wgpu::ShaderModule module =
+      gpu::create_shader(device, wgsl::morph, gpu::ShaderCut{kLiving, kEntries}, "morph");
+  add_morph_draws(device, pipelines, "morph.living", module,
+                  make_pipeline_layout(device, "morph.living",
+                                       {frame, morph.layout, living.none_layout, relight.layout}),
+                  &living.p_draw, &living.p_blend);
+  // Depth alone, from the lamp, the faces turned toward it left out: a tile holds each part's far
+  // side, so a lit face never meets its own depth. A tile's axes are the shader's, mirrored against
+  // a camera's, which turns the winding round.
+  wgpu::DepthStencilState depth{};
+  depth.format = wgpu::TextureFormat::Depth32Float;
+  depth.depthWriteEnabled = true;
+  depth.depthCompare = wgpu::CompareFunction::Less;
+  wgpu::RenderPipelineDescriptor desc{};
+  desc.label = "morph.shade";
+  desc.layout = make_pipeline_layout(device, "morph.shade",
+                                     {frame, morph.self_layout, living.casts_layout});
+  desc.vertex.module = module;
+  desc.vertex.entryPoint = "vs_shade";
+  desc.primitive.topology = wgpu::PrimitiveTopology::TriangleList;
+  desc.primitive.frontFace = wgpu::FrontFace::CW;
+  desc.primitive.cullMode = wgpu::CullMode::Front;
+  desc.depthStencil = &depth;
+  living.p_shade = pipelines.add_render(device, desc);
+}
+
+void prepare_morph_shades(gpu::Device& device, MorphLiving& living, const Morph& morph,
+                          const Relight& relight) {
+  living.staged.clear();
+  std::array<GpuCast, kMorphCasts> table;
+  for (uint32_t p = 0; p < relight.pairs.size(); p++) {
+    for (uint32_t k = 0; k < morph.solid && living.staged.size() < kMorphCasts; k++) {
+      if (morph.staged_figures[k] != static_cast<int32_t>(relight.pairs[p].figure)) continue;
+      GpuCast& c = table[living.staged.size()];
+      std::memcpy(c.view, relight.pairs[p].view, sizeof c.view);
+      c.who[0] = k;
+      c.who[1] = c.who[2] = c.who[3] = 0;
+      living.staged.push_back({p, k});
+    }
+  }
+  if (!living.staged.empty())
+    device.queue.WriteBuffer(living.casts, 0, table.data(), living.staged.size() * sizeof(GpuCast));
+}
+
+void encode_morph_shades(const MorphLiving& living, const Morph& morph, const Relight& relight,
+                         const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                         wgpu::CommandEncoder& encoder, const wgpu::BindGroup& frame) {
+  if (living.staged.empty()) return;  // no pair is read either: its figure had nothing to draw
+  wgpu::RenderPassEncoder pass = open_relight_shades(relight, rec, encoder);
+  pass.SetPipeline(pipelines.render(living.p_shade));
+  pass.SetBindGroup(0, frame);
+  pass.SetBindGroup(1, morph.self_group);
+  pass.SetBindGroup(2, living.casts_group);
+  for (uint32_t c = 0; c < living.staged.size(); c++) {
+    const RelightPair& p = relight.pairs[living.staged[c].pair];
+    const auto side = static_cast<float>(p.side);
+    pass.SetViewport(static_cast<float>(p.x), static_cast<float>(p.y), side, side, 0, 1);
+    pass.Draw(morph.index_counts[morph.staged_models[living.staged[c].draw]], 1, 0, c);
+    rec.current().draws++;
+  }
+  pass.End();
+}
+
+void draw_morph_living(const MorphLiving& living, const Morph& morph, const Relight& relight,
+                       const gpu::PipelineSet& pipelines, FrameRecorder& rec,
+                       wgpu::RenderPassEncoder& pass, const wgpu::BindGroup& frame) {
+  if (morph.drawn == 0) return;
+  pass.SetBindGroup(0, frame);
+  pass.SetBindGroup(1, morph.group);
+  pass.SetBindGroup(2, living.none_group);
+  pass.SetBindGroup(3, relight.group);
+  for (uint32_t k = 0; k < morph.drawn; k++) {
+    if (k == 0) pass.SetPipeline(pipelines.render(living.p_draw));
+    if (k == morph.solid) pass.SetPipeline(pipelines.render(living.p_blend));
+    pass.Draw(morph.index_counts[morph.staged_models[k]], 1, 0, k);
+    rec.current().draws++;
+  }
+}
+
+}  // namespace ge::render

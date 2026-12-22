@@ -285,6 +285,7 @@ enum class Slot : uint8_t {
   texture_array,  // a filterable float 2D-array texture
   cube,           // a filterable float cube texture
   sampler_point,  // a sampler that never filters (textureGather off a depth or a raw texture)
+  store_rgba8,    // a write-only RGBA8Unorm 2D storage texture
 };
 
 // `only` (a bit a binding) keeps just those bindings, each at its own number: a pass that reads

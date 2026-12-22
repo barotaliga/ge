@@ -515,6 +515,12 @@ wgpu::BindGroupLayout make_layout(gpu::Device& device, std::string_view label,
             s == Slot::store_2d ? wgpu::TextureViewDimension::e2D : wgpu::TextureViewDimension::e3D;
         e.visibility = visibility & ~wgpu::ShaderStage::Vertex;
         break;
+      case Slot::store_rgba8:
+        e.storageTexture.access = wgpu::StorageTextureAccess::WriteOnly;
+        e.storageTexture.format = wgpu::TextureFormat::RGBA8Unorm;
+        e.storageTexture.viewDimension = wgpu::TextureViewDimension::e2D;
+        e.visibility = visibility & ~wgpu::ShaderStage::Vertex;
+        break;
       case Slot::depth:
         e.texture.sampleType = wgpu::TextureSampleType::Depth;
         e.texture.viewDimension = wgpu::TextureViewDimension::e2D;
