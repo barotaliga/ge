@@ -22,6 +22,7 @@
 
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
+#include "shooters_edge/rtcw/server/rtcw_body_anims.hpp"
 #include "shooters_edge/rtcw/server/rtcw_entity.hpp"
 #include "shooters_edge/rtcw/server/rtcw_space.hpp"
 #include "shooters_edge/rtcw/server/rtcw_spawn.hpp"
@@ -39,6 +40,8 @@ struct RtcwGame {
   std::vector<gc::RtcwPlayerState> clients;                   // by slot
   std::vector<RtcwSpEntity> sp;  // by entity number; empty in multiplayer
   RtcwSpace* space = nullptr;    // null until the server links one
+  // What the clients' bodies play; the server hands in where its files are read from.
+  RtcwBodyAnims anims;
 
   bool single() const { return game_type == gc::kRtcwGameSingle; }
 };
@@ -49,6 +52,7 @@ inline void rtcw_game_begin(RtcwGame& g, int32_t game_type, int32_t skill) {
   g = RtcwGame{};
   g.game_type = game_type;
   g.skill = skill;
+  g.anims.release = g.single() ? gc::RtcwRelease::kSingle : gc::RtcwRelease::kMulti;
   g.ents.assign(gc::kRtcwMaxEntities, RtcwEnt{});
   g.clients.assign(kRtcwGameClients, gc::RtcwPlayerState{});
   if (g.single()) g.sp.assign(gc::kRtcwMaxEntities, RtcwSpEntity{});

@@ -15,6 +15,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_sp_weapons.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 
 namespace shooters_edge::server {
@@ -213,15 +214,6 @@ void keep_to_place(const RtcwOrder& o, float range) {
   if (off > kFar) h.back_until = now + kBackMs;
 }
 
-// The entity with that target name, or the character of that name, -1.
-int32_t faced(const RtcwOrder& o, std::string_view name) {
-  const auto count = static_cast<int32_t>(o.game.sp.size());
-  for (int32_t n = 1; n < count; ++n) {
-    if (ge::gen3::same_text(rtcw_campaign_target_name(o.game, o.c, n), name)) return n;
-  }
-  return rtcw_campaign_cast_named(o.game, o.c, name);
-}
-
 bool wait(const RtcwOrder& o, std::string& fault) {
   if (o.action.words.empty()) {
     fault = "must have a duration";
@@ -246,7 +238,7 @@ bool wait(const RtcwOrder& o, std::string& fault) {
   else if (w.range > 0)
     keep_to_place(o, w.range);
   if (w.faces.empty()) return over;
-  const int32_t to = faced(o, w.faces);
+  const int32_t to = rtcw_campaign_named(o.game, o.c, w.faces);
   if (to < 0) {
     fault = "nothing is named " + std::string(w.faces);
     return true;
@@ -274,6 +266,14 @@ std::string_view rtcw_campaign_target_name(const RtcwGame& game, const RtcwCampa
   if (number >= kRtcwWatchSlots) return game.sp[static_cast<size_t>(number)].target_name;
   const int32_t at = number > 0 ? c.cast_in[static_cast<size_t>(number)] : -1;
   return at >= 0 ? std::string_view(c.casts[static_cast<size_t>(at)].target_name) : "";
+}
+
+int32_t rtcw_campaign_named(const RtcwGame& game, const RtcwCampaign& c, std::string_view name) {
+  const auto count = static_cast<int32_t>(game.sp.size());
+  for (int32_t n = 1; n < count; ++n) {
+    if (ge::gen3::same_text(rtcw_campaign_target_name(game, c, n), name)) return n;
+  }
+  return rtcw_campaign_cast_named(game, c, name);
 }
 
 bool rtcw_campaign_order(const RtcwOrder& o, bool& done, std::string& fault) {
@@ -314,7 +314,7 @@ bool rtcw_campaign_order(const RtcwOrder& o, bool& done, std::string& fault) {
       done = rounds(o, static_cast<Act>(o.action.op) == Act::kSetClip, fault);
       return true;
     default:
-      return false;
+      return rtcw_campaign_anim_order(o, done, fault);
   }
 }
 
