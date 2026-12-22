@@ -31,7 +31,7 @@ with that on a small painted texture:
 | Shapes traced | `trace.hpp` | Texels of like colour merge into regions, and the borders between regions become smooth curves. Borders stay crisp at any size |
 | The structure | `structure.hpp`, `flow.hpp`, `strokes.hpp` | The drawing (what the shapes hold), the grain (what varies inside a shape), how strong it is a place, and which way it runs |
 | Materials | `material.hpp` | What it is made of, from its name when that tells and from its colours when not, a texel at a time: rust, paint or verdigris on metal, moss on stone, grass in dirt. A material is a row of numbers (`Habit`): how a flake breaks, how it is stretched along the fibres, how deep it lies, how rough it is, what wear does to a proud edge |
-| Relief | `relief.hpp` | The painter's light read backwards: a light upper edge over a dark lower one is a step up, both dark is a joint. The slopes are solved into one height, and what the lamp cannot explain stays paint |
+| Relief | `relief.hpp` | The painter's light read backwards: a light upper edge over a dark lower one is a step up, both dark is a joint. The slopes are solved into one height, and what the lamp cannot explain stays paint. Metal is then squared off: faces level out, bevels stay short |
 | Marks | `marks.hpp` | The grain redrawn at the new size as the material makes it: flakes with ragged crisp outlines, pits, scratches, blades of grass, each with its own height |
 | Rivets put back | `studs.hpp` | True domes, with their shadow |
 | The proof | `draw.hpp` | The grown colour, shrunk back, is compared with the source and corrected. `Grown::proof` is what is left |

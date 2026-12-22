@@ -26,21 +26,22 @@ struct Word {
 };
 // In order: the first word found in the name decides, so the narrower come first.
 constexpr Word kWords[] = {
-    {"wizmet", Kind::metal},   {"grass", Kind::grass},    {"wood", Kind::wood},
-    {"plank", Kind::wood},     {"brick", Kind::brick},    {"brk", Kind::brick},
-    {"rock", Kind::stone},     {"stone", Kind::stone},    {"window", Kind::glass},
-    {"glass", Kind::glass},    {"ground", Kind::dirt},    {"dirt", Kind::dirt},
-    {"mud", Kind::dirt},       {"sand", Kind::dirt},      {"metal", Kind::metal},
-    {"grnmt", Kind::metal},    {"steel", Kind::metal},    {"iron", Kind::metal},
-    {"copper", Kind::metal},   {"cop", Kind::metal},      {"pipe", Kind::metal},
-    {"tech", Kind::metal},     {"comp", Kind::metal},     {"door", Kind::metal},
-    {"box", Kind::metal},      {"key", Kind::metal},      {"grate", Kind::metal},
-    {"plat", Kind::metal},     {"light", Kind::metal},    {"met", Kind::metal},
-    {"church", Kind::stone},   {"block", Kind::stone},    {"floor", Kind::stone},
-    {"wall", Kind::stone},     {"city", Kind::stone},     {"water", Kind::fluid},
-    {"lava", Kind::fluid},     {"slime", Kind::fluid},    {"tele", Kind::fluid},
-    {"carpet", Kind::cloth},   {"stucco", Kind::plaster}, {"plaster", Kind::plaster},
-    {"concrete", Kind::stone}, {"rivet", Kind::metal}};
+    {"wizmet", Kind::metal},   {"twall", Kind::metal},     {"sfloor", Kind::metal},
+    {"grass", Kind::grass},    {"wood", Kind::wood},       {"plank", Kind::wood},
+    {"brick", Kind::brick},    {"brk", Kind::brick},       {"rock", Kind::stone},
+    {"stone", Kind::stone},    {"window", Kind::glass},    {"glass", Kind::glass},
+    {"ground", Kind::dirt},    {"dirt", Kind::dirt},       {"mud", Kind::dirt},
+    {"sand", Kind::dirt},      {"metal", Kind::metal},     {"grnmt", Kind::metal},
+    {"steel", Kind::metal},    {"iron", Kind::metal},      {"copper", Kind::metal},
+    {"cop", Kind::metal},      {"pipe", Kind::metal},      {"tech", Kind::metal},
+    {"comp", Kind::metal},     {"door", Kind::metal},      {"box", Kind::metal},
+    {"key", Kind::metal},      {"grate", Kind::metal},     {"plat", Kind::metal},
+    {"light", Kind::metal},    {"met", Kind::metal},       {"church", Kind::stone},
+    {"block", Kind::stone},    {"floor", Kind::stone},     {"wall", Kind::stone},
+    {"city", Kind::stone},     {"water", Kind::fluid},     {"lava", Kind::fluid},
+    {"slime", Kind::fluid},    {"tele", Kind::fluid},      {"carpet", Kind::cloth},
+    {"stucco", Kind::plaster}, {"plaster", Kind::plaster}, {"concrete", Kind::stone},
+    {"rivet", Kind::metal}};
 
 constexpr std::array<Habit, kKinds> kHabits = {{
     /*unknown*/ {.ragged = 0.55f, .crisp = 5, .fine = 0.5f, .rough = 0.75f},
