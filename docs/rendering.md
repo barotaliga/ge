@@ -3235,6 +3235,13 @@ hot at the wall.
 second, white at its heart, then the pool cools through orange and red, skinning over in dark
 plates with the light left in the seams.
 
+**A blast** (`round.blast`; `strike_blast` makes one of an explosion that went off against a surface,
+as big as its look's `scorch_m`) leaves the biggest crater: fist-sized lumps torn out of a broken
+bowl, cracks running far past it, metal buckled and glowing for a second, and soot blown out in broad
+tongues with finer streaks in them, thickest at the rim, so the broken inside shows paler than the
+burnt wall. It stands in for the painted scorch (engine/detail's), and unlike it costs the CPU
+nothing a frame. The great ball's (`round.great`) is a molten pool as wide as a man's reach.
+
 **Under water** (`Strike::wet`) nothing sparks or glows: silt instead of powder, chips that sink,
 a few bubbles.
 

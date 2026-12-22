@@ -16,6 +16,7 @@
 
 // How far past the crater's own radius its cracks and powder reach, in radii.
 const kStrikeApron = 2.6;
+const kStrikeBlastApron = 3.6;  // a blast's soot
 const kStrikeSteps = 7;
 
 struct MarkOut {
@@ -43,7 +44,8 @@ fn vs_mark(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
   }
   let axes = strike_axes(s);
   let c = kBoxCorners[vid];
-  let half_w = vec3f(s.radius * kStrikeApron * s.furrow, s.radius * kStrikeApron,
+  let apron = select(kStrikeApron, kStrikeBlastApron, strike_soot(s) > 0.0);
+  let half_w = vec3f(s.radius * apron * s.furrow, s.radius * apron,
                      max(s.radius * 0.6, 0.012 + 0.002 * dist));
   let q = (vec3f(f32(c & 1u), f32((c >> 1u) & 1u), f32(c >> 2u)) * 2.0 - 1.0) * half_w;
   o.position = frame.view_proj * vec4f(at + axes[0] * q.x + axes[1] * q.y + s.normal * q.z, 1.0);
@@ -100,7 +102,8 @@ fn strike_height(s: Strike, q_in: vec2f, fine: f32) -> vec4f {
     let tear = abs(q.x) * (1.0 + 1.5 * (f.r - 0.5)) + 0.0;
     let r = length(vec2f(tear, q.y));
     let open = 1.0 - smoothstep(0.55, 0.85, r);
-    let core = 1.0 - smoothstep(0.12, 0.24, length(vec2f(q.x * 2.0, q.y)));
+    let core = select(1.0 - smoothstep(0.12, 0.24, length(vec2f(q.x * 2.0, q.y))), 0.0,
+                      strike_soot(s) > 0.0);
     let lift = exp(-pow((r - 0.85) / 0.14, 2.0)) * smoothstep(0.45, 0.7, f.g);
     return vec4f(-open * (0.35 + 0.75 * f.r) - core * 0.9 + 0.35 * lift * fine, open, core,
                  fine * open * smoothstep(0.62, 0.72, f.g));
@@ -117,8 +120,10 @@ fn strike_height(s: Strike, q_in: vec2f, fine: f32) -> vec4f {
   }
   if (how == 1u) {
     // Metal: a smooth dish, a rolled lip, the paint gone where it stretched.
-    let rr = r * (1.0 + 0.22 * (n.r - 0.5));
-    let dish = max(1.0 - rr * rr, 0.0);
+    // A blast buckles it, creased and out of round.
+    let buckled = strike_soot(s) > 0.0;
+    let rr = r * (1.0 + select(0.22, 1.1, buckled) * (n.r - 0.5));
+    let dish = max(1.0 - rr * rr, 0.0) * select(1.0, 0.45 + 1.1 * n.g, buckled);
     let lip = exp(-pow((rr - 1.02) / 0.15, 2.0));
     let bare = 1.0 - smoothstep(0.9, 1.35, rr + 0.7 * (n.g - 0.5));
     return vec4f(-dish * dish + 0.24 * lip, bare, 0.75 * (1.0 - smoothstep(0.1, 0.45, rr)), 0.0);
@@ -138,21 +143,33 @@ fn strike_height(s: Strike, q_in: vec2f, fine: f32) -> vec4f {
   let inner = min(strike_pit(q2, 1), 0.0);
   let open = 1.0 - smoothstep(-0.07, 0.0, outer);
   let rough = (n.g - 0.5) * 0.3 * open * fine + grit * 0.55 * open;
-  let core = 1.0 - smoothstep(0.13, 0.24, r);
+  let blast = strike_soot(s) > 0.0;
+  let core = select(1.0 - smoothstep(0.13, 0.24, r), 0.0, blast);
   // The cracks: a few, each its own way and length, wandering.
   var crack = 0.0;
   if (fine > 0.01 && r > 0.2) {
     let a = atan2(q.y, q.x) + 1.3 * (n.r - 0.5);
-    let rays = select(4.0, 7.0, shatters);
+    let rays = select(select(4.0, 7.0, shatters), 9.0, blast);
     let turn = a / 6.2831853 * rays + seat.x * 8.0;
     let ray = floor(turn);
     let lucky = strike_dealt(s.seed, u32(i32(ray) + 64) % u32(rays) + 71u);
     let off = abs(fract(turn) - 0.5) / rays * 6.2831853 * r;
     let past = smoothstep(-0.12, 0.05, outer);
-    let out = 0.8 + 1.7 * lucky * lucky;
+    let out = 0.8 + select(1.7, 2.6, blast) * lucky * lucky;
     crack = past * (1.0 - smoothstep(0.008, 0.034, off)) * (1.0 - smoothstep(out * 0.55, out, r)) * fine;
   }
   return vec4f(0.62 * min(outer, 0.0) + 0.5 * inner + rough - 0.8 * core, open, core, crack);
+}
+
+// How far what was blown out along the wall went, the way `q` lies (`r` its length): broad tongues
+// with a few finer streaks in them, fraying with the distance, 0..1.
+fn strike_ray(s: Strike, q: vec2f, r: f32) -> f32 {
+  let way = q / max(r, 1e-4);
+  let seat = strike_dealt(s.seed, 9u);
+  let broad = textureSampleLevel(cloud_noise, linear_repeat, vec3f(way * 0.21, seat), 0.0).r;
+  let streak = textureSampleLevel(cloud_noise, linear_repeat,
+                                  vec3f(way * 0.62 + q * 0.03, r * 0.05 + seat), 0.0).g;
+  return 0.68 * broad + 0.32 * streak;
 }
 
 struct MarkPixel {
@@ -176,7 +193,7 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
   let n = s.normal;
   let rel = p - (s.at - frame.eye.xyz);
   let up = dot(rel, n);
-  let slab = max(s.radius * 0.5, 0.008 + 0.002 * dist);
+  let slab = min(max(s.radius * 0.5, 0.008 + 0.002 * dist), 0.09 + 0.002 * dist);
   if (abs(up) > slab) {
     discard;
   }
@@ -184,7 +201,9 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
   let b = cross(n, t);
   let scale = vec2f(1.0 / (s.radius * s.furrow), 1.0 / s.radius);
   var q = vec2f(dot(rel, t), dot(rel, b)) * scale;
-  if (dot(q, q) > kStrikeApron * kStrikeApron) {
+  let burnt = strike_soot(s);
+  let apron = select(kStrikeApron, kStrikeBlastApron, burnt > 0.0);
+  if (dot(q, q) > apron * apron) {
     discard;
   }
   // A pixel's size in the crater's radii; the fine detail goes as it nears the detail's own.
@@ -254,15 +273,26 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
   if (molten) {
     // Glassed: dark, smooth, catching the light; a stain of soot thinning out round it.
     // In rays the way it splashed.
-    let ray = textureSampleLevel(cloud_noise, linear_repeat,
-                                 vec3f(normalize(q + vec2f(1e-5)) * 0.85, r * 0.06 + strike_dealt(s.seed, 9u)),
-                                 0.0).r;
-    let soot = 1.0 - smoothstep(0.55, 1.05 + 1.35 * smoothstep(0.35, 0.75, ray), r);
+    let ray = strike_ray(s, q, r);
+    let soot = 1.0 - smoothstep(0.55, 1.05 + 1.5 * smoothstep(0.34, 0.68, ray), r);
     keep *= mix(1.0, 0.36, soot * soot);
     let glass = 1.0 - smoothstep(0.55, 0.8, r);
     let half_v = normalize(s.to + v);
     add += in.light * (glass * 0.5 * pow(max(dot(face, half_v), 0.0), 40.0));
   } else {
+    if (burnt > 0.0) {
+      // THE SOOT, blown out along the wall in rays, thickest at the rim; it only greys what broke
+      // open, which was still wall when the fire passed.
+      let ray = strike_ray(s, q, r);
+      let cloud = textureSampleLevel(cloud_noise, linear_repeat,
+                                     vec3f(q * 0.17, strike_dealt(s.seed, 8u)), 0.0).rg;
+      let far = 2.3 + 2.2 * smoothstep(0.34, 0.68, ray) + 1.8 * (cloud.r - 0.5);
+      let thin = clamp(1.0 - (r - 0.55) / (far - 0.55), 0.0, 1.0);
+      let black = min(1.5 * thin * thin, 1.0) * (0.72 + 0.56 * cloud.g) *
+                  (1.0 - smoothstep(2.8, kStrikeBlastApron, r)) *
+                  (1.0 - smoothstep(slab * 0.5, slab, abs(up)));
+      keep *= 1.0 - burnt * black * mix(1.0, 0.45, open);
+    }
     // Never past what a pale face can send back.
     let fresh = min(s.fresh, 0.85 / wall_y);
     keep *= mix(1.0, fresh, open) * mix(1.0, 0.38, h.z) * mix(1.0, 0.45, h.w);
@@ -278,7 +308,7 @@ fn fs_mark(in: MarkOut) -> MarkPixel {
       let a = atan2(q.y, q.x);
       let ray = textureSampleLevel(cloud_noise, linear_repeat,
                                    vec3f(a * 0.22, r * 0.05, strike_dealt(s.seed, 9u)), 0.0).r;
-      let dust = s.powder * 0.34 * (1.0 - open) * (1.0 - smoothstep(0.9, kStrikeApron, r + 2.2 * (ray - 0.4))) * (1.0 - smoothstep(2.0, kStrikeApron, r));
+      let dust = s.powder * 0.34 * (1.0 - 0.8 * burnt) * (1.0 - open) * (1.0 - smoothstep(0.9, kStrikeApron, r + 2.2 * (ray - 0.4))) * (1.0 - smoothstep(2.0, kStrikeApron, r));
       let pale = strike_pale(s.wall);
       keep *= 1.0 - dust;
       add += pale * in.light * dust;

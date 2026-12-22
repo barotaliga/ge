@@ -138,7 +138,7 @@ void run(gl::Lab& lab) {
       lab.fail("no GPU device, and GE_GPU_REQUIRE=1",
                "Install Mesa's Vulkan drivers (apt install mesa-vulkan-drivers). Skill: gpu.");
     }
-    placeholders(lab, {"craters", "life", "spread", "graze", "wet", "molten"}, w, h);
+    placeholders(lab, {"craters", "life", "spread", "graze", "wet", "molten", "blast"}, w, h);
     return;
   }
   es::Scene s;
@@ -231,6 +231,19 @@ void run(gl::Lab& lab) {
              std::string(f.name) + " " + std::string(r + 6) + " " + fixed(t, 2) + " S");
   show("molten", "THE ENERGY ROUNDS COOLING", "Plasma, a blaster's bolt and a rail's slug at dusk.",
        "a pool in the round's own colour going through orange and red to dark glass", 4);
+
+  for (const Face& f : {kFaces[0], kFaces[1], kFaces[2], kFaces[4]})
+    for (const double t : {0.06, 0.25, 0.7, 4.0})
+      take({aim(f, "round.blast", {}, 5, 0)}, eye_on(f, 3.2, 0.6), t,
+           std::string(f.name) + " BLAST " + fixed(t, 2) + " S");
+  for (const double t : {0.06, 0.25, 0.7, 4.0})
+    take({aim(kFaces[0], "round.great", {}, 5, 0)}, eye_on(kFaces[0], 3.2, -0.04), t,
+         "STONE GREAT BALL " + fixed(t, 2) + " S");
+  show("blast", "WHAT A BLAST LEAVES",
+       "A rocket's mark on four surfaces without its fireball, then the great ball's.",
+       "lumps torn out of a wide broken bowl, paler inside than the sooted wall round it, soot in "
+       "rays; metal dented and glowing a moment; the great ball's pool cooling to dark glass",
+       4);
 
   const auto cost = [&](const std::vector<gr::Strike>& hits, const gr::FrameView& v, double t,
                         std::string_view pass) {

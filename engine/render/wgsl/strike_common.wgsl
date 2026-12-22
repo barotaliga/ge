@@ -47,6 +47,12 @@ struct StrikeClock {
 
 const kStrikeWet = 16u;
 const kStrikeMolten = 32u;
+
+// How black a blast burns the wall round its crater, 0 for any other round.
+fn strike_soot(s: Strike) -> f32 {
+  return f32((s.kind >> 8u) & 255u) / 255.0;
+}
+
 const kStrikeHotK = 2400.0;  // the temperature whose glow is kStrikeHotKeys
 const kStrikeHotKeys = 9.0;  // whites the eye is adapted to
 
