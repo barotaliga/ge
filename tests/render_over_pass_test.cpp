@@ -6,6 +6,7 @@
 // ge:summary Tests for the see-through draws sharing one pass: the same picture, fewer passes
 // ge:keywords test render over-pass shared-pass joined-passes explosions flames bolts scissor
 // ge:skill render testing
+#include <cstdint>
 #include <string_view>
 #include <vector>
 
@@ -65,7 +66,7 @@ void make_scene(ge::gpu::Device& d, Scene& s) {
   s.out = ge::gpu::create_target(d, "test.final", kW, kH);
 }
 
-enum class How { apart, shared };
+enum class How : uint8_t { apart, shared };
 
 // The sky with, when `lit`, a blast in the middle of the picture, a flame left of it and a bolt
 // right of it: both outside the rectangle the blast is laid in.

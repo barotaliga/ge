@@ -148,14 +148,16 @@ TEST(a_palette_png_reads_at_a_packed_depth_with_its_transparency) {
 TEST(an_rgba_png_reads_under_every_filter_and_in_several_pieces) {
   // Five rows of six pixels, row y under filter y, its zlib stream cut into three IDAT chunks.
   constexpr int kW = 6, kH = 5, kStride = kW * 4;
-  std::vector<uint8_t> want(kStride * kH);
+  std::vector<uint8_t> want(static_cast<size_t>(kStride) * kH);
   for (size_t i = 0; i < want.size(); ++i) want[i] = static_cast<uint8_t>(i * 73 + (i >> 3) * 19);
   std::vector<uint8_t> raw;
   for (int y = 0; y < kH; ++y) {
     raw.push_back(static_cast<uint8_t>(y));
     for (int x = 0; x < kStride; ++x) {
       const auto at = [&](int xx, int yy) {
-        return xx < 0 || yy < 0 ? 0 : int{want[static_cast<size_t>(yy * kStride + xx)]};
+        return xx < 0 || yy < 0
+                   ? 0
+                   : int{want[static_cast<size_t>(yy) * kStride + static_cast<size_t>(xx)]};
       };
       const int left = at(x - 4, y), up = at(x, y - 1), corner = at(x - 4, y - 1);
       const int p = left + up - corner;
