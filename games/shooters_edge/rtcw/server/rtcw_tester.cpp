@@ -536,7 +536,10 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const bool busy = t.enemy >= 0 || hides || hangs;
   const int32_t wants = runs ? saves : busy ? -1 : worth_having(eyes, t, ps, thing);
   if (wants >= 0) to = about(thing);
-  if (wants != t.wants) t.wants_since = now;
+  // What a fight or a look elsewhere takes from it does not count, nor begin its time anew.
+  if (wants >= 0 && wants != t.wanted) t.wants_for = 0;
+  if (wants >= 0) t.wants_for += now - r.game.previous_time;
+  if (wants >= 0) t.wanted = wants;
   t.wants = wants;
   // No way there: he tries what he can press. Asleep, or nothing to try: he hunts whoever is left.
   const bool asleep = step.goal == Goal::kTrigger && !r.game.ents[size_t(goal)].r.linked;
@@ -562,7 +565,8 @@ gc::RtcwCommand rtcw_tester_think(RtcwGameRules& r, RtcwTester& t, int32_t slot)
   const bool one_way = std::ranges::find(t.way, RtcwGait::kClimb, &RtcwWayPoint::gait) !=
                        t.way.end();  // up a ladder for a thing, he may not come down again
   if (wants >= 0 && (!leads || one_way || t.way.size() > (hurt ? kFarRoundHurt : kFarRound) ||
-                     now - t.wants_since > (hurt ? kWantsHurtMs : kWantsMs))) {
+                     t.wants_for > (hurt ? kWantsHurtMs : kWantsMs))) {
+    t.wanted = -1;
     t.given_up.push_back({wants, now});  // no way there, or a long one
     t.way.clear();
   } else if ((t.hunted >= 0 && !leads) ||

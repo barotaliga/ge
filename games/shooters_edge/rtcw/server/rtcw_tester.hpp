@@ -91,7 +91,7 @@ struct RtcwTester {
   size_t way_at = 0;
   sh::Vec3f way_lo, way_hi;  // where it leads
   // The thing lying about that he goes for, and those he gave up on.
-  int32_t wants = -1, wants_since = 0;
+  int32_t wants = -1, wanted = -1, wants_for = 0;  // the last he wanted, and for how long
   std::vector<RtcwTesterGivenUp> given_up;
   int32_t ask_again_at = 0, feel_again_at = 0;
   sh::Vec3f view;  // degrees
