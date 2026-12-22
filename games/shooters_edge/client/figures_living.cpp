@@ -7,6 +7,7 @@
 #include "shooters_edge/client/figures_living.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <utility>
 
@@ -39,6 +40,40 @@ constexpr double kSunM = 1000;       // how far off a held weapon has the sun st
 // A thing this small this near a guest carries it (a rocket, a fireball): not lit by it, no shadow.
 constexpr float kCarrierM = 0.45f, kCarriedM = 0.25f;
 constexpr size_t kMostKept = 1024;
+
+// What a frame's vertices take up round the model's own origin.
+struct Extent {
+  std::array<float, 3> middle = {0, 0, 0}, half = {0, 0, 0};
+  float farthest = 0;  // the vertex farthest from the origin
+};
+
+Extent extent_of(std::span<const float> xyz) {
+  Extent e;
+  if (xyz.size() < 3) return e;
+  std::array<float, 3> least = {xyz[0], xyz[1], xyz[2]}, most = least;
+  for (; xyz.size() >= 3; xyz = xyz.subspan(3)) {
+    for (size_t k = 0; k < 3; ++k) {
+      least[k] = std::min(least[k], xyz[k]);
+      most[k] = std::max(most[k], xyz[k]);
+    }
+    e.farthest = std::max(e.farthest, std::hypot(xyz[0], xyz[1], xyz[2]));
+  }
+  for (size_t k = 0; k < 3; ++k) {
+    e.middle[k] = 0.5f * (least[k] + most[k]);
+    e.half[k] = 0.5f * (most[k] - least[k]);
+  }
+  return e;
+}
+
+// Where the turn `q` (x y z w) takes the model's own axis `side`, a column of its matrix.
+std::array<float, 3> turned_axis(const float q[4], size_t side) {
+  const size_t next = (side + 1) % 3, last = (side + 2) % 3;
+  std::array<float, 3> way = {};
+  way[side] = 1 - 2 * (q[next] * q[next] + q[last] * q[last]);
+  way[next] = 2 * (q[side] * q[next] + q[last] * q[3]);
+  way[last] = 2 * (q[side] * q[last] - q[next] * q[3]);
+  return way;
+}
 
 double brightest(const ge::bake::Light& l) {
   return std::max({l.colour[0], l.colour[1], l.colour[2]});
@@ -253,43 +288,26 @@ void living_held(FiguresLiving::Kept& kept, const ba::BspLiving& world, const do
 }
 
 void pose_box(const gr::MorphModel& shape, const gr::MorphPose& pose, float lo[3], float hi[3]) {
-  const uint32_t frame = pose.blend < 0.5f ? pose.frame_a : pose.frame_b;
-  const bool own = frame < shape.positions.size();
-  const std::vector<float> none;
-  const std::vector<float>& at = shape.positions.empty() ? none : shape.positions[own ? frame : 0];
-  float a[3] = {1e30f, 1e30f, 1e30f}, b[3] = {-1e30f, -1e30f, -1e30f};
-  float round2 = 0;
-  for (size_t v = 0; v + 2 < at.size(); v += 3) {
-    float r2 = 0;
-    for (size_t k = 0; k < 3; ++k) {
-      a[k] = std::min(a[k], at[v + k]);
-      b[k] = std::max(b[k], at[v + k]);
-      r2 += at[v + k] * at[v + k];
+  const uint32_t shown = pose.blend < 0.5f ? pose.frame_a : pose.frame_b;
+  // A frame past the shape's own is a body falling limp: the ball it turns in, whichever way.
+  const bool limp = shown >= shape.positions.size();
+  const Extent e =
+      shape.positions.empty() ? Extent{} : extent_of(shape.positions[limp ? 0 : shown]);
+  std::array<float, 3> middle = {0, 0, 0}, half = {e.farthest, e.farthest, e.farthest};
+  if (!limp) {
+    half = {0, 0, 0};
+    for (size_t side = 0; side < 3; ++side) {
+      const std::array<float, 3> way = turned_axis(pose.rotation, side);
+      for (size_t k = 0; k < 3; ++k) {
+        middle[k] += way[k] * e.middle[side];
+        half[k] += std::fabs(way[k]) * e.half[side];
+      }
     }
-    round2 = std::max(round2, r2);
   }
-  if (at.empty() || !own) {
-    const float r = std::sqrt(round2) * pose.scale;
-    for (int k = 0; k < 3; ++k) {
-      lo[k] = float(pose.position[k]) - r;
-      hi[k] = float(pose.position[k]) + r;
-    }
-    return;
-  }
-  // The turned box round the frame's own.
-  const float x = pose.rotation[0], y = pose.rotation[1], z = pose.rotation[2],
-              w = pose.rotation[3];
-  const float m[3][3] = {{1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)},
-                         {2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)},
-                         {2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)}};
-  for (int k = 0; k < 3; ++k) {
-    float middle = float(pose.position[k]), half = 0;
-    for (int c = 0; c < 3; ++c) {
-      middle += m[k][c] * 0.5f * (a[c] + b[c]) * pose.scale;
-      half += std::fabs(m[k][c]) * 0.5f * (b[c] - a[c]) * pose.scale;
-    }
-    lo[k] = middle - half;
-    hi[k] = middle + half;
+  for (size_t k = 0; k < 3; ++k) {
+    const float at = float(pose.position[k]) + middle[k] * pose.scale;
+    lo[k] = at - half[k] * pose.scale;
+    hi[k] = at + half[k] * pose.scale;
   }
 }
 

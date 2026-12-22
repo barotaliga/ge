@@ -3,8 +3,10 @@
 // a posed model's box holds every vertex of it, and what is carried far off in one frame (a
 // teleporter) is lit there by the lamps of the new place.
 //
-// ge:summary Test: the window's living light: guests of the moment's lights, their seats, a pose's box, a teleport
-// ge:keywords test r_living living-light guest_of seat_guests guest-slot pose_box figures living_held teleport
+// ge:summary Test: the window's living light: guests of the moment's lights, their seats,
+// ge:summary a pose's box, a teleport
+// ge:keywords test r_living living-light guest_of seat_guests guest-slot pose_box figures
+// ge:keywords living_held teleport
 // ge:skill testing shooter
 #include "shooters_edge/client/figures_living.hpp"
 

@@ -16,7 +16,7 @@
 // numbered first, as the caller gave them; the brush models near the eye take the rest.
 //
 // ge:summary The brush world under the living light: its pipelines, faces' sheets, frame, movers
-// ge:keywords bsp brush relight living-light r_living BspLiving set_bsp_living prepare_bsp_living
+// ge:keywords bsp brush relight living-light r_living set_bsp_living prepare_bsp_living
 // ge:keywords encode_bsp_living face-sheet mover-body world-draw
 // ge:skill brush render
 // ge:test tests/brush_living_test.cpp
