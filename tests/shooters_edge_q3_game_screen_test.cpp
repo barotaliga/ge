@@ -424,16 +424,16 @@ TEST(a_game_joined_draws_its_lag_graph_from_the_joins_packets_and_a_recording_no
   };
   screen->draw_recorded(dl, frame(5000), nullptr, 0, 0.0, 640, 480, "");
   const int plain = fills();
-  CHECK(q3.lag_memory.frame_count == 0 && q3.lag_memory.snapshot_count == 0);  // a recording
+  CHECK(q3.lag_feed.memory.frame_count == 0 && q3.lag_feed.memory.snapshot_count == 0);  // a recording
 
   screen->draw_recorded(dl, frame(5000), &joined, 0, 1.0, 640, 480, "");
   ge::hud::net_arrived(joined, 48.0);
   ge::hud::net_lost(joined, 1);
   ge::hud::net_arrived(joined, 52.4);
   screen->draw_recorded(dl, frame(5050), &joined, 0, 1.05, 640, 480, "");
-  const hud::Q3LagMemory& m = q3.lag_memory;
+  const ge::gen3::LagMemory& m = q3.lag_feed.memory;
   CHECK(m.snapshot_count == 3);
-  CHECK(m.snapshots[0] == 48 && m.snapshots[1] == hud::kQ3LagLost && m.snapshots[2] == 52);
+  CHECK(m.snapshots[0] == 48 && m.snapshots[1] == ge::gen3::kLagLost && m.snapshots[2] == 52);
   // The frame the snapshot came on is drawn one snapshot's time behind it; a frame 30 ms on has
   // caught up by as much, and one after the next snapshot was due is ahead.
   CHECK(m.frame_count == 2 && m.frames[1] == -50);
@@ -971,7 +971,7 @@ TEST(a_snapshot_held_back_for_the_rate_is_marked_on_the_lag_graph_once) {
   ge::hud::net_arrived(joined, 41.0);
   ge::hud::net_arrived(joined, 42.0);
   screen->draw_recorded(dl, held(5150), &joined, 0, 1.15, 640, 480, "");
-  const hud::Q3LagMemory& m = q3.lag_memory;
+  const ge::gen3::LagMemory& m = q3.lag_feed.memory;
   CHECK(m.snapshot_count == 3);
   CHECK(!m.held_back[0] && !m.held_back[1] && m.held_back[2]);  // the newest alone
   // The same snapshot shown again marks nothing more.
