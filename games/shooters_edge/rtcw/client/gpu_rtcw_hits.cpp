@@ -57,6 +57,29 @@ void put_flat(const g3::MeshList::Open& open, const float (&corners)[4][3],
 
 }  // namespace
 
+size_t rtcw_cut_corners(const ge::brush::MarkCut& cut) {
+  size_t corners = 0;
+  for (const ge::brush::MarkPiece& p : cut.pieces) corners += size_t{3} * (p.count - 2);
+  return corners;
+}
+
+void put_rtcw_cut(const g3::MeshList::Open& open, const ge::brush::MarkCut& cut,
+                  const float (&way)[3], const uint8_t (&rgba)[4], uint32_t* vertex,
+                  size_t* corner) {
+  for (const ge::brush::MarkPiece& p : cut.pieces)
+    for (uint32_t n = 2; n < p.count; ++n)
+      for (const uint32_t at : {p.first, p.first + n - 1, p.first + n})
+        open.indices[(*corner)++] = *vertex + at;
+  for (const ge::brush::MarkPoint& p : cut.points) {
+    ba::SceneVertex& to = open.vertices[(*vertex)++];
+    to = {};
+    std::copy_n(p.pos, 3, to.pos);
+    std::copy_n(way, 3, to.nrm);
+    to.st[0] = p.s, to.st[1] = p.t;
+    std::copy_n(rgba, 4, to.rgba);
+  }
+}
+
 void RtcwHitsDrawn::read(const ThingsRead& r) {
   if (!r.figures.empty() && r.figures[0] == "multi") hits_.release = gc::RtcwRelease::kMulti;
   const auto material = [&r](std::string_view name) {
@@ -110,6 +133,7 @@ void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
   const int32_t now = scene.time_ms;
   if (now < hits_.now_ms) marks_.clear();
   step_rtcw_hits(hits_, trails, scene.hits, world, now, dice);
+  step_rtcw_wrecks(hits_, trails, scene.wrecks, now, dice);
   for (const RtcwMarkAsked& asked : hits_.marks) press(asked, map, now);
   std::erase_if(marks_,
                 [&](const Mark& m) { return now - m.since_ms >= life_of(hits_.release, m.kind); });
@@ -127,7 +151,7 @@ void RtcwHitsDrawn::add_marks(g3::MeshList& list, int32_t now_ms) const {
     for (const Mark& m : marks_) {
       if (static_cast<size_t>(m.kind) != kind) continue;
       points += m.cut.points.size();
-      for (const ge::brush::MarkPiece& p : m.cut.pieces) corners += size_t{3} * (p.count - 2);
+      corners += rtcw_cut_corners(m.cut);
     }
     if (points == 0 || mark_materials_[kind] == g3::kNoMaterial) continue;
     ba::PlacedMesh mesh;
@@ -142,19 +166,8 @@ void RtcwHitsDrawn::add_marks(g3::MeshList& list, int32_t now_ms) const {
           1.0f, 2 * static_cast<float>(life - (now_ms - m.since_ms)) / static_cast<float>(life));
       const auto faded = static_cast<uint8_t>(std::max(0.0f, left) * 255);
       const bool burn = m.kind == RtcwMarkKind::kBurn;  // it darkens by its colour
-      for (const ge::brush::MarkPiece& p : m.cut.pieces)
-        for (uint32_t n = 2; n < p.count; ++n)
-          for (const uint32_t at : {p.first, p.first + n - 1, p.first + n})
-            open.indices[corner++] = vertex + at;
-      for (const ge::brush::MarkPoint& p : m.cut.points) {
-        ba::SceneVertex& to = open.vertices[vertex++];
-        to = {};
-        std::copy_n(p.pos, 3, to.pos);
-        std::copy_n(m.way, 3, to.nrm);
-        to.st[0] = p.s, to.st[1] = p.t;
-        std::fill_n(to.rgba, 3, burn ? faded : uint8_t{255});
-        to.rgba[3] = burn ? uint8_t{255} : faded;
-      }
+      const uint8_t grey = burn ? faded : uint8_t{255}, solid = burn ? uint8_t{255} : faded;
+      put_rtcw_cut(open, m.cut, m.way, {grey, grey, grey, solid}, &vertex, &corner);
     }
   }
 }
