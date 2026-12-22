@@ -248,8 +248,35 @@ textures/sfx/fog_none
   CHECK(near(v[0].density * 800 * metres_per_unit, 3.0));
   // Its colour, red over green over none, and lit by it.
   CHECK(v[0].albedo[0] > v[0].albedo[1] && v[0].albedo[1] > 0 && v[0].albedo[2] == 0);
-  CHECK(near(v[0].glow[0], v[0].albedo[0] / rows.brush_albedo * rows.brush_glow));
+  const double share = ba::brush_glow_share(800);
+  CHECK(near(v[0].glow[0], v[0].albedo[0] / rows.brush_albedo * rows.brush_glow * share));
   CHECK(v[0].sky == 0);
+}
+
+TEST(a_fog_ankle_deep_on_a_floor_is_no_volume) {
+  // q3dm8's, 16 units deep: as a volume it showed the fog cells' rows as rings on the floor.
+  const br::ScriptFile file{"scripts/f.shader",
+                            "textures/sfx/fog_low\n{\nsurfaceparm fog\n"
+                            "fogparms ( .7 .7 .6 ) 300\n}\n"};
+  const br::MaterialBook book = br::read_materials({&file, 1});
+  br::Map map;
+  br::Fog f;
+  f.material = "textures/sfx/fog_low";
+  f.maxs[0] = 800, f.maxs[1] = 1100, f.maxs[2] = 16;
+  map.fogs.push_back(f);
+  ba::FogRows rows;
+  rows.book = &book;
+  CHECK(ba::thin_fog(f) && ba::brush_fogs(map, rows).empty());
+  map.fogs[0].maxs[2] = 128;
+  CHECK(!ba::thin_fog(map.fogs[0]) && ba::brush_fogs(map, rows).size() == 1);
+}
+
+TEST(a_fog_deeper_than_a_room_is_long_glows_less) {
+  // A pit's fog glows whole; a hall's thin fog (1700 and 1800 units deep) stood as a white wall.
+  CHECK(ba::brush_glow_share(128) > 0.95 && ba::brush_glow_share(400) > 0.95);
+  CHECK(ba::brush_glow_share(1700) > 0.4 && ba::brush_glow_share(1700) < 0.5);
+  CHECK(ba::brush_glow_share(800) > ba::brush_glow_share(1700));
+  CHECK(ba::brush_glow_share(0) <= 1);
 }
 
 TEST(a_bridge_brought_out_over_a_haze_holds_it_under_itself) {

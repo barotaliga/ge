@@ -279,6 +279,9 @@ struct ListenOptions {
   // A mod folder's game library of Quake II's interface (GameContent's `native_library`) that
   // plays a match in place of the program; null or empty: none.
   const std::string* native_library = nullptr;
+  // Settings asked for by name before the next match of a game whose matches are its own server's
+  // (`timelimit 5`): each name's value, told that server as the match starts (`take_asked`).
+  std::map<std::string, std::string> asked;
   // Server lines before each map loads; the first, kDefaultRules, is a match's until a line set
   // after it says otherwise (`listen_rules_set`).
   std::vector<std::string> console = {std::string(kDefaultRules)};
@@ -635,6 +638,9 @@ const ge::console::Cvars* listen_settings(Listen& l, std::string_view game);
 // when no value is given; false when the line names none.
 bool listen_setting_word(ge::console::Console& con, Listen& l, std::string_view game,
                          const std::string& line);
+// `ListenOptions::asked` as the end of a `hostdedicated` line (` timelimit "5"`), and emptied: the
+// server told them keeps them.
+std::string take_asked(ListenOptions& opt);
 // An administrator's line on the window's own server (`users`, `status`, `speedjump`: ListenHost's
 // `admin`): false when no match is hosted or the line is none of them, the answer in `out`.
 bool listen_admin(Listen& l, const std::string& line, std::string& out);

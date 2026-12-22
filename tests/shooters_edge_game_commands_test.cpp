@@ -211,6 +211,40 @@ TEST(a_setting_of_the_match_hosted_is_set_by_its_name) {
   CHECK(printed(before.con, "\"fraglimit\" is \"9\""));
 }
 
+// `set timelimit 7` reaches the match hosted, or the next one, in every game, and leaves no loose
+// setting that would catch a later `timelimit 8`; a server's own line and other names stay the
+// console's.
+TEST(a_setting_of_the_match_hosted_is_set_with_set_too) {
+  std::string game = "q2";
+  Window w(true);
+  sn::take_set_words(w.con, w.l, w.r, &game);
+  w.con.run_now("set timelimit \"7\"");
+  CHECK(w.l.server->cvars.find("timelimit")->value == "7");
+  CHECK(w.con.cvars().find("timelimit") == nullptr);
+  w.con.run_now("set my_own_name 3");
+  CHECK(w.con.cvars().find("my_own_name") != nullptr);
+  w.con.run_now("seta fraglimit 12");  // kept in the config, and the match's too
+  CHECK(w.l.server->cvars.find("fraglimit")->value == "12");
+  CHECK(w.con.cvars().find("fraglimit") != nullptr);
+
+  Window quake(false);
+  game = "q1";
+  sn::take_set_words(quake.con, quake.l, quake.r, &game);
+  quake.con.run_now("set timelimit 5");
+  CHECK(!quake.l.opt.console.empty() && quake.l.opt.console.back() == "timelimit 5");
+  quake.con.add_command("deathmatch", "", [&](ge::console::Console&, const ge::console::Args& a) {
+    quake.l.opt.console.push_back("deathmatch " + a[1]);
+  });
+  quake.con.run_now("set deathmatch 1");
+  CHECK(quake.l.opt.console.back() == "deathmatch 1");
+#if SE_BUILT_Q3
+  game = "q3";
+  quake.con.run_now("set timelimit 15");
+  CHECK(cl::take_asked(quake.l.opt) == " timelimit \"15\"");
+  CHECK(quake.l.opt.asked.empty());
+#endif
+}
+
 TEST(a_line_the_window_does_not_know_goes_to_q2_rules) {
   // As the window wires it (client/main.cpp): `players`, which no console command takes, reaches
   // the rules; a word the rules do not know either is said to everyone, as Quake II's rules
