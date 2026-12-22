@@ -308,6 +308,11 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
   };
   int found = 0;
   std::string missing;
+  // Another game's rows by their own names: how many the files have, and what they lack. A game
+  // whose rows are all lacking is not worn (its files are not open); one that has some must have
+  // the rest.
+  std::array<int, 3> theirs{};
+  std::array<std::string, 3> lacking;
   for (size_t w = 0; w < size_t(server::kSqWeaponCount); w++) {
     const std::string name = worn && w < self.game->held_weapons.size()
                                  ? std::string(self.game->held_weapons[w])
@@ -325,6 +330,11 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
       // the packs' by their own names: one the files lack is kept the same way.
       const server::SqWeaponRow& row = server::kSqWeapons[w];
       const bool pack_own = row.pack != gc::Q2Pack::base && name == row.view_model;
+      if (worn && row.arsenal != server::SqArsenal::own && name == row.view_model) {
+        lacking[static_cast<size_t>(row.arsenal)] += " " + name;
+        out.emplace_back();
+        continue;
+      }
       if (((row.pack != gc::Q2Pack::base || row.arsenal != server::SqArsenal::own) &&
            (!worn || w >= self.game->held_weapons.size())) ||
           pack_own) {
@@ -337,6 +347,7 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
       continue;
     }
     found++;
+    theirs[static_cast<size_t>(server::kSqWeapons[w].arsenal)]++;
     const bool first_family = name.ends_with(".mdl");
     ge::viewmodel::HeldModel h =
         ge::classic::held_from_morph(m.morph, first_family ? classic : palette, 0);
@@ -361,6 +372,8 @@ bool held_weapons(const GameAdapter& self, const SearchPath& files,
     }
     out.push_back(std::move(h));
   }
+  for (size_t a = 1; a < theirs.size(); a++)
+    if (theirs[a] > 0) missing += lacking[a];
   if (missing.empty()) {
     for (ge::viewmodel::HeldModel& h : out)
       if (h.frames.empty()) h = out[0];

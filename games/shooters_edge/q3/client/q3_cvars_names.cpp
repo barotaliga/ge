@@ -242,6 +242,23 @@ void add_q3_config_names(con::Console& c) {
                     k.insert(held->value + "\n");
                   });
   c.add_command_synonym("vstr", "setting_run");
+  // Its other words for a map, beside `map`: on this window's own server
+  // (client/host_dedicated.hpp).
+  const auto starts = [&c](const char* word, const char* help, std::string host,
+                           std::string settings) {
+    c.add_command(word, help, [host, settings](con::Console& k, const con::Args& a) {
+      if (a.size() < 2)
+        k.print("Name the map to play after the word.");
+      else
+        k.insert(host + " " + std::string(a.rest(0)) + settings + "\n");
+    });
+  };
+  starts("devmap", "devmap <map>: Plays a map with the cheats on (god, give, noclip).",
+         "hostdedicated", " sv_cheats 1");
+  starts("spmap", "spmap <map>: Plays a map as the single-player game, against its own bots.",
+         "hostspmap", " g_gametype 2 g_dowarmup 0");
+  starts("spdevmap", "spdevmap <map>: The same as spmap; the cheats stay off.", "hostspmap",
+         " g_gametype 2 g_dowarmup 0");
   // The game's numbered buttons: the second is the held item's use. (A spelling stands whether
   // or not ours is registered yet: it finds its command when typed.)
   // Its jump is an up move, so its `+moveup` is our `+jump`: either key jumps, and a bind of it
