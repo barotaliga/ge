@@ -689,6 +689,10 @@ void run_game(gl::Lab& lab, uint32_t w, uint32_t h) {
         q2->players[0].move.origin[k] = ge::core::num::to_int32(double(p.at[k]) * 8);
         q2->players[0].move.velocity[k] = 0;
       }
+    // The rules' own row of him too, before they run again: the areas shut off from where he was
+    // are the ones left out of the picture (Quake II's doors).
+    if (p.moved && l.server->world.entities.size() > 1)
+      l.server->world.entities[1].origin = {p.at[0], p.at[1], p.at[2]};
     for (int i = 0; i < settle; i++) {  // the eyes and the effects settle (the screen's blend, say)
       if (p.moved) player.origin = {p.at[0], p.at[1], p.at[2]};
       player.velocity = {};
