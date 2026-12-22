@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdlib>
 
 namespace ge::capture {
 
@@ -449,6 +450,10 @@ std::optional<lab::Picture> decode_jpeg(std::span<const uint8_t> b, std::string&
         i += 17 + static_cast<size_t>(k);
       }
     } else if (m == 0xC0 || m == 0xC1) {
+      if (!comps.empty()) {
+        error = "a second frame header";
+        return std::nullopt;
+      }
       if (s.size() < 6 || s[0] != 8) {
         error = "not an 8-bit image";
         return std::nullopt;
@@ -477,14 +482,14 @@ std::optional<lab::Picture> decode_jpeg(std::span<const uint8_t> b, std::string&
         return std::nullopt;
       }
     } else if (m == 0xDA) {
-      if (comps.empty() || s.empty() || s[0] != comps.size()) {
+      if (comps.empty() || s.size() < 1 + 2 * comps.size() || s[0] != comps.size()) {
         error = "a scan before its frame, or a scan of some components only";
         return std::nullopt;
       }
       for (size_t i = 0; i < comps.size(); ++i) {
         for (Component& c : comps)
           if (c.id == s[1 + 2 * i]) {
-            c.td = s[2 + 2 * i] >> 4;
+            c.td = s[2 + 2 * i] >> 4 & 3;
             c.ta = s[2 + 2 * i] & 3;
           }
       }
@@ -504,6 +509,14 @@ std::optional<lab::Picture> decode_jpeg(std::span<const uint8_t> b, std::string&
         }
       const int mw = 8 * hmax, mh = 8 * vmax;
       const int mcus_x = (width + mw - 1) / mw, mcus_y = (height + mh - 1) / mh;
+      // A damaged size is refused before its memory is asked for: a block is two codes at least.
+      size_t blocks = 0;
+      for (const Component& c : comps) blocks += size_t(mcus_x) * mcus_y * c.h * c.v;
+      if (blocks > (b.size() - at - 2 - len) * 4) {
+        error = "the image data is too short for a picture of " + std::to_string(width) + " x " +
+                std::to_string(height);
+        return std::nullopt;
+      }
       for (Component& c : comps) {
         c.stride = mcus_x * c.h * 8;
         c.plane.assign(static_cast<size_t>(c.stride) * mcus_y * c.v * 8, 0);
@@ -522,6 +535,10 @@ std::optional<lab::Picture> decode_jpeg(std::span<const uint8_t> b, std::string&
                   return std::nullopt;
                 }
                 c.pred += extend(r.bits(dn), dn);
+                if (std::abs(c.pred) > 1 << 15) {  // twelve bits in a whole file
+                  error = "a DC value out of range";
+                  return std::nullopt;
+                }
                 coef[0] = c.pred * qt[c.tq][0];
                 for (int k = 1; k < 64;) {
                   const int sym = decode_symbol(r, ac[c.ta]);

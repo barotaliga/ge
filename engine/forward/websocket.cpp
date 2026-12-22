@@ -159,12 +159,18 @@ void ws_forward_update(WsForward& w, int64_t now_us) {
       continue;
     }
     l.number = w.next_link++;
+    l.opened_us = now_us;
     w.links.push_back(std::move(l));
   }
   for (WsForward::Link& l : w.links) {
     net::tcp_pump(l.stream);
     net::tcp_take_bytes(l.stream, l.in);
     if (!l.upgraded && !l.closing) upgrade(w, l);
+    // A connection that never finishes its handshake would hold a place no page could take.
+    if (!l.upgraded && !l.closing && now_us - l.opened_us > net::kWsHandshakeWait_us) {
+      w.stats.refused++;
+      l.closing = true;
+    }
     if (l.upgraded) read_frames(w, l);
   }
   // A link that closed, from either end, takes its client with it.

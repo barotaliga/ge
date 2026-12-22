@@ -20,19 +20,22 @@
 //
 // ge:summary Return to Castle Wolfenstein's scripted moves: a gotomarker's paths and arrival
 // ge:keywords rtcw level-script gotomarker turntotarget script-mover mover-path accel deccel
-// ge:keywords rtcw_goto_start rtcw_goto_arrive rtcw_path_at
+// ge:keywords rtcw_goto_start rtcw_goto_arrive rtcw_path_at rtcw_path_rate_at
 // ge:skill shooter classic
 // ge:test tests/rtcw_script_mover_test.cpp
 #pragma once
 
 #include <cstdint>
 
+#include "shooter/vec.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_state.hpp"
 
 namespace shooters_edge::server {
 
 // Where a path is at `ms` (the kit's path rules, under single player gravity).
 void rtcw_path_at(const ge::classic::RtcwTrajectory& path, int32_t ms, float out[3]);
+// How fast it moves then, units a second.
+ge::shooter::Vec3f rtcw_path_rate_at(const ge::classic::RtcwTrajectory& path, int32_t ms);
 
 // What starting a `gotomarker` gives the entity.
 struct RtcwGoto {

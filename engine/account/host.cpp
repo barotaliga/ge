@@ -11,6 +11,7 @@
 #include <sstream>
 
 #include "account/store_text.hpp"
+#include "core/replace_file.hpp"
 #include "net/token.hpp"
 
 namespace ge::account {
@@ -49,17 +50,12 @@ bool load_or_make_key(const std::string& path, net::Key& out, bool& made, std::s
     return true;
   }
   net::os_random_bytes(out.data(), out.size());
-  {
-    std::ofstream f(path, std::ios::binary | std::ios::trunc);
-    if (!f) {
-      error = "cannot write the account key " + path + "; next: make its folder writable";
-      return false;
-    }
-    f << net::key_to_hex(out) << "\n";
+  // Where the file system has no owner bits, the folder's own guard holds.
+  std::string why;
+  if (!core::replace_file(path, net::key_to_hex(out) + "\n", &why, core::FileGuard::kOwnerOnly)) {
+    error = "cannot write the account key: " + why;
+    return false;
   }
-  std::error_code ec;
-  fs::permissions(path, fs::perms::owner_read | fs::perms::owner_write, fs::perm_options::replace,
-                  ec);  // where the file system has no owner bits, the folder's own guard holds
   made = true;
   return true;
 }
@@ -83,24 +79,20 @@ bool load_store(const std::string& path, Store& s, HashCost cost, int64_t unix_u
   }
   s.cost = cost;
   s.log.clear();
-  const std::string tmp = path + ".new";
-  {
-    std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-    if (!f) {
-      error = "cannot write " + tmp + "; next: make its folder writable";
-      return false;
-    }
-    f << store_text(s, unix_us);
-  }
+  return core::replace_file(path, store_text(s, unix_us), &error, core::FileGuard::kOwnerOnly);
+}
+
+// A log's last line, cut short, taken off the file too: the next line would be written onto its end
+// and the two would read as one damaged line at the start after.
+static bool drop_cut_line(const std::string& path, size_t keep, std::string& warning,
+                          std::string& error) {
+  warning += (warning.empty() ? "" : "; ") + path + ": its last line was cut short and is dropped";
   std::error_code ec;
-  fs::rename(tmp, path, ec);
-  if (ec) {
-    error = "cannot replace " + path + ": " + ec.message() + "; next: make its folder writable";
-    return false;
-  }
-  fs::permissions(path, fs::perms::owner_read | fs::perms::owner_write, fs::perm_options::replace,
-                  ec);
-  return true;
+  fs::resize_file(path, keep, ec);
+  if (!ec) return true;
+  error =
+      "cannot drop the cut last line of " + path + ": " + ec.message() + "; next: make it writable";
+  return false;
 }
 
 // The files and the socket a half-open or open host holds, closed.
@@ -154,11 +146,7 @@ static bool load_reports(const std::string& path, Matches& m, std::string& warni
   int n = 0;
   while (at < text.size()) {
     const size_t end = text.find('\n', at);
-    if (end == std::string::npos) {
-      warning +=
-          (warning.empty() ? "" : "; ") + path + ": its last line was cut short and is dropped";
-      break;
-    }
+    if (end == std::string::npos) return drop_cut_line(path, at, warning, error);
     n++;
     std::string why;
     if (end > at && !matches_line(m, text.substr(at, end - at), why)) {
@@ -181,11 +169,7 @@ static bool load_friends(const std::string& path, Friends& f, std::string& warni
   int n = 0;
   while (at < text.size()) {
     const size_t end = text.find('\n', at);
-    if (end == std::string::npos) {
-      warning +=
-          (warning.empty() ? "" : "; ") + path + ": its last line was cut short and is dropped";
-      break;
-    }
+    if (end == std::string::npos) return drop_cut_line(path, at, warning, error);
     n++;
     std::string why;
     if (end > at && !friends_line(f, text.substr(at, end - at), why)) {
@@ -256,10 +240,8 @@ bool host_open(Host& h, const std::string& dir, const net::Address& bind, HashCo
   return true;
 }
 
-void host_update(Host& h, int64_t unix_us) {
-  if (!h.open) return;
-  service_update(h.svc, unix_us);
-  ladder_close_due(h.svc.matches.ladder, unix_us / 1000000);  // a season ends with no match due
+// What the service has done since the last write, appended to its logs.
+static void host_write_logs(Host& h) {
   if (!h.svc.matches.log.empty()) {
     std::fwrite(h.svc.matches.log.data(), 1, h.svc.matches.log.size(), h.reports);
     std::fflush(h.reports);
@@ -277,9 +259,16 @@ void host_update(Host& h, int64_t unix_us) {
   }
 }
 
+void host_update(Host& h, int64_t unix_us) {
+  if (!h.open) return;
+  service_update(h.svc, unix_us);
+  ladder_close_due(h.svc.matches.ladder, unix_us / 1000000);  // a season ends with no match due
+  host_write_logs(h);
+}
+
 void host_close(Host& h) {
   if (!h.open) return;
-  host_update(h, 0);  // what is waiting in the logs is written
+  host_write_logs(h);  // no ask is answered here: there is no time to answer it at
   host_close_files(h);
   h.open = false;
 }

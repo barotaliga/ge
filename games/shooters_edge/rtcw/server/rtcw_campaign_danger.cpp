@@ -10,6 +10,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_grenade.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_danger.hpp"
 
 namespace shooters_edge::server {
@@ -127,21 +128,6 @@ bool place_is_bad(const RtcwThinker& t) {
          rtcw_campaign_sees_from(t, {d.entity, d.at}, {t.slot, place});
 }
 
-// On its way it looks for enemies: true when there is one to shoot at.
-bool finds_a_shot(const RtcwThinker& t) {
-  const RtcwLook look = t.ear.look(t.ear.ctx, t.slot);
-  if (look.out != RtcwLookOut::kEnemies) return false;
-  t.mood().enemy = look.who[0];
-  for (int32_t i = 0; i < look.count; ++i) {
-    const int32_t e = look.who[static_cast<size_t>(i)];
-    if (!rtcw_campaign_can_hit(t, e) && !rtcw_campaign_can_hit(rtcw_campaign_other(t, e), t.slot))
-      continue;
-    t.mood().enemy = e;
-    return true;
-  }
-  return false;
-}
-
 // The enemy it saw not long ago stays in its mind as if it saw it still.
 void remembers(const RtcwThinker& t) {
   constexpr int32_t kLatelyMs = 10000;
@@ -208,7 +194,9 @@ void rtcw_campaign_dangers(RtcwGame& game, RtcwCampaign& c, const RtcwCastEar& e
 bool rtcw_campaign_turns_from_danger(const RtcwThinker& t) {
   constexpr int32_t kAfterMs = 1000;
   const RtcwCastFunc func = t.think().func;
-  if (func == RtcwCastFunc::kAvoidDanger || !danger_of(t).on(t.now())) return false;
+  if (func == RtcwCastFunc::kAvoidDanger || func == RtcwCastFunc::kKick ||
+      rtcw_campaign_throwing(t) || !danger_of(t).on(t.now()))
+    return false;
   if (!search(t)) {
     if (busy(func)) return false;
     rtcw_campaign_take_place(t, t.origin());
@@ -228,9 +216,10 @@ void rtcw_campaign_avoid_danger(const RtcwThinker& t) {
   RtcwDanger& d = danger_of(t);
   if (d.until >= t.now() && !there_still(t)) d.until = kRtcwNever;
   if (!d.on(t.now())) return rtcw_campaign_fight_or_idle(t);
+  if (rtcw_campaign_catches(t)) return;
   if (place_is_bad(t)) search(t);
   const float left = rtcw_cast_cover_left(t.cover(), t.origin());
-  const bool shoots = !on_fire(t) && finds_a_shot(t);
+  const bool shoots = !on_fire(t) && rtcw_campaign_takes_shot(t, t.ear.look(t.ear.ctx, t.slot));
   const bool missile = d.entity >= kRtcwWatchSlots;
   if (!missile || sh::length(d.at - t.origin()) <= d.keep_away * kSafe) {
     if (left > kThere)

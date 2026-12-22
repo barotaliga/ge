@@ -172,8 +172,8 @@ void BlobStore::store(std::span<const std::byte> key, std::span<const std::byte>
     out.write(reinterpret_cast<const char*>(key.data()), static_cast<std::streamsize>(key.size()));
     out.write(reinterpret_cast<const char*>(blob.data()),
               static_cast<std::streamsize>(blob.size()));
+    out.close();  // a full disk may show only here
     if (!out) {
-      out.close();
       std::error_code ec;
       fs::remove(part, ec);
       return;

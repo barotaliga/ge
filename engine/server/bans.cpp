@@ -12,6 +12,8 @@
 #include <cstring>
 #include <fstream>
 
+#include "core/replace_file.hpp"
+
 namespace ge::server {
 
 namespace {
@@ -226,10 +228,9 @@ void ban_file_read(BanList& list, const std::string& path, int64_t now, int* mod
 
 std::string ban_file_write(const BanList& list, const std::string& path, const std::string& text) {
   if (path.empty()) return text;
-  std::ofstream f(path, std::ios::binary | std::ios::trunc);
-  f << text;
-  return f ? "Saved " + std::to_string(list.entries.size()) + " addresses to " + path + "\n"
-           : "writeip: could not write " + path + "; check the folder can be written\n";
+  return core::replace_file(path, text)
+             ? "Saved " + std::to_string(list.entries.size()) + " addresses to " + path + "\n"
+             : "writeip: could not write " + path + "; check the folder can be written\n";
 }
 
 }  // namespace ge::server

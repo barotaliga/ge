@@ -34,7 +34,8 @@ void set_cmd(Console& c, const Args& a, uint32_t extra, std::string_view cmd) {
   std::string value = a[2];
   for (size_t i = 3; i < a.size(); ++i) value += " " + a[i];
   std::string scope, base;  // `<game>:<name>`: a game's own value, never a new cvar
-  const bool known = c.cvars().find(a[1]) != nullptr || c.cvars().split_scoped(a[1], scope, base);
+  const bool known =
+      c.cvars().value_of(a[1]).has_value() || c.cvars().split_scoped(a[1], scope, base);
   const SetResult r = c.cvars().set(a[1], value, a.source, true, extra);
   if (!known && r == SetResult::changed) c.note_created(a[1], a.where);
   if (r == SetResult::latched) {
@@ -245,16 +246,11 @@ void register_builtin_commands(Console& con) {
                     if (!c.cvars().unset_scoped(scope, base))
                       c.print(scope + " has no value of its own for " + base);
                   });
-  con.add_command("reset", "reset <name>: Puts a setting back to its default.",
-                  [](Console& c, const Args& a) {
-                    Cvar* v = c.cvars().find(a[1]);
-                    if (v == nullptr) {
-                      c.error(set_result_text(SetResult::unknown, lower(a[1])), "");
-                      return;
-                    }
-                    const std::string why = set_result_text(c.cvars().reset(*v, a.source), v->name);
-                    if (!why.empty()) c.error(why, "");
-                  });
+  con.add_command(
+      "reset", "reset <name>: Puts a setting back to its default.", [](Console& c, const Args& a) {
+        const std::string why = set_result_text(c.cvars().reset(a[1], a.source), lower(a[1]));
+        if (!why.empty()) c.error(why, "");
+      });
   con.set_command_related("reset", "resetall cvar_reset_re");
   con.add_command("cvarlist",
                   "cvarlist [<prefix>]: Lists every setting, its value, its flags and what it "

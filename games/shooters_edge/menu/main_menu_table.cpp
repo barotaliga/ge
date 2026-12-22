@@ -43,6 +43,7 @@ constexpr Choice kBots[] = {{"NONE", "0"}, {"1", "1"}, {"2", "2"},   {"3", "3"},
 constexpr Choice kColours[] = {{"0", "0"},   {"1", "1"},   {"2", "2"},   {"3", "3"},  {"4", "4"},
                                {"5", "5"},   {"6", "6"},   {"7", "7"},   {"8", "8"},  {"9", "9"},
                                {"10", "10"}, {"11", "11"}, {"12", "12"}, {"13", "13"}};
+constexpr Choice kPlayerModels[] = {{"CLASSIC", "classic"}, {"WARDEN", "warden"}};
 constexpr Choice kHudStyle[] = {{"CLASSIC", "classic"}, {"MODERN", "modern"},
                                 {"ARENA", "arena"},     {"TACTICAL", "tactical"},
                                 {"MINIMAL", "minimal"}, {"COMPACT", "compact"}};
@@ -344,6 +345,15 @@ constexpr Entry kEntries[] = {
      .kind = ItemKind::choice,
      .hint = "The skin you wear, as the others see you. Others need it too to see it.",
      .needs = "skin"},
+    {.page = "setup",
+     .id = "r_player_model",
+     .text = "PLAYER MODEL",
+     .kind = ItemKind::choice,
+     .hint = "The figure you see every player as: the game's own, or the WARDEN, a warrior in "
+             "worn plate. Only you see it, and it wears no skins, only the colours.",
+     .needs = "r_player_model",
+     .target = Target::client,
+     .choices = kPlayerModels},
     // The weapon the figure under the rows holds (player_view.hpp): the page's own, no setting.
     {.page = "setup",
      .id = "figweapon",

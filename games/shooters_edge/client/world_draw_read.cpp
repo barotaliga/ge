@@ -54,6 +54,7 @@
 #include "shooters_edge/classic/content/profile.hpp"
 #include "shooters_edge/classic/enhance/cached.hpp"
 #include "shooters_edge/classic/flash_blend.hpp"
+#include "shooters_edge/classic/own_figure.hpp"
 #include "shooters_edge/client/burning.hpp"
 #include "shooters_edge/client/client_module.hpp"
 #include "shooters_edge/client/game_adapter.hpp"
@@ -393,6 +394,11 @@ WorldReadPtr read_world(const SearchPath& files, const LoadedMap& map, const loo
   part.begin(read_zone(5));
   ModelLoad load = models;
   if (picture.ce.models) load.cache = cache;
+  std::string no_figure;  // r_player_model: a figure of our own for Quake's players
+  load.own_figure = r->own_figure = ge::classic::own_figure(picture.player_model, &no_figure);
+  if (!no_figure.empty())
+    ge::core::output::status("shooters_edge: r_player_model: " + no_figure +
+                             "; the game's own figure is drawn. next: set it to classic or warden");
   r->models_memo = std::make_unique<ModelMemo>();
   load.memo = r->models_memo.get();
   // The classic look under vid_ref gl: the models' skins and the sprites in the palette the

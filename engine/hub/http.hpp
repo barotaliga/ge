@@ -40,7 +40,8 @@ constexpr int64_t kRequestTimeoutUs = 10000000;  // a request not whole by then:
 constexpr int64_t kEventPingUs = 15000000;       // an open event stream's comment line
 constexpr int kMaxConnections = 256;
 constexpr int64_t kUploadStallUs =
-    30000000;  // an upload's body with no byte for this long: dropped
+    30000000;                               // an upload's body with no byte for this long: dropped
+constexpr int64_t kReadStallUs = 60000000;  // a client that takes none of its answer: closed
 
 struct HttpRequest {
   std::string method, target, version;
@@ -92,6 +93,8 @@ struct HttpConn {
   int64_t last_byte_us = 0;
   std::string out;    // the answer's bytes the stream's backlog has not taken yet
   size_t out_at = 0;  // ... from here
+  uint64_t gone = 0;  // `stream.sent` when the client last took any of it, and when that was
+  int64_t gone_us = 0;
 };
 
 struct HttpStats {

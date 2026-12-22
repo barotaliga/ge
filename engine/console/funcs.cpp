@@ -327,9 +327,9 @@ bool Console::eval(std::string_view text, ExprValue& out, std::string& why) {
       s = *v;
       return true;
     }
-    const Cvar* c = cvars_.find(name);
-    if (c == nullptr) return false;
-    s = c->value;
+    auto value = cvars_.value_of(name);
+    if (!value) return false;
+    s = std::move(*value);
     return true;
   };
   env.call = [this](std::string_view name, const std::vector<ExprValue>& a, ExprValue& v,

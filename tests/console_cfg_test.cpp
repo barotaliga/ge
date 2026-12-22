@@ -11,6 +11,7 @@
 
 #include "check.hpp"
 #include "console/cfg.hpp"
+#include "console/cfg_tidy.hpp"
 
 using namespace ge::console;
 
@@ -273,8 +274,8 @@ TEST(a_setting_no_game_has_drops_out_of_the_next_save) {
   CHECK(next.problems().empty());
   CHECK_MSG(next.output().size() == 1 &&
                 next.output()[0] ==
-                    "config.cfg: 2 settings the game no longer has were left out: r_bloom, "
-                    "id1:r_bloom.",
+                    "config.cfg: 2 settings the game has not registered were held until it does "
+                    "(or dropped at the next save): r_bloom, id1:r_bloom.",
             next.output().empty() ? std::string() : next.output()[0]);
   CHECK(next.cvars().find("cl_bob")->number == 1);
   CHECK(next.cvars().find("my_counter")->value == "3");
@@ -298,11 +299,31 @@ TEST(an_older_saved_config_leaves_out_the_settings_no_game_has) {
   CHECK(c.cvars().find("r_glow")->number == 0.25);
   CHECK_MSG(c.output().size() == 1 &&
                 c.output()[0] ==
-                    "config.cfg: 2 settings the game no longer has were left out: r_bloom, "
-                    "cl_oldthing.",
+                    "config.cfg: 2 settings the game has not registered were held until it does "
+                    "(or dropped at the next save): r_bloom, cl_oldthing.",
             c.output().empty() ? std::string() : c.output()[0]);
   CHECK(c.problems().empty());
   CHECK(c.save_text().find("r_bloom") == std::string::npos);
+}
+
+// A setting the game registers after its saved config ran keeps its saved value: the value is
+// held as the config is read and given to the setting when the game registers it.
+TEST(a_setting_registered_after_the_saved_config_keeps_its_value) {
+  Console c;
+  c.cvars().add({.name = "r_glow", .fallback = "1", .flags = kArchive});
+  const std::string saved =
+      std::string(kSavedHeader) + "\nunbindall\nr_glow \"0.25\"\nloc_draw \"1\"\ncl_late \"7\"\n";
+  use_files(c, {{"config.cfg", saved}});
+  start(c, client_order(c), {});
+  CHECK(c.cvars().find("loc_draw") == nullptr && c.cvars().holds_saved("loc_draw"));
+  // Registered late, as a game's module may: the saved value, as the player's own.
+  const Cvar& late = c.cvars().add({.name = "loc_draw", .fallback = "0", .flags = kArchive});
+  CHECK(late.number == 1 && late.explicit_set && !c.cvars().holds_saved("loc_draw"));
+  CHECK(c.cvars().find("r_glow")->number == 0.25);
+  // Saved again: the late one kept, the one never registered dropped.
+  const std::string again = c.save_text();
+  CHECK_MSG(again.find("\nloc_draw \"1\"\n") != std::string::npos, again);
+  CHECK_MSG(again.find("cl_late") == std::string::npos, again);
 }
 
 TEST(related_names_come_from_the_stored_list_the_words_and_the_family) {
@@ -433,4 +454,177 @@ TEST(con_synonyms_picks_which_names_work_and_which_a_save_writes) {
   c.execute("r_viewmodelsize 0.7");
   CHECK(c.cvars().find("r_viewmodel_size")->value == "0.6");
   CHECK(!c.problems().empty());
+}
+
+// A SHARED SETTING PUT AT THE SHARED DEFAULT where the game has its own: said in the shared file,
+// or the game's default would come back; and still said by a game that has none of its own.
+TEST(the_shared_default_chosen_over_a_games_own_is_saved_and_stays) {
+  const auto shared_layers = [](std::string_view l) { return !l.starts_with("game:"); };
+  const SaveScope shared{.binds = false, .layers = shared_layers};
+  const auto add_shared = [](Cvars& v) {
+    const CvarLayer l(v, "engine");
+    v.add({.name = "r_picmip", .fallback = "0", .flags = kArchive});
+    v.add({.name = "r_plain", .fallback = "0", .flags = kArchive});
+  };
+  const auto add_game = [](Cvars& v) {
+    const CvarLayer l(v, "game:second");
+    v.add({.name = "r_picmip", .fallback = "1", .flags = kArchive, .overlap = Overlap::same});
+  };
+  // The game with its own default: unset it says nothing, set to the shared one it does.
+  Console a;
+  add_shared(a.cvars());
+  add_game(a.cvars());
+  CHECK(a.save_text(shared).find("r_picmip") == std::string::npos);
+  a.execute("r_picmip 0; r_plain 0");
+  const std::string saved = a.save_text(shared);
+  CHECK_MSG(saved.find("\nset r_picmip \"0\"") != std::string::npos, saved);
+  CHECK_MSG(saved.find("r_plain") == std::string::npos, saved);  // its default either way
+  // The next start of the same game, through the file as it is laid out on disk.
+  const std::string file = saved_pretty(a, saved);
+  Console b;
+  add_shared(b.cvars());
+  b.append(file, Source::local, Origin{"shared.cfg", 1});
+  b.run();
+  add_game(b.cvars());
+  CHECK(b.cvars().find("r_picmip")->value == "0");
+  CHECK_MSG(b.save_text(shared) == saved, b.save_text(shared));
+  // A game with no default of its own: the line stays, for the game that has one.
+  Console c;
+  add_shared(c.cvars());
+  c.append(file, Source::local, Origin{"shared.cfg", 1});
+  c.run();
+  CHECK_MSG(c.save_text(shared) == saved, c.save_text(shared));
+  // The game left without a restart: the same.
+  a.cvars().drop_layer("game:second");
+  CHECK_MSG(a.save_text(shared) == saved, a.save_text(shared));
+  // Another value is written as any other.
+  a.execute("r_picmip 2");
+  CHECK(a.save_text(shared).find("\nr_picmip \"2\"") != std::string::npos);
+}
+
+namespace {
+
+// A program whose games share `cl_run`, `name` and `snd_vol`, and load as a window loads them: the
+// game's layer, its own files, then the series' config.
+struct Series {
+  Console c;
+  std::string file;    // the shared config
+  std::string loaded;  // the game's layer now
+  Series() {
+    const CvarLayer l(c.cvars(), "engine");
+    c.cvars().add({.name = "cl_run", .fallback = "1", .flags = kArchive});
+    c.cvars().add({.name = "name",
+                   .fallback = "player",
+                   .flags = kArchive | kUserInfo,
+                   .kind = CvarKind::text});
+    c.cvars().add({.name = "snd_vol", .fallback = "0.7", .flags = kArchive});
+  }
+  void load(const std::string& game, std::string_view defaults) {
+    if (!loaded.empty()) {
+      file = c.save_text();
+      c.cvars().drop_layer(loaded);
+    }
+    loaded = "game:" + game;
+    {
+      const CvarLayer l(c.cvars(), loaded);
+      if (game == "third")
+        c.cvars().add(
+            {.name = "snd_vol", .fallback = "0.5", .flags = kArchive, .overlap = Overlap::same});
+    }
+    c.cvars().begin_defaults();
+    c.append(defaults, Source::local, Origin{"default.cfg", 1});
+    c.run();
+    c.cvars().keep_defaults();
+    c.append(file, Source::local, Origin{"shared.cfg", 1});
+    c.run();
+  }
+  std::string value(std::string_view name) { return c.cvars().find(name)->value; }
+  bool saves(std::string_view line) {
+    return c.save_text().find("\n" + std::string(line) + "\n") != std::string::npos;
+  }
+};
+
+constexpr std::string_view kSecond = "cl_run 0\nname Player\nseta second_only 1\n";
+
+}  // namespace
+
+// THE GAME'S OWN DEFAULTS (cvar.hpp): what a game's own files set is never saved as the player's,
+// and never reaches the next game.
+TEST(a_games_own_files_leave_nothing_in_the_shared_config) {
+  Series s;
+  s.load("second", kSecond);
+  CHECK(s.value("cl_run") == "0" && s.value("name") == "Player");
+  const std::string text = s.c.save_text();
+  CHECK_MSG(text.find("cl_run") == std::string::npos, text);
+  CHECK_MSG(text.find("name") == std::string::npos, text);
+  CHECK_MSG(text.find("second_only") == std::string::npos, text);
+  s.load("first", "");
+  CHECK(s.value("cl_run") == "1" && s.value("name") == "player");
+  CHECK(s.c.cvars().find("second_only") == nullptr);
+  // A game that registers its own default takes it, not what the last game's files set.
+  s.load("second", "snd_vol 0.2\n");
+  s.load("third", "");
+  CHECK_MSG(s.value("snd_vol") == "0.5", s.value("snd_vol"));
+  s.load("third", "snd_vol 0.7\n");
+  s.load("first", "");
+  CHECK_MSG(!s.saves("set snd_vol \"0.7\""), s.c.save_text());
+}
+
+// The player's choice of the registered default over the game's own is saved, and stays whichever
+// game is loaded next.
+TEST(the_registered_default_chosen_over_a_games_own_files_is_saved) {
+  Series s;
+  s.load("second", kSecond);
+  s.c.execute("cl_run 1; name player");
+  CHECK_MSG(s.saves("set cl_run \"1\"") && s.saves("set name \"player\""), s.c.save_text());
+  s.load("first", "");
+  CHECK(s.value("cl_run") == "1" && s.value("name") == "player");
+  CHECK_MSG(s.saves("set cl_run \"1\"") && s.saves("set name \"player\""), s.c.save_text());
+  s.load("second", kSecond);
+  CHECK(s.value("cl_run") == "1" && s.value("name") == "player");
+  // The same through a restart.
+  Series again;
+  again.file = s.c.save_text();
+  again.load("second", kSecond);
+  CHECK(again.value("cl_run") == "1" && again.value("name") == "player");
+  // Put back to its default: this game's, now and at the next start, and no line left.
+  again.c.execute("reset cl_run");
+  CHECK(again.value("cl_run") == "0");
+  CHECK_MSG(again.c.save_text().find("cl_run") == std::string::npos, again.c.save_text());
+}
+
+// A value the player saved under one game is still theirs under a game whose own files set the
+// same; one only tried there and put back is not.
+TEST(a_saved_value_a_games_own_files_also_set_is_kept) {
+  Series s;
+  s.load("first", "");
+  s.c.execute("cl_run 0");
+  s.load("second", kSecond);
+  s.c.execute("cl_run 1; cl_run 0");
+  CHECK_MSG(s.saves("cl_run \"0\""), s.c.save_text());
+  s.load("first", "");
+  CHECK(s.value("cl_run") == "0");
+  s.c.execute("cl_run 1");
+  s.load("second", kSecond);
+  s.c.execute("cl_run 1; cl_run 0");
+  s.load("first", "");
+  CHECK(s.value("cl_run") == "1");
+}
+
+// The same by the startup order a game without a series uses, and for a setting registered late.
+TEST(the_startup_order_keeps_default_cfg_out_of_the_save) {
+  Console c;
+  c.cvars().add({.name = "con_height", .fallback = "0.5", .flags = kArchive});
+  c.cvars().add({.name = "r_glow", .fallback = "1", .flags = kArchive});
+  const std::string saved =
+      std::string(kSavedHeader) + "\nset con_height \"0.5\"\nset cl_late \"0\"\n";
+  use_files(c, {{"default.cfg", "con_height 0.4\nr_glow 0.25\n"}, {"config.cfg", saved}});
+  start(c, client_order(c), {});
+  CHECK(c.cvars().find("con_height")->value == "0.5" && c.cvars().find("r_glow")->number == 0.25);
+  const Cvar& late = c.cvars().add({.name = "cl_late", .fallback = "0", .flags = kArchive});
+  CHECK(late.default_chosen);
+  const std::string text = c.save_text();
+  CHECK_MSG(text.find("\nset con_height \"0.5\"\n") != std::string::npos, text);
+  CHECK_MSG(text.find("\nset cl_late \"0\"\n") != std::string::npos, text);
+  CHECK_MSG(text.find("r_glow") == std::string::npos, text);
 }
