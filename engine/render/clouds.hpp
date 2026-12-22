@@ -119,8 +119,6 @@ CloudNoise create_cloud_noise(gpu::Device& device, bool fill_now = true);
 // no bake made it), else only when the bake thread has made it. True when the texels are in.
 bool fill_cloud_noise(CloudNoise& noise, bool wait);
 
-// How many frames the spread's stamp counts before it wraps (FrameUniforms::cloud_info[3]).
-inline constexpr uint64_t kCloudStamps = 4096;
 
 // A KEY: the sky's cloud as it stood at one moment, marched into the domes from where the eye was,
 // toward the light that was up.

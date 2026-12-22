@@ -1,8 +1,7 @@
 // LAB `stars`: THE REAL STARS (render/stars.hpp), read and baked. Reading (the default) decodes
-// the generated table and cuts the cube map the sky pass reads, and checks them: the count
-// brighter than each magnitude (the sky's own: about 15 to the first, 4,900 to the sixth), the
-// stars no cell held, and that every star lands back in the cell its direction falls in. It draws
-// the whole sky as a chart (right ascension along, growing to the left as the sky is seen from
+// the generated table and makes the field the star pass draws, and checks them: the count
+// brighter than each magnitude (the sky's own: about 15 to the first, 4,900 to the sixth), and
+// that every star of the table stands in the field at its place and magnitude. It draws the whole sky as a chart (right ascension along, growing to the left as the sky is seen from
 // below; declination up), each star a disc by its magnitude in its colour, so the constellations
 // read at a glance.
 //
@@ -133,34 +132,24 @@ void run(ge::lab::Lab& lab) {
                "Check parse_catalogue_line's columns in engine/render/stars.cpp. Skill: render.");
     }
   }
-  // The map: what it drops, and that each star's cell is where its direction falls.
-  const gr::StarMap map = gr::star_map(stars);
-  lab.metric("dropped", map.dropped, "count");
-  const size_t width = size_t{6} * gr::kStarCells, layer = width * gr::kStarCells;
-  int misplaced = 0;
-  double brightest_lost = 99;
-  for (const gr::Star& s : stars) {
-    double d[3];
-    gr::star_direction(s, d);
-    const gr::CubeCell c = gr::cube_cell(d);
-    const size_t at = static_cast<size_t>(c.row) * width +
-                      static_cast<size_t>(c.face) * gr::kStarCells + static_cast<size_t>(c.col);
-    bool found = false;
-    for (size_t slot = 0; slot < gr::kStarSlots; ++slot) {
-      const gr::StarCell& cell = map.cells[slot * layer + at];
-      if (std::fabs(cell.mag - s.mag) < 1e-3 && std::fabs(cell.u - c.u) < 1e-4) found = true;
-    }
-    if (!found && s.mag < 6.5) ++misplaced;
-    if (!found) brightest_lost = std::min(brightest_lost, s.mag);
+  // The field the GPU draws: every star of the table with its magnitude and its colour kept, and
+  // the fainter ones dealt after them, thickest where the galaxy is.
+  const std::vector<float>& field = gr::star_field();
+  int off = 0;
+  for (size_t i = 0; i < stars.size(); ++i) {
+    double d[3], mag = 0, bv = 0;
+    gr::star_direction(stars[i], d);
+    const float* row = &field[4 * i];
+    gr::unpack_star(row[3], &mag, &bv);
+    const double dot = d[0] * row[0] + d[1] * row[1] + d[2] * row[2];
+    if (dot < 1 - 1e-6 || std::fabs(mag - stars[i].mag) > 0.02) ++off;
   }
-  lab.metric("missing-to-6.5", misplaced, "count");
-  lab.metric("brightest-missing", brightest_lost, "mag");
-  if (map.dropped > 30 || misplaced > 30 || brightest_lost < 4) {
-    lab.fail(std::to_string(map.dropped) + " stars dropped by full cells, " +
-                 std::to_string(misplaced) + " to the 6.5th magnitude not in their cell, the " +
-                 "brightest of the 4th magnitude or brighter",
-             "Give the map more slots or cells (kStarSlots, kStarCells in render/stars.hpp). "
-             "Skill: render.");
+  lab.metric("field.stars", static_cast<double>(field.size() / 4), "count");
+  lab.metric("field.off", off, "count");
+  if (off > 0 || field.size() != 4 * (stars.size() + gr::kFaintStars)) {
+    lab.fail(std::to_string(off) + " stars of the field are not the table's, of " +
+                 std::to_string(field.size() / 4),
+             "Check star_field and pack_star in engine/render/stars.cpp. Skill: render.");
   }
 
   // The chart.
@@ -198,9 +187,9 @@ const ge::lab::LabSpec kSpec{
     "stars",
     ge::lab::LabKind::picture,
     "engine",
-    "render/stars.hpp: the real stars' table, the cube map the sky pass reads, and their bake",
+    "render/stars.hpp: the real stars' table, the field the star pass draws, and their bake",
     "render",
-    "Are the stars the sky's own: as many to each magnitude, every one in its cell, the "
+    "Are the stars the sky's own: as many to each magnitude, every one in the field drawn, the "
     "constellations in their places?",
     {
         {"width", "1024", "the chart's width, px (its height is half)"},

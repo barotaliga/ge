@@ -378,8 +378,6 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   view.altitude_m = 100;
   view.flat_fog = world_fog(f, fx);
   if (!f.own_sky) {  // a map's cloud seen through its sky faces: every pixel, every frame
-    view.clouds.quarter = false;
-    view.clouds.spread = false;
   }
   ba::Options o = look::world_options(lk, {}, *f.picture, f.stops);
   // A sky with no air (a space map's): the map's own sky pictures through its sky faces in the

@@ -106,7 +106,9 @@ fn cloud_shape(l: CloudRows, rel: vec2f, h: f32, lod: f32, fine: bool) -> Shape 
   let most = 0.95 * bite;
   let full = mix(col.r, sqrt(col.r), heap);
   var body = full * 1.12 - 0.1 - rises(h, heap);
+  var veil = 0.0;  // how far into the anvil: ice, soft and smooth where the tower boils
   if (l.form.x > 0.0) {
+    veil = l.form.x * smoothstep(0.6, 0.78, h);
     // AN ANVIL: near the top the wide column (the map's blue) in place of the core's, thin and
     // flat, its base hanging lower toward the core.
     let flat_top = 1.0 - smoothstep(0.02, 0.1 + 0.1 * col.b, abs(h - 0.86));
@@ -138,16 +140,16 @@ fn cloud_shape(l: CloudRows, rel: vec2f, h: f32, lod: f32, fine: bool) -> Shape 
   }
   let big = textureSampleLevel(shapes, linear_repeat, q, lod).r;
   // The lumps grow from the base up: a heap's base is flat, its top boils.
-  let boil = bite * mix(1.0, mix(0.35, 1.15, smoothstep(0.0, 0.45, h)), heap);
+  let boil = bite * mix(1.0, mix(0.35, 1.15, smoothstep(0.0, 0.45, h)), heap) * (1.0 - 0.3 * veil);
   var form = body + (big - 0.52) * 1.5 * boil;
   if (fine && form > -0.3 * boil && form < 0.55) {
     let q2 = q * 3.0 + vec3f(0.13, 0.57, 0.39);
     let small = textureSampleLevel(shapes, linear_repeat, q2, lod + 1.6);
-    form += (small.r - 0.55) * 0.6 * boil;
+    form += (small.r - 0.55) * 0.85 * boil * (1.0 - 0.4 * veil);
     let q3 = q * 9.0 + vec3f(bend.x, 0.21, bend.y) * 0.7;
     let tiny = textureSampleLevel(shapes, linear_repeat, q3, lod + 3.2);
     // The smallest: torn, not round.
-    form += (tiny.g - 0.5) * 0.24 * boil;
+    form += (tiny.g - 0.5) * 0.4 * boil * (1.0 - veil);
   }
   out.form = form;
   out.body = body;
@@ -160,7 +162,8 @@ fn cloud_shape(l: CloudRows, rel: vec2f, h: f32, lod: f32, fine: bool) -> Shape 
   if (form <= 0.0) {
     return out;
   }
-  let skin = clamp(form * mix(3.0, 6.0, heap), 0.0, 1.0);
+  out.form = form * (1.0 - 0.85 * veil);
+  let skin = clamp(out.form * mix(3.0, 6.0, heap), 0.0, 1.0);
   let foot = mix(1.0, smoothstep(0.0, 0.05, h), heap);
   out.sigma = skin * foot * l.look.z * col.g;
   return out;

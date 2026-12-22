@@ -110,12 +110,20 @@ fn march_ray(d: vec3f, limit: f32, texel: f32, jitter: f32) -> CloudRay {
     let sh = cloud_shape(l, rel.xz, h, lod, true);
     let least = max(fine, 0.6 * foot);
     if (sh.sigma <= 0.0) {
-      t += max(-sh.form * reach, least);
+      var ahead = -sh.form * reach;
+      if (l.form.x > 0.0) {
+        // An anvil is as thin as a sheet, however deep the slab its tower stands in: no step
+        // leaps into it from below, and those near it are as short as a sheet's.
+        let under = (0.66 - h) * thick / max(d.y, 0.02);
+        ahead = min(ahead, max(select(-0.12 * sh.form * thick, under, h < 0.66), 0.015 * thick + 0.004 * t));
+      }
+      t += max(ahead, least);
       continue;
     }
-    // Short enough for the light to change little over it, longer the less of it is still seen.
+    // Short enough for the light to change little over it, longer the less of it is still seen; short
+    // in the skin, where one long step over the thin of it draws the steps' own rings.
     let deep = 0.35 + 0.5 * (1.0 - out.through);
-    let dt = min(clamp(deep / sh.sigma, least, 0.14 * thick + foot), max(t1 - t, 1.0));
+    let dt = min(clamp(deep / sh.sigma, least, mix(0.015, 0.14, clamp(sh.form * 4.0, 0.0, 1.0)) * thick + foot), max(t1 - t, 1.0));
     let tau = depth_toward(l, rel, h, L, lod);
     let over = (1.0 - h) * thick;
     let lid = cloud_shape(l, rel.xz, mix(h, 1.0, 0.45), lod + 1.0, false).sigma;
@@ -126,7 +134,8 @@ fn march_ray(d: vec3f, limit: f32, texel: f32, jitter: f32) -> CloudRay {
     // The creases between the lumps take less of the light that has been about a while.
     let hollow = mix(1.0, 0.5, smoothstep(-0.1, 0.6, sh.body) * l.form.y);
     let lit = phase * exp(-tau) + 0.9 * phase2 * exp(-0.35 * tau) + 2.7 * phase3 * slow * mix(1.0, hollow, 0.6);
-    let open = mix(0.45, 1.0, h) * hollow / (1.0 + 0.16 * tau_up);
+    // Under a storm's kilometres of cloud its base is near black.
+    let open = mix(0.45 - 0.33 * l.form.x, 1.0, h) * hollow / (1.0 + 0.16 * tau_up);
     let kept = exp(-sh.sigma * dt);
     let gain = out.through * (1.0 - kept);
     out.key += gain * lit;
