@@ -146,9 +146,10 @@ struct ModelOnFrame {
   morph::TagPose place;           // where it stands and its axes
   std::array<float, 3> lit_at{};  // where its light is read
   uint8_t colour[4] = {255, 255, 255, 255};
-  float clock_from = 0;   // its materials' clock counts from here, seconds
-  uint8_t shown = 0;      // `PlacedMesh::shown`
-  int32_t material = -1;  // 0 or more: every surface is drawn with this material instead
+  float clock_from = 0;     // its materials' clock counts from here, seconds
+  uint8_t shown = 0;        // `PlacedMesh::shown`
+  int32_t material = -1;    // 0 or more: every surface is drawn with this material instead
+  bool least_light = true;  // the small even light added (grid_light.hpp); false: the map's alone
   // The full model's vertices and their directions as given (three floats each, in `place`'s
   // space), drawn in place of its frames at the full level of detail; null: its frames.
   const float* positions = nullptr;

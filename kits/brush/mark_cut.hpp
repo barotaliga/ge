@@ -12,7 +12,8 @@
 //   picture's coordinates (0..1 across the square). A flat face takes the mark when it faces it
 //   within `flat_facing`, a triangle of a curved patch within `curved_facing`; triangle soups
 //   and skies take none, nor does a texture with one of `bare_flags` or `bare_contents`.
-// - THE LIMITS: at most `most_surfaces` surfaces are asked, in the map's own order, and the cut
+// - THE LIMITS: at most `most_surfaces` of the surfaces the box itself meets are asked (those that
+//   only share a leaf with it do not count), in the map's own order, and the cut
 //   stops at `most_pieces` pieces; a piece that would pass `most_points` is left out.
 //
 // The world model alone: a door or a lift takes no mark.

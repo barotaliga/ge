@@ -14,7 +14,8 @@
 //   then counts 0.6 times. The way the one-sided light comes from is the points' own ways
 //   blended by the same weights and brought to unit length.
 // - **On an entity** (`entity_light`): the place's light with a fixed 32 levels (at the look's
-//   light scale) added all round, the light from all round then capped at white at the light
+//   light scale) added all round (or not, `least_light` false: a game that keeps them for some of
+//   its things only), the light from all round then capped at white at the light
 //   scale; the way the light comes from is turned into the entity's own axes. A map with no grid
 //   lights everything alike: 150 levels at the light scale both ways, from a fixed place in the
 //   sky. The frame's lights that move (material_light.hpp's `MovingLight`) are then added to
@@ -62,9 +63,10 @@ struct EntityLight {
 };
 
 // The light on an entity lit at `at` whose axes (forward, left, up) are `axis`, under the
-// frame's `lights` that move.
+// frame's `lights` that move; `least_light` false: without the 32 levels added all round.
 EntityLight entity_light(const LightGrid& grid, const MaterialLook& look, const float at[3],
-                         const float axis[3][3], std::span<const MovingLight> lights = {});
+                         const float axis[3][3], std::span<const MovingLight> lights = {},
+                         bool least_light = true);
 
 // The colour of a vertex of that entity whose direction (in the entity's axes) is `direction`.
 void lit_colour(const EntityLight& light, const float direction[3], uint8_t rgba[4]);

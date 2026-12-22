@@ -284,7 +284,8 @@ void add_model(MeshList& list, const brush::LightGrid& grid, const ba::MaterialL
       axis[a][k] = placed.place.axis[a][k] = on.place.axis[size_t(a)][size_t(k)];
     }
   }
-  const ba::EntityLight light = ba::entity_light(grid, look, on.lit_at.data(), axis, list.lights);
+  const ba::EntityLight light =
+      ba::entity_light(grid, look, on.lit_at.data(), axis, list.lights, on.least_light);
   for (int c = 0; c < 4; ++c) placed.colour[c] = on.colour[c];
   placed.clock_from = on.clock_from;
   placed.shown = on.shown;
