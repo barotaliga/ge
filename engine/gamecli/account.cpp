@@ -474,7 +474,7 @@ int ranked_answer(Ctx& ctx, const ga::Reply& r, const char* done) {
 
 // The game a ladder names: the server game's folder, as its match reports name it.
 std::string ladder_game(const Ctx& ctx) {
-  const server::ServerGame* g = ctx.spec.server_game;
+  const server::ServerGame* g = server_game(ctx);
   return g != nullptr && g->base_dir != nullptr ? g->base_dir : ctx.spec.game;
 }
 

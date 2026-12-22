@@ -211,7 +211,7 @@ void encode_underwater(const Underwater& under, const gpu::PipelineSet& pipeline
                        const FrameTargets& targets, const wgpu::BindGroup& frame) {
   if (!under.active || !under.shafts_on) {
     // The table's rows run empty, so every later pass keeps its timing row.
-    rec.compute(encoder, "water.shafts").End();
+    rec.idle(encoder, "water.shafts");
   } else {
     wgpu::RenderPassColorAttachment shafts{};
     shafts.view = under.shafts_view;
@@ -230,7 +230,7 @@ void encode_underwater(const Underwater& under, const gpu::PipelineSet& pipeline
     pass.End();
   }
   if (!under.active) {
-    rec.compute(encoder, "water.under").End();
+    rec.idle(encoder, "water.under");
     return;
   }
   wgpu::RenderPassColorAttachment colour{};

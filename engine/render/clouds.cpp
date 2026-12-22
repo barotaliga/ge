@@ -522,10 +522,10 @@ void encode_clouds(const CloudPass& clouds, const gpu::PipelineSet& pipelines, F
   const bool on_target = view.clouds.count > 0 && (view.clouds.quarter || view.clouds.spread) &&
                          cloud_grain(view.clouds) == clouds.grain;
   const bool spread = on_target && block.cloud_info[2] > 0;
-  if (!spread) rec.compute(encoder, "clouds.fresh").End();
-  if (!on_target) rec.compute(encoder, "clouds.march").End();
+  if (!spread) rec.idle(encoder, "clouds.fresh");
+  if (!on_target) rec.idle(encoder, "clouds.march");
   if (view.clouds.count <= 0) {
-    rec.compute(encoder, "clouds").End();
+    rec.idle(encoder, "clouds");
     return;
   }
   const size_t g = static_cast<size_t>(clouds.grain - 1);

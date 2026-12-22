@@ -462,7 +462,7 @@ build saves them back, at most every half hour. The folder silently drops a file
 500 MB, so each cache is saved as 200 MB parts behind a manifest written last; ccache runs with
 `base_dir` at the checkout and `compiler_check=content`, so a cache from another container hits.
 **Main's objects come compiled.** After every merge `debug-objects.yml` compiles the debug preset
-of the new main on four runners, with a container's own compile lines (its checkout path, compiler
+of the new main on eight runners, with a container's own compile lines (its checkout path, compiler
 name and launcher, which are part of an entry's key), and keeps the entries as the run's artifacts. The same restore, and `tools/ccache-share.sh pull` alone, takes the
 newest run's into the local cache once, about 1.2 GB in half a minute, so a thread that merges main
 in compiles its own change and not main's (measured: the whole tree but the tests' links, from

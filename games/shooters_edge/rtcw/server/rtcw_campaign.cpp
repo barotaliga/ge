@@ -156,6 +156,21 @@ RtcwLeaveNow rtcw_mission_tick(RtcwMission& m, int32_t time) {
   return RtcwLeaveNow::kRestart;
 }
 
-void rtcw_mission_loaded(RtcwMission& m, int32_t time) { m.settle_at = time + kSettleMs; }
+RtcwFade rtcw_mission_fallen(RtcwMission& m, int32_t time) {
+  constexpr int32_t kDarkFromMs = 2000, kDarkOverMs = 4000;
+  m.leaving = RtcwLeaving::kSave;
+  m.leave_at = time + kDarkFromMs + kDarkOverMs;
+  return {.start = time + kDarkFromMs,
+          .length = kDarkOverMs,
+          .sound_ms = kDarkFromMs + kDarkOverMs,
+          .music = false,
+          .means = 0};
+}
+
+void rtcw_mission_entered(RtcwMission& m, int32_t time) {
+  m.leaving = RtcwLeaving::kSave;
+  m.leave_at = 0;
+  m.settle_at = time + kSettleMs;
+}
 
 }  // namespace shooters_edge::server

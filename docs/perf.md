@@ -380,6 +380,10 @@ temperatures from 150 to 45,000 K; the container's release build, one call):
 | The last eight temperatures' answers kept: torches share one, and a blast's colour and candela ask for the same | 5.8 → 0.01 µs when it is among them | `render/blackbody.cpp` |
 | A flame's waver worked out without its light's colour | 35.7 µs a flame drawn → none | `render/flame.cpp` |
 
+Together on the M3 Max (Quake III's `four`, the modern look, three runs each way): the median CPU
+frame 4.15 → 2.55 ms at 480x270, `world.extras` 0.88 → 0.02 ms. At 2560x1440 with every frame played
+it stays at about 167 frames a second: the GPU is the limit there.
+
 ## Shooter's Edge's start and map loads
 
 Measured on the M3 Max (Metal), release build, the remastered packs with their enhanced cache, a
@@ -421,6 +425,26 @@ digest (046dfeb9959ec726) held.
 | Change | 16 bots a frame (us, three runs) | Where |
 | --- | --- | --- |
 | The fastest link kept per graph (every route scanned every link, a root each, for its heuristic's speed: a mate's run to an item, `route_s`, routed several times a think) | 1925, 1918, 1888 → 1679, 1682, 1687 (−12%) | `kits/shooterbots/nav.cpp` `nav_fastest` |
+
+## The small full-screen passes
+
+At 2560x1440 the passes round the world's draw took about 3.6 ms of a 6 ms GPU frame. Three things
+in them did work the picture never showed:
+
+- **Passes with nothing to draw.** The explosions, the particles, the beams, the bolts and the held
+  weapon each opened a render pass whether or not anything was staged. On a GPU that draws in
+  tiles, a pass loads its targets from memory and stores them back: colour at 8 bytes a pixel and
+  depth at 4, each way, is about 88 MB of traffic at that size for no picture. They now end as an
+  empty compute pass under their own name (`FrameRecorder::idle`), so the stats keep the row.
+- **The fire laid over the picture** (`explosions.up`) covered one rectangle round every staged
+  ball: two blasts in opposite corners laid the whole screen. It is now a rectangle a ball, those
+  that overlap grown into one (`add_rect`), so no pixel is blended twice.
+- **Texel reads.** `explosions.up` read 16 depths a pixel one at a time, and `ao.apply` four
+  texels; both now gather four at a time (4 reads and 2). The gathered values are the ones the
+  single reads gave.
+
+The same pictures: the explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
+unchanged. The time is a hardware GPU's to show: `gpustats` on the Mac, before and after.
 
 ## Quake III Arena's compiled modules
 
@@ -469,6 +493,7 @@ and after on a quiet machine):
 | What changed | Before → after | Where |
 | --- | --- | --- |
 | A torn piece's limp body holds its own bones, points and joints alone (`part_of`). It kept the whole body's, so every piece swept and solved a full figure at every step | `world.gore.step` 0.64 → 0.16 ms, `world.gore` 0.85 → 0.35, `world` 3.9-4.0 → 3.2-3.6; the run's digest unchanged | `client/ragdoll_gore.cpp` |
+| A torn piece is drawn as its own part of the body's mesh (`MeshList::append_solid`). Each piece was the whole figure with every other part folded to a point, all of it lit, copied and uploaded again every frame | `world` mean 3.79-3.92 → 3.47-3.56 ms, `world.bsp` 2.16-2.21 → 1.90-1.95, `world.gore` 0.38-0.40 → 0.29-0.30 (three runs each); the run's digest and the films of a torn body the same byte for byte | `kits/gen3/app/model_meshes.cpp`, `q3/client/q3_things_meshes.cpp` |
 
 What is left of the load is the materials' read and scene (~0.65 s) and the materials' own
 pipelines.

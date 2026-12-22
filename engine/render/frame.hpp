@@ -215,6 +215,10 @@ struct FrameRecorder {
                                         int part, int parts);
   wgpu::RenderPassEncoder render(wgpu::CommandEncoder& encoder, wgpu::RenderPassDescriptor desc,
                                  std::string_view name);
+  // A pass with nothing to draw this frame: its row kept in the stats and the timings by an empty
+  // compute pass. A render pass opened for no draws still has a tile GPU load the frame's targets
+  // from memory and store them back.
+  void idle(wgpu::CommandEncoder& encoder, std::string_view name) { compute(encoder, name).End(); }
   // Part `part` of `parts` render passes timed and counted as ONE pass, as compute_part: for a
   // run of passes into many targets (a light's six cube faces, every stale shadow map).
   wgpu::RenderPassEncoder render_part(wgpu::CommandEncoder& encoder,
@@ -257,6 +261,7 @@ enum class Slot : uint8_t {
   compare,        // a comparison sampler
   texture_array,  // a filterable float 2D-array texture
   cube,           // a filterable float cube texture
+  sampler_point,  // a sampler that never filters (textureGather off a depth or a raw texture)
 };
 
 // `only` (a bit a binding) keeps just those bindings, each at its own number: a pass that reads

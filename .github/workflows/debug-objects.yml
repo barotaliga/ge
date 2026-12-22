@@ -1,5 +1,5 @@
 # MAIN'S DEBUG OBJECTS, COMPILED ONCE FOR EVERY DEVELOPMENT CONTAINER. A container builds the debug
-# preset (GCC, ASan), and merging main in had each one compile again what main changed. Here four
+# preset (GCC, ASan), and merging main in had each one compile again what main changed. Here eight
 # runners compile that preset after every merge, and `tools/ccache-share.sh pull`, which every build
 # runs first, takes the newest good run's artifacts into the container's compiler cache: the whole
 # tree then builds in about a minute, and a thread compiles only its own change.
@@ -30,14 +30,15 @@ env:
   CCACHE_MAXSIZE: 3G
 
 jobs:
-  # From an empty cache a share takes 20 minutes.
+  # Eight, since main moves every few minutes and a container waits for no newer tree than the last
+  # one compiled: with four, a header many files read took 10 to 14 minutes.
   share:
-    name: compile (${{ matrix.share }}/4)
+    name: compile (${{ matrix.share }}/8)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       matrix:
-        share: [0, 1, 2, 3]
+        share: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/compile-share
@@ -46,7 +47,7 @@ jobs:
           cache: ccache-debug-tree
           artifact: debug-objects
           share: ${{ matrix.share }}
-          shares: 4
+          shares: 8
           root: /home/user/ge
           days: 2
 

@@ -70,6 +70,7 @@ struct Places {
   std::string install;   // the game's install: its content, server.cfg's directory under it
   std::string settings;  // the folder of the player's config.cfg and the catalog (cvars.txt)
   std::string series;    // a series' one config the game reads before config.cfg ("": none)
+  std::string own;       // the game's own config read after config.cfg, over it ("": none)
   std::string logs;      // where the programs the CLI starts write their output
   std::string state;     // where the CLI keeps the servers it hosts
   std::vector<std::string> masters;  // masters the install names, beside the player's sb_masters
@@ -144,6 +145,12 @@ struct Spec {
   // The dedicated server's game: its settings (`server settings`, `server set`) are worked out
   // in this process exactly as the server works them out (engine/server/main.hpp).
   const server::ServerGame* server_game = nullptr;
+  // The same for a CLI that serves several games: the one `ctx` names, in place of `server_game`;
+  // may be null.
+  const server::ServerGame* (*server_game_of)(const Ctx& ctx) = nullptr;
+  // Words added to a dedicated server's command line (`host --dedicated`): the game it runs, for a
+  // program that runs several; may be null.
+  void (*dedicated_words)(const Ctx& ctx, std::vector<std::string>& words) = nullptr;
   // The remote console's request and its reply's text (false: not a reply).
   size_t (*rcon)(std::string_view password, std::string_view command, uint8_t* out,
                  size_t cap) = nullptr;
@@ -155,7 +162,7 @@ struct Spec {
   // functions, the commands its configs use: `script help`); may be null.
   void (*add_script)(const Ctx& ctx, console::Console& con) = nullptr;
   // The game's own spellings of settings on a console, for the game `ctx` names (its layer: the
-  // synonyms a classic config's names reach ours by: `settings import`); may be null.
+  // synonyms its names reach ours by: every `settings` command); may be null.
   void (*add_game_layer)(const Ctx& ctx, console::Console& con) = nullptr;
   // The rulesets' book of the game `ctx` names (`script help rulesets`); may be null.
   std::span<const console::Ruleset> (*rulesets)(const Ctx& ctx) = nullptr;

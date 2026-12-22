@@ -26,6 +26,11 @@ std::span<const Flag> toolkit_flags(std::string_view command);
 // need the game offers (`Spec::offers`).
 bool toolkit_offers(const Spec& spec, std::string_view command);
 
+// The dedicated server's game: the one `ctx` names, else the CLI's one; null for none.
+inline const server::ServerGame* server_game(const Ctx& ctx) {
+  return ctx.spec.server_game_of != nullptr ? ctx.spec.server_game_of(ctx) : ctx.spec.server_game;
+}
+
 int cmd_settings_list(Ctx& ctx);
 int cmd_script_help(Ctx& ctx);  // script.cpp
 int cmd_settings_get(Ctx& ctx);

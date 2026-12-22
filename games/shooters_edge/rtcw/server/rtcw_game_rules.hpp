@@ -95,6 +95,16 @@ struct RtcwRulesSettings {
   std::vector<uint8_t> route_small, route_large;
   // Where the figures' animation tables and scripts are read from; none, bodies play none.
   RtcwAnimFiles anims;
+  // Single player: what the player carried out of the level before (rtcw_passage.hpp), taken by the
+  // level it is for; and the host's clock as the level starts, which its own saves are dated by.
+  RtcwLuggage carried;
+  int64_t started_unix = 0;
+};
+
+// A save the level made of itself (rtcw_opening.hpp), and the slot it is for.
+struct RtcwOwnSave {
+  std::string slot;
+  std::vector<uint8_t> bytes;
 };
 
 // A line the rules send a client (-1: everyone).
@@ -114,6 +124,12 @@ struct RtcwSpot {
   std::string class_name;
   sh::Vec3f origin, angles;
   int32_t spawnflags = 0;
+};
+
+// The camera of a scene the player watches: its entity (-1: none), and where it is.
+struct RtcwCamera {
+  int32_t entity = -1;
+  sh::Vec3f at;
 };
 
 enum class RtcwSeatState : uint8_t { kEmpty, kConnected, kPlaying };
@@ -149,6 +165,9 @@ struct RtcwGameRules {
   RtcwSpace space;
   RtcwCampaign campaign;
   RtcwSpLevel level;  // single player: what the map spawned
+  // Single player: a level read from a save (rtcw_save.hpp) stands still until its player is back.
+  bool held = false;
+  int32_t fell_at = -1;  // single player: the level ms its player died, -1 while he lives
   std::vector<RtcwSeat> seats;
   // Single player: each seated character's move state and last command, by client slot (the
   // campaign fills `campaign.cast_commands`; the frame runs them through the player's move).
@@ -170,6 +189,7 @@ struct RtcwGameRules {
   RtcwDevices devices;          // single player: turning brushes, wall rockets, emitters
   RtcwSwarms swarms;            // single player: bats and the spirits' gates
   RtcwTargets targets;          // single player: moving parts a shot uses or hurts
+  RtcwCamera camera;            // single player: the scene watched (rtcw_game_camera.hpp)
   int32_t noises = 0;  // single player: steps, landings and doors the characters could hear
   // Single player: what each client's body took this frame, and the events told at places.
   std::array<RtcwWounds, kRtcwGameClients> wounds{};
@@ -187,6 +207,7 @@ struct RtcwGameRules {
   std::vector<int32_t> texts_changed;
   std::vector<RtcwClientText> out, drops;
   std::vector<RtcwDoor> doors;
+  std::vector<RtcwOwnSave> saves;
   std::vector<std::string> console;
   std::string printed, fault;
 };
@@ -203,6 +224,8 @@ void rtcw_rules_run_casts(RtcwGameRules& r);
 // "" lets the client in; else why not, in a player's words.
 std::string rtcw_rules_connect(RtcwGameRules& r, int slot, std::string info, bool first);
 void rtcw_rules_begin(RtcwGameRules& r, int slot);
+// A held level's player is back in the body its save kept, looking where it looked: it goes on.
+void rtcw_rules_resume(RtcwGameRules& r, int slot);
 void rtcw_rules_move(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd);
 void rtcw_rules_typed(RtcwGameRules& r, int slot, const std::vector<std::string_view>& words);
 void rtcw_rules_info(RtcwGameRules& r, int slot, std::string info);

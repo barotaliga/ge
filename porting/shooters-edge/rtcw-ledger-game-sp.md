@@ -430,7 +430,7 @@ Flags: S serverinfo, Y systeminfo, L latched, A archived, R read-only, C cheat, 
 | cvar.g_attempts | g_attempts (R) | tries at this level, for the stats | game | missing | rank 2:  |
 | cvar.cg_youGotMail | cg_youGotMail | flag to draw the new-objective icon (2) | game | missing | rank 2:  |
 | cvar.cg_loadWeaponSelect | cg_loadWeaponSelect (R) | weapon to select after a load | game | missing | rank 2:  |
-| cvar.savegame_loading | savegame_loading | set while a save loads (2 for a restart); AI waits | game | missing | rank 2:  |
+| cvar.savegame_loading | savegame_loading | set while a save loads (2 for a restart); AI waits | game | done | rtcw/server/rtcw_save.hpp (RtcwGameRules::held) |
 | cvar.svg_strings | svg_timestring / svg_healthstring | the save's time and health description lines | game | missing | rank 2:  |
 | cvar.r_savegameFogColor | r_savegameFogColor | fog restored by a load | game | missing | rank 2:  |
 | cvar.s_currentMusic | s_currentMusic (R) | the music playing, kept in saves | game | missing | rank 2:  |
@@ -464,10 +464,10 @@ Client commands (sent by a client, run by the game) and server console commands 
 | cmd.fogswitch | fogswitch <args> | changes the world fog to the given values | game | missing | rank 2:  |
 | cmd.aicast | aicast <dbg_routetable, spawn, getname or followme> | AI debug: route table, spawn a cast, name of the cast looked at, make a cast follow | game | missing | rank 3:  |
 | cmd.cld | cld <ent> <enemy> <id> | the client reports damage it worked out: debris, zombie spirit, boss lightning, tesla, flamethrower hits | game | done | rtcw/server/rtcw_game_perils.cpp |
-| cmd.startCamera | startCamera | starts viewing the script's spline camera | game | missing | rank 1: cutscenes |
-| cmd.stopCamera | stopCamera | ends the camera view and sends the camera's stopcam script event | game | missing | rank 1:  |
-| cmd.setCameraOrigin | setCameraOrigin x y z | the client tells where the camera is, for visibility | game | missing | rank 1:  |
-| cmd.cameraInterrupt | cameraInterrupt | the player skipped a cutscene; runs the player's trigger cameraInterrupt script event | game | missing | rank 1:  |
+| cmd.startCamera | startCamera | starts viewing the script's spline camera | game | done | rtcw/server/rtcw_game_camera.cpp |
+| cmd.stopCamera | stopCamera | ends the camera view and sends the camera's stopcam script event | game | done | rtcw/server/rtcw_game_camera.cpp; the camera entity has no script: no map names it |
+| cmd.setCameraOrigin | setCameraOrigin x y z | the client tells where the camera is, for visibility | game | done | rtcw/server/rtcw_game_camera.cpp |
+| cmd.cameraInterrupt | cameraInterrupt | the player skipped a cutscene; runs the player's trigger cameraInterrupt script event | game | done | rtcw/server/rtcw_game_camera.cpp; only while a scene is watched |
 | cmd.setspawnpt | setspawnpt <n> | reads a spawn point index and does nothing | game | missing | rank 3:  |
 | cmd.unknown | unknown command | answers "unknown cmd <name>" | game | missing | rank 3:  |
 | cmd.intermission_say | commands at intermission | at intermission any other command is ignored (treated as chat) | game | missing | rank 3:  |
@@ -495,7 +495,7 @@ The entity script is `maps/<map>.script` (or the file g_scriptName names): one b
 | escript.pain | pain <low> <high> | runs when a hit takes the entity's health from above the event's number to at or below it | game | partial | rtcw/server/rtcw_script_run.hpp answers it; nothing sends it until the game's entities and casts land |
 | escript.death | death | runs when the entity dies | game | partial | rtcw/server/rtcw_script_run.hpp answers it; nothing sends it until the game's entities and casts land |
 | escript.activate | activate <name> | runs when the entity is used or activated, the name telling by whom | game | partial | rtcw/server/rtcw_script_run.hpp answers it; nothing sends it until the game's entities and casts land |
-| escript.stopcam | stopcam | runs on the camera entity when its camera view ends | game | partial | rtcw/server/rtcw_script_run.hpp answers it; nothing sends it until the game's entities and casts land |
+| escript.stopcam | stopcam | runs on the camera entity when its camera view ends | game | partial | rtcw/server/rtcw_script_run.hpp answers it; nothing sends it: no map scripts its camera |
 | escript.debug | g_scriptDebug | prints each action as it runs with the entity and time | game | missing | rank 3:  |
 
 ## Entity script actions
@@ -518,7 +518,7 @@ The entity script is `maps/<map>.script` (or the file g_scriptName names): one b
 | eact.attachtotag | attachtotag <target> <tag> | attaches the entity to a tag on another model | game | partial | rtcw/server/rtcw_script_entity.hpp finds the parent; tags come with the models |
 | eact.halt | halt | stops all movement | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | eact.stopsound | stopsound | stops the entity's looping sound | game | partial | rtcw/server/rtcw_campaign_scene.cpp; the served match clears the loop |
-| eact.startcam | startcam <camera file> | starts a spline camera view on the player | game | partial | rtcw/server/rtcw_script_entity.hpp reads it; cameras come later |
+| eact.startcam | startcam <camera file> | starts a spline camera view on the player | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | eact.entityscriptname | entityscriptname <file> | changes the entity script file for the next level | game | missing | rank 3:  |
 | eact.aiscriptname | aiscriptname <file> | changes the AI script file for the next level | game | missing | rank 3:  |
 | eact.wm_mapdescription | wm_mapdescription "<text>" | multiplayer map description config string | game | missing | rank 3: multiplayer |
@@ -627,7 +627,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiev.file | maps/<map>.ai | the AI script file read at level start, one block per ainame; the ai_scriptName cvar (read-only, cleared after use) names another file instead | game | partial | rtcw/server/rtcw_script.hpp reads it; the ai_scriptName choice of file comes with the level start |
 | aiev.blocks | per-character blocks | an ainame block holds event lines, each with an optional parameter and a braced list of actions; the parser reports missing braces and unknown words as errors | game | done | rtcw/server/rtcw_script.hpp (RtcwScriptFile): blocks, events, actions, attributes, faults by line |
 | aiev.spawn | spawn | run as each character is spawned | game | done | rtcw/server/rtcw_campaign_frame.cpp |
-| aiev.playerstart | playerstart | run when the player presses the start arrow on the briefing | game | missing | rank 1:  |
+| aiev.playerstart | playerstart | run when the player presses the start arrow on the briefing | game | done | rtcw/server/rtcw_opening.cpp; the level begins once everyone is in, as the briefing page comes with the menus |
 | aiev.enemysight | enemysight [name] | an enemy seen for the first time (once only), filtered by its name | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiev.sight | sight [name] | a non-enemy seen for the first time (once only) | game | done | rtcw/server/rtcw_campaign_frame.cpp |
 | aiev.enemydead | enemydead [name] | the character's enemy has died | game | missing | rank 1:  |
@@ -687,7 +687,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiac.godmode | godmode <on/off> | make the character invulnerable | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.accum | accum <buffer_index> <command> <parameter> | eight per-character counters: inc, set, random, bitset, bitreset, abort_if_less_than, abort_if_greater_than, abort_if_not_equal, abort_if_equal, abort_if_bitset, abort_if_not_bitset | game | done | rtcw/server/rtcw_script_run.hpp, rtcw/server/rtcw_campaign_host.hpp |
 | aiac.spawncast | spawncast <classname> <targetname> <ainame> | spawn a character at a marker | game | missing | rank 2:  |
-| aiac.missionfailed | missionfailed <time> | the mission fails: the failed screen after a delay | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp (rtcw_mission_failed) |
+| aiac.missionfailed | missionfailed <time> | the mission fails: the failed screen after a delay | game | done | rtcw/server/rtcw_campaign.hpp (rtcw_mission_failed), rtcw/server/rtcw_passage.cpp |
 | aiac.objectivemet | objectivemet / missionsuccess <num_objective> | mark an objective done; when all needed are met the level is won | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp (rtcw_mission_objective) |
 | aiac.objectivesneeded | objectivesneeded <num_objectives> | how many objectives the level needs | game | done | rtcw/server/rtcw_campaign.hpp |
 | aiac.noaidamage | noaidamage <on/off> | the character takes no damage from other AI | game | done | rtcw/server/rtcw_campaign_frame.cpp |
@@ -697,7 +697,7 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiac.mount | mount <targetname> | get on a mounted gun | game | done | rtcw/server/rtcw_campaign_mount.hpp |
 | aiac.unmount | unmount | get off a mounted gun | game | done | rtcw/server/rtcw_campaign_mount.hpp |
 | aiac.savepersistant | savepersistant <next_mapname> | save the player's state to carry into the next map | game | missing | rank 1:  |
-| aiac.changelevel | changelevel <mapname> [exitTime] <persistent> <silent> | end the level and load the next, keeping the player's state if persistent, with or without the stats screen | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp (rtcw_change_level_read, rtcw_mission_change_level) |
+| aiac.changelevel | changelevel <mapname> [exitTime] <persistent> <silent> | end the level and load the next, keeping the player's state if persistent, with or without the stats screen | game | done | rtcw/server/rtcw_campaign.hpp, rtcw/server/rtcw_passage.cpp, rtcw/net/rtcw_serve.hpp rtcw_serve_passage |
 | aiac.endgame | endgame | end the campaign (the last level): the engine's end-game command shows the credits | game | missing | rank 1:  |
 | aiac.teleport | teleport <targetname> | move the character (or the player) to a marker | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.foundsecret | foundsecret | count a secret found (the player's block) | game | done | rtcw/server/rtcw_campaign_scene.cpp |
@@ -716,8 +716,8 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | aiac.zoom | zoom <ON/OFF> | the character's sniper zoom (sight range) | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.parachute | parachute <ON/OFF> | the parachute descent animation state | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.cigarette | cigarette <ON/OFF> | show or hide the character's cigarette | game | partial | rtcw/server/rtcw_campaign_scene.cpp; drawn with the client |
-| aiac.startcam | startcam <camera filename> / startcamblack | play a scripted camera (cutscene), optionally from black | game | missing | rank 2:  |
-| aiac.stopcam | stopcam | end the scripted camera | game | missing | rank 2:  |
+| aiac.startcam | startcam <camera filename> / startcamblack | play a scripted camera (cutscene), optionally from black | game | done | rtcw/server/rtcw_campaign_scene.cpp |
+| aiac.stopcam | stopcam | end the scripted camera | game | done | rtcw/server/rtcw_campaign_scene.cpp |
 | aiac.entityscriptname | entityscriptname <file> | load a different entity script for the next level | game | missing | rank 3:  |
 | aiac.aiscriptname | aiscriptname <file> | load a different AI script for the next level | game | missing | rank 3:  |
 | aiac.sethealth | sethealth <amount> | set the character's health | game | done | rtcw/server/rtcw_campaign_scene.cpp |
@@ -740,28 +740,28 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 | --- | --- | --- | --- | --- | --- |
 | save.cmd | savegame <name> | the server command saves to save/<name>.svg (extension stripped); "current" is refused as reserved; refused while a level change or a load is pending | game | missing | rank 1: engine/save could hold our own form; the classic file is the game's |
-| save.load | loading a save | the engine's loadgame copies the chosen file to save/current.svg and restarts the map; the game then reads current.svg over the freshly spawned level | game | missing | rank 1:  |
+| save.load | loading a save | the engine's loadgame copies the chosen file to save/current.svg and restarts the map; the game then reads current.svg over the freshly spawned level | game | partial | rank 1: rtcw/server/rtcw_save.hpp and rtcw/net/rtcw_serve.hpp rtcw_serve_saved; the shell's slots are not there yet |
 | save.names | slot names | letters and digits only; any other character is refused with a console line | game | missing | rank 2:  |
-| save.version | save version 18 | the file starts with its version; 13, 14, 15 and 17 still load (17 with a warning), anything else is refused | game | missing | rank 2:  |
-| save.header | header | the map name, the level time, the episode number, a description string (map in capitals, the svg_timestring and svg_healthstring labels with the play time and health), the real date and time | game | missing | rank 2: the load menu lists these |
+| save.version | save version 18 | the file starts with its version; 13, 14, 15 and 17 still load (17 with a warning), anything else is refused | game | done | rtcw/server/rtcw_save.hpp (our own versions; the original's files are not read) |
+| save.header | header | the map name, the level time, the episode number, a description string (map in capitals, the svg_timestring and svg_healthstring labels with the play time and health), the real date and time | game | partial | rank 2: rtcw/server/rtcw_save.hpp (map, clock, skill, title, play time, date; not the episode or the health) |
 | save.music | music | the current music track is saved and restarted on load | game | missing | rank 2:  |
-| save.fog | fog | the level's current fog settings are saved and reapplied on load (through r_savegameFogColor) | game | missing | rank 3:  |
-| save.skill | skill | the game skill is saved and restored on load | game | missing | rank 1:  |
-| save.entities | every entity | every in-use entity is written whole, pointers turned into entity numbers, client numbers, strings and function names; refused if a function has no name | game | missing | rank 1:  |
-| save.clients | the player and AI clients | every connected client's state is written with its pending events cleared; on load the player's weapon is reselected and the client restarted | game | missing | rank 1:  |
-| save.caststates | AI states | every character's AI state (its script position, attributes, memory) is written | game | missing | rank 1:  |
+| save.fog | fog | the level's current fog settings are saved and reapplied on load (through r_savegameFogColor) | game | done | rtcw/server/rtcw_save.hpp (the numbered texts) |
+| save.skill | skill | the game skill is saved and restored on load | game | done | rtcw/server/rtcw_save.hpp |
+| save.entities | every entity | every in-use entity is written whole, pointers turned into entity numbers, client numbers, strings and function names; refused if a function has no name | game | done | rtcw/server/rtcw_save_rules.hpp |
+| save.clients | the player and AI clients | every connected client's state is written with its pending events cleared; on load the player's weapon is reselected and the client restarted | game | done | rtcw/server/rtcw_save_rules.hpp |
+| save.caststates | AI states | every character's AI state (its script position, attributes, memory) is written | game | done | rtcw/server/rtcw_save_campaign.hpp |
 | save.encoding | zero-run packing | each entity and client block is packed by runs of zero and non-zero bytes | game | missing | rank 3:  |
-| save.checks | write checks | written to a temporary file, the byte count checked, then renamed; a short write stops the game with the disk-space message | game | missing | rank 2:  |
-| save.loadfix | state rebuilt on load | area portals reopened for open doors, AAS blocking reapplied, tag connections redone, the camera and the met objectives (g_objectiveN) restored, g_episode set | game | missing | rank 1:  |
-| save.playtime | play time and attempts | the total play time is saved; each load counts one more attempt (g_attempts) | game | missing | rank 2:  |
-| save.current | save/current.svg | the start-of-level save written after the briefing (unless a cutscene is playing) and the one a death reloads | game | missing | rank 1:  |
-| save.autosave_map | save/autosave/<map>.svg | written at level start after the playerstart event runs, before any camera plays | game | missing | rank 1:  |
+| save.checks | write checks | written to a temporary file, the byte count checked, then renamed; a short write stops the game with the disk-space message | game | done | engine/save (checksums, a slot replaced only by a whole file) |
+| save.loadfix | state rebuilt on load | area portals reopened for open doors, AAS blocking reapplied, tag connections redone, the camera and the met objectives (g_objectiveN) restored, g_episode set | game | done | rtcw/server/rtcw_save.hpp (portals; the cameras and the episode come with the level's end) |
+| save.playtime | play time and attempts | the total play time is saved; each load counts one more attempt (g_attempts) | game | done | rtcw/server/rtcw_save.hpp |
+| save.current | save/current.svg | the start-of-level save written after the briefing (unless a cutscene is playing) and the one a death reloads | game | partial | rank 1: rtcw/server/rtcw_opening.cpp; the save after an opening camera comes with the cameras |
+| save.autosave_map | save/autosave/<map>.svg | written at level start after the playerstart event runs, before any camera plays | game | done | rtcw/server/rtcw_opening.cpp |
 | save.target_autosave | target_autosave | a map entity that writes autosave.svg when used | game | missing | rank 2:  |
 | save.script | script savegame | the player's AI script can save to current or a named slot | game | missing | rank 1:  |
-| save.dead | no save when dead | saving while the player is dead does nothing; multiplayer never saves | game | missing | rank 1:  |
-| save.death_reload | death reloads | when the player dies the screen fades, the sound fades over 6 s, then the map restarts and current.svg is loaded | game | missing | rank 1:  |
-| save.persistent | carried between levels | save/current.psw holds the next map's name, a random id (the persid cvar) and the player's health, weapon, ammo, clips, stats, persistent values, weapons owned, powerups, inventory and holding; read when that map starts, then the start save is written | game | missing | rank 1:  |
-| save.reload_states | load states | g_reloading (read-only) and savegame_loading tell the game and client a load is under way; the world and the player hold still meanwhile | game | missing | rank 2:  |
+| save.dead | no save when dead | saving while the player is dead does nothing; multiplayer never saves | game | done | rtcw/server/rtcw_save.hpp |
+| save.death_reload | death reloads | when the player dies the screen fades, the sound fades over 6 s, then the map restarts and current.svg is loaded | game | done | rtcw/server/rtcw_opening.cpp, rtcw/net/rtcw_serve.hpp rtcw_serve_passage |
+| save.persistent | carried between levels | save/current.psw holds the next map's name, a random id (the persid cvar) and the player's health, weapon, ammo, clips, stats, persistent values, weapons owned, powerups, inventory and holding; read when that map starts, then the start save is written | game | done | rtcw/server/rtcw_passage.cpp (handed over in memory; holding is not in our player state) |
+| save.reload_states | load states | g_reloading (read-only) and savegame_loading tell the game and client a load is under way; the world and the player hold still meanwhile | game | done | rtcw/server/rtcw_save.hpp (RtcwGameRules::held) |
 
 ## Prints and messages
 
@@ -820,16 +820,16 @@ From the characters table. Columns in each row: run/walk/crouch speed, field of 
 | end.objectives_needed | objectives needed | a script sets how many objectives the level has (up to 8) | game | done | rtcw/server/rtcw_campaign.hpp (RtcwMission::needed) |
 | end.objective_met | objective met | sets the objective's bit on the player and g_objectiveN to 1 (read-only cvar the notebook reads); held while the player is dead | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp marks it once, holds while the player is dead; the g_objectiveN setting is missing |
 | end.exit_trigger | exit brush | an ai_trigger with ainame player and target endmap: looking at it shows the exit hint when every objective is met, the no-exit hint otherwise | game | missing | rank 1:  |
-| end.changelevel | changelevel | refused with objectivesnotcomplete if objectives are left; else optionally saves the persistent state, plays the l_complete_1 music unless silent, fades screen and sound over the exit time (8 s by default), freezes the player, then starts the next map with spmap (spdevmap with cheats) | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp reads it, refuses with objectives missing, fades and leaves after the delay; the persistent save is missing |
+| end.changelevel | changelevel | refused with objectivesnotcomplete if objectives are left; else optionally saves the persistent state, plays the l_complete_1 music unless silent, fades screen and sound over the exit time (8 s by default), freezes the player, then starts the next map with spmap (spdevmap with cheats) | game | done | rtcw/server/rtcw_campaign.hpp, rtcw/server/rtcw_passage.cpp |
 | end.gamefinished | changelevel gamefinished | the keyword that ends the campaign: no objective check, no music, then the engine's end-game (credits) | game | done | rtcw/server/rtcw_campaign.hpp (credits: no objective check, no music) |
 | end.endgame | endgame | the same end of the campaign straight away | game | missing | rank 1:  |
-| end.missionfailed | mission failed | fail music, fade over the given seconds, the failure text, then the map restarts and the last save loads; the player may still look and move | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp fades, notices and restarts after the delay; loading the save is missing |
+| end.missionfailed | mission failed | fail music, fade over the given seconds, the failure text, then the map restarts and the last save loads; the player may still look and move | game | done | rtcw/server/rtcw_campaign.hpp, rtcw/server/rtcw_passage.cpp, rtcw/net/rtcw_serve.hpp rtcw_serve_passage |
 | end.stats | mission stats | a config string the client's stats screen reads: hours, minutes and seconds played, objectives met of needed, secrets found of total, treasure found of total, attempts | game | done | rtcw/server/rtcw_campaign.hpp (rtcw_mission_stats: the line and whether the level can be left) |
 | end.stats_freeze | stats screen freeze | while g_missionStats holds a value the player's movement and buttons are ignored | game | missing | rank 2:  |
 | end.secrets | secrets | each foundsecret in the AI scripts adds one to the level's total when parsed; running it counts one found | game | partial | rank 1: rtcw/server/rtcw_campaign.hpp counts the total off the blocks read (the lab: 42 on the campaign maps); found counts come with the frame |
 | end.treasure | treasure | each treasure item placed adds one to the total; picking one up counts one found | game | done | rtcw/server/rtcw_campaign.hpp counts the treasure placed, rtcw/server/rtcw_game_items.hpp the found |
-| end.playtime | play time | the player's time on the level, aged each save and stats update, kept across loads (g_totalPlayTime) and reset on a new level | game | partial | rank 2: rtcw/server/rtcw_campaign.hpp ages it in steps past a second, not while leaving; kept across loads with saves |
-| end.attempts | attempts | starts at 1 on a new level, one more for each load | game | partial | rank 2: rtcw/server/rtcw_campaign.hpp shows attempts + 1; counting loads comes with saves |
+| end.playtime | play time | the player's time on the level, aged each save and stats update, kept across loads (g_totalPlayTime) and reset on a new level | game | done | rtcw/server/rtcw_save.hpp |
+| end.attempts | attempts | starts at 1 on a new level, one more for each load | game | done | rtcw/server/rtcw_save.hpp |
 | end.reload_states | reload states | g_reloading's states: next map waiting, next map, failed, end game; checked each frame after the delay | game | done | rtcw/server/rtcw_campaign.hpp (RtcwLeaving and rtcw_mission_tick, the mark cleared 1100 ms after a load) |
 | end.episode | episode | g_episode follows the player's mission level for the notebook's debriefing tabs | game | missing | rank 2:  |
 | end.intermission | multiplayer intermission | the Quake III-style intermission, scoreboard and limits are built in but never run in single player | game | missing | rank 3: unused in single player |
