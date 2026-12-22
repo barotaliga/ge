@@ -1014,6 +1014,25 @@ TEST(a_46_maps_curves_are_cut_as_finely_as_the_read_asks) {
             std::to_string(fine) + " " + std::to_string(plain) + " " + std::to_string(coarse));
 }
 
+TEST(a_liquid_s_standing_face_is_in_the_modern_look_s_draw_and_its_level_top_is_not) {
+  ba::DrawVertex v{};
+  v.kind = ba::kLava;
+  v.nrm[1] = 0;  // a curtain
+  CHECK(ba::in_draw(v, ba::kLava));
+  CHECK(ba::in_draw(v, ba::kLavaFall));
+  CHECK(!ba::in_draw(v, ba::kWaterFall));
+  CHECK(!ba::in_draw(v, ba::kSolid));
+  for (const float up : {1.0f, -1.0f}) {  // a pool's top, its underside
+    v.nrm[1] = up;
+    CHECK(ba::in_draw(v, ba::kLava));
+    CHECK(!ba::in_draw(v, ba::kLavaFall));
+  }
+  v.kind = ba::kSolid;  // a wall is no liquid's
+  v.nrm[1] = 0;
+  for (const ba::Kind k : {ba::kWaterFall, ba::kSlimeFall, ba::kLavaFall})
+    CHECK(!ba::in_draw(v, k));
+}
+
 TEST(a_pad_teleporter_gets_a_column_kept_apart_from_the_faces) {
   ge::brush::Fixture f = ge::brush::sample_fixture();
   std::vector<uint8_t> plain_map, pad_map;

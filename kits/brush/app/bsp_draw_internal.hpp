@@ -47,16 +47,18 @@ namespace detail::bsp_draw {
 constexpr double kSearchWiden = 0.16;
 
 // Whether this renderer draws kind `k`'s faces (v2 leaves the liquids to the engine's passes
-// unless their warped faces are asked for).
+// unless their warped faces are asked for, and draws those that stand, which no pool covers).
 inline bool drawn_here(const Options& o, Kind k) {
-  if (o.mode != Mode::v2) return true;
-  return !((k == kWater && !o.warped_water) || (k == kSlime && !o.warped_slime) ||
-           (k == kLava && !o.warped_lava));
+  const Kind liquid = fall_of(k);
+  const bool pools = o.mode == Mode::v2 &&
+                     ((liquid == kWater && !o.warped_water) ||
+                      (liquid == kSlime && !o.warped_slime) || (liquid == kLava && !o.warped_lava));
+  return pools == (k != liquid);
 }
 
 // How opaque kind `k`'s faces are (1: not a liquid).
 inline double alpha_of(const Options& o, Kind k) {
-  switch (k) {
+  switch (fall_of(k)) {
     case kWater:
     case kWarp:
       return o.liquid_alpha[0];
@@ -81,10 +83,14 @@ inline double alpha_of(const Options& o, Kind k) {
 inline bool see_through(const Options& o, Kind k) { return alpha_of(o, k) < 1; }
 
 // Whether kind `k`'s faces are each at its own opacity (Options::face_alpha): drawn in both
-// passes, each face in the one its opacity picks.
+// passes, each face in the one its opacity picks. In the modern look the liquids' alone.
 inline bool own_alpha(const Options& o, Kind k) {
-  return o.face_alpha && o.mode == Mode::classic && k != kGlass && k != kGlassThin &&
-         alpha_of(o, k) == 1;
+  const Kind liquid = fall_of(k);
+  const bool any =
+      o.mode == Mode::classic
+          ? k != kGlass && k != kGlassThin
+          : o.mode == Mode::v2 && (liquid == kWater || liquid == kSlime || liquid == kLava);
+  return o.face_alpha && any && alpha_of(o, k) == 1;
 }
 
 // Whether this frame's teleporters' faces show the view through one (Options::teleport_view).
@@ -113,6 +119,10 @@ inline bool see_through_pass(const BspDraw& d) {
   if (see_through_any(d.options)) return true;
   for (Kind k : {kGlass, kGlassThin, kWarpGlass, kWarpGlassThin})
     if (d.range[k][1] > 0) return true;
+  for (Kind k : {kWaterFall, kSlimeFall, kLavaFall})
+    if (d.range[k][1] > 0 && drawn_here(d.options, k) &&
+        (see_through(d.options, k) || own_alpha(d.options, k)))
+      return true;
   return false;
 }
 

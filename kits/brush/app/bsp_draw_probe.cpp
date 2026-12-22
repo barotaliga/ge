@@ -96,8 +96,8 @@ void create_bsp(gpu::Device& device, gpu::PipelineSet& pipelines, BspDraw& d, co
     d.range[k][0] = uint32_t(sorted.size());
     for (size_t f = 0; f < scene.face_runs.size(); ++f) {
       const uint32_t first = scene.face_runs[f][0], count = scene.face_runs[f][1];
-      if (count < 3 || scene.vertices[scene.indices[first]].kind != uint32_t(k)) continue;
-      d.face_draws[f] = {uint32_t(sorted.size()), count};
+      if (count < 3 || !in_draw(scene.vertices[scene.indices[first]], Kind(k))) continue;
+      if (fall_of(Kind(k)) == Kind(k)) d.face_draws[f] = {uint32_t(sorted.size()), count};
       const bool curved = k == kSolid && f < scene.map.surfaces.size() &&
                           scene.map.surfaces[f].kind == SurfaceKind::patch;
       if (curved) {

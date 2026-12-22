@@ -224,11 +224,13 @@ void create_bsp_cull(gpu::Device& device, gpu::PipelineSet& pipelines, BspCull& 
     g.first = first;
     g.count = count;
     g.info[0] = kind;
-    // Only the world's solid faces: a model's turn moves its planes, a liquid is seen from both
-    // sides, a sky or a see-through face is drawn as its map's own rules say, and a grate's
-    // material shows its back too.
+    // Only the world's solid faces and its liquids' standing ones (a map draws a curtain's two
+    // sides as two faces): a model's turn moves its planes, a pool is seen from both sides, a sky
+    // or a see-through face is drawn as its map's own rules say, and a grate's material shows its
+    // back.
     const bool world = surface < own.size() && own[surface];
-    const bool turns_away = world && kind == kSolid && !seen_both_sides(scene, surface);
+    const bool turns_away = world && (kind == kSolid || fall_of(Kind(kind)) != Kind(kind)) &&
+                            !seen_both_sides(scene, surface);
     if (turns_away && one_side(scene, sorted, first, count, g.plane)) {
       g.info[1] = 1;
     } else if (turns_away && at < cones.size() && cones[at][3] < 1.0f) {
