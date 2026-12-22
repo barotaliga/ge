@@ -4,7 +4,7 @@
 // again only under another name.
 //
 // ge:summary A served match's log written to a file as it grows, and its two settings
-// ge:keywords match-log g_log g_logsync games.log log-file keep_match_log bind_match_log
+// ge:keywords match-log g_log g_logsync games-log log-file keep_match_log bind_match_log
 // ge:skill gen3 net console
 // ge:test tests/gen3_match_log_test.cpp
 #pragma once

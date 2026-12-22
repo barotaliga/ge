@@ -13,7 +13,7 @@
 //
 // ge:summary A third-generation server's packs told for a level: wanted, pure, sent, map packs
 // ge:keywords gen3 server packs told sv_pure sv_allowdownload map-pack sv_mappack pack_bytes
-// ge:keywords gen3_tell_packs ToldPacks alias download
+// ge:keywords gen3_tell_packs told-packs alias download
 // ge:skill net gen3
 // ge:test tests/shooters_edge_q3_packs_test.cpp
 #pragma once

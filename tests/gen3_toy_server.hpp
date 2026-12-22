@@ -2,7 +2,7 @@
 // four seats, single player as game type 2; and a server of it with every datagram it sent.
 //
 // ge:summary Test support: a toy game on the kit's server end, and a server that keeps what it sent
-// ge:keywords test-support toy-game server-end toy_server ToyServer handshake join gen3
+// ge:keywords test-support toy-game server-end toy_server toy-server handshake join gen3
 // ge:skill gen3 testing
 // ge:test tests/gen3_server_end_test.cpp
 #pragma once
