@@ -55,11 +55,11 @@ void add_three(float* out, const float* a, const float* b, const float* c, const
               ((k4 * b[x] + k5 * b[x + 1]) + (k6 * c[x - 1] + k7 * c[x])) + k8 * c[x + 1];
 }
 
-// out = conv(relu(in)) or conv(in).
-Volume convolved(const Reader::Layer& l, const Volume& given, bool relu) {
+// out = conv(bent(in)) or conv(in), where what is below zero is bent to an eighth of itself.
+Volume convolved(const Reader::Layer& l, const Volume& given, bool bent) {
   Volume in = given;
-  if (relu)
-    for (float& x : in.v) x = std::max(x, 0.0f);
+  if (bent)
+    for (float& x : in.v) x = std::max(x, 0.125f * x);
   in.close();
   Volume out(l.out, in.w, in.h);
   core::parallel_bands(n_of(l.out) * n_of(in.h), [&](size_t lo, size_t hi) {
@@ -119,6 +119,26 @@ void add_doubled(Volume& to, const Volume& half) {
     }
 }
 
+// Twice the size, straight lines between the points, over the border too.
+Volume softly_doubled(const Volume& given) {
+  Volume in = given;
+  in.close();
+  Volume out(in.c, in.w * 2, in.h * 2);
+  for (int c = 0; c < in.c; ++c)
+    for (int y = 0; y < out.h; ++y) {
+      const int near = y / 2, next = near + (y & 1 ? 1 : -1);
+      const float* a = in.row(c, near);
+      const float* b = in.row(c, next < 0 ? in.h - 1 : next == in.h ? 0 : next);
+      float* to = out.row(c, y);
+      for (int x = 0; x < in.w; ++x) {
+        const float mid = 0.75f * (0.75f * a[x] + 0.25f * b[x]);
+        to[2 * x] = mid + 0.25f * (0.75f * a[x - 1] + 0.25f * b[x - 1]);
+        to[2 * x + 1] = mid + 0.25f * (0.75f * a[x + 1] + 0.25f * b[x + 1]);
+      }
+    }
+  return out;
+}
+
 struct Bytes {
   std::span<const unsigned char> all;
   size_t at = 0;
@@ -174,7 +194,7 @@ std::unique_ptr<Reader> Reader::from(std::span<const unsigned char> bytes, std::
   for (int& w : r->up_) w = b.word();
   r->deep_ = b.word();
   const int count = b.word();
-  const int need = 1 + 2 * r->deep_ * (2 * kLevels - 1) + 2 * (kLevels - 1) + 1 + 7;
+  const int need = 1 + 2 * r->deep_ * (2 * kLevels - 1) + 2 * (kLevels - 1) + 1 + 10;
   if (!b.ok || count != need)
     return refuse(std::to_string(count) + " layers where its shape needs " + std::to_string(need));
   for (int i = 0; i < count; ++i) {
@@ -216,7 +236,8 @@ Reading Reader::read(const LabPlanes& source, Kind hint) const {
   if (hint != Kind::unknown && hint != Kind::count)
     for (int j = 0; j < h; ++j) std::fill_n(x.row(3 + static_cast<int>(hint), j), w, 1.0f);
 
-  // The layers in the file's order: head, enc, down, rise, dec, kind, to2, at2, to4, at4, last.
+  // The layers in the file's order: head, enc, down, rise, dec, kind, say1,
+  // then to2, at2, say2, to4, at4, say4, and last.
   const Layer* head = layers_.data();
   const Layer* enc = head + 1;
   const Layer* down = enc + 2 * deep_ * kLevels;
@@ -240,11 +261,22 @@ Reading Reader::read(const LabPlanes& source, Kind hint) const {
     blocks(dec + 2 * deep_ * i, deep_, x);
   }
   const Volume odds = convolved(kind[0], x, false);
-  x = unfolded(convolved(kind[1], x, true));
-  blocks(kind + 2, 1, x);
-  x = unfolded(convolved(kind[4], x, true));
-  blocks(kind + 5, 1, x);
-  x = unfolded(convolved(kind[7], x, true));
+  // Drawn coarse to fine: each size says what the one before left out.
+  const Layer* at = kind + 1;
+  Volume said = convolved(at[0], x, true);
+  for (int i = 0; i < 2; ++i, at += 4) {
+    x = unfolded(convolved(at[1], x, true));
+    blocks(at + 2, 1, x);
+    said = softly_doubled(said);
+    add_to(said, convolved(at[4], x, true));
+  }
+  said = softly_doubled(said);
+  add_to(said, unfolded(convolved(at[1], x, true)));
+  Volume base(3, w, h);
+  for (int c = 0; c < 3; ++c)
+    for (int j = 0; j < h; ++j)
+      for (int i = 0; i < w; ++i) base.row(c, j)[i] = planes[c]->at(i % sw, j % sh);
+  for (int i = 0; i < 3; ++i) base = softly_doubled(base);
 
   Reading r;
   constexpr int s = kReaderScale;
@@ -258,14 +290,14 @@ Reading Reader::read(const LabPlanes& source, Kind hint) const {
     Plane& p = *out[c];
     p = Plane(sw * s, sh * s, kBase[c]);
     for (int j = 0; j < h * s; ++j) {
-      const float* from = x.row(c, j);
+      const float* from = said.row(c, j);
       float* to = &p.v[p.index(0, j % p.h)];
       for (int t = 0; t < tx; ++t, from += p.w)
         for (int i = 0; i < p.w; ++i) to[i] += share * kStretch[c] * from[i];
     }
     if (c < 3)
       for (int j = 0; j < p.h; ++j)
-        for (int i = 0; i < p.w; ++i) p.at(i, j) += planes[c]->at(i / s, j / s);
+        for (int i = 0; i < p.w; ++i) p.at(i, j) += base.row(c, j)[i];
   }
   for (float& v : r.rough.v) v = clamp01(v);
   for (float& v : r.metal.v) v = clamp01(v);

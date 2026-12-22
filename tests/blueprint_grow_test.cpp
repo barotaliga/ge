@@ -172,17 +172,44 @@ TEST(dither_is_not_taken_for_a_pattern) {
   CHECK(checker(g.colour.l, 4) < 0.25 * checker(p.l, 1));
 }
 
+// Every map laid side by side with itself shows no seam. The step over the border says nothing
+// alone (a joint may lie there), so it is held against the same place grown from the middle of the
+// picture: the source is moved by half its size, and what was the border is then inside.
 TEST(what_tiles_goes_on_tiling) {
-  const bp::Grown g = grown(bricks(), bp::Kind::brick);
-  // The step across the wrapped edge is no more than that at any joint inside, bar the grain.
-  double edge = 0, inner = 0;
-  for (int y = 0; y < g.h; ++y) {
-    double step = 0;
-    for (int x = 0; x < g.w; ++x)
-      step += std::fabs(
-          static_cast<double>(g.height.v[static_cast<size_t>(y * g.w + x)] -
-                              g.height.v[static_cast<size_t>(((y + 1) % g.h) * g.w + x)]));
-    (y == g.h - 1 ? edge : inner) = std::max(y == g.h - 1 ? edge : inner, step);
+  constexpr int kScale = 4;
+  const bp::LabPlanes pictures[] = {bricks(), plate()};
+  const bp::Kind kinds[] = {bp::Kind::brick, bp::Kind::metal};
+  for (int n = 0; n < 2; ++n) {
+    const bp::LabPlanes& p = pictures[n];
+    const int w = p.l.w, h = p.l.h;
+    bp::LabPlanes moved(w, h);
+    for (int y = 0; y < h; ++y)
+      for (int x = 0; x < w; ++x)
+        moved.set(moved.l.index(x, y), p.get(p.l.index((x + w / 2) % w, (y + h / 2) % h)));
+    const bp::Grown at_border = grown(p, kinds[n]), inside = grown(moved, kinds[n]);
+    const bp::Plane* maps[][2] = {
+        {&at_border.colour.l, &inside.colour.l}, {&at_border.colour.a, &inside.colour.a},
+        {&at_border.height, &inside.height},     {&at_border.occlusion, &inside.occlusion},
+        {&at_border.rough, &inside.rough},       {&at_border.metal, &inside.metal}};
+    const char* names[] = {"lightness", "hue", "height", "occlusion", "roughness", "metal"};
+    for (size_t m = 0; m < std::size(maps); ++m) {
+      const bp::Plane &a = *maps[m][0], &b = *maps[m][1];
+      double border = 0, middle = 0;
+      for (int y = 0; y < a.h; ++y) {
+        border += std::fabs(static_cast<double>(a.at(0, y) - a.at(a.w - 1, y)));
+        middle += std::fabs(static_cast<double>(b.at(b.w / 2, y) - b.at(b.w / 2 - 1, y)));
+      }
+      for (int x = 0; x < a.w; ++x) {
+        border += std::fabs(static_cast<double>(a.at(x, 0) - a.at(x, a.h - 1)));
+        middle += std::fabs(static_cast<double>(b.at(x, b.h / 2) - b.at(x, b.h / 2 - 1)));
+      }
+      // The grain falls elsewhere when the picture moves: a fifth either way is its own chance.
+      const double per = 2.0 * kScale * w;
+      const bool same = border / per < 1.2 * middle / per + 0.002;
+      CHECK(same);
+      if (!same)
+        std::printf("  picture %d, %s: steps %.4f over the border, %.4f inside\n", n, names[m],
+                    border / per, middle / per);
+    }
   }
-  CHECK(edge <= 1.15 * inner);
 }

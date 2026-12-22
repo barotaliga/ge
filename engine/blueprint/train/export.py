@@ -19,7 +19,7 @@ import torch
 state = torch.load(sys.argv[1], map_location="cpu", weights_only=True)
 shape, mean = state["shape"], state["mean"]
 names = [n[: -len(".weight")] for n in mean if n.endswith(".weight")]
-assert shape["deep"] == 2 and len(shape["c"]) == 4
+assert len(shape["c"]) == 4 and len(shape["up"]) == 2
 out = b"GEBR" + struct.pack("<9H", 1, *shape["c"], *shape["up"], shape["deep"], len(names))
 for n in names:
     w, b = mean[n + ".weight"].numpy(), mean[n + ".bias"].numpy()

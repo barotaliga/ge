@@ -5,7 +5,9 @@
 Needs PyTorch and NumPy and a C++20 compiler. It compiles the painter (C++) into a library in --out,
 paints textures on every core for as long as it runs, and trains on them with whatever the machine
 has (Metal, CUDA or the CPU). Nothing else goes in: no texture of a game and no photograph. It
-writes --out/last.pt every few minutes and goes on from it when started again.
+writes --out/last.pt every few minutes and goes on from it when started again. With --critic the
+run goes on against the critic (critic.py), which is what makes the drawing crisp: start it on a run
+that has learned the plain way, with its own --out holding a copy of that last.pt.
 
 ge:summary Offline trainer of the blueprint reader: paints, trains, keeps checkpoints
 ge:keywords train trainer reader pytorch metal cuda painter synthetic checkpoint blueprint
@@ -28,6 +30,7 @@ import torch.nn.functional as F
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+from critic import Critic, critic_loss, reader_loss, seen_by  # noqa: E402
 from net import KINDS, Reader  # noqa: E402
 
 SMALL, SIDE = 64, 512
@@ -38,7 +41,7 @@ def painter_library(out):
     lib = os.path.join(out, "libpaint.so")
     sources = [HERE + "/painter_c.cpp"]
     for d in ("blueprint", "blueprint/painter", "core/libm"):
-        sources += [f for f in glob.glob(f"{ENGINE}/{d}/*.cpp") if not f.endswith("/reader.cpp")]
+        sources += [f for f in glob.glob(f"{ENGINE}/{d}/*.cpp") if os.path.basename(f) not in ("reader.cpp", "draw.cpp")]
     headers = glob.glob(ENGINE + "/blueprint/**/*.hpp", recursive=True)
     if not os.path.exists(lib) or os.path.getmtime(lib) < max(map(os.path.getmtime, [*sources, *headers, __file__])):
         cxx = os.environ.get("CXX", "c++")
@@ -122,19 +125,26 @@ def loss_of(out, kinds, fine, kind):
     parts["edge"] = 4 * ((e - torch.roll(e, 1, 3)).abs().mean() + (e - torch.roll(e, 1, 2)).abs().mean())
     parts["light"] = 1.0 * (out[:, 3] - fine[:, 3]).abs().mean()
     z, zt = out[:, 4:5], fine[:, 4:5]
+    # Slopes at every size, squashed so a cliff counts once. Half by distance squared: where the
+    # picture leaves a bump in doubt, distance alone would have the reader draw none.
     slope = 0
-    for k in (1, 2, 4, 8):
+    for k in (1, 2, 4, 8, 16):
         a, b = (z, zt) if k == 1 else (F.avg_pool2d(z, k), F.avg_pool2d(zt, k))
         gain = 8.0 / k
         for axis in (2, 3):
             ga, gb = (a - torch.roll(a, 1, axis)) * gain, (b - torch.roll(b, 1, axis)) * gain
-            slope = slope + (ga / torch.sqrt(1 + ga * ga) - gb / torch.sqrt(1 + gb * gb)).abs().mean()
-    parts["slope"] = 0.5 * slope
+            miss = ga / torch.sqrt(1 + ga * ga) - gb / torch.sqrt(1 + gb * gb)
+            slope = slope + 0.3 * miss.abs().mean() + 1.0 * (miss * miss).mean()
+    parts["slope"] = slope
     parts["normal"] = 1.0 * (normal_of(z) - normal_of(zt)).abs().mean()
     parts["rough"] = 0.5 * (out[:, 5] - fine[:, 5]).abs().mean()
     parts["metal"] = 0.3 * (out[:, 6] - fine[:, 6]).abs().mean()
     parts["kind"] = 0.03 * F.cross_entropy(kinds, kind.long())
-    return sum(parts.values()), parts
+    total = sum(parts.values())
+    with torch.no_grad():  # shown, not learned from: how like the true slopes these are, 1 the same
+        a, b = normal_of(F.avg_pool2d(z, 4) / 4), normal_of(F.avg_pool2d(zt, 4) / 4)
+        parts["alike"] = (a * b).mean() / ((a * a).mean() * (b * b).mean()).sqrt().clamp_min(1e-9)
+    return total, parts
 
 
 def main():
@@ -144,16 +154,17 @@ def main():
     p.add_argument("--batch", type=int, default=16)
     p.add_argument("--pool", type=int, default=1500, help="textures kept in memory, 3.7 MB each")
     p.add_argument("--workers", type=int, default=max(2, (os.cpu_count() or 4) - 2))
-    p.add_argument("--rate", type=float, default=8e-4)
+    p.add_argument("--rate", type=float, default=1.2e-3)
     p.add_argument("--steps", type=int, default=200000, help="the length of the learning rate's fall")
     p.add_argument("--wide", type=float, default=1.0, help="the network's width")
+    p.add_argument("--critic", type=float, default=0, help="the critic's weight, 0.03 or so; 0 trains without it")
     p.add_argument("--device", default="mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
     a = p.parse_args()
     a.out = os.path.expanduser(a.out)
     os.makedirs(a.out, exist_ok=True)
     keep = os.path.join(a.out, "last.pt")
     w = lambda *c: tuple(int(round(x * a.wide / 8)) * 8 for x in c)  # noqa: E731
-    shape = dict(c=w(48, 64, 96, 128), up=w(48, 24), deep=2)
+    shape = dict(c=w(56, 64, 80, 96), up=w(48, 24), deep=3)
     step, state = 0, None
     if os.path.exists(keep):
         state = torch.load(keep, map_location="cpu", weights_only=True)
@@ -164,6 +175,14 @@ def main():
         net.load_state_dict(state["net"]), mean.load_state_dict(state["mean"]), opt.load_state_dict(state["opt"])
     else:
         mean.load_state_dict(net.state_dict())
+    critic = None
+    if a.critic > 0:
+        critic = Critic().to(a.device)
+        judge = torch.optim.Adam(critic.parameters(), 2e-4, betas=(0.5, 0.99))
+        if state and "critic" in state:
+            critic.load_state_dict(state["critic"]), judge.load_state_dict(state["judge"])
+        else:  # a fresh fall of the learning rate, from a gentler start
+            step = 0
     print(f"{sum(x.numel() for x in net.parameters())} weights on {a.device}, from step {step}", flush=True)
     pool = Pool(painter_library(a.out), a.pool, a.workers, 1000003 * (step + 1))
     rng = np.random.default_rng(step)
@@ -171,7 +190,10 @@ def main():
     sums, count = {}, 0
 
     def save():
-        torch.save(dict(shape=shape, step=step, net=net.state_dict(), mean=mean.state_dict(), opt=opt.state_dict()), keep + ".new")
+        all_of = dict(shape=shape, step=step, net=net.state_dict(), mean=mean.state_dict(), opt=opt.state_dict())
+        if critic:
+            all_of.update(critic=critic.state_dict(), judge=judge.state_dict())
+        torch.save(all_of, keep + ".new")
         os.replace(keep + ".new", keep)
 
     while time.time() - start < a.minutes * 60 and step < a.steps:
@@ -180,6 +202,17 @@ def main():
         small, fine, kind, hint = (torch.from_numpy(x).to(a.device) for x in pool.batch(rng, a.batch))
         out, kinds = net(small.contiguous(memory_format=torch.channels_last), hint)
         loss, parts = loss_of(out, kinds, fine.float(), kind)
+        if critic:
+            side = SIDE // 2
+            corner = rng.integers(0, SIDE - side + 1, 2) // 8 * 8
+            real, fake = (seen_by(m, small, normal_of, corner, side) for m in (fine.float(), out))
+            told = critic_loss(critic, real, fake.detach())
+            judge.zero_grad(set_to_none=True)
+            told.backward()
+            judge.step()
+            fooled, unlike = reader_loss(critic, real, fake)
+            loss = loss + a.critic * min(1, (step + 1) / 1000) * (fooled + 4 * unlike)
+            parts.update(told=told, fooled=fooled, unlike=unlike)
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
