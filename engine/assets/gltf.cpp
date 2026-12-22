@@ -127,6 +127,7 @@ void slerp(const float a[4], const float b[4], float f, float out[4]) {
 void sample_channel(const cgltf_animation_sampler& s, int n, float t, float out[4]) {
   const cgltf_accessor* in = s.input;
   const cgltf_accessor* val = s.output;
+  if (in == nullptr || val == nullptr) return;
   const auto keys = static_cast<cgltf_size>(in->count);
   const bool cubic = s.interpolation == cgltf_interpolation_type_cubic_spline;
   // Key k's value (cubic: the middle of its in-tangent, value, out-tangent triplet).
@@ -193,6 +194,7 @@ void sample_channel(const cgltf_animation_sampler& s, int n, float t, float out[
 // cubic key three runs of n: in-tangents, values, out-tangents).
 void sample_weights(const cgltf_animation_sampler& s, size_t n, float t, float* out) {
   const cgltf_accessor* in = s.input;
+  if (in == nullptr) return;
   const auto keys = static_cast<cgltf_size>(in->count);
   if (keys == 0 || n == 0) return;
   const bool cubic = s.interpolation == cgltf_interpolation_type_cubic_spline;

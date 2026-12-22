@@ -19,7 +19,6 @@ namespace libm = core::libm;
 
 namespace {
 
-constexpr float kPi = 3.14159265f;
 constexpr float kWrap = 0.25f;        // light.cpp's
 constexpr float kRoughLeast = 0.08f;  // skin_material.wgsl's kSkinRoughLeast
 

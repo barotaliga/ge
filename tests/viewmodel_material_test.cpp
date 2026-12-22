@@ -137,7 +137,7 @@ TEST(metal_shows_its_colour_in_what_it_reflects_and_occlusion_spares_the_lamps) 
 TEST(a_material_is_drawn_as_one_only_when_asked) {
   const vm::HeldModel m = vm::held_from_model(plate());
   const float black[3] = {0, 0, 0};
-  float shown[2];
+  float shown[2] = {0, 0};
   for (const bool material : {false, true}) {
     vm::ViewTarget t = vm::make_target(8, 8, 1, black);
     vm::DrawLit d;
