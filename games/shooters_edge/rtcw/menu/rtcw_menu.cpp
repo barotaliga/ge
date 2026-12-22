@@ -72,6 +72,11 @@ constexpr Control kKeys[] = {
     {"savegame quicksave", "Quicksave", "Misc"},
     {"loadgame quicksave", "Quickload", "Misc"},
     {"kill", "Cyanide", "Misc"},
+    {"+dropweapon", "Drop Weapon", "Match"},
+    {"OpenLimboMenu", "Side and Class", "Match"},
+    {"mp_QuickMessage", "Quick Message", "Match"},
+    {"vote yes", "Vote Yes", "Match"},
+    {"vote no", "Vote No", "Match"},
 };
 
 constexpr Choice kHints[] = {
@@ -159,6 +164,16 @@ constexpr Entry kRows[] = {
      .needs = "cg_cursorHints",
      .target = Target::client,
      .choices = kHints},
+    {.page = "view",
+     .id = "cg_drawCrosshair",
+     .text = "CROSSHAIR",
+     .kind = ItemKind::slider,
+     .hint = "One of the game's ten marks; none at the left.",
+     .needs = "cg_drawCrosshair",
+     .target = Target::client,
+     .min = 0,
+     .max = 10,
+     .step = 1},
     {.page = "view",
      .id = "cg_crosshairSize",
      .text = "CROSSHAIR SIZE",
