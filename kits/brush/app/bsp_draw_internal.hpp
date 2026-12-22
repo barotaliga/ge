@@ -101,13 +101,16 @@ inline bool tele_window_on(const BspDraw& d) {
 // The liquids drawn here see-through, a bit a Kind.
 inline uint32_t see_through_liquids(const Options& o) {
   uint32_t kinds = 0;
-  for (Kind k : {kWarp, kTele, kWater, kSlime, kLava})
+  for (Kind k : {kWarp, kTele, kWater, kSlime, kLava, kWaterFall, kSlimeFall, kLavaFall})
     if (drawn_here(o, k) && (see_through(o, k) || own_alpha(o, k))) kinds |= 1u << k;
   return kinds;
 }
 // The kinds seen through because their map draws them so (Texture::alpha).
 inline constexpr uint32_t kGlassKinds =
     1u << kGlass | 1u << kGlassThin | 1u << kWarpGlass | 1u << kWarpGlassThin;
+
+// The liquids' standing faces, which few maps have.
+inline constexpr uint32_t kFallKinds = 1u << kWaterFall | 1u << kSlimeFall | 1u << kLavaFall;
 
 // Whether the see-through pass runs: a see-through liquid, or a map with windows (kGlass) or
 // see-through warped faces (kWarpGlass).
@@ -120,13 +123,12 @@ inline bool display_blend(const BspDraw& d) {
 }
 
 inline bool see_through_pass(const BspDraw& d) {
-  if (see_through_liquids(d.options) != 0) return true;
+  const uint32_t liquids = see_through_liquids(d.options);
+  if ((liquids & ~kFallKinds) != 0) return true;
   for (Kind k : {kGlass, kGlassThin, kWarpGlass, kWarpGlassThin})
     if (d.range[k][1] > 0) return true;
   for (Kind k : {kWaterFall, kSlimeFall, kLavaFall})
-    if (d.range[k][1] > 0 && drawn_here(d.options, k) &&
-        (see_through(d.options, k) || own_alpha(d.options, k)))
-      return true;
+    if (d.range[k][1] > 0 && (liquids & 1u << k) != 0) return true;
   return false;
 }
 
