@@ -1,5 +1,5 @@
 // A Quake III Arena 2D material's stages drawn as layers (games/shooters_edge/q3/client/
-// q3_hud_stages.hpp; the pure parts are held by gen3_stages_test): the boxes a layered picture
+// q3_hud_draw.hpp; the pure parts are held by gen3_stages_test): the boxes a layered picture
 // draws through the game's art: their modes, light, slides and turns, inside
 // the picture's square.
 //
@@ -12,7 +12,6 @@
 
 #include "check.hpp"
 #include "shooters_edge/q3/client/q3_hud_draw.hpp"
-#include "shooters_edge/q3/client/q3_hud_stages.hpp"
 
 namespace {
 
@@ -36,11 +35,11 @@ TEST(a_layered_picture_draws_each_stage_as_its_box_inside_its_square) {
   art.white_gain = 2;
   art.seconds = 0.5;
   cl::Q3HudPicture pic;
-  cl::Q3HudStage darken;  // a filter: what is below scaled, its colour before the screen's lift
+  ge::gen3::Stage darken;  // a filter: what is below scaled, its colour before the screen's lift
   darken.image = grey(8, 8);
   darken.blend = ui::Blend::multiply;
   darken.colour = br::ColourFrom::identity;
-  cl::Q3HudStage pulse;  // added light riding a wave
+  ge::gen3::Stage pulse;  // added light riding a wave
   pulse.image = grey(8, 8);
   pulse.blend = ui::Blend::plus;
   pulse.colour = br::ColourFrom::wave;
@@ -49,7 +48,7 @@ TEST(a_layered_picture_draws_each_stage_as_its_box_inside_its_square) {
   slide.kind = br::MoveKind::scroll;
   slide.scroll[1] = 0.2F;
   pulse.moves.push_back(slide);
-  cl::Q3HudStage spin;  // a held picture turning, its box kept inside the square
+  ge::gen3::Stage spin;  // a held picture turning, its box kept inside the square
   spin.image = grey(8, 8);
   spin.blend = ui::Blend::plus;
   spin.clamp = true;
