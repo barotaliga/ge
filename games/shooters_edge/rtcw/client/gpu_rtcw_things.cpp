@@ -1,7 +1,7 @@
 // The characters, items and furniture of a level's scene as meshes (gpu_rtcw_things.hpp).
 //
 // ge:summary Figures read, posed, lit and placed; models by number; the room they take at most
-// ge:keywords rtcw return-to-castle-wolfenstein things RtcwThings figures posed lit models room
+// ge:keywords rtcw return-to-castle-wolfenstein things figures posed lit models room
 // ge:skill render
 // ge:test tests/rtcw_scene_test.cpp
 #include "shooters_edge/rtcw/client/gpu_rtcw_things.hpp"

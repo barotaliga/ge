@@ -26,7 +26,7 @@
 // - **Numbers.** The server's own game keeps the campaign's type numbers in both releases; a
 //   multiplayer client's are told apart by `wire`.
 //
-// ge:summary A Return to Castle Wolfenstein frame sorted for a drawer: figures, models, brush models
+// ge:summary A Return to Castle Wolfenstein frame for a drawer: figures, models, brushes, trails
 // ge:keywords rtcw return-to-castle-wolfenstein scene rtcw_scene rtcw_scene_book entities figures
 // ge:keywords items missiles movers doors brush-models look-list model-list client
 // ge:skill render
