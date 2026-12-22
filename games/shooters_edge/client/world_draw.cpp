@@ -752,8 +752,13 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
       for (gr::Particle& q : f.lit_births)
         if (q.grow <= 0) q.opacity = std::min(q.opacity, 1.0f) * effects::kClassicSquareOpacity;
     for (gr::Particle& q : f.lit_births) {
-      if (q.grow <= 0 || q.kelvin != 0) continue;
       const double at[3] = {q.p[0], q.p[1], q.p[2]};
+      if (q.kelvin > 0 && q.albedo > 0) {  // an ember: ash in the room's light once it is cold
+        float lit[3];
+        gas_light_at(f, at, lit);
+        q.albedo *= std::min((lit[0] + lit[1] + lit[2]) / 3, 1.0f);
+      }
+      if (q.grow <= 0 || q.kelvin != 0) continue;
       const gr::BlastLight l = light_at(f, at);
       for (int k = 0; k < 3; ++k)
         q.tint[k] *= q.albedo * (l.lit[k] + kOpenWhites * static_cast<float>(l.sky));

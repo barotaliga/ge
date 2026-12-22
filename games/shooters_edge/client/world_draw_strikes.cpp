@@ -12,8 +12,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdio>
-#include <cstdlib>
 
 #include "brush/light_probe.hpp"
 #include "brush/srgb.hpp"
@@ -124,13 +122,7 @@ void prepare_world_strikes(ge::gpu::Device& d, WorldDraw& f, const FxFrame& fx,
       if (f.has_map) ge::brush::light_below(f.probe, f.scene.map, p, rgb);
       for (int k = 0; k < 3; ++k) s.light[k] = 2 * rgb[k];
     }
-    const float e0[3] = {s.light[0], s.light[1], s.light[2]};
     as_faces_lit(f, s.wall, s.light);
-    if (std::getenv("GE_TEMP_HIT") != nullptr)
-      std::fprintf(stderr, "TEMP hit tex=%s wall=%.4f,%.4f,%.4f luxel/128=%.3f,%.3f,%.3f light=%.3f,%.3f,%.3f gain=%.3f bright=%.3f\n",
-                   hit.texture < f.scene.map.textures.size() ? std::string(f.scene.map.textures[hit.texture].name).c_str() : "?",
-                   s.wall[0], s.wall[1], s.wall[2], e0[0], e0[1], e0[2], s.light[0], s.light[1], s.light[2],
-                   f.bsp.options.painted_gain, f.bsp.options.brightness);
     lamps_from(f, s.at, s.normal, s.toward);
     gr::add_strike(f.strikes, s);
   }
