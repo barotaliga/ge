@@ -51,7 +51,8 @@
 //                            placed, and true, or false to be drawn as the server sent them
 //
 // ge:summary The window's join of a third-generation game's server, over the kit's client end:
-// ge:summary start, step, stop, the settings told, the recording read, the menu's stand, the packets counted
+// ge:summary start, step, stop, the settings told, the recording read, the menu's stand,
+// ge:summary the packets counted
 // ge:keywords gen3-remote gen3_remote_start gen3_remote_step gen3_remote_stop gen3remotegame
 // ge:keywords remote-client connect join-server hooks usercmd growing-recording lagometer
 // ge:keywords menupause menu-stand activeaction com_errormessage gen3_remote_settings

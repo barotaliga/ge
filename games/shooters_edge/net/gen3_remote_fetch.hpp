@@ -18,7 +18,8 @@
 // the kit's client end over the game's own end game.
 //
 // ge:summary A joined third-generation game's packs and map fetched, kept and told: the
-// ge:summary connection's downloads, map packs, map repositories, the loading foot and the connecting screen
+// ge:summary connection's downloads, map packs, map repositories, the loading foot,
+// ge:summary the connecting screen
 // ge:keywords gen3-remote packs download cl_allowdownload donedl keep_pack map-pack sv_mappack
 // ge:keywords sv_maprepo cl_map_repo cl_downloadname gen3_window_packs gen3_kept_pack_name
 // ge:keywords gen3_repo_start gen3_ask_packs loading-foot join-shown
