@@ -45,8 +45,10 @@ void SavePictures::dress(ge::ui::Menu& menu, const Host& host,
       if (i >= slots.size()) continue;  // BACK, a gap
       it.picture = nullptr;
       if (i >= host.saves.size() || host.saves[i].empty()) continue;
-      for (const std::string& name : names_of(it.id, host.saves[i]))
-        if ((it.picture = picture(name, *files)) != nullptr) break;
+      for (const std::string& name : names_of(it.id, host.saves[i])) {
+        it.picture = picture(name, *files);
+        if (it.picture != nullptr) break;
+      }
     }
   }
 }
