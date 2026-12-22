@@ -25,3 +25,16 @@ TEST(the_blackbody_reddens_as_it_cools) {
   CHECK(table[r::kBlackbodyRows - 1][3] == 1.0f);
   for (uint32_t i = 1; i < r::kBlackbodyRows; ++i) CHECK(table[i][3] > table[i - 1][3]);
 }
+
+// The last few temperatures are kept: whatever was asked in between, a temperature gives its bits.
+TEST(a_temperature_gives_the_same_bits_whatever_was_asked_before) {
+  const r::Blackbody first = r::blackbody(1900);
+  const double cd = r::blackbody_cd(1900);
+  for (int pass = 0; pass < 2; ++pass) {
+    for (int i = 0; i < 20; ++i) CHECK(r::blackbody_cd(1901 + i) > r::blackbody_cd(1900 + i));
+    const r::Blackbody again = r::blackbody(1900);
+    for (int c = 0; c < 3; ++c) CHECK_BITS(again.rgb[c], first.rgb[c]);
+    CHECK_BITS(again.luminance, first.luminance);
+    CHECK_BITS(r::blackbody_cd(1900), cd);
+  }
+}

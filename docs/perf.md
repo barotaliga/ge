@@ -210,6 +210,19 @@ look is at 45 dB under dm3's water and 60 dB and up in every other view but one 
 | Where a texel's four neighbours lie together in the atlas, the sampler blends them, not four loads | `bsp.wgsl` |
 | The figures' shadows look only at the map's lights with a figure in the way, and ask about pools once a pixel, only when a light lies in one | `bsp.wgsl`, `bsp_draw_prepare.cpp` |
 
+### The colour of fire
+
+`render::blackbody` integrates Planck's law over 401 wavelengths, and every flame and live blast
+asked for it anew each frame: about 29% of the main thread's time in Quake III's four on the M3 Max
+(`se-timedemo --look=modern --size=480,270`, sampled). The same bits come back (compared over 8,000
+temperatures from 150 to 45,000 K; the container's release build, one call):
+
+| Change | One temperature | Where |
+| --- | --- | --- |
+| What a wavelength gives whatever the temperature worked out once (the observer's weights, Planck's scale) | 35.7 → 5.8 µs | `render/blackbody.cpp` |
+| The last eight temperatures' answers kept: torches share one, and a blast's colour and candela ask for the same | 5.8 → 0.01 µs when it is among them | `render/blackbody.cpp` |
+| A flame's waver worked out without its light's colour | 35.7 µs a flame drawn → none | `render/flame.cpp` |
+
 ## Shooter's Edge's start and map loads
 
 Measured on the M3 Max (Metal), release build, the remastered packs with their enhanced cache, a
