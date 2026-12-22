@@ -138,7 +138,7 @@ BaseGame bind_base_game(ge::console::Cvars& cvars, BaseGame* out) {
          .help = "The folder " + std::string(p.what) + " is installed in: the one holding its " +
                  std::string(p.base_dir) + " folder. Opening the game sets it.",
          .kind = ge::console::CvarKind::text,
-         .values = "\"\": not added (the default); FOLDER: that install"},
+         .values = "\"\": not added (the default); TEXT: the folder it is in"},
         &out->dirs[std::string(p.id)]);
   cvars.bind(
       {.name = std::string(kArtifactsBasedir),

@@ -97,7 +97,10 @@ std::string game_config_text(con::Console& c) {
 }  // namespace
 
 std::string game_config_name(const con::Console& con) {
-  const std::string& scope = con.cvars().scope();
+  return game_config_name(con.cvars().scope());
+}
+
+std::string game_config_name(const std::string& scope) {
   return "config." + (scope.empty() ? std::string("game") : scope) + ".cfg";
 }
 
