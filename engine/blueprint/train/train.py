@@ -85,9 +85,9 @@ class Pool:
             self.kind[slot] = kind
 
     def batch(self, rng, n):
-        while self.made < min(self.size, 64) + 8:
+        while self.made < min(self.size, 64):
             time.sleep(0.1)
-        ready = min(self.made - 8, self.size)
+        ready = max(1, min(self.made - 8, self.size))
         at = rng.integers(0, ready, n)
         self.used += n
         small, fine, kind = self.small[at].copy(), self.fine[at].copy(), self.kind[at].copy()

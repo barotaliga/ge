@@ -249,9 +249,9 @@ void run(lab::Lab& lab) {
   lab.metric("bumps-alike", sum / count, "cosine");
   lab.metric("plain-way", plain_sum / count, "cosine");
   if (sum <= plain_sum)
-    lab.fail(
-        "the grown bumps are no better than lightness taken for height",
-        "look at the sheets, then at engine/blueprint/relief.cpp (read_relief). Skill: textures.");
+    lab.fail("the grown bumps are no better than lightness taken for height",
+             "look at the sheets, then at engine/blueprint/reader.weights and docs/blueprint.md "
+             "(Training the reader). Skill: textures.");
 }
 
 const lab::LabSpec kSpec{
