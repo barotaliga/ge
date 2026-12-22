@@ -363,6 +363,9 @@ SkyColours sky_box_colours(const Scene& scene);
 // `surface`, when set, is asked for each texture `replace` filled, at that picture's size w x h:
 // it fills `rgba` (w x h x 4) with the texture's relief as `Scene::surface` holds it, or returns
 // false for a flat one.
+//
+// Both are asked for several textures at once, from several threads: what `user` points at is
+// only read, or guards itself.
 struct TextureSource {
   bool (*replace)(void* user, std::string_view name, uint32_t w, uint32_t h,
                   std::span<const uint8_t> indexed, std::span<const uint8_t> palette,

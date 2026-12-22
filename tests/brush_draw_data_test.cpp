@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -586,19 +587,24 @@ TEST(a_38_map_s_liquid_and_sky_are_never_replaced) {
   ba::Pack pack;
   pack.bytes = map;
   pack.files.push_back({"maps/kinds.bsp", 0, uint32_t(map.size())});
-  std::vector<std::string> asked;
+  struct Asked {  // from several threads at once
+    std::mutex lock;
+    std::vector<std::string> names;
+  } asked;
   ba::TextureSource source;
   source.pictures = &pics;
   source.user = &asked;
   source.replace = [](void* user, std::string_view name, uint32_t, uint32_t,
                       std::span<const uint8_t>, std::span<const uint8_t>, std::vector<uint8_t>*) {
-    static_cast<std::vector<std::string>*>(user)->emplace_back(name);
+    Asked& a = *static_cast<Asked*>(user);
+    const std::lock_guard<std::mutex> held(a.lock);
+    a.names.emplace_back(name);
     return false;
   };
   ba::Scene s;
   CHECK_MSG(ba::load_scene(pack, "maps/kinds.bsp", grey_palette(), &s, &error, source), error);
   bool water = false, sky = false, metal = false;
-  for (const std::string& n : asked) {
+  for (const std::string& n : asked.names) {
     water = water || n.find("water1") != std::string::npos;
     sky = sky || n.find("sky1") != std::string::npos;
     metal = metal || n == "fixture/metal";
