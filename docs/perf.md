@@ -546,6 +546,14 @@ in them did work the picture never showed:
 - **The air round a flame.** Most of a flame's bounding sphere is empty, and each of a ray's 14 steps
   there drew the spine's sway (four hashes) before it was told so; the sway's widest is now tested
   first.
+- **The smoke of a blast that fills the view.** Every pixel of a ball worked out the sun and the sky
+  on it, the eye's exposure and the fire's light at its heart, one answer for the whole ball, and
+  every pixel of a puff or a speck its heat's light and the sky's: the vertices do it now, once a
+  quad. Each step in the smoke read the billows twice more toward the sun even in a closed room,
+  where no sun comes in, and looked up the light of fire that had gone out: both are left out. On the
+  container's software adapter at 960x540, a ball near the eye in a closed room took 69 to 49 ms at
+  half a second and 68 to 49 ms at one and a half (the frame less the same frame without it); in the
+  open, about the same as before.
 - **The air over lava and slime.** `liquid.air` was a pass of its own over the surfaces' three
   targets, opened even with no air to draw; it draws on in the `liquid` pass now, whose time holds
   both.
