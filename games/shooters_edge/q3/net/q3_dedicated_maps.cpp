@@ -32,14 +32,6 @@ bool drop_bot(Game& g, int n, const char* why) {
   return true;
 }
 
-// Whether `slot` is the player on this machine, whose window started the server: a kick passes
-// them by, and one that named them tells everyone so (`all` passes them by quietly).
-bool host_player(const Q3ServerSlot& slot, bool all, Game& g) {
-  if (!q3_this_machine(slot.address)) return false;
-  if (!all) sv::q3_send(*g.serve.game, -1, "print \"Cannot kick host player\n\"");
-  return true;
-}
-
 void say_lines(Game& g, std::string_view text) {
   for (size_t at = 0; at < text.size();) {
     const size_t stop = std::min(text.find('\n', at), text.size());
@@ -79,70 +71,30 @@ std::unique_ptr<Q3ServeLevel> read_map(const Game& g, const std::string& name, s
   return level;
 }
 
-// The settings only the server writes: what map file it holds and whether a match runs.
-void told_state(Game& g) {
-  const auto tell = [&g](const char* name, const std::string& value) {
-    g.cvars.set(name, value, con::Source::code);
-  };
-  tell("sv_mapchecksum", g.level ? std::to_string(g.level->file_checksum) : std::string());
-  tell("sv_running", g.serve.running ? "1" : "0");
-}
-
-// The level's map played out of its map pack (genres/shooter/map_pack_slot.hpp), when nothing the
-// server mounted holds the map: a zip pack is listed last under its alias in the game folder's
-// top (q3_packs.hpp), wanted, so a client that lacks it fetches it and mounts it as its own; our
-// client is told its path too (`sv_mapPack`) and keeps it beside the map. A pack of another kind
-// is no pack to a client of this game, and is not told.
-void tell_map_pack(Game& g, ge::gen3::PackList& list, const std::string& map) {
-  list.map_pack.clear();
-  std::string file = "maps/" + map + ".bsp";
-  for (char& c : file) c = char(std::tolower(uint8_t(c)));
-  if (ge::vfs::find(g.files.vfs, file) != nullptr) return;
-  const gc::content::MapPackOpen open = gc::content::open_map_pack_of(g.files);
-  if (open.map != file || open.name.empty()) return;
-  std::vector<uint8_t> store;
-  const std::span<const uint8_t> bytes = gc::content::find_file(g.files, open.name, store);
-  const std::string folder = g.mod.empty() ? std::string(g.content->base_dir) : g.mod;
-  ge::gen3::Pack pack;
-  if (!q3_pack_of_zip(ge::gen3::map_pack_alias(folder, map), bytes, pack)) return;
-  pack.wanted = true;
-  const std::string alias = pack.name + ".pk3";
-  auto kept = std::find_if(g.map_packs.begin(), g.map_packs.end(),
-                           [&](const auto& p) { return p.first == alias; });
-  if (kept == g.map_packs.end())
-    g.map_packs.emplace_back(alias, std::vector<uint8_t>(bytes.begin(), bytes.end()));
-  else if (!std::equal(bytes.begin(), bytes.end(), kept->second.begin(), kept->second.end()))
-    kept->second.assign(bytes.begin(), bytes.end());
-  list.map_pack = open.name;
-  list.packs.push_back(std::move(pack));
+// The packs clients are told for the level on `map`, and whether they must prove them.
+void tell_packs(Game& g, const std::string& map) {
+  const std::string_view base = g.content->base_dir;
+  gen3_tell_packs(
+      g.told_packs,
+      {.game = kQ3PackGame,
+       .base = base,
+       .folder = g.mod.empty() ? base : std::string_view(g.mod),
+       .map = map,
+       .read = g.read,
+       .pure = g.set.pure,
+       .sends = g.set.sends,
+       .map_repo = g.repo_told,
+       .unchecked =
+           "No pk3 under the game folder holds the game's two programs (vm/cgame.qvm and "
+           "vm/ui.qvm), so clients' files are not checked. Set sv_pure 0 to say so yourself."},
+      g.files, g.serve.host.end.packs, g.said);
+  if (!g.serve.host.end.pack_bytes)
+    g.serve.host.end.pack_bytes = [game = &g](std::string_view name) {
+      return gen3_told_bytes(game->told_packs, game->files, name);
+    };
 }
 
 // `fresh` served to whoever is in; the level before it is let go once the match has left it.
-// The packs clients are told for the level on `map`, and whether they must prove them.
-void tell_packs(Game& g, const std::string& map) {
-  ge::gen3::PackList& list = g.serve.host.end.packs;
-  list.packs = q3_packs_mounted(g.files.vfs);
-  q3_packs_want_read(list.packs, g.files.vfs, map, g.read, g.content->base_dir);
-  list.sends = g.sends;
-  list.pure = g.pure && ge::gen3::packs_checkable(list.packs);
-  if (g.pure && !list.pure && !g.pure_said) {
-    g.pure_said = true;
-    g.said.emplace_back(
-        "No pk3 under the game folder holds the game's two programs (vm/cgame.qvm and "
-        "vm/ui.qvm), so clients' files are not checked. Set sv_pure 0 to say so yourself.");
-  }
-  tell_map_pack(g, list, map);
-  list.map_repo = g.repo_told;
-  if (!g.serve.host.end.pack_bytes) {
-    Game* game = &g;
-    g.serve.host.end.pack_bytes = [game](std::string_view name) -> std::span<const uint8_t> {
-      for (const auto& [alias, bytes] : game->map_packs)
-        if (ge::vfs::same_name(alias, name)) return bytes;
-      return ge::gen3::pack_file(game->files.vfs, name);
-    };
-  }
-}
-
 bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
   g.cvars.apply_latched();
   g.serve.host.end.game_folder = g.mod;
@@ -152,14 +104,14 @@ bool serve_level(Game& g, std::unique_ptr<Q3ServeLevel> fresh) {
   g.serve.game->set.keeps_log = !g.log.name.empty();  // the file is opened as the match logs
   g.read.clear();  // the level's packs are those it reads from here on
   tell_packs(g, fresh->name);
-  g.serve.config.frame_ms = std::clamp(1000 / std::max(g.fps, 1), 8, 100);
+  g.serve.config.frame_ms = std::clamp(1000 / std::max(g.set.fps, 1), 8, 100);
   const bool started = q3_serve_start(g.serve, *fresh);
   if (!g.read.empty()) {  // what the rules read as the level began: told with the level
     tell_packs(g, fresh->name);
     q3_serve_settings_told(g.serve);
   }
   g.level = std::move(fresh);
-  told_state(g);
+  ge::gen3::server_state_told(g.cvars, g.serve.running, std::to_string(g.level->file_checksum));
   g.maps_served++;
   if (started) g.said.push_back("Serving the map " + g.level->name + ".");
   return started;
@@ -241,14 +193,12 @@ std::string text_of(const Game& g, std::string_view name) {
 // A match ended: the rotation's next map, else whatever the rules' `nextmap` line comes to (a
 // map named, a config's chain of its own settings run by `vstr`, gen3/lines.hpp), else this one.
 void next_map(Game& g) {
-  if (!g.rotation.empty()) {
-    const std::string name = g.rotation[g.rotation_at % g.rotation.size()];
-    g.rotation_at++;
-    const auto change = [name](Game& in) {
-      if (!change_map(in, name)) same_map(in);
+  if (const std::string following = ge::gen3::rotation_next(g.rotation); !following.empty()) {
+    const auto change = [following](Game& in) {
+      if (!change_map(in, following)) same_map(in);
     };
-    if (repo_waits(g, name, change)) return;  // the change waits on its map
-    if (change_map(g, name)) return;
+    if (repo_waits(g, following, change)) return;  // the change waits on its map
+    if (change_map(g, following)) return;
   } else {
     const uint64_t before = g.maps_served;
     g.closing = true;
@@ -261,27 +211,6 @@ void next_map(Game& g) {
     if (g.maps_served != before || g.repo_then) return;  // changed, or waits on its map
   }
   same_map(g);
-}
-
-void set_or_say(Game& g, const con::Cvar& setting, const std::vector<std::string>& words,
-                size_t value_at) {
-  if (words.size() <= value_at) {
-    g.said.push_back(setting.name + " is \"" + setting.value + "\"");
-    return;
-  }
-  const std::string name = setting.name;
-  g.cvars.set(name, words[value_at], con::Source::local);
-  if (const con::Cvar* now = g.cvars.find(name); now != nullptr && now->has_latched)
-    g.said.push_back(name + " will be \"" + now->latched + "\" from the next map on.");
-}
-
-// THE SERVER EMPTIED: every client let go with `told` as the last word. A server of ours always
-// holds a map, so it stays up on this one for whoever comes next.
-void empty_server(Game& g, const std::string& told) {
-  Q3ServerEnd& end = g.serve.host.end;
-  for (size_t n = 0; n < end.slots.size(); n++)
-    if (end.slots[n].state >= Q3SlotState::connected) q3_server_drop(end, int(n), told);
-  g.said.push_back("Everyone was let go: " + told);
 }
 
 // Words `from` on as one value, a space between.
@@ -298,31 +227,27 @@ bool run_own(Game& g, std::string_view line) {
   ge::gen3::line_words(line, words);
   if (words.empty()) return true;
   const std::string& word = words[0];
-  const bool single = ge::gen3::same_word(word, "spmap") || ge::gen3::same_word(word, "spdevmap");
-  if (single || ge::gen3::same_word(word, "map") || ge::gen3::same_word(word, "devmap")) {
-    if (words.size() < 2) {
+  if (ge::gen3::MapLine asked; ge::gen3::read_map_line(words, asked)) {
+    if (asked.name.empty()) {
       g.said.push_back("The map is " + g.level->name + ". Name another after the word.");
       return true;
     }
-    if (g.closing && ge::gen3::same_word(words[1], g.level->name))
+    if (g.closing && ge::gen3::same_word(asked.name, g.level->name))
       return true;  // the same: no reload
     // Classic remix's part of the line says whose maps there are, so it is set before the map is
     // looked for.
-    for (size_t i = 2; i + 1 < words.size(); i += 2)
-      if (words[i].starts_with("cr_") || words[i].starts_with("fs_basedir_"))
-        g.cvars.set(words[i], words[i + 1], con::Source::local, true);
+    for (const auto& [name, value] : asked.settings)
+      if (name.starts_with("cr_") || name.starts_with("fs_basedir_"))
+        g.cvars.set(name, value, con::Source::local, true);
     // A map the server lacks: fetched from its map repositories first, the line run again then.
-    if (repo_waits(g, words[1], [again = std::string(line)](Game& in) { run_own(in, again); }))
+    if (repo_waits(g, asked.name, [again = std::string(line)](Game& in) { run_own(in, again); }))
       return true;
-    // `cheats 1` among the settings after the map's name asks for `devmap`.
-    bool dev = ge::gen3::same_word(word, "devmap");
-    for (size_t i = 2; i + 1 < words.size() && !single; i += 2)
-      dev = dev || (ge::gen3::same_word(words[i], "cheats") && words[i + 1] == "1");
-    // Settings after the map's name, each with its value, are the match's and are set before it
-    // starts: a launcher's one line, read whole however the lines before it reach the rules.
-    for (size_t i = 2; i + 1 < words.size(); i += 2)
-      if (!ge::gen3::same_word(words[i], "cheats"))
-        g.cvars.set(words[i], words[i + 1], con::Source::local, true);
+    // The single-player words never turn the cheats on here, `cheats 1` after the name or not.
+    const bool single = asked.single, dev = asked.dev && !single;
+    // Settings after the map's name are the match's and are set before it starts: a launcher's one
+    // line, read whole however the lines before it reach the rules.
+    for (const auto& [name, value] : asked.settings)
+      g.cvars.set(name, value, con::Source::local, true);
     // The single-player words play the ladder's game: no warm-up, cheats off (the seats stay the
     // server's, which the core opened). The other words leave it for free for all; each takes
     // effect with the map.
@@ -337,22 +262,17 @@ bool run_own(Game& g, std::string_view line) {
     // only its own (a bot that sat through an earlier match would play it twice); `map` keeps them.
     if (single || dev)
       for (int n = 0; n < 64; n++) drop_bot(g, n, "a new game");
-    if (change_map(g, words[1]) && g.serve.game != nullptr) {
+    if (change_map(g, asked.name) && g.serve.game != nullptr) {
       // Told with the level's settings; the console's own sv_cheats holds on every map.
       g.serve.game->set.cheats = dev || (g.told.cheats != 0 && !single);
       g.map_start_due = !single;  // a ladder's arena seats its own bots
     }
     return true;
   }
-  if (ge::gen3::same_word(word, "heartbeat")) {
-    g.beat_asked = true;
-    return true;
-  }
-  if (ge::gen3::same_word(
-          word,
-          "say")) {  // a chat line to everyone from the console; none said, none sent
-    if (words.size() > 1)
-      q3_server_command(g.serve.host.end, -1, "chat \"console: " + rest_of(words, 1) + "\n\"");
+  g.desk.map = g.level->name;
+  if (ge::gen3::server_line(g.serve.host.end, g.desk, words, g.said)) {
+    if (ge::gen3::same_word(word, "killserver"))  // the server is shut down: the ladder's over
+      g.cvars.set("ui_singleplayeractive", "0", con::Source::code);
     return true;
   }
   if (ge::gen3::same_word(word, "path")) {  // the search path, the source searched first at the top
@@ -377,81 +297,6 @@ bool run_own(Game& g, std::string_view line) {
       g.said.push_back(std::move(row));
     return true;
   }
-  if (ge::gen3::same_word(word, "killserver")) {
-    empty_server(g, "killserver");
-    g.cvars.set("ui_singleplayeractive", "0", con::Source::code);  // the server is shut down
-    return true;
-  }
-  const bool whole_info =
-      ge::gen3::same_word(word, "systeminfo") || ge::gen3::same_word(word, "serverinfo");
-  if (whole_info || ge::gen3::same_word(word, "dumpuser")) {
-    // An info string a key a line: the level's server or system settings, or one player's own.
-    const Q3ServerEnd& end = g.serve.host.end;
-    std::string_view info;
-    if (whole_info) {
-      const bool system = ge::gen3::same_word(word, "systeminfo");
-      info = end.game.strings[size_t(system ? kQ3CsSystemInfo : kQ3CsServerInfo)];
-      g.said.push_back(system ? "System info settings:" : "Server info settings:");
-    } else if (words.size() < 2) {
-      g.said.push_back("dumpuser shows what a player told the server. Name the player.");
-      return true;
-    } else {
-      const std::string wanted = ge::gen3::clean_text(rest_of(words, 1));
-      for (const Q3ServerSlot& slot : end.slots)
-        if (slot.state >= Q3SlotState::connected &&
-            ge::gen3::same_word(ge::gen3::clean_text(slot.name), wanted))
-          info = slot.info;
-      if (info.empty()) {
-        g.said.push_back("No player here is named " + wanted + ".");
-        return true;
-      }
-      g.said.push_back("userinfo");
-      g.said.push_back("--------");
-    }
-    for (size_t at = 0; at < info.size();) {
-      const size_t key = at + 1;
-      const size_t mid = std::min(info.find('\\', key), info.size());
-      const size_t stop = std::min(info.find('\\', mid + 1), info.size());
-      std::string row(info.substr(key, mid - key));
-      row.resize(std::max<size_t>(row.size() + 1, 20), ' ');
-      g.said.push_back(row + std::string(info.substr(std::min(mid + 1, info.size()),
-                                                     stop - std::min(mid + 1, stop))));
-      at = stop;
-    }
-    return true;
-  }
-  if (ge::gen3::same_word(word, "kick")) {  // by name, as a vote asks it; `all` empties the server
-    if (words.size() < 2) {
-      g.said.push_back("kick drops a player by name; clientkick drops one by slot number.");
-      return true;
-    }
-    Q3ServerEnd& end = g.serve.host.end;
-    const bool all = ge::gen3::same_word(words[1], "all");
-    const std::string wanted = ge::gen3::clean_text(rest_of(words, 1));
-    int dropped = 0;
-    for (size_t n = 0; n < end.slots.size(); n++) {
-      const Q3ServerSlot& slot = end.slots[n];
-      if (slot.state < Q3SlotState::connected) continue;
-      if (!all && !ge::gen3::same_word(ge::gen3::clean_text(slot.name), wanted)) continue;
-      if (host_player(slot, all, g)) {
-        dropped++;
-        continue;
-      }
-      q3_server_drop(end, int(n), "was kicked");
-      dropped++;
-    }
-    const bool all_bots = ge::gen3::same_word(words[1], "allbots");
-    for (int n = 0; n < 64; n++) {
-      if (!bot_in(g, n)) continue;
-      const std::string held = ge::gen3::info_get(g.serve.game->user_info[n], "name");
-      if (!all && !all_bots && !ge::gen3::same_word(ge::gen3::clean_text(held), wanted)) continue;
-      drop_bot(g, n);
-      dropped++;
-    }
-    if (dropped == 0 && !all && !all_bots)
-      g.said.push_back("No player here is named " + wanted + ".");
-    return true;
-  }
   if (g.own_bots && ge::gen3::same_word(word, "addbot")) {
     // No name: a bot of the list no one plays yet, at the skill a bot is given when none is
     // named (a skill alone picks one: q3/bots/q3_module.cpp).
@@ -467,47 +312,12 @@ bool run_own(Game& g, std::string_view line) {
   if (ge::gen3::same_word(word, "map_restart")) {
     // A restart in place cannot seat more players or play another game: with either waiting for
     // a map, the map is started again from its file. Otherwise the line is the match's own.
-    bool waits = false;
-    for (const char* name : {"sv_maxclients", "g_gametype"})
-      if (const con::Cvar* held = g.cvars.find(name); held != nullptr) waits |= held->has_latched;
-    if (!waits) return false;
+    if (!ge::gen3::waits_for_map(g.cvars, {"sv_maxclients", "g_gametype"})) return false;
     g.said.push_back("A setting that waits for a map was changed: the map starts again.");
     same_map(g);
     return true;
   }
-  if (ge::gen3::same_word(word, "clientkick") && words.size() > 1) {
-    const int n = int(ge::gen3::read_int(words[1]));
-    Q3ServerEnd& end = g.serve.host.end;
-    const bool client = n >= 0 && size_t(n) < end.slots.size() &&
-                        end.slots[size_t(n)].state >= Q3SlotState::connected;
-    if (client && host_player(end.slots[size_t(n)], false, g)) return true;
-    if (client)
-      q3_server_drop(end, n, "was kicked");
-    else if (!drop_bot(g, n))  // else a bot of the server's own or the mod's
-      g.said.push_back("No client sits in slot " + words[1] + ".");
-    return true;
-  }
-  const bool sets = ge::gen3::same_word(word, "set") || ge::gen3::same_word(word, "seta") ||
-                    ge::gen3::same_word(word, "sets");
-  if (sets && words.size() > 1) {
-    const con::Cvar* setting = g.cvars.find(words[1]);
-    if (words.size() > 2 && (setting == nullptr || words.size() > 3)) {
-      // A setting of the config's own is made here, and a value of several words is one line: a
-      // rotation keeps its lines in them (`set nextmap vstr d2`).
-      std::string value = words[2];
-      for (size_t i = 3; i < words.size(); ++i) value += " " + words[i];
-      g.cvars.set(words[1], value, con::Source::local, true);
-      return true;
-    }
-    if (setting == nullptr) return false;
-    set_or_say(g, *setting, words, 2);
-    return true;
-  }
-  if (const con::Cvar* setting = g.cvars.find(word); setting != nullptr) {
-    set_or_say(g, *setting, words, 1);
-    return true;
-  }
-  return false;
+  return ge::gen3::setting_line(g.cvars, words, g.said);
 }
 
 }  // namespace detail::q3_dedicated
