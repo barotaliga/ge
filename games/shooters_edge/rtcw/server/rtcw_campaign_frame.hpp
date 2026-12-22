@@ -164,12 +164,23 @@ struct RtcwStrike {
 struct RtcwOwnMove {
   gc::RtcwCastAttack move = gc::RtcwCastAttack::kNone;
   int32_t struck = 0;   // its blows so far
+  int32_t act = 0;      // which of his Heinrich does
   bool landed = false;  // from its leap
 };
 
 // How a warrior zombie holds its shield (rtcw_campaign_guard.hpp): rounds hit it; two in three
 // glance off; it is not harmed at all and every round glances off.
 enum class RtcwGuard : uint8_t { kNone, kMost, kWhole };
+
+// What the level keeps of Heinrich (rtcw_campaign_heinrich.hpp; times are ms of level time).
+struct RtcwHeinrich {
+  int32_t stomped_at = 0;
+  int32_t taunted_at = 0;
+  int32_t raised_at = 0;
+  int32_t kills_at = 0;        // dying, he kills the warriors still up again from then on
+  int32_t to_raise = 0;        // the warriors his gesture is still to raise
+  bool spirits_loose = false;  // the level's spirit spawners (`func_bats`, flag 4) are to run
+};
 
 // Its cry as it attacks.
 struct RtcwCry {
@@ -244,6 +255,7 @@ struct RtcwCampaign {
   std::array<RtcwOwnMove, kRtcwWatchSlots> own_moves{};
   std::array<RtcwGuard, kRtcwWatchSlots> guards{};  // the game asks it of a body it would harm
   std::array<RtcwCry, kRtcwWatchSlots> cries{};
+  RtcwHeinrich heinrich;
   int32_t spirits_at = kRtcwNever;  // ms: a zombie last had spirits out
   int32_t guarded_at = kRtcwNever;  // ms: a warrior last raised its shield, or thought of it
   int32_t flushed_at = 0;           // ms: anyone last set about flushing an enemy out
@@ -260,6 +272,7 @@ struct RtcwCampaign {
   std::vector<RtcwUse> uses;
   std::vector<int32_t> alerts;      // things a script's `alertentity` names: used by nobody
   std::vector<RtcwDrop> drops;      // the game puts them in the world and clears them
+  std::vector<int32_t> bursts;      // bodies' slots the game bursts now, and clears
   std::vector<RtcwStrike> strikes;  // the game harms with them after each frame and clears them
 };
 
