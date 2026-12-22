@@ -351,6 +351,7 @@ void far(gl::Lab& lab, std::span<const Figure> two) {
 void lay_along(gl::Shape& s) {
   std::array<double, 3> mid{}, z{0, 0, 1}, y{0, 1, 0};
   std::vector<std::array<double, 3>> p;
+  p.reserve(s.idx.size());
   for (const uint32_t v : s.idx)
     p.push_back({s.pos[size_t{v} * 3], s.pos[size_t{v} * 3 + 1], s.pos[size_t{v} * 3 + 2]});
   if (p.empty()) return;
