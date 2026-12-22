@@ -562,6 +562,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     ba::set_texture_rate(f.bsp, f.scene.map.family == ge::brush::Family::v38 ? 2 : ba::kFrameRate);
     world_look_step(d, f, ba::looks_for(o, f.scene));
     prepare_tele_view(d, f.tele, f.bsp, f.scene, f.layout, f.skypass, f.staged, view, f.w, f.h, o);
+    o.clear_air = ba::air_is_clear(f.staged);
     ba::prepare_bsp(d, f.bsp, view, o);
     prepare_bsp_tris(d, f, view, o);  // r_showtris: the edges of the cull's set
     if (f.materials) {

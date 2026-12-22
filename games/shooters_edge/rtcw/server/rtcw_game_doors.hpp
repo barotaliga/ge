@@ -79,11 +79,34 @@ struct RtcwDoorPart {
   int32_t open_ms = 1, shut_ms = 1;  // how long each way takes
   int32_t wait_ms = 2000;            // at open before shutting; kRtcwDoorStays never
   int32_t key = kRtcwDoorKeyUnset;
-  bool in_use = false;      // opened by a use and not yet shut again
-  int32_t shut_at = 0;      // level ms when an open door starts to shut (0: not set)
-  int32_t user = -1;        // who last had it opened (-1: nobody; only the lead's is known)
-  int32_t leave_until = 0;  // level ms until which characters should not try it
+  bool in_use = false;       // opened by a use and not yet shut again
+  int32_t shut_at = 0;       // level ms when an open door starts to shut (0: not set)
+  int32_t user = -1;         // who last had it opened (-1: nobody; only the lead's is known)
+  int32_t leave_until = 0;   // level ms until which characters should not try it
+  int32_t noise = 0;         // the family its noises come from; 0 none, kRtcwDoorClicks a button
+  bool starts_open = false;  // its two places, and with them its noises, are swapped
   std::string name, team;
+};
+
+inline constexpr int32_t kRtcwDoorClicks = -1;
+
+// What a door says: as it sets out and comes to its end each way, when it is found locked, and
+// all the while it moves.
+enum class RtcwDoorNoise : uint8_t {
+  kOpening,
+  kOpen,
+  kShutting,
+  kShut,
+  kLocked,
+  kOpeningLoop,
+  kShuttingLoop,
+  kCount
+};
+
+struct RtcwDoorHeard {
+  int32_t entity = 0;
+  RtcwDoorNoise noise = RtcwDoorNoise::kOpening;
+  RtcwDoorManner manner = RtcwDoorManner::kPlain;
 };
 
 inline constexpr int32_t kRtcwDoorStays = -1000;
@@ -105,6 +128,7 @@ struct RtcwDoors {
   std::vector<int32_t> moved;    // entities whose paths changed, for the rules to place
   std::vector<RtcwDoorPortal> portals;
   std::vector<RtcwDoorOpened> reached;  // for the rules to set off and clear
+  std::vector<RtcwDoorHeard> heard;     // for the rules to tell and clear
   int32_t refused = 0;                  // uses that hit no door or a locked one
   int32_t opened = 0;                   // doors opened by a use
 };

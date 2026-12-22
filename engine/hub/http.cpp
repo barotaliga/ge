@@ -81,16 +81,39 @@ bool loopback(const gn::Address& a) {
   return a.bytes[15] == 1;
 }
 
-// The sender's address without its port: the operator's proxy's word for it when the hub sits
-// behind one on this machine.
+// A forwarded address, written with or without its port.
+bool forwarded_address(std::string_view text, gn::Address& out) {
+  return gn::parse_address(text, out) || gn::parse_address(std::string(text) + ":0", out) ||
+         gn::parse_address("[" + std::string(text) + "]:0", out);
+}
+
+// Who sent it, as a throttle counts them (net::host_key: no port, which a sender changes at will):
+// the operator's proxy's word for it when the hub sits behind one on this machine.
 std::string sender(const HttpConn& c, const HttpRequest& req) {
-  if (loopback(c.stream.peer) && !req.forwarded_for.empty()) return req.forwarded_for;
-  std::string a = gn::to_string(c.stream.peer);
-  const size_t colon = a.rfind(':');
-  const size_t bracket = a.rfind(']');
-  if (colon != std::string::npos && (bracket == std::string::npos || colon > bracket))
-    a.resize(colon);
-  return a;
+  gn::Address a = c.stream.peer;
+  if (loopback(a) && !req.forwarded_for.empty() && !forwarded_address(req.forwarded_for, a))
+    return req.forwarded_for;
+  return gn::host_key(a);
+}
+
+// The address the nearest proxies vouch for in an `X-Forwarded-For`: each adds the one it was
+// asked from at the end, so what stands before is the sender's own word. The last public one, the
+// operator's own machines passed over; the last when none is public.
+std::string forwarded_sender(std::string_view list) {
+  std::string last;
+  while (!list.empty()) {
+    const size_t comma = list.rfind(',');
+    std::string_view one = comma == std::string_view::npos ? list : list.substr(comma + 1);
+    list = comma == std::string_view::npos ? std::string_view() : list.substr(0, comma);
+    while (!one.empty() && one.front() == ' ') one.remove_prefix(1);
+    while (!one.empty() && one.back() == ' ') one.remove_suffix(1);
+    if (one.empty()) continue;
+    gn::Address a;
+    const bool read = forwarded_address(one, a);
+    if (last.empty()) last = std::string(one);
+    if (!read || !gn::private_host(a)) return std::string(one);
+  }
+  return last;
 }
 
 // A demo master's upload (upload.hpp): the head judged once, then the body read as it comes, then
@@ -208,10 +231,7 @@ HttpParse http_parse(std::string_view data, HttpRequest& out) {
       } else if (name == "x-forwarded-proto") {
         out.forwarded_https = v == "https" || v == "HTTPS";
       } else if (name == "x-forwarded-for") {
-        out.forwarded_for = std::string(v.substr(0, v.find(',')));
-        while (!out.forwarded_for.empty() && out.forwarded_for.back() == ' ') {
-          out.forwarded_for.pop_back();
-        }
+        out.forwarded_for = forwarded_sender(v);
       }
     }
     if (h.size() > 16 && lower_ascii(h.substr(0, 16)) == "accept-encoding:" &&
@@ -350,8 +370,7 @@ void http_update(HttpServer& s, const Poller& p, const HubSpec& spec, int64_t no
         if (post) ask.body = c.in.substr(req.head_size, req.content_length);
         const bool local = loopback(c.stream.peer);
         ask.secure = local || req.forwarded_https;
-        ask.from =
-            local && !req.forwarded_for.empty() ? req.forwarded_for : gn::to_string(c.stream.peer);
+        ask.from = sender(c, req);
         ask.unix_us = s.unix_s * 1000000;
         Answer a;
         account_answer(spec, s.accounts, ask, a);

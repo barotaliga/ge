@@ -208,11 +208,6 @@ bool read_page(RtcwGameRules& r, const RtcwItemOut& i, gc::RtcwPlayerState& ps) 
   return i.dropped || (r.game.sp[size_t(i.entity)].spawnflags & kStays) == 0;
 }
 
-void send_stats(RtcwGameRules& r) {
-  bool can_leave = false;
-  rtcw_set_text(r, kRtcwSpTextStats, rtcw_mission_stats(r.campaign.mission, can_leave));
-}
-
 void take(RtcwGameRules& r, RtcwItemOut& i, int32_t slot) {
   gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
   RtcwEnt& e = r.game.ents[size_t(i.entity)];
@@ -230,7 +225,7 @@ void take(RtcwGameRules& r, RtcwItemOut& i, int32_t slot) {
   ++r.items.taken;
   if (item.kind == gc::kRtcwItemTreasure) {
     ++r.campaign.mission.treasure_found;
-    send_stats(r);
+    rtcw_send_stats(r);
   }
   if (i.sound != 0) gc::rtcw_add_event(ps, kRtcwSpEventSound, i.sound);
   gc::rtcw_add_event(ps, i.sound != 0 ? kRtcwSpEventPickupQuiet : kRtcwSpEventPickup, i.item);
@@ -296,7 +291,7 @@ void rtcw_items_known(RtcwGameRules& r) {
   for (const RtcwCampaignCast& c : r.campaign.casts)
     for (const RtcwCastWeapon& w : c.setup.weapons) mark(gc::rtcw_sp_find_weapon_item(w.weapon));
   rtcw_set_text(r, kRtcwSpTextItems, known);
-  send_stats(r);
+  rtcw_send_stats(r);
 }
 
 void rtcw_items_frame(RtcwGameRules& r) {
@@ -357,6 +352,11 @@ bool rtcw_item_use(RtcwGameRules& r, int32_t entity) {
   show(r, *i);
   rtcw_tell_on(r, r.game.ents[size_t(entity)], kRtcwSpEventItemBack, 0);
   return true;
+}
+
+void rtcw_send_stats(RtcwGameRules& r) {
+  bool can_leave = false;
+  rtcw_set_text(r, kRtcwSpTextStats, rtcw_mission_stats(r.campaign.mission, can_leave));
 }
 
 }  // namespace shooters_edge::server

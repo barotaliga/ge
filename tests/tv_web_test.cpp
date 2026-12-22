@@ -210,6 +210,49 @@ TEST(a_web_link_that_never_upgrades_is_dropped) {
   tv::tv_web_close(web);
 }
 
+TEST(a_web_link_that_upgrades_and_says_nothing_is_dropped) {
+  tv::Node node;
+  tv::TvWeb web;
+  std::string error;
+  if (!tv::tv_web_listen(web, net::loopback_v4(0), error)) {
+    std::printf("SKIP: no loopback TCP here: %s\n", error.c_str());
+    return;
+  }
+  const std::string req =
+      "GET /tv HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+      "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n";
+  const uint8_t mask[4] = {1, 2, 3, 4};
+  net::TcpStream clients[2];  // the first says nothing, the second hello
+  for (net::TcpStream& c : clients) {
+    CHECK(net::tcp_connect(c, web.listener.local, &error));
+    for (int i = 0; i < 2000 && c.connecting; i++) {
+      net::tcp_pump(c);
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    net::tcp_send_bytes(c, reinterpret_cast<const uint8_t*>(req.data()), req.size());
+  }
+  const auto hello = tv::ws_frame(tv::WsOp::binary, tv::tv_hello("browser", false), mask);
+  net::tcp_send_bytes(clients[1], hello.data(), hello.size());
+  const auto greeted = [&] {
+    int n = 0;
+    for (const tv::Viewer& v : node.viewers) n += v.greeted ? 1 : 0;
+    return n;
+  };
+  for (int i = 0; i < 2000 && (node.viewers.size() < 2 || greeted() < 1); i++) {
+    for (net::TcpStream& c : clients) net::tcp_pump(c);
+    tv::tv_web_receive(web, node, 5000);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  const int64_t last = 5000 + net::kWsHandshakeWait_us / 1000;
+  tv::tv_web_receive(web, node, last);
+  CHECK(web.links.size() == 2 && web.refused == 0);
+  tv::tv_web_receive(web, node, last + 1);
+  CHECK(web.links.size() == 1 && web.refused == 1);
+  CHECK(node.viewers.size() == 1 && greeted() == 1);
+  for (net::TcpStream& c : clients) net::tcp_close(c);
+  tv::tv_web_close(web);
+}
+
 TEST(a_nodes_library_is_listed_and_a_file_fetched_by_its_sha256) {
   namespace fs = std::filesystem;
   const fs::path dir = fs::temp_directory_path() / "ge_tv_web_test_library";

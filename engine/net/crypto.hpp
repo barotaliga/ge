@@ -15,6 +15,7 @@
 // ge:summary The network's cryptography: XChaCha20-Poly1305 seal and open, BLAKE2b key derivation
 // ge:keywords net crypto cryptography aead xchacha20 poly1305 seal open encrypt decrypt mac tag
 // ge:keywords blake2b kdf derive key nonce monocypher wipe hex environment secret
+// ge:keywords secret_hash draw_secret secret-stream session-token cookie unpredictable
 // ge:keywords argon2 argon2id password_hash password-hash salt digest
 // ge:keywords ed25519 eddsa signature sign sign_check x25519 key-exchange box_key
 // ge:skill net
@@ -68,6 +69,17 @@ void password_hash(uint8_t out[32], std::string_view secret, const uint8_t* salt
 // A fast hash: BLAKE2b of `data` into 32 bytes. For a secret that is already long and random (a
 // one-time code, a recovery code), where a slow hash buys nothing.
 Key digest(std::string_view data);
+
+// SMALL SECRETS (a session's token, a handshake's cookie, a connection's salt): 64 bits of keyed
+// BLAKE2b, so whoever is told one learns nothing of the secret behind it or of any other. `label`
+// keeps two uses of one secret apart. Never 0, which means "none yet" wherever these are kept.
+uint64_t secret_hash(uint64_t secret, uint64_t label, uint64_t a, uint64_t b);
+// A stream of them off one secret (net/transport.hpp's `secret_seed` where a socket is at hand).
+struct SecretStream {
+  uint64_t secret = 0;
+  uint64_t drawn = 0;
+};
+uint64_t draw_secret(SecretStream& s);
 
 // SIGNATURES (Ed25519 over BLAKE2b): a key pair grown from a 32-byte seed, a 64-byte signature
 // anyone holding the public key checks. A master signs its tickets with one (account/ticket.hpp).

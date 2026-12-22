@@ -399,6 +399,9 @@ struct Options {
   double sky_colour[3] = {0.3, 0.3, 0.3};
   // The sun's map drawn for the area fog's light (bsp_fog.hpp) even with the lightmaps' light.
   bool fog_sun = false;
+  // The frame has no fog in its air (`air_is_clear` of its block), so the solid faces are drawn
+  // without the fog's code. False draws the same picture, slower.
+  bool clear_air = false;
   // THE SKY IN REAL TIME over the rebaked light (r_light_sources 2): the key light (the sun, or
   // the moon at night) through the sky faces with its shadow map, dimmed as the clouds pass over
   // it, and the open sky's light by how open a point is overhead, added at this share (0 none)
@@ -638,9 +641,14 @@ uint32_t looks_staged(const BspDraw& d);
 uint32_t world_draw(const BspDraw& d);
 uint32_t world_live(const BspDraw& d);
 // Whether the staged frame's solid faces are drawn by what light can reach them (bsp_cull.hpp's
-// FaceClass, `p_modern` a class): the modern look, culled on the GPU, no rays (their bounce lands
+// FaceClass, `p_solid` a class): the modern look, culled on the GPU, no rays (their bounce lands
 // on every face).
 bool world_classed(const BspDraw& d);
+// The pipeline the staged frame's solid faces of class `c` are drawn by; kNone when they are drawn
+// with every other kind (`world_draw`: another look, r_raytrace). The moment's draws any of them.
+uint32_t world_solid(const BspDraw& d, FaceClass c);
+// Whether a frame's block has no fog in it (Options::clear_air).
+bool air_is_clear(const render::FrameUniforms& frame);
 
 // Whether the map's faces are also culled by the depth pyramid (two phases: last frame's pyramid,
 // then this frame's after the early draw). Not in the classic look: its cheap faces cost less to
@@ -851,9 +859,12 @@ struct BspDraw {
   // never reached (`live_faces`: the scene has some).
   std::array<uint32_t, kWorldLooks> p_draw{}, p_liquid{}, p_traced{};
   uint32_t p_live = gpu::PipelineSet::kNone, p_live_traced = gpu::PipelineSet::kNone;
-  // The modern look's faces a FaceClass: without the moment's lights and the sky in real time,
-  // without the lights, whole (its `p_draw`).
-  std::array<uint32_t, kFaceClasses> p_modern{};
+  // The modern look's solid faces (bsp.wgsl's `solid`), a pipeline a FaceClass: without the
+  // moment's lights and the sky in real time, without the lights, whole; `[1]` the same for a frame
+  // with no fog in it. `p_others`: every other kind, by the first's code whole (kNone in a look
+  // without them).
+  std::array<std::array<uint32_t, kFaceClasses>, 2> p_solid{};
+  uint32_t p_others = gpu::PipelineSet::kNone;
   bool live_faces = false;
   uint32_t looks_made = 0;
   mutable uint32_t looks_missed = 0;  // the sets a frame asked for in vain, each said once

@@ -27,6 +27,9 @@
 // - **After a client's move** (`rtcw_campaign_moved`, called by the game after each single player
 //   move, the player's and each character's): rtcw_cast_block.hpp's after-move half; the brush
 //   movers a character is to use are left in `uses` for the game to use and clear.
+// - **The player's orders** (`rtcw_campaign_used`, when the player uses a character) and the
+//   doorways characters stand in (`rtcw_campaign_at_door`): rtcw_campaign_company.hpp and
+//   rtcw_campaign_doorway.hpp.
 // - **What characters hear** (`rtcw_campaign_bullet`, `rtcw_campaign_noise`, called by the game
 //   when a bullet flies and a noise is made; `rtcw_campaign_fired`, when a client fires):
 //   rtcw_cast_hear.hpp over the joined characters, whose look-out then has them look into it
@@ -153,6 +156,13 @@ struct RtcwCastCall {
   std::string name, event;
 };
 
+// What befell a thing of the map (hurt, broken), for its own script to hear.
+struct RtcwThingCall {
+  int32_t entity = 0;
+  RtcwEntityEvent event = RtcwEntityEvent::kPain;
+  std::string params;
+};
+
 // A weapon a dying character let go of, for the game to put in the world.
 struct RtcwDrop {
   int32_t slot = 0;  // whose, lying where it fell
@@ -239,6 +249,19 @@ struct RtcwMarks {
   bool parachute = false;
 };
 
+// Whom a character follows (rtcw_campaign_company.hpp).
+struct RtcwCompany {
+  int32_t leader = -1;            // a client's slot
+  int32_t asked_at = kRtcwNever;  // ms: the player last gave it an order
+};
+
+// The door a character waits for (rtcw_campaign_doorway.hpp).
+struct RtcwDoorway {
+  int32_t marker = -1, door = -1;             // entities: where it waits, and for what
+  int32_t asked_at = kRtcwNever;              // ms: it was last sent there
+  RtcwCastFunc resume = RtcwCastFunc::kIdle;  // what it takes up again
+};
+
 // What scripts left the game to pass on, which it clears once it has.
 struct RtcwScene {
   struct Loop {
@@ -294,6 +317,8 @@ struct RtcwCampaign {
   std::array<RtcwGuard, kRtcwWatchSlots> guards{};  // the game asks it of a body it would harm
   std::array<RtcwCry, kRtcwWatchSlots> cries{};
   std::array<RtcwMarks, kRtcwWatchSlots> marks{};
+  std::array<RtcwCompany, kRtcwWatchSlots> company{};
+  std::array<RtcwDoorway, kRtcwWatchSlots> doorways{};
   RtcwHeinrich heinrich;
   int32_t spirits_at = kRtcwNever;  // ms: a zombie last had spirits out
   int32_t guarded_at = kRtcwNever;  // ms: a warrior last raised its shield, or thought of it
@@ -310,9 +335,10 @@ struct RtcwCampaign {
   // What characters' moves and deaths left to use; the game uses and clears them.
   std::vector<RtcwUse> uses;
   std::vector<RtcwAlert> alerts;
-  std::vector<RtcwCastCall> calls;  // the game adds them; the frame runs them
-  std::vector<RtcwDrop> drops;      // the game puts them in the world and clears them
-  std::vector<int32_t> bursts;      // bodies' slots the game bursts now, and clears
+  std::vector<RtcwCastCall> calls;    // the game adds them; the frame runs them
+  std::vector<RtcwThingCall> things;  // so too
+  std::vector<RtcwDrop> drops;        // the game puts them in the world and clears them
+  std::vector<int32_t> bursts;        // bodies' slots the game bursts now, and clears
   RtcwScene scene;
   std::vector<RtcwStrike> strikes;  // the game harms with them after each frame and clears them
 };
@@ -331,6 +357,9 @@ void rtcw_campaign_frame(RtcwGame& game, RtcwCampaign& campaign);
 // use go into `uses`. Single player only.
 void rtcw_campaign_moved(RtcwGame& game, RtcwCampaign& campaign, int32_t slot,
                          std::span<const int32_t> touched);
+
+// The player in `by` used the character in `slot`: an order (rtcw_campaign_company.hpp).
+void rtcw_campaign_used(RtcwGame& game, RtcwCampaign& campaign, int32_t slot, int32_t by);
 
 // A bullet `from` fired from `start` struck or ended at `end`: the characters who hear it
 // (rtcw_cast_hear.hpp) and whose script does not deny `bulletimpact` will look into it.

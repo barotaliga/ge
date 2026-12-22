@@ -71,6 +71,7 @@ struct RtcwFighter {
   bool large = false;        // moves over the large box's bot map
   bool enemy_armed = false;  // its enemy holds a weapon
   bool in_water = false;
+  bool led = false;  // it follows a leader
 };
 
 // Whether it has a shot's rounds, or is a monster (which never lacks them).

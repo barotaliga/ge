@@ -123,6 +123,9 @@ Answer refuse(Refusal r, int64_t wait_us = 0) {
 template <typename Check>
 Answer checked(Store& s, std::string_view name, std::string_view from, int64_t now, Check check) {
   const std::string address(from);
+  // An address is kept no longer than the longest hold after its own ran out.
+  std::erase_if(s.address_holds,
+                [&](const auto& h) { return h.second.until_us + kHoldMax_us <= now; });
   const int64_t by_address = held_for(s.address_holds, address, now);
   if (by_address) return refuse(Refusal::held, by_address);
   Account* a = live_by_name(s, name);

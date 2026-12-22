@@ -10,7 +10,7 @@
 #include <cstring>
 #include <string_view>
 
-#include "core/prng.hpp"
+#include "net/crypto.hpp"
 #include "net/portmap_wire.hpp"
 
 namespace ge::net {
@@ -360,8 +360,8 @@ void portmap_init(Portmap& pm, const PortmapConfig& config, Transport& transport
   pm.config = config;
   if (pm.config.tries < 1) pm.config.tries = 1;
   pm.transport = &transport;
-  core::Rng rng = core::make_rng(static_cast<uint32_t>(config.seed ^ (config.seed >> 32)));
-  for (uint8_t& b : pm.nonce) b = static_cast<uint8_t>(core::next(rng) * 256.0);
+  SecretStream secrets{secret_seed(transport, config.seed)};
+  for (uint8_t& b : pm.nonce) b = static_cast<uint8_t>(draw_secret(secrets));
 }
 
 void portmap_start(Portmap& pm, int64_t now_us) {

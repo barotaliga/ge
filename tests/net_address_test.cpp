@@ -51,3 +51,25 @@ TEST(address_compares_and_hashes_by_what_it_names) {
   CHECK(to_string(Address{}) == "none");
   CHECK(to_string(loopback_v4(80)) == "127.0.0.1:80");
 }
+
+TEST(address_as_a_throttle_counts_it) {
+  const auto key = [](const char* text) {
+    Address a;
+    CHECK_MSG(parse_address(text, a), text);
+    return host_key(a);
+  };
+  CHECK(key("1.2.3.4:5") == "1.2.3.4" && key("1.2.3.4:6") == "1.2.3.4");
+  CHECK(key("sim:7:40000") == "sim:7" && host_key(Address{}) == "none");
+  CHECK(key("[2001:db8:0:1:2:3:4:5]:9") == key("[2001:db8:0:1::7]:8"));
+  CHECK(key("[2001:db8:0:1::7]:8") != key("[2001:db8:0:2::7]:8"));
+  for (const char* mine :
+       {"10.1.2.3:1", "127.0.0.1:1", "172.31.0.1:1", "192.168.0.1:1", "169.254.1.1:1",
+        "100.64.0.1:1", "[::1]:1", "[fd00::1]:1", "[fe80::1]:1"}) {
+    Address a;
+    CHECK_MSG(parse_address(mine, a) && private_host(a), mine);
+  }
+  for (const char* theirs : {"172.32.0.1:1", "203.0.113.9:1", "100.128.0.1:1", "[2001:db8::1]:1"}) {
+    Address a;
+    CHECK_MSG(parse_address(theirs, a) && !private_host(a), theirs);
+  }
+}

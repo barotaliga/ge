@@ -13,6 +13,8 @@
 //   move over its bot map and the look for what blocks it (rtcw_campaign_way.hpp). Standing by a
 //   character it takes the ready stand; by anything else, its second idle when its marks give it
 //   one, as when it goes idle.
+// - **In company** (rtcw_campaign_company.hpp) it goes back to a leader too far off before anything
+//   else; sent to wait beside a door (rtcw_campaign_doorway.hpp), it turns to that first.
 // - **Going to see a friend** (rtcw_cast_idle.hpp): asked by the look-out, the friend is chased the
 //   same way; not reached, it faces the friend. Its script hears `inspectfriendlycombatstart` and
 //   `inspectbodyend`.
@@ -91,6 +93,10 @@ struct RtcwThinker {
 
 // The name a script event about client slot `slot` gives (`player`, a character's name, or none).
 std::string_view rtcw_campaign_name_of(const RtcwCampaign& c, int32_t slot);
+
+// Where what the character in `slot` follows is (`follow` set): the entity, or its own place.
+ge::shooter::Vec3f rtcw_campaign_followed_at(const RtcwGame& game, const RtcwCampaign& c,
+                                             int32_t slot);
 
 // What a character's hands are made from this frame (its walk apart).
 RtcwHandsOf rtcw_campaign_hands_of(const RtcwGame& game, const RtcwCampaign& c,
