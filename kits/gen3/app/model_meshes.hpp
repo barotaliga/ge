@@ -149,6 +149,7 @@ struct ModelOnFrame {
   float clock_from = 0;   // its materials' clock counts from here, seconds
   uint8_t shown = 0;      // `PlacedMesh::shown`
   int32_t material = -1;  // 0 or more: every surface is drawn with this material instead
+  float least_light = 1;  // times the small even light is added (grid_light.hpp); 0: the map alone
   // The full model's vertices and their directions as given (three floats each, in `place`'s
   // space), drawn in place of its frames at the full level of detail; null: its frames.
   const float* positions = nullptr;

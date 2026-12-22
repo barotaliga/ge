@@ -70,8 +70,23 @@ uint32_t trim(const Ring& ring, uint32_t count, int axis, float bound, float kee
   return left;
 }
 
-// The world's surfaces in the leaves the square's box touches that may take a mark, each once,
-// in the map's order.
+// Whether the box round `s`'s corners meets the box `lo`-`hi`.
+bool meets(const Map& map, const Surface& s, const float lo[3], const float hi[3]) {
+  bool past[3] = {false, false, false}, under[3] = {false, false, false};
+  for (uint32_t i = s.first; i < s.first + s.count; ++i) {
+    const float* pos = map.vertices[map.indices[i]].pos;
+    bool all = true;
+    for (int k = 0; k < 3; ++k) {
+      past[k] = past[k] || pos[k] >= lo[k];
+      under[k] = under[k] || pos[k] <= hi[k];
+      all = all && past[k] && under[k];
+    }
+    if (all) return true;
+  }
+  return false;
+}
+
+// The world's surfaces the square's box meets that may take a mark, each once, in the map's order.
 std::vector<uint32_t> surfaces_reached(const Map& map, const MarkSquare& sq,
                                        const MarkRules& rules) {
   float lo[3], hi[3];
@@ -99,7 +114,12 @@ std::vector<uint32_t> surfaces_reached(const Map& map, const MarkSquare& sq,
   }
   std::sort(reached.begin(), reached.end());
   reached.erase(std::unique(reached.begin(), reached.end()), reached.end());
-  if (reached.size() > rules.most_surfaces) reached.resize(rules.most_surfaces);
+  size_t kept = 0;
+  for (const uint32_t index : reached) {
+    if (kept >= rules.most_surfaces) break;
+    if (meets(map, map.surfaces[index], lo, hi)) reached[kept++] = index;
+  }
+  reached.resize(kept);
   return reached;
 }
 

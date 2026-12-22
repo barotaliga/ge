@@ -90,6 +90,12 @@ TEST(an_entity_takes_the_least_light_the_cap_and_the_way_in_its_own_axes) {
   CHECK_BITS(plain.ambient[0], 40 * 0.6f + 16);  // 32 levels at the light scale all round
   CHECK(plain.ambient_bytes[0] == 40 && plain.directed[0] == 100.0f);
   CHECK(std::fabs(plain.toward[2] - 1) < 1e-5f);
+  // Without the least light: the map's own alone.
+  const ba::EntityLight bare = ba::entity_light(g, look, place, kPlain, {}, 0);
+  CHECK_BITS(bare.ambient[0], 40 * 0.6f);
+  CHECK(bare.directed[0] == plain.directed[0]);
+  // And raised, on a thing the game makes stand out.
+  CHECK_BITS(ba::entity_light(g, look, place, kPlain, {}, 4).ambient[0], 40 * 0.6f + 64);
   // An entity lying on its side: the light from above comes along its own left.
   const float lying[3][3] = {{1, 0, 0}, {0, 0, 1}, {0, -1, 0}};
   const ba::EntityLight side = ba::entity_light(g, look, place, lying);
