@@ -43,6 +43,8 @@ class RtcwMatchWindow {
   PageAsk ask() const { return {.up = pages.up(), .stands = false, .own_pointer = true}; }
   bool input(const PageInput& in);
   void draw(ge::ui::DrawList& dl, double t, int width, int height);
+  // Where the page of the sides leaves the game to be seen; `w` 0 while it is not up.
+  ViewRect view_box(int width, int height) const;
 
   menu::RtcwMatchPages pages;
   bool pops_up = true;        // the page of the sides opens by itself

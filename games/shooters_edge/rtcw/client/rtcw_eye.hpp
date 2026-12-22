@@ -21,6 +21,8 @@
 //   to the side and rolls half as much.
 // - **A gun that holds the view** (a mounted one) turns it its own way and keeps the eye behind it.
 // - **A shake**: of up to four at once the strongest counts, weaker with distance and time.
+// - **A match's shake**, told by the server when a shell lands: one at a time, the newest; a harder
+//   one lasts longer, and it swings less and less until it ends.
 //
 // Dead, the view lies on its side and looks at who did it; with the level over it stands still.
 //
@@ -52,6 +54,11 @@ struct RtcwShake {
   float radius = 0;
 };
 
+struct RtcwRocking {
+  float strength = 0, phase = 0;
+  int32_t from_ms = 0;
+};
+
 // Blood on the eye from one blow.
 struct RtcwSplat {
   int32_t from_ms = 0, for_ms = 0;
@@ -68,6 +75,7 @@ struct RtcwEye {
   int32_t landed_ms = -100000, stepped_ms = -100000, crouched_ms = -100000;
   std::array<RtcwShake, 4> shakes;
   float shake_phase = 0;
+  RtcwRocking rocking;
   bool seen = false;  // a state has been seen: the next ones are compared with it
   int32_t damage_event = 0, view_height = 0;
   ge::gen3::FigureAxes axes{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};  // the last view's
@@ -88,6 +96,9 @@ void rtcw_eye_rattle(RtcwEye& eye, float pitch, float yaw, ge::core::Rng& rng);
 // A shake felt within `radius` of `at`; with four running, it is dropped.
 void rtcw_eye_shake(RtcwEye& eye, float strength, int32_t for_ms, const float (&at)[3],
                     float radius, int32_t now_ms);
+
+// A match's shake, 1 at its hardest: it lasts a second then.
+void rtcw_eye_rock(RtcwEye& eye, float strength, ge::core::Rng& rng, int32_t now_ms);
 
 struct RtcwEyeNow {
   const ge::classic::RtcwPlayerState* ps = nullptr;
