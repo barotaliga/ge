@@ -195,12 +195,14 @@ fn fresnel_exit(cos_i: f32) -> f32 {
   return 0.5 * (rs * rs + rp * rp);
 }
 
+// A room's lamps throw fainter shafts than a sun: this share of theirs.
+const kRoomShafts = 0.04;
+
 // THE LIGHT SHAFTS along the eye's ray out to `path` m (at most 24): sixteen steps (offset per
 // pixel and frame, so the resolve smooths the steps away), each the key light the living surface
 // focuses there over its mean (one read of its net, `net_shaft`), dimmed per band over the way down
 // from the surface and the way back to the eye; times the forward scattering toward the eye. What
 // they add over the veil (bright shafts and the darker water between them).
-const kRoomShafts = 0.04;
 fn light_shafts(ray: vec3f, path: f32, pixel: vec2f, px_angle: f32) -> vec3f {
   let down = body.key.xyz;
   let reach = min(path, 24.0);
