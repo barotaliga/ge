@@ -5,9 +5,8 @@
 Needs PyTorch and NumPy and a C++20 compiler. It compiles the painter (C++) into a library in --out,
 paints textures on every core for as long as it runs, and trains on them with whatever the machine
 has (Metal, CUDA or the CPU). Nothing else goes in: no texture of a game and no photograph. It
-writes --out/last.pt every few minutes and goes on from it when started again. With --critic the
-run goes against the critic (critic.py), which is what makes the drawing crisp: give it its own --out
-and --begin it from the last.pt of a run that has learned the plain way.
+writes --out/last.pt every few minutes and goes on from it when started again. A second run
+with its own --out can --begin from the last.pt of the first, its rate falling anew.
 
 What the log shows: `plain`, how far the colour is from the truth against plain enlarging (it must
 fall below 1 and go on falling), and `alike`, how like the true slopes the bumps are (1 the same). If
@@ -34,7 +33,6 @@ import torch.nn.functional as F
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-from critic import Critic, critic_loss, reader_loss, seen_by  # noqa: E402
 from net import KINDS, Reader, soft2  # noqa: E402
 
 SMALL, SIDE = 64, 512
@@ -152,7 +150,7 @@ def loss_of(out, kinds, fine, kind, small):
     with torch.no_grad():  # shown, not learned from: how like the true slopes these are, 1 the same
         a, b = normal_of(F.avg_pool2d(z, 4) / 4), normal_of(F.avg_pool2d(zt, 4) / 4)
         plain = (soft2(soft2(soft2(small))) - fine[:, :3]) * gain_of(out)
-        parts["plain"] = parts["colour"] / (32 * plain.abs().mean())  # below 1: better than plain enlarging
+        parts["plain"] = e.abs().mean() / plain.abs().mean()  # below 1: better than plain enlarging
         parts["alike"] = (a * b).mean() / ((a * a).mean() * (b * b).mean()).sqrt().clamp_min(1e-9)
     return total, parts
 
@@ -168,7 +166,6 @@ def main():
     p.add_argument("--rate", type=float, default=5e-4)
     p.add_argument("--steps", type=int, default=200000, help="the length of the learning rate's fall")
     p.add_argument("--wide", type=float, default=1.0, help="the network's width")
-    p.add_argument("--critic", type=float, default=0, help="the critic's weight, 0.03 or so; 0 trains without it")
     p.add_argument("--device", default="mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
     a = p.parse_args()
     a.out = os.path.expanduser(a.out)
@@ -191,12 +188,6 @@ def main():
         net.load_state_dict(begun["mean"]), mean.load_state_dict(begun["mean"])
     else:
         mean.load_state_dict(net.state_dict())
-    critic = None
-    if a.critic > 0:
-        critic = Critic().to(a.device)
-        judge = torch.optim.Adam(critic.parameters(), 2e-4, betas=(0.5, 0.99))
-        if state:
-            critic.load_state_dict(state["critic"]), judge.load_state_dict(state["judge"])
     print(f"{sum(x.numel() for x in net.parameters())} weights on {a.device}, from step {step}", flush=True)
     pool = Pool(painter_library(a.out), a.pool, a.workers, 1000003 * (step + 1))
     rng = np.random.default_rng(step)
@@ -205,8 +196,6 @@ def main():
 
     def save():
         all_of = dict(shape=shape, step=step, net=net.state_dict(), mean=mean.state_dict(), opt=opt.state_dict())
-        if critic:
-            all_of.update(critic=critic.state_dict(), judge=judge.state_dict())
         torch.save(all_of, keep + ".new")
         os.replace(keep + ".new", keep)
 
@@ -216,17 +205,6 @@ def main():
         small, fine, kind, hint = (torch.from_numpy(x).to(a.device) for x in pool.batch(rng, a.batch))
         out, kinds = net(small.contiguous(memory_format=torch.channels_last), hint)
         loss, parts = loss_of(out, kinds, fine.float(), kind, small)
-        if critic:
-            side = SIDE // 2
-            corner = rng.integers(0, SIDE - side + 1, 2) // 8 * 8
-            real, fake = (seen_by(m, small, normal_of, corner, side) for m in (fine.float(), out))
-            told = critic_loss(critic, real, fake.detach())
-            judge.zero_grad(set_to_none=True)
-            told.backward()
-            judge.step()
-            fooled, unlike = reader_loss(critic, real, fake)
-            loss = loss + a.critic * min(1, (step + 1) / 1000) * (fooled + 4 * unlike)
-            parts.update(told=told, fooled=fooled, unlike=unlike)
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)

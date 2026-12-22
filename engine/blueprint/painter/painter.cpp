@@ -34,23 +34,25 @@ Rect somewhere(Scene& s, float lo, float hi) {
 void compose(Scene& s) {
   Dice& d = s.d;
   const float u = d.unit();
-  if (u < 0.27f) {
+  if (u < 0.22f) {
     any_floor(s);
     panels(s, kTile, d.whole(1, 4));
-  } else if (u < 0.44f) {
+  } else if (u < 0.40f) {
     masonry(s);
-  } else if (u < 0.51f) {
+  } else if (u < 0.46f) {
     planks(s);
-  } else if (u < 0.60f) {
+  } else if (u < 0.57f) {
     nuggets(s);
-  } else if (u < 0.66f) {
+  } else if (u < 0.62f) {
     rock(s);
-  } else if (u < 0.76f) {
+  } else if (u < 0.70f) {
     any_floor(s);
     if (d.chance(0.3f)) cables(s, d.whole(2, 14), d.size(0.6f, 2.5f));
     clutter(s, kTile, d.whole(12, 60));
     if (d.chance(0.25f)) cables(s, d.whole(1, 8), d.size(0.5f, 2.0f));
-  } else if (u < 0.85f) {
+  } else if (u < 0.78f) {
+    machine(s);
+  } else if (u < 0.86f) {
     if (d.chance(0.4f))
       rock(s);
     else
@@ -231,7 +233,7 @@ Palette make_palette(Dice& d, const LabPlanes& small) {
 
 void palettise(Dice& d, LabPlanes& small) {
   const Palette p = make_palette(d, small);
-  const int mode = d.whole(0, 5);  // 0..2 plain, 3 ordered, 4..5 diffused
+  const int mode = d.whole(0, 7);  // 0..4 plain, 5 ordered, 6..7 diffused
   const float how = d.in(0.4f, 1.0f);
   static constexpr int kBayer[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
   LabPlanes owed(kTexels, kTexels);
@@ -239,13 +241,14 @@ void palettise(Dice& d, LabPlanes& small) {
     for (int x = 0; x < kTexels; ++x) {
       const size_t i = small.l.index(x, y);
       Lab c = small.get(i);
-      if (mode == 3)
+      if (mode == 5)
         c.l += how * 0.045f * (static_cast<float>(kBayer[(y & 3) * 4 + (x & 3)]) / 15.0f - 0.5f);
-      if (mode >= 4) c = c + owed.get(i);
+      if (mode >= 6) c = c + owed.get(i);
       const Lab q = p.colours[p.nearest(c)];
       small.set(i, q);
-      if (mode < 4) continue;
-      const Lab e = (c - q) * how;
+      if (mode < 6) continue;
+      Lab e = (c - q) * how;
+      e.a *= 0.4f, e.b *= 0.4f;  // hue owed in full comes out as confetti
       const auto owe = [&](int dx, int dy, float w) {
         const int u = (x + dx) & (kTexels - 1);
         if (y + dy >= kTexels) return;

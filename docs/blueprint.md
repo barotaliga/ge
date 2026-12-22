@@ -73,15 +73,16 @@ Offline, in Python with PyTorch (`engine/blueprint/train`); no game and no build
 
 ```sh
 python3 engine/blueprint/train/train.py --out=~/blueprint-reader --minutes=300      # paints and trains
-python3 engine/blueprint/train/train.py --out=~/blueprint-crisp --critic=0.03 --begin=~/blueprint-reader/last.pt
-python3 engine/blueprint/train/export.py ~/blueprint-crisp/last.pt engine/blueprint/reader.weights
+python3 engine/blueprint/train/train.py --out=~/blueprint-more --begin=~/blueprint-reader/last.pt   # a second run on it
+python3 engine/blueprint/train/export.py ~/blueprint-more/last.pt engine/blueprint/reader.weights
 GE_GOLDEN_WRITE=1 build/debug/tests/tests_blueprint --file=blueprint_grow_test    # the bytes changed: say why
 ```
 
 - The painter's threads paint all the time, so hardly any texture is seen more than a few times.
-- The first run learns by distance from the truth, which leaves the drawing soft where the picture is
-  in doubt. The second adds the **critic** (`critic.py`), a network that learns to tell a painted
-  surface from a read one; the reader learns to pass. It is thrown away afterwards.
+- It learns by distance from the truth, which leaves the drawing soft where the picture is in doubt.
+  A critic (a second network that learns to tell a painted surface from a read one) was tried for
+  crispness and taken out: within 700 steps it had the reader comb every face with a fine pattern.
+  Lines are sharpened by the redrawing step, and grain comes from the materials.
 - `alike` in the log is how like the true slopes the read ones are (1 is the truth). A run whose
   `alike` stays near 0 is not learning bumps at all: stop it. `plain` is how far its colour is from
   the truth against plain enlarging. At a rate of 1.2e-3 it stayed at 1 through the first 1,700 steps

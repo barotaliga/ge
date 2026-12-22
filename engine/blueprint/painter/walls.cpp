@@ -85,6 +85,26 @@ void panels(Scene& s, const Rect& r, int depth) {
     clutter(s, inner, d.whole(3, 12));
 }
 
+// Blocks left rough from the chisel: what stands above the mortar broken into knobs.
+void hew(Scene& s, float high) {
+  Dice& d = s.d;
+  const Cells& c = cells_near(d.size(2.6f, 9.0f));
+  const int dx = d.whole(0, kSide - 1), dy = d.whole(0, kSide - 1);
+  const Dip gap{&c.gap, dx, dy, false}, tone{&c.tone, dx, dy, false};
+  const float tall = c.size * d.in(0.1f, 0.35f), bevel = c.size * d.in(0.15f, 0.5f),
+              odd = d.in(0.0f, 0.8f), dark = d.in(0.0f, 0.5f), vary = d.in(0.0f, 0.12f);
+  const Bevel shape = d.chance(0.7f) ? Bevel::round : Bevel::soft;
+  all_points([&](size_t i, int x, int y) {
+    const float in = ramp(0.35f * high, 0.95f * high, s.e.z.v[i]);
+    if (in <= 0) return;
+    const float t = tone.at(x, y), knob = bevelled(shape, gap.at(x, y) / bevel);
+    s.e.z.v[i] += in * tall * (knob * (1 - odd * t) - 0.6f);
+    const Lab p = s.e.colour.get(i);
+    const float k = (1 - dark * (1 - knob)) * (1 + vary * 2 * (t - 0.5f) / std::max(0.2f, p.l));
+    s.e.colour.set(i, p * mix(1.0f, std::max(0.3f, k), in));
+  });
+}
+
 void masonry(Scene& s) {
   Dice& d = s.d;
   const float u = d.unit();
@@ -139,6 +159,7 @@ void masonry(Scene& s) {
     }
     cut_first = 0;
   }
+  if (kind != Kind::plaster && d.chance(0.3f)) hew(s, high);
 }
 
 void planks(Scene& s) {
@@ -389,6 +410,60 @@ void cracks(Scene& s) {
       x += len * cosine(a), y += len * sine(a);
       a += d.in(-0.16f, 0.16f), w *= d.in(0.8f, 1.02f);
     }
+  }
+}
+
+// Works seen through an open cover: ladders of thin bars, banks of small blocks and frames, a texel
+// or two wide, packed over a dark floor.
+void machine(Scene& s) {
+  Dice& d = s.d;
+  Coat deep = coat_of(d, Kind::metal, s.mood);
+  deep.base = deep.base * d.in(0.15f, 0.6f), deep.second = deep.base * d.in(0.6f, 1.2f);
+  s.e.dress(box_of(kTile, 0), deep);
+  Coat coats[3] = {coat_of(d, Kind::metal, s.mood), coat_of(d, Kind::metal, s.mood),
+                   painted_metal(d, s.mood)};
+  const int groups = d.whole(12, 40);
+  const float corner = d.chance(0.5f) ? 0.0f : d.in(0.2f, 0.9f), high = d.size(0.4f, 2.0f);
+  for (int g = 0; g < groups; ++g) {
+    const float w = d.size(4, 34), h = d.size(4, 34), x = d.in(-4, kTexels - 4),
+                y = d.in(-4, kTexels - 4);
+    const Coat& c = coats[d.chance(0.6f) ? 0 : d.whole(1, 2)];
+    const float up = high * d.in(0.4f, 1.3f), bevel = d.size(0.2f, 1.0f);
+    const auto piece = [&](Rect q) {
+      q = s.snap(q);
+      if (q.w() < 0.7f || q.h() < 0.7f) return;
+      const Shape o = box_of(q, corner);
+      s.e.raise(o, up, bevel, Bevel::round, true);
+      s.e.dress(o, c, d.in(-0.06f, 0.06f));
+    };
+    const float u = d.unit(), pitch = d.size(1.8f, 6.0f), thick = pitch * d.in(0.35f, 0.75f);
+    if (u < 0.6f) {  // a ladder of bars, their ends uneven or not
+      const bool level = d.chance(0.65f);
+      const float uneven = d.chance(0.5f) ? d.in(0.0f, 0.5f) : 0.0f, run = level ? w : h;
+      for (float t = 0; t + thick <= (level ? h : w); t += pitch) {
+        const float a = run * uneven * d.unit(), b = run * (1 - uneven * d.unit());
+        piece(level ? Rect{x + a, y + t, x + b, y + t + thick}
+                    : Rect{x + t, y + a, x + t + thick, y + b});
+      }
+    } else if (u < 0.85f) {  // a bank of blocks
+      const float pitch_y = pitch * d.in(0.7f, 2.0f);
+      const int nx = std::max(1, static_cast<int>(std::min(w, 16.0f) / pitch)),
+                ny = std::max(1, static_cast<int>(std::min(h, 16.0f) / pitch_y));
+      for (int j = 0; j < ny; ++j)
+        for (int i = 0; i < nx; ++i) {
+          const float px = x + static_cast<float>(i) * pitch,
+                      py = y + static_cast<float>(j) * pitch_y;
+          piece({px, py, px + thick, py + pitch_y * 0.7f});
+        }
+    } else {  // a frame
+      piece({x, y, x + w, y + thick}), piece({x, y + h - thick, x + w, y + h});
+      piece({x, y, x + thick, y + h}), piece({x + w - thick, y, x + w, y + h});
+    }
+  }
+  const int lights = d.chance(0.5f) ? d.whole(1, 12) : 0;
+  for (int i = 0; i < lights; ++i) {
+    const float r = d.size(0.8f, 3.0f), x = d.in(4, 60), y = d.in(4, 60);
+    screen(s, s.snap(Rect{x - r, y - r, x + r, y + r}));
   }
 }
 

@@ -48,6 +48,7 @@ void scales(Scene& s);
 void crosshatch(Scene& s);
 void dents(Scene& s, int count);
 void cracks(Scene& s);
+void machine(Scene& s);
 void stains(Scene& s);
 
 }  // namespace ge::blueprint::painter
