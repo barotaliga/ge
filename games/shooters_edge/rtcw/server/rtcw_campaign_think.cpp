@@ -13,8 +13,10 @@
 #include "shooters_edge/rtcw/defs/rtcw_contents.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_blows.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_company.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_cover.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_danger.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_doorway.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_grenade.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_powers.hpp"
@@ -70,6 +72,12 @@ std::string_view rtcw_campaign_name_of(const RtcwCampaign& c, int32_t slot) {
   if (slot == 0) return "player";
   const int32_t at = c.cast_in[static_cast<size_t>(slot)];
   return at < 0 ? std::string_view{} : std::string_view{c.casts[static_cast<size_t>(at)].name};
+}
+
+sh::Vec3f rtcw_campaign_followed_at(const RtcwGame& game, const RtcwCampaign& c, int32_t slot) {
+  const RtcwCastThink& t = c.thinks[static_cast<size_t>(slot)];
+  return t.follow == kRtcwFollowsPlace ? t.place
+                                       : game.ents[static_cast<size_t>(t.follow)].r.origin;
 }
 
 RtcwHandsOf rtcw_campaign_hands_of(const RtcwGame& game, const RtcwCampaign& c,
@@ -165,9 +173,10 @@ bool way_to(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32
                                  w.lib->hands[static_cast<size_t>(slot)]))
     return true;
   RtcwMoveGoal goal;
-  goal.at = game.ents[static_cast<size_t>(follow)].r.origin;
+  goal.at = rtcw_campaign_followed_at(game, c, slot);
   goal.entity = follow;
-  goal.marker = game.sp[static_cast<size_t>(follow)].spawn == kRtcwSpawnAiMarker;
+  goal.marker = follow != kRtcwFollowsPlace &&
+                game.sp[static_cast<size_t>(follow)].spawn == kRtcwSpawnAiMarker;
   const RtcwCastMove* of =
       follow > 0 && follow < kRtcwWatchSlots ? &c.moves[static_cast<size_t>(follow)] : nullptr;
   goal.area = rtcw_cast_goal_area(*w.aas, of, game.level_time, goal.at);
@@ -263,17 +272,27 @@ bool looks_up(const RtcwThinker& t) {
   return rtcw_campaign_battle_start(t);
 }
 
+// Its enemy sees it, or can hit it.
+bool threatened(const RtcwThinker& t) {
+  const RtcwThinker it = rtcw_campaign_other(t, t.mood().enemy);
+  return rtcw_campaign_aware(it, t.slot, true) || rtcw_campaign_can_hit(it, t.slot);
+}
+
 // One not bold enough to chase the enemy it found hides from it when that sees or can hit it.
 bool hides_at_rest(const RtcwThinker& t) {
   constexpr float kTactical = 0.4F;
   constexpr int32_t kOutMs = 2000, kOutSpreadMs = 3000;
   using A = gc::RtcwCastAttribute;
-  if (t.attribute(A::kTactical) <= kTactical || t.attribute(A::kAggression) >= 1 ||
-      rtcw_campaign_chases(t))
-    return false;
-  const RtcwThinker it = rtcw_campaign_other(t, t.mood().enemy);
-  return (rtcw_campaign_aware(it, t.slot, true) || rtcw_campaign_can_hit(it, t.slot)) &&
+  return t.attribute(A::kTactical) > kTactical && t.attribute(A::kAggression) < 1 &&
+         !rtcw_campaign_chases(t) && threatened(t) &&
          rtcw_campaign_hide(t, t.seen(t.mood().enemy).seen_pos, kOutMs, kOutSpreadMs);
+}
+
+// Beside its leader it takes up the fight, unless its enemy knows nothing of it and it came there
+// just now or would not go after it.
+bool fights_in_company(const RtcwThinker& t) {
+  constexpr int32_t kSettlesMs = 3000;
+  return (t.think().changed_at < t.now() - kSettlesMs && rtcw_campaign_chases(t)) || threatened(t);
 }
 
 // The look of one at rest: true when its think ends there.
@@ -295,6 +314,11 @@ bool rest_looks(const RtcwThinker& t) {
     }
   }
   if (enemy < 0) return false;
+  if (rtcw_campaign_led(t)) {
+    if (fights_in_company(t)) return rtcw_campaign_battle_start(t), true;
+    rtcw_campaign_lets_be(t);
+    return false;
+  }
   if (!hides_at_rest(t)) rtcw_campaign_battle_start(t);
   return true;
 }
@@ -304,7 +328,8 @@ bool resumes(const RtcwThinker& t) {
   constexpr int32_t kLostMs = 5000;
   const int32_t last = t.mood().last_enemy;
   const int32_t lost = t.now() - kLostMs;
-  if (last < 0 || t.game.clients[static_cast<size_t>(last)].stats[gc::kRtcwStatHealth] <= 0 ||
+  if (rtcw_campaign_led(t) || last < 0 ||
+      t.game.clients[static_cast<size_t>(last)].stats[gc::kRtcwStatHealth] <= 0 ||
       t.seen(last).direct_at >= lost || t.fight().cover_at >= lost)
     return false;
   t.mood().enemy = last;
@@ -524,7 +549,7 @@ void chase_idle(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, i
   now.now = game.level_time;
   if (follow >= 0) {
     now.ready = follow >= kRtcwGameClients || slot_in(game, c, follow);
-    now.distance = sh::length(game.ents[static_cast<size_t>(follow)].r.origin - origin);
+    now.distance = sh::length(rtcw_campaign_followed_at(game, c, slot) - origin);
   }
   RtcwMood& mood = c.moods[static_cast<size_t>(slot)];
   switch (rtcw_cast_chase_idle_step(t, now)) {
@@ -581,7 +606,7 @@ void chase(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_
   if (follow >= 0) {
     const bool client = follow < kRtcwGameClients;
     const sh::Vec3f dest = client ? to_vec(game.clients[static_cast<size_t>(follow)].origin)
-                                  : game.ents[static_cast<size_t>(follow)].r.origin;
+                                  : rtcw_campaign_followed_at(game, c, slot);
     distance = sh::length(dest - origin);
     now.scripted = follow == goto_entity_of(c, cast);
     now.ready = !client || slot_in(game, c, follow);
@@ -592,9 +617,14 @@ void chase(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_
     case RtcwChaseStep::kIdle:
       rtcw_campaign_go_idle(game, c, cast, slot, true);
       return;
-    case RtcwChaseStep::kHold:
-      stand_by(game, c, cast, slot, follow, t.reach);
-      return;
+    case RtcwChaseStep::kHold: {
+      const RtcwThinker me{game, c, cast, slot, *ear.ear};
+      if (follow != c.company[me.at()].leader)
+        return stand_by(game, c, cast, slot, follow, t.reach);
+      if (!rtcw_campaign_closes_up(me, distance))
+        return rtcw_campaign_go_idle(game, c, cast, slot, true);
+      break;
+    }
     case RtcwChaseStep::kMove:
       break;
   }
@@ -616,6 +646,7 @@ void chase(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast& cast, int32_
 
 // A character's frame at rest.
 void idle(const RtcwThinker& t, Ear& ear) {
+  if (rtcw_campaign_catches_up(t)) return;
   if (rest_looks(t)) return;
   if (t.mind().state >= gc::RtcwCastState::kCombat)
     ear.ear->turn(ear.ear->ctx, t.slot, gc::RtcwCastState::kAlert);
@@ -638,6 +669,9 @@ void rtcw_campaign_go_idle(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCa
 
 void rtcw_campaign_think_begins(const RtcwThinker& t) {
   rtcw_cast_think_begins(t.think());
+  if (int32_t& leader = t.c.company[t.at()].leader;
+      leader >= 0 && t.game.clients[static_cast<size_t>(leader)].stats[gc::kRtcwStatHealth] <= 0)
+    leader = -1;
   t.ps().entity_flags &= ~(kRtcwFlagHeadLook | kRtcwFlagTurnsWhole);
   if (t.mood().enemy >= 0) t.ps().entity_flags &= ~kRtcwFlagStandIdleTwo;
   rtcw_campaign_powers_begin(t);
@@ -648,7 +682,7 @@ void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast
                          int32_t slot, const RtcwCastEar& ear) {
   Ear e{&ear, &c};
   const RtcwThinker t{game, c, cast, slot, ear};
-  if (rtcw_campaign_turns_from_danger(t)) return;
+  if (rtcw_campaign_turns_from_danger(t) || rtcw_campaign_turns_to_doorway(t)) return;
   const RtcwCastFunc func = t.think().func;
   switch (func) {
     case RtcwCastFunc::kIdle:
@@ -686,6 +720,8 @@ void rtcw_campaign_think(RtcwGame& game, RtcwCampaign& c, const RtcwCampaignCast
       return rtcw_campaign_kick(t);
     case RtcwCastFunc::kRoll:
       return rtcw_campaign_roll(t);
+    case RtcwCastFunc::kDoorway:
+      return rtcw_campaign_doorway(t);
     case RtcwCastFunc::kOwnMove:
       return rtcw_campaign_own_move(t);
   }

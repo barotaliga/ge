@@ -14,6 +14,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_move.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_anims.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_blows.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_company.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_guard.hpp"
@@ -544,9 +545,15 @@ void touched_client(RtcwGame& game, RtcwCampaign& c, std::span<const RtcwWatchBo
   const bool held = (c.minds[static_cast<size_t>(slot)].seen[static_cast<size_t>(other)].marks &
                      kRtcwSeenEnemy) != 0;
   if (!it.thinks || !rtcw_cast_same_side(me.team, it.team, held)) return;
-  if (rtcw_cast_makes_way(c.blocks[static_cast<size_t>(other)], true, sh::length(it.velocity),
+  // a follower its leader walks into makes way on the move too, unless it is on its way off
+  constexpr float kWalking = 10;
+  const bool leads = c.company[static_cast<size_t>(other)].leader == slot;
+  const float speed = sh::length(it.velocity);
+  if (leads && speed > kWalking && sh::dot(it.velocity, it.body.origin - me.body.origin) > 0)
+    return;
+  if (rtcw_cast_makes_way(c.blocks[static_cast<size_t>(other)], true, leads ? 0 : speed,
                           game.level_time))
-    rtcw_campaign_ask_aside(game, c, other);
+    rtcw_campaign_ask_aside(game, c, other, RtcwAside::kOnWay);
 }
 
 }  // namespace
@@ -600,16 +607,31 @@ bool sight_joined(const RtcwGame& game, sh::Vec3f a, sh::Vec3f b) {
   return game.space == nullptr || ge::gen3::space_sees(*game.space, a, b);
 }
 
-// The joined living character in `slot`, unless its script blinds it: its cast, else null.
-const RtcwCampaignCast* listener(const RtcwGame& game, const RtcwCampaign& c, int32_t slot) {
+// The joined living character in `slot`: its cast, else null.
+const RtcwCampaignCast* seated(const RtcwGame& game, const RtcwCampaign& c, int32_t slot) {
   const int32_t at = c.cast_in[static_cast<size_t>(slot)];
-  if (at < 0 || game.clients[static_cast<size_t>(slot)].stats[gc::kRtcwStatHealth] <= 0 ||
-      c.moods[static_cast<size_t>(slot)].script_blind_until > game.level_time)
+  if (at < 0 || game.clients[static_cast<size_t>(slot)].stats[gc::kRtcwStatHealth] <= 0)
     return nullptr;
   return &c.casts[static_cast<size_t>(at)];
 }
 
+// The same, unless its script blinds it.
+const RtcwCampaignCast* listener(const RtcwGame& game, const RtcwCampaign& c, int32_t slot) {
+  const bool blind = c.moods[static_cast<size_t>(slot)].script_blind_until > game.level_time;
+  return blind ? nullptr : seated(game, c, slot);
+}
+
 }  // namespace
+
+void rtcw_campaign_used(RtcwGame& game, RtcwCampaign& campaign, int32_t slot, int32_t by) {
+  if (!game.single() || slot <= 0 || slot >= kRtcwWatchSlots || by < 0 || by >= kRtcwWatchSlots)
+    return;
+  const RtcwCampaignCast* cast = seated(game, campaign, slot);
+  if (cast == nullptr || cast->setup.inactive) return;
+  with_ear(game, campaign, [&](const RtcwCastEar& ear) {
+    rtcw_campaign_order({game, campaign, *cast, slot, ear}, by);
+  });
+}
 
 void rtcw_campaign_missile(RtcwGame& game, RtcwCampaign& campaign, const RtcwMissile& missile) {
   if (!game.single()) return;

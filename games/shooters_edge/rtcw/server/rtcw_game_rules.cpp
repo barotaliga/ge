@@ -472,6 +472,8 @@ bool use_area(RtcwGameRules& r, int32_t entity, int slot, RtcwDoorManner manner)
 void use_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
   const RtcwTrace ahead = reach_of(r, slot);
   if ((ahead.surface_flags & kSurfaceNoImpact) != 0) return;
+  if (rtcw_is_body(r, ahead.entity) && ahead.entity != slot)
+    return rtcw_campaign_used(r.game, r.campaign, ahead.entity, slot);
   if (rtcw_item_activate(r, ahead.entity, slot)) return;
   if (use_area(r, ahead.entity, slot,
                (cmd.buttons & gc::kRtcwButtonWalking) != 0 ? RtcwDoorManner::kSoft
@@ -508,16 +510,20 @@ void kick_ahead(RtcwGameRules& r, int slot, const gc::RtcwCommand& cmd) {
     ps.persistant[kRtcwKeptKick] = seat.kick_until < now ? 0 : 22 - (seat.kick_until - now) / 50;
 }
 
+// The doors the campaign's characters are to use, used as them.
+void use_as_characters(RtcwGameRules& r) {
+  for (const RtcwUse& use : std::exchange(r.campaign.uses, {})) {
+    if (use.user < 0 || use.user >= kRtcwGameClients) continue;
+    use_door(r, use.entity, use.user, RtcwDoorManner::kPlain, {});
+  }
+}
+
 // Single player, after a client's move with its body linked where it ends: the campaign looks at
 // what it touched, and the doors its characters are to use are used as them.
 void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched) {
   if (!r.game.single()) return;
   rtcw_campaign_moved(r.game, r.campaign, slot, touched);
-  for (const RtcwUse& use : r.campaign.uses) {
-    if (use.user < 0 || use.user >= kRtcwGameClients) continue;
-    use_door(r, use.entity, use.user, RtcwDoorManner::kPlain, {});
-  }
-  r.campaign.uses.clear();
+  use_as_characters(r);
   for (const int32_t entity : touched) rtcw_break_touch(r, entity, slot);
   for (const int32_t entity : touched) {
     constexpr int32_t kPressed = 8;
@@ -527,6 +533,7 @@ void after_move(RtcwGameRules& r, int slot, const std::vector<int32_t>& touched)
       use_door(r, entity, slot, RtcwDoorManner::kPlain, {});
   }
   rtcw_switches_touched(r, slot);
+  use_as_characters(r);
   rtcw_items_reached(r, slot);
   open_named_doors(r);
   settle_doors(r);
