@@ -423,7 +423,7 @@ void prepare_slime(gpu::Device& device, Liquids& liquids, const FrameView& view)
       put(g.was, was[0] * kSlimeCell, was[1] * kSlimeCell, dt, f.ran);
       stage_look(g, b, slot.wade.viscosity);
       g.info[0] = static_cast<float>(now.size());
-      g.info[1] = f.fresh && i == 0 ? 1 : 0;
+      g.info[1] = f.fresh && i == 0 ? 1.0f : 0.0f;
       for (size_t n = 0; n < now.size(); ++n) {
         std::memcpy(g.at[n], now[n].at, sizeof g.at[n]);
         std::memcpy(g.move[n], now[n].move, sizeof g.move[n]);
