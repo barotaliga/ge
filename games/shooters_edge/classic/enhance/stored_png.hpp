@@ -15,7 +15,7 @@
 // it leaves: the cache is this machine's, each file renamed into place whole.
 //
 // ge:summary Reads the enhanced cache's own uncompressed PNGs row by row, without checksums
-// ge:keywords classicenhance cache png stored-png stored-png rows uncompressed stored-deflate
+// ge:keywords classicenhance cache png stored-png rows uncompressed stored-deflate
 // ge:keywords fast-read load streaming
 // ge:skill classic classicenhance
 // ge:test tests/classic_enhance_stored_png_test.cpp

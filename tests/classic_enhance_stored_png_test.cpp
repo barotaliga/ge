@@ -1,7 +1,7 @@
 // The enhanced cache's own PNGs read row by row: the general reader's pixels, and what is refused.
 //
 // ge:summary Tests StoredPng: the writer's pictures whole, packed, cut and damaged files refused
-// ge:keywords test classicenhance cache stored-png stored-png png rows damaged
+// ge:keywords test classicenhance cache stored-png png rows damaged
 // ge:skill classic classicenhance testing
 #include <cstddef>
 #include <cstdint>
