@@ -127,6 +127,19 @@ struct HostAsk {
   std::string commands;
 };
 
+// How a game's servers are asked: its protocol for the status, the forwarders' lists and the remote
+// console, and its usual ports.
+struct Asks {
+  uint16_t default_port = 27500;
+  uint16_t lan_first = 27500, lan_last = 27500;  // the ports a LAN broadcast reaches
+  uint16_t master_port = 27000;                  // a master named without a port
+  net::ServerQuery query;                        // the status and the listing
+  forward::RouteQuery routes;                    // the forwarders' lists (none: empty)
+  size_t (*rcon)(std::string_view password, std::string_view command, uint8_t* out,
+                 size_t cap) = nullptr;
+  bool (*read_rcon)(const uint8_t* data, size_t size, std::string& text) = nullptr;
+};
+
 // THE GAME'S HALF. Every pointer may be null: the commands that need it then say the game lacks
 // it.
 struct Spec {
@@ -148,6 +161,9 @@ struct Spec {
   // The same for a CLI that serves several games: the one `ctx` names, in place of `server_game`;
   // may be null.
   const server::ServerGame* (*server_game_of)(const Ctx& ctx) = nullptr;
+  // How servers of the game `ctx` names are asked, for a CLI that serves several games: in place of
+  // `query`, `routes`, `rcon`, `read_rcon` and the ports above; may be null.
+  Asks (*asks_of)(const Ctx& ctx) = nullptr;
   // Words added to a dedicated server's command line (`host --dedicated`): the game it runs, for a
   // program that runs several; may be null.
   void (*dedicated_words)(const Ctx& ctx, std::vector<std::string>& words) = nullptr;

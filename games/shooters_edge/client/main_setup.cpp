@@ -457,6 +457,7 @@ void add_client_commands(MainEarly& early, const std::string& profile) {
   ge::platform::add_pacing_cvars(console, pacing);
   cl::add_demo_commands(console, bench_ask, play_ask);
   sn::add_remote_commands(console, remote);
+  remote.own_level = [&listen] { return listen.server != nullptr && listen.map; };
   cl::add_lobby_commands(console, listen, [&remote, &early](const std::string& w) {
     std::string said;  // `addbot` and `removebot`: sebot beside the game, where it plays
     const bool add = w == "addbot" || w.starts_with("addbot ");

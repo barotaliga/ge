@@ -298,6 +298,15 @@ void draw_classic_picture(ge::gpu::Device& d, WorldDraw& f, const gr::FrameView&
   f.rec.after_submit(d);
 }
 
+// HOW MUCH OF THE SCENE THE NEXT FRAME'S REFLECTIONS GET (render/mirror.hpp's MirrorKeep): half its
+// width and height, since a smooth floor shows a twentieth of the room at most and a wet pool of
+// blood its own rim and colour over it; all of it where traced reflections polish the hard floors
+// (r_raytrace 2) into mirrors one looks into.
+gr::MirrorKeep mirror_size(const ba::Options& o) {
+  if (o.reflections <= 0) return gr::MirrorKeep::none;
+  return o.raytrace >= 2 ? gr::MirrorKeep::full : gr::MirrorKeep::half;
+}
+
 }  // namespace
 
 void world_sun(const WorldDraw& f, gr::FrameView view, double out[3]) {
@@ -895,6 +904,9 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
   } else {
     f.held_fresh = true;
   }
+  // Reflections read what the last frame kept; then what this one keeps for the next.
+  f.frame = f.frame_of[size_t(f.mirror_kept)];
+  f.mirror_kept = mirror_size(o);
   wgpu::CommandBuffer c;
   {
     GE_ZONE("world.encode");
@@ -979,7 +991,7 @@ void draw_world_into(ge::gpu::Device& d, WorldDraw& f, gr::FrameView view, const
     gr::encode_haze(f.haze, f.pipelines, f.rec, e, f.targets, f.frame);
     if (!sprites_drawn) encode_model_sprites(f.models, f.pipelines, f.rec, e, f.targets, f.frame);
     // The world as drawn kept for the next frame's reflections, before the weapon in front of it.
-    if (o.reflections > 0) gr::encode_mirror(f.mirror, f.pipelines, f.rec, e);
+    if (o.reflections > 0) gr::encode_mirror(f.mirror, f.pipelines, f.rec, e, f.mirror_kept);
     if (weapon) gr::encode_viewmodel(f.held, f.pipelines, f.rec, e, f.targets, f.frame);
     if (metalfx) {
       // MetalFX runs on its own device between two of Dawn's submits: the inputs handed over in

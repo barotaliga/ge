@@ -90,11 +90,12 @@ std::string joined(const std::vector<std::string>& argv) {
 
 // Whether a server answers its status query on this machine's `port` within `wait_ms`.
 bool answers(const Ctx& ctx, int port, int wait_ms) {
-  if (ctx.spec.query.status == nullptr) return true;
+  const Asks ask = asks(ctx);
+  if (ask.query.status == nullptr) return true;
   gn::Transport t;
   if (!gn::open_udp_transport(t, gn::ipv4(0, 0, 0, 0, 0), nullptr)) return false;
   uint8_t q[256], buf[gn::kMaxDatagram];
-  const size_t n = ctx.spec.query.status(q, sizeof q);
+  const size_t n = ask.query.status(q, sizeof q);
   const gn::Address to = gn::loopback_v4(static_cast<uint16_t>(port));
   // Timed by the clock, not by counting sleeps: a loaded machine sleeps longer than asked.
   const auto start = std::chrono::steady_clock::now();
@@ -112,7 +113,7 @@ bool answers(const Ctx& ctx, int port, int wait_ms) {
     gn::Address from;
     for (int got; (got = gn::transport_receive(t, buf, sizeof buf, from, 0)) > 0;) {
       gn::ServerInfo info;
-      if (from == to && ctx.spec.query.read_status(buf, static_cast<size_t>(got), info)) ok = true;
+      if (from == to && ask.query.read_status(buf, static_cast<size_t>(got), info)) ok = true;
     }
     if (!ok) std::this_thread::sleep_for(std::chrono::milliseconds(20));
   }
@@ -378,11 +379,11 @@ int cmd_join(Ctx& ctx) {
   if (ctx.words.size() != 1)
     return refuse(
         ctx, 2, "join takes one address, host[:port]",
-        std::string(ctx.spec.cli) + " join 192.168.1.20:" + std::to_string(ctx.spec.default_port));
+        std::string(ctx.spec.cli) + " join 192.168.1.20:" + std::to_string(asks(ctx).default_port));
   if (ctx.spec.window[0] == '\0' || ctx.spec.join_words == nullptr)
     return refuse(ctx, 1, std::string(ctx.spec.title) + " has no window to join with",
                   std::string(ctx.spec.cli) + " help");
-  if (ctx.has("reach") && ctx.spec.query.listing == 0)
+  if (ctx.has("reach") && asks(ctx).query.listing == 0)
     return refuse(ctx, 2, std::string(ctx.spec.title) + " lists no games at a rendezvous",
                   std::string(ctx.spec.cli) + " join " + ctx.words[0]);
   if (!need_places(ctx)) return 1;

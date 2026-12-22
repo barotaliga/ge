@@ -292,6 +292,7 @@ same result as the lock).
 | `sv_demo_inputs` | 1 (the default): the server's recordings and its TV broadcast keep what every player pressed, command by command (buttons, view angles, moves; `docs/tv.md` § Players' input); 0: none, for a server whose players' exact input is nobody else's business | server |
 | `sv_hotspots` | 1: each match the server records is read into its map's hot spots when it ends: `hotspots/<map>.hot` in the game's folder on disk, grown one match at a time and read by the server's bots (§ Every match kept); needs `sv_autorecord`; a game's rule, never voted on | game |
 | `sv_demo_dir`, `sv_demo_prefix`, `sv_demo_suffix` | the folder in the game's folder every server recording goes to (`demos`), and text put before and after each recording's name (§ Every match kept) | server |
+| `sv_cheats` | the console's own switch for the settings and commands marked as cheats, handed to the game as `ServerConfig::cheats` (read at `create`, told through `ServerGame::configured`) | server |
 | `timescale`, `fixedtime` | cheats, for a game that takes the core's game speed (`ServerGame::game_speed`): a dedicated server waits its frames at `timescale` times real time; `fixedtime` is a client's (`engine/loop/game_speed.hpp`); the game is told both through `ServerGame::speed` (after `create` and at each change), and the status record carries `timescale` while it is not 1 | server, cheat |
 | `demo_name_multiview`, `demo_name_pov` | the name of a recording of every player (each `sv_autorecord` match: `{date}_{versus}_{map}_{mode}_multiview`) and of one player's view (`{date}_{versus}_{map}_{mode}_pov-{player}`), {words} filled from the match (`docs/replays.md` § A recording's name) | server |
 | `sv_demo_maxsize`, `sv_demo_maxdirsize`, `sv_demo_clearold` | kilobytes: a recording past the first is ended there; a folder over the second when one starts loses up to `sv_demo_clearold` of its oldest recordings, else the recording is refused (0: no limit, none removed) | server |
@@ -423,7 +424,8 @@ console and the recordings go by the new password, name or limit, and a game tha
 `create` hears of them through `ServerGame::configured`. What a server is opened with waits for the
 next start: the map, the seats (a map change takes them), the bots, the seed and `sv_visibility`; a
 setting marked latched waits as its name says. A value the core or the game refuses is printed with
-the reason, and the server keeps every setting it had.
+the reason and put back to the last one taken (`server_take_settings`), so the console says what is
+in force; the others set with it are taken.
 
 The game's DECLARED rules (`ServerGame::rules`: `timelimit`, `fraglimit`) go the same road: `create`
 reads them once from `ServerConfig::rules`, and one that moves afterwards is offered as its line. One

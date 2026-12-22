@@ -287,7 +287,8 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     pass.SetBindGroup(1, d.trace.group);
     pass.SetBindGroup(2, d.group);
     if (d.pages) pass.SetBindGroup(3, d.pages->group());
-    static constexpr Kind kDrawn[] = {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava};
+    static constexpr Kind kDrawn[] = {kSolid, kSky,  kWarp,      kTele,      kWater,
+                                      kSlime, kLava, kWaterFall, kSlimeFall, kLavaFall};
     // The modern faces with no pass of their own before them: their depth first, so each pixel is
     // shaded once.
     if (modern && !own) {
@@ -347,7 +348,8 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
     if (d.pages) pass.SetBindGroup(3, d.pages->group());
     pass.SetVertexBuffer(0, d.vertices);
     pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
-    for (Kind k : {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava}) {
+    for (Kind k :
+         {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava, kWaterFall, kSlimeFall, kLavaFall}) {
       if (!drawn_here(d.options, k) || see_through(d.options, k) || d.range[k][1] == 0) continue;
       if (culled)
         pass.DrawIndexedIndirect(d.cull.args, cull_args_at(k));
@@ -383,7 +385,8 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
       if (d.pages) pass.SetBindGroup(3, d.pages->group());
       pass.SetVertexBuffer(0, d.vertices);
       pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
-      for (Kind k : {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava}) {
+      for (Kind k :
+           {kSolid, kSky, kWarp, kTele, kWater, kSlime, kLava, kWaterFall, kSlimeFall, kLavaFall}) {
         if (!drawn_here(d.options, k) || see_through(d.options, k) || d.range[k][1] == 0) continue;
         if (culled)
           pass.DrawIndexedIndirect(d.cull.args, cull_args_at(k));
@@ -567,8 +570,8 @@ void encode_bsp_over(const BspDraw& d, const gpu::PipelineSet& pipelines, r::Fra
       pass.SetVertexBuffer(0, d.vertices);
       if (rest) {
         pass.SetIndexBuffer(culled ? d.cull.dst : d.indices, wgpu::IndexFormat::Uint32);
-        for (Kind k : {kWarp, kTele, kWater, kSlime, kLava, kGlass, kGlassThin, kWarpGlass,
-                       kWarpGlassThin}) {
+        for (Kind k : {kWarp, kTele, kWater, kSlime, kLava, kWaterFall, kSlimeFall, kLavaFall,
+                       kGlass, kGlassThin, kWarpGlass, kWarpGlassThin}) {
           const bool glass =
               k == kGlass || k == kGlassThin || k == kWarpGlass || k == kWarpGlassThin;
           if (!drawn_here(d.options, k) || d.range[k][1] == 0 || (glass && layered) ||
