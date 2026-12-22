@@ -206,6 +206,7 @@ FrameEnd menu_frame(MainRun& r, const MenuFrame& f) {
       }
     }
     menu_host.server = cl::listen_settings(listen, base.game);
+    cl::listen_take_sets(listen, r.early.console);
     menu_host.in_level = (listen.server || remote.active) && !attract;  // ESCAPE's in-game page
     menu_host.escape_held = ge::input::key_held(held, ge::input::key::escape);  // held: the menu
     cl::screens_frame(game_cvars.screens,  // F1: the layout; ESCAPE puts it away first

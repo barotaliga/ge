@@ -25,6 +25,7 @@
 #include "shooters_edge/q3/client/q3_cgame_draw.hpp"
 #include "shooters_edge/q3/client/q3_crosshair_name.hpp"
 #include "shooters_edge/q3/client/q3_cvars.hpp"
+#include "shooters_edge/q3/client/q3_hosted_menus.hpp"
 #include "shooters_edge/q3/client/q3_hosted_sounds.hpp"
 #include "shooters_edge/q3/client/q3_obituary.hpp"
 #include "shooters_edge/q3/defs/q3_defs.hpp"
@@ -462,6 +463,7 @@ bool Q3GameScreen::draw_recorded(ge::ui::DrawList& dl, const DemoState& ds,
   if (std::exchange(fights_, view->fights) < view->fights)
     hud::q3_hud_centre(memory, "FIGHT!", time, 120, 64);
   if (lag != nullptr) feed_lag(*lag, time, view->held_back, t);
+  if (view->stream != nullptr) q3_hosted_menus_match(view->stream->game);
   const int draw2d = shared_2d_ != nullptr ? shared_2d_->draw2d : 2;
   ops.clear();
   // Its own frame, with nothing asked for on it; or the level's picture about to be taken.

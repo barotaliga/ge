@@ -121,7 +121,10 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
   // Quake II's rules (`use Railgun`, `drop`).
   con.set_unknown([&, first](const CArgs& a) {
     if (first != nullptr && *first && (*first)(a.raw)) return true;
-    if (remote_rules_word(remote, a.raw)) return true;
+    if (remote_rules_word(remote, a.raw)) {
+      if (remote.own_server) client::listen_keep_setting(listen, a.raw);
+      return true;
+    }
     std::string said;
     if (!remote.active && (client::listen_setting_word(listen, a.raw, said) ||
                            client::listen_pause_word(listen, a.raw, said))) {
@@ -130,6 +133,32 @@ void add_window_words(ge::console::Console& con, ge::console::ConsoleView& view,
     }
     return client::listen_unknown_word(listen, a.raw);
   });
+
+  // `set` (or `seta`) with a setting of the server the window runs, or of its next game's, sets it
+  // there, as its name alone does: the window has none by that name.
+  for (const char* word : {"set", "seta"}) {
+    const auto at = con.commands().find(word);
+    if (at == con.commands().end()) continue;
+    const Con::Command was = at->second;
+    con.add_command(
+        word, was.help,
+        [&listen, &remote, was](Con& c, const CArgs& a) {
+          std::string said;
+          const ge::console::Cvar* v = a.size() == 3 ? c.cvars().find(a[1]) : nullptr;
+          if (a.size() == 3 && (v == nullptr || c.created_at(v->name) != nullptr)) {
+            const std::string line = a[1] + " \"" + a[2] + "\"";
+            if (remote.active ? remote.own_server && remote_rules_word(remote, line)
+                              : client::listen_setting_word(listen, line, said)) {
+              if (remote.active) client::listen_keep_setting(listen, line);
+              return;
+            }
+          }
+          was.fn(c, a);
+        },
+        was.flags);
+    con.set_command_values(word, was.values);
+    con.set_command_related(word, was.related);
+  }
 
   // The vote on a setting (engine/server/vote.hpp): to the server joined, else the window's own.
   for (const char* word : {"vote", "yes", "no"})

@@ -272,7 +272,13 @@ std::array<Answer, kOwnCount> own_calls() {
     return 0;
   };
   t[6] = [](Q3CgameVm& m, const int32_t* a) {
-    return vm3::hand_text(m, a[2], a[3], vm3::setting_value(m, text_of(m, a, 1)));
+    const std::string name = text_of(m, a, 1);
+    // The server's own settings (the limits on the scoreboard) are what it tells its players: a
+    // match runs on a server of its own, even one this window hosts.
+    const std::string value = vm3::has_setting(m, name)
+                                  ? vm3::setting_value(m, name)
+                                  : ge::gen3::packet_info_value(m.game.strings[0], name);
+    return vm3::hand_text(m, a[2], a[3], value);
   };
   t[7] = [](Q3CgameVm& m, const int32_t*) { return static_cast<int32_t>(m.words.size()); };
   t[8] = [](Q3CgameVm& m, const int32_t* a) {

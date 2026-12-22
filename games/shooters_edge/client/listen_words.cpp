@@ -78,12 +78,27 @@ std::string listen_setting(const ListenOptions& opt, std::string_view name,
   return out;
 }
 
+namespace {
+
+std::string unquoted(std::string value) {
+  if (value.size() > 1 && value.front() == '"' && value.back() == '"')
+    return value.substr(1, value.size() - 2);
+  return value;
+}
+
+}  // namespace
+
 void set_line(std::vector<std::string>& lines, std::string_view name, std::string_view value) {
-  std::string line = std::string(name) + " " + std::string(value);
-  for (auto at = lines.rbegin(); at != lines.rend(); ++at)
-    if (at->size() > name.size() && at->compare(0, name.size(), name) == 0 &&
-        (*at)[name.size()] == ' ') {
-      *at = std::move(line);
+  // A value of one word is kept without its quotes: the settings read off these lines are too.
+  std::string held = unquoted(std::string(value));
+  if (held.empty() || held.find_first_of(" \t;\"") != std::string::npos) held = value;
+  std::string line = std::string(name) + " " + held;
+  // The options' own first line stays: one after it is what says the player set the rules.
+  const size_t from = !lines.empty() && lines[0] == kDefaultRules ? 1 : 0;
+  for (size_t at = lines.size(); at-- > from;)
+    if (lines[at].size() > name.size() && lines[at].compare(0, name.size(), name) == 0 &&
+        lines[at][name.size()] == ' ') {
+      lines[at] = std::move(line);
       return;
     }
   lines.push_back(std::move(line));
@@ -257,6 +272,40 @@ bool listen_campaign_word(Listen& l, const std::string& line) {
   return false;
 }
 
+std::vector<std::pair<std::string, std::string>> listen_typed_settings(const Listen& l) {
+  std::vector<std::pair<std::string, std::string>> out;
+  if (!l.ahead) return out;
+  for (const std::string& line : l.opt.console) {
+    const std::string word = line.substr(0, line.find_first_of(" \t"));
+    const size_t at = line.find_first_not_of(" \t", word.size());
+    if (at == std::string::npos || l.ahead->cvars.find(word) == nullptr) continue;
+    out.emplace_back(word, unquoted(line.substr(at)));
+  }
+  return out;
+}
+
+void listen_keep_setting(Listen& l, const std::string& line) {
+  const std::string word = line.substr(0, line.find_first_of(" \t"));
+  const size_t at = line.find_first_not_of(" \t", word.size());
+  if (at != std::string::npos && l.ahead && l.ahead->cvars.find(word) != nullptr)
+    set_line(l.opt.console, word, line.substr(at));
+}
+
+void listen_take_sets(Listen& l, ge::console::Console& con) {
+  if (!l.ahead || std::exchange(l.took_sets, true)) return;
+  std::vector<std::string> taken;
+  for (const ge::console::Cvar* v : con.cvars().sorted()) {
+    const ge::console::Origin* at = con.created_at(v->name);
+    if (at == nullptr || at->file != ge::console::kCommandLine ||
+        l.ahead->cvars.find(v->name) == nullptr)
+      continue;
+    set_line(l.opt.console, v->name, v->value);
+    taken.push_back(v->name);
+  }
+  // The window's own by that name goes: typed again, the name is the game's setting.
+  for (const std::string& name : taken) con.cvars().remove_created(name);
+}
+
 bool listen_setting_word(Listen& l, const std::string& line, std::string& said) {
   const std::string word = line.substr(0, line.find_first_of(" \t"));
   const ge::console::Cvars* settings = l.server != nullptr ? &l.server->cvars
@@ -266,7 +315,9 @@ bool listen_setting_word(Listen& l, const std::string& line, std::string& said) 
   if (v == nullptr) return false;
   const size_t at = line.find_first_not_of(" \t", word.size());
   if (at == std::string::npos) {
-    said = "\"" + v->name + "\" is \"" + v->value + "\"";
+    const std::string held =
+        l.server != nullptr ? v->value : unquoted(listen_setting(l.opt, word, v->value));
+    said = "\"" + v->name + "\" is \"" + held + "\"";
     return true;
   }
   set_line(l.opt.console, word, line.substr(at));  // the next map's too

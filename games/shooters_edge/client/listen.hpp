@@ -371,6 +371,7 @@ struct Listen {
   // of and the lines run on them.
   sv::RulesRunner ahead;
   std::string ahead_game;
+  bool took_sets = false;  // `listen_take_sets` has run
   std::vector<std::string> ahead_lines;
   sv::RulesCommon* server = nullptr;  // what they keep (`*rules`'s): the loop, the lists, the sink
   // A match: the engine's server on `opt.game` and the window's content it was opened with; its
@@ -617,6 +618,14 @@ bool listen_campaign_word(Listen& l, const std::string& line);
 // none running, of the game's next one: with a value it is set, there and for the next maps; alone,
 // `said` is what it holds. False for any other line.
 bool listen_setting_word(Listen& l, const std::string& line, std::string& said);
+// The settings of the next game typed at the window (`g_gametype 4` before `map`), each once, for
+// a game whose matches are its own server's: that server starts with them (host_dedicated.hpp).
+std::vector<std::pair<std::string, std::string>> listen_typed_settings(const Listen& l);
+// The next game's settings among those the command line `set` (`+set deathmatch 1 +map q2dm1`),
+// taken once, when the next game's settings are first known (`listen_settings`).
+void listen_take_sets(Listen& l, ge::console::Console& con);
+// A setting typed to such a server while it runs, kept for the one started after it.
+void listen_keep_setting(Listen& l, const std::string& line);
 // `pause` in a game whose rules read the player's own words (Quake II's, Quake III's): the game
 // stops, or goes on. With someone else in it, `said` is why not. False for any other line or game.
 bool listen_pause_word(Listen& l, const std::string& line, std::string& said);

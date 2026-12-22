@@ -39,8 +39,10 @@ struct Menus {
   Q3HudFigures figures;
   Q3Ui ui;
   Q3CgameFrame frame;
-  int width = 0, height = 0;  // the size it was started at
-  bool in_level = false;      // the page asked for last is the one over a level
+  int width = 0, height = 0;      // the size it was started at
+  bool in_level = false;          // the page asked for last is the one over a level
+  std::vector<std::string> told;  // by the match drawn last (q3_hosted_menus_match)
+  int32_t client = 0;             // the player's number in it
   float pointer_x = -1, pointer_y = -1;
   float carry_x = 0, carry_y = 0;  // the pointer's motion not yet handed over (under one unit)
   int32_t clock_ms = 0;
@@ -96,6 +98,7 @@ std::string console_key(int32_t key) {
 // The module loaded and started at `width` by `height`, then the page asked for opened.
 bool begin(Menus& m, int width, int height) {
   Q3UiHost host;
+  if (m.in_level && !m.told.empty()) host.told = &m.told, host.client = m.client;
   host.core.cvars = &m.console->cvars();
   host.core.read = content::file_reader(*m.files);
   host.core.folder = m.files->own.empty() ? m.files->folder : m.files->own;
@@ -164,6 +167,7 @@ void open(void* menus, bool in_level) {
   m.in_level = in_level;
   m.pointer_x = m.pointer_y = -1;
   if (!m.ui.fault.empty()) return;
+  q3_ui_match(m.ui, in_level && !m.told.empty() ? &m.told : nullptr, m.client);
   q3_ui_open(m.ui, in_level ? Q3UiMenu::in_game : Q3UiMenu::main, m.frame);
   hand_over(m);
 }
@@ -230,6 +234,13 @@ void take_sounds(void* menus, std::vector<std::string>& names) {
 }
 
 }  // namespace
+
+void q3_hosted_menus_match(const net::Q3GameState& game) {
+  const std::shared_ptr<Menus> m = running.lock();
+  if (m == nullptr) return;
+  if (m->told != game.strings) m->told = game.strings;
+  m->client = game.client;
+}
 
 server::Q3ModuleCore* q3_hosted_menus_core() {
   const std::shared_ptr<Menus> m = running.lock();

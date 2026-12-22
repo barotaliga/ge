@@ -351,3 +351,32 @@ TEST(a_map_of_brushes_plays_on_the_rules_that_trace_brushes_and_the_player_walks
       "the player did not walk the start's way: " + std::to_string(dx) + ", " + std::to_string(dy));
   CHECK(std::fabs(walked.z - stood.z) < 1.0f);  // on the same floor
 }
+
+// A setting of the next game typed at the title, or `set` on the command line, before any server
+// runs: each is kept once, by its value, for the game `map` starts.
+TEST(settings_given_before_the_game_are_the_next_ones) {
+  cl::Listen l;
+  ge::console::Console con;
+  con.append("set deathmatch 1; set fraglimit 7; set my_own 3", ge::console::Source::local,
+             {.file = "command line", .line = 1});
+  con.run();
+  CHECK(cl::listen_settings(l, "q2") != nullptr);
+  CHECK(!cl::listen_rules_set(l.opt));  // nothing asked: `map` is the single player's
+  cl::listen_take_sets(l, con);
+  CHECK(cl::listen_rules_set(l.opt));
+  CHECK(!cl::wants_campaign(l.opt));
+  CHECK(cl::listen_setting(l.opt, "fraglimit", "0") == "7");
+  // The window keeps none by those names, so they reach the game typed again; its own stay.
+  CHECK(con.cvars().find("fraglimit") == nullptr);
+  CHECK(con.cvars().find("my_own") != nullptr);
+  std::string told;
+  CHECK(cl::listen_setting_word(l, "fraglimit \"9\"", told));  // as `set` hands it on
+  CHECK(cl::listen_setting_word(l, "deathmatch \"0\"", told));
+  CHECK(cl::wants_campaign(l.opt));
+  CHECK(cl::listen_settings(l, "q2") != nullptr);
+  CHECK(cl::listen_setting_word(l, "fraglimit", told));
+  CHECK_MSG(told == "\"fraglimit\" is \"9\"", told);
+  const auto typed = cl::listen_typed_settings(l);
+  CHECK(std::count(typed.begin(), typed.end(),
+                   std::pair<std::string, std::string>("fraglimit", "9")) == 1);
+}

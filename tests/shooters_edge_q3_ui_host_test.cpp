@@ -50,7 +50,8 @@ void keep_arg(gp::QvmAsm& m, int32_t i, int32_t to) {
   m.op(gp::kOpConst, to).op(gp::kOpLocal, 76 + 4 * i).op(gp::kOpLoad4).op(gp::kOpStore4);
 }
 
-std::vector<uint8_t> test_module(int32_t version = 6, bool with_bad_call = false) {
+std::vector<uint8_t> test_module(int32_t version = 6, bool with_bad_call = false,
+                                 bool with_setting = false) {
   gp::QvmAsm m;
   m.data.assign(kDataEnd / 4, 0);
   const auto text = [&](std::string_view s) {
@@ -60,7 +61,8 @@ std::vector<uint8_t> test_module(int32_t version = 6, bool with_bad_call = false
     return at;
   };
   const int32_t hello = text("the test menus are here\n"), picture = text("menu/art/test"),
-                line = text("map q3dm17\n"), click = text("sound/misc/menu1.wav");
+                line = text("map q3dm17\n"), click = text("sound/misc/menu1.wav"),
+                map_name = text("mapname");
   m.bss = 4096;
   const auto when = [&](int32_t command) {
     m.op(gp::kOpLocal, 72).op(gp::kOpLoad4).op(gp::kOpConst, command);
@@ -98,9 +100,13 @@ std::vector<uint8_t> test_module(int32_t version = 6, bool with_bad_call = false
   word_arg(m, kKey, 0);
   m.op(gp::kOpConst, kName).op(gp::kOpArg, 12).op(gp::kOpConst, 16).op(gp::kOpArg, 16);
   m.op(gp::kOpConst, -(33 + 1)).op(gp::kOpCall).op(gp::kOpPop);
-  word_arg(m, kKey, 0);
-  m.op(gp::kOpConst, kBind).op(gp::kOpArg, 12).op(gp::kOpConst, 32).op(gp::kOpArg, 16);
-  m.op(gp::kOpConst, -(34 + 1)).op(gp::kOpCall).op(gp::kOpPop);
+  if (with_setting) {  // the map's name as a setting, in the binding's place
+    call_args(m, 5, {map_name, kBind, 32});
+  } else {
+    word_arg(m, kKey, 0);
+    m.op(gp::kOpConst, kBind).op(gp::kOpArg, 12).op(gp::kOpConst, 32).op(gp::kOpArg, 16);
+    m.op(gp::kOpConst, -(34 + 1)).op(gp::kOpCall).op(gp::kOpPop);
+  }
   call_args(m, 12, {0, line});
   call_args(m, 41, {2});
   word_arg(m, kKey, 0);             // x: the key
@@ -181,14 +187,21 @@ TEST(a_match_being_played_is_what_the_client_record_says) {
   shooters_edge::net::Q3GameState game;
   game.strings[0] = "\\mapname\\q3dm17";
   client::Q3UiHost host = lend(cvars);
-  host.game = &game;
+  host.told = &game.strings;
   host.client = 3;
-  CHECK(client::q3_ui_load(u, test_module(), host, error));
+  CHECK(client::q3_ui_load(u, test_module(6, false, true), host, error));
   client::Q3CgameFrame frame;
   CHECK(client::q3_ui_start(u, 1000, frame));
   CHECK(client::q3_ui_refresh(u, 1500, frame));
   CHECK(bits(frame.pictures.at(0).y) == 8);   // in the match
   CHECK(bits(frame.pictures.at(0).s2) == 3);  // as player 3
+  // The server's settings are what it told, the console holding none; with no match, the console's.
+  CHECK(bits(frame.pictures.at(0).t1) == word_of("q3dm"));
+  client::q3_ui_match(u, nullptr, 0);
+  frame.clear();
+  CHECK(client::q3_ui_refresh(u, 1600, frame));
+  CHECK(bits(frame.pictures.at(0).y) == 1);
+  CHECK((bits(frame.pictures.at(0).t1) & 0xff) == 0);  // an empty text
 }
 
 TEST(a_call_the_client_does_not_have_stops_the_menus_with_it_named) {

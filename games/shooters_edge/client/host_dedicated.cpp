@@ -127,7 +127,8 @@ void add_window_dedicated(
     std::function<int(std::string_view id)> game_port,
     std::function<void(const std::string& server, int bots)> sebot_bots,
     std::function<std::vector<std::pair<std::string, std::string>>()> remix,
-    std::function<bool(const std::string& address)> joined) {
+    std::function<bool(const std::string& address)> joined,
+    std::function<std::vector<std::pair<std::string, std::string>>()> typed) {
   if (prefs.empty() || root == nullptr || game == nullptr) return;
   DedicatedHost host;
   host.program = gs::program_path(gs::self_dir(nullptr), "sesv");
@@ -138,6 +139,7 @@ void add_window_dedicated(
   host.sebot_bots = std::move(sebot_bots);
   host.remix = std::move(remix);
   host.joined = std::move(joined);
+  host.typed = std::move(typed);
   host.now = [root, game, folder](DedicatedHost& h) {
     h.root = *root;
     const profiles::GameProfile& loaded = *game != nullptr ? **game : profiles::q1_game();
@@ -203,7 +205,14 @@ void host_local_match(ge::console::Console& c, const DedicatedHost& host,
   const std::string ip = single ? "127.0.0.1" : "";
   h.port = port_for_new(c, host.port, ip);
   if (h.port == 0) return;
-  gs::SpawnAsk ask = dedicated_ask(h, map, rules);
+  std::vector<std::pair<std::string, std::string>> all;
+  if (!single && host.typed) all = host.typed();
+  std::erase_if(all, [&](const auto& typed) {
+    return std::any_of(rules.begin(), rules.end(),
+                       [&](const auto& asked) { return asked.first == typed.first; });
+  });
+  all.insert(all.end(), rules.begin(), rules.end());
+  gs::SpawnAsk ask = dedicated_ask(h, map, all);
   if (single) ask.extra.insert(ask.extra.end(), {"+set", "net_ip", ip});
   std::string why;
   if (!local_start(local, ask, game, why)) {

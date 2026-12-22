@@ -236,7 +236,8 @@ void set_listen_options(MainEarly& early, MainLate& late, const SetListenOptions
       },
       [&early](const std::string& address) {
         return early.remote.active && early.remote.server_name == address;
-      });
+      },
+      [&listen] { return cl::listen_typed_settings(listen); });
   // The install's enhancing, in the background unless fs_enhance_auto is off or a run is measured.
   if (std::string basedir, why; opened && cl::check_game_folder(args.basedir, &basedir, &why,
                                                                 sp::content_of(*adapter.game))) {
