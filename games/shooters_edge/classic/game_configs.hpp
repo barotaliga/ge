@@ -21,12 +21,13 @@
 // - **Leaving the game** for another in a running window puts the settings and keys back to the
 //   defaults and reads the series' config again, so the next game starts from the series' values,
 //   never the last game's own (the host's `reload_global`).
-// - **Resets**: `cfg_reset_game` puts the settings and keys back to the defaults, deletes the
-//   game's own config and has the window save at once, but keeps the games set up (the host's
-//   `keeps`: the games added on SELECT GAME, their folders, the game played), so the next start
-//   comes back to the same game; with a name, it deletes that named config alone. `cfg_reset` is
-//   everything: the engine's reset with `all` (every config layer, the series' config, the games'
-//   settings with the rest), so the next start is a first run.
+// - **Resets**: `cfg_reset_game` puts the settings and keys back to the defaults and has the
+//   window save at once, but keeps the games set up (the host's `keeps`: the games added on SELECT
+//   GAME, their folders, the game played), so the next start comes back to the same game. A game
+//   with its own config keeps it, saying the defaults over the series' values, so the other games
+//   keep theirs; with none, the series' config is the one reset. With a name, it deletes that named
+//   config alone. `cfg_reset` is everything: the engine's reset with `all` (every config layer, the
+//   series' config, the games' settings with the rest), so the next start is a first run.
 //
 // ge:summary A classic game's own config over the series' one: cfg_save_game, cfg_load_game, resets
 // ge:keywords game-config per-game-config override cfg_save_game cfg_load_game cfg_reset_game

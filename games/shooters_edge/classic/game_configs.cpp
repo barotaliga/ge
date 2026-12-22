@@ -86,9 +86,9 @@ std::string game_config_text(con::Console& c) {
     if (changed.contains({mode, key})) continue;  // in the text already
     const std::string flag =
         mode == con::BindMode::game ? "" : "-" + std::string(con::mode_name(mode)) + " ";
+    const std::string at = flag + "\"" + key + "\"";
     const std::string& command = c.binds().get(mode, key);
-    text += command.empty() ? "unbind " + flag + con::quote(key) + "\n"
-                            : "bind " + flag + con::quote(key) + " \"" + command + "\"\n";
+    text += command.empty() ? "unbind " + at + "\n" : "bind " + at + " \"" + command + "\"\n";
   }
   return con::saved_pretty(c, text);
 }
@@ -178,22 +178,26 @@ void add_game_config_commands(con::Console& con, const GameConfigHost& host) {
   con.add_command(
       "cfg_reset_game",
       "cfg_reset_game [<name>]: Puts this game's settings and keys back to their defaults and "
-      "deletes its own config, but keeps your games: the ones added on SELECT GAME, their folders "
-      "and the game you play. cfg_reset resets everything, games too. With a name, deletes that "
-      "saved config (cfg_save_game <name>) instead.",
+      "keeps your games: the ones added on SELECT GAME, their folders and the game you play. When "
+      "this game has its own config (cfg_save_game), your other games keep their settings; "
+      "otherwise the settings they share go back too. cfg_reset resets everything, games too. With "
+      "a name, deletes that saved config (cfg_save_game <name>) instead.",
       [&host](con::Console& c, const con::Args& a) {
-        const std::string file = named_or_own(c, a);
-        std::error_code ec;
-        const bool was = std::filesystem::remove(first_dir(c) / file, ec);
-        if (ec) {
-          c.print("Couldn't delete " + file + ".");
-          return;
-        }
         if (a.size() > 1) {
-          c.print(was ? "Deleted " + file + "." : "There is no " + file + ".");
+          const std::string file = named_or_own(c, a);
+          std::error_code ec;
+          const bool was = std::filesystem::remove(first_dir(c) / file, ec);
+          c.print(ec    ? "Couldn't delete " + file + "."
+                  : was ? "Deleted " + file + "."
+                        : "There is no " + file + ".");
           return;
         }
+        // Its own config stays and says the defaults over what the series' config has, so the
+        // other games keep theirs.
+        note_series_config(c);
+        Moved over = has_game_config(c) ? moved(c) : Moved{};
         const int put_back = put_back_defaults(c, host.keeps);
+        moved(c) = std::move(over);
         if (host.save) host.save(c);  // the configs read at the next start say so too
         c.print(std::to_string(put_back) + (put_back == 1 ? " setting" : " settings") +
                 " and every key put back to default. Your games and their folders are kept.");
