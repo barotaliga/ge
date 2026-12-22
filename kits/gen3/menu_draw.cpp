@@ -60,6 +60,19 @@ class Layout {
     }
   }
 
+  // The box the item's text fills, from its baseline up.
+  MenuRect text_box(const MenuItem& i) const {
+    const std::string t = shown_text(i);
+    if (t.empty()) return {};
+    const TextPlace at = placed(i, t);
+    return {at.x, at.y - at.h, at.w, at.h};
+  }
+  float slider_from(const MenuItem& i) const {
+    if (!i.has_text) return item_rect(menu_, i).x;
+    const TextPlace at = placed(i, i.text);
+    return at.x + at.w + kValueGap;
+  }
+
  private:
   static constexpr MenuColour kWhite{1, 1, 1, 1};
 
@@ -297,12 +310,8 @@ class Layout {
 
   void slider(const MenuItem& i) {
     const MenuRect r = item_rect(menu_, i);
-    float x = r.x;
-    if (i.has_text) {
-      text(i);
-      const TextPlace at = placed(i, i.text);
-      x = at.x + at.w + kValueGap;
-    }
+    if (i.has_text) text(i);
+    const float x = slider_from(i);
     const MenuColour c = value_colour(i);
     picture({x, r.y, kMenuSliderWidth, kSliderHeight}, frame_.art.slider, c);
     const float now = std::max(std::min(number_of(frame_, i.setting), i.most), i.least);
@@ -373,6 +382,7 @@ class Layout {
     float thumb = from + kS;
     if (most > 0)
       thumb += (bar - 2 - kS) / static_cast<float>(most) * static_cast<float>(place_.first_row);
+    if (place_.thumb >= 0) thumb = std::max(place_.thumb, from + kS);
     piece(std::min(std::floor(thumb), end - kS - 1), kS, frame_.art.thumb);
   }
 
@@ -494,6 +504,16 @@ bool item_shows(const MenuItem& item, const MenuFrame& frame) {
 MenuRect item_rect(const Menu& menu, const MenuItem& item) {
   const float in = menu.border != kMenuBorderNone ? menu.border_size : 0;
   return {menu.rect.x + in + item.rect.x, menu.rect.y + in + item.rect.y, item.rect.w, item.rect.h};
+}
+
+MenuRect item_text_box(const Menu& menu, const MenuItem& item, const MenuFrame& frame) {
+  std::vector<MenuPiece> none;
+  return Layout(menu, frame, {}, none).text_box(item);
+}
+
+float slider_left(const Menu& menu, const MenuItem& item, const MenuFrame& frame) {
+  std::vector<MenuPiece> none;
+  return Layout(menu, frame, {}, none).slider_from(item);
 }
 
 std::string item_value(const MenuItem& item, const MenuFrame& frame) {

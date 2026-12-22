@@ -7,7 +7,11 @@
 // its own (none: every visible menu of the list in one picture, as a HUD is drawn). `--set` gives
 // settings (`mapname=escape1,ui_page=2`) and `--show` and `--hide` the items or groups as a
 // script's own `show` and `hide` would. An item the game draws itself is a thin box with its
-// number. With no content, a small menu built in here. The packs stay on the player's own disk.
+// number. `--keys` runs the menus instead (menu_stage.hpp): steps by `;`, each on what is open:
+// `open <menu>`, `at <x> <y>`, `click`, `key <name>`, `type <text>`, `do <word> <values>` (a
+// script's word on the menu in focus), `wait <ms>` and `shot <name>`, a picture of the screen as it
+// then is; one more is taken at the end. With no content, a small menu built in here. The packs
+// stay on the player's own disk.
 //
 // ge:summary Lab: a gen3 game's HUD and menus read from its files and drawn on the CPU
 // ge:keywords lab gen3 menu-file hud notebook menudef draw_menu fonts ownerdraw packs picture
@@ -17,18 +21,22 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "assets/tga.hpp"
 #include "brush/jpeg.hpp"
 #include "brush/material.hpp"
+#include "gen3/keys.hpp"
 #include "gen3/menu_draw.hpp"
+#include "gen3/menu_stage.hpp"
 #include "gen3/text.hpp"
 #include "lab/lab.hpp"
 #include "ui/font.hpp"
@@ -123,6 +131,14 @@ class Pictures {
     if (!it->second) ++missing;
     return it->second.get();
   }
+  // Whether the picture is drawn in the colour a piece gives: a script's material is only when it
+  // takes its colour from the vertices.
+  bool takes_colour(const std::string& name) const {
+    const br::Material* m = book_.find(name);
+    if (!m || !m->scripted || m->stages.empty()) return true;
+    const br::ColourFrom from = m->stages[0].colour;
+    return from == br::ColourFrom::vertex || from == br::ColourFrom::exact_vertex;
+  }
   int missing = 0;
 
  private:
@@ -178,7 +194,8 @@ void show(const std::vector<gn::MenuPiece>& pieces, const gn::MenuFonts& fonts, 
       list.rect(scaled(p.rect), colour_of(p.colour));
     } else if (p.kind == gn::MenuPieceKind::picture) {
       if (const ui::Image* img = pictures.find(p.picture))
-        boxed(p.rect, img, {0, 0, float(img->width), float(img->height)}, p.colour);
+        boxed(p.rect, img, {0, 0, float(img->width), float(img->height)},
+              pictures.takes_colour(p.picture) ? p.colour : gn::MenuColour{1, 1, 1, 1});
     } else if (p.kind == gn::MenuPieceKind::text) {
       letters.clear();
       gn::menu_letters(fonts, p.text, letters);
@@ -268,10 +285,88 @@ bool load(lab::Lab& l, Loaded& to) {
   return true;
 }
 
+using Settings = std::map<std::string, std::string>;
+using Shoot = std::function<void(const std::string& id, const std::vector<gn::MenuPiece>&)>;
+
+// The menus run by `steps`, a frame every 16 ms.
+void walk(lab::Lab& l, Loaded& game, gn::MenuFrame& frame, Settings& settings, const Shoot& shoot,
+          const std::string& steps) {
+  int asked = 0, scripts = 0;
+  gn::MenuHost host;
+  host.set = [&](std::string_view name, const std::string& v) {
+    settings[lower(std::string(name))] = v;
+    l.note("sets " + std::string(name) + " to " + v);
+  };
+  host.command = [&](const std::string& c) { l.note("runs " + c); };
+  host.play = [&](const std::string& s) { l.note("plays " + s); };
+  host.loop = [&](const std::string& t) { l.note("loops " + t); };
+  host.word = [&](const std::string& word, gn::MenuArgs& args, gn::MenuSpot) {
+    std::string said = word;
+    for (std::string t; args.text(t);) said += " " + t;
+    l.note("asks the game: " + said);
+    ++asked;
+    return true;
+  };
+  gn::MenuRules rules;
+  rules.star_names = rules.side_steps = rules.middle_enters = rules.outside_keeps = true;
+  gn::MenuStage stage(game.set, frame, host, rules);
+  stage.close_all();  // as a game does once its files are read
+  const auto pass = [&](int ms) {
+    for (int left = ms; left > 0; left -= 16) {
+      frame.time_ms += 16;
+      stage.advance();
+    }
+  };
+  const auto picture = [&](const std::string& id) {
+    std::vector<gn::MenuPiece> pieces;
+    stage.draw(pieces);
+    shoot(id, pieces);
+  };
+  for (const std::string& step : split(steps, ';')) {
+    const size_t from = std::min(step.find_first_not_of(' '), step.size());
+    const size_t gap = std::min(step.find(' ', from), step.size());
+    const std::string word = step.substr(from, gap - from);
+    const std::string rest = gap < step.size() ? step.substr(gap + 1) : std::string();
+    const std::vector<std::string> parts = split(rest, ' ');
+    ++scripts;
+    if (word == "open") {
+      if (!stage.open(rest)) l.note("no menu is called " + rest);
+    } else if (word == "at" && parts.size() == 2) {
+      stage.pointer(gn::read_float(parts[0]), gn::read_float(parts[1]));
+    } else if (word == "click") {
+      stage.key(gn::kKeyyMouse1, true);
+      stage.key(gn::kKeyyMouse1, false);
+    } else if (word == "key" && gn::key_number(rest) >= 0) {
+      stage.key(gn::key_number(rest), true);
+      stage.key(gn::key_number(rest), false);
+    } else if (word == "type") {
+      for (const char c : rest) stage.key(c | gn::kCharFlag, true);
+    } else if (word == "do") {
+      for (size_t m = 0; m < game.set.menus.size(); ++m)
+        if (&game.set.menus[m] == stage.focused()) stage.run(parts, {m, -1});
+    } else if (word == "wait") {
+      pass(int(gn::read_float(rest)));
+    } else if (word == "shot") {
+      picture(rest);
+    } else {
+      l.fail("gen3-menu: --keys has no step \"" + step + "\"",
+             "next: use open <menu>, at <x> <y>, click, key <name>, type <text>, do <word> "
+             "<values>, wait <ms>, shot "
+             "<name>");
+      return;
+    }
+    pass(16);
+  }
+  l.metric("steps", scripts, "steps");
+  l.metric("asked-of-the-game", asked, "words");
+  l.metric("menus-open", stage.showing(), "menus");
+  picture("end");
+}
+
 void run(lab::Lab& l) {
   Loaded game;
   if (!load(l, game)) return;
-  std::map<std::string, std::string> settings;
+  Settings settings;
   for (const std::string& pair : split(l.arg("set"), ',')) {
     const size_t eq = pair.find('=');
     if (eq != std::string::npos) settings[lower(pair.substr(0, eq))] = pair.substr(eq + 1);
@@ -305,7 +400,7 @@ void run(lab::Lab& l) {
   l.metric("items", double(items), "items");
   l.metric("faults", double(game.set.faults.size()), "faults");
 
-  const auto shoot = [&](const std::string& id, const std::vector<gn::MenuPiece>& pieces) {
+  const Shoot shoot = [&](const std::string& id, const std::vector<gn::MenuPiece>& pieces) {
     ui::DrawList list;
     list.begin(kWide, kHigh);
     show(pieces, game.fonts, pictures, list);
@@ -324,6 +419,11 @@ void run(lab::Lab& l) {
             {{"list", l.arg("content").empty() ? "built in" : l.arg("list")}}},
            std::move(out));
   };
+  if (!l.arg("keys").empty()) {
+    walk(l, game, frame, settings, shoot, l.arg("keys"));
+    l.metric("pictures-missing", pictures.missing, "pictures");
+    return;
+  }
   const std::vector<std::string> named = split(l.arg("menu"), ',');
   if (named.empty()) {
     std::vector<gn::MenuPiece> pieces;
@@ -357,7 +457,8 @@ const lab::LabSpec kSpec{
      {"menu", "", "the menus drawn, each its own picture (none: every visible one in one)"},
      {"set", "mapname=one", "settings, name=value, by commas"},
      {"show", "", "items or groups shown as a script would, by commas"},
-     {"hide", "", "items or groups hidden, by commas (a menu's own black cover at its start)"}},
+     {"hide", "", "items or groups hidden, by commas (a menu's own black cover at its start)"},
+     {"keys", "", "the menus run by these steps, by `;` (open main;wait 500;at 90 200;click)"}},
     "",
     run,
 };

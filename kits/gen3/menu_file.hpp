@@ -150,8 +150,9 @@ struct MenuItem : MenuBox {
   int32_t text_style = kMenuPlain;
   int32_t font = 0;  // a game's own font number; 0 picks one by `text_scale`
   bool wrapped = false, auto_wrapped = false;
-  bool decoration = false;  // never under the pointer or in focus
-  std::string setting;      // the setting it shows and changes
+  bool decoration = false;     // never under the pointer or in focus
+  bool keeps_setting = false;  // a game's word: a yes or no item acts and changes nothing
+  std::string setting;         // the setting it shows and changes
   std::string test_setting;
   MenuTest test = MenuTest::none;
   MenuScript test_values;
@@ -189,6 +190,7 @@ struct MenuKey {
 
 struct Menu : MenuBox {
   bool full_screen = false, popup = false, closes_outside = false;
+  bool modal = false;  // a game's word: closed, the menu that had the focus before opens again
   std::string font, sound_loop;
   MenuColour focus_colour{}, disabled_colour{};
   float fade_clamp = 0, fade_amount = 0;

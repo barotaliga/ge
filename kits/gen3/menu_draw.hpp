@@ -48,7 +48,7 @@ enum class MenuPieceKind : uint8_t { fill, picture, text, film, model, owner };
 struct MenuPiece {
   MenuPieceKind kind = MenuPieceKind::fill;
   MenuRect rect;
-  MenuColour colour{1, 1, 1, 1};
+  MenuColour colour{1, 1, 1, 1};   // a material's only where its script takes the vertices' colour
   std::string picture;             // a picture's, a film's or a model's name
   MenuTextRun text;                // a text's
   const MenuItem* item = nullptr;  // a model's or an owner's: its number, flags, align and scale
@@ -96,6 +96,7 @@ struct MenuFrame {
 struct MenuPlace {
   int32_t first_row = 0, chosen_row = 0;  // a list's
   int32_t cursor = 0, first_letter = 0;   // an edited text's
+  float thumb = -1;  // where a list's thumb is held along its bar; below 0: by `first_row`
 };
 
 struct MenuView {
@@ -114,6 +115,11 @@ bool item_enabled(const MenuItem& item, const MenuFrame& frame);
 bool item_shows(const MenuItem& item, const MenuFrame& frame);
 // The item's rectangle on the field.
 MenuRect item_rect(const Menu& menu, const MenuItem& item);
+// The box its text fills, `y` its top: empty when it has none. A wrapped text's is as wide as the
+// whole text on one line.
+MenuRect item_text_box(const Menu& menu, const MenuItem& item, const MenuFrame& frame);
+// The left end of a slider's bar.
+float slider_left(const Menu& menu, const MenuItem& item, const MenuFrame& frame);
 // The words an item's setting is shown as (yes or no, a choice's, a bound key's, the value).
 std::string item_value(const MenuItem& item, const MenuFrame& frame);
 
