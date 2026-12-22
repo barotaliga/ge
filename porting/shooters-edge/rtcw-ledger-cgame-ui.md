@@ -541,36 +541,36 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 
 | id | thing | what it is / does (one line, our words) | layer | status | ours / note |
 |---|---|---|---|---|---|
-| hud.health | health | health number with the player's head (ownerdraw 4, 3) | game | missing | rank 1: no RTCW HUD |
-| hud.armor | armor | armour icon and value (ownerdraws 1, 2, 51) | game | missing | rank 1: no RTCW HUD |
-| hud.ammo | ammo | ammo icon, reserve count and clip count, "%d/%d" style (ownerdraws 5, 6, 52, 70) | game | missing | rank 1: no RTCW HUD |
-| hud.weapon_icon | weapon icon | current weapon icon (ownerdraw 71) | game | missing | rank 1: no RTCW HUD |
-| hud.stamina | stamina | stamina (fatigue) bar for sprinting (ownerdraw 73) | game | missing | rank 1: no RTCW HUD |
-| hud.weapon_heat | weapon heat | overheat bar of automatic weapons (ownerdraw 74) | game | missing | rank 2: no RTCW HUD |
-| hud.weapon_stability | weapon stability | aim spread/stability bar while scoped (ownerdraw 81, cg_drawSpreadScale) | game | missing | rank 2: no RTCW HUD |
+| hud.health | health | health number with the player's head (ownerdraw 4, 3) | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.armor | armor | armour icon and value (ownerdraws 1, 2, 51) | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.ammo | ammo | ammo icon, reserve count and clip count, "%d/%d" style (ownerdraws 5, 6, 52, 70) | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.weapon_icon | weapon icon | current weapon icon (ownerdraw 71) | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.stamina | stamina | stamina (fatigue) bar for sprinting (ownerdraw 73) | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.weapon_heat | weapon heat | overheat bar of automatic weapons (ownerdraw 74) | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.weapon_stability | weapon stability | aim spread/stability bar while scoped (ownerdraw 81, cg_drawSpreadScale) | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | hud.weapon_recharge | MP: weapon recharge | class power bar: medic, engineer, lieutenant, soldier charge (ownerdraw 82) | game | missing | rank 1: no RTCW HUD |
-| hud.holdable | holdable | holdable item icon and count (ownerdraws 76, 79) | game | missing | rank 2: no RTCW HUD |
+| hud.holdable | holdable | holdable item icon and count (ownerdraws 76, 79) | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | hud.inventory | inventory | items list while +inventory is held (ownerdraw 77) | game | missing | rank 2: no RTCW HUD |
 | hud.weapon_bar | weapon bar | weapon selection bar across the weapon banks (ownerdraw 78, cg_drawAllWeaps) | game | partial | rtcw/client/rtcw_select.hpp: decided there; the window does not call it yet |
 | hud.powerups | powerups | powerup timers (ownerdraws 36, 75) | game | missing | rank 3: no RTCW HUD |
-| hud.crosshair | crosshair | crosshair picture, size, alpha, health tint, offset; MP per-weapon crosshair | game | missing | rank 1: no RTCW HUD |
+| hud.crosshair | crosshair | crosshair picture, size, alpha, health tint, offset; MP per-weapon crosshair | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | hud.crosshair_names | crosshair names | name (and MP health bar) of the player under the crosshair | game | missing | rank 1: no RTCW HUD |
-| hud.cursor_hint | cursor hint | hint icon under the crosshair for usable things (door, locked door, MG42, breakable, ladder, button, health, ammo, armour, weapon, exit, clipboard, alarm, knife, treasure, water, caution, danger, question, exclamation, build; MP disarm, revive, dynamite) with an optional status bar (ownerdraws 72, 80) | game | missing | rank 1: no RTCW HUD |
-| hud.binocular_overlay | binocular overlay | binocular overlay; MP style picture or drawn lines (cg_reticleType) | game | missing | rank 1: no RTCW HUD |
-| hud.scope_overlay | scope overlay | sniper, snooper and FG42 scope reticles with brightness, and the zoom transition flash | game | missing | rank 1: no RTCW HUD |
-| hud.dynamite_timer | dynamite timer | "Timer: %d" while dynamite counts down | game | missing | rank 2: no RTCW HUD |
-| hud.pickup_line | pickup line | icon and name of the item just picked up (text/pickupnames.txt) | game | missing | rank 1: no RTCW HUD |
+| hud.cursor_hint | cursor hint | hint icon under the crosshair for usable things (door, locked door, MG42, breakable, ladder, button, health, ammo, armour, weapon, exit, clipboard, alarm, knife, treasure, water, caution, danger, question, exclamation, build; MP disarm, revive, dynamite) with an optional status bar (ownerdraws 72, 80) | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.binocular_overlay | binocular overlay | binocular overlay; MP style picture or drawn lines (cg_reticleType) | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.scope_overlay | scope overlay | sniper, snooper and FG42 scope reticles with brightness, and the zoom transition flash | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.dynamite_timer | dynamite timer | "Timer: %d" while dynamite counts down | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.pickup_line | pickup line | icon and name of the item just picked up (text/pickupnames.txt) | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | hud.ammo_warning | SP: ammo warning | low/out of ammo warning | game | missing | rank 2: no RTCW HUD |
 | hud.attacker | SP: attacker | head and name of the last attacker | game | missing | rank 2: no RTCW HUD |
-| hud.message_icon | SP: message icon | new notebook message icon (ownerdraw 82, cg_youGotMail) | game | missing | rank 2: no RTCW HUD |
+| hud.message_icon | SP: message icon | new notebook message icon (ownerdraw 82, cg_youGotMail) | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | hud.keys | SP: keys | keys held, shown as models on the status bar | game | missing | rank 2: no RTCW HUD |
 | hud.fps | fps | frames per second "%ifps" | game | missing | rank 2: no RTCW HUD |
 | hud.timer | timer | level timer | game | missing | rank 2: no RTCW HUD |
 | hud.snapshot | snapshot | snapshot number and server time | game | missing | rank 3: no RTCW HUD |
 | hud.lagometer | lagometer | lagometer graph (ownerdraw 37) | game | missing | rank 2: no RTCW HUD |
 | hud.disconnect | disconnect | "Connection Interrupted" with the net icon when packets stop | game | missing | rank 1: no RTCW HUD |
-| hud.centre_print | centre print | centre prints (cg_centertime); MP priority centre prints | game | missing | rank 1: no RTCW HUD |
-| hud.objective_print | objective print | objective text print | game | missing | rank 1: no RTCW HUD |
+| hud.centre_print | centre print | centre prints (cg_centertime); MP priority centre prints | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.objective_print | objective print | objective text print | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | hud.chat_area | chat area | chat lines in the HUD chat area (ownerdraws 46-48, cg_teamChatTime, cg_teamChatHeight) | game | missing | rank 1: no RTCW HUD |
 | hud.notify | MP: notify | console notify lines drawn by the client game (cg_drawNotifyText) | game | missing | rank 2: no RTCW HUD |
 | hud.team_overlay | team overlay | team overlay of team mates' place, health, armour, weapon (cg_drawTeamOverlay) | game | missing | rank 2: no RTCW HUD |
@@ -586,10 +586,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | hud.compass | MP: compass | compass with team mates, objectives and dynamite markers (cg_drawCompass) | game | missing | rank 1: no RTCW HUD |
 | hud.objective_icons | MP: objective icons | objective status icons (flags) on the HUD | game | missing | rank 2: no RTCW HUD |
 | hud.voice_icon | MP: voice icon | voice chat sprite over talkers and the speaker's head and name (ownerdraws 62, 63; cg_voiceSpriteTime) | game | missing | rank 2: no RTCW HUD |
-| hud.flash_damage | flash damage | red damage flash and blood blend on the view | game | missing | rank 1: no RTCW HUD |
-| hud.flash_fire | flash fire | burning view when on fire (viewFlashFire frames) | game | missing | rank 1: no RTCW HUD |
-| hud.flash_blend | flash blend | screen colour blends (underwater, drunk/wine, poison) behind and over the HUD | game | missing | rank 2: no RTCW HUD |
-| hud.screen_fade | screen fade | scripted screen fade and the game's screen fade config string | game | missing | rank 2: no RTCW HUD |
+| hud.flash_damage | flash damage | red damage flash and blood blend on the view | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.flash_fire | flash fire | burning view when on fire (viewFlashFire frames) | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.flash_blend | flash blend | screen colour blends (underwater, drunk/wine, poison) behind and over the HUD | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| hud.screen_fade | screen fade | scripted screen fade and the game's screen fade config string | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | hud.letterbox | letterbox | cinematic letterbox bars during cameras | game | missing | rank 2: no RTCW HUD |
 | hud.intermission | intermission | intermission view with the scoreboard | game | missing | rank 1: no RTCW HUD |
 | hud.scoreboard | scoreboard | scoreboard (table below) | game | missing | rank 1: no RTCW HUD |
@@ -1006,31 +1006,31 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | md.feeder_pickspawn | FEEDER_PICKSPAWN = 0x11 | list data source: pickspawn | game | missing | rank 2: no RTCW menu module |
 | md.cg_show_blue_team_has_redflag | CG_SHOW_BLUE_TEAM_HAS_REDFLAG = 0x00000001 | ownerdrawFlag condition: blue team has redflag | game | missing | rank 2: no RTCW menu module |
 | md.cg_show_red_team_has_blueflag | CG_SHOW_RED_TEAM_HAS_BLUEFLAG = 0x00000002 | ownerdrawFlag condition: red team has blueflag | game | missing | rank 2: no RTCW menu module |
-| md.cg_show_anyteamgame | CG_SHOW_ANYTEAMGAME = 0x00000004 | ownerdrawFlag condition: anyteamgame | game | missing | rank 2: no RTCW menu module |
+| md.cg_show_anyteamgame | CG_SHOW_ANYTEAMGAME = 0x00000004 | ownerdrawFlag condition: anyteamgame | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | md.cg_show_harvester | CG_SHOW_HARVESTER = 0x00000008 | ownerdrawFlag condition: harvester | game | missing | rank 2: no RTCW menu module |
 | md.cg_show_oneflag | CG_SHOW_ONEFLAG = 0x00000010 | ownerdrawFlag condition: oneflag | game | missing | rank 2: no RTCW menu module |
 | md.cg_show_ctf | CG_SHOW_CTF = 0x00000020 | ownerdrawFlag condition: ctf | game | missing | rank 2: no RTCW menu module |
 | md.cg_show_obelisk | CG_SHOW_OBELISK = 0x00000040 | ownerdrawFlag condition: obelisk | game | missing | rank 2: no RTCW menu module |
-| md.cg_show_healthcritical | CG_SHOW_HEALTHCRITICAL = 0x00000080 | ownerdrawFlag condition: healthcritical | game | missing | rank 2: no RTCW menu module |
-| md.cg_show_singleplayer | CG_SHOW_SINGLEPLAYER = 0x00000100 | ownerdrawFlag condition: singleplayer | game | missing | rank 2: no RTCW menu module |
-| md.cg_show_tournament | CG_SHOW_TOURNAMENT = 0x00000200 | ownerdrawFlag condition: tournament | game | missing | rank 2: no RTCW menu module |
+| md.cg_show_healthcritical | CG_SHOW_HEALTHCRITICAL = 0x00000080 | ownerdrawFlag condition: healthcritical | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_show_singleplayer | CG_SHOW_SINGLEPLAYER = 0x00000100 | ownerdrawFlag condition: singleplayer | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_show_tournament | CG_SHOW_TOURNAMENT = 0x00000200 | ownerdrawFlag condition: tournament | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | md.cg_show_duringincomingvoice | CG_SHOW_DURINGINCOMINGVOICE = 0x00000400 | ownerdrawFlag condition: duringincomingvoice | game | missing | rank 2: no RTCW menu module |
 | md.cg_show_if_player_has_flag | CG_SHOW_IF_PLAYER_HAS_FLAG = 0x00000800 | ownerdrawFlag condition: if player has flag | game | missing | rank 2: no RTCW menu module |
 | md.cg_show_lanplayonly | CG_SHOW_LANPLAYONLY = 0x00001000 | ownerdrawFlag condition: lanplayonly | game | missing | rank 2: no RTCW menu module |
 | md.cg_show_mined | CG_SHOW_MINED = 0x00002000 | ownerdrawFlag condition: mined | game | missing | rank 2: no RTCW menu module |
-| md.cg_show_healthok | CG_SHOW_HEALTHOK = 0x00004000 | ownerdrawFlag condition: healthok | game | missing | rank 2: no RTCW menu module |
+| md.cg_show_healthok | CG_SHOW_HEALTHOK = 0x00004000 | ownerdrawFlag condition: healthok | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | md.cg_show_teaminfo | CG_SHOW_TEAMINFO = 0x00008000 | ownerdrawFlag condition: teaminfo | game | missing | rank 2: no RTCW menu module |
 | md.cg_show_noteaminfo | CG_SHOW_NOTEAMINFO = 0x00010000 | ownerdrawFlag condition: noteaminfo | game | missing | rank 2: no RTCW menu module |
 | md.cg_show_otherteamhasflag | CG_SHOW_OTHERTEAMHASFLAG = 0x00020000 | ownerdrawFlag condition: otherteamhasflag | game | missing | rank 2: no RTCW menu module |
 | md.cg_show_yourteamhasenemyflag | CG_SHOW_YOURTEAMHASENEMYFLAG = 0x00040000 | ownerdrawFlag condition: yourteamhasenemyflag | game | missing | rank 2: no RTCW menu module |
-| md.cg_show_anynonteamgame | CG_SHOW_ANYNONTEAMGAME = 0x00080000 | ownerdrawFlag condition: anynonteamgame | game | missing | rank 2: no RTCW menu module |
+| md.cg_show_anynonteamgame | CG_SHOW_ANYNONTEAMGAME = 0x00080000 | ownerdrawFlag condition: anynonteamgame | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | md.cg_show_textasint | CG_SHOW_TEXTASINT = 0x00200000 | ownerdrawFlag condition: textasint (shares its bit with NOT_V_BINOC) | game | missing | rank 2: no RTCW menu module |
-| md.cg_show_highlighted | CG_SHOW_HIGHLIGHTED = 0x00100000 | ownerdrawFlag condition: highlighted | game | missing | rank 2: no RTCW menu module |
-| md.cg_show_not_v_binoc | CG_SHOW_NOT_V_BINOC = 0x00200000 | ownerdrawFlag condition: not v binoc | game | missing | rank 2: no RTCW menu module |
-| md.cg_show_not_v_sniper | CG_SHOW_NOT_V_SNIPER = 0x00400000 | ownerdrawFlag condition: not v sniper | game | missing | rank 2: no RTCW menu module |
-| md.cg_show_not_v_snooper | CG_SHOW_NOT_V_SNOOPER = 0x00800000 | ownerdrawFlag condition: not v snooper | game | missing | rank 2: no RTCW menu module |
-| md.cg_show_not_v_fgscope | CG_SHOW_NOT_V_FGSCOPE = 0x01000000 | ownerdrawFlag condition: not v fgscope | game | missing | rank 2: no RTCW menu module |
-| md.cg_show_not_v_clear | CG_SHOW_NOT_V_CLEAR = 0x02000000 | ownerdrawFlag condition: not v clear | game | missing | rank 2: no RTCW menu module |
+| md.cg_show_highlighted | CG_SHOW_HIGHLIGHTED = 0x00100000 | ownerdrawFlag condition: highlighted | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_show_not_v_binoc | CG_SHOW_NOT_V_BINOC = 0x00200000 | ownerdrawFlag condition: not v binoc | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_show_not_v_sniper | CG_SHOW_NOT_V_SNIPER = 0x00400000 | ownerdrawFlag condition: not v sniper | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_show_not_v_snooper | CG_SHOW_NOT_V_SNOOPER = 0x00800000 | ownerdrawFlag condition: not v snooper | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_show_not_v_fgscope | CG_SHOW_NOT_V_FGSCOPE = 0x01000000 | ownerdrawFlag condition: not v fgscope | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_show_not_v_clear | CG_SHOW_NOT_V_CLEAR = 0x02000000 | ownerdrawFlag condition: not v clear | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | md.cg_show_2donly | CG_SHOW_2DONLY = 0x10000000 | ownerdrawFlag condition: 2donly | game | missing | rank 2: no RTCW menu module |
 | md.ui_show_leader | UI_SHOW_LEADER = 0x00000001 | ownerdrawFlag condition: leader | game | missing | rank 2: no RTCW menu module |
 | md.ui_show_notleader | UI_SHOW_NOTLEADER = 0x00000002 | ownerdrawFlag condition: notleader | game | missing | rank 2: no RTCW menu module |
@@ -1051,11 +1051,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | md.ui_font_small | UI_FONT_SMALL = 3 | font choice small | game | missing | rank 2: no RTCW menu module |
 | md.ui_font_handwriting | UI_FONT_HANDWRITING = 4 | font choice handwriting | game | missing | rank 2: no RTCW menu module |
 | md.cg_player_armor_icon | CG_PLAYER_ARMOR_ICON = 1 | client game ownerdraw: player armor icon | game | missing | rank 2: no RTCW HUD ownerdraws |
-| md.cg_player_armor_value | CG_PLAYER_ARMOR_VALUE = 2 | client game ownerdraw: player armor value | game | missing | rank 2: no RTCW HUD ownerdraws |
+| md.cg_player_armor_value | CG_PLAYER_ARMOR_VALUE = 2 | client game ownerdraw: player armor value | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | md.cg_player_head | CG_PLAYER_HEAD = 3 | client game ownerdraw: player head | game | missing | rank 1: no RTCW HUD ownerdraws |
-| md.cg_player_health | CG_PLAYER_HEALTH = 4 | client game ownerdraw: player health | game | missing | rank 1: no RTCW HUD ownerdraws |
-| md.cg_player_ammo_icon | CG_PLAYER_AMMO_ICON = 5 | client game ownerdraw: player ammo icon | game | missing | rank 2: no RTCW HUD ownerdraws |
-| md.cg_player_ammo_value | CG_PLAYER_AMMO_VALUE = 6 | client game ownerdraw: player ammo value | game | missing | rank 1: no RTCW HUD ownerdraws |
+| md.cg_player_health | CG_PLAYER_HEALTH = 4 | client game ownerdraw: player health | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_player_ammo_icon | CG_PLAYER_AMMO_ICON = 5 | client game ownerdraw: player ammo icon | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_player_ammo_value | CG_PLAYER_AMMO_VALUE = 6 | client game ownerdraw: player ammo value | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | md.cg_selectedplayer_head | CG_SELECTEDPLAYER_HEAD = 7 | client game ownerdraw: selectedplayer head | game | missing | rank 2: no RTCW HUD ownerdraws |
 | md.cg_selectedplayer_name | CG_SELECTEDPLAYER_NAME = 8 | client game ownerdraw: selectedplayer name | game | missing | rank 2: no RTCW HUD ownerdraws |
 | md.cg_selectedplayer_location | CG_SELECTEDPLAYER_LOCATION = 9 | client game ownerdraw: selectedplayer location | game | missing | rank 2: no RTCW HUD ownerdraws |
@@ -1101,7 +1101,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | md.cg_game_status | CG_GAME_STATUS = 49 | client game ownerdraw: game status | game | missing | rank 2: no RTCW HUD ownerdraws |
 | md.cg_killer | CG_KILLER = 50 | client game ownerdraw: killer | game | missing | rank 2: no RTCW HUD ownerdraws |
 | md.cg_player_armor_icon2d | CG_PLAYER_ARMOR_ICON2D = 51 | client game ownerdraw: player armor icon2d | game | missing | rank 2: no RTCW HUD ownerdraws |
-| md.cg_player_ammo_icon2d | CG_PLAYER_AMMO_ICON2D = 52 | client game ownerdraw: player ammo icon2d | game | missing | rank 2: no RTCW HUD ownerdraws |
+| md.cg_player_ammo_icon2d | CG_PLAYER_AMMO_ICON2D = 52 | client game ownerdraw: player ammo icon2d | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | md.cg_accuracy | CG_ACCURACY = 53 | client game ownerdraw: accuracy | game | missing | rank 2: no RTCW HUD ownerdraws |
 | md.cg_assists | CG_ASSISTS = 54 | client game ownerdraw: assists | game | missing | rank 2: no RTCW HUD ownerdraws |
 | md.cg_defend | CG_DEFEND = 55 | client game ownerdraw: defend | game | missing | rank 2: no RTCW HUD ownerdraws |
@@ -1119,19 +1119,19 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | md.cg_1stplace | CG_1STPLACE = 67 | client game ownerdraw: 1stplace | game | missing | rank 2: no RTCW HUD ownerdraws |
 | md.cg_2ndplace | CG_2NDPLACE = 68 | client game ownerdraw: 2ndplace | game | missing | rank 2: no RTCW HUD ownerdraws |
 | md.cg_captures | CG_CAPTURES = 69 | client game ownerdraw: captures | game | missing | rank 2: no RTCW HUD ownerdraws |
-| md.cg_player_ammoclip_value | CG_PLAYER_AMMOCLIP_VALUE = 70 | client game ownerdraw: player ammoclip value | game | missing | rank 1: no RTCW HUD ownerdraws |
-| md.cg_player_weapon_icon2d | CG_PLAYER_WEAPON_ICON2D = 71 | client game ownerdraw: player weapon icon2d | game | missing | rank 1: no RTCW HUD ownerdraws |
-| md.cg_cursorhint | CG_CURSORHINT = 72 | client game ownerdraw: cursorhint | game | missing | rank 1: no RTCW HUD ownerdraws |
-| md.cg_stamina | CG_STAMINA = 73 | client game ownerdraw: stamina | game | missing | rank 1: no RTCW HUD ownerdraws |
-| md.cg_player_weapon_heat | CG_PLAYER_WEAPON_HEAT = 74 | client game ownerdraw: player weapon heat | game | missing | rank 2: no RTCW HUD ownerdraws |
+| md.cg_player_ammoclip_value | CG_PLAYER_AMMOCLIP_VALUE = 70 | client game ownerdraw: player ammoclip value | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_player_weapon_icon2d | CG_PLAYER_WEAPON_ICON2D = 71 | client game ownerdraw: player weapon icon2d | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_cursorhint | CG_CURSORHINT = 72 | client game ownerdraw: cursorhint | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_stamina | CG_STAMINA = 73 | client game ownerdraw: stamina | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_player_weapon_heat | CG_PLAYER_WEAPON_HEAT = 74 | client game ownerdraw: player weapon heat | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | md.cg_player_powerup | CG_PLAYER_POWERUP = 75 | client game ownerdraw: player powerup (number defined, not drawn) | game | missing | rank 2: no RTCW HUD ownerdraws |
-| md.cg_player_holdable | CG_PLAYER_HOLDABLE = 76 | client game ownerdraw: player holdable | game | missing | rank 2: no RTCW HUD ownerdraws |
+| md.cg_player_holdable | CG_PLAYER_HOLDABLE = 76 | client game ownerdraw: player holdable | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | md.cg_player_inventory | CG_PLAYER_INVENTORY = 77 | client game ownerdraw: player inventory (number defined, not drawn) | game | missing | rank 2: no RTCW HUD ownerdraws |
 | md.cg_area_weapon | CG_AREA_WEAPON = 78 | client game ownerdraw: area weapon | game | missing | rank 2: no RTCW HUD ownerdraws |
 | md.cg_area_holdable | CG_AREA_HOLDABLE = 79 | client game ownerdraw: area holdable | game | missing | rank 2: no RTCW HUD ownerdraws |
 | md.cg_cursorhint_status | CG_CURSORHINT_STATUS = 80 | client game ownerdraw: cursorhint status (number defined, not drawn) | game | missing | rank 2: no RTCW HUD ownerdraws |
-| md.cg_player_weapon_stability | CG_PLAYER_WEAPON_STABILITY = 81 | client game ownerdraw: player weapon stability | game | missing | rank 2: no RTCW HUD ownerdraws |
-| md.cg_newmessage | SP: CG_NEWMESSAGE = 82 | client game ownerdraw: newmessage | game | missing | rank 2: no RTCW HUD ownerdraws |
+| md.cg_player_weapon_stability | CG_PLAYER_WEAPON_STABILITY = 81 | client game ownerdraw: player weapon stability | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
+| md.cg_newmessage | SP: CG_NEWMESSAGE = 82 | client game ownerdraw: newmessage | game | partial | worked out in rtcw/hud/rtcw_hud; not drawn in the window yet |
 | md.ui_handicap | UI_HANDICAP = 200 | menu ownerdraw: handicap | game | missing | rank 2: no RTCW menu ownerdraws |
 | md.ui_effects | UI_EFFECTS = 201 | menu ownerdraw: effects | game | missing | rank 2: no RTCW menu ownerdraws |
 | md.ui_playermodel | UI_PLAYERMODEL = 202 | menu ownerdraw: playermodel | game | missing | rank 2: no RTCW menu ownerdraws |
