@@ -4,5 +4,7 @@ Exit: `kits/gen3/tv_demo.hpp` over a game's traits (its title, file ending, name
 Labs: `se-q3-demo` (`tests/shooters_edge_q3_demo_convert_test.cpp`)
 
 **Built (2026-12-22).** Messages, strings and recording blocks take the game's own wire limits.
+A recording is told from another game's of the same shape by the protocol its server names
+(`gen3::demo_protocol`), so each game's reader takes only its own.
 
 Next: M77bt, what a TV viewer is shown and follows.
