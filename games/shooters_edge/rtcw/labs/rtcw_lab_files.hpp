@@ -9,9 +9,11 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "shooters_edge/classic/content/files.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_scene_watch.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 
 namespace shooters_edge::labs {
@@ -30,6 +32,20 @@ void rtcw_lab_campaign(const ge::classic::content::SearchPath& files, const std:
 // (which must outlive the rules) for the figures.
 void rtcw_lab_match(const ge::classic::content::SearchPath& files, const std::string& name,
                     int32_t game_type, server::RtcwRulesSettings& rules);
+
+// The text of the scene camera `name`; empty where the packs have none.
+std::string rtcw_lab_camera(const ge::classic::content::SearchPath& files, std::string_view name);
+
+// What the server just sent of its scenes, taken as the player's client takes it: the scenes begun
+// and called back, and what the client types back typed. True while one plays, its view of this
+// frame in `view`.
+struct RtcwLabWatched {
+  int32_t started = 0, called_back = 0;
+  ge::classic::RtcwCameraView view;
+  std::string error;  // why a camera was refused
+};
+bool rtcw_lab_watch(const ge::classic::content::SearchPath& files, server::RtcwGameRules& rules,
+                    ge::classic::RtcwSceneWatch& watch, RtcwLabWatched& seen);
 
 // The names in a comma list.
 std::vector<std::string> rtcw_lab_names(const std::string& list);

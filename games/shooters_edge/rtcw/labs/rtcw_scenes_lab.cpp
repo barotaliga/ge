@@ -39,12 +39,6 @@ namespace sv = shooters_edge::server;
 
 constexpr int32_t kStep = 50, kStart = 1000;
 
-std::string camera_text(const content::SearchPath& files, std::string_view name) {
-  std::vector<uint8_t> store;
-  const auto bytes = content::find_file(files, gc::rtcw_camera_file(name), store);
-  return {bytes.begin(), bytes.end()};
-}
-
 // The cameras the player's script names, each once.
 std::vector<std::string> cameras(const sv::RtcwCampaign& c) {
   std::vector<std::string> out;
@@ -72,7 +66,7 @@ void run_cameras(gl::Lab& lab, const content::SearchPath& files, const std::stri
                  const sv::RtcwCampaign& c, Tally& t) {
   for (const std::string& name : cameras(c)) {
     ++t.named;
-    const std::string text = camera_text(files, name);
+    const std::string text = shooters_edge::labs::rtcw_lab_camera(files, name);
     if (text.empty()) {
       ++t.missing;
       lab.note(about(map, "the packs have no camera ", name));
@@ -97,38 +91,6 @@ void run_cameras(gl::Lab& lab, const content::SearchPath& files, const std::stri
     lab.fail("rtcw-scenes: " + about(map, name, " leaves the world"),
              "next: read rtcw_camera_view in rtcw_camera_path.cpp");
   }
-}
-
-// What the server just sent, as the player's client takes it, and what the client types back.
-void watch(const content::SearchPath& files, sv::RtcwGameRules& r, gc::RtcwSceneWatch& w,
-           Tally& t) {
-  const int32_t now = r.game.level_time;
-  std::string error;
-  for (const sv::RtcwClientText& sent : r.out) {
-    if (sent.text == "stopCam") {
-      t.called_back += w.on ? 1 : 0;
-      gc::rtcw_scene_stops(w, now);
-    }
-    constexpr std::string_view kStarts = "startCam ";
-    if (!sent.text.starts_with(kStarts)) continue;
-    const size_t end = sent.text.rfind(' ');
-    const std::string name = sent.text.substr(kStarts.size(), end - kStarts.size());
-    if (gc::rtcw_scene_starts(w, camera_text(files, name), sent.text.ends_with('1'), now, error))
-      ++t.watched;
-  }
-  r.out.clear();
-  gc::RtcwCameraView view;
-  if (gc::rtcw_scene_frame(w, now, view)) t.watched_ms += kStep;
-  for (const std::string& line : w.words) {
-    std::vector<std::string_view> words;
-    for (size_t at = 0; at < line.size();) {
-      const size_t end = std::min(line.find(' ', at), line.size());
-      words.push_back(std::string_view(line).substr(at, end - at));
-      at = end + 1;
-    }
-    sv::rtcw_rules_typed(r, 0, words);
-  }
-  w.words.clear();
 }
 
 bool scenes(gl::Lab& lab, const content::SearchPath& files, const std::string& name, int32_t run_ms,
@@ -158,7 +120,10 @@ bool scenes(gl::Lab& lab, const content::SearchPath& files, const std::string& n
     gc::RtcwCommand cmd;
     cmd.server_time = now;
     sv::rtcw_rules_move(*r, 0, cmd);
-    watch(files, *r, w, t);
+    shooters_edge::labs::RtcwLabWatched seen;
+    if (shooters_edge::labs::rtcw_lab_watch(files, *r, w, seen)) t.watched_ms += kStep;
+    t.watched += seen.started;
+    t.called_back += seen.called_back;
     if (w.on == sv::rtcw_watches(*r)) continue;
     error = "the server and the client do not agree that a scene is on";
     return false;

@@ -1,0 +1,531 @@
+// What stands in a level on one frame (rtcw_scene.hpp).
+//
+// ge:summary The entities a server tells of sorted into figures, models and brush models
+// ge:keywords rtcw return-to-castle-wolfenstein rtcw_scene entity-types items missiles movers looks
+// ge:skill render
+// ge:test tests/rtcw_scene_test.cpp
+#include "shooters_edge/rtcw/client/rtcw_scene.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <string_view>
+
+#include "core/libm/libm.hpp"
+#include "gen3/oob.hpp"
+#include "gen3/path.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_hands.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_items.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_mp_weapons.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
+#include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
+
+namespace shooters_edge::client {
+
+namespace {
+
+namespace gc = ge::classic;
+namespace g3 = ge::gen3;
+using gc::RtcwEntityState;
+using gc::RtcwRelease;
+
+// The entity types, by the campaign's numbers.
+enum class Type : uint8_t {
+  kGeneral = 0,
+  kPlayer = 1,
+  kItem = 2,
+  kMissile = 3,
+  kMover = 4,
+  kInvisible = 10,
+  kBreakable = 12,
+  kAlarm = 16,
+  kGlow = 17,
+  kModel = 19,
+  kLocker = 20,
+  kMountedGun = 22,
+  kBarrel = 24,
+  kPart = 26,
+  kColumn = 27,
+  kSmokyColumn = 28,
+  kJet = 29,
+  kFlying = 30,
+  kLoose = 32,
+  kBat = 33,
+  kScaledMover = 36,
+};
+constexpr int32_t kTypes = 40;
+
+// The entity flags read here.
+constexpr int32_t kSpins = 0x400, kFramesFlow = 0x20000000;
+// The solid word of an entity that is a brush model of the map.
+constexpr int32_t kBrushSolid = 0xffffff;
+// A mover's density word that scales its model by its second angles.
+constexpr int32_t kScaled = 36;
+// Items that keep their state in the density word, under this.
+constexpr int32_t kStates = 1 << 9;
+
+constexpr std::string_view kBarrelModel = "models/furniture/barrel/barrel_a.md3";
+
+std::span<const gc::RtcwSpItem> items_of(RtcwRelease release) {
+  return release == RtcwRelease::kSingle ? gc::rtcw_sp_items() : gc::rtcw_mp_items();
+}
+
+// The number of `name` in the book, added when it is new; 0 for no name.
+int32_t model_number(RtcwSceneBook& book, std::string_view name) {
+  if (name.empty()) return 0;
+  const auto own = book.models.begin() + kRtcwSceneNumbered;
+  const auto at = std::find(own, book.models.end(), name);
+  const auto n = static_cast<int32_t>(at - book.models.begin());
+  if (at == book.models.end()) book.models.emplace_back(name);
+  return n;
+}
+
+// What flies from each weapon.
+void list_thrown(RtcwSceneBook& book) {
+  struct Row {
+    int32_t single, multi;
+    std::string_view one, many;
+  };
+  constexpr std::string_view kStick = "models/ammo/grenade1.md3";
+  constexpr std::string_view kPineapple = "models/weapons2/grenade/pineapple.md3";
+  constexpr std::string_view kRocket = "models/ammo/rocket/rocket.md3";
+  const Row rows[] = {
+      {gc::kRtcwWeaponPanzerfaust, gc::kRtcwMpWeaponPanzerfaust, kRocket, kRocket},
+      {gc::kRtcwWeaponGrenadeLauncher, gc::kRtcwMpWeaponGrenadeLauncher, kStick, kStick},
+      {gc::kRtcwWeaponGrenadePineapple, gc::kRtcwMpWeaponGrenadePineapple, kPineapple, kPineapple},
+      {gc::kRtcwWeaponDynamite, gc::kRtcwMpWeaponDynamite, "models/ammo/dynamite.md3",
+       "models/multiplayer/dynamite/dynamite.md3"},
+      {gc::kRtcwWeaponGrenadeSmoke, gc::kRtcwMpWeaponSmokeGrenade, kPineapple,
+       "models/multiplayer/smokegrenade/smokegrenade.md3"},
+  };
+  const bool single = book.release == RtcwRelease::kSingle;
+  book.thrown.assign(64, 0);
+  for (const Row& row : rows)
+    book.thrown[static_cast<size_t>(single ? row.single : row.multi)] =
+        model_number(book, single ? row.one : row.many);
+}
+
+void list_items(RtcwSceneBook& book) {
+  for (const gc::RtcwSpItem& item : items_of(book.release)) {
+    std::array<int32_t, 3> row{};
+    // A weapon's second model is the viewer's own hands', never seen lying about.
+    for (size_t i = 0; i < row.size(); ++i)
+      if (item.kind != gc::kRtcwItemWeapon || i != 1) row[i] = model_number(book, item.models[i]);
+    book.items.push_back(row);
+  }
+}
+
+// A client's look as a row of the book's figures, 0 when nobody is there.
+int32_t list_look(RtcwSceneBook& book, const std::string& text) {
+  const std::string model{g3::packet_info_value(text, "model")};
+  if (model.empty()) return 0;
+  std::string head{g3::packet_info_value(text, "head")};
+  if (head.empty()) head = "default";
+  std::string look = model;
+  if (model.find('/') == std::string::npos) look += "/default";
+  look.append("/").append(head);
+  const auto at = std::find(book.figures.begin() + 1, book.figures.end(), look);
+  const auto n = static_cast<int32_t>(at - book.figures.begin());
+  if (at == book.figures.end()) book.figures.push_back(std::move(look));
+  return n;
+}
+
+const g3::PathKinds& path_kinds() {
+  static const g3::PathKinds k = [] {
+    using g3::PathKind;
+    g3::PathKinds out;
+    for (const PathKind p :
+         {PathKind::still, PathKind::interpolated, PathKind::linear, PathKind::linear_stop,
+          PathKind::linear_stop, PathKind::sine, PathKind::gravity, PathKind::low_gravity,
+          PathKind::floating, PathKind::paused, PathKind::accelerate, PathKind::decelerate})
+      out.by_number[static_cast<size_t>(out.count++)] = p;
+    return out;
+  }();
+  return k;
+}
+
+g3::Path path_of(const gc::RtcwTrajectory& t) {
+  return {.kind = path_kinds().of(t.kind),
+          .time = t.time,
+          .duration = t.duration,
+          .base = {t.base[0], t.base[1], t.base[2]},
+          .delta = {t.delta[0], t.delta[1], t.delta[2]}};
+}
+
+void at_time(const gc::RtcwTrajectory& t, int32_t ms, float (&out)[3]) {
+  const ge::shooter::Vec3f at = g3::path_at(path_of(t), ms);
+  out[0] = at.x;
+  out[1] = at.y;
+  out[2] = at.z;
+}
+
+void lengthen(g3::FigureAxes& axes, const float (&by)[3]) {
+  for (size_t i = 0; i < 3; ++i)
+    for (float& c : axes[i]) c *= by[i];
+}
+
+// The turn of a thing that flies along `along` (up when it is at rest), rolled `degrees` about it.
+g3::FigureAxes flying(const float (&along)[3], float degrees) {
+  float f[3] = {along[0], along[1], along[2]};
+  const float square = f[0] * f[0] + f[1] * f[1] + f[2] * f[2];
+  if (square > 0) {
+    const float by = 1.0f / static_cast<float>(std::sqrt(static_cast<double>(square)));
+    for (float& c : f) c *= by;
+  } else {
+    f[2] = 1;
+  }
+  // Any direction across the flight to start from: the world axis least along it.
+  size_t least = 0;
+  for (size_t i = 1; i < 3; ++i)
+    if (f[i] * f[i] < f[least] * f[least]) least = i;
+  float side[3] = {};
+  side[least] = 1;
+  const float along_it = f[least];
+  float length = 0;
+  for (size_t i = 0; i < 3; ++i) {
+    side[i] -= along_it * f[i];
+    length += side[i] * side[i];
+  }
+  length = static_cast<float>(std::sqrt(static_cast<double>(length)));
+  for (float& c : side) c /= length;
+  const float up[3] = {f[1] * side[2] - f[2] * side[1], f[2] * side[0] - f[0] * side[2],
+                       f[0] * side[1] - f[1] * side[0]};
+  const double turn = static_cast<double>(degrees) * (3.14159265358979323846 / 180.0);
+  const auto s = static_cast<float>(ge::core::libm::sin(turn));
+  const auto c = static_cast<float>(ge::core::libm::cos(turn));
+  g3::FigureAxes out{};
+  for (size_t i = 0; i < 3; ++i) {
+    out[0][i] = f[i];
+    out[1][i] = c * side[i] + s * up[i];
+    out[2][i] = c * up[i] - s * side[i];
+  }
+  return out;
+}
+
+// One entity on the frame.
+struct Told {
+  const RtcwSceneBook& book;
+  const RtcwSceneIn& in;
+  const RtcwEntityState& s;
+  Type type;
+  float origin[3] = {}, angles[3] = {};
+  RtcwScene& out;
+};
+
+void add_model(Told& t, int32_t model, const g3::FigureAxes& axes, bool frames, bool shone) {
+  if (model <= 0 || static_cast<size_t>(model) >= t.book.models.size()) return;
+  RtcwSceneModel m;
+  m.entity = t.s.number;
+  m.model = model;
+  for (size_t i = 0; i < 3; ++i) m.origin[i] = t.origin[i];
+  m.axes = axes;
+  if (frames) {
+    m.frame = m.before = t.s.frame;
+    // A mover flows from frame to frame only where it says so; what stands always does.
+    const bool flows = t.type != Type::kMover || (t.s.flags & kFramesFlow) != 0;
+    if (flows && m.frame > 0) {
+      --m.before;
+      m.back = 1.0f - t.in.between;
+    }
+  }
+  m.shone = shone;
+  t.out.models.push_back(m);
+}
+
+void add_figure(Told& t) {
+  if (t.s.client < 0 || static_cast<size_t>(t.s.client) >= t.book.look_of.size()) return;
+  RtcwSceneFigure f;
+  f.entity = t.s.number;
+  f.look = t.book.look_of[static_cast<size_t>(t.s.client)];
+  if (f.look <= 0) return;
+  for (size_t i = 0; i < 3; ++i) f.origin[i] = t.origin[i], f.angles[i] = t.angles[i];
+  f.heading = t.s.angles2[1];
+  f.legs_anim = t.s.legs_anim;
+  f.torso_anim = t.s.torso_anim;
+  f.weapon = t.s.weapon;
+  f.damage = t.s.damage_flags;
+  f.flags = t.s.flags;
+  const bool wire = t.in.wire;
+  for (const int32_t shot :
+       {gc::kRtcwSpEventFire, gc::kRtcwSpEventFireLeft, gc::kRtcwSpEventFireLast})
+    for (size_t n = 0; n < std::size(t.s.events); ++n)
+      if ((t.s.events[n] & 0xff) == (wire ? gc::rtcw_mp_event(shot) : shot))
+        f.shots = static_cast<uint8_t>(f.shots | (1U << n));
+  f.events = t.s.event_sequence & 0xff;
+  f.dead = (t.s.flags & gc::kRtcwFlagDead) != 0;
+  f.own = t.s.number == t.in.own_client;
+  t.out.figures.push_back(f);
+}
+
+void add_item(Told& t) {
+  const std::span<const gc::RtcwSpItem> rows = items_of(t.book.release);
+  if (t.s.model <= 0 || static_cast<size_t>(t.s.model) >= rows.size()) return;
+  const auto n = static_cast<size_t>(t.s.model);
+  const gc::RtcwSpItem& item = rows[n];
+  const std::array<int32_t, 3>& models = t.book.items[n];
+  float angles[3] = {t.angles[0], t.angles[1], t.angles[2]};
+  if ((t.s.flags & kSpins) != 0 && t.s.ground_entity <= 0) {
+    angles[0] = angles[2] = 0;
+    angles[1] = static_cast<float>(t.in.time_ms & 2047) * 360.0f / 2048.0f;
+  }
+  int32_t model = models[0];
+  float size = 1;
+  if (item.kind == gc::kRtcwItemWeapon) {
+    size = 1.5f;
+    if (models[2] != 0) {
+      model = models[2];
+    } else {
+      angles[2] += 90;
+    }
+  } else if (item.kind == gc::kRtcwItemHealth || item.kind == gc::kRtcwItemAmmo ||
+             item.kind == gc::kRtcwItemPowerup) {
+    if (t.s.density >= 0 && t.s.density < kStates)
+      model = t.s.density < 3 ? models[static_cast<size_t>(t.s.density)] : 0;
+  }
+  if (t.s.model2 != 0) model = t.s.model2;
+  g3::FigureAxes axes = g3::figure_axes(angles);
+  lengthen(axes, {size, size, size});
+  add_model(t, model, axes, false, true);
+}
+
+// What a missile leaves behind it and the light it carries, by its kind or its weapon.
+void add_flight(Told& t) {
+  const bool single = t.book.release == RtcwRelease::kSingle;
+  const auto from = [&](int32_t sp, int32_t mp) { return t.s.weapon == (single ? sp : mp); };
+  RtcwSceneFlight f;
+  if (t.type == Type::kPart) {
+    f.trail = RtcwTrailKind::kPart;
+  } else if (t.type == Type::kColumn) {
+    f.trail = RtcwTrailKind::kColumn;
+  } else if (t.type == Type::kSmokyColumn) {
+    f.trail = RtcwTrailKind::kSmokyColumn;
+  } else if (t.type == Type::kJet) {
+    f.trail = RtcwTrailKind::kJet;
+  } else if (from(gc::kRtcwWeaponPanzerfaust, gc::kRtcwMpWeaponPanzerfaust)) {
+    f.trail = t.type == Type::kBarrel ? RtcwTrailKind::kBurning : RtcwTrailKind::kSmoke;
+    f.light[0] = 0.75f, f.light[1] = 0.3f;
+    f.reach = 200;
+  } else if (from(gc::kRtcwWeaponGrenadeLauncher, gc::kRtcwMpWeaponGrenadeLauncher) ||
+             from(gc::kRtcwWeaponGrenadePineapple, gc::kRtcwMpWeaponGrenadePineapple) ||
+             from(gc::kRtcwWeaponMortar, gc::kRtcwMpWeaponMortar)) {
+    f.trail = RtcwTrailKind::kRibbon;
+  } else if (from(gc::kRtcwWeaponGrenadeSmoke, gc::kRtcwMpWeaponSmokeGrenade) ||
+             (!single && t.s.weapon == gc::kRtcwMpWeaponSmoketrail)) {
+    f.trail = RtcwTrailKind::kDye;
+    f.blue = t.s.other_entity2 == 0;
+  } else if (!single && t.s.weapon == gc::kRtcwMpWeaponDynamite) {
+    f.charge = true;
+    // One not armed yet carries its side past these.
+    f.armed_ms = t.s.team < 4 ? t.s.effect_times[0] : -1;
+  } else {
+    return;
+  }
+  f.entity = t.s.number;
+  f.path = path_of(t.s.pos);
+  f.weave = static_cast<float>(t.s.density);
+  f.lasts_ms = static_cast<int32_t>(t.s.angles[0]);
+  f.size = std::trunc(t.s.angles[1]), f.grown = std::trunc(t.s.angles[2]);
+  for (size_t i = 0; i < 3; ++i) {
+    f.origin[i] = t.origin[i];
+    f.weave_about[i] = t.s.apos.base[i];
+  }
+  t.out.flights.push_back(f);
+}
+
+void add_missile(Told& t) {
+  add_flight(t);
+  if (t.type == Type::kColumn || t.type == Type::kSmokyColumn || t.type == Type::kJet) return;
+  int32_t model = 0;
+  if (t.type == Type::kPart || t.type == Type::kFlying) {
+    model = t.s.model;
+  } else if (t.type == Type::kBarrel) {
+    model = t.book.thrown[0];
+  } else if (t.s.weapon > 0 && static_cast<size_t>(t.s.weapon) < t.book.thrown.size()) {
+    model = t.book.thrown[static_cast<size_t>(t.s.weapon)];
+  }
+  const bool still = t.s.pos.kind == gc::kRtcwTrStationary;
+  const float roll = static_cast<float>((still ? t.s.time : t.in.time_ms / 4) % 360);
+  add_model(t, model, flying(t.s.pos.delta, roll), false, false);
+}
+
+void add_mover(Told& t) {
+  const bool brush = t.s.solid == kBrushSolid;
+  // What breaks stands as it was placed, whatever its path says.
+  if (t.type == Type::kBreakable)
+    for (size_t i = 0; i < 3; ++i) t.angles[i] = t.s.angles[i];
+  if (brush) {
+    RtcwSceneBrush b{.entity = t.s.number, .brush = t.s.model};
+    for (size_t i = 0; i < 3; ++i) b.origin[i] = t.origin[i], b.angles[i] = t.angles[i];
+    (t.s.model2 == 0 ? t.out.brushes : t.out.standins).push_back(b);
+    if (t.s.model2 == 0) return;
+  }
+  g3::FigureAxes axes = g3::figure_axes(t.angles);
+  if (t.s.density == kScaled) lengthen(axes, t.s.angles2);
+  add_model(t, t.s.model2 != 0 ? t.s.model2 : t.s.model, axes, true, t.type == Type::kAlarm);
+}
+
+void add_standing(Told& t) {
+  g3::FigureAxes axes = g3::figure_axes(t.angles);
+  if (t.type == Type::kModel && (t.s.angles2[0] != 0 || t.s.angles2[1] != 0 || t.s.angles2[2] != 0))
+    lengthen(axes, t.s.angles2);
+  add_model(t, t.s.model, axes, true, false);
+}
+
+// A lamp's glow: its colour a byte each from the lowest, its size in 255ths.
+void add_glow(Told& t) {
+  RtcwSceneGlow g;
+  g.entity = t.s.number;
+  g.size = static_cast<float>(t.s.density) / 255.0f;
+  for (size_t i = 0; i < 3; ++i) {
+    g.origin[i] = t.origin[i];
+    g.colour[i] = static_cast<uint8_t>((t.s.light_intensity >> (8 * i)) & 255);
+  }
+  t.out.glows.push_back(g);
+}
+
+// The campaign's number of a type told by multiplayer's; what neither shares is never drawn.
+int32_t from_wire(int32_t type) {
+  for (int32_t n = 0; n < kTypes; ++n)
+    if (gc::rtcw_mp_type(n) == type && (n == 0 || gc::rtcw_mp_type(n) != 0)) return n;
+  return static_cast<int32_t>(Type::kInvisible);
+}
+
+}  // namespace
+
+RtcwSceneBook rtcw_scene_book(std::span<const std::string> texts, RtcwRelease release,
+                              int32_t brush_models) {
+  RtcwSceneBook book;
+  book.release = release;
+  const bool single = release == RtcwRelease::kSingle;
+  const auto models = static_cast<size_t>(single ? 32 : gc::rtcw_mp_text(32));
+  const auto players = static_cast<size_t>(single ? 544 : gc::rtcw_mp_text(544));
+  constexpr size_t kClients = 64;
+  book.models.resize(size_t{kRtcwSceneNumbered});
+  // A number's first text names nothing: 0 is "no model".
+  for (size_t n = 1; n < book.models.size() && models + n < texts.size(); ++n) {
+    const std::string& name = texts[models + n];
+    if (!name.starts_with('*')) book.models[n] = name;
+  }
+  book.brushes.emplace_back();
+  for (int32_t n = 1; n < brush_models; ++n)
+    book.brushes.push_back(std::string("*").append(std::to_string(n)));
+  book.figures.emplace_back(single ? "single" : "multi");
+  book.look_of.assign(kClients, 0);
+  for (size_t n = 0; n < kClients && players + n < texts.size(); ++n)
+    book.look_of[n] = list_look(book, texts[players + n]);
+  list_items(book);
+  list_thrown(book);
+  book.thrown[0] = model_number(book, kBarrelModel);
+  return book;
+}
+
+namespace {
+
+// The weapons that burn powder, by each release's numbers.
+constexpr auto kGuns = std::to_array<int32_t>(
+    {gc::kRtcwWeaponLuger, gc::kRtcwWeaponMp40, gc::kRtcwWeaponMauser, gc::kRtcwWeaponFg42,
+     gc::kRtcwWeaponVenom, gc::kRtcwWeaponColt, gc::kRtcwWeaponThompson, gc::kRtcwWeaponGarand,
+     gc::kRtcwWeaponSniperrifle, gc::kRtcwWeaponSnooperscope, gc::kRtcwWeaponFg42scope,
+     gc::kRtcwWeaponSten, gc::kRtcwWeaponSilencer, gc::kRtcwWeaponAkimbo});
+constexpr auto kMpGuns = std::to_array<int32_t>(
+    {gc::kRtcwMpWeaponLuger, gc::kRtcwMpWeaponMp40, gc::kRtcwMpWeaponMauser, gc::kRtcwMpWeaponFg42,
+     gc::kRtcwMpWeaponVenom, gc::kRtcwMpWeaponColt, gc::kRtcwMpWeaponThompson,
+     gc::kRtcwMpWeaponGarand, gc::kRtcwMpWeaponSniperrifle, gc::kRtcwMpWeaponSnooperscope,
+     gc::kRtcwMpWeaponFg42scope, gc::kRtcwMpWeaponSten, gc::kRtcwMpWeaponSilencer,
+     gc::kRtcwMpWeaponAkimbo});
+
+// What shows at a weapon's muzzle as it fires.
+void set_fire(RtcwRelease release, int32_t weapon, RtcwSceneHeld& held) {
+  const bool single = release == RtcwRelease::kSingle;
+  const auto is = [&](int32_t sp, int32_t mp) { return weapon == (single ? sp : mp); };
+  const auto lit = [&held](float r, float g, float b) {
+    held.light[0] = r, held.light[1] = g, held.light[2] = b;
+  };
+  const std::span<const int32_t> guns = single ? std::span(kGuns) : std::span(kMpGuns);
+  if (std::find(guns.begin(), guns.end(), weapon) != guns.end()) {
+    held.flashes = !is(gc::kRtcwWeaponSten, gc::kRtcwMpWeaponSten);
+    lit(1, 0.6f, 0.23f);
+  } else if (is(gc::kRtcwWeaponPanzerfaust, gc::kRtcwMpWeaponPanzerfaust)) {
+    held.flashes = true;
+    lit(0.75f, 0.3f, 0);
+  } else if (is(gc::kRtcwWeaponTesla, gc::kRtcwMpWeaponTesla)) {
+    held.steady = true;
+    lit(0.2f, 0.6f, 1);
+  }
+}
+
+}  // namespace
+
+std::vector<RtcwSceneHeld> rtcw_scene_held(RtcwRelease release) {
+  const int32_t venom = release == RtcwRelease::kSingle ? int32_t{gc::kRtcwWeaponVenom}
+                                                        : int32_t{gc::kRtcwMpWeaponVenom};
+  std::vector<RtcwSceneHeld> out(64);
+  for (const gc::RtcwSpItem& item : items_of(release)) {
+    if (item.kind != gc::kRtcwItemWeapon || item.tag <= 0 ||
+        static_cast<size_t>(item.tag) >= out.size())
+      continue;
+    RtcwSceneHeld& held = out[static_cast<size_t>(item.tag)];
+    if (!held.gun.empty()) continue;  // the first row of a weapon is the one shown
+    held.gun = item.models[0];
+    held.skeletal = item.models[2];
+    held.spun_barrel = item.tag == venom;
+    set_fire(release, item.tag, held);
+  }
+  return out;
+}
+
+void rtcw_scene(const RtcwSceneBook& book, const RtcwSceneIn& in, RtcwScene* out) {
+  out->time_ms = in.time_ms;
+  out->figures.clear();
+  out->models.clear();
+  out->brushes.clear();
+  out->standins.clear();
+  out->glows.clear();
+  out->flights.clear();
+  for (const RtcwEntityState& s : in.entities) {
+    if ((s.flags & gc::kRtcwFlagNoDraw) != 0) continue;
+    const int32_t type =
+        in.wire && book.release == RtcwRelease::kMulti ? from_wire(s.type) : s.type;
+    if (type < 0 || type >= kTypes) continue;
+    Told t{.book = book, .in = in, .s = s, .type = static_cast<Type>(type), .out = *out};
+    at_time(s.pos, in.time_ms, t.origin);
+    at_time(s.apos, in.time_ms, t.angles);
+    switch (t.type) {
+      case Type::kPlayer:
+        add_figure(t);
+        break;
+      case Type::kItem:
+        add_item(t);
+        break;
+      case Type::kMissile:
+      case Type::kBarrel:
+      case Type::kPart:
+      case Type::kColumn:
+      case Type::kSmokyColumn:
+      case Type::kJet:
+      case Type::kFlying:
+        add_missile(t);
+        break;
+      case Type::kMover:
+      case Type::kBreakable:
+      case Type::kAlarm:
+      case Type::kLoose:
+      case Type::kScaledMover:
+        add_mover(t);
+        break;
+      case Type::kGlow:
+        add_glow(t);
+        break;
+      case Type::kGeneral:
+      case Type::kModel:
+      case Type::kLocker:
+      case Type::kMountedGun:
+        add_standing(t);
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+}  // namespace shooters_edge::client

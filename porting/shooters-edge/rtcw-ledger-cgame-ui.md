@@ -651,7 +651,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.venom | venom | Venom: venomsu1 spin up, venomsd1 spin down, venomf1 fire, venom_reload, venom_overheat, spinning barrel; MP venom_far distant sound | game | missing | rank 1: no RTCW weapon visuals or sounds |
 | wv.flamethrower | flamethrower | flamethrower: flame chunks, pilot light, fire sounds (separate flame code below) | game | missing | rank 1: no RTCW weapon visuals or sounds |
 | wv.tesla | SP: tesla | Tesla gun: teslaf1, tesla_reload, tesla_overheat, lightning bolts to targets | game | missing | rank 2: no RTCW weapon visuals or sounds |
-| wv.smoke_grenade | MP: smoke grenade | lieutenant smoke grenade: smokegrenade model, artillery_exp01 (air strike marker) | game | missing | rank 2: no RTCW weapon visuals or sounds |
+| wv.smoke_grenade | MP: smoke grenade | lieutenant smoke grenade: smokegrenade model, artillery_exp01 (air strike marker) | game | partial | rtcw/client/rtcw_trails.cpp; not its sound |
 | wv.medkit_ammo | MP: medkit ammo | medic health packs and lieutenant ammo packs thrown: bag_toss sound | game | missing | rank 2: no RTCW weapon visuals or sounds |
 | wv.pliers_syringe | MP: pliers syringe | engineer pliers and medic syringe as held items | game | missing | rank 2: no RTCW weapon visuals or sounds |
 | wv.binoculars | binoculars | binoculars held with the zoom (SP item, MP weapon slot) | game | partial | rtcw/client/rtcw_zoom.hpp: decided there; the window does not call it yet |
@@ -661,7 +661,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.weapon_cfg | weapon cfg | each weapon reads <weapon path>weapon.cfg: optional "newfmt", then first frame, length, fps for the idle 1-2, attack 1-2, last shot, drop, raise, reload 1-3, alt switch from/to animations | game | missing | rank 1: no RTCW weapon visuals |
 | wv.view_model | view model | first-person model built from the weapon and hand models with tagged parts (barrel, second barrel, hand) and per-weapon skins | game | missing | rank 1: no RTCW weapon visuals |
 | wv.world_model | world model | third-person weapon on the player's hand tag, and the item model on the ground | game | missing | rank 2: no RTCW weapon visuals |
-| wv.muzzle_flash | muzzle flash | muzzle flash model and dynamic light per weapon; none for silenced weapons | game | missing | rank 1: no RTCW weapon visuals |
+| wv.muzzle_flash | muzzle flash | muzzle flash model and dynamic light per weapon; none for silenced weapons | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | missing | rank 2: no RTCW weapon visuals |
 | wv.tracers | tracers | bullet tracers by chance (cg_tracerchance, width, speed, length) | game | missing | rank 2: no RTCW weapon visuals |
 | wv.impact_marks | impact marks | bullet and explosion marks by surface type, with sounds and sparks (cg_marktime) | game | missing | rank 2: no RTCW weapon visuals |
@@ -681,23 +681,23 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 |---|---|---|---|---|---|
 | fx.sound_scripts | sound scripts | sound scripts: sound/scripts/filelist.txt lists .sounds files; each named block has "channel" (local, announcer, body, voice, weapon, item, auto), "global", "streaming", "looping", "shake", and "sound" lines picked at random | game | missing | rank 1: no RTCW client effects |
 | fx.particles_weather | particles weather | particle areas from config strings: snow, rain-like weather, bubbles, with ranges by type 0-7, turned on/off by events | game | missing | rank 2: no RTCW client effects |
-| fx.particles_smoke | particles smoke | smoke particles (column, puff, impact smoke, black smoke animation) | game | missing | rank 1: no RTCW client effects |
+| fx.particles_smoke | particles smoke | smoke particles (column, puff, impact smoke, black smoke animation) | game | partial | rtcw/client/rtcw_puff.cpp; not columns and impacts |
 | fx.particles_blood | particles blood | blood particles and blood pools | game | missing | rank 1: no RTCW client effects |
 | fx.particles_sparks | particles sparks | spark particles, bullet sparks | game | missing | rank 1: no RTCW client effects |
 | fx.particles_dust | particles dust | dust clouds | game | missing | rank 2: no RTCW client effects |
 | fx.particles_bats | particles bats | bat swarms (SP crypts) | game | missing | rank 2: no RTCW client effects |
 | fx.particles_oil | particles oil | oil particles and oil slicks | game | missing | rank 3: no RTCW client effects |
-| fx.particles_explosion | particles explosion | animated sprite explosions (explode1, expblue, blacksmokeanim) | game | missing | rank 1: no RTCW client effects |
+| fx.particles_explosion | particles explosion | animated sprite explosions (explode1, expblue, blacksmokeanim) | game | partial | rtcw/client/rtcw_puff.cpp; not explode1 and expblue |
 | fx.particle_types | particle types | particle kinds: weather, flat, smoke, rotate, turbulent weather, animated, bat, bleed, flat scale-up (and fade), flurry, impact smoke, bubble, turbulent bubble, sprite; cg_particleDist, cg_particleLOD, cg_wolfparticles | game | missing | rank 2: no RTCW client effects |
 | fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | missing | rank 1: no RTCW client effects |
-| fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | missing | rank 2: no RTCW client effects |
+| fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | partial | rtcw/client/rtcw_trails.cpp; not sparks and gibs |
 | fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | missing | rank 1: no RTCW client effects |
 | fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | missing | rank 2: no RTCW client effects |
 | fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | missing | rank 2: the list is read (rtcw_gib_models in rtcw_figure_files.hpp); no effect yet |
 | fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | missing | rank 2: no RTCW client effects |
 | fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | missing | rank 2: no RTCW client effects |
-| fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | missing | rank 2: no RTCW client effects |
-| fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | missing | rank 2: no RTCW client effects |
+| fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
+| fx.dlights | dlights | dynamic lights from muzzle flashes, explosions, flames and entities | game | partial | rtcw/client/rtcw_trails.cpp, gpu_rtcw_things.cpp; not explosions, flames and entities |
 | fx.skybox_portal | skybox portal | sky box portal camera drawn behind the world (CS skyboxorg, cg_skybox) | game | missing | rank 2: no RTCW client effects |
 | fx.fog | fog | fog state from config strings and underwater fog | game | missing | rank 2: no RTCW client effects |
 | fx.breath | breath | cold breath puffs from players (g_enableBreath) | game | missing | rank 3: no RTCW client effects |
@@ -708,37 +708,37 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.mp_sounds | MP: mp sounds | two-minute and thirty-second warnings per team, with worldspawn keys twoMinuteSound_axis, twoMinuteSound_allied, thirtySecondSound_axis, thirtySecondSound_allied (client-side worldspawn parse) | game | missing | rank 2: no RTCW client effects |
 | fx.voice_chats | MP: voice chats | voice chat lists scripts/wm_axis_chat.voice and scripts/wm_allies_chat.voice (and male/female voice files); vchat plays the line, the icon and text (cg_noVoiceChats, cg_noVoiceText, cg_noTaunt) | game | missing | rank 1: no RTCW client effects |
 | fx.translation | translation | text/strings.txt translation table and text/pickupnames.txt pickup names | game | missing | rank 2: no RTCW client effects |
-| ent.draw.general | entity type general | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.player | entity type player | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.corpse | MP: entity type corpse (MP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.item | entity type item | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.missile | entity type missile | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.mover | entity type mover | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.general | entity type general | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.player | entity type player | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp, rtcw_figure_motion |
+| ent.draw.corpse | MP: entity type corpse (MP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp, rtcw_figure_motion |
+| ent.draw.item | entity type item | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.missile | entity type missile | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.mover | entity type mover | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.beam | entity type beam | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.portal | entity type portal | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.speaker | entity type speaker | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.push_trigger | entity type push trigger | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.teleport_trigger | entity type teleport trigger | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.invisible | entity type invisible | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.game_model | entity type game model | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.fp_parts | entity type fp parts | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.explosive | entity type explosive | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.invisible | entity type invisible | how the client game draws this entity type | game | done | not drawn: rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.game_model | entity type game model | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.fp_parts | entity type fp parts | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.explosive | entity type explosive | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.explosive_indicator | MP: entity type explosive indicator (MP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.explo_part | entity type explo part | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.prop | entity type prop | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.explo_part | entity type explo part | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.prop | entity type prop | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.trap | entity type trap | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.alarm_box | entity type alarm box | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.alarm_box | entity type alarm box | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.camera | entity type camera | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.corona | entity type corona | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.fire_column | entity type fire column | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.fire_column_smoke | entity type fire column smoke | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.flamebarrel | entity type flamebarrel | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.ramjet | entity type ramjet | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.corona | entity type corona | how the client game draws this entity type | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |
+| ent.draw.fire_column | entity type fire column | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, rtcw_trails.cpp |
+| ent.draw.fire_column_smoke | entity type fire column smoke | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, rtcw_trails.cpp |
+| ent.draw.flamebarrel | entity type flamebarrel | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.ramjet | entity type ramjet | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, rtcw_trails.cpp |
 | ent.draw.smoker | MP: entity type smoker (MP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.oid_trigger | MP: entity type oid trigger (MP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.concussive_trigger | MP: entity type concussive trigger (MP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.footlocker | entity type footlocker | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
-| ent.draw.mg42_barrel | entity type mg42 barrel (MP) / mg42 (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
+| ent.draw.footlocker | entity type footlocker | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
+| ent.draw.mg42_barrel | entity type mg42 barrel (MP) / mg42 (SP) | how the client game draws this entity type | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp |
 | ent.draw.tesla_effect | entity type tesla effect | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.spotlight_effect | entity type spotlight effect | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
 | ent.draw.leaky | SP: entity type leaky (SP) | how the client game draws this entity type | game | missing | rank 2: no RTCW entity drawing |
