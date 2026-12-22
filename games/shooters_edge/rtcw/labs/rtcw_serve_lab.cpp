@@ -35,6 +35,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/net/rtcw_serve.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_script.hpp"
 
 namespace {
 
@@ -535,7 +536,10 @@ void run(gl::Lab& lab) {
       continue;
     }
     Level level{name, &map, {}, {}, {}, {}, {}, {}, &files};
-    if (!mp_map) {
+    if (mp_map) {
+      level.entity_script =
+          text_of(files, sv::rtcw_match_script_file(name, gc::kRtcwGameObjective));
+    } else {
       level.entity_script = text_of(files, "maps/" + name + ".script");
       level.cast_script = text_of(files, "maps/" + name + ".ai");
       level.bot_small = bytes_of(files, "maps/" + name + "_b0.aas");

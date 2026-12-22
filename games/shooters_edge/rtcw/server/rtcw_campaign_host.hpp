@@ -83,6 +83,10 @@ class RtcwScriptHost {
         rtcw_mission_failed(c_.mission, a.text, game_.level_time);
         return true;
       default: {
+        if (!game_.single() && is_match_order(static_cast<RtcwEntityAction>(a.op))) {
+          c_.orders.push_back({static_cast<RtcwEntityAction>(a.op), cs.number, a.words});
+          return true;
+        }
         bool done = true;
         if (!rtcw_campaign_scene_command(game_, c_, cs, command, done)) ++c_.waiting;
         return done;
@@ -133,6 +137,11 @@ class RtcwScriptHost {
   }
 
  private:
+  static bool is_match_order(RtcwEntityAction op) {
+    using Act = RtcwEntityAction;
+    return (op >= Act::kMapDescription && op <= Act::kSetRoundTimeLimit) ||
+           (op >= Act::kObjectiveShortAxisText && op <= Act::kRemove);
+  }
   static sh::Vec3f to_vec(const float v[3]) { return {v[0], v[1], v[2]}; }
   static void to_floats(const sh::Vec3f& v, float out[3]) {
     out[0] = v.x;

@@ -109,7 +109,7 @@ struct RtcwServe
   void rules_forget(int slot);
   int32_t rules_score(int slot) const { return rules.game.clients[size_t(slot)].persistant[0]; }
   const std::string& rules_name(int slot) const { return rules.seats[size_t(slot)].name; }
-  void rules_set_ping(int, int32_t) {}
+  void rules_set_ping(int slot, int32_t ms) { rules.seats[size_t(slot)].ping = ms; }
   bool rules_no_info(int slot) const;
 
   // Words the rules hand out: numbered texts, lines to clients, the console.

@@ -89,12 +89,18 @@ struct RtcwRulesSettings {
   // how many bodies a player has in all (0: no end), and a fight with knives alone.
   std::array<int32_t, 2> wave_ms{30000, 30000};
   int32_t most_lives = 0;
+  // The minutes a round lasts where the map's script sets none (0: no end); the server's own, in
+  // place of the script's (0: the script's), as for the seconds between waves.
+  double time_limit = 0;
+  int32_t own_time_limit = 0;
+  std::array<int32_t, 2> own_wave_s{};
   bool knives_only = false;
   bool friendly_fire = true;  // a teammate's blows hurt
   // How long each class's charge bar takes to fill.
   int32_t soldier_charge_ms = 20000, medic_charge_ms = 45000, engineer_charge_ms = 30000,
           lieutenant_charge_ms = 40000;
-  // Single player: the map's entity script (`maps/<map>.script`) and cast script (`.ai`).
+  // The map's entity script (`maps/<map>.script`; a match: rtcw_match_script_file says which) and
+  // single player's cast script (`.ai`).
   std::string entity_script, cast_script;
   // Single player: the map's two bot maps (`maps/<map>_b0.aas` small, `_b1.aas` large), which the
   // characters walk over; empty leaves them standing.
@@ -123,6 +129,8 @@ struct RtcwSpot {
   std::string class_name;
   sh::Vec3f origin, angles;
   int32_t spawnflags = 0;
+  int32_t entity = -1;  // its number in the level
+  std::string name;     // what a flag moves it by
 };
 
 enum class RtcwSeatState : uint8_t { kEmpty, kConnected, kPlaying };
@@ -138,6 +146,7 @@ struct RtcwSeat {
   RtcwSeatState state = RtcwSeatState::kEmpty;
   std::string info, name;
   int32_t team = kRtcwTeamFree;
+  int32_t ping = 0;  // ms, as the server measured it
   gc::RtcwMoveKeep keep;
   gc::RtcwCommand last;
   gc::RtcwRecoil recoil;     // single player: the last shot through a scope
@@ -180,6 +189,7 @@ struct RtcwGameRules {
   RtcwSwarms swarms;            // single player: bats and the spirits' gates
   RtcwTargets targets;          // moving parts a shot uses or hurts
   RtcwMatch match;              // multiplayer: sides, waves, the fallen (rtcw_match.hpp)
+  RtcwRounds rounds;            // kept from one round to the next
   int32_t noises = 0;  // single player: steps, landings and doors the characters could hear
   // Single player: what each client's body took this frame, and the events told at places.
   std::array<RtcwWounds, kRtcwGameClients> wounds{};

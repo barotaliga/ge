@@ -87,6 +87,11 @@ void rtcw_grounds_marked(RtcwGameRules& r) {
   }
 }
 
+void rtcw_ground_removed(RtcwGameRules& r, int32_t entity) {
+  for (RtcwGround& g : r.match.grounds)
+    if (g.entity == entity && !g.gone) take_away(r, g);
+}
+
 std::vector<size_t> rtcw_grounds_in(const RtcwGameRules& r, sh::Vec3f lo, sh::Vec3f hi) {
   std::vector<size_t> met;
   for (size_t i = 0; i < r.match.grounds.size(); ++i) {

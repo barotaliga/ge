@@ -18,6 +18,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_doorway.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_wake.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
 
 namespace shooters_edge::server {
 
@@ -271,6 +272,7 @@ void hold_door(RtcwGameRules& r, const RtcwSpEntity& e, int32_t slot) {
 
 void touch(RtcwGameRules& r, int32_t entity, int32_t slot) {
   constexpr int32_t kCharacters = 1;
+  if (rtcw_flag_field_touched(r, entity, slot)) return;
   RtcwSwitch* s = find(r, entity);
   if (!s) return;
   const RtcwSpEntity& e = r.game.sp[size_t(entity)];

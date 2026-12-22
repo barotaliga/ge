@@ -31,6 +31,8 @@ void RtcwServe<R>::rules_end() {
 template <RtcwRelease R>
 void RtcwServe<R>::rules_frame(int32_t level_ms) {
   sv::rtcw_rules_frame(rules, level_ms);
+  // A round whose end has been shown makes room for the next, on the same map.
+  if (std::exchange(rules.match.round.over, false)) this->restart_at = level_ms;
 }
 template <RtcwRelease R>
 int RtcwServe<R>::rules_seats() const {

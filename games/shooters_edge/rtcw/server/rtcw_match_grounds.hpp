@@ -24,6 +24,8 @@ namespace shooters_edge::server {
 bool rtcw_ground_spawn(RtcwGameRules& r, const RtcwSpEntity& e);
 // Once every block has its number: the marks over the grounds a side holds.
 void rtcw_grounds_marked(RtcwGameRules& r);
+// The map's script takes `entity` out of the level; nothing when it is no ground.
+void rtcw_ground_removed(RtcwGameRules& r, int32_t entity);
 // The grounds a side holds that the box from `lo` to `hi` meets, by index.
 std::vector<size_t> rtcw_grounds_in(const RtcwGameRules& r, sh::Vec3f lo, sh::Vec3f hi);
 // Dynamite `team` armed burst in that box; `planter` scores, if still on that side.

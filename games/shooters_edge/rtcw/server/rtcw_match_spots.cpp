@@ -85,13 +85,13 @@ void drop_on(RtcwGameRules& r, RtcwEnt& e) {
 
 }  // namespace
 
-void rtcw_match_place(RtcwGameRules& r, sh::Vec3f origin, std::string_view words) {
+void rtcw_match_place(RtcwGameRules& r, int32_t entity, sh::Vec3f origin, std::string_view words) {
   if (r.match.places.size() == kMostPlaces) {
     r.console.push_back("this map has more than " + std::to_string(kMostPlaces) +
                         " objectives to appear by; the rest are left out");
     return;
   }
-  r.match.places.push_back({origin, std::string(words)});
+  r.match.places.push_back({entity, origin, std::string(words)});
 }
 
 void rtcw_match_tell_places(RtcwGameRules& r) {

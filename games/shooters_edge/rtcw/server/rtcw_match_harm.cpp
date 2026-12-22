@@ -18,6 +18,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_sp_items.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
 
 namespace shooters_edge::server {
@@ -96,6 +97,7 @@ void settle_score(RtcwGameRules& r, int32_t victim, int32_t killer) {
   }
   const bool own = one_side(r, victim, killer);
   rtcw_match_score(r, killer, own ? kFriend : kEnemy);
+  if (!own) rtcw_flags_guarded(r, victim, killer);
   // The victim may complain of a teammate.
   if (own && killer != victim) r.out.push_back({victim, "complaint " + std::to_string(killer)});
 }
@@ -113,7 +115,7 @@ void rtcw_match_die(RtcwGameRules& r, const RtcwBlow& blow) {
   constexpr float kLyingTop = 0;
   RtcwEnt& e = r.game.ents[size_t(blow.target)];
   gc::RtcwPlayerState& ps = state_of(r, blow.target);
-  if (ps.move_type == gc::kRtcwMoveDead) return;
+  if (ps.move_type == gc::kRtcwMoveDead || r.match.round.shown_ms != 0) return;
   const int32_t killer = is_player(r, blow.attacker) ? blow.attacker : gc::kRtcwEntityWorld;
   const bool by_hand = blow.cause == gc::kRtcwMpDeathSuicide;
   ps.move_type = gc::kRtcwMoveDead;
@@ -156,6 +158,7 @@ int32_t rtcw_match_harm(RtcwGameRules& r, const RtcwBlow& blow) {
   const RtcwEnt& e = r.game.ents[size_t(blow.target)];
   gc::RtcwPlayerState& ps = state_of(r, blow.target);
   if (ps.move_type == gc::kRtcwMoveNoclip) return 0;
+  if (r.match.round.ended) return 0;  // the round is settled
   const bool own = blow.target == blow.attacker;
   const bool friends = !own && one_side(r, blow.target, blow.attacker);
   const bool dead = ps.move_type == gc::kRtcwMoveDead;

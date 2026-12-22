@@ -60,8 +60,36 @@ struct RtcwMatchPlayer {
 
 // A place to fight for that a player may ask to appear by.
 struct RtcwObjectivePlace {
+  int32_t entity = 0;
   sh::Vec3f origin;
   std::string words;
+};
+
+// A flag on its pole (rtcw_match_flags.hpp).
+struct RtcwFlag {
+  int32_t entity = 0;
+  int32_t side = 0;  // who has it; 0: nobody yet
+  int32_t spawnflags = 0;
+  int32_t sound = 0;       // the text of what it plays as it changes hands
+  int32_t settles_ms = 0;  // level ms: it moves, and nobody takes it, until then; 0: at rest
+  int32_t counts_ms = 0;   // level ms: its holders' time is next counted; 0: never
+  std::string target;      // the places to appear at that go with it
+};
+
+// How the round stands (rtcw_match_round.hpp).
+struct RtcwRound {
+  double limit_minutes = 0;          // 0: no end by the clock
+  bool ended = false;                // the end is shown from the next frame on
+  int32_t shown_ms = 0;              // level ms the end was shown at; 0: the round is being fought
+  bool over = false;                 // the server starts the next one
+  std::array<int32_t, 2> held{};     // how long each side held flags, in counts of five seconds
+  sh::Vec3f view_from, view_angles;  // what everyone sees at the end
+};
+
+// What one round leaves to the next on the same map: two make a stopwatch match.
+struct RtcwRounds {
+  double next_limit = 0;  // the time to beat, minutes; 0: none
+  bool second = false;
 };
 
 // Something the map's script is told of (rtcw_match_items.hpp): the script's name, and the word.
@@ -99,6 +127,9 @@ struct RtcwMatch {
   std::vector<RtcwMatchCall> calls;  // this frame's
   std::vector<RtcwGround> grounds;
   std::vector<RtcwShell> shells;
+  std::vector<RtcwFlag> flags;
+  RtcwRound round;
+  std::array<int32_t, 2> wave_ms{};  // between each side's waves: the settings' or the map's
 };
 
 // The entities the fallen lie in: the first eight after the players'.
@@ -107,7 +138,9 @@ inline constexpr int32_t kRtcwMatchBodies = 8;
 // Multiplayer's kept values.
 inline constexpr int32_t kRtcwKeptScore = 0, kRtcwMpKeptSpawns = 4, kRtcwMpKeptLives = 9;
 
-void rtcw_match_place(RtcwGameRules& r, sh::Vec3f origin, std::string_view words);
+void rtcw_match_place(RtcwGameRules& r, int32_t entity, sh::Vec3f origin, std::string_view words);
+// The players of a match as a new round on it finds them: their class, gun and wishes kept.
+void rtcw_match_carry_over(const RtcwMatch& from, RtcwMatch& to);
 void rtcw_match_connected(RtcwGameRules& r, int slot, bool first);
 // The player enters the level, on the side it is on: a body, or a place among the waiting.
 void rtcw_match_begin(RtcwGameRules& r, int slot);

@@ -19,8 +19,10 @@
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_told.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_flags.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_harm.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_items.hpp"
+#include "shooters_edge/rtcw/server/rtcw_match_round.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_spots.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_strikes.hpp"
 
@@ -259,7 +261,7 @@ void look_through(RtcwGameRules& r, int slot) {
 
 // Whether `team`'s wave came between the last frame and this one.
 bool wave_comes(const RtcwGameRules& r, int32_t team) {
-  const int32_t every = r.set.wave_ms[team == kRtcwTeamAxis ? 0 : 1];
+  const int32_t every = r.match.wave_ms[team == kRtcwTeamAxis ? 0 : 1];
   if (every <= 0) return true;
   return r.game.level_time / every != r.game.previous_time / every;
 }
@@ -271,7 +273,7 @@ bool rtcw_match_in_limbo(const RtcwGameRules& r, int slot) {
 }
 
 bool rtcw_match_unseen(const RtcwGameRules& r, int slot) {
-  return !r.game.single() && (rtcw_match_in_limbo(r, slot) ||
+  return !r.game.single() && (rtcw_match_at_end(r) || rtcw_match_in_limbo(r, slot) ||
                               r.match.players[size_t(slot)].watching == RtcwWatching::kFollow);
 }
 
@@ -295,6 +297,21 @@ void rtcw_match_connected(RtcwGameRules& r, int slot, bool first) {
   f.connected_at = r.game.level_time;
 }
 
+void rtcw_match_carry_over(const RtcwMatch& from, RtcwMatch& to) {
+  for (size_t slot = 0; slot < to.players.size(); ++slot) {
+    const RtcwMatchPlayer& was = from.players[slot];
+    RtcwMatchPlayer& is = to.players[slot];
+    is.play_as = was.play_as;
+    is.gun = was.gun;
+    is.skin = was.skin;
+    is.next_class = was.next_class;
+    is.next_gun = was.next_gun;
+    is.next_skin = was.next_skin;
+    is.objective = was.objective;
+    is.chose = was.chose;
+  }
+}
+
 void rtcw_match_begin(RtcwGameRules& r, int slot) {
   RtcwSeat& seat = r.seats[size_t(slot)];
   RtcwMatchPlayer& f = fighter_of(r, slot);
@@ -308,9 +325,11 @@ void rtcw_match_begin(RtcwGameRules& r, int slot) {
     f.watching = RtcwWatching::kFree;
     f.follows = -1;
     stand_aside(r, slot);
+    if (rtcw_match_at_end(r)) rtcw_match_show_end(r, slot);
     return;
   }
   stand_up(r, slot, kept);
+  if (rtcw_match_at_end(r)) return rtcw_match_show_end(r, slot);
   if (r.game.level_time - f.connected_at <= kLateMs) return;
   // Too late for this wave: down again, with the life it was not given.
   gc::RtcwPlayerState& ps = state_of(r, slot);
@@ -430,6 +449,9 @@ void rtcw_match_frame(RtcwGameRules& r) {
   rtcw_match_bodies_frame(r);
   rtcw_match_items_frame(r);
   rtcw_match_strikes_frame(r);
+  rtcw_flags_frame(r);
+  rtcw_match_round_frame(r);
+  if (rtcw_match_at_end(r)) return;  // nobody comes back, and all see the same
   for (int slot = 0; slot < int(r.seats.size()); ++slot) {
     RtcwSeat& seat = r.seats[size_t(slot)];
     if (seat.state != RtcwSeatState::kPlaying) continue;
@@ -455,6 +477,11 @@ bool rtcw_match_typed(RtcwGameRules& r, int slot, const std::vector<std::string_
   if (words.empty()) return false;
   RtcwMatchPlayer& f = fighter_of(r, slot);
   const RtcwSeat& seat = r.seats[size_t(slot)];
+  if (g3::same_word(words[0], "score")) {
+    rtcw_match_tell_scores(r, slot);
+    return true;
+  }
+  if (rtcw_match_at_end(r) && !g3::same_word(words[0], "team")) return true;
   if (g3::same_word(words[0], "kill")) {
     if (seat.state == RtcwSeatState::kPlaying && fights(seat.team) && !rtcw_match_in_limbo(r, slot))
       rtcw_match_give_up(r, slot);

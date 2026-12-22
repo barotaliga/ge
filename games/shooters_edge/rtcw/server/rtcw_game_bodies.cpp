@@ -54,11 +54,17 @@ void rtcw_read_spots(RtcwGameRules& r, const std::vector<ge::brush::Entity>& blo
                                                   "info_player_intermission", "team_CTF_redspawn",
                                                   "team_CTF_bluespawn",       "team_CTF_redplayer",
                                                   "team_CTF_blueplayer"};
+  auto next = r.level.entities.begin();  // in the blocks' order, those left out missing
   for (const ge::brush::Entity& b : blocks) {
+    const bool spawned = next != r.level.entities.end() && next->pairs == b.pairs;
+    const int32_t entity = spawned ? (next++)->number : -1;
+    if (rtcw_sp_spawn_left_out(b.pairs, r.set.game_type)) continue;
     const std::string_view class_name = rtcw_sp_spawn_value(b.pairs, "classname");
     if (std::find(std::begin(kClasses), std::end(kClasses), class_name) == std::end(kClasses))
       continue;
     RtcwSpot spot;
+    spot.entity = entity;
+    spot.name = rtcw_sp_spawn_value(b.pairs, "targetname");
     // A start is a deathmatch spot by another name.
     spot.class_name = class_name == "info_player_start" ? "info_player_deathmatch" : class_name;
     spot.origin = rtcw_spawn_vector(rtcw_sp_spawn_value(b.pairs, "origin"));
