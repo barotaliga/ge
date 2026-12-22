@@ -19,17 +19,21 @@ namespace gc = ge::classic;
 enum Clip : uint8_t {
   kStand,
   kStroll,
-  kFlinch,             // 400 ms
-  kStagger,            // 1100 ms
-  kFallBack,           // killed from the front
-  kFallAhead,          // killed from behind
-  kSalute,             // 600 ms
-  kRiseUp,             // 1600 ms
-  kStartle,            // its mood turned: 500 ms
-  kKickOut,            // 900 ms
-  kTumble,             // 1300 ms
-  kSwings,             // `attack1` to `attack5`, 1500 ms each
-  kBoot = kSwings + 5  // `kick`: 700 ms
+  kFlinch,              // 400 ms
+  kStagger,             // 1100 ms
+  kFallBack,            // killed from the front
+  kFallAhead,           // killed from behind
+  kSalute,              // 600 ms
+  kRiseUp,              // 1600 ms
+  kStartle,             // its mood turned: 500 ms
+  kKickOut,             // 900 ms
+  kTumble,              // 1300 ms
+  kSwings,              // `attack1` to `attack5`, 1500 ms each
+  kBoot = kSwings + 5,  // `kick`: 700 ms
+  kJet,                 // `both_attack1`: 4000 ms
+  kLeap,                // `legs_extra3`: 500 ms
+  kLand,                // `legs_extra4`: 1450 ms
+  kDig                  // `legs_extra5`: 2100 ms
 };
 
 // Every figure's files are these, except that of `nobody`, which has none; `acrobat` rolls
@@ -57,6 +61,10 @@ attack3 260 29 0 20 0 0 50
 attack4 290 29 0 20 0 0 50
 attack5 320 29 0 20 0 0 50
 kick 350 13 0 20 0 0 50
+both_attack1 370 79 0 20 0 0 50
+legs_extra3 450 9 0 20 0 0 50
+legs_extra4 460 28 0 20 0 0 50
+legs_extra5 490 41 0 20 0 0 50
 ENDANIMS
 )"
                : R"(ANIMATIONS

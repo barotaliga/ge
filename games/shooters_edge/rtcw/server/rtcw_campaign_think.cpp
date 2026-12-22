@@ -17,6 +17,7 @@
 #include "shooters_edge/rtcw/server/rtcw_campaign_danger.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_fight.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_grenade.hpp"
+#include "shooters_edge/rtcw/server/rtcw_campaign_powers.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_roll.hpp"
 #include "shooters_edge/rtcw/server/rtcw_campaign_way.hpp"
 #include "shooters_edge/rtcw/server/rtcw_cast_hear.hpp"
@@ -637,6 +638,7 @@ void rtcw_campaign_think_begins(const RtcwThinker& t) {
   rtcw_cast_think_begins(t.think());
   t.ps().entity_flags &= ~(kRtcwFlagHeadLook | kRtcwFlagTurnsWhole);
   if (t.mood().enemy >= 0) t.ps().entity_flags &= ~kRtcwFlagStandIdleTwo;
+  rtcw_campaign_powers_begin(t);
   rtcw_campaign_fight_begins(t);
 }
 

@@ -155,11 +155,14 @@ struct RtcwDrop {
   int32_t weapon = 0;
 };
 
-// A blow a monster's own move landed on its enemy, for the game to harm it with.
+// A blow a monster's own move landed on its enemy, for the game to harm it with; or a blast: with a
+// `reach` it harms everyone else in sight of `at` within it, less with distance.
 struct RtcwStrike {
-  int32_t slot = 0;  // whose
-  int32_t target = 0;
+  int32_t slot = 0;    // whose
+  int32_t target = 0;  // -1: a blast's
   int32_t damage = 0;
+  float reach = 0;
+  int32_t cause = gc::kRtcwDeathGauntlet;
   ge::shooter::Vec3f way;         // the way it drives the body (zero: it does not)
   ge::shooter::Vec3f at, normal;  // where it struck, for the blood
   ge::shooter::Vec3f thrown;      // the speed it gives the body besides
@@ -168,7 +171,8 @@ struct RtcwStrike {
 // What a character does by a monster's attack (rtcw_campaign_blows.hpp).
 struct RtcwOwnMove {
   gc::RtcwCastAttack move = gc::RtcwCastAttack::kNone;
-  int32_t struck = 0;  // its blows so far
+  int32_t struck = 0;   // its blows so far
+  bool landed = false;  // from its leap
 };
 
 // How a warrior zombie holds its shield (rtcw_campaign_guard.hpp): rounds hit it; two in three
@@ -247,6 +251,7 @@ struct RtcwCampaign {
   std::array<RtcwOwnMove, kRtcwWatchSlots> own_moves{};
   std::array<RtcwGuard, kRtcwWatchSlots> guards{};  // the game asks it of a body it would harm
   std::array<RtcwCry, kRtcwWatchSlots> cries{};
+  int32_t spirits_at = kRtcwNever;  // ms: a zombie last had spirits out
   int32_t guarded_at = kRtcwNever;  // ms: a warrior last raised its shield, or thought of it
   int32_t flushed_at = 0;           // ms: anyone last set about flushing an enemy out
   int32_t kicked_at = 0;            // ms: anyone last went for a grenade, or gave one up
