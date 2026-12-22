@@ -75,7 +75,7 @@ struct Size {
 struct Model {
   g3::LodModel lod;
   g3::ModelLook look;
-  RtcwFadingLook fading;  // of what comes apart
+  g3::ModelLook fading;  // of what comes apart
 };
 
 struct Figure {
@@ -137,7 +137,8 @@ class RtcwThings final : public WorldThings {
   void add_light(const float (&at)[3], const float (&colour)[3], float reach);
   void add_model(const ThingsFrame& f, const RtcwSceneModel& told);
   void place_model(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told,
-                   float least_light = 0, int32_t material = -1, uint8_t strength = 255,
+                   float least_light = 0, int32_t material = -1,
+                   RtcwFadingColour colour = {255, 255, 255, 255},
                    const g3::ModelLook* look = nullptr);
   void add_spirits(const ThingsFrame& f);
   void light_items(const RtcwScene& scene, const RtcwGlowEye& eye);
@@ -176,7 +177,7 @@ class RtcwThings final : public WorldThings {
   std::vector<std::pair<std::string, Model>> piece_models_;
   std::array<Model, kRtcwDebrisModels.size()> debris_;
   RtcwFading fading_;
-  std::unordered_map<int32_t, RtcwFadingRows> brush_fading_;  // `brush_pictures_`, thinning out
+  std::unordered_map<int32_t, int32_t> brush_fading_;      // `brush_pictures_`, thinning out
   std::unordered_map<int32_t, int32_t> brush_pictures_;    // by brush model: what its debris wears
   std::unordered_map<int32_t, RtcwFigureMotion> motions_;  // by entity
   std::unordered_map<int32_t, Stood> stood_;               // by entity
@@ -330,7 +331,7 @@ void RtcwThings::read_brush_pictures(const ThingsRead& r) {
         ba::add_entity_material(*r.scene, *r.book, *r.pictures, r.map->textures[picture].name);
     if (row == g3::kNoMaterial) continue;
     brush_pictures_[number] = static_cast<int32_t>(row);
-    brush_fading_[number] = fading_.rows_of(r, r.map->textures[picture].name);
+    brush_fading_[number] = static_cast<int32_t>(fading_.row_of(r, r.map->textures[picture].name));
   }
 }
 
@@ -655,7 +656,7 @@ void RtcwThings::light_items(const RtcwScene& scene, const RtcwGlowEye& eye) {
 }
 
 void RtcwThings::place_model(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told,
-                             float least_light, int32_t material, uint8_t strength,
+                             float least_light, int32_t material, RtcwFadingColour colour,
                              const g3::ModelLook* look) {
   Size size = size_of(model.lod);
   size.meshes *= 2, size.vertices *= 2, size.indices *= 2;  // a view through a mirror has its own
@@ -671,7 +672,7 @@ void RtcwThings::place_model(const ThingsFrame& f, const Model& model, const Rtc
   on.lit_at = on.place.origin;
   on.least_light = least_light;
   on.material = material;
-  on.colour[3] = strength;
+  std::ranges::copy(colour, std::begin(on.colour));
   g3::add_model_by_eye(list_, f.map->light_grid, *f.look, on, eyes_);
   used_.meshes += size.meshes;
   used_.vertices += size.vertices;
@@ -731,11 +732,8 @@ void RtcwThings::add_pieces(const ThingsFrame& f, int32_t now) {
       continue;
     }
     const auto thin = wears ? brush_fading_.find(p.wears) : brush_fading_.end();
-    const RtcwFadingRows rows = thin == brush_fading_.end() ? RtcwFadingRows{} : thin->second;
-    place_model(f, *model, told, 0, static_cast<int32_t>(rows.under), rtcw_fading_cover(left),
-                &model->fading.under);
-    place_model(f, *model, told, 0, static_cast<int32_t>(rows.over), rtcw_fading_glow(left),
-                &model->fading.over);
+    place_model(f, *model, told, 0, thin == brush_fading_.end() ? -1 : thin->second,
+                rtcw_fading_colour(left), &model->fading);
   }
 }
 
@@ -750,7 +748,7 @@ void RtcwThings::add_spirits(const ThingsFrame& f) {
     // Skulls and ghosts wear the light of no place; a warrior's ghost stands in the level's.
     const float even = spirit_materials_[kind] < 0 ? 1 : kWhite;
     place_model(f, spirits_[kind], told, even, spirit_materials_[kind],
-                static_cast<uint8_t>(std::clamp(s.strength, 0.0f, 1.0f) * 255));
+                {255, 255, 255, static_cast<uint8_t>(std::clamp(s.strength, 0.0f, 1.0f) * 255)});
   }
 }
 

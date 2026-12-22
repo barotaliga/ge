@@ -1,20 +1,20 @@
-// THINGS THAT THIN OUT BEFORE THEY GO, whatever they are made of: a bit of debris or of a body lies
-// a while, then darkens and lets what is behind it through until nothing is left. The material a
-// thing wears cannot do that, so its picture is drawn by two of ours, one over the other: the first
-// takes from what is behind it as much as the thing still covers, the second adds the thing's own
-// lit picture, by the square of that (it darkens as it thins).
+// THINGS THAT THIN OUT BEFORE THEY GO, whatever they are made of: a bit of debris or of a body
+// lies a while, then darkens and lets what is behind it through until nothing is left. The material
+// a thing wears cannot do that, so its picture is drawn by one of ours, told how much is left.
 //
-//   RtcwFadingLook look = fading.look_of(r, lod);     // at load: a model's own surfaces
-//   RtcwFadingRows rows = fading.rows_of(r, name);    // one material's name
-//   // each frame, `left` of it to be seen (rtcw_hits.hpp's rtcw_piece_left):
-//   draw(look.under, rtcw_fading_cover(left)), draw(look.over, rtcw_fading_glow(left));
+//   RtcwFading fading;
+//   g3::ModelLook thin = fading.look_of(r, lod);   // at load: a model's own surfaces
+//   uint32_t row = fading.row_of(r, name);         // or one material's name
+//   on.look = &thin;                               // each frame,
+//   on.colour = rtcw_fading_colour(left);          // `left` by rtcw_hits.hpp's rtcw_piece_left
 //
-// ge:summary Materials that let debris and body pieces thin out: what is behind, then the picture
+// ge:summary Materials that let debris and body pieces thin out, made from the pictures they wear
 // ge:keywords rtcw return-to-castle-wolfenstein rtcw_fading fade-out debris gib piece blend material
 // ge:keywords client
 // ge:skill render
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -28,25 +28,20 @@
 
 namespace shooters_edge::client {
 
-struct RtcwFadingRows {
-  uint32_t under = ge::gen3::kNoMaterial, over = ge::gen3::kNoMaterial;
-};
-struct RtcwFadingLook {
-  ge::gen3::ModelLook under, over;
-};
+// A thing's own colour as its fading material reads it: how much of what is behind it shows, and
+// how much of its own light is gone (by the square, so it darkens as it thins).
+using RtcwFadingColour = std::array<uint8_t, 4>;
+RtcwFadingColour rtcw_fading_colour(float left);
 
 class RtcwFading {
  public:
-  RtcwFadingRows rows_of(const ThingsRead& r, std::string_view material);
-  RtcwFadingLook look_of(const ThingsRead& r, const ge::gen3::LodModel& model,
-                         const ge::morph::SkinFile* skin = nullptr);
+  // `kNoMaterial` where the material shows no picture of a file.
+  uint32_t row_of(const ThingsRead& r, std::string_view material);
+  ge::gen3::ModelLook look_of(const ThingsRead& r, const ge::gen3::LodModel& model,
+                              const ge::morph::SkinFile* skin = nullptr);
 
  private:
-  std::map<std::string, RtcwFadingRows, std::less<>> made_;  // by picture
+  std::map<std::string, uint32_t, std::less<>> made_;  // by picture
 };
-
-// The strength each of the two is drawn at with `left` (0 to 1) of the thing still there.
-uint8_t rtcw_fading_cover(float left);
-uint8_t rtcw_fading_glow(float left);
 
 }  // namespace shooters_edge::client

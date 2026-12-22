@@ -38,49 +38,45 @@ std::string picture_of(const br::MaterialBook& book, std::string_view material) 
   return name;
 }
 
-uint8_t strength(float share) {
-  return static_cast<uint8_t>(std::lround(std::clamp(share, 0.0f, 1.0f) * 255));
-}
-
 }  // namespace
 
-uint8_t rtcw_fading_cover(float left) { return strength(left); }
-uint8_t rtcw_fading_glow(float left) { return strength(left * left); }
-
-RtcwFadingRows RtcwFading::rows_of(const ThingsRead& r, std::string_view material) {
-  const std::string picture = picture_of(*r.book, material);
-  if (picture.empty()) return {};
-  if (const auto known = made_.find(picture); known != made_.end()) return known->second;
-  const std::string under = "fading-under-" + std::to_string(made_.size());
-  const std::string over = "fading-over-" + std::to_string(made_.size());
-  std::string script = under;
-  script.append("\n{\nsort 9\n{\nmap ").append(picture);
-  script.append(
-      "\nblendfunc gl_zero gl_one_minus_src_alpha\nrgbgen identity\nalphagen entity\n}\n}\n");
-  script.append(over).append("\n{\nsort 9.5\n{\nmap ").append(picture);
-  script.append("\nblendfunc gl_src_alpha gl_one\nrgbgen lightingdiffuse\nalphagen entity\n}\n}\n");
-  const br::MaterialBook book =
-      br::read_materials(std::array{br::ScriptFile{"scripts/fading.shader", script}});
-  const RtcwFadingRows rows{ba::add_entity_material(*r.scene, book, *r.pictures, under),
-                            ba::add_entity_material(*r.scene, book, *r.pictures, over)};
-  made_.emplace(picture, rows);
-  return rows;
+RtcwFadingColour rtcw_fading_colour(float left) {
+  const float still = std::clamp(left, 0.0f, 1.0f);
+  const auto behind = static_cast<uint8_t>(std::lround((1 - still) * 255));
+  const auto gone = static_cast<uint8_t>(std::lround((1 - still * still) * 255));
+  return {behind, behind, behind, gone};
 }
 
-RtcwFadingLook RtcwFading::look_of(const ThingsRead& r, const g3::LodModel& model,
-                                   const ge::morph::SkinFile* skin) {
-  RtcwFadingLook look;
+uint32_t RtcwFading::row_of(const ThingsRead& r, std::string_view material) {
+  const std::string picture = picture_of(*r.book, material);
+  if (picture.empty()) return g3::kNoMaterial;
+  if (const auto known = made_.find(picture); known != made_.end()) return known->second;
+  const std::string name = "fading-" + std::to_string(made_.size());
+  // Mist is laid over what the thing adds and never over what it lets through.
+  std::string script = name;
+  script.append(
+      "\n{\nsort 9\nnofog\n{\nmap $whiteimage\nblendfunc gl_zero gl_src_color\nrgbgen entity\n}\n");
+  script.append("{\nmap ").append(picture);
+  script.append("\nblendfunc gl_src_alpha gl_one\nrgbgen lightingdiffuse\n");
+  script.append("alphagen oneminusentity\nfog on\n}\n}\n");
+  br::MaterialOptions options;
+  options.merge_layers = false;
+  options.rules = br::MaterialRules::rtcw_single;
+  const br::MaterialBook book =
+      br::read_materials(std::array{br::ScriptFile{"scripts/fading.shader", script}}, {}, options);
+  const uint32_t row = ba::add_entity_material(*r.scene, book, *r.pictures, name);
+  made_.emplace(picture, row);
+  return row;
+}
+
+g3::ModelLook RtcwFading::look_of(const ThingsRead& r, const g3::LodModel& model,
+                                  const ge::morph::SkinFile* skin) {
+  g3::ModelLook look;
   for (const auto& level : model.levels) {
-    std::vector<uint32_t>& under = look.under.rows.emplace_back();
-    std::vector<uint32_t>& over = look.over.rows.emplace_back();
-    for (const ge::morph::Surface& surface : level.surfaces) {
-      const RtcwFadingRows rows = rows_of(r, ge::morph::surface_material(surface, skin, 0));
-      under.push_back(rows.under);
-      over.push_back(rows.over);
-    }
-    // Drawn off the CPU: none is kept on the GPU to play there.
-    look.under.morphs.emplace_back(level.surfaces.size(), -1);
-    look.over.morphs.emplace_back(level.surfaces.size(), -1);
+    std::vector<uint32_t>& rows = look.rows.emplace_back();
+    for (const ge::morph::Surface& surface : level.surfaces)
+      rows.push_back(row_of(r, ge::morph::surface_material(surface, skin, 0)));
+    look.morphs.emplace_back(level.surfaces.size(), -1);  // drawn off the CPU
   }
   return look;
 }
