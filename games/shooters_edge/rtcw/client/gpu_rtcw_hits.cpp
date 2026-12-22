@@ -39,10 +39,10 @@ constexpr std::array<std::string_view, kRtcwMarkKinds> kMarkPictures = {"gfx/dam
                                                                         "blood_dot4",
                                                                         "blood_dot5"};
 
-int32_t life_of(gc::RtcwRelease release, RtcwMarkKind kind) {
+int32_t life_of(const RtcwHits& hits, RtcwMarkKind kind) {
   if (kind == RtcwMarkKind::kShock) return 300;
-  if (kind >= RtcwMarkKind::kBlood) return 120000;
-  return release == gc::RtcwRelease::kSingle ? 20000 : 10000;
+  if (kind >= RtcwMarkKind::kBlood) return hits.effects.stains_s * 1000;
+  return rtcw_mark_ms(hits.effects, hits.release);
 }
 
 void put_flat(const g3::MeshList::Open& open, const float (&corners)[4][3],
@@ -110,6 +110,7 @@ ba::MeshRoom RtcwHitsDrawn::room() {
 }
 
 void RtcwHitsDrawn::press(const RtcwMarkAsked& asked, const ge::brush::Map& map, int32_t now_ms) {
+  if (life_of(hits_, asked.kind) <= 0) return;
   Mark mark;
   mark.kind = asked.kind;
   mark.since_ms = now_ms;
@@ -156,8 +157,7 @@ void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
   step_rtcw_hits(hits_, trails, scene.hits, world, now, dice);
   step_rtcw_wrecks(hits_, trails, scene.wrecks, now, dice);
   for (const RtcwMarkAsked& asked : hits_.marks) press(asked, map, now);
-  std::erase_if(marks_,
-                [&](const Mark& m) { return now - m.since_ms >= life_of(hits_.release, m.kind); });
+  std::erase_if(marks_, [&](const Mark& m) { return now - m.since_ms >= life_of(hits_, m.kind); });
   points_ = 0;
   for (const Mark& m : marks_) points_ += m.cut.points.size();
   size_t gone = 0;
@@ -167,7 +167,7 @@ void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
 
 void RtcwHitsDrawn::add_marks(g3::MeshList& list, int32_t now_ms) const {
   for (size_t kind = 0; kind < kRtcwMarkKinds; ++kind) {
-    const int32_t life = life_of(hits_.release, static_cast<RtcwMarkKind>(kind));
+    const int32_t life = life_of(hits_, static_cast<RtcwMarkKind>(kind));
     size_t points = 0, corners = 0;
     for (const Mark& m : marks_) {
       if (static_cast<size_t>(m.kind) != kind) continue;
@@ -211,7 +211,7 @@ void RtcwHitsDrawn::add_flying(g3::MeshList& list, const RtcwGlowEye& eye, int32
       for (ba::SceneVertex& v : open.vertices)
         v.rgba[3] = static_cast<uint8_t>(std::clamp(left, 0.0f, 1.0f) * 255);
     }
-  if (slick_material_ != g3::kNoMaterial)
+  if (slick_material_ != g3::kNoMaterial && hits_.effects.particles)
     for (const RtcwSlick& slick : hits_.slicks) {
       if (room == 0) return;
       --room;

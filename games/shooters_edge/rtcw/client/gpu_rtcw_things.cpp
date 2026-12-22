@@ -200,6 +200,7 @@ class RtcwThings final : public WorldThings {
   std::vector<Find> finds_;  // the frame's treasures, and where each lies
   RtcwBeamsDrawn beams_;
   RtcwShadesDrawn shades_;
+  RtcwEffects effects_{};  // as of this frame
   RtcwWisps wisps_;
   Size figure_, model_, used_;  // the largest, and this frame's
   gc::RtcwPosedFigure posed_;
@@ -771,6 +772,7 @@ RtcwGlowEye glow_eye(const ba::MaterialView& view) {
 
 void RtcwThings::step_shades(const ThingsFrame& f, const RtcwScene& scene, const RtcwGlowEye& eye) {
   shades_.begin();
+  if (effects_.shadows != 1) return;
   RtcwShadeEye from;
   std::copy_n(eye.at, 3, from.at.begin());
   std::copy_n(eye.axes[0].begin(), 3, from.ahead.begin());
@@ -995,9 +997,12 @@ void RtcwThings::step_models(const RtcwScene& scene) {
 
 void RtcwThings::add_glows(const RtcwGlowEye& eye, const RtcwScene& scene) {
   uint32_t weighed = 0;
+  // Further than any map is wide.
+  constexpr float kAnywhere = 1e6f;
+  const float reach = effects_.glows == 2 ? kAnywhere : effects_.glows_reach;
   for (const RtcwSceneGlow& glow : scene.glows) {
-    if (weighed == kGlows) break;
-    const bool towards = rtcw_glow_in_view(glow, eye);
+    if (weighed == kGlows || effects_.glows == 0) break;
+    const bool towards = rtcw_glow_in_view(glow, eye, reach);
     if (towards) ++weighed;
     const bool seen = towards && in_sight(scene, eye.at, glow.origin);
     add_glow(glow, seen, eye, scene.time_ms, glow_material_);
@@ -1051,6 +1056,9 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   step_models(*scene);
   trace_on(*f.map);
   const RtcwGlowEye eye = glow_eye(*f.eye);
+  effects_ = rtcw_effects();
+  effects_.blood = f.picture == nullptr || f.picture->q3fx.blood;
+  hits_.set(effects_);
   step_shades(f, *scene, eye);
   step_trails(f, *scene, eye);
   step_beams(f, *scene, eye);
@@ -1083,7 +1091,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   hits_.add_marks(list_, scene->time_ms);
   shades_.add(list_);
   beams_.add_discs(list_);
-  air_.add(list_, eye, scene->time_ms);
+  air_.add(list_, eye, scene->time_ms, effects_.particles);
   hits_.add_flying(list_, eye, scene->time_ms);
   beams_.add(list_, eye);
   add_glows(eye, *scene);

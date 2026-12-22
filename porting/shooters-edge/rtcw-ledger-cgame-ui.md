@@ -49,8 +49,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_viewsize | cg_viewsize "100" (archive) | size of the 3D view as a percentage of the screen (sizeup/sizedown) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_letterbox | cg_letterbox "0" (temp) | cinematic letterbox bars (set by cameras) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_stereoSeparation | cg_stereoSeparation "0.4" (archive) | eye separation for stereo rendering | game | missing | rank 3: no RTCW client game; cvar not registered |
-| cvar.cg_shadows | cg_shadows "1" (archive) | player and model shadows (blob or stencil) | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_gibs | cg_gibs "1" (archive) | show gibs when a body is blown apart | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_shadows | cg_shadows "1" (archive) | player and model shadows (blob or stencil) | game | done | rtcw/client/rtcw_effects.cpp: the soft one at 1; 2 and 3 draw none, as the stencil and projected kinds are not taken |
+| cvar.cg_gibs | cg_gibs "1" (archive) | show gibs when a body is blown apart | game | not-taken | it only thins the pieces of a body whose model has no joints to come apart at, and every one has |
 | cvar.cg_draw2D | cg_draw2D "1" (archive/cheat) | draw the whole 2D HUD | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
 | cvar.cg_drawSpreadScale | cg_drawSpreadScale "1" (archive) | draw the weapon spread/aim stability bar (1 only for scoped rifles, 2 always) | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_drawFrags | cg_drawFrags "1" (archive) | draw the frag count (non single-player games) | game | missing | rank 1: no RTCW client game; cvar not registered |
@@ -76,11 +76,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_crosshairHealth | cg_crosshairHealth "1" (archive) | tint the crosshair by health | game | done | registered in rtcw/client/rtcw_cvars_play |
 | cvar.cg_crosshairX | cg_crosshairX "0" (archive) | horizontal crosshair offset | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
 | cvar.cg_crosshairY | cg_crosshairY "0" (archive) | vertical crosshair offset | game | done | synonym in games/shooters_edge/classic/gen3_spellings |
-| cvar.cg_brassTime | cg_brassTime "1250"/"2500" (archive) | ms spent shell casings stay in the world | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_brassTime | cg_brassTime "1250"/"2500" (archive) | ms spent shell casings stay in the world | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.cg_simpleItems | cg_simpleItems "0" (archive) | draw items as flat sprites instead of models | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_reticles | cg_reticles "1" (cheat) | draw the scope and binocular reticle overlays (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_reticleBrightness | cg_reticleBrightness "0.7" (archive) | brightness of the scope reticle overlay | game | done | registered in rtcw/client/rtcw_cvars_play |
-| cvar.cg_marktime | cg_marktime "20000"/"10000" (archive) | ms spent impact marks stay on walls | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_marktime | cg_marktime "20000"/"10000" (archive) | ms spent impact marks stay on walls | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.cg_lagometer | cg_lagometer "1"/"0" (archive) | draw the network lagometer | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_railTrailTime | cg_railTrailTime "400" (archive) | ms a beam trail stays (beams, debug lines) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_gunX | cg_gunX "0" (cheat) | held weapon offset forward (cheat) | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
@@ -98,7 +98,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_particleLOD | SP: cg_particleLOD "0" (archive) | particle level of detail (thins particle effects) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_useSuggestedWeapons | SP: cg_useSuggestedWeapons "1" (archive) | switch to the weapon the game suggests on pickup (EV_SUGGESTWEAP) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_swingSpeed | cg_swingSpeed "0.1" (cheat) | speed at which the torso and legs swing to the view yaw (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_bloodTime | cg_bloodTime "120" (archive) | seconds blood marks stay | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_bloodTime | cg_bloodTime "120" (archive) | seconds blood marks stay | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.com_hunkUsed | com_hunkUsed "0" (none) | hunk memory in use, read for the loading bar | game | missing | rank 3: no RTCW client game; cvar not registered |
 | cvar.hunk_soundadjust | hunk_soundadjust "0" (none) | sound memory correction for the loading bar | game | missing | rank 3: no RTCW client game; cvar not registered |
 | cvar.cg_skybox | cg_skybox "1" (cheat) | draw the sky box portal view (cheat) | game | missing | rank 2: no RTCW client game; cvar not registered |
@@ -121,8 +121,8 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_teamChatTime | cg_teamChatTime "3000"/"8000" (archive) | ms a chat line stays in the HUD chat area | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_teamChatHeight | cg_teamChatHeight "8" (archive) | number of chat lines in the HUD chat area | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_forceModel | SP: cg_forceModel "0" (archive) | draw every player with your own model | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_coronafardist | cg_coronafardist "1536" (archive) | distance beyond which coronas are not drawn | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_coronas | cg_coronas "1" (archive) | draw light coronas | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_coronafardist | cg_coronafardist "1536" (archive) | distance beyond which coronas are not drawn | game | done | rtcw/client/rtcw_effects.cpp |
+| cvar.cg_coronas | cg_coronas "1" (archive) | draw light coronas | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.cg_predictItems | cg_predictItems "1" (archive) | predict item pickups on the client | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_deferPlayers | cg_deferPlayers "1" (archive) | defer loading new player models until a safe moment | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_drawTeamOverlay | cg_drawTeamOverlay "0"/"2" (archive) | team overlay of team mates' health, armour and place (0 off, 1 upper right, 2 lower right) | game | missing | rank 1: no RTCW client game; cvar not registered |
@@ -147,7 +147,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.g_syncronousClients | SP: g_syncronousClients "0" (none) | synchronous clients rule, read for prediction (misspelled in SP) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_currentSelectedPlayer | cg_currentSelectedPlayer "0" (archive) | index of the team mate selected in the team overlay | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_currentSelectedPlayerName | cg_currentSelectedPlayerName "" (archive) | name of the selected team mate | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_wolfparticles | cg_wolfparticles "1" (archive) | draw the game's own particle effects (smoke, sparks, snow) | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_wolfparticles | cg_wolfparticles "1" (archive) | draw the game's own particle effects (smoke, sparks, snow) | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.g_gametype | g_gametype "0" (none) | game type copied from the server info | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_norender | cg_norender "0" (none) | stop drawing the world (SP: until the briefing is closed) | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.g_gameskill | g_gameskill "2"/"3" (none) | difficulty level copied for the HUD and menus | game | done | registered in rtcw/client/rtcw_play_words |
@@ -184,7 +184,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.cg_voiceSpriteTime | MP: cg_voiceSpriteTime "6000" (archive) | ms the voice chat icon stays over a talking player | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_noVoiceChats | MP: cg_noVoiceChats "0" (archive) | mute voice chats | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.cg_noVoiceText | MP: cg_noVoiceText "0" (archive) | hide the text of voice chats | game | missing | rank 2: no RTCW client game; cvar not registered |
-| cvar.cg_showblood | MP: cg_showblood "1" (archive) | show blood effects | game | missing | rank 2: no RTCW client game; cvar not registered |
+| cvar.cg_showblood | MP: cg_showblood "1" (archive) | show blood effects | game | done | a spelling of com_blood, rtcw/client/rtcw_cvars_play.cpp |
 | cvar.g_synchronousClients | MP: g_synchronousClients "0" (none) | synchronous clients rule, read for prediction | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.mp_currentPlayerType | MP: mp_currentPlayerType "0" (none) | class the player currently plays | game | missing | rank 2: no RTCW client game; cvar not registered |
 | cvar.mp_currentTeam | MP: mp_currentTeam "0" (none) | team the player is currently on | game | missing | rank 2: no RTCW client game; cvar not registered |
@@ -662,9 +662,9 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | wv.view_model | view model | first-person model built from the weapon and hand models with tagged parts (barrel, second barrel, hand) and per-weapon skins | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | wv.world_model | world model | third-person weapon on the player's hand tag, and the item model on the ground | game | done | rtcw/client/rtcw_figure_motion.cpp, gpu_rtcw_things.cpp, rtcw_scene.cpp |
 | wv.muzzle_flash | muzzle flash | muzzle flash model and dynamic light per weapon; none for silenced weapons | game | done | rtcw/client/rtcw_scene.cpp, gpu_rtcw_things.cpp; the player's own: rtcw/client/rtcw_held.hpp |
-| wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | partial | rtcw/client/rtcw_spent.hpp: everybody's; cg_brassTime and the sound of one landing are not in yet |
+| wv.brass | brass | shell casings ejected with physics and sounds (cg_brassTime) | game | partial | rtcw/client/rtcw_spent.hpp: everybody's; the sound of one landing is not in yet |
 | wv.tracers | tracers | bullet tracers by chance (cg_tracerchance, width, speed, length) | game | partial | rtcw/client/rtcw_hits.cpp; no settings |
-| wv.impact_marks | impact marks | bullet and explosion marks by surface type, with sounds and sparks (cg_marktime) | game | partial | rtcw/client/rtcw_hits.cpp, rtcw_mark.cpp; not sounds, no setting |
+| wv.impact_marks | impact marks | bullet and explosion marks by surface type, with sounds and sparks (cg_marktime) | game | partial | rtcw/client/rtcw_hits.cpp, rtcw_mark.cpp; not sounds |
 | wv.recoil_sway | recoil sway | weapon kick on firing, bob and sway with movement, lag behind turns | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | wv.alt_switch | alt switch | animated switch to the alternate weapon (silencer on/off, scope, rifle grenade, akimbo) | game | done | rtcw/client/rtcw_held, drawn by gpu_rtcw_held_things |
 | wv.scope_zoom | scope zoom | scoped weapons zoom by steps (cg_zoomStep*), zoom defaults per scope, zoom transition | game | done | rtcw/client/rtcw_zoom, called by rtcw_own_hands |
@@ -691,7 +691,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.particle_types | particle types | particle kinds: weather, flat, smoke, rotate, turbulent weather, animated, bat, bleed, flat scale-up (and fade), flurry, impact smoke, bubble, turbulent bubble, sprite; cg_particleDist, cg_particleLOD, cg_wolfparticles | game | missing | rank 2: no RTCW client effects |
 | fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | partial | rtcw/client/rtcw_flames.cpp: the stream, pilot flame, burning bodies; the player's own too; its sounds and the harm a client tells are left |
 | fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | partial | rtcw/client/rtcw_trails.cpp; not sparks |
-| fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | partial | rtcw/client/rtcw_mark.cpp, blood too; no setting |
+| fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | done | rtcw/client/rtcw_mark.cpp, blood too; rtcw_effects.cpp |
 | fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | missing | rank 2: no RTCW client effects |
 | fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | done | rtcw/client/rtcw_blood.cpp: the pieces of gibs.cfg from the joints; a body without joints throws none |
 | fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | done | rtcw/client/rtcw_debris.cpp; pieces go at once instead of thinning out |
@@ -766,7 +766,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | pl.armor_parts | SP: armor parts | armour plates of heavy casts (protosoldier, supersoldier, heinrich, dark) drawn and shot off | game | done | rtcw/defs/rtcw_figure_pose.cpp, rtcw/client/gpu_rtcw_things.cpp |
 | pl.ghost | SP: ghost | ghost overlays for the beast and supersoldier | game | missing | rank 3: no RTCW player figure |
 | pl.weapon_on_hand | weapon on hand | third-person weapon at the hand tag, akimbo second weapon | game | partial | rtcw/client/gpu_rtcw_things.cpp; the second pistol is not looked at |
-| pl.shadows | shadows | blob or stencil shadows (cg_shadows) | game | partial | rtcw/client/rtcw_shade.hpp: the blob shadows; not the stencil and projected kinds, no cg_shadows |
+| pl.shadows | shadows | blob or stencil shadows (cg_shadows) | game | partial | rtcw/client/rtcw_shade.hpp: the blob shadows; not the stencil and projected kinds |
 | pl.deferred | deferred | deferred loading of player models (cg_deferPlayers, loaddeferred) | game | missing | rank 3: no RTCW player figure |
 | pl.movespeeds | movespeeds | the client measures animation move speeds on request (mvspd) | game | missing | rank 3: no RTCW player figure |
 | pl.tag_connects | tag connects | entities attached to another entity's tag | game | missing | rank 2: no RTCW player figure |
@@ -1292,11 +1292,11 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | cvar.ui_browserSortKey | ui_browserSortKey "4" (archive) | server browser sort column (0 host, 1 map, 2 clients, 3 game, 4 ping, MP 5 PunkBuster) | game | missing | rank 1: no RTCW menu module; cvar not registered |
 | cvar.ui_browserShowFull | ui_browserShowFull "1" (archive) | show full servers | game | missing | rank 1: no RTCW menu module; cvar not registered |
 | cvar.ui_browserShowEmpty | ui_browserShowEmpty "1" (archive) | show empty servers | game | missing | rank 1: no RTCW menu module; cvar not registered |
-| cvar.ui.cg_brassTime | cg_brassTime "1250"/"2500" (archive) | options menu copy: shell casing time | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.ui.cg_brassTime | cg_brassTime "1250"/"2500" (archive) | options menu copy: shell casing time | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.ui.cg_drawCrosshair | cg_drawCrosshair "4" (archive) | options menu copy: crosshair (MP menu default 4, client game default 1) | game | missing | rank 2: no RTCW menu module; cvar not registered |
 | cvar.ui.cg_drawCrosshairNames | cg_drawCrosshairNames "1" (archive) | options menu copy: crosshair names | game | missing | rank 2: no RTCW menu module; cvar not registered |
 | cvar.ui.cg_drawCrosshairPickups | cg_drawCrosshairPickups "1" (archive) | options menu copy: crosshair pickups | game | missing | rank 2: no RTCW menu module; cvar not registered |
-| cvar.ui.cg_marktime | cg_marktime "20000" (archive) | options menu copy: mark time | game | missing | rank 2: no RTCW menu module; cvar not registered |
+| cvar.ui.cg_marktime | cg_marktime "20000" (archive) | options menu copy: mark time | game | done | rtcw/client/rtcw_effects.cpp |
 | cvar.ui.cg_autoactivate | cg_autoactivate "1" (archive) | options menu copy: auto pickup | game | missing | rank 2: no RTCW menu module; cvar not registered |
 | cvar.ui.cg_useSuggestedWeapons | SP: cg_useSuggestedWeapons "1" (archive) | options menu copy: suggested weapons | game | missing | rank 2: no RTCW menu module; cvar not registered |
 | cvar.ui.cg_emptyswitch | SP: cg_emptyswitch "0" (archive) | options menu copy: switch on empty | game | missing | rank 2: no RTCW menu module; cvar not registered |

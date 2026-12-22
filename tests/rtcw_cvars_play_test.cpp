@@ -70,6 +70,8 @@ TEST(blood_is_on_until_it_is_turned_off) {
   CHECK(on.blood);
   c.execute("com_blood 0");
   CHECK(!on.blood);
+  c.execute("cg_showblood 1");
+  CHECK(on.blood);
 }
 
 }  // namespace

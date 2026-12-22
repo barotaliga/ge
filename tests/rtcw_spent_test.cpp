@@ -64,6 +64,20 @@ TEST(rtcw_a_case_leaves_to_the_right_and_up_and_goes_after_a_while) {
   CHECK(y.hits.pieces.empty());
 }
 
+TEST(rtcw_a_case_lies_as_long_as_the_player_has_set) {
+  Yard y;
+  const cl::RtcwShooter who;
+  y.hits.effects.cases_ms = 0;
+  y.shoot({&who, 1}, 1000);
+  CHECK(y.hits.pieces.empty());
+  y.hits.effects.cases_ms = 8000;
+  y.shoot({&who, 1}, 1010);
+  y.shoot({}, 9000);
+  CHECK(y.hits.pieces.size() == size_t{1});
+  y.shoot({}, 11100);
+  CHECK(y.hits.pieces.empty());
+}
+
 TEST(rtcw_the_viewers_own_gun_throws_a_small_case_from_its_breech) {
   Yard y;
   cl::RtcwShooter who{.breech = std::array<float, 3>{7, 8, 9}};

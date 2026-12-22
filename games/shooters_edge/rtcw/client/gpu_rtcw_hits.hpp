@@ -65,6 +65,9 @@ class RtcwHitsDrawn {
   void add_marks(ge::gen3::MeshList& list, int32_t now_ms) const;
   void add_flying(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms) const;
 
+  // The player's settings, before the frame's step.
+  void set(const RtcwEffects& effects) { hits_.effects = effects; }
+
  private:
   struct Mark {
     RtcwMarkKind kind = RtcwMarkKind::kRound;

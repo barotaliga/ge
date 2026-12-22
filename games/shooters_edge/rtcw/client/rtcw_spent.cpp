@@ -20,9 +20,8 @@ using hit_scene::Scene;
 using hit_scene::V3;
 namespace g3 = ge::gen3;
 
-constexpr int32_t kLiesMs = 1250;  // a case, and up to a quarter more
-constexpr float kInWater = 0.1f;   // of its speed
-constexpr float kBounces = 0.4f;   // of its speed
+constexpr float kInWater = 0.1f;  // of its speed
+constexpr float kBounces = 0.4f;  // of its speed
 
 // `v`, told as forward, left and up of whoever faces along `axes`, in the world.
 V3 turned(const g3::FigureAxes& axes, const V3& v) {
@@ -31,7 +30,8 @@ V3 turned(const g3::FigureAxes& axes, const V3& v) {
   return out;
 }
 
-void spend(Scene& s, const RtcwShooter& from) {
+// Each lies up to a quarter longer than `lies_ms`, a tube far longer than any case.
+void spend(Scene& s, const RtcwShooter& from, int32_t lies_ms) {
   const bool tube = from.throws == RtcwSpent::kTube;
   const V3 beside = tube ? V3{-24, -4, 24} : from.mounted ? V3{32, -4, 0} : V3{20, -4, 24};
   const V3 thrown = tube ? V3{16, -200, 0} : V3{16, -50 + s.aside(40), 100 + s.aside(50)};
@@ -52,12 +52,12 @@ void spend(Scene& s, const RtcwShooter& from) {
     p.size = 3;
     p.turned[1] = from.angles[1];
     p.smokes = true;
-    p.until_ms = s.now + 8 * kLiesMs + s.whole(kLiesMs);
+    p.until_ms = s.now + 8 * lies_ms + s.whole(lies_ms);
     return;
   }
   p.model = static_cast<int32_t>(small ? kRtcwSpentSmallCase : kRtcwSpentCase);
   for (float& turn : p.turned) turn = static_cast<float>(s.whole(31));
-  p.until_ms = s.now + kLiesMs + s.whole(kLiesMs / 4);
+  p.until_ms = s.now + lies_ms + s.whole(lies_ms / 4);
 }
 
 // The less, the longer it has lain.
@@ -86,7 +86,9 @@ void spend_rtcw_cases(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSh
   hits.smoked_ms = now_ms;
   for (const RtcwHits::Piece& p : hits.pieces)
     if (p.smokes) smoke_on(s, p, passed);
-  for (const RtcwShooter& from : shooters) spend(s, from);
+  const int32_t lies_ms = rtcw_case_ms(hits.effects, hits.release);
+  if (lies_ms <= 0) return;
+  for (const RtcwShooter& from : shooters) spend(s, from, lies_ms);
 }
 
 }  // namespace shooters_edge::client

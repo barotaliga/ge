@@ -134,7 +134,8 @@ void RtcwAirDrawn::step(const RtcwScene& scene, ge::brush::BrushTracer& tracer,
 }
 
 // Every puff of one picture is one mesh.
-void RtcwAirDrawn::add_puffs(g3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms) {
+void RtcwAirDrawn::add_puffs(g3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms,
+                             bool particles) {
   puffs_.clear();
   for (const RtcwFlames::Shown& s : flames_.shown) {
     RtcwPuffLook& p = puffs_.emplace_back(RtcwPuffLook{.picture = flame_materials_ + s.picture});
@@ -143,9 +144,10 @@ void RtcwAirDrawn::add_puffs(g3::MeshList& list, const RtcwGlowEye& eye, int32_t
   }
   RtcwPuffLook look;
   for (const RtcwPuff& p : trails.puffs)
-    if (rtcw_puff_look(p, eye, now_ms, &look)) puffs_.push_back(look);
+    if ((particles || !rtcw_is_particle(p.kind)) && rtcw_puff_look(p, eye, now_ms, &look))
+      puffs_.push_back(look);
   for (const RtcwSnow::Flake& f : snow_.flakes)
-    if (rtcw_flake_look(f, eye, &look)) {
+    if (particles && rtcw_flake_look(f, eye, &look)) {
       look.picture = snow_materials_ + (f.bubble ? 1 : 0);
       puffs_.push_back(look);
     }
@@ -217,9 +219,9 @@ void RtcwAirDrawn::add_ribbons(g3::MeshList& list, const RtcwGlowEye& eye, int32
   }
 }
 
-void RtcwAirDrawn::add(g3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms) {
+void RtcwAirDrawn::add(g3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms, bool particles) {
   add_ribbons(list, eye, now_ms);
-  add_puffs(list, eye, now_ms);
+  add_puffs(list, eye, now_ms, particles);
 }
 
 }  // namespace shooters_edge::client

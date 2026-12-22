@@ -42,8 +42,11 @@ struct RtcwGlowFade {
   int32_t turned_ms = -1;  // when it was last found or lost; -1: never looked for
 };
 
+inline constexpr float kRtcwGlowReach = 1536;  // no glow is looked for further off
+
 // Whether the eye looks its way from near enough; what stands between is the caller's to ask.
-bool rtcw_glow_in_view(const RtcwSceneGlow& glow, const RtcwGlowEye& eye);
+bool rtcw_glow_in_view(const RtcwSceneGlow& glow, const RtcwGlowEye& eye,
+                       float reach = kRtcwGlowReach);
 
 // How much of it shows now, 0 .. 1. One looked for the first time shows at once if it is seen.
 float step_rtcw_glow(RtcwGlowFade& fade, bool seen, int32_t now_ms);

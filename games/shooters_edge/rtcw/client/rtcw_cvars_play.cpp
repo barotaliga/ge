@@ -204,6 +204,7 @@ void add_rtcw_blood_cvar(con::Cvars& v, ge::classic::Q3FxSwitches& on) {
           .kind = con::CvarKind::boolean,
           .values = "0: neither; 1: both (the default)"},
          &on.blood);
+  spell(v, "cg_showblood", "com_blood");  // the match's name for it
 }
 
 }  // namespace shooters_edge::client

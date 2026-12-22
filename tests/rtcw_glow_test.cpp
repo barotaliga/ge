@@ -34,6 +34,7 @@ TEST(a_glow_is_in_view_ahead_and_near_enough) {
   CHECK(!cl::rtcw_glow_in_view(glow_at(-500, 0, 0), eye));
   CHECK(!cl::rtcw_glow_in_view(glow_at(100, 500, 0), eye));
   CHECK(!cl::rtcw_glow_in_view(glow_at(2000, 0, 0), eye));
+  CHECK(cl::rtcw_glow_in_view(glow_at(2000, 0, 0), eye, 2500));
 }
 
 TEST(a_glow_fades_in_and_out_over_a_fifth_of_a_second) {
