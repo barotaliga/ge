@@ -380,7 +380,7 @@ void bsp_set_edges(const BspCull& c, const Scene& scene, const double eye[3], bo
     if (!culled && mi > 0 && mi < c.moves.size() && c.moves[mi][3] > 0.5f) continue;  // removed
     if (s >= scene.face_runs.size()) continue;
     last = s;
-    const auto [first, count] = scene.face_runs[s];
+    const uint32_t first = scene.face_runs[s][0], count = scene.face_runs[s][1];
     const bool moves = mi > 0 && mi < c.moves.size();
     const bool turns = moves && mi < c.turns.size() && c.turns[mi][3] != 1.0f;
     for (uint32_t t = first; t + 2 < first + count && t + 2 < scene.indices.size(); t += 3) {

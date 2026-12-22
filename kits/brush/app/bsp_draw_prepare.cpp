@@ -51,7 +51,7 @@ void over_layers(BspDraw& d, const Scene& s, const r::FrameView& view) {
   const auto facing = [&](size_t si, Box* box) {
     if (si >= s.face_runs.size() || si >= d.face_draws.size() || s.face_runs[si][1] < 3)
       return false;
-    const auto [first, count] = s.face_runs[si];
+    const uint32_t first = s.face_runs[si][0], count = s.face_runs[si][1];
     const DrawVertex& v = s.vertices[s.indices[first]];
     if (v.kind != kGlass && v.kind != kGlassThin && v.kind != kWarpGlass &&
         v.kind != kWarpGlassThin)
