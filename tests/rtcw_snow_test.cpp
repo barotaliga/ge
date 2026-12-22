@@ -40,7 +40,7 @@ TEST(rtcw_flakes_go_round_between_their_ends) {
   bool strayed = false;
   for (int32_t now = 1150; now < 30000; now += 50) cl::step_rtcw_snow(snow, columns, now, dice);
   for (const cl::RtcwSnow::Flake& f : snow.flakes) {
-    const float top = f.bubble ? 100 : 200, foot = f.bubble ? -4 : 0;
+    const float top = f.bubble ? 100.0f : 200.0f, foot = f.bubble ? -4.0f : 0.0f;
     CHECK(f.at[2] >= foot && f.at[2] <= top);
     if (f.column == 1 && std::fabs(f.at[0]) > 256) strayed = true;
   }

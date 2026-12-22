@@ -23,7 +23,7 @@ float aside(ge::core::Rng& dice, float most) {
 
 void stray(RtcwSnow::Flake& f, const RtcwColumn& c, ge::core::Rng& dice) {
   if (!c.stirred) return;
-  const float most = c.bubbles ? 4 : 16;
+  const float most = c.bubbles ? 4.0f : 16.0f;
   f.rate[0] = aside(dice, most), f.rate[1] = aside(dice, most);
 }
 

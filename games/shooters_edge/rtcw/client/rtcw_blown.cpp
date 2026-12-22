@@ -91,7 +91,7 @@ void hit_scene::smoke(Scene& s, const RtcwSceneHit& hit) {
 
 void hit_scene::dust(Scene& s, const RtcwSceneHit& hit) {
   const bool great = hit.stuff != 0;
-  const float size = great ? 32 : 16;
+  const float size = great ? 32.0f : 16.0f;
   V3 way = of(hit.way);
   const float far = unit(way);
   const auto count = std::max(1, static_cast<int32_t>(std::ceil(far / size)));
