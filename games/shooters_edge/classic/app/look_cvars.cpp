@@ -315,7 +315,8 @@ void add_cvars(ge::console::Console& con, Picture& picture) {
         .values = "0: crisp squares (the default); 1: smoothed over time and sharpened; 2: each "
                   "frame enlarged along its edges and sharpened (FSR 1); 3: rebuilt over time "
                   "with fine detail held and sharpened (FSR 2); 4: rebuilt over time by MetalFX "
-                  "on Apple's GPUs, and as 3 elsewhere"},
+                  "on Apple's GPUs, and as 3 elsewhere (a choice of look: on an M3 Max at 1440p it "
+                  "drew fewer frames than r_scale 1)"},
        &picture.scale_smooth);
   ge::classic::classic_mode(
       bind(cv,
