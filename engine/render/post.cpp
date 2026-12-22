@@ -43,6 +43,11 @@ struct LookBlock {
   float k[4];  // HDR output: SDR white in the target's units (0: SDR), the headroom, -, -
 };
 
+// Effect `bit` on or off, for the pipeline the pass draws with.
+void set_passing(const Post& post, uint32_t bit, bool on) {
+  post.passing = on ? post.passing | bit : post.passing & ~bit;
+}
+
 }  // namespace
 
 void create_post(gpu::Device& device, gpu::PipelineSet& pipelines, Post& post,
@@ -99,10 +104,11 @@ void create_post(gpu::Device& device, gpu::PipelineSet& pipelines, Post& post,
                            output == wgpu::TextureFormat::BGRA8UnormSrgb ||
                            output == wgpu::TextureFormat::RGBA16Float;
   const PostLook& look = settings.look;
-  // One pipeline for a bloom share `bloom` (0: compiled out); the rest of the switches the same.
-  const auto build = [&](double bloom, const char* label) {
-    wgpu::ConstantEntry constants[12] = {};
-    const std::pair<const char*, double> values[12] = {
+  // One pipeline for a bloom share `bloom` (0: compiled out), with or without the passing effects'
+  // code; the rest of the switches the same.
+  const auto build = [&](double bloom, bool passing, const char* label) {
+    wgpu::ConstantEntry constants[13] = {};
+    const std::pair<const char*, double> values[13] = {
         {"kEncodeSrgb", srgb_target ? 0.0 : 1.0},
         {"kBloom", bloom},
         {"kSharpen", look.sharpen > 0 ? 1.0 : 0.0},
@@ -115,6 +121,7 @@ void create_post(gpu::Device& device, gpu::PipelineSet& pipelines, Post& post,
         {"kDof", settings.dof ? 1.0 : 0.0},
         {"kDisplay", settings.display},
         {"kToe", settings.toe ? 1.0 : 0.0},
+        {"kPassing", passing ? 1.0 : 0.0},
     };
     for (size_t k = 0; k < std::size(values); ++k) {
       constants[k].key = values[k].first;
@@ -139,9 +146,13 @@ void create_post(gpu::Device& device, gpu::PipelineSet& pipelines, Post& post,
     desc.fragment = &fragment;
     return pipelines.add_render(device, desc);
   };
-  post.p_draw = build(settings.bloom, "post.draw");
+  post.p_draw[0] = build(settings.bloom, false, "post.draw");
+  post.p_draw[1] = build(settings.bloom, true, "post.draw.passing");
   post.has_dry = settings.bloom_switch && settings.bloom > 0;
-  if (post.has_dry) post.p_dry = build(0, "post.draw.dry");
+  if (post.has_dry) {
+    post.p_dry[0] = build(0, false, "post.draw.dry");
+    post.p_dry[1] = build(0, true, "post.draw.dry.passing");
+  }
   post.bloom_on = true;
 }
 
@@ -186,6 +197,7 @@ void set_post_edge_blend(gpu::Device& device, const Post& post, const double rgb
   const float ij[8] = {
       f(rgba[0], 1), f(rgba[1], 1), f(rgba[2], 1), f(rgba[3], 1), f(frac, 0.5), 0, 0, 0};
   device.queue.WriteBuffer(post.look, offsetof(LookBlock, i), ij, sizeof ij);
+  set_passing(post, kPassingEdge, ij[3] > 0);
 }
 
 double edge_blend_share(double u, double v, double w, double h, double alpha, double frac) {
@@ -215,6 +227,7 @@ void set_post_warp(gpu::Device& device, const Post& post, const PostWarp& warp) 
   const float ef[8] = {f(warp.share, 1),   f(warp.reveal, 2),  f(warp.zoom, 1),    f(warp.flash, 1),
                        f(warp.tint[0], 1), f(warp.tint[1], 1), f(warp.tint[2], 1), 0};
   device.queue.WriteBuffer(post.look, offsetof(LookBlock, e), ef, sizeof ef);
+  set_passing(post, kPassingWarp, ef[0] > 0 || ef[2] > 0 || ef[3] > 0);
 }
 
 void set_post_hdr(gpu::Device& device, const Post& post, double sdr_white, double headroom) {
@@ -230,6 +243,7 @@ void set_post_ripple(gpu::Device& device, const Post& post, const PostRipple& ri
                       static_cast<float>(std::max(ripple.waves, 0.0)),
                       static_cast<float>(std::fmod(ripple.phase, 6.283185307179586)), 0};
   device.queue.WriteBuffer(post.look, offsetof(LookBlock, g), g, sizeof g);
+  set_passing(post, kPassingRipple, g[0] > 0);
 }
 
 void set_post_view(gpu::Device& device, const Post& post, const ViewRect& rect, int width,
@@ -243,6 +257,7 @@ void set_post_view(gpu::Device& device, const Post& post, const ViewRect& rect, 
     h[3] = 1.0f - static_cast<float>(rect.h) / fh;
   }
   device.queue.WriteBuffer(post.look, offsetof(LookBlock, h), h, sizeof h);
+  set_passing(post, kPassingView, h[2] > 0 || h[3] > 0);
 }
 
 void set_post_focus(gpu::Device& device, const Post& post, const DofSettings& dof) {
@@ -321,7 +336,8 @@ void encode_post(const Post& post, const gpu::PipelineSet& pipelines, FrameRecor
   desc.colorAttachmentCount = 1;
   desc.colorAttachments = &colour;
   wgpu::RenderPassEncoder pass = rec.render(encoder, desc, "post");
-  pass.SetPipeline(pipelines.render(post.bloom_on ? post.p_draw : post.p_dry));
+  const size_t passing = post.passing != 0 ? 1 : 0;
+  pass.SetPipeline(pipelines.render((post.bloom_on ? post.p_draw : post.p_dry)[passing]));
   pass.SetBindGroup(0, frame.block);
   pass.SetBindGroup(1, group);
   pass.Draw(3);

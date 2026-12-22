@@ -287,6 +287,32 @@ TEST(the_arrival_tints_the_edges_leaves_the_middle_and_then_the_picture_as_it_wa
   CHECK(d.errors.load() == 0);
 }
 
+// A frame with no passing effect draws with the pipeline that lacks their code: the same picture,
+// bit for bit, as the one that has it; an effect on takes the other, and off gives it back.
+TEST(a_frame_with_no_passing_effect_is_the_same_picture_without_their_code) {
+  auto device = ge::test::test_device();
+  if (!device) return;
+  ge::gpu::Device& d = *device;
+  Scene s;
+  make_scene(d, s);
+  const ge::gpu::Target out = ge::gpu::create_target(d, "test.final", kW, kH);
+  const float grey[3] = {0.11f, 0.23f, 0.05f};
+  fill(d, s, grey, 3);
+  CHECK(s.plain.passing == 0);
+  CHECK(s.plain.p_draw[0] != s.plain.p_draw[1]);
+  const ge::gpu::Image without = draw(d, s, s.plain, false, out);
+  s.plain.passing = r::kPassingRipple;  // the other pipeline, every effect's uniform still off
+  const ge::gpu::Image with = draw(d, s, s.plain, false, out);
+  for (uint32_t y = 0; y < kH; ++y)
+    for (uint32_t x = 0; x < kW; ++x)
+      for (int c = 0; c < 3; ++c) CHECK(at(with, x, y, c) == at(without, x, y, c));
+  r::set_post_ripple(d, s.plain, {});
+  CHECK(s.plain.passing == 0);
+  r::set_post_ripple(d, s.plain, {.share = 0.01, .waves = 2, .phase = 1});
+  CHECK(s.plain.passing == r::kPassingRipple);
+  CHECK(d.errors.load() == 0);
+}
+
 TEST(a_smaller_view_draws_the_whole_picture_in_its_rectangle_and_black_round_it) {
   auto device = ge::test::test_device();
   if (!device) return;

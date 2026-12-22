@@ -470,7 +470,7 @@ digest (046dfeb9959ec726) held.
 
 ## The small full-screen passes
 
-At 2560x1440 the passes round the world's draw took about 3.6 ms of a 6 ms GPU frame. Three things
+At 2560x1440 the passes round the world's draw took about 3.6 ms of a 6 ms GPU frame. Four things
 in them did work the picture never showed:
 
 - **Passes with nothing to draw.** The explosions, the particles, the beams, the bolts and the held
@@ -485,7 +485,12 @@ in them did work the picture never showed:
   texels; both now gather four at a time (4 reads and 2). The gathered values are the ones the
   single reads gave.
 
-The same pictures: the explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
+- **The post pass's passing effects.** A teleporter's arrival (24 reads), the ripple under water,
+  the smaller view and the edge blend are each off by a uniform in nearly every frame, and their code
+  was in the pipeline every pixel ran. The pass is now built twice, without them and with, and
+  `Post::passing` picks: a frame that has none of them draws without their code.
+
+The same pictures: the post, explosion, muzzle, beam, bolt, particle, view-model and occlusion tests pass
 unchanged. The time is a hardware GPU's to show: `gpustats` on the Mac, before and after.
 
 ## Quake III Arena's compiled modules
