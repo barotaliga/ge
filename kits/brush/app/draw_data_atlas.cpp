@@ -165,7 +165,8 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
     own[n_tex + r] = reflections[r]->reflection;
     for (size_t at = 3; at < own[n_tex + r].size(); at += 4) own[n_tex + r][at] = 0;  // no glow
   }
-  // Each texture alone, side by side (a source's own readers are asked on one thread, in order).
+  // Each texture alone, side by side: the pictures' sizes and what a source reads for each differ
+  // by much, so each is a band of its own.
   std::vector<uint8_t> shines(n_tex, 0);
   const auto own_one = [&](size_t i) {
     const MapPicture& p = mips[i];
@@ -217,22 +218,20 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
       own_surface[i] = std::move(relief);
   };
   const size_t owned = std::min(m.textures.size(), mips.size());
-  ge::core::parallel_bands(owned,
-                           source.replace || source.surface ? 1 : ge::core::default_workers(),
-                           [&](size_t begin, size_t end) {
-                             for (size_t i = begin; i < end; ++i) own_one(i);
-                           });
+  ge::core::parallel_bands(owned, owned, [&](size_t begin, size_t end) {
+    for (size_t i = begin; i < end; ++i) own_one(i);
+  });
   for (size_t i = 0; i < owned; ++i) shines_of[i] = shines[i] != 0;
-  for (size_t i = 0; i < m.textures.size() && source.replace; ++i) {
-    if (i >= mips.size() || !mips[i].level[0] || !own[i].empty()) continue;
+  const auto replace_one = [&](size_t i) {
+    if (!mips[i].level[0] || !own[i].empty()) return;
     // The sky and the liquids are left to the pack whatever their names: the map says which they
     // are (29 by a name's mark, 38 by its flags), and the renderers draw them their own way.
-    if (m.textures[i].sky || m.textures[i].liquid != Liquid::none) continue;
+    if (m.textures[i].sky || m.textures[i].liquid != Liquid::none) return;
     const auto [w, h] = L.size_of(i);
     std::vector<uint8_t> rgba;
     if (!source.replace(source.user, m.textures[i].name, w, h, {mips[i].level[0], size_t(w) * h},
                         palette, &rgba))
-      continue;
+      return;
     for (uint32_t k : {1u, 2u, 4u, 8u}) {
       if (rgba.size() == size_t(w) * k * h * k * 4) {
         own[i] = std::move(rgba);
@@ -247,7 +246,11 @@ void place_textures(Loading& L, std::span<const uint8_t> file, std::span<const u
                        &relief) &&
         relief.size() == own[i].size())
       own_surface[i] = std::move(relief);
-  }
+  };
+  if (source.replace)
+    ge::core::parallel_bands(owned, owned, [&](size_t begin, size_t end) {
+      for (size_t i = begin; i < end; ++i) replace_one(i);
+    });
   {
     // A cycle's frames (its main and alternate ones) at one scale, or none replaced.
     for (const TextureSet& set : anims.sets) {

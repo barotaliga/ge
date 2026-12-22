@@ -11,6 +11,7 @@
 // ge:skill net testing
 #include "net/server_list.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -82,6 +83,7 @@ struct Toy {
 struct ToyMaster {
   Transport t;
   std::vector<uint32_t> nodes;
+  size_t per_answer = 64;  // a longer list goes out as several datagrams
 };
 
 struct World {
@@ -119,12 +121,14 @@ struct World {
       }
       for (ToyMaster& m : masters) {
         while (transport_receive(m.t, buf, sizeof buf, from_addr, now) >= 0) {
-          std::vector<uint8_t> r = {'L'};
-          for (uint32_t n : m.nodes) {
-            const auto* p = reinterpret_cast<const uint8_t*>(&n);
-            r.insert(r.end(), p, p + 4);
+          for (size_t first = 0; first < m.nodes.size(); first += m.per_answer) {
+            std::vector<uint8_t> r = {'L'};
+            for (size_t i = first; i < std::min(first + m.per_answer, m.nodes.size()); i++) {
+              const auto* p = reinterpret_cast<const uint8_t*>(&m.nodes[i]);
+              r.insert(r.end(), p, p + 4);
+            }
+            transport_send(m.t, from_addr, r.data(), r.size(), now);
           }
-          transport_send(m.t, from_addr, r.data(), r.size(), now);
         }
       }
       server_list_update(list, now);
@@ -188,6 +192,21 @@ TEST(server_list_finds_lan_master_and_named_servers) {
     }
   }
   CHECK(lan == 2);
+}
+
+TEST(a_master_s_list_in_several_answers_is_kept_whole) {
+  World w;
+  w.add_master(50, {10, 11, 12, 13, 14});
+  w.masters.back().per_answer = 2;
+  open_sim_transport(w.bt, w.net, sim_address(1, 30000));
+  ServerListConfig cfg;
+  cfg.masters = {sim_address(50, 27950)};
+  server_list_init(w.list, cfg, toy(), w.bt);
+  server_list_refresh(w.list, 0);
+  w.run(0, 1000000);
+  CHECK(w.list.masters[0].answered);
+  CHECK(w.list.masters[0].got.size() == 5);
+  CHECK(w.list.entries.size() == 5);
 }
 
 TEST(server_list_view_filters_and_sorts) {

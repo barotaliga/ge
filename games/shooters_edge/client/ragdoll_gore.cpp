@@ -101,8 +101,81 @@ rg::Bound rigid(const rg::Body& body, int k, const Vec3& p) {
   return out;
 }
 
-// Piece `p` of `cut` made a limp body from `b`: its joints to the other pieces let go, its skin
-// bound to its own bones, its caps.
+// The bones of `b` that `bones` marks as a body of their own: their points, the links, folds,
+// twists and ties among them, each as it lies. `bone_at` is where each bone of `b` went. The rest
+// of `b` is left behind: kept in the piece it would be swept and solved at every step, seen by
+// nobody, and its weight and its way would drag on the piece as if they still hung together.
+rg::Body part_of(const rg::Body& b, const std::array<bool, rg::kMaxBones>& bones,
+                 std::array<uint8_t, rg::kMaxBones>& bone_at) {
+  rg::Body out;
+  out.s = b.s;
+  out.height = b.height;
+  out.t_s = b.t_s;
+  std::array<int32_t, rg::kMaxPoints> point_at{};
+  point_at.fill(-1);
+  for (int32_t k = 0; k < b.bones; ++k) {
+    if (!bones[size_t(k)]) continue;
+    const rg::BonePoints& bp = b.bone[size_t(k)];
+    point_at[bp.a] = point_at[bp.b] = point_at[bp.front] = point_at[bp.side] = 0;
+    for (int j = 0; j < bp.probes; ++j) point_at[bp.probe[size_t(j)]] = 0;
+  }
+  for (int32_t i = 0; i < b.points; ++i) {
+    if (point_at[size_t(i)] < 0) continue;
+    const auto from = size_t(i), to = size_t(out.points);
+    point_at[from] = out.points++;
+    out.at[to] = b.at[from];
+    out.last[to] = b.last[from];
+    out.inv_mass[to] = b.inv_mass[from];
+    out.radius[to] = b.radius[from];
+    out.touch_at[to] = b.touch_at[from];
+    out.touch_n[to] = b.touch_n[from];
+  }
+  const auto in = [&](uint8_t i) { return point_at[i] >= 0; };
+  const auto at = [&](uint8_t i) { return uint8_t(point_at[i]); };
+  for (int32_t k = 0; k < b.bones; ++k) {
+    if (!bones[size_t(k)]) continue;
+    const auto from = size_t(k), to = size_t(out.bones);
+    bone_at[from] = uint8_t(out.bones++);
+    rg::BonePoints bp = b.bone[from];
+    bp.a = at(bp.a), bp.b = at(bp.b), bp.front = at(bp.front), bp.side = at(bp.side);
+    for (int j = 0; j < bp.probes; ++j) bp.probe[size_t(j)] = at(bp.probe[size_t(j)]);
+    out.bone[to] = bp;
+    out.shape[to] = b.shape[from];
+    out.turn[to] = b.turn[from];
+    out.capsule[to] = b.capsule[from];
+  }
+  for (int32_t l = 0; l < b.links; ++l) {
+    rg::Link link = b.link[size_t(l)];
+    if (!in(link.a) || !in(link.b)) continue;
+    link.a = at(link.a), link.b = at(link.b);
+    out.link[size_t(out.links++)] = link;
+  }
+  for (int32_t k = 0; k < b.folds; ++k) {
+    rg::Fold f = b.fold[size_t(k)];
+    bool all = true;
+    for (uint8_t* i : {&f.root, &f.joint, &f.far, &f.front, &f.child_front, &f.child_side}) {
+      all = all && in(*i);
+      if (all) *i = at(*i);
+    }
+    if (all) out.fold[size_t(out.folds++)] = f;
+  }
+  for (int32_t k = 0; k < b.twists; ++k) {
+    rg::Twist w = b.twist[size_t(k)];
+    if (!bones[w.parent] || !bones[w.child]) continue;
+    w.parent = bone_at[w.parent], w.child = bone_at[w.child];
+    out.twist[size_t(out.twists++)] = w;
+  }
+  for (int32_t k = 0; k < b.ties; ++k) {
+    rg::TieLink tie = b.tie[size_t(k)];
+    if (!bones[tie.bone_a] || !bones[tie.bone_b]) continue;
+    tie.bone_a = bone_at[tie.bone_a], tie.bone_b = bone_at[tie.bone_b];
+    out.tie[size_t(out.ties++)] = tie;
+  }
+  return out;
+}
+
+// Piece `p` of `cut` made a limp body from `b`: its own bones alone, its skin bound to them, its
+// caps.
 Ragdoll make_piece(const Ragdoll& b, const fx::GoreCut& cut, int p, double t) {
   Ragdoll q = b;
   const fx::GorePiece& piece = cut.piece[size_t(p)];
@@ -119,23 +192,11 @@ Ragdoll make_piece(const Ragdoll& b, const fx::GoreCut& cut, int p, double t) {
     all.fill(true);
     bones[size_t(nearest_bone(b.body, all, mul(mid, 1.0 / std::max(n, 1))))] = true;
   }
-  // Only the links between its own bones' points hold.
-  std::array<bool, rg::kMaxPoints> in{};
-  for (int k = 0; k < b.body.bones; ++k)
-    if (bones[size_t(k)]) {
-      const rg::BonePoints& bp = b.body.bone[size_t(k)];
-      in[bp.a] = in[bp.b] = in[bp.front] = in[bp.side] = true;
-      for (int j = 0; j < bp.probes; ++j) in[bp.probe[size_t(j)]] = true;
-    }
-  int32_t kept = 0;
-  for (int32_t l = 0; l < q.body.links; ++l) {
-    const rg::Link& link = q.body.link[size_t(l)];
-    if (in[link.a] && in[link.b]) q.body.link[size_t(kept++)] = link;
-  }
-  q.body.links = kept;
-  q.own_points.reset();
-  for (int32_t i = 0; i < q.body.points; ++i) q.own_points[size_t(i)] = in[size_t(i)];
-  q.body.asleep = false;
+  // Its body: those bones alone.
+  std::array<uint8_t, rg::kMaxBones> bone_at{};
+  q.body = part_of(b.body, bones, bone_at);
+  std::array<bool, rg::kMaxBones> all_of_it{};
+  all_of_it.fill(true);
   q.ground_s = q.rest_s = 0;
   // Its skin: its own vertices by their own bones' shares, the rest held where the cut put them.
   q.skin.verts.assign(piece.role.size(), rg::Bound{});
@@ -147,7 +208,7 @@ Ragdoll make_piece(const Ragdoll& b, const fx::GoreCut& cut, int p, double t) {
       double sum = 0;
       for (int k = 0; k < was.count; ++k)
         if (bones[was.bone[k]]) {
-          out.bone[out.count] = was.bone[k];
+          out.bone[out.count] = bone_at[was.bone[k]];
           out.weight[out.count] = was.weight[k];
           out.local[out.count] = was.local[k];
           out.normal[out.count] = was.normal[k];
@@ -157,7 +218,8 @@ Ragdoll make_piece(const Ragdoll& b, const fx::GoreCut& cut, int p, double t) {
       for (int k = 0; k < out.count; ++k) out.weight[k] /= sum;
     }
     q.skin.verts[v] =
-        out.count > 0 ? out : rigid(q.body, nearest_bone(q.body, bones, piece.at[v]), piece.at[v]);
+        out.count > 0 ? out
+                      : rigid(q.body, nearest_bone(q.body, all_of_it, piece.at[v]), piece.at[v]);
   }
   q.cap_bound.clear();
   for (const fx::GoreCapVert& c : piece.cap) {
@@ -170,8 +232,8 @@ Ragdoll make_piece(const Ragdoll& b, const fx::GoreCut& cut, int p, double t) {
   q.gore = true;
   q.torn_from = b.gore ? b.torn_from : b.entity;
   if (b.shape != nullptr) {
-    const int32_t head = rg::head_bone(*b.shape, b.body, {0, 1, 0});
-    q.head_piece = head >= 0 && bones[size_t(head)];
+    const int32_t head = b.gore ? b.head : rg::head_bone(*b.shape, b.body, {0, 1, 0});
+    q.head = head >= 0 && bones[size_t(head)] ? bone_at[size_t(head)] : -1;
   }
   q.burst = true;  // its entity, if it keeps one, draws it no more: the gore pass does
   q.torn_t = t;

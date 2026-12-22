@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "check.hpp"
+#include "net/node.hpp"
 
 using namespace ge::net;
 
@@ -134,4 +135,31 @@ TEST(crypto_one_published_key_both_checks_and_seals) {
   const Key b = box_key(answerer_secret, asker_public, asker_public, answerer_public);
   CHECK(a == b);
   CHECK(box_key(key_of(7), answerer_public, box_public(key_of(7)), answerer_public) != a);
+}
+
+TEST(small_secrets_tell_nothing_of_each_other_and_a_real_socket_ignores_the_seed) {
+  // The same secret, one thing changed each time: another value, and never 0.
+  const uint64_t base = ge::net::secret_hash(7, 1, 2, 3);
+  CHECK(base != 0 && base == ge::net::secret_hash(7, 1, 2, 3));
+  CHECK(base != ge::net::secret_hash(8, 1, 2, 3) && base != ge::net::secret_hash(7, 2, 2, 3));
+  CHECK(base != ge::net::secret_hash(7, 1, 3, 2) && base != ge::net::secret_hash(7, 1, 2, 4));
+  // The simulated network repeats off its seed; a socket's secrets are the machine's own, so a
+  // server's public seed gives no one its players' tokens.
+  ge::net::SimNetwork sim = ge::net::make_sim_network(1, {});
+  ge::net::Transport simulated, real;
+  CHECK(ge::net::open_sim_transport(simulated, sim, ge::net::sim_address(1, 1000)));
+  CHECK(ge::net::secret_seed(simulated, 42) == 42);
+  std::string error;
+  if (!ge::net::open_udp_transport(real, ge::net::loopback_v4(0), &error)) {
+    ge::test::skip("no loopback UDP socket here: " + error);
+    return;
+  }
+  ge::net::Node a, b;
+  ge::net::NodeConfig config;
+  config.seed = 42;
+  ge::net::node_init(a, config, real);
+  ge::net::node_init(b, config, real);
+  CHECK(a.secret != b.secret);
+  ge::net::close_transport(real);
+  ge::net::close_transport(simulated);
 }

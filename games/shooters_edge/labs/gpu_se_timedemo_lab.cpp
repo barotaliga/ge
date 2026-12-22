@@ -41,6 +41,7 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <numeric>
 #include <span>
 #include <string>
 #include <vector>
@@ -618,6 +619,15 @@ void run(gl::Lab& lab) {
       lab.metric("cpu." + std::string(ge::prof::zone_name(zone)), m, "ms", gl::Det::measured);
     }
     lab.note(line);
+    // And their means: work done on some frames only (a torn body's pieces, a blast) has a median
+    // of nothing.
+    std::string means = "cpu by zone, means (ms)";
+    for (const auto& [zone, ms] : base.zone_ms) {
+      const double sum = std::accumulate(ms.begin(), ms.end(), 0.0);
+      means += "; " + std::string(ge::prof::zone_name(zone)) + " " +
+               fixed(sum / static_cast<double>(std::max<size_t>(ms.size(), 1)), 3);
+    }
+    lab.note(means);
   }
   // Where a level's load goes: each `load.` (and `sky.`) zone's ms over the run (nested zones
   // inside their parent's), so a load's cost reads by stage beside load.map and load.world.

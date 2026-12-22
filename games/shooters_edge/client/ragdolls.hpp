@@ -34,7 +34,6 @@
 // ge:test tests/shooters_edge_ragdolls_test.cpp
 #pragma once
 
-#include <bitset>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -225,13 +224,11 @@ struct Ragdoll {
   ge::render::MorphPose last_drawn;
   uint64_t gore_ran = 0;  // the frame the gore pass last stepped it
   uint64_t piece = 0;     // a torn piece's number, from 1, never reused (`Ragdolls::pieces`)
-  // A torn piece: the entity of the body it was torn from, and whether it carries the head (the
-  // death camera rides it: client/death_view.hpp).
+  // A torn piece: the entity of the body it was torn from, and which of its own bones is the head
+  // (the death camera rides it: client/death_view.hpp), -1 when another piece carries it. A
+  // piece's `body` holds its own bones alone, so `shape`'s numbers are not theirs.
   int torn_from = 0;
-  bool head_piece = false;
-  // A torn piece's own points (its bones' ends, fins and skin balls), a bit each; none: every
-  // point.
-  std::bitset<ge::ragdoll::kMaxPoints> own_points;
+  int32_t head = -1;
   int entity = 0, modelindex = 0;
   uint32_t model = 0, slot = 0;
   uint32_t spare = 0;
@@ -336,10 +333,6 @@ struct LimpPoints {
 // The directions of `verts`' skin over `tris` (unit; `sign` turns the winding outward).
 void ragdoll_normals(std::span<const ge::core::Vec3> verts, std::span<const uint32_t> tris,
                      float sign, std::vector<ge::core::Vec3>& normals);
-// The points `b` is made of, into `own`, and how many: a torn piece keeps the whole body's points,
-// but only its own bones' are the piece (the rest lie wherever they fell and say nothing of how it
-// lies or whether it is still); every point of a whole body.
-size_t ragdoll_own_points(const Ragdoll& b, std::array<int32_t, ge::ragdoll::kMaxPoints>& own);
 
 // r_gore: every torn piece drawn from its points (`gore_points`) stepped to `t`, once a frame;
 // no more than `most` of them: the oldest past that are dropped, so a piece torn now shows now.

@@ -87,6 +87,12 @@ void tv_web_receive(TvWeb& web, Node& node, int64_t now_ms) {
       }
     }
     l.in.erase(l.in.begin(), l.in.begin() + static_cast<std::ptrdiff_t>(at));
+    // Upgraded and then silent, or turned away and still here: it would hold its socket for good.
+    if (!l.closing && (now_ms - l.opened_ms) * 1000 > net::kWsHandshakeWait_us &&
+        !tv_greeted(node, l.link)) {
+      l.closing = true;
+      web.refused++;
+    }
   }
   for (WebLink& l : web.links) {
     if (l.closing || l.stream.closed) {
