@@ -1,9 +1,10 @@
-# THE COMPILER CACHE THE MERGE QUEUE READS, refreshed as soon as main moves. The queue's Linux
-# compiles (ci.yml's `linux-gcc` and `se-alone`) restore the newest cache main saved, and compile
-# again whatever changed since. ci.yml's own run on main cannot keep it fresh: those runs wait for
-# one another, and each takes half an hour of Windows and macOS. This one only compiles, on Linux,
-# and saves, with the whole tree's compile spread over four runners
-# (tools/queue-build.sh) so the cache is minutes behind main: nothing it finds fails a change (the queue compiled the same tree a moment before).
+# THE COMPILER CACHES THE MERGE QUEUE READS, refreshed as soon as main moves. The queue's Linux
+# compiles (ci.yml's `linux-gcc` and `se-alone`) and its browser build (`web`) restore the newest
+# cache main saved, and compile again whatever changed since. ci.yml's own run on main cannot keep
+# them fresh: those runs wait for one another, and each takes half an hour of Windows and macOS. This
+# one only compiles, on Linux, and saves, with the whole tree's compile spread over two runners
+# (tools/queue-build.sh), so the caches are minutes behind main: nothing it finds fails a change (the
+# queue compiled the same tree a moment before).
 name: cache
 
 on:
@@ -30,14 +31,15 @@ env:
   CCACHE_MAXSIZE: 1200M
 
 jobs:
-  # A quarter of the whole tree's objects each. A share hands over every cache entry it read or made.
+  # Half of the whole tree's objects each, nearly all of them already compiled by the queue run that
+  # landed this commit. A share hands over every cache entry it read or made.
   share:
-    name: compile (${{ matrix.share }}/4)
+    name: compile (${{ matrix.share }}/2)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       matrix:
-        share: [0, 1, 2, 3]
+        share: [0, 1]
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/compile-share
@@ -46,10 +48,11 @@ jobs:
           cache: ccache-ubuntu-24.04-g++-release
           artifact: cache-share
           share: ${{ matrix.share }}
-          shares: 4
+          shares: 2
+          queue: "true"
 
-  # The four shares put together are one tree's cache, with nothing left over from older trees. It
-  # is saved only when all four are there: a cache missing a quarter would replace a whole one.
+  # The shares put together are one tree's cache, with nothing left over from older trees. It
+  # is saved only when all are there: a cache missing one would replace a whole one.
   save:
     name: save (release)
     needs: share
@@ -92,3 +95,35 @@ jobs:
         uses: ./.github/actions/save-ccache
         with:
           name: ccache-se-alone-${{ matrix.games }}
+
+  # The browser viewer (ci.yml's `web`). Saved by main's own CI run it was six merges old, and the
+  # job compiled for 8 minutes in every queue run.
+  web:
+    name: compile (web)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CXX: ""  # Emscripten's own compiler
+      CCACHE_BASEDIR: ""  # as in ci.yml's job: it is part of what an entry is found by
+      CCACHE_MAXSIZE: 500M
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/deps
+          key: deps-web-${{ hashFiles('tools/emsdk.sh', 'cmake/*.cmake') }}
+          restore-keys: deps-web-
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/ccache
+          key: ccache-web-${{ github.sha }}
+          restore-keys: ccache-web-
+      - run: sudo apt-get install -y ccache ninja-build
+      - run: ccache --zero-stats
+      - run: bash -c 'source "$(tools/emsdk.sh)/emsdk_env.sh" >/dev/null && cmake --preset web && cmake --build build/web'
+      - if: ${{ !cancelled() }}
+        run: ccache --show-stats
+      - if: github.ref == 'refs/heads/main'
+        uses: ./.github/actions/save-ccache
+        with:
+          name: ccache-web
