@@ -414,7 +414,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.general_sound | EV_GENERAL_SOUND | play a sound (or a sound script) at the entity | game | missing | rank 2: no RTCW client game event handling |
 | ev.global_sound | EV_GLOBAL_SOUND | play a sound heard everywhere | game | missing | rank 2: no RTCW client game event handling |
 | ev.global_client_sound | MP: EV_GLOBAL_CLIENT_SOUND | play a sound only for one client | game | missing | rank 2: no RTCW client game event handling |
-| ev.bullet_hit_flesh | EV_BULLET_HIT_FLESH | bullet hit a body: blood, sound | game | missing | rank 1: no RTCW client game event handling |
+| ev.bullet_hit_flesh | EV_BULLET_HIT_FLESH | bullet hit a body: blood, sound | game | partial | rtcw/client/rtcw_blood.cpp draws it; no sound |
 | ev.bullet_hit_wall | EV_BULLET_HIT_WALL | bullet hit a wall: mark, sparks, sound; MP also ejects brass for others' shots | game | partial | rtcw/client/rtcw_hits.cpp; not its sound and the brass of others; the original always asks for more sparks off metal but its own mistake throws them outside the map, so they are left out |
 | ev.mg42bullet_hit_flesh | MP: EV_MG42BULLET_HIT_FLESH | mounted MG42 bullet hit a body | game | missing | rank 2: no RTCW client game event handling |
 | ev.mg42bullet_hit_wall | MP: EV_MG42BULLET_HIT_WALL | mounted MG42 bullet hit a wall | game | missing | rank 2: no RTCW client game event handling |
@@ -438,7 +438,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | ev.powerup_quad | EV_POWERUP_QUAD | quad sound (left over) | game | missing | rank 3: no RTCW client game event handling |
 | ev.powerup_battlesuit | EV_POWERUP_BATTLESUIT | battle suit sound sound/items/protect3.wav (left over) | game | missing | rank 3: no RTCW client game event handling |
 | ev.powerup_regen | EV_POWERUP_REGEN | regeneration sound sound/items/regen.wav (left over) | game | missing | rank 3: no RTCW client game event handling |
-| ev.gib_player | EV_GIB_PLAYER | body gibbed: sound and gibs | game | missing | rank 2: no RTCW client game event handling |
+| ev.gib_player | EV_GIB_PLAYER | body gibbed: sound and gibs | game | partial | rtcw/client/rtcw_blood.cpp draws it; no sound |
 | ev.debug_line | EV_DEBUG_LINE | draw a debug line | game | missing | rank 3: no RTCW client game event handling |
 | ev.stoploopingsound | EV_STOPLOOPINGSOUND | stop an entity's looping sound | game | missing | rank 2: no RTCW client game event handling |
 | ev.stopstreamingsound | EV_STOPSTREAMINGSOUND | stop an entity's streaming sound | game | missing | rank 2: no RTCW client game event handling |
@@ -682,7 +682,7 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.sound_scripts | sound scripts | sound scripts: sound/scripts/filelist.txt lists .sounds files; each named block has "channel" (local, announcer, body, voice, weapon, item, auto), "global", "streaming", "looping", "shake", and "sound" lines picked at random | game | missing | rank 1: no RTCW client effects |
 | fx.particles_weather | particles weather | particle areas from config strings: snow, rain-like weather, bubbles, with ranges by type 0-7, turned on/off by events | game | missing | rank 2: no RTCW client effects |
 | fx.particles_smoke | particles smoke | smoke particles (column, puff, impact smoke, black smoke animation) | game | partial | rtcw/client/rtcw_puff.cpp, rtcw_hits.cpp; not columns |
-| fx.particles_blood | particles blood | blood particles and blood pools | game | missing | rank 1: no RTCW client effects |
+| fx.particles_blood | particles blood | blood particles and blood pools | game | done | rtcw/client/rtcw_blood.cpp: spurts, clouds and stains |
 | fx.particles_sparks | particles sparks | spark particles, bullet sparks | game | partial | rtcw/client/rtcw_hits.cpp; not the scripts' sparks |
 | fx.particles_dust | particles dust | dust clouds | game | missing | rank 2: no RTCW client effects |
 | fx.particles_bats | particles bats | bat swarms (SP crypts) | game | missing | rank 2: no RTCW client effects |
@@ -690,10 +690,10 @@ Starting missing count, 2026-12-19, against main `6800740`: 1408 (293 at rank 1,
 | fx.particles_explosion | particles explosion | animated sprite explosions (explode1, expblue, blacksmokeanim) | game | done | rtcw/client/rtcw_puff.cpp, rtcw_hits.cpp |
 | fx.particle_types | particle types | particle kinds: weather, flat, smoke, rotate, turbulent weather, animated, bat, bleed, flat scale-up (and fade), flurry, impact smoke, bubble, turbulent bubble, sprite; cg_particleDist, cg_particleLOD, cg_wolfparticles | game | missing | rank 2: no RTCW client effects |
 | fx.flamethrower | flamethrower | flamethrower flame chunks that travel, merge, stick to surfaces, light and burn; burning players and AI; pilot light; flame sounds | game | missing | rank 1: no RTCW client effects |
-| fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | partial | rtcw/client/rtcw_trails.cpp; not sparks and gibs |
-| fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | partial | rtcw/client/rtcw_mark.cpp; not blood, no setting |
+| fx.trails | trails | smoke and spark trails behind rockets, grenades and gibs | game | partial | rtcw/client/rtcw_trails.cpp; not sparks |
+| fx.marks | marks | impact and blood marks on surfaces that fade (cg_marktime, cg_bloodTime) | game | partial | rtcw/client/rtcw_mark.cpp, blood too; no setting |
 | fx.local_entities | local entities | short-lived local things: marks, explosions, sprite explosions, fragments, rising/falling fades, sparks, debris, blood, fuse sparks, zombie/Helga spirits (SP), zombie bats, moving tracers, emitters, spirit view flash (SP) | game | missing | rank 2: no RTCW client effects |
-| fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | missing | rank 2: the list is read (rtcw_gib_models in rtcw_figure_files.hpp); no effect yet |
+| fx.gibs | gibs | body gibs from models/players/<model>/gibs.cfg, falling back to old-style gibs | game | done | rtcw/client/rtcw_blood.cpp: the pieces of gibs.cfg from the joints; a body without joints throws none |
 | fx.debris | debris | breakable debris by material (wood, glass, metal, ceramic, rubble) and shards | game | missing | rank 2: no RTCW client effects |
 | fx.shake | shake | camera shake from explosions, heavy footsteps, rumble and concussion | game | missing | rank 2: no RTCW client effects |
 | fx.coronas | coronas | light coronas on lights (cg_coronas, cg_coronafardist) | game | done | rtcw/client/rtcw_glow.cpp, gpu_rtcw_things.cpp |

@@ -62,18 +62,22 @@ struct RtcwSceneFlight {
   int32_t armed_ms = -1;
 };
 
+// All but smoke are drawn as one picture along the whole ribbon, however near.
+enum class RtcwRibbonLook : uint8_t { kSmoke, kSpark, kBlood };
+inline constexpr size_t kRtcwRibbonLooks = 3;
+
 struct RtcwRibbon {
   struct Joint {
     float at[3] = {};
     int32_t made_ms = 0;
     float along = 0;  // how far along its picture
     bool clear = false;
-    // How it ages: how long, how wide at each end of that, and how strong at first.
+    // How it ages: how long, how wide and how strong at each end of that.
     int32_t for_ms = 1000;
-    float wide = 2, widened = 20, strength = 0.3f;
+    float wide = 2, widened = 20, strength = 0.3f, faded = 0;
   };
   std::vector<Joint> joints;  // the oldest first
-  bool spark = false;         // drawn as a spark's streak, one picture long, however near
+  RtcwRibbonLook look = RtcwRibbonLook::kSmoke;
 };
 
 struct RtcwTrailLight {
@@ -105,12 +109,12 @@ struct RtcwRibbonPiece {
   float corners[4][3] = {};
   float along[2] = {};       // the picture's place at each end
   uint8_t strength[2] = {};  // 0 .. 255
-  bool spark = false;        // else of black smoke
+  RtcwRibbonLook look = RtcwRibbonLook::kSmoke;
 };
 
 // A joint hung at `at` now, aging as `like` says, on the ribbon of row `*ribbon` (-1: a new one).
 void add_rtcw_joint(RtcwTrails& trails, int32_t* ribbon, const float (&at)[3],
-                    const RtcwRibbon::Joint& like, bool spark = false);
+                    const RtcwRibbon::Joint& like, RtcwRibbonLook look = RtcwRibbonLook::kSmoke);
 
 void rtcw_ribbon_strip(const RtcwRibbon& ribbon, const RtcwGlowEye& eye, int32_t now_ms,
                        std::vector<RtcwRibbonPiece>* out);

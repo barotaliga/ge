@@ -11,6 +11,7 @@
 // - **Dye** is one picture that fades out evenly and grows from 8 units to 8 past its size.
 // - **What a round throws up** (kHaze, kChip, kEarth, kSpray) is one picture that fades after a
 //   while, falls as it is pulled, and is shown within 1024 units alone.
+// - **Blood** (kGore) hangs where a body came apart; the walking dead give off dust (kGrave).
 // - One the eye stands in is not shown: it would only cover the view.
 //
 // ge:summary Smoke and flame puffs: the picture of a moment, its corners to the eye, its fade
@@ -41,8 +42,10 @@ enum class RtcwPuffKind : uint8_t {
   kChip,
   kEarth,
   kSpray,
+  kGore,
+  kGrave,
 };
-inline constexpr size_t kRtcwPuffKinds = 10;
+inline constexpr size_t kRtcwPuffKinds = 12;
 
 struct RtcwPuff {
   RtcwPuffKind kind = RtcwPuffKind::kBlack;

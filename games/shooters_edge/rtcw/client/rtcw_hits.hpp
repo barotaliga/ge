@@ -25,13 +25,16 @@
 // ge:test tests/rtcw_hits_test.cpp
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <span>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
 #include "core/prng.hpp"
+#include "gen3/figure.hpp"
 #include "gen3/path.hpp"
 #include "shooters_edge/rtcw/client/rtcw_trails.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_release.hpp"
@@ -45,9 +48,10 @@ enum class RtcwHitKind : uint8_t {
   kMortar,
   kGreat,  // a barrel or the like, larger than a rocket's
   kSmall,
-  kRound,   // on a wall
-  kInBody,  // a round, in a body
-  kBlade,   // a blade on a wall
+  kRound,     // on a wall
+  kInBody,    // a round, in a body
+  kBlade,     // a blade on a wall, or in a body
+  kInPieces,  // a body blown apart
 };
 
 struct RtcwSceneHit {
@@ -56,6 +60,7 @@ struct RtcwSceneHit {
   float at[3] = {}, way[3] = {};  // `way`: off what was hit
   int32_t shooter = -1;           // the entity whose muzzle the round left
   int32_t off = -1;               // the body whose shield threw it back
+  int32_t body = -1;              // the body it struck
   bool scoped = false;            // aimed through a scope, its hole seen at any reach
 };
 
@@ -65,16 +70,35 @@ struct RtcwHitTrace {
   int32_t surface = 0;  // its flags (rtcw_surfaces.hpp)
   bool inside = false;  // it began in a solid
 };
+// A body as it last stood, for what comes out of it.
+struct RtcwHitBody {
+  struct Part {  // a joint one of its pieces comes off
+    float at[3] = {};
+    ge::gen3::FigureAxes axes{};
+  };
+  int32_t look = 0;  // the figure's row
+  int32_t character = 0;
+  bool own = false, large = false;
+  float origin[3] = {}, torso[3] = {}, head[3] = {};
+  std::vector<Part> parts;  // the first joints of kRtcwPieceJoints it has, unbroken
+};
+// Where a body comes apart; the n-th of its figure's pieces leaves the n-th.
+inline constexpr std::array<std::string_view, 9> kRtcwPieceJoints = {
+    "tag_footright", "tag_footleft", "tag_legright", "tag_legleft", "tag_torso",
+    "tag_chest",     "tag_armright", "tag_armleft",  "tag_head"};
 struct RtcwHitWorld {
   std::function<RtcwHitTrace(const float (&from)[3], const float (&to)[3], bool water)> trace;
   std::function<bool(const float (&at)[3])> wet;
   // Where `entity`'s gun ends; false: it is not seen.
   std::function<bool(int32_t entity, float (*at)[3])> muzzle;
+  // The body of `entity`, or as it stood just before it came apart; false: it is not seen.
+  std::function<bool(int32_t entity, RtcwHitBody* out)> body;
   float eye[3] = {};
 };
 
-enum class RtcwMarkKind : uint8_t { kRound, kMetal, kWood, kCeramic, kGlass, kBurn };
-inline constexpr size_t kRtcwMarkKinds = 6;
+// `kBlood` and the four after it are pictures of a stain.
+enum class RtcwMarkKind : uint8_t { kRound, kMetal, kWood, kCeramic, kGlass, kBurn, kBlood };
+inline constexpr size_t kRtcwMarkKinds = 11, kRtcwStains = 5;
 
 struct RtcwMarkAsked {
   RtcwMarkKind kind = RtcwMarkKind::kRound;
@@ -96,17 +120,30 @@ struct RtcwRing {
 };
 
 struct RtcwHits {
-  // A chip of a blast, trailing smoke, or a spark: only their ribbons are seen.
+  // A chip of a blast, trailing smoke, a spark or a drop of blood: only their ribbons are seen.
   struct Thrown {
     ge::gen3::Path path;
     float at[3] = {};
     int32_t from_ms = 0, until_ms = 0, laid_ms = 0;
     int32_t ribbon = -1;
-    bool spark = false;
+    RtcwRibbonLook look = RtcwRibbonLook::kSmoke;
+  };
+  // A piece of a body: a model that flies, turning, and lies where it falls.
+  struct Piece {
+    int32_t look = 0, piece = 0;  // which figure's, and which of its pieces
+    ge::gen3::Path path;
+    float at[3] = {}, turned[3] = {}, turning[3] = {};  // degrees, degrees a second
+    float size = 1, keeps = 0.3f;                       // of its speed, as it strikes
+    int32_t from_ms = 0, until_ms = 0, laid_ms = 0;
+    int32_t breaks = 0;  // how many times over it may yet break as it strikes
+    int32_t ribbon = -1;
+    bool wet = false;  // it trails blood
   };
   ge::classic::RtcwRelease release = ge::classic::RtcwRelease::kSingle;
   std::unordered_map<int32_t, int32_t> heard;  // by entity: the turn last told
   std::vector<Thrown> thrown;
+  std::vector<Piece> pieces;
+  int32_t stained_ms = -100000;  // when a hit last left a stain
   std::vector<RtcwStreak> streaks;
   std::vector<RtcwRing> rings;
   std::vector<RtcwMarkAsked> marks;

@@ -246,6 +246,8 @@ void add_figure(Told& t) {
   f.weapon = t.s.weapon;
   f.damage = t.s.damage_flags;
   f.flags = t.s.flags;
+  f.character = t.s.ai_character;
+  f.large = t.s.density != 0;
   const bool wire = t.in.wire;
   for (const int32_t shot :
        {gc::kRtcwSpEventFire, gc::kRtcwSpEventFireLeft, gc::kRtcwSpEventFireLast})
@@ -386,9 +388,10 @@ void add_glow(Told& t) {
 
 // The event a number stands for here, 0: none read.
 constexpr int32_t kFleshHit = 70, kWallHit = 71, kMissileHit = 72, kMissileMiss = 73,
-                  kSmallBlast = 107, kGreatBlast = 108;
+                  kInPieces = 90, kSmallBlast = 107, kGreatBlast = 108;
 int32_t struck_by(const RtcwSceneIn& in, int32_t number) {
-  for (const int32_t e : {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kSmallBlast, kGreatBlast})
+  for (const int32_t e :
+       {kFleshHit, kWallHit, kMissileHit, kMissileMiss, kInPieces, kSmallBlast, kGreatBlast})
     if ((in.wire ? gc::rtcw_mp_event(e) : e) == number) return e;
   return 0;
 }
@@ -444,15 +447,21 @@ void add_hit(const RtcwSceneBook& book, const RtcwSceneIn& in, const RtcwEntityS
     case kWallHit:
       h.kind = event == kWallHit ? RtcwHitKind::kRound : RtcwHitKind::kInBody;
       h.shooter = s.other_entity;
+      if (event == kFleshHit) h.body = parm;
       if (event == kWallHit && s.other_entity2 != gc::kRtcwEntityNone) h.off = s.other_entity2;
       for (const RtcwEntityState& who : in.entities)
         if (who.number == h.shooter) h.scoped = scoped(who.weapon);
       break;
     case kMissileHit:
     case kMissileMiss:
+      if (event == kMissileHit) h.body = s.other_entity;
       if (blast_of(book.release, s.weapon, &h.kind)) break;
-      if (!own || event == kMissileHit) return;  // a blade in a body only bleeds
+      if (!own && event != kMissileHit) return;
       h.kind = RtcwHitKind::kBlade;
+      break;
+    case kInPieces:
+      h.kind = RtcwHitKind::kInPieces;
+      h.body = s.number;
       break;
     case kSmallBlast:
       h.kind = RtcwHitKind::kSmall;

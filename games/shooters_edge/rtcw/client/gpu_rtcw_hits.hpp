@@ -18,6 +18,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -40,8 +41,10 @@ class RtcwHitsDrawn {
   void read(const ThingsRead& r);
   static ge::brush::app::MeshRoom room();
   void step(const RtcwScene& scene, const ge::brush::Map& map, ge::brush::BrushTracer& tracer,
-            std::span<const RtcwMuzzle> muzzles, RtcwTrails& trails, ge::core::Rng& dice,
-            const RtcwGlowEye& eye);
+            std::span<const RtcwMuzzle> muzzles,
+            const std::function<bool(int32_t, RtcwHitBody*)>& body, RtcwTrails& trails,
+            ge::core::Rng& dice, const RtcwGlowEye& eye);
+  std::span<const RtcwHits::Piece> pieces() const { return hits_.pieces; }
   // The marks lie under everything that shines or smokes: added before it.
   void add_marks(ge::gen3::MeshList& list, int32_t now_ms) const;
   void add_flying(ge::gen3::MeshList& list, const RtcwGlowEye& eye, int32_t now_ms) const;

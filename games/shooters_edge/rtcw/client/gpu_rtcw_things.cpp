@@ -69,6 +69,14 @@ struct Figure {
   gc::RtcwFigure figure;
   gc::RtcwArmour armour;
   bool read = false;
+  std::vector<int32_t> pieces;  // rows of `piece_models_`: what it comes apart into
+};
+
+// A character as it was last posed, for what is made of it later.
+struct Stood {
+  RtcwSceneFigure told;
+  gc::RtcwFigurePose pose;
+  int32_t at_ms = 0;
 };
 
 gc::RtcwArmourSet armour_of(std::string_view model) {
@@ -113,6 +121,10 @@ class RtcwThings final : public WorldThings {
                   const gc::RtcwPosedFigure& posed);
   void add_light(const float (&at)[3], const float (&colour)[3], float reach);
   void add_model(const ThingsFrame& f, const RtcwSceneModel& told);
+  void place_model(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told);
+  void read_pieces(const ThingsRead& r, const g3::LodFind& find, Figure& out);
+  bool body_of(int32_t entity, RtcwHitBody* out) const;
+  void add_pieces(const ThingsFrame& f);
   bool in_sight(const RtcwScene& scene, const float (&eye)[3], const float (&at)[3]) const;
   void trace_on(const ge::brush::Map& map);
   void add_glows(const RtcwGlowEye& eye, const RtcwScene& scene);
@@ -126,12 +138,14 @@ class RtcwThings final : public WorldThings {
   std::vector<gc::RtcwHeldWeapon> held_, skeletal_;         // by weapon
   std::unordered_map<int32_t, Model> models_;               // by the book's number
   std::map<std::string, uint32_t, std::less<>> materials_;  // a posed part's material's row
-  std::unordered_map<int32_t, RtcwFigureMotion> motions_;   // by entity
-  std::unordered_map<int32_t, RtcwGlowFade> glow_fades_;    // by entity
-  std::unique_ptr<ge::brush::BrushTracer> tracer_;          // what stands before a glow
-  const ge::brush::Map* traced_ = nullptr;                  // the map it traces
+  std::vector<std::pair<std::string, Model>> piece_models_;
+  std::unordered_map<int32_t, RtcwFigureMotion> motions_;  // by entity
+  std::unordered_map<int32_t, Stood> stood_;               // by entity
+  std::unordered_map<int32_t, RtcwGlowFade> glow_fades_;   // by entity
+  std::unique_ptr<ge::brush::BrushTracer> tracer_;         // what stands before a glow
+  const ge::brush::Map* traced_ = nullptr;                 // the map it traces
   uint32_t glow_material_ = g3::kNoMaterial;
-  std::array<uint32_t, 2> ribbon_materials_{g3::kNoMaterial, g3::kNoMaterial};  // smoke, sparks
+  std::array<uint32_t, kRtcwRibbonLooks> ribbon_materials_{};  // by RtcwRibbonLook
   RtcwTrails trails_;
   RtcwHitsDrawn hits_;
   std::vector<RtcwMuzzle> muzzles_;
@@ -214,6 +228,27 @@ void RtcwThings::read_figure(const ThingsRead& r, const g3::LodFind& find, std::
   }
 }
 
+// The models a figure comes apart into, up to the first that does not read.
+void RtcwThings::read_pieces(const ThingsRead& r, const g3::LodFind& find, Figure& out) {
+  std::vector<uint8_t> store;
+  const std::span<const uint8_t> list = find(out.figure.files.gibs, store);
+  if (list.empty()) return;
+  const std::string_view text(reinterpret_cast<const char*>(list.data()), list.size());
+  for (const std::string& name : gc::rtcw_gib_models(text)) {
+    auto at = std::ranges::find_if(piece_models_, [&](const auto& m) { return m.first == name; });
+    if (at == piece_models_.end()) {
+      Model m;
+      std::string why;
+      if (!g3::open_lod_model(find, name, m.lod, why, {.compressed_first = true})) return;
+      m.look = g3::model_look(*r.scene, *r.book, *r.pictures, m.lod, nullptr);
+      model_.take(size_of(m.lod));
+      piece_models_.emplace_back(name, std::move(m));
+      at = piece_models_.end() - 1;
+    }
+    out.pieces.push_back(static_cast<int32_t>(at - piece_models_.begin()));
+  }
+}
+
 void RtcwThings::read(const ThingsRead& r) {
   const g3::LodFind find = [&r](const std::string& name, std::vector<uint8_t>& store) {
     return ge::classic::content::find_file(*r.files, name, store);
@@ -236,10 +271,14 @@ void RtcwThings::read(const ThingsRead& r) {
   }
   glow_material_ = ba::add_entity_material(*r.scene, *r.book, *r.pictures, "flareShader");
   ribbon_materials_ = {ba::add_entity_material(*r.scene, *r.book, *r.pictures, "smokeTrail"),
-                       ba::add_entity_material(*r.scene, *r.book, *r.pictures, "sparkParticle")};
+                       ba::add_entity_material(*r.scene, *r.book, *r.pictures, "sparkParticle"),
+                       ba::add_entity_material(*r.scene, *r.book, *r.pictures, "bloodTrail")};
   hits_.read(r);
   figures_.resize(looks_.size());
-  for (size_t i = 1; i < looks_.size(); ++i) read_figure(r, find, looks_[i], figures_[i]);
+  for (size_t i = 1; i < looks_.size(); ++i) {
+    read_figure(r, find, looks_[i], figures_[i]);
+    if (figures_[i].read) read_pieces(r, find, figures_[i]);
+  }
   for (size_t i = 1; i < names_.size(); ++i) {
     if (names_[i].empty()) continue;
     Model m;
@@ -299,6 +338,7 @@ void RtcwThings::pose_figure(const RtcwSceneFigure& told, int32_t now) {
   auto& [who, posed] = posed_figures_[standing_++];
   who = &told;
   gc::pose_rtcw_figure(fig.figure, pose, &posed);
+  stood_[told.entity] = {told, pose, now};
   if (pose.weapon != nullptr) {
     RtcwMuzzle& m = muzzles_.emplace_back(RtcwMuzzle{.entity = told.entity});
     for (size_t i = 0; i < 3; ++i) m.at[i] = told.origin[i] + posed.muzzle[i];
@@ -353,14 +393,17 @@ void RtcwThings::add_figure(const ThingsFrame& f, const RtcwSceneFigure& told,
 }
 
 void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
-  const auto at = models_.find(told.model);
-  if (at == models_.end()) return;
-  Size size = size_of(at->second.lod);
+  if (const auto at = models_.find(told.model); at != models_.end())
+    place_model(f, at->second, told);
+}
+
+void RtcwThings::place_model(const ThingsFrame& f, const Model& model, const RtcwSceneModel& told) {
+  Size size = size_of(model.lod);
   size.meshes *= 2, size.vertices *= 2, size.indices *= 2;  // a view through a mirror has its own
   if (!fits(size)) return;
   g3::ModelOnFrame on;
-  on.model = &at->second.lod;
-  on.look = &at->second.look;
+  on.model = &model.lod;
+  on.look = &model.look;
   on.frame = told.frame;
   on.before = told.before;
   on.back = told.back;
@@ -371,6 +414,46 @@ void RtcwThings::add_model(const ThingsFrame& f, const RtcwSceneModel& told) {
   used_.meshes += size.meshes;
   used_.vertices += size.vertices;
   used_.indices += size.indices;
+}
+
+bool RtcwThings::body_of(int32_t entity, RtcwHitBody* out) const {
+  const auto found = stood_.find(entity);
+  if (found == stood_.end()) return false;
+  const Stood& was = found->second;
+  const Figure& fig = figures_[static_cast<size_t>(was.told.look)];
+  out->look = was.told.look;
+  out->character = was.told.character;
+  out->own = was.told.own;
+  out->large = was.told.large;
+  std::copy_n(was.told.origin, 3, out->origin);
+  const std::vector<gc::RtcwJointAt> joints =
+      gc::rtcw_figure_joints(fig.figure, was.pose, kRtcwPieceJoints);
+  const auto place = [&](const gc::RtcwJointAt& joint, float(&to)[3]) {
+    for (size_t i = 0; i < 3; ++i) to[i] = was.told.origin[i] + (joint.has ? joint.at[i] : 0);
+  };
+  constexpr size_t kWaist = 4;
+  place(joints[kWaist], out->torso);
+  place(joints.back(), out->head);
+  for (size_t n = 0; n < std::min(joints.size(), fig.pieces.size()) && joints[n].has; ++n) {
+    RtcwHitBody::Part& part = out->parts.emplace_back();
+    place(joints[n], part.at);
+    part.axes = joints[n].axes;
+  }
+  return true;
+}
+
+void RtcwThings::add_pieces(const ThingsFrame& f) {
+  for (const RtcwHits::Piece& p : hits_.pieces()) {
+    const Figure& fig = figures_[static_cast<size_t>(p.look)];
+    if (static_cast<size_t>(p.piece) >= fig.pieces.size()) continue;
+    const auto row = static_cast<size_t>(fig.pieces[static_cast<size_t>(p.piece)]);
+    RtcwSceneModel told;
+    std::copy_n(p.at, 3, told.origin);
+    told.axes = g3::figure_axes(p.turned);
+    for (auto& axis : told.axes)
+      for (float& c : axis) c *= p.size;
+    place_model(f, piece_models_[row].second, told);
+  }
 }
 
 // Whether nothing solid of the map, its doors included, stands between.
@@ -434,7 +517,14 @@ void RtcwThings::step_trails(const ThingsFrame& f, const RtcwScene& scene, const
     return (tracer_->contents(at) & gc::kRtcwMaskWater) != 0;
   };
   step_rtcw_trails(trails_, scene.flights, scene.time_ms, dice_, wet);
-  hits_.step(scene, *f.map, *tracer_, muzzles_, trails_, dice_, eye);
+  hits_.step(
+      scene, *f.map, *tracer_, muzzles_,
+      [this](int32_t entity, RtcwHitBody* out) { return body_of(entity, out); }, trails_, dice_,
+      eye);
+  constexpr int32_t kForgotten = 500;
+  std::erase_if(stood_, [&](const auto& kept) {
+    return scene.time_ms < kept.second.at_ms || scene.time_ms - kept.second.at_ms > kForgotten;
+  });
   for (const RtcwTrailLight& l : trails_.lights) add_light(l.at, l.colour, l.reach);
 }
 
@@ -468,13 +558,12 @@ void RtcwThings::add_ribbons(const RtcwGlowEye& eye, int32_t now) {
   pieces_.clear();
   for (const RtcwRibbon& r : trails_.ribbons) rtcw_ribbon_strip(r, eye, now, &pieces_);
   if (pieces_.size() > kRibbonPieces) pieces_.resize(kRibbonPieces);
-  std::stable_partition(pieces_.begin(), pieces_.end(),
-                        [](const RtcwRibbonPiece& p) { return !p.spark; });
+  std::ranges::stable_sort(pieces_, {}, &RtcwRibbonPiece::look);
   for (size_t first = 0, next = 0; first < pieces_.size(); first = next) {
-    const bool spark = pieces_[first].spark;
-    while (next < pieces_.size() && pieces_[next].spark == spark) ++next;
+    const RtcwRibbonLook look = pieces_[first].look;
+    while (next < pieces_.size() && pieces_[next].look == look) ++next;
     ba::PlacedMesh mesh;
-    mesh.material = ribbon_materials_[spark ? 1 : 0];
+    mesh.material = ribbon_materials_[static_cast<size_t>(look)];
     if (mesh.material == g3::kNoMaterial) continue;
     mesh.shown = 1;
     const auto count = static_cast<uint32_t>(next - first);
@@ -488,7 +577,8 @@ void RtcwThings::add_ribbons(const RtcwGlowEye& eye, int32_t now) {
         to.st[0] = p.along[end];
         to.st[1] = v == 0 || v == 3 ? 1.0f : 0.0f;
         to.rgba[3] = p.strength[end];
-        if (!spark) continue;
+        if (look == RtcwRibbonLook::kBlood) std::fill_n(to.rgba, 3, uint8_t{255});
+        if (look != RtcwRibbonLook::kSpark) continue;
         // White hot, and yellower as it dies.
         const auto hot = static_cast<float>(p.strength[end]) / 255;
         to.rgba[0] = 255;
@@ -545,6 +635,7 @@ ThingsDrawn RtcwThings::frame(const ThingsFrame& f) {
   for (size_t i = 0; i < standing_; ++i)
     add_figure(f, *posed_figures_[i].first, posed_figures_[i].second);
   for (const RtcwSceneModel& told : scene->models) add_model(f, told);
+  add_pieces(f);
   hits_.add_marks(list_, scene->time_ms);
   add_ribbons(eye, scene->time_ms);
   add_puffs(eye, scene->time_ms);

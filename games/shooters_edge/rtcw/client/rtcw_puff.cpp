@@ -32,7 +32,9 @@ constexpr std::array<Run, kRtcwPuffKinds> kRuns = {{{"explode1", 23},
                                                     {"smokeParticle", 0, 0.2f},
                                                     {"gfx/misc/tracer", 0, 0.5f, true},
                                                     {"dirt_splash", 0, 0.5f, true},
-                                                    {"water_splash", 0, 0.5f, true}}};
+                                                    {"water_splash", 0, 0.5f, true},
+                                                    {"smokePuff", 0},
+                                                    {"bloodCloud", 0}}};
 constexpr float kSeen = 1024;  // what a round throws up is shown this near
 
 constexpr float kDyePast = 8;        // a dye puff's size starts at this and ends this much over

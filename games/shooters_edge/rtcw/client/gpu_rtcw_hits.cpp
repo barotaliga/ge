@@ -26,11 +26,20 @@ constexpr uint32_t kFlats = 192;  // rings and streaks on a frame
 constexpr uint32_t kFlatFaces[6] = {0, 1, 2, 0, 2, 3};
 constexpr float kFlatSt[4][2] = {{0, 0}, {0, 1}, {1, 1}, {1, 0}};
 
-constexpr std::array<std::string_view, kRtcwMarkKinds> kMarkPictures = {
-    "gfx/damage/bullet_mrk",  "gfx/damage/metal_mrk", "gfx/damage/wood_mrk",
-    "gfx/damage/ceramic_mrk", "gfx/damage/glass_mrk", "gfx/damage/burn_med_mrk"};
+constexpr std::array<std::string_view, kRtcwMarkKinds> kMarkPictures = {"gfx/damage/bullet_mrk",
+                                                                        "gfx/damage/metal_mrk",
+                                                                        "gfx/damage/wood_mrk",
+                                                                        "gfx/damage/ceramic_mrk",
+                                                                        "gfx/damage/glass_mrk",
+                                                                        "gfx/damage/burn_med_mrk",
+                                                                        "blood_dot1",
+                                                                        "blood_dot2",
+                                                                        "blood_dot3",
+                                                                        "blood_dot4",
+                                                                        "blood_dot5"};
 
-int32_t life_of(gc::RtcwRelease release) {
+int32_t life_of(gc::RtcwRelease release, RtcwMarkKind kind) {
+  if (kind >= RtcwMarkKind::kBlood) return 120000;
   return release == gc::RtcwRelease::kSingle ? 20000 : 10000;
 }
 
@@ -76,7 +85,8 @@ void RtcwHitsDrawn::press(const RtcwMarkAsked& asked, const ge::brush::Map& map,
 
 void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
                          ge::brush::BrushTracer& tracer, std::span<const RtcwMuzzle> muzzles,
-                         RtcwTrails& trails, ge::core::Rng& dice, const RtcwGlowEye& eye) {
+                         const std::function<bool(int32_t, RtcwHitBody*)>& body, RtcwTrails& trails,
+                         ge::core::Rng& dice, const RtcwGlowEye& eye) {
   const bool single = hits_.release == gc::RtcwRelease::kSingle;
   RtcwHitWorld world;
   world.trace = [&](const float(&from)[3], const float(&to)[3], bool water) {
@@ -94,23 +104,25 @@ void RtcwHitsDrawn::step(const RtcwScene& scene, const ge::brush::Map& map,
       if (m.entity == entity) return std::copy_n(m.at, 3, *at), true;
     return false;
   };
+  world.body = body;
   std::copy_n(eye.at, 3, world.eye);
 
-  const int32_t now = scene.time_ms, life = life_of(hits_.release);
+  const int32_t now = scene.time_ms;
   if (now < hits_.now_ms) marks_.clear();
   step_rtcw_hits(hits_, trails, scene.hits, world, now, dice);
   for (const RtcwMarkAsked& asked : hits_.marks) press(asked, map, now);
-  size_t gone = 0;
+  std::erase_if(marks_,
+                [&](const Mark& m) { return now - m.since_ms >= life_of(hits_.release, m.kind); });
   points_ = 0;
   for (const Mark& m : marks_) points_ += m.cut.points.size();
-  while (gone < marks_.size() && (points_ > kMostPoints || now - marks_[gone].since_ms >= life))
-    points_ -= marks_[gone++].cut.points.size();
+  size_t gone = 0;
+  while (gone < marks_.size() && points_ > kMostPoints) points_ -= marks_[gone++].cut.points.size();
   marks_.erase(marks_.begin(), marks_.begin() + static_cast<std::ptrdiff_t>(gone));
 }
 
 void RtcwHitsDrawn::add_marks(g3::MeshList& list, int32_t now_ms) const {
-  const int32_t life = life_of(hits_.release);
   for (size_t kind = 0; kind < kRtcwMarkKinds; ++kind) {
+    const int32_t life = life_of(hits_.release, static_cast<RtcwMarkKind>(kind));
     size_t points = 0, corners = 0;
     for (const Mark& m : marks_) {
       if (static_cast<size_t>(m.kind) != kind) continue;

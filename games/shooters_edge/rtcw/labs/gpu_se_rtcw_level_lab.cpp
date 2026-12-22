@@ -57,6 +57,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
+#include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_missiles.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_rules.hpp"
 #include "shooters_edge/rtcw/server/rtcw_match_bots.hpp"
@@ -123,13 +124,45 @@ void fire_burst(sv::RtcwGameRules& r, int slot, int32_t weapon) {
   }
 }
 
+// Stands the first of the level before another living body, in the clear, and has it look there:
+// the first such body from client `first` on.
+bool face_a_body(Level& level, int first) {
+  constexpr float kNear = 110;
+  sv::RtcwGameRules& r = *level.rules;
+  auto& clients = r.game.clients;
+  const auto alive = [&](int slot) {
+    return sv::rtcw_is_body(r, slot) && clients[size_t(slot)].stats[0] > 0;
+  };
+  for (int slot = first; slot < int(clients.size()); ++slot) {
+    if (!alive(slot) || !alive(0)) continue;
+    const gc::RtcwPlayerState& to = clients[size_t(slot)];
+    const sh::Vec3f at{to.origin[0], to.origin[1], to.origin[2]};
+    for (int turn = 0; turn < 8; ++turn) {
+      const double way = double(turn) * 0.7853981633974483;
+      const sh::Vec3f from = at + sh::Vec3f{float(std::cos(way)), float(std::sin(way)), 0} * kNear;
+      const auto clear = g3::space_trace(r.space, r.game.ents.data(), at, {-15, -15, -10},
+                                         {15, 15, 32}, from, slot, gc::rtcw_mask_shot(true));
+      if (clear.fraction < 1) continue;
+      gc::RtcwPlayerState& ps = clients[0];
+      ps.origin[0] = from.x, ps.origin[1] = from.y, ps.origin[2] = from.z;
+      sv::rtcw_turn_view(r, 0, {8, float(way * 57.29577951308232 + 180), 0});
+      sv::rtcw_show_player(r, 0, false);
+      level.thrower = 0;
+      level.sent = {from.x, from.y, from.z + kStandingEye};
+      return true;
+    }
+  }
+  return false;
+}
+
 // The living body with the most room before it sends off what `weapon` launches or throws, or
 // fires a burst of its rounds.
-void launch(Level& level, int32_t weapon) {
+void launch(Level& level, int32_t weapon, int at_body) {
   constexpr float kRoom = 1500;
   sv::RtcwGameRules& r = *level.rules;
   float most = -1;
-  for (int slot = 0; slot < int(r.game.clients.size()); ++slot) {
+  const bool faced = at_body > 0 && face_a_body(level, at_body);
+  for (int slot = 0; !faced && slot < int(r.game.clients.size()); ++slot) {
     const gc::RtcwPlayerState& ps = r.game.clients[size_t(slot)];
     if (!sv::rtcw_is_body(r, slot) || ps.stats[0] <= 0) continue;
     if (!level.bots && slot != 0) continue;
@@ -219,7 +252,7 @@ int shooter_in(const Level& level) {
 // The campaign's or a match's rules on `map`, run for `seconds` once the level has begun.
 Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::string& name,
            bool multiplayer, double seconds, int32_t per_side, const std::string& kept,
-           double wait_shot, int32_t launched, double after) {
+           double wait_shot, int32_t launched, int at_body, double after) {
   Level out;
   out.tracer = std::make_unique<ge::brush::BrushTracer>(map.bsp.map);
   out.rules = std::make_unique<sv::RtcwGameRules>();
@@ -273,7 +306,8 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   const int32_t sent_before = fires_rounds(r.set.release, launched) ? kStepMs : kFlownMs;
   while (now < until) {
     step();
-    if (launched != 0 && out.thrower < 0 && now + sent_before >= until) launch(out, launched);
+    if (launched != 0 && out.thrower < 0 && now + sent_before >= until)
+      launch(out, launched, at_body);
     if (now + int32_t(kLeadIn) * kStepMs < until) continue;
     if (out.book.models.empty()) out.book = cl::rtcw_scene_book(r.texts, r.set.release, brushes);
     keep_scene(out);
@@ -289,9 +323,12 @@ Level play(const cl::SearchPath& files, const cl::LoadedMap& map, const std::str
   if (after >= 0) {
     const auto struck = [&] {
       const bool blast = launched != 0 && !fires_rounds(r.set.release, launched);
+      const auto body_hit = blast ? cl::RtcwHitKind::kInPieces : cl::RtcwHitKind::kInBody;
       for (const cl::RtcwScene& scene : out.scenes)
         for (const cl::RtcwSceneHit& hit : scene.hits)
-          if ((hit.kind < cl::RtcwHitKind::kRound) == blast && hit.kind != cl::RtcwHitKind::kInBody)
+          if (at_body > 0 ? hit.kind == body_hit
+                          : (hit.kind < cl::RtcwHitKind::kRound) == blast &&
+                                hit.kind != cl::RtcwHitKind::kInBody)
             return out.hit = hit, true;
       return false;
     };
@@ -358,11 +395,17 @@ std::vector<Eye> eyes_of(const Level& level, int most, float far, float aspect) 
     const cl::RtcwSceneHit& hit = *level.hit;
     const bool blast = hit.kind < cl::RtcwHitKind::kRound;
     const sh::Vec3f at{hit.at[0], hit.at[1], hit.at[2]}, off{hit.way[0], hit.way[1], hit.way[2]};
-    sh::Vec3f back = blast ? level.sent - at : off;
+    const bool body = hit.kind >= cl::RtcwHitKind::kInBody;
+    sh::Vec3f back = blast || body ? level.sent - at : off;
+    if (body) back = {back.x + back.y, back.y - back.x, 0};  // from beside the shot
     sh::normalize(back);
     back = back + sh::Vec3f{0, 0, 0.3f};
-    const sh::Vec3f from = at + off * 8.0f;
-    const auto met = trace(from, from + back * (blast ? 350.0f : 70.0f), gc::kRtcwEntityNone);
+    const sh::Vec3f from = body ? at : at + off * 8.0f;
+    const auto met = trace(from,
+                           from + back * (blast  ? 350.0f
+                                          : body ? 130.0f
+                                                 : 70.0f),
+                           gc::kRtcwEntityNone);
     out.push_back(eye_at("hit", "where something struck", met.end, at, aspect));
   }
   // A missile sent off is seen from the side, where there is room.
@@ -432,10 +475,10 @@ void run(gl::Lab& lab) {
     lab.fail("se-rtcw-level: " + error, "next: name a map the packs hold (--map=escape1)");
     return;
   }
-  const Level level =
-      play(files, *map, name, multiplayer, lab.arg_num("seconds"),
-           std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
-           lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")), lab.arg_num("after"));
+  const Level level = play(files, *map, name, multiplayer, lab.arg_num("seconds"),
+                           std::clamp(int32_t(lab.arg_num("bots")), 0, 16), lab.arg("bot-maps"),
+                           lab.arg_num("wait-shot"), int32_t(lab.arg_num("launch")),
+                           int(lab.arg_num("at-body")), lab.arg_num("after"));
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -569,6 +612,7 @@ const gl::LabSpec kSpec{
         {"launch", "0",
          "half a second before the end a missile of this weapon number is sent off, or eight "
          "rounds"},
+        {"at-body", "0", "N: that is done to another body, client N or after, from close by"},
         {"after", "-1",
          "then played on until that missile bursts (or, with none, a round strikes) and for this "
          "long after, seconds; -1: not"},

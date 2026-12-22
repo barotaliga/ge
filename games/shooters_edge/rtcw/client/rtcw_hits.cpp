@@ -13,6 +13,7 @@
 #include <array>
 #include <cmath>
 
+#include "shooters_edge/rtcw/client/rtcw_hit_scene.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_surfaces.hpp"
 
 namespace shooters_edge::client {
@@ -23,7 +24,7 @@ namespace core = ge::core;
 namespace gc = ge::classic;
 namespace g3 = ge::gen3;
 using Puff = RtcwPuffKind;
-using V3 = std::array<float, 3>;
+using namespace hit_scene;  // NOLINT(google-build-using-namespace): its own other half
 
 // Pictures of fire or smoke about a blast. A number with a second is that much at least and up to
 // the second more, by chance.
@@ -218,60 +219,6 @@ constexpr int32_t kChipStep = 50, kSparkStep = 16;
 constexpr size_t kMostThrown = 128;
 constexpr int32_t kLoose = gc::kRtcwSurfGrass | gc::kRtcwSurfGravel;
 
-float dot(const V3& a, const V3& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-V3 along(const V3& from, const V3& way, float far) {
-  return {from[0] + way[0] * far, from[1] + way[1] * far, from[2] + way[2] * far};
-}
-// Its length, `v` left a unit long.
-float unit(V3& v) {
-  const auto far = static_cast<float>(std::sqrt(static_cast<double>(dot(v, v))));
-  if (far > 0)
-    for (float& c : v) c /= far;
-  return far;
-}
-V3 of(const float (&v)[3]) { return {v[0], v[1], v[2]}; }
-void put(const V3& v, float (&to)[3]) { std::copy_n(v.begin(), 3, to); }
-
-struct Scene {
-  RtcwHits& hits;
-  RtcwTrails& trails;
-  const RtcwHitWorld& world;
-  core::Rng& dice;
-  int32_t now = 0;
-
-  float up_to(float most) { return static_cast<float>(core::range(dice, 0, 1)) * most; }
-  float aside(float most) { return static_cast<float>(core::range(dice, -1, 1)) * most; }
-  int32_t whole(int32_t most) { return core::int_in(dice, 0, most); }
-  V3 strayed(const V3& v, float most) {
-    return {v[0] + aside(most), v[1] + aside(most), v[2] + aside(most)};
-  }
-  RtcwHitTrace trace(const V3& from, const V3& to, bool water = false) const {
-    float a[3], b[3];
-    put(from, a), put(to, b);
-    return world.trace(a, b, water);
-  }
-  bool wet(const V3& at) const {
-    float p[3];
-    put(at, p);
-    return world.wet(p);
-  }
-  RtcwPuff& puff(Puff kind, const V3& at, const V3& drift, int32_t for_ms) {
-    RtcwPuff& p = trails.puffs.emplace_back();
-    p.kind = kind;
-    put(at, p.at), put(drift, p.drift);
-    p.from_ms = now;
-    p.for_ms = std::max(1, for_ms);
-    return p;
-  }
-  void mark(RtcwMarkKind kind, const V3& at, const V3& way, float half) {
-    RtcwMarkAsked& m = hits.marks.emplace_back();
-    m.kind = kind;
-    put(at, m.at), put(way, m.way);
-    m.half = half;
-    m.turn = up_to(360);
-  }
-};
-
 void splash(Scene& s, Puff kind, const Splash& look, const V3& at, const V3& way) {
   if (look.high <= 0) return;
   const float speed = look.speed + s.up_to(look.speed_more);
@@ -307,19 +254,6 @@ void plume(Scene& s, const Plume& look, const V3& at, const V3& way, const V3& g
     p.across = p.size * kFireWide, p.spread = p.grown;
     p.grown *= kFireWide;
   }
-}
-
-RtcwHits::Thrown& throw_one(Scene& s, const V3& at, const V3& rate, int32_t for_ms) {
-  if (s.hits.thrown.size() >= kMostThrown) s.hits.thrown.erase(s.hits.thrown.begin());
-  RtcwHits::Thrown& t = s.hits.thrown.emplace_back();
-  t.path = {.kind = g3::PathKind::low_gravity,
-            .time = s.now,
-            .base = {at[0], at[1], at[2]},
-            .delta = {rate[0], rate[1], rate[2]}};
-  put(at, t.at);
-  t.from_ms = t.laid_ms = s.now;
-  t.until_ms = s.now + for_ms;
-  return t;
 }
 
 // The way one chip flies off a face: up or down with a floor or a ceiling, up a little off a wall.
@@ -387,7 +321,7 @@ void sparks(Scene& s, const V3& at, const V3& way) {
   for (int32_t n = 3 + s.whole(2); n > 0; --n)
     throw_one(s, along(at, way, 2 + s.up_to(4)), along({}, s.strayed(way, 0.5f), kSpeed),
               kLast - s.whole(kLast / 2))
-        .spark = true;
+        .look = RtcwRibbonLook::kSpark;
 }
 
 RtcwMarkKind hole_in(int32_t surface, float* half) {
@@ -447,6 +381,7 @@ void round(Scene& s, const RtcwSceneHit& hit) {
   streak.since_ms = s.now;
   streak.length = kStreakLong;
   if (hit.kind == RtcwHitKind::kInBody) {
+    bleed(s, hit);
     constexpr float kLeast = 100;
     if (far < kLeast || s.up_to(1) >= 0.4f) return;
     const float begins = 50 + s.up_to(far - 60);
@@ -479,11 +414,15 @@ void round(Scene& s, const RtcwSceneHit& hit) {
 }
 
 void take(Scene& s, const RtcwSceneHit& hit) {
+  if (hit.kind != RtcwHitKind::kInBody && hit.body >= 0) bleed(s, hit);
   switch (hit.kind) {
     case RtcwHitKind::kRound:
     case RtcwHitKind::kInBody:
       return round(s, hit);
+    case RtcwHitKind::kInPieces:
+      return blow_apart(s, hit);
     case RtcwHitKind::kBlade:
+      if (hit.body >= 0) return;
       specks(s, of(hit.at), of(hit.way));
       return s.mark(RtcwMarkKind::kRound, of(hit.at), of(hit.way),
                     1 + static_cast<float>(s.whole(1)));
@@ -492,14 +431,14 @@ void take(Scene& s, const RtcwSceneHit& hit) {
   }
 }
 
-// A chip turned back by what it struck, at half its speed; slow on a floor, it comes to rest.
+// A piece turned back by what it struck, slower; slow on a floor, it comes to rest.
 void bounce(RtcwHits::Thrown& t, const RtcwHitTrace& met, int32_t before, int32_t at_ms) {
   const auto step = static_cast<float>(at_ms - before);
   const int32_t when = before + static_cast<int32_t>(step * met.fraction);
   const ge::shooter::Vec3f rate = g3::path_rate_at(t.path, when);
   const V3 was{rate.x, rate.y, rate.z}, off = of(met.normal);
   V3 now = along(was, off, -2 * dot(was, off));
-  for (float& c : now) c *= 0.5f;
+  for (float& c : now) c *= t.look == RtcwRibbonLook::kBlood ? 0.9f : 0.5f;
   constexpr float kSettles = 40;
   t.path.base = {met.end[0], met.end[1], met.end[2]};
   t.path.time = at_ms;
@@ -509,7 +448,8 @@ void bounce(RtcwHits::Thrown& t, const RtcwHitTrace& met, int32_t before, int32_
 
 // False: it is over.
 bool step_thrown(Scene& s, RtcwHits::Thrown& t) {
-  const int32_t step = t.spark ? kSparkStep : kChipStep;
+  const bool spark = t.look == RtcwRibbonLook::kSpark, blood = t.look == RtcwRibbonLook::kBlood;
+  const int32_t step = t.look == RtcwRibbonLook::kSmoke ? kChipStep : kSparkStep;
   while (t.laid_ms + step <= s.now) {
     const int32_t before = t.laid_ms, at_ms = before + step;
     if (at_ms > t.until_ms) return false;
@@ -520,7 +460,11 @@ bool step_thrown(Scene& s, RtcwHits::Thrown& t) {
     const float part =
         static_cast<float>(at_ms - t.from_ms) / static_cast<float>(t.until_ms - t.from_ms);
     RtcwRibbon::Joint joint;
-    if (t.spark) {
+    if (blood) {
+      joint.for_ms = 200;
+      joint.wide = 3, joint.widened = 5;
+      joint.strength = joint.faded = 1 - part;
+    } else if (spark) {
       joint.for_ms = 200;
       joint.wide = joint.widened = 3 * part;
       joint.strength = std::min(1.0f, 2 * (1 - part));
@@ -531,10 +475,10 @@ bool step_thrown(Scene& s, RtcwHits::Thrown& t) {
       joint.widened = 60 * left;
       joint.strength = met.fraction < 1 ? 0 : left;
     }
-    add_rtcw_joint(s.trails, &t.ribbon, t.at, joint, t.spark);
+    add_rtcw_joint(s.trails, &t.ribbon, t.at, joint, t.look);
     t.laid_ms = at_ms;
     if (met.fraction >= 1) continue;
-    if (t.spark) return false;
+    if (spark) return false;
     bounce(t, met, before, at_ms);
     if (t.path.delta.x * t.path.delta.x + t.path.delta.y * t.path.delta.y +
             t.path.delta.z * t.path.delta.z <
@@ -545,6 +489,19 @@ bool step_thrown(Scene& s, RtcwHits::Thrown& t) {
 }
 
 }  // namespace
+
+RtcwHits::Thrown& hit_scene::throw_one(Scene& s, const V3& at, const V3& rate, int32_t for_ms) {
+  if (s.hits.thrown.size() >= kMostThrown) s.hits.thrown.erase(s.hits.thrown.begin());
+  RtcwHits::Thrown& t = s.hits.thrown.emplace_back();
+  t.path = {.kind = g3::PathKind::low_gravity,
+            .time = s.now,
+            .base = {at[0], at[1], at[2]},
+            .delta = {rate[0], rate[1], rate[2]}};
+  put(at, t.at);
+  t.from_ms = t.laid_ms = s.now;
+  t.until_ms = s.now + for_ms;
+  return t;
+}
 
 void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneHit> told,
                     const RtcwHitWorld& world, int32_t now_ms, core::Rng& dice) {
@@ -566,6 +523,7 @@ void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwScen
     heard[hit.entity] = hit.turn;
   }
   hits.heard = std::move(heard);
+  step_pieces(s);
   std::erase_if(hits.thrown, [&s](RtcwHits::Thrown& t) { return !step_thrown(s, t); });
 }
 
