@@ -10,6 +10,7 @@ namespace shooters_edge::net {
 
 bool q3_serve_start(Q3Serve& serve, const Q3ServeLevel& level) {
   level.tracer->set_rules(server::q3_trace_rules(serve.game->set));  // `sv_physics`
+  serve.game->set.remixed = level.remixed;
   return q3_serve_level(serve, level.name, level.map.entity_text, level.collide, &level.map);
 }
 

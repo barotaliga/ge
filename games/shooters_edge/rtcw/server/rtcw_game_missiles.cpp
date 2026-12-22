@@ -296,8 +296,10 @@ void rtcw_blast(RtcwGameRules& r, const RtcwBlast& blast) {
     if (entity == blast.spared) continue;
     const RtcwEnt& e = r.game.ents[size_t(entity)];
     const bool body = rtcw_is_body(r, entity);
-    const bool brush = e.s.type == kRtcwTypeBreakable;
-    if (!body && !brush && e.s.type != kRtcwTypeMissile) continue;
+    const bool brush = e.r.brush_model;
+    if (!body && e.s.type != kRtcwTypeBreakable && e.s.type != kRtcwTypeMissile &&
+        !rtcw_fitting_frail(r, entity))
+      continue;
     const sh::Vec3f away = e.r.origin - blast.at;
     const float far = brush ? outside(blast.at, e) : sh::length(away);
     if (far >= std::max(blast.reach, 1.0f) || !reaches(r, blast.at, e, entity)) continue;

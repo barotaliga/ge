@@ -26,6 +26,11 @@
 // items, shots, their lights) is its module's (world_things.hpp), read with the look's scene and
 // asked each frame: part of the classic picture, played over the modern frame.
 //
+// A map played by a game of another family (classic remix) has no classic picture: a 46 map is
+// drawn as the modern look draws it in either look, under the engine's own figures, and a game
+// whose things are drawn by materials stands them in a map that has none
+// (`read_things_materials`).
+//
 // ge:summary The window's 46 maps: the classic picture at quality 0, stages over the modern frame
 // ge:keywords world-materials q3 v46 classic-picture quality-0 modern-look material-over own-sky
 // ge:keywords read_materials create_materials size_materials materials_view portal mirror fog
@@ -81,6 +86,12 @@ MaterialsReadPtr read_materials(const SearchPath& files, std::string_view name,
                                 std::span<const uint8_t> file, bool classic, float flame_pace,
                                 const ge::brush::app::MaterialLook& look = {},
                                 const GameAdapter* game = nullptr);
+// What the loaded `game` needs to stand its own things (ClientModule::make_things) in a map of
+// another family (`name`), which is drawn as every such map is: its materials, and none of the
+// map's. Read for either look, and played over the frame in both.
+MaterialsReadPtr read_things_materials(const SearchPath& files, std::string_view name,
+                                       float flame_pace, const ge::brush::app::MaterialLook& look,
+                                       const GameAdapter& game);
 // The look Quake III Arena's own settings ask of a map read now (Q3FxSwitches: the map's light
 // and the frame's brightened past white, the curves' detail).
 // `coloured` false: every light grey (r_colored_lights, look.hpp's `lights_coloured`).
@@ -88,6 +99,8 @@ ge::brush::app::MaterialLook q3_material_look(const ge::classic::Q3FxSwitches& o
                                               bool coloured = true);
 // The map's textures, one picture each in the map's order, for the scene's own read.
 const std::vector<ge::brush::MapPicture>& materials_pictures(const MaterialsRead& r);
+bool materials_read_classic(const MaterialsRead& r);  // read for the classic picture
+bool materials_read_map(const MaterialsRead& r);      // the map's own (not read_things_materials')
 // The materials read (their book), for what the map reader asks of a texture by name.
 const ge::brush::MaterialBook& materials_book(const MaterialsRead& r);
 // With the map read: the classic picture's scene, or what is played over the modern frame, and
@@ -140,6 +153,7 @@ void materials_list(const WorldMaterials& w, std::vector<ge::render::AssetRow>* 
                     std::vector<ge::render::AssetRow>* models,
                     std::vector<ge::render::AssetRow>* skins);
 bool materials_classic(const WorldMaterials& w);  // read for the classic picture
+bool materials_map(const WorldMaterials& w);      // the map's own (not read_things_materials')
 // The swaps of the rules' text ("from=to:time@" each, classic/app/q3_map_places.hpp) as the
 // rows (MaterialView::swaps) of the classic picture, or of the stages played over the modern
 // frame (where a swapped texture's runs are kept to draw what is swapped in), read again only when
