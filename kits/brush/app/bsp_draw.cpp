@@ -302,12 +302,12 @@ void encode_bsp(const BspDraw& d, const gpu::PipelineSet& pipelines, r::FrameRec
         pass.SetVertexBuffer(0, d.vertices);
         pass.SetIndexBuffer(d.cull.dst, wgpu::IndexFormat::Uint32);
         for (FaceClass c : {FaceClass::moment, FaceClass::sky, FaceClass::plain}) {
-          pass.SetPipeline(pipelines.render(d.p_modern[size_t(c)]));
+          pass.SetPipeline(pipelines.render(world_solid(d, c)));
           pass.DrawIndexedIndirect(d.cull.args, cull_args_at(phase, c));
           ++rec.current().draws;
         }
       }
-      pass.SetPipeline(pipelines.render(d.p_modern[size_t(FaceClass::plain)]));
+      pass.SetPipeline(pipelines.render(d.p_others));
       draw_faces(pass, phase, std::span(kDrawn).subspan(1));
     } else {
       pass.SetPipeline(pipelines.render(equal ? d.p_soft_equal : world_draw(d)));

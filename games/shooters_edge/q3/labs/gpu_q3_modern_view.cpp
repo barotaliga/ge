@@ -167,6 +167,7 @@ lab::Picture draw_modern_view(gpu::Device& device, ModernView& view, const ba::M
     gr::fill_uniforms(v.staged, fv, v.width, v.height);
     device.queue.WriteBuffer(v.uniforms, 0, &v.staged, sizeof v.staged);
     gr::prepare_sky(v.sky_pass, fv);
+    o.clear_air = ba::air_is_clear(v.staged);
     ba::prepare_bsp(device, v.bsp, fv, o);
     if (v.over != nullptr) {
       ba::MaterialView from = eye;
