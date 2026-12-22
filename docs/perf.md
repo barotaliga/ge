@@ -586,7 +586,9 @@ in them did work the picture never showed:
   body went in looped over every ring at each pixel: the few still churning come first and it stops
   after them, and a pool with nothing white but that is drawn without the foam's and the rain's code
   (`Water::Slot::churns`). Quake's demo1 at 960x540 on the container's software adapter: the water and
-  its maps 13.5 to 11.4 ms a frame, the 1% low 2.4 to 2.6 fps.
+  its maps 13.5 to 11.4 ms a frame. On an M3 Max at 2560x1440: 193 to 206 fps, the 1% low 55 to 112,
+  the maps' bake 0.1 ms at its dearest. A map keeps no ripple under two of its texels (2, 8 and
+  32 cm by distance); what it drops roughens the water, on every body alike.
 - **The air round a flame.** Most of a flame's bounding sphere is empty, and each of a ray's 14 steps
   there drew the spine's sway (four hashes) before it was told so; the sway's widest is now tested
   first.
