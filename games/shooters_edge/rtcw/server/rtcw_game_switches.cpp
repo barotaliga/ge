@@ -565,6 +565,9 @@ bool rtcw_switch_use(RtcwGameRules& r, int32_t entity, int32_t user) {
       break;
     case kRtcwSpawnTargetScriptTrigger:
       if (!e.ai_name.empty()) r.campaign.calls.push_back({"player", e.target});
+      // In a match it asks its own block of the map's script; a campaign's asks the player's.
+      if (r.set.release == gc::RtcwRelease::kMulti && !e.script_name.empty())
+        r.campaign.things.push_back({entity, RtcwEntityEvent::kTrigger, e.target});
       use_targets(r, entity, user);
       break;
     case kRtcwSpawnTargetAlarm:

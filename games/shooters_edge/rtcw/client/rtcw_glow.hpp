@@ -28,6 +28,13 @@ struct RtcwSceneGlow {
   float size = 1;
 };
 
+// Where a body stands, upright: what hides a glow behind it.
+struct RtcwSceneBox {
+  float least[3] = {}, most[3] = {};
+};
+// Whether the straight way between two places goes through it.
+bool rtcw_box_between(const RtcwSceneBox& box, const float (&from)[3], const float (&to)[3]);
+
 struct RtcwGlowEye {
   float at[3] = {};
   ge::gen3::FigureAxes axes{};  // forward, left, up

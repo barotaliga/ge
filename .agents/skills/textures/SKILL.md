@@ -1,6 +1,6 @@
 ---
 name: textures
-description: "Use for engine/texgen in gameengine2 and anything about PROCEDURAL TEXTURES: the .tex recipe format (texture, size, seed, surface, scale, bump, tags, param, layer lines), the layer kinds table (fill, noise, stripes, bricks, tiles, planks, panels, blocks, studs, scales, cracks, scratches, dirt, dust, grime, wear, rust, streaks, moss, snow, glow, speckle, shade, palette), the tileable noise kinds (value, perlin, cells, edges, voronoi, ridged, turbulence, white, warp), texture references a level stores (`brick_wall seed=12 wear=0.8`), the bake to albedo, normal, ORM, glow and height maps, the on-disk cache and its key, the specimen library, the CPU lit preview, ge texture (kinds, check, bake) and the texgen-specimens, texgen-layers, texgen-variants, texgen-noise, texgen-cost, texgen-compare and texgen-replace labs, the look metrics, replacing a level's painted textures by likeness; the M31 rows."
+description: "Use for engine/texgen in gameengine2 and anything about PROCEDURAL TEXTURES, and for engine/blueprint (a painted texture grown large, M127): the .tex recipe format (texture, size, seed, surface, scale, bump, tags, param, layer lines), the layer kinds table (fill, noise, stripes, bricks, tiles, planks, panels, blocks, studs, scales, cracks, scratches, dirt, dust, grime, wear, rust, streaks, moss, snow, glow, speckle, shade, palette), the tileable noise kinds (value, perlin, cells, edges, voronoi, ridged, turbulence, white, warp), texture references a level stores (`brick_wall seed=12 wear=0.8`), the bake to albedo, normal, ORM, glow and height maps, the on-disk cache and its key, the specimen library, the CPU lit preview, ge texture (kinds, check, bake) and the texgen-specimens, texgen-layers, texgen-variants, texgen-noise, texgen-cost, texgen-compare and texgen-replace labs, the look metrics, replacing a level's painted textures by likeness; the M31 rows."
 ---
 
 # Procedural textures
@@ -70,6 +70,19 @@ over the level's textures (PNGs outside the tree) and read the table's repeat co
 the pick: a missing recipe of that kind is the usual answer (add one, the `texture-references`
 loop), a measure that cannot tell two kinds apart the rarer one. `texgen_replace_test` holds
 that every library recipe still finds itself, so a new recipe too like an old one shows there.
+
+## A painted texture grown (engine/blueprint)
+
+`docs/blueprint.md` is the design: a small painted texture read as shapes, painted light, materials
+and rivets, and drawn again larger with every map. To change how it looks:
+
+1. `make lab LAB=blueprint-truth PRESET=release ARGS="--tag=before"`, and the same with
+   `--files=<pngs outside the tree>` for real pictures. Never commit a picture out of a game's packs.
+2. Change ONE step (the design's table says which file owns it). A material that looks wrong is its
+   row of numbers in `material.cpp`; bumps that are wrong are `relief.cpp`.
+3. Rerun with `--compare=before`: `bumps-alike` must not fall, and look at NORMAL beside LIT, since a
+   good colour hides a bad relief.
+4. `GE_GOLDEN_WRITE=1` on `blueprint_grow_test`, and say in the PR what moved.
 
 ## Measure
 

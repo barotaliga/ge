@@ -30,7 +30,6 @@
 #include "brush/trace.hpp"
 #include "console/console.hpp"
 #include "core/num_text.hpp"
-#include "gen3/bot_settings.hpp"
 #include "gen3/botmap.hpp"
 #include "gen3/space.hpp"
 #include "gpu/device.hpp"
@@ -60,6 +59,7 @@
 #include "shooters_edge/rtcw/defs/rtcw_numbers.hpp"
 #include "shooters_edge/rtcw/defs/rtcw_shots.hpp"
 #include "shooters_edge/rtcw/labs/rtcw_lab_files.hpp"
+#include "shooters_edge/rtcw/server/rtcw_bot_map.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_arms.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_bodies.hpp"
 #include "shooters_edge/rtcw/server/rtcw_game_breaks.hpp"
@@ -114,6 +114,7 @@ struct Staged {
   bool stands = false;
   int32_t weapon = 0;
   size_t lead_in = kLeadIn;
+  bool signs = false;  // over everyone's head, each its own
 };
 
 struct Level {
@@ -236,12 +237,9 @@ std::unique_ptr<g3::Aas> bot_map_of(const cl::SearchPath& files, const std::stri
     out.assign(file.begin(), file.end());
     return !file.empty();
   };
-  g3::BotSettings settings = g3::bot_settings();
-  settings.body = &sv::kRtcwBotBody;
   std::vector<std::string> said;
   auto aas = std::make_unique<g3::Aas>();
-  if (g3::botmap_for(name, g3::botmap_files(read, kept), settings, {}, *aas, said, error) ==
-      g3::BotMapFrom::none)
+  if (sv::rtcw_bot_map_for(name, read, kept, *aas, said, error) == g3::BotMapFrom::none)
     return nullptr;
   return aas;
 }
@@ -301,6 +299,12 @@ void keep_scene(Level& level) {
   if (level.scenes.size() >= level.kept) level.scenes.erase(level.scenes.begin());
   level.scenes.emplace_back();
   cl::rtcw_scene(level.book, in, &level.scenes.back());
+  if (!level.staged.signs) return;
+  constexpr float kOverHead = 48;
+  for (const cl::RtcwSceneFigure& f : level.scenes.back().figures)
+    level.scenes.back().signs.push_back(
+        {f.entity, cl::kRtcwSignPictures[size_t(f.entity) % cl::kRtcwSignPictures.size()],
+         kOverHead});
 }
 
 // The characters among `names` (a comma between) are up from the start, not asleep.
@@ -624,7 +628,8 @@ void run(gl::Lab& lab) {
            {lab.arg("use"), lab.arg("break"), int32_t(lab.arg_num("broken-for") * 1000),
             lab.arg("spot"), int(lab.arg_num("firing")), int(lab.arg_num("burning")),
             int(lab.arg_num("calling")), lab.arg_num("stands") != 0, int32_t(lab.arg_num("holds")),
-            std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs))});
+            std::max(kLeadIn, size_t(lab.arg_num("lead-in") * 1000) / size_t(kStepMs)),
+            lab.arg_num("signs") != 0});
   if (!level.fault.empty() || level.scenes.empty()) {
     lab.fail("se-rtcw-level: " + name + " did not play: " + level.fault,
              "next: run the rtcw-levels lab on the map alone");
@@ -786,6 +791,7 @@ const gl::LabSpec kSpec{
         {"hand", "0", "the weapon the player's own eye and the one at --spot see in hand, firing"},
         {"holds", "0", "the weapon --firing fires (0: what a monster has of its own)"},
         {"burning", "0", "N: client N is drawn on fire"},
+        {"signs", "0", "1: a sign hangs over everyone's head, each its own"},
         {"calling", "0", "N: client N, a zombie or Helga, sends its spirits after the player"},
         {"stands", "0", "1: the player stands at --spot, unhurt, for what hunts them to come"},
         {"looks", "both", "both | classic | modern"},

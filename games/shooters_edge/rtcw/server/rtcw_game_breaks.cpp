@@ -127,7 +127,12 @@ void go_to_pieces(RtcwGameRules& r, RtcwBreakable& b, int32_t user) {
 }
 
 void use(RtcwGameRules& r, RtcwBreakable& b, int32_t user) {
-  if (b.state == RtcwBreakState::kWhole) go_to_pieces(r, b, user);
+  if (b.state == RtcwBreakState::kWhole) {
+    // A match's script hears of one used to pieces as of one shot: that is how its objective ends.
+    if (r.set.release == gc::RtcwRelease::kMulti)
+      r.campaign.things.push_back({b.entity, RtcwEntityEvent::kDeath, {}});
+    go_to_pieces(r, b, user);
+  }
   if (b.state != RtcwBreakState::kUnseen) return;
   b.state = RtcwBreakState::kWhole;
   g3::space_link(r.space, r.game.ents[size_t(b.entity)]);

@@ -115,8 +115,9 @@ std::string score_of(const RtcwGameRules& r, int slot, int32_t team) {
   return line;
 }
 
-// The players in the order the board lists them.
-std::vector<int> by_score(const RtcwGameRules& r) {
+}  // namespace
+
+std::vector<int> rtcw_match_ranks(const RtcwGameRules& r) {
   std::vector<int> order;
   for (int slot = 0; slot < int(r.seats.size()); ++slot)
     if (r.seats[size_t(slot)].state != RtcwSeatState::kEmpty) order.push_back(slot);
@@ -133,8 +134,6 @@ std::vector<int> by_score(const RtcwGameRules& r) {
   std::ranges::stable_sort(order, {}, rank);
   return order;
 }
-
-}  // namespace
 
 void rtcw_match_end_round(RtcwGameRules& r) {
   RtcwRound& round = r.match.round;
@@ -179,7 +178,7 @@ void rtcw_match_tell_scores(RtcwGameRules& r, int32_t slot) {
   constexpr size_t kMost = 32, kLongest = 1024;
   std::string board;
   size_t n = 0;
-  for (const int who : by_score(r)) {
+  for (const int who : rtcw_match_ranks(r)) {
     const std::string line = score_of(r, who, r.seats[size_t(slot)].team);
     if (n == kMost || board.size() + line.size() > kLongest) break;
     board += line;
