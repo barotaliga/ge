@@ -195,7 +195,6 @@ void make_skins(const Lava& lava, const gpu::PipelineSet& pipelines, wgpu::Compu
   }
 }
 
-
 }  // namespace
 
 wgpu::Buffer make_grid_indices(gpu::Device& device, const char* label, uint32_t side) {

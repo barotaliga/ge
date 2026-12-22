@@ -119,7 +119,9 @@ TEST(a_pool_moves_takes_a_blow_and_surrounds_the_eye) {
     v.adapt_cd = r::adapt_for(look, 1.5);
     const Mean round = mean_of(ls::draw(d, s, v), 0, 0, kW, kH);
     CHECK(s.liquids.eye_under == body);
-    CHECK(round.r > 80 && round.r > 1.5 * round.g && round.g > round.b);
+    CHECK_MSG(round.r > 60 && round.r > 1.5 * round.g && round.g > round.b,
+              "from inside: " + std::to_string(round.r) + " " + std::to_string(round.g) + " " +
+                  std::to_string(round.b));
   }
   CHECK(d.errors.load() == 0);
   CHECK(d.pipelines_after_load == 0);

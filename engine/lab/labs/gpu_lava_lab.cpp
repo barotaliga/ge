@@ -128,7 +128,7 @@ void run(gl::Lab& lab) {
   };
   for (const Case& c : std::vector<Case>{
            {"day", "A LAVA LAKE BY DAY",
-            "Basalt lava at 1150 C in a pit 40 m across, its crust 62 % over in plates 1.6 m "
+            "Basalt lava at 1150 C in a pit 40 m across, its crust 45 % over in plates 1 m "
             "across, seen from the rim 6 m up; the sun 35 degrees up behind the camera's left.",
             "black glassy plates with glints of the sun, thin orange cracks between them, open "
             "patches of melt orange-yellow; the glow modest beside the sunlit rock",
@@ -252,7 +252,7 @@ void run(gl::Lab& lab) {
     lab.shot({"close",
               "THE CRUST'S PLATES CLOSE UP",
               "The crust from 2.5 m over it, by day and at night.",
-              "polygonal plates of black glassy crust, the ropy folds running across the flow, "
+              "torn plates of black clinkery crust, the ropy folds running across the flow, "
               "cracks glowing orange where young and narrow and dark where old; no stripes or "
               "grain from the cracks at the far edge",
               {}},
@@ -281,7 +281,7 @@ void run(gl::Lab& lab) {
               "Straight down from 9 m over the lake, its surface flowing east (right) at 0.6 m/s; "
               "four moments 2 s apart.",
               "the plates moving right by about a metre between frames without stretching; "
-              "the pattern crossfading, never jumping",
+              "each plate the same plate in every frame, never jumping",
               {{"flow", "0.6 m/s"}}},
              strip(pics, labels, 2), Det::measured);
   }
