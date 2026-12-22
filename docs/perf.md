@@ -421,6 +421,7 @@ temperatures from 150 to 45,000 K; the container's release build, one call):
 | What a wavelength gives whatever the temperature worked out once (the observer's weights, Planck's scale) | 35.7 → 5.8 µs | `render/blackbody.cpp` |
 | The last eight temperatures' answers kept: torches share one, and a blast's colour and candela ask for the same | 5.8 → 0.01 µs when it is among them | `render/blackbody.cpp` |
 | A flame's waver worked out without its light's colour | 35.7 µs a flame drawn → none | `render/flame.cpp` |
+| A cooling light (a blast's, a muzzle flash's) read between two kept temperatures 8 K apart (`heat_light`; within two thousandths, held by a test) | 5.9 → 0.02 µs (0.07 while the temperatures are first met) | `render/explosion.cpp`, `render/muzzle.cpp` |
 
 Together on the M3 Max (Quake III's `four`, the modern look, three runs each way): the median CPU
 frame 4.15 → 2.55 ms at 480x270, `world.extras` 0.88 → 0.02 ms. At 2560x1440 with every frame played
