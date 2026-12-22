@@ -472,6 +472,7 @@ void lobbed(Scene& s, const RtcwSceneHit& hit) {
   RtcwHits::Piece& flash = s.hits.pieces.emplace_back();
   flash.model = static_cast<int32_t>(kRtcwMortarFlash);
   flash.from_ms = flash.until_ms = s.now;
+  flash.fades_ms = 0;
   std::copy_n(hit.at, 3, flash.at);
   flash.turned[0] = -std::atan2(off[2], std::hypot(off[0], off[1])) * kDegrees;
   flash.turned[1] = std::atan2(off[1], off[0]) * kDegrees;
@@ -602,6 +603,12 @@ void hit_scene::haze(Scene& s, const V3& at, float rise, int32_t for_ms, float s
   p.spin = s.aside(spin);
   p.pull = -20;
   p.colour[3] = strength;
+}
+
+float rtcw_piece_left(const RtcwHits::Piece& piece, int32_t now_ms) {
+  if (piece.fades_ms <= 0) return 1;
+  const auto stays = static_cast<float>(piece.until_ms - now_ms);
+  return std::clamp(stays / static_cast<float>(piece.fades_ms), 0.0f, 1.0f);
 }
 
 void step_rtcw_hits(RtcwHits& hits, RtcwTrails& trails, std::span<const RtcwSceneHit> told,
