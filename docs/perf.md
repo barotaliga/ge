@@ -287,8 +287,8 @@ temperatures from 150 to 45,000 K; the container's release build, one call):
 | A flame's waver worked out without its light's colour | 35.7 µs a flame drawn → none | `render/flame.cpp` |
 
 Together on the M3 Max (Quake III's `four`, the modern look, three runs each way): the median CPU
-frame 4.15 → 2.54 ms at 480x270, `world.extras` 0.88 → 0.02 ms, and about 242 → 314 frames a second
-on average at 2560x1440.
+frame 4.15 → 2.55 ms at 480x270, `world.extras` 0.88 → 0.02 ms. At 2560x1440 with every frame played
+it stays at about 167 frames a second: the GPU is the limit there.
 
 ## Shooter's Edge's start and map loads
 
